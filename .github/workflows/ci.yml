@@ -88,6 +88,8 @@ jobs:
         run: python -m pytest -q
       - name: 시험 (SQLite, 로컬 개발 환경과 같게)
         run: python -m pytest -q --no-cov
+      - name: 알려진 취약점 없는지(서버 의존성, 보안설계서 11장)
+        run: pip install -q pip-audit && pip-audit -r requirements.txt
 
   server-deploy:
     needs: [changes, server]
@@ -124,6 +126,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/web/package-lock.json
       - run: npm ci
+      - name: 알려진 취약점 없는지(화면 의존성, 앱에 들어가는 것만)
+        run: npm audit --omit=dev --audit-level=high
       - name: 코드 표준 (eslint · prettier)
         run: npm run lint
       - run: npx vitest run

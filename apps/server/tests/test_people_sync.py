@@ -3,6 +3,7 @@
 예시 사람: 엄마(보호자), 아빠(보호자), 하늘이(아이), 할머니(폰 없음). 실명·약 이름은 쓰지 않는다.
 """
 
+import json
 import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -495,3 +496,33 @@ def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001
     monkeypatch.setattr(config.settings(), "android_cert_sha256", "AA:BB")
     j = client.get("/.well-known/assetlinks.json").json()
     assert j[0]["target"]["package_name"] == "com.yoonmaru.dana"
+
+
+def test_logs_and_errors_have_no_personal_values(family, caplog):  # noqa: ANN001
+    """보안설계서 9·11장 · R22: 이름·약·아픈 곳이 로그와 오류 응답에 남지 않는다"""
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    add_med_and_schedule(mom, kid)
+    place = next(p for p in rows_of(mom.pull_all(), "symptom_place") if p["person_id"] == kid)
+    bad = mom.push(
+        up(
+            "symptom_record",
+            {
+                "id": nid(),
+                "person_id": kid,
+                "place_id": place["id"],
+                "place_name": place["name"],
+                "severity": 9,
+                "severity_word": "비밀값-세기",
+                "started_at": iso(datetime.now(UTC)),
+                "local_date": TODAY,
+            },
+        )
+    )
+    assert bad[0]["status"] == "invalid"
+    text = caplog.text + json.dumps(bad, ensure_ascii=False)
+    for secret in ("하늘이", "약A", place["name"], "비밀값-세기"):
+        assert secret not in text, secret
