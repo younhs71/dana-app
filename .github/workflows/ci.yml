@@ -49,6 +49,17 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    # 시험은 실제와 같은 PostgreSQL 16에서(행 수준 보안까지). 시험 전용 일회용 DB라 비밀번호는 고정값
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dana
+          POSTGRES_PASSWORD: dana-ci
+          POSTGRES_DB: dana
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dana" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: apps/server
@@ -65,8 +76,12 @@ jobs:
           ruff check .
           ruff format --check .
           mypy
-      - name: 시험 (커버리지 70% 이상)
+      - name: 시험 (커버리지 70% 이상, PostgreSQL)
+        env:
+          DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
         run: python -m pytest -q
+      - name: 시험 (SQLite, 로컬 개발 환경과 같게)
+        run: python -m pytest -q --no-cov
 
   server-deploy:
     needs: [changes, server]

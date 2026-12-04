@@ -15,7 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import appver, errors
 from .config import settings
 from .db import session_factory
-from .routers import app_version, devices, health
+from .routers import app_version, devices, health, people, sync
 
 app = FastAPI(title="dana-api", docs_url=None, redoc_url=None)
 
@@ -64,3 +64,5 @@ async def enforce_min_version(request: Request, call_next):  # noqa: ANN001, ANN
 app.include_router(health.router)
 app.include_router(devices.router)
 app.include_router(app_version.router)
+app.include_router(people.router)
+app.include_router(sync.router)

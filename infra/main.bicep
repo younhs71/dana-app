@@ -1,7 +1,8 @@
 // 다나 Azure 인프라 (아키텍처 정의서 나-2)
 // - 새로 만드는 것: dana-api(Container App), 관리 ID, dana DB, dana-web·dana-photos 컨테이너
 // - 같이 쓰는 것(existing): Container Apps 환경, PostgreSQL 서버, Storage 계정, Container Registry
-// - 월 0원: 0~1개로 늘고 주는 앱, 로그 저장소·Key Vault·비공개 네트워크 없음
+// - 월 0원 목표: 0~1개로 늘고 주는 앱, 로그 저장소·비공개 네트워크 없음.
+//   Key Vault(Standard)는 필드 암호화 KEK용(보안설계 S1). 키 작업 건수 과금이고 서버가 10분 캐시하므로 아주 적다
 // - 비밀번호 없음: DB는 Entra 인증, 서버는 관리 ID. 비밀값은 이 파일·매개변수 파일에 두지 않는다
 targetScope = 'resourceGroup'
 
@@ -26,6 +27,9 @@ param internalSecret string = ''
 @description('붙일 사용자 도메인(Cloudflare DNS에 CNAME·TXT를 넣은 뒤). 비우면 기본 주소만')
 param apiHostname string = ''
 param webHostname string = ''
+
+@description('Key Vault 이름(전 세계에서 하나). 기본은 자원 그룹으로 만든 고정 이름')
+param keyVaultName string = 'dana-kv-${uniqueString(resourceGroup().id)}'
 
 var tags = { app: 'dana', env: 'family', costTarget: 'zero' }
 
@@ -90,6 +94,34 @@ resource photoBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: { roleDefinitionId: blobContributorRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
 }
 
+// 필드 암호화 KEK(보안설계서 5장). 키는 Key Vault 밖으로 나오지 않고 서버는 감싸기·풀기만 한다
+resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
+  name: keyVaultName
+  location: location
+  tags: tags
+  properties: {
+    tenantId: subscription().tenantId
+    sku: { family: 'A', name: 'standard' }
+    enableRbacAuthorization: true
+    enableSoftDelete: true
+    softDeleteRetentionInDays: 90
+    enablePurgeProtection: true
+    publicNetworkAccess: 'Enabled'
+  }
+}
+resource kek 'Microsoft.KeyVault/vaults/keys@2023-07-01' = {
+  parent: vault
+  name: 'dana-kek'
+  properties: { kty: 'RSA', keySize: 3072, keyOps: [ 'wrapKey', 'unwrapKey' ] }
+}
+// Key Vault Crypto Service Encryption User: 키 읽기·감싸기·풀기만
+var kvCryptoUserRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'e147488a-f6f5-4113-8e2d-b22465e65bf6')
+resource kekRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: kek
+  name: guid(kek.id, apiIdentity.id, 'kek')
+  properties: { roleDefinitionId: kvCryptoUserRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+
 var useAcr = startsWith(apiImage, registry.properties.loginServer)
 var secretList = empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ]
 var serverEnv = concat([
@@ -99,6 +131,8 @@ var serverEnv = concat([
   { name: 'DANA_AZURE_CLIENT_ID', value: apiIdentity.properties.clientId }
   { name: 'DANA_BUNDLE_BLOB_ACCOUNT', value: storage.name }
   { name: 'DANA_BUNDLE_BLOB_CONTAINER', value: 'dana-web' }
+  // 판까지 고정한 키 id. 키를 바꾸면 이 값만 새 판으로(이전 판은 person_key.kek_version으로 풀린다)
+  { name: 'DANA_KEYVAULT_KEY_ID', value: kek.properties.keyUriWithVersion }
   { name: 'DANA_CORS_ORIGINS', value: empty(webHostname) ? 'https://localhost' : 'https://localhost,https://${webHostname}' }
 ], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ])
 

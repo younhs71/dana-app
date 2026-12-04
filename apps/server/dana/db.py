@@ -42,6 +42,22 @@ def engine() -> Engine:
         def _token(dialect, conn_rec, cargs, cparams):  # noqa: ANN001
             cparams["password"] = cred.get_token(_PG_SCOPE).token
 
+    if eng.dialect.name == "postgresql":
+
+        @event.listens_for(eng, "checkin")
+        def _reset_rls(dbapi_conn, _rec):  # noqa: ANN001
+            """풀로 돌아가는 연결의 RLS 세션 값을 지운다(다음 요청에 남지 않게)."""
+            try:
+                cur = dbapi_conn.cursor()
+                cur.execute(
+                    "SELECT set_config('dana.person_ids', '', false), set_config('dana.me', '', false), "
+                    "set_config('dana.device', '', false), set_config('dana.bypass', '', false)"
+                )
+                cur.close()
+                dbapi_conn.commit()
+            except Exception:  # noqa: BLE001, S110  — 끊긴 연결은 풀이 버린다
+                pass
+
     return eng
 
 

@@ -37,6 +37,15 @@ BUNDLE_SHA_MISMATCH = (400, "APP0004", "sha256 불일치")
 BUNDLE_BAD_VERSION = (400, "APP0005", "판 번호가 잘못됨")
 BUNDLE_EXISTS = (409, "APP0006", "이미 있는 판")
 BAD_WEB_MODE = (400, "APP0007", "web_mode는 AUTO 또는 BUILTIN")
+# 가족(사람·챙김·초대)
+NO_PERSON = (409, "FAM0001", "이 폰에 아직 사람이 없습니다")
+PERSON_ALREADY = (409, "FAM0002", "이 폰에는 이미 사람이 있습니다")
+INVITE_NOT_FOUND = (404, "FAM0003", "없거나 이미 쓴 초대입니다")
+INVITE_EXPIRED = (410, "FAM0004", "초대 기한이 지났습니다")
+INVITE_LOCKED = (429, "FAM0005", "초대 코드를 너무 많이 틀렸습니다. 10분 뒤에 다시")
+NEED_NAME = (422, "FAM0006", "보호자로 처음 들어오면 부르는 이름이 필요합니다")
+# 동기화
+SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 
 
 def fail(err: tuple[int, str, str], **extra: object) -> DanaError:
