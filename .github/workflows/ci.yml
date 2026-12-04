@@ -49,6 +49,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    # 시험은 실제와 같은 PostgreSQL 16에서(행 수준 보안까지). 시험 전용 일회용 DB라 비밀번호는 고정값
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: apps/server
@@ -65,8 +74,20 @@ jobs:
           ruff check .
           ruff format --check .
           mypy
-      - name: 시험 (커버리지 70% 이상)
+      - name: 폰 스키마가 spec과 같은지(apps/mobile/android/.../assets/db)
+        run: PYTHONPATH=. python scripts/gen_phone_schema.py --check
+      - name: 시험용 앱 계정(슈퍼유저가 아니어야 RLS가 걸린다 — 운영의 관리 ID와 같게)
+        env:
+          PGPASSWORD: ci-only
+        run: |
+          psql -h localhost -U postgres -c "CREATE ROLE dana LOGIN PASSWORD 'dana-ci' NOSUPERUSER NOBYPASSRLS"
+          psql -h localhost -U postgres -c "CREATE DATABASE dana OWNER dana"
+      - name: 시험 (커버리지 70% 이상, PostgreSQL)
+        env:
+          DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
         run: python -m pytest -q
+      - name: 시험 (SQLite, 로컬 개발 환경과 같게)
+        run: python -m pytest -q --no-cov
 
   server-deploy:
     needs: [changes, server]

@@ -1,9 +1,9 @@
-"""최소 배포 구조에 필요한 테이블만 먼저 둔다. 업무 테이블(가족·약·기록)은 데이터 모델 정의서 뒤에 더한다."""
+"""최소 배포 구조의 표(기기·화면 묶음·앱 정책). 업무 표는 schema.py가 schema_spec.py에서 만든다."""
 
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, LargeBinary, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -22,13 +22,18 @@ class Device(Base):
 
     __tablename__ = "device"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 앱이 보내는 판 머리글(X-Dana-App) 그대로. 누가 어느 판을 쓰는지 운영 확인용
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # 이 폰을 쓰는 사람과 역할. 초대를 받기 전에는 비어 있다(데이터모델 D1: 사람과 폰은 다르다)
+    person_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), nullable=True)
+    role: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # FCM 토큰(앱 단 암호화, 보안설계서 4장)
+    push_token: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
 
 
 class WebBundle(Base):

@@ -1,0 +1,108 @@
+"""누가 누구의 기록을 보고 고칠 수 있나(보안설계서 7장).
+
+허용 사람 = {이 폰의 사람} ∪ {care_link로 챙기는 사람}. 쓰기·대신 적기는 manage만.
+PostgreSQL에서는 같은 집합을 세션 값(dana.person_ids·dana.me·dana.device)으로 넣어 행 수준 보안(RLS)이 한 번 더 막는다.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+
+import sqlalchemy as sa
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from . import errors
+from . import schema_spec as spec
+from .db import get_db
+from .deps import current_device
+from .models import Device
+from .schema import TABLES
+
+
+def _pg(db: Session) -> bool:
+    return db.get_bind().dialect.name == "postgresql"
+
+
+def set_session(db: Session, *, person_ids: set[str], me: str | None, device: str | None) -> None:
+    if not _pg(db):
+        return
+    db.execute(
+        sa.text(
+            "SELECT set_config('dana.person_ids', :ids, false), set_config('dana.me', :me, false), "
+            "set_config('dana.device', :dev, false)"
+        ),
+        {"ids": ",".join(sorted(person_ids)), "me": me or "", "dev": device or ""},
+    )
+
+
+@contextmanager
+def bypass(db: Session) -> Iterator[None]:
+    """서버 자신의 일(초대 받기 조회, 배치)에서만. 요청 처리에 함부로 쓰지 않는다."""
+    if _pg(db):
+        db.execute(sa.text("SELECT set_config('dana.bypass', 'on', false)"))
+    try:
+        yield
+    finally:
+        if _pg(db):
+            db.execute(sa.text("SELECT set_config('dana.bypass', '', false)"))
+
+
+@dataclass
+class Actor:
+    device_id: str
+    person_id: str | None
+    phone_kind: str | None
+    # 사람 id → self / manage / view
+    allowed: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def is_child_phone(self) -> bool:
+        return self.phone_kind == "child"
+
+    def can_read(self, person_id: str | None) -> bool:
+        return person_id is not None and person_id in self.allowed
+
+    def can_write(self, person_id: str | None, table: str) -> bool:
+        perm = self.allowed.get(person_id or "")
+        if perm == "self":
+            return not self.is_child_phone or table in spec.CHILD_WRITABLE
+        return perm == "manage"
+
+    def grant(self, db: Session, person_id: str, perm: str) -> None:
+        """새로 만든 사람을 이번 요청에서 바로 쓸 수 있게(RLS 세션 값도 갱신)."""
+        self.allowed[person_id] = perm
+        set_session(db, person_ids=set(self.allowed), me=self.person_id, device=self.device_id)
+
+
+def load_actor(db: Session, device: Device) -> Actor:
+    me = str(device.person_id) if device.person_id else None
+    dev = str(device.id)
+    allowed: dict[str, str] = {}
+    set_session(db, person_ids=set(), me=me, device=dev)
+    kind = None
+    if me:
+        allowed[me] = "self"
+        set_session(db, person_ids={me}, me=me, device=dev)
+        cl, p = TABLES["care_link"], TABLES["person"]
+        for pid, perm in db.execute(
+            sa.select(cl.c.person_id, cl.c.permission).where(cl.c.guardian_id == me, cl.c.deleted_at.is_(None))
+        ):
+            if str(pid) != me:
+                allowed[str(pid)] = perm
+        kind = db.execute(sa.select(p.c.phone_kind).where(p.c.id == me)).scalar()
+        # 아이 폰은 그 아이 사람으로 들어온 환자 폰이다
+        if device.role != "patient_phone":
+            kind = None if kind == "child" else kind
+    set_session(db, person_ids=set(allowed), me=me, device=dev)
+    return Actor(dev, me, kind, allowed)
+
+
+def current_actor(device: Device = Depends(current_device), db: Session = Depends(get_db)) -> Actor:
+    return load_actor(db, device)
+
+
+def require_person(actor: Actor) -> str:
+    if not actor.person_id:
+        raise errors.fail(errors.NO_PERSON)
+    return actor.person_id

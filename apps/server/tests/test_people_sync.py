@@ -1,0 +1,414 @@
+"""데이터모델정의서 8장의 장면을 그대로 시험한다(+ 암호화·권한·RLS).
+
+예시 사람: 엄마(보호자), 아빠(보호자), 하늘이(아이), 할머니(폰 없음). 실명·약 이름은 쓰지 않는다.
+"""
+
+import os
+import uuid
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+import sqlalchemy as sa
+
+from dana.sync import occurrence_id
+
+TODAY = date.today().isoformat()
+
+
+def nid() -> str:
+    return str(uuid.uuid4())
+
+
+def iso(dt: datetime) -> str:
+    return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+class Phone:
+    def __init__(self, client) -> None:  # noqa: ANN001
+        self.c = client
+        r = client.post("/v1/devices")
+        assert r.status_code == 201
+        self.device_id = r.json()["device_id"]
+        self.h = {"Authorization": f"Bearer {r.json()['token']}"}
+        self.cursor = 0
+
+    def post(self, path: str, body: dict, status: int = 200) -> dict:
+        r = self.c.post(path, json=body, headers=self.h)
+        assert r.status_code == status, r.text
+        return r.json()
+
+    def push(self, *changes: dict) -> list[dict]:
+        return self.post("/v1/sync/push", {"changes": list(changes)})["results"]
+
+    def pull_all(self, since: int = 0, person_id: str | None = None) -> list[dict]:
+        out, nxt = [], since
+        while True:
+            q = f"/v1/sync/pull?since={nxt}" + (f"&person_id={person_id}" if person_id else "")
+            r = self.c.get(q, headers=self.h)
+            assert r.status_code == 200, r.text
+            j = r.json()
+            out += j["changes"]
+            nxt = j["next"]
+            if not j["more"]:
+                return out
+
+
+def rows_of(changes: list[dict], table: str) -> list[dict]:
+    return [c["row"] for c in changes if c["table"] == table]
+
+
+def up(table: str, row: dict, base: int | None = None, op: str = "upsert") -> dict:
+    return {"table": table, "op": op, "row": row, "base_version": base}
+
+
+def consent_all(phone: Phone, pid: str, child: bool = False) -> None:
+    now = iso(datetime.now(UTC))
+    kinds = ["share", "sensitive", "overseas"] + (["legal_rep"] if child else [])
+    res = phone.push(
+        *[
+            up(
+                "consent",
+                {
+                    "id": nid(),
+                    "person_id": pid,
+                    "given_by": pid,
+                    "kind": k,
+                    "granted": True,
+                    "method": "screen_check",
+                    "text_version": "v1",
+                    "at": now,
+                },
+            )
+            for k in kinds
+        ]
+    )
+    assert all(r["status"] == "ok" for r in res), res
+
+
+@pytest.fixture()
+def family(client):  # noqa: ANN001, ANN201
+    """엄마 폰 하나로 엄마(본인)·하늘이(아이 폰)·할머니(폰 없음)를 만든다."""
+    mom = Phone(client)
+    me = mom.post("/v1/me/person", {"display_name": "엄마", "birth_year": 1985}, 201)["person_id"]
+    kid = mom.post(
+        "/v1/people",
+        {"display_name": "하늘이", "birth_year": date.today().year - 10, "relation": "child", "phone_kind": "child"},
+        201,
+    )["person_id"]
+    gran = mom.post("/v1/people", {"display_name": "할머니", "birth_year": 1950, "relation": "parent"}, 201)[
+        "person_id"
+    ]
+    return {"client": client, "mom": mom, "me": me, "kid": kid, "gran": gran}
+
+
+def add_med_and_schedule(phone: Phone, pid: str) -> tuple[str, str, str]:
+    bundle, med, sched = nid(), nid(), nid()
+    res = phone.push(
+        up("med_bundle", {"id": bundle, "person_id": pid, "kind": "bundle", "name": "12/5 소아과"}),
+        up(
+            "medication",
+            {
+                "id": med,
+                "person_id": pid,
+                "bundle_id": bundle,
+                "name": "약A",
+                "source": "manual",
+                "prescribed_on": TODAY,
+                "days_supply": 7,
+            },
+        ),
+        up(
+            "dose_schedule", {"id": sched, "person_id": pid, "bundle_id": bundle, "slot": "morning", "starts_on": TODAY}
+        ),
+        up("schedule_item", {"id": nid(), "person_id": pid, "schedule_id": sched, "medication_id": med}),
+    )
+    assert [r["status"] for r in res] == ["ok"] * 4, res
+    return bundle, med, sched
+
+
+# ── 8.1 보호자 1명이 셋을 챙김(본인 포함) ─────────────────────────────────────────
+
+
+def test_one_guardian_three_people(family):  # noqa: ANN001
+    mom = family["mom"]
+    got = mom.pull_all()
+    people = {p["id"]: p for p in rows_of(got, "person")}
+    assert set(people) == {family["me"], family["kid"], family["gran"]}
+    assert people[family["kid"]]["display_name"] == "하늘이"  # 암호화해 저장했다가 풀어서 보낸다
+    assert people[family["kid"]]["severity_scale"] == "child3"
+    assert people[family["gran"]]["phone_kind"] == "none"  # 폰 없이도 사람이 있다(R1)
+    links = rows_of(got, "care_link")
+    assert {(c["guardian_id"], c["person_id"]) for c in links} == {
+        (family["me"], family["me"]),
+        (family["me"], family["kid"]),
+        (family["me"], family["gran"]),
+    }
+    rooms = rows_of(got, "chat_room")
+    assert len(rooms) == 6  # 사람마다 여남이 방 + 가족 방
+    assert len(rows_of(got, "life_time")) == 12
+    assert mom.c.get("/v1/me", headers=mom.h).json()["role"] == "guardian_phone"
+
+
+def test_consent_required_before_health_records(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    res = mom.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "x"}))
+    assert res[0]["status"] == "forbidden" and res[0]["message"] == "consent_required"
+    consent_all(mom, kid, child=False)  # 14세 미만은 법정대리인 동의까지 필요
+    res = mom.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "x"}))
+    assert res[0]["message"] == "consent_required"
+    consent_all(mom, kid, child=True)
+    res = mom.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "x"}))
+    assert res[0]["status"] == "ok"
+
+
+# ── 8.2 보호자 둘이 아이 하나 ───────────────────────────────────────────────────
+
+
+def test_two_guardians_one_child(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    add_med_and_schedule(mom, kid)
+    inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
+    dad = Phone(family["client"])
+    out = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    assert out["role"] == "guardian_phone" and out["person_id"] == kid
+    got = dad.pull_all()
+    names = {p["display_name"] for p in rows_of(got, "person")}
+    assert names == {"아빠", "하늘이"}  # 할머니·엄마 기록은 안 보인다
+    assert [m["name"] for m in rows_of(got, "medication")] == ["약A"]
+    # 보기 권한은 쓸 수 없다
+    res = dad.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "y"}))
+    assert res[0]["status"] == "forbidden"
+    # 같은 코드는 다시 못 쓴다
+    again = Phone(family["client"])
+    r = again.c.post("/v1/invites/accept", json={"code": inv["code"], "me": {"display_name": "누구"}}, headers=again.h)
+    assert r.status_code == 404 and r.json()["code"] == "FAM0003"
+
+
+def test_invite_code_lockout(family):  # noqa: ANN001
+    stranger = Phone(family["client"])
+    codes = []
+    for i in range(5):
+        r = stranger.c.post("/v1/invites/accept", json={"code": f"{i:06d}"}, headers=stranger.h)
+        codes.append(r.status_code)
+    r = stranger.c.post("/v1/invites/accept", json={"code": "999999"}, headers=stranger.h)
+    assert r.status_code == 429 and r.json()["code"] == "FAM0005"
+
+
+# ── 8.3 엄마가 대신 적으면 아이 폰의 물음이 닫힘 ─────────────────────────────────
+
+
+def _child_phone(family) -> Phone:  # noqa: ANN001
+    inv = family["mom"].post("/v1/invites", {"person_id": family["kid"], "role": "patient_phone"}, 201)
+    child = Phone(family["client"])
+    out = child.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    assert out["role"] == "patient_phone"
+    return child
+
+
+def test_proxy_entry_closes_child_question(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    _, _, sched = add_med_and_schedule(mom, kid)
+    child = _child_phone(family)
+    room = next(r for r in rows_of(child.pull_all(), "chat_room") if r["kind"] == "yeonami")["id"]
+    occ = occurrence_id(sched, TODAY)
+    planned = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=20)
+    q = nid()
+    res = child.push(
+        up(
+            "chat_message",
+            {
+                "id": q,
+                "person_id": kid,
+                "room_id": room,
+                "sender_kind": "yeonami",
+                "kind": "question",
+                "subject_key": f"dose:{occ}",
+                "body": "q.dose",
+                "state": "open",
+            },
+        )
+    )
+    assert res[0]["status"] == "ok"
+    res = mom.push(
+        up(
+            "dose_occurrence",
+            {
+                "id": occ,
+                "person_id": kid,
+                "schedule_id": sched,
+                "bundle_id": _bundle_of(mom, sched),
+                "local_date": TODAY,
+                "planned_at": iso(planned),
+                "status": "taken",
+                "taken_at": iso(planned + timedelta(minutes=10)),
+                "entered_by": nid(),
+                "entered_via": "guardian",
+            },
+        )
+    )
+    assert res[0]["status"] == "ok", res
+    got = child.pull_all()
+    msgs = {m["id"]: m for m in rows_of(got, "chat_message")}
+    assert msgs[q]["state"] == "closed_silent" and msgs[q]["answer_id"] == occ
+    assert any(m["kind"] == "recorded_line" for m in msgs.values())
+    occ_row = rows_of(got, "dose_occurrence")[0]
+    assert occ_row["entered_by"] == family["me"]  # 폰이 보낸 entered_by는 무시(R17)
+    assert occ_row["late_entry"] is False
+
+
+def _bundle_of(phone: Phone, sched: str) -> str:
+    return next(s["bundle_id"] for s in rows_of(phone.pull_all(), "dose_schedule") if s["id"] == sched)
+
+
+# ── 8.4 두 폰이 같은 회차를 동시에 적음 ─────────────────────────────────────────
+
+
+def test_first_write_wins_on_same_occurrence(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    bundle, _, sched = add_med_and_schedule(mom, kid)
+    child = _child_phone(family)
+    occ = occurrence_id(sched, TODAY)
+    now = datetime.now(UTC).replace(microsecond=0)
+    row = {
+        "id": occ,
+        "person_id": kid,
+        "schedule_id": sched,
+        "bundle_id": bundle,
+        "local_date": TODAY,
+        "planned_at": iso(now - timedelta(hours=1)),
+        "status": "taken",
+    }
+    first = mom.push(
+        up("dose_occurrence", {**row, "taken_at": iso(now - timedelta(minutes=40)), "entered_via": "guardian"})
+    )
+    assert first[0]["status"] == "ok"
+    late = child.push(
+        up("dose_occurrence", {**row, "taken_at": iso(now - timedelta(minutes=55)), "entered_via": "child_phone"})
+    )
+    assert late[0]["status"] == "conflict"
+    assert late[0]["row"]["entered_by"] == family["me"]  # 먼저 온 엄마 기록이 남는다
+    # 회차 id는 일정+날로 정해진다
+    bad = child.push(up("dose_occurrence", {**row, "id": nid(), "taken_at": iso(now)}))
+    assert bad[0]["status"] == "invalid"
+    # 고치기는 version을 맞춰야 한다
+    fix = child.push(up("dose_occurrence", {"id": occ, "taken_at": iso(now - timedelta(minutes=30))}, base=1))
+    assert fix[0]["status"] == "ok" and fix[0]["version"] == 2
+    stale = mom.push(up("dose_occurrence", {"id": occ, "status": "not_taken"}, base=1))
+    assert stale[0]["status"] == "conflict" and stale[0]["row"]["version"] == 2
+
+
+# ── 규칙 ─────────────────────────────────────────────────────────────────────
+
+
+def test_child_phone_cannot_edit_medicines(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    child = _child_phone(family)
+    res = child.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "z"}))
+    assert res[0]["status"] == "forbidden"
+
+
+def test_rules_future_time_and_severity(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    place = nid()
+    assert mom.push(up("symptom_place", {"id": place, "person_id": kid, "name": "머리"}))[0]["status"] == "ok"
+    base = {"person_id": kid, "place_id": place, "local_date": TODAY, "entered_via": "guardian"}
+    ok = mom.push(
+        up(
+            "symptom_record",
+            {
+                "id": nid(),
+                **base,
+                "severity": 3,
+                "severity_word": "c_much",
+                "started_at": iso(datetime.now(UTC) - timedelta(minutes=5)),
+            },
+        )
+    )
+    assert ok[0]["status"] == "ok"
+    wrong = mom.push(
+        up(
+            "symptom_record",
+            {"id": nid(), **base, "severity": 2, "severity_word": "c_much", "started_at": iso(datetime.now(UTC))},
+        )
+    )
+    assert wrong[0]["status"] == "invalid"
+    future = mom.push(
+        up(
+            "symptom_record",
+            {
+                "id": nid(),
+                **base,
+                "severity": 1,
+                "severity_word": "c_little",
+                "started_at": iso(datetime.now(UTC) + timedelta(hours=1)),
+            },
+        )
+    )
+    assert future[0]["status"] == "invalid"
+    # 곳 이름을 바꿔도 지난 기록은 기록 당시 이름(R15)
+    v = next(p for p in rows_of(mom.pull_all(), "symptom_place") if p["id"] == place)["version"]
+    assert mom.push(up("symptom_place", {"id": place, "name": "이마"}, base=v))[0]["status"] == "ok"
+    recs = rows_of(mom.pull_all(), "symptom_record")
+    assert {r["place_name"] for r in recs} == {"머리"}
+
+
+def test_medication_derived_values_and_change_log(family):  # noqa: ANN001
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    add_med_and_schedule(mom, kid)
+    got = mom.pull_all()
+    med = rows_of(got, "medication")[0]
+    assert med["ends_on"] == (date.today() + timedelta(days=6)).isoformat()
+    assert [c["kind"] for c in rows_of(got, "med_change")] == ["start"]
+
+
+def test_fields_are_encrypted_at_rest(family):  # noqa: ANN001
+    from dana import db as dbm
+    from dana.access import bypass
+
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    add_med_and_schedule(mom, kid)
+    second = nid()
+    b = rows_of(mom.pull_all(), "med_bundle")[0]["id"]
+    mom.push(up("medication", {"id": second, "person_id": kid, "bundle_id": b, "name": " 약a ", "source": "manual"}))
+    s = dbm.session_factory()()
+    try:
+        with bypass(s):
+            raw = s.execute(sa.text("SELECT name, name_idx FROM medication ORDER BY created_at")).all()
+            names = s.execute(sa.text("SELECT display_name FROM person")).scalars().all()
+    finally:
+        s.close()
+    assert all("약".encode() not in bytes(r.name) for r in raw)
+    assert raw[0].name_idx == raw[1].name_idx  # 같은 약은 같은 인덱스(공백·대소문자 정리)
+    assert all("하늘이".encode() not in bytes(n) for n in names)
+
+
+@pytest.mark.skipif(not os.environ.get("DANA_TEST_DATABASE_URL"), reason="RLS는 PostgreSQL에서만")
+def test_row_level_security_blocks_other_people(family):  # noqa: ANN001
+    from dana import db as dbm
+    from dana.access import set_session
+
+    s = dbm.session_factory()()
+    try:
+        assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 0  # 세션 값 없음 → 아무것도 안 보임
+        set_session(s, person_ids={family["gran"]}, me=None, device=None)
+        assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 1
+        assert s.execute(sa.text("SELECT count(*) FROM chat_room")).scalar() == 2
+        with pytest.raises(sa.exc.DBAPIError):
+            s.execute(sa.text("UPDATE person SET birth_year = 1 WHERE id = :i").bindparams(i=family["kid"]))
+            s.execute(
+                sa.text(
+                    "INSERT INTO no_symptom_day (id, person_id, version, seq, created_at, updated_at, updated_by,"
+                    " updated_device, local_date, entered_by, entered_via) VALUES (gen_random_uuid(), :p, 1, 999999,"
+                    " now(), now(), :p, :d, current_date, :p, 'self')"
+                ).bindparams(p=family["kid"], d=family["mom"].device_id)
+            )
+    finally:
+        s.rollback()
+        s.close()

@@ -1,0 +1,232 @@
+"""사람 만들기와 초대(OGN · OP11 · OF1 · OG2).
+
+보호자가 먼저 사람을 만들고(폰 없어도 됨), 그 사람의 폰은 역할을 담은 초대로 나중에 붙는다(FR-SHR-007·008).
+"""
+
+import hashlib
+import secrets
+import time as clock
+import uuid
+from datetime import date, time, timedelta
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from . import errors, rows
+from .access import Actor, bypass, set_session
+from .models import Device
+from .schema import TABLES
+
+LIFE_TIME_DEFAULTS = {"morning": time(8, 0), "lunch": time(12, 30), "dinner": time(19, 0), "bedtime": time(22, 0)}
+ALERT_DEFAULTS = (
+    ("no_record", True),
+    ("risk_card", True),
+    ("daily_summary", False),
+    ("visit", True),
+    ("end_soon", True),
+)
+LINK_DAYS = 7
+CODE_MINUTES = 10
+CODE_TRIES = 5
+
+
+def _new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def severity_scale(birth_year: int | None, today: date | None = None) -> str:
+    if birth_year is None:
+        return "adult5"
+    age = (today or date.today()).year - birth_year
+    if age <= 13:
+        return "child3"
+    if age >= 65:
+        return "elder3"
+    return "adult5"
+
+
+def _sub(db: Session, actor: Actor, table: str, values: dict) -> None:
+    rows.insert(db, table, {"id": _new_id(), **values}, actor_person=actor.person_id, actor_device=actor.device_id)
+
+
+def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) -> str:
+    """사람 한 명과 기본값(생활 시간 4칸, 방 2개, 사람 설정, 챙김 관계, 보호자 알림)을 한 트랜잭션에."""
+    pid = data.get("id") or _new_id()
+    actor.grant(db, pid, "self" if guardian_id == pid else "manage")
+    if actor.person_id is None:  # 이 폰의 첫 사람: 행의 '누가'가 자기 자신
+        actor.person_id = pid
+        set_session(db, person_ids=set(actor.allowed), me=pid, device=actor.device_id)
+    values = {
+        "id": pid,
+        "display_name": data["display_name"],
+        "birth_year": data.get("birth_year"),
+        "relation": data.get("relation", "self"),
+        "phone_kind": data.get("phone_kind", "none"),
+        "severity_scale": severity_scale(data.get("birth_year")),
+        "time_zone": data.get("time_zone", "Asia/Seoul"),
+        "created_by": actor.person_id,
+    }
+    if values["severity_scale"] != "adult5":  # 13세 이하·65세 이상은 움직임 한 단계 적게(B5 2.5)
+        values["motion"] = "less"
+    rows.check_enums("person", values)
+    rows.insert(db, "person", values, actor_person=actor.person_id, actor_device=actor.device_id)
+    _sub(db, actor, "care_link", {"person_id": pid, "guardian_id": guardian_id, "permission": "manage"})
+    for slot, at in LIFE_TIME_DEFAULTS.items():
+        _sub(db, actor, "life_time", {"person_id": pid, "slot": slot, "at_time": at})
+    for kind in ("yeonami", "family"):
+        _sub(db, actor, "chat_room", {"person_id": pid, "kind": kind})
+    _sub(db, actor, "person_setting", {"person_id": pid, "snooze_options": [10, 20, 30, 60, "meal", "custom"]})
+    if guardian_id != pid:
+        for kind, on in ALERT_DEFAULTS:
+            _sub(db, actor, "alert_pref", {"person_id": pid, "receiver_id": guardian_id, "kind": kind, "enabled": on})
+    return pid
+
+
+def attach_device(db: Session, device: Device, person_id: str, role: str) -> None:
+    device.person_id = person_id
+    device.role = role
+    ds = TABLES["device_setting"]
+    if db.execute(sa.select(ds.c.id).where(ds.c.device_id == str(device.id))).first() is None:
+        p = TABLES["person"]
+        kind = db.execute(sa.select(p.c.phone_kind).where(p.c.id == person_id)).scalar()
+        rows.insert(
+            db,
+            "device_setting",
+            {
+                "id": _new_id(),
+                "device_id": str(device.id),
+                "quiet_start": time(22),
+                "quiet_end": time(7),
+                "night_close_at": time(22),
+                "night_close_on": not (role == "patient_phone" and kind == "child"),
+            },
+            actor_person=person_id,
+            actor_device=str(device.id),
+        )
+
+
+# ── 초대 ─────────────────────────────────────────────────────────────────────
+
+
+def _h(value: str) -> bytes:
+    return hashlib.sha256(value.encode()).digest()
+
+
+def create_invite(db: Session, actor: Actor, person_id: str, role: str, permission: str | None) -> dict:
+    if not actor.can_write(person_id, "invite"):
+        raise errors.fail(errors.FORBIDDEN)
+    link = secrets.token_urlsafe(32)
+    inv = TABLES["invite"]
+    now = rows.now()
+    while True:
+        code = f"{secrets.randbelow(10**6):06d}"
+        clash = db.execute(
+            sa.select(inv.c.id).where(inv.c.code_hash == _h(code), inv.c.status == "open", inv.c.code_expires_at > now)
+        ).first()
+        if clash is None:
+            break
+    iid = _new_id()
+    values = {
+        "id": iid,
+        "person_id": person_id,
+        "role": role,
+        "permission": permission or ("view" if role == "guardian_phone" else None),
+        "link_hash": _h(link),
+        "link_expires_at": now + timedelta(days=LINK_DAYS),
+        "code_hash": _h(code),
+        "code_expires_at": now + timedelta(minutes=CODE_MINUTES),
+        "status": "open",
+    }
+    rows.check_enums("invite", values)
+    rows.insert(db, "invite", values, actor_person=actor.person_id, actor_device=actor.device_id)
+    return {
+        "invite_id": iid,
+        "link_token": link,
+        "code": code,
+        "link_expires_at": rows.to_json("timestamptz", values["link_expires_at"]),
+        "code_expires_at": rows.to_json("timestamptz", values["code_expires_at"]),
+    }
+
+
+# 기기별 코드 실패(인스턴스 하나·0~1 스케일이라 메모리로 충분)
+_fails: dict[str, list[float]] = {}
+
+
+def _check_tries(device_id: str) -> None:
+    recent = [t for t in _fails.get(device_id, []) if t > clock.monotonic() - CODE_MINUTES * 60]
+    _fails[device_id] = recent
+    if len(recent) >= CODE_TRIES:
+        raise errors.fail(errors.INVITE_LOCKED)
+
+
+def accept_invite(
+    db: Session, actor: Actor, device: Device, *, link_token: str | None, code: str | None, me: dict | None
+) -> dict:
+    inv = TABLES["invite"]
+    now = rows.now()
+    if code is not None:
+        _check_tries(actor.device_id)
+    with bypass(db):  # 아직 권한이 없는 사람의 초대를 찾는다
+        if link_token:
+            row = db.execute(sa.select(inv).where(inv.c.link_hash == _h(link_token))).first()
+            expired = row is not None and rows._aware(row.link_expires_at) <= now
+        else:
+            row = db.execute(sa.select(inv).where(inv.c.code_hash == _h(code or ""), inv.c.status == "open")).first()
+            expired = row is not None and (row.code_expires_at is None or rows._aware(row.code_expires_at) <= now)
+    if row is None or row.status != "open":
+        if code is not None:
+            _fails.setdefault(actor.device_id, []).append(clock.monotonic())
+        raise errors.fail(errors.INVITE_NOT_FOUND)
+    if expired:
+        raise errors.fail(errors.INVITE_EXPIRED)
+    target = str(row.person_id)
+
+    if row.role == "patient_phone":
+        if actor.person_id:
+            raise errors.fail(errors.PERSON_ALREADY)
+        actor.grant(db, target, "self")
+        actor.person_id = target
+        set_session(db, person_ids=set(actor.allowed), me=target, device=actor.device_id)
+        attach_device(db, device, target, "patient_phone")
+    else:
+        if not actor.person_id:
+            if not me or not me.get("display_name"):
+                raise errors.fail(errors.NEED_NAME)
+            mid = me.get("id") or _new_id()
+            mine = create_person(db, actor, {**me, "id": mid, "relation": "self", "phone_kind": "own"}, guardian_id=mid)
+            attach_device(db, device, mine, "guardian_phone")
+        actor.grant(db, target, row.permission or "view")
+        cl = TABLES["care_link"]
+        with bypass(db):
+            old = db.execute(sa.select(cl).where(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)).first()
+        if old is None:
+            _sub(
+                db,
+                actor,
+                "care_link",
+                {"person_id": target, "guardian_id": actor.person_id, "permission": row.permission or "view"},
+            )
+        else:
+            rows.update(
+                db,
+                "care_link",
+                str(old.id),
+                {"permission": row.permission or "view", "deleted_at": None},
+                version=old.version,
+                actor_person=actor.person_id,
+                actor_device=actor.device_id,
+                person_id=target,
+            )
+
+    with bypass(db):
+        rows.update(
+            db,
+            "invite",
+            str(row.id),
+            {"status": "used", "used_device": actor.device_id, "used_at": now},
+            version=row.version,
+            actor_person=actor.person_id,
+            actor_device=actor.device_id,
+            person_id=target,
+        )
+    return {"person_id": target, "role": row.role, "me": actor.person_id}

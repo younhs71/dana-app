@@ -1,0 +1,182 @@
+package com.yoonmaru.dana.sync
+
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
+import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.net.NativeHttp
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 보내기 → 받기 한 바퀴(아키텍처 6장). 앱이 열릴 때와 기록 직후에 부른다. 알림으로 깨우는 것은 S2에서.
+ * - 보내기: outbox를 200줄씩. ok면 지우고, conflict면 서버 줄로 덮고 지우고, forbidden·invalid는 지우고 세어 둔다.
+ * - 받기: seq 순서로. 아직 못 보낸 줄은 덮지 않는다. 새로 챙기게 된 사람은 처음부터 한 번 받는다.
+ */
+class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
+    @Synchronized
+    fun runOnce(): Boolean {
+        val me = http.authed("GET", "/v1/me", null)
+        if (me.status != 200) return false
+        val meJson = JSONObject(me.body)
+        if (meJson.isNull("person_id")) return true // 아직 사람이 없다(첫 화면 OGN 전)
+        d.metaPut(LocalStore.META_ME, meJson.getString("person_id"))
+        d.metaPut(LocalStore.META_DEVICE, meJson.getString("device_id"))
+        return push() && pull()
+    }
+
+    private fun push(): Boolean {
+        while (true) {
+            val batch = d.db.query(
+                "SELECT id, table_name, row_id, op, base_version, payload FROM outbox " +
+                    "WHERE next_try_at <= ? ORDER BY created_at LIMIT $BATCH",
+                arrayOf<Any>(System.currentTimeMillis())
+            ).use { c ->
+                generateSequence { if (c.moveToNext()) c else null }.map {
+                    Pending(
+                        it.getString(0),
+                        it.getString(1),
+                        it.getString(2),
+                        it.getString(3),
+                        if (it.isNull(4)) null else it.getInt(4),
+                        it.getString(5)
+                    )
+                }.toList()
+            }
+            if (batch.isEmpty()) return true
+            val changes = JSONArray()
+            batch.forEach { p ->
+                changes.put(
+                    JSONObject()
+                        .put("table", p.table)
+                        .put("op", p.op)
+                        .put("row", JSONObject(p.payload).put("id", p.rowId))
+                        .put("base_version", p.base ?: JSONObject.NULL)
+                )
+            }
+            val body = JSONObject().put("changes", changes).toString()
+            val r = runCatching { http.authed("POST", "/v1/sync/push", body) }.getOrNull()
+            if (r == null || r.status != 200) {
+                backoff(batch)
+                return false
+            }
+            val results = JSONObject(r.body).getJSONArray("results")
+            d.db.beginTransaction()
+            try {
+                for (i in 0 until results.length()) {
+                    apply(batch[i], results.getJSONObject(i))
+                }
+                d.db.setTransactionSuccessful()
+            } finally {
+                d.db.endTransaction()
+            }
+        }
+    }
+
+    private fun apply(p: Pending, res: JSONObject) {
+        when (res.optString("status")) {
+            "ok" -> if (res.has("version")) {
+                val cv = ContentValues().apply { put("version", res.getInt("version")) }
+                d.db.update(p.table, SQLiteDatabase.CONFLICT_NONE, cv, "id = ?", arrayOf(p.rowId))
+            }
+            "conflict" -> res.optJSONObject("row")?.let { d.putServerRow(p.table, it) } // 먼저 온 서버 줄이 맞다
+            else -> d.metaPut(META_REJECTED, ((d.metaGet(META_REJECTED)?.toIntOrNull() ?: 0) + 1).toString())
+        }
+        d.db.delete("outbox", "id = ?", arrayOf(p.id))
+    }
+
+    private fun backoff(batch: List<Pending>) {
+        batch.forEach {
+            d.db.execSQL(
+                "UPDATE outbox SET tries = tries + 1, next_try_at = ? + min(600000, 5000 * (1 << min(tries, 7))) " +
+                    "WHERE id = ?",
+                arrayOf<Any>(System.currentTimeMillis(), it.id)
+            )
+        }
+    }
+
+    private fun pull(): Boolean {
+        var since = cursor()
+        val newPeople = mutableSetOf<String>()
+        while (true) {
+            val page = fetch(since, null) ?: return false
+            val known = knownPeople()
+            applyPage(page) { table, row ->
+                if (table == "care_link" && row.optString("guardian_id") == d.metaGet(LocalStore.META_ME)) {
+                    val pid = row.optString("person_id")
+                    if (pid !in known) newPeople += pid
+                }
+            }
+            since = page.getLong("next")
+            saveCursor(since)
+            if (!page.optBoolean("more")) break
+        }
+        for (pid in newPeople) {
+            var s = 0L
+            while (true) {
+                val page = fetch(s, pid) ?: return false
+                applyPage(page) { _, _ -> }
+                s = page.getLong("next")
+                if (!page.optBoolean("more")) break
+            }
+        }
+        return true
+    }
+
+    private fun fetch(since: Long, person: String?): JSONObject? {
+        val q = "/v1/sync/pull?since=$since&limit=$PAGE" + (person?.let { "&person_id=$it" } ?: "")
+        val r = runCatching { http.authed("GET", q, null) }.getOrNull() ?: return null
+        return if (r.status == 200) JSONObject(r.body) else null
+    }
+
+    private fun applyPage(page: JSONObject, seen: (String, JSONObject) -> Unit) {
+        val changes = page.getJSONArray("changes")
+        val pendingIds = pendingRowIds()
+        d.db.beginTransaction()
+        try {
+            for (i in 0 until changes.length()) {
+                val ch = changes.getJSONObject(i)
+                val table = ch.getString("table")
+                val row = ch.getJSONObject("row")
+                seen(table, row)
+                if (row.getString("id") !in pendingIds) d.putServerRow(table, row)
+            }
+            d.db.setTransactionSuccessful()
+        } finally {
+            d.db.endTransaction()
+        }
+    }
+
+    private fun pendingRowIds(): Set<String> = d.db.query("SELECT row_id FROM outbox").use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet()
+    }
+
+    private fun knownPeople(): Set<String> = d.db.query("SELECT id FROM person").use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet()
+    }
+
+    private fun cursor(): Long = d.db.query("SELECT last_seq FROM sync_cursor WHERE scope = 'all'").use { c ->
+        if (c.moveToFirst()) c.getLong(0) else 0L
+    }
+
+    private fun saveCursor(seq: Long) {
+        d.db.execSQL(
+            "INSERT OR REPLACE INTO sync_cursor (scope, last_seq, synced_at) VALUES ('all', ?, ?)",
+            arrayOf<Any>(seq, System.currentTimeMillis())
+        )
+    }
+
+    private data class Pending(
+        val id: String,
+        val table: String,
+        val rowId: String,
+        val op: String,
+        val base: Int?,
+        val payload: String
+    )
+
+    private companion object {
+        const val BATCH = 200
+        const val PAGE = 500
+        const val META_REJECTED = "sync_rejected"
+    }
+}

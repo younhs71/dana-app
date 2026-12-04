@@ -1,0 +1,361 @@
+"""동기화(아키텍처 6장 · 데이터모델 1·8장).
+
+보내기(push): 폰이 바꾼 줄을 한 줄씩 받는다. 줄마다 결과(ok·conflict·forbidden·invalid)를 돌려주고,
+한 줄의 실패가 다른 줄을 막지 않는다(줄마다 SAVEPOINT).
+- 새 줄: id로 넣는다. 같은 id·같은 회차(일정+날)가 이미 있으면 conflict + 서버 줄 → '먼저 온 것이 이김'.
+- 고침·지움: base_version이 서버 version과 같을 때만. 다르면 conflict(409 성격) + 서버 줄.
+받기(pull): seq > since 인 줄을 seq 순서로. 지운 줄(deleted_at)도 보낸다.
+"""
+
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import rows
+from . import schema_spec as spec
+from .access import Actor
+from .schema import INFO, SYNC_TABLES, TABLES
+
+MAX_PUSH = 500
+FUTURE_SLACK = timedelta(minutes=1)
+LATE_AFTER = timedelta(hours=2)
+_NS = uuid.UUID(spec.DOSE_NAMESPACE)
+
+# 폰이 sync로 만들 수 없는 표(전용 API가 있거나 서버만 씀)
+NO_CLIENT_INSERT = {"person", "care_link", "scenario_def", "med_change"}
+NO_CLIENT_UPDATE = {"care_link", "scenario_def", "med_change", *spec.INSERT_ONLY}
+FUTURE_COLUMNS = {("dose_occurrence", "taken_at"), ("prn_dose", "taken_at"), ("symptom_record", "started_at")}
+PAST_DATES = {("med_bundle", "received_on"), ("medication", "prescribed_on")}
+
+
+def occurrence_id(schedule_id: str, local_date: str) -> str:
+    return str(uuid.uuid5(_NS, f"{schedule_id}:{local_date}"))
+
+
+class Reject(Exception):  # noqa: N818
+    def __init__(self, status: str, message: str = "") -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+# ── 검사 ─────────────────────────────────────────────────────────────────────
+
+
+def _person(db: Session, pid: str) -> Any:
+    p = TABLES["person"]
+    return db.execute(sa.select(p).where(p.c.id == pid)).first()
+
+
+def _today(db: Session, pid: str) -> date:
+    row = _person(db, pid)
+    tz = ZoneInfo(row.time_zone if row else "Asia/Seoul")
+    return datetime.now(tz).date()
+
+
+def consent_ok(db: Session, pid: str) -> bool:
+    """같이 보기·민감정보 동의가 살아 있어야(14세 미만은 법정대리인까지) 건강 기록을 받는다."""
+    c = TABLES["consent"]
+    latest: dict[str, bool] = {}
+    for kind, granted in db.execute(
+        sa.select(c.c.kind, c.c.granted).where(c.c.person_id == pid).order_by(c.c.at, c.c.seq)
+    ):
+        latest[kind] = granted
+    need = {"share", "sensitive"}
+    person = _person(db, pid)
+    if person is not None and person.birth_year and _today(db, pid).year - person.birth_year < 14:
+        need.add("legal_rep")
+    return all(latest.get(k) for k in need)
+
+
+def validate(db: Session, table: str, v: dict, pid: str) -> None:
+    now = rows.now()
+    for t, c in FUTURE_COLUMNS:
+        if t == table and v.get(c) is not None and v[c] > now + FUTURE_SLACK:
+            raise Reject("invalid", f"{table}.{c} 미래 시각")
+    for t, c in PAST_DATES:
+        if t == table and v.get(c) is not None and v[c] > _today(db, pid):
+            raise Reject("invalid", f"{table}.{c} 미래 날짜")
+    if table == "dose_schedule" and "slot" in v and (v.get("slot") is None) == (v.get("fixed_time") is None):
+        raise Reject("invalid", "dose_schedule: slot과 fixed_time 중 하나만")
+    if table == "dose_occurrence" and v.get("status") == "taken" and v.get("taken_at") is None:
+        raise Reject("invalid", "dose_occurrence.taken_at 필요")
+    if table == "symptom_record" and ("severity" in v or "severity_word" in v):
+        person = _person(db, pid)
+        words = spec.SEVERITY_WORDS.get(person.severity_scale if person else "adult5", {})
+        if words.get(v.get("severity_word") or "") != v.get("severity"):
+            raise Reject("invalid", "symptom_record: 세기와 고른 말이 척도에 맞지 않음")
+
+
+def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict:
+    """서버가 계산해 넣는 값."""
+    out = dict(v)
+    if new and "entered_by" in {c.name for c in INFO[table].cols}:
+        out["entered_by"] = actor.person_id  # 폰 값을 믿지 않는다(R17)
+    if table == "dose_occurrence" and out.get("taken_at") is not None and out.get("planned_at") is not None:
+        out["late_entry"] = abs(out["taken_at"] - out["planned_at"]) > LATE_AFTER
+    if table == "medication" and out.get("prescribed_on") and out.get("days_supply"):
+        out["ends_on"] = out["prescribed_on"] + timedelta(days=out["days_supply"] - 1)
+    if table == "symptom_record" and new and "place_id" in out:
+        sp = TABLES["symptom_place"]
+        src = db.execute(sa.select(sp).where(sp.c.id == out["place_id"])).first()
+        if src is None:
+            raise Reject("invalid", "symptom_record.place_id")
+        out["place_name"] = rows.open_row(db, "symptom_place", src)["name"]  # 기록 당시 이름(R15)
+    return out
+
+
+# ── 뒤따르는 일 ───────────────────────────────────────────────────────────────
+
+
+def _subject_keys(table: str, v: dict) -> list[str]:
+    if table == "dose_occurrence" and v.get("status") in ("taken", "not_taken"):
+        return [f"dose:{v['id']}"]
+    if table in ("symptom_record", "no_symptom_day") and v.get("local_date"):
+        return [f"night:{rows.to_json('date', v['local_date'])}"]
+    if table == "prn_dose":
+        return [f"prn:{v['id']}"]
+    return []
+
+
+def after_write(db: Session, actor: Actor, table: str, v: dict, pid: str) -> None:
+    """답 = 기록(R20). 보호자가 대신 적으면 그 사람의 열린 물음을 조용히 닫고 한 줄 남김(R18)."""
+    keys = _subject_keys(table, v)
+    if not keys:
+        return
+    by_guardian = v.get("entered_via") == "guardian"
+    cm = TABLES["chat_message"]
+    opened = db.execute(
+        sa.select(cm).where(cm.c.person_id == pid, cm.c.subject_key.in_(keys), cm.c.state == "open")
+    ).all()
+    for q in opened:
+        rows.update(
+            db,
+            "chat_message",
+            str(q.id),
+            {"state": "closed_silent" if by_guardian else "answered", "answer_type": table, "answer_id": v["id"]},
+            version=q.version,
+            actor_person=actor.person_id,
+            actor_device=actor.device_id,
+            person_id=pid,
+        )
+    if by_guardian and opened:
+        rooms = TABLES["chat_room"]
+        room = db.execute(sa.select(rooms.c.id).where(rooms.c.person_id == pid, rooms.c.kind == "yeonami")).scalar()
+        if room:
+            rows.insert(
+                db,
+                "chat_message",
+                {
+                    "id": str(uuid.uuid4()),
+                    "person_id": pid,
+                    "room_id": str(room),
+                    "sender_kind": "system",
+                    "sender_id": actor.person_id,
+                    "kind": "recorded_line",
+                    "body": "recorded_by_guardian",
+                },
+                actor_person=actor.person_id,
+                actor_device=actor.device_id,
+            )
+
+
+def med_change(
+    db: Session, actor: Actor, pid: str, kind: str, medication_id: str | None, bundle_id: str | None
+) -> None:
+    rows.insert(
+        db,
+        "med_change",
+        {
+            "id": str(uuid.uuid4()),
+            "person_id": pid,
+            "on_date": _today(db, pid),
+            "kind": kind,
+            "medication_id": medication_id,
+            "bundle_id": bundle_id,
+        },
+        actor_person=actor.person_id,
+        actor_device=actor.device_id,
+    )
+
+
+# ── 보내기 ───────────────────────────────────────────────────────────────────
+
+
+def _person_for(db: Session, table: str, v: dict, current: Any) -> str | None:
+    if table == "device_setting":
+        return None
+    if current is not None:
+        return str(rows.person_of(table, dict(current._mapping)))
+    return rows.person_of(table, v)
+
+
+def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool]) -> dict:
+    table, op, raw = change.get("table"), change.get("op", "upsert"), change.get("row") or {}
+    if table not in SYNC_TABLES:
+        raise Reject("invalid", "모르는 표")
+    v = rows.parse_client_row(table, raw)
+    row_id = v.get("id")
+    if not row_id:
+        raise Reject("invalid", "id 필요")
+    current = rows.get(db, table, row_id)
+    pid = _person_for(db, table, v, current)
+
+    if table == "device_setting":
+        dev = str(current.device_id) if current is not None else v.get("device_id")
+        if dev != actor.device_id:
+            raise Reject("forbidden")
+    elif not actor.can_write(pid, table):
+        raise Reject("forbidden")
+    if current is None and "person_id" in v and pid != v["person_id"]:
+        raise Reject("forbidden")
+    if current is not None and "person_id" in v and str(current.person_id) != v["person_id"]:
+        raise Reject("invalid", "person_id는 바꿀 수 없음")
+    if pid and table in spec.HEALTH:
+        if pid not in consent_cache:
+            consent_cache[pid] = consent_ok(db, pid)
+        if not consent_cache[pid]:
+            raise Reject("consent_required")
+
+    if current is None:
+        if op == "delete":
+            return {"status": "ok"}
+        if table in NO_CLIENT_INSERT:
+            raise Reject("forbidden")
+        if table == "dose_occurrence":
+            want = occurrence_id(str(v.get("schedule_id")), rows.to_json("date", v.get("local_date")))
+            if row_id != want:
+                raise Reject("invalid", "dose_occurrence.id = uuid5(일정, 날)")
+        if table == "device_setting":
+            v["device_id"] = actor.device_id
+        validate(db, table, v, pid or "")
+        v = derive(db, table, v, actor, new=True)
+        try:
+            with db.begin_nested():
+                rows.insert(db, table, v, actor_person=actor.person_id, actor_device=actor.device_id)
+        except IntegrityError:
+            # 같은 회차를 다른 폰이 먼저 적었거나(UNIQUE), 같은 id가 방금 들어왔다
+            existing = _existing_for_conflict(db, table, v)
+            if existing is None:
+                raise Reject("invalid", "제약 조건") from None
+            return {"status": "conflict", "row": rows.open_row(db, table, existing)}
+        if table == "medication":
+            med_change(db, actor, pid or "", "start", row_id, v.get("bundle_id"))
+        after_write(db, actor, table, v, pid or "")
+        return {"status": "ok", "version": 1}
+
+    base = change.get("base_version")
+    if table in NO_CLIENT_UPDATE or (table == "person" and op == "delete"):
+        raise Reject("forbidden")
+    if base != current.version:
+        return {"status": "conflict", "row": rows.open_row(db, table, current)}
+    if op == "delete":
+        changes: dict = {"deleted_at": rows.now()}
+    else:
+        changes = {k: x for k, x in v.items() if k != "id"}
+        old = {k: rows._aware(x) if isinstance(x, datetime) else x for k, x in current._mapping.items()}
+        merged = {**old, **changes}
+        validate(db, table, merged, pid or "")
+        changes = {
+            k: x
+            for k, x in derive(db, table, merged, actor, new=False).items()
+            if k in changes or k in ("late_entry", "ends_on")
+        }
+    n = rows.update(
+        db,
+        table,
+        row_id,
+        changes,
+        version=current.version,
+        actor_person=actor.person_id,
+        actor_device=actor.device_id,
+        person_id=pid,
+    )
+    if n == 0:
+        latest = rows.get(db, table, row_id)
+        return {"status": "conflict", "row": rows.open_row(db, table, latest)}
+    if table == "medication":
+        if op == "delete":
+            med_change(db, actor, pid or "", "end", row_id, str(current.bundle_id))
+        elif "amount" in changes and changes["amount"] != current.amount:
+            med_change(db, actor, pid or "", "dose", row_id, str(current.bundle_id))
+    if op != "delete":
+        after_write(db, actor, table, {**dict(current._mapping), **changes, "id": row_id}, pid or "")
+    return {"status": "ok", "version": current.version + 1}
+
+
+def _existing_for_conflict(db: Session, table: str, v: dict) -> Any:
+    found = rows.get(db, table, v["id"])
+    if found is not None:
+        return found
+    if table == "dose_occurrence":
+        t = TABLES[table]
+        return db.execute(
+            sa.select(t).where(t.c.schedule_id == v["schedule_id"], t.c.local_date == v["local_date"])
+        ).first()
+    return None
+
+
+def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
+    results = []
+    consent_cache: dict[str, bool] = {}
+    for ch in changes:
+        rid = (ch.get("row") or {}).get("id")
+        try:
+            with db.begin_nested():
+                res = apply(db, actor, ch, consent_cache)
+        except Reject as r:
+            res = {"status": r.status, **({"message": r.message} if r.message else {})}
+        except rows.InvalidValueError as e:
+            res = {"status": "invalid", "message": str(e)}
+        if res.get("status") == "consent_required":
+            res = {"status": "forbidden", "message": "consent_required"}
+        results.append({"table": ch.get("table"), "id": rid, **res})
+    db.commit()
+    return results
+
+
+# ── 받기 ─────────────────────────────────────────────────────────────────────
+
+
+def _visible(table: str, actor: Actor) -> sa.ColumnElement[bool]:
+    t = TABLES[table]
+    ids = list(actor.allowed)
+    if table == "person":
+        return t.c.id.in_(ids)
+    if table == "care_link":
+        return sa.or_(t.c.person_id.in_(ids), t.c.guardian_id == actor.person_id)
+    if table == "device_setting":
+        return t.c.device_id == actor.device_id
+    if table == "scenario_def":
+        return sa.true()
+    return t.c.person_id.in_(ids)
+
+
+def pull(db: Session, actor: Actor, since: int, limit: int, only_person: str | None) -> dict:
+    if only_person and not actor.can_read(only_person):
+        only_person = None
+    picked: list[tuple[int, str, Any]] = []
+    for table in SYNC_TABLES:
+        t = TABLES[table]
+        cond = sa.and_(t.c.seq > since, _visible(table, actor))
+        if only_person and "person_id" in t.c:
+            cond = sa.and_(cond, t.c.person_id == only_person)
+        elif only_person and table == "person":
+            cond = sa.and_(cond, t.c.id == only_person)
+        for r in db.execute(sa.select(t).where(cond).order_by(t.c.seq).limit(limit + 1)):
+            picked.append((r.seq, table, r))
+    picked.sort(key=lambda x: x[0])
+    more = len(picked) > limit
+    picked = picked[:limit]
+    return {
+        "changes": [{"table": tb, "row": rows.open_row(db, tb, r)} for _, tb, r in picked],
+        "next": picked[-1][0] if picked else since,
+        "more": more,
+        "server_time": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+    }
