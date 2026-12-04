@@ -1,0 +1,79 @@
+package com.yoonmaru.dana.dose
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.yoonmaru.dana.MainActivity
+import com.yoonmaru.dana.R
+
+/**
+ * 약 알림. 제목은 '아침 약 먹을 시간이에요'처럼 때만, 약 이름은 넣지 않는다(R22).
+ * 잠금 화면에는 앱 이름만 보이게(VISIBILITY_PRIVATE, 보안설계서 8장).
+ * 버튼: 먹었어요 · 조금 있다가(아이 폰은 '조금 뒤에', FR-NTF-005).
+ */
+object DoseNotifier {
+    const val CH_SOUND = "dose_sound"
+    const val CH_QUIET = "dose_quiet"
+
+    fun channels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CH_SOUND, "약 알람(소리)", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_QUIET, "약 알림(조용히)", NotificationManager.IMPORTANCE_LOW).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                setSound(null, null)
+                enableVibration(false)
+            }
+        )
+    }
+
+    fun show(context: Context, occurrenceId: String, slot: String?, quiet: Boolean, child: Boolean) {
+        channels(context)
+        val id = occurrenceId.hashCode()
+        val open = PendingIntent.getActivity(
+            context,
+            id,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(DosePlanner.title(slot))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle("다나")
+                    .build()
+            )
+            .addAction(0, "먹었어요", action(context, occurrenceId, DoseActionReceiver.TAKEN))
+            .addAction(0, laterLabel(child), action(context, occurrenceId, DoseActionReceiver.LATER))
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(id, n)
+    }
+
+    fun laterLabel(child: Boolean): String = if (child) "조금 뒤에" else "조금 있다가"
+
+    fun cancel(context: Context, occurrenceId: String) {
+        context.getSystemService(NotificationManager::class.java).cancel(occurrenceId.hashCode())
+    }
+
+    private fun action(context: Context, occurrenceId: String, what: String): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        (occurrenceId + what).hashCode(),
+        Intent(context, DoseActionReceiver::class.java)
+            .setAction(what)
+            .putExtra(AlarmScheduler.EXTRA_OCCURRENCE, occurrenceId),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+}

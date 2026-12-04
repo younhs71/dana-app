@@ -4,6 +4,7 @@ import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 import com.yoonmaru.dana.bridge.DanaCorePlugin
 import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.WebUpdater
@@ -29,6 +30,7 @@ class MainActivity : BridgeActivity() {
         val app = applicationContext
         thread(name = "dana-sync", isDaemon = true) {
             runCatching { SyncEngine(DanaDb.get(app), NativeHttp(app)).runOnce() }
+            runCatching { AlarmScheduler.reschedule(app) }
         }
     }
 }

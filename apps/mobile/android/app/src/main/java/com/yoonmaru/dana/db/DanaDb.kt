@@ -86,6 +86,34 @@ class DanaDb private constructor(context: Context) {
         }
     }
 
+    /**
+     * 화면이 읽는 길(브리지 dbSelect). 표·열 이름은 columns.json에 있는 것만, 값은 바인딩으로(SQL을 받지 않는다).
+     * where: 열 → 값(같음), orderBy: "열" 또는 "열 desc"
+     */
+    fun select(table: String, where: Map<String, Any?>, orderBy: String?, limit: Int): List<JSONObject> {
+        val cols = columns[table] ?: throw IllegalArgumentException("모르는 표")
+        require(where.keys.all { it in cols }) { "모르는 열" }
+        val order = orderBy?.trim()?.split(" ")?.let { parts ->
+            require(parts[0] in cols && (parts.size == 1 || parts[1].lowercase() in setOf("asc", "desc"))) { "정렬" }
+            " ORDER BY ${parts.joinToString(" ")}"
+        } ?: ""
+        val args = mutableListOf<Any?>()
+        val cond = where.entries.joinToString(" AND ") { (k, v) ->
+            if (v == null) {
+                "$k IS NULL"
+            } else {
+                args += Convert.toLocal(cols.getValue(k), v)
+                "$k = ?"
+            }
+        }
+        val sql = "SELECT id FROM $table" + (if (cond.isEmpty()) "" else " WHERE $cond") + order +
+            " LIMIT ${limit.coerceIn(1, 1000)}"
+        val ids = db.query(sql, args.toTypedArray()).use { c ->
+            generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList()
+        }
+        return ids.mapNotNull { rowJson(table, it) }
+    }
+
     fun metaGet(key: String): String? = metaGet(db, key)
 
     fun metaPut(key: String, value: String) = metaPut(db, key, value)

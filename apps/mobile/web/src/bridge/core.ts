@@ -1,9 +1,24 @@
 import { registerPlugin } from '@capacitor/core'
 
 /**
- * 폰 기능 플러그인(브리지 1판). 안드로이드: com/yoonmaru/dana/bridge/DanaCorePlugin.kt
+ * 폰 기능 플러그인(브리지 2판). 안드로이드: com/yoonmaru/dana/bridge/DanaCorePlugin.kt
  * 메서드를 더하거나 바꾸면 BRIDGE_LEVEL(양쪽)을 올린다 → CI가 APK를 만든다.
  */
+/** 폰 DB 한 줄(서버 JSON 형식: 시각은 UTC ISO, 참거짓은 boolean) */
+export type Row = Record<string, unknown> & { id: string }
+
+/** 그날 회차(계산값) + 기록 상태 */
+export interface Dose {
+  id: string
+  scheduleId: string
+  bundleId: string
+  slot: 'morning' | 'lunch' | 'dinner' | 'bedtime' | null
+  plannedAt: string
+  quiet: boolean
+  status: 'taken' | 'not_taken' | 'postponed' | 'no_record' | null
+  movedAt: string | null
+}
+
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
   appInfo(): Promise<{ native: number; web: number; bridge: number }>
@@ -11,6 +26,29 @@ export interface DanaCorePlugin {
   getToken(options: { refresh: boolean }): Promise<{ token: string | null }>
   /** 새 화면 묶음이 제대로 떴다는 신호(안 오면 다음 실행 때 앞 화면으로 되돌림) */
   webReady(): Promise<void>
+
+  // ── 2판 ──
+  /** 폰 DB 읽기(표·열은 정해진 것만). where는 같음 조건, orderBy는 "열" 또는 "열 desc" */
+  dbSelect(options: { table: string; where?: Record<string, unknown>; orderBy?: string; limit?: number }): Promise<{
+    rows: Row[]
+  }>
+  /** 폰 DB 쓰기: 바로 저장하고 서버로 보낼 줄에 넣는다(화면은 서버를 기다리지 않는다) */
+  dbWrite(options: { table: string; row: Partial<Row>; delete?: boolean }): Promise<{ id: string }>
+  /** 보내기·받기 한 바퀴 */
+  syncNow(): Promise<{ ok: boolean }>
+  /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
+  doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
+  /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */
+  doseAnswer(options: {
+    occurrenceId: string
+    answer: 'taken' | 'not_taken' | 'later'
+    takenAt?: string
+    minutes?: number
+  }): Promise<{ ok: boolean }>
+  /** 알림·정확한 알람 권한 상태 */
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
+  /** 권한 요청(알림은 시스템 물음, 정확한 알람은 설정 화면) */
+  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' }): Promise<void>
 }
 
 export const DanaCore = registerPlugin<DanaCorePlugin>('DanaCore')

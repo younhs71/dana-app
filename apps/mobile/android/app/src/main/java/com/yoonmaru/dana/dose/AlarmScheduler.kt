@@ -1,0 +1,90 @@
+package com.yoonmaru.dana.dose
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
+import com.yoonmaru.dana.db.DanaDb
+import java.time.LocalDate
+
+/**
+ * 앞으로 2일치 약 알람을 건다(서버·네트워크가 없어도 울리게, 테스트계획 1.1-1).
+ * 이미 먹었어요·안 먹어요로 끝난 회차는 걸지 않는다. 미룬 회차는 미룬 시각에 건다.
+ * 일정·생활 시간이 바뀌거나 받기(pull)가 끝나면, 부팅·시간대 변경 때 다시 부른다.
+ */
+object AlarmScheduler {
+    const val EXTRA_OCCURRENCE = "occurrence"
+    private const val DAYS = 2L
+
+    @Synchronized
+    fun reschedule(context: Context) {
+        val d = DanaDb.get(context)
+        val repo = DoseRepo(d)
+        val me = repo.me ?: return
+        val am = context.getSystemService(AlarmManager::class.java)
+        clearAll(context, d, am)
+        val now = System.currentTimeMillis()
+        val today = LocalDate.now(repo.zone(me))
+        for (i in 0..DAYS) {
+            for (o in repo.plan(me, today.plusDays(i))) {
+                val st = repo.state(o.id)
+                if (st != null && st.first in FINAL) continue
+                val at = st?.second ?: o.plannedAtMillis
+                if (at < now - LATE_WINDOW) continue
+                val code = (o.id.hashCode() and 0x7fffffff)
+                set(context, am, maxOf(at, now + 1_000), o.id, code, o.quiet)
+                d.db.insert(
+                    "alarm_slot",
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                    ContentValues().apply {
+                        put("occurrence_id", o.id)
+                        put("person_id", me)
+                        put("fire_at", at)
+                        put("kind", "dose")
+                        put("quiet", if (o.quiet) 1 else 0)
+                        put("os_request_code", code)
+                    }
+                )
+            }
+        }
+    }
+
+    fun set(context: Context, am: AlarmManager, at: Long, occurrenceId: String, code: Int, quiet: Boolean) {
+        val pi = PendingIntent.getBroadcast(
+            context,
+            code,
+            Intent(context, AlarmReceiver::class.java)
+                .putExtra(EXTRA_OCCURRENCE, occurrenceId)
+                .putExtra("quiet", quiet),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } else {
+            // 정확한 알람 권한이 없으면 몇 분 늦을 수 있다. 화면에서 권한 안내(SC12)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    private fun clearAll(context: Context, d: DanaDb, am: AlarmManager) {
+        d.db.query("SELECT occurrence_id, os_request_code FROM alarm_slot").use { c ->
+            while (c.moveToNext()) {
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    c.getInt(1),
+                    Intent(context, AlarmReceiver::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (pi != null) am.cancel(pi)
+            }
+        }
+        d.db.delete("alarm_slot", null, null)
+    }
+
+    private val FINAL = setOf("taken", "not_taken", "no_record")
+
+    /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
+    private const val LATE_WINDOW = 30 * 60 * 1000L
+}

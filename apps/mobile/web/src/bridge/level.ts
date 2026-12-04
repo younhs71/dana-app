@@ -6,4 +6,4 @@
  * - 새 API를 부르는 것만으로는 올리지 않는다(서버 통로는 경로를 가리지 않으므로).
  * - 네이티브 쪽 같은 값: apps/mobile/android/app/src/main/java/com/yoonmaru/dana/bridge/Bridge.kt
  */
-export const BRIDGE_LEVEL = 1
+export const BRIDGE_LEVEL = 2
