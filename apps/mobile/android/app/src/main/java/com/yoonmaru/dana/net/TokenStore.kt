@@ -1,4 +1,4 @@
-package com.yoonmaru.dana.gateway
+package com.yoonmaru.dana.net
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -15,7 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
  * 토큰은 이 클래스와 HttpGateway 밖으로 나가지 않는다(화면에 전달하지 않음).
  */
 class TokenStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("dana_gateway", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("dana_device", Context.MODE_PRIVATE)
 
     fun get(): String? {
         val enc = prefs.getString(KEY, null) ?: return null
@@ -45,7 +45,7 @@ class TokenStore(context: Context) {
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .build(),
+                .build()
         )
         return gen.generateKey()
     }

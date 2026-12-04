@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jlleitschuh.gradle.ktlint'
 
 android {
     namespace = "com.yoonmaru.dana"
@@ -67,4 +68,11 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+ktlint {
+    version = "1.5.0"
+    android = true
+    // 생성된 코드는 검사하지 않는다
+    filter { exclude { it.file.path.contains("/build/") } }
 }

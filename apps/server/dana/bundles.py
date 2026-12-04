@@ -48,7 +48,9 @@ class BlobStore:
         from azure.identity import ManagedIdentityCredential
         from azure.storage.blob import BlobServiceClient
 
-        svc = BlobServiceClient(f"https://{account}.blob.core.windows.net", credential=ManagedIdentityCredential(client_id=client_id))
+        svc = BlobServiceClient(
+            f"https://{account}.blob.core.windows.net", credential=ManagedIdentityCredential(client_id=client_id)
+        )
         self.container = svc.get_container_client(container)
 
     def put(self, version: int, data: bytes) -> None:

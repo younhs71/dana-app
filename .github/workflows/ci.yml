@@ -37,8 +37,8 @@ jobs:
               - 'apps/server/**'
             web:
               - 'apps/mobile/web/**'
-              - 'scripts/web_bundle.py'
-              - 'scripts/check_*.py'
+              - 'scripts/**'
+              - 'ruff.toml'
             android:
               - 'apps/mobile/android/**'
               - 'apps/mobile/web/src/bridge/**'
@@ -60,7 +60,13 @@ jobs:
           cache: pip
           cache-dependency-path: apps/server/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - name: 코드 표준 (ruff 린트·정렬, mypy 타입)
+        run: |
+          ruff check .
+          ruff format --check .
+          mypy
+      - name: 시험 (커버리지 70% 이상)
+        run: python -m pytest -q
 
   server-deploy:
     needs: [changes, server]
@@ -97,6 +103,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/web/package-lock.json
       - run: npm ci
+      - name: 코드 표준 (eslint · prettier)
+        run: npm run lint
       - run: npx vitest run
       - run: npx tsc -b
       - run: npx vite build
@@ -105,6 +113,8 @@ jobs:
       - name: 성능 예산 · 브리지 판 확인
         working-directory: .
         run: |
+          pip install ruff==0.11.13
+          ruff check scripts && ruff format --check scripts
           python3 scripts/check_bundle_size.py apps/mobile/web/dist
           python3 scripts/check_bridge_level.py
       - name: 화면 묶음 서명 · 등록 (APK 재설치 없이 다음 실행 때 교체)
@@ -144,7 +154,7 @@ jobs:
         working-directory: apps/mobile/android
         env:
           DANA_WEB_PUBLIC_KEY: ${{ vars.DANA_WEB_PUBLIC_KEY }}
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: ./gradlew --no-daemon ktlintCheck testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: dana-debug-${{ github.run_number }}

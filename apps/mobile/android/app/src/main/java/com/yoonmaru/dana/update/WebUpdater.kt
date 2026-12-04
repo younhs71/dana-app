@@ -46,7 +46,12 @@ object WebUpdater {
     fun onLaunch(c: Context) {
         val p = prefs(c)
         if (p.getInt(KEY_LAST_NATIVE, -1) != BuildConfig.VERSION_CODE) {
-            p.edit().putInt(KEY_LAST_NATIVE, BuildConfig.VERSION_CODE).putInt(KEY_WEB, 0).remove(KEY_PENDING).putInt(KEY_ATTEMPTS, 0).apply()
+            p.edit()
+                .putInt(KEY_LAST_NATIVE, BuildConfig.VERSION_CODE)
+                .putInt(KEY_WEB, 0)
+                .remove(KEY_PENDING)
+                .putInt(KEY_ATTEMPTS, 0)
+                .apply()
             cap(c).edit().putString(CAP_PATH, "").apply()
             root(c).deleteRecursively()
             return
@@ -73,7 +78,8 @@ object WebUpdater {
         p.edit().putStringSet(KEY_BAD, bad).remove(KEY_PENDING).putInt(KEY_ATTEMPTS, 0).apply()
         val current = webVersion(c)
         val prev = File(root(c), current.toString())
-        cap(c).edit().putString(CAP_PATH, if (current > 0 && File(prev, "index.html").exists()) prev.absolutePath else "").apply()
+        val back = if (current > 0 && File(prev, "index.html").exists()) prev.absolutePath else ""
+        cap(c).edit().putString(CAP_PATH, back).apply()
         File(root(c), version.toString()).deleteRecursively()
     }
 
@@ -99,7 +105,8 @@ object WebUpdater {
         val minBridge = w.optInt("min_bridge", Int.MAX_VALUE)
         val sig = w.optString("signature", "")
         val bad = prefs(c).getStringSet(KEY_BAD, emptySet()).orEmpty()
-        if (v <= webVersion(c) || v <= prefs(c).getInt(KEY_PENDING, 0) || v.toString() in bad || minBridge > Bridge.LEVEL) return
+        val notNewer = v <= webVersion(c) || v <= prefs(c).getInt(KEY_PENDING, 0)
+        if (notNewer || v.toString() in bad || minBridge > Bridge.LEVEL) return
         val zip = runCatching { download(v) }.getOrNull() ?: return
         if (!BundleVerifier.verify(zip, v, sha, minBridge, sig, key)) return
         val dir = File(root(c), v.toString())
@@ -112,7 +119,8 @@ object WebUpdater {
     }
 
     private fun download(version: Int): ByteArray {
-        val c = (URL("${BuildConfig.SERVER_URL.trimEnd('/')}/v1/app/web/$version.zip").openConnection() as HttpURLConnection).apply {
+        val url = URL("${BuildConfig.SERVER_URL.trimEnd('/')}/v1/app/web-bundles/$version")
+        val c = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 30_000
         }

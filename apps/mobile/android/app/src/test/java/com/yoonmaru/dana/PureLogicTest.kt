@@ -1,7 +1,7 @@
 package com.yoonmaru.dana
 
 import com.yoonmaru.dana.bridge.Bridge
-import com.yoonmaru.dana.gateway.PathGuard
+import com.yoonmaru.dana.net.PathGuard
 import com.yoonmaru.dana.update.BundleVerifier
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -22,7 +22,16 @@ class PureLogicTest {
     fun pathGuard_allowsOnlyV1RelativePaths() {
         assertTrue(PathGuard.allowed("/v1/me"))
         assertTrue(PathGuard.allowed("/v1/sync/pull?cursor=12&limit=50"))
-        for (p in listOf("https://evil.example/v1/me", "//evil/v1", "/internal/app/policy", "/v1/../internal", "/v1/%2e%2e/x", "/v1//me", "/v2/me")) {
+        val rejected = listOf(
+            "https://evil.example/v1/me",
+            "//evil/v1",
+            "/internal/app/policy",
+            "/v1/../internal",
+            "/v1/%2e%2e/x",
+            "/v1//me",
+            "/v2/me"
+        )
+        for (p in rejected) {
             assertFalse(p, PathGuard.allowed(p))
         }
         assertFalse(PathGuard.allowedMethod("TRACE"))

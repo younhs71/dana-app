@@ -19,16 +19,25 @@ object BundleVerifier {
     private const val MAX_FILES = 600
     private const val MAX_UNZIPPED = 40_000_000L
 
-    fun message(version: Int, sha256: String, minBridge: Int): ByteArray = "dana-web:$version:$sha256:$minBridge".toByteArray()
+    fun message(version: Int, sha256: String, minBridge: Int): ByteArray =
+        "dana-web:$version:$sha256:$minBridge".toByteArray()
 
     fun publicKey(b64: String): PublicKey? = runCatching {
         KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(b64)))
     }.getOrNull()
 
-    fun sha256Hex(data: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+    fun sha256Hex(data: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
 
     /** SHA-256 일치 + Ed25519 서명 확인. 둘 다 맞아야 쓴다 */
-    fun verify(zip: ByteArray, version: Int, sha256: String, minBridge: Int, signatureB64: String, key: PublicKey): Boolean {
+    fun verify(
+        zip: ByteArray,
+        version: Int,
+        sha256: String,
+        minBridge: Int,
+        signatureB64: String,
+        key: PublicKey
+    ): Boolean {
         if (sha256Hex(zip) != sha256) return false
         return runCatching {
             Signature.getInstance("Ed25519").run {

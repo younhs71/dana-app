@@ -4,7 +4,7 @@
 
 - dist 폴더를 zip으로 묶고(파일 순서·시각 고정 → 같은 내용이면 같은 sha256) SHA-256을 낸다.
 - 서명 키(Ed25519 개인키, PEM)는 환경 변수 DANA_WEB_SIGNING_KEY로만 받는다(GitHub Secret). 파일로 쓰지 않는다.
-- --upload를 주면 /internal/app/web-bundle 로 올린다(DANA_INTERNAL_SECRET 머리글).
+- --upload를 주면 /internal/app/web-bundles 로 올린다(DANA_INTERNAL_SECRET 머리글).
 서명 내용은 서버(dana/bundles.py)·앱(BundleVerifier.kt)과 같다: "dana-web:{version}:{sha256}:{min_bridge}"
 """
 
@@ -49,10 +49,15 @@ def upload(url: str, fields: dict, data: bytes) -> None:
     parts = []
     for k, v in fields.items():
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
-    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="web.zip"\r\nContent-Type: application/zip\r\n\r\n'.encode() + data + b"\r\n")
+    file_head = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="web.zip"\r\n'
+        "Content-Type: application/zip\r\n\r\n"
+    )
+    parts.append(file_head.encode() + data + b"\r\n")
     parts.append(f"--{boundary}--\r\n".encode())
     req = urllib.request.Request(
-        url.rstrip("/") + "/internal/app/web-bundle",
+        url.rstrip("/") + "/internal/app/web-bundles",
         data=b"".join(parts),
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-Dana-Internal": secret},
         method="POST",

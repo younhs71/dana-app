@@ -1,4 +1,4 @@
-package com.yoonmaru.dana.gateway
+package com.yoonmaru.dana.net
 
 import android.content.Context
 import com.yoonmaru.dana.BuildConfig

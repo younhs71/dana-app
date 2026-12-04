@@ -15,7 +15,7 @@ def _upload(client, version: int, min_bridge: int, data: bytes = b"PK-zip", secr
     key = Ed25519PrivateKey.generate()
     sig = base64.b64encode(key.sign(bundles.message(version, sha, min_bridge))).decode()
     return client.post(
-        "/internal/app/web-bundle",
+        "/internal/app/web-bundles",
         headers={"X-Dana-Internal": secret},
         data={"version": version, "min_bridge": min_bridge, "sha256": sha, "signature": sig},
         files={"file": ("b.zip", data, "application/zip")},
@@ -52,7 +52,7 @@ def test_bundle_upload_and_version(client):
     assert _upload(client, 5, 1).status_code == 409  # 같은 판 다시 못 올림
     v = client.get("/v1/app/version", headers=APP).json()
     assert v["web"]["version"] == 5
-    z = client.get("/v1/app/web/5.zip")
+    z = client.get("/v1/app/web-bundles/5")
     assert z.status_code == 200 and z.content == b"PK-zip"
 
 
@@ -68,7 +68,7 @@ def test_bundle_needing_newer_bridge_is_held_back(client):
 
 def test_sha_mismatch_rejected(client):
     r = client.post(
-        "/internal/app/web-bundle",
+        "/internal/app/web-bundles",
         headers={"X-Dana-Internal": SECRET},
         data={"version": 9, "min_bridge": 1, "sha256": "0" * 64, "signature": "x"},
         files={"file": ("b.zip", b"data", "application/zip")},
@@ -79,7 +79,10 @@ def test_sha_mismatch_rejected(client):
 def test_min_native_policy(client):
     tok = client.post("/v1/devices", headers=APP).json()["token"]
     auth = {"Authorization": f"Bearer {tok}"}
-    assert client.post("/internal/app/policy", headers={"X-Dana-Internal": SECRET}, json={"min_native": 2}).status_code == 200
+    assert (
+        client.post("/internal/app/policy", headers={"X-Dana-Internal": SECRET}, json={"min_native": 2}).status_code
+        == 200
+    )
     # 낮은 판: 업무 요청은 426, 판 확인은 열려 있음
     assert client.get("/v1/me", headers={**auth, "X-Dana-App": "n1.w1.b1"}).status_code == 426
     v = client.get("/v1/app/version", headers={"X-Dana-App": "n1.w1.b1"}).json()
@@ -98,7 +101,11 @@ def test_builtin_switch_hides_bundle(client):
 def test_cors_preflight_for_webview(client):
     r = client.options(
         "/v1/me",
-        headers={"Origin": "https://localhost", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization,x-dana-app"},
+        headers={
+            "Origin": "https://localhost",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization,x-dana-app",
+        },
     )
     assert r.status_code == 200
     assert r.headers["access-control-allow-origin"] == "https://localhost"
@@ -108,3 +115,20 @@ def test_cors_preflight_for_webview(client):
 
 def test_server_timing_header(client):
     assert "app;dur=" in client.get("/healthz").headers["server-timing"]
+
+
+def test_error_body_has_code(client):
+    r = client.get("/v1/me")
+    assert r.status_code == 401
+    assert r.json()["code"] == "DEV0001"
+    assert client.get("/v1/app/web-bundles/999").json()["code"] == "APP0002"
+    assert client.get("/no-such-path").json()["code"] == "COM0003"
+
+
+def test_validation_error_hides_values(client):
+    r = client.post(
+        "/internal/app/policy", headers={"X-Dana-Internal": SECRET}, json={"min_native": "secret-health-text"}
+    )
+    assert r.status_code == 422
+    assert r.json()["code"] == "COM0004"
+    assert "secret-health-text" not in r.text
