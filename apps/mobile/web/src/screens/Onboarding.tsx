@@ -1,0 +1,284 @@
+import { useState } from 'react'
+import { useApp } from '../app/context'
+import { NeedNetwork, type PersonInput } from '../data/people'
+import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+
+/**
+ * 첫 실행(B5 묶음 2): O00 → O03 → (보호자: OGN) → OP1 → OP2 → (14세 미만: OP4) → OP5a → (보호자: 내 호칭) → 끝
+ * 약 등록(OM*)·알림 허락(O08·O09)·초대(OP11·OF1)는 끝난 뒤 대화방 안내(C11)에서 이어 한다.
+ */
+type Step = 'O00' | 'O03' | 'OGN' | 'OP1' | 'OP2' | 'OP4' | 'OP5a' | 'ME'
+
+const THIS_YEAR = new Date().getFullYear()
+
+export function Onboarding(props: { onDone: () => void }) {
+  const app = useApp()
+  const [step, setStep] = useState<Step>('O00')
+  const [role, setRole] = useState<'patient' | 'guardian'>('patient')
+  const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
+  const [name, setName] = useState('')
+  const [year, setYear] = useState(THIS_YEAR - 30)
+  const [legal, setLegal] = useState(false)
+  const [relation, setRelation] = useState<string | null>(null)
+  const [agree, setAgree] = useState({ sensitive: false, overseas: false })
+  const [myName, setMyName] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const isOther = role === 'guardian'
+  const under14 = THIS_YEAR - year < 14
+  const total = 4
+
+  async function finish(share: boolean, guardianName?: string) {
+    setBusy(true)
+    setError('')
+    try {
+      const person: PersonInput = {
+        display_name: name.trim(),
+        birth_year: year,
+        relation: isOther ? (who === 'child' ? 'child' : who === 'parent' ? 'parent' : 'other') : 'self',
+        phone_kind: isOther ? (who === 'child' ? 'child' : 'none') : 'own',
+      }
+      let me: string
+      let target: string
+      if (isOther) {
+        me = await app.people.createMe({
+          display_name: guardianName!,
+          birth_year: null,
+          relation: 'self',
+          phone_kind: 'own',
+        })
+        app.setMe(me)
+        target = await app.people.createOther(person)
+      } else {
+        me = await app.people.createMe(person)
+        app.setMe(me)
+        target = me
+      }
+      const kinds = ['share', 'sensitive', 'overseas', ...(under14 ? ['legal_rep'] : [])]
+      await app.people.consent(target, me, kinds, share)
+      app.setPerson(target)
+      app.bump()
+      props.onDone()
+    } catch (e) {
+      setError(e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '저장하지 못했어요. 다시 눌러 주세요')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  switch (step) {
+    case 'O00':
+      return (
+        <Screen footer={<Next label="시작하기" onClick={() => setStep('O03')} />}>
+          <p className="q" style={{ marginTop: '20vh' }}>
+            약은 꼬박꼬박,
+            <br />몸 상태는 바로바로.
+          </p>
+          <p className="why">매일 곁에서, 늘 함께</p>
+          <p className="sub">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+        </Screen>
+      )
+    case 'O03':
+      return (
+        <Screen title="시작하기" footer={<Next onClick={() => setStep(role === 'patient' ? 'OP1' : 'OGN')} />}>
+          <Question q="누구로 시작할까요?" why="고른 쪽에 맞춰 다음 질문이 달라져요. 나중에 바꿀 수 있어요." />
+          <Choice
+            on={role === 'patient'}
+            title="환자예요"
+            sub="내 약과 몸 상태를 이 폰에 적어요"
+            onClick={() => setRole('patient')}
+          />
+          <Choice
+            on={role === 'guardian'}
+            title="보호자예요"
+            sub="가족의 기록을 같이 보고 챙겨요"
+            onClick={() => setRole('guardian')}
+          />
+        </Screen>
+      )
+    case 'OGN':
+      return (
+        <Screen
+          title="가족 등록"
+          onBack={() => setStep('O03')}
+          progress={[1, total]}
+          footer={<Next onClick={() => setStep('OP1')} />}
+        >
+          <Question
+            q="누구를 챙기나요?"
+            why="고른 분에 맞춰 화면과 말투를 정해 드려요. 약과 병은 보호자가 대신 적어요."
+          />
+          <Choice
+            on={who === 'child'}
+            title="아이"
+            sub="아이 폰은 큰 버튼 하나씩 · 여남이와 함께"
+            onClick={() => setWho('child')}
+          />
+          <Choice
+            on={who === 'parent'}
+            title="어르신"
+            sub="글씨를 크게 · 한 화면에 하나씩"
+            onClick={() => setWho('parent')}
+          />
+          <Choice
+            on={who === 'other'}
+            title="다른 가족"
+            sub="배우자·형제 등 · 보통 화면"
+            onClick={() => setWho('other')}
+          />
+        </Screen>
+      )
+    case 'OP1':
+      return (
+        <Screen
+          title={isOther ? '챙길 가족' : '나에 대해'}
+          onBack={() => setStep(isOther ? 'OGN' : 'O03')}
+          progress={[1, total]}
+          footer={<Next disabled={!name.trim()} onClick={() => setStep('OP2')} />}
+        >
+          <Question
+            q={isOther ? '챙길 가족을 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'}
+            why="가족 화면과 알림에 이 이름이 보여요. 부르는 이름만 받아요."
+          />
+          <input
+            className="field"
+            aria-label="부르는 이름"
+            value={name}
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <p className="sub">별명도 좋아요. 잠금 화면 알림에는 이름이 나오지 않아요.</p>
+        </Screen>
+      )
+    case 'OP2':
+      return (
+        <Screen
+          title={isOther ? '챙길 가족' : '나에 대해'}
+          onBack={() => setStep('OP1')}
+          progress={[1, total]}
+          footer={<Next onClick={() => setStep(under14 ? 'OP4' : 'OP5a')} />}
+        >
+          <Question
+            q={`${name}${isOther ? '는' : '님은'} 언제 태어났어요?`}
+            why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요."
+          />
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <span className="big-time" aria-live="polite">
+              {year}
+            </span>
+            <span>년 · {THIS_YEAR - year}세</span>
+          </div>
+          <div className="chips" style={{ justifyContent: 'center' }}>
+            {[-10, -1, 1, 10].map((d) => (
+              <button
+                key={d}
+                className="chip"
+                onClick={() => setYear((y) => Math.min(THIS_YEAR, Math.max(1900, y + d)))}
+              >
+                {d > 0 ? `+${d}` : `−${-d}`}
+              </button>
+            ))}
+          </div>
+          {(THIS_YEAR - year <= 13 || THIS_YEAR - year >= 65) && (
+            <p className="notice">한 단계씩 천천히 보여 드릴게요</p>
+          )}
+        </Screen>
+      )
+    case 'OP4':
+      return (
+        <Screen
+          title="법정대리인"
+          onBack={() => setStep('OP2')}
+          progress={[2, total]}
+          footer={<Next label="확인했어요" disabled={!legal || !relation} onClick={() => setStep('OP5a')} />}
+        >
+          <Question
+            q="만 14세 미만은 부모님 확인이 필요해요"
+            why="건강 기록은 민감한 정보라서, 법정대리인이 대신 동의해야 해요."
+          />
+          <Choice
+            on={legal}
+            title={`저는 ${name}의 법정대리인(부모·후견인)이에요`}
+            onClick={() => setLegal((v) => !v)}
+          />
+          <p className="sub">{name}와의 관계</p>
+          <Chips
+            options={['엄마', '아빠', '후견인', '기타'].map((v) => ({ value: v, label: v }))}
+            value={relation}
+            onChange={(v) => setRelation(v)}
+          />
+        </Screen>
+      )
+    case 'OP5a': {
+      const all = agree.sensitive && agree.overseas
+      return (
+        <Screen
+          title="가족과 같이 보기"
+          onBack={() => setStep(under14 ? 'OP4' : 'OP2')}
+          progress={[3, total]}
+          footer={
+            <div style={{ display: 'grid', gap: 8 }}>
+              <Next
+                label={isOther ? '동의하고 다음' : busy ? '저장 중…' : '동의하고 시작하기'}
+                disabled={!all || busy}
+                onClick={() => (isOther ? setStep('ME') : finish(true))}
+              />
+              {!isOther && (
+                <button className="btn" disabled={busy} onClick={() => finish(false)}>
+                  혼자만 볼게요
+                </button>
+              )}
+            </div>
+          }
+        >
+          <Question q="동의가 필요해요" why="법으로 받아야 하는 동의예요. 하나씩 펼쳐서 읽을 수 있어요." />
+          <Choice on={all} title="모두 동의해요" onClick={() => setAgree({ sensitive: !all, overseas: !all })} />
+          <Choice
+            on={agree.sensitive}
+            title="① 건강 정보(민감 정보) 수집·이용 · 필수"
+            onClick={() => setAgree((a) => ({ ...a, sensitive: !a.sensitive }))}
+          />
+          <Choice
+            on={agree.overseas}
+            title="② 기록 보관 서버(국외) 이전 · 필수"
+            sub="보호자 폰과 같은 기록을 보고, 폰을 바꿔도 기록이 이어지게 하려고요."
+            onClick={() => setAgree((a) => ({ ...a, overseas: !a.overseas }))}
+          />
+          <p className="sub">동의는 더보기 › 내 정보에서 언제든 거둘 수 있어요</p>
+          {error && <p className="notice">{error}</p>}
+        </Screen>
+      )
+    }
+    case 'ME':
+      return (
+        <Screen
+          title="나에 대해"
+          onBack={() => setStep('OP5a')}
+          progress={[4, total]}
+          footer={
+            <Next
+              label={busy ? '저장 중…' : '시작하기'}
+              disabled={!myName.trim() || busy}
+              onClick={() => finish(true, myName.trim())}
+            />
+          }
+        >
+          <Question q={`${name}는 나를 뭐라고 부르나요?`} why="알림과 기록에 '엄마가 대신'처럼 이 말로 보여요." />
+          <Chips
+            options={['엄마', '아빠', '할머니', '할아버지'].map((v) => ({ value: v, label: v }))}
+            value={myName}
+            onChange={setMyName}
+          />
+          <input
+            className="field"
+            aria-label="부르는 말"
+            value={myName}
+            maxLength={20}
+            onChange={(e) => setMyName(e.target.value)}
+          />
+          {error && <p className="notice">{error}</p>}
+        </Screen>
+      )
+  }
+}

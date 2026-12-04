@@ -63,6 +63,29 @@ object DoseNotifier {
         context.getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
+    /** S8a 밤 정리 알림: '오늘 정리할 시간이에요' · 기록이 없는 약 N개(약 이름 없음) */
+    fun night(context: Context, openDoses: Int) {
+        channels(context)
+        val open = PendingIntent.getActivity(
+            context,
+            NIGHT_ID,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val text = if (openDoses > 0) "약 기록이 없는 것 ${openDoses}개" else "오늘 몸 상태 아직 없음"
+        val n = NotificationCompat.Builder(context, CH_SOUND)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("오늘 정리할 시간이에요")
+            .setContentText(text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(NIGHT_ID, n)
+    }
+
+    private const val NIGHT_ID = 7_003
+
     fun laterLabel(child: Boolean): String = if (child) "조금 뒤에" else "조금 있다가"
 
     fun cancel(context: Context, occurrenceId: String) {

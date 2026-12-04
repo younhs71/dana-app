@@ -25,6 +25,8 @@ ALERT_DEFAULTS = (
     ("visit", True),
     ("end_soon", True),
 )
+# 처음 아픈 곳 목록: 흔한 불편, 중요 표시는 0개(R14, 앱이 증상을 정하지 않음). 기본 지속은 S9 예시
+PLACE_DEFAULTS = (("머리", 30), ("배", 30), ("어지러움", 10), ("목", 30), ("피곤함", None), ("열", None))
 LINK_DAYS = 7
 CODE_MINUTES = 10
 CODE_TRIES = 5
@@ -76,6 +78,13 @@ def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) ->
     for kind in ("yeonami", "family"):
         _sub(db, actor, "chat_room", {"person_id": pid, "kind": kind})
     _sub(db, actor, "person_setting", {"person_id": pid, "snooze_options": [10, 20, 30, 60, "meal", "custom"]})
+    for order, (place, minutes) in enumerate(PLACE_DEFAULTS):
+        _sub(
+            db,
+            actor,
+            "symptom_place",
+            {"person_id": pid, "name": place, "sort_order": order, "important": False, "default_duration_min": minutes},
+        )
     if guardian_id != pid:
         for kind, on in ALERT_DEFAULTS:
             _sub(db, actor, "alert_pref", {"person_id": pid, "receiver_id": guardian_id, "kind": kind, "enabled": on})

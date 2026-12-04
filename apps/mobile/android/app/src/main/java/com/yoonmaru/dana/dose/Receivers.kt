@@ -11,6 +11,7 @@ import kotlin.concurrent.thread
 /** 알람이 울리면: 아직 기록이 없을 때만 알림을 띄운다(대신 적기·다른 폰 기록으로 이미 끝났으면 조용히, R18). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
         val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
         val quiet = intent.getBooleanExtra("quiet", false)
         val done = goAsync()
@@ -29,6 +30,30 @@ class AlarmReceiver : BroadcastReceiver() {
             } finally {
                 done.finish()
             }
+        }
+    }
+}
+
+/** 밤 정리: 오늘 기록 없는 약이 있거나 몸 기록이 없을 때만 알린다(다 적은 날은 울리지 않음). 다음 날 것을 다시 건다 */
+private fun AlarmReceiver.night(context: Context) {
+    val done = goAsync()
+    thread(name = "dana-night") {
+        try {
+            val d = DanaDb.get(context)
+            runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+            val repo = DoseRepo(d)
+            val me = repo.me ?: return@thread
+            val today = java.time.LocalDate.now(repo.zone(me))
+            val openDoses = repo.plan(me, today).count { o -> repo.state(o.id)?.first !in setOf("taken", "not_taken") }
+            val body = d.db.query(
+                "SELECT (SELECT count(*) FROM symptom_record WHERE person_id = ? AND local_date = ?) + " +
+                    "(SELECT count(*) FROM no_symptom_day WHERE person_id = ? AND local_date = ?)",
+                arrayOf(me, today.toString(), me, today.toString())
+            ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+            if (openDoses > 0 || body == 0) DoseNotifier.night(context, openDoses)
+            AlarmScheduler.reschedule(context)
+        } finally {
+            done.finish()
         }
     }
 }

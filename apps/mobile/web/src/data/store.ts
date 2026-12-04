@@ -1,0 +1,150 @@
+import { DanaCore, type Dose, type Row } from '../bridge/core'
+import { plan, type BusyRow, type ScheduleRow, type Slot } from './planner'
+
+/**
+ * 화면이 기록을 읽고 쓰는 단 하나의 길(아키텍처 가-7: 화면은 서버를 기다리지 않는다).
+ * - 앱 안: 네이티브 폰 DB(SQLCipher) — DanaCore 2판
+ * - 시험·개발 브라우저: 메모리 저장소(같은 규칙)
+ */
+export interface Store {
+  select(table: string, where?: Record<string, unknown>, orderBy?: string): Promise<Row[]>
+  write(table: string, row: Partial<Row>, opts?: { delete?: boolean }): Promise<string>
+  doses(date?: string, personId?: string): Promise<Dose[]>
+  answer(
+    occurrenceId: string,
+    answer: 'taken' | 'not_taken' | 'later',
+    opts?: { takenAt?: string; minutes?: number },
+  ): Promise<void>
+  sync(): Promise<boolean>
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
+  requestPermission(kind: 'notifications' | 'exactAlarm'): Promise<void>
+}
+
+export const nativeStore: Store = {
+  async select(table, where, orderBy) {
+    return (await DanaCore.dbSelect({ table, where, orderBy })).rows
+  },
+  async write(table, row, opts) {
+    return (await DanaCore.dbWrite({ table, row, delete: opts?.delete })).id
+  },
+  async doses(date, personId) {
+    return (await DanaCore.doses({ date, personId })).doses
+  },
+  async answer(occurrenceId, answer, opts) {
+    await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })
+  },
+  async sync() {
+    return (await DanaCore.syncNow()).ok
+  },
+  alarmStatus: () => DanaCore.alarmStatus(),
+  requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),
+}
+
+export function newId(): string {
+  return crypto.randomUUID()
+}
+
+export function todayIso(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+}
+
+/** 시험·브라우저용. 네이티브와 같은 규칙: 회차 계산, 4가지 결과, 누가(entered_by) */
+export function memoryStore(
+  me: string,
+  now: () => Date = () => new Date(),
+): Store & { tables: Map<string, Map<string, Row>> } {
+  const tables = new Map<string, Map<string, Row>>()
+  const t = (name: string) => {
+    if (!tables.has(name)) tables.set(name, new Map())
+    return tables.get(name)!
+  }
+  const rows = (name: string) => [...t(name).values()].filter((r) => !r.deleted_at)
+  const store = {
+    tables,
+    async select(table: string, where: Record<string, unknown> = {}, orderBy?: string) {
+      const out = rows(table).filter((r) => Object.entries(where).every(([k, v]) => (r[k] ?? null) === v))
+      if (orderBy) {
+        const [col, dir] = orderBy.split(' ')
+        out.sort((a, b) => String(a[col] ?? '').localeCompare(String(b[col] ?? '')) * (dir === 'desc' ? -1 : 1))
+      }
+      return out
+    },
+    async write(table: string, row: Partial<Row>, opts?: { delete?: boolean }) {
+      const id = row.id ?? newId()
+      if (opts?.delete) {
+        t(table).delete(id)
+        return id
+      }
+      const cur = t(table).get(id)
+      t(table).set(id, { version: 1, ...cur, ...row, id } as Row)
+      return id
+    },
+    async doses(date = todayIso(now()), personId = me) {
+      const schedules = (await store.select('dose_schedule', { person_id: personId })) as unknown as ScheduleRow[]
+      const active = new Set(
+        (await store.select('med_bundle', { person_id: personId, status: 'active' })).map((b) => b.id),
+      )
+      const life = Object.fromEntries(
+        (await store.select('life_time', { person_id: personId })).map((l) => [l.slot, l.at_time]),
+      ) as Partial<Record<Slot, string>>
+      const busy = (await store.select('busy_window', { person_id: personId })) as unknown as BusyRow[]
+      return plan(
+        date,
+        schedules.filter((s) => active.has(s.bundle_id)),
+        life,
+        busy,
+      ).map((d) => {
+        const occ = t('dose_occurrence').get(d.id)
+        return {
+          id: d.id,
+          scheduleId: d.scheduleId,
+          bundleId: d.bundleId,
+          slot: d.slot,
+          plannedAt: `${date}T${d.time}:00`,
+          quiet: d.quiet,
+          status: (occ?.status as Dose['status']) ?? null,
+          movedAt: (occ?.moved_at as string) ?? null,
+        }
+      })
+    },
+    async answer(
+      occurrenceId: string,
+      answer: 'taken' | 'not_taken' | 'later',
+      opts?: { takenAt?: string; minutes?: number },
+    ) {
+      const all = await store.doses()
+      const d = all.find((x) => x.id === occurrenceId)
+      if (!d) return
+      const base = {
+        id: d.id,
+        person_id: me,
+        schedule_id: d.scheduleId,
+        bundle_id: d.bundleId,
+        local_date: d.plannedAt.slice(0, 10),
+        planned_at: d.plannedAt,
+        entered_by: me,
+        entered_via: 'self',
+      }
+      if (answer === 'taken')
+        await store.write('dose_occurrence', {
+          ...base,
+          status: 'taken',
+          taken_at: opts?.takenAt ?? now().toISOString(),
+        })
+      if (answer === 'not_taken') await store.write('dose_occurrence', { ...base, status: 'not_taken', taken_at: null })
+      if (answer === 'later') {
+        const at = new Date(now().getTime() + (opts?.minutes ?? 10) * 60_000).toISOString()
+        await store.write('dose_occurrence', { ...base, status: 'postponed', moved_at: at })
+      }
+    },
+    async sync() {
+      return true
+    },
+    async alarmStatus() {
+      return { notifications: true, exactAlarm: true }
+    },
+    async requestPermission() {},
+  }
+  return store
+}

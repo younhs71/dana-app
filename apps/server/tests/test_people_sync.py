@@ -412,3 +412,11 @@ def test_row_level_security_blocks_other_people(family):  # noqa: ANN001
     finally:
         s.rollback()
         s.close()
+
+
+def test_defaults_places_and_scenarios(family):  # noqa: ANN001
+    got = family["mom"].pull_all()
+    kid_places = [p for p in rows_of(got, "symptom_place") if p["person_id"] == family["kid"]]
+    assert len(kid_places) == 6 and not any(p["important"] for p in kid_places)  # 처음 중요 증상 0개(R14)
+    codes = {s["code"] for s in rows_of(got, "scenario_def")}
+    assert {"SC01", "SC10", "SC13"} <= codes and len(codes) == 13
