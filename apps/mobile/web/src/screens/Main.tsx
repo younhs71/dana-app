@@ -318,6 +318,7 @@ export function More(props: {
   places: () => void
   records: () => void
   invite: () => void
+  visit: () => void
 }) {
   const app = useApp()
   const [status, setStatus] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
@@ -351,6 +352,10 @@ export function More(props: {
           </div>
         </div>
       )}
+      <button className="choice" onClick={props.visit}>
+        진료
+        <small>다음 진료 · 보여 줄 한 장 · 지난 한 장</small>
+      </button>
       <button className="choice" onClick={props.lifeTime}>
         생활 시간
         <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>

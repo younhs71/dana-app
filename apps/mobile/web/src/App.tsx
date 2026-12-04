@@ -13,6 +13,7 @@ import { FamilyRoom, KidShell } from './screens/Kid'
 import { LifeTime } from './screens/LifeTime'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
+import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import type { Tab } from './ui/kit'
 import './ui/theme.css'
 
@@ -23,6 +24,9 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' }
   | { name: 'timer'; record: string }
+  | { name: 'visit' }
+  | { name: 'visitEdit'; visit: string | null; memo?: boolean }
+  | { name: 'visitSheet'; visit: string | null }
 
 /** 화면 이동: 하단 탭 + 그 위에 쌓이는 화면 하나. 뒤로 = 탭으로 */
 export function Shell(props: { firstTime: boolean }) {
@@ -67,6 +71,18 @@ function AdultShell(props: { firstTime: boolean }) {
         return <FamilyInvite onBack={() => setRoute({ tab: 'X1' })} />
       case 'family':
         return <FamilyRoom onBack={back} />
+      case 'visit':
+        return (
+          <VisitHome
+            onBack={() => setRoute({ tab: 'X1' })}
+            edit={(visit, memo) => setRoute({ name: 'visitEdit', visit, memo })}
+            sheet={(visit) => setRoute({ name: 'visitSheet', visit })}
+          />
+        )
+      case 'visitEdit':
+        return <VisitEdit visitId={route.visit} memo={route.memo} onDone={() => setRoute({ name: 'visit' })} />
+      case 'visitSheet':
+        return <VisitSheet visitId={route.visit} onBack={() => setRoute({ name: 'visit' })} />
     }
   }
   switch (route.tab) {
@@ -94,6 +110,7 @@ function AdultShell(props: { firstTime: boolean }) {
           places={() => setRoute({ name: 'places' })}
           records={() => setRoute({ name: 'records' })}
           invite={() => setRoute({ name: 'invite' })}
+          visit={() => setRoute({ name: 'visit' })}
         />
       )
   }
