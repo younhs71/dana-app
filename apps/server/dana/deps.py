@@ -1,0 +1,57 @@
+"""요청마다 쓰는 의존성: 기기 인증, 내부 주소 비밀 확인."""
+
+import hashlib
+import hmac
+from datetime import UTC, datetime, timedelta
+
+from fastapi import Depends, Header
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import appver, errors
+from .config import settings
+from .db import get_db
+from .models import Device
+
+# 마지막 접속 시각은 이 간격보다 자주 고치지 않는다(쓰기 줄이기)
+SEEN_EVERY = timedelta(minutes=10)
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def current_device(
+    authorization: str | None = Header(default=None),
+    x_dana_app: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> Device:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise errors.fail(errors.NO_TOKEN)
+    device = db.scalar(select(Device).where(Device.token_hash == token_hash(authorization[7:].strip())))
+    if device is None or device.revoked_at is not None:
+        raise errors.fail(errors.UNKNOWN_DEVICE)
+
+    now = datetime.now(UTC)
+    changed = False
+    last_seen = device.last_seen_at
+    if last_seen is not None and last_seen.tzinfo is None:  # SQLite는 시간대를 저장하지 않는다
+        last_seen = last_seen.replace(tzinfo=UTC)
+    if last_seen is None or now - last_seen > SEEN_EVERY:
+        device.last_seen_at = now
+        changed = True
+    if appver.parse(x_dana_app) and x_dana_app != device.app_version:
+        device.app_version = x_dana_app
+        changed = True
+    if changed:
+        db.commit()
+    return device
+
+
+def require_internal(x_dana_internal: str | None = Header(default=None)) -> None:
+    """CI만 부르는 내부 주소. 비밀이 설정되지 않았으면 주소 자체가 없는 것처럼 404."""
+    secret = settings().internal_secret
+    if not secret:
+        raise errors.fail(errors.NOT_FOUND)
+    if not x_dana_internal or not hmac.compare_digest(x_dana_internal, secret):
+        raise errors.fail(errors.FORBIDDEN)

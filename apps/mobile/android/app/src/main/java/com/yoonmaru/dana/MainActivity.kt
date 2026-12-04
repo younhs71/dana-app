@@ -1,0 +1,23 @@
+package com.yoonmaru.dana
+
+import android.os.Bundle
+import com.getcapacitor.BridgeActivity
+import com.yoonmaru.dana.bridge.DanaCorePlugin
+import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.update.WebUpdater
+import kotlin.concurrent.thread
+
+class MainActivity : BridgeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(DanaCorePlugin::class.java)
+        // Capacitor가 화면 경로를 읽기 전에 판 정리(새 APK면 APK 화면부터, 불량 묶음이면 되돌리기)
+        WebUpdater.onLaunch(this)
+        super.onCreate(savedInstanceState)
+        // 받을 화면 묶음이 있는지 뒤에서 확인(화면 표시를 기다리게 하지 않음). 적용은 다음 실행 때
+        val app = applicationContext
+        thread(name = "dana-web-check", isDaemon = true) {
+            runCatching { NativeHttp(app).getPublic("/v1/app/version") }
+                .onSuccess { if (it.status == 200) WebUpdater.check(app, it.body) }
+        }
+    }
+}

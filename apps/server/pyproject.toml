@@ -1,0 +1,33 @@
+# 서버 코드 표준을 도구로 강제한다(개발표준 3.3 · 11장). CI가 같은 명령을 돌린다.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--cov=dana --cov-report=term-missing:skip-covered --cov-fail-under=70"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W 형식 · F 실수 · I import 순서 · B 흔한 버그 · UP 최신 문법 · N 이름 규칙 · S 보안(bandit) · SIM 단순화
+select = ["E", "W", "F", "I", "B", "UP", "N", "S", "SIM"]
+ignore = [
+  "B008",  # FastAPI의 Depends()/Header() 기본값 관례
+]
+
+[tool.ruff.lint.isort]
+# 서버 폴더의 alembic/(마이그레이션)과 라이브러리 alembic 이름이 같아 CI에서 순서가 갈린다 → 라이브러리로 고정
+known-third-party = ["alembic"]
+known-first-party = ["dana"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]  # 시험의 assert와 시험용 비밀 문자열
+"alembic/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["dana"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true

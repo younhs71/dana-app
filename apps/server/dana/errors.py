@@ -1,0 +1,68 @@
+"""오류 코드와 응답 형식 (개발표준 3.6).
+
+- 코드: [영역 3자][일련번호 4자리]. 영역 COM(공통) · DEV(기기) · APP(앱 판·화면 묶음). 새 영역은 표준에 먼저 적는다.
+- 응답: {"code": "DEV0001", "message": "사람이 읽는 한국어"}. 화면은 code로 분기하고 message는 개발·운영 확인용이다
+  (사용자에게 보이는 문구는 화면 묶음이 정한다).
+- 한 번 쓴 코드는 뜻을 바꾸지 않는다. 안 쓰게 되면 비워 둔다.
+"""
+
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+class DanaError(Exception):
+    def __init__(self, status: int, code: str, message: str, **extra: object) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.extra = extra
+
+
+# 공통
+DB_UNAVAILABLE = (503, "COM0001", "DB 연결 안 됨")
+FORBIDDEN = (403, "COM0002", "권한 없음")
+NOT_FOUND = (404, "COM0003", "없는 주소")
+INVALID_REQUEST = (422, "COM0004", "요청 형식이 맞지 않음")
+# 기기
+NO_TOKEN = (401, "DEV0001", "기기 토큰이 없습니다")
+UNKNOWN_DEVICE = (401, "DEV0002", "등록되지 않았거나 해제된 기기입니다")
+# 앱 판 · 화면 묶음
+UPDATE_REQUIRED = (426, "APP0001", "앱을 업데이트해 주세요")
+BUNDLE_NOT_FOUND = (404, "APP0002", "없는 화면 묶음")
+BUNDLE_TOO_LARGE = (413, "APP0003", "화면 묶음이 10MB를 넘음")
+BUNDLE_SHA_MISMATCH = (400, "APP0004", "sha256 불일치")
+BUNDLE_BAD_VERSION = (400, "APP0005", "판 번호가 잘못됨")
+BUNDLE_EXISTS = (409, "APP0006", "이미 있는 판")
+BAD_WEB_MODE = (400, "APP0007", "web_mode는 AUTO 또는 BUILTIN")
+
+
+def fail(err: tuple[int, str, str], **extra: object) -> DanaError:
+    status, code, message = err
+    return DanaError(status, code, message, **extra)
+
+
+def body(code: str, message: str, **extra: object) -> dict:
+    return {"code": code, "message": message, **extra}
+
+
+# 처리기는 Starlette 형식(Exception을 받음)에 맞추고 안에서 형을 좁힌다
+async def dana_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, DanaError)  # noqa: S101
+    return JSONResponse(body(exc.code, exc.message, **exc.extra), status_code=exc.status)
+
+
+async def http_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)  # noqa: S101
+    status, code, message = NOT_FOUND if exc.status_code == 404 else (exc.status_code, "COM0000", str(exc.detail))
+    return JSONResponse(body(code, message), status_code=status)
+
+
+async def validation_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)  # noqa: S101
+    status, code, message = INVALID_REQUEST
+    # 입력 값 자체는 돌려주지 않는다(건강정보가 섞일 수 있음). 어느 칸인지만
+    fields = [".".join(str(p) for p in e.get("loc", ())) for e in exc.errors()]
+    return JSONResponse(body(code, message, fields=fields), status_code=status)

@@ -12,3 +12,6 @@ __pycache__/
 google-services.json
 .idea/
 .DS_Store
+.coverage
+.mypy_cache/
+.ruff_cache/

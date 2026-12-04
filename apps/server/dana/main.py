@@ -1,0 +1,66 @@
+"""다나 API (dana-api) 조립: 미들웨어, 오류 처리, 도메인 라우터.
+
+도메인마다 routers/<도메인>.py 하나. 새 도메인(가족·약·기록·대화방·알림·동기화)도 같은 모양으로 더한다(개발표준 3.1).
+"""
+
+import time
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import appver, errors
+from .config import settings
+from .db import session_factory
+from .routers import app_version, devices, health
+
+app = FastAPI(title="dana-api", docs_url=None, redoc_url=None)
+
+app.add_exception_handler(errors.DanaError, errors.dana_error_handler)
+app.add_exception_handler(StarletteHTTPException, errors.http_error_handler)
+app.add_exception_handler(RequestValidationError, errors.validation_error_handler)
+
+# 응답 압축(1KB 이상). 목록·동기화 응답의 전송 시간을 줄인다
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+# 화면(WebView·보호자 웹)이 fetch로 바로 부른다. 쿠키는 쓰지 않는다(토큰은 Authorization 머리글)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings().cors_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Dana-App"],
+    expose_headers=["Server-Timing"],
+    max_age=86400,  # 사전 확인(OPTIONS)을 하루 동안 다시 하지 않게 → 왕복 한 번 절약
+)
+
+
+@app.middleware("http")
+async def add_server_timing(request: Request, call_next):  # noqa: ANN001, ANN201
+    """서버 처리 시간을 Server-Timing 머리글로 낸다(통신 시간과 나눠 볼 수 있게)."""
+    started = time.perf_counter()
+    response = await call_next(request)
+    response.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.1f}"
+    return response
+
+
+@app.middleware("http")
+async def enforce_min_version(request: Request, call_next):  # noqa: ANN001, ANN201
+    """앱 판이 정책보다 낮으면 업무 요청에 426. 판 머리글이 없는 요청(보호자 웹·운영 도구)은 통과."""
+    ver = appver.parse(request.headers.get(appver.HEADER))
+    if ver is not None and request.url.path.startswith("/v1/"):
+        db = session_factory()()
+        try:
+            policy = app_version.load_policy(db)
+        finally:
+            db.close()
+        if appver.needs_update(request.url.path, ver, policy.min_native):
+            status, code, message = errors.UPDATE_REQUIRED
+            return JSONResponse(errors.body(code, message, min_native=policy.min_native), status_code=status)
+    return await call_next(request)
+
+
+app.include_router(health.router)
+app.include_router(devices.router)
+app.include_router(app_version.router)

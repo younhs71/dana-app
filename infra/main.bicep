@@ -1,0 +1,151 @@
+// 다나 Azure 인프라 (아키텍처 정의서 나-2)
+// - 새로 만드는 것: dana-api(Container App), 관리 ID, dana DB, dana-web·dana-photos 컨테이너
+// - 같이 쓰는 것(existing): Container Apps 환경, PostgreSQL 서버, Storage 계정, Container Registry
+// - 월 0원: 0~1개로 늘고 주는 앱, 로그 저장소·Key Vault·비공개 네트워크 없음
+// - 비밀번호 없음: DB는 Entra 인증, 서버는 관리 ID. 비밀값은 이 파일·매개변수 파일에 두지 않는다
+targetScope = 'resourceGroup'
+
+@description('리전. 학생 구독 허용 리전 중 일본 동부. 바꿀 때는 이 값 하나')
+param location string = 'japaneast'
+
+@description('같이 쓰는 기존 자원 이름(구앱이 만든 것)')
+param envName string
+param postgresName string
+param storageName string
+param registryName string
+
+@description('API 컨테이너 이미지. 처음에는 공개 예제 이미지')
+param apiImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
+@description('예제 이미지 80, 다나 서버 8000')
+param apiTargetPort int = 80
+
+@secure()
+@description('CI가 화면 묶음을 등록할 때 쓰는 내부 비밀. 배포 때 GitHub Secret에서 넘긴다. 비우면 내부 주소가 꺼진다')
+param internalSecret string = ''
+
+@description('붙일 사용자 도메인(Cloudflare DNS에 CNAME·TXT를 넣은 뒤). 비우면 기본 주소만')
+param apiHostname string = ''
+param webHostname string = ''
+
+var tags = { app: 'dana', env: 'family', costTarget: 'zero' }
+
+resource env 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
+  name: envName
+}
+resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' existing = {
+  name: postgresName
+}
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {
+  name: storageName
+}
+resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
+  name: registryName
+}
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' existing = {
+  parent: storage
+  name: 'default'
+}
+
+// 앱마다 DB 하나. 이 DB 안의 권한은 infra/sql/dana-role.sql 로 준다(Bicep으로는 DB 안 권한을 줄 수 없음)
+resource danaDb 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
+  parent: postgres
+  name: 'dana'
+  properties: { charset: 'UTF8', collation: 'en_US.utf8' }
+}
+
+resource webContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'dana-web'
+  properties: { publicAccess: 'None' }
+}
+resource photoContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'dana-photos'
+  properties: { publicAccess: 'None' }
+}
+
+resource apiIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'dana-api-id'
+  location: location
+  tags: tags
+}
+
+var acrPullRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
+var blobContributorRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
+
+resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: registry
+  name: guid(registry.id, apiIdentity.id, 'acrpull')
+  properties: { roleDefinitionId: acrPullRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+// Blob 권한은 다나 컨테이너 둘에만(구앱 photos에는 주지 않는다)
+resource webBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: webContainer
+  name: guid(webContainer.id, apiIdentity.id, 'blob')
+  properties: { roleDefinitionId: blobContributorRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+resource photoBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: photoContainer
+  name: guid(photoContainer.id, apiIdentity.id, 'blob')
+  properties: { roleDefinitionId: blobContributorRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+
+var useAcr = startsWith(apiImage, registry.properties.loginServer)
+var secretList = empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ]
+var serverEnv = concat([
+  { name: 'DANA_DB_HOST', value: postgres.properties.fullyQualifiedDomainName }
+  { name: 'DANA_DB_NAME', value: 'dana' }
+  { name: 'DANA_DB_USER', value: apiIdentity.name }
+  { name: 'DANA_AZURE_CLIENT_ID', value: apiIdentity.properties.clientId }
+  { name: 'DANA_BUNDLE_BLOB_ACCOUNT', value: storage.name }
+  { name: 'DANA_BUNDLE_BLOB_CONTAINER', value: 'dana-web' }
+  { name: 'DANA_CORS_ORIGINS', value: empty(webHostname) ? 'https://localhost' : 'https://localhost,https://${webHostname}' }
+], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ])
+
+var hostnames = filter([apiHostname, webHostname], h => !empty(h))
+
+resource api 'Microsoft.App/containerApps@2024-03-01' = {
+  name: 'dana-api'
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${apiIdentity.id}': {} }
+  }
+  properties: {
+    environmentId: env.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      ingress: {
+        external: true
+        targetPort: apiTargetPort
+        transport: 'auto'
+        allowInsecure: false
+        // 관리 인증서는 DNS 확인 뒤 별도 단계에서 붙인다(처음 배포는 Disabled로 이름만 등록)
+        customDomains: [for h in hostnames: { name: h, bindingType: 'Disabled' }]
+      }
+      registries: useAcr ? [ { server: registry.properties.loginServer, identity: apiIdentity.id } ] : []
+      secrets: secretList
+    }
+    template: {
+      containers: [
+        {
+          name: 'api'
+          image: apiImage
+          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          env: serverEnv
+          probes: [
+            { type: 'Liveness', httpGet: { path: '/healthz', port: apiTargetPort }, periodSeconds: 30 }
+          ]
+        }
+      ]
+      // 요청이 없으면 0개(비용 없음). 가족 규모라 최대 1개
+      scale: { minReplicas: 0, maxReplicas: 1 }
+    }
+  }
+  dependsOn: [ acrPull ]
+}
+
+output apiUrl string = 'https://${api.properties.configuration.ingress.fqdn}'
+output apiIdentityName string = apiIdentity.name
+output apiIdentityClientId string = apiIdentity.properties.clientId

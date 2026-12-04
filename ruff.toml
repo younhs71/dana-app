@@ -1,0 +1,10 @@
+# 저장소 공통 Python 규칙(scripts 등). 서버는 apps/server/pyproject.toml이 같은 규칙을 갖는다.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "S", "SIM"]
+ignore = ["B008"]
+
+[lint.per-file-ignores]
+"scripts/**" = ["S310"]  # urllib로 우리 서버 주소(CI 변수)만 부른다
