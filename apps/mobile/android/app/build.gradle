@@ -30,8 +30,26 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // APK 서명: CI가 GitHub Secret의 키 저장소를 파일로 풀어 경로·비밀번호를 환경 변수로 준다.
+    // 같은 키로 서명해야 새 APK를 지우지 않고 덮어 깔 수 있다(키 없으면 기본 디버그 키).
+    def ks = System.getenv("DANA_KEYSTORE_PATH")
+    signingConfigs {
+        if (ks) {
+            dana {
+                storeFile file(ks)
+                storeType "pkcs12"
+                storePassword System.getenv("DANA_KEYSTORE_PASSWORD")
+                keyAlias "dana"
+                keyPassword System.getenv("DANA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (ks) signingConfig signingConfigs.dana
+        }
         release {
+            if (ks) signingConfig signingConfigs.dana
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

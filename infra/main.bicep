@@ -28,6 +28,9 @@ param internalSecret string = ''
 param apiHostname string = ''
 param webHostname string = ''
 
+@description('앱 링크 확인용 APK 서명 인증서 SHA-256(공개값, 쉼표로 여럿). 비우면 assetlinks.json 없음')
+param androidCertSha256 string = ''
+
 @description('Key Vault 이름(전 세계에서 하나). 기본은 자원 그룹으로 만든 고정 이름')
 param keyVaultName string = 'dana-kv-${uniqueString(resourceGroup().id)}'
 
@@ -134,7 +137,8 @@ var serverEnv = concat([
   // 판까지 고정한 키 id. 키를 바꾸면 이 값만 새 판으로(이전 판은 person_key.kek_version으로 풀린다)
   { name: 'DANA_KEYVAULT_KEY_ID', value: kek.properties.keyUriWithVersion }
   { name: 'DANA_CORS_ORIGINS', value: empty(webHostname) ? 'https://localhost' : 'https://localhost,https://${webHostname}' }
-], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ])
+], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ],
+  empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ])
 
 var hostnames = filter([apiHostname, webHostname], h => !empty(h))
 

@@ -3,7 +3,8 @@
 #   apps/mobile/web/**       → web     (vitest → 빌드 → 크기 예산 → 서명 → 서버에 화면 묶음 등록)
 #   apps/mobile/android/**   → android (단위 시험 → APK). 브리지 판이 바뀔 때만 생긴다
 #   infra/**                 → infra   (Bicep 검증만. 배포는 수동)
-# 배포 단계는 저장소 변수 DANA_DEPLOY == 'on' 이고 main에 push일 때만 돈다(그 전에는 시험만).
+# 배포 단계는 저장소 변수 DANA_DEPLOY == 'on' 이고 main에 push(또는 수동 실행)일 때만 돈다(그 전에는 시험만).
+# 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기).
 name: ci
 
 on:
@@ -23,10 +24,10 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      server: ${{ steps.f.outputs.server }}
-      web: ${{ steps.f.outputs.web }}
-      android: ${{ steps.f.outputs.android }}
-      infra: ${{ steps.f.outputs.infra }}
+      server: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.server }}
+      web: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.web }}
+      android: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.android }}
+      infra: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
       - id: f
@@ -93,7 +94,7 @@ jobs:
 
   server-deploy:
     needs: [changes, server]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -133,6 +134,9 @@ jobs:
       - run: npx vitest run
       - run: npx tsc -b
       - run: npx vite build
+        env:
+          VITE_API_BASE: ${{ vars.DANA_SERVER_URL }}
+          VITE_WEB_VERSION: ${{ github.run_number }}
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
         run: |
           npx playwright install --with-deps chromium-headless-shell
@@ -148,7 +152,7 @@ jobs:
           python3 scripts/check_bundle_size.py apps/mobile/web/dist
           python3 scripts/check_bridge_level.py
       - name: 화면 묶음 서명 · 등록 (APK 재설치 없이 다음 실행 때 교체)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on' && needs.changes.outputs.web == 'true'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on' && needs.changes.outputs.web == 'true'
         working-directory: .
         env:
           DANA_WEB_SIGNING_KEY: ${{ secrets.DANA_WEB_SIGNING_KEY }}
@@ -176,14 +180,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: 화면 빌드 · 앱에 넣기
         working-directory: apps/mobile/web
+        env:
+          VITE_API_BASE: ${{ vars.DANA_SERVER_URL }}
         run: |
           npm ci
           npx vite build
           npx cap sync android
+      - name: APK 서명 키 풀기(있을 때만, 러너의 임시 폴더에)
+        env:
+          KS: ${{ secrets.DANA_ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then
+            printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/dana.p12"
+            echo "DANA_KEYSTORE_PATH=$RUNNER_TEMP/dana.p12" >> "$GITHUB_ENV"
+          fi
       - name: 단위 시험 · APK
         working-directory: apps/mobile/android
         env:
           DANA_WEB_PUBLIC_KEY: ${{ vars.DANA_WEB_PUBLIC_KEY }}
+          DANA_SERVER_URL: ${{ vars.DANA_SERVER_URL }}
+          DANA_KEYSTORE_PASSWORD: ${{ secrets.DANA_ANDROID_KEYSTORE_PASSWORD }}
+          DANA_FCM_APP_ID: ${{ vars.DANA_FCM_APP_ID }}
+          DANA_FCM_PROJECT_ID: ${{ vars.DANA_FCM_PROJECT_ID }}
+          DANA_FCM_API_KEY: ${{ secrets.DANA_FCM_API_KEY }}
+          DANA_FCM_SENDER_ID: ${{ vars.DANA_FCM_SENDER_ID }}
         run: ./gradlew --no-daemon ktlintCheck testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
