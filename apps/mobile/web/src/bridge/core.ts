@@ -48,6 +48,8 @@ export interface DanaCorePlugin {
     personId?: string
   }): Promise<{ ok: boolean }>
   /** 알림·정확한 알람 권한 상태 */
+  /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
+  pendingLink(): Promise<{ token: string | null }>
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람은 설정 화면) */
   requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' }): Promise<void>

@@ -483,3 +483,15 @@ def test_child_edits_send_phrases_only_when_shown(family):  # noqa: ANN001
     cheer = {"id": nid(), "person_id": kid, "kind": "cheer", "text": "잘했어", "sort_order": 0}
     assert child.push(up("phrase", cheer))[0]["status"] == "forbidden"
     assert mom.push(up("phrase", cheer))[0]["status"] == "ok"
+
+
+def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001
+    """앱이 없을 때 열리는 초대 쪽: 토큰을 다시 쓰지 않는다. assetlinks는 설정이 있을 때만"""
+    from dana import config
+
+    r = client.get("/i/abcdefghijklmnopqrstuvwxyz012345")
+    assert r.status_code == 200 and "abcdefghijklmnop" not in r.text and "6자리 코드" in r.text
+    assert client.get("/.well-known/assetlinks.json").status_code == 404
+    monkeypatch.setattr(config.settings(), "android_cert_sha256", "AA:BB")
+    j = client.get("/.well-known/assetlinks.json").json()
+    assert j[0]["target"]["package_name"] == "com.yoonmaru.dana"

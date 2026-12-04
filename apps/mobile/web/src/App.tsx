@@ -136,7 +136,7 @@ function Gate() {
 /** 앱 안: 폰 DB + 서버. 브라우저(개발): 메모리 저장소 */
 function Root() {
   const native = Capacitor.isNativePlatform()
-  const [ready, setReady] = useState<{ me: string | null } | null>(null)
+  const [ready, setReady] = useState<{ me: string | null; link: string | null } | null>(null)
   const memMe = useMemo(() => ({ id: null as string | null }), [])
   const store: Store = useMemo(() => (native ? nativeStore : memoryStore('local')), [native])
   const api = useMemo(() => defaultApi(API_BASE, WEB_VERSION), [])
@@ -152,7 +152,9 @@ function Root() {
       if (native) await store.sync().catch(() => false)
       const all = await store.select('person').catch(() => [])
       const mine = all.find((p) => p.relation === 'self') ?? (all.length === 1 ? all[0] : undefined)
-      setReady({ me: mine?.id ?? null })
+      // 초대 링크로 처음 열었으면 코드 없이 바로 잇기(OG2)
+      const link = native && !mine ? ((await DanaCore.pendingLink().catch(() => null))?.token ?? null) : null
+      setReady({ me: mine?.id ?? null, link })
     }
     void load()
   }, [native, store])
@@ -160,7 +162,11 @@ function Root() {
   if (!ready) return null
   return (
     <AppProvider store={store} people={people} invites={invites} me={ready.me}>
-      {ready.me || onboarded ? <Shell firstTime={onboarded} /> : <Onboarding onDone={() => setOnboarded(true)} />}
+      {ready.me || onboarded ? (
+        <Shell firstTime={onboarded} />
+      ) : (
+        <Onboarding link={ready.link} onDone={() => setOnboarded(true)} />
+      )}
     </AppProvider>
   )
 }

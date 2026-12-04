@@ -86,7 +86,12 @@ export function FamilyInvite(props: { onBack: () => void }) {
 }
 
 /** OG2 6자리 코드로 잇기(보호자 폰 · 아이 폰 모두). 역할은 초대가 정한다 */
-export function InviteAccept(props: { onBack: () => void; onDone: (me: string) => void; needName: boolean }) {
+export function InviteAccept(props: {
+  onBack: () => void
+  onDone: (me: string) => void
+  needName: boolean
+  link?: string | null
+}) {
   const app = useApp()
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -96,7 +101,8 @@ export function InviteAccept(props: { onBack: () => void; onDone: (me: string) =
     setBusy(true)
     setError('')
     try {
-      const out = await app.invites.accept({ code, me: name.trim() ? { display_name: name.trim() } : undefined })
+      const me0 = name.trim() ? { display_name: name.trim() } : undefined
+      const out = await app.invites.accept(props.link ? { link_token: props.link, me: me0 } : { code, me: me0 })
       await app.store.sync()
       const me = (out as { me?: string }).me ?? out.person_id
       app.setMe(me)
@@ -113,18 +119,33 @@ export function InviteAccept(props: { onBack: () => void; onDone: (me: string) =
     <Screen
       title="연결"
       onBack={props.onBack}
-      footer={<Next label={busy ? '잇는 중…' : '연결하기'} disabled={code.length !== 6 || busy} onClick={go} />}
+      footer={
+        <Next
+          label={busy ? '잇는 중…' : '연결하기'}
+          disabled={(!props.link && code.length !== 6) || busy}
+          onClick={go}
+        />
+      }
     >
-      <Question q="6자리 코드를 넣어 주세요" why="가족 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요." />
-      <input
-        className="field"
-        inputMode="numeric"
-        aria-label="초대 코드"
-        maxLength={6}
-        value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-        style={{ fontSize: 32, letterSpacing: 8, textAlign: 'center' }}
-      />
+      {props.link ? (
+        <Question q="가족이 보낸 초대로 열었어요" why="연결하기를 누르면 가족과 이어져요." />
+      ) : (
+        <>
+          <Question
+            q="6자리 코드를 넣어 주세요"
+            why="가족 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요."
+          />
+          <input
+            className="field"
+            inputMode="numeric"
+            aria-label="초대 코드"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            style={{ fontSize: 32, letterSpacing: 8, textAlign: 'center' }}
+          />
+        </>
+      )}
       {props.needName && (
         <>
           <p className="sub">보호자 폰으로 들어오면, 가족이 나를 부르는 말(아이 폰이면 비워 두세요)</p>

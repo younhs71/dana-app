@@ -13,6 +13,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.yoonmaru.dana.BuildConfig
+import com.yoonmaru.dana.DeepLink
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.dose.DoseActions
@@ -141,6 +142,12 @@ class DanaCorePlugin : Plugin() {
         }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("ok", true)
+    }
+
+    /** L3: 초대 링크로 열렸으면 그 토큰(한 번만) */
+    @PluginMethod
+    fun pendingLink(call: PluginCall) {
+        call.resolve(JSObject().put("token", DeepLink.consume()))
     }
 
     /** 알림·정확한 알람 권한 상태 */

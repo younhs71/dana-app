@@ -1,0 +1,73 @@
+package com.yoonmaru.dana.push
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.yoonmaru.dana.MainActivity
+import com.yoonmaru.dana.R
+import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.sync.LocalStore
+
+/**
+ * 보호자 폰의 소식 알림(S7 기록이 아직 없어요 · S5n 많이 아파요).
+ * 문구는 서버가 방에 남긴 그대로(이름 + 때, 약·아픈 곳 이름 없음). 잠금 화면에는 '다나'만.
+ * 이 폰 사람 자신의 방 소식은 알리지 않는다(아이 폰이 자기 소식을 받지 않게).
+ */
+object NewsNotifier {
+    private const val CH = "news"
+    private const val META_LAST = "news_notified_at"
+
+    fun showNew(context: Context, d: DanaDb) {
+        val me = d.metaGet(LocalStore.META_ME) ?: return
+        val last = d.metaGet(META_LAST)?.toLongOrNull() ?: (System.currentTimeMillis() - 6 * 3_600_000L)
+        val items = mutableListOf<Pair<String, Long>>()
+        d.db.query(
+            "SELECT body, created_at FROM chat_message WHERE kind = 'news' AND person_id != ? " +
+                "AND created_at > ? AND deleted_at IS NULL ORDER BY created_at LIMIT 5",
+            arrayOf<Any?>(me, last)
+        ).use { c ->
+            while (c.moveToNext()) items += c.getString(0) to c.getLong(1)
+        }
+        if (items.isEmpty()) return
+        channel(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        for ((body, at) in items) {
+            val id = (body + at).hashCode()
+            nm.notify(id, build(context, id, body))
+        }
+        d.metaPut(META_LAST, items.maxOf { it.second }.toString())
+    }
+
+    private fun build(context: Context, id: Int, body: String) = NotificationCompat.Builder(context, CH)
+        .setSmallIcon(R.mipmap.ic_launcher)
+        .setContentTitle("여남이 소식")
+        .setContentText(body)
+        .setContentIntent(
+            PendingIntent.getActivity(
+                context,
+                id,
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        .setAutoCancel(true)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setPublicVersion(
+            NotificationCompat.Builder(context, CH)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("다나")
+                .build()
+        )
+        .build()
+
+    private fun channel(context: Context) {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CH, "가족 소식", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+            }
+        )
+    }
+}

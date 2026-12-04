@@ -12,9 +12,9 @@ type Step = 'O00' | 'O03' | 'OGN' | 'OP1' | 'OP2' | 'OP4' | 'OP5a' | 'ME' | 'OG2
 
 const THIS_YEAR = new Date().getFullYear()
 
-export function Onboarding(props: { onDone: () => void }) {
+export function Onboarding(props: { onDone: () => void; link?: string | null }) {
   const app = useApp()
-  const [step, setStep] = useState<Step>('O00')
+  const [step, setStep] = useState<Step>(props.link ? 'OG2' : 'O00')
   const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>('patient')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
@@ -108,7 +108,7 @@ export function Onboarding(props: { onDone: () => void }) {
         </Screen>
       )
     case 'OG2':
-      return <InviteAccept needName onBack={() => setStep('O03')} onDone={() => props.onDone()} />
+      return <InviteAccept needName link={props.link} onBack={() => setStep('O03')} onDone={() => props.onDone()} />
     case 'OGN':
       return (
         <Screen

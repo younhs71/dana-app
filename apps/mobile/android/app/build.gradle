@@ -16,6 +16,10 @@ android {
         // 공개키가 비면 화면 묶음 자동 갱신을 하지 않는다(APK 안 화면만)
         buildConfigField "String", "SERVER_URL", "\"" + (System.getenv("DANA_SERVER_URL") ?: "https://dana-api.yoonmaru.com") + "\""
         buildConfigField "String", "WEB_PUBLIC_KEY", "\"" + (System.getenv("DANA_WEB_PUBLIC_KEY") ?: "").replaceAll("[^A-Za-z0-9+/=]", "") + "\""
+        // 푸시(FCM) 설정값: CI 변수에서. 비어 있으면 푸시 없이 동작(문서·저장소에 값을 적지 않는다)
+        ["APP_ID", "PROJECT_ID", "API_KEY", "SENDER_ID"].each { k ->
+            buildConfigField "String", "FCM_" + k, "\"" + (System.getenv("DANA_FCM_" + k) ?: "").replaceAll("[^A-Za-z0-9:_\\-]", "") + "\""
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -56,6 +60,8 @@ dependencies {
     // 폰 DB: SQLite + SQLCipher(파일 전체 암호화, 보안설계서 8장)
     implementation "net.zetetic:sqlcipher-android:4.6.1@aar"
     implementation "androidx.sqlite:sqlite:2.4.0"
+    // 푸시: '소식 있음' 신호만 받는다
+    implementation "com.google.firebase:firebase-messaging:24.1.2"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
