@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import alerts, rows
 from . import schema_spec as spec
-from .access import Actor
+from .access import CHILD_IF_SHOWN, Actor
 from .schema import INFO, SYNC_TABLES, TABLES
 
 MAX_PUSH = 500
@@ -195,6 +195,15 @@ def _person_for(db: Session, table: str, v: dict, current: Any) -> str | None:
     return rows.person_of(table, v)
 
 
+def child_extra(db: Session, table: str, v: dict, current: Any, pid: str) -> None:
+    """아이 폰: 보호자가 '설정 보이기'를 켰을 때 '보낼 말'만 고친다(K10)"""
+    ps = TABLES["person_setting"]
+    shown = db.execute(sa.select(ps.c.child_show_settings).where(ps.c.person_id == pid)).scalar()
+    kind = current.kind if current is not None else v.get("kind")
+    if not shown or kind != "send" or v.get("kind", kind) != "send":
+        raise Reject("forbidden")
+
+
 def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool]) -> dict:
     table, op, raw = change.get("table"), change.get("op", "upsert"), change.get("row") or {}
     if table not in SYNC_TABLES:
@@ -212,6 +221,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             raise Reject("forbidden")
     elif not actor.can_write(pid, table):
         raise Reject("forbidden")
+    if actor.is_child_phone and table in CHILD_IF_SHOWN:
+        child_extra(db, table, v, current, pid or "")
     if current is None and "person_id" in v and pid != v["person_id"]:
         raise Reject("forbidden")
     if current is not None and "person_id" in v and str(current.person_id) != v["person_id"]:

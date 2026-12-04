@@ -10,6 +10,7 @@ import { AddMed } from './screens/AddMed'
 import { DayRecords, ImportantTimer, NightClose, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
+import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { LifeTime } from './screens/LifeTime'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
@@ -25,6 +26,8 @@ type Route =
   | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
+  | { name: 'kidSettings' }
+  | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit: string | null }
 
@@ -38,6 +41,7 @@ export function Shell(props: { firstTime: boolean }) {
 }
 
 function AdultShell(props: { firstTime: boolean }) {
+  const app = useApp()
   const [route, setRoute] = useState<Route>({ tab: 'C7' })
   const [first, setFirst] = useState(props.firstTime)
   const tab = (t: Tab) => setRoute({ tab: t })
@@ -70,7 +74,16 @@ function AdultShell(props: { firstTime: boolean }) {
       case 'invite':
         return <FamilyInvite onBack={() => setRoute({ tab: 'X1' })} />
       case 'family':
-        return <FamilyRoom onBack={back} />
+        return <FamilyRoom onBack={back} settings={() => setRoute({ name: 'kidSettings' })} />
+      case 'kidSettings':
+        return (
+          <KidPhoneSettings
+            onBack={() => setRoute({ name: 'family' })}
+            phrases={(kind) => setRoute({ name: 'phrases', kind })}
+          />
+        )
+      case 'phrases':
+        return <PhraseEdit kind={route.kind} person={app.person!} onDone={() => setRoute({ name: 'kidSettings' })} />
       case 'visit':
         return (
           <VisitHome

@@ -468,3 +468,18 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
     risk = [m for m in rows_of(mom.pull_all(), "chat_message") if m["subject_key"].startswith("alert:risk")]
     assert risk and place["name"] not in risk[0]["body"] and "하늘이" in risk[0]["body"]
     assert sched
+
+
+def test_child_edits_send_phrases_only_when_shown(family):  # noqa: ANN001
+    """K10: 보호자가 F5에서 '설정 보이기'를 켜야 아이 폰이 '보낼 말'을 고친다. 응원 말은 못 고친다"""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    child = _child_phone(family)
+    send = {"id": nid(), "person_id": kid, "kind": "send", "text": "배고파요", "sort_order": 0}
+    assert child.push(up("phrase", send))[0]["status"] == "forbidden"
+    ps = next(r for r in rows_of(mom.pull_all(), "person_setting") if r["person_id"] == kid)
+    assert mom.push(up("person_setting", {**ps, "child_show_settings": True}, ps["version"]))[0]["status"] == "ok"
+    assert child.push(up("phrase", send))[0]["status"] == "ok"
+    cheer = {"id": nid(), "person_id": kid, "kind": "cheer", "text": "잘했어", "sort_order": 0}
+    assert child.push(up("phrase", cheer))[0]["status"] == "forbidden"
+    assert mom.push(up("phrase", cheer))[0]["status"] == "ok"

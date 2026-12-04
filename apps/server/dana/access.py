@@ -48,6 +48,10 @@ def bypass(db: Session) -> Iterator[None]:
             db.execute(sa.text("SELECT set_config('dana.bypass', '', false)"))
 
 
+# 아이 폰이 '설정 보이기'(K10)가 켜졌을 때만 쓰는 표. 줄 단위 조건은 sync.child_extra
+CHILD_IF_SHOWN = {"phrase"}
+
+
 @dataclass
 class Actor:
     device_id: str
@@ -68,7 +72,7 @@ class Actor:
     def can_write(self, person_id: str | None, table: str) -> bool:
         perm = self.allowed.get(person_id or "")
         if perm == "self":
-            return not self.is_child_phone or table in spec.CHILD_WRITABLE
+            return not self.is_child_phone or table in spec.CHILD_WRITABLE or table in CHILD_IF_SHOWN
         return perm == "manage"
 
     def grant(self, db: Session, person_id: str, perm: str) -> None:

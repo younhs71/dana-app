@@ -5,21 +5,7 @@ import { newId, todayIso } from '../data/store'
 import { Screen } from '../ui/kit'
 import { WORDS } from './Body'
 import { slotName, useDoses } from './Dose'
-
-/** B5-6 기본 문구(보호자가 F6에서 고침) */
-export const SEND_DEFAULT = [
-  '고마워요',
-  '사랑해요',
-  '보고 싶어요',
-  '괜찮아요',
-  '졸려요',
-  '배고파요',
-  '심심해요',
-  '전화해 줘요',
-  '언제 와요?',
-  '나 잘했지?',
-]
-export const CHEER_DEFAULT = ['잘했어!', '오늘도 고마워', '사랑해', '금방 갈게', '힘내자', '같이 하자']
+import { PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
 
 const big = { minHeight: 88, fontSize: 26, borderRadius: 24 }
 
@@ -34,7 +20,9 @@ export function KidShell() {
   const places = useRows('symptom_place', { person_id: me, visible: true }, 'sort_order')
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = useRows('chat_message', family ? { room_id: family.id } : null, 'created_at')
-  const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p'>('K4')
+  const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
+  const setting = usePersonSetting(me)
+  const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)
   const now = new Date()
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
@@ -106,7 +94,7 @@ export function KidShell() {
           className="btn"
           style={big}
           onClick={async () => {
-            await app.store.answer(due.id, 'later', { minutes: 30 })
+            await app.store.answer(due.id, 'later', { minutes: Number(setting?.recheck_interval_min ?? 30) })
             app.bump()
           }}
         >
@@ -190,11 +178,21 @@ export function KidShell() {
           </button>
         </Screen>
       )
+    case 'K10':
+      return (
+        <Screen title="내 설정" onBack={() => setStep('K4')}>
+          <button className="choice" onClick={() => setStep('F6')}>
+            {nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말 고치기
+          </button>
+        </Screen>
+      )
+    case 'F6':
+      return <PhraseEdit kind="send" person={me} onDone={() => setStep('K10')} />
     case 'K4p':
       return (
         <Screen title={`${nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말`} onBack={() => setStep('K4')}>
           <div className="chips">
-            {SEND_DEFAULT.map((t) => (
+            {sendPhrases.map((t) => (
               <button
                 key={t}
                 className="chip"
@@ -215,6 +213,16 @@ export function KidShell() {
 
   return (
     <Screen>
+      {setting?.child_show_settings ? (
+        <button
+          className="btn small"
+          aria-label="내 설정"
+          style={{ alignSelf: 'flex-end' }}
+          onClick={() => setStep('K10')}
+        >
+          ⚙
+        </button>
+      ) : null}
       <div className="card soft">
         <strong>다음 약</strong>{' '}
         {next ? `${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : '오늘 약은 다 했어요'}
@@ -246,8 +254,10 @@ function guardianOf(persons: { id: string; created_by?: unknown }[], me: string)
 }
 
 /** C8 가족 방(보호자 쪽): 아이가 보낸 말·응원 주고받기(F4 응원 보내기) */
-export function FamilyRoom(props: { onBack: () => void }) {
+export function FamilyRoom(props: { onBack: () => void; settings?: () => void }) {
   const app = useApp()
+  const cheers = usePhrases(app.person, 'cheer').texts
+  const isKid = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const room = useRows('chat_room', app.person ? { person_id: app.person, kind: 'family' } : null)[0]
   const msgs = useRows('chat_message', room ? { room_id: room.id } : null, 'created_at')
   const [text, setText] = useState('')
@@ -268,7 +278,17 @@ export function FamilyRoom(props: { onBack: () => void }) {
     app.bump()
   }
   return (
-    <Screen title={`${nameOf(app.persons, app.person)} · 가족`} onBack={props.onBack}>
+    <Screen
+      title={`${nameOf(app.persons, app.person)} · 가족`}
+      onBack={props.onBack}
+      right={
+        isKid && props.settings ? (
+          <button className="btn small" aria-label="폰 설정" onClick={props.settings}>
+            ⚙
+          </button>
+        ) : undefined
+      }
+    >
       {msgs.map((m) => (
         <div key={m.id} className={m.sender_id === app.me ? 'bubble me' : 'bubble'}>
           <div className="sub">
@@ -279,7 +299,7 @@ export function FamilyRoom(props: { onBack: () => void }) {
       ))}
       <p className="sub">응원 보내기</p>
       <div className="chips">
-        {CHEER_DEFAULT.map((t) => (
+        {cheers.map((t) => (
           <button key={t} className="chip" onClick={() => cheer(t)}>
             {t}
           </button>
