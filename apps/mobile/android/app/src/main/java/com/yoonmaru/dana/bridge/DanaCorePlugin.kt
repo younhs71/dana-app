@@ -1,16 +1,22 @@
 package com.yoonmaru.dana.bridge
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.provider.MediaStore
 import android.provider.Settings
+import androidx.activity.result.ActivityResult
 import androidx.core.app.ActivityCompat
+import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.DeepLink
@@ -19,6 +25,7 @@ import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.dose.DoseActions
 import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.ocr.EnvelopeReader
 import com.yoonmaru.dana.sync.Convert
 import com.yoonmaru.dana.sync.LocalStore
 import com.yoonmaru.dana.sync.SyncEngine
@@ -148,6 +155,45 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun pendingLink(call: PluginCall) {
         call.resolve(JSObject().put("token", DeepLink.consume()))
+    }
+
+    /** L4: 약봉투 사진 → 글 줄(폰 안에서만). source: camera(기본) · gallery. 취소하면 cancelled */
+    @PluginMethod
+    fun readPhoto(call: PluginCall) {
+        val intent = if (call.getString("source") == "gallery") {
+            Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        } else {
+            val file = EnvelopeReader.photoFile(context).apply { delete() }
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(call, intent, "photoDone")
+        } catch (e: ActivityNotFoundException) {
+            call.reject("카메라를 열 수 없어요", "OCR_NO_CAMERA")
+        }
+    }
+
+    @ActivityCallback
+    private fun photoDone(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        if (result.resultCode != Activity.RESULT_OK) {
+            EnvelopeReader.photoFile(context).delete()
+            call.resolve(JSObject().put("cancelled", true).put("lines", JSArray()))
+            return
+        }
+        val uri = result.data?.data
+            ?: FileProvider.getUriForFile(
+                context,
+                context.packageName + ".fileprovider",
+                EnvelopeReader.photoFile(context)
+            )
+        background(call) {
+            val lines = EnvelopeReader.read(context, uri)
+            JSObject().put("cancelled", false).put("lines", JSArray(lines.toString()))
+        }
     }
 
     /** 알림·정확한 알람 권한 상태 */
