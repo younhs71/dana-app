@@ -76,6 +76,8 @@ jobs:
           ruff check .
           ruff format --check .
           mypy
+      - name: 폰 스키마가 spec과 같은지(apps/mobile/android/.../assets/db)
+        run: PYTHONPATH=. python scripts/gen_phone_schema.py --check
       - name: 시험 (커버리지 70% 이상, PostgreSQL)
         env:
           DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
