@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from . import alerts, rows
 from . import schema_spec as spec
 from .access import CHILD_IF_SHOWN, Actor
-from .schema import INFO, SYNC_TABLES, TABLES
+from .schema import INFO, SYNC_COUNTER, SYNC_TABLES, TABLES
 
 MAX_PUSH = 500
 FUTURE_SLACK = timedelta(minutes=1)
@@ -358,14 +358,37 @@ def pull(db: Session, actor: Actor, since: int, limit: int, only_person: str | N
     if only_person and not actor.can_read(only_person):
         only_person = None
     picked: list[tuple[int, str, Any]] = []
-    for table in SYNC_TABLES:
+    empty = {
+        "changes": [],
+        "next": since,
+        "more": False,
+        "server_time": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+    }
+    # 1) 커밋된 마지막 번호보다 뒤가 없으면 바로(가장 흔한 경우: 바뀐 것 없음). 표가 쌓여도 한 번 읽기
+    top = db.execute(sa.select(SYNC_COUNTER.c.value).where(SYNC_COUNTER.c.id == 1)).scalar()
+    if top is not None and since >= int(top):
+        return empty
+
+    def cond_of(table: str) -> Any:
         t = TABLES[table]
         cond = sa.and_(t.c.seq > since, _visible(table, actor))
         if only_person and "person_id" in t.c:
             cond = sa.and_(cond, t.c.person_id == only_person)
         elif only_person and table == "person":
             cond = sa.and_(cond, t.c.id == only_person)
-        for r in db.execute(sa.select(t).where(cond).order_by(t.c.seq).limit(limit + 1)):
+        return cond
+
+    # 2) 바뀐 줄이 있는 표만 한 번에 찾고(왕복 1번), 그 표만 읽는다
+    probe = sa.union_all(
+        *[
+            sa.select(sa.literal(table).label("t")).where(sa.exists(sa.select(1).where(cond_of(table))))
+            for table in SYNC_TABLES
+        ]
+    )
+    changed = [str(x) for x in db.execute(probe).scalars()]
+    for table in changed:
+        t = TABLES[table]
+        for r in db.execute(sa.select(t).where(cond_of(table)).order_by(t.c.seq).limit(limit + 1)):
             picked.append((r.seq, table, r))
     picked.sort(key=lambda x: x[0])
     more = len(picked) > limit

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { Screen } from '../ui/kit'
@@ -19,7 +19,7 @@ export function KidShell() {
   const doses = useDoses()
   const places = useRows('symptom_place', { person_id: me, visible: true }, 'sort_order')
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
-  const msgs = useRows('chat_message', family ? { room_id: family.id } : null, 'created_at')
+  const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
   const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
   const setting = usePersonSetting(me)
   const sendPhrases = usePhrases(me, 'send').texts
@@ -259,7 +259,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
   const cheers = usePhrases(app.person, 'cheer').texts
   const isKid = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const room = useRows('chat_room', app.person ? { person_id: app.person, kind: 'family' } : null)[0]
-  const msgs = useRows('chat_message', room ? { room_id: room.id } : null, 'created_at')
+  const msgs = [...useRows('chat_message', room ? { room_id: room.id } : null, 'created_at desc', RECENT)].reverse()
   const [text, setText] = useState('')
   async function cheer(body: string) {
     if (!room || !body.trim()) return

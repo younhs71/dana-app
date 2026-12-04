@@ -73,17 +73,20 @@ class DanaDb private constructor(context: Context) {
     fun rowJson(table: String, id: String): JSONObject? {
         val cols = columns[table] ?: return null
         db.query("SELECT * FROM $table WHERE id = ?", arrayOf(id)).use { c ->
-            if (!c.moveToFirst()) return null
-            val out = JSONObject()
-            for ((name, pg) in cols) {
-                val i = c.getColumnIndex(name)
-                if (i < 0) continue
-                val raw = read(c, i) ?: continue
-                val v = Convert.toServer(pg, raw)
-                out.put(name, if (pg == "jsonb") org.json.JSONTokener(v.toString()).nextValue() else v)
-            }
-            return out
+            return if (c.moveToFirst()) toJson(c, cols) else null
         }
+    }
+
+    private fun toJson(c: Cursor, cols: Map<String, String>): JSONObject {
+        val out = JSONObject()
+        for ((name, pg) in cols) {
+            val i = c.getColumnIndex(name)
+            if (i < 0) continue
+            val raw = read(c, i) ?: continue
+            val v = Convert.toServer(pg, raw)
+            out.put(name, if (pg == "jsonb") org.json.JSONTokener(v.toString()).nextValue() else v)
+        }
+        return out
     }
 
     /**
@@ -106,12 +109,14 @@ class DanaDb private constructor(context: Context) {
                 "$k = ?"
             }
         }
-        val sql = "SELECT id FROM $table" + (if (cond.isEmpty()) "" else " WHERE $cond") + order +
+        // 한 번에 읽는다(줄마다 다시 읽지 않음: 오래 써서 줄이 많아도 왕복 1번)
+        val sql = "SELECT * FROM $table" + (if (cond.isEmpty()) "" else " WHERE $cond") + order +
             " LIMIT ${limit.coerceIn(1, 1000)}"
-        val ids = db.query(sql, args.toTypedArray()).use { c ->
-            generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList()
+        return db.query(sql, args.toTypedArray()).use { c ->
+            val out = ArrayList<JSONObject>(c.count)
+            while (c.moveToNext()) out += toJson(c, cols)
+            out
         }
-        return ids.mapNotNull { rowJson(table, it) }
     }
 
     fun metaGet(key: String): String? = metaGet(db, key)

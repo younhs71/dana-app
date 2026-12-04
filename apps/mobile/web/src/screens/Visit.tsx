@@ -169,9 +169,9 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       : todayIso()
     : todayIso()
   const from = prev ? addDays(localDate(String(prev.starts_at)), 1) : addDays(to, -29)
-  const records = useRows('symptom_record', { person_id: person })
-  const noSymptom = useRows('no_symptom_day', { person_id: person })
-  const occurrences = useRows('dose_occurrence', { person_id: person })
+  const records = useRows('symptom_record', { person_id: person }, 'local_date desc', 1000)
+  const noSymptom = useRows('no_symptom_day', { person_id: person }, 'local_date desc', 400)
+  const occurrences = useRows('dose_occurrence', { person_id: person }, 'local_date desc', 1000)
   const bundles = useRows('med_bundle', { person_id: person })
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)

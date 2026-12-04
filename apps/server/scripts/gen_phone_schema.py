@@ -34,6 +34,9 @@ def table_sql(name: str) -> list[str]:
         out.append(f"CREATE INDEX IF NOT EXISTS ix_{name}_person ON {name} (person_id);")
     if {"person_id", "local_date"} <= names:
         out.append(f"CREATE INDEX IF NOT EXISTS ix_{name}_person_date ON {name} (person_id, local_date);")
+    if {"room_id", "created_at"} <= names:
+        # 대화방은 '최근 N개'를 읽는다(오래 써도 같은 속도)
+        out.append(f"CREATE INDEX IF NOT EXISTS ix_{name}_room_time ON {name} (room_id, created_at);")
     return out
 
 

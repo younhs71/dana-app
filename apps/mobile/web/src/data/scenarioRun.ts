@@ -12,20 +12,23 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
   if (!room) return 0
   const states = await store.select('scenario_state', { person_id: person })
   const offStates = new Set(states.filter((s) => s.enabled === false).map((s) => String(s.scenario_code)))
-  const msgs = await store.select('chat_message', { person_id: person })
+  // 쌓이는 표는 최근 것만 읽는다(앱을 열 때마다 돌므로, 오래 써도 같은 양)
+  const msgs = await store.select('chat_message', { person_id: person, room_id: room }, 'created_at desc', 50)
   const sentToday = msgs.filter((m) => m.scenario_code && String(m.created_at ?? '').slice(0, 10) === today).length
-  const changes = await store.select('med_change', { person_id: person, kind: 'start' })
+  const changes = await store.select('med_change', { person_id: person, kind: 'start' }, 'on_date desc', 50)
   const occ = await store.select('dose_occurrence', { person_id: person, local_date: today, status: 'taken' })
-  const prn = await store.select('prn_dose', { person_id: person })
-  const recs = await store.select('symptom_record', { person_id: person })
-  const allOcc = await store.select('dose_occurrence', { person_id: person })
+  const prn = await store.select('prn_dose', { person_id: person }, 'taken_at desc', 50)
+  const recs = await store.select('symptom_record', { person_id: person }, 'local_date desc', 100)
+  const lastOcc = await store.select('dose_occurrence', { person_id: person }, 'local_date desc', 1)
+  const firstRec = await store.select('symptom_record', { person_id: person }, 'local_date', 1)
+  const firstOcc = await store.select('dose_occurrence', { person_id: person }, 'local_date', 1)
   const recentDays = [0, 1, 2].map((n) => todayIso(new Date(now.getTime() - n * 86_400_000)))
   const placeDays: Record<string, string[]> = {}
   for (const r of recs) {
     const d = String(r.local_date)
     if (recentDays.includes(d)) (placeDays[String(r.place_name)] ??= []).push(d)
   }
-  const dates = [...recs.map((r) => String(r.local_date)), ...allOcc.map((o) => String(o.local_date))].sort()
+  const dates = [...recs, ...lastOcc, ...firstRec, ...firstOcc].map((r) => String(r.local_date)).sort()
   const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
   const facts: Facts = {
     now,
