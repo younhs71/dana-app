@@ -84,4 +84,4 @@ sheet(ws6,["코드","방식","설명"],[
  ["H","해시/HMAC","토큰·초대 코드처럼 비교만 하는 값. 원문 저장 안 함"],
  ["T","저장소 암호화만","서버: Azure PostgreSQL 저장 암호화 + 접근 통제. 폰: SQLCipher 파일 암호화"],
  ["-","해당 없음","개인정보 아님(설정·코드값)"]],[8,18,90])
-wb.save("다나_테이블정의서_v0.5.xlsx"); print(len(srv),len(cli),len(enc))
+wb.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "다나_테이블정의서_v0.5.xlsx")); print(len(srv),len(cli),len(enc))
