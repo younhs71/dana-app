@@ -1,0 +1,72 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Row } from '../bridge/core'
+import type { People } from '../data/people'
+import type { Store } from '../data/store'
+
+/** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
+export interface App {
+  store: Store
+  people: People
+  me: string | null
+  setMe: (id: string) => void
+  person: string | null // 지금 보는 사람(보호자는 바꿀 수 있음)
+  setPerson: (id: string) => void
+  persons: Row[]
+  tick: number
+  bump: () => void
+}
+
+const Ctx = createContext<App | null>(null)
+
+export function AppProvider(props: { store: Store; people: People; me: string | null; children: ReactNode }) {
+  const [me, setMe] = useState(props.me)
+  const [person, setPerson] = useState<string | null>(props.me)
+  const [persons, setPersons] = useState<Row[]>([])
+  const [tick, setTick] = useState(0)
+  const bump = useCallback(() => setTick((t) => t + 1), [])
+  useEffect(() => {
+    props.store.select('person', {}, 'created_at').then(setPersons)
+  }, [props.store, tick])
+  const value: App = {
+    store: props.store,
+    people: props.people,
+    me,
+    setMe: (id) => {
+      setMe(id)
+      setPerson((p) => p ?? id)
+    },
+    person: person ?? me,
+    setPerson,
+    persons,
+    tick,
+    bump,
+  }
+  return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
+}
+
+export function useApp(): App {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('AppProvider 밖')
+  return v
+}
+
+/** 저장소에서 읽고, 쓰고 난 뒤(bump) 다시 읽는다 */
+export function useRows(table: string, where: Record<string, unknown> | null, orderBy?: string): Row[] {
+  const { store, tick } = useApp()
+  const [rows, setRows] = useState<Row[]>([])
+  const key = JSON.stringify(where)
+  useEffect(() => {
+    if (where === null) return
+    let live = true
+    store.select(table, where, orderBy).then((r) => live && setRows(r))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, table, key, orderBy, tick])
+  return rows
+}
+
+export function nameOf(persons: Row[], id: string | null | undefined): string {
+  return String(persons.find((p) => p.id === id)?.display_name ?? '')
+}

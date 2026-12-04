@@ -1,0 +1,86 @@
+import type { ApiResponse, ApiRequest } from '../api/client'
+import type { Row } from '../bridge/core'
+import { newId, type Store } from './store'
+
+/** 사람 만들기·동의(OGN·OP1~OP5a). 사람은 서버가 만들고(기본값 포함) 폰은 받아 온다(데이터모델 D1) */
+export interface PersonInput {
+  display_name: string
+  birth_year: number | null
+  relation: 'self' | 'child' | 'parent' | 'spouse' | 'other'
+  phone_kind: 'own' | 'child' | 'none'
+}
+
+export interface People {
+  createMe(p: PersonInput): Promise<string>
+  createOther(p: PersonInput): Promise<string>
+  consent(personId: string, givenBy: string, kinds: string[], granted: boolean): Promise<void>
+}
+
+type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
+
+export class NeedNetwork extends Error {}
+
+export function serverPeople(call: Call, store: Store): People {
+  async function post(path: string, p: PersonInput) {
+    const r = await call<{ person_id?: string }>({ method: 'POST', path, body: p }).catch(() => null)
+    if (!r || r.status !== 201 || !r.data?.person_id) throw new NeedNetwork('서버에 닿지 않음')
+    await store.sync()
+    return r.data.person_id
+  }
+  return {
+    createMe: (p) => post('/v1/me/person', p),
+    createOther: (p) => post('/v1/people', p),
+    consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+  }
+}
+
+export const CONSENT_TEXT_VERSION = 'op5a-2026-12-05'
+
+async function writeConsent(store: Store, personId: string, givenBy: string, kinds: string[], granted: boolean) {
+  const at = new Date().toISOString()
+  for (const kind of kinds) {
+    await store.write('consent', {
+      id: newId(),
+      person_id: personId,
+      given_by: givenBy,
+      kind,
+      granted,
+      method: 'screen_check',
+      text_version: CONSENT_TEXT_VERSION,
+      at,
+    })
+  }
+}
+
+/** 시험·브라우저: 서버가 하던 기본값을 그대로 만든다(생활 시간 4칸, 방 2개, 챙김 관계) */
+export function memoryPeople(store: Store, me: { id: string | null }): People {
+  async function make(p: PersonInput, guardian: string | null): Promise<string> {
+    const id = newId()
+    const g = guardian ?? id
+    await store.write('person', { id, ...p, severity_scale: scale(p.birth_year), created_by: g } as Partial<Row>)
+    await store.write('care_link', { id: newId(), person_id: id, guardian_id: g, permission: 'manage' })
+    const life: [string, string][] = [
+      ['morning', '08:00'],
+      ['lunch', '12:30'],
+      ['dinner', '19:00'],
+      ['bedtime', '22:00'],
+    ]
+    for (const [slot, at] of life) await store.write('life_time', { id: newId(), person_id: id, slot, at_time: at })
+    for (const kind of ['yeonami', 'family']) await store.write('chat_room', { id: newId(), person_id: id, kind })
+    return id
+  }
+  return {
+    async createMe(p) {
+      me.id = await make(p, null)
+      return me.id
+    },
+    createOther: (p) => make(p, me.id),
+    consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+  }
+}
+
+export function scale(birthYear: number | null, year = new Date().getFullYear()): 'adult5' | 'child3' | 'elder3' {
+  if (birthYear === null) return 'adult5'
+  const age = year - birthYear
+  return age <= 13 ? 'child3' : age >= 65 ? 'elder3' : 'adult5'
+}

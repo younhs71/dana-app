@@ -1,0 +1,266 @@
+import { useState } from 'react'
+import { nameOf, useApp, useRows } from '../app/context'
+import { hhmm, monthDay, spoken } from '../app/time'
+import { SLOT_LABEL, type Slot } from '../data/planner'
+import { todayIso } from '../data/store'
+import { Screen, Tabs, type Tab } from '../ui/kit'
+import { countDone, DoseCard, nextDose, slotName, useDoses } from './Dose'
+
+/** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
+function PersonChips() {
+  const app = useApp()
+  if (app.persons.length < 2) return null
+  return (
+    <div className="chips" role="tablist">
+      {app.persons.map((p) => (
+        <button
+          key={p.id}
+          role="tab"
+          aria-selected={p.id === app.person}
+          className={p.id === app.person ? 'chip on' : 'chip'}
+          onClick={() => app.setPerson(p.id)}
+        >
+          {p.id === app.me ? '나' : String(p.display_name)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** C7 대화 목록: 사람마다 여남이 방 + 가족 방(B5 2.1 첫 화면) */
+export function ChatList(props: {
+  tab: (t: Tab) => void
+  open: (person: string) => void
+  firstTime?: boolean
+  onSeen?: () => void
+}) {
+  const app = useApp()
+  const doses = useDoses()
+  return (
+    <Screen title="대화" tabs>
+      {props.firstTime && (
+        <div className="card soft">
+          <strong>다나는 아래 네 칸에서 찾아요</strong>
+          <p className="sub">
+            대화 · 여남이와 가족 대화방 목록 · 앱을 열면 여기부터 / 홈 · 오늘 약 · 빠른 버튼 · 지난 기록 / 내 약 · 약
+            보기 · 약 추가 · 남은 양 / 더보기 · 진료 · 가족 · 알림 · 설정
+          </p>
+          <button className="btn small" onClick={props.onSeen}>
+            알았어요
+          </button>
+        </div>
+      )}
+      {app.persons.map((p) => (
+        <button key={p.id} className="choice" onClick={() => props.open(p.id)}>
+          {p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}
+          <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
+        </button>
+      ))}
+      <Tabs on="C7" go={props.tab} />
+    </Screen>
+  )
+}
+
+/** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 약이 없으면 C11 안내 */
+export function ChatRoom(props: { onBack: () => void; addMed: () => void }) {
+  const app = useApp()
+  const doses = useDoses()
+  const meds = useRows('medication', app.person ? { person_id: app.person } : null)
+  const title = app.person === app.me ? '여남이 · 나의 약과 몸' : `${nameOf(app.persons, app.person)} · 여남이`
+  const next = nextDose(doses)
+  return (
+    <Screen title={title} onBack={props.onBack}>
+      <p className="sub">
+        오늘 약 {countDone(doses)}
+        {next ? ` · 다음 ${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''}
+      </p>
+      <div className="line">오늘 {monthDay(todayIso())}</div>
+      {meds.length === 0 && (
+        <div className="bubble">
+          <strong>시작할 때 넘긴 게 있어요</strong>
+          <p className="sub">먹는 약 적기 · 아직 약이 없어서 알림이 오지 않아요</p>
+          <button className="btn small" onClick={props.addMed}>
+            먹는 약 적기 ›
+          </button>
+        </div>
+      )}
+      {doses.map((d) => (
+        <DoseCard key={d.id} dose={d} />
+      ))}
+    </Screen>
+  )
+}
+
+/** H1 홈: 다음 약 카드 · 빠른 버튼 · 오늘 약. 할 일이 없으면 H3 */
+export function Home(props: { tab: (t: Tab) => void; addMed: () => void; openRoom: () => void }) {
+  const app = useApp()
+  const doses = useDoses()
+  const next = nextDose(doses)
+  return (
+    <Screen title="홈" tabs>
+      <PersonChips />
+      <p className="sub">{monthDay(todayIso())}</p>
+      {doses.length === 0 ? (
+        <div className="card soft">
+          <strong>약 적기</strong>
+          <p className="sub">약을 적으면 먹을 시간에 알려 드려요</p>
+          <button className="btn primary" onClick={props.addMed}>
+            약 추가
+          </button>
+        </div>
+      ) : next ? (
+        <>
+          <p className="sub">다음 약</p>
+          <DoseCard dose={next} />
+        </>
+      ) : (
+        <div className="card">
+          <strong>지금은 할 일이 없어요</strong>
+        </div>
+      )}
+      <div className="chips">
+        <button className="chip" onClick={props.addMed}>
+          약 추가
+        </button>
+      </div>
+      <div className="card">
+        <div className="row">
+          <strong className="grow">오늘 약 {countDone(doses)}</strong>
+          <button className="btn small" onClick={props.openRoom}>
+            대화로 보기 ›
+          </button>
+        </div>
+        {doses.map((d) => (
+          <div key={d.id} className="row">
+            <span>{hhmm(d.plannedAt)}</span>
+            <span className="grow">{slotName(d)}</span>
+            <span className="sub">
+              {d.status === 'taken'
+                ? '먹었어요'
+                : d.status === 'not_taken'
+                  ? '안 먹어요'
+                  : d.status === 'postponed'
+                    ? '미룸'
+                    : '남음'}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="sub">{app.person === app.me ? '' : `${nameOf(app.persons, app.person)}의 오늘`}</p>
+      <Tabs on="H1" go={props.tab} />
+    </Screen>
+  )
+}
+
+/** M6 내 약: 때마다 묶음 카드, 남은 양 띠 */
+export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
+  const app = useApp()
+  const where = app.person ? { person_id: app.person } : null
+  const bundles = useRows('med_bundle', where)
+  const meds = useRows('medication', where)
+  const schedules = useRows('dose_schedule', where)
+  const items = useRows('schedule_item', where)
+  const life = useRows('life_time', where)
+  const [ended, setEnded] = useState(false)
+  const timeOf = (s: (typeof schedules)[number]) =>
+    String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
+  const shown = bundles.filter((b) => (b.status === 'ended') === ended)
+  return (
+    <Screen title="내 약" tabs>
+      <PersonChips />
+      <div className="chips">
+        <button className={!ended ? 'chip on' : 'chip'} onClick={() => setEnded(false)}>
+          먹는 중
+        </button>
+        <button className={ended ? 'chip on' : 'chip'} onClick={() => setEnded(true)}>
+          끝난 약
+        </button>
+      </div>
+      {shown.length === 0 && <p className="sub">{ended ? '끝난 약이 없어요' : '아직 적은 약이 없어요'}</p>}
+      {shown.map((b) => (
+        <div key={b.id} className="card">
+          <strong>{String(b.name)}</strong>
+          {schedules
+            .filter((s) => s.bundle_id === b.id)
+            .sort((x, y) => timeOf(x).localeCompare(timeOf(y)))
+            .map((s) => (
+              <div key={s.id} style={{ marginTop: 8 }}>
+                <div className="row">
+                  <span className="grow">
+                    {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} {hhmm(timeOf(s))}
+                    {s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : ''}
+                  </span>
+                  <span className="sub">{s.alert_mode === 'quiet' ? '조용히' : '소리'}</span>
+                </div>
+                <p className="sub">
+                  {items
+                    .filter((i) => i.schedule_id === s.id)
+                    .map((i) => {
+                      const m = meds.find((x) => x.id === i.medication_id)
+                      return m ? `${String(m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit)}` : ''
+                    })
+                    .join(' · ')}
+                </p>
+              </div>
+            ))}
+          {meds
+            .filter((m) => m.bundle_id === b.id && m.ends_on)
+            .slice(0, 1)
+            .map((m) => (
+              <p key={m.id} className="notice">
+                {monthDay(String(m.ends_on))}에 끝나요
+              </p>
+            ))}
+        </div>
+      ))}
+      <button className="btn" onClick={props.addMed}>
+        ＋ 약 추가
+      </button>
+      <Tabs on="M6" go={props.tab} />
+    </Screen>
+  )
+}
+
+/** X1 더보기 (S2: 알림 권한·생활 시간만. 나머지는 S3·S4) */
+export function More(props: { tab: (t: Tab) => void; lifeTime: () => void }) {
+  const app = useApp()
+  const [status, setStatus] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
+  return (
+    <Screen title="더보기" tabs>
+      <button className="choice" onClick={async () => setStatus(await app.store.alarmStatus())}>
+        알림
+        <small>소리 · 정확한 알람 · 배터리 제한 풀기</small>
+      </button>
+      {status && (
+        <div className="card">
+          <div className="row">
+            <span className="grow">알림</span>
+            {status.notifications ? (
+              '켜짐'
+            ) : (
+              <button className="btn small" onClick={() => app.store.requestPermission('notifications')}>
+                켜러 가기
+              </button>
+            )}
+          </div>
+          <div className="row">
+            <span className="grow">정확한 시간에 울리기</span>
+            {status.exactAlarm ? (
+              '켜짐'
+            ) : (
+              <button className="btn small" onClick={() => app.store.requestPermission('exactAlarm')}>
+                켜러 가기
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <button className="choice" onClick={props.lifeTime}>
+        생활 시간
+        <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>
+      </button>
+      <p className="sub">{spoken('19:00')}처럼 문장 속 시각은 우리말로 보여요</p>
+      <Tabs on="X1" go={props.tab} />
+    </Screen>
+  )
+}

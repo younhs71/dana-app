@@ -1,0 +1,596 @@
+import { useState } from 'react'
+import { nameOf, useApp, useRows } from '../app/context'
+import { addDays, monthDay } from '../app/time'
+import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
+import { newId, todayIso } from '../data/store'
+import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+
+/**
+ * 약 등록 워크플로우(B5 묶음 3): MA1 → MD1 → MD2 → MD3 → (2개 이상: MA3) → MA4 묶음 / MA5 개별 → MA6 → MA7 → MA8 → MA9
+ * 필요할 때 약: MA1 → MP1 → MP2 → 저장.
+ * 사진 읽기(MA2a·MA2)는 폰 글자 인식이 붙는 다음 판에서. 그 전에는 직접 적기와 같은 화면을 쓴다(MD3 '사진에서 읽음' 꼬리표만 없음).
+ */
+type Step = 'MA1' | 'MD1' | 'MD2' | 'MD3' | 'MA3' | 'MA4' | 'MA5' | 'MA6' | 'MA7' | 'MA8' | 'MA9' | 'MP1' | 'MP2'
+
+interface Med {
+  id: string
+  name: string
+  amount: number
+  unit: string
+}
+type Meal = 'before' | 'after' | 'any'
+interface SlotPlan {
+  meds: string[] // 약 id
+  meal: Meal
+  quiet: boolean
+}
+
+const SLOTS: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
+const MEAL: { value: Meal; label: string }[] = [
+  { value: 'before', label: '식전' },
+  { value: 'after', label: '식후 30분' },
+  { value: 'any', label: '식사와 상관없이' },
+]
+
+export function AddMed(props: { onClose: () => void; onDone: () => void }) {
+  const app = useApp()
+  const person = app.person!
+  const life = useRows('life_time', { person_id: person })
+  const existing = useRows('medication', { person_id: person })
+  const lifeAt = (s: Slot) => String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])
+
+  const [step, setStep] = useState<Step>('MA1')
+  const [history, setHistory] = useState<Step[]>([])
+  const [meds, setMeds] = useState<Med[]>([])
+  const [draft, setDraft] = useState<Med>({ id: newId(), name: '', amount: 1, unit: '정' })
+  const [received, setReceived] = useState(todayIso())
+  const [hospital, setHospital] = useState('')
+  const [together, setTogether] = useState<'bundle' | 'single'>('bundle')
+  const [slots, setSlots] = useState<Record<Slot, SlotPlan>>(
+    () =>
+      Object.fromEntries(SLOTS.map((s) => [s, { meds: [], meal: 'after', quiet: false }])) as unknown as Record<
+        Slot,
+        SlotPlan
+      >,
+  )
+  const [single, setSingle] = useState<Record<string, { slots: Slot[]; meal: Meal }>>({})
+  const [days, setDays] = useState<number | null>(7)
+  const [keepTaking, setKeepTaking] = useState(false)
+  const [prn, setPrn] = useState({ maxPerDay: 3, received: 9 })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const go = (s: Step) => {
+    setHistory((h) => [...h, step])
+    setStep(s)
+  }
+  const back = () => {
+    if (history.length === 0) return props.onClose()
+    setStep(history[history.length - 1])
+    setHistory((h) => h.slice(0, -1))
+  }
+  const who = person === app.me ? '' : `${nameOf(app.persons, person)} · `
+  const dup = existing.find((m) => String(m.name).trim() === draft.name.trim() && !m.deleted_at)
+  const total = 4
+  const endsOn = days ? addDays(received, days - 1) : null
+  const usedInBundle = new Set(SLOTS.flatMap((s) => slots[s].meds))
+  const singles = together === 'single' ? meds : meds.filter((m) => !usedInBundle.has(m.id))
+
+  function toggleSlotMed(s: Slot, id: string) {
+    setSlots((cur) => {
+      const has = cur[s].meds.includes(id)
+      return { ...cur, [s]: { ...cur[s], meds: has ? cur[s].meds.filter((x) => x !== id) : [...cur[s].meds, id] } }
+    })
+  }
+
+  async function save() {
+    setSaving(true)
+    setError('')
+    try {
+      const s = app.store
+      const base = { person_id: person }
+      const medRow = (m: Med, bundleId: string) => ({
+        ...base,
+        id: m.id,
+        bundle_id: bundleId,
+        name: m.name,
+        source: 'manual',
+        amount: m.amount,
+        unit: m.unit,
+        is_prn: false,
+        prescribed_on: received,
+        days_supply: keepTaking ? null : days,
+        remaining: null,
+        remind_before_end: !keepTaking,
+      })
+      const scheduleRow = (bundleId: string, slot: Slot, meal: Meal, quiet: boolean) => ({
+        ...base,
+        id: newId(),
+        bundle_id: bundleId,
+        slot,
+        fixed_time: null,
+        meal,
+        alert_mode: quiet ? 'quiet' : 'sound',
+        starts_on: todayIso(),
+        ends_on: keepTaking ? null : endsOn,
+      })
+      const inBundle = meds.filter((m) => together === 'bundle' && usedInBundle.has(m.id))
+      if (inBundle.length > 0) {
+        const bid = newId()
+        await s.write('med_bundle', {
+          ...base,
+          id: bid,
+          kind: 'bundle',
+          name: bundleName(),
+          received_on: received,
+          hospital: hospital || null,
+          from_photo: false,
+          status: 'active',
+        })
+        for (const m of inBundle) await s.write('medication', medRow(m, bid))
+        for (const slot of SLOTS) {
+          const p = slots[slot]
+          if (p.meds.length === 0) continue
+          const sch = scheduleRow(bid, slot, p.meal, p.quiet)
+          await s.write('dose_schedule', sch)
+          for (const id of p.meds)
+            await s.write('schedule_item', { ...base, id: newId(), schedule_id: sch.id, medication_id: id })
+        }
+      }
+      for (const m of singles) {
+        const plan = single[m.id]
+        if (!plan || plan.slots.length === 0) continue
+        const bid = newId()
+        await s.write('med_bundle', {
+          ...base,
+          id: bid,
+          kind: 'single',
+          name: m.name,
+          received_on: received,
+          hospital: hospital || null,
+          from_photo: false,
+          status: 'active',
+        })
+        await s.write('medication', medRow(m, bid))
+        for (const slot of plan.slots) {
+          const sch = scheduleRow(bid, slot, plan.meal, slots[slot].quiet)
+          await s.write('dose_schedule', sch)
+          await s.write('schedule_item', { ...base, id: newId(), schedule_id: sch.id, medication_id: m.id })
+        }
+      }
+      app.bump()
+      go('MA9')
+    } catch {
+      setError('저장하지 못했어요. 다시 눌러 주세요')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function savePrn() {
+    setSaving(true)
+    try {
+      const bid = newId()
+      const base = { person_id: person }
+      await app.store.write('med_bundle', {
+        ...base,
+        id: bid,
+        kind: 'single',
+        name: draft.name,
+        received_on: todayIso(),
+        from_photo: false,
+        status: 'active',
+      })
+      await app.store.write('medication', {
+        ...base,
+        id: draft.id,
+        bundle_id: bid,
+        name: draft.name,
+        source: 'manual',
+        amount: draft.amount,
+        unit: draft.unit,
+        is_prn: true,
+        remind_before_end: false,
+      })
+      await app.store.write('prn_rule', {
+        ...base,
+        id: newId(),
+        medication_id: draft.id,
+        max_per_day: prn.maxPerDay,
+        received_count: prn.received,
+      })
+      app.bump()
+      props.onDone()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function bundleName() {
+    return `${monthDay(received).replace('월 ', '/').replace('일', '')} ${hospital || '받은 약'}`
+  }
+
+  const amountChips = [
+    { value: 0.5, label: '½정' },
+    { value: 1, label: '1정' },
+    { value: 2, label: '2정' },
+  ]
+
+  switch (step) {
+    case 'MA1':
+      return (
+        <Screen title="약 추가" onBack={back} progress={[1, total]}>
+          <Question q={`${who}어떤 약을 추가할까요?`} why="받은 방법에 따라 가장 짧은 길로 안내해요." />
+          <Choice
+            title="병원에서 받은 약"
+            sub="정해진 때 먹는 약 · 약봉투를 보고 이름을 적어요"
+            onClick={() => go('MD1')}
+          />
+          <Choice title="필요할 때 먹는 약" sub="열 · 통증 때 먹는 해열제 · 진통제 등" onClick={() => go('MP1')} />
+          <Choice title="직접 적기" sub="약 이름을 하나씩 · 봉투가 없을 때" onClick={() => go('MD1')} />
+          <p className="sub">약봉투 사진으로 읽기는 폰 글자 인식이 붙는 다음 판에서 열려요</p>
+        </Screen>
+      )
+    case 'MD1':
+      return (
+        <Screen
+          title="직접 적기"
+          onBack={back}
+          progress={[1, total]}
+          footer={<Next disabled={!draft.name.trim()} onClick={() => go('MD2')} />}
+        >
+          <Question
+            q="약 이름을 적어 주세요"
+            why="약봉투에 적힌 이름 그대로 적어요. 모르면 '하얀 둥근 약'처럼 적어도 돼요."
+          />
+          <input
+            className="field"
+            aria-label="약 이름"
+            value={draft.name}
+            maxLength={60}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+          {dup && <p className="notice">이미 {String(dup.name)}이 있어요. 그대로 더 넣을 수도 있어요.</p>}
+        </Screen>
+      )
+    case 'MD2':
+      return (
+        <Screen
+          title="직접 적기"
+          onBack={back}
+          progress={[2, total]}
+          footer={
+            <Next
+              label="넣기"
+              onClick={() => {
+                setMeds((ms) => [...ms.filter((m) => m.id !== draft.id), { ...draft, name: draft.name.trim() }])
+                go('MD3')
+              }}
+            />
+          }
+        >
+          <Question q={`${draft.name}을 한 번에 얼마나?`} why="언제 · 며칠 먹는지는 다음 단계에서 정해요." />
+          <Chips
+            options={amountChips}
+            value={draft.amount}
+            onChange={(v) => setDraft({ ...draft, amount: v, unit: '정' })}
+          />
+          <div className="row">
+            <input
+              className="field grow"
+              type="number"
+              min={0.25}
+              step={0.25}
+              aria-label="직접 양"
+              value={draft.amount}
+              onChange={(e) => setDraft({ ...draft, amount: Number(e.target.value) || 1 })}
+            />
+            <Chips
+              options={['정', '포', 'mL', '캡슐'].map((u) => ({ value: u, label: u }))}
+              value={draft.unit}
+              onChange={(u) => setDraft({ ...draft, unit: u })}
+            />
+          </div>
+        </Screen>
+      )
+    case 'MD3':
+      return (
+        <Screen
+          title="넣은 약"
+          onBack={back}
+          progress={[2, total]}
+          footer={
+            <Next
+              label="다음 · 언제 먹나"
+              disabled={meds.length === 0}
+              onClick={() => go(meds.length > 1 ? 'MA3' : 'MA5')}
+            />
+          }
+        >
+          <Question q="넣은 약이에요" why="같은 날 받은 약은 여기 모아서 한 번에 시간을 정해요." />
+          {meds.map((m, i) => (
+            <div key={m.id} className="card row">
+              <strong>{String.fromCharCode(65 + i)}</strong>
+              <span className="grow">
+                {m.name} · 한 번에 {m.amount}
+                {m.unit}
+              </span>
+              <button className="btn small" onClick={() => setMeds((ms) => ms.filter((x) => x.id !== m.id))}>
+                빼기
+              </button>
+            </div>
+          ))}
+          <button
+            className="btn"
+            onClick={() => {
+              setDraft({ id: newId(), name: '', amount: 1, unit: '정' })
+              go('MD1')
+            }}
+          >
+            ＋ 약 더 넣기
+          </button>
+          <label className="sub">받은 날</label>
+          <input
+            className="field"
+            type="date"
+            max={todayIso()}
+            value={received}
+            onChange={(e) => setReceived(e.target.value)}
+          />
+          <label className="sub">병원 · 약국 (적어 두면 전화하기 편해요)</label>
+          <input className="field" value={hospital} maxLength={40} onChange={(e) => setHospital(e.target.value)} />
+        </Screen>
+      )
+    case 'MA3':
+      return (
+        <Screen
+          title="언제 먹나"
+          onBack={back}
+          progress={[2, total]}
+          footer={<Next onClick={() => go(together === 'bundle' ? 'MA4' : 'MA5')} />}
+        >
+          <Question
+            q="이 약들을 한 번에 같이 먹나요?"
+            why="같이 먹는 약은 '묶음'으로 한 번만 알려요. 시각과 식전·식후도 묶음마다 한 번만 정해요."
+          />
+          <Choice
+            on={together === 'bundle'}
+            title="네, 봉투째 같이 먹어요"
+            sub="권해요 · 아침/점심/저녁 칸마다 들어간 약이 달라도 돼요"
+            onClick={() => setTogether('bundle')}
+          />
+          <Choice
+            on={together === 'single'}
+            title="약마다 따로 먹어요"
+            sub="약마다 시간과 기간을 정해요"
+            onClick={() => setTogether('single')}
+          />
+        </Screen>
+      )
+    case 'MA4':
+      return (
+        <Screen
+          title="묶음"
+          onBack={back}
+          progress={[2, total]}
+          footer={<Next disabled={usedInBundle.size === 0} onClick={() => go(singles.length > 0 ? 'MA5' : 'MA6')} />}
+        >
+          <Question q="때마다 어떤 약이 들어 있나요?" why="약 칩을 눌러 넣고 빼요. 시각은 생활 시간이에요." />
+          {SLOTS.map((s) => (
+            <div key={s} className="card">
+              <div className="row">
+                <strong className="grow">
+                  {SLOT_LABEL[s]} {lifeAt(s)}
+                </strong>
+              </div>
+              <Chips
+                options={meds.map((m, i) => ({ value: m.id, label: `${String.fromCharCode(65 + i)} ${m.name}` }))}
+                value={slots[s].meds}
+                onChange={(id) => toggleSlotMed(s, id)}
+              />
+              {slots[s].meds.length > 0 ? (
+                <Chips
+                  options={MEAL}
+                  value={slots[s].meal}
+                  onChange={(meal) => setSlots((c) => ({ ...c, [s]: { ...c[s], meal } }))}
+                />
+              ) : (
+                <p className="sub">이 때는 먹지 않아요</p>
+              )}
+            </div>
+          ))}
+          {singles.length > 0 && usedInBundle.size > 0 && (
+            <p className="sub">칸에 없는 약({singles.map((m) => m.name).join(' · ')})은 다음에서 따로 정해요</p>
+          )}
+        </Screen>
+      )
+    case 'MA5':
+      return (
+        <Screen
+          title="약마다 일정"
+          onBack={back}
+          progress={[2, total]}
+          footer={<Next disabled={singles.some((m) => !(single[m.id]?.slots.length > 0))} onClick={() => go('MA6')} />}
+        >
+          <Question q="따로 먹는 약은 언제 먹나요?" />
+          {singles.map((m) => {
+            const p = single[m.id] ?? { slots: [], meal: 'after' as Meal }
+            const set = (np: typeof p) => setSingle((c) => ({ ...c, [m.id]: np }))
+            return (
+              <div key={m.id} className="card">
+                <strong>{m.name}</strong>
+                <Chips
+                  options={SLOTS.map((s) => ({ value: s, label: `${SLOT_LABEL[s]} ${lifeAt(s)}` }))}
+                  value={p.slots}
+                  onChange={(s) =>
+                    set({ ...p, slots: p.slots.includes(s) ? p.slots.filter((x) => x !== s) : [...p.slots, s] })
+                  }
+                />
+                <Chips options={MEAL} value={p.meal} onChange={(meal) => set({ ...p, meal })} />
+              </div>
+            )
+          })}
+        </Screen>
+      )
+    case 'MA6':
+      return (
+        <Screen
+          title="기간"
+          onBack={back}
+          progress={[3, total]}
+          footer={<Next disabled={!keepTaking && !days} onClick={() => go('MA7')} />}
+        >
+          <Question q="언제까지 먹나요?" why="끝나기 전에 미리 알려 드리고, 다음 약을 바로 등록하게 도와요." />
+          <p className="sub">처방일 {monthDay(received)}</p>
+          <Chips
+            options={[3, 5, 7, 14, 30].map((d) => ({ value: d, label: `${d}일분` }))}
+            value={keepTaking ? null : days}
+            onChange={(d) => {
+              setKeepTaking(false)
+              setDays(d)
+            }}
+          />
+          <Choice
+            on={keepTaking}
+            title="계속 먹는 약"
+            sub="끝나는 날 없이 · 다시 받으면 이어서 적어요"
+            onClick={() => setKeepTaking((v) => !v)}
+          />
+          {!keepTaking && endsOn && (
+            <p className="notice">끝나는 날 {monthDay(endsOn)} · 3일 전 · 하루 전에 알려 드려요</p>
+          )}
+        </Screen>
+      )
+    case 'MA7': {
+      const used = SLOTS.filter((s) => slots[s].meds.length > 0 || singles.some((m) => single[m.id]?.slots.includes(s)))
+      return (
+        <Screen title="알림" onBack={back} progress={[4, total]} footer={<Next onClick={() => go('MA8')} />}>
+          <Question q="어떻게 알려 드릴까요?" why="때마다 고를 수 있어요. 일하는 · 학교 시간엔 소리 없이 알려요." />
+          {used.map((s) => (
+            <div key={s} className="card row">
+              <span className="grow">
+                {SLOT_LABEL[s]} · {lifeAt(s)}
+              </span>
+              <Chips
+                options={[
+                  { value: 'sound', label: '소리 알람' },
+                  { value: 'quiet', label: '조용한 알림' },
+                ]}
+                value={slots[s].quiet ? 'quiet' : 'sound'}
+                onChange={(v) => setSlots((c) => ({ ...c, [s]: { ...c[s], quiet: v === 'quiet' } }))}
+              />
+            </div>
+          ))}
+          <p className="sub">소리 알람: 소리 · 다시 울림 / 조용한 알림: 알림 줄에만</p>
+        </Screen>
+      )
+    }
+    case 'MA8':
+      return (
+        <Screen
+          title="다 됐어요"
+          onBack={back}
+          progress={[4, total]}
+          footer={<Next label={saving ? '저장 중…' : '저장하기'} disabled={saving} onClick={save} />}
+        >
+          <Question q="이렇게 챙길게요" why="줄을 누르면 그 단계로 돌아가 고쳐요." />
+          <button className="choice" onClick={() => go('MD3')}>
+            약<small>{meds.map((m) => m.name).join(' · ')}</small>
+          </button>
+          <button className="choice" onClick={() => go(together === 'bundle' ? 'MA4' : 'MA5')}>
+            언제
+            <small>
+              {SLOTS.filter((s) => slots[s].meds.length > 0)
+                .map((s) => `${SLOT_LABEL[s]} ${slots[s].meds.length}개`)
+                .concat(
+                  singles.map((m) => `${m.name}: ${(single[m.id]?.slots ?? []).map((x) => SLOT_LABEL[x]).join('·')}`),
+                )
+                .join(' · ')}
+            </small>
+          </button>
+          <button className="choice" onClick={() => go('MA6')}>
+            기간
+            <small>
+              {keepTaking ? '계속 먹는 약' : `${monthDay(received)} ~ ${endsOn ? monthDay(endsOn) : ''} · ${days}일분`}
+            </small>
+          </button>
+          <button className="choice" onClick={() => go('MA7')}>
+            알림<small>{SLOTS.filter((s) => slots[s].quiet).length ? '조용한 알림 있음' : '소리 알람'}</small>
+          </button>
+          {error && <p className="notice">{error}</p>}
+        </Screen>
+      )
+    case 'MA9':
+      return (
+        <Screen title="" footer={<Next label="다 했어요" onClick={props.onDone} />}>
+          <Question q={`약 ${meds.length}개를 넣었어요`} why="먹을 시간이 되면 알려 드려요." />
+          <button
+            className="choice"
+            onClick={() => {
+              setMeds([])
+              setDraft({ id: newId(), name: '', amount: 1, unit: '정' })
+              setHistory([])
+              setStep('MD1')
+            }}
+          >
+            다른 약 더 넣기<small>다른 병원 · 다른 날 받은 약</small>
+          </button>
+          <button
+            className="choice"
+            onClick={() => {
+              setDraft({ id: newId(), name: '', amount: 1, unit: '정' })
+              setStep('MP1')
+            }}
+          >
+            필요할 때 약 넣기<small>해열제 · 진통제 등</small>
+          </button>
+        </Screen>
+      )
+    case 'MP1':
+      return (
+        <Screen
+          title="필요할 때 약"
+          onBack={back}
+          progress={[1, 2]}
+          footer={<Next disabled={!draft.name.trim()} onClick={() => go('MP2')} />}
+        >
+          <Question q="어떤 약인가요?" why="약 이름과 한 번 양만 적으면 돼요." />
+          <input
+            className="field"
+            aria-label="약 이름"
+            value={draft.name}
+            maxLength={60}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+          <Chips options={amountChips} value={draft.amount} onChange={(v) => setDraft({ ...draft, amount: v })} />
+        </Screen>
+      )
+    case 'MP2':
+      return (
+        <Screen
+          title="필요할 때 약"
+          onBack={back}
+          progress={[2, 2]}
+          footer={<Next label={saving ? '저장 중…' : '저장'} disabled={saving} onClick={savePrn} />}
+        >
+          <Question q="어떻게 먹는 약인가요?" why="받을 때 들은 대로 골라 주세요. 막지 않고 안내만 해요." />
+          <p className="sub">하루에 많아도</p>
+          <Chips
+            options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n}번` }))}
+            value={prn.maxPerDay}
+            onChange={(n) => setPrn({ ...prn, maxPerDay: n })}
+          />
+          <p className="sub">받은 양(모두)</p>
+          <input
+            className="field"
+            type="number"
+            min={1}
+            aria-label="받은 양"
+            value={prn.received}
+            onChange={(e) => setPrn({ ...prn, received: Number(e.target.value) || 1 })}
+          />
+          <p className="sub">의사가 다르게 말했으면 의사 말을 따르세요</p>
+        </Screen>
+      )
+  }
+}
