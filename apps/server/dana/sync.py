@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import rows
+from . import alerts, rows
 from . import schema_spec as spec
 from .access import Actor
 from .schema import INFO, SYNC_TABLES, TABLES
@@ -247,6 +247,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         if table == "medication":
             med_change(db, actor, pid or "", "start", row_id, v.get("bundle_id"))
         after_write(db, actor, table, v, pid or "")
+        if table == "symptom_record":
+            actor.notify |= alerts.risk(db, pid or "", v, actor.device_id)
         return {"status": "ok", "version": 1}
 
     base = change.get("base_version")
@@ -319,6 +321,8 @@ def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
             res = {"status": "forbidden", "message": "consent_required"}
         results.append({"table": ch.get("table"), "id": rid, **res})
     db.commit()
+    if actor.notify:
+        alerts.ping(db, actor.notify)
     return results
 
 

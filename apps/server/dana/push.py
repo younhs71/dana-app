@@ -1,0 +1,75 @@
+"""푸시: FCM 데이터 메시지로 '소식 있음' 신호만 보낸다(아키텍처 나-7). 이름·약·아픈 곳은 넣지 않는다(R22).
+
+폰은 신호를 받으면 동기화하고, 받아 온 기록으로 알림 문구를 폰에서 만든다.
+설정(DANA_FCM_SERVICE_ACCOUNT: 서비스 계정 JSON, Container Apps 비밀값)이 없으면 아무것도 보내지 않는다.
+"""
+
+import base64
+import json
+import logging
+import time
+import urllib.request
+from collections.abc import Callable
+from functools import lru_cache
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+from .config import settings
+
+log = logging.getLogger("dana.push")
+SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+Sender = Callable[[str], bool]
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+class Fcm:
+    def __init__(self, account: dict) -> None:
+        self.project = account["project_id"]
+        self.email = account["client_email"]
+        key = serialization.load_pem_private_key(account["private_key"].encode(), password=None)
+        assert isinstance(key, rsa.RSAPrivateKey)  # noqa: S101
+        self.key = key
+        self.uri = account.get("token_uri", "https://oauth2.googleapis.com/token")
+        self._token: tuple[float, str] | None = None
+
+    def _access_token(self) -> str:
+        if self._token and self._token[0] > time.time() + 60:
+            return self._token[1]
+        now = int(time.time())
+        head = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+        claim = _b64(
+            json.dumps({"iss": self.email, "scope": SCOPE, "aud": self.uri, "iat": now, "exp": now + 3600}).encode()
+        )
+        sig = _b64(self.key.sign(f"{head}.{claim}".encode(), padding.PKCS1v15(), hashes.SHA256()))
+        body = f"grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={head}.{claim}.{sig}"
+        req = urllib.request.Request(self.uri, data=body.encode(), method="POST")  # noqa: S310 (고정 https 주소)
+        req.add_header("Content-Type", "application/x-www-form-urlencoded")
+        with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310
+            tok = json.loads(r.read())
+        self._token = (time.time() + int(tok["expires_in"]), tok["access_token"])
+        return self._token[1]
+
+    def send(self, device_token: str) -> bool:
+        msg = {"message": {"token": device_token, "data": {"t": "sync"}, "android": {"priority": "high"}}}
+        url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
+        req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST")  # noqa: S310
+        req.add_header("Authorization", f"Bearer {self._access_token()}")
+        req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310
+                return r.status == 200
+        except Exception:  # noqa: BLE001 — 신호가 실패해도 기록은 다음 동기화 때 간다
+            log.warning("fcm send failed")
+            return False
+
+
+@lru_cache
+def sender() -> Sender | None:
+    raw = settings().fcm_service_account
+    if not raw:
+        return None
+    return Fcm(json.loads(raw)).send

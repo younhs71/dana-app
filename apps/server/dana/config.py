@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     keyvault_key_id: str | None = None
     local_kek: str | None = None
 
+    # 푸시(FCM HTTP v1) 서비스 계정 JSON. 비밀값(Container Apps secret)으로만. 없으면 푸시를 보내지 않는다
+    fcm_service_account: str | None = None
+
     # 배포한 커밋(CI가 넣는다)
     build: str = "local"
 

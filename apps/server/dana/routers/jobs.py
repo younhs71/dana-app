@@ -1,0 +1,36 @@
+"""주기 작업(내부). 스케줄러(GitHub Actions 일정·Container Apps Job)가 5분마다 부른다."""
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from .. import alerts, crypto
+from ..access import Actor, current_actor, require_person
+from ..db import get_db
+from ..deps import current_device, require_internal
+from ..models import Device
+
+router = APIRouter(tags=["jobs"])
+
+
+@router.post("/internal/jobs/tick", dependencies=[Depends(require_internal)])
+def tick(db: Session = Depends(get_db)) -> dict:
+    return alerts.tick(db)
+
+
+class PushIn(BaseModel):
+    token: str = Field(min_length=10, max_length=4096)
+
+
+@router.post("/v1/devices/push", status_code=204)
+def set_push_token(
+    body: PushIn,
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> None:
+    """FCM 토큰(사람 키로 암호화해 저장, 보안설계서 4장)"""
+    me = require_person(actor)
+    keys = crypto.keys_for(db, me)
+    device.push_token = crypto.encrypt(keys, "device", "push_token", str(device.id), body.token)
+    db.commit()
