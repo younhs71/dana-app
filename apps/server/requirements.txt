@@ -9,3 +9,5 @@ azure-identity==1.27.1
 azure-storage-blob==12.31.1
 cryptography==50.0.1
 azure-keyvault-keys==4.12.0
+# fastapi 0.16x 원격측정이 쓰는 API 판(낮은 판이 깔리면 요청마다 오류)
+opentelemetry-api==1.45.2
