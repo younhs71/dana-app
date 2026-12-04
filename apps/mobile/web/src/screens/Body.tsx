@@ -128,7 +128,6 @@ export function SymptomRecord(props: {
 /** S3 중요 증상: 시작 시각을 저장하고 지금과 비교해 보여 줌(앱이 꺼져도 이어짐, R12) */
 export function ImportantTimer(props: { recordId: string; onDone: () => void }) {
   const app = useApp()
-  const who = useWho()
   const now = useNow()
   const [rec, setRec] = useState<Row | null>(null)
   useEffect(() => {
