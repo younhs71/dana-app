@@ -6,10 +6,10 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 약봉투 사진 글자 읽기(MA2a). 폰 안 모델(ML Kit 한글, 앱에 묶음)만 쓰고 사진·글을 밖으로 보내지 않는다.
