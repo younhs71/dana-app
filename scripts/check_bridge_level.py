@@ -6,7 +6,10 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 web = re.search(r"BRIDGE_LEVEL\s*=\s*(\d+)", (root / "apps/mobile/web/src/bridge/level.ts").read_text())
-kt = re.search(r"const val LEVEL\s*=\s*(\d+)", (root / "apps/mobile/android/app/src/main/java/com/yoonmaru/dana/bridge/Bridge.kt").read_text())
+kt = re.search(
+    r"const val LEVEL\s*=\s*(\d+)",
+    (root / "apps/mobile/android/app/src/main/java/com/yoonmaru/dana/bridge/Bridge.kt").read_text(),
+)
 if not web or not kt:
     sys.exit("브리지 판 번호를 찾지 못함")
 if web.group(1) != kt.group(1):

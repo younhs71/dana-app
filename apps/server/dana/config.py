@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     azure_client_id: str | None = None
 
     # 화면 묶음 보관 위치. 로컬 폴더(기본) 또는 Blob(DANA_BUNDLE_BLOB_ACCOUNT를 주면)
-    bundle_dir: str = "/tmp/dana-bundles"
+    bundle_dir: str = "./var/bundles"
     bundle_blob_account: str | None = None
     bundle_blob_container: str = "dana-web"
 

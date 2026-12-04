@@ -1,0 +1,103 @@
+"""앱 판 확인 · 화면 묶음 배포 · 최소 판 정책 (도메인: 앱 판, 아키텍처 정의서 나-8)."""
+
+from fastapi import APIRouter, Depends, File, Form, Header, Response, UploadFile
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import appver, bundles, errors
+from ..db import get_db
+from ..deps import require_internal
+from ..models import AppPolicy, WebBundle
+
+router = APIRouter(tags=["app"])
+
+WEB_MODES = ("AUTO", "BUILTIN")
+
+
+def load_policy(db: Session) -> AppPolicy:
+    return db.get(AppPolicy, 1) or AppPolicy(id=1, min_native=1, web_mode="AUTO")
+
+
+@router.get("/v1/app/version")
+def read_app_version(x_dana_app: str | None = Header(default=None), db: Session = Depends(get_db)) -> dict:
+    """앱이 켜질 때 부른다. 받을 화면 묶음과 정책을 알려 준다.
+
+    폰의 브리지 판보다 높은 min_bridge를 요구하는 묶음은 주지 않는다(그 폰은 APK가 먼저 올라와야 함).
+    """
+    policy = load_policy(db)
+    ver = appver.parse(x_dana_app)
+    query = select(WebBundle).order_by(WebBundle.version.desc())
+    if ver is not None:
+        query = query.where(WebBundle.min_bridge <= ver.bridge)
+    latest = db.scalars(query.limit(1)).first()
+    web = None
+    if latest is not None and policy.web_mode != "BUILTIN":
+        web = {
+            "version": latest.version,
+            "sha256": latest.sha256,
+            "min_bridge": latest.min_bridge,
+            "signature": latest.signature,
+        }
+    return {
+        "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode},
+        "update_native": bool(ver and ver.native < policy.min_native),
+        "web": web,
+    }
+
+
+@router.get("/v1/app/web-bundles/{version}")
+def download_web_bundle(version: int) -> Response:
+    data = bundles.store().get(version)
+    if data is None:
+        raise errors.fail(errors.BUNDLE_NOT_FOUND)
+    # 판마다 내용이 바뀌지 않으므로 오래 캐시해도 된다
+    return Response(
+        data, media_type="application/zip", headers={"Cache-Control": "public, max-age=31536000, immutable"}
+    )
+
+
+@router.post("/internal/app/web-bundles", status_code=201, dependencies=[Depends(require_internal)])
+async def register_web_bundle(
+    version: int = Form(...),
+    min_bridge: int = Form(...),
+    sha256: str = Form(...),
+    signature: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> dict:
+    """CI(web 작업)가 서명한 묶음을 올린다. 서명 확인은 앱이 APK 안 공개키로 한다(서버를 믿지 않아도 되게)."""
+    data = await file.read(bundles.MAX_BYTES + 1)
+    if len(data) > bundles.MAX_BYTES:
+        raise errors.fail(errors.BUNDLE_TOO_LARGE)
+    if bundles.sha256_hex(data) != sha256:
+        raise errors.fail(errors.BUNDLE_SHA_MISMATCH)
+    if version <= 0 or min_bridge <= 0:
+        raise errors.fail(errors.BUNDLE_BAD_VERSION)
+    if db.get(WebBundle, version) is not None:
+        raise errors.fail(errors.BUNDLE_EXISTS)
+    bundles.store().put(version, data)
+    db.add(WebBundle(version=version, sha256=sha256, min_bridge=min_bridge, signature=signature, size=len(data)))
+    db.commit()
+    return {"version": version}
+
+
+class PolicyChange(BaseModel):
+    min_native: int | None = None
+    web_mode: str | None = None
+
+
+@router.post("/internal/app/policy", dependencies=[Depends(require_internal)])
+def change_policy(change: PolicyChange, db: Session = Depends(get_db)) -> dict:
+    policy = db.get(AppPolicy, 1)
+    if policy is None:
+        policy = AppPolicy(id=1, min_native=1, web_mode="AUTO")
+        db.add(policy)
+    if change.min_native is not None:
+        policy.min_native = max(1, change.min_native)
+    if change.web_mode is not None:
+        if change.web_mode not in WEB_MODES:
+            raise errors.fail(errors.BAD_WEB_MODE)
+        policy.web_mode = change.web_mode
+    db.commit()
+    return {"min_native": policy.min_native, "web_mode": policy.web_mode}

@@ -3,7 +3,7 @@ package com.yoonmaru.dana
 import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 import com.yoonmaru.dana.bridge.DanaCorePlugin
-import com.yoonmaru.dana.gateway.NativeHttp
+import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.update.WebUpdater
 import kotlin.concurrent.thread
 

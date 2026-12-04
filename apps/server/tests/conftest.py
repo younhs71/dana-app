@@ -1,7 +1,8 @@
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+
+from alembic import command
 
 SECRET = "test-internal"
 

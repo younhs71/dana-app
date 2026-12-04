@@ -6,7 +6,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.yoonmaru.dana.BuildConfig
-import com.yoonmaru.dana.gateway.NativeHttp
+import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.update.WebUpdater
 import java.util.concurrent.Executors
 

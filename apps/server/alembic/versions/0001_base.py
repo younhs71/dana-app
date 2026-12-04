@@ -5,6 +5,7 @@ Revises:
 """
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "0001"
@@ -39,7 +40,10 @@ def upgrade() -> None:
         sa.Column("min_native", sa.Integer, nullable=False),
         sa.Column("web_mode", sa.String(10), nullable=False),
     )
-    op.bulk_insert(sa.table("app_policy", sa.column("id"), sa.column("min_native"), sa.column("web_mode")), [{"id": 1, "min_native": 1, "web_mode": "AUTO"}])
+    op.bulk_insert(
+        sa.table("app_policy", sa.column("id"), sa.column("min_native"), sa.column("web_mode")),
+        [{"id": 1, "min_native": 1, "web_mode": "AUTO"}],
+    )
 
 
 def downgrade() -> None:

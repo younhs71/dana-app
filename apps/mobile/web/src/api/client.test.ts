@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError, createApi, isAllowedPath } from './gateway'
+import { ApiError, createApi, isAllowedPath } from './client'
 
 describe('isAllowedPath', () => {
   it('/v1/ 아래 상대 경로만 허용', () => {
@@ -7,7 +7,16 @@ describe('isAllowedPath', () => {
     expect(isAllowedPath('/v1/sync/pull?cursor=12&limit=50')).toBe(true)
   })
   it('다른 주소·바깥 경로는 거부', () => {
-    for (const p of ['https://evil.example/v1/me', '//evil.example/v1/me', '/internal/app/policy', '/v1/../internal', '/v1/%2e%2e/x', '/v1//me', 'v1/me', '/v2/me']) {
+    for (const p of [
+      'https://evil.example/v1/me',
+      '//evil.example/v1/me',
+      '/internal/app/policy',
+      '/v1/../internal',
+      '/v1/%2e%2e/x',
+      '/v1//me',
+      'v1/me',
+      '/v2/me',
+    ]) {
       expect(isAllowedPath(p), p).toBe(false)
     }
   })
@@ -28,7 +37,11 @@ function fakeFetch(statuses: number[], body = '{"ok":true}') {
 describe('createApi', () => {
   it('토큰·판 머리글을 붙여 fetch로 바로 부른다', async () => {
     const f = fakeFetch([200])
-    const call = createApi('https://dana-api.yoonmaru.com/', async () => ({ token: 't1', appHeader: 'n3.w5.b1' }), f.impl)
+    const call = createApi(
+      'https://dana-api.yoonmaru.com/',
+      async () => ({ token: 't1', appHeader: 'n3.w5.b1' }),
+      f.impl,
+    )
     const r = await call<{ ok: boolean }>({ method: 'POST', path: '/v1/devices', body: { a: 1 } })
     expect(r.data?.ok).toBe(true)
     expect(f.sent[0].url).toBe('https://dana-api.yoonmaru.com/v1/devices')
@@ -40,10 +53,14 @@ describe('createApi', () => {
   it('401이면 토큰을 새로 받아 한 번만 다시 시도', async () => {
     const f = fakeFetch([401, 200])
     const refreshes: boolean[] = []
-    const call = createApi('https://x', async (refresh) => {
-      refreshes.push(refresh)
-      return { token: refresh ? 'new' : 'old', appHeader: 'n1.w1.b1' }
-    }, f.impl)
+    const call = createApi(
+      'https://x',
+      async (refresh) => {
+        refreshes.push(refresh)
+        return { token: refresh ? 'new' : 'old', appHeader: 'n1.w1.b1' }
+      },
+      f.impl,
+    )
     await call({ method: 'GET', path: '/v1/me' })
     expect(refreshes).toEqual([false, true])
     expect((f.sent[1].init.headers as Record<string, string>).Authorization).toBe('Bearer new')

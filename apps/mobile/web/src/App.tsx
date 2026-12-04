@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
-import { defaultApi } from './api/gateway'
+import { defaultApi } from './api/client'
 import { DanaCore } from './bridge/core'
 import { BRIDGE_LEVEL } from './bridge/level'
 
