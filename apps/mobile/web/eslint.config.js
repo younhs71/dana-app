@@ -22,6 +22,11 @@ export default tseslint.config(
     },
   },
   {
+    // 개발·CI용 스크립트(앱에 들어가지 않음)
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['src/api/client.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },

@@ -452,12 +452,19 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <input
             className="field"
             type="date"
+            aria-label="받은 날"
             max={todayIso()}
             value={received}
             onChange={(e) => setReceived(e.target.value)}
           />
           <label className="sub">병원 · 약국 (적어 두면 전화하기 편해요)</label>
-          <input className="field" value={hospital} maxLength={40} onChange={(e) => setHospital(e.target.value)} />
+          <input
+            className="field"
+            aria-label="병원 · 약국"
+            value={hospital}
+            maxLength={40}
+            onChange={(e) => setHospital(e.target.value)}
+          />
         </Screen>
       )
     case 'MA3':

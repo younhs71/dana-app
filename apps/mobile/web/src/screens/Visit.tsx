@@ -116,12 +116,13 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   return (
     <Screen title="진료 일정" onBack={props.onDone}>
       <label className="sub">날짜</label>
-      <input className="field" type="date" value={dd} onChange={(e) => setDate(e.target.value)} />
+      <input className="field" type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
       <label className="sub">시각</label>
-      <input className="field" type="time" value={tt} onChange={(e) => setTime(e.target.value)} />
+      <input className="field" type="time" aria-label="시각" value={tt} onChange={(e) => setTime(e.target.value)} />
       <label className="sub">병원</label>
       <input
         className="field"
+        aria-label="병원"
         maxLength={40}
         value={hospital ?? String(v?.hospital ?? '')}
         onChange={(e) => setHospital(e.target.value)}
@@ -132,6 +133,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
           <label className="sub">진료 뒤 메모</label>
           <textarea
             className="field"
+            aria-label="진료 뒤 메모"
             rows={4}
             maxLength={500}
             placeholder="의사가 말한 것"

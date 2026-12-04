@@ -133,6 +133,11 @@ jobs:
       - run: npx vitest run
       - run: npx tsc -b
       - run: npx vite build
+      - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
+        run: |
+          npx playwright install --with-deps chromium-headless-shell
+          (npx vite preview --port 4173 &) && sleep 3
+          node scripts/a11y.mjs
         env:
           VITE_WEB_VERSION: ${{ github.run_number }}
       - name: 성능 예산 · 브리지 판 확인
