@@ -1,0 +1,6 @@
+{
+  "appId": "com.yoonmaru.dana",
+  "appName": "다나",
+  "webDir": "dist",
+  "android": { "path": "../android" }
+}

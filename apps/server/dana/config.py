@@ -1,0 +1,42 @@
+"""설정은 환경 변수로만 받는다(비밀값을 코드·저장소에 두지 않는다).
+
+Azure에서는 Bicep이 DANA_DB_HOST·DANA_DB_NAME·DANA_DB_USER·DANA_AZURE_CLIENT_ID를 넣고,
+서버는 관리 ID 토큰으로 DB에 붙는다(비밀번호 없음). 로컬·시험은 DANA_DATABASE_URL 하나로 덮어쓴다.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="DANA_", extra="ignore")
+
+    database_url: str | None = None
+    db_host: str | None = None
+    db_name: str = "dana"
+    db_user: str | None = None
+    azure_client_id: str | None = None
+
+    # 화면 묶음 보관 위치. 로컬 폴더(기본) 또는 Blob(DANA_BUNDLE_BLOB_ACCOUNT를 주면)
+    bundle_dir: str = "/tmp/dana-bundles"
+    bundle_blob_account: str | None = None
+    bundle_blob_container: str = "dana-web"
+
+    # CI가 화면 묶음을 등록할 때 쓰는 내부 주소의 공유 비밀. 없으면 내부 주소가 꺼진다
+    internal_secret: str | None = None
+
+    # 화면이 fetch로 바로 부르므로 허용할 출처(쉼표 구분). 앱 WebView(Capacitor 안드로이드)와 보호자 웹
+    cors_origins: str = "https://localhost,https://dana.yoonmaru.com"
+
+    # 배포한 커밋(CI가 넣는다)
+    build: str = "local"
+
+    @property
+    def uses_managed_identity(self) -> bool:
+        return self.database_url is None and self.db_host is not None
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()

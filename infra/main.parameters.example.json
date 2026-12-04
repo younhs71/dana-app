@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "envName": { "value": "daoncare-env" },
+    "postgresName": { "value": "<구앱 PostgreSQL 서버 이름>" },
+    "storageName": { "value": "<구앱 Storage 계정 이름>" },
+    "registryName": { "value": "<구앱 Container Registry 이름>" },
+    "apiHostname": { "value": "dana-api.yoonmaru.com" },
+    "webHostname": { "value": "dana.yoonmaru.com" }
+  }
+}
