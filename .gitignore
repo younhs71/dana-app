@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.gradle/
+local.properties
+*.keystore
+*.jks
+.env
+.env.*
+__pycache__/
+.venv/
+google-services.json
+.idea/
+.DS_Store
