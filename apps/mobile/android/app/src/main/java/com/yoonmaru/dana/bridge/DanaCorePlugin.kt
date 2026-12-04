@@ -1,24 +1,41 @@
 package com.yoonmaru.dana.bridge
 
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Intent
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.yoonmaru.dana.BuildConfig
+import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.dose.AlarmScheduler
+import com.yoonmaru.dana.dose.DoseActions
+import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.sync.Convert
+import com.yoonmaru.dana.sync.LocalStore
+import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.WebUpdater
+import java.time.LocalDate
 import java.util.concurrent.Executors
+import org.json.JSONObject
 
 /**
- * 폰 기능 플러그인(브리지 1판: 판 정보, 기기 토큰, 화면 확정).
- * 화면 쪽: apps/mobile/web/src/bridge/core.ts
- * 알람·잠금·암호화 DB·글자 인식은 데이터 모델 정의서 뒤에 더하고, 그때 Bridge.LEVEL을 올린다.
+ * 폰 기능 플러그인. 화면 쪽: apps/mobile/web/src/bridge/core.ts
+ * 1판: 판 정보, 기기 토큰, 화면 확정
+ * 2판: 폰 DB 읽기·쓰기(dbSelect·dbWrite), 동기화, 오늘 회차·복용 결과, 알림·정확한 알람 권한
  */
 @CapacitorPlugin(name = "DanaCore")
 class DanaCorePlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
     private val http by lazy { NativeHttp(context) }
+    private val local by lazy { DanaDb.get(context) }
 
     @PluginMethod
     fun appInfo(call: PluginCall) {
@@ -46,5 +63,120 @@ class DanaCorePlugin : Plugin() {
     fun webReady(call: PluginCall) {
         WebUpdater.markReady(context)
         call.resolve()
+    }
+
+    /** 폰 DB 읽기. 표·열은 정해진 것만, SQL은 받지 않는다 */
+    @PluginMethod
+    fun dbSelect(call: PluginCall) = background(call) {
+        val where = call.getObject("where", JSObject())!!
+        val map = where.keys().asSequence().associateWith { if (where.isNull(it)) null else where.get(it) }
+        val rows = local.select(
+            call.getString("table") ?: error("table"),
+            map,
+            call.getString("orderBy"),
+            call.getInt("limit", 500) ?: 500
+        )
+        JSObject().put("rows", JSArray(rows))
+    }
+
+    /** 폰 DB 쓰기: 로컬에 바로 쓰고 보낼 줄에 넣는다. 일정에 닿는 표면 알람을 다시 건다 */
+    @PluginMethod
+    fun dbWrite(call: PluginCall) = background(call) {
+        val table = call.getString("table") ?: error("table")
+        val row = JSONObject((call.getObject("row") ?: error("row")).toString())
+        LocalStore(local).write(table, row, call.getBoolean("delete", false) ?: false)
+        if (table in ALARM_TABLES) AlarmScheduler.reschedule(context)
+        io.execute { runCatching { SyncEngine(local, http).runOnce() } }
+        JSObject().put("id", row.optString("id"))
+    }
+
+    /** 보내기·받기 한 바퀴. 받은 것에 일정이 있으면 알람도 다시 */
+    @PluginMethod
+    fun syncNow(call: PluginCall) = background(call) {
+        val ok = SyncEngine(local, http).runOnce()
+        AlarmScheduler.reschedule(context)
+        JSObject().put("ok", ok)
+    }
+
+    /** 그날 회차(계산값)와 기록 상태. date 없으면 오늘 */
+    @PluginMethod
+    fun doses(call: PluginCall) = background(call) {
+        val repo = DoseRepo(local)
+        val me = repo.me ?: return@background JSObject().put("doses", JSArray())
+        val person = call.getString("personId") ?: me
+        val date = call.getString("date")?.let(LocalDate::parse) ?: LocalDate.now(repo.zone(person))
+        val out = JSArray()
+        repo.plan(person, date).forEach { o ->
+            val st = repo.state(o.id)
+            out.put(
+                JSObject()
+                    .put("id", o.id)
+                    .put("scheduleId", o.scheduleId)
+                    .put("bundleId", o.bundleId)
+                    .put("slot", o.slot)
+                    .put("plannedAt", Convert.millisToIso(o.plannedAtMillis))
+                    .put("quiet", o.quiet)
+                    .put("status", st?.first)
+                    .put("movedAt", st?.second?.let(Convert::millisToIso))
+            )
+        }
+        JSObject().put("doses", out)
+    }
+
+    /** 복용 결과: taken(먹은 시각 takenAt, 없으면 지금) / not_taken / later(minutes) */
+    @PluginMethod
+    fun doseAnswer(call: PluginCall) = background(call) {
+        val occ = call.getString("occurrenceId") ?: error("occurrenceId")
+        when (call.getString("answer")) {
+            "taken" -> DoseActions.taken(
+                context,
+                occ,
+                call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis()
+            )
+            "not_taken" -> DoseActions.notTaken(context, occ)
+            "later" -> DoseActions.postpone(context, occ, (call.getInt("minutes", 10) ?: 10).toLong())
+            else -> error("answer")
+        }
+        io.execute { runCatching { SyncEngine(local, http).runOnce() } }
+        JSObject().put("ok", true)
+    }
+
+    /** 알림·정확한 알람 권한 상태 */
+    @PluginMethod
+    fun alarmStatus(call: PluginCall) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val am = context.getSystemService(AlarmManager::class.java)
+        call.resolve(
+            JSObject()
+                .put("notifications", nm.areNotificationsEnabled())
+                .put("exactAlarm", am.canScheduleExactAlarms())
+        )
+    }
+
+    /** 권한 요청: notifications(시스템 물음) / exactAlarm(설정 화면 열기, SC12) */
+    @PluginMethod
+    fun requestAlarmPermission(call: PluginCall) {
+        when (call.getString("kind")) {
+            "notifications" -> ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_NOTIFICATIONS
+            )
+            "exactAlarm" -> activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+        }
+        call.resolve()
+    }
+
+    private fun background(call: PluginCall, work: () -> JSObject) {
+        io.execute {
+            runCatching(work)
+                .onSuccess { call.resolve(it) }
+                .onFailure { call.reject(it.message ?: "실패") }
+        }
+    }
+
+    private companion object {
+        val ALARM_TABLES = setOf("dose_schedule", "schedule_item", "med_bundle", "life_time", "busy_window", "person")
+        const val REQ_NOTIFICATIONS = 7001
     }
 }

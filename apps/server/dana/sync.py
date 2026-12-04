@@ -258,6 +258,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         changes: dict = {"deleted_at": rows.now()}
     else:
         changes = {k: x for k, x in v.items() if k != "id"}
+        if "entered_by" in {c.name for c in INFO[table].cols}:
+            changes["entered_by"] = actor.person_id  # 결과를 바꾼 사람이 '누가'(R17), 폰 값은 믿지 않는다
         old = {k: rows._aware(x) if isinstance(x, datetime) else x for k, x in current._mapping.items()}
         merged = {**old, **changes}
         validate(db, table, merged, pid or "")

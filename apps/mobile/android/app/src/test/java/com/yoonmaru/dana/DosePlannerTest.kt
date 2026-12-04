@@ -1,0 +1,54 @@
+package com.yoonmaru.dana
+
+import com.yoonmaru.dana.dose.DosePlanner
+import com.yoonmaru.dana.dose.DosePlanner.Busy
+import com.yoonmaru.dana.dose.DosePlanner.Schedule
+import com.yoonmaru.dana.sync.Convert
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DosePlannerTest {
+    private val seoul = ZoneId.of("Asia/Seoul")
+    private val fri = LocalDate.of(2026, 12, 4)
+    private val sat = LocalDate.of(2026, 12, 5)
+    private val morning = Schedule("s1", "b1", "morning", null, "sound", LocalDate.of(2026, 12, 1), null)
+    private val fixed = Schedule("s2", "b2", null, LocalTime.of(14, 0), "sound", LocalDate.of(2026, 12, 1), null)
+
+    @Test
+    fun slotFollowsLifeTime_fixedStays() {
+        val life = mapOf("morning" to LocalTime.of(7, 30))
+        val occ = DosePlanner.plan(fri, seoul, listOf(fixed, morning), life, emptyList())
+        assertEquals(listOf("s1", "s2"), occ.map { it.scheduleId })
+        assertEquals(fri.atTime(7, 30).atZone(seoul).toInstant().toEpochMilli(), occ[0].plannedAtMillis)
+        assertEquals(fri.atTime(14, 0).atZone(seoul).toInstant().toEpochMilli(), occ[1].plannedAtMillis)
+        assertEquals(Convert.occurrenceId("s1", "2026-12-04"), occ[0].id)
+    }
+
+    @Test
+    fun busyTimeForcesQuietOnWeekdaysOnly() {
+        val school = Busy(weekdays = 31, start = LocalTime.of(9, 0), end = LocalTime.of(15, 0))
+        val onFri = DosePlanner.plan(fri, seoul, listOf(fixed), emptyMap(), listOf(school)).single()
+        assertTrue(onFri.quiet && onFri.quietForced)
+        val onSat = DosePlanner.plan(sat, seoul, listOf(fixed), emptyMap(), listOf(school)).single()
+        assertFalse(onSat.quiet)
+    }
+
+    @Test
+    fun outsideScheduleRangeHasNoOccurrence() {
+        val ended = morning.copy(endsOn = LocalDate.of(2026, 12, 3))
+        assertTrue(DosePlanner.plan(fri, seoul, listOf(ended), emptyMap(), emptyList()).isEmpty())
+        val later = morning.copy(startsOn = sat)
+        assertTrue(DosePlanner.plan(fri, seoul, listOf(later), emptyMap(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun titleHasNoMedicineName() {
+        assertEquals("여남이: 아침 약 시간이에요", DosePlanner.title("morning"))
+        assertEquals("저녁 약 먹었어요?", DosePlanner.title("dinner", child = true))
+    }
+}
