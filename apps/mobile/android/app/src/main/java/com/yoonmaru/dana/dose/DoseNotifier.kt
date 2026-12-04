@@ -69,12 +69,11 @@ object DoseNotifier {
         context.getSystemService(NotificationManager::class.java).cancel(occurrenceId.hashCode())
     }
 
-    private fun action(context: Context, occurrenceId: String, what: String): PendingIntent = PendingIntent.getBroadcast(
-        context,
-        (occurrenceId + what).hashCode(),
-        Intent(context, DoseActionReceiver::class.java)
+    private fun action(context: Context, occurrenceId: String, what: String): PendingIntent {
+        val intent = Intent(context, DoseActionReceiver::class.java)
             .setAction(what)
-            .putExtra(AlarmScheduler.EXTRA_OCCURRENCE, occurrenceId),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
+            .putExtra(AlarmScheduler.EXTRA_OCCURRENCE, occurrenceId)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(context, (occurrenceId + what).hashCode(), intent, flags)
+    }
 }
