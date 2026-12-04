@@ -36,7 +36,7 @@ object BundleVerifier {
         sha256: String,
         minBridge: Int,
         signatureB64: String,
-        key: PublicKey,
+        key: PublicKey
     ): Boolean {
         if (sha256Hex(zip) != sha256) return false
         return runCatching {

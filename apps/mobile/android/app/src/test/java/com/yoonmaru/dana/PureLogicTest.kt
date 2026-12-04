@@ -29,7 +29,7 @@ class PureLogicTest {
             "/v1/../internal",
             "/v1/%2e%2e/x",
             "/v1//me",
-            "/v2/me",
+            "/v2/me"
         )
         for (p in rejected) {
             assertFalse(p, PathGuard.allowed(p))

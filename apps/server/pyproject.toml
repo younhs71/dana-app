@@ -16,6 +16,11 @@ ignore = [
   "B008",  # FastAPI의 Depends()/Header() 기본값 관례
 ]
 
+[tool.ruff.lint.isort]
+# 서버 폴더의 alembic/(마이그레이션)과 라이브러리 alembic 이름이 같아 CI에서 순서가 갈린다 → 라이브러리로 고정
+known-third-party = ["alembic"]
+known-first-party = ["dana"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]  # 시험의 assert와 시험용 비밀 문자열
 "alembic/**" = ["E501"]

@@ -26,7 +26,7 @@ class DanaCorePlugin : Plugin() {
             JSObject()
                 .put("native", BuildConfig.VERSION_CODE)
                 .put("web", WebUpdater.webVersion(context))
-                .put("bridge", Bridge.LEVEL),
+                .put("bridge", Bridge.LEVEL)
         )
     }
 
