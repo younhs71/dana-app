@@ -18,8 +18,9 @@ import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import type { Tab } from './ui/kit'
 import './ui/theme.css'
 
-const WEB_VERSION = Number(import.meta.env.VITE_WEB_VERSION ?? 0)
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'https://dana-api.yoonmaru.com'
+const WEB_VERSION = Number(import.meta.env.VITE_WEB_VERSION || 0)
+// 빈 값이면 기본 주소(CI 변수 DANA_SERVER_URL이 아직 없을 때)
+const API_BASE = import.meta.env.VITE_API_BASE || 'https://dana-api.yoonmaru.com'
 
 type Route =
   | { tab: Tab }
