@@ -8,7 +8,7 @@ package com.yoonmaru.dana.bridge
  * 서버 API가 바뀌는 것만으로는 올리지 않는다(DanaGateway는 경로를 가리지 않는 통로).
  */
 object Bridge {
-    const val LEVEL = 3
+    const val LEVEL = 4
 
     /** X-Dana-App: n<네이티브 판>.w<화면 판>.b<브리지 판> */
     fun header(nativeCode: Int, webVersion: Int): String = "n$nativeCode.w$webVersion.b$LEVEL"

@@ -1,6 +1,9 @@
+import { Capacitor } from '@capacitor/core'
 import { useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
+import { DanaCore } from '../bridge/core'
+import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
@@ -8,9 +11,10 @@ import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
 /**
  * 약 등록 워크플로우(B5 묶음 3): MA1 → MD1 → MD2 → MD3 → (2개 이상: MA3) → MA4 묶음 / MA5 개별 → MA6 → MA7 → MA8 → MA9
  * 필요할 때 약: MA1 → MP1 → MP2 → 저장.
- * 사진 읽기(MA2a·MA2)는 폰 글자 인식이 붙는 다음 판에서. 그 전에는 직접 적기와 같은 화면을 쓴다(MD3 '사진에서 읽음' 꼬리표만 없음).
+ * 사진 읽기: MA1 → MA2a(폰 안에서 읽는 중) → MA2(읽은 것 확인) → MD3(고치기) → 같은 길. 브라우저에서는 직접 적기만.
  */
-type Step = 'MA1' | 'MD1' | 'MD2' | 'MD3' | 'MA3' | 'MA4' | 'MA5' | 'MA6' | 'MA7' | 'MA8' | 'MA9' | 'MP1' | 'MP2'
+type Step =
+  'MA1' | 'MA2a' | 'MA2' | 'MD1' | 'MD2' | 'MD3' | 'MA3' | 'MA4' | 'MA5' | 'MA6' | 'MA7' | 'MA8' | 'MA9' | 'MP1' | 'MP2'
 
 interface Med {
   id: string
@@ -58,6 +62,9 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const [keepTaking, setKeepTaking] = useState(false)
   const [prn, setPrn] = useState({ maxPerDay: 3, received: 9 })
   const [saving, setSaving] = useState(false)
+  const [photo, setPhoto] = useState<Envelope | null>(null)
+  const [readError, setReadError] = useState('')
+  const canRead = Capacitor.isNativePlatform()
   const [error, setError] = useState('')
 
   const go = (s: Step) => {
@@ -94,7 +101,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         id: m.id,
         bundle_id: bundleId,
         name: m.name,
-        source: 'manual',
+        source: photo ? 'photo' : 'manual',
         amount: m.amount,
         unit: m.unit,
         is_prn: false,
@@ -124,7 +131,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           name: bundleName(),
           received_on: received,
           hospital: hospital || null,
-          from_photo: false,
+          from_photo: Boolean(photo),
           status: 'active',
         })
         for (const m of inBundle) await s.write('medication', medRow(m, bid))
@@ -148,7 +155,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           name: m.name,
           received_on: received,
           hospital: hospital || null,
-          from_photo: false,
+          from_photo: Boolean(photo),
           status: 'active',
         })
         await s.write('medication', medRow(m, bid))
@@ -206,6 +213,39 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
     }
   }
 
+  /** MA2a: 찍기(또는 사진 고르기) → 폰 안에서 읽기 → MA2 */
+  async function readPhoto(source: 'camera' | 'gallery') {
+    setReadError('')
+    go('MA2a')
+    try {
+      const out = await DanaCore.readPhoto({ source })
+      if (out.cancelled) return setStep('MA1')
+      const e = parseEnvelope(out.lines, todayIso())
+      setPhoto(e)
+      setStep('MA2')
+    } catch {
+      setReadError('사진을 읽지 못했어요. 다시 찍거나 직접 적어 주세요')
+      setStep('MA1')
+    }
+  }
+
+  /** MA2 '맞아요': 읽은 것으로 채우고 MD3에서 고친다 */
+  function applyPhoto(e: Envelope) {
+    const list = e.meds.map((m) => ({ id: newId(), ...m }))
+    setMeds(list)
+    if (e.received) setReceived(e.received)
+    if (e.days) setDays(e.days)
+    if (e.hospital || e.pharmacy) setHospital(e.hospital ?? e.pharmacy ?? '')
+    const pick = slotsFor(e.timesPerDay)
+    if (pick.length)
+      setSlots((cur) => {
+        const next = { ...cur }
+        for (const sl of SLOTS) next[sl] = { ...cur[sl], meds: pick.includes(sl) ? list.map((m) => m.id) : [] }
+        return next
+      })
+    go('MD3')
+  }
+
   function bundleName() {
     return `${monthDay(received).replace('월 ', '/').replace('일', '')} ${hospital || '받은 약'}`
   }
@@ -221,16 +261,83 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       return (
         <Screen title="약 추가" onBack={back} progress={[1, total]}>
           <Question q={`${who}어떤 약을 추가할까요?`} why="받은 방법에 따라 가장 짧은 길로 안내해요." />
-          <Choice
-            title="병원에서 받은 약"
-            sub="정해진 때 먹는 약 · 약봉투를 보고 이름을 적어요"
-            onClick={() => go('MD1')}
-          />
+          {canRead ? (
+            <>
+              <Choice
+                title="약봉투 찍기"
+                sub="병원에서 받은 약 · 사진은 폰 안에서만 읽고 바로 지워요"
+                onClick={() => readPhoto('camera')}
+              />
+              <button className="btn" onClick={() => readPhoto('gallery')}>
+                찍어 둔 사진에서 고르기
+              </button>
+            </>
+          ) : (
+            <Choice
+              title="병원에서 받은 약"
+              sub="정해진 때 먹는 약 · 약봉투를 보고 이름을 적어요"
+              onClick={() => go('MD1')}
+            />
+          )}
           <Choice title="필요할 때 먹는 약" sub="열 · 통증 때 먹는 해열제 · 진통제 등" onClick={() => go('MP1')} />
           <Choice title="직접 적기" sub="약 이름을 하나씩 · 봉투가 없을 때" onClick={() => go('MD1')} />
-          <p className="sub">약봉투 사진으로 읽기는 폰 글자 인식이 붙는 다음 판에서 열려요</p>
+          {readError && <p className="notice">{readError}</p>}
         </Screen>
       )
+    case 'MA2a':
+      return (
+        <Screen title="약봉투 읽기" progress={[1, total]}>
+          <Question q="약 이름을 읽는 중이에요" why="폰 안에서만 읽어요. 사진은 읽고 나면 지워요." />
+        </Screen>
+      )
+    case 'MA2': {
+      const e = photo!
+      return (
+        <Screen
+          title="약봉투 읽기"
+          onBack={back}
+          progress={[1, total]}
+          footer={
+            <Next
+              label={e.meds.length ? '맞아요 · 고칠 건 다음에' : '직접 적기'}
+              onClick={() => (e.meds.length ? applyPhoto(e) : go('MD1'))}
+            />
+          }
+        >
+          <Question
+            q={e.meds.length ? `약 ${e.meds.length}개를 읽었어요` : '약 이름을 찾지 못했어요'}
+            why={
+              e.meds.length
+                ? '봉투와 같은지 봐 주세요. 틀린 건 다음 화면에서 고치거나 뺄 수 있어요.'
+                : '밝은 곳에서 봉투를 평평하게 두고 다시 찍거나, 직접 적어 주세요.'
+            }
+          />
+          {e.meds.map((m, i) => (
+            <div key={i} className="card row">
+              <strong>{String.fromCharCode(65 + i)}</strong>
+              <span className="grow">
+                {m.name} · 한 번에 {m.amount}
+                {m.unit}
+              </span>
+            </div>
+          ))}
+          {(e.received || e.days || e.timesPerDay) && (
+            <p className="sub">
+              {[
+                e.received && `받은 날 ${monthDay(e.received)}`,
+                e.timesPerDay && `하루 ${e.timesPerDay}번`,
+                e.days && `${e.days}일분`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+          <button className="btn" onClick={() => readPhoto('camera')}>
+            다시 찍기
+          </button>
+        </Screen>
+      )
+    }
     case 'MD1':
       return (
         <Screen
@@ -307,7 +414,10 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             />
           }
         >
-          <Question q="넣은 약이에요" why="같은 날 받은 약은 여기 모아서 한 번에 시간을 정해요." />
+          <Question
+            q={photo ? '사진에서 읽은 약이에요' : '넣은 약이에요'}
+            why="같은 날 받은 약은 여기 모아서 한 번에 시간을 정해요."
+          />
           {meds.map((m, i) => (
             <div key={m.id} className="card row">
               <strong>{String.fromCharCode(65 + i)}</strong>
@@ -315,6 +425,15 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 {m.name} · 한 번에 {m.amount}
                 {m.unit}
               </span>
+              <button
+                className="btn small"
+                onClick={() => {
+                  setDraft(m)
+                  go('MD1')
+                }}
+              >
+                고치기
+              </button>
               <button className="btn small" onClick={() => setMeds((ms) => ms.filter((x) => x.id !== m.id))}>
                 빼기
               </button>
@@ -333,12 +452,19 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <input
             className="field"
             type="date"
+            aria-label="받은 날"
             max={todayIso()}
             value={received}
             onChange={(e) => setReceived(e.target.value)}
           />
           <label className="sub">병원 · 약국 (적어 두면 전화하기 편해요)</label>
-          <input className="field" value={hospital} maxLength={40} onChange={(e) => setHospital(e.target.value)} />
+          <input
+            className="field"
+            aria-label="병원 · 약국"
+            value={hospital}
+            maxLength={40}
+            onChange={(e) => setHospital(e.target.value)}
+          />
         </Screen>
       )
     case 'MA3':

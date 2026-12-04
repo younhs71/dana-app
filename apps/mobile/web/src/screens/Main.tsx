@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { hhmm, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { runScenarios } from '../data/scenarioRun'
@@ -91,7 +91,7 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
   const doses = useDoses()
   const where = app.person ? { person_id: app.person } : null
   const meds = useRows('medication', where)
-  const msgs = useRows('chat_message', where, 'created_at')
+  const msgs = [...useRows('chat_message', where, 'created_at desc', RECENT)].reverse()
   const scenarioDefs = useRows('scenario_def', {})
   const title = app.person === app.me ? '여남이 · 나의 약과 몸' : `${nameOf(app.persons, app.person)} · 여남이`
   const next = nextDose(doses)

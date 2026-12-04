@@ -60,22 +60,25 @@ export function useApp(): App {
 }
 
 /** 저장소에서 읽고, 쓰고 난 뒤(bump) 다시 읽는다 */
-export function useRows(table: string, where: Record<string, unknown> | null, orderBy?: string): Row[] {
+export function useRows(table: string, where: Record<string, unknown> | null, orderBy?: string, limit?: number): Row[] {
   const { store, tick } = useApp()
   const [rows, setRows] = useState<Row[]>([])
   const key = JSON.stringify(where)
   useEffect(() => {
     if (where === null) return
     let live = true
-    store.select(table, where, orderBy).then((r) => live && setRows(r))
+    store.select(table, where, orderBy, limit).then((r) => live && setRows(r))
     return () => {
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, table, key, orderBy, tick])
+  }, [store, table, key, orderBy, limit, tick])
   return rows
 }
 
 export function nameOf(persons: Row[], id: string | null | undefined): string {
   return String(persons.find((p) => p.id === id)?.display_name ?? '')
 }
+
+/** 대화방에 보이는 최근 말 수(오래 써도 화면이 무거워지지 않게) */
+export const RECENT = 100

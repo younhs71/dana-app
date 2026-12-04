@@ -7,7 +7,8 @@ import { plan, type BusyRow, type ScheduleRow, type Slot } from './planner'
  * - 시험·개발 브라우저: 메모리 저장소(같은 규칙)
  */
 export interface Store {
-  select(table: string, where?: Record<string, unknown>, orderBy?: string): Promise<Row[]>
+  /** limit: 폰 DB는 기본 500줄. 쌓이는 표(대화·기록)는 '최근 N개'를 desc로 읽는다 */
+  select(table: string, where?: Record<string, unknown>, orderBy?: string, limit?: number): Promise<Row[]>
   write(table: string, row: Partial<Row>, opts?: { delete?: boolean }): Promise<string>
   doses(date?: string, personId?: string): Promise<Dose[]>
   answer(
@@ -21,8 +22,8 @@ export interface Store {
 }
 
 export const nativeStore: Store = {
-  async select(table, where, orderBy) {
-    return (await DanaCore.dbSelect({ table, where, orderBy })).rows
+  async select(table, where, orderBy, limit) {
+    return (await DanaCore.dbSelect({ table, where, orderBy, limit })).rows
   },
   async write(table, row, opts) {
     return (await DanaCore.dbWrite({ table, row, delete: opts?.delete })).id
@@ -62,13 +63,13 @@ export function memoryStore(
   const rows = (name: string) => [...t(name).values()].filter((r) => !r.deleted_at)
   const store = {
     tables,
-    async select(table: string, where: Record<string, unknown> = {}, orderBy?: string) {
+    async select(table: string, where: Record<string, unknown> = {}, orderBy?: string, limit = 500) {
       const out = rows(table).filter((r) => Object.entries(where).every(([k, v]) => (r[k] ?? null) === v))
       if (orderBy) {
         const [col, dir] = orderBy.split(' ')
         out.sort((a, b) => String(a[col] ?? '').localeCompare(String(b[col] ?? '')) * (dir === 'desc' ? -1 : 1))
       }
-      return out
+      return out.slice(0, limit)
     },
     async write(table: string, row: Partial<Row>, opts?: { delete?: boolean }) {
       const id = row.id ?? newId()

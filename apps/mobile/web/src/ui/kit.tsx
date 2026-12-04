@@ -24,7 +24,14 @@ export function Screen(props: {
         </header>
       )}
       {props.progress && (
-        <div className="progress" aria-label={`${props.progress[0]}/${props.progress[1]}`}>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label={`${props.progress[1]}단계 중 ${props.progress[0]}단계`}
+          aria-valuemin={1}
+          aria-valuemax={props.progress[1]}
+          aria-valuenow={props.progress[0]}
+        >
           {Array.from({ length: props.progress[1] }, (_, i) => (
             <i key={i} className={i < props.progress![0] ? 'on' : ''} />
           ))}

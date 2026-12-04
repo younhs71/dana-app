@@ -50,6 +50,11 @@ export interface DanaCorePlugin {
   /** 알림·정확한 알람 권한 상태 */
   /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
   pendingLink(): Promise<{ token: string | null }>
+  /** L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음, 사진은 바로 지움) */
+  readPhoto(options: { source?: 'camera' | 'gallery' }): Promise<{
+    cancelled: boolean
+    lines: { text: string; x: number; y: number; h: number }[]
+  }>
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람은 설정 화면) */
   requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' }): Promise<void>

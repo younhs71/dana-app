@@ -60,6 +60,8 @@ dependencies {
     // 폰 DB: SQLite + SQLCipher(파일 전체 암호화, 보안설계서 8장)
     implementation "net.zetetic:sqlcipher-android:4.6.1@aar"
     implementation "androidx.sqlite:sqlite:2.4.0"
+    // 약봉투 글자 읽기: 폰 안 한글 모델(앱에 묶음, 사진을 밖으로 보내지 않음)
+    implementation "com.google.mlkit:text-recognition-korean:16.0.1"
     // 푸시: '소식 있음' 신호만 받는다
     implementation "com.google.firebase:firebase-messaging:24.1.2"
     testImplementation "junit:junit:$junitVersion"

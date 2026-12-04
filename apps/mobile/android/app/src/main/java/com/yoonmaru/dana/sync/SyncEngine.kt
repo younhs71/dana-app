@@ -21,7 +21,9 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         if (meJson.isNull("person_id")) return true // 아직 사람이 없다(첫 화면 OGN 전)
         d.metaPut(LocalStore.META_ME, meJson.getString("person_id"))
         d.metaPut(LocalStore.META_DEVICE, meJson.getString("device_id"))
-        return push() && pull()
+        val ok = push() && pull()
+        if (ok) runCatching { Retention.pruneDaily(d) }
+        return ok
     }
 
     private fun push(): Boolean {
