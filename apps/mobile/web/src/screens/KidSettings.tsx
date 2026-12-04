@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import { nameOf, useApp, useRows } from '../app/context'
+import type { Row } from '../bridge/core'
+import { newId } from '../data/store'
+import { Chips, Screen } from '../ui/kit'
+
+/** B5-6 기본 문구(보호자가 F6에서 고침) */
+export const SEND_DEFAULT = [
+  '고마워요',
+  '사랑해요',
+  '보고 싶어요',
+  '괜찮아요',
+  '졸려요',
+  '배고파요',
+  '심심해요',
+  '전화해 줘요',
+  '언제 와요?',
+  '나 잘했지?',
+]
+export const CHEER_DEFAULT = ['잘했어!', '오늘도 고마워', '사랑해', '금방 갈게', '힘내자', '같이 하자']
+
+export type PhraseKind = 'send' | 'cheer'
+const DEFAULT: Record<PhraseKind, string[]> = { send: SEND_DEFAULT, cheer: CHEER_DEFAULT }
+
+/** 고친 문구가 있으면 그것, 없으면 기본 문구 */
+export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row[]; texts: string[] } {
+  const rows = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter((r) => !r.deleted_at)
+  return { rows, texts: rows.length ? rows.map((r) => String(r.text)) : DEFAULT[kind] }
+}
+
+export function usePersonSetting(person: string | null): Row | undefined {
+  return useRows('person_setting', person ? { person_id: person } : null)[0]
+}
+
+/** F5 아이 폰 설정(보호자 폰). 가족 방 톱니에서 열림 */
+export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: PhraseKind) => void }) {
+  const app = useApp()
+  const kid = app.person!
+  const name = nameOf(app.persons, kid)
+  const ps = usePersonSetting(kid)
+  const prefs = useRows('alert_pref', { person_id: kid, receiver_id: app.me })
+  const noRecord = prefs.find((p) => p.kind === 'no_record')
+  const risk = prefs.find((p) => p.kind === 'risk_card')
+
+  async function setPs(change: Partial<Row>) {
+    await app.store.write('person_setting', ps ? { id: ps.id, ...change } : { id: newId(), person_id: kid, ...change })
+    app.bump()
+  }
+  async function setPref(kind: string, row: Row | undefined, change: Partial<Row>) {
+    await app.store.write(
+      'alert_pref',
+      row ? { id: row.id, ...change } : { id: newId(), person_id: kid, receiver_id: app.me, kind, ...change },
+    )
+    app.bump()
+  }
+
+  const toggle = (on: boolean, flip: () => void, label: string, sub?: string) => (
+    <button className="choice" role="switch" aria-checked={on} onClick={flip}>
+      {label} <strong style={{ float: 'right' }}>{on ? '켜짐' : '꺼짐'}</strong>
+      {sub && <small>{sub}</small>}
+    </button>
+  )
+
+  return (
+    <Screen title={`${name} 폰 설정`} onBack={props.onBack}>
+      <p className="sub">‘조금 뒤에’를 누르면 다시 묻는 간격</p>
+      <Chips
+        options={[10, 20, 30, 60].map((m) => ({ value: m, label: `${m}분` }))}
+        value={Number(ps?.recheck_interval_min ?? 30)}
+        onChange={(m) => setPs({ recheck_interval_min: m })}
+      />
+      <p className="sub">약 기록이 없을 때 나에게 알리기</p>
+      <Chips
+        options={[{ value: 0, label: '알리지 않기' }, ...[15, 30, 60].map((m) => ({ value: m, label: `${m}분 뒤` }))]}
+        value={noRecord?.enabled === false ? 0 : Number(noRecord?.delay_min ?? 30)}
+        onChange={(m) => setPref('no_record', noRecord, m ? { enabled: true, delay_min: m } : { enabled: false })}
+      />
+      {toggle(
+        risk?.enabled !== false,
+        () => setPref('risk_card', risk, { enabled: risk?.enabled === false }),
+        '‘많이 아파요’를 누르면 바로 알리기',
+      )}
+      {toggle(
+        Boolean(ps?.child_lock_alarm),
+        () => setPs({ child_lock_alarm: !ps?.child_lock_alarm }),
+        '잠금 화면에 약 시간 크게 띄우기',
+        `${name} 폰이 잠겨 있을 때`,
+      )}
+      {toggle(
+        Boolean(ps?.child_show_settings),
+        () => setPs({ child_show_settings: !ps?.child_show_settings }),
+        `${name} 폰에 설정 보이기`,
+        '보낼 말을 직접 고칠 수 있어요',
+      )}
+      <button className="choice" onClick={() => props.phrases('cheer')}>
+        응원 문구
+        <small>가족 방에서 누르면 바로 가는 말</small>
+      </button>
+      <button className="choice" onClick={() => props.phrases('send')}>
+        {name} 답장 문구
+        <small>{name}가 ＋에서 고르는 말</small>
+      </button>
+    </Screen>
+  )
+}
+
+/** F6 응원 · 답장 문구: 더하기 · 고치기 · 빼기 · 순서(위로). 처음 고치면 기본 문구를 줄로 옮겨 적는다 */
+export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: () => void }) {
+  const app = useApp()
+  const { rows, texts } = usePhrases(props.person, props.kind)
+  const [text, setText] = useState('')
+  const [editing, setEditing] = useState<number | null>(null)
+
+  /** 기본 문구뿐이면 먼저 줄로 만든다 */
+  async function materialize(): Promise<Row[]> {
+    if (rows.length) return rows
+    const made: Row[] = []
+    for (const [i, t] of texts.entries()) {
+      const row = { id: newId(), person_id: props.person, kind: props.kind, text: t, sort_order: i }
+      await app.store.write('phrase', row)
+      made.push(row as Row)
+    }
+    return made
+  }
+  async function add() {
+    const t = text.trim()
+    if (!t) return
+    const list = await materialize()
+    if (editing !== null) {
+      await app.store.write('phrase', { id: list[editing].id, text: t })
+    } else {
+      await app.store.write('phrase', {
+        id: newId(),
+        person_id: props.person,
+        kind: props.kind,
+        text: t,
+        sort_order: list.length,
+      })
+    }
+    setText('')
+    setEditing(null)
+    app.bump()
+  }
+  async function remove(i: number) {
+    const list = await materialize()
+    await app.store.write('phrase', { id: list[i].id }, { delete: true })
+    app.bump()
+  }
+  async function up(i: number) {
+    if (i === 0) return
+    const list = await materialize()
+    await app.store.write('phrase', { id: list[i].id, sort_order: i - 1 })
+    await app.store.write('phrase', { id: list[i - 1].id, sort_order: i })
+    app.bump()
+  }
+
+  return (
+    <Screen
+      title={props.kind === 'cheer' ? '응원 문구' : '답장 문구'}
+      onBack={props.onDone}
+      footer={
+        <button className="btn primary" onClick={props.onDone}>
+          다 됐어요
+        </button>
+      }
+    >
+      {texts.map((t, i) => (
+        <div key={`${i}${t}`} className="row card">
+          <button
+            className="grow"
+            style={{ textAlign: 'left', background: 'none', border: 0, font: 'inherit', color: 'inherit', padding: 8 }}
+            onClick={() => (setEditing(i), setText(t))}
+          >
+            {t}
+          </button>
+          <button className="btn small" aria-label="위로" disabled={i === 0} onClick={() => up(i)}>
+            ↑
+          </button>
+          <button className="btn small" onClick={() => remove(i)}>
+            빼기
+          </button>
+        </div>
+      ))}
+      <div className="row">
+        <input
+          className="field grow"
+          aria-label={editing !== null ? '고칠 말' : '더할 말'}
+          placeholder={editing !== null ? '고칠 말' : '더할 말'}
+          maxLength={30}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button className="btn small" disabled={!text.trim()} onClick={add}>
+          {editing !== null ? '고치기' : '더하기'}
+        </button>
+      </div>
+    </Screen>
+  )
+}

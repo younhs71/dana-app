@@ -13,6 +13,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.yoonmaru.dana.BuildConfig
+import com.yoonmaru.dana.DeepLink
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.dose.DoseActions
@@ -127,18 +128,26 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun doseAnswer(call: PluginCall) = background(call) {
         val occ = call.getString("occurrenceId") ?: error("occurrenceId")
+        val person = call.getString("personId")
         when (call.getString("answer")) {
             "taken" -> DoseActions.taken(
                 context,
                 occ,
-                call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis()
+                call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis(),
+                person
             )
-            "not_taken" -> DoseActions.notTaken(context, occ)
-            "later" -> DoseActions.postpone(context, occ, (call.getInt("minutes", 10) ?: 10).toLong())
+            "not_taken" -> DoseActions.notTaken(context, occ, person)
+            "later" -> DoseActions.postpone(context, occ, (call.getInt("minutes", 10) ?: 10).toLong(), person)
             else -> error("answer")
         }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("ok", true)
+    }
+
+    /** L3: 초대 링크로 열렸으면 그 토큰(한 번만) */
+    @PluginMethod
+    fun pendingLink(call: PluginCall) {
+        call.resolve(JSObject().put("token", DeepLink.consume()))
     }
 
     /** 알림·정확한 알람 권한 상태 */

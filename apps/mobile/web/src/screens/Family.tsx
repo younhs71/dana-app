@@ -1,0 +1,164 @@
+import { useState } from 'react'
+import { nameOf, useApp } from '../app/context'
+import { hhmm } from '../app/time'
+import { inviteUrl, InviteError, type Invite } from '../data/invites'
+import { NeedNetwork } from '../data/people'
+import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+
+/**
+ * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
+ */
+export function FamilyInvite(props: { onBack: () => void }) {
+  const app = useApp()
+  const person = app.persons.find((p) => p.id === app.person)
+  const name = nameOf(app.persons, app.person)
+  const canPhone = person && person.id !== app.me && person.phone_kind !== 'none'
+  const [role, setRole] = useState<'guardian_phone' | 'patient_phone'>('guardian_phone')
+  const [perm, setPerm] = useState<'view' | 'manage'>('view')
+  const [inv, setInv] = useState<Invite | null>(null)
+  const [error, setError] = useState('')
+
+  async function make() {
+    setError('')
+    try {
+      setInv(await app.invites.create(app.person!, role, role === 'guardian_phone' ? perm : undefined))
+    } catch (e) {
+      setError(e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '초대를 만들지 못했어요')
+    }
+  }
+  async function share() {
+    if (!inv) return
+    const text = role === 'patient_phone' ? `${name} 폰에서 이 링크를 눌러요` : `${name}의 기록을 같이 봐요`
+    await navigator.share?.({ title: '다나 초대', text, url: inviteUrl(inv.link_token) }).catch(() => undefined)
+  }
+
+  if (inv)
+    return (
+      <Screen title="가족 초대" onBack={props.onBack}>
+        <Question q="이 코드를 받은 폰에 넣어요" why="초대 코드로 연결하기 › 6자리. 10분 동안 쓸 수 있어요." />
+        <p className="big-time" style={{ textAlign: 'center', letterSpacing: 4 }} aria-label="초대 코드">
+          {inv.code.slice(0, 3)} {inv.code.slice(3)}
+        </p>
+        <p className="sub" style={{ textAlign: 'center' }}>
+          {hhmm(inv.code_expires_at)}까지
+        </p>
+        <button className="btn primary" onClick={share}>
+          링크 보내기
+        </button>
+        <p className="sub">링크는 7일 동안 한 번 쓸 수 있어요</p>
+      </Screen>
+    )
+
+  return (
+    <Screen title="가족 초대" onBack={props.onBack} footer={<Next label="초대 만들기" onClick={make} />}>
+      <Question q={`${name}의 기록을 누구와 볼까요?`} />
+      <Choice
+        on={role === 'guardian_phone'}
+        title="가족 폰"
+        sub="엄마·아빠·형제 등 · 기록을 같이 봐요"
+        onClick={() => setRole('guardian_phone')}
+      />
+      {canPhone && (
+        <Choice
+          on={role === 'patient_phone'}
+          title={`${name} 폰`}
+          sub={`${name} 폰이 이 기록과 이어져요 · 큰 버튼으로 답해요`}
+          onClick={() => setRole('patient_phone')}
+        />
+      )}
+      {role === 'guardian_phone' && (
+        <>
+          <p className="sub">할 수 있는 일</p>
+          <Chips
+            options={[
+              { value: 'view', label: '보기만' },
+              { value: 'manage', label: '같이 기록' },
+            ]}
+            value={perm}
+            onChange={setPerm}
+          />
+          <p className="sub">'같이 기록'은 대신 답하고 약·아픈 곳 목록도 고쳐요</p>
+        </>
+      )}
+      {error && <p className="notice">{error}</p>}
+    </Screen>
+  )
+}
+
+/** OG2 6자리 코드로 잇기(보호자 폰 · 아이 폰 모두). 역할은 초대가 정한다 */
+export function InviteAccept(props: {
+  onBack: () => void
+  onDone: (me: string) => void
+  needName: boolean
+  link?: string | null
+}) {
+  const app = useApp()
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function go() {
+    setBusy(true)
+    setError('')
+    try {
+      const me0 = name.trim() ? { display_name: name.trim() } : undefined
+      const out = await app.invites.accept(props.link ? { link_token: props.link, me: me0 } : { code, me: me0 })
+      await app.store.sync()
+      const me = (out as { me?: string }).me ?? out.person_id
+      app.setMe(me)
+      app.setPerson(out.person_id)
+      app.bump()
+      props.onDone(me)
+    } catch (e) {
+      setError(e instanceof InviteError ? e.message : '인터넷에 연결되면 다시 눌러 주세요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Screen
+      title="연결"
+      onBack={props.onBack}
+      footer={
+        <Next
+          label={busy ? '잇는 중…' : '연결하기'}
+          disabled={(!props.link && code.length !== 6) || busy}
+          onClick={go}
+        />
+      }
+    >
+      {props.link ? (
+        <Question q="가족이 보낸 초대로 열었어요" why="연결하기를 누르면 가족과 이어져요." />
+      ) : (
+        <>
+          <Question
+            q="6자리 코드를 넣어 주세요"
+            why="가족 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요."
+          />
+          <input
+            className="field"
+            inputMode="numeric"
+            aria-label="초대 코드"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            style={{ fontSize: 32, letterSpacing: 8, textAlign: 'center' }}
+          />
+        </>
+      )}
+      {props.needName && (
+        <>
+          <p className="sub">보호자 폰으로 들어오면, 가족이 나를 부르는 말(아이 폰이면 비워 두세요)</p>
+          <input
+            className="field"
+            aria-label="부르는 말"
+            value={name}
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </>
+      )}
+      {error && <p className="notice">{error}</p>}
+    </Screen>
+  )
+}

@@ -32,6 +32,7 @@ function PersonChips() {
 export function ChatList(props: {
   tab: (t: Tab) => void
   open: (person: string) => void
+  family: () => void
   firstTime?: boolean
   onSeen?: () => void
 }) {
@@ -52,11 +53,22 @@ export function ChatList(props: {
         </div>
       )}
       {app.persons.map((p) => (
-        <button key={p.id} className="choice" onClick={() => props.open(p.id)}>
+        <button
+          key={p.id}
+          className="choice"
+          onClick={() => {
+            app.setPerson(p.id)
+            props.open(p.id)
+          }}
+        >
           {p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}
           <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
         </button>
       ))}
+      <button className="choice" onClick={props.family}>
+        우리 가족
+        <small>가족 소식과 응원이 이 방에 모여요</small>
+      </button>
       <Tabs on="C7" go={props.tab} />
     </Screen>
   )
@@ -300,7 +312,14 @@ export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
 }
 
 /** X1 더보기 (S2: 알림 권한·생활 시간만. 나머지는 S3·S4) */
-export function More(props: { tab: (t: Tab) => void; lifeTime: () => void; places: () => void; records: () => void }) {
+export function More(props: {
+  tab: (t: Tab) => void
+  lifeTime: () => void
+  places: () => void
+  records: () => void
+  invite: () => void
+  visit: () => void
+}) {
   const app = useApp()
   const [status, setStatus] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
   return (
@@ -333,6 +352,10 @@ export function More(props: { tab: (t: Tab) => void; lifeTime: () => void; place
           </div>
         </div>
       )}
+      <button className="choice" onClick={props.visit}>
+        진료
+        <small>다음 진료 · 보여 줄 한 장 · 지난 한 장</small>
+      </button>
       <button className="choice" onClick={props.lifeTime}>
         생활 시간
         <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>
@@ -340,6 +363,10 @@ export function More(props: { tab: (t: Tab) => void; lifeTime: () => void; place
       <button className="choice" onClick={props.records}>
         지난 기록
         <small>하루 · 아픈 곳 · 약</small>
+      </button>
+      <button className="choice" onClick={props.invite}>
+        가족
+        <small>초대 · 아이 폰 잇기</small>
       </button>
       <button className="choice" onClick={props.places}>
         아픈 곳 목록

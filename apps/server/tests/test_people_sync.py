@@ -35,7 +35,7 @@ class Phone:
     def post(self, path: str, body: dict, status: int = 200) -> dict:
         r = self.c.post(path, json=body, headers=self.h)
         assert r.status_code == status, r.text
-        return r.json()
+        return r.json() if r.content else {}
 
     def push(self, *changes: dict) -> list[dict]:
         return self.post("/v1/sync/push", {"changes": list(changes)})["results"]
@@ -420,3 +420,78 @@ def test_defaults_places_and_scenarios(family):  # noqa: ANN001
     assert len(kid_places) == 6 and not any(p["important"] for p in kid_places)  # 처음 중요 증상 0개(R14)
     codes = {s["code"] for s in rows_of(got, "scenario_def")}
     assert {"SC01", "SC10", "SC13"} <= codes and len(codes) == 13
+
+
+def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN001
+    """S7: 예정+30분 지나도 기록이 없으면 보호자 소식 한 번. S5n: 아이 '많이'면 바로. 약·곳 이름 없음"""
+    from dana import alerts, push
+    from dana import db as dbm
+
+    sent: list[str] = []
+    monkeypatch.setattr(push, "sender", lambda: lambda t: sent.append(t) or True)
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    _, _, sched = add_med_and_schedule(mom, kid)
+    mom.post("/v1/devices/push", {"token": "fcm-token-for-mom-phone"}, 204)
+    s = dbm.session_factory()()
+    try:
+        from zoneinfo import ZoneInfo
+
+        planned = datetime.combine(date.today(), datetime.min.time().replace(hour=8), ZoneInfo("Asia/Seoul"))
+        assert alerts.tick(s, planned + timedelta(minutes=20))["no_record"] == 0  # 아직 30분 전
+        out = alerts.tick(s, planned + timedelta(minutes=31))
+        assert out == {"no_record": 1, "pushed": 1}
+        assert alerts.tick(s, planned + timedelta(minutes=40))["no_record"] == 0  # 한 번만
+    finally:
+        s.close()
+    assert sent == ["fcm-token-for-mom-phone"]  # 신호에는 토큰만, 내용 없음
+    news = [m for m in rows_of(mom.pull_all(), "chat_message") if m["kind"] == "news"]
+    assert news[0]["body"] == "하늘이 · 아침 약 기록이 아직 없어요"
+    assert "약A" not in news[0]["body"]
+    # 아이가 '많이'를 누르면 바로(곳 이름 없이)
+    place = next(p for p in rows_of(mom.pull_all(), "symptom_place") if p["person_id"] == kid)
+    mom.push(
+        up(
+            "symptom_record",
+            {
+                "id": nid(),
+                "person_id": kid,
+                "place_id": place["id"],
+                "severity": 3,
+                "severity_word": "c_much",
+                "started_at": iso(datetime.now(UTC)),
+                "local_date": TODAY,
+                "entered_via": "guardian",
+            },
+        )
+    )
+    risk = [m for m in rows_of(mom.pull_all(), "chat_message") if m["subject_key"].startswith("alert:risk")]
+    assert risk and place["name"] not in risk[0]["body"] and "하늘이" in risk[0]["body"]
+    assert sched
+
+
+def test_child_edits_send_phrases_only_when_shown(family):  # noqa: ANN001
+    """K10: 보호자가 F5에서 '설정 보이기'를 켜야 아이 폰이 '보낼 말'을 고친다. 응원 말은 못 고친다"""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    child = _child_phone(family)
+    send = {"id": nid(), "person_id": kid, "kind": "send", "text": "배고파요", "sort_order": 0}
+    assert child.push(up("phrase", send))[0]["status"] == "forbidden"
+    ps = next(r for r in rows_of(mom.pull_all(), "person_setting") if r["person_id"] == kid)
+    assert mom.push(up("person_setting", {**ps, "child_show_settings": True}, ps["version"]))[0]["status"] == "ok"
+    assert child.push(up("phrase", send))[0]["status"] == "ok"
+    cheer = {"id": nid(), "person_id": kid, "kind": "cheer", "text": "잘했어", "sort_order": 0}
+    assert child.push(up("phrase", cheer))[0]["status"] == "forbidden"
+    assert mom.push(up("phrase", cheer))[0]["status"] == "ok"
+
+
+def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001
+    """앱이 없을 때 열리는 초대 쪽: 토큰을 다시 쓰지 않는다. assetlinks는 설정이 있을 때만"""
+    from dana import config
+
+    r = client.get("/i/abcdefghijklmnopqrstuvwxyz012345")
+    assert r.status_code == 200 and "abcdefghijklmnop" not in r.text and "6자리 코드" in r.text
+    assert client.get("/.well-known/assetlinks.json").status_code == 404
+    monkeypatch.setattr(config.settings(), "android_cert_sha256", "AA:BB")
+    j = client.get("/.well-known/assetlinks.json").json()
+    assert j[0]["target"]["package_name"] == "com.yoonmaru.dana"

@@ -1,0 +1,120 @@
+import type { Row } from '../bridge/core'
+
+/**
+ * 진료 때 보여 줄 한 장(X9, FR-VIS-003·004). 순서: 아픈 곳 먼저 → 약 → 적은 이.
+ * Q-29 확인 전: 숫자를 나란히 두고 '좋아졌어요/나빠졌어요' 같은 판단 말은 쓰지 않는다.
+ */
+export interface PlaceLine {
+  placeId: string
+  name: string
+  days: number // 기록이 있는 날 수
+  times: number // 기록 수
+  top: number // 가장 센 세기(1~5)
+  last: string // 마지막 날
+}
+
+export interface MedLine {
+  bundleId: string
+  name: string
+  taken: number
+  notTaken: number
+  none: number // 기록이 없는 회차(미룸 포함)
+}
+
+export interface Sheet {
+  from: string
+  to: string
+  places: PlaceLine[]
+  meds: MedLine[]
+  noSymptomDays: number
+  writers: { self: number; guardian: number }
+}
+
+const inRange = (d: unknown, from: string, to: string) => typeof d === 'string' && d >= from && d <= to
+
+export function summarize(
+  input: {
+    records: Row[]
+    noSymptom: Row[]
+    occurrences: Row[]
+    bundles: Row[]
+    person: string
+    placeIds?: string[] // 고른 곳만(비우면 전부)
+  },
+  from: string,
+  to: string,
+): Sheet {
+  const recs = input.records.filter(
+    (r) =>
+      !r.deleted_at &&
+      inRange(r.local_date, from, to) &&
+      (!input.placeIds?.length || input.placeIds.includes(String(r.place_id))),
+  )
+  const byPlace = new Map<string, PlaceLine & { dates: Set<string> }>()
+  for (const r of recs) {
+    const id = String(r.place_id)
+    const p = byPlace.get(id) ?? {
+      placeId: id,
+      name: String(r.place_name ?? ''),
+      days: 0,
+      times: 0,
+      top: 0,
+      last: '',
+      dates: new Set<string>(),
+    }
+    p.times += 1
+    p.top = Math.max(p.top, Number(r.severity ?? 0))
+    p.dates.add(String(r.local_date))
+    p.last = String(r.local_date) > p.last ? String(r.local_date) : p.last
+    byPlace.set(id, p)
+  }
+  const places = [...byPlace.values()]
+    .map(({ dates, ...p }) => ({ ...p, days: dates.size }))
+    .sort((a, b) => b.days - a.days || b.top - a.top || a.name.localeCompare(b.name))
+
+  const byBundle = new Map<string, MedLine>()
+  for (const o of input.occurrences) {
+    if (o.deleted_at || !inRange(o.local_date, from, to)) continue
+    const id = String(o.bundle_id)
+    const m = byBundle.get(id) ?? {
+      bundleId: id,
+      name: String(input.bundles.find((b) => b.id === id)?.name ?? '약'),
+      taken: 0,
+      notTaken: 0,
+      none: 0,
+    }
+    if (o.status === 'taken') m.taken += 1
+    else if (o.status === 'not_taken') m.notTaken += 1
+    else m.none += 1
+    byBundle.set(id, m)
+  }
+
+  let self = 0
+  let guardian = 0
+  for (const r of [...recs, ...input.occurrences.filter((o) => inRange(o.local_date, from, to) && o.entered_by)]) {
+    if (r.entered_by === input.person) self += 1
+    else guardian += 1
+  }
+  return {
+    from,
+    to,
+    places,
+    meds: [...byBundle.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    noSymptomDays: new Set(input.noSymptom.filter((n) => inRange(n.local_date, from, to)).map((n) => n.local_date))
+      .size,
+    writers: { self, guardian },
+  }
+}
+
+/** 공유용 글(PDF가 안 되는 곳에서). 이름·병원은 넣지 않는다 */
+export function sheetText(s: Sheet, md: (d: string) => string): string {
+  const lines = [`${md(s.from)} ~ ${md(s.to)}`, '', '[아픈 곳]']
+  if (!s.places.length) lines.push('기록 없음')
+  for (const p of s.places) lines.push(`${p.name}: ${p.days}일 · ${p.times}번 · 가장 셀 때 ${p.top}/5`)
+  if (s.noSymptomDays) lines.push(`아픈 곳 없었던 날 ${s.noSymptomDays}일`)
+  lines.push('', '[약]')
+  if (!s.meds.length) lines.push('기록 없음')
+  for (const m of s.meds) lines.push(`${m.name}: 먹음 ${m.taken} · 안 먹음 ${m.notTaken} · 기록 없음 ${m.none}`)
+  lines.push('', `[적은 이] 직접 ${s.writers.self} · 보호자 ${s.writers.guardian}`)
+  return lines.join('\n')
+}

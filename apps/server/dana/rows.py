@@ -5,6 +5,7 @@
 - JSON 값 ↔ DB 값 변환(시각은 UTC ISO, 날짜 YYYY-MM-DD, 시각 HH:MM).
 """
 
+import json
 import uuid
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -67,7 +68,8 @@ def to_db(table: str, col: str, pg: str, value: Any) -> Any:
         if pg.startswith("numeric"):
             return Decimal(str(value))
         if pg == "jsonb":
-            return value
+            # 폰은 SQLite 글(TEXT) 그대로 보낸다 → 여기서 푼다
+            return json.loads(value) if isinstance(value, str) else value
     except (TypeError, ValueError) as e:
         raise InvalidValueError(f"{table}.{col} 형식") from e
     raise InvalidValueError(f"{table}.{col} 형식")

@@ -1,0 +1,165 @@
+"""보호자 알림(B5 S7 · S5n, FR-NTF-009 · FR-SYE-007).
+
+알림은 그 사람의 여남이 방에 '소식' 말풍선으로 남기고(보호자도 그 방을 같이 본다),
+받을 보호자 폰에는 '소식 있음' 신호만 푸시한다. 폰이 받아 와서 이름을 앞에 붙인 문구로 알린다.
+- S7 기록이 아직 없어요: 예정(미뤘으면 미룬 시각) + 보호자가 정한 간격(기본 30분)이 지나도 결과가 없을 때.
+  그 사이 기록이 생기면 만들지 않는다(= 알림 취소, R19). 같은 회차·같은 보호자에게 한 번만.
+- S5n 많이 아파요: 아이·어르신 척도에서 '많이' 이상(세기 3 이상)을 고르면 바로.
+문구에는 약 이름·아픈 곳 이름을 넣지 않는다(R22). 사람 이름은 넣는다(B5 2.2 '보호자에게는 이름을 앞에').
+"""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from . import crypto, plan, push, rows
+from .access import bypass
+from .models import Device
+from .schema import TABLES
+
+SLOT = {"morning": "아침", "lunch": "점심", "dinner": "저녁", "bedtime": "자기 전"}
+WORD = {
+    "c_much": "많이",
+    "c_very": "아주 많이",
+    "e_quite": "꽤",
+    "e_much": "많이",
+    "a3": "보통",
+    "a4": "심해요",
+    "a5": "아주 심해요",
+}
+LOOKBACK = timedelta(hours=6)  # 오래된 회차는 거슬러 알리지 않는다
+
+
+def _name(db: Session, person_id: str) -> str:
+    p = TABLES["person"]
+    row = db.execute(sa.select(p).where(p.c.id == person_id)).first()
+    return rows.open_row(db, "person", row)["display_name"] if row else ""
+
+
+def _room(db: Session, person_id: str) -> str | None:
+    r = TABLES["chat_room"]
+    v = db.execute(sa.select(r.c.id).where(r.c.person_id == person_id, r.c.kind == "yeonami")).scalar()
+    return str(v) if v else None
+
+
+def _already(db: Session, key: str) -> bool:
+    cm = TABLES["chat_message"]
+    return db.execute(sa.select(cm.c.id).where(cm.c.subject_key == key)).first() is not None
+
+
+def _post(db: Session, person_id: str, key: str, body: str, actor_device: str) -> bool:
+    room = _room(db, person_id)
+    if not room or _already(db, key):
+        return False
+    rows.insert(
+        db,
+        "chat_message",
+        {
+            "id": str(uuid.uuid4()),
+            "person_id": person_id,
+            "room_id": room,
+            "sender_kind": "system",
+            "kind": "news",
+            "subject_key": key,
+            "body": body,
+            "quiet": False,
+        },
+        actor_person=person_id,
+        actor_device=actor_device,
+    )
+    return True
+
+
+def receivers(db: Session, person_id: str, kind: str) -> list[tuple[str, int | None]]:
+    ap = TABLES["alert_pref"]
+    return [
+        (str(r.receiver_id), r.delay_min)
+        for r in db.execute(
+            sa.select(ap).where(
+                ap.c.person_id == person_id, ap.c.kind == kind, ap.c.enabled.is_(True), ap.c.deleted_at.is_(None)
+            )
+        )
+    ]
+
+
+def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
+    """S7. 알림을 받을 보호자 id들을 돌려준다(푸시용)."""
+    ap, p, occ = TABLES["alert_pref"], TABLES["person"], TABLES["dose_occurrence"]
+    people = {
+        str(r.person_id)
+        for r in db.execute(sa.select(ap.c.person_id).where(ap.c.kind == "no_record", ap.c.enabled.is_(True)))
+    }
+    notify: set[str] = set()
+    for pid in people:
+        tz = ZoneInfo(db.execute(sa.select(p.c.time_zone).where(p.c.id == pid)).scalar() or "Asia/Seoul")
+        local = now.astimezone(tz)
+        recv = receivers(db, pid, "no_record")
+        for day in {local.date(), (local - LOOKBACK).date()}:
+            for d in plan.plan(db, pid, day, tz):
+                st = db.execute(sa.select(occ.c.status, occ.c.moved_at).where(occ.c.id == d.id)).first()
+                if st and st.status in ("taken", "not_taken", "no_record"):
+                    continue
+                due = rows._aware(st.moved_at) if st and st.status == "postponed" and st.moved_at else d.at
+                if due < now - LOOKBACK:
+                    continue
+                for guardian, delay in recv:
+                    if delay is None or now < due + timedelta(minutes=delay):
+                        continue
+                    body = f"{_name(db, pid)} · {SLOT.get(d.slot or '', '')} 약 기록이 아직 없어요".replace("  ", " ")
+                    if _post(db, pid, f"alert:no_record:{d.id}:{guardian}", body, system_device):
+                        notify.add(guardian)
+    return notify
+
+
+def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[str]:
+    """S5n. 말로 고르는 척도(아이·어르신)에서 '많이' 이상이면 바로. 아픈 곳 이름은 넣지 않는다."""
+    word = record.get("severity_word") or ""
+    if not (word.startswith(("c_", "e_")) and int(record.get("severity") or 0) >= 3):
+        return set()
+    notify = set()
+    for guardian, _ in receivers(db, person_id, "risk_card"):
+        body = f"{_name(db, person_id)}가 '{WORD.get(word, '')} 아파요'를 눌렀어요"
+        if _post(db, person_id, f"alert:risk:{record['id']}:{guardian}", body, actor_device):
+            notify.add(guardian)
+    return notify
+
+
+def ping(db: Session, guardians: set[str]) -> int:
+    """받을 보호자 폰들에 '소식 있음' 신호. 설정이 없으면 0"""
+    send = push.sender()
+    if not send or not guardians:
+        return 0
+    sent = 0
+    for dev in db.query(Device).filter(
+        Device.person_id.in_(guardians), Device.push_token.is_not(None), Device.revoked_at.is_(None)
+    ):
+        try:
+            keys = crypto.keys_for(db, str(dev.person_id), create=False)
+            token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
+        except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
+            continue
+        sent += 1 if send(token) else 0
+    return sent
+
+
+def tick(db: Session, now: datetime | None = None) -> dict:
+    """서버 자신의 일이라 RLS를 건너뛴다. 커밋하면 연결이 풀로 돌아가 설정이 지워지므로 한 트랜잭션 안에서 끝낸다"""
+    now = now or datetime.now(UTC)
+    with bypass(db):
+        dev = system_device(db)
+        notify = no_record(db, now, dev)
+        pushed = ping(db, notify)
+    db.commit()
+    return {"no_record": len(notify), "pushed": pushed}
+
+
+def system_device(db: Session) -> str:
+    """서버가 쓴 줄의 updated_device. 고정 UUID의 '서버' 기기 한 줄"""
+    sid = "00000000-0000-4000-8000-000000000001"
+    if db.get(Device, sid) is None:
+        db.add(Device(id=sid, token_hash="server-" + "0" * 57, app_version="server"))
+        db.flush()
+    return sid

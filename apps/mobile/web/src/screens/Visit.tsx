@@ -1,0 +1,266 @@
+import { useState } from 'react'
+import { useApp, useRows } from '../app/context'
+import { addDays, monthDay } from '../app/time'
+import type { Row } from '../bridge/core'
+import { newId, todayIso } from '../data/store'
+import { sheetText, summarize } from '../data/visitSheet'
+import { Screen } from '../ui/kit'
+
+const DAY = ['일', '월', '화', '수', '목', '금', '토']
+
+/** '12월 11일 (금) 10:30' */
+export function visitWhen(iso: string): string {
+  const d = new Date(iso)
+  const md = `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAY[d.getDay()]})`
+  return `${md} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+const localDate = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function useVisits() {
+  const app = useApp()
+  const all = useRows('visit', { person_id: app.person }, 'starts_at').filter((v) => !v.deleted_at)
+  const now = Date.now()
+  const next = all.find((v) => new Date(String(v.starts_at)).getTime() >= now - 3 * 3600_000)
+  const past = all.filter((v) => new Date(String(v.starts_at)).getTime() < now - 3 * 3600_000).reverse()
+  return { all, next, past }
+}
+
+/** X2 진료 */
+export function VisitHome(props: {
+  onBack: () => void
+  edit: (visitId: string | null, memo?: boolean) => void
+  sheet: (visitId: string | null) => void
+}) {
+  const { next, past } = useVisits()
+  return (
+    <Screen title="진료" onBack={props.onBack}>
+      {next ? (
+        <div className="card">
+          <p className="sub">다음 진료</p>
+          <strong style={{ fontSize: '1.4em' }}>{visitWhen(String(next.starts_at))}</strong>
+          {next.hospital ? <p className="sub">{String(next.hospital)}</p> : null}
+          <div className="row" style={{ gap: 8, marginTop: 12 }}>
+            <button className="btn primary grow" onClick={() => props.sheet(String(next.id))}>
+              보여 줄 한 장
+            </button>
+            <button className="btn" onClick={() => props.edit(String(next.id))}>
+              일정 고치기
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="card">
+          <p>다음 진료가 아직 없어요</p>
+          <button className="btn primary" onClick={() => props.sheet(null)}>
+            보여 줄 한 장 지금 보기
+          </button>
+        </div>
+      )}
+      {past[0] && (
+        <>
+          <button className="choice" onClick={() => props.sheet(String(past[0].id))}>
+            지난 한 장<small>{monthDay(localDate(String(past[0].starts_at)))} 진료 때</small>
+          </button>
+          <button className="choice" onClick={() => props.edit(String(past[0].id), true)}>
+            진료 뒤 메모
+            <small>{past[0].memo ? String(past[0].memo).slice(0, 24) : '의사가 말한 것 적기'}</small>
+          </button>
+        </>
+      )}
+      <button className="choice" onClick={() => props.edit(null)}>
+        + 진료 일정 더하기
+      </button>
+    </Screen>
+  )
+}
+
+/** X8 진료 일정(날짜·시각·병원·진료 뒤 메모). 알림은 일주일 전 카드(시나리오) */
+export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDone: () => void }) {
+  const app = useApp()
+  const rows = useRows('visit', props.visitId ? { id: props.visitId } : null)
+  const v: Row | undefined = rows[0]
+  const [date, setDate] = useState<string | null>(null)
+  const [time, setTime] = useState<string | null>(null)
+  const [hospital, setHospital] = useState<string | null>(null)
+  const [memo, setMemo] = useState<string | null>(null)
+  if (props.visitId && !v)
+    return (
+      <Screen title="진료 일정" onBack={props.onDone}>
+        {null}
+      </Screen>
+    )
+  const d0 = v ? localDate(String(v.starts_at)) : addDays(todayIso(), 7)
+  const t0 = v ? new Date(String(v.starts_at)).toTimeString().slice(0, 5) : '10:00'
+  const dd = date ?? d0
+  const tt = time ?? t0
+
+  async function save() {
+    await app.store.write('visit', {
+      ...(v ? { id: v.id, version: v.version } : { id: newId(), person_id: app.person }),
+      starts_at: new Date(`${dd}T${tt}:00`).toISOString(),
+      hospital: (hospital ?? String(v?.hospital ?? '')).trim() || null,
+      memo: (memo ?? String(v?.memo ?? '')).trim() || null,
+    })
+    app.bump()
+    props.onDone()
+  }
+  async function remove() {
+    await app.store.write('visit', { id: v!.id, version: v!.version }, { delete: true })
+    app.bump()
+    props.onDone()
+  }
+  return (
+    <Screen title="진료 일정" onBack={props.onDone}>
+      <label className="sub">날짜</label>
+      <input className="field" type="date" value={dd} onChange={(e) => setDate(e.target.value)} />
+      <label className="sub">시각</label>
+      <input className="field" type="time" value={tt} onChange={(e) => setTime(e.target.value)} />
+      <label className="sub">병원</label>
+      <input
+        className="field"
+        maxLength={40}
+        value={hospital ?? String(v?.hospital ?? '')}
+        onChange={(e) => setHospital(e.target.value)}
+      />
+      <p className="sub">일주일 전에 여남이가 알려 드려요</p>
+      {(props.memo || v) && (
+        <>
+          <label className="sub">진료 뒤 메모</label>
+          <textarea
+            className="field"
+            rows={4}
+            maxLength={500}
+            placeholder="의사가 말한 것"
+            autoFocus={props.memo}
+            value={memo ?? String(v?.memo ?? '')}
+            onChange={(e) => setMemo(e.target.value)}
+          />
+        </>
+      )}
+      <div className="row" style={{ gap: 8, marginTop: 16 }}>
+        {v && (
+          <button className="btn" onClick={remove}>
+            지우기
+          </button>
+        )}
+        <button className="btn primary grow" onClick={save}>
+          저장
+        </button>
+      </div>
+    </Screen>
+  )
+}
+
+/** X9 보여 줄 한 장: 지난 진료 다음 날 ~ 이번 진료(또는 오늘). 아픈 곳 먼저 · 약 · 적은 이 */
+export function VisitSheet(props: { visitId: string | null; onBack: () => void }) {
+  const app = useApp()
+  const person = app.person!
+  const { all } = useVisits()
+  const visit = all.find((v) => v.id === props.visitId)
+  const before = all.filter((v) => !visit || String(v.starts_at) < String(visit.starts_at))
+  const prev = visit ? before[before.length - 1] : all.filter((v) => new Date(String(v.starts_at)) < new Date()).pop()
+  const to = visit
+    ? localDate(String(visit.starts_at)) < todayIso()
+      ? localDate(String(visit.starts_at))
+      : todayIso()
+    : todayIso()
+  const from = prev ? addDays(localDate(String(prev.starts_at)), 1) : addDays(to, -29)
+  const records = useRows('symptom_record', { person_id: person })
+  const noSymptom = useRows('no_symptom_day', { person_id: person })
+  const occurrences = useRows('dose_occurrence', { person_id: person })
+  const bundles = useRows('med_bundle', { person_id: person })
+  const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
+  const [full, setFull] = useState(false)
+  const [helpful, setHelpful] = useState<boolean | null>(null)
+  const s = summarize({ records, noSymptom, occurrences, bundles, person }, from, to)
+  const answered = helpful ?? (saved?.helpful as boolean | null | undefined) ?? null
+
+  async function rate(yes: boolean) {
+    setHelpful(yes)
+    await app.store.write('visit_sheet', {
+      ...(saved
+        ? { id: saved.id, version: saved.version }
+        : { id: newId(), person_id: person, visit_id: props.visitId, place_ids: '[]' }),
+      from_date: from,
+      to_date: to,
+      helpful: yes,
+    })
+    app.bump()
+  }
+  async function share() {
+    const text = sheetText(s, monthDay)
+    if (navigator.share) await navigator.share({ text }).catch(() => undefined)
+    else await navigator.clipboard?.writeText(text)
+  }
+
+  const body = (
+    <div className={full ? 'sheet-full' : ''} style={full ? { fontSize: '1.25em' } : undefined}>
+      <p className="sub">
+        {monthDay(from)} ~ {monthDay(to)}
+      </p>
+      <h3>아픈 곳</h3>
+      {s.places.length === 0 && <p className="sub">기록이 없어요</p>}
+      {s.places.map((p) => (
+        <div key={p.placeId} className="row card">
+          <strong className="grow">{p.name}</strong>
+          <span>
+            {p.days}일 · {p.times}번 · 가장 셀 때 {p.top}/5
+          </span>
+        </div>
+      ))}
+      {s.noSymptomDays > 0 && <p className="sub">아픈 곳 없었던 날 {s.noSymptomDays}일</p>}
+      <h3>약</h3>
+      {s.meds.length === 0 && <p className="sub">기록이 없어요</p>}
+      {s.meds.map((m) => (
+        <div key={m.bundleId} className="row card">
+          <strong className="grow">{m.name}</strong>
+          <span>
+            먹음 {m.taken} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
+          </span>
+        </div>
+      ))}
+      <p className="sub">
+        적은 이: 직접 {s.writers.self} · 보호자 {s.writers.guardian}
+      </p>
+    </div>
+  )
+
+  if (full)
+    return (
+      <Screen title="보여 줄 한 장" onBack={() => setFull(false)}>
+        {body}
+      </Screen>
+    )
+  return (
+    <Screen title="보여 줄 한 장" onBack={props.onBack}>
+      {body}
+      <div className="row" style={{ gap: 8, marginTop: 12 }}>
+        <button className="btn grow" onClick={() => setFull(true)}>
+          전체 화면으로
+        </button>
+        <button className="btn grow" onClick={share}>
+          PDF · 공유
+        </button>
+      </div>
+      <div className="card" style={{ marginTop: 12 }}>
+        {answered === null ? (
+          <div className="row" style={{ gap: 8 }}>
+            <span className="grow">진료 때 도움 됐나요?</span>
+            <button className="btn small" onClick={() => rate(true)}>
+              네
+            </button>
+            <button className="btn small" onClick={() => rate(false)}>
+              아니요
+            </button>
+          </div>
+        ) : (
+          <span className="sub">알려 주셔서 고마워요</span>
+        )}
+      </div>
+    </Screen>
+  )
+}

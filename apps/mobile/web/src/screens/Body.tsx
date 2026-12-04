@@ -299,7 +299,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
             <button
               className="btn small grow"
               onClick={async () => {
-                await app.store.answer(d.id, 'not_taken')
+                await app.store.answer(d.id, 'not_taken', { personId: who.person })
                 app.bump()
               }}
             >
@@ -311,7 +311,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
               dose={d}
               onClose={() => setTimeFor(null)}
               onPick={async (iso) => {
-                await app.store.answer(d.id, 'taken', { takenAt: iso })
+                await app.store.answer(d.id, 'taken', { takenAt: iso, personId: who.person })
                 setTimeFor(null)
                 app.bump()
               }}
