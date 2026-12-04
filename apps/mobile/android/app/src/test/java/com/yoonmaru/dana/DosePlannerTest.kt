@@ -48,6 +48,7 @@ class DosePlannerTest {
 
     @Test
     fun titleHasNoMedicineName() {
-        assertEquals("아침 약 먹을 시간이에요", DosePlanner.title("morning"))
+        assertEquals("여남이: 아침 약 시간이에요", DosePlanner.title("morning"))
+        assertEquals("저녁 약 먹었어요?", DosePlanner.title("dinner", child = true))
     }
 }

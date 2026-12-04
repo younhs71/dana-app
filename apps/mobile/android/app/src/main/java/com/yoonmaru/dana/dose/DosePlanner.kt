@@ -72,12 +72,15 @@ object DosePlanner {
         return b.weekdays and bit != 0 && !at.isBefore(b.start) && at.isBefore(b.end)
     }
 
-    /** 알림 제목. 약 이름은 넣지 않는다(R22) */
-    fun title(slot: String?): String = when (slot) {
-        "morning" -> "아침 약 먹을 시간이에요"
-        "lunch" -> "점심 약 먹을 시간이에요"
-        "dinner" -> "저녁 약 먹을 시간이에요"
-        "bedtime" -> "자기 전 약 먹을 시간이에요"
-        else -> "약 먹을 시간이에요"
+    /** 알림 제목(B5 N1·K2). 때만 쓰고 약 이름은 넣지 않는다(R22). 아이 폰은 묻는 말 */
+    fun title(slot: String?, child: Boolean = false): String {
+        val time = when (slot) {
+            "morning" -> "아침 약"
+            "lunch" -> "점심 약"
+            "dinner" -> "저녁 약"
+            "bedtime" -> "자기 전 약"
+            else -> "약"
+        }
+        return if (child) "$time 먹었어요?" else "여남이: $time 시간이에요"
     }
 }
