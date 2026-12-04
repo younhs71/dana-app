@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Row } from '../bridge/core'
+import type { Invites } from '../data/invites'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
 
@@ -7,6 +8,7 @@ import type { Store } from '../data/store'
 export interface App {
   store: Store
   people: People
+  invites: Invites
   me: string | null
   setMe: (id: string) => void
   person: string | null // 지금 보는 사람(보호자는 바꿀 수 있음)
@@ -18,7 +20,13 @@ export interface App {
 
 const Ctx = createContext<App | null>(null)
 
-export function AppProvider(props: { store: Store; people: People; me: string | null; children: ReactNode }) {
+export function AppProvider(props: {
+  store: Store
+  people: People
+  invites: Invites
+  me: string | null
+  children: ReactNode
+}) {
   const [me, setMe] = useState(props.me)
   const [person, setPerson] = useState<string | null>(props.me)
   const [persons, setPersons] = useState<Row[]>([])
@@ -30,6 +38,7 @@ export function AppProvider(props: { store: Store; people: People; me: string | 
   const value: App = {
     store: props.store,
     people: props.people,
+    invites: props.invites,
     me,
     setMe: (id) => {
       setMe(id)

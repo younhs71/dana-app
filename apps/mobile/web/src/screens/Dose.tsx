@@ -42,7 +42,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   const now = (props.now ?? (() => new Date()))()
 
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
-    await app.store.answer(dose.id, a, opts)
+    await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined })
     setSheet(null)
     app.bump()
   }

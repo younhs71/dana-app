@@ -1,12 +1,15 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useMemo, useState } from 'react'
 import { defaultApi } from './api/client'
-import { AppProvider } from './app/context'
+import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
+import { offlineInvites, serverInvites } from './data/invites'
 import { memoryPeople, serverPeople } from './data/people'
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { AddMed } from './screens/AddMed'
 import { DayRecords, ImportantTimer, NightClose, PlaceList, SymptomRecord } from './screens/Body'
+import { FamilyInvite } from './screens/Family'
+import { FamilyRoom, KidShell } from './screens/Kid'
 import { LifeTime } from './screens/LifeTime'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
@@ -18,11 +21,19 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? 'https://dana-api.yoonmaru.com
 
 type Route =
   | { tab: Tab }
-  | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' }
+  | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' }
   | { name: 'timer'; record: string }
 
 /** 화면 이동: 하단 탭 + 그 위에 쌓이는 화면 하나. 뒤로 = 탭으로 */
 export function Shell(props: { firstTime: boolean }) {
+  const app = useApp()
+  const mine = app.persons.find((p) => p.id === app.me)
+  // 아이 폰: 이 폰의 사람이 아이(아이 폰)면 아이 화면만(탭·설정 없음)
+  if (mine && mine.relation === 'child' && mine.phone_kind === 'child') return <KidShell />
+  return <AdultShell firstTime={props.firstTime} />
+}
+
+function AdultShell(props: { firstTime: boolean }) {
   const [route, setRoute] = useState<Route>({ tab: 'C7' })
   const [first, setFirst] = useState(props.firstTime)
   const tab = (t: Tab) => setRoute({ tab: t })
@@ -52,12 +63,22 @@ export function Shell(props: { firstTime: boolean }) {
         return <NightClose onBack={() => setRoute({ name: 'room' })} onDone={() => setRoute({ name: 'room' })} />
       case 'records':
         return <DayRecords onBack={() => setRoute({ tab: 'H1' })} />
+      case 'invite':
+        return <FamilyInvite onBack={() => setRoute({ tab: 'X1' })} />
+      case 'family':
+        return <FamilyRoom onBack={back} />
     }
   }
   switch (route.tab) {
     case 'C7':
       return (
-        <ChatList tab={tab} open={() => setRoute({ name: 'room' })} firstTime={first} onSeen={() => setFirst(false)} />
+        <ChatList
+          tab={tab}
+          open={() => setRoute({ name: 'room' })}
+          family={() => setRoute({ name: 'family' })}
+          firstTime={first}
+          onSeen={() => setFirst(false)}
+        />
       )
     case 'H1':
       return (
@@ -72,6 +93,7 @@ export function Shell(props: { firstTime: boolean }) {
           lifeTime={() => setRoute({ name: 'life' })}
           places={() => setRoute({ name: 'places' })}
           records={() => setRoute({ name: 'records' })}
+          invite={() => setRoute({ name: 'invite' })}
         />
       )
   }
@@ -87,10 +109,12 @@ function Root() {
   const [ready, setReady] = useState<{ me: string | null } | null>(null)
   const memMe = useMemo(() => ({ id: null as string | null }), [])
   const store: Store = useMemo(() => (native ? nativeStore : memoryStore('local')), [native])
+  const api = useMemo(() => defaultApi(API_BASE, WEB_VERSION), [])
   const people = useMemo(
-    () => (native ? serverPeople(defaultApi(API_BASE, WEB_VERSION), store) : memoryPeople(store, memMe)),
-    [native, store, memMe],
+    () => (native ? serverPeople(api, store) : memoryPeople(store, memMe)),
+    [native, api, store, memMe],
   )
+  const invites = useMemo(() => (native ? serverInvites(api) : offlineInvites), [native, api])
   useEffect(() => {
     if (native) DanaCore.webReady().catch(() => undefined)
     // 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록(첫 화면), 없으면 첫 실행
@@ -105,7 +129,7 @@ function Root() {
   const [onboarded, setOnboarded] = useState(false)
   if (!ready) return null
   return (
-    <AppProvider store={store} people={people} me={ready.me}>
+    <AppProvider store={store} people={people} invites={invites} me={ready.me}>
       {ready.me || onboarded ? <Shell firstTime={onboarded} /> : <Onboarding onDone={() => setOnboarded(true)} />}
     </AppProvider>
   )

@@ -13,7 +13,7 @@ export interface Store {
   answer(
     occurrenceId: string,
     answer: 'taken' | 'not_taken' | 'later',
-    opts?: { takenAt?: string; minutes?: number },
+    opts?: { takenAt?: string; minutes?: number; personId?: string },
   ): Promise<void>
   sync(): Promise<boolean>
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
@@ -111,20 +111,21 @@ export function memoryStore(
     async answer(
       occurrenceId: string,
       answer: 'taken' | 'not_taken' | 'later',
-      opts?: { takenAt?: string; minutes?: number },
+      opts?: { takenAt?: string; minutes?: number; personId?: string },
     ) {
-      const all = await store.doses()
+      const who = opts?.personId ?? me
+      const all = await store.doses(undefined, who)
       const d = all.find((x) => x.id === occurrenceId)
       if (!d) return
       const base = {
         id: d.id,
-        person_id: me,
+        person_id: who,
         schedule_id: d.scheduleId,
         bundle_id: d.bundleId,
         local_date: d.plannedAt.slice(0, 10),
         planned_at: d.plannedAt,
         entered_by: me,
-        entered_via: 'self',
+        entered_via: who === me ? 'self' : 'guardian',
       }
       if (answer === 'taken')
         await store.write('dose_occurrence', {

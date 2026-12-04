@@ -44,6 +44,8 @@ export interface DanaCorePlugin {
     answer: 'taken' | 'not_taken' | 'later'
     takenAt?: string
     minutes?: number
+    /** 이 폰의 사람이 아니면 보호자가 대신 적기(entered_via=guardian) */
+    personId?: string
   }): Promise<{ ok: boolean }>
   /** 알림·정확한 알람 권한 상태 */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>

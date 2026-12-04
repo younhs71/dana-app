@@ -127,14 +127,16 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun doseAnswer(call: PluginCall) = background(call) {
         val occ = call.getString("occurrenceId") ?: error("occurrenceId")
+        val person = call.getString("personId")
         when (call.getString("answer")) {
             "taken" -> DoseActions.taken(
                 context,
                 occ,
-                call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis()
+                call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis(),
+                person
             )
-            "not_taken" -> DoseActions.notTaken(context, occ)
-            "later" -> DoseActions.postpone(context, occ, (call.getInt("minutes", 10) ?: 10).toLong())
+            "not_taken" -> DoseActions.notTaken(context, occ, person)
+            "later" -> DoseActions.postpone(context, occ, (call.getInt("minutes", 10) ?: 10).toLong(), person)
             else -> error("answer")
         }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }

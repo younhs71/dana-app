@@ -2,19 +2,20 @@ import { useState } from 'react'
 import { useApp } from '../app/context'
 import { NeedNetwork, type PersonInput } from '../data/people'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { InviteAccept } from './Family'
 
 /**
  * 첫 실행(B5 묶음 2): O00 → O03 → (보호자: OGN) → OP1 → OP2 → (14세 미만: OP4) → OP5a → (보호자: 내 호칭) → 끝
  * 약 등록(OM*)·알림 허락(O08·O09)·초대(OP11·OF1)는 끝난 뒤 대화방 안내(C11)에서 이어 한다.
  */
-type Step = 'O00' | 'O03' | 'OGN' | 'OP1' | 'OP2' | 'OP4' | 'OP5a' | 'ME'
+type Step = 'O00' | 'O03' | 'OGN' | 'OP1' | 'OP2' | 'OP4' | 'OP5a' | 'ME' | 'OG2'
 
 const THIS_YEAR = new Date().getFullYear()
 
 export function Onboarding(props: { onDone: () => void }) {
   const app = useApp()
   const [step, setStep] = useState<Step>('O00')
-  const [role, setRole] = useState<'patient' | 'guardian'>('patient')
+  const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>('patient')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
   const [year, setYear] = useState(THIS_YEAR - 30)
@@ -81,7 +82,10 @@ export function Onboarding(props: { onDone: () => void }) {
       )
     case 'O03':
       return (
-        <Screen title="시작하기" footer={<Next onClick={() => setStep(role === 'patient' ? 'OP1' : 'OGN')} />}>
+        <Screen
+          title="시작하기"
+          footer={<Next onClick={() => setStep(role === 'patient' ? 'OP1' : role === 'guardian' ? 'OGN' : 'OG2')} />}
+        >
           <Question q="누구로 시작할까요?" why="고른 쪽에 맞춰 다음 질문이 달라져요. 나중에 바꿀 수 있어요." />
           <Choice
             on={role === 'patient'}
@@ -95,8 +99,16 @@ export function Onboarding(props: { onDone: () => void }) {
             sub="가족의 기록을 같이 보고 챙겨요"
             onClick={() => setRole('guardian')}
           />
+          <Choice
+            on={role === 'invited'}
+            title="초대를 받았어요"
+            sub="가족 폰에 보이는 6자리 코드로 이어요"
+            onClick={() => setRole('invited')}
+          />
         </Screen>
       )
+    case 'OG2':
+      return <InviteAccept needName onBack={() => setStep('O03')} onDone={() => props.onDone()} />
     case 'OGN':
       return (
         <Screen
