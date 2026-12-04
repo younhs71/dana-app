@@ -6,8 +6,9 @@ import { DanaCore } from './bridge/core'
 import { memoryPeople, serverPeople } from './data/people'
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { AddMed } from './screens/AddMed'
+import { DayRecords, ImportantTimer, NightClose, PlaceList, SymptomRecord } from './screens/Body'
 import { LifeTime } from './screens/LifeTime'
-import { ChatList, ChatRoom, Home, More, MyMeds } from './screens/Main'
+import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
 import type { Tab } from './ui/kit'
 import './ui/theme.css'
@@ -15,7 +16,10 @@ import './ui/theme.css'
 const WEB_VERSION = Number(import.meta.env.VITE_WEB_VERSION ?? 0)
 const API_BASE = import.meta.env.VITE_API_BASE ?? 'https://dana-api.yoonmaru.com'
 
-type Route = { tab: Tab } | { name: 'room' } | { name: 'add' } | { name: 'life' }
+type Route =
+  | { tab: Tab }
+  | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' }
+  | { name: 'timer'; record: string }
 
 /** 화면 이동: 하단 탭 + 그 위에 쌓이는 화면 하나. 뒤로 = 탭으로 */
 export function Shell(props: { firstTime: boolean }) {
@@ -23,11 +27,32 @@ export function Shell(props: { firstTime: boolean }) {
   const [first, setFirst] = useState(props.firstTime)
   const tab = (t: Tab) => setRoute({ tab: t })
   const back = () => setRoute({ tab: 'C7' })
+  const go = (to: ScenarioGo) => setRoute(to === 'alarm' ? { tab: 'X1' } : { name: to })
   if ('name' in route) {
-    if (route.name === 'room') return <ChatRoom onBack={back} addMed={() => setRoute({ name: 'add' })} />
-    if (route.name === 'add')
-      return <AddMed onClose={() => setRoute({ tab: 'H1' })} onDone={() => setRoute({ tab: 'M6' })} />
-    return <LifeTime onBack={() => setRoute({ tab: 'X1' })} />
+    switch (route.name) {
+      case 'room':
+        return <ChatRoom onBack={back} addMed={() => setRoute({ name: 'add' })} go={go} />
+      case 'add':
+        return <AddMed onClose={() => setRoute({ tab: 'H1' })} onDone={() => setRoute({ tab: 'M6' })} />
+      case 'life':
+        return <LifeTime onBack={() => setRoute({ tab: 'X1' })} />
+      case 'symptom':
+        return (
+          <SymptomRecord
+            onBack={() => setRoute({ name: 'room' })}
+            onImportant={(record) => setRoute({ name: 'timer', record })}
+            editList={() => setRoute({ name: 'places' })}
+          />
+        )
+      case 'timer':
+        return <ImportantTimer recordId={route.record} onDone={() => setRoute({ name: 'room' })} />
+      case 'places':
+        return <PlaceList onBack={() => setRoute({ tab: 'X1' })} />
+      case 'night':
+        return <NightClose onBack={() => setRoute({ name: 'room' })} onDone={() => setRoute({ name: 'room' })} />
+      case 'records':
+        return <DayRecords onBack={() => setRoute({ tab: 'H1' })} />
+    }
   }
   switch (route.tab) {
     case 'C7':
@@ -35,11 +60,20 @@ export function Shell(props: { firstTime: boolean }) {
         <ChatList tab={tab} open={() => setRoute({ name: 'room' })} firstTime={first} onSeen={() => setFirst(false)} />
       )
     case 'H1':
-      return <Home tab={tab} addMed={() => setRoute({ name: 'add' })} openRoom={() => setRoute({ name: 'room' })} />
+      return (
+        <Home tab={tab} addMed={() => setRoute({ name: 'add' })} openRoom={() => setRoute({ name: 'room' })} go={go} />
+      )
     case 'M6':
       return <MyMeds tab={tab} addMed={() => setRoute({ name: 'add' })} />
     case 'X1':
-      return <More tab={tab} lifeTime={() => setRoute({ name: 'life' })} />
+      return (
+        <More
+          tab={tab}
+          lifeTime={() => setRoute({ name: 'life' })}
+          places={() => setRoute({ name: 'places' })}
+          records={() => setRoute({ name: 'records' })}
+        />
+      )
   }
 }
 

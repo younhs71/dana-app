@@ -67,6 +67,24 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     ]
     for (const [slot, at] of life) await store.write('life_time', { id: newId(), person_id: id, slot, at_time: at })
     for (const kind of ['yeonami', 'family']) await store.write('chat_room', { id: newId(), person_id: id, kind })
+    const places: [string, number | null][] = [
+      ['머리', 30],
+      ['배', 30],
+      ['어지러움', 10],
+      ['목', 30],
+      ['피곤함', null],
+      ['열', null],
+    ]
+    for (const [i, [name, min]] of places.entries())
+      await store.write('symptom_place', {
+        id: newId(),
+        person_id: id,
+        name,
+        sort_order: i,
+        visible: true,
+        important: false,
+        default_duration_min: min,
+      })
     return id
   }
   return {

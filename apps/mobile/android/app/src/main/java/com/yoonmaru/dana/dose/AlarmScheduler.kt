@@ -18,6 +18,9 @@ object AlarmScheduler {
     const val EXTRA_OCCURRENCE = "occurrence"
     private const val DAYS = 2L
 
+    const val EXTRA_KIND = "kind"
+    const val NIGHT = "night_close"
+
     @Synchronized
     fun reschedule(context: Context) {
         val d = DanaDb.get(context)
@@ -27,6 +30,7 @@ object AlarmScheduler {
         clearAll(context, d, am)
         val now = System.currentTimeMillis()
         val today = LocalDate.now(repo.zone(me))
+        scheduleNight(context, d, am, repo.zone(me))
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
@@ -48,6 +52,29 @@ object AlarmScheduler {
                     }
                 )
             }
+        }
+    }
+
+    /** 밤 정리(S8a): 폰 설정 시각(기본 22:00). 울릴 때 다 적은 날이면 조용히 지나간다 */
+    private fun scheduleNight(context: Context, d: DanaDb, am: AlarmManager, zone: java.time.ZoneId) {
+        val (on, at) = d.db.query("SELECT night_close_on, night_close_at FROM device_setting LIMIT 1").use {
+            if (it.moveToFirst()) (it.getLong(0) != 0L) to (it.getString(1) ?: "22:00") else true to "22:00"
+        }
+        if (!on) return
+        val time = java.time.LocalTime.parse(at)
+        var day = LocalDate.now(zone)
+        if (!java.time.LocalTime.now(zone).isBefore(time)) day = day.plusDays(1)
+        val fire = day.atTime(time).atZone(zone).toInstant().toEpochMilli()
+        val pi = PendingIntent.getBroadcast(
+            context,
+            NIGHT_CODE,
+            Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_KIND, NIGHT),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
         }
     }
 
@@ -84,6 +111,7 @@ object AlarmScheduler {
     }
 
     private val FINAL = setOf("taken", "not_taken", "no_record")
+    private const val NIGHT_CODE = 7_002
 
     /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
     private const val LATE_WINDOW = 30 * 60 * 1000L

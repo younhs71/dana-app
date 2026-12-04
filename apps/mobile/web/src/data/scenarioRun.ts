@@ -1,0 +1,84 @@
+import { fill, pick, type Facts, type ScenarioDef } from './scenarios'
+import { newId, todayIso, type Store } from './store'
+
+/** 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로 */
+export async function runScenarios(store: Store, person: string, extra: Partial<Facts> = {}): Promise<number> {
+  const now = extra.now ?? new Date()
+  const today = todayIso(now)
+  const defs = (await store.select('scenario_def')) as unknown as ScenarioDef[]
+  if (defs.length === 0) return 0
+  const rooms = await store.select('chat_room', { person_id: person, kind: 'yeonami' })
+  const room = rooms[0]?.id
+  if (!room) return 0
+  const states = await store.select('scenario_state', { person_id: person })
+  const offStates = new Set(states.filter((s) => s.enabled === false).map((s) => String(s.scenario_code)))
+  const msgs = await store.select('chat_message', { person_id: person })
+  const sentToday = msgs.filter((m) => m.scenario_code && String(m.created_at ?? '').slice(0, 10) === today).length
+  const changes = await store.select('med_change', { person_id: person, kind: 'start' })
+  const occ = await store.select('dose_occurrence', { person_id: person, local_date: today, status: 'taken' })
+  const prn = await store.select('prn_dose', { person_id: person })
+  const recs = await store.select('symptom_record', { person_id: person })
+  const allOcc = await store.select('dose_occurrence', { person_id: person })
+  const recentDays = [0, 1, 2].map((n) => todayIso(new Date(now.getTime() - n * 86_400_000)))
+  const placeDays: Record<string, string[]> = {}
+  for (const r of recs) {
+    const d = String(r.local_date)
+    if (recentDays.includes(d)) (placeDays[String(r.place_name)] ??= []).push(d)
+  }
+  const dates = [...recs.map((r) => String(r.local_date)), ...allOcc.map((o) => String(o.local_date))].sort()
+  const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
+  const facts: Facts = {
+    now,
+    newMedStarts: changes.map((c) => String(c.on_date)),
+    takenToday: occ.map((o) => String(o.taken_at)).filter(Boolean),
+    prnDoses: prn.map((p) => ({
+      id: p.id,
+      taken_at: String(p.taken_at),
+      answered: p.recheck_answer !== null && p.recheck_answer !== undefined,
+    })),
+    placeDays,
+    lastRecordDate: dates.at(-1) ?? null,
+    firstRecordDate: dates[0] ?? null,
+    justAddedBundle: null,
+    alarmOk: alarm.notifications && alarm.exactAlarm,
+    sentToday,
+    lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
+    ...extra,
+  }
+  const { send } = pick(
+    defs.filter((d) => !offStates.has(d.code)),
+    facts,
+  )
+  const byCode = new Map(defs.map((d) => [d.code, d]))
+  for (const c of send) {
+    const def = byCode.get(c.code)!
+    await store.write('chat_message', {
+      id: newId(),
+      person_id: person,
+      room_id: room,
+      sender_kind: 'yeonami',
+      kind: def.buttons.length ? 'question' : 'card',
+      scenario_code: c.code,
+      subject_key: c.subject ?? `scenario:${c.key}`,
+      body: fill(def.text, c.vars),
+      state: def.buttons.length ? 'open' : null,
+      quiet: false,
+      created_at: now.toISOString(),
+    })
+    const st = states.find((s) => s.scenario_code === c.code)
+    await store.write(
+      'scenario_state',
+      st
+        ? { id: st.id, last_key: c.key, last_sent_at: now.toISOString() }
+        : {
+            id: newId(),
+            person_id: person,
+            scenario_code: c.code,
+            enabled: true,
+            last_key: c.key,
+            last_sent_at: now.toISOString(),
+          },
+    )
+  }
+  return send.length
+}

@@ -1,0 +1,389 @@
+import { useEffect, useState } from 'react'
+import { nameOf, useApp, useRows } from '../app/context'
+import { addDays, hhmm, monthDay } from '../app/time'
+import type { Row } from '../bridge/core'
+import { newId, todayIso } from '../data/store'
+import { Chips, Screen } from '../ui/kit'
+import { slotName, TakenTimeSheet, useDoses } from './Dose'
+
+/** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
+export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
+  adult5: [
+    { value: 'a1', label: '1 아주 약해요', n: 1 },
+    { value: 'a2', label: '2 약해요', n: 2 },
+    { value: 'a3', label: '3 보통', n: 3 },
+    { value: 'a4', label: '4 심해요', n: 4 },
+    { value: 'a5', label: '5 아주 심해요', n: 5 },
+  ],
+  child3: [
+    { value: 'c_little', label: '조금', n: 1 },
+    { value: 'c_much', label: '많이', n: 3 },
+    { value: 'c_very', label: '아주 많이', n: 5 },
+  ],
+  elder3: [
+    { value: 'e_little', label: '조금', n: 1 },
+    { value: 'e_quite', label: '꽤', n: 3 },
+    { value: 'e_much', label: '많이', n: 5 },
+  ],
+}
+
+function useWho() {
+  const app = useApp()
+  const me = app.persons.find((p) => p.id === app.person)
+  return {
+    person: app.person!,
+    scale: String(me?.severity_scale ?? 'adult5'),
+    via: app.person === app.me ? 'self' : 'guardian',
+  }
+}
+
+function useNow(ms = 1000) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), ms)
+    return () => clearInterval(t)
+  }, [ms])
+  return now
+}
+
+const START = [
+  { value: 0, label: '지금' },
+  { value: 30, label: '30분 전' },
+  { value: 60, label: '1시간 전' },
+  { value: -1, label: '오늘 아침' },
+]
+
+/** S1 아픈 곳 기록: 곳 · 세기만 고르면 기록하기(3번 안). 중요 증상 곳이면 S3 */
+export function SymptomRecord(props: {
+  onBack: () => void
+  onImportant: (recordId: string) => void
+  editList: () => void
+}) {
+  const app = useApp()
+  const who = useWho()
+  const places = useRows('symptom_place', { person_id: who.person, visible: true }, 'sort_order')
+  const [place, setPlace] = useState<string | null>(null)
+  const [word, setWord] = useState<string | null>(null)
+  const [ago, setAgo] = useState(0)
+  const p = places.find((x) => x.id === place)
+  const words = WORDS[who.scale] ?? WORDS.adult5
+
+  async function save(important: boolean) {
+    const now = new Date()
+    const started = ago === -1 ? new Date(new Date().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
+    const w = words.find((x) => x.value === word)!
+    const id = newId()
+    await app.store.write('symptom_record', {
+      id,
+      person_id: who.person,
+      place_id: p!.id,
+      place_name: String(p!.name),
+      severity: w.n,
+      severity_word: w.value,
+      started_at: (started > now ? now : started).toISOString(),
+      timer_started_at: important ? now.toISOString() : null,
+      duration_min: important ? null : ((p!.default_duration_min as number | null) ?? null),
+      duration_unknown: false,
+      local_date: todayIso(now),
+      entered_by: app.me,
+      entered_via: who.via,
+      created_at: now.toISOString(),
+    })
+    app.bump()
+    if (important) props.onImportant(id)
+    else props.onBack()
+  }
+
+  return (
+    <Screen
+      title="어디가 아파요?"
+      onBack={props.onBack}
+      footer={
+        <button className="btn primary" disabled={!p || !word} onClick={() => save(false)}>
+          기록하기
+        </button>
+      }
+    >
+      <Chips
+        options={places.map((x) => ({ value: x.id, label: `${String(x.name)}${x.important ? ' ·중요' : ''}` }))}
+        value={place}
+        onChange={setPlace}
+      />
+      {Boolean(p?.important) && (
+        <button className="btn small" disabled={!word} onClick={() => save(true)}>
+          {String(p?.name)}는 중요 증상이에요 → 중요 증상으로 기록하기 ›
+        </button>
+      )}
+      <p className="sub">얼마나</p>
+      <Chips options={words.map((w) => ({ value: w.value, label: w.label }))} value={word} onChange={setWord} />
+      <p className="sub">언제부터</p>
+      <Chips options={START} value={ago} onChange={setAgo} />
+      <button className="btn small" onClick={props.editList}>
+        아픈 곳 목록 고치기
+      </button>
+    </Screen>
+  )
+}
+
+/** S3 중요 증상: 시작 시각을 저장하고 지금과 비교해 보여 줌(앱이 꺼져도 이어짐, R12) */
+export function ImportantTimer(props: { recordId: string; onDone: () => void }) {
+  const app = useApp()
+  const who = useWho()
+  const now = useNow()
+  const [rec, setRec] = useState<Row | null>(null)
+  useEffect(() => {
+    app.store.select('symptom_record', { id: props.recordId }).then((r) => setRec(r[0] ?? null))
+  }, [app.store, props.recordId])
+  const place = useRows('symptom_place', rec ? { id: rec.place_id } : null)[0]
+  const start = rec?.timer_started_at ? new Date(String(rec.timer_started_at)) : null
+  const sec = start ? Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000)) : 0
+  const mm = String(Math.floor(sec / 60)).padStart(2, '0')
+  const ss = String(sec % 60).padStart(2, '0')
+  async function end() {
+    await app.store.write('symptom_record', { id: props.recordId, duration_min: Math.max(1, Math.round(sec / 60)) })
+    app.bump()
+    props.onDone()
+  }
+  return (
+    <Screen title={`중요 증상 · ${String(rec?.place_name ?? '')}`}>
+      <p className="sub">시작한 지</p>
+      <p className="big-time" aria-live="off">
+        {mm}:{ss}
+      </p>
+      <p className="sub">시작 {start ? hhmm(start.toISOString()) : ''}</p>
+      <p className="sub">끝나면 걸린 시간이 기록에 남아요</p>
+      {place?.guide ? <div className="card">{String(place.guide)}</div> : null}
+      <a className="btn" href="tel:119" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+        119
+      </a>
+      <button className="btn primary" onClick={end}>
+        끝났어요
+      </button>
+    </Screen>
+  )
+}
+
+/** S9 아픈 곳 목록: 이름 · 중요 · 보이기 · 더하기. 기록이 있는 곳은 지우지 않고 숨김(R16) */
+export function PlaceList(props: { onBack: () => void }) {
+  const app = useApp()
+  const who = useWho()
+  const places = useRows('symptom_place', { person_id: who.person }, 'sort_order')
+  const [name, setName] = useState('')
+  const write = async (row: Partial<Row>) => {
+    await app.store.write('symptom_place', row)
+    app.bump()
+  }
+  return (
+    <Screen title="아픈 곳 목록" onBack={props.onBack}>
+      <p className="sub">의료진 안내에 따라 가족이 정해요</p>
+      {places.map((p) => (
+        <div key={p.id} className="card row">
+          <span className="grow">{String(p.name)}</span>
+          <button
+            className={p.important ? 'chip on' : 'chip'}
+            aria-pressed={Boolean(p.important)}
+            onClick={() => write({ id: p.id, important: !p.important })}
+          >
+            중요
+          </button>
+          <button
+            className={p.visible ? 'chip on' : 'chip'}
+            aria-pressed={Boolean(p.visible)}
+            onClick={() => write({ id: p.id, visible: !p.visible })}
+          >
+            보이기
+          </button>
+        </div>
+      ))}
+      <div className="row">
+        <input
+          className="field grow"
+          aria-label="새 아픈 곳"
+          value={name}
+          maxLength={20}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          className="btn small"
+          disabled={!name.trim()}
+          onClick={async () => {
+            await write({
+              id: newId(),
+              person_id: who.person,
+              name: name.trim(),
+              sort_order: places.length,
+              visible: true,
+              important: false,
+            })
+            setName('')
+          }}
+        >
+          + 더하기
+        </button>
+      </div>
+    </Screen>
+  )
+}
+
+/** S8 밤 정리: 기록 없는 약만 + 오늘 몸. 낮 기록은 그대로(R13) */
+export function NightClose(props: { onBack: () => void; onDone: () => void }) {
+  const app = useApp()
+  const who = useWho()
+  const doses = useDoses()
+  const open = doses.filter((d) => d.status !== 'taken' && d.status !== 'not_taken')
+  const today = todayIso()
+  const records = useRows('symptom_record', { person_id: who.person, local_date: today })
+  const places = useRows('symptom_place', { person_id: who.person, visible: true }, 'sort_order')
+  const noneDay = useRows('no_symptom_day', { person_id: who.person, local_date: today })
+  const [timeFor, setTimeFor] = useState<string | null>(null)
+  const [place, setPlace] = useState<string | null>(null)
+  const words = WORDS[who.scale] ?? WORDS.adult5
+  const yes = who.via === 'self' ? '먹었어요' : '먹였어요'
+
+  async function noPain() {
+    if (noneDay.length === 0)
+      await app.store.write('no_symptom_day', {
+        id: newId(),
+        person_id: who.person,
+        local_date: today,
+        entered_by: app.me,
+        entered_via: 'night_close',
+      })
+    app.bump()
+  }
+  async function pain(word: string) {
+    const p = places.find((x) => x.id === place)!
+    const w = words.find((x) => x.value === word)!
+    await app.store.write('symptom_record', {
+      id: newId(),
+      person_id: who.person,
+      place_id: p.id,
+      place_name: String(p.name),
+      severity: w.n,
+      severity_word: w.value,
+      started_at: new Date().toISOString(),
+      local_date: today,
+      duration_unknown: true,
+      entered_by: app.me,
+      entered_via: 'night_close',
+      created_at: new Date().toISOString(),
+    })
+    setPlace(null)
+    app.bump()
+  }
+
+  return (
+    <Screen
+      title={who.via === 'self' ? '오늘 정리' : `${nameOf(app.persons, who.person)} 오늘 정리`}
+      onBack={props.onBack}
+      footer={
+        <button className="btn primary" onClick={props.onDone}>
+          다 적었어요
+        </button>
+      }
+    >
+      <p className="sub">1분이면 끝나요 · 기록이 없는 것만 골라요</p>
+      <strong>오늘 약</strong>
+      {open.length === 0 && <p className="sub">오늘 약은 모두 적혀 있어요</p>}
+      {open.map((d) => (
+        <div key={d.id} className="card">
+          <div className="row">
+            <span className="grow">
+              {slotName(d)} · {hhmm(d.plannedAt)}
+            </span>
+            <span className="sub">기록이 아직 없어요</span>
+          </div>
+          <div className="row">
+            <button className="btn small grow" onClick={() => setTimeFor(d.id)}>
+              {yes}
+            </button>
+            <button
+              className="btn small grow"
+              onClick={async () => {
+                await app.store.answer(d.id, 'not_taken')
+                app.bump()
+              }}
+            >
+              안 먹었어요
+            </button>
+          </div>
+          {timeFor === d.id && (
+            <TakenTimeSheet
+              dose={d}
+              onClose={() => setTimeFor(null)}
+              onPick={async (iso) => {
+                await app.store.answer(d.id, 'taken', { takenAt: iso })
+                setTimeFor(null)
+                app.bump()
+              }}
+            />
+          )}
+        </div>
+      ))}
+      <strong>오늘 몸</strong>
+      {records.length > 0 && (
+        <p className="sub">
+          낮에 적은 것: {records.map((r) => `${hhmm(String(r.started_at))} ${String(r.place_name)}`).join(' · ')}{' '}
+          (그대로 두고 더 적어요)
+        </p>
+      )}
+      <button className={noneDay.length ? 'chip on' : 'chip'} onClick={noPain}>
+        아픈 곳 없었어요
+      </button>
+      <Chips options={places.map((p) => ({ value: p.id, label: String(p.name) }))} value={place} onChange={setPlace} />
+      {place && <Chips options={words.map((w) => ({ value: w.value, label: w.label }))} value={null} onChange={pain} />}
+    </Screen>
+  )
+}
+
+/** R1 지난 기록 · 하루: 아픈 곳 카드가 먼저, 약은 한 줄(누가·시각) */
+export function DayRecords(props: { onBack: () => void }) {
+  const app = useApp()
+  const who = useWho()
+  const [date, setDate] = useState(todayIso())
+  const recs = useRows('symptom_record', { person_id: who.person, local_date: date })
+  const none = useRows('no_symptom_day', { person_id: who.person, local_date: date })
+  const doses = useDoses(date)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i - 6))
+  const words = WORDS[who.scale] ?? WORDS.adult5
+  const taken = doses.filter((d) => d.status === 'taken').length
+  return (
+    <Screen title="지난 기록" onBack={props.onBack}>
+      <Chips options={days.map((d) => ({ value: d, label: d.slice(8) }))} value={date} onChange={setDate} />
+      <strong>{monthDay(date)}</strong>
+      {recs.length === 0 && <p className="sub">{none.length ? '아픈 곳 없었어요' : '아픈 곳 기록이 없어요'}</p>}
+      {recs.map((r) => (
+        <div key={r.id} className="card">
+          <div className="row">
+            <strong className="grow">{String(r.place_name)}</strong>
+            <span>{words.find((w) => w.value === r.severity_word)?.label ?? `${String(r.severity)}/5`}</span>
+          </div>
+          <p className="sub">
+            {hhmm(String(r.started_at))}
+            {r.duration_min ? ` · ${String(r.duration_min)}분쯤` : ''} ·{' '}
+            {r.entered_by === who.person ? '직접 적음' : `${nameOf(app.persons, String(r.entered_by))}가 대신`}
+          </p>
+        </div>
+      ))}
+      <div className="card">
+        <strong>
+          약 {taken}/{doses.length}
+        </strong>
+        {doses.map((d) => (
+          <div key={d.id} className="row">
+            <span className="grow">{slotName(d)}</span>
+            <span className="sub">
+              {d.status === 'taken'
+                ? '먹었어요'
+                : d.status === 'not_taken'
+                  ? '안 먹어요'
+                  : d.status === 'postponed'
+                    ? '미룸'
+                    : '기록이 아직 없어요'}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Screen>
+  )
+}

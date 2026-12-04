@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { candidates, pick, quietNow, type Facts, type ScenarioDef } from './scenarios'
+
+const defs: ScenarioDef[] = [
+  ['SC01', 3],
+  ['SC02', 3],
+  ['SC04', 4],
+  ['SC05', 5],
+  ['SC07', 3],
+  ['SC09', 5],
+  ['SC12', 4],
+].map(([code, priority]) => ({
+  code: String(code),
+  priority: Number(priority),
+  enabled: true,
+  bypass_quiet: false,
+  text: '',
+  buttons: [],
+}))
+
+const base = (over: Partial<Facts> = {}): Facts => ({
+  now: new Date('2026-12-05T14:00:00'),
+  newMedStarts: [],
+  takenToday: [],
+  prnDoses: [],
+  placeDays: {},
+  lastRecordDate: '2026-12-05',
+  firstRecordDate: '2026-12-01',
+  justAddedBundle: null,
+  alarmOk: true,
+  sentToday: 0,
+  lastKey: {},
+  ...over,
+})
+
+describe('시나리오 엔진', () => {
+  it('새 약 시작 1~3일 · 먹고 1시간 뒤(SC01)', () => {
+    const f = base({ newMedStarts: ['2026-12-04'], takenToday: [new Date('2026-12-05T12:30:00').toISOString()] })
+    expect(candidates(f).map((c) => c.code)).toContain('SC01')
+    const tooSoon = base({ newMedStarts: ['2026-12-04'], takenToday: [new Date('2026-12-05T13:30:00').toISOString()] })
+    expect(candidates(tooSoon).map((c) => c.code)).not.toContain('SC01')
+    const old = base({ newMedStarts: ['2026-11-30'], takenToday: [new Date('2026-12-05T12:00:00').toISOString()] })
+    expect(candidates(old).map((c) => c.code)).not.toContain('SC01')
+  })
+
+  it('같은 곳 사흘 중 이틀(SC05), 이틀 기록 없음(SC07)', () => {
+    const f = base({ placeDays: { 머리: ['2026-12-03', '2026-12-05'] }, lastRecordDate: '2026-12-03' })
+    const codes = candidates(f).map((c) => c.code)
+    expect(codes).toEqual(expect.arrayContaining(['SC05', 'SC07']))
+  })
+
+  it('하루 3개까지, 순위대로, 넘치면 다음으로', () => {
+    const f = base({
+      sentToday: 1,
+      alarmOk: false,
+      justAddedBundle: 'b1',
+      placeDays: { 배: ['2026-12-04', '2026-12-05'] },
+      lastRecordDate: '2026-12-02',
+    })
+    const { send, held } = pick(defs, f)
+    expect(send.map((c) => c.code)).toEqual(['SC07', 'SC04'])
+    expect(held.length).toBeGreaterThan(0)
+  })
+
+  it('같은 일은 한 번만', () => {
+    const f = base({ alarmOk: false, lastKey: { SC12: 'SC12:2026-12' } })
+    expect(pick(defs, f).send).toEqual([])
+  })
+
+  it('조용한 시간 22~07시는 쌓기만', () => {
+    expect(quietNow(new Date('2026-12-05T23:00:00'))).toBe(true)
+    expect(quietNow(new Date('2026-12-05T07:00:00'))).toBe(false)
+    const f = base({ now: new Date('2026-12-05T23:30:00'), alarmOk: false })
+    const r = pick(defs, f)
+    expect(r.send).toEqual([])
+    expect(r.held.map((c) => c.code)).toEqual(['SC12'])
+  })
+})

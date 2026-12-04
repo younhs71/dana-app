@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { hhmm, monthDay, spoken } from '../app/time'
+import { hhmm, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
+import { runScenarios } from '../data/scenarioRun'
 import { todayIso } from '../data/store'
 import { Screen, Tabs, type Tab } from '../ui/kit'
 import { countDone, DoseCard, nextDose, slotName, useDoses } from './Dose'
@@ -61,13 +62,40 @@ export function ChatList(props: {
   )
 }
 
-/** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 약이 없으면 C11 안내 */
-export function ChatRoom(props: { onBack: () => void; addMed: () => void }) {
+export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm'
+
+/** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
+const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
+  SC01: { 불편해요: 'symptom' },
+  SC02: { '더 아파요': 'symptom' },
+  SC07: { '지금 적기': 'night' },
+  SC09: { '한 장 보기': 'records' },
+  SC12: { 고치기: 'alarm' },
+}
+
+/** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 여남이가 먼저 거는 말(시나리오). 약이 없으면 C11 안내 */
+export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (to: ScenarioGo) => void }) {
   const app = useApp()
   const doses = useDoses()
-  const meds = useRows('medication', app.person ? { person_id: app.person } : null)
+  const where = app.person ? { person_id: app.person } : null
+  const meds = useRows('medication', where)
+  const msgs = useRows('chat_message', where, 'created_at')
+  const scenarioDefs = useRows('scenario_def', {})
   const title = app.person === app.me ? '여남이 · 나의 약과 몸' : `${nameOf(app.persons, app.person)} · 여남이`
   const next = nextDose(doses)
+  useEffect(() => {
+    // 내 방을 열 때 한 번: 엔진이 보낼 말을 고른다(하루 3개·조용한 시간·한 번만)
+    if (app.person && app.person === app.me) runScenarios(app.store, app.person).then((n) => n && app.bump())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.person])
+  async function answer(m: (typeof msgs)[number], button: string) {
+    await app.store.write('chat_message', { id: m.id, state: 'answered' })
+    if (m.scenario_code === 'SC02' && String(m.subject_key).startsWith('prn:') && button !== '더 아파요')
+      await app.store.write('prn_dose', { id: String(m.subject_key).slice(4), recheck_answer: button })
+    app.bump()
+    const to = SCENARIO_NEXT[String(m.scenario_code)]?.[button]
+    if (to) props.go(to)
+  }
   return (
     <Screen title={title} onBack={props.onBack}>
       <p className="sub">
@@ -84,15 +112,56 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void }) {
           </button>
         </div>
       )}
+      {msgs
+        .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
+        .map((m) => {
+          const def = scenarioDefs.find((d) => d.code === m.scenario_code)
+          const buttons = (def?.buttons as string[] | undefined) ?? []
+          if (m.kind === 'recorded_line')
+            return (
+              <div key={m.id} className="line">
+                대신 적어서 닫혔어요
+              </div>
+            )
+          return (
+            <div key={m.id} className={m.sender_kind === 'yeonami' ? 'bubble' : 'bubble me'}>
+              <div>{String(m.body)}</div>
+              {m.state === 'open' ? (
+                <div className="chips" style={{ marginTop: 8 }}>
+                  {buttons.map((b) => (
+                    <button key={b} className="chip" onClick={() => answer(m, b)}>
+                      {b}
+                    </button>
+                  ))}
+                </div>
+              ) : m.state === 'closed_silent' ? (
+                <p className="sub">대신 적어서 닫혔어요</p>
+              ) : null}
+            </div>
+          )
+        })}
       {doses.map((d) => (
         <DoseCard key={d.id} dose={d} />
       ))}
+      <div className="chips">
+        <button className="chip" onClick={() => props.go('symptom')}>
+          아픈 곳 기록하기
+        </button>
+        <button className="chip" onClick={() => props.go('night')}>
+          오늘 정리
+        </button>
+      </div>
     </Screen>
   )
 }
 
 /** H1 홈: 다음 약 카드 · 빠른 버튼 · 오늘 약. 할 일이 없으면 H3 */
-export function Home(props: { tab: (t: Tab) => void; addMed: () => void; openRoom: () => void }) {
+export function Home(props: {
+  tab: (t: Tab) => void
+  addMed: () => void
+  openRoom: () => void
+  go: (to: ScenarioGo) => void
+}) {
   const app = useApp()
   const doses = useDoses()
   const next = nextDose(doses)
@@ -121,6 +190,15 @@ export function Home(props: { tab: (t: Tab) => void; addMed: () => void; openRoo
       <div className="chips">
         <button className="chip" onClick={props.addMed}>
           약 추가
+        </button>
+        <button className="chip" onClick={() => props.go('symptom')}>
+          아픈 곳
+        </button>
+        <button className="chip" onClick={() => props.go('records')}>
+          지난 기록
+        </button>
+        <button className="chip" onClick={() => props.go('night')}>
+          오늘 정리
         </button>
       </div>
       <div className="card">
@@ -222,7 +300,7 @@ export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
 }
 
 /** X1 더보기 (S2: 알림 권한·생활 시간만. 나머지는 S3·S4) */
-export function More(props: { tab: (t: Tab) => void; lifeTime: () => void }) {
+export function More(props: { tab: (t: Tab) => void; lifeTime: () => void; places: () => void; records: () => void }) {
   const app = useApp()
   const [status, setStatus] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
   return (
@@ -259,7 +337,14 @@ export function More(props: { tab: (t: Tab) => void; lifeTime: () => void }) {
         생활 시간
         <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>
       </button>
-      <p className="sub">{spoken('19:00')}처럼 문장 속 시각은 우리말로 보여요</p>
+      <button className="choice" onClick={props.records}>
+        지난 기록
+        <small>하루 · 아픈 곳 · 약</small>
+      </button>
+      <button className="choice" onClick={props.places}>
+        아픈 곳 목록
+        <small>중요 증상 · 보이기</small>
+      </button>
       <Tabs on="X1" go={props.tab} />
     </Screen>
   )
