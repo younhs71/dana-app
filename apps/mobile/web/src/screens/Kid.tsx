@@ -3,6 +3,7 @@ import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
+import { useBack } from '../ui/back'
 import { Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import cheerPic from '../assets/yeonami/cheer.webp'
@@ -25,6 +26,12 @@ export function KidShell() {
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
   const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
+  // 폰 뒤로 버튼: 세기 고르기 → 아픈 곳, 그 밖 → 첫 화면, 첫 화면이면 앱을 뒤로
+  useBack(() => {
+    if (step === 'K4') return false
+    setStep(step === 'K6' ? 'K5' : 'K4')
+    return true
+  }, 0)
   const setting = usePersonSetting(me)
   const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)

@@ -15,6 +15,7 @@ import { LifeTime } from './screens/LifeTime'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
+import { useBack } from './ui/back'
 import type { Tab } from './ui/kit'
 import './ui/theme.css'
 
@@ -32,7 +33,7 @@ type Route =
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit: string | null }
 
-/** 화면 이동: 하단 탭 + 그 위에 쌓이는 화면 하나. 뒤로 = 탭으로 */
+/** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
 export function Shell(props: { firstTime: boolean }) {
   const app = useApp()
   const mine = app.persons.find((p) => p.id === app.me)
@@ -48,60 +49,65 @@ export function Shell(props: { firstTime: boolean }) {
 
 function AdultShell(props: { firstTime: boolean }) {
   const app = useApp()
-  const [route, setRoute] = useState<Route>({ tab: 'C7' })
+  const [stack, setStack] = useState<Route[]>([{ tab: 'C7' }])
+  const route = stack[stack.length - 1]
   const [first, setFirst] = useState(props.firstTime)
-  const tab = (t: Tab) => setRoute({ tab: t })
-  const back = () => setRoute({ tab: 'C7' })
-  const go = (to: ScenarioGo) => setRoute(to === 'alarm' ? { tab: 'X1' } : { name: to })
+  const open = (r: Route) => setStack((s) => [...s, r])
+  const replace = (r: Route) => setStack((s) => [...s.slice(0, -1), r])
+  const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
+  // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
+  const tab = (t: Tab) => setStack(t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }])
+  const go = (to: ScenarioGo) => open(to === 'alarm' ? { tab: 'X1' } : { name: to })
+  // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
+  useBack(() => {
+    if (stack.length <= 1) return false
+    back()
+    return true
+  }, 0)
   if ('name' in route) {
     switch (route.name) {
       case 'room':
-        return <ChatRoom onBack={back} addMed={() => setRoute({ name: 'add' })} go={go} />
+        return <ChatRoom onBack={back} addMed={() => open({ name: 'add' })} go={go} />
       case 'add':
-        return <AddMed onClose={() => setRoute({ tab: 'H1' })} onDone={() => setRoute({ tab: 'M6' })} />
+        return <AddMed onClose={back} onDone={() => tab('M6')} />
       case 'life':
-        return <LifeTime onBack={() => setRoute({ tab: 'X1' })} />
+        return <LifeTime onBack={back} />
       case 'symptom':
         return (
           <SymptomRecord
-            onBack={() => setRoute({ name: 'room' })}
-            onImportant={(record) => setRoute({ name: 'timer', record })}
-            editList={() => setRoute({ name: 'places' })}
+            onBack={back}
+            onImportant={(record) => replace({ name: 'timer', record })}
+            editList={() => open({ name: 'places' })}
           />
         )
       case 'timer':
-        return <ImportantTimer recordId={route.record} onDone={() => setRoute({ name: 'room' })} />
+        return <ImportantTimer recordId={route.record} onDone={back} />
       case 'places':
-        return <PlaceList onBack={() => setRoute({ tab: 'X1' })} />
+        return <PlaceList onBack={back} />
       case 'night':
-        return <NightClose onBack={() => setRoute({ name: 'room' })} onDone={() => setRoute({ name: 'room' })} />
+        return <NightClose onBack={back} onDone={back} />
       case 'records':
-        return <DayRecords onBack={() => setRoute({ tab: 'H1' })} />
+        return <DayRecords onBack={back} />
       case 'invite':
-        return <FamilyInvite onBack={() => setRoute({ tab: 'X1' })} />
+        return <FamilyInvite onBack={back} />
       case 'family':
-        return <FamilyRoom onBack={back} settings={() => setRoute({ name: 'kidSettings' })} />
+        return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
       case 'kidSettings':
-        return (
-          <KidPhoneSettings
-            onBack={() => setRoute({ name: 'family' })}
-            phrases={(kind) => setRoute({ name: 'phrases', kind })}
-          />
-        )
+        return <KidPhoneSettings onBack={back} phrases={(kind) => open({ name: 'phrases', kind })} />
       case 'phrases':
-        return <PhraseEdit kind={route.kind} person={app.person!} onDone={() => setRoute({ name: 'kidSettings' })} />
+        return <PhraseEdit kind={route.kind} person={app.person!} onDone={back} />
       case 'visit':
         return (
           <VisitHome
-            onBack={() => setRoute({ tab: 'X1' })}
-            edit={(visit, memo) => setRoute({ name: 'visitEdit', visit, memo })}
-            sheet={(visit) => setRoute({ name: 'visitSheet', visit })}
+            onBack={back}
+            edit={(visit, memo) => open({ name: 'visitEdit', visit, memo })}
+            sheet={(visit) => open({ name: 'visitSheet', visit })}
           />
         )
       case 'visitEdit':
-        return <VisitEdit visitId={route.visit} memo={route.memo} onDone={() => setRoute({ name: 'visit' })} />
+        return <VisitEdit visitId={route.visit} memo={route.memo} onDone={back} />
       case 'visitSheet':
-        return <VisitSheet visitId={route.visit} onBack={() => setRoute({ name: 'visit' })} />
+        return <VisitSheet visitId={route.visit} onBack={back} />
     }
   }
   switch (route.tab) {
@@ -109,27 +115,25 @@ function AdultShell(props: { firstTime: boolean }) {
       return (
         <ChatList
           tab={tab}
-          open={() => setRoute({ name: 'room' })}
-          family={() => setRoute({ name: 'family' })}
+          open={() => open({ name: 'room' })}
+          family={() => open({ name: 'family' })}
           firstTime={first}
           onSeen={() => setFirst(false)}
         />
       )
     case 'H1':
-      return (
-        <Home tab={tab} addMed={() => setRoute({ name: 'add' })} openRoom={() => setRoute({ name: 'room' })} go={go} />
-      )
+      return <Home tab={tab} addMed={() => open({ name: 'add' })} openRoom={() => open({ name: 'room' })} go={go} />
     case 'M6':
-      return <MyMeds tab={tab} addMed={() => setRoute({ name: 'add' })} />
+      return <MyMeds tab={tab} addMed={() => open({ name: 'add' })} />
     case 'X1':
       return (
         <More
           tab={tab}
-          lifeTime={() => setRoute({ name: 'life' })}
-          places={() => setRoute({ name: 'places' })}
-          records={() => setRoute({ name: 'records' })}
-          invite={() => setRoute({ name: 'invite' })}
-          visit={() => setRoute({ name: 'visit' })}
+          lifeTime={() => open({ name: 'life' })}
+          places={() => open({ name: 'places' })}
+          records={() => open({ name: 'records' })}
+          invite={() => open({ name: 'invite' })}
+          visit={() => open({ name: 'visit' })}
         />
       )
   }

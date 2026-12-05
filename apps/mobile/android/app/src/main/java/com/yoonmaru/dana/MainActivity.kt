@@ -2,6 +2,7 @@ package com.yoonmaru.dana
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
 import com.yoonmaru.dana.bridge.DanaCorePlugin
 import com.yoonmaru.dana.db.DanaDb
@@ -19,6 +20,20 @@ class MainActivity : BridgeActivity() {
         WebUpdater.onLaunch(this)
         super.onCreate(savedInstanceState)
         DeepLink.take(intent)
+        // 폰 뒤로 버튼: 화면(window.__danaBack)이 처리하면 끝, 아니면 앱을 뒤로 보낸다(끄지 않음 — 알람·동기화 유지)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    val web = bridge?.webView
+                    if (web == null) {
+                        moveTaskToBack(true)
+                        return
+                    }
+                    web.evaluateJavascript(BACK_JS) { handled -> if (handled != "true") moveTaskToBack(true) }
+                }
+            },
+        )
         // 받을 화면 묶음이 있는지 뒤에서 확인(화면 표시를 기다리게 하지 않음). 적용은 다음 실행 때
         val app = applicationContext
         thread(name = "dana-web-check", isDaemon = true) {
@@ -41,5 +56,10 @@ class MainActivity : BridgeActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         DeepLink.take(intent)
+    }
+
+    private companion object {
+        // 옛 화면 묶음엔 __danaBack이 없다 → false → 앱을 뒤로
+        const val BACK_JS = "(window.__danaBack ? window.__danaBack() : false) === true"
     }
 }

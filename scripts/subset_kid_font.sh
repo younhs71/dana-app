@@ -10,7 +10,10 @@ tmp="$(mktemp -d)"
 python3 - "$web" <<'P'
 import sys, pathlib
 web = pathlib.Path(sys.argv[1])
+import re
 t = ''.join((web / f).read_text() for f in ['src/screens/Kid.tsx', 'src/screens/KidSettings.tsx'])
+t = re.sub(r'/\*[\s\S]*?\*/', '', t)  # 주석은 화면에 나오지 않는다
+t = re.sub(r'//.*$', '', t, flags=re.M)
 ch = {c for c in t if '가' <= c <= '힣'} | set('0123456789:·!?.,~ ')
 (web / 'src/assets/fonts/kid-glyphs.txt').write_text(''.join(sorted(ch)))
 P

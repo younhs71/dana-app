@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useBack } from './back'
 
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
@@ -11,6 +12,15 @@ export function Screen(props: {
   children: ReactNode
   footer?: ReactNode
 }) {
+  // 폰 뒤로 버튼 = 위의 '‹'
+  useBack(
+    props.onBack
+      ? () => {
+          props.onBack!()
+          return true
+        }
+      : undefined,
+  )
   return (
     <div className={props.tabs ? 'screen' : 'screen no-tabs'}>
       {(props.title !== undefined || props.onBack) && (
@@ -154,6 +164,11 @@ export function Chips<T extends string | number>(props: {
 }
 
 export function Sheet(props: { title: string; onClose: () => void; children: ReactNode }) {
+  // 아래에서 올라온 창이 열려 있으면 폰 뒤로 버튼은 창부터 닫는다
+  useBack(() => {
+    props.onClose()
+    return true
+  }, 2)
   return (
     <div className="sheet-bg" onClick={props.onClose}>
       <div className="sheet" role="dialog" aria-label={props.title} onClick={(e) => e.stopPropagation()}>

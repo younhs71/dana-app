@@ -5,6 +5,7 @@ import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
+import { useBack } from '../ui/back'
 import { Chips, Screen } from '../ui/kit'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 
@@ -165,6 +166,8 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
   const sec = start ? Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000)) : 0
   const mm = String(Math.floor(sec / 60)).padStart(2, '0')
   const ss = String(sec % 60).padStart(2, '0')
+  // 시간을 재는 중엔 폰 뒤로 버튼으로 화면을 떠나지 않는다(앱만 뒤로 가고 시간은 계속 잼). 끝은 '끝났어요'로
+  useBack(() => false)
   async function end() {
     await app.store.write('symptom_record', { id: props.recordId, duration_min: Math.max(1, Math.round(sec / 60)) })
     app.bump()
