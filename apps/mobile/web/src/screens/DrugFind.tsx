@@ -77,6 +77,7 @@ export function DrugNameField(props: { value: string; onChange: (v: string) => v
             </button>
           ))}
           <p className="sub">식약처 허가 목록에서 찾았어요. 없으면 적은 이름 그대로 넣어도 돼요</p>
+          <p className="sub">사진·정보 출처: 식품의약품안전처</p>
         </div>
       )}
       {hits && hits.length === 0 && <p className="sub">목록에 없어요. 적은 이름 그대로 넣을 수 있어요</p>}
@@ -189,6 +190,7 @@ export function PillFinder(props: { onPick: (p: Picked) => void; onClose: () => 
             </button>
           ))}
           <p className="notice">찾은 결과는 약을 알아보는 데 돕는 참고예요. 맞는 약인지는 약사에게 꼭 확인해 주세요</p>
+          <p className="sub">사진·정보 출처: 식품의약품안전처</p>
         </div>
       )}
       <button
