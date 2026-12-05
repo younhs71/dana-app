@@ -52,7 +52,7 @@ object DoseNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle(DosePlanner.title(slot, child))
             .setContentText("눌러서 대화방에서 확인해요")
             .setContentIntent(open)
@@ -61,7 +61,7 @@ object DoseNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(R.drawable.ic_stat_dana)
                     .setContentTitle("다나")
                     .build()
             )
@@ -91,7 +91,7 @@ object DoseNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(context, CH_SOUND)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle("아픈 곳은 지금 어때요?")
             .setContentText("눌러서 여남이에게 알려 줘요")
             .setContentIntent(open)
@@ -113,7 +113,7 @@ object DoseNotifier {
         )
         val text = if (openDoses > 0) "약 기록이 없는 것 ${openDoses}개" else "오늘 몸 상태 아직 없음"
         val n = NotificationCompat.Builder(context, CH_SOUND)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle("오늘 정리할 시간이에요")
             .setContentText(text)
             .setContentIntent(open)
