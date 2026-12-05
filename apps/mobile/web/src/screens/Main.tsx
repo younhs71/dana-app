@@ -103,7 +103,7 @@ export function ChatList(props: {
   )
 }
 
-export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add'
+export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn'
 
 /** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
 const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
@@ -294,13 +294,13 @@ export function Home(props: {
           <QuickIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17.5 9.5h.01" />
           아픈 곳
         </button>
+        <button onClick={() => props.go('prn')}>
+          <QuickIcon d={ICONS.drop} />
+          필요할 때 약
+        </button>
         <button onClick={() => props.go('records')}>
           <QuickIcon d="M5 5h14v14H5zM5 9h14M9 3v4M15 3v4" />
           지난 기록
-        </button>
-        <button onClick={() => props.go('night')}>
-          <QuickIcon d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
-          오늘 정리
         </button>
       </div>
       <div className="card">
@@ -333,7 +333,12 @@ export function Home(props: {
 }
 
 /** M6 내 약: 때마다 묶음 카드, 남은 양 띠 */
-export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
+export function MyMeds(props: {
+  tab: (t: Tab) => void
+  addMed: () => void
+  open: (bundleId: string) => void
+  prn: () => void
+}) {
   const app = useApp()
   const where = app.person ? { person_id: app.person } : null
   const bundles = useRows('med_bundle', where)
@@ -345,6 +350,7 @@ export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
   const timeOf = (s: (typeof schedules)[number]) =>
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const shown = bundles.filter((b) => (b.status === 'ended') === ended)
+  const isPrn = (b: (typeof bundles)[number]) => meds.some((m) => m.bundle_id === b.id && m.is_prn)
   return (
     <Screen title="내 약" tabs>
       <PersonChips />
@@ -366,11 +372,18 @@ export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
         const ends = meds.find((m) => m.bundle_id === b.id && m.ends_on)
         return (
           <div key={b.id} className="group med-group">
-            <div className="row med-head">
-              <Badge d={ICONS.pill} small />
+            <button
+              className="row med-head list-row"
+              onClick={() => (isPrn(b) ? props.prn() : props.open(String(b.id)))}
+            >
+              <Badge d={isPrn(b) ? ICONS.drop : ICONS.pill} small />
               <strong className="grow">{String(b.name)}</strong>
+              {isPrn(b) && <span className="pill">필요할 때</span>}
               {ends && !ended && <span className="pill on">{monthDay(String(ends.ends_on))}까지</span>}
-            </div>
+              <span className="chev" aria-hidden>
+                ›
+              </span>
+            </button>
             {schedules
               .filter((s) => s.bundle_id === b.id)
               .sort((x, y) => timeOf(x).localeCompare(timeOf(y)))
