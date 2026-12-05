@@ -577,7 +577,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           footer={
             <Next
               onClick={() => {
-                setView(age <= 13 || age >= 65 ? 'step' : 'all')
+                // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
+                setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
                 go(under14 ? 'OP4' : 'OP5')
               }}
             />
@@ -685,6 +686,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             q={isOther ? `${josa(name, '는')} 어떤 병으로 진료받고 있나요?` : '어떤 병으로 진료받고 있나요?'}
             why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
           />
+          <p className="sub">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
           <Chips
             options={[...new Set([...COMMON_CONDITIONS, ...conds.map((c) => c.name)])].map((n) => ({
               value: n,
@@ -719,7 +721,6 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               더하기
             </button>
           </div>
-          <p className="sub">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
         </Screen>
       )
     case 'OP8': {
@@ -782,7 +783,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             q="어떻게 보여 드릴까요?"
             why={
               isOther
-                ? `이 폰(보호자 폰) 화면 방식이에요. ${josa(name, '와')}의 폰은 따로 맞춰요. 설정에서 언제든 바꿀 수 있어요.`
+                ? `이 폰(보호자 폰) 화면 방식이에요. ${name}의 폰은 따로 맞춰요. 설정에서 언제든 바꿀 수 있어요.`
                 : '이 폰 화면을 보여 주는 방식이에요. 설정에서 언제든 바꿀 수 있어요.'
             }
           />
@@ -1004,18 +1005,21 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           }
         >
           <Question q="잠금 화면에 이렇게 떠요" why="허락 창을 띄우기 전에, 무엇이 오는지 먼저 보여 드려요." />
+          {/* D-028 실제 알림과 같게: 잠금 화면엔 앱 이름만, 풀면 때만(이름·약 이름·병 이름 없음) */}
           <div className="card">
-            <span className="sub">다나 · 지금</span>
-            <strong style={{ display: 'block' }}>
-              {isOther ? `${name}의 아침 약 시간이에요` : `${name}님, 약 먹을 시간이에요`}
-            </strong>
-            <span className="sub">잠금을 풀면 약 이름이 보여요</span>
+            <span className="sub">잠금 화면</span>
+            <strong style={{ display: 'block' }}>다나</strong>
+          </div>
+          <div className="card">
+            <span className="sub">잠금을 풀면 · 다나 · 지금</span>
+            <strong style={{ display: 'block' }}>여남이: 아침 약 시간이에요</strong>
+            <span className="sub">눌러서 대화방에서 확인해요</span>
             <div className="chips">
               <span className="chip">먹었어요</span>
-              <span className="chip">10분 뒤에</span>
+              <span className="chip">조금 있다가</span>
             </div>
           </div>
-          <p className="sub">잠금 화면에는 병 이름이 나오지 않아요</p>
+          <p className="sub">알림에는 이름·약 이름·병 이름이 나오지 않아요</p>
           {error && <p className="notice">{error}</p>}
         </Screen>
       )

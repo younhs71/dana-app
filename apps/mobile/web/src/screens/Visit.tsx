@@ -115,10 +115,14 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const tt = time ?? t0
   const rr = remind ?? remindOf(v?.remind) ?? ['week']
 
+  // D-024 날짜·시각을 비우면 저장하지 않고 안내(예전엔 아무 반응 없음)
+  const when = dd && tt ? new Date(`${dd}T${tt}:00`) : null
+  const bad = !when || Number.isNaN(when.getTime())
   async function save() {
+    if (bad) return
     await app.store.write('visit', {
       ...(v ? { id: v.id, version: v.version } : { id: newId(), person_id: app.person }),
-      starts_at: new Date(`${dd}T${tt}:00`).toISOString(),
+      starts_at: when!.toISOString(),
       hospital: (hospital ?? String(v?.hospital ?? '')).trim() || null,
       memo: (memo ?? String(v?.memo ?? '')).trim() || null,
       remind: rr,
@@ -177,10 +181,11 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
             지우기
           </button>
         )}
-        <button className="btn primary grow" onClick={save}>
+        <button className="btn primary grow" disabled={bad} onClick={save}>
           저장
         </button>
       </div>
+      {bad && <p className="notice">날짜와 시각을 골라 주세요</p>}
     </Screen>
   )
 }

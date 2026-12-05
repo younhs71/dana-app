@@ -1,8 +1,9 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { monthDay, sayTime } from '../app/time'
+import { localDay, monthDay, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
+import { josa } from '../app/josa'
 import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '../data/people'
@@ -337,7 +338,7 @@ export function MyInfo(props: { onBack: () => void }) {
         window.location.reload()
         return
       }
-      setDone(`지웠어요. ${monthDay(after.slice(0, 10))}에 서버에서도 완전히 지워져요`)
+      setDone(`지웠어요. ${monthDay(localDay(after))}에 서버에서도 완전히 지워져요`)
       app.setPerson(app.me!)
       app.bump()
       setErasing(false)
@@ -399,8 +400,7 @@ export function MyInfo(props: { onBack: () => void }) {
             <span className="grow">
               <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
               <small className="sub" style={{ display: 'block' }}>
-                {c.granted ? '동의함' : '거둠'} · {monthDay(String(c.at).slice(0, 10))} ·{' '}
-                {nameOf(app.persons, String(c.given_by))}
+                {c.granted ? '동의함' : '거둠'} · {monthDay(localDay(c.at))} · {nameOf(app.persons, String(c.given_by))}
                 {String(c.text_version) !== CONSENT_TEXT_VERSION ? ' · 예전 문구' : ''}
               </small>
             </span>
@@ -560,12 +560,12 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
         <div className="card soft" role="status">
           <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
           {phone.linked
-            ? `· 이어짐${phone.linkedAt ? ` (${monthDay(phone.linkedAt.slice(0, 10))} ${hhmm(phone.linkedAt)})` : ''}`
+            ? `· 이어짐${phone.linkedAt ? ` (${monthDay(localDay(phone.linkedAt))} ${hhmm(phone.linkedAt)})` : ''}`
             : '· 아직 이어지지 않았어요'}
           {phone.lastSeenAt && (
             <small className="sub">
               {' '}
-              · 마지막으로 본 때 {monthDay(phone.lastSeenAt.slice(0, 10))} {hhmm(phone.lastSeenAt)}
+              · 마지막으로 본 때 {monthDay(localDay(phone.lastSeenAt))} {hhmm(phone.lastSeenAt)}
             </small>
           )}
         </div>
@@ -586,7 +586,13 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
               </small>
             </span>
             {canManage && (
-              <button className="btn small" onClick={() => open('perm', app.person!, String(l.guardian_id))}>
+              // I-008 마지막 같이 기록 가족은 보기만으로 바꿀 수 없음 — 버튼을 끄고 까닭을 한 줄
+              <button
+                className="btn small"
+                disabled={l.permission === 'manage' && managers <= 1}
+                aria-describedby={l.permission === 'manage' && managers <= 1 ? 'last-manager' : undefined}
+                onClick={() => open('perm', app.person!, String(l.guardian_id))}
+              >
                 권한
               </button>
             )}
@@ -620,6 +626,12 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
           </div>
         </>
       )}
+      {canManage && managers <= 1 && others.some((l) => l.permission === 'manage') && (
+        <p className="sub" id="last-manager">
+          같이 기록하는 가족이 한 명이라 권한을 '보기만'으로 바꿀 수 없어요. 다른 가족을 '같이 기록'으로 먼저 정해
+          주세요
+        </p>
+      )}
       <button className="btn answer" onClick={props.invite}>
         ＋ 가족 초대 · 아이 폰 잇기
       </button>
@@ -633,7 +645,7 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
               ? `${name(ask.guardian)} 권한을 바꿀까요?`
               : ask.kind === 'leave'
                 ? `${nameOf(app.persons, ask.person)} 기록을 그만 볼까요?`
-                : `${name(ask.guardian)}을(를) 뺄까요?`
+                : `${josa(name(ask.guardian), '를')} 뺄까요?`
           }
           onClose={() => setAsk(null)}
         >
