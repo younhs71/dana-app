@@ -5,6 +5,7 @@ import { SLOT_LABEL, type Slot } from '../data/planner'
 import { runScenarios } from '../data/scenarioRun'
 import { todayIso } from '../data/store'
 import { Screen, Tabs, type Tab } from '../ui/kit'
+import { Face, MoodPic, Say } from '../ui/yeonami'
 import { countDone, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
 /** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
@@ -43,10 +44,20 @@ export function ChatList(props: {
       {props.firstTime && (
         <div className="card soft">
           <strong>다나는 아래 네 칸에서 찾아요</strong>
-          <p className="sub">
-            대화 · 여남이와 가족 대화방 목록 · 앱을 열면 여기부터 / 홈 · 오늘 약 · 빠른 버튼 · 지난 기록 / 내 약 · 약
-            보기 · 약 추가 · 남은 양 / 더보기 · 진료 · 가족 · 알림 · 설정
-          </p>
+          <div className="tour">
+            <span>
+              <b>대화</b>여남이와 가족
+            </span>
+            <span>
+              <b>홈</b>오늘 약
+            </span>
+            <span>
+              <b>내 약</b>약 보기·추가
+            </span>
+            <span>
+              <b>더보기</b>진료·가족·설정
+            </span>
+          </div>
           <button className="btn small" onClick={props.onSeen}>
             알았어요
           </button>
@@ -55,19 +66,37 @@ export function ChatList(props: {
       {app.persons.map((p) => (
         <button
           key={p.id}
-          className="choice"
+          className="list-row"
           onClick={() => {
             app.setPerson(p.id)
             props.open(p.id)
           }}
         >
-          {p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}
-          <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
+          <Face large />
+          <span className="grow">
+            <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
+            <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
         </button>
       ))}
-      <button className="choice" onClick={props.family}>
-        우리 가족
-        <small>가족 소식과 응원이 이 방에 모여요</small>
+      <button className="list-row" onClick={props.family}>
+        <span className="family-face" aria-hidden>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <circle cx="8" cy="8" r="3" />
+            <circle cx="16.5" cy="9.5" r="2.5" />
+            <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
+          </svg>
+        </span>
+        <span className="grow">
+          <strong>우리 가족</strong>
+          <small>가족 소식과 응원이 이 방에 모여요</small>
+        </span>
+        <span className="chev" aria-hidden>
+          ›
+        </span>
       </button>
       <Tabs on="C7" go={props.tab} />
     </Screen>
@@ -108,21 +137,22 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
     const to = SCENARIO_NEXT[String(m.scenario_code)]?.[button]
     if (to) props.go(to)
   }
+  const allDone = doses.length > 0 && doses.every((d) => d.status === 'taken' || d.status === 'not_taken')
   return (
-    <Screen title={title} onBack={props.onBack}>
-      <p className="sub">
-        오늘 약 {countDone(doses)}
-        {next ? ` · 다음 ${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''}
-      </p>
+    <Screen title={title} lead={<Face />} onBack={props.onBack}>
+      <div className="room-band" role="status">
+        <span>오늘 약 {countDone(doses)}</span>
+        <span>{next ? `다음 · ${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''}</span>
+      </div>
       <div className="line">오늘 {monthDay(todayIso())}</div>
       {meds.length === 0 && (
-        <div className="bubble">
-          <strong>시작할 때 넘긴 게 있어요</strong>
-          <p className="sub">먹는 약 적기 · 아직 약이 없어서 알림이 오지 않아요</p>
-          <button className="btn small" onClick={props.addMed}>
-            먹는 약 적기 ›
+        <Say>
+          <strong>먹는 약을 적어 주세요</strong>
+          <span className="sub">약이 있어야 먹을 시간에 알려 드릴 수 있어요</span>
+          <button className="btn answer" onClick={props.addMed}>
+            먹는 약 적기
           </button>
-        </div>
+        </Say>
       )}
       {msgs
         .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
@@ -135,11 +165,11 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
                 대신 적어서 닫혔어요
               </div>
             )
-          return (
-            <div key={m.id} className={m.sender_kind === 'yeonami' ? 'bubble' : 'bubble me'}>
+          const body = (
+            <>
               <div>{String(m.body)}</div>
               {m.state === 'open' ? (
-                <div className="chips" style={{ marginTop: 8 }}>
+                <div className="chips">
                   {buttons.map((b) => (
                     <button key={b} className="chip" onClick={() => answer(m, b)}>
                       {b}
@@ -147,19 +177,32 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
                   ))}
                 </div>
               ) : m.state === 'closed_silent' ? (
-                <p className="sub">대신 적어서 닫혔어요</p>
+                <span className="sub">대신 적어서 닫혔어요</span>
               ) : null}
+            </>
+          )
+          return m.sender_kind === 'yeonami' || m.sender_kind === 'system' ? (
+            <Say key={m.id}>{body}</Say>
+          ) : (
+            <div key={m.id} className="bubble me">
+              {body}
             </div>
           )
         })}
       {doses.map((d) => (
         <DoseCard key={d.id} dose={d} />
       ))}
-      <div className="chips">
-        <button className="chip" onClick={() => props.go('symptom')}>
+      {allDone && (
+        <Say>
+          <MoodPic mood="cheer" />
+          <span>오늘 약을 다 챙겼어요</span>
+        </Say>
+      )}
+      <div className="room-foot">
+        <button className="btn primary" onClick={() => props.go('symptom')}>
           아픈 곳 기록하기
         </button>
-        <button className="chip" onClick={() => props.go('night')}>
+        <button className="btn" onClick={() => props.go('night')}>
           오늘 정리
         </button>
       </div>

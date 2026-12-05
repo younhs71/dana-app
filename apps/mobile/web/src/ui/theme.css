@@ -1,28 +1,71 @@
-/* 다나 화면 기본(B2 디자인시스템 v1.0 살구 테마). 글자: 본문 16 · 보조 13 · 주 버튼 60 (B5 2.1) */
+/*
+ * 다나 화면 기본 — B2 디자인시스템 v1.0(살구 테마) 토큰을 그대로 쓴다.
+ * 원칙(B2·B3): 꽉 찬 색은 한 화면에 하나(주 버튼 = 짙은 먹색, 대화방에서는 '아픈 곳 기록하기'),
+ * 고른 칸 = 연살구 바탕 + 주황 테두리 2px, 강조 글자 = 짙은 주황(seal), 주황(fox)은 테두리에만.
+ * 글자: 본문 15 · 보조 13 · 제목 20 · 질문 24, 누르는 곳 48 이상 · 주 버튼 60 · 답 버튼 52.
+ */
 :root {
-  --bg: #fff7ee;
-  --bg-sunken: #fcebd9;
-  --surface: #fffdfa;
-  --text: #2b241f;
-  --text-sub: #5b4e44;
-  --text-faint: #74665b;
-  --line: #ecdccb;
-  --accent: #a8420c;
-  --accent-line: #cf6414;
-  --accent-soft: #ffe3cc;
+  /* 층 1 · 살구 원시 값 */
+  --paper: #fff7ee;
+  --paper-2: #fcebd9;
+  --surface-raw: #ffffff;
+  --ink: #2b241f;
+  --ink-2: #5b4e44;
+  --ink-3: #74665b;
+  --rule: #ecdccb;
+  --rule-soft: #f4e9de;
+  --seal: #a8420c;
+  --seal-2: #963a0b;
+  --fox: #cf6414;
+  --fox-fill: #f5a05a;
+  --fox-soft: #ffe3cc;
+
+  /* 층 2 · 의미 토큰(화면은 이것만) */
+  --bg: var(--paper);
+  --bg-sunken: var(--paper-2);
+  --surface: var(--surface-raw);
+  --text: var(--ink);
+  --text-sub: var(--ink-2);
+  --text-faint: var(--ink-3);
+  --line: var(--rule);
+  --line-soft: var(--rule-soft);
+  --accent: var(--seal);
+  --accent-strong: var(--seal-2);
+  --accent-line: var(--fox);
+  --accent-fill: var(--fox-fill);
+  --accent-soft: var(--fox-soft);
+  --primary: var(--ink);
+  --on-primary: var(--paper);
+  --danger: #9a2f24;
+  --danger-soft: rgb(154 47 36 / 7%);
   --ok: #2f6b4f;
+
+  --t-cap: 13px;
+  --t-body: 15px;
+  --t-body-lg: 17px;
+  --t-title: 20px;
+  --t-h1: 24px;
+  --r-sm: 12px;
   --radius: 16px;
-  font-family: 'Nanum Square Round', 'Noto Sans KR', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --r-lg: 20px;
+  --r-bubble: 18px;
+  --r-tail: 6px;
+  --sh-1: 0 1px 2px rgb(60 40 20 / 5%);
+  --sh-2: 0 1px 2px rgb(60 40 20 / 5%), 0 6px 16px rgb(60 40 20 / 6%);
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font-family: 'Nanum Square Round', 'NanumSquareRound', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
   -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
 }
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--t-body);
   line-height: 1.5;
 }
 button {
@@ -30,14 +73,26 @@ button {
   color: inherit;
   cursor: pointer;
 }
-input {
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+input,
+textarea {
   font: inherit;
 }
+p {
+  margin: 0;
+}
+
+/* ── 화면 틀 ── */
 .screen {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-bottom: 72px;
+  padding-bottom: 76px;
 }
 .screen.no-tabs {
   padding-bottom: 0;
@@ -46,24 +101,32 @@ input {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px;
+  min-height: 56px;
+  padding: 4px 16px;
   position: sticky;
   top: 0;
   background: var(--bg);
   z-index: 2;
 }
 .top h1 {
-  font-size: 20px;
+  font-size: var(--t-title);
+  font-weight: 800;
   margin: 0;
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 .back {
   border: 0;
   background: none;
-  font-size: 24px;
+  font-size: 28px;
+  line-height: 1;
   width: 48px;
   height: 48px;
-  margin-left: -12px;
+  margin-left: -14px;
+  color: var(--text);
 }
 .body {
   flex: 1;
@@ -73,20 +136,20 @@ input {
   gap: 12px;
 }
 .q {
-  font-size: 27px;
+  font-size: var(--t-h1);
   font-weight: 800;
   line-height: 1.3;
   margin: 8px 0 0;
 }
 .why {
-  font-size: 17px;
+  font-size: var(--t-body);
   color: var(--text-sub);
-  margin: 0;
+  margin: -4px 0 4px;
 }
 .progress {
   display: flex;
   gap: 4px;
-  padding: 0 16px;
+  padding: 0 16px 4px;
 }
 .progress i {
   flex: 1;
@@ -97,15 +160,22 @@ input {
 .progress i.on {
   background: var(--accent-line);
 }
+
+/* ── 카드·글 ── */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 16px;
+  box-shadow: var(--sh-1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .card.soft {
   background: var(--accent-soft);
   border-color: transparent;
+  box-shadow: none;
 }
 .row {
   display: flex;
@@ -114,29 +184,64 @@ input {
 }
 .grow {
   flex: 1;
+  min-width: 0;
 }
 .sub {
-  font-size: 13px;
+  font-size: var(--t-cap);
   color: var(--text-faint);
 }
+.notice {
+  font-size: var(--t-body);
+  color: var(--accent);
+}
+.big-time {
+  font-size: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.section {
+  font-size: var(--t-cap);
+  font-weight: 700;
+  color: var(--text-sub);
+  margin: 8px 2px -4px;
+}
+
+/* ── 버튼 ── */
 .btn {
-  min-height: 60px;
-  border-radius: 14px;
+  min-height: 52px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--surface);
-  padding: 0 20px;
-  font-size: 18px;
+  padding: 0 18px;
+  font-size: var(--t-body-lg);
   font-weight: 700;
+  transition: transform 120ms var(--m-ease);
+}
+.btn:active {
+  transform: scale(0.98);
 }
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  min-height: 60px;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.btn.answer {
+  border: 2px solid var(--accent-line);
+  color: var(--text);
 }
 .btn.small {
   min-height: 48px;
-  font-size: 16px;
+  font-size: var(--t-body);
   padding: 0 14px;
+}
+.btn.text {
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 0 4px;
+  font-size: var(--t-body);
 }
 .btn:disabled {
   opacity: 0.4;
@@ -147,11 +252,15 @@ input {
   bottom: 0;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--bg) 30%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .next .btn {
   width: 100%;
-  min-height: 64px;
 }
+
+/* 고르는 카드: 고르면 연살구 + 주황 테두리 */
 .choice {
   text-align: left;
   display: block;
@@ -161,17 +270,21 @@ input {
   border-radius: var(--radius);
   border: 2px solid var(--line);
   background: var(--surface);
-  font-size: 19px;
+  font-size: var(--t-body-lg);
+  font-weight: 700;
+  box-shadow: var(--sh-1);
 }
 .choice small {
   display: block;
-  font-size: 15px;
+  margin-top: 2px;
+  font-size: var(--t-cap);
   color: var(--text-sub);
   font-weight: 400;
 }
 .choice.on {
   border-color: var(--accent-line);
   background: var(--accent-soft);
+  box-shadow: none;
 }
 .chips {
   display: flex;
@@ -181,25 +294,37 @@ input {
 .chip {
   min-height: 48px;
   padding: 0 16px;
-  border-radius: 24px;
+  border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 16px;
+  font-size: var(--t-body);
 }
 .chip.on {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
+  background: var(--accent-soft);
+  border: 2px solid var(--accent-line);
+  color: var(--text);
+  font-weight: 700;
+  padding: 0 15px;
 }
 .field {
   width: 100%;
-  min-height: 56px;
-  border-radius: 12px;
+  min-height: 52px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line);
   padding: 0 16px;
-  font-size: 19px;
+  font-size: var(--t-body-lg);
   background: var(--surface);
 }
+textarea.field {
+  padding: 12px 16px;
+}
+.field:focus {
+  border: 2px solid var(--accent-line);
+  outline: none;
+  padding: 0 15px;
+}
+
+/* ── 아래 탭(아이콘 + 글자, 지금 탭은 강조 글자색) ── */
 .tabs {
   position: fixed;
   bottom: 0;
@@ -213,33 +338,147 @@ input {
 }
 .tabs button {
   flex: 1;
-  min-height: 60px;
+  min-height: 64px;
   border: 0;
   background: none;
-  font-size: 14px;
+  font-size: 12px;
   color: var(--text-faint);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.tabs button svg {
+  width: 24px;
+  height: 24px;
 }
 .tabs button.on {
   color: var(--accent);
   font-weight: 800;
 }
+
+/* ── 대화 ── */
+.room-band {
+  position: sticky;
+  top: 56px;
+  z-index: 1;
+  margin: -8px -16px 0;
+  padding: 8px 16px;
+  background: var(--bg-sunken);
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  display: flex;
+  justify-content: space-between;
+}
+.face {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+}
+.face.lg {
+  width: 52px;
+  height: 52px;
+}
+.say {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 92%;
+  animation: rise 220ms var(--m-ease);
+}
 .bubble {
   max-width: 85%;
   padding: 12px 14px;
-  border-radius: 18px;
+  border-radius: var(--r-bubble);
   background: var(--surface);
   border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.say .bubble {
+  max-width: none;
+  flex: 1;
+  border-top-left-radius: var(--r-tail);
 }
 .bubble.me {
   align-self: flex-end;
   background: var(--accent-soft);
   border-color: transparent;
+  border-top-right-radius: var(--r-tail);
+  animation: rise 220ms var(--m-ease);
+}
+.bubble .when {
+  font-size: var(--t-cap);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
 }
 .line {
   align-self: center;
-  font-size: 13px;
+  font-size: var(--t-cap);
   color: var(--text-faint);
+  background: var(--bg-sunken);
+  padding: 2px 12px;
+  border-radius: 999px;
 }
+.mood {
+  width: 96px;
+  height: 96px;
+  align-self: center;
+}
+.room-foot {
+  position: sticky;
+  bottom: 0;
+  margin: auto -16px -24px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--bg) 24%);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 4px;
+  min-height: 72px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: none;
+}
+.list-row strong {
+  display: block;
+  font-size: var(--t-body-lg);
+}
+.list-row small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.list-row .chev {
+  color: var(--text-faint);
+  font-size: 22px;
+}
+.family-face {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg-sunken);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  flex: none;
+}
+.danger-card {
+  border-left: 5px solid var(--danger);
+  background: var(--danger-soft);
+}
+
+/* ── 바텀 시트 ── */
 .sheet-bg {
   position: fixed;
   inset: 0;
@@ -251,27 +490,54 @@ input {
 .sheet {
   background: var(--bg);
   width: 100%;
-  border-radius: 20px 20px 0 0;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 10px;
+  animation: up 300ms var(--m-ease);
+}
+.sheet::before {
+  content: '';
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  margin-bottom: 6px;
 }
 .sheet h2 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: var(--t-title);
 }
-.notice {
-  font-size: 14px;
-  color: var(--accent);
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
-.big-time {
-  font-size: 40px;
-  font-weight: 800;
+@keyframes up {
+  from {
+    transform: translateY(40%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.tour {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  text-align: center;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.tour b {
+  display: block;
+  color: var(--text);
+  font-size: var(--t-body);
 }
