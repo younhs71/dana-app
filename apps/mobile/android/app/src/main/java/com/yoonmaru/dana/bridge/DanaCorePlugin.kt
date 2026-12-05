@@ -6,6 +6,9 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
@@ -61,6 +64,8 @@ class DanaCorePlugin : Plugin() {
                 .put("wipe", true)
                 // 어른 전체화면 알람(N2): X5에서 켜면 약 시간에 잠금 화면 위로
                 .put("fullscreen", true)
+                // 앱 잠금(지문, 실패하면 패턴·PIN): unlock()
+                .put("lock", true)
         )
     }
 
@@ -86,6 +91,41 @@ class DanaCorePlugin : Plugin() {
     }
 
     private var tts: TextToSpeech? = null
+
+    /**
+     * 앱 잠금 풀기: 폰의 지문(약한 생체 포함), 안 되면 화면 잠금(패턴·PIN). 결과 ok·reason(실패 코드)만 돌려준다.
+     * 잠금 켜고 끄기와 언제 물을지는 화면이 정한다(기본 꺼짐, 설정에서 켬).
+     */
+    @PluginMethod
+    fun unlock(call: PluginCall) {
+        val act = activity ?: return call.resolve(JSObject().put("ok", false).put("reason", "activity"))
+        val auth = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val can = context.getSystemService(BiometricManager::class.java)?.canAuthenticate(auth)
+        if (can != BiometricManager.BIOMETRIC_SUCCESS) {
+            call.resolve(JSObject().put("ok", false).put("reason", "none"))
+            return
+        }
+        val prompt = BiometricPrompt.Builder(act)
+            .setTitle("다나 잠금 풀기")
+            .setSubtitle("지문 또는 폰 화면 잠금(패턴·PIN)")
+            .setAllowedAuthenticators(auth)
+            .build()
+        act.runOnUiThread {
+            prompt.authenticate(
+                CancellationSignal(),
+                act.mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        call.resolve(JSObject().put("ok", true))
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        call.resolve(JSObject().put("ok", false).put("reason", errorCode.toString()))
+                    }
+                }
+            )
+        }
+    }
 
     /** 기기 토큰(Keystore 보관). 화면은 메모리에만 두고 fetch에 붙인다 */
     @PluginMethod

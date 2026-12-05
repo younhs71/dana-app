@@ -456,7 +456,7 @@ textarea.field {
   padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--bg) 24%);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
 }
 .list-row {
@@ -1064,4 +1064,166 @@ textarea.field {
 }
 .kid .sound {
   align-self: center;
+}
+
+/* ===== X6 화면 꾸미기(B2 v1.0): 색 6종 · 야간 '짙은 밤' · 움직임 세 단계 · 크게 보기 ===== */
+:root[data-pal='record'] {
+  --paper: #f0efea;
+  --paper-2: #e7e5dd;
+  --surface-raw: #faf9f5;
+  --ink: #14171a;
+  --ink-2: #3f4448;
+  --ink-3: #5f6360;
+  --rule: #d5d2c8;
+  --rule-soft: #e4e2d9;
+  --seal: #b23a2a;
+  --seal-2: #8e2c1f;
+  --fox: #b23a2a;
+  --fox-fill: #d9a79c;
+  --fox-soft: #f4e1dc;
+}
+:root[data-pal='forest'] {
+  --paper: #f2f6ef;
+  --paper-2: #e3ecde;
+  --surface-raw: #fcfefb;
+  --ink: #19261c;
+  --ink-2: #43544a;
+  --ink-3: #566a5c;
+  --rule: #d3dfcd;
+  --rule-soft: #e4ede0;
+  --seal: #2d6a3a;
+  --seal-2: #245a30;
+  --fox: #3f8f47;
+  --fox-fill: #8cc890;
+  --fox-soft: #dcefd9;
+}
+:root[data-pal='ocean'] {
+  --paper: #eef4f8;
+  --paper-2: #dde9f1;
+  --surface-raw: #fbfdfe;
+  --ink: #14222c;
+  --ink-2: #3e505d;
+  --ink-3: #526675;
+  --rule: #cfdde7;
+  --rule-soft: #e0eaf1;
+  --seal: #1c5e93;
+  --seal-2: #164e7c;
+  --fox: #2c82c0;
+  --fox-fill: #86c0e8;
+  --fox-soft: #d6e9f7;
+}
+:root[data-pal='lavender'] {
+  --paper: #f6f2fa;
+  --paper-2: #e9e2f3;
+  --surface-raw: #fdfcff;
+  --ink: #231c2e;
+  --ink-2: #4d435c;
+  --ink-3: #625774;
+  --rule: #ddd3ea;
+  --rule-soft: #ebe4f3;
+  --seal: #6a3fa6;
+  --seal-2: #583398;
+  --fox: #8460c6;
+  --fox-fill: #bda4e8;
+  --fox-soft: #e7dcf7;
+}
+:root[data-pal='rose'] {
+  --paper: #fcf2f3;
+  --paper-2: #f6e0e3;
+  --surface-raw: #fffdfd;
+  --ink: #2d1d20;
+  --ink-2: #5c4448;
+  --ink-3: #6f5358;
+  --rule: #ecd2d6;
+  --rule-soft: #f5e4e6;
+  --seal: #ae2b4c;
+  --seal-2: #962543;
+  --fox: #d04a6a;
+  --fox-fill: #f3a0b4;
+  --fox-soft: #fadde3;
+}
+/* 야간: 팔레트와 상관없이 하나(B2 2.1 가안 '짙은 밤'). 의미 토큰을 바로 바꾼다 */
+:root[data-night] {
+  --bg: #1b1612;
+  --bg-sunken: #221c17;
+  --surface: #2a221c;
+  --text: #f4eadf;
+  --text-sub: #d4c4b4;
+  --text-faint: #ab9a8a;
+  --line: #3d3229;
+  --line-soft: #312821;
+  --accent: #f5a46a;
+  --accent-strong: #f5a46a;
+  --accent-line: #f08a3c;
+  --accent-fill: #a85a1e;
+  --accent-soft: #43301f;
+  --primary: #f08a3c;
+  --on-primary: #1b1612;
+  --danger: #ff9a8a;
+  --danger-soft: #3b221d;
+  --ok: #8fd1ad;
+  color-scheme: dark;
+}
+/* 야간에서 여남이 그림은 크림 원 위에 그대로(그림을 고치지 않는다) */
+:root[data-night] img.face,
+:root[data-night] img.mood {
+  background: #fff7ee;
+  border-radius: 50%;
+}
+/* 움직임: 차분하게(13세 이하·65세 이상 기본, 크게 보기) · 보통 · 신나게(아이 폰) */
+:root[data-motion='calm'] *,
+:root[data-motion='calm'] *::before,
+:root[data-motion='calm'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 60ms !important;
+}
+:root[data-motion='lively'] .say .face {
+  animation: hop 600ms var(--m-ease);
+}
+/* 크게 보기(B5 2.1): 본문 20 · 주 버튼 68 */
+:root[data-large] {
+  --fs: 1.33;
+}
+:root[data-large] .btn {
+  min-height: 56px;
+}
+:root[data-large] .btn.primary {
+  min-height: 68px;
+}
+.swatches {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+}
+.swatch.on {
+  border-color: var(--text);
+}
+.mascot {
+  color: var(--text);
+  --nv-body: var(--accent-soft);
+  --nv-belly: var(--surface);
+  --nv-cheek: var(--accent);
+}
+.mark-none {
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+  font-weight: 800;
+}
+.lock-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
 }

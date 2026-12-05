@@ -15,9 +15,12 @@ import { LifeTime } from './screens/LifeTime'
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
+import { Display } from './screens/Display'
 import { Onboarding } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { useBack } from './ui/back'
+import { setPersonMotion } from './ui/look'
+import { AppLock } from './ui/lock'
 import type { Tab } from './ui/kit'
 import './ui/theme.css'
 
@@ -29,7 +32,7 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
-  | { name: 'alarm' | 'info' | 'familyList' }
+  | { name: 'alarm' | 'info' | 'familyList' | 'display' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
   | { name: 'kidSettings' }
@@ -41,6 +44,9 @@ type Route =
 export function Shell(props: { firstTime: boolean }) {
   const app = useApp()
   const mine = app.persons.find((p) => p.id === app.me)
+  const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
+  // 움직임 기본값: 아이 폰은 신나게, 13세 이하·65세 이상은 차분하게(person.motion), 설정에서 바꾸면 그 값
+  useEffect(() => setPersonMotion(mine?.motion as string | undefined, kid), [mine?.motion, kid])
   // 아이 폰: 이 폰의 사람이 아이(아이 폰)면 아이 화면만(탭·설정 없음)
   if (mine && mine.relation === 'child' && mine.phone_kind === 'child')
     return (
@@ -60,7 +66,14 @@ function AdultShell(props: { firstTime: boolean }) {
   const replace = (r: Route) => setStack((s) => [...s.slice(0, -1), r])
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
   // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
-  const tab = (t: Tab) => setStack(t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }])
+  const tab = (t: Tab) =>
+    setStack(
+      t === 'C7'
+        ? [{ tab: 'C7' }]
+        : t === 'X2' // 5칸의 진료 탭 = 진료 화면
+          ? [{ tab: 'C7' }, { name: 'visit' }]
+          : [{ tab: 'C7' }, { tab: t }],
+    )
   const go = (to: ScenarioGo) => open({ name: to })
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
@@ -74,6 +87,8 @@ function AdultShell(props: { firstTime: boolean }) {
         return <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} />
       case 'info':
         return <MyInfo onBack={back} />
+      case 'display':
+        return <Display onBack={back} />
       case 'familyList':
         return <FamilyList onBack={back} invite={() => open({ name: 'invite' })} />
       case 'prn':
@@ -164,6 +179,7 @@ function AdultShell(props: { firstTime: boolean }) {
           visit={() => open({ name: 'visit' })}
           alarm={() => open({ name: 'alarm' })}
           info={() => open({ name: 'info' })}
+          display={() => open({ name: 'display' })}
         />
       )
   }
@@ -202,6 +218,7 @@ function Root() {
   if (!ready) return null
   return (
     <AppProvider store={store} people={people} invites={invites} me={ready.me}>
+      {native && <AppLock />}
       {ready.me || onboarded ? (
         <Shell firstTime={onboarded} />
       ) : (
