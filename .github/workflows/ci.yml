@@ -167,6 +167,27 @@ jobs:
             sleep 10
           done
           echo "::error::healthz $code"; exit 1
+      # 주기 작업(Container Apps Job, infra/jobs.bicep): 만들어졌는지와 최근 실행만 요약에 남긴다
+      - name: 주기 작업 확인(dana-job-tick·dana-job-drugs)
+        continue-on-error: true
+        run: |
+          RG="${{ vars.AZURE_RESOURCE_GROUP }}"
+          { echo "### 주기 작업"; echo '| 작업 | 일정(UTC) | 최근 실행 |'; echo '|---|---|---|'
+            for j in dana-job-tick dana-job-drugs; do
+              cron=$(az containerapp job show -g "$RG" -n "$j" --query properties.configuration.scheduleTriggerConfig.cronExpression -o tsv)
+              last=$(az containerapp job execution list -g "$RG" -n "$j" --query "[0].[properties.status, properties.startTime]" -o tsv 2>/dev/null | tr '\t' ' ')
+              echo "| $j | $cron | ${last:-아직 없음} |"
+            done; } >> "$GITHUB_STEP_SUMMARY"
+      # 구독 예산 알림(연 100달러·월 8달러, infra/budget.bicep). 권한·구독 종류로 막히면 경고만 남기고 배포는 성공으로 둔다
+      - name: 예산 알림(구독)
+        continue-on-error: true
+        run: |
+          if az deployment sub create -l japaneast -n dana-budget -f infra/budget.bicep -o none; then
+            echo "예산 알림: 설정됨(연 100 · 월 8 USD)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::예산 알림을 만들지 못함(권한 또는 학생 구독 제한). 포털 Cost Management에서 수동 설정 필요"
+            echo "예산 알림: 만들지 못함 — 포털에서 수동 설정 필요" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   web:
     # 서버 배포가 있으면 끝난 뒤에(화면 묶음을 새 서버에 등록). 서버 배포가 건너뛰어져도 돈다
@@ -334,4 +355,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: az bicep install && az bicep build --file infra/main.bicep --stdout > /dev/null
+      - run: az bicep install && az bicep build --file infra/main.bicep --stdout > /dev/null && az bicep build --file infra/budget.bicep --stdout > /dev/null
