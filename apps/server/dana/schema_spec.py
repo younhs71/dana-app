@@ -619,6 +619,7 @@ TABLES = [
             ("dept", "진료과", "bytea", False, "null", "", "E", "X2"),
             ("purpose", "목적", "bytea", False, "null", "", "E", "X2"),
             ("memo", "메모", "bytea", False, "null", "", "E", "FR-VIS-006"),
+            ("remind", "알림 고르기 [week, day, morning] · 비면 일주일 전만", "jsonb", False, "null", "", "-", "X8"),
         ],
     ),
     (

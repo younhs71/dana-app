@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { DanaCore } from '../bridge/core'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
-import { hhmm, localToDate } from '../app/time'
+import { addDays, hhmm, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
@@ -161,6 +161,37 @@ export function KidShell() {
     setStep('K7')
   }
 
+  // K2 약 정보 줄(B4): 무엇을 얼마나 · 언제, 어제 같은 때 기록
+  const dueItems = useRows('schedule_item', due ? { schedule_id: due.scheduleId } : null)
+  const myMeds = useRows('medication', { person_id: me })
+  const dueInfo = due
+    ? [
+        ...dueItems.map((i) => {
+          const m = myMeds.find((x) => x.id === i.medication_id)
+          return m ? `${String(m.shape || m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit ?? '')}` : ''
+        }),
+        hhmm(due.movedAt ?? due.plannedAt),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+  const [yesterday, setYesterday] = useState<string>('')
+  const dueSlot = due?.slot ?? null
+  useEffect(() => {
+    if (!dueSlot) return
+    let live = true
+    app.store
+      .doses(addDays(todayIso(), -1), me)
+      .then((ds) => {
+        const d = ds.find((x) => x.slot === dueSlot)
+        if (live && d) setYesterday(d.status === 'taken' ? '어제는 먹었어요' : '어제는 기록이 없어요')
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.store, me, dueSlot])
+
   if (due && step === 'K4')
     return (
       <Screen>
@@ -170,6 +201,7 @@ export function KidShell() {
           <br />
           먹었어요?
         </p>
+        {dueInfo && <p className="card soft center">{dueInfo}</p>}
         <Sound text={`${slotName(due)} 먹었어요?`} />
         <button
           className="btn primary"
@@ -195,6 +227,7 @@ export function KidShell() {
         >
           조금 뒤에
         </button>
+        {yesterday && <p className="sub center">{yesterday}</p>}
       </Screen>
     )
 
@@ -265,9 +298,11 @@ export function KidShell() {
           <br />
           같이 챙길게요.
         </p>
-        <p className="sub center">
-          약 먹을 때가 되면 내가 먼저 물어볼게요. 아프면 '아파요'를 눌러요. {guardian}가 바로 알아요.
-        </p>
+        <ul className="kid-todo">
+          <li>약 먹을 때가 되면 내가 먼저 물어볼게요</li>
+          <li>아프면 '아파요'를 눌러요. {guardian}가 바로 알아요</li>
+          <li>글자가 어려우면 ♪를 눌러요</li>
+        </ul>
         <Sound
           text={`안녕하세요! 나는 여남이예요. 약 먹는 것도, 아픈 곳도 같이 챙길게요. 아프면 아파요를 눌러요. ${guardian}가 바로 알아요.`}
         />

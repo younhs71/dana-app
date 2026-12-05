@@ -480,6 +480,7 @@
   "memo": "bytea",
   "person_id": "uuid",
   "purpose": "bytea",
+  "remind": "jsonb",
   "seq": "bigint",
   "starts_at": "timestamptz",
   "updated_at": "timestamptz",

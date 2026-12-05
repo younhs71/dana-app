@@ -280,6 +280,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       return (
         <Screen footer={<Next label="시작하기" onClick={() => go('O01')} />}>
           <div className="welcome">
+            <p className="wordmark" aria-label="다나">
+              DANA
+            </p>
             <img className="welcome-pic" src={cheer} alt="" aria-hidden />
             <p className="q">
               약은 꼬박꼬박,
@@ -287,6 +290,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             </p>
             <p className="why">매일 곁에서, 늘 함께</p>
             <p className="sub">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+            <button
+              className="btn text"
+              onClick={() => {
+                setStart('code')
+                go('OGC')
+              }}
+            >
+              이미 쓰고 있어요 · 새 폰으로 옮겨요
+            </button>
           </div>
         </Screen>
       )
@@ -505,6 +517,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             maxLength={20}
             onChange={(e) => setName(e.target.value)}
           />
+          {isOther && (
+            <Chips
+              options={(who === 'child' ? ['첫째', '둘째', '막내'] : ['엄마', '아빠', '할머니', '할아버지']).map(
+                (v) => ({ value: v, label: v }),
+              )}
+              value={name}
+              onChange={setName}
+            />
+          )}
           <p className="sub">별명도 좋아요. 잠금 화면 알림에는 이름이 나오지 않아요.</p>
         </Screen>
       )
@@ -622,7 +643,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             value={conds.map((c) => c.name)}
             onChange={(n) =>
               setConds((cs) =>
-                cs.some((c) => c.name === n) ? cs.filter((c) => c.name !== n) : [...cs, { name: n, year: THIS_YEAR }],
+                cs.some((c) => c.name === n)
+                  ? cs.filter((c) => c.name !== n)
+                  : [...cs, { name: n, year: THIS_YEAR - 1 }],
               )
             }
           />
@@ -639,7 +662,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               className="btn small answer"
               disabled={!condDraft.trim() || conds.some((c) => c.name === condDraft.trim())}
               onClick={() => {
-                setConds((cs) => [...cs, { name: condDraft.trim(), year: THIS_YEAR }])
+                setConds((cs) => [...cs, { name: condDraft.trim(), year: THIS_YEAR - 1 }])
                 setCondDraft('')
               }}
             >
@@ -989,7 +1012,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   if (await finish(true)) go('OP11')
                 }}
               />
-              {!isOther && (
+              {!isOther ? (
                 <button
                   className="btn"
                   disabled={busy}
@@ -999,6 +1022,18 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   }}
                 >
                   혼자만 볼게요
+                </button>
+              ) : (
+                // 보호자 길(B5 OP5a): 동의는 같고, 다른 가족 초대(OP11)만 건너뛴다
+                <button
+                  className="btn"
+                  disabled={!all || busy}
+                  onClick={() => {
+                    setShare(false)
+                    go('ME')
+                  }}
+                >
+                  동의하고 혼자만 볼게요
                 </button>
               )}
             </div>
@@ -1251,7 +1286,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             </div>
           }
         >
-          <Question q="알림을 켜면 준비가 끝나요" why="허락 창이 한 번 떠요." />
+          <Question q="알림을 켜면 준비가 끝나요" why="허락 창이 한 번씩 떠요." />
           <div className="list-row">
             <Badge d={ICONS.bell} />
             <span className="grow">
@@ -1259,6 +1294,16 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <small>기록이 없거나 많이 아플 때 알려 드려요</small>
             </span>
           </div>
+          <button className="list-row" onClick={() => app.store.requestPermission('exactAlarm').catch(() => undefined)}>
+            <Badge d={ICONS.bell} />
+            <span className="grow">
+              <strong>정확한 시간</strong>
+              <small>약 시간 알림이 몇 분 늦지 않게 · 폰 설정이 열려요</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
         </Screen>
       )
     case 'OG10':

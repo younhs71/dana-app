@@ -93,6 +93,10 @@ describe('시나리오 엔진', () => {
       'SC14',
     )
     expect(candidates(base({ visits: [{ id: 'v1', at: '2026-12-04T10:00' }] })).map((x) => x.code)).toContain('SC08')
+    const am = base({ visits: [{ id: 'v1', at: '2026-12-05T10:00', remind: ['morning'] }] })
+    expect(candidates(am).find((x) => x.code === 'SC14')?.vars?.when).toBe('오늘')
+    const dayOnly = base({ visits: [{ id: 'v1', at: '2026-12-09T10:00', remind: ['day'] }] })
+    expect(candidates(dayOnly).map((x) => x.code)).not.toContain('SC14')
     const sent = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }], lastKey: { SC14: 'SC14:v1' } })
     expect(pick(defs, sent).send.map((x) => x.code)).not.toContain('SC14')
   })

@@ -198,6 +198,16 @@ function RoomSummary(props: { person: string }) {
   return <>{doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음'}</>
 }
 
+/** H1 '3시간 남음'(지났으면 '지금') */
+function untilText(at: string): string {
+  const min = Math.round((localToDate(at).getTime() - Date.now()) / 60_000)
+  if (min <= 0) return '지금'
+  if (min < 60) return `${min}분 남음`
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return m ? `${h}시간 ${m}분 남음` : `${h}시간 남음`
+}
+
 /** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
 function usePainToday(person: string | null): number {
   return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', 50).filter(
@@ -889,7 +899,15 @@ export function Home(props: {
           </button>
         </Say>
       ) : next ? (
-        <DoseCard dose={next} />
+        <>
+          <div className="card today-line" role="status">
+            <strong>
+              다음 약 · {slotName(next)} {hhmm(next.movedAt ?? next.plannedAt)} ·{' '}
+              {untilText(next.movedAt ?? next.plannedAt)}
+            </strong>
+          </div>
+          <DoseCard dose={next} />
+        </>
       ) : (
         <Say>
           <MoodPic mood="cheer" />

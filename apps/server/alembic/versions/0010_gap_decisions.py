@@ -7,6 +7,7 @@ Revises: 0009
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision = "0010"
 down_revision = "0009"
@@ -28,6 +29,8 @@ def upgrade() -> None:
         b.add_column(sa.Column("weekend_at", sa.Time(), nullable=True))
     with op.batch_alter_table("person_setting") as b:
         b.add_column(sa.Column("child_free_text", sa.Boolean(), nullable=False, server_default=sa.true()))
+    with op.batch_alter_table("visit") as b:
+        b.add_column(sa.Column("remind", sa.JSON().with_variant(postgresql.JSONB(), "postgresql"), nullable=True))
     op.create_table(
         "room_read",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
@@ -58,6 +61,8 @@ def downgrade() -> None:
         b.drop_column("weekend_at")
     with op.batch_alter_table("person_setting") as b:
         b.drop_column("child_free_text")
+    with op.batch_alter_table("visit") as b:
+        b.drop_column("remind")
     with op.batch_alter_table("person") as b:
         b.drop_constraint("ck_person_sex", type_="check")
         b.drop_column("hospital_phone")
