@@ -27,6 +27,12 @@ docs/                 설계 문서
 - 화면이 새 폰 기능을 쓰기 시작할 때만 브리지 판(`level.ts` · `Bridge.kt`)을 올린다.
 - 서버 `/v1`은 하위 호환만. 깨는 변경은 `/v2`.
 
+## 푸시 · 도메인 연결
+
+- **푸시(FCM)**: 구글 Cloud Shell에서 `infra/push_setup.sh`를 한 번 실행한다. Firebase 앱 등록, 앱 설정값(Variables `DANA_FCM_*`, Secret `DANA_FCM_API_KEY`), 서버 발송 키(Secret `DANA_FCM_SERVICE_ACCOUNT`)를 GitHub에 바로 넣고 CI를 돌린다. 값은 화면·저장소에 남지 않는다.
+- **도메인**: Cloudflare DNS에 CNAME·`asuid` TXT를 넣으면(프록시 끔) CI 배포가 `infra/domain.sh`로 확인해 이름 등록 → 무료 관리 인증서 발급·연결까지 한다. 넣을 값은 배포 작업 요약에 나온다.
+- `https://dana-api.yoonmaru.com/healthz`가 살아 있으면 CI가 APK·화면 묶음의 서버 주소를 그쪽으로 바꾼다(아니면 Azure 기본 주소).
+
 ## 로컬 실행
 
 ```

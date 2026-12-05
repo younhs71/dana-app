@@ -93,8 +93,9 @@ jobs:
         run: pip install -q pip-audit && pip-audit -r requirements.txt
 
   server-deploy:
+    # 서버 코드 또는 인프라(Bicep·도메인)가 바뀌면 배포한다
     needs: [changes, server]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -114,15 +115,37 @@ jobs:
           docker build --build-arg BUILD=${{ github.sha }} -t "$IMG" apps/server
           docker push "$IMG"
           echo "IMG=$IMG" >> "$GITHUB_ENV"
+      # DNS(Cloudflare)가 준비된 도메인만 붙인다. 아직이면 넣을 CNAME·TXT 값을 작업 요약에 적는다
+      - name: 사용자 도메인 확인(dana-api·dana.yoonmaru.com)
+        id: dom
+        run: bash infra/domain.sh "${{ vars.AZURE_RESOURCE_GROUP }}" >> "$GITHUB_OUTPUT"
       - name: 배포(Bicep — 인프라와 서버를 한 번에, 다시 돌려도 같음)
         env:
           INTERNAL: ${{ secrets.DANA_INTERNAL_SECRET }}
+          FCM_SA: ${{ secrets.DANA_FCM_SERVICE_ACCOUNT }}
         run: |
-          az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
-            -p envName="${{ vars.DANA_ENV_NAME }}" postgresName="${{ vars.DANA_PG_NAME }}" \
-               storageName="${{ vars.DANA_STORAGE_NAME }}" registryName="${{ vars.ACR_NAME }}" \
-               apiImage="$IMG" apiTargetPort=8000 internalSecret="$INTERNAL" \
-               androidCertSha256="${{ vars.DANA_ANDROID_CERT_SHA256 }}"
+          # 비밀값(JSON)은 명령줄이 아니라 러너 임시 매개변수 파일로 넘긴다(끝나면 지움)
+          PF="$RUNNER_TEMP/secret-params.json"
+          trap 'rm -f "$PF"' EXIT
+          jq -n --arg i "$INTERNAL" --arg f "$FCM_SA" \
+            '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#","contentVersion":"1.0.0.0",
+              "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f}}}' > "$PF"
+          deploy() { # $1 bindApi, $2 bindWeb
+            az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
+              -p @"$PF" \
+              -p envName="${{ vars.DANA_ENV_NAME }}" postgresName="${{ vars.DANA_PG_NAME }}" \
+                 storageName="${{ vars.DANA_STORAGE_NAME }}" registryName="${{ vars.ACR_NAME }}" \
+                 apiImage="$IMG" apiTargetPort=8000 \
+                 androidCertSha256="${{ vars.DANA_ANDROID_CERT_SHA256 }}" \
+                 apiHostname="${{ steps.dom.outputs.api_host }}" webHostname="${{ steps.dom.outputs.web_host }}" \
+                 bindApi="$1" bindWeb="$2"
+          }
+          if [ "${{ steps.dom.outputs.two_phase }}" = true ]; then
+            echo "새 도메인: 이름 먼저 올리기"
+            deploy "${{ steps.dom.outputs.p1_bind_api }}" "${{ steps.dom.outputs.p1_bind_web }}"
+            echo "관리 인증서 발급·붙이기(몇 분 걸릴 수 있음)"
+          fi
+          deploy "${{ steps.dom.outputs.bind_api }}" "${{ steps.dom.outputs.bind_web }}"
       - name: 살아 있는지(/healthz, 처음엔 깨어나느라 1~2분)
         run: |
           for i in $(seq 1 24); do
@@ -147,6 +170,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/mobile/web/package-lock.json
+      - name: 서버 주소(사용자 도메인이 살아 있으면 그쪽, 아니면 기본 주소)
+        working-directory: .
+        run: |
+          U="${{ vars.DANA_SERVER_URL }}"
+          for i in 1 2; do # 서버가 잠들어 있으면 첫 요청에 깨어난다
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+              U=https://dana-api.yoonmaru.com; break
+            fi
+          done
+          echo "SERVER_URL=$U" >> "$GITHUB_ENV"
+          echo "서버 주소: $U"
       - run: npm ci
       - name: 알려진 취약점 없는지(화면 의존성, 앱에 들어가는 것만)
         run: npm audit --omit=dev --audit-level=high
@@ -156,7 +190,7 @@ jobs:
       - run: npx tsc -b
       - run: npx vite build
         env:
-          VITE_API_BASE: ${{ vars.DANA_SERVER_URL }}
+          VITE_API_BASE: ${{ env.SERVER_URL }}
           VITE_WEB_VERSION: ${{ github.run_number }}
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
         run: |
@@ -181,11 +215,12 @@ jobs:
         run: |
           pip install cryptography
           LEVEL=$(grep -oE 'BRIDGE_LEVEL = [0-9]+' apps/mobile/web/src/bridge/level.ts | grep -oE '[0-9]+')
-          python3 scripts/web_bundle.py --dist apps/mobile/web/dist --version ${{ github.run_number }} --min-bridge "$LEVEL" --upload "${{ vars.DANA_SERVER_URL }}"
+          python3 scripts/web_bundle.py --dist apps/mobile/web/dist --version ${{ github.run_number }} --min-bridge "$LEVEL" --upload "$SERVER_URL"
 
   android:
-    needs: changes
-    if: needs.changes.outputs.android == 'true'
+    # 서버 배포(도메인 붙이기 포함)가 있으면 끝난 뒤에 — APK에 넣을 서버 주소를 정하려고
+    needs: [changes, server-deploy]
+    if: always() && needs.server-deploy.result != 'failure' && needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -201,10 +236,21 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: 서버 주소(사용자 도메인이 살아 있으면 그쪽, 아니면 기본 주소)
+        working-directory: .
+        run: |
+          U="${{ vars.DANA_SERVER_URL }}"
+          for i in 1 2; do # 서버가 잠들어 있으면 첫 요청에 깨어난다
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+              U=https://dana-api.yoonmaru.com; break
+            fi
+          done
+          echo "SERVER_URL=$U" >> "$GITHUB_ENV"
+          echo "서버 주소: $U"
       - name: 화면 빌드 · 앱에 넣기
         working-directory: apps/mobile/web
         env:
-          VITE_API_BASE: ${{ vars.DANA_SERVER_URL }}
+          VITE_API_BASE: ${{ env.SERVER_URL }}
         run: |
           npm ci
           npx vite build
@@ -221,7 +267,7 @@ jobs:
         working-directory: apps/mobile/android
         env:
           DANA_WEB_PUBLIC_KEY: ${{ vars.DANA_WEB_PUBLIC_KEY }}
-          DANA_SERVER_URL: ${{ vars.DANA_SERVER_URL }}
+          DANA_SERVER_URL: ${{ env.SERVER_URL }}
           DANA_KEYSTORE_PASSWORD: ${{ secrets.DANA_ANDROID_KEYSTORE_PASSWORD }}
           DANA_FCM_APP_ID: ${{ vars.DANA_FCM_APP_ID }}
           DANA_FCM_PROJECT_ID: ${{ vars.DANA_FCM_PROJECT_ID }}
