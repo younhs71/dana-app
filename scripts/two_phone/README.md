@@ -2,10 +2,15 @@
 
 엄마 폰(보호자) 가입 → 하늘이 폰 초대 → 하늘이 폰 연결 → 아파요 › 배 › 아주 많이 → 엄마 폰 대화방에 소식이 오는지 봅니다.
 
-- 러너: 저장소 변수 `EMU_RUNNER`(데스크탑 WSL 우분투 러너 라벨 `dana-emu`)가 있으면 그 러너, 없으면 GitHub 우분투(KVM).
+- 러너: 저장소 변수 `EMU_RUNNER`(데스크탑 WSL 우분투 러너 라벨 `dana-emu`)가 있을 때만 돕니다.
 - 시험 서버는 러너 안에서만 돕니다(SQLite, 그때그때 만든 키). 실제 서버·데이터와 무관합니다.
 - 시험 APK만 에뮬레이터 호스트(10.0.2.2) 평문 http를 허용합니다. 저장소 파일과 배포 APK는 바뀌지 않습니다.
 - 화면은 WebView 개발자 도구(CDP)를 Playwright로 연결해 누릅니다.
 - 결과: 실행 요약의 `::notice::`/`::error::` 줄, 산출물 `two-phone-N`(화면 사진·서버 로그·logcat).
 
 순서: `server.sh` → `build.sh` → `run.sh`(에뮬레이터 5554 하늘이 · 5556 엄마 → `e2e.mjs`).
+
+## 화면 보며 시험(데스크탑)
+
+WSL 우분투에서 `bash scripts/two_phone/desk.sh` → 창이 보이는 에뮬레이터 2대(5554 하늘이 · 5556 엄마)에 시험 앱이 뜹니다.
+클로이가 데스크탑 화면을 보며 누릅니다. 끝낼 때 `bash scripts/two_phone/desk.sh stop`.
