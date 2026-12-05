@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, crypto, push
-from ..access import Actor, current_actor, require_person
+from .. import alerts, crypto, erase, push
+from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
 from ..models import Device
@@ -15,7 +15,11 @@ router = APIRouter(tags=["jobs"])
 
 @router.post("/internal/jobs/tick", dependencies=[Depends(require_internal)])
 def tick(db: Session = Depends(get_db)) -> dict:
-    return alerts.tick(db)
+    out = alerts.tick(db)
+    with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
+        out["erased"] = erase.purge(db)
+    db.commit()
+    return out
 
 
 class PushIn(BaseModel):

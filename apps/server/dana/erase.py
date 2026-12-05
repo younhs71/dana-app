@@ -1,0 +1,177 @@
+"""가족 권한 바꾸기·빼기와 기록 모두 지우기(1.5, 보안설계서 10장 '파기').
+
+- 권한 바꾸기·빼기: 본인 또는 '같이 기록(manage)' 가족만. 같이 기록하는 가족이 한 명은 남아야 한다.
+  자기 연결은 권한과 상관없이 스스로 뺄 수 있다(그만 보기).
+- 모두 지우기: 누르면 바로 아무도 못 본다(챙김 연결·알림 설정 지움, 그 사람의 폰 토큰 폐기).
+  30일 뒤 주기 작업이 그 사람의 기록 줄을 실제로 지우고 사람 키를 지운다(암호학적 파기).
+  사람 줄 하나는 '지운 사람' 표시로 남긴다 — 다른 사람 기록의 '누가'(updated_by 등)가 가리키기 때문.
+  남은 줄의 이름은 키가 없어 누구도 읽을 수 없다.
+"""
+
+from datetime import datetime, timedelta
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from . import crypto, errors, rows
+from .access import Actor, bypass
+from .models import Device
+from .schema import TABLES
+
+ERASE_DAYS = 30
+
+
+def _links(db: Session, **where: str) -> list[Any]:
+    cl = TABLES["care_link"]
+    cond = [cl.c.deleted_at.is_(None)] + [cl.c[k] == v for k, v in where.items()]
+    return list(db.execute(sa.select(cl).where(*cond)))
+
+
+def _soft_delete(db: Session, table: str, row: Any, actor: Actor) -> None:
+    rows.update(
+        db,
+        table,
+        str(row.id),
+        {"deleted_at": rows.now()},
+        version=row.version,
+        actor_person=actor.person_id,
+        actor_device=actor.device_id,
+        person_id=str(row.person_id),
+    )
+
+
+def _can_manage(actor: Actor, person_id: str) -> bool:
+    return not actor.is_child_phone and actor.allowed.get(person_id) in ("self", "manage")
+
+
+def _other_managers(db: Session, person_id: str, but: str) -> int:
+    return sum(1 for link in _links(db, person_id=person_id) if link.permission == "manage" and str(link.id) != but)
+
+
+def _link_of(db: Session, person_id: str, guardian_id: str) -> Any:
+    found = _links(db, person_id=person_id, guardian_id=guardian_id)
+    if not found or person_id == guardian_id:  # 본인 연결은 바꾸거나 뺄 수 없다
+        raise errors.fail(errors.NOT_LINKED)
+    return found[0]
+
+
+# ── 가족 권한 ───────────────────────────────────────────────────────────────
+
+
+def set_permission(db: Session, actor: Actor, person_id: str, guardian_id: str, permission: str) -> None:
+    if not _can_manage(actor, person_id):
+        raise errors.fail(errors.FORBIDDEN)
+    link = _link_of(db, person_id, guardian_id)
+    if link.permission == permission:
+        return
+    if link.permission == "manage" and _other_managers(db, person_id, str(link.id)) == 0:
+        raise errors.fail(errors.LAST_MANAGER)
+    rows.update(
+        db,
+        "care_link",
+        str(link.id),
+        {"permission": permission},
+        version=link.version,
+        actor_person=actor.person_id,
+        actor_device=actor.device_id,
+        person_id=person_id,
+    )
+
+
+def remove_guardian(db: Session, actor: Actor, person_id: str, guardian_id: str) -> None:
+    """가족 빼기. 본인·같이 기록 가족이 빼거나, 그 가족이 스스로 '그만 보기'."""
+    leaving_myself = guardian_id == actor.person_id
+    if not leaving_myself and not _can_manage(actor, person_id):
+        raise errors.fail(errors.FORBIDDEN)
+    with bypass(db):  # '그만 보기'는 보기만 권한이어도 된다
+        link = _link_of(db, person_id, guardian_id)
+        if link.permission == "manage" and _other_managers(db, person_id, str(link.id)) == 0:
+            raise errors.fail(errors.LAST_MANAGER)
+        _soft_delete(db, "care_link", link, actor)
+        ap = TABLES["alert_pref"]
+        for pref in db.execute(
+            sa.select(ap).where(ap.c.person_id == person_id, ap.c.receiver_id == guardian_id, ap.c.deleted_at.is_(None))
+        ):
+            _soft_delete(db, "alert_pref", pref, actor)
+
+
+# ── 모두 지우기 ─────────────────────────────────────────────────────────────
+
+
+def erase(db: Session, actor: Actor, person_id: str) -> datetime:
+    """기록 모두 지우기. 스스로 폰을 쓰는 사람(own)은 본인만, 아니면(아이·폰 없음) 같이 기록하는 가족도."""
+    perm = actor.allowed.get(person_id)
+    if actor.is_child_phone or perm not in ("self", "manage"):
+        raise errors.fail(errors.FORBIDDEN)
+    p = TABLES["person"]
+    person = db.execute(sa.select(p).where(p.c.id == person_id)).first()
+    if person is None:
+        raise errors.fail(errors.NOT_LINKED)
+    if perm == "manage" and person.phone_kind == "own":
+        raise errors.fail(errors.FORBIDDEN)
+    now = rows.now()
+    with bypass(db):
+        # 이 사람이 혼자 챙기는 다른 사람이 있으면 멈춘다(그 사람이 아무에게도 안 보이게 되므로)
+        for link in _links(db, guardian_id=person_id):
+            other = str(link.person_id)
+            if other != person_id and link.permission == "manage" and _other_managers(db, other, str(link.id)) == 0:
+                raise errors.fail(errors.SOLE_MANAGER)
+        rows.update(
+            db,
+            "person",
+            person_id,
+            {"deleted_at": now},
+            version=person.version,
+            actor_person=actor.person_id,
+            actor_device=actor.device_id,
+            person_id=person_id,
+        )
+        for link in _links(db, person_id=person_id) + _links(db, guardian_id=person_id):
+            _soft_delete(db, "care_link", link, actor)
+        ap = TABLES["alert_pref"]
+        for pref in db.execute(
+            sa.select(ap).where(
+                sa.or_(ap.c.person_id == person_id, ap.c.receiver_id == person_id), ap.c.deleted_at.is_(None)
+            )
+        ):
+            _soft_delete(db, "alert_pref", pref, actor)
+        inv = TABLES["invite"]
+        db.execute(inv.update().where(inv.c.person_id == person_id, inv.c.status == "open").values(status="cancelled"))
+        for dev in db.scalars(sa.select(Device).where(Device.person_id == person_id)):
+            dev.revoked_at = now
+            dev.push_token = None
+    return now + timedelta(days=ERASE_DAYS)
+
+
+def _person_tables() -> list[sa.Table]:
+    """사람 열이 있는 표를 지우는 순서(다른 표가 가리키는 표가 뒤에)로. 사람·폰 표는 빼고(다른 줄이 가리킨다)."""
+    skip = ("person", "device")
+    mine = [t for n, t in TABLES.items() if "person_id" in t.c and n not in skip]
+    return list(reversed(sa.schema.sort_tables(mine)))
+
+
+def purge(db: Session, now: datetime | None = None) -> int:
+    """주기 작업: 지운 지 30일 지난 사람의 기록 줄과 키를 실제로 지운다. 지운 사람 수."""
+    now = now or rows.now()
+    p, pk = TABLES["person"], TABLES["person_key"]
+    due = [
+        str(x)
+        for x in db.execute(
+            sa.select(p.c.id).where(
+                p.c.deleted_at.is_not(None),
+                p.c.deleted_at <= now - timedelta(days=ERASE_DAYS),
+                sa.exists().where(pk.c.person_id == p.c.id),
+            )
+        ).scalars()
+    ]
+    ap, cl = TABLES["alert_pref"], TABLES["care_link"]
+    for pid in due:
+        for t in _person_tables():
+            db.execute(t.delete().where(t.c.person_id == pid))
+        db.execute(ap.delete().where(ap.c.receiver_id == pid))
+        db.execute(cl.delete().where(cl.c.guardian_id == pid))
+        db.execute(p.update().where(p.c.id == pid).values(birth_year=None))
+        db.execute(sa.update(Device).where(Device.person_id == pid).values(push_token=None))
+        crypto.forget(db, pid)
+    return len(due)

@@ -1,12 +1,13 @@
 """사람·챙김·초대 (도메인: 가족 FAM). 화면 OGN · OP1–OP11 · OF1 · OG2 · K1."""
 
+import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import errors, people
+from .. import erase, errors, people, rows
 from ..access import Actor, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device
@@ -91,3 +92,53 @@ def accept_invite(
     )
     db.commit()
     return out
+
+
+# ── 가족 권한 바꾸기·빼기 · 모두 지우기(1.5) ──────────────────────────────────
+
+
+class PermissionIn(BaseModel):
+    permission: Literal["manage", "view"]
+
+
+class EraseIn(BaseModel):
+    # 화면에서 한 번 더 확인했다는 표시(실수로 부른 요청을 막는다)
+    confirm: Literal[True]
+
+
+@router.put("/people/{person_id}/guardians/{guardian_id}", status_code=204)
+def change_permission(
+    person_id: uuid.UUID,
+    guardian_id: uuid.UUID,
+    body: PermissionIn,
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> None:
+    """X3 권한 바꾸기: 보기만 ↔ 같이 기록. 같이 기록하는 가족이 한 명은 남아야 한다."""
+    require_person(actor)
+    erase.set_permission(db, actor, str(person_id), str(guardian_id), body.permission)
+    db.commit()
+
+
+@router.delete("/people/{person_id}/guardians/{guardian_id}", status_code=204)
+def remove_guardian(
+    person_id: uuid.UUID,
+    guardian_id: uuid.UUID,
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> None:
+    """X3 가족 빼기 · 그만 보기(자기 연결). 그 가족의 이 사람 알림 설정도 지운다."""
+    require_person(actor)
+    erase.remove_guardian(db, actor, str(person_id), str(guardian_id))
+    db.commit()
+
+
+@router.post("/people/{person_id}/erase")
+def erase_person(
+    person_id: uuid.UUID, body: EraseIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    """X7 기록 모두 지우기: 바로 아무도 못 보고, 30일 뒤 실제로 지운다(보안설계서 10장)."""
+    require_person(actor)
+    after = erase.erase(db, actor, str(person_id))
+    db.commit()
+    return {"erase_after": rows.to_json("timestamptz", after)}
