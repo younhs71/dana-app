@@ -11,11 +11,20 @@ const step = (s) => console.log(`::notice::${s}`)
 let devices
 const PHONE = Symbol('phone')
 async function attach(ph) {
-  const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
-  ph.page = await wv.page()
-  await ph.page.waitForLoadState('domcontentloaded')
-  await sleep(1500)
-  ph.page.setDefaultTimeout(20000)
+  // 첫 실행 때 앱이 화면(WebView)을 한두 번 새로 만들 수 있다: 3초 동안 닫히지 않는 화면을 잡을 때까지(최대 6번)
+  for (let i = 0; i < 6; i++) {
+    const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
+    const page = await wv.page()
+    await page.waitForLoadState('domcontentloaded').catch(() => undefined)
+    await page.getByRole('button').first().waitFor({ timeout: 90000 }).catch(() => undefined)
+    await sleep(3000)
+    if (!page.isClosed()) {
+      ph.page = page
+      page.setDefaultTimeout(20000)
+      return
+    }
+  }
+  throw new Error(`${ph.name} 앱 화면을 잡지 못함(계속 닫힘)`)
 }
 async function open(dev, _port) {
   devices ??= await android.devices()
@@ -36,9 +45,15 @@ async function retry(page, fn) {
   } catch (e) {
     const ph = page[PHONE]
     if (!ph || !/closed|detached/i.test(String(e?.message))) throw e
-    console.log(`::warning::${ph.name} 화면 연결이 끊겨 다시 붙음(${doing})`)
-    await attach(ph)
-    return await fn()
+    for (let n = 1; ; n++) {
+      console.log(`::warning::${ph.name} 화면 연결이 끊겨 다시 붙음(${doing}, ${n}번째)`)
+      await attach(ph)
+      try {
+        return await fn()
+      } catch (e2) {
+        if (n >= 3 || !/closed|detached/i.test(String(e2?.message))) throw e2
+      }
+    }
   }
 }
 const click = (page, name, exact = false) => {
@@ -66,6 +81,64 @@ async function readCode(page) {
   if (code.length !== 6) throw new Error(`초대 코드가 이상함: ${code.length}자리`)
   return code
 }
+// 보이는 버튼을 정한 순서로 눌러 대화 목록(더보기 탭)까지 간다. 아이 폰 초대 화면이 나오면 코드를 읽는다
+const WALK = [
+  '카카오톡으로 보내기 · QR 보여 주기', '보내고 다음', '알았어요', '나중에 할게요', '알림 없이 계속',
+  '약은 나중에 등록할게요', '나중에 등록할게요',
+  '모두 동의해요', '동의하고 다음', '동의하고 시작하기', '아직 몰라요', '직접 적기', '약 1개 · 다음', '좋아요 · 다음',
+  '알림 켜러 가기', '엄마', '시작하기', '다음', '약 등록하러 가기',
+]
+const ONCE = new Set(['모두 동의해요', '아직 몰라요', '약 등록하러 가기', '알림 켜러 가기', '엄마'])
+async function walkToShell(page) {
+  let code = ''
+  const done = new Set()
+  let stuck = 0 // '저장 중…'처럼 버튼이 잠깐 잠긴 화면은 조금 기다렸다 다시 본다
+  for (let i = 0; i < 60; i++) {
+    await sleep(700)
+    if (await page.getByRole('button', { name: '더보기', exact: true }).first().isVisible().catch(() => false)) return code
+    const typed = async (label, value) => {
+      const box = page.getByLabel(label, { exact: true }).first()
+      if (!(await box.isVisible().catch(() => false)) || (await box.inputValue().catch(() => 'x')) !== '') return false
+      await fill(page, label, value)
+      return true
+    }
+    if (await typed('부르는 말', '엄마')) continue
+    if (!done.has('약A') && (await typed('약 더 넣기', '약A'))) {
+      done.add('약A')
+      await click(page, '약 더 넣기', true)
+      continue
+    }
+    const names = await retry(page, () => page.evaluate(() =>
+      [...document.querySelectorAll('button')]
+        .filter((b) => !b.disabled && b.offsetParent !== null)
+        .map((b) => (b.getAttribute('aria-label') || b.innerText || '').replace(/\s+/g, ' ').trim())))
+    // '엄마'(부르는 말 칩)는 이름이 딱 맞을 때만
+    const hit = (w) => names.some((n) => n === w || (w !== '엄마' && n.startsWith(w)))
+    const pick = WALK.find((w) => !(ONCE.has(w) && done.has(w)) && hit(w))
+    if (!pick) {
+      // 저장·불러오기 중이면 버튼이 잠겨 있다. 최대 약 15초(10번) 기다린 뒤에야 모른다고 끝낸다
+      if (++stuck <= 10) {
+        await sleep(800)
+        continue
+      }
+      throw new Error(`다음에 누를 버튼을 모름: ${names.slice(0, 8).join(' | ')}`)
+    }
+    stuck = 0
+    done.add(pick)
+    if (pick === '엄마') {
+      doing = "'엄마' 칩 누르기"
+      await retry(page, () => page.getByRole('button', { name: '엄마', exact: true }).first().click())
+      continue
+    }
+    console.log(`  · [${names.slice(0, 6).join(' | ')}] → ${pick}`)
+    await click(page, pick)
+    if (pick.startsWith('카카오톡으로 보내기')) {
+      code = await readCode(page)
+      await shot(page, '1-mom-invite')
+    }
+  }
+  throw new Error('대화 목록까지 못 감(60단계)')
+}
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
 
 let mom, kid
@@ -89,37 +162,8 @@ try {
   await click(m, '법정대리인')
   await click(m, '엄마', true)
   await click(m, '확인했어요')
-  let code = ''
-  if (newIntro) {
-    await click(m, '다음')
-    await click(m, '아직 몰라요') // 병 이름
-    await click(m, '약 등록하러 가기')
-    await click(m, '직접 적기')
-    await fill(m, '약 더 넣기', '약A')
-    await click(m, '약 더 넣기', true)
-    await click(m, '약 1개 · 다음')
-    await click(m, '좋아요 · 다음')
-    await click(m, '알림 켜러 가기')
-    await click(m, '나중에 할게요')
-    await click(m, '모두 동의해요')
-    await click(m, '동의하고 다음')
-    await fill(m, '부르는 말', '엄마')
-    await click(m, '다음')
-    await sleep(400)
-    await click(m, '나중에 할게요') // OP11 가족 초대
-    await click(m, '카카오톡으로 보내기 · QR 보여 주기') // OF1 아이 폰 초대
-    code = await readCode(m)
-    await shot(m, '1-mom-invite')
-    await click(m, '보내고 다음')
-    await click(m, '시작하기') // O10
-    await sleep(400)
-    await click(m, '알았어요').catch(() => undefined) // C7a
-  } else {
-    await click(m, '모두 동의해요')
-    await click(m, '동의하고 다음')
-    await fill(m, '부르는 말', '엄마')
-    await click(m, '시작하기')
-  }
+  // 그 뒤 화면은 판마다 다르다(병 이름·약·알림·동의·가족 초대·아이 폰): 보이는 버튼을 보고 끝(대화 목록)까지 간다
+  let code = await walkToShell(m)
   await m.getByRole('button', { name: '더보기' }).first().waitFor()
   step(`엄마 폰 가입 완료(${newIntro ? '새 인트로 O00~O10' : '옛 인트로'})`)
 
@@ -170,9 +214,19 @@ try {
     mom = await open(MOM, 9223)
     await sleep(3000)
     await click(mom.page, '대화', true).catch(() => undefined)
-    await mom.page.getByRole('button', { name: /하늘이/ }).first().click().catch(() => undefined)
-    seen = await mom.page.getByText("'아주 많이 아파요'").first().waitFor({ timeout: 8000 }).then(() => true, () => false)
-    if (!seen) await mom.browser.close().catch(() => undefined)
+    // 소식이 하늘이 방 또는 우리 가족 방에 온다(판마다 다름): 두 방을 차례로 본다
+    for (const room of [/하늘이/, /우리 가족/]) {
+      await click(mom.page, '대화', true).catch(() => undefined)
+      await mom.page.getByRole('button', { name: room }).first().click().catch(() => undefined)
+      seen = await mom.page.getByText(/아주 많이/).first().waitFor({ timeout: 6000 }).then(() => true, () => false)
+      if (seen) break
+      await mom.page.goBack().catch(() => undefined)
+    }
+    if (!seen) {
+      const list = await mom.page.evaluate(() => document.body.innerText).catch(() => '')
+      console.log(`  · 엄마 폰 ${i + 1}번째: ${String(list).replace(/\s+/g, ' ').slice(0, 160)}`)
+      await mom.browser.close().catch(() => undefined)
+    }
   }
   await shot(mom.page, '4-mom-news')
   if (!seen) throw new Error('엄마 폰 대화방에 소식이 안 보임')

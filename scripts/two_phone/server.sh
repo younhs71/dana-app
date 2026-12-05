@@ -9,6 +9,8 @@ python3 -m venv "$OUT/venv"
 export DANA_DATABASE_URL="sqlite:///$OUT/dana.db"
 export DANA_LOCAL_KEK="$(python3 -c 'import os,base64;print(base64.b64encode(os.urandom(32)).decode())')"
 export DANA_BUNDLE_DIR="$OUT/bundles"
+# 같은 포트에 예전 시험 서버가 남아 있으면 먼저 끈다(DB 파일을 새로 만들면 예전 서버가 "읽기 전용 DB" 오류를 냄)
+pkill -f "uvicorn dana.main:app --host 0.0.0.0 --port ${DANA_TEST_PORT:-8000}" 2>/dev/null && sleep 1 || true
 rm -f "$OUT/dana.db"
 "$OUT/venv/bin/alembic" upgrade head >/dev/null
 nohup "$OUT/venv/bin/uvicorn" dana.main:app --host 0.0.0.0 --port "${DANA_TEST_PORT:-8000}" >"$OUT/server.log" 2>&1 &

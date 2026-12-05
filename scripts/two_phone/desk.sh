@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 화면 보며 시험(데스크탑): 시험 서버 + 시험 APK + 창이 보이는 에뮬레이터 2대(왼쪽 하늘이 폰 · 오른쪽 엄마 폰).
 # 클로이가 화면을 캡처해 보며 누른다. 끝낼 때: bash scripts/two_phone/desk.sh stop
+# 윈도 에뮬레이터로 볼 때: bash scripts/two_phone/desk.sh win (서버·APK만, 에뮬레이터는 scripts/win-emulator.ps1)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 export DANA_TEST_PORT=8100  # 자동 시험(8000)과 겹치지 않게
@@ -30,6 +31,16 @@ IMG="system-images;android-34;google_apis;x86_64"
 [ -d "$SDK/system-images/android-34/google_apis/x86_64" ] || (yes 2>/dev/null | sdkmanager --install "$IMG" >/dev/null) || true
 echo "1/4 시험 서버"; bash "$ROOT/scripts/two_phone/server.sh" | sed 's/::notice:://'
 echo "2/4 시험 APK 빌드(몇 분)"; bash "$ROOT/scripts/two_phone/build.sh" >/dev/null
+if [ "${1:-}" = win ]; then
+  # 윈도 에뮬레이터용: 서버·APK만. 윈도 에뮬레이터의 10.0.2.2 = 윈도 localhost → WSL 8100(localhost 전달)
+  winpath() { printf '\\\\wsl.localhost\\%s%s\n' "${WSL_DISTRO_NAME:-Ubuntu-24.04}" "$(printf '%s' "$1" | tr '/' '\\')"; }
+  echo "준비 끝(윈도용). 시험 서버 8100번을 켜 두었어요."
+  echo "결함대장에 적을 판: 시험 APK 0.1.0(로컬) · $(git -C "$ROOT" log -1 --format='%h (%ad)' --date=format:'%Y-%m-%d %H:%M') · 화면 = APK 안 화면 같은 커밋"
+  echo "윈도 PowerShell에서:"
+  echo "  powershell -ExecutionPolicy Bypass -File \"$(winpath "$ROOT/scripts/win-emulator.ps1")\" -Run"
+  echo "끝낼 때: bash scripts/two_phone/desk.sh stop"
+  exit 0
+fi
 echo "3/4 에뮬레이터 2대(창이 떠요)"
 for n in kid:5558 mom:5560; do
   name=${n%%:*}; port=${n##*:}
