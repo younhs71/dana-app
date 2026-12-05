@@ -16,6 +16,10 @@
   파일 ID를 주지 않으면 DRIVE_FILE_ID(배포 APK 고정 파일)를 쓴다. 소스 zip 동기화에도 같은 방식으로 쓴다
 표준 출력: 성공 시 보기 링크 한 줄. 진행 기록은 표준 오류로 낸다.
 설정이 비었거나 실패하면 아무것도 출력하지 않고 0으로 끝낸다(빌드는 실패시키지 않는다).
+
+같은 APK 두 번 보내지 않기: 환경 변수 RELEASE_KEY(앱 내용을 가르는 값의 해시)를 주면
+드라이브 파일의 appProperties.release_key와 비교해 같으면 올리지 않고 3으로 끝낸다(메일도 보내지 않게).
+화면만 바뀐 병합은 앱이 스스로 화면 묶음을 받으므로(OTA) 새 APK가 필요 없다.
 """
 
 import base64
@@ -81,9 +85,21 @@ def access_token(key: dict) -> str:
         return json.loads(r.read())["access_token"]
 
 
-def overwrite(tok: str, file_id: str, apk: str, mime: str = APK_MIME) -> str:
+def current_key(tok: str, file_id: str) -> str:
+    req = urllib.request.Request(
+        f"https://www.googleapis.com/drive/v3/files/{file_id}?fields=appProperties&supportsAllDrives=true",
+        headers={"Authorization": f"Bearer {tok}"},
+    )
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return (json.loads(r.read()).get("appProperties") or {}).get("release_key", "")
+
+
+def overwrite(tok: str, file_id: str, apk: str, mime: str = APK_MIME, release_key: str = "") -> str:
     size = os.path.getsize(apk)
-    meta = json.dumps({"name": os.path.basename(apk)}).encode()
+    body: dict = {"name": os.path.basename(apk)}
+    if release_key:
+        body["appProperties"] = {"release_key": release_key}
+    meta = json.dumps(body).encode()
     req = urllib.request.Request(
         f"{UPLOAD}/{file_id}?uploadType=resumable&fields=id,webViewLink&supportsAllDrives=true",
         data=meta,
@@ -115,7 +131,11 @@ def main() -> int:
     try:
         key = json.loads(raw)
         tok = access_token(key)
-        link = overwrite(tok, file_id, apk, mime)
+        release_key = os.environ.get("RELEASE_KEY", "").strip()
+        if release_key and current_key(tok, file_id) == release_key:
+            log("::notice::앱 내용이 지난 배포와 같아 APK를 올리지 않습니다(화면은 OTA로 갑니다)")
+            return 3
+        link = overwrite(tok, file_id, apk, mime, release_key)
     except urllib.error.HTTPError as e:
         reason = ""
         try:
