@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../app/context'
-import { NeedNetwork, StepError, type PersonInput } from '../data/people'
+import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
 import { InviteAccept } from './Family'
 
@@ -70,7 +70,7 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
       setError(
         e instanceof NeedNetwork
           ? '인터넷에 연결되면 다시 눌러 주세요'
-          : `저장하지 못했어요. 다시 눌러 주세요 (${e instanceof StepError ? e.message : '알 수 없음'})`,
+          : `저장하지 못했어요. 다시 눌러 주세요 (${e instanceof StepError ? e.message : why(e)})`,
       )
     } finally {
       setBusy(false)

@@ -40,6 +40,12 @@ export function serverPeople(call: Call, store: Store): People {
   }
 }
 
+/** 화면에 붙일 짧은 실패 이유(진단용). 네이티브 오류 메시지의 앞부분만, 개인 정보는 들어가지 않는다 */
+export function why(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e)
+  return m.replace(/[\r\n]+/g, ' ').slice(0, 120) || '알 수 없음'
+}
+
 /** 어느 단계에서 실패했는지 화면에 짧게 보이게(진단용, 개인 정보 없음) */
 export class StepError extends Error {
   constructor(
