@@ -265,9 +265,12 @@ export function KidShell() {
         <button
           className="btn primary"
           style={big}
-          onClick={() => {
+          onClick={async () => {
             remember('dana.kidIntro', '1')
             setIntro(false)
+            // 아이 폰에는 더보기가 없어서 여기서 알림 허락을 한 번 묻는다(약 시간 알림·다시 묻기)
+            const st = await app.store.alarmStatus().catch(() => null)
+            if (st && !st.notifications) await app.store.requestPermission('notifications').catch(() => undefined)
           }}
         >
           좋아요, 같이 해요
