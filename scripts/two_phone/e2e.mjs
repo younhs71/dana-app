@@ -92,7 +92,8 @@ const ONCE = new Set(['모두 동의해요', '아직 몰라요', '약 등록하�
 async function walkToShell(page) {
   let code = ''
   const done = new Set()
-  for (let i = 0; i < 40; i++) {
+  let stuck = 0 // '저장 중…'처럼 버튼이 잠깐 잠긴 화면은 조금 기다렸다 다시 본다
+  for (let i = 0; i < 60; i++) {
     await sleep(700)
     if (await page.getByRole('button', { name: '더보기', exact: true }).first().isVisible().catch(() => false)) return code
     const typed = async (label, value) => {
@@ -112,7 +113,15 @@ async function walkToShell(page) {
         .filter((b) => !b.disabled && b.offsetParent !== null)
         .map((b) => (b.getAttribute('aria-label') || b.innerText || '').replace(/\s+/g, ' ').trim())))
     const pick = WALK.find((w) => !(ONCE.has(w) && done.has(w)) && names.some((n) => n === w || n.startsWith(w)))
-    if (!pick) throw new Error(`다음에 누를 버튼을 모름: ${names.slice(0, 8).join(' | ')}`)
+    if (!pick) {
+      // 저장·불러오기 중이면 버튼이 잠겨 있다. 최대 약 15초(10번) 기다린 뒤에야 모른다고 끝낸다
+      if (++stuck <= 10) {
+        await sleep(800)
+        continue
+      }
+      throw new Error(`다음에 누를 버튼을 모름: ${names.slice(0, 8).join(' | ')}`)
+    }
+    stuck = 0
     done.add(pick)
     console.log(`  · [${names.slice(0, 6).join(' | ')}] → ${pick}`)
     await click(page, pick)
@@ -121,7 +130,7 @@ async function walkToShell(page) {
       await shot(page, '1-mom-invite')
     }
   }
-  throw new Error('대화 목록까지 못 감(40단계)')
+  throw new Error('대화 목록까지 못 감(60단계)')
 }
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
 
