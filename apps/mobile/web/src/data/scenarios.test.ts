@@ -9,6 +9,8 @@ const defs: ScenarioDef[] = [
   ['SC07', 3],
   ['SC09', 5],
   ['SC12', 4],
+  ['SC08', 4],
+  ['SC14', 4],
 ].map(([code, priority]) => ({
   code: String(code),
   priority: Number(priority),
@@ -74,5 +76,23 @@ describe('시나리오 엔진', () => {
     const r = pick(defs, f)
     expect(r.send).toEqual([])
     expect(r.held.map((c) => c.code)).toEqual(['SC12'])
+  })
+
+  it('진료 일주일 전(SC14)·다음 날(SC08), 진료마다 한 번', () => {
+    const soon = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }] })
+    const c = candidates(soon).find((x) => x.code === 'SC14')
+    expect(c?.vars?.when).toBe('12월 12일')
+    expect(
+      candidates(base({ visits: [{ id: 'v1', at: '2026-12-06T10:00' }] })).find((x) => x.code === 'SC14')?.vars?.when,
+    ).toBe('내일')
+    expect(candidates(base({ visits: [{ id: 'v1', at: '2026-12-13T10:00' }] })).map((x) => x.code)).not.toContain(
+      'SC14',
+    )
+    expect(candidates(base({ visits: [{ id: 'v1', at: '2026-12-05T10:00' }] })).map((x) => x.code)).not.toContain(
+      'SC14',
+    )
+    expect(candidates(base({ visits: [{ id: 'v1', at: '2026-12-04T10:00' }] })).map((x) => x.code)).toContain('SC08')
+    const sent = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }], lastKey: { SC14: 'SC14:v1' } })
+    expect(pick(defs, sent).send.map((x) => x.code)).not.toContain('SC14')
   })
 })

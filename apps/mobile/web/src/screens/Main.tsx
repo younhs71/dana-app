@@ -103,14 +103,16 @@ export function ChatList(props: {
   )
 }
 
-export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm'
+export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add'
 
 /** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
 const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
   SC01: { 불편해요: 'symptom' },
   SC02: { '더 아파요': 'symptom' },
   SC07: { '지금 적기': 'night' },
+  SC08: { 바뀌었어요: 'add' },
   SC09: { '한 장 보기': 'records' },
+  SC14: { 볼게요: 'visit' },
 }
 
 /** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 여남이가 먼저 거는 말(시나리오). 약이 없으면 C11 안내 */

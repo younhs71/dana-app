@@ -135,7 +135,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
         value={hospital ?? String(v?.hospital ?? '')}
         onChange={(e) => setHospital(e.target.value)}
       />
-      <p className="sub">일주일 전에 여남이가 알려 드려요</p>
+      <p className="sub">일주일 전부터 여남이가 대화방에서 알려 드려요</p>
       {(props.memo || v) && (
         <>
           <label className="sub">진료 뒤 메모</label>
