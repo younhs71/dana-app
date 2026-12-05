@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
@@ -80,7 +80,10 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const who = person === app.me ? '' : `${nameOf(app.persons, person)} · `
   const dup = existing.find((m) => String(m.name).trim() === draft.name.trim() && !m.deleted_at)
   const total = 4
-  const endsOn = days ? addDays(received, days - 1) : null
+  // 받은 날로 세면 이미 끝난 약(오래된 봉투)이면 오늘부터 센다. 받은 날(처방일)은 그대로 둔다
+  const stale = Boolean(days && addDays(received, days - 1) < todayIso())
+  const fromDay = stale ? todayIso() : received
+  const endsOn = days ? addDays(fromDay, days - 1) : null
   const usedInBundle = new Set(SLOTS.flatMap((s) => slots[s].meds))
   const singles = together === 'single' ? meds : meds.filter((m) => !usedInBundle.has(m.id))
 
@@ -89,6 +92,14 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       const has = cur[s].meds.includes(id)
       return { ...cur, [s]: { ...cur[s], meds: has ? cur[s].meds.filter((x) => x !== id) : [...cur[s].meds, id] } }
     })
+  }
+
+  // 저장을 다시 눌러도 같은 줄을 고쳐 쓰게(새 줄이 겹겹이 생기지 않게) id를 이 화면 동안 고정한다
+  const ids = useRef(new Map<string, string>())
+  const idOf = (key: string) => {
+    let v = ids.current.get(key)
+    if (!v) ids.current.set(key, (v = newId()))
+    return v
   }
 
   async function save() {
@@ -113,7 +124,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       })
       const scheduleRow = (bundleId: string, slot: Slot, meal: Meal, quiet: boolean) => ({
         ...base,
-        id: newId(),
+        id: idOf(`schedule:${bundleId}:${slot}`),
         bundle_id: bundleId,
         slot,
         fixed_time: null,
@@ -124,7 +135,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       })
       const inBundle = meds.filter((m) => together === 'bundle' && usedInBundle.has(m.id))
       if (inBundle.length > 0) {
-        const bid = newId()
+        const bid = idOf('bundle')
         await s.write('med_bundle', {
           ...base,
           id: bid,
@@ -142,13 +153,18 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           const sch = scheduleRow(bid, slot, p.meal, p.quiet)
           await s.write('dose_schedule', sch)
           for (const id of p.meds)
-            await s.write('schedule_item', { ...base, id: newId(), schedule_id: sch.id, medication_id: id })
+            await s.write('schedule_item', {
+              ...base,
+              id: idOf(`item:${sch.id}:${id}`),
+              schedule_id: sch.id,
+              medication_id: id,
+            })
         }
       }
       for (const m of singles) {
         const plan = single[m.id]
         if (!plan || plan.slots.length === 0) continue
-        const bid = newId()
+        const bid = idOf(`single:${m.id}`)
         await s.write('med_bundle', {
           ...base,
           id: bid,
@@ -163,7 +179,12 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         for (const slot of plan.slots) {
           const sch = scheduleRow(bid, slot, plan.meal, slots[slot].quiet)
           await s.write('dose_schedule', sch)
-          await s.write('schedule_item', { ...base, id: newId(), schedule_id: sch.id, medication_id: m.id })
+          await s.write('schedule_item', {
+            ...base,
+            id: idOf(`item:${sch.id}:${m.id}`),
+            schedule_id: sch.id,
+            medication_id: m.id,
+          })
         }
       }
       app.bump()
@@ -584,7 +605,10 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             onClick={() => setKeepTaking((v) => !v)}
           />
           {!keepTaking && endsOn && (
-            <p className="notice">끝나는 날 {monthDay(endsOn)} · 3일 전 · 하루 전에 알려 드려요</p>
+            <p className="notice">
+              {stale && `받은 날로 세면 이미 지났어요. 오늘부터 ${days}일로 잡았어요 · `}
+              끝나는 날 {monthDay(endsOn)} · 3일 전 · 하루 전에 알려 드려요
+            </p>
           )}
         </Screen>
       )
@@ -638,7 +662,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <button className="choice" onClick={() => go('MA6')}>
             기간
             <small>
-              {keepTaking ? '계속 먹는 약' : `${monthDay(received)} ~ ${endsOn ? monthDay(endsOn) : ''} · ${days}일분`}
+              {keepTaking ? '계속 먹는 약' : `${monthDay(fromDay)} ~ ${endsOn ? monthDay(endsOn) : ''} · ${days}일분`}
             </small>
           </button>
           <button className="choice" onClick={() => go('MA7')}>

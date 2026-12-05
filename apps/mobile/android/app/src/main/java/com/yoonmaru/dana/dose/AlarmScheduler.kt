@@ -107,7 +107,8 @@ object AlarmScheduler {
                 if (pi != null) am.cancel(pi)
             }
         }
-        d.db.delete("alarm_slot", null, null)
+        // SQLCipher는 whereArgs가 null이면 실패한다(Attempt to get length of null array) → 빈 배열
+        d.db.delete("alarm_slot", "1 = 1", emptyArray())
     }
 
     private val FINAL = setOf("taken", "not_taken", "no_record")
