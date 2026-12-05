@@ -34,7 +34,15 @@ object DoseNotifier {
         )
     }
 
-    fun show(context: Context, occurrenceId: String, slot: String?, quiet: Boolean, child: Boolean) {
+    /** fullScreen: 아이 폰 잠금 화면 알람(K2L) — 잠겨 있으면 앱 화면(K2)이 잠금 위로 뜬다 */
+    fun show(
+        context: Context,
+        occurrenceId: String,
+        slot: String?,
+        quiet: Boolean,
+        child: Boolean,
+        fullScreen: Boolean = false
+    ) {
         channels(context)
         val id = occurrenceId.hashCode()
         val open = PendingIntent.getActivity(
@@ -59,6 +67,37 @@ object DoseNotifier {
             )
             .addAction(0, "먹었어요", action(context, occurrenceId, DoseActionReceiver.TAKEN))
             .addAction(0, laterLabel(child), action(context, occurrenceId, DoseActionReceiver.LATER))
+        if (fullScreen) {
+            val lock = PendingIntent.getActivity(
+                context,
+                id xor LOCK_BIT,
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(MainActivity.EXTRA_LOCK, true),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            n.setFullScreenIntent(lock, true).setCategory(NotificationCompat.CATEGORY_ALARM)
+        }
+        context.getSystemService(NotificationManager::class.java).notify(id, n.build())
+    }
+
+    /** 아이 아픈 곳 다시 묻기 알림. 잠금 화면에 곳 이름 없음 */
+    fun recheck(context: Context, id: Int) {
+        channels(context)
+        val open = PendingIntent.getActivity(
+            context,
+            id,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(context, CH_SOUND)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("아픈 곳은 지금 어때요?")
+            .setContentText("눌러서 여남이에게 알려 줘요")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, n)
     }
@@ -85,6 +124,7 @@ object DoseNotifier {
     }
 
     private const val NIGHT_ID = 7_003
+    private const val LOCK_BIT = 0x40000000
 
     fun laterLabel(child: Boolean): String = if (child) "조금 뒤에" else "조금 있다가"
 

@@ -1057,3 +1057,11 @@ textarea.field {
 .text-size .chips {
   margin-top: 8px;
 }
+.kid .kid-cheer {
+  font-size: 24px;
+  align-self: center;
+  max-width: 90%;
+}
+.kid .sound {
+  align-self: center;
+}

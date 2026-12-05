@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import androidx.activity.result.ActivityResult
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
@@ -32,6 +33,7 @@ import com.yoonmaru.dana.sync.LocalStore
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.WebUpdater
 import java.time.LocalDate
+import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -53,8 +55,33 @@ class DanaCorePlugin : Plugin() {
                 .put("native", BuildConfig.VERSION_CODE)
                 .put("web", WebUpdater.webVersion(context))
                 .put("bridge", Bridge.LEVEL)
+                // 이 APK에 있는 덧붙인 기능(브리지 판을 올리지 않고 화면이 확인해 쓴다)
+                .put("tts", true)
         )
     }
+
+    /** 여남이 목소리(♪): 글을 한국어로 읽는다. 폰 안 음성 엔진만, 글은 밖으로 보내지 않는다 */
+    @PluginMethod
+    fun speak(call: PluginCall) {
+        val text = call.getString("text") ?: ""
+        val ready = tts
+        if (ready != null) {
+            ready.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dana")
+            call.resolve()
+            return
+        }
+        tts = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale.KOREAN
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dana")
+                call.resolve()
+            } else {
+                call.reject("음성 엔진이 없어요", "TTS_UNAVAILABLE")
+            }
+        }
+    }
+
+    private var tts: TextToSpeech? = null
 
     /** 기기 토큰(Keystore 보관). 화면은 메모리에만 두고 fetch에 붙인다 */
     @PluginMethod
@@ -255,7 +282,9 @@ class DanaCorePlugin : Plugin() {
             "life_time",
             "busy_window",
             "person",
-            "device_setting"
+            "device_setting",
+            "person_setting",
+            "symptom_record"
         )
         const val REQ_NOTIFICATIONS = 7001
     }

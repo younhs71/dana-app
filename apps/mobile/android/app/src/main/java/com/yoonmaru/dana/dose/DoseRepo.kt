@@ -19,6 +19,53 @@ class DoseRepo(private val d: DanaDb) {
         if (it.moveToFirst() && it.getString(0) == "child") "child_phone" else "self"
     }
 
+    /** 아이 폰 잠금 화면 알람(K2L) — 보호자가 F5에서 켠다 */
+    fun childLockAlarm(person: String): Boolean = d.db.query(
+        "SELECT child_lock_alarm FROM person_setting WHERE person_id = ? AND deleted_at IS NULL LIMIT 1",
+        arrayOf(person)
+    ).use { it.moveToFirst() && it.getLong(0) != 0L }
+
+    /**
+     * 아이 아픈 곳 다시 묻기(K7 뒤, B5-1): 아이 폰에서 적은 기록마다 간격(F5, 기본 30분) × 1·2번째.
+     * 화면이 답하면 chat_message.subject_key 'recheck:{기록}:{k}', 나아졌으면 'recheck:{기록}:done'을 남긴다.
+     * 돌려주는 것: (기록 id, k, 울릴 시각 ms). 3시간 지난 기록은 묻지 않는다.
+     */
+    fun rechecks(person: String, now: Long): List<Triple<String, Int, Long>> {
+        val gap = d.db.query(
+            "SELECT recheck_interval_min FROM person_setting WHERE person_id = ? AND deleted_at IS NULL LIMIT 1",
+            arrayOf(person)
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 30L } * 60_000L
+        val answered = d.db.query(
+            "SELECT subject_key FROM chat_message WHERE person_id = ? AND subject_key LIKE 'recheck:%' " +
+                "AND deleted_at IS NULL",
+            arrayOf(person)
+        ).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
+        return d.db.query(
+            "SELECT id, created_at FROM symptom_record WHERE person_id = ? AND entered_via = 'child_phone' " +
+                "AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 5",
+            arrayOf(person)
+        ).use { c ->
+            generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toList()
+        }.flatMap { (id, created) ->
+            val at = runCatching { java.time.Instant.parse(created).toEpochMilli() }.getOrNull()
+            if (at == null || now - at > 3 * 3_600_000L || "recheck:$id:done" in answered) {
+                emptyList()
+            } else {
+                val last = when {
+                    "recheck:$id:2" in answered -> 2
+                    "recheck:$id:1" in answered -> 1
+                    else -> 0
+                }
+                (1..2).filter { it > last }.map { Triple(id, it, at + gap * it) }
+            }
+        }
+    }
+
+    fun recheckOpen(person: String, record: String, k: Int): Boolean = d.db.query(
+        "SELECT count(*) FROM chat_message WHERE person_id = ? AND subject_key IN (?, ?) AND deleted_at IS NULL",
+        arrayOf(person, "recheck:$record:$k", "recheck:$record:done")
+    ).use { it.moveToFirst() && it.getInt(0) == 0 }
+
     fun schedules(person: String): List<DosePlanner.Schedule> = d.db.query(
         "SELECT s.id, s.bundle_id, s.slot, s.fixed_time, s.alert_mode, s.starts_on, s.ends_on FROM dose_schedule s " +
             "JOIN med_bundle b ON b.id = s.bundle_id " +

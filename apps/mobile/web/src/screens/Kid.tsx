@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { useEffect, useState } from 'react'
+import { DanaCore } from '../bridge/core'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
+import type { Row } from '../bridge/core'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
@@ -44,6 +47,76 @@ export function KidShell() {
   )
   const next = doses.find((d) => d.status !== 'taken' && d.status !== 'not_taken')
   const cheer = [...msgs].reverse().find((m) => m.kind === 'cheer')
+  const guardian = nameOf(app.persons, guardianOf(app.persons, me))
+
+  // ♪ 여남이 목소리: 이 APK에 음성 기능이 있을 때만 버튼을 보인다
+  const [tts, setTts] = useState(false)
+  useEffect(() => {
+    if (Capacitor.isNativePlatform())
+      DanaCore.appInfo()
+        .then((i) => setTts(Boolean((i as { tts?: boolean }).tts)))
+        .catch(() => undefined)
+  }, [])
+  const Sound = (p: { text: string }) =>
+    tts ? (
+      <button
+        className="btn text sound"
+        aria-label="소리로 듣기"
+        onClick={() => DanaCore.speak({ text: p.text }).catch(() => setTts(false))}
+      >
+        ♪ 소리로 듣기
+      </button>
+    ) : null
+
+  // K1 처음 열 때 한 번
+  const [intro, setIntro] = useState(() => !seen('dana.kidIntro'))
+  // K8 새 응원(하루 안, 아직 안 본 것)
+  const [cheerSeen, setCheerSeen] = useState(() => seenValue('dana.cheerSeen'))
+  const newCheer =
+    cheer && cheer.id !== cheerSeen && Date.now() - Date.parse(String(cheer.created_at)) < 86_400_000 ? cheer : null
+  const markCheer = () => {
+    if (!cheer) return
+    remember('dana.cheerSeen', String(cheer.id))
+    setCheerSeen(String(cheer.id))
+  }
+
+  // K7 뒤 다시 묻기(B5-1): 아이 폰에서 적은 기록마다 간격 × 1·2번째. 답은 가족 방에 한 줄로 남긴다
+  const recent = useRows('symptom_record', { person_id: me, entered_via: 'child_phone' }, 'created_at desc', 5)
+  const mine = useRows('chat_message', { person_id: me }, 'created_at desc', 200)
+  const answered = new Set(mine.map((m) => String(m.subject_key ?? '')).filter((k) => k.startsWith('recheck:')))
+  const gap = Number(setting?.recheck_interval_min ?? 30) * 60_000
+  const recheck = recent
+    .flatMap((r) => {
+      const at = Date.parse(String(r.created_at))
+      if (!at || now.getTime() - at > 3 * 3_600_000 || answered.has(`recheck:${r.id}:done`)) return []
+      // 늦게 답한 것은 그 앞 차례도 답한 셈(두 번째에 답하면 첫 번째는 다시 묻지 않음)
+      const last = answered.has(`recheck:${r.id}:2`) ? 2 : answered.has(`recheck:${r.id}:1`) ? 1 : 0
+      return [1, 2]
+        .filter((k) => k > last && now.getTime() >= at + gap * k)
+        .slice(-1)
+        .map((k) => ({ r, k }))
+    })
+    .at(0)
+  async function answerRecheck(r: Row, k: number, answer: '나아졌어요' | '그대로예요' | '더 아파요') {
+    if (!family) return
+    await app.store.write('chat_message', {
+      id: newId(),
+      person_id: me,
+      room_id: family.id,
+      sender_kind: 'person',
+      sender_id: me,
+      kind: 'send_phrase',
+      subject_key: `recheck:${r.id}:${answer === '그대로예요' ? k : 'done'}`,
+      body: `${String(r.place_name)} · 지금은 ${answer}`,
+      quiet: false,
+      created_at: new Date().toISOString(),
+    })
+    app.bump()
+    if (answer === '더 아파요') {
+      setPlace(String(r.place_id))
+      setStep('K6')
+    }
+  }
 
   async function send(kind: 'send_phrase' | 'memo', body: string) {
     if (!family) return
@@ -91,6 +164,7 @@ export function KidShell() {
           <br />
           먹었어요?
         </p>
+        <Sound text={`${slotName(due)} 먹었어요?`} />
         <button
           className="btn primary"
           style={big}
@@ -111,6 +185,92 @@ export function KidShell() {
           }}
         >
           조금 뒤에
+        </button>
+      </Screen>
+    )
+
+  if (recheck && step === 'K4')
+    return (
+      <Screen>
+        <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '4vh' }} />
+        <p className="q center">
+          {String(recheck.r.place_name)}는
+          <br />
+          지금 어때요?
+        </p>
+        <Sound text={`${String(recheck.r.place_name)}는 지금 어때요?`} />
+        {(['나아졌어요', '그대로예요', '더 아파요'] as const).map((a) => (
+          <button
+            key={a}
+            className={a === '더 아파요' ? 'btn primary' : 'btn'}
+            style={big}
+            onClick={() => answerRecheck(recheck.r, recheck.k, a)}
+          >
+            {a}
+          </button>
+        ))}
+        <p className="sub center">누르면 {guardian}에게도 보여요</p>
+      </Screen>
+    )
+
+  if (newCheer && step === 'K4')
+    return (
+      <Screen>
+        <p className="q center" style={{ marginTop: '4vh' }}>
+          {guardian}가
+          <br />
+          응원을 보냈어요
+        </p>
+        <div className="bubble kid-cheer">{String(newCheer.body)}</div>
+        <Sound text={`${guardian}가 응원을 보냈어요. ${String(newCheer.body)}`} />
+        <p className="section">{guardian}에게 답하기</p>
+        <div className="say-list">
+          {sendPhrases.slice(0, 4).map((t) => (
+            <button
+              key={t}
+              className="btn answer"
+              onClick={async () => {
+                await send('send_phrase', t)
+                markCheer()
+              }}
+            >
+              {t}
+            </button>
+          ))}
+          <button className="btn text" onClick={markCheer}>
+            다음에 답할게요
+          </button>
+        </div>
+      </Screen>
+    )
+
+  if (intro && step === 'K4')
+    return (
+      <Screen>
+        <img className="hero hop" src={cheerPic} alt="" aria-hidden style={{ marginTop: '4vh' }} />
+        <p className="q center">안녕하세요!</p>
+        <p className="center" style={{ fontSize: 20 }}>
+          나는 여남이예요.
+          <br />
+          약 먹는 것도, 아픈 곳도
+          <br />
+          같이 챙길게요.
+        </p>
+        <p className="sub center">
+          약 먹을 때가 되면 내가 먼저 물어볼게요. 아프면 '아파요'를 눌러요. {guardian}가 바로 알아요.
+        </p>
+        <Sound
+          text={`안녕하세요! 나는 여남이예요. 약 먹는 것도, 아픈 곳도 같이 챙길게요. 아프면 아파요를 눌러요. ${guardian}가 바로 알아요.`}
+        />
+        <button
+          className="btn primary"
+          style={big}
+          onClick={() => {
+            remember('dana.kidIntro', '1')
+            setIntro(false)
+          }}
+        >
+          좋아요, 같이 해요
         </button>
       </Screen>
     )
@@ -185,6 +345,7 @@ export function KidShell() {
             <br />
             알렸어요
           </p>
+          <p className="sub center">조금 뒤에 지금은 어떤지 다시 물어볼게요</p>
           <button className="btn primary" style={big} onClick={() => setStep('K4')}>
             알았어요
           </button>
@@ -255,6 +416,22 @@ export function KidShell() {
       </button>
     </Screen>
   )
+}
+
+function seenValue(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+const seen = (key: string) => seenValue(key) !== ''
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // 저장 못 하면 다음에 한 번 더 보일 뿐
+  }
 }
 
 function guardianOf(persons: { id: string; created_by?: unknown }[], me: string): string {
