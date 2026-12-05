@@ -1,0 +1,73 @@
+# 쓰지 않게 된 다나 Azure 자원 정리(1회용, 손으로 실행). 2026-12-05 팀장 승인.
+# 지우는 것은 아래 셋뿐이다. 구앱 환경 daoncare-env·구앱 서버·DB·저장소·레지스트리·Key Vault·관리 ID는 건드리지 않는다.
+#   - dana-api    : 다나 예전 서버(구앱 환경 안). v0.1.86부터 dana(dana-cae)를 쓴다
+#   - dana-server : 첫 시도 서버(Express 환경)
+#   - dana-env    : 첫 시도 환경(Express 모드)
+name: cleanup-old-dana
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: '지우려면 "삭제"라고 쓰세요'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == '삭제'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: 확인 뒤 삭제
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: |
+          set -euo pipefail
+          app() { az resource show -g "$RG" -n "$1" --resource-type Microsoft.App/containerApps -o json 2>/dev/null || true; }
+          del_app() { # 이름, 있어야 할 환경 이름
+            local j env
+            j=$(app "$1")
+            if [ -z "$j" ]; then echo "$1: 없음(이미 지워짐)"; return; fi
+            env=$(jq -r '.properties.managedEnvironmentId // .properties.environmentId' <<<"$j"); env=${env##*/}
+            if [ "$env" != "$2" ]; then echo "$1: 환경이 $env 라서 지우지 않음(예상 $2)"; exit 1; fi
+            az resource delete --ids "$(jq -r .id <<<"$j")" -o none
+            echo "$1: 삭제함(환경 $env)"
+          }
+          # 다나 서버 dana가 dana-cae에서 살아 있는지 먼저 확인(아니면 아무것도 지우지 않음)
+          cur=$(app dana)
+          [ -n "$cur" ] || { echo "현재 서버 dana가 없어 중단"; exit 1; }
+          curenv=$(jq -r '.properties.managedEnvironmentId // .properties.environmentId' <<<"$cur")
+          [ "${curenv##*/}" = dana-cae ] || { echo "현재 서버 dana의 환경이 dana-cae가 아니라 중단"; exit 1; }
+
+          del_app dana-api "${{ vars.DANA_ENV_NAME }}"
+          del_app dana-server dana-env
+
+          e=$(az resource show -g "$RG" -n dana-env --resource-type Microsoft.App/managedEnvironments -o json 2>/dev/null || true)
+          if [ -z "$e" ]; then
+            echo "dana-env: 없음(이미 지워짐)"
+          else
+            mode=$(jq -r '.properties.environmentMode // empty' <<<"$e")
+            left=0
+            for n in $(az resource list -g "$RG" --resource-type Microsoft.App/containerApps --query "[].name" -o tsv); do
+              en=$(app "$n" | jq -r '.properties.managedEnvironmentId // .properties.environmentId // ""')
+              [ "${en##*/}" = dana-env ] && left=$((left + 1))
+            done
+            if [ "$mode" != Express ] || [ "${left:-0}" != 0 ]; then
+              echo "dana-env: 모드 $mode, 남은 앱 $left 개라 지우지 않음"; exit 1
+            fi
+            az resource delete --ids "$(jq -r .id <<<"$e")" -o none
+            echo "dana-env: 삭제함"
+          fi
+          echo "남은 Container Apps:"
+          az resource list -g "$RG" --resource-type Microsoft.App/containerApps --query "[].name" -o tsv
