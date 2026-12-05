@@ -13,8 +13,8 @@ export function Face(props: { large?: boolean }) {
 const MOODS = { cheer, pain, water, sleep } as const
 export type Mood = keyof typeof MOODS
 
-export function MoodPic(props: { mood: Mood }) {
-  return <img className="mood" src={MOODS[props.mood]} alt="" aria-hidden />
+export function MoodPic(props: { mood: Mood; small?: boolean }) {
+  return <img className={props.small ? 'mood sm' : 'mood'} src={MOODS[props.mood]} alt="" aria-hidden />
 }
 
 /** 여남이가 하는 말: 왼쪽 얼굴 + 꼬리 있는 말풍선 */
