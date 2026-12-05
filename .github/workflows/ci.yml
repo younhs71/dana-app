@@ -233,14 +233,14 @@ jobs:
           name: dana-debug-${{ github.run_number }}
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
-      # 구앱과 같은 방식: 드라이브 '배포' 폴더의 고정 파일(Dana_latest.apk)을 덮어쓰고 메일로 링크를 보낸다.
+      # 구앱과 같은 방식: 드라이브 다온케어/새앱_다나/배포 폴더의 고정 파일(Dana_latest.apk)을 덮어쓰고 메일로 링크를 보낸다.
       # 설정(GitHub 저장소): Secrets DRIVE_SA_KEY · RELEASE_MAIL_USER · RELEASE_MAIL_APP_PASSWORD,
-      #   Variables RELEASE_DRIVE_FILE_ID · RELEASE_MAIL_TO. 비어 있으면 건너뛴다(빌드는 성공).
+      #   Variables RELEASE_MAIL_TO(받는 주소, 쉼표). 파일 ID는 기본값이 있다. 비어 있으면 건너뛴다(빌드는 성공).
       - name: 드라이브 업로드 · 배포 메일
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
         env:
           DRIVE_SA_KEY: ${{ secrets.DRIVE_SA_KEY }}
-          DRIVE_FILE_ID: ${{ vars.RELEASE_DRIVE_FILE_ID }}
+          DRIVE_FILE_ID: ${{ vars.RELEASE_DRIVE_FILE_ID || '1g67cHy5ZvqR6pPgWoHuvyfmcmU5Wte4-' }} # 새앱_다나/배포/Dana_latest.apk (비밀 아님)
           MAIL_USER: ${{ secrets.RELEASE_MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.RELEASE_MAIL_APP_PASSWORD }}
           MAIL_TO: ${{ vars.RELEASE_MAIL_TO }}
