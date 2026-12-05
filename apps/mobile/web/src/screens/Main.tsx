@@ -390,11 +390,12 @@ export function ChatRoom(props: {
   const [health, setHealth] = useState<HealthKind | null>(null)
   const [pauseOpen, setPauseOpen] = useState(false)
   // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
-  const [alarmOff, setAlarmOff] = useState(false)
+  // F13 실제 허락 상태로: 알림이 꺼졌는지, 정확한 알람만 꺼졌는지
+  const [alarmOff, setAlarmOff] = useState<'' | 'notifications' | 'exact'>('')
   useEffect(() => {
     app.store
       .alarmStatus()
-      .then((st) => setAlarmOff(!st.notifications || !st.exactAlarm))
+      .then((st) => setAlarmOff(!st.notifications ? 'notifications' : !st.exactAlarm ? 'exact' : ''))
       .catch(() => undefined)
   }, [app.store, app.tick])
   const subject = app.persons.find((p) => p.id === app.person)
@@ -414,9 +415,14 @@ export function ChatRoom(props: {
   // 인트로에서 이름만 넣은 약: 기간(며칠분)이 비어 있으면 채우기(Q-40)
   const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_on)
   const todo: [string, ScenarioGo][] = [
-    ...(alarmOff
+    ...(alarmOff === 'notifications'
       ? ([['알림 켜기 · 꺼져 있으면 약 시간을 알려 드릴 수 없어요', 'alarm']] as [string, ScenarioGo][])
-      : []),
+      : alarmOff === 'exact'
+        ? ([['정확한 시간 켜기 · 알림은 켜졌어요. 꺼져 있으면 몇 분 늦을 수 있어요', 'alarm']] as [
+            string,
+            ScenarioGo,
+          ][])
+        : []),
     ...(family.length === 0
       ? ([['같이 볼 가족 부르기 · 기록이 없을 때 가족이 알 수 있어요', 'invite']] as [string, ScenarioGo][])
       : []),
@@ -586,9 +592,12 @@ export function ChatRoom(props: {
             </div>
           )
         })}
-      {doses.map((d) => (
-        <DoseCard key={d.id} dose={d} />
-      ))}
+      {doses
+        // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 띠에
+        .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - Date.now() <= 3600_000)
+        .map((d) => (
+          <DoseCard key={d.id} dose={d} />
+        ))}
       {allDone && (
         <Say>
           <MoodPic mood="cheer" />

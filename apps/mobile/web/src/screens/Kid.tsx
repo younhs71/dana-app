@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DanaCore } from '../bridge/core'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate } from '../app/time'
@@ -129,8 +129,13 @@ export function KidShell() {
     }
   }
 
+  // F22 두 번 누름 막기: 보내는 동안·같은 말 3초 안에는 다시 보내지 않는다
+  const sending = useRef<{ body: string; at: number } | null>(null)
   async function send(kind: 'send_phrase' | 'memo', body: string) {
     if (!family) return
+    const last = sending.current
+    if (last && last.body === body && Date.now() - last.at < 3000) return
+    sending.current = { body, at: Date.now() }
     await app.store.write('chat_message', {
       id: newId(),
       person_id: me,
