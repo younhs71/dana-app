@@ -4,7 +4,7 @@ import { hhmm, localToDate } from '../app/time'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
-import { Screen } from '../ui/kit'
+import { Choice, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import cheerPic from '../assets/yeonami/cheer.webp'
 import facePic from '../assets/yeonami/face.webp'
@@ -193,9 +193,11 @@ export function KidShell() {
     case 'K10':
       return (
         <Screen title="내 설정" onBack={() => setStep('K4')}>
-          <button className="choice" onClick={() => setStep('F6')}>
-            {nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말 고치기
-          </button>
+          <Choice
+            chev
+            title={`${nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말 고치기`}
+            onClick={() => setStep('F6')}
+          />
         </Screen>
       )
     case 'F6':
@@ -203,12 +205,12 @@ export function KidShell() {
     case 'K4p':
       return (
         <Screen title={`${nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말`} onBack={() => setStep('K4')}>
-          <div className="chips">
+          <p className="center sub">누르면 바로 가요</p>
+          <div className="say-list">
             {sendPhrases.map((t) => (
               <button
                 key={t}
-                className="chip"
-                style={{ minHeight: 56, fontSize: 20 }}
+                className="btn answer"
                 onClick={async () => {
                   await send('send_phrase', t)
                   setStep('K4')
@@ -218,7 +220,6 @@ export function KidShell() {
               </button>
             ))}
           </div>
-          <p className="sub">누르면 바로 가요</p>
         </Screen>
       )
   }
@@ -226,13 +227,8 @@ export function KidShell() {
   return (
     <Screen>
       {setting?.child_show_settings ? (
-        <button
-          className="btn small"
-          aria-label="내 설정"
-          style={{ alignSelf: 'flex-end' }}
-          onClick={() => setStep('K10')}
-        >
-          ⚙
+        <button className="btn text" style={{ alignSelf: 'flex-end' }} onClick={() => setStep('K10')}>
+          내 설정
         </button>
       ) : null}
       <div className="card soft">

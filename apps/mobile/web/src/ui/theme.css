@@ -965,3 +965,15 @@ textarea.field {
 .switch.on::after {
   transform: translateX(22px);
 }
+/* 먹은 시각 고르기: 2×2 */
+.time-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+/* 아이 폰 보낼 말: 한 줄에 하나, 큰 버튼 */
+.say-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
