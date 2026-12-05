@@ -11,8 +11,8 @@ export DANA_LOCAL_KEK="$(python3 -c 'import os,base64;print(base64.b64encode(os.
 export DANA_BUNDLE_DIR="$OUT/bundles"
 rm -f "$OUT/dana.db"
 "$OUT/venv/bin/alembic" upgrade head >/dev/null
-nohup "$OUT/venv/bin/uvicorn" dana.main:app --host 0.0.0.0 --port 8000 >"$OUT/server.log" 2>&1 &
+nohup "$OUT/venv/bin/uvicorn" dana.main:app --host 0.0.0.0 --port "${DANA_TEST_PORT:-8000}" >"$OUT/server.log" 2>&1 &
 echo $! >"$OUT/server.pid"
-for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8000/healthz >/dev/null 2>&1 && break; sleep 1; done
-curl -fs http://127.0.0.1:8000/healthz >/dev/null || { echo "::error::시험 서버가 안 뜸"; tail -20 "$OUT/server.log"; exit 1; }
-echo "::notice::시험 서버 시작(:8000)"
+for _ in $(seq 1 30); do curl -fs http://127.0.0.1:${DANA_TEST_PORT:-8000}/healthz >/dev/null 2>&1 && break; sleep 1; done
+curl -fs http://127.0.0.1:${DANA_TEST_PORT:-8000}/healthz >/dev/null || { echo "::error::시험 서버가 안 뜸"; tail -20 "$OUT/server.log"; exit 1; }
+echo "::notice::시험 서버 시작(:${DANA_TEST_PORT:-8000})"

@@ -39,12 +39,15 @@ jobs:
           filters: |
             server:
               - 'apps/server/**'
+              - '.github/workflows/ci.yml'
             web:
               - 'apps/mobile/web/**'
+              - '.github/workflows/ci.yml'
               - 'scripts/**'
               - 'ruff.toml'
             android:
               - 'apps/mobile/android/**'
+              - '.github/workflows/ci.yml'
               - 'apps/mobile/web/src/bridge/**'
             infra:
               - 'infra/**'
@@ -81,11 +84,10 @@ jobs:
       - name: 폰 스키마가 spec과 같은지(apps/mobile/android/.../assets/db)
         run: PYTHONPATH=. python scripts/gen_phone_schema.py --check
       - name: 시험용 앱 계정(슈퍼유저가 아니어야 RLS가 걸린다 — 운영의 관리 ID와 같게)
-        env:
-          PGPASSWORD: ci-only
+        # 러너에 psql이 없어도 되게 서비스 컨테이너 안의 psql을 쓴다(데스크탑 러너·GitHub 러너 같게)
         run: |
-          psql -h localhost -U postgres -c "CREATE ROLE dana LOGIN PASSWORD 'dana-ci' NOSUPERUSER NOBYPASSRLS"
-          psql -h localhost -U postgres -c "CREATE DATABASE dana OWNER dana"
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE ROLE dana LOGIN PASSWORD 'dana-ci' NOSUPERUSER NOBYPASSRLS"
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE DATABASE dana OWNER dana"
       - name: 시험 (커버리지 70% 이상, PostgreSQL)
         env:
           DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
@@ -206,11 +208,17 @@ jobs:
           VITE_WEB_VERSION: ${{ github.run_number }}
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
         run: |
-          npx playwright install --with-deps chromium-headless-shell
+          # 데스크탑 러너는 sudo 암호가 없어 --with-deps(시스템 라이브러리 설치)를 빼고 브라우저만 받는다(구앱과 같음)
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
           (npx vite preview --port 4173 &) && sleep 3
           node scripts/a11y.mjs
         env:
           VITE_WEB_VERSION: ${{ github.run_number }}
+      # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: 성능 예산 · 브리지 판 확인
         working-directory: .
         run: |
