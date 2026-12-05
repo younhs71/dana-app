@@ -7,7 +7,9 @@ import kidSettings from '../screens/KidSettings.tsx?raw'
 describe('아이 폰 글꼴', () => {
   it('아이 화면 글자를 모두 담는다', () => {
     const have = new Set(glyphs)
-    const missing = [...new Set(kid + kidSettings)].filter((c) => c >= '가' && c <= '힣' && !have.has(c))
+    // 주석은 화면에 나오지 않으므로 뺀다
+    const text = (kid + kidSettings).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+    const missing = [...new Set(text)].filter((c) => c >= '가' && c <= '힣' && !have.has(c))
     expect(missing).toEqual([])
   })
 })
