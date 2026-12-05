@@ -48,17 +48,21 @@ has_secret() { gh secret list --repo "$REPO" --json name -q '.[].name' | grep -q
 step "2. 배포 앱 등록에 dana-app 연결"
 APP_ID=$(az ad app list --display-name "$APP_NAME" --query "[0].appId" -o tsv)
 [ -n "$APP_ID" ] || { echo "앱 등록 '$APP_NAME'이 없어요(구앱 docs/azure-setup.md)"; exit 1; }
-if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='dana-app-main'].name" -o tsv | grep -q .; then
-  az ad app federated-credential create --id "$APP_ID" -o none --parameters "{
-    \"name\": \"dana-app-main\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:ref:refs/heads/main\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }"
-  echo "연결함(main 분기만)"
-else
-  echo "이미 연결돼 있음"
-fi
+# GitHub OIDC subject: 저장소 설정에 따라 이름형(repo:owner/repo:…) 또는 id형(repo:owner@id/repo@id:…). 둘 다 등록
+OWNER_ID=$(gh api "repos/$REPO" -q .owner.id)
+REPO_ID=$(gh api "repos/$REPO" -q .id)
+add_fic() { # 이름 subject
+  if az ad app federated-credential list --id "$APP_ID" --query "[?name=='$1'].name" -o tsv | grep -q .; then
+    echo "이미 연결돼 있음($1)"
+  else
+    az ad app federated-credential create --id "$APP_ID" -o none --parameters "{
+      \"name\": \"$1\", \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"$2\", \"audiences\": [\"api://AzureADTokenExchange\"]}"
+    echo "연결함($1, main 분기만)"
+  fi
+}
+add_fic dana-app-main "repo:$REPO:ref:refs/heads/main"
+add_fic dana-app-main-id "repo:${REPO%%/*}@$OWNER_ID/${REPO##*/}@$REPO_ID:ref:refs/heads/main"
 
 step "3. 같이 쓰는 자원 찾기"
 ENV=$(az containerapp env list -g "$RG" --query "[0].name" -o tsv)
