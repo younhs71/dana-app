@@ -1,11 +1,11 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { monthDay } from '../app/time'
+import { monthDay, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { CONSENT_TEXT_VERSION, FamilyError, NeedNetwork } from '../data/people'
+import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
@@ -221,7 +221,7 @@ const KIND: Record<string, string> = {
 /** 가족 권한·지우기 실패를 짧은 문구로 */
 function failText(e: unknown): string {
   if (e instanceof FamilyError) return e.message
-  return e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '바꾸지 못했어요. 다시 눌러 주세요'
+  return failMessage(e, '바꾸지 못했어요. 다시 눌러 주세요')
 }
 
 /** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다 */
@@ -515,10 +515,38 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
     }
   }
 
+  const subject = app.persons.find((p) => p.id === app.person)
+  const [phone, setPhone] = useState<PhoneInfo | null>(null)
+  useEffect(() => {
+    if (!app.person || subject?.phone_kind !== 'child') return
+    let live = true
+    app.people
+      .phoneInfo(app.person)
+      .then((p) => live && setPhone(p))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.people, app.person, subject?.phone_kind])
   const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
   const toView = askLink?.permission === 'manage'
   return (
     <Screen title="가족" onBack={props.onBack}>
+      {phone && (
+        // F8 아이 폰이 이어졌는지
+        <div className="card soft" role="status">
+          <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
+          {phone.linked
+            ? `· 이어짐${phone.linkedAt ? ` (${monthDay(phone.linkedAt.slice(0, 10))} ${hhmm(phone.linkedAt)})` : ''}`
+            : '· 아직 이어지지 않았어요'}
+          {phone.lastSeenAt && (
+            <small className="sub">
+              {' '}
+              · 마지막으로 본 때 {monthDay(phone.lastSeenAt.slice(0, 10))} {hhmm(phone.lastSeenAt)}
+            </small>
+          )}
+        </div>
+      )}
       <p className="section">{nameOf(app.persons, app.person)} · 같이 보는 가족</p>
       <div className="group">
         {others.length === 0 && <p className="sub pad">아직 같이 보는 가족이 없어요</p>}
@@ -710,8 +738,8 @@ function MovePhone() {
     setErr('')
     try {
       setInv(await app.invites.create(app.me!, 'patient_phone'))
-    } catch {
-      setErr('인터넷에 연결되면 다시 눌러 주세요')
+    } catch (e) {
+      setErr(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
     }
   }
   return (
@@ -725,7 +753,7 @@ function MovePhone() {
               {inv.code.slice(0, 3)} {inv.code.slice(3)}
             </p>
             <p className="sub" style={{ textAlign: 'center' }}>
-              {hhmm(inv.code_expires_at)}까지
+              {sayTime(inv.code_expires_at)}까지 · 10분 동안
             </p>
             <button
               className="btn"

@@ -34,6 +34,8 @@ export interface People {
   drugInfo(itemSeq: string): Promise<DrugInfo | null>
   /** C11 '아이 폰 잇기': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
   patientPhone(personId: string): Promise<boolean | null>
+  /** F8 가족 화면: 그 사람의 폰이 이어졌는지 · 언제(없으면 null = 서버에 닿지 않음) */
+  phoneInfo(personId: string): Promise<PhoneInfo | null>
   /** X7 기록 모두 지우기. 바로 아무도 못 보고, 돌려준 시각(30일 뒤)에 서버가 실제로 지운다 */
   erase(personId: string): Promise<string>
 }
@@ -56,7 +58,29 @@ export interface PushTest {
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
+export interface PhoneInfo {
+  linked: boolean
+  linkedAt: string | null
+  lastSeenAt: string | null
+}
+
 export class NeedNetwork extends Error {}
+/** 서버에는 닿았지만 서버가 실패함(5xx) — 연결 문제와 나눠 안내(F3) */
+export class ServerError extends Error {}
+
+/** 서버를 부르다 실패했을 때 안내 한 줄(F3): 연결 안 됨 · 서버 오류 · 그 밖 */
+export function failMessage(e: unknown, other = '하지 못했어요. 다시 눌러 주세요'): string {
+  if (e instanceof NeedNetwork) return '인터넷에 연결되면 다시 눌러 주세요'
+  if (e instanceof ServerError) return '잠시 뒤 다시 해 주세요 · 계속되면 알려 주세요'
+  return other
+}
+
+/** 응답이 없으면 연결 문제, 5xx면 서버 오류 */
+export function failOf(r: { status: number } | null): Error {
+  if (!r) return new NeedNetwork('서버에 닿지 않음')
+  if (r.status >= 500) return new ServerError(`서버 오류 ${r.status}`)
+  return new Error(`서버 응답 ${r.status}`)
+}
 
 export function serverPeople(call: Call, store: Store): People {
   async function post(path: string, p: PersonInput) {
@@ -67,7 +91,7 @@ export function serverPeople(call: Call, store: Store): People {
       const me = await call<{ person_id?: string | null }>({ method: 'GET', path: '/v1/me' }).catch(() => null)
       id = me?.data?.person_id ?? undefined
     }
-    if (!id) throw new NeedNetwork('서버에 닿지 않음')
+    if (!id) throw failOf(r)
     await syncStep(store)
     return id
   }
@@ -102,7 +126,7 @@ export function serverPeople(call: Call, store: Store): People {
         path: `/v1/people/${personId}/call`,
         body: {},
       }).catch(() => null)
-      if (!r) throw new NeedNetwork('서버에 닿지 않음')
+      if (!r || r.status >= 500) throw failOf(r)
       if (r.status !== 200) throw new FamilyError('부르지 못했어요. 바로 전화해 주세요')
       return r.data?.family ?? 0
     },
@@ -125,6 +149,18 @@ export function serverPeople(call: Call, store: Store): People {
         () => null,
       )
       return r && r.status === 200 ? r.data : null
+    },
+    async phoneInfo(personId) {
+      const r = await call<{ patient_phone?: boolean; linked_at?: string | null; last_seen_at?: string | null }>({
+        method: 'GET',
+        path: `/v1/people/${personId}/phones`,
+      }).catch(() => null)
+      if (!r || r.status !== 200) return null
+      return {
+        linked: Boolean(r.data?.patient_phone),
+        linkedAt: r.data?.linked_at ?? null,
+        lastSeenAt: r.data?.last_seen_at ?? null,
+      }
     },
     async patientPhone(personId) {
       const r = await call<{ patient_phone?: boolean }>({ method: 'GET', path: `/v1/people/${personId}/phones` }).catch(
@@ -150,7 +186,7 @@ async function family<T = unknown>(
   body?: unknown,
 ): Promise<T | null> {
   const r = await call<T & { code?: string }>({ method, path, body }).catch(() => null)
-  if (!r) throw new NeedNetwork('서버에 닿지 않음')
+  if (!r || r.status >= 500) throw failOf(r)
   if (r.status >= 400) throw new FamilyError(FAMILY_ERRORS[r.data?.code ?? ''] ?? '바꾸지 못했어요. 다시 눌러 주세요')
   await store.sync().catch(() => false)
   return r.data
@@ -253,6 +289,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     },
     callFamily: () => Promise.reject(new NeedNetwork('서버 없음')),
     patientPhone: async () => false,
+    phoneInfo: async () => null,
     // 브라우저(개발): 서버가 없으니 시험용 몇 줄(지어낸 이름)
     searchDrugs: async (q) =>
       q.replace(/\s/g, '').length < 2

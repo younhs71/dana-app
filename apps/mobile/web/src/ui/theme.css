@@ -10,6 +10,16 @@
   font-weight: 400; /* 굵은 판이 없어 굵게는 브라우저가 그린다 */
   font-display: swap;
 }
+/* F5: 주아 줄인 판에 없는 글자(사용자가 더한 아픈 곳 이름 등)는 같은 'Jua' 이름의 폰 굵은 글꼴로.
+   같은 이름의 글꼴은 나중에 적은 것부터 찾고, 글자가 없으면 앞의 것으로 넘어간다 */
+@font-face {
+  font-family: 'Jua';
+  src:
+    local('Noto Sans CJK KR Bold'), local('NotoSansCJKkr-Bold'), local('Noto Sans KR Bold'), local('NotoSansKR-Bold'),
+    local('Malgun Gothic Bold'), local('Apple SD Gothic Neo Bold');
+  font-weight: 400;
+  font-display: swap;
+}
 @font-face {
   font-family: 'Jua';
   src: url('../assets/fonts/Jua-Regular-kid.woff2') format('woff2');
@@ -1368,4 +1378,12 @@ textarea.field {
 /* GM2 보호자 홈 타일 4칸 */
 .tiles.four {
   grid-template-columns: 1fr 1fr;
+}
+
+/* C7 당겨서 새로 받기(F6) */
+.pull {
+  text-align: center;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  padding: 4px 0 8px;
 }

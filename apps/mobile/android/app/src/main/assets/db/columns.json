@@ -34,6 +34,7 @@
   "created_at": "timestamptz",
   "deleted_at": "timestamptz",
   "guardian_id": "uuid",
+  "guardian_name": "bytea",
   "id": "uuid",
   "permission": "text",
   "person_id": "uuid",

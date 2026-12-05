@@ -32,3 +32,15 @@ export function addDays(date: string, n: number): string {
 export function localToDate(local: string): Date {
   return local.endsWith('Z') ? new Date(local) : new Date(local)
 }
+
+/** 사람이 읽는 시각(F10): 0:02 → '밤 12:02', 13:30 → '오후 1:30' */
+export function sayTime(iso: string | null | undefined): string {
+  const t = hhmm(iso)
+  if (!t) return ''
+  const [hs, m] = t.split(':')
+  const h = Number(hs)
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  const part =
+    h === 0 ? '밤' : h < 6 ? '새벽' : h < 12 ? '오전' : h === 12 ? '낮' : h < 18 ? '오후' : h < 21 ? '저녁' : '밤'
+  return `${part} ${h12}:${m}`
+}

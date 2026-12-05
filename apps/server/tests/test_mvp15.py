@@ -103,9 +103,14 @@ def test_phones_linked_flag(family):  # noqa: ANN001
 
     mom, kid = family["mom"], family["kid"]
     url = f"/v1/people/{kid}/phones"
-    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": False}
+    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": False, "linked_at": None, "last_seen_at": None}
     _child_phone(family)
-    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": True}
+    got = mom.c.get(url, headers=mom.h).json()
+    assert got["patient_phone"] is True and got["linked_at"]
+    # F4 아이 폰에서 보호자 부르는 말: 챙김 관계에 서버가 채운다
+    links = rows_of(mom.pull_all(), "care_link")
+    mine = next(r for r in links if r["person_id"] == kid and r["guardian_id"] == family["me"])
+    assert mine["guardian_name"]
     other = nid()
     assert mom.c.get(f"/v1/people/{other}/phones", headers=mom.h).status_code == 403
 

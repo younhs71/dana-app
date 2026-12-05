@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
-import { hhmm } from '../app/time'
+import { sayTime } from '../app/time'
 import { inviteUrl, InviteError, type Invite } from '../data/invites'
-import { NeedNetwork } from '../data/people'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { failMessage } from '../data/people'
 
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
@@ -23,7 +23,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
     try {
       setInv(await app.invites.create(app.person!, role, role === 'guardian_phone' ? perm : undefined))
     } catch (e) {
-      setError(e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '초대를 만들지 못했어요')
+      setError(failMessage(e, '초대를 만들지 못했어요'))
     }
   }
   async function share() {
@@ -40,7 +40,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
           {inv.code.slice(0, 3)} {inv.code.slice(3)}
         </p>
         <p className="sub" style={{ textAlign: 'center' }}>
-          {hhmm(inv.code_expires_at)}까지
+          {sayTime(inv.code_expires_at)}까지 · 10분 동안
         </p>
         <button className="btn primary" onClick={share}>
           링크 보내기
@@ -110,7 +110,7 @@ export function InviteAccept(props: {
       app.bump()
       props.onDone(me, out.role)
     } catch (e) {
-      setError(e instanceof InviteError ? e.message : '인터넷에 연결되면 다시 눌러 주세요')
+      setError(e instanceof InviteError ? e.message : failMessage(e, '연결하지 못했어요. 다시 눌러 주세요'))
     } finally {
       setBusy(false)
     }
@@ -148,9 +148,13 @@ export function InviteAccept(props: {
       )}
       {props.needName && (
         <>
-          <p className="sub">보호자 폰으로 들어오면, 가족이 나를 부르는 말(아이 폰이면 비워 두세요)</p>
+          <label className="sub" htmlFor="accept-name">
+            부르는 말(보호자 폰만) · 아이 폰이면 비워 두세요
+          </label>
           <input
+            id="accept-name"
             className="field"
+            placeholder="예: 엄마"
             aria-label="부르는 말"
             value={name}
             maxLength={20}

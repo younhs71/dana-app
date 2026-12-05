@@ -3,6 +3,7 @@ import { nameOf, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
 import { Chips, Choice, Screen } from '../ui/kit'
+import { josa } from '../app/josa'
 
 /** B5-6 기본 문구(보호자가 F6에서 고침) */
 export const SEND_DEFAULT = [
@@ -114,7 +115,7 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
         <Choice
           chev
           title={`${name} 답장 문구`}
-          sub={`${name}가 ＋에서 고르는 말`}
+          sub={`${josa(name, '가')} ＋에서 고르는 말`}
           onClick={() => props.phrases('send')}
         />
       </div>

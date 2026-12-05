@@ -115,7 +115,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
 }
 
 /**
- * M7 묶음 고치기 · M9 그만 먹기: 때마다 시각(이후 모두) · 소리/조용히, 묶음 그만 먹기(보관).
+ * M7 묶음 고치기 · M9 그만 먹기: 때마다 시각(이번만/이후 모두, FR-NTF-002) · 소리/조용히, 묶음 그만 먹기(보관).
  * 그만 먹으면 지우지 않고 '끝난 약'으로 보관한다 — 지난 기록과 진료 한 장에는 그대로 남고 알림만 멈춘다.
  */
 const CHANGE: Record<string, string> = { start: '먹기 시작', end: '그만 먹음', dose: '양 바뀜', new_bundle: '새 묶음' }
@@ -131,11 +131,26 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const changes = useRows('med_change', { bundle_id: props.bundleId }, 'on_date desc', 50)
   const [stop, setStop] = useState(false)
   const [saved, setSaved] = useState('')
+  const [moving, setMoving] = useState<{ s: Row; at: string } | null>(null)
   const timeOf = (s: Row) => String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '').slice(0, 5)
   const write = async (row: Partial<Row>, msg: string) => {
     await app.store.write('dose_schedule', row)
     app.bump()
     setSaved(msg)
+  }
+  async function onlyToday(sch: Row, at: string) {
+    const today = todayIso()
+    const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id && !x.status)
+    const target = new Date(`${today}T${at}:00`).getTime()
+    const min = Math.round((target - Date.now()) / 60_000)
+    if (!d) setSaved('오늘 이 때는 이미 답했거나 없어요')
+    else if (min < 1) setSaved('지난 시각이에요 · 이후 모두로 바꾸거나 대화방에서 답해 주세요')
+    else {
+      await app.store.answer(d.id, 'later', { minutes: min, personId: app.person! })
+      app.bump()
+      setSaved(`오늘만 ${at}에 알려 드려요`)
+    }
+    setMoving(null)
   }
   if (!bundle) return <Screen title="약 고치기" onBack={props.onBack} children={null} />
   const ended = bundle.status === 'ended'
@@ -172,7 +187,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
       </div>
       {!ended && schedules.length > 0 && (
         <>
-          <p className="section">먹는 때 · 바꾸면 다음 알림부터</p>
+          <p className="section">먹는 때 · 시각을 바꾸면 이번만/이후 모두를 골라요</p>
           {schedules.map((s) => (
             <div key={s.id} className="card">
               <div className="row">
@@ -182,10 +197,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
                   type="time"
                   aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
                   value={timeOf(s)}
-                  onChange={(e) =>
-                    e.target.value &&
-                    write({ id: s.id, slot: null, fixed_time: e.target.value }, `${e.target.value}로 바꿨어요`)
-                  }
+                  onChange={(e) => e.target.value && setMoving({ s, at: e.target.value })}
                 />
               </div>
               <Chips
@@ -231,6 +243,26 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
         <button className="btn" onClick={() => setStop(true)}>
           그만 먹기
         </button>
+      )}
+      {moving && (
+        <Sheet title={`${moving.at}로 바꿀까요?`} onClose={() => setMoving(null)}>
+          <button
+            className="btn primary"
+            onClick={async () => {
+              await write(
+                { id: moving.s.id, slot: null, fixed_time: moving.at },
+                `${moving.at}로 바꿨어요 · 다음 알림부터`,
+              )
+              setMoving(null)
+            }}
+          >
+            이후 모두
+          </button>
+          <button className="btn" onClick={() => onlyToday(moving.s, moving.at)}>
+            오늘 한 번만
+          </button>
+          <p className="sub">오늘 한 번만 고르면 오늘 그 때 알림만 옮기고, 내일부터는 원래 시각이에요</p>
+        </Sheet>
       )}
       {stop && (
         <Sheet title="이 약을 그만 먹을까요?" onClose={() => setStop(false)}>

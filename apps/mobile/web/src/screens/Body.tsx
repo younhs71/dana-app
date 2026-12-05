@@ -12,6 +12,7 @@ import { telHref } from '../data/tel'
 import { SickCard, SickCardEdit } from './SickCard'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
+import { josa } from '../app/josa'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -147,7 +148,7 @@ export function SymptomRecord(props: {
       </div>
       {Boolean(p?.important) && (
         <button className="btn small" disabled={!word} onClick={() => save(true)}>
-          {String(p?.name)}는 중요 증상이에요 · 시간 재며 기록하기
+          {josa(p?.name, '는')} 중요 증상이에요 · 시간 재며 기록하기
         </button>
       )}
       <p className="section">얼마나</p>
@@ -494,7 +495,10 @@ export function DayRecords(props: { onBack: () => void }) {
                     : r.duration_unknown
                       ? ' · 얼마나 오래인지 모름'
                       : ''}{' '}
-                  · {r.entered_by === who.person ? '직접 적음' : `${nameOf(app.persons, String(r.entered_by))}가 대신`}
+                  ·{' '}
+                  {r.entered_by === who.person
+                    ? '직접 적음'
+                    : `${josa(nameOf(app.persons, String(r.entered_by)), '가')} 대신`}
                   {Number(r.version ?? 1) > 1 ? ' · 고침' : ''}
                 </p>
                 <button className="btn text" onClick={() => setEditRec(r)}>

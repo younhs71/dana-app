@@ -124,6 +124,16 @@ TABLES = [
             ),
             ("permission", "manage/view", "text", True, "'manage'", "CHECK", "-", "GM4"),
             ("sort_order", "보호자 홈 카드 순서", "smallint", True, "0", "", "-", "GM1"),
+            (
+                "guardian_name",
+                "보호자 부르는 말(아이 폰 '엄마에게 알렸어요', F4)",
+                "bytea",
+                False,
+                "null",
+                "",
+                "E",
+                "K1·K7",
+            ),
         ],
     ),
     (

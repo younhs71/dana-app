@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from . import crypto, plan, push, rows
 from .access import bypass
+from .josa import josa
 from .models import Device
 from .schema import TABLES
 
@@ -127,7 +128,7 @@ def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[st
         return set()
     notify = set()
     for guardian, _ in receivers(db, person_id, "risk_card"):
-        body = f"{_name(db, person_id)}가 '{WORD.get(word, '')} 아파요'를 눌렀어요"
+        body = f"{josa(_name(db, person_id), '가')} '{WORD.get(word, '')} 아파요'를 눌렀어요"
         if _post(db, person_id, f"alert:risk:{record['id']}:{guardian}", body, actor_device):
             notify.add(guardian)
     return notify

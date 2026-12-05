@@ -77,6 +77,7 @@ export function ChatList(props: {
       ...rooms,
       hidden: rooms.hidden.includes(id) ? rooms.hidden.filter((x) => x !== id) : [...rooms.hidden, id],
     })
+  const pull = usePull(app.refresh)
   return (
     <Screen
       title="대화"
@@ -87,6 +88,9 @@ export function ChatList(props: {
         </button>
       }
     >
+      <button {...pull.handlers} className="pull btn text">
+        {pull.busy ? '새로 받는 중…' : '당기거나 누르면 새로 받아요'}
+      </button>
       {props.firstTime && (
         <div className="card soft">
           <strong>다나는 아래 네 칸에서 찾아요</strong>
@@ -198,6 +202,28 @@ function RoomSummary(props: { person: string }) {
   return <>{doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음'}</>
 }
 
+/** C7 당겨서 새로 받기(F6): 목록 맨 위에서 아래로 80px 넘게 끌면 */
+function usePull(refresh: () => Promise<boolean>) {
+  const [busy, setBusy] = useState(false)
+  const [y0, setY0] = useState<number | null>(null)
+  const run = async () => {
+    setBusy(true)
+    await refresh().catch(() => false)
+    setBusy(false)
+  }
+  return {
+    busy,
+    handlers: {
+      onTouchStart: (e: React.TouchEvent) => setY0(e.touches[0].clientY),
+      onTouchEnd: (e: React.TouchEvent) => {
+        if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) void run()
+        setY0(null)
+      },
+      onClick: () => void run(),
+    },
+  }
+}
+
 /** H1 '3시간 남음'(지났으면 '지금') */
 function untilText(at: string): string {
   const min = Math.round((localToDate(at).getTime() - Date.now()) / 60_000)
@@ -208,10 +234,16 @@ function untilText(at: string): string {
   return m ? `${h}시간 ${m}분 남음` : `${h}시간 남음`
 }
 
+/** 저장된 때(UTC)를 이 폰의 날짜로. 새벽(UTC 전날)에도 오늘로 보이게 */
+function localDay(at: unknown): string {
+  const t = Date.parse(String(at ?? ''))
+  return Number.isNaN(t) ? '' : todayIso(new Date(t))
+}
+
 /** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
 function usePainToday(person: string | null): number {
   return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', 50).filter(
-    (r) => String(r.created_at ?? '').slice(0, 10) === todayIso() && !r.deleted_at,
+    (r) => (r.local_date ? String(r.local_date) : localDay(r.created_at)) === todayIso() && !r.deleted_at,
   ).length
 }
 
@@ -423,6 +455,11 @@ export function ChatRoom(props: {
   useEffect(() => {
     markRead(app.store, room, app.me).catch(() => undefined)
   }, [app.store, app.me, room, lastMsg])
+  // F6 방을 열 때 새 소식 받아 오기
+  const { refresh } = app
+  useEffect(() => {
+    void refresh()
+  }, [refresh, app.person])
   async function saveMemo(text = memo) {
     if (!text?.trim() || !room || !app.person) return
     await app.store.write('chat_message', {
@@ -479,7 +516,7 @@ export function ChatRoom(props: {
         </Say>
       )}
       {msgs
-        .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
+        .filter((m) => localDay(m.created_at) === todayIso() || m.state === 'open')
         // 보호자에게 가는 카드(SC03 이틀째 기록 없음 · SC06 하루 요약)는 본인 방에 보이지 않는다
         .filter((m) => !(self && GUARDIAN_CARDS.has(String(m.scenario_code))))
         .map((m) => {

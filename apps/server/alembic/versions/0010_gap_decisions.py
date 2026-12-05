@@ -29,6 +29,8 @@ def upgrade() -> None:
         b.add_column(sa.Column("weekend_at", sa.Time(), nullable=True))
     with op.batch_alter_table("person_setting") as b:
         b.add_column(sa.Column("child_free_text", sa.Boolean(), nullable=False, server_default=sa.true()))
+    with op.batch_alter_table("care_link") as b:
+        b.add_column(sa.Column("guardian_name", sa.LargeBinary(), nullable=True))
     with op.batch_alter_table("prn_rule") as b:
         b.add_column(sa.Column("when_text", sa.LargeBinary(), nullable=True))
     with op.batch_alter_table("visit") as b:
@@ -67,6 +69,8 @@ def downgrade() -> None:
         b.drop_column("remind")
     with op.batch_alter_table("prn_rule") as b:
         b.drop_column("when_text")
+    with op.batch_alter_table("care_link") as b:
+        b.drop_column("guardian_name")
     with op.batch_alter_table("person") as b:
         b.drop_constraint("ck_person_sex", type_="check")
         b.drop_column("hospital_phone")

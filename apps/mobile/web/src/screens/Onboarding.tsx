@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { useRef, useState, type ReactNode } from 'react'
 import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
-import { hhmm } from '../app/time'
+import { sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
@@ -14,6 +14,8 @@ import { newId, todayIso } from '../data/store'
 import { Badge, Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { setLook } from '../ui/look'
 import { InviteAccept } from './Family'
+import { josa } from '../app/josa'
+import { failMessage, ServerError } from '../data/people'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
@@ -128,7 +130,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     setWho(w)
     setYear(THIS_YEAR - (w === 'child' ? 10 : w === 'parent' ? 75 : 30))
   }
-  const subj = isOther ? `${name}는` : `${name}님은`
+  const subj = isOther ? josa(name, '는') : `${name}님은`
 
   /** 사람·동의를 서버에 만들고, 앞에서 고른 병 이름·약·보는 방식을 쓴다. 다시 눌러도 같은 사람을 또 만들지 않는다 */
   async function finish(consent: boolean, guardianName?: string): Promise<boolean> {
@@ -181,8 +183,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       return true
     } catch (e) {
       setError(
-        e instanceof NeedNetwork
-          ? '인터넷에 연결되면 다시 눌러 주세요'
+        e instanceof NeedNetwork || e instanceof ServerError
+          ? failMessage(e)
           : `저장하지 못했어요. 다시 눌러 주세요 (${e instanceof StepError ? e.message : why(e)})`,
       )
       return false
@@ -276,8 +278,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     try {
       if (kind === 'family') setFamInv(await app.invites.create(target, 'guardian_phone', famPerm))
       else setKidInv(await app.invites.create(target, 'patient_phone'))
-    } catch {
-      setError('인터넷에 연결되면 다시 눌러 주세요')
+    } catch (e) {
+      setError(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
     }
   }
 
@@ -353,7 +355,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           footer={<Next onClick={() => go('O03')} />}
         >
           <Question
-            q="두 번만 누르면 기록이 끝나요"
+            q="두 가지만 고르면 기록이 끝나요"
             why="불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요."
           />
           <Chips
@@ -580,7 +582,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <Check on={legal} />
             저는 {name}의 법정대리인(부모·후견인)이에요
           </button>
-          <p className="sub">{name}와의 관계</p>
+          <p className="sub">{josa(name, '와')}의 관계</p>
           <Chips
             options={['엄마', '아빠', '후견인', '기타'].map((v) => ({ value: v, label: v }))}
             value={relation}
@@ -640,7 +642,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           }
         >
           <Question
-            q={isOther ? `${name}는 어디가 아파요?` : '어디가 아파요?'}
+            q={isOther ? `${josa(name, '는')} 어디가 아파요?` : '어디가 아파요?'}
             why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
           />
           <Chips
@@ -1017,7 +1019,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       const all = agree.sensitive && agree.overseas
       return (
         <Screen
-          title="가족과 같이 보기"
+          title="동의"
           onBack={back}
           progress={progress(4)}
           footer={
@@ -1108,7 +1110,10 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             />
           }
         >
-          <Question q={`${name}는 나를 뭐라고 부르나요?`} why="알림과 기록에 '엄마가 대신'처럼 이 말로 보여요." />
+          <Question
+            q={`${josa(name, '는')} 나를 뭐라고 부르나요?`}
+            why="알림과 기록에 '엄마가 대신'처럼 이 말로 보여요."
+          />
           <Chips
             options={['엄마', '아빠', '할머니', '할아버지'].map((v) => ({ value: v, label: v }))}
             value={myName}
@@ -1182,7 +1187,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <Next label="보내고 다음" onClick={() => go('O10')} />
             ) : (
               <button className="btn" onClick={() => go('O10')}>
-                {name}는 폰이 없어요 · 나중에
+                {josa(name, '는')} 폰이 없어요 · 나중에
               </button>
             )
           }
@@ -1393,7 +1398,7 @@ function InviteCode(props: { inv: Invite; text: string }) {
         {props.inv.code.slice(0, 3)} {props.inv.code.slice(3)}
       </p>
       <p className="sub" style={{ textAlign: 'center' }}>
-        코드는 {hhmm(props.inv.code_expires_at)}까지 · 링크는 7일 동안 한 번
+        코드는 {sayTime(props.inv.code_expires_at)}까지(10분) · 링크는 7일 동안 한 번
       </p>
       <button
         className="btn primary"

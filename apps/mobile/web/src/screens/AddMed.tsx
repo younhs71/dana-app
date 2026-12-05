@@ -10,6 +10,7 @@ import { newId, todayIso } from '../data/store'
 import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import { DrugNameField, PillFinder } from './DrugFind'
+import { josa } from '../app/josa'
 
 /** MP1 언제 먹나요(B4) */
 const PRN_WHEN = ['열이 날 때', '아플 때', '토할 것 같을 때', '잠이 안 올 때']
@@ -414,7 +415,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             onChange={(v) => setDraft({ ...draft, name: v, registry: undefined, shape: undefined })}
             onPick={(p) => setDraft({ ...draft, name: p.name, registry: p.registry, shape: p.shape })}
           />
-          {dup && <p className="notice">이미 {String(dup.name)}이 있어요. 그대로 더 넣을 수도 있어요.</p>}
+          {dup && <p className="notice">이미 {josa(dup.name, '가')} 있어요. 그대로 더 넣을 수도 있어요.</p>}
           <button className="btn text" onClick={() => setShapeOpen(true)}>
             이름을 몰라요 · 색 · 모양 · 새긴 글자로 찾기
           </button>
@@ -446,7 +447,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             />
           }
         >
-          <Question q={`${draft.name}을 한 번에 얼마나?`} why="언제 · 며칠 먹는지는 다음 단계에서 정해요." />
+          <Question q={`${josa(draft.name, '를')} 한 번에 얼마나?`} why="언제 · 며칠 먹는지는 다음 단계에서 정해요." />
           <Chips
             options={amountChips}
             value={draft.amount}
