@@ -106,15 +106,36 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: 이미지 만들기(Registry 안에서) · 배포
+      # 학생 구독은 ACR Tasks(az acr build)가 막혀 있어 러너에서 docker로 만들어 올린다
+      - name: 이미지 만들기(러너) · 올리기
         run: |
           IMG="${{ vars.ACR_LOGIN_SERVER }}/dana-api:${{ github.sha }}"
-          az acr build -r "${{ vars.ACR_NAME }}" -t "$IMG" --build-arg BUILD=${{ github.sha }} apps/server
-          az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-api --image "$IMG"
+          az acr login -n "${{ vars.ACR_NAME }}"
+          docker build --build-arg BUILD=${{ github.sha }} -t "$IMG" apps/server
+          docker push "$IMG"
+          echo "IMG=$IMG" >> "$GITHUB_ENV"
+      - name: 배포(Bicep — 인프라와 서버를 한 번에, 다시 돌려도 같음)
+        env:
+          INTERNAL: ${{ secrets.DANA_INTERNAL_SECRET }}
+        run: |
+          az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
+            -p envName="${{ vars.DANA_ENV_NAME }}" postgresName="${{ vars.DANA_PG_NAME }}" \
+               storageName="${{ vars.DANA_STORAGE_NAME }}" registryName="${{ vars.ACR_NAME }}" \
+               apiImage="$IMG" apiTargetPort=8000 internalSecret="$INTERNAL" \
+               androidCertSha256="${{ vars.DANA_ANDROID_CERT_SHA256 }}"
+      - name: 살아 있는지(/healthz, 처음엔 깨어나느라 1~2분)
+        run: |
+          for i in $(seq 1 24); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "${{ vars.DANA_SERVER_URL }}/healthz" || true)
+            [ "$code" = 200 ] && { echo "healthz 200"; exit 0; }
+            sleep 10
+          done
+          echo "::error::healthz $code"; exit 1
 
   web:
-    needs: changes
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.android == 'true'
+    # 서버 배포가 있으면 끝난 뒤에(화면 묶음을 새 서버에 등록). 서버 배포가 건너뛰어져도 돈다
+    needs: [changes, server-deploy]
+    if: always() && needs.server-deploy.result != 'failure' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.android == 'true')
     runs-on: ubuntu-latest
     defaults:
       run:
