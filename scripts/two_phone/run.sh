@@ -11,7 +11,10 @@ APK="$ROOT/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 PKG=com.yoonmaru.dana
 KID=emulator-5554; MOM=emulator-5556
 
-[ -d "$SDK/system-images/android-34/google_apis/x86_64" ] || yes | timeout 900 sdkmanager --install "$IMG" "emulator" "platform-tools" >/dev/null
+if [ ! -d "$SDK/system-images/android-34/google_apis/x86_64" ]; then
+  (yes 2>/dev/null | timeout 900 sdkmanager --install "$IMG" "emulator" "platform-tools" >/dev/null) || true
+  [ -d "$SDK/system-images/android-34/google_apis/x86_64" ] || { echo "::error::시스템 이미지 설치 실패"; exit 1; }
+fi
 start() { # $1 이름 $2 포트
   echo no | timeout 120 avdmanager create avd -f -n "dana_$1" -k "$IMG" -d pixel >/dev/null
   emulator -avd "dana_$1" -port "$2" -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
