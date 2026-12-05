@@ -75,6 +75,8 @@ class DrugItem(Base):
     entp_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     etc_otc: Mapped[str | None] = mapped_column(String(20), nullable=True)
     edi_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 제품 사진(허가 목록의 큰 사진, 표본에서 56%가 있음). 낱알 사진이 없을 때 씀
+    image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 취소·취하 품목은 찾기에서 뺀다(MD-DATA-03)
     canceled: Mapped[bool] = mapped_column(Boolean, default=False)
     seen_run: Mapped[int] = mapped_column(Integer, default=0)

@@ -26,6 +26,7 @@ def upgrade() -> None:
         sa.Column("entp_name", sa.Text()),
         sa.Column("etc_otc", sa.String()),
         sa.Column("edi_code", sa.Text()),
+        sa.Column("image_url", sa.Text()),
         sa.Column("canceled", sa.Boolean(), nullable=False),
         sa.Column("seen_run", sa.Integer(), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

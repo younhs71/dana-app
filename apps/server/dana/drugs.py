@@ -168,6 +168,7 @@ def to_item(r: dict) -> dict | None:
         "entp_name": pick(r, "ENTP_NAME", "entpName"),
         "etc_otc": pick(r, "ETC_OTC_CODE", "ETC_OTC_NAME", "SPCLTY_PBLC"),
         "edi_code": pick(r, "EDI_CODE"),
+        "image_url": pick(r, "BIG_PRDT_IMG_URL"),
         "canceled": bool(cancel) and cancel not in ("정상", "N"),
     }
 
@@ -271,7 +272,7 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
             if st.page == 1:
                 st.started_at, st.rows = now, 0
             try:
-                items, total = page_items(fetch(src.path, st.page))
+                items, total = page_items(_retry(fetch, src.path, st.page))
             except SyncError as e:
                 st.last_error, st.last_error_at = str(e), now
                 db.commit()
@@ -294,6 +295,18 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
             break
     db.commit()
     return out
+
+
+def _retry(fetch: Fetch, path: str, page: int, tries: int = 3, wait_s: float = 2.0) -> dict:
+    """한 쪽을 받을 때 연결 끊김(표본에서 수백 번에 몇 번) 정도는 잠깐 쉬고 다시. 원천 오류 코드는 다시 하지 않음"""
+    for n in range(tries):
+        try:
+            return fetch(path, page)
+        except SyncError as e:
+            if n == tries - 1 or str(e).startswith("원천 오류"):
+                raise
+            time.sleep(wait_s * (n + 1))
+    raise SyncError("다시 받기 실패")  # pragma: no cover
 
 
 def _finish(db: Session, src: Source, st: DrugSync, now: datetime) -> None:
@@ -356,7 +369,7 @@ def search(db: Session, q: str, limit: int = 10) -> list[dict]:
             "item_name": r.DrugItem.item_name,
             "entp_name": r.DrugItem.entp_name,
             "etc_otc": r.DrugItem.etc_otc,
-            "image_url": r.image_url,
+            "image_url": r.image_url or r.DrugItem.image_url,
         }
         for r in rows
     ]
@@ -424,7 +437,9 @@ def info(db: Session, item_seq: str) -> dict | None:
         "item_name": name,
         "entp_name": item.entp_name if item else (pill.entp_name if pill else None),
         "etc_otc": item.etc_otc if item else None,
-        "image_url": (pill.image_url if pill else None) or (easy.image_url if easy else None),
+        "image_url": (pill.image_url if pill else None)
+        or (item.image_url if item else None)
+        or (easy.image_url if easy else None),
         "easy": None,
     }
     if easy:

@@ -166,3 +166,25 @@ def test_internal_batch_endpoint(client):  # noqa: ANN001
     r = client.post("/internal/jobs/drugs", headers={"X-Dana-Internal": SECRET})
     assert r.status_code == 200 and r.json()["step"] == {"skipped": "no_key"}
     assert {s["source"] for s in r.json()["status"]} == {"item", "pill", "easy"}
+
+
+def test_retry_then_give_up():
+    from dana import drugs
+
+    n = {"c": 0}
+
+    def flaky(path: str, page: int) -> dict:
+        n["c"] += 1
+        if n["c"] < 3:
+            raise drugs.SyncError("URLError")
+        return {"header": {"resultCode": "00"}, "body": {"items": [], "totalCount": 0}}
+
+    assert drugs._retry(flaky, "p", 1, wait_s=0)["body"]["totalCount"] == 0 and n["c"] == 3
+
+    def bad(path: str, page: int) -> dict:
+        raise drugs.SyncError("원천 오류 30")
+
+    import pytest as _pt
+
+    with _pt.raises(drugs.SyncError):
+        drugs._retry(bad, "p", 1, wait_s=0)
