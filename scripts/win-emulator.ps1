@@ -9,7 +9,7 @@
 # - 앱(APK)과 시험 서버는 WSL에서 `bash scripts/two_phone/desk.sh win`이 만든다(서버 8100).
 #   윈도 에뮬레이터 안의 10.0.2.2 = 윈도 localhost → WSL 8100(WSL localhost 전달).
 # - 실제 가족 서버·데이터는 쓰지 않는다.
-param([switch]$Install, [switch]$Run, [switch]$Stop, [string]$Distro = 'Ubuntu-24.04')
+param([switch]$Install, [switch]$Run, [switch]$Stop, [switch]$Reset, [string]$Distro = 'Ubuntu-24.04')
 $ErrorActionPreference = 'Stop'
 $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $Img = 'system-images;android-34;google_apis;x86_64'
@@ -119,10 +119,21 @@ if ($Run) {
   Write-Host "`n준비 끝. 5570 = 하늘이 폰, 5572 = 엄마 폰. 두 창을 겹치지 않게 놓고 클로이에게 '준비됐어'라고 알려 주세요."
 }
 
+if ($Reset) {
+  # 페르소나를 바꿀 때: 두 폰의 다나 앱 데이터를 지우고 새로 켠다(시험 서버 DB는 desk.sh win 을 다시 실행해 비움)
+  foreach ($p in $Phones) {
+    $s = "emulator-$($p.Port)"
+    & $Adb -s $s shell pm clear $Pkg | Out-Null
+    & $Adb -s $s shell pm grant $Pkg android.permission.POST_NOTIFICATIONS 2>$null
+    & $Adb -s $s shell monkey -p $Pkg -c android.intent.category.LAUNCHER 1 | Out-Null
+    Write-Host "  $($p.Who): 앱 데이터 지우고 새로 켬"
+  }
+}
+
 if ($Stop) {
   $ErrorActionPreference = 'Continue'   # 이미 꺼진 폰이 있어도 나머지를 끈다
   foreach ($p in $Phones) { try { & $Adb -s "emulator-$($p.Port)" emu kill 2>&1 | Out-Null } catch { } }
   Write-Host '에뮬레이터를 껐어요. WSL 시험 서버는: bash scripts/two_phone/desk.sh stop'
 }
 
-if (-not ($Install -or $Run -or $Stop)) { Write-Host '사용법: -Install (한 번) → -Run → -Stop' }
+if (-not ($Install -or $Run -or $Stop)) { Write-Host '사용법: -Install (한 번) → -Run → (페르소나 바꿀 때 -Reset) → -Stop' }
