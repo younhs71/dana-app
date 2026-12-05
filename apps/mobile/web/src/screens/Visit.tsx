@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp, useRows } from '../app/context'
+import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
@@ -35,9 +35,10 @@ export function VisitHome(props: {
   edit: (visitId: string | null, memo?: boolean) => void
   sheet: (visitId: string | null) => void
 }) {
+  const app = useApp()
   const { next, past } = useVisits()
   return (
-    <Screen title="진료" onBack={props.onBack}>
+    <Screen title={app.person === app.me ? '진료' : `진료 · ${nameOf(app.persons, app.person)}`} onBack={props.onBack}>
       {next ? (
         <div className="card">
           <p className="sub">다음 진료</p>
@@ -183,11 +184,16 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const noSymptom = useRows('no_symptom_day', { person_id: person }, 'local_date desc', 400)
   const occurrences = useRows('dose_occurrence', { person_id: person }, 'local_date desc', 1000)
   const bundles = useRows('med_bundle', { person_id: person })
+  // M10 알림 쉰 기간(기간과 겹치는 것만)
+  const pauses = useRows('med_pause', { person_id: person }).filter(
+    (p) => !p.deleted_at && String(p.starts_on) <= to && String(p.ends_on) >= from,
+  )
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
   const s = summarize({ records, noSymptom, occurrences, bundles, person }, from, to)
   // OP7·OP8 병 이름 · 진단받은 해(진료 한 장 맨 위)
+  const who = person === app.me ? '' : ` · ${nameOf(app.persons, person)}`
   const conds = conditionsOf(app.persons.find((p) => p.id === person)?.conditions)
   const answered = helpful ?? (saved?.helpful as boolean | null | undefined) ?? null
 
@@ -237,6 +243,13 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           </span>
         </div>
       ))}
+      {pauses.map((p) => (
+        <p key={p.id} className="sub">
+          알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
+          {monthDay(String(p.starts_on))}~{monthDay(String(p.ends_on))}
+          {p.reason ? ` · ${String(p.reason)}` : ''}
+        </p>
+      ))}
       <p className="sub">
         적은 이: 직접 {s.writers.self} · 보호자 {s.writers.guardian}
       </p>
@@ -245,12 +258,12 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
 
   if (full)
     return (
-      <Screen title="보여 줄 한 장" onBack={() => setFull(false)}>
+      <Screen title={`보여 줄 한 장${who}`} onBack={() => setFull(false)}>
         {body}
       </Screen>
     )
   return (
-    <Screen title="보여 줄 한 장" onBack={props.onBack}>
+    <Screen title={`보여 줄 한 장${who}`} onBack={props.onBack}>
       {body}
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
         <button className="btn grow" onClick={() => setFull(true)}>

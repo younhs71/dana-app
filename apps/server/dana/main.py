@@ -15,7 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import appver, errors
 from .config import settings
 from .db import session_factory
-from .routers import app_version, devices, health, jobs, links, metrics, people, sync
+from .routers import app_version, devices, drugs, health, jobs, links, metrics, people, sync
 
 app = FastAPI(title="dana-api", docs_url=None, redoc_url=None)
 
@@ -69,3 +69,4 @@ app.include_router(sync.router)
 app.include_router(jobs.router)
 app.include_router(links.router)
 app.include_router(metrics.router)
+app.include_router(drugs.router)

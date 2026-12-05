@@ -88,7 +88,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
 /** OG2 6자리 코드로 잇기(보호자 폰 · 아이 폰 모두). 역할은 초대가 정한다 */
 export function InviteAccept(props: {
   onBack: () => void
-  onDone: (me: string) => void
+  onDone: (me: string, role: string) => void
   needName: boolean
   link?: string | null
 }) {
@@ -108,7 +108,7 @@ export function InviteAccept(props: {
       app.setMe(me)
       app.setPerson(out.person_id)
       app.bump()
-      props.onDone(me)
+      props.onDone(me, out.role)
     } catch (e) {
       setError(e instanceof InviteError ? e.message : '인터넷에 연결되면 다시 눌러 주세요')
     } finally {

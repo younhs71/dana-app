@@ -30,3 +30,13 @@ describe('회차 계산(폰 DosePlanner와 같은 규칙)', () => {
     expect(plan('2026-12-04', [{ ...morning, ends_on: '2026-12-03' }], {}, [])).toEqual([])
   })
 })
+
+describe('알림 쉬기(M10)', () => {
+  it('쉬는 묶음·기간에는 회차가 없다, 모든 약(null)도', () => {
+    const one = [{ bundle_id: 'b1', starts_on: '2026-12-04', ends_on: '2026-12-05' }]
+    expect(plan('2026-12-04', [fixed, morning], {}, [], one).map((d) => d.scheduleId)).toEqual(['s2'])
+    expect(plan('2026-12-06', [fixed, morning], {}, [], one)).toHaveLength(2)
+    const all = [{ bundle_id: null, starts_on: '2026-12-04', ends_on: '2026-12-04' }]
+    expect(plan('2026-12-04', [fixed, morning], {}, [], all)).toHaveLength(0)
+  })
+})

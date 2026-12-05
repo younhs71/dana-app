@@ -9,6 +9,7 @@ import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
+import { DrugNameField, PillFinder } from './DrugFind'
 
 /**
  * 약 등록 워크플로우(B5 묶음 3): MA1 → MD1 → MD2 → MD3 → (2개 이상: MA3) → MA4 묶음 / MA5 개별 → MA6 → MA7 → MA8 → MA9
@@ -23,7 +24,12 @@ interface Med {
   name: string
   amount: number
   unit: string
+  /** MD1b 모양으로 적음: {"color","form","mark"} JSON(E 열) */
+  shape?: string
+  /** MD1 허가 목록에서 고름: 품목기준코드(E 열 + 블라인드 인덱스) */
+  registry?: string
 }
+
 type Meal = 'before' | 'after' | 'any'
 interface SlotPlan {
   meds: string[] // 약 id
@@ -49,6 +55,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const [history, setHistory] = useState<Step[]>([])
   const [meds, setMeds] = useState<Med[]>([])
   const [draft, setDraft] = useState<Med>({ id: newId(), name: '', amount: 1, unit: '정' })
+  const [shapeOpen, setShapeOpen] = useState(false)
   const [received, setReceived] = useState(todayIso())
   const [hospital, setHospital] = useState('')
   const [together, setTogether] = useState<'bundle' | 'single'>('bundle')
@@ -122,6 +129,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         days_supply: keepTaking ? null : days,
         remaining: null,
         remind_before_end: !keepTaking,
+        ...(m.shape ? { shape: m.shape } : {}),
+        ...(m.registry ? { registry_code: m.registry, source: 'registry' } : {}),
       })
       const scheduleRow = (bundleId: string, slot: Slot, meal: Meal, quiet: boolean) => ({
         ...base,
@@ -387,18 +396,25 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           progress={[1, total]}
           footer={<Next disabled={!draft.name.trim()} onClick={() => go('MD2')} />}
         >
-          <Question
-            q="약 이름을 적어 주세요"
-            why="약봉투에 적힌 이름 그대로 적어요. 모르면 '하얀 둥근 약'처럼 적어도 돼요."
-          />
-          <input
-            className="field"
-            aria-label="약 이름"
+          <Question q="약 이름을 적어 주세요" why="두세 글자만 써도 식약처 허가 약 목록에서 찾아 드려요." />
+          <DrugNameField
             value={draft.name}
-            maxLength={60}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            onChange={(v) => setDraft({ ...draft, name: v, registry: undefined, shape: undefined })}
+            onPick={(p) => setDraft({ ...draft, name: p.name, registry: p.registry, shape: p.shape })}
           />
           {dup && <p className="notice">이미 {String(dup.name)}이 있어요. 그대로 더 넣을 수도 있어요.</p>}
+          <button className="btn text" onClick={() => setShapeOpen(true)}>
+            이름을 몰라요 · 색 · 모양 · 새긴 글자로 찾기
+          </button>
+          {shapeOpen && (
+            <PillFinder
+              onClose={() => setShapeOpen(false)}
+              onPick={(p) => {
+                setDraft({ ...draft, name: p.name, registry: p.registry, shape: p.shape })
+                setShapeOpen(false)
+              }}
+            />
+          )}
         </Screen>
       )
     case 'MD2':
@@ -412,6 +428,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               label="넣기"
               onClick={() => {
                 setMeds((ms) => [...ms.filter((m) => m.id !== draft.id), { ...draft, name: draft.name.trim() }])
+                setShapeOpen(false)
                 go('MD3')
               }}
             />

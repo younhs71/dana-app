@@ -31,9 +31,12 @@ export interface DanaCorePlugin {
     wipe?: boolean
     fullscreen?: boolean
     lock?: boolean
+    share?: boolean
   }>
   /** 앱 잠금 풀기(appInfo().lock일 때만): 지문, 안 되면 패턴·PIN. reason 'none'이면 폰에 화면 잠금이 없음 */
   unlock(): Promise<{ ok: boolean; reason?: string }>
+  /** 글을 파일로 폰 공유 창에(appInfo().share일 때만) */
+  shareFile(options: { text: string; name: string; mime: string }): Promise<void>
   /** ♪ 여남이 목소리: 폰 안 음성 엔진으로 읽기(appInfo().tts일 때만) */
   speak(options: { text: string }): Promise<void>
   /** 기기 토큰(Keystore 보관). 없거나 refresh면 기기 등록 후 새로 받는다. 화면은 메모리에만 둔다 */
