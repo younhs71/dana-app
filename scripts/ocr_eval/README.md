@@ -47,7 +47,8 @@ pwsh scripts/ocr_eval/run.ps1 -Photos <photos> -Out <run-판>      # Windows
 bash scripts/ocr_eval/run.sh <run-판> <photos> [photos2 …]        # bash
 ```
 
-사진을 앱 전용 저장소(`Android/data/com.yoonmaru.dana/files/dana-ocr/in`)에 넣고 화면을 켜서 다 읽으면 가져온다.
+사진을 앱 내부 저장소(`files/dana-ocr/in`)에 `adb run-as`로 넣고 화면을 켜서 다 읽으면 가져온다
+(안드로이드 11+에서는 adb가 `Android/data`에 넣은 파일을 앱이 못 본다. ocreval은 디버그 빌드라 run-as가 된다).
 끝나면 에뮬레이터 안의 사진·결과를 지운다. 중간에 멈추면 다시 돌리면 이어 읽는다.
 
 **해석 규칙(envelope.ts)만 바꿨을 때**는 사진을 다시 읽지 않는다:

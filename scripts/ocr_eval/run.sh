@@ -1,39 +1,54 @@
 #!/usr/bin/env bash
 # 다나 OCR 시험(bash판, run.ps1과 같음): 사진 → 에뮬레이터(ocreval 빌드) → 줄 결과 → 앱 해석 결과
 #   bash scripts/ocr_eval/run.sh <결과 폴더> <사진 폴더> [사진 폴더2 …]   (ANDROID_SERIAL로 기기 지정, TODAY로 오늘)
+# 사진은 앱 내부 저장소(files/dana-ocr)에 run-as로 넣고 뺀다(ocreval은 디버그 빌드라 됨).
+# 안드로이드 11+에서는 adb가 Android/data에 넣은 파일을 앱이 못 본다.
 set -euo pipefail
 out=${1:?결과 폴더}; shift
 [ $# -gt 0 ] || { echo "사진 폴더를 주세요" >&2; exit 1; }
 today=${TODAY:-$(date +%F)}
 pkg=com.yoonmaru.dana
-dir=/sdcard/Android/data/$pkg/files/dana-ocr
+dir=files/dana-ocr
 here=$(cd "$(dirname "$0")" && pwd)
+as() { adb shell run-as $pkg "$@"; }
 
 mapfile -d '' files < <(find "$@" -type f -regextype posix-extended -iregex '.*\.(jpe?g|png|webp|heic)$' -print0)
 [ ${#files[@]} -gt 0 ] || { echo "사진이 없습니다: $*" >&2; exit 1; }
 dup=$(printf '%s\n' "${files[@]##*/}" | sort | uniq -d)
 [ -z "$dup" ] || { echo "이름이 겹치는 사진: $dup" >&2; exit 1; }
+for f in "${files[@]}"; do case ${f##*/} in *"'"* | *" "*) echo "이름에 따옴표·빈칸이 있는 사진: $f" >&2; exit 1 ;; esac; done
 adb shell pm path $pkg | grep -q package: || { echo "ocreval 빌드가 깔려 있지 않습니다" >&2; exit 1; }
+as ls >/dev/null 2>&1 || { echo "run-as가 안 됩니다(ocreval 빌드인지 확인)" >&2; exit 1; }
 
-adb shell rm -rf "$dir/in" "$dir/out"
-adb shell mkdir -p "$dir/in"
-for f in "${files[@]}"; do adb push "$f" "$dir/in/${f##*/}" >/dev/null; done
-echo "사진 ${#files[@]}장 넣음. 읽기 시작"
 adb shell am force-stop $pkg
+as rm -rf $dir
+as mkdir -p $dir/in $dir/out
+i=0
+for f in "${files[@]}"; do
+  i=$((i + 1)); printf '\r사진 넣는 중 %s/%s' $i ${#files[@]}
+  # 기기 쪽 셸이 한 줄로 받으므로 따옴표째 넘긴다(앱 권한으로 쓰기)
+  adb exec-in "run-as $pkg sh -c 'cat > $dir/in/${f##*/}'" <"$f"
+done
+echo
+n=$(as ls $dir/in | grep -c . || true)
+[ "$n" = ${#files[@]} ] || { echo "앱 저장소에 들어간 사진이 $n장뿐입니다(${#files[@]}장 중)" >&2; exit 1; }
+echo "사진 ${#files[@]}장 넣음. 읽기 시작"
 adb shell am start -n "$pkg/.ocreval.OcrEvalActivity" >/dev/null
 for _ in $(seq 1 1080); do
   sleep 5
-  n=$(adb shell "ls $dir/out 2>/dev/null | grep -c lines.json" | tr -d '\r' || true)
+  n=$(as ls $dir/out 2>/dev/null | grep -c lines.json || true)
   printf '\r읽는 중 %s/%s' "$n" "${#files[@]}"
-  adb shell "test -f $dir/out/_done.json" && break
+  as test -f $dir/out/_done.json && break
 done
 echo
 mkdir -p "$out/lines"
 tmp=$(mktemp -d)
-adb pull "$dir/out" "$tmp" >/dev/null
-find "$tmp" -type f -exec mv -f {} "$out/lines/" \;
+adb exec-out run-as $pkg tar -cf - -C $dir out >"$tmp/out.tar"
+tar -xf "$tmp/out.tar" -C "$tmp"
+find "$tmp/out" -type f -exec mv -f {} "$out/lines/" \;
 rm -rf "$tmp"
-adb shell rm -rf "$dir/in" "$dir/out"
+as rm -rf $dir
 echo "에뮬레이터의 사진·결과를 지웠습니다"
 cat "$out/lines/_done.json"; echo
+grep -q "\"photos\":${#files[@]}," "$out/lines/_done.json" || { echo "앱이 읽은 사진 수가 다릅니다" >&2; exit 1; }
 NODE_NO_WARNINGS=1 node --experimental-strip-types "$here/parse.mts" "$out/lines" "$out/app" "$today"

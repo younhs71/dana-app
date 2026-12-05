@@ -13,10 +13,11 @@ import org.json.JSONObject
 
 /**
  * OCR 시험 모드(ocreval 빌드에만, 데스크탑 에뮬레이터용).
- * 앱 전용 외부 저장소 dana-ocr/in 의 사진을 이름 순서로 앱과 똑같은 EnvelopeReader로 읽어
+ * 앱 내부 저장소(files/dana-ocr/in)의 사진을 이름 순서로 앱과 똑같은 EnvelopeReader로 읽어
  * dana-ocr/out/<사진 이름>.lines.json 에 줄 결과를 쓴다. 다 읽으면 out/_done.json.
  * 해석(parseEnvelope)은 같은 envelope.ts를 데스크탑에서 돌려 맞춘다(scripts/ocr_eval/parse.mts).
  * 이미 결과가 있는 사진은 건너뛰므로 중간에 멈춰도 다시 켜면 이어 읽는다.
+ * 사진은 adb run-as(디버그 빌드만 됨)로 앱 권한으로 넣고 뺀다. 안드로이드 11+에서 adb가 Android/data에 넣은 파일은 앱에 안 보인다.
  * 켜기: adb shell am start -n com.yoonmaru.dana/.ocreval.OcrEvalActivity (scripts/ocr_eval/run.*)
  */
 class OcrEvalActivity : AppCompatActivity() {
@@ -32,7 +33,7 @@ class OcrEvalActivity : AppCompatActivity() {
     private fun say(s: String) = runOnUiThread { log.append(s + "\n") }
 
     private fun runAll() {
-        val root = getExternalFilesDir("dana-ocr") ?: return say("저장소를 열 수 없음")
+        val root = File(filesDir, "dana-ocr")
         val inDir = File(root, "in").apply { mkdirs() }
         val outDir = File(root, "out").apply { mkdirs() }
         File(outDir, DONE).delete()
