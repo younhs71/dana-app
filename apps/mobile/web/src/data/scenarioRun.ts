@@ -40,6 +40,17 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
       const d = (Date.parse(v.at.slice(0, 10)) - Date.parse(today)) / 86_400_000
       return d >= -3 && d <= 8
     })
+  // 약 끝나는 날: 먹는 중인 묶음마다 가장 이른 끝나는 날(끝나기 전 알림을 켠 약만)
+  const active = new Map(
+    (await store.select('med_bundle', { person_id: person, status: 'active' })).map((b) => [b.id, String(b.name)]),
+  )
+  const endMap = new Map<string, string>()
+  for (const m of await store.select('medication', { person_id: person })) {
+    if (!m.ends_on || m.is_prn || m.remind_before_end === false || !active.has(String(m.bundle_id))) continue
+    const prev = endMap.get(String(m.bundle_id))
+    if (!prev || String(m.ends_on) < prev) endMap.set(String(m.bundle_id), String(m.ends_on))
+  }
+  const endings = [...endMap].map(([bundleId, endsOn]) => ({ bundleId, name: active.get(bundleId)!, endsOn }))
   const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
   const facts: Facts = {
     now,
@@ -56,6 +67,7 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     justAddedBundle: null,
     alarmOk: alarm.notifications && alarm.exactAlarm,
     visits,
+    endings,
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,

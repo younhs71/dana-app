@@ -2,7 +2,7 @@
  * 대화방 시나리오 엔진(B5 2.4 · 데이터모델 D4: 문구·켜짐·순위는 scenario_def 데이터, 조건은 이 코드).
  * 규칙: 약 알림 빼고 사람마다 하루 3개까지(넘치면 다음 날), 조용한 시간 22~07시는 쌓기만(예외 bypass_quiet),
  *       같은 일은 한 번만(scenario_state.last_key), 우선순위 낮은 숫자 먼저.
- * 이 폰에서 계산할 수 있는 것만 여기서: SC01 SC02 SC04 SC05 SC07 SC08 SC09 SC12 SC14. 보호자 쪽(SC03 SC06 SC10 SC11 SC13)은 서버.
+ * 이 폰에서 계산할 수 있는 것만 여기서: SC01 SC02 SC04 SC05 SC07 SC08 SC09 SC12 SC14 SC15. 보호자 쪽(SC03 SC06 SC10 SC11 SC13)은 서버.
  */
 
 export interface ScenarioDef {
@@ -33,6 +33,8 @@ export interface Facts {
   alarmOk: boolean
   /** 진료 일정(현지 날짜·시각 'YYYY-MM-DDTHH:MM') — SC08 다녀온 다음 날, SC14 일주일 전 */
   visits?: { id: string; at: string }[]
+  /** 먹는 중인 묶음의 끝나는 날(알림 켠 약만) — SC15 */
+  endings?: { bundleId: string; name: string; endsOn: string }[]
   /** 오늘 이미 보낸 시나리오 수(약 알림 제외) */
   sentToday: number
   /** 코드 → 마지막 key */
@@ -94,6 +96,19 @@ export function candidates(f: Facts): Candidate[] {
     }
     // SC08 진료 다음 날·모레에 한 번(진료마다)
     if (d === -1 || d === -2) out.push({ code: 'SC08', key: `SC08:${v.id}`, subject: `visit:${v.id}` })
+  }
+  // SC15 약 끝나는 날 3일 전 · 하루 전 · 당일(묶음·날마다 한 번)
+  for (const e of f.endings ?? []) {
+    const d = daysBetween(today, e.endsOn)
+    if (d === 3 || d === 1 || d === 0) {
+      const when = d === 0 ? '오늘' : d === 1 ? '내일' : '3일 뒤'
+      out.push({
+        code: 'SC15',
+        key: `SC15:${e.bundleId}:${e.endsOn}:${d}`,
+        vars: { name: e.name, when },
+        subject: `bundle:${e.bundleId}`,
+      })
+    }
   }
   // SC09 기록 4주(칭찬·연속 일수 없음, 한 번만)
   if (f.firstRecordDate && daysBetween(f.firstRecordDate, today) >= 28) out.push({ code: 'SC09', key: 'SC09' })

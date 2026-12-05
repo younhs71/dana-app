@@ -73,7 +73,14 @@ function AdultShell(props: { firstTime: boolean }) {
       case 'bundle':
         return <BundleEdit bundleId={route.id} onBack={back} />
       case 'room':
-        return <ChatRoom onBack={back} addMed={() => open({ name: 'add' })} go={go} />
+        return (
+          <ChatRoom
+            onBack={back}
+            addMed={() => open({ name: 'add' })}
+            go={go}
+            openBundle={(id) => open({ name: 'bundle', id })}
+          />
+        )
       case 'add':
         return <AddMed onClose={back} onDone={() => tab('M6')} />
       case 'life':
