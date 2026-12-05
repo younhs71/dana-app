@@ -19,6 +19,8 @@ export interface Look {
   large: boolean
   tabs5: boolean
   lock: boolean
+  /** OP9 보는 방식: 한 화면에 모두 / 한 단계씩(13세 이하·65세 이상 미리 고름) */
+  view: 'all' | 'step'
 }
 
 export const PALS: [Pal, string, string][] = [
@@ -44,6 +46,7 @@ export const DEFAULT_LOOK: Look = {
   large: false,
   tabs5: false,
   lock: false,
+  view: 'all',
 }
 const KEY = 'dana.look'
 
