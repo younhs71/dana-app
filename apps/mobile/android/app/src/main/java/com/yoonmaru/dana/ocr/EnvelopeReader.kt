@@ -19,6 +19,7 @@ import org.json.JSONObject
  * 모델은 APK에 넣지 않고 Google Play 서비스가 받아 둔다. 아직 없으면 받기를 걸고 ModelNotReady를 던진다
  * (화면은 '준비 중' 안내 + 직접 적기). 모델을 받을 때도 사진은 보내지 않는다.
  * 찍은 사진은 캐시에 잠깐 두었다가 읽은 뒤 바로 지운다(보안설계서 8장).
+ * keepPhoto는 OCR 시험 모드(ocreval 빌드)만 켠다: 표본을 여러 번 읽으므로 캐시 사진을 건드리지 않는다.
  * 돌려주는 것: 줄마다 글과 자리(x·y·h). 줄 묶기·약 이름 고르기는 화면 쪽(envelope.ts)이 한다.
  */
 object EnvelopeReader {
@@ -29,7 +30,7 @@ object EnvelopeReader {
 
     fun photoFile(context: Context): File = File(context.cacheDir, FILE)
 
-    fun read(context: Context, uri: Uri): JSONArray {
+    fun read(context: Context, uri: Uri, keepPhoto: Boolean = false): JSONArray {
         val recognizer = TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
         try {
             val modules = ModuleInstall.getClient(context)
@@ -64,7 +65,7 @@ object EnvelopeReader {
             return out
         } finally {
             recognizer.close()
-            photoFile(context).delete()
+            if (!keepPhoto) photoFile(context).delete()
         }
     }
 }

@@ -53,6 +53,13 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // OCR 시험 모드: 표본 사진 폴더를 차례로 읽어 줄 결과를 남기는 화면(src/ocreval)을 더한 빌드.
+        // 데스크탑 에뮬레이터에서만 쓴다. CI·배포는 assembleDebug라 이 화면이 들어가지 않는다.
+        // 만들기: ./gradlew assembleOcreval (scripts/ocr_eval/README.md)
+        ocreval {
+            initWith debug
+            matchingFallbacks = ['debug']
+        }
     }
 }
 
