@@ -39,12 +39,15 @@ jobs:
           filters: |
             server:
               - 'apps/server/**'
+              - '.github/workflows/ci.yml'
             web:
               - 'apps/mobile/web/**'
+              - '.github/workflows/ci.yml'
               - 'scripts/**'
               - 'ruff.toml'
             android:
               - 'apps/mobile/android/**'
+              - '.github/workflows/ci.yml'
               - 'apps/mobile/web/src/bridge/**'
             infra:
               - 'infra/**'
