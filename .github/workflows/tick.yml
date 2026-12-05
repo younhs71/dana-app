@@ -23,4 +23,8 @@ jobs:
           URL: ${{ vars.DANA_SERVER_URL }}
           SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
         run: |
+          # 사용자 도메인(dana-server)이 살아 있으면 그쪽, 아니면 저장소 변수의 기본 주소
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+            URL=https://dana-api.yoonmaru.com
+          fi
           curl -fsS -m 90 --retry 2 -X POST "$URL/internal/jobs/tick" -H "X-Dana-Internal: $SECRET" -o /dev/null -w '%{http_code}\n'
