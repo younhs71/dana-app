@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
+import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { InviteAccept } from './Family'
 
 /**
@@ -261,18 +262,33 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
           }
         >
           <Question q="동의가 필요해요" why="법으로 받아야 하는 동의예요. 하나씩 펼쳐서 읽을 수 있어요." />
-          <Choice on={all} title="모두 동의해요" onClick={() => setAgree({ sensitive: !all, overseas: !all })} />
-          <Choice
-            on={agree.sensitive}
-            title="① 건강 정보(민감 정보) 수집·이용 · 필수"
-            onClick={() => setAgree((a) => ({ ...a, sensitive: !a.sensitive }))}
-          />
-          <Choice
-            on={agree.overseas}
-            title="② 기록 보관 서버(국외) 이전 · 필수"
-            sub="보호자 폰과 같은 기록을 보고, 폰을 바꿔도 기록이 이어지게 하려고요."
-            onClick={() => setAgree((a) => ({ ...a, overseas: !a.overseas }))}
-          />
+          <button
+            className={all ? 'agree all on' : 'agree all'}
+            aria-pressed={all}
+            onClick={() => setAgree({ sensitive: !all, overseas: !all })}
+          >
+            <Check on={all} />
+            모두 동의해요
+          </button>
+          <div className="group">
+            <AgreeItem
+              on={agree.sensitive}
+              title="① 건강 정보(민감 정보) 수집·이용 · 필수"
+              onClick={() => setAgree((a) => ({ ...a, sensitive: !a.sensitive }))}
+            >
+              <p>{SENSITIVE.lead}</p>
+              <ConsentTable rows={SENSITIVE.rows} />
+              <p>{SENSITIVE.note}</p>
+            </AgreeItem>
+            <AgreeItem
+              on={agree.overseas}
+              title="② 기록 보관 서버(국외) 이전 · 필수"
+              onClick={() => setAgree((a) => ({ ...a, overseas: !a.overseas }))}
+            >
+              <p>{OVERSEAS.lead}</p>
+              <ConsentTable rows={OVERSEAS.rows} />
+            </AgreeItem>
+          </div>
           <p className="sub">동의는 더보기 › 내 정보에서 언제든 거둘 수 있어요</p>
           {error && <p className="notice">{error}</p>}
         </Screen>
@@ -309,4 +325,55 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
         </Screen>
       )
   }
+}
+
+function Check(props: { on: boolean }) {
+  return (
+    <span className={props.on ? 'check on' : 'check'} aria-hidden>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M5 12l5 5 9-10" />
+      </svg>
+    </span>
+  )
+}
+
+/** 동의 한 줄: 누르면 체크, '자세히'로 문구를 펼친다 */
+function AgreeItem(props: { on: boolean; title: string; onClick: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="agree-item">
+      <div className="row">
+        <button className="agree grow" aria-pressed={props.on} onClick={props.onClick}>
+          <Check on={props.on} />
+          <span className="grow">{props.title}</span>
+        </button>
+        <button className="btn text" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? '접기' : '자세히'}
+        </button>
+      </div>
+      {open && <div className="consent-text">{props.children}</div>}
+    </div>
+  )
+}
+
+function ConsentTable(props: { rows: ConsentRow[] }) {
+  return (
+    <dl>
+      {props.rows.map((r) => (
+        <div key={r.k}>
+          <dt>{r.k}</dt>
+          <dd>{r.v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }

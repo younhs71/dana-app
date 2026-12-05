@@ -867,3 +867,73 @@ textarea.field {
   background: var(--accent-soft);
   margin-bottom: 12px;
 }
+/* 동의: 체크 동그라미 · 자세히 펼치기 */
+.agree {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.agree.all {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  font-size: var(--t-body-lg);
+  box-shadow: var(--sh-1);
+}
+.agree.all.on {
+  background: var(--accent-soft);
+  border: 2px solid var(--accent-line);
+  padding: 11px 15px;
+}
+.check {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  color: transparent;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+.check.on {
+  background: var(--accent-line);
+  border-color: var(--accent-line);
+  color: #fff;
+}
+.agree-item {
+  border-bottom: 1px solid var(--line-soft);
+}
+.agree-item:last-child {
+  border-bottom: 0;
+}
+.consent-text {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  padding: 0 4px 12px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.consent-text dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.consent-text dt {
+  font-weight: 700;
+  color: var(--text);
+}
+.consent-text dd {
+  margin: 0;
+}
