@@ -4,7 +4,7 @@ import { hhmm, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { runScenarios } from '../data/scenarioRun'
 import { todayIso } from '../data/store'
-import { Screen, Tabs, type Tab } from '../ui/kit'
+import { Badge, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { countDone, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
@@ -231,22 +231,7 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
 }
 
 function MoreIcon(props: { d: string }) {
-  return (
-    <span className="family-face" aria-hidden>
-      <svg
-        width="26"
-        height="26"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={props.d} />
-      </svg>
-    </span>
-  )
+  return <Badge d={props.d} />
 }
 
 function QuickIcon(props: { d: string }) {
@@ -369,44 +354,49 @@ export function MyMeds(props: { tab: (t: Tab) => void; addMed: () => void }) {
           끝난 약
         </button>
       </div>
-      {shown.length === 0 && <p className="sub">{ended ? '끝난 약이 없어요' : '아직 적은 약이 없어요'}</p>}
-      {shown.map((b) => (
-        <div key={b.id} className="card">
-          <strong>{String(b.name)}</strong>
-          {schedules
-            .filter((s) => s.bundle_id === b.id)
-            .sort((x, y) => timeOf(x).localeCompare(timeOf(y)))
-            .map((s) => (
-              <div key={s.id} style={{ marginTop: 8 }}>
-                <div className="row">
-                  <span className="grow">
-                    {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} {hhmm(timeOf(s))}
-                    {s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : ''}
-                  </span>
-                  <span className="sub">{s.alert_mode === 'quiet' ? '조용히' : '소리'}</span>
-                </div>
-                <p className="sub">
-                  {items
-                    .filter((i) => i.schedule_id === s.id)
-                    .map((i) => {
-                      const m = meds.find((x) => x.id === i.medication_id)
-                      return m ? `${String(m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit)}` : ''
-                    })
-                    .join(' · ')}
-                </p>
-              </div>
-            ))}
-          {meds
-            .filter((m) => m.bundle_id === b.id && m.ends_on)
-            .slice(0, 1)
-            .map((m) => (
-              <p key={m.id} className="notice">
-                {monthDay(String(m.ends_on))}에 끝나요
-              </p>
-            ))}
+      {shown.length === 0 && (
+        <div className="empty">
+          <Badge d={ICONS.pill} />
+          <p className="sub">{ended ? '끝난 약이 없어요' : '아직 적은 약이 없어요. 약봉투를 보고 넣어 보세요.'}</p>
         </div>
-      ))}
-      <button className="btn" onClick={props.addMed}>
+      )}
+      {shown.map((b) => {
+        const ends = meds.find((m) => m.bundle_id === b.id && m.ends_on)
+        return (
+          <div key={b.id} className="group med-group">
+            <div className="row med-head">
+              <Badge d={ICONS.pill} small />
+              <strong className="grow">{String(b.name)}</strong>
+              {ends && !ended && <span className="pill on">{monthDay(String(ends.ends_on))}까지</span>}
+            </div>
+            {schedules
+              .filter((s) => s.bundle_id === b.id)
+              .sort((x, y) => timeOf(x).localeCompare(timeOf(y)))
+              .map((s) => (
+                <div key={s.id} className="row dose-row med-row">
+                  <span className="when big">{hhmm(timeOf(s))}</span>
+                  <span className="grow">
+                    {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'}
+                    {s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : ''}
+                    <small>
+                      {items
+                        .filter((i) => i.schedule_id === s.id)
+                        .map((i) => {
+                          const m = meds.find((x) => x.id === i.medication_id)
+                          return m ? `${String(m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit)}` : ''
+                        })
+                        .join(' · ')}
+                    </small>
+                  </span>
+                  <span className={s.alert_mode === 'quiet' ? 'pill' : 'pill on'}>
+                    {s.alert_mode === 'quiet' ? '조용히' : '소리'}
+                  </span>
+                </div>
+              ))}
+          </div>
+        )
+      })}
+      <button className="btn answer add-med" onClick={props.addMed}>
         ＋ 약 추가
       </button>
       <Tabs on="M6" go={props.tab} />

@@ -7,7 +7,8 @@ import { why } from '../data/people'
 import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
+import { MoodPic } from '../ui/yeonami'
 
 /**
  * 약 등록 워크플로우(B5 묶음 3): MA1 → MD1 → MD2 → MD3 → (2개 이상: MA3) → MA4 묶음 / MA5 개별 → MA6 → MA7 → MA8 → MA9
@@ -286,23 +287,35 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           {canRead ? (
             <>
               <Choice
+                icon={ICONS.camera}
                 title="약봉투 찍기"
                 sub="병원에서 받은 약 · 사진은 폰 안에서만 읽고 바로 지워요"
                 onClick={() => readPhoto('camera')}
               />
-              <button className="btn" onClick={() => readPhoto('gallery')}>
+              <button className="btn text" onClick={() => readPhoto('gallery')}>
                 찍어 둔 사진에서 고르기
               </button>
             </>
           ) : (
             <Choice
+              icon={ICONS.pill}
               title="병원에서 받은 약"
               sub="정해진 때 먹는 약 · 약봉투를 보고 이름을 적어요"
               onClick={() => go('MD1')}
             />
           )}
-          <Choice title="필요할 때 먹는 약" sub="열 · 통증 때 먹는 해열제 · 진통제 등" onClick={() => go('MP1')} />
-          <Choice title="직접 적기" sub="약 이름을 하나씩 · 봉투가 없을 때" onClick={() => go('MD1')} />
+          <Choice
+            icon={ICONS.drop}
+            title="필요할 때 먹는 약"
+            sub="열 · 통증 때 먹는 해열제 · 진통제 등"
+            onClick={() => go('MP1')}
+          />
+          <Choice
+            icon={ICONS.pen}
+            title="직접 적기"
+            sub="약 이름을 하나씩 · 봉투가 없을 때"
+            onClick={() => go('MD1')}
+          />
           {readError && <p className="notice">{readError}</p>}
         </Screen>
       )
@@ -336,7 +349,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           />
           {e.meds.map((m, i) => (
             <div key={i} className="card row">
-              <strong>{String.fromCharCode(65 + i)}</strong>
+              <span className="letter">{String.fromCharCode(65 + i)}</span>
               <span className="grow">
                 {m.name} · 한 번에 {m.amount}
                 {m.unit}
@@ -442,7 +455,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           />
           {meds.map((m, i) => (
             <div key={m.id} className="card row">
-              <strong>{String.fromCharCode(65 + i)}</strong>
+              <span className="letter">{String.fromCharCode(65 + i)}</span>
               <span className="grow">
                 {m.name} · 한 번에 {m.amount}
                 {m.unit}
@@ -618,10 +631,10 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         <Screen title="알림" onBack={back} progress={[4, total]} footer={<Next onClick={() => go('MA8')} />}>
           <Question q="어떻게 알려 드릴까요?" why="때마다 고를 수 있어요. 일하는 · 학교 시간엔 소리 없이 알려요." />
           {used.map((s) => (
-            <div key={s} className="card row">
-              <span className="grow">
+            <div key={s} className="card">
+              <strong>
                 {SLOT_LABEL[s]} · {lifeAt(s)}
-              </span>
+              </strong>
               <Chips
                 options={[
                   { value: 'sound', label: '소리 알람' },
@@ -645,35 +658,50 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           footer={<Next label={saving ? '저장 중…' : '저장하기'} disabled={saving} onClick={save} />}
         >
           <Question q="이렇게 챙길게요" why="줄을 누르면 그 단계로 돌아가 고쳐요." />
-          <button className="choice" onClick={() => go('MD3')}>
-            약<small>{meds.map((m) => m.name).join(' · ')}</small>
-          </button>
-          <button className="choice" onClick={() => go(together === 'bundle' ? 'MA4' : 'MA5')}>
-            언제
-            <small>
-              {SLOTS.filter((s) => slots[s].meds.length > 0)
+          <div className="group">
+            <Choice
+              chev
+              icon={ICONS.pill}
+              title="약"
+              sub={meds.map((m) => m.name).join(' · ')}
+              onClick={() => go('MD3')}
+            />
+            <Choice
+              chev
+              icon={ICONS.clock}
+              title="언제"
+              sub={SLOTS.filter((s) => slots[s].meds.length > 0)
                 .map((s) => `${SLOT_LABEL[s]} ${slots[s].meds.length}개`)
                 .concat(
                   singles.map((m) => `${m.name}: ${(single[m.id]?.slots ?? []).map((x) => SLOT_LABEL[x]).join('·')}`),
                 )
                 .join(' · ')}
-            </small>
-          </button>
-          <button className="choice" onClick={() => go('MA6')}>
-            기간
-            <small>
-              {keepTaking ? '계속 먹는 약' : `${monthDay(fromDay)} ~ ${endsOn ? monthDay(endsOn) : ''} · ${days}일분`}
-            </small>
-          </button>
-          <button className="choice" onClick={() => go('MA7')}>
-            알림<small>{SLOTS.filter((s) => slots[s].quiet).length ? '조용한 알림 있음' : '소리 알람'}</small>
-          </button>
+              onClick={() => go(together === 'bundle' ? 'MA4' : 'MA5')}
+            />
+            <Choice
+              chev
+              icon={ICONS.calendar}
+              title="기간"
+              sub={
+                keepTaking ? '계속 먹는 약' : `${monthDay(fromDay)} ~ ${endsOn ? monthDay(endsOn) : ''} · ${days}일분`
+              }
+              onClick={() => go('MA6')}
+            />
+            <Choice
+              chev
+              icon={ICONS.bell}
+              title="알림"
+              sub={SLOTS.filter((s) => slots[s].quiet).length ? '조용한 알림 있음' : '소리 알람'}
+              onClick={() => go('MA7')}
+            />
+          </div>
           {error && <p className="notice">{error}</p>}
         </Screen>
       )
     case 'MA9':
       return (
         <Screen title="" footer={<Next label="다 했어요" onClick={props.onDone} />}>
+          <MoodPic mood="cheer" />
           <Question q={`약 ${meds.length}개를 넣었어요`} why="먹을 시간이 되면 알려 드려요." />
           <button
             className="choice"

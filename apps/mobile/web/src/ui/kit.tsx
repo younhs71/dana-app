@@ -65,11 +65,65 @@ export function Next(props: { label?: string; disabled?: boolean; onClick: () =>
   )
 }
 
-export function Choice(props: { on?: boolean; title: string; sub?: string; onClick: () => void }) {
+/** 동그라미 안 선 아이콘(24 격자 path) */
+export function Badge(props: { d: string; small?: boolean }) {
   return (
-    <button className={props.on ? 'choice on' : 'choice'} aria-pressed={props.on} onClick={props.onClick}>
-      {props.title}
-      {props.sub && <small>{props.sub}</small>}
+    <span className={props.small ? 'family-face badge small' : 'family-face badge'} aria-hidden>
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={props.d} />
+      </svg>
+    </span>
+  )
+}
+
+/** 자주 쓰는 아이콘 path */
+export const ICONS = {
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z',
+  pill: 'M9.5 4.5a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7-7zM7 9.5l7 7',
+  pen: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',
+  drop: 'M12 4c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z',
+  clock: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4l3 2',
+  calendar: 'M5 5h14v14H5zM5 9h14M9 3v4M15 3v4',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4',
+}
+
+export function Choice(props: {
+  on?: boolean
+  title: string
+  sub?: string
+  icon?: string
+  chev?: boolean
+  onClick: () => void
+}) {
+  const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon'].filter(Boolean).join(' ')
+  if (!props.icon && !props.chev)
+    return (
+      <button className={cls} aria-pressed={props.on} onClick={props.onClick}>
+        {props.title}
+        {props.sub && <small>{props.sub}</small>}
+      </button>
+    )
+  return (
+    <button className={cls} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
+      {props.icon && <Badge d={props.icon} small />}
+      <span className="grow">
+        {props.title}
+        {props.sub && <small>{props.sub}</small>}
+      </span>
+      {props.chev && (
+        <span className="chev" aria-hidden>
+          ›
+        </span>
+      )}
     </button>
   )
 }
