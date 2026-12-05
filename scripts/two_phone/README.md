@@ -12,5 +12,5 @@
 
 ## 화면 보며 시험(데스크탑)
 
-WSL 우분투에서 `bash scripts/two_phone/desk.sh` → 창이 보이는 에뮬레이터 2대(5554 하늘이 · 5556 엄마)에 시험 앱이 뜹니다.
+WSL 우분투에서 `bash scripts/two_phone/desk.sh` → 창이 보이는 에뮬레이터 2대(5558 하늘이 · 5560 엄마, 자동 시험의 5554·5556과 겹치지 않음)에 시험 앱이 뜹니다.
 클로이가 데스크탑 화면을 보며 누릅니다. 끝낼 때 `bash scripts/two_phone/desk.sh stop`.
