@@ -1,0 +1,42 @@
+# 시험 세션 전용: 데스크탑(WSL) 러너에서 최신 시험 APK를 만들어 윈도 에뮬레이터 2대(5570·5572)에 설치한다.
+# qa/desk-refresh 브랜치에 push할 때만 돈다. main·PR에는 영향 없음. 시험 서버 8100도 새 코드로 다시 켠다.
+name: desk-refresh
+on:
+  push:
+    branches: [qa/desk-refresh]
+concurrency:
+  group: desk-refresh
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  refresh:
+    if: vars.EMU_RUNNER != ''
+    runs-on: ${{ vars.EMU_RUNNER }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 최신 시험 판 받기(~/dana-app · feat/win-emulator)
+        run: |
+          cd ~/dana-app
+          git fetch -q origin
+          git checkout -q -f feat/win-emulator
+          git reset -q --hard origin/feat/win-emulator
+          echo "::notice::시험 판 $(git log -1 --format='%h (%ad)' --date=format:'%Y-%m-%d %H:%M')"
+      - name: 시험 서버(8100) · 시험 APK 빌드
+        env:
+          RUNNER_TRACKING_ID: ''
+        run: |
+          cd ~/dana-app
+          bash scripts/two_phone/desk.sh win 2>&1 | tail -8
+          curl -sf http://127.0.0.1:8100/healthz && echo " 서버 OK"
+      - name: 윈도 에뮬레이터에 설치(-Run, 이미 켜진 폰은 그대로)
+        run: |
+          cd ~/dana-app
+          command -v powershell.exe >/dev/null || { echo "::error::WSL 윈도 연동(interop)이 꺼져 있어 설치 못 함"; exit 1; }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w scripts/win-emulator.ps1)" -Run 2>&1 | tail -15
