@@ -35,6 +35,7 @@ if [ "${1:-}" = win ]; then
   # 윈도 에뮬레이터용: 서버·APK만. 윈도 에뮬레이터의 10.0.2.2 = 윈도 localhost → WSL 8100(localhost 전달)
   winpath() { printf '\\\\wsl.localhost\\%s%s\n' "${WSL_DISTRO_NAME:-Ubuntu-24.04}" "$(printf '%s' "$1" | tr '/' '\\')"; }
   echo "준비 끝(윈도용). 시험 서버 8100번을 켜 두었어요."
+  echo "결함대장에 적을 판: 시험 APK 0.1.0(로컬) · $(git -C "$ROOT" log -1 --format='%h (%ad)' --date=format:'%Y-%m-%d %H:%M') · 화면 = APK 안 화면 같은 커밋"
   echo "윈도 PowerShell에서:"
   echo "  powershell -ExecutionPolicy Bypass -File \"$(winpath "$ROOT/scripts/win-emulator.ps1")\" -Run"
   echo "끝낼 때: bash scripts/two_phone/desk.sh stop"
