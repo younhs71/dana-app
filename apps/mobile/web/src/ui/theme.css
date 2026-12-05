@@ -1387,3 +1387,15 @@ textarea.field {
   color: var(--text-sub);
   padding: 4px 0 8px;
 }
+
+/* R2 달력: 아픈 곳 기록 수에 따라 진하기(판단 색 아님) */
+.dot.pain.n1 {
+  opacity: 0.45;
+}
+.dot.pain.n2 {
+  opacity: 0.75;
+}
+.dot.pain.n3 {
+  opacity: 1;
+  transform: scale(1.3);
+}

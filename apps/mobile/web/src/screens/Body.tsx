@@ -418,7 +418,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 }
 
 /** R1 지난 기록 · 하루: 아픈 곳 카드가 먼저, 약은 한 줄(누가·시각) */
-export function DayRecords(props: { onBack: () => void }) {
+export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
   const app = useApp()
   const who = useWho()
   const [date, setDate] = useState(todayIso())
@@ -436,6 +436,15 @@ export function DayRecords(props: { onBack: () => void }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6))
   const words = WORDS[who.scale] ?? WORDS.adult5
   const taken = doses.filter((d) => d.status === 'taken').length
+  // R1 약 줄마다 어떻게 적었는지(직접·실시간 / 누가 대신 / 나중에 적음)
+  const occ = useRows('dose_occurrence', { person_id: who.person, local_date: date })
+  const howEntered = (id: string) => {
+    const o = occ.find((x) => x.id === id)
+    if (!o || !o.status) return ''
+    if (o.entered_via === 'guardian' || (o.entered_by && o.entered_by !== who.person))
+      return `${josa(nameOf(app.persons, String(o.entered_by)) || '가족', '가')} 대신`
+    return o.late_entry ? '나중에 적음' : '직접 · 실시간'
+  }
   const [editRec, setEditRec] = useState<Row | null>(null)
   const [fixDose, setFixDose] = useState<Dose | null>(null)
   const [pickTime, setPickTime] = useState<Dose | null>(null)
@@ -501,6 +510,11 @@ export function DayRecords(props: { onBack: () => void }) {
                     : `${josa(nameOf(app.persons, String(r.entered_by)), '가')} 대신`}
                   {Number(r.version ?? 1) > 1 ? ' · 고침' : ''}
                 </p>
+                {props.visit && (
+                  <button className="btn text" onClick={props.visit}>
+                    진료 한 장에 넣기
+                  </button>
+                )}
                 <button className="btn text" onClick={() => setEditRec(r)}>
                   고치기
                 </button>
@@ -515,7 +529,10 @@ export function DayRecords(props: { onBack: () => void }) {
             {doses.map((d) => (
               <button key={d.id} className="row dose-row med-row list-row" onClick={() => setFixDose(d)}>
                 <span className="when big">{hhmm(d.plannedAt)}</span>
-                <span className="grow">{slotName(d)}</span>
+                <span className="grow">
+                  {slotName(d)}
+                  {howEntered(d.id) && <small className="sub"> · {howEntered(d.id)}</small>}
+                </span>
                 <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
                   {d.status === 'taken'
                     ? '먹었어요'
