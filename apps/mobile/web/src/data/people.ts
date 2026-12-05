@@ -1,5 +1,7 @@
 import type { ApiResponse, ApiRequest } from '../api/client'
 import type { Row } from '../bridge/core'
+import type { DrugHit, DrugInfo, PillQuery } from './drugs'
+import { pillQueryString } from './drugs'
 import { newId, type Store } from './store'
 
 /** 사람 만들기·동의(OGN·OP1~OP5a). 사람은 서버가 만들고(기본값 포함) 폰은 받아 온다(데이터모델 D1) */
@@ -24,6 +26,12 @@ export interface People {
   metric(name: 'person_added' | 'scenario_answered' | 'first_list_opened', props: Record<string, string>): void
   /** S11 보호자 부르기: 같이 보는 가족 폰에 '찾아요'. 보낸 가족 수 */
   callFamily(personId: string): Promise<number>
+  /** MD1 약 이름 자동완성(두 글자 이상). 서버에 닿지 않으면 null — 화면은 '적은 이름 그대로'로 */
+  searchDrugs(q: string): Promise<DrugHit[] | null>
+  /** MD1b 낱알식별(아는 것만) */
+  identifyDrugs(q: PillQuery): Promise<DrugHit[] | null>
+  /** 약 정보 보기(허가 · e약은요) */
+  drugInfo(itemSeq: string): Promise<DrugInfo | null>
   /** C11 '아이 폰 잇기': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
   patientPhone(personId: string): Promise<boolean | null>
   /** X7 기록 모두 지우기. 바로 아무도 못 보고, 돌려준 시각(30일 뒤)에 서버가 실제로 지운다 */
@@ -97,6 +105,26 @@ export function serverPeople(call: Call, store: Store): People {
       if (!r) throw new NeedNetwork('서버에 닿지 않음')
       if (r.status !== 200) throw new FamilyError('부르지 못했어요. 바로 전화해 주세요')
       return r.data?.family ?? 0
+    },
+    async searchDrugs(q) {
+      const r = await call<{ items: DrugHit[] }>({
+        method: 'GET',
+        path: `/v1/drugs/search?${new URLSearchParams({ q }).toString()}`,
+      }).catch(() => null)
+      return r && r.status === 200 ? (r.data?.items ?? []) : null
+    },
+    async identifyDrugs(q) {
+      const r = await call<{ items: DrugHit[] }>({
+        method: 'GET',
+        path: `/v1/drugs/identify?${pillQueryString(q)}`,
+      }).catch(() => null)
+      return r && r.status === 200 ? (r.data?.items ?? []) : null
+    },
+    async drugInfo(itemSeq) {
+      const r = await call<DrugInfo>({ method: 'GET', path: `/v1/drugs/${encodeURIComponent(itemSeq)}` }).catch(
+        () => null,
+      )
+      return r && r.status === 200 ? r.data : null
     },
     async patientPhone(personId) {
       const r = await call<{ patient_phone?: boolean }>({ method: 'GET', path: `/v1/people/${personId}/phones` }).catch(
@@ -225,6 +253,19 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     },
     callFamily: () => Promise.reject(new NeedNetwork('서버 없음')),
     patientPhone: async () => false,
+    // 브라우저(개발): 서버가 없으니 시험용 몇 줄(지어낸 이름)
+    searchDrugs: async (q) =>
+      q.replace(/\s/g, '').length < 2
+        ? []
+        : SAMPLE_DRUGS.filter((d) => d.item_name.replace(/\s/g, '').includes(q.replace(/\s/g, ''))),
+    identifyDrugs: async (q) =>
+      SAMPLE_DRUGS.filter(
+        (d) => (!q.shape || d.shape === q.shape) && (!q.colors?.length || q.colors.some((c) => d.color?.includes(c))),
+      ),
+    drugInfo: async (seq) => {
+      const d = SAMPLE_DRUGS.find((x) => x.item_seq === seq)
+      return d ? { ...d, etc_otc: null, easy: null } : null
+    },
     metric: () => undefined,
     async erase(personId) {
       for (const link of await store.select('care_link', { person_id: personId }))
@@ -240,3 +281,23 @@ export function scale(birthYear: number | null, year = new Date().getFullYear())
   const age = year - birthYear
   return age <= 13 ? 'child3' : age >= 65 ? 'elder3' : 'adult5'
 }
+
+const SAMPLE_DRUGS: DrugHit[] = [
+  {
+    item_seq: 's1',
+    item_name: '약에이정 500밀리그램',
+    entp_name: '가제약',
+    image_url: null,
+    shape: '원형',
+    color: '하양',
+  },
+  {
+    item_seq: 's2',
+    item_name: '약에이정 250밀리그램',
+    entp_name: '가제약',
+    image_url: null,
+    shape: '원형',
+    color: '하양',
+  },
+  { item_seq: 's3', item_name: '약비캡슐', entp_name: '나제약', image_url: null, shape: '장방형', color: '노랑' },
+]

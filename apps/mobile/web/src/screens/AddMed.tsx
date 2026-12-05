@@ -9,6 +9,7 @@ import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
+import { DrugNameField, PillFinder } from './DrugFind'
 
 /**
  * 약 등록 워크플로우(B5 묶음 3): MA1 → MD1 → MD2 → MD3 → (2개 이상: MA3) → MA4 묶음 / MA5 개별 → MA6 → MA7 → MA8 → MA9
@@ -25,16 +26,10 @@ interface Med {
   unit: string
   /** MD1b 모양으로 적음: {"color","form","mark"} JSON(E 열) */
   shape?: string
+  /** MD1 허가 목록에서 고름: 품목기준코드(E 열 + 블라인드 인덱스) */
+  registry?: string
 }
 
-/** MD1b 모양으로 찾기: 색 · 모양 · 새긴 글자 → '하얀 둥근 약'처럼 이름을 만들고 모양은 따로 남김 */
-const COLORS = ['하얀', '노란', '분홍', '주황', '빨간', '파란', '초록', '갈색']
-const FORMS = ['둥근', '타원', '길쭉한', '네모', '캡슐', '물약']
-
-export function shapeName(color: string, form: string, mark: string): string {
-  const base = form === '물약' ? `${color} 물약` : `${color} ${form} 약`
-  return mark.trim() ? `${base}(${mark.trim()})` : base
-}
 type Meal = 'before' | 'after' | 'any'
 interface SlotPlan {
   meds: string[] // 약 id
@@ -61,7 +56,6 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const [meds, setMeds] = useState<Med[]>([])
   const [draft, setDraft] = useState<Med>({ id: newId(), name: '', amount: 1, unit: '정' })
   const [shapeOpen, setShapeOpen] = useState(false)
-  const [look, setLook] = useState({ color: '', form: '', mark: '' })
   const [received, setReceived] = useState(todayIso())
   const [hospital, setHospital] = useState('')
   const [together, setTogether] = useState<'bundle' | 'single'>('bundle')
@@ -136,6 +130,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         remaining: null,
         remind_before_end: !keepTaking,
         ...(m.shape ? { shape: m.shape } : {}),
+        ...(m.registry ? { registry_code: m.registry, source: 'registry' } : {}),
       })
       const scheduleRow = (bundleId: string, slot: Slot, meal: Meal, quiet: boolean) => ({
         ...base,
@@ -401,73 +396,24 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           progress={[1, total]}
           footer={<Next disabled={!draft.name.trim()} onClick={() => go('MD2')} />}
         >
-          <Question
-            q="약 이름을 적어 주세요"
-            why="약봉투에 적힌 이름 그대로 적어요. 모르면 '하얀 둥근 약'처럼 적어도 돼요."
-          />
-          <input
-            className="field"
-            aria-label="약 이름"
+          <Question q="약 이름을 적어 주세요" why="두세 글자만 써도 식약처 허가 약 목록에서 찾아 드려요." />
+          <DrugNameField
             value={draft.name}
-            maxLength={60}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            onChange={(v) => setDraft({ ...draft, name: v, registry: undefined, shape: undefined })}
+            onPick={(p) => setDraft({ ...draft, name: p.name, registry: p.registry, shape: p.shape })}
           />
           {dup && <p className="notice">이미 {String(dup.name)}이 있어요. 그대로 더 넣을 수도 있어요.</p>}
-          {!shapeOpen ? (
-            <button className="btn text" onClick={() => setShapeOpen(true)}>
-              이름을 몰라요 · 색 · 모양으로 적기
-            </button>
-          ) : (
-            <div className="card">
-              <p className="section">색</p>
-              <div className="chips">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    className={look.color === c ? 'chip on' : 'chip'}
-                    aria-pressed={look.color === c}
-                    onClick={() => setLook({ ...look, color: c })}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-              <p className="section">모양</p>
-              <div className="chips">
-                {FORMS.map((f) => (
-                  <button
-                    key={f}
-                    className={look.form === f ? 'chip on' : 'chip'}
-                    aria-pressed={look.form === f}
-                    onClick={() => setLook({ ...look, form: f })}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-              <input
-                className="field"
-                aria-label="새겨진 글자"
-                placeholder="새겨진 글자(있으면)"
-                maxLength={20}
-                value={look.mark}
-                onChange={(e) => setLook({ ...look, mark: e.target.value })}
-              />
-              <button
-                className="btn answer"
-                disabled={!look.color || !look.form}
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    name: shapeName(look.color, look.form, look.mark),
-                    shape: JSON.stringify({ color: look.color, form: look.form, mark: look.mark.trim() }),
-                  })
-                }
-              >
-                이 모양으로 적기
-              </button>
-              <p className="sub">약사에게 물어 이름을 알게 되면 내 약에서 고칠 수 있어요</p>
-            </div>
+          <button className="btn text" onClick={() => setShapeOpen(true)}>
+            이름을 몰라요 · 색 · 모양 · 새긴 글자로 찾기
+          </button>
+          {shapeOpen && (
+            <PillFinder
+              onClose={() => setShapeOpen(false)}
+              onPick={(p) => {
+                setDraft({ ...draft, name: p.name, registry: p.registry, shape: p.shape })
+                setShapeOpen(false)
+              }}
+            />
           )}
         </Screen>
       )
@@ -483,7 +429,6 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               onClick={() => {
                 setMeds((ms) => [...ms.filter((m) => m.id !== draft.id), { ...draft, name: draft.name.trim() }])
                 setShapeOpen(false)
-                setLook({ color: '', form: '', mark: '' })
                 go('MD3')
               }}
             />

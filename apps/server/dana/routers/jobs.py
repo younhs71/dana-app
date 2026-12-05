@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, crypto, erase, push
+from .. import alerts, crypto, drugs, erase, push
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -19,6 +19,12 @@ def tick(db: Session = Depends(get_db)) -> dict:
     with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
         out["erased"] = erase.purge(db)
     db.commit()
+    # 약 목록(공공데이터) 하루 한 번 배치: 시간 예산 안에서 이어 받기. 실패해도 알림 일은 이미 끝남
+    try:
+        out["drugs"] = drugs.step(db)
+    except Exception as e:  # noqa: BLE001 — 배치 실패가 tick 전체를 깨지 않게
+        db.rollback()
+        out["drugs"] = f"error: {type(e).__name__}"
     return out
 
 

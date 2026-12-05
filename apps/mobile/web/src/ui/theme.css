@@ -1265,3 +1265,19 @@ textarea.field {
   width: 100%;
   text-align: left;
 }
+
+/* MD1·MD1b 약 찾기 후보: 낱알 사진 */
+.drug-hits {
+  margin-top: 4px;
+}
+.pill-img {
+  width: 40px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+}
+.pill-img.big {
+  width: 72px;
+  height: 40px;
+}

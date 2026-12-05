@@ -1,0 +1,159 @@
+"""약 목록(공공데이터) 배치와 찾기. 실제 식약처를 부르지 않고 가짜 응답으로 돌린다.
+
+예시 약은 지어낸 이름(약A정 등). 응답 모양은 공공데이터포털 JSON 두 가지를 다 쓴다.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from tests.test_people_sync import Phone
+
+ITEMS = [
+    {"ITEM_SEQ": "100", "ITEM_NAME": "약에이정 500밀리그램", "ENTP_NAME": "가제약", "CANCEL_NAME": "정상"},
+    {"ITEM_SEQ": "101", "ITEM_NAME": "약에이정 250밀리그램", "ENTP_NAME": "가제약", "CANCEL_NAME": "정상"},
+    {"ITEM_SEQ": "102", "ITEM_NAME": "다른약에이시럽", "ENTP_NAME": "나제약", "CANCEL_NAME": "정상"},
+    {"ITEM_SEQ": "103", "ITEM_NAME": "약에이정(취소)", "ENTP_NAME": "다제약", "CANCEL_NAME": "취소"},
+    {"ITEM_SEQ": "104", "ITEM_NAME": "비타민비정", "ENTP_NAME": "라제약", "CANCEL_NAME": "정상"},
+]
+PILLS = [
+    {
+        "ITEM_SEQ": "100",
+        "ITEM_NAME": "약에이정 500밀리그램",
+        "ITEM_IMAGE": "https://nedrug.mfds.go.kr/pbp/cmn/itemImageDownload/1",
+        "PRINT_FRONT": "A 12",
+        "PRINT_BACK": "500",
+        "DRUG_SHAPE": "원형",
+        "COLOR_CLASS1": "하양",
+        "LINE_FRONT": "-",
+        "FORM_CODE_NAME": "필름코팅정",
+    },
+    {
+        "ITEM_SEQ": "104",
+        "ITEM_NAME": "비타민비정",
+        "PRINT_FRONT": "VB",
+        "DRUG_SHAPE": "타원형",
+        "COLOR_CLASS1": "노랑",
+        "FORM_CODE_NAME": "경질캡슐제",
+    },
+]
+EASY = [
+    {
+        "itemSeq": "104",
+        "itemName": "비타민비정",
+        "efcyQesitm": "<p>이 약은 비타민 보충에 사용합니다.</p>",
+        "useMethodQesitm": "<p>1일 1회 1정</p><p>식후</p>",
+    }
+]
+
+
+def fake(pages: dict[str, list[dict]], per: int = 2, fail: set[str] | None = None):  # noqa: ANN201
+    """원천마다 per줄씩 쪽을 나눠 주는 가짜 받기. 낱알식별은 {response:{...}} 모양으로"""
+    calls: list[tuple[str, int]] = []
+
+    def fetch(path: str, page: int) -> dict:
+        calls.append((path, page))
+        if fail and any(f in path for f in fail):
+            from dana.drugs import SyncError
+
+            raise SyncError("HTTP 500")
+        key = "item" if "Prmsn" in path else "pill" if "Grn" in path else "easy"
+        rows = pages[key]
+        chunk = rows[(page - 1) * per : page * per]
+        body = {"items": chunk, "totalCount": len(rows), "pageNo": page}
+        if key == "pill":
+            return {"response": {"header": {"resultCode": "00"}, "body": {**body, "items": {"item": chunk}}}}
+        return {"header": {"resultCode": "00"}, "body": body}
+
+    fetch.calls = calls  # type: ignore[attr-defined]
+    return fetch
+
+
+@pytest.fixture()
+def db(client):  # noqa: ANN001, ANN201
+    from dana import drugs
+    from dana.db import session_factory
+
+    monkey = drugs.ROWS
+    drugs.ROWS = 2  # 가짜 쪽 크기에 맞춤
+    with session_factory()() as s:
+        yield s
+    drugs.ROWS = monkey
+
+
+def test_batch_fills_and_resumes(db):  # noqa: ANN001
+    from dana import drugs
+    from dana.models import DrugItem
+
+    f = fake({"item": ITEMS, "pill": PILLS, "easy": EASY})
+    now = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
+    # 예산 0: 원천마다 한 쪽도 못 받음 → 아무것도 안 함
+    assert drugs.step(db, now, f, budget_s=0) == {}
+    out = drugs.step(db, now, f, budget_s=30)
+    assert out["item"]["total"] == 5 and db.query(DrugItem).count() == 5
+    assert drugs.status(db)[0]["finished_at"] is not None
+    # 22시간 안에는 다시 돌지 않는다
+    n = len(f.calls)
+    drugs.step(db, now + timedelta(hours=3), f, budget_s=30)
+    assert len(f.calls) == n
+    # 다음 날: 사라진 품목(104)은 지워진다
+    f2 = fake({"item": ITEMS[:4], "pill": PILLS[:1], "easy": []})
+    drugs.step(db, now + timedelta(hours=23), f2, budget_s=30)
+    assert db.get(DrugItem, "104") is None and db.get(DrugItem, "100") is not None
+
+
+def test_error_keeps_data_and_resumes_same_page(db):  # noqa: ANN001
+    from dana import drugs
+    from dana.models import DrugItem, DrugSync
+
+    now = datetime(2026, 12, 6, tzinfo=UTC)
+    drugs.step(db, now, fake({"item": ITEMS, "pill": PILLS, "easy": EASY}), budget_s=30)
+    out = drugs.step(db, now + timedelta(days=1), fake({"item": ITEMS, "pill": [], "easy": []}, fail={"Prmsn"}), 30)
+    assert out["item"] == "error: HTTP 500"
+    st = db.get(DrugSync, "item")
+    assert st.page == 1 and st.last_error == "HTTP 500" and db.query(DrugItem).count() == 5
+
+
+def test_no_key_skips(db, monkeypatch):  # noqa: ANN001
+    from dana import config, drugs
+
+    monkeypatch.delenv("DANA_DATA_GO_KR_KEY", raising=False)
+    config.settings.cache_clear()
+    assert drugs.step(db) == {"skipped": "no_key"}
+    monkeypatch.setenv("DANA_DATA_GO_KR_KEY", "abc%2Bdef%3D%3D")
+    config.settings.cache_clear()
+    assert drugs.service_key() == "abc+def=="  # 인코딩된 키도 풀어서 쓴다
+
+
+def test_search_identify_info_api(client, db):  # noqa: ANN001
+    from dana import drugs
+
+    drugs.step(db, datetime(2026, 12, 6, tzinfo=UTC), fake({"item": ITEMS, "pill": PILLS, "easy": EASY}), 30)
+    phone = Phone(client)
+    get = lambda path, **p: client.get(path, params=p, headers=phone.h)  # noqa: E731
+    names = [i["item_name"] for i in get("/v1/drugs/search", q="약에이 정").json()["items"]]
+    assert names[:2] == ["약에이정 250밀리그램", "약에이정 500밀리그램"]  # 앞이 맞는 것 먼저 · 짧은 것 먼저
+    part = [i["item_name"] for i in get("/v1/drugs/search", q="약에이").json()["items"]]
+    assert "다른약에이시럽" in part and "약에이정(취소)" not in part  # 부분 일치 · 취소 품목 빼기
+    assert [i["item_seq"] for i in get("/v1/drugs/search", q="ㅂㅌㅁ").json()["items"]] == ["104"]  # 초성
+    assert get("/v1/drugs/search", q="약").json()["items"] == []  # 한 글자는 찾지 않음
+    hit = get("/v1/drugs/identify", mark="a12", color=["하양"]).json()["items"]
+    assert [h["item_seq"] for h in hit] == ["100"] and hit[0]["image_url"].startswith("https://nedrug")
+    assert [h["item_seq"] for h in get("/v1/drugs/identify", shape="타원형", form="캡슐").json()["items"]] == ["104"]
+    assert get("/v1/drugs/identify").json()["items"] == []
+    info = get("/v1/drugs/104").json()
+    assert (
+        info["easy"]["efcy"] == "이 약은 비타민 보충에 사용합니다."
+        and info["easy"]["use_method"] == "1일 1회 1정\n식후"
+    )
+    assert get("/v1/drugs/999").status_code == 404
+    assert client.get("/v1/drugs/search", params={"q": "약에이"}).status_code == 401  # 기기 토큰 없이는 안 됨
+
+
+def test_chosung_and_keys():
+    from dana.drugs import chosung, is_chosung, name_key, print_key
+
+    assert name_key("약 A-정 (500mg)") == "약a정500mg"
+    assert chosung("비타민 B") == "ㅂㅌㅁb"
+    assert is_chosung("ㅂㅌㅁ") and not is_chosung("비타")
+    assert print_key("a 12", None, "500") == "A12500"
