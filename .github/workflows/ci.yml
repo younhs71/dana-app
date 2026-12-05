@@ -39,12 +39,15 @@ jobs:
           filters: |
             server:
               - 'apps/server/**'
+              - '.github/workflows/ci.yml'
             web:
               - 'apps/mobile/web/**'
+              - '.github/workflows/ci.yml'
               - 'scripts/**'
               - 'ruff.toml'
             android:
               - 'apps/mobile/android/**'
+              - '.github/workflows/ci.yml'
               - 'apps/mobile/web/src/bridge/**'
             infra:
               - 'infra/**'
@@ -81,11 +84,10 @@ jobs:
       - name: 폰 스키마가 spec과 같은지(apps/mobile/android/.../assets/db)
         run: PYTHONPATH=. python scripts/gen_phone_schema.py --check
       - name: 시험용 앱 계정(슈퍼유저가 아니어야 RLS가 걸린다 — 운영의 관리 ID와 같게)
-        env:
-          PGPASSWORD: ci-only
+        # 러너에 psql이 없어도 되게 서비스 컨테이너 안의 psql을 쓴다(데스크탑 러너·GitHub 러너 같게)
         run: |
-          psql -h localhost -U postgres -c "CREATE ROLE dana LOGIN PASSWORD 'dana-ci' NOSUPERUSER NOBYPASSRLS"
-          psql -h localhost -U postgres -c "CREATE DATABASE dana OWNER dana"
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE ROLE dana LOGIN PASSWORD 'dana-ci' NOSUPERUSER NOBYPASSRLS"
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE DATABASE dana OWNER dana"
       - name: 시험 (커버리지 70% 이상, PostgreSQL)
         env:
           DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
@@ -165,6 +167,27 @@ jobs:
             sleep 10
           done
           echo "::error::healthz $code"; exit 1
+      # 주기 작업(Container Apps Job, infra/jobs.bicep): 만들어졌는지와 최근 실행만 요약에 남긴다
+      - name: 주기 작업 확인(dana-job-tick·dana-job-drugs)
+        continue-on-error: true
+        run: |
+          RG="${{ vars.AZURE_RESOURCE_GROUP }}"
+          { echo "### 주기 작업"; echo '| 작업 | 일정(UTC) | 최근 실행 |'; echo '|---|---|---|'
+            for j in dana-job-tick dana-job-drugs; do
+              cron=$(az containerapp job show -g "$RG" -n "$j" --query properties.configuration.scheduleTriggerConfig.cronExpression -o tsv)
+              last=$(az containerapp job execution list -g "$RG" -n "$j" --query "[0].[properties.status, properties.startTime]" -o tsv 2>/dev/null | tr '\t' ' ')
+              echo "| $j | $cron | ${last:-아직 없음} |"
+            done; } >> "$GITHUB_STEP_SUMMARY"
+      # 구독 예산 알림(연 100달러·월 8달러, infra/budget.bicep). 권한·구독 종류로 막히면 경고만 남기고 배포는 성공으로 둔다
+      - name: 예산 알림(구독)
+        continue-on-error: true
+        run: |
+          if az deployment sub create -l japaneast -n dana-budget -f infra/budget.bicep -o none; then
+            echo "예산 알림: 설정됨(연 100 · 월 8 USD)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::예산 알림을 만들지 못함(권한 또는 학생 구독 제한). 포털 Cost Management에서 수동 설정 필요"
+            echo "예산 알림: 만들지 못함 — 포털에서 수동 설정 필요" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   web:
     # 서버 배포가 있으면 끝난 뒤에(화면 묶음을 새 서버에 등록). 서버 배포가 건너뛰어져도 돈다
@@ -206,11 +229,17 @@ jobs:
           VITE_WEB_VERSION: ${{ github.run_number }}
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
         run: |
-          npx playwright install --with-deps chromium-headless-shell
+          # 데스크탑 러너는 sudo 암호가 없어 --with-deps(시스템 라이브러리 설치)를 빼고 브라우저만 받는다(구앱과 같음)
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
           (npx vite preview --port 4173 &) && sleep 3
           node scripts/a11y.mjs
         env:
           VITE_WEB_VERSION: ${{ github.run_number }}
+      # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: 성능 예산 · 브리지 판 확인
         working-directory: .
         run: |
@@ -326,4 +355,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: az bicep install && az bicep build --file infra/main.bicep --stdout > /dev/null
+      - run: az bicep install && az bicep build --file infra/main.bicep --stdout > /dev/null && az bicep build --file infra/budget.bicep --stdout > /dev/null
