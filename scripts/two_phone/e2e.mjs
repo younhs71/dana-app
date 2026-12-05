@@ -142,6 +142,12 @@ try {
   if (await hasIntro(k)) await practice(k) // O01 → O02 → O03
   await click(k, '초대를 받았어요')
   await click(k, '다음')
+  // 새 인트로: OG1 '어떻게 시작할까요?'에서 6자리 코드를 고르고 다음 → OGC 코드 칸
+  const og1 = await k.getByRole('button', { name: '6자리 코드로 이을게요' }).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+  if (og1) {
+    await click(k, '6자리 코드로 이을게요')
+    await click(k, '다음')
+  }
   await fill(k, '초대 코드', code)
   await click(k, '연결하기')
   await click(k, '좋아요, 같이 해요')

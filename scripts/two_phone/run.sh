@@ -23,7 +23,7 @@ start() { # $1 이름 $2 포트
 finish() {
   for d in $KID $MOM; do
     adb -s $d logcat -d >"$OUT/logcat-$d.txt" 2>/dev/null || true
-    grep -E "FATAL EXCEPTION|ANR in|am_proc_died.*dana|lowmemorykiller|WebView.*crash" "$OUT/logcat-$d.txt" 2>/dev/null | head -3 | cut -c1-200 | sed "s/^/::warning::$d logcat: /" || true
+    grep -E "FATAL EXCEPTION|ANR in|am_proc_died.*dana|lowmemorykiller.*[Kk]ill|WebView.*crash" "$OUT/logcat-$d.txt" 2>/dev/null | head -3 | cut -c1-200 | sed "s/^/::warning::$d logcat: /" || true
     adb -s $d emu kill >/dev/null 2>&1 || true
   done
 }
