@@ -246,8 +246,14 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       const e = parseEnvelope(out.lines, todayIso())
       setPhoto(e)
       setStep('MA2')
-    } catch {
-      setReadError('사진을 읽지 못했어요. 다시 찍거나 직접 적어 주세요')
+    } catch (e) {
+      // 처음 한 번: 글자 읽기 모델을 폰이 받는 중(Google Play 서비스)
+      const downloading = (e as { code?: string })?.code === 'OCR_MODEL_DOWNLOADING'
+      setReadError(
+        downloading
+          ? '글자 읽기를 준비하고 있어요(처음 한 번). 1~2분 뒤 다시 찍거나 직접 적어 주세요'
+          : '사진을 읽지 못했어요. 다시 찍거나 직접 적어 주세요',
+      )
       setStep('MA1')
     }
   }

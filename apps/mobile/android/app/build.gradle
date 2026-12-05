@@ -79,7 +79,10 @@ dependencies {
     implementation "net.zetetic:sqlcipher-android:4.6.1@aar"
     implementation "androidx.sqlite:sqlite:2.4.0"
     // 약봉투 글자 읽기: 폰 안 한글 모델(앱에 묶음, 사진을 밖으로 보내지 않음)
-    implementation "com.google.mlkit:text-recognition-korean:16.0.1"
+    // 한글 글자 읽기: 모델을 APK에 넣지 않고 Google Play 서비스가 받아 둔다(앱 크기 약 70MB → 약 10MB 줄어듦).
+    // 매니페스트 meta-data(ocr_korean)로 설치 때 미리 받게 하고, 아직 없으면 처음 쓸 때 받는다
+    implementation "com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2"
+    implementation "com.google.android.gms:play-services-base:18.5.0"
     // 푸시: '소식 있음' 신호만 받는다
     implementation "com.google.firebase:firebase-messaging:24.1.2"
     testImplementation "junit:junit:$junitVersion"
