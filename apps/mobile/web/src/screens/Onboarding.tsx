@@ -383,7 +383,7 @@ function AgreeItem(props: { on: boolean; title: string; onClick: () => void; chi
   )
 }
 
-function ConsentTable(props: { rows: ConsentRow[] }) {
+export function ConsentTable(props: { rows: ConsentRow[] }) {
   return (
     <dl>
       {props.rows.map((r) => (

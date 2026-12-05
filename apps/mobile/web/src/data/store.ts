@@ -17,8 +17,9 @@ export interface Store {
     opts?: { takenAt?: string; minutes?: number; personId?: string },
   ): Promise<void>
   sync(): Promise<boolean>
-  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
-  requestPermission(kind: 'notifications' | 'exactAlarm'): Promise<void>
+  /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
+  requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery'): Promise<void>
 }
 
 export const nativeStore: Store = {
