@@ -15,7 +15,7 @@
 set -euo pipefail
 
 RG="$1"
-APP="${APP:-dana-server}"
+APP="${APP:-dana}"
 API_HOST="${API_HOST:-dana-api.yoonmaru.com}"
 WEB_HOST="${WEB_HOST:-dana.yoonmaru.com}"
 RESOLVER="${RESOLVER:-1.1.1.1}"
@@ -23,7 +23,7 @@ SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 note() { printf '%s\n' "$*" >&2; printf '%s\n' "$*" >> "$SUMMARY"; }
 
-# 구앱 Express 환경은 사용자 도메인이 안 돼 다나 전용 일반 환경(dana-env)으로 옮겼다. 끄려면 DANA_DOMAINS=off
+# 구앱 Express 환경은 사용자 도메인이 안 돼 다나 전용 일반 환경(dana-cae)으로 옮겼다. 끄려면 DANA_DOMAINS=off
 if [ "${DOMAINS:-on}" != on ]; then
   note "도메인: 꺼 둠(DANA_DOMAINS != on). 기본 주소만 씁니다."
   printf 'api_host=\nweb_host=\nbind_api=false\nbind_web=false\np1_bind_api=false\np1_bind_web=false\ntwo_phase=false\n'
@@ -41,6 +41,16 @@ VID=$(jq -r '.properties.customDomainVerificationId // empty' <<<"$SHOW")
 
 if [ -z "$FQDN" ] || [ -z "$VID" ]; then
   note "도메인: $APP 가 아직 없어 이번에는 기본 주소만 씁니다."
+  printf 'api_host=\nweb_host=\nbind_api=false\nbind_web=false\np1_bind_api=false\np1_bind_web=false\ntwo_phase=false\n'
+  exit 0
+fi
+
+# 앱이 Express 환경에 있으면 도메인을 붙이지 않는다(배포 전체가 실패하므로)
+ENV_ID=$(jq -r '.properties.managedEnvironmentId // .properties.environmentId // empty' <<<"$SHOW")
+MODE=$(az resource show --ids "$ENV_ID" -o json 2>/dev/null | jq -r '.properties.environmentMode // empty' || true)
+note "환경: ${ENV_ID##*/} (모드: ${MODE:-알 수 없음})"
+if [ "$MODE" = Express ]; then
+  note "도메인: Express 환경이라 붙일 수 없어 기본 주소만 씁니다."
   printf 'api_host=\nweb_host=\nbind_api=false\nbind_web=false\np1_bind_api=false\np1_bind_web=false\ntwo_phase=false\n'
   exit 0
 fi
