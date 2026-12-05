@@ -23,14 +23,38 @@ export class NeedNetwork extends Error {}
 export function serverPeople(call: Call, store: Store): People {
   async function post(path: string, p: PersonInput) {
     const r = await call<{ person_id?: string }>({ method: 'POST', path, body: p }).catch(() => null)
-    if (!r || r.status !== 201 || !r.data?.person_id) throw new NeedNetwork('서버에 닿지 않음')
-    await store.sync()
-    return r.data.person_id
+    let id = r?.status === 201 ? r.data?.person_id : undefined
+    if (!id && r?.status === 409 && path === '/v1/me/person') {
+      // 앞 시도에서 서버에는 이미 만들어졌는데 그 뒤 단계가 실패한 경우: 이어서 진행(FAM0002)
+      const me = await call<{ person_id?: string | null }>({ method: 'GET', path: '/v1/me' }).catch(() => null)
+      id = me?.data?.person_id ?? undefined
+    }
+    if (!id) throw new NeedNetwork('서버에 닿지 않음')
+    await syncStep(store)
+    return id
   }
   return {
     createMe: (p) => post('/v1/me/person', p),
     createOther: (p) => post('/v1/people', p),
     consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+  }
+}
+
+/** 어느 단계에서 실패했는지 화면에 짧게 보이게(진단용, 개인 정보 없음) */
+export class StepError extends Error {
+  constructor(
+    readonly step: string,
+    cause: unknown,
+  ) {
+    super(`${step}: ${cause instanceof Error ? cause.message : String(cause)}`.slice(0, 160))
+  }
+}
+
+async function syncStep(store: Store) {
+  try {
+    await store.sync()
+  } catch (e) {
+    throw new StepError('동기화', e)
   }
 }
 

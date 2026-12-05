@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp } from '../app/context'
-import { NeedNetwork, type PersonInput } from '../data/people'
+import { NeedNetwork, StepError, type PersonInput } from '../data/people'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
 import { InviteAccept } from './Family'
 
@@ -14,6 +14,7 @@ const THIS_YEAR = new Date().getFullYear()
 
 export function Onboarding(props: { onDone: () => void; link?: string | null }) {
   const app = useApp()
+  const created = useRef<string | null>(null)
   const [step, setStep] = useState<Step>(props.link ? 'OG2' : 'O00')
   const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>('patient')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
@@ -50,19 +51,27 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
           phone_kind: 'own',
         })
         app.setMe(me)
-        target = await app.people.createOther(person)
+        // 다시 눌렀을 때 같은 사람을 또 만들지 않게(앞 시도에서 만들어졌으면 그 id)
+        target = created.current ?? (await app.people.createOther(person))
+        created.current = target
       } else {
         me = await app.people.createMe(person)
         app.setMe(me)
         target = me
       }
       const kinds = ['share', 'sensitive', 'overseas', ...(under14 ? ['legal_rep'] : [])]
-      await app.people.consent(target, me, kinds, share)
+      await app.people.consent(target, me, kinds, share).catch((e) => {
+        throw new StepError('동의 저장', e)
+      })
       app.setPerson(target)
       app.bump()
       props.onDone()
     } catch (e) {
-      setError(e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '저장하지 못했어요. 다시 눌러 주세요')
+      setError(
+        e instanceof NeedNetwork
+          ? '인터넷에 연결되면 다시 눌러 주세요'
+          : `저장하지 못했어요. 다시 눌러 주세요 (${e instanceof StepError ? e.message : '알 수 없음'})`,
+      )
     } finally {
       setBusy(false)
     }
