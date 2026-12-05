@@ -1,39 +1,25 @@
 // 두 폰 시나리오: 엄마 폰 가입 → 하늘이 폰 초대 → 하늘이 폰 잇기 → 아파요 › 배 › 아주 많이 → 엄마 폰 대화방에 소식
 // 화면은 WebView 개발자 도구(CDP)로 누른다. 결과는 ::notice::/::error:: 줄과 build/two-phone/*.png 로 남는다.
-import { execFileSync } from 'node:child_process'
-import { chromium } from 'playwright-core'
+import { _android as android } from 'playwright-core'
 
 const [KID, MOM, PKG, OUT] = process.argv.slice(2)
-const adb = (d, ...a) => execFileSync('adb', ['-s', d, ...a], { encoding: 'utf8' })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const step = (s) => console.log(`::notice::${s}`)
 
-async function open(dev, port) {
-  adb(dev, 'shell', 'am', 'force-stop', PKG)
-  adb(dev, 'shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-  let sock = ''
-  for (let i = 0; i < 60 && !sock; i++) {
-    await sleep(1000)
-    const pid = adb(dev, 'shell', 'pidof', PKG).trim()
-    if (pid) sock = adb(dev, 'shell', 'cat', '/proc/net/unix').match(new RegExp(`webview_devtools_remote_${pid}\\b`))?.[0] ?? ''
-  }
-  if (!sock) throw new Error(`${dev} WebView 개발자 도구를 못 찾음`)
-  try { adb(dev, 'forward', '--remove', `tcp:${port}`) } catch {}
-  adb(dev, 'forward', `tcp:${port}`, `localabstract:${sock}`)
-  let browser
-  for (let i = 0; i < 20 && !browser; i++) {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null)
-    if (!browser) await sleep(1000)
-  }
-  if (!browser) throw new Error(`${dev} CDP 연결 실패`)
-  let page
-  for (let i = 0; i < 20 && !page; i++) {
-    page = browser.contexts()[0]?.pages().find((p) => p.url().startsWith('https://localhost'))
-    if (!page) await sleep(500)
-  }
-  if (!page) throw new Error(`${dev} 앱 화면을 못 찾음`)
+// Playwright의 안드로이드 연결(adb)로 앱 WebView 화면을 잡는다. port는 쓰지 않음(예전 이름 유지)
+let devices
+async function open(dev, _port) {
+  devices ??= await android.devices()
+  const d = devices.find((x) => x.serial() === dev)
+  if (!d) throw new Error(`${dev} 기기를 못 찾음`)
+  await d.shell(`am force-stop ${PKG}`)
+  await d.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`)
+  const wv = await d.webView({ pkg: PKG }, { timeout: 60000 })
+  const page = await wv.page()
+  await page.waitForLoadState('domcontentloaded')
+  await sleep(1500)
   page.setDefaultTimeout(20000)
-  return { browser, page }
+  return { browser: { close: async () => undefined }, page }
 }
 const click = (page, name, exact = false) => page.getByRole('button', { name, exact }).first().click()
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
@@ -112,5 +98,5 @@ try {
   for (const s of [mom, kid]) if (s) await shot(s.page, `fail-${s === mom ? 'mom' : 'kid'}`)
   process.exitCode = 1
 } finally {
-  for (const s of [mom, kid]) await s?.browser.close().catch(() => undefined)
+  for (const d of devices ?? []) await d.close().catch(() => undefined)
 }
