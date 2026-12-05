@@ -380,6 +380,10 @@ export function DayRecords(props: { onBack: () => void }) {
   const recs = useRows('symptom_record', { person_id: who.person, local_date: date })
   const none = useRows('no_symptom_day', { person_id: who.person, local_date: date })
   const doses = useDoses(date)
+  // C6 메모: 그날(폰 시각 기준) 남긴 메모
+  const memos = useRows('chat_message', { person_id: who.person, kind: 'memo' }, 'created_at desc', 200).filter(
+    (m) => todayIso(new Date(String(m.created_at ?? ''))) === date,
+  )
   const [view, setView] = useState<'day' | 'trend' | 'cal'>('day')
   // 고른 날이 가운데 오게(오늘보다 뒤로는 안 감)
   const end = [addDays(date, 3), todayIso()].sort()[0]
@@ -473,6 +477,17 @@ export function DayRecords(props: { onBack: () => void }) {
             ))}
           </div>
           {doses.length > 0 && <p className="sub">약 줄을 누르면 기록을 고치거나 더해요</p>}
+          {memos.length > 0 && (
+            <>
+              <p className="section">메모</p>
+              {memos.map((m) => (
+                <div key={m.id} className="card">
+                  <span className="sub">{hhmm(String(m.created_at ?? ''))}</span>
+                  <div>{String(m.body)}</div>
+                </div>
+              ))}
+            </>
+          )}
         </>
       )}
       {editRec && <RecordEdit rec={editRec} words={words} onClose={() => setEditRec(null)} />}

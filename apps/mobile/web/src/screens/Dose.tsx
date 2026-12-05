@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { nameOf, useApp } from '../app/context'
+import { nameOf, useApp, useRows } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import type { Dose } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
-import { todayIso } from '../data/store'
+import { newId, todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 
@@ -26,7 +26,7 @@ export function slotName(d: Pick<Dose, 'slot'>): string {
   return d.slot ? `${SLOT_LABEL[d.slot]} 약` : '약'
 }
 
-const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
+export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
 
 /**
  * 약 물음 카드(C1) → 답하면 기록 줄(C2). 버튼은 누르는 사람의 말(B5 2.2):
@@ -35,7 +35,9 @@ const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
 export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   const app = useApp()
   const { dose } = props
-  const [sheet, setSheet] = useState<'later' | 'time' | 'early' | null>(null)
+  const [sheet, setSheet] = useState<'later' | 'time' | 'early' | 'part' | null>(null)
+  const items = useRows('schedule_item', { schedule_id: dose.scheduleId })
+  const skipped = useRows('dose_exception', { occurrence_id: dose.id })
   const self = app.person === app.me
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const yes = self ? '먹었어요' : child ? '먹였어요' : '대신 적기'
@@ -60,6 +62,9 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
         <div>
           <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
           <span className="sub"> · {slotName(dose)}</span>
+          {dose.status === 'taken' && skipped.length > 0 && (
+            <span className="sub"> · {skipped.length}개는 안 먹음</span>
+          )}
         </div>
         {dose.status === 'taken' && (
           <button className="btn text" onClick={() => setSheet('time')}>
@@ -98,6 +103,29 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
           안 먹어요
         </button>
       </div>
+      {items.length > 1 && (
+        <button className="btn text" onClick={() => setSheet('part')}>
+          일부만 먹었어요
+        </button>
+      )}
+      {sheet === 'part' && (
+        <PartSheet
+          items={items.map((i) => String(i.medication_id))}
+          onDone={async (notTaken) => {
+            await answer('taken')
+            for (const med of notTaken)
+              await app.store.write('dose_exception', {
+                id: newId(),
+                person_id: app.person!,
+                occurrence_id: dose.id,
+                medication_id: med,
+                status: 'not_taken',
+              })
+            app.bump()
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === 'later' && (
         <LaterSheet onPick={(m) => answer('later', { minutes: m })} onClose={() => setSheet(null)} />
       )}
@@ -147,6 +175,41 @@ export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: 
         </button>
       </div>
       <p className="sub">미룬 시각에 다시 알려 드려요</p>
+    </Sheet>
+  )
+}
+
+/** C3 일부만 고르기: 먹은 약만 체크, 나머지는 그 약만 '안 먹음'(dose_exception) */
+export function PartSheet(props: { items: string[]; onDone: (notTaken: string[]) => void; onClose: () => void }) {
+  const app = useApp()
+  const meds = useRows('medication', app.person ? { person_id: app.person } : null)
+  const [off, setOff] = useState<Set<string>>(new Set())
+  const toggle = (id: string) =>
+    setOff((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  return (
+    <Sheet title="먹은 약만 체크해 주세요" onClose={props.onClose}>
+      {props.items.map((id) => (
+        <button key={id} className="row agree-item" style={{ width: '100%' }} onClick={() => toggle(id)}>
+          <span className={off.has(id) ? 'check' : 'check on'} aria-hidden>
+            ✓
+          </span>
+          <span className="grow" style={{ textAlign: 'left' }}>
+            {String(meds.find((m) => m.id === id)?.name ?? '약')}
+          </span>
+        </button>
+      ))}
+      <p className="sub">체크를 푼 약만 '안 먹음'으로 남아요</p>
+      <button className="btn primary" disabled={off.size === props.items.length} onClick={() => props.onDone([...off])}>
+        체크한 약 먹었어요
+      </button>
+      <button className="btn text" onClick={props.onClose}>
+        닫기
+      </button>
     </Sheet>
   )
 }
