@@ -13,9 +13,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# main의 배포 실행은 다음 병합이 와도 끊지 않는다(배포 도중 취소되면 서버·도메인이 반쯤 바뀐 채 남음). PR은 새 커밋이 오면 끊는다
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
