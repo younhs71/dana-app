@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, crypto
+from .. import alerts, crypto, push
 from ..access import Actor, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -34,3 +34,25 @@ def set_push_token(
     keys = crypto.keys_for(db, me)
     device.push_token = crypto.encrypt(keys, "device", "push_token", str(device.id), body.token)
     db.commit()
+
+
+@router.post("/v1/devices/push/test")
+def push_test(
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> dict:
+    """더보기 › 알림 › '알림 시험 보내기': 이 폰으로 시험 신호 하나. 어느 단계에서 막혔는지만 돌려준다"""
+    me = require_person(actor)
+    fcm = push.tester()
+    if fcm is None:
+        return {"ok": False, "step": "server"}
+    if not device.push_token:
+        return {"ok": False, "step": "token"}
+    try:
+        keys = crypto.keys_for(db, me, create=False)
+        token = crypto.decrypt(keys, "device", "push_token", str(device.id), bytes(device.push_token))
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "step": "token"}
+    ok, reason = fcm.try_send(token, "test")
+    return {"ok": ok, "step": "fcm", "reason": reason}

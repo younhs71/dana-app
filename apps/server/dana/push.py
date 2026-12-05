@@ -8,6 +8,7 @@ import base64
 import json
 import logging
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from functools import lru_cache
@@ -54,19 +55,33 @@ class Fcm:
         return self._token[1]
 
     def send(self, device_token: str) -> bool:
+        return self.try_send(device_token)[0]
+
+    def try_send(self, device_token: str, kind: str = "sync") -> tuple[bool, str]:
+        """보내고 (성공, 이유). 이유는 FCM 오류 이름(UNREGISTERED·SENDER_ID_MISMATCH 등)만 — 토큰·키는 넣지 않는다"""
         # 전하지 못한 알림은 1시간 뒤 버린다(동의 문구 ② 보관 기간과 같게)
         android = {"priority": "high", "ttl": "3600s"}
-        msg = {"message": {"token": device_token, "data": {"t": "sync"}, "android": android}}
+        msg = {"message": {"token": device_token, "data": {"t": kind}, "android": android}}
         url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
         req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST")  # noqa: S310
         req.add_header("Authorization", f"Bearer {self._access_token()}")
         req.add_header("Content-Type", "application/json")
         try:
             with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310
-                return r.status == 200
-        except Exception:  # noqa: BLE001 — 신호가 실패해도 기록은 다음 동기화 때 간다
-            log.warning("fcm send failed")
-            return False
+                return r.status == 200, "ok"
+        except urllib.error.HTTPError as e:
+            reason = f"HTTP {e.code}"
+            try:
+                err = json.loads(e.read()).get("error", {})
+                details = [d.get("errorCode") for d in err.get("details", []) if d.get("errorCode")]
+                reason = f"HTTP {e.code} {(details or [err.get('status', '')])[0]}"
+            except Exception:  # noqa: BLE001, S110 — 본문을 못 읽으면 코드만
+                pass
+            log.warning("fcm send failed %s", reason)
+            return False, reason
+        except Exception as e:  # noqa: BLE001 — 신호가 실패해도 기록은 다음 동기화 때 간다
+            log.warning("fcm send failed %s", type(e).__name__)
+            return False, type(e).__name__
 
 
 @lru_cache
@@ -75,3 +90,9 @@ def sender() -> Sender | None:
     if not raw:
         return None
     return Fcm(json.loads(raw)).send
+
+
+@lru_cache
+def tester() -> Fcm | None:
+    raw = settings().fcm_service_account
+    return Fcm(json.loads(raw)) if raw else None

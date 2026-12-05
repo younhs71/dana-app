@@ -14,6 +14,14 @@ export interface People {
   createMe(p: PersonInput): Promise<string>
   createOther(p: PersonInput): Promise<string>
   consent(personId: string, givenBy: string, kinds: string[], granted: boolean): Promise<void>
+  /** 이 폰으로 시험 푸시 하나. 어느 단계에서 막혔는지(server·token·fcm)와 FCM 이유 */
+  pushTest(): Promise<PushTest>
+}
+
+export interface PushTest {
+  ok: boolean
+  step: 'server' | 'token' | 'fcm' | 'network'
+  reason?: string
 }
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
@@ -36,6 +44,10 @@ export function serverPeople(call: Call, store: Store): People {
   return {
     createMe: (p) => post('/v1/me/person', p),
     createOther: (p) => post('/v1/people', p),
+    pushTest: async () => {
+      const r = await call<PushTest>({ method: 'POST', path: '/v1/devices/push/test', body: {} }).catch(() => null)
+      return r?.status === 200 && r.data ? r.data : { ok: false, step: 'network' }
+    },
     consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
   }
 }
@@ -124,6 +136,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
       return me.id
     },
     createOther: (p) => make(p, me.id),
+    pushTest: async () => ({ ok: false, step: 'server' }),
     consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
   }
 }

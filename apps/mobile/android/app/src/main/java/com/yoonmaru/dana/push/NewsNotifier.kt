@@ -41,6 +41,14 @@ object NewsNotifier {
         d.metaPut(META_LAST, items.maxOf { it.second }.toString())
     }
 
+    fun test(context: Context) {
+        channel(context)
+        context.getSystemService(NotificationManager::class.java)
+            .notify(TEST_ID, build(context, TEST_ID, "알림 시험이에요. 이 알림이 보이면 가족 소식이 이 폰에 와요"))
+    }
+
+    private const val TEST_ID = 7_010
+
     private fun build(context: Context, id: Int, body: String) = NotificationCompat.Builder(context, CH)
         .setSmallIcon(R.mipmap.ic_launcher)
         .setContentTitle("여남이 소식")
