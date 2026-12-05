@@ -805,3 +805,49 @@ textarea.field {
 .kid .btn {
   font-weight: 400;
 }
+/* 지난 기록: 한 주 날짜 줄 */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.day {
+  min-height: 60px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--t-body-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.day small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  font-weight: 400;
+}
+.day.on {
+  background: var(--accent-soft);
+  border: 2px solid var(--accent-line);
+}
+.place-row {
+  min-height: 64px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.group .place-row:last-child {
+  border-bottom: 0;
+}
+.place-row strong {
+  font-size: var(--t-body-lg);
+}
+.field.time {
+  width: 9.5em;
+  flex: none;
+}
+.pad {
+  padding: 12px 4px;
+}
