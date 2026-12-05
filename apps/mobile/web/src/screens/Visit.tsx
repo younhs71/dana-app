@@ -6,6 +6,7 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { sheetText, summarize } from '../data/visitSheet'
 import { Badge, Chips, ICONS, Screen } from '../ui/kit'
+import { useLeaveGuard } from '../ui/leave'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -98,6 +99,10 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const [hospital, setHospital] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
   const [remind, setRemind] = useState<string[] | null>(null)
+  const { tryLeave, guard } = useLeaveGuard(
+    date !== null || time !== null || hospital !== null || memo !== null || remind !== null,
+  )
+  const leave = () => tryLeave(props.onDone)
   if (props.visitId && !v)
     return (
       <Screen title="진료 일정" onBack={props.onDone}>
@@ -127,7 +132,8 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
     props.onDone()
   }
   return (
-    <Screen title="진료 일정" onBack={props.onDone}>
+    <Screen title="진료 일정" onBack={leave}>
+      {guard}
       <label className="sub">날짜</label>
       <input className="field" type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
       <label className="sub">시각</label>
