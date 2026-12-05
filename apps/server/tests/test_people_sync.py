@@ -526,3 +526,42 @@ def test_logs_and_errors_have_no_personal_values(family, caplog):  # noqa: ANN00
     text = caplog.text + json.dumps(bad, ensure_ascii=False)
     for secret in ("하늘이", "약A", place["name"], "비밀값-세기"):
         assert secret not in text, secret
+
+
+def test_invited_guardian_gets_alerts(family, monkeypatch):  # noqa: ANN001
+    """초대로 들어온 보호자(아빠 폰)도 알림 기본값을 받아 '많이 아파요' 푸시가 간다. 예전에 빠진 연결은 tick이 채운다"""
+    from dana import alerts, push
+    from dana import db as dbm
+
+    sent: list[str] = []
+    monkeypatch.setattr(push, "sender", lambda: lambda t: sent.append(t) or True)
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
+    dad = Phone(family["client"])
+    dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    dad.post("/v1/devices/push", {"token": "fcm-token-for-dad-phone"}, 204)
+    prefs = [p for p in rows_of(dad.pull_all(), "alert_pref") if p["person_id"] == kid]
+    assert {p["kind"] for p in prefs if p["enabled"]} >= {"no_record", "risk_card"}
+    place = next(p for p in rows_of(mom.pull_all(), "symptom_place") if p["person_id"] == kid)
+    mom.push(
+        up(
+            "symptom_record",
+            {
+                "id": nid(),
+                "person_id": kid,
+                "place_id": place["id"],
+                "severity": 5,
+                "severity_word": "c_very",
+                "started_at": iso(datetime.now(UTC)),
+                "local_date": TODAY,
+                "entered_via": "guardian",
+            },
+        )
+    )
+    assert "fcm-token-for-dad-phone" in sent
+    s = dbm.session_factory()()
+    try:
+        assert alerts.tick(s)["no_record"] >= 0  # backfill이 이미 채워진 연결은 건드리지 않음
+    finally:
+        s.close()

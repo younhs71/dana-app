@@ -86,9 +86,21 @@ def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) ->
             {"person_id": pid, "name": place, "sort_order": order, "important": False, "default_duration_min": minutes},
         )
     if guardian_id != pid:
-        for kind, on in ALERT_DEFAULTS:
-            _sub(db, actor, "alert_pref", {"person_id": pid, "receiver_id": guardian_id, "kind": kind, "enabled": on})
+        alert_defaults(db, actor, pid, guardian_id)
     return pid
+
+
+def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) -> None:
+    """보호자 알림 기본값(기록 없음 30분·많이 아파요 켬). 이미 하나라도 있으면 그대로 둔다(보호자가 고친 값 지키기)"""
+    ap = TABLES["alert_pref"]
+    with bypass(db):
+        have = db.execute(
+            sa.select(ap.c.id).where(ap.c.person_id == person_id, ap.c.receiver_id == guardian_id)
+        ).first()
+    if have is not None:
+        return
+    for kind, on in ALERT_DEFAULTS:
+        _sub(db, actor, "alert_pref", {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on})
 
 
 def attach_device(db: Session, device: Device, person_id: str, role: str) -> None:
@@ -226,6 +238,8 @@ def accept_invite(
                 actor_device=actor.device_id,
                 person_id=target,
             )
+        # 초대로 들어온 보호자도 알림을 받는다(전에는 직접 등록한 보호자만 기본값이 있어 푸시가 가지 않았다)
+        alert_defaults(db, actor, target, actor.person_id)
 
     with bypass(db):
         rows.update(

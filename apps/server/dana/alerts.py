@@ -145,11 +145,42 @@ def ping(db: Session, guardians: set[str]) -> int:
     return sent
 
 
+def backfill(db: Session, system_device: str) -> int:
+    """이어진 보호자 중 알림 설정이 하나도 없는 연결에 기본값을 채운다(초대로 들어온 보호자, 12/5 고침 전)"""
+    from .people import ALERT_DEFAULTS
+
+    cl, ap = TABLES["care_link"], TABLES["alert_pref"]
+    missing = db.execute(
+        sa.select(cl.c.person_id, cl.c.guardian_id).where(
+            cl.c.deleted_at.is_(None),
+            cl.c.guardian_id != cl.c.person_id,
+            ~sa.exists().where(ap.c.person_id == cl.c.person_id, ap.c.receiver_id == cl.c.guardian_id),
+        )
+    ).all()
+    for person_id, guardian_id in missing:
+        for kind, on in ALERT_DEFAULTS:
+            rows.insert(
+                db,
+                "alert_pref",
+                {
+                    "id": str(uuid.uuid4()),
+                    "person_id": str(person_id),
+                    "receiver_id": str(guardian_id),
+                    "kind": kind,
+                    "enabled": on,
+                },
+                actor_person=str(guardian_id),
+                actor_device=system_device,
+            )
+    return len(missing)
+
+
 def tick(db: Session, now: datetime | None = None) -> dict:
     """서버 자신의 일이라 RLS를 건너뛴다. 커밋하면 연결이 풀로 돌아가 설정이 지워지므로 한 트랜잭션 안에서 끝낸다"""
     now = now or datetime.now(UTC)
     with bypass(db):
         dev = system_device(db)
+        backfill(db, dev)
         notify = no_record(db, now, dev)
         pushed = ping(db, notify)
     db.commit()
