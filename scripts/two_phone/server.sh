@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# 시험 서버: 러너 안에서만(SQLite · 임시 키). 실제 서버·데이터와 무관. 에뮬레이터에서 http://10.0.2.2:8000
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+OUT="$ROOT/build/two-phone"; mkdir -p "$OUT"
+cd "$ROOT/apps/server"
+python3 -m venv "$OUT/venv"
+"$OUT/venv/bin/pip" install -q -r requirements.txt
+export DANA_DATABASE_URL="sqlite:///$OUT/dana.db"
+export DANA_LOCAL_KEK="$(python3 -c 'import os,base64;print(base64.b64encode(os.urandom(32)).decode())')"
+export DANA_BUNDLE_DIR="$OUT/bundles"
+rm -f "$OUT/dana.db"
+"$OUT/venv/bin/alembic" upgrade head >/dev/null
+nohup "$OUT/venv/bin/uvicorn" dana.main:app --host 0.0.0.0 --port 8000 >"$OUT/server.log" 2>&1 &
+echo $! >"$OUT/server.pid"
+for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8000/healthz >/dev/null 2>&1 && break; sleep 1; done
+curl -fs http://127.0.0.1:8000/healthz >/dev/null || { echo "::error::시험 서버가 안 뜸"; tail -20 "$OUT/server.log"; exit 1; }
+echo "::notice::시험 서버 시작(:8000)"
