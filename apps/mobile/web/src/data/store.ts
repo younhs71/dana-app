@@ -1,5 +1,6 @@
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
+import { nowDate } from '../app/clock'
 
 /**
  * 화면이 기록을 읽고 쓰는 단 하나의 길(아키텍처 가-7: 화면은 서버를 기다리지 않는다).
@@ -46,7 +47,7 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
-export function todayIso(now = new Date()): string {
+export function todayIso(now = nowDate()): string {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 }
@@ -54,7 +55,7 @@ export function todayIso(now = new Date()): string {
 /** 시험·브라우저용. 네이티브와 같은 규칙: 회차 계산, 4가지 결과, 누가(entered_by) */
 export function memoryStore(
   me: string,
-  now: () => Date = () => new Date(),
+  now: () => Date = () => nowDate(),
 ): Store & { tables: Map<string, Map<string, Row>> } {
   const tables = new Map<string, Map<string, Row>>()
   const t = (name: string) => {

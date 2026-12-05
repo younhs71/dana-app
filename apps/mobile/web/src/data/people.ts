@@ -3,6 +3,7 @@ import type { Row } from '../bridge/core'
 import type { DrugHit, DrugInfo, PillQuery } from './drugs'
 import { pillQueryString } from './drugs'
 import { newId, type Store } from './store'
+import { now, nowDate } from '../app/clock'
 
 /** 사람 만들기·동의(OGN·OP1~OP5a). 사람은 서버가 만들고(기본값 포함) 폰은 받아 온다(데이터모델 D1) */
 export interface PersonInput {
@@ -217,10 +218,10 @@ async function syncStep(store: Store) {
 }
 
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
-export const CONSENT_TEXT_VERSION = 'dana-0.9-2026-12-05'
+export const CONSENT_TEXT_VERSION = 'dana-1.0-2026-12-06'
 
 async function writeConsent(store: Store, personId: string, givenBy: string, kinds: string[], granted: boolean) {
-  const at = new Date().toISOString()
+  const at = nowDate().toISOString()
   for (const kind of kinds) {
     await store.write('consent', {
       id: newId(),
@@ -308,12 +309,12 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
       for (const link of await store.select('care_link', { person_id: personId }))
         await store.write('care_link', { id: link.id }, { delete: true })
       await store.write('person', { id: personId }, { delete: true })
-      return new Date(Date.now() + 30 * 86_400_000).toISOString()
+      return new Date(now() + 30 * 86_400_000).toISOString()
     },
   }
 }
 
-export function scale(birthYear: number | null, year = new Date().getFullYear()): 'adult5' | 'child3' | 'elder3' {
+export function scale(birthYear: number | null, year = nowDate().getFullYear()): 'adult5' | 'child3' | 'elder3' {
   if (birthYear === null) return 'adult5'
   const age = year - birthYear
   return age <= 13 ? 'child3' : age >= 65 ? 'elder3' : 'adult5'

@@ -14,6 +14,7 @@ import { SickCard, SickCardEdit } from './SickCard'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
 import { josa } from '../app/josa'
+import { nowDate } from '../app/clock'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -47,9 +48,9 @@ function useWho() {
 }
 
 function useNow(ms = 1000) {
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(() => nowDate())
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), ms)
+    const t = setInterval(() => setNow(nowDate()), ms)
     return () => clearInterval(t)
   }, [ms])
   return now
@@ -90,8 +91,8 @@ export function SymptomRecord(props: {
   const words = WORDS[who.scale] ?? WORDS.adult5
 
   async function save(important: boolean) {
-    const now = new Date()
-    const started = ago === -1 ? new Date(new Date().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
+    const now = nowDate()
+    const started = ago === -1 ? new Date(nowDate().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
     const w = words.find((x) => x.value === word)!
     const id = newId()
     await app.store.write('symptom_record', {
@@ -122,6 +123,7 @@ export function SymptomRecord(props: {
 
   return (
     <Screen
+      id="S1"
       title="어디가 아파요?"
       onBack={() => tryLeave(props.onBack)}
       footer={
@@ -203,7 +205,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
     props.onDone()
   }
   return (
-    <Screen title={`중요 증상 · ${String(rec?.place_name ?? '')}`}>
+    <Screen id="S3" title={`중요 증상 · ${String(rec?.place_name ?? '')}`}>
       <p className="sub">시작한 지</p>
       <p className="big-time" aria-live="off">
         {mm}:{ss}
@@ -247,7 +249,7 @@ export function PlaceList(props: { onBack: () => void }) {
     app.bump()
   }
   return (
-    <Screen title="아픈 곳 목록" onBack={props.onBack}>
+    <Screen id="S0" title="아픈 곳 목록" onBack={props.onBack}>
       <p className="why">의료진 안내에 따라 가족이 정해요. 중요로 고른 곳은 기록할 때 시간을 재요.</p>
       <div className="group">
         {places.map((p) => (
@@ -342,12 +344,12 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
       place_name: String(p.name),
       severity: w.n,
       severity_word: w.value,
-      started_at: new Date().toISOString(),
+      started_at: nowDate().toISOString(),
       local_date: today,
       duration_unknown: true,
       entered_by: app.me,
       entered_via: 'night_close',
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     setPlace(null)
     app.bump()
@@ -355,6 +357,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 
   return (
     <Screen
+      id="S8"
       title={who.via === 'self' ? '오늘 정리' : `${nameOf(app.persons, who.person)} 오늘 정리`}
       onBack={props.onBack}
       footer={
@@ -453,6 +456,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
   const [pickTime, setPickTime] = useState<Dose | null>(null)
   return (
     <Screen
+      id="R1"
       title={who.person === app.me ? '지난 기록' : `지난 기록 · ${nameOf(app.persons, who.person)}`}
       onBack={props.onBack}
     >
@@ -625,7 +629,7 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
     d.setHours(h, m, 0, 0)
     return d
   }
-  const future = at() > new Date()
+  const future = at() > nowDate()
   async function save() {
     const w = props.words.find((x) => x.value === word)!
     await app.store.write('symptom_record', {
