@@ -851,3 +851,19 @@ textarea.field {
 .pad {
   padding: 12px 4px;
 }
+/* 첫 화면 */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  margin-top: 8vh;
+}
+.welcome-pic {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  margin-bottom: 12px;
+}

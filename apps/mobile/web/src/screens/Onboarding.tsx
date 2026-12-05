@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
-import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { InviteAccept } from './Family'
 
 /**
@@ -82,13 +82,15 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
     case 'O00':
       return (
         <Screen footer={<Next label="시작하기" onClick={() => setStep('O03')} />}>
-          <img src={cheer} alt="" aria-hidden style={{ width: 160, height: 160, marginTop: '10vh' }} />
-          <p className="q">
-            약은 꼬박꼬박,
-            <br />몸 상태는 바로바로.
-          </p>
-          <p className="why">매일 곁에서, 늘 함께</p>
-          <p className="sub">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+          <div className="welcome">
+            <img className="welcome-pic" src={cheer} alt="" aria-hidden />
+            <p className="q">
+              약은 꼬박꼬박,
+              <br />몸 상태는 바로바로.
+            </p>
+            <p className="why">매일 곁에서, 늘 함께</p>
+            <p className="sub">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+          </div>
         </Screen>
       )
     case 'O03':
@@ -100,18 +102,21 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
           <Question q="누구로 시작할까요?" why="고른 쪽에 맞춰 다음 질문이 달라져요. 나중에 바꿀 수 있어요." />
           <Choice
             on={role === 'patient'}
+            icon={ICONS.pill}
             title="환자예요"
             sub="내 약과 몸 상태를 이 폰에 적어요"
             onClick={() => setRole('patient')}
           />
           <Choice
             on={role === 'guardian'}
+            icon={ICONS.family}
             title="보호자예요"
             sub="가족의 기록을 같이 보고 챙겨요"
             onClick={() => setRole('guardian')}
           />
           <Choice
             on={role === 'invited'}
+            icon={ICONS.link}
             title="초대를 받았어요"
             sub="가족 폰에 보이는 6자리 코드로 이어요"
             onClick={() => setRole('invited')}
