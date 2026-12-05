@@ -213,6 +213,10 @@ jobs:
           node scripts/a11y.mjs
         env:
           VITE_WEB_VERSION: ${{ github.run_number }}
+      # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: 성능 예산 · 브리지 판 확인
         working-directory: .
         run: |
