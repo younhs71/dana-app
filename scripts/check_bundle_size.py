@@ -4,7 +4,7 @@ import gzip
 import sys
 from pathlib import Path
 
-BUDGET_KB = 150  # 첫 화면에 실리는 JS 전체(gzip)
+BUDGET_KB = 500  # 화면 묶음 JS 전체(gzip). 12/5 팀장 결정: 150 → 500KB
 dist = Path(sys.argv[1] if len(sys.argv) > 1 else "apps/mobile/web/dist")
 total = sum(len(gzip.compress(p.read_bytes())) for p in dist.rglob("*.js"))
 print(f"JS gzip {total / 1024:.1f} KB / 예산 {BUDGET_KB} KB")
