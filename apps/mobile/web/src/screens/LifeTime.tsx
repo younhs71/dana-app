@@ -39,19 +39,20 @@ export function LifeTime(props: { onBack: () => void }) {
   return (
     <Screen title="생활 시간" onBack={props.onBack}>
       <p className="why">한 번 정하면 다음에 약을 넣을 때 이 시각이 기본으로 들어가요.</p>
-      {slots.map((s) => (
-        <label key={s} className="card row">
-          <span className="grow">{SLOT_LABEL[s]}</span>
-          <input
-            className="field"
-            style={{ width: 140 }}
-            type="time"
-            aria-label={SLOT_LABEL[s]}
-            value={String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])}
-            onChange={(e) => e.target.value && setTime(s, e.target.value)}
-          />
-        </label>
-      ))}
+      <div className="group">
+        {slots.map((s) => (
+          <label key={s} className="row place-row">
+            <strong className="grow">{SLOT_LABEL[s]}</strong>
+            <input
+              className="field time"
+              type="time"
+              aria-label={SLOT_LABEL[s]}
+              value={String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])}
+              onChange={(e) => e.target.value && setTime(s, e.target.value)}
+            />
+          </label>
+        ))}
+      </div>
       <div className="card">
         <strong>일하는 시간 · 학교 시간</strong>
         <p className="sub">월~금 이 시간엔 소리 알람 대신 조용한 알림</p>

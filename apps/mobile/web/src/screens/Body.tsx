@@ -201,36 +201,39 @@ export function PlaceList(props: { onBack: () => void }) {
   }
   return (
     <Screen title="아픈 곳 목록" onBack={props.onBack}>
-      <p className="sub">의료진 안내에 따라 가족이 정해요</p>
-      {places.map((p) => (
-        <div key={p.id} className="card row">
-          <span className="grow">{String(p.name)}</span>
-          <button
-            className={p.important ? 'chip on' : 'chip'}
-            aria-pressed={Boolean(p.important)}
-            onClick={() => write({ id: p.id, important: !p.important })}
-          >
-            중요
-          </button>
-          <button
-            className={p.visible ? 'chip on' : 'chip'}
-            aria-pressed={Boolean(p.visible)}
-            onClick={() => write({ id: p.id, visible: !p.visible })}
-          >
-            보이기
-          </button>
-        </div>
-      ))}
+      <p className="why">의료진 안내에 따라 가족이 정해요. 중요로 고른 곳은 기록할 때 시간을 재요.</p>
+      <div className="group">
+        {places.map((p) => (
+          <div key={p.id} className="row place-row">
+            <strong className="grow">{String(p.name)}</strong>
+            <button
+              className={p.important ? 'chip on' : 'chip'}
+              aria-pressed={Boolean(p.important)}
+              onClick={() => write({ id: p.id, important: !p.important })}
+            >
+              중요
+            </button>
+            <button
+              className={p.visible ? 'chip on' : 'chip'}
+              aria-pressed={Boolean(p.visible)}
+              onClick={() => write({ id: p.id, visible: !p.visible })}
+            >
+              보이기
+            </button>
+          </div>
+        ))}
+      </div>
       <div className="row">
         <input
           className="field grow"
           aria-label="새 아픈 곳"
+          placeholder="새 아픈 곳 (예: 무릎)"
           value={name}
           maxLength={20}
           onChange={(e) => setName(e.target.value)}
         />
         <button
-          className="btn small"
+          className="btn small answer"
           disabled={!name.trim()}
           onClick={async () => {
             await write({
@@ -378,8 +381,21 @@ export function DayRecords(props: { onBack: () => void }) {
   const taken = doses.filter((d) => d.status === 'taken').length
   return (
     <Screen title="지난 기록" onBack={props.onBack}>
-      <Chips options={days.map((d) => ({ value: d, label: d.slice(8) }))} value={date} onChange={setDate} />
-      <strong>{monthDay(date)}</strong>
+      <div className="days" role="radiogroup" aria-label="날짜">
+        {days.map((d) => (
+          <button
+            key={d}
+            role="radio"
+            aria-checked={d === date}
+            className={d === date ? 'day on' : 'day'}
+            onClick={() => setDate(d)}
+          >
+            <small>{'일월화수목금토'[new Date(`${d}T00:00`).getDay()]}</small>
+            {Number(d.slice(8))}
+          </button>
+        ))}
+      </div>
+      <p className="section">{monthDay(date)} · 아픈 곳</p>
       {recs.length === 0 && <p className="sub">{none.length ? '아픈 곳 없었어요' : '아픈 곳 기록이 없어요'}</p>}
       {recs.map((r) => (
         <div key={r.id} className="card">
@@ -394,14 +410,16 @@ export function DayRecords(props: { onBack: () => void }) {
           </p>
         </div>
       ))}
-      <div className="card">
-        <strong>
-          약 {taken}/{doses.length}
-        </strong>
+      <p className="section">
+        약 {taken}/{doses.length}
+      </p>
+      <div className="group">
+        {doses.length === 0 && <p className="sub pad">이날 먹을 약이 없었어요</p>}
         {doses.map((d) => (
-          <div key={d.id} className="row">
+          <div key={d.id} className="row dose-row med-row">
+            <span className="when big">{hhmm(d.plannedAt)}</span>
             <span className="grow">{slotName(d)}</span>
-            <span className="sub">
+            <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
               {d.status === 'taken'
                 ? '먹었어요'
                 : d.status === 'not_taken'
