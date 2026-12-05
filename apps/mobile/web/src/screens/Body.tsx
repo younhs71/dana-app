@@ -7,6 +7,7 @@ import { addDays, hhmm, monthDay } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
+import { useLeaveGuard } from '../ui/leave'
 import { Chips, Screen, Sheet } from '../ui/kit'
 import { telHref } from '../data/tel'
 import { SickCard, SickCardEdit } from './SickCard'
@@ -83,6 +84,7 @@ export function SymptomRecord(props: {
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
   const [lasted, setLasted] = useState<number | null>(null)
+  const { tryLeave, guard } = useLeaveGuard(Boolean(place || word))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
   const words = WORDS[who.scale] ?? WORDS.adult5
@@ -121,7 +123,7 @@ export function SymptomRecord(props: {
   return (
     <Screen
       title="어디가 아파요?"
-      onBack={props.onBack}
+      onBack={() => tryLeave(props.onBack)}
       footer={
         <button className="btn primary" disabled={!p || !word} onClick={() => save(false)}>
           기록하기
@@ -173,6 +175,7 @@ export function SymptomRecord(props: {
         아픈 곳 목록 고치기
       </button>
       {card && <SickCard place={card} person={who.person} onClose={props.onBack} />}
+      {guard}
     </Screen>
   )
 }
