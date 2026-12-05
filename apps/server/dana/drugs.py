@@ -333,18 +333,23 @@ def _finish(db: Session, src: Source, st: DrugSync, now: datetime) -> None:
 
 
 def status(db: Session) -> list[dict]:
-    """운영 확인용: 원천마다 줄 수와 마지막 끝난 때(키·주소 없음)"""
+    """운영 확인용: 원천마다 DB 줄 수·원천 전체 건수·진행 쪽·바퀴 시각·마지막 오류(키·주소 없음)"""
     out = []
     for src in SOURCES:
         st = db.get(DrugSync, src.name)
         count = db.execute(sa.select(sa.func.count()).select_from(src.model)).scalar_one()
+        iso = lambda t: t.isoformat() if t else None  # noqa: E731
         out.append(
             {
                 "source": src.name,
                 "rows": count,
-                "finished_at": st.finished_at.isoformat() if st and st.finished_at else None,
+                "total": st.total if st else None,
+                "run": st.run if st else None,
                 "page": st.page if st else None,
+                "started_at": iso(st.started_at) if st else None,
+                "finished_at": iso(st.finished_at) if st else None,
                 "last_error": st.last_error if st else None,
+                "last_error_at": iso(st.last_error_at) if st else None,
             }
         )
     return out

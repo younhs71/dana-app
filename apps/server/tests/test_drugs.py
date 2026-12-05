@@ -211,6 +211,12 @@ def test_internal_batch_endpoint(client):  # noqa: ANN001
     r = client.post("/internal/jobs/drugs", headers={"X-Dana-Internal": SECRET})
     assert r.status_code == 200 and r.json()["step"] == {"skipped": "no_key"}
     assert {s["source"] for s in r.json()["status"]} == {"item", "pill", "easy"}
+    # 상태만 읽기: 원천을 부르지 않고, 비밀 머리글이 있어야 열림
+    assert client.get("/internal/jobs/drugs/status").status_code in (401, 403)
+    r = client.get("/internal/jobs/drugs/status", headers={"X-Dana-Internal": SECRET})
+    assert r.status_code == 200 and "step" not in r.json()
+    keys = {"source", "rows", "total", "run", "page", "started_at", "finished_at", "last_error", "last_error_at"}
+    assert all(set(s) == keys for s in r.json()["status"])
 
 
 def test_retry_then_give_up():
