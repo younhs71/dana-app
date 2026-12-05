@@ -10,6 +10,12 @@
   font-weight: 400; /* 굵은 판이 없어 굵게는 브라우저가 그린다 */
   font-display: swap;
 }
+@font-face {
+  font-family: 'Jua';
+  src: url('../assets/fonts/Jua-Regular-kid.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
   /* 층 1 · 살구 원시 값 */
   --paper: #fff7ee;
@@ -683,6 +689,7 @@ textarea.field {
 }
 /* 아이 폰: 큰 글자·큰 버튼(B2-4 본문 18 · 큰 버튼 22) */
 .kid {
+  font-family: 'Jua', 'Nanum Square Round', system-ui, sans-serif;
   --t-body: 18px;
   --t-body-lg: 20px;
   --t-title: 24px;
@@ -789,4 +796,12 @@ textarea.field {
   gap: 8px;
   padding: 32px 0 16px;
   text-align: center;
+}
+
+/* 주아는 한 굵기라 굵게 그리지 않는다 */
+.kid strong,
+.kid b,
+.kid h1,
+.kid .btn {
+  font-weight: 400;
 }
