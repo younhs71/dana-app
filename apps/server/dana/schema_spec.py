@@ -591,6 +591,10 @@ TABLES = [
             ("fullscreen_alarm", "전체화면 알람", "boolean", True, "false", "", "-", "FR-NTF-003"),
             ("night_close_on", "밤 정리", "boolean", True, "true(아이 폰 false)", "", "-", "S8a"),
             ("night_close_at", "밤 정리 시각", "time", True, "22:00", "", "-", "S8a"),
+            ("pre_alarm", "10분 전 미리 알림", "boolean", True, "false", "", "-", "X5"),
+            ("on_time", "정각에 울리기(끄면 10분 전이 본 알람)", "boolean", True, "true", "", "-", "X5"),
+            ("ask_again", "답이 없으면 30분 뒤 한 번 더 묻기", "boolean", True, "true", "", "-", "X5"),
+            ("body_ask", "새 약·필요할 때 약 뒤 몸 상태 묻기(SC01·SC02)", "boolean", True, "true", "", "-", "X5"),
         ],
     ),
     (

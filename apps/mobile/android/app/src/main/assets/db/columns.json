@@ -98,6 +98,8 @@
   "version": "integer"
  },
  "device_setting": {
+  "ask_again": "boolean",
+  "body_ask": "boolean",
   "created_at": "timestamptz",
   "deleted_at": "timestamptz",
   "device_id": "uuid",
@@ -105,6 +107,8 @@
   "id": "uuid",
   "night_close_at": "time",
   "night_close_on": "boolean",
+  "on_time": "boolean",
+  "pre_alarm": "boolean",
   "quiet_end": "time",
   "quiet_start": "time",
   "seq": "bigint",

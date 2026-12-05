@@ -64,6 +64,12 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
         .catch(() => undefined)
   }, [])
   const fullOn = Boolean(ds?.fullscreen_alarm)
+  // X5 스위치(폰마다). 폰 DB는 0/1
+  const flag = (v: unknown, dflt: boolean) => (v === undefined || v === null ? dflt : v !== false && v !== 0)
+  const preOn = flag(ds?.pre_alarm, false)
+  const onTime = flag(ds?.on_time, true) || !preOn
+  const againOn = flag(ds?.ask_again, true)
+  const bodyOn = flag(ds?.body_ask, true)
   const nightOn = ds ? ds.night_close_on !== false : true
   const nightAt = String(ds?.night_close_at ?? '22:00').slice(0, 5)
   const setNight = async (row: Record<string, unknown>) => {
@@ -101,25 +107,42 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
           <p className="sub pad">읽는 중…</p>
         )}
       </div>
-      {full && (
-        <>
-          <p className="section">약 시간 알람</p>
-          <div className="group">
-            <button
-              className="choice with-icon"
-              role="switch"
-              aria-checked={fullOn}
-              onClick={() => setNight({ fullscreen_alarm: !fullOn })}
-            >
-              <span className="grow">
-                전체화면 알람
-                <small>폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요</small>
-              </span>
-              <span className={fullOn ? 'switch on' : 'switch'} aria-hidden />
-            </button>
-          </div>
-        </>
-      )}
+      <p className="section">약 시간 알람</p>
+      <div className="group">
+        <Switch
+          on={preOn}
+          title="10분 전 미리 알림"
+          sub="조용히 한 줄 먼저 알려요"
+          onClick={() => setNight(preOn && !onTime ? { pre_alarm: false, on_time: true } : { pre_alarm: !preOn })}
+        />
+        <Switch
+          on={onTime}
+          title="정각에 울리기"
+          sub={preOn ? '끄면 10분 전 알림이 약 알람이 돼요' : '10분 전 미리 알림을 켜야 끌 수 있어요'}
+          disabled={!preOn}
+          onClick={() => setNight({ on_time: !onTime })}
+        />
+        <Switch
+          on={againOn}
+          title="먹었는지 한 번 더 묻기"
+          sub="답이 없으면 30분 뒤 한 번 더 · 미루면 미룬 시각에"
+          onClick={() => setNight({ ask_again: !againOn })}
+        />
+        {full && (
+          <Switch
+            on={fullOn}
+            title="전체화면 알람"
+            sub="폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요"
+            onClick={() => setNight({ fullscreen_alarm: !fullOn })}
+          />
+        )}
+        <Switch
+          on={bodyOn}
+          title="몸 상태 묻기"
+          sub="새 약을 먹기 시작한 뒤 · 필요할 때 약을 먹고 1시간 뒤 대화방에서"
+          onClick={() => setNight({ body_ask: !bodyOn })}
+        />
+      </div>
       {fresh && (
         <>
           <p className="section">밤 정리</p>
@@ -894,5 +917,24 @@ function TelField(props: { label: string; value: string; onChange: (v: string) =
       value={props.value}
       onChange={(e) => props.onChange(e.target.value.replace(/[^0-9-]/g, ''))}
     />
+  )
+}
+
+/** 켜고 끄는 한 줄(role=switch) */
+function Switch(props: { on: boolean; title: string; sub: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      className="choice with-icon"
+      role="switch"
+      aria-checked={props.on}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      <span className="grow">
+        {props.title}
+        <small>{props.sub}</small>
+      </span>
+      <span className={props.on ? 'switch on' : 'switch'} aria-hidden />
+    </button>
   )
 }

@@ -95,6 +95,7 @@ export function InviteAccept(props: {
   const app = useApp()
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
+  const [asGuardian, setAsGuardian] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function go() {
@@ -122,7 +123,7 @@ export function InviteAccept(props: {
       footer={
         <Next
           label={busy ? '잇는 중…' : '연결하기'}
-          disabled={(!props.link && code.length !== 6) || busy}
+          disabled={(!props.link && code.length !== 6) || busy || (Boolean(name.trim()) && !asGuardian)}
           onClick={go}
         />
       }
@@ -160,6 +161,16 @@ export function InviteAccept(props: {
             maxLength={20}
             onChange={(e) => setName(e.target.value)}
           />
+          {name.trim() && (
+            // OG2 동의 ③: 보호자 폰으로 들어올 때만(아이 폰은 이름을 비우므로 묻지 않음)
+            <button
+              className={asGuardian ? 'agree on' : 'agree'}
+              aria-pressed={asGuardian}
+              onClick={() => setAsGuardian((v) => !v)}
+            >
+              이 폰을 보호자 폰으로 새로 시작해요
+            </button>
+          )}
         </>
       )}
       {error && <p className="notice">{error}</p>}

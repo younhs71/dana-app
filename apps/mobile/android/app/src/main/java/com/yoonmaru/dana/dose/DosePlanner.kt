@@ -91,4 +91,7 @@ object DosePlanner {
         }
         return if (child) "$time 먹었어요?" else "여남이: $time 시간이에요"
     }
+
+    /** X5 10분 전 미리 알림 제목(약 이름 없음) */
+    fun preTitle(slot: String?): String = title(slot, child = true).removeSuffix(" 먹었어요?").let { "10분 뒤 $it 시간이에요" }
 }
