@@ -95,6 +95,8 @@ jobs:
   server-deploy:
     # 서버 코드 또는 인프라(Bicep·도메인)가 바뀌면 배포한다
     needs: [changes, server]
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
     runs-on: ubuntu-latest
     permissions:
@@ -119,9 +121,10 @@ jobs:
       - name: 사용자 도메인 확인(dana-api·dana.yoonmaru.com)
         id: dom
         env:
-          DOMAINS: ${{ vars.DANA_DOMAINS || 'off' }}
+          DOMAINS: ${{ vars.DANA_DOMAINS || 'on' }}
         run: bash infra/domain.sh "${{ vars.AZURE_RESOURCE_GROUP }}" >> "$GITHUB_OUTPUT"
       - name: 배포(Bicep — 인프라와 서버를 한 번에, 다시 돌려도 같음)
+        id: deploy
         env:
           INTERNAL: ${{ secrets.DANA_INTERNAL_SECRET }}
           FCM_SA: ${{ secrets.DANA_FCM_SERVICE_ACCOUNT }}
@@ -148,10 +151,13 @@ jobs:
             echo "관리 인증서 발급·붙이기(몇 분 걸릴 수 있음)"
           fi
           deploy "${{ steps.dom.outputs.bind_api }}" "${{ steps.dom.outputs.bind_web }}"
+          URL=$(az deployment group show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra --query properties.outputs.apiUrl.value -o tsv)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "서버 기본 주소: $URL"
       - name: 살아 있는지(/healthz, 처음엔 깨어나느라 1~2분)
         run: |
           for i in $(seq 1 24); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "${{ vars.DANA_SERVER_URL }}/healthz" || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "${{ steps.deploy.outputs.url }}/healthz" || true)
             [ "$code" = 200 ] && { echo "healthz 200"; exit 0; }
             sleep 10
           done
@@ -175,7 +181,8 @@ jobs:
       - name: 서버 주소(사용자 도메인이 살아 있으면 그쪽, 아니면 기본 주소)
         working-directory: .
         run: |
-          U="${{ vars.DANA_SERVER_URL }}"
+          # 사용자 도메인 → 이번에 배포한 서버 기본 주소 → 저장소 변수 순
+          U="${{ needs.server-deploy.outputs.url || vars.DANA_SERVER_URL }}"
           for i in 1 2; do # 서버가 잠들어 있으면 첫 요청에 깨어난다
             if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
               U=https://dana-api.yoonmaru.com; break
@@ -241,7 +248,8 @@ jobs:
       - name: 서버 주소(사용자 도메인이 살아 있으면 그쪽, 아니면 기본 주소)
         working-directory: .
         run: |
-          U="${{ vars.DANA_SERVER_URL }}"
+          # 사용자 도메인 → 이번에 배포한 서버 기본 주소 → 저장소 변수 순
+          U="${{ needs.server-deploy.outputs.url || vars.DANA_SERVER_URL }}"
           for i in 1 2; do # 서버가 잠들어 있으면 첫 요청에 깨어난다
             if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
               U=https://dana-api.yoonmaru.com; break
