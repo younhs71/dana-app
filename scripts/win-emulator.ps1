@@ -84,7 +84,7 @@ if ($Run) {
   foreach ($p in $Phones) {
     $log = Join-Path $env:TEMP "dana-emu-$($p.Name).log"
     $proc = Start-Process -FilePath $Emu -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
-      -ArgumentList @('-avd', $p.Name, '-port', $p.Port, '-gpu', 'host', '-no-snapshot-save', '-no-boot-anim', '-timezone', 'Asia/Seoul', '-memory', '2048')
+      -ArgumentList @('-avd', $p.Name, '-port', $p.Port, '-gpu', 'host', '-no-snapshot-save', '-no-boot-anim', '-no-metrics', '-timezone', 'Asia/Seoul', '-memory', '2048')
     Start-Sleep 8
     if ($proc.HasExited) { Get-Content $log, "$log.err" -ErrorAction SilentlyContinue | Select-Object -Last 15; throw "$($p.Who) 에뮬레이터가 바로 꺼졌어요(위 글을 클로이에게 보내 주세요)" }
   }
