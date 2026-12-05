@@ -71,6 +71,7 @@ async function readCode(page) {
 // 보이는 버튼을 정한 순서로 눌러 대화 목록(더보기 탭)까지 간다. 아이 폰 초대 화면이 나오면 코드를 읽는다
 const WALK = [
   '카카오톡으로 보내기 · QR 보여 주기', '보내고 다음', '알았어요', '나중에 할게요', '알림 없이 계속',
+  '약은 나중에 등록할게요', '나중에 등록할게요',
   '모두 동의해요', '동의하고 다음', '동의하고 시작하기', '아직 몰라요', '직접 적기', '약 1개 · 다음', '좋아요 · 다음',
   '알림 켜러 가기', '시작하기', '다음', '약 등록하러 가기',
 ]
@@ -88,7 +89,11 @@ async function walkToShell(page) {
       return true
     }
     if (await typed('부르는 말', '엄마')) continue
-    if (await typed('약 더 넣기', '약A')) { await click(page, '약 더 넣기', true); continue }
+    if (!done.has('약A') && (await typed('약 더 넣기', '약A'))) {
+      done.add('약A')
+      await click(page, '약 더 넣기', true)
+      continue
+    }
     const names = await retry(page, () => page.evaluate(() =>
       [...document.querySelectorAll('button')]
         .filter((b) => !b.disabled && b.offsetParent !== null)
