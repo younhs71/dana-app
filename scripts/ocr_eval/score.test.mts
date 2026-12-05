@@ -1,0 +1,58 @@
+// node --experimental-strip-types --test scripts/ocr_eval/  (가명·가상 약만)
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { coreName, normName, similarity } from './common.mts'
+import { scorePhoto, summarize } from './score.mts'
+import { parseEnvelope } from '../../apps/mobile/web/src/data/envelope.ts'
+
+const med = (name: string, a: number, u: string, t: number | null, d: number | null) => ({
+  name,
+  dose_amount: a,
+  dose_unit: u,
+  times_per_day: t,
+  days: d,
+})
+
+test('이름 정규화: 공백·괄호·단위 표기', () => {
+  assert.equal(normName('약A정 10 ㎎ (성분)'), '약a정10mg')
+  assert.equal(coreName('약A정 10밀리그램'), '약a정')
+  assert.ok(similarity('약가나정', '약가니정') > 0.85)
+})
+
+test('모두 맞으면 고칠 칸 0', () => {
+  const ref = { file: 'p1', kind: '약봉투' as const, meds: [med('약A정 10mg', 1, '정', 3, 5)], received: '2026-12-04' }
+  const s = scorePhoto(ref, { ...ref })
+  assert.equal(s.cellsToFix, 0)
+  assert.equal(s.allOk, true)
+})
+
+test('누락·가짜·일수 틀림을 센다', () => {
+  const ref = {
+    file: 'p2',
+    meds: [med('약A정 10mg', 1, '정', 3, 5), med('약B캡슐', 0.5, '캡슐', 2, 5)],
+    received: '2026-12-04',
+  }
+  const app = { file: 'p2', meds: [med('약A정 10mg', 1, '정', 3, 7), med('복약안내정', 1, '정', 3, 7)], received: null }
+  const s = scorePhoto(ref, app)
+  const types = s.diffs.map((d) => d.type).sort()
+  assert.deepEqual(types, ['가짜 약 후보', '약 누락', '일수 틀림', '조제일 못 읽음'])
+  // 약B 누락: 이름 + 4칸, 약A 일수 1, 가짜 1, 조제일 1
+  assert.equal(s.cellsToFix, 8)
+  const m = summarize([s])
+  assert.equal(m.nameExact, 50)
+  assert.equal(m.field.days, 0)
+})
+
+test('앱 해석 결과를 그대로 채점에 넣을 수 있다', () => {
+  const e = parseEnvelope(
+    ['조제일자 2026.12.04', '약A정 10mg 1 3 5', '1일 3회 5일분'].map((text) => ({ text })),
+    '2026-12-05',
+  )
+  const app = {
+    file: 'p3',
+    meds: e.meds.map((m) => med(m.name, m.amount, m.unit, e.timesPerDay, e.days)),
+    received: e.received,
+  }
+  const s = scorePhoto({ file: 'p3', meds: [med('약A정 10mg', 1, '정', 3, 5)], received: '2026-12-04' }, app)
+  assert.equal(s.cellsToFix, 0)
+})
