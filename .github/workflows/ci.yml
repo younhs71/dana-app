@@ -206,7 +206,9 @@ jobs:
           VITE_WEB_VERSION: ${{ github.run_number }}
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
         run: |
-          npx playwright install --with-deps chromium-headless-shell
+          # 데스크탑 러너는 sudo 암호가 없어 --with-deps(시스템 라이브러리 설치)를 빼고 브라우저만 받는다(구앱과 같음)
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
           (npx vite preview --port 4173 &) && sleep 3
           node scripts/a11y.mjs
         env:
