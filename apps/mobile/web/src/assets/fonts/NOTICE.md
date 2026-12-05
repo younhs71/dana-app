@@ -5,3 +5,7 @@
 - 앱 크기를 줄이려고 KS X 1001 한글 2,350자와 영문·숫자·기호만 남겨 woff2로 바꿨다(이름 끝 `-sub`).
   원본: npm `@noonnu/nanum-square-round` 0.1.0.
 - 굵은 글자는 같은 글꼴을 브라우저가 굵게 그린다. 굵은 판을 넣을지는 크기를 보고 정한다.
+- 주아(Jua) Regular — Copyright © Woowa Brothers Corp. SIL Open Font License 1.1.
+  아이 폰 화면에만 쓴다. 아이 화면(Kid.tsx · KidSettings.tsx)에 나오는 글자만 남겨 woff2로 바꿨다(이름 끝 `-kid`, 약 40KB).
+  없는 글자(아이가 직접 고친 말 등)는 나눔스퀘어라운드로 보인다.
+  원본: npm `@expo-google-fonts/jua` 0.4.1. 다시 만들기: `scripts/subset_kid_font.sh`.
