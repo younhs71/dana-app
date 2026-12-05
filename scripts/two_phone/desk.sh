@@ -20,7 +20,7 @@ for t in node npm java python3; do command -v $t >/dev/null || { echo "$t 를 �
 export PATH="$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH"
 PKG=com.yoonmaru.dana
 if [ "${1:-}" = stop ]; then
-  for d in emulator-5554 emulator-5556; do adb -s $d emu kill >/dev/null 2>&1 || true; done
+  for d in emulator-5558 emulator-5560; do adb -s $d emu kill >/dev/null 2>&1 || true; done
   [ -f "$OUT/server.pid" ] && kill "$(cat "$OUT/server.pid")" 2>/dev/null || true
   echo "정리했어요"; exit 0
 fi
@@ -30,21 +30,21 @@ IMG="system-images;android-34;google_apis;x86_64"
 echo "1/4 시험 서버"; bash "$ROOT/scripts/two_phone/server.sh" | sed 's/::notice:://'
 echo "2/4 시험 APK 빌드(몇 분)"; bash "$ROOT/scripts/two_phone/build.sh" >/dev/null
 echo "3/4 에뮬레이터 2대(창이 떠요)"
-for n in kid:5554 mom:5556; do
+for n in kid:5558 mom:5560; do
   name=${n%%:*}; port=${n##*:}
-  echo no | avdmanager create avd -n "dana_$name" -k "$IMG" -d pixel >/dev/null 2>&1 || true
-  nohup emulator -avd "dana_$name" -port "$port" -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save \
+  echo no | avdmanager create avd -n "desk_$name" -k "$IMG" -d pixel >/dev/null 2>&1 || true
+  nohup emulator -avd "desk_$name" -port "$port" -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save \
     -timezone Asia/Seoul -memory 2048 >"$OUT/desk-$name.log" 2>&1 &
 done
-for d in emulator-5554 emulator-5556; do
+for d in emulator-5558 emulator-5560; do
   adb -s $d wait-for-device
   until [ "$(adb -s $d shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
 done
 echo "4/4 앱 설치"
 APK="$ROOT/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
-for d in emulator-5554 emulator-5556; do
+for d in emulator-5558 emulator-5560; do
   adb -s $d install -r -t "$APK" >/dev/null
   adb -s $d shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
   adb -s $d shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 done
-echo "준비 끝. 5554 = 하늘이 폰, 5556 = 엄마 폰. 클로이에게 '준비됐어'라고 알려 주세요. 끝낼 때: bash scripts/two_phone/desk.sh stop"
+echo "준비 끝. 5558 = 하늘이 폰, 5560 = 엄마 폰. 클로이에게 '준비됐어'라고 알려 주세요. 끝낼 때: bash scripts/two_phone/desk.sh stop"
