@@ -291,6 +291,7 @@
   "created_by": "uuid",
   "deleted_at": "timestamptz",
   "display_name": "bytea",
+  "guardian_phone": "bytea",
   "hospital_phone": "bytea",
   "id": "uuid",
   "large_text": "boolean",

@@ -7,6 +7,8 @@ import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { CONSENT_TEXT_VERSION, FamilyError, NeedNetwork } from '../data/people'
 import { newId, todayIso } from '../data/store'
+import { SEX_OPTIONS } from '../data/conditions'
+import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
 import { hhmm } from '../app/time'
@@ -238,6 +240,10 @@ export function MyInfo(props: { onBack: () => void }) {
   const me = app.persons.find((p) => p.id === app.person)
   const [name, setName] = useState('')
   const [year, setYear] = useState(0)
+  const [sex, setSex] = useState('')
+  const [phone, setPhone] = useState('')
+  const [guardianPhone, setGuardianPhone] = useState('')
+  const [hospitalPhone, setHospitalPhone] = useState('')
   const [saved, setSaved] = useState('')
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
   const [info, setInfo] = useState<{ native: number; web: number; bridge: number } | null>(null)
@@ -253,6 +259,10 @@ export function MyInfo(props: { onBack: () => void }) {
     if (me) {
       setName(String(me.display_name ?? ''))
       setYear(Number(me.birth_year ?? 0))
+      setSex(String(me.sex ?? ''))
+      setPhone(String(me.phone ?? ''))
+      setGuardianPhone(String(me.guardian_phone ?? ''))
+      setHospitalPhone(String(me.hospital_phone ?? ''))
     }
   }, [me])
   useEffect(() => {
@@ -264,7 +274,15 @@ export function MyInfo(props: { onBack: () => void }) {
   if (!me) return <Screen title="내 정보" onBack={props.onBack} children={null} />
   const THIS_YEAR = new Date().getFullYear()
   async function save() {
-    await app.store.write('person', { id: me!.id, display_name: name.trim(), birth_year: year || null })
+    await app.store.write('person', {
+      id: me!.id,
+      display_name: name.trim(),
+      birth_year: year || null,
+      sex: sex || null,
+      phone: telOnly(phone) || null,
+      guardian_phone: telOnly(guardianPhone) || null,
+      hospital_phone: telOnly(hospitalPhone) || null,
+    })
     app.bump()
     setSaved('고쳤어요')
   }
@@ -336,11 +354,17 @@ export function MyInfo(props: { onBack: () => void }) {
             +1
           </button>
         </div>
+        <p className="sub">성별</p>
+        <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : v)} />
+        <p className="sub">전화번호 · 적으면 아플 때 카드와 가족 부르기에서 바로 걸어요</p>
+        <TelField label={self ? '내 전화번호' : '이 사람 전화번호'} value={phone} onChange={setPhone} />
+        <TelField label="급할 때 걸 가족 번호" value={guardianPhone} onChange={setGuardianPhone} />
+        <TelField label="다니는 병원 번호" value={hospitalPhone} onChange={setHospitalPhone} />
         <button className="btn answer" disabled={!name.trim()} onClick={save}>
           고친 대로 저장
         </button>
         {saved && <p className="notice">{saved}</p>}
-        <p className="sub">실명·전화번호는 받지 않아요. 잠금 화면 알림에는 이름이 나오지 않아요</p>
+        <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </div>
       <Conditions person={me} canEdit={canManage} />
       {app.person === app.me && <MovePhone />}
@@ -826,5 +850,21 @@ function ExportRecords(props: { person: string }) {
         <p className="sub">파일에는 건강 기록이 들어 있어요. 믿을 수 있는 곳에만 보내 주세요</p>
       </div>
     </>
+  )
+}
+
+/** 전화번호 한 칸(숫자·-만, 폰 숫자 자판) */
+function TelField(props: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <input
+      className="field"
+      type="tel"
+      inputMode="tel"
+      aria-label={props.label}
+      placeholder={props.label}
+      maxLength={20}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value.replace(/[^0-9-]/g, ''))}
+    />
   )
 }

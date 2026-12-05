@@ -5,6 +5,7 @@ import { SLOT_LABEL, type Slot } from '../data/planner'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
+import { markRead, unreadIn } from '../data/reads'
 import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
@@ -123,6 +124,7 @@ export function ChatList(props: {
                 <strong>우리 가족</strong>
                 <small>가족 소식과 응원이 이 방에 모여요</small>
               </span>
+              <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
               <span className="chev" aria-hidden>
                 ›
               </span>
@@ -143,6 +145,7 @@ export function ChatList(props: {
                   <RoomSummary person={String(p.id)} />
                 </small>
               </span>
+              <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
               <span className="chev" aria-hidden>
                 ›
               </span>
@@ -192,6 +195,34 @@ function RoomSummary(props: { person: string }) {
   }, [store, props.person, tick])
   if (!doses) return <>대화방 열기</>
   return <>{doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음'}</>
+}
+
+/** C7 안 읽은 수 동그라미(12/5 결정). 0이면 안 보임 */
+function Unread(props: { rooms: { person: string; kind: string }[] }) {
+  const { store, tick, me } = useApp()
+  const [n, setN] = useState(0)
+  const key = JSON.stringify(props.rooms)
+  useEffect(() => {
+    let live = true
+    Promise.all(
+      props.rooms.map(async (r) => {
+        const room = (await store.select('chat_room', { person_id: r.person, kind: r.kind }))[0]
+        return unreadIn(store, room?.id, me)
+      }),
+    )
+      .then((ns) => live && setN(ns.reduce((a, b) => a + b, 0)))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, tick, me, key])
+  if (!n) return null
+  return (
+    <span className="unread" aria-label={`안 읽은 말 ${n}개`}>
+      {n > 99 ? '99+' : n}
+    </span>
+  )
 }
 
 const FAMILY = 'family'
@@ -366,6 +397,10 @@ export function ChatRoom(props: {
   const [catchUp, setCatchUp] = useState(false)
   const [memo, setMemo] = useState<string | null>(null)
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, room, app.me).catch(() => undefined)
+  }, [app.store, app.me, room, lastMsg])
   async function saveMemo() {
     if (!memo?.trim() || !room || !app.person) return
     await app.store.write('chat_message', {

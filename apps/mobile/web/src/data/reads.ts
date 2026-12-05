@@ -1,0 +1,31 @@
+import type { Row } from '../bridge/core'
+import { newId, type Store } from './store'
+
+/**
+ * C7 안 읽은 수(12/5 팀장: room_read 새 칸). 방을 열면 '내가 읽은 때'를 적고,
+ * 목록에서는 그 뒤에 남(여남이·가족)이 보낸 말만 센다. 기기를 바꿔도 서버로 같이 간다
+ */
+export async function markRead(store: Store, room: Row | undefined, me: string | null): Promise<void> {
+  if (!room || !me) return
+  const mine = (await store.select('room_read', { room_id: room.id, reader_id: me }))[0]
+  const at = new Date().toISOString()
+  await store.write(
+    'room_read',
+    mine
+      ? { id: mine.id, read_at: at }
+      : { id: newId(), person_id: room.person_id, room_id: room.id, reader_id: me, read_at: at },
+  )
+}
+
+/** 한 방에서 내가 마지막으로 본 뒤 남이 보낸 말 수(최근 50개 안에서) */
+export async function unreadIn(store: Store, roomId: unknown, me: string | null): Promise<number> {
+  if (!roomId || !me) return 0
+  const read = (await store.select('room_read', { room_id: roomId, reader_id: me }))[0]
+  const since = read ? Date.parse(String(read.read_at)) : 0
+  const msgs = await store.select('chat_message', { room_id: roomId }, 'created_at desc', 50)
+  return countUnread(msgs, since, me)
+}
+
+export function countUnread(msgs: Row[], since: number, me: string): number {
+  return msgs.filter((m) => m.sender_id !== me && Date.parse(String(m.created_at)) > since).length
+}

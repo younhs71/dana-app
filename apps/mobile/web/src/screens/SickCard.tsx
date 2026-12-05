@@ -2,15 +2,21 @@ import { useState } from 'react'
 import { useApp } from '../app/context'
 import type { Row } from '../bridge/core'
 import { Sheet } from '../ui/kit'
+import { telHref, telShow } from '../data/tel'
 
 /**
  * S10 아플 때 카드(FR-SYE-008): 아픈 곳에 이어진 보호자 안내 · 병원에 알릴 것 · 119 · 가족 부르기.
- * 글은 보호자(관리 권한)가 S9에서 적는다. 전화번호는 받지 않으므로 병원 번호는 카드 글 안에 적는다.
+ * 글은 보호자(관리 권한)가 S9에서 적는다. 병원·가족 번호는 X7에서 적은 것으로 바로 건다(12/5 결정).
  */
+const TEL = { display: 'grid', placeItems: 'center', textDecoration: 'none' } as const
+
 export function SickCard(props: { place: Row; person: string; onClose: () => void }) {
   const app = useApp()
   const [called, setCalled] = useState('')
   const self = props.person === app.me
+  const who = app.persons.find((p) => p.id === props.person)
+  const hospital = telHref(who?.hospital_phone)
+  const family = telHref(who?.guardian_phone)
   async function call() {
     try {
       const n = await app.people.callFamily(props.person)
@@ -42,6 +48,16 @@ export function SickCard(props: { place: Row; person: string; onClose: () => voi
       >
         119
       </a>
+      {hospital && (
+        <a className="btn" href={hospital} style={TEL}>
+          병원에 전화 · {telShow(who?.hospital_phone)}
+        </a>
+      )}
+      {family && (
+        <a className="btn" href={family} style={TEL}>
+          가족에게 전화 · {telShow(who?.guardian_phone)}
+        </a>
+      )}
       {self && (
         <button className="btn" onClick={call}>
           가족 부르기

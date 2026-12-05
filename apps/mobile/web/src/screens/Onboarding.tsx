@@ -4,6 +4,7 @@ import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
 import { hhmm } from '../app/time'
 import { DanaCore } from '../bridge/core'
+import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { parseEnvelope, slotsFor } from '../data/envelope'
 import { inviteUrl, type Invite } from '../data/invites'
@@ -87,6 +88,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
   const [year, setYear] = useState(THIS_YEAR - 30)
+  const [sex, setSex] = useState<'female' | 'male' | 'none' | ''>('')
   const [legal, setLegal] = useState(false)
   const [relation, setRelation] = useState<string | null>(null)
   const [share, setShare] = useState(true)
@@ -163,9 +165,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       await app.people.consent(target, me, kinds, consent).catch((e) => {
         throw new StepError('동의 저장', e)
       })
-      if (conds.length)
+      if (conds.length || sex)
         await app.store
-          .write('person', { id: target, conditions: JSON.stringify(conds) })
+          .write('person', {
+            id: target,
+            ...(conds.length ? { conditions: JSON.stringify(conds) } : {}),
+            ...(sex ? { sex } : {}),
+          })
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
       if (meds.length) await writeMeds(target).catch((e) => Promise.reject(new StepError('약 저장', e)))
       setLook({ view })
@@ -519,7 +525,10 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         >
           <Question q={`${subj} 언제 태어났어요?`} why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요." />
           <YearPicker value={year} steps={[-10, -1, 1, 10]} onChange={setYear} label={`${age}세`} />
+          <p className="section">성별 · 골라도, 안 골라도 돼요</p>
+          <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : (v as typeof sex))} />
           {(age <= 13 || age >= 65) && <p className="notice">한 단계씩 천천히 보여 드릴게요</p>}
+          <p className="sub">태어난 해와 성별은 진료 한 장에만 써요</p>
         </Screen>
       )
     case 'OP4':
@@ -603,20 +612,25 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         >
           <Question
             q={isOther ? `${name}는 어디가 아파요?` : '어디가 아파요?'}
-            why="병원에서 들은 병 이름을 적어 주세요. 여러 개 적어도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
+            why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
           />
-          {conds.length > 0 && (
-            <Chips
-              options={conds.map((c) => ({ value: c.name, label: `${c.name} ×` }))}
-              value={[]}
-              onChange={(n) => setConds((cs) => cs.filter((c) => c.name !== n))}
-            />
-          )}
+          <Chips
+            options={[...new Set([...COMMON_CONDITIONS, ...conds.map((c) => c.name)])].map((n) => ({
+              value: n,
+              label: n,
+            }))}
+            value={conds.map((c) => c.name)}
+            onChange={(n) =>
+              setConds((cs) =>
+                cs.some((c) => c.name === n) ? cs.filter((c) => c.name !== n) : [...cs, { name: n, year: THIS_YEAR }],
+              )
+            }
+          />
           <div className="row">
             <input
               className="field grow"
               aria-label="병 이름"
-              placeholder="병 이름 직접 쓰기"
+              placeholder="목록에 없으면 직접 쓰기"
               maxLength={40}
               value={condDraft}
               onChange={(e) => setCondDraft(e.target.value)}

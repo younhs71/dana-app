@@ -8,6 +8,7 @@ import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
 import { Chips, Screen, Sheet } from '../ui/kit'
+import { telHref } from '../data/tel'
 import { SickCard, SickCardEdit } from './SickCard'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
@@ -173,6 +174,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
   const sec = start ? Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000)) : 0
   const mm = String(Math.floor(sec / 60)).padStart(2, '0')
   const ss = String(sec % 60).padStart(2, '0')
+  const famTel = telHref(app.persons.find((p) => p.id === rec?.person_id)?.guardian_phone)
   // 시간을 재는 중엔 폰 뒤로 버튼으로 화면을 떠나지 않는다(앱만 뒤로 가고 시간은 계속 잼). 끝은 '끝났어요'로
   useBack(() => false)
   async function end() {
@@ -198,6 +200,14 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
       <a className="btn" href="tel:119" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
         119
       </a>
+      {famTel ? (
+        <a className="btn" href={famTel} style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+          가족에게 전화
+        </a>
+      ) : (
+        <p className="sub">내 정보에 가족 번호를 적어 두면 여기서 바로 걸 수 있어요</p>
+      )}
+      <p className="notice">숨쉬기 힘들거나 의식이 흐리면 바로 119에 전화하세요</p>
       <button className="btn primary" onClick={end}>
         끝났어요
       </button>

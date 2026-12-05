@@ -1,4 +1,4 @@
-"""갭 분석 결정(12/5 23:31): 성별(person.sex) · 전화번호(person.phone · hospital_phone, E 열) ·
+"""갭 분석 결정(12/5 23:31): 성별(person.sex) · 전화번호(person.phone · guardian_phone · hospital_phone, E 열) ·
 주말 시각(life_time.weekend_at) · 대화방 읽음(room_read, C7 안 읽은 수).
 
 Revision ID: 0010
@@ -21,6 +21,7 @@ def upgrade() -> None:
     with op.batch_alter_table("person") as b:
         b.add_column(sa.Column("sex", sa.Text(), nullable=True))
         b.add_column(sa.Column("phone", sa.LargeBinary(), nullable=True))
+        b.add_column(sa.Column("guardian_phone", sa.LargeBinary(), nullable=True))
         b.add_column(sa.Column("hospital_phone", sa.LargeBinary(), nullable=True))
         b.create_check_constraint("ck_person_sex", "sex IN ('female', 'male', 'none')")
     with op.batch_alter_table("life_time") as b:
@@ -56,5 +57,6 @@ def downgrade() -> None:
     with op.batch_alter_table("person") as b:
         b.drop_constraint("ck_person_sex", type_="check")
         b.drop_column("hospital_phone")
+        b.drop_column("guardian_phone")
         b.drop_column("phone")
         b.drop_column("sex")

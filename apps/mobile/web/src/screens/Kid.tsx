@@ -6,6 +6,7 @@ import { hhmm, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
+import { markRead } from '../data/reads'
 import { useBack } from '../ui/back'
 import { Choice, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
@@ -28,6 +29,10 @@ export function KidShell() {
   const places = useRows('symptom_place', { person_id: me }, 'sort_order').filter(shown)
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, family, me).catch(() => undefined)
+  }, [app.store, me, family, lastMsg])
   const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
   // 폰 뒤로 버튼: 세기 고르기 → 아픈 곳, 그 밖 → 첫 화면, 첫 화면이면 앱을 뒤로
   useBack(() => {
@@ -451,6 +456,10 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
   const isKid = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const room = useRows('chat_room', app.person ? { person_id: app.person, kind: 'family' } : null)[0]
   const msgs = [...useRows('chat_message', room ? { room_id: room.id } : null, 'created_at desc', RECENT)].reverse()
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, room, app.me).catch(() => undefined)
+  }, [app.store, app.me, room, lastMsg])
   const [text, setText] = useState('')
   async function cheer(body: string) {
     if (!room || !body.trim()) return
