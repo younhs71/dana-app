@@ -157,3 +157,12 @@ def test_chosung_and_keys():
     assert chosung("비타민 B") == "ㅂㅌㅁb"
     assert is_chosung("ㅂㅌㅁ") and not is_chosung("비타")
     assert print_key("a 12", None, "500") == "A12500"
+
+
+def test_internal_batch_endpoint(client):  # noqa: ANN001
+    from tests.conftest import SECRET
+
+    assert client.post("/internal/jobs/drugs").status_code in (401, 403)
+    r = client.post("/internal/jobs/drugs", headers={"X-Dana-Internal": SECRET})
+    assert r.status_code == 200 and r.json()["step"] == {"skipped": "no_key"}
+    assert {s["source"] for s in r.json()["status"]} == {"item", "pill", "easy"}

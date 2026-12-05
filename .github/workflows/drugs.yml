@@ -1,0 +1,29 @@
+# 약 목록(식약처 공공데이터 3종) 밤 배치: 서버의 /internal/jobs/drugs 를 부른다(팀장 12/5).
+# - 한국 시각 23시~07시, 20분마다(UTC 14~21시). 사용자 요청은 서버 DB에서만 답하고, 받기는 밤에만.
+# - 한 번 부를 때 서버가 200초 안에서 몇 쪽씩 받아 이어 간다. 한 바퀴를 다 돌면 22시간 쉰다.
+# - 인증키는 서버 설정(비밀값)에만. 여기서는 내부 비밀만 쓴다.
+name: drugs
+
+on:
+  schedule:
+    - cron: '*/20 14-21 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  batch:
+    if: vars.DANA_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: 약 목록 받기
+        env:
+          URL: ${{ vars.DANA_SERVER_URL }}
+          SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
+        run: |
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+            URL=https://dana-api.yoonmaru.com
+          fi
+          # 결과(원천마다 쪽·건수·마지막 오류)만 찍는다. 키·약 이름은 응답에 없다
+          curl -fsS -m 260 -X POST "$URL/internal/jobs/drugs" -H "X-Dana-Internal: $SECRET"

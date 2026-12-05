@@ -131,13 +131,14 @@ jobs:
         env:
           INTERNAL: ${{ secrets.DANA_INTERNAL_SECRET }}
           FCM_SA: ${{ secrets.DANA_FCM_SERVICE_ACCOUNT }}
+          DATA_KEY: ${{ secrets.DANA_DATA_GO_KR_KEY }}
         run: |
           # 비밀값(JSON)은 명령줄이 아니라 러너 임시 매개변수 파일로 넘긴다(끝나면 지움)
           PF="$RUNNER_TEMP/secret-params.json"
           trap 'rm -f "$PF"' EXIT
-          jq -n --arg i "$INTERNAL" --arg f "$FCM_SA" \
+          jq -n --arg i "$INTERNAL" --arg f "$FCM_SA" --arg d "$DATA_KEY" \
             '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#","contentVersion":"1.0.0.0",
-              "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f}}}' > "$PF"
+              "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f},"dataGoKrKey":{"value":$d}}}' > "$PF"
           deploy() { # $1 bindApi, $2 bindWeb
             az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
               -p @"$PF" \

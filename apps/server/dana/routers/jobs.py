@@ -19,13 +19,18 @@ def tick(db: Session = Depends(get_db)) -> dict:
     with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
         out["erased"] = erase.purge(db)
     db.commit()
-    # 약 목록(공공데이터) 하루 한 번 배치: 시간 예산 안에서 이어 받기. 실패해도 알림 일은 이미 끝남
-    try:
-        out["drugs"] = drugs.step(db)
-    except Exception as e:  # noqa: BLE001 — 배치 실패가 tick 전체를 깨지 않게
-        db.rollback()
-        out["drugs"] = f"error: {type(e).__name__}"
     return out
+
+
+@router.post("/internal/jobs/drugs", dependencies=[Depends(require_internal)])
+def drug_batch(db: Session = Depends(get_db)) -> dict:
+    """약 목록(공공데이터) 밤 배치(23~07시, drugs.yml이 20분마다): 시간 예산 안에서 이어 받기"""
+    try:
+        out = drugs.step(db)
+    except Exception as e:  # noqa: BLE001 — 배치 실패는 다음 호출에 이어 감
+        db.rollback()
+        out = {"error": type(e).__name__}
+    return {"step": out, "status": drugs.status(db)}
 
 
 class PushIn(BaseModel):

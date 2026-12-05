@@ -5,7 +5,7 @@
 - pill: 의약품 낱알식별(MdcinGrnIdntfcInfoService03/getMdcinGrnIdntfcInfoList03) → MD1b 모양으로 찾기
 - easy: 의약품개요정보 e약은요(DrbEasyDrugInfoService/getDrbEasyDrugList) → 약 정보 보기 · MP2 안내
 
-배치(step): tick(20분마다)마다 시간 예산 안에서 몇 쪽씩 받아 이어 간다(drug_sync.page). 한 바퀴를 다 돌면
+배치(step): 밤 23~07시 20분마다(drugs.yml → /internal/jobs/drugs) 시간 예산 안에서 몇 쪽씩 이어 받는다. 한 바퀴 끝나면
 그 바퀴에 안 보인 줄을 지우고(허가 취소·사라진 품목), 22시간 뒤 다시 돈다. 실패하면 받은 데까지 두고 다음 tick에.
 인증키는 설정(DANA_DATA_GO_KR_KEY)에만. 오류 기록·응답·로그에 주소(키 포함)를 넣지 않는다.
 찾기 요청의 검색어도 로그에 남기지 않는다.
