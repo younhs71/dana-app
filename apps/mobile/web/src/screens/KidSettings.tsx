@@ -28,6 +28,9 @@ export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row
   return { rows, texts: rows.length ? rows.map((r) => String(r.text)) : DEFAULT[kind] }
 }
 
+/** 적고 보내기 칸(기본 켜짐). 폰 DB는 0/1, 서버는 true/false */
+export const freeTextOn = (v: unknown) => v !== false && v !== 0
+
 export function usePersonSetting(person: string | null): Row | undefined {
   return useRows('person_setting', person ? { person_id: person } : null)[0]
 }
@@ -97,6 +100,12 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
           () => setPs({ child_show_settings: !ps?.child_show_settings }),
           `${name} 폰에 설정 보이기`,
           '보낼 말을 직접 고칠 수 있어요',
+        )}
+        {toggle(
+          freeTextOn(ps?.child_free_text),
+          () => setPs({ child_free_text: !freeTextOn(ps?.child_free_text) }),
+          `${name} 폰에서 직접 적어 보내기`,
+          '끄면 고른 말만 보낼 수 있어요',
         )}
       </div>
       <p className="section">문구</p>

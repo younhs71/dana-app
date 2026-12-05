@@ -26,6 +26,8 @@ def upgrade() -> None:
         b.create_check_constraint("ck_person_sex", "sex IN ('female', 'male', 'none')")
     with op.batch_alter_table("life_time") as b:
         b.add_column(sa.Column("weekend_at", sa.Time(), nullable=True))
+    with op.batch_alter_table("person_setting") as b:
+        b.add_column(sa.Column("child_free_text", sa.Boolean(), nullable=False, server_default=sa.true()))
     op.create_table(
         "room_read",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
@@ -54,6 +56,8 @@ def downgrade() -> None:
     op.drop_table("room_read")
     with op.batch_alter_table("life_time") as b:
         b.drop_column("weekend_at")
+    with op.batch_alter_table("person_setting") as b:
+        b.drop_column("child_free_text")
     with op.batch_alter_table("person") as b:
         b.drop_constraint("ck_person_sex", type_="check")
         b.drop_column("hospital_phone")

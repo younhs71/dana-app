@@ -53,6 +53,15 @@ function useNow(ms = 1000) {
   return now
 }
 
+/** S1 얼마나 오래(B4): 분. -1 = 아직 아파요(모름) */
+const LASTED = [
+  { value: 5, label: '잠깐' },
+  { value: 30, label: '30분쯤' },
+  { value: 60, label: '1시간쯤' },
+  { value: 180, label: '몇 시간' },
+  { value: -1, label: '아직 아파요' },
+]
+
 const START = [
   { value: 0, label: '지금' },
   { value: 30, label: '30분 전' },
@@ -72,6 +81,7 @@ export function SymptomRecord(props: {
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
+  const [lasted, setLasted] = useState<number | null>(null)
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
   const words = WORDS[who.scale] ?? WORDS.adult5
@@ -90,8 +100,12 @@ export function SymptomRecord(props: {
       severity_word: w.value,
       started_at: (started > now ? now : started).toISOString(),
       timer_started_at: important ? now.toISOString() : null,
-      duration_min: important ? null : ((p!.default_duration_min as number | null) ?? null),
-      duration_unknown: false,
+      duration_min: important
+        ? null
+        : lasted && lasted > 0
+          ? lasted
+          : ((p!.default_duration_min as number | null) ?? null),
+      duration_unknown: !important && lasted === -1,
       local_date: todayIso(now),
       entered_by: app.me,
       entered_via: who.via,
@@ -152,6 +166,8 @@ export function SymptomRecord(props: {
       </div>
       <p className="section">언제부터</p>
       <Chips options={START} value={ago} onChange={setAgo} />
+      <p className="section">얼마나 오래 · 안 골라도 돼요</p>
+      <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />
       <button className="btn text" onClick={props.editList}>
         아픈 곳 목록 고치기
       </button>

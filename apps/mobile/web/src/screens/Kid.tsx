@@ -14,7 +14,7 @@ import cheerPic from '../assets/yeonami/cheer.webp'
 import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
 import { slotName, useDoses } from './Dose'
-import { PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
+import { freeTextOn, PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
 
 const big = { minHeight: 88, fontSize: 26, borderRadius: 24 }
 
@@ -43,6 +43,7 @@ export function KidShell() {
   const setting = usePersonSetting(me)
   const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
   const now = new Date()
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
   const due = doses.find(
@@ -332,12 +333,7 @@ export function KidShell() {
             {String(p?.name ?? '')}가 얼마나 아파요?
           </p>
           {WORDS.child3.map((w) => (
-            <button
-              key={w.value}
-              className={w.n >= 3 ? 'btn primary' : 'btn'}
-              style={big}
-              onClick={() => pain(w.value)}
-            >
+            <button key={w.value} className={w.n >= 3 ? 'btn warn' : 'btn'} style={big} onClick={() => pain(w.value)}>
               {w.label}
             </button>
           ))}
@@ -419,12 +415,36 @@ export function KidShell() {
           </div>
         ),
       )}
-      <button className="btn primary" style={{ ...big, minHeight: 120, fontSize: 34 }} onClick={() => setStep('K5')}>
+      <button className="btn warn" style={{ ...big, minHeight: 120, fontSize: 34 }} onClick={() => setStep('K5')}>
         아파요
       </button>
-      <button className="btn" style={big} onClick={() => setStep('K4p')}>
-        ＋ 보낼 말
-      </button>
+      <div className="row">
+        <button className="btn" style={big} aria-label="보낼 말 고르기" onClick={() => setStep('K4p')}>
+          ＋
+        </button>
+        {freeTextOn(setting?.child_free_text) && (
+          <>
+            <input
+              className="field grow"
+              aria-label={`${guardian}에게 적기`}
+              placeholder={`${guardian}에게 적기`}
+              maxLength={200}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <button
+              className="btn answer"
+              disabled={!draft.trim()}
+              onClick={async () => {
+                await send('memo', draft.trim())
+                setDraft('')
+              }}
+            >
+              보내기
+            </button>
+          </>
+        )}
+      </div>
     </Screen>
   )
 }

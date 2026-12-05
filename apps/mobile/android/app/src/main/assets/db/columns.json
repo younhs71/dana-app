@@ -310,6 +310,7 @@
   "version": "integer"
  },
  "person_setting": {
+  "child_free_text": "boolean",
   "child_lock_alarm": "boolean",
   "child_show_settings": "boolean",
   "created_at": "timestamptz",

@@ -1,4 +1,4 @@
--- schema-hash: 15bfabfc4748
+-- schema-hash: b5822b4ccb5a
 -- 다나 폰 DB 스키마. apps/server/scripts/gen_phone_schema.py가 만든다. 손으로 고치지 않는다.
 -- 원본: apps/server/dana/schema_spec.py (테이블정의서 '폰_컬럼정의' 시트와 같다)
 
@@ -528,7 +528,8 @@ CREATE TABLE IF NOT EXISTS person_setting (
   recheck_interval_min INTEGER NOT NULL,
   snooze_options TEXT NOT NULL,
   child_show_settings INTEGER NOT NULL,
-  child_lock_alarm INTEGER NOT NULL
+  child_lock_alarm INTEGER NOT NULL,
+  child_free_text INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_person_setting_person ON person_setting (person_id);
 

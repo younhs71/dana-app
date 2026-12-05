@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useBack } from './back'
 import { useLook } from './look'
+import { Face } from './yeonami'
 
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
@@ -23,7 +24,7 @@ export function Screen(props: {
       : undefined,
   )
   return (
-    <div className={props.tabs ? 'screen' : 'screen no-tabs'}>
+    <div className={(props.tabs ? 'screen' : 'screen no-tabs') + (props.progress ? ' stepped' : '')}>
       {(props.title !== undefined || props.onBack) && (
         <header className="top">
           {props.onBack && (
@@ -52,7 +53,18 @@ export function Screen(props: {
           ))}
         </div>
       )}
-      <main className="body">{props.children}</main>
+      <main className="body">
+        {props.progress && props.title && (
+          // 인트로 공통 머리(B4): 여남이 엠블럼 + 단계 이름 + 몇 번째. 큰 질문(27)은 아래 Question
+          <div className="step-head" aria-hidden>
+            <Face />
+            <span>
+              {props.title} · {props.progress[0]}/{props.progress[1]}
+            </span>
+          </div>
+        )}
+        {props.children}
+      </main>
       {props.footer && <div className="next">{props.footer}</div>}
     </div>
   )

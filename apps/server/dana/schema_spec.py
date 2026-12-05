@@ -594,6 +594,16 @@ TABLES = [
             ("snooze_options", "미루기 버튼(jsonb)", "jsonb", True, "[10,20,30,60,'meal','custom']", "", "-", "C9"),
             ("child_show_settings", "아이 폰 설정 보이기", "boolean", True, "false", "", "-", "K10"),
             ("child_lock_alarm", "아이 폰 잠금 화면 알람", "boolean", True, "false", "", "-", "K2L"),
+            (
+                "child_free_text",
+                "아이 폰 K4 '적고 보내기' 칸 보이기(보호자가 F5에서 끔)",
+                "boolean",
+                True,
+                "true",
+                "",
+                "-",
+                "K4",
+            ),
         ],
     ),
     (

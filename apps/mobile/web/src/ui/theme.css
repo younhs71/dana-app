@@ -56,6 +56,7 @@
   --on-primary: var(--paper);
   --danger: #9a2f24;
   --danger-soft: rgb(154 47 36 / 7%);
+  --on-danger: #fff;
   --ok: #2f6b4f;
 
   /* 글자 크기: 더보기 › 글자 크기(이 폰) — 작게 0.9 · 보통 1 · 크게 1.15. 폰 설정의 글꼴 크기는 따르지 않는다 */
@@ -1161,6 +1162,7 @@ textarea.field {
   --on-primary: #1b1612;
   --danger: #ff9a8a;
   --danger-soft: #3b221d;
+  --on-danger: #1b1612;
   --ok: #8fd1ad;
   color-scheme: dark;
 }
@@ -1289,10 +1291,52 @@ textarea.field {
   padding: 0 7px;
   border-radius: 12px;
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
   font-size: 14px;
   font-weight: 700;
   display: inline-grid;
   place-items: center;
   margin-right: 6px;
+}
+
+/* 인트로 공통 머리(B4): 엠블럼 · 단계 이름 · 큰 질문 27 */
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  font-weight: 700;
+}
+.step-head .face {
+  width: 32px;
+  height: 32px;
+}
+.stepped .q {
+  font-size: calc(27px * var(--fs));
+  line-height: 1.25;
+}
+
+/* G4 오늘 상태 한 줄 */
+.today-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.today-line strong {
+  flex: 1;
+}
+
+/* D18 경고색: 아이 폰 '아파요' · '아주 많이' */
+.btn.warn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
+}
+.today-line .btn {
+  background: var(--bg);
+  border-color: var(--bg);
+  color: var(--text);
 }
