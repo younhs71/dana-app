@@ -64,7 +64,8 @@ async function syncStep(store: Store) {
   }
 }
 
-export const CONSENT_TEXT_VERSION = 'op5a-2026-12-05'
+/** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
+export const CONSENT_TEXT_VERSION = 'dana-0.9-2026-12-05'
 
 async function writeConsent(store: Store, personId: string, givenBy: string, kinds: string[], granted: boolean) {
   const at = new Date().toISOString()

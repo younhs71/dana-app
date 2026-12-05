@@ -54,7 +54,9 @@ class Fcm:
         return self._token[1]
 
     def send(self, device_token: str) -> bool:
-        msg = {"message": {"token": device_token, "data": {"t": "sync"}, "android": {"priority": "high"}}}
+        # 전하지 못한 알림은 1시간 뒤 버린다(동의 문구 ② 보관 기간과 같게)
+        android = {"priority": "high", "ttl": "3600s"}
+        msg = {"message": {"token": device_token, "data": {"t": "sync"}, "android": android}}
         url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
         req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST")  # noqa: S310
         req.add_header("Authorization", f"Bearer {self._access_token()}")
