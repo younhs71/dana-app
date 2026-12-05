@@ -214,9 +214,19 @@ try {
     mom = await open(MOM, 9223)
     await sleep(3000)
     await click(mom.page, '대화', true).catch(() => undefined)
-    await mom.page.getByRole('button', { name: /하늘이/ }).first().click().catch(() => undefined)
-    seen = await mom.page.getByText("'아주 많이 아파요'").first().waitFor({ timeout: 8000 }).then(() => true, () => false)
-    if (!seen) await mom.browser.close().catch(() => undefined)
+    // 소식이 하늘이 방 또는 우리 가족 방에 온다(판마다 다름): 두 방을 차례로 본다
+    for (const room of [/하늘이/, /우리 가족/]) {
+      await click(mom.page, '대화', true).catch(() => undefined)
+      await mom.page.getByRole('button', { name: room }).first().click().catch(() => undefined)
+      seen = await mom.page.getByText(/아주 많이/).first().waitFor({ timeout: 6000 }).then(() => true, () => false)
+      if (seen) break
+      await mom.page.goBack().catch(() => undefined)
+    }
+    if (!seen) {
+      const list = await mom.page.evaluate(() => document.body.innerText).catch(() => '')
+      console.log(`  · 엄마 폰 ${i + 1}번째: ${String(list).replace(/\s+/g, ' ').slice(0, 160)}`)
+      await mom.browser.close().catch(() => undefined)
+    }
   }
   await shot(mom.page, '4-mom-news')
   if (!seen) throw new Error('엄마 폰 대화방에 소식이 안 보임')

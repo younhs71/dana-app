@@ -78,6 +78,16 @@ if ($Install) {
 }
 
 if ($Run) {
+  Say '시험 서버 확인(127.0.0.1:8100)'
+  try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8100/healthz -TimeoutSec 5 | Out-Null; Write-Host '  시험 서버 OK' }
+  catch {
+    Write-Host '  에뮬레이터가 시험 서버에 닿지 못해요. 순서대로 해 주세요:' -ForegroundColor Yellow
+    Write-Host '  1) WSL에서: cd ~/dana-app && bash scripts/two_phone/desk.sh win'
+    Write-Host '  2) 그래도 안 되면 관리자 PowerShell에서(WSL 주소는 다시 켤 때마다 바뀜):'
+    Write-Host '     netsh interface portproxy delete v4tov4 listenaddress=127.0.0.1 listenport=8100'
+    Write-Host "     `$ip = (wsl -d $Distro -- hostname -I).Trim().Split(' ')[0]; netsh interface portproxy add v4tov4 listenaddress=127.0.0.1 listenport=8100 connectaddress=`$ip connectport=8100"
+    throw '시험 서버에 닿지 못함'
+  }
   Say '에뮬레이터 2대 켜기(창이 떠요)'
   $have = & $Emu -list-avds
   foreach ($p in $Phones) { if ($have -notcontains $p.Name) { throw "가상 폰 $($p.Name)이 없어요. 먼저 -Install 을 실행해 주세요." } }
