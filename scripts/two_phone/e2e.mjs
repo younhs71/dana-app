@@ -86,9 +86,9 @@ const WALK = [
   '카카오톡으로 보내기 · QR 보여 주기', '보내고 다음', '알았어요', '나중에 할게요', '알림 없이 계속',
   '약은 나중에 등록할게요', '나중에 등록할게요',
   '모두 동의해요', '동의하고 다음', '동의하고 시작하기', '아직 몰라요', '직접 적기', '약 1개 · 다음', '좋아요 · 다음',
-  '알림 켜러 가기', '시작하기', '다음', '약 등록하러 가기',
+  '알림 켜러 가기', '엄마', '시작하기', '다음', '약 등록하러 가기',
 ]
-const ONCE = new Set(['모두 동의해요', '아직 몰라요', '약 등록하러 가기', '알림 켜러 가기'])
+const ONCE = new Set(['모두 동의해요', '아직 몰라요', '약 등록하러 가기', '알림 켜러 가기', '엄마'])
 async function walkToShell(page) {
   let code = ''
   const done = new Set()
@@ -112,7 +112,9 @@ async function walkToShell(page) {
       [...document.querySelectorAll('button')]
         .filter((b) => !b.disabled && b.offsetParent !== null)
         .map((b) => (b.getAttribute('aria-label') || b.innerText || '').replace(/\s+/g, ' ').trim())))
-    const pick = WALK.find((w) => !(ONCE.has(w) && done.has(w)) && names.some((n) => n === w || n.startsWith(w)))
+    // '엄마'(부르는 말 칩)는 이름이 딱 맞을 때만
+    const hit = (w) => names.some((n) => n === w || (w !== '엄마' && n.startsWith(w)))
+    const pick = WALK.find((w) => !(ONCE.has(w) && done.has(w)) && hit(w))
     if (!pick) {
       // 저장·불러오기 중이면 버튼이 잠겨 있다. 최대 약 15초(10번) 기다린 뒤에야 모른다고 끝낸다
       if (++stuck <= 10) {
@@ -123,6 +125,11 @@ async function walkToShell(page) {
     }
     stuck = 0
     done.add(pick)
+    if (pick === '엄마') {
+      doing = "'엄마' 칩 누르기"
+      await retry(page, () => page.getByRole('button', { name: '엄마', exact: true }).first().click())
+      continue
+    }
     console.log(`  · [${names.slice(0, 6).join(' | ')}] → ${pick}`)
     await click(page, pick)
     if (pick.startsWith('카카오톡으로 보내기')) {
