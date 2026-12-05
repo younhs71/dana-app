@@ -308,7 +308,10 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
         </button>
       }
     >
-      <p className="sub">1분이면 끝나요 · 기록이 없는 것만 골라요</p>
+      <div className="row">
+        <MoodPic mood="sleep" small />
+        <span className="why grow">1분이면 끝나요. 기록이 없는 것만 골라요.</span>
+      </div>
       <strong>오늘 약</strong>
       {open.length === 0 && <p className="sub">오늘 약은 모두 적혀 있어요</p>}
       {open.map((d) => (

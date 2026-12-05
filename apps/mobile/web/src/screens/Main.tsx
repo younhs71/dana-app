@@ -230,6 +230,25 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
   )
 }
 
+function MoreIcon(props: { d: string }) {
+  return (
+    <span className="family-face" aria-hidden>
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={props.d} />
+      </svg>
+    </span>
+  )
+}
+
 function QuickIcon(props: { d: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
@@ -408,54 +427,99 @@ export function More(props: {
   const [status, setStatus] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
   return (
     <Screen title="더보기" tabs>
-      <button className="choice" onClick={async () => setStatus(await app.store.alarmStatus())}>
-        알림
-        <small>소리 · 정확한 알람 · 배터리 제한 풀기</small>
-      </button>
-      {status && (
-        <div className="card">
-          <div className="row">
-            <span className="grow">알림</span>
-            {status.notifications ? (
-              '켜짐'
-            ) : (
-              <button className="btn small" onClick={() => app.store.requestPermission('notifications')}>
-                켜러 가기
-              </button>
-            )}
+      <p className="section">기록과 진료</p>
+      <div className="group">
+        <button className="list-row" onClick={props.visit}>
+          <MoreIcon d="M5 5h14v14H5zM9 9h6M9 13h6M9 17h3" />
+          <span className="grow">
+            <strong>진료</strong>
+            <small>다음 진료 · 보여 줄 한 장 · 지난 한 장</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+        <button className="list-row" onClick={props.records}>
+          <MoreIcon d="M5 5h14v14H5zM5 9h14M9 3v4M15 3v4" />
+          <span className="grow">
+            <strong>지난 기록</strong>
+            <small>하루 · 아픈 곳 · 약</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+        <button className="list-row" onClick={props.places}>
+          <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+          <span className="grow">
+            <strong>아픈 곳 목록</strong>
+            <small>중요 증상 · 보이기</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+      </div>
+      <p className="section">가족과 생활</p>
+      <div className="group">
+        <button className="list-row" onClick={props.invite}>
+          <MoreIcon d="M8 8m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 19c0-3 2.2-5 5-5s5 2 5 5M16.5 9.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
+          <span className="grow">
+            <strong>가족</strong>
+            <small>초대 · 아이 폰 잇기</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+        <button className="list-row" onClick={props.lifeTime}>
+          <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2" />
+          <span className="grow">
+            <strong>생활 시간</strong>
+            <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+      </div>
+      <p className="section">설정</p>
+      <div className="group">
+        <button className="list-row" onClick={async () => setStatus(await app.store.alarmStatus())}>
+          <MoreIcon d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
+          <span className="grow">
+            <strong>알림</strong>
+            <small>소리 · 정확한 알람 · 배터리 제한 풀기</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+        {status && (
+          <div className="status">
+            <div className="row">
+              <span className="grow">알림</span>
+              {status.notifications ? (
+                <span className="pill on">켜짐</span>
+              ) : (
+                <button className="btn small answer" onClick={() => app.store.requestPermission('notifications')}>
+                  켜기
+                </button>
+              )}
+            </div>
+            <div className="row">
+              <span className="grow">정확한 시간에 울리기</span>
+              {status.exactAlarm ? (
+                <span className="pill on">켜짐</span>
+              ) : (
+                <button className="btn small answer" onClick={() => app.store.requestPermission('exactAlarm')}>
+                  켜기
+                </button>
+              )}
+            </div>
           </div>
-          <div className="row">
-            <span className="grow">정확한 시간에 울리기</span>
-            {status.exactAlarm ? (
-              '켜짐'
-            ) : (
-              <button className="btn small" onClick={() => app.store.requestPermission('exactAlarm')}>
-                켜러 가기
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-      <button className="choice" onClick={props.visit}>
-        진료
-        <small>다음 진료 · 보여 줄 한 장 · 지난 한 장</small>
-      </button>
-      <button className="choice" onClick={props.lifeTime}>
-        생활 시간
-        <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>
-      </button>
-      <button className="choice" onClick={props.records}>
-        지난 기록
-        <small>하루 · 아픈 곳 · 약</small>
-      </button>
-      <button className="choice" onClick={props.invite}>
-        가족
-        <small>초대 · 아이 폰 잇기</small>
-      </button>
-      <button className="choice" onClick={props.places}>
-        아픈 곳 목록
-        <small>중요 증상 · 보이기</small>
-      </button>
+        )}
+      </div>
       <Tabs on="X1" go={props.tab} />
     </Screen>
   )
