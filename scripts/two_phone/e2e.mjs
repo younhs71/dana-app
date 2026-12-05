@@ -14,6 +14,8 @@ async function attach(ph) {
   const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
   ph.page = await wv.page()
   await ph.page.waitForLoadState('domcontentloaded')
+  // 첫 실행·메모리 부족이면 화면이 늦게 그려진다: 버튼이 하나라도 보일 때까지(최대 90초)
+  await ph.page.getByRole('button').first().waitFor({ timeout: 90000 }).catch(() => undefined)
   await sleep(1500)
   ph.page.setDefaultTimeout(20000)
 }
