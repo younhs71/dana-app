@@ -79,9 +79,10 @@ def main() -> None:
                 items, total = items_of(fetch(path, page, k))
             except RuntimeError as e:
                 errors[str(e)] += 1
-                if sum(errors.values()) >= 5:
+                # 연결 끊김은 잠깐 쉬고 같은 쪽을 다시(서버 배치와 같은 방식). 원천 오류 코드나 너무 잦으면 멈춤
+                if str(e).startswith("원천 오류") or sum(errors.values()) >= 30:
                     break
-                time.sleep(5)
+                time.sleep(min(30, 3 * errors[str(e)]))
                 continue
             for it in items:
                 rows += 1
