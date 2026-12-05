@@ -308,7 +308,14 @@ jobs:
           APK="$RUNNER_TEMP/Dana_v${VER}_$(TZ=Asia/Seoul date +%Y%m%d)_${GITHUB_SHA::7}.apk"
           cp apps/mobile/android/app/build/outputs/apk/debug/*.apk "$APK"
           git cat-file -e "$BEFORE_SHA" 2>/dev/null || BEFORE_SHA=""
-          DRIVE_LINK=$(python3 scripts/upload_release_drive.py "$APK" || true)
+          # 앱 내용 열쇠: 안드로이드 코드 · 브리지 · 서버 주소 · 푸시 설정. 같으면 올리지도 메일하지도 않는다
+          # (화면만 바뀐 병합은 OTA로 가므로 새 APK가 필요 없다. 수동 실행은 늘 보낸다)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then export RELEASE_KEY=""; else
+            export RELEASE_KEY=$( { git ls-tree -r HEAD apps/mobile/android apps/mobile/web/src/bridge
+              echo "$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"; } | sha256sum | cut -c1-32)
+          fi
+          rc=0; DRIVE_LINK=$(python3 scripts/upload_release_drive.py "$APK") || rc=$?
+          if [ "$rc" = 3 ]; then echo "같은 앱 — 배포 메일 건너뜀"; exit 0; fi
           DRIVE_LINK="$DRIVE_LINK" BEFORE_SHA="$BEFORE_SHA" python3 scripts/send_release_mail.py "$APK" "$VER" "$DAY" "${GITHUB_SHA::7}" "$GITHUB_RUN_NUMBER"
 
   infra:
