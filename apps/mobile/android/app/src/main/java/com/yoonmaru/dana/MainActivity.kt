@@ -32,7 +32,7 @@ class MainActivity : BridgeActivity() {
                     }
                     web.evaluateJavascript(BACK_JS) { handled -> if (handled != "true") moveTaskToBack(true) }
                 }
-            },
+            }
         )
         // 받을 화면 묶음이 있는지 뒤에서 확인(화면 표시를 기다리게 하지 않음). 적용은 다음 실행 때
         val app = applicationContext
