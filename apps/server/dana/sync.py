@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import alerts, rows
+from . import alerts, guardian, rows
 from . import schema_spec as spec
 from .access import CHILD_IF_SHOWN, Actor
 from .schema import INFO, SYNC_COUNTER, SYNC_TABLES, TABLES
@@ -260,6 +260,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         after_write(db, actor, table, v, pid or "")
         if table == "symptom_record":
             actor.notify |= alerts.risk(db, pid or "", v, actor.device_id)
+        if table == "dose_occurrence":
+            actor.notify |= guardian.taken_news(db, pid or "", v, actor.device_id)
         return {"status": "ok", "version": 1}
 
     base = change.get("base_version")
@@ -300,7 +302,10 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         elif "amount" in changes and changes["amount"] != current.amount:
             med_change(db, actor, pid or "", "dose", row_id, str(current.bundle_id))
     if op != "delete":
-        after_write(db, actor, table, {**dict(current._mapping), **changes, "id": row_id}, pid or "")
+        merged_row = {**dict(current._mapping), **changes, "id": row_id}
+        after_write(db, actor, table, merged_row, pid or "")
+        if table == "dose_occurrence" and current.status != "taken":
+            actor.notify |= guardian.taken_news(db, pid or "", merged_row, actor.device_id)
     return {"status": "ok", "version": current.version + 1}
 
 

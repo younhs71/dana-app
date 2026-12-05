@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import erase, errors, people, rows
+from .. import alerts, erase, errors, guardian, people, rows
 from ..access import Actor, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device
@@ -142,3 +142,13 @@ def erase_person(
     after = erase.erase(db, actor, str(person_id))
     db.commit()
     return {"erase_after": rows.to_json("timestamptz", after)}
+
+
+@router.post("/people/{person_id}/call")
+def call_family(person_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """S11 보호자 부르기: 같이 보는 가족 폰에 '찾아요'(아픈 곳 이름 없음). 본인 폰만."""
+    if actor.allowed.get(str(person_id)) != "self":
+        raise errors.fail(errors.FORBIDDEN)
+    fam = guardian.call_family(db, str(person_id), actor.device_id, rows.now())
+    db.commit()
+    return {"sent": alerts.ping(db, fam), "family": len(fam)}

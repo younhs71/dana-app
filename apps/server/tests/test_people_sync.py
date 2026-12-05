@@ -441,7 +441,7 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
         planned = datetime.combine(date.today(), datetime.min.time().replace(hour=8), ZoneInfo("Asia/Seoul"))
         assert alerts.tick(s, planned + timedelta(minutes=20))["no_record"] == 0  # 아직 30분 전
         out = alerts.tick(s, planned + timedelta(minutes=31))
-        assert out == {"no_record": 1, "pushed": 1}
+        assert out["no_record"] == 1 and out["pushed"] == 1
         assert alerts.tick(s, planned + timedelta(minutes=40))["no_record"] == 0  # 한 번만
     finally:
         s.close()

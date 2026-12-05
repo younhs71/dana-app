@@ -188,9 +188,14 @@ def tick(db: Session, now: datetime | None = None) -> dict:
         dev = system_device(db)
         backfill(db, dev)
         notify = no_record(db, now, dev)
-        pushed = ping(db, notify)
+        from . import guardian  # guardian이 alerts를 쓴다(순환 피하기)
+
+        sc03 = guardian.two_days_missing(db, now, dev)
+        summary = guardian.daily_summary(db, now, dev)
+        sc13 = guardian.invite_unopened(db, now, dev)
+        pushed = ping(db, notify | summary)
     db.commit()
-    return {"no_record": len(notify), "pushed": pushed}
+    return {"no_record": len(notify), "sc03": sc03, "summary": len(summary), "sc13": sc13, "pushed": pushed}
 
 
 def system_device(db: Session) -> str:
