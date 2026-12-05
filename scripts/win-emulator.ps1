@@ -17,6 +17,11 @@ $Pkg = 'com.yoonmaru.dana'
 $Phones = @(@{ Name = 'dana_kid_w'; Port = 5570; Who = '하늘이 폰' }, @{ Name = 'dana_mom_w'; Port = 5572; Who = '엄마 폰' })
 $Adb = Join-Path $Sdk 'platform-tools\adb.exe'
 $Emu = Join-Path $Sdk 'emulator\emulator.exe'
+# 가상 폰 폴더를 한 곳으로 고정(HOME 환경 변수가 따로 잡힌 PC에서 avdmanager와 emulator가 서로 다른 곳을 보는 문제)
+$env:ANDROID_AVD_HOME = Join-Path $env:USERPROFILE '.android\avd'
+$env:ANDROID_SDK_ROOT = $Sdk
+$env:ANDROID_HOME = $Sdk
+New-Item -ItemType Directory -Force -Path $env:ANDROID_AVD_HOME | Out-Null
 function Say($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
 
 function Find-Java {
@@ -57,7 +62,11 @@ if ($Install) {
 
   Say '4/5 가상 폰 2대'
   $avd = Join-Path $Sdk 'cmdline-tools\latest\bin\avdmanager.bat'
-  foreach ($p in $Phones) { 'no' | & $avd create avd -f -n $p.Name -k $Img -d pixel | Out-Null; Write-Host "  $($p.Name) ($($p.Who))" }
+  foreach ($p in $Phones) {
+    'no' | & $avd create avd -f -n $p.Name -k $Img -d pixel | Select-Object -Last 1
+    Write-Host "  $($p.Name) ($($p.Who))"
+  }
+  Write-Host '만든 가상 폰:'; & $Emu -list-avds
 
   Say '5/5 가속(하이퍼바이저) 확인'
   & $Emu -accel-check
@@ -67,8 +76,14 @@ if ($Install) {
 
 if ($Run) {
   Say '에뮬레이터 2대 켜기(창이 떠요)'
+  $have = & $Emu -list-avds
+  foreach ($p in $Phones) { if ($have -notcontains $p.Name) { throw "가상 폰 $($p.Name)이 없어요. 먼저 -Install 을 실행해 주세요." } }
   foreach ($p in $Phones) {
-    Start-Process -FilePath $Emu -ArgumentList @('-avd', $p.Name, '-port', $p.Port, '-gpu', 'host', '-no-snapshot-save', '-no-boot-anim', '-timezone', 'Asia/Seoul', '-memory', '2048')
+    $log = Join-Path $env:TEMP "dana-emu-$($p.Name).log"
+    $proc = Start-Process -FilePath $Emu -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
+      -ArgumentList @('-avd', $p.Name, '-port', $p.Port, '-gpu', 'host', '-no-snapshot-save', '-no-boot-anim', '-timezone', 'Asia/Seoul', '-memory', '2048')
+    Start-Sleep 8
+    if ($proc.HasExited) { Get-Content $log, "$log.err" -ErrorAction SilentlyContinue | Select-Object -Last 15; throw "$($p.Who) 에뮬레이터가 바로 꺼졌어요(위 글을 클로이에게 보내 주세요)" }
   }
   foreach ($p in $Phones) {
     $s = "emulator-$($p.Port)"
