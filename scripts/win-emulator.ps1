@@ -110,7 +110,8 @@ if ($Run) {
 }
 
 if ($Stop) {
-  foreach ($p in $Phones) { & $Adb -s "emulator-$($p.Port)" emu kill 2>$null }
+  $ErrorActionPreference = 'Continue'   # 이미 꺼진 폰이 있어도 나머지를 끈다
+  foreach ($p in $Phones) { try { & $Adb -s "emulator-$($p.Port)" emu kill 2>&1 | Out-Null } catch { } }
   Write-Host '에뮬레이터를 껐어요. WSL 시험 서버는: bash scripts/two_phone/desk.sh stop'
 }
 
