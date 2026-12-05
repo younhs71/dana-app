@@ -44,3 +44,43 @@ describe('처음 등록 다시 누르기', () => {
     ).rejects.toBeInstanceOf(StepError)
   })
 })
+
+describe('가족 권한·지우기(1.5)', () => {
+  it('서버 경로를 부르고 동기화한다. 실패 코드는 화면 문구로 바꾼다', async () => {
+    const calls: string[] = []
+    let synced = 0
+    const call = (async (req: { method: string; path: string; body?: unknown }) => {
+      calls.push(`${req.method} ${req.path} ${JSON.stringify(req.body ?? null)}`)
+      if (req.path.endsWith('/erase')) return { status: 200, data: { erase_after: '2027-01-04T00:00:00Z' } }
+      if (req.method === 'DELETE') return { status: 409, data: { code: 'FAM0007' } }
+      return { status: 204, data: null }
+    }) as never
+    const p = serverPeople(
+      call,
+      store(async () => {
+        synced += 1
+      }),
+    )
+    await p.setPermission('kid', 'dad', 'manage')
+    expect(await p.erase('kid')).toBe('2027-01-04T00:00:00Z')
+    await expect(p.removeGuardian('kid', 'mom')).rejects.toThrow('같이 기록하는 가족이 한 명은')
+    expect(calls).toEqual([
+      'PUT /v1/people/kid/guardians/dad {"permission":"manage"}',
+      'POST /v1/people/kid/erase {"confirm":true}',
+      'DELETE /v1/people/kid/guardians/mom null',
+    ])
+    expect(synced).toBe(2)
+  })
+
+  it('서버에 닿지 않으면 NeedNetwork', async () => {
+    const none = (async () => {
+      throw new Error('offline')
+    }) as never
+    await expect(
+      serverPeople(
+        none,
+        store(async () => {}),
+      ).erase('kid'),
+    ).rejects.toBeInstanceOf(NeedNetwork)
+  })
+})

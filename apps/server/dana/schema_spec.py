@@ -53,6 +53,16 @@ TABLES = [
             ("motion", "움직임 normal/less", "text", True, "'normal'", "CHECK", "-", "B5 2.5"),
             ("time_zone", "IANA 시간대", "text", True, "'Asia/Seoul'", "", "-", "메모 4장"),
             ("created_by", "만든 사람", "uuid", True, "", "FK person.id", "T", "GM4"),
+            (
+                "conditions",
+                "병 이름·진단 해 JSON [{name, year}] (암호화, 12/5 팀장)",
+                "bytea",
+                False,
+                "null",
+                "",
+                "E",
+                "OP7·OP8",
+            ),
         ],
     ),
     (

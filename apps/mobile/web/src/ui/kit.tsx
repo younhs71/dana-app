@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useBack } from './back'
+import { useLook } from './look'
 
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
@@ -181,7 +182,7 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
   )
 }
 
-export type Tab = 'C7' | 'H1' | 'M6' | 'X1'
+export type Tab = 'C7' | 'H1' | 'M6' | 'X2' | 'X1'
 
 /** B2 아이콘(24 격자, 선 1.75, 단색): 대화·홈·내 약·더보기 */
 const ICON: Record<Tab, ReactNode> = {
@@ -193,6 +194,7 @@ const ICON: Record<Tab, ReactNode> = {
       <path d="M9.6 9.1l4.8 6.8" />
     </>
   ),
+  X2: <path d="M7 4h10v16H7zM10 8h4M10 12h4M10 16h2" />,
   X1: (
     <>
       <circle cx="6" cy="12" r="1.4" />
@@ -203,10 +205,13 @@ const ICON: Record<Tab, ReactNode> = {
 }
 
 export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
+  // 설정 › 화면에서 5칸을 켜면 진료가 더보기에서 나와 탭이 된다(A1 1장)
+  const five = useLook().tabs5
   const items: [Tab, string][] = [
     ['C7', '대화'],
     ['H1', '홈'],
     ['M6', '내 약'],
+    ...(five ? ([['X2', '진료']] as [Tab, string][]) : []),
     ['X1', '더보기'],
   ]
   return (

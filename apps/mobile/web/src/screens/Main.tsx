@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
-import { hhmm, monthDay } from '../app/time'
+import { addDays, hhmm, localToDate, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { runScenarios } from '../data/scenarioRun'
-import { todayIso } from '../data/store'
-import { Badge, Chips, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
-import { getTextSize, setTextSize, type TextSize } from '../ui/textSize'
+import { newId, todayIso } from '../data/store'
+import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
+import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
-import { countDone, DoseCard, nextDose, slotName, useDoses } from './Dose'
+import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
 /** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
 function PersonChips() {
@@ -40,8 +40,38 @@ export function ChatList(props: {
 }) {
   const app = useApp()
   const doses = useDoses()
+  const [edit, setEdit] = useState(false)
+  const [rooms, setRooms] = useState<RoomPrefs>(readRoomPrefs)
+  const save = (next: RoomPrefs) => {
+    setRooms(next)
+    writeRoomPrefs(next)
+  }
+  const ids = [...app.persons.map((p) => String(p.id)), FAMILY]
+  const ordered = [...ids].sort((a, b) => rank(rooms, a, ids) - rank(rooms, b, ids))
+  const visible = ordered.filter((id) => edit || !rooms.hidden.includes(id))
+  const move = (id: string, by: number) => {
+    const order = [...ordered]
+    const i = order.indexOf(id)
+    const j = i + by
+    if (j < 0 || j >= order.length) return
+    ;[order[i], order[j]] = [order[j], order[i]]
+    save({ ...rooms, order })
+  }
+  const hide = (id: string) =>
+    save({
+      ...rooms,
+      hidden: rooms.hidden.includes(id) ? rooms.hidden.filter((x) => x !== id) : [...rooms.hidden, id],
+    })
   return (
-    <Screen title="대화" tabs>
+    <Screen
+      title="대화"
+      tabs
+      right={
+        <button className="btn text" onClick={() => setEdit((v) => !v)}>
+          {edit ? '다 됐어요' : '편집'}
+        </button>
+      }
+    >
       {props.firstTime && (
         <div className="card soft">
           <strong>다나는 아래 네 칸에서 찾아요</strong>
@@ -64,47 +94,101 @@ export function ChatList(props: {
           </button>
         </div>
       )}
-      {app.persons.map((p) => (
-        <button
-          key={p.id}
-          className="list-row"
-          onClick={() => {
-            app.setPerson(p.id)
-            props.open(p.id)
-          }}
-        >
-          <Face large />
-          <span className="grow">
-            <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
-            <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
-      ))}
-      <button className="list-row" onClick={props.family}>
-        <span className="family-face" aria-hidden>
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-            <circle cx="8" cy="8" r="3" />
-            <circle cx="16.5" cy="9.5" r="2.5" />
-            <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
-          </svg>
-        </span>
-        <span className="grow">
-          <strong>우리 가족</strong>
-          <small>가족 소식과 응원이 이 방에 모여요</small>
-        </span>
-        <span className="chev" aria-hidden>
-          ›
-        </span>
-      </button>
+      {visible.map((id) => {
+        const p = app.persons.find((x) => x.id === id)
+        const row =
+          id === FAMILY ? (
+            <button className="list-row grow" onClick={props.family} disabled={edit}>
+              <span className="family-face" aria-hidden>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                  <circle cx="8" cy="8" r="3" />
+                  <circle cx="16.5" cy="9.5" r="2.5" />
+                  <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
+                </svg>
+              </span>
+              <span className="grow">
+                <strong>우리 가족</strong>
+                <small>가족 소식과 응원이 이 방에 모여요</small>
+              </span>
+              <span className="chev" aria-hidden>
+                ›
+              </span>
+            </button>
+          ) : p ? (
+            <button
+              className="list-row grow"
+              disabled={edit}
+              onClick={() => {
+                app.setPerson(String(p.id))
+                props.open(String(p.id))
+              }}
+            >
+              <Face large />
+              <span className="grow">
+                <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
+                <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
+              </span>
+              <span className="chev" aria-hidden>
+                ›
+              </span>
+            </button>
+          ) : null
+        if (!row) return null
+        if (!edit) return <div key={id}>{row}</div>
+        const hidden = rooms.hidden.includes(id)
+        return (
+          <div key={id} className="row" style={{ opacity: hidden ? 0.5 : 1 }}>
+            {row}
+            <button className="btn small" aria-label="위로" onClick={() => move(id, -1)}>
+              ↑
+            </button>
+            <button className="btn small" aria-label="아래로" onClick={() => move(id, 1)}>
+              ↓
+            </button>
+            <button className="btn text" onClick={() => hide(id)}>
+              {hidden ? '보이기' : '숨기기'}
+            </button>
+          </div>
+        )
+      })}
+      {edit && <p className="sub">순서와 숨기기는 이 폰에만 적용돼요. 숨긴 방에도 알림은 와요</p>}
       <Tabs on="C7" go={props.tab} />
     </Screen>
   )
 }
 
-export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn'
+const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
+
+type Pending = { at: number; dose?: Dose; msg?: Row }
+
+const FAMILY = 'family'
+const ROOM_KEY = 'dana.rooms'
+type RoomPrefs = { order: string[]; hidden: string[] }
+
+/** C7 편집: 방 순서·숨기기(이 폰의 보기 설정이라 폰에만 둔다) */
+function readRoomPrefs(): RoomPrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(ROOM_KEY) ?? '') as RoomPrefs
+    return { order: v.order ?? [], hidden: v.hidden ?? [] }
+  } catch {
+    return { order: [], hidden: [] }
+  }
+}
+
+function writeRoomPrefs(v: RoomPrefs) {
+  try {
+    localStorage.setItem(ROOM_KEY, JSON.stringify(v))
+  } catch {
+    // 저장이 안 되는 환경이면 이번 화면에서만
+  }
+}
+
+function rank(p: RoomPrefs, id: string, base: string[]): number {
+  const i = p.order.indexOf(id)
+  return i >= 0 ? i : p.order.length + base.indexOf(id)
+}
+
+export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn' | 'invite' | 'info'
 
 /** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
 const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
@@ -115,6 +199,8 @@ const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
   SC09: { '한 장 보기': 'records' },
   SC14: { 볼게요: 'visit' },
   SC15: { '새 약 넣기': 'add' },
+  SC06: { '지난 기록': 'records' },
+  SC13: { '다시 보내기': 'invite', '코드 보기': 'invite' },
 }
 
 /** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 여남이가 먼저 거는 말(시나리오). 약이 없으면 C11 안내 */
@@ -139,6 +225,11 @@ export function ChatRoom(props: {
   }, [app.person])
   async function answer(m: (typeof msgs)[number], button: string) {
     await app.store.write('chat_message', { id: m.id, state: 'answered' })
+    if (m.scenario_code)
+      app.people.metric('scenario_answered', {
+        code: String(m.scenario_code),
+        answer: String(Math.max(0, buttonsOf(m).indexOf(button))),
+      })
     if (m.scenario_code === 'SC02' && String(m.subject_key).startsWith('prn:') && button !== '더 아파요')
       await app.store.write('prn_dose', { id: String(m.subject_key).slice(4), recheck_answer: button })
     app.bump()
@@ -148,25 +239,108 @@ export function ChatRoom(props: {
     const to = SCENARIO_NEXT[String(m.scenario_code)]?.[button]
     if (to) props.go(to)
   }
+  const buttonsOf = (m: (typeof msgs)[number]): string[] => {
+    const raw = scenarioDefs.find((d) => d.code === m.scenario_code)?.buttons
+    const b = (typeof raw === 'string' ? (JSON.parse(raw) as string[]) : (raw as string[] | undefined)) ?? []
+    return b.length ? b : ['알았어요']
+  }
   const allDone = doses.length > 0 && doses.every((d) => d.status === 'taken' || d.status === 'not_taken')
+  // C4 답 안 한 물음: 시각이 지난 기록 없는 약 + 열린 여남이 물음. 최근 것부터
+  const now = Date.now()
+  const pending: Pending[] = [
+    ...doses
+      .filter((d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() <= now)
+      .map((d) => ({ at: localToDate(d.movedAt ?? d.plannedAt).getTime(), dose: d })),
+    ...msgs
+      .filter(
+        (m) =>
+          m.state === 'open' && m.scenario_code !== 'SC12' && !(self && GUARDIAN_CARDS.has(String(m.scenario_code))),
+      )
+      .map((m) => ({ at: Date.parse(String(m.created_at ?? '')) || 0, msg: m })),
+  ].sort((a, b) => b.at - a.at)
+  const self = app.person === app.me
+  const family = useRows('care_link', where).filter((l) => l.guardian_id !== app.person)
+  const [plus, setPlus] = useState(false)
+  // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
+  const [alarmOff, setAlarmOff] = useState(false)
+  useEffect(() => {
+    app.store
+      .alarmStatus()
+      .then((st) => setAlarmOff(!st.notifications || !st.exactAlarm))
+      .catch(() => undefined)
+  }, [app.store, app.tick])
+  const subject = app.persons.find((p) => p.id === app.person)
+  const todo: [string, ScenarioGo][] = [
+    ...(alarmOff
+      ? ([['알림 켜기 · 꺼져 있으면 약 시간을 알려 드릴 수 없어요', 'alarm']] as [string, ScenarioGo][])
+      : []),
+    ...(family.length === 0
+      ? ([['같이 볼 가족 부르기 · 기록이 없을 때 가족이 알 수 있어요', 'invite']] as [string, ScenarioGo][])
+      : []),
+    ...(subject && !subject.conditions
+      ? ([['병 이름 적기 · 진료 한 장에 함께 적혀요', 'info']] as [string, ScenarioGo][])
+      : []),
+  ]
+  const [called, setCalled] = useState('')
+  async function callFamily() {
+    try {
+      const n = await app.people.callFamily(app.person!)
+      setCalled(n ? '가족 폰에 알렸어요' : '같이 보는 가족이 없어요')
+    } catch {
+      setCalled('부르지 못했어요. 바로 전화해 주세요')
+    }
+  }
+  const [catchUp, setCatchUp] = useState(false)
+  const [memo, setMemo] = useState<string | null>(null)
+  const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
+  async function saveMemo() {
+    if (!memo?.trim() || !room || !app.person) return
+    await app.store.write('chat_message', {
+      id: newId(),
+      person_id: app.person,
+      room_id: room.id,
+      sender_kind: app.person === app.me ? 'person' : 'guardian',
+      sender_id: app.me,
+      kind: 'memo',
+      body: memo.trim(),
+      quiet: true,
+      created_at: new Date().toISOString(),
+    })
+    setMemo(null)
+    app.bump()
+  }
   return (
     <Screen title={title} lead={<Face />} onBack={props.onBack}>
       <div className="room-band" role="status">
         <span>오늘 약 {countDone(doses)}</span>
         <span>{next ? `다음 · ${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''}</span>
+        {pending.length > 0 && (
+          <button className="pill on" onClick={() => setCatchUp(true)}>
+            답 안 한 물음 {pending.length}
+          </button>
+        )}
       </div>
       <div className="line">오늘 {monthDay(todayIso())}</div>
-      {meds.length === 0 && (
-        <Say>
-          <strong>먹는 약을 적어 주세요</strong>
-          <span className="sub">약이 있어야 먹을 시간에 알려 드릴 수 있어요</span>
-          <button className="btn answer" onClick={props.addMed}>
-            먹는 약 적기
-          </button>
+      {(meds.length === 0 || todo.length > 0) && (
+        <Say label="남은 준비">
+          <strong>{todo.length + (meds.length === 0 ? 1 : 0)}가지를 해 두면 알림과 기록이 제대로 이어져요</strong>
+          {meds.length === 0 && (
+            <button className="btn answer" onClick={props.addMed}>
+              먹는 약 적기 · 아직 약이 없어서 알림이 오지 않아요
+            </button>
+          )}
+          {todo.map(([label, to]) => (
+            <button key={to} className="btn" onClick={() => props.go(to)}>
+              {label}
+            </button>
+          ))}
+          <span className="sub">다 하면 이 안내는 사라져요 · 더보기에서도 할 수 있어요</span>
         </Say>
       )}
       {msgs
         .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
+        // 보호자에게 가는 카드(SC03 이틀째 기록 없음 · SC06 하루 요약)는 본인 방에 보이지 않는다
+        .filter((m) => !(self && GUARDIAN_CARDS.has(String(m.scenario_code))))
         .map((m) => {
           const def = scenarioDefs.find((d) => d.code === m.scenario_code)
           const raw = def?.buttons
@@ -190,6 +364,13 @@ export function ChatRoom(props: {
                   나중에
                 </button>
               </Say>
+            )
+          if (m.kind === 'memo')
+            return (
+              <div key={m.id} className="bubble me">
+                <span className="sub">메모 · {hhmm(String(m.created_at ?? ''))}</span>
+                <div>{String(m.body)}</div>
+              </div>
             )
           if (m.kind === 'recorded_line')
             return (
@@ -237,7 +418,71 @@ export function ChatRoom(props: {
         <button className="btn" onClick={() => props.go('night')}>
           오늘 정리
         </button>
+        <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
+          ＋
+        </button>
       </div>
+      {plus && (
+        <Sheet title="더 하기" onClose={() => setPlus(false)}>
+          <button
+            className="btn answer"
+            onClick={() => {
+              setPlus(false)
+              setMemo('')
+            }}
+          >
+            메모 쓰기
+          </button>
+          {self && family.length > 0 && (
+            <>
+              <button className="btn" onClick={callFamily}>
+                가족 부르기
+              </button>
+              <p className="sub">가족 폰에 '찾아요' 알림이 가요. 아픈 곳 이름은 넣지 않아요</p>
+            </>
+          )}
+          {called && <p className="notice">{called}</p>}
+        </Sheet>
+      )}
+      {memo !== null && (
+        <Sheet title="메모 쓰기" onClose={() => setMemo(null)}>
+          <textarea
+            className="field"
+            aria-label="메모"
+            rows={4}
+            maxLength={500}
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+          />
+          <p className="sub">여남이는 메모에 답하지 않아요. 지난 기록에서 다시 볼 수 있어요</p>
+          <button className="btn primary" disabled={!memo.trim()} onClick={saveMemo}>
+            남기기
+          </button>
+        </Sheet>
+      )}
+      {catchUp && pending.length > 0 && (
+        <Sheet title={`이어서 답하기 · ${pending.length}개 남음`} onClose={() => setCatchUp(false)}>
+          <p className="sub">최근 물음부터 하나씩 물어요. 약 물음은 오늘 밤 12시까지 답할 수 있어요</p>
+          {pending[0].dose ? (
+            <DoseCard dose={pending[0].dose} />
+          ) : (
+            <Say>
+              <span className="sub">{hhmm(String(pending[0].msg!.created_at ?? ''))} 물음</span>
+              <div>{String(pending[0].msg!.body)}</div>
+              <div className="chips">
+                {buttonsOf(pending[0].msg!).map((b) => (
+                  <button key={b} className="chip" onClick={() => answer(pending[0].msg!, b)}>
+                    {b}
+                  </button>
+                ))}
+              </div>
+            </Say>
+          )}
+          <button className="btn text" onClick={() => setCatchUp(false)}>
+            나중에
+          </button>
+        </Sheet>
+      )}
     </Screen>
   )
 }
@@ -336,9 +581,127 @@ export function Home(props: {
           </div>
         ))}
       </div>
+      <HomeMore go={props.go} visit={() => props.go('visit')} />
       <p className="sub">{app.person === app.me ? '' : `${nameOf(app.persons, app.person)}의 오늘`}</p>
       <Tabs on="H1" go={props.tab} />
     </Screen>
+  )
+}
+
+/** H1 중요 증상 줄 + H2 홈 아래: 최근 아픈 곳 · 이번 주 복용 · 약 남은 양 · 다음 진료 · 가족 응원(B5 H1·H2) */
+function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
+  const app = useApp()
+  const where = app.person ? { person_id: app.person } : null
+  const today = todayIso()
+  const recent = useRows('symptom_record', where, 'started_at desc', 30).filter((r) => !r.deleted_at)
+  const places = useRows('symptom_place', where).filter((p) => p.important)
+  const meds = useRows('medication', where).filter((m) => m.ends_on && String(m.ends_on) >= today)
+  const visits = useRows('visit', where, 'starts_at').filter(
+    (v) => !v.deleted_at && new Date(String(v.starts_at)).getTime() >= Date.now() - 3 * 3600_000,
+  )
+  const cheer = useRows('chat_message', where ? { ...where, kind: 'cheer' } : null, 'created_at desc', 1)[0]
+  const [week, setWeek] = useState<{ taken: number; total: number; days: (boolean | null)[] } | null>(null)
+  useEffect(() => {
+    if (!app.person) return
+    let live = true
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6))
+    Promise.all(days.map((d) => app.store.doses(d, app.person!))).then((all) => {
+      if (!live) return
+      const flat = all.flat()
+      setWeek({
+        taken: flat.filter((d) => d.status === 'taken').length,
+        total: flat.length,
+        days: all.map((ds) => (ds.length === 0 ? null : ds.every((d) => d.status === 'taken'))),
+      })
+    })
+    return () => {
+      live = false
+    }
+  }, [app.store, app.person, app.tick, today])
+  const weekStart = addDays(today, -6)
+  const soon = [...meds].sort((a, b) => String(a.ends_on).localeCompare(String(b.ends_on)))[0]
+  const left = soon ? Math.round((Date.parse(String(soon.ends_on)) - Date.parse(today)) / 86_400_000) + 1 : 0
+  const next = visits[0]
+  const dday = next ? Math.round((Date.parse(String(next.starts_at).slice(0, 10)) - Date.parse(today)) / 86_400_000) : 0
+  return (
+    <>
+      {places.map((p) => {
+        const mine = recent.filter((r) => r.place_id === p.id)
+        const todayHas = mine.some((r) => r.local_date === today)
+        const weekN = mine.filter((r) => String(r.local_date) >= weekStart).length
+        return (
+          <button key={p.id} className="list-row card" onClick={() => props.go('symptom')}>
+            <span className="grow">
+              <strong>중요 증상 · {String(p.name)}</strong>
+              <small>
+                {todayHas ? '오늘 기록 있음' : '오늘 아직 없음'} · 이번 주 {weekN}번
+              </small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        )
+      })}
+      {recent.length > 0 && (
+        <button className="list-row card" onClick={() => props.go('records')}>
+          <span className="grow">
+            <strong>최근 아픈 곳</strong>
+            {recent.slice(0, 2).map((r) => (
+              <small key={r.id} style={{ display: 'block' }}>
+                {monthDay(String(r.local_date))} · {String(r.place_name ?? '')} · {String(r.severity)}/5
+              </small>
+            ))}
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+      )}
+      {week && week.total > 0 && (
+        <button className="list-row card" onClick={() => props.go('records')}>
+          <span className="grow">
+            <strong>이번 주 복용</strong>
+            <span className="week-dots" aria-hidden>
+              {week.days.map((d, i) => (
+                <i key={i} className={d === null ? 'none' : d ? 'on' : ''} />
+              ))}
+            </span>
+            <small>
+              {week.total}번 중 {week.taken}번 기록
+            </small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+      )}
+      {soon && left <= 7 && (
+        <div className="card">
+          <strong>약 남은 양</strong>
+          <small style={{ display: 'block' }} className="sub">
+            {String(soon.name)} · {left}일치 남았어요 · {monthDay(String(soon.ends_on))}까지
+          </small>
+        </div>
+      )}
+      {next && (
+        <button className="list-row card" onClick={props.visit}>
+          <span className="grow">
+            <strong>다음 진료 · {monthDay(String(next.starts_at).slice(0, 10))}</strong>
+            <small>{dday <= 0 ? '오늘' : `D-${dday}`} · 진료 때 보여 줄 한 장</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+      )}
+      {cheer && (
+        <div className="card soft">
+          <strong>{nameOf(app.persons, String(cheer.sender_id)) || '가족'}의 응원</strong>
+          <div>{String(cheer.body)}</div>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -439,8 +802,8 @@ export function More(props: {
   visit: () => void
   alarm: () => void
   info: () => void
+  display: () => void
 }) {
-  const [size, setSize] = useState<TextSize>(getTextSize())
   return (
     <Screen title="더보기" tabs>
       <p className="section">기록과 진료</p>
@@ -511,25 +874,16 @@ export function More(props: {
             ›
           </span>
         </button>
-        <div className="list-row text-size">
+        <button className="list-row" onClick={props.display}>
           <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
           <span className="grow">
-            <strong>글자 크기</strong>
-            <small>이 폰에서만 · 폰 설정의 글꼴 크기와 따로</small>
-            <Chips
-              options={[
-                { value: 'small', label: '작게' },
-                { value: 'normal', label: '보통' },
-                { value: 'large', label: '크게' },
-              ]}
-              value={size}
-              onChange={(v: TextSize) => {
-                setTextSize(v)
-                setSize(v)
-              }}
-            />
+            <strong>화면</strong>
+            <small>글자 크기 · 색 · 캐릭터 · 야간 · 크게 보기 · 앱 잠금</small>
           </span>
-        </div>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
         <button className="list-row" onClick={props.info}>
           <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
           <span className="grow">

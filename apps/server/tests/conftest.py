@@ -34,3 +34,7 @@ def client(tmp_path, monkeypatch):
     with TestClient(app) as c:
         yield c
     db.engine().dispose()
+
+
+# 사람 장면 fixture(엄마·하늘이·할머니)를 다른 시험 파일에서도 쓴다
+from tests.test_people_sync import family  # noqa: E402, F401

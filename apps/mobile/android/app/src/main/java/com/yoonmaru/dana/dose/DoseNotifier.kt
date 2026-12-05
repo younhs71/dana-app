@@ -34,7 +34,7 @@ object DoseNotifier {
         )
     }
 
-    /** fullScreen: 아이 폰 잠금 화면 알람(K2L) — 잠겨 있으면 앱 화면(K2)이 잠금 위로 뜬다 */
+    /** fullScreen: 아이 폰 잠금 화면 알람(K2L)·어른 전체화면 알람(N2) — 잠겨 있으면 앱 화면이 잠금 위로 뜬다 */
     fun show(
         context: Context,
         occurrenceId: String,

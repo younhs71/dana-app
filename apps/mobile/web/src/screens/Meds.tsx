@@ -96,6 +96,8 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
  * M7 묶음 고치기 · M9 그만 먹기: 때마다 시각(이후 모두) · 소리/조용히, 묶음 그만 먹기(보관).
  * 그만 먹으면 지우지 않고 '끝난 약'으로 보관한다 — 지난 기록과 진료 한 장에는 그대로 남고 알림만 멈춘다.
  */
+const CHANGE: Record<string, string> = { start: '먹기 시작', end: '그만 먹음', dose: '양 바뀜', new_bundle: '새 묶음' }
+
 export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const app = useApp()
   const bundle = useRows('med_bundle', { id: props.bundleId })[0]
@@ -103,6 +105,8 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const schedules = useRows('dose_schedule', { bundle_id: props.bundleId })
   const meds = useRows('medication', where).filter((m) => m.bundle_id === props.bundleId)
   const life = useRows('life_time', where)
+  // M11 용량·시각 바뀐 이력(서버가 쓰는 med_change: 시작·끝·양 바뀜·새 묶음)
+  const changes = useRows('med_change', { bundle_id: props.bundleId }, 'on_date desc', 50)
   const [stop, setStop] = useState(false)
   const [saved, setSaved] = useState('')
   const timeOf = (s: Row) => String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '').slice(0, 5)
@@ -178,6 +182,22 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
             </div>
           ))}
           <p className="sub">생활 시간을 따르던 때도 여기서 바꾸면 이 약만 그 시각으로 울려요</p>
+        </>
+      )}
+      {changes.length > 0 && (
+        <>
+          <p className="section">바뀐 이력</p>
+          <div className="group">
+            {changes.map((c) => (
+              <div key={c.id} className="row place-row">
+                <span className="when">{monthDay(String(c.on_date))}</span>
+                <span className="grow">
+                  {String(meds.find((m) => m.id === c.medication_id)?.name ?? '묶음')} · {CHANGE[String(c.kind)] ?? ''}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="sub">바뀐 날은 지난 기록 추이와 진료 한 장에도 표시돼요</p>
         </>
       )}
       {saved && <p className="notice">{saved}</p>}

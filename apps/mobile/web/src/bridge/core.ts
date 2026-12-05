@@ -22,7 +22,18 @@ export interface Dose {
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
   /** tts: 이 APK에 speak가 있음(덧붙인 기능은 브리지 판 대신 이 표시로 확인) */
-  appInfo(): Promise<{ native: number; web: number; bridge: number; tts?: boolean }>
+  /** wipe: 사람이 지워지면 동기화가 폰 사본을 비움(1.5, 새 APK부터) */
+  appInfo(): Promise<{
+    native: number
+    web: number
+    bridge: number
+    tts?: boolean
+    wipe?: boolean
+    fullscreen?: boolean
+    lock?: boolean
+  }>
+  /** 앱 잠금 풀기(appInfo().lock일 때만): 지문, 안 되면 패턴·PIN. reason 'none'이면 폰에 화면 잠금이 없음 */
+  unlock(): Promise<{ ok: boolean; reason?: string }>
   /** ♪ 여남이 목소리: 폰 안 음성 엔진으로 읽기(appInfo().tts일 때만) */
   speak(options: { text: string }): Promise<void>
   /** 기기 토큰(Keystore 보관). 없거나 refresh면 기기 등록 후 새로 받는다. 화면은 메모리에만 둔다 */

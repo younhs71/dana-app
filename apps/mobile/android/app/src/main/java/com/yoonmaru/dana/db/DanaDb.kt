@@ -119,6 +119,51 @@ class DanaDb private constructor(context: Context) {
         }
     }
 
+    /**
+     * 한 사람의 사본을 지운다(가족에서 빠졌거나 기록을 모두 지운 사람). 그 사람에게 보낼 줄도 버린다
+     * (서버가 이제 받지 않으므로). 알람 칸은 이 폰 사람 것만이라 건드리지 않는다.
+     */
+    fun forgetPerson(personId: String) {
+        val ids = arrayOf(personId)
+        val drop = db.query("SELECT id, payload FROM outbox").use { c ->
+            generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }
+                .filter { runCatching { JSONObject(it.second).optString("person_id") == personId }.getOrDefault(false) }
+                .map { it.first }
+                .toList()
+        }
+        db.beginTransaction()
+        try {
+            for ((table, cols) in columns) {
+                when {
+                    table == "person" -> db.delete(table, "id = ?", ids)
+                    cols.containsKey("person_id") -> db.delete(table, "person_id = ?", ids)
+                }
+            }
+            drop.forEach { db.delete("outbox", "id = ?", arrayOf(it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * 이 폰의 사람이 서버에서 지워졌을 때(기록 모두 지우기): 서버 사본·보낼 줄·받기 위치를 모두 비운다.
+     * 알람 칸(alarm_slot)은 남긴다 — AlarmScheduler가 그것으로 걸린 알람을 취소한 뒤 비운다.
+     */
+    fun wipe() {
+        db.beginTransaction()
+        try {
+            // SQLCipher는 whereArgs가 null이면 실패한다 → 빈 배열
+            columns.keys.forEach { db.delete(it, "1 = 1", emptyArray()) }
+            db.delete("outbox", "1 = 1", emptyArray())
+            db.delete("sync_cursor", "1 = 1", emptyArray())
+            db.delete("local_meta", "key <> ?", arrayOf(META_SCHEMA))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun metaGet(key: String): String? = metaGet(db, key)
 
     fun metaPut(key: String, value: String) = metaPut(db, key, value)

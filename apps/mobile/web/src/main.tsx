@@ -1,9 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { applyLook } from './ui/look'
 import { applyTextSize } from './ui/textSize'
 
 applyTextSize()
+applyLook()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

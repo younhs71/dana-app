@@ -20,6 +20,12 @@ class DoseRepo(private val d: DanaDb) {
     }
 
     /** 아이 폰 잠금 화면 알람(K2L) — 보호자가 F5에서 켠다 */
+    /** N2 어른 전체화면 알람: 이 폰 설정(X5)에서 켰을 때만. 기본 꺼짐 */
+    fun fullscreenAlarm(): Boolean = d.db.query(
+        "SELECT fullscreen_alarm FROM device_setting WHERE deleted_at IS NULL LIMIT 1",
+        emptyArray<Any>()
+    ).use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) != 0L }
+
     fun childLockAlarm(person: String): Boolean = d.db.query(
         "SELECT child_lock_alarm FROM person_setting WHERE person_id = ? AND deleted_at IS NULL LIMIT 1",
         arrayOf(person)

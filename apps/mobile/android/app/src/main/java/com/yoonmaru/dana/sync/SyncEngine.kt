@@ -18,7 +18,12 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         val me = http.authed("GET", "/v1/me", null)
         if (me.status != 200) return false
         val meJson = JSONObject(me.body)
-        if (meJson.isNull("person_id")) return true // 아직 사람이 없다(첫 화면 OGN 전)
+        if (meJson.isNull("person_id")) {
+            // 아직 사람이 없다(첫 화면 OGN 전). 전에 사람이 있었으면 그 사람이 지워졌거나(기록 모두 지우기)
+            // 이 폰이 해제돼 새로 등록됐다: 서버가 더 이상 이 폰에 주지 않는 사본을 비운다
+            if (d.metaGet(LocalStore.META_ME) != null) d.wipe()
+            return true
+        }
         d.metaPut(LocalStore.META_ME, meJson.getString("person_id"))
         d.metaPut(LocalStore.META_DEVICE, meJson.getString("device_id"))
         val ok = push() && pull()
@@ -99,20 +104,29 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
     private fun pull(): Boolean {
         var since = cursor()
         val newPeople = mutableSetOf<String>()
+        val gone = mutableSetOf<String>()
+        val me = d.metaGet(LocalStore.META_ME)
         while (true) {
             val page = fetch(since, null) ?: return false
             val known = knownPeople()
             applyPage(page) { table, row ->
-                if (table == "care_link" && row.optString("guardian_id") == d.metaGet(LocalStore.META_ME)) {
+                if (table == "care_link" && row.optString("guardian_id") == me) {
                     val pid = row.optString("person_id")
-                    if (pid !in known) newPeople += pid
+                    if (!row.isNull("deleted_at")) {
+                        // 가족에서 빠졌거나 그 사람 기록을 지웠다: 사본을 지운다(다시 이어지면 처음부터 받는다)
+                        if (pid != me) gone += pid
+                    } else {
+                        gone -= pid
+                        if (pid !in known) newPeople += pid
+                    }
                 }
             }
             since = page.getLong("next")
             saveCursor(since)
             if (!page.optBoolean("more")) break
         }
-        for (pid in newPeople) {
+        gone.forEach { d.forgetPerson(it) }
+        for (pid in newPeople - gone) {
             var s = 0L
             while (true) {
                 val page = fetch(s, pid) ?: return false

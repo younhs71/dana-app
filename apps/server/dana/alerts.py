@@ -90,10 +90,16 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     ap, p, occ = TABLES["alert_pref"], TABLES["person"], TABLES["dose_occurrence"]
     people = {
         str(r.person_id)
-        for r in db.execute(sa.select(ap.c.person_id).where(ap.c.kind == "no_record", ap.c.enabled.is_(True)))
+        for r in db.execute(
+            sa.select(ap.c.person_id).where(ap.c.kind == "no_record", ap.c.enabled.is_(True), ap.c.deleted_at.is_(None))
+        )
     }
     notify: set[str] = set()
+    from .sync import consent_ok  # sync가 alerts를 부른다(순환 피하기)
+
     for pid in people:
+        if not consent_ok(db, pid):  # 동의를 거둔 사람: 기록이 오지 않으니 '기록 없음'도 보내지 않는다
+            continue
         tz = ZoneInfo(db.execute(sa.select(p.c.time_zone).where(p.c.id == pid)).scalar() or "Asia/Seoul")
         local = now.astimezone(tz)
         recv = receivers(db, pid, "no_record")
@@ -182,9 +188,14 @@ def tick(db: Session, now: datetime | None = None) -> dict:
         dev = system_device(db)
         backfill(db, dev)
         notify = no_record(db, now, dev)
-        pushed = ping(db, notify)
+        from . import guardian  # guardian이 alerts를 쓴다(순환 피하기)
+
+        sc03 = guardian.two_days_missing(db, now, dev)
+        summary = guardian.daily_summary(db, now, dev)
+        sc13 = guardian.invite_unopened(db, now, dev)
+        pushed = ping(db, notify | summary)
     db.commit()
-    return {"no_record": len(notify), "pushed": pushed}
+    return {"no_record": len(notify), "sc03": sc03, "summary": len(summary), "sc13": sc13, "pushed": pushed}
 
 
 def system_device(db: Session) -> str:

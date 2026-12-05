@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
-import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { InviteAccept } from './Family'
 
@@ -10,7 +10,7 @@ import { InviteAccept } from './Family'
  * 첫 실행(B5 묶음 2): O00 → O03 → (보호자: OGN) → OP1 → OP2 → (14세 미만: OP4) → OP5a → (보호자: 내 호칭) → 끝
  * 약 등록(OM*)·알림 허락(O08·O09)·초대(OP11·OF1)는 끝난 뒤 대화방 안내(C11)에서 이어 한다.
  */
-type Step = 'O00' | 'O03' | 'OGN' | 'OP1' | 'OP2' | 'OP4' | 'OP5a' | 'ME' | 'OG2'
+type Step = 'O00' | 'O01' | 'O02' | 'O03' | 'OGN' | 'OP1' | 'OP2' | 'OP4' | 'OP5a' | 'ME' | 'OG2'
 
 const THIS_YEAR = new Date().getFullYear()
 
@@ -28,6 +28,11 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
   const [myName, setMyName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [practice, setPractice] = useState<{ place: string; level: number; saved: boolean }>({
+    place: '',
+    level: 0,
+    saved: false,
+  })
 
   const isOther = role === 'guardian'
   const under14 = THIS_YEAR - year < 14
@@ -96,7 +101,86 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
             </p>
             <p className="why">매일 곁에서, 늘 함께</p>
             <p className="sub">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+            <button className="btn text" onClick={() => setStep('O01')}>
+              다나가 하는 일 먼저 보기
+            </button>
           </div>
+        </Screen>
+      )
+    case 'O01':
+      return (
+        <Screen
+          title="다나가 하는 일"
+          progress={[1, 2]}
+          right={
+            <button className="btn text" onClick={() => setStep('O03')}>
+              건너뛰기
+            </button>
+          }
+          footer={<Next onClick={() => setStep('O02')} />}
+        >
+          <Question q="다나는 이 세 가지를 같이 해요" />
+          <div className="list-row">
+            <Badge d={ICONS.bell} />
+            <span className="grow">
+              <strong>약 먹을 시간을 알려 줘요</strong>
+              <small>알림에서 바로 '먹었어요'를 눌러요</small>
+            </span>
+          </div>
+          <div className="list-row">
+            <Badge d={ICONS.family} />
+            <span className="grow">
+              <strong>가족과 같이 봐요</strong>
+              <small>먹었는지, 몸은 어떤지 가족 폰에도 보여요</small>
+            </span>
+          </div>
+          <div className="list-row">
+            <Badge d={ICONS.calendar} />
+            <span className="grow">
+              <strong>기록이 남아요</strong>
+              <small>누른 것과 적은 것이 쌓여 진료 때 한 장이 돼요</small>
+            </span>
+          </div>
+        </Screen>
+      )
+    case 'O02':
+      return (
+        <Screen
+          title="직접 해보기"
+          progress={[2, 2]}
+          right={
+            <button className="btn text" onClick={() => setStep('O03')}>
+              건너뛰기
+            </button>
+          }
+          footer={<Next onClick={() => setStep('O03')} />}
+        >
+          <Question
+            q="두 번만 누르면 기록이 끝나요"
+            why="불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요."
+          />
+          <Chips
+            options={['머리가 아파요', '어지러워요', '속이 메스꺼워요', '피곤해요'].map((v) => ({
+              value: v,
+              label: v,
+            }))}
+            value={practice.place}
+            onChange={(place) => setPractice({ ...practice, place, saved: false })}
+          />
+          <p className="sub">얼마나 아파요?</p>
+          <Chips
+            options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
+            value={practice.level}
+            onChange={(level) => setPractice({ ...practice, level, saved: false })}
+          />
+          <button
+            className="btn answer"
+            disabled={!practice.place || !practice.level}
+            onClick={() => setPractice({ ...practice, saved: true })}
+          >
+            저장하기
+          </button>
+          {practice.saved && <p className="notice">잘했어요. 이렇게 두 번이면 끝나요(연습이라 남지 않아요)</p>}
         </Screen>
       )
     case 'O03':

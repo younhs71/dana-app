@@ -91,16 +91,36 @@ def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) ->
 
 
 def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) -> None:
-    """보호자 알림 기본값(기록 없음 30분·많이 아파요 켬). 이미 하나라도 있으면 그대로 둔다(보호자가 고친 값 지키기)"""
+    """보호자 알림 기본값(기록 없음 30분·많이 아파요 켬).
+    살아 있는 줄이 하나라도 있으면 그대로 둔다(보호자가 고친 값 지키기).
+    빼었다가 다시 이어진 보호자는 지운 줄을 기본값으로 되살린다(같은 종류는 한 줄뿐, UNIQUE)."""
     ap = TABLES["alert_pref"]
     with bypass(db):
-        have = db.execute(
-            sa.select(ap.c.id).where(ap.c.person_id == person_id, ap.c.receiver_id == guardian_id)
-        ).first()
-    if have is not None:
+        have = db.execute(sa.select(ap).where(ap.c.person_id == person_id, ap.c.receiver_id == guardian_id)).all()
+    if any(r.deleted_at is None for r in have):
         return
+    old = {r.kind: r for r in have}
     for kind, on in ALERT_DEFAULTS:
-        _sub(db, actor, "alert_pref", {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on})
+        if kind in old:
+            r = old[kind]
+            with bypass(db):
+                rows.update(
+                    db,
+                    "alert_pref",
+                    str(r.id),
+                    {"deleted_at": None, "enabled": on},
+                    version=r.version,
+                    actor_person=actor.person_id,
+                    actor_device=actor.device_id,
+                    person_id=person_id,
+                )
+        else:
+            _sub(
+                db,
+                actor,
+                "alert_pref",
+                {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on},
+            )
 
 
 def attach_device(db: Session, device: Device, person_id: str, role: str) -> None:
