@@ -16,7 +16,23 @@ export interface People {
   consent(personId: string, givenBy: string, kinds: string[], granted: boolean): Promise<void>
   /** 이 폰으로 시험 푸시 하나. 어느 단계에서 막혔는지(server·token·fcm)와 FCM 이유 */
   pushTest(): Promise<PushTest>
+  /** X3 가족 권한 바꾸기(보기만 ↔ 같이 기록) */
+  setPermission(personId: string, guardianId: string, permission: 'manage' | 'view'): Promise<void>
+  /** X3 가족 빼기 · 그만 보기(guardianId가 나) */
+  removeGuardian(personId: string, guardianId: string): Promise<void>
+  /** X7 기록 모두 지우기. 바로 아무도 못 보고, 돌려준 시각(30일 뒤)에 서버가 실제로 지운다 */
+  erase(personId: string): Promise<string>
 }
+
+/** 가족 권한·지우기 실패를 화면 문구로(서버 코드 → 말) */
+export const FAMILY_ERRORS: Record<string, string> = {
+  FAM0007: '같이 기록하는 가족이 한 명은 있어야 해요. 다른 가족을 먼저 같이 기록으로 바꿔 주세요',
+  FAM0008: '혼자 챙기는 사람이 있어요. 그 사람을 먼저 지우거나 다른 가족이 같이 기록하게 해 주세요',
+  FAM0009: '이미 빠진 가족이에요',
+  COM0002: '이 일은 본인이나 같이 기록하는 가족만 할 수 있어요',
+}
+
+export class FamilyError extends Error {}
 
 export interface PushTest {
   ok: boolean
@@ -49,7 +65,34 @@ export function serverPeople(call: Call, store: Store): People {
       return r?.status === 200 && r.data ? r.data : { ok: false, step: 'network' }
     },
     consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+    async setPermission(personId, guardianId, permission) {
+      await family(call, store, 'PUT', `/v1/people/${personId}/guardians/${guardianId}`, { permission })
+    },
+    async removeGuardian(personId, guardianId) {
+      await family(call, store, 'DELETE', `/v1/people/${personId}/guardians/${guardianId}`)
+    },
+    async erase(personId) {
+      const r = await family<{ erase_after: string }>(call, store, 'POST', `/v1/people/${personId}/erase`, {
+        confirm: true,
+      })
+      return r?.erase_after ?? ''
+    },
   }
+}
+
+/** 가족 권한·지우기: 서버가 바로 바꾸고, 폰은 동기화로 받아 온다(빠진 사람 사본은 폰이 지운다) */
+async function family<T = unknown>(
+  call: Call,
+  store: Store,
+  method: 'PUT' | 'DELETE' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<T | null> {
+  const r = await call<T & { code?: string }>({ method, path, body }).catch(() => null)
+  if (!r) throw new NeedNetwork('서버에 닿지 않음')
+  if (r.status >= 400) throw new FamilyError(FAMILY_ERRORS[r.data?.code ?? ''] ?? '바꾸지 못했어요. 다시 눌러 주세요')
+  await store.sync().catch(() => false)
+  return r.data
 }
 
 /** 화면에 붙일 짧은 실패 이유(진단용). 네이티브 오류 메시지의 앞부분만, 개인 정보는 들어가지 않는다 */
@@ -138,6 +181,21 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     createOther: (p) => make(p, me.id),
     pushTest: async () => ({ ok: false, step: 'server' }),
     consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+    // 브라우저(서버 없음): 폰 안 줄만 바꾼다
+    async setPermission(personId, guardianId, permission) {
+      const link = (await store.select('care_link', { person_id: personId, guardian_id: guardianId }))[0]
+      if (link) await store.write('care_link', { id: link.id, permission })
+    },
+    async removeGuardian(personId, guardianId) {
+      const link = (await store.select('care_link', { person_id: personId, guardian_id: guardianId }))[0]
+      if (link) await store.write('care_link', { id: link.id }, { delete: true })
+    },
+    async erase(personId) {
+      for (const link of await store.select('care_link', { person_id: personId }))
+        await store.write('care_link', { id: link.id }, { delete: true })
+      await store.write('person', { id: personId }, { delete: true })
+      return new Date(Date.now() + 30 * 86_400_000).toISOString()
+    },
   }
 }
 

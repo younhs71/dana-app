@@ -57,6 +57,8 @@ class DanaCorePlugin : Plugin() {
                 .put("bridge", Bridge.LEVEL)
                 // 이 APK에 있는 덧붙인 기능(브리지 판을 올리지 않고 화면이 확인해 쓴다)
                 .put("tts", true)
+                // 사람이 지워지면 동기화가 폰 사본을 비운다(1.5 기록 모두 지우기·가족 빼기)
+                .put("wipe", true)
         )
     }
 

@@ -4,9 +4,9 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { CONSENT_TEXT_VERSION } from '../data/people'
+import { CONSENT_TEXT_VERSION, FamilyError, NeedNetwork } from '../data/people'
 import { newId } from '../data/store'
-import { Badge, Choice, ICONS, Screen } from '../ui/kit'
+import { Badge, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean }
@@ -184,9 +184,22 @@ const KIND: Record<string, string> = {
   legal_rep: '법정대리인 확인',
 }
 
+/** 가족 권한·지우기 실패를 짧은 문구로 */
+function failText(e: unknown): string {
+  if (e instanceof FamilyError) return e.message
+  return e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '바꾸지 못했어요. 다시 눌러 주세요'
+}
+
+/** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다 */
+function useCanManage(): boolean {
+  const app = useApp()
+  const mine = useRows('care_link', app.me && app.person ? { guardian_id: app.me, person_id: app.person } : null)
+  return app.person === app.me || mine.some((l) => l.permission === 'manage')
+}
+
 /**
- * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기.
- * 동의 거두기·내보내기·모두 지우기는 서버 지우기 절차와 함께(1.5) — 지금은 보이지 않는다.
+ * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 기록 모두 지우기(1.5).
+ * 내보내기는 뒤에.
  */
 export function MyInfo(props: { onBack: () => void }) {
   const app = useApp()
@@ -197,6 +210,13 @@ export function MyInfo(props: { onBack: () => void }) {
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
   const [info, setInfo] = useState<{ native: number; web: number; bridge: number } | null>(null)
   const consents = useRows('consent', app.person ? { person_id: app.person } : null, 'at desc', 50)
+  const canManage = useCanManage()
+  const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
+  const [erasing, setErasing] = useState(false)
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState('')
+  const [done, setDone] = useState('')
   useEffect(() => {
     if (me) {
       setName(String(me.display_name ?? ''))
@@ -218,6 +238,42 @@ export function MyInfo(props: { onBack: () => void }) {
   }
   const latest = new Map<string, (typeof consents)[number]>()
   for (const c of consents) if (!latest.has(String(c.kind))) latest.set(String(c.kind), c)
+  const self = app.person === app.me
+  const who = self ? '내' : `${nameOf(app.persons, app.person)}의`
+  // 스스로 폰을 쓰는 어른은 본인만 지운다(아이·폰 없는 사람은 같이 기록하는 가족도)
+  const canErase = self || (canManage && me.phone_kind !== 'own')
+  async function answer() {
+    if (!ask || !app.me) return
+    await app.people.consent(me!.id, app.me, [ask.kind], ask.granted)
+    await app.store.sync().catch(() => false)
+    app.bump()
+    setAsk(null)
+  }
+  async function eraseNow() {
+    setBusy(true)
+    setFail('')
+    try {
+      const after = await app.people.erase(me!.id)
+      if (self) {
+        // 새 앱은 동기화가 폰 사본을 비운다. 옛 앱이면 앱을 지웠다 다시 깔도록 안내
+        const info = Capacitor.isNativePlatform() ? await DanaCore.appInfo().catch(() => null) : null
+        if (info && !info.wipe) {
+          setDone('지웠어요. 이 폰에 남은 사본은 다나 앱을 지웠다가 다시 설치하면 없어져요')
+          return
+        }
+        window.location.reload()
+        return
+      }
+      setDone(`지웠어요. ${monthDay(after.slice(0, 10))}에 서버에서도 완전히 지워져요`)
+      app.setPerson(app.me!)
+      app.bump()
+      setErasing(false)
+    } catch (e) {
+      setFail(failText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <Screen title={app.person === app.me ? '내 정보' : `${nameOf(app.persons, app.person)} 정보`} onBack={props.onBack}>
       <p className="section">부르는 이름 · 태어난 해</p>
@@ -272,6 +328,11 @@ export function MyInfo(props: { onBack: () => void }) {
                 {read === c.kind ? '접기' : '문구'}
               </button>
             )}
+            {canManage && (
+              <button className="btn small" onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}>
+                {c.granted ? '거두기' : '다시 동의'}
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -281,7 +342,65 @@ export function MyInfo(props: { onBack: () => void }) {
           <ConsentTable rows={read === 'sensitive' ? SENSITIVE.rows : OVERSEAS.rows} />
         </div>
       )}
-      <p className="sub">동의를 거두거나 기록을 모두 지우는 기능은 다음 판에서 열어요. 지금은 개발팀에 말해 주세요</p>
+      {[...latest.values()].some((c) => !c.granted) && (
+        <p className="notice">거둔 동의가 있어 새 기록이 서버로 가지 않아요. 다시 동의하면 이어서 보내요</p>
+      )}
+      {canErase && (
+        <>
+          <p className="section">기록 모두 지우기</p>
+          <div className="card">
+            <p className="sub">
+              {who} 약·몸 기록과 대화가 모두 지워지고, 같이 보던 가족도 더는 볼 수 없어요. 30일이 지나면 서버에서도
+              완전히 지워져 되살릴 수 없어요
+            </p>
+            <button className="btn answer" onClick={() => setErasing(true)}>
+              {who} 기록 모두 지우기
+            </button>
+          </div>
+        </>
+      )}
+      {done && <p className="notice">{done}</p>}
+      {ask && (
+        <Sheet title={ask.granted ? '다시 동의할까요?' : '동의를 거둘까요?'} onClose={() => setAsk(null)}>
+          <p>
+            <strong>{KIND[ask.kind] ?? ask.kind}</strong>
+          </p>
+          <p className="sub">
+            {ask.granted
+              ? '동의하면 기록을 다시 서버에 보관하고, 같이 보는 가족도 새 기록을 봐요.'
+              : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 아래 "기록 모두 지우기"를 눌러 주세요.'}
+          </p>
+          <button className="btn primary" onClick={answer}>
+            {ask.granted ? '동의해요' : '거둘게요'}
+          </button>
+          <button className="btn text" onClick={() => setAsk(null)}>
+            그대로 둘게요
+          </button>
+        </Sheet>
+      )}
+      {erasing && (
+        <Sheet title="기록을 모두 지울까요?" onClose={() => setErasing(false)}>
+          <p className="sub">
+            지우면 바로 {self ? '이 폰과 가족 폰에서' : '가족 폰에서'} 보이지 않아요. 30일 뒤에는 서버에서도 지워져
+            누구도 되살릴 수 없어요.
+          </p>
+          <button className="row agree-item" style={{ width: '100%' }} onClick={() => setSure((v) => !v)}>
+            <span className={sure ? 'check on' : 'check'} aria-hidden>
+              ✓
+            </span>
+            <span className="grow" style={{ textAlign: 'left' }}>
+              되살릴 수 없다는 것을 알아요
+            </span>
+          </button>
+          {fail && <p className="notice">{fail}</p>}
+          <button className="btn primary" disabled={!sure || busy} onClick={eraseNow}>
+            {busy ? '지우는 중…' : '모두 지우기'}
+          </button>
+          <button className="btn text" onClick={() => setErasing(false)}>
+            그대로 둘게요
+          </button>
+        </Sheet>
+      )}
       {info && (
         <>
           <p className="section">폰과 앱</p>
@@ -298,12 +417,47 @@ export function MyInfo(props: { onBack: () => void }) {
 
 const PERM: Record<string, string> = { manage: '보기와 같이 기록', view: '보기만' }
 
-/** X3 가족: 이 사람을 같이 보는 가족(보호자)과 권한, + 가족 초대. 바꾸기·빼기는 서버 권한 절차와 함께(1.5) */
+/** X3 가족: 이 사람을 같이 보는 가족(보호자)과 권한, + 가족 초대 · 권한 바꾸기·빼기 · 그만 보기(1.5) */
 export function FamilyList(props: { onBack: () => void; invite: () => void }) {
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
+  const canManage = useCanManage()
   const others = links.filter((l) => l.guardian_id !== app.person)
+  const managers = links.filter((l) => l.permission === 'manage').length
+  // 고를 일: 권한 바꾸기 · 빼기 · (내가 챙기는 사람) 그만 보기
+  const [ask, setAsk] = useState<{ kind: 'perm' | 'remove' | 'leave'; person: string; guardian: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState('')
+  const name = (id: unknown) => nameOf(app.persons, String(id)) || '가족'
+
+  function open(kind: 'perm' | 'remove' | 'leave', person: string, guardian: string) {
+    setFail('')
+    setAsk({ kind, person, guardian })
+  }
+  async function run() {
+    if (!ask) return
+    setBusy(true)
+    setFail('')
+    try {
+      if (ask.kind === 'perm') {
+        const link = links.find((l) => l.guardian_id === ask.guardian)
+        await app.people.setPermission(ask.person, ask.guardian, link?.permission === 'manage' ? 'view' : 'manage')
+      } else {
+        await app.people.removeGuardian(ask.person, ask.guardian)
+        if (ask.kind === 'leave' && app.person === ask.person) app.setPerson(app.me!)
+      }
+      app.bump()
+      setAsk(null)
+    } catch (e) {
+      setFail(failText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
+  const toView = askLink?.permission === 'manage'
   return (
     <Screen title="가족" onBack={props.onBack}>
       <p className="section">{nameOf(app.persons, app.person)} · 같이 보는 가족</p>
@@ -313,11 +467,27 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
           <div key={l.id} className="row place-row">
             <Badge d={ICONS.family} small />
             <span className="grow">
-              <strong>{nameOf(app.persons, String(l.guardian_id)) || '가족'}</strong>
+              <strong>
+                {name(l.guardian_id)}
+                {l.guardian_id === app.me ? ' (나)' : ''}
+              </strong>
               <small className="sub" style={{ display: 'block' }}>
                 {PERM[String(l.permission)] ?? String(l.permission)}
               </small>
             </span>
+            {canManage && (
+              <button className="btn small" onClick={() => open('perm', app.person!, String(l.guardian_id))}>
+                권한
+              </button>
+            )}
+            {(canManage || l.guardian_id === app.me) && (
+              <button
+                className="btn text"
+                onClick={() => open(l.guardian_id === app.me ? 'leave' : 'remove', app.person!, String(l.guardian_id))}
+              >
+                {l.guardian_id === app.me ? '그만 보기' : '빼기'}
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -332,6 +502,9 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
                   <Badge d={ICONS.child} small />
                   <strong className="grow">{nameOf(app.persons, String(l.person_id))}</strong>
                   <span className="pill">{PERM[String(l.permission)] ?? ''}</span>
+                  <button className="btn text" onClick={() => open('leave', String(l.person_id), app.me!)}>
+                    그만 보기
+                  </button>
                 </div>
               ))}
           </div>
@@ -340,7 +513,49 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
       <button className="btn answer" onClick={props.invite}>
         ＋ 가족 초대 · 아이 폰 잇기
       </button>
-      <p className="sub">권한 바꾸기·빼기는 다음 판에서 열어요</p>
+      <p className="sub">
+        '같이 기록'은 대신 답하고 약·아픈 곳 목록도 고쳐요. 같이 기록하는 가족은 한 명은 남아야 해요
+      </p>
+      {ask && (
+        <Sheet
+          title={
+            ask.kind === 'perm'
+              ? `${name(ask.guardian)} 권한을 바꿀까요?`
+              : ask.kind === 'leave'
+                ? `${nameOf(app.persons, ask.person)} 기록을 그만 볼까요?`
+                : `${name(ask.guardian)}을(를) 뺄까요?`
+          }
+          onClose={() => setAsk(null)}
+        >
+          <p className="sub">
+            {ask.kind === 'perm'
+              ? toView
+                ? '보기만으로 바꾸면 기록을 볼 수는 있지만 대신 적거나 약을 고칠 수 없어요.'
+                : '같이 기록으로 바꾸면 대신 답하고 약·아픈 곳 목록도 고칠 수 있어요.'
+              : ask.kind === 'leave'
+                ? '그만 보면 이 폰에서 그 사람의 기록이 지워지고 알림도 오지 않아요. 다시 보려면 새 초대를 받아요.'
+                : '빼면 그 가족 폰에서 이 기록이 지워지고 알림도 가지 않아요. 다시 같이 보려면 새로 초대해요.'}
+          </p>
+          {ask.kind !== 'leave' && toView && managers <= 1 && (
+            <p className="notice">같이 기록하는 가족이 이 한 명뿐이에요. 다른 가족을 먼저 같이 기록으로 바꿔 주세요</p>
+          )}
+          {fail && <p className="notice">{fail}</p>}
+          <button className="btn primary" disabled={busy} onClick={run}>
+            {busy
+              ? '바꾸는 중…'
+              : ask.kind === 'perm'
+                ? toView
+                  ? '보기만으로 바꾸기'
+                  : '같이 기록으로 바꾸기'
+                : ask.kind === 'leave'
+                  ? '그만 보기'
+                  : '빼기'}
+          </button>
+          <button className="btn text" onClick={() => setAsk(null)}>
+            그대로 둘게요
+          </button>
+        </Sheet>
+      )}
     </Screen>
   )
 }

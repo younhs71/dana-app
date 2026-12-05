@@ -28,8 +28,9 @@ object AlarmScheduler {
     fun reschedule(context: Context) {
         val d = DanaDb.get(context)
         val repo = DoseRepo(d)
-        val me = repo.me ?: return
         val am = context.getSystemService(AlarmManager::class.java)
+        // 이 폰의 사람이 없다(지워졌음): 걸어 둔 알람만 거두고 끝
+        val me = repo.me ?: return clearAll(context, d, am)
         clearAll(context, d, am)
         val now = System.currentTimeMillis()
         val today = LocalDate.now(repo.zone(me))
