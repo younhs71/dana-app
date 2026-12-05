@@ -4,6 +4,7 @@ import { _android as android } from 'playwright-core'
 
 const [KID, MOM, PKG, OUT] = process.argv.slice(2)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let doing = '시작'
 const step = (s) => console.log(`::notice::${s}`)
 
 // Playwright의 안드로이드 연결(adb)로 앱 WebView 화면을 잡는다. port는 쓰지 않음(예전 이름 유지)
@@ -21,7 +22,10 @@ async function open(dev, _port) {
   page.setDefaultTimeout(20000)
   return { browser: { close: async () => undefined }, page }
 }
-const click = (page, name, exact = false) => page.getByRole('button', { name, exact }).first().click()
+const click = (page, name, exact = false) => {
+  doing = `'${name}' 누르기`
+  return page.getByRole('button', { name, exact }).first().click()
+}
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
 
 let mom, kid
@@ -94,8 +98,15 @@ try {
   if (!seen) throw new Error('엄마 폰 대화방에 소식이 안 보임')
   step('✅ 두 폰 시험 통과: 하늘이 아파요 → 엄마 폰 소식')
 } catch (e) {
-  console.log(`::error::두 폰 시험 실패 — ${String(e?.message ?? e).split('\n')[0].slice(0, 300)}`)
-  for (const s of [mom, kid]) if (s) await shot(s.page, `fail-${s === mom ? 'mom' : 'kid'}`)
+  console.log(`::error::두 폰 시험 실패(${doing}) — ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)
+  for (const s of [mom, kid]) {
+    if (!s) continue
+    const who = s === mom ? '엄마 폰' : '하늘이 폰'
+    await shot(s.page, `fail-${s === mom ? 'mom' : 'kid'}`)
+    // 그때 화면에 보이던 글(이름·약 이름 없음: 시험 데이터 '하늘이'만)
+    const text = await s.page.evaluate(() => document.body.innerText).catch(() => '(못 읽음)')
+    console.log(`::error::${who} 화면: ${String(text).replace(/\s+/g, ' ').slice(0, 300)}`)
+  }
   process.exitCode = 1
 } finally {
   for (const d of devices ?? []) await d.close().catch(() => undefined)
