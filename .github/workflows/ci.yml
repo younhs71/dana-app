@@ -3,6 +3,8 @@
 #   apps/mobile/web/**       → web     (vitest → 빌드 → 크기 예산 → 서명 → 서버에 화면 묶음 등록)
 #   apps/mobile/android/**   → android (단위 시험 → APK). 브리지 판이 바뀔 때만 생긴다
 #   infra/**                 → infra   (Bicep 검증만. 배포는 수동)
+# 어디서 돌릴지(구앱과 같음): 저장소 변수 CI_RUNNER(데스크탑 러너 라벨 dana-emu)가 있으면 시험·빌드(changes·server·web·android)를
+# 그 러너에서(GitHub 무료 분량을 쓰지 않음, server는 Docker 필요). 없으면 GitHub 러너. 러너 PC를 오래 끌 때는 CI_RUNNER를 지운다.
 # 배포 단계는 저장소 변수 DANA_DEPLOY == 'on' 이고 main에 push(또는 수동 실행)일 때만 돈다(그 전에는 시험만).
 # 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기).
 name: ci
@@ -23,7 +25,7 @@ permissions:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     outputs:
       server: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.server }}
       web: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.web }}
@@ -50,7 +52,7 @@ jobs:
   server:
     needs: changes
     if: needs.changes.outputs.server == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # 시험은 실제와 같은 PostgreSQL 16에서(행 수준 보안까지). 시험 전용 일회용 DB라 비밀번호는 고정값
     services:
       postgres:
@@ -168,7 +170,7 @@ jobs:
     # 서버 배포가 있으면 끝난 뒤에(화면 묶음을 새 서버에 등록). 서버 배포가 건너뛰어져도 돈다
     needs: [changes, server-deploy]
     if: always() && needs.server-deploy.result != 'failure' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.android == 'true')
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: apps/mobile/web
@@ -231,7 +233,7 @@ jobs:
     # 서버 배포(도메인 붙이기 포함)가 있으면 끝난 뒤에 — APK에 넣을 서버 주소를 정하려고
     needs: [changes, server-deploy]
     if: always() && needs.server-deploy.result != 'failure' && needs.changes.outputs.android == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
