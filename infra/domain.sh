@@ -23,6 +23,14 @@ SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 note() { printf '%s\n' "$*" >&2; printf '%s\n' "$*" >> "$SUMMARY"; }
 
+# 지금 같이 쓰는 환경(daoncare-env)은 Express 환경이라 앱별 사용자 도메인을 지원하지 않는다
+# (ExpressCustomDomainsNotSupported). 도메인을 붙일 수 있는 환경으로 옮기기 전까지는 끈다(DANA_DOMAINS=on 일 때만)
+if [ "${DOMAINS:-off}" != on ]; then
+  note "도메인: 꺼 둠(DANA_DOMAINS != on). 기본 주소만 씁니다."
+  printf 'api_host=\nweb_host=\nbind_api=false\nbind_web=false\np1_bind_api=false\np1_bind_web=false\ntwo_phase=false\n'
+  exit 0
+fi
+
 if ! command -v dig >/dev/null 2>&1; then
   sudo apt-get install -y -qq dnsutils >/dev/null 2>&1 || true
 fi

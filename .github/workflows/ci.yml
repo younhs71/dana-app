@@ -118,6 +118,8 @@ jobs:
       # DNS(Cloudflare)가 준비된 도메인만 붙인다. 아직이면 넣을 CNAME·TXT 값을 작업 요약에 적는다
       - name: 사용자 도메인 확인(dana-api·dana.yoonmaru.com)
         id: dom
+        env:
+          DOMAINS: ${{ vars.DANA_DOMAINS || 'off' }}
         run: bash infra/domain.sh "${{ vars.AZURE_RESOURCE_GROUP }}" >> "$GITHUB_OUTPUT"
       - name: 배포(Bicep — 인프라와 서버를 한 번에, 다시 돌려도 같음)
         env:
