@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
-import { Chips, Screen } from '../ui/kit'
+import { Chips, Choice, Screen } from '../ui/kit'
 
 /** B5-6 기본 문구(보호자가 F6에서 고침) */
 export const SEND_DEFAULT = [
@@ -55,14 +55,18 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
   }
 
   const toggle = (on: boolean, flip: () => void, label: string, sub?: string) => (
-    <button className="choice" role="switch" aria-checked={on} onClick={flip}>
-      {label} <strong style={{ float: 'right' }}>{on ? '켜짐' : '꺼짐'}</strong>
-      {sub && <small>{sub}</small>}
+    <button className="choice with-icon" role="switch" aria-checked={on} onClick={flip}>
+      <span className="grow">
+        {label}
+        {sub && <small>{sub}</small>}
+      </span>
+      <span className={on ? 'switch on' : 'switch'} aria-hidden />
     </button>
   )
 
   return (
     <Screen title={`${name} 폰 설정`} onBack={props.onBack}>
+      <p className="section">약 시간</p>
       <p className="sub">‘조금 뒤에’를 누르면 다시 묻는 간격</p>
       <Chips
         options={[10, 20, 30, 60].map((m) => ({ value: m, label: `${m}분` }))}
@@ -75,31 +79,36 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
         value={noRecord?.enabled === false ? 0 : Number(noRecord?.delay_min ?? 30)}
         onChange={(m) => setPref('no_record', noRecord, m ? { enabled: true, delay_min: m } : { enabled: false })}
       />
-      {toggle(
-        risk?.enabled !== false,
-        () => setPref('risk_card', risk, { enabled: risk?.enabled === false }),
-        '‘많이 아파요’를 누르면 바로 알리기',
-      )}
-      {toggle(
-        Boolean(ps?.child_lock_alarm),
-        () => setPs({ child_lock_alarm: !ps?.child_lock_alarm }),
-        '잠금 화면에 약 시간 크게 띄우기',
-        `${name} 폰이 잠겨 있을 때`,
-      )}
-      {toggle(
-        Boolean(ps?.child_show_settings),
-        () => setPs({ child_show_settings: !ps?.child_show_settings }),
-        `${name} 폰에 설정 보이기`,
-        '보낼 말을 직접 고칠 수 있어요',
-      )}
-      <button className="choice" onClick={() => props.phrases('cheer')}>
-        응원 문구
-        <small>가족 방에서 누르면 바로 가는 말</small>
-      </button>
-      <button className="choice" onClick={() => props.phrases('send')}>
-        {name} 답장 문구
-        <small>{name}가 ＋에서 고르는 말</small>
-      </button>
+      <p className="section">알림과 화면</p>
+      <div className="group">
+        {toggle(
+          risk?.enabled !== false,
+          () => setPref('risk_card', risk, { enabled: risk?.enabled === false }),
+          '‘많이 아파요’를 누르면 바로 알리기',
+        )}
+        {toggle(
+          Boolean(ps?.child_lock_alarm),
+          () => setPs({ child_lock_alarm: !ps?.child_lock_alarm }),
+          '잠금 화면에 약 시간 크게 띄우기',
+          `${name} 폰이 잠겨 있을 때`,
+        )}
+        {toggle(
+          Boolean(ps?.child_show_settings),
+          () => setPs({ child_show_settings: !ps?.child_show_settings }),
+          `${name} 폰에 설정 보이기`,
+          '보낼 말을 직접 고칠 수 있어요',
+        )}
+      </div>
+      <p className="section">문구</p>
+      <div className="group">
+        <Choice chev title="응원 문구" sub="가족 방에서 누르면 바로 가는 말" onClick={() => props.phrases('cheer')} />
+        <Choice
+          chev
+          title={`${name} 답장 문구`}
+          sub={`${name}가 ＋에서 고르는 말`}
+          onClick={() => props.phrases('send')}
+        />
+      </div>
     </Screen>
   )
 }

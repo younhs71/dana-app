@@ -295,12 +295,20 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
       onBack={props.onBack}
       right={
         isKid && props.settings ? (
-          <button className="btn small" aria-label="폰 설정" onClick={props.settings}>
-            ⚙
+          <button className="btn text" onClick={props.settings}>
+            폰 설정
           </button>
         ) : undefined
       }
     >
+      {msgs.length === 0 && (
+        <div className="empty">
+          <MoodPic mood="cheer" small />
+          <p className="sub">
+            아직 주고받은 말이 없어요. 아래에서 {nameOf(app.persons, app.person)}에게 응원을 보내 보세요.
+          </p>
+        </div>
+      )}
       {msgs.map((m) => (
         <div key={m.id} className={m.sender_id === app.me ? 'bubble me' : 'bubble'}>
           <div className="sub">
@@ -309,7 +317,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
           {String(m.body)}
         </div>
       ))}
-      <p className="sub">응원 보내기</p>
+      <p className="section">응원 보내기</p>
       <div className="chips">
         {cheers.map((t) => (
           <button key={t} className="chip" onClick={() => cheer(t)}>
@@ -321,11 +329,12 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
         <input
           className="field grow"
           aria-label="직접 쓰기"
+          placeholder="직접 쓰기"
           value={text}
           maxLength={100}
           onChange={(e) => setText(e.target.value)}
         />
-        <button className="btn small" disabled={!text.trim()} onClick={() => cheer(text)}>
+        <button className="btn small answer" disabled={!text.trim()} onClick={() => cheer(text)}>
           보내기
         </button>
       </div>

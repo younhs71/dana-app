@@ -937,3 +937,31 @@ textarea.field {
 .consent-text dd {
   margin: 0;
 }
+/* 켜고 끄기 스위치 */
+.switch {
+  flex: none;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--line);
+  position: relative;
+  transition: background 150ms var(--m-ease);
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--sh-1);
+  transition: transform 150ms var(--m-ease);
+}
+.switch.on {
+  background: var(--accent-line);
+}
+.switch.on::after {
+  transform: translateX(22px);
+}

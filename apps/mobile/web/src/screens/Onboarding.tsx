@@ -31,6 +31,11 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
 
   const isOther = role === 'guardian'
   const under14 = THIS_YEAR - year < 14
+  // 누구를 챙기는지 고르면 태어난 해 시작값도 그 나이대로(아이 10세 · 어르신 75세 · 그 밖 30세). 다음 화면에서 고친다
+  const pick = (w: typeof who) => {
+    setWho(w)
+    setYear(THIS_YEAR - (w === 'child' ? 10 : w === 'parent' ? 75 : 30))
+  }
   const total = 4
 
   async function finish(share: boolean, guardianName?: string) {
@@ -98,7 +103,14 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
       return (
         <Screen
           title="시작하기"
-          footer={<Next onClick={() => setStep(role === 'patient' ? 'OP1' : role === 'guardian' ? 'OGN' : 'OG2')} />}
+          footer={
+            <Next
+              onClick={() => {
+                if (role === 'guardian') pick(who)
+                setStep(role === 'patient' ? 'OP1' : role === 'guardian' ? 'OGN' : 'OG2')
+              }}
+            />
+          }
         >
           <Question q="누구로 시작할까요?" why="고른 쪽에 맞춰 다음 질문이 달라져요. 나중에 바꿀 수 있어요." />
           <Choice
@@ -140,21 +152,24 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
           />
           <Choice
             on={who === 'child'}
+            icon={ICONS.child}
             title="아이"
             sub="아이 폰은 큰 버튼 하나씩 · 여남이와 함께"
-            onClick={() => setWho('child')}
+            onClick={() => pick('child')}
           />
           <Choice
             on={who === 'parent'}
+            icon={ICONS.elder}
             title="어르신"
             sub="글씨를 크게 · 한 화면에 하나씩"
-            onClick={() => setWho('parent')}
+            onClick={() => pick('parent')}
           />
           <Choice
             on={who === 'other'}
+            icon={ICONS.family}
             title="다른 가족"
             sub="배우자·형제 등 · 보통 화면"
-            onClick={() => setWho('other')}
+            onClick={() => pick('other')}
           />
         </Screen>
       )
@@ -226,11 +241,14 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
             q="만 14세 미만은 부모님 확인이 필요해요"
             why="건강 기록은 민감한 정보라서, 법정대리인이 대신 동의해야 해요."
           />
-          <Choice
-            on={legal}
-            title={`저는 ${name}의 법정대리인(부모·후견인)이에요`}
+          <button
+            className={legal ? 'agree all on' : 'agree all'}
+            aria-pressed={legal}
             onClick={() => setLegal((v) => !v)}
-          />
+          >
+            <Check on={legal} />
+            저는 {name}의 법정대리인(부모·후견인)이에요
+          </button>
           <p className="sub">{name}와의 관계</p>
           <Chips
             options={['엄마', '아빠', '후견인', '기타'].map((v) => ({ value: v, label: v }))}
