@@ -68,6 +68,42 @@ async function readCode(page) {
   if (code.length !== 6) throw new Error(`초대 코드가 이상함: ${code.length}자리`)
   return code
 }
+// 보이는 버튼을 정한 순서로 눌러 대화 목록(더보기 탭)까지 간다. 아이 폰 초대 화면이 나오면 코드를 읽는다
+const WALK = [
+  '카카오톡으로 보내기 · QR 보여 주기', '보내고 다음', '알았어요', '나중에 할게요', '알림 없이 계속',
+  '모두 동의해요', '동의하고 다음', '아직 몰라요', '약 등록하러 가기', '직접 적기', '약 1개 · 다음', '좋아요 · 다음',
+  '알림 켜러 가기', '시작하기', '다음',
+]
+const ONCE = new Set(['모두 동의해요', '아직 몰라요', '약 등록하러 가기', '알림 켜러 가기'])
+async function walkToShell(page) {
+  let code = ''
+  const done = new Set()
+  for (let i = 0; i < 40; i++) {
+    await sleep(700)
+    if (await page.getByRole('button', { name: '더보기', exact: true }).first().isVisible().catch(() => false)) return code
+    const typed = async (label, value) => {
+      const box = page.getByLabel(label, { exact: true }).first()
+      if (!(await box.isVisible().catch(() => false)) || (await box.inputValue().catch(() => 'x')) !== '') return false
+      await fill(page, label, value)
+      return true
+    }
+    if (await typed('부르는 말', '엄마')) continue
+    if (await typed('약 더 넣기', '약A')) { await click(page, '약 더 넣기', true); continue }
+    const names = await retry(page, () => page.evaluate(() =>
+      [...document.querySelectorAll('button')]
+        .filter((b) => !b.disabled && b.offsetParent !== null)
+        .map((b) => (b.getAttribute('aria-label') || b.innerText || '').replace(/\s+/g, ' ').trim())))
+    const pick = WALK.find((w) => !(ONCE.has(w) && done.has(w)) && names.some((n) => n === w || n.startsWith(w)))
+    if (!pick) throw new Error(`다음에 누를 버튼을 모름: ${names.slice(0, 8).join(' | ')}`)
+    done.add(pick)
+    await click(page, pick)
+    if (pick.startsWith('카카오톡으로 보내기')) {
+      code = await readCode(page)
+      await shot(page, '1-mom-invite')
+    }
+  }
+  throw new Error('대화 목록까지 못 감(40단계)')
+}
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
 
 let mom, kid
@@ -91,37 +127,8 @@ try {
   await click(m, '법정대리인')
   await click(m, '엄마', true)
   await click(m, '확인했어요')
-  let code = ''
-  if (newIntro) {
-    await click(m, '다음')
-    await click(m, '아직 몰라요') // 병 이름
-    await click(m, '약 등록하러 가기')
-    await click(m, '직접 적기')
-    await fill(m, '약 더 넣기', '약A')
-    await click(m, '약 더 넣기', true)
-    await click(m, '약 1개 · 다음')
-    await click(m, '좋아요 · 다음')
-    await click(m, '알림 켜러 가기')
-    await click(m, '나중에 할게요')
-    await click(m, '모두 동의해요')
-    await click(m, '동의하고 다음')
-    await fill(m, '부르는 말', '엄마')
-    await click(m, '다음')
-    await sleep(400)
-    await click(m, '나중에 할게요') // OP11 가족 초대
-    await click(m, '카카오톡으로 보내기 · QR 보여 주기') // OF1 아이 폰 초대
-    code = await readCode(m)
-    await shot(m, '1-mom-invite')
-    await click(m, '보내고 다음')
-    await click(m, '시작하기') // O10
-    await sleep(400)
-    await click(m, '알았어요').catch(() => undefined) // C7a
-  } else {
-    await click(m, '모두 동의해요')
-    await click(m, '동의하고 다음')
-    await fill(m, '부르는 말', '엄마')
-    await click(m, '시작하기')
-  }
+  // 그 뒤 화면은 판마다 다르다(병 이름·약·알림·동의·가족 초대·아이 폰): 보이는 버튼을 보고 끝(대화 목록)까지 간다
+  let code = await walkToShell(m)
   await m.getByRole('button', { name: '더보기' }).first().waitFor()
   step(`엄마 폰 가입 완료(${newIntro ? '새 인트로 O00~O10' : '옛 인트로'})`)
 
