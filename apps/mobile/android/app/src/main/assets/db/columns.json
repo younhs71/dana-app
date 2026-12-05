@@ -253,6 +253,7 @@
  },
  "person": {
   "birth_year": "smallint",
+  "conditions": "bytea",
   "created_at": "timestamptz",
   "created_by": "uuid",
   "deleted_at": "timestamptz",
