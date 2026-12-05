@@ -52,7 +52,7 @@ jobs:
           start=$(date -u +%Y-%m-01); end=$(date -u +%Y-%m-%d)
           if az consumption usage list --start-date "$start" --end-date "$end" -o json > use.json 2>/dev/null; then
             out=$(jq -r '[ .[] | select((.consumedService // "" | test("Microsoft.App";"i")) or (.instanceName // "" | test("/Microsoft.App/";"i"))) ]
-              | group_by(.meterDetails.meterName // .meterId) | map("\(.[0].meterDetails.meterName // .[0].meterId)=\(map(.usageQuantity|tonumber)|add) (\(map(.pretaxCost|tonumber? // 0)|add) \(.[0].currency // ""))") | join(" · ")' use.json)
+              | group_by(.meterDetails.meterName // .meterId) | map("\(.[0].meterDetails.meterName // .[0].meterId)=\(map(.usageQuantity|tonumber? // 0)|add) (\(map(.pretaxCost|tonumber? // 0)|add) \(.[0].currency // ""))") | join(" · ")' use.json)
             echo "::notice title=Container Apps 사용량 $start~$end::${out:-기록 없음(하루쯤 늦게 들어옴)}"
             echo "### Container Apps 사용량 $start~$end" >> "$GITHUB_STEP_SUMMARY"; echo "${out:-기록 없음}" >> "$GITHUB_STEP_SUMMARY"
           else
