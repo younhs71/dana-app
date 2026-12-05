@@ -50,7 +50,7 @@ object NewsNotifier {
     private const val TEST_ID = 7_010
 
     private fun build(context: Context, id: Int, body: String) = NotificationCompat.Builder(context, CH)
-        .setSmallIcon(R.mipmap.ic_launcher)
+        .setSmallIcon(R.drawable.ic_stat_dana)
         .setContentTitle("여남이 소식")
         .setContentText(body)
         .setContentIntent(
@@ -65,7 +65,7 @@ object NewsNotifier {
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setPublicVersion(
             NotificationCompat.Builder(context, CH)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_dana)
                 .setContentTitle("다나")
                 .build()
         )
