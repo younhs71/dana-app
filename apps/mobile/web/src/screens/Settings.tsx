@@ -118,6 +118,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
           </div>
         </>
       )}
+      <PushTestRow />
       <p className="section">약 시각</p>
       <div className="group">
         <Choice
@@ -129,6 +130,50 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
         />
       </div>
     </Screen>
+  )
+}
+
+const PUSH_STEP: Record<string, string> = {
+  server: '서버에 푸시 설정이 없어요(개발팀 확인)',
+  token: '이 폰이 아직 푸시 주소를 서버에 알리지 못했어요. 앱을 껐다 켠 뒤 다시 눌러 보세요',
+  network: '서버에 닿지 않았어요. 인터넷을 확인해 주세요',
+}
+
+/** 가족 소식 푸시가 이 폰까지 오는지 시험(서버 → FCM → 폰). 막힌 단계를 그대로 보여 준다 */
+function PushTestRow() {
+  const app = useApp()
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function run() {
+    setBusy(true)
+    const r = await app.people.pushTest()
+    setBusy(false)
+    setMsg(
+      r.ok
+        ? '보냈어요. 몇 초 안에 "알림 시험이에요" 알림이 오면 정상이에요. 안 오면 폰의 다나 알림·배터리 설정을 봐 주세요'
+        : r.step === 'fcm'
+          ? `구글 알림 서버가 받지 않았어요(${r.reason ?? ''}). 이 내용을 개발팀에 알려 주세요`
+          : PUSH_STEP[r.step],
+    )
+  }
+  return (
+    <>
+      <p className="section">가족 소식 푸시</p>
+      <div className="group">
+        <div className="row place-row">
+          <span className="grow">
+            <strong>알림 시험 보내기</strong>
+            <small className="sub" style={{ display: 'block' }}>
+              이 폰으로 시험 알림 하나를 보내요
+            </small>
+          </span>
+          <button className="btn small answer" disabled={busy} onClick={run}>
+            {busy ? '보내는 중…' : '보내기'}
+          </button>
+        </div>
+        {msg && <p className="notice pad">{msg}</p>}
+      </div>
+    </>
   )
 }
 

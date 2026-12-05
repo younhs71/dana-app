@@ -565,3 +565,23 @@ def test_invited_guardian_gets_alerts(family, monkeypatch):  # noqa: ANN001
         assert alerts.tick(s)["no_record"] >= 0  # backfill이 이미 채워진 연결은 건드리지 않음
     finally:
         s.close()
+
+
+def test_push_test_reports_step(family, monkeypatch):  # noqa: ANN001
+    """알림 시험: 서버 설정 없음 → server, 토큰 없음 → token, 있으면 FCM 결과"""
+    from dana import push
+
+    mom = family["mom"]
+    monkeypatch.setattr(push, "tester", lambda: None)
+    assert mom.post("/v1/devices/push/test", {}, 200)["step"] == "server"
+
+    class Fake:
+        def try_send(self, token: str, kind: str = "sync") -> tuple[bool, str]:
+            assert token == "fcm-token-x" and kind == "test"
+            return False, "HTTP 404 UNREGISTERED"
+
+    monkeypatch.setattr(push, "tester", lambda: Fake())
+    assert mom.post("/v1/devices/push/test", {}, 200)["step"] == "token"
+    mom.post("/v1/devices/push", {"token": "fcm-token-x"}, 204)
+    out = mom.post("/v1/devices/push/test", {}, 200)
+    assert out == {"ok": False, "step": "fcm", "reason": "HTTP 404 UNREGISTERED"}

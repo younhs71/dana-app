@@ -45,10 +45,10 @@ class DoseRepo(private val d: DanaDb) {
                 "AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 5",
             arrayOf(person)
         ).use { c ->
-            generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toList()
-        }.flatMap { (id, created) ->
-            val at = runCatching { java.time.Instant.parse(created).toEpochMilli() }.getOrNull()
-            if (at == null || now - at > 3 * 3_600_000L || "recheck:$id:done" in answered) {
+            // 폰 DB의 시각은 epoch ms(Convert)
+            generateSequence { if (c.moveToNext()) c.getString(0) to c.getLong(1) else null }.toList()
+        }.flatMap { (id, at) ->
+            if (now - at > 3 * 3_600_000L || "recheck:$id:done" in answered) {
                 emptyList()
             } else {
                 val last = when {
