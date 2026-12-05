@@ -227,6 +227,23 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
   dependsOn: [ acrPull, certs ]
 }
 
+// 주기 작업(tick·drugs) — Container Apps Job 예약 트리거(배치 러너 지시문 v0.1, 안 A-2). 다나 이미지일 때만
+// (if 조건은 배포 시작 때 알 수 있어야 해서 registry 속성 대신 이름으로 본다)
+module jobs 'jobs.bicep' = if (startsWith(toLower(apiImage), '${toLower(registryName)}.azurecr.io/')) {
+  name: 'dana-jobs'
+  params: {
+    location: location
+    tags: tags
+    environmentId: env.id
+    image: apiImage
+    registryServer: registry.properties.loginServer
+    identityId: apiIdentity.id
+    secrets: { list: secretList }
+    env: serverEnv
+  }
+  dependsOn: [ acrPull ]
+}
+
 output apiName string = api.name
 output apiUrl string = 'https://${api.properties.configuration.ingress.fqdn}'
 output apiIdentityName string = apiIdentity.name
