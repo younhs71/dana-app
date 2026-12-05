@@ -290,6 +290,7 @@ TABLES = [
         "Y",
         [
             ("medication_id", "약", "uuid", True, "", "FK medication.id UNIQUE", "-", "MP1"),
+            ("when_text", "언제 먹나요(열이 날 때 등, MP1)", "bytea", False, "null", "", "E", "MP1"),
             ("how", "먹는 방식", "bytea", False, "null", "", "E", "MP2"),
             ("max_per_day", "하루 몇 번(안내)", "smallint", False, "null", "", "T", "MP3"),
             ("interval_hint_min", "간격(안내)", "smallint", False, "null", "", "T", "MP4"),

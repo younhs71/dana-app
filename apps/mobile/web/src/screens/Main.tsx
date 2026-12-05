@@ -271,7 +271,7 @@ function rank(p: RoomPrefs, id: string, base: string[]): number {
 }
 
 export type ScenarioGo =
-  'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn' | 'invite' | 'info' | 'family'
+  'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn' | 'invite' | 'info' | 'family' | 'kidSettings'
 
 /** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
 const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
@@ -415,6 +415,7 @@ export function ChatRoom(props: {
   }
   const [catchUp, setCatchUp] = useState(false)
   const [memo, setMemo] = useState<string | null>(null)
+  const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
   const painToday = usePainToday(app.person)
   const roomSupply = supply(meds, useRows('visit', where), todayIso()).line
@@ -422,8 +423,8 @@ export function ChatRoom(props: {
   useEffect(() => {
     markRead(app.store, room, app.me).catch(() => undefined)
   }, [app.store, app.me, room, lastMsg])
-  async function saveMemo() {
-    if (!memo?.trim() || !room || !app.person) return
+  async function saveMemo(text = memo) {
+    if (!text?.trim() || !room || !app.person) return
     await app.store.write('chat_message', {
       id: newId(),
       person_id: app.person,
@@ -431,11 +432,12 @@ export function ChatRoom(props: {
       sender_kind: app.person === app.me ? 'person' : 'guardian',
       sender_id: app.me,
       kind: 'memo',
-      body: memo.trim(),
+      body: text.trim(),
       quiet: true,
       created_at: new Date().toISOString(),
     })
     setMemo(null)
+    setLine('')
     app.bump()
   }
   return (
@@ -556,6 +558,22 @@ export function ChatRoom(props: {
           <span>오늘 약을 다 챙겼어요</span>
         </Say>
       )}
+      {self && (
+        // C11 아래 '여남이에게 적기'(메모로 남음)
+        <div className="row">
+          <input
+            className="field grow"
+            aria-label="여남이에게 적기"
+            placeholder="여남이에게 적기"
+            maxLength={500}
+            value={line}
+            onChange={(e) => setLine(e.target.value)}
+          />
+          <button className="btn small answer" disabled={!line.trim()} onClick={() => saveMemo(line)}>
+            보내기
+          </button>
+        </div>
+      )}
       <div className="room-foot">
         {self ? (
           <>
@@ -652,7 +670,7 @@ export function ChatRoom(props: {
             onChange={(e) => setMemo(e.target.value)}
           />
           <p className="sub">여남이는 메모에 답하지 않아요. 지난 기록에서 다시 볼 수 있어요</p>
-          <button className="btn primary" disabled={!memo.trim()} onClick={saveMemo}>
+          <button className="btn primary" disabled={!memo.trim()} onClick={() => saveMemo()}>
             남기기
           </button>
         </Sheet>
@@ -858,6 +876,7 @@ export function Home(props: {
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.persons, app.me)
   const painToday = usePainToday(app.person)
+  const subject = app.persons.find((p) => p.id === app.person)
   if (app.everyone && app.persons.length > 1)
     return (
       <Screen title="홈 · 전체" tabs>
@@ -888,6 +907,29 @@ export function Home(props: {
           <button className="btn small" onClick={() => props.go('family')}>
             응원 보내기
           </button>
+        </div>
+      )}
+      {app.person !== app.me && (
+        // GM2 보호자 홈 타일(B4): 방 · 지난 기록 · 약 남은 양 · 폰 설정
+        <div className="tiles four">
+          <button className="tile" onClick={props.openRoom}>
+            {nameOf(app.persons, app.person)} 방
+          </button>
+          <button className="tile" onClick={() => props.go('records')}>
+            지난 기록
+          </button>
+          <button className="tile" onClick={() => props.tab('M6')}>
+            약 남은 양
+          </button>
+          {subject?.phone_kind === 'child' ? (
+            <button className="tile" onClick={() => props.go('kidSettings')}>
+              {nameOf(app.persons, app.person)} 폰 설정
+            </button>
+          ) : (
+            <button className="tile" onClick={() => props.go('visit')}>
+              진료 한 장
+            </button>
+          )}
         </div>
       )}
       {doses.length === 0 ? (

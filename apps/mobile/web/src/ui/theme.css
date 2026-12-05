@@ -1357,3 +1357,15 @@ textarea.field {
   font-size: var(--t-body-lg);
   line-height: 1.6;
 }
+
+/* MP4 다음에 먹을 수 있는 시각 */
+.next-ok {
+  font-size: var(--t-title);
+  font-weight: 800;
+  margin: 4px 0;
+}
+
+/* GM2 보호자 홈 타일 4칸 */
+.tiles.four {
+  grid-template-columns: 1fr 1fr;
+}

@@ -369,7 +369,8 @@
   "updated_at": "timestamptz",
   "updated_by": "uuid",
   "updated_device": "uuid",
-  "version": "integer"
+  "version": "integer",
+  "when_text": "bytea"
  },
  "room_read": {
   "created_at": "timestamptz",

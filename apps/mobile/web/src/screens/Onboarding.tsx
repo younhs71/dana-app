@@ -87,6 +87,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
+  const [slotTimes, setSlotTimes] = useState<Partial<Record<Slot, string>>>({})
   const [year, setYear] = useState(THIS_YEAR - 30)
   const [sex, setSex] = useState<'female' | 'male' | 'none' | ''>('')
   const [legal, setLegal] = useState(false)
@@ -236,6 +237,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       })
       for (const m of meds)
         await s.write('schedule_item', { ...base, id: newId(), schedule_id: sid, medication_id: m.id })
+    }
+    // OM4에서 바꾼 시각은 생활 시간 기본값이 된다(B4). 이미 있는 생활 시간은 고친다
+    for (const slot of slots) {
+      const at = slotTimes[slot]
+      if (!at || at === DEFAULT_LIFE_TIME[slot]) continue
+      const row = (await s.select('life_time', { person_id: person, slot }))[0]
+      await s.write('life_time', row ? { id: row.id, at_time: at } : { ...base, id: newId(), slot, at_time: at })
     }
   }
 
@@ -876,27 +884,37 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         >
           <Question
             q="약 먹을 시간이에요"
-            why="같이 먹는 약은 한 번에 알려 드려요. 시각은 나중에 생활 시간에서 바꿀 수 있어요."
+            why="같이 먹는 약은 한 번에 알려 드려요. 시각을 누르면 바꿀 수 있어요. 바꾼 시각은 생활 시간이 돼요."
           />
           {SLOTS.map((s) => {
             const on = slots.includes(s)
             return (
-              <button
-                key={s}
-                className={on ? 'choice on with-icon' : 'choice with-icon'}
-                aria-pressed={on}
-                onClick={() =>
-                  setSlots((ss) => (on ? ss.filter((x) => x !== s) : SLOTS.filter((x) => x === s || ss.includes(x))))
-                }
-              >
-                <span className="grow">
-                  {SLOT_LABEL[s]} · {DEFAULT_LIFE_TIME[s]}
-                  <small>{meds.map((m) => m.name).join(', ')}</small>
-                </span>
-                <span className={on ? 'check on' : 'check'} aria-hidden>
-                  ✓
-                </span>
-              </button>
+              <div key={s} className="row">
+                <button
+                  className={on ? 'choice on with-icon grow' : 'choice with-icon grow'}
+                  aria-pressed={on}
+                  onClick={() =>
+                    setSlots((ss) => (on ? ss.filter((x) => x !== s) : SLOTS.filter((x) => x === s || ss.includes(x))))
+                  }
+                >
+                  <span className="grow">
+                    {SLOT_LABEL[s]} · {slotTimes[s] ?? DEFAULT_LIFE_TIME[s]}
+                    <small>{meds.map((m) => m.name).join(', ')}</small>
+                  </span>
+                  <span className={on ? 'check on' : 'check'} aria-hidden>
+                    ✓
+                  </span>
+                </button>
+                {on && (
+                  <input
+                    className="field time"
+                    type="time"
+                    aria-label={`${SLOT_LABEL[s]} 시각 바꾸기`}
+                    value={slotTimes[s] ?? DEFAULT_LIFE_TIME[s]}
+                    onChange={(e) => e.target.value && setSlotTimes((t) => ({ ...t, [s]: e.target.value }))}
+                  />
+                )}
+              </div>
             )
           })}
         </Screen>

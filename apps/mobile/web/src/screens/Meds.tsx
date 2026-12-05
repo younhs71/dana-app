@@ -23,6 +23,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   const todayOf = (m: Row) =>
     doses.filter((d) => d.medication_id === m.id && todayIso(new Date(String(d.taken_at))) === today)
   const maxOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.max_per_day ?? 0)
+  const gapOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.interval_hint_min ?? 0)
 
   async function take(m: Row) {
     const now = new Date().toISOString()
@@ -54,18 +55,37 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
           {meds.map((m) => {
             const t = todayOf(m)
             const max = maxOf(m)
+            const rule = rules.find((r) => r.medication_id === m.id)
+            const gap = Number(rule?.interval_hint_min ?? 0)
+            const last = doses.find((d) => d.medication_id === m.id)
+            const nextAt = gap && last ? new Date(Date.parse(String(last.taken_at)) + gap * 60_000) : null
+            const early = nextAt !== null && nextAt.getTime() > Date.now()
             return (
-              <div key={m.id} className="row place-row">
-                <Badge d={ICONS.drop} small />
-                <span className="grow">
-                  <strong>{String(m.name)}</strong>
-                  <small className="sub" style={{ display: 'block' }}>
-                    오늘 {t.length}번{max ? ` / 많아도 ${max}번` : ''}
-                    {t[0] ? ` · 마지막 ${hhmm(String(t[0].taken_at))}` : ''}
-                  </small>
-                </span>
-                <button className="btn small answer" onClick={() => (max && t.length >= max ? setAsk(m) : take(m))}>
-                  먹었어요
+              <div key={m.id} className="card">
+                <div className="row">
+                  <Badge d={ICONS.drop} small />
+                  <span className="grow">
+                    <strong>{String(m.name)}</strong>
+                    <small className="sub" style={{ display: 'block' }}>
+                      {rule?.when_text ? `${String(rule.when_text)} · ` : ''}오늘 {t.length}번
+                      {max ? ` / 많아도 ${max}번` : ''}
+                    </small>
+                  </span>
+                </div>
+                {early && (
+                  // MP4 약 정보에 적힌 간격으로 본 다음 시각(안내만, 막지 않음)
+                  <p className="next-ok" role="status">
+                    다음은 {hhmm(nextAt!.toISOString())}부터 · 약 정보 간격 {gap / 60}시간
+                  </p>
+                )}
+                {t.length > 0 && (
+                  <small className="sub">오늘 먹은 때 · {t.map((d) => hhmm(String(d.taken_at))).join(' · ')}</small>
+                )}
+                <button
+                  className={early ? 'btn small' : 'btn small answer'}
+                  onClick={() => (early || (max && t.length >= max) ? setAsk(m) : take(m))}
+                >
+                  지금 먹었어요
                 </button>
               </div>
             )
@@ -77,7 +97,9 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
       {ask && (
         <Sheet title="한 번 더 볼게요" onClose={() => setAsk(null)}>
           <p>
-            오늘 {todayOf(ask).length}번 적혀 있어요. 받을 때 적어 둔 횟수는 하루 {maxOf(ask)}번까지예요.
+            오늘 {todayOf(ask).length}번 적혀 있어요.
+            {maxOf(ask) ? ` 받을 때 적어 둔 횟수는 하루 ${maxOf(ask)}번까지예요.` : ''}
+            {gapOf(ask) ? ` 약 정보에 적힌 간격은 ${gapOf(ask) / 60}시간이에요.` : ''}
           </p>
           <p className="sub">먹기 전이라면 약사나 의사에게 한 번 물어보세요.</p>
           <button className="btn primary" onClick={() => take(ask)}>
