@@ -65,6 +65,13 @@ const MEAL: { value: Meal; label: string }[] = [
   { value: 'any', label: '식사와 상관없이' },
 ]
 
+/** D-025 한 번 양: 0보다 큰 수만(음수·0·글자는 1), 0.25 단위, 많아도 99 */
+export function validAmount(v: string): number {
+  const n = Number(v)
+  if (!Number.isFinite(n) || n <= 0) return 1
+  return Math.min(99, Math.round(n * 4) / 4 || 0.25)
+}
+
 export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const app = useApp()
   const person = app.person!
@@ -539,7 +546,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 step={0.25}
                 aria-label="직접 양"
                 value={draft.amount}
-                onChange={(e) => setDraft({ ...draft, amount: Number(e.target.value) || 1 })}
+                onChange={(e) => setDraft({ ...draft, amount: validAmount(e.target.value) })}
               />
               <Chips
                 options={['정', '포', 'mL', '캡슐'].map((u) => ({ value: u, label: u }))}

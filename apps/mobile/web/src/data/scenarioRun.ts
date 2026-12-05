@@ -1,5 +1,6 @@
 import { fill, pick, type Facts, type ScenarioDef } from './scenarios'
 import { newId, todayIso, type Store } from './store'
+import { localDay } from '../app/time'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const localStamp = (d: Date) =>
@@ -26,7 +27,7 @@ export async function runScenarios(
   const offStates = new Set(states.filter((s) => s.enabled === false).map((s) => String(s.scenario_code)))
   // 쌓이는 표는 최근 것만 읽는다(앱을 열 때마다 돌므로, 오래 써도 같은 양)
   const msgs = await store.select('chat_message', { person_id: person, room_id: room }, 'created_at desc', 50)
-  const sentToday = msgs.filter((m) => m.scenario_code && String(m.created_at ?? '').slice(0, 10) === today).length
+  const sentToday = msgs.filter((m) => m.scenario_code && localDay(m.created_at) === today).length
   const changes = await store.select('med_change', { person_id: person, kind: 'start' }, 'on_date desc', 50)
   const occ = await store.select('dose_occurrence', { person_id: person, local_date: today, status: 'taken' })
   const prn = await store.select('prn_dose', { person_id: person }, 'taken_at desc', 50)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
-import { addDays, hhmm, localToDate, monthDay } from '../app/time'
+import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios } from '../data/scenarioRun'
@@ -234,6 +234,13 @@ function usePull(refresh: () => Promise<boolean>) {
   }
 }
 
+/** 위험 소식이 가리키는 기록의 아픈 곳 이름(폰 사본에서만 읽음) */
+function RiskWhere(props: { recordId: string }) {
+  const rec = useRows('symptom_record', { id: props.recordId })[0]
+  if (!rec?.place_name) return null
+  return <strong className="risk-where">아픈 곳 · {String(rec.place_name)}</strong>
+}
+
 /** H1 '3시간 남음'(지났으면 '지금') */
 function untilText(at: string): string {
   const min = Math.round((localToDate(at).getTime() - Date.now()) / 60_000)
@@ -242,12 +249,6 @@ function untilText(at: string): string {
   const h = Math.floor(min / 60)
   const m = min % 60
   return m ? `${h}시간 ${m}분 남음` : `${h}시간 남음`
-}
-
-/** 저장된 때(UTC)를 이 폰의 날짜로. 새벽(UTC 전날)에도 오늘로 보이게 */
-function localDay(at: unknown): string {
-  const t = Date.parse(String(at ?? ''))
-  return Number.isNaN(t) ? '' : todayIso(new Date(t))
 }
 
 /** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
@@ -559,10 +560,15 @@ export function ChatRoom(props: {
                 </button>
               </Say>
             )
+          // D-030 내가 쓴 말만 오른쪽, 가족·아이가 쓴 말은 왼쪽에 누가 썼는지
+          const mine = !m.sender_id || m.sender_id === app.me
+          const who = mine ? '' : nameOf(app.persons, String(m.sender_id)) || '가족'
           if (m.kind === 'memo')
             return (
-              <div key={m.id} className="bubble me">
-                <span className="sub">메모 · {hhmm(String(m.created_at ?? ''))}</span>
+              <div key={m.id} className={mine ? 'bubble me' : 'bubble'}>
+                <span className="sub">
+                  {who ? `${who} · ` : ''}메모 · {hhmm(String(m.created_at ?? ''))}
+                </span>
                 <div>{String(m.body)}</div>
               </div>
             )
@@ -576,6 +582,8 @@ export function ChatRoom(props: {
           const body = (
             <>
               <div>{String(m.body)}</div>
+              {/* I-006 위험 소식: 아픈 곳 이름은 앱 안에서만(푸시·잠금 화면에는 없음) */}
+              {risk && <RiskWhere recordId={String(m.subject_key).split(':')[2]} />}
               {risk && (
                 <button className="btn small" onClick={() => openRiskCard(String(m.subject_key).split(':')[2])}>
                   아플 때 카드
@@ -597,7 +605,8 @@ export function ChatRoom(props: {
           return m.sender_kind === 'yeonami' || m.sender_kind === 'system' ? (
             <Say key={m.id}>{body}</Say>
           ) : (
-            <div key={m.id} className="bubble me">
+            <div key={m.id} className={mine ? 'bubble me' : 'bubble'}>
+              {who && <span className="sub">{who}</span>}
               {body}
             </div>
           )
@@ -1155,7 +1164,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
       {next && (
         <button className="list-row card" onClick={props.visit}>
           <span className="grow">
-            <strong>다음 진료 · {monthDay(String(next.starts_at).slice(0, 10))}</strong>
+            <strong>다음 진료 · {monthDay(localDay(next.starts_at))}</strong>
             <small>{dday !== null && dday <= 0 ? '오늘' : `D-${dday}`} · 진료 때 보여 줄 한 장</small>
           </span>
           <span className="chev" aria-hidden>
