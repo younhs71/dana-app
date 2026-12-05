@@ -1,9 +1,10 @@
 // 다나 Azure 인프라 (아키텍처 정의서 나-2)
-// - 새로 만드는 것: dana-env(다나 전용 Container Apps 환경), dana-server(Container App), 관리 ID, dana DB, dana-web·dana-photos 컨테이너
+// - 새로 만드는 것: dana-cae(다나 전용 Container Apps 환경), dana(Container App), 관리 ID, dana DB, dana-web·dana-photos 컨테이너
 // - 같이 쓰는 것(existing): PostgreSQL 서버, Storage 계정, Container Registry
 // - 2026-12-05: 구앱 환경(daoncare-env)이 Express 환경이라 앱별 사용자 도메인이 안 돼(ExpressCustomDomainsNotSupported)
-//   다나 전용 일반 환경(Consumption 프로필만, 기본요금 없음)을 새로 만들고 서버를 dana-server로 옮겼다.
-//   예전 dana-api(구앱 환경)는 이 파일에서 빠졌지만 지우지 않는다(같은 DB라 옛 APK도 동작). 정리는 팀장 승인 뒤 수동으로
+//   다나 전용 일반 환경 dana-cae(WorkloadProfiles 모드, Consumption 프로필만, 기본요금 없음)를 만들고 서버를 dana로 옮겼다.
+//   남은 것(지우지 않음, 정리는 팀장 승인 뒤 수동): 예전 dana-api(구앱 환경, 옛 APK가 씀),
+//   dana-env·dana-server(모드를 안 적어 Express로 만들어진 첫 시도)
 // - 월 0원 목표: 0~1개로 늘고 주는 앱, 로그 저장소·비공개 네트워크 없음.
 //   Key Vault(Standard)는 필드 암호화 KEK용(보안설계 S1). 키 작업 건수 과금이고 서버가 10분 캐시하므로 아주 적다
 // - 비밀번호 없음: DB는 Entra 인증, 서버는 관리 ID. 비밀값은 이 파일·매개변수 파일에 두지 않는다
@@ -16,7 +17,7 @@ param location string = 'japaneast'
 #disable-next-line no-unused-params
 param envName string = ''
 @description('다나 전용 Container Apps 환경 이름(새로 만듦)')
-param danaEnvName string = 'dana-env'
+param danaEnvName string = 'dana-cae'
 @description('같이 쓰는 기존 자원 이름(구앱이 만든 것)')
 param postgresName string
 param storageName string
@@ -51,11 +52,13 @@ param keyVaultName string = 'dana-kv-${uniqueString(resourceGroup().id)}'
 var tags = { app: 'dana', env: 'family', costTarget: 'zero' }
 
 // 다나 전용 일반 환경. Consumption 프로필만(사용한 만큼만, 0까지 줄면 0원), 로그 저장소 없음
-resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
+// 모드를 적지 않으면 Azure가 Express 환경으로 만든다(사용자 도메인 안 됨, 모드는 나중에 못 바꿈) → WorkloadProfiles를 명시
+resource env 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: danaEnvName
   location: location
   tags: tags
   properties: {
+    environmentMode: 'WorkloadProfiles'
     workloadProfiles: [ { name: 'Consumption', workloadProfileType: 'Consumption' } ]
     zoneRedundant: false
   }
@@ -181,7 +184,7 @@ resource certs 'Microsoft.App/managedEnvironments/managedCertificates@2024-03-01
 }]
 
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
-  name: 'dana-server'
+  name: 'dana'
   location: location
   tags: tags
   identity: {
