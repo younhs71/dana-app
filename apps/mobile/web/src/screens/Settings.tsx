@@ -6,8 +6,11 @@ import { DanaCore } from '../bridge/core'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { CONSENT_TEXT_VERSION, FamilyError, NeedNetwork } from '../data/people'
 import { newId } from '../data/store'
-import { Badge, Choice, ICONS, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
+import { hhmm } from '../app/time'
+import { inviteUrl, type Invite } from '../data/invites'
+import type { Row } from '../bridge/core'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean }
 
@@ -145,6 +148,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
           </div>
         </>
       )}
+      {app.person && app.person !== app.me && <PersonAlerts person={app.person} />}
       <PushTestRow />
       <p className="section">약 시각</p>
       <div className="group">
@@ -337,6 +341,8 @@ export function MyInfo(props: { onBack: () => void }) {
         {saved && <p className="notice">{saved}</p>}
         <p className="sub">실명·전화번호는 받지 않아요. 잠금 화면 알림에는 이름이 나오지 않아요</p>
       </div>
+      <Conditions person={me} canEdit={canManage} />
+      {app.person === app.me && <MovePhone />}
       <p className="section">동의</p>
       <div className="group">
         {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
@@ -584,5 +590,190 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
         </Sheet>
       )}
     </Screen>
+  )
+}
+
+type Cond = { name: string; year: number | null }
+
+function parseConds(raw: unknown): Cond[] {
+  try {
+    const v = JSON.parse(String(raw ?? '[]')) as Cond[]
+    return Array.isArray(v) ? v.filter((c) => c && typeof c.name === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** OP7·OP8 병 이름 · 처음 진단받은 해(서버에 암호화해 저장, 12/5 팀장). 진료 한 장에 함께 적힌다 */
+function Conditions(props: { person: Row; canEdit: boolean }) {
+  const app = useApp()
+  const list = parseConds(props.person.conditions)
+  const [name, setName] = useState('')
+  const [year, setYear] = useState<number | ''>('')
+  const THIS_YEAR = new Date().getFullYear()
+  async function save(next: Cond[]) {
+    await app.store.write('person', { id: props.person.id, conditions: JSON.stringify(next) })
+    app.bump()
+  }
+  return (
+    <>
+      <p className="section">병 이름 · 처음 진단받은 해</p>
+      <div className="group">
+        {list.length === 0 && <p className="sub pad">아직 적지 않았어요. 진료 받고 나서 적어도 돼요</p>}
+        {list.map((c, i) => (
+          <div key={`${c.name}-${i}`} className="row place-row">
+            <span className="grow">
+              <strong>{c.name}</strong>
+              <small className="sub" style={{ display: 'block' }}>
+                {c.year ? `${c.year}년 진단 · ${Math.max(0, THIS_YEAR - c.year)}년 됐어요` : '진단받은 해 모름'}
+              </small>
+            </span>
+            {props.canEdit && (
+              <button className="btn text" onClick={() => save(list.filter((_, j) => j !== i))}>
+                빼기
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {props.canEdit && (
+        <div className="card">
+          <input
+            className="field"
+            aria-label="병 이름"
+            placeholder="병원에서 들은 병 이름"
+            maxLength={40}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <input
+            className="field"
+            aria-label="처음 진단받은 해"
+            inputMode="numeric"
+            placeholder="처음 진단받은 해(모르면 비워 두세요)"
+            value={year}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(/\D/g, '').slice(0, 4))
+              setYear(n ? Math.min(n, THIS_YEAR) : '')
+            }}
+          />
+          <button
+            className="btn answer"
+            disabled={!name.trim() || (year !== '' && year < 1900)}
+            onClick={async () => {
+              await save([...list, { name: name.trim(), year: year === '' ? null : year }])
+              setName('')
+              setYear('')
+            }}
+          >
+            병 이름 더하기
+          </button>
+          <p className="sub">이 정보는 암호화해 보관하고, 잠금 화면 알림에는 나오지 않아요</p>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** X7 새 폰으로 옮기기: 이 사람을 새 폰에 잇는 초대(링크 7일·코드 10분). 새 폰에서 '초대를 받았어요'로 넣는다 */
+function MovePhone() {
+  const app = useApp()
+  const [inv, setInv] = useState<Invite | null>(null)
+  const [err, setErr] = useState('')
+  async function make() {
+    setErr('')
+    try {
+      setInv(await app.invites.create(app.me!, 'patient_phone'))
+    } catch {
+      setErr('인터넷에 연결되면 다시 눌러 주세요')
+    }
+  }
+  return (
+    <>
+      <p className="section">새 폰으로 옮기기</p>
+      <div className="card">
+        {inv ? (
+          <>
+            <p>새 폰에서 다나를 열고 「초대를 받았어요」에 이 코드를 넣어요</p>
+            <p className="big-time" style={{ textAlign: 'center', letterSpacing: 4 }} aria-label="옮기기 코드">
+              {inv.code.slice(0, 3)} {inv.code.slice(3)}
+            </p>
+            <p className="sub" style={{ textAlign: 'center' }}>
+              {hhmm(inv.code_expires_at)}까지
+            </p>
+            <button
+              className="btn"
+              onClick={() =>
+                navigator.share?.({ title: '다나 옮기기', url: inviteUrl(inv.link_token) }).catch(() => undefined)
+              }
+            >
+              링크 보내기
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="sub">기록은 서버에 있어서 새 폰에 그대로 이어져요. 옛 폰은 그대로 써도 되고 지워도 돼요</p>
+            <button className="btn answer" onClick={make}>
+              옮기기 코드 만들기
+            </button>
+          </>
+        )}
+        {err && <p className="notice">{err}</p>}
+      </div>
+    </>
+  )
+}
+
+const ALERT_KIND: [string, string, string][] = [
+  ['no_record', '약 기록이 아직 없을 때', '정한 시간이 지나도 기록이 없으면'],
+  ['risk_card', '많이 아플 때 · 중요 증상', '바로 알려요'],
+  ['daily_summary', '하루 요약', '저녁 8시, 숫자만'],
+  ['visit', '진료', '일주일 전 · 다녀온 다음 날'],
+  ['end_soon', '약 끝나기 전', '3일 전 · 하루 전'],
+]
+
+/** GM8 알림 · 사람별: 이 사람에 대해 내 폰으로 받을 소식(보기만 가족도 자기 설정은 고친다) */
+function PersonAlerts(props: { person: string }) {
+  const app = useApp()
+  const prefs = useRows('alert_pref', { person_id: props.person, receiver_id: app.me })
+  const set = async (row: Row, patch: Record<string, unknown>) => {
+    await app.store.write('alert_pref', { id: row.id, ...patch })
+    app.bump()
+  }
+  if (prefs.length === 0) return null
+  return (
+    <>
+      <p className="section">{nameOf(app.persons, props.person)} 소식 · 내 폰으로</p>
+      <div className="group">
+        {ALERT_KIND.map(([kind, title, sub]) => {
+          const row = prefs.find((p) => p.kind === kind)
+          if (!row) return null
+          const on = Boolean(row.enabled)
+          return (
+            <div key={kind}>
+              <button
+                className="choice with-icon"
+                role="switch"
+                aria-checked={on}
+                onClick={() => set(row, { enabled: !on })}
+              >
+                <span className="grow">
+                  {title}
+                  <small>{sub}</small>
+                </span>
+                <span className={on ? 'switch on' : 'switch'} aria-hidden />
+              </button>
+              {kind === 'no_record' && on && (
+                <Chips
+                  options={[15, 30, 60].map((m) => ({ value: m, label: m === 60 ? '1시간 뒤' : `${m}분 뒤` }))}
+                  value={Number(row.delay_min ?? 30)}
+                  onChange={(m) => set(row, { delay_min: m })}
+                />
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 }

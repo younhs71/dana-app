@@ -1227,3 +1227,21 @@ textarea.field {
   text-align: center;
   background: var(--bg);
 }
+
+.week-dots {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+.week-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-line);
+}
+.week-dots i.on {
+  background: var(--accent-line);
+}
+.week-dots i.none {
+  border-color: var(--line);
+}

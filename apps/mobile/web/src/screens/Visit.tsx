@@ -187,6 +187,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
   const s = summarize({ records, noSymptom, occurrences, bundles, person }, from, to)
+  // OP7·OP8 병 이름 · 진단받은 해(진료 한 장 맨 위)
+  const conds = conditionsOf(app.persons.find((p) => p.id === person)?.conditions)
   const answered = helpful ?? (saved?.helpful as boolean | null | undefined) ?? null
 
   async function rate(yes: boolean) {
@@ -202,7 +204,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     app.bump()
   }
   async function share() {
-    const text = sheetText(s, monthDay)
+    const head = conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')
+    const text = (head ? `${head}\n` : '') + sheetText(s, monthDay)
     if (navigator.share) await navigator.share({ text }).catch(() => undefined)
     else await navigator.clipboard?.writeText(text)
   }
@@ -212,6 +215,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       <p className="sub">
         {monthDay(from)} ~ {monthDay(to)}
       </p>
+      {conds.length > 0 && <p>{conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')}</p>}
       <h3>아픈 곳</h3>
       {s.places.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.places.map((p) => (
@@ -273,4 +277,13 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       </div>
     </Screen>
   )
+}
+
+export function conditionsOf(raw: unknown): { name: string; year: number | null }[] {
+  try {
+    const v = JSON.parse(String(raw ?? '[]')) as { name: string; year: number | null }[]
+    return Array.isArray(v) ? v.filter((c) => c && typeof c.name === 'string') : []
+  } catch {
+    return []
+  }
 }

@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
 import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
@@ -62,11 +62,17 @@ function AdultShell(props: { firstTime: boolean }) {
   const [stack, setStack] = useState<Route[]>([{ tab: 'C7' }])
   const route = stack[stack.length - 1]
   const [first, setFirst] = useState(props.firstTime)
+  const firstTab = useRef(false)
   const open = (r: Route) => setStack((s) => [...s, r])
   const replace = (r: Route) => setStack((s) => [...s.slice(0, -1), r])
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
   // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
-  const tab = (t: Tab) =>
+  const tab = (t: Tab) => {
+    // 처음 안내(C7a)를 본 뒤 처음 누른 탭(지표 first_list_opened, 한 번만)
+    if (firstTab.current) {
+      firstTab.current = false
+      app.people.metric('first_list_opened', { tab: t })
+    }
     setStack(
       t === 'C7'
         ? [{ tab: 'C7' }]
@@ -74,6 +80,7 @@ function AdultShell(props: { firstTime: boolean }) {
           ? [{ tab: 'C7' }, { name: 'visit' }]
           : [{ tab: 'C7' }, { tab: t }],
     )
+  }
   const go = (to: ScenarioGo) => open({ name: to })
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
@@ -154,7 +161,10 @@ function AdultShell(props: { firstTime: boolean }) {
           open={() => open({ name: 'room' })}
           family={() => open({ name: 'family' })}
           firstTime={first}
-          onSeen={() => setFirst(false)}
+          onSeen={() => {
+            setFirst(false)
+            firstTab.current = true
+          }}
         />
       )
     case 'H1':

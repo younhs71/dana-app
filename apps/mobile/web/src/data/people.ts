@@ -20,6 +20,8 @@ export interface People {
   setPermission(personId: string, guardianId: string, permission: 'manage' | 'view'): Promise<void>
   /** X3 가족 빼기 · 그만 보기(guardianId가 나) */
   removeGuardian(personId: string, guardianId: string): Promise<void>
+  /** 파일럿 지표(FR-PLT-002): 정해진 이름·값만, 실패해도 그만(화면을 막지 않음) */
+  metric(name: 'person_added' | 'scenario_answered' | 'first_list_opened', props: Record<string, string>): void
   /** S11 보호자 부르기: 같이 보는 가족 폰에 '찾아요'. 보낸 가족 수 */
   callFamily(personId: string): Promise<number>
   /** X7 기록 모두 지우기. 바로 아무도 못 보고, 돌려준 시각(30일 뒤)에 서버가 실제로 지운다 */
@@ -61,7 +63,18 @@ export function serverPeople(call: Call, store: Store): People {
   }
   return {
     createMe: (p) => post('/v1/me/person', p),
-    createOther: (p) => post('/v1/people', p),
+    createOther: async (p) => {
+      const id = await post('/v1/people', p)
+      void call({
+        method: 'POST',
+        path: '/v1/metrics',
+        body: { name: 'person_added', props: { relation: p.relation } },
+      }).catch(() => null)
+      return id
+    },
+    metric: (name, props) => {
+      void call({ method: 'POST', path: '/v1/metrics', body: { name, props } }).catch(() => null)
+    },
     pushTest: async () => {
       const r = await call<PushTest>({ method: 'POST', path: '/v1/devices/push/test', body: {} }).catch(() => null)
       return r?.status === 200 && r.data ? r.data : { ok: false, step: 'network' }
@@ -203,6 +216,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
       if (link) await store.write('care_link', { id: link.id }, { delete: true })
     },
     callFamily: () => Promise.reject(new NeedNetwork('서버 없음')),
+    metric: () => undefined,
     async erase(personId) {
       for (const link of await store.select('care_link', { person_id: personId }))
         await store.write('care_link', { id: link.id }, { delete: true })
