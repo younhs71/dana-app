@@ -46,9 +46,10 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
   )
   const endMap = new Map<string, string>()
   for (const m of await store.select('medication', { person_id: person })) {
-    if (!m.ends_on || m.is_prn || m.remind_before_end === false || !active.has(String(m.bundle_id))) continue
+    const ends = endsOnOf(m)
+    if (!ends || m.is_prn || m.remind_before_end === false || !active.has(String(m.bundle_id))) continue
     const prev = endMap.get(String(m.bundle_id))
-    if (!prev || String(m.ends_on) < prev) endMap.set(String(m.bundle_id), String(m.ends_on))
+    if (!prev || ends < prev) endMap.set(String(m.bundle_id), ends)
   }
   const endings = [...endMap].map(([bundleId, endsOn]) => ({ bundleId, name: active.get(bundleId)!, endsOn }))
   const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
@@ -108,4 +109,17 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     )
   }
   return send.length
+}
+
+/**
+ * 약 끝나는 날: 서버가 계산해 넣은 ends_on, 아직 없으면(오프라인·방금 등록·브라우저) 처방일 + 며칠분 − 1.
+ * 서버 계산(sync.derive)과 같은 규칙이라 동기화 뒤에도 값이 바뀌지 않는다(W3: 등록 직후 SC15가 안 나오던 원인).
+ */
+export function endsOnOf(m: Record<string, unknown>): string | null {
+  if (m.ends_on) return String(m.ends_on)
+  const days = Number(m.days_supply ?? 0)
+  if (!m.prescribed_on || !days) return null
+  const d = new Date(`${String(m.prescribed_on)}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days - 1)
+  return d.toISOString().slice(0, 10)
 }
