@@ -239,7 +239,7 @@ def accept_invite(
                 person_id=target,
             )
         # 초대로 들어온 보호자도 알림을 받는다(전에는 직접 등록한 보호자만 기본값이 있어 푸시가 가지 않았다)
-        alert_defaults(db, actor, target, actor.person_id)
+        alert_defaults(db, actor, target, str(actor.person_id))
 
     with bypass(db):
         rows.update(
