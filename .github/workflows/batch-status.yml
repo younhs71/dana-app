@@ -52,7 +52,10 @@ jobs:
           URL: ${{ vars.DANA_SERVER_URL }}
           SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
         run: |
-          URL=${URL:-https://dana-api.yoonmaru.com}
+          # tick.yml과 같이: 사용자 도메인(서버 dana)이 살아 있으면 그쪽, 아니면 저장소 변수의 기본 주소
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+            URL=https://dana-api.yoonmaru.com
+          fi
           # 원천을 부르지 않는 상태 주소. 응답에 키·주소 없음(dana/drugs.py status)
           if ! curl -fsS -m 90 --retry 2 "$URL/internal/jobs/drugs/status" -H "X-Dana-Internal: $SECRET" -o st.json; then
             echo "::warning::약 목록 상태를 읽지 못함"; exit 0
