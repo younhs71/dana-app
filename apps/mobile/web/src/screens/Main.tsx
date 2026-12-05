@@ -113,10 +113,16 @@ const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
   SC08: { 바뀌었어요: 'add' },
   SC09: { '한 장 보기': 'records' },
   SC14: { 볼게요: 'visit' },
+  SC15: { '새 약 넣기': 'add' },
 }
 
 /** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 여남이가 먼저 거는 말(시나리오). 약이 없으면 C11 안내 */
-export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (to: ScenarioGo) => void }) {
+export function ChatRoom(props: {
+  onBack: () => void
+  addMed: () => void
+  go: (to: ScenarioGo) => void
+  openBundle?: (id: string) => void
+}) {
   const app = useApp()
   const doses = useDoses()
   const where = app.person ? { person_id: app.person } : null
@@ -135,6 +141,9 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
     if (m.scenario_code === 'SC02' && String(m.subject_key).startsWith('prn:') && button !== '더 아파요')
       await app.store.write('prn_dose', { id: String(m.subject_key).slice(4), recheck_answer: button })
     app.bump()
+    // SC15 그만 먹어요 → 그 묶음 고치기(그만 먹기는 거기서 한 번 더 확인)
+    if (m.scenario_code === 'SC15' && button === '그만 먹어요' && String(m.subject_key).startsWith('bundle:'))
+      return props.openBundle?.(String(m.subject_key).slice(7))
     const to = SCENARIO_NEXT[String(m.scenario_code)]?.[button]
     if (to) props.go(to)
   }

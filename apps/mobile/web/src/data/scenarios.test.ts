@@ -11,6 +11,7 @@ const defs: ScenarioDef[] = [
   ['SC12', 4],
   ['SC08', 4],
   ['SC14', 4],
+  ['SC15', 4],
 ].map(([code, priority]) => ({
   code: String(code),
   priority: Number(priority),
@@ -94,5 +95,18 @@ describe('시나리오 엔진', () => {
     expect(candidates(base({ visits: [{ id: 'v1', at: '2026-12-04T10:00' }] })).map((x) => x.code)).toContain('SC08')
     const sent = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }], lastKey: { SC14: 'SC14:v1' } })
     expect(pick(defs, sent).send.map((x) => x.code)).not.toContain('SC14')
+  })
+
+  it('약 끝나는 날 3일 전·하루 전·당일(SC15), 묶음·날마다 한 번', () => {
+    const at = (endsOn: string) => candidates(base({ endings: [{ bundleId: 'b1', name: '아침 약', endsOn }] }))
+    expect(at('2026-12-08').find((c) => c.code === 'SC15')?.vars?.when).toBe('3일 뒤')
+    expect(at('2026-12-06').find((c) => c.code === 'SC15')?.vars?.when).toBe('내일')
+    expect(at('2026-12-05').find((c) => c.code === 'SC15')?.vars?.when).toBe('오늘')
+    expect(at('2026-12-07').map((c) => c.code)).not.toContain('SC15')
+    const f = base({
+      endings: [{ bundleId: 'b1', name: '아침 약', endsOn: '2026-12-06' }],
+      lastKey: { SC15: 'SC15:b1:2026-12-06:1' },
+    })
+    expect(pick(defs, f).send.map((c) => c.code)).not.toContain('SC15')
   })
 })

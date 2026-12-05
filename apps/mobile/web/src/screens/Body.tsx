@@ -3,11 +3,12 @@ import { MoodPic } from '../ui/yeonami'
 import { nameOf, useApp, useRows } from '../app/context'
 import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
-import type { Row } from '../bridge/core'
+import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
-import { Chips, Screen } from '../ui/kit'
+import { Chips, Screen, Sheet } from '../ui/kit'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
+import { Calendar, Trend } from './Records'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -379,61 +380,215 @@ export function DayRecords(props: { onBack: () => void }) {
   const recs = useRows('symptom_record', { person_id: who.person, local_date: date })
   const none = useRows('no_symptom_day', { person_id: who.person, local_date: date })
   const doses = useDoses(date)
-  const days = Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i - 6))
+  const [view, setView] = useState<'day' | 'trend' | 'cal'>('day')
+  // 고른 날이 가운데 오게(오늘보다 뒤로는 안 감)
+  const end = [addDays(date, 3), todayIso()].sort()[0]
+  const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6))
   const words = WORDS[who.scale] ?? WORDS.adult5
   const taken = doses.filter((d) => d.status === 'taken').length
+  const [editRec, setEditRec] = useState<Row | null>(null)
+  const [fixDose, setFixDose] = useState<Dose | null>(null)
+  const [pickTime, setPickTime] = useState<Dose | null>(null)
   return (
     <Screen title="지난 기록" onBack={props.onBack}>
-      <div className="days" role="radiogroup" aria-label="날짜">
-        {days.map((d) => (
-          <button
-            key={d}
-            role="radio"
-            aria-checked={d === date}
-            className={d === date ? 'day on' : 'day'}
-            onClick={() => setDate(d)}
-          >
-            <small>{'일월화수목금토'[new Date(`${d}T00:00`).getDay()]}</small>
-            {Number(d.slice(8))}
-          </button>
-        ))}
-      </div>
-      <p className="section">{monthDay(date)} · 아픈 곳</p>
-      {recs.length === 0 && <p className="sub">{none.length ? '아픈 곳 없었어요' : '아픈 곳 기록이 없어요'}</p>}
-      {recs.map((r) => (
-        <div key={r.id} className="card">
-          <div className="row">
-            <strong className="grow">{String(r.place_name)}</strong>
-            <span>{words.find((w) => w.value === r.severity_word)?.label ?? `${String(r.severity)}/5`}</span>
+      <Chips
+        options={[
+          { value: 'day', label: '하루' },
+          { value: 'trend', label: '추이' },
+          { value: 'cal', label: '달력' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      {view === 'trend' && <Trend person={who.person} />}
+      {view === 'cal' && (
+        <Calendar
+          person={who.person}
+          pick={(d) => {
+            setDate(d)
+            setView('day')
+          }}
+        />
+      )}
+      {view === 'day' && (
+        <>
+          <div className="days" role="radiogroup" aria-label="날짜">
+            {days.map((d) => (
+              <button
+                key={d}
+                role="radio"
+                aria-checked={d === date}
+                className={d === date ? 'day on' : 'day'}
+                onClick={() => setDate(d)}
+              >
+                <small>{'일월화수목금토'[new Date(`${d}T00:00`).getDay()]}</small>
+                {Number(d.slice(8))}
+              </button>
+            ))}
           </div>
-          <p className="sub">
-            {hhmm(String(r.started_at))}
-            {r.duration_min ? ` · ${String(r.duration_min)}분쯤` : ''} ·{' '}
-            {r.entered_by === who.person ? '직접 적음' : `${nameOf(app.persons, String(r.entered_by))}가 대신`}
+          <p className="section">{monthDay(date)} · 아픈 곳</p>
+          {recs.length === 0 && <p className="sub">{none.length ? '아픈 곳 없었어요' : '아픈 곳 기록이 없어요'}</p>}
+          {recs.map((r) => (
+            <div key={r.id} className="card">
+              <div className="row">
+                <strong className="grow">{String(r.place_name)}</strong>
+                <span>{words.find((w) => w.value === r.severity_word)?.label ?? `${String(r.severity)}/5`}</span>
+              </div>
+              <div className="row">
+                <p className="sub grow">
+                  {hhmm(String(r.started_at))}
+                  {r.duration_min
+                    ? ` · ${String(r.duration_min)}분쯤`
+                    : r.duration_unknown
+                      ? ' · 얼마나 오래인지 모름'
+                      : ''}{' '}
+                  · {r.entered_by === who.person ? '직접 적음' : `${nameOf(app.persons, String(r.entered_by))}가 대신`}
+                  {Number(r.version ?? 1) > 1 ? ' · 고침' : ''}
+                </p>
+                <button className="btn text" onClick={() => setEditRec(r)}>
+                  고치기
+                </button>
+              </div>
+            </div>
+          ))}
+          <p className="section">
+            약 {taken}/{doses.length}
           </p>
-        </div>
-      ))}
-      <p className="section">
-        약 {taken}/{doses.length}
-      </p>
-      <div className="group">
-        {doses.length === 0 && <p className="sub pad">이날 먹을 약이 없었어요</p>}
-        {doses.map((d) => (
-          <div key={d.id} className="row dose-row med-row">
-            <span className="when big">{hhmm(d.plannedAt)}</span>
-            <span className="grow">{slotName(d)}</span>
-            <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
-              {d.status === 'taken'
-                ? '먹었어요'
-                : d.status === 'not_taken'
-                  ? '안 먹어요'
-                  : d.status === 'postponed'
-                    ? '미룸'
-                    : '기록이 아직 없어요'}
-            </span>
+          <div className="group">
+            {doses.length === 0 && <p className="sub pad">이날 먹을 약이 없었어요</p>}
+            {doses.map((d) => (
+              <button key={d.id} className="row dose-row med-row list-row" onClick={() => setFixDose(d)}>
+                <span className="when big">{hhmm(d.plannedAt)}</span>
+                <span className="grow">{slotName(d)}</span>
+                <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
+                  {d.status === 'taken'
+                    ? '먹었어요'
+                    : d.status === 'not_taken'
+                      ? '안 먹어요'
+                      : d.status === 'postponed'
+                        ? '미룸'
+                        : '기록이 아직 없어요'}
+                </span>
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+          {doses.length > 0 && <p className="sub">약 줄을 누르면 기록을 고치거나 더해요</p>}
+        </>
+      )}
+      {editRec && <RecordEdit rec={editRec} words={words} onClose={() => setEditRec(null)} />}
+      {fixDose && (
+        <Sheet title={`${slotName(fixDose)} · ${hhmm(fixDose.plannedAt)}`} onClose={() => setFixDose(null)}>
+          <button
+            className="btn answer"
+            onClick={() => {
+              setPickTime(fixDose)
+              setFixDose(null)
+            }}
+          >
+            {who.via === 'self' ? '먹었어요' : '먹였어요'} · 시각 고르기
+          </button>
+          <button
+            className="btn"
+            onClick={async () => {
+              await app.store.answer(fixDose.id, 'not_taken', { personId: who.person })
+              app.bump()
+              setFixDose(null)
+            }}
+          >
+            안 먹었어요
+          </button>
+          <p className="sub">고른 시각대로 남아요 · 예정과 2시간 넘게 차이 나면 '나중에 적음'으로 표시돼요</p>
+        </Sheet>
+      )}
+      {pickTime && (
+        <TakenTimeSheet
+          dose={pickTime}
+          onClose={() => setPickTime(null)}
+          onPick={async (iso) => {
+            await app.store.answer(pickTime.id, 'taken', { takenAt: iso, personId: who.person })
+            app.bump()
+            setPickTime(null)
+          }}
+        />
+      )}
     </Screen>
+  )
+}
+
+/** R3 몸 기록 고치기: 세기 · 시작 시각(그날 안, 지금보다 뒤 불가) · 얼마나 오래 · 지우기(두 번 확인) */
+function RecordEdit(props: { rec: Row; words: { value: string; label: string; n: number }[]; onClose: () => void }) {
+  const app = useApp()
+  const r = props.rec
+  const start = new Date(String(r.started_at))
+  const [word, setWord] = useState(String(r.severity_word))
+  const [time, setTime] = useState(
+    `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
+  )
+  const [dur, setDur] = useState<number>(r.duration_unknown ? -1 : Number(r.duration_min ?? 30))
+  const [sure, setSure] = useState(false)
+  const at = () => {
+    const [h, m] = time.split(':').map(Number)
+    const d = new Date(`${String(r.local_date)}T00:00`)
+    d.setHours(h, m, 0, 0)
+    return d
+  }
+  const future = at() > new Date()
+  async function save() {
+    const w = props.words.find((x) => x.value === word)!
+    await app.store.write('symptom_record', {
+      id: r.id,
+      severity: w.n,
+      severity_word: w.value,
+      started_at: at().toISOString(),
+      duration_min: dur === -1 ? null : dur,
+      duration_unknown: dur === -1,
+    })
+    app.bump()
+    props.onClose()
+  }
+  async function remove() {
+    await app.store.write('symptom_record', { id: r.id }, { delete: true })
+    app.bump()
+    props.onClose()
+  }
+  return (
+    <Sheet title={`${String(r.place_name)} 기록 고치기`} onClose={props.onClose}>
+      <p className="section">얼마나 아팠는지</p>
+      <Chips options={props.words.map((w) => ({ value: w.value, label: w.label }))} value={word} onChange={setWord} />
+      <p className="section">언제부터</p>
+      <input
+        className="field time"
+        type="time"
+        aria-label="시작 시각"
+        value={time}
+        onChange={(e) => e.target.value && setTime(e.target.value)}
+      />
+      {future && <p className="notice">지금보다 뒤 시각은 못 골라요</p>}
+      <p className="section">얼마나 오래</p>
+      <Chips
+        options={[
+          { value: 10, label: '10분' },
+          { value: 30, label: '30분' },
+          { value: 60, label: '1시간' },
+          { value: 120, label: '2시간' },
+          { value: -1, label: '모름' },
+        ]}
+        value={dur}
+        onChange={setDur}
+      />
+      <button className="btn primary" disabled={future} onClick={save}>
+        고친 대로 저장
+      </button>
+      {sure ? (
+        <button className="btn" onClick={remove}>
+          정말 지울게요
+        </button>
+      ) : (
+        <button className="btn text" onClick={() => setSure(true)}>
+          이 기록 지우기
+        </button>
+      )}
+      <p className="sub">고친 기록에는 '고침'이 함께 남아요</p>
+    </Sheet>
   )
 }
