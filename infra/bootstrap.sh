@@ -24,7 +24,7 @@ PG=""
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 cleanup() {
-  [ -n "$PG" ] && az postgres flexible-server firewall-rule delete -g "$RG" -n "$PG" -r "$FW_RULE" --yes -o none 2>/dev/null || true
+  [ -n "$PG" ] && az postgres flexible-server firewall-rule delete -g "$RG" --server-name "$PG" --name "$FW_RULE" --yes -o none 2>/dev/null || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -118,11 +118,11 @@ ME_UPN=$(az ad signed-in-user show --query userPrincipalName -o tsv)
 az postgres flexible-server microsoft-entra-admin create -g "$RG" -s "$PG" -u "$ME_UPN" -i "$ME_OID" -t User -o none 2>/dev/null ||
   az postgres flexible-server ad-admin create -g "$RG" -s "$PG" -u "$ME_UPN" -i "$ME_OID" -t User -o none
 MYIP=$(curl -fsS https://api.ipify.org)
-az postgres flexible-server firewall-rule create -g "$RG" -n "$PG" -r "$FW_RULE" --start-ip-address "$MYIP" --end-ip-address "$MYIP" -o none
+az postgres flexible-server firewall-rule create -g "$RG" --server-name "$PG" --name "$FW_RULE" --start-ip-address "$MYIP" --end-ip-address "$MYIP" -o none
 PGHOST=$(az postgres flexible-server show -g "$RG" -n "$PG" --query fullyQualifiedDomainName -o tsv)
 PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv) \
   psql "host=$PGHOST dbname=postgres user=$ME_UPN sslmode=require" -v ON_ERROR_STOP=0 -q -f infra/sql/dana-role.sql
-az postgres flexible-server firewall-rule delete -g "$RG" -n "$PG" -r "$FW_RULE" --yes -o none
+az postgres flexible-server firewall-rule delete -g "$RG" --server-name "$PG" --name "$FW_RULE" --yes -o none
 echo "완료(임시 방화벽 규칙은 지움)"
 
 step "5-4. 서버 이미지 만들기(Registry 안에서)"
