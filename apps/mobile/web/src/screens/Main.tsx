@@ -436,9 +436,9 @@ export function More(props: {
   records: () => void
   invite: () => void
   visit: () => void
+  alarm: () => void
+  info: () => void
 }) {
-  const app = useApp()
-  const [status, setStatus] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
   return (
     <Screen title="더보기" tabs>
       <p className="section">기록과 진료</p>
@@ -480,7 +480,7 @@ export function More(props: {
           <MoreIcon d="M8 8m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 19c0-3 2.2-5 5-5s5 2 5 5M16.5 9.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
           <span className="grow">
             <strong>가족</strong>
-            <small>초대 · 아이 폰 잇기</small>
+            <small>같이 보는 가족 · 초대 · 아이 폰 잇기</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -499,40 +499,26 @@ export function More(props: {
       </div>
       <p className="section">설정</p>
       <div className="group">
-        <button className="list-row" onClick={async () => setStatus(await app.store.alarmStatus())}>
+        <button className="list-row" onClick={props.alarm}>
           <MoreIcon d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
           <span className="grow">
             <strong>알림</strong>
-            <small>소리 · 정확한 알람 · 배터리 제한 풀기</small>
+            <small>폰 허락 · 배터리 제한 풀기 · 밤 정리</small>
           </span>
           <span className="chev" aria-hidden>
             ›
           </span>
         </button>
-        {status && (
-          <div className="status">
-            <div className="row">
-              <span className="grow">알림</span>
-              {status.notifications ? (
-                <span className="pill on">켜짐</span>
-              ) : (
-                <button className="btn small answer" onClick={() => app.store.requestPermission('notifications')}>
-                  켜기
-                </button>
-              )}
-            </div>
-            <div className="row">
-              <span className="grow">정확한 시간에 울리기</span>
-              {status.exactAlarm ? (
-                <span className="pill on">켜짐</span>
-              ) : (
-                <button className="btn small answer" onClick={() => app.store.requestPermission('exactAlarm')}>
-                  켜기
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        <button className="list-row" onClick={props.info}>
+          <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+          <span className="grow">
+            <strong>내 정보</strong>
+            <small>부르는 이름 · 동의 다시 보기 · 폰과 앱</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
       </div>
       <Tabs on="X1" go={props.tab} />
     </Screen>

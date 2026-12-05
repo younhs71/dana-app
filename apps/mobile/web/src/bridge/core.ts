@@ -55,9 +55,10 @@ export interface DanaCorePlugin {
     cancelled: boolean
     lines: { text: string; x: number; y: number; h: number }[]
   }>
-  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean }>
-  /** 권한 요청(알림은 시스템 물음, 정확한 알람은 설정 화면) */
-  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' }): Promise<void>
+  /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
+  /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */
+  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' }): Promise<void>
 }
 
 export const DanaCore = registerPlugin<DanaCorePlugin>('DanaCore')

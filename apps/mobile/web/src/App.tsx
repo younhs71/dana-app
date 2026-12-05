@@ -13,6 +13,7 @@ import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { LifeTime } from './screens/LifeTime'
 import { BundleEdit, PrnTake } from './screens/Meds'
+import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
@@ -28,6 +29,7 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
+  | { name: 'alarm' | 'info' | 'familyList' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
   | { name: 'kidSettings' }
@@ -59,7 +61,7 @@ function AdultShell(props: { firstTime: boolean }) {
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
   // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
   const tab = (t: Tab) => setStack(t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }])
-  const go = (to: ScenarioGo) => open(to === 'alarm' ? { tab: 'X1' } : { name: to })
+  const go = (to: ScenarioGo) => open({ name: to })
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
     if (stack.length <= 1) return false
@@ -68,6 +70,12 @@ function AdultShell(props: { firstTime: boolean }) {
   }, 0)
   if ('name' in route) {
     switch (route.name) {
+      case 'alarm':
+        return <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} />
+      case 'info':
+        return <MyInfo onBack={back} />
+      case 'familyList':
+        return <FamilyList onBack={back} invite={() => open({ name: 'invite' })} />
       case 'prn':
         return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
       case 'bundle':
@@ -152,8 +160,10 @@ function AdultShell(props: { firstTime: boolean }) {
           lifeTime={() => open({ name: 'life' })}
           places={() => open({ name: 'places' })}
           records={() => open({ name: 'records' })}
-          invite={() => open({ name: 'invite' })}
+          invite={() => open({ name: 'familyList' })}
           visit={() => open({ name: 'visit' })}
+          alarm={() => open({ name: 'alarm' })}
+          info={() => open({ name: 'info' })}
         />
       )
   }

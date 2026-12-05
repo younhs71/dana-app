@@ -6,6 +6,7 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
@@ -92,6 +93,10 @@ class DanaCorePlugin : Plugin() {
     fun dbWrite(call: PluginCall) = background(call) {
         val table = call.getString("table") ?: error("table")
         val row = JSONObject((call.getObject("row") ?: error("row")).toString())
+        // 폰 설정은 이 폰 것만: 화면은 폰 번호를 모르므로 여기서 채운다
+        if (table == "device_setting" && !row.has("device_id")) {
+            row.put("device_id", local.metaGet(LocalStore.META_DEVICE) ?: error("device"))
+        }
         LocalStore(local).write(table, row, call.getBoolean("delete", false) ?: false)
         // 쓰기는 이미 끝났다. 알람 다시 걸기가 실패해도 쓰기를 실패로 돌려주지 않는다(다음 실행 때 다시 건다)
         if (table in ALARM_TABLES) runCatching { AlarmScheduler.reschedule(context) }
@@ -202,10 +207,13 @@ class DanaCorePlugin : Plugin() {
     fun alarmStatus(call: PluginCall) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val am = context.getSystemService(AlarmManager::class.java)
+        val pm = context.getSystemService(PowerManager::class.java)
         call.resolve(
             JSObject()
                 .put("notifications", nm.areNotificationsEnabled())
                 .put("exactAlarm", am.canScheduleExactAlarms())
+                // 배터리 제한에서 빠졌는지(빠져야 절전 중에도 제시간에). 이 값이 있으면 화면은 X5 새 항목을 보인다
+                .put("battery", pm.isIgnoringBatteryOptimizations(context.packageName))
         )
     }
 
@@ -219,6 +227,8 @@ class DanaCorePlugin : Plugin() {
                 REQ_NOTIFICATIONS
             )
             "exactAlarm" -> activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+            // 배터리 제한 목록 화면을 연다(사용자가 다나를 '제한 없음'으로). 바로 빼 달라는 권한은 쓰지 않는다
+            "battery" -> activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
         call.resolve()
     }
@@ -238,7 +248,15 @@ class DanaCorePlugin : Plugin() {
     }
 
     private companion object {
-        val ALARM_TABLES = setOf("dose_schedule", "schedule_item", "med_bundle", "life_time", "busy_window", "person")
+        val ALARM_TABLES = setOf(
+            "dose_schedule",
+            "schedule_item",
+            "med_bundle",
+            "life_time",
+            "busy_window",
+            "person",
+            "device_setting"
+        )
         const val REQ_NOTIFICATIONS = 7001
     }
 }
