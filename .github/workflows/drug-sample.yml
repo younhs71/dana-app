@@ -1,0 +1,32 @@
+# 식약처 공공데이터 3종 표본 받기(손으로 한 번 돌림). 서버 배치를 켜기 전에 건수·필드·속도를 본다.
+# - 받은 줄은 저장하지 않고 통계만 작업 요약(Summary)에 적는다. 인증키는 비밀값에서만, 로그에 찍지 않는다.
+# - 어디서 돌릴지 고른다: cloud(GitHub 클라우드, 기본) / pc(팀장 PC 러너, 한국 IP · 12/5 팀장 요청).
+name: drug-sample
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: '받을 시간(분)'
+        default: '60'
+      where:
+        description: '어디서 돌릴지(cloud: GitHub 클라우드 · pc: 팀장 PC 러너)'
+        type: choice
+        options: [pc, cloud]
+        default: pc
+
+permissions: {}
+
+jobs:
+  sample:
+    runs-on: ${{ inputs.where == 'pc' && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: 표본 받기
+        env:
+          DANA_DATA_GO_KR_KEY: ${{ secrets.DANA_DATA_GO_KR_KEY }}
+          MINUTES: ${{ inputs.minutes }}
+        run: python3 .github/scripts/drug_sample.py "$MINUTES"

@@ -4,67 +4,145 @@ import { _android as android } from 'playwright-core'
 
 const [KID, MOM, PKG, OUT] = process.argv.slice(2)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let doing = '시작'
 const step = (s) => console.log(`::notice::${s}`)
 
 // Playwright의 안드로이드 연결(adb)로 앱 WebView 화면을 잡는다. port는 쓰지 않음(예전 이름 유지)
 let devices
+const PHONE = Symbol('phone')
+async function attach(ph) {
+  const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
+  ph.page = await wv.page()
+  await ph.page.waitForLoadState('domcontentloaded')
+  await sleep(1500)
+  ph.page.setDefaultTimeout(20000)
+}
 async function open(dev, _port) {
   devices ??= await android.devices()
   const d = devices.find((x) => x.serial() === dev)
   if (!d) throw new Error(`${dev} 기기를 못 찾음`)
   await d.shell(`am force-stop ${PKG}`)
   await d.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`)
-  const wv = await d.webView({ pkg: PKG }, { timeout: 60000 })
-  const page = await wv.page()
-  await page.waitForLoadState('domcontentloaded')
-  await sleep(1500)
-  page.setDefaultTimeout(20000)
-  return { browser: { close: async () => undefined }, page }
+  const ph = { name: dev === MOM ? '엄마 폰' : '하늘이 폰', dev: d, page: null, browser: { close: async () => undefined } }
+  await attach(ph)
+  return ph
 }
-const click = (page, name, exact = false) => page.getByRole('button', { name, exact }).first().click()
+// 화면 연결이 잠깐 끊기면(WebView 다시 그림 등) 다시 붙어 그 단계를 한 번 더 한다
+const live = (ph) =>
+  new Proxy({}, { get: (_, k) => (k === PHONE ? ph : typeof ph.page[k] === 'function' ? ph.page[k].bind(ph.page) : ph.page[k]) })
+async function retry(page, fn) {
+  try {
+    return await fn()
+  } catch (e) {
+    const ph = page[PHONE]
+    if (!ph || !/closed|detached/i.test(String(e?.message))) throw e
+    console.log(`::warning::${ph.name} 화면 연결이 끊겨 다시 붙음(${doing})`)
+    await attach(ph)
+    return await fn()
+  }
+}
+const click = (page, name, exact = false) => {
+  doing = `'${name}' 누르기`
+  return retry(page, () => page.getByRole('button', { name, exact }).first().click())
+}
+const fill = (page, label, value) => {
+  doing = `'${label}' 적기`
+  return retry(page, () => page.getByLabel(label).fill(value))
+}
+// O01 '다나가 하는 일'이 있으면 새 인트로
+const hasIntro = (page) =>
+  page.getByRole('button', { name: '건너뛰기' }).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+// O01 → O02 직접 해보기(머리 · 3 · 저장) → O03
+async function practice(page) {
+  await click(page, '다음')
+  await click(page, '머리가 아파요')
+  await click(page, '3', true)
+  await click(page, '저장하기')
+  await click(page, '다음')
+}
+async function readCode(page) {
+  doing = '초대 코드 읽기'
+  const code = (await page.getByLabel('초대 코드').first().innerText()).replace(/\D/g, '')
+  if (code.length !== 6) throw new Error(`초대 코드가 이상함: ${code.length}자리`)
+  return code
+}
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
 
 let mom, kid
 try {
   // 1) 엄마 폰: 보호자로 가입하고 하늘이를 만든다
+  //    새 인트로(B5 v1.0): O00 → O01 → O02(직접 해보기) → O03 → OG* → OP* → OF1(아이 폰 초대) → O10 → C7
+  //    옛 인트로(인트로 화면이 없는 판)도 그대로 지나가게 둔다
   mom = await open(MOM, 9223)
-  const m = mom.page
-  await click(m, '시작하기')
+  const m = live(mom)
+  await click(m, '시작하기') // O00
+  const newIntro = await hasIntro(m)
+  if (newIntro) await practice(m) // O01 → O02 → O03
   await click(m, '보호자예요')
   await click(m, '다음')
+  if (newIntro) await click(m, '다음') // OG1 → OGN
   await click(m, '아이')
   await click(m, '다음')
-  await m.getByLabel('부르는 이름').fill('하늘이')
+  await fill(m, '부르는 이름', '하늘이')
   await click(m, '다음')
-  await click(m, '다음') // 태어난 해: 아이 기본값
+  await click(m, '다음') // 태어난 해: 아이 기본값(10살 → 14세 미만)
   await click(m, '법정대리인')
   await click(m, '엄마', true)
   await click(m, '확인했어요')
-  await click(m, '모두 동의해요')
-  await click(m, '동의하고 다음')
-  await m.getByLabel('부르는 말').fill('엄마')
-  await click(m, '시작하기')
+  let code = ''
+  if (newIntro) {
+    await click(m, '다음')
+    await click(m, '아직 몰라요') // 병 이름
+    await click(m, '약 등록하러 가기')
+    await click(m, '직접 적기')
+    await fill(m, '약 더 넣기', '약A')
+    await click(m, '약 더 넣기', true)
+    await click(m, '약 1개 · 다음')
+    await click(m, '좋아요 · 다음')
+    await click(m, '알림 켜러 가기')
+    await click(m, '나중에 할게요')
+    await click(m, '모두 동의해요')
+    await click(m, '동의하고 다음')
+    await fill(m, '부르는 말', '엄마')
+    await click(m, '다음')
+    await sleep(400)
+    await click(m, '나중에 할게요') // OP11 가족 초대
+    await click(m, '카카오톡으로 보내기 · QR 보여 주기') // OF1 아이 폰 초대
+    code = await readCode(m)
+    await shot(m, '1-mom-invite')
+    await click(m, '보내고 다음')
+    await click(m, '시작하기') // O10
+    await sleep(400)
+    await click(m, '알았어요').catch(() => undefined) // C7a
+  } else {
+    await click(m, '모두 동의해요')
+    await click(m, '동의하고 다음')
+    await fill(m, '부르는 말', '엄마')
+    await click(m, '시작하기')
+  }
   await m.getByRole('button', { name: '더보기' }).first().waitFor()
-  step('엄마 폰 가입 완료')
+  step(`엄마 폰 가입 완료(${newIntro ? '새 인트로 O00~O10' : '옛 인트로'})`)
 
-  // 2) 엄마 폰: 하늘이 폰 초대 코드
-  await click(m, '더보기', true)
-  await click(m, '가족')
-  await click(m, '가족 초대')
-  await click(m, '하늘이 폰')
-  await click(m, '초대 만들기')
-  const code = (await m.getByLabel('초대 코드').innerText()).replace(/\D/g, '')
-  if (code.length !== 6) throw new Error(`초대 코드가 이상함: ${code.length}자리`)
-  await shot(m, '1-mom-invite')
+  // 2) 옛 인트로: 더보기 › 가족에서 하늘이 폰 초대 코드
+  if (!code) {
+    await click(m, '더보기', true)
+    await click(m, '가족')
+    await click(m, '가족 초대')
+    await click(m, '하늘이 폰')
+    await click(m, '초대 만들기')
+    code = await readCode(m)
+    await shot(m, '1-mom-invite')
+  }
   step('초대 코드 만듦')
 
   // 3) 하늘이 폰: 코드로 잇기
   kid = await open(KID, 9222)
-  const k = kid.page
-  await click(k, '시작하기')
+  const k = live(kid)
+  await click(k, '시작하기') // O00
+  if (await hasIntro(k)) await practice(k) // O01 → O02 → O03
   await click(k, '초대를 받았어요')
   await click(k, '다음')
-  await k.getByLabel('초대 코드').fill(code)
+  await fill(k, '초대 코드', code)
   await click(k, '연결하기')
   await click(k, '좋아요, 같이 해요')
   await k.getByRole('button', { name: '아파요', exact: true }).waitFor()
@@ -94,8 +172,15 @@ try {
   if (!seen) throw new Error('엄마 폰 대화방에 소식이 안 보임')
   step('✅ 두 폰 시험 통과: 하늘이 아파요 → 엄마 폰 소식')
 } catch (e) {
-  console.log(`::error::두 폰 시험 실패 — ${String(e?.message ?? e).split('\n')[0].slice(0, 300)}`)
-  for (const s of [mom, kid]) if (s) await shot(s.page, `fail-${s === mom ? 'mom' : 'kid'}`)
+  console.log(`::error::두 폰 시험 실패(${doing}) — ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)
+  for (const s of [mom, kid]) {
+    if (!s) continue
+    const who = s === mom ? '엄마 폰' : '하늘이 폰'
+    await shot(s.page, `fail-${s === mom ? 'mom' : 'kid'}`)
+    // 그때 화면에 보이던 글(이름·약 이름 없음: 시험 데이터 '하늘이'만)
+    const text = await s.page.evaluate(() => document.body.innerText).catch(() => '(못 읽음)')
+    console.log(`::error::${who} 화면: ${String(text).replace(/\s+/g, ' ').slice(0, 300)}`)
+  }
   process.exitCode = 1
 } finally {
   for (const d of devices ?? []) await d.close().catch(() => undefined)
