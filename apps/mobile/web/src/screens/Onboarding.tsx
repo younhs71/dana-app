@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
@@ -81,7 +82,8 @@ export function Onboarding(props: { onDone: () => void; link?: string | null }) 
     case 'O00':
       return (
         <Screen footer={<Next label="시작하기" onClick={() => setStep('O03')} />}>
-          <p className="q" style={{ marginTop: '20vh' }}>
+          <img src={cheer} alt="" aria-hidden style={{ width: 160, height: 160, marginTop: '10vh' }} />
+          <p className="q">
             약은 꼬박꼬박,
             <br />몸 상태는 바로바로.
           </p>

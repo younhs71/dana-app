@@ -5,6 +5,7 @@ import type { Dose } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
+import { Say } from '../ui/yeonami'
 
 /** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시 */
 export function useDoses(date?: string): Dose[] {
@@ -57,10 +58,11 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
     return (
       <div className="bubble me" aria-label={`${slotName(dose)} 기록`}>
         <div>
-          {slotName(dose)} · {dose.status === 'taken' ? '먹었어요' : '안 먹어요'}
+          <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
+          <span className="sub"> · {slotName(dose)}</span>
         </div>
         {dose.status === 'taken' && (
-          <button className="btn small" onClick={() => setSheet('time')}>
+          <button className="btn text" onClick={() => setSheet('time')}>
             기록됨 · 시각 고치기
           </button>
         )}
@@ -76,22 +78,24 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   }
 
   return (
-    <div className="card" aria-label={`${slotName(dose)} 물음`}>
+    <Say label={`${slotName(dose)} 물음`}>
       <div className="row">
         <strong className="grow">{slotName(dose)}</strong>
-        <span className="sub">{hhmm(dose.plannedAt)}</span>
+        <span className="when">{hhmm(dose.plannedAt)}</span>
       </div>
-      {dose.status === 'postponed' && dose.movedAt && <p className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</p>}
-      <p>{self ? '먹었어요?' : `${nameOf(app.persons, app.person)} · 먹었어요?`}</p>
+      {dose.status === 'postponed' && dose.movedAt && (
+        <span className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</span>
+      )}
+      <div>{self ? '먹었어요?' : `${nameOf(app.persons, app.person)} · 먹었어요?`}</div>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: '1fr 1fr' }}>
-        <button className="btn primary" style={{ gridColumn: '1 / 3' }} onClick={taken}>
+        <button className="btn answer" style={{ gridColumn: '1 / 3', minHeight: 56 }} onClick={taken}>
           {yes}
+        </button>
+        <button className="btn answer small" onClick={() => setSheet('later')}>
+          {child ? '조금 뒤에' : '조금 있다가'}
         </button>
         <button className="btn small" onClick={() => answer('not_taken')}>
           안 먹어요
-        </button>
-        <button className="btn small" onClick={() => setSheet('later')}>
-          {child ? '조금 뒤에' : '조금 있다가'}
         </button>
       </div>
       {sheet === 'later' && (
@@ -108,7 +112,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
           </button>
         </Sheet>
       )}
-    </div>
+    </Say>
   )
 }
 

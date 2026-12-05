@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
   title?: string
+  lead?: ReactNode
   onBack?: () => void
   right?: ReactNode
   tabs?: boolean
@@ -19,7 +20,10 @@ export function Screen(props: {
               ‹
             </button>
           )}
-          <h1>{props.title}</h1>
+          <h1>
+            {props.lead}
+            {props.title}
+          </h1>
           {props.right}
         </header>
       )}
@@ -105,6 +109,25 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
 
 export type Tab = 'C7' | 'H1' | 'M6' | 'X1'
 
+/** B2 아이콘(24 격자, 선 1.75, 단색): 대화·홈·내 약·더보기 */
+const ICON: Record<Tab, ReactNode> = {
+  C7: <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />,
+  H1: <path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z" />,
+  M6: (
+    <>
+      <rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-35 12 12.5)" />
+      <path d="M9.6 9.1l4.8 6.8" />
+    </>
+  ),
+  X1: (
+    <>
+      <circle cx="6" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="18" cy="12" r="1.4" />
+    </>
+  ),
+}
+
 export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
   const items: [Tab, string][] = [
     ['C7', '대화'],
@@ -121,6 +144,16 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
           aria-current={props.on === t}
           onClick={() => props.go(t)}
         >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            {ICON[t]}
+          </svg>
           {label}
         </button>
       ))}
