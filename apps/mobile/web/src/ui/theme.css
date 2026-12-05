@@ -715,3 +715,78 @@ textarea.field {
     transform: translateY(0);
   }
 }
+
+/* 디자인 4차: 내 약 · 약 추가 */
+.card.row {
+  flex-direction: row;
+}
+.choice.with-icon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.choice .chev {
+  color: var(--text-faint);
+  font-size: 22px;
+}
+.group .choice {
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: 12px 4px;
+}
+.group .choice:last-child {
+  border-bottom: 0;
+}
+.badge.small {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.letter {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+.med-group {
+  padding-bottom: 4px;
+}
+.med-head {
+  padding: 12px 4px;
+}
+.med-head strong {
+  font-size: var(--t-body-lg);
+}
+.med-row {
+  padding: 10px 4px;
+}
+.med-row small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.when.big {
+  font-size: var(--t-body-lg);
+  font-weight: 800;
+  color: var(--text);
+  min-width: 56px;
+}
+.add-med {
+  width: 100%;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 0 16px;
+  text-align: center;
+}
