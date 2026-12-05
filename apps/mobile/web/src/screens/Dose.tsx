@@ -173,28 +173,31 @@ export function TakenTimeSheet(props: {
   }
   return (
     <Sheet title="언제 먹었어요?" onClose={props.onClose}>
-      <button className="btn" onClick={() => pick(now)}>
-        지금
-      </button>
-      <button className="btn" onClick={() => pick(ago(5))}>
-        5분 전
-      </button>
-      <button className="btn" onClick={() => pick(ago(10))}>
-        10분 전
-      </button>
-      <button className="btn" disabled={planned > now} onClick={() => pick(planned)}>
-        예정 시각 {hhmm(props.dose.plannedAt)}
-      </button>
+      <div className="time-grid">
+        <button className="btn answer" onClick={() => pick(now)}>
+          지금
+        </button>
+        <button className="btn" onClick={() => pick(ago(5))}>
+          5분 전
+        </button>
+        <button className="btn" onClick={() => pick(ago(10))}>
+          10분 전
+        </button>
+        <button className="btn" disabled={planned > now} onClick={() => pick(planned)}>
+          예정 {hhmm(props.dose.plannedAt)}
+        </button>
+      </div>
+      <p className="section">다른 시각</p>
       <div className="row">
         <input
           className="field grow"
           type="time"
-          aria-label="직접"
+          aria-label="먹은 시각 직접"
           value={direct}
           onChange={(e) => setDirect(e.target.value)}
         />
-        <button className="btn small" disabled={directDate() > now} onClick={() => pick(directDate())}>
-          이 시각으로 기록
+        <button className="btn small answer" disabled={directDate() > now} onClick={() => pick(directDate())}>
+          이 시각으로
         </button>
       </div>
       <p className="sub">지금보다 뒤 시각은 못 골라요 · 예정 시각과 많이 떨어지면 '나중에 적음'으로 남아요</p>
