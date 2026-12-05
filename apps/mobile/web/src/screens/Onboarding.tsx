@@ -12,6 +12,7 @@ import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, Choice, ICONS, Next, Question, Screen, TestScope } from '../ui/kit'
+import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
 import { InviteAccept } from './Family'
@@ -80,6 +81,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const created = useRef<{ me: string | null; target: string | null }>({ me: null, target: null })
   const [step, setStepRaw] = useState<Step>(props.link ? 'OG1' : 'O00')
   const [trail, setTrail] = useState<Step[]>([])
+  useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const go = (s: Step) => {
     setTrail((t) => [...t, step])
     setStepRaw(s)

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ro } from '../app/josa'
+import { hhmm } from '../app/time'
 import { useApp, useRows } from '../app/context'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId } from '../data/store'
@@ -28,7 +30,7 @@ export function LifeTime(props: { onBack: () => void }) {
     const when = weekend ? '주말 ' : ''
     setSaved(
       at
-        ? `${when}${SLOT_LABEL[slot]} ${at}로 바꿨어요. 이 칸에 걸린 약 알림도 같이 옮겨요`
+        ? `${when}${SLOT_LABEL[slot]} ${ro(hhmm(at))} 바꿨어요. 이 칸에 걸린 약 알림도 같이 옮겨요`
         : `주말 ${SLOT_LABEL[slot]}은 평일과 같아요`,
     )
     app.bump()

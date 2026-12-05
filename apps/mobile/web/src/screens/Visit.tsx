@@ -269,6 +269,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <strong className="grow">{m.name}</strong>
           <span>
             먹음 {m.taken} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
+            {m.later > 0 && ` · 오늘 남음 ${m.later}`}
           </span>
         </div>
       ))}

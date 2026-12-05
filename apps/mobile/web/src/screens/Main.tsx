@@ -11,6 +11,7 @@ import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { useBack } from '../ui/back'
+import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
@@ -57,6 +58,7 @@ export function ChatList(props: {
   onSeen?: () => void
 }) {
   const app = useApp()
+  const five = useLook().tabs5
   const [edit, setEdit] = useState(false)
   // 편집 중이면 폰 뒤로 버튼은 편집부터 끝낸다(앱이 뒤로 가지 않게)
   useBack(
@@ -105,7 +107,8 @@ export function ChatList(props: {
       </button>
       {props.firstTime && (
         <div className="card soft">
-          <strong>다나는 아래 네 칸에서 찾아요</strong>
+          {/* I-015: 아래 칸 수(4·5)에 맞춰 */}
+          <strong>다나는 아래 {five ? '다섯' : '네'} 칸에서 찾아요</strong>
           <div className="tour">
             <span>
               <b>대화</b>여남이와 가족
@@ -116,8 +119,14 @@ export function ChatList(props: {
             <span>
               <b>내 약</b>약 보기·추가
             </span>
+            {five && (
+              <span>
+                <b>진료</b>진료 일정·보여 줄 한 장
+              </span>
+            )}
             <span>
-              <b>더보기</b>진료·가족·설정
+              <b>더보기</b>
+              {five ? '가족·설정' : '진료·가족·설정'}
             </span>
           </div>
           <button className="btn small" onClick={props.onSeen}>
@@ -986,7 +995,7 @@ export function Home(props: {
             지난 기록
           </button>
           <button className="tile" onClick={() => props.tab('M6')}>
-            약 남은 양
+            내 약 · 남은 양
           </button>
           {subject?.phone_kind === 'child' ? (
             <button className="tile" onClick={() => props.go('kidSettings')}>

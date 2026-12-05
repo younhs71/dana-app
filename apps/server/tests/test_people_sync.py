@@ -467,7 +467,41 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
         )
     )
     risk = [m for m in rows_of(mom.pull_all(), "chat_message") if m["subject_key"].startswith("alert:risk")]
-    assert risk and place["name"] not in risk[0]["body"] and "하늘이" in risk[0]["body"]
+    assert risk == []  # D-032: 엄마가 대신 적은 기록은 적은 엄마에게 다시 알리지 않는다
+    # 아이 폰에서 누르면 엄마 방에 '하늘이가 … 눌렀어요'(곳 이름 없이)
+    child = _child_phone(family)
+    child.push(
+        up(
+            "symptom_record",
+            {
+                "id": nid(),
+                "person_id": kid,
+                "place_id": place["id"],
+                "severity": 3,
+                "severity_word": "c_much",
+                "started_at": iso(datetime.now(UTC)),
+                "local_date": TODAY,
+                "entered_via": "child_phone",
+            },
+        )
+    )
+    risk = [m for m in rows_of(mom.pull_all(), "chat_message") if m["subject_key"].startswith("alert:risk")]
+    assert len(risk) == 1 and place["name"] not in risk[0]["body"] and "하늘이가" in risk[0]["body"]
+    assert "눌렀어요" in risk[0]["body"]
+    # D-032: 다른 가족(할머니)이 대신 적었으면 엄마 방에 '할머니가 하늘이 대신 적었어요'
+    s = dbm.session_factory()()
+    try:
+        from dana.access import bypass
+
+        with bypass(s):
+            rec = {"id": nid(), "severity": 3, "severity_word": "c_much"}
+            rec |= {"entered_via": "guardian", "entered_by": family["gran"]}
+            assert alerts.risk(s, kid, rec, mom.device_id)
+            s.commit()
+    finally:
+        s.close()
+    bodies = [m["body"] for m in rows_of(mom.pull_all(), "chat_message") if m["subject_key"].startswith("alert:risk")]
+    assert any(b.startswith("할머니가 하늘이 대신 적었어요") and "눌렀어요" not in b for b in bodies)
     assert sched
 
 

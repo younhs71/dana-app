@@ -36,7 +36,7 @@ describe('보여 줄 한 장', () => {
       ['머리', 2, 3, 4],
       ['배', 1, 1, 5],
     ])
-    expect(s.meds).toEqual([{ bundleId: 'm', name: '약A', taken: 1, notTaken: 1, none: 1 }])
+    expect(s.meds).toEqual([{ bundleId: 'm', name: '약A', taken: 1, notTaken: 1, none: 1, later: 0 }])
     expect(s.noSymptomDays).toBe(1)
     expect(s.writers).toEqual({ self: 4, guardian: 2 })
   })
@@ -49,5 +49,31 @@ describe('보여 줄 한 장', () => {
   it('판단하는 말이 없다(Q-29 전)', () => {
     const t = sheetText(summarize(input, '2026-11-28', '2026-12-05'), (d) => d)
     for (const w of ['좋아', '나빠', '개선', '악화', '심해졌', '줄었']) expect(t).not.toContain(w)
+  })
+
+  it('D-034: 아직 시각 전인 오늘 회차는 기록 없음이 아니라 오늘 남음', () => {
+    const at = Date.parse('2026-12-05T12:00:00+09:00')
+    const s = summarize(
+      {
+        ...input,
+        occurrences: [
+          { id: 'a', bundle_id: 'm', local_date: '2026-12-05', planned_at: '2026-12-04T23:00:00Z' }, // 8시, 지남
+          { id: 'b', bundle_id: 'm', local_date: '2026-12-05', planned_at: '2026-12-05T10:00:00Z' }, // 19시, 아직
+          {
+            id: 'c',
+            bundle_id: 'm',
+            local_date: '2026-12-05',
+            status: 'postponed',
+            planned_at: '2026-12-04T23:00:00Z',
+            moved_at: '2026-12-05T04:00:00Z', // 13시로 미룸, 아직
+          },
+        ],
+      },
+      '2026-12-05',
+      '2026-12-05',
+      at,
+    )
+    expect(s.meds[0]).toMatchObject({ none: 1, later: 2 })
+    expect(sheetText(s, (d) => d)).toContain('오늘 남음 2')
   })
 })

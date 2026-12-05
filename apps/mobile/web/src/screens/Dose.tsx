@@ -23,8 +23,14 @@ export function useDoses(date?: string): Dose[] {
   return doses
 }
 
-export function slotName(d: Pick<Dose, 'slot'>): string {
-  return d.slot ? `${SLOT_LABEL[d.slot]} 약` : '약'
+export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>>): string {
+  if (d.slot) return `${SLOT_LABEL[d.slot]} 약`
+  // I-022: 직접 정한 시각의 회차는 그 때(새벽·아침·낮·저녁)로 — '13:30 약' 대신 '낮 약'
+  if (d.plannedAt) {
+    const h = Number(hhmm(d.plannedAt).split(':')[0])
+    return `${h < 5 ? '새벽' : h < 11 ? '아침' : h < 17 ? '낮' : h < 21 ? '저녁' : '밤'} 약`
+  }
+  return '약'
 }
 
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'

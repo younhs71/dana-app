@@ -119,6 +119,10 @@ p {
 }
 
 /* ── 화면 틀 ── */
+/* D-026 입력 중: 입력칸이 아래 고정 버튼·자판 위로 올라올 자리 */
+html.typing .body {
+  padding-bottom: 40vh;
+}
 .screen {
   min-height: 100dvh;
   display: flex;
@@ -162,6 +166,7 @@ p {
 .body {
   flex: 1;
   padding: 8px 16px 24px;
+  transition: padding-bottom 0.2s;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -422,6 +427,7 @@ textarea.field {
 .bubble {
   max-width: 85%;
   padding: 12px 14px;
+  overflow-wrap: anywhere; /* I-017 긴 말이 화면 끝까지 밀지 않게 */
   border-radius: var(--r-bubble);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -436,6 +442,7 @@ textarea.field {
 }
 .bubble.me {
   align-self: flex-end;
+  margin-right: 4px; /* I-017 본문 여백 16 + 4: 오른쪽 끝에 붙어 보이지 않게 */
   background: var(--accent-soft);
   border-color: transparent;
   border-top-right-radius: var(--r-tail);

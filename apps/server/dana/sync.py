@@ -321,6 +321,11 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             med_change(db, actor, pid or "", "end", row_id, str(current.bundle_id))
         elif "amount" in changes and changes["amount"] != current.amount:
             med_change(db, actor, pid or "", "dose", row_id, str(current.bundle_id))
+    if table == "dose_schedule" and op != "delete":
+        # I-019: 시각을 바꾸면(생활 시간 칸 ↔ 직접 시각, 직접 시각 바꿈) 바뀐 이력에 남긴다
+        moved = any(k in changes and changes[k] != getattr(current, k) for k in ("slot", "fixed_time"))
+        if moved:
+            med_change(db, actor, pid or "", "time", None, str(current.bundle_id))
     if op != "delete":
         merged_row = {**dict(current._mapping), **changes, "id": row_id}
         after_write(db, actor, table, merged_row, pid or "")
