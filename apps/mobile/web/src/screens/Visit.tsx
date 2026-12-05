@@ -4,7 +4,7 @@ import { addDays, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { sheetText, summarize } from '../data/visitSheet'
-import { Screen } from '../ui/kit'
+import { Badge, ICONS, Screen } from '../ui/kit'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -54,7 +54,15 @@ export function VisitHome(props: {
         </div>
       ) : (
         <div className="card">
-          <p>다음 진료가 아직 없어요</p>
+          <div className="row">
+            <Badge d={ICONS.calendar} small />
+            <span className="grow">
+              <strong>다음 진료가 아직 없어요</strong>
+              <small className="sub" style={{ display: 'block' }}>
+                진료 날을 넣으면 그날까지의 기록을 한 장으로 모아요
+              </small>
+            </span>
+          </div>
           <button className="btn primary" onClick={() => props.sheet(null)}>
             보여 줄 한 장 지금 보기
           </button>

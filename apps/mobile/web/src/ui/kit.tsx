@@ -94,6 +94,9 @@ export const ICONS = {
   clock: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4l3 2',
   calendar: 'M5 5h14v14H5zM5 9h14M9 3v4M15 3v4',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4',
+  family:
+    'M9 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM16 7a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 19c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14c3 0 6 2 6 5',
+  link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
 }
 
 export function Choice(props: {
