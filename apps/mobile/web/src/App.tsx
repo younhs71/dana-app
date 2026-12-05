@@ -12,6 +12,7 @@ import { FamilyInvite } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { LifeTime } from './screens/LifeTime'
+import { BundleEdit, PrnTake } from './screens/Meds'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Onboarding } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
@@ -25,7 +26,8 @@ const API_BASE = import.meta.env.VITE_API_BASE || 'https://dana-api.yoonmaru.com
 
 type Route =
   | { tab: Tab }
-  | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' }
+  | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
+  | { name: 'bundle'; id: string }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
   | { name: 'kidSettings' }
@@ -66,6 +68,10 @@ function AdultShell(props: { firstTime: boolean }) {
   }, 0)
   if ('name' in route) {
     switch (route.name) {
+      case 'prn':
+        return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
+      case 'bundle':
+        return <BundleEdit bundleId={route.id} onBack={back} />
       case 'room':
         return <ChatRoom onBack={back} addMed={() => open({ name: 'add' })} go={go} />
       case 'add':
@@ -124,7 +130,14 @@ function AdultShell(props: { firstTime: boolean }) {
     case 'H1':
       return <Home tab={tab} addMed={() => open({ name: 'add' })} openRoom={() => open({ name: 'room' })} go={go} />
     case 'M6':
-      return <MyMeds tab={tab} addMed={() => open({ name: 'add' })} />
+      return (
+        <MyMeds
+          tab={tab}
+          addMed={() => open({ name: 'add' })}
+          open={(id) => open({ name: 'bundle', id })}
+          prn={() => open({ name: 'prn' })}
+        />
+      )
     case 'X1':
       return (
         <More

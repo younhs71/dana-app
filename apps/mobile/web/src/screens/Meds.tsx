@@ -1,0 +1,209 @@
+import { useState } from 'react'
+import { useApp, useRows } from '../app/context'
+import { hhmm, monthDay } from '../app/time'
+import type { Row } from '../bridge/core'
+import { SLOT_LABEL, type Slot } from '../data/planner'
+import { newId, todayIso } from '../data/store'
+import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
+
+/**
+ * M8 필요할 때 약: 약마다 오늘 먹은 횟수 · 마지막 시각 · '먹었어요'.
+ * 적어 둔 하루 횟수를 넘으면 한 번 더 묻는다(막지 않고 안내만, 판단하지 않음).
+ * 1시간 뒤 '지금은 어때요?'는 시나리오 SC02가 한다.
+ */
+export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
+  const app = useApp()
+  const where = app.person ? { person_id: app.person } : null
+  const meds = useRows('medication', where).filter((m) => m.is_prn)
+  const rules = useRows('prn_rule', where)
+  const doses = useRows('prn_dose', where, 'taken_at desc', 200)
+  const [ask, setAsk] = useState<Row | null>(null)
+  const [done, setDone] = useState('')
+  const today = todayIso()
+  const todayOf = (m: Row) =>
+    doses.filter((d) => d.medication_id === m.id && todayIso(new Date(String(d.taken_at))) === today)
+  const maxOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.max_per_day ?? 0)
+
+  async function take(m: Row) {
+    const now = new Date().toISOString()
+    await app.store.write('prn_dose', {
+      id: newId(),
+      person_id: app.person,
+      medication_id: m.id,
+      taken_at: now,
+      entered_by: app.me,
+      entered_via: app.person === app.me ? 'self' : 'guardian',
+    })
+    app.bump()
+    setAsk(null)
+    setDone(`${String(m.name)} · ${hhmm(now)} 먹었다고 적었어요. 1시간 뒤에 지금은 어떤지 물어볼게요`)
+  }
+
+  return (
+    <Screen title="필요할 때 약" onBack={props.onBack}>
+      {meds.length === 0 ? (
+        <div className="empty">
+          <Badge d={ICONS.drop} />
+          <p className="sub">적어 둔 필요할 때 약이 없어요</p>
+          <button className="btn answer" onClick={props.addPrn}>
+            필요할 때 약 넣기
+          </button>
+        </div>
+      ) : (
+        <div className="group">
+          {meds.map((m) => {
+            const t = todayOf(m)
+            const max = maxOf(m)
+            return (
+              <div key={m.id} className="row place-row">
+                <Badge d={ICONS.drop} small />
+                <span className="grow">
+                  <strong>{String(m.name)}</strong>
+                  <small className="sub" style={{ display: 'block' }}>
+                    오늘 {t.length}번{max ? ` / 많아도 ${max}번` : ''}
+                    {t[0] ? ` · 마지막 ${hhmm(String(t[0].taken_at))}` : ''}
+                  </small>
+                </span>
+                <button className="btn small answer" onClick={() => (max && t.length >= max ? setAsk(m) : take(m))}>
+                  먹었어요
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {done && <p className="notice">{done}</p>}
+      <p className="sub">의사가 다르게 말했으면 의사 말을 따르세요</p>
+      {ask && (
+        <Sheet title="한 번 더 볼게요" onClose={() => setAsk(null)}>
+          <p>
+            오늘 {todayOf(ask).length}번 적혀 있어요. 받을 때 적어 둔 횟수는 하루 {maxOf(ask)}번까지예요.
+          </p>
+          <p className="sub">먹기 전이라면 약사나 의사에게 한 번 물어보세요.</p>
+          <button className="btn primary" onClick={() => take(ask)}>
+            그래도 먹었다고 적기
+          </button>
+          <button className="btn" onClick={() => setAsk(null)}>
+            안 적을게요
+          </button>
+        </Sheet>
+      )}
+    </Screen>
+  )
+}
+
+/**
+ * M7 묶음 고치기 · M9 그만 먹기: 때마다 시각(이후 모두) · 소리/조용히, 묶음 그만 먹기(보관).
+ * 그만 먹으면 지우지 않고 '끝난 약'으로 보관한다 — 지난 기록과 진료 한 장에는 그대로 남고 알림만 멈춘다.
+ */
+export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
+  const app = useApp()
+  const bundle = useRows('med_bundle', { id: props.bundleId })[0]
+  const where = app.person ? { person_id: app.person } : null
+  const schedules = useRows('dose_schedule', { bundle_id: props.bundleId })
+  const meds = useRows('medication', where).filter((m) => m.bundle_id === props.bundleId)
+  const life = useRows('life_time', where)
+  const [stop, setStop] = useState(false)
+  const [saved, setSaved] = useState('')
+  const timeOf = (s: Row) => String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '').slice(0, 5)
+  const write = async (row: Partial<Row>, msg: string) => {
+    await app.store.write('dose_schedule', row)
+    app.bump()
+    setSaved(msg)
+  }
+  if (!bundle) return <Screen title="약 고치기" onBack={props.onBack} children={null} />
+  const ended = bundle.status === 'ended'
+
+  async function stopNow() {
+    await app.store.write('med_bundle', { id: props.bundleId, status: 'ended' })
+    app.bump()
+    setStop(false)
+    props.onBack()
+  }
+  async function restart() {
+    await app.store.write('med_bundle', { id: props.bundleId, status: 'active' })
+    app.bump()
+    setSaved('다시 먹는 약으로 옮겼어요. 알림도 다시 와요')
+  }
+
+  return (
+    <Screen title={String(bundle.name)} onBack={props.onBack}>
+      <p className="section">약</p>
+      <div className="group">
+        {meds.map((m) => (
+          <div key={m.id} className="row place-row">
+            <Badge d={ICONS.pill} small />
+            <span className="grow">
+              <strong>{String(m.name)}</strong>
+              <small className="sub" style={{ display: 'block' }}>
+                한 번에 {Number(m.amount)}
+                {String(m.unit)}
+                {m.ends_on ? ` · ${monthDay(String(m.ends_on))}까지` : ''}
+              </small>
+            </span>
+          </div>
+        ))}
+      </div>
+      {!ended && schedules.length > 0 && (
+        <>
+          <p className="section">먹는 때 · 바꾸면 다음 알림부터</p>
+          {schedules.map((s) => (
+            <div key={s.id} className="card">
+              <div className="row">
+                <strong className="grow">{s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}</strong>
+                <input
+                  className="field time"
+                  type="time"
+                  aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
+                  value={timeOf(s)}
+                  onChange={(e) =>
+                    e.target.value &&
+                    write({ id: s.id, slot: null, fixed_time: e.target.value }, `${e.target.value}로 바꿨어요`)
+                  }
+                />
+              </div>
+              <Chips
+                options={[
+                  { value: 'sound', label: '소리 알람' },
+                  { value: 'quiet', label: '조용한 알림' },
+                ]}
+                value={String(s.alert_mode ?? 'sound')}
+                onChange={(v) =>
+                  write(
+                    { id: s.id, alert_mode: v },
+                    v === 'quiet' ? '조용한 알림으로 바꿨어요' : '소리 알람으로 바꿨어요',
+                  )
+                }
+              />
+            </div>
+          ))}
+          <p className="sub">생활 시간을 따르던 때도 여기서 바꾸면 이 약만 그 시각으로 울려요</p>
+        </>
+      )}
+      {saved && <p className="notice">{saved}</p>}
+      {ended ? (
+        <button className="btn answer" onClick={restart}>
+          다시 먹기 시작
+        </button>
+      ) : (
+        <button className="btn" onClick={() => setStop(true)}>
+          그만 먹기
+        </button>
+      )}
+      {stop && (
+        <Sheet title="이 약을 그만 먹을까요?" onClose={() => setStop(false)}>
+          <p>
+            지우지 않고 <strong>보관</strong>해요. 지난 기록과 진료 한 장에는 그대로 남고, 알림은 더 오지 않아요.
+          </p>
+          <p className="sub">'끝난 약'에서 다시 먹기 시작할 수 있어요</p>
+          <button className="btn primary" onClick={stopNow}>
+            보관하기
+          </button>
+          <button className="btn" onClick={() => setStop(false)}>
+            그만둘래요
+          </button>
+        </Sheet>
+      )}
+    </Screen>
+  )
+}
