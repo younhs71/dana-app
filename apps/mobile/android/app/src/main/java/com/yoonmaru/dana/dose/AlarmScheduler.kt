@@ -20,6 +20,9 @@ object AlarmScheduler {
 
     const val EXTRA_KIND = "kind"
     const val NIGHT = "night_close"
+    const val RECHECK = "recheck"
+    const val EXTRA_RECORD = "record"
+    const val EXTRA_K = "k"
 
     @Synchronized
     fun reschedule(context: Context) {
@@ -31,6 +34,7 @@ object AlarmScheduler {
         val now = System.currentTimeMillis()
         val today = LocalDate.now(repo.zone(me))
         scheduleNight(context, d, am, repo.zone(me))
+        if (repo.via(me) == "child_phone") scheduleRechecks(context, d, am, repo, me, now)
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
@@ -52,6 +56,42 @@ object AlarmScheduler {
                     }
                 )
             }
+        }
+    }
+
+    /** 아이 아픈 곳 다시 묻기(K7 뒤). 울릴 때 이미 답했으면 조용히 지나간다 */
+    private fun scheduleRechecks(context: Context, d: DanaDb, am: AlarmManager, repo: DoseRepo, me: String, now: Long) {
+        for ((record, k, at) in repo.rechecks(me, now)) {
+            if (at < now - LATE_WINDOW) continue
+            val key = "$record:$k"
+            val code = (("r$key").hashCode() and 0x7fffffff)
+            val pi = PendingIntent.getBroadcast(
+                context,
+                code,
+                Intent(context, AlarmReceiver::class.java)
+                    .putExtra(EXTRA_KIND, RECHECK)
+                    .putExtra(EXTRA_RECORD, record)
+                    .putExtra(EXTRA_K, k),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val fire = maxOf(at, now + 1_000)
+            if (am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
+            }
+            d.db.insert(
+                "alarm_slot",
+                SQLiteDatabase.CONFLICT_REPLACE,
+                ContentValues().apply {
+                    put("occurrence_id", key)
+                    put("person_id", me)
+                    put("fire_at", at)
+                    put("kind", "recheck")
+                    put("quiet", 0)
+                    put("os_request_code", code)
+                }
+            )
         }
     }
 

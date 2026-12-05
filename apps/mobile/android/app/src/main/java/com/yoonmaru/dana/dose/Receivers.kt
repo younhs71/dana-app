@@ -12,6 +12,7 @@ import kotlin.concurrent.thread
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.RECHECK) return recheck(context, intent)
         val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
         val quiet = intent.getBooleanExtra("quiet", false)
         val done = goAsync()
@@ -25,11 +26,30 @@ class AlarmReceiver : BroadcastReceiver() {
                 val st = repo.state(occ)?.first
                 if (st == null || st == "postponed") {
                     val slot = DoseActions.find(repo, me, occ)?.slot
-                    DoseNotifier.show(context, occ, slot, quiet, repo.via(me) == "child_phone")
+                    val child = repo.via(me) == "child_phone"
+                    DoseNotifier.show(context, occ, slot, quiet, child, child && !quiet && repo.childLockAlarm(me))
                 }
             } finally {
                 done.finish()
             }
+        }
+    }
+}
+
+/** 아이 아픈 곳 다시 묻기: 아직 답이 없을 때만 '아픈 곳은 지금 어때요?'(곳 이름은 알림에 넣지 않음) */
+private fun AlarmReceiver.recheck(context: Context, intent: Intent) {
+    val record = intent.getStringExtra(AlarmScheduler.EXTRA_RECORD) ?: return
+    val k = intent.getIntExtra(AlarmScheduler.EXTRA_K, 1)
+    val done = goAsync()
+    thread(name = "dana-recheck") {
+        try {
+            val d = DanaDb.get(context)
+            runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+            val repo = DoseRepo(d)
+            val me = repo.me ?: return@thread
+            if (repo.recheckOpen(me, record, k)) DoseNotifier.recheck(context, record.hashCode())
+        } finally {
+            done.finish()
         }
     }
 }

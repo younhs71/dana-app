@@ -21,6 +21,7 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         // 폰 설정의 글꼴 크기를 화면에 곱하지 않는다(크게 해 둔 폰에서 버튼·글이 넘침). 크기는 앱 더보기 › 글자 크기에서
         bridge?.webView?.settings?.textZoom = 100
+        showOverLock(intent)
         DeepLink.take(intent)
         // 폰 뒤로 버튼: 화면(window.__danaBack)이 처리하면 끝, 아니면 앱을 뒤로 보낸다(끄지 않음 — 알람·동기화 유지)
         onBackPressedDispatcher.addCallback(
@@ -57,11 +58,28 @@ class MainActivity : BridgeActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        showOverLock(intent)
         DeepLink.take(intent)
     }
 
-    private companion object {
+    /** 아이 폰 잠금 화면 알람(K2L): 약 알림의 전체화면 열기로 왔을 때만 잠금 위에 화면을 켠다 */
+    private fun showOverLock(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_LOCK, false) != true) return
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 한 번 답하고 나가면 다시 평소처럼(잠금 위에 뜨지 않음)
+        setShowWhenLocked(false)
+        setTurnScreenOn(false)
+    }
+
+    companion object {
+        const val EXTRA_LOCK = "dana.lock"
+
         // 옛 화면 묶음엔 __danaBack이 없다 → false → 앱을 뒤로
-        const val BACK_JS = "(window.__danaBack ? window.__danaBack() : false) === true"
+        private const val BACK_JS = "(window.__danaBack ? window.__danaBack() : false) === true"
     }
 }

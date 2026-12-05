@@ -21,7 +21,10 @@ export interface Dose {
 
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
-  appInfo(): Promise<{ native: number; web: number; bridge: number }>
+  /** tts: 이 APK에 speak가 있음(덧붙인 기능은 브리지 판 대신 이 표시로 확인) */
+  appInfo(): Promise<{ native: number; web: number; bridge: number; tts?: boolean }>
+  /** ♪ 여남이 목소리: 폰 안 음성 엔진으로 읽기(appInfo().tts일 때만) */
+  speak(options: { text: string }): Promise<void>
   /** 기기 토큰(Keystore 보관). 없거나 refresh면 기기 등록 후 새로 받는다. 화면은 메모리에만 둔다 */
   getToken(options: { refresh: boolean }): Promise<{ token: string | null }>
   /** 새 화면 묶음이 제대로 떴다는 신호(안 오면 다음 실행 때 앞 화면으로 되돌림) */
