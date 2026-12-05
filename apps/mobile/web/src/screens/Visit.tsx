@@ -184,6 +184,10 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const noSymptom = useRows('no_symptom_day', { person_id: person }, 'local_date desc', 400)
   const occurrences = useRows('dose_occurrence', { person_id: person }, 'local_date desc', 1000)
   const bundles = useRows('med_bundle', { person_id: person })
+  // M10 알림 쉰 기간(기간과 겹치는 것만)
+  const pauses = useRows('med_pause', { person_id: person }).filter(
+    (p) => !p.deleted_at && String(p.starts_on) <= to && String(p.ends_on) >= from,
+  )
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
@@ -238,6 +242,13 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
             먹음 {m.taken} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
           </span>
         </div>
+      ))}
+      {pauses.map((p) => (
+        <p key={p.id} className="sub">
+          알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
+          {monthDay(String(p.starts_on))}~{monthDay(String(p.ends_on))}
+          {p.reason ? ` · ${String(p.reason)}` : ''}
+        </p>
       ))}
       <p className="sub">
         적은 이: 직접 {s.writers.self} · 보호자 {s.writers.guardian}

@@ -45,4 +45,37 @@ describe('약 끝나는 날(SC15)', () => {
       expect(String(msgs[0].body)).toContain(when)
     })
   }
+
+  it('보호자가 챙기는 사람 방: only로 고른 코드만(W3)', async () => {
+    const day = '2026-12-06'
+    const s = memoryStore('mom', () => new Date(`${day}T08:30:00`))
+    for (const [code, text] of [
+      ['SC15', '{name} 약이 {when} 끝나요'],
+      ['SC12', '알림이 늦게 올 수 있어요'],
+    ])
+      await s.write('scenario_def', {
+        id: code,
+        code,
+        priority: 4,
+        enabled: true,
+        bypass_quiet: false,
+        text,
+        buttons: [],
+      })
+    await s.write('chat_room', { id: 'room', person_id: 'kid', kind: 'yeonami' })
+    await s.write('med_bundle', { id: 'b1', person_id: 'kid', name: '12/5 약', status: 'active', kind: 'single' })
+    await s.write('medication', {
+      id: 'm1',
+      person_id: 'kid',
+      bundle_id: 'b1',
+      name: '약A',
+      prescribed_on: '2026-12-05',
+      days_supply: 3,
+      is_prn: false,
+    })
+    const n = await runScenarios(s, 'kid', { now: new Date(`${day}T08:30:00`), alarmOk: false }, ['SC15'])
+    expect(n).toBe(1)
+    const msgs = await s.select('chat_message', { person_id: 'kid' })
+    expect(msgs.map((m) => m.scenario_code)).toEqual(['SC15'])
+  })
 })

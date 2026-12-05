@@ -1,5 +1,5 @@
 import { DanaCore, type Dose, type Row } from '../bridge/core'
-import { plan, type BusyRow, type ScheduleRow, type Slot } from './planner'
+import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
 
 /**
  * 화면이 기록을 읽고 쓰는 단 하나의 길(아키텍처 가-7: 화면은 서버를 기다리지 않는다).
@@ -91,11 +91,15 @@ export function memoryStore(
         (await store.select('life_time', { person_id: personId })).map((l) => [l.slot, l.at_time]),
       ) as Partial<Record<Slot, string>>
       const busy = (await store.select('busy_window', { person_id: personId })) as unknown as BusyRow[]
+      const pauses = (await store.select('med_pause', { person_id: personId })).filter(
+        (p) => !p.deleted_at,
+      ) as unknown as PauseRow[]
       return plan(
         date,
         schedules.filter((s) => active.has(s.bundle_id)),
         life,
         busy,
+        pauses,
       ).map((d) => {
         const occ = t('dose_occurrence').get(d.id)
         return {

@@ -42,8 +42,20 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
             sa.or_(s.c.ends_on.is_(None), s.c.ends_on >= day),
         )
     ).all()
+    # 알림 쉬기(M10): 그날을 덮는 쉬기 줄. bundle_id가 없으면 모든 약
+    mp = TABLES["med_pause"]
+    paused = {
+        (str(r.bundle_id) if r.bundle_id else None)
+        for r in db.execute(
+            sa.select(mp.c.bundle_id).where(
+                mp.c.person_id == person_id, mp.c.deleted_at.is_(None), mp.c.starts_on <= day, mp.c.ends_on >= day
+            )
+        )
+    }
     out = []
     for r in rows:
+        if None in paused or str(r.bundle_id) in paused:
+            continue
         at = r.fixed_time or (life.get(r.slot) or DEFAULT_LIFE_TIME.get(r.slot or ""))
         if at is None:
             continue

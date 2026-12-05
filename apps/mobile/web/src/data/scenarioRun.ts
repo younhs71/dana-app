@@ -5,8 +5,16 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const localStamp = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-/** 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로 */
-export async function runScenarios(store: Store, person: string, extra: Partial<Facts> = {}): Promise<number> {
+/**
+ * 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로.
+ * only: 이 코드들만(보호자가 챙기는 사람의 방을 열 때 — 약·진료 준비만, W3)
+ */
+export async function runScenarios(
+  store: Store,
+  person: string,
+  extra: Partial<Facts> = {},
+  only?: string[],
+): Promise<number> {
   const now = extra.now ?? new Date()
   const today = todayIso(now)
   const defs = (await store.select('scenario_def')) as unknown as ScenarioDef[]
@@ -52,6 +60,13 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     if (!prev || ends < prev) endMap.set(String(m.bundle_id), ends)
   }
   const endings = [...endMap].map(([bundleId, endsOn]) => ({ bundleId, name: active.get(bundleId)!, endsOn }))
+  // MP5 돌아보기(SC16): 지난 14일 필요할 때 약을 먹은 날과, 그날 아픈 곳 기록이 있었는지(원인 판단 없음)
+  const since = todayIso(new Date(now.getTime() - 13 * 86_400_000))
+  const prnDays = new Set(
+    prn.map((p) => todayIso(new Date(String(p.taken_at)))).filter((d) => d >= since && d <= today),
+  )
+  const symDays = new Set(recs.map((r) => String(r.local_date)))
+  const prnOverlap = { days: prnDays.size, withSymptom: [...prnDays].filter((d) => symDays.has(d)).length }
   const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
   const facts: Facts = {
     now,
@@ -68,13 +83,14 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     justAddedBundle: null,
     alarmOk: alarm.notifications && alarm.exactAlarm,
     visits,
+    prnOverlap,
     endings,
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,
   }
   const { send } = pick(
-    defs.filter((d) => !offStates.has(d.code)),
+    defs.filter((d) => !offStates.has(d.code) && (!only || only.includes(d.code))),
     facts,
   )
   const byCode = new Map(defs.map((d) => [d.code, d]))

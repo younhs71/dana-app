@@ -109,4 +109,14 @@ describe('시나리오 엔진', () => {
     })
     expect(pick(defs, f).send.map((c) => c.code)).not.toContain('SC15')
   })
+
+  it('필요할 때 약 돌아보기(SC16): 먹은 날 3일+ · 같은 날 아픈 곳 2일+, 2주에 한 번', () => {
+    const c = (days: number, withSymptom: number) =>
+      candidates(base({ prnOverlap: { days, withSymptom } })).find((x) => x.code === 'SC16')
+    expect(c(4, 3)?.vars).toEqual({ days: '4', hit: '3' })
+    expect(c(2, 2)).toBeUndefined()
+    expect(c(5, 1)).toBeUndefined()
+    const later = candidates(base({ now: new Date('2026-12-25T14:00:00'), prnOverlap: { days: 4, withSymptom: 3 } }))
+    expect(later.find((x) => x.code === 'SC16')?.key).not.toBe(c(4, 3)?.key)
+  })
 })

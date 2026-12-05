@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # 푸시(FCM HTTP v1) 서비스 계정 JSON. 비밀값(Container Apps secret)으로만. 없으면 푸시를 보내지 않는다
     fcm_service_account: str | None = None
 
+    # 공공데이터포털(식약처 약 목록 · 낱알식별 · e약은요) 일반 인증키. 비밀값으로만. 없으면 약 목록 배치를 건너뛴다
+    data_go_kr_key: str | None = None
+    # 약 목록 배치 한 번에 쓸 시간(초). 요청 제한(Container Apps 240초) 안에서 끝나게
+    drug_sync_budget_s: float = 200.0
+
     # 앱 링크 확인용 서명 인증서 SHA-256(쉼표로 여럿). 공개값이지만 배포 설정으로만 넣는다
     android_cert_sha256: str | None = None
 

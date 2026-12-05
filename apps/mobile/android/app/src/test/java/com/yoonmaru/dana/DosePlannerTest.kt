@@ -47,6 +47,17 @@ class DosePlannerTest {
     }
 
     @Test
+    fun pausedBundleHasNoOccurrence() {
+        val pause = DosePlanner.Pause(morning.bundleId, fri, sat)
+        assertTrue(DosePlanner.plan(fri, seoul, listOf(morning), emptyMap(), emptyList(), listOf(pause)).isEmpty())
+        val other = DosePlanner.Pause("other", fri, sat)
+        assertEquals(1, DosePlanner.plan(fri, seoul, listOf(morning), emptyMap(), emptyList(), listOf(other)).size)
+        val all = DosePlanner.Pause(null, fri, fri)
+        assertTrue(DosePlanner.plan(fri, seoul, listOf(morning), emptyMap(), emptyList(), listOf(all)).isEmpty())
+        assertEquals(1, DosePlanner.plan(sat, seoul, listOf(morning), emptyMap(), emptyList(), listOf(all)).size)
+    }
+
+    @Test
     fun titleHasNoMedicineName() {
         assertEquals("여남이: 아침 약 시간이에요", DosePlanner.title("morning"))
         assertEquals("저녁 약 먹었어요?", DosePlanner.title("dinner", child = true))

@@ -36,6 +36,10 @@ param internalSecret string = ''
 @description('푸시(FCM HTTP v1) 발송용 서비스 계정 JSON. GitHub Secret DANA_FCM_SERVICE_ACCOUNT에서 넘긴다. 비우면 푸시를 보내지 않는다')
 param fcmServiceAccount string = ''
 
+@secure()
+@description('공공데이터포털 일반 인증키(식약처 약 목록 배치). GitHub Secret DANA_DATA_GO_KR_KEY에서 넘긴다. 비우면 약 목록 배치를 건너뛴다')
+param dataGoKrKey string = ''
+
 @description('붙일 사용자 도메인(Cloudflare DNS에 CNAME·TXT를 넣은 뒤). 비우면 기본 주소만. CI의 infra/domain.sh가 DNS를 보고 정한다')
 param apiHostname string = ''
 param webHostname string = ''
@@ -152,7 +156,8 @@ resource kekRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 var useAcr = startsWith(apiImage, registry.properties.loginServer)
 var secretList = concat(
   empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ],
-  empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ])
+  empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ],
+  empty(dataGoKrKey) ? [] : [ { name: 'data-go-kr-key', value: dataGoKrKey } ])
 var serverEnv = concat([
   { name: 'DANA_DB_HOST', value: postgres.properties.fullyQualifiedDomainName }
   { name: 'DANA_DB_NAME', value: 'dana' }
@@ -165,6 +170,7 @@ var serverEnv = concat([
   { name: 'DANA_CORS_ORIGINS', value: empty(webHostname) ? 'https://localhost' : 'https://localhost,https://${webHostname}' }
 ], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ],
   empty(fcmServiceAccount) ? [] : [ { name: 'DANA_FCM_SERVICE_ACCOUNT', secretRef: 'fcm-sa' } ],
+  empty(dataGoKrKey) ? [] : [ { name: 'DANA_DATA_GO_KR_KEY', secretRef: 'data-go-kr-key' } ],
   empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ])
 
 // 사용자 도메인(아키텍처 나-2.3). 인증서는 Container Apps 무료 관리 인증서(CNAME 확인)

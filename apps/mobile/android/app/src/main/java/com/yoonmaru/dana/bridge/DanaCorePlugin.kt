@@ -66,7 +66,44 @@ class DanaCorePlugin : Plugin() {
                 .put("fullscreen", true)
                 // 앱 잠금(지문, 실패하면 패턴·PIN): unlock()
                 .put("lock", true)
+                // 글을 파일로 공유(내 기록 내보내기 X7, 진료 한 장 공유): shareFile()
+                .put("share", true)
         )
+    }
+
+    /**
+     * 글을 앱 캐시의 파일로 쓰고 폰 공유 창을 연다(내 기록 내보내기 X7 · 진료 한 장). 받는 앱은 사람이 고른다.
+     * 파일은 cache/share 아래(다음 공유 때 지움), 다른 앱에는 그 파일 하나만 읽기 허락.
+     */
+    @PluginMethod
+    fun shareFile(call: PluginCall) {
+        val text = call.getString("text") ?: return call.reject("text 필요")
+        val name = (call.getString("name") ?: "dana.txt").replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val mime = call.getString("mime") ?: "text/plain"
+        try {
+            val dir = java.io.File(context.cacheDir, "share").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            val file = java.io.File(dir, name).apply { writeText(text, Charsets.UTF_8) }
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = android.content.Intent.createChooser(send, null).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("공유하지 못했어요", e)
+        }
     }
 
     /** 여남이 목소리(♪): 글을 한국어로 읽는다. 폰 안 음성 엔진만, 글은 밖으로 보내지 않는다 */

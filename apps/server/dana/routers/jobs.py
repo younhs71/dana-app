@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, crypto, erase, push
+from .. import alerts, crypto, drugs, erase, push
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -20,6 +20,17 @@ def tick(db: Session = Depends(get_db)) -> dict:
         out["erased"] = erase.purge(db)
     db.commit()
     return out
+
+
+@router.post("/internal/jobs/drugs", dependencies=[Depends(require_internal)])
+def drug_batch(db: Session = Depends(get_db)) -> dict:
+    """약 목록(공공데이터) 밤 배치(23~07시, drugs.yml이 20분마다): 시간 예산 안에서 이어 받기"""
+    try:
+        out = drugs.step(db)
+    except Exception as e:  # noqa: BLE001 — 배치 실패는 다음 호출에 이어 감
+        db.rollback()
+        out = {"error": type(e).__name__}
+    return {"step": out, "status": drugs.status(db)}
 
 
 class PushIn(BaseModel):

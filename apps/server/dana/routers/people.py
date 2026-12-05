@@ -152,3 +152,17 @@ def call_family(person_id: uuid.UUID, actor: Actor = Depends(current_actor), db:
     fam = guardian.call_family(db, str(person_id), actor.device_id, rows.now())
     db.commit()
     return {"sent": alerts.ping(db, fam), "family": len(fam)}
+
+
+@router.get("/people/{person_id}/phones")
+def person_phones(person_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """C11 '아이 폰 잇기': 그 사람의 폰(환자 폰)이 이어져 있는지만. 기기 정보는 주지 않는다."""
+    if not actor.can_read(str(person_id)):
+        raise errors.fail(errors.FORBIDDEN)
+    linked = (
+        db.query(Device)
+        .filter(Device.person_id == str(person_id), Device.role == "patient_phone", Device.revoked_at.is_(None))
+        .first()
+        is not None
+    )
+    return {"patient_phone": linked}
