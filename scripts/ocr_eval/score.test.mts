@@ -16,6 +16,9 @@ const med = (name: string, a: number, u: string, t: number | null, d: number | n
 test('이름 정규화: 공백·괄호·단위 표기', () => {
   assert.equal(normName('약A정 10 ㎎ (성분)'), '약a정10mg')
   assert.equal(coreName('약A정 10밀리그램'), '약a정')
+  // 처방전 표기: 약품 코드·(약)·[함량]·/1정
+  assert.equal(normName('123456789 (약) 약B 정 [10mg/1정]'), normName('약B정 10mg'))
+  assert.equal(normName('약C정 [1TAB]'), '약c정')
   assert.ok(similarity('약가나정', '약가니정') > 0.85)
 })
 

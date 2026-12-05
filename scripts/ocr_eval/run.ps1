@@ -1,8 +1,8 @@
 # 다나 OCR 시험: 사진 폴더 → 에뮬레이터(ocreval 빌드) → 줄 결과 → 앱 해석 결과
-#   pwsh scripts/ocr_eval/run.ps1 -Photos <사진 폴더> -Out <결과 폴더> [-Serial emulator-5554]
+#   pwsh scripts/ocr_eval/run.ps1 -Photos <사진 폴더>[,<폴더2>…] -Out <결과 폴더> [-Serial emulator-5554]
 # 사진은 하위 폴더까지 찾아 이름만으로 넣는다(이름이 겹치면 멈춤). 끝나면 에뮬레이터의 사진·결과를 지운다.
 param(
-  [Parameter(Mandatory = $true)][string]$Photos,
+  [Parameter(Mandatory = $true)][string[]]$Photos,
   [Parameter(Mandatory = $true)][string]$Out,
   [string]$Serial = "",
   [string]$Today = (Get-Date -Format "yyyy-MM-dd"),

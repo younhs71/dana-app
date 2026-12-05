@@ -27,13 +27,20 @@ export interface Result {
 
 const SUP: Record<string, string> = { '㎎': 'mg', '㎖': 'ml', '㎍': 'mcg', 밀리그램: 'mg', 밀리그람: 'mg', 마이크로그램: 'mcg' }
 
-/** 이름 비교용: 유니코드 NFC, 괄호 안 지우기, 단위 표기 통일, 공백 지우기, 소문자 */
+/**
+ * 이름 비교용: 유니코드 NFC, 단위 표기 통일, '(약)'·약품 코드 머리말과 ( ) 안(성분명) 지우기,
+ * [ ] 는 괄호만 지우기(처방전은 '[50mg]'처럼 함량을 넣는다), '/1정'·'1TAB' 같은 개수 표기 지우기, 공백 지우기, 소문자
+ */
 export function normName(s: string): string {
   let t = s.normalize('NFC')
   for (const [k, v] of Object.entries(SUP)) t = t.split(k).join(v)
   return t
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
-    .replace(/\s+/g, '')
+    .replace(/^\s*(?:[A-Z]?\d{6,}\s*)?(?:\(\s*약\s*\)\s*)?/, '')
+    .replace(/\([^)]*\)?/g, '')
+    .replace(/[[\]]/g, '')
+    .replace(/\/\s*1\s*(?:정|캡슐|tab|t)/gi, '')
+    .replace(/1\s*tab/gi, '')
+    .replace(/[\s_]+/g, '')
     .toLowerCase()
 }
 
