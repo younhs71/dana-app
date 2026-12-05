@@ -3,6 +3,7 @@
 # 클로이가 화면을 캡처해 보며 누른다. 끝낼 때: bash scripts/two_phone/desk.sh stop
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+export DANA_TEST_PORT=8100  # 자동 시험(8000)과 겹치지 않게
 OUT="$ROOT/build/two-phone"; mkdir -p "$OUT"
 # 안드로이드 SDK: 러너 설치 스크립트가 쓴 /opt/android-sdk 를 먼저 찾는다
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
