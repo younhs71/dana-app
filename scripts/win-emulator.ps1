@@ -13,6 +13,8 @@ param([switch]$Install, [switch]$Run, [switch]$Stop, [string]$Distro = 'Ubuntu-2
 $ErrorActionPreference = 'Stop'
 $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $Img = 'system-images;android-34;google_apis;x86_64'
+# .bat 도구(sdkmanager·avdmanager)에 넘길 때 cmd가 ';'로 끊지 않게 따옴표로 감싼다
+$ImgArg = '"' + $Img + '"'
 $Pkg = 'com.yoonmaru.dana'
 $Phones = @(@{ Name = 'dana_kid_w'; Port = 5570; Who = '하늘이 폰' }, @{ Name = 'dana_mom_w'; Port = 5572; Who = '엄마 폰' })
 $Adb = Join-Path $Sdk 'platform-tools\adb.exe'
@@ -58,12 +60,13 @@ if ($Install) {
   Say '3/5 에뮬레이터 · 시스템 이미지(몇 분)'
   $y = ("y`n" * 30)
   $y | & $Tools --sdk_root=$Sdk --licenses | Out-Null
-  & $Tools --sdk_root=$Sdk 'platform-tools' 'emulator' $Img | Select-Object -Last 2
+  & $Tools --sdk_root=$Sdk 'platform-tools' 'emulator' $ImgArg | Select-Object -Last 3
+  if (-not (Test-Path (Join-Path $Sdk 'system-images\android-34\google_apis\x86_64'))) { throw "시스템 이미지 설치를 확인하지 못했어요(위 글을 클로이에게 보내 주세요)" }
 
   Say '4/5 가상 폰 2대'
   $avd = Join-Path $Sdk 'cmdline-tools\latest\bin\avdmanager.bat'
   foreach ($p in $Phones) {
-    'no' | & $avd create avd -f -n $p.Name -k $Img -d pixel | Select-Object -Last 1
+    'no' | & $avd create avd -f -n $p.Name -k $ImgArg -d pixel | Select-Object -Last 1
     Write-Host "  $($p.Name) ($($p.Who))"
   }
   Write-Host '만든 가상 폰:'; & $Emu -list-avds
