@@ -1,0 +1,99 @@
+﻿# 다나 화면 보며 시험용 윈도 안드로이드 에뮬레이터 (데스크탑 윈도 11)
+#
+#   설치(한 번):  powershell -ExecutionPolicy Bypass -File <이 파일> -Install
+#   실행:         powershell -ExecutionPolicy Bypass -File <이 파일> -Run
+#   끄기:         powershell -ExecutionPolicy Bypass -File <이 파일> -Stop
+#
+# - 에뮬레이터 2대: 하늘이 폰(dana_kid_w, 포트 5570) · 엄마 폰(dana_mom_w, 포트 5572).
+#   WSL 쪽 자동 시험(5554·5556)·화면 시험(5558·5560)과 겹치지 않게 한다.
+# - 앱(APK)과 시험 서버는 WSL에서 `bash scripts/two_phone/desk.sh win`이 만든다(서버 8100).
+#   윈도 에뮬레이터 안의 10.0.2.2 = 윈도 localhost → WSL 8100(WSL localhost 전달).
+# - 실제 가족 서버·데이터는 쓰지 않는다.
+param([switch]$Install, [switch]$Run, [switch]$Stop, [string]$Distro = 'Ubuntu-24.04')
+$ErrorActionPreference = 'Stop'
+$Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+$Img = 'system-images;android-34;google_apis;x86_64'
+$Pkg = 'com.yoonmaru.dana'
+$Phones = @(@{ Name = 'dana_kid_w'; Port = 5570; Who = '하늘이 폰' }, @{ Name = 'dana_mom_w'; Port = 5572; Who = '엄마 폰' })
+$Adb = Join-Path $Sdk 'platform-tools\adb.exe'
+$Emu = Join-Path $Sdk 'emulator\emulator.exe'
+function Say($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
+
+function Find-Java {
+  $j = Get-ChildItem 'C:\Program Files\Eclipse Adoptium' -Directory -Filter 'jdk-21*' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+  if ($j) { $env:JAVA_HOME = $j.FullName; $env:Path = "$($j.FullName)\bin;$env:Path"; return $true }
+  return [bool](Get-Command java -ErrorAction SilentlyContinue)
+}
+
+if ($Install) {
+  Say '1/5 자바(JDK 21)'
+  if (-not (Find-Java)) {
+    winget install --id EclipseAdoptium.Temurin.21.JDK -e --silent --accept-source-agreements --accept-package-agreements
+    if (-not (Find-Java)) { throw 'JDK 21 설치를 확인하지 못했어요. 창을 닫고 다시 열어 -Install을 한 번 더 실행해 주세요.' }
+  }
+  java -version
+
+  Say '2/5 안드로이드 명령줄 도구'
+  $Tools = Join-Path $Sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
+  if (-not (Test-Path $Tools)) {
+    New-Item -ItemType Directory -Force -Path $Sdk | Out-Null
+    $xml = (Invoke-WebRequest -UseBasicParsing 'https://dl.google.com/android/repository/repository2-3.xml').Content
+    $zip = ([regex]::Matches($xml, 'commandlinetools-win-\d+_latest\.zip') | ForEach-Object Value | Sort-Object { [int]($_ -replace '\D', '') } | Select-Object -Last 1)
+    if (-not $zip) { $zip = 'commandlinetools-win-16111833_latest.zip' }
+    $tmp = Join-Path $env:TEMP $zip
+    Invoke-WebRequest -UseBasicParsing "https://dl.google.com/android/repository/$zip" -OutFile $tmp
+    $ex = Join-Path $env:TEMP 'dana-cmdline'
+    Remove-Item $ex -Recurse -Force -ErrorAction SilentlyContinue
+    Expand-Archive $tmp $ex
+    New-Item -ItemType Directory -Force -Path (Join-Path $Sdk 'cmdline-tools') | Out-Null
+    Move-Item (Join-Path $ex 'cmdline-tools') (Join-Path $Sdk 'cmdline-tools\latest')
+    Remove-Item $tmp, $ex -Recurse -Force -ErrorAction SilentlyContinue
+  }
+
+  Say '3/5 에뮬레이터 · 시스템 이미지(몇 분)'
+  $y = ("y`n" * 30)
+  $y | & $Tools --sdk_root=$Sdk --licenses | Out-Null
+  & $Tools --sdk_root=$Sdk 'platform-tools' 'emulator' $Img | Select-Object -Last 2
+
+  Say '4/5 가상 폰 2대'
+  $avd = Join-Path $Sdk 'cmdline-tools\latest\bin\avdmanager.bat'
+  foreach ($p in $Phones) { 'no' | & $avd create avd -f -n $p.Name -k $Img -d pixel | Out-Null; Write-Host "  $($p.Name) ($($p.Who))" }
+
+  Say '5/5 가속(하이퍼바이저) 확인'
+  & $Emu -accel-check
+  Write-Host "`n'WHPX(...) is installed and usable'이 보이면 준비 끝이에요."
+  Write-Host "안 보이면 관리자 PowerShell에서: Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform  (그 뒤 다시 시작)"
+}
+
+if ($Run) {
+  Say '에뮬레이터 2대 켜기(창이 떠요)'
+  foreach ($p in $Phones) {
+    Start-Process -FilePath $Emu -ArgumentList @('-avd', $p.Name, '-port', $p.Port, '-gpu', 'host', '-no-snapshot-save', '-no-boot-anim', '-timezone', 'Asia/Seoul', '-memory', '2048')
+  }
+  foreach ($p in $Phones) {
+    $s = "emulator-$($p.Port)"
+    & $Adb -s $s wait-for-device
+    for ($i = 0; $i -lt 120; $i++) { if ((& $Adb -s $s shell getprop sys.boot_completed 2>$null) -match '1') { break }; Start-Sleep 3 }
+  }
+  Say '시험 앱 설치'
+  $wslRoot = "\\wsl.localhost\$Distro"
+  $wslHome = (wsl -d $Distro -- bash -lc 'echo $HOME').Trim()
+  $apk = $wslRoot + ($wslHome + '/dana-app/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk').Replace('/', '\')
+  if (-not (Test-Path $apk)) { throw "APK가 없어요: $apk  WSL에서 먼저 bash scripts/two_phone/desk.sh win 을 실행해 주세요." }
+  $local = Join-Path $env:TEMP 'dana-test.apk'
+  Copy-Item $apk $local -Force
+  foreach ($p in $Phones) {
+    $s = "emulator-$($p.Port)"
+    & $Adb -s $s install -r -t $local | Select-Object -Last 1
+    & $Adb -s $s shell pm grant $Pkg android.permission.POST_NOTIFICATIONS 2>$null
+    & $Adb -s $s shell monkey -p $Pkg -c android.intent.category.LAUNCHER 1 | Out-Null
+  }
+  Write-Host "`n준비 끝. 5570 = 하늘이 폰, 5572 = 엄마 폰. 두 창을 겹치지 않게 놓고 클로이에게 '준비됐어'라고 알려 주세요."
+}
+
+if ($Stop) {
+  foreach ($p in $Phones) { & $Adb -s "emulator-$($p.Port)" emu kill 2>$null }
+  Write-Host '에뮬레이터를 껐어요. WSL 시험 서버는: bash scripts/two_phone/desk.sh stop'
+}
+
+if (-not ($Install -or $Run -or $Stop)) { Write-Host '사용법: -Install (한 번) → -Run → -Stop' }
