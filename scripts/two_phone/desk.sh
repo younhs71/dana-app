@@ -4,8 +4,19 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT="$ROOT/build/two-phone"; mkdir -p "$OUT"
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-export ANDROID_HOME="$SDK"
+# 안드로이드 SDK: 러너 설치 스크립트가 쓴 /opt/android-sdk 를 먼저 찾는다
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+for c in /opt/android-sdk "$HOME/Android/Sdk"; do [ -n "$SDK" ] || { [ -x "$c/emulator/emulator" ] && SDK=$c; }; done
+export ANDROID_HOME="${SDK:-/opt/android-sdk}" ANDROID_SDK_ROOT="${SDK:-/opt/android-sdk}"
+SDK=$ANDROID_HOME
+# Node·Java·Python: 이 PC의 다나 러너가 받아 둔 것(_work/_tool)을 빌려 쓴다(따로 설치할 필요 없음)
+TOOL=$(ls -d "$HOME"/actions-runner*/_work/_tool 2>/dev/null | head -1 || true)
+if [ -n "$TOOL" ]; then
+  n=$(ls -d "$TOOL"/node/22*/x64 2>/dev/null | sort -V | tail -1); [ -n "$n" ] && export PATH="$n/bin:$PATH"
+  j=$(ls -d "$TOOL"/Java_Temurin-Hotspot_jdk/21*/x64 2>/dev/null | sort -V | tail -1); [ -n "$j" ] && export JAVA_HOME="$j" PATH="$j/bin:$PATH"
+  y=$(ls -d "$TOOL"/Python/3.12*/x64 2>/dev/null | sort -V | tail -1); [ -n "$y" ] && export PATH="$y/bin:$PATH" LD_LIBRARY_PATH="$y/lib:${LD_LIBRARY_PATH:-}"
+fi
+for t in node npm java python3; do command -v $t >/dev/null || { echo "$t 를 못 찾았어요. 다나 러너가 시험을 한 번 돌린 뒤 다시 실행해 주세요"; exit 1; }; done
 export PATH="$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH"
 PKG=com.yoonmaru.dana
 if [ "${1:-}" = stop ]; then
