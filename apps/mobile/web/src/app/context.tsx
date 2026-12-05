@@ -13,6 +13,9 @@ export interface App {
   setMe: (id: string) => void
   person: string | null // 지금 보는 사람(보호자는 바꿀 수 있음)
   setPerson: (id: string) => void
+  /** GM1·GM6 '전체' 탭(챙기는 사람이 2명 이상일 때 홈·내 약). 사람을 고르면 꺼짐 */
+  everyone: boolean
+  setEveryone: (on: boolean) => void
   persons: Row[]
   tick: number
   bump: () => void
@@ -29,6 +32,7 @@ export function AppProvider(props: {
 }) {
   const [me, setMe] = useState(props.me)
   const [person, setPerson] = useState<string | null>(props.me)
+  const [everyone, setEveryone] = useState(false)
   const [persons, setPersons] = useState<Row[]>([])
   const [tick, setTick] = useState(0)
   const bump = useCallback(() => setTick((t) => t + 1), [])
@@ -45,7 +49,12 @@ export function AppProvider(props: {
       setPerson((p) => p ?? id)
     },
     person: person ?? me,
-    setPerson,
+    setPerson: (id) => {
+      setEveryone(false)
+      setPerson(id)
+    },
+    everyone,
+    setEveryone,
     persons,
     tick,
     bump,

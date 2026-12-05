@@ -96,3 +96,15 @@ def test_paused_bundle_has_no_plan_or_sc03(family):  # noqa: ANN001
         assert len(plan.plan(s, kid, today + timedelta(days=1), seoul)) == 1
         now = datetime.combine(today, datetime.min.time().replace(hour=9), seoul)
         assert guardian.two_days_missing(s, now, alerts.system_device(s)) == 0
+
+
+def test_phones_linked_flag(family):  # noqa: ANN001
+    from tests.test_people_sync import _child_phone
+
+    mom, kid = family["mom"], family["kid"]
+    url = f"/v1/people/{kid}/phones"
+    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": False}
+    _child_phone(family)
+    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": True}
+    other = nid()
+    assert mom.c.get(f"/v1/people/{other}/phones", headers=mom.h).status_code == 403

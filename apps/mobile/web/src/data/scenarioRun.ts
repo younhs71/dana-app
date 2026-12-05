@@ -5,8 +5,16 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const localStamp = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-/** 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로 */
-export async function runScenarios(store: Store, person: string, extra: Partial<Facts> = {}): Promise<number> {
+/**
+ * 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로.
+ * only: 이 코드들만(보호자가 챙기는 사람의 방을 열 때 — 약·진료 준비만, W3)
+ */
+export async function runScenarios(
+  store: Store,
+  person: string,
+  extra: Partial<Facts> = {},
+  only?: string[],
+): Promise<number> {
   const now = extra.now ?? new Date()
   const today = todayIso(now)
   const defs = (await store.select('scenario_def')) as unknown as ScenarioDef[]
@@ -82,7 +90,7 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     ...extra,
   }
   const { send } = pick(
-    defs.filter((d) => !offStates.has(d.code)),
+    defs.filter((d) => !offStates.has(d.code) && (!only || only.includes(d.code))),
     facts,
   )
   const byCode = new Map(defs.map((d) => [d.code, d]))

@@ -1257,3 +1257,11 @@ textarea.field {
   gap: 8px;
   margin-bottom: 8px;
 }
+
+/* GM1·GM6 전체 탭 카드 */
+.everyone {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+}

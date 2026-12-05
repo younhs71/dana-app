@@ -13,17 +13,28 @@ import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
 /** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
-function PersonChips() {
+function PersonChips(props: { all?: boolean }) {
   const app = useApp()
   if (app.persons.length < 2) return null
+  const all = Boolean(props.all && app.everyone)
   return (
     <div className="chips" role="tablist">
+      {props.all && (
+        <button
+          role="tab"
+          aria-selected={all}
+          className={all ? 'chip on' : 'chip'}
+          onClick={() => app.setEveryone(true)}
+        >
+          전체
+        </button>
+      )}
       {app.persons.map((p) => (
         <button
           key={p.id}
           role="tab"
-          aria-selected={p.id === app.person}
-          className={p.id === app.person ? 'chip on' : 'chip'}
+          aria-selected={!all && p.id === app.person}
+          className={!all && p.id === app.person ? 'chip on' : 'chip'}
           onClick={() => app.setPerson(p.id)}
         >
           {p.id === app.me ? '나' : String(p.display_name)}
@@ -241,11 +252,20 @@ export function ChatRoom(props: {
   const scenarioDefs = useRows('scenario_def', {})
   const title = app.person === app.me ? '여남이 · 나의 약과 몸' : `${nameOf(app.persons, app.person)} · 여남이`
   const next = nextDose(doses)
+  const manages = useRows(
+    'care_link',
+    app.me && app.person ? { guardian_id: app.me, person_id: app.person } : null,
+  ).some((l) => l.permission === 'manage' && !l.deleted_at)
+  const subjectKind = app.persons.find((p) => p.id === app.person)?.phone_kind
   useEffect(() => {
     // 내 방을 열 때 한 번: 엔진이 보낼 말을 고른다(하루 3개·조용한 시간·한 번만)
     if (app.person && app.person === app.me) runScenarios(app.store, app.person).then((n) => n && app.bump())
+    // W3: 관리 권한 보호자가 챙기는 사람의 방을 열 때는 약·진료 준비(SC15 약 끝나는 날 · SC14 진료 일주일 전)만.
+    // 아이·어르신은 스스로 약을 다시 받지 못하므로 보호자 방에서 안내한다(본인 폰이 있는 어른은 본인 폰에서)
+    else if (app.person && manages && subjectKind !== 'own')
+      runScenarios(app.store, app.person, {}, ['SC15', 'SC14']).then((n) => n && app.bump())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.person])
+  }, [app.person, manages])
   async function answer(m: (typeof msgs)[number], button: string) {
     await app.store.write('chat_message', { id: m.id, state: 'answered' })
     if (m.scenario_code)
@@ -296,6 +316,19 @@ export function ChatRoom(props: {
       .catch(() => undefined)
   }, [app.store, app.tick])
   const subject = app.persons.find((p) => p.id === app.person)
+  // 아이 폰으로 시작한 사람(OF1에서 '나중에')인데 아직 폰이 이어지지 않았으면 C11에 남김(W2)
+  const [kidPhone, setKidPhone] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (subject?.phone_kind !== 'child' || !app.person || app.person === app.me) return setKidPhone(null)
+    let live = true
+    app.people
+      .patientPhone(app.person)
+      .then((v) => live && setKidPhone(v))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.people, app.person, app.me, subject?.phone_kind])
   // 인트로에서 이름만 넣은 약: 기간(며칠분)이 비어 있으면 채우기(Q-40)
   const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_on)
   const todo: [string, ScenarioGo][] = [
@@ -304,6 +337,12 @@ export function ChatRoom(props: {
       : []),
     ...(family.length === 0
       ? ([['같이 볼 가족 부르기 · 기록이 없을 때 가족이 알 수 있어요', 'invite']] as [string, ScenarioGo][])
+      : []),
+    ...(kidPhone === false
+      ? ([[`${String(subject?.display_name ?? '')} 폰 잇기 · 아이 폰에서 큰 버튼으로 답해요`, 'invite']] as [
+          string,
+          ScenarioGo,
+        ][])
       : []),
     ...(subject && !subject.conditions
       ? ([['병 이름 적기 · 진료 한 장에 함께 적혀요', 'info']] as [string, ScenarioGo][])
@@ -652,6 +691,69 @@ function HealthSheet(props: {
   )
 }
 
+/**
+ * GM1 홈 · 전체 / GM6 내 약 · 전체(FR-SHR-009): 사람마다 카드 한 장. 걱정 소식(오늘 많이 아픔 · 지난 약 기록 없음)이
+ * 있는 사람이 위. 카드를 누르면 그 사람 탭.
+ */
+function Everyone(props: { kind: 'home' | 'meds' }) {
+  const app = useApp()
+  const [cards, setCards] = useState<
+    { id: string; name: string; worry: string | null; line: string; times: string[] }[] | null
+  >(null)
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      const today = todayIso()
+      const now = Date.now()
+      const out = []
+      for (const p of app.persons) {
+        const id = String(p.id)
+        const doses = await app.store.doses(today, id).catch(() => [] as Dose[])
+        const recs = await app.store.select('symptom_record', { person_id: id, local_date: today })
+        const hard = recs.filter((r) => Number(r.severity) >= 4)
+        const missing = doses.filter(
+          (d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() < now - 30 * 60_000,
+        )
+        const worry = hard.length
+          ? `${String(hard[hard.length - 1].place_name)} · 많이 아파요`
+          : missing.length
+            ? `${slotName(missing[0])} 약 기록이 아직 없어요`
+            : null
+        const nd = nextDose(doses)
+        out.push({
+          id,
+          name: id === app.me ? '나' : String(p.display_name),
+          worry,
+          line: doses.length
+            ? `오늘 약 ${countDone(doses)}${nd ? ` · 다음 ${slotName(nd)} ${hhmm(nd.movedAt ?? nd.plannedAt)}` : ''}`
+            : '오늘 먹을 약 없음',
+          times: doses.map((d) => `${hhmm(d.movedAt ?? d.plannedAt)} ${slotName(d)}`),
+        })
+      }
+      out.sort((a, b) => Number(Boolean(b.worry)) - Number(Boolean(a.worry)))
+      if (live) setCards(out)
+    })()
+    return () => {
+      live = false
+    }
+  }, [app.store, app.persons, app.me, app.tick])
+  if (!cards) return null
+  return (
+    <>
+      <p className="sub">
+        {props.kind === 'home' ? '걱정되는 소식이 있는 사람이 맨 위로 와요' : '오늘 약 시간표를 사람별로 봐요'}
+      </p>
+      {cards.map((c) => (
+        <button key={c.id} className="card list-row everyone" onClick={() => app.setPerson(c.id)}>
+          <strong>{c.name}</strong>
+          {c.worry && <span className="pill on">{c.worry}</span>}
+          <span className="sub">{props.kind === 'home' ? c.line : c.times.join(' · ') || '오늘 먹을 약 없음'}</span>
+        </button>
+      ))}
+    </>
+  )
+}
+
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
 }
@@ -677,9 +779,17 @@ export function Home(props: {
   const hour = new Date().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.persons, app.me)
+  if (app.everyone && app.persons.length > 1)
+    return (
+      <Screen title="홈 · 전체" tabs>
+        <PersonChips all />
+        <Everyone kind="home" />
+        <Tabs on="H1" go={props.tab} />
+      </Screen>
+    )
   return (
     <Screen title="홈" tabs>
-      <PersonChips />
+      <PersonChips all />
       <div className="row">
         <Face large />
         <div className="grow">
@@ -878,21 +988,47 @@ export function MyMeds(props: {
   prn: () => void
 }) {
   const app = useApp()
+  const [ended, setEnded] = useState(false)
+  const [pause, setPause] = useState(false)
+  return (
+    <Screen title={app.everyone && app.persons.length > 1 ? '내 약 · 전체' : '내 약'} tabs>
+      <PersonChips all />
+      {app.everyone && app.persons.length > 1 ? (
+        <>
+          <Everyone kind="meds" />
+          <Tabs on="M6" go={props.tab} />
+        </>
+      ) : (
+        <MyMedsOne {...props} ended={ended} setEnded={setEnded} pause={pause} setPause={setPause} />
+      )}
+    </Screen>
+  )
+}
+
+function MyMedsOne(props: {
+  tab: (t: Tab) => void
+  addMed: () => void
+  open: (bundleId: string) => void
+  prn: () => void
+  ended: boolean
+  setEnded: (v: boolean) => void
+  pause: boolean
+  setPause: (v: boolean) => void
+}) {
+  const app = useApp()
+  const { ended, setEnded, pause, setPause } = props
   const where = app.person ? { person_id: app.person } : null
   const bundles = useRows('med_bundle', where)
   const meds = useRows('medication', where)
   const schedules = useRows('dose_schedule', where)
   const items = useRows('schedule_item', where)
   const life = useRows('life_time', where)
-  const [ended, setEnded] = useState(false)
-  const [pause, setPause] = useState(false)
   const timeOf = (s: (typeof schedules)[number]) =>
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const shown = bundles.filter((b) => (b.status === 'ended') === ended)
   const isPrn = (b: (typeof bundles)[number]) => meds.some((m) => m.bundle_id === b.id && m.is_prn)
   return (
-    <Screen title="내 약" tabs>
-      <PersonChips />
+    <>
       <PauseBand person={app.person} />
       <div className="chips">
         <button className={!ended ? 'chip on' : 'chip'} onClick={() => setEnded(false)}>
@@ -961,7 +1097,7 @@ export function MyMeds(props: {
       )}
       {pause && app.person && <PauseSheet person={app.person} onClose={() => setPause(false)} />}
       <Tabs on="M6" go={props.tab} />
-    </Screen>
+    </>
   )
 }
 
