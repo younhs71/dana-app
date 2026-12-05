@@ -653,3 +653,59 @@ textarea.field {
   border-color: var(--accent-line);
   background: var(--accent-soft);
 }
+
+/* 더보기: 묶음 카드 안의 줄 */
+.group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--sh-1);
+  padding: 0 12px;
+}
+.group .list-row:last-child {
+  border-bottom: 0;
+}
+.group .family-face {
+  width: 44px;
+  height: 44px;
+}
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+/* 아이 폰: 큰 글자·큰 버튼(B2-4 본문 18 · 큰 버튼 22) */
+.kid {
+  --t-body: 18px;
+  --t-body-lg: 20px;
+  --t-title: 24px;
+  --t-h1: 30px;
+  font-size: var(--t-body);
+}
+.kid .btn {
+  min-height: 72px;
+  font-size: 22px;
+  border-radius: var(--r-lg);
+}
+.kid .center {
+  text-align: center;
+  align-self: center;
+}
+.kid .hero {
+  width: 180px;
+  height: 180px;
+  align-self: center;
+  border-radius: 50%;
+}
+.hop {
+  animation: hop 600ms var(--m-ease);
+}
+@keyframes hop {
+  30% {
+    transform: translateY(-18px) scale(1.04);
+  }
+  60% {
+    transform: translateY(0);
+  }
+}

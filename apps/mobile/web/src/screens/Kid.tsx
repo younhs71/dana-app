@@ -4,6 +4,9 @@ import { hhmm, localToDate } from '../app/time'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
 import { Screen } from '../ui/kit'
+import { MoodPic } from '../ui/yeonami'
+import cheerPic from '../assets/yeonami/cheer.webp'
+import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
 import { slotName, useDoses } from './Dose'
 import { PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
@@ -75,7 +78,8 @@ export function KidShell() {
   if (due && step === 'K4')
     return (
       <Screen>
-        <p className="q" style={{ textAlign: 'center', marginTop: '18vh', fontSize: 34 }}>
+        <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '6vh' }} />
+        <p className="q center">
           {slotName(due)}
           <br />
           먹었어요?
@@ -108,9 +112,8 @@ export function KidShell() {
     case 'K3':
       return (
         <Screen>
-          <p className="q" style={{ textAlign: 'center', marginTop: '25vh', fontSize: 40 }}>
-            잘했어요!
-          </p>
+          <img className="hero hop" src={cheerPic} alt="" aria-hidden style={{ marginTop: '10vh' }} />
+          <p className="q center">잘했어요!</p>
           <button className="btn primary" style={big} onClick={() => setStep('K4')}>
             확인
           </button>
@@ -119,9 +122,10 @@ export function KidShell() {
     case 'K5':
       return (
         <Screen>
-          <p className="q" style={{ textAlign: 'center' }}>
-            어디가 아파요?
-          </p>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <MoodPic mood="pain" small />
+            <p className="q">어디가 아파요?</p>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {places.map((p) => (
               <button

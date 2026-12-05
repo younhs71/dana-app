@@ -37,7 +37,12 @@ export function Shell(props: { firstTime: boolean }) {
   const app = useApp()
   const mine = app.persons.find((p) => p.id === app.me)
   // 아이 폰: 이 폰의 사람이 아이(아이 폰)면 아이 화면만(탭·설정 없음)
-  if (mine && mine.relation === 'child' && mine.phone_kind === 'child') return <KidShell />
+  if (mine && mine.relation === 'child' && mine.phone_kind === 'child')
+    return (
+      <div className="kid">
+        <KidShell />
+      </div>
+    )
   return <AdultShell firstTime={props.firstTime} />
 }
 
