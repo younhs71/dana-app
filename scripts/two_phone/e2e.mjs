@@ -9,22 +9,45 @@ const step = (s) => console.log(`::notice::${s}`)
 
 // Playwright의 안드로이드 연결(adb)로 앱 WebView 화면을 잡는다. port는 쓰지 않음(예전 이름 유지)
 let devices
+const PHONE = Symbol('phone')
+async function attach(ph) {
+  const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
+  ph.page = await wv.page()
+  await ph.page.waitForLoadState('domcontentloaded')
+  await sleep(1500)
+  ph.page.setDefaultTimeout(20000)
+}
 async function open(dev, _port) {
   devices ??= await android.devices()
   const d = devices.find((x) => x.serial() === dev)
   if (!d) throw new Error(`${dev} 기기를 못 찾음`)
   await d.shell(`am force-stop ${PKG}`)
   await d.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`)
-  const wv = await d.webView({ pkg: PKG }, { timeout: 60000 })
-  const page = await wv.page()
-  await page.waitForLoadState('domcontentloaded')
-  await sleep(1500)
-  page.setDefaultTimeout(20000)
-  return { browser: { close: async () => undefined }, page }
+  const ph = { name: dev === MOM ? '엄마 폰' : '하늘이 폰', dev: d, page: null, browser: { close: async () => undefined } }
+  await attach(ph)
+  return ph
+}
+// 화면 연결이 잠깐 끊기면(WebView 다시 그림 등) 다시 붙어 그 단계를 한 번 더 한다
+const live = (ph) =>
+  new Proxy({}, { get: (_, k) => (k === PHONE ? ph : typeof ph.page[k] === 'function' ? ph.page[k].bind(ph.page) : ph.page[k]) })
+async function retry(page, fn) {
+  try {
+    return await fn()
+  } catch (e) {
+    const ph = page[PHONE]
+    if (!ph || !/closed|detached/i.test(String(e?.message))) throw e
+    console.log(`::warning::${ph.name} 화면 연결이 끊겨 다시 붙음(${doing})`)
+    await attach(ph)
+    return await fn()
+  }
 }
 const click = (page, name, exact = false) => {
   doing = `'${name}' 누르기`
-  return page.getByRole('button', { name, exact }).first().click()
+  return retry(page, () => page.getByRole('button', { name, exact }).first().click())
+}
+const fill = (page, label, value) => {
+  doing = `'${label}' 적기`
+  return retry(page, () => page.getByLabel(label).fill(value))
 }
 const shot = (page, n) => page.screenshot({ path: `${OUT}/${n}.png` }).catch(() => undefined)
 
@@ -32,13 +55,13 @@ let mom, kid
 try {
   // 1) 엄마 폰: 보호자로 가입하고 하늘이를 만든다
   mom = await open(MOM, 9223)
-  const m = mom.page
+  const m = live(mom)
   await click(m, '시작하기')
   await click(m, '보호자예요')
   await click(m, '다음')
   await click(m, '아이')
   await click(m, '다음')
-  await m.getByLabel('부르는 이름').fill('하늘이')
+  await fill(m, '부르는 이름', '하늘이')
   await click(m, '다음')
   await click(m, '다음') // 태어난 해: 아이 기본값
   await click(m, '법정대리인')
@@ -46,7 +69,7 @@ try {
   await click(m, '확인했어요')
   await click(m, '모두 동의해요')
   await click(m, '동의하고 다음')
-  await m.getByLabel('부르는 말').fill('엄마')
+  await fill(m, '부르는 말', '엄마')
   await click(m, '시작하기')
   await m.getByRole('button', { name: '더보기' }).first().waitFor()
   step('엄마 폰 가입 완료')
@@ -64,11 +87,11 @@ try {
 
   // 3) 하늘이 폰: 코드로 잇기
   kid = await open(KID, 9222)
-  const k = kid.page
+  const k = live(kid)
   await click(k, '시작하기')
   await click(k, '초대를 받았어요')
   await click(k, '다음')
-  await k.getByLabel('초대 코드').fill(code)
+  await fill(k, '초대 코드', code)
   await click(k, '연결하기')
   await click(k, '좋아요, 같이 해요')
   await k.getByRole('button', { name: '아파요', exact: true }).waitFor()
