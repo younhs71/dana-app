@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
+import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
@@ -61,7 +62,7 @@ export function SymptomRecord(props: {
 }) {
   const app = useApp()
   const who = useWho()
-  const places = useRows('symptom_place', { person_id: who.person, visible: true }, 'sort_order')
+  const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
@@ -232,7 +233,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   const open = doses.filter((d) => d.status !== 'taken' && d.status !== 'not_taken')
   const today = todayIso()
   const records = useRows('symptom_record', { person_id: who.person, local_date: today })
-  const places = useRows('symptom_place', { person_id: who.person, visible: true }, 'sort_order')
+  const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
   const noneDay = useRows('no_symptom_day', { person_id: who.person, local_date: today })
   const [timeFor, setTimeFor] = useState<string | null>(null)
   const [place, setPlace] = useState<string | null>(null)

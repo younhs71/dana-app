@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
+import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
 import { Screen } from '../ui/kit'
 import { WORDS } from './Body'
@@ -17,7 +18,7 @@ export function KidShell() {
   const app = useApp()
   const me = app.me!
   const doses = useDoses()
-  const places = useRows('symptom_place', { person_id: me, visible: true }, 'sort_order')
+  const places = useRows('symptom_place', { person_id: me }, 'sort_order').filter(shown)
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
   const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
