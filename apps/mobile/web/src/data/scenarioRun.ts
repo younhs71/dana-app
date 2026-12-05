@@ -1,6 +1,10 @@
 import { fill, pick, type Facts, type ScenarioDef } from './scenarios'
 import { newId, todayIso, type Store } from './store'
 
+const pad = (n: number) => String(n).padStart(2, '0')
+const localStamp = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+
 /** 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로 */
 export async function runScenarios(store: Store, person: string, extra: Partial<Facts> = {}): Promise<number> {
   const now = extra.now ?? new Date()
@@ -29,6 +33,13 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     if (recentDays.includes(d)) (placeDays[String(r.place_name)] ??= []).push(d)
   }
   const dates = [...recs, ...lastOcc, ...firstRec, ...firstOcc].map((r) => String(r.local_date)).sort()
+  // 진료: 지난 3일 ~ 앞으로 8일만(현지 시각 문자열로)
+  const visits = (await store.select('visit', { person_id: person }, 'starts_at desc', 20))
+    .map((v) => ({ id: v.id, at: localStamp(new Date(String(v.starts_at))) }))
+    .filter((v) => {
+      const d = (Date.parse(v.at.slice(0, 10)) - Date.parse(today)) / 86_400_000
+      return d >= -3 && d <= 8
+    })
   const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
   const facts: Facts = {
     now,
@@ -44,6 +55,7 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     firstRecordDate: dates[0] ?? null,
     justAddedBundle: null,
     alarmOk: alarm.notifications && alarm.exactAlarm,
+    visits,
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,
