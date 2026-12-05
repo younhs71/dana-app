@@ -1,4 +1,4 @@
--- schema-hash: 3251bc2a4eb3
+-- schema-hash: 34e2e9df463a
 -- 다나 폰 DB 스키마. apps/server/scripts/gen_phone_schema.py가 만든다. 손으로 고치지 않는다.
 -- 원본: apps/server/dana/schema_spec.py (테이블정의서 '폰_컬럼정의' 시트와 같다)
 
@@ -21,7 +21,10 @@ CREATE TABLE IF NOT EXISTS person (
   motion TEXT NOT NULL,
   time_zone TEXT NOT NULL,
   created_by TEXT NOT NULL,
-  conditions TEXT
+  conditions TEXT,
+  sex TEXT,
+  phone TEXT,
+  hospital_phone TEXT
 );
 
 CREATE TABLE IF NOT EXISTS care_link (
@@ -70,7 +73,8 @@ CREATE TABLE IF NOT EXISTS life_time (
   updated_device TEXT NOT NULL,
   deleted_at INTEGER,
   slot TEXT NOT NULL,
-  at_time TEXT NOT NULL
+  at_time TEXT NOT NULL,
+  weekend_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_life_time_person ON life_time (person_id);
 
@@ -368,6 +372,23 @@ CREATE TABLE IF NOT EXISTS med_pause (
   reason TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_med_pause_person ON med_pause (person_id);
+
+CREATE TABLE IF NOT EXISTS room_read (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL,
+  updated_device TEXT NOT NULL,
+  deleted_at INTEGER,
+  room_id TEXT NOT NULL,
+  reader_id TEXT NOT NULL,
+  read_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_room_read_person ON room_read (person_id);
+CREATE INDEX IF NOT EXISTS ix_room_read_room_time ON room_read (room_id, created_at);
 
 CREATE TABLE IF NOT EXISTS chat_room (
   id TEXT PRIMARY KEY,

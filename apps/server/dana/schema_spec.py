@@ -63,6 +63,18 @@ TABLES = [
                 "E",
                 "OP7·OP8",
             ),
+            ("sex", "성별 female/male/none(골라도 안 골라도, 12/5 팀장)", "text", False, "null", "CHECK", "T", "OP2"),
+            (
+                "phone",
+                "이 사람 전화번호(가족이 전화하기, 시험 단계, 12/5 팀장)",
+                "bytea",
+                False,
+                "null",
+                "",
+                "E",
+                "X7·S3",
+            ),
+            ("hospital_phone", "다니는 병원 전화번호", "bytea", False, "null", "", "E", "X7·S10"),
         ],
     ),
     (
@@ -150,6 +162,7 @@ TABLES = [
         [
             ("slot", "morning/lunch/dinner/bedtime", "text", True, "", "CHECK; UNIQUE(person_id, slot)", "-", "MR1"),
             ("at_time", "시각(그 사람 시간대)", "time", True, "08:00/12:30/19:00/22:00", "", "T", "FR-MED-014"),
+            ("weekend_at", "주말(토·일) 시각, 없으면 평일과 같음(12/5 팀장)", "time", False, "null", "", "T", "MR1"),
         ],
     ),
     (
@@ -425,6 +438,19 @@ TABLES = [
             ("starts_on", "쉬기 시작", "date", True, "", "", "T", "M10"),
             ("ends_on", "쉬기 끝(그날까지)", "date", True, "", "", "T", "M10"),
             ("reason", "왜", "bytea", False, "null", "", "E", "M10"),
+        ],
+    ),
+    (
+        "room_read",
+        "대화방 읽음",
+        "E 대화",
+        "사람(읽는 이)마다 방을 마지막으로 본 때. C7 안 읽은 수(12/5 팀장)",
+        "full",
+        "Y",
+        [
+            ("room_id", "방", "uuid", True, "", "FK chat_room.id; UNIQUE(room_id, reader_id)", "T", "C7"),
+            ("reader_id", "읽은 사람", "uuid", True, "", "FK person.id", "T", "C7"),
+            ("read_at", "마지막으로 본 때", "timestamptz", True, "", "", "T", "C7"),
         ],
     ),
     (
@@ -747,6 +773,7 @@ ENUMS = {
     ("person", "phone_kind"): ("own", "child", "none"),
     ("person", "severity_scale"): ("adult5", "child3", "elder3"),
     ("person", "motion"): ("normal", "less"),
+    ("person", "sex"): ("female", "male", "none"),
     ("device", "role"): ("guardian_phone", "patient_phone"),
     ("care_link", "permission"): ("manage", "view"),
     ("invite", "role"): ("guardian_phone", "patient_phone"),
@@ -826,6 +853,7 @@ CHILD_WRITABLE = {
     "no_symptom_day",
     "health_log",
     "chat_message",
+    "room_read",
     "consent",
 }
 # 쓰는 사람이 누구인지 서버가 채우는 열(폰 값을 믿지 않는다, R17)
