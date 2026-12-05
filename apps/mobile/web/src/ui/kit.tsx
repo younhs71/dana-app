@@ -116,6 +116,7 @@ export const ICONS = {
   drop: 'M12 4c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z',
   clock: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4l3 2',
   calendar: 'M5 5h14v14H5zM5 9h14M9 3v4M15 3v4',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9a1.5 1.5 0 1 1 0 .01',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4',
   child: 'M12 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM8 21v-6l-2-3 3-2h6l3 2-2 3v6M10 21v-4h4v4',
   elder: 'M11 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM8 21l1-7-2-2 2-3h4l2 4M17 13v8M15 13h3',

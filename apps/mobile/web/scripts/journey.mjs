@@ -28,6 +28,23 @@ async function step(name, fn) {
 async function fresh() {
   page = await browser.newPage({ viewport: { width: 390, height: 844 }, acceptDownloads: true })
   page.on('pageerror', (e) => errors.push(String(e)))
+  // 언제 돌려도 같게: 화면 시계를 오늘 오전 9:30으로 맞춘다(아침 약 8:00은 지남, 점심은 아직)
+  await page.addInitScript(() => {
+    const real = Date
+    const t = new real()
+    t.setHours(9, 30, 0, 0)
+    const shift = t.getTime() - real.now()
+    class Fake extends real {
+      constructor(...a) {
+        if (a.length === 0) super(real.now() + shift)
+        else super(...a)
+      }
+      static now() {
+        return real.now() + shift
+      }
+    }
+    globalThis.Date = Fake
+  })
   await page.goto(URL)
 }
 

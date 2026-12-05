@@ -106,6 +106,10 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [received, setReceived] = useState(todayIso())
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
+  const [fromPhoto, setFromPhoto] = useState(false)
+  // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
+  const [kidLinked, setKidLinked] = useState(false)
+  const kidChecked = useRef(false)
   const [myName, setMyName] = useState('')
   const [practice, setPractice] = useState<{ place: string; level: number; saved: boolean }>({
     place: '',
@@ -259,6 +263,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       const e = parseEnvelope(out.lines, todayIso())
       if (e.meds.length === 0) return setStepRaw('OM2x')
       setMeds(e.meds.map((m) => ({ id: newId(), ...m })))
+      setFromPhoto(true)
       if (e.received) setReceived(e.received)
       if (e.days) setDays(e.days)
       const pickSlots = slotsFor(e.timesPerDay)
@@ -391,7 +396,11 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <Next
               onClick={() => {
                 if (role === 'patient') return go('OP1')
-                if (role === 'invited') setStart('code')
+                // F17 초대를 받았어요: 보호자 시작 화면을 건너뛰고 바로 코드 칸
+                if (role === 'invited') {
+                  setStart('code')
+                  return go('OGC')
+                }
                 go('OG1')
               }}
             />
@@ -586,14 +595,25 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           <Chips
             options={['엄마', '아빠', '후견인', '기타'].map((v) => ({ value: v, label: v }))}
             value={relation}
-            onChange={(v) => setRelation(v)}
+            onChange={(v) => {
+              setRelation(v)
+              // F18 뒤 '나를 뭐라고 부르나요?'에 미리 채움
+              if (v === '엄마' || v === '아빠') setMyName((n) => n || v)
+            }}
           />
         </Screen>
       )
     case 'OP5':
       return (
         <Screen title="가족과 나누기" onBack={back} progress={progress(2)} footer={<Next onClick={() => go('OP7')} />}>
-          <Question q="기록을 가족과 같이 볼까요?" why="나누면 보호자 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요." />
+          <Question
+            q={isOther ? '다른 가족(아빠 등)도 같이 볼까요?' : '기록을 가족과 같이 볼까요?'}
+            why={
+              isOther
+                ? '나누면 다른 가족 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요.'
+                : '나누면 보호자 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요.'
+            }
+          />
           <Choice
             on={share}
             title="가족과 같이 봐요 · 권해요"
@@ -642,7 +662,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           }
         >
           <Question
-            q={isOther ? `${josa(name, '는')} 어디가 아파요?` : '어디가 아파요?'}
+            q={isOther ? `${josa(name, '는')} 어떤 병으로 진료받고 있나요?` : '어떤 병으로 진료받고 있나요?'}
             why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
           />
           <Chips
@@ -738,7 +758,14 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             </div>
           }
         >
-          <Question q="어떻게 보여 드릴까요?" why="화면을 보여 주는 방식을 정해요. 설정에서 언제든 바꿀 수 있어요." />
+          <Question
+            q="어떻게 보여 드릴까요?"
+            why={
+              isOther
+                ? `이 폰(보호자 폰) 화면 방식이에요. ${josa(name, '와')}의 폰은 따로 맞춰요. 설정에서 언제든 바꿀 수 있어요.`
+                : '이 폰 화면을 보여 주는 방식이에요. 설정에서 언제든 바꿀 수 있어요.'
+            }
+          />
           <Choice
             on={view === 'all'}
             title="한 화면에 모두"
@@ -748,7 +775,11 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           <Choice
             on={view === 'step'}
             title="한 단계씩 천천히"
-            sub={age <= 13 || age >= 65 ? '질문 하나씩 · 큰 버튼 · 나이에 맞춰 골라 뒀어요' : '질문 하나씩 · 큰 버튼'}
+            sub={
+              !isOther && (age <= 13 || age >= 65)
+                ? '질문 하나씩 · 큰 버튼 · 나이에 맞춰 골라 뒀어요'
+                : '질문 하나씩 · 큰 버튼'
+            }
             onClick={() => setView('step')}
           />
         </Screen>
@@ -775,7 +806,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             onClick={() => readPhoto('camera')}
           />
           <Choice
-            icon={ICONS.calendar}
+            icon={ICONS.image}
             title="사진에서 고르기"
             sub="미리 찍어 둔 약봉투·처방전 사진"
             chev
@@ -832,8 +863,12 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           footer={<Next label={`약 ${meds.length}개 · 다음`} disabled={meds.length === 0} onClick={() => go('OM4')} />}
         >
           <Question
-            q={meds.length ? '이렇게 읽었어요' : '약 이름을 적어 주세요'}
-            why="다르게 읽은 약만 고치거나 빼 주세요. 양·기간은 나중에 내 약에서 채워도 돼요."
+            q={fromPhoto ? '이렇게 읽었어요' : '약 이름을 적어 주세요'}
+            why={
+              fromPhoto
+                ? '다르게 읽은 약만 고치거나 빼 주세요. 양·기간은 나중에 내 약에서 채워도 돼요.'
+                : '여러 개 넣을 수 있어요. 양·기간은 나중에 내 약에서 채워도 돼요.'
+            }
           />
           <div className="group">
             {meds.map((m) => (
@@ -1207,6 +1242,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         </Screen>
       )
     case 'O10': {
+      if (kidInv && !kidChecked.current && created.current.target) {
+        kidChecked.current = true
+        void app.people
+          .patientPhone(created.current.target)
+          .then((v) => v && setKidLinked(true))
+          .catch(() => undefined)
+      }
       const lines: [boolean, string, string, AfterIntro][] = [
         [true, `${name} · ${age}세`, `${year}년생`, 'info'],
         [
@@ -1230,12 +1272,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         [Boolean(notif), '약 알림', notif ? '잠금 화면에 보여요' : '나중에 켜기', 'alarm'],
         [Boolean(famInv), '가족', famInv ? '초대함' : '나중에 초대', 'familyList'],
         ...(kidPhone && under14
-          ? ([[Boolean(kidInv), `${name} 폰`, kidInv ? '링크 보냄' : '나중에 잇기', 'invite']] as [
-              boolean,
-              string,
-              string,
-              AfterIntro,
-            ][])
+          ? ([
+              [Boolean(kidInv), `${name} 폰`, kidLinked ? '이어짐' : kidInv ? '코드 만듦' : '나중에 잇기', 'invite'],
+            ] as [boolean, string, string, AfterIntro][])
           : []),
       ]
       return (

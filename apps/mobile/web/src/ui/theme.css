@@ -1399,3 +1399,13 @@ textarea.field {
   opacity: 1;
   transform: scale(1.3);
 }
+
+/* F23 폰 화면은 손가락으로 넘기므로 스크롤 막대를 그리지 않는다(웹뷰가 늘 짙은 막대를 그림) */
+html {
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  background: transparent;
+}
