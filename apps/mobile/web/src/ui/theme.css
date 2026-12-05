@@ -977,3 +977,72 @@ textarea.field {
   flex-direction: column;
   gap: 10px;
 }
+/* 추이: 때별 막대(판단 색 없음, 한 색) */
+.bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  height: 72px;
+  align-items: end;
+}
+.bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+}
+.bar i {
+  display: block;
+  width: 60%;
+  min-height: 2px;
+  background: var(--accent-line);
+  border-radius: 4px 4px 0 0;
+}
+.bar small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+/* 달력 */
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+.cal-day {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.cal-day.today {
+  border: 2px solid var(--accent-line);
+}
+.cal-day:disabled {
+  opacity: 0.35;
+}
+.dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.dot.med {
+  background: var(--text);
+}
+.dot.pain {
+  background: var(--accent-line);
+}
