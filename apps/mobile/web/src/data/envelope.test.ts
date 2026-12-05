@@ -64,6 +64,11 @@ describe('약봉투 읽기', () => {
     ])
   })
 
+  it('약품 코드와 (약) 머리말은 이름에서 뺀다', () => {
+    const e = parseEnvelope(L('D12345678 (약) 약A정 10mg 1 3 5', '(약)약B캡슐 1'), TODAY)
+    expect(e.meds.map((m) => m.name)).toEqual(['약A정 10mg', '약B캡슐'])
+  })
+
   it('하루 횟수 → 처음 고를 때', () => {
     expect(slotsFor(2)).toEqual(['morning', 'dinner'])
     expect(slotsFor(null)).toEqual([])

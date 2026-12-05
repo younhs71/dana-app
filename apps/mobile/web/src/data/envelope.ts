@@ -78,8 +78,12 @@ const NAME = new RegExp(`^([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+/()\\[\\] ]{0,3
 const STRENGTH = /(\d+(?:\.\d+)?)\s*(mg|밀리그램|mcg|㎎|g|mL|ml|㎖)/i
 const AMOUNT = /(?:^|\s)(½|1\/2|1\/4|\d+(?:\.\d+)?)\s*(정|캡슐|포|mL|ml|㎖|알|T|C)?(?=\s|$)/
 
+/** 약품 코드(예: D12345678)와 '(약)' 같은 머리말은 이름에서 뺀다 */
+const PREFIX = /^\s*(?:[A-Z]?\d{6,}\s*)?(?:\(\s*약\s*\)\s*)?/
+
 function normName(raw: string): string {
   return raw
+    .replace(PREFIX, '')
     .replace(/\s+/g, ' ')
     .replace(/[\s(]+$/, '')
     .trim()
@@ -144,12 +148,13 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       hospital = t.replace(/^(병원|의료기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
     if (!pharmacy && /약국/.test(t)) pharmacy = t.replace(/^약국\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
 
-    const nm = t.match(NAME)
+    const body = t.replace(PREFIX, '')
+    const nm = body.match(NAME)
     const head = nm ? nm[1] : null
     if (!head || SKIP.test(head)) continue
     const name = normName(head)
     if (name.length < 2 || seen.has(name)) continue
-    const after = t.slice(nm![0].length)
+    const after = body.slice(nm![0].length)
     const strength = after.match(STRENGTH)
     // 물약은 'N mL'이 한 번 양, 알약은 함량(이름에 붙인다)
     const liquidDose = LIQUID.test(name) && strength && /m[lL]|㎖/.test(strength[2])

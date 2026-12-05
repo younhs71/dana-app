@@ -93,7 +93,8 @@ class DanaCorePlugin : Plugin() {
         val table = call.getString("table") ?: error("table")
         val row = JSONObject((call.getObject("row") ?: error("row")).toString())
         LocalStore(local).write(table, row, call.getBoolean("delete", false) ?: false)
-        if (table in ALARM_TABLES) AlarmScheduler.reschedule(context)
+        // 쓰기는 이미 끝났다. 알람 다시 걸기가 실패해도 쓰기를 실패로 돌려주지 않는다(다음 실행 때 다시 건다)
+        if (table in ALARM_TABLES) runCatching { AlarmScheduler.reschedule(context) }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("id", row.optString("id"))
     }
@@ -102,7 +103,7 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun syncNow(call: PluginCall) = background(call) {
         val ok = SyncEngine(local, http).runOnce()
-        AlarmScheduler.reschedule(context)
+        runCatching { AlarmScheduler.reschedule(context) }
         JSObject().put("ok", ok)
     }
 
