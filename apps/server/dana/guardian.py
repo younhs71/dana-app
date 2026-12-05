@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from . import plan, rows
 from .alerts import SLOT, _already, _name, _room, receivers
+from .josa import josa
 from .schema import TABLES
 
 DAILY_AT = 20  # 하루 요약 시각(B5-7)
@@ -91,7 +92,7 @@ def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[st
         return set()
     sched = TABLES["dose_schedule"]
     slot = db.execute(sa.select(sched.c.slot).where(sched.c.id == record.get("schedule_id"))).scalar()
-    body = f"{_name(db, person_id)}가 {SLOT.get(slot or '', '')} 약을 먹었어요".replace("  ", " ")
+    body = f"{josa(_name(db, person_id), '가')} {SLOT.get(slot or '', '')} 약을 먹었어요".replace("  ", " ")
     if _card(db, person_id, f"news:taken:{record['id']}", None, body, device, quiet=False, kind="news"):
         return set(recv)
     return set()
@@ -111,7 +112,7 @@ def call_family(db: Session, person_id: str, device: str, now: datetime) -> set[
     if not fam:
         return set()
     key = f"call:{now.strftime('%Y%m%d%H%M')}"
-    _card(db, person_id, key, None, f"{_name(db, person_id)}가 찾아요", device, quiet=False, kind="news")
+    _card(db, person_id, key, None, f"{josa(_name(db, person_id), '가')} 찾아요", device, quiet=False, kind="news")
     return fam
 
 

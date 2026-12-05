@@ -10,6 +10,16 @@
   font-weight: 400; /* 굵은 판이 없어 굵게는 브라우저가 그린다 */
   font-display: swap;
 }
+/* F5: 주아 줄인 판에 없는 글자(사용자가 더한 아픈 곳 이름 등)는 같은 'Jua' 이름의 폰 굵은 글꼴로.
+   같은 이름의 글꼴은 나중에 적은 것부터 찾고, 글자가 없으면 앞의 것으로 넘어간다 */
+@font-face {
+  font-family: 'Jua';
+  src:
+    local('Noto Sans CJK KR Bold'), local('NotoSansCJKkr-Bold'), local('Noto Sans KR Bold'), local('NotoSansKR-Bold'),
+    local('Malgun Gothic Bold'), local('Apple SD Gothic Neo Bold');
+  font-weight: 400;
+  font-display: swap;
+}
 @font-face {
   font-family: 'Jua';
   src: url('../assets/fonts/Jua-Regular-kid.woff2') format('woff2');
@@ -56,6 +66,7 @@
   --on-primary: var(--paper);
   --danger: #9a2f24;
   --danger-soft: rgb(154 47 36 / 7%);
+  --on-danger: #fff;
   --ok: #2f6b4f;
 
   /* 글자 크기: 더보기 › 글자 크기(이 폰) — 작게 0.9 · 보통 1 · 크게 1.15. 폰 설정의 글꼴 크기는 따르지 않는다 */
@@ -1161,6 +1172,7 @@ textarea.field {
   --on-primary: #1b1612;
   --danger: #ff9a8a;
   --danger-soft: #3b221d;
+  --on-danger: #1b1612;
   --ok: #8fd1ad;
   color-scheme: dark;
 }
@@ -1280,4 +1292,98 @@ textarea.field {
 .pill-img.big {
   width: 72px;
   height: 40px;
+}
+
+/* C7 안 읽은 수 */
+.unread {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  margin-right: 6px;
+}
+
+/* 인트로 공통 머리(B4): 엠블럼 · 단계 이름 · 큰 질문 27 */
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  font-weight: 700;
+}
+.step-head .face {
+  width: 32px;
+  height: 32px;
+}
+.stepped .q {
+  font-size: calc(27px * var(--fs));
+  line-height: 1.25;
+}
+
+/* G4 오늘 상태 한 줄 */
+.today-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.today-line strong {
+  flex: 1;
+}
+
+/* D18 경고색: 아이 폰 '아파요' · '아주 많이' */
+.btn.warn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
+}
+.today-line .btn {
+  background: var(--bg);
+  border-color: var(--bg);
+  color: var(--text);
+}
+
+/* O00 글자 로고 */
+.wordmark {
+  font-size: calc(34px * var(--fs));
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: var(--accent-strong);
+  margin: 0;
+}
+
+/* K1 할 일 3줄 */
+.kid-todo {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--t-body-lg);
+  line-height: 1.6;
+}
+
+/* MP4 다음에 먹을 수 있는 시각 */
+.next-ok {
+  font-size: var(--t-title);
+  font-weight: 800;
+  margin: 4px 0;
+}
+
+/* GM2 보호자 홈 타일 4칸 */
+.tiles.four {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* C7 당겨서 새로 받기(F6) */
+.pull {
+  text-align: center;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  padding: 4px 0 8px;
 }

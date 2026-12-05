@@ -10,6 +10,10 @@ import { newId, todayIso } from '../data/store'
 import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import { DrugNameField, PillFinder } from './DrugFind'
+import { josa } from '../app/josa'
+
+/** MP1 언제 먹나요(B4) */
+const PRN_WHEN = ['열이 날 때', '아플 때', '토할 것 같을 때', '잠이 안 올 때']
 
 /**
  * 약 등록 워크플로우(B5 묶음 3): MA1 → MD1 → MD2 → MD3 → (2개 이상: MA3) → MA4 묶음 / MA5 개별 → MA6 → MA7 → MA8 → MA9
@@ -69,7 +73,13 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const [single, setSingle] = useState<Record<string, { slots: Slot[]; meal: Meal }>>({})
   const [days, setDays] = useState<number | null>(7)
   const [keepTaking, setKeepTaking] = useState(false)
-  const [prn, setPrn] = useState({ maxPerDay: 3, received: 9 })
+  const [prn, setPrn] = useState({
+    maxPerDay: 3,
+    received: 9,
+    when: '' as string,
+    how: 'prn' as 'prn' | 'daily',
+    gap: null as number | null,
+  })
   const [saving, setSaving] = useState(false)
   const [photo, setPhoto] = useState<Envelope | null>(null)
   const [readError, setReadError] = useState('')
@@ -237,6 +247,9 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         medication_id: draft.id,
         max_per_day: prn.maxPerDay,
         received_count: prn.received,
+        when_text: prn.when.trim() || null,
+        how: prn.how === 'daily' ? '매일 정해서' : '필요할 때만',
+        interval_hint_min: prn.gap,
       })
       app.bump()
       props.onDone()
@@ -402,7 +415,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             onChange={(v) => setDraft({ ...draft, name: v, registry: undefined, shape: undefined })}
             onPick={(p) => setDraft({ ...draft, name: p.name, registry: p.registry, shape: p.shape })}
           />
-          {dup && <p className="notice">이미 {String(dup.name)}이 있어요. 그대로 더 넣을 수도 있어요.</p>}
+          {dup && <p className="notice">이미 {josa(dup.name, '가')} 있어요. 그대로 더 넣을 수도 있어요.</p>}
           <button className="btn text" onClick={() => setShapeOpen(true)}>
             이름을 몰라요 · 색 · 모양 · 새긴 글자로 찾기
           </button>
@@ -434,7 +447,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             />
           }
         >
-          <Question q={`${draft.name}을 한 번에 얼마나?`} why="언제 · 며칠 먹는지는 다음 단계에서 정해요." />
+          <Question q={`${josa(draft.name, '를')} 한 번에 얼마나?`} why="언제 · 며칠 먹는지는 다음 단계에서 정해요." />
           <Chips
             options={amountChips}
             value={draft.amount}
@@ -765,6 +778,20 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
           <Chips options={amountChips} value={draft.amount} onChange={(v) => setDraft({ ...draft, amount: v })} />
+          <p className="section">언제 먹나요</p>
+          <Chips
+            options={PRN_WHEN.map((v) => ({ value: v, label: v }))}
+            value={prn.when}
+            onChange={(v) => setPrn({ ...prn, when: prn.when === v ? '' : v })}
+          />
+          <input
+            className="field"
+            aria-label="언제 먹나요 직접 쓰기"
+            placeholder="직접 쓰기"
+            maxLength={40}
+            value={PRN_WHEN.includes(prn.when) ? '' : prn.when}
+            onChange={(e) => setPrn({ ...prn, when: e.target.value })}
+          />
         </Screen>
       )
     case 'MP2':
@@ -776,6 +803,20 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           footer={<Next label={saving ? '저장 중…' : '저장'} disabled={saving} onClick={savePrn} />}
         >
           <Question q="어떻게 먹는 약인가요?" why="받을 때 들은 대로 골라 주세요. 막지 않고 안내만 해요." />
+          <Chips
+            options={[
+              { value: 'prn', label: '필요할 때만' },
+              { value: 'daily', label: '매일 정해서' },
+            ]}
+            value={prn.how}
+            onChange={(v) => setPrn({ ...prn, how: v })}
+          />
+          <p className="sub">약 정보에 적힌 간격(적혀 있으면)</p>
+          <Chips
+            options={[4, 6, 8, 12].map((h) => ({ value: h * 60, label: `${h}시간` }))}
+            value={prn.gap}
+            onChange={(v) => setPrn({ ...prn, gap: prn.gap === v ? null : v })}
+          />
           <p className="sub">하루에 많아도</p>
           <Chips
             options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n}번` }))}

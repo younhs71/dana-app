@@ -91,11 +91,20 @@ class DoseRepo(private val d: DanaDb) {
         }.toList()
     }
 
-    fun lifeTime(person: String): Map<String, LocalTime> = d.db.query(
-        "SELECT slot, at_time FROM life_time WHERE person_id = ? AND deleted_at IS NULL",
+    /** 생활 시간. 토·일은 주말 시각(weekend_at)이 있으면 그것(MR1) */
+    fun lifeTime(person: String, date: LocalDate? = null): Map<String, LocalTime> = d.db.query(
+        "SELECT slot, at_time, weekend_at FROM life_time WHERE person_id = ? AND deleted_at IS NULL",
         arrayOf(person)
     ).use { c ->
-        generateSequence { if (c.moveToNext()) c.getString(0) to LocalTime.parse(c.getString(1)) else null }.toMap()
+        val weekend = date != null && date.dayOfWeek.value >= 6
+        generateSequence {
+            if (c.moveToNext()) {
+                val we = if (weekend && !c.isNull(2)) c.getString(2) else null
+                c.getString(0) to LocalTime.parse(we ?: c.getString(1))
+            } else {
+                null
+            }
+        }.toMap()
     }
 
     fun busy(person: String): List<DosePlanner.Busy> = d.db.query(
@@ -131,7 +140,7 @@ class DoseRepo(private val d: DanaDb) {
     ).use { if (it.moveToFirst()) it.getString(0) to (if (it.isNull(1)) null else it.getLong(1)) else null }
 
     fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> =
-        DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person), busy(person), pauses(person))
+        DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person, date), busy(person), pauses(person))
 
     companion object {
         val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")

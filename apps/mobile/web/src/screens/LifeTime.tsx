@@ -13,13 +13,24 @@ export function LifeTime(props: { onBack: () => void }) {
   const [saved, setSaved] = useState('')
   const slots: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
 
-  async function setTime(slot: Slot, at: string) {
+  const [weekendOpen, setWeekendOpen] = useState(() => life.some((l) => l.weekend_at))
+  const hasWeekend = weekendOpen || life.some((l) => l.weekend_at)
+
+  async function setTime(slot: Slot, at: string, weekend = false) {
     const row = life.find((l) => l.slot === slot)
+    const col = weekend ? 'weekend_at' : 'at_time'
     await app.store.write(
       'life_time',
-      row ? { id: row.id, at_time: at } : { id: newId(), person_id: person, slot, at_time: at },
+      row
+        ? { id: row.id, [col]: at || null }
+        : { id: newId(), person_id: person, slot, at_time: DEFAULT_LIFE_TIME[slot], [col]: at || null },
     )
-    setSaved(`${SLOT_LABEL[slot]} ${at}로 바꿨어요. 이 칸에 걸린 약 알림도 같이 옮겨요`)
+    const when = weekend ? '주말 ' : ''
+    setSaved(
+      at
+        ? `${when}${SLOT_LABEL[slot]} ${at}로 바꿨어요. 이 칸에 걸린 약 알림도 같이 옮겨요`
+        : `주말 ${SLOT_LABEL[slot]}은 평일과 같아요`,
+    )
     app.bump()
   }
   const work = busy[0]
@@ -53,6 +64,32 @@ export function LifeTime(props: { onBack: () => void }) {
           </label>
         ))}
       </div>
+      {hasWeekend ? (
+        <>
+          <p className="section">주말(토·일) · 비우면 평일과 같아요</p>
+          <div className="group">
+            {slots.map((s) => {
+              const row = life.find((l) => l.slot === s)
+              return (
+                <label key={s} className="row place-row">
+                  <strong className="grow">주말 {SLOT_LABEL[s]}</strong>
+                  <input
+                    className="field time"
+                    type="time"
+                    aria-label={`주말 ${SLOT_LABEL[s]}`}
+                    value={String(row?.weekend_at ?? '')}
+                    onChange={(e) => setTime(s, e.target.value, true)}
+                  />
+                </label>
+              )
+            })}
+          </div>
+        </>
+      ) : (
+        <button className="btn" onClick={() => setWeekendOpen(true)}>
+          주말엔 시간이 달라요
+        </button>
+      )}
       <div className="card">
         <strong>일하는 시간 · 학교 시간</strong>
         <p className="sub">월~금 이 시간엔 소리 알람 대신 조용한 알림</p>

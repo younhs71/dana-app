@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Row } from '../bridge/core'
 import type { Invites } from '../data/invites'
 import type { People } from '../data/people'
@@ -19,6 +19,8 @@ export interface App {
   persons: Row[]
   tick: number
   bump: () => void
+  /** 서버에서 새로 받아 오고 화면을 다시 읽는다(F6: 앱으로 돌아올 때·방을 열 때·당겨서). 5초 안에 또 부르면 한 번만 */
+  refresh: () => Promise<boolean>
 }
 
 const Ctx = createContext<App | null>(null)
@@ -36,6 +38,27 @@ export function AppProvider(props: {
   const [persons, setPersons] = useState<Row[]>([])
   const [tick, setTick] = useState(0)
   const bump = useCallback(() => setTick((t) => t + 1), [])
+  const last = useRef(0)
+  const { store } = props
+  const refresh = useCallback(async () => {
+    if (Date.now() - last.current < 5000) return false
+    last.current = Date.now()
+    const ok = await store.sync().catch(() => false)
+    bump()
+    return ok
+  }, [store, bump])
+  useEffect(() => {
+    // 푸시가 안 오는 폰도: 앱이 앞으로 오면 받고, 보고 있는 동안 1분마다 받는다
+    const onShow = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    const t = setInterval(() => document.visibilityState === 'visible' && void refresh(), 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onShow)
+      clearInterval(t)
+    }
+  }, [refresh])
   useEffect(() => {
     props.store.select('person', {}, 'created_at').then(setPersons)
   }, [props.store, tick])
@@ -58,6 +81,7 @@ export function AppProvider(props: {
     persons,
     tick,
     bump,
+    refresh,
   }
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
 }

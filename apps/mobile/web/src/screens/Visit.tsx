@@ -3,8 +3,9 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
+import { remindOf } from '../data/scenarioRun'
 import { sheetText, summarize } from '../data/visitSheet'
-import { Badge, ICONS, Screen } from '../ui/kit'
+import { Badge, Chips, ICONS, Screen } from '../ui/kit'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -96,6 +97,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const [time, setTime] = useState<string | null>(null)
   const [hospital, setHospital] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
+  const [remind, setRemind] = useState<string[] | null>(null)
   if (props.visitId && !v)
     return (
       <Screen title="진료 일정" onBack={props.onDone}>
@@ -106,6 +108,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const t0 = v ? new Date(String(v.starts_at)).toTimeString().slice(0, 5) : '10:00'
   const dd = date ?? d0
   const tt = time ?? t0
+  const rr = remind ?? remindOf(v?.remind) ?? ['week']
 
   async function save() {
     await app.store.write('visit', {
@@ -113,6 +116,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
       starts_at: new Date(`${dd}T${tt}:00`).toISOString(),
       hospital: (hospital ?? String(v?.hospital ?? '')).trim() || null,
       memo: (memo ?? String(v?.memo ?? '')).trim() || null,
+      remind: rr,
     })
     app.bump()
     props.onDone()
@@ -136,7 +140,16 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
         value={hospital ?? String(v?.hospital ?? '')}
         onChange={(e) => setHospital(e.target.value)}
       />
-      <p className="sub">일주일 전부터 여남이가 대화방에서 알려 드려요</p>
+      <label className="sub">알림 · 여남이가 대화방에서 알려 드려요</label>
+      <Chips
+        options={[
+          { value: 'week', label: '일주일 전' },
+          { value: 'day', label: '하루 전' },
+          { value: 'morning', label: '당일 아침' },
+        ]}
+        value={rr}
+        onChange={(k) => setRemind(rr.includes(k) ? rr.filter((x) => x !== k) : [...rr, k])}
+      />
       {(props.memo || v) && (
         <>
           <label className="sub">진료 뒤 메모</label>

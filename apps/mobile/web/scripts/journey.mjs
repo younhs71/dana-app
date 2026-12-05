@@ -64,6 +64,11 @@ await step('대화방: 약 물음 답하기(C1→C2)', async () => {
     .click()
   await page.waitForTimeout(300)
   await click('먹었어요')
+  // 새벽에 돌리면 아침 약이 아직 시간 전이라 한 번 더 묻는다
+  await page
+    .getByRole('button', { name: '적을게요', exact: true })
+    .click({ timeout: 800 })
+    .catch(() => undefined)
   await see('기록됨')
 })
 await step('C5 ＋ 판 · S4 몸 상태', async () => {
