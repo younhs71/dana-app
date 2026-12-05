@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# 사용자 도메인 상태 보기(아키텍처 나-2.3). CI server-deploy가 Bicep 배포 전에 부른다.
+#
+#   bash infra/domain.sh <자원 그룹>  >> "$GITHUB_OUTPUT"
+#
+# 표준 출력(=GITHUB_OUTPUT): api_host·web_host(붙일 이름, 아직이면 빈칸),
+#   bind_api·bind_web(최종 배포에서 인증서를 붙일지), two_phase(이름을 먼저 올려야 하는지)
+# 사람이 볼 내용(넣어야 할 DNS 값·상태)은 표준 오류와 작업 요약($GITHUB_STEP_SUMMARY)에 쓴다.
+#
+# 도메인별 상태:
+#   bound  앱에 올라가 있고 인증서가 붙음      → 그대로 유지(DNS 조회가 잠깐 실패해도 떼지 않는다)
+#   added  앱에 이름만 올라감(Disabled)        → DNS가 맞으면 인증서를 붙인다
+#   new    앱에 없음                           → DNS가 맞으면 ① 이름 올리기 ② 인증서 붙이기(두 번 배포)
+# CNAME·TXT 값은 비밀이 아니다(누구나 DNS로 볼 수 있음). Cloudflare는 프록시 끔(DNS만)이어야 인증서가 나온다.
+set -euo pipefail
+
+RG="$1"
+APP="${APP:-dana-api}"
+API_HOST="${API_HOST:-dana-api.yoonmaru.com}"
+WEB_HOST="${WEB_HOST:-dana.yoonmaru.com}"
+RESOLVER="${RESOLVER:-1.1.1.1}"
+SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+note() { printf '%s\n' "$*" >&2; printf '%s\n' "$*" >> "$SUMMARY"; }
+
+if ! command -v dig >/dev/null 2>&1; then
+  sudo apt-get install -y -qq dnsutils >/dev/null 2>&1 || true
+fi
+
+# containerapp 확장 없이 쓰려고 일반 리소스 조회로 읽는다(속성은 같음)
+SHOW=$(az resource show -g "$RG" -n "$APP" --resource-type Microsoft.App/containerApps -o json 2>/dev/null || echo '{}')
+FQDN=$(jq -r '.properties.configuration.ingress.fqdn // empty' <<<"$SHOW")
+VID=$(jq -r '.properties.customDomainVerificationId // empty' <<<"$SHOW")
+
+if [ -z "$FQDN" ] || [ -z "$VID" ]; then
+  note "도메인: $APP 가 아직 없어 이번에는 기본 주소만 씁니다."
+  printf 'api_host=\nweb_host=\nbind_api=false\nbind_web=false\np1_bind_api=false\np1_bind_web=false\ntwo_phase=false\n'
+  exit 0
+fi
+
+state_of() { # bound | added | new
+  local b
+  b=$(jq -r --arg h "$1" '[.properties.configuration.ingress.customDomains // [] | .[] | select(.name == $h) | .bindingType][0] // empty' <<<"$SHOW")
+  case "$b" in
+    SniEnabled) echo bound ;;
+    "") echo new ;;
+    *) echo added ;;
+  esac
+}
+
+dns_ok() { # CNAME이 앱 기본 주소를, asuid TXT가 확인 값을 가리키는지
+  local cname txt
+  cname=$(dig +short +time=5 +tries=2 CNAME "$1" "@$RESOLVER" 2>/dev/null | head -1 | sed 's/\.$//' || true)
+  txt=$(dig +short +time=5 +tries=2 TXT "asuid.$1" "@$RESOLVER" 2>/dev/null | tr -d '"' || true)
+  [ "$cname" = "$FQDN" ] && grep -qx "$VID" <<<"$txt"
+}
+
+TWO=false
+declare -A HOST BIND P1
+missing=()
+for key in api web; do
+  if [ "$key" = api ]; then h="$API_HOST"; else h="$WEB_HOST"; fi
+  st=$(state_of "$h")
+  ok=false
+  dns_ok "$h" && ok=true
+  HOST[$key]=""
+  BIND[$key]=false
+  P1[$key]=false
+  case "$st" in
+    bound) HOST[$key]="$h"; BIND[$key]=true; P1[$key]=true ;;
+    added) HOST[$key]="$h"; BIND[$key]=$ok; P1[$key]=$ok ;;
+    new)
+      if [ "$ok" = true ]; then HOST[$key]="$h"; BIND[$key]=true; TWO=true; fi ;;
+  esac
+  note "- $h: 앱=$st, DNS=$([ "$ok" = true ] && echo '맞음' || echo '아직')"
+  [ "$ok" = true ] || [ "$st" = bound ] || missing+=("$h")
+done
+
+if [ "${#missing[@]}" -gt 0 ]; then
+  note ""
+  note "Cloudflare DNS에 넣을 값(프록시: DNS만, 회색 구름):"
+  note ""
+  note "| 유형 | 이름 | 값 |"
+  note "|---|---|---|"
+  for h in "${missing[@]}"; do
+    sub="${h%%.yoonmaru.com}"
+    note "| CNAME | $sub | $FQDN |"
+    note "| TXT | asuid.$sub | $VID |"
+  done
+fi
+
+# p1_*: 두 번 배포할 때 첫 배포의 인증서 여부(새 이름은 아직 false)
+printf 'api_host=%s\nweb_host=%s\nbind_api=%s\nbind_web=%s\np1_bind_api=%s\np1_bind_web=%s\ntwo_phase=%s\n' \
+  "${HOST[api]}" "${HOST[web]}" "${BIND[api]}" "${BIND[web]}" "${P1[api]}" "${P1[web]}" "$TWO"

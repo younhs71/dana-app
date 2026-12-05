@@ -24,9 +24,16 @@ param apiTargetPort int = 80
 @description('CI가 화면 묶음을 등록할 때 쓰는 내부 비밀. 배포 때 GitHub Secret에서 넘긴다. 비우면 내부 주소가 꺼진다')
 param internalSecret string = ''
 
-@description('붙일 사용자 도메인(Cloudflare DNS에 CNAME·TXT를 넣은 뒤). 비우면 기본 주소만')
+@secure()
+@description('푸시(FCM HTTP v1) 발송용 서비스 계정 JSON. GitHub Secret DANA_FCM_SERVICE_ACCOUNT에서 넘긴다. 비우면 푸시를 보내지 않는다')
+param fcmServiceAccount string = ''
+
+@description('붙일 사용자 도메인(Cloudflare DNS에 CNAME·TXT를 넣은 뒤). 비우면 기본 주소만. CI의 infra/domain.sh가 DNS를 보고 정한다')
 param apiHostname string = ''
 param webHostname string = ''
+@description('도메인마다 무료 관리 인증서를 붙일지. 이름을 앱에 먼저 올린(Disabled) 다음 배포에서 true')
+param bindApi bool = false
+param bindWeb bool = false
 
 @description('앱 링크 확인용 APK 서명 인증서 SHA-256(공개값, 쉼표로 여럿). 비우면 assetlinks.json 없음')
 param androidCertSha256 string = ''
@@ -126,7 +133,9 @@ resource kekRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 var useAcr = startsWith(apiImage, registry.properties.loginServer)
-var secretList = empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ]
+var secretList = concat(
+  empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ],
+  empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ])
 var serverEnv = concat([
   { name: 'DANA_DB_HOST', value: postgres.properties.fullyQualifiedDomainName }
   { name: 'DANA_DB_NAME', value: 'dana' }
@@ -138,9 +147,24 @@ var serverEnv = concat([
   { name: 'DANA_KEYVAULT_KEY_ID', value: kek.properties.keyUriWithVersion }
   { name: 'DANA_CORS_ORIGINS', value: empty(webHostname) ? 'https://localhost' : 'https://localhost,https://${webHostname}' }
 ], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ],
+  empty(fcmServiceAccount) ? [] : [ { name: 'DANA_FCM_SERVICE_ACCOUNT', secretRef: 'fcm-sa' } ],
   empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ])
 
-var hostnames = filter([apiHostname, webHostname], h => !empty(h))
+// 사용자 도메인(아키텍처 나-2.3). 인증서는 Container Apps 무료 관리 인증서(CNAME 확인)
+// 순서: ① DNS(CNAME·asuid TXT) → ② 이름만 올리기(Disabled) → ③ 인증서 발급·SniEnabled. ②·③은 CI가 이어서 한다
+var domains = filter([
+  { name: apiHostname, bind: bindApi }
+  { name: webHostname, bind: bindWeb }
+], d => !empty(d.name))
+var certDomains = filter(domains, d => d.bind)
+
+resource certs 'Microsoft.App/managedEnvironments/managedCertificates@2024-03-01' = [for d in certDomains: {
+  parent: env
+  name: 'dana-${replace(d.name, '.', '-')}'
+  location: location // 같이 쓰는 환경과 같은 리전(일본 동부)
+  tags: tags
+  properties: { subjectName: d.name, domainControlValidation: 'CNAME' }
+}]
 
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
   name: 'dana-api'
@@ -159,8 +183,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: apiTargetPort
         transport: 'auto'
         allowInsecure: false
-        // 관리 인증서는 DNS 확인 뒤 별도 단계에서 붙인다(처음 배포는 Disabled로 이름만 등록)
-        customDomains: [for h in hostnames: { name: h, bindingType: 'Disabled' }]
+        // 관리 인증서는 이름을 앱에 올린 다음 배포에서 붙인다(처음은 Disabled로 이름만 등록)
+        customDomains: [for d in domains: d.bind
+          ? { name: d.name, bindingType: 'SniEnabled', certificateId: '${env.id}/managedCertificates/dana-${replace(d.name, '.', '-')}' }
+          : { name: d.name, bindingType: 'Disabled' }]
       }
       registries: useAcr ? [ { server: registry.properties.loginServer, identity: apiIdentity.id } ] : []
       secrets: secretList
@@ -181,7 +207,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       scale: { minReplicas: 0, maxReplicas: 1 }
     }
   }
-  dependsOn: [ acrPull ]
+  dependsOn: [ acrPull, certs ]
 }
 
 output apiUrl string = 'https://${api.properties.configuration.ingress.fqdn}'
