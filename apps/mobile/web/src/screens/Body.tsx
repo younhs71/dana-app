@@ -394,7 +394,10 @@ export function DayRecords(props: { onBack: () => void }) {
   const [fixDose, setFixDose] = useState<Dose | null>(null)
   const [pickTime, setPickTime] = useState<Dose | null>(null)
   return (
-    <Screen title="지난 기록" onBack={props.onBack}>
+    <Screen
+      title={who.person === app.me ? '지난 기록' : `지난 기록 · ${nameOf(app.persons, who.person)}`}
+      onBack={props.onBack}
+    >
       <Chips
         options={[
           { value: 'day', label: '하루' },

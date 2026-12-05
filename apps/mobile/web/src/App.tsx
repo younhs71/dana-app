@@ -16,7 +16,7 @@ import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
-import { Onboarding } from './screens/Onboarding'
+import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { useBack } from './ui/back'
 import { setPersonMotion } from './ui/look'
@@ -41,7 +41,7 @@ type Route =
   | { name: 'visitSheet'; visit: string | null }
 
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
-export function Shell(props: { firstTime: boolean }) {
+export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
   const app = useApp()
   const mine = app.persons.find((p) => p.id === app.me)
   const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
@@ -54,12 +54,15 @@ export function Shell(props: { firstTime: boolean }) {
         <KidShell />
       </div>
     )
-  return <AdultShell firstTime={props.firstTime} />
+  return <AdultShell firstTime={props.firstTime} after={props.after} />
 }
 
-function AdultShell(props: { firstTime: boolean }) {
+function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const app = useApp()
-  const [stack, setStack] = useState<Route[]>([{ tab: 'C7' }])
+  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을 대화 목록 위에 연다
+  const [stack, setStack] = useState<Route[]>(() =>
+    props.after ? [{ tab: 'C7' }, { name: props.after }] : [{ tab: 'C7' }],
+  )
   const route = stack[stack.length - 1]
   const [first, setFirst] = useState(props.firstTime)
   const firstTab = useRef(false)
@@ -225,14 +228,21 @@ function Root() {
     void load()
   }, [native, store])
   const [onboarded, setOnboarded] = useState(false)
+  const [after, setAfter] = useState<AfterIntro | undefined>()
   if (!ready) return null
   return (
     <AppProvider store={store} people={people} invites={invites} me={ready.me}>
       {native && <AppLock />}
       {ready.me || onboarded ? (
-        <Shell firstTime={onboarded} />
+        <Shell firstTime={onboarded} after={after} />
       ) : (
-        <Onboarding link={ready.link} onDone={() => setOnboarded(true)} />
+        <Onboarding
+          link={ready.link}
+          onDone={(to) => {
+            setAfter(to)
+            setOnboarded(true)
+          }}
+        />
       )}
     </AppProvider>
   )

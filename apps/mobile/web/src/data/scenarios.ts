@@ -49,7 +49,9 @@ export interface Candidate {
 }
 
 const DAY = 86_400_000
-const iso = (d: Date) => d.toISOString().slice(0, 10)
+// 폰 시각의 날짜(그 사람 하루). toISOString은 UTC라 한국 아침 9시 전에는 하루 앞 날짜가 된다(W3 원인)
+const pad = (n: number) => String(n).padStart(2, '0')
+const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY)
 
 export function quietNow(now: Date, start = 22, end = 7): boolean {

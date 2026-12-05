@@ -169,7 +169,7 @@ export function KidShell() {
           className="btn primary"
           style={big}
           onClick={async () => {
-            await app.store.answer(due.id, 'taken')
+            await app.store.answer(due.id, 'taken', { personId: me })
             app.bump()
             setStep('K3')
           }}
@@ -180,7 +180,10 @@ export function KidShell() {
           className="btn"
           style={big}
           onClick={async () => {
-            await app.store.answer(due.id, 'later', { minutes: Number(setting?.recheck_interval_min ?? 30) })
+            await app.store.answer(due.id, 'later', {
+              minutes: Number(setting?.recheck_interval_min ?? 30),
+              personId: me,
+            })
             app.bump()
           }}
         >

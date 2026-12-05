@@ -39,7 +39,6 @@ export function ChatList(props: {
   onSeen?: () => void
 }) {
   const app = useApp()
-  const doses = useDoses()
   const [edit, setEdit] = useState(false)
   const [rooms, setRooms] = useState<RoomPrefs>(readRoomPrefs)
   const save = (next: RoomPrefs) => {
@@ -126,7 +125,9 @@ export function ChatList(props: {
               <Face large />
               <span className="grow">
                 <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
-                <small>{p.id === app.person ? `오늘 약 ${countDone(doses)}` : '대화방 열기'}</small>
+                <small>
+                  <RoomSummary person={String(p.id)} />
+                </small>
               </span>
               <span className="chev" aria-hidden>
                 ›
@@ -160,6 +161,24 @@ export function ChatList(props: {
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 
 type Pending = { at: number; dose?: Dose; msg?: Row }
+
+/** C7 방 한 줄 요약(W6): 사람마다 그 사람의 오늘 약 기록 수. 지금 보는 사람이 아니어도 같은 모양 */
+function RoomSummary(props: { person: string }) {
+  const { store, tick } = useApp()
+  const [doses, setDoses] = useState<Dose[] | null>(null)
+  useEffect(() => {
+    let live = true
+    store
+      .doses(todayIso(), props.person)
+      .then((d) => live && setDoses(d))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [store, props.person, tick])
+  if (!doses) return <>대화방 열기</>
+  return <>{doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음'}</>
+}
 
 const FAMILY = 'family'
 const ROOM_KEY = 'dana.rooms'
@@ -270,6 +289,8 @@ export function ChatRoom(props: {
       .catch(() => undefined)
   }, [app.store, app.tick])
   const subject = app.persons.find((p) => p.id === app.person)
+  // 인트로에서 이름만 넣은 약: 기간(며칠분)이 비어 있으면 채우기(Q-40)
+  const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_on)
   const todo: [string, ScenarioGo][] = [
     ...(alarmOff
       ? ([['알림 켜기 · 꺼져 있으면 약 시간을 알려 드릴 수 없어요', 'alarm']] as [string, ScenarioGo][])
@@ -321,12 +342,19 @@ export function ChatRoom(props: {
         )}
       </div>
       <div className="line">오늘 {monthDay(todayIso())}</div>
-      {(meds.length === 0 || todo.length > 0) && (
+      {(meds.length === 0 || todo.length > 0 || bare) && (
         <Say label="남은 준비">
-          <strong>{todo.length + (meds.length === 0 ? 1 : 0)}가지를 해 두면 알림과 기록이 제대로 이어져요</strong>
+          <strong>
+            {todo.length + (meds.length === 0 ? 1 : 0) + (bare ? 1 : 0)}가지를 해 두면 알림과 기록이 제대로 이어져요
+          </strong>
           {meds.length === 0 && (
             <button className="btn answer" onClick={props.addMed}>
               먹는 약 적기 · 아직 약이 없어서 알림이 오지 않아요
+            </button>
+          )}
+          {bare && props.openBundle && (
+            <button className="btn" onClick={() => props.openBundle!(String(bare.bundle_id))}>
+              약 기간·남은 양 채우기 · 끝나기 전에 알려 드릴 수 있어요
             </button>
           )}
           {todo.map(([label, to]) => (
@@ -806,6 +834,7 @@ export function More(props: {
 }) {
   return (
     <Screen title="더보기" tabs>
+      <PersonChips />
       <p className="section">기록과 진료</p>
       <div className="group">
         <button className="list-row" onClick={props.visit}>
