@@ -133,7 +133,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       case 'night':
         return <NightClose onBack={back} onDone={back} />
       case 'records':
-        return <DayRecords onBack={back} />
+        return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
       case 'invite':
         return <FamilyInvite onBack={back} />
       case 'family':
