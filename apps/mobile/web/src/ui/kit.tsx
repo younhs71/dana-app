@@ -1,10 +1,25 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { useBack } from './back'
 import { useLook } from './look'
 import { Face } from './yeonami'
 
+/**
+ * I-003 자동 시험 이름표: 화면 ID(시나리오와 같은 이름, 예 OP7) 아래에서 공통 부품이
+ * data-testid를 '화면ID-역할'로 단다(예 OP7-next, OGC-code, tab-C7). 문구를 고쳐도 시험이 깨지지 않게.
+ */
+const ScreenId = createContext('')
+export function TestScope(props: { id: string; children: ReactNode }) {
+  return <ScreenId.Provider value={props.id}>{props.children}</ScreenId.Provider>
+}
+export function useTestId(role: string): string {
+  const scope = useContext(ScreenId)
+  return scope ? `${scope}-${role}` : role
+}
+
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
+  /** 화면 ID(시나리오와 같게). 없으면 감싼 TestScope를 따른다 */
+  id?: string
   title?: string
   lead?: ReactNode
   onBack?: () => void
@@ -23,12 +38,26 @@ export function Screen(props: {
         }
       : undefined,
   )
+  const outer = useContext(ScreenId)
+  const scope = props.id ?? outer
   return (
-    <div className={(props.tabs ? 'screen' : 'screen no-tabs') + (props.progress ? ' stepped' : '')}>
+    <ScreenId.Provider value={scope}>
+      <ScreenBody {...props} scope={scope} />
+    </ScreenId.Provider>
+  )
+}
+
+function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
+  const back = useTestId('back')
+  return (
+    <div
+      className={(props.tabs ? 'screen' : 'screen no-tabs') + (props.progress ? ' stepped' : '')}
+      data-testid={props.scope ? `screen-${props.scope}` : undefined}
+    >
       {(props.title !== undefined || props.onBack) && (
         <header className="top">
           {props.onBack && (
-            <button className="back" aria-label="뒤로" onClick={props.onBack}>
+            <button className="back" aria-label="뒤로" data-testid={back} onClick={props.onBack}>
               ‹
             </button>
           )}
@@ -80,9 +109,10 @@ export function Question(props: { q: string; why?: string }) {
   )
 }
 
-export function Next(props: { label?: string; disabled?: boolean; onClick: () => void }) {
+export function Next(props: { label?: string; disabled?: boolean; onClick: () => void; testid?: string }) {
+  const id = useTestId(props.testid ?? 'next')
   return (
-    <button className="btn primary" disabled={props.disabled} onClick={props.onClick}>
+    <button className="btn primary" data-testid={id} disabled={props.disabled} onClick={props.onClick}>
       {props.label ?? '다음'}
     </button>
   )
@@ -131,18 +161,21 @@ export function Choice(props: {
   sub?: string
   icon?: string
   chev?: boolean
+  /** 시험 이름표 역할(예 'self'). 화면 ID가 앞에 붙는다 */
+  testid?: string
   onClick: () => void
 }) {
+  const id = useTestId(props.testid ?? 'choice')
   const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon'].filter(Boolean).join(' ')
   if (!props.icon && !props.chev)
     return (
-      <button className={cls} aria-pressed={props.on} onClick={props.onClick}>
+      <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
         {props.title}
         {props.sub && <small>{props.sub}</small>}
       </button>
     )
   return (
-    <button className={cls} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
+    <button className={cls} data-testid={id} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
       {props.icon && <Badge d={props.icon} small />}
       <span className="grow">
         {props.title}
@@ -163,12 +196,14 @@ export function Chips<T extends string | number>(props: {
   onChange: (v: T) => void
 }) {
   const on = (v: T) => (Array.isArray(props.value) ? props.value.includes(v) : props.value === v)
+  const chip = useTestId('chip')
   return (
     <div className="chips">
       {props.options.map((o) => (
         <button
           key={String(o.value)}
           className={on(o.value) ? 'chip on' : 'chip'}
+          data-testid={`${chip}-${o.value}`}
           aria-pressed={on(o.value)}
           onClick={() => props.onChange(o.value)}
         >
@@ -185,9 +220,16 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
     props.onClose()
     return true
   }, 2)
+  const sheet = useTestId('sheet')
   return (
     <div className="sheet-bg" onClick={props.onClose}>
-      <div className="sheet" role="dialog" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
+      <div
+        className="sheet"
+        role="dialog"
+        aria-label={props.title}
+        data-testid={sheet}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2>{props.title}</h2>
         {props.children}
       </div>
@@ -234,6 +276,7 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
           key={t}
           className={props.on === t ? 'on' : ''}
           aria-current={props.on === t}
+          data-testid={`tab-${t}`}
           onClick={() => props.go(t)}
         >
           <svg

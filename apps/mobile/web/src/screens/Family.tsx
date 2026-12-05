@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { sayTime } from '../app/time'
 import { inviteUrl, InviteError, type Invite } from '../data/invites'
-import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { Chips, Choice, Next, Question, Screen, useTestId } from '../ui/kit'
 import { failMessage } from '../data/people'
 
 /**
@@ -34,7 +34,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
 
   if (inv)
     return (
-      <Screen title="가족 초대" onBack={props.onBack}>
+      <Screen id="X3i" title="가족 초대" onBack={props.onBack}>
         <Question q="이 코드를 받은 폰에 넣어요" why="초대 코드로 연결하기 › 6자리. 10분 동안 쓸 수 있어요." />
         <p className="big-time" style={{ textAlign: 'center', letterSpacing: 4 }} aria-label="초대 코드">
           {inv.code.slice(0, 3)} {inv.code.slice(3)}
@@ -50,7 +50,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
     )
 
   return (
-    <Screen title="가족 초대" onBack={props.onBack} footer={<Next label="초대 만들기" onClick={make} />}>
+    <Screen id="X3i" title="가족 초대" onBack={props.onBack} footer={<Next label="초대 만들기" onClick={make} />}>
       <Question q={`${name}의 기록을 누구와 볼까요?`} />
       <Choice
         on={role === 'guardian_phone'}
@@ -98,6 +98,8 @@ export function InviteAccept(props: {
   const [asGuardian, setAsGuardian] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const codeId = useTestId('code')
+  const nameId = useTestId('name')
   async function go() {
     setBusy(true)
     setError('')
@@ -140,6 +142,7 @@ export function InviteAccept(props: {
             className="field"
             inputMode="numeric"
             aria-label="초대 코드"
+            data-testid={codeId}
             maxLength={6}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
@@ -157,6 +160,7 @@ export function InviteAccept(props: {
             className="field"
             placeholder="예: 엄마"
             aria-label="부르는 말"
+            data-testid={nameId}
             value={name}
             maxLength={20}
             onChange={(e) => setName(e.target.value)}

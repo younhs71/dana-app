@@ -7,6 +7,7 @@ import { remindOf } from '../data/scenarioRun'
 import { sheetText, summarize } from '../data/visitSheet'
 import { Badge, Chips, ICONS, Screen } from '../ui/kit'
 import { useLeaveGuard } from '../ui/leave'
+import { now as nowMs, nowDate } from '../app/clock'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -25,7 +26,7 @@ const localDate = (iso: string) => {
 function useVisits() {
   const app = useApp()
   const all = useRows('visit', { person_id: app.person }, 'starts_at').filter((v) => !v.deleted_at)
-  const now = Date.now()
+  const now = nowMs()
   const next = all.find((v) => new Date(String(v.starts_at)).getTime() >= now - 3 * 3600_000)
   const past = all.filter((v) => new Date(String(v.starts_at)).getTime() < now - 3 * 3600_000).reverse()
   return { all, next, past }
@@ -40,7 +41,11 @@ export function VisitHome(props: {
   const app = useApp()
   const { next, past } = useVisits()
   return (
-    <Screen title={app.person === app.me ? '진료' : `진료 · ${nameOf(app.persons, app.person)}`} onBack={props.onBack}>
+    <Screen
+      id="X2"
+      title={app.person === app.me ? '진료' : `진료 · ${nameOf(app.persons, app.person)}`}
+      onBack={props.onBack}
+    >
       {next ? (
         <div className="card">
           <p className="sub">다음 진료</p>
@@ -105,7 +110,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const leave = () => tryLeave(props.onDone)
   if (props.visitId && !v)
     return (
-      <Screen title="진료 일정" onBack={props.onDone}>
+      <Screen id="X8" title="진료 일정" onBack={props.onDone}>
         {null}
       </Screen>
     )
@@ -136,7 +141,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
     props.onDone()
   }
   return (
-    <Screen title="진료 일정" onBack={leave}>
+    <Screen id="X8" title="진료 일정" onBack={leave}>
       {guard}
       <label className="sub">날짜</label>
       <input className="field" type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
@@ -197,7 +202,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const { all } = useVisits()
   const visit = all.find((v) => v.id === props.visitId)
   const before = all.filter((v) => !visit || String(v.starts_at) < String(visit.starts_at))
-  const prev = visit ? before[before.length - 1] : all.filter((v) => new Date(String(v.starts_at)) < new Date()).pop()
+  const prev = visit ? before[before.length - 1] : all.filter((v) => new Date(String(v.starts_at)) < nowDate()).pop()
   const to = visit
     ? localDate(String(visit.starts_at)) < todayIso()
       ? localDate(String(visit.starts_at))
@@ -282,12 +287,12 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
 
   if (full)
     return (
-      <Screen title={`보여 줄 한 장${who}`} onBack={() => setFull(false)}>
+      <Screen id="X9" title={`보여 줄 한 장${who}`} onBack={() => setFull(false)}>
         {body}
       </Screen>
     )
   return (
-    <Screen title={`보여 줄 한 장${who}`} onBack={props.onBack}>
+    <Screen id="X9" title={`보여 줄 한 장${who}`} onBack={props.onBack}>
       {body}
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
         <button className="btn grow" onClick={() => setFull(true)}>

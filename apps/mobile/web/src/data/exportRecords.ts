@@ -1,6 +1,7 @@
 import type { Row } from '../bridge/core'
 import type { Store } from './store'
 import { localDay } from '../app/time'
+import { nowDate } from '../app/clock'
 
 /**
  * X7 내 기록 내보내기(FR-RPT-005). 이 폰 사본에서 한 사람의 기록만 모은다(서버로 보내지 않음).
@@ -41,7 +42,7 @@ export async function collect(store: Store, person: string): Promise<Record<stri
   return out
 }
 
-export function toJson(data: Record<string, unknown[]>, now = new Date()): string {
+export function toJson(data: Record<string, unknown[]>, now = nowDate()): string {
   return JSON.stringify({ app: 'dana', exported_at: now.toISOString(), tables: data }, null, 2)
 }
 

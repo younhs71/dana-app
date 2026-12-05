@@ -1,5 +1,6 @@
 import type { Row } from '../bridge/core'
 import { newId, type Store } from './store'
+import { nowDate } from '../app/clock'
 
 /**
  * C7 안 읽은 수(12/5 팀장: room_read 새 칸). 방을 열면 '내가 읽은 때'를 적고,
@@ -8,7 +9,7 @@ import { newId, type Store } from './store'
 export async function markRead(store: Store, room: Row | undefined, me: string | null): Promise<void> {
   if (!room || !me) return
   const mine = (await store.select('room_read', { room_id: room.id, reader_id: me }))[0]
-  const at = new Date().toISOString()
+  const at = nowDate().toISOString()
   await store.write(
     'room_read',
     mine

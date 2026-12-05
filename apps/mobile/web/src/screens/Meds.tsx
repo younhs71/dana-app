@@ -5,6 +5,7 @@ import type { Row } from '../bridge/core'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
+import { now as nowMs, nowDate } from '../app/clock'
 
 /**
  * M8 필요할 때 약: 약마다 오늘 먹은 횟수 · 마지막 시각 · '먹었어요'.
@@ -26,7 +27,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   const gapOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.interval_hint_min ?? 0)
 
   async function take(m: Row) {
-    const now = new Date().toISOString()
+    const now = nowDate().toISOString()
     await app.store.write('prn_dose', {
       id: newId(),
       person_id: app.person,
@@ -41,7 +42,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   }
 
   return (
-    <Screen title="필요할 때 약" onBack={props.onBack}>
+    <Screen id="P1" title="필요할 때 약" onBack={props.onBack}>
       {meds.length === 0 ? (
         <div className="empty">
           <Badge d={ICONS.drop} />
@@ -59,7 +60,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
             const gap = Number(rule?.interval_hint_min ?? 0)
             const last = doses.find((d) => d.medication_id === m.id)
             const nextAt = gap && last ? new Date(Date.parse(String(last.taken_at)) + gap * 60_000) : null
-            const early = nextAt !== null && nextAt.getTime() > Date.now()
+            const early = nextAt !== null && nextAt.getTime() > nowMs()
             return (
               <div key={m.id} className="card">
                 <div className="row">
@@ -142,7 +143,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     const today = todayIso()
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id && !x.status)
     const target = new Date(`${today}T${at}:00`).getTime()
-    const min = Math.round((target - Date.now()) / 60_000)
+    const min = Math.round((target - nowMs()) / 60_000)
     if (!d) setSaved('오늘 이 때는 이미 답했거나 없어요')
     else if (min < 1) setSaved('지난 시각이에요 · 이후 모두로 바꾸거나 대화방에서 답해 주세요')
     else {
@@ -152,7 +153,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     }
     setMoving(null)
   }
-  if (!bundle) return <Screen title="약 고치기" onBack={props.onBack} children={null} />
+  if (!bundle) return <Screen id="M7" title="약 고치기" onBack={props.onBack} children={null} />
   const ended = bundle.status === 'ended'
 
   async function stopNow() {
@@ -168,7 +169,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   }
 
   return (
-    <Screen title={String(bundle.name)} onBack={props.onBack}>
+    <Screen id="M7" title={String(bundle.name)} onBack={props.onBack}>
       <p className="section">약</p>
       <div className="group">
         {meds.map((m) => (

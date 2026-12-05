@@ -3,6 +3,7 @@ import type { Row } from '../bridge/core'
 import type { Invites } from '../data/invites'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
+import { now } from './clock'
 
 /** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
 export interface App {
@@ -41,8 +42,8 @@ export function AppProvider(props: {
   const last = useRef(0)
   const { store } = props
   const refresh = useCallback(async () => {
-    if (Date.now() - last.current < 5000) return false
-    last.current = Date.now()
+    if (now() - last.current < 5000) return false
+    last.current = now()
     const ok = await store.sync().catch(() => false)
     bump()
     return ok

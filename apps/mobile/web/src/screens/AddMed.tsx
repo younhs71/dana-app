@@ -9,7 +9,7 @@ import { why } from '../data/people'
 import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
+import { Chips, Choice, ICONS, Next, Question, Screen, TestScope } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import { DrugNameField, PillFinder } from './DrugFind'
 import { josa } from '../app/josa'
@@ -1002,7 +1002,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   })()
   return (
     <>
-      {view}
+      <TestScope id={step}>{view}</TestScope>
       {guard}
     </>
   )

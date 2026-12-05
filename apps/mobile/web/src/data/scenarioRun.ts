@@ -1,6 +1,7 @@
 import { fill, pick, type Facts, type ScenarioDef } from './scenarios'
 import { newId, todayIso, type Store } from './store'
 import { localDay } from '../app/time'
+import { nowDate } from '../app/clock'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const localStamp = (d: Date) =>
@@ -16,7 +17,7 @@ export async function runScenarios(
   extra: Partial<Facts> = {},
   only?: string[],
 ): Promise<number> {
-  const now = extra.now ?? new Date()
+  const now = extra.now ?? nowDate()
   const today = todayIso(now)
   const defs = (await store.select('scenario_def')) as unknown as ScenarioDef[]
   if (defs.length === 0) return 0

@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { Onboarding } from '../screens/Onboarding'
+import { SENSITIVE } from '../data/consentText'
+import { phoneBack, renderWith } from './render'
+
+/** I-001: 인트로(Onboarding) '상' 시나리오 화면 단위 시험. 문구가 아니라 data-testid(I-003)로 찾는다 */
+const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
+const tap = async (id: string) => {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId(id))
+  })
+}
+const type = async (id: string, value: string) => {
+  await act(async () => {
+    fireEvent.change(screen.getByTestId(id), { target: { value } })
+  })
+}
+async function toO03() {
+  renderWith(<Onboarding onDone={vi.fn()} />)
+  await tap('O00-next')
+  await tap('O01-next')
+  await tap('O02-next')
+  expect(at()).toBe('O03')
+}
+
+describe('인트로 첫 화면들', () => {
+  it('UT-O00: 첫 화면에서 시작하기 → 다나가 하는 일', async () => {
+    renderWith(<Onboarding onDone={vi.fn()} />)
+    expect(at()).toBe('O00')
+    await tap('O00-next')
+    expect(at()).toBe('O01')
+  })
+
+  it('BACK-02: O01에서 폰 뒤로 → O00, O00에서는 폰 기본(앱을 뒤로)', async () => {
+    renderWith(<Onboarding onDone={vi.fn()} />)
+    await tap('O00-next')
+    let handled = false
+    await act(async () => {
+      handled = phoneBack()
+    })
+    expect(handled).toBe(true)
+    expect(at()).toBe('O00')
+    await act(async () => {
+      handled = phoneBack()
+    })
+    expect(handled).toBe(false)
+  })
+
+  it('UT-O02: 직접 해보기는 곳·세기 칩을 고를 수 있다', async () => {
+    renderWith(<Onboarding onDone={vi.fn()} />)
+    await tap('O00-next')
+    await tap('O01-next')
+    const chip = screen.getByTestId('O02-chip-3')
+    await tap('O02-chip-3')
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('UT-O03: 환자 → 나에 대해(OP1)', async () => {
+    await toO03()
+    await tap('O03-patient')
+    expect(screen.getByTestId('O03-patient').getAttribute('aria-pressed')).toBe('true')
+    await tap('O03-next')
+    expect(at()).toBe('OP1')
+  })
+
+  it('UT-O03: 초대를 받았어요 → 코드 넣기(OGC)', async () => {
+    await toO03()
+    await tap('O03-invited')
+    await tap('O03-next')
+    expect(at()).toBe('OGC')
+  })
+
+  it('UT-O03: 보호자 → OG1', async () => {
+    await toO03()
+    await tap('O03-guardian')
+    await tap('O03-next')
+    expect(at()).toBe('OG1')
+  })
+
+  it('BACK-01: O03의 ‹는 O02로', async () => {
+    await toO03()
+    await tap('O03-back')
+    expect(at()).toBe('O02')
+  })
+})
+
+describe('OP1 · OP2 나에 대해', () => {
+  async function toOP1() {
+    await toO03()
+    await tap('O03-patient')
+    await tap('O03-next')
+  }
+
+  it('UT-OP1-01: 이름이 비면 다음을 못 누른다', async () => {
+    await toOP1()
+    expect((screen.getByTestId('OP1-next') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('UT-OP1-02: 빈칸만 적어도 다음을 못 누른다', async () => {
+    await toOP1()
+    await type('OP1-name', '   ')
+    expect((screen.getByTestId('OP1-next') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('UT-OP1-03: 이름을 적으면 다음 → OP2', async () => {
+    await toOP1()
+    await type('OP1-name', '하늘')
+    expect((screen.getByTestId('OP1-next') as HTMLButtonElement).disabled).toBe(false)
+    await tap('OP1-next')
+    expect(at()).toBe('OP2')
+  })
+
+  it('BACK-02: OP2에서 폰 뒤로 → OP1, 적은 이름은 그대로', async () => {
+    await toOP1()
+    await type('OP1-name', '하늘')
+    await tap('OP1-next')
+    await act(async () => {
+      phoneBack()
+    })
+    expect(at()).toBe('OP1')
+    expect((screen.getByTestId('OP1-name') as HTMLInputElement).value).toBe('하늘')
+  })
+
+  it('UT-OP2: 성별은 하나만 눌린다', async () => {
+    await toOP1()
+    await type('OP1-name', '하늘')
+    await tap('OP1-next')
+    await tap('OP2-chip-female')
+    await tap('OP2-chip-male')
+    expect(screen.getByTestId('OP2-chip-female').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('UT-OP5: 혼자만 봐요를 고를 수 있다', async () => {
+    await toOP1()
+    await type('OP1-name', '하늘')
+    await tap('OP1-next')
+    await tap('OP2-next')
+    expect(at()).toBe('OP5')
+    await tap('OP5-alone')
+    expect(screen.getByTestId('OP5-alone').getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('초대 코드(OGC)', () => {
+  async function toOGC() {
+    await toO03()
+    await tap('O03-invited')
+    await tap('O03-next')
+  }
+
+  it('UT-OGC: 숫자만 들어간다', async () => {
+    await toOGC()
+    await type('OGC-code', '12a3-4')
+    expect((screen.getByTestId('OGC-code') as HTMLInputElement).value).toBe('1234')
+  })
+
+  it('UT-OGC: 여섯 자리 전에는 잇기를 못 누른다', async () => {
+    await toOGC()
+    await type('OGC-code', '123')
+    expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(true)
+    await type('OGC-code', '123456')
+    expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('UT-OGC: 첫 화면의 "이미 쓰고 있어요"도 OGC로', async () => {
+    renderWith(<Onboarding onDone={vi.fn()} />)
+    const link = screen.getByText(/이미 쓰고 있어요/)
+    await act(async () => {
+      fireEvent.click(link)
+    })
+    expect(at()).toBe('OGC')
+  })
+})
+
+describe('D-029 동의 문구 ①', () => {
+  const row = (k: string) => SENSITIVE.rows.find((r) => r.k === k)!.v
+  it('전화번호는 받지 않는 것에서 빠지고 저장하는 것(선택·암호화)에 있다', () => {
+    expect(row('받지 않는 것')).not.toContain('전화번호')
+    expect(row('저장하는 것')).toContain('전화번호')
+    expect(row('저장하는 것')).toContain('암호화')
+  })
+})
