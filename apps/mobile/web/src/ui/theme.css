@@ -16,6 +16,12 @@
   font-weight: 400;
   font-display: swap;
 }
+:root[data-size='small'] {
+  --fs: 0.9;
+}
+:root[data-size='large'] {
+  --fs: 1.15;
+}
 :root {
   /* 층 1 · 살구 원시 값 */
   --paper: #fff7ee;
@@ -52,11 +58,13 @@
   --danger-soft: rgb(154 47 36 / 7%);
   --ok: #2f6b4f;
 
-  --t-cap: 13px;
-  --t-body: 15px;
-  --t-body-lg: 17px;
-  --t-title: 20px;
-  --t-h1: 24px;
+  /* 글자 크기: 더보기 › 글자 크기(이 폰) — 작게 0.9 · 보통 1 · 크게 1.15. 폰 설정의 글꼴 크기는 따르지 않는다 */
+  --fs: 1;
+  --t-cap: calc(13px * var(--fs));
+  --t-body: calc(15px * var(--fs));
+  --t-body-lg: calc(16px * var(--fs));
+  --t-title: calc(19px * var(--fs));
+  --t-h1: calc(22px * var(--fs));
   --r-sm: 12px;
   --radius: 16px;
   --r-lg: 20px;
@@ -1045,4 +1053,7 @@ textarea.field {
 }
 .dot.pain {
   background: var(--accent-line);
+}
+.text-size .chips {
+  margin-top: 8px;
 }

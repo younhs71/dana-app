@@ -4,7 +4,8 @@ import { hhmm, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { runScenarios } from '../data/scenarioRun'
 import { todayIso } from '../data/store'
-import { Badge, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { Badge, Chips, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { getTextSize, setTextSize, type TextSize } from '../ui/textSize'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { countDone, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
@@ -439,6 +440,7 @@ export function More(props: {
   alarm: () => void
   info: () => void
 }) {
+  const [size, setSize] = useState<TextSize>(getTextSize())
   return (
     <Screen title="더보기" tabs>
       <p className="section">기록과 진료</p>
@@ -509,6 +511,25 @@ export function More(props: {
             ›
           </span>
         </button>
+        <div className="list-row text-size">
+          <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
+          <span className="grow">
+            <strong>글자 크기</strong>
+            <small>이 폰에서만 · 폰 설정의 글꼴 크기와 따로</small>
+            <Chips
+              options={[
+                { value: 'small', label: '작게' },
+                { value: 'normal', label: '보통' },
+                { value: 'large', label: '크게' },
+              ]}
+              value={size}
+              onChange={(v: TextSize) => {
+                setTextSize(v)
+                setSize(v)
+              }}
+            />
+          </span>
+        </div>
         <button className="list-row" onClick={props.info}>
           <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
           <span className="grow">

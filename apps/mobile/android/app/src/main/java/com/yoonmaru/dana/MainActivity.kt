@@ -19,6 +19,8 @@ class MainActivity : BridgeActivity() {
         // Capacitor가 화면 경로를 읽기 전에 판 정리(새 APK면 APK 화면부터, 불량 묶음이면 되돌리기)
         WebUpdater.onLaunch(this)
         super.onCreate(savedInstanceState)
+        // 폰 설정의 글꼴 크기를 화면에 곱하지 않는다(크게 해 둔 폰에서 버튼·글이 넘침). 크기는 앱 더보기 › 글자 크기에서
+        bridge?.webView?.settings?.textZoom = 100
         DeepLink.take(intent)
         // 폰 뒤로 버튼: 화면(window.__danaBack)이 처리하면 끝, 아니면 앱을 뒤로 보낸다(끄지 않음 — 알람·동기화 유지)
         onBackPressedDispatcher.addCallback(
