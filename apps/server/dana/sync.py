@@ -204,6 +204,13 @@ def _own_alert(actor: Actor, v: dict, current: Any) -> bool:
     return receiver == actor.person_id and keeps and actor.can_read(str(current.person_id))
 
 
+def _own_read(actor: Actor, v: dict, current: Any, pid: str | None) -> bool:
+    """읽은 사람이 나이고 그 사람의 방을 볼 수 있을 때. 남의 읽음 줄은 고치지 못한다"""
+    reader = str(current.reader_id) if current is not None else v.get("reader_id")
+    keeps = v.get("reader_id") in (None, reader)
+    return reader == actor.person_id and keeps and bool(pid) and actor.can_read(str(pid))
+
+
 def child_extra(db: Session, table: str, v: dict, current: Any, pid: str) -> None:
     """아이 폰: 보호자가 '설정 보이기'를 켰을 때 '보낼 말'만 고친다(K10)"""
     ps = TABLES["person_setting"]
@@ -230,6 +237,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             raise Reject("forbidden")
     elif table == "alert_pref" and _own_alert(actor, v, current):
         pass  # 받는 사람(보기만 가족 포함)은 자기 알림 설정을 고칠 수 있다(GM8)
+    elif table == "room_read" and _own_read(actor, v, current, pid):
+        pass  # 방 읽음(C7 안 읽은 수): 보기만 가족도 '내가 읽은 줄'은 쓴다
     elif not actor.can_write(pid, table):
         raise Reject("forbidden")
     if actor.is_child_phone and table in CHILD_IF_SHOWN:

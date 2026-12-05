@@ -103,8 +103,86 @@ def test_phones_linked_flag(family):  # noqa: ANN001
 
     mom, kid = family["mom"], family["kid"]
     url = f"/v1/people/{kid}/phones"
-    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": False}
+    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": False, "linked_at": None, "last_seen_at": None}
     _child_phone(family)
-    assert mom.c.get(url, headers=mom.h).json() == {"patient_phone": True}
+    got = mom.c.get(url, headers=mom.h).json()
+    assert got["patient_phone"] is True and got["linked_at"]
+    # F4 아이 폰에서 보호자 부르는 말: 챙김 관계에 서버가 채운다
+    links = rows_of(mom.pull_all(), "care_link")
+    mine = next(r for r in links if r["person_id"] == kid and r["guardian_id"] == family["me"])
+    assert mine["guardian_name"]
     other = nid()
     assert mom.c.get(f"/v1/people/{other}/phones", headers=mom.h).status_code == 403
+
+
+def test_gap_decisions_person_fields_and_room_read(family):  # noqa: ANN001
+    """12/5 결정: 성별·전화번호(암호화)·방 읽음(보기만 가족도 내 줄은 씀)"""
+    import sqlalchemy as sa
+
+    from dana.access import bypass
+    from dana.schema import TABLES
+
+    mom, kid = family["mom"], family["kid"]
+    ver = next(r for r in rows_of(mom.pull_all(), "person") if r["id"] == kid)["version"]
+    res = mom.push(up("person", {"id": kid, "sex": "female", "phone": "010-0000-0000"}, ver))
+    assert res[0]["status"] == "ok", res
+    assert mom.push(up("person", {"id": kid, "sex": "x"}, ver + 1))[0]["status"] != "ok"
+    with _db() as s, bypass(s):
+        raw = s.execute(sa.select(TABLES["person"].c.phone).where(TABLES["person"].c.id == kid)).scalar()
+    assert raw and b"010" not in bytes(raw)
+    dad, dad_id = _dad(family)
+    room = next(r for r in rows_of(mom.pull_all(), "chat_room") if r["person_id"] == kid)
+    mine = {
+        "id": nid(),
+        "person_id": kid,
+        "room_id": room["id"],
+        "reader_id": dad_id,
+        "read_at": "2026-12-05T10:00:00+00:00",
+    }
+    r = dad.push(up("room_read", mine))
+    assert r[0]["status"] == "ok", r
+    other = {**mine, "id": nid(), "reader_id": family["me"]}
+    assert dad.push(up("room_read", other))[0]["status"] == "forbidden"
+
+
+def test_weekend_life_time(family):  # noqa: ANN001
+    from datetime import date, time
+    from zoneinfo import ZoneInfo
+
+    from dana import plan
+    from dana.access import bypass
+    from dana.schema import TABLES
+    from tests.test_people_sync import add_med_and_schedule
+
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    _, _, sched = add_med_and_schedule(mom, kid)
+    with _db() as s, bypass(s):
+        t = TABLES["dose_schedule"]
+        s.execute(
+            t.update().where(t.c.id == sched).values(starts_on=date(2026, 12, 1), fixed_time=None, slot="morning")
+        )
+        lt = TABLES["life_time"]
+        s.execute(lt.update().where(lt.c.person_id == kid, lt.c.slot == "morning").values(weekend_at=time(10, 0)))
+        sat = plan.plan(s, kid, date(2026, 12, 5), ZoneInfo("Asia/Seoul"))
+        fri = plan.plan(s, kid, date(2026, 12, 4), ZoneInfo("Asia/Seoul"))
+    assert sat and sat[0].at.hour == 10
+    assert fri and fri[0].at.hour != 10
+
+
+def test_guardian_name_backfill(family):  # noqa: ANN001
+    """F4: 이름 칸이 비어 있던 챙김 관계는 tick이 채운다"""
+    import sqlalchemy as sa
+
+    from dana import alerts
+    from dana.access import bypass
+    from dana.schema import TABLES
+
+    cl = TABLES["care_link"]
+    with _db() as s, bypass(s):
+        s.execute(sa.update(cl).values(guardian_name=None))
+        s.commit()
+        alerts.backfill_guardian_names(s, alerts.system_device(s))
+        s.commit()
+        left = s.execute(sa.select(sa.func.count()).select_from(cl).where(cl.c.guardian_name.is_(None))).scalar()
+    assert left == 0

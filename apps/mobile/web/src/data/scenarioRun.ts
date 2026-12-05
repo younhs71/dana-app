@@ -43,7 +43,7 @@ export async function runScenarios(
   const dates = [...recs, ...lastOcc, ...firstRec, ...firstOcc].map((r) => String(r.local_date)).sort()
   // 진료: 지난 3일 ~ 앞으로 8일만(현지 시각 문자열로)
   const visits = (await store.select('visit', { person_id: person }, 'starts_at desc', 20))
-    .map((v) => ({ id: v.id, at: localStamp(new Date(String(v.starts_at))) }))
+    .map((v) => ({ id: v.id, at: localStamp(new Date(String(v.starts_at))), remind: remindOf(v.remind) }))
     .filter((v) => {
       const d = (Date.parse(v.at.slice(0, 10)) - Date.parse(today)) / 86_400_000
       return d >= -3 && d <= 8
@@ -85,6 +85,7 @@ export async function runScenarios(
     visits,
     prnOverlap,
     endings,
+    bodyAsk: bodyAskOf((await store.select('device_setting', {}))[0]?.body_ask),
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,
@@ -138,4 +139,22 @@ export function endsOnOf(m: Record<string, unknown>): string | null {
   const d = new Date(`${String(m.prescribed_on)}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days - 1)
   return d.toISOString().slice(0, 10)
+}
+
+/** visit.remind: 폰 DB는 JSON 글, 서버에서 온 것은 배열 */
+export function remindOf(v: unknown): string[] | undefined {
+  if (Array.isArray(v)) return v.map(String)
+  if (typeof v === 'string' && v.startsWith('[')) {
+    try {
+      return (JSON.parse(v) as unknown[]).map(String)
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
+
+/** device_setting.body_ask(폰 DB 0/1, 없으면 켜짐) */
+export function bodyAskOf(v: unknown): boolean {
+  return v === undefined || v === null ? true : v !== false && v !== 0
 }

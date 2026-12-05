@@ -13,7 +13,10 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.RECHECK) return recheck(context, intent)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.PRE) return pre(context, intent)
         val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
+        // X5 다시 묻기: 일정의 조용한/소리 설정을 그대로 쓴다
+        val again = intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.AGAIN
         val quiet = intent.getBooleanExtra("quiet", false)
         val done = goAsync()
         thread(name = "dana-alarm") {
@@ -24,16 +27,37 @@ class AlarmReceiver : BroadcastReceiver() {
                 val repo = DoseRepo(d)
                 val me = repo.me ?: return@thread
                 val st = repo.state(occ)?.first
-                if (st == null || st == "postponed") {
-                    val slot = DoseActions.find(repo, me, occ)?.slot
+                // 다시 묻기는 답이 아예 없을 때만(미뤘으면 미룬 시각 알람이 따로 있다)
+                if (st == null || (st == "postponed" && !again)) {
+                    val found = DoseActions.find(repo, me, occ)
+                    val slot = found?.slot
+                    val q = if (again) found?.quiet ?: quiet else quiet
                     val child = repo.via(me) == "child_phone"
                     // 잠금 화면 위로 띄우기: 아이 폰은 보호자가 켠 잠금 화면 알람(K2L), 어른은 X5 전체화면 알람(N2)
-                    val full = !quiet && if (child) repo.childLockAlarm(me) else repo.fullscreenAlarm()
-                    DoseNotifier.show(context, occ, slot, quiet, child, full)
+                    val full = !q && if (child) repo.childLockAlarm(me) else repo.fullscreenAlarm()
+                    DoseNotifier.show(context, occ, slot, q, child, full)
                 }
             } finally {
                 done.finish()
             }
+        }
+    }
+}
+
+/** X5 10분 전 미리 알림: 아직 답이 없을 때만 조용히 한 줄(약 이름 없음) */
+private fun AlarmReceiver.pre(context: Context, intent: Intent) {
+    val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
+    val done = goAsync()
+    thread(name = "dana-pre") {
+        try {
+            val repo = DoseRepo(DanaDb.get(context))
+            val me = repo.me ?: return@thread
+            if (repo.state(occ) == null) {
+                val slot = DoseActions.find(repo, me, occ)?.slot
+                DoseNotifier.pre(context, occ, slot)
+            }
+        } finally {
+            done.finish()
         }
     }
 }

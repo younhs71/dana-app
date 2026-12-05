@@ -3,6 +3,7 @@ import { nameOf, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
 import { Chips, Choice, Screen } from '../ui/kit'
+import { josa } from '../app/josa'
 
 /** B5-6 기본 문구(보호자가 F6에서 고침) */
 export const SEND_DEFAULT = [
@@ -27,6 +28,9 @@ export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row
   const rows = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter((r) => !r.deleted_at)
   return { rows, texts: rows.length ? rows.map((r) => String(r.text)) : DEFAULT[kind] }
 }
+
+/** 적고 보내기 칸(기본 켜짐). 폰 DB는 0/1, 서버는 true/false */
+export const freeTextOn = (v: unknown) => v !== false && v !== 0
 
 export function usePersonSetting(person: string | null): Row | undefined {
   return useRows('person_setting', person ? { person_id: person } : null)[0]
@@ -98,6 +102,12 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
           `${name} 폰에 설정 보이기`,
           '보낼 말을 직접 고칠 수 있어요',
         )}
+        {toggle(
+          freeTextOn(ps?.child_free_text),
+          () => setPs({ child_free_text: !freeTextOn(ps?.child_free_text) }),
+          `${name} 폰에서 직접 적어 보내기`,
+          '끄면 고른 말만 보낼 수 있어요',
+        )}
       </div>
       <p className="section">문구</p>
       <div className="group">
@@ -105,7 +115,7 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
         <Choice
           chev
           title={`${name} 답장 문구`}
-          sub={`${name}가 ＋에서 고르는 말`}
+          sub={`${josa(name, '가')} ＋에서 고르는 말`}
           onClick={() => props.phrases('send')}
         />
       </div>

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import errors, rows
 from .access import Actor, bypass, set_session
+from .alerts import _name
 from .models import Device
 from .schema import TABLES
 
@@ -72,7 +73,17 @@ def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) ->
         values["motion"] = "less"
     rows.check_enums("person", values)
     rows.insert(db, "person", values, actor_person=actor.person_id, actor_device=actor.device_id)
-    _sub(db, actor, "care_link", {"person_id": pid, "guardian_id": guardian_id, "permission": "manage"})
+    _sub(
+        db,
+        actor,
+        "care_link",
+        {
+            "person_id": pid,
+            "guardian_id": guardian_id,
+            "permission": "manage",
+            "guardian_name": data["display_name"] if guardian_id == pid else _name(db, guardian_id),
+        },
+    )
     for slot, at in LIFE_TIME_DEFAULTS.items():
         _sub(db, actor, "life_time", {"person_id": pid, "slot": slot, "at_time": at})
     for kind in ("yeonami", "family"):
@@ -245,14 +256,23 @@ def accept_invite(
                 db,
                 actor,
                 "care_link",
-                {"person_id": target, "guardian_id": actor.person_id, "permission": row.permission or "view"},
+                {
+                    "person_id": target,
+                    "guardian_id": actor.person_id,
+                    "permission": row.permission or "view",
+                    "guardian_name": _name(db, str(actor.person_id)),
+                },
             )
         else:
             rows.update(
                 db,
                 "care_link",
                 str(old.id),
-                {"permission": row.permission or "view", "deleted_at": None},
+                {
+                    "permission": row.permission or "view",
+                    "deleted_at": None,
+                    "guardian_name": _name(db, str(actor.person_id)),
+                },
                 version=old.version,
                 actor_person=actor.person_id,
                 actor_device=actor.device_id,

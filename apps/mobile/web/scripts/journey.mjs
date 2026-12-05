@@ -28,6 +28,23 @@ async function step(name, fn) {
 async function fresh() {
   page = await browser.newPage({ viewport: { width: 390, height: 844 }, acceptDownloads: true })
   page.on('pageerror', (e) => errors.push(String(e)))
+  // 언제 돌려도 같게: 화면 시계를 오늘 오전 9:30으로 맞춘다(아침 약 8:00은 지남, 점심은 아직)
+  await page.addInitScript(() => {
+    const real = Date
+    const t = new real()
+    t.setHours(9, 30, 0, 0)
+    const shift = t.getTime() - real.now()
+    class Fake extends real {
+      constructor(...a) {
+        if (a.length === 0) super(real.now() + shift)
+        else super(...a)
+      }
+      static now() {
+        return real.now() + shift
+      }
+    }
+    globalThis.Date = Fake
+  })
   await page.goto(URL)
 }
 
@@ -64,6 +81,11 @@ await step('대화방: 약 물음 답하기(C1→C2)', async () => {
     .click()
   await page.waitForTimeout(300)
   await click('먹었어요')
+  // 새벽에 돌리면 아침 약이 아직 시간 전이라 한 번 더 묻는다
+  await page
+    .getByRole('button', { name: '적을게요', exact: true })
+    .click({ timeout: 800 })
+    .catch(() => undefined)
   await see('기록됨')
 })
 await step('C5 ＋ 판 · S4 몸 상태', async () => {

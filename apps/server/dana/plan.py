@@ -26,8 +26,9 @@ class Planned:
 
 def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
     s, b, lt = TABLES["dose_schedule"], TABLES["med_bundle"], TABLES["life_time"]
+    weekend = day.weekday() >= 5  # 토·일은 주말 시각이 있으면 그것(MR1, 12/5 팀장)
     life = {
-        r.slot: r.at_time
+        r.slot: (r.weekend_at if weekend and r.weekend_at else r.at_time)
         for r in db.execute(sa.select(lt).where(lt.c.person_id == person_id, lt.c.deleted_at.is_(None)))
     }
     rows = db.execute(

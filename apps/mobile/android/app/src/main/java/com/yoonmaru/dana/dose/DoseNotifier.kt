@@ -81,6 +81,26 @@ object DoseNotifier {
         context.getSystemService(NotificationManager::class.java).notify(id, n.build())
     }
 
+    /** X5 10분 전 미리 알림(조용한 채널, 버튼 없음). 정각 알림이 오면 같은 자리를 덮는다 */
+    fun pre(context: Context, occurrenceId: String, slot: String?) {
+        channels(context)
+        val id = occurrenceId.hashCode()
+        val open = PendingIntent.getActivity(
+            context,
+            id,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(context, CH_QUIET)
+            .setSmallIcon(R.drawable.ic_stat_dana)
+            .setContentTitle(DosePlanner.preTitle(slot))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(id, n)
+    }
+
     /** 아이 아픈 곳 다시 묻기 알림. 잠금 화면에 곳 이름 없음 */
     fun recheck(context: Context, id: Int) {
         channels(context)

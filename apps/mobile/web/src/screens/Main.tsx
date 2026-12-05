@@ -5,6 +5,8 @@ import { SLOT_LABEL, type Slot } from '../data/planner'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
+import { markRead, unreadIn } from '../data/reads'
+import { supply } from '../data/supply'
 import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
@@ -75,6 +77,7 @@ export function ChatList(props: {
       ...rooms,
       hidden: rooms.hidden.includes(id) ? rooms.hidden.filter((x) => x !== id) : [...rooms.hidden, id],
     })
+  const pull = usePull(app.refresh)
   return (
     <Screen
       title="대화"
@@ -85,6 +88,9 @@ export function ChatList(props: {
         </button>
       }
     >
+      <button {...pull.handlers} className="pull btn text">
+        {pull.busy ? '새로 받는 중…' : '당기거나 누르면 새로 받아요'}
+      </button>
       {props.firstTime && (
         <div className="card soft">
           <strong>다나는 아래 네 칸에서 찾아요</strong>
@@ -123,6 +129,7 @@ export function ChatList(props: {
                 <strong>우리 가족</strong>
                 <small>가족 소식과 응원이 이 방에 모여요</small>
               </span>
+              <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
               <span className="chev" aria-hidden>
                 ›
               </span>
@@ -143,6 +150,7 @@ export function ChatList(props: {
                   <RoomSummary person={String(p.id)} />
                 </small>
               </span>
+              <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
               <span className="chev" aria-hidden>
                 ›
               </span>
@@ -194,6 +202,79 @@ function RoomSummary(props: { person: string }) {
   return <>{doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음'}</>
 }
 
+/** C7 당겨서 새로 받기(F6): 목록 맨 위에서 아래로 80px 넘게 끌면 */
+function usePull(refresh: () => Promise<boolean>) {
+  const [busy, setBusy] = useState(false)
+  const [y0, setY0] = useState<number | null>(null)
+  const run = async () => {
+    setBusy(true)
+    await refresh().catch(() => false)
+    setBusy(false)
+  }
+  return {
+    busy,
+    handlers: {
+      onTouchStart: (e: React.TouchEvent) => setY0(e.touches[0].clientY),
+      onTouchEnd: (e: React.TouchEvent) => {
+        if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) void run()
+        setY0(null)
+      },
+      onClick: () => void run(),
+    },
+  }
+}
+
+/** H1 '3시간 남음'(지났으면 '지금') */
+function untilText(at: string): string {
+  const min = Math.round((localToDate(at).getTime() - Date.now()) / 60_000)
+  if (min <= 0) return '지금'
+  if (min < 60) return `${min}분 남음`
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return m ? `${h}시간 ${m}분 남음` : `${h}시간 남음`
+}
+
+/** 저장된 때(UTC)를 이 폰의 날짜로. 새벽(UTC 전날)에도 오늘로 보이게 */
+function localDay(at: unknown): string {
+  const t = Date.parse(String(at ?? ''))
+  return Number.isNaN(t) ? '' : todayIso(new Date(t))
+}
+
+/** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
+function usePainToday(person: string | null): number {
+  return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', 50).filter(
+    (r) => (r.local_date ? String(r.local_date) : localDay(r.created_at)) === todayIso() && !r.deleted_at,
+  ).length
+}
+
+/** C7 안 읽은 수 동그라미(12/5 결정). 0이면 안 보임 */
+function Unread(props: { rooms: { person: string; kind: string }[] }) {
+  const { store, tick, me } = useApp()
+  const [n, setN] = useState(0)
+  const key = JSON.stringify(props.rooms)
+  useEffect(() => {
+    let live = true
+    Promise.all(
+      props.rooms.map(async (r) => {
+        const room = (await store.select('chat_room', { person_id: r.person, kind: r.kind }))[0]
+        return unreadIn(store, room?.id, me)
+      }),
+    )
+      .then((ns) => live && setN(ns.reduce((a, b) => a + b, 0)))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, tick, me, key])
+  if (!n) return null
+  return (
+    <span className="unread" aria-label={`안 읽은 말 ${n}개`}>
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
 const FAMILY = 'family'
 const ROOM_KEY = 'dana.rooms'
 type RoomPrefs = { order: string[]; hidden: string[] }
@@ -221,7 +302,8 @@ function rank(p: RoomPrefs, id: string, base: string[]): number {
   return i >= 0 ? i : p.order.length + base.indexOf(id)
 }
 
-export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn' | 'invite' | 'info'
+export type ScenarioGo =
+  'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn' | 'invite' | 'info' | 'family' | 'kidSettings'
 
 /** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
 const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
@@ -308,11 +390,12 @@ export function ChatRoom(props: {
   const [health, setHealth] = useState<HealthKind | null>(null)
   const [pauseOpen, setPauseOpen] = useState(false)
   // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
-  const [alarmOff, setAlarmOff] = useState(false)
+  // F13 실제 허락 상태로: 알림이 꺼졌는지, 정확한 알람만 꺼졌는지
+  const [alarmOff, setAlarmOff] = useState<'' | 'notifications' | 'exact'>('')
   useEffect(() => {
     app.store
       .alarmStatus()
-      .then((st) => setAlarmOff(!st.notifications || !st.exactAlarm))
+      .then((st) => setAlarmOff(!st.notifications ? 'notifications' : !st.exactAlarm ? 'exact' : ''))
       .catch(() => undefined)
   }, [app.store, app.tick])
   const subject = app.persons.find((p) => p.id === app.person)
@@ -332,9 +415,14 @@ export function ChatRoom(props: {
   // 인트로에서 이름만 넣은 약: 기간(며칠분)이 비어 있으면 채우기(Q-40)
   const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_on)
   const todo: [string, ScenarioGo][] = [
-    ...(alarmOff
+    ...(alarmOff === 'notifications'
       ? ([['알림 켜기 · 꺼져 있으면 약 시간을 알려 드릴 수 없어요', 'alarm']] as [string, ScenarioGo][])
-      : []),
+      : alarmOff === 'exact'
+        ? ([['정확한 시간 켜기 · 알림은 켜졌어요. 꺼져 있으면 몇 분 늦을 수 있어요', 'alarm']] as [
+            string,
+            ScenarioGo,
+          ][])
+        : []),
     ...(family.length === 0
       ? ([['같이 볼 가족 부르기 · 기록이 없을 때 가족이 알 수 있어요', 'invite']] as [string, ScenarioGo][])
       : []),
@@ -365,9 +453,21 @@ export function ChatRoom(props: {
   }
   const [catchUp, setCatchUp] = useState(false)
   const [memo, setMemo] = useState<string | null>(null)
+  const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
-  async function saveMemo() {
-    if (!memo?.trim() || !room || !app.person) return
+  const painToday = usePainToday(app.person)
+  const roomSupply = supply(meds, useRows('visit', where), todayIso()).line
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, room, app.me).catch(() => undefined)
+  }, [app.store, app.me, room, lastMsg])
+  // F6 방을 열 때 새 소식 받아 오기
+  const { refresh } = app
+  useEffect(() => {
+    void refresh()
+  }, [refresh, app.person])
+  async function saveMemo(text = memo) {
+    if (!text?.trim() || !room || !app.person) return
     await app.store.write('chat_message', {
       id: newId(),
       person_id: app.person,
@@ -375,17 +475,20 @@ export function ChatRoom(props: {
       sender_kind: app.person === app.me ? 'person' : 'guardian',
       sender_id: app.me,
       kind: 'memo',
-      body: memo.trim(),
+      body: text.trim(),
       quiet: true,
       created_at: new Date().toISOString(),
     })
     setMemo(null)
+    setLine('')
     app.bump()
   }
   return (
     <Screen title={title} lead={<Face />} onBack={props.onBack}>
       <div className="room-band" role="status">
-        <span>오늘 약 {countDone(doses)}</span>
+        <span>
+          오늘 약 {countDone(doses)} · 아픈 곳 {painToday}
+        </span>
         <span>{next ? `다음 · ${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''}</span>
         {pending.length > 0 && (
           <button className="pill on" onClick={() => setCatchUp(true)}>
@@ -414,11 +517,12 @@ export function ChatRoom(props: {
               {label}
             </button>
           ))}
+          {roomSupply && <span className="sub">{roomSupply}</span>}
           <span className="sub">다 하면 이 안내는 사라져요 · 더보기에서도 할 수 있어요</span>
         </Say>
       )}
       {msgs
-        .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
+        .filter((m) => localDay(m.created_at) === todayIso() || m.state === 'open')
         // 보호자에게 가는 카드(SC03 이틀째 기록 없음 · SC06 하루 요약)는 본인 방에 보이지 않는다
         .filter((m) => !(self && GUARDIAN_CARDS.has(String(m.scenario_code))))
         .map((m) => {
@@ -488,22 +592,55 @@ export function ChatRoom(props: {
             </div>
           )
         })}
-      {doses.map((d) => (
-        <DoseCard key={d.id} dose={d} />
-      ))}
+      {doses
+        // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 띠에
+        .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - Date.now() <= 3600_000)
+        .map((d) => (
+          <DoseCard key={d.id} dose={d} />
+        ))}
       {allDone && (
         <Say>
           <MoodPic mood="cheer" />
           <span>오늘 약을 다 챙겼어요</span>
         </Say>
       )}
+      {self && (
+        // C11 아래 '여남이에게 적기'(메모로 남음)
+        <div className="row">
+          <input
+            className="field grow"
+            aria-label="여남이에게 적기"
+            placeholder="여남이에게 적기"
+            maxLength={500}
+            value={line}
+            onChange={(e) => setLine(e.target.value)}
+          />
+          <button className="btn small answer" disabled={!line.trim()} onClick={() => saveMemo(line)}>
+            보내기
+          </button>
+        </div>
+      )}
       <div className="room-foot">
-        <button className="btn primary" onClick={() => props.go('symptom')}>
-          아픈 곳 기록하기
-        </button>
-        <button className="btn" onClick={() => props.go('night')}>
-          오늘 정리
-        </button>
+        {self ? (
+          <>
+            <button className="btn primary" onClick={() => props.go('symptom')}>
+              아픈 곳 기록하기
+            </button>
+            <button className="btn" onClick={() => props.go('night')}>
+              오늘 정리
+            </button>
+          </>
+        ) : (
+          // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
+          <>
+            <button className="btn primary" onClick={() => props.go('symptom')}>
+              대신 적기
+            </button>
+            <button className="btn" onClick={() => props.go('family')}>
+              응원 보내기
+            </button>
+          </>
+        )}
         <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
           ＋
         </button>
@@ -579,7 +716,7 @@ export function ChatRoom(props: {
             onChange={(e) => setMemo(e.target.value)}
           />
           <p className="sub">여남이는 메모에 답하지 않아요. 지난 기록에서 다시 볼 수 있어요</p>
-          <button className="btn primary" disabled={!memo.trim()} onClick={saveMemo}>
+          <button className="btn primary" disabled={!memo.trim()} onClick={() => saveMemo()}>
             남기기
           </button>
         </Sheet>
@@ -720,13 +857,18 @@ function Everyone(props: { kind: 'home' | 'meds' }) {
             ? `${slotName(missing[0])} 약 기록이 아직 없어요`
             : null
         const nd = nextDose(doses)
+        const sup = supply(
+          await app.store.select('medication', { person_id: id }),
+          await app.store.select('visit', { person_id: id }),
+          today,
+        ).line
         out.push({
           id,
           name: id === app.me ? '나' : String(p.display_name),
           worry,
           line: doses.length
-            ? `오늘 약 ${countDone(doses)}${nd ? ` · 다음 ${slotName(nd)} ${hhmm(nd.movedAt ?? nd.plannedAt)}` : ''}`
-            : '오늘 먹을 약 없음',
+            ? `오늘 약 ${countDone(doses)}${nd ? ` · 다음 ${slotName(nd)} ${hhmm(nd.movedAt ?? nd.plannedAt)}` : ''}${sup ? ` · ${sup}` : ''}`
+            : '오늘 먹을 약 없음' + (sup ? ` · ${sup}` : ''),
           times: doses.map((d) => `${hhmm(d.movedAt ?? d.plannedAt)} ${slotName(d)}`),
         })
       }
@@ -779,6 +921,8 @@ export function Home(props: {
   const hour = new Date().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.persons, app.me)
+  const painToday = usePainToday(app.person)
+  const subject = app.persons.find((p) => p.id === app.person)
   if (app.everyone && app.persons.length > 1)
     return (
       <Screen title="홈 · 전체" tabs>
@@ -800,6 +944,40 @@ export function Home(props: {
           <div className="sub">{monthDay(todayIso())}</div>
         </div>
       </div>
+      {app.person !== app.me && (
+        // G4 보호자 홈 맨 위 '오늘 상태 한 줄'
+        <div className="card today-line" role="status">
+          <strong>
+            {nameOf(app.persons, app.person)} 오늘 · 약 {countDone(doses)} · 아픈 곳 {painToday}번
+          </strong>
+          <button className="btn small" onClick={() => props.go('family')}>
+            응원 보내기
+          </button>
+        </div>
+      )}
+      {app.person !== app.me && (
+        // GM2 보호자 홈 타일(B4): 방 · 지난 기록 · 약 남은 양 · 폰 설정
+        <div className="tiles four">
+          <button className="tile" onClick={props.openRoom}>
+            {nameOf(app.persons, app.person)} 방
+          </button>
+          <button className="tile" onClick={() => props.go('records')}>
+            지난 기록
+          </button>
+          <button className="tile" onClick={() => props.tab('M6')}>
+            약 남은 양
+          </button>
+          {subject?.phone_kind === 'child' ? (
+            <button className="tile" onClick={() => props.go('kidSettings')}>
+              {nameOf(app.persons, app.person)} 폰 설정
+            </button>
+          ) : (
+            <button className="tile" onClick={() => props.go('visit')}>
+              진료 한 장
+            </button>
+          )}
+        </div>
+      )}
       {doses.length === 0 ? (
         <Say>
           <strong>먹는 약을 적어 주세요</strong>
@@ -809,7 +987,15 @@ export function Home(props: {
           </button>
         </Say>
       ) : next ? (
-        <DoseCard dose={next} />
+        <>
+          <div className="card today-line" role="status">
+            <strong>
+              다음 약 · {slotName(next)} {hhmm(next.movedAt ?? next.plannedAt)} ·{' '}
+              {untilText(next.movedAt ?? next.plannedAt)}
+            </strong>
+          </div>
+          <DoseCard dose={next} />
+        </>
       ) : (
         <Say>
           <MoodPic mood="cheer" />
@@ -894,10 +1080,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
     }
   }, [app.store, app.person, app.tick, today])
   const weekStart = addDays(today, -6)
-  const soon = [...meds].sort((a, b) => String(a.ends_on).localeCompare(String(b.ends_on)))[0]
-  const left = soon ? Math.round((Date.parse(String(soon.ends_on)) - Date.parse(today)) / 86_400_000) + 1 : 0
-  const next = visits[0]
-  const dday = next ? Math.round((Date.parse(String(next.starts_at).slice(0, 10)) - Date.parse(today)) / 86_400_000) : 0
+  const { soon, left, visit: next, dday } = supply(meds, visits, today)
   return (
     <>
       {places.map((p) => {
@@ -951,9 +1134,9 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
           </span>
         </button>
       )}
-      {soon && left <= 7 && (
-        <div className="card">
-          <strong>약 남은 양</strong>
+      {soon && left !== null && (
+        <div className={left <= 7 ? 'card' : 'card soft'}>
+          <strong>약 남은 양{left <= 7 ? ' · 곧 떨어져요' : ''}</strong>
           <small style={{ display: 'block' }} className="sub">
             {String(soon.name)} · {left}일치 남았어요 · {monthDay(String(soon.ends_on))}까지
           </small>
@@ -963,7 +1146,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
         <button className="list-row card" onClick={props.visit}>
           <span className="grow">
             <strong>다음 진료 · {monthDay(String(next.starts_at).slice(0, 10))}</strong>
-            <small>{dday <= 0 ? '오늘' : `D-${dday}`} · 진료 때 보여 줄 한 장</small>
+            <small>{dday !== null && dday <= 0 ? '오늘' : `D-${dday}`} · 진료 때 보여 줄 한 장</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -1025,11 +1208,18 @@ function MyMedsOne(props: {
   const life = useRows('life_time', where)
   const timeOf = (s: (typeof schedules)[number]) =>
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
+  const visits = useRows('visit', where)
+  const supplyLine = supply(meds, visits, todayIso()).line
   const shown = bundles.filter((b) => (b.status === 'ended') === ended)
   const isPrn = (b: (typeof bundles)[number]) => meds.some((m) => m.bundle_id === b.id && m.is_prn)
   return (
     <>
       <PauseBand person={app.person} />
+      {supplyLine && !ended && (
+        <p className="room-band" role="status">
+          {supplyLine}
+        </p>
+      )}
       <div className="chips">
         <button className={!ended ? 'chip on' : 'chip'} onClick={() => setEnded(false)}>
           먹는 중

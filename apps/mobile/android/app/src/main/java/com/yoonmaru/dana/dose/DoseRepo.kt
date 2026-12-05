@@ -26,6 +26,20 @@ class DoseRepo(private val d: DanaDb) {
         emptyArray<Any>()
     ).use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) != 0L }
 
+    /** X5 알림 스위치(폰 설정). 줄이 없으면 기본값: 10분 전 끔 · 정각 켬 · 다시 묻기 켬 */
+    data class AlarmPrefs(val pre: Boolean, val onTime: Boolean, val again: Boolean)
+
+    fun alarmPrefs(): AlarmPrefs = d.db.query(
+        "SELECT pre_alarm, on_time, ask_again FROM device_setting WHERE deleted_at IS NULL LIMIT 1",
+        emptyArray<Any>()
+    ).use {
+        if (!it.moveToFirst()) return@use AlarmPrefs(pre = false, onTime = true, again = true)
+        fun b(i: Int, dflt: Boolean) = if (it.isNull(i)) dflt else it.getLong(i) != 0L
+        val pre = b(0, false)
+        // 둘 다 꺼져 있으면 알람이 없어지므로 정각은 켠 것으로 본다
+        AlarmPrefs(pre = pre, onTime = b(1, true) || !pre, again = b(2, true))
+    }
+
     fun childLockAlarm(person: String): Boolean = d.db.query(
         "SELECT child_lock_alarm FROM person_setting WHERE person_id = ? AND deleted_at IS NULL LIMIT 1",
         arrayOf(person)
@@ -91,11 +105,20 @@ class DoseRepo(private val d: DanaDb) {
         }.toList()
     }
 
-    fun lifeTime(person: String): Map<String, LocalTime> = d.db.query(
-        "SELECT slot, at_time FROM life_time WHERE person_id = ? AND deleted_at IS NULL",
+    /** 생활 시간. 토·일은 주말 시각(weekend_at)이 있으면 그것(MR1) */
+    fun lifeTime(person: String, date: LocalDate? = null): Map<String, LocalTime> = d.db.query(
+        "SELECT slot, at_time, weekend_at FROM life_time WHERE person_id = ? AND deleted_at IS NULL",
         arrayOf(person)
     ).use { c ->
-        generateSequence { if (c.moveToNext()) c.getString(0) to LocalTime.parse(c.getString(1)) else null }.toMap()
+        val weekend = date != null && date.dayOfWeek.value >= 6
+        generateSequence {
+            if (c.moveToNext()) {
+                val we = if (weekend && !c.isNull(2)) c.getString(2) else null
+                c.getString(0) to LocalTime.parse(we ?: c.getString(1))
+            } else {
+                null
+            }
+        }.toMap()
     }
 
     fun busy(person: String): List<DosePlanner.Busy> = d.db.query(
@@ -131,7 +154,7 @@ class DoseRepo(private val d: DanaDb) {
     ).use { if (it.moveToFirst()) it.getString(0) to (if (it.isNull(1)) null else it.getLong(1)) else null }
 
     fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> =
-        DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person), busy(person), pauses(person))
+        DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person, date), busy(person), pauses(person))
 
     companion object {
         val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")

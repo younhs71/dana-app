@@ -1,12 +1,14 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { monthDay } from '../app/time'
+import { monthDay, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { CONSENT_TEXT_VERSION, FamilyError, NeedNetwork } from '../data/people'
+import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '../data/people'
 import { newId, todayIso } from '../data/store'
+import { SEX_OPTIONS } from '../data/conditions'
+import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
 import { hhmm } from '../app/time'
@@ -62,6 +64,12 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
         .catch(() => undefined)
   }, [])
   const fullOn = Boolean(ds?.fullscreen_alarm)
+  // X5 스위치(폰마다). 폰 DB는 0/1
+  const flag = (v: unknown, dflt: boolean) => (v === undefined || v === null ? dflt : v !== false && v !== 0)
+  const preOn = flag(ds?.pre_alarm, false)
+  const onTime = flag(ds?.on_time, true) || !preOn
+  const againOn = flag(ds?.ask_again, true)
+  const bodyOn = flag(ds?.body_ask, true)
   const nightOn = ds ? ds.night_close_on !== false : true
   const nightAt = String(ds?.night_close_at ?? '22:00').slice(0, 5)
   const setNight = async (row: Record<string, unknown>) => {
@@ -99,25 +107,42 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
           <p className="sub pad">읽는 중…</p>
         )}
       </div>
-      {full && (
-        <>
-          <p className="section">약 시간 알람</p>
-          <div className="group">
-            <button
-              className="choice with-icon"
-              role="switch"
-              aria-checked={fullOn}
-              onClick={() => setNight({ fullscreen_alarm: !fullOn })}
-            >
-              <span className="grow">
-                전체화면 알람
-                <small>폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요</small>
-              </span>
-              <span className={fullOn ? 'switch on' : 'switch'} aria-hidden />
-            </button>
-          </div>
-        </>
-      )}
+      <p className="section">약 시간 알람</p>
+      <div className="group">
+        <Switch
+          on={preOn}
+          title="10분 전 미리 알림"
+          sub="조용히 한 줄 먼저 알려요"
+          onClick={() => setNight(preOn && !onTime ? { pre_alarm: false, on_time: true } : { pre_alarm: !preOn })}
+        />
+        <Switch
+          on={onTime}
+          title="정각에 울리기"
+          sub={preOn ? '끄면 10분 전 알림이 약 알람이 돼요' : '10분 전 미리 알림을 켜야 끌 수 있어요'}
+          disabled={!preOn}
+          onClick={() => setNight({ on_time: !onTime })}
+        />
+        <Switch
+          on={againOn}
+          title="먹었는지 한 번 더 묻기"
+          sub="답이 없으면 30분 뒤 한 번 더 · 미루면 미룬 시각에"
+          onClick={() => setNight({ ask_again: !againOn })}
+        />
+        {full && (
+          <Switch
+            on={fullOn}
+            title="전체화면 알람"
+            sub="폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요"
+            onClick={() => setNight({ fullscreen_alarm: !fullOn })}
+          />
+        )}
+        <Switch
+          on={bodyOn}
+          title="몸 상태 묻기"
+          sub="새 약을 먹기 시작한 뒤 · 필요할 때 약을 먹고 1시간 뒤 대화방에서"
+          onClick={() => setNight({ body_ask: !bodyOn })}
+        />
+      </div>
       {fresh && (
         <>
           <p className="section">밤 정리</p>
@@ -219,7 +244,7 @@ const KIND: Record<string, string> = {
 /** 가족 권한·지우기 실패를 짧은 문구로 */
 function failText(e: unknown): string {
   if (e instanceof FamilyError) return e.message
-  return e instanceof NeedNetwork ? '인터넷에 연결되면 다시 눌러 주세요' : '바꾸지 못했어요. 다시 눌러 주세요'
+  return failMessage(e, '바꾸지 못했어요. 다시 눌러 주세요')
 }
 
 /** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다 */
@@ -238,6 +263,10 @@ export function MyInfo(props: { onBack: () => void }) {
   const me = app.persons.find((p) => p.id === app.person)
   const [name, setName] = useState('')
   const [year, setYear] = useState(0)
+  const [sex, setSex] = useState('')
+  const [phone, setPhone] = useState('')
+  const [guardianPhone, setGuardianPhone] = useState('')
+  const [hospitalPhone, setHospitalPhone] = useState('')
   const [saved, setSaved] = useState('')
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
   const [info, setInfo] = useState<{ native: number; web: number; bridge: number } | null>(null)
@@ -253,6 +282,10 @@ export function MyInfo(props: { onBack: () => void }) {
     if (me) {
       setName(String(me.display_name ?? ''))
       setYear(Number(me.birth_year ?? 0))
+      setSex(String(me.sex ?? ''))
+      setPhone(String(me.phone ?? ''))
+      setGuardianPhone(String(me.guardian_phone ?? ''))
+      setHospitalPhone(String(me.hospital_phone ?? ''))
     }
   }, [me])
   useEffect(() => {
@@ -264,7 +297,15 @@ export function MyInfo(props: { onBack: () => void }) {
   if (!me) return <Screen title="내 정보" onBack={props.onBack} children={null} />
   const THIS_YEAR = new Date().getFullYear()
   async function save() {
-    await app.store.write('person', { id: me!.id, display_name: name.trim(), birth_year: year || null })
+    await app.store.write('person', {
+      id: me!.id,
+      display_name: name.trim(),
+      birth_year: year || null,
+      sex: sex || null,
+      phone: telOnly(phone) || null,
+      guardian_phone: telOnly(guardianPhone) || null,
+      hospital_phone: telOnly(hospitalPhone) || null,
+    })
     app.bump()
     setSaved('고쳤어요')
   }
@@ -336,11 +377,17 @@ export function MyInfo(props: { onBack: () => void }) {
             +1
           </button>
         </div>
+        <p className="sub">성별</p>
+        <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : v)} />
+        <p className="sub">전화번호 · 적으면 아플 때 카드와 가족 부르기에서 바로 걸어요</p>
+        <TelField label={self ? '내 전화번호' : '이 사람 전화번호'} value={phone} onChange={setPhone} />
+        <TelField label="급할 때 걸 가족 번호" value={guardianPhone} onChange={setGuardianPhone} />
+        <TelField label="다니는 병원 번호" value={hospitalPhone} onChange={setHospitalPhone} />
         <button className="btn answer" disabled={!name.trim()} onClick={save}>
           고친 대로 저장
         </button>
         {saved && <p className="notice">{saved}</p>}
-        <p className="sub">실명·전화번호는 받지 않아요. 잠금 화면 알림에는 이름이 나오지 않아요</p>
+        <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </div>
       <Conditions person={me} canEdit={canManage} />
       {app.person === app.me && <MovePhone />}
@@ -491,10 +538,38 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
     }
   }
 
+  const subject = app.persons.find((p) => p.id === app.person)
+  const [phone, setPhone] = useState<PhoneInfo | null>(null)
+  useEffect(() => {
+    if (!app.person || subject?.phone_kind !== 'child') return
+    let live = true
+    app.people
+      .phoneInfo(app.person)
+      .then((p) => live && setPhone(p))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.people, app.person, subject?.phone_kind])
   const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
   const toView = askLink?.permission === 'manage'
   return (
     <Screen title="가족" onBack={props.onBack}>
+      {phone && (
+        // F8 아이 폰이 이어졌는지
+        <div className="card soft" role="status">
+          <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
+          {phone.linked
+            ? `· 이어짐${phone.linkedAt ? ` (${monthDay(phone.linkedAt.slice(0, 10))} ${hhmm(phone.linkedAt)})` : ''}`
+            : '· 아직 이어지지 않았어요'}
+          {phone.lastSeenAt && (
+            <small className="sub">
+              {' '}
+              · 마지막으로 본 때 {monthDay(phone.lastSeenAt.slice(0, 10))} {hhmm(phone.lastSeenAt)}
+            </small>
+          )}
+        </div>
+      )}
       <p className="section">{nameOf(app.persons, app.person)} · 같이 보는 가족</p>
       <div className="group">
         {others.length === 0 && <p className="sub pad">아직 같이 보는 가족이 없어요</p>}
@@ -686,8 +761,8 @@ function MovePhone() {
     setErr('')
     try {
       setInv(await app.invites.create(app.me!, 'patient_phone'))
-    } catch {
-      setErr('인터넷에 연결되면 다시 눌러 주세요')
+    } catch (e) {
+      setErr(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
     }
   }
   return (
@@ -701,7 +776,7 @@ function MovePhone() {
               {inv.code.slice(0, 3)} {inv.code.slice(3)}
             </p>
             <p className="sub" style={{ textAlign: 'center' }}>
-              {hhmm(inv.code_expires_at)}까지
+              {sayTime(inv.code_expires_at)}까지 · 10분 동안
             </p>
             <button
               className="btn"
@@ -826,5 +901,40 @@ function ExportRecords(props: { person: string }) {
         <p className="sub">파일에는 건강 기록이 들어 있어요. 믿을 수 있는 곳에만 보내 주세요</p>
       </div>
     </>
+  )
+}
+
+/** 전화번호 한 칸(숫자·-만, 폰 숫자 자판) */
+function TelField(props: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <input
+      className="field"
+      type="tel"
+      inputMode="tel"
+      aria-label={props.label}
+      placeholder={props.label}
+      maxLength={20}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value.replace(/[^0-9-]/g, ''))}
+    />
+  )
+}
+
+/** 켜고 끄는 한 줄(role=switch) */
+function Switch(props: { on: boolean; title: string; sub: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      className="choice with-icon"
+      role="switch"
+      aria-checked={props.on}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      <span className="grow">
+        {props.title}
+        <small>{props.sub}</small>
+      </span>
+      <span className={props.on ? 'switch on' : 'switch'} aria-hidden />
+    </button>
   )
 }

@@ -32,7 +32,10 @@ export interface Facts {
   justAddedBundle: string | null
   alarmOk: boolean
   /** 진료 일정(현지 날짜·시각 'YYYY-MM-DDTHH:MM') — SC08 다녀온 다음 날, SC14 일주일 전 */
-  visits?: { id: string; at: string }[]
+  /** remind: week(일주일 전부터 한 번) · day(전날) · morning(당일 아침). 없으면 week만(X8) */
+  visits?: { id: string; at: string; remind?: string[] }[]
+  /** X5 몸 상태 묻기(SC01·SC02). false면 묻지 않음 */
+  bodyAsk?: boolean
   /** 먹는 중인 묶음의 끝나는 날(알림 켠 약만) — SC15 */
   endings?: { bundleId: string; name: string; endsOn: string }[]
   /** 지난 14일 필요할 때 약 먹은 날 수와 그중 아픈 곳 기록이 같은 날 있는 날 수 — SC16(MP5) */
@@ -71,10 +74,10 @@ export function candidates(f: Facts): Candidate[] {
     return n >= 0 && n <= 2
   })
   const hourAgo = f.takenToday.some((t) => f.now.getTime() - Date.parse(t) >= 3600_000)
-  if (fresh && hourAgo) out.push({ code: 'SC01', key: `SC01:${today}` })
+  if (f.bodyAsk !== false && fresh && hourAgo) out.push({ code: 'SC01', key: `SC01:${today}` })
   // SC02 필요할 때 약 먹고 1시간 뒤 한 번
   for (const p of f.prnDoses) {
-    if (!p.answered && f.now.getTime() - Date.parse(p.taken_at) >= 3600_000) {
+    if (f.bodyAsk !== false && !p.answered && f.now.getTime() - Date.parse(p.taken_at) >= 3600_000) {
       out.push({ code: 'SC02', key: `SC02:${p.id}`, subject: `prn:${p.id}` })
     }
   }
@@ -93,11 +96,23 @@ export function candidates(f: Facts): Candidate[] {
   }
   for (const v of f.visits ?? []) {
     const d = daysBetween(today, v.at.slice(0, 10))
+    const remind = v.remind?.length ? v.remind : ['week']
     // SC14 진료 일주일 전부터 전날까지 한 번(진료마다)
-    if (d >= 1 && d <= 7) {
-      const when = d === 1 ? '내일' : `${Number(v.at.slice(5, 7))}월 ${Number(v.at.slice(8, 10))}일`
+    if (remind.includes('week') && d >= 2 && d <= 7) {
+      const when = `${Number(v.at.slice(5, 7))}월 ${Number(v.at.slice(8, 10))}일`
       out.push({ code: 'SC14', key: `SC14:${v.id}`, vars: { when }, subject: `visit:${v.id}` })
     }
+    // 전날: 'day'를 골랐거나, 일주일 전 알림을 아직 못 보냈을 때(예전처럼 전날까지 한 번)
+    if (d === 1 && (remind.includes('day') || remind.includes('week')))
+      out.push({
+        code: 'SC14',
+        key: remind.includes('day') ? `SC14:${v.id}:day` : `SC14:${v.id}`,
+        vars: { when: '내일' },
+        subject: `visit:${v.id}`,
+      })
+    // 당일 아침(X8)
+    if (d === 0 && remind.includes('morning'))
+      out.push({ code: 'SC14', key: `SC14:${v.id}:am`, vars: { when: '오늘' }, subject: `visit:${v.id}` })
     // SC08 진료 다음 날·모레에 한 번(진료마다)
     if (d === -1 || d === -2) out.push({ code: 'SC08', key: `SC08:${v.id}`, subject: `visit:${v.id}` })
   }

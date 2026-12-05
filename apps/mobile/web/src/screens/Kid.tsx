@@ -1,11 +1,12 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DanaCore } from '../bridge/core'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
-import { hhmm, localToDate } from '../app/time'
+import { addDays, hhmm, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
+import { markRead } from '../data/reads'
 import { useBack } from '../ui/back'
 import { Choice, Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
@@ -13,7 +14,8 @@ import cheerPic from '../assets/yeonami/cheer.webp'
 import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
 import { slotName, useDoses } from './Dose'
-import { PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
+import { freeTextOn, PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
+import { josa } from '../app/josa'
 
 const big = { minHeight: 88, fontSize: 26, borderRadius: 24 }
 
@@ -28,6 +30,14 @@ export function KidShell() {
   const places = useRows('symptom_place', { person_id: me }, 'sort_order').filter(shown)
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, family, me).catch(() => undefined)
+  }, [app.store, me, family, lastMsg])
+  const { refresh } = app
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
   const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
   // 폰 뒤로 버튼: 세기 고르기 → 아픈 곳, 그 밖 → 첫 화면, 첫 화면이면 앱을 뒤로
   useBack(() => {
@@ -38,6 +48,7 @@ export function KidShell() {
   const setting = usePersonSetting(me)
   const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
   const now = new Date()
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
   const due = doses.find(
@@ -47,7 +58,7 @@ export function KidShell() {
   )
   const next = doses.find((d) => d.status !== 'taken' && d.status !== 'not_taken')
   const cheer = [...msgs].reverse().find((m) => m.kind === 'cheer')
-  const guardian = nameOf(app.persons, guardianOf(app.persons, me))
+  const guardian = useGuardianName(me)
 
   // ♪ 여남이 목소리: 이 APK에 음성 기능이 있을 때만 버튼을 보인다
   const [tts, setTts] = useState(false)
@@ -118,8 +129,13 @@ export function KidShell() {
     }
   }
 
+  // F22 두 번 누름 막기: 보내는 동안·같은 말 3초 안에는 다시 보내지 않는다
+  const sending = useRef<{ body: string; at: number } | null>(null)
   async function send(kind: 'send_phrase' | 'memo', body: string) {
     if (!family) return
+    const last = sending.current
+    if (last && last.body === body && Date.now() - last.at < 3000) return
+    sending.current = { body, at: Date.now() }
     await app.store.write('chat_message', {
       id: newId(),
       person_id: me,
@@ -155,6 +171,37 @@ export function KidShell() {
     setStep('K7')
   }
 
+  // K2 약 정보 줄(B4): 무엇을 얼마나 · 언제, 어제 같은 때 기록
+  const dueItems = useRows('schedule_item', due ? { schedule_id: due.scheduleId } : null)
+  const myMeds = useRows('medication', { person_id: me })
+  const dueInfo = due
+    ? [
+        ...dueItems.map((i) => {
+          const m = myMeds.find((x) => x.id === i.medication_id)
+          return m ? `${String(m.shape || m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit ?? '')}` : ''
+        }),
+        hhmm(due.movedAt ?? due.plannedAt),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+  const [yesterday, setYesterday] = useState<string>('')
+  const dueSlot = due?.slot ?? null
+  useEffect(() => {
+    if (!dueSlot) return
+    let live = true
+    app.store
+      .doses(addDays(todayIso(), -1), me)
+      .then((ds) => {
+        const d = ds.find((x) => x.slot === dueSlot)
+        if (live && d) setYesterday(d.status === 'taken' ? '어제는 먹었어요' : '어제는 기록이 없어요')
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.store, me, dueSlot])
+
   if (due && step === 'K4')
     return (
       <Screen>
@@ -164,6 +211,7 @@ export function KidShell() {
           <br />
           먹었어요?
         </p>
+        {dueInfo && <p className="card soft center">{dueInfo}</p>}
         <Sound text={`${slotName(due)} 먹었어요?`} />
         <button
           className="btn primary"
@@ -189,6 +237,7 @@ export function KidShell() {
         >
           조금 뒤에
         </button>
+        {yesterday && <p className="sub center">{yesterday}</p>}
       </Screen>
     )
 
@@ -197,11 +246,11 @@ export function KidShell() {
       <Screen>
         <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '4vh' }} />
         <p className="q center">
-          {String(recheck.r.place_name)}는
+          {josa(recheck.r.place_name, '는')}
           <br />
           지금 어때요?
         </p>
-        <Sound text={`${String(recheck.r.place_name)}는 지금 어때요?`} />
+        <Sound text={`${josa(recheck.r.place_name, '는')} 지금 어때요?`} />
         {(['나아졌어요', '그대로예요', '더 아파요'] as const).map((a) => (
           <button
             key={a}
@@ -220,12 +269,12 @@ export function KidShell() {
     return (
       <Screen>
         <p className="q center" style={{ marginTop: '4vh' }}>
-          {guardian}가
+          {josa(guardian, '가')}
           <br />
           응원을 보냈어요
         </p>
         <div className="bubble kid-cheer">{String(newCheer.body)}</div>
-        <Sound text={`${guardian}가 응원을 보냈어요. ${String(newCheer.body)}`} />
+        <Sound text={`${josa(guardian, '가')} 응원을 보냈어요. ${String(newCheer.body)}`} />
         <p className="section">{guardian}에게 답하기</p>
         <div className="say-list">
           {sendPhrases.slice(0, 4).map((t) => (
@@ -259,11 +308,13 @@ export function KidShell() {
           <br />
           같이 챙길게요.
         </p>
-        <p className="sub center">
-          약 먹을 때가 되면 내가 먼저 물어볼게요. 아프면 '아파요'를 눌러요. {guardian}가 바로 알아요.
-        </p>
+        <ul className="kid-todo">
+          <li>약 먹을 때가 되면 내가 먼저 물어볼게요</li>
+          <li>아프면 '아파요'를 눌러요. {josa(guardian, '가')} 바로 알아요</li>
+          <li>글자가 어려우면 ♪를 눌러요</li>
+        </ul>
         <Sound
-          text={`안녕하세요! 나는 여남이예요. 약 먹는 것도, 아픈 곳도 같이 챙길게요. 아프면 아파요를 눌러요. ${guardian}가 바로 알아요.`}
+          text={`안녕하세요! 나는 여남이예요. 약 먹는 것도, 아픈 곳도 같이 챙길게요. 아프면 아파요를 눌러요. ${josa(guardian, '가')} 바로 알아요.`}
         />
         <button
           className="btn primary"
@@ -324,19 +375,14 @@ export function KidShell() {
       return (
         <Screen>
           <p className="q" style={{ textAlign: 'center' }}>
-            {String(p?.name ?? '')}가 얼마나 아파요?
+            {josa(p?.name ?? '', '가')} 얼마나 아파요?
           </p>
           {WORDS.child3.map((w) => (
-            <button
-              key={w.value}
-              className={w.n >= 3 ? 'btn primary' : 'btn'}
-              style={big}
-              onClick={() => pain(w.value)}
-            >
+            <button key={w.value} className={w.n >= 3 ? 'btn warn' : 'btn'} style={big} onClick={() => pain(w.value)}>
               {w.label}
             </button>
           ))}
-          <p className="sub">누르면 {nameOf(app.persons, guardianOf(app.persons, me))}에게 바로 알려요</p>
+          <p className="sub">누르면 {guardian}에게 바로 알려요</p>
           <button className="btn small" onClick={() => setStep('K5')}>
             ‹ 다시 고를게요
           </button>
@@ -347,7 +393,7 @@ export function KidShell() {
       return (
         <Screen>
           <p className="q" style={{ textAlign: 'center', marginTop: '20vh' }}>
-            {nameOf(app.persons, guardianOf(app.persons, me))}에게
+            {guardian}에게
             <br />
             알렸어요
           </p>
@@ -360,18 +406,14 @@ export function KidShell() {
     case 'K10':
       return (
         <Screen title="내 설정" onBack={() => setStep('K4')}>
-          <Choice
-            chev
-            title={`${nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말 고치기`}
-            onClick={() => setStep('F6')}
-          />
+          <Choice chev title={`${guardian}에게 보낼 말 고치기`} onClick={() => setStep('F6')} />
         </Screen>
       )
     case 'F6':
       return <PhraseEdit kind="send" person={me} onDone={() => setStep('K10')} />
     case 'K4p':
       return (
-        <Screen title={`${nameOf(app.persons, guardianOf(app.persons, me))}에게 보낼 말`} onBack={() => setStep('K4')}>
+        <Screen title={`${guardian}에게 보낼 말`} onBack={() => setStep('K4')}>
           <p className="center sub">누르면 바로 가요</p>
           <div className="say-list">
             {sendPhrases.map((t) => (
@@ -400,7 +442,11 @@ export function KidShell() {
       ) : null}
       <div className="card soft">
         <strong>다음 약</strong>{' '}
-        {next ? `${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : '오늘 약은 다 했어요'}
+        {next
+          ? `${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}`
+          : doses.length
+            ? '오늘 약은 다 했어요'
+            : '아직 약이 없어요'}
       </div>
       {cheer && (
         <div className="bubble" style={{ fontSize: 20 }}>
@@ -414,12 +460,36 @@ export function KidShell() {
           </div>
         ),
       )}
-      <button className="btn primary" style={{ ...big, minHeight: 120, fontSize: 34 }} onClick={() => setStep('K5')}>
+      <button className="btn warn" style={{ ...big, minHeight: 120, fontSize: 34 }} onClick={() => setStep('K5')}>
         아파요
       </button>
-      <button className="btn" style={big} onClick={() => setStep('K4p')}>
-        ＋ 보낼 말
-      </button>
+      <div className="row">
+        <button className="btn" style={big} aria-label="보낼 말 고르기" onClick={() => setStep('K4p')}>
+          ＋
+        </button>
+        {freeTextOn(setting?.child_free_text) && (
+          <>
+            <input
+              className="field grow"
+              aria-label={`${guardian}에게 적기`}
+              placeholder={`${guardian}에게 적기`}
+              maxLength={200}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <button
+              className="btn answer"
+              disabled={!draft.trim()}
+              onClick={async () => {
+                await send('memo', draft.trim())
+                setDraft('')
+              }}
+            >
+              보내기
+            </button>
+          </>
+        )}
+      </div>
     </Screen>
   )
 }
@@ -440,8 +510,17 @@ function remember(key: string, value: string) {
   }
 }
 
-function guardianOf(persons: { id: string; created_by?: unknown }[], me: string): string {
-  return String(persons.find((p) => p.id === me)?.created_by ?? '')
+/**
+ * 아이 폰에서 보호자를 부르는 말(F4). 아이 폰은 보호자 사람 행을 받지 않으므로
+ * 챙김 관계(care_link.guardian_name, 이을 때 서버가 채움)에서 읽는다. 없으면 '가족'
+ */
+function useGuardianName(me: string | null): string {
+  const app = useApp()
+  const links = useRows('care_link', me ? { person_id: me } : null).filter((l) => l.guardian_id !== me && !l.deleted_at)
+  const named = links.find((l) => l.guardian_name)
+  if (named) return String(named.guardian_name)
+  const creator = String(app.persons.find((p) => p.id === me)?.created_by ?? '')
+  return nameOf(app.persons, creator) || '가족'
 }
 
 /** C8 가족 방(보호자 쪽): 아이가 보낸 말·응원 주고받기(F4 응원 보내기) */
@@ -451,6 +530,14 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
   const isKid = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const room = useRows('chat_room', app.person ? { person_id: app.person, kind: 'family' } : null)[0]
   const msgs = [...useRows('chat_message', room ? { room_id: room.id } : null, 'created_at desc', RECENT)].reverse()
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, room, app.me).catch(() => undefined)
+  }, [app.store, app.me, room, lastMsg])
+  const { refresh } = app
+  useEffect(() => {
+    void refresh()
+  }, [refresh, app.person])
   const [text, setText] = useState('')
   async function cheer(body: string) {
     if (!room || !body.trim()) return

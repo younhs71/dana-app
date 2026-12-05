@@ -79,6 +79,12 @@ describe('시나리오 엔진', () => {
     expect(r.held.map((c) => c.code)).toEqual(['SC12'])
   })
 
+  it('몸 상태 묻기를 끄면 SC01·SC02를 묻지 않는다(X5)', () => {
+    const all = candidates(base({ bodyAsk: false })).map((x) => x.code)
+    expect(all).not.toContain('SC01')
+    expect(all).not.toContain('SC02')
+  })
+
   it('진료 일주일 전(SC14)·다음 날(SC08), 진료마다 한 번', () => {
     const soon = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }] })
     const c = candidates(soon).find((x) => x.code === 'SC14')
@@ -93,6 +99,10 @@ describe('시나리오 엔진', () => {
       'SC14',
     )
     expect(candidates(base({ visits: [{ id: 'v1', at: '2026-12-04T10:00' }] })).map((x) => x.code)).toContain('SC08')
+    const am = base({ visits: [{ id: 'v1', at: '2026-12-05T10:00', remind: ['morning'] }] })
+    expect(candidates(am).find((x) => x.code === 'SC14')?.vars?.when).toBe('오늘')
+    const dayOnly = base({ visits: [{ id: 'v1', at: '2026-12-09T10:00', remind: ['day'] }] })
+    expect(candidates(dayOnly).map((x) => x.code)).not.toContain('SC14')
     const sent = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }], lastKey: { SC14: 'SC14:v1' } })
     expect(pick(defs, sent).send.map((x) => x.code)).not.toContain('SC14')
   })

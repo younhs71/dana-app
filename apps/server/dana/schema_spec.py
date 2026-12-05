@@ -63,6 +63,28 @@ TABLES = [
                 "E",
                 "OP7·OP8",
             ),
+            ("sex", "성별 female/male/none(골라도 안 골라도, 12/5 팀장)", "text", False, "null", "CHECK", "T", "OP2"),
+            (
+                "phone",
+                "이 사람 전화번호(가족이 전화하기, 시험 단계, 12/5 팀장)",
+                "bytea",
+                False,
+                "null",
+                "",
+                "E",
+                "X7·S3",
+            ),
+            (
+                "guardian_phone",
+                "이 사람이 급할 때 걸 가족 번호(엄마에게 전화)",
+                "bytea",
+                False,
+                "null",
+                "",
+                "E",
+                "X7·S3",
+            ),
+            ("hospital_phone", "다니는 병원 전화번호", "bytea", False, "null", "", "E", "X7·S10"),
         ],
     ),
     (
@@ -102,6 +124,16 @@ TABLES = [
             ),
             ("permission", "manage/view", "text", True, "'manage'", "CHECK", "-", "GM4"),
             ("sort_order", "보호자 홈 카드 순서", "smallint", True, "0", "", "-", "GM1"),
+            (
+                "guardian_name",
+                "보호자 부르는 말(아이 폰 '엄마에게 알렸어요', F4)",
+                "bytea",
+                False,
+                "null",
+                "",
+                "E",
+                "K1·K7",
+            ),
         ],
     ),
     (
@@ -150,6 +182,7 @@ TABLES = [
         [
             ("slot", "morning/lunch/dinner/bedtime", "text", True, "", "CHECK; UNIQUE(person_id, slot)", "-", "MR1"),
             ("at_time", "시각(그 사람 시간대)", "time", True, "08:00/12:30/19:00/22:00", "", "T", "FR-MED-014"),
+            ("weekend_at", "주말(토·일) 시각, 없으면 평일과 같음(12/5 팀장)", "time", False, "null", "", "T", "MR1"),
         ],
     ),
     (
@@ -267,6 +300,7 @@ TABLES = [
         "Y",
         [
             ("medication_id", "약", "uuid", True, "", "FK medication.id UNIQUE", "-", "MP1"),
+            ("when_text", "언제 먹나요(열이 날 때 등, MP1)", "bytea", False, "null", "", "E", "MP1"),
             ("how", "먹는 방식", "bytea", False, "null", "", "E", "MP2"),
             ("max_per_day", "하루 몇 번(안내)", "smallint", False, "null", "", "T", "MP3"),
             ("interval_hint_min", "간격(안내)", "smallint", False, "null", "", "T", "MP4"),
@@ -428,6 +462,19 @@ TABLES = [
         ],
     ),
     (
+        "room_read",
+        "대화방 읽음",
+        "E 대화",
+        "사람(읽는 이)마다 방을 마지막으로 본 때. C7 안 읽은 수(12/5 팀장)",
+        "full",
+        "Y",
+        [
+            ("room_id", "방", "uuid", True, "", "FK chat_room.id; UNIQUE(room_id, reader_id)", "T", "C7"),
+            ("reader_id", "읽은 사람", "uuid", True, "", "FK person.id", "T", "C7"),
+            ("read_at", "마지막으로 본 때", "timestamptz", True, "", "", "T", "C7"),
+        ],
+    ),
+    (
         "chat_room",
         "대화방",
         "E 대화",
@@ -544,6 +591,10 @@ TABLES = [
             ("fullscreen_alarm", "전체화면 알람", "boolean", True, "false", "", "-", "FR-NTF-003"),
             ("night_close_on", "밤 정리", "boolean", True, "true(아이 폰 false)", "", "-", "S8a"),
             ("night_close_at", "밤 정리 시각", "time", True, "22:00", "", "-", "S8a"),
+            ("pre_alarm", "10분 전 미리 알림", "boolean", True, "false", "", "-", "X5"),
+            ("on_time", "정각에 울리기(끄면 10분 전이 본 알람)", "boolean", True, "true", "", "-", "X5"),
+            ("ask_again", "답이 없으면 30분 뒤 한 번 더 묻기", "boolean", True, "true", "", "-", "X5"),
+            ("body_ask", "새 약·필요할 때 약 뒤 몸 상태 묻기(SC01·SC02)", "boolean", True, "true", "", "-", "X5"),
         ],
     ),
     (
@@ -558,6 +609,16 @@ TABLES = [
             ("snooze_options", "미루기 버튼(jsonb)", "jsonb", True, "[10,20,30,60,'meal','custom']", "", "-", "C9"),
             ("child_show_settings", "아이 폰 설정 보이기", "boolean", True, "false", "", "-", "K10"),
             ("child_lock_alarm", "아이 폰 잠금 화면 알람", "boolean", True, "false", "", "-", "K2L"),
+            (
+                "child_free_text",
+                "아이 폰 K4 '적고 보내기' 칸 보이기(보호자가 F5에서 끔)",
+                "boolean",
+                True,
+                "true",
+                "",
+                "-",
+                "K4",
+            ),
         ],
     ),
     (
@@ -573,6 +634,7 @@ TABLES = [
             ("dept", "진료과", "bytea", False, "null", "", "E", "X2"),
             ("purpose", "목적", "bytea", False, "null", "", "E", "X2"),
             ("memo", "메모", "bytea", False, "null", "", "E", "FR-VIS-006"),
+            ("remind", "알림 고르기 [week, day, morning] · 비면 일주일 전만", "jsonb", False, "null", "", "-", "X8"),
         ],
     ),
     (
@@ -747,6 +809,7 @@ ENUMS = {
     ("person", "phone_kind"): ("own", "child", "none"),
     ("person", "severity_scale"): ("adult5", "child3", "elder3"),
     ("person", "motion"): ("normal", "less"),
+    ("person", "sex"): ("female", "male", "none"),
     ("device", "role"): ("guardian_phone", "patient_phone"),
     ("care_link", "permission"): ("manage", "view"),
     ("invite", "role"): ("guardian_phone", "patient_phone"),
@@ -826,6 +889,7 @@ CHILD_WRITABLE = {
     "no_symptom_day",
     "health_log",
     "chat_message",
+    "room_read",
     "consent",
 }
 # 쓰는 사람이 누구인지 서버가 채우는 열(폰 값을 믿지 않는다, R17)

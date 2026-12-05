@@ -1,5 +1,5 @@
 import type { ApiRequest, ApiResponse } from '../api/client'
-import { NeedNetwork } from './people'
+import { failOf, NeedNetwork } from './people'
 
 /** 초대(FR-SHR-008): 역할을 담은 링크(7일·1회)와 6자리 코드(10분). 토큰·코드는 화면 메모리에만 */
 export interface Invite {
@@ -38,7 +38,7 @@ export function serverInvites(call: Call): Invites {
         path: '/v1/invites',
         body: { person_id: personId, role, permission },
       }).catch(() => null)
-      if (!r || r.status !== 201 || !r.data) throw new NeedNetwork('서버에 닿지 않음')
+      if (!r || r.status !== 201 || !r.data) throw failOf(r)
       return r.data
     },
     async accept(input) {
@@ -47,7 +47,7 @@ export function serverInvites(call: Call): Invites {
         path: '/v1/invites/accept',
         body: input,
       }).catch(() => null)
-      if (!r) throw new NeedNetwork('서버에 닿지 않음')
+      if (!r || r.status >= 500) throw failOf(r)
       if (r.status !== 200 || !r.data?.person_id)
         throw new InviteError(INVITE_ERRORS[r.data?.code ?? ''] ?? '연결하지 못했어요')
       return r.data

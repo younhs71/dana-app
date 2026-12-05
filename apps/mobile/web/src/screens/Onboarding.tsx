@@ -2,8 +2,9 @@ import { Capacitor } from '@capacitor/core'
 import { useRef, useState, type ReactNode } from 'react'
 import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
-import { hhmm } from '../app/time'
+import { sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
+import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { parseEnvelope, slotsFor } from '../data/envelope'
 import { inviteUrl, type Invite } from '../data/invites'
@@ -13,6 +14,8 @@ import { newId, todayIso } from '../data/store'
 import { Badge, Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { setLook } from '../ui/look'
 import { InviteAccept } from './Family'
+import { josa } from '../app/josa'
+import { failMessage, ServerError } from '../data/people'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
@@ -86,7 +89,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
+  const [slotTimes, setSlotTimes] = useState<Partial<Record<Slot, string>>>({})
   const [year, setYear] = useState(THIS_YEAR - 30)
+  const [sex, setSex] = useState<'female' | 'male' | 'none' | ''>('')
   const [legal, setLegal] = useState(false)
   const [relation, setRelation] = useState<string | null>(null)
   const [share, setShare] = useState(true)
@@ -101,6 +106,10 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [received, setReceived] = useState(todayIso())
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
+  const [fromPhoto, setFromPhoto] = useState(false)
+  // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
+  const [kidLinked, setKidLinked] = useState(false)
+  const kidChecked = useRef(false)
   const [myName, setMyName] = useState('')
   const [practice, setPractice] = useState<{ place: string; level: number; saved: boolean }>({
     place: '',
@@ -125,7 +134,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     setWho(w)
     setYear(THIS_YEAR - (w === 'child' ? 10 : w === 'parent' ? 75 : 30))
   }
-  const subj = isOther ? `${name}는` : `${name}님은`
+  const subj = isOther ? josa(name, '는') : `${name}님은`
 
   /** 사람·동의를 서버에 만들고, 앞에서 고른 병 이름·약·보는 방식을 쓴다. 다시 눌러도 같은 사람을 또 만들지 않는다 */
   async function finish(consent: boolean, guardianName?: string): Promise<boolean> {
@@ -163,9 +172,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       await app.people.consent(target, me, kinds, consent).catch((e) => {
         throw new StepError('동의 저장', e)
       })
-      if (conds.length)
+      if (conds.length || sex)
         await app.store
-          .write('person', { id: target, conditions: JSON.stringify(conds) })
+          .write('person', {
+            id: target,
+            ...(conds.length ? { conditions: JSON.stringify(conds) } : {}),
+            ...(sex ? { sex } : {}),
+          })
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
       if (meds.length) await writeMeds(target).catch((e) => Promise.reject(new StepError('약 저장', e)))
       setLook({ view })
@@ -174,8 +187,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       return true
     } catch (e) {
       setError(
-        e instanceof NeedNetwork
-          ? '인터넷에 연결되면 다시 눌러 주세요'
+        e instanceof NeedNetwork || e instanceof ServerError
+          ? failMessage(e)
           : `저장하지 못했어요. 다시 눌러 주세요 (${e instanceof StepError ? e.message : why(e)})`,
       )
       return false
@@ -231,6 +244,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       for (const m of meds)
         await s.write('schedule_item', { ...base, id: newId(), schedule_id: sid, medication_id: m.id })
     }
+    // OM4에서 바꾼 시각은 생활 시간 기본값이 된다(B4). 이미 있는 생활 시간은 고친다
+    for (const slot of slots) {
+      const at = slotTimes[slot]
+      if (!at || at === DEFAULT_LIFE_TIME[slot]) continue
+      const row = (await s.select('life_time', { person_id: person, slot }))[0]
+      await s.write('life_time', row ? { id: row.id, at_time: at } : { ...base, id: newId(), slot, at_time: at })
+    }
   }
 
   async function readPhoto(source: 'camera' | 'gallery') {
@@ -243,6 +263,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       const e = parseEnvelope(out.lines, todayIso())
       if (e.meds.length === 0) return setStepRaw('OM2x')
       setMeds(e.meds.map((m) => ({ id: newId(), ...m })))
+      setFromPhoto(true)
       if (e.received) setReceived(e.received)
       if (e.days) setDays(e.days)
       const pickSlots = slotsFor(e.timesPerDay)
@@ -262,8 +283,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     try {
       if (kind === 'family') setFamInv(await app.invites.create(target, 'guardian_phone', famPerm))
       else setKidInv(await app.invites.create(target, 'patient_phone'))
-    } catch {
-      setError('인터넷에 연결되면 다시 눌러 주세요')
+    } catch (e) {
+      setError(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
     }
   }
 
@@ -274,6 +295,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       return (
         <Screen footer={<Next label="시작하기" onClick={() => go('O01')} />}>
           <div className="welcome">
+            <p className="wordmark" aria-label="다나">
+              DANA
+            </p>
             <img className="welcome-pic" src={cheer} alt="" aria-hidden />
             <p className="q">
               약은 꼬박꼬박,
@@ -281,6 +305,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             </p>
             <p className="why">매일 곁에서, 늘 함께</p>
             <p className="sub">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+            <button
+              className="btn text"
+              onClick={() => {
+                setStart('code')
+                go('OGC')
+              }}
+            >
+              이미 쓰고 있어요 · 새 폰으로 옮겨요
+            </button>
           </div>
         </Screen>
       )
@@ -327,7 +360,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           footer={<Next onClick={() => go('O03')} />}
         >
           <Question
-            q="두 번만 누르면 기록이 끝나요"
+            q="두 가지만 고르면 기록이 끝나요"
             why="불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요."
           />
           <Chips
@@ -363,7 +396,11 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <Next
               onClick={() => {
                 if (role === 'patient') return go('OP1')
-                if (role === 'invited') setStart('code')
+                // F17 초대를 받았어요: 보호자 시작 화면을 건너뛰고 바로 코드 칸
+                if (role === 'invited') {
+                  setStart('code')
+                  return go('OGC')
+                }
                 go('OG1')
               }}
             />
@@ -499,6 +536,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             maxLength={20}
             onChange={(e) => setName(e.target.value)}
           />
+          {isOther && (
+            <Chips
+              options={(who === 'child' ? ['첫째', '둘째', '막내'] : ['엄마', '아빠', '할머니', '할아버지']).map(
+                (v) => ({ value: v, label: v }),
+              )}
+              value={name}
+              onChange={setName}
+            />
+          )}
           <p className="sub">별명도 좋아요. 잠금 화면 알림에는 이름이 나오지 않아요.</p>
         </Screen>
       )
@@ -519,7 +565,10 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         >
           <Question q={`${subj} 언제 태어났어요?`} why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요." />
           <YearPicker value={year} steps={[-10, -1, 1, 10]} onChange={setYear} label={`${age}세`} />
+          <p className="section">성별 · 골라도, 안 골라도 돼요</p>
+          <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : (v as typeof sex))} />
           {(age <= 13 || age >= 65) && <p className="notice">한 단계씩 천천히 보여 드릴게요</p>}
+          <p className="sub">태어난 해와 성별은 진료 한 장에만 써요</p>
         </Screen>
       )
     case 'OP4':
@@ -542,18 +591,29 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <Check on={legal} />
             저는 {name}의 법정대리인(부모·후견인)이에요
           </button>
-          <p className="sub">{name}와의 관계</p>
+          <p className="sub">{josa(name, '와')}의 관계</p>
           <Chips
             options={['엄마', '아빠', '후견인', '기타'].map((v) => ({ value: v, label: v }))}
             value={relation}
-            onChange={(v) => setRelation(v)}
+            onChange={(v) => {
+              setRelation(v)
+              // F18 뒤 '나를 뭐라고 부르나요?'에 미리 채움
+              if (v === '엄마' || v === '아빠') setMyName((n) => n || v)
+            }}
           />
         </Screen>
       )
     case 'OP5':
       return (
         <Screen title="가족과 나누기" onBack={back} progress={progress(2)} footer={<Next onClick={() => go('OP7')} />}>
-          <Question q="기록을 가족과 같이 볼까요?" why="나누면 보호자 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요." />
+          <Question
+            q={isOther ? '다른 가족(아빠 등)도 같이 볼까요?' : '기록을 가족과 같이 볼까요?'}
+            why={
+              isOther
+                ? '나누면 다른 가족 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요.'
+                : '나누면 보호자 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요.'
+            }
+          />
           <Choice
             on={share}
             title="가족과 같이 봐요 · 권해요"
@@ -602,21 +662,28 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           }
         >
           <Question
-            q={isOther ? `${name}는 어디가 아파요?` : '어디가 아파요?'}
-            why="병원에서 들은 병 이름을 적어 주세요. 여러 개 적어도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
+            q={isOther ? `${josa(name, '는')} 어떤 병으로 진료받고 있나요?` : '어떤 병으로 진료받고 있나요?'}
+            why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
           />
-          {conds.length > 0 && (
-            <Chips
-              options={conds.map((c) => ({ value: c.name, label: `${c.name} ×` }))}
-              value={[]}
-              onChange={(n) => setConds((cs) => cs.filter((c) => c.name !== n))}
-            />
-          )}
+          <Chips
+            options={[...new Set([...COMMON_CONDITIONS, ...conds.map((c) => c.name)])].map((n) => ({
+              value: n,
+              label: n,
+            }))}
+            value={conds.map((c) => c.name)}
+            onChange={(n) =>
+              setConds((cs) =>
+                cs.some((c) => c.name === n)
+                  ? cs.filter((c) => c.name !== n)
+                  : [...cs, { name: n, year: THIS_YEAR - 1 }],
+              )
+            }
+          />
           <div className="row">
             <input
               className="field grow"
               aria-label="병 이름"
-              placeholder="병 이름 직접 쓰기"
+              placeholder="목록에 없으면 직접 쓰기"
               maxLength={40}
               value={condDraft}
               onChange={(e) => setCondDraft(e.target.value)}
@@ -625,7 +692,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               className="btn small answer"
               disabled={!condDraft.trim() || conds.some((c) => c.name === condDraft.trim())}
               onClick={() => {
-                setConds((cs) => [...cs, { name: condDraft.trim(), year: THIS_YEAR }])
+                setConds((cs) => [...cs, { name: condDraft.trim(), year: THIS_YEAR - 1 }])
                 setCondDraft('')
               }}
             >
@@ -691,7 +758,14 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             </div>
           }
         >
-          <Question q="어떻게 보여 드릴까요?" why="화면을 보여 주는 방식을 정해요. 설정에서 언제든 바꿀 수 있어요." />
+          <Question
+            q="어떻게 보여 드릴까요?"
+            why={
+              isOther
+                ? `이 폰(보호자 폰) 화면 방식이에요. ${josa(name, '와')}의 폰은 따로 맞춰요. 설정에서 언제든 바꿀 수 있어요.`
+                : '이 폰 화면을 보여 주는 방식이에요. 설정에서 언제든 바꿀 수 있어요.'
+            }
+          />
           <Choice
             on={view === 'all'}
             title="한 화면에 모두"
@@ -701,7 +775,11 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           <Choice
             on={view === 'step'}
             title="한 단계씩 천천히"
-            sub={age <= 13 || age >= 65 ? '질문 하나씩 · 큰 버튼 · 나이에 맞춰 골라 뒀어요' : '질문 하나씩 · 큰 버튼'}
+            sub={
+              !isOther && (age <= 13 || age >= 65)
+                ? '질문 하나씩 · 큰 버튼 · 나이에 맞춰 골라 뒀어요'
+                : '질문 하나씩 · 큰 버튼'
+            }
             onClick={() => setView('step')}
           />
         </Screen>
@@ -728,7 +806,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             onClick={() => readPhoto('camera')}
           />
           <Choice
-            icon={ICONS.calendar}
+            icon={ICONS.image}
             title="사진에서 고르기"
             sub="미리 찍어 둔 약봉투·처방전 사진"
             chev
@@ -785,8 +863,12 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           footer={<Next label={`약 ${meds.length}개 · 다음`} disabled={meds.length === 0} onClick={() => go('OM4')} />}
         >
           <Question
-            q={meds.length ? '이렇게 읽었어요' : '약 이름을 적어 주세요'}
-            why="다르게 읽은 약만 고치거나 빼 주세요. 양·기간은 나중에 내 약에서 채워도 돼요."
+            q={fromPhoto ? '이렇게 읽었어요' : '약 이름을 적어 주세요'}
+            why={
+              fromPhoto
+                ? '다르게 읽은 약만 고치거나 빼 주세요. 양·기간은 나중에 내 약에서 채워도 돼요.'
+                : '여러 개 넣을 수 있어요. 양·기간은 나중에 내 약에서 채워도 돼요.'
+            }
           />
           <div className="group">
             {meds.map((m) => (
@@ -839,27 +921,37 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         >
           <Question
             q="약 먹을 시간이에요"
-            why="같이 먹는 약은 한 번에 알려 드려요. 시각은 나중에 생활 시간에서 바꿀 수 있어요."
+            why="같이 먹는 약은 한 번에 알려 드려요. 시각을 누르면 바꿀 수 있어요. 바꾼 시각은 생활 시간이 돼요."
           />
           {SLOTS.map((s) => {
             const on = slots.includes(s)
             return (
-              <button
-                key={s}
-                className={on ? 'choice on with-icon' : 'choice with-icon'}
-                aria-pressed={on}
-                onClick={() =>
-                  setSlots((ss) => (on ? ss.filter((x) => x !== s) : SLOTS.filter((x) => x === s || ss.includes(x))))
-                }
-              >
-                <span className="grow">
-                  {SLOT_LABEL[s]} · {DEFAULT_LIFE_TIME[s]}
-                  <small>{meds.map((m) => m.name).join(', ')}</small>
-                </span>
-                <span className={on ? 'check on' : 'check'} aria-hidden>
-                  ✓
-                </span>
-              </button>
+              <div key={s} className="row">
+                <button
+                  className={on ? 'choice on with-icon grow' : 'choice with-icon grow'}
+                  aria-pressed={on}
+                  onClick={() =>
+                    setSlots((ss) => (on ? ss.filter((x) => x !== s) : SLOTS.filter((x) => x === s || ss.includes(x))))
+                  }
+                >
+                  <span className="grow">
+                    {SLOT_LABEL[s]} · {slotTimes[s] ?? DEFAULT_LIFE_TIME[s]}
+                    <small>{meds.map((m) => m.name).join(', ')}</small>
+                  </span>
+                  <span className={on ? 'check on' : 'check'} aria-hidden>
+                    ✓
+                  </span>
+                </button>
+                {on && (
+                  <input
+                    className="field time"
+                    type="time"
+                    aria-label={`${SLOT_LABEL[s]} 시각 바꾸기`}
+                    value={slotTimes[s] ?? DEFAULT_LIFE_TIME[s]}
+                    onChange={(e) => e.target.value && setSlotTimes((t) => ({ ...t, [s]: e.target.value }))}
+                  />
+                )}
+              </div>
             )
           })}
         </Screen>
@@ -962,7 +1054,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       const all = agree.sensitive && agree.overseas
       return (
         <Screen
-          title="가족과 같이 보기"
+          title="동의"
           onBack={back}
           progress={progress(4)}
           footer={
@@ -975,7 +1067,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   if (await finish(true)) go('OP11')
                 }}
               />
-              {!isOther && (
+              {!isOther ? (
                 <button
                   className="btn"
                   disabled={busy}
@@ -985,6 +1077,18 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   }}
                 >
                   혼자만 볼게요
+                </button>
+              ) : (
+                // 보호자 길(B5 OP5a): 동의는 같고, 다른 가족 초대(OP11)만 건너뛴다
+                <button
+                  className="btn"
+                  disabled={!all || busy}
+                  onClick={() => {
+                    setShare(false)
+                    go('ME')
+                  }}
+                >
+                  동의하고 혼자만 볼게요
                 </button>
               )}
             </div>
@@ -1041,7 +1145,10 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             />
           }
         >
-          <Question q={`${name}는 나를 뭐라고 부르나요?`} why="알림과 기록에 '엄마가 대신'처럼 이 말로 보여요." />
+          <Question
+            q={`${josa(name, '는')} 나를 뭐라고 부르나요?`}
+            why="알림과 기록에 '엄마가 대신'처럼 이 말로 보여요."
+          />
           <Chips
             options={['엄마', '아빠', '할머니', '할아버지'].map((v) => ({ value: v, label: v }))}
             value={myName}
@@ -1115,7 +1222,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <Next label="보내고 다음" onClick={() => go('O10')} />
             ) : (
               <button className="btn" onClick={() => go('O10')}>
-                {name}는 폰이 없어요 · 나중에
+                {josa(name, '는')} 폰이 없어요 · 나중에
               </button>
             )
           }
@@ -1135,6 +1242,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         </Screen>
       )
     case 'O10': {
+      if (kidInv && !kidChecked.current && created.current.target) {
+        kidChecked.current = true
+        void app.people
+          .patientPhone(created.current.target)
+          .then((v) => v && setKidLinked(true))
+          .catch(() => undefined)
+      }
       const lines: [boolean, string, string, AfterIntro][] = [
         [true, `${name} · ${age}세`, `${year}년생`, 'info'],
         [
@@ -1158,12 +1272,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         [Boolean(notif), '약 알림', notif ? '잠금 화면에 보여요' : '나중에 켜기', 'alarm'],
         [Boolean(famInv), '가족', famInv ? '초대함' : '나중에 초대', 'familyList'],
         ...(kidPhone && under14
-          ? ([[Boolean(kidInv), `${name} 폰`, kidInv ? '링크 보냄' : '나중에 잇기', 'invite']] as [
-              boolean,
-              string,
-              string,
-              AfterIntro,
-            ][])
+          ? ([
+              [Boolean(kidInv), `${name} 폰`, kidLinked ? '이어짐' : kidInv ? '코드 만듦' : '나중에 잇기', 'invite'],
+            ] as [boolean, string, string, AfterIntro][])
           : []),
       ]
       return (
@@ -1237,7 +1348,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             </div>
           }
         >
-          <Question q="알림을 켜면 준비가 끝나요" why="허락 창이 한 번 떠요." />
+          <Question q="알림을 켜면 준비가 끝나요" why="허락 창이 한 번씩 떠요." />
           <div className="list-row">
             <Badge d={ICONS.bell} />
             <span className="grow">
@@ -1245,6 +1356,16 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <small>기록이 없거나 많이 아플 때 알려 드려요</small>
             </span>
           </div>
+          <button className="list-row" onClick={() => app.store.requestPermission('exactAlarm').catch(() => undefined)}>
+            <Badge d={ICONS.bell} />
+            <span className="grow">
+              <strong>정확한 시간</strong>
+              <small>약 시간 알림이 몇 분 늦지 않게 · 폰 설정이 열려요</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
         </Screen>
       )
     case 'OG10':
@@ -1316,7 +1437,7 @@ function InviteCode(props: { inv: Invite; text: string }) {
         {props.inv.code.slice(0, 3)} {props.inv.code.slice(3)}
       </p>
       <p className="sub" style={{ textAlign: 'center' }}>
-        코드는 {hhmm(props.inv.code_expires_at)}까지 · 링크는 7일 동안 한 번
+        코드는 {sayTime(props.inv.code_expires_at)}까지(10분) · 링크는 7일 동안 한 번
       </p>
       <button
         className="btn primary"
