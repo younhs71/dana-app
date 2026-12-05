@@ -44,6 +44,11 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
+        <!-- 약봉투 글자 읽기 모델(한글)을 앱 설치 때 Google Play 서비스가 미리 받게 한다 -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr_korean" />
+
         <!-- 약 알람(S2): 울림 · 알림 버튼 · 부팅/시각 변경 때 다시 걸기 -->
         <receiver android:name=".dose.AlarmReceiver" android:exported="false" />
         <receiver android:name=".dose.DoseActionReceiver" android:exported="false" />

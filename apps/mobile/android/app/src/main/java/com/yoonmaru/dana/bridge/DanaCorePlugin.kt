@@ -227,7 +227,13 @@ class DanaCorePlugin : Plugin() {
         io.execute {
             runCatching(work)
                 .onSuccess { call.resolve(it) }
-                .onFailure { call.reject(it.message ?: "실패") }
+                .onFailure {
+                    if (it is EnvelopeReader.ModelNotReady) {
+                        call.reject(it.message, "OCR_MODEL_DOWNLOADING")
+                    } else {
+                        call.reject(it.message ?: "실패")
+                    }
+                }
         }
     }
 
