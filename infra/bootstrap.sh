@@ -9,8 +9,8 @@
 #  3) 같이 쓰는 자원 찾기(Container Apps 환경·PostgreSQL·Storage·Registry)
 #  4) 비밀값 만들기 → GitHub Secrets로 바로(화면·파일에 남기지 않음)
 #     내부 비밀(매번 새로), 화면 묶음 서명 키·APK 서명 키(없을 때만 — 바꾸면 폰에 깐 앱이 못 받음)
-#  5) 인프라(Bicep) → DB 권한(dana-api-id) → 서버 이미지 → 다시 배포(포트 8000) → /healthz 확인
-#  6) GitHub Variables(식별자·주소·공개값) + DANA_DEPLOY=on → CI 한 번 돌려 APK 만들기
+#  5) 인프라(Bicep, 예제 이미지) → DB 권한(dana-api-id) → 서버 주소
+#  6) GitHub Variables(식별자·주소·공개값) + DANA_DEPLOY=on → CI 한 번(서버 이미지·배포·APK·화면 묶음)
 #
 # 비밀값은 이 파일·로그·문서에 적지 않는다. 식별자(구독·테넌트·클라이언트 id)는 비밀이 아니지만 저장소 변수에만 둔다.
 set -euo pipefail
@@ -101,7 +101,6 @@ fi
 step "5-1. 코드 받기"
 git clone -q --depth 1 "https://github.com/$REPO" "$WORK/src"
 cd "$WORK/src"
-TAG=$(git rev-parse --short HEAD)
 deploy() {
   az deployment group create -g "$RG" -n dana-infra -f infra/main.bicep -o none \
     -p envName="$ENV" postgresName="$PG" storageName="$ST" registryName="$ACR" \
@@ -125,20 +124,10 @@ PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query acces
 az postgres flexible-server firewall-rule delete -g "$RG" --server-name "$PG" --name "$FW_RULE" --yes -o none
 echo "완료(임시 방화벽 규칙은 지움)"
 
-step "5-4. 서버 이미지 만들기(Registry 안에서)"
-az acr build -r "$ACR" -t "dana-api:$TAG" --build-arg BUILD="$TAG" --no-logs apps/server -o none
-echo "dana-api:$TAG"
-
-step "5-5. 인프라 2차(다나 서버, 포트 8000)"
-deploy -p apiImage="$ACR_LS/dana-api:$TAG" apiTargetPort=8000
+step "5-4. 서버 주소"
+# 서버 이미지는 CI(GitHub 러너)가 docker로 만들어 올리고 Bicep으로 배포한다(학생 구독은 ACR Tasks가 막혀 있음)
 URL=$(az deployment group show -g "$RG" -n dana-infra --query properties.outputs.apiUrl.value -o tsv)
-echo "서버 주소 $URL"
-for i in $(seq 1 30); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/healthz" || true)
-  [ "$code" = 200 ] && break
-  sleep 10
-done
-echo "healthz → $code (200이면 정상. 처음엔 잠에서 깨느라 1~2분 걸릴 수 있어요)"
+echo "서버 주소 $URL (CI 배포 전까지는 예제 화면)"
 
 step "6. GitHub Variables · CI 한 번"
 gvar AZURE_CLIENT_ID "$APP_ID"
@@ -152,6 +141,6 @@ gvar DANA_PG_NAME "$PG"
 gvar DANA_STORAGE_NAME "$ST"
 gvar DANA_SERVER_URL "$URL"
 gvar DANA_DEPLOY on
-gh workflow run ci --repo "$REPO" --ref main >/dev/null && echo "CI 시작함(APK·화면 묶음). 끝나면 클로이가 확인해요"
+gh workflow run ci --repo "$REPO" --ref main >/dev/null && echo "CI 시작함(서버 이미지·배포·APK·화면 묶음, 10~15분). 끝나면 클로이가 확인해요"
 
 printf '\n\033[1m끝났어요.\033[0m 이 창을 닫아도 돼요. 클로이에게 "다 됐어"라고 알려 주세요.\n'
