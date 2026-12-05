@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MoodPic } from '../ui/yeonami'
 import { nameOf, useApp, useRows } from '../app/context'
 import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
@@ -105,21 +106,46 @@ export function SymptomRecord(props: {
         </button>
       }
     >
-      <Chips
-        options={places.map((x) => ({ value: x.id, label: `${String(x.name)}${x.important ? ' ·중요' : ''}` }))}
-        value={place}
-        onChange={setPlace}
-      />
+      <div className="row">
+        <MoodPic mood="pain" small />
+        <span className="why grow">곳과 세기만 고르면 돼요. 나머지는 나중에 고쳐도 돼요.</span>
+      </div>
+      <p className="section">어디</p>
+      <div className="tiles">
+        {places.map((x) => (
+          <button
+            key={x.id}
+            className={place === x.id ? 'tile on' : 'tile'}
+            aria-pressed={place === x.id}
+            onClick={() => setPlace(x.id)}
+          >
+            {String(x.name)}
+            {Boolean(x.important) && <small>중요</small>}
+          </button>
+        ))}
+      </div>
       {Boolean(p?.important) && (
         <button className="btn small" disabled={!word} onClick={() => save(true)}>
-          {String(p?.name)}는 중요 증상이에요 → 중요 증상으로 기록하기 ›
+          {String(p?.name)}는 중요 증상이에요 · 시간 재며 기록하기
         </button>
       )}
-      <p className="sub">얼마나</p>
-      <Chips options={words.map((w) => ({ value: w.value, label: w.label }))} value={word} onChange={setWord} />
-      <p className="sub">언제부터</p>
+      <p className="section">얼마나</p>
+      <div className={words.length === 5 ? 'scale five' : 'scale'}>
+        {words.map((w) => (
+          <button
+            key={w.value}
+            className={word === w.value ? 'on' : ''}
+            aria-pressed={word === w.value}
+            onClick={() => setWord(w.value)}
+          >
+            <b>{words.length === 5 ? w.n : '●'.repeat(Math.ceil(w.n / 2))}</b>
+            <small>{w.label.replace(/^\d\s*/, '')}</small>
+          </button>
+        ))}
+      </div>
+      <p className="section">언제부터</p>
       <Chips options={START} value={ago} onChange={setAgo} />
-      <button className="btn small" onClick={props.editList}>
+      <button className="btn text" onClick={props.editList}>
         아픈 곳 목록 고치기
       </button>
     </Screen>

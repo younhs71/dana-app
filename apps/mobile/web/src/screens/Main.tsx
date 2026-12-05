@@ -111,7 +111,6 @@ const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
   SC02: { '더 아파요': 'symptom' },
   SC07: { '지금 적기': 'night' },
   SC09: { '한 장 보기': 'records' },
-  SC12: { 고치기: 'alarm' },
 }
 
 /** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 여남이가 먼저 거는 말(시나리오). 약이 없으면 C11 안내 */
@@ -158,7 +157,28 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
         .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
         .map((m) => {
           const def = scenarioDefs.find((d) => d.code === m.scenario_code)
-          const buttons = (def?.buttons as string[] | undefined) ?? []
+          const raw = def?.buttons
+          const buttons =
+            (typeof raw === 'string' ? (JSON.parse(raw) as string[]) : (raw as string[] | undefined)) ?? []
+          if (m.scenario_code === 'SC12' && m.state === 'open')
+            return (
+              <Say key={m.id}>
+                <strong>알림이 늦게 올 수 있어요</strong>
+                <span className="sub">폰 설정에서 '정확한 알람'이 꺼져 있으면 약 알림이 몇 분 늦게 와요.</span>
+                <button
+                  className="btn answer"
+                  onClick={async () => {
+                    await app.store.requestPermission('exactAlarm').catch(() => undefined)
+                    await answer(m, '고치기')
+                  }}
+                >
+                  정확한 알람 켜기
+                </button>
+                <button className="btn text" onClick={() => answer(m, '나중에')}>
+                  나중에
+                </button>
+              </Say>
+            )
           if (m.kind === 'recorded_line')
             return (
               <div key={m.id} className="line">
@@ -170,7 +190,7 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
               <div>{String(m.body)}</div>
               {m.state === 'open' ? (
                 <div className="chips">
-                  {buttons.map((b) => (
+                  {(buttons.length ? buttons : ['알았어요']).map((b) => (
                     <button key={b} className="chip" onClick={() => answer(m, b)}>
                       {b}
                     </button>
@@ -210,6 +230,14 @@ export function ChatRoom(props: { onBack: () => void; addMed: () => void; go: (t
   )
 }
 
+function QuickIcon(props: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
+      <path d={props.d} />
+    </svg>
+  )
+}
+
 /** H1 홈: 다음 약 카드 · 빠른 버튼 · 오늘 약. 할 일이 없으면 H3 */
 export function Home(props: {
   tab: (t: Tab) => void
@@ -220,39 +248,52 @@ export function Home(props: {
   const app = useApp()
   const doses = useDoses()
   const next = nextDose(doses)
+  const hour = new Date().getHours()
+  const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
+  const name = nameOf(app.persons, app.me)
   return (
     <Screen title="홈" tabs>
       <PersonChips />
-      <p className="sub">{monthDay(todayIso())}</p>
+      <div className="row">
+        <Face large />
+        <div className="grow">
+          <strong style={{ fontSize: 'var(--t-title)' }}>
+            {name ? `${name}님, ` : ''}
+            {hello}
+          </strong>
+          <div className="sub">{monthDay(todayIso())}</div>
+        </div>
+      </div>
       {doses.length === 0 ? (
-        <div className="card soft">
-          <strong>약 적기</strong>
-          <p className="sub">약을 적으면 먹을 시간에 알려 드려요</p>
-          <button className="btn primary" onClick={props.addMed}>
+        <Say>
+          <strong>먹는 약을 적어 주세요</strong>
+          <span className="sub">약을 적으면 먹을 시간에 알려 드려요</span>
+          <button className="btn answer" onClick={props.addMed}>
             약 추가
           </button>
-        </div>
+        </Say>
       ) : next ? (
-        <>
-          <p className="sub">다음 약</p>
-          <DoseCard dose={next} />
-        </>
+        <DoseCard dose={next} />
       ) : (
-        <div className="card">
-          <strong>지금은 할 일이 없어요</strong>
-        </div>
+        <Say>
+          <MoodPic mood="cheer" />
+          <span>오늘 약을 다 챙겼어요</span>
+        </Say>
       )}
-      <div className="chips">
-        <button className="chip" onClick={props.addMed}>
-          약 추가
+      <div className="quick">
+        <button onClick={props.addMed}>
+          <QuickIcon d="M12 5v14M5 12h14" />약 추가
         </button>
-        <button className="chip" onClick={() => props.go('symptom')}>
+        <button onClick={() => props.go('symptom')}>
+          <QuickIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17.5 9.5h.01" />
           아픈 곳
         </button>
-        <button className="chip" onClick={() => props.go('records')}>
+        <button onClick={() => props.go('records')}>
+          <QuickIcon d="M5 5h14v14H5zM5 9h14M9 3v4M15 3v4" />
           지난 기록
         </button>
-        <button className="chip" onClick={() => props.go('night')}>
+        <button onClick={() => props.go('night')}>
+          <QuickIcon d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
           오늘 정리
         </button>
       </div>
@@ -264,10 +305,10 @@ export function Home(props: {
           </button>
         </div>
         {doses.map((d) => (
-          <div key={d.id} className="row">
-            <span>{hhmm(d.plannedAt)}</span>
+          <div key={d.id} className="row dose-row">
+            <span className="when">{hhmm(d.plannedAt)}</span>
             <span className="grow">{slotName(d)}</span>
-            <span className="sub">
+            <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
               {d.status === 'taken'
                 ? '먹었어요'
                 : d.status === 'not_taken'
