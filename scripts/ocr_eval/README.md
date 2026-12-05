@@ -16,6 +16,17 @@
   run-<판>/score report.md · summary.json · diffs.csv(확인 목록, 이름 있음)
 ```
 
+## 0. 한 번에(WSL, 다나 러너가 있는 PC) — 권장
+
+두 폰 시험과 같은 안드로이드 SDK·Java·Node를 빌려 쓴다. 빌드부터 채점, 에뮬레이터 끄기까지 한 줄:
+
+```
+cd ~/dana-app && git pull
+bash scripts/ocr_eval/wsl.sh "/mnt/c/Users/<나>/Documents/OCR TEST" v0.1
+```
+
+작업 폴더 구조와 결과 위치는 `wsl.sh` 머리말 참고. 아래 1~4는 단계별로 돌릴 때.
+
 ## 1. OCR 시험 모드 빌드(ocreval)
 
 배포 APK(debug)와 같은 앱에 '폴더 사진 차례로 읽기' 화면만 더한 빌드다. CI·배포에는 들어가지 않는다.
@@ -33,7 +44,7 @@ adb install -r app/build/outputs/apk/ocreval/app-ocreval.apk
 
 ```
 pwsh scripts/ocr_eval/run.ps1 -Photos <photos> -Out <run-판>      # Windows
-bash scripts/ocr_eval/run.sh <photos> <run-판>                    # bash
+bash scripts/ocr_eval/run.sh <run-판> <photos> [photos2 …]        # bash
 ```
 
 사진을 앱 전용 저장소(`Android/data/com.yoonmaru.dana/files/dana-ocr/in`)에 넣고 화면을 켜서 다 읽으면 가져온다.
