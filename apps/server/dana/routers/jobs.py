@@ -24,7 +24,7 @@ def tick(db: Session = Depends(get_db)) -> dict:
 
 @router.post("/internal/jobs/drugs", dependencies=[Depends(require_internal)])
 def drug_batch(db: Session = Depends(get_db)) -> dict:
-    """약 목록(공공데이터) 밤 배치(23~07시, drugs.yml이 20분마다): 시간 예산 안에서 이어 받기"""
+    """약 목록(공공데이터) 밤 배치(Azure 예약 작업 23:00·01:00): 시간 예산 안에서 이어 받기"""
     try:
         out = drugs.step(db)
     except Exception as e:  # noqa: BLE001 — 배치 실패는 다음 호출에 이어 감

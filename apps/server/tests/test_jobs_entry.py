@@ -58,3 +58,22 @@ def test_drugs_stops_on_error_or_no_key(client, monkeypatch):
 def test_drugs_without_feature(client, monkeypatch):
     monkeypatch.delattr(r, "drug_batch", raising=False)
     assert jobs.run_drugs() == {"skipped": "no_drugs"}
+
+
+def test_drugs_retries_disconnect_with_cap(client, monkeypatch):
+    """연결 끊김('retry: …')은 쉬고 다시 돈다. 끝나면 멈추고, 계속 끊기면 30번에서 멈춘다"""
+    monkeypatch.setattr(jobs.time, "sleep", lambda _s: None)
+    steps = [{"item": "retry: URLError", "pill": {"pages": 3}}, {"item": {"pages": 5}}, {}]
+    calls = []
+
+    def fake(_db):
+        calls.append(1)
+        return {"step": steps[len(calls) - 1], "status": []}
+
+    monkeypatch.setattr(r, "drug_batch", fake, raising=False)
+    out = jobs.run_drugs(limit_s=60)
+    assert out["rounds"] == 3 and out["retries"] == 1
+
+    monkeypatch.setattr(r, "drug_batch", lambda _db: {"step": {"item": "retry: URLError"}, "status": []}, raising=False)
+    out = jobs.run_drugs(limit_s=60)
+    assert out["retries"] == jobs.DRUGS_MAX_RETRY and out["rounds"] == jobs.DRUGS_MAX_RETRY

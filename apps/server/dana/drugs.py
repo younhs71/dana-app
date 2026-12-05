@@ -5,8 +5,11 @@
 - pill: 의약품 낱알식별(MdcinGrnIdntfcInfoService03/getMdcinGrnIdntfcInfoList03) → MD1b 모양으로 찾기
 - easy: 의약품개요정보 e약은요(DrbEasyDrugInfoService/getDrbEasyDrugList) → 약 정보 보기 · MP2 안내
 
-배치(step): 밤 23~07시 20분마다(drugs.yml → /internal/jobs/drugs) 시간 예산 안에서 몇 쪽씩 이어 받는다. 한 바퀴 끝나면
-그 바퀴에 안 보인 줄을 지우고(허가 취소·사라진 품목), 22시간 뒤 다시 돈다. 실패하면 받은 데까지 두고 다음 tick에.
+배치(step): Azure 예약 작업 dana-job-drugs(한국 23:00 · 01:00, python -m dana.jobs drugs)가 시간 예산 안에서 몇 쪽씩
+이어 받는다. 한 바퀴 끝나면 그 바퀴에 안 보인 줄을 지우고(허가 취소·사라진 품목), 20시간 뒤 다시 돈다.
+연결 끊김(표본 2차: 731쪽에 21번)은 그 원천만 이번 step을 쉬고 다음 원천으로 넘어간다(retry).
+원천 오류 코드는 멈춘다(error).
+받은 데까지는 쪽마다 커밋해 두므로 다음 step·다음 실행이 같은 쪽부터 잇는다.
 인증키는 설정(DANA_DATA_GO_KR_KEY)에만. 오류 기록·응답·로그에 주소(키 포함)를 넣지 않는다.
 찾기 요청의 검색어도 로그에 남기지 않는다.
 """
@@ -31,7 +34,7 @@ from .models import DrugEasy, DrugItem, DrugPill, DrugSync
 
 BASE = "https://apis.data.go.kr/1471000"
 ROWS = 100  # 한 쪽 줄 수(공공데이터포털 최대 100)
-EVERY = timedelta(hours=22)  # 한 바퀴 끝나고 다음 바퀴까지
+EVERY = timedelta(hours=20)  # 한 바퀴 끝나고 다음 바퀴까지(01:00에 끝난 날도 다음 날 23:00에 돌도록 20시간)
 KEEP_RATIO = 0.9  # 한 바퀴에 받은 줄이 전체의 90% 이상일 때만 안 보인 줄을 지운다(원천 장애로 다 지우는 일 막기)
 
 Fetch = Callable[[str, int], dict]
@@ -53,6 +56,14 @@ SOURCES = (
 
 class SyncError(Exception):
     """원천 오류. 메시지에 주소·키를 넣지 않는다"""
+
+
+def transient(e: SyncError) -> bool:
+    """잠깐 뒤 다시 하면 될 오류: 연결 끊김 · 시간 초과 · HTTP 5xx · 429. 원천 오류 코드·키 없음·다른 4xx는 아님"""
+    m = str(e)
+    if m in ("URLError", "TimeoutError", "RemoteDisconnected", "ConnectionResetError"):
+        return True
+    return m.startswith("HTTP 5") or m == "HTTP 429"
 
 
 # ── 받기 ──────────────────────────────────────────────
@@ -276,8 +287,12 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
             except SyncError as e:
                 st.last_error, st.last_error_at = str(e), now
                 db.commit()
+                if transient(e):
+                    # 연결 끊김: 받은 데까지 두고 이 원천은 다음 step에 같은 쪽부터. 다른 원천은 계속
+                    out[src.name] = f"retry: {e}"
+                    break
                 out[src.name] = f"error: {e}"
-                return out  # 원천이 아프면 이번 tick은 여기까지(다음 tick에 같은 쪽부터)
+                return out  # 원천 오류 코드: 이번 실행은 여기까지(다음 실행에 같은 쪽부터)
             conv = [c for c in (CONVERT[src.name](r) for r in items) if c]
             st.rows += _upsert(db, src, conv, st.run, now)
             st.total = total
@@ -289,7 +304,7 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
                 break
             st.page += 1
             db.commit()  # 쪽마다 남겨 두어 끊겨도 이어 받는다
-        if pages:
+        if pages and src.name not in out:
             out[src.name] = {"pages": pages, "page": st.page, "total": st.total, "rows": st.rows}
         if time.monotonic() - t0 >= budget:
             break
@@ -297,13 +312,13 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
     return out
 
 
-def _retry(fetch: Fetch, path: str, page: int, tries: int = 3, wait_s: float = 2.0) -> dict:
-    """한 쪽을 받을 때 연결 끊김(표본에서 수백 번에 몇 번) 정도는 잠깐 쉬고 다시. 원천 오류 코드는 다시 하지 않음"""
+def _retry(fetch: Fetch, path: str, page: int, tries: int = 3, wait_s: float = 3.0) -> dict:
+    """한 쪽을 받을 때 연결 끊김(표본 2차 731쪽에 21번)은 3초·6초 쉬고 다시. 원천 오류 코드 등은 다시 하지 않음"""
     for n in range(tries):
         try:
             return fetch(path, page)
         except SyncError as e:
-            if n == tries - 1 or str(e).startswith("원천 오류"):
+            if n == tries - 1 or not transient(e):
                 raise
             time.sleep(wait_s * (n + 1))
     raise SyncError("다시 받기 실패")  # pragma: no cover
@@ -336,6 +351,10 @@ def status(db: Session) -> list[dict]:
 
 
 # ── 찾기(사용자 요청은 DB에서만) ──────────────────────────────
+
+
+# 화면 모양 칩(drugs.ts PILL_SHAPES)에서 '기타'를 뺀 것. 나머지 값은 모두 '기타'로 찾는다
+MAIN_SHAPES = ("원형", "타원형", "장방형", "사각형", "삼각형", "마름모형")
 
 
 def _like(s: str) -> str:
@@ -389,10 +408,14 @@ def identify(
     pk = print_key(mark)
     if pk:
         conds.append(DrugPill.print_key.like(f"%{_like(pk)}%", escape="\\"))
-    if shape:
+    if shape == "기타":  # 칩에 없는 모든 모양(표본 2차: 기타·팔각형·육각형·오각형·반원형)
+        conds.append(sa.or_(DrugPill.shape.is_(None), DrugPill.shape.not_in(MAIN_SHAPES)))
+    elif shape:
         conds.append(DrugPill.shape == shape)
     for c in colors or []:
-        conds.append(sa.or_(DrugPill.color1.like(f"%{_like(c)}%", escape="\\"), DrugPill.color2 == c))
+        # 색1·색2 모두 '노랑, 투명' 같은 섞인 값이 있어 부분 일치
+        pat = f"%{_like(c)}%"
+        conds.append(sa.or_(DrugPill.color1.like(pat, escape="\\"), DrugPill.color2.like(pat, escape="\\")))
     if form:
         conds.append(DrugPill.form_name.like(f"%{_like(form)}%", escape="\\"))
     if line == "none":

@@ -36,6 +36,15 @@ PILLS = [
         "COLOR_CLASS1": "노랑",
         "FORM_CODE_NAME": "경질캡슐제",
     },
+    {
+        "ITEM_SEQ": "105",
+        "ITEM_NAME": "약비이정",
+        "PRINT_FRONT": "B8",
+        "DRUG_SHAPE": "팔각형",
+        "COLOR_CLASS1": "청록",
+        "COLOR_CLASS2": "하양, 파랑",
+        "FORM_CODE_NAME": "나정",
+    },
 ]
 EASY = [
     {
@@ -47,7 +56,7 @@ EASY = [
 ]
 
 
-def fake(pages: dict[str, list[dict]], per: int = 2, fail: set[str] | None = None):  # noqa: ANN201
+def fake(pages: dict[str, list[dict]], per: int = 2, fail: set[str] | None = None, err: str = "HTTP 500"):  # noqa: ANN201
     """원천마다 per줄씩 쪽을 나눠 주는 가짜 받기. 낱알식별은 {response:{...}} 모양으로"""
     calls: list[tuple[str, int]] = []
 
@@ -56,7 +65,7 @@ def fake(pages: dict[str, list[dict]], per: int = 2, fail: set[str] | None = Non
         if fail and any(f in path for f in fail):
             from dana.drugs import SyncError
 
-            raise SyncError("HTTP 500")
+            raise SyncError(err)
         key = "item" if "Prmsn" in path else "pill" if "Grn" in path else "easy"
         rows = pages[key]
         chunk = rows[(page - 1) * per : page * per]
@@ -108,10 +117,42 @@ def test_error_keeps_data_and_resumes_same_page(db):  # noqa: ANN001
 
     now = datetime(2026, 12, 6, tzinfo=UTC)
     drugs.step(db, now, fake({"item": ITEMS, "pill": PILLS, "easy": EASY}), budget_s=30)
-    out = drugs.step(db, now + timedelta(days=1), fake({"item": ITEMS, "pill": [], "easy": []}, fail={"Prmsn"}), 30)
-    assert out["item"] == "error: HTTP 500"
+    bad = fake({"item": ITEMS, "pill": [], "easy": []}, fail={"Prmsn"}, err="원천 오류 22")
+    out = drugs.step(db, now + timedelta(days=1), bad, 30)
+    assert out == {"item": "error: 원천 오류 22"}  # 원천 오류 코드: 그 자리에서 멈춤(뒤 원천도 안 함)
     st = db.get(DrugSync, "item")
-    assert st.page == 1 and st.last_error == "HTTP 500" and db.query(DrugItem).count() == 5
+    assert st.page == 1 and st.last_error == "원천 오류 22" and db.query(DrugItem).count() == 5
+
+
+def test_disconnect_skips_to_next_source(db):  # noqa: ANN001
+    """연결 끊김(표본 2차 731쪽에 21번)은 그 원천만 쉬고 다음 원천은 계속 받는다"""
+    from dana import drugs
+    from dana.models import DrugEasy, DrugPill, DrugSync
+
+    now = datetime(2026, 12, 6, tzinfo=UTC)
+    for err in ("URLError", "HTTP 503"):
+        assert drugs.transient(drugs.SyncError(err))
+    for err in ("원천 오류 30", "HTTP 401", "인증키 없음"):
+        assert not drugs.transient(drugs.SyncError(err))
+    pages = {"item": ITEMS, "pill": PILLS, "easy": EASY}
+    out = drugs.step(db, now, fake(pages, fail={"Prmsn"}, err="URLError"), budget_s=30)
+    assert out["item"] == "retry: URLError" and out["pill"]["rows"] == 3 and out["easy"]["rows"] == 1
+    assert db.query(DrugPill).count() == 3 and db.query(DrugEasy).count() == 1
+    assert db.get(DrugSync, "item").last_error == "URLError"
+    # 다음 step: 끊겼던 원천만 이어 받고, 다 받으면 오류 기록이 비워진다
+    out = drugs.step(db, now, fake(pages), budget_s=30)
+    assert set(out) == {"item"} and out["item"]["rows"] == 5 and db.get(DrugSync, "item").last_error is None
+
+
+def test_cycle_every_20_hours(db):  # noqa: ANN001
+    """01:00에 끝난 날도 다음 날 23:00(22시간 뒤)에는 다시 돈다"""
+    from dana import drugs
+
+    pages = {"item": ITEMS, "pill": PILLS, "easy": EASY}
+    t = datetime(2026, 12, 5, 16, 0, tzinfo=UTC)  # 한국 01:00
+    drugs.step(db, t, fake(pages), budget_s=30)
+    assert drugs.step(db, t + timedelta(hours=19), fake(pages), budget_s=30) == {}
+    assert "item" in drugs.step(db, t + timedelta(hours=22), fake(pages), budget_s=30)
 
 
 def test_no_key_skips(db, monkeypatch):  # noqa: ANN001
@@ -141,6 +182,10 @@ def test_search_identify_info_api(client, db):  # noqa: ANN001
     assert [h["item_seq"] for h in hit] == ["100"] and hit[0]["image_url"].startswith("https://nedrug")
     assert [h["item_seq"] for h in get("/v1/drugs/identify", shape="타원형", form="캡슐").json()["items"]] == ["104"]
     assert get("/v1/drugs/identify").json()["items"] == []
+    # '기타' 칩은 칩에 없는 모든 모양 · 색2도 섞인 값 부분 일치(표본 2차 값)
+    assert [h["item_seq"] for h in get("/v1/drugs/identify", shape="기타").json()["items"]] == ["105"]
+    assert [h["item_seq"] for h in get("/v1/drugs/identify", color=["파랑"]).json()["items"]] == ["105"]
+    assert [h["item_seq"] for h in get("/v1/drugs/identify", color=["청록", "파랑"]).json()["items"]] == ["105"]
     info = get("/v1/drugs/104").json()
     assert (
         info["easy"]["efcy"] == "이 약은 비타민 보충에 사용합니다."
