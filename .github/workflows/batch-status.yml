@@ -1,0 +1,60 @@
+# 주기 작업(Container Apps Job) 실행 기록과 Container Apps 사용량을 읽어 작업 요약·알림 줄에 남긴다(읽기만).
+# - 배치 러너 지시문 v0.1 2.5·실측: 배포 뒤 며칠 동안 일정대로 도는지, 사용량이 무료량 안인지 본다.
+# - 하루 한 번(한국 09:10) + 손 실행. 공개 저장소라 러너 비용 없음. 아무것도 바꾸지 않는다.
+# - 다나 Container Apps 환경에는 로그 저장소가 없어(0원 목표) 실행의 출력 대신 상태·시각만 본다.
+name: batch-status
+
+on:
+  schedule:
+    - cron: '10 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    if: github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: 실행 기록(최근 24시간)
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          { echo "### 주기 작업 실행(UTC, 최근 24시간)"; echo '| 작업 | 성공 | 실패 | 그 밖 | 가장 최근 | 가장 오래 걸린 실행(초) |'; echo '|---|---|---|---|---|---|'; } >> "$GITHUB_STEP_SUMMARY"
+          for j in dana-job-tick dana-job-drugs; do
+            az containerapp job execution list -g "$RG" -n "$j" -o json > ex.json 2>/dev/null || echo '[]' > ex.json
+            line=$(jq -r --arg s "$since" '
+              def t: sub("\\.[0-9]+";"") | sub("(\\+00:00)?$";"Z") | sub("ZZ$";"Z") | fromdateiso8601;
+              [ .[] | select(.properties.startTime >= $s) ] as $e
+              | ($e | map(select(.properties.status=="Succeeded")) | length) as $ok
+              | ($e | map(select(.properties.status=="Failed")) | length) as $bad
+              | ($e | length) as $n
+              | ($e | map(select(.properties.endTime != null) | ((.properties.endTime|t) - (.properties.startTime|t))) | max // 0) as $long
+              | ($e | map(.properties.startTime) | max // "없음") as $last
+              | "\($ok) | \($bad) | \($n-$ok-$bad) | \($last) | \($long)"' ex.json)
+            echo "| $j | $line |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=$j::성공 | 실패 | 그 밖 | 최근 | 최장(초) = $line"
+          done
+      - name: Container Apps 사용량(이번 달, 구독 전체)
+        continue-on-error: true
+        run: |
+          start=$(date -u +%Y-%m-01); end=$(date -u +%Y-%m-%d)
+          if az consumption usage list --start-date "$start" --end-date "$end" -o json > use.json 2>/dev/null; then
+            out=$(jq -r '[ .[] | select((.consumedService // "" | test("Microsoft.App";"i")) or (.instanceName // "" | test("/Microsoft.App/";"i"))) ]
+              | group_by(.meterDetails.meterName // .meterId) | map("\(.[0].meterDetails.meterName // .[0].meterId)=\(map(.usageQuantity|tonumber)|add) (\(map(.pretaxCost|tonumber? // 0)|add) \(.[0].currency // ""))") | join(" · ")' use.json)
+            echo "::notice title=Container Apps 사용량 $start~$end::${out:-기록 없음(하루쯤 늦게 들어옴)}"
+            echo "### Container Apps 사용량 $start~$end" >> "$GITHUB_STEP_SUMMARY"; echo "${out:-기록 없음}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::사용량을 읽지 못함(권한 또는 구독 종류). 포털 Cost Management에서 확인"
+          fi
