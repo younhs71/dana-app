@@ -2,7 +2,7 @@
  * 대화방 시나리오 엔진(B5 2.4 · 데이터모델 D4: 문구·켜짐·순위는 scenario_def 데이터, 조건은 이 코드).
  * 규칙: 약 알림 빼고 사람마다 하루 3개까지(넘치면 다음 날), 조용한 시간 22~07시는 쌓기만(예외 bypass_quiet),
  *       같은 일은 한 번만(scenario_state.last_key), 우선순위 낮은 숫자 먼저.
- * 이 폰에서 계산할 수 있는 것만 여기서: SC01 SC02 SC04 SC05 SC07 SC08 SC09 SC12 SC14 SC15. 보호자 쪽(SC03 SC06 SC10 SC11 SC13)은 서버.
+ * 이 폰에서 계산할 수 있는 것만 여기서: SC01 SC02 SC04 SC05 SC07 SC08 SC09 SC12 SC14 SC15 SC16. 보호자 쪽(SC03 SC06 SC10 SC11 SC13)은 서버.
  */
 
 export interface ScenarioDef {
@@ -35,6 +35,8 @@ export interface Facts {
   visits?: { id: string; at: string }[]
   /** 먹는 중인 묶음의 끝나는 날(알림 켠 약만) — SC15 */
   endings?: { bundleId: string; name: string; endsOn: string }[]
+  /** 지난 14일 필요할 때 약 먹은 날 수와 그중 아픈 곳 기록이 같은 날 있는 날 수 — SC16(MP5) */
+  prnOverlap?: { days: number; withSymptom: number }
   /** 오늘 이미 보낸 시나리오 수(약 알림 제외) */
   sentToday: number
   /** 코드 → 마지막 key */
@@ -112,6 +114,14 @@ export function candidates(f: Facts): Candidate[] {
       })
     }
   }
+  // SC16(MP5) 필요할 때 약 돌아보기: 2주에 한 번까지, 먹은 날 3일 이상 · 그중 아픈 곳 기록이 같은 날 2일 이상
+  const o = f.prnOverlap
+  if (o && o.days >= 3 && o.withSymptom >= 2)
+    out.push({
+      code: 'SC16',
+      key: `SC16:${Math.floor(Date.parse(today) / (14 * DAY))}`,
+      vars: { days: String(o.days), hit: String(o.withSymptom) },
+    })
   // SC09 기록 4주(칭찬·연속 일수 없음, 한 번만)
   if (f.firstRecordDate && daysBetween(f.firstRecordDate, today) >= 28) out.push({ code: 'SC09', key: 'SC09' })
   // SC12 알림 꺼짐·정확한 알람 꺼짐(한 번만, 3일 뒤 C11에 남음)

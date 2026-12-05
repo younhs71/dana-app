@@ -8,6 +8,7 @@ import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
 import { Chips, Screen, Sheet } from '../ui/kit'
+import { SickCard, SickCardEdit } from './SickCard'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
 
@@ -70,6 +71,7 @@ export function SymptomRecord(props: {
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
+  const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
   const words = WORDS[who.scale] ?? WORDS.adult5
 
@@ -96,6 +98,7 @@ export function SymptomRecord(props: {
     })
     app.bump()
     if (important) props.onImportant(id)
+    else if (p!.sick_card || p!.guide) setCard(p!)
     else props.onBack()
   }
 
@@ -151,6 +154,7 @@ export function SymptomRecord(props: {
       <button className="btn text" onClick={props.editList}>
         아픈 곳 목록 고치기
       </button>
+      {card && <SickCard place={card} person={who.person} onClose={props.onBack} />}
     </Screen>
   )
 }
@@ -160,6 +164,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
   const app = useApp()
   const now = useNow()
   const [rec, setRec] = useState<Row | null>(null)
+  const [card, setCard] = useState(false)
   useEffect(() => {
     app.store.select('symptom_record', { id: props.recordId }).then((r) => setRec(r[0] ?? null))
   }, [app.store, props.recordId])
@@ -184,6 +189,12 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
       <p className="sub">시작 {start ? hhmm(start.toISOString()) : ''}</p>
       <p className="sub">끝나면 걸린 시간이 기록에 남아요</p>
       {place?.guide ? <div className="card">{String(place.guide)}</div> : null}
+      {place?.sick_card ? (
+        <button className="btn" onClick={() => setCard(true)}>
+          아플 때 카드
+        </button>
+      ) : null}
+      {card && place && rec && <SickCard place={place} person={String(rec.person_id)} onClose={() => setCard(false)} />}
       <a className="btn" href="tel:119" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
         119
       </a>
@@ -200,6 +211,7 @@ export function PlaceList(props: { onBack: () => void }) {
   const who = useWho()
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order')
   const [name, setName] = useState('')
+  const [edit, setEdit] = useState<Row | null>(null)
   const write = async (row: Partial<Row>) => {
     await app.store.write('symptom_place', row)
     app.bump()
@@ -224,6 +236,9 @@ export function PlaceList(props: { onBack: () => void }) {
               onClick={() => write({ id: p.id, visible: !p.visible })}
             >
               보이기
+            </button>
+            <button className={p.sick_card ? 'chip on' : 'chip'} onClick={() => setEdit(p)}>
+              카드
             </button>
           </div>
         ))}
@@ -255,6 +270,8 @@ export function PlaceList(props: { onBack: () => void }) {
           + 더하기
         </button>
       </div>
+      <p className="sub">'카드'에 병원에서 알려 준 안내를 적어 두면, 그 곳을 기록할 때 아플 때 카드가 보여요</p>
+      {edit && <SickCardEdit place={edit} onClose={() => setEdit(null)} />}
     </Screen>
   )
 }

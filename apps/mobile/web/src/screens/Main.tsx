@@ -9,6 +9,7 @@ import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { PauseBand, PauseSheet } from './Pause'
+import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
 /** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
@@ -216,6 +217,7 @@ const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
   SC01: { 불편해요: 'symptom' },
   SC02: { '더 아파요': 'symptom' },
   SC07: { '지금 적기': 'night' },
+  SC16: { '진료 한 장에 넣기': 'visit' },
   SC08: { 바뀌었어요: 'add' },
   SC09: { '한 장 보기': 'records' },
   SC14: { 볼게요: 'visit' },
@@ -308,6 +310,12 @@ export function ChatRoom(props: {
       : []),
   ]
   const [called, setCalled] = useState('')
+  const [riskPlace, setRiskPlace] = useState<Row | null>(null)
+  async function openRiskCard(recordId: string) {
+    const rec = (await app.store.select('symptom_record', { id: recordId }))[0]
+    const place = rec ? (await app.store.select('symptom_place', { id: rec.place_id }))[0] : undefined
+    if (place) setRiskPlace(place)
+  }
   async function callFamily() {
     try {
       const n = await app.people.callFamily(app.person!)
@@ -408,12 +416,18 @@ export function ChatRoom(props: {
           if (m.kind === 'recorded_line')
             return (
               <div key={m.id} className="line">
-                대신 적어서 닫혔어요
+                {!m.body || m.body === 'recorded_by_guardian' ? '대신 적어서 닫혔어요' : String(m.body)}
               </div>
             )
+          const risk = String(m.subject_key ?? '').startsWith('alert:risk:')
           const body = (
             <>
               <div>{String(m.body)}</div>
+              {risk && (
+                <button className="btn small" onClick={() => openRiskCard(String(m.subject_key).split(':')[2])}>
+                  아플 때 카드
+                </button>
+              )}
               {m.state === 'open' ? (
                 <div className="chips">
                   {(buttons.length ? buttons : ['알았어요']).map((b) => (
@@ -491,6 +505,7 @@ export function ChatRoom(props: {
           {called && <p className="notice">{called}</p>}
         </Sheet>
       )}
+      {riskPlace && app.person && <SickCard place={riskPlace} person={app.person} onClose={() => setRiskPlace(null)} />}
       {pauseOpen && app.person && <PauseSheet person={app.person} onClose={() => setPauseOpen(false)} />}
       {health && app.person && (
         <HealthSheet

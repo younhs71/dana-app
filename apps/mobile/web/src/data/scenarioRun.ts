@@ -52,6 +52,13 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     if (!prev || ends < prev) endMap.set(String(m.bundle_id), ends)
   }
   const endings = [...endMap].map(([bundleId, endsOn]) => ({ bundleId, name: active.get(bundleId)!, endsOn }))
+  // MP5 돌아보기(SC16): 지난 14일 필요할 때 약을 먹은 날과, 그날 아픈 곳 기록이 있었는지(원인 판단 없음)
+  const since = todayIso(new Date(now.getTime() - 13 * 86_400_000))
+  const prnDays = new Set(
+    prn.map((p) => todayIso(new Date(String(p.taken_at)))).filter((d) => d >= since && d <= today),
+  )
+  const symDays = new Set(recs.map((r) => String(r.local_date)))
+  const prnOverlap = { days: prnDays.size, withSymptom: [...prnDays].filter((d) => symDays.has(d)).length }
   const alarm = await store.alarmStatus().catch(() => ({ notifications: true, exactAlarm: true }))
   const facts: Facts = {
     now,
@@ -68,6 +75,7 @@ export async function runScenarios(store: Store, person: string, extra: Partial<
     justAddedBundle: null,
     alarmOk: alarm.notifications && alarm.exactAlarm,
     visits,
+    prnOverlap,
     endings,
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),

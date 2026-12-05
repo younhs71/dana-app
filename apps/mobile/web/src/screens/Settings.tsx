@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
+import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { CONSENT_TEXT_VERSION, FamilyError, NeedNetwork } from '../data/people'
-import { newId } from '../data/store'
+import { newId, todayIso } from '../data/store'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
 import { hhmm } from '../app/time'
@@ -229,8 +230,8 @@ function useCanManage(): boolean {
 }
 
 /**
- * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 기록 모두 지우기(1.5).
- * 내보내기는 뒤에.
+ * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 내 기록 내보내기 ·
+ * 기록 모두 지우기(1.5).
  */
 export function MyInfo(props: { onBack: () => void }) {
   const app = useApp()
@@ -378,6 +379,7 @@ export function MyInfo(props: { onBack: () => void }) {
       {[...latest.values()].some((c) => !c.granted) && (
         <p className="notice">거둔 동의가 있어 새 기록이 서버로 가지 않아요. 다시 동의하면 이어서 보내요</p>
       )}
+      {app.person && <ExportRecords person={app.person} />}
       {canErase && (
         <>
           <p className="section">기록 모두 지우기</p>
@@ -773,6 +775,55 @@ function PersonAlerts(props: { person: string }) {
             </div>
           )
         })}
+      </div>
+    </>
+  )
+}
+
+/** X7 내 기록 내보내기(FR-RPT-005): 이 폰 사본에서 만들어 폰 공유 창으로(앱이 서버로 보내지 않음) */
+function ExportRecords(props: { person: string }) {
+  const app = useApp()
+  const [msg, setMsg] = useState('')
+  async function run(kind: 'csv' | 'json') {
+    setMsg('')
+    const data = await collect(app.store, props.person)
+    const day = todayIso().replace(/-/g, '')
+    const text = kind === 'csv' ? toCsv(data) : toJson(data)
+    const name = `dana_records_${day}.${kind}`
+    const mime = kind === 'csv' ? 'text/csv' : 'application/json'
+    try {
+      const info = Capacitor.isNativePlatform() ? await DanaCore.appInfo() : null
+      if (info?.share) await DanaCore.shareFile({ text, name, mime })
+      else {
+        const url = URL.createObjectURL(new Blob([text], { type: mime }))
+        const a = document.createElement('a')
+        a.href = url
+        a.download = name
+        a.click()
+        URL.revokeObjectURL(url)
+      }
+      setMsg('파일을 만들었어요. 받는 곳은 직접 골라 주세요')
+    } catch {
+      setMsg('이 앱 판에서는 아직 내보낼 수 없어요. 앱을 새로 받으면 돼요')
+    }
+  }
+  return (
+    <>
+      <p className="section">내 기록 내보내기</p>
+      <div className="card">
+        <p className="sub">
+          약·아픈 곳·몸 기록을 파일로 만들어요. 표(CSV)는 엑셀에서, 전체(JSON)는 다른 앱으로 옮길 때 써요
+        </p>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn grow" onClick={() => run('csv')}>
+            표(CSV)
+          </button>
+          <button className="btn grow" onClick={() => run('json')}>
+            전체(JSON)
+          </button>
+        </div>
+        {msg && <p className="notice">{msg}</p>}
+        <p className="sub">파일에는 건강 기록이 들어 있어요. 믿을 수 있는 곳에만 보내 주세요</p>
       </div>
     </>
   )
