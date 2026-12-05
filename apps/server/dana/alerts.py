@@ -188,6 +188,7 @@ def tick(db: Session, now: datetime | None = None) -> dict:
     with bypass(db):
         dev = system_device(db)
         backfill(db, dev)
+        backfill_guardian_names(db, dev)
         notify = no_record(db, now, dev)
         from . import guardian  # guardian이 alerts를 쓴다(순환 피하기)
 
@@ -197,6 +198,26 @@ def tick(db: Session, now: datetime | None = None) -> dict:
         pushed = ping(db, notify | summary)
     db.commit()
     return {"no_record": len(notify), "sc03": sc03, "summary": len(summary), "sc13": sc13, "pushed": pushed}
+
+
+def backfill_guardian_names(db: Session, system_device: str) -> int:
+    """F4: 부르는 말 칸이 생기기 전에 이은 챙김 관계에 보호자 부르는 말을 채운다(아이 폰 '엄마에게 알렸어요')"""
+    cl = TABLES["care_link"]
+    todo = db.execute(sa.select(cl).where(cl.c.deleted_at.is_(None), cl.c.guardian_name.is_(None))).all()
+    for r in todo:
+        name = _name(db, str(r.guardian_id))
+        if name:
+            rows.update(
+                db,
+                "care_link",
+                str(r.id),
+                {"guardian_name": name},
+                version=r.version,
+                actor_person=str(r.guardian_id),
+                actor_device=system_device,
+                person_id=str(r.person_id),
+            )
+    return len(todo)
 
 
 def system_device(db: Session) -> str:

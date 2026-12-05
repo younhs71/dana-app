@@ -168,3 +168,21 @@ def test_weekend_life_time(family):  # noqa: ANN001
         fri = plan.plan(s, kid, date(2026, 12, 4), ZoneInfo("Asia/Seoul"))
     assert sat and sat[0].at.hour == 10
     assert fri and fri[0].at.hour != 10
+
+
+def test_guardian_name_backfill(family):  # noqa: ANN001
+    """F4: 이름 칸이 비어 있던 챙김 관계는 tick이 채운다"""
+    import sqlalchemy as sa
+
+    from dana import alerts
+    from dana.access import bypass
+    from dana.schema import TABLES
+
+    cl = TABLES["care_link"]
+    with _db() as s, bypass(s):
+        s.execute(sa.update(cl).values(guardian_name=None))
+        s.commit()
+        alerts.backfill_guardian_names(s, alerts.system_device(s))
+        s.commit()
+        left = s.execute(sa.select(sa.func.count()).select_from(cl).where(cl.c.guardian_name.is_(None))).scalar()
+    assert left == 0

@@ -34,6 +34,8 @@ export interface Facts {
   /** 진료 일정(현지 날짜·시각 'YYYY-MM-DDTHH:MM') — SC08 다녀온 다음 날, SC14 일주일 전 */
   /** remind: week(일주일 전부터 한 번) · day(전날) · morning(당일 아침). 없으면 week만(X8) */
   visits?: { id: string; at: string; remind?: string[] }[]
+  /** X5 몸 상태 묻기(SC01·SC02). false면 묻지 않음 */
+  bodyAsk?: boolean
   /** 먹는 중인 묶음의 끝나는 날(알림 켠 약만) — SC15 */
   endings?: { bundleId: string; name: string; endsOn: string }[]
   /** 지난 14일 필요할 때 약 먹은 날 수와 그중 아픈 곳 기록이 같은 날 있는 날 수 — SC16(MP5) */
@@ -72,10 +74,10 @@ export function candidates(f: Facts): Candidate[] {
     return n >= 0 && n <= 2
   })
   const hourAgo = f.takenToday.some((t) => f.now.getTime() - Date.parse(t) >= 3600_000)
-  if (fresh && hourAgo) out.push({ code: 'SC01', key: `SC01:${today}` })
+  if (f.bodyAsk !== false && fresh && hourAgo) out.push({ code: 'SC01', key: `SC01:${today}` })
   // SC02 필요할 때 약 먹고 1시간 뒤 한 번
   for (const p of f.prnDoses) {
-    if (!p.answered && f.now.getTime() - Date.parse(p.taken_at) >= 3600_000) {
+    if (f.bodyAsk !== false && !p.answered && f.now.getTime() - Date.parse(p.taken_at) >= 3600_000) {
       out.push({ code: 'SC02', key: `SC02:${p.id}`, subject: `prn:${p.id}` })
     }
   }

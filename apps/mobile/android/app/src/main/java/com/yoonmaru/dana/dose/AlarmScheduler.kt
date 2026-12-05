@@ -23,6 +23,8 @@ object AlarmScheduler {
     const val RECHECK = "recheck"
     const val EXTRA_RECORD = "record"
     const val EXTRA_K = "k"
+    const val PRE = "pre"
+    const val AGAIN = "again"
 
     @Synchronized
     fun reschedule(context: Context) {
@@ -36,27 +38,65 @@ object AlarmScheduler {
         val today = LocalDate.now(repo.zone(me))
         scheduleNight(context, d, am, repo.zone(me))
         if (repo.via(me) == "child_phone") scheduleRechecks(context, d, am, repo, me, now)
+        val prefs = repo.alarmPrefs()
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
                 if (st != null && st.first in FINAL) continue
-                val at = st?.second ?: o.plannedAtMillis
-                if (at < now - LATE_WINDOW) continue
-                val code = (o.id.hashCode() and 0x7fffffff)
-                set(context, am, maxOf(at, now + 1_000), o.id, code, o.quiet)
-                d.db.insert(
-                    "alarm_slot",
-                    SQLiteDatabase.CONFLICT_REPLACE,
-                    ContentValues().apply {
-                        put("occurrence_id", o.id)
-                        put("person_id", me)
-                        put("fire_at", at)
-                        put("kind", "dose")
-                        put("quiet", if (o.quiet) 1 else 0)
-                        put("os_request_code", code)
-                    }
-                )
+                val planned = st?.second ?: o.plannedAtMillis
+                // X5: 정각을 끄면 10분 전이 본 알람(미룬 회차는 미룬 시각 그대로)
+                val at = if (!prefs.onTime && st?.second == null) planned - PRE_MS else planned
+                if (at >= now - LATE_WINDOW) {
+                    val code = (o.id.hashCode() and 0x7fffffff)
+                    set(context, am, maxOf(at, now + 1_000), o.id, code, o.quiet)
+                    slot(d, o.id, me, at, "dose", o.quiet, code)
+                }
+                // X5 10분 전 미리 알림(정각도 켰을 때만 따로, 조용히)
+                if (prefs.pre && prefs.onTime && st?.second == null && planned - PRE_MS > now) {
+                    val key = "pre:${o.id}"
+                    val code = (key.hashCode() and 0x7fffffff)
+                    extra(context, am, planned - PRE_MS, PRE, o.id, code)
+                    slot(d, key, me, planned - PRE_MS, "pre", true, code)
+                }
+                // X5 답이 없으면 30분 뒤 한 번 더(울릴 때 이미 답했으면 조용히)
+                if (prefs.again && planned + AGAIN_MS > now) {
+                    val key = "again:${o.id}"
+                    val code = (key.hashCode() and 0x7fffffff)
+                    extra(context, am, planned + AGAIN_MS, AGAIN, o.id, code)
+                    slot(d, key, me, planned + AGAIN_MS, "again", o.quiet, code)
+                }
             }
+        }
+    }
+
+    private fun slot(d: DanaDb, key: String, me: String, at: Long, kind: String, quiet: Boolean, code: Int) {
+        d.db.insert(
+            "alarm_slot",
+            SQLiteDatabase.CONFLICT_REPLACE,
+            ContentValues().apply {
+                put("occurrence_id", key)
+                put("person_id", me)
+                put("fire_at", at)
+                put("kind", kind)
+                put("quiet", if (quiet) 1 else 0)
+                put("os_request_code", code)
+            }
+        )
+    }
+
+    private fun extra(context: Context, am: AlarmManager, at: Long, kind: String, occurrenceId: String, code: Int) {
+        val pi = PendingIntent.getBroadcast(
+            context,
+            code,
+            Intent(context, AlarmReceiver::class.java)
+                .putExtra(EXTRA_KIND, kind)
+                .putExtra(EXTRA_OCCURRENCE, occurrenceId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
 
@@ -154,6 +194,8 @@ object AlarmScheduler {
 
     private val FINAL = setOf("taken", "not_taken", "no_record")
     private const val NIGHT_CODE = 7_002
+    private const val PRE_MS = 10 * 60 * 1000L
+    private const val AGAIN_MS = 30 * 60 * 1000L
 
     /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
     private const val LATE_WINDOW = 30 * 60 * 1000L

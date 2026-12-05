@@ -85,6 +85,7 @@ export async function runScenarios(
     visits,
     prnOverlap,
     endings,
+    bodyAsk: bodyAskOf((await store.select('device_setting', {}))[0]?.body_ask),
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,
@@ -151,4 +152,9 @@ export function remindOf(v: unknown): string[] | undefined {
     }
   }
   return undefined
+}
+
+/** device_setting.body_ask(폰 DB 0/1, 없으면 켜짐) */
+export function bodyAskOf(v: unknown): boolean {
+  return v === undefined || v === null ? true : v !== false && v !== 0
 }
