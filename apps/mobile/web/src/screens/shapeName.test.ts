@@ -7,6 +7,7 @@ describe('모양으로 찾기(MD1b)', () => {
     expect(shapeName('하양', '원형', '')).toBe('하얀 둥근 약')
     expect(shapeName('노랑', '장방형', ' AB ')).toBe('노란 길쭉한 약(AB)')
     expect(shapeName('분홍', '캡슐', '')).toBe('분홍 캡슐')
+    expect(shapeName('검정', '기타', '')).toBe('검은 그 밖 약')
   })
   it('찾기 주소: 아는 것만, 색은 여럿', () => {
     expect(pillQueryString({ mark: ' A12 ', colors: ['하양', '노랑'], line: '-' })).toBe(

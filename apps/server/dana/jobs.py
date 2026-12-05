@@ -4,6 +4,7 @@
   같은 함수를 부른다(routers/jobs.py). 그래서 HTTP로 부를 때와 하는 일이 늘 같다.
 - tick: 보호자 알림·30일 파기(라우터에 있는 만큼). 한 번 부르고 끝.
 - drugs: 약 목록 이어 받기를 끝날 때까지(할 일이 없거나, 원천 오류이거나, 시간 한도) 되풀이.
+  연결 끊김(step 값이 'retry: …')은 조금 쉬고 다시 — 한 실행에 30번까지(표본 2차: 731쪽에 21번).
 - 출력은 라우터 응답과 같은 요약(JSON 한 줄)뿐. 키·주소·약 이름·개인 정보는 찍지 않는다.
 - 종료 코드: 0 정상(건너뜀 포함), 1 실패 → Container Apps가 실행 실패로 기록(재시도 설정대로).
 """
@@ -18,6 +19,9 @@ from .db import session_factory
 
 # drugs 한 실행에서 되풀이할 최대 시간(초). 작업의 replicaTimeout보다 짧게(Bicep이 넣는다)
 DRUGS_LIMIT_S = float(os.environ.get("DANA_JOB_DRUGS_LIMIT_S", "3000"))
+# 연결 끊김으로 다시 도는 횟수 한도와 쉬는 시간(초, 횟수만큼 늘고 30초까지)
+DRUGS_MAX_RETRY = 30
+DRUGS_RETRY_WAIT_S = 5.0
 
 
 def _call(fn: Callable) -> dict:
@@ -43,20 +47,31 @@ def _drugs_done(step: object) -> bool:
     return any(isinstance(v, str) and v.startswith("error") for v in step.values())
 
 
-def run_drugs(limit_s: float = DRUGS_LIMIT_S) -> dict:
+def _drugs_retry(step: object) -> bool:
+    """연결 끊김으로 쉰 원천이 있으면 True"""
+    return isinstance(step, dict) and any(isinstance(v, str) and v.startswith("retry") for v in step.values())
+
+
+def run_drugs(limit_s: float = DRUGS_LIMIT_S, wait_s: float = DRUGS_RETRY_WAIT_S) -> dict:
     from .routers import jobs as r
 
     batch = getattr(r, "drug_batch", None)
     if batch is None:  # 약 목록 기능이 아직 없는 이미지
         return {"skipped": "no_drugs"}
     t0 = time.monotonic()
-    rounds, out = 0, {}
+    rounds, retries, out = 0, 0, {}
     while True:
         out = _call(batch)
         rounds += 1
-        if _drugs_done(out.get("step")) or time.monotonic() - t0 >= limit_s:
+        step = out.get("step")
+        if _drugs_done(step) or time.monotonic() - t0 >= limit_s:
             break
-    return {"rounds": rounds, **out}
+        if _drugs_retry(step):
+            retries += 1
+            if retries >= DRUGS_MAX_RETRY:
+                break
+            time.sleep(min(30.0, wait_s * retries))
+    return {"rounds": rounds, "retries": retries, **out}
 
 
 JOBS: dict[str, Callable[[], dict]] = {"tick": run_tick, "drugs": run_drugs}

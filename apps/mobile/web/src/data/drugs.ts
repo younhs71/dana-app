@@ -29,7 +29,10 @@ export interface PillQuery {
   line?: '' | '-' | '+' | 'none'
 }
 
-/** 낱알식별 자료의 값 그대로(식약처 DRUG_SHAPE · COLOR_CLASS). 화면 말은 오른쪽 */
+/**
+ * 낱알식별 자료의 값 그대로(식약처 DRUG_SHAPE · COLOR_CLASS). 화면 말은 오른쪽.
+ * '기타'는 서버가 칩에 없는 모든 모양(팔각형·육각형·오각형·반원형 등)으로 찾는다(표본 2차, 12/5).
+ */
 export const PILL_SHAPES: [string, string][] = [
   ['원형', '둥근'],
   ['타원형', '타원'],
@@ -51,6 +54,10 @@ export const PILL_COLORS: [string, string][] = [
   ['파랑', '파란'],
   ['보라', '보라'],
   ['회색', '회색'],
+  ['청록', '청록'],
+  ['남색', '남색'],
+  ['자주', '자주'],
+  ['검정', '검은'],
   ['투명', '투명'],
 ]
 
