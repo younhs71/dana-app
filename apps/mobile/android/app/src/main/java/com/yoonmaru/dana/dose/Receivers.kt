@@ -27,7 +27,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (st == null || st == "postponed") {
                     val slot = DoseActions.find(repo, me, occ)?.slot
                     val child = repo.via(me) == "child_phone"
-                    DoseNotifier.show(context, occ, slot, quiet, child, child && !quiet && repo.childLockAlarm(me))
+                    // 잠금 화면 위로 띄우기: 아이 폰은 보호자가 켠 잠금 화면 알람(K2L), 어른은 X5 전체화면 알람(N2)
+                    val full = !quiet && if (child) repo.childLockAlarm(me) else repo.fullscreenAlarm()
+                    DoseNotifier.show(context, occ, slot, quiet, child, full)
                 }
             } finally {
                 done.finish()

@@ -158,6 +158,8 @@ export function ChatList(props: {
   )
 }
 
+const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
+
 type Pending = { at: number; dose?: Dose; msg?: Row }
 
 const FAMILY = 'family'
@@ -187,7 +189,7 @@ function rank(p: RoomPrefs, id: string, base: string[]): number {
   return i >= 0 ? i : p.order.length + base.indexOf(id)
 }
 
-export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn'
+export type ScenarioGo = 'symptom' | 'night' | 'records' | 'alarm' | 'visit' | 'add' | 'prn' | 'invite'
 
 /** 시나리오 물음의 버튼 → 다음 화면(없으면 닫기만). B5 SC01~SC13 */
 const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
@@ -198,6 +200,8 @@ const SCENARIO_NEXT: Record<string, Record<string, ScenarioGo>> = {
   SC09: { '한 장 보기': 'records' },
   SC14: { 볼게요: 'visit' },
   SC15: { '새 약 넣기': 'add' },
+  SC06: { '지난 기록': 'records' },
+  SC13: { '다시 보내기': 'invite', '코드 보기': 'invite' },
 }
 
 /** C1/C2 대화방: 오늘 약 물음 카드 → 답하면 기록 줄. 여남이가 먼저 거는 말(시나리오). 약이 없으면 C11 안내 */
@@ -244,9 +248,24 @@ export function ChatRoom(props: {
       .filter((d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() <= now)
       .map((d) => ({ at: localToDate(d.movedAt ?? d.plannedAt).getTime(), dose: d })),
     ...msgs
-      .filter((m) => m.state === 'open' && m.scenario_code !== 'SC12')
+      .filter(
+        (m) =>
+          m.state === 'open' && m.scenario_code !== 'SC12' && !(self && GUARDIAN_CARDS.has(String(m.scenario_code))),
+      )
       .map((m) => ({ at: Date.parse(String(m.created_at ?? '')) || 0, msg: m })),
   ].sort((a, b) => b.at - a.at)
+  const self = app.person === app.me
+  const family = useRows('care_link', where).filter((l) => l.guardian_id !== app.person)
+  const [plus, setPlus] = useState(false)
+  const [called, setCalled] = useState('')
+  async function callFamily() {
+    try {
+      const n = await app.people.callFamily(app.person!)
+      setCalled(n ? '가족 폰에 알렸어요' : '같이 보는 가족이 없어요')
+    } catch {
+      setCalled('부르지 못했어요. 바로 전화해 주세요')
+    }
+  }
   const [catchUp, setCatchUp] = useState(false)
   const [memo, setMemo] = useState<string | null>(null)
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
@@ -289,6 +308,8 @@ export function ChatRoom(props: {
       )}
       {msgs
         .filter((m) => String(m.created_at ?? '').slice(0, 10) === todayIso() || m.state === 'open')
+        // 보호자에게 가는 카드(SC03 이틀째 기록 없음 · SC06 하루 요약)는 본인 방에 보이지 않는다
+        .filter((m) => !(self && GUARDIAN_CARDS.has(String(m.scenario_code))))
         .map((m) => {
           const def = scenarioDefs.find((d) => d.code === m.scenario_code)
           const raw = def?.buttons
@@ -366,10 +387,32 @@ export function ChatRoom(props: {
         <button className="btn" onClick={() => props.go('night')}>
           오늘 정리
         </button>
-        <button className="btn" aria-label="메모 쓰기" onClick={() => setMemo('')}>
+        <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
           ＋
         </button>
       </div>
+      {plus && (
+        <Sheet title="더 하기" onClose={() => setPlus(false)}>
+          <button
+            className="btn answer"
+            onClick={() => {
+              setPlus(false)
+              setMemo('')
+            }}
+          >
+            메모 쓰기
+          </button>
+          {self && family.length > 0 && (
+            <>
+              <button className="btn" onClick={callFamily}>
+                가족 부르기
+              </button>
+              <p className="sub">가족 폰에 '찾아요' 알림이 가요. 아픈 곳 이름은 넣지 않아요</p>
+            </>
+          )}
+          {called && <p className="notice">{called}</p>}
+        </Sheet>
+      )}
       {memo !== null && (
         <Sheet title="메모 쓰기" onClose={() => setMemo(null)}>
           <textarea

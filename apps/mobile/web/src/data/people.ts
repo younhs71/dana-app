@@ -20,6 +20,8 @@ export interface People {
   setPermission(personId: string, guardianId: string, permission: 'manage' | 'view'): Promise<void>
   /** X3 가족 빼기 · 그만 보기(guardianId가 나) */
   removeGuardian(personId: string, guardianId: string): Promise<void>
+  /** S11 보호자 부르기: 같이 보는 가족 폰에 '찾아요'. 보낸 가족 수 */
+  callFamily(personId: string): Promise<number>
   /** X7 기록 모두 지우기. 바로 아무도 못 보고, 돌려준 시각(30일 뒤)에 서버가 실제로 지운다 */
   erase(personId: string): Promise<string>
 }
@@ -70,6 +72,16 @@ export function serverPeople(call: Call, store: Store): People {
     },
     async removeGuardian(personId, guardianId) {
       await family(call, store, 'DELETE', `/v1/people/${personId}/guardians/${guardianId}`)
+    },
+    async callFamily(personId) {
+      const r = await call<{ family?: number }>({
+        method: 'POST',
+        path: `/v1/people/${personId}/call`,
+        body: {},
+      }).catch(() => null)
+      if (!r) throw new NeedNetwork('서버에 닿지 않음')
+      if (r.status !== 200) throw new FamilyError('부르지 못했어요. 바로 전화해 주세요')
+      return r.data?.family ?? 0
     },
     async erase(personId) {
       const r = await family<{ erase_after: string }>(call, store, 'POST', `/v1/people/${personId}/erase`, {
@@ -190,6 +202,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
       const link = (await store.select('care_link', { person_id: personId, guardian_id: guardianId }))[0]
       if (link) await store.write('care_link', { id: link.id }, { delete: true })
     },
+    callFamily: () => Promise.reject(new NeedNetwork('서버 없음')),
     async erase(personId) {
       for (const link of await store.select('care_link', { person_id: personId }))
         await store.write('care_link', { id: link.id }, { delete: true })

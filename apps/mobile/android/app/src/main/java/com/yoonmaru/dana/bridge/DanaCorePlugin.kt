@@ -59,6 +59,8 @@ class DanaCorePlugin : Plugin() {
                 .put("tts", true)
                 // 사람이 지워지면 동기화가 폰 사본을 비운다(1.5 기록 모두 지우기·가족 빼기)
                 .put("wipe", true)
+                // 어른 전체화면 알람(N2): X5에서 켜면 약 시간에 잠금 화면 위로
+                .put("fullscreen", true)
         )
     }
 

@@ -50,6 +50,14 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
     return () => document.removeEventListener('visibilitychange', on)
   }, [app.store])
   const fresh = st?.battery !== undefined
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    if (Capacitor.isNativePlatform())
+      DanaCore.appInfo()
+        .then((i) => setFull(Boolean(i.fullscreen)))
+        .catch(() => undefined)
+  }, [])
+  const fullOn = Boolean(ds?.fullscreen_alarm)
   const nightOn = ds ? ds.night_close_on !== false : true
   const nightAt = String(ds?.night_close_at ?? '22:00').slice(0, 5)
   const setNight = async (row: Record<string, unknown>) => {
@@ -87,6 +95,25 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
           <p className="sub pad">읽는 중…</p>
         )}
       </div>
+      {full && (
+        <>
+          <p className="section">약 시간 알람</p>
+          <div className="group">
+            <button
+              className="choice with-icon"
+              role="switch"
+              aria-checked={fullOn}
+              onClick={() => setNight({ fullscreen_alarm: !fullOn })}
+            >
+              <span className="grow">
+                전체화면 알람
+                <small>폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요</small>
+              </span>
+              <span className={fullOn ? 'switch on' : 'switch'} aria-hidden />
+            </button>
+          </div>
+        </>
+      )}
       {fresh && (
         <>
           <p className="section">밤 정리</p>
