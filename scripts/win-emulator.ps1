@@ -91,7 +91,10 @@ if ($Run) {
   Say '에뮬레이터 2대 켜기(창이 떠요)'
   $have = & $Emu -list-avds
   foreach ($p in $Phones) { if ($have -notcontains $p.Name) { throw "가상 폰 $($p.Name)이 없어요. 먼저 -Install 을 실행해 주세요." } }
+  $ErrorActionPreference = 'Continue'   # 켜지는 동안 adb가 잠깐 오류를 내도 기다린다
+  $running = (& $Adb devices 2>&1) -join "`n"
   foreach ($p in $Phones) {
+    if ($running -match "emulator-$($p.Port)") { Write-Host "  $($p.Who): 이미 켜져 있음"; continue }
     $log = Join-Path $env:TEMP "dana-emu-$($p.Name).log"
     $proc = Start-Process -FilePath $Emu -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
       -ArgumentList @('-avd', $p.Name, '-port', $p.Port, '-gpu', 'host', '-no-snapshot-save', '-no-boot-anim', '-no-metrics', '-timezone', 'Asia/Seoul', '-memory', '2048')
@@ -100,9 +103,15 @@ if ($Run) {
   }
   foreach ($p in $Phones) {
     $s = "emulator-$($p.Port)"
-    & $Adb -s $s wait-for-device
-    for ($i = 0; $i -lt 120; $i++) { if ((& $Adb -s $s shell getprop sys.boot_completed 2>$null) -match '1') { break }; Start-Sleep 3 }
+    $ok = $false
+    for ($i = 0; $i -lt 120; $i++) {
+      try { if ((& $Adb -s $s shell getprop sys.boot_completed 2>&1) -match '^1') { $ok = $true; break } } catch { }
+      Start-Sleep 3
+    }
+    if (-not $ok) { throw "$($p.Who)가 6분 안에 다 켜지지 않았어요" }
+    Write-Host "  $($p.Who): 켜짐"
   }
+  $ErrorActionPreference = 'Stop'
   Say '시험 앱 설치'
   $wslRoot = "\\wsl.localhost\$Distro"
   $wslHome = (wsl -d $Distro -- bash -lc 'echo $HOME').Trim()
