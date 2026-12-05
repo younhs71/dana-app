@@ -33,6 +33,12 @@ def drug_batch(db: Session = Depends(get_db)) -> dict:
     return {"step": out, "status": drugs.status(db)}
 
 
+@router.get("/internal/jobs/drugs/status", dependencies=[Depends(require_internal)])
+def drug_status(db: Session = Depends(get_db)) -> dict:
+    """약 목록 배치 상태만 읽기(원천을 부르지 않음). batch-status 작업이 아침에 본다"""
+    return {"status": drugs.status(db)}
+
+
 class PushIn(BaseModel):
     token: str = Field(min_length=10, max_length=4096)
 

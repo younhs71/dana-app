@@ -46,6 +46,22 @@ jobs:
             echo "| $j | $line |" >> "$GITHUB_STEP_SUMMARY"
             echo "::notice title=$j::성공 | 실패 | 그 밖 | 최근 | 최장(초) = $line"
           done
+      - name: 약 목록 배치 상태(drug_sync, 읽기만)
+        continue-on-error: true
+        env:
+          URL: ${{ vars.DANA_SERVER_URL }}
+          SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
+        run: |
+          URL=${URL:-https://dana-api.yoonmaru.com}
+          # 원천을 부르지 않는 상태 주소. 응답에 키·주소 없음(dana/drugs.py status)
+          if ! curl -fsS -m 90 --retry 2 "$URL/internal/jobs/drugs/status" -H "X-Dana-Internal: $SECRET" -o st.json; then
+            echo "::warning::약 목록 상태를 읽지 못함"; exit 0
+          fi
+          { echo "### 약 목록 배치(drug_sync)"; echo '| 원천 | DB 줄 | 전체 건수 | 비율 | 바퀴 | 다음 쪽 | 시작(UTC) | 끝(UTC) | 마지막 오류 |'; echo '|---|---|---|---|---|---|---|---|---|'; } >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.status[] | (if (.total // 0) > 0 then ((.rows * 1000 / .total | floor) / 10 | tostring) + "%" else "-" end) as $r
+            | "| \(.source) | \(.rows) | \(.total // "-") | \($r) | \(.run // "-") | \(.page // "-") | \(.started_at // "-") | \(.finished_at // "-") | \(.last_error // "") \(.last_error_at // "") |"' st.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.status[] | (if (.total // 0) > 0 then ((.rows * 1000 / .total | floor) / 10 | tostring) + "%" else "-" end) as $r
+            | "::notice title=drugs \(.source)::줄 \(.rows)/\(.total // "-") (\($r)) · 바퀴 \(.run // "-") · 다음 쪽 \(.page // "-") · 끝 \(.finished_at // "-") · 오류 \(.last_error // "없음")"' st.json
       - name: Container Apps 사용량(이번 달, 구독 전체)
         continue-on-error: true
         run: |
