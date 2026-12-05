@@ -22,6 +22,9 @@ object DosePlanner {
         val endsOn: LocalDate?
     )
 
+    /** 알림 쉬기(M10): bundleId가 null이면 모든 약. starts~ends(그날 포함)에는 회차를 만들지 않는다 */
+    data class Pause(val bundleId: String?, val startsOn: LocalDate, val endsOn: LocalDate)
+
     /** weekdays: 월=1 … 일=64 비트 */
     data class Busy(val weekdays: Int, val start: LocalTime, val end: LocalTime)
 
@@ -48,9 +51,11 @@ object DosePlanner {
         zone: ZoneId,
         schedules: List<Schedule>,
         lifeTime: Map<String, LocalTime>,
-        busy: List<Busy>
+        busy: List<Busy>,
+        pauses: List<Pause> = emptyList()
     ): List<Occurrence> = schedules
         .filter { !date.isBefore(it.startsOn) && (it.endsOn == null || !date.isAfter(it.endsOn)) }
+        .filter { s -> pauses.none { paused(it, s.bundleId, date) } }
         .mapNotNull { s ->
             val at = s.fixedTime ?: s.slot?.let { lifeTime[it] ?: DEFAULT_LIFE_TIME[it] } ?: return@mapNotNull null
             val forced = busy.any { inBusy(it, date.dayOfWeek, at) }
@@ -66,6 +71,9 @@ object DosePlanner {
             )
         }
         .sortedBy { it.plannedAtMillis }
+
+    fun paused(p: Pause, bundleId: String, date: LocalDate): Boolean =
+        (p.bundleId == null || p.bundleId == bundleId) && !date.isBefore(p.startsOn) && !date.isAfter(p.endsOn)
 
     fun inBusy(b: Busy, day: DayOfWeek, at: LocalTime): Boolean {
         val bit = 1 shl (day.value - 1)

@@ -1245,3 +1245,15 @@ textarea.field {
 .week-dots i.none {
   border-color: var(--line);
 }
+
+/* C5 ＋ 기능 판: 두 칸 격자 */
+.plus-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tabs-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}

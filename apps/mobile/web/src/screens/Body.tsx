@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MoodPic } from '../ui/yeonami'
 import { nameOf, useApp, useRows } from '../app/context'
+import { healthOfDay } from '../data/health'
 import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
@@ -384,6 +385,7 @@ export function DayRecords(props: { onBack: () => void }) {
   const memos = useRows('chat_message', { person_id: who.person, kind: 'memo' }, 'created_at desc', 200).filter(
     (m) => todayIso(new Date(String(m.created_at ?? ''))) === date,
   )
+  const health = healthOfDay(useRows('health_log', { person_id: who.person, local_date: date }), date)
   const [view, setView] = useState<'day' | 'trend' | 'cal'>('day')
   // 고른 날이 가운데 오게(오늘보다 뒤로는 안 감)
   const end = [addDays(date, 3), todayIso()].sort()[0]
@@ -480,6 +482,12 @@ export function DayRecords(props: { onBack: () => void }) {
             ))}
           </div>
           {doses.length > 0 && <p className="sub">약 줄을 누르면 기록을 고치거나 더해요</p>}
+          {health.length > 0 && (
+            <>
+              <p className="section">몸 · 물 · 잠</p>
+              <div className="card">{health.join(' · ')}</div>
+            </>
+          )}
           {memos.length > 0 && (
             <>
               <p className="section">메모</p>

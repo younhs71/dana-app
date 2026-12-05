@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { nameOf, RECENT, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate, monthDay } from '../app/time'
 import { SLOT_LABEL, type Slot } from '../data/planner'
+import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
 import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
+import { PauseBand, PauseSheet } from './Pause'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
 
 /** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
@@ -255,6 +257,7 @@ export function ChatRoom(props: {
     // SC15 그만 먹어요 → 그 묶음 고치기(그만 먹기는 거기서 한 번 더 확인)
     if (m.scenario_code === 'SC15' && button === '그만 먹어요' && String(m.subject_key).startsWith('bundle:'))
       return props.openBundle?.(String(m.subject_key).slice(7))
+    if (m.scenario_code === 'SC07' && button === '당분간 알림 쉬기') return setPauseOpen(true)
     const to = SCENARIO_NEXT[String(m.scenario_code)]?.[button]
     if (to) props.go(to)
   }
@@ -280,6 +283,8 @@ export function ChatRoom(props: {
   const self = app.person === app.me
   const family = useRows('care_link', where).filter((l) => l.guardian_id !== app.person)
   const [plus, setPlus] = useState(false)
+  const [health, setHealth] = useState<HealthKind | null>(null)
+  const [pauseOpen, setPauseOpen] = useState(false)
   // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
   const [alarmOff, setAlarmOff] = useState(false)
   useEffect(() => {
@@ -452,15 +457,29 @@ export function ChatRoom(props: {
       </div>
       {plus && (
         <Sheet title="더 하기" onClose={() => setPlus(false)}>
-          <button
-            className="btn answer"
-            onClick={() => {
-              setPlus(false)
-              setMemo('')
-            }}
-          >
-            메모 쓰기
-          </button>
+          <div className="plus-grid">
+            {(
+              [
+                ['메모 쓰기', () => setMemo('')],
+                ['약 추가 · 약봉투 찍기', () => props.addMed()],
+                ['몸 상태', () => setHealth('body')],
+                ['물 · 잠 기록', () => setHealth('water')],
+                ['진료 한 장', () => props.go('visit')],
+                ['달력', () => props.go('records')],
+              ] as [string, () => void][]
+            ).map(([label, run]) => (
+              <button
+                key={label}
+                className="btn answer"
+                onClick={() => {
+                  setPlus(false)
+                  run()
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           {self && family.length > 0 && (
             <>
               <button className="btn" onClick={callFamily}>
@@ -471,6 +490,29 @@ export function ChatRoom(props: {
           )}
           {called && <p className="notice">{called}</p>}
         </Sheet>
+      )}
+      {pauseOpen && app.person && <PauseSheet person={app.person} onClose={() => setPauseOpen(false)} />}
+      {health && app.person && (
+        <HealthSheet
+          kind={health}
+          person={app.person}
+          onKind={setHealth}
+          onDone={async (line) => {
+            setHealth(null)
+            if (line && room)
+              await app.store.write('chat_message', {
+                id: newId(),
+                person_id: app.person,
+                room_id: room.id,
+                sender_kind: 'system',
+                kind: 'recorded_line',
+                body: line,
+                quiet: true,
+                created_at: new Date().toISOString(),
+              })
+            app.bump()
+          }}
+        />
       )}
       {memo !== null && (
         <Sheet title="메모 쓰기" onClose={() => setMemo(null)}>
@@ -512,6 +554,86 @@ export function ChatRoom(props: {
         </Sheet>
       )}
     </Screen>
+  )
+}
+
+/** S4 몸 상태 하루 한 번 · C5 물·잠 기록. 기본 선택 없음, 다시 적으면 그날 줄을 고침(물은 더함) */
+function HealthSheet(props: {
+  kind: HealthKind
+  person: string
+  onKind: (k: HealthKind) => void
+  onDone: (line: string | null) => void
+}) {
+  const app = useApp()
+  const [sleep, setSleep] = useState<number | null>(null)
+  async function save(kind: HealthKind, value: string) {
+    await logHealth(app.store, { person: props.person, me: app.me ?? props.person, kind, value })
+    const row = (await app.store.select('health_log', { person_id: props.person, local_date: todayIso(), kind }))[0]
+    props.onDone(healthLine(kind, String(row?.value ?? value)))
+  }
+  if (props.kind === 'body')
+    return (
+      <Sheet title="오늘 몸은 어땠어요?" onClose={() => props.onDone(null)}>
+        {Object.entries(BODY_WORDS).map(([v, w]) => (
+          <button key={v} className="btn answer" onClick={() => save('body', v)}>
+            {w}
+          </button>
+        ))}
+        <p className="sub">밤 정리의 '오늘 몸'과 같은 기록이에요. 하루에 한 번이면 돼요</p>
+      </Sheet>
+    )
+  return (
+    <Sheet title="물 · 잠 기록" onClose={() => props.onDone(null)}>
+      <div className="tabs-row" role="tablist">
+        <button
+          className={`chip${props.kind === 'water' ? ' on' : ''}`}
+          role="tab"
+          aria-selected={props.kind === 'water'}
+          onClick={() => props.onKind('water')}
+        >
+          물
+        </button>
+        <button
+          className={`chip${props.kind === 'sleep' ? ' on' : ''}`}
+          role="tab"
+          aria-selected={props.kind === 'sleep'}
+          onClick={() => props.onKind('sleep')}
+        >
+          잠
+        </button>
+      </div>
+      {props.kind === 'water' ? (
+        <>
+          <p className="sub">마신 만큼 눌러요. 오늘 적은 잔 수에 더해요</p>
+          <div className="chips">
+            {[1, 2, 3].map((n) => (
+              <button key={n} className="chip" onClick={() => save('water', String(n))}>
+                {n}잔
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="sub">어젯밤 몇 시간 잤어요?</p>
+          <div className="chips">
+            {[4, 5, 6, 7, 8, 9, 10].map((h) => (
+              <button
+                key={h}
+                className={`chip${sleep === h ? ' on' : ''}`}
+                aria-pressed={sleep === h}
+                onClick={() => setSleep(h)}
+              >
+                {h}시간
+              </button>
+            ))}
+          </div>
+          <button className="btn primary" disabled={sleep === null} onClick={() => save('sleep', String(sleep! * 60))}>
+            적기
+          </button>
+        </>
+      )}
+    </Sheet>
   )
 }
 
@@ -748,6 +870,7 @@ export function MyMeds(props: {
   const items = useRows('schedule_item', where)
   const life = useRows('life_time', where)
   const [ended, setEnded] = useState(false)
+  const [pause, setPause] = useState(false)
   const timeOf = (s: (typeof schedules)[number]) =>
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const shown = bundles.filter((b) => (b.status === 'ended') === ended)
@@ -755,6 +878,7 @@ export function MyMeds(props: {
   return (
     <Screen title="내 약" tabs>
       <PersonChips />
+      <PauseBand person={app.person} />
       <div className="chips">
         <button className={!ended ? 'chip on' : 'chip'} onClick={() => setEnded(false)}>
           먹는 중
@@ -815,6 +939,12 @@ export function MyMeds(props: {
       <button className="btn answer add-med" onClick={props.addMed}>
         ＋ 약 추가
       </button>
+      {!ended && bundles.some((b) => b.status === 'active') && (
+        <button className="btn text" onClick={() => setPause(true)}>
+          알림 쉬기
+        </button>
+      )}
+      {pause && app.person && <PauseSheet person={app.person} onClose={() => setPause(false)} />}
       <Tabs on="M6" go={props.tab} />
     </Screen>
   )

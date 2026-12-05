@@ -39,6 +39,17 @@ export interface PlannedDose {
   quiet: boolean
 }
 
+/** 알림 쉬기(M10): bundle_id가 null이면 모든 약. 그 기간(끝날 포함)에는 회차를 만들지 않는다 */
+export interface PauseRow {
+  bundle_id: string | null
+  starts_on: string
+  ends_on: string
+}
+
+export function paused(p: PauseRow, bundleId: string, date: string): boolean {
+  return (p.bundle_id === null || p.bundle_id === bundleId) && date >= p.starts_on && date <= p.ends_on
+}
+
 /** 월=1 … 일=64 비트. date는 YYYY-MM-DD */
 export function inBusy(b: BusyRow, date: string, time: string): boolean {
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay() // 일=0
@@ -51,9 +62,11 @@ export function plan(
   schedules: ScheduleRow[],
   lifeTime: Partial<Record<Slot, string>>,
   busy: BusyRow[],
+  pauses: PauseRow[] = [],
 ): PlannedDose[] {
   return schedules
     .filter((s) => date >= s.starts_on && (s.ends_on === null || date <= s.ends_on))
+    .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)))
     .flatMap((s) => {
       const time = s.fixed_time ?? (s.slot ? (lifeTime[s.slot] ?? DEFAULT_LIFE_TIME[s.slot]) : null)
       if (!time) return []

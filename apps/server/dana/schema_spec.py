@@ -398,6 +398,36 @@ TABLES = [
         ],
     ),
     (
+        "health_log",
+        "몸 상태 · 물 · 잠",
+        "D 몸",
+        "하루 한 번 몸 상태(S4)와 물·잠 기록(C5). 같은 날 같은 종류는 여러 줄",
+        "full",
+        "Y",
+        [
+            ("kind", "body/water/sleep", "text", True, "", "CHECK", "-", "FR-HLT-004·005"),
+            ("local_date", "날", "date", True, "", "인덱스", "T", "S4"),
+            ("at", "적은 때", "timestamptz", True, "", "", "T", "C5"),
+            ("value", "body: good/soso/bad · water: 잔 수 · sleep: 분", "bytea", True, "", "", "E", "S4"),
+            ("entered_by", "누가", "uuid", True, "", "FK person.id", "T", ""),
+            ("entered_via", "self/guardian/child_phone", "text", True, "", "CHECK", "-", ""),
+        ],
+    ),
+    (
+        "med_pause",
+        "알림 쉬기",
+        "C 약",
+        "약(묶음)의 알림을 정한 기간 쉼. 쉰 기간과 이유는 진료 한 장에 남음",
+        "full",
+        "Y",
+        [
+            ("bundle_id", "쉬는 묶음(없으면 모든 약)", "uuid", False, "null", "FK med_bundle.id", "T", "M10"),
+            ("starts_on", "쉬기 시작", "date", True, "", "", "T", "M10"),
+            ("ends_on", "쉬기 끝(그날까지)", "date", True, "", "", "T", "M10"),
+            ("reason", "왜", "bytea", False, "null", "", "E", "M10"),
+        ],
+    ),
+    (
         "chat_room",
         "대화방",
         "E 대화",
@@ -738,6 +768,8 @@ ENUMS = {
     ("prn_dose", "entered_via"): ("self", "guardian", "child_phone"),
     ("symptom_record", "entered_via"): ("self", "guardian", "child_phone", "night_close"),
     ("no_symptom_day", "entered_via"): ("self", "guardian", "night_close"),
+    ("health_log", "kind"): ("body", "water", "sleep"),
+    ("health_log", "entered_via"): ("self", "guardian", "child_phone"),
     ("chat_room", "kind"): ("yeonami", "family"),
     ("chat_message", "sender_kind"): ("yeonami", "person", "guardian", "system"),
     ("chat_message", "kind"): ("question", "card", "news", "cheer", "memo", "send_phrase", "recorded_line"),
@@ -780,12 +812,22 @@ HEALTH = {
     "symptom_place",
     "symptom_record",
     "no_symptom_day",
+    "health_log",
+    "med_pause",
     "chat_message",
     "visit",
     "visit_sheet",
 }
 # 아이 폰(phone_kind=child)이 자기 사람에게 쓸 수 있는 표
-CHILD_WRITABLE = {"dose_occurrence", "prn_dose", "symptom_record", "no_symptom_day", "chat_message", "consent"}
+CHILD_WRITABLE = {
+    "dose_occurrence",
+    "prn_dose",
+    "symptom_record",
+    "no_symptom_day",
+    "health_log",
+    "chat_message",
+    "consent",
+}
 # 쓰는 사람이 누구인지 서버가 채우는 열(폰 값을 믿지 않는다, R17)
 ACTOR_COLUMNS = {"entered_by", "updated_by"}
 
