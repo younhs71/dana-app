@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
+import { why } from '../data/people'
 import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -167,8 +168,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       }
       app.bump()
       go('MA9')
-    } catch {
-      setError('저장하지 못했어요. 다시 눌러 주세요')
+    } catch (e) {
+      setError(`저장하지 못했어요. 다시 눌러 주세요 (${why(e)})`)
     } finally {
       setSaving(false)
     }
