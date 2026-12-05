@@ -11,13 +11,20 @@ const step = (s) => console.log(`::notice::${s}`)
 let devices
 const PHONE = Symbol('phone')
 async function attach(ph) {
-  const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
-  ph.page = await wv.page()
-  await ph.page.waitForLoadState('domcontentloaded')
-  // 첫 실행·메모리 부족이면 화면이 늦게 그려진다: 버튼이 하나라도 보일 때까지(최대 90초)
-  await ph.page.getByRole('button').first().waitFor({ timeout: 90000 }).catch(() => undefined)
-  await sleep(1500)
-  ph.page.setDefaultTimeout(20000)
+  // 첫 실행 때 앱이 화면(WebView)을 한두 번 새로 만들 수 있다: 3초 동안 닫히지 않는 화면을 잡을 때까지(최대 6번)
+  for (let i = 0; i < 6; i++) {
+    const wv = await ph.dev.webView({ pkg: PKG }, { timeout: 60000 })
+    const page = await wv.page()
+    await page.waitForLoadState('domcontentloaded').catch(() => undefined)
+    await page.getByRole('button').first().waitFor({ timeout: 90000 }).catch(() => undefined)
+    await sleep(3000)
+    if (!page.isClosed()) {
+      ph.page = page
+      page.setDefaultTimeout(20000)
+      return
+    }
+  }
+  throw new Error(`${ph.name} 앱 화면을 잡지 못함(계속 닫힘)`)
 }
 async function open(dev, _port) {
   devices ??= await android.devices()
@@ -38,9 +45,15 @@ async function retry(page, fn) {
   } catch (e) {
     const ph = page[PHONE]
     if (!ph || !/closed|detached/i.test(String(e?.message))) throw e
-    console.log(`::warning::${ph.name} 화면 연결이 끊겨 다시 붙음(${doing})`)
-    await attach(ph)
-    return await fn()
+    for (let n = 1; ; n++) {
+      console.log(`::warning::${ph.name} 화면 연결이 끊겨 다시 붙음(${doing}, ${n}번째)`)
+      await attach(ph)
+      try {
+        return await fn()
+      } catch (e2) {
+        if (n >= 3 || !/closed|detached/i.test(String(e2?.message))) throw e2
+      }
+    }
   }
 }
 const click = (page, name, exact = false) => {
