@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OCR 시험 모드(ocreval 빌드에만). adb로 켜는 화면이라 내보낸다. 배포 APK(debug·release)에는 없다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".ocreval.OcrEvalActivity"
+            android:exported="true"
+            android:label="OCR 시험"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+    </application>
+</manifest>

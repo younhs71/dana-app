@@ -13,6 +13,7 @@ import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, Choice, ICONS, Next, Question, Screen } from '../ui/kit'
 import { setLook } from '../ui/look'
+import { useBack } from '../ui/back'
 import { InviteAccept } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
@@ -70,6 +71,9 @@ interface Med {
   unit: string
 }
 
+/** 사람·동의를 서버에 만든 뒤의 단계: 뒤로 가도 만들기 전 화면으로 돌아가지 않는다 */
+const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OG8', 'OG9', 'OG10'])
+
 export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: string | null }) {
   const app = useApp()
   const created = useRef<{ me: string | null; target: string | null }>({ me: null, target: null })
@@ -84,6 +88,18 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       if (t.length) setStepRaw(t[t.length - 1])
       return t.slice(0, -1)
     })
+  // 폰 뒤로 버튼(BACK-02·07·09): 화면에 '‹'가 없는 단계도 한 단계씩. 사람을 만든 뒤(초대·요약·알림 허락)에는
+  // 만들기 전 단계로 돌아가지 않는다(다시 저장되지 않게). 첫 화면(O00)에서만 앱을 뒤로 보낸다
+  useBack(() => {
+    if (AFTER_SAVE.has(step)) {
+      const prev = trail[trail.length - 1]
+      if (prev && AFTER_SAVE.has(prev)) back()
+      return true
+    }
+    if (trail.length === 0) return false
+    back()
+    return true
+  }, 0)
 
   const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>('patient')
   const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
@@ -110,6 +126,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
   const [kidLinked, setKidLinked] = useState(false)
   const kidChecked = useRef(false)
+  const readTurn = useRef(0)
   const [myName, setMyName] = useState('')
   const [practice, setPractice] = useState<{ place: string; level: number; saved: boolean }>({
     place: '',
@@ -257,8 +274,11 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     if (!Capacitor.isNativePlatform()) return go('OM3') // 브라우저에서는 직접 적기
     setReading(true)
     go('OM2')
+    const turn = ++readTurn.current
     try {
       const out = await DanaCore.readPhoto({ source })
+      // BACK-11 읽는 중에 뒤로 갔으면 늦게 온 결과는 버린다
+      if (turn !== readTurn.current) return
       if (out.cancelled) return back()
       const e = parseEnvelope(out.lines, todayIso())
       if (e.meds.length === 0) return setStepRaw('OM2x')
@@ -270,7 +290,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       if (pickSlots.length) setSlots(pickSlots)
       setStepRaw('OM3')
     } catch {
-      setStepRaw('OM2x')
+      if (turn === readTurn.current) setStepRaw('OM2x')
     } finally {
       setReading(false)
     }
@@ -557,7 +577,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           footer={
             <Next
               onClick={() => {
-                setView(age <= 13 || age >= 65 ? 'step' : 'all')
+                // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
+                setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
                 go(under14 ? 'OP4' : 'OP5')
               }}
             />
@@ -665,6 +686,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             q={isOther ? `${josa(name, '는')} 어떤 병으로 진료받고 있나요?` : '어떤 병으로 진료받고 있나요?'}
             why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요. 진료 받고 나서 내 정보에서 적어도 돼요."
           />
+          <p className="sub">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
           <Chips
             options={[...new Set([...COMMON_CONDITIONS, ...conds.map((c) => c.name)])].map((n) => ({
               value: n,
@@ -699,7 +721,6 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               더하기
             </button>
           </div>
-          <p className="sub">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
         </Screen>
       )
     case 'OP8': {
@@ -762,7 +783,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             q="어떻게 보여 드릴까요?"
             why={
               isOther
-                ? `이 폰(보호자 폰) 화면 방식이에요. ${josa(name, '와')}의 폰은 따로 맞춰요. 설정에서 언제든 바꿀 수 있어요.`
+                ? `이 폰(보호자 폰) 화면 방식이에요. ${name}의 폰은 따로 맞춰요. 설정에서 언제든 바꿀 수 있어요.`
                 : '이 폰 화면을 보여 주는 방식이에요. 설정에서 언제든 바꿀 수 있어요.'
             }
           />
@@ -817,7 +838,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       )
     case 'OM2':
       return (
-        <Screen title="약봉투 찍기" onBack={back}>
+        <Screen
+          title="약봉투 찍기"
+          onBack={() => {
+            readTurn.current++
+            back()
+          }}
+        >
           <Question
             q={reading ? '약 이름을 읽는 중이에요' : '사진을 기다려요'}
             why="이 폰 안에서만 읽어요. 사진은 서버로 가지 않아요."
@@ -978,18 +1005,21 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           }
         >
           <Question q="잠금 화면에 이렇게 떠요" why="허락 창을 띄우기 전에, 무엇이 오는지 먼저 보여 드려요." />
+          {/* D-028 실제 알림과 같게: 잠금 화면엔 앱 이름만, 풀면 때만(이름·약 이름·병 이름 없음) */}
           <div className="card">
-            <span className="sub">다나 · 지금</span>
-            <strong style={{ display: 'block' }}>
-              {isOther ? `${name}의 아침 약 시간이에요` : `${name}님, 약 먹을 시간이에요`}
-            </strong>
-            <span className="sub">잠금을 풀면 약 이름이 보여요</span>
+            <span className="sub">잠금 화면</span>
+            <strong style={{ display: 'block' }}>다나</strong>
+          </div>
+          <div className="card">
+            <span className="sub">잠금을 풀면 · 다나 · 지금</span>
+            <strong style={{ display: 'block' }}>여남이: 아침 약 시간이에요</strong>
+            <span className="sub">눌러서 대화방에서 확인해요</span>
             <div className="chips">
               <span className="chip">먹었어요</span>
-              <span className="chip">10분 뒤에</span>
+              <span className="chip">조금 있다가</span>
             </div>
           </div>
-          <p className="sub">잠금 화면에는 병 이름이 나오지 않아요</p>
+          <p className="sub">알림에는 이름·약 이름·병 이름이 나오지 않아요</p>
           {error && <p className="notice">{error}</p>}
         </Screen>
       )

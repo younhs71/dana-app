@@ -49,6 +49,7 @@ export function KidShell() {
   const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const typedAt = useRef(0)
   const now = new Date()
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
   const due = doses.find(
@@ -460,7 +461,15 @@ export function KidShell() {
           </div>
         ),
       )}
-      <button className="btn warn" style={{ ...big, minHeight: 120, fontSize: 34 }} onClick={() => setStep('K5')}>
+      <button
+        className="btn warn"
+        style={{ ...big, minHeight: 120, fontSize: 34 }}
+        onClick={() => {
+          // I-007 보내기 직후·자판이 닫히며 화면이 움직일 때 잘못 눌리지 않게 잠깐 무시
+          if (Date.now() - typedAt.current < 900) return
+          setStep('K5')
+        }}
+      >
         아파요
       </button>
       <div className="row">
@@ -476,13 +485,18 @@ export function KidShell() {
               maxLength={200}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onFocus={() => (typedAt.current = Date.now())}
+              onBlur={() => (typedAt.current = Date.now())}
             />
             <button
               className="btn answer"
               disabled={!draft.trim()}
               onClick={async () => {
+                typedAt.current = Date.now()
+                ;(document.activeElement as HTMLElement | null)?.blur()
                 await send('memo', draft.trim())
                 setDraft('')
+                typedAt.current = Date.now()
               }}
             >
               보내기

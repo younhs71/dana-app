@@ -1409,3 +1409,8 @@ html {
   height: 0;
   background: transparent;
 }
+
+/* I-006 위험 소식의 아픈 곳(앱 안에서만) */
+.risk-where {
+  color: var(--danger);
+}

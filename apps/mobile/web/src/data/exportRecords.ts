@@ -1,5 +1,6 @@
 import type { Row } from '../bridge/core'
 import type { Store } from './store'
+import { localDay } from '../app/time'
 
 /**
  * X7 내 기록 내보내기(FR-RPT-005). 이 폰 사본에서 한 사람의 기록만 모은다(서버로 보내지 않음).
@@ -81,7 +82,7 @@ export function toCsv(data: Record<string, Record<string, unknown>[]>): string {
     ])
   for (const d of data.prn_dose ?? [])
     lines.push([
-      String(d.taken_at ?? '').slice(0, 10),
+      localDay(d.taken_at),
       time(d.taken_at),
       '필요할 때 약',
       meds.get(d.medication_id) ?? '',
@@ -107,7 +108,7 @@ export function toCsv(data: Record<string, Record<string, unknown>[]>): string {
     ])
   for (const v of data.visit ?? [])
     lines.push([
-      String(v.starts_at ?? '').slice(0, 10),
+      localDay(v.starts_at),
       time(v.starts_at),
       '진료',
       [v.hospital, v.dept, v.memo].filter(Boolean).map(String).join(' · '),

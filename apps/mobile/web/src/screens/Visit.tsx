@@ -6,6 +6,7 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { sheetText, summarize } from '../data/visitSheet'
 import { Badge, Chips, ICONS, Screen } from '../ui/kit'
+import { useLeaveGuard } from '../ui/leave'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -98,6 +99,10 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const [hospital, setHospital] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
   const [remind, setRemind] = useState<string[] | null>(null)
+  const { tryLeave, guard } = useLeaveGuard(
+    date !== null || time !== null || hospital !== null || memo !== null || remind !== null,
+  )
+  const leave = () => tryLeave(props.onDone)
   if (props.visitId && !v)
     return (
       <Screen title="진료 일정" onBack={props.onDone}>
@@ -110,10 +115,14 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const tt = time ?? t0
   const rr = remind ?? remindOf(v?.remind) ?? ['week']
 
+  // D-024 날짜·시각을 비우면 저장하지 않고 안내(예전엔 아무 반응 없음)
+  const when = dd && tt ? new Date(`${dd}T${tt}:00`) : null
+  const bad = !when || Number.isNaN(when.getTime())
   async function save() {
+    if (bad) return
     await app.store.write('visit', {
       ...(v ? { id: v.id, version: v.version } : { id: newId(), person_id: app.person }),
-      starts_at: new Date(`${dd}T${tt}:00`).toISOString(),
+      starts_at: when!.toISOString(),
       hospital: (hospital ?? String(v?.hospital ?? '')).trim() || null,
       memo: (memo ?? String(v?.memo ?? '')).trim() || null,
       remind: rr,
@@ -127,7 +136,8 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
     props.onDone()
   }
   return (
-    <Screen title="진료 일정" onBack={props.onDone}>
+    <Screen title="진료 일정" onBack={leave}>
+      {guard}
       <label className="sub">날짜</label>
       <input className="field" type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
       <label className="sub">시각</label>
@@ -171,10 +181,11 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
             지우기
           </button>
         )}
-        <button className="btn primary grow" onClick={save}>
+        <button className="btn primary grow" disabled={bad} onClick={save}>
           저장
         </button>
       </div>
+      {bad && <p className="notice">날짜와 시각을 골라 주세요</p>}
     </Screen>
   )
 }

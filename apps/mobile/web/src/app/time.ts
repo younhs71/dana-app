@@ -44,3 +44,17 @@ export function sayTime(iso: string | null | undefined): string {
     h === 0 ? '밤' : h < 6 ? '새벽' : h < 12 ? '오전' : h === 12 ? '낮' : h < 18 ? '오후' : h < 21 ? '저녁' : '밤'
   return `${part} ${h12}:${m}`
 }
+
+/**
+ * 저장된 때(UTC ISO)를 이 폰의 날짜(YYYY-MM-DD)로(D-031). 날짜만 있는 값('2026-12-06')은 그대로.
+ * slice(0, 10)으로 자르면 새벽(한국 0~9시)에 하루 전 날짜가 된다
+ */
+export function localDay(at: unknown): string {
+  const v = String(at ?? '')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v
+  const t = Date.parse(v)
+  if (Number.isNaN(t)) return v.slice(0, 10)
+  const d = new Date(t)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
