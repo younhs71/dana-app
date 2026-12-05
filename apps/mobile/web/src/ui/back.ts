@@ -28,8 +28,18 @@ export function useBack(handler: (() => boolean) | undefined, level = 1) {
   useEffect(() => (on ? addBack(level, () => ref.current?.() ?? false) : undefined), [on, level])
 }
 
+// BACK-08 연속 누름: 짧은 사이에 두 번 오면 두 번째는 '처리함'으로 삼켜 앱이 뒤로 가지 않게
+let last = 0
+const REPEAT_MS = 300
+/** 시험용: 연속 누름 시계를 처음으로 */
+export function resetBackClock() {
+  last = 0
+}
+
 /** 폰이 부른다. true = 앱 안에서 처리함 */
-export function runBack(): boolean {
+export function runBack(now = Date.now()): boolean {
+  if (now - last < REPEAT_MS) return true
+  last = now
   let top: Entry | undefined
   for (const e of entries) if (!top || e.level > top.level || (e.level === top.level && e.seq > top.seq)) top = e
   return top ? top.run() : false

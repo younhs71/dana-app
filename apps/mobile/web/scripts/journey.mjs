@@ -13,6 +13,11 @@ const click = async (name, exact = false) => {
   await page.getByRole('button', { name, exact }).first().click({ timeout: 5000 })
   await page.waitForTimeout(150)
 }
+// 폰 뒤로 버튼(안드로이드가 부르는 것과 같은 길). 연속 누름 막기(300ms)를 넘겨 누른다
+const phoneBack = async () => {
+  await page.waitForTimeout(350)
+  return page.evaluate(() => window.__danaBack())
+}
 const see = async (text) => {
   await page.getByText(text).first().waitFor({ timeout: 5000 })
 }
@@ -50,6 +55,12 @@ async function fresh() {
 
 // ── 길 1: 환자 본인(O03 환자예요) ─────────────────────────────
 await fresh()
+await step('BACK 인트로: 화면에 ‹가 없어도 폰 뒤로 버튼은 한 단계 · 첫 화면에서만 앱 밖으로', async () => {
+  await click('시작하기')
+  if ((await phoneBack()) !== true) throw new Error('O01에서 앱 밖으로 나감')
+  await see('약은 꼬박꼬박')
+  if ((await phoneBack()) !== false) throw new Error('첫 화면은 폰 기본 동작이어야 함')
+})
 await step('환자 본인 인트로 O00→O10→C7', async () => {
   await click('시작하기')
   await click('건너뛰기')
@@ -138,6 +149,15 @@ await step('MD1 약 이름 자동완성 · MD1b 모양으로 찾기', async () =
   if ((await page.getByLabel('약 이름', { exact: true }).inputValue()) !== '약비캡슐')
     throw new Error('모양으로 고른 이름')
   await click('뒤로')
+})
+await step('BACK 약 추가: 적던 것이 있으면 나가기 전에 묻기 · 계속 적기 · 나가기', async () => {
+  await phoneBack()
+  await see('나가기 전에')
+  await click('계속 적을게요')
+  await see('어떤 약을 추가할까요?')
+  await phoneBack()
+  await click('저장하지 않고 나가기')
+  await see('내 약')
 })
 await step('M6 내 약 · M10 알림 쉬기 · 그만 쉬기', async () => {
   await click('뒤로').catch(() => undefined)

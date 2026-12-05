@@ -10,6 +10,7 @@ import { supply } from '../data/supply'
 import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
+import { useBack } from '../ui/back'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
@@ -56,6 +57,15 @@ export function ChatList(props: {
 }) {
   const app = useApp()
   const [edit, setEdit] = useState(false)
+  // 편집 중이면 폰 뒤로 버튼은 편집부터 끝낸다(앱이 뒤로 가지 않게)
+  useBack(
+    edit
+      ? () => {
+          setEdit(false)
+          return true
+        }
+      : undefined,
+  )
   const [rooms, setRooms] = useState<RoomPrefs>(readRoomPrefs)
   const save = (next: RoomPrefs) => {
     setRooms(next)
