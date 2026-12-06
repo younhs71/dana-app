@@ -445,6 +445,14 @@ export function ChatRoom(props: {
       ? ([['병 이름 적기 · 진료 한 장에 함께 적혀요', 'info']] as [string, ScenarioGo][])
       : []),
   ]
+  // D-096: 머리글 숫자 = 실제로 보이는 줄 수(줄 목록 하나로 세고 그림)
+  const prep: { key: string; label: string; run: () => void }[] = [
+    ...(meds.length === 0 ? [{ key: 'med', label: '먹는 약 적기', run: () => props.addMed() }] : []),
+    ...(bare && props.openBundle
+      ? [{ key: 'bare', label: '약 기간·남은 양 채우기', run: () => props.openBundle!(String(bare.bundle_id)) }]
+      : []),
+    ...todo.map(([label, to], i) => ({ key: `todo-${i}`, label: label.split(' · ')[0], run: () => props.go(to) })),
+  ]
   const [called, setCalled] = useState('')
   const [riskPlace, setRiskPlace] = useState<Row | null>(null)
   async function openRiskCard(recordId: string) {
@@ -550,25 +558,13 @@ export function ChatRoom(props: {
         </span>
       </div>
       <div className="line">오늘 {monthDay(todayIso())}</div>
-      {(meds.length === 0 || todo.length > 0 || bare) && (
+      {prep.length > 0 && (
         // F-1(t1312): 말풍선 안 카드 대신 안내 띠 한 장(G11) — 제목 한 줄 + 할 일은 글자 링크
-        <div className="notice-band prep" role="note" aria-label="남은 준비">
-          <strong>
-            {todo.length + (meds.length === 0 ? 1 : 0) + (bare ? 1 : 0)}가지를 해 두면 알림과 기록이 제대로 이어져요
-          </strong>
-          {meds.length === 0 && (
-            <button className="link-row" onClick={props.addMed}>
-              먹는 약 적기 ›
-            </button>
-          )}
-          {bare && props.openBundle && (
-            <button className="link-row" onClick={() => props.openBundle!(String(bare.bundle_id))}>
-              약 기간·남은 양 채우기 ›
-            </button>
-          )}
-          {todo.map(([label, to]) => (
-            <button key={to} className="link-row" onClick={() => props.go(to)}>
-              {label.split(' · ')[0]} ›
+        <div className="notice-band prep" role="note" aria-label="남은 준비" data-testid="C1-prep">
+          <strong data-testid="C1-prep-title">{prep.length}가지를 해 두면 알림과 기록이 제대로 이어져요</strong>
+          {prep.map((p) => (
+            <button key={p.key} className="link-row" onClick={p.run}>
+              {p.label} ›
             </button>
           ))}
           {roomSupply && <span className="sub">{roomSupply}</span>}
