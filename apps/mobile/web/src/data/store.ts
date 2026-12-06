@@ -31,7 +31,12 @@ export const nativeStore: Store = {
     return (await DanaCore.dbWrite({ table, row, delete: opts?.delete })).id
   },
   async doses(date, personId) {
-    return (await DanaCore.doses({ date, personId })).doses
+    // 네이티브는 답하지 않은 약의 status·movedAt을 빼고 보낸다 → 화면은 늘 null로 받는다
+    return (await DanaCore.doses({ date, personId })).doses.map((d) => ({
+      ...d,
+      status: d.status ?? null,
+      movedAt: d.movedAt ?? null,
+    }))
   },
   async answer(occurrenceId, answer, opts) {
     await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })
