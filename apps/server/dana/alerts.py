@@ -221,10 +221,14 @@ def tick(db: Session, now: datetime | None = None) -> dict:
     return {"no_record": len(notify), "sc03": sc03, "summary": len(summary), "sc13": sc13, "pushed": pushed}
 
 
-def backfill_guardian_names(db: Session, system_device: str) -> int:
-    """F4: 부르는 말 칸이 생기기 전에 이은 챙김 관계에 보호자 부르는 말을 채운다(아이 폰 '엄마에게 알렸어요')"""
+def backfill_guardian_names(db: Session, system_device: str, person_id: str | None = None) -> int:
+    """F4: 부르는 말 칸이 생기기 전에 이은 챙김 관계에 보호자 부르는 말을 채운다(아이 폰 '엄마에게 알렸어요').
+    person_id를 주면 그 사람의 관계만(아이 폰을 이을 때 바로 — 보호자 이름을 아이를 만든 뒤에 적은 경우)"""
     cl = TABLES["care_link"]
-    todo = db.execute(sa.select(cl).where(cl.c.deleted_at.is_(None), cl.c.guardian_name.is_(None))).all()
+    q = sa.select(cl).where(cl.c.deleted_at.is_(None), cl.c.guardian_name.is_(None))
+    if person_id:
+        q = q.where(cl.c.person_id == person_id)
+    todo = db.execute(q).all()
     for r in todo:
         name = _name(db, str(r.guardian_id))
         if name:

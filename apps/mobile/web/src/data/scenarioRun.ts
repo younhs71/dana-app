@@ -1,4 +1,4 @@
-import { fill, pick, type Facts, type ScenarioDef } from './scenarios'
+import { candidates, fill, pick, quietNow, type Facts, type ScenarioDef } from './scenarios'
 import { newId, todayIso, type Store } from './store'
 import { localDay } from '../app/time'
 import { nowDate } from '../app/clock'
@@ -28,14 +28,13 @@ export function runScenarios(
   return job
 }
 
-async function runOnce(store: Store, person: string, extra: Partial<Facts>, only?: string[]): Promise<number> {
+/** 시나리오 판단에 쓰는 사실 모으기(실행 · 시험 훅이 같이 쓴다) */
+async function gather(store: Store, person: string, extra: Partial<Facts>) {
   const now = extra.now ?? nowDate()
   const today = todayIso(now)
   const defs = (await store.select('scenario_def')) as unknown as ScenarioDef[]
-  if (defs.length === 0) return 0
   const rooms = await store.select('chat_room', { person_id: person, kind: 'yeonami' })
   const room = rooms[0]?.id
-  if (!room) return 0
   const states = await store.select('scenario_state', { person_id: person })
   const offStates = new Set(states.filter((s) => s.enabled === false).map((s) => String(s.scenario_code)))
   // 쌓이는 표는 최근 것만 읽는다(앱을 열 때마다 돌므로, 오래 써도 같은 양)
@@ -104,6 +103,12 @@ async function runOnce(store: Store, person: string, extra: Partial<Facts>, only
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,
   }
+  return { defs, room, offStates, facts, states, now }
+}
+
+async function runOnce(store: Store, person: string, extra: Partial<Facts>, only?: string[]): Promise<number> {
+  const { defs, room, offStates, facts, states, now } = await gather(store, person, extra)
+  if (defs.length === 0 || !room) return 0
   const { send } = pick(
     defs.filter((d) => !offStates.has(d.code) && (!only || only.includes(d.code))),
     facts,
@@ -180,4 +185,47 @@ export function remindOf(v: unknown): string[] | undefined {
 /** device_setting.body_ask(폰 DB 0/1, 없으면 켜짐) */
 export function bodyAskOf(v: unknown): boolean {
   return v === undefined || v === null ? true : v !== false && v !== 0
+}
+
+/**
+ * 시험 훅(시험 빌드만, R6 확인 요청): 지금 왜 시나리오가 안 뜨는지 보기 · 하나를 바로 띄우기.
+ * window.__danaScenarioWhy() → { defs, sentToday, quiet, candidates, picked, facts 요약 }
+ * window.__danaScenarioSend('SC01') → 그 물음을 지금 대화방에 넣음(조건 무시, 화면 길 확인용)
+ */
+export async function scenarioWhy(store: Store, person: string) {
+  const { defs, room, offStates, facts } = await gather(store, person, {})
+  const usable = defs.filter((d) => !offStates.has(d.code))
+  return {
+    room: Boolean(room),
+    defs: defs.map((d) => `${d.code}${d.enabled ? '' : '(꺼짐)'}${offStates.has(d.code) ? '(사람 꺼짐)' : ''}`),
+    sentToday: facts.sentToday,
+    quiet: quietNow(facts.now),
+    candidates: candidates(facts).map((c) => c.key),
+    picked: pick(usable, facts).send.map((c) => c.key),
+    lastKey: facts.lastKey,
+    newMedStarts: facts.newMedStarts,
+    takenToday: facts.takenToday,
+    bodyAsk: facts.bodyAsk,
+    now: facts.now.toString(),
+  }
+}
+
+export async function scenarioSend(store: Store, person: string, code: string): Promise<boolean> {
+  const { defs, room, now } = await gather(store, person, {})
+  const def = defs.find((d) => d.code === code)
+  if (!def || !room) return false
+  await store.write('chat_message', {
+    id: newId(),
+    person_id: person,
+    room_id: room,
+    sender_kind: 'yeonami',
+    kind: def.buttons.length ? 'question' : 'card',
+    scenario_code: code,
+    subject_key: `test:${code}:${now.getTime()}`,
+    body: fill(def.text, {}),
+    state: def.buttons.length ? 'open' : null,
+    quiet: false,
+    created_at: now.toISOString(),
+  })
+  return true
 }

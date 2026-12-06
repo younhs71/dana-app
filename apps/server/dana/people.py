@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from . import errors, rows
 from .access import Actor, bypass, set_session
-from .alerts import _name
+from .alerts import _name, backfill_guardian_names
 from .models import Device
 from .schema import TABLES
 
@@ -247,6 +247,9 @@ def accept_invite(
             raise errors.fail(errors.PERSON_ALREADY)
         actor.grant(db, target, "self")
         actor.person_id = target
+        # R6 확인(K1 '가족이'): 보호자가 아이를 만든 뒤에 자기 이름을 적었으면 관계의 부르는 말이 비어 있다 → 지금 채움
+        with bypass(db):
+            backfill_guardian_names(db, actor.device_id, target)
         set_session(db, person_ids=set(actor.allowed), me=target, device=actor.device_id)
         attach_device(db, device, target, "patient_phone")
     else:
