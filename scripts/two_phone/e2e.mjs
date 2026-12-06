@@ -110,7 +110,12 @@ async function walk(ph, table, until, label) {
     const s = await at(ph)
     if (until(s)) return s
     const fn = table[s]
-    if (!fn) throw new Error(`${label}: 모르는 화면 '${s || '?'}'`)
+    if (!fn) {
+      // 잠깐 거쳐 가는 화면(예: 잇자마자 보호자 탭이 한 번 그려졌다가 아이 화면으로)은 3초 기다려 본다
+      const moved = await waitScreen(ph, (x) => x !== s, 3000).then(() => true, () => false)
+      if (moved) continue
+      throw new Error(`${label}: 모르는 화면 '${s || '?'}'`)
+    }
     tries[s] = (tries[s] ?? 0) + 1
     if (tries[s] > 3) throw new Error(`${label}: 화면 ${s}에서 넘어가지 않음`)
     await fn()
