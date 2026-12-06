@@ -1,3 +1,4 @@
+import { clearPersonKeys } from '../app/personKeys'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
@@ -349,6 +350,7 @@ export function MyInfo(props: { onBack: () => void }) {
           setDone('지웠어요. 이 폰에 남은 사본은 다나 앱을 지웠다가 다시 설치하면 없어져요')
           return
         }
+        clearPersonKeys() // 새로 이을 때 옛 K1 · 부르는 말이 남지 않게
         window.location.reload()
         return
       }

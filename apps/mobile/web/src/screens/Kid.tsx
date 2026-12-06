@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { DanaCore } from '../bridge/core'
+import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
@@ -97,19 +98,19 @@ export function KidShell() {
     ) : null
 
   // K1 처음 열 때 한 번
-  const [intro, setIntro] = useState(() => !seen('dana.kidIntro'))
+  const [intro, setIntro] = useState(() => !getFor('dana.kidIntro', me))
   // R7 K1 부르는 말: 처음 소개를 열 때 한 번 받아 보호자 부르는 말이 오면 바로 다시 그림
   useEffect(() => {
     if (intro) void app.refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // K8 새 응원(하루 안, 아직 안 본 것)
-  const [cheerSeen, setCheerSeen] = useState(() => seenValue('dana.cheerSeen'))
+  const [cheerSeen, setCheerSeen] = useState(() => getFor('dana.cheerSeen', me))
   const newCheer =
     cheer && cheer.id !== cheerSeen && nowMs() - Date.parse(String(cheer.created_at)) < 86_400_000 ? cheer : null
   const markCheer = () => {
     if (!cheer) return
-    remember('dana.cheerSeen', String(cheer.id))
+    setFor('dana.cheerSeen', me, String(cheer.id))
     setCheerSeen(String(cheer.id))
   }
 
@@ -364,7 +365,7 @@ export function KidShell() {
           className="btn primary"
           style={big}
           onClick={async () => {
-            remember('dana.kidIntro', '1')
+            setFor('dana.kidIntro', me, '1')
             setIntro(false)
             // 아이 폰에는 더보기가 없어서 여기서 알림 허락을 한 번 묻는다(약 시간 알림·다시 묻기)
             const st = await app.store.alarmStatus().catch(() => null)
@@ -584,22 +585,6 @@ export function KidShell() {
   )
 }
 
-function seenValue(key: string): string {
-  try {
-    return localStorage.getItem(key) ?? ''
-  } catch {
-    return ''
-  }
-}
-const seen = (key: string) => seenValue(key) !== ''
-function remember(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // 저장 못 하면 다음에 한 번 더 보일 뿐
-  }
-}
-
 /**
  * 아이 폰에서 보호자를 부르는 말(F4). 아이 폰은 보호자 사람 행을 받지 않으므로
  * 챙김 관계(care_link.guardian_name, 이을 때 서버가 채움)에서 읽는다. 없으면 '가족'
@@ -610,7 +595,7 @@ function useGuardianName(me: string | null): string {
   const named = links.find((l) => l.guardian_name)
   if (named) return String(named.guardian_name)
   const creator = String(app.persons.find((p) => p.id === me)?.created_by ?? '')
-  return nameOf(app.persons, creator) || seenValue('dana.guardianName') || '가족'
+  return nameOf(app.persons, creator) || getFor('dana.guardianName', me) || '가족'
 }
 
 /** C8 가족 방(보호자 쪽): 아이가 보낸 말·응원 주고받기(F4 응원 보내기) */

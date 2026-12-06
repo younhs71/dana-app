@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { setFor } from '../app/personKeys'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
@@ -25,7 +26,7 @@ async function kidPhone(intro = false) {
     relation: 'child',
     phone_kind: 'child',
   })
-  if (!intro) localStorage.setItem('dana.kidIntro', '1')
+  if (!intro) setFor('dana.kidIntro', kid, '1')
   renderWith(<KidShell />, ctx, kid)
   await act(async () => {
     await new Promise((r) => setTimeout(r, 20))
@@ -148,5 +149,17 @@ describe('아이 폰', () => {
     })
     await tap('K4-hurt')
     expect(at()).toBe('K4')
+  })
+  it('관찰 R11: 앞 설치 · 지운 기록의 K1 값(다른 사람 · 옛 꼴)이 남아 있어도 새로 이은 아이 폰은 K1 먼저', async () => {
+    localStorage.setItem('dana.kidIntro', '1') // 옛 꼴
+    const a = await kidPhone(true)
+    expect(at()).toBe('K1')
+    setFor('dana.kidIntro', 'someone-else', '1') // 앞 설치의 다른 사람
+    cleanup()
+    renderWith(<KidShell />, a.ctx, a.kid)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(at()).toBe('K1')
   })
 })
