@@ -53,6 +53,8 @@ export interface Candidate {
   // 이 약의 하루 횟수·일수(약마다 다를 수 있음). 못 읽으면 null → Envelope의 사진 전체 값을 쓴다
   times: number | null
   days: number | null
+  // 처방전 이름 앞에 찍힌 보험 코드(9자리). 있으면 약 이름 사전에서 정확히 찾는다(drugDict.ts)
+  code?: string
 }
 
 export interface Envelope {
@@ -378,14 +380,19 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     if (times === null && t !== undefined && okTimes(t)) times = t
     if (days === null && d !== undefined && okDays(d)) days = d
   }
+  const code = row.text.match(CODE_BEFORE_NAME)?.[1]
   return {
     name: full.replace(/\s+/g, ' ').trim(),
     amount: amount ?? 1,
     unit: unitOf(name, unit),
     times,
     days,
+    ...(code ? { code } : {}),
   }
 }
+
+// 이름 바로 앞 보험 코드: '641601920 (약) 약이름…'(글자 인식이 첫 숫자를 영문으로 읽기도 함 'D73400340')
+const CODE_BEFORE_NAME = /(?:^|\s)([A-Z]?\d{8,9})\s*(?:\(\s*약\s*\)\s*)?(?=[가-힣A-Za-z])/
 
 const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
 
@@ -505,6 +512,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     if (same) {
       same.times = same.times ?? med.times
       same.days = same.days ?? med.days
+      if (!same.code && med.code) same.code = med.code
       if (same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
       continue
     }

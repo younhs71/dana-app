@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import { DrugDict, checkNames, core, key, type DictFile } from './drugDict'
+import { parseEnvelope } from './envelope'
+
+// 가상 허가 목록(실제 약 이름 아님)
+const FILE: DictFile = {
+  v: 1,
+  updated_at: '2026-12-06T23:20:00+09:00',
+  items: [
+    ['1', '가상가나정10밀리그램', '가상가나정10밀리그램', '641600010', 0],
+    ['2', '가상가나정20밀리그램', '가상가나정20밀리그램', '641600020', 0],
+    ['3', '가상다라캡슐', '가상다라캡슐', null, 0],
+    ['4', '한국가상마바사트리메부틴정', '한국가상마바사트리메부틴정', null, 0],
+    ['5', '가상옛날정', '가상옛날정', '641600050', 1],
+    ['6', '가상아자차서방정', '가상아자차서방정(성분)', '641600060', 0],
+  ],
+}
+const dict = new DrugDict(FILE)
+
+describe('약 이름 사전 맞추기', () => {
+  it('이름 키: 띄어쓰기·괄호 빼고 단위 통일', () => {
+    expect(key('가상가나정 10 밀리그램 (성분)')).toBe('가상가나정10mg')
+    expect(core(key('가상가나정 10mg'))).toBe('가상가나정')
+  })
+
+  it('보험 코드가 있으면 코드로(첫 숫자를 영문으로 읽은 것도)', () => {
+    expect(dict.match('엉뚱한정', '641600020')).toMatchObject({ itemSeq: '2', how: 'code' })
+    expect(dict.match('엉뚱한정', 'D41600020')).toMatchObject({ itemSeq: '2', how: 'code' })
+  })
+
+  it('함량까지 같은 이름, 함량 표기가 달라도', () => {
+    expect(dict.match('가상가나정 10mg')).toMatchObject({ itemSeq: '1', how: 'exact' })
+  })
+
+  it('함량이 여럿인데 OCR에 함량이 없으면 맞추지 않는다(사람이 고름)', () => {
+    expect(dict.match('가상가나정')).toBeNull()
+    expect(dict.match('가상다라캡슐')).toMatchObject({ itemSeq: '3' })
+  })
+
+  it('잘린 이름은 앞부분이 같은 한 약', () => {
+    expect(dict.match('한국가상마바사트리메부틴')).toMatchObject({ itemSeq: '4', how: 'prefix' })
+  })
+
+  it('한 글자 오인식은 가장 가까운 약(확인 필요 표시)', () => {
+    expect(dict.match('가상아자치서방정')).toMatchObject({ itemSeq: '6', how: 'near' })
+    expect(dict.match('전혀다른이름정')).toBeNull()
+  })
+
+  it('봉투 후보에 맞춰 보기: 맞으면 허가 이름, 못 맞추면 확인 필요', () => {
+    const e = parseEnvelope(
+      ['641600050 (약) 가상옛날 정 [5mg] 1 1 30', '가상다라캡슐 1 2 3', '처음보는정 1 3 5'].map((text) => ({ text })),
+      '2026-12-06',
+    )
+    const out = checkNames(e, dict)
+    expect(out.map((m) => [m.name, m.how ?? null, m.needsCheck])).toEqual([
+      ['가상옛날정', 'code', true], // 만료·취하 품목은 확인 필요
+      ['가상다라캡슐', 'exact', false],
+      ['처음보는정', null, true],
+    ])
+    expect(checkNames(e, null).every((m) => !m.needsCheck)).toBe(true)
+  })
+})
