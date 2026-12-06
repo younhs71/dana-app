@@ -31,7 +31,7 @@ import org.json.JSONObject
  * 돌려주는 것: 줄마다 글과 자리(x·y·w·h), 기운 각도(a), 확신(c), 몇 번째 읽기(p).
  * 줄 묶기·약 이름 고르기·여러 번 읽은 것 합치기는 화면 쪽(envelope.ts)이 한다.
  *
- * passes: 1 = 원본 그대로(지금 앱). 2 = 약 줄이 있는 부분을 잘라 키워 다시 읽기(표 칸의 숫자 한 자를 놓치는 것 보완).
+ * passes: 1 = 원본 그대로. 2 = 약 줄이 있는 부분을 잘라 키워 다시 읽기(표 칸의 숫자 한 자를 놓치는 것 보완).
  * 3 = 2와 같은 부분을 회색·대비 높여 다시 읽기. OCR 시험 모드는 1·2·3을 모두 읽어 남기고, 어느 조합이 나은지 잰다.
  */
 object EnvelopeReader {
@@ -51,7 +51,7 @@ object EnvelopeReader {
         uri: Uri,
         keepPhoto: Boolean = false,
         checkModule: Boolean = true,
-        passes: Set<Int> = setOf(1)
+        passes: Set<Int> = DEFAULT_PASSES
     ): JSONArray {
         val recognizer = TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
         try {
@@ -68,7 +68,9 @@ object EnvelopeReader {
             val first = process(recognizer, image)
             val out = JSONArray()
             addLines(out, first, pass = 1, dx = 0f, dy = 0f, scale = 1f)
-            if (passes.any { it > 1 }) {
+            // 잘라 키우기는 작은 사진만(약 줄 범위는 가로 전체라 긴 변 2400px의 1.2배 이상 키울 수 있을 때).
+            // 큰 사진은 그림을 다시 열지 않는다
+            if (passes.any { it > 1 } && MAX_SIDE / image.width >= 1.2f) {
                 val photo = decodeUpright(context, uri)
                 try {
                     val crop = tableRegion(first, photo.width, photo.height)
@@ -116,6 +118,12 @@ object EnvelopeReader {
             if (!keepPhoto) photoFile(context).delete()
         }
     }
+
+    /**
+     * 앱 기본: 원본 + 약 줄 범위 잘라 키워 다시 읽기(OCR 검증 v0.3: 합성 전체 칸 71.5% → 78.0%).
+     * 대비(3)는 더 나아지는 것이 작아(78.1%) 시험 모드에서만 읽는다
+     */
+    val DEFAULT_PASSES = setOf(1, 2)
 
     /** 다시 읽기는 이 크기(긴 변, 픽셀)까지만 키운다(속도·메모리) */
     private const val MAX_SIDE = 2400f
