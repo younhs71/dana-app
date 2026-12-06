@@ -165,6 +165,34 @@ def after_write(db: Session, actor: Actor, table: str, v: dict, pid: str) -> Non
             )
 
 
+def _time_only(table: str, changes: dict, current: Any) -> bool:
+    """I-031: '먹었어요' 회차의 먹은 시각만 고치면 결과는 그대로 — 처음 적은 사람(entered_by·entered_via)을 둔다.
+    고친 사람은 updated_by에 남는다."""
+    return table == "dose_occurrence" and current.status == "taken" and set(changes) <= {"taken_at"}
+
+
+def _continues(db: Session, v: dict) -> bool:
+    """새 일정이 같은 묶음의 앞 일정이 끝난 다음 날부터 이어지는지(일정 나누기 = 시각 바뀜)"""
+    starts = v.get("starts_on")
+    if not starts or not v.get("bundle_id"):
+        return False
+    t = TABLES["dose_schedule"]
+    day_before = starts - timedelta(days=1) if isinstance(starts, date) else None
+    if day_before is None:
+        return False
+    hit = db.execute(
+        sa.select(t.c.id)
+        .where(
+            t.c.bundle_id == v["bundle_id"],
+            t.c.ends_on == day_before,
+            t.c.id != v.get("id"),
+            t.c.deleted_at.is_(None),
+        )
+        .limit(1)
+    ).first()
+    return hit is not None
+
+
 def med_change(
     db: Session, actor: Actor, pid: str, kind: str, medication_id: str | None, bundle_id: str | None
 ) -> None:
@@ -277,6 +305,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             return {"status": "conflict", "row": rows.open_row(db, table, existing)}
         if table == "medication":
             med_change(db, actor, pid or "", "start", row_id, v.get("bundle_id"))
+        if table == "dose_schedule" and _continues(db, v):
+            # D-056: '이후 모두'로 일정을 나누면(앞 일정은 어제·오늘까지, 새 일정은 다음 날부터) 바뀐 이력에 '시각 바뀜'
+            med_change(db, actor, pid or "", "time", None, str(v.get("bundle_id")))
         after_write(db, actor, table, v, pid or "")
         if table == "symptom_record":
             actor.notify |= alerts.risk(db, pid or "", v, actor.device_id)
@@ -293,7 +324,7 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         changes: dict = {"deleted_at": rows.now()}
     else:
         changes = {k: x for k, x in v.items() if k != "id"}
-        if "entered_by" in {c.name for c in INFO[table].cols}:
+        if "entered_by" in {c.name for c in INFO[table].cols} and not _time_only(table, changes, current):
             changes["entered_by"] = actor.person_id  # 결과를 바꾼 사람이 '누가'(R17), 폰 값은 믿지 않는다
         old = {k: rows._aware(x) if isinstance(x, datetime) else x for k, x in current._mapping.items()}
         merged = {**old, **changes}

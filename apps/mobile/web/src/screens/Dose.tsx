@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
+import { josa } from '../app/josa'
 import type { Dose } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
@@ -36,6 +37,31 @@ export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
 
 /**
+ * I-031: 이미 '먹었어요'인 회차의 시각만 고칠 때는 먹은 시각만 바꾼다 — 처음 적은 사람(entered_by·entered_via)은
+ * 그대로(아이가 직접 누른 기록이 '엄마가 대신'으로 바뀌지 않게). 고친 사람은 updated_by에 남는다.
+ * 아직 답이 없거나 '안 먹어요'였으면 보통 답하기(store.answer).
+ */
+export async function takenAt(
+  store: {
+    write: (t: string, r: Record<string, unknown>) => Promise<unknown>
+    answer: (id: string, a: 'taken', o: { takenAt: string; personId?: string }) => Promise<void>
+  },
+  dose: Dose,
+  iso: string,
+  personId?: string,
+) {
+  if (dose.status === 'taken') await store.write('dose_occurrence', { id: dose.id, taken_at: iso })
+  else await store.answer(dose.id, 'taken', { takenAt: iso, personId })
+}
+
+/** DEC-015: 아직 오지 않은 회차(예정·미룬 시각이 지금보다 뒤) — 오늘 정리에서 '먹었어요'로 적지 않는다 */
+export function notCome(d: Dose, nowMs: number): boolean {
+  if (done(d)) return false
+  const at = d.status === 'postponed' && d.movedAt ? Date.parse(d.movedAt) : localToDate(d.plannedAt).getTime()
+  return at > nowMs
+}
+
+/**
  * 약 물음 카드(C1) → 답하면 기록 줄(C2). 버튼은 누르는 사람의 말(B5 2.2):
  * 본인 '먹었어요' · 보호자가 아이 대신 '먹였어요' · 어른 대신 '대신 적기'
  */
@@ -44,6 +70,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   const { dose } = props
   const [sheet, setSheet] = useState<'later' | 'time' | 'early' | null>(null)
   const skipped = useRows('dose_exception', { occurrence_id: dose.id })
+  const occ = useRows('dose_occurrence', { id: dose.id })[0]
   const self = app.person === app.me
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const yes = self ? '먹었어요' : child ? '먹였어요' : '대신 적기'
@@ -63,8 +90,13 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   }
 
   if (done(dose)) {
+    // D-050: 내가 적은 답만 오른쪽, 아이·다른 가족이 적은 답은 왼쪽에 누가 답했는지(D-030과 같은 기준)
+    const writer = occ?.entered_by ? String(occ.entered_by) : ''
+    const mine = !writer || writer === app.me
+    const who = mine ? '' : nameOf(app.persons, writer) || '가족'
     return (
-      <div className="bubble me" aria-label={`${slotName(dose)} 기록`}>
+      <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
+        {who && <span className="sub">{josa(who, '가')} 답함</span>}
         <div>
           <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
           <span className="sub"> · {slotName(dose)}</span>
@@ -80,7 +112,11 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
         {sheet === 'time' && (
           <TakenTimeSheet
             dose={dose}
-            onPick={(iso) => answer('taken', { takenAt: iso })}
+            onPick={async (iso) => {
+              await takenAt(app.store, dose, iso, app.person ?? undefined)
+              setSheet(null)
+              app.bump()
+            }}
             onClose={() => setSheet(null)}
           />
         )}

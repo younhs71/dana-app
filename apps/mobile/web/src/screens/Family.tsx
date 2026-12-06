@@ -106,7 +106,8 @@ export function InviteAccept(props: {
     try {
       const me0 = name.trim() ? { display_name: name.trim() } : undefined
       const out = await app.invites.accept(props.link ? { link_token: props.link, me: me0 } : { code, me: me0 })
-      await app.store.sync()
+      // D-054: 이어진 뒤 받아 오기가 늦어도 화면을 붙잡지 않는다(8초 넘으면 다음으로, 받기는 뒤에서 이어짐)
+      await Promise.race([app.store.sync().catch(() => false), new Promise((r) => setTimeout(r, 8000))])
       const me = (out as { me?: string }).me ?? out.person_id
       app.setMe(me)
       app.setPerson(out.person_id)
@@ -176,6 +177,11 @@ export function InviteAccept(props: {
             </button>
           )}
         </>
+      )}
+      {busy && (
+        <p className="sub" data-testid="OGC-busy">
+          가족과 잇는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
+        </p>
       )}
       {error && <p className="notice">{error}</p>}
     </Screen>

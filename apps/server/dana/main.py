@@ -3,6 +3,7 @@
 도메인마다 routers/<도메인>.py 하나. 새 도메인(가족·약·기록·대화방·알림·동기화)도 같은 모양으로 더한다(개발표준 3.1).
 """
 
+import logging
 import time
 
 from fastapi import FastAPI, Request
@@ -17,6 +18,8 @@ from .config import settings
 from .db import session_factory
 from .routers import app_version, devices, drugs, health, jobs, links, metrics, people, sync
 
+log = logging.getLogger("dana.api")
+
 app = FastAPI(title="dana-api", docs_url=None, redoc_url=None)
 
 app.add_exception_handler(errors.DanaError, errors.dana_error_handler)
@@ -25,15 +28,6 @@ app.add_exception_handler(RequestValidationError, errors.validation_error_handle
 
 # 응답 압축(1KB 이상). 목록·동기화 응답의 전송 시간을 줄인다
 app.add_middleware(GZipMiddleware, minimum_size=1024)
-# 화면(WebView·보호자 웹)이 fetch로 바로 부른다. 쿠키는 쓰지 않는다(토큰은 Authorization 머리글)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in settings().cors_origins.split(",") if o.strip()],
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Dana-App"],
-    expose_headers=["Server-Timing"],
-    max_age=86400,  # 사전 확인(OPTIONS)을 하루 동안 다시 하지 않게 → 왕복 한 번 절약
-)
 
 
 @app.middleware("http")
@@ -80,3 +74,28 @@ if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1�
     async def inject_faults(request: Request, call_next):  # noqa: ANN001, ANN201
         hit = test_faults.take(request)
         return hit if hit is not None else await call_next(request)
+
+
+@app.middleware("http")
+async def unhandled_as_json(request: Request, call_next):  # noqa: ANN001, ANN201
+    """잡히지 않은 오류도 CORS 안쪽에서 JSON 500으로(D-006). 바깥 ServerErrorMiddleware가 내면 CORS 머리글이 없어
+    WebView fetch가 '연결 안 됨'으로 보고 화면이 서버 오류를 연결 문제로 안내한다."""
+    try:
+        return await call_next(request)
+    except Exception:  # noqa: BLE001
+        log.exception("unhandled %s %s", request.method, request.url.path)
+        status, code, message = errors.SERVER_ERROR
+        return JSONResponse(errors.body(code, message), status_code=status)
+
+
+# 화면(WebView·보호자 웹)이 fetch로 바로 부른다. 쿠키는 쓰지 않는다(토큰은 Authorization 머리글).
+# CORS는 **맨 마지막에 더해 맨 바깥**에 둔다(D-006): 426(판 정책)·오류 주입·500처럼 다른 미들웨어가 바로 돌려주는
+# 응답에도 CORS 머리글이 붙어야 화면이 상태 코드를 읽고 연결 문제와 서버 오류를 나눠 안내할 수 있다.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings().cors_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Dana-App"],
+    expose_headers=["Server-Timing"],
+    max_age=86400,  # 사전 확인(OPTIONS)을 하루 동안 다시 하지 않게 → 왕복 한 번 절약
+)

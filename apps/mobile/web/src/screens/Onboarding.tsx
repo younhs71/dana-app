@@ -423,11 +423,20 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               onChange={(place) => setPractice({ ...practice, place, saved: false })}
             />
             <p className="sub">얼마나 아파요?</p>
-            <Chips
-              options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
-              value={practice.level}
-              onChange={(level) => setPractice({ ...practice, level, saved: false })}
-            />
+            {/* D-052: 세기는 S1과 같은 살구 면(0.81 정리: 세기 1~5만 살구) */}
+            <div className="scale five" data-testid="O02-scale">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  data-testid={`O02-chip-${n}`}
+                  className={practice.level === n ? 'on' : ''}
+                  aria-pressed={practice.level === n}
+                  onClick={() => setPractice({ ...practice, level: n, saved: false })}
+                >
+                  <b>{n}</b>
+                </button>
+              ))}
+            </div>
             <button
               className="btn answer"
               disabled={!practice.place || !practice.level}
@@ -623,7 +632,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <YearPicker value={year} steps={[-10, -1, 1, 10]} onChange={setYear} label={`${age}세`} />
             <p className="section">성별 · 골라도, 안 골라도 돼요</p>
             <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : (v as typeof sex))} />
-            {(age <= 13 || age >= 65) && <p className="notice">한 단계씩 천천히 보여 드릴게요</p>}
+            {/* D-049 · I-005: 본인 길만 */}
+            {!isOther && (age <= 13 || age >= 65) && <p className="notice">한 단계씩 천천히 보여 드릴게요</p>}
             <p className="sub">태어난 해와 성별은 진료 한 장에만 써요</p>
           </Screen>
         )

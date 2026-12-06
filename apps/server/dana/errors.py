@@ -26,6 +26,7 @@ DB_UNAVAILABLE = (503, "COM0001", "DB 연결 안 됨")
 FORBIDDEN = (403, "COM0002", "권한 없음")
 NOT_FOUND = (404, "COM0003", "없는 주소")
 INVALID_REQUEST = (422, "COM0004", "요청 형식이 맞지 않음")
+SERVER_ERROR = (500, "COM0005", "서버 오류")
 # 기기
 NO_TOKEN = (401, "DEV0001", "기기 토큰이 없습니다")
 UNKNOWN_DEVICE = (401, "DEV0002", "등록되지 않았거나 해제된 기기입니다")

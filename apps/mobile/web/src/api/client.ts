@@ -17,7 +17,11 @@ export interface ApiRequest {
   method: Method
   path: string
   body?: unknown
+  /** 이 시간 안에 답이 없으면 끊는다(D-054: 2분 멈춤 대신 '연결' 안내). 기본 20초 */
+  timeoutMs?: number
 }
+
+export const DEFAULT_TIMEOUT_MS = 20_000
 
 export interface ApiResponse<T = unknown> {
   status: number
@@ -55,11 +59,18 @@ export function createApi(base: string, auth: AuthSource, fetchImpl: FetchLike =
     const headers: Record<string, string> = { Accept: 'application/json', 'X-Dana-App': appHeader }
     if (token) headers.Authorization = `Bearer ${token}`
     if (req.body !== undefined) headers['Content-Type'] = 'application/json'
-    return fetchImpl(root + req.path, {
-      method: req.method,
-      headers,
-      body: req.body === undefined ? undefined : JSON.stringify(req.body),
-    })
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), req.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+    try {
+      return await fetchImpl(root + req.path, {
+        method: req.method,
+        headers,
+        body: req.body === undefined ? undefined : JSON.stringify(req.body),
+        signal: ctl.signal,
+      })
+    } finally {
+      clearTimeout(timer)
+    }
   }
   return async function call<T = unknown>(req: ApiRequest): Promise<ApiResponse<T>> {
     if (!isAllowedPath(req.path)) throw new ApiError(`허용되지 않은 경로: ${req.path}`, 0)

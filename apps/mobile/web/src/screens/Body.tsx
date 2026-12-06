@@ -11,7 +11,7 @@ import { useLeaveGuard } from '../ui/leave'
 import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
 import { telHref } from '../data/tel'
 import { SickCard, SickCardEdit } from './SickCard'
-import { slotName, TakenTimeSheet, useDoses } from './Dose'
+import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
 import { josa } from '../app/josa'
 import { PersonChips } from './PersonChips'
@@ -105,12 +105,9 @@ export function SymptomRecord(props: {
       severity_word: w.value,
       started_at: (started > now ? now : started).toISOString(),
       timer_started_at: important ? now.toISOString() : null,
-      duration_min: important
-        ? null
-        : lasted && lasted > 0
-          ? lasted
-          : ((p!.default_duration_min as number | null) ?? null),
-      duration_unknown: !important && lasted === -1,
+      // D-053 · I-020: 고르지 않으면 지속 시간 없음 → '얼마나 오래인지 모름'(곳 기본값으로 채우지 않음)
+      duration_min: !important && lasted && lasted > 0 ? lasted : null,
+      duration_unknown: !important && !(lasted && lasted > 0),
       local_date: todayIso(now),
       entered_by: app.me,
       entered_via: who.via,
@@ -347,6 +344,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
   const noneDay = useRows('no_symptom_day', { person_id: who.person, local_date: today })
   const [timeFor, setTimeFor] = useState<string | null>(null)
+  const timeDose = doses.find((d) => d.id === timeFor) ?? null
   const [place, setPlace] = useState<string | null>(null)
   const words = WORDS[who.scale] ?? WORDS.adult5
   const yes = who.via === 'self' ? '먹었어요' : '먹였어요'
@@ -408,54 +406,53 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
           <button className="btn text small" data-testid="S8-fix-dose" onClick={() => setTimeFor(d.id)}>
             고치기 ›
           </button>
-          {timeFor === d.id && (
-            <TakenTimeSheet
-              dose={d}
-              onClose={() => setTimeFor(null)}
-              onPick={async (iso) => {
-                await app.store.answer(d.id, 'taken', { takenAt: iso, personId: who.person })
-                setTimeFor(null)
-                app.bump()
-              }}
-            />
-          )}
         </div>
       ))}
-      {open.map((d) => (
-        <div key={d.id} className="card">
-          <div className="row">
-            <span className="grow">
-              {slotName(d)} · {hhmm(d.plannedAt)}
+      {open.map((d) =>
+        // DEC-015: 아직 오지 않은 회차는 '미등록(아직 안 옴)' — 미리 '먹었어요'로 적지 않는다
+        notCome(d, nowDate().getTime()) ? (
+          <div key={d.id} className="row done-line" data-testid={`S8-notyet-${d.id}`}>
+            <span className="grow sub">
+              {slotName(d)} · {hhmm(d.plannedAt)} · 미등록(아직 안 옴)
             </span>
-            <span className="sub">기록이 아직 없어요</span>
           </div>
-          <div className="row">
-            <button className="btn small grow" onClick={() => setTimeFor(d.id)}>
-              {yes}
-            </button>
-            <button
-              className="btn small grow"
-              onClick={async () => {
-                await app.store.answer(d.id, 'not_taken', { personId: who.person })
-                app.bump()
-              }}
-            >
-              안 먹었어요
-            </button>
+        ) : (
+          <div key={d.id} className="card">
+            <div className="row">
+              <span className="grow">
+                {slotName(d)} · {hhmm(d.plannedAt)}
+              </span>
+              <span className="sub">기록이 아직 없어요</span>
+            </div>
+            <div className="row">
+              <button className="btn small grow" onClick={() => setTimeFor(d.id)}>
+                {yes}
+              </button>
+              <button
+                className="btn small grow"
+                onClick={async () => {
+                  await app.store.answer(d.id, 'not_taken', { personId: who.person })
+                  app.bump()
+                }}
+              >
+                안 먹었어요
+              </button>
+            </div>
           </div>
-          {timeFor === d.id && (
-            <TakenTimeSheet
-              dose={d}
-              onClose={() => setTimeFor(null)}
-              onPick={async (iso) => {
-                await app.store.answer(d.id, 'taken', { takenAt: iso, personId: who.person })
-                setTimeFor(null)
-                app.bump()
-              }}
-            />
-          )}
-        </div>
-      ))}
+        ),
+      )}
+      {/* D-051: 시트는 흐린 줄(opacity) 안이 아니라 화면 맨 아래에 한 번 — 비치지 않고 '다 적었어요' 위에 */}
+      {timeDose && (
+        <TakenTimeSheet
+          dose={timeDose}
+          onClose={() => setTimeFor(null)}
+          onPick={async (iso) => {
+            await takenAt(app.store, timeDose, iso, who.person)
+            setTimeFor(null)
+            app.bump()
+          }}
+        />
+      )}
       <strong>오늘 몸</strong>
       {records.length > 0 && <p className="sub">낮에 적은 것은 그대로 두고 더 적어요</p>}
       {records.map((r) => (
@@ -596,7 +593,12 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
           <div className="group">
             {doses.length === 0 && <p className="sub pad">이날 먹을 약이 없었어요</p>}
             {doses.map((d) => (
-              <button key={d.id} className="row dose-row med-row list-row" onClick={() => setFixDose(d)}>
+              <button
+                key={d.id}
+                className="row dose-row med-row list-row"
+                disabled={notCome(d, nowDate().getTime())}
+                onClick={() => setFixDose(d)}
+              >
                 <span className="when big">{hhmm(d.plannedAt)}</span>
                 <span className="grow">
                   {slotName(d)}
@@ -607,9 +609,11 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
                     ? '먹었어요'
                     : d.status === 'not_taken'
                       ? '안 먹어요'
-                      : d.status === 'postponed'
-                        ? '미룸'
-                        : '기록이 아직 없어요'}
+                      : notCome(d, nowDate().getTime())
+                        ? '미등록(아직 안 옴)'
+                        : d.status === 'postponed'
+                          ? '미룸'
+                          : '기록이 아직 없어요'}
                 </span>
               </button>
             ))}
@@ -664,7 +668,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
           dose={pickTime}
           onClose={() => setPickTime(null)}
           onPick={async (iso) => {
-            await app.store.answer(pickTime.id, 'taken', { takenAt: iso, personId: who.person })
+            await takenAt(app.store, pickTime, iso, who.person)
             app.bump()
             setPickTime(null)
           }}
@@ -684,7 +688,8 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
     `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
   )
   const firstTime = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
-  const firstDur = r.duration_unknown ? -1 : Number(r.duration_min ?? 30)
+  const firstDur =
+    r.duration_unknown || r.duration_min === null || r.duration_min === undefined ? -1 : Number(r.duration_min) // D-053: 없으면 30으로 채우지 않음
   const [dur, setDur] = useState<number>(firstDur)
   const [sure, setSure] = useState(false)
   // I-009: 바뀐 것이 없으면 저장하지 않는다('고침' 표시가 붙지 않게)
