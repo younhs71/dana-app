@@ -107,7 +107,12 @@ export function InviteAccept(props: {
       const me0 = name.trim() ? { display_name: name.trim() } : undefined
       const out = await app.invites.accept(props.link ? { link_token: props.link, me: me0 } : { code, me: me0 })
       // D-054: 이어진 뒤 받아 오기가 늦어도 화면을 붙잡지 않는다(8초 넘으면 다음으로, 받기는 뒤에서 이어짐)
-      await Promise.race([app.store.sync().catch(() => false), new Promise((r) => setTimeout(r, 8000))])
+      // R7 K1 부르는 말: 8초 넘게 받으면 먼저 다음 화면으로 가지만, 받기가 끝나면 다시 그리게(bump) — K1이 '가족'에 머물지 않게
+      const got = app.store
+        .sync()
+        .catch(() => false)
+        .finally(() => app.bump())
+      await Promise.race([got, new Promise((r) => setTimeout(r, 8000))])
       const me = (out as { me?: string }).me ?? out.person_id
       app.setMe(me)
       app.setPerson(out.person_id)

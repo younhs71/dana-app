@@ -83,3 +83,8 @@ export function notYet(
 export function fromLabel(day: string, today: string): string {
   return day === addDays(today, 1) ? '내일부터' : `${monthDay(day)}부터`
 }
+
+/** 아픈 곳 세기 말: '3/5', 중요 증상으로 세기 없이 적은 것은 '세기 모름'(검수 t1808 ①) */
+export function sev(r: Record<string, unknown>): string {
+  return r.severity === null || r.severity === undefined ? '세기 모름' : `${String(r.severity)}/5`
+}

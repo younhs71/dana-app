@@ -89,7 +89,8 @@ def validate(db: Session, table: str, v: dict, pid: str) -> None:
     if table == "symptom_record" and ("severity" in v or "severity_word" in v):
         person = _person(db, pid)
         words = spec.SEVERITY_WORDS.get(person.severity_scale if person else "adult5", {})
-        if words.get(v.get("severity_word") or "") != v.get("severity"):
+        both_none = v.get("severity_word") is None and v.get("severity") is None  # 세기 모름(중요 증상 바로 S3)
+        if not both_none and words.get(v.get("severity_word") or "") != v.get("severity"):
             raise Reject("invalid", "symptom_record: 세기와 고른 말이 척도에 맞지 않음")
 
 
@@ -252,6 +253,24 @@ def child_extra(db: Session, table: str, v: dict, current: Any, pid: str) -> Non
         raise Reject("forbidden")
 
 
+def _restore(db: Session, actor: Actor, change: dict) -> dict:
+    """D-072 · D-076: 권한이 없어 거절한 줄은 폰이 되돌리게 — 있던 줄이면 서버 줄(볼 수 있을 때), 새 줄이면 missing"""
+    try:
+        table = change.get("table")
+        rid = (change.get("row") or {}).get("id")
+        if table not in SYNC_TABLES or not rid:
+            return {}
+        current = rows.get(db, table, rid)
+        if current is None:
+            return {"missing": True}
+        pid = _person_for(db, table, {}, current)
+        if pid and actor.can_read(str(pid)):
+            return {"row": rows.open_row(db, table, current)}
+    except Exception:  # noqa: BLE001 — 되돌리기 도움은 없어도 거절 결과는 그대로
+        return {}
+    return {}
+
+
 def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool]) -> dict:
     table, op, raw = change.get("table"), change.get("op", "upsert"), change.get("row") or {}
     if table not in SYNC_TABLES:
@@ -394,6 +413,8 @@ def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
                 res = apply(db, actor, ch, consent_cache)
         except Reject as r:
             res = {"status": r.status, **({"message": r.message} if r.message else {})}
+            if r.status == "forbidden" and not r.message:
+                res.update(_restore(db, actor, ch))
         except rows.InvalidValueError as e:
             res = {"status": "invalid", "message": str(e)}
         if res.get("status") == "consent_required":

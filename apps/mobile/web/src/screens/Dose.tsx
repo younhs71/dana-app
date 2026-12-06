@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
@@ -78,6 +79,24 @@ export function notCome(d: Dose, nowMs: number): boolean {
  * 약 물음 카드(C1) → 답하면 기록 줄(C2). 버튼은 누르는 사람의 말(B5 2.2):
  * 본인 '먹었어요' · 보호자가 아이 대신 '먹였어요' · 어른 대신 '대신 적기'
  */
+/** I-043: 이 폰에서 한 답(회차별, 폰에만). 다른 가족 답이 먼저 들어가 바뀌었는지 알려 주려고 */
+const myAnswer = {
+  get(id: string): string | null {
+    try {
+      return localStorage.getItem(`dana.myAnswer.${id}`)
+    } catch {
+      return null
+    }
+  },
+  set(id: string, v: string) {
+    try {
+      localStorage.setItem(`dana.myAnswer.${id}`, v)
+    } catch {
+      /* 저장이 안 되는 곳이면 알림만 없음 */
+    }
+  },
+}
+
 /** 지금 답할 수 있는 물음(DEC-017 ①: 예정·미룬 시각 1시간 전부터, 답하지 않은 것) */
 export function answerable(d: Dose, nowMs: number): boolean {
   if (done(d)) return false
@@ -94,6 +113,7 @@ function useDoseAnswer(dose: Dose, now: Date) {
   const planned = localToDate(dose.plannedAt)
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
     await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined })
+    if (a !== 'later') myAnswer.set(dose.id, a === 'taken' ? 'taken' : 'not_taken')
     setSheet(null)
     app.bump()
   }
@@ -147,6 +167,9 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     const writer = occ?.entered_by ? String(occ.entered_by) : ''
     const mine = !writer || writer === app.me
     const who = mine ? '' : writerName(writer)
+    // I-043: 이 폰에서 다르게 답했는데 다른 가족의 답이 먼저 들어갔으면 한 줄 알림
+    const mineWas = mine ? null : myAnswer.get(dose.id)
+    const replaced = mineWas && mineWas !== dose.status
     return (
       <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
         {who && <span className="sub">{josa(who, '가')} 답함</span>}
@@ -157,6 +180,12 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
             <span className="sub"> · {skipped.length}개는 안 먹음</span>
           )}
         </div>
+        {replaced && (
+          <span className="sub" data-testid="C2-replaced">
+            {josa(who, '가')} 먼저 &lsquo;{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}&rsquo;로 적었어요 · 이
+            폰의 답은 들어가지 않았어요
+          </span>
+        )}
         {dose.status === 'taken' && (
           <button className="btn text" onClick={() => setSheet('time')}>
             기록됨 · 시각 고치기
@@ -242,16 +271,20 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
  * 2차 G8 대화방 아래 고정 답 줄(B4 v0.81 C1): 11px "↳ '먹었어요?'에 답하기 · 1/2" + 버튼 셋 한 줄.
  * 답할 물음이 없으면 그리지 않는다(원래 아래 줄로 돌아감). 이른 것부터 하나씩
  */
-export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date }) {
+export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date; children?: ReactNode }) {
   const now = (props.now ?? (() => nowDate()))()
   const asks = props.doses
     .filter((d) => answerable(d, now.getTime()))
     .sort((a, b) => localToDate(a.movedAt ?? a.plannedAt).getTime() - localToDate(b.movedAt ?? b.plannedAt).getTime())
   if (!asks.length) return null
-  return <AnswerBarFor key={asks[0].id} dose={asks[0]} count={asks.length} now={now} />
+  return (
+    <AnswerBarFor key={asks[0].id} dose={asks[0]} count={asks.length} now={now}>
+      {props.children}
+    </AnswerBarFor>
+  )
 }
 
-function AnswerBarFor(props: { dose: Dose; count: number; now: Date }) {
+function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: ReactNode }) {
   const act = useDoseAnswer(props.dose, props.now)
   return (
     <div className="answer-bar" data-testid="C1-answer-bar" role="group" aria-label="물음에 답하기">
@@ -271,6 +304,7 @@ function AnswerBarFor(props: { dose: Dose; count: number; now: Date }) {
         </button>
       </div>
       {act.sheets}
+      {props.children}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MoodPic } from '../ui/yeonami'
-import { nameOf, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
 import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
@@ -90,6 +90,7 @@ export function SymptomRecord(props: {
   const [ago, setAgo] = useState(0)
   const [lasted, setLasted] = useState<number | null>(null)
   const [long, setLong] = useState(false)
+  const [needSev, setNeedSev] = useState(false)
   const { tryLeave, guard } = useLeaveGuard(Boolean(place || word))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
@@ -98,15 +99,16 @@ export function SymptomRecord(props: {
   async function save(important: boolean) {
     const now = nowDate()
     const started = ago === -1 ? new Date(nowDate().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
-    const w = words.find((x) => x.value === word)!
+    // 검수 t1808 ①: 중요 증상은 세기 없이 바로 S3 — 고르지 않았으면 세기 모름(null), S3 끝난 뒤 물음
+    const w = words.find((x) => x.value === word)
     const id = newId()
-    await app.store.write('symptom_record', {
+    const row = {
       id,
       person_id: who.person,
       place_id: p!.id,
       place_name: String(p!.name),
-      severity: w.n,
-      severity_word: w.value,
+      severity: w?.n ?? null,
+      severity_word: w?.value ?? null,
       started_at: (started > now ? now : started).toISOString(),
       timer_started_at: important ? now.toISOString() : null,
       // D-053 · I-020: 고르지 않으면 지속 시간 없음 → '얼마나 오래인지 모름'(곳 기본값으로 채우지 않음)
@@ -116,7 +118,15 @@ export function SymptomRecord(props: {
       entered_by: app.me,
       entered_via: who.via,
       created_at: now.toISOString(),
-    })
+    }
+    try {
+      await app.store.write('symptom_record', row)
+    } catch (e) {
+      // 세기 모름을 받지 못하는 옛 앱(폰 DB가 세기를 꼭 요구)이면 세기를 먼저 고르게 안내
+      if (w) throw e
+      setNeedSev(true)
+      return
+    }
     app.bump()
     if (important) props.onImportant(id)
     else if (p!.sick_card || p!.guide) setCard(p!)
@@ -142,10 +152,11 @@ export function SymptomRecord(props: {
           ))}
         </div>
         {Boolean(p?.important) && (
-          <button className="imp-note" data-testid="S1-important" disabled={!word} onClick={() => save(true)}>
+          <button className="imp-note" data-testid="S1-important" onClick={() => save(true)}>
             {josa(p?.name, '는')} 중요 증상이에요 → 중요 증상으로 기록하기 ›
           </button>
         )}
+        {needSev && !word && <p className="notice">이 앱 판에서는 세기를 먼저 골라 주세요</p>}
         <div>
           <p className="sym-label">얼마나</p>
           <div className={words.length === 5 ? 'scale five' : 'scale'}>
@@ -253,8 +264,17 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
   const famTel = telHref(app.persons.find((p) => p.id === rec?.person_id)?.guardian_phone)
   // 시간을 재는 중엔 폰 뒤로 버튼으로 화면을 떠나지 않는다(앱만 뒤로 가고 시간은 계속 잼). 끝은 '끝났어요'로
   useBack(() => false)
-  async function end() {
-    await app.store.write('symptom_record', { id: props.recordId, duration_min: Math.max(1, Math.round(sec / 60)) })
+  const [askSev, setAskSev] = useState(false)
+  const scale = String(app.persons.find((p) => p.id === rec?.person_id)?.severity_scale ?? 'adult5')
+  const words = WORDS[scale] ?? WORDS.adult5
+  // 검수 t1808 ①: 세기 없이 시작했으면 끝난 뒤 한 번 묻는다('모름'이면 비워 둠). 걸린 시간과 한 번에 저장(D-065 고침 아님)
+  async function end(w?: { n: number; value: string } | null) {
+    if (w === undefined && rec && (rec.severity === null || rec.severity === undefined)) return setAskSev(true)
+    await app.store.write('symptom_record', {
+      id: props.recordId,
+      duration_min: Math.max(1, Math.round(sec / 60)),
+      ...(w ? { severity: w.n, severity_word: w.value } : {}),
+    })
     app.bump()
     props.onDone()
   }
@@ -301,9 +321,24 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
       )}
       <p className="notice">숨쉬기 힘들거나 의식이 흐리면 바로 119에 전화하세요</p>
       {/* D-039 끝은 큰 경고색 면으로 */}
-      <button className="btn warn big" data-testid="S3-done" onClick={end}>
+      <button className="btn warn big" data-testid="S3-done" onClick={() => void end()}>
         끝났어요
       </button>
+      {askSev && (
+        <Sheet title="얼마나 심했어요?" onClose={() => void end(null)}>
+          <div className={words.length === 5 ? 'scale five' : 'scale'} data-testid="S3-severity">
+            {words.map((w) => (
+              <button key={w.value} onClick={() => void end(w)}>
+                <b>{words.length === 5 ? w.n : '●'.repeat(Math.ceil(w.n / 2))}</b>
+                <small>{w.label.replace(/^\d\s*/, '')}</small>
+              </button>
+            ))}
+          </div>
+          <button className="btn text" data-testid="S3-severity-unknown" onClick={() => void end(null)}>
+            모르겠어요
+          </button>
+        </Sheet>
+      )}
     </Screen>
   )
 }
@@ -312,6 +347,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
 export function PlaceList(props: { onBack: () => void }) {
   const app = useApp()
   const who = useWho()
+  const can = useCanWrite(who.person)
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order')
   const [name, setName] = useState('')
   const [edit, setEdit] = useState<Row | null>(null)
@@ -321,60 +357,67 @@ export function PlaceList(props: { onBack: () => void }) {
   }
   return (
     <Screen id="S0" title="아픈 곳 목록" onBack={props.onBack}>
-      <p className="why">의료진 안내에 따라 가족이 정해요. 중요로 고른 곳은 기록할 때 시간을 재요.</p>
-      <div className="group">
-        {places.map((p) => (
-          <div key={p.id} className="row place-row">
-            <strong className="grow">{String(p.name)}</strong>
-            <button
-              className={p.important ? 'chip on' : 'chip'}
-              aria-pressed={Boolean(p.important)}
-              onClick={() => write({ id: p.id, important: !p.important })}
-            >
-              중요
-            </button>
-            <button
-              className={p.visible ? 'chip on' : 'chip'}
-              aria-pressed={Boolean(p.visible)}
-              onClick={() => write({ id: p.id, visible: !p.visible })}
-            >
-              보이기
-            </button>
-            <button className={p.sick_card ? 'chip on' : 'chip'} onClick={() => setEdit(p)}>
-              카드
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        <input
-          className="field grow"
-          aria-label="새 아픈 곳"
-          placeholder="새 아픈 곳 (예: 무릎)"
-          value={name}
-          maxLength={20}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button
-          className="btn small answer"
-          disabled={!name.trim()}
-          onClick={async () => {
-            await write({
-              id: newId(),
-              person_id: who.person,
-              name: name.trim(),
-              sort_order: places.length,
-              visible: true,
-              important: false,
-            })
-            setName('')
-          }}
-        >
-          + 더하기
-        </button>
-      </div>
-      <p className="sub">'카드'에 병원에서 알려 준 안내를 적어 두면, 그 곳을 기록할 때 아플 때 카드가 보여요</p>
-      {edit && <SickCardEdit place={edit} onClose={() => setEdit(null)} />}
+      {!can && (
+        <p className="notice" role="status" data-testid="S0-readonly">
+          보기만이라 바꿀 수 없어요
+        </p>
+      )}
+      <fieldset className="plain" disabled={!can}>
+        <p className="why">의료진 안내에 따라 가족이 정해요. 중요로 고른 곳은 기록할 때 시간을 재요.</p>
+        <div className="group">
+          {places.map((p) => (
+            <div key={p.id} className="row place-row">
+              <strong className="grow">{String(p.name)}</strong>
+              <button
+                className={p.important ? 'chip on' : 'chip'}
+                aria-pressed={Boolean(p.important)}
+                onClick={() => write({ id: p.id, important: !p.important })}
+              >
+                중요
+              </button>
+              <button
+                className={p.visible ? 'chip on' : 'chip'}
+                aria-pressed={Boolean(p.visible)}
+                onClick={() => write({ id: p.id, visible: !p.visible })}
+              >
+                보이기
+              </button>
+              <button className={p.sick_card ? 'chip on' : 'chip'} onClick={() => setEdit(p)}>
+                카드
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="row">
+          <input
+            className="field grow"
+            aria-label="새 아픈 곳"
+            placeholder="새 아픈 곳 (예: 무릎)"
+            value={name}
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            className="btn small answer"
+            disabled={!name.trim()}
+            onClick={async () => {
+              await write({
+                id: newId(),
+                person_id: who.person,
+                name: name.trim(),
+                sort_order: places.length,
+                visible: true,
+                important: false,
+              })
+              setName('')
+            }}
+          >
+            + 더하기
+          </button>
+        </div>
+        <p className="sub">'카드'에 병원에서 알려 준 안내를 적어 두면, 그 곳을 기록할 때 아플 때 카드가 보여요</p>
+        {edit && <SickCardEdit place={edit} onClose={() => setEdit(null)} />}
+      </fieldset>
     </Screen>
   )
 }
@@ -516,7 +559,9 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
         <div key={String(r.id)} className="row done-line">
           <span className="grow sub">
             ✓ {hhmm(String(r.started_at))} {String(r.place_name)} ·{' '}
-            {words.find((w) => w.n === Number(r.severity))?.label ?? ''}
+            {r.severity === null || r.severity === undefined
+              ? '세기 모름'
+              : (words.find((w) => w.n === Number(r.severity))?.label ?? '')}
           </span>
           <button className="btn text small" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
             고치기 ›
@@ -618,7 +663,10 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
             <div key={r.id} className="card">
               <div className="row">
                 <strong className="grow">{String(r.place_name)}</strong>
-                <span>{words.find((w) => w.value === r.severity_word)?.label ?? `${String(r.severity)}/5`}</span>
+                <span>
+                  {words.find((w) => w.value === r.severity_word)?.label ??
+                    (r.severity === null || r.severity === undefined ? '세기 모름' : `${String(r.severity)}/5`)}
+                </span>
               </div>
               <div className="row">
                 <p className="sub grow">

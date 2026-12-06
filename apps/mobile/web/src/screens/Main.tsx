@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
-import { addDays, fromLabel, hhmm, localDay, localToDate, monthDay } from '../app/time'
+import { nameOf, RECENT, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
+import { addDays, fromLabel, hhmm, localDay, localToDate, monthDay, sev } from '../app/time'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
@@ -487,6 +487,35 @@ export function ChatRoom(props: {
     setLine('')
     app.bump()
   }
+  // D-074: 답 줄이 있어도 원래 아래 줄(대신 적기 · 응원 보내기 · ＋ / 아픈 곳 · 오늘 정리 · ＋)은 그대로 — 답하기 전에도 응원 · ＋
+  const foot = (
+    <div className="room-foot">
+      {self ? (
+        <>
+          <button className="btn primary" onClick={() => props.go('symptom')}>
+            아픈 곳 기록하기
+          </button>
+          <button className="btn" onClick={() => props.go('night')}>
+            오늘 정리
+          </button>
+        </>
+      ) : (
+        // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
+        <>
+          <button className="btn primary" data-testid="C1-record" onClick={() => setProxy(true)}>
+            대신 적기
+          </button>
+          <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
+            응원 보내기
+          </button>
+        </>
+      )}
+      <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
+        ＋
+      </button>
+    </div>
+  )
+
   return (
     <Screen id="C1" title={title} lead={<Face />} onBack={props.onBack}>
       {/* 2차 G8(B4 v0.81 C1): 머리 줄 아래 흰 카드 한 줄 — 다음 · 답 안 한 물음(안내 면, 테두리 없음) · 오늘 */}
@@ -626,9 +655,9 @@ export function ChatRoom(props: {
           <span>오늘 약을 다 챙겼어요</span>
         </Say>
       )}
-      {/* 2차 G8: 답할 약 물음이 있을 때만 아래 줄이 답 줄로, 답하면 원래 아래 줄로 */}
+      {/* 2차 G8: 답할 약 물음이 있으면 아래에 답 줄(D-074: 원래 아래 버튼 줄은 답 줄 아래 그대로, 적기 칸만 접음) */}
       {asks ? (
-        <DoseAnswerBar doses={doses} />
+        <DoseAnswerBar doses={doses}>{foot}</DoseAnswerBar>
       ) : (
         <>
           {self && (
@@ -647,31 +676,7 @@ export function ChatRoom(props: {
               </button>
             </div>
           )}
-          <div className="room-foot">
-            {self ? (
-              <>
-                <button className="btn primary" onClick={() => props.go('symptom')}>
-                  아픈 곳 기록하기
-                </button>
-                <button className="btn" onClick={() => props.go('night')}>
-                  오늘 정리
-                </button>
-              </>
-            ) : (
-              // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
-              <>
-                <button className="btn primary" data-testid="C1-record" onClick={() => setProxy(true)}>
-                  대신 적기
-                </button>
-                <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
-                  응원 보내기
-                </button>
-              </>
-            )}
-            <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
-              ＋
-            </button>
-          </div>
+          {foot}
         </>
       )}
       {plus && (
@@ -1094,34 +1099,24 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
           </button>
         )
       })}
+      {/* 검수 t1808 3장: 왼쪽 제목 · 오른쪽 짧은 요약 · › 한 줄 */}
       {recent.length > 0 && (
-        <button className="list-row card" onClick={() => props.go('records')}>
-          <span className="grow">
-            <strong>최근 아픈 곳</strong>
-            {recent.slice(0, 2).map((r) => (
-              <small key={r.id} style={{ display: 'block' }}>
-                {monthDay(String(r.local_date))} · {String(r.place_name ?? '')} · {String(r.severity)}/5
-              </small>
-            ))}
-          </span>
+        <button className="list-row card one-line" data-testid="H1-recent" onClick={() => props.go('records')}>
+          <strong className="grow">최근 아픈 곳</strong>
+          <small>
+            {String(recent[0].place_name ?? '')} · {sev(recent[0])}
+          </small>
           <span className="chev" aria-hidden>
             ›
           </span>
         </button>
       )}
       {week && week.total > 0 && (
-        <button className="list-row card" onClick={() => props.go('records')}>
-          <span className="grow">
-            <strong>이번 주 복용</strong>
-            <span className="week-dots" aria-hidden>
-              {week.days.map((d, i) => (
-                <i key={i} className={d === null ? 'none' : d ? 'on' : ''} />
-              ))}
-            </span>
-            <small>
-              {week.total}번 중 {week.taken}번 기록
-            </small>
-          </span>
+        <button className="list-row card one-line" data-testid="H1-week" onClick={() => props.go('records')}>
+          <strong className="grow">이번 주 복용</strong>
+          <small>
+            {week.total}번 중 {week.taken}번
+          </small>
           <span className="chev" aria-hidden>
             ›
           </span>
@@ -1192,6 +1187,7 @@ function MyMedsOne(props: {
   setPause: (v: boolean) => void
 }) {
   const app = useApp()
+  const can = useCanWrite()
   const { ended, setEnded, pause, setPause } = props
   const where = app.person ? { person_id: app.person } : null
   const bundles = useRows('med_bundle', where)
@@ -1284,10 +1280,17 @@ function MyMedsOne(props: {
           </div>
         )
       })}
-      <button className="btn answer add-med" onClick={props.addMed}>
-        ＋ 약 추가
-      </button>
-      {!ended && bundles.some((b) => b.status === 'active') && (
+      {/* D-076: 보기만이면 약 추가 · 알림 쉬기 길 없음 */}
+      {can ? (
+        <button className="btn answer add-med" onClick={props.addMed}>
+          ＋ 약 추가
+        </button>
+      ) : (
+        <p className="sub" data-testid="M6-readonly">
+          보기만이라 약을 더하거나 바꿀 수 없어요
+        </p>
+      )}
+      {can && !ended && bundles.some((b) => b.status === 'active') && (
         <button className="btn text" onClick={() => setPause(true)}>
           알림 쉬기
         </button>

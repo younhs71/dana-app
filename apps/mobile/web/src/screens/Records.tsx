@@ -93,7 +93,9 @@ export function Trend(props: { person: string }) {
         </div>
       )}
       {places.map(([name, rs]) => {
-        const avg = rs.reduce((s, r) => s + Number(r.severity), 0) / rs.length
+        // 세기 모름(중요 증상 · null)은 평균에서 뺌
+        const known = rs.filter((r) => r.severity !== null && r.severity !== undefined)
+        const avg = known.length ? known.reduce((s, r) => s + Number(r.severity), 0) / known.length : 0
         const top = rs.reduce((a, r) => (Number(r.severity) > Number(a.severity) ? r : a), rs[0])
         const when = [0, 0, 0, 0]
         for (const r of rs) {
@@ -108,7 +110,9 @@ export function Trend(props: { person: string }) {
               <span>{rs.length}번</span>
             </div>
             <p className="sub">
-              세기 평균 {avg.toFixed(1)}/5 · 가장 셌던 날 {monthDay(String(top.local_date))} ({Number(top.severity)}/5)
+              {known.length
+                ? `세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`
+                : '세기 모름'}
             </p>
             <div className="bars" aria-label="주로 언제">
               {['아침', '낮', '저녁', '밤'].map((l, i) => (

@@ -98,6 +98,11 @@ export function KidShell() {
 
   // K1 처음 열 때 한 번
   const [intro, setIntro] = useState(() => !seen('dana.kidIntro'))
+  // R7 K1 부르는 말: 처음 소개를 열 때 한 번 받아 보호자 부르는 말이 오면 바로 다시 그림
+  useEffect(() => {
+    if (intro) void app.refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // K8 새 응원(하루 안, 아직 안 본 것)
   const [cheerSeen, setCheerSeen] = useState(() => seenValue('dana.cheerSeen'))
   const newCheer =
@@ -672,7 +677,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
           {String(m.body)}
         </div>
       ))}
-      <p className="section">응원 보내기</p>
+      <p className="section">{app.person === app.me ? '가족에게 한마디' : '응원 보내기'}</p>
       <div className="chips">
         {cheers.map((t) => (
           <button key={t} className="chip" data-testid={`F3-cheer-${cheers.indexOf(t)}`} onClick={() => cheer(t)}>

@@ -3,7 +3,6 @@ import type { Row } from '../bridge/core'
 import type { Invites } from '../data/invites'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
-import { now } from './clock'
 
 /** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
 export interface App {
@@ -44,8 +43,9 @@ export function AppProvider(props: {
   const last = useRef(0)
   const { store } = props
   const refresh = useCallback(async () => {
-    if (now() - last.current < 5000) return false
-    last.current = now()
+    // D-073: 받기 간격은 실제 시계로 — 화면 시계(시험 __danaNow)를 뒤로 옮기면 now()가 지난번보다 작아져 받기가 멈췄음
+    if (Date.now() - last.current < 5000) return false
+    last.current = Date.now()
     const ok = await store.sync().catch(() => false)
     bump()
     return ok
@@ -131,3 +131,15 @@ export function useWriterName(person: string | null): (id: string) => string {
 
 /** 대화방에 보이는 최근 말 수(오래 써도 화면이 무거워지지 않게) */
 export const RECENT = 100
+
+/**
+ * D-072 · D-076: 이 폰 사람이 지금 고른 사람의 기록 · 설정을 바꿀 수 있나 — 본인이거나 '같이 기록'(manage).
+ * 보기만(view) 보호자는 화면에서 고치기 길을 끄고 "보기만이라 바꿀 수 없어요"(서버도 거절)
+ */
+export function useCanWrite(person?: string | null): boolean {
+  const app = useApp()
+  const who = person === undefined ? app.person : person
+  const links = useRows('care_link', app.me && who ? { guardian_id: app.me, person_id: who } : null)
+  if (!who || who === app.me) return true
+  return links.some((l) => l.permission === 'manage' && !l.deleted_at)
+}

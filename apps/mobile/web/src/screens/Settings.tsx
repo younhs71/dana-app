@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
-import { nameOf, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, monthDay, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
@@ -253,12 +253,8 @@ function failText(e: unknown): string {
   return failMessage(e, '바꾸지 못했어요. 다시 눌러 주세요')
 }
 
-/** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다 */
-function useCanManage(): boolean {
-  const app = useApp()
-  const mine = useRows('care_link', app.me && app.person ? { guardian_id: app.me, person_id: app.person } : null)
-  return app.person === app.me || mine.some((l) => l.permission === 'manage')
-}
+/** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다(useCanWrite와 같은 기준) */
+const useCanManage = () => useCanWrite()
 
 /**
  * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 내 기록 내보내기 ·
@@ -463,7 +459,10 @@ export function MyInfo(props: { onBack: () => void }) {
         </div>
       )}
       {[...latest.values()].some((c) => !c.granted) && (
-        <p className="notice">거둔 동의가 있어 새 기록이 서버로 가지 않아요. 다시 동의하면 이어서 보내요</p>
+        <p className="notice">
+          거둔 동의가 있어 새 기록이 서버로 가지 않아요. 다시 동의하면 그 뒤에 적은 기록부터 보내요 · 거둔 동안 적은
+          것은 이 폰에만 남아요
+        </p>
       )}
       {app.person && <ExportRecords person={app.person} />}
       {canErase && (
@@ -585,6 +584,11 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
     }
   }
 
+  // D-073: 가족 화면을 열 때 한 번 받기(새 보호자 · 권한 바뀜이 바로 보이게)
+  useEffect(() => {
+    void app.refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const subject = app.persons.find((p) => p.id === app.person)
   const [phone, setPhone] = useState<PhoneInfo | null>(null)
   useEffect(() => {

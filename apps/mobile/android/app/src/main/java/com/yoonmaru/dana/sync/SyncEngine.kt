@@ -26,7 +26,10 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         }
         d.metaPut(LocalStore.META_ME, meJson.getString("person_id"))
         d.metaPut(LocalStore.META_DEVICE, meJson.getString("device_id"))
-        val ok = push() && pull()
+        // D-073: 보내기가 실패해도(서버 오류 · 기다리는 줄) 받기는 한다 — 가족 · 권한 바뀜이 늦지 않게
+        val pushed = push()
+        val pulled = pull()
+        val ok = pushed && pulled
         if (ok) runCatching { Retention.pruneDaily(d) }
         return ok
     }
@@ -86,7 +89,18 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                 d.db.update(p.table, SQLiteDatabase.CONFLICT_NONE, cv, "id = ?", arrayOf(p.rowId))
             }
             "conflict" -> res.optJSONObject("row")?.let { d.putServerRow(p.table, it) } // 먼저 온 서버 줄이 맞다
-            else -> d.metaPut(META_REJECTED, ((d.metaGet(META_REJECTED)?.toIntOrNull() ?: 0) + 1).toString())
+            else -> {
+                d.metaPut(META_REJECTED, ((d.metaGet(META_REJECTED)?.toIntOrNull() ?: 0) + 1).toString())
+                // D-072 · D-076: 권한이 없어 거절된 줄은 되돌린다(있던 줄은 서버 줄로, 새 줄은 지움)
+                if (res.optString("status") == "forbidden") {
+                    val row = res.optJSONObject("row")
+                    if (row != null) {
+                        d.putServerRow(p.table, row)
+                    } else if (res.optBoolean("missing")) {
+                        d.db.delete(p.table, "id = ?", arrayOf(p.rowId))
+                    }
+                }
+            }
         }
         d.db.delete("outbox", "id = ?", arrayOf(p.id))
     }

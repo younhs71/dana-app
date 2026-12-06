@@ -406,8 +406,8 @@ TABLES = [
         [
             ("place_id", "곳", "uuid", True, "", "FK ON DELETE RESTRICT", "-", "S1"),
             ("place_name", "기록 당시 곳 이름", "bytea", True, "", "", "E", "FR-SYT-003"),
-            ("severity", "세기 1~5", "smallint", True, "", "CHECK 1~5", "T", "B5-2"),
-            ("severity_word", "고른 말 코드", "text", True, "", "CHECK 척도별 값", "T", "B5-2"),
+            ("severity", "세기 1~5(모름=null)", "smallint", False, "null", "CHECK 1~5", "T", "B5-2"),
+            ("severity_word", "고른 말 코드(모름=null)", "text", False, "null", "CHECK 척도별 값", "T", "B5-2"),
             ("started_at", "시작", "timestamptz", True, "", "CHECK ≤ now()+1분", "T", "S1"),
             ("timer_started_at", "시간 재기 시작", "timestamptz", False, "null", "", "T", "S3"),
             ("duration_min", "지속(분)", "integer", False, "null", "CHECK ≥ 0", "T", ""),
