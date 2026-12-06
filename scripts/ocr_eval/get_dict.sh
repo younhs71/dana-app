@@ -7,7 +7,7 @@ set -euo pipefail
 out=${1:?저장할 파일}
 base=${2:-https://dana-api.yoonmaru.com}  # 앱 build.gradle SERVER_URL 기본값과 같음
 base=${base%/}
-tok=$(curl -fsS -X POST -H 'X-Dana-App: n0.w0.b0' "$base/v1/devices" | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+tok=$(curl -fsS -X POST "$base/v1/devices" | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
 curl -fsS --compressed -H "Authorization: Bearer $tok" "$base/v1/drugs/dict" -o "$out"
 unset tok
 python3 - "$out" <<'P'
