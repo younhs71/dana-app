@@ -239,3 +239,36 @@ def test_retry_then_give_up():
 
     with _pt.raises(drugs.SyncError):
         drugs._retry(bad, "p", 1, wait_s=0)
+
+
+def test_name_dict_api(client, db):  # noqa: ANN001
+    """OCR 이름 맞추기 사전: 만료·취하 포함 전부, 칸 순서 고정, gzip, ETag/304, 기기 토큰"""
+    import gzip
+    import json
+
+    from dana import drugs
+
+    phone = Phone(client)
+    assert client.get("/v1/drugs/dict").status_code == 401  # 기기 토큰 없이는 안 됨
+    now = datetime(2026, 12, 6, tzinfo=UTC)
+    items = [dict(ITEMS[0], EDI_CODE="641600010"), *ITEMS[1:]]
+    drugs.step(db, now, fake({"item": items, "pill": PILLS, "easy": EASY}), 30)
+    r = client.get("/v1/drugs/dict", headers=phone.h)
+    assert r.status_code == 200 and r.headers["content-encoding"] == "gzip"
+    assert r.headers["content-type"].startswith("application/json")
+    raw = gzip.decompress(r.content) if r.content[:2] == b"\x1f\x8b" else r.content  # 받는 쪽이 이미 풀었을 수 있음
+    body = json.loads(raw)
+    assert body["v"] == 1 and body["updated_at"].endswith("+09:00")
+    rows = {x[0]: x for x in body["items"]}
+    assert len(rows) == 5  # 취하 품목도 들어 있음
+    assert rows["100"] == ["100", drugs.name_key("약에이정 500밀리그램"), "약에이정 500밀리그램", "641600010", 0]
+    assert rows["103"][4] == 1 and rows["101"][3] is None
+    etag = r.headers["etag"]
+    same = client.get("/v1/drugs/dict", headers={**phone.h, "If-None-Match": etag})
+    assert same.status_code == 304 and same.content == b""
+    # 배치가 새로 한 바퀴 끝나면 ETag가 바뀐다
+    drugs.step(db, now + timedelta(hours=23), fake({"item": ITEMS[:4], "pill": PILLS, "easy": EASY}), 30)
+    r2 = client.get("/v1/drugs/dict", headers={**phone.h, "If-None-Match": etag})
+    assert r2.status_code == 200 and r2.headers["etag"] != etag
+    raw2 = gzip.decompress(r2.content) if r2.content[:2] == b"\x1f\x8b" else r2.content
+    assert len(json.loads(raw2)["items"]) == 4
