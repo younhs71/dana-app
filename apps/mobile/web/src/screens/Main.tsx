@@ -14,7 +14,7 @@ import { useBack } from '../ui/back'
 import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
-import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
+import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
 import { CheerCard, GuardianFirstCard, QuickFour, SelfFirstCard, TodayCard } from './HomeFirst'
 import { now as nowMs, nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
@@ -356,6 +356,7 @@ export function ChatRoom(props: {
     const b = (typeof raw === 'string' ? (JSON.parse(raw) as string[]) : (raw as string[] | undefined)) ?? []
     return b.length ? b : ['알았어요']
   }
+  const asks = doses.some((d) => answerable(d, nowMs()))
   const allDone = doses.length > 0 && doses.every((d) => d.status === 'taken' || d.status === 'not_taken')
   // C4 답 안 한 물음: 시각이 지난 기록 없는 약 + 열린 여남이 물음. 최근 것부터
   const now = nowMs()
@@ -473,16 +474,25 @@ export function ChatRoom(props: {
   }
   return (
     <Screen id="C1" title={title} lead={<Face />} onBack={props.onBack}>
-      <div className="room-band" role="status">
-        <span>
-          오늘 약 {countDone(doses)} · 아픈 곳 {painToday}
+      {/* 2차 G8(B4 v0.81 C1): 머리 줄 아래 흰 카드 한 줄 — 다음 · 답 안 한 물음(안내 면, 테두리 없음) · 오늘 */}
+      <div className="room-sum" role="status" data-testid="C1-sum">
+        <span className="grow">
+          {next ? (
+            <>
+              다음 · <strong>{`${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}`}</strong>
+            </>
+          ) : (
+            '오늘 약 끝'
+          )}
         </span>
-        <span>{next ? `다음 · ${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''}</span>
         {pending.length > 0 && (
-          <button className="pill on" onClick={() => setCatchUp(true)}>
+          <button className="rs-pill" onClick={() => setCatchUp(true)}>
             답 안 한 물음 {pending.length}
           </button>
         )}
+        <span className="rs-today" aria-label={`오늘 약 ${countDone(doses)} · 아픈 곳 ${painToday}`}>
+          오늘 {countDone(doses)}
+        </span>
       </div>
       <div className="line">오늘 {monthDay(todayIso())}</div>
       {(meds.length === 0 || todo.length > 0 || bare) && (
@@ -593,7 +603,7 @@ export function ChatRoom(props: {
         // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 띠에
         .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= 3600_000)
         .map((d) => (
-          <DoseCard key={d.id} dose={d} />
+          <DoseCard key={d.id} dose={d} bar />
         ))}
       {allDone && (
         <Say>
@@ -601,47 +611,54 @@ export function ChatRoom(props: {
           <span>오늘 약을 다 챙겼어요</span>
         </Say>
       )}
-      {self && (
-        // C11 아래 '여남이에게 적기'(메모로 남음)
-        <div className="row">
-          <input
-            className="field grow"
-            aria-label="여남이에게 적기"
-            placeholder="여남이에게 적기"
-            maxLength={500}
-            value={line}
-            onChange={(e) => setLine(e.target.value)}
-          />
-          <button className="btn small answer" disabled={!line.trim()} onClick={() => saveMemo(line)}>
-            보내기
-          </button>
-        </div>
+      {/* 2차 G8: 답할 약 물음이 있을 때만 아래 줄이 답 줄로, 답하면 원래 아래 줄로 */}
+      {asks ? (
+        <DoseAnswerBar doses={doses} />
+      ) : (
+        <>
+          {self && (
+            // C11 아래 '여남이에게 적기'(메모로 남음)
+            <div className="row">
+              <input
+                className="field grow"
+                aria-label="여남이에게 적기"
+                placeholder="여남이에게 적기"
+                maxLength={500}
+                value={line}
+                onChange={(e) => setLine(e.target.value)}
+              />
+              <button className="btn small answer" disabled={!line.trim()} onClick={() => saveMemo(line)}>
+                보내기
+              </button>
+            </div>
+          )}
+          <div className="room-foot">
+            {self ? (
+              <>
+                <button className="btn primary" onClick={() => props.go('symptom')}>
+                  아픈 곳 기록하기
+                </button>
+                <button className="btn" onClick={() => props.go('night')}>
+                  오늘 정리
+                </button>
+              </>
+            ) : (
+              // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
+              <>
+                <button className="btn primary" data-testid="C1-record" onClick={() => setProxy(true)}>
+                  대신 적기
+                </button>
+                <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
+                  응원 보내기
+                </button>
+              </>
+            )}
+            <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
+              ＋
+            </button>
+          </div>
+        </>
       )}
-      <div className="room-foot">
-        {self ? (
-          <>
-            <button className="btn primary" onClick={() => props.go('symptom')}>
-              아픈 곳 기록하기
-            </button>
-            <button className="btn" onClick={() => props.go('night')}>
-              오늘 정리
-            </button>
-          </>
-        ) : (
-          // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
-          <>
-            <button className="btn primary" data-testid="C1-record" onClick={() => setProxy(true)}>
-              대신 적기
-            </button>
-            <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
-              응원 보내기
-            </button>
-          </>
-        )}
-        <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
-          ＋
-        </button>
-      </div>
       {plus && (
         <Sheet title="더 하기" onClose={() => setPlus(false)}>
           <div className="plus-grid">

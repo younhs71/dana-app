@@ -4,7 +4,7 @@ import type { Dose } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { ICONS } from '../ui/kit'
 import { now as nowMs } from '../app/clock'
-import { countDone, done, slotName, useDoses } from './Dose'
+import { countDone, done, slotName, useDoseLine, useDoses } from './Dose'
 import type { ScenarioGo } from './Main'
 
 /**
@@ -21,19 +21,6 @@ function until(ms: number): string {
   const h = Math.floor(min / 60)
   const m = min % 60
   return m ? `${h}시간 ${m}분 뒤` : `${h}시간 뒤`
-}
-
-/** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩") */
-function useDoseLine(d: Dose | undefined): string {
-  const items = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
-  const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
-  if (!d || items.length === 0) return ''
-  const amounts = items.map((i) => {
-    const m = meds.find((x) => x.id === i.medication_id)
-    return `${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
-  })
-  const same = amounts.every((a) => a === amounts[0])
-  return `${items.length}가지${same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
 }
 
 /** 본인 홈(H1) 첫 카드: 다음 약 시각 32px + 먹었어요 / 안 먹어요 */
