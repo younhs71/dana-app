@@ -82,6 +82,8 @@ def create_ticket(body: TicketIn, actor: Actor = Depends(current_actor), db: Ses
     db.flush()
     out = support.summary(db, t)  # 커밋 전에(커밋 뒤에는 연결이 바뀌어 RLS 세션 값이 없을 수 있음)
     db.commit()
+    if out["status"] == "received" and out["kind"] == "bug":
+        support.notify_new(out)
     return out
 
 

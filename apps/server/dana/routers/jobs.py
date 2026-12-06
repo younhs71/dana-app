@@ -20,6 +20,8 @@ def tick(db: Session = Depends(get_db)) -> dict:
         out["erased"] = erase.purge(db)
         # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
         out["support_purged"] = support.purge(db)
+        # 운영자 묶음 메일(하루 한 번, 9시 뒤)
+        out["support_digest"] = support.digest(db)
     db.commit()
     return out
 
