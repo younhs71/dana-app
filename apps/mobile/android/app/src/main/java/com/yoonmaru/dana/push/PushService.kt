@@ -16,6 +16,8 @@ class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         // 더보기 › 알림 › '알림 시험 보내기': 받아 오지 않고 바로 한 줄
         if (message.data["t"] == "test") return NewsNotifier.test(applicationContext)
+        // 도움·문의: 운영팀이 답함 — 정해진 한 줄만(문의 내용은 알림에 없음, FR-COM-005)
+        if (message.data["t"] == "support") return NewsNotifier.support(applicationContext)
         if (message.data["t"] != "sync") return
         val app = applicationContext
         val db = DanaDb.get(app)

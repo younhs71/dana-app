@@ -48,6 +48,14 @@ object NewsNotifier {
     }
 
     private const val TEST_ID = 7_010
+    private const val SUPPORT_ID = 7_011
+
+    /** '문의에 답이 왔어요' — 잠금 화면에는 앱 이름만(공개판), 본문에도 문의 내용은 없다 */
+    fun support(context: Context) {
+        channel(context)
+        context.getSystemService(NotificationManager::class.java)
+            .notify(SUPPORT_ID, build(context, SUPPORT_ID, "문의에 답이 왔어요. 더보기 › 도움·문의에서 볼 수 있어요"))
+    }
 
     private fun build(context: Context, id: Int, body: String) = NotificationCompat.Builder(context, CH)
         .setSmallIcon(R.drawable.ic_stat_dana)

@@ -62,6 +62,8 @@ class AppPolicy(Base):
     web_mode: Mapped[str] = mapped_column(String(10), default="AUTO")
     # 원격 스위치(JSON 글). 앱이 켜질 때 /v1/app/version으로 받는다. 비어 있으면 기본값(support.DEFAULT_SWITCHES)
     switches: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 도움·문의 하루 한 번 묶음 메일을 마지막으로 보낸 때
+    support_digest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 # ── 약 목록(공공데이터 · 식약처): 사람 기록이 아닌 공개 참고 자료. 폰으로 동기화하지 않고 서버 배치가 하루 한 번 채운다
@@ -229,3 +231,15 @@ class FaqFeedback(Base):
     faq_id: Mapped[str] = mapped_column(String(40), ForeignKey("faq_item.id"), index=True)
     helpful: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AdminAccessLog(Base):
+    """운영자 웹 접속 기록(누가 언제 무엇을 봤나). 접속 주소는 해시 앞 16자만"""
+
+    __tablename__ = "admin_access_log"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    action: Mapped[str] = mapped_column(String(30))
+    target: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    ip_hash: Mapped[str | None] = mapped_column(String(16), nullable=True)

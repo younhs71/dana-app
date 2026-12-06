@@ -325,3 +325,108 @@ def faq_feedback(db: Session, faq_id: str, helpful: bool) -> None:
     if db.get(FaqItem, faq_id) is None:
         raise errors.fail(errors.SUPPORT_NOT_FOUND)
     db.add(FaqFeedback(id=_new_id(), faq_id=faq_id, helpful=helpful, created_at=rows.now()))
+
+
+# ── 운영자(FR-COM-008): 알림 메일 · 답 · 상태 · 답 알림(푸시)
+
+CAT_WORD = {
+    "use": "쓰는 법",
+    "alarm": "약 알림",
+    "record": "기록",
+    "family": "가족 연결",
+    "child": "아이 폰",
+    "privacy": "개인정보",
+    "screen": "화면",
+    "other": "그 밖",
+    "start": "시작하기",
+}
+
+
+def _line(ref_no: str, kind: str, category: str, created_at: datetime) -> str:
+    """메일 한 줄: 접수 번호 · 종류 · 분류 · 시각만(내용 · 이름 없음)"""
+    when = rows._aware(created_at).astimezone(SEOUL).strftime("%m/%d %H:%M")
+    word = "오류 신고" if kind == "bug" else "문의"
+    return f"{ref_no} · {word} · {CAT_WORD.get(category, category)} · {when}"
+
+
+def urgent(kind: str, category: str) -> bool:
+    return kind == "bug" and category in URGENT_BUG
+
+
+def notify_new(summary_: dict) -> bool:
+    """'약 알림' · '기록' 오류 신고는 바로 메일(NFR-REL-003). 그 밖은 하루 한 번 묶음. summary()로 만든 값을 받는다"""
+    from . import mailer
+
+    if not urgent(summary_["kind"], summary_["category"]):
+        return False
+    made = datetime.fromisoformat(str(summary_["created_at"]).replace("Z", "+00:00"))
+    line = _line(summary_["ref_no"], summary_["kind"], summary_["category"], made)
+    return mailer.send(f"[다나] 바로 확인: {summary_['ref_no']}", line + "\n\n내용은 운영자 웹에서 보세요.")
+
+
+def digest(db: Session, now: datetime | None = None) -> int:
+    """주기 작업(bypass 안에서): 하루 한 번(9시 뒤) 지난 묶음 뒤에 새로 온 문의 · 신고(바로 알린 것 빼고)를 한 통으로"""
+    from . import mailer
+
+    now = now or rows.now()
+    local = rows._aware(now).astimezone(SEOUL)
+    policy = db.get(AppPolicy, 1)
+    if policy is None:
+        policy = AppPolicy(id=1, min_native=1, web_mode="AUTO")
+        db.add(policy)
+    last = rows._aware(policy.support_digest_at) if policy.support_digest_at else None
+    if local.hour < 9 or (last is not None and last.astimezone(SEOUL).date() == local.date()):
+        return 0
+    q = sa.select(SupportTicket).order_by(SupportTicket.created_at)
+    if last is not None:
+        q = q.where(SupportTicket.created_at > last)
+    items = [t for t in db.scalars(q) if not urgent(t.kind, t.category)]
+    policy.support_digest_at = now
+    if not items:
+        return 0
+    lines = "\n".join(_line(t.ref_no, t.kind, t.category, t.created_at) for t in items)
+    mailer.send(f"[다나] 도움·문의 {len(items)}건", lines + "\n\n내용은 운영자 웹에서 보세요.")
+    return len(items)
+
+
+def push_owner(db: Session, pid: str) -> int:
+    """'문의에 답이 왔어요' 신호. 잠금 화면 · 알림 본문에 문의 내용은 없다(폰이 정해진 한 줄만)"""
+    from . import push
+    from .models import Device
+
+    fcm = push.tester()
+    if fcm is None:
+        return 0
+    sent = 0
+    for dev in db.query(Device).filter(
+        Device.person_id == pid, Device.push_token.is_not(None), Device.revoked_at.is_(None)
+    ):
+        try:
+            keys = crypto.keys_for(db, pid, create=False)
+            token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
+        except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
+            continue
+        sent += 1 if fcm.try_send(token, "support")[0] else 0
+    return sent
+
+
+def operator_reply(db: Session, tid: str, body: str) -> SupportTicket:
+    """운영자 답(bypass 안에서). 답이 오면 주인 폰에 알림"""
+    t = db.get(SupportTicket, tid)
+    if t is None:
+        raise errors.fail(errors.SUPPORT_NOT_FOUND)
+    add_message(db, str(t.person_id), t, "operator", body)
+    return t
+
+
+def set_status(db: Session, tid: str, status: str) -> SupportTicket:
+    if status not in STATUSES:
+        raise errors.fail(errors.INVALID_REQUEST)
+    t = db.get(SupportTicket, tid)
+    if t is None:
+        raise errors.fail(errors.SUPPORT_NOT_FOUND)
+    t.status = status
+    t.updated_at = rows.now()
+    if status in ("answered", "fixed"):
+        t.answered_at = t.updated_at
+    return t

@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # 배포한 커밋(CI가 넣는다)
     build: str = "local"
 
+    # 도움·문의 운영자 웹(/admin): 들어가는 비밀(Container Apps 비밀값으로만). 없으면 /admin 자체가 없다
+    admin_secret: str | None = None
+    # 운영자 알림 메일(Gmail 앱 비밀번호 — CI 출시 메일과 같은 방식). 비밀값으로만, 없으면 보내지 않는다
+    mail_user: str | None = None
+    mail_app_password: str | None = None
+    mail_to: str | None = None
+
     # DEC-012 시험 서버 전용 오류 주입(/test/faults). SQLite 시험 서버에서만 켜진다(운영 DB에서는 무시)
     test_faults: bool = False
 
