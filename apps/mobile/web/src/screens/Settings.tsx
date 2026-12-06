@@ -552,7 +552,7 @@ export function MyInfo(props: { onBack: () => void }) {
 const PERM: Record<string, string> = { manage: '보기와 같이 기록', view: '보기만' }
 
 /** X3 가족: 이 사람을 같이 보는 가족(보호자)과 권한, + 가족 초대 · 권한 바꾸기·빼기 · 그만 보기(1.5) */
-export function FamilyList(props: { onBack: () => void; invite: () => void }) {
+export function FamilyList(props: { onBack: () => void; invite: () => void; join?: () => void }) {
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
@@ -700,7 +700,8 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
       {soleNames.length > 0 && (
         <p className="sub" id="sole-me">
           {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 그만 볼 수 없어요.
-          다른 가족을 초대해 '같이 기록'으로 정하면 그만 볼 수 있어요
+          다른 가족을 초대해 '같이 기록'으로 정하면 그만 볼 수 있어요. 더 챙기지 않을 거면 그 사람 정보 › 기록 모두
+          지우기로 정리해요
         </p>
       )}
       {canManage && managers <= 1 && others.some((l) => l.permission === 'manage') && (
@@ -712,6 +713,12 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
       <button className="btn answer" onClick={props.invite}>
         ＋ 가족 초대 · 아이 폰 잇기
       </button>
+      {props.join && (
+        // D-100: 가입된 폰도 가족이 보낸 초대(6자리 코드)를 받아 새 사람과 이어진다
+        <button className="btn text" data-testid="X3-join" onClick={props.join}>
+          받은 초대 코드 넣기 ›
+        </button>
+      )}
       <p className="sub">
         '같이 기록'은 대신 답하고 약·아픈 곳 목록도 고쳐요. 같이 기록하는 가족은 한 명은 남아야 해요
       </p>

@@ -2121,3 +2121,67 @@ ol.steps li.on {
   color: var(--text);
   font-weight: 800;
 }
+
+/* 도움·문의 디자인 대조(t0538) G-2: 사진 붙이기 — 아이콘 칸 48 + 설명, 세로 가운데 */
+.photo-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.photo-pick .badge {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.photo-pick strong,
+.photo-pick small {
+  display: block;
+}
+.photo-pick small {
+  color: var(--text-sub);
+}
+/* G-4: 접수 번호 진한 카드 */
+.ref-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+}
+.ref-card small {
+  color: rgba(255, 255, 255, 0.78);
+}
+.ref-card strong {
+  font-size: calc(30px * var(--fs));
+  letter-spacing: 1px;
+}
+/* G-4: 단계 앞 9×9 점 — 받음 채움 · 지금 진한 링 · 남은 단계 옅은 링 */
+ol.steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+ol.steps li::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1.5px solid var(--line);
+}
+ol.steps li.done::before {
+  background: var(--text);
+  border-color: var(--text);
+}
+ol.steps li.upcoming::before {
+  border: 2px solid var(--text);
+}

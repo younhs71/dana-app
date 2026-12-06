@@ -10,7 +10,7 @@ import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHom
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { AddMed } from './screens/AddMed'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
-import { FamilyInvite } from './screens/Family'
+import { FamilyInvite, InviteAccept } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { LifeTime } from './screens/LifeTime'
@@ -48,6 +48,7 @@ type Route =
   | { name: 'askNew' }
   | { name: 'askView'; id: string }
   | { name: 'bug'; category?: string; note?: string }
+  | { name: 'joinInvite'; link: string | null }
   | { name: 'bugDone'; ticket: Ticket }
 
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
@@ -125,6 +126,19 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // D-100: 가입된 폰에서 받은 초대 링크를 열면(앱을 켠 채 · 끈 채) OGC 연결 화면으로. 폰은 링크 토큰을 한 번만 준다
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const take = () => {
+      if (document.visibilityState === 'hidden') return
+      DanaCore.pendingLink()
+        .then((r) => r?.token && setStack((s) => [...s, { name: 'joinInvite', link: r.token }]))
+        .catch(() => undefined)
+    }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => document.removeEventListener('visibilitychange', take)
+  }, [])
   // 도움·문의: 서버 오류 · 알림 막힘 안내의 '문제 알리기 ›' → X13(분류 미리 고름)
   useEffect(() => {
     const on = (e: Event) => {
@@ -172,7 +186,13 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'display':
           return <Display onBack={back} />
         case 'familyList':
-          return <FamilyList onBack={back} invite={() => open({ name: 'invite' })} />
+          return (
+            <FamilyList
+              onBack={back}
+              invite={() => open({ name: 'invite' })}
+              join={() => open({ name: 'joinInvite', link: null })}
+            />
+          )
         case 'prn':
           return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
         case 'bundle':
@@ -200,6 +220,11 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
         case 'invite':
           return <FamilyInvite onBack={back} />
+        case 'joinInvite':
+          // D-100: 가입된 폰이 새 초대(링크 · 6자리 코드)를 받기. 원래 챙기던 사람은 그대로, 새 사람 방이 생김
+          return (
+            <InviteAccept needName={false} link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
+          )
         case 'family':
           return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
         case 'kidSettings':
