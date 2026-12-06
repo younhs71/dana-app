@@ -1713,3 +1713,152 @@ html {
   text-overflow: ellipsis;
   min-width: 0;
 }
+
+/* ── 2차 G6 홈(B4 v0.81 H1 · G4): 진한 첫 카드 · 빠른 칸 한 줄 4칸 · 오늘 카드 ── */
+.hello-row .face {
+  height: 44px;
+  width: 44px;
+}
+.hello-title {
+  font-size: calc(17px * var(--fs));
+  font-weight: 800;
+}
+.hello-sub {
+  font-size: calc(12px * var(--fs));
+  color: var(--text-sub);
+}
+.first-card {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.first-card .fc-top {
+  font-size: calc(12px * var(--fs));
+  opacity: 0.8;
+}
+.first-card .fc-big {
+  font-size: calc(32px * var(--fs));
+  font-weight: 800;
+  line-height: 1.15;
+}
+.first-card .fc-mid {
+  font-size: calc(20px * var(--fs));
+  font-weight: 800;
+}
+.first-card .fc-sub {
+  font-size: calc(14px * var(--fs));
+  opacity: 0.9;
+}
+.first-card .fc-note {
+  font-size: calc(12px * var(--fs));
+  opacity: 0.8;
+  margin-top: 8px;
+}
+.first-card .fc-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.first-card .fc-btns button {
+  flex: 1;
+  height: 46px;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 800;
+}
+.first-card .fc-yes {
+  background: #fff;
+  color: var(--ink);
+  border: 0;
+}
+.first-card .fc-no {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgb(255 255 255 / 45%);
+}
+.quick4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.quick4 .q4 {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  color: var(--text);
+}
+.quick4 svg {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+.today-card {
+  padding: 12px 14px;
+  gap: 0;
+  box-shadow: none;
+}
+.today-card .tc-head {
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  color: var(--text-sub);
+}
+.today-card .tc-link {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  padding: 4px 0;
+}
+.today-card .tc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: calc(14px * var(--fs));
+}
+.today-card .tc-time {
+  width: 42px;
+  font-size: calc(12px * var(--fs));
+  color: var(--text-sub);
+}
+.today-card .tc-right {
+  font-size: calc(12px * var(--fs));
+  color: var(--text-sub);
+}
+.tc-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  border: 1.5px solid var(--line);
+  box-sizing: border-box;
+}
+.tc-dot.on {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.tc-dot.next {
+  border: 2px solid var(--accent);
+}
+.tc-dot.pain {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.cheer-card {
+  background: var(--accent-soft);
+  border: 0;
+  text-align: left;
+  box-shadow: none;
+}

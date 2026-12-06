@@ -15,6 +15,7 @@ import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
+import { CheerCard, GuardianFirstCard, QuickFour, SelfFirstCard, TodayCard } from './HomeFirst'
 import { now as nowMs, nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
 
@@ -223,14 +224,6 @@ function RiskWhere(props: { recordId: string }) {
 }
 
 /** H1 '3시간 남음'(지났으면 '지금') */
-function untilText(at: string): string {
-  const min = Math.round((localToDate(at).getTime() - nowMs()) / 60_000)
-  if (min <= 0) return '지금'
-  if (min < 60) return `${min}분 남음`
-  const h = Math.floor(min / 60)
-  const m = min % 60
-  return m ? `${h}시간 ${m}분 남음` : `${h}시간 남음`
-}
 
 /** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
 function usePainToday(person: string | null): number {
@@ -960,14 +953,6 @@ function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
 }
 
-function QuickIcon(props: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
-      <path d={props.d} />
-    </svg>
-  )
-}
-
 /** H1 홈: 다음 약 카드 · 빠른 버튼 · 오늘 약. 할 일이 없으면 H3 */
 export function Home(props: {
   tab: (t: Tab) => void
@@ -976,13 +961,11 @@ export function Home(props: {
   go: (to: ScenarioGo) => void
 }) {
   const app = useApp()
-  const doses = useDoses()
-  const next = nextDose(doses)
   const hour = nowDate().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.persons, app.me)
-  const painToday = usePainToday(app.person)
   const subject = app.persons.find((p) => p.id === app.person)
+  const guardian = app.person !== app.me
   if (app.everyone && app.persons.length > 1)
     return (
       <Screen id="H1" title="홈 · 전체" tabs>
@@ -994,116 +977,29 @@ export function Home(props: {
   return (
     <Screen id="H1" title="홈" tabs>
       <PersonChips all />
-      <div className="row">
-        <Face large />
+      <div className="row hello-row">
+        <Face />
         <div className="grow">
-          <strong style={{ fontSize: 'var(--t-title)' }}>
+          <strong className="hello-title">
             {name ? `${name}님, ` : ''}
             {hello}
           </strong>
-          <div className="sub">{monthDay(todayIso())}</div>
+          <div className="hello-sub">{monthDay(todayIso())}</div>
         </div>
       </div>
-      {app.person !== app.me && (
-        // G4 보호자 홈 맨 위 '오늘 상태 한 줄'
-        <div className="card today-line" role="status">
-          <strong>
-            {nameOf(app.persons, app.person)} 오늘 · 약 {countDone(doses)} · 아픈 곳 {painToday}번
-          </strong>
-          <button className="btn small" data-testid="H1-cheer" onClick={() => props.go('family')}>
-            응원 보내기
-          </button>
-        </div>
-      )}
-      {app.person !== app.me && (
-        // GM2 보호자 홈 타일(B4): 방 · 지난 기록 · 약 남은 양 · 폰 설정
-        <div className="tiles four">
-          <button className="tile" onClick={props.openRoom}>
-            {nameOf(app.persons, app.person)} 방
-          </button>
-          <button className="tile" onClick={() => props.go('records')}>
-            지난 기록
-          </button>
-          <button className="tile" onClick={() => props.tab('M6')}>
-            내 약 · 남은 양
-          </button>
-          {subject?.phone_kind === 'child' ? (
-            <button className="tile" onClick={() => props.go('kidSettings')}>
-              {nameOf(app.persons, app.person)} 폰 설정
-            </button>
-          ) : (
-            <button className="tile" onClick={() => props.go('visit')}>
-              진료 한 장
-            </button>
-          )}
-        </div>
-      )}
-      {doses.length === 0 ? (
-        <Say>
-          <strong>먹는 약을 적어 주세요</strong>
-          <span className="sub">약을 적으면 먹을 시간에 알려 드려요</span>
-          <button className="btn answer" onClick={props.addMed}>
-            약 추가
-          </button>
-        </Say>
-      ) : next ? (
-        <>
-          <div className="card today-line" role="status">
-            <strong>
-              다음 약 · {slotName(next)} {hhmm(next.movedAt ?? next.plannedAt)} ·{' '}
-              {untilText(next.movedAt ?? next.plannedAt)}
-            </strong>
-          </div>
-          <DoseCard dose={next} />
-        </>
-      ) : (
-        <Say>
-          <MoodPic mood="cheer" />
-          <span>오늘 약을 다 챙겼어요</span>
-        </Say>
-      )}
-      <div className="quick">
-        <button onClick={props.addMed}>
-          <QuickIcon d="M12 5v14M5 12h14" />약 추가
-        </button>
-        <button onClick={() => props.go('symptom')}>
-          <QuickIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17.5 9.5h.01" />
-          아픈 곳
-        </button>
-        <button onClick={() => props.go('prn')}>
-          <QuickIcon d={ICONS.drop} />
-          필요할 때 약
-        </button>
-        <button onClick={() => props.go('records')}>
-          <QuickIcon d="M5 5h14v14H5zM5 9h14M9 3v4M15 3v4" />
-          지난 기록
-        </button>
-      </div>
-      <div className="card">
-        <div className="row">
-          <strong className="grow">오늘 약 {countDone(doses)}</strong>
-          <button className="btn small" onClick={props.openRoom}>
-            대화로 보기 ›
-          </button>
-        </div>
-        {doses.map((d) => (
-          <div key={d.id} className="row dose-row">
-            <span className="when">{hhmm(d.plannedAt)}</span>
-            <span className="grow">{slotName(d)}</span>
-            <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
-              {d.status === 'taken'
-                ? '먹었어요'
-                : d.status === 'not_taken'
-                  ? '안 먹어요'
-                  : d.status === 'postponed'
-                    ? '미룸'
-                    : '남음'}
-            </span>
-          </div>
-        ))}
-      </div>
+      {/* 2차 G6: 진한 첫 카드 하나 → 빠른 칸 한 줄 4칸 → 오늘 카드(다나_2차기준_G6G8G7 1장) */}
+      {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} />}
+      <QuickFour
+        guardian={guardian}
+        childPhone={subject?.phone_kind === 'child'}
+        addMed={props.addMed}
+        openRoom={props.openRoom}
+        meds={() => props.tab('M6')}
+        go={props.go}
+      />
+      <TodayCard guardian={guardian} openRoom={props.openRoom} />
       <HomeMore go={props.go} visit={() => props.go('visit')} />
-      <p className="sub">{app.person === app.me ? '' : `${nameOf(app.persons, app.person)}의 오늘`}</p>
+      {guardian && <CheerCard onClick={() => props.go('family')} />}
       <Tabs on="H1" go={props.tab} />
     </Screen>
   )
