@@ -41,6 +41,9 @@ object WebUpdater {
     /** 지금 확정된 화면 판. 0 = APK 안 화면 */
     fun webVersion(c: Context): Int = prefs(c).getInt(KEY_WEB, 0)
 
+    /** 받아 두고 아직 적용하지 않은 화면 판(없으면 0) — 업데이트 확인(X14)에서 '다시 열기'를 보일지 */
+    fun pendingVersion(c: Context): Int = prefs(c).getInt(KEY_PENDING, 0)
+
     /** MainActivity.onCreate에서 super.onCreate 전에 부른다(Capacitor가 그때 경로를 읽는다) */
     @Synchronized
     fun onLaunch(c: Context) {

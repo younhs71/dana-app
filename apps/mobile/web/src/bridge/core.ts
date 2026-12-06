@@ -19,6 +19,8 @@ export interface Dose {
   movedAt: string | null
 }
 
+export type LocalKey = 'capture_block' | 'ring' | 'pre_min' | 'again_min' | 'family_phones'
+
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
   /** tts: 이 APK에 speak가 있음(덧붙인 기능은 브리지 판 대신 이 표시로 확인) */
@@ -32,7 +34,40 @@ export interface DanaCorePlugin {
     fullscreen?: boolean
     lock?: boolean
     share?: boolean
+    /** 구앱 설정 반영(Q-45) — 새 APK부터. 없으면 화면은 그 줄을 숨기거나 기본값으로 */
+    secure?: boolean
+    local?: boolean
+    ring?: boolean
+    shareText?: boolean
+    update?: boolean
+    /** 화면 캡처 막기 처음 값(빌드 설정: 가족용 · 파일럿 false, 정식 true) */
+    captureBlockDefault?: boolean
+    /** 앱 추천 링크(빌드 설정) */
+    storeUrl?: string
+    /** 개발 빌드인지(시험 채널 같은 개발용 줄을 보일지) */
+    debug?: boolean
   }>
+  /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
+  setSecure(options: { on: boolean }): Promise<{ on: boolean }>
+  /** 이 폰에만 두는 설정(appInfo().local일 때만, 서버로 보내지 않음): capture_block · ring · pre_min · again_min · family_phones */
+  localGet(options: { key: LocalKey }): Promise<{ value: string | null }>
+  /** 알람 설정(ring · pre_min · again_min)을 쓰면 폰이 앞으로의 알람을 다시 건다 */
+  localSet(options: { key: LocalKey; value: string }): Promise<{ ok: boolean }>
+  /** FR-NTF-014 지금 울리는 방식 채널의 폰 설정 화면(appInfo().ring일 때만) */
+  openChannelSettings(): Promise<void>
+  /** FR-PLT-009 글을 폰 공유 창으로(appInfo().shareText일 때만) */
+  shareText(options: { text: string }): Promise<void>
+  /** FR-PLT-005 업데이트 확인(appInfo().update일 때만): 새 화면 묶음이 있으면 받아 둠 */
+  checkUpdate(): Promise<{
+    web: number
+    pending: number
+    latestWeb: number
+    minNative: number
+    native: number
+    updateNative: boolean
+  }>
+  /** 받아 둔 화면 묶음으로 다시 열기 */
+  restart(): Promise<void>
   /** 앱 잠금 풀기(appInfo().lock일 때만): 지문, 안 되면 패턴·PIN. reason 'none'이면 폰에 화면 잠금이 없음 */
   unlock(): Promise<{ ok: boolean; reason?: string }>
   /** 글을 파일로 폰 공유 창에(appInfo().share일 때만) */

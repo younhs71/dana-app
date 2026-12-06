@@ -25,9 +25,12 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.DeepLink
+import com.yoonmaru.dana.LocalPrefs
+import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.dose.DoseActions
+import com.yoonmaru.dana.dose.DoseNotifier
 import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.ocr.EnvelopeReader
@@ -68,7 +71,112 @@ class DanaCorePlugin : Plugin() {
                 .put("lock", true)
                 // 글을 파일로 공유(내 기록 내보내기 X7, 진료 한 장 공유): shareFile()
                 .put("share", true)
+                // 구앱 설정 반영(Q-45): 화면 캡처 막기 setSecure · 이 폰 설정 localGet/localSet · 알림 채널 설정 열기 ·
+                // 글 공유 shareText · 업데이트 확인 checkUpdate
+                .put("secure", true)
+                .put("local", true)
+                .put("ring", true)
+                .put("shareText", true)
+                .put("update", true)
+                .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
+                .put("storeUrl", BuildConfig.STORE_URL)
+                .put("debug", BuildConfig.DEBUG)
         )
+    }
+
+    /** FR-PLT-004 화면 캡처 막기: 이 폰에 저장하고 바로 적용(잠금 위 약 알람 화면은 늘 막음) */
+    @PluginMethod
+    fun setSecure(call: PluginCall) {
+        val on = call.getBoolean("on") ?: return call.reject("on 필요")
+        io.execute {
+            runCatching { LocalPrefs.put(context, "capture_block", if (on) "1" else "0") }
+            activity.runOnUiThread {
+                (activity as? MainActivity)?.applySecure(on)
+                call.resolve(JSObject().put("on", on))
+            }
+        }
+    }
+
+    /** 이 폰에만 두는 설정 읽기(정해진 열쇠만). 화면 캡처는 기본값을 채워 준다 */
+    @PluginMethod
+    fun localGet(call: PluginCall) = background(call) {
+        val key = call.getString("key").orEmpty()
+        require(key in LocalPrefs.KEYS) { "모르는 열쇠" }
+        val value = if (key == "capture_block") {
+            if (LocalPrefs.captureBlock(context)) "1" else "0"
+        } else {
+            LocalPrefs.get(context, key)
+        }
+        JSObject().put("value", value)
+    }
+
+    /** 이 폰에만 두는 설정 쓰기. 알람 설정(울리는 방식 · 간격)이면 앞으로의 알람을 다시 건다 */
+    @PluginMethod
+    fun localSet(call: PluginCall) = background(call) {
+        val key = call.getString("key").orEmpty()
+        val value = call.getString("value") ?: ""
+        require(key in LocalPrefs.KEYS && value.length <= 4_000) { "저장할 수 없어요" }
+        LocalPrefs.put(context, key, value)
+        if (key in LocalPrefs.ALARM_KEYS) AlarmScheduler.reschedule(context)
+        JSObject().put("ok", true)
+    }
+
+    /** FR-NTF-014: 지금 고른 울리는 방식 채널의 폰 설정 화면(알람 소리 고르기) */
+    @PluginMethod
+    fun openChannelSettings(call: PluginCall) {
+        DoseNotifier.channels(context)
+        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, DoseNotifier.ringChannel(context))
+        try {
+            activity.startActivity(intent)
+            call.resolve()
+        } catch (e: ActivityNotFoundException) {
+            call.reject("설정을 열 수 없어요")
+        }
+    }
+
+    /** FR-PLT-009 앱 추천하기: 정해진 글을 폰 공유 창으로(받는 앱은 사람이 고름) */
+    @PluginMethod
+    fun shareText(call: PluginCall) {
+        val text = call.getString("text")?.take(1_000) ?: return call.reject("text 필요")
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            activity.startActivity(Intent.createChooser(send, null))
+            call.resolve()
+        } catch (e: ActivityNotFoundException) {
+            call.reject("공유하지 못했어요")
+        }
+    }
+
+    /**
+     * FR-PLT-005 업데이트 확인: 서버 판 정보를 받아 새 화면 묶음이 있으면 받아 둔다(다음에 켤 때 적용).
+     * 돌려줌: web(지금 화면 판) · pending(받아 둔 화면 판, 0이면 없음) · latestWeb · minNative · native · updateNative
+     */
+    @PluginMethod
+    fun checkUpdate(call: PluginCall) = background(call) {
+        val r = http.getPublic("/v1/app/version")
+        require(r.status == 200) { "연결 안 됨" }
+        WebUpdater.check(context, r.body)
+        val info = JSONObject(r.body)
+        val min = info.optJSONObject("policy")?.optInt("min_native", 0) ?: 0
+        JSObject()
+            .put("web", WebUpdater.webVersion(context))
+            .put("pending", WebUpdater.pendingVersion(context))
+            .put("latestWeb", info.optJSONObject("web")?.optInt("version", 0) ?: 0)
+            .put("minNative", min)
+            .put("native", BuildConfig.VERSION_CODE)
+            .put("updateNative", BuildConfig.VERSION_CODE < min)
+    }
+
+    /** 받아 둔 새 화면 묶음으로 다시 열기(업데이트 확인 뒤 '다시 열기') */
+    @PluginMethod
+    fun restart(call: PluginCall) {
+        call.resolve()
+        activity.runOnUiThread { activity.recreate() }
     }
 
     /**

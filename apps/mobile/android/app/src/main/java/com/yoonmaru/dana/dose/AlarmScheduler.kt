@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
 import java.time.LocalDate
 
@@ -39,31 +40,34 @@ object AlarmScheduler {
         scheduleNight(context, d, am, repo.zone(me))
         if (repo.via(me) == "child_phone") scheduleRechecks(context, d, am, repo, me, now)
         val prefs = repo.alarmPrefs()
+        // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 30)
+        val preMs = LocalPrefs.preMinutes(context) * 60_000L
+        val againMs = LocalPrefs.againMinutes(context) * 60_000L
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
                 if (st != null && st.first in FINAL) continue
                 val planned = st?.second ?: o.plannedAtMillis
-                // X5: 정각을 끄면 10분 전이 본 알람(미룬 회차는 미룬 시각 그대로)
-                val at = if (!prefs.onTime && st?.second == null) planned - PRE_MS else planned
+                // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
+                val at = if (!prefs.onTime && st?.second == null) planned - preMs else planned
                 if (at >= now - LATE_WINDOW) {
                     val code = (o.id.hashCode() and 0x7fffffff)
                     set(context, am, maxOf(at, now + 1_000), o.id, code, o.quiet)
                     slot(d, o.id, me, at, "dose", o.quiet, code)
                 }
-                // X5 10분 전 미리 알림(정각도 켰을 때만 따로, 조용히)
-                if (prefs.pre && prefs.onTime && st?.second == null && planned - PRE_MS > now) {
+                // X5 미리 알림(정각도 켰을 때만 따로, 조용히)
+                if (prefs.pre && prefs.onTime && st?.second == null && planned - preMs > now) {
                     val key = "pre:${o.id}"
                     val code = (key.hashCode() and 0x7fffffff)
-                    extra(context, am, planned - PRE_MS, PRE, o.id, code)
-                    slot(d, key, me, planned - PRE_MS, "pre", true, code)
+                    extra(context, am, planned - preMs, PRE, o.id, code)
+                    slot(d, key, me, planned - preMs, "pre", true, code)
                 }
-                // X5 답이 없으면 30분 뒤 한 번 더(울릴 때 이미 답했으면 조용히)
-                if (prefs.again && planned + AGAIN_MS > now) {
+                // X5 답이 없으면 정한 분 뒤 한 번 더(울릴 때 이미 답했으면 조용히)
+                if (prefs.again && planned + againMs > now) {
                     val key = "again:${o.id}"
                     val code = (key.hashCode() and 0x7fffffff)
-                    extra(context, am, planned + AGAIN_MS, AGAIN, o.id, code)
-                    slot(d, key, me, planned + AGAIN_MS, "again", o.quiet, code)
+                    extra(context, am, planned + againMs, AGAIN, o.id, code)
+                    slot(d, key, me, planned + againMs, "again", o.quiet, code)
                 }
             }
         }
@@ -194,8 +198,6 @@ object AlarmScheduler {
 
     private val FINAL = setOf("taken", "not_taken", "no_record")
     private const val NIGHT_CODE = 7_002
-    private const val PRE_MS = 10 * 60 * 1000L
-    private const val AGAIN_MS = 30 * 60 * 1000L
 
     /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
     private const val LATE_WINDOW = 30 * 60 * 1000L
