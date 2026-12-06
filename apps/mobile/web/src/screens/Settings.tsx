@@ -1,4 +1,6 @@
 import { clearPersonKeys } from '../app/personKeys'
+import { clearSupportLocal } from '../data/support'
+import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
@@ -111,6 +113,8 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
           <p className="sub pad">읽는 중…</p>
         )}
       </div>
+      {/* 도움·문의: 알림이 막혔다는 안내 아래 '문제 알리기 ›'(분류 '약 알림') */}
+      {st && (!st.notifications || !st.exactAlarm || (fresh && !st.battery)) && <ReportLink category="alarm" />}
       <p className="section">약 시간 알람</p>
       <div className="group">
         <Switch
@@ -351,6 +355,7 @@ export function MyInfo(props: { onBack: () => void }) {
           return
         }
         clearPersonKeys() // 새로 이을 때 옛 K1 · 부르는 말이 남지 않게
+        clearSupportLocal() // 보내지 못한 문의 · 받아 둔 자주 묻는 질문도
         window.location.reload()
         return
       }
@@ -520,7 +525,7 @@ export function MyInfo(props: { onBack: () => void }) {
               되살릴 수 없다는 것을 알아요
             </span>
           </button>
-          {fail && <p className="notice">{fail}</p>}
+          {fail && <FailNote text={fail} />}
           <button className="btn primary" disabled={!sure || busy} onClick={eraseNow}>
             {busy ? '지우는 중…' : '모두 지우기'}
           </button>
@@ -714,7 +719,7 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
           {ask.kind !== 'leave' && toView && managers <= 1 && (
             <p className="notice">같이 기록하는 가족이 이 한 명뿐이에요. 다른 가족을 먼저 같이 기록으로 바꿔 주세요</p>
           )}
-          {fail && <p className="notice">{fail}</p>}
+          {fail && <FailNote text={fail} />}
           <button className="btn primary" disabled={busy} onClick={run}>
             {busy
               ? '바꾸는 중…'
@@ -860,7 +865,7 @@ function MovePhone() {
             </button>
           </>
         )}
-        {err && <p className="notice">{err}</p>}
+        {err && <FailNote text={err} />}
       </div>
     </>
   )

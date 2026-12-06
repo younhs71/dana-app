@@ -1,4 +1,5 @@
 import { setFor } from '../app/personKeys'
+import { FailNote } from './Help'
 import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { sayTime } from '../app/time'
@@ -94,7 +95,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
           <ShareConsent who="가족" perm={perm} on={agree} onToggle={() => setAgree((v) => !v)} />
         </>
       )}
-      {error && <p className="notice">{error}</p>}
+      {error && <FailNote text={error} />}
     </Screen>
   )
 }
@@ -213,7 +214,7 @@ export function InviteAccept(props: {
           가족과 잇는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
         </p>
       )}
-      {error && <p className="notice">{error}</p>}
+      {error && <FailNote text={error} />}
     </Screen>
   )
 }

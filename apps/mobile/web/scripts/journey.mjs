@@ -188,6 +188,21 @@ await step('X7 내 기록 내보내기(CSV 파일)', async () => {
   if (!/dana_records_\d{8}\.csv/.test(file.suggestedFilename())) throw new Error(file.suggestedFilename())
   await click('뒤로')
 })
+await step('X10~X13a 도움·문의: 자주 묻는 질문 · 새로 묻기 · 오류 신고', async () => {
+  await click('도움·문의')
+  await click('자주 묻는 질문')
+  await click('약 알림이 안 울려요')
+  await click('도움이 됐어요')
+  await click('설정해도 안 울려요')
+  await page.getByTestId('X13-body').fill('아침 알림이 안 울렸어요')
+  await click('신고 보내기')
+  await see('접수 번호')
+  await click('보낸 신고 보기')
+  await see('약 알림 신고')
+  // 묻고 답하기 → 질문 보기 → 자주 묻는 질문 → 도움·문의 → 더보기
+  for (let i = 0; i < 4; i++) await click('뒤로')
+  await see('아픈 곳 목록')
+})
 await step('S9·S10 아플 때 카드 적기 → 기록하면 카드', async () => {
   await click('아픈 곳 목록')
   await page.getByRole('button', { name: '카드', exact: true }).first().click()

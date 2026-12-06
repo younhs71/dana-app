@@ -5,6 +5,8 @@ import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
 import { offlineInvites, serverInvites } from './data/invites'
 import { memoryPeople, serverPeople } from './data/people'
+import { memorySupport, serverSupport, setSupport, type Ticket } from './data/support'
+import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { AddMed } from './screens/AddMed'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
@@ -39,6 +41,14 @@ type Route =
   | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit: string | null }
+  | { name: 'help' }
+  | { name: 'faq'; query?: string }
+  | { name: 'faqItem'; id: string }
+  | { name: 'ask'; kind?: 'question' | 'bug' }
+  | { name: 'askNew' }
+  | { name: 'askView'; id: string }
+  | { name: 'bug'; category?: string; note?: string }
+  | { name: 'bugDone'; ticket: Ticket }
 
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
 export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
@@ -114,6 +124,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // 도움·문의: 서버 오류 · 알림 막힘 안내의 '문제 알리기 ›' → X13(분류 미리 고름)
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ category?: string; note?: string }>).detail ?? {}
+      setStack((s) => [...s, { name: 'bug', category: d.category, note: d.note }])
+    }
+    window.addEventListener('dana:report', on)
+    return () => window.removeEventListener('dana:report', on)
   }, [])
   // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
   const [symptom, setSymptom] = useState(false)
@@ -199,6 +218,69 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <VisitEdit visitId={route.visit} memo={route.memo} onDone={back} />
         case 'visitSheet':
           return <VisitSheet visitId={route.visit} onBack={back} />
+        // 도움·문의(v0.82 X10~X13a)
+        case 'help':
+          return (
+            <HelpHome
+              onBack={back}
+              search={(query) => open({ name: 'faq', query })}
+              faq={() => open({ name: 'faq' })}
+              ask={() => open({ name: 'ask' })}
+              bug={() => open({ name: 'bug' })}
+            />
+          )
+        case 'faq':
+          return (
+            <FaqList
+              onBack={back}
+              query={route.query}
+              open={(id) => open({ name: 'faqItem', id })}
+              ask={() => open({ name: 'askNew' })}
+            />
+          )
+        case 'faqItem':
+          return (
+            <FaqView
+              id={route.id}
+              onBack={back}
+              alarm={() => open({ name: 'alarm' })}
+              ask={() => open({ name: 'askNew' })}
+              bug={(category) => open({ name: 'bug', category })}
+            />
+          )
+        case 'ask':
+          return (
+            <AskList
+              onBack={back}
+              kind={route.kind}
+              open={(t) => open({ name: 'askView', id: t.id })}
+              newAsk={() => open({ name: 'askNew' })}
+              newBug={() => open({ name: 'bug' })}
+            />
+          )
+        case 'askNew':
+          return (
+            <AskNew onBack={back} sent={(t) => setStack((s) => [...s.slice(0, -1), { name: 'askView', id: t.id }])} />
+          )
+        case 'askView':
+          return <AskView id={route.id} onBack={back} alarm={() => open({ name: 'alarm' })} />
+        case 'bug':
+          return (
+            <BugReport
+              onBack={back}
+              category={route.category}
+              note={route.note}
+              sent={(ticket) => setStack((s) => [...s.slice(0, -1), { name: 'bugDone', ticket }])}
+            />
+          )
+        case 'bugDone':
+          return (
+            <BugDone
+              ticket={route.ticket}
+              onOk={back}
+              list={() => setStack((s) => [...s.slice(0, -1), { name: 'ask', kind: 'bug' }])}
+            />
+          )
       }
     }
     switch (route.tab) {
@@ -255,6 +337,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             alarm={() => open({ name: 'alarm' })}
             info={() => open({ name: 'info' })}
             display={() => open({ name: 'display' })}
+            help={() => open({ name: 'help' })}
           />
         )
     }
@@ -277,6 +360,8 @@ function Root() {
     [native, api, store, memMe],
   )
   const invites = useMemo(() => (native ? serverInvites(api) : offlineInvites), [native, api])
+  // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
+  useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   useEffect(() => {
     if (native) DanaCore.webReady().catch(() => undefined)
     // 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록(첫 화면), 없으면 첫 실행
