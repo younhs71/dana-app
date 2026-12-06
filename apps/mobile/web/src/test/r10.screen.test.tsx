@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { act } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { memoryPeople } from '../data/people'
+import { newId, todayIso } from '../data/store'
+import { Trend } from '../screens/Records'
+import { makeCtx, renderWith } from './render'
+
+/** 재시험 R10(시험 지시문 v0.16) 개발 쪽 시험 */
+const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
+
+async function rec(birth: number, rows: { severity: number | null; word: string | null }[]) {
+  const ctx = makeCtx()
+  const people = memoryPeople(ctx.store, ctx.me)
+  const me = await people.createMe({ display_name: 'p', birth_year: birth, relation: 'self', phone_kind: 'own' })
+  ctx.me.id = me
+  const place = (await ctx.store.select('symptom_place', { person_id: me }))[0]
+  for (const r of rows) {
+    await ctx.store.write('symptom_record', {
+      id: newId(),
+      person_id: me,
+      place_id: place.id,
+      place_name: String(place.name),
+      severity: r.severity,
+      severity_word: r.word,
+      started_at: new Date().toISOString(),
+      local_date: todayIso(),
+      entered_by: me,
+      entered_via: 'self',
+    })
+  }
+  renderWith(<Trend person={me} />, ctx, me)
+  await settle()
+  return document.body.textContent ?? ''
+}
+
+describe('R10', () => {
+  it('D-086 아이 3단계 기록은 추이도 말로(평균 · n/5 없음), 세기 모름은 빠짐', async () => {
+    const t = await rec(2016, [
+      { severity: null, word: null },
+      { severity: 3, word: 'c_much' },
+    ])
+    expect(t).toContain('가장 셀 때 많이')
+    expect(t).not.toContain('/5')
+  })
+  it('D-086 성인 기록은 지금처럼 n/5', async () => {
+    const t = await rec(1980, [{ severity: 4, word: 'a4' }])
+    expect(t).toContain('세기 평균 4.0/5')
+  })
+})

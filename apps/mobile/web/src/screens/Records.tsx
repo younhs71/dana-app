@@ -4,6 +4,7 @@ import { addDays, monthDay, notYet } from '../app/time'
 import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
 import { todayIso } from '../data/store'
+import { isWord3, topText } from '../data/visitSheet'
 import { Chips } from '../ui/kit'
 
 /**
@@ -114,9 +115,12 @@ export function Trend(props: { person: string }) {
               <span>{rs.length}번</span>
             </div>
             <p className="sub">
-              {known.length
-                ? `세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`
-                : '세기 모름'}
+              {!known.length
+                ? '세기 모름'
+                : known.some((r) => isWord3(r.severity_word))
+                  ? // D-086: 아이 · 어르신 3단계는 말로(평균은 숫자라 뺌) — 한 장 topText와 같은 기준
+                    `가장 셀 때 ${topText({ top: Number(top.severity), topWord: String(top.severity_word ?? '') })} · ${monthDay(String(top.local_date))}`
+                  : `세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`}
             </p>
             <div className="bars" aria-label="주로 언제">
               {['아침', '낮', '저녁', '밤'].map((l, i) => (
