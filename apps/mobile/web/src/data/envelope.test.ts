@@ -33,6 +33,23 @@ describe('약봉투 읽기', () => {
     expect(e.pharmacy).toBe('구름약국 02-000-0000')
   })
 
+  it('복합제 함량(5/50mg)을 그대로, 같은 제품의 다른 함량은 다른 약으로', () => {
+    const e = parseEnvelope(L('약품명', '1 약A정5/50mg', '2 약B정5mg', '3 약B정20mg'), TODAY)
+    expect(e.meds.map((m) => m.name)).toEqual(['약A정 5/50mg', '약B정 5mg', '약B정 20mg'])
+  })
+
+  it('잇달아 적힌 한 글자 다른 이름은 다른 약, 떨어져 다시 나오면 같은 약', () => {
+    const e = parseEnvelope(L('약품명', '1 약가나다정', '2 약가나라정'), TODAY)
+    expect(e.meds.map((m) => m.name)).toEqual(['약가나다정', '약가나라정'])
+    const f = parseEnvelope(L('약품명', '약가나다정 1 3 5', '약마바캡슐 1 3 5', '영수증', '약가나라정'), TODAY)
+    expect(f.meds.map((m) => m.name)).toEqual(['약가나다정', '약마바캡슐'])
+  })
+
+  it("'캡슐' 오인식('캔슐')을 고쳐 읽는다", () => {
+    const e = parseEnvelope(L('약품명', '1 약마바캔슐'), TODAY)
+    expect(e.meds.map((m) => m.name)).toEqual(['약마바캡슐'])
+  })
+
   it('머리말·안내 줄은 약으로 잡지 않고, 같은 약은 한 번만', () => {
     const e = parseEnvelope(L('약품명', '복약 주의사항', '약A정 1/2', '약A정 1/2', '보관 방법 실온'), TODAY)
     expect(e.meds).toEqual([{ name: '약A정', amount: 0.5, unit: '정', times: null, days: null }])
