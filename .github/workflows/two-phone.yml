@@ -1,24 +1,21 @@
-# 두 폰 자동 시험(구앱 방식): 희성님 데스크탑(WSL 우분투)의 자체 러너에서 에뮬레이터 2대로.
-# 러너: 저장소 변수 EMU_RUNNER(데스크탑 러너 라벨, dana-emu)가 있을 때만 그 러너에서 돈다(GitHub 분량을 쓰지 않음).
-# 공개 저장소 보호: 같은 저장소의 PR·main push·수동 실행만(포크 PR은 돌지 않음). 시험 서버·데이터는 러너 안에서만.
+# 두 폰 자동 시험: 희성님 데스크탑(WSL 우분투)의 자체 러너에서 에뮬레이터 2대(자동용 5554·5556)로.
+# 12/6 결정: CI(PR·main 병합)에서 뺐다. 병합 조건이 아니며, 시험 세션이 수동 실행(workflow_dispatch)으로
+#   앱·동기화·서버가 바뀐 main 커밋마다 돌린다(desk-refresh 다음 단계). 실기기 배포 전에는 통과 필수.
+# 러너: 저장소 변수 EMU_RUNNER(데스크탑 러너 라벨, dana-emu). 에뮬레이터는 켜 둔 채 다음 시험에도 쓴다.
+# 시간 제한: 작업 4분(에뮬레이터 준비 90초 · 시나리오 150초). 넘으면 바로 실패하고 logcat 앞부분을 남긴다.
 name: two-phone
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['apps/mobile/**', 'apps/server/**', 'scripts/two_phone/**', '.github/workflows/two-phone.yml']
-  pull_request:
-    paths: ['apps/mobile/**', 'apps/server/**', 'scripts/two_phone/**', '.github/workflows/two-phone.yml']
 concurrency:
-  group: two-phone-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: two-phone
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   e2e:
-    if: vars.EMU_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: vars.EMU_RUNNER != ''
     runs-on: ${{ vars.EMU_RUNNER }}
-    timeout-minutes: 60
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -44,12 +41,12 @@ jobs:
         run: bash scripts/two_phone/build.sh
       - name: 두 폰 시나리오
         run: |
-          (cd scripts/two_phone && npm i --no-save --no-audit --no-fund playwright-core@1.49 >/dev/null)
           bash scripts/two_phone/run.sh
-      - name: 정리
+      - name: 정리(시험 서버 끄기 · logcat 남기기, 에뮬레이터는 켜 둠)
         if: always()
         run: |
           [ -f build/two-phone/server.pid ] && kill "$(cat build/two-phone/server.pid)" 2>/dev/null || true
+          bash scripts/two_phone/run.sh logs || true
           tail -30 build/two-phone/server.log 2>/dev/null | grep -iE "error|traceback" | head -5 | sed 's/^/::warning::서버 로그 /' || true
       - uses: actions/upload-artifact@v5
         if: always()
