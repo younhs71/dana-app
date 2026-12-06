@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # 배포한 커밋(CI가 넣는다)
     build: str = "local"
 
+    # DEC-012 시험 서버 전용 오류 주입(/test/faults). SQLite 시험 서버에서만 켜진다(운영 DB에서는 무시)
+    test_faults: bool = False
+
+    @property
+    def faults_on(self) -> bool:
+        return self.test_faults and (self.database_url or "").startswith("sqlite")
+
     @property
     def uses_managed_identity(self) -> bool:
         return self.database_url is None and self.db_host is not None

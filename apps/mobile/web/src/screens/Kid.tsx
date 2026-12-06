@@ -16,6 +16,7 @@ import { WORDS } from './Body'
 import { slotName, useDoses } from './Dose'
 import { freeTextOn, PhraseEdit, usePersonSetting, usePhrases } from './KidSettings'
 import { josa } from '../app/josa'
+import { now as nowMs, nowDate } from '../app/clock'
 
 const big = { minHeight: 88, fontSize: 26, borderRadius: 24 }
 
@@ -23,6 +24,16 @@ const big = { minHeight: 88, fontSize: 26, borderRadius: 24 }
  * 아이 폰(B5 묶음 7): K4 대화창이 첫 화면. 약 시간이면 K2(먹었어요 · 조금 뒤에) → K3 칭찬.
  * 아파요 → K5 곳 → K6 조금·많이·아주 많이 → K7 알렸어요. ＋ → K4p 보낼 말. 설정은 없음(보호자가 F5에서).
  */
+/** I-016: 곳에 맞는 물음(열은 '나요', 어지러움·피곤함은 그 느낌으로) */
+export function howMuch(place: string): string {
+  const name = place.trim()
+  if (name === '열') return '열이 얼마나 나요?'
+  if (name === '어지러움' || name === '어지러워요') return '얼마나 어지러워요?'
+  if (name === '피곤함' || name === '피곤해요') return '얼마나 피곤해요?'
+  if (name === '메스꺼움' || name === '속이 메스꺼워요') return '얼마나 메스꺼워요?'
+  return `${josa(name, '가')} 얼마나 아파요?`
+}
+
 export function KidShell() {
   const app = useApp()
   const me = app.me!
@@ -50,7 +61,7 @@ export function KidShell() {
   const [place, setPlace] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const typedAt = useRef(0)
-  const now = new Date()
+  const now = nowDate()
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
   const due = doses.find(
     (d) =>
@@ -85,7 +96,7 @@ export function KidShell() {
   // K8 새 응원(하루 안, 아직 안 본 것)
   const [cheerSeen, setCheerSeen] = useState(() => seenValue('dana.cheerSeen'))
   const newCheer =
-    cheer && cheer.id !== cheerSeen && Date.now() - Date.parse(String(cheer.created_at)) < 86_400_000 ? cheer : null
+    cheer && cheer.id !== cheerSeen && nowMs() - Date.parse(String(cheer.created_at)) < 86_400_000 ? cheer : null
   const markCheer = () => {
     if (!cheer) return
     remember('dana.cheerSeen', String(cheer.id))
@@ -121,7 +132,7 @@ export function KidShell() {
       subject_key: `recheck:${r.id}:${answer === '그대로예요' ? k : 'done'}`,
       body: `${String(r.place_name)} · 지금은 ${answer}`,
       quiet: false,
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     app.bump()
     if (answer === '더 아파요') {
@@ -135,8 +146,8 @@ export function KidShell() {
   async function send(kind: 'send_phrase' | 'memo', body: string) {
     if (!family) return
     const last = sending.current
-    if (last && last.body === body && Date.now() - last.at < 3000) return
-    sending.current = { body, at: Date.now() }
+    if (last && last.body === body && nowMs() - last.at < 3000) return
+    sending.current = { body, at: nowMs() }
     await app.store.write('chat_message', {
       id: newId(),
       person_id: me,
@@ -146,7 +157,7 @@ export function KidShell() {
       kind,
       body,
       quiet: false,
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     app.bump()
   }
@@ -161,12 +172,12 @@ export function KidShell() {
       place_name: String(p.name),
       severity: w.n,
       severity_word: w.value,
-      started_at: new Date().toISOString(),
+      started_at: nowDate().toISOString(),
       local_date: todayIso(),
       duration_unknown: false,
       entered_by: me,
       entered_via: 'child_phone',
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     app.bump()
     setStep('K7')
@@ -205,7 +216,7 @@ export function KidShell() {
 
   if (due && step === 'K4')
     return (
-      <Screen>
+      <Screen id="K2">
         <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '6vh' }} />
         <p className="q center">
           {slotName(due)}
@@ -215,6 +226,7 @@ export function KidShell() {
         {dueInfo && <p className="card soft center">{dueInfo}</p>}
         <Sound text={`${slotName(due)} 먹었어요?`} />
         <button
+          data-testid="K2-took"
           className="btn primary"
           style={big}
           onClick={async () => {
@@ -226,6 +238,7 @@ export function KidShell() {
           먹었어요
         </button>
         <button
+          data-testid="K2-later"
           className="btn"
           style={big}
           onClick={async () => {
@@ -244,7 +257,7 @@ export function KidShell() {
 
   if (recheck && step === 'K4')
     return (
-      <Screen>
+      <Screen id="K2r">
         <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '4vh' }} />
         <p className="q center">
           {josa(recheck.r.place_name, '는')}
@@ -268,7 +281,7 @@ export function KidShell() {
 
   if (newCheer && step === 'K4')
     return (
-      <Screen>
+      <Screen id="K8">
         <p className="q center" style={{ marginTop: '4vh' }}>
           {josa(guardian, '가')}
           <br />
@@ -299,7 +312,7 @@ export function KidShell() {
 
   if (intro && step === 'K4')
     return (
-      <Screen>
+      <Screen id="K1">
         <img className="hero hop" src={cheerPic} alt="" aria-hidden style={{ marginTop: '4vh' }} />
         <p className="q center">안녕하세요!</p>
         <p className="center" style={{ fontSize: 20 }}>
@@ -318,6 +331,7 @@ export function KidShell() {
           text={`안녕하세요! 나는 여남이예요. 약 먹는 것도, 아픈 곳도 같이 챙길게요. 아프면 아파요를 눌러요. ${josa(guardian, '가')} 바로 알아요.`}
         />
         <button
+          data-testid="K1-start"
           className="btn primary"
           style={big}
           onClick={async () => {
@@ -336,17 +350,17 @@ export function KidShell() {
   switch (step) {
     case 'K3':
       return (
-        <Screen>
+        <Screen id="K3">
           <img className="hero hop" src={cheerPic} alt="" aria-hidden style={{ marginTop: '10vh' }} />
           <p className="q center">잘했어요!</p>
-          <button className="btn primary" style={big} onClick={() => setStep('K4')}>
+          <button data-testid="K3-ok" className="btn primary" style={big} onClick={() => setStep('K4')}>
             확인
           </button>
         </Screen>
       )
     case 'K5':
       return (
-        <Screen>
+        <Screen id="K5">
           <div className="row" style={{ justifyContent: 'center' }}>
             <MoodPic mood="pain" small />
             <p className="q">어디가 아파요?</p>
@@ -354,6 +368,7 @@ export function KidShell() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {places.map((p) => (
               <button
+                data-testid={`K5-place-${p.id}`}
                 key={p.id}
                 className="btn"
                 style={big}
@@ -374,12 +389,18 @@ export function KidShell() {
     case 'K6': {
       const p = places.find((x) => x.id === place)
       return (
-        <Screen>
+        <Screen id="K6">
           <p className="q" style={{ textAlign: 'center' }}>
-            {josa(p?.name ?? '', '가')} 얼마나 아파요?
+            {howMuch(String(p?.name ?? ''))}
           </p>
           {WORDS.child3.map((w) => (
-            <button key={w.value} className={w.n >= 3 ? 'btn warn' : 'btn'} style={big} onClick={() => pain(w.value)}>
+            <button
+              data-testid={`K6-level-${w.value}`}
+              key={w.value}
+              className={w.n >= 3 ? 'btn warn' : 'btn'}
+              style={big}
+              onClick={() => pain(w.value)}
+            >
               {w.label}
             </button>
           ))}
@@ -392,21 +413,21 @@ export function KidShell() {
     }
     case 'K7':
       return (
-        <Screen>
+        <Screen id="K7">
           <p className="q" style={{ textAlign: 'center', marginTop: '20vh' }}>
             {guardian}에게
             <br />
             알렸어요
           </p>
           <p className="sub center">조금 뒤에 지금은 어떤지 다시 물어볼게요</p>
-          <button className="btn primary" style={big} onClick={() => setStep('K4')}>
+          <button data-testid="K7-ok" className="btn primary" style={big} onClick={() => setStep('K4')}>
             알았어요
           </button>
         </Screen>
       )
     case 'K10':
       return (
-        <Screen title="내 설정" onBack={() => setStep('K4')}>
+        <Screen id="K10" title="내 설정" onBack={() => setStep('K4')}>
           <Choice chev title={`${guardian}에게 보낼 말 고치기`} onClick={() => setStep('F6')} />
         </Screen>
       )
@@ -414,7 +435,7 @@ export function KidShell() {
       return <PhraseEdit kind="send" person={me} onDone={() => setStep('K10')} />
     case 'K4p':
       return (
-        <Screen title={`${guardian}에게 보낼 말`} onBack={() => setStep('K4')}>
+        <Screen id="K4p" title={`${guardian}에게 보낼 말`} onBack={() => setStep('K4')}>
           <p className="center sub">누르면 바로 가요</p>
           <div className="say-list">
             {sendPhrases.map((t) => (
@@ -435,7 +456,7 @@ export function KidShell() {
   }
 
   return (
-    <Screen>
+    <Screen id="K4">
       {setting?.child_show_settings ? (
         <button className="btn text" style={{ alignSelf: 'flex-end' }} onClick={() => setStep('K10')}>
           내 설정
@@ -462,18 +483,25 @@ export function KidShell() {
         ),
       )}
       <button
+        data-testid="K4-hurt"
         className="btn warn"
         style={{ ...big, minHeight: 120, fontSize: 34 }}
         onClick={() => {
           // I-007 보내기 직후·자판이 닫히며 화면이 움직일 때 잘못 눌리지 않게 잠깐 무시
-          if (Date.now() - typedAt.current < 900) return
+          if (nowMs() - typedAt.current < 900) return
           setStep('K5')
         }}
       >
         아파요
       </button>
       <div className="row">
-        <button className="btn" style={big} aria-label="보낼 말 고르기" onClick={() => setStep('K4p')}>
+        <button
+          data-testid="K4-plus"
+          className="btn"
+          style={big}
+          aria-label="보낼 말 고르기"
+          onClick={() => setStep('K4p')}
+        >
           ＋
         </button>
         {freeTextOn(setting?.child_free_text) && (
@@ -481,22 +509,24 @@ export function KidShell() {
             <input
               className="field grow"
               aria-label={`${guardian}에게 적기`}
+              data-testid="K4-write"
               placeholder={`${guardian}에게 적기`}
               maxLength={200}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onFocus={() => (typedAt.current = Date.now())}
-              onBlur={() => (typedAt.current = Date.now())}
+              onFocus={() => (typedAt.current = nowMs())}
+              onBlur={() => (typedAt.current = nowMs())}
             />
             <button
+              data-testid="K4-send"
               className="btn answer"
               disabled={!draft.trim()}
               onClick={async () => {
-                typedAt.current = Date.now()
+                typedAt.current = nowMs()
                 ;(document.activeElement as HTMLElement | null)?.blur()
                 await send('memo', draft.trim())
                 setDraft('')
-                typedAt.current = Date.now()
+                typedAt.current = nowMs()
               }}
             >
               보내기
@@ -564,13 +594,14 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
       kind: 'cheer',
       body: body.trim(),
       quiet: false,
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     setText('')
     app.bump()
   }
   return (
     <Screen
+      id="F3"
       title={`${nameOf(app.persons, app.person)} · 가족`}
       onBack={props.onBack}
       right={
@@ -609,6 +640,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
         <input
           className="field grow"
           aria-label="직접 쓰기"
+          data-testid="K4p-write"
           placeholder="직접 쓰기"
           value={text}
           maxLength={100}

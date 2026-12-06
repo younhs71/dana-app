@@ -6,6 +6,7 @@ import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
 import { Say } from '../ui/yeonami'
+import { nowDate } from '../app/clock'
 
 /** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시 */
 export function useDoses(date?: string): Dose[] {
@@ -22,8 +23,14 @@ export function useDoses(date?: string): Dose[] {
   return doses
 }
 
-export function slotName(d: Pick<Dose, 'slot'>): string {
-  return d.slot ? `${SLOT_LABEL[d.slot]} 약` : '약'
+export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>>): string {
+  if (d.slot) return `${SLOT_LABEL[d.slot]} 약`
+  // I-022: 직접 정한 시각의 회차는 그 때(새벽·아침·낮·저녁)로 — '13:30 약' 대신 '낮 약'
+  if (d.plannedAt) {
+    const h = Number(hhmm(d.plannedAt).split(':')[0])
+    return `${h < 5 ? '새벽' : h < 11 ? '아침' : h < 17 ? '낮' : h < 21 ? '저녁' : '밤'} 약`
+  }
+  return '약'
 }
 
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
@@ -41,7 +48,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const yes = self ? '먹었어요' : child ? '먹였어요' : '대신 적기'
   const planned = localToDate(dose.plannedAt)
-  const now = (props.now ?? (() => new Date()))()
+  const now = (props.now ?? (() => nowDate()))()
 
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
     await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined })
@@ -162,7 +169,7 @@ export function TakenTimeSheet(props: {
   onClose: () => void
   now?: () => Date
 }) {
-  const now = (props.now ?? (() => new Date()))()
+  const now = (props.now ?? (() => nowDate()))()
   const planned = localToDate(props.dose.plannedAt)
   const [direct, setDirect] = useState(
     `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,

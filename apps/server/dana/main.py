@@ -70,3 +70,13 @@ app.include_router(jobs.router)
 app.include_router(links.router)
 app.include_router(metrics.router)
 app.include_router(drugs.router)
+
+if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1로 띄웠을 때만
+    from .routers import test_faults
+
+    app.include_router(test_faults.router)
+
+    @app.middleware("http")
+    async def inject_faults(request: Request, call_next):  # noqa: ANN001, ANN201
+        hit = test_faults.take(request)
+        return hit if hit is not None else await call_next(request)

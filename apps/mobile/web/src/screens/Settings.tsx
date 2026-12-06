@@ -12,9 +12,11 @@ import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
+import { useLeaveGuard } from '../ui/leave'
 import { hhmm } from '../app/time'
 import { inviteUrl, type Invite } from '../data/invites'
 import type { Row } from '../bridge/core'
+import { nowDate } from '../app/clock'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean }
 
@@ -78,7 +80,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
     app.bump()
   }
   return (
-    <Screen title="알림" onBack={props.onBack}>
+    <Screen id="X5" title="알림" onBack={props.onBack}>
       <p className="section">폰 허락</p>
       <div className="group">
         {st ? (
@@ -295,8 +297,18 @@ export function MyInfo(props: { onBack: () => void }) {
         .then(setInfo)
         .catch(() => undefined)
   }, [])
-  if (!me) return <Screen title="내 정보" onBack={props.onBack} children={null} />
-  const THIS_YEAR = new Date().getFullYear()
+  // B-4(백버튼 정비): 고친 칸이 있는데 저장하지 않고 나가면 묻는다
+  const dirty =
+    !!me &&
+    (name.trim() !== String(me.display_name ?? '').trim() ||
+      year !== Number(me.birth_year ?? 0) ||
+      sex !== String(me.sex ?? '') ||
+      telOnly(phone) !== telOnly(String(me.phone ?? '')) ||
+      telOnly(guardianPhone) !== telOnly(String(me.guardian_phone ?? '')) ||
+      telOnly(hospitalPhone) !== telOnly(String(me.hospital_phone ?? '')))
+  const { tryLeave, guard } = useLeaveGuard(dirty)
+  if (!me) return <Screen id="X7" title="내 정보" onBack={props.onBack} children={null} />
+  const THIS_YEAR = nowDate().getFullYear()
   async function save() {
     await app.store.write('person', {
       id: me!.id,
@@ -312,6 +324,9 @@ export function MyInfo(props: { onBack: () => void }) {
   }
   const latest = new Map<string, (typeof consents)[number]>()
   for (const c of consents) if (!latest.has(String(c.kind))) latest.set(String(c.kind), c)
+  // D-029: 전화번호가 들어가기 전 문구에 동의했으면, 새 문구에 다시 동의하기 전까지 번호를 새로 적지 않는다
+  const sens = latest.get('sensitive')
+  const oldText = !!sens?.granted && String(sens.text_version) !== CONSENT_TEXT_VERSION
   const self = app.person === app.me
   const who = self ? '내' : `${nameOf(app.persons, app.person)}의`
   // 스스로 폰을 쓰는 어른은 본인만 지운다(아이·폰 없는 사람은 같이 기록하는 가족도)
@@ -349,7 +364,12 @@ export function MyInfo(props: { onBack: () => void }) {
     }
   }
   return (
-    <Screen title={app.person === app.me ? '내 정보' : `${nameOf(app.persons, app.person)} 정보`} onBack={props.onBack}>
+    <Screen
+      id="X7"
+      title={app.person === app.me ? '내 정보' : `${nameOf(app.persons, app.person)} 정보`}
+      onBack={() => tryLeave(props.onBack)}
+    >
+      {guard}
       <p className="section">부르는 이름 · 태어난 해</p>
       <div className="card">
         <input
@@ -380,10 +400,21 @@ export function MyInfo(props: { onBack: () => void }) {
         </div>
         <p className="sub">성별</p>
         <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : v)} />
-        <p className="sub">전화번호 · 적으면 아플 때 카드와 가족 부르기에서 바로 걸어요</p>
-        <TelField label={self ? '내 전화번호' : '이 사람 전화번호'} value={phone} onChange={setPhone} />
-        <TelField label="급할 때 걸 가족 번호" value={guardianPhone} onChange={setGuardianPhone} />
-        <TelField label="다니는 병원 번호" value={hospitalPhone} onChange={setHospitalPhone} />
+        <p className="sub">전화번호(적고 싶을 때만) · 적으면 아플 때 카드와 가족 부르기에서 바로 걸어요</p>
+        {oldText && (
+          <p className="notice" id="consent-renew">
+            동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). 아래 동의에서 새 문구를 읽고 다시 동의하면
+            번호를 고칠 수 있어요
+          </p>
+        )}
+        <TelField
+          label={self ? '내 전화번호' : '이 사람 전화번호'}
+          value={phone}
+          onChange={setPhone}
+          disabled={oldText}
+        />
+        <TelField label="급할 때 걸 가족 번호" value={guardianPhone} onChange={setGuardianPhone} disabled={oldText} />
+        <TelField label="다니는 병원 번호" value={hospitalPhone} onChange={setHospitalPhone} disabled={oldText} />
         <button className="btn answer" disabled={!name.trim()} onClick={save}>
           고친 대로 저장
         </button>
@@ -407,6 +438,11 @@ export function MyInfo(props: { onBack: () => void }) {
             {(c.kind === 'sensitive' || c.kind === 'overseas') && (
               <button className="btn text" onClick={() => setRead(read === c.kind ? null : (c.kind as 'sensitive'))}>
                 {read === c.kind ? '접기' : '문구'}
+              </button>
+            )}
+            {canManage && !!c.granted && String(c.text_version) !== CONSENT_TEXT_VERSION && (
+              <button className="btn small primary" onClick={() => setAsk({ kind: String(c.kind), granted: true })}>
+                새 문구 동의
               </button>
             )}
             {canManage && (
@@ -447,6 +483,12 @@ export function MyInfo(props: { onBack: () => void }) {
           <p>
             <strong>{KIND[ask.kind] ?? ask.kind}</strong>
           </p>
+          {ask.granted && (ask.kind === 'sensitive' || ask.kind === 'overseas') && (
+            <div className="consent-text">
+              <p className="sub">{ask.kind === 'sensitive' ? SENSITIVE.lead : OVERSEAS.lead}</p>
+              <ConsentTable rows={ask.kind === 'sensitive' ? SENSITIVE.rows : OVERSEAS.rows} />
+            </div>
+          )}
           <p className="sub">
             {ask.granted
               ? '동의하면 기록을 다시 서버에 보관하고, 같이 보는 가족도 새 기록을 봐요.'
@@ -554,7 +596,7 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
   const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
   const toView = askLink?.permission === 'manage'
   return (
-    <Screen title="가족" onBack={props.onBack}>
+    <Screen id="X3" title="가족" onBack={props.onBack}>
       {phone && (
         // F8 아이 폰이 이어졌는지
         <div className="card soft" role="status">
@@ -699,7 +741,7 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
   const list = parseConds(props.person.conditions)
   const [name, setName] = useState('')
   const [year, setYear] = useState<number | ''>('')
-  const THIS_YEAR = new Date().getFullYear()
+  const THIS_YEAR = nowDate().getFullYear()
   async function save(next: Cond[]) {
     await app.store.write('person', { id: props.person.id, conditions: JSON.stringify(next) })
     app.bump()
@@ -917,10 +959,11 @@ function ExportRecords(props: { person: string }) {
 }
 
 /** 전화번호 한 칸(숫자·-만, 폰 숫자 자판) */
-function TelField(props: { label: string; value: string; onChange: (v: string) => void }) {
+function TelField(props: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   return (
     <input
       className="field"
+      disabled={props.disabled}
       type="tel"
       inputMode="tel"
       aria-label={props.label}

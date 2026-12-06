@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DanaCore } from '../bridge/core'
 import { useLook } from './look'
 import { Face } from './yeonami'
+import { now } from '../app/clock'
 
 /** 앱이 뒤로 갔다가 이만큼 지나 돌아오면 다시 잠근다 */
 const RELOCK_MS = 60_000
@@ -22,8 +23,8 @@ export function AppLock() {
     }
     let hiddenAt = 0
     const on = () => {
-      if (document.visibilityState === 'hidden') hiddenAt = Date.now()
-      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_MS) setLocked(true)
+      if (document.visibilityState === 'hidden') hiddenAt = now()
+      else if (hiddenAt && now() - hiddenAt > RELOCK_MS) setLocked(true)
     }
     document.addEventListener('visibilitychange', on)
     return () => document.removeEventListener('visibilitychange', on)

@@ -1,11 +1,12 @@
 import type { Row } from '../bridge/core'
 import { localDay } from '../app/time'
+import { now as nowMs } from '../app/clock'
 
 /**
  * 남은 약 · 다음 진료 한 줄(B4 H1·H2·M6·GM6·C11): "약 5일치 남음 · 다음 진료 D-3".
  * 남은 날은 끝나는 날(ends_on)이 오늘 이후인 약 중 가장 빠른 것. 없으면 그 칸은 빠진다
  */
-export function supply(meds: Row[], visits: Row[], today: string, now = Date.now()) {
+export function supply(meds: Row[], visits: Row[], today: string, now = nowMs()) {
   const day = (d: string) => Math.round((Date.parse(localDay(d)) - Date.parse(today)) / 86_400_000)
   const soon = meds
     .filter((m) => !m.deleted_at && m.ends_on && String(m.ends_on) >= today)

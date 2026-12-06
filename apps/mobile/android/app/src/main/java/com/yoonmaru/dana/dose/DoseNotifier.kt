@@ -54,7 +54,7 @@ object DoseNotifier {
         val n = NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle(DosePlanner.title(slot, child))
-            .setContentText("눌러서 대화방에서 확인해요")
+            .setContentText(body(child))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -147,6 +147,9 @@ object DoseNotifier {
     private const val LOCK_BIT = 0x40000000
 
     fun laterLabel(child: Boolean): String = if (child) "조금 뒤에" else "조금 있다가"
+
+    /** I-023: 아이 폰에는 대화방이 없다 — 눌러서 답한다 */
+    fun body(child: Boolean): String = if (child) "눌러서 답해요" else "눌러서 대화방에서 확인해요"
 
     fun cancel(context: Context, occurrenceId: String) {
         context.getSystemService(NotificationManager::class.java).cancel(occurrenceId.hashCode())

@@ -1,6 +1,7 @@
 import type { Row } from '../bridge/core'
 import type { Store } from './store'
 import { newId, todayIso } from './store'
+import { nowDate } from '../app/clock'
 
 /** 몸 상태(S4)·물·잠(C5) 기록: health_log. value는 E 열(서버에서 암호화) */
 export type HealthKind = 'body' | 'water' | 'sleep'
@@ -20,7 +21,7 @@ export function healthLine(kind: HealthKind, value: string): string {
 export async function logHealth(
   store: Store,
   opts: { person: string; me: string; kind: HealthKind; value: string; via?: 'self' | 'guardian' | 'child_phone' },
-  now = new Date(),
+  now = nowDate(),
 ): Promise<string> {
   const day = todayIso(now)
   const via = opts.via ?? (opts.person === opts.me ? 'self' : 'guardian')

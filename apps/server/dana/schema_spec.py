@@ -316,7 +316,7 @@ TABLES = [
         "Y",
         [
             ("on_date", "그날", "date", True, "", "", "T", "R2"),
-            ("kind", "start/end/dose/new_bundle", "text", True, "", "CHECK", "T", "SC08"),
+            ("kind", "start/end/dose/new_bundle/time", "text", True, "", "CHECK", "T", "SC08"),
             ("bundle_id", "묶음", "uuid", False, "null", "FK", "-", "SC04"),
             ("medication_id", "약", "uuid", False, "null", "FK", "-", "SC04"),
         ],
@@ -824,7 +824,7 @@ ENUMS = {
     ("dose_schedule", "slot"): ("morning", "lunch", "dinner", "bedtime"),
     ("dose_schedule", "meal"): ("before", "after", "any"),
     ("dose_schedule", "alert_mode"): ("sound", "quiet"),
-    ("med_change", "kind"): ("start", "end", "dose", "new_bundle"),
+    ("med_change", "kind"): ("start", "end", "dose", "new_bundle", "time"),
     ("dose_occurrence", "status"): ("taken", "not_taken", "postponed", "no_record"),
     ("dose_occurrence", "entered_via"): ("self", "guardian", "child_phone", "night_close"),
     ("dose_exception", "status"): ("not_taken",),

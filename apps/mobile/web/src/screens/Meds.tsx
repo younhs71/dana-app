@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
+import { ro } from '../app/josa'
 import { hhmm, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
+import { now as nowMs, nowDate } from '../app/clock'
 
 /**
  * M8 필요할 때 약: 약마다 오늘 먹은 횟수 · 마지막 시각 · '먹었어요'.
@@ -26,7 +28,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   const gapOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.interval_hint_min ?? 0)
 
   async function take(m: Row) {
-    const now = new Date().toISOString()
+    const now = nowDate().toISOString()
     await app.store.write('prn_dose', {
       id: newId(),
       person_id: app.person,
@@ -41,7 +43,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   }
 
   return (
-    <Screen title="필요할 때 약" onBack={props.onBack}>
+    <Screen id="P1" title="필요할 때 약" onBack={props.onBack}>
       {meds.length === 0 ? (
         <div className="empty">
           <Badge d={ICONS.drop} />
@@ -51,7 +53,8 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
           </button>
         </div>
       ) : (
-        <div className="group">
+        // I-013: 약마다 카드 한 장(바깥 묶음 테두리 없이)
+        <>
           {meds.map((m) => {
             const t = todayOf(m)
             const max = maxOf(m)
@@ -59,7 +62,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
             const gap = Number(rule?.interval_hint_min ?? 0)
             const last = doses.find((d) => d.medication_id === m.id)
             const nextAt = gap && last ? new Date(Date.parse(String(last.taken_at)) + gap * 60_000) : null
-            const early = nextAt !== null && nextAt.getTime() > Date.now()
+            const early = nextAt !== null && nextAt.getTime() > nowMs()
             return (
               <div key={m.id} className="card">
                 <div className="row">
@@ -90,7 +93,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
               </div>
             )
           })}
-        </div>
+        </>
       )}
       {done && <p className="notice">{done}</p>}
       <p className="sub">의사가 다르게 말했으면 의사 말을 따르세요</p>
@@ -118,7 +121,13 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
  * M7 묶음 고치기 · M9 그만 먹기: 때마다 시각(이번만/이후 모두, FR-NTF-002) · 소리/조용히, 묶음 그만 먹기(보관).
  * 그만 먹으면 지우지 않고 '끝난 약'으로 보관한다 — 지난 기록과 진료 한 장에는 그대로 남고 알림만 멈춘다.
  */
-const CHANGE: Record<string, string> = { start: '먹기 시작', end: '그만 먹음', dose: '양 바뀜', new_bundle: '새 묶음' }
+const CHANGE: Record<string, string> = {
+  start: '먹기 시작',
+  end: '그만 먹음',
+  dose: '양 바뀜',
+  new_bundle: '새 묶음',
+  time: '시각 바뀜', // I-019
+}
 
 export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const app = useApp()
@@ -127,7 +136,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const schedules = useRows('dose_schedule', { bundle_id: props.bundleId })
   const meds = useRows('medication', where).filter((m) => m.bundle_id === props.bundleId)
   const life = useRows('life_time', where)
-  // M11 용량·시각 바뀐 이력(서버가 쓰는 med_change: 시작·끝·양 바뀜·새 묶음)
+  // M11 용량·시각 바뀐 이력(서버가 쓰는 med_change: 시작·끝·양 바뀜·새 묶음·시각 바뀜)
   const changes = useRows('med_change', { bundle_id: props.bundleId }, 'on_date desc', 50)
   const [stop, setStop] = useState(false)
   const [saved, setSaved] = useState('')
@@ -142,7 +151,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     const today = todayIso()
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id && !x.status)
     const target = new Date(`${today}T${at}:00`).getTime()
-    const min = Math.round((target - Date.now()) / 60_000)
+    const min = Math.round((target - nowMs()) / 60_000)
     if (!d) setSaved('오늘 이 때는 이미 답했거나 없어요')
     else if (min < 1) setSaved('지난 시각이에요 · 이후 모두로 바꾸거나 대화방에서 답해 주세요')
     else {
@@ -152,7 +161,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     }
     setMoving(null)
   }
-  if (!bundle) return <Screen title="약 고치기" onBack={props.onBack} children={null} />
+  if (!bundle) return <Screen id="M7" title="약 고치기" onBack={props.onBack} children={null} />
   const ended = bundle.status === 'ended'
 
   async function stopNow() {
@@ -168,7 +177,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   }
 
   return (
-    <Screen title={String(bundle.name)} onBack={props.onBack}>
+    <Screen id="M7" title={String(bundle.name)} onBack={props.onBack}>
       <p className="section">약</p>
       <div className="group">
         {meds.map((m) => (
@@ -245,13 +254,13 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
         </button>
       )}
       {moving && (
-        <Sheet title={`${moving.at}로 바꿀까요?`} onClose={() => setMoving(null)}>
+        <Sheet title={`${ro(hhmm(moving.at))} 바꿀까요?`} onClose={() => setMoving(null)}>
           <button
             className="btn primary"
             onClick={async () => {
               await write(
                 { id: moving.s.id, slot: null, fixed_time: moving.at },
-                `${moving.at}로 바꿨어요 · 다음 알림부터`,
+                `${ro(hhmm(moving.at))} 바꿨어요 · 다음 알림부터`,
               )
               setMoving(null)
             }}

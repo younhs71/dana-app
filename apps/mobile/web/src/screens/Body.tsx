@@ -14,6 +14,7 @@ import { SickCard, SickCardEdit } from './SickCard'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
 import { josa } from '../app/josa'
+import { nowDate } from '../app/clock'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -47,9 +48,9 @@ function useWho() {
 }
 
 function useNow(ms = 1000) {
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(() => nowDate())
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), ms)
+    const t = setInterval(() => setNow(nowDate()), ms)
     return () => clearInterval(t)
   }, [ms])
   return now
@@ -90,8 +91,8 @@ export function SymptomRecord(props: {
   const words = WORDS[who.scale] ?? WORDS.adult5
 
   async function save(important: boolean) {
-    const now = new Date()
-    const started = ago === -1 ? new Date(new Date().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
+    const now = nowDate()
+    const started = ago === -1 ? new Date(nowDate().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
     const w = words.find((x) => x.value === word)!
     const id = newId()
     await app.store.write('symptom_record', {
@@ -122,6 +123,7 @@ export function SymptomRecord(props: {
 
   return (
     <Screen
+      id="S1"
       title="어디가 아파요?"
       onBack={() => tryLeave(props.onBack)}
       footer={
@@ -203,7 +205,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
     props.onDone()
   }
   return (
-    <Screen title={`중요 증상 · ${String(rec?.place_name ?? '')}`}>
+    <Screen id="S3" title={`중요 증상 · ${String(rec?.place_name ?? '')}`}>
       <p className="sub">시작한 지</p>
       <p className="big-time" aria-live="off">
         {mm}:{ss}
@@ -247,7 +249,7 @@ export function PlaceList(props: { onBack: () => void }) {
     app.bump()
   }
   return (
-    <Screen title="아픈 곳 목록" onBack={props.onBack}>
+    <Screen id="S0" title="아픈 곳 목록" onBack={props.onBack}>
       <p className="why">의료진 안내에 따라 가족이 정해요. 중요로 고른 곳은 기록할 때 시간을 재요.</p>
       <div className="group">
         {places.map((p) => (
@@ -342,12 +344,12 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
       place_name: String(p.name),
       severity: w.n,
       severity_word: w.value,
-      started_at: new Date().toISOString(),
+      started_at: nowDate().toISOString(),
       local_date: today,
       duration_unknown: true,
       entered_by: app.me,
       entered_via: 'night_close',
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     setPlace(null)
     app.bump()
@@ -355,6 +357,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 
   return (
     <Screen
+      id="S8"
       title={who.via === 'self' ? '오늘 정리' : `${nameOf(app.persons, who.person)} 오늘 정리`}
       onBack={props.onBack}
       footer={
@@ -425,7 +428,10 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
   const app = useApp()
   const who = useWho()
   const [date, setDate] = useState(todayIso())
-  const recs = useRows('symptom_record', { person_id: who.person, local_date: date })
+  // I-021: 시작 시각순(적은 순이 아니라)
+  const recs = [...useRows('symptom_record', { person_id: who.person, local_date: date })].sort((a, b) =>
+    String(a.started_at).localeCompare(String(b.started_at)),
+  )
   const none = useRows('no_symptom_day', { person_id: who.person, local_date: date })
   const doses = useDoses(date)
   // C6 메모: 그날(폰 시각 기준) 남긴 메모
@@ -453,6 +459,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
   const [pickTime, setPickTime] = useState<Dose | null>(null)
   return (
     <Screen
+      id="R1"
       title={who.person === app.me ? '지난 기록' : `지난 기록 · ${nameOf(app.persons, who.person)}`}
       onBack={props.onBack}
     >
@@ -502,11 +509,11 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
               <div className="row">
                 <p className="sub grow">
                   {hhmm(String(r.started_at))}
-                  {r.duration_min
-                    ? ` · ${String(r.duration_min)}분쯤`
-                    : r.duration_unknown
-                      ? ' · 얼마나 오래인지 모름'
-                      : ''}{' '}
+                  {
+                    r.duration_min
+                      ? ` · ${String(r.duration_min)}분쯤`
+                      : ' · 얼마나 오래인지 모름' /* I-020: 묻지 않은 기록(아이 폰)도 */
+                  }{' '}
                   ·{' '}
                   {r.entered_by === who.person
                     ? '직접 적음'
@@ -617,15 +624,19 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
   const [time, setTime] = useState(
     `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
   )
-  const [dur, setDur] = useState<number>(r.duration_unknown ? -1 : Number(r.duration_min ?? 30))
+  const firstTime = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
+  const firstDur = r.duration_unknown ? -1 : Number(r.duration_min ?? 30)
+  const [dur, setDur] = useState<number>(firstDur)
   const [sure, setSure] = useState(false)
+  // I-009: 바뀐 것이 없으면 저장하지 않는다('고침' 표시가 붙지 않게)
+  const same = word === String(r.severity_word) && time === firstTime && dur === firstDur
   const at = () => {
     const [h, m] = time.split(':').map(Number)
     const d = new Date(`${String(r.local_date)}T00:00`)
     d.setHours(h, m, 0, 0)
     return d
   }
-  const future = at() > new Date()
+  const future = at() > nowDate()
   async function save() {
     const w = props.words.find((x) => x.value === word)!
     await app.store.write('symptom_record', {
@@ -669,9 +680,10 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
         value={dur}
         onChange={setDur}
       />
-      <button className="btn primary" disabled={future} onClick={save}>
+      <button className="btn primary" disabled={future || same} onClick={save}>
         고친 대로 저장
       </button>
+      {same && <p className="sub">바꾼 것이 없어요</p>}
       {sure ? (
         <button className="btn" onClick={remove}>
           정말 지울게요

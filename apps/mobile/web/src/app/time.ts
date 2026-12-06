@@ -58,3 +58,23 @@ export function localDay(at: unknown): string {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
+
+/**
+ * D-034: 아직 오지 않은 회차(답이 없거나 미뤘고, 예정·미룬 시각이 지금보다 뒤). 이런 회차는
+ * '기록 없음'이나 추이 분모에 넣지 않고 '오늘 남음'으로 따로 센다.
+ */
+export function notYet(
+  d: { status?: unknown; plannedAt?: string; planned_at?: unknown; movedAt?: string | null; moved_at?: unknown },
+  nowMs: number,
+): boolean {
+  const st = d.status ?? null
+  if (st !== null && st !== 'postponed') return false
+  const moved = d.movedAt ?? (d.moved_at as string | null | undefined)
+  const at =
+    st === 'postponed' && moved
+      ? Date.parse(String(moved))
+      : d.plannedAt
+        ? localToDate(d.plannedAt).getTime()
+        : Date.parse(String(d.planned_at ?? ''))
+  return Number.isFinite(at) && at > nowMs
+}

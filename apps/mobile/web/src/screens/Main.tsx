@@ -11,9 +11,11 @@ import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { useBack } from '../ui/back'
+import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
+import { now as nowMs, nowDate } from '../app/clock'
 
 /** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
 function PersonChips(props: { all?: boolean }) {
@@ -56,6 +58,7 @@ export function ChatList(props: {
   onSeen?: () => void
 }) {
   const app = useApp()
+  const five = useLook().tabs5
   const [edit, setEdit] = useState(false)
   // 편집 중이면 폰 뒤로 버튼은 편집부터 끝낸다(앱이 뒤로 가지 않게)
   useBack(
@@ -90,6 +93,7 @@ export function ChatList(props: {
   const pull = usePull(app.refresh)
   return (
     <Screen
+      id="C7"
       title="대화"
       tabs
       right={
@@ -103,7 +107,8 @@ export function ChatList(props: {
       </button>
       {props.firstTime && (
         <div className="card soft">
-          <strong>다나는 아래 네 칸에서 찾아요</strong>
+          {/* I-015: 아래 칸 수(4·5)에 맞춰 */}
+          <strong>다나는 아래 {five ? '다섯' : '네'} 칸에서 찾아요</strong>
           <div className="tour">
             <span>
               <b>대화</b>여남이와 가족
@@ -114,8 +119,14 @@ export function ChatList(props: {
             <span>
               <b>내 약</b>약 보기·추가
             </span>
+            {five && (
+              <span>
+                <b>진료</b>진료 일정·보여 줄 한 장
+              </span>
+            )}
             <span>
-              <b>더보기</b>진료·가족·설정
+              <b>더보기</b>
+              {five ? '가족·설정' : '진료·가족·설정'}
             </span>
           </div>
           <button className="btn small" onClick={props.onSeen}>
@@ -243,7 +254,7 @@ function RiskWhere(props: { recordId: string }) {
 
 /** H1 '3시간 남음'(지났으면 '지금') */
 function untilText(at: string): string {
-  const min = Math.round((localToDate(at).getTime() - Date.now()) / 60_000)
+  const min = Math.round((localToDate(at).getTime() - nowMs()) / 60_000)
   if (min <= 0) return '지금'
   if (min < 60) return `${min}분 남음`
   const h = Math.floor(min / 60)
@@ -383,7 +394,7 @@ export function ChatRoom(props: {
   }
   const allDone = doses.length > 0 && doses.every((d) => d.status === 'taken' || d.status === 'not_taken')
   // C4 답 안 한 물음: 시각이 지난 기록 없는 약 + 열린 여남이 물음. 최근 것부터
-  const now = Date.now()
+  const now = nowMs()
   const pending: Pending[] = [
     ...doses
       .filter((d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() <= now)
@@ -488,14 +499,14 @@ export function ChatRoom(props: {
       kind: 'memo',
       body: text.trim(),
       quiet: true,
-      created_at: new Date().toISOString(),
+      created_at: nowDate().toISOString(),
     })
     setMemo(null)
     setLine('')
     app.bump()
   }
   return (
-    <Screen title={title} lead={<Face />} onBack={props.onBack}>
+    <Screen id="C1" title={title} lead={<Face />} onBack={props.onBack}>
       <div className="room-band" role="status">
         <span>
           오늘 약 {countDone(doses)} · 아픈 곳 {painToday}
@@ -613,7 +624,7 @@ export function ChatRoom(props: {
         })}
       {doses
         // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 띠에
-        .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - Date.now() <= 3600_000)
+        .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= 3600_000)
         .map((d) => (
           <DoseCard key={d.id} dose={d} />
         ))}
@@ -718,7 +729,7 @@ export function ChatRoom(props: {
                 kind: 'recorded_line',
                 body: line,
                 quiet: true,
-                created_at: new Date().toISOString(),
+                created_at: nowDate().toISOString(),
               })
             app.bump()
           }}
@@ -860,7 +871,7 @@ function Everyone(props: { kind: 'home' | 'meds' }) {
     let live = true
     ;(async () => {
       const today = todayIso()
-      const now = Date.now()
+      const now = nowMs()
       const out = []
       for (const p of app.persons) {
         const id = String(p.id)
@@ -937,21 +948,21 @@ export function Home(props: {
   const app = useApp()
   const doses = useDoses()
   const next = nextDose(doses)
-  const hour = new Date().getHours()
+  const hour = nowDate().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.persons, app.me)
   const painToday = usePainToday(app.person)
   const subject = app.persons.find((p) => p.id === app.person)
   if (app.everyone && app.persons.length > 1)
     return (
-      <Screen title="홈 · 전체" tabs>
+      <Screen id="H1" title="홈 · 전체" tabs>
         <PersonChips all />
         <Everyone kind="home" />
         <Tabs on="H1" go={props.tab} />
       </Screen>
     )
   return (
-    <Screen title="홈" tabs>
+    <Screen id="H1" title="홈" tabs>
       <PersonChips all />
       <div className="row">
         <Face large />
@@ -984,7 +995,7 @@ export function Home(props: {
             지난 기록
           </button>
           <button className="tile" onClick={() => props.tab('M6')}>
-            약 남은 양
+            내 약 · 남은 양
           </button>
           {subject?.phone_kind === 'child' ? (
             <button className="tile" onClick={() => props.go('kidSettings')}>
@@ -1077,7 +1088,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
   const places = useRows('symptom_place', where).filter((p) => p.important)
   const meds = useRows('medication', where).filter((m) => m.ends_on && String(m.ends_on) >= today)
   const visits = useRows('visit', where, 'starts_at').filter(
-    (v) => !v.deleted_at && new Date(String(v.starts_at)).getTime() >= Date.now() - 3 * 3600_000,
+    (v) => !v.deleted_at && new Date(String(v.starts_at)).getTime() >= nowMs() - 3 * 3600_000,
   )
   const cheer = useRows('chat_message', where ? { ...where, kind: 'cheer' } : null, 'created_at desc', 1)[0]
   const [week, setWeek] = useState<{ taken: number; total: number; days: (boolean | null)[] } | null>(null)
@@ -1193,7 +1204,7 @@ export function MyMeds(props: {
   const [ended, setEnded] = useState(false)
   const [pause, setPause] = useState(false)
   return (
-    <Screen title={app.everyone && app.persons.length > 1 ? '내 약 · 전체' : '내 약'} tabs>
+    <Screen id="M6" title={app.everyone && app.persons.length > 1 ? '내 약 · 전체' : '내 약'} tabs>
       <PersonChips all />
       {app.everyone && app.persons.length > 1 ? (
         <>
@@ -1323,7 +1334,7 @@ export function More(props: {
   display: () => void
 }) {
   return (
-    <Screen title="더보기" tabs>
+    <Screen id="X1" title="더보기" tabs>
       <PersonChips />
       <p className="section">기록과 진료</p>
       <div className="group">
