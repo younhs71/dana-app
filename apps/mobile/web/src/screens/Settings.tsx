@@ -15,6 +15,7 @@ import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
+import { ringLabel, useRingPrefs } from './Ring'
 import { useLeaveGuard } from '../ui/leave'
 import { hhmm } from '../app/time'
 import { inviteUrl, type Invite } from '../data/invites'
@@ -50,8 +51,9 @@ function StatusRow(props: { label: string; sub?: string; on: boolean; fix: () =>
  * 설정 화면을 다녀오면 상태를 다시 읽는다(화면이 다시 보일 때).
  * 배터리·밤 정리는 새 APK가 알려 줄 때만 보인다(옛 APK면 숨김).
  */
-export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void }) {
+export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void; ring?: () => void }) {
   const app = useApp()
+  const rp = useRingPrefs()
   const [st, setSt] = useState<Status | null>(null)
   const ds = useRows('device_setting', {})[0]
   useEffect(() => {
@@ -84,6 +86,19 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
   }
   return (
     <Screen id="X5" title="알림" onBack={props.onBack}>
+      {/* FR-NTF-014 · 015: 맨 위 울리는 방식 · 간격 → X5a */}
+      {props.ring && (
+        <div className="group">
+          <Choice
+            chev
+            icon={ICONS.bell}
+            title="울리는 방식"
+            sub={`${ringLabel(rp.ring)} · 미리 알림 ${preOn ? `${rp.pre}분 전` : '끔'} · 다시 묻기 ${rp.again}분 뒤`}
+            testid="ring"
+            onClick={props.ring}
+          />
+        </div>
+      )}
       <p className="section">폰 허락</p>
       <div className="group">
         {st ? (
@@ -119,21 +134,25 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void 
       <div className="group">
         <Switch
           on={preOn}
-          title="10분 전 미리 알림"
-          sub="조용히 한 줄 먼저 알려요"
+          title="미리 알림"
+          sub={
+            preOn
+              ? `${rp.pre}분 전 · 조용히 한 줄 먼저 · 바꾸기는 울리는 방식에서`
+              : '약 시간 전에 조용히 한 줄 먼저 알려요'
+          }
           onClick={() => setNight(preOn && !onTime ? { pre_alarm: false, on_time: true } : { pre_alarm: !preOn })}
         />
         <Switch
           on={onTime}
           title="정각에 울리기"
-          sub={preOn ? '끄면 10분 전 알림이 약 알람이 돼요' : '10분 전 미리 알림을 켜야 끌 수 있어요'}
+          sub={preOn ? `끄면 ${rp.pre}분 전 알림이 약 알람이 돼요` : '미리 알림을 켜야 끌 수 있어요'}
           disabled={!preOn}
           onClick={() => setNight({ on_time: !onTime })}
         />
         <Switch
           on={againOn}
           title="먹었는지 한 번 더 묻기"
-          sub="답이 없으면 30분 뒤 한 번 더 · 미루면 미룬 시각에"
+          sub={`답이 없으면 ${rp.again}분 뒤 한 번 더 · 미루면 미룬 시각에`}
           onClick={() => setNight({ ask_again: !againOn })}
         />
         {full && (
@@ -265,15 +284,13 @@ const useCanManage = () => useCanWrite()
  * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 내 기록 내보내기 ·
  * 기록 모두 지우기(1.5).
  */
-export function MyInfo(props: { onBack: () => void }) {
+export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
   const app = useApp()
   const me = app.persons.find((p) => p.id === app.person)
   const [name, setName] = useState('')
   const [year, setYear] = useState(0)
   const [sex, setSex] = useState('')
   const [phone, setPhone] = useState('')
-  const [guardianPhone, setGuardianPhone] = useState('')
-  const [hospitalPhone, setHospitalPhone] = useState('')
   const [saved, setSaved] = useState('')
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
   const [info, setInfo] = useState<{ native: number; web: number; bridge: number } | null>(null)
@@ -291,8 +308,6 @@ export function MyInfo(props: { onBack: () => void }) {
       setYear(Number(me.birth_year ?? 0))
       setSex(String(me.sex ?? ''))
       setPhone(String(me.phone ?? ''))
-      setGuardianPhone(String(me.guardian_phone ?? ''))
-      setHospitalPhone(String(me.hospital_phone ?? ''))
     }
   }, [me])
   useEffect(() => {
@@ -307,9 +322,7 @@ export function MyInfo(props: { onBack: () => void }) {
     (name.trim() !== String(me.display_name ?? '').trim() ||
       year !== Number(me.birth_year ?? 0) ||
       sex !== String(me.sex ?? '') ||
-      telOnly(phone) !== telOnly(String(me.phone ?? '')) ||
-      telOnly(guardianPhone) !== telOnly(String(me.guardian_phone ?? '')) ||
-      telOnly(hospitalPhone) !== telOnly(String(me.hospital_phone ?? '')))
+      telOnly(phone) !== telOnly(String(me.phone ?? '')))
   const { tryLeave, guard } = useLeaveGuard(dirty)
   if (!me) return <Screen id="X7" title="내 정보" onBack={props.onBack} children={null} />
   const THIS_YEAR = nowDate().getFullYear()
@@ -320,8 +333,6 @@ export function MyInfo(props: { onBack: () => void }) {
       birth_year: year || null,
       sex: sex || null,
       phone: telOnly(phone) || null,
-      guardian_phone: telOnly(guardianPhone) || null,
-      hospital_phone: telOnly(hospitalPhone) || null,
     })
     app.bump()
     setSaved('고쳤어요')
@@ -406,7 +417,7 @@ export function MyInfo(props: { onBack: () => void }) {
         </div>
         <p className="sub">성별</p>
         <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : v)} />
-        <p className="sub">전화번호(적고 싶을 때만) · 적으면 아플 때 카드와 가족 부르기에서 바로 걸어요</p>
+        <p className="sub">전화번호(적고 싶을 때만)</p>
         {oldText && (
           <p className="notice" id="consent-renew">
             동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). 아래 동의에서 새 문구를 읽고 다시 동의하면
@@ -419,14 +430,25 @@ export function MyInfo(props: { onBack: () => void }) {
           onChange={setPhone}
           disabled={oldText}
         />
-        <TelField label="급할 때 걸 가족 번호" value={guardianPhone} onChange={setGuardianPhone} disabled={oldText} />
-        <TelField label="다니는 병원 번호" value={hospitalPhone} onChange={setHospitalPhone} disabled={oldText} />
         <button className="btn answer" disabled={!name.trim()} onClick={save}>
           고친 대로 저장
         </button>
         {saved && <p className="notice">{saved}</p>}
         <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </div>
+      {/* FR-SHR-011: 급할 때 걸 번호 — 가족 3명(이 폰에만) · 병원 번호는 X7a에서 */}
+      {props.phones && (
+        <div className="group">
+          <Choice
+            chev
+            icon={ICONS.family}
+            title="급할 때 걸 번호"
+            sub="가족 3명까지 · 병원 번호. 가족 번호는 이 폰에만 둬요"
+            testid="phones"
+            onClick={props.phones}
+          />
+        </div>
+      )}
       <Conditions person={me} canEdit={canManage} />
       {app.person === app.me && <MovePhone />}
       <p className="section">동의</p>

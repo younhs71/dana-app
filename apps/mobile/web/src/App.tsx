@@ -16,6 +16,8 @@ import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSett
 import { LifeTime } from './screens/LifeTime'
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
+import { RingSettings } from './screens/Ring'
+import { EmergencyPhones } from './screens/Phones'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
@@ -34,7 +36,7 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
-  | { name: 'alarm' | 'info' | 'familyList' | 'display' }
+  | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
   | { name: 'kidSettings' }
@@ -180,9 +182,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     if ('name' in route) {
       switch (route.name) {
         case 'alarm':
-          return <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} />
+          return (
+            <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} ring={() => open({ name: 'ring' })} />
+          )
+        case 'ring':
+          return <RingSettings onBack={back} />
         case 'info':
-          return <MyInfo onBack={back} />
+          return <MyInfo onBack={back} phones={() => open({ name: 'phones' })} />
+        case 'phones':
+          return <EmergencyPhones onBack={back} />
         case 'display':
           return <Display onBack={back} />
         case 'familyList':

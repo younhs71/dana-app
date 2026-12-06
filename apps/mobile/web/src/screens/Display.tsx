@@ -1,8 +1,9 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { DanaCore } from '../bridge/core'
-import { Chips, Screen } from '../ui/kit'
-import { CHARS, PALS, setLook, useLook, type Motion, type Night } from '../ui/look'
+import { appFeatures, useLocalPref } from '../data/localPrefs'
+import { Chips, Screen, Sheet } from '../ui/kit'
+import { CHARS, DEFAULT_LOOK, PALS, setLook, useLook, type Motion, type Night } from '../ui/look'
 import { getTextSize, setTextSize, type TextSize } from '../ui/textSize'
 import { Face } from '../ui/yeonami'
 
@@ -15,6 +16,32 @@ export function Display(props: { onBack: () => void }) {
   const [size, setSize] = useState<TextSize>(getTextSize())
   const [lockable, setLockable] = useState(false)
   const [note, setNote] = useState('')
+  // FR-PLT-004 화면 캡처 막기(이 폰에만, 처음 값은 빌드 설정 — 가족용 · 파일럿은 허용)
+  const [capture, setCapture] = useLocalPref('capture_block')
+  const captureOn = capture === '1'
+  const [reset, setReset] = useState(false)
+  const [done, setDone] = useState('')
+  async function toggleCapture() {
+    const on = !captureOn
+    const info = await appFeatures()
+    if (info?.secure) await DanaCore.setSecure({ on }).catch(() => undefined)
+    await setCapture(on ? '1' : '0')
+  }
+  // FR-PLT-008 처음 모습으로: 글자 크기 · 색 · 캐릭터 · 움직임 · 밤 · 크게 보기 · 아래 탭 5칸만(잠금 · 캡처 · 기록 · 알림은 그대로)
+  function resetLook() {
+    setLook({
+      pal: DEFAULT_LOOK.pal,
+      char: DEFAULT_LOOK.char,
+      night: DEFAULT_LOOK.night,
+      motion: DEFAULT_LOOK.motion,
+      large: DEFAULT_LOOK.large,
+      tabs5: DEFAULT_LOOK.tabs5,
+    })
+    setTextSize('normal')
+    setSize('normal')
+    setReset(false)
+    setDone('처음 모습으로 되돌렸어요')
+  }
   useEffect(() => {
     if (Capacitor.isNativePlatform())
       DanaCore.appInfo()
@@ -106,6 +133,18 @@ export function Display(props: { onBack: () => void }) {
       />
       <p className="sub">13세 이하·65세 이상은 처음에 '차분하게'로 골라 둬요. 폰의 '동작 줄이기'를 켜면 멈춰요</p>
 
+      {/* FR-PLT-007 보는 방식: 처음 시작(OP9)에서 고른 값이 기본, 바꾸면 바로 */}
+      <p className="section">보는 방식</p>
+      <Chips<'all' | 'step'>
+        name="view"
+        options={[
+          { value: 'all', label: '한 화면에 모두' },
+          { value: 'step', label: '한 단계씩 천천히' },
+        ]}
+        value={look.view}
+        onChange={(view) => setLook({ view })}
+      />
+
       <p className="section">글자</p>
       <Chips
         name="size"
@@ -149,7 +188,47 @@ export function Display(props: { onBack: () => void }) {
           {note && <p className="notice">{note}</p>}
         </>
       )}
+      <p className="section">화면 캡처</p>
+      <div className="group">
+        <button
+          className="choice with-icon"
+          role="switch"
+          aria-checked={captureOn}
+          data-testid="X6-capture"
+          onClick={() => void toggleCapture()}
+        >
+          <span className="grow">
+            화면 캡처 막기
+            <small>
+              켜면 캡처 · 화면 녹화 · 최근 앱 미리 보기에 다나 화면이 안 보여요. 잠금 화면 위 약 알람은 늘 막아요
+            </small>
+          </span>
+          <span className={captureOn ? 'switch on' : 'switch'} aria-hidden />
+        </button>
+      </div>
       <p className="sub">이 화면의 설정은 이 폰에만 적용돼요. 가족은 각자 자기 폰에서 골라요</p>
+      <button className="btn text" data-testid="X6-reset" onClick={() => setReset(true)}>
+        처음 모습으로 되돌리기
+      </button>
+      {done && (
+        <p className="notice" role="status">
+          {done}
+        </p>
+      )}
+      {reset && (
+        <Sheet title="처음 모습으로 되돌릴까요?" onClose={() => setReset(false)}>
+          <p className="sub">
+            글자 크기 · 색 · 캐릭터 · 움직임 · 야간 · 크게 보기 · 아래 탭 5칸을 처음 값으로 돌려요. 앱 잠금 · 화면 캡처
+            · 기록 · 알림은 그대로예요
+          </p>
+          <button className="btn primary" data-testid="X6-reset-yes" onClick={resetLook}>
+            되돌리기
+          </button>
+          <button className="btn text" onClick={() => setReset(false)}>
+            그대로 둘게요
+          </button>
+        </Sheet>
+      )}
     </Screen>
   )
 }
