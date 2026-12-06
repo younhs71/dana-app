@@ -293,22 +293,19 @@ try {
     if (i) await sleep(2000)
     await open(MOM, '엄마 폰')
     await tap(mom, 'tab-C7')
+    await waitScreen(mom, (s) => s === 'C7')
+    // 대화 목록의 하늘이 방 줄 '오늘 약 n/m'에서 n이 1 이상이면 먹었어요가 받아진 것
+    const list = await mom.page.evaluate(() => document.body.innerText).catch(() => '')
+    took = took || /하늘이[^\n]*\n?[^\n]*오늘 약 [1-9]\d*\//.test(list)
     doing = '하늘이 대화방 열기'
     await again(mom, () => mom.page.getByRole('button', { name: /하늘이/ }).first().click())
     await waitScreen(mom, (s) => s === 'C1')
     seen = await shows(mom, /많이 아파요/, 6000)
-    took = took || (await shows(mom, /먹었어요/, 1000))
   }
   await shot(mom, '3-mom-news')
   if (!seen) throw new Error("엄마 폰 대화방에 '많이 아파요' 소식이 안 보임")
-  step(`②③ 엄마 폰 소식: 많이 아파요${took ? ' · 먹었어요' : ''}`)
-  if (took0 && !took) {
-    // 대화방에 없으면 홈(오늘 약)에서 본다
-    await tap(mom, 'tab-H1').catch(() => undefined)
-    took = await shows(mom, /먹었어요/, 6000)
-    if (took) step('② 엄마 폰 홈에 먹었어요')
-    else soft("② 엄마 폰에 하늘이 '먹었어요'가 안 보임(대화방·홈)")
-  }
+  step(`②③ 엄마 폰 소식: 많이 아파요${took ? ' · 오늘 약 먹었어요' : ''}`)
+  if (took0 && !took) soft("② 엄마 폰 대화 목록의 하늘이 '오늘 약'이 0으로 남음(먹었어요가 안 받아짐)")
 
   // ④ 엄마 폰 응원 → 하늘이 폰
   if ((await at(mom)) !== 'C1') {
@@ -319,7 +316,8 @@ try {
   await tapText(mom, '응원 보내기') // TEXT
   await waitScreen(mom, (s) => s === 'F3')
   await tapText(mom, '힘내자') // TEXT 기본 응원 문구
-  if (!(await shows(mom, /힘내자/, 5000))) throw new Error('엄마 폰 응원이 방에 안 보임')
+  const sent = await mom.page.locator('.bubble').filter({ hasText: '힘내자' }).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+  if (!sent) throw new Error('엄마 폰 응원이 방(말풍선)에 안 보임')
   await open(KID, '하늘이 폰')
   const k8 = await waitScreen(kid, (s) => s === 'K8', 8000).then(() => true, () => false)
   if (!k8 || !(await shows(kid, /힘내자/, 3000))) throw new Error('하늘이 폰에 엄마 응원이 안 뜸(K8)')
