@@ -15,11 +15,13 @@ from tests.test_people_sync import (
     iso,
     nid,
     rows_of,
+    share_ok,
     up,
 )
 
 
 def _dad(fam: dict, permission: str = "view") -> tuple[Phone, str]:
+    share_ok(fam["mom"], fam["kid"])
     inv = fam["mom"].post(
         "/v1/invites", {"person_id": fam["kid"], "role": "guardian_phone", "permission": permission}, 201
     )
@@ -101,6 +103,7 @@ def test_remove_guardian_and_leave(family):  # noqa: ANN001
     assert live == []
 
     # 다시 초대하면 다시 이어지고 알림 설정도 새로 생긴다
+    share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad.post("/v1/invites/accept", {"code": inv["code"]})
     assert kid in {p["id"] for p in rows_of(dad.pull_all(), "person")}

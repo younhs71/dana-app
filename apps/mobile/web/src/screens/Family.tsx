@@ -5,6 +5,7 @@ import { sayTime } from '../app/time'
 import { inviteUrl, InviteError, type Invite } from '../data/invites'
 import { Check, Chips, Choice, Next, Question, Screen, useTestId } from '../ui/kit'
 import { failMessage } from '../data/people'
+import { ShareConsent } from '../ui/ShareConsent'
 
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
@@ -18,10 +19,16 @@ export function FamilyInvite(props: { onBack: () => void }) {
   const [perm, setPerm] = useState<'view' | 'manage'>('view')
   const [inv, setInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
+  const [agree, setAgree] = useState(false) // I-024 ④
 
   async function make() {
     setError('')
     try {
+      if (role === 'guardian_phone') {
+        // I-024 ④: 보호자 폰 초대를 만들 때마다 따로 받아 서버에 먼저 올린다
+        await app.people.consent(app.person!, app.me!, ['share_guardian'], true)
+        await app.store.sync().catch(() => false)
+      }
       setInv(await app.invites.create(app.person!, role, role === 'guardian_phone' ? perm : undefined))
     } catch (e) {
       setError(failMessage(e, '초대를 만들지 못했어요'))
@@ -51,7 +58,12 @@ export function FamilyInvite(props: { onBack: () => void }) {
     )
 
   return (
-    <Screen id="X3i" title="가족 초대" onBack={props.onBack} footer={<Next label="초대 만들기" onClick={make} />}>
+    <Screen
+      id="X3i"
+      title="가족 초대"
+      onBack={props.onBack}
+      footer={<Next label="초대 만들기" disabled={role === 'guardian_phone' && !agree} onClick={make} />}
+    >
       <Question q={`${name}의 기록을 누구와 볼까요?`} />
       <Choice
         on={role === 'guardian_phone'}
@@ -79,6 +91,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
             onChange={setPerm}
           />
           <p className="sub">'같이 기록'은 대신 답하고 약·아픈 곳 목록도 고쳐요</p>
+          <ShareConsent who="가족" perm={perm} on={agree} onToggle={() => setAgree((v) => !v)} />
         </>
       )}
       {error && <p className="notice">{error}</p>}

@@ -163,12 +163,31 @@ def _h(value: str) -> bytes:
     return hashlib.sha256(value.encode()).digest()
 
 
+# I-024(희성님 12/6 결정 · 22:4x 세부): 다른 가족(보호자 폰) 초대는 만들 때마다 ④ 공유 동의를 받는다.
+# 받는 사람이 정해지는 때(초대 화면)에 동의 줄이 서버에 닿은 지 30분 안이어야 한다.
+# 아이 폰(patient_phone)은 본인 폰이라 받지 않는다
+SHARE_CONSENT_MINUTES = 30
+
+
+def _share_consent_fresh(db: Session, person_id: str, now: datetime) -> bool:
+    c = TABLES["consent"]
+    row = db.execute(
+        sa.select(c.c.granted, c.c.created_at)
+        .where(c.c.person_id == person_id, c.c.kind == "share_guardian", c.c.deleted_at.is_(None))
+        .order_by(c.c.created_at.desc(), c.c.seq.desc())
+        .limit(1)
+    ).first()
+    return bool(row and row.granted and rows._aware(row.created_at) > now - timedelta(minutes=SHARE_CONSENT_MINUTES))
+
+
 def create_invite(db: Session, actor: Actor, person_id: str, role: str, permission: str | None) -> dict:
     if not actor.can_write(person_id, "invite"):
         raise errors.fail(errors.FORBIDDEN)
+    now = rows.now()
+    if role == "guardian_phone" and not _share_consent_fresh(db, person_id, now):
+        raise errors.fail(errors.NEED_SHARE_CONSENT)
     link = secrets.token_urlsafe(32)
     inv = TABLES["invite"]
-    now = rows.now()
     while True:
         code = f"{secrets.randbelow(10**6):06d}"
         clash = db.execute(
