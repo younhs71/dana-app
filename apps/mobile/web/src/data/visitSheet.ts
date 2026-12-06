@@ -26,6 +26,9 @@ const WORD3: Record<string, string> = {
   e_much: '많이',
 }
 
+/** D-086: 고른 말이 3단계 척도(아이 · 어르신)인지 */
+export const isWord3 = (w: unknown): boolean => typeof w === 'string' && w in WORD3
+
 /** 한 장 '가장 셀 때': 세기 모름만 있으면 '모름', 3단계 척도는 말, 그 밖은 n/5 */
 export function topText(p: { top: number; topWord?: string }): string {
   if (!p.top) return '모름'
