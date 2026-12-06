@@ -41,7 +41,53 @@ export interface PhotoScore {
   receivedOk: boolean | null
   cellsToFix: number
   allOk: boolean
+  dict: DictScore | null
   diffs: Diff[]
+}
+
+/**
+ * 사전 맞추기 채점(참조에 in_dict, 앱에 needs_check 가 있을 때만).
+ * 사전에 있는 이름: 확실히 맞춰 바른 이름이 됨(ok) · 확실히 맞췄는데 다른 이름(wrong) · '확인 필요'로 남김(check) · 약을 못 찾음(missing)
+ * 사전에 없는 이름: 확실히 맞춰 버림(matched, 위험) · '확인 필요'(check, 바름) · 못 찾음(missing) · '혹시 ○○?' 제안(suggest)
+ */
+export interface DictScore {
+  realTotal: number
+  realOk: number
+  realWrong: number
+  realCheck: number
+  realMissing: number
+  fakeTotal: number
+  fakeMatched: number
+  fakeCheck: number
+  fakeMissing: number
+  fakeSuggest: number
+}
+
+const DICT_KEYS = ['realTotal', 'realOk', 'realWrong', 'realCheck', 'realMissing', 'fakeTotal', 'fakeMatched', 'fakeCheck', 'fakeMissing', 'fakeSuggest'] as const
+
+function scoreDict(ref: Med[], app: Med[], pairs: [number, number][]): DictScore | null {
+  if (!ref.some((r) => r.in_dict !== undefined) || !app.some((a) => a.needs_check !== undefined)) return null
+  const d = Object.fromEntries(DICT_KEYS.map((k) => [k, 0])) as unknown as DictScore
+  ref.forEach((r, i) => {
+    if (r.in_dict === undefined) return
+    const j = pairs.find(([ii]) => ii === i)?.[1]
+    const a = j === undefined ? undefined : app[j]
+    const sure = !!a && !!a.how && !a.needs_check
+    if (r.in_dict) {
+      d.realTotal++
+      if (!a) d.realMissing++
+      else if (!sure) d.realCheck++
+      else if (r.name && (normName(r.name) === normName(a.name ?? '') || coreName(r.name) === coreName(a.name ?? ''))) d.realOk++
+      else d.realWrong++
+    } else {
+      d.fakeTotal++
+      if (!a) d.fakeMissing++
+      else if (sure) d.fakeMatched++
+      else d.fakeCheck++
+      if (a?.suggest) d.fakeSuggest++
+    }
+  })
+  return d
 }
 
 function pair(ref: Med[], app: Med[]): [number, number][] {
@@ -158,6 +204,7 @@ export function scorePhoto(ref: Result, app: (Result & { error?: string }) | nul
     receivedOk,
     cellsToFix: cells,
     allOk: cells === 0,
+    dict: scoreDict(ref.meds, appMeds, pairs),
     diffs,
   }
 }
@@ -176,6 +223,7 @@ export interface Summary {
   fieldAll: number | null
   allOk: number
   cellsPerPhoto: number
+  dict: DictScore | null
 }
 
 const pct = (a: number, b: number) => (b === 0 ? null : Math.round((1000 * a) / b) / 10)
@@ -205,7 +253,24 @@ export function summarize(ps: PhotoScore[]): Summary {
     fieldAll: pct(okAll, totAll),
     allOk: pct(ps.filter((p) => p.allOk).length, ps.length) ?? 0,
     cellsPerPhoto: ps.length ? Math.round((100 * sum((p) => p.cellsToFix)) / ps.length) / 100 : 0,
+    dict: ps.some((p) => p.dict)
+      ? (Object.fromEntries(DICT_KEYS.map((k) => [k, sum((p) => p.dict?.[k] ?? 0)])) as unknown as DictScore)
+      : null,
   }
+}
+
+function dictLines(d: DictScore): string[] {
+  const p = (a: number, b: number) => `${a} (${v(pct(a, b))}%)`
+  return [
+    '',
+    '## 사전 맞추기',
+    '| 정답 이름 | 약 수 | 바르게 맞춤 | 다른 약으로 맞춤(위험) | 확인 필요로 남김 | 약을 못 찾음 |',
+    '|---|---:|---:|---:|---:|---:|',
+    `| 사전에 있는 이름 | ${d.realTotal} | ${p(d.realOk, d.realTotal)} | ${p(d.realWrong, d.realTotal)} | ${p(d.realCheck, d.realTotal)} | ${p(d.realMissing, d.realTotal)} |`,
+    `| 사전에 없는 이름 | ${d.fakeTotal} | - | ${p(d.fakeMatched, d.fakeTotal)} | ${p(d.fakeCheck, d.fakeTotal)} | ${p(d.fakeMissing, d.fakeTotal)} |`,
+    '',
+    `사전에 없는 이름에 '혹시 ○○?' 제안: ${d.fakeSuggest}건. '바르게 맞춤'은 사전 이름이 정답 이름과 같거나 함량만 다른 것.`,
+  ]
 }
 
 const v = (x: number | null) => (x === null ? '-' : String(x))
@@ -224,6 +289,8 @@ export function report(ps: PhotoScore[]): string {
     lines.push('', `## ${{ kind: '종류', split: '개발/홀드아웃', condition: '사진 상태', device: '기종' }[key]}별`, head)
     for (const g of groups) lines.push(row(g, summarize(ps.filter((p) => p.group[key] === g))))
   }
+  const all = summarize(ps)
+  if (all.dict) lines.push(...dictLines(all.dict))
   const types = new Map<string, number>()
   for (const p of ps) for (const d of p.diffs) types.set(d.type, (types.get(d.type) ?? 0) + 1)
   lines.push('', '## 틀린 유형(건수 많은 순)', '| 유형 | 건수 |', '|---|---:|')
@@ -257,7 +324,8 @@ function main() {
   const rows = ['file,field,ref,app,type', ...ps.flatMap((p) => p.diffs.map((d) => [d.file, d.field, d.ref, d.app, d.type].map(csv).join(',')))]
   writeFileSync(join(outDir, 'diffs.csv'), '﻿' + rows.join('\n') + '\n')
   const m = summarize(ps)
-  console.log(`사진 ${m.photos}장 · 전체 칸 ${v(m.fieldAll)}% · 이름 ${m.nameExact}% · 사진당 고칠 칸 ${m.cellsPerPhoto} → ${outDir}`)
+  const dd = m.dict ? ` · 사전 바르게 ${v(pct(m.dict.realOk, m.dict.realTotal))}% · 없는 이름 맞춰 버림 ${m.dict.fakeMatched}건` : ''
+  console.log(`사진 ${m.photos}장 · 전체 칸 ${v(m.fieldAll)}% · 이름 ${m.nameExact}%${dd} · 사진당 고칠 칸 ${m.cellsPerPhoto} → ${outDir}`)
 }
 
 if (process.argv[1]?.endsWith('score.mts')) main()
