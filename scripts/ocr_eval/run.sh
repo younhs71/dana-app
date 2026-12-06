@@ -7,7 +7,9 @@ set -euo pipefail
 out=${1:?결과 폴더}; shift
 [ $# -gt 0 ] || { echo "사진 폴더를 주세요" >&2; exit 1; }
 today=${TODAY:-$(date +%F)}
-pkg=com.yoonmaru.dana
+pkg=com.yoonmaru.dana.ocreval
+# 실제 폰(USB)은 윈도우 adb.exe로: ADB=…/adb.exe (wsl.sh PHONE=1이 찾아 준다)
+adb() { "${ADB:-$(command -v adb)}" ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} "$@"; }
 dir=files/dana-ocr
 here=$(cd "$(dirname "$0")" && pwd)
 as() { adb shell run-as $pkg "$@"; }
@@ -45,10 +47,10 @@ for try in 1 2 3 4; do
 done
 [ ${#miss[@]} -eq 0 ] || { echo "사진 ${#miss[@]}장을 끝내 못 넣었습니다: ${miss[*]##*/}" >&2; exit 1; }
 echo "사진 ${#files[@]}장 넣음. 읽기 시작"
-adb shell am start -n "$pkg/.ocreval.OcrEvalActivity" >/dev/null
+adb shell am start -n "$pkg/com.yoonmaru.dana.ocreval.OcrEvalActivity" >/dev/null
 for _ in $(seq 1 1080); do
   sleep ${OCR_POLL_SLEEP:-5}
-  n=$(as ls $dir/out 2>/dev/null | grep -c lines.json || true)
+  n=$(as ls $dir/out 2>/dev/null | tr -d '\r' | grep -c lines.json || true)
   printf '\r읽는 중 %s/%s' "$n" "${#files[@]}"
   as test -f $dir/out/_done.json && break
 done
@@ -60,7 +62,7 @@ tar -xf "$tmp/out.tar" -C "$tmp"
 find "$tmp/out" -type f -exec mv -f {} "$out/lines/" \;
 rm -rf "$tmp"
 as rm -rf $dir
-echo "에뮬레이터의 사진·결과를 지웠습니다"
+echo "기기의 사진·결과를 지웠습니다"
 cat "$out/lines/_done.json"; echo
 grep -q "\"photos\":${#files[@]}," "$out/lines/_done.json" || { echo "앱이 읽은 사진 수가 다릅니다" >&2; exit 1; }
 NODE_NO_WARNINGS=1 node --experimental-strip-types "$here/parse.mts" "$out/lines" "$out/app" "$today"
