@@ -323,6 +323,7 @@ try {
   if (!k8 || !(await shows(kid, /힘내자/, 3000))) throw new Error('하늘이 폰에 엄마 응원이 안 뜸(K8)')
   await shot(kid, '4-kid-cheer')
   step('④ 엄마 응원 → 하늘이 폰')
+  doing = '끝'
   if (fails.length) throw new Error(`${fails.length}가지 실패(위 줄)`)
   step('✅ 두 폰 시험 통과')
 } catch (e) {
