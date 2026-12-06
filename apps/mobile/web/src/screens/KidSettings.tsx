@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
+import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
 import { Chips, Choice, Screen } from '../ui/kit'
 import { josa } from '../app/josa'
 
@@ -23,10 +24,32 @@ export const CHEER_DEFAULT = ['잘했어!', '오늘도 고마워', '사랑해', 
 export type PhraseKind = 'send' | 'cheer'
 const DEFAULT: Record<PhraseKind, string[]> = { send: SEND_DEFAULT, cheer: CHEER_DEFAULT }
 
+/** 기본 문구를 줄로 옮길 때 id는 사람·종류·순번으로 정한다 — 두 번 옮겨도(두 번 누름 · 두 폰) 같은 줄(D-097) */
+export const defaultPhraseId = (person: string, kind: PhraseKind, i: number) =>
+  uuid5(DOSE_NAMESPACE, `phrase:${person}:${kind}:${i}`)
+
+/** 같은 말이 여러 줄이면 앞의 것만(D-097 전에 두 벌로 옮겨진 데이터) */
+export function uniquePhrases(rows: Row[]): { keep: Row[]; extra: Row[] } {
+  const seen = new Set<string>()
+  const keep: Row[] = []
+  const extra: Row[] = []
+  for (const r of rows) {
+    const t = String(r.text)
+    if (seen.has(t)) {
+      extra.push(r)
+    } else {
+      seen.add(t)
+      keep.push(r)
+    }
+  }
+  return { keep, extra }
+}
+
 /** 고친 문구가 있으면 그것, 없으면 기본 문구 */
-export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row[]; texts: string[] } {
-  const rows = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter((r) => !r.deleted_at)
-  return { rows, texts: rows.length ? rows.map((r) => String(r.text)) : DEFAULT[kind] }
+export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row[]; texts: string[]; extra: Row[] } {
+  const all = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter((r) => !r.deleted_at)
+  const { keep: rows, extra } = uniquePhrases(all)
+  return { rows, extra, texts: rows.length ? rows.map((r) => String(r.text)) : DEFAULT[kind] }
 }
 
 /** 적고 보내기 칸(기본 켜짐). 폰 DB는 0/1, 서버는 true/false */
@@ -126,52 +149,71 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
 /** F6 응원 · 답장 문구: 더하기 · 고치기 · 빼기 · 순서(위로). 처음 고치면 기본 문구를 줄로 옮겨 적는다 */
 export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: () => void }) {
   const app = useApp()
-  const { rows, texts } = usePhrases(props.person, props.kind)
+  const { rows, texts, extra } = usePhrases(props.person, props.kind)
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
+  /** 저장 중에 또 누르면 무시(폰 DB에 열 줄 쓰는 동안 두 번 눌림 → 두 벌, D-097) */
+  const busy = useRef(false)
 
-  /** 기본 문구뿐이면 먼저 줄로 만든다 */
+  /** 기본 문구뿐이면 먼저 줄로 만든다. 두 벌로 옮겨진 줄이 있으면 지운다 */
   async function materialize(): Promise<Row[]> {
+    for (const r of extra) await app.store.write('phrase', { id: r.id }, { delete: true })
     if (rows.length) return rows
     const made: Row[] = []
     for (const [i, t] of texts.entries()) {
-      const row = { id: newId(), person_id: props.person, kind: props.kind, text: t, sort_order: i }
+      const row = {
+        id: defaultPhraseId(props.person, props.kind, i),
+        person_id: props.person,
+        kind: props.kind,
+        text: t,
+        sort_order: i,
+      }
       await app.store.write('phrase', row)
       made.push(row as Row)
     }
     return made
   }
-  async function add() {
-    const t = text.trim()
-    if (!t) return
-    const list = await materialize()
-    if (editing !== null) {
-      await app.store.write('phrase', { id: list[editing].id, text: t })
-    } else {
-      await app.store.write('phrase', {
-        id: newId(),
-        person_id: props.person,
-        kind: props.kind,
-        text: t,
-        sort_order: list.length,
-      })
+  async function once(job: () => Promise<void>) {
+    if (busy.current) return
+    busy.current = true
+    try {
+      await job()
+    } finally {
+      busy.current = false
+      app.bump()
     }
-    setText('')
-    setEditing(null)
-    app.bump()
   }
-  async function remove(i: number) {
-    const list = await materialize()
-    await app.store.write('phrase', { id: list[i].id }, { delete: true })
-    app.bump()
-  }
-  async function up(i: number) {
-    if (i === 0) return
-    const list = await materialize()
-    await app.store.write('phrase', { id: list[i].id, sort_order: i - 1 })
-    await app.store.write('phrase', { id: list[i - 1].id, sort_order: i })
-    app.bump()
-  }
+  const add = () =>
+    once(async () => {
+      const t = text.trim()
+      if (!t) return
+      const list = await materialize()
+      if (editing !== null) {
+        await app.store.write('phrase', { id: list[editing].id, text: t })
+      } else if (!list.some((r) => String(r.text) === t)) {
+        await app.store.write('phrase', {
+          id: newId(),
+          person_id: props.person,
+          kind: props.kind,
+          text: t,
+          sort_order: list.length,
+        })
+      }
+      setText('')
+      setEditing(null)
+    })
+  const remove = (i: number) =>
+    once(async () => {
+      const list = await materialize()
+      await app.store.write('phrase', { id: list[i].id }, { delete: true })
+    })
+  const up = (i: number) =>
+    once(async () => {
+      if (i === 0) return
+      const list = await materialize()
+      await app.store.write('phrase', { id: list[i].id, sort_order: i - 1 })
+      await app.store.write('phrase', { id: list[i - 1].id, sort_order: i })
+    })
 
   return (
     <Screen

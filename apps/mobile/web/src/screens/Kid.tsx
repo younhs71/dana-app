@@ -57,6 +57,20 @@ export function KidShell() {
     setStep(step === 'K6' ? 'K5' : 'K4')
     return true
   }, 0)
+  // D-098: 아픈 곳 고르기(K5 · K6)는 화면 수준(1)에서 따로 받는다 — 다른 틀의 처리기보다 먼저
+  const hurtStep = step === 'K5' || step === 'K6'
+  useBack(
+    hurtStep
+      ? () => {
+          setStep(step === 'K6' ? 'K5' : 'K4')
+          return true
+        }
+      : undefined,
+  )
+  // 적기 칸에서 바로 아파요를 누르면 자판이 남아 첫 뒤로를 자판이 먹는다 → K5로 갈 때 자판을 닫는다
+  useEffect(() => {
+    if (hurtStep) (document.activeElement as HTMLElement | null)?.blur?.()
+  }, [hurtStep])
   const setting = usePersonSetting(me)
   const free = freeTextOn(setting?.child_free_text)
   const sendPhrases = usePhrases(me, 'send').texts
