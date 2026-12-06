@@ -1,1 +1,1 @@
-[{"dev": "adb5572", "cmd": "grep -o 'mId=.[a-z_]*' /sdcard/n.txt | sort -u | tr '\\n' ' '; echo; grep -o 'mId=.dose_v.*mVibrationEnabled=[a-z]*' /sdcard/n.txt | grep -o 'mSound=[^,]*\\|mVibrationEnabled=[a-z]*\\|mImportance=[0-9]*' | head -3; grep -o 'mId=.dose_s.*mVibrationEnabled=[a-z]*' /sdcard/n.txt | grep -o 'mSound=[^,]*\\|mVibrationEnabled=[a-z]*' | head -2"}]
+[{"dev": "adb5572", "cmd": "grep -o 'mId=.dose_[a-z]*.\\{0,700\\}' /sdcard/n.txt | grep -o 'mId=.dose_[a-z]*\\|mImportance=[0-9]*\\|mSound=[^,]*\\|mVibrationEnabled=[a-z]*\\|mBypassDnd=[a-z]*' | tr '\\n' ' '"}]
