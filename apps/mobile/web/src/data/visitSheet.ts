@@ -11,8 +11,26 @@ export interface PlaceLine {
   name: string
   days: number // 기록이 있는 날 수
   times: number // 기록 수
-  top: number // 가장 센 세기(1~5)
+  top: number // 가장 센 세기(1~5), 세기 모름만 있으면 0
+  topWord?: string // 가장 센 기록의 고른 말(아이 · 어르신 3단계면 말로 보임)
   last: string // 마지막 날
+}
+
+/** D-085: 3단계 척도 말(아이 c_ · 어르신 e_) */
+const WORD3: Record<string, string> = {
+  c_little: '조금',
+  c_much: '많이',
+  c_very: '아주 많이',
+  e_little: '조금',
+  e_quite: '꽤',
+  e_much: '많이',
+}
+
+/** 한 장 '가장 셀 때': 세기 모름만 있으면 '모름', 3단계 척도는 말, 그 밖은 n/5 */
+export function topText(p: { top: number; topWord?: string }): string {
+  if (!p.top) return '모름'
+  if (p.topWord && WORD3[p.topWord]) return WORD3[p.topWord]
+  return `${p.top}/5`
 }
 
 export interface MedLine {
@@ -69,7 +87,10 @@ export function summarize(
       dates: new Set<string>(),
     }
     p.times += 1
-    p.top = Math.max(p.top, Number(r.severity ?? 0))
+    if (Number(r.severity ?? 0) > p.top) {
+      p.top = Number(r.severity ?? 0)
+      p.topWord = r.severity_word ? String(r.severity_word) : undefined
+    }
     p.dates.add(String(r.local_date))
     p.last = String(r.local_date) > p.last ? String(r.local_date) : p.last
     byPlace.set(id, p)
@@ -126,8 +147,12 @@ export function summarize(
     to,
     places,
     meds: [...byBundle.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    noSymptomDays: new Set(input.noSymptom.filter((n) => inRange(n.local_date, from, to)).map((n) => n.local_date))
-      .size,
+    // D-084: 아픈 곳을 적은 날은 '없었던 날'로 세지 않음
+    noSymptomDays: new Set(
+      input.noSymptom
+        .filter((n) => inRange(n.local_date, from, to) && !recs.some((r) => r.local_date === n.local_date))
+        .map((n) => n.local_date),
+    ).size,
     writers: { self, guardian },
   }
 }
@@ -136,7 +161,7 @@ export function summarize(
 export function sheetText(s: Sheet, md: (d: string) => string): string {
   const lines = [`${md(s.from)} ~ ${md(s.to)}`, '', '[아픈 곳]']
   if (!s.places.length) lines.push('기록 없음')
-  for (const p of s.places) lines.push(`${p.name}: ${p.days}일 · ${p.times}번 · 가장 셀 때 ${p.top}/5`)
+  for (const p of s.places) lines.push(`${p.name}: ${p.days}일 · ${p.times}번 · 가장 셀 때 ${topText(p)}`)
   if (s.noSymptomDays) lines.push(`아픈 곳 없었던 날 ${s.noSymptomDays}일`)
   lines.push('', '[약]')
   if (!s.meds.length) lines.push('기록 없음')

@@ -98,3 +98,39 @@ describe('보여 줄 한 장', () => {
     expect(sheetText(s, (d) => d)).toContain('오늘 남음 1')
   })
 })
+
+describe('R9', () => {
+  const base = { person: P, occurrences: [], bundles: [] }
+  it('D-084 아픈 곳을 적은 날은 없었던 날로 세지 않음', () => {
+    const s = summarize(
+      {
+        ...base,
+        records: [rec('a', '머리', '2026-12-04', 3)],
+        noSymptom: [
+          { id: 'n1', local_date: '2026-12-04' },
+          { id: 'n2', local_date: '2026-12-05' },
+        ],
+      } as never,
+      '2026-12-01',
+      '2026-12-05',
+    )
+    expect(s.noSymptomDays).toBe(1)
+  })
+  it('D-085 세기 모름만 있으면 "모름", 아이 척도는 말', () => {
+    const s = summarize(
+      {
+        ...base,
+        records: [
+          { ...rec('a', '머리', '2026-12-04', 0), severity: null },
+          { ...rec('b', '배', '2026-12-04', 3), severity_word: 'c_much' },
+        ],
+        noSymptom: [],
+      } as never,
+      '2026-12-01',
+      '2026-12-05',
+    )
+    const text = sheetText(s, (d) => d)
+    expect(text).toContain('머리: 1일 · 1번 · 가장 셀 때 모름')
+    expect(text).toContain('배: 1일 · 1번 · 가장 셀 때 많이')
+  })
+})

@@ -20,9 +20,13 @@ export function Trend(props: { person: string }) {
   const recs = useRows('symptom_record', { person_id: props.person }, 'local_date desc', 1000).filter(
     (r) => String(r.local_date) >= from,
   )
-  const noneDays = useRows('no_symptom_day', { person_id: props.person }, 'local_date desc', 400).filter(
-    (r) => String(r.local_date) >= from,
-  ).length
+  // D-084: 아픈 곳을 적은 날은 '없었던 날'로 세지 않음
+  const recDates = new Set(recs.map((r) => String(r.local_date)))
+  const noneDays = new Set(
+    useRows('no_symptom_day', { person_id: props.person }, 'local_date desc', 400)
+      .filter((r) => String(r.local_date) >= from && !recDates.has(String(r.local_date)))
+      .map((r) => String(r.local_date)),
+  ).size
   const [dose, setDose] = useState<{ taken: number; total: number; later: number } | null>(null)
   useEffect(() => {
     let live = true
