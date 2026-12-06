@@ -32,6 +32,9 @@ export interface MedLine {
   notTaken: number
   none: number // 기록이 없는 회차(미룸 포함, 시각이 지난 것만)
   later: number // D-034 아직 오지 않은 회차(오늘 남음)
+  /** D-093: 묶음 중 일부만 먹은 회차(taken에는 넣지 않음)와 안 먹은 약 이름별 횟수 */
+  partial?: number
+  missed?: Record<string, number>
 }
 
 export interface Sheet {
@@ -54,6 +57,9 @@ export function summarize(
     occurrences: Row[]
     bundles: Row[]
     person: string
+    /** D-093: 약별 예외(dose_exception)와 약 이름(medication) */
+    exceptions?: Row[]
+    medications?: Row[]
     placeIds?: string[] // 고른 곳만(비우면 전부)
   },
   from: string,
@@ -92,6 +98,21 @@ export function summarize(
     .sort((a, b) => b.days - a.days || b.top - a.top || a.name.localeCompare(b.name))
 
   const byBundle = new Map<string, MedLine>()
+  // D-093: 먹었어요 회차에 약별 예외가 있으면 '일부만'으로 따로 세고, 안 먹은 약 이름을 모음
+  const skipped = (input.exceptions ?? []).filter((e) => !e.deleted_at)
+  const tally = (m: MedLine, occurrenceId: string) => {
+    const miss = skipped.filter((e) => e.occurrence_id === occurrenceId)
+    if (!miss.length) {
+      m.taken += 1
+      return
+    }
+    m.partial = (m.partial ?? 0) + 1
+    m.missed = m.missed ?? {}
+    for (const e of miss) {
+      const name = String(input.medications?.find((x) => x.id === e.medication_id)?.name ?? '약')
+      m.missed[name] = (m.missed[name] ?? 0) + 1
+    }
+  }
   for (const o of input.occurrences) {
     if (o.deleted_at || !inRange(o.local_date, from, to)) continue
     const id = String(o.bundle_id)
@@ -103,7 +124,7 @@ export function summarize(
       none: 0,
       later: 0,
     }
-    if (o.status === 'taken') m.taken += 1
+    if (o.status === 'taken') tally(m, String(o.id))
     else if (o.status === 'not_taken') m.notTaken += 1
     else if (notYet(o as Parameters<typeof notYet>[0], at)) m.later += 1
     else m.none += 1
@@ -121,7 +142,7 @@ export function summarize(
       none: 0,
       later: 0,
     }
-    if (d.status === 'taken') m.taken += 1
+    if (d.status === 'taken') tally(m, d.id)
     else if (d.status === 'not_taken') m.notTaken += 1
     else if (notYet(d as Parameters<typeof notYet>[0], at)) m.later += 1
     else m.none += 1
@@ -149,6 +170,15 @@ export function summarize(
   }
 }
 
+/** D-093: " · 일부만 1(Mexa 안 먹음 1)" */
+export function partialText(m: MedLine): string {
+  if (!m.partial) return ''
+  const miss = Object.entries(m.missed ?? {})
+    .map(([n, c]) => `${n} 안 먹음 ${c}`)
+    .join(' · ')
+  return ` · 일부만 ${m.partial}${miss ? `(${miss})` : ''}`
+}
+
 /** 공유용 글(PDF가 안 되는 곳에서). 이름·병원은 넣지 않는다 */
 export function sheetText(s: Sheet, md: (d: string) => string): string {
   const lines = [`${md(s.from)} ~ ${md(s.to)}`, '', '[아픈 곳]']
@@ -159,7 +189,7 @@ export function sheetText(s: Sheet, md: (d: string) => string): string {
   if (!s.meds.length) lines.push('기록 없음')
   for (const m of s.meds)
     lines.push(
-      `${m.name}: 먹음 ${m.taken} · 안 먹음 ${m.notTaken} · 기록 없음 ${m.none}` +
+      `${m.name}: 먹음 ${m.taken}${partialText(m)} · 안 먹음 ${m.notTaken} · 기록 없음 ${m.none}` +
         (m.later ? ` · 오늘 남음 ${m.later}` : ''),
     )
   lines.push('', `[적은 이] 직접 ${s.writers.self} · 보호자 ${s.writers.guardian}`)
