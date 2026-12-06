@@ -36,7 +36,10 @@ export function normName(s: string): string {
   for (const [k, v] of Object.entries(SUP)) t = t.split(k).join(v)
   return t
     .replace(/^\s*(?:[A-Z]?\d{6,}\s*)?(?:\(\s*약\s*\)\s*)?/, '')
-    .replace(/\([^)]*\)?/g, '')
+    .replace(/\([^()]*\)/g, '')
+    .replace(/\([^()]*\)/g, '') // 괄호 안 괄호('이름(성분(염))')
+    .replace(/\([^)]*$/, '')
+    .replace(/\)/g, '')
     .replace(/[[\]]/g, '')
     .replace(/\/\s*1\s*(?:정|캡슐|tab|t)/gi, '')
     .replace(/1\s*tab/gi, '')

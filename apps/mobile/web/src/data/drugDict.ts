@@ -180,14 +180,27 @@ export interface Checked extends Candidate {
   itemSeq?: string
   how?: MatchHow
   needsCheck: boolean
+  // 확실하지 않을 때 이름은 읽은 그대로 두고 '혹시 이 약?'으로만 보여 줄 사전 이름
+  suggest?: string
 }
 
-/** 후보마다 사전에 맞춘다. 맞으면 허가 이름(함량은 OCR이 읽은 것을 남김), 못 맞추면 이름 그대로 + 확인 필요 */
+/** 코드로 찾은 약 이름이 읽은 이름과 이만큼은 비슷해야 믿는다(코드 숫자 오인식으로 다른 약이 되는 것 막기) */
+export const CODE_NAME_MIN = 0.5
+
+/**
+ * 후보마다 사전에 맞춘다(실물 측정 v0.4: 비슷한 이름으로 바꾸면 사전에 없는 약을 다른 약으로 바꾸는 일이 있었음).
+ * - 코드·이름·함량 뺀 이름·잘린 이름으로 맞으면 허가 이름으로 바꾼다(만료·취하 품목은 확인 필요)
+ * - 한 글자 오인식(near)·읽은 이름과 동떨어진 코드는 이름을 그대로 두고 확인 필요 + '혹시 ○○?'
+ * - 못 맞추면 이름 그대로 + 확인 필요
+ */
 export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
   return e.meds.map((m) => {
     if (!dict) return { ...m, needsCheck: false }
     const hit = dict.match(m.name, m.code)
     if (!hit) return { ...m, needsCheck: true }
-    return { ...m, name: hit.name, itemSeq: hit.itemSeq, how: hit.how, needsCheck: hit.how === 'near' || hit.canceled }
+    const far = hit.how === 'code' && editRatio(core(key(m.name)), core(key(hit.name))) < CODE_NAME_MIN
+    if (hit.how === 'near' || far)
+      return { ...m, needsCheck: true, suggest: hit.name, itemSeq: hit.itemSeq, how: hit.how }
+    return { ...m, name: hit.name, itemSeq: hit.itemSeq, how: hit.how, needsCheck: hit.canceled }
   })
 }
