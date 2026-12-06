@@ -2,18 +2,30 @@
 // <사진>.app.json 을 쓴다. 해석 규칙만 바꿨을 때는 사진을 다시 읽지 않고 이것만 다시 돈다.
 //   node --experimental-strip-types scripts/ocr_eval/parse.mts <lines 폴더> <app 폴더> [오늘 YYYY-MM-DD] [--passes 1,2,3]
 // --passes: 어느 읽기를 쓸지(1 원본, 2 잘라 키우기, 3 대비). 없으면 줄 결과에 있는 것 모두
+// --dict <파일>: 약 이름 사전(GET /v1/drugs/dict 응답, gzip 풀린 JSON)으로 이름 맞추기까지(폰과 같은 drugDict.ts)
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   parseEnvelope,
   type OcrLine,
 } from "../../apps/mobile/web/src/data/envelope.ts";
+import {
+  DrugDict,
+  checkNames,
+  type DictFile,
+} from "../../apps/mobile/web/src/data/drugDict.ts";
 import type { Result } from "./common.mts";
 
 const args = process.argv.slice(2);
 const pi = args.indexOf("--passes");
 const passes = pi >= 0 ? new Set(args[pi + 1].split(",").map(Number)) : null;
 if (pi >= 0) args.splice(pi, 2);
+const di = args.indexOf("--dict");
+const dict =
+  di >= 0
+    ? new DrugDict(JSON.parse(readFileSync(args[di + 1], "utf8")) as DictFile)
+    : null;
+if (di >= 0) args.splice(di, 2);
 const [linesDir, appDir, todayArg] = args;
 if (!linesDir || !appDir) {
   console.error("쓰는 법: parse.mts <lines 폴더> <app 폴더> [오늘]");
@@ -47,7 +59,7 @@ for (const f of readdirSync(linesDir).filter((x) =>
     out = {
       file,
       kind: null,
-      meds: e.meds.map((m) => ({
+      meds: checkNames(e, dict).map((m) => ({
         name: m.name,
         dose_amount: m.amount,
         dose_unit: m.unit,
