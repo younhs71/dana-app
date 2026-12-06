@@ -10,7 +10,7 @@ jobs:
   cdp:
     if: vars.EMU_RUNNER != ''
     runs-on: ${{ vars.EMU_RUNNER }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,4 +30,4 @@ jobs:
           WINIP=$(ip route show default | awk '{print $3}' | head -1)
           echo "map=$MAP" >> "$GITHUB_OUTPUT"; echo "hosts=127.0.0.1,$WINIP" >> "$GITHUB_OUTPUT"
       - name: cdp.json 실행(윈도 PowerShell)
-        run: timeout 300 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w scripts/qa/cdp.ps1)" -Map "${{ steps.fw.outputs.map }}" 2>&1 | tr -d '\r' 
+        run: timeout 800 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w scripts/qa/cdp.ps1)" -Map "${{ steps.fw.outputs.map }}" 2>&1 | tr -d '\r' 

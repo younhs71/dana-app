@@ -13,7 +13,7 @@ function Send-Cdp($ws, $method, $params) {
   $ws.SendAsync([ArraySegment[byte]]$b, 'Text', $true, [Threading.CancellationToken]::None).Wait()
   while ($true) {
     $ms = New-Object IO.MemoryStream; $buf = New-Object byte[] 65536
-    do { $r = $ws.ReceiveAsync([ArraySegment[byte]]$buf, [Threading.CancellationToken]::None); if (-not $r.Wait(20000)) { throw 'timeout' }; $ms.Write($buf, 0, $r.Result.Count) } until ($r.Result.EndOfMessage)
+    do { $r = $ws.ReceiveAsync([ArraySegment[byte]]$buf, [Threading.CancellationToken]::None); if (-not $r.Wait(170000)) { throw 'timeout' }; $ms.Write($buf, 0, $r.Result.Count) } until ($r.Result.EndOfMessage)
     $o = [Text.Encoding]::UTF8.GetString($ms.ToArray()) | ConvertFrom-Json
     if ($o.id -eq $my) { return $o }
   }
@@ -31,6 +31,11 @@ foreach ($st in $steps) {
   if ($st.wait) { Start-Sleep -Milliseconds $st.wait; continue }
   $note = if ($st.note) { $st.note } else { $st.js.Substring(0, [Math]::Min(80, $st.js.Length)) }
   try {
+    if ($st.dev -eq 'srv') {
+      $body = $st.body | ConvertTo-Json -Depth 5 -Compress
+      if ($st.method -eq 'DELETE') { $v = Invoke-RestMethod -Method Delete "http://localhost:8100$($st.path)" } elseif ($body) { $v = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $body "http://localhost:8100$($st.path)" } else { $v = Invoke-RestMethod "http://localhost:8100$($st.path)" }
+      Write-Output "--- [srv] $note`n$($v | ConvertTo-Json -Depth 5 -Compress)"; if ($st.after) { Start-Sleep -Milliseconds $st.after }; continue
+    }
     $ws = Get-Conn $st.dev
     $o = Send-Cdp $ws 'Runtime.evaluate' @{ expression = ($helpers + "`n" + $st.js); awaitPromise = $true; returnByValue = $true }
     $v = $o.result.result.value; if ($null -eq $v) { $v = $o.result.exceptionDetails.exception.description }

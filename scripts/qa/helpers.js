@@ -1,6 +1,19 @@
-window.__q = s => document.querySelector('[data-testid="' + s + '"]');
-window.__tap = s => { const e = __q(s) || [...document.querySelectorAll('button,a,[role=button],label')].find(b => b.innerText.trim() === s); if (!e) return 'NOT FOUND: ' + s; e.click(); return 'tapped ' + s };
-window.__text = () => document.body.innerText.replace(/\n{2,}/g, '\n').slice(0, 3000);
-window.__ids = () => [...document.querySelectorAll('[data-testid]')].map(e => e.dataset.testid + (e.disabled ? '(off)' : '')).join(' ');
-window.__type = (s, v) => { const e = __q(s); if (!e) return 'NOT FOUND ' + s; const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set; set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); return 'typed ' + s };
-
+var H = window.H = window.H || {};
+H.sleep = ms => new Promise(r => setTimeout(r, ms));
+H.at = () => (document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid') || '').slice(7);
+H.q = s => document.querySelector('[data-testid="' + s + '"]');
+H.log = [];
+H.say = m => { H.log.push(m); return m };
+H.text = (n = 1500) => document.body.innerText.replace(/\n{2,}/g, '\n').slice(0, n);
+H.ids = () => [...document.querySelectorAll('[data-testid]')].map(e => e.dataset.testid + (e.disabled ? '(off)' : '')).join(' ');
+H.wait = async (ok, ms = 8000) => { const end = Date.now() + ms; for (;;) { try { const v = ok(); if (v) return v } catch {} if (Date.now() > end) return null; await H.sleep(200) } };
+H.waitScreen = (ok, ms = 8000) => H.wait(() => { const s = H.at(); return (typeof ok === 'function' ? ok(s) : s === ok) && (s || ' ') }, ms);
+H.el = (sel) => { if (sel instanceof Element) return sel; if (sel instanceof RegExp) return [...document.querySelectorAll('button,a,[role=button],label,.chip,.choice')].reverse().find(b => sel.test(b.innerText.trim())); return H.q(sel) || [...document.querySelectorAll('button,a,[role=button]')].find(b => b.innerText.trim() === sel) };
+H.tap = async (sel, ms = 4000) => { const e = await H.wait(() => H.el(sel), ms); if (!e) throw new Error('못 찾음: ' + sel + ' @' + H.at()); e.scrollIntoView({ block: 'center' }); e.click(); await H.sleep(250); return true };
+H.tapIn = async (id, re, ms = 4000) => { const e = await H.wait(() => [...document.querySelectorAll('[data-testid="' + id + '"]')].find(x => re.test(x.innerText)), ms); if (!e) throw new Error('못 찾음: ' + id + ' ' + re + ' @' + H.at()); e.click(); await H.sleep(250) };
+H.press = async (sel) => { const e = await H.wait(() => H.el(sel), 4000); if (!e) throw new Error('못 찾음: ' + sel); if (e.getAttribute('aria-pressed') !== 'true') e.click(); await H.sleep(200) };
+H.fill = async (sel, v) => { const e = await H.wait(() => (sel instanceof Element ? sel : H.q(sel) || document.querySelector(sel)), 4000); if (!e) throw new Error('칸 없음: ' + sel); e.focus(); const proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); await H.sleep(200) };
+H.walk = async (table, until, max = 40) => { const tries = {}; for (let i = 0; i < max; i++) { const s = H.at(); if (until(s)) return s; const fn = table[s]; if (!fn) { const mv = await H.waitScreen(x => x !== s, 3000); if (mv) continue; throw new Error('모르는 화면 ' + s) } tries[s] = (tries[s] || 0) + 1; if (tries[s] > 3) throw new Error('넘어가지 않음 ' + s); H.say('· ' + s); await fn(); await H.waitScreen(x => x !== s, 8000) } throw new Error('너무 김') };
+H.rect = sel => { const e = H.el(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) } };
+H.covered = (textRe) => { const p = [...document.querySelectorAll('p,div,span')].filter(x => x.children.length === 0 && textRe.test(x.innerText)).pop(); if (!p) return 'no text'; const r = p.getBoundingClientRect(); const f = document.querySelector('footer, .footer, .screen-footer, [class*=footer]'); const fr = f ? f.getBoundingClientRect() : null; const mid = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3); return { textBottom: Math.round(r.bottom), footerTop: fr ? Math.round(fr.top) : null, topEl: mid ? (mid === p || p.contains(mid) ? 'text' : mid.tagName + '.' + mid.className) : null, vh: innerHeight } };
+H.run = async (fn) => { H.log = []; try { const r = await fn(); return H.log.join('\n') + '\n=> ' + (typeof r === 'string' ? r : JSON.stringify(r)) + '\n@' + H.at() } catch (e) { return H.log.join('\n') + '\n!! ' + e.message + '\n@' + H.at() + '\nIDS ' + H.ids().slice(0, 600) + '\nTEXT ' + H.text(600) } };
