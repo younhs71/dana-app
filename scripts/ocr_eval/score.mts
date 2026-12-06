@@ -65,6 +65,13 @@ export interface DictScore {
 
 const DICT_KEYS = ['realTotal', 'realOk', 'realWrong', 'realCheck', 'realMissing', 'fakeTotal', 'fakeMatched', 'fakeCheck', 'fakeMissing', 'fakeSuggest'] as const
 
+/** 사전 이름이 정답과 같은 품목인가: 이름이 같거나, 함량을 뺀 이름이 같고 한쪽에 함량이 없을 때(함량이 다르면 다른 품목) */
+function sameItem(ref: string, app: string): boolean {
+  if (normName(ref) === normName(app)) return true
+  if (coreName(ref) !== coreName(app)) return false
+  return normName(ref) === coreName(ref) || normName(app) === coreName(app)
+}
+
 function scoreDict(ref: Med[], app: Med[], pairs: [number, number][]): DictScore | null {
   if (!ref.some((r) => r.in_dict !== undefined) || !app.some((a) => a.needs_check !== undefined)) return null
   const d = Object.fromEntries(DICT_KEYS.map((k) => [k, 0])) as unknown as DictScore
@@ -77,7 +84,7 @@ function scoreDict(ref: Med[], app: Med[], pairs: [number, number][]): DictScore
       d.realTotal++
       if (!a) d.realMissing++
       else if (!sure) d.realCheck++
-      else if (r.name && (normName(r.name) === normName(a.name ?? '') || coreName(r.name) === coreName(a.name ?? ''))) d.realOk++
+      else if (r.name && sameItem(r.name, a.name ?? '')) d.realOk++
       else d.realWrong++
     } else {
       d.fakeTotal++
@@ -95,7 +102,8 @@ function pair(ref: Med[], app: Med[]): [number, number][] {
   ref.forEach((r, i) =>
     app.forEach((a, j) => {
       if (!r.name || !a.name) return
-      const s = Math.max(similarity(normName(r.name), normName(a.name)), similarity(coreName(r.name), coreName(a.name)))
+      // 함량까지 같은 짝을 먼저(같은 제품 5mg·20mg가 한 사진에 있으면 함량 뺀 이름만으로는 짝이 엇갈린다)
+      const s = Math.max(similarity(normName(r.name), normName(a.name)), 0.99 * similarity(coreName(r.name), coreName(a.name)))
       if (s >= MATCH_MIN) cand.push([s, i, j])
     }),
   )
@@ -269,7 +277,7 @@ function dictLines(d: DictScore): string[] {
     `| 사전에 있는 이름 | ${d.realTotal} | ${p(d.realOk, d.realTotal)} | ${p(d.realWrong, d.realTotal)} | ${p(d.realCheck, d.realTotal)} | ${p(d.realMissing, d.realTotal)} |`,
     `| 사전에 없는 이름 | ${d.fakeTotal} | - | ${p(d.fakeMatched, d.fakeTotal)} | ${p(d.fakeCheck, d.fakeTotal)} | ${p(d.fakeMissing, d.fakeTotal)} |`,
     '',
-    `사전에 없는 이름에 '혹시 ○○?' 제안: ${d.fakeSuggest}건. '바르게 맞춤'은 사전 이름이 정답 이름과 같거나 함량만 다른 것.`,
+    `사전에 없는 이름에 '혹시 ○○?' 제안: ${d.fakeSuggest}건. '바르게 맞춤'은 사전 이름이 정답과 같은 품목(함량까지 같거나 한쪽에 함량이 없음). 함량이 다르면 '다른 약'.`,
   ]
 }
 
