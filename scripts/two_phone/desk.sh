@@ -5,6 +5,10 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 export DANA_TEST_PORT=8100  # 자동 시험(8000)과 겹치지 않게
+# 사람이 보며 하는 시험 전용(자동 two-phone은 desk.sh를 쓰지 않음):
+#  - 화면 시계(DEC-011, I-002): 화면 묶음을 VITE_TEST_CLOCK=1로 빌드 → WebView 개발 도구에서 window.__danaNow('2026-12-06T21:55'), 되돌리기 __danaNow(null)
+#  - 오류 주입(DEC-012): 시험 서버를 DANA_TEST_FAULTS=1로 → POST http://127.0.0.1:8100/test/faults (SQLite 시험 서버일 때만 켜짐)
+export VITE_TEST_CLOCK=1 DANA_TEST_FAULTS=1
 OUT="$ROOT/build/two-phone"; mkdir -p "$OUT"
 # 안드로이드 SDK: 러너 설치 스크립트가 쓴 /opt/android-sdk 를 먼저 찾는다
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
