@@ -1,1 +1,1 @@
-[{"dev": "5572", "js": "H.run(async () => { await H.sleep(500); const t=H.text(4000).replace(/\\n/g,' / '); return 'R1 :: '+t.slice(t.indexOf('12월 7일'),t.indexOf('12월 7일')+600) })\n", "note": "R1"}]
+[{"dev": "adb5570", "cmd": "pm clear com.yoonmaru.dana"}, {"dev": "adb5570", "cmd": "am start -W -n com.yoonmaru.dana/.MainActivity"}]
