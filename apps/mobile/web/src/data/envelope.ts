@@ -157,7 +157,7 @@ const FORMS = [
   '액',
 ]
 const SKIP =
-  /(약품명|약 ?이름|복약|안내|주의|부작용|조제|교부|환자|성명|나이|처방|보관|약국|의원|병원|전화|주소|투약|용법|합계|금액|본인|부담|영수|날짜|일자|번호|면허|약사|확인|효능|모양|색|코팅|장방형|원형|타원|사각|삼각|발행|문서|가상 데이터)/
+  /(약품명|약 ?이름|복약|안내|주의|부작용|조제|교부|환자|성명|나이|처방|보관|약국|의원|병원|전화|주소|투약|용법|합계|금액|본인|부담|영수|날짜|일자|번호|면허|약사|확인|효능|모양|색|코팅|장방형|원형|타원|사각|삼각|발행|문서|가상 데이터|총액|약제비|수정|변경|경질|연질|기호)/
 // 줄 어디에서든: 앞이 줄 처음·빈칸·괄호 닫힘이고, 제형 끝말로 끝나며 뒤가 빈칸·숫자·괄호·끝
 const NAME = new RegExp(
   `(?:^|[\\s\\]】)])([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+]{0,30}?(?:${FORMS.join('|')}))(?=[\\s\\d(\\[]|$)`,
@@ -169,11 +169,18 @@ const UNIT = '(정|캡슐|포|mL|ml|㎖|알|T|C|봉)'
 /** 약품 코드(예: D12345678)와 '(약)' 같은 머리말은 줄에서 뺀다 */
 const PREFIX = /(?:^|\s)(?:[A-Z]?\d{6,}\s*)?\(\s*약\s*\)\s*|(?:^|\s)[A-Z]?\d{6,}(?=\s)/g
 
+// 처방전은 '약이름 정 [함량]'처럼 제형 앞을 띄워 쓴다 → 붙여서 찾는다
+const SPACED_FORM = new RegExp(`([가-힣A-Za-z0-9])\\s(${FORMS.join('|')})(?=\\s*[\\[(\\d]|\\s*$)`, 'g')
+
+function cleanBody(text: string): string {
+  return text.replace(PREFIX, ' ').replace(SPACED_FORM, '$1$2')
+}
+
 function findName(text: string): { name: string; end: number; start: number } | null {
-  const body = text.replace(PREFIX, ' ')
+  const body = cleanBody(text)
   for (const m of body.matchAll(NAME)) {
     const head = m[1]
-    if (SKIP.test(head) || head.length < 2) continue
+    if (SKIP.test(head) || head.length < 2 || FORMS.includes(head)) continue
     const start = m.index! + m[0].length - head.length
     return { name: head.replace(/\s+/g, ' ').trim(), start, end: start + head.length }
   }
@@ -299,7 +306,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   const found = findName(row.text)
   if (!found) return null
   const name = found.name
-  const body = row.text.replace(PREFIX, ' ')
+  const body = cleanBody(row.text)
   // 이름 뒤 함량(이름에 붙임). 물약의 'N mL'은 한 번 양
   const tail = body.slice(found.end)
   const strength = tail.match(STRENGTH)
@@ -330,7 +337,9 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   const noCols = !header || header.cols.length < 2
   if (noCols && bare.length) {
     // 1회 양을 이미 알면(물약 'N mL', '1회 N') 남은 숫자는 횟수·일수부터
-    const [a, t, d] = amount !== null && bare.length <= 2 ? [undefined, ...bare] : bare
+    // 1회 양을 이미 알거나, 숫자 둘 중 둘째가 횟수일 수 없는 수(>6)면 '횟수·일수'(양 칸을 못 읽은 표)
+    const shift = bare.length <= 2 && (amount !== null || (bare.length === 2 && bare[1] > 6 && okTimes(bare[0])))
+    const [a, t, d] = shift ? [undefined, ...bare] : bare
     if (amount === null && a !== undefined && okAmount(a)) amount = a
     if (times === null && t !== undefined && okTimes(t)) times = t
     if (days === null && d !== undefined && okDays(d)) days = d
@@ -342,6 +351,26 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     times,
     days,
   }
+}
+
+const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
+
+/** 같은 약 이름(함량 표기·한 글자 오인식 정도 차이) */
+function sameDrug(a: string, b: string): boolean {
+  const x = core(a)
+  const y = core(b)
+  if (x === y) return true
+  if (Math.abs(x.length - y.length) > 1 || x.length < 4) return false
+  let diff = 0
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) diff++
+  return diff + Math.abs(x.length - y.length) <= 1
+}
+
+/** 같은 약의 두 줄을 하나로 볼까: 한쪽에 횟수·일수가 아예 없거나(안내 칸), 양·횟수·일수가 모두 같을 때 */
+function compatible(a: Candidate, b: Candidate): boolean {
+  const bare = (m: Candidate) => m.times === null && m.days === null
+  if (bare(a) || bare(b)) return true
+  return a.amount === b.amount && a.times === b.times && a.days === b.days
 }
 
 function isoDate(y: string, m: string, d: string): string | null {
@@ -369,7 +398,6 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     .filter((r) => r.text)
   const header = findHeader(rows)
   const meds: Candidate[] = []
-  const seen = new Set<string>()
   let received: string | null = null
   let latest: string | null = null
   let days: number | null = null
@@ -399,10 +427,15 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       if (tm && !times && okTimes(Number(tm[1]))) times = Number(tm[1])
       continue
     }
-    // 같은 약이라도 양·횟수·일수가 다르면 다른 줄(처방전에 용량만 달리 여러 줄 있음)
-    const key = `${med.name}|${med.amount}|${med.times}|${med.days}`
-    if (seen.has(key)) continue
-    seen.add(key)
+    // 같은 약이 안내 칸·영수증 표에 두 번 나오면 하나로(빈 값은 채움). 양·횟수·일수가 둘 다 적혀 있고
+    // 다르면 다른 줄(처방전에 같은 약이 용량만 달리 여러 줄 있음)
+    const same = meds.find((m) => sameDrug(m.name, med.name) && compatible(m, med))
+    if (same) {
+      same.times = same.times ?? med.times
+      same.days = same.days ?? med.days
+      if (same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
+      continue
+    }
     meds.push(med)
   }
   // 사진 전체 값이 없으면 약마다 값 중 가장 많은 것
