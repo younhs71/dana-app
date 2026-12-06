@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "uiautomator dump /sdcard/u.xml >/dev/null; tr '>' '\\n' < /sdcard/u.xml | grep -o 'text=.\\{1,40\\}' | head -15; grep -o 'package=.com[a-z.]*' /sdcard/u.xml | sort -u"}]
+[{"dev": "adb5570", "cmd": "grep -a -o 'webview_devtools_remote_[0-9]*\\|chrome_devtools_remote' /proc/net/unix | sort -u; pidof com.yoonmaru.dana"}, {"dev": "adb5572", "cmd": "grep -a -o 'webview_devtools_remote_[0-9]*' /proc/net/unix | sort -u; pidof com.yoonmaru.dana"}]
