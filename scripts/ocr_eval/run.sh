@@ -23,19 +23,31 @@ as ls >/dev/null 2>&1 || { echo "run-as가 안 됩니다(ocreval 빌드인지 �
 adb shell am force-stop $pkg
 as rm -rf $dir
 as mkdir -p $dir/in $dir/out
+push() { adb exec-in "run-as $pkg sh -c 'cat > $dir/in/${1##*/}'" <"$1"; }  # 기기 셸이 한 줄로 받으므로 따옴표째
 i=0
 for f in "${files[@]}"; do
   i=$((i + 1)); printf '\r사진 넣는 중 %s/%s' $i ${#files[@]}
-  # 기기 쪽 셸이 한 줄로 받으므로 따옴표째 넘긴다(앱 권한으로 쓰기)
-  adb exec-in "run-as $pkg sh -c 'cat > $dir/in/${f##*/}'" <"$f"
+  push "$f"
 done
 echo
-n=$(as ls $dir/in | grep -c . || true)
-[ "$n" = ${#files[@]} ] || { echo "앱 저장소에 들어간 사진이 $n장뿐입니다(${#files[@]}장 중)" >&2; exit 1; }
+# 이름·크기를 하나하나 대조해 빠지거나 덜 쓰인 사진만 다시 넣는다(adb가 가끔 한 장을 놓침)
+for try in 1 2 3 4; do
+  sleep ${OCR_VERIFY_SLEEP:-2}
+  have=$(as ls -l $dir/in | tr -d '\r' | awk 'NF>=8 {print $NF" "$5}')
+  miss=()
+  for f in "${files[@]}"; do
+    sz=$(stat -c %s "$f")
+    grep -qxF "${f##*/} $sz" <<<"$have" || miss+=("$f")
+  done
+  [ ${#miss[@]} -eq 0 ] || [ $try = 4 ] && break
+  echo "빠지거나 덜 들어간 사진 ${#miss[@]}장 다시 넣기($try/3)"
+  for f in "${miss[@]}"; do push "$f"; done
+done
+[ ${#miss[@]} -eq 0 ] || { echo "사진 ${#miss[@]}장을 끝내 못 넣었습니다: ${miss[*]##*/}" >&2; exit 1; }
 echo "사진 ${#files[@]}장 넣음. 읽기 시작"
 adb shell am start -n "$pkg/.ocreval.OcrEvalActivity" >/dev/null
 for _ in $(seq 1 1080); do
-  sleep 5
+  sleep ${OCR_POLL_SLEEP:-5}
   n=$(as ls $dir/out 2>/dev/null | grep -c lines.json || true)
   printf '\r읽는 중 %s/%s' "$n" "${#files[@]}"
   as test -f $dir/out/_done.json && break
