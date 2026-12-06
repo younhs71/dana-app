@@ -5,7 +5,7 @@ import { josa } from '../app/josa'
 import type { Dose } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
-import { Sheet } from '../ui/kit'
+import { Badge, ICONS, Sheet } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
 
@@ -32,6 +32,19 @@ export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>
     return `${h < 5 ? '새벽' : h < 11 ? '아침' : h < 17 ? '낮' : h < 21 ? '저녁' : '밤'} 약`
   }
   return '약'
+}
+
+/** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩") */
+export function useDoseLine(d: Dose | undefined): string {
+  const items = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
+  const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
+  if (!d || items.length === 0) return ''
+  const amounts = items.map((i) => {
+    const m = meds.find((x) => x.id === i.medication_id)
+    return `${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
+  })
+  const same = amounts.every((a) => a === amounts[0])
+  return `${items.length}가지${same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
 }
 
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
@@ -65,30 +78,69 @@ export function notCome(d: Dose, nowMs: number): boolean {
  * 약 물음 카드(C1) → 답하면 기록 줄(C2). 버튼은 누르는 사람의 말(B5 2.2):
  * 본인 '먹었어요' · 보호자가 아이 대신 '먹였어요' · 어른 대신 '대신 적기'
  */
-export function DoseCard(props: { dose: Dose; now?: () => Date }) {
+/** 지금 답할 수 있는 물음(DEC-017 ①: 예정·미룬 시각 1시간 전부터, 답하지 않은 것) */
+export function answerable(d: Dose, nowMs: number): boolean {
+  if (done(d)) return false
+  const at = d.status === 'postponed' && d.movedAt ? Date.parse(d.movedAt) : localToDate(d.plannedAt).getTime()
+  return at - nowMs <= 3600_000
+}
+
+/** 약 물음 답하기(먹었어요 · 안 먹어요 · 조금 있다가)와 그 시트 — 카드 안 버튼과 대화방 아래 답 줄이 같이 쓴다 */
+function useDoseAnswer(dose: Dose, now: Date) {
   const app = useApp()
-  const { dose } = props
-  const [sheet, setSheet] = useState<'later' | 'time' | 'early' | null>(null)
-  const skipped = useRows('dose_exception', { occurrence_id: dose.id })
-  const occ = useRows('dose_occurrence', { id: dose.id })[0]
-  const writerName = useWriterName(app.person)
+  const [sheet, setSheet] = useState<'later' | 'early' | null>(null)
   const self = app.person === app.me
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
-  const yes = self ? '먹었어요' : child ? '먹였어요' : '대신 적기'
   const planned = localToDate(dose.plannedAt)
-  const now = (props.now ?? (() => nowDate()))()
-
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
     await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined })
     setSheet(null)
     app.bump()
   }
-
-  function taken() {
+  return {
+    yes: self ? '먹었어요' : child ? '먹였어요' : '대신 적기',
+    laterLabel: child ? '조금 뒤에' : '조금 있다가',
     // 예정보다 1시간 넘게 이르면 한 번 더 묻는다(C1 예외)
-    if (planned.getTime() - now.getTime() > 3600_000) setSheet('early')
-    else void answer('taken')
+    taken: () => (planned.getTime() - now.getTime() > 3600_000 ? setSheet('early') : void answer('taken')),
+    skip: () => void answer('not_taken'),
+    later: () => setSheet('later'),
+    sheets: (
+      <>
+        {sheet === 'later' && (
+          <LaterSheet onPick={(m) => answer('later', { minutes: m })} onClose={() => setSheet(null)} />
+        )}
+        {sheet === 'early' && (
+          <Sheet title="아직 시간 전이에요" onClose={() => setSheet(null)}>
+            <p>먹었다고 적을까요?</p>
+            <button className="btn primary" onClick={() => answer('taken')}>
+              적을게요
+            </button>
+            <button className="btn" onClick={() => setSheet(null)}>
+              아니요
+            </button>
+          </Sheet>
+        )}
+      </>
+    ),
   }
+}
+
+/**
+ * 약 물음 카드(C1) → 답하면 기록 줄(C2). 버튼은 누르는 사람의 말(B5 2.2):
+ * 본인 '먹었어요' · 보호자가 아이 대신 '먹였어요' · 어른 대신 '대신 적기'.
+ * bar: 2차 G8 — 대화방에서는 카드에 약 이름·시각·양만 두고 답은 아래 고정 답 줄(DoseAnswerBar)에서
+ */
+export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean }) {
+  const app = useApp()
+  const { dose } = props
+  const [sheet, setSheet] = useState<'time' | null>(null)
+  const skipped = useRows('dose_exception', { occurrence_id: dose.id })
+  const occ = useRows('dose_occurrence', { id: dose.id })[0]
+  const writerName = useWriterName(app.person)
+  const line = useDoseLine(dose)
+  const self = app.person === app.me
+  const now = (props.now ?? (() => nowDate()))()
+  const act = useDoseAnswer(dose, now)
 
   if (done(dose)) {
     // D-050: 내가 적은 답만 오른쪽, 아이·다른 가족이 적은 답은 왼쪽에 누가 답했는지(D-030과 같은 기준)
@@ -126,8 +178,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   }
 
   // DEC-017 ①(D-060): 예정(미룬) 시각 1시간 전부터만 답 — 그 전엔 시각만(대화방 D-004 · 오늘 정리 DEC-015와 한 기준)
-  const at = dose.status === 'postponed' && dose.movedAt ? Date.parse(dose.movedAt) : planned.getTime()
-  if (at - now.getTime() > 3600_000)
+  if (!answerable(dose, now.getTime()))
     return (
       <Say label={`${slotName(dose)} 물음`}>
         <div className="row" data-testid="C1-later">
@@ -136,6 +187,29 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
         </div>
         <span className="sub">약 먹을 때가 되면 물어볼게요 · 1시간 전부터 적을 수 있어요</span>
       </Say>
+    )
+
+  const ask = self ? '먹었어요?' : `${nameOf(app.persons, app.person)} · 먹었어요?`
+  if (props.bar)
+    // B4 v0.81 C1: 말풍선 안 약 카드(알약 18 + '아침 약 · 8:30' 15/800 · 13px 양) → 따로 '먹었어요?'
+    return (
+      <>
+        <Say label={`${slotName(dose)} 물음`}>
+          <div className="dose-card" data-testid="C1-ask">
+            <div className="row">
+              <Badge d={ICONS.pill} small />
+              <strong>
+                {slotName(dose)} · {hhmm(dose.plannedAt)}
+              </strong>
+            </div>
+            {line && <span className="sub">{line}</span>}
+            {dose.status === 'postponed' && dose.movedAt && (
+              <span className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</span>
+            )}
+          </div>
+        </Say>
+        <Say>{ask}</Say>
+      </>
     )
 
   return (
@@ -147,33 +221,57 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
       {dose.status === 'postponed' && dose.movedAt && (
         <span className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</span>
       )}
-      <div>{self ? '먹었어요?' : `${nameOf(app.persons, app.person)} · 먹었어요?`}</div>
+      <div>{ask}</div>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: '1fr 1fr' }}>
-        <button className="btn primary" style={{ gridColumn: '1 / 3', minHeight: 56 }} onClick={taken}>
-          {yes}
+        <button className="btn primary" style={{ gridColumn: '1 / 3', minHeight: 56 }} onClick={act.taken}>
+          {act.yes}
         </button>
-        <button className="btn small" onClick={() => setSheet('later')}>
-          {child ? '조금 뒤에' : '조금 있다가'}
+        <button className="btn small" onClick={act.later}>
+          {act.laterLabel}
         </button>
-        <button className="btn small" onClick={() => answer('not_taken')}>
+        <button className="btn small" onClick={act.skip}>
           안 먹어요
         </button>
       </div>
-      {sheet === 'later' && (
-        <LaterSheet onPick={(m) => answer('later', { minutes: m })} onClose={() => setSheet(null)} />
-      )}
-      {sheet === 'early' && (
-        <Sheet title="아직 시간 전이에요" onClose={() => setSheet(null)}>
-          <p>먹었다고 적을까요?</p>
-          <button className="btn primary" onClick={() => answer('taken')}>
-            적을게요
-          </button>
-          <button className="btn" onClick={() => setSheet(null)}>
-            아니요
-          </button>
-        </Sheet>
-      )}
+      {act.sheets}
     </Say>
+  )
+}
+
+/**
+ * 2차 G8 대화방 아래 고정 답 줄(B4 v0.81 C1): 11px "↳ '먹었어요?'에 답하기 · 1/2" + 버튼 셋 한 줄.
+ * 답할 물음이 없으면 그리지 않는다(원래 아래 줄로 돌아감). 이른 것부터 하나씩
+ */
+export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date }) {
+  const now = (props.now ?? (() => nowDate()))()
+  const asks = props.doses
+    .filter((d) => answerable(d, now.getTime()))
+    .sort((a, b) => localToDate(a.movedAt ?? a.plannedAt).getTime() - localToDate(b.movedAt ?? b.plannedAt).getTime())
+  if (!asks.length) return null
+  return <AnswerBarFor key={asks[0].id} dose={asks[0]} count={asks.length} now={now} />
+}
+
+function AnswerBarFor(props: { dose: Dose; count: number; now: Date }) {
+  const act = useDoseAnswer(props.dose, props.now)
+  return (
+    <div className="answer-bar" data-testid="C1-answer-bar" role="group" aria-label="물음에 답하기">
+      <div className="tl">
+        {"↳ '먹었어요?'에 답하기"}
+        {props.count > 1 ? ` · 1/${props.count}` : ''}
+      </div>
+      <div className="ab-btns">
+        <button className="btn pri" onClick={act.taken}>
+          {act.yes}
+        </button>
+        <button className="btn" onClick={act.skip}>
+          안 먹어요
+        </button>
+        <button className="btn" onClick={act.later}>
+          {act.laterLabel}
+        </button>
+      </div>
+      {act.sheets}
+    </div>
   )
 }
 
