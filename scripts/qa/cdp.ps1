@@ -29,7 +29,7 @@ function Get-Conn($dev) {
 }
 foreach ($st in $steps) {
   if ($st.wait) { Start-Sleep -Milliseconds $st.wait; continue }
-  $note = if ($st.note) { $st.note } else { $st.js.Substring(0, [Math]::Min(80, $st.js.Length)) }
+  $note = if ($st.note) { $st.note } elseif ($st.js) { $st.js.Substring(0, [Math]::Min(80, $st.js.Length)) } else { '' }
   try {
     if ($st.dev -like 'adb*') {
       $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
