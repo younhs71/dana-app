@@ -59,6 +59,7 @@ export function KidShell() {
   const setting = usePersonSetting(me)
   const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)
+  const [took, setTook] = useState('') // D-043 K3 '✓ 아침 약 8:41 먹었어요'
   const [draft, setDraft] = useState('')
   const typedAt = useRef(0)
   const now = nowDate()
@@ -232,6 +233,8 @@ export function KidShell() {
           style={big}
           onClick={async () => {
             await app.store.answer(due.id, 'taken', { personId: me })
+            const t = nowDate()
+            setTook(`✓ ${slotName(due)} ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')} 먹었어요`)
             app.bump()
             setStep('K3')
           }}
@@ -354,6 +357,7 @@ export function KidShell() {
         <Screen id="K3">
           <img className="hero hop" src={cheerPic} alt="" aria-hidden style={{ marginTop: '10vh' }} />
           <p className="q center">잘했어요!</p>
+          {took && <p className="card soft center">{took}</p>}
           <button data-testid="K3-ok" className="btn primary" style={big} onClick={() => setStep('K4')}>
             확인
           </button>

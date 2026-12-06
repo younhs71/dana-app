@@ -409,6 +409,7 @@ export function ChatRoom(props: {
   const self = app.person === app.me
   const family = useRows('care_link', where).filter((l) => l.guardian_id !== app.person)
   const [plus, setPlus] = useState(false)
+  const [proxy, setProxy] = useState(false)
   const [health, setHealth] = useState<HealthKind | null>(null)
   const [pauseOpen, setPauseOpen] = useState(false)
   // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
@@ -663,7 +664,7 @@ export function ChatRoom(props: {
         ) : (
           // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
           <>
-            <button className="btn primary" data-testid="C1-record" onClick={() => props.go('symptom')}>
+            <button className="btn primary" data-testid="C1-record" onClick={() => setProxy(true)}>
               대신 적기
             </button>
             <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
@@ -748,6 +749,56 @@ export function ChatRoom(props: {
           <p className="sub">여남이는 메모에 답하지 않아요. 지난 기록에서 다시 볼 수 있어요</p>
           <button className="btn primary" disabled={!memo.trim()} onClick={() => saveMemo()}>
             남기기
+          </button>
+        </Sheet>
+      )}
+      {proxy && (
+        // D-036 F3b 보호자 '대신 적기': 답 안 한 물음(약·몸)을 하나씩 → 아래에 아픈 곳 대신 적기 · 오늘 정리(D-037 S8g)
+        <Sheet
+          title={pending.length ? `대신 적기 · ${pending.length}개 남음` : '대신 적기'}
+          onClose={() => setProxy(false)}
+        >
+          {pending.length > 0 ? (
+            <>
+              <p className="sub">답 안 한 물음부터 하나씩 보여 드려요. 적으면 '대신 적음'으로 남아요</p>
+              {pending[0].dose ? (
+                <DoseCard dose={pending[0].dose} />
+              ) : (
+                <Say>
+                  <span className="sub">{hhmm(String(pending[0].msg!.created_at ?? ''))} 물음</span>
+                  <div>{String(pending[0].msg!.body)}</div>
+                  <div className="chips">
+                    {buttonsOf(pending[0].msg!).map((b) => (
+                      <button key={b} className="chip" onClick={() => answer(pending[0].msg!, b)}>
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                </Say>
+              )}
+            </>
+          ) : (
+            <p className="sub">답 안 한 물음이 없어요</p>
+          )}
+          <button
+            className="btn"
+            data-testid="C1-proxy-symptom"
+            onClick={() => {
+              setProxy(false)
+              props.go('symptom')
+            }}
+          >
+            아픈 곳 대신 적기 ›
+          </button>
+          <button
+            className="btn"
+            data-testid="C1-proxy-night"
+            onClick={() => {
+              setProxy(false)
+              props.go('night')
+            }}
+          >
+            오늘 정리 ›
           </button>
         </Sheet>
       )}
