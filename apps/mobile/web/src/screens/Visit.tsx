@@ -4,7 +4,7 @@ import { addDays, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
-import { sheetText, summarize, topText } from '../data/visitSheet'
+import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
 import { Badge, Chips, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
@@ -247,6 +247,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const noSymptom = useRows('no_symptom_day', { person_id: person }, 'local_date desc', 400)
   const occurrences = useRows('dose_occurrence', { person_id: person }, 'local_date desc', 1000)
   const bundles = useRows('med_bundle', { person_id: person })
+  const exceptions = useRows('dose_exception', { person_id: person }, undefined, 1000)
+  const medications = useRows('medication', { person_id: person })
   // M10 알림 쉰 기간(기간과 겹치는 것만)
   const pauses = useRows('med_pause', { person_id: person }).filter(
     (p) => !p.deleted_at && String(p.starts_on) <= to && String(p.ends_on) >= from,
@@ -284,7 +286,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   // D-034: 오늘이 기간 안이면 오늘 회차(아직 기록 줄이 없는 저녁 약 등)도 '오늘 남음'으로
   const todayDoses = useDoses()
   const today = to === todayIso() ? todayDoses.map((d) => ({ ...d, date: to })) : []
-  const s = summarize({ today, records, noSymptom, occurrences, bundles, person }, from, to)
+  const s = summarize({ today, records, noSymptom, occurrences, bundles, person, exceptions, medications }, from, to)
   // OP7·OP8 병 이름 · 진단받은 해(진료 한 장 맨 위)
   const who = person === app.me ? '' : ` · ${nameOf(app.persons, person)}`
   const conds = conditionsOf(app.persons.find((p) => p.id === person)?.conditions)
@@ -345,7 +347,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
             {m.name}
           </strong>
           <div className="sub">
-            먹음 {m.taken} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
+            먹음 {m.taken}
+            {partialText(m)} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
             {m.later > 0 && ` · 오늘 남음 ${m.later}`}
           </div>
         </div>

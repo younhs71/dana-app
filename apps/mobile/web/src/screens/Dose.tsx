@@ -9,6 +9,7 @@ import { todayIso } from '../data/store'
 import { Badge, ICONS, Sheet } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
+import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Partial'
 
 /** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시 */
 export function useDoses(date?: string): Dose[] {
@@ -107,12 +108,15 @@ export function answerable(d: Dose, nowMs: number): boolean {
 /** 약 물음 답하기(먹었어요 · 안 먹어요 · 조금 있다가)와 그 시트 — 카드 안 버튼과 대화방 아래 답 줄이 같이 쓴다 */
 function useDoseAnswer(dose: Dose, now: Date) {
   const app = useApp()
-  const [sheet, setSheet] = useState<'later' | 'early' | null>(null)
+  const [sheet, setSheet] = useState<'later' | 'early' | 'partial' | null>(null)
+  const meds = useDoseMeds(dose)
   const self = app.person === app.me
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const planned = localToDate(dose.plannedAt)
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
     await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined })
+    // D-093: 묶음 통째로 다시 답하면 약별 예외(일부만)를 지움
+    if (a !== 'later') await clearExceptions(app.store, dose.id)
     if (a !== 'later') myAnswer.set(dose.id, a === 'taken' ? 'taken' : 'not_taken')
     setSheet(null)
     app.bump()
@@ -124,10 +128,21 @@ function useDoseAnswer(dose: Dose, now: Date) {
     taken: () => (planned.getTime() - now.getTime() > 3600_000 ? setSheet('early') : void answer('taken')),
     skip: () => void answer('not_taken'),
     later: () => setSheet('later'),
+    /** D-093 · DEC-024 ①: 약이 2가지 이상인 묶음만 '일부만'(아이 폰 K2는 쓰지 않음) */
+    multi: meds.length > 1,
+    partial: () => setSheet('partial'),
     sheets: (
       <>
         {sheet === 'later' && (
           <LaterSheet onPick={(m) => answer('later', { minutes: m })} onClose={() => setSheet(null)} />
+        )}
+        {sheet === 'partial' && (
+          <PartialSheet
+            dose={dose}
+            personId={app.person ?? app.me ?? ''}
+            onDone={() => setSheet(null)}
+            onClose={() => setSheet(null)}
+          />
         )}
         {sheet === 'early' && (
           <Sheet title="아직 시간 전이에요" onClose={() => setSheet(null)}>
@@ -154,7 +169,10 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
   const app = useApp()
   const { dose } = props
   const [sheet, setSheet] = useState<'time' | null>(null)
+  const [part, setPart] = useState(false)
   const skipped = useRows('dose_exception', { occurrence_id: dose.id })
+  const doseMeds = useDoseMeds(dose)
+  const partial = partialLine(doseMeds, skipped)
   const occ = useRows('dose_occurrence', { id: dose.id })[0]
   const writerName = useWriterName(app.person)
   const line = useDoseLine(dose)
@@ -176,8 +194,11 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
         <div>
           <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
           <span className="sub"> · {slotName(dose)}</span>
-          {dose.status === 'taken' && skipped.length > 0 && (
-            <span className="sub"> · {skipped.length}개는 안 먹음</span>
+          {dose.status === 'taken' && partial && (
+            <span className="sub" data-testid="C2-partial">
+              {' '}
+              · {partial}
+            </span>
           )}
         </div>
         {replaced && (
@@ -190,6 +211,19 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
           <button className="btn text" onClick={() => setSheet('time')}>
             기록됨 · 시각 고치기
           </button>
+        )}
+        {doseMeds.length > 1 && (
+          <button className="btn text" data-testid="C2-part-fix" onClick={() => setPart(true)}>
+            먹은 약 고치기
+          </button>
+        )}
+        {part && (
+          <PartialSheet
+            dose={dose}
+            personId={app.person ?? app.me ?? ''}
+            onDone={() => setPart(false)}
+            onClose={() => setPart(false)}
+          />
         )}
         {sheet === 'time' && (
           <TakenTimeSheet
@@ -261,6 +295,11 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
         <button className="btn small" onClick={act.skip}>
           안 먹어요
         </button>
+        {act.multi && (
+          <button className="btn small" data-testid="C1-partial" style={{ gridColumn: '1 / 3' }} onClick={act.partial}>
+            일부만
+          </button>
+        )}
       </div>
       {act.sheets}
     </Say>
@@ -303,6 +342,11 @@ function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: 
           {act.laterLabel}
         </button>
       </div>
+      {act.multi && (
+        <button className="btn text" data-testid="C1-answer-partial" onClick={act.partial}>
+          일부만 먹었어요 ›
+        </button>
+      )}
       {act.sheets}
       {props.children}
     </div>

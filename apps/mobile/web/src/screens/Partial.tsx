@@ -1,0 +1,160 @@
+import { useState } from 'react'
+import { useApp, useRows } from '../app/context'
+import type { Dose } from '../bridge/core'
+import type { Store } from '../data/store'
+import { uuid5, DOSE_NAMESPACE } from '../data/uuid5'
+import { Check, Sheet } from '../ui/kit'
+
+/**
+ * D-093 · DEC-024 ①(FR-LOG-006 묶음 복용과 개별 예외): 묶음 회차에 '일부만' → 먹은 약만 고르기.
+ * 회차는 '먹었어요'(taken) + 고르지 않은 약마다 예외 줄(dose_exception, not_taken).
+ * 모두 끄면 '안 먹어요', 모두 켜면 '먹었어요'와 같다. 아이 폰(K2)은 묶음 통째 그대로.
+ */
+export type DoseMed = { id: string; name: string }
+
+/** 그 회차(일정)에 든 약 이름들 */
+export function useDoseMeds(d: Pick<Dose, 'scheduleId' | 'bundleId'> | undefined): DoseMed[] {
+  const items = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
+  const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
+  return items
+    .filter((i) => !i.deleted_at)
+    .map((i) => ({
+      id: String(i.medication_id),
+      name: String(meds.find((m) => m.id === i.medication_id)?.name ?? '약'),
+    }))
+}
+
+const exceptionId = (occurrenceId: string, medId: string) => uuid5(DOSE_NAMESPACE, `exception:${occurrenceId}:${medId}`)
+
+/** 회차의 약별 예외를 모두 지움(묶음 통째로 다시 답할 때) */
+export async function clearExceptions(store: Store, occurrenceId: string): Promise<void> {
+  for (const e of await store.select('dose_exception', { occurrence_id: occurrenceId }))
+    if (!e.deleted_at) await store.write('dose_exception', { id: e.id }, { delete: true })
+}
+
+/** 일부만 적기: taken = 먹은 약 id들 */
+export async function writePartial(
+  store: Store,
+  dose: Pick<Dose, 'id'>,
+  meds: DoseMed[],
+  taken: string[],
+  opts: { personId: string; takenAt?: string },
+): Promise<'taken' | 'not_taken' | 'partial'> {
+  const ate = meds.filter((m) => taken.includes(m.id))
+  if (ate.length === 0) {
+    await store.answer(dose.id, 'not_taken', { personId: opts.personId })
+    await clearExceptions(store, dose.id)
+    return 'not_taken'
+  }
+  await store.answer(dose.id, 'taken', { personId: opts.personId, takenAt: opts.takenAt })
+  if (ate.length === meds.length) {
+    await clearExceptions(store, dose.id)
+    return 'taken'
+  }
+  const old = await store.select('dose_exception', { occurrence_id: dose.id })
+  for (const m of meds) {
+    const has = old.find((e) => e.medication_id === m.id && !e.deleted_at)
+    if (taken.includes(m.id)) {
+      if (has) await store.write('dose_exception', { id: has.id }, { delete: true })
+    } else if (!has)
+      await store.write('dose_exception', {
+        id: exceptionId(dose.id, m.id),
+        person_id: opts.personId,
+        occurrence_id: dose.id,
+        medication_id: m.id,
+        status: 'not_taken',
+      })
+  }
+  return 'partial'
+}
+
+/** 답한 회차 아래 한 줄: "2가지 중 1가지 먹음 · Mexa 안 먹음" */
+export function partialLine(meds: DoseMed[], skipped: Record<string, unknown>[]): string {
+  const miss = skipped.filter((e) => !e.deleted_at).map((e) => String(e.medication_id))
+  if (!miss.length) return ''
+  const names = meds.filter((m) => miss.includes(m.id)).map((m) => m.name)
+  return `${meds.length}가지 중 ${meds.length - miss.length}가지 먹음${names.length ? ` · ${names.join(' · ')} 안 먹음` : ''}`
+}
+
+/** '일부만' 시트: 먹은 약에 체크(처음엔 모두 켬) */
+export function PartialSheet(props: { dose: Dose; personId: string; onDone: () => void; onClose: () => void }) {
+  const app = useApp()
+  const meds = useDoseMeds(props.dose)
+  const skipped = useRows('dose_exception', { occurrence_id: props.dose.id })
+  const [off, setOff] = useState<string[] | null>(null)
+  const notTaken = off ?? skipped.filter((e) => !e.deleted_at).map((e) => String(e.medication_id))
+  const ate = meds.filter((m) => !notTaken.includes(m.id)).map((m) => m.id)
+  return (
+    <Sheet title="먹은 약만 골라 주세요" onClose={props.onClose}>
+      <p className="sub">안 먹은 약은 끄면 그 약만 &lsquo;안 먹음&rsquo;으로 남아요</p>
+      {meds.map((m) => {
+        const on = !notTaken.includes(m.id)
+        return (
+          <button
+            key={m.id}
+            className="agree"
+            data-testid={`C2-part-${m.id}`}
+            aria-pressed={on}
+            onClick={() => setOff(on ? [...notTaken, m.id] : notTaken.filter((x) => x !== m.id))}
+          >
+            <Check on={on} />
+            <span className="grow">{m.name}</span>
+          </button>
+        )
+      })}
+      <button
+        className="btn primary"
+        data-testid="C2-part-save"
+        onClick={async () => {
+          await writePartial(app.store, props.dose, meds, ate, { personId: props.personId })
+          app.bump()
+          props.onDone()
+        }}
+      >
+        {ate.length === 0
+          ? '안 먹음으로 적기'
+          : ate.length === meds.length
+            ? '모두 먹었다고 적기'
+            : `${ate.length}가지 먹었다고 적기`}
+      </button>
+    </Sheet>
+  )
+}
+
+/** 지난 기록 · 오늘 정리 약 줄의 '일부만' 버튼(약 2가지 이상일 때만) */
+export function PartialButton(props: { dose: Dose; personId: string; label?: string; onDone?: () => void }) {
+  const meds = useDoseMeds(props.dose)
+  const [open, setOpen] = useState(false)
+  if (meds.length < 2) return null
+  return (
+    <>
+      <button className="btn small grow" data-testid="S8-partial" onClick={() => setOpen(true)}>
+        {props.label ?? '일부만'}
+      </button>
+      {open && (
+        <PartialSheet
+          dose={props.dose}
+          personId={props.personId}
+          onDone={() => {
+            setOpen(false)
+            props.onDone?.()
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  )
+}
+
+/** 약 줄 덧붙임: " · 2가지 중 1가지 먹음 · Mexa 안 먹음"(일부만일 때만) */
+export function PartialNote(props: { dose: Dose }) {
+  const meds = useDoseMeds(props.dose)
+  const skipped = useRows('dose_exception', { occurrence_id: props.dose.id })
+  const line = props.dose.status === 'taken' ? partialLine(meds, skipped) : ''
+  return line ? (
+    <small className="sub" data-testid="R1-partial">
+      {' '}
+      · {line}
+    </small>
+  ) : null
+}

@@ -14,6 +14,7 @@ import { SickCard, SickCardEdit } from './SickCard'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
 import { josa } from '../app/josa'
+import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
 import { nowDate } from '../app/clock'
 
@@ -519,6 +520,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
         <div key={d.id} className="row done-line" data-testid={`S8-done-${d.id}`}>
           <span className="grow sub">
             ✓ {slotName(d)} · {hhmm(d.plannedAt)} · {d.status === 'taken' ? takenWord(d.id) : '안 먹었어요'}
+            <PartialNote dose={d} />
           </span>
           <button className="btn text small" data-testid="S8-fix-dose" onClick={() => setTimeFor(d.id)}>
             고치기 ›
@@ -554,6 +556,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
               >
                 안 먹었어요
               </button>
+              <PartialButton dose={d} personId={who.person} />
             </div>
           </div>
         ),
@@ -733,6 +736,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
                 <span className="grow">
                   {slotName(d)}
                   {howEntered(d.id) && <small className="sub"> · {howEntered(d.id)}</small>}
+                  <PartialNote dose={d} />
                 </span>
                 <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
                   {d.status === 'taken'
@@ -790,6 +794,12 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
           >
             안 먹었어요
           </button>
+          <PartialButton
+            dose={fixDose}
+            personId={who.person}
+            label="일부만 먹었어요 · 약 고르기"
+            onDone={() => setFixDose(null)}
+          />
           <p className="sub">고른 시각대로 남아요 · 예정과 2시간 넘게 차이 나면 '나중에 적음'으로 표시돼요</p>
         </Sheet>
       )}
