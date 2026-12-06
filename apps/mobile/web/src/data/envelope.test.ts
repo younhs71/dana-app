@@ -230,6 +230,60 @@ describe('약봉투 읽기', () => {
     expect(e.meds[0]).toMatchObject({ amount: 1, times: 3, days: 3 })
   })
 
+  it("제형 끝말·함량의 흔한 오인식('캡슬'·'크립'·'서 방정'·'정BOmg')", () => {
+    const e = parseEnvelope(
+      L('약가나캡슬100mg [효능 설명]', '약다라크립(20G)', '약마바이알서 방정', '*약자차정BOmg(성분)(80mg/1정)'),
+      TODAY,
+    )
+    expect(e.meds.map((m) => m.name)).toEqual([
+      '약가나캡슐 100mg',
+      '약다라크림 20G',
+      '약마바이알서방정',
+      '약자차정 80mg',
+    ])
+  })
+
+  it("설명 글의 두 글자 조각('노액'·'나정')과 '필름…정' 오인식은 약으로 보지 않는다", () => {
+    const e = parseEnvelope(L('약가나정 1 3 5', '흰색 필름코당정 노액 나정'), TODAY)
+    expect(e.meds.map((m) => m.name)).toEqual(['약가나정'])
+  })
+
+  it('처방전 표: 숫자 칸이 약 이름보다 아래로 찍혀 따로 한 줄이면 그 약에 붙인다', () => {
+    const P = (text: string, x: number, y: number) => ({ text, x, y, h: 20, w: text.length * 12 })
+    const e = parseEnvelope(
+      [
+        P('처방 의약품의 명칭', 10, 100),
+        P('1회 투여량', 300, 100),
+        P('1일 투여횟수', 400, 100),
+        P('총 투약일수', 500, 100),
+        P('약가정/1정', 10, 140),
+        P('1', 300, 168),
+        P('2', 400, 168),
+        P('3', 500, 168),
+        P('약나정/1정', 10, 240),
+        P('0.5', 300, 268),
+        P('3', 400, 268),
+        P('7', 500, 268),
+      ],
+      TODAY,
+    )
+    expect(e.meds).toEqual([
+      { name: '약가정', amount: 1, unit: '정', times: 2, days: 3 },
+      { name: '약나정', amount: 0.5, unit: '정', times: 3, days: 7 },
+    ])
+  })
+
+  it("약봉투: 이름 칸과 복용법 칸('1정 3회 5일')이 다른 줄이면 바로 앞 약 값으로", () => {
+    const e = parseEnvelope(
+      L('약가나정 [해열진통제]', '흰색의 원형 정제', '1정3회5일분', '약다라캡슐 [위장약]', '2정 2회 3일'),
+      TODAY,
+    )
+    expect(e.meds.map((m) => [m.name, m.times, m.days])).toEqual([
+      ['약가나정', 3, 5],
+      ['약다라캡슐', 2, 3],
+    ])
+  })
+
   it('하루 횟수 → 처음 고를 때', () => {
     expect(slotsFor(2)).toEqual(['morning', 'dinner'])
     expect(slotsFor(null)).toEqual([])
