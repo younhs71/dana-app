@@ -1,11 +1,13 @@
 import type { Row } from '../bridge/core'
 import { Capacitor } from '@capacitor/core'
 import { useLeaveGuard } from '../ui/leave'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { why } from '../data/people'
+import { checkNames, type Checked } from '../data/drugDict'
+import { loadDict, refreshDict } from '../data/drugDictStore'
 import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -125,9 +127,15 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
     gap: null as number | null,
   })
   const [saving, setSaving] = useState(false)
-  const [photo, setPhoto] = useState<Envelope | null>(null)
+  // 사진에서 읽은 것 + 약 이름 사전에 맞춘 결과(맞춘 약은 품목기준코드, 못 맞추면 확인 필요)
+  const [photo, setPhoto] = useState<(Omit<Envelope, 'meds'> & { meds: Checked[] }) | null>(null)
   const [readError, setReadError] = useState('')
   const canRead = Capacitor.isNativePlatform()
+  // 약 이름 사전: 7일 지났으면 뒤에서 조용히 새로 받는다(사진을 읽을 수 있는 폰에서만)
+  useEffect(() => {
+    const get = app.people.drugDict?.bind(app.people)
+    if (canRead && get) void refreshDict(get)
+  }, [canRead, app.people])
   const [error, setError] = useState('')
 
   const go = (s: Step) => {
@@ -347,7 +355,9 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       if (turn !== readTurn.current) return
       if (out.cancelled) return setStep('MA1')
       const e = parseEnvelope(out.lines, todayIso())
-      setPhoto(e)
+      const dict = await loadDict()
+      if (turn !== readTurn.current) return
+      setPhoto({ ...e, meds: checkNames(e, dict) })
       setStep('MA2')
     } catch (e) {
       // 처음 한 번: 글자 읽기 모델을 폰이 받는 중(Google Play 서비스)
@@ -362,8 +372,15 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   }
 
   /** MA2 '맞아요': 읽은 것으로 채우고 MD3에서 고친다 */
-  function applyPhoto(e: Envelope) {
-    const list = e.meds.map((m) => ({ id: newId(), ...m }))
+  function applyPhoto(e: NonNullable<typeof photo>) {
+    const list: Med[] = e.meds.map((m) => ({
+      id: newId(),
+      name: m.name,
+      amount: m.amount,
+      unit: m.unit,
+      // 사전에서 확실히 맞춘 약만 허가 품목으로 이어 둔다(오인식 보정·만료 품목은 사람이 확인)
+      ...(m.itemSeq && !m.needsCheck ? { registry: m.itemSeq } : {}),
+    }))
     setMeds(list)
     if (e.received) setReceived(e.received)
     if (e.days) setDays(e.days)
@@ -481,7 +498,13 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 <span className="grow">
                   {m.name} · 한 번에 {m.amount}
                   {m.unit}
+                  {(m.times || m.days) && (
+                    <span className="sub">
+                      {[m.times && `하루 ${m.times}번`, m.days && `${m.days}일`].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </span>
+                {m.needsCheck && <span className="need-check">확인 필요</span>}
               </div>
             ))}
             {(e.received || e.days || e.timesPerDay) && (

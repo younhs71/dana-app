@@ -1,5 +1,6 @@
 import type { ApiResponse, ApiRequest } from '../api/client'
 import type { Row } from '../bridge/core'
+import type { DictFile } from './drugDict'
 import type { DrugHit, DrugInfo, PillQuery } from './drugs'
 import { pillQueryString } from './drugs'
 import { newId, type Store } from './store'
@@ -33,6 +34,8 @@ export interface People {
   identifyDrugs(q: PillQuery): Promise<DrugHit[] | null>
   /** 약 정보 보기(허가 · e약은요) */
   drugInfo(itemSeq: string): Promise<DrugInfo | null>
+  /** OCR 이름 맞추기용 약 이름 사전 받기(서버 있을 때만). 사진에서 읽은 글은 보내지 않는다 */
+  drugDict?(): Promise<DictFile | null>
   /** C11 '아이 폰 잇기': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
   patientPhone(personId: string): Promise<boolean | null>
   /** F8 가족 화면: 그 사람의 폰이 이어졌는지 · 언제(없으면 null = 서버에 닿지 않음) */
@@ -144,6 +147,10 @@ export function serverPeople(call: Call, store: Store): People {
         path: `/v1/drugs/identify?${pillQueryString(q)}`,
       }).catch(() => null)
       return r && r.status === 200 ? (r.data?.items ?? []) : null
+    },
+    async drugDict() {
+      const r = await call<DictFile>({ method: 'GET', path: '/v1/drugs/dict' }).catch(() => null)
+      return r && r.status === 200 ? r.data : null
     },
     async drugInfo(itemSeq) {
       const r = await call<DrugInfo>({ method: 'GET', path: `/v1/drugs/${encodeURIComponent(itemSeq)}` }).catch(
