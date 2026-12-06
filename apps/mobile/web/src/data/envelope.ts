@@ -417,10 +417,7 @@ function sameDrug(a: string, b: string): boolean {
   // 영수증 표는 이름을 잘라 찍는다('…서방정' → '…서'): 짧은 쪽이 긴 쪽의 앞부분(4자 이상)이면 같은 약
   const [s, l] = x.length <= y.length ? [x, y] : [y, x]
   if (s.length >= 4 && l.startsWith(s.replace(/[.…]+$/, ''))) return true
-  if (Math.abs(x.length - y.length) > 1 || x.length < 4) return false
-  let diff = 0
-  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) diff++
-  return diff + Math.abs(x.length - y.length) <= 1
+  return false
 }
 
 /** 같은 약의 두 줄을 하나로 볼까: 한쪽에 횟수·일수가 아예 없거나(안내 칸), 양·횟수·일수가 모두 같을 때 */
