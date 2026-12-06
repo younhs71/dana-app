@@ -22,6 +22,7 @@ import org.json.JSONObject
  */
 class OcrEvalActivity : AppCompatActivity() {
     private lateinit var log: TextView
+    private var modelMissing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,10 +75,12 @@ class OcrEvalActivity : AppCompatActivity() {
             .put("width", bounds.outWidth)
             .put("height", bounds.outHeight)
         val started = System.currentTimeMillis()
-        // 처음 한 번은 글자 모델을 받느라 ModelNotReady가 난다: 10초씩 최대 5분 기다린다
+        // 모델은 APK에 들어 있어 보통 바로 읽는다. 혹시 준비 중이면 처음 한 번만 10초씩 최대 5분 기다리고,
+        // 그래도 안 되면 나머지 사진은 기다리지 않고 실패로 적는다(사진마다 5분씩 멈추지 않게)
+        if (modelMissing) return o.put("error", "ModelNotReady")
         repeat(MODEL_WAIT_TRIES) {
             try {
-                val lines = EnvelopeReader.read(this, Uri.fromFile(f), keepPhoto = true)
+                val lines = EnvelopeReader.read(this, Uri.fromFile(f), keepPhoto = true, checkModule = false)
                 return o.put("ms", System.currentTimeMillis() - started).put("lines", lines)
             } catch (e: EnvelopeReader.ModelNotReady) {
                 say("글자 모델 받는 중… 10초 뒤 다시")
@@ -86,6 +89,8 @@ class OcrEvalActivity : AppCompatActivity() {
                 return o.put("error", e.javaClass.simpleName + ": " + (e.message ?: ""))
             }
         }
+        modelMissing = true
+        say("글자 모델이 준비되지 않아 나머지는 건너뜀")
         return o.put("error", "ModelNotReady")
     }
 
