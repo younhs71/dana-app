@@ -8,6 +8,7 @@ import { DayRecords } from '../screens/Body'
 import { DoseCard } from '../screens/Dose'
 import { ChatRoom } from '../screens/Main'
 import { VisitHome } from '../screens/Visit'
+import { cleanup as cleanupAll } from '@testing-library/react'
 import { makeCtx, renderWith } from './render'
 
 /** R13 회신: D-094 · I-048 · I-049 · I-050 · I-051 */
@@ -141,5 +142,26 @@ describe('R13 회신', () => {
       '아침 약 · 8:00 · 감기약',
       '아침 약 · 8:00 · 비타민',
     ])
+  })
+})
+
+describe('D-096 준비 안내 머리글 숫자', () => {
+  async function room(openBundle?: () => void) {
+    const { ctx, me } = await mom()
+    // 이름만 넣은 약(기간 없음) — '약 기간·남은 양 채우기' 대상
+    await bundleAt(ctx, me, '아침 묶음', 'Meca')
+    renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} openBundle={openBundle} />, ctx, me)
+    await settle()
+    const band = byId('C1-prep')!
+    const n = band.querySelectorAll('button.link-row').length
+    return { n, title: byId('C1-prep-title')!.textContent ?? '' }
+  }
+  it('보이는 줄 수와 머리글 숫자가 같음(기간 채우기 길이 있을 때 · 없을 때)', async () => {
+    const a = await room(vi.fn())
+    expect(a.title.startsWith(`${a.n}가지`)).toBe(true)
+    cleanupAll()
+    const b = await room(undefined)
+    expect(b.title.startsWith(`${b.n}가지`)).toBe(true)
+    expect(b.n).toBe(a.n - 1)
   })
 })
