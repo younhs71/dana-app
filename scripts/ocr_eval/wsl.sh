@@ -24,7 +24,7 @@ for t in node npm java adb emulator avdmanager; do command -v $t >/dev/null || {
 [ -d "$EV/ref-합성" ] && [ -d "$EV/ref-실물" ] || { echo "참조 결과 폴더가 없어요: $EV/ref-합성 · ref-실물"; exit 1; }
 LOG="$ROOT/build/ocr-eval"; mkdir -p "$LOG"
 
-stop_emu() { adb emu kill >/dev/null 2>&1 || true; }
+stop_emu() { adb emu kill >/dev/null 2>&1 || true; [ -n "${EMU_PID:-}" ] && kill "$EMU_PID" 2>/dev/null || true; }
 trap stop_emu EXIT
 
 echo "1/5 앱 빌드(ocreval, 몇 분)"
@@ -36,10 +36,24 @@ echo "2/5 에뮬레이터 켜기($ANDROID_SERIAL, 창 없이)"
 IMG="system-images;android-34;google_apis;x86_64"
 [ -d "$SDK/system-images/android-34/google_apis/x86_64" ] || (yes 2>/dev/null | sdkmanager --install "$IMG" >/dev/null) || true
 echo no | avdmanager create avd -n ocr_eval -k "$IMG" -d pixel >/dev/null 2>&1 || true
-nohup emulator -avd ocr_eval -port $PORT -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save \
+# 앞 실행(Ctrl+C 등)에서 남은 OCR 에뮬레이터·잠금을 치운다(두 폰 시험 에뮬레이터는 건드리지 않음)
+adb emu kill >/dev/null 2>&1 || true
+pkill -f "qemu.*-avd ocr_eval" 2>/dev/null || true
+sleep 2
+rm -f "$HOME/.android/avd/ocr_eval.avd/"*.lock 2>/dev/null || true
+rm -rf "$HOME/.android/avd/ocr_eval.avd/"*.lock.d 2>/dev/null || true
+nohup emulator -avd ocr_eval -port $PORT -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
   -timezone Asia/Seoul -memory 3072 >"$LOG/emulator.log" 2>&1 &
-adb wait-for-device
-until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
+EMU_PID=$!
+# 켜질 때까지 최대 6분. 에뮬레이터가 먼저 죽거나 시간이 넘으면 기록 끝을 보여 주고 멈춘다
+booted=
+for i in $(seq 1 120); do
+  kill -0 $EMU_PID 2>/dev/null || { echo "에뮬레이터가 켜지다 꺼졌어요. 기록:"; tail -15 "$LOG/emulator.log"; exit 1; }
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { booted=1; break; }
+  printf '\r켜지는 중 %s초' $((i * 3)); sleep 3
+done
+echo
+[ -n "$booted" ] || { echo "6분 안에 안 켜졌어요. 기록:"; tail -15 "$LOG/emulator.log"; exit 1; }
 
 echo "3/5 설치"
 adb install -r -t "$APK" >/dev/null
