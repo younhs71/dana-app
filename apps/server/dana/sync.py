@@ -59,7 +59,7 @@ def _today(db: Session, pid: str) -> date:
 
 
 def consent_ok(db: Session, pid: str) -> bool:
-    """같이 보기·민감정보 동의가 살아 있어야(14세 미만은 법정대리인까지) 건강 기록을 받는다."""
+    """같이 보기·민감정보 동의가 살아 있어야(14세 미만·14세 되는 해는 법정대리인까지) 건강 기록을 받는다."""
     c = TABLES["consent"]
     latest: dict[str, bool] = {}
     for kind, granted in db.execute(
@@ -68,7 +68,8 @@ def consent_ok(db: Session, pid: str) -> bool:
         latest[kind] = granted
     need = {"share", "sensitive"}
     person = _person(db, pid)
-    if person is not None and person.birth_year and _today(db, pid).year - person.birth_year < 14:
+    # DEC-019 ①(I-038): 태어난 해만 알므로 14세가 되는 해(생일 전이면 만 13세)도 법정대리인 확인
+    if person is not None and person.birth_year and _today(db, pid).year - person.birth_year <= 14:
         need.add("legal_rep")
     return all(latest.get(k) for k in need)
 
@@ -355,6 +356,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             med_change(db, actor, pid or "", "end", row_id, str(current.bundle_id))
         elif "amount" in changes and changes["amount"] != current.amount:
             med_change(db, actor, pid or "", "dose", row_id, str(current.bundle_id))
+    if table == "med_bundle" and changes.get("status") == "ended" and current.status != "ended":
+        # I-041: 묶음을 그만 먹으면 바뀐 이력에 '그만 먹음'(보여 줄 한 장에 그만 먹은 날 줄)
+        med_change(db, actor, pid or "", "end", None, row_id)
     if table == "dose_schedule" and op != "delete":
         # I-019: 시각을 바꾸면(생활 시간 칸 ↔ 직접 시각, 직접 시각 바꿈) 바뀐 이력에 남긴다
         moved = any(k in changes and changes[k] != getattr(current, k) for k in ("slot", "fixed_time"))

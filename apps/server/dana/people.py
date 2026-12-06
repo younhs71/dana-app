@@ -5,9 +5,8 @@
 
 import hashlib
 import secrets
-import time as clock
 import uuid
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -200,15 +199,25 @@ def create_invite(db: Session, actor: Actor, person_id: str, role: str, permissi
     }
 
 
-# 기기별 코드 실패(인스턴스 하나·0~1 스케일이라 메모리로 충분)
-_fails: dict[str, list[float]] = {}
+# 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)
+def _fail_window(device: Device, now: datetime) -> int:
+    since = device.code_fail_since
+    if since is None or rows._aware(since) <= now - timedelta(minutes=CODE_MINUTES):
+        return 0
+    return int(device.code_fail_count or 0)
 
 
-def _check_tries(device_id: str) -> None:
-    recent = [t for t in _fails.get(device_id, []) if t > clock.monotonic() - CODE_MINUTES * 60]
-    _fails[device_id] = recent
-    if len(recent) >= CODE_TRIES:
+def _check_tries(device: Device, now: datetime) -> None:
+    if _fail_window(device, now) >= CODE_TRIES:
         raise errors.fail(errors.INVITE_LOCKED)
+
+
+def _count_fail(db: Session, device: Device, now: datetime) -> None:
+    n = _fail_window(device, now)
+    if n == 0:
+        device.code_fail_since = now
+    device.code_fail_count = n + 1
+    db.commit()  # 아래에서 오류로 끝나도 셈은 남게
 
 
 def accept_invite(
@@ -217,7 +226,7 @@ def accept_invite(
     inv = TABLES["invite"]
     now = rows.now()
     if code is not None:
-        _check_tries(actor.device_id)
+        _check_tries(device, now)
     with bypass(db):  # 아직 권한이 없는 사람의 초대를 찾는다
         if link_token:
             row = db.execute(sa.select(inv).where(inv.c.link_hash == _h(link_token))).first()
@@ -227,7 +236,7 @@ def accept_invite(
             expired = row is not None and (row.code_expires_at is None or rows._aware(row.code_expires_at) <= now)
     if row is None or row.status != "open":
         if code is not None:
-            _fails.setdefault(actor.device_id, []).append(clock.monotonic())
+            _count_fail(db, device, now)
         raise errors.fail(errors.INVITE_NOT_FOUND)
     if expired:
         raise errors.fail(errors.INVITE_EXPIRED)

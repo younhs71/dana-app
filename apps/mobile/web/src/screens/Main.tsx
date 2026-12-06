@@ -16,6 +16,7 @@ import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
 import { BODY, CheerCard, GuardianFirstCard, QuickFour, SelfFirstCard, TodayCard } from './HomeFirst'
+import { TimingBand } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
 
@@ -977,6 +978,8 @@ export function Home(props: {
   addMed: () => void
   openRoom: () => void
   go: (to: ScenarioGo) => void
+  /** D-067 재는 중인 중요 증상으로 */
+  openTimer?: (recordId: string) => void
 }) {
   const app = useApp()
   const hour = nowDate().getHours()
@@ -1006,6 +1009,7 @@ export function Home(props: {
         </div>
       </div>
       {/* 2차 G6: 진한 첫 카드 하나 → 빠른 칸 한 줄 4칸 → 오늘 카드(다나_2차기준_G6G8G7 1장) */}
+      {props.openTimer && <TimingBand open={props.openTimer} />}
       {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} />}
       <QuickFour
         guardian={guardian}

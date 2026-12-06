@@ -75,6 +75,16 @@ const tap = (ph, id) => {
   doing = `'${id}' 누르기`
   return again(ph, () => tid(ph, id).click())
 }
+/** R6 참고: 첫 실행에서 늦게 그려지는 버튼(K1-start) — 보일 때까지 기다리고 화면 안으로 넘긴 뒤 누르기 */
+const tapSure = (ph, id) => {
+  doing = `'${id}' 누르기(기다림)`
+  return again(ph, async () => {
+    const el = tid(ph, id)
+    await el.waitFor({ state: 'visible', timeout: 30000 })
+    await el.scrollIntoViewIfNeeded().catch(() => undefined)
+    await el.click({ timeout: 20000 })
+  })
+}
 /** 이름표 + 글자(같은 이름표가 여럿인 Choice) */
 const tapIn = (ph, id, text) => {
   doing = `'${id}'(${text}) 누르기`
@@ -250,7 +260,7 @@ try {
       await fill(kid, 'OGC-code', code)
       await tap(kid, 'OGC-next')
     },
-    K1: () => tap(kid, 'K1-start'),
+    K1: () => tapSure(kid, 'K1-start'),
   }
   await walk(kid, KIDS, (s) => s === 'K2' || s === 'K4', '하늘이 폰 잇기')
   step('① 하늘이 폰 연결')
@@ -268,7 +278,7 @@ try {
     await tap(kid, 'K3-ok')
     // 약 때가 먼저 오면 K2가 첫 인사(K1)보다 앞선다 → 답한 뒤 K1이 나올 수 있음
     if ((await waitScreen(kid, (s) => s === 'K4' || s === 'K1')) === 'K1') {
-      await tap(kid, 'K1-start')
+      await tapSure(kid, 'K1-start')
       await waitScreen(kid, (s) => s === 'K4')
     }
     took0 = true

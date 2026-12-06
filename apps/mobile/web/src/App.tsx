@@ -7,7 +7,7 @@ import { offlineInvites, serverInvites } from './data/invites'
 import { memoryPeople, serverPeople } from './data/people'
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { AddMed } from './screens/AddMed'
-import { DayRecords, ImportantTimer, NightClose, PlaceList, SymptomRecord } from './screens/Body'
+import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
@@ -104,6 +104,17 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }], // D-055: 진료(X2)도 아래 탭이 있는 탭 화면
     )
   }
+  // D-067: 중요 증상 시간을 재던 중 앱이 꺼졌다 다시 켜지면 S3로 돌아와 시작 시각부터 이어서 잰다(R12)
+  useEffect(() => {
+    let live = true
+    ongoingTimer(app.store).then((r) => {
+      if (live && r) setStack((s) => [...s, { name: 'timer', record: String(r.id) }])
+    })
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
   const [symptom, setSymptom] = useState(false)
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
@@ -205,7 +216,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           />
         )
       case 'H1':
-        return <Home tab={tab} addMed={() => open({ name: 'add' })} openRoom={() => open({ name: 'room' })} go={go} />
+        return (
+          <Home
+            tab={tab}
+            addMed={() => open({ name: 'add' })}
+            openRoom={() => open({ name: 'room' })}
+            go={go}
+            openTimer={(record) => open({ name: 'timer', record })}
+          />
+        )
       case 'M6':
         return (
           <MyMeds

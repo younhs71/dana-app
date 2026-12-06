@@ -196,6 +196,46 @@ export function SymptomRecord(props: {
   )
 }
 
+/**
+ * D-067: 끝나지 않은 중요 증상 시간 재기(시작 시각은 있고 걸린 시간이 없음, 12시간 안). 앱을 다시 켜도 S3로 돌아오게
+ */
+export async function ongoingTimer(
+  store: { select: (t: string, w?: Record<string, unknown>, o?: string, n?: number) => Promise<Row[]> },
+  now = nowDate(),
+) {
+  const recs = await store.select('symptom_record', {}, 'created_at desc', 30).catch(() => [] as Row[])
+  return (
+    recs.find(
+      (r) =>
+        r.timer_started_at &&
+        (r.duration_min === null || r.duration_min === undefined) &&
+        !r.deleted_at &&
+        now.getTime() - Date.parse(String(r.timer_started_at)) < 12 * 3600_000,
+    ) ?? null
+  )
+}
+
+/** D-067 홈 맨 위 '재는 중' 줄 */
+export function TimingBand(props: { open: (recordId: string) => void }) {
+  const app = useApp()
+  const now = useNow(30_000)
+  const [rec, setRec] = useState<Row | null>(null)
+  useEffect(() => {
+    let live = true
+    ongoingTimer(app.store).then((r) => live && setRec(r))
+    return () => {
+      live = false
+    }
+  }, [app.store, app.tick])
+  if (!rec) return null
+  const min = Math.max(0, Math.floor((now.getTime() - Date.parse(String(rec.timer_started_at))) / 60_000))
+  return (
+    <button className="imp-note" data-testid="H1-timing" onClick={() => props.open(String(rec.id))}>
+      {String(rec.place_name)} · 재는 중 {min}분 ›
+    </button>
+  )
+}
+
 /** S3 중요 증상: 시작 시각을 저장하고 지금과 비교해 보여 줌(앱이 꺼져도 이어짐, R12) */
 export function ImportantTimer(props: { recordId: string; onDone: () => void; openInfo?: () => void }) {
   const app = useApp()
@@ -589,7 +629,9 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
                       : ' · 얼마나 오래인지 모름' /* I-020: 묻지 않은 기록(아이 폰)도 */
                   }{' '}
                   · {r.entered_by === who.person ? '직접 적음' : `${josa(writerName(String(r.entered_by)), '가')} 대신`}
-                  {Number(r.version ?? 1) > 1
+                  {/* D-065: S3 '끝났어요'로 걸린 시간만 적은 것은 고침이 아님(시간 잰 기록은 한 번 더 써짐) */}
+                  {Number(r.version ?? 1) >
+                  (r.timer_started_at && r.duration_min !== null && r.duration_min !== undefined ? 2 : 1)
                     ? r.updated_by && r.updated_by !== r.entered_by
                       ? ` · 고침(${writerName(String(r.updated_by))})` // DEC-018 ①: 처음 적은 사람 + 고친 사람
                       : ' · 고침'

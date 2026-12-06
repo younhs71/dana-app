@@ -174,6 +174,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const isOther = role === 'guardian'
   const age = THIS_YEAR - year
   const under14 = age < 14
+  // DEC-019 ①(I-038): 태어난 해만 받으므로 14세가 되는 해(생일 전이면 만 13세)도 법정대리인 확인(OP4)
+  const needLegal = age <= 14
   const kidPhone = isOther && who === 'child'
   const total = 4
   // 누구를 챙기는지 고르면 태어난 해 시작값도 그 나이대로(아이 10세 · 어르신 75세 · 그 밖 30세)
@@ -215,7 +217,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         app.setMe(me)
         target = me
       }
-      const kinds = ['share', 'sensitive', 'overseas', ...(under14 ? ['legal_rep'] : [])]
+      const kinds = ['share', 'sensitive', 'overseas', ...(needLegal ? ['legal_rep'] : [])]
       await app.people.consent(target, me, kinds, consent).catch((e) => {
         throw new StepError('동의 저장', e)
       })
@@ -624,7 +626,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 onClick={() => {
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
                   setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
-                  go(under14 ? 'OP4' : 'OP5')
+                  go(needLegal ? 'OP4' : 'OP5')
                 }}
               />
             }

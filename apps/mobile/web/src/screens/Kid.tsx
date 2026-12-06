@@ -657,7 +657,10 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
         <div className="empty">
           <MoodPic mood="cheer" small />
           <p className="sub">
-            아직 주고받은 말이 없어요. 아래에서 {nameOf(app.persons, app.person)}에게 응원을 보내 보세요.
+            {/* D-068: 본인 폰이면 본인에게 응원이 아니라 가족에게 말 */}
+            {app.person === app.me
+              ? '아직 주고받은 말이 없어요. 아래에서 가족에게 말을 보내 보세요.'
+              : `아직 주고받은 말이 없어요. 아래에서 ${nameOf(app.persons, app.person)}에게 응원을 보내 보세요.`}
           </p>
         </div>
       )}

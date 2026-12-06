@@ -60,6 +60,7 @@ export function LifeTime(props: { onBack: () => void }) {
               className="field time"
               type="time"
               aria-label={SLOT_LABEL[s]}
+              data-testid={`MR1-time-${s}`}
               value={String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])}
               onChange={(e) => e.target.value && setTime(s, e.target.value)}
             />
@@ -79,6 +80,7 @@ export function LifeTime(props: { onBack: () => void }) {
                     className="field time"
                     type="time"
                     aria-label={`주말 ${SLOT_LABEL[s]}`}
+                    data-testid={`MR1-weekend-${s}`}
                     value={String(row?.weekend_at ?? '')}
                     onChange={(e) => setTime(s, e.target.value, true)}
                   />
@@ -88,7 +90,7 @@ export function LifeTime(props: { onBack: () => void }) {
           </div>
         </>
       ) : (
-        <button className="btn" onClick={() => setWeekendOpen(true)}>
+        <button className="btn" data-testid="MR1-weekend" onClick={() => setWeekendOpen(true)}>
           주말엔 시간이 달라요
         </button>
       )}
@@ -101,6 +103,7 @@ export function LifeTime(props: { onBack: () => void }) {
               className="field"
               type="time"
               aria-label="시작"
+              data-testid="MR1-work-start"
               value={String(work.start_time)}
               onChange={(e) => setWork(e.target.value, String(work.end_time))}
             />
@@ -109,12 +112,13 @@ export function LifeTime(props: { onBack: () => void }) {
               className="field"
               type="time"
               aria-label="끝"
+              data-testid="MR1-work-end"
               value={String(work.end_time)}
               onChange={(e) => setWork(String(work.start_time), e.target.value)}
             />
           </div>
         ) : (
-          <button className="btn small" onClick={() => setWork('09:00', '18:00')}>
+          <button className="btn small" data-testid="MR1-work" onClick={() => setWork('09:00', '18:00')}>
             정하기
           </button>
         )}

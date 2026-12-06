@@ -253,3 +253,17 @@ def test_schedule_split_is_logged_as_time(family):  # noqa: ANN001
     assert res[0]["status"] == "ok", res
     kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
     assert kinds.count("time") == 1
+
+
+def test_bundle_end_is_logged(family):  # noqa: ANN001
+    """I-041: 묶음을 그만 먹으면 바뀐 이력에 '그만 먹음'(end) 한 줄 — 보여 줄 한 장에 그만 먹은 날"""
+    from tests.test_people_sync import add_med_and_schedule
+
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    bundle, _, _ = add_med_and_schedule(mom, kid)
+    row = next(r for r in rows_of(mom.pull_all(), "med_bundle") if r["id"] == bundle)
+    res = mom.push(up("med_bundle", {"id": bundle, "status": "ended"}, row["version"]))
+    assert res[0]["status"] == "ok", res
+    kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
+    assert kinds.count("end") == 1

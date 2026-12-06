@@ -223,6 +223,8 @@ export function Chips<T extends string | number>(props: {
   onChange: (v: T) => void
   /** 0.81 탭 모양(하루·추이·달력 같은 보기 바꾸기) */
   seg?: boolean
+  /** I-037: 한 화면에 칩 줄이 여럿이면 이름표를 나눈다(X6-chip-motion-normal · X6-chip-size-normal) */
+  name?: string
 }) {
   const on = (v: T) => (Array.isArray(props.value) ? props.value.includes(v) : props.value === v)
   const chip = useTestId('chip')
@@ -232,7 +234,7 @@ export function Chips<T extends string | number>(props: {
         <button
           key={String(o.value)}
           className={on(o.value) ? 'chip on' : 'chip'}
-          data-testid={`${chip}-${o.value}`}
+          data-testid={props.name ? `${chip}-${props.name}-${o.value}` : `${chip}-${o.value}`}
           aria-pressed={on(o.value)}
           onClick={() => props.onChange(o.value)}
         >

@@ -73,6 +73,7 @@ export function Display(props: { onBack: () => void }) {
       <div className="row">
         <Face large />
         <Chips
+          name="char"
           options={CHARS.map(([value, label]) => ({ value, label }))}
           value={look.char}
           onChange={(char) => setLook({ char })}
@@ -81,6 +82,7 @@ export function Display(props: { onBack: () => void }) {
 
       <p className="section">야간</p>
       <Chips<Night>
+        name="night"
         options={[
           { value: 'off', label: '끔' },
           { value: 'on', label: '켬' },
@@ -92,6 +94,7 @@ export function Display(props: { onBack: () => void }) {
 
       <p className="section">움직임</p>
       <Chips<Motion | 'auto'>
+        name="motion"
         options={[
           { value: 'auto', label: '나이에 맞게' },
           { value: 'calm', label: '차분하게' },
@@ -105,6 +108,7 @@ export function Display(props: { onBack: () => void }) {
 
       <p className="section">글자</p>
       <Chips
+        name="size"
         options={[
           { value: 'small', label: '작게' },
           { value: 'normal', label: '보통' },
