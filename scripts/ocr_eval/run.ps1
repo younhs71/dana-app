@@ -26,15 +26,29 @@ if (-not ((& adb @adbArgs shell pm path $pkg) -match "package:")) { throw "ocrev
 & adb @adbArgs shell am force-stop $pkg
 As rm -rf $dir
 As mkdir -p "$dir/in" "$dir/out"
+function Push($f) {
+  # cmd의 < 는 바이트 그대로 넘긴다(PowerShell 파이프는 바이너리를 망가뜨림)
+  cmd /c "adb $s exec-in `"run-as $pkg sh -c 'cat > $dir/in/$($f.Name)'`" < `"$($f.FullName)`""
+}
 $i = 0
 foreach ($f in $files) {
   $i++; Write-Progress -Activity "사진 넣기" -Status "$i/$($files.Count)" -PercentComplete (100 * $i / $files.Count)
-  # cmd의 < 는 바이트 그대로 넘긴다(PowerShell 파이프는 바이너리를 망가뜨림)
-  cmd /c "adb $s exec-in `"run-as $pkg sh -c 'cat > $dir/in/$($f.Name)'`" < `"$($f.FullName)`""
-  if ($LASTEXITCODE -ne 0) { throw "사진 넣기 실패: $($f.Name)" }
+  Push $f
 }
-$n = @(As ls "$dir/in").Count
-if ($n -ne $files.Count) { throw "앱 저장소에 들어간 사진이 $n장뿐입니다($($files.Count)장 중)" }
+# 이름·크기를 하나하나 대조해 빠지거나 덜 쓰인 사진만 다시 넣는다(adb가 가끔 한 장을 놓침)
+foreach ($try in 1..4) {
+  Start-Sleep -Seconds 2
+  $have = @{}
+  foreach ($l in (As ls -l "$dir/in")) {
+    $p = ($l -replace "`r", "") -split '\s+'
+    if ($p.Count -ge 8) { $have[$p[-1]] = [long]$p[4] }
+  }
+  $miss = @($files | Where-Object { $have[$_.Name] -ne $_.Length })
+  if ($miss.Count -eq 0 -or $try -eq 4) { break }
+  Write-Host "빠지거나 덜 들어간 사진 $($miss.Count)장 다시 넣기($try/3)"
+  foreach ($f in $miss) { Push $f }
+}
+if ($miss.Count -gt 0) { throw "사진 $($miss.Count)장을 끝내 못 넣었습니다: $($miss.Name -join ', ')" }
 Write-Host "사진 $($files.Count)장 넣음. 읽기 시작"
 & adb @adbArgs shell am start -n "$pkg/.ocreval.OcrEvalActivity" | Out-Null
 
