@@ -4,7 +4,7 @@ import { addDays, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
-import { sheetText, summarize } from '../data/visitSheet'
+import { sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
 import { Badge, Chips, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
@@ -253,16 +253,26 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const changes = useRows('med_change', { person_id: person }, 'on_date', 200).filter(
     (c) => String(c.on_date) >= from && String(c.on_date) <= to,
   )
+  // D-083: '이어서' 넣은 묶음은 넣은 날이 아니라 먹기 시작하는 날(일정 시작)로
+  const schedules = useRows('dose_schedule', { person_id: person })
+  const startOf = (bundleId: unknown) =>
+    schedules
+      .filter((x) => x.bundle_id === bundleId && !x.deleted_at && x.starts_on)
+      .map((x) => String(x.starts_on))
+      .sort()[0]
   const changeLines: { key: string; name: string; on: string; kind: string; n: number }[] = []
   for (const c of changes) {
-    const key = `${String(c.bundle_id)}|${String(c.on_date)}|${String(c.kind)}`
+    const begins = c.kind === 'start' ? startOf(c.bundle_id) : undefined
+    const on = begins && begins > String(c.on_date) ? begins : String(c.on_date)
+    if (on > to) continue
+    const key = `${String(c.bundle_id)}|${on}|${String(c.kind)}`
     const hit = changeLines.find((l) => l.key === key)
     if (hit) hit.n += c.medication_id ? 1 : 0
     else
       changeLines.push({
         key,
         name: String(bundles.find((b) => b.id === c.bundle_id)?.name ?? '약'),
-        on: String(c.on_date),
+        on,
         kind: String(c.kind),
         n: 1,
       })
@@ -310,7 +320,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
         <div key={p.placeId} className="row card">
           <strong className="grow">{p.name}</strong>
           <span>
-            {p.days}일 · {p.times}번 · 가장 셀 때 {p.top}/5
+            {p.days}일 · {p.times}번 · 가장 셀 때 {topText(p)}
           </span>
         </div>
       ))}

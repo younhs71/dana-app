@@ -569,8 +569,15 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
         </div>
       ))}
       {editRec && <RecordEdit rec={editRec} words={words} onClose={() => setEditRec(null)} />}
-      <button className={noneDay.length ? 'chip on' : 'chip'} onClick={noPain}>
-        아픈 곳 없었어요
+      {/* D-084: 오늘 아픈 곳을 적었으면 '없었어요'는 고를 수 없음. 고르면 고른 표시(aria-pressed) */}
+      <button
+        className={noneDay.length && !records.length ? 'chip on' : 'chip'}
+        aria-pressed={noneDay.length > 0 && !records.length}
+        data-testid="S8-no-pain"
+        disabled={records.length > 0}
+        onClick={noPain}
+      >
+        {records.length ? '오늘 적은 아픈 곳이 있어요' : noneDay.length ? '✓ 아픈 곳 없었어요' : '아픈 곳 없었어요'}
       </button>
       <Chips options={places.map((p) => ({ value: p.id, label: String(p.name) }))} value={place} onChange={setPlace} />
       {place && <Chips options={words.map((w) => ({ value: w.value, label: w.label }))} value={null} onChange={pain} />}
