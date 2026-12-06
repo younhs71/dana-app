@@ -183,7 +183,7 @@ export function SymptomRecord(props: {
 }
 
 /** S3 중요 증상: 시작 시각을 저장하고 지금과 비교해 보여 줌(앱이 꺼져도 이어짐, R12) */
-export function ImportantTimer(props: { recordId: string; onDone: () => void }) {
+export function ImportantTimer(props: { recordId: string; onDone: () => void; openInfo?: () => void }) {
   const app = useApp()
   const now = useNow()
   const [rec, setRec] = useState<Row | null>(null)
@@ -223,14 +223,27 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void }) 
         119
       </a>
       {famTel ? (
-        <a className="btn" href={famTel} style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+        <a
+          className="btn"
+          data-testid="S3-call-family"
+          href={famTel}
+          style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}
+        >
           가족에게 전화
         </a>
       ) : (
-        <p className="sub">내 정보에 가족 번호를 적어 두면 여기서 바로 걸 수 있어요</p>
+        <>
+          <p className="sub">내 정보에 급할 때 걸 가족 번호를 적어 두면 여기서 바로 걸 수 있어요</p>
+          {props.openInfo && (
+            <button className="btn text" data-testid="S3-add-phone" onClick={props.openInfo}>
+              내 정보에서 번호 적기 ›
+            </button>
+          )}
+        </>
       )}
       <p className="notice">숨쉬기 힘들거나 의식이 흐리면 바로 119에 전화하세요</p>
-      <button className="btn primary" onClick={end}>
+      {/* D-039 끝은 큰 경고색 면으로 */}
+      <button className="btn warn big" data-testid="S3-done" onClick={end}>
         끝났어요
       </button>
     </Screen>
@@ -473,7 +486,8 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
         onChange={setView}
       />
       {view === 'trend' && <Trend person={who.person} />}
-      {view === 'cal' && (
+      {/* D-046 R2: 달 진하기 달력을 추이 아래에도 */}
+      {(view === 'cal' || view === 'trend') && (
         <Calendar
           person={who.person}
           pick={(d) => {

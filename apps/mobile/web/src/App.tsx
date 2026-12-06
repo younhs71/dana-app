@@ -152,7 +152,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           />
         )
       case 'timer':
-        return <ImportantTimer recordId={route.record} onDone={back} />
+        return <ImportantTimer recordId={route.record} onDone={back} openInfo={() => open({ name: 'info' })} />
       case 'places':
         return <PlaceList onBack={back} />
       case 'night':

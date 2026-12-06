@@ -1352,6 +1352,12 @@ textarea.field {
   border-color: var(--danger);
   color: var(--on-danger);
 }
+/* D-039 S3 '끝났어요' 같은 큰 면 */
+.btn.big {
+  min-height: 72px;
+  font-size: var(--t-title);
+  font-weight: 800;
+}
 .today-line .btn {
   background: var(--bg);
   border-color: var(--bg);
