@@ -304,4 +304,16 @@ def accept_invite(
             actor_device=actor.device_id,
             person_id=target,
         )
-    return {"person_id": target, "role": row.role, "me": actor.person_id}
+    out = {"person_id": target, "role": row.role, "me": actor.person_id}
+    if row.role == "patient_phone":
+        # I-047: 아이 폰이 K1을 그리기 전에 보호자 부르는 말을 바로 알게(받기가 끝나기 전에도 "엄마가")
+        cl = TABLES["care_link"]
+        with bypass(db):
+            for r in db.execute(
+                sa.select(cl).where(cl.c.person_id == target, cl.c.deleted_at.is_(None)).order_by(cl.c.created_at)
+            ).all():
+                name = rows.open_row(db, "care_link", r).get("guardian_name")
+                if name:
+                    out["guardian_name"] = name
+                    break
+    return out

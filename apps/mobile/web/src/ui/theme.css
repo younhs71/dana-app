@@ -1845,14 +1845,14 @@ html {
   border: 1.5px solid var(--line);
   box-sizing: border-box;
 }
-.tc-dot.on {
+.tc-dot.is-on {
   background: var(--ink);
   border-color: var(--ink);
 }
-.tc-dot.next {
+.tc-dot.is-next {
   border: 2px solid var(--accent);
 }
-.tc-dot.pain {
+.tc-dot.is-pain {
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
@@ -2081,12 +2081,22 @@ fieldset.plain {
   box-sizing: border-box;
   align-self: center;
 }
-/* 검수 t1808 3장: 홈 카드 한 줄(왼쪽 제목 · 오른쪽 ›) */
-.list-row.one-line {
+/* 검수 t1808 3장: 홈 카드 한 줄(왼쪽 제목 · 오른쪽 ›). 전역 .one-line(block)과 겹치지 않게 이름을 따로(t2045 ②) */
+.list-row.home-line {
+  display: flex;
+  flex-direction: row;
   align-items: center;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
   gap: 8px;
 }
-.list-row.one-line small {
+.list-row.home-line small {
   color: var(--text-sub);
   white-space: nowrap;
+}
+
+.list-row.home-line strong {
+  font-size: calc(15px * var(--fs));
+  font-weight: 800;
 }

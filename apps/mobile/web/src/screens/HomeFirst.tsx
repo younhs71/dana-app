@@ -235,7 +235,7 @@ export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {
       {lines.map((l) => (
         <div key={l.key} className="tc-row">
           <span className="tc-time">{hhmm(l.t)}</span>
-          <i className={`tc-dot ${l.dot}`} aria-hidden />
+          <i className={`tc-dot is-${l.dot}`} aria-hidden />
           <span className="grow">{l.name}</span>
           <span className="tc-right">{l.right}</span>
         </div>

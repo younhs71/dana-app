@@ -158,13 +158,13 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   // 받은 날로 세면 이미 끝난 약(오래된 봉투)이면 오늘부터 센다. 받은 날(처방일)은 그대로 둔다
   const stale = Boolean(days && addDays(received, days - 1) < todayIso())
   // D-078: 먹는 중인 묶음을 '같은 약 다시 받음'으로 넣으면 앞 묶음 끝난 다음 날부터 이어서(또는 오늘부터 바꾸기)
-  const [refillPrev, setRefillPrev] = useState<{ id: string; ends: string } | null>(null)
-  const [joinMode, setJoinMode] = useState<'continue' | 'replace' | null>(null)
+  const [refillPrev, setRefillPrev] = useState<{ id: string; ends: string | null } | null>(null)
+  const [joinMode, setJoinMode] = useState<'continue' | 'replace' | 'both' | null>(null)
   const [askJoin, setAskJoin] = useState(false)
   const [dupWarn, setDupWarn] = useState<string[] | null>(null)
   const [dupOk, setDupOk] = useState(false)
-  const startOn = refillPrev && joinMode === 'continue' ? addDays(refillPrev.ends, 1) : todayIso()
-  const fromDay = refillPrev && joinMode === 'continue' ? startOn : stale ? todayIso() : received
+  const startOn = refillPrev?.ends && joinMode === 'continue' ? addDays(refillPrev.ends, 1) : todayIso()
+  const fromDay = refillPrev?.ends && joinMode === 'continue' ? startOn : stale ? todayIso() : received
   const endsOn = days ? addDays(fromDay, days - 1) : null
   const usedInBundle = new Set(SLOTS.flatMap((s) => slots[s].meds))
   const singles = together === 'single' ? meds : meds.filter((m) => !usedInBundle.has(m.id))
@@ -204,7 +204,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           .map((x) => String(x.ends_on))
           .sort()
           .pop()
-    setRefillPrev(b.status === 'active' && live.length ? { id: String(b.id), ends: ends ?? today } : null)
+    // 끝날 없이 먹는 묶음이면 이어서는 없음(ends null) — 오늘부터 바꾸기 / 따로 하나 더만
+    setRefillPrev(b.status === 'active' && live.length ? { id: String(b.id), ends: ends ?? null } : null)
     setJoinMode(null)
     setTogether('bundle')
     setHospital(String(b.hospital ?? ''))
@@ -243,7 +244,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           (x) =>
             !x.deleted_at &&
             x.slot === slot &&
-            !(joinMode && x.bundle_id === refillPrev?.id) &&
+            !(joinMode && joinMode !== 'both' && x.bundle_id === refillPrev?.id) &&
             (!x.ends_on || String(x.ends_on) >= (joinMode === 'continue' ? startOn : today)) &&
             bundles.some((b) => b.id === x.bundle_id && b.status === 'active') &&
             oldItems.some(
@@ -278,6 +279,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         is_prn: false,
         prescribed_on: received,
         days_supply: keepTaking ? null : days,
+        // D-083: 화면에 보인 끝날(이어서 · 오래된 봉투는 그날부터) 그대로
+        ends_on: keepTaking || !days ? null : endsOn,
         remaining: left[m.id] ?? null,
         remind_before_end: !keepTaking && afterEnd === 'again',
         ...(m.shape ? { shape: m.shape } : {}),
@@ -1033,20 +1036,24 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             {askJoin && refillPrev && (
               <Sheet title="앞 약이 아직 남아 있어요" onClose={() => setAskJoin(false)}>
                 <p className="sub" data-testid="MA8-join-why">
-                  같은 약을 {monthDay(refillPrev.ends)}까지 먹고 있어요. 겹치면 하루에 두 번 물어요.
+                  {refillPrev.ends
+                    ? `같은 약을 ${monthDay(refillPrev.ends)}까지 먹고 있어요. 겹치면 하루에 두 번 물어요.`
+                    : '같은 약을 끝나는 날 없이 먹고 있어요. 둘 다 두면 하루에 두 번 물어요.'}
                 </p>
+                {refillPrev.ends && (
+                  <button
+                    className="btn primary"
+                    data-testid="MA8-join-continue"
+                    onClick={() => {
+                      setJoinMode('continue')
+                      setAskJoin(false)
+                    }}
+                  >
+                    {monthDay(addDays(refillPrev.ends, 1))}부터 이어서
+                  </button>
+                )}
                 <button
-                  className="btn primary"
-                  data-testid="MA8-join-continue"
-                  onClick={() => {
-                    setJoinMode('continue')
-                    setAskJoin(false)
-                  }}
-                >
-                  {monthDay(addDays(refillPrev.ends, 1))}부터 이어서
-                </button>
-                <button
-                  className="btn"
+                  className={refillPrev.ends ? 'btn' : 'btn primary'}
                   data-testid="MA8-join-replace"
                   onClick={() => {
                     setJoinMode('replace')
@@ -1055,6 +1062,18 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 >
                   오늘부터 바꾸기 · 앞 약은 끝내요
                 </button>
+                {!refillPrev.ends && (
+                  <button
+                    className="btn"
+                    data-testid="MA8-join-both"
+                    onClick={() => {
+                      setJoinMode('both')
+                      setAskJoin(false)
+                    }}
+                  >
+                    따로 하나 더 넣기
+                  </button>
+                )}
               </Sheet>
             )}
             {dupWarn && (

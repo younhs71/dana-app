@@ -114,6 +114,13 @@ export function InviteAccept(props: {
         .finally(() => app.bump())
       await Promise.race([got, new Promise((r) => setTimeout(r, 8000))])
       const me = (out as { me?: string }).me ?? out.person_id
+      // I-047: 아이 폰은 받기가 끝나기 전에도 K1에서 보호자 부르는 말을 쓰게(폰에만)
+      if (out.guardian_name)
+        try {
+          localStorage.setItem('dana.guardianName', out.guardian_name)
+        } catch {
+          /* 저장이 안 되면 받기가 끝난 뒤 바뀜 */
+        }
       app.setMe(me)
       app.setPerson(out.person_id)
       app.bump()

@@ -610,7 +610,7 @@ function useGuardianName(me: string | null): string {
   const named = links.find((l) => l.guardian_name)
   if (named) return String(named.guardian_name)
   const creator = String(app.persons.find((p) => p.id === me)?.created_by ?? '')
-  return nameOf(app.persons, creator) || '가족'
+  return nameOf(app.persons, creator) || seenValue('dana.guardianName') || '가족'
 }
 
 /** C8 가족 방(보호자 쪽): 아이가 보낸 말·응원 주고받기(F4 응원 보내기) */

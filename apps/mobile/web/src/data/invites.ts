@@ -16,7 +16,7 @@ export interface Invites {
     code?: string
     link_token?: string
     me?: { display_name: string }
-  }): Promise<{ person_id: string; role: string }>
+  }): Promise<{ person_id: string; role: string; guardian_name?: string }>
 }
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
@@ -42,7 +42,7 @@ export function serverInvites(call: Call): Invites {
       return r.data
     },
     async accept(input) {
-      const r = await call<{ person_id: string; role: string; code?: string }>({
+      const r = await call<{ person_id: string; role: string; code?: string; guardian_name?: string }>({
         method: 'POST',
         path: '/v1/invites/accept',
         body: input,

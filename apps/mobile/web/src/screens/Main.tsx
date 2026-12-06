@@ -1101,7 +1101,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
       })}
       {/* 검수 t1808 3장: 왼쪽 제목 · 오른쪽 짧은 요약 · › 한 줄 */}
       {recent.length > 0 && (
-        <button className="list-row card one-line" data-testid="H1-recent" onClick={() => props.go('records')}>
+        <button className="list-row card home-line" data-testid="H1-recent" onClick={() => props.go('records')}>
           <strong className="grow">최근 아픈 곳</strong>
           <small>
             {String(recent[0].place_name ?? '')} · {sev(recent[0])}
@@ -1112,7 +1112,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
         </button>
       )}
       {week && week.total > 0 && (
-        <button className="list-row card one-line" data-testid="H1-week" onClick={() => props.go('records')}>
+        <button className="list-row card home-line" data-testid="H1-week" onClick={() => props.go('records')}>
           <strong className="grow">이번 주 복용</strong>
           <small>
             {week.total}번 중 {week.taken}번
@@ -1259,7 +1259,13 @@ function MyMedsOne(props: {
                 <div key={s.id} className="row dose-row med-row">
                   <span className="when big">{hhmm(timeOf(s))}</span>
                   <span className="grow">
-                    {s.from && <b className="pill">{fromLabel(s.from, today)}</b>}
+                    {/* D-083: '내일부터 · 아침 · 식후'처럼 띄어 쓰기 */}
+                    {s.from && (
+                      <>
+                        <b className="pill">{fromLabel(s.from, today)}</b>
+                        {' · '}
+                      </>
+                    )}
                     {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'}
                     {s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : ''}
                     <small>
