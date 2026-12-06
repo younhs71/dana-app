@@ -311,7 +311,10 @@ function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: 
 
 /** C9 조금 있다가: 10·20·30분·1시간·식사 뒤(30분)·직접 */
 export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: () => void }) {
-  const [custom, setCustom] = useState(45)
+  const [custom, setCustom] = useState('45')
+  // D-091: 빈칸 · 0 · 600 넘음은 막음(1분 이상)
+  const mins = Number(custom)
+  const okMin = custom.trim() !== '' && Number.isFinite(mins) && mins >= 1 && mins <= 600
   return (
     <Sheet title="언제 다시 알려 드릴까요?" onClose={props.onClose}>
       {[
@@ -329,16 +332,26 @@ export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: 
         <input
           className="field grow"
           type="number"
-          min={5}
+          min={1}
           max={600}
           aria-label="직접(분)"
           value={custom}
-          onChange={(e) => setCustom(Number(e.target.value))}
+          onChange={(e) => setCustom(e.target.value)}
         />
-        <button className="btn small" onClick={() => props.onPick(Math.max(5, custom))}>
+        <button
+          className="btn small"
+          data-testid="C9-custom"
+          disabled={!okMin}
+          onClick={() => props.onPick(Math.round(mins))}
+        >
           분 뒤
         </button>
       </div>
+      {!okMin && (
+        <p className="notice" role="status" data-testid="C9-custom-hint">
+          1분 이상 600분 이하로 적어 주세요
+        </p>
+      )}
       <p className="sub">미룬 시각에 다시 알려 드려요</p>
     </Sheet>
   )

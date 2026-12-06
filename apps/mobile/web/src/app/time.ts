@@ -84,7 +84,24 @@ export function fromLabel(day: string, today: string): string {
   return day === addDays(today, 1) ? '내일부터' : `${monthDay(day)}부터`
 }
 
-/** 아픈 곳 세기 말: '3/5', 중요 증상으로 세기 없이 적은 것은 '세기 모름'(검수 t1808 ①) */
+/** D-085: 3단계 척도 말(아이 c_ · 어르신 e_) */
+export const WORD3: Record<string, string> = {
+  c_little: '조금',
+  c_much: '많이',
+  c_very: '아주 많이',
+  e_little: '조금',
+  e_quite: '꽤',
+  e_much: '많이',
+}
+
+/** D-086: 고른 말이 3단계 척도(아이 · 어르신)인지 */
+export const isWord3 = (w: unknown): boolean => typeof w === 'string' && w in WORD3
+
+/**
+ * 아픈 곳 세기 말: 성인 '3/5', 아이 · 어르신 3단계는 말('많이', D-090), 세기 없이 적은 것은 '세기 모름'(검수 t1808 ①)
+ */
 export function sev(r: Record<string, unknown>): string {
-  return r.severity === null || r.severity === undefined ? '세기 모름' : `${String(r.severity)}/5`
+  if (r.severity === null || r.severity === undefined) return '세기 모름'
+  if (isWord3(r.severity_word)) return WORD3[String(r.severity_word)]
+  return `${String(r.severity)}/5`
 }

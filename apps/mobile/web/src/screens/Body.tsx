@@ -3,7 +3,7 @@ import { MoodPic } from '../ui/yeonami'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
 import { shown } from '../data/rows'
-import { addDays, hhmm, monthDay } from '../app/time'
+import { addDays, hhmm, monthDay, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
@@ -138,6 +138,11 @@ export function SymptomRecord(props: {
     <TestScope id="S1">
       <Sheet title="어디가 아파요?" className="sym-sheet" screenId="S1" onClose={() => tryLeave(props.onBack)}>
         {/* 곳 칩 한 줄 4칸. 고른 것 진한 면 */}
+        {places.length === 0 && (
+          <p className="notice" role="status" data-testid="S1-no-place">
+            보이는 아픈 곳이 없어요 · 아래 '아픈 곳 목록 고치기'에서 보이기를 켜 주세요
+          </p>
+        )}
         <div className="tiles" role="group" aria-label="어디">
           {places.map((x) => (
             <button
@@ -351,6 +356,12 @@ export function PlaceList(props: { onBack: () => void }) {
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order')
   const [name, setName] = useState('')
   const [edit, setEdit] = useState<Row | null>(null)
+  // D-088: 같은 이름(대소문자 · 앞뒤 칸 · 가운데 칸 무시)이 있으면 더하지 않음
+  const key = (v: unknown) =>
+    String(v ?? '')
+      .replace(/\s+/g, '')
+      .toLowerCase()
+  const dup = name.trim() ? places.find((p) => key(p.name) === key(name)) : undefined
   const write = async (row: Partial<Row>) => {
     await app.store.write('symptom_place', row)
     app.bump()
@@ -399,7 +410,8 @@ export function PlaceList(props: { onBack: () => void }) {
           />
           <button
             className="btn small answer"
-            disabled={!name.trim()}
+            data-testid="S0-add"
+            disabled={!name.trim() || Boolean(dup)}
             onClick={async () => {
               await write({
                 id: newId(),
@@ -415,6 +427,11 @@ export function PlaceList(props: { onBack: () => void }) {
             + 더하기
           </button>
         </div>
+        {dup && (
+          <p className="notice" role="status" data-testid="S0-dup">
+            이미 {josa(dup.name, '가')} 있어요{dup.visible ? '' : ' · 숨겨 둔 곳이라 보이기를 켜면 돼요'}
+          </p>
+        )}
         <p className="sub">'카드'에 병원에서 알려 준 안내를 적어 두면, 그 곳을 기록할 때 아플 때 카드가 보여요</p>
         {edit && <SickCardEdit place={edit} onClose={() => setEdit(null)} />}
       </fieldset>
@@ -670,10 +687,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
             <div key={r.id} className="card">
               <div className="row">
                 <strong className="grow">{String(r.place_name)}</strong>
-                <span>
-                  {words.find((w) => w.value === r.severity_word)?.label ??
-                    (r.severity === null || r.severity === undefined ? '세기 모름' : `${String(r.severity)}/5`)}
-                </span>
+                <span>{words.find((w) => w.value === r.severity_word)?.label ?? sev(r)}</span>
               </div>
               <div className="row">
                 <p className="sub grow">
