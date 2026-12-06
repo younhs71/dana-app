@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "uiautomator dump /sdcard/u.xml >/dev/null; grep -o 'text=\"[^\"]*\"' /sdcard/u.xml | head -20; grep -o 'package=\"[^\"]*\"' /sdcard/u.xml | sort -u"}]
+[{"dev": "adb5570", "cmd": "uiautomator dump /sdcard/u.xml >/dev/null; tr '>' '\\n' < /sdcard/u.xml | grep -o 'text=.\\{1,40\\}' | head -15; grep -o 'package=.com[a-z.]*' /sdcard/u.xml | sort -u"}]
