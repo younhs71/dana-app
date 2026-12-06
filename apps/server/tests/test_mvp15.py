@@ -267,3 +267,18 @@ def test_bundle_end_is_logged(family):  # noqa: ANN001
     assert res[0]["status"] == "ok", res
     kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
     assert kinds.count("end") == 1
+
+
+def test_child_phone_gets_guardian_name_on_link(family):  # noqa: ANN001
+    """R6 확인(K1 '가족이'): 관계의 부르는 말이 비어 있어도 아이 폰을 이을 때 채워 아이 폰이 바로 '엄마가'"""
+    from dana.access import bypass
+    from dana.schema import TABLES
+    from tests.test_people_sync import _child_phone
+
+    cl = TABLES["care_link"]
+    with _db() as s, bypass(s):
+        s.execute(sa.update(cl).where(cl.c.person_id == family["kid"]).values(guardian_name=None))
+        s.commit()
+    child = _child_phone(family)
+    links = [r for r in rows_of(child.pull_all(), "care_link") if r["person_id"] == family["kid"]]
+    assert links and all(r.get("guardian_name") for r in links)

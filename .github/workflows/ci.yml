@@ -228,6 +228,7 @@ jobs:
         env:
           VITE_API_BASE: ${{ env.SERVER_URL }}
           VITE_WEB_VERSION: ${{ github.run_number }}
+          VITE_COMMIT: ${{ github.sha }} # I-042 폰과 앱에 화면 묶음 커밋7
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
         run: |
           # 데스크탑 러너는 sudo 암호가 없어 --with-deps(시스템 라이브러리 설치)를 빼고 브라우저만 받는다(구앱과 같음)
@@ -294,6 +295,7 @@ jobs:
         working-directory: apps/mobile/web
         env:
           VITE_API_BASE: ${{ env.SERVER_URL }}
+          VITE_COMMIT: ${{ github.sha }} # I-042 APK 안 화면 묶음의 커밋7
         run: |
           npm ci
           npx vite build

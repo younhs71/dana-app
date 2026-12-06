@@ -3,7 +3,7 @@ import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, fromLabel, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
-import { runScenarios } from '../data/scenarioRun'
+import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
 import { markRead, unreadIn } from '../data/reads'
 import { supply } from '../data/supply'
@@ -335,6 +335,19 @@ export function ChatRoom(props: {
       runScenarios(app.store, app.person, {}, ['SC15', 'SC14']).then((n) => n && app.bump())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.person, manages])
+  // 시험 빌드만: 시나리오 확인 훅(R6 확인 요청 — SC01·SC02 띄우기)
+  useEffect(() => {
+    if (import.meta.env.VITE_TEST_CLOCK !== '1' || !app.person) return
+    const w = window as unknown as Record<string, unknown>
+    const person = app.person
+    w.__danaScenarioWhy = () => scenarioWhy(app.store, person)
+    w.__danaScenarioSend = async (code: string) => {
+      const ok = await scenarioSend(app.store, person, code)
+      app.bump()
+      return ok
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.store, app.person])
   async function answer(m: (typeof msgs)[number], button: string) {
     await app.store.write('chat_message', { id: m.id, state: 'answered' })
     if (m.scenario_code)

@@ -237,6 +237,9 @@ function PushTestRow() {
   )
 }
 
+/** I-042 이 화면 묶음을 만든 커밋(7자리). CI가 VITE_COMMIT으로 넣는다 */
+const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
+
 const KIND: Record<string, string> = {
   share: '가족과 같이 보기',
   sensitive: '① 건강 정보(민감 정보) 수집·이용',
@@ -530,7 +533,8 @@ export function MyInfo(props: { onBack: () => void }) {
           <p className="section">폰과 앱</p>
           <div className="card">
             <span className="sub">
-              앱 {info.native} · 화면 {info.web} · 브리지 {info.bridge}
+              앱 {info.native} · 화면 {info.web}
+              {COMMIT ? (info.web ? ` · web ${COMMIT}` : ` · APK 안 ${COMMIT}`) : ''} · 브리지 {info.bridge}
             </span>
           </div>
         </>
