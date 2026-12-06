@@ -49,22 +49,25 @@ export function Display(props: { onBack: () => void }) {
   )
 
   return (
-    <Screen title="화면" onBack={props.onBack}>
+    <Screen id="X6" title="화면" onBack={props.onBack}>
       <p className="section">색</p>
       <div className="swatches" role="radiogroup" aria-label="색">
+        {/* I-036: 색 6종 — 동그라미 아래에 이름도 보이게(고른 색만 글자로 보여 한 가지로 보였음) */}
         {PALS.map(([v, label, color]) => (
           <button
             key={v}
             role="radio"
             aria-checked={look.pal === v}
             aria-label={label}
-            className={look.pal === v ? 'swatch on' : 'swatch'}
-            style={{ background: color }}
+            data-testid={`X6-pal-${v}`}
+            className="swatch-item"
             onClick={() => setLook({ pal: v })}
-          />
+          >
+            <span className={look.pal === v ? 'swatch on' : 'swatch'} style={{ background: color }} aria-hidden />
+            <small aria-hidden>{label}</small>
+          </button>
         ))}
       </div>
-      <p className="sub">{PALS.find((p) => p[0] === look.pal)?.[1]}</p>
 
       <p className="section">캐릭터</p>
       <div className="row">

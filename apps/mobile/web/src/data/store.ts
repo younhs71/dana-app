@@ -38,7 +38,12 @@ export const nativeStore: Store = {
       status: d.status ?? null,
       movedAt: d.movedAt ?? null,
     }))
-    return fromStart(all, (id) => nativeStore.select('dose_schedule', { id }, undefined, 1))
+    // D-062: 그만 먹은(보관한) 묶음의 답 없는 회차는 빼기(폰 계산이 묶음 상태를 보지 않는 경우 대비)
+    const ended = new Set<string>()
+    for (const b of new Set(all.filter((d) => d.status === null).map((d) => d.bundleId)))
+      if ((await nativeStore.select('med_bundle', { id: b }, undefined, 1))[0]?.status === 'ended') ended.add(b)
+    const live = all.filter((d) => d.status !== null || !ended.has(d.bundleId))
+    return fromStart(live, (id) => nativeStore.select('dose_schedule', { id }, undefined, 1))
   },
   async answer(occurrenceId, answer, opts) {
     await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })

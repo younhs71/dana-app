@@ -115,11 +115,12 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
             {gapOf(ask) ? ` 약 정보에 적힌 간격은 ${gapOf(ask) / 60}시간이에요.` : ''}
           </p>
           <p className="sub">먹기 전이라면 약사나 의사에게 한 번 물어보세요.</p>
-          <button className="btn primary" onClick={() => take(ask)}>
-            그래도 먹었다고 적기
-          </button>
-          <button className="btn" onClick={() => setAsk(null)}>
+          {/* D-061: 간격 안이면 '안 적을게요'가 먼저(주 버튼), 그래도 적기는 보통 버튼 */}
+          <button className="btn primary" onClick={() => setAsk(null)}>
             안 적을게요
+          </button>
+          <button className="btn" onClick={() => take(ask)}>
+            그래도 먹었다고 적기
           </button>
         </Sheet>
       )}
@@ -275,36 +276,38 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
         <>
           <p className="section">먹는 때 · 시각을 바꾸면 이번만/이후 모두를 골라요</p>
           {/* D-058: 나뉜 일정의 앞 일정(오늘까지)은 고칠 칸으로 두지 않음 */}
-          {currentSchedules(schedules, todayIso()).map((s) => (
-            <div key={s.id} className="card">
-              <div className="row">
-                <strong className="grow">
-                  {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}
-                  {s.from && <small className="sub"> · {fromLabel(s.from, todayIso())}</small>}
-                </strong>
-                <input
-                  className="field time"
-                  type="time"
-                  aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
-                  value={timeOf(s)}
-                  onChange={(e) => e.target.value && setMoving({ s, at: e.target.value })}
+          {currentSchedules(schedules, todayIso())
+            .sort((a, b) => timeOf(a).localeCompare(timeOf(b))) // I-034: 먹는 때 칸을 시각순으로
+            .map((s) => (
+              <div key={s.id} className="card">
+                <div className="row">
+                  <strong className="grow">
+                    {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}
+                    {s.from && <small className="sub"> · {fromLabel(s.from, todayIso())}</small>}
+                  </strong>
+                  <input
+                    className="field time"
+                    type="time"
+                    aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
+                    value={timeOf(s)}
+                    onChange={(e) => e.target.value && setMoving({ s, at: e.target.value })}
+                  />
+                </div>
+                <Chips
+                  options={[
+                    { value: 'sound', label: '소리 알람' },
+                    { value: 'quiet', label: '조용한 알림' },
+                  ]}
+                  value={String(s.alert_mode ?? 'sound')}
+                  onChange={(v) =>
+                    write(
+                      { id: s.id, alert_mode: v },
+                      v === 'quiet' ? '조용한 알림으로 바꿨어요' : '소리 알람으로 바꿨어요',
+                    )
+                  }
                 />
               </div>
-              <Chips
-                options={[
-                  { value: 'sound', label: '소리 알람' },
-                  { value: 'quiet', label: '조용한 알림' },
-                ]}
-                value={String(s.alert_mode ?? 'sound')}
-                onChange={(v) =>
-                  write(
-                    { id: s.id, alert_mode: v },
-                    v === 'quiet' ? '조용한 알림으로 바꿨어요' : '소리 알람으로 바꿨어요',
-                  )
-                }
-              />
-            </div>
-          ))}
+            ))}
           <p className="sub">생활 시간을 따르던 때도 여기서 바꾸면 이 약만 그 시각으로 울려요</p>
         </>
       )}

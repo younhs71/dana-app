@@ -450,7 +450,8 @@ export function ChatRoom(props: {
   const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
   const painToday = usePainToday(app.person)
-  const roomSupply = supply(meds, useRows('visit', where), todayIso()).line
+  const roomBundles = useRows('med_bundle', where)
+  const roomSupply = supply(meds, useRows('visit', where), todayIso(), undefined, roomBundles).line
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
   useEffect(() => {
     markRead(app.store, room, app.me).catch(() => undefined)
@@ -918,6 +919,8 @@ function Everyone(props: { kind: 'home' | 'meds' }) {
           await app.store.select('medication', { person_id: id }),
           await app.store.select('visit', { person_id: id }),
           today,
+          undefined,
+          await app.store.select('med_bundle', { person_id: id }),
         ).line
         out.push({
           id,
@@ -1113,6 +1116,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
   const today = todayIso()
   const recent = useRows('symptom_record', where, 'started_at desc', 30).filter((r) => !r.deleted_at)
   const places = useRows('symptom_place', where).filter((p) => p.important)
+  const homeBundles = useRows('med_bundle', where)
   const meds = useRows('medication', where).filter((m) => m.ends_on && String(m.ends_on) >= today)
   const visits = useRows('visit', where, 'starts_at').filter(
     (v) => !v.deleted_at && new Date(String(v.starts_at)).getTime() >= nowMs() - 3 * 3600_000,
@@ -1137,7 +1141,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
     }
   }, [app.store, app.person, app.tick, today])
   const weekStart = addDays(today, -6)
-  const { soon, left, visit: next, dday } = supply(meds, visits, today)
+  const { soon, left, visit: next, dday } = supply(meds, visits, today, undefined, homeBundles)
   return (
     <>
       {places.map((p) => {
@@ -1266,7 +1270,7 @@ function MyMedsOne(props: {
   const timeOf = (s: (typeof schedules)[number]) =>
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const visits = useRows('visit', where)
-  const supplyLine = supply(meds, visits, todayIso()).line
+  const supplyLine = supply(meds, visits, todayIso(), undefined, bundles).line
   // D-045 M9: 정한 날까지만 먹는 묶음은 그날이 지나면 '끝난 약'에
   const today = todayIso()
   const overByDate = (b: (typeof bundles)[number]) => {

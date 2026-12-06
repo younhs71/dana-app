@@ -127,3 +127,19 @@ describe('I-032 오늘 정리 적힌 줄', () => {
     expect((await screen.findByTestId(`S8-done-${d.id}`)).textContent).toContain('먹었어요 · 하늘 직접')
   })
 })
+
+describe('R5(시험 지시문 v0.8)', () => {
+  it('D-062: 그만 먹은 묶음의 약은 남은 양에서 빠짐', async () => {
+    const { supply } = await import('../data/supply')
+    const today = todayIso()
+    const meds = [{ id: 'm', bundle_id: 'b', ends_on: addDays(today, 6) }]
+    expect(supply(meds, [], today).left).toBe(7)
+    expect(supply(meds, [], today, undefined, [{ id: 'b', status: 'ended' }]).left).toBeNull()
+  })
+  it('I-036: 색 6종 이름이 보임', async () => {
+    const { Display } = await import('../screens/Display')
+    renderWith(<Display onBack={vi.fn()} />)
+    for (const v of ['apricot', 'record', 'forest', 'ocean', 'lavender', 'rose'])
+      expect(await screen.findByTestId(`X6-pal-${v}`)).toBeTruthy()
+  })
+})

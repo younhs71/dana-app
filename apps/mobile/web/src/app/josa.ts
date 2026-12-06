@@ -7,8 +7,9 @@ export function hasFinal(word: string): boolean {
   const c = w[w.length - 1]
   if (c >= '가' && c <= '힣') return (c.charCodeAt(0) - 0xac00) % 28 !== 0
   if (/[0-9]/.test(c)) return '0136789'.includes(c)
-  // 영어 이름: 자음으로 끝나면 받침 있음(Janeul → 이)
-  return /[a-z]/i.test(c) && !'aeiouy'.includes(c.toLowerCase())
+  // 영어 이름(D-063): 한국어로 읽을 때 받침이 남는 l · m · n(ng)만 받침 있음(Janeul → 은, Tom → 이).
+  // d · t · k · s 같은 끝소리는 '드 · 트 · 크 · 스'로 읽혀 받침 없음(Dad → 가, Kate → 가)
+  return /[lmn]$/i.test(w) || /ng$/i.test(w)
 }
 
 /** josa('하늘', '가') → '하늘이' · josa('엄마', '가') → '엄마가' */
