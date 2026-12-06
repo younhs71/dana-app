@@ -81,11 +81,16 @@ function median(xs: number[]): number {
 /** 표 한 칸이 세로로 붙어 한 조각으로 읽힌 것('일 3 5 7', 키가 보통 줄의 몇 배)을 줄마다 나눈다 */
 function splitTall(lines: OcrLine[]): OcrLine[] {
   const mh = median(lines.map((l) => l.h!))
+  // 사진 전체가 옆으로 찍혔으면(글줄 대부분이 옆 각도) 글줄 상자가 모두 세로로 길다 → 한글이 한 자라도 있는 줄은
+  // 나누지 않는다('코드 (약) 약이름 정 [50mg]'을 나누면 약 이름이 사라짐)
+  const side = (a: number) => Math.abs((((a % 180) + 180) % 180) - 90) < 45
+  const as = lines.filter((l) => l.a !== undefined && l.text.length >= 3).map((l) => l.a!)
+  const sideways = as.length >= 3 && as.filter(side).length > as.length / 2
   const out: OcrLine[] = []
   for (const l of lines) {
     const nums = l.text.match(/\d+(?:\.\d+)?/g) ?? []
     // 옆으로 찍혀 상자가 긴 약 이름 줄('약이름정10/5밀리그램')은 나누지 않는다
-    if (mh > 0 && l.h! > mh * 2.5 && nums.length >= 2 && !/[가-힣]{3,}/.test(l.text)) {
+    if (mh > 0 && l.h! > mh * 2.5 && nums.length >= 2 && !(sideways ? /[가-힣]/ : /[가-힣]{3,}/).test(l.text)) {
       // 숫자들을 조각 높이 안에 고르게 둔다(머리말 글자는 버림)
       const step = l.h! / nums.length
       nums.forEach((n, i) => out.push({ text: n, x: l.x, y: l.y! + step * i + step / 2 - mh / 2, h: mh }))
@@ -159,11 +164,11 @@ function buildRows(lines: OcrLine[]): Row[] {
     return lines.map((l) => ({ text: l.text, pieces: [l] }))
   }
   const base = splitTall(lines)
-  let best: OcrLine[][] = groupRows(base)
-  let bestScore = layoutScore(best)
   // 글자 인식이 준 줄 각도가 있으면 그 각도(와 반대 방향)도 후보 앞에
   const as = lines.filter((l) => l.a !== undefined && l.text.length >= 3).map((l) => l.a!)
   const given = as.length >= 3 ? Math.round(median(as)) : 0
+  let best: OcrLine[][] = groupRows(base)
+  let bestScore = layoutScore(best)
   const cands = given && Math.abs(given) > 1 ? [given, -given, ...ANGLES.slice(1)] : ANGLES.slice(1)
   for (const a of cands) {
     const rows = groupRows(rotate(base, a))
@@ -323,7 +328,7 @@ interface Header {
 const HEAD: [Col, RegExp][] = [
   ['amount', /(1\s*회\s*(?:투약|투여)?\s*량|투약량|투여량)/],
   ['times', /(1\s*일\s*(?:투여)?\s*횟수|횟수)/],
-  ['days', /((?:총\s*)?투약\s*일수|일수)/],
+  ['days', /((?:총\s*)?투약\s*일\s*수|일수)/],
 ]
 
 /** 표 머리말 줄: 칸 이름이 둘 이상. 칸마다 따로 읽혔으면 그 자리를 기억한다 */
