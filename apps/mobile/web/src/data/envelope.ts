@@ -366,6 +366,11 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   const noCols = !header || header.cols.length < 2
   if (noCols && bare.length) {
     // 1회 양을 이미 알면(물약 'N mL', '1회 N') 남은 숫자는 횟수·일수부터
+    // 글자 인식이 붙여 읽은 '1 3' → '13'(숫자 둘뿐이고 첫째가 양 1~2·횟수 1~6로 나뉠 때만)
+    if (amount === null && bare.length === 2 && /^[12][1-6]$/.test(String(bare[0])) && okDays(bare[1])) {
+      const v = String(bare[0])
+      bare.splice(0, 1, Number(v[0]), Number(v[1]))
+    }
     // 1회 양을 이미 알거나, 숫자 둘 중 둘째가 횟수일 수 없는 수(>6)면 '횟수·일수'(양 칸을 못 읽은 표)
     const shift = bare.length <= 2 && (amount !== null || (bare.length === 2 && bare[1] > 6 && okTimes(bare[0])))
     const [a, t, d] = shift ? [undefined, ...bare] : bare
@@ -389,6 +394,9 @@ function sameDrug(a: string, b: string): boolean {
   const x = core(a)
   const y = core(b)
   if (x === y) return true
+  // 영수증 표는 이름을 잘라 찍는다('…서방정' → '…서'): 짧은 쪽이 긴 쪽의 앞부분(4자 이상)이면 같은 약
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x]
+  if (s.length >= 4 && l.startsWith(s.replace(/[.…]+$/, ''))) return true
   if (Math.abs(x.length - y.length) > 1 || x.length < 4) return false
   let diff = 0
   for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) diff++

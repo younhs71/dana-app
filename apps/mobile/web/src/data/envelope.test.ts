@@ -181,6 +181,11 @@ describe('약봉투 읽기', () => {
     expect(e.meds).toEqual([{ name: '약A정', amount: 1, unit: '정', times: 3, days: 5 }])
   })
 
+  it("붙어 읽힌 '1 3' → '13'은 양·횟수로 나눈다", () => {
+    const e = parseEnvelope(L('약A정 13 3'), TODAY)
+    expect(e.meds[0]).toMatchObject({ amount: 1, times: 3, days: 3 })
+  })
+
   it('하루 횟수 → 처음 고를 때', () => {
     expect(slotsFor(2)).toEqual(['morning', 'dinner'])
     expect(slotsFor(null)).toEqual([])
