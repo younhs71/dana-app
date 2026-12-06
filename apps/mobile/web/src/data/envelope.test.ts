@@ -161,6 +161,26 @@ describe('약봉투 읽기', () => {
     expect(e.meds[0].name).toBe('약A캡슐 10mg')
   })
 
+  it('다시 읽은 것은 원본에 없는 자리만 채운다', () => {
+    const P = (text: string, x: number, y: number, p: number) => ({ text, x, y, h: 20, w: text.length * 12, p })
+    const e = parseEnvelope(
+      [
+        P('약품명', 10, 100, 1),
+        P('1회량', 300, 100, 1),
+        P('1일 횟수', 400, 100, 1),
+        P('일수', 500, 100, 1),
+        P('약A정', 10, 140, 1),
+        P('1', 300, 141, 1),
+        P('5', 500, 141, 1),
+        // 다시 읽기: 원본이 놓친 하루 횟수 칸, 원본과 겹치는 이름은 버림
+        P('3', 405, 142, 2),
+        P('약A정', 11, 139, 2),
+      ],
+      TODAY,
+    )
+    expect(e.meds).toEqual([{ name: '약A정', amount: 1, unit: '정', times: 3, days: 5 }])
+  })
+
   it('하루 횟수 → 처음 고를 때', () => {
     expect(slotsFor(2)).toEqual(['morning', 'dinner'])
     expect(slotsFor(null)).toEqual([])

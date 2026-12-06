@@ -63,8 +63,14 @@ echo "4/5 읽기·해석 (합성 200장, 실물)"
 bash "$ROOT/scripts/ocr_eval/run.sh" "$EV/run-$VER-합성" "$WORK/OCR/DANA_OCR_Test_Package_v1/images"
 bash "$ROOT/scripts/ocr_eval/run.sh" "$EV/run-$VER-실물" "$WORK/OCR/약봉투" "$WORK/OCR/처방전"
 
-echo "5/5 채점"
+echo "5/5 채점 (읽기 조합별: 1 원본 · 2 잘라 키우기 · 3 대비)"
 for s in 합성 실물; do
   NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/score.mts" "$EV/ref-$s" "$EV/run-$VER-$s/app" "$EV/run-$VER-$s/score"
+  for ps in 1 1,2 1,3 1,2,3; do
+    R="$EV/run-$VER-$s/p${ps//,/}"
+    NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/parse.mts" "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --passes $ps >/dev/null
+    printf '%s 읽기 %-6s ' "$s" "$ps"
+    NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/score.mts" "$EV/ref-$s" "$R/app" "$R/score"
+  done
 done
 echo "끝. 결과: $EV/run-$VER-*/score/report.md — 클로이에게 '끝났어'라고 알려 주세요"
