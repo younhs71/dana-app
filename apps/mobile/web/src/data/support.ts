@@ -7,6 +7,7 @@
  * - 원격 스위치 support가 꺼져 있으면(파일럿) 진입점을 숨긴다 — 동의 문구(Q-43) 결정 전까지 가족용 켬 · 파일럿 끔.
  */
 import type { ApiRequest, ApiResponse } from '../api/client'
+import { markUpdateRequired } from './update'
 
 export type TicketKind = 'question' | 'bug'
 export type TicketStatus = 'received' | 'checking' | 'answered' | 'fixed' | 'resolved'
@@ -213,9 +214,12 @@ export function serverSupport(call: Call): Support {
   const send = (t: NewTicket) => call<Ticket>({ method: 'POST', path: '/v1/support/tickets', body: t })
   const self: Support = {
     async enabled() {
-      const r = await call<{ switches?: Record<string, boolean> }>({ method: 'GET', path: '/v1/app/version' }).catch(
-        () => null,
-      )
+      const r = await call<{ switches?: Record<string, boolean>; update_native?: boolean }>({
+        method: 'GET',
+        path: '/v1/app/version',
+      }).catch(() => null)
+      // FR-PLT-005: 이 앱 판이 최소 판보다 낮으면 X14a
+      if (r?.status === 200 && r.data?.update_native) markUpdateRequired()
       if (r?.status === 200 && r.data?.switches) {
         try {
           localStorage.setItem(SWITCH, JSON.stringify(r.data.switches))

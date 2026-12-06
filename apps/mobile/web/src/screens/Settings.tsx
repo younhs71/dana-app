@@ -261,9 +261,6 @@ function PushTestRow() {
   )
 }
 
-/** I-042 이 화면 묶음을 만든 커밋(7자리). CI가 VITE_COMMIT으로 넣는다 */
-const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
-
 const KIND: Record<string, string> = {
   share: '가족과 같이 보기',
   sensitive: '① 건강 정보(민감 정보) 수집·이용',
@@ -293,7 +290,6 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
   const [phone, setPhone] = useState('')
   const [saved, setSaved] = useState('')
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
-  const [info, setInfo] = useState<{ native: number; web: number; bridge: number } | null>(null)
   const consents = useRows('consent', app.person ? { person_id: app.person } : null, 'at desc', 50)
   const canManage = useCanManage()
   const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
@@ -310,12 +306,6 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
       setPhone(String(me.phone ?? ''))
     }
   }, [me])
-  useEffect(() => {
-    if (Capacitor.isNativePlatform())
-      DanaCore.appInfo()
-        .then(setInfo)
-        .catch(() => undefined)
-  }, [])
   // B-4(백버튼 정비): 고친 칸이 있는데 저장하지 않고 나가면 묻는다
   const dirty =
     !!me &&
@@ -556,14 +546,21 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
           </button>
         </Sheet>
       )}
-      {info && (
+      {/* FR-PLT-005: 판 표시는 더보기 › 앱 정보(X14)로 옮김. 여기는 서버 연결 · 동기화만 */}
+      {self && (
         <>
           <p className="section">폰과 앱</p>
           <div className="card">
             <span className="sub">
-              앱 {info.native} · 화면 {info.web}
-              {COMMIT ? (info.web ? ` · web ${COMMIT}` : ` · APK 안 ${COMMIT}`) : ''} · 브리지 {info.bridge}
+              기록은 앱을 열 때 · 보는 동안 1분마다 서버와 맞춰요. 판은 더보기 › 앱 정보에서 봐요
             </span>
+            <button
+              className="btn"
+              data-testid="X7-sync"
+              onClick={() => void app.refresh().then(() => setSaved('맞췄어요'))}
+            >
+              지금 맞추기
+            </button>
           </div>
         </>
       )}

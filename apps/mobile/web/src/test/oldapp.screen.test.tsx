@@ -8,6 +8,9 @@ import { Display } from '../screens/Display'
 import { EmergencyPhones, FamilyCallButton } from '../screens/Phones'
 import { getLook, setLook } from '../ui/look'
 import { makeCtx, renderWith } from './render'
+import { AppInfo, LegalView, Recommend, UpdateRequired } from '../screens/AppInfo'
+import { browserAuth, createApi } from '../api/client'
+import { resetUpdateRequired, useUpdateRequired } from '../data/update'
 
 /** 구앱 설정 반영(Q-45): X5a · X6 · X7a · 가족 부르기 — 가짜 번호만 */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
@@ -115,5 +118,56 @@ describe('X7a 가족 번호 3명(이 폰에만)', () => {
     expect(byId('call').getAttribute('href')).toBeNull()
     fireEvent.click(byId('call'))
     expect(byId('call-family-1').getAttribute('href')).toBe('tel:01000000003')
+  })
+})
+
+describe('X14 · X14b · X15 · X14a', () => {
+  it('앱 정보: 세 판 · 업데이트 확인 · 문서 · 라이선스', async () => {
+    const { ctx, id } = await me()
+    const doc = vi.fn()
+    renderWith(<AppInfo onBack={vi.fn()} doc={doc} />, ctx, id, id)
+    await settle()
+    expect(byId('X14-versions').textContent).toContain('화면 판')
+    fireEvent.click(byId('X14-check'))
+    await settle()
+    expect(byId('X14-latest').textContent).toContain('최신이에요')
+    fireEvent.click(byId('X14-licenses'))
+    expect(doc).toHaveBeenCalledWith('licenses')
+  })
+
+  it('라이선스 목록 · 처리방침(서버 없음 안내)', async () => {
+    const { ctx, id } = await me()
+    const a = renderWith(<LegalView kind="licenses" onBack={vi.fn()} />, ctx, id, id)
+    expect(screen.getByText(/react-dom/)).toBeTruthy()
+    expect(screen.getByText(/SQLCipher/)).toBeTruthy()
+    a.unmount()
+    renderWith(<LegalView kind="privacy" onBack={vi.fn()} />, ctx, id, id)
+    await settle()
+    expect(byId('X14b-body').textContent).toContain('서버에 둔 문서')
+  })
+
+  it('앱 추천: 정해진 글(이름 · 병 없음)', async () => {
+    const { ctx, id } = await me()
+    renderWith(<Recommend onBack={vi.fn()} />, ctx, id, id)
+    await settle()
+    const t = byId('X15-preview').textContent ?? ''
+    expect(t).toContain('다나')
+    expect(t).not.toContain('엄마')
+    expect(byId('X15-share')).toBeTruthy()
+  })
+
+  it('서버 426이면 업데이트 필요 표시 → X14a(뒤로 없음)', async () => {
+    const call = createApi('http://x', browserAuth(1), async () => new Response('{}', { status: 426 }))
+    await expect(call({ method: 'GET', path: '/v1/sync/pull' })).rejects.toThrow()
+    function Probe() {
+      return <p data-testid="need">{String(useUpdateRequired())}</p>
+    }
+    const { ctx, id } = await me()
+    renderWith(<Probe />, ctx, id, id)
+    expect(byId('need').textContent).toBe('true')
+    resetUpdateRequired()
+    renderWith(<UpdateRequired />, ctx, id, id)
+    expect(byId('X14a-update')).toBeTruthy()
+    expect(screen.queryByLabelText('뒤로')).toBeNull()
   })
 })

@@ -13,7 +13,7 @@ _PAT = re.compile(r"^n(\d{1,6})\.w(\d{1,6})\.b(\d{1,4})$")
 
 HEADER = "X-Dana-App"
 # 낮은 판이어도 열어 두는 경로
-OPEN_PATHS = ("/v1/app/", "/v1/devices")
+OPEN_PATHS = ("/v1/app/", "/v1/devices", "/v1/docs/")
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,68 @@
+[
+  {
+    "name": "@capacitor/android",
+    "version": "8.6.2",
+    "license": "MIT",
+    "where": "화면"
+  },
+  {
+    "name": "@capacitor/core",
+    "version": "8.6.2",
+    "license": "MIT",
+    "where": "화면"
+  },
+  {
+    "name": "react",
+    "version": "19.3.1",
+    "license": "MIT",
+    "where": "화면"
+  },
+  {
+    "name": "react-dom",
+    "version": "19.3.1",
+    "license": "MIT",
+    "where": "화면"
+  },
+  {
+    "name": "AndroidX AppCompat · Core · SQLite · Coordinator Layout",
+    "version": "",
+    "license": "Apache-2.0",
+    "where": "폰"
+  },
+  {
+    "name": "Kotlin Coroutines",
+    "version": "",
+    "license": "Apache-2.0",
+    "where": "폰"
+  },
+  {
+    "name": "SQLCipher for Android",
+    "version": "",
+    "license": "BSD-3-Clause",
+    "where": "폰"
+  },
+  {
+    "name": "Google Play services · Firebase Cloud Messaging · ML Kit 글자 인식",
+    "version": "",
+    "license": "Android SDK License(Google)",
+    "where": "폰"
+  },
+  {
+    "name": "Capacitor Android",
+    "version": "",
+    "license": "MIT",
+    "where": "폰"
+  },
+  {
+    "name": "나눔스퀘어라운드(NanumSquareRound) · NAVER",
+    "version": "",
+    "license": "SIL Open Font License 1.1",
+    "where": "글꼴"
+  },
+  {
+    "name": "주아(Jua) · Woowa Brothers",
+    "version": "",
+    "license": "SIL Open Font License 1.1",
+    "where": "글꼴"
+  }
+]
