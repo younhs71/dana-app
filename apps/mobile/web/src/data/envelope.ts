@@ -408,12 +408,20 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   for (const r of rows) {
     const t = r.text
     // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
-    for (const m of t.replace(/(\d) (?=\d)/g, '$1').matchAll(DATE)) {
+    const dt = t.replace(/(\d) (?=\d)/g, '$1')
+    const kw = dt.search(/조제|교부|처방|발행/)
+    let near: { d: string; dist: number } | null = null
+    for (const m of dt.matchAll(DATE)) {
       const d = isoDate(m[1], m[2], m[3])
       if (!d || d > today) continue
-      if (/조제|교부|처방|발행/.test(t)) received = received ?? d
       if (!latest || d > latest) latest = d
+      // 한 줄에 날짜가 여럿이면(돌려 묶은 줄) 조제일·교부일 글자 바로 뒤의 날짜
+      if (kw >= 0) {
+        const dist = m.index! >= kw ? m.index! - kw : 1000 + kw - m.index!
+        if (!near || dist < near.dist) near = { d, dist }
+      }
     }
+    if (near) received = received ?? near.d
     if (!hospital && /(의원|병원|소아과|클리닉)/.test(t) && !/약국/.test(t))
       hospital = t.replace(/^(병원|의료기관|발행기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
     if (!pharmacy && /약국/.test(t)) pharmacy = t.replace(/^(약국|발행기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
