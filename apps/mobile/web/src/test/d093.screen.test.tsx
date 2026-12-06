@@ -104,3 +104,24 @@ describe('D-093 일부만', () => {
     expect(sheetText(s, (d) => d)).toContain('먹음 0 · 일부만 1(Mexa 안 먹음 1)')
   })
 })
+
+describe('D-095 지운 예외 다시 끄기', () => {
+  it('한 번 지운 예외(deleted_at)를 다시 끄면 되살아남', async () => {
+    const { ctx, me, dose, meca, mexa } = await bundle2()
+    const meds = [
+      { id: meca, name: 'Meca' },
+      { id: mexa, name: 'Mexa' },
+    ]
+    await writePartial(ctx.store, dose, meds, [meca], { personId: me })
+    const ex = (await ctx.store.select('dose_exception', { occurrence_id: dose.id }))[0]
+    // 폰(네이티브) 저장소처럼 지운 줄이 deleted_at으로 남은 상태(select에는 안 보임)
+    await ctx.store.write('dose_exception', { id: ex.id, deleted_at: '2026-12-07T00:00:00Z' })
+    expect((await ctx.store.select('dose_exception', { occurrence_id: dose.id })).length).toBe(0)
+    expect(await writePartial(ctx.store, dose, meds, [meca], { personId: me })).toBe('partial')
+    const rows = await ctx.store.select('dose_exception', { occurrence_id: dose.id })
+    expect(rows.length).toBe(1)
+    expect(rows[0].id).toBe(ex.id)
+    expect(rows[0].deleted_at).toBeNull()
+    expect(rows[0].medication_id).toBe(mexa)
+  })
+})
