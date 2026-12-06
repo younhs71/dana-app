@@ -19,6 +19,31 @@ export interface OcrLine {
   x?: number
   y?: number
   h?: number
+  // 폭·기운 각도(도)·확신(0~1)·몇 번째 읽기(1 원본, 2 잘라 키우기, 3 대비). 없을 수 있음
+  w?: number
+  a?: number
+  c?: number
+  p?: number
+}
+
+/**
+ * 여러 번 읽은 것 합치기: 원본(1)을 그대로 두고, 다시 읽은 것(2·3)은 그 자리에 아무것도 없을 때만 더한다
+ * (표 칸의 숫자 한 자처럼 원본에서 빠진 것만 채운다)
+ */
+export function mergePasses(lines: OcrLine[]): OcrLine[] {
+  const base = lines.filter((l) => (l.p ?? 1) === 1)
+  const extra = lines.filter((l) => (l.p ?? 1) > 1).sort((a, b) => a.p! - b.p!)
+  if (!extra.length || !lines.every((l) => l.x !== undefined && l.y !== undefined && l.h !== undefined)) return base
+  const out = [...base]
+  const overlaps = (a: OcrLine, b: OcrLine) => {
+    const ha = Math.max(a.h!, b.h!)
+    if (Math.abs(a.y! + a.h! / 2 - (b.y! + b.h! / 2)) > ha * 0.6) return false
+    const aw = a.w ?? a.h! * Math.max(1, a.text.length)
+    const bw = b.w ?? b.h! * Math.max(1, b.text.length)
+    return a.x! < b.x! + bw && b.x! < a.x! + aw
+  }
+  for (const e of extra) if (!out.some((o) => overlaps(o, e))) out.push(e)
+  return out
 }
 
 export interface Candidate {
@@ -119,7 +144,11 @@ function buildRows(lines: OcrLine[]): Row[] {
   const base = splitTall(lines)
   let best: OcrLine[][] = groupRows(base)
   let bestScore = layoutScore(best)
-  for (const a of ANGLES.slice(1)) {
+  // 글자 인식이 준 줄 각도가 있으면 그 각도(와 반대 방향)도 후보 앞에
+  const as = lines.filter((l) => l.a !== undefined && l.text.length >= 3).map((l) => l.a!)
+  const given = as.length >= 3 ? Math.round(median(as)) : 0
+  const cands = given && Math.abs(given) > 1 ? [given, -given, ...ANGLES.slice(1)] : ANGLES.slice(1)
+  for (const a of cands) {
     const rows = groupRows(rotate(base, a))
     const sc = layoutScore(rows)
     if (sc > bestScore + 0.5) {
@@ -419,7 +448,7 @@ export function fixOcr(s: string): string {
 }
 
 export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
-  lines = lines.map((l) => ({ ...l, text: fixOcr(l.text) }))
+  lines = mergePasses(lines).map((l) => ({ ...l, text: fixOcr(l.text) }))
   const rows = buildRows(lines)
     .map((r) => ({ ...r, text: r.text.replace(/\s+/g, ' ').trim() }))
     .filter((r) => r.text)

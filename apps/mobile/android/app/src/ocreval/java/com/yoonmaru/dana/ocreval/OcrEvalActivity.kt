@@ -16,6 +16,7 @@ import org.json.JSONObject
  * 앱 내부 저장소(files/dana-ocr/in)의 사진을 이름 순서로 앱과 똑같은 EnvelopeReader로 읽어
  * dana-ocr/out/<사진 이름>.lines.json 에 줄 결과를 쓴다. 다 읽으면 out/_done.json.
  * 해석(parseEnvelope)은 같은 envelope.ts를 데스크탑에서 돌려 맞춘다(scripts/ocr_eval/parse.mts).
+ * 읽기 1·2·3(원본·잘라 키우기·대비)을 모두 남겨, 어느 조합이 나은지 parse.mts --passes로 잰다.
  * 이미 결과가 있는 사진은 건너뛰므로 중간에 멈춰도 다시 켜면 이어 읽는다.
  * 사진은 adb run-as(디버그 빌드만 됨)로 앱 권한으로 넣고 뺀다. 안드로이드 11+에서 adb가 Android/data에 넣은 파일은 앱에 안 보인다.
  * 켜기: adb shell am start -n com.yoonmaru.dana/.ocreval.OcrEvalActivity (scripts/ocr_eval/run.*)
@@ -80,7 +81,13 @@ class OcrEvalActivity : AppCompatActivity() {
         if (modelMissing) return o.put("error", "ModelNotReady")
         repeat(MODEL_WAIT_TRIES) {
             try {
-                val lines = EnvelopeReader.read(this, Uri.fromFile(f), keepPhoto = true, checkModule = false)
+                val lines = EnvelopeReader.read(
+                    this,
+                    Uri.fromFile(f),
+                    keepPhoto = true,
+                    checkModule = false,
+                    passes = setOf(1, 2, 3)
+                )
                 return o.put("ms", System.currentTimeMillis() - started).put("lines", lines)
             } catch (e: EnvelopeReader.ModelNotReady) {
                 say("글자 모델 받는 중… 10초 뒤 다시")
