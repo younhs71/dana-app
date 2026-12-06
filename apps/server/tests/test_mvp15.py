@@ -282,3 +282,35 @@ def test_child_phone_gets_guardian_name_on_link(family):  # noqa: ANN001
     child = _child_phone(family)
     links = [r for r in rows_of(child.pull_all(), "care_link") if r["person_id"] == family["kid"]]
     assert links and all(r.get("guardian_name") for r in links)
+
+
+def test_view_only_change_is_restored(family):  # noqa: ANN001
+    """D-072 · D-076: 보기만 보호자가 고친 줄은 거절 + 서버 줄(폰이 되돌림), 새 줄은 missing"""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    dad, _ = _dad(family, "view")
+    place = next(r for r in rows_of(dad.pull_all(), "symptom_place") if r["person_id"] == kid)
+    res = dad.push(up("symptom_place", {"id": place["id"], "important": not place["important"]}, place["version"]))
+    assert res[0]["status"] == "forbidden" and res[0]["row"]["important"] == place["important"]
+    res = dad.push(up("symptom_place", {"id": nid(), "person_id": kid, "name": "새 곳", "sort_order": 99}))
+    assert res[0]["status"] == "forbidden" and res[0].get("missing") is True
+
+
+def test_important_symptom_without_severity(family):  # noqa: ANN001
+    """검수 t1808 ①: 중요 증상은 세기 없이(둘 다 null) 적을 수 있고, 한쪽만 비면 거절"""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    place = next(r for r in rows_of(mom.pull_all(), "symptom_place") if r["person_id"] == kid)
+    base = {
+        "person_id": kid,
+        "place_id": place["id"],
+        "place_name": "머리",
+        "started_at": "2026-12-06T01:00:00Z",
+        "timer_started_at": "2026-12-06T01:00:00Z",
+        "local_date": "2026-12-06",
+        "entered_via": "guardian",
+    }
+    ok = mom.push(up("symptom_record", {"id": nid(), **base, "severity": None, "severity_word": None}))
+    assert ok[0]["status"] == "ok", ok
+    bad = mom.push(up("symptom_record", {"id": nid(), **base, "severity": 3, "severity_word": None}))
+    assert bad[0]["status"] == "invalid"

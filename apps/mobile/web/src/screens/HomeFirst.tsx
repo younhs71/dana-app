@@ -1,11 +1,12 @@
 import { nameOf, useApp, useRows } from '../app/context'
-import { addDays, hhmm, localToDate } from '../app/time'
-import type { Dose } from '../bridge/core'
+import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
+import type { Dose, Row } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { ICONS } from '../ui/kit'
 import { now as nowMs } from '../app/clock'
 import { countDone, done, slotName, useDoseLine, useDoses } from './Dose'
 import type { ScenarioGo } from './Main'
+import { useActivePauses } from './Pause'
 
 /**
  * 2차 G6(다나_2차기준_G6G8G7 1장): 홈 맨 위 진한 첫 카드 하나 · 빠른 칸 한 줄 4칸 · 오늘 카드.
@@ -30,11 +31,34 @@ export function SelfFirstCard(props: { addMed: () => void }) {
   const tomorrow = useDoses(addDays(todayIso(), 1))
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
   const line = useDoseLine(next)
+  const pauses = useActivePauses(app.person)
+  async function stopPause(p: Row) {
+    // M10과 같게: 오늘 시작한 쉬기는 지우고, 지난날부터 쉰 것은 어제로 끝냄
+    const today = todayIso()
+    if (String(p.starts_on) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
+    else await app.store.write('med_pause', { id: p.id, ends_on: addDays(today, -1) })
+    app.bump()
+  }
   async function answer(a: 'taken' | 'not_taken') {
     if (!next) return
     await app.store.answer(next.id, a, { personId: app.person ?? undefined })
     app.bump()
   }
+  // D-071: 모든 약 알림 쉬는 중이면 약이 없는 사람처럼 보이지 않게
+  const pause = pauses.find((p) => !p.bundle_id && String(p.starts_on) <= todayIso())
+  if (doses.length === 0 && pause)
+    return (
+      <div className="first-card" data-testid="H1-first">
+        <div className="fc-top">알림 쉬는 중</div>
+        <div className="fc-mid">{monthDay(String(pause.ends_on))}까지</div>
+        <div className="fc-sub">쉬는 동안은 약 시간에 묻지 않아요</div>
+        <div className="fc-btns">
+          <button className="fc-no" data-testid="H1-pause-stop" onClick={() => void stopPause(pause)}>
+            그만 쉬기 ›
+          </button>
+        </div>
+      </div>
+    )
   if (doses.length === 0 && tomorrow.length === 0)
     return (
       <div className="first-card" data-testid="H1-first">
@@ -104,7 +128,7 @@ export function GuardianFirstCard() {
       </div>
       <div className="fc-sub">
         {last
-          ? `${String(last.place_name)} ${String(last.severity)}/5 · ${hhmm(String(last.started_at))} · ${
+          ? `${String(last.place_name)} ${sev(last)} · ${hhmm(String(last.started_at))} · ${
               important ? '중요 증상' : '중요 증상 아님'
             }`
           : '오늘 아픈 곳 기록이 없어요'}
@@ -195,7 +219,7 @@ export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {
       key: String(r.id),
       t: String(r.started_at),
       dot: 'pain' as const,
-      name: `${String(r.place_name)} ${String(r.severity)}/5`,
+      name: `${String(r.place_name)} ${sev(r)}`,
       right: '아픈 곳',
     })),
   ].sort((a, b) => localToDate(a.t).getTime() - localToDate(b.t).getTime())

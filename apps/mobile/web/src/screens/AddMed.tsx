@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { useLeaveGuard } from '../ui/leave'
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { addDays, monthDay } from '../app/time'
+import { addDays, hhmm, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { why } from '../data/people'
 import { checkNames, type Checked } from '../data/drugDict'
@@ -15,6 +15,7 @@ import { Chips, Choice, ICONS, Next, Question, Screen, Sheet, TestScope } from '
 import { useToTop } from '../ui/scroll'
 import { MoodPic } from '../ui/yeonami'
 import { DrugNameField, PillFinder } from './DrugFind'
+import { useActivePauses } from './Pause'
 import { josa } from '../app/josa'
 
 /** MP1 언제 먹나요(B4) */
@@ -89,7 +90,10 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const oldSchedules = useRows('dose_schedule', { person_id: person })
   const oldItems = useRows('schedule_item', { person_id: person })
   const lifeAt = (s: Slot) => String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])
+  // D-077 ②: 보이는 시각은 앞 0 없이(7:30, I-018)
+  const lifeShow = (s: Slot) => hhmm(lifeAt(s))
 
+  const allPause = useActivePauses(person).find((p) => !p.bundle_id && String(p.starts_on) <= todayIso())
   const [step, setStep] = useState<Step>('MA1')
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const [history, setHistory] = useState<Step[]>([])
@@ -153,7 +157,14 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const total = 4
   // 받은 날로 세면 이미 끝난 약(오래된 봉투)이면 오늘부터 센다. 받은 날(처방일)은 그대로 둔다
   const stale = Boolean(days && addDays(received, days - 1) < todayIso())
-  const fromDay = stale ? todayIso() : received
+  // D-078: 먹는 중인 묶음을 '같은 약 다시 받음'으로 넣으면 앞 묶음 끝난 다음 날부터 이어서(또는 오늘부터 바꾸기)
+  const [refillPrev, setRefillPrev] = useState<{ id: string; ends: string } | null>(null)
+  const [joinMode, setJoinMode] = useState<'continue' | 'replace' | null>(null)
+  const [askJoin, setAskJoin] = useState(false)
+  const [dupWarn, setDupWarn] = useState<string[] | null>(null)
+  const [dupOk, setDupOk] = useState(false)
+  const startOn = refillPrev && joinMode === 'continue' ? addDays(refillPrev.ends, 1) : todayIso()
+  const fromDay = refillPrev && joinMode === 'continue' ? startOn : stale ? todayIso() : received
   const endsOn = days ? addDays(fromDay, days - 1) : null
   const usedInBundle = new Set(SLOTS.flatMap((s) => slots[s].meds))
   const singles = together === 'single' ? meds : meds.filter((m) => !usedInBundle.has(m.id))
@@ -184,6 +195,17 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       }
       return next
     })
+    // 앞 묶음이 아직 먹는 중이면(끝날이 오늘 이후) 저장 때 이어 갈지 묻는다
+    const today = todayIso()
+    const live = scheds.filter((x) => !x.ends_on || String(x.ends_on) >= today)
+    const ends = live.some((x) => !x.ends_on)
+      ? null
+      : live
+          .map((x) => String(x.ends_on))
+          .sort()
+          .pop()
+    setRefillPrev(b.status === 'active' && live.length ? { id: String(b.id), ends: ends ?? today } : null)
+    setJoinMode(null)
     setTogether('bundle')
     setHospital(String(b.hospital ?? ''))
     setReceived(todayIso())
@@ -205,7 +227,41 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
     return v
   }
 
+  /** 같은 이름의 약이 같은 때(아침 · 점심…)에 이미 먹는 중인지 — 두 번 묻지 않게 저장 전에 알림 */
+  function duplicates(): string[] {
+    const today = todayIso()
+    const out: string[] = []
+    for (const slot of SLOTS) {
+      const ids =
+        together === 'single'
+          ? meds.filter((m) => single[m.id]?.slots.includes(slot)).map((m) => m.id)
+          : slots[slot].meds
+      for (const id of ids) {
+        const name = meds.find((m) => m.id === id)?.name.trim()
+        if (!name) continue
+        const hit = oldSchedules.some(
+          (x) =>
+            !x.deleted_at &&
+            x.slot === slot &&
+            !(joinMode && x.bundle_id === refillPrev?.id) &&
+            (!x.ends_on || String(x.ends_on) >= (joinMode === 'continue' ? startOn : today)) &&
+            bundles.some((b) => b.id === x.bundle_id && b.status === 'active') &&
+            oldItems.some(
+              (i) =>
+                i.schedule_id === x.id &&
+                existing.some((m) => m.id === i.medication_id && !m.deleted_at && String(m.name).trim() === name),
+            ),
+        )
+        if (hit) out.push(`${name} · ${SLOT_LABEL[slot]}`)
+      }
+    }
+    return [...new Set(out)]
+  }
+
   async function save() {
+    if (refillPrev && !joinMode) return setAskJoin(true)
+    const dups = dupOk ? [] : duplicates()
+    if (dups.length) return setDupWarn(dups)
     setSaving(true)
     setError('')
     try {
@@ -235,7 +291,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         fixed_time: null,
         meal,
         alert_mode: quiet ? 'quiet' : 'sound',
-        starts_on: todayIso(),
+        starts_on: startOn,
         ends_on: keepTaking ? null : endsOn,
       })
       const inBundle = meds.filter((m) => together !== 'single' && usedInBundle.has(m.id))
@@ -291,6 +347,14 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             medication_id: m.id,
           })
         }
+      }
+      if (refillPrev && joinMode === 'replace') {
+        // 오늘부터 바꾸기: 앞 묶음은 어제까지(오늘 적은 기록은 그대로) · 끝난 약으로
+        const yesterday = addDays(todayIso(), -1)
+        for (const x of oldSchedules.filter((x) => x.bundle_id === refillPrev.id && !x.deleted_at))
+          if (!x.ends_on || String(x.ends_on) > yesterday)
+            await s.write('dose_schedule', { id: x.id, ends_on: yesterday })
+        await s.write('med_bundle', { id: refillPrev.id, status: 'ended' })
       }
       app.bump()
       go('MA9')
@@ -757,7 +821,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               <div key={s} className="card">
                 <div className="row">
                   <strong className="grow">
-                    {SLOT_LABEL[s]} {lifeAt(s)}
+                    {SLOT_LABEL[s]} {lifeShow(s)}
                   </strong>
                 </div>
                 <Chips
@@ -799,7 +863,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 <div key={m.id} className="card">
                   <strong>{m.name}</strong>
                   <Chips
-                    options={SLOTS.map((s) => ({ value: s, label: `${SLOT_LABEL[s]} ${lifeAt(s)}` }))}
+                    options={SLOTS.map((s) => ({ value: s, label: `${SLOT_LABEL[s]} ${lifeShow(s)}` }))}
                     value={p.slots}
                     onChange={(s) =>
                       set({ ...p, slots: p.slots.includes(s) ? p.slots.filter((x) => x !== s) : [...p.slots, s] })
@@ -903,7 +967,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             {used.map((s) => (
               <div key={s} className="card">
                 <strong>
-                  {SLOT_LABEL[s]} · {lifeAt(s)}
+                  {SLOT_LABEL[s]} · {lifeShow(s)}
                 </strong>
                 <Chips
                   options={[
@@ -966,13 +1030,68 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               />
             </div>
             {error && <p className="notice">{error}</p>}
+            {askJoin && refillPrev && (
+              <Sheet title="앞 약이 아직 남아 있어요" onClose={() => setAskJoin(false)}>
+                <p className="sub" data-testid="MA8-join-why">
+                  같은 약을 {monthDay(refillPrev.ends)}까지 먹고 있어요. 겹치면 하루에 두 번 물어요.
+                </p>
+                <button
+                  className="btn primary"
+                  data-testid="MA8-join-continue"
+                  onClick={() => {
+                    setJoinMode('continue')
+                    setAskJoin(false)
+                  }}
+                >
+                  {monthDay(addDays(refillPrev.ends, 1))}부터 이어서
+                </button>
+                <button
+                  className="btn"
+                  data-testid="MA8-join-replace"
+                  onClick={() => {
+                    setJoinMode('replace')
+                    setAskJoin(false)
+                  }}
+                >
+                  오늘부터 바꾸기 · 앞 약은 끝내요
+                </button>
+              </Sheet>
+            )}
+            {dupWarn && (
+              <Sheet title="같은 약이 같은 때 두 번 있어요" onClose={() => setDupWarn(null)}>
+                <p className="sub" data-testid="MA8-dup">
+                  {dupWarn.join(', ')} — 이미 먹는 약에 같은 때가 있어요. 그대로 두면 두 번 물어요.
+                </p>
+                <button className="btn primary" onClick={() => setDupWarn(null)}>
+                  고칠게요
+                </button>
+                <button
+                  className="btn"
+                  data-testid="MA8-dup-ok"
+                  onClick={() => {
+                    setDupOk(true)
+                    setDupWarn(null)
+                  }}
+                >
+                  그래도 저장
+                </button>
+              </Sheet>
+            )}
           </Screen>
         )
       case 'MA9':
         return (
           <Screen title="" footer={<Next label="다 했어요" onClick={props.onDone} />}>
             <MoodPic mood="cheer" />
-            <Question q={`약 ${meds.length}개를 넣었어요`} why="먹을 시간이 되면 알려 드려요." />
+            <Question
+              q={`약 ${meds.length}개를 넣었어요`}
+              why={
+                // D-077 ①: 모든 약 알림 쉬는 중이면 그 끝날까지는 알리지 않음
+                allPause
+                  ? `알림 쉬는 중이라 ${monthDay(String(allPause.ends_on))}까지는 알리지 않아요.`
+                  : '먹을 시간이 되면 알려 드려요.'
+              }
+            />
             <button
               className="choice"
               onClick={() => {
@@ -1011,6 +1130,12 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               maxLength={60}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
+            {/* I-044: 필요할 때 약도 같은 이름이면 알림(직접 적기와 같게) */}
+            {dup && (
+              <p className="notice" data-testid="MP1-dup">
+                이미 {josa(dup.name, '가')} 있어요. 그대로 더 넣을 수도 있어요.
+              </p>
+            )}
             <Chips options={amountChips} value={draft.amount} onChange={(v) => setDraft({ ...draft, amount: v })} />
             <p className="section">언제 먹나요</p>
             <Chips

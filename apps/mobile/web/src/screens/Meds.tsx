@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp, useRows } from '../app/context'
+import { useApp, useCanWrite, useRows } from '../app/context'
 import { ro } from '../app/josa'
 import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
@@ -142,6 +142,8 @@ const CHANGE: Record<string, string> = {
 
 export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const app = useApp()
+  const can = useCanWrite()
+  const [amountOf, setAmountOf] = useState<Row | null>(null)
   const bundle = useRows('med_bundle', { id: props.bundleId })[0]
   const where = app.person ? { person_id: app.person } : null
   const schedules = useRows('dose_schedule', { bundle_id: props.bundleId })
@@ -251,149 +253,178 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
 
   return (
     <Screen id="M7" title={String(bundle.name)} onBack={props.onBack}>
-      {!ended && lastDay && (
-        <p className="room-band" role="status" data-testid="M7-until">
-          {monthDay(lastDay)}까지 먹어요 · 그 뒤로는 알림이 없어요
+      {!can && (
+        <p className="notice" role="status" data-testid="M7-readonly">
+          보기만이라 바꿀 수 없어요
         </p>
       )}
-      <p className="section">약</p>
-      <div className="group">
-        {meds.map((m) => (
-          <div key={m.id} className="row place-row">
-            <Badge d={ICONS.pill} small />
-            <span className="grow">
-              <strong>{String(m.name)}</strong>
-              <small className="sub" style={{ display: 'block' }}>
-                한 번에 {Number(m.amount)}
-                {String(m.unit)}
-                {m.ends_on ? ` · ${monthDay(String(m.ends_on))}까지` : ''}
-              </small>
-            </span>
-          </div>
-        ))}
-      </div>
-      {!ended && schedules.length > 0 && (
-        <>
-          <p className="section">먹는 때 · 시각을 바꾸면 이번만/이후 모두를 골라요</p>
-          {/* D-058: 나뉜 일정의 앞 일정(오늘까지)은 고칠 칸으로 두지 않음 */}
-          {currentSchedules(schedules, todayIso())
-            .sort((a, b) => timeOf(a).localeCompare(timeOf(b))) // I-034: 먹는 때 칸을 시각순으로
-            .map((s) => (
-              <div key={s.id} className="card">
-                <div className="row">
-                  <strong className="grow">
-                    {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}
-                    {s.from && <small className="sub"> · {fromLabel(s.from, todayIso())}</small>}
-                  </strong>
-                  <input
-                    className="field time"
-                    type="time"
-                    aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
-                    value={timeOf(s)}
-                    onChange={(e) => e.target.value && setMoving({ s, at: e.target.value })}
+      <fieldset className="plain" disabled={!can}>
+        {!ended && lastDay && (
+          <p className="room-band" role="status" data-testid="M7-until">
+            {monthDay(lastDay)}까지 먹어요 · 그 뒤로는 알림이 없어요
+          </p>
+        )}
+        <p className="section">약</p>
+        <div className="group">
+          {meds.map((m) => (
+            <div key={m.id} className="row place-row">
+              <Badge d={ICONS.pill} small />
+              <span className="grow">
+                <strong>{String(m.name)}</strong>
+                <small className="sub" style={{ display: 'block' }}>
+                  한 번에 {Number(m.amount)}
+                  {String(m.unit)}
+                  {m.ends_on ? ` · ${monthDay(String(m.ends_on))}까지` : ''}
+                </small>
+              </span>
+              {/* I-045: 한 번 양 바꾸기(바뀐 이력 '양 바뀜' — 서버가 남김) */}
+              {!ended && (
+                <button className="btn small" data-testid={`M7-amount-${String(m.id)}`} onClick={() => setAmountOf(m)}>
+                  양 바꾸기
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {!ended && schedules.length > 0 && (
+          <>
+            <p className="section">먹는 때 · 시각을 바꾸면 이번만/이후 모두를 골라요</p>
+            {/* D-058: 나뉜 일정의 앞 일정(오늘까지)은 고칠 칸으로 두지 않음 */}
+            {currentSchedules(schedules, todayIso())
+              .sort((a, b) => timeOf(a).localeCompare(timeOf(b))) // I-034: 먹는 때 칸을 시각순으로
+              .map((s) => (
+                <div key={s.id} className="card">
+                  <div className="row">
+                    <strong className="grow">
+                      {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}
+                      {s.from && <small className="sub"> · {fromLabel(s.from, todayIso())}</small>}
+                    </strong>
+                    <input
+                      className="field time"
+                      type="time"
+                      aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
+                      value={timeOf(s)}
+                      onChange={(e) => e.target.value && setMoving({ s, at: e.target.value })}
+                    />
+                  </div>
+                  <Chips
+                    options={[
+                      { value: 'sound', label: '소리 알람' },
+                      { value: 'quiet', label: '조용한 알림' },
+                    ]}
+                    value={String(s.alert_mode ?? 'sound')}
+                    onChange={(v) =>
+                      write(
+                        { id: s.id, alert_mode: v },
+                        v === 'quiet' ? '조용한 알림으로 바꿨어요' : '소리 알람으로 바꿨어요',
+                      )
+                    }
                   />
                 </div>
-                <Chips
-                  options={[
-                    { value: 'sound', label: '소리 알람' },
-                    { value: 'quiet', label: '조용한 알림' },
-                  ]}
-                  value={String(s.alert_mode ?? 'sound')}
-                  onChange={(v) =>
-                    write(
-                      { id: s.id, alert_mode: v },
-                      v === 'quiet' ? '조용한 알림으로 바꿨어요' : '소리 알람으로 바꿨어요',
-                    )
-                  }
-                />
-              </div>
-            ))}
-          <p className="sub">생활 시간을 따르던 때도 여기서 바꾸면 이 약만 그 시각으로 울려요</p>
-        </>
-      )}
-      {changes.length > 0 && (
-        <>
-          <p className="section">바뀐 이력</p>
-          <div className="group">
-            {changes.map((c) => (
-              <div key={c.id} className="row place-row">
-                <span className="when">{monthDay(String(c.on_date))}</span>
-                <span className="grow">
-                  {String(meds.find((m) => m.id === c.medication_id)?.name ?? '묶음')} · {CHANGE[String(c.kind)] ?? ''}
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="sub">바뀐 날은 진료 한 장(보여 줄 한 장)에도 적혀요</p>
-        </>
-      )}
-      {saved && <p className="notice">{saved}</p>}
-      {ended ? (
-        <button className="btn answer" onClick={restart}>
-          다시 먹기 시작
-        </button>
-      ) : (
-        <button className="btn" onClick={() => setStop(true)}>
-          그만 먹기
-        </button>
-      )}
-      {moving && (
-        <Sheet title={`${ro(hhmm(moving.at))} 바꿀까요?`} onClose={() => setMoving(null)}>
-          <button
-            className="btn primary"
-            onClick={async () => {
-              await fromNowOn(moving.s, moving.at)
-              setMoving(null)
-            }}
-          >
-            이후 모두
+              ))}
+            <p className="sub">생활 시간을 따르던 때도 여기서 바꾸면 이 약만 그 시각으로 울려요</p>
+          </>
+        )}
+        {changes.length > 0 && (
+          <>
+            <p className="section">바뀐 이력</p>
+            <div className="group">
+              {changes.map((c) => (
+                <div key={c.id} className="row place-row">
+                  <span className="when">{monthDay(String(c.on_date))}</span>
+                  <span className="grow">
+                    {String(meds.find((m) => m.id === c.medication_id)?.name ?? '묶음')} ·{' '}
+                    {CHANGE[String(c.kind)] ?? ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="sub">바뀐 날은 진료 한 장(보여 줄 한 장)에도 적혀요</p>
+          </>
+        )}
+        {saved && <p className="notice">{saved}</p>}
+        {ended ? (
+          <button className="btn answer" onClick={restart}>
+            다시 먹기 시작
           </button>
-          <button className="btn" onClick={() => onlyToday(moving.s, moving.at)}>
-            오늘 한 번만
+        ) : (
+          <button className="btn" onClick={() => setStop(true)}>
+            그만 먹기
           </button>
-          <p className="sub">오늘 한 번만 고르면 오늘 그 때 알림만 옮기고, 내일부터는 원래 시각이에요</p>
-        </Sheet>
-      )}
-      {stop && (
-        <Sheet title="이 약을 그만 먹을까요?" onClose={() => setStop(false)}>
-          <p>
-            지우지 않고 <strong>보관</strong>해요. 지난 기록과 진료 한 장에는 그대로 남고, 알림은 더 오지 않아요.
-          </p>
-          <p className="sub">'끝난 약'에서 다시 먹기 시작할 수 있어요</p>
-          <p className="section">언제부터 그만 먹나요?</p>
-          <Chips
-            options={[
-              { value: 'today', label: '오늘부터' },
-              { value: 'tomorrow', label: '내일부터' },
-              { value: 'pick', label: '날짜 고르기' },
-            ]}
-            value={stopWhen}
-            onChange={setStopWhen}
-          />
-          {stopWhen === 'pick' && (
-            <input
-              className="field"
-              type="date"
-              aria-label="그만 먹는 날"
-              data-testid="M9-date"
-              min={addDays(todayIso(), 1)}
-              value={stopDay}
-              onChange={(e) => setStopDay(e.target.value)}
+        )}
+        {moving && (
+          <Sheet title={`${ro(hhmm(moving.at))} 바꿀까요?`} onClose={() => setMoving(null)}>
+            <button
+              className="btn primary"
+              onClick={async () => {
+                await fromNowOn(moving.s, moving.at)
+                setMoving(null)
+              }}
+            >
+              이후 모두
+            </button>
+            <button className="btn" onClick={() => onlyToday(moving.s, moving.at)}>
+              오늘 한 번만
+            </button>
+            <p className="sub">오늘 한 번만 고르면 오늘 그 때 알림만 옮기고, 내일부터는 원래 시각이에요</p>
+          </Sheet>
+        )}
+        {stop && (
+          <Sheet title="이 약을 그만 먹을까요?" onClose={() => setStop(false)}>
+            <p>
+              지우지 않고 <strong>보관</strong>해요. 지난 기록과 진료 한 장에는 그대로 남고, 알림은 더 오지 않아요.
+            </p>
+            <p className="sub">'끝난 약'에서 다시 먹기 시작할 수 있어요</p>
+            <p className="section">언제부터 그만 먹나요?</p>
+            <Chips
+              options={[
+                { value: 'today', label: '오늘부터' },
+                { value: 'tomorrow', label: '내일부터' },
+                { value: 'pick', label: '날짜 고르기' },
+              ]}
+              value={stopWhen}
+              onChange={setStopWhen}
             />
-          )}
-          <button
-            className="btn primary"
-            data-testid="M9-stop"
-            disabled={stopWhen === 'pick' && !(stopDay > todayIso())}
-            onClick={() =>
-              stopWhen === 'today' ? stopNow() : stopFrom(stopWhen === 'tomorrow' ? addDays(todayIso(), 1) : stopDay)
-            }
-          >
-            {stopWhen === 'today' ? '지금 보관하기' : '그날부터 그만 먹기'}
-          </button>
-          <button className="btn" onClick={() => setStop(false)}>
-            그만둘래요
-          </button>
+            {stopWhen === 'pick' && (
+              <input
+                className="field"
+                type="date"
+                aria-label="그만 먹는 날"
+                data-testid="M9-date"
+                min={addDays(todayIso(), 1)}
+                value={stopDay}
+                onChange={(e) => setStopDay(e.target.value)}
+              />
+            )}
+            <button
+              className="btn primary"
+              data-testid="M9-stop"
+              disabled={stopWhen === 'pick' && !(stopDay > todayIso())}
+              onClick={() =>
+                stopWhen === 'today' ? stopNow() : stopFrom(stopWhen === 'tomorrow' ? addDays(todayIso(), 1) : stopDay)
+              }
+            >
+              {stopWhen === 'today' ? '지금 보관하기' : '그날부터 그만 먹기'}
+            </button>
+            <button className="btn" onClick={() => setStop(false)}>
+              그만둘래요
+            </button>
+          </Sheet>
+        )}
+      </fieldset>
+      {amountOf && (
+        <Sheet title={`${String(amountOf.name)} · 한 번에 얼마나`} onClose={() => setAmountOf(null)}>
+          <Chips
+            options={[0.5, 1, 1.5, 2, 3].map((n) => ({ value: n, label: `${n}${String(amountOf.unit ?? '정')}` }))}
+            value={Number(amountOf.amount)}
+            onChange={async (n) => {
+              await app.store.write('medication', { id: amountOf.id, amount: n })
+              setAmountOf(null)
+              setSaved(`한 번에 ${ro(`${n}${String(amountOf.unit ?? '정')}`)} 바꿨어요 · 다음 약부터`)
+              app.bump()
+            }}
+          />
+          <p className="sub">바꾼 날은 진료 한 장에 '양 바뀜'으로 적혀요</p>
         </Sheet>
       )}
     </Screen>

@@ -36,12 +36,14 @@ describe('G8 대화방', () => {
     const bar = screen.getByTestId('C1-answer-bar')
     expect(bar.textContent).toContain("'먹었어요?'에 답하기")
     expect(
-      within(bar)
+      within(bar.querySelector('.ab-btns') as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['먹었어요', '안 먹어요', '조금 있다가'])
     expect(within(screen.getByTestId('C1-ask')).queryByRole('button')).toBeNull()
     expect(screen.queryByLabelText('여남이에게 적기')).toBeNull()
+    // D-074: 답 줄이 있어도 원래 버튼 줄(＋ 등)은 그대로
+    expect(within(bar).getByLabelText('더 하기')).toBeTruthy()
     expect(screen.getByTestId('C1-sum').textContent).toContain('답 안 한 물음 1')
     fireEvent.click(within(bar).getByText('먹었어요'))
     await settle()
