@@ -136,6 +136,11 @@ describe('약봉투 읽기', () => {
     ])
   })
 
+  it('받은 날은 조제일·교부일 글자 바로 뒤 날짜(발행기관 줄의 다른 날짜가 아님)', () => {
+    const e = parseEnvelope(L('발행기관 : 하늘의원 2026-02-05', '조제일자 : 2026-02-02 조제약사'), TODAY)
+    expect(e.received).toBe('2026-02-02')
+  })
+
   it('글자 인식이 흔히 틀리는 숫자·단위, 숫자 사이 빈칸 날짜', () => {
     const e = parseEnvelope(L('발행일: 2026-1 1-1 0', '약A캡슐 1Omog 1 3 5'), TODAY)
     expect(e.received).toBe('2026-11-10')

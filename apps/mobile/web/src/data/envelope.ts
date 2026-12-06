@@ -409,7 +409,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     const t = r.text
     // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
     const dt = t.replace(/(\d) (?=\d)/g, '$1')
-    const kw = dt.search(/조제|교부|처방|발행/)
+    const kw = dt.search(/(?:조제|교부|처방|발행)\s*(?:일|년\s*월\s*일)/)
     let near: { d: string; dist: number } | null = null
     for (const m of dt.matchAll(DATE)) {
       const d = isoDate(m[1], m[2], m[3])
