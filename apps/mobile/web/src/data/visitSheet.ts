@@ -1,3 +1,5 @@
+import { notYet } from '../app/time'
+import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
 
 /**
@@ -18,7 +20,8 @@ export interface MedLine {
   name: string
   taken: number
   notTaken: number
-  none: number // 기록이 없는 회차(미룸 포함)
+  none: number // 기록이 없는 회차(미룸 포함, 시각이 지난 것만)
+  later: number // D-034 아직 오지 않은 회차(오늘 남음)
 }
 
 export interface Sheet {
@@ -43,6 +46,7 @@ export function summarize(
   },
   from: string,
   to: string,
+  at: number = nowMs(),
 ): Sheet {
   const recs = input.records.filter(
     (r) =>
@@ -82,9 +86,11 @@ export function summarize(
       taken: 0,
       notTaken: 0,
       none: 0,
+      later: 0,
     }
     if (o.status === 'taken') m.taken += 1
     else if (o.status === 'not_taken') m.notTaken += 1
+    else if (notYet(o as Parameters<typeof notYet>[0], at)) m.later += 1
     else m.none += 1
     byBundle.set(id, m)
   }
@@ -114,7 +120,11 @@ export function sheetText(s: Sheet, md: (d: string) => string): string {
   if (s.noSymptomDays) lines.push(`아픈 곳 없었던 날 ${s.noSymptomDays}일`)
   lines.push('', '[약]')
   if (!s.meds.length) lines.push('기록 없음')
-  for (const m of s.meds) lines.push(`${m.name}: 먹음 ${m.taken} · 안 먹음 ${m.notTaken} · 기록 없음 ${m.none}`)
+  for (const m of s.meds)
+    lines.push(
+      `${m.name}: 먹음 ${m.taken} · 안 먹음 ${m.notTaken} · 기록 없음 ${m.none}` +
+        (m.later ? ` · 오늘 남음 ${m.later}` : ''),
+    )
   lines.push('', `[적은 이] 직접 ${s.writers.self} · 보호자 ${s.writers.guardian}`)
   return lines.join('\n')
 }

@@ -107,6 +107,23 @@ def test_phones_linked_flag(family):  # noqa: ANN001
     _child_phone(family)
     got = mom.c.get(url, headers=mom.h).json()
     assert got["patient_phone"] is True and got["linked_at"]
+    # I-010: '이어짐' 시각은 기기 등록이 아니라 초대를 받은 시각
+    from datetime import UTC, datetime
+
+    import sqlalchemy as sa
+
+    from dana import db as dbm
+    from dana.access import bypass
+
+    s = dbm.session_factory()()
+    try:
+        with bypass(s):
+            used = s.execute(sa.text("SELECT used_at FROM invite WHERE status = 'used'")).scalar()
+    finally:
+        s.close()
+    used = used if isinstance(used, datetime) else datetime.fromisoformat(str(used))  # SQLite는 글자로 준다
+    used = used if used.tzinfo else used.replace(tzinfo=UTC)
+    assert datetime.fromisoformat(got["linked_at"].replace("Z", "+00:00")) == used.astimezone(UTC)
     # F4 아이 폰에서 보호자 부르는 말: 챙김 관계에 서버가 채운다
     links = rows_of(mom.pull_all(), "care_link")
     mine = next(r for r in links if r["person_id"] == kid and r["guardian_id"] == family["me"])
@@ -117,6 +134,7 @@ def test_phones_linked_flag(family):  # noqa: ANN001
 
 def test_gap_decisions_person_fields_and_room_read(family):  # noqa: ANN001
     """12/5 결정: 성별·전화번호(암호화)·방 읽음(보기만 가족도 내 줄은 씀)"""
+
     import sqlalchemy as sa
 
     from dana.access import bypass
@@ -172,6 +190,7 @@ def test_weekend_life_time(family):  # noqa: ANN001
 
 def test_guardian_name_backfill(family):  # noqa: ANN001
     """F4: 이름 칸이 비어 있던 챙김 관계는 tick이 채운다"""
+
     import sqlalchemy as sa
 
     from dana import alerts
@@ -186,3 +205,22 @@ def test_guardian_name_backfill(family):  # noqa: ANN001
         s.commit()
         left = s.execute(sa.select(sa.func.count()).select_from(cl).where(cl.c.guardian_name.is_(None))).scalar()
     assert left == 0
+
+
+def test_schedule_time_change_is_logged(family):  # noqa: ANN001
+    """I-019: 시각을 '이후 모두' 바꾸면(생활 시간 칸 → 직접 시각) 바뀐 이력에 '시간 바뀜'(time)"""
+    from tests.test_people_sync import add_med_and_schedule
+
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    bundle, _, sched = add_med_and_schedule(mom, kid)
+    row = next(r for r in rows_of(mom.pull_all(), "dose_schedule") if r["id"] == sched)
+    res = mom.push(up("dose_schedule", {"id": sched, "slot": None, "fixed_time": "13:30"}, row["version"]))
+    assert res[0]["status"] == "ok", res
+    kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
+    assert "time" in kinds and "start" in kinds
+    # 시각이 그대로면(알림 방식만 바꿈) 남기지 않는다
+    row = next(r for r in rows_of(mom.pull_all(), "dose_schedule") if r["id"] == sched)
+    mom.push(up("dose_schedule", {"id": sched, "alert_mode": "quiet"}, row["version"]))
+    kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
+    assert kinds.count("time") == 1

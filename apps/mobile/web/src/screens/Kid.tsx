@@ -24,6 +24,16 @@ const big = { minHeight: 88, fontSize: 26, borderRadius: 24 }
  * 아이 폰(B5 묶음 7): K4 대화창이 첫 화면. 약 시간이면 K2(먹었어요 · 조금 뒤에) → K3 칭찬.
  * 아파요 → K5 곳 → K6 조금·많이·아주 많이 → K7 알렸어요. ＋ → K4p 보낼 말. 설정은 없음(보호자가 F5에서).
  */
+/** I-016: 곳에 맞는 물음(열은 '나요', 어지러움·피곤함은 그 느낌으로) */
+export function howMuch(place: string): string {
+  const name = place.trim()
+  if (name === '열') return '열이 얼마나 나요?'
+  if (name === '어지러움' || name === '어지러워요') return '얼마나 어지러워요?'
+  if (name === '피곤함' || name === '피곤해요') return '얼마나 피곤해요?'
+  if (name === '메스꺼움' || name === '속이 메스꺼워요') return '얼마나 메스꺼워요?'
+  return `${josa(name, '가')} 얼마나 아파요?`
+}
+
 export function KidShell() {
   const app = useApp()
   const me = app.me!
@@ -381,7 +391,7 @@ export function KidShell() {
       return (
         <Screen id="K6">
           <p className="q" style={{ textAlign: 'center' }}>
-            {josa(p?.name ?? '', '가')} 얼마나 아파요?
+            {howMuch(String(p?.name ?? ''))}
           </p>
           {WORDS.child3.map((w) => (
             <button

@@ -25,7 +25,8 @@ export function Screen(props: {
   onBack?: () => void
   right?: ReactNode
   tabs?: boolean
-  progress?: [number, number]
+  /** [몇 번째, 모두] 또는 [몇 번째, 모두, 그 안의 몇 번째](I-012: 2-1/4 · 2-2/4) */
+  progress?: [number, number] | [number, number, number]
   children: ReactNode
   footer?: ReactNode
 }) {
@@ -72,7 +73,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
         <div
           className="progress"
           role="progressbar"
-          aria-label={`${props.progress[1]}단계 중 ${props.progress[0]}단계`}
+          aria-label={`${props.progress[1]}단계 중 ${props.progress[0]}단계${props.progress[2] ? `의 ${props.progress[2]}` : ''}`}
           aria-valuemin={1}
           aria-valuemax={props.progress[1]}
           aria-valuenow={props.progress[0]}
@@ -88,7 +89,8 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
           <div className="step-head" aria-hidden>
             <Face />
             <span>
-              {props.title} · {props.progress[0]}/{props.progress[1]}
+              {props.title} · {props.progress[0]}
+              {props.progress[2] ? `-${props.progress[2]}` : ''}/{props.progress[1]}
             </span>
           </div>
         )}

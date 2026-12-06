@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
 import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
@@ -57,6 +57,30 @@ export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
   return <AdultShell firstTime={props.firstTime} after={props.after} />
 }
 
+/**
+ * D-033: 새 화면(열기·탭 바꾸기)은 맨 위부터, '뒤로' 돌아온 화면은 떠날 때 보던 자리로.
+ * 화면 묶음 스택의 깊이마다 마지막 스크롤 위치를 기억한다.
+ */
+function useScrollPerScreen(route: object, depth: number) {
+  const saved = useRef<number[]>([])
+  const prev = useRef<{ route: object; depth: number }>({ route, depth })
+  useEffect(() => {
+    const onScroll = () => {
+      saved.current[prev.current.depth - 1] = window.scrollY
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useLayoutEffect(() => {
+    const was = prev.current
+    if (was.route === route) return
+    const back = depth < was.depth
+    saved.current.length = depth // 더 깊은 화면의 자리는 버린다
+    window.scrollTo(0, back ? (saved.current[depth - 1] ?? 0) : 0)
+    prev.current = { route, depth }
+  }, [route, depth])
+}
+
 function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const app = useApp()
   // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을 대화 목록 위에 연다
@@ -64,6 +88,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     props.after ? [{ tab: 'C7' }, { name: props.after }] : [{ tab: 'C7' }],
   )
   const route = stack[stack.length - 1]
+  useScrollPerScreen(route, stack.length)
   const [first, setFirst] = useState(props.firstTime)
   const firstTab = useRef(false)
   const open = (r: Route) => setStack((s) => [...s, r])

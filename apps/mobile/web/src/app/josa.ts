@@ -17,3 +17,13 @@ export function josa(word: unknown, kind: keyof typeof PAIRS): string {
   const [withFinal, without] = PAIRS[kind]
   return w + (hasFinal(w) ? withFinal : without)
 }
+
+/** I-018: 으로/로 — 받침이 없거나 ㄹ 받침이면 '로'(7:30로·서울로), 그 밖은 '으로'(13:30으로·집으로) */
+export function ro(word: unknown): string {
+  const w = String(word ?? '').trim()
+  const c = w[w.length - 1] ?? ''
+  let rieul = false
+  if (c >= '가' && c <= '힣') rieul = (c.charCodeAt(0) - 0xac00) % 28 === 8
+  else if (/[0-9]/.test(c)) rieul = '178'.includes(c) // 일·칠·팔
+  return w + (hasFinal(w) && !rieul ? '으로' : '로')
+}

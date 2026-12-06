@@ -33,6 +33,9 @@ export function phoneBack(): boolean {
   return (window as unknown as { __danaBack: () => boolean }).__danaBack()
 }
 
+// jsdom에는 스크롤이 없다(D-033 맨 위로)
+window.scrollTo = (() => undefined) as typeof window.scrollTo
+
 afterEach(() => {
   cleanup()
   localStorage.clear()

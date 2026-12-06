@@ -428,7 +428,10 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
   const app = useApp()
   const who = useWho()
   const [date, setDate] = useState(todayIso())
-  const recs = useRows('symptom_record', { person_id: who.person, local_date: date })
+  // I-021: 시작 시각순(적은 순이 아니라)
+  const recs = [...useRows('symptom_record', { person_id: who.person, local_date: date })].sort((a, b) =>
+    String(a.started_at).localeCompare(String(b.started_at)),
+  )
   const none = useRows('no_symptom_day', { person_id: who.person, local_date: date })
   const doses = useDoses(date)
   // C6 메모: 그날(폰 시각 기준) 남긴 메모
@@ -506,11 +509,11 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
               <div className="row">
                 <p className="sub grow">
                   {hhmm(String(r.started_at))}
-                  {r.duration_min
-                    ? ` · ${String(r.duration_min)}분쯤`
-                    : r.duration_unknown
-                      ? ' · 얼마나 오래인지 모름'
-                      : ''}{' '}
+                  {
+                    r.duration_min
+                      ? ` · ${String(r.duration_min)}분쯤`
+                      : ' · 얼마나 오래인지 모름' /* I-020: 묻지 않은 기록(아이 폰)도 */
+                  }{' '}
                   ·{' '}
                   {r.entered_by === who.person
                     ? '직접 적음'
@@ -621,8 +624,12 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
   const [time, setTime] = useState(
     `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
   )
-  const [dur, setDur] = useState<number>(r.duration_unknown ? -1 : Number(r.duration_min ?? 30))
+  const firstTime = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
+  const firstDur = r.duration_unknown ? -1 : Number(r.duration_min ?? 30)
+  const [dur, setDur] = useState<number>(firstDur)
   const [sure, setSure] = useState(false)
+  // I-009: 바뀐 것이 없으면 저장하지 않는다('고침' 표시가 붙지 않게)
+  const same = word === String(r.severity_word) && time === firstTime && dur === firstDur
   const at = () => {
     const [h, m] = time.split(':').map(Number)
     const d = new Date(`${String(r.local_date)}T00:00`)
@@ -673,9 +680,10 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
         value={dur}
         onChange={setDur}
       />
-      <button className="btn primary" disabled={future} onClick={save}>
+      <button className="btn primary" disabled={future || same} onClick={save}>
         고친 대로 저장
       </button>
+      {same && <p className="sub">바꾼 것이 없어요</p>}
       {sure ? (
         <button className="btn" onClick={remove}>
           정말 지울게요

@@ -9,7 +9,8 @@ import { why } from '../data/people'
 import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Chips, Choice, ICONS, Next, Question, Screen, TestScope } from '../ui/kit'
+import { Chips, Choice, ICONS, Next, Question, Screen, Sheet, TestScope } from '../ui/kit'
+import { useToTop } from '../ui/scroll'
 import { MoodPic } from '../ui/yeonami'
 import { DrugNameField, PillFinder } from './DrugFind'
 import { josa } from '../app/josa'
@@ -72,6 +73,11 @@ export function validAmount(v: string): number {
   return Math.min(99, Math.round(n * 4) / 4 || 0.25)
 }
 
+/** I-011: 한 번 양이 흔치 않게 많으면(알약·포·캡슐 5 넘게, 물약 30mL 넘게) 한 번 더 묻는다 */
+export function bigAmount(amount: number, unit: string): boolean {
+  return unit === 'mL' ? amount > 30 : amount > 5
+}
+
 export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const app = useApp()
   const person = app.person!
@@ -83,10 +89,18 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const lifeAt = (s: Slot) => String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])
 
   const [step, setStep] = useState<Step>('MA1')
+  useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const [history, setHistory] = useState<Step[]>([])
   const [meds, setMeds] = useState<Med[]>([])
   const [draft, setDraft] = useState<Med>({ id: newId(), name: '', amount: 1, unit: '정' })
   const [shapeOpen, setShapeOpen] = useState(false)
+  const [askBig, setAskBig] = useState(false)
+  const putDraft = () => {
+    setAskBig(false)
+    setMeds((ms) => [...ms.filter((m) => m.id !== draft.id), { ...draft, name: draft.name.trim() }])
+    setShapeOpen(false)
+    go('MD3')
+  }
   const [received, setReceived] = useState(todayIso())
   const [hospital, setHospital] = useState('')
   const [together, setTogether] = useState<'bundle' | 'single' | 'mixed'>('bundle')
@@ -517,14 +531,13 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <Screen
             title="직접 적기"
             onBack={back}
-            progress={[2, total]}
+            progress={[2, total, 1]}
             footer={
               <Next
                 label="넣기"
                 onClick={() => {
-                  setMeds((ms) => [...ms.filter((m) => m.id !== draft.id), { ...draft, name: draft.name.trim() }])
-                  setShapeOpen(false)
-                  go('MD3')
+                  if (bigAmount(draft.amount, draft.unit)) return setAskBig(true)
+                  putDraft()
                 }}
               />
             }
@@ -554,6 +567,24 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 onChange={(u) => setDraft({ ...draft, unit: u })}
               />
             </div>
+            {askBig && (
+              <Sheet title="양이 맞나요?" onClose={() => setAskBig(false)}>
+                <p>
+                  한 번에{' '}
+                  <strong>
+                    {draft.amount}
+                    {draft.unit}
+                  </strong>
+                  이에요. 약 봉투나 처방전의 양과 같나요?
+                </p>
+                <button className="btn primary" onClick={putDraft}>
+                  네, 맞아요
+                </button>
+                <button className="btn" onClick={() => setAskBig(false)}>
+                  고칠게요
+                </button>
+              </Sheet>
+            )}
           </Screen>
         )
       case 'MD3':
@@ -561,7 +592,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <Screen
             title="넣은 약"
             onBack={back}
-            progress={[2, total]}
+            progress={[2, total, 2]}
             footer={
               <Next
                 label="다음 · 언제 먹나"
@@ -646,7 +677,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <Screen
             title="언제 먹나"
             onBack={back}
-            progress={[2, total]}
+            progress={[2, total, 3]}
             footer={<Next onClick={() => go(together !== 'single' ? 'MA4' : 'MA5')} />}
           >
             <Question
@@ -678,7 +709,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <Screen
             title="묶음"
             onBack={back}
-            progress={[2, total]}
+            progress={[2, total, 4]}
             footer={<Next disabled={usedInBundle.size === 0} onClick={() => go(singles.length > 0 ? 'MA5' : 'MA6')} />}
           >
             <Question q="때마다 어떤 약이 들어 있나요?" why="약 칩을 눌러 넣고 빼요. 시각은 생활 시간이에요." />
@@ -715,7 +746,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           <Screen
             title="약마다 일정"
             onBack={back}
-            progress={[2, total]}
+            progress={[2, total, 4]}
             footer={
               <Next disabled={singles.some((m) => !(single[m.id]?.slots.length > 0))} onClick={() => go('MA6')} />
             }

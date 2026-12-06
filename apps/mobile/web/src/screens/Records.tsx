@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
-import { addDays, monthDay } from '../app/time'
+import { addDays, monthDay, notYet } from '../app/time'
+import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { Chips } from '../ui/kit'
@@ -22,19 +23,24 @@ export function Trend(props: { person: string }) {
   const noneDays = useRows('no_symptom_day', { person_id: props.person }, 'local_date desc', 400).filter(
     (r) => String(r.local_date) >= from,
   ).length
-  const [dose, setDose] = useState<{ taken: number; total: number } | null>(null)
+  const [dose, setDose] = useState<{ taken: number; total: number; later: number } | null>(null)
   useEffect(() => {
     let live = true
     setDose(null)
     ;(async () => {
       let taken = 0
       let total = 0
+      let later = 0
+      const at = nowMs()
       for (let d = from; d <= today; d = addDays(d, 1)) {
-        const ds = await app.store.doses(d, props.person)
+        const all = await app.store.doses(d, props.person)
+        // D-034: 아직 오지 않은 회차는 분모에서 빼고 '오늘 남음'으로
+        const ds = all.filter((x) => !notYet(x, at))
+        later += all.length - ds.length
         total += ds.length
         taken += ds.filter((x) => x.status === 'taken').length
       }
-      if (live) setDose({ taken, total })
+      if (live) setDose({ taken, total, later })
     })()
     return () => {
       live = false
@@ -129,6 +135,7 @@ export function Trend(props: { person: string }) {
         ) : (
           <span className="sub">세는 중…</span>
         )}
+        {dose && dose.later > 0 && <span className="sub">오늘 남음 {dose.later}번(아직 시각 전이라 세지 않아요)</span>}
         <span className="sub">기록이 없는 회차는 세지 않고 빈칸으로 둬요</span>
       </div>
     </>

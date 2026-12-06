@@ -3,15 +3,17 @@
 import uuid
 from typing import Literal
 
+import sqlalchemy as sa
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import alerts, erase, errors, guardian, people, rows
-from ..access import Actor, current_actor, require_person
+from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device
 from ..models import Device
+from ..schema import TABLES
 
 router = APIRouter(prefix="/v1", tags=["people"])
 
@@ -166,8 +168,19 @@ def person_phones(person_id: uuid.UUID, actor: Actor = Depends(current_actor), d
         .first()
     )
     # F8 가족 화면 '하늘이 폰 · 이어짐(언제)': 이은 때·마지막으로 본 때만(기기 정보 없음)
+    # I-010: 이은 때 = 그 폰이 초대를 받은 시각(코드·링크). 기기 등록 시각(앱 처음 켠 때)이 아니다
+    linked = dev.created_at if dev else None
+    if dev is not None:
+        inv = TABLES["invite"]
+        with bypass(db):
+            used = db.execute(
+                sa.select(inv.c.used_at)
+                .where(inv.c.used_device == dev.id, inv.c.status == "used")
+                .order_by(inv.c.used_at.desc())
+            ).scalar()
+        linked = used or linked
     return {
         "patient_phone": dev is not None,
-        "linked_at": rows.to_json("timestamptz", dev.created_at) if dev else None,
+        "linked_at": rows.to_json("timestamptz", linked) if linked else None,
         "last_seen_at": rows.to_json("timestamptz", dev.last_seen_at) if dev and dev.last_seen_at else None,
     }

@@ -40,6 +40,19 @@ def _name(db: Session, person_id: str) -> str:
     return rows.open_row(db, "person", row)["display_name"] if row else ""
 
 
+def _guardian_name(db: Session, person_id: str, guardian_id: str) -> str:
+    """그 사람이 보호자를 부르는 말(care_link.guardian_name), 없으면 보호자 이름"""
+    cl = TABLES["care_link"]
+    row = db.execute(
+        sa.select(cl).where(cl.c.person_id == person_id, cl.c.guardian_id == guardian_id, cl.c.deleted_at.is_(None))
+    ).first()
+    if row:
+        v = rows.open_row(db, "care_link", row).get("guardian_name")
+        if v:
+            return str(v)
+    return _name(db, guardian_id) or "가족"
+
+
 def _room(db: Session, person_id: str) -> str | None:
     r = TABLES["chat_room"]
     v = db.execute(sa.select(r.c.id).where(r.c.person_id == person_id, r.c.kind == "yeonami")).scalar()
@@ -127,8 +140,16 @@ def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[st
     if not (word.startswith(("c_", "e_")) and int(record.get("severity") or 0) >= 3):
         return set()
     notify = set()
+    name = _name(db, person_id)
+    by = str(record.get("entered_by") or "")
+    if record.get("entered_via") == "guardian" and by and by != person_id:
+        # D-032: 보호자가 대신 적은 기록 — 아이가 누른 것처럼 쓰지 않는다
+        body = f"{josa(_guardian_name(db, person_id, by), '가')} {name} 대신 적었어요 · '{WORD.get(word, '')} 아파요'"
+    else:
+        body = f"{josa(name, '가')} '{WORD.get(word, '')} 아파요'를 눌렀어요"
     for guardian, _ in receivers(db, person_id, "risk_card"):
-        body = f"{josa(_name(db, person_id), '가')} '{WORD.get(word, '')} 아파요'를 눌렀어요"
+        if guardian == by:  # 적은 사람에게는 다시 알리지 않는다
+            continue
         if _post(db, person_id, f"alert:risk:{record['id']}:{guardian}", body, actor_device):
             notify.add(guardian)
     return notify
