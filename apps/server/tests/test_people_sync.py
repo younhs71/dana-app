@@ -86,6 +86,21 @@ def consent_all(phone: Phone, pid: str, child: bool = False) -> None:
     assert all(r["status"] == "ok" for r in res), res
 
 
+def share_ok(phone: Phone, pid: str, granted: bool = True) -> None:
+    """I-024: 보호자 폰 초대 전 ④ 공유 동의(초대마다)"""
+    row = {
+        "id": nid(),
+        "person_id": pid,
+        "given_by": pid,
+        "kind": "share_guardian",
+        "granted": granted,
+        "method": "screen_check",
+        "text_version": "v1",
+        "at": iso(datetime.now(UTC)),
+    }
+    assert phone.push(up("consent", row))[0]["status"] == "ok"
+
+
 @pytest.fixture()
 def family(client):  # noqa: ANN001, ANN201
     """엄마 폰 하나로 엄마(본인)·하늘이(아이 폰)·할머니(폰 없음)를 만든다."""
@@ -169,6 +184,7 @@ def test_two_guardians_one_child(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     add_med_and_schedule(mom, kid)
+    share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
     out = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
@@ -571,6 +587,7 @@ def test_invited_guardian_gets_alerts(family, monkeypatch):  # noqa: ANN001
     monkeypatch.setattr(push, "sender", lambda: lambda t: sent.append(t) or True)
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
+    share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
     dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
@@ -688,3 +705,29 @@ def test_invite_code_lockout_survives_restart(family):  # noqa: ANN001
         assert r.status_code == 404 and r.json()["code"] == "FAM0003"
     r = stranger.c.post("/v1/invites/accept", json={"code": "999998"}, headers=stranger.h)
     assert r.status_code == 429 and r.json()["code"] == "FAM0005"
+
+
+def test_i024_guardian_invite_needs_share_consent(family):  # noqa: ANN001
+    """I-024: 보호자 폰 초대는 30분 안에 받은 ④ 공유 동의가 있어야. 아이 폰 초대는 그대로"""
+    from dana import people
+    from dana.schema import TABLES
+
+    mom, kid = family["mom"], family["kid"]
+    body = {"person_id": kid, "role": "guardian_phone", "permission": "view"}
+    assert mom.post("/v1/invites", body, 409)["code"] == "FAM0010"
+    share_ok(mom, kid, granted=False)
+    assert mom.post("/v1/invites", body, 409)["code"] == "FAM0010"
+    share_ok(mom, kid)
+    mom.post("/v1/invites", body, 201)
+    # 30분 지난 동의는 다시 받는다
+    from dana.access import bypass
+    from tests.test_guardian import _session
+
+    old = datetime.now(UTC) - timedelta(minutes=people.SHARE_CONSENT_MINUTES + 1)
+    c = TABLES["consent"]
+    with _session() as s, bypass(s):
+        s.execute(sa.update(c).where(c.c.person_id == kid, c.c.kind == "share_guardian").values(created_at=old))
+        s.commit()
+    assert mom.post("/v1/invites", body, 409)["code"] == "FAM0010"
+    # 아이 폰(본인 폰) 초대는 ④ 없이
+    mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)

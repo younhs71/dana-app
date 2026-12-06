@@ -108,6 +108,9 @@ def test_invite_unopened(family):  # noqa: ANN001
     from dana.schema import TABLES
 
     mom = family["mom"]
+    from tests.test_people_sync import share_ok
+
+    share_ok(mom, family["kid"])
     inv = mom.post("/v1/invites", {"person_id": family["kid"], "role": "guardian_phone"}, 201)
     now = datetime.now(UTC)
     with _session() as s, bypass(s):

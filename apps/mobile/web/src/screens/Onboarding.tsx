@@ -1,3 +1,4 @@
+import { ShareConsent } from '../ui/ShareConsent'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import wordmarkPic from '../assets/intro/O00_wordmark@2x.png'
@@ -121,6 +122,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [legal, setLegal] = useState(false)
   const [relation, setRelation] = useState<string | null>(null)
   const [share, setShare] = useState(true)
+  const [shareAgree, setShareAgree] = useState(false) // I-024 ④
   const [conds, setConds] = useState<{ name: string; year: number | null }[]>([])
   const [condDraft, setCondDraft] = useState('')
   const [condIdx, setCondIdx] = useState(0)
@@ -333,8 +335,12 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     const target = created.current.target ?? created.current.me
     if (!target) return
     try {
-      if (kind === 'family') setFamInv(await app.invites.create(target, 'guardian_phone', famPerm))
-      else setKidInv(await app.invites.create(target, 'patient_phone'))
+      if (kind === 'family') {
+        // I-024 ④: 초대를 만들 때마다 따로 받아 서버에 먼저 올린다(서버가 30분 안 동의를 확인)
+        await app.people.consent(target, created.current.me ?? target, ['share_guardian'], true)
+        await app.store.sync().catch(() => false)
+        setFamInv(await app.invites.create(target, 'guardian_phone', famPerm))
+      } else setKidInv(await app.invites.create(target, 'patient_phone'))
     } catch (e) {
       setError(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
     }
@@ -1347,7 +1353,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   onChange={setFamPerm}
                 />
                 <p className="sub">알림 · 기록이 없을 때 30분 뒤</p>
-                <button className="btn primary" disabled={!famRel} onClick={() => makeInvite('family')}>
+                <ShareConsent
+                  who={famRel && famRel !== '기타' ? famRel : ''}
+                  perm={famPerm}
+                  on={shareAgree}
+                  onToggle={() => setShareAgree((v) => !v)}
+                />
+                <button className="btn primary" disabled={!famRel || !shareAgree} onClick={() => makeInvite('family')}>
                   카카오톡 · QR로 초대
                 </button>
               </>
