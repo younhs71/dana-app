@@ -102,7 +102,10 @@ def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict
     if table == "dose_occurrence" and out.get("taken_at") is not None and out.get("planned_at") is not None:
         out["late_entry"] = abs(out["taken_at"] - out["planned_at"]) > LATE_AFTER
     if table == "medication" and out.get("prescribed_on") and out.get("days_supply"):
-        out["ends_on"] = out["prescribed_on"] + timedelta(days=out["days_supply"] - 1)
+        # D-083: 폰이 끝날을 함께 보내면(앞 약 끝난 다음 날부터 이어서 · 오래된 봉투는 오늘부터) 그 날을 쓴다
+        computed = out["prescribed_on"] + timedelta(days=out["days_supply"] - 1)
+        given = out.get("ends_on")
+        out["ends_on"] = given if given and given >= computed else computed
     if table == "symptom_record" and new and "place_id" in out:
         sp = TABLES["symptom_place"]
         src = db.execute(sa.select(sp).where(sp.c.id == out["place_id"])).first()

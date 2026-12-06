@@ -314,3 +314,13 @@ def test_important_symptom_without_severity(family):  # noqa: ANN001
     assert ok[0]["status"] == "ok", ok
     bad = mom.push(up("symptom_record", {"id": nid(), **base, "severity": 3, "severity_word": None}))
     assert bad[0]["status"] == "invalid"
+
+
+def test_child_accept_returns_guardian_name(family):  # noqa: ANN001
+    """I-047: 아이 폰 받기 응답에 보호자 부르는 말 — K1이 처음부터 "엄마가"로"""
+    from tests.test_people_sync import Phone
+
+    inv = family["mom"].post("/v1/invites", {"person_id": family["kid"], "role": "patient_phone"}, 201)
+    child = Phone(family["client"])
+    out = child.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    assert out["role"] == "patient_phone" and out.get("guardian_name")
