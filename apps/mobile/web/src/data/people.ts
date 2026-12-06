@@ -149,7 +149,7 @@ export function serverPeople(call: Call, store: Store): People {
       return r && r.status === 200 ? (r.data?.items ?? []) : null
     },
     async drugDict() {
-      const r = await call<DictFile>({ method: 'GET', path: '/v1/drugs/dict' }).catch(() => null)
+      const r = await call<DictFile>({ method: 'GET', path: '/v1/drugs/dict', timeoutMs: 120_000 }).catch(() => null)
       return r && r.status === 200 ? r.data : null
     },
     async drugInfo(itemSeq) {

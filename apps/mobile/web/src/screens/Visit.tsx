@@ -5,7 +5,9 @@ import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { sheetText, summarize } from '../data/visitSheet'
-import { Badge, Chips, ICONS, Screen } from '../ui/kit'
+import { useDoses } from './Dose'
+import { Badge, Chips, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { PersonChips } from './PersonChips'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 
@@ -35,6 +37,8 @@ function useVisits() {
 /** X2 진료 */
 export function VisitHome(props: {
   onBack: () => void
+  /** D-055: 5칸의 진료 탭으로 열면 아래 탭과 사람 고르기(대화·홈과 같은 칩) */
+  tab?: (t: Tab) => void
   edit: (visitId: string | null, memo?: boolean) => void
   sheet: (visitId: string | null) => void
 }) {
@@ -43,9 +47,16 @@ export function VisitHome(props: {
   return (
     <Screen
       id="X2"
-      title={app.person === app.me ? '진료' : `진료 · ${nameOf(app.persons, app.person)}`}
-      onBack={props.onBack}
+      title={
+        app.person !== app.me
+          ? `진료 · ${nameOf(app.persons, app.person)}`
+          : app.persons.length > 1
+            ? '진료 · 나'
+            : '진료'
+      }
+      onBack={props.tab ? undefined : props.onBack}
     >
+      {props.tab && <PersonChips />}
       {next ? (
         <div className="card">
           <p className="sub">다음 진료</p>
@@ -90,6 +101,7 @@ export function VisitHome(props: {
       <button className="choice" onClick={() => props.edit(null)}>
         + 진료 일정 더하기
       </button>
+      {props.tab && <Tabs on="X2" go={props.tab} />}
     </Screen>
   )
 }
@@ -220,7 +232,10 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
-  const s = summarize({ records, noSymptom, occurrences, bundles, person }, from, to)
+  // D-034: 오늘이 기간 안이면 오늘 회차(아직 기록 줄이 없는 저녁 약 등)도 '오늘 남음'으로
+  const todayDoses = useDoses()
+  const today = to === todayIso() ? todayDoses.map((d) => ({ ...d, date: to })) : []
+  const s = summarize({ today, records, noSymptom, occurrences, bundles, person }, from, to)
   // OP7·OP8 병 이름 · 진단받은 해(진료 한 장 맨 위)
   const who = person === app.me ? '' : ` · ${nameOf(app.persons, person)}`
   const conds = conditionsOf(app.persons.find((p) => p.id === person)?.conditions)

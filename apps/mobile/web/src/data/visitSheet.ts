@@ -37,6 +37,8 @@ const inRange = (d: unknown, from: string, to: string) => typeof d === 'string' 
 
 export function summarize(
   input: {
+    /** D-034: 오늘 회차(store.doses). 아직 서버·폰 기록에 없는 오늘 회차도 '오늘 남음'·'기록 없음'으로 센다 */
+    today?: { id: string; bundleId: string; plannedAt: string; status: unknown; movedAt: string | null; date: string }[]
     records: Row[]
     noSymptom: Row[]
     occurrences: Row[]
@@ -93,6 +95,24 @@ export function summarize(
     else if (notYet(o as Parameters<typeof notYet>[0], at)) m.later += 1
     else m.none += 1
     byBundle.set(id, m)
+  }
+  // D-034(R3): 아직 오지 않은 오늘 회차는 기록 줄(dose_occurrence)이 없을 수 있음 → 오늘 회차 목록에서 더함
+  const seen = new Set(input.occurrences.filter((o) => !o.deleted_at).map((o) => String(o.id)))
+  for (const d of input.today ?? []) {
+    if (seen.has(d.id) || !inRange(d.date, from, to)) continue
+    const m = byBundle.get(d.bundleId) ?? {
+      bundleId: d.bundleId,
+      name: String(input.bundles.find((b) => b.id === d.bundleId)?.name ?? '약'),
+      taken: 0,
+      notTaken: 0,
+      none: 0,
+      later: 0,
+    }
+    if (d.status === 'taken') m.taken += 1
+    else if (d.status === 'not_taken') m.notTaken += 1
+    else if (notYet(d as Parameters<typeof notYet>[0], at)) m.later += 1
+    else m.none += 1
+    byBundle.set(d.bundleId, m)
   }
 
   let self = 0

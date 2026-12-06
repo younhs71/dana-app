@@ -102,11 +102,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       app.people.metric('first_list_opened', { tab: t })
     }
     setStack(
-      t === 'C7'
-        ? [{ tab: 'C7' }]
-        : t === 'X2' // 5칸의 진료 탭 = 진료 화면
-          ? [{ tab: 'C7' }, { name: 'visit' }]
-          : [{ tab: 'C7' }, { tab: t }],
+      t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }], // D-055: 진료(X2)도 아래 탭이 있는 탭 화면
     )
   }
   const go = (to: ScenarioGo) => open({ name: to })
@@ -204,6 +200,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           addMed={() => open({ name: 'add' })}
           open={(id) => open({ name: 'bundle', id })}
           prn={() => open({ name: 'prn' })}
+        />
+      )
+    case 'X2':
+      return (
+        <VisitHome
+          tab={tab}
+          onBack={back}
+          edit={(visit, memo) => open({ name: 'visitEdit', visit, memo })}
+          sheet={(visit) => open({ name: 'visitSheet', visit })}
         />
       )
     case 'X1':

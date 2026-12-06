@@ -619,3 +619,34 @@ def test_push_test_reports_step(family, monkeypatch):  # noqa: ANN001
     mom.post("/v1/devices/push", {"token": "fcm-token-x"}, 204)
     out = mom.post("/v1/devices/push/test", {}, 200)
     assert out == {"ok": False, "step": "fcm", "reason": "HTTP 404 UNREGISTERED"}
+
+
+def test_time_only_fix_keeps_first_writer(family):  # noqa: ANN001
+    """I-031: 아이가 직접 '먹었어요'를 적고 보호자가 먹은 시각만 고치면 적은 사람은 아이 그대로"""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    bundle, _, sched = add_med_and_schedule(mom, kid)
+    child = _child_phone(family)
+    occ = occurrence_id(sched, TODAY)
+    now = datetime.now(UTC).replace(microsecond=0)
+    row = {
+        "id": occ,
+        "person_id": kid,
+        "schedule_id": sched,
+        "bundle_id": bundle,
+        "local_date": TODAY,
+        "planned_at": iso(now - timedelta(hours=1)),
+        "status": "taken",
+        "taken_at": iso(now - timedelta(minutes=50)),
+        "entered_via": "child_phone",
+    }
+    assert child.push(up("dose_occurrence", row))[0]["status"] == "ok"
+    fix = mom.push(up("dose_occurrence", {"id": occ, "taken_at": iso(now - timedelta(minutes=30))}, base=1))
+    assert fix[0]["status"] == "ok"
+    got = next(r for r in rows_of(mom.pull_all(), "dose_occurrence") if r["id"] == occ)
+    assert got["entered_by"] == kid and got["entered_via"] == "child_phone"
+    assert got["updated_by"] == family["me"]  # 고친 사람은 따로 남는다
+    # 결과를 바꾸면(안 먹었어요) 바꾼 사람이 '누가'(R17)
+    mom.push(up("dose_occurrence", {"id": occ, "status": "not_taken"}, base=2))
+    got = next(r for r in rows_of(mom.pull_all(), "dose_occurrence") if r["id"] == occ)
+    assert got["entered_by"] == family["me"]

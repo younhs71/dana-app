@@ -76,4 +76,25 @@ describe('보여 줄 한 장', () => {
     expect(s.meds[0]).toMatchObject({ none: 1, later: 2 })
     expect(sheetText(s, (d) => d)).toContain('오늘 남음 2')
   })
+
+  it('D-034(R3): 기록 줄이 아직 없는 오늘 저녁 회차도 오늘 남음', () => {
+    const at = Date.parse('2026-12-05T13:08:00+09:00')
+    const s = summarize(
+      {
+        ...input,
+        occurrences: [
+          { id: 'a', bundle_id: 'm', local_date: '2026-12-05', status: 'taken', planned_at: '2026-12-04T23:00:00Z' },
+        ],
+        today: [
+          { id: 'a', bundleId: 'm', plannedAt: '2026-12-05T08:00', status: 'taken', movedAt: null, date: '2026-12-05' },
+          { id: 'e', bundleId: 'm', plannedAt: '2026-12-05T19:00', status: null, movedAt: null, date: '2026-12-05' },
+        ],
+      },
+      '2026-12-05',
+      '2026-12-05',
+      at,
+    )
+    expect(s.meds[0]).toMatchObject({ taken: 1, none: 0, later: 1 })
+    expect(sheetText(s, (d) => d)).toContain('오늘 남음 1')
+  })
 })

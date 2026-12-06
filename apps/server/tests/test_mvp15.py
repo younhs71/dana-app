@@ -224,3 +224,32 @@ def test_schedule_time_change_is_logged(family):  # noqa: ANN001
     mom.push(up("dose_schedule", {"id": sched, "alert_mode": "quiet"}, row["version"]))
     kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
     assert kinds.count("time") == 1
+
+
+def test_schedule_split_is_logged_as_time(family):  # noqa: ANN001
+    """D-056: 오늘 이미 적은 뒤 '이후 모두'면 일정을 나눈다(앞 일정 오늘까지 + 새 일정 내일부터) → 시각 바뀜"""
+    from datetime import date, timedelta
+
+    from tests.test_people_sync import add_med_and_schedule
+
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    bundle, _, sched = add_med_and_schedule(mom, kid)
+    row = next(r for r in rows_of(mom.pull_all(), "dose_schedule") if r["id"] == sched)
+    today = date.fromisoformat(str(row["starts_on"])[:10])
+    res = mom.push(up("dose_schedule", {"id": sched, "ends_on": today.isoformat()}, row["version"]))
+    assert res[0]["status"] == "ok", res
+    new = {
+        "id": nid(),
+        "person_id": kid,
+        "bundle_id": bundle,
+        "slot": None,
+        "fixed_time": "14:00",
+        "meal": "any",
+        "alert_mode": "sound",
+        "starts_on": (today + timedelta(days=1)).isoformat(),
+    }
+    res = mom.push(up("dose_schedule", new))
+    assert res[0]["status"] == "ok", res
+    kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["bundle_id"] == bundle]
+    assert kinds.count("time") == 1

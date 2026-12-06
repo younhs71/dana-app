@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { useBack } from './back'
 import { useLook } from './look'
 import { Face } from './yeonami'
@@ -50,6 +50,27 @@ export function Screen(props: {
 
 function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
   const back = useTestId('back')
+  const body = useRef<HTMLElement>(null)
+  const foot = useRef<HTMLDivElement>(null)
+  const hasFoot = Boolean(props.footer)
+  // D-048: 아래 고정 버튼 줄이 있는 화면에서 새로 생긴 안내(.notice)가 버튼 뒤에 가리지 않게 — 버튼 줄 높이만큼 띄워 보이게
+  useEffect(() => {
+    const main = body.current
+    if (!main || !hasFoot || typeof MutationObserver === 'undefined') return
+    const seen = new WeakSet<Element>()
+    const show = () => {
+      const fresh = [...main.querySelectorAll('.notice')].filter((n) => !seen.has(n))
+      fresh.forEach((n) => seen.add(n))
+      const last = fresh[fresh.length - 1] as HTMLElement | undefined
+      if (!last) return
+      last.style.scrollMarginBottom = `${(foot.current?.offsetHeight ?? 0) + 12}px`
+      last.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    }
+    main.querySelectorAll('.notice').forEach((n) => seen.add(n)) // 처음부터 있던 안내는 그대로
+    const mo = new MutationObserver(show)
+    mo.observe(main, { childList: true, subtree: true })
+    return () => mo.disconnect()
+  }, [hasFoot])
   return (
     <div
       className={(props.tabs ? 'screen' : 'screen no-tabs') + (props.progress ? ' stepped' : '')}
@@ -83,7 +104,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
           ))}
         </div>
       )}
-      <main className="body">
+      <main className="body" ref={body}>
         {props.progress && props.title && (
           // 인트로 공통 머리(B4): 여남이 엠블럼 + 단계 이름 + 몇 번째. 큰 질문(27)은 아래 Question
           <div className="step-head" aria-hidden>
@@ -96,7 +117,11 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
         )}
         {props.children}
       </main>
-      {props.footer && <div className="next">{props.footer}</div>}
+      {props.footer && (
+        <div className="next" ref={foot}>
+          {props.footer}
+        </div>
+      )}
     </div>
   )
 }

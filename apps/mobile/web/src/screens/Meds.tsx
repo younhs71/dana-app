@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { ro } from '../app/josa'
-import { addDays, hhmm, monthDay } from '../app/time'
+import { addDays, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -173,6 +173,45 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     }
     setMoving(null)
   }
+  /**
+   * '이후 모두'(D-056): 오늘 이 때를 이미 적었거나 시각이 지났으면 오늘 회차는 원래 시각 그대로 두고
+   * 일정을 나눈다 — 지금 일정은 오늘까지(ends_on), 바꾼 시각의 새 일정은 내일부터(서버가 '시각 바뀜'을 남김).
+   * 오늘 이 때가 아직이고 답도 없으면 지금처럼 그 일정의 시각만 바꾼다(오늘 알림도 옮겨 감).
+   */
+  async function fromNowOn(sch: Row, at: string) {
+    const today = todayIso()
+    const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id)
+    const msg = `${ro(hhmm(at))} 바꿨어요 · 다음 알림부터`
+    if (!d || (d.status === null && localToDate(d.plannedAt).getTime() > nowMs())) {
+      await write({ id: sch.id, slot: null, fixed_time: at }, msg)
+      return
+    }
+    const tomorrow = addDays(today, 1)
+    await app.store.write('dose_schedule', { id: sch.id, ends_on: today })
+    const items = await app.store.select('schedule_item', { schedule_id: sch.id })
+    const id = newId()
+    await app.store.write('dose_schedule', {
+      person_id: app.person!,
+      id,
+      bundle_id: sch.bundle_id,
+      slot: null,
+      fixed_time: at,
+      meal: sch.meal ?? 'any',
+      alert_mode: sch.alert_mode ?? 'sound',
+      starts_on: tomorrow,
+      ends_on: sch.ends_on && String(sch.ends_on) >= tomorrow ? sch.ends_on : null,
+    })
+    for (const it of items)
+      await app.store.write('schedule_item', {
+        person_id: app.person!,
+        id: newId(),
+        schedule_id: id,
+        medication_id: it.medication_id,
+        amount: it.amount ?? null,
+      })
+    app.bump()
+    setSaved(`${ro(hhmm(at))} 바꿨어요 · 오늘 적은 것은 그대로, 내일부터`)
+  }
   if (!bundle) return <Screen id="M7" title="약 고치기" onBack={props.onBack} children={null} />
   const ended =
     bundle.status === 'ended' ||
@@ -296,10 +335,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
           <button
             className="btn primary"
             onClick={async () => {
-              await write(
-                { id: moving.s.id, slot: null, fixed_time: moving.at },
-                `${ro(hhmm(moving.at))} 바꿨어요 · 다음 알림부터`,
-              )
+              await fromNowOn(moving.s, moving.at)
               setMoving(null)
             }}
           >

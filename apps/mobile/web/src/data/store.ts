@@ -1,6 +1,7 @@
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
 import { nowDate } from '../app/clock'
+import { localToDate } from '../app/time'
 
 /**
  * 화면이 기록을 읽고 쓰는 단 하나의 길(아키텍처 가-7: 화면은 서버를 기다리지 않는다).
@@ -32,11 +33,12 @@ export const nativeStore: Store = {
   },
   async doses(date, personId) {
     // 네이티브는 답하지 않은 약의 status·movedAt을 빼고 보낸다 → 화면은 늘 null로 받는다
-    return (await DanaCore.doses({ date, personId })).doses.map((d) => ({
+    const all = (await DanaCore.doses({ date, personId })).doses.map((d) => ({
       ...d,
       status: d.status ?? null,
       movedAt: d.movedAt ?? null,
     }))
+    return fromStart(all, (id) => nativeStore.select('dose_schedule', { id }, undefined, 1))
   },
   async answer(occurrenceId, answer, opts) {
     await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })
@@ -46,6 +48,22 @@ export const nativeStore: Store = {
   },
   alarmStatus: () => DanaCore.alarmStatus(),
   requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),
+}
+
+/**
+ * I-030(희성님 결정 12/6 13:21): 약을 등록(일정을 만든)한 때보다 앞선 그날 회차는 묻지 않고 '기록 없음'에도 세지 않는다.
+ * 이미 답한 회차는 그대로 둔다.
+ */
+export async function fromStart(doses: Dose[], schedule: (id: string) => Promise<Row[]>): Promise<Dose[]> {
+  const made = new Map<string, number>()
+  for (const id of new Set(doses.filter((d) => d.status === null).map((d) => d.scheduleId))) {
+    const at = Date.parse(String((await schedule(id))[0]?.created_at ?? ''))
+    if (Number.isFinite(at)) made.set(id, at)
+  }
+  return doses.filter((d) => {
+    const at = made.get(d.scheduleId)
+    return d.status !== null || at === undefined || localToDate(d.plannedAt).getTime() >= at
+  })
 }
 
 export function newId(): string {
@@ -105,7 +123,7 @@ export function memoryStore(
       const pauses = (await store.select('med_pause', { person_id: personId })).filter(
         (p) => !p.deleted_at,
       ) as unknown as PauseRow[]
-      return plan(
+      const planned = plan(
         date,
         schedules.filter((s) => active.has(s.bundle_id)),
         life,
@@ -124,6 +142,9 @@ export function memoryStore(
           movedAt: (occ?.moved_at as string) ?? null,
         }
       })
+      return fromStart(planned as Dose[], async (id) =>
+        t('dose_schedule').get(id) ? [t('dose_schedule').get(id)!] : [],
+      )
     },
     async answer(
       occurrenceId: string,
