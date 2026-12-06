@@ -50,7 +50,7 @@ export function LifeTime(props: { onBack: () => void }) {
     app.bump()
   }
   return (
-    <Screen title="생활 시간" onBack={props.onBack}>
+    <Screen id="MR1" title="생활 시간" onBack={props.onBack}>
       <p className="why">한 번 정하면 다음에 약을 넣을 때 이 시각이 기본으로 들어가요.</p>
       <div className="group">
         {slots.map((s) => (

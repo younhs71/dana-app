@@ -501,6 +501,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
     (m) => todayIso(new Date(String(m.created_at ?? ''))) === date,
   )
   const health = healthOfDay(useRows('health_log', { person_id: who.person, local_date: date }), date)
+  const writerName = useWriterName(who.person)
   const [view, setView] = useState<'day' | 'trend' | 'cal'>('day')
   // 고른 날이 가운데 오게(오늘보다 뒤로는 안 감)
   const end = [addDays(date, 3), todayIso()].sort()[0]
@@ -579,11 +580,12 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
                       ? ` · ${String(r.duration_min)}분쯤`
                       : ' · 얼마나 오래인지 모름' /* I-020: 묻지 않은 기록(아이 폰)도 */
                   }{' '}
-                  ·{' '}
-                  {r.entered_by === who.person
-                    ? '직접 적음'
-                    : `${josa(nameOf(app.persons, String(r.entered_by)), '가')} 대신`}
-                  {Number(r.version ?? 1) > 1 ? ' · 고침' : ''}
+                  · {r.entered_by === who.person ? '직접 적음' : `${josa(writerName(String(r.entered_by)), '가')} 대신`}
+                  {Number(r.version ?? 1) > 1
+                    ? r.updated_by && r.updated_by !== r.entered_by
+                      ? ` · 고침(${writerName(String(r.updated_by))})` // DEC-018 ①: 처음 적은 사람 + 고친 사람
+                      : ' · 고침'
+                    : ''}
                 </p>
                 {props.visit && (
                   <button className="btn text" onClick={props.visit}>

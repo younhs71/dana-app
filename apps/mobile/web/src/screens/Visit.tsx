@@ -291,12 +291,15 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       <h3>약</h3>
       {s.meds.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.meds.map((m) => (
-        <div key={m.bundleId} className="row card">
-          <strong className="grow">{m.name}</strong>
-          <span>
+        // 갭분석 t1528: 묶음 이름은 한 줄(넘치면 …), 숫자는 아래 줄 — '오늘 남음'이 붙어도 이름이 세로로 꺾이지 않게
+        <div key={m.bundleId} className="card" data-testid="X9-med">
+          <strong className="one-line" title={m.name}>
+            {m.name}
+          </strong>
+          <div className="sub">
             먹음 {m.taken} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
             {m.later > 0 && ` · 오늘 남음 ${m.later}`}
-          </span>
+          </div>
         </div>
       ))}
       {changes.map((c) => (

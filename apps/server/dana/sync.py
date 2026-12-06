@@ -166,8 +166,11 @@ def after_write(db: Session, actor: Actor, table: str, v: dict, pid: str) -> Non
 
 
 def _time_only(table: str, changes: dict, current: Any) -> bool:
-    """I-031: '먹었어요' 회차의 먹은 시각만 고치면 결과는 그대로 — 처음 적은 사람(entered_by·entered_via)을 둔다.
+    """적은 사람(entered_by)을 그대로 둘 고치기.
+    I-031: '먹었어요' 회차의 먹은 시각만 고치면 결과는 그대로 — 처음 적은 사람(entered_by·entered_via)을 둔다.
     고친 사람은 updated_by에 남는다."""
+    if table == "symptom_record":
+        return True  # DEC-018 ①(I-035): 아픈 곳은 고쳐도 처음 적은 사람 유지, 고친 사람은 updated_by
     return table == "dose_occurrence" and current.status == "taken" and set(changes) <= {"taken_at"}
 
 

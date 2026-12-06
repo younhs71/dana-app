@@ -650,3 +650,31 @@ def test_time_only_fix_keeps_first_writer(family):  # noqa: ANN001
     mom.push(up("dose_occurrence", {"id": occ, "status": "not_taken"}, base=2))
     got = next(r for r in rows_of(mom.pull_all(), "dose_occurrence") if r["id"] == occ)
     assert got["entered_by"] == family["me"]
+
+
+def test_symptom_fix_keeps_first_writer(family):  # noqa: ANN001
+    """DEC-018 ①(I-035): 아이가 적은 아픈 곳을 엄마가 고쳐도 적은 사람은 아이, 고친 사람은 updated_by"""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    child = _child_phone(family)
+    place = nid()
+    assert mom.push(up("symptom_place", {"id": place, "person_id": kid, "name": "머리"}))[0]["status"] == "ok"
+    rec = nid()
+    now = datetime.now(UTC).replace(microsecond=0)
+    row = {
+        "id": rec,
+        "person_id": kid,
+        "place_id": place,
+        "place_name": "머리",
+        "severity": 3,
+        "severity_word": "c_much",
+        "started_at": iso(now - timedelta(minutes=10)),
+        "local_date": TODAY,
+        "entered_via": "child_phone",
+    }
+    assert child.push(up("symptom_record", row))[0]["status"] == "ok"
+    fix = mom.push(up("symptom_record", {"id": rec, "severity": 5, "severity_word": "c_very"}, base=1))
+    assert fix[0]["status"] == "ok", fix
+    got = next(r for r in rows_of(mom.pull_all(), "symptom_record") if r["id"] == rec)
+    assert got["entered_by"] == kid and got["entered_via"] == "child_phone"
+    assert got["updated_by"] == family["me"] and got["severity"] == 5

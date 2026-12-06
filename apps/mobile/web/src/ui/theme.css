@@ -1224,6 +1224,21 @@ textarea.field {
 .swatch.on {
   border-color: var(--text);
 }
+.swatch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-width: 48px;
+  font-size: var(--t-small, 13px);
+  color: var(--text);
+}
+.swatch-item .swatch {
+  display: block;
+}
 .mascot {
   color: var(--text);
   --nv-body: var(--accent-soft);
@@ -1688,4 +1703,13 @@ html {
   font-size: var(--t-body);
   color: var(--text-sub);
   margin: 4px 0 8px;
+}
+
+/* 한 줄로 자르기(넘치면 …) */
+.one-line {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
 }

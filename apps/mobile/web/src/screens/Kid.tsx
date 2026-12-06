@@ -449,6 +449,8 @@ export function KidShell() {
             </p>
           )}
           <p className="sub center">조금 뒤에 지금은 어떤지 다시 물어볼게요</p>
+          {/* D-043(재오픈): K1 · K2처럼 ♪ 소리로 듣기 */}
+          <Sound text={`${guardian}에게 알렸어요. ${sent ? `${sent}. ` : ''}조금 뒤에 지금은 어떤지 다시 물어볼게요`} />
           <button data-testid="K7-ok" className="btn primary" style={big} onClick={() => setStep('K4')}>
             알았어요
           </button>
