@@ -194,7 +194,8 @@ const NAME = new RegExp(
   `(?:^|[\\s\\]】)])([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+]{0,30}?(?:${FORMS.join('|')}))(?=[\\s\\d(\\[]|$)`,
   'g',
 )
-const STRENGTH = /(\d+(?:\.\d+)?)\s*(mg|밀리그램|밀리그람|mcg|㎎|g|mL|ml|㎖)(?:\s*\/\s*\d*\s*(?:정|캡슐|mL|ml|T))?/i
+// 복합제 함량 '5/50mg'도 한 덩어리로(앞 숫자를 버리면 다른 함량이 된다)
+const STRENGTH = /(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*)\s*(mg|밀리그램|밀리그람|mcg|㎎|g|mL|ml|㎖)(?:\s*\/\s*\d*\s*(?:정|캡슐|mL|ml|T))?/i
 const UNIT = '(정|캡슐|포|mL|ml|㎖|알|T|C|봉)'
 
 /** 약품 코드(예: D12345678)와 '(약)' 같은 머리말은 줄에서 뺀다 */
@@ -343,7 +344,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   const strength = tail.match(STRENGTH)
   const strengthNear = strength && strength.index! <= 2
   const liquidDose = LIQUID.test(name) && strengthNear && /m[lL]|㎖/.test(strength![2])
-  const full = strengthNear && !liquidDose ? `${name} ${strength![1]}${strength![2]}` : name
+  const full = strengthNear && !liquidDose ? `${name} ${strength![1].replace(/\s+/g, '')}${strength![2]}` : name
   const others = (body.slice(0, found.start) + ' ' + (strengthNear ? tail.replace(strength![0], ' ') : tail)).trim()
 
   const inl = inlineDose(others)
@@ -397,7 +398,19 @@ const CODE_BEFORE_NAME = /(?:^|\s)([A-Z]?\d{8,9})\s*(?:\(\s*약\s*\)\s*)?(?=[가
 const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
 
 /** 같은 약 이름(함량 표기·한 글자 오인식 정도 차이) */
+/** 이름에 적힌 함량('10mg', '5/50mg', '500밀리그램')을 비교용으로. 없으면 '' */
+function strengthKey(n: string): string {
+  const m = n.replace(/\s+/g, '').replace(/㎎/g, 'mg').match(/(\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)*)(mg|밀리그램|밀리그람|mcg|g|ml|mL)/i)
+  if (!m) return ''
+  const u = m[2].toLowerCase()
+  return m[1] + (u.startsWith('밀리') ? 'mg' : u)
+}
+
 function sameDrug(a: string, b: string): boolean {
+  // 함량이 둘 다 적혀 있고 다르면 다른 약(같은 제품의 5mg·20mg)
+  const sa = strengthKey(a)
+  const sb = strengthKey(b)
+  if (sa && sb && sa !== sb) return false
   const x = core(a)
   const y = core(b)
   if (x === y) return true
@@ -460,6 +473,8 @@ export function fixOcr(s: string): string {
     .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
     .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
     .replace(/(\d)\s*(?:mog|rng|mq|ng|mgg)(?![a-z])/gi, '$1mg')
+    // 제형 끝말 '캡슐'의 흔한 오인식('캔슐', '캅랩슐')
+    .replace(/(?:캅랩|캅|캔|캠|갭|켑)슐/g, '캡슐')
 }
 
 export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
