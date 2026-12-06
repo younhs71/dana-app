@@ -2,6 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { memoryPeople } from '../data/people'
+import { newId, todayIso } from '../data/store'
 import { KidShell } from '../screens/Kid'
 import { makeCtx, phoneBack, renderWith } from './render'
 
@@ -38,6 +39,38 @@ describe('아이 폰', () => {
     expect(at()).toBe('K1')
     await tap('K1-start')
     expect(at()).toBe('K4')
+  })
+
+  it('D-082: 이은 순간 약 시각이어도 K1 소개를 먼저, 시작하면 K2', async () => {
+    const ctx = makeCtx()
+    const people = memoryPeople(ctx.store, ctx.me)
+    const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+    ctx.me.id = mom
+    const kid = await people.createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: kid, kind: 'bundle', name: '묶음', status: 'active' })
+    await ctx.store.write('dose_schedule', {
+      id: newId(),
+      person_id: kid,
+      bundle_id: b,
+      slot: null,
+      fixed_time: '00:00',
+      starts_on: todayIso(),
+      ends_on: null,
+    })
+    localStorage.removeItem('dana.kidIntro')
+    renderWith(<KidShell />, ctx, kid)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(at()).toBe('K1')
+    await tap('K1-start')
+    expect(at()).toBe('K2')
   })
 
   it('UT-K4-01: 첫 화면은 K4, 아파요 버튼이 있다', async () => {
