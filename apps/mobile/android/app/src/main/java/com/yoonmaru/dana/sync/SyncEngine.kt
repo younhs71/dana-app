@@ -94,8 +94,11 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                 // D-072 · D-076: 권한이 없어 거절된 줄은 되돌린다(있던 줄은 서버 줄로, 새 줄은 지움)
                 if (res.optString("status") == "forbidden") {
                     val row = res.optJSONObject("row")
-                    if (row != null) d.putServerRow(p.table, row)
-                    else if (res.optBoolean("missing")) d.db.delete(p.table, "id = ?", arrayOf(p.rowId))
+                    if (row != null) {
+                        d.putServerRow(p.table, row)
+                    } else if (res.optBoolean("missing")) {
+                        d.db.delete(p.table, "id = ?", arrayOf(p.rowId))
+                    }
                 }
             }
         }
