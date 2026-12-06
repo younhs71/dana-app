@@ -127,6 +127,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [condDraft, setCondDraft] = useState('')
   const [condIdx, setCondIdx] = useState(0)
   const [view, setView] = useState<'all' | 'step'>('all')
+  // FR-PLT-007: OP9에서 고른 보는 방식이 X6 '보는 방식'의 처음 값
+  useEffect(() => setLook({ view }), [view])
   const [meds, setMeds] = useState<Med[]>([])
   const [medDraft, setMedDraft] = useState('')
   const [slots, setSlots] = useState<Slot[]>(['morning', 'dinner'])

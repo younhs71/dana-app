@@ -3,10 +3,11 @@ import { useApp } from '../app/context'
 import type { Row } from '../bridge/core'
 import { Sheet } from '../ui/kit'
 import { telHref, telShow } from '../data/tel'
+import { FamilyCallButton } from './Phones'
 
 /**
  * S10 아플 때 카드(FR-SYE-008): 아픈 곳에 이어진 보호자 안내 · 병원에 알릴 것 · 119 · 가족 부르기.
- * 글은 보호자(관리 권한)가 S9에서 적는다. 병원·가족 번호는 X7에서 적은 것으로 바로 건다(12/5 결정).
+ * 글은 보호자(관리 권한)가 S9에서 적는다. 병원 번호는 X7a, 가족 번호(3명까지, 이 폰에만)는 X7a에서 적은 것으로 바로 건다(12/5 결정).
  */
 const TEL = { display: 'grid', placeItems: 'center', textDecoration: 'none' } as const
 
@@ -16,7 +17,6 @@ export function SickCard(props: { place: Row; person: string; onClose: () => voi
   const self = props.person === app.me
   const who = app.persons.find((p) => p.id === props.person)
   const hospital = telHref(who?.hospital_phone)
-  const family = telHref(who?.guardian_phone)
   async function call() {
     try {
       const n = await app.people.callFamily(props.person)
@@ -53,11 +53,8 @@ export function SickCard(props: { place: Row; person: string; onClose: () => voi
           병원에 전화 · {telShow(who?.hospital_phone)}
         </a>
       )}
-      {family && (
-        <a className="btn" href={family} style={TEL}>
-          가족에게 전화 · {telShow(who?.guardian_phone)}
-        </a>
-      )}
+      {/* FR-SHR-011: 가족 1명이면 바로 전화, 2~3명이면 고르는 시트(번호는 이 폰에만) */}
+      <FamilyCallButton person={props.person} testId="S10-call-family" />
       {self && (
         <button className="btn" onClick={call}>
           가족 부르기

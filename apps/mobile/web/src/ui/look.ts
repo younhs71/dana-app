@@ -87,6 +87,7 @@ export function applyLook(v: Look = current) {
   if (dark) root.dataset.night = ''
   else delete root.dataset.night
   root.dataset.motion = v.motion ?? personMotion
+  root.dataset.view = v.view
   if (v.large) root.dataset.large = ''
   else delete root.dataset.large
 }

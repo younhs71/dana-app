@@ -1434,7 +1434,7 @@ export function More(props: {
           <MoreIcon d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
           <span className="grow">
             <strong>알림</strong>
-            <small>폰 허락 · 배터리 제한 풀기 · 밤 정리</small>
+            <small>울리는 방식 · 미리 알림 · 폰 허락 · 밤 정리</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -1444,7 +1444,7 @@ export function More(props: {
           <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
           <span className="grow">
             <strong>화면</strong>
-            <small>글자 크기 · 색 · 캐릭터 · 야간 · 크게 보기 · 앱 잠금</small>
+            <small>글자 크기 · 색 · 보는 방식 · 앱 잠금 · 화면 캡처</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -1454,7 +1454,7 @@ export function More(props: {
           <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
           <span className="grow">
             <strong>내 정보</strong>
-            <small>부르는 이름 · 동의 다시 보기 · 폰과 앱</small>
+            <small>부르는 이름 · 급할 때 걸 번호 · 동의 다시 보기</small>
           </span>
           <span className="chev" aria-hidden>
             ›

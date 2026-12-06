@@ -9,7 +9,7 @@ import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
 import { useLeaveGuard } from '../ui/leave'
 import { Badge, Chips, ICONS, Screen, Sheet, TestScope } from '../ui/kit'
-import { telHref } from '../data/tel'
+import { FamilyCallButton, useFamilyPhones } from './Phones'
 import { SickCard, SickCardEdit } from './SickCard'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
@@ -267,7 +267,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
   const sec = start ? Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000)) : 0
   const mm = String(Math.floor(sec / 60)).padStart(2, '0')
   const ss = String(sec % 60).padStart(2, '0')
-  const famTel = telHref(app.persons.find((p) => p.id === rec?.person_id)?.guardian_phone)
+  const family = useFamilyPhones(rec ? String(rec.person_id) : null) ?? []
   // 시간을 재는 중엔 폰 뒤로 버튼으로 화면을 떠나지 않는다(앱만 뒤로 가고 시간은 계속 잼). 끝은 '끝났어요'로
   useBack(() => false)
   const [askSev, setAskSev] = useState(false)
@@ -306,21 +306,14 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
       >
         119
       </a>
-      {famTel ? (
-        <a
-          className="btn"
-          data-testid="S3-call-family"
-          href={famTel}
-          style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}
-        >
-          가족에게 전화
-        </a>
+      {family.length ? (
+        <FamilyCallButton person={String(rec!.person_id)} testId="S3-call-family" />
       ) : (
         <>
-          <p className="sub">내 정보에 급할 때 걸 가족 번호를 적어 두면 여기서 바로 걸 수 있어요</p>
+          <p className="sub">급할 때 걸 번호에 가족 번호를 적어 두면 여기서 바로 걸 수 있어요</p>
           {props.openInfo && (
             <button className="btn text" data-testid="S3-add-phone" onClick={props.openInfo}>
-              내 정보에서 번호 적기 ›
+              급할 때 걸 번호 적기 ›
             </button>
           )}
         </>

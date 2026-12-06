@@ -1,0 +1,117 @@
+import { Capacitor } from '@capacitor/core'
+import { useCallback, useEffect, useState } from 'react'
+import { DanaCore, type LocalKey } from '../bridge/core'
+
+/**
+ * 이 폰에만 두는 설정(구앱 설정 반영 Q-45 — 서버로 보내지 않음).
+ * 앱 안(새 APK, appInfo().local): 폰 DB(SQLCipher)의 local_meta. 옛 APK · 브라우저(개발): 화면 저장소.
+ * 알람 설정(ring · pre_min · again_min)을 바꾸면 폰이 앞으로의 알람을 다시 건다.
+ */
+type Info = Awaited<ReturnType<typeof DanaCore.appInfo>>
+let infoP: Promise<Info | null> | null = null
+
+/** 이 APK의 판 · 덧붙인 기능(한 번만 묻는다) */
+export function appFeatures(): Promise<Info | null> {
+  if (!Capacitor.isNativePlatform()) return Promise.resolve(null)
+  infoP ??= DanaCore.appInfo().catch(() => null)
+  return infoP
+}
+
+/** 시험용: 기능 표시를 다시 묻게 */
+export function resetAppFeatures() {
+  infoP = null
+}
+
+const KEY = (k: LocalKey) => `dana.local.${k}`
+const listeners = new Set<() => void>()
+
+export async function localGet(key: LocalKey): Promise<string | null> {
+  const info = await appFeatures()
+  if (info?.local) return (await DanaCore.localGet({ key }).catch(() => ({ value: null }))).value
+  if (key === 'capture_block' && info) return info.captureBlockDefault ? '1' : '0'
+  try {
+    return localStorage.getItem(KEY(key))
+  } catch {
+    return null
+  }
+}
+
+export async function localSet(key: LocalKey, value: string): Promise<void> {
+  const info = await appFeatures()
+  if (info?.local) await DanaCore.localSet({ key, value })
+  else
+    try {
+      localStorage.setItem(KEY(key), value)
+    } catch {
+      // 저장이 안 되면 지금 화면에만
+    }
+  listeners.forEach((f) => f())
+}
+
+/** 화면에서 쓰는 값 하나(읽는 동안 null) */
+export function useLocalPref(key: LocalKey): [string | null, (v: string) => Promise<void>, boolean] {
+  const [value, setValue] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let live = true
+    const read = () =>
+      localGet(key).then((v) => {
+        if (!live) return
+        setValue(v)
+        setReady(true)
+      })
+    void read()
+    listeners.add(read)
+    return () => {
+      live = false
+      listeners.delete(read)
+    }
+  }, [key])
+  const set = useCallback((v: string) => localSet(key, v), [key])
+  return [value, set, ready]
+}
+
+// ── FR-NTF-014 · 015 울리는 방식 · 간격
+
+export type Ring = 'sv' | 'v' | 's'
+export const RINGS: [Ring, string][] = [
+  ['sv', '소리+진동'],
+  ['v', '진동만'],
+  ['s', '소리만'],
+]
+export const PRE_MINS = [5, 10, 15, 30]
+export const AGAIN_MINS = [15, 30, 60]
+export const ringOf = (v: string | null): Ring => (v === 'v' || v === 's' ? v : 'sv')
+export const preOf = (v: string | null) => (PRE_MINS.includes(Number(v)) ? Number(v) : 10)
+export const againOf = (v: string | null) => (AGAIN_MINS.includes(Number(v)) ? Number(v) : 30)
+
+// ── FR-SHR-011 급할 때 걸 가족 번호(3명까지, 사람마다, 이 폰에만)
+
+export interface FamilyPhone {
+  name: string
+  tel: string
+}
+export const MAX_FAMILY_PHONES = 3
+
+export function parseFamily(raw: string | null): Record<string, FamilyPhone[]> {
+  try {
+    const o = JSON.parse(raw ?? '{}') as Record<string, FamilyPhone[]>
+    return o && typeof o === 'object' ? o : {}
+  } catch {
+    return {}
+  }
+}
+
+export function familyOf(raw: string | null, person: string | null | undefined): FamilyPhone[] {
+  if (!person) return []
+  const list = parseFamily(raw)[person]
+  return Array.isArray(list)
+    ? list.filter((f) => f && typeof f.tel === 'string' && f.tel).slice(0, MAX_FAMILY_PHONES)
+    : []
+}
+
+export async function saveFamily(person: string, list: FamilyPhone[]) {
+  const all = parseFamily(await localGet('family_phones'))
+  all[person] = list.slice(0, MAX_FAMILY_PHONES)
+  await localSet('family_phones', JSON.stringify(all))
+}
