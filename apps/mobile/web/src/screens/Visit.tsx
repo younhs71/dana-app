@@ -29,9 +29,10 @@ function useVisits() {
   const app = useApp()
   const all = useRows('visit', { person_id: app.person }, 'starts_at').filter((v) => !v.deleted_at)
   const now = nowMs()
-  const next = all.find((v) => new Date(String(v.starts_at)).getTime() >= now - 3 * 3600_000)
+  const upcoming = all.filter((v) => new Date(String(v.starts_at)).getTime() >= now - 3 * 3600_000)
+  const next = upcoming[0]
   const past = all.filter((v) => new Date(String(v.starts_at)).getTime() < now - 3 * 3600_000).reverse()
-  return { all, next, past }
+  return { all, next, later: upcoming.slice(1), past }
 }
 
 /** X2 진료 */
@@ -43,7 +44,7 @@ export function VisitHome(props: {
   sheet: (visitId: string | null) => void
 }) {
   const app = useApp()
-  const { next, past } = useVisits()
+  const { next, later, past } = useVisits()
   return (
     <Screen
       id="X2"
@@ -86,6 +87,23 @@ export function VisitHome(props: {
             보여 줄 한 장 지금 보기
           </button>
         </div>
+      )}
+      {/* D-094: 다가올 진료가 둘 이상이면 뒤 진료도 모두 — 눌러서 고치기 · 지우기(X8) */}
+      {later.length > 0 && (
+        <>
+          <p className="section">그 뒤 진료</p>
+          {later.map((v) => (
+            <button
+              key={String(v.id)}
+              className="choice"
+              data-testid={`X2-up-${String(v.id)}`}
+              onClick={() => props.edit(String(v.id))}
+            >
+              {visitWhen(String(v.starts_at))}
+              <small>{v.hospital ? `${String(v.hospital)} · ` : ''}일정 고치기 · 지우기</small>
+            </button>
+          ))}
+        </>
       )}
       {past[0] && (
         <>

@@ -391,6 +391,12 @@ export function ChatRoom(props: {
   const [plus, setPlus] = useState(false)
   const [proxy, setProxy] = useState(false)
   const [health, setHealth] = useState<HealthKind | null>(null)
+  const [healthDone, setHealthDone] = useState('')
+  useEffect(() => {
+    if (!healthDone) return
+    const t = setTimeout(() => setHealthDone(''), 6000)
+    return () => clearTimeout(t)
+  }, [healthDone])
   const [pauseOpen, setPauseOpen] = useState(false)
   // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
   // F13 실제 허락 상태로: 알림이 꺼졌는지, 정확한 알람만 꺼졌는지
@@ -509,6 +515,11 @@ export function ChatRoom(props: {
             응원 보내기
           </button>
         </>
+      )}
+      {healthDone && (
+        <p className="notice" role="status" data-testid="C5-done">
+          {healthDone}
+        </p>
       )}
       <button className="btn" aria-label="더 하기" onClick={() => setPlus(true)}>
         ＋
@@ -729,17 +740,22 @@ export function ChatRoom(props: {
           onKind={setHealth}
           onDone={async (line) => {
             setHealth(null)
+            // I-049: 적은 뒤 방에 바로 한 줄 확인(방 줄 쓰기가 늦거나 실패해도 보이게)
+            if (line) setHealthDone(`${line} · 적었어요`)
             if (line && room)
-              await app.store.write('chat_message', {
-                id: newId(),
-                person_id: app.person,
-                room_id: room.id,
-                sender_kind: 'system',
-                kind: 'recorded_line',
-                body: line,
-                quiet: true,
-                created_at: nowDate().toISOString(),
-              })
+              await app.store
+                .write('chat_message', {
+                  id: newId(),
+                  person_id: app.person,
+                  room_id: room.id,
+                  sender_kind: 'system',
+                  sender_id: app.me,
+                  kind: 'recorded_line',
+                  body: line,
+                  quiet: true,
+                  created_at: nowDate().toISOString(),
+                })
+                .catch(() => undefined)
             app.bump()
           }}
         />
@@ -845,7 +861,18 @@ function HealthSheet(props: {
   onDone: (line: string | null) => void
 }) {
   const app = useApp()
+  // I-049: 다시 열면 오늘 적은 값이 골라져 보이게
+  const todayRows = useRows('health_log', { person_id: props.person, local_date: todayIso() }).filter(
+    (r) => !r.deleted_at,
+  )
+  const todayOf = (k: HealthKind) => todayRows.find((r) => r.kind === k)?.value
+  const bodyRaw = todayOf('body')
+  const bodyNow = bodyRaw === undefined || bodyRaw === null ? null : String(bodyRaw)
+  const waterNow = Number(todayOf('water') ?? 0)
+  const sleepRaw = todayOf('sleep')
+  const sleepNow = sleepRaw === undefined || sleepRaw === null ? null : Math.round(Number(sleepRaw) / 60)
   const [sleep, setSleep] = useState<number | null>(null)
+  const sleepPick = sleep ?? sleepNow
   async function save(kind: HealthKind, value: string) {
     await logHealth(app.store, { person: props.person, me: app.me ?? props.person, kind, value })
     const row = (await app.store.select('health_log', { person_id: props.person, local_date: todayIso(), kind }))[0]
@@ -854,9 +881,20 @@ function HealthSheet(props: {
   if (props.kind === 'body')
     return (
       <Sheet title="오늘 몸은 어땠어요?" onClose={() => props.onDone(null)}>
+        {bodyNow && (
+          <p className="sub" data-testid="S4-today">
+            오늘은 '{BODY_WORDS[bodyNow] ?? bodyNow}'로 적었어요. 다시 고르면 고쳐요
+          </p>
+        )}
         {Object.entries(BODY_WORDS).map(([v, w]) => (
-          <button key={v} className="btn answer" onClick={() => save('body', v)}>
-            {w}
+          <button
+            key={v}
+            className={`btn answer${bodyNow === v ? ' on' : ''}`}
+            aria-pressed={bodyNow === v}
+            data-testid={`S4-${v}`}
+            onClick={() => save('body', v)}
+          >
+            {bodyNow === v ? `✓ ${w}` : w}
           </button>
         ))}
         <p className="sub">밤 정리의 '오늘 몸'과 같은 기록이에요. 하루에 한 번이면 돼요</p>
@@ -885,6 +923,9 @@ function HealthSheet(props: {
       {props.kind === 'water' ? (
         <>
           <p className="sub">마신 만큼 눌러요. 오늘 적은 잔 수에 더해요</p>
+          <p className="sub" data-testid="C5-water-today">
+            {waterNow ? `오늘 지금까지 ${waterNow}잔` : '오늘은 아직 안 적었어요'}
+          </p>
           <div className="chips">
             {[1, 2, 3].map((n) => (
               <button key={n} className="chip" onClick={() => save('water', String(n))}>
@@ -900,16 +941,25 @@ function HealthSheet(props: {
             {[4, 5, 6, 7, 8, 9, 10].map((h) => (
               <button
                 key={h}
-                className={`chip${sleep === h ? ' on' : ''}`}
-                aria-pressed={sleep === h}
+                className={`chip${sleepPick === h ? ' on' : ''}`}
+                aria-pressed={sleepPick === h}
                 onClick={() => setSleep(h)}
               >
                 {h}시간
               </button>
             ))}
           </div>
-          <button className="btn primary" disabled={sleep === null} onClick={() => save('sleep', String(sleep! * 60))}>
-            적기
+          {sleepNow !== null && (
+            <p className="sub" data-testid="C5-sleep-today">
+              오늘은 {sleepNow}시간으로 적었어요
+            </p>
+          )}
+          <button
+            className="btn primary"
+            disabled={sleepPick === null || (sleep === null && sleepNow !== null)}
+            onClick={() => save('sleep', String(sleepPick! * 60))}
+          >
+            {sleepNow !== null ? '고쳐 적기' : '적기'}
           </button>
         </>
       )}
