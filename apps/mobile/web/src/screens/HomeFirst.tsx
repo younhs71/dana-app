@@ -126,7 +126,7 @@ function Q(props: { d: string; label: string; onClick: () => void; testid: strin
 
 const CHAT = 'M5 6h14v9H9l-4 3z'
 const PLUS = 'M12 5v14M5 12h14'
-const BODY = 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17.5 9.5h.01'
+export const BODY = 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17.5 9.5h.01'
 const PHONE = 'M8 3h8v18H8zM11 18h2'
 const SHEET = 'M6 3h9l3 3v15H6zM9 10h6M9 14h6'
 

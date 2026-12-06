@@ -243,7 +243,14 @@ export function Chips<T extends string | number>(props: {
   )
 }
 
-export function Sheet(props: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet(props: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  /** 2차 G7: 화면 대신 시트로 여는 것(S1)은 그 화면 이름표를 그대로 */
+  className?: string
+  screenId?: string
+}) {
   // 아래에서 올라온 창이 열려 있으면 폰 뒤로 버튼은 창부터 닫는다
   useBack(() => {
     props.onClose()
@@ -253,10 +260,10 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
   return (
     <div className="sheet-bg" onClick={props.onClose}>
       <div
-        className="sheet"
+        className={props.className ? `sheet ${props.className}` : 'sheet'}
         role="dialog"
         aria-label={props.title}
-        data-testid={sheet}
+        data-testid={props.screenId ? `screen-${props.screenId}` : sheet}
         onClick={(e) => e.stopPropagation()}
       >
         <h2>{props.title}</h2>

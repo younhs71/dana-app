@@ -1939,3 +1939,119 @@ html {
   color: #fff;
   border-color: var(--ink);
 }
+
+/* ── 2차 G7 아픈 곳 기록 시트(B4 v0.81 S1): 지금 화면 위 아래 시트 ── */
+.sheet.sym-sheet {
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+  padding: 12px 16px calc(20px + env(safe-area-inset-bottom));
+  gap: 12px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+.sheet.sym-sheet h2 {
+  font-size: calc(18px * var(--fs));
+  font-weight: 800;
+  margin: 0;
+}
+.sym-sheet .tiles {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.sym-sheet .tile {
+  min-height: 0;
+  padding: 10px 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+}
+.sym-sheet .tile small {
+  display: inline;
+  font-size: inherit;
+  color: inherit;
+}
+.sym-sheet .tile.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.imp-note {
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  color: var(--accent);
+  text-align: left;
+}
+.imp-note:disabled {
+  opacity: 0.6;
+}
+.sym-label {
+  margin: 0 0 6px;
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  color: var(--text-sub);
+}
+.sym-sheet .scale button {
+  min-height: 0;
+  padding: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sym-sheet .scale b {
+  font-size: calc(17px * var(--fs));
+  font-weight: 800;
+}
+.sym-sheet .scale small {
+  font-size: calc(9px * var(--fs));
+}
+.sym-sheet .scale button.on {
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+}
+.sym-sheet .chip {
+  min-height: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: calc(13px * var(--fs));
+}
+.sym-sheet .chip.on {
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: #fff;
+  padding: 9px 12px;
+}
+.tl-btn {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 8px 0 0;
+  text-align: left;
+}
+.sym-foot {
+  gap: 8px;
+}
+.btn.sq {
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.sym-foot .btn.pri {
+  min-height: 56px;
+  border-radius: 16px;
+  font-size: calc(15px * var(--fs));
+  font-weight: 800;
+}
+.sym-link {
+  align-self: center;
+  background: none;
+  border: 0;
+  font-size: calc(11px * var(--fs));
+  color: var(--accent);
+  font-weight: 700;
+}

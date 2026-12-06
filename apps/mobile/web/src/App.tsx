@@ -30,7 +30,7 @@ const API_BASE = import.meta.env.VITE_API_BASE || 'https://dana-api.yoonmaru.com
 
 type Route =
   | { tab: Tab }
-  | { name: 'room' | 'add' | 'life' | 'symptom' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
+  | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
   | { name: 'alarm' | 'info' | 'familyList' | 'display' }
   | { name: 'timer'; record: string }
@@ -92,7 +92,6 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const [first, setFirst] = useState(props.firstTime)
   const firstTab = useRef(false)
   const open = (r: Route) => setStack((s) => [...s, r])
-  const replace = (r: Route) => setStack((s) => [...s.slice(0, -1), r])
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
   // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
   const tab = (t: Tab) => {
@@ -105,126 +104,141 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }], // D-055: 진료(X2)도 아래 탭이 있는 탭 화면
     )
   }
-  const go = (to: ScenarioGo) => open({ name: to })
+  // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
+  const [symptom, setSymptom] = useState(false)
+  const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
     if (stack.length <= 1) return false
     back()
     return true
   }, 0)
-  if ('name' in route) {
-    switch (route.name) {
-      case 'alarm':
-        return <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} />
-      case 'info':
-        return <MyInfo onBack={back} />
-      case 'display':
-        return <Display onBack={back} />
-      case 'familyList':
-        return <FamilyList onBack={back} invite={() => open({ name: 'invite' })} />
-      case 'prn':
-        return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
-      case 'bundle':
-        return <BundleEdit bundleId={route.id} onBack={back} />
-      case 'room':
+  const sheet = symptom && (
+    <SymptomRecord
+      onBack={() => setSymptom(false)}
+      onImportant={(record) => {
+        setSymptom(false)
+        open({ name: 'timer', record })
+      }}
+      editList={() => {
+        setSymptom(false)
+        open({ name: 'places' })
+      }}
+    />
+  )
+  return (
+    <>
+      {renderRoute()}
+      {sheet}
+    </>
+  )
+  function renderRoute() {
+    if ('name' in route) {
+      switch (route.name) {
+        case 'alarm':
+          return <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} />
+        case 'info':
+          return <MyInfo onBack={back} />
+        case 'display':
+          return <Display onBack={back} />
+        case 'familyList':
+          return <FamilyList onBack={back} invite={() => open({ name: 'invite' })} />
+        case 'prn':
+          return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
+        case 'bundle':
+          return <BundleEdit bundleId={route.id} onBack={back} />
+        case 'room':
+          return (
+            <ChatRoom
+              onBack={back}
+              addMed={() => open({ name: 'add' })}
+              go={go}
+              openBundle={(id) => open({ name: 'bundle', id })}
+            />
+          )
+        case 'add':
+          return <AddMed onClose={back} onDone={() => tab('M6')} />
+        case 'life':
+          return <LifeTime onBack={back} />
+        case 'timer':
+          return <ImportantTimer recordId={route.record} onDone={back} openInfo={() => open({ name: 'info' })} />
+        case 'places':
+          return <PlaceList onBack={back} />
+        case 'night':
+          return <NightClose onBack={back} onDone={back} />
+        case 'records':
+          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
+        case 'invite':
+          return <FamilyInvite onBack={back} />
+        case 'family':
+          return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
+        case 'kidSettings':
+          return <KidPhoneSettings onBack={back} phrases={(kind) => open({ name: 'phrases', kind })} />
+        case 'phrases':
+          return <PhraseEdit kind={route.kind} person={app.person!} onDone={back} />
+        case 'visit':
+          return (
+            <VisitHome
+              onBack={back}
+              edit={(visit, memo) => open({ name: 'visitEdit', visit, memo })}
+              sheet={(visit) => open({ name: 'visitSheet', visit })}
+            />
+          )
+        case 'visitEdit':
+          return <VisitEdit visitId={route.visit} memo={route.memo} onDone={back} />
+        case 'visitSheet':
+          return <VisitSheet visitId={route.visit} onBack={back} />
+      }
+    }
+    switch (route.tab) {
+      case 'C7':
         return (
-          <ChatRoom
-            onBack={back}
+          <ChatList
+            tab={tab}
+            open={() => open({ name: 'room' })}
+            family={() => open({ name: 'family' })}
+            firstTime={first}
+            onSeen={() => {
+              setFirst(false)
+              firstTab.current = true
+            }}
+          />
+        )
+      case 'H1':
+        return <Home tab={tab} addMed={() => open({ name: 'add' })} openRoom={() => open({ name: 'room' })} go={go} />
+      case 'M6':
+        return (
+          <MyMeds
+            tab={tab}
             addMed={() => open({ name: 'add' })}
-            go={go}
-            openBundle={(id) => open({ name: 'bundle', id })}
+            open={(id) => open({ name: 'bundle', id })}
+            prn={() => open({ name: 'prn' })}
           />
         )
-      case 'add':
-        return <AddMed onClose={back} onDone={() => tab('M6')} />
-      case 'life':
-        return <LifeTime onBack={back} />
-      case 'symptom':
-        return (
-          <SymptomRecord
-            onBack={back}
-            onImportant={(record) => replace({ name: 'timer', record })}
-            editList={() => open({ name: 'places' })}
-          />
-        )
-      case 'timer':
-        return <ImportantTimer recordId={route.record} onDone={back} openInfo={() => open({ name: 'info' })} />
-      case 'places':
-        return <PlaceList onBack={back} />
-      case 'night':
-        return <NightClose onBack={back} onDone={back} />
-      case 'records':
-        return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
-      case 'invite':
-        return <FamilyInvite onBack={back} />
-      case 'family':
-        return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
-      case 'kidSettings':
-        return <KidPhoneSettings onBack={back} phrases={(kind) => open({ name: 'phrases', kind })} />
-      case 'phrases':
-        return <PhraseEdit kind={route.kind} person={app.person!} onDone={back} />
-      case 'visit':
+      case 'X2':
         return (
           <VisitHome
+            tab={tab}
             onBack={back}
             edit={(visit, memo) => open({ name: 'visitEdit', visit, memo })}
             sheet={(visit) => open({ name: 'visitSheet', visit })}
           />
         )
-      case 'visitEdit':
-        return <VisitEdit visitId={route.visit} memo={route.memo} onDone={back} />
-      case 'visitSheet':
-        return <VisitSheet visitId={route.visit} onBack={back} />
+      case 'X1':
+        return (
+          <More
+            tab={tab}
+            lifeTime={() => open({ name: 'life' })}
+            places={() => open({ name: 'places' })}
+            records={() => open({ name: 'records' })}
+            invite={() => open({ name: 'familyList' })}
+            visit={() => open({ name: 'visit' })}
+            alarm={() => open({ name: 'alarm' })}
+            info={() => open({ name: 'info' })}
+            display={() => open({ name: 'display' })}
+          />
+        )
     }
-  }
-  switch (route.tab) {
-    case 'C7':
-      return (
-        <ChatList
-          tab={tab}
-          open={() => open({ name: 'room' })}
-          family={() => open({ name: 'family' })}
-          firstTime={first}
-          onSeen={() => {
-            setFirst(false)
-            firstTab.current = true
-          }}
-        />
-      )
-    case 'H1':
-      return <Home tab={tab} addMed={() => open({ name: 'add' })} openRoom={() => open({ name: 'room' })} go={go} />
-    case 'M6':
-      return (
-        <MyMeds
-          tab={tab}
-          addMed={() => open({ name: 'add' })}
-          open={(id) => open({ name: 'bundle', id })}
-          prn={() => open({ name: 'prn' })}
-        />
-      )
-    case 'X2':
-      return (
-        <VisitHome
-          tab={tab}
-          onBack={back}
-          edit={(visit, memo) => open({ name: 'visitEdit', visit, memo })}
-          sheet={(visit) => open({ name: 'visitSheet', visit })}
-        />
-      )
-    case 'X1':
-      return (
-        <More
-          tab={tab}
-          lifeTime={() => open({ name: 'life' })}
-          places={() => open({ name: 'places' })}
-          records={() => open({ name: 'records' })}
-          invite={() => open({ name: 'familyList' })}
-          visit={() => open({ name: 'visit' })}
-          alarm={() => open({ name: 'alarm' })}
-          info={() => open({ name: 'info' })}
-          display={() => open({ name: 'display' })}
-        />
-      )
   }
 }
 

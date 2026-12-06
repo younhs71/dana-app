@@ -15,7 +15,7 @@ import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
-import { CheerCard, GuardianFirstCard, QuickFour, SelfFirstCard, TodayCard } from './HomeFirst'
+import { BODY, CheerCard, GuardianFirstCard, QuickFour, SelfFirstCard, TodayCard } from './HomeFirst'
 import { now as nowMs, nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
 
@@ -665,6 +665,7 @@ export function ChatRoom(props: {
             {(
               [
                 ['메모 쓰기', ICONS.pen, () => setMemo('')],
+                ['아픈 곳', BODY, () => props.go('symptom')],
                 ['약 추가 · 약봉투 찍기', ICONS.camera, () => props.addMed()],
                 ['몸 상태', ICONS.child, () => setHealth('body')],
                 ['물 · 잠 기록', ICONS.drop, () => setHealth('water')],
