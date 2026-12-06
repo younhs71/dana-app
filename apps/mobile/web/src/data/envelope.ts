@@ -227,11 +227,15 @@ function cleanBody(text: string): string {
   return text.replace(PREFIX, ' ').replace(SPACED_FORM, '$1$2')
 }
 
+// 설명 글에서 제형 끝말로 끝나 약 이름처럼 보이는 조각('필름코팅정' 오인식, '혈액')
+const JUNK = /^(필름|혈액|수급)/
+
 function findName(text: string): { name: string; end: number; start: number } | null {
   const body = cleanBody(text)
   for (const m of body.matchAll(NAME)) {
     const head = m[1]
-    if (SKIP.test(head) || head.length < 2 || FORMS.includes(head)) continue
+    // 두 글자 이름('노액'·'나정')은 설명 글의 조각이 대부분이라 버린다
+    if (SKIP.test(head) || head.length < 3 || FORMS.includes(head) || JUNK.test(head)) continue
     const start = m.index! + m[0].length - head.length
     return { name: head.replace(/\s+/g, ' ').trim(), start, end: start + head.length }
   }
@@ -437,6 +441,38 @@ const CODE_BEFORE_NAME = /(?:^|\s)([A-Z]?\d{8,9})\s*(?:\(\s*약\s*\)\s*)?(?=[가
 
 const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
 
+/**
+ * 처방전 표에서 숫자 칸(1회 양·횟수·일수)이 약 이름보다 조금 위·아래로 찍혀 따로 한 줄이 된 것을
+ * 숫자가 없는 약 줄에 붙인다. 앞뒤 둘 다 숫자 없는 약 줄이면 세로로 더 가까운 쪽
+ */
+function attachNumberRows(rows: Row[], header: Header | null): void {
+  const mid = (r: Row) => median(r.pieces.filter((p) => p.y !== undefined).map((p) => p.y! + (p.h ?? 0) / 2))
+  const bareMed = (r: Row | undefined) => {
+    if (!r) return false
+    const m = readMed(r, header)
+    return !!m && m.times === null && m.days === null
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]
+    if (r.pieces.length > 4 || !r.pieces.every((p) => NUM_ONLY.test(p.text))) continue
+    const prev = bareMed(rows[i - 1]) ? i - 1 : -1
+    const next = bareMed(rows[i + 1]) ? i + 1 : -1
+    if (prev < 0 && next < 0) continue
+    const to =
+      prev >= 0 && next >= 0
+        ? Math.abs(mid(rows[prev]) - mid(r)) <= Math.abs(mid(rows[next]) - mid(r))
+          ? prev
+          : next
+        : Math.max(prev, next)
+    const t = rows[to]
+    const pieces = [...t.pieces, ...r.pieces].sort((a, b) => (a.x ?? 0) - (b.x ?? 0))
+    // 이름 조각은 그대로 앞에, 숫자는 그 뒤에(글 순서로 숫자를 읽는 약봉투 규칙과 같게)
+    rows[to] = { text: `${t.text} ${r.text}`, pieces }
+    rows.splice(i, 1)
+    i--
+  }
+}
+
 /** 같은 약 이름(함량 표기·한 글자 오인식 정도 차이) */
 /** 이름에 적힌 함량('10mg', '5/50mg', '500밀리그램')을 비교용으로. 없으면 '' */
 function strengthKey(n: string): string {
@@ -521,8 +557,20 @@ export function fixOcr(s: string): string {
       .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
       .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
       .replace(/(\d)\s*(?:mog|rng|mq|ng|mgg)(?![a-z])/gi, '$1mg')
-      // 제형 끝말 '캡슐'의 흔한 오인식('캔슐', '캅랩슐')
-      .replace(/(?:캅랩|캅|캔|캠|갭|켑)슐/g, '캡슐')
+      // 제형 끝말 '캡슐'의 흔한 오인식('캔슐', '캅랩슐', '캡슬', '캡술', '갑셀', '껍슐')
+      .replace(/(?:캅랩|캅|캔|캠|갭|켑|갑|껍)(?:슐|술|슬|셀)|캡(?:술|슬|셀)/g, '캡슐')
+      // '크림'('크립')·'서방정'·'장용정'·'연질캡슐' 가운데가 띄어 읽힌 것
+      .replace(/([가-힣])크립(?=[\s\d([%]|$)/g, '$1크림')
+      .replace(
+        /(서|장|연질)\s(방정|용정|캡슐)(?=[\s\d([/_]|$)/g,
+        (m, a: string, b: string) => ({ 서방정: '서방정', 장용정: '장용정', 연질캡슐: '연질캡슐' })[a + b] ?? m,
+      )
+      // 제형 바로 뒤 함량의 숫자를 글자로 읽은 것('…정BOmg' → '…정80mg', '…정s00mg' → '…정500mg')
+      .replace(/(정|캡슐)([0-9BOoIlSs]{1,4})(?=\s*(?:mg|㎎))/g, (m, f: string, d: string) =>
+        /\d/.test(d) || d.length > 1
+          ? f + d.replace(/[Oo]/g, '0').replace(/B/g, '8').replace(/[Il]/g, '1').replace(/[Ss]/g, '5')
+          : m,
+      )
   )
 }
 
@@ -532,6 +580,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     .map((r) => ({ ...r, text: r.text.replace(/\s+/g, ' ').trim() }))
     .filter((r) => r.text)
   const header = findHeader(rows)
+  attachNumberRows(rows, header)
   const meds: Candidate[] = []
   let received: string | null = null
   let latest: string | null = null
@@ -540,7 +589,8 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   let hospital: string | null = null
   let pharmacy: string | null = null
 
-  for (const r of rows) {
+  let lastMedRow = -100
+  for (const [rowNo, r] of rows.entries()) {
     const t = r.text
     // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
     const dt = t.replace(/(\d) (?=\d)/g, '$1')
@@ -563,6 +613,17 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
 
     const med = readMed(r, header)
     if (!med) {
+      // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
+      // 하나도 못 읽었으면 그 약 값으로(사이에 설명 줄이 끼어도 약 줄 뒤 4줄까지)
+      const last = meds[meds.length - 1]
+      if (last && last.times === null && last.days === null && rowNo - lastMedRow <= 4) {
+        const d = inlineDose(t)
+        if (d.times !== null && d.days !== null) {
+          last.times = d.times
+          last.days = d.days
+          if (d.amount !== null && last.amount === 1) last.amount = d.amount
+        }
+      }
       // 약 줄이 아니면 사진 전체 값으로('1일 3회 5일분' 같은 손글씨·안내 줄)
       const dm = t.match(/(\d{1,3})\s*일\s*분/) ?? t.match(/투약\s*일수\s*:?\s*(\d{1,3})/)
       if (dm && !days && okDays(Number(dm[1]))) days = Number(dm[1])
@@ -582,6 +643,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       continue
     }
     meds.push(med)
+    lastMedRow = rowNo
   }
   // 사진 전체 값이 없으면 약마다 값 중 가장 많은 것
   const most = (xs: (number | null)[]) => {
