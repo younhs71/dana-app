@@ -1,3 +1,4 @@
+import { markUpdateRequired } from '../data/update'
 import { Capacitor } from '@capacitor/core'
 import { DanaCore } from '../bridge/core'
 import { BRIDGE_LEVEL } from '../bridge/level'
@@ -76,7 +77,11 @@ export function createApi(base: string, auth: AuthSource, fetchImpl: FetchLike =
     if (!isAllowedPath(req.path)) throw new ApiError(`허용되지 않은 경로: ${req.path}`, 0)
     let res = await send(req, false)
     if (res.status === 401) res = await send(req, true)
-    if (res.status === 426) throw new ApiError('앱 업데이트가 필요해요', 426)
+    if (res.status === 426) {
+      // FR-PLT-005: 어느 화면에서든 오류 문구 대신 X14a
+      markUpdateRequired()
+      throw new ApiError('앱 업데이트가 필요해요', 426)
+    }
     const text = await res.text()
     return { status: res.status, data: text ? (JSON.parse(text) as T) : null }
   }

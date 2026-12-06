@@ -1367,6 +1367,8 @@ export function More(props: {
   info: () => void
   display: () => void
   help?: () => void
+  appInfo?: () => void
+  recommend?: () => void
 }) {
   const support = useSupportState()
   return (
@@ -1427,6 +1429,19 @@ export function More(props: {
             ›
           </span>
         </button>
+        {/* FR-PLT-009 앱 추천하기(X15): 정해진 소개 글 + 공유, 개인 정보 없음 */}
+        {props.recommend && (
+          <button className="list-row" data-testid="X1-recommend" onClick={props.recommend}>
+            <MoreIcon d="M18 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM18 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 11l8-4M8 13l8 4" />
+            <span className="grow">
+              <strong>앱 추천하기</strong>
+              <small>다나를 아는 분께 소개 글 보내기</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        )}
       </div>
       <p className="section">설정</p>
       <div className="group">
@@ -1475,6 +1490,19 @@ export function More(props: {
                 )}
               </strong>
               <small>자주 묻는 질문 · 묻고 답하기 · 오류 신고</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        )}
+        {/* FR-PLT-005 앱 정보(X14): support 스위치와 상관없이 늘 보임(파일럿에도) */}
+        {props.appInfo && (
+          <button className="list-row" data-testid="X1-appinfo" onClick={props.appInfo}>
+            <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7.5v.5" />
+            <span className="grow">
+              <strong>앱 정보</strong>
+              <small>판 · 업데이트 확인 · 처리방침 · 약관</small>
             </span>
             <span className="chev" aria-hidden>
               ›

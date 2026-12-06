@@ -5,7 +5,7 @@ import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
 import { offlineInvites, serverInvites } from './data/invites'
 import { memoryPeople, serverPeople } from './data/people'
-import { memorySupport, serverSupport, setSupport, type Ticket } from './data/support'
+import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { AddMed } from './screens/AddMed'
@@ -18,6 +18,9 @@ import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
+import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
+import { setDocsApi, type DocKind } from './data/legal'
+import { useUpdateRequired } from './data/update'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
@@ -36,7 +39,8 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
-  | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' }
+  | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' }
+  | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
   | { name: 'kidSettings' }
@@ -104,6 +108,13 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   useScrollPerScreen(route, stack.length)
   const [first, setFirst] = useState(props.firstTime)
   const firstTab = useRef(false)
+  const needUpdate = useUpdateRequired()
+  // FR-PLT-005: 켤 때 판 정보를 한 번 받아(원격 스위치 · update_native) 최소 판 미만이면 X14a
+  useEffect(() => {
+    void getSupport()
+      .enabled()
+      .catch(() => false)
+  }, [])
   const open = (r: Route) => setStack((s) => [...s, r])
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
   // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
@@ -172,6 +183,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       }}
     />
   )
+  // FR-PLT-005: 서버 426 · 최소 판 미만이면 어느 화면에서든 X14a(뒤로 없음)
+  if (needUpdate) return <UpdateRequired />
   return (
     <>
       {renderRoute()}
@@ -191,6 +204,12 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <MyInfo onBack={back} phones={() => open({ name: 'phones' })} />
         case 'phones':
           return <EmergencyPhones onBack={back} />
+        case 'appInfo':
+          return <AppInfo onBack={back} doc={(kind) => open({ name: 'legal', kind })} />
+        case 'legal':
+          return <LegalView kind={route.kind} onBack={back} />
+        case 'recommend':
+          return <Recommend onBack={back} />
         case 'display':
           return <Display onBack={back} />
         case 'familyList':
@@ -371,6 +390,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             info={() => open({ name: 'info' })}
             display={() => open({ name: 'display' })}
             help={() => open({ name: 'help' })}
+            appInfo={() => open({ name: 'appInfo' })}
+            recommend={() => open({ name: 'recommend' })}
           />
         )
     }
@@ -395,6 +416,8 @@ function Root() {
   const invites = useMemo(() => (native ? serverInvites(api) : offlineInvites), [native, api])
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
+  // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
+  useMemo(() => setDocsApi(native ? api : null), [native, api])
   useEffect(() => {
     if (native) DanaCore.webReady().catch(() => undefined)
     // 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록(첫 화면), 없으면 첫 실행

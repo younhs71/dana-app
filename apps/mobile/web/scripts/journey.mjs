@@ -207,6 +207,18 @@ await step('X5a 울리는 방식 · 간격 · X7a 가족 번호(이 폰에만)',
   await click('뒤로')
   await click('뒤로')
 })
+await step('X14 앱 정보 · 업데이트 확인 · X14b 라이선스 · X15 앱 추천', async () => {
+  await click('앱 정보')
+  await page.getByTestId('X14-check').click()
+  await see('최신이에요')
+  await click('오픈소스 라이선스')
+  await see('SQLCipher')
+  await click('뒤로')
+  await click('뒤로')
+  await click('앱 추천하기')
+  await see('이름 · 병 · 기록은 들어가지 않아요')
+  await click('뒤로')
+})
 await step('X10~X13a 도움·문의: 자주 묻는 질문 · 새로 묻기 · 오류 신고', async () => {
   await click('도움·문의')
   await click('자주 묻는 질문')

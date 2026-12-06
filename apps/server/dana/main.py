@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import appver, errors
 from .config import settings
 from .db import session_factory
-from .routers import admin, app_version, devices, drugs, health, jobs, links, metrics, people, support, sync
+from .routers import admin, app_version, devices, drugs, health, jobs, legal, links, metrics, people, support, sync
 
 log = logging.getLogger("dana.api")
 
@@ -65,6 +65,7 @@ app.include_router(links.router)
 app.include_router(metrics.router)
 app.include_router(drugs.router)
 app.include_router(support.router)
+app.include_router(legal.router)
 app.include_router(admin.router)
 
 if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1로 띄웠을 때만
