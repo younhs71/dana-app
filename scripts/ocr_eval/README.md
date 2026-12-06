@@ -111,3 +111,9 @@ PHONE=1 bash scripts/ocr_eval/wsl.sh "/mnt/c/Users/<나>/Documents/OCR TEST" v0.
 - 시험 앱은 `com.yoonmaru.dana.ocreval` 패키지라 폰의 다나 앱·데이터를 건드리지 않는다.
 - 넣은 사진과 결과는 끝나면 폰에서 지운다. 처리는 모두 기기 안(클라우드 아님).
 - 해석만 다시: `parse.mts <lines> <app> [오늘] --nano --dict dict.json`
+
+## 노트북에서(WSL·git·node 없이)
+
+데스크탑에서 만든 꾸러미 `OCR TEST\다나OCR검증\노트북시험\`(run-laptop.cmd · laptop.ps1 · run.ps1 · app-ocreval.apk)를
+'OCR TEST' 폴더째 노트북에 복사하고, 폰을 USB로 연결한 뒤 `run-laptop.cmd`를 두 번 누른다. adb는 Windows용
+Platform-Tools를 `C:\platform-tools`에 풀어 둔다. 결과 `다나OCR검증\run-v0.7-*\lines`를 데스크탑으로 옮겨 채점한다.
