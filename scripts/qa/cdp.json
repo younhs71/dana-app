@@ -1,1 +1,1 @@
-[{"dev": "5570", "js": "H.run(async () => { const log=[]; for(let i=0;i<14;i++){ log.push(i*10+'s '+H.at()); if(H.at()!=='K2' && i>0) break; await H.sleep(10000) } return '아이 :: '+log.join(', ')+' :: '+H.text(200).replace(/\\n/g,' / ') })\n", "note": "아이K2사라짐"}]
+[{"dev":"5572","js":"H.run(async()=>{window.__danaNow(null); for(let i=0;i<4&&H.q(H.at()+'-back');i++){H.q(H.at()+'-back').click(); await H.sleep(400)} return 'reset '+H.at()})"},{"dev":"5570","js":"H.run(async()=>{window.__danaNow(null); return 'reset '+H.at()})"}]
