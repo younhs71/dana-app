@@ -92,3 +92,9 @@ test('사전 맞추기 채점: 있는 이름은 바르게·다르게·확인 필
   // 사전 없이 해석한 결과(needs_check 없음)는 사전 채점을 하지 않는다
   assert.equal(scorePhoto(ref, { ...app, meds: app.meds.map(({ how, needs_check, suggest, ...m }) => m) }).dict, null)
 })
+
+test('약 완전 일치: 이름과 정답 있는 칸이 모두 같아야', () => {
+  const ref = { file: 'p10', meds: [med('약가정 10mg', 1, '정', 3, 5), med('약나정', 1, '정', 2, 5)], received: null }
+  const app = { file: 'p10', meds: [med('약가정 10mg', 1, '정', 3, 5), med('약나정', 1, '정', 3, 5)], received: null }
+  assert.equal(summarize([scorePhoto(ref, app)]).medFull, 50)
+})

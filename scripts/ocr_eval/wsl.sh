@@ -4,6 +4,7 @@
 # 묶음(없으면 합성 실물):
 #   합성  — OCR/DANA_OCR_Test_Package_v1/images, 참조 다나OCR검증/ref-합성
 #   실물  — OCR/약봉투 · OCR/처방전, 참조 다나OCR검증/ref-실물
+#   실물추가 — OCR/약봉투 추가, 참조 다나OCR검증/ref-실물추가(split: 촬영·다운로드로 나눠 집계)
 #   합성2 — OCR/DANA_OCR_V2/약봉투 · 처방전, 참조는 OCR/DANA_OCR_V2/labels.json에서 ref-합성2로 만든다(이름만 채점)
 # 다나OCR검증/dict.json(get_dict.sh)이 있으면 사전 맞추기까지 채점한다(읽기 1,2 + 사전).
 # 결과는 다나OCR검증/run-<판>-합성·실물/ 에 쓴다(lines·app·score). 사진과 결과는 작업 폴더 밖으로 나가지 않는다.
@@ -16,6 +17,7 @@ photos_of() {
   case $1 in
     합성) echo "$WORK/OCR/DANA_OCR_Test_Package_v1/images" ;;
     실물) printf '%s\n' "$WORK/OCR/약봉투" "$WORK/OCR/처방전" ;;
+    실물추가) echo "$WORK/OCR/약봉투 추가" ;;
     합성2) printf '%s\n' "$WORK/OCR/DANA_OCR_V2/약봉투" "$WORK/OCR/DANA_OCR_V2/처방전" ;;
     *) echo "모르는 묶음: $1" >&2; return 1 ;;
   esac
