@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "grep -a -o 'webview_devtools_remote_[0-9]*\\|chrome_devtools_remote' /proc/net/unix | sort -u; pidof com.yoonmaru.dana"}, {"dev": "adb5572", "cmd": "grep -a -o 'webview_devtools_remote_[0-9]*' /proc/net/unix | sort -u; pidof com.yoonmaru.dana"}]
+[{"dev": "adb5570", "cmd": "am force-stop com.yoonmaru.dana; sleep 1; am start -n com.yoonmaru.dana/.MainActivity; sleep 8; grep -a -o 'webview_devtools_remote_[0-9]*' /proc/net/unix | sort -u; pidof com.yoonmaru.dana"}]
