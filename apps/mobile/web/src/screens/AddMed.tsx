@@ -503,6 +503,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                       {[m.times && `하루 ${m.times}번`, m.days && `${m.days}일`].filter(Boolean).join(' · ')}
                     </span>
                   )}
+                  {m.suggest && <span className="sub">혹시 {m.suggest}?</span>}
                 </span>
                 {m.needsCheck && <span className="need-check">확인 필요</span>}
               </div>

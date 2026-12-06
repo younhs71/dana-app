@@ -46,6 +46,18 @@ describe('약 이름 사전 맞추기', () => {
     expect(dict.match('전혀다른이름정')).toBeNull()
   })
 
+  it('한 글자 오인식은 이름을 바꾸지 않고 혹시 이 약?으로만', () => {
+    const e = parseEnvelope([{ text: '가상아자치서방정 1 2 3' }], '2026-12-06')
+    const [m] = checkNames(e, dict)
+    expect(m).toMatchObject({ name: '가상아자치서방정', needsCheck: true, suggest: '가상아자차서방정(성분)' })
+  })
+
+  it('코드로 찾은 약이 읽은 이름과 동떨어지면(코드 오인식) 바꾸지 않는다', () => {
+    const e = parseEnvelope([{ text: '641600020 (약) 전혀딴약정 1 1 3' }], '2026-12-06')
+    const [m] = checkNames(e, dict)
+    expect(m).toMatchObject({ name: '전혀딴약정', needsCheck: true, suggest: '가상가나정20밀리그램' })
+  })
+
   it('봉투 후보에 맞춰 보기: 맞으면 허가 이름, 못 맞추면 확인 필요', () => {
     const e = parseEnvelope(
       ['641600050 (약) 가상옛날 정 [5mg] 1 1 30', '가상다라캡슐 1 2 3', '처음보는정 1 3 5'].map((text) => ({ text })),
