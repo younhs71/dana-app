@@ -121,6 +121,8 @@ def test_phones_linked_flag(family):  # noqa: ANN001
             used = s.execute(sa.text("SELECT used_at FROM invite WHERE status = 'used'")).scalar()
     finally:
         s.close()
+    used = used if isinstance(used, datetime) else datetime.fromisoformat(str(used))  # SQLite는 글자로 준다
+    used = used if used.tzinfo else used.replace(tzinfo=UTC)
     assert datetime.fromisoformat(got["linked_at"].replace("Z", "+00:00")) == used.astimezone(UTC)
     # F4 아이 폰에서 보호자 부르는 말: 챙김 관계에 서버가 채운다
     links = rows_of(mom.pull_all(), "care_link")
