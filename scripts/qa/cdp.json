@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "pidof com.yoonmaru.dana; dumpsys activity activities | grep -m2 -i 'mResumedActivity\\|topResumed'"}, {"dev": "adb5570", "cmd": "am start -n com.yoonmaru.dana/.MainActivity"}]
+[{"dev": "adb5570", "cmd": "am force-stop com.yoonmaru.dana"}, {"dev": "adb5570", "cmd": "am start -W -n com.yoonmaru.dana/.MainActivity"}, {"wait": 8000}, {"dev": "adb5570", "cmd": "pidof com.yoonmaru.dana"}]
