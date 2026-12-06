@@ -207,6 +207,14 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   )
 }
 
+const CHANGE_WORD: Record<string, string> = {
+  start: '먹기 시작',
+  end: '그만 먹음',
+  dose: '양 바뀜',
+  new_bundle: '새 묶음',
+  time: '시각 바뀜',
+}
+
 /** X9 보여 줄 한 장: 지난 진료 다음 날 ~ 이번 진료(또는 오늘). 아픈 곳 먼저 · 약 · 적은 이 */
 export function VisitSheet(props: { visitId: string | null; onBack: () => void }) {
   const app = useApp()
@@ -228,6 +236,9 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   // M10 알림 쉰 기간(기간과 겹치는 것만)
   const pauses = useRows('med_pause', { person_id: person }).filter(
     (p) => !p.deleted_at && String(p.starts_on) <= to && String(p.ends_on) >= from,
+  )
+  const changes = useRows('med_change', { person_id: person }, 'on_date', 200).filter(
+    (c) => String(c.on_date) >= from && String(c.on_date) <= to,
   )
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
@@ -287,6 +298,13 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
             {m.later > 0 && ` · 오늘 남음 ${m.later}`}
           </span>
         </div>
+      ))}
+      {changes.map((c) => (
+        // I-033: 약이 바뀐 날(시작 · 끝 · 양 · 시각)도 한 장에
+        <p key={c.id} className="sub" data-testid="X9-change">
+          약 바뀜: {String(bundles.find((b) => b.id === c.bundle_id)?.name ?? '약')} · {monthDay(String(c.on_date))}{' '}
+          {CHANGE_WORD[String(c.kind)] ?? '바뀜'}
+        </p>
       ))}
       {pauses.map((p) => (
         <p key={p.id} className="sub">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MoodPic } from '../ui/yeonami'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
 import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay } from '../app/time'
@@ -348,6 +348,15 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   const [place, setPlace] = useState<string | null>(null)
   const words = WORDS[who.scale] ?? WORDS.adult5
   const yes = who.via === 'self' ? '먹었어요' : '먹였어요'
+  // I-032: 적힌 줄은 적은 사람에 맞춰 — 본인(아이)이 직접 적었으면 '먹었어요 · ○○ 직접', 다른 가족이면 '○○가 적음'
+  const occ = useRows('dose_occurrence', { person_id: who.person, local_date: today })
+  const writerName = useWriterName(who.person)
+  const takenWord = (id: string) => {
+    const by = String(occ.find((o) => o.id === id)?.entered_by ?? '')
+    if (!by || by === app.me) return yes
+    if (by === who.person) return `먹었어요 · ${nameOf(app.persons, who.person)} 직접`
+    return `${yes} · ${josa(writerName(by), '가')} 적음`
+  }
 
   async function noPain() {
     if (noneDay.length === 0)
@@ -401,7 +410,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
       {done.map((d) => (
         <div key={d.id} className="row done-line" data-testid={`S8-done-${d.id}`}>
           <span className="grow sub">
-            ✓ {slotName(d)} · {hhmm(d.plannedAt)} · {d.status === 'taken' ? yes : '안 먹었어요'}
+            ✓ {slotName(d)} · {hhmm(d.plannedAt)} · {d.status === 'taken' ? takenWord(d.id) : '안 먹었어요'}
           </span>
           <button className="btn text small" data-testid="S8-fix-dose" onClick={() => setTimeFor(d.id)}>
             고치기 ›

@@ -18,7 +18,7 @@ import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Badge, Chips, Choice, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
+import { Badge, Check, Chips, Choice, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
@@ -167,6 +167,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [famInv, setFamInv] = useState<Invite | null>(null)
   const [kidInv, setKidInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
+  useEffect(() => setError(''), [step]) // D-059: 화면이 바뀌면 앞 화면의 저장 오류를 지움
   const [busy, setBusy] = useState(false)
   const [reading, setReading] = useState(false)
 
@@ -1604,25 +1605,6 @@ function InviteCode(props: { inv: Invite; text: string }) {
         링크 보내기
       </button>
     </>
-  )
-}
-
-function Check(props: { on: boolean }) {
-  return (
-    <span className={props.on ? 'check on' : 'check'} aria-hidden>
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M5 12l5 5 9-10" />
-      </svg>
-    </span>
   )
 }
 

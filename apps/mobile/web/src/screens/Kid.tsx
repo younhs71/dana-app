@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { DanaCore } from '../bridge/core'
-import { nameOf, RECENT, useApp, useRows } from '../app/context'
+import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
 import { shown } from '../data/rows'
@@ -610,6 +610,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
   const app = useApp()
   const cheers = usePhrases(app.person, 'cheer').texts
   const isKid = app.persons.find((p) => p.id === app.person)?.relation === 'child'
+  const writerName = useWriterName(app.person) // D-050: 다른 보호자(Dad) 말도 부르는 말로
   const room = useRows('chat_room', app.person ? { person_id: app.person, kind: 'family' } : null)[0]
   const msgs = [...useRows('chat_message', room ? { room_id: room.id } : null, 'created_at desc', RECENT)].reverse()
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
@@ -661,7 +662,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
       {msgs.map((m) => (
         <div key={m.id} className={m.sender_id === app.me ? 'bubble me' : 'bubble'}>
           <div className="sub">
-            {nameOf(app.persons, String(m.sender_id))} · {hhmm(String(m.created_at))}
+            {writerName(String(m.sender_id))} · {hhmm(String(m.created_at))}
           </div>
           {String(m.body)}
         </div>

@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { addDays } from '../app/time'
+import { memoryPeople } from '../data/people'
+import { currentSchedules } from '../data/planner'
+import { newId, todayIso } from '../data/store'
+import { NightClose } from '../screens/Body'
+import { DoseCard } from '../screens/Dose'
+import { InviteAccept } from '../screens/Family'
+import { makeCtx, renderWith } from './render'
+
+/** 재시험 R4(시험 지시문 v0.7) 개발 쪽 화면 시험 */
+async function family() {
+  const ctx = makeCtx()
+  const people = memoryPeople(ctx.store, ctx.me)
+  const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+  ctx.me.id = me
+  const kid = await people.createOther({
+    display_name: '하늘',
+    birth_year: 2016,
+    relation: 'child',
+    phone_kind: 'child',
+  })
+  return { ctx, me, kid }
+}
+
+async function dose(ctx: ReturnType<typeof makeCtx>, person: string, at: string) {
+  const b = newId()
+  await ctx.store.write('med_bundle', { id: b, person_id: person, kind: 'bundle', name: '묶음', status: 'active' })
+  await ctx.store.write('dose_schedule', {
+    id: newId(),
+    person_id: person,
+    bundle_id: b,
+    slot: null,
+    fixed_time: at,
+    starts_on: todayIso(),
+    ends_on: null,
+  })
+  return (await ctx.store.doses(todayIso(), person))[0]
+}
+
+describe('D-060 · DEC-017 ①', () => {
+  it('1시간 넘게 남은 회차는 시각만, 답 버튼 없음', async () => {
+    const { ctx, me } = await family()
+    const d = await dose(ctx, me, '12:00')
+    renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T07:00:00`)} />, ctx, me)
+    expect(await screen.findByTestId('C1-later')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '먹었어요' })).toBeNull()
+  })
+  it('1시간 안이면 답 버튼', async () => {
+    const { ctx, me } = await family()
+    const d = await dose(ctx, me, '12:00')
+    renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T11:10:00`)} />, ctx, me)
+    expect(await screen.findByRole('button', { name: '먹었어요' })).toBeTruthy()
+  })
+})
+
+describe('D-050(R4) 다른 보호자 답', () => {
+  it('다른 보호자는 챙김 관계의 부르는 말로', async () => {
+    const { ctx, me, kid } = await family()
+    const dad = newId()
+    await ctx.store.write('care_link', { id: newId(), person_id: kid, guardian_id: dad, guardian_name: 'Dad' })
+    const d = await dose(ctx, kid, '00:01')
+    await ctx.store.write('dose_occurrence', {
+      id: d.id,
+      person_id: kid,
+      status: 'taken',
+      taken_at: new Date().toISOString(),
+      entered_by: dad,
+      entered_via: 'guardian',
+    })
+    const got = (await ctx.store.doses(todayIso(), kid))[0]
+    renderWith(<DoseCard dose={got} />, ctx, me, kid)
+    expect((await screen.findByTestId('C2-answer')).textContent).toMatch(/Dad(이|가) 답함/)
+  })
+})
+
+describe('D-054(R4) 보호자 폰 칸', () => {
+  it('체크 칸 모양 + 안 눌렀으면 안내 한 줄', async () => {
+    renderWith(<InviteAccept needName onBack={vi.fn()} onDone={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('부르는 말'), { target: { value: 'Dad' } })
+    const box = await screen.findByTestId('OGC-guardian')
+    expect(box.querySelector('.check')).toBeTruthy()
+    expect(screen.getByTestId('OGC-guardian-hint')).toBeTruthy()
+    fireEvent.click(box)
+    expect(screen.queryByTestId('OGC-guardian-hint')).toBeNull()
+  })
+})
+
+describe('D-058 나뉜 일정', () => {
+  it('앞 일정(오늘까지)은 숨기고 새 일정은 내일부터', () => {
+    const today = todayIso()
+    const rows = currentSchedules(
+      [
+        { id: 'a', bundle_id: 'b', starts_on: addDays(today, -3), ends_on: today, fixed_time: '13:00' },
+        { id: 'c', bundle_id: 'b', starts_on: addDays(today, 1), ends_on: null, fixed_time: '14:00' },
+        { id: 'm', bundle_id: 'b', starts_on: addDays(today, -3), ends_on: null, slot: 'morning' },
+        { id: 'x', bundle_id: 'b', starts_on: addDays(today, -9), ends_on: addDays(today, -1), slot: 'dinner' },
+      ],
+      today,
+    )
+    expect(rows.map((r) => r.id).sort()).toEqual(['c', 'm'])
+    expect(rows.find((r) => r.id === 'c')!.from).toBe(addDays(today, 1))
+  })
+  it('그만 먹기(끝날만 있고 이어지는 일정 없음)는 끝날까지 보임', () => {
+    const today = todayIso()
+    const rows = currentSchedules([{ id: 'a', bundle_id: 'b', starts_on: today, ends_on: addDays(today, 2) }], today)
+    expect(rows).toHaveLength(1)
+  })
+})
+
+describe('I-032 오늘 정리 적힌 줄', () => {
+  it('아이가 직접 적은 줄은 먹었어요 · 이름 직접', async () => {
+    const { ctx, me, kid } = await family()
+    const d = await dose(ctx, kid, '00:01')
+    await ctx.store.write('dose_occurrence', {
+      id: d.id,
+      person_id: kid,
+      local_date: todayIso(),
+      status: 'taken',
+      taken_at: new Date().toISOString(),
+      entered_by: kid,
+      entered_via: 'child_phone',
+    })
+    renderWith(<NightClose onBack={vi.fn()} onDone={vi.fn()} />, ctx, me, kid)
+    expect((await screen.findByTestId(`S8-done-${d.id}`)).textContent).toContain('먹었어요 · 하늘 직접')
+  })
+})
