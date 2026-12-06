@@ -374,6 +374,8 @@ export function ChatRoom(props: {
   const allDone = doses.length > 0 && doses.every((d) => d.status === 'taken' || d.status === 'not_taken')
   // C4 답 안 한 물음: 시각이 지난 기록 없는 약 + 열린 여남이 물음. 최근 것부터
   const now = nowMs()
+  // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
+  const self = app.person === app.me
   const pending: Pending[] = [
     ...doses
       .filter((d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() <= now)
@@ -385,7 +387,6 @@ export function ChatRoom(props: {
       )
       .map((m) => ({ at: Date.parse(String(m.created_at ?? '')) || 0, msg: m })),
   ].sort((a, b) => b.at - a.at)
-  const self = app.person === app.me
   const family = useRows('care_link', where).filter((l) => l.guardian_id !== app.person)
   const [plus, setPlus] = useState(false)
   const [proxy, setProxy] = useState(false)
