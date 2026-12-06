@@ -632,7 +632,7 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
       <p className="section">응원 보내기</p>
       <div className="chips">
         {cheers.map((t) => (
-          <button key={t} className="chip" onClick={() => cheer(t)}>
+          <button key={t} className="chip" data-testid={`F3-cheer-${cheers.indexOf(t)}`} onClick={() => cheer(t)}>
             {t}
           </button>
         ))}
@@ -641,13 +641,13 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
         <input
           className="field grow"
           aria-label="직접 쓰기"
-          data-testid="K4p-write"
+          data-testid="F3-write"
           placeholder="직접 쓰기"
           value={text}
           maxLength={100}
           onChange={(e) => setText(e.target.value)}
         />
-        <button className="btn small answer" disabled={!text.trim()} onClick={() => cheer(text)}>
+        <button className="btn small answer" data-testid="F3-send" disabled={!text.trim()} onClick={() => cheer(text)}>
           보내기
         </button>
       </div>

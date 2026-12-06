@@ -663,10 +663,10 @@ export function ChatRoom(props: {
         ) : (
           // 보호자 방(B4 F3/G3): 대신 적기 · 응원 보내기
           <>
-            <button className="btn primary" onClick={() => props.go('symptom')}>
+            <button className="btn primary" data-testid="C1-record" onClick={() => props.go('symptom')}>
               대신 적기
             </button>
-            <button className="btn" onClick={() => props.go('family')}>
+            <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
               응원 보내기
             </button>
           </>
@@ -980,7 +980,7 @@ export function Home(props: {
           <strong>
             {nameOf(app.persons, app.person)} 오늘 · 약 {countDone(doses)} · 아픈 곳 {painToday}번
           </strong>
-          <button className="btn small" onClick={() => props.go('family')}>
+          <button className="btn small" data-testid="H1-cheer" onClick={() => props.go('family')}>
             응원 보내기
           </button>
         </div>
