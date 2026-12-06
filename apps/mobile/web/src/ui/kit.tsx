@@ -324,3 +324,23 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
     </nav>
   )
 }
+
+/** 체크 동그라미(동의 · 고르기 칸) */
+export function Check(props: { on: boolean }) {
+  return (
+    <span className={props.on ? 'check on' : 'check'} aria-hidden>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M5 12l5 5 9-10" />
+      </svg>
+    </span>
+  )
+}

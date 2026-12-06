@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { localDay, monthDay, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
@@ -553,7 +553,8 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
   const [ask, setAsk] = useState<{ kind: 'perm' | 'remove' | 'leave'; person: string; guardian: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
-  const name = (id: unknown) => nameOf(app.persons, String(id)) || '가족'
+  const writerName = useWriterName(app.person)
+  const name = (id: unknown) => writerName(String(id)) // D-050: 다른 보호자도 부르는 말로
 
   function open(kind: 'perm' | 'remove' | 'leave', person: string, guardian: string) {
     setFail('')

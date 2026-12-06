@@ -1,3 +1,4 @@
+import type { Row } from '../bridge/core'
 import { occurrenceId } from './uuid5'
 
 /**
@@ -90,4 +91,28 @@ export const SLOT_LABEL: Record<Slot, string> = {
   lunch: '점심',
   dinner: '저녁',
   bedtime: '자기 전',
+}
+
+/**
+ * D-058: 지금 보여 줄 일정(내 약 · 약 고치기). '이후 모두'로 나뉜 일정은 앞 일정(오늘까지)이 다음 날부터 이어지는
+ * 새 일정으로 바뀌었으므로 앞 일정은 숨기고, 아직 시작 전인 새 일정에는 '내일부터'처럼 붙인다.
+ * 이미 끝난 일정(끝날 < 오늘)도 숨긴다. 모두 끝난 묶음(끝난 약)은 그대로 다 보인다.
+ */
+export function currentSchedules(rows: Row[], today: string): (Row & { from: string | null })[] {
+  const next = (d: string) => {
+    const x = new Date(`${d}T12:00:00Z`)
+    x.setUTCDate(x.getUTCDate() + 1)
+    return x.toISOString().slice(0, 10)
+  }
+  const live = rows.filter((s) => !s.ends_on || String(s.ends_on) >= today)
+  if (live.length === 0) return rows.map((s) => ({ ...s, from: null }))
+  return live
+    .filter(
+      (s) =>
+        !s.ends_on ||
+        !rows.some(
+          (o) => o.id !== s.id && o.bundle_id === s.bundle_id && String(o.starts_on) === next(String(s.ends_on)),
+        ),
+    )
+    .map((s) => ({ ...s, from: String(s.starts_on ?? '') > today ? String(s.starts_on) : null }))
 }

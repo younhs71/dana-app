@@ -78,3 +78,8 @@ export function notYet(
         : Date.parse(String(d.planned_at ?? ''))
   return Number.isFinite(at) && at > nowMs
 }
+
+/** D-058: 시작 전 일정 이름표 — 내일이면 '내일부터', 아니면 'n월 n일부터' */
+export function fromLabel(day: string, today: string): string {
+  return day === addDays(today, 1) ? '내일부터' : `${monthDay(day)}부터`
+}

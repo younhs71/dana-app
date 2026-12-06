@@ -31,10 +31,12 @@ export function AppProvider(props: {
   people: People
   invites: Invites
   me: string | null
+  /** 처음 고른 사람(시험용, 없으면 나) */
+  person?: string | null
   children: ReactNode
 }) {
   const [me, setMe] = useState(props.me)
-  const [person, setPerson] = useState<string | null>(props.me)
+  const [person, setPerson] = useState<string | null>(props.person ?? props.me)
   const [everyone, setEveryone] = useState(false)
   const [persons, setPersons] = useState<Row[]>([])
   const [tick, setTick] = useState(0)
@@ -112,6 +114,19 @@ export function useRows(table: string, where: Record<string, unknown> | null, or
 
 export function nameOf(persons: Row[], id: string | null | undefined): string {
   return String(persons.find((p) => p.id === id)?.display_name ?? '')
+}
+
+/**
+ * D-050(R4): 기록 · 말을 쓴 사람의 이름. 내가 챙기는 사람이면 그 이름, 다른 보호자(Dad 등)는 사람 행이 없으므로
+ * 그 사람을 챙기는 관계(care_link.guardian_name, 이을 때 서버가 채움)에서. 없으면 '가족'
+ */
+export function useWriterName(person: string | null): (id: string) => string {
+  const links = useRows('care_link', person ? { person_id: person } : null)
+  const { persons } = useApp()
+  return (id: string) =>
+    nameOf(persons, id) ||
+    String(links.find((l) => l.guardian_id === id && !l.deleted_at && l.guardian_name)?.guardian_name ?? '') ||
+    '가족'
 }
 
 /** 대화방에 보이는 최근 말 수(오래 써도 화면이 무거워지지 않게) */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { nameOf, RECENT, useApp, useRows } from '../app/context'
-import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
-import { SLOT_LABEL, type Slot } from '../data/planner'
+import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
+import { addDays, fromLabel, hhmm, localDay, localToDate, monthDay } from '../app/time'
+import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
@@ -319,6 +319,7 @@ export function ChatRoom(props: {
   openBundle?: (id: string) => void
 }) {
   const app = useApp()
+  const writerName = useWriterName(app.person)
   const doses = useDoses()
   const where = app.person ? { person_id: app.person } : null
   const meds = useRows('medication', where)
@@ -545,7 +546,7 @@ export function ChatRoom(props: {
             )
           // D-030 내가 쓴 말만 오른쪽, 가족·아이가 쓴 말은 왼쪽에 누가 썼는지
           const mine = !m.sender_id || m.sender_id === app.me
-          const who = mine ? '' : nameOf(app.persons, String(m.sender_id)) || '가족'
+          const who = mine ? '' : writerName(String(m.sender_id))
           if (m.kind === 'memo')
             return (
               <div key={m.id} className={mine ? 'bubble me' : 'bubble'}>
@@ -1317,13 +1318,16 @@ function MyMedsOne(props: {
                 ›
               </span>
             </button>
-            {schedules
-              .filter((s) => s.bundle_id === b.id)
+            {currentSchedules(
+              schedules.filter((s) => s.bundle_id === b.id),
+              today,
+            )
               .sort((x, y) => timeOf(x).localeCompare(timeOf(y)))
               .map((s) => (
                 <div key={s.id} className="row dose-row med-row">
                   <span className="when big">{hhmm(timeOf(s))}</span>
                   <span className="grow">
+                    {s.from && <b className="pill">{fromLabel(s.from, today)}</b>}
                     {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'}
                     {s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : ''}
                     <small>

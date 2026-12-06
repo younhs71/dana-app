@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { ro } from '../app/josa'
-import { addDays, hhmm, localToDate, monthDay } from '../app/time'
+import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
-import { SLOT_LABEL, type Slot } from '../data/planner'
+import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -274,10 +274,14 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
       {!ended && schedules.length > 0 && (
         <>
           <p className="section">먹는 때 · 시각을 바꾸면 이번만/이후 모두를 골라요</p>
-          {schedules.map((s) => (
+          {/* D-058: 나뉜 일정의 앞 일정(오늘까지)은 고칠 칸으로 두지 않음 */}
+          {currentSchedules(schedules, todayIso()).map((s) => (
             <div key={s.id} className="card">
               <div className="row">
-                <strong className="grow">{s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}</strong>
+                <strong className="grow">
+                  {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}
+                  {s.from && <small className="sub"> · {fromLabel(s.from, todayIso())}</small>}
+                </strong>
                 <input
                   className="field time"
                   type="time"
@@ -317,7 +321,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
               </div>
             ))}
           </div>
-          <p className="sub">바뀐 날은 지난 기록 추이와 진료 한 장에도 표시돼요</p>
+          <p className="sub">바뀐 날은 진료 한 장(보여 줄 한 장)에도 적혀요</p>
         </>
       )}
       {saved && <p className="notice">{saved}</p>}

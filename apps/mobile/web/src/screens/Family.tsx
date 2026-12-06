@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { sayTime } from '../app/time'
 import { inviteUrl, InviteError, type Invite } from '../data/invites'
-import { Chips, Choice, Next, Question, Screen, useTestId } from '../ui/kit'
+import { Check, Chips, Choice, Next, Question, Screen, useTestId } from '../ui/kit'
 import { failMessage } from '../data/people'
 
 /**
@@ -168,13 +168,22 @@ export function InviteAccept(props: {
           />
           {name.trim() && (
             // OG2 동의 ③: 보호자 폰으로 들어올 때만(아이 폰은 이름을 비우므로 묻지 않음)
-            <button
-              className={asGuardian ? 'agree on' : 'agree'}
-              aria-pressed={asGuardian}
-              onClick={() => setAsGuardian((v) => !v)}
-            >
-              이 폰을 보호자 폰으로 새로 시작해요
-            </button>
+            // D-054(R4): 누를 칸인 줄 알게 동의처럼 체크 칸 모양 + 안 눌렀으면 한 줄 안내
+            <>
+              <button
+                className={asGuardian ? 'agree all on' : 'agree all'}
+                data-testid="OGC-guardian"
+                aria-pressed={asGuardian}
+                onClick={() => setAsGuardian((v) => !v)}
+              >
+                <Check on={asGuardian} />이 폰을 보호자 폰으로 새로 시작해요
+              </button>
+              {!asGuardian && (
+                <p className="sub" data-testid="OGC-guardian-hint">
+                  보호자 폰이면 위 칸을 눌러 주세요 · 아이 폰이면 부르는 말을 비워 두세요
+                </p>
+              )}
+            </>
           )}
         </>
       )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
 import type { Dose } from '../bridge/core'
@@ -71,6 +71,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
   const [sheet, setSheet] = useState<'later' | 'time' | 'early' | null>(null)
   const skipped = useRows('dose_exception', { occurrence_id: dose.id })
   const occ = useRows('dose_occurrence', { id: dose.id })[0]
+  const writerName = useWriterName(app.person)
   const self = app.person === app.me
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const yes = self ? '먹었어요' : child ? '먹였어요' : '대신 적기'
@@ -93,7 +94,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
     // D-050: 내가 적은 답만 오른쪽, 아이·다른 가족이 적은 답은 왼쪽에 누가 답했는지(D-030과 같은 기준)
     const writer = occ?.entered_by ? String(occ.entered_by) : ''
     const mine = !writer || writer === app.me
-    const who = mine ? '' : nameOf(app.persons, writer) || '가족'
+    const who = mine ? '' : writerName(writer)
     return (
       <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
         {who && <span className="sub">{josa(who, '가')} 답함</span>}
@@ -123,6 +124,19 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
       </div>
     )
   }
+
+  // DEC-017 ①(D-060): 예정(미룬) 시각 1시간 전부터만 답 — 그 전엔 시각만(대화방 D-004 · 오늘 정리 DEC-015와 한 기준)
+  const at = dose.status === 'postponed' && dose.movedAt ? Date.parse(dose.movedAt) : planned.getTime()
+  if (at - now.getTime() > 3600_000)
+    return (
+      <Say label={`${slotName(dose)} 물음`}>
+        <div className="row" data-testid="C1-later">
+          <strong className="grow">{slotName(dose)}</strong>
+          <span className="when">{hhmm(dose.movedAt ?? dose.plannedAt)}</span>
+        </div>
+        <span className="sub">약 먹을 때가 되면 물어볼게요 · 1시간 전부터 적을 수 있어요</span>
+      </Say>
+    )
 
   return (
     <Say label={`${slotName(dose)} 물음`}>
