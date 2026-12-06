@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { KidShell } from '../screens/Kid'
+import { addBack } from '../ui/back'
 import { makeCtx, phoneBack, renderWith } from './render'
 
 /** I-001: 아이 폰(Kid) '상' 시나리오 화면 단위 시험 */
@@ -85,6 +86,18 @@ describe('아이 폰', () => {
     await tap('K4-hurt')
     expect(at()).toBe('K5')
     expect(document.querySelectorAll('[data-testid^="K5-place-"]').length).toBeGreaterThan(0)
+  })
+
+  it('UT-K5-05(D-098): K5에서 폰 뒤로는 K4(다른 틀의 처리기가 뒤에 붙어도)', async () => {
+    await kidPhone()
+    const stray = addBack(0, () => true)
+    await tap('K4-hurt')
+    expect(at()).toBe('K5')
+    await act(async () => {
+      phoneBack()
+    })
+    expect(at()).toBe('K4')
+    stray()
   })
 
   it('UT-K6: 곳을 고르면 세기(K6), 폰 뒤로는 K5로', async () => {

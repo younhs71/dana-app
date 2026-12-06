@@ -292,7 +292,11 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
       if (link) await store.write('care_link', { id: link.id, permission })
     },
     async removeGuardian(personId, guardianId) {
-      const link = (await store.select('care_link', { person_id: personId, guardian_id: guardianId }))[0]
+      const all = (await store.select('care_link', { person_id: personId })).filter((l) => !l.deleted_at)
+      const link = all.find((l) => l.guardian_id === guardianId)
+      // 서버와 같은 규칙: 마지막 같이 기록 가족은 빠질 수 없다(FAM0007)
+      if (link?.permission === 'manage' && !all.some((l) => l.id !== link.id && l.permission === 'manage'))
+        throw new FamilyError(FAMILY_ERRORS.FAM0007)
       if (link) await store.write('care_link', { id: link.id }, { delete: true })
     },
     callFamily: () => Promise.reject(new NeedNetwork('서버 없음')),

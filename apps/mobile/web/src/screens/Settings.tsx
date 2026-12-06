@@ -559,6 +559,12 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
   const canManage = useCanManage()
   const others = links.filter((l) => l.guardian_id !== app.person)
   const managers = links.filter((l) => l.permission === 'manage').length
+  // D-099: 내가 그 사람의 마지막 같이 기록 가족이면 '그만 보기'를 끄고 까닭을 한 줄(서버 FAM0007과 같은 기준)
+  const allLinks = useRows('care_link', mine.length ? {} : null).filter((l) => !l.deleted_at)
+  const soleMe = (person: unknown) =>
+    allLinks.some((l) => l.person_id === person && l.guardian_id === app.me && l.permission === 'manage') &&
+    !allLinks.some((l) => l.person_id === person && l.guardian_id !== app.me && l.permission === 'manage')
+  const soleNames = [...new Set(mine.map((l) => String(l.person_id)))].filter((p) => p !== app.me && soleMe(p))
   // 고를 일: 권한 바꾸기 · 빼기 · (내가 챙기는 사람) 그만 보기
   const [ask, setAsk] = useState<{ kind: 'perm' | 'remove' | 'leave'; person: string; guardian: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -657,6 +663,8 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
             {(canManage || l.guardian_id === app.me) && (
               <button
                 className="btn text"
+                disabled={l.guardian_id === app.me && soleMe(app.person)}
+                aria-describedby={l.guardian_id === app.me && soleMe(app.person) ? 'sole-me' : undefined}
                 onClick={() => open(l.guardian_id === app.me ? 'leave' : 'remove', app.person!, String(l.guardian_id))}
               >
                 {l.guardian_id === app.me ? '그만 보기' : '빼기'}
@@ -676,13 +684,24 @@ export function FamilyList(props: { onBack: () => void; invite: () => void }) {
                   <Badge d={ICONS.child} small />
                   <strong className="grow">{nameOf(app.persons, String(l.person_id))}</strong>
                   <span className="pill">{PERM[String(l.permission)] ?? ''}</span>
-                  <button className="btn text" onClick={() => open('leave', String(l.person_id), app.me!)}>
+                  <button
+                    className="btn text"
+                    disabled={soleMe(l.person_id)}
+                    aria-describedby={soleMe(l.person_id) ? 'sole-me' : undefined}
+                    onClick={() => open('leave', String(l.person_id), app.me!)}
+                  >
                     그만 보기
                   </button>
                 </div>
               ))}
           </div>
         </>
+      )}
+      {soleNames.length > 0 && (
+        <p className="sub" id="sole-me">
+          {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 그만 볼 수 없어요.
+          다른 가족을 초대해 '같이 기록'으로 정하면 그만 볼 수 있어요
+        </p>
       )}
       {canManage && managers <= 1 && others.some((l) => l.permission === 'manage') && (
         <p className="sub" id="last-manager">
