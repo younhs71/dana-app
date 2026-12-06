@@ -1,6 +1,13 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import cheer from '../assets/yeonami/cheer.webp'
+import wordmarkPic from '../assets/intro/O00_wordmark@2x.png'
+import emblemPic from '../assets/intro/O00_emblem@2x.png'
+import doneEmblem from '../assets/intro/O10_emblem@2x.png'
+import symMed from '../assets/intro/O01_sym_med@2x.png'
+import symFamily from '../assets/intro/O01_sym_family@2x.png'
+import symRecord from '../assets/intro/O01_sym_record@2x.png'
+import viewAll from '../assets/intro/OP9_preview_all.svg'
+import viewStep from '../assets/intro/OP9_preview_step.svg'
 import { useApp } from '../app/context'
 import { sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
@@ -340,10 +347,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         return (
           <Screen footer={<Next label="시작하기" onClick={() => go('O01')} />}>
             <div className="welcome">
-              <p className="wordmark" aria-label="다나">
-                DANA
-              </p>
-              <img className="welcome-pic" src={cheer} alt="" aria-hidden />
+              {/* D-041 CI 글자 로고 · 엠블럼(DANA_CI_V2.3에서 자름) */}
+              <img className="wordmark-pic" src={wordmarkPic} alt="다나 DANA" />
+              <img className="emblem-pic" src={emblemPic} alt="" aria-hidden />
               <p className="q">
                 약은 꼬박꼬박,
                 <br />몸 상태는 바로바로.
@@ -377,13 +383,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <Question q="다나는 이 세 가지를 같이 해요" />
             {(
               [
-                ['bell', '약 먹을 시간을 알려 줘요', "알림에서 바로 '먹었어요'를 눌러요"],
-                ['family', '가족과 같이 봐요', '먹었는지, 몸은 어떤지 가족 폰에도 보여요'],
-                ['calendar', '기록이 남아요', '누른 것과 적은 것이 쌓여 진료 때 한 장이 돼요'],
+                [symMed, '약 먹을 시간을 알려 줘요', "알림에서 바로 '먹었어요'를 눌러요"],
+                [symFamily, '가족과 같이 봐요', '먹었는지, 몸은 어떤지 가족 폰에도 보여요'],
+                [symRecord, '기록이 남아요', '누른 것과 적은 것이 쌓여 진료 때 한 장이 돼요'],
               ] as const
-            ).map(([icon, t, sub]) => (
+            ).map(([pic, t, sub]) => (
               <div key={t} className="list-row">
-                <Badge d={ICONS[icon]} />
+                <img className="sym-pic" src={pic} alt="" aria-hidden />
                 <span className="grow">
                   <strong>{t}</strong>
                   <small>{sub}</small>
@@ -826,22 +832,31 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   : '이 폰 화면을 보여 주는 방식이에요. 설정에서 언제든 바꿀 수 있어요.'
               }
             />
-            <Choice
-              on={view === 'all'}
-              title="한 화면에 모두"
-              sub="익숙한 분께 · 빨라요"
-              onClick={() => setView('all')}
-            />
-            <Choice
-              on={view === 'step'}
-              title="한 단계씩 천천히"
-              sub={
-                !isOther && (age <= 13 || age >= 65)
-                  ? '질문 하나씩 · 큰 버튼 · 나이에 맞춰 골라 뒀어요'
-                  : '질문 하나씩 · 큰 버튼'
-              }
-              onClick={() => setView('step')}
-            />
+            {/* D-041 OP9 미리보기 그림 두 장을 나란히(B4 OP9) */}
+            <div className="view-pick">
+              <button
+                className={view === 'all' ? 'choice on' : 'choice'}
+                data-testid="OP9-all"
+                aria-pressed={view === 'all'}
+                onClick={() => setView('all')}
+              >
+                <img src={viewAll} alt="" aria-hidden />한 화면에 모두
+                <small>익숙한 분께 · 빨라요</small>
+              </button>
+              <button
+                className={view === 'step' ? 'choice on' : 'choice'}
+                data-testid="OP9-step"
+                aria-pressed={view === 'step'}
+                onClick={() => setView('step')}
+              >
+                <img src={viewStep} alt="" aria-hidden />한 단계씩 천천히
+                <small>
+                  {!isOther && (age <= 13 || age >= 65)
+                    ? '질문 하나씩 · 큰 버튼 · 나이에 맞춰 골라 뒀어요'
+                    : '질문 하나씩 · 큰 버튼'}
+                </small>
+              </button>
+            </div>
           </Screen>
         )
       case 'OM1':
@@ -1395,6 +1410,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         ]
         return (
           <Screen footer={<Next label="시작하기" onClick={() => props.onDone()} />}>
+            <img className="done-emblem" src={doneEmblem} alt="" aria-hidden />
             <Question q={`${name}의 기록을 시작할 준비가 됐어요`} />
             <div className="group">
               {lines.map(([ok, title, sub, to]) => (
@@ -1489,6 +1505,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       case 'OG10':
         return (
           <Screen footer={<Next label="시작하기" onClick={() => props.onDone()} />}>
+            <img className="done-emblem" src={doneEmblem} alt="" aria-hidden />
             <Question q="가족의 기록을 같이 볼 준비가 됐어요" />
             <div className="group">
               <div className="row place-row">
