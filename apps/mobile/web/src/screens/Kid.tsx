@@ -57,10 +57,12 @@ export function KidShell() {
     return true
   }, 0)
   const setting = usePersonSetting(me)
+  const free = freeTextOn(setting?.child_free_text)
   const sendPhrases = usePhrases(me, 'send').texts
   const [place, setPlace] = useState<string | null>(null)
   const [took, setTook] = useState('') // D-043 K3 '✓ 아침 약 8:41 먹었어요'
   const [draft, setDraft] = useState('')
+  const [focusWrite, setFocusWrite] = useState(false) // K8 '다른 말 적기' → K4 적기 칸
   const typedAt = useRef(0)
   const now = nowDate()
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
@@ -294,7 +296,7 @@ export function KidShell() {
         <div className="bubble kid-cheer">{String(newCheer.body)}</div>
         <Sound text={`${josa(guardian, '가')} 응원을 보냈어요. ${String(newCheer.body)}`} />
         <p className="section">{guardian}에게 답하기</p>
-        <div className="say-list">
+        <div className="say-grid" data-testid="K8-grid">
           {sendPhrases.slice(0, 4).map((t) => (
             <button
               key={t}
@@ -307,6 +309,20 @@ export function KidShell() {
               {t}
             </button>
           ))}
+        </div>
+        <div className="say-list">
+          {free && (
+            <button
+              className="btn"
+              data-testid="K8-write"
+              onClick={() => {
+                markCheer()
+                setFocusWrite(true)
+              }}
+            >
+              다른 말 적기
+            </button>
+          )}
           <button className="btn text" onClick={markCheer}>
             다음에 답할게요
           </button>
@@ -442,20 +458,25 @@ export function KidShell() {
       return (
         <Screen id="K4p" title={`${guardian}에게 보낼 말`} onBack={() => setStep('K4')}>
           <p className="center sub">누르면 바로 가요</p>
-          <div className="say-list">
-            {sendPhrases.map((t) => (
-              <button
-                key={t}
-                className="btn answer"
-                onClick={async () => {
-                  await send('send_phrase', t)
-                  setStep('K4')
-                }}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+          {phraseGroups(sendPhrases).map((g) => (
+            <div key={g.name} className="say-group">
+              <p className="section">{g.name}</p>
+              <div className="say-list">
+                {g.texts.map((t) => (
+                  <button
+                    key={t}
+                    className="btn answer"
+                    onClick={async () => {
+                      await send('send_phrase', t)
+                      setStep('K4')
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </Screen>
       )
   }
@@ -509,7 +530,7 @@ export function KidShell() {
         >
           ＋
         </button>
-        {freeTextOn(setting?.child_free_text) && (
+        {free && (
           <>
             <input
               className="field grow"
@@ -518,8 +539,12 @@ export function KidShell() {
               placeholder={`${guardian}에게 적기`}
               maxLength={200}
               value={draft}
+              autoFocus={focusWrite}
               onChange={(e) => setDraft(e.target.value)}
-              onFocus={() => (typedAt.current = nowMs())}
+              onFocus={() => {
+                typedAt.current = nowMs()
+                setFocusWrite(false)
+              }}
               onBlur={() => (typedAt.current = nowMs())}
             />
             <button
@@ -657,4 +682,17 @@ export function FamilyRoom(props: { onBack: () => void; settings?: () => void })
       </div>
     </Screen>
   )
+}
+
+/** D-043 K4p 보낼 말 묶음(B4 K4p). 기본 문구는 뜻으로 나누고, 고친·더한 말은 '내가 정한 말' */
+const GROUPS: { name: string; texts: string[] }[] = [
+  { name: '마음 전하기', texts: ['고마워요', '사랑해요', '보고 싶어요', '나 잘했지?', '괜찮아요'] },
+  { name: '지금 나는', texts: ['졸려요', '배고파요', '심심해요'] },
+  { name: '부탁해요', texts: ['전화해 줘요', '언제 와요?'] },
+]
+export function phraseGroups(texts: string[]): { name: string; texts: string[] }[] {
+  const out = GROUPS.map((g) => ({ name: g.name, texts: texts.filter((t) => g.texts.includes(t)) }))
+  const known = new Set(GROUPS.flatMap((g) => g.texts))
+  out.push({ name: '내가 정한 말', texts: texts.filter((t) => !known.has(t)) })
+  return out.filter((g) => g.texts.length > 0)
 }

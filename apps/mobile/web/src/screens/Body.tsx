@@ -8,12 +8,13 @@ import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
 import { useLeaveGuard } from '../ui/leave'
-import { Chips, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
 import { telHref } from '../data/tel'
 import { SickCard, SickCardEdit } from './SickCard'
 import { slotName, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar, Trend } from './Records'
 import { josa } from '../app/josa'
+import { PersonChips } from './PersonChips'
 import { nowDate } from '../app/clock'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
@@ -173,6 +174,14 @@ export function SymptomRecord(props: {
       <Chips options={START} value={ago} onChange={setAgo} />
       <p className="section">얼마나 오래 · 안 골라도 돼요</p>
       <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />
+      <p className="section">사진 · 영상</p>
+      <button className="btn small row" disabled data-testid="S1-photo" aria-describedby="S1-photo-why">
+        <Badge d={ICONS.camera} small />
+        사진 더하기
+      </button>
+      <p className="sub" id="S1-photo-why">
+        다음 업데이트(1.5단계)에서 쓸 수 있어요
+      </p>
       <button className="btn text" onClick={props.editList}>
         아픈 곳 목록 고치기
       </button>
@@ -327,6 +336,8 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   const who = useWho()
   const doses = useDoses()
   const open = doses.filter((d) => d.status !== 'taken' && d.status !== 'not_taken')
+  const done = doses.filter((d) => d.status === 'taken' || d.status === 'not_taken')
+  const [editRec, setEditRec] = useState<Row | null>(null)
   const today = todayIso()
   const records = useRows('symptom_record', { person_id: who.person, local_date: today })
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
@@ -385,6 +396,27 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
       </div>
       <strong>오늘 약</strong>
       {open.length === 0 && <p className="sub">오늘 약은 모두 적혀 있어요</p>}
+      {done.map((d) => (
+        <div key={d.id} className="row done-line" data-testid={`S8-done-${d.id}`}>
+          <span className="grow sub">
+            ✓ {slotName(d)} · {hhmm(d.plannedAt)} · {d.status === 'taken' ? yes : '안 먹었어요'}
+          </span>
+          <button className="btn text small" data-testid="S8-fix-dose" onClick={() => setTimeFor(d.id)}>
+            고치기 ›
+          </button>
+          {timeFor === d.id && (
+            <TakenTimeSheet
+              dose={d}
+              onClose={() => setTimeFor(null)}
+              onPick={async (iso) => {
+                await app.store.answer(d.id, 'taken', { takenAt: iso, personId: who.person })
+                setTimeFor(null)
+                app.bump()
+              }}
+            />
+          )}
+        </div>
+      ))}
       {open.map((d) => (
         <div key={d.id} className="card">
           <div className="row">
@@ -421,12 +453,19 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
         </div>
       ))}
       <strong>오늘 몸</strong>
-      {records.length > 0 && (
-        <p className="sub">
-          낮에 적은 것: {records.map((r) => `${hhmm(String(r.started_at))} ${String(r.place_name)}`).join(' · ')}{' '}
-          (그대로 두고 더 적어요)
-        </p>
-      )}
+      {records.length > 0 && <p className="sub">낮에 적은 것은 그대로 두고 더 적어요</p>}
+      {records.map((r) => (
+        <div key={String(r.id)} className="row done-line">
+          <span className="grow sub">
+            ✓ {hhmm(String(r.started_at))} {String(r.place_name)} ·{' '}
+            {words.find((w) => w.n === Number(r.severity))?.label ?? ''}
+          </span>
+          <button className="btn text small" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
+            고치기 ›
+          </button>
+        </div>
+      ))}
+      {editRec && <RecordEdit rec={editRec} words={words} onClose={() => setEditRec(null)} />}
       <button className={noneDay.length ? 'chip on' : 'chip'} onClick={noPain}>
         아픈 곳 없었어요
       </button>
@@ -476,6 +515,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
       title={who.person === app.me ? '지난 기록' : `지난 기록 · ${nameOf(app.persons, who.person)}`}
       onBack={props.onBack}
     >
+      <PersonChips />
       <Chips
         options={[
           { value: 'day', label: '하루' },

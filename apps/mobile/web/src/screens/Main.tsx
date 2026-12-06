@@ -16,38 +16,7 @@ import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { countDone, done, DoseCard, nextDose, slotName, useDoses } from './Dose'
 import { now as nowMs, nowDate } from '../app/clock'
-
-/** 여러 명을 챙기면 위에 사람 칩(GM 사람 탭, MVP는 사람 탭만) */
-function PersonChips(props: { all?: boolean }) {
-  const app = useApp()
-  if (app.persons.length < 2) return null
-  const all = Boolean(props.all && app.everyone)
-  return (
-    <div className="chips" role="tablist">
-      {props.all && (
-        <button
-          role="tab"
-          aria-selected={all}
-          className={all ? 'chip on' : 'chip'}
-          onClick={() => app.setEveryone(true)}
-        >
-          전체
-        </button>
-      )}
-      {app.persons.map((p) => (
-        <button
-          key={p.id}
-          role="tab"
-          aria-selected={!all && p.id === app.person}
-          className={!all && p.id === app.person ? 'chip on' : 'chip'}
-          onClick={() => app.setPerson(p.id)}
-        >
-          {p.id === app.me ? '나' : String(p.display_name)}
-        </button>
-      ))}
-    </div>
-  )
-}
+import { PersonChips } from './PersonChips'
 
 /** C7 대화 목록: 사람마다 여남이 방 + 가족 방(B5 2.1 첫 화면) */
 export function ChatList(props: {
@@ -106,7 +75,7 @@ export function ChatList(props: {
         {pull.busy ? '새로 받는 중…' : '당기거나 누르면 새로 받아요'}
       </button>
       {props.firstTime && (
-        <div className="card soft">
+        <Sheet title="처음 한 번 · 다나 둘러보기" onClose={() => props.onSeen?.()}>
           {/* I-015: 아래 칸 수(4·5)에 맞춰 */}
           <strong>다나는 아래 {five ? '다섯' : '네'} 칸에서 찾아요</strong>
           <div className="tour">
@@ -129,10 +98,10 @@ export function ChatList(props: {
               {five ? '가족·설정' : '진료·가족·설정'}
             </span>
           </div>
-          <button className="btn small" onClick={props.onSeen}>
+          <button className="btn primary" data-testid="C7a-ok" onClick={props.onSeen}>
             알았어요
           </button>
-        </div>
+        </Sheet>
       )}
       {visible.map((id) => {
         const p = app.persons.find((x) => x.id === id)
@@ -681,23 +650,27 @@ export function ChatRoom(props: {
           <div className="plus-grid">
             {(
               [
-                ['메모 쓰기', () => setMemo('')],
-                ['약 추가 · 약봉투 찍기', () => props.addMed()],
-                ['몸 상태', () => setHealth('body')],
-                ['물 · 잠 기록', () => setHealth('water')],
-                ['진료 한 장', () => props.go('visit')],
-                ['달력', () => props.go('records')],
-              ] as [string, () => void][]
-            ).map(([label, run]) => (
+                ['메모 쓰기', ICONS.pen, () => setMemo('')],
+                ['약 추가 · 약봉투 찍기', ICONS.camera, () => props.addMed()],
+                ['몸 상태', ICONS.child, () => setHealth('body')],
+                ['물 · 잠 기록', ICONS.drop, () => setHealth('water')],
+                ['진료 한 장', ICONS.image, () => props.go('visit')],
+                ['달력', ICONS.calendar, () => props.go('records')],
+                ...(self && family.length > 0
+                  ? ([['가족에게 보내기', ICONS.family, () => props.go('family')]] as const)
+                  : []),
+              ] as (readonly [string, string, () => void])[]
+            ).map(([label, icon, run]) => (
               <button
                 key={label}
-                className="btn answer"
+                className="btn answer plus-item"
                 onClick={() => {
                   setPlus(false)
                   run()
                 }}
               >
-                {label}
+                <Badge d={icon} small />
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -1291,7 +1264,13 @@ function MyMedsOne(props: {
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const visits = useRows('visit', where)
   const supplyLine = supply(meds, visits, todayIso()).line
-  const shown = bundles.filter((b) => (b.status === 'ended') === ended)
+  // D-045 M9: 정한 날까지만 먹는 묶음은 그날이 지나면 '끝난 약'에
+  const today = todayIso()
+  const overByDate = (b: (typeof bundles)[number]) => {
+    const sc = schedules.filter((x) => x.bundle_id === b.id)
+    return sc.length > 0 && sc.every((x) => x.ends_on && String(x.ends_on) < today)
+  }
+  const shown = bundles.filter((b) => (b.status === 'ended' || overByDate(b)) === ended)
   const isPrn = (b: (typeof bundles)[number]) => meds.some((m) => m.bundle_id === b.id && m.is_prn)
   return (
     <>
