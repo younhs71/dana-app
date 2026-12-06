@@ -7,6 +7,13 @@ export interface Med {
   dose_unit: string | null
   times_per_day: number | null
   days: number | null
+  // 참조에만: 이 이름이 허가 목록 사전에 있어야 하는가(합성 묶음 2판의 expected_match)
+  in_dict?: boolean
+  // 앱에만(parse --dict): 사전 맞추기 결과
+  item_seq?: string | null
+  how?: string | null
+  needs_check?: boolean
+  suggest?: string | null
 }
 
 /** 사진 한 장의 결과. 참조(<사진>.ref.json)와 앱(<사진>.app.json)이 같은 모양 */

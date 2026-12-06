@@ -25,6 +25,12 @@ cd ~/dana-app && git pull
 bash scripts/ocr_eval/wsl.sh "/mnt/c/Users/<나>/Documents/OCR TEST" v0.1
 ```
 
+묶음을 골라 돌리려면 판 이름 뒤에 적는다(없으면 `합성 실물`). 합성 묶음 2판(이름만 정답, 사전 맞추기 채점 포함):
+
+```
+bash scripts/ocr_eval/wsl.sh "/mnt/c/Users/<나>/Documents/OCR TEST" v0.5 합성2
+```
+
 작업 폴더 구조와 결과 위치는 `wsl.sh` 머리말 참고. 아래 1~4는 단계별로 돌릴 때.
 
 ## 1. OCR 시험 모드 빌드(ocreval)
@@ -61,6 +67,8 @@ node --experimental-strip-types scripts/ocr_eval/parse.mts <run-판>/lines <run-
 
 - 합성 시험 묶음(DANA_OCR_Test_Package, 정답 있음):
   `python scripts/ocr_eval/answer_key.py <DANA_OCR_QA.xlsx> <ref>`
+- 합성 묶음 2판(DANA_OCR_V2, 이름과 '사전에 있는 이름인가'만 정답): `python scripts/ocr_eval/labels_key.py <labels.json> <ref>`
+  (wsl.sh가 처음 돌 때 알아서 만든다)
 - 실제 사진: Claude가 대화 안에서 읽어 같은 모양의 JSON을 만든다(아래). 읽기 어려운 칸은 `null`과 `reasons`.
 
 ```json

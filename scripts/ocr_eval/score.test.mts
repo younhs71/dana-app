@@ -59,3 +59,36 @@ test('앱 해석 결과를 그대로 채점에 넣을 수 있다', () => {
   const s = scorePhoto({ file: 'p3', meds: [med('약A정 10mg', 1, '정', 3, 5)], received: '2026-12-04' }, app)
   assert.equal(s.cellsToFix, 0)
 })
+
+test('사전 맞추기 채점: 있는 이름은 바르게·다르게·확인 필요, 없는 이름은 맞춰 버림·확인 필요', () => {
+  const n = (name: string) => ({ ...med(name, 1, '정', null, null), dose_amount: null, dose_unit: null })
+  const ref = {
+    file: 'p9',
+    meds: [
+      { ...n('약가정 10mg'), in_dict: true },
+      { ...n('약나정'), in_dict: true },
+      { ...n('약다정'), in_dict: true },
+      { ...n('가상라정'), in_dict: false },
+      { ...n('가상마정'), in_dict: false },
+    ],
+    received: null,
+  }
+  const app = {
+    file: 'p9',
+    meds: [
+      { ...n('약가정10밀리그램'), how: 'exact', needs_check: false },
+      { ...n('약나정'), how: 'exact', needs_check: false },
+      { ...n('약다정'), how: null, needs_check: true },
+      { ...n('가상라정'), how: null, needs_check: true, suggest: '약라정' },
+      { ...n('가상마정'), how: 'near', needs_check: false },
+    ],
+    received: null,
+  }
+  const d = summarize([scorePhoto(ref, app)]).dict
+  assert.deepEqual(
+    { ...d },
+    { realTotal: 3, realOk: 2, realWrong: 0, realCheck: 1, realMissing: 0, fakeTotal: 2, fakeMatched: 1, fakeCheck: 1, fakeMissing: 0, fakeSuggest: 1 },
+  )
+  // 사전 없이 해석한 결과(needs_check 없음)는 사전 채점을 하지 않는다
+  assert.equal(scorePhoto(ref, { ...app, meds: app.meds.map(({ how, needs_check, suggest, ...m }) => m) }).dict, null)
+})

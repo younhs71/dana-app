@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
 # 다나 OCR 기준선 한 번에(WSL, 다나 러너가 있는 PC): 빌드 → 에뮬레이터 1대 → 설치 → 읽기 → 해석 → 채점 → 정리
-#   bash scripts/ocr_eval/wsl.sh <작업 폴더> <판 이름>
-# 작업 폴더(예: /mnt/c/Users/<나>/Documents/OCR TEST)에 이런 것이 있어야 한다:
-#   OCR/DANA_OCR_Test_Package_v1/images · OCR/약봉투 · OCR/처방전 (사진)
-#   다나OCR검증/ref-합성 · 다나OCR검증/ref-실물 (참조 결과)
+#   bash scripts/ocr_eval/wsl.sh <작업 폴더> <판 이름> [묶음 …]
+# 묶음(없으면 합성 실물):
+#   합성  — OCR/DANA_OCR_Test_Package_v1/images, 참조 다나OCR검증/ref-합성
+#   실물  — OCR/약봉투 · OCR/처방전, 참조 다나OCR검증/ref-실물
+#   합성2 — OCR/DANA_OCR_V2/약봉투 · 처방전, 참조는 OCR/DANA_OCR_V2/labels.json에서 ref-합성2로 만든다(이름만 채점)
+# 다나OCR검증/dict.json(get_dict.sh)이 있으면 사전 맞추기까지 채점한다(읽기 1,2 + 사전).
 # 결과는 다나OCR검증/run-<판>-합성·실물/ 에 쓴다(lines·app·score). 사진과 결과는 작업 폴더 밖으로 나가지 않는다.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-WORK=${1:?작업 폴더}; VER=${2:?판 이름(예: v0.1)}
+WORK=${1:?작업 폴더}; VER=${2:?판 이름(예: v0.1)}; shift 2
+SETS=("$@"); [ ${#SETS[@]} -gt 0 ] || SETS=(합성 실물)
 EV="$WORK/다나OCR검증"
+photos_of() {
+  case $1 in
+    합성) echo "$WORK/OCR/DANA_OCR_Test_Package_v1/images" ;;
+    실물) printf '%s\n' "$WORK/OCR/약봉투" "$WORK/OCR/처방전" ;;
+    합성2) printf '%s\n' "$WORK/OCR/DANA_OCR_V2/약봉투" "$WORK/OCR/DANA_OCR_V2/처방전" ;;
+    *) echo "모르는 묶음: $1" >&2; return 1 ;;
+  esac
+}
 PORT=5562; export ANDROID_SERIAL=emulator-$PORT
 # 안드로이드 SDK·Node·Java: 두 폰 시험(desk.sh)과 같은 곳에서 빌려 쓴다
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -21,7 +32,13 @@ if [ -n "$TOOL" ]; then
 fi
 export PATH="$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH"
 for t in node npm java adb emulator avdmanager; do command -v $t >/dev/null || { echo "$t 를 못 찾았어요"; exit 1; }; done
-[ -d "$EV/ref-합성" ] && [ -d "$EV/ref-실물" ] || { echo "참조 결과 폴더가 없어요: $EV/ref-합성 · ref-실물"; exit 1; }
+for s in "${SETS[@]}"; do
+  photos_of "$s" >/dev/null || exit 1
+  if [ "$s" = 합성2 ] && [ ! -d "$EV/ref-합성2" ]; then
+    python3 "$ROOT/scripts/ocr_eval/labels_key.py" "$WORK/OCR/DANA_OCR_V2/labels.json" "$EV/ref-합성2"
+  fi
+  [ -d "$EV/ref-$s" ] || { echo "참조 결과 폴더가 없어요: $EV/ref-$s"; exit 1; }
+done
 LOG="$ROOT/build/ocr-eval"; mkdir -p "$LOG"
 
 stop_emu() { adb emu kill >/dev/null 2>&1 || true; [ -n "${EMU_PID:-}" ] && kill "$EMU_PID" 2>/dev/null || true; }
@@ -59,18 +76,28 @@ echo "3/5 설치"
 adb install -r -t "$APK" >/dev/null
 
 TODAY=$(date +%F)
-echo "4/5 읽기·해석 (합성 200장, 실물)"
-bash "$ROOT/scripts/ocr_eval/run.sh" "$EV/run-$VER-합성" "$WORK/OCR/DANA_OCR_Test_Package_v1/images"
-bash "$ROOT/scripts/ocr_eval/run.sh" "$EV/run-$VER-실물" "$WORK/OCR/약봉투" "$WORK/OCR/처방전"
+echo "4/5 읽기·해석 (${SETS[*]})"
+for s in "${SETS[@]}"; do
+  mapfile -t P < <(photos_of "$s")
+  bash "$ROOT/scripts/ocr_eval/run.sh" "$EV/run-$VER-$s" "${P[@]}"
+done
 
 echo "5/5 채점 (읽기 조합별: 1 원본 · 2 잘라 키우기 · 3 대비)"
-for s in 합성 실물; do
-  NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/score.mts" "$EV/ref-$s" "$EV/run-$VER-$s/app" "$EV/run-$VER-$s/score"
+sc() { NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/score.mts" "$@"; }
+pa() { NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/parse.mts" "$@" >/dev/null; }
+for s in "${SETS[@]}"; do
+  sc "$EV/ref-$s" "$EV/run-$VER-$s/app" "$EV/run-$VER-$s/score"
   for ps in 1 1,2 1,3 1,2,3; do
     R="$EV/run-$VER-$s/p${ps//,/}"
-    NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/parse.mts" "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --passes $ps >/dev/null
+    pa "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --passes $ps
     printf '%s 읽기 %-6s ' "$s" "$ps"
-    NODE_NO_WARNINGS=1 node --experimental-strip-types "$ROOT/scripts/ocr_eval/score.mts" "$EV/ref-$s" "$R/app" "$R/score"
+    sc "$EV/ref-$s" "$R/app" "$R/score"
   done
+  if [ -f "$EV/dict.json" ]; then
+    R="$EV/run-$VER-$s/p12-dict"
+    pa "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --passes 1,2 --dict "$EV/dict.json"
+    printf '%s 읽기 1,2+사전 ' "$s"
+    sc "$EV/ref-$s" "$R/app" "$R/score"
+  fi
 done
 echo "끝. 결과: $EV/run-$VER-*/score/report.md — 클로이에게 '끝났어'라고 알려 주세요"

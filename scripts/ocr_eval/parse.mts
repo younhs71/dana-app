@@ -66,6 +66,15 @@ for (const f of readdirSync(linesDir).filter((x) =>
         // 약마다 값이 있으면 그것, 없으면 사진 전체 값
         times_per_day: perTimes ? m.times : e.timesPerDay,
         days: perDays ? m.days : e.days,
+        // 사전 맞추기 결과(--dict 일 때만)
+        ...(dict
+          ? {
+              item_seq: m.itemSeq ?? null,
+              how: m.how ?? null,
+              needs_check: m.needsCheck,
+              suggest: m.suggest ?? null,
+            }
+          : {}),
       })),
       received: e.received,
       hospital_kind: e.hospital ? "병원" : e.pharmacy ? "약국" : null,
