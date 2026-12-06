@@ -1530,3 +1530,124 @@ html {
   display: grid;
   place-items: center;
 }
+
+/* ── 0.81 느낌 2차(디자인 회신 v0.2 4.2 · G2 · G9~G13 · G5) ──
+   G2 보조 버튼: 흰 면 · 베이지 1.5px · 진한 글자(높이 52 · 모서리 16 · 글자 15 굵게)
+   G10 주황은 글자에만. 테두리·면은 먹색 또는 베이지(세기 1~5 · 중요 증상 경고 · 그래프는 예외)
+   G11 안내는 한 모양(살구 면 · 테두리 없음 · 모서리 14 · 12×14)
+   G12 카드 · 목록: 흰 면 + 1px 베이지 · 모서리 14~16 · 그림자 없음
+   G13 주 버튼 하나, 두 번째 길은 밑줄 글자 링크 */
+.btn {
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--t-body);
+}
+.btn.answer {
+  border: 1.5px solid var(--line);
+}
+.kid .btn {
+  font-size: var(--t-body-lg);
+}
+.field:focus {
+  border: 2px solid var(--primary);
+}
+.day.on {
+  background: var(--primary);
+  border: 2px solid var(--primary);
+  color: var(--on-primary);
+}
+.day.on small {
+  color: inherit;
+}
+.cal-day.today {
+  border: 2px solid var(--primary);
+}
+.check.on,
+.switch.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.agree.all.on {
+  background: var(--surface);
+  border: 2px solid var(--primary);
+}
+.card,
+.group {
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+.card.soft,
+.notice-band {
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.next .btn:not(.primary):not(.icon-only):not(.warn) {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--text-sub);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* G5 인트로 머리: 여남이 원형 48 + 주황 꼬리표 12 굵게 + 질문 26~27. 위 제목 줄 글자는 숨김(읽기 도구에는 남김) */
+.step-head {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  gap: 10px;
+}
+.step-head .face {
+  width: 48px;
+  height: 48px;
+}
+.screen.stepped .top h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* D-041 인트로 그림 */
+.welcome .wordmark-pic {
+  width: 250px;
+  height: auto;
+  display: block;
+  margin: 8px auto 0;
+}
+.welcome .emblem-pic {
+  width: 230px;
+  height: auto;
+  display: block;
+  margin: 8px auto;
+}
+.sym-pic {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex: none;
+}
+.done-emblem {
+  width: 116px;
+  height: auto;
+  display: block;
+  margin: 0 auto 4px;
+}
+.view-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.view-pick .choice {
+  min-height: 0;
+  padding: 10px;
+}
+.view-pick img {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-bottom: 8px;
+}

@@ -1281,7 +1281,7 @@ function MyMedsOne(props: {
           {supplyLine}
         </p>
       )}
-      <div className="chips seg" role="tablist">
+      <div className="chips" role="tablist">
         <button
           role="tab"
           aria-selected={!ended}
