@@ -226,7 +226,8 @@ export function KidShell() {
     }
   }, [app.store, me, dueSlot])
 
-  if (due && step === 'K4')
+  // D-082: 처음 이은 아이 폰은 약 시각이어도 K1 소개를 먼저(시작하기 뒤 K2)
+  if (due && step === 'K4' && !intro)
     return (
       <Screen id="K2">
         <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '6vh' }} />
@@ -269,7 +270,7 @@ export function KidShell() {
       </Screen>
     )
 
-  if (recheck && step === 'K4')
+  if (recheck && step === 'K4' && !intro)
     return (
       <Screen id="K2r">
         <img className="hero" src={facePic} alt="여남이" style={{ marginTop: '4vh' }} />
@@ -293,7 +294,7 @@ export function KidShell() {
       </Screen>
     )
 
-  if (newCheer && step === 'K4')
+  if (newCheer && step === 'K4' && !intro)
     return (
       <Screen id="K8">
         <p className="q center" style={{ marginTop: '4vh' }}>
