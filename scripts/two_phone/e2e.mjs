@@ -152,6 +152,13 @@ async function report() {
 }
 
 let code = ''
+let took0 = false // ②를 했는지
+const fails = []
+/** 이어서 볼 수 있는 실패: 적어 두고 계속 */
+const soft = (m) => {
+  fails.push(m)
+  console.log(`::error::${m}`)
+}
 try {
   // ① 엄마 폰: 보호자로 가입 → 하늘이(아이) 등록 → 약A · 지금+5분 → 아이 폰 초대 코드
   const mom = await open(MOM, '엄마 폰')
@@ -249,18 +256,23 @@ try {
   step('① 하늘이 폰 연결')
 
   // ② 하늘이 폰 먹었어요(약이 막 받아졌으면 K2가 조금 늦게 뜰 수 있어 한 번 다시 연다)
+  //    안 되면 실패로 적고 ③④는 계속 본다(한 번에 여러 결함을 찾게)
   if ((await at(kid)) !== 'K2') {
     await sleep(2000)
     if ((await at(kid)) !== 'K2') await open(KID, '하늘이 폰')
   }
-  await waitScreen(kid, (s) => s === 'K2', 8000).catch(() => {
-    throw new Error("하늘이 폰에 '약 먹을 때'(K2)가 안 뜸")
-  })
-  await tap(kid, 'K2-took')
-  await waitScreen(kid, (s) => s === 'K3')
-  await tap(kid, 'K3-ok')
-  await waitScreen(kid, (s) => s === 'K4')
-  step('② 하늘이 폰 먹었어요')
+  const k2 = await waitScreen(kid, (s) => s === 'K2', 8000).then(() => true, () => false)
+  if (k2) {
+    await tap(kid, 'K2-took')
+    await waitScreen(kid, (s) => s === 'K3')
+    await tap(kid, 'K3-ok')
+    await waitScreen(kid, (s) => s === 'K4')
+    took0 = true
+    step('② 하늘이 폰 먹었어요')
+  } else {
+    const t = await kid.page.evaluate(() => document.body.innerText).catch(() => '')
+    soft(`② 하늘이 폰에 '약 먹을 때'(K2)가 안 뜸(약A ${soon}) — 화면 ${await at(kid)}: ${t.replace(/\s+/g, ' ').slice(0, 80)}`)
+  }
 
   // ③ 하늘이 폰 아파요 › 첫 곳 › 많이
   await tap(kid, 'K4-hurt')
@@ -290,12 +302,12 @@ try {
   await shot(mom, '3-mom-news')
   if (!seen) throw new Error("엄마 폰 대화방에 '많이 아파요' 소식이 안 보임")
   step(`②③ 엄마 폰 소식: 많이 아파요${took ? ' · 먹었어요' : ''}`)
-  if (!took) {
+  if (took0 && !took) {
     // 대화방에 없으면 홈(오늘 약)에서 본다
     await tap(mom, 'tab-H1').catch(() => undefined)
     took = await shows(mom, /먹었어요/, 6000)
-    if (!took) throw new Error("엄마 폰에 하늘이 '먹었어요'가 안 보임(대화방·홈)")
-    step('② 엄마 폰 홈에 먹었어요')
+    if (took) step('② 엄마 폰 홈에 먹었어요')
+    else soft("② 엄마 폰에 하늘이 '먹었어요'가 안 보임(대화방·홈)")
   }
 
   // ④ 엄마 폰 응원 → 하늘이 폰
@@ -313,6 +325,7 @@ try {
   if (!k8 || !(await shows(kid, /힘내자/, 3000))) throw new Error('하늘이 폰에 엄마 응원이 안 뜸(K8)')
   await shot(kid, '4-kid-cheer')
   step('④ 엄마 응원 → 하늘이 폰')
+  if (fails.length) throw new Error(`${fails.length}가지 실패(위 줄)`)
   step('✅ 두 폰 시험 통과')
 } catch (e) {
   console.log(`::error::두 폰 시험 실패(${doing}) — ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)
