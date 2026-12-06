@@ -24,6 +24,9 @@ for (const f of readdirSync(linesDir).filter((x) => x.endsWith('.lines.json'))) 
     out = { file, meds: [], received: null, error: raw.error ?? '줄 없음' }
   } else {
     const e = parseEnvelope(raw.lines, today)
+    // 약마다 값이 하나라도 있는 사진(표·약마다 적힌 봉투)은 빈 칸을 사진 전체 값으로 채우지 않는다(틀린 값보다 빈 칸)
+    const perTimes = e.meds.some((m) => m.times !== null)
+    const perDays = e.meds.some((m) => m.days !== null)
     out = {
       file,
       kind: null,
@@ -31,9 +34,9 @@ for (const f of readdirSync(linesDir).filter((x) => x.endsWith('.lines.json'))) 
         name: m.name,
         dose_amount: m.amount,
         dose_unit: m.unit,
-        // 지금 앱은 하루 횟수·일수를 사진 한 장에 하나만 잡는다 → 모든 약에 같은 값
-        times_per_day: e.timesPerDay,
-        days: e.days,
+        // 약마다 값이 있으면 그것, 없으면 사진 전체 값
+        times_per_day: perTimes ? m.times : e.timesPerDay,
+        days: perDays ? m.days : e.days,
       })),
       received: e.received,
       hospital_kind: e.hospital ? '병원' : e.pharmacy ? '약국' : null,

@@ -1,13 +1,16 @@
 /**
- * 약봉투 사진에서 읽은 글(폰 안 글자 인식 결과)을 약 후보로 정리한다(MA2a → MA2, FR-MED-001·005).
+ * 약봉투·처방전 사진에서 읽은 글(폰 안 글자 인식 결과)을 약 후보로 정리한다(MA2a → MA2, FR-MED-001·005).
  * 사진과 글은 폰 밖으로 나가지 않는다. 여기서 고른 것은 '후보'이고, 사람이 MA2에서 확인·고친다.
  *
- * 약봉투는 약국마다 모양이 달라서 규칙은 너그럽게, 틀리면 빼기 쉽게:
- * - 약 이름: 제형 끝말(정·캡슐·시럽·산·액·과립·현탁액…) 또는 함량(mg·mL)이 붙은 줄의 앞부분
- * - 한 번 양: 이름 뒤의 수(1, 0.5, 1/2, ½) + 단위
- * - 받은 날: 조제일·교부일 근처 날짜(없으면 가장 최근 날짜)
- * - 며칠분: 'N일분' · '투약일수 N'
- * - 하루 몇 번: '1일 N회' · '하루 N번'
+ * 약봉투는 약국마다 모양이 달라서 규칙은 너그럽게, 틀리면 빼기 쉽게(OCR 검증 v0.2, scripts/ocr_eval로 잰다):
+ * - 줄 묶기: 세로 가운데가 가까운 조각을 한 줄로. 키 큰 조각(표 한 칸이 세로로 붙어 읽힘)은 줄마다 나눈다.
+ *   사진이 기울거나 거꾸로·옆으로 찍혔으면 조각 자리를 여러 각도로 돌려 보고 약 줄이 가장 잘 나오는 각도로 묶는다
+ *   (글자 인식은 각도를 주지 않으므로 자리만으로 고른다).
+ * - 약 이름: 줄 어디에서든 제형 끝말(정·캡슐·시럽·산·액·과립…)로 끝나는 말(+함량)
+ * - 약마다 1회 양·하루 횟수·일수: 같은 줄의 '1회 N'·'하루 N회'·'N일(분)'·'1정씩2회7일분',
+ *   표 머리말(1회 투약량·1일 투여횟수·총 투약일수)이 있으면 그 칸 자리의 숫자, 없으면 이름 뒤 숫자 순서(양·횟수·일수)
+ * - 받은 날: 조제일·교부일·발행일 근처 날짜(없으면 가장 최근 날짜)
+ * - 사진 전체 며칠분·하루 몇 번: 약마다 값이 없을 때 쓰는 값('N일분'·'1일 N회' 등)
  * - 병원·약국: '의원·병원·소아과·클리닉' / '약국'이 든 줄
  */
 export interface OcrLine {
@@ -18,9 +21,52 @@ export interface OcrLine {
   h?: number
 }
 
-/** 세로 가운데가 가까운 조각을 한 줄로(왼쪽부터). 자리가 없으면 받은 순서 그대로 */
-export function toRows(lines: OcrLine[]): OcrLine[] {
-  if (!lines.every((l) => l.y !== undefined && l.h !== undefined)) return lines
+export interface Candidate {
+  name: string
+  amount: number
+  unit: string
+  // 이 약의 하루 횟수·일수(약마다 다를 수 있음). 못 읽으면 null → Envelope의 사진 전체 값을 쓴다
+  times: number | null
+  days: number | null
+}
+
+export interface Envelope {
+  meds: Candidate[]
+  received: string | null
+  days: number | null
+  timesPerDay: number | null
+  hospital: string | null
+  pharmacy: string | null
+}
+
+interface Row {
+  text: string
+  pieces: OcrLine[]
+}
+
+const NUM_ONLY = /^\s*(½|1\/2|1\/4|\d+(?:\.\d+)?)\s*$/
+
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b)
+  return s.length ? s[Math.floor(s.length / 2)] : 0
+}
+
+/** 표 한 칸이 세로로 붙어 한 조각으로 읽힌 것('일 3 5 7', 키가 보통 줄의 몇 배)을 줄마다 나눈다 */
+function splitTall(lines: OcrLine[]): OcrLine[] {
+  const mh = median(lines.map((l) => l.h!))
+  const out: OcrLine[] = []
+  for (const l of lines) {
+    const nums = l.text.match(/\d+(?:\.\d+)?/g) ?? []
+    if (mh > 0 && l.h! > mh * 2.5 && nums.length >= 2) {
+      // 숫자들을 조각 높이 안에 고르게 둔다(머리말 글자는 버림)
+      const step = l.h! / nums.length
+      nums.forEach((n, i) => out.push({ text: n, x: l.x, y: l.y! + step * i + step / 2 - mh / 2, h: mh }))
+    } else out.push(l)
+  }
+  return out
+}
+
+function groupRows(lines: OcrLine[]): OcrLine[][] {
   const items = [...lines].sort((a, b) => a.y! + a.h! / 2 - (b.y! + b.h! / 2))
   const rows: OcrLine[][] = []
   for (const it of items) {
@@ -31,27 +77,65 @@ export function toRows(lines: OcrLine[]): OcrLine[] {
     if (row && Math.abs(c - rc) < rh * 0.6) row.push(it)
     else rows.push([it])
   }
-  return rows.map((r) => ({
-    text: r
-      .sort((a, b) => (a.x ?? 0) - (b.x ?? 0))
-      .map((x) => x.text)
-      .join(' '),
-  }))
+  return rows
 }
 
-export interface Candidate {
-  name: string
-  amount: number
-  unit: string
+/** 조각 자리를 원점 기준으로 deg만큼 되돌린다(왼쪽 위 + 높이 절반 = 글줄 위의 한 점) */
+function rotate(lines: OcrLine[], deg: number): OcrLine[] {
+  if (deg === 0) return lines
+  const r = (-deg * Math.PI) / 180
+  const c = Math.cos(r)
+  const s = Math.sin(r)
+  return lines.map((l) => {
+    const px = l.x ?? 0
+    const py = l.y! + l.h! / 2
+    return { ...l, x: px * c - py * s, y: px * s + py * c - l.h! / 2 }
+  })
 }
 
-export interface Envelope {
-  meds: Candidate[]
-  received: string | null
-  days: number | null
-  timesPerDay: number | null
-  hospital: string | null
-  pharmacy: string | null
+/** 이 각도로 묶었을 때 약 줄이 얼마나 잘 나오나: 이름 있는 줄 + 그 줄에 숫자도 있으면 더 */
+function layoutScore(rows: OcrLine[][]): number {
+  let score = 0
+  for (const r of rows) {
+    const sorted = [...r].sort((a, b) => a.x! - b.x!)
+    const text = sorted.map((p) => p.text).join(' ')
+    const f = findName(text)
+    if (!f) continue
+    score += 1
+    // 이름이 줄 앞쪽에 있고 뒤에 숫자가 오는 것이 바로 놓인 모양
+    if (/\d/.test(text.slice(f.end).replace(STRENGTH, ' '))) score += 1
+    if (f.start <= 2) score += 0.5
+  }
+  return score
+}
+
+// 사진이 기운 각도 후보: 조금 기운 것(±15°)과 옆으로·거꾸로
+const ANGLES = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10, -12, 12, -14, 14, 180, 90, -90, 176, 184, 86, 94, -86, -94]
+
+function buildRows(lines: OcrLine[]): Row[] {
+  if (!lines.length || !lines.every((l) => l.y !== undefined && l.h !== undefined)) {
+    return lines.map((l) => ({ text: l.text, pieces: [l] }))
+  }
+  const base = splitTall(lines)
+  let best: OcrLine[][] = groupRows(base)
+  let bestScore = layoutScore(best)
+  for (const a of ANGLES.slice(1)) {
+    const rows = groupRows(rotate(base, a))
+    const sc = layoutScore(rows)
+    if (sc > bestScore + 0.5) {
+      best = rows
+      bestScore = sc
+    }
+  }
+  return best.map((r) => {
+    const pieces = [...r].sort((a, b) => (a.x ?? 0) - (b.x ?? 0))
+    return { text: pieces.map((p) => p.text).join(' '), pieces }
+  })
+}
+
+/** 세로 가운데가 가까운 조각을 한 줄로(왼쪽부터). 자리가 없으면 받은 순서 그대로 */
+export function toRows(lines: OcrLine[]): OcrLine[] {
+  return buildRows(lines).map((r) => ({ text: r.text }))
 }
 
 const FORMS = [
@@ -73,20 +157,34 @@ const FORMS = [
   '액',
 ]
 const SKIP =
-  /(약품명|약 ?이름|복약|안내|주의|부작용|조제|교부|환자|성명|나이|처방|보관|약국|의원|병원|전화|주소|투약|용법|합계|금액|본인|부담|영수|날짜|일자|번호|면허|약사|확인|효능|모양|색)/
-const NAME = new RegExp(`^([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+/()\\[\\] ]{0,30}?(?:${FORMS.join('|')}))(?=[\\s\\d(]|$)`)
-const STRENGTH = /(\d+(?:\.\d+)?)\s*(mg|밀리그램|mcg|㎎|g|mL|ml|㎖)/i
-const AMOUNT = /(?:^|\s)(½|1\/2|1\/4|\d+(?:\.\d+)?)\s*(정|캡슐|포|mL|ml|㎖|알|T|C)?(?=\s|$)/
+  /(약품명|약 ?이름|복약|안내|주의|부작용|조제|교부|환자|성명|나이|처방|보관|약국|의원|병원|전화|주소|투약|용법|합계|금액|본인|부담|영수|날짜|일자|번호|면허|약사|확인|효능|모양|색|코팅|장방형|원형|타원|사각|삼각|발행|문서|가상 데이터|총액|약제비|수정|변경|경질|연질|기호)/
+// 줄 어디에서든: 앞이 줄 처음·빈칸·괄호 닫힘이고, 제형 끝말로 끝나며 뒤가 빈칸·숫자·괄호·끝
+const NAME = new RegExp(
+  `(?:^|[\\s\\]】)])([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+]{0,30}?(?:${FORMS.join('|')}))(?=[\\s\\d(\\[]|$)`,
+  'g',
+)
+const STRENGTH = /(\d+(?:\.\d+)?)\s*(mg|밀리그램|밀리그람|mcg|㎎|g|mL|ml|㎖)(?:\s*\/\s*\d*\s*(?:정|캡슐|mL|ml|T))?/i
+const UNIT = '(정|캡슐|포|mL|ml|㎖|알|T|C|봉)'
 
-/** 약품 코드(예: D12345678)와 '(약)' 같은 머리말은 이름에서 뺀다 */
-const PREFIX = /^\s*(?:[A-Z]?\d{6,}\s*)?(?:\(\s*약\s*\)\s*)?/
+/** 약품 코드(예: D12345678)와 '(약)' 같은 머리말은 줄에서 뺀다 */
+const PREFIX = /(?:^|\s)(?:[A-Z]?\d{6,}\s*)?\(\s*약\s*\)\s*|(?:^|\s)[A-Z]?\d{6,}(?=\s)/g
 
-function normName(raw: string): string {
-  return raw
-    .replace(PREFIX, '')
-    .replace(/\s+/g, ' ')
-    .replace(/[\s(]+$/, '')
-    .trim()
+// 처방전은 '약이름 정 [함량]'처럼 제형 앞을 띄워 쓴다 → 붙여서 찾는다
+const SPACED_FORM = new RegExp(`([가-힣A-Za-z0-9])\\s(${FORMS.join('|')})(?=\\s*[\\[(\\d]|\\s*$)`, 'g')
+
+function cleanBody(text: string): string {
+  return text.replace(PREFIX, ' ').replace(SPACED_FORM, '$1$2')
+}
+
+function findName(text: string): { name: string; end: number; start: number } | null {
+  const body = cleanBody(text)
+  for (const m of body.matchAll(NAME)) {
+    const head = m[1]
+    if (SKIP.test(head) || head.length < 2 || FORMS.includes(head)) continue
+    const start = m.index! + m[0].length - head.length
+    return { name: head.replace(/\s+/g, ' ').trim(), start, end: start + head.length }
+  }
+  return null
 }
 
 const LIQUID = /(시럽|현탁액|액)$/
@@ -95,19 +193,184 @@ const POWDER = /(산|과립)$/
 /** 단위가 안 적혔으면 제형으로 */
 function unitOf(name: string, u: string): string {
   if (/캡슐|C/.test(u)) return '캡슐'
-  if (/포/.test(u)) return '포'
+  if (/포|봉/.test(u)) return '포'
   if (/m[lL]|㎖/.test(u)) return 'mL'
   if (/정|T|알/.test(u)) return '정'
   return name.endsWith('캡슐') ? '캡슐' : LIQUID.test(name) ? 'mL' : POWDER.test(name) ? '포' : '정'
 }
 
-function parseAmount(name: string, s: string): { amount: number; unit: string } | null {
-  const rest = s.replace(STRENGTH, ' ')
-  const m = rest.match(AMOUNT)
-  if (!m) return null
-  const v = m[1] === '½' || m[1] === '1/2' ? 0.5 : m[1] === '1/4' ? 0.25 : Number(m[1])
-  if (!(v > 0 && v <= 10)) return null
-  return { amount: v, unit: unitOf(name, m[2] ?? '') }
+function num(s: string): number {
+  return s === '½' || s === '1/2' ? 0.5 : s === '1/4' ? 0.25 : Number(s)
+}
+
+const okAmount = (v: number) => v > 0 && v <= 10
+const okTimes = (v: number) => Number.isInteger(v) && v >= 1 && v <= 6
+const okDays = (v: number) => Number.isInteger(v) && v >= 1 && v <= 365
+
+interface Dose {
+  amount: number | null
+  unit: string
+  times: number | null
+  days: number | null
+}
+
+/** 같은 줄 글에서 '1회 N'·'N정씩'·'하루 N회'·'N일(분)'을 찾는다. 찾은 부분은 지워 남은 숫자와 섞이지 않게 */
+function inlineDose(s: string): Dose & { rest: string } {
+  let rest = ` ${s} `
+  let amount: number | null = null
+  let unit = ''
+  let times: number | null = null
+  let days: number | null = null
+  const take = (re: RegExp, f: (m: RegExpMatchArray) => void) => {
+    const m = rest.match(re)
+    if (m) {
+      f(m)
+      rest = rest.replace(m[0], ' ')
+    }
+  }
+  take(
+    /1\s*회\s*(?:투약량|량)?\s*:?\s*(½|1\/2|1\/4|\d+(?:\.\d+)?)\s*(?:(정|캡슐|포|mL|ml|㎖|알|봉)(?![가-힣]))?/,
+    (m) => {
+      amount = num(m[1])
+      unit = m[2] ?? ''
+    },
+  )
+  take(new RegExp(`(½|1\\/2|1\\/4|\\d+(?:\\.\\d+)?)\\s*${UNIT}\\s*씩`), (m) => {
+    amount = amount ?? num(m[1])
+    unit = unit || m[2]
+  })
+  take(/(?:1\s*일|하루|해루|매일)\s*(\d)\s*(?:회|번)/, (m) => {
+    times = Number(m[1])
+  })
+  take(/(?:^|[^\d.])(\d)\s*회(?!\s*(?:량|분|투약))/, (m) => {
+    times = times ?? Number(m[1])
+  })
+  take(/(\d{1,3})\s*일\s*분/, (m) => {
+    days = Number(m[1])
+  })
+  take(/(?:투약\s*)?일수\s*:?\s*(\d{1,3})/, (m) => {
+    days = days ?? Number(m[1])
+  })
+  take(/(?:^|[\s/])(\d{1,3})\s*일(?![\s]*(?:\d|횟수|투여|분))/, (m) => {
+    days = days ?? Number(m[1])
+  })
+  if (amount !== null && !okAmount(amount)) amount = null
+  if (times !== null && !okTimes(times)) times = null
+  if (days !== null && !okDays(days)) days = null
+  return { amount, unit, times, days, rest }
+}
+
+type Col = 'amount' | 'times' | 'days'
+interface Header {
+  cols: { col: Col; x: number }[]
+}
+
+const HEAD: [Col, RegExp][] = [
+  ['amount', /(1\s*회\s*(?:투약)?\s*량|투약량|1회\s*투약량)/],
+  ['times', /(1\s*일\s*(?:투여)?\s*횟수|횟수)/],
+  ['days', /((?:총\s*)?투약\s*일수|일수)/],
+]
+
+/** 표 머리말 줄: 칸 이름이 둘 이상. 칸마다 따로 읽혔으면 그 자리를 기억한다 */
+function findHeader(rows: Row[]): Header | null {
+  for (const r of rows) {
+    const hits = HEAD.filter(([, re]) => re.test(r.text))
+    if (hits.length < 2) continue
+    const cols: { col: Col; x: number }[] = []
+    for (const [col, re] of HEAD) {
+      const p = r.pieces.find((q) => re.test(q.text) && HEAD.filter(([, r2]) => r2.test(q.text)).length === 1)
+      if (p?.x !== undefined) cols.push({ col, x: p.x })
+    }
+    return { cols }
+  }
+  return null
+}
+
+/** 표 칸 자리로: 숫자 조각을 가장 가까운 칸에 */
+function byColumns(pieces: OcrLine[], header: Header): Partial<Record<Col, number>> {
+  const out: Partial<Record<Col, number>> = {}
+  if (header.cols.length < 2) return out
+  const xs = header.cols.map((c) => c.x).sort((a, b) => a - b)
+  const gap = Math.min(...xs.slice(1).map((x, i) => x - xs[i]))
+  for (const p of pieces) {
+    if (p.x === undefined || !NUM_ONLY.test(p.text)) continue
+    let best = header.cols[0]
+    for (const c of header.cols) if (Math.abs(c.x - p.x) < Math.abs(best.x - p.x)) best = c
+    if (Math.abs(best.x - p.x) > gap * 0.6 || out[best.col] !== undefined) continue
+    out[best.col] = num(p.text.trim())
+  }
+  return out
+}
+
+function readMed(row: Row, header: Header | null): Candidate | null {
+  const found = findName(row.text)
+  if (!found) return null
+  const name = found.name
+  const body = cleanBody(row.text)
+  // 이름 뒤 함량(이름에 붙임). 물약의 'N mL'은 한 번 양
+  const tail = body.slice(found.end)
+  const strength = tail.match(STRENGTH)
+  const strengthNear = strength && strength.index! <= 2
+  const liquidDose = LIQUID.test(name) && strengthNear && /m[lL]|㎖/.test(strength![2])
+  const full = strengthNear && !liquidDose ? `${name} ${strength![1]}${strength![2]}` : name
+  const others = (body.slice(0, found.start) + ' ' + (strengthNear ? tail.replace(strength![0], ' ') : tail)).trim()
+
+  const inl = inlineDose(others)
+  let amount = liquidDose ? Number(strength![1]) : inl.amount
+  const unit = liquidDose ? 'mL' : inl.unit
+  let times = inl.times
+  let days = inl.days
+
+  // 표 칸 자리
+  if (header) {
+    const namePiece = row.pieces.find((p) => p.text.includes(found.name.slice(0, 2)))
+    const cells = byColumns(
+      row.pieces.filter((p) => p !== namePiece),
+      header,
+    )
+    if (amount === null && cells.amount !== undefined && okAmount(cells.amount)) amount = cells.amount
+    if (times === null && cells.times !== undefined && okTimes(cells.times)) times = cells.times
+    if (days === null && cells.days !== undefined && okDays(cells.days)) days = cells.days
+  }
+  // 칸 자리가 없으면 남은 숫자 순서대로(양·횟수·일수)
+  const bare = (inl.rest.match(/(?:^|\s)(½|1\/2|1\/4|\d+(?:\.\d+)?)(?=\s|$)/g) ?? []).map((x) => num(x.trim()))
+  const noCols = !header || header.cols.length < 2
+  if (noCols && bare.length) {
+    // 1회 양을 이미 알면(물약 'N mL', '1회 N') 남은 숫자는 횟수·일수부터
+    // 1회 양을 이미 알거나, 숫자 둘 중 둘째가 횟수일 수 없는 수(>6)면 '횟수·일수'(양 칸을 못 읽은 표)
+    const shift = bare.length <= 2 && (amount !== null || (bare.length === 2 && bare[1] > 6 && okTimes(bare[0])))
+    const [a, t, d] = shift ? [undefined, ...bare] : bare
+    if (amount === null && a !== undefined && okAmount(a)) amount = a
+    if (times === null && t !== undefined && okTimes(t)) times = t
+    if (days === null && d !== undefined && okDays(d)) days = d
+  }
+  return {
+    name: full.replace(/\s+/g, ' ').trim(),
+    amount: amount ?? 1,
+    unit: unitOf(name, unit),
+    times,
+    days,
+  }
+}
+
+const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
+
+/** 같은 약 이름(함량 표기·한 글자 오인식 정도 차이) */
+function sameDrug(a: string, b: string): boolean {
+  const x = core(a)
+  const y = core(b)
+  if (x === y) return true
+  if (Math.abs(x.length - y.length) > 1 || x.length < 4) return false
+  let diff = 0
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) diff++
+  return diff + Math.abs(x.length - y.length) <= 1
+}
+
+/** 같은 약의 두 줄을 하나로 볼까: 한쪽에 횟수·일수가 아예 없거나(안내 칸), 양·횟수·일수가 모두 같을 때 */
+function compatible(a: Candidate, b: Candidate): boolean {
+  const bare = (m: Candidate) => m.times === null && m.days === null
+  if (bare(a) || bare(b)) return true
+  return a.amount === b.amount && a.times === b.times && a.days === b.days
 }
 
 function isoDate(y: string, m: string, d: string): string | null {
@@ -119,13 +382,49 @@ function isoDate(y: string, m: string, d: string): string | null {
 }
 
 const DATE = /(\d{4}|\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/g
+// 받은 날 글자: 조제일·교부일·처방일·발행일(·연월일), 처방전 '교부번호 2026년 …'. '발행기관'은 아님
+const DATE_LABEL = /(?:조제|교부|처방|발행)\s*(?:일|년\s*월\s*일|연\s*월\s*일|번호)/
+// 받은 날이 아닌 날짜: 사용기간·복용 완료일·다음 예약일
+const NOT_RECEIVED = /(까지|완료|예약|다음|유효|사용\s*기간)/
+
+/** 받은 날 글자 조각과 가장 가까운 날짜 조각(사진 안 거리, 돌려 묶기와 무관). 글자 높이의 6배보다 멀면 없음 */
+function receivedByPlace(lines: OcrLine[], today: string): string | null {
+  if (!lines.every((l) => l.x !== undefined && l.y !== undefined && l.h !== undefined)) return null
+  const dates: { d: string; x: number; y: number; same: OcrLine }[] = []
+  for (const l of lines) {
+    const t = l.text.replace(/(\d) (?=\d)/g, '$1')
+    if (NOT_RECEIVED.test(t)) continue
+    for (const m of t.matchAll(DATE)) {
+      const d = isoDate(m[1], m[2], m[3])
+      if (d && d <= today) dates.push({ d, x: l.x!, y: l.y! + l.h! / 2, same: l })
+    }
+  }
+  let best: { d: string; dist: number } | null = null
+  for (const l of lines) {
+    if (!DATE_LABEL.test(l.text)) continue
+    for (const c of dates) {
+      const dist = c.same === l ? 0 : Math.hypot(c.x - l.x!, c.y - (l.y! + l.h! / 2))
+      if (dist <= l.h! * 6 && (!best || dist < best.dist)) best = { d: c.d, dist }
+    }
+  }
+  return best?.d ?? null
+}
+
+/** 글자 인식이 숫자·단위 근처에서 흔히 틀리는 것만 고친다('1Omog' → '10mg') */
+export function fixOcr(s: string): string {
+  return s
+    .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
+    .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
+    .replace(/(\d)\s*(?:mog|rng|mq|ng|mgg)(?![a-z])/gi, '$1mg')
+}
 
 export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
-  const texts = toRows(lines)
-    .map((l) => l.text.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
+  lines = lines.map((l) => ({ ...l, text: fixOcr(l.text) }))
+  const rows = buildRows(lines)
+    .map((r) => ({ ...r, text: r.text.replace(/\s+/g, ' ').trim() }))
+    .filter((r) => r.text)
+  const header = findHeader(rows)
   const meds: Candidate[] = []
-  const seen = new Set<string>()
   let received: string | null = null
   let latest: string | null = null
   let days: number | null = null
@@ -133,39 +432,61 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   let hospital: string | null = null
   let pharmacy: string | null = null
 
-  for (const t of texts) {
-    for (const m of t.matchAll(DATE)) {
+  for (const r of rows) {
+    const t = r.text
+    // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
+    const dt = t.replace(/(\d) (?=\d)/g, '$1')
+    const kw = dt.search(DATE_LABEL)
+    let near: { d: string; dist: number } | null = null
+    for (const m of dt.matchAll(DATE)) {
       const d = isoDate(m[1], m[2], m[3])
       if (!d || d > today) continue
-      if (/조제|교부|처방/.test(t)) received = received ?? d
-      if (!latest || d > latest) latest = d
+      if (!NOT_RECEIVED.test(dt) && (!latest || d > latest)) latest = d
+      // 한 줄에 날짜가 여럿이면(돌려 묶은 줄) 조제일·교부일 글자 바로 뒤의 날짜
+      if (kw >= 0) {
+        const dist = m.index! >= kw ? m.index! - kw : 1000 + kw - m.index!
+        if (!near || dist < near.dist) near = { d, dist }
+      }
     }
-    const dm = t.match(/(\d{1,3})\s*일\s*분/) ?? t.match(/투약\s*일수\s*:?\s*(\d{1,3})/)
-    if (dm && !days) days = Number(dm[1])
-    const tm = t.match(/(?:1일|하루)\s*(\d)\s*(?:회|번)/)
-    if (tm && !times) times = Number(tm[1])
+    if (near) received = received ?? near.d
     if (!hospital && /(의원|병원|소아과|클리닉)/.test(t) && !/약국/.test(t))
-      hospital = t.replace(/^(병원|의료기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
-    if (!pharmacy && /약국/.test(t)) pharmacy = t.replace(/^약국\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
+      hospital = t.replace(/^(병원|의료기관|발행기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
+    if (!pharmacy && /약국/.test(t)) pharmacy = t.replace(/^(약국|발행기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
 
-    const body = t.replace(PREFIX, '')
-    const nm = body.match(NAME)
-    const head = nm ? nm[1] : null
-    if (!head || SKIP.test(head)) continue
-    const name = normName(head)
-    if (name.length < 2 || seen.has(name)) continue
-    const after = body.slice(nm![0].length)
-    const strength = after.match(STRENGTH)
-    // 물약은 'N mL'이 한 번 양, 알약은 함량(이름에 붙인다)
-    const liquidDose = LIQUID.test(name) && strength && /m[lL]|㎖/.test(strength[2])
-    const full = strength && !liquidDose ? `${name} ${strength[1]}${strength[2]}` : name
-    const amt = liquidDose
-      ? { amount: Number(strength[1]), unit: 'mL' }
-      : (parseAmount(name, after) ?? { amount: 1, unit: unitOf(name, '') })
-    seen.add(name)
-    meds.push({ name: full, ...amt })
+    const med = readMed(r, header)
+    if (!med) {
+      // 약 줄이 아니면 사진 전체 값으로('1일 3회 5일분' 같은 손글씨·안내 줄)
+      const dm = t.match(/(\d{1,3})\s*일\s*분/) ?? t.match(/투약\s*일수\s*:?\s*(\d{1,3})/)
+      if (dm && !days && okDays(Number(dm[1]))) days = Number(dm[1])
+      const tm = t.match(/(?:1\s*일|하루)\s*(\d)\s*(?:회|번)/)
+      if (tm && !times && okTimes(Number(tm[1]))) times = Number(tm[1])
+      continue
+    }
+    // 같은 약이 안내 칸·영수증 표에 두 번 나오면 하나로(빈 값은 채움). 양·횟수·일수가 둘 다 적혀 있고
+    // 다르면 다른 줄(처방전에 같은 약이 용량만 달리 여러 줄 있음)
+    const same = meds.find((m) => sameDrug(m.name, med.name) && compatible(m, med))
+    if (same) {
+      same.times = same.times ?? med.times
+      same.days = same.days ?? med.days
+      if (same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
+      continue
+    }
+    meds.push(med)
   }
-  return { meds, received: received ?? latest, days, timesPerDay: times, hospital, pharmacy }
+  // 사진 전체 값이 없으면 약마다 값 중 가장 많은 것
+  const most = (xs: (number | null)[]) => {
+    const c = new Map<number, number>()
+    for (const x of xs) if (x !== null) c.set(x, (c.get(x) ?? 0) + 1)
+    return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+  }
+  return {
+    meds,
+    received: receivedByPlace(lines, today) ?? received ?? latest,
+    days: days ?? most(meds.map((m) => m.days)),
+    timesPerDay: times ?? most(meds.map((m) => m.times)),
+    hospital,
+    pharmacy,
+  }
 }
 
 /** 하루 몇 번 → 처음 고를 때(사람이 MA4·MA5에서 바꿈) */
