@@ -57,7 +57,9 @@ export async function writePartial(
     if (taken.includes(m.id)) {
       if (has) await store.write('dose_exception', { id: has.id }, { delete: true })
     } else if (!has)
+      // D-095: (회차, 약)은 한 줄뿐(UNIQUE · 같은 id) — 한 번 지운 줄 위에 다시 쓰므로 지운 표시를 꼭 비운다
       await store.write('dose_exception', {
+        deleted_at: null,
         id: exceptionId(dose.id, m.id),
         person_id: opts.personId,
         occurrence_id: dose.id,

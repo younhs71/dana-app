@@ -22,6 +22,8 @@ from .access import CHILD_IF_SHOWN, Actor
 from .schema import INFO, SYNC_COUNTER, SYNC_TABLES, TABLES
 
 MAX_PUSH = 500
+# 같은 자리에 id가 하나로 정해진 줄(uuid5): 지운 뒤 다시 만들면 되살림(D-095)
+REVIVE_DELETED = {"dose_exception"}
 FUTURE_SLACK = timedelta(minutes=1)
 LATE_AFTER = timedelta(hours=2)
 _NS = uuid.UUID(spec.DOSE_NAMESPACE)
@@ -342,6 +344,11 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         return {"status": "ok", "version": 1}
 
     base = change.get("base_version")
+    if table in REVIVE_DELETED and op != "delete" and base is None and current.deleted_at is not None:
+        # D-095: 고정 id 줄(회차 · 약마다 하나)은 폰이 지운 뒤(폰에서는 줄이 사라짐) 다시 만들면 base 없이 온다 —
+        # 지운 채 남은 서버 줄을 되살린다(충돌로 돌려보내면 폰에 '지운 줄'이 다시 내려와 조용히 사라짐)
+        base = current.version
+        v = {**v, "deleted_at": None}
     if table in NO_CLIENT_UPDATE or (table == "person" and op == "delete"):
         raise Reject("forbidden")
     if base != current.version:
