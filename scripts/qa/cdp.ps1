@@ -31,6 +31,11 @@ foreach ($st in $steps) {
   if ($st.wait) { Start-Sleep -Milliseconds $st.wait; continue }
   $note = if ($st.note) { $st.note } else { $st.js.Substring(0, [Math]::Min(80, $st.js.Length)) }
   try {
+    if ($st.dev -like 'adb*') {
+      $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+      $out = & $adb -s ('emulator-' + $st.dev.Substring(3)) shell $st.cmd 2>&1 | Out-String
+      Write-Output "--- [$($st.dev)] $($st.cmd)`n$out"; if ($st.after) { Start-Sleep -Milliseconds $st.after }; continue
+    }
     if ($st.dev -eq 'srv') {
       $body = $st.body | ConvertTo-Json -Depth 5 -Compress
       if ($st.method -eq 'DELETE') { $v = Invoke-RestMethod -Method Delete "http://localhost:8100$($st.path)" } elseif ($body) { $v = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $body "http://localhost:8100$($st.path)" } else { $v = Invoke-RestMethod "http://localhost:8100$($st.path)" }
