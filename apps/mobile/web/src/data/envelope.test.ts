@@ -284,6 +284,42 @@ describe('약봉투 읽기', () => {
     ])
   })
 
+  it("처방전 머리말이 두 줄로 나뉘고 '투약일 수'처럼 띄어 읽혀도 일수 칸을 찾는다", () => {
+    const P = (text: string, x: number, y: number) => ({ text, x, y, h: 20, w: text.length * 12 })
+    const e = parseEnvelope(
+      [
+        P('처방의약품의 명칭', 10, 100),
+        P('1회', 300, 100),
+        P('1일', 400, 100),
+        P('투약량', 300, 125),
+        P('투여횟수', 400, 125),
+        P('투약일 수', 500, 125),
+        P('약가정', 10, 170),
+        P('1', 310, 170),
+        P('2', 420, 170),
+        P('7', 520, 170),
+      ],
+      TODAY,
+    )
+    expect(e.meds).toEqual([{ name: '약가정', amount: 1, unit: '정', times: 2, days: 7 }])
+  })
+
+  it('옆으로 찍힌 처방전: 세로로 긴 글줄 상자의 약 이름을 숫자 칸으로 잘못 나누지 않는다', () => {
+    // 사진을 옆으로 찍어 글줄이 모두 90°, 상자는 세로로 길다(줄마다 x가 다름)
+    const V = (text: string, x: number) => ({ text, x, y: 100, w: 40, h: 600, a: 90 })
+    const e = parseEnvelope(
+      [
+        V('처방 의약품의 명칭 안내문', 100),
+        V('123456789 (약) 약가 정 [50mg] 1 2 30', 200),
+        V('조제기관 이름 확인', 300),
+        // 한두 글자 조각은 상자가 짧다(보통 줄 높이를 낮춤)
+        ...['1', '2', '3', '4', '5'].map((t, i) => ({ text: t, x: 400, y: 100 + i * 40, w: 30, h: 20, a: 90 })),
+      ],
+      TODAY,
+    )
+    expect(e.meds.map((m) => m.name)).toEqual(['약가정 50mg'])
+  })
+
   it('하루 횟수 → 처음 고를 때', () => {
     expect(slotsFor(2)).toEqual(['morning', 'dinner'])
     expect(slotsFor(null)).toEqual([])
