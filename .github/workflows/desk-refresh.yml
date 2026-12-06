@@ -47,11 +47,18 @@ jobs:
           cd ~/dana-app
           bash scripts/two_phone/desk.sh win 2>&1 | tail -8
           curl -sf http://127.0.0.1:8100/healthz && echo " 서버 OK"
-      - name: 윈도 에뮬레이터에 설치(-Run, 이미 켜진 폰은 그대로)
+      - name: 윈도 에뮬레이터에 설치(켜져 있는 5570·5572에만)
         run: |
           cd ~/dana-app
           command -v powershell.exe >/dev/null || { echo "::error::WSL 윈도 연동(interop)이 꺼져 있어 설치 못 함"; exit 1; }
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w scripts/win-emulator.ps1)" -Run 2>&1 | tail -15
+          # 러너(서비스)에서 에뮬레이터를 켜면 창이 안 보이고 작업이 끝나지 않으므로, 켜는 것은 사람이 한다.
+          DEV=$(timeout 30 powershell.exe -NoProfile -Command '& (Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe") devices' 2>/dev/null | tr -d '\r' || true)
+          for p in 5570 5572; do
+            echo "$DEV" | grep -q "emulator-$p[[:space:]]*device" || { echo "::warning::윈도 에뮬레이터 $p 이(가) 꺼져 있어 설치를 건너뜀 — PowerShell에서 win-emulator.ps1 -Run 을 직접 실행해 주세요(APK·서버는 준비됨)"; exit 0; }
+          done
+          # 출력은 파일로(파이프로 받으면 자식 프로세스가 붙잡아 끝나지 않을 수 있음)
+          timeout 600 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w scripts/win-emulator.ps1)" -Run >/tmp/dana-win-run.log 2>&1 || echo "::warning::설치 단계 끝 코드 $?"
+          tail -15 /tmp/dana-win-run.log
       - name: 두 폰 시험 수동 실행(앱·동기화·서버가 바뀐 main일 때만)
         if: steps.ver.outputs.changed == 'yes'
         env:
