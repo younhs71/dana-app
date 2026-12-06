@@ -18,11 +18,35 @@ object DoseNotifier {
     const val CH_SOUND = "dose_sound"
     const val CH_QUIET = "dose_quiet"
 
+    /** FR-NTF-014 울리는 방식: 채널은 만든 뒤 소리·진동을 바꿀 수 없어 방식마다 채널을 둔다(소리+진동은 원래 채널) */
+    const val CH_VIBRATE = "dose_v"
+    const val CH_SOUND_ONLY = "dose_s"
+
+    /** 지금 고른 울리는 방식의 채널(조용한 알림은 늘 CH_QUIET) */
+    fun ringChannel(context: Context): String = when (com.yoonmaru.dana.LocalPrefs.ring(context)) {
+        "v" -> CH_VIBRATE
+        "s" -> CH_SOUND_ONLY
+        else -> CH_SOUND
+    }
+
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CH_SOUND, "약 알람(소리)", NotificationManager.IMPORTANCE_HIGH).apply {
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_VIBRATE, "약 알람(진동만)", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                setSound(null, null)
+                enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_SOUND_ONLY, "약 알람(소리만)", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                enableVibration(false)
             }
         )
         nm.createNotificationChannel(
@@ -51,7 +75,8 @@ object DoseNotifier {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
+        val ch = if (quiet) CH_QUIET else ringChannel(context)
+        val n = NotificationCompat.Builder(context, ch)
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle(DosePlanner.title(slot, child))
             .setContentText(body(child))
@@ -60,7 +85,7 @@ object DoseNotifier {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
-                NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_SOUND)
+                NotificationCompat.Builder(context, ch)
                     .setSmallIcon(R.drawable.ic_stat_dana)
                     .setContentTitle("다나")
                     .build()
@@ -110,7 +135,7 @@ object DoseNotifier {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(context, CH_SOUND)
+        val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle("아픈 곳은 지금 어때요?")
             .setContentText("눌러서 여남이에게 알려 줘요")
@@ -132,7 +157,7 @@ object DoseNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val text = if (openDoses > 0) "약 기록이 없는 것 ${openDoses}개" else "오늘 몸 상태 아직 없음"
-        val n = NotificationCompat.Builder(context, CH_SOUND)
+        val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle("오늘 정리할 시간이에요")
             .setContentText(text)

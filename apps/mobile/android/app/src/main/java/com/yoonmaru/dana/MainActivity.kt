@@ -2,6 +2,7 @@ package com.yoonmaru.dana
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
 import com.yoonmaru.dana.bridge.DanaCorePlugin
@@ -21,6 +22,7 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         // 폰 설정의 글꼴 크기를 화면에 곱하지 않는다(크게 해 둔 폰에서 버튼·글이 넘침). 크기는 앱 더보기 › 글자 크기에서
         bridge?.webView?.settings?.textZoom = 100
+        applySecure()
         showOverLock(intent)
         DeepLink.take(intent)
         // 폰 뒤로 버튼: 화면(window.__danaBack)이 처리하면 끝, 아니면 앱을 뒤로 보낸다(끄지 않음 — 알람·동기화 유지)
@@ -67,6 +69,17 @@ class MainActivity : BridgeActivity() {
         if (intent?.getBooleanExtra(EXTRA_LOCK, false) != true) return
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        // FR-PLT-004: 잠금 화면 위 약 알람 화면은 설정과 상관없이 늘 캡처를 막는다
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    /** FR-PLT-004 화면 캡처 막기: 켜면 캡처 · 화면 녹화 · 최근 앱 미리 보기를 가린다(이 폰 설정, 없으면 빌드 기본값) */
+    fun applySecure(on: Boolean = LocalPrefs.captureBlock(this)) {
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     override fun onStop() {
@@ -74,6 +87,7 @@ class MainActivity : BridgeActivity() {
         // 한 번 답하고 나가면 다시 평소처럼(잠금 위에 뜨지 않음)
         setShowWhenLocked(false)
         setTurnScreenOn(false)
+        applySecure()
     }
 
     companion object {
