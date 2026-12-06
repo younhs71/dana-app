@@ -1,0 +1,5 @@
+[
+  {"dev":"5572","note":"엄마 폰 주소·지금 화면","js":"location.href + '\\n' + __text().slice(0,600)"},
+  {"dev":"5570","note":"둘째 폰 지금 화면","js":"__text().slice(0,600)"},
+  {"dev":"5572","note":"화면 시계 있음?","js":"typeof window.__danaNow"}
+]

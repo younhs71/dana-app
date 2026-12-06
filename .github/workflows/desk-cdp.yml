@@ -1,0 +1,33 @@
+# 시험 세션 전용: qa/desk-cdp에 push하면 윈도 에뮬레이터(5570·5572) 앱 WebView에 개발 도구로 붙어 scripts/qa/cdp.json을 돌린다.
+# main·PR에는 영향 없음(이 브랜치에서만).
+name: desk-cdp
+on:
+  push:
+    branches: [qa/desk-cdp]
+concurrency: { group: desk-cdp, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  cdp:
+    if: vars.EMU_RUNNER != ''
+    runs-on: ${{ vars.EMU_RUNNER }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: 개발 도구 잇기(adb forward)
+        id: fw
+        run: |
+          ADB='& (Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe")'
+          MAP=""
+          for p in 5570 5572; do
+            S=$(timeout 30 powershell.exe -NoProfile -Command "$ADB -s emulator-$p shell cat /proc/net/unix" 2>/dev/null | tr -d '\r' | grep -o 'webview_devtools_remote_[0-9]*' | tail -1 || true)
+            [ -n "$S" ] || { echo "::warning::$p 앱 개발 도구 소켓 없음"; continue; }
+            L=$((p+3700))
+            timeout 30 powershell.exe -NoProfile -Command "$ADB -s emulator-$p forward tcp:$L localabstract:$S" >/dev/null 2>&1 || true
+            MAP="$MAP$p=$L,"; echo "$p → $S → $L"
+          done
+          WINIP=$(ip route show default | awk '{print $3}' | head -1)
+          echo "map=$MAP" >> "$GITHUB_OUTPUT"; echo "hosts=127.0.0.1,$WINIP" >> "$GITHUB_OUTPUT"
+      - name: cdp.json 실행
+        run: timeout 300 node scripts/qa/cdp.mjs "${{ steps.fw.outputs.hosts }}" "${{ steps.fw.outputs.map }}"
