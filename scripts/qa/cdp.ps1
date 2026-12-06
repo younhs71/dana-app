@@ -25,7 +25,6 @@ function Get-Conn($dev) {
   $pg = @($list | Where-Object { $_.type -eq 'page' })[0]
   $ws = New-Object Net.WebSockets.ClientWebSocket
   $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait()
-  [void](Send-Cdp $ws 'Runtime.evaluate' @{ expression = $helpers })
   $conns[$dev] = $ws; return $ws
 }
 foreach ($st in $steps) {
@@ -33,7 +32,7 @@ foreach ($st in $steps) {
   $note = if ($st.note) { $st.note } else { $st.js.Substring(0, [Math]::Min(80, $st.js.Length)) }
   try {
     $ws = Get-Conn $st.dev
-    $o = Send-Cdp $ws 'Runtime.evaluate' @{ expression = $st.js; awaitPromise = $true; returnByValue = $true }
+    $o = Send-Cdp $ws 'Runtime.evaluate' @{ expression = ($helpers + "`n" + $st.js); awaitPromise = $true; returnByValue = $true }
     $v = $o.result.result.value; if ($null -eq $v) { $v = $o.result.exceptionDetails.exception.description }
     if ($v -isnot [string]) { $v = $v | ConvertTo-Json -Depth 5 -Compress }
     Write-Output "--- [$($st.dev)] $note`n$v"
