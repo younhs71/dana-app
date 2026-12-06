@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: write   # 두 폰 시험(two-phone.yml) 수동 실행
 jobs:
   refresh:
     if: vars.EMU_RUNNER != ''
@@ -21,16 +22,27 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: 최신 시험 판 받기(~/dana-app · feat/win-emulator)
+      - name: 최신 시험 판 받기(~/dana-app · main)
+        id: ver
         run: |
           cd ~/dana-app
-          git fetch -q origin
-          git checkout -q -f feat/win-emulator
-          git reset -q --hard origin/feat/win-emulator
+          git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+          git checkout -q -f -B main origin/main
+          git reset -q --hard origin/main
           echo "::notice::시험 판 $(git log -1 --format='%h (%ad)' --date=format:'%Y-%m-%d %H:%M')"
+          # 지난번 두 폰 시험을 돌린 판(없으면 빈 값)과 비교해 앱·서버가 바뀌었는지
+          LAST=$(cat ~/.dana-two-phone-last 2>/dev/null || true)
+          if [ -z "$LAST" ] || ! git cat-file -e "$LAST" 2>/dev/null; then CH=yes
+          elif git diff --quiet "$LAST" HEAD -- apps/mobile/android apps/server apps/mobile/web/src/app apps/mobile/web/src/data scripts/two_phone; then CH=no
+          else CH=yes; fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "changed=$CH" >> "$GITHUB_OUTPUT"
+          echo "::notice::앱·동기화·서버 바뀜(지난 두 폰 시험 ${LAST:0:7} 대비): $CH"
       - name: 시험 서버(8100) · 시험 APK 빌드
         env:
           RUNNER_TRACKING_ID: ''
+          VITE_TEST_CLOCK: '1'     # 화면 시계(DEC-011) — #105 병합 전에도 켜지게
+          DANA_TEST_FAULTS: '1'    # 오류 주입(DEC-012)
         run: |
           cd ~/dana-app
           bash scripts/two_phone/desk.sh win 2>&1 | tail -8
@@ -40,3 +52,16 @@ jobs:
           cd ~/dana-app
           command -v powershell.exe >/dev/null || { echo "::error::WSL 윈도 연동(interop)이 꺼져 있어 설치 못 함"; exit 1; }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w scripts/win-emulator.ps1)" -Run 2>&1 | tail -15
+      - name: 두 폰 시험 수동 실행(앱·동기화·서버가 바뀐 main일 때만)
+        if: steps.ver.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 같은 데스크탑 러너라 이 작업이 끝난 뒤 돈다(자동용 5554·5556, 서버 8000 — 수동용 5570·5572·8100과 따로)
+          code=$(curl -s -o /tmp/dispatch.out -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/two-phone.yml/dispatches" \
+            -d '{"ref":"main"}')
+          [ "$code" = 204 ] || { echo "::warning::두 폰 시험 요청 실패($code)"; cat /tmp/dispatch.out; exit 0; }
+          echo "${{ steps.ver.outputs.sha }}" > ~/.dana-two-phone-last
+          echo "::notice::두 폰 시험 요청(main ${{ steps.ver.outputs.sha }}). 결과는 Actions › two-phone"
