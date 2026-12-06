@@ -491,28 +491,29 @@ export function ChatRoom(props: {
       </div>
       <div className="line">오늘 {monthDay(todayIso())}</div>
       {(meds.length === 0 || todo.length > 0 || bare) && (
-        <Say label="남은 준비">
+        // F-1(t1312): 말풍선 안 카드 대신 안내 띠 한 장(G11) — 제목 한 줄 + 할 일은 글자 링크
+        <div className="notice-band prep" role="note" aria-label="남은 준비">
           <strong>
             {todo.length + (meds.length === 0 ? 1 : 0) + (bare ? 1 : 0)}가지를 해 두면 알림과 기록이 제대로 이어져요
           </strong>
           {meds.length === 0 && (
-            <button className="btn answer" onClick={props.addMed}>
-              먹는 약 적기 · 아직 약이 없어서 알림이 오지 않아요
+            <button className="link-row" onClick={props.addMed}>
+              먹는 약 적기 ›
             </button>
           )}
           {bare && props.openBundle && (
-            <button className="btn" onClick={() => props.openBundle!(String(bare.bundle_id))}>
-              약 기간·남은 양 채우기 · 끝나기 전에 알려 드릴 수 있어요
+            <button className="link-row" onClick={() => props.openBundle!(String(bare.bundle_id))}>
+              약 기간·남은 양 채우기 ›
             </button>
           )}
           {todo.map(([label, to]) => (
-            <button key={to} className="btn" onClick={() => props.go(to)}>
-              {label}
+            <button key={to} className="link-row" onClick={() => props.go(to)}>
+              {label.split(' · ')[0]} ›
             </button>
           ))}
           {roomSupply && <span className="sub">{roomSupply}</span>}
-          <span className="sub">다 하면 이 안내는 사라져요 · 더보기에서도 할 수 있어요</span>
-        </Say>
+          <span className="sub">다 하면 이 안내는 사라져요</span>
+        </div>
       )}
       {msgs
         .filter((m) => localDay(m.created_at) === todayIso() || m.state === 'open')

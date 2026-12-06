@@ -7,7 +7,7 @@ import { newId, todayIso } from '../data/store'
 import { NightClose } from '../screens/Body'
 import { phraseGroups } from '../screens/Kid'
 import { SEND_DEFAULT } from '../screens/KidSettings'
-import { BundleEdit } from '../screens/Meds'
+import { BundleEdit, PrnTake } from '../screens/Meds'
 import { makeCtx, renderWith } from './render'
 
 async function meCtx() {
@@ -78,5 +78,41 @@ describe('D-045 M9 언제부터 그만', () => {
     expect(row.ends_on).toBe(todayIso())
     expect(addDays(String(row.ends_on), 1)).toBe(addDays(todayIso(), 1))
     expect(await screen.findByTestId('M7-until')).toBeTruthy()
+  })
+})
+
+describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
+  it('D-045 필요할 때 약: 간격 안이면 다음 때를 크게 + 막대', async () => {
+    const { ctx, me } = await meCtx()
+    const m = newId()
+    await ctx.store.write('medication', { id: m, person_id: me, bundle_id: 'b', name: '약A', is_prn: true })
+    await ctx.store.write('prn_rule', { id: newId(), person_id: me, medication_id: m, interval_hint_min: 240 })
+    await ctx.store.write('prn_dose', {
+      id: newId(),
+      person_id: me,
+      medication_id: m,
+      taken_at: new Date(Date.now() - 60 * 60_000).toISOString(),
+    })
+    renderWith(<PrnTake onBack={vi.fn()} addPrn={vi.fn()} />, ctx, me)
+    expect(await screen.findByTestId('P1-next')).toBeTruthy()
+  })
+
+  it('D-046 밤 정리: 먹었어요 기록이 있으면 흐린 줄 + 고치기', async () => {
+    const { ctx, me } = await meCtx()
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '묶음', status: 'active' })
+    await ctx.store.write('dose_schedule', {
+      id: newId(),
+      person_id: me,
+      bundle_id: b,
+      slot: null,
+      fixed_time: '00:01',
+      starts_on: todayIso(),
+      ends_on: null,
+    })
+    const d = (await ctx.store.doses(todayIso(), me))[0]
+    await ctx.store.answer(d.id, 'taken', { personId: me })
+    renderWith(<NightClose onBack={vi.fn()} onDone={vi.fn()} />, ctx, me)
+    expect(await screen.findByTestId('S8-fix-dose')).toBeTruthy()
   })
 })

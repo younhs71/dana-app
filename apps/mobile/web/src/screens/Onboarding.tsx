@@ -1334,7 +1334,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   onChange={setFamPerm}
                 />
                 <p className="sub">알림 · 기록이 없을 때 30분 뒤</p>
-                <button className="btn answer" disabled={!famRel} onClick={() => makeInvite('family')}>
+                <button className="btn primary" disabled={!famRel} onClick={() => makeInvite('family')}>
                   카카오톡 · QR로 초대
                 </button>
               </>
@@ -1365,7 +1365,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             {kidInv ? (
               <InviteCode inv={kidInv} text={`${name} 폰에서 이 링크를 눌러요`} />
             ) : (
-              <button data-testid={`${step}-share`} className="btn answer" onClick={() => makeInvite('kid')}>
+              <button data-testid={`${step}-share`} className="btn primary" onClick={() => makeInvite('kid')}>
                 카카오톡으로 보내기 · QR 보여 주기
               </button>
             )}
@@ -1506,7 +1506,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
         return (
           <Screen footer={<Next label="시작하기" onClick={() => props.onDone()} />}>
             <img className="done-emblem" src={doneEmblem} alt="" aria-hidden />
-            <Question q="가족의 기록을 같이 볼 준비가 됐어요" />
+            {/* D-041 · t1312: 이어진 사람 이름(B4 OG10 '민지 님의 기록을…') */}
+            <Question
+              q={(() => {
+                const linked = app.persons.find((p) => p.id !== app.me)
+                return linked
+                  ? `${String(linked.display_name)} 님의 기록을 같이 볼 준비가 됐어요`
+                  : '가족의 기록을 같이 볼 준비가 됐어요'
+              })()}
+            />
             <div className="group">
               <div className="row place-row">
                 <span className="check on" aria-hidden>

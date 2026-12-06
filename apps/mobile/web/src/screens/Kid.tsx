@@ -62,6 +62,7 @@ export function KidShell() {
   const [place, setPlace] = useState<string | null>(null)
   const [took, setTook] = useState('') // D-043 K3 '✓ 아침 약 8:41 먹었어요'
   const [draft, setDraft] = useState('')
+  const [sent, setSent] = useState('') // D-048 K7 무엇을 언제 보냈는지
   const [focusWrite, setFocusWrite] = useState(false) // K8 '다른 말 적기' → K4 적기 칸
   const typedAt = useRef(0)
   const now = nowDate()
@@ -184,6 +185,8 @@ export function KidShell() {
       created_at: nowDate().toISOString(),
     })
     app.bump()
+    // D-048 K7 보낸 줄: '배 · 아주 많이 · 14:20 엄마에게 보냄'
+    setSent(`${String(p.name)} · ${w.label} · ${hhmm(nowDate().toISOString())} ${guardian}에게 보냄`)
     setStep('K7')
   }
 
@@ -440,6 +443,11 @@ export function KidShell() {
             <br />
             알렸어요
           </p>
+          {sent && (
+            <p className="kid-sent center" data-testid="K7-sent">
+              {sent}
+            </p>
+          )}
           <p className="sub center">조금 뒤에 지금은 어떤지 다시 물어볼게요</p>
           <button data-testid="K7-ok" className="btn primary" style={big} onClick={() => setStep('K4')}>
             알았어요

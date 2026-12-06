@@ -228,7 +228,11 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
         </button>
       ) : null}
       {card && place && rec && <SickCard place={place} person={String(rec.person_id)} onClose={() => setCard(false)} />}
-      <a className="btn" href="tel:119" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+      <a
+        className="btn"
+        href="tel:119"
+        style={{ display: 'grid', placeItems: 'center', textDecoration: 'none', color: 'var(--danger)' }}
+      >
         119
       </a>
       {famTel ? (
