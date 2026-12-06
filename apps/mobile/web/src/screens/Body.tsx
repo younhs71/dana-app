@@ -8,7 +8,7 @@ import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
 import { useLeaveGuard } from '../ui/leave'
-import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, ICONS, Screen, Sheet, TestScope } from '../ui/kit'
 import { telHref } from '../data/tel'
 import { SickCard, SickCardEdit } from './SickCard'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
@@ -73,7 +73,10 @@ const START = [
   { value: -1, label: '오늘 아침' },
 ]
 
-/** S1 아픈 곳 기록: 곳 · 세기만 고르면 기록하기(3번 안). 중요 증상 곳이면 S3 */
+/**
+ * S1 아픈 곳 기록: 곳 · 세기만 고르면 기록하기(3번 안). 중요 증상 곳이면 S3.
+ * 2차 G7(B4 v0.81 S1): 전체 화면 대신 지금 화면(대화방·홈) 위 아래 시트. 화면 이름표(S1-…)는 그대로
+ */
 export function SymptomRecord(props: {
   onBack: () => void
   onImportant: (recordId: string) => void
@@ -86,6 +89,7 @@ export function SymptomRecord(props: {
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
   const [lasted, setLasted] = useState<number | null>(null)
+  const [long, setLong] = useState(false)
   const { tryLeave, guard } = useLeaveGuard(Boolean(place || word))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
@@ -119,16 +123,58 @@ export function SymptomRecord(props: {
     else props.onBack()
   }
 
+  const lastedLabel = LASTED.find((x) => x.value === lasted)?.label
   return (
-    <Screen
-      id="S1"
-      title="어디가 아파요?"
-      onBack={() => tryLeave(props.onBack)}
-      footer={
-        <div className="row">
+    <TestScope id="S1">
+      <Sheet title="어디가 아파요?" className="sym-sheet" screenId="S1" onClose={() => tryLeave(props.onBack)}>
+        {/* 곳 칩 한 줄 4칸. 고른 것 진한 면 */}
+        <div className="tiles" role="group" aria-label="어디">
+          {places.map((x) => (
+            <button
+              key={x.id}
+              className={place === x.id ? 'tile on' : 'tile'}
+              aria-pressed={place === x.id}
+              onClick={() => setPlace(x.id)}
+            >
+              {String(x.name)}
+              {Boolean(x.important) && <small> · 중요</small>}
+            </button>
+          ))}
+        </div>
+        {Boolean(p?.important) && (
+          <button className="imp-note" data-testid="S1-important" disabled={!word} onClick={() => save(true)}>
+            {josa(p?.name, '는')} 중요 증상이에요 → 중요 증상으로 기록하기 ›
+          </button>
+        )}
+        <div>
+          <p className="sym-label">얼마나</p>
+          <div className={words.length === 5 ? 'scale five' : 'scale'}>
+            {words.map((w) => (
+              <button
+                key={w.value}
+                className={word === w.value ? 'on' : ''}
+                aria-pressed={word === w.value}
+                onClick={() => setWord(w.value)}
+              >
+                <b>{words.length === 5 ? w.n : '●'.repeat(Math.ceil(w.n / 2))}</b>
+                <small>{w.label.replace(/^\d\s*/, '')}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="sym-label">언제부터</p>
+          <Chips options={START} value={ago} onChange={setAgo} />
+          {/* 얼마나 오래는 한 줄 — 누르면 칩이 펼쳐짐(질문 수 줄이기) */}
+          <button className="tl tl-btn" data-testid="S1-lasted" aria-expanded={long} onClick={() => setLong(!long)}>
+            얼마나 오래: {lastedLabel ?? '모름'} · 바꿀 때만 눌러요
+          </button>
+          {long && <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />}
+        </div>
+        <div className="row sym-foot">
           {/* D-046 S1 사진 자리(0.81처럼 기록하기 옆 아이콘). 사진·영상은 1.5단계 */}
           <button
-            className="btn icon-only"
+            className="btn sq"
             disabled
             data-testid="S1-photo"
             aria-label="사진 더하기 · 다음 업데이트에서 쓸 수 있어요"
@@ -136,55 +182,17 @@ export function SymptomRecord(props: {
           >
             <Badge d={ICONS.camera} small />
           </button>
-          <button className="btn primary grow" disabled={!p || !word} onClick={() => save(false)}>
+          <button className="btn pri grow" disabled={!p || !word} onClick={() => save(false)}>
             기록하기
           </button>
         </div>
-      }
-    >
-      <p className="section">어디 · 곳과 세기만 고르면 돼요</p>
-      <div className="tiles">
-        {places.map((x) => (
-          <button
-            key={x.id}
-            className={place === x.id ? 'tile on' : 'tile'}
-            aria-pressed={place === x.id}
-            onClick={() => setPlace(x.id)}
-          >
-            {String(x.name)}
-            {Boolean(x.important) && <small>중요</small>}
-          </button>
-        ))}
-      </div>
-      {Boolean(p?.important) && (
-        <button className="btn small" disabled={!word} onClick={() => save(true)}>
-          {josa(p?.name, '는')} 중요 증상이에요 · 시간 재며 기록하기
+        <button className="sym-link" onClick={() => tryLeave(props.editList)}>
+          아픈 곳 목록 고치기
         </button>
-      )}
-      <p className="section">얼마나</p>
-      <div className={words.length === 5 ? 'scale five' : 'scale'}>
-        {words.map((w) => (
-          <button
-            key={w.value}
-            className={word === w.value ? 'on' : ''}
-            aria-pressed={word === w.value}
-            onClick={() => setWord(w.value)}
-          >
-            <b>{words.length === 5 ? w.n : '●'.repeat(Math.ceil(w.n / 2))}</b>
-            <small>{w.label.replace(/^\d\s*/, '')}</small>
-          </button>
-        ))}
-      </div>
-      <p className="section">언제부터</p>
-      <Chips options={START} value={ago} onChange={setAgo} />
-      <p className="section">얼마나 오래 · 안 골라도 돼요</p>
-      <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />
-      <button className="btn text" onClick={props.editList}>
-        아픈 곳 목록 고치기
-      </button>
-      {card && <SickCard place={card} person={who.person} onClose={props.onBack} />}
-      {guard}
-    </Screen>
+        {card && <SickCard place={card} person={who.person} onClose={props.onBack} />}
+        {guard}
+      </Sheet>
+    </TestScope>
   )
 }
 

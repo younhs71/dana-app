@@ -125,7 +125,8 @@ await step('S1 아픈 곳 기록', async () => {
   await click('아픈 곳 기록하기')
   await page.locator('.tiles button').first().click()
   await page.locator('.scale button').nth(2).click()
-  await click('기록하기')
+  // 2차 G7: S1은 대화방 위 시트 — 뒤 화면의 '아픈 곳 기록하기'와 헷갈리지 않게 정확히
+  await click('기록하기', true)
   await page.waitForTimeout(300)
 })
 await step('MD1 약 이름 자동완성 · MD1b 모양으로 찾기', async () => {
@@ -201,7 +202,7 @@ await step('S9·S10 아플 때 카드 적기 → 기록하면 카드', async () 
   await click('아픈 곳 기록하기')
   await page.locator('.tiles button').first().click()
   await page.locator('.scale button').nth(3).click()
-  await click('기록하기')
+  await click('기록하기', true)
   await see('열이 38도 넘으면 소아과로')
   await click('닫기')
 })
