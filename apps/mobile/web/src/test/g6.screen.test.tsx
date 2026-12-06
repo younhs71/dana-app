@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { act, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { memoryPeople } from '../data/people'
+import { newId, todayIso } from '../data/store'
+import { Home } from '../screens/Main'
+import { makeCtx, renderWith } from './render'
+
+/** 2차 G6 홈 첫 카드(다나_2차기준_G6G8G7 1장) */
+async function family() {
+  const ctx = makeCtx()
+  const people = memoryPeople(ctx.store, ctx.me)
+  const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+  ctx.me.id = me
+  const kid = await people.createOther({
+    display_name: '하늘',
+    birth_year: 2016,
+    relation: 'child',
+    phone_kind: 'child',
+  })
+  return { ctx, me, kid }
+}
+async function med(ctx: ReturnType<typeof makeCtx>, person: string, at: string) {
+  const b = newId()
+  await ctx.store.write('med_bundle', { id: b, person_id: person, kind: 'bundle', name: '묶음', status: 'active' })
+  await ctx.store.write('dose_schedule', {
+    id: newId(),
+    person_id: person,
+    bundle_id: b,
+    slot: null,
+    fixed_time: at,
+    starts_on: todayIso(),
+    ends_on: null,
+  })
+}
+const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
+const home = () => <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} />
+
+describe('G6 홈', () => {
+  it('보호자 홈: 진한 첫 카드 하나 · 빠른 칸 4 · 오늘 카드, 약 물음 카드는 홈에 없음', async () => {
+    const { ctx, me, kid } = await family()
+    await med(ctx, kid, '23:59')
+    renderWith(home(), ctx, me, kid)
+    await settle()
+    expect(screen.getAllByTestId('H1-first')).toHaveLength(1)
+    expect(screen.getByTestId('H1-first').textContent).toMatch(/약 0\/1 · 아픈 곳 0번/)
+    expect(document.querySelectorAll('.quick4 .q4')).toHaveLength(4)
+    expect(screen.getByTestId('H1-q-phone')).toBeTruthy()
+    expect(screen.getByTestId('H1-today').textContent).toContain('하늘 방 ›')
+    expect(screen.queryByLabelText(/물음$/)).toBeNull()
+    expect(screen.getByTestId('H1-cheer')).toBeTruthy()
+  })
+  it('본인 홈: 다음 약 시각 크게, 1시간 넘게 남으면 버튼 없이 안내', async () => {
+    const { ctx, me } = await family()
+    await med(ctx, me, '23:59')
+    renderWith(home(), ctx, me)
+    await settle()
+    const card = screen.getByTestId('H1-first')
+    expect(card.textContent).toContain('23:59')
+    expect(screen.queryByTestId('H1-took')).toBeNull()
+    expect(screen.getByTestId('H1-q-add')).toBeTruthy()
+  })
+})
