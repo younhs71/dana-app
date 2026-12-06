@@ -14,6 +14,7 @@
 찾기 요청의 검색어도 로그에 남기지 않는다.
 """
 
+import gzip
 import json
 import math
 import re
@@ -23,7 +24,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import sqlalchemy as sa
@@ -31,6 +32,8 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import DrugEasy, DrugItem, DrugPill, DrugSync
+
+KST = timezone(timedelta(hours=9))
 
 BASE = "https://apis.data.go.kr/1471000"
 ROWS = 100  # 한 쪽 줄 수(공공데이터포털 최대 100)
@@ -475,3 +478,43 @@ def info(db: Session, item_seq: str) -> dict | None:
             k: getattr(easy, k) for k in ("efcy", "use_method", "atpn_warn", "atpn", "intrc", "se", "deposit")
         }
     return out
+
+
+# ── 약 이름 사전(OCR 이름 맞추기, 폰이 주 1회 받음) ──────────────────
+
+_DICT: dict[str, bytes] = {}
+
+
+def dict_etag(db: Session) -> str:
+    """제품 허가 원천의 마지막 한 바퀴 끝난 시각. 아직 한 바퀴도 안 돌았으면 'none'"""
+    st = db.get(DrugSync, "item")
+    fin = st.finished_at if st else None
+    if fin is None:
+        return '"none"'
+    if fin.tzinfo is None:
+        fin = fin.replace(tzinfo=UTC)
+    return f'"{int(fin.timestamp())}"'
+
+
+def dict_gz(db: Session, etag: str) -> bytes:
+    """drug_item 전부(만료·취하 포함)를 [item_seq, name_key, item_name, edi_code, canceled] 배열로, gzip.
+    같은 바퀴(ETag)면 한 번 만든 압축본을 다시 쓴다. 사진에서 읽은 글은 받지 않는다(서버는 사전만 줌)"""
+    hit = _DICT.get(etag)
+    if hit is not None:
+        return hit
+    cols = (DrugItem.item_seq, DrugItem.name_key, DrugItem.item_name, DrugItem.edi_code, DrugItem.canceled)
+    rows = db.execute(sa.select(*cols).order_by(DrugItem.item_seq)).all()
+    st = db.get(DrugSync, "item")
+    fin = st.finished_at if st else None
+    if fin is not None and fin.tzinfo is None:
+        fin = fin.replace(tzinfo=UTC)
+    body = {
+        "v": 1,
+        "updated_at": fin.astimezone(KST).isoformat(timespec="seconds") if fin else None,
+        "items": [[r[0], r[1], r[2], r[3] or None, 1 if r[4] else 0] for r in rows],
+    }
+    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+    gz = gzip.compress(raw, compresslevel=6, mtime=0)
+    _DICT.clear()  # 지난 바퀴 압축본은 버림(하나만 둠)
+    _DICT[etag] = gz
+    return gz

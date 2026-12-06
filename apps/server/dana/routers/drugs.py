@@ -1,6 +1,6 @@
 """약 목록 찾기(MD1 · MD1b · 약 정보). 서버 DB(하루 한 번 배치)에서만 답한다. 검색어는 로그에 남기지 않는다."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from .. import drugs, errors
@@ -33,6 +33,21 @@ def identify(
 ) -> dict:
     """MD1b 낱알식별(아는 것만). 결과는 약 확인을 돕는 참고 정보"""
     return {"items": drugs.identify(db, mark, shape, color[:3], form, line)}
+
+
+@router.get("/dict")
+def name_dict(request: Request, _: Device = Depends(current_device), db: Session = Depends(get_db)) -> Response:
+    """OCR 이름 맞추기용 약 이름 사전(drug_item 전부, 만료·취하 포함). 폰이 주 1회 받아 폰 안에서 맞춘다.
+    gzip JSON · ETag(제품 허가 마지막 바퀴 끝난 시각) · 같으면 304. 본문은 로그에 남기지 않는다"""
+    etag = drugs.dict_etag(db)
+    head = {"ETag": etag, "Cache-Control": "private, no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=head)
+    return Response(
+        content=drugs.dict_gz(db, etag),
+        media_type="application/json",
+        headers={**head, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"},
+    )
 
 
 @router.get("/{item_seq}")
