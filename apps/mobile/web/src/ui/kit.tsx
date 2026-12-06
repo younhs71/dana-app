@@ -196,11 +196,13 @@ export function Chips<T extends string | number>(props: {
   options: { value: T; label: string }[]
   value: T | T[] | null
   onChange: (v: T) => void
+  /** 0.81 탭 모양(하루·추이·달력 같은 보기 바꾸기) */
+  seg?: boolean
 }) {
   const on = (v: T) => (Array.isArray(props.value) ? props.value.includes(v) : props.value === v)
   const chip = useTestId('chip')
   return (
-    <div className="chips">
+    <div className={props.seg ? 'chips seg' : 'chips'}>
       {props.options.map((o) => (
         <button
           key={String(o.value)}

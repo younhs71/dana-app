@@ -71,8 +71,9 @@ export function ChatList(props: {
         </button>
       }
     >
-      <button {...pull.handlers} className="pull btn text">
-        {pull.busy ? '새로 받는 중…' : '당기거나 누르면 새로 받아요'}
+      {/* G4: 평소엔 조용히(당기거나 눌러 새로 받기), 받는 중에만 글 */}
+      <button {...pull.handlers} className="pull" aria-label="새로 받기">
+        {pull.busy ? '새로 받는 중…' : '↓'}
       </button>
       {props.firstTime && (
         <Sheet title="처음 한 번 · 다나 둘러보기" onClose={() => props.onSeen?.()}>
@@ -1280,11 +1281,16 @@ function MyMedsOne(props: {
           {supplyLine}
         </p>
       )}
-      <div className="chips">
-        <button className={!ended ? 'chip on' : 'chip'} onClick={() => setEnded(false)}>
+      <div className="chips seg" role="tablist">
+        <button
+          role="tab"
+          aria-selected={!ended}
+          className={!ended ? 'chip on' : 'chip'}
+          onClick={() => setEnded(false)}
+        >
           먹는 중
         </button>
-        <button className={ended ? 'chip on' : 'chip'} onClick={() => setEnded(true)}>
+        <button role="tab" aria-selected={ended} className={ended ? 'chip on' : 'chip'} onClick={() => setEnded(true)}>
           끝난 약
         </button>
       </div>

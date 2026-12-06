@@ -128,16 +128,24 @@ export function SymptomRecord(props: {
       title="어디가 아파요?"
       onBack={() => tryLeave(props.onBack)}
       footer={
-        <button className="btn primary" disabled={!p || !word} onClick={() => save(false)}>
-          기록하기
-        </button>
+        <div className="row">
+          {/* D-046 S1 사진 자리(0.81처럼 기록하기 옆 아이콘). 사진·영상은 1.5단계 */}
+          <button
+            className="btn icon-only"
+            disabled
+            data-testid="S1-photo"
+            aria-label="사진 더하기 · 다음 업데이트에서 쓸 수 있어요"
+            title="다음 업데이트에서 쓸 수 있어요"
+          >
+            <Badge d={ICONS.camera} small />
+          </button>
+          <button className="btn primary grow" disabled={!p || !word} onClick={() => save(false)}>
+            기록하기
+          </button>
+        </div>
       }
     >
-      <div className="row">
-        <MoodPic mood="pain" small />
-        <span className="why grow">곳과 세기만 고르면 돼요. 나머지는 나중에 고쳐도 돼요.</span>
-      </div>
-      <p className="section">어디</p>
+      <p className="section">어디 · 곳과 세기만 고르면 돼요</p>
       <div className="tiles">
         {places.map((x) => (
           <button
@@ -174,14 +182,6 @@ export function SymptomRecord(props: {
       <Chips options={START} value={ago} onChange={setAgo} />
       <p className="section">얼마나 오래 · 안 골라도 돼요</p>
       <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />
-      <p className="section">사진 · 영상</p>
-      <button className="btn small row" disabled data-testid="S1-photo" aria-describedby="S1-photo-why">
-        <Badge d={ICONS.camera} small />
-        사진 더하기
-      </button>
-      <p className="sub" id="S1-photo-why">
-        다음 업데이트(1.5단계)에서 쓸 수 있어요
-      </p>
       <button className="btn text" onClick={props.editList}>
         아픈 곳 목록 고치기
       </button>
@@ -524,6 +524,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
         ]}
         value={view}
         onChange={setView}
+        seg
       />
       {view === 'trend' && <Trend person={who.person} />}
       {/* D-046 R2: 달 진하기 달력을 추이 아래에도 */}
