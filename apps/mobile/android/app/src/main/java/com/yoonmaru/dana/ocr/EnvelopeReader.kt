@@ -30,13 +30,18 @@ object EnvelopeReader {
 
     fun photoFile(context: Context): File = File(context.cacheDir, FILE)
 
-    fun read(context: Context, uri: Uri, keepPhoto: Boolean = false): JSONArray {
+    /**
+     * checkModule: Play 서비스형 모델이 받아져 있는지 확인하고 없으면 받기를 건다.
+     * OCR 시험 모드(ocreval)는 모델을 APK에 넣은 판을 쓰므로 false.
+     */
+    fun read(context: Context, uri: Uri, keepPhoto: Boolean = false, checkModule: Boolean = true): JSONArray {
         val recognizer = TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
         try {
             val modules = ModuleInstall.getClient(context)
-            val ready = runCatching {
-                Tasks.await(modules.areModulesAvailable(recognizer), 10, TimeUnit.SECONDS).areModulesAvailable()
-            }.getOrDefault(true) // 확인을 못 하면 읽어 보고 실패로 가린다
+            val ready = !checkModule ||
+                runCatching {
+                    Tasks.await(modules.areModulesAvailable(recognizer), 10, TimeUnit.SECONDS).areModulesAvailable()
+                }.getOrDefault(true) // 확인을 못 하면 읽어 보고 실패로 가린다
             if (!ready) {
                 modules.installModules(ModuleInstallRequest.newBuilder().addApi(recognizer).build())
                 throw ModelNotReady()
