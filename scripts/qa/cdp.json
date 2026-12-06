@@ -1,1 +1,1 @@
-[{"dev": "adb5572", "cmd": "dumpsys power > /sdcard/p.txt; grep -m1 -o 'mWakefulness=[A-Za-z]*' /sdcard/p.txt; dumpsys activity recents > /sdcard/r.txt; grep -m2 realActivity /sdcard/r.txt"}]
+[{"dev": "adb5572", "cmd": "am force-stop com.yoonmaru.dana; am start -n com.yoonmaru.dana/.MainActivity"}]
