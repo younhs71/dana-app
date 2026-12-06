@@ -34,6 +34,7 @@ export interface PhotoScore {
   nameExact: number
   nameCore: number
   nameNear: number
+  medFull: number
   matched: number
   extra: number
   fieldOk: Record<Field, number>
@@ -146,6 +147,7 @@ export function scorePhoto(ref: Result, app: (Result & { error?: string }) | nul
   let nameExact = 0
   let nameCore = 0
   let nameNear = 0
+  let medFull = 0
   let cells = 0
   ref.meds.forEach((r, i) => {
     const a = byRef.get(i)
@@ -166,6 +168,9 @@ export function scorePhoto(ref: Result, app: (Result & { error?: string }) | nul
         diffs.push({ file: ref.file, field: `${tag}.이름`, ref: r.name, app: s(a.name), type })
       }
     }
+    // 약 하나가 통째로 맞음: 이름(함량까지)과 정답이 있는 칸(1회 양·단위·하루 횟수·일수)이 모두 같음
+    if (a && (!r.name || normName(r.name) === normName(a.name ?? '')) && FIELDS.every((f) => r[f] === null || r[f] === undefined || same(f, r, a)))
+      medFull++
     for (const f of FIELDS) {
       if (r[f] === null || r[f] === undefined) continue
       fieldTotal[f]++
@@ -205,6 +210,7 @@ export function scorePhoto(ref: Result, app: (Result & { error?: string }) | nul
     nameExact,
     nameCore,
     nameNear,
+    medFull,
     matched: pairs.length,
     extra,
     fieldOk,
@@ -225,6 +231,7 @@ export interface Summary {
   nameExact: number
   nameCore: number
   nameNear: number
+  medFull: number
   extraPerPhoto: number
   field: Record<Field, number | null>
   received: number | null
@@ -255,6 +262,7 @@ export function summarize(ps: PhotoScore[]): Summary {
     nameExact: pct(sum((p) => p.nameExact), refMeds) ?? 0,
     nameCore: pct(sum((p) => p.nameCore), refMeds) ?? 0,
     nameNear: pct(sum((p) => p.nameNear), refMeds) ?? 0,
+    medFull: pct(sum((p) => p.medFull), refMeds) ?? 0,
     extraPerPhoto: ps.length ? Math.round((100 * sum((p) => p.extra)) / ps.length) / 100 : 0,
     field,
     received: pct(rec.filter((p) => p.receivedOk).length, rec.length),
@@ -284,17 +292,17 @@ function dictLines(d: DictScore): string[] {
 const v = (x: number | null) => (x === null ? '-' : String(x))
 
 function row(name: string, m: Summary): string {
-  return `| ${name} | ${m.photos} | ${m.refMeds} | ${m.countOk} | ${m.nameExact} | ${m.nameNear} | ${v(m.field.dose_amount)} | ${v(m.field.dose_unit)} | ${v(m.field.times_per_day)} | ${v(m.field.days)} | ${v(m.received)} | ${v(m.fieldAll)} | ${m.allOk} | ${m.cellsPerPhoto} | ${m.extraPerPhoto} |`
+  return `| ${name} | ${m.photos} | ${m.refMeds} | ${m.countOk} | ${m.nameExact} | ${m.nameNear} | ${m.medFull} | ${v(m.field.dose_amount)} | ${v(m.field.dose_unit)} | ${v(m.field.times_per_day)} | ${v(m.field.days)} | ${v(m.received)} | ${v(m.fieldAll)} | ${m.allOk} | ${m.cellsPerPhoto} | ${m.extraPerPhoto} |`
 }
 
 export function report(ps: PhotoScore[]): string {
   const head =
-    '| 묶음 | 사진 | 약(정답) | 약 개수 일치% | 이름 일치% | 이름 근사% | 1회 양% | 단위% | 하루 횟수% | 일수% | 조제일% | 전체 칸% | 사진 전부 맞음% | 사진당 고칠 칸 | 사진당 가짜 후보 |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'
+    '| 묶음 | 사진 | 약(정답) | 약 개수 일치% | 이름 일치% | 이름 근사% | 약 완전 일치% | 1회 양% | 단위% | 하루 횟수% | 일수% | 조제일% | 전체 칸% | 사진 전부 맞음% | 사진당 고칠 칸 | 사진당 가짜 후보 |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'
   const lines = ['## 전체', head, row('전체', summarize(ps))]
   for (const key of ['kind', 'split', 'condition', 'device']) {
     const groups = [...new Set(ps.map((p) => p.group[key]))].sort()
     if (groups.length < 2) continue
-    lines.push('', `## ${{ kind: '종류', split: '개발/홀드아웃', condition: '사진 상태', device: '기종' }[key]}별`, head)
+    lines.push('', `## ${{ kind: '종류', split: '묶음 구분', condition: '사진 상태', device: '기종' }[key]}별`, head)
     for (const g of groups) lines.push(row(g, summarize(ps.filter((p) => p.group[key] === g))))
   }
   const all = summarize(ps)
@@ -306,6 +314,7 @@ export function report(ps: PhotoScore[]): string {
   lines.push(
     '',
     `이름 일치: 공백·괄호·단위 표기를 맞춘 뒤 함량까지 같음. 이름 근사: 자모 편집거리 비율 ${NEAR_MIN} 이상(허가 목록 맞추기로 고칠 수 있는 정도).`,
+    '약 완전 일치: 이름(함량까지)과 정답이 있는 칸(1회 양·단위·하루 횟수·일수)이 모두 같은 약의 비율.',
     '칸 정확도의 분모는 정답 칸 전체(약을 못 찾으면 그 약의 칸은 모두 틀림). 사진당 고칠 칸 = 사용자가 고치거나 넣거나 지워야 할 칸 수.',
   )
   return lines.join('\n') + '\n'
