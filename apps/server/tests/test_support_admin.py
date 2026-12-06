@@ -84,7 +84,8 @@ def test_admin_flow(family, monkeypatch):  # noqa: ANN001
     assert "도움 됨 0" in client.get("/admin/faq", headers=h).text
 
     log = client.get("/admin/log", headers=h).text
-    for action in ("login_fail", "login", "list", "view", "photo", "reply", "status:fixed", "faq_save", "faq_import"):
+    actions = ("denied", "login_fail", "login", "list", "view", "photo", "reply", "status:fixed", "faq_save")
+    for action in (*actions, "faq_import"):
         assert f"<td>{action}</td>" in log, action
     assert q["ref_no"] in log
 

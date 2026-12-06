@@ -83,8 +83,11 @@ td,th{{border:1px solid #ecdccb;padding:6px 8px;text-align:left}}
     return HTMLResponse(doc, headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
-def _need(request: Request) -> Response | None:
+def _need(request: Request, db: Session) -> Response | None:
+    """들어오지 않았으면 들어가기로. 막힌 접근도 접속 기록에 남긴다"""
     if not _ok(request):
+        _log(db, request, "denied", request.url.path[:40])
+        db.commit()
         return RedirectResponse("/admin/login", status_code=303)
     return None
 
@@ -144,7 +147,7 @@ def tickets(
     category: str = "",
     db: Session = Depends(get_db),
 ) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     q = sa.select(SupportTicket).order_by(SupportTicket.created_at.desc()).limit(300)
     if kind:
@@ -175,7 +178,7 @@ def tickets(
 
 @router.get("/support/{tid}")
 def ticket(tid: str, request: Request, db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     with bypass(db):
         t = db.get(SupportTicket, tid)
@@ -220,7 +223,7 @@ def ticket(tid: str, request: Request, db: Session = Depends(get_db)) -> Respons
 
 @router.get("/support/{tid}/photo/{aid}")
 def photo(tid: str, aid: str, request: Request, db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     with bypass(db):
         a = db.get(SupportAttachment, aid)
@@ -235,7 +238,7 @@ def photo(tid: str, aid: str, request: Request, db: Session = Depends(get_db)) -
 
 @router.post("/support/{tid}/reply")
 def reply(tid: str, request: Request, body: str = Form(...), db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     text = body.strip()[:2000]
     if text:
@@ -251,7 +254,7 @@ def reply(tid: str, request: Request, body: str = Form(...), db: Session = Depen
 
 @router.post("/support/{tid}/status")
 def status(tid: str, request: Request, status: str = Form(...), db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     with bypass(db):
         t = support.set_status(db, tid, status)
@@ -288,7 +291,7 @@ def _faq_rows(items: Iterable[FaqItem], votes: dict[str, tuple[int, int]]) -> st
 
 @router.get("/faq")
 def faq_page(request: Request, db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     items = db.scalars(sa.select(FaqItem).order_by(FaqItem.category, FaqItem.ord)).all()
     votes: dict[str, tuple[int, int]] = {}
@@ -341,7 +344,7 @@ def faq_save(
     published: str = Form(""),
     db: Session = Depends(get_db),
 ) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     _upsert(
         db,
@@ -361,7 +364,7 @@ def faq_save(
 
 @router.get("/faq/export")
 def faq_export(request: Request, db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     _log(db, request, "faq_export")
     out = support.faq_since(db, datetime(2000, 1, 1, tzinfo=UTC))
@@ -371,7 +374,7 @@ def faq_export(request: Request, db: Session = Depends(get_db)) -> Response:
 
 @router.post("/faq/import")
 def faq_import(request: Request, data: str = Form(...), db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     try:
         items = json.loads(data)
@@ -390,7 +393,7 @@ def faq_import(request: Request, data: str = Form(...), db: Session = Depends(ge
 
 @router.get("/log")
 def access_log(request: Request, db: Session = Depends(get_db)) -> Response:
-    if (r := _need(request)) is not None:
+    if (r := _need(request, db)) is not None:
         return r
     items = db.scalars(sa.select(AdminAccessLog).order_by(AdminAccessLog.at.desc()).limit(300)).all()
     _log(db, request, "log")
