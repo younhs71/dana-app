@@ -3,6 +3,8 @@
 //   node --experimental-strip-types scripts/ocr_eval/parse.mts <lines 폴더> <app 폴더> [오늘 YYYY-MM-DD] [--passes 1,2,3]
 // --passes: 어느 읽기를 쓸지(1 원본, 2 잘라 키우기, 3 대비). 없으면 줄 결과에 있는 것 모두
 // --nano: 기기 안 Gemini Nano가 정리한 약 표(<사진>.lines.json의 "nano")를 앱 결과로(같은 사전 맞추기)
+// --mix: 약 목록(몇 개·어느 약)은 Nano, 칸 값은 지금 규칙. Nano 약마다 이름이 가장 비슷한 규칙 약(유사도 0.6 이상)의
+//   1회 양·단위·횟수·일수를 쓰고, 규칙에 없는 칸만 Nano 값으로 채운다. Nano와 짝이 없는 규칙 약은 버린다. Nano가 없는 사진은 규칙 그대로
 // --dict <파일>: 약 이름 사전(GET /v1/drugs/dict 응답, gzip 풀린 JSON)으로 이름 맞추기까지(폰과 같은 drugDict.ts)
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +18,7 @@ import {
   checkNames,
   type DictFile,
 } from "../../apps/mobile/web/src/data/drugDict.ts";
-import type { Result } from "./common.mts";
+import { coreName, similarity, type Result } from "./common.mts";
 
 const args = process.argv.slice(2);
 const pi = args.indexOf("--passes");
@@ -25,6 +27,9 @@ if (pi >= 0) args.splice(pi, 2);
 const ni = args.indexOf("--nano");
 const useNano = ni >= 0;
 if (useNano) args.splice(ni, 1);
+const mi = args.indexOf("--mix");
+const useMix = mi >= 0;
+if (useMix) args.splice(mi, 1);
 const di = args.indexOf("--dict");
 const dict =
   di >= 0
@@ -67,7 +72,11 @@ for (const f of readdirSync(linesDir).filter((x) =>
     const lines = passes
       ? raw.lines.filter((l) => passes.has(l.p ?? 1))
       : raw.lines;
-    const e = useNano ? fromNano(raw) : parseEnvelope(lines, today);
+    const e = useNano
+      ? fromNano(raw)
+      : useMix && raw.nano
+        ? mix(parseEnvelope(lines, today), fromNano(raw))
+        : parseEnvelope(lines, today);
     // 약마다 값이 하나라도 있는 사진(표·약마다 적힌 봉투)은 빈 칸을 사진 전체 값으로 채우지 않는다(틀린 값보다 빈 칸)
     const perTimes = e.meds.some((m) => m.times !== null);
     const perDays = e.meds.some((m) => m.days !== null);
@@ -99,6 +108,37 @@ for (const f of readdirSync(linesDir).filter((x) =>
   n++;
 }
 console.log(`해석 ${n}장 (읽기 실패 ${failed}장) → ${appDir}`);
+
+/** 약 목록은 Nano(n), 칸 값은 규칙(r). 짝은 이름 유사도가 높은 순서로 하나씩 */
+function mix(r: Envelope, n: Envelope): Envelope {
+  if (n.meds.length === 0) return r;
+  const pairs: { i: number; j: number; s: number }[] = [];
+  n.meds.forEach((a, i) =>
+    r.meds.forEach((b, j) => {
+      const s = similarity(coreName(a.name), coreName(b.name));
+      if (s >= 0.6) pairs.push({ i, j, s });
+    }),
+  );
+  pairs.sort((x, y) => y.s - x.s);
+  const ni = new Map<number, number>();
+  const used = new Set<number>();
+  for (const p of pairs) {
+    if (ni.has(p.i) || used.has(p.j)) continue;
+    ni.set(p.i, p.j);
+    used.add(p.j);
+  }
+  const meds = n.meds.map((a, i) => {
+    const j = ni.get(i);
+    if (j === undefined) return a;
+    const b = r.meds[j];
+    return {
+      ...b,
+      times: b.times ?? a.times,
+      days: b.days ?? a.days,
+    };
+  });
+  return { ...r, meds, received: r.received ?? n.received };
+}
 
 /** Nano 답(JSON 글)을 앱 해석 결과 모양으로. 깨진 답·빈 값은 비워 둔다(지어내지 않음) */
 function fromNano(raw: { nano?: string }): Envelope {

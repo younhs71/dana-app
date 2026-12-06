@@ -75,7 +75,15 @@ node --experimental-strip-types scripts/ocr_eval/parse.mts <run-판>/lines <run-
 {
   "file": "사진이름.jpg",
   "kind": "약봉투",
-  "meds": [{ "name": "약A정 10mg", "dose_amount": 1, "dose_unit": "정", "times_per_day": 3, "days": 5 }],
+  "meds": [
+    {
+      "name": "약A정 10mg",
+      "dose_amount": 1,
+      "dose_unit": "정",
+      "times_per_day": 3,
+      "days": 5
+    }
+  ],
   "received": "2026-12-04",
   "hospital_kind": "약국",
   "device": "기종",
@@ -117,3 +125,9 @@ PHONE=1 bash scripts/ocr_eval/wsl.sh "/mnt/c/Users/<나>/Documents/OCR TEST" v0.
 데스크탑에서 만든 꾸러미 `OCR TEST\다나OCR검증\노트북시험\`(run-laptop.cmd · laptop.ps1 · run.ps1 · app-ocreval.apk)를
 'OCR TEST' 폴더째 노트북에 복사하고, 폰을 USB로 연결한 뒤 `run-laptop.cmd`를 두 번 누른다. adb는 Windows용
 Platform-Tools를 `C:\platform-tools`에 풀어 둔다. 결과 `다나OCR검증\run-v0.7-*\lines`를 데스크탑으로 옮겨 채점한다.
+
+- 사진은 폰에 영문 번호 이름(`p0001.jpg`…)으로 넣고, 결과를 받을 때 원래 이름으로 되돌린다(한글 이름이 cmd를 거치며 깨짐).
+- 약봉투·처방전 폴더의 합성 2판(`DANA_*`)은 넣지 않는다(`run.ps1 -Skip '^DANA_'`, 에뮬레이터에서 이미 잼).
+- 읽는 중 USB가 끊기면 최대 10분 다시 연결되기를 기다린다. 멈췄으면 `이어읽기.cmd`(`-Resume`): 끝난 묶음은 건너뛰고,
+  폰에 남은 사진이 이름·크기까지 그대로면 이어 읽는다(아니면 그 묶음을 처음부터).
+- 조합 채점: `parse.mts <lines> <app> [오늘] --passes 1,2 --mix --dict dict.json` — 약 목록은 Nano, 칸 값은 지금 규칙.
