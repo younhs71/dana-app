@@ -11,7 +11,7 @@ import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Badge, Chips, Choice, ICONS, Next, Question, Screen, TestScope } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
@@ -615,6 +615,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               why="건강 기록은 민감한 정보라서, 법정대리인이 대신 동의해야 해요."
             />
             <button
+              data-testid={`${step}-agree-all`}
               className={legal ? 'agree all on' : 'agree all'}
               aria-pressed={legal}
               onClick={() => setLegal((v) => !v)}
@@ -688,6 +689,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   }}
                 />
                 <button
+                  data-testid={`${step}-unknown`}
                   className="btn"
                   onClick={() => {
                     setConds([])
@@ -959,6 +961,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 onChange={(e) => setMedDraft(e.target.value)}
               />
               <button
+                data-testid="OM3-add"
                 className="btn small answer"
                 disabled={!medDraft.trim()}
                 onClick={() => {
@@ -1029,6 +1032,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <div style={{ display: 'grid', gap: 8 }}>
                 <Next label="알림 켜러 가기" onClick={() => go('O09')} />
                 <button
+                  data-testid={`${step}-skip`}
                   className="btn"
                   onClick={() => {
                     setNotif(false)
@@ -1077,6 +1081,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   }}
                 />
                 <button
+                  data-testid={`${step}-later`}
                   className="btn"
                   onClick={() => {
                     setNotif(false)
@@ -1162,6 +1167,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
           >
             <Question q="동의가 필요해요" why="법으로 받아야 하는 동의예요. 하나씩 펼쳐서 읽을 수 있어요." />
             <button
+              data-testid={`${step}-agree-all`}
               className={all ? 'agree all on' : 'agree all'}
               aria-pressed={all}
               onClick={() => setAgree({ sensitive: !all, overseas: !all })}
@@ -1173,6 +1179,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <AgreeItem
                 on={agree.sensitive}
                 title="① 건강 정보(민감 정보) 수집·이용 · 필수"
+                testid="sensitive"
                 onClick={() => setAgree((a) => ({ ...a, sensitive: !a.sensitive }))}
               >
                 <p>{SENSITIVE.lead}</p>
@@ -1182,6 +1189,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <AgreeItem
                 on={agree.overseas}
                 title="② 기록 보관 서버(국외) 이전 · 필수"
+                testid="overseas"
                 onClick={() => setAgree((a) => ({ ...a, overseas: !a.overseas }))}
               >
                 <p>{OVERSEAS.lead}</p>
@@ -1241,7 +1249,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               famInv ? (
                 <Next label="다음" onClick={() => go(nextAfter)} />
               ) : (
-                <button className="btn" onClick={() => go(nextAfter)}>
+                <button data-testid={`${step}-later`} className="btn" onClick={() => go(nextAfter)}>
                   나중에 할게요
                 </button>
               )
@@ -1301,7 +1309,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             {kidInv ? (
               <InviteCode inv={kidInv} text={`${name} 폰에서 이 링크를 눌러요`} />
             ) : (
-              <button className="btn answer" onClick={() => makeInvite('kid')}>
+              <button data-testid={`${step}-share`} className="btn answer" onClick={() => makeInvite('kid')}>
                 카카오톡으로 보내기 · QR 보여 주기
               </button>
             )}
@@ -1377,7 +1385,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             footer={
               <div style={{ display: 'grid', gap: 8 }}>
                 <Next label="알림 켜러 가기" onClick={() => go('OG9')} />
-                <button className="btn" onClick={() => go('OG10')}>
+                <button data-testid={`${step}-skip`} className="btn" onClick={() => go('OG10')}>
                   알림 없이 계속
                 </button>
               </div>
@@ -1409,7 +1417,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                     go('OG10')
                   }}
                 />
-                <button className="btn" onClick={() => go('OG10')}>
+                <button data-testid={`${step}-later`} className="btn" onClick={() => go('OG10')}>
                   나중에 할게요
                 </button>
               </div>
@@ -1544,12 +1552,20 @@ function Check(props: { on: boolean }) {
 }
 
 /** 동의 한 줄: 누르면 체크, '자세히'로 문구를 펼친다 */
-function AgreeItem(props: { on: boolean; title: string; onClick: () => void; children: ReactNode }) {
+function AgreeItem(props: {
+  on: boolean
+  title: string
+  onClick: () => void
+  children: ReactNode
+  /** 시험 이름표 역할(예 'sensitive') — 화면 ID가 앞에 붙는다 */
+  testid?: string
+}) {
   const [open, setOpen] = useState(false)
+  const id = useTestId(`agree-${props.testid ?? 'item'}`)
   return (
     <div className="agree-item">
       <div className="row">
-        <button className="agree grow" aria-pressed={props.on} onClick={props.onClick}>
+        <button className="agree grow" data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
           <Check on={props.on} />
           <span className="grow">{props.title}</span>
         </button>
