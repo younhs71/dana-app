@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { ro } from '../app/josa'
-import { hhmm, monthDay } from '../app/time'
+import { addDays, hhmm, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -77,9 +77,19 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
                 </div>
                 {early && (
                   // MP4 약 정보에 적힌 간격으로 본 다음 시각(안내만, 막지 않음)
-                  <p className="next-ok" role="status">
-                    다음은 {hhmm(nextAt!.toISOString())}부터 · 약 정보 간격 {gap / 60}시간
-                  </p>
+                  // D-045: 다음 시각을 크게 + 지난 간격 막대(B4 MP4·M8b)
+                  <div className="next-ok" role="status" data-testid="P1-next">
+                    <small className="sub">다음에 먹을 수 있는 때</small>
+                    <strong className="next-ok-time">{hhmm(nextAt!.toISOString())}부터</strong>
+                    <div className="gap-bar" aria-hidden>
+                      <span
+                        style={{
+                          width: `${Math.min(100, Math.max(0, 100 - ((nextAt!.getTime() - nowMs()) / (gap * 60_000)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <small className="sub">약 정보 간격 {gap / 60}시간 · 안내만 해요</small>
+                  </div>
                 )}
                 {t.length > 0 && (
                   <small className="sub">오늘 먹은 때 · {t.map((d) => hhmm(String(d.taken_at))).join(' · ')}</small>
@@ -139,6 +149,8 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   // M11 용량·시각 바뀐 이력(서버가 쓰는 med_change: 시작·끝·양 바뀜·새 묶음·시각 바뀜)
   const changes = useRows('med_change', { bundle_id: props.bundleId }, 'on_date desc', 50)
   const [stop, setStop] = useState(false)
+  const [stopWhen, setStopWhen] = useState<'today' | 'tomorrow' | 'pick'>('today')
+  const [stopDay, setStopDay] = useState('')
   const [saved, setSaved] = useState('')
   const [moving, setMoving] = useState<{ s: Row; at: string } | null>(null)
   const timeOf = (s: Row) => String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '').slice(0, 5)
@@ -162,7 +174,9 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     setMoving(null)
   }
   if (!bundle) return <Screen id="M7" title="약 고치기" onBack={props.onBack} children={null} />
-  const ended = bundle.status === 'ended'
+  const ended =
+    bundle.status === 'ended' ||
+    (schedules.length > 0 && schedules.every((x) => x.ends_on && String(x.ends_on) < todayIso()))
 
   async function stopNow() {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'ended' })
@@ -170,14 +184,38 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     setStop(false)
     props.onBack()
   }
+  // D-045 M9 언제부터: 내일·고른 날부터 그만 → 그 전날까지만 일정(ends_on). 그날이 지나면 '끝난 약'에 보임
+  async function stopFrom(day: string) {
+    const last = addDays(day, -1)
+    for (const sc of schedules) await app.store.write('dose_schedule', { id: sc.id, ends_on: last })
+    app.bump()
+    setStop(false)
+    setSaved(`${monthDay(day)}부터 그만 먹어요 · ${monthDay(last)}까지 알려 드려요`)
+  }
+  const lastDay =
+    schedules.length && schedules.every((x) => x.ends_on)
+      ? String(
+          schedules
+            .map((x) => x.ends_on)
+            .sort()
+            .reverse()[0],
+        )
+      : ''
   async function restart() {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'active' })
+    // M9 날짜로 끝낸 일정도 다시 열어 둠
+    for (const sc of schedules) if (sc.ends_on) await app.store.write('dose_schedule', { id: sc.id, ends_on: null })
     app.bump()
     setSaved('다시 먹는 약으로 옮겼어요. 알림도 다시 와요')
   }
 
   return (
     <Screen id="M7" title={String(bundle.name)} onBack={props.onBack}>
+      {!ended && lastDay && (
+        <p className="room-band" role="status" data-testid="M7-until">
+          {monthDay(lastDay)}까지 먹어요 · 그 뒤로는 알림이 없어요
+        </p>
+      )}
       <p className="section">약</p>
       <div className="group">
         {meds.map((m) => (
@@ -279,8 +317,36 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
             지우지 않고 <strong>보관</strong>해요. 지난 기록과 진료 한 장에는 그대로 남고, 알림은 더 오지 않아요.
           </p>
           <p className="sub">'끝난 약'에서 다시 먹기 시작할 수 있어요</p>
-          <button className="btn primary" onClick={stopNow}>
-            보관하기
+          <p className="section">언제부터 그만 먹나요?</p>
+          <Chips
+            options={[
+              { value: 'today', label: '오늘부터' },
+              { value: 'tomorrow', label: '내일부터' },
+              { value: 'pick', label: '날짜 고르기' },
+            ]}
+            value={stopWhen}
+            onChange={setStopWhen}
+          />
+          {stopWhen === 'pick' && (
+            <input
+              className="field"
+              type="date"
+              aria-label="그만 먹는 날"
+              data-testid="M9-date"
+              min={addDays(todayIso(), 1)}
+              value={stopDay}
+              onChange={(e) => setStopDay(e.target.value)}
+            />
+          )}
+          <button
+            className="btn primary"
+            data-testid="M9-stop"
+            disabled={stopWhen === 'pick' && !(stopDay > todayIso())}
+            onClick={() =>
+              stopWhen === 'today' ? stopNow() : stopFrom(stopWhen === 'tomorrow' ? addDays(todayIso(), 1) : stopDay)
+            }
+          >
+            {stopWhen === 'today' ? '지금 보관하기' : '그날부터 그만 먹기'}
           </button>
           <button className="btn" onClick={() => setStop(false)}>
             그만둘래요

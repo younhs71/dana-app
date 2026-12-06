@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import cheer from '../assets/yeonami/cheer.webp'
 import { useApp } from '../app/context'
 import { sayTime } from '../app/time'
@@ -121,6 +121,25 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [meds, setMeds] = useState<Med[]>([])
   const [medDraft, setMedDraft] = useState('')
   const [slots, setSlots] = useState<Slot[]>(['morning', 'dinner'])
+  const [moreSlots, setMoreSlots] = useState(false) // D-042 OM4 '+ 시간 더하기'
+  // D-042 O09·OG9: 허락 상태를 스위치로(폰 설정을 다녀오면 다시 읽음)
+  const [perm, setPerm] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
+  const permStep = step === 'O09' || step === 'OG9'
+  useEffect(() => {
+    if (!permStep) return
+    const read = () =>
+      app.store
+        .alarmStatus()
+        .then((st) => setPerm({ notifications: Boolean(st.notifications), exactAlarm: Boolean(st.exactAlarm) }))
+        .catch(() => undefined)
+    void read()
+    const on = () => document.visibilityState === 'visible' && read()
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [permStep, app.store])
+  const permSwitch = (on: boolean | undefined, testid: string) => (
+    <span className={on ? 'switch on' : 'switch'} role="img" aria-label={on ? '켜짐' : '꺼짐'} data-testid={testid} />
+  )
   const [days, setDays] = useState<number | null>(null)
   const [received, setReceived] = useState(todayIso())
   const [notif, setNotif] = useState<boolean | null>(null)
@@ -940,9 +959,9 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                       setMeds((ms) => ms.map((x) => (x.id === m.id ? { ...x, name: e.target.value } : x)))
                     }
                   />
-                  <span className="sub">
+                  <span className="sub" data-testid="OM3-sum">
                     {m.amount}
-                    {m.unit}
+                    {m.unit} · 하루 {slots.length || 1}번
                   </span>
                   <button className="btn text" onClick={() => setMeds((ms) => ms.filter((x) => x.id !== m.id))}>
                     빼기
@@ -986,7 +1005,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               q="약 먹을 시간이에요"
               why="같이 먹는 약은 한 번에 알려 드려요. 시각을 누르면 바꿀 수 있어요. 바꾼 시각은 생활 시간이 돼요."
             />
-            {SLOTS.map((s) => {
+            {SLOTS.filter((s) => moreSlots || slots.includes(s)).map((s) => {
               const on = slots.includes(s)
               return (
                 <div key={s} className="row">
@@ -1020,6 +1039,11 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 </div>
               )
             })}
+            {!moreSlots && slots.length < SLOTS.length && (
+              <button className="btn" data-testid="OM4-more" onClick={() => setMoreSlots(true)}>
+                ＋ 시간 더하기
+              </button>
+            )}
           </Screen>
         )
       case 'O08':
@@ -1057,6 +1081,21 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               <div className="chips">
                 <span className="chip">먹었어요</span>
                 <span className="chip">조금 있다가</span>
+              </div>
+            </div>
+            <p className="section">받는 사람마다 말이 달라요</p>
+            <div className="group" data-testid="O08-who">
+              <div className="row place-row">
+                <strong className="grow">내 폰</strong>
+                <span className="sub">아침 약 시간이에요 · 눌러서 대화방에서 확인해요</span>
+              </div>
+              <div className="row place-row">
+                <strong className="grow">아이 폰</strong>
+                <span className="sub">아침 약 시간이에요 · 눌러서 답해요</span>
+              </div>
+              <div className="row place-row">
+                <strong className="grow">가족 폰</strong>
+                <span className="sub">답이 없을 때만 · 아침 약 기록이 아직 없어요</span>
               </div>
             </div>
             <p className="sub">알림에는 이름·약 이름·병 이름이 나오지 않아요</p>
@@ -1103,6 +1142,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 <strong>알림</strong>
                 <small>약 먹을 시간에 알려 드려요</small>
               </span>
+              {permSwitch(perm?.notifications, 'O09-notif')}
             </div>
             <div className="list-row">
               <Badge d={ICONS.clock} />
@@ -1110,6 +1150,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 <strong>정확한 시간에 울리기</strong>
                 <small>절전 중에도 제시간에 · 대화방 안내에서 켜요</small>
               </span>
+              {permSwitch(perm?.exactAlarm, 'O09-exact')}
             </div>
             <div className="list-row">
               <Badge d={ICONS.camera} />
@@ -1430,6 +1471,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 <strong>알림</strong>
                 <small>기록이 없거나 많이 아플 때 알려 드려요</small>
               </span>
+              {permSwitch(perm?.notifications, 'OG9-notif')}
             </div>
             <button
               className="list-row"
@@ -1440,9 +1482,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                 <strong>정확한 시간</strong>
                 <small>약 시간 알림이 몇 분 늦지 않게 · 폰 설정이 열려요</small>
               </span>
-              <span className="chev" aria-hidden>
-                ›
-              </span>
+              {permSwitch(perm?.exactAlarm, 'OG9-exact')}
             </button>
           </Screen>
         )

@@ -1383,9 +1383,25 @@ textarea.field {
 
 /* MP4 다음에 먹을 수 있는 시각 */
 .next-ok {
-  font-size: var(--t-title);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+}
+.next-ok-time {
+  font-size: calc(var(--t-title) * 1.4);
   font-weight: 800;
-  margin: 4px 0;
+}
+.gap-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.gap-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
 }
 
 /* GM2 보호자 홈 타일 4칸 */
@@ -1426,4 +1442,91 @@ html {
 /* I-006 위험 소식의 아픈 곳(앱 안에서만) */
 .risk-where {
   color: var(--danger);
+}
+
+/* D-046 S8 밤 정리: 이미 적힌 줄은 흐리게, 고치기 버튼 */
+.done-line {
+  opacity: 0.72;
+  padding: 4px 0;
+}
+
+/* D-043 K8 답 2×2 · K4p 묶음 */
+.say-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.say-group + .say-group {
+  margin-top: 8px;
+}
+
+/* D-044 C5 더 하기: 아이콘 판 */
+.btn.plus-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 88px;
+}
+
+/* ── 0.81 느낌으로 덜어내기(12/6, 대조표 G1~G3) ──
+   G1 고른 것: 칩·타일은 진한 면, 고르기 카드는 진한 테두리(0.81 O03·OP1·OP7·S1). 세기 칸은 그대로(0.81도 살구)
+   G2 답 버튼: 첫 답만 진한 면, 나머지는 옅은 테두리(주황 2px 테두리 줄임). 아이 폰은 그대로
+   G3 보기 바꾸기: 한 줄 탭(0.81 R1 하루·추이, M6 먹는 중·끝난 약) */
+.chip.on {
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  color: var(--on-primary);
+  padding: 0 16px;
+}
+.tile.on {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.tile.on small {
+  color: inherit;
+  opacity: 0.8;
+}
+.choice.on {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+.btn.answer {
+  border: 1px solid var(--line);
+}
+.kid .btn.answer {
+  border: 2px solid var(--accent-line);
+}
+.chips.seg {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+}
+.chips.seg .chip {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+}
+.chips.seg .chip.on {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.pull {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+}
+.btn.icon-only {
+  width: 60px;
+  min-height: 60px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }

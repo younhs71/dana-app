@@ -99,10 +99,10 @@ export function DoseCard(props: { dose: Dose; now?: () => Date }) {
       )}
       <div>{self ? '먹었어요?' : `${nameOf(app.persons, app.person)} · 먹었어요?`}</div>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: '1fr 1fr' }}>
-        <button className="btn answer" style={{ gridColumn: '1 / 3', minHeight: 56 }} onClick={taken}>
+        <button className="btn primary" style={{ gridColumn: '1 / 3', minHeight: 56 }} onClick={taken}>
           {yes}
         </button>
-        <button className="btn answer small" onClick={() => setSheet('later')}>
+        <button className="btn small" onClick={() => setSheet('later')}>
           {child ? '조금 뒤에' : '조금 있다가'}
         </button>
         <button className="btn small" onClick={() => answer('not_taken')}>

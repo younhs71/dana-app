@@ -103,6 +103,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   }
   const [received, setReceived] = useState(todayIso())
   const [hospital, setHospital] = useState('')
+  const [nameOwn, setNameOwn] = useState('') // D-045 MA4 묶음 이름(비우면 받은 날 + 병원)
   const [together, setTogether] = useState<'bundle' | 'single' | 'mixed'>('bundle')
   const [left, setLeft] = useState<Record<string, number | null>>({})
   const [afterEnd, setAfterEnd] = useState<'again' | 'stop'>('again')
@@ -377,8 +378,11 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
     go('MD3')
   }
 
-  function bundleName() {
+  function autoName() {
     return `${monthDay(received).replace('월 ', '/').replace('일', '')} ${hospital || '받은 약'}`
+  }
+  function bundleName() {
+    return nameOwn.trim() || autoName()
   }
 
   const amountChips = [
@@ -712,6 +716,18 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             progress={[2, total, 4]}
             footer={<Next disabled={usedInBundle.size === 0} onClick={() => go(singles.length > 0 ? 'MA5' : 'MA6')} />}
           >
+            <label className="sub" htmlFor="MA4-name">
+              묶음 이름
+            </label>
+            <input
+              id="MA4-name"
+              className="field"
+              data-testid="MA4-name"
+              maxLength={30}
+              placeholder={autoName()}
+              value={nameOwn}
+              onChange={(e) => setNameOwn(e.target.value)}
+            />
             <Question q="때마다 어떤 약이 들어 있나요?" why="약 칩을 눌러 넣고 빼요. 시각은 생활 시간이에요." />
             {SLOTS.map((s) => (
               <div key={s} className="card">
