@@ -1,32 +1,49 @@
 // 앱 결과 만들기: 에뮬레이터가 쓴 <사진>.lines.json(ML Kit 줄)을 앱과 같은 parseEnvelope로 해석해
 // <사진>.app.json 을 쓴다. 해석 규칙만 바꿨을 때는 사진을 다시 읽지 않고 이것만 다시 돈다.
-//   node --experimental-strip-types scripts/ocr_eval/parse.mts <lines 폴더> <app 폴더> [오늘 YYYY-MM-DD]
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parseEnvelope, type OcrLine } from '../../apps/mobile/web/src/data/envelope.ts'
-import type { Result } from './common.mts'
+//   node --experimental-strip-types scripts/ocr_eval/parse.mts <lines 폴더> <app 폴더> [오늘 YYYY-MM-DD] [--passes 1,2,3]
+// --passes: 어느 읽기를 쓸지(1 원본, 2 잘라 키우기, 3 대비). 없으면 줄 결과에 있는 것 모두
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  parseEnvelope,
+  type OcrLine,
+} from "../../apps/mobile/web/src/data/envelope.ts";
+import type { Result } from "./common.mts";
 
-const [linesDir, appDir, todayArg] = process.argv.slice(2)
+const args = process.argv.slice(2);
+const pi = args.indexOf("--passes");
+const passes = pi >= 0 ? new Set(args[pi + 1].split(",").map(Number)) : null;
+if (pi >= 0) args.splice(pi, 2);
+const [linesDir, appDir, todayArg] = args;
 if (!linesDir || !appDir) {
-  console.error('쓰는 법: parse.mts <lines 폴더> <app 폴더> [오늘]')
-  process.exit(2)
+  console.error("쓰는 법: parse.mts <lines 폴더> <app 폴더> [오늘]");
+  process.exit(2);
 }
-const today = todayArg ?? new Date().toISOString().slice(0, 10)
-mkdirSync(appDir, { recursive: true })
-let n = 0
-let failed = 0
-for (const f of readdirSync(linesDir).filter((x) => x.endsWith('.lines.json'))) {
-  const raw = JSON.parse(readFileSync(join(linesDir, f), 'utf8')) as { file: string; lines?: OcrLine[]; error?: string }
-  const file = raw.file ?? f.replace(/\.lines\.json$/, '')
-  let out: Result & { error?: string; ms?: number }
+const today = todayArg ?? new Date().toISOString().slice(0, 10);
+mkdirSync(appDir, { recursive: true });
+let n = 0;
+let failed = 0;
+for (const f of readdirSync(linesDir).filter((x) =>
+  x.endsWith(".lines.json"),
+)) {
+  const raw = JSON.parse(readFileSync(join(linesDir, f), "utf8")) as {
+    file: string;
+    lines?: OcrLine[];
+    error?: string;
+  };
+  const file = raw.file ?? f.replace(/\.lines\.json$/, "");
+  let out: Result & { error?: string; ms?: number };
   if (raw.error || !raw.lines) {
-    failed++
-    out = { file, meds: [], received: null, error: raw.error ?? '줄 없음' }
+    failed++;
+    out = { file, meds: [], received: null, error: raw.error ?? "줄 없음" };
   } else {
-    const e = parseEnvelope(raw.lines, today)
+    const lines = passes
+      ? raw.lines.filter((l) => passes.has(l.p ?? 1))
+      : raw.lines;
+    const e = parseEnvelope(lines, today);
     // 약마다 값이 하나라도 있는 사진(표·약마다 적힌 봉투)은 빈 칸을 사진 전체 값으로 채우지 않는다(틀린 값보다 빈 칸)
-    const perTimes = e.meds.some((m) => m.times !== null)
-    const perDays = e.meds.some((m) => m.days !== null)
+    const perTimes = e.meds.some((m) => m.times !== null);
+    const perDays = e.meds.some((m) => m.days !== null);
     out = {
       file,
       kind: null,
@@ -39,10 +56,10 @@ for (const f of readdirSync(linesDir).filter((x) => x.endsWith('.lines.json'))) 
         days: perDays ? m.days : e.days,
       })),
       received: e.received,
-      hospital_kind: e.hospital ? '병원' : e.pharmacy ? '약국' : null,
-    }
+      hospital_kind: e.hospital ? "병원" : e.pharmacy ? "약국" : null,
+    };
   }
-  writeFileSync(join(appDir, file + '.app.json'), JSON.stringify(out, null, 1))
-  n++
+  writeFileSync(join(appDir, file + ".app.json"), JSON.stringify(out, null, 1));
+  n++;
 }
-console.log(`해석 ${n}장 (읽기 실패 ${failed}장) → ${appDir}`)
+console.log(`해석 ${n}장 (읽기 실패 ${failed}장) → ${appDir}`);
