@@ -81,6 +81,8 @@ describe('아이 폰', () => {
     expect(at()).toBe('K7')
     const recs = await ctx.store.select('symptom_record', { person_id: kid })
     expect(recs.length).toBe(1)
+    // D-048 무엇을 언제 보냈는지 한 줄
+    expect(screen.getByTestId('K7-sent').textContent).toMatch(/· \d{1,2}:\d{2} .+에게 보냄$/)
     await tap('K7-ok')
     expect(at()).toBe('K4')
   })
