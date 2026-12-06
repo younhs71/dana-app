@@ -11,12 +11,24 @@ const localStamp = (d: Date) =>
  * 앱을 열 때·기록한 뒤 한 번: 사실을 모아 엔진에 넣고, 보낼 것을 여남이 방에 말풍선으로.
  * only: 이 코드들만(보호자가 챙기는 사람의 방을 열 때 — 약·진료 준비만, W3)
  */
-export async function runScenarios(
+// D-069: 방을 여는 동안 두 번 불려도(사람·권한 값이 늦게 오는 등) 한 번만 돈다 — 같은 안내가 두 번 쌓이지 않게
+const running = new Map<string, Promise<number>>()
+
+export function runScenarios(
   store: Store,
   person: string,
   extra: Partial<Facts> = {},
   only?: string[],
 ): Promise<number> {
+  const key = `${person}|${(only ?? []).join(',')}`
+  const prev = running.get(key)
+  if (prev) return prev
+  const job = runOnce(store, person, extra, only).finally(() => running.delete(key))
+  running.set(key, job)
+  return job
+}
+
+async function runOnce(store: Store, person: string, extra: Partial<Facts>, only?: string[]): Promise<number> {
   const now = extra.now ?? nowDate()
   const today = todayIso(now)
   const defs = (await store.select('scenario_def')) as unknown as ScenarioDef[]
@@ -97,8 +109,17 @@ export async function runScenarios(
     facts,
   )
   const byCode = new Map(defs.map((d) => [d.code, d]))
+  let sent = 0
   for (const c of send) {
     const def = byCode.get(c.code)!
+    // D-069: 같은 물음(같은 열쇠)이 이미 방에 있으면 다시 쓰지 않는다
+    const subject = c.subject ?? `scenario:${c.key}`
+    if (
+      !c.subject &&
+      (await store.select('chat_message', { person_id: person, room_id: room, subject_key: subject })).length
+    )
+      continue
+    sent++
     await store.write('chat_message', {
       id: newId(),
       person_id: person,
@@ -106,7 +127,7 @@ export async function runScenarios(
       sender_kind: 'yeonami',
       kind: def.buttons.length ? 'question' : 'card',
       scenario_code: c.code,
-      subject_key: c.subject ?? `scenario:${c.key}`,
+      subject_key: subject,
       body: fill(def.text, c.vars),
       state: def.buttons.length ? 'open' : null,
       quiet: false,
@@ -127,7 +148,7 @@ export async function runScenarios(
           },
     )
   }
-  return send.length
+  return sent
 }
 
 /**

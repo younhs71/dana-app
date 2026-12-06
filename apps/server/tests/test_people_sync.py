@@ -678,3 +678,13 @@ def test_symptom_fix_keeps_first_writer(family):  # noqa: ANN001
     got = next(r for r in rows_of(mom.pull_all(), "symptom_record") if r["id"] == rec)
     assert got["entered_by"] == kid and got["entered_via"] == "child_phone"
     assert got["updated_by"] == family["me"] and got["severity"] == 5
+
+
+def test_invite_code_lockout_survives_restart(family):  # noqa: ANN001
+    """D-070: 셈이 기기 줄에 남아 서버가 다시 떠도(메모리 비움) 5번 틀린 뒤 6번째부터 잠김"""
+    stranger = Phone(family["client"])
+    for i in range(5):
+        r = stranger.c.post("/v1/invites/accept", json={"code": f"{i + 10:06d}"}, headers=stranger.h)
+        assert r.status_code == 404 and r.json()["code"] == "FAM0003"
+    r = stranger.c.post("/v1/invites/accept", json={"code": "999998"}, headers=stranger.h)
+    assert r.status_code == 429 and r.json()["code"] == "FAM0005"

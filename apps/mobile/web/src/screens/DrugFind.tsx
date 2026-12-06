@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../app/context'
+import { ro } from '../app/josa'
 import { PILL_COLORS, PILL_SHAPES, type DrugHit } from '../data/drugs'
 import { Sheet } from '../ui/kit'
 
@@ -204,7 +205,9 @@ export function PillFinder(props: { onPick: (p: Picked) => void; onClose: () => 
         }
       >
         그래도 모르겠어요 ·{' '}
-        {colors[0] && shape ? `'${shapeName(colors[0], shape, mark)}'로 넣기` : '색과 모양을 고르면 그 이름으로 넣어요'}
+        {colors[0] && shape
+          ? `'${shapeName(colors[0], shape, mark)}'${ro(shapeName(colors[0], shape, mark)).slice(shapeName(colors[0], shape, mark).length)} 넣기` /* D-066 으로/로 */
+          : '색과 모양을 고르면 그 이름으로 넣어요'}
       </button>
     </Sheet>
   )

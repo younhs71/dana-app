@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
-import { localDay, monthDay, sayTime } from '../app/time'
+import { addDays, localDay, monthDay, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
 import { collect, toCsv, toJson } from '../data/exportRecords'
@@ -505,8 +505,8 @@ export function MyInfo(props: { onBack: () => void }) {
       {erasing && (
         <Sheet title="기록을 모두 지울까요?" onClose={() => setErasing(false)}>
           <p className="sub">
-            지우면 바로 {self ? '이 폰과 가족 폰에서' : '가족 폰에서'} 보이지 않아요. 30일 뒤에는 서버에서도 지워져
-            누구도 되살릴 수 없어요.
+            지우면 바로 {self ? '이 폰과 가족 폰에서' : '가족 폰에서'} 보이지 않아요. 30일 뒤(
+            {monthDay(addDays(todayIso(), 30))})에는 서버에서도 완전히 지워져 누구도 되살릴 수 없어요.
           </p>
           <button className="row agree-item" style={{ width: '100%' }} onClick={() => setSure((v) => !v)}>
             <span className={sure ? 'check on' : 'check'} aria-hidden>

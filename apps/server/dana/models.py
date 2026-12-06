@@ -34,6 +34,9 @@ class Device(Base):
     role: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # FCM 토큰(앱 단 암호화, 보안설계서 4장)
     push_token: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # D-070: 초대 코드 틀린 수(10분 창). 메모리에 두면 컨테이너가 0대로 줄었다 다시 뜰 때 셈이 사라진다
+    code_fail_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    code_fail_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class WebBundle(Base):

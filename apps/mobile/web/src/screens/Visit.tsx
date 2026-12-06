@@ -6,7 +6,7 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { sheetText, summarize } from '../data/visitSheet'
 import { useDoses } from './Dose'
-import { Badge, Chips, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { Badge, Chips, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -120,6 +120,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
     date !== null || time !== null || hospital !== null || memo !== null || remind !== null,
   )
   const leave = () => tryLeave(props.onDone)
+  const [askRemove, setAskRemove] = useState(false)
   if (props.visitId && !v)
     return (
       <Screen id="X8" title="진료 일정" onBack={props.onDone}>
@@ -194,7 +195,7 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
       )}
       <div className="row" style={{ gap: 8, marginTop: 16 }}>
         {v && (
-          <button className="btn" onClick={remove}>
+          <button className="btn" data-testid="X8-remove" onClick={() => setAskRemove(true)}>
             지우기
           </button>
         )}
@@ -203,6 +204,18 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
         </button>
       </div>
       {bad && <p className="notice">날짜와 시각을 골라 주세요</p>}
+      {/* I-040 지우기 전에 한 번 묻기(메모도 같이 지워짐) */}
+      {askRemove && (
+        <Sheet title="이 진료 일정을 지울까요?" onClose={() => setAskRemove(false)}>
+          <p className="sub">진료 뒤 메모도 같이 지워져요.</p>
+          <button className="btn primary" data-testid="X8-remove-yes" onClick={remove}>
+            지울게요
+          </button>
+          <button className="btn text" onClick={() => setAskRemove(false)}>
+            그대로 둘게요
+          </button>
+        </Sheet>
+      )}
     </Screen>
   )
 }
@@ -240,6 +253,20 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const changes = useRows('med_change', { person_id: person }, 'on_date', 200).filter(
     (c) => String(c.on_date) >= from && String(c.on_date) <= to,
   )
+  const changeLines: { key: string; name: string; on: string; kind: string; n: number }[] = []
+  for (const c of changes) {
+    const key = `${String(c.bundle_id)}|${String(c.on_date)}|${String(c.kind)}`
+    const hit = changeLines.find((l) => l.key === key)
+    if (hit) hit.n += c.medication_id ? 1 : 0
+    else
+      changeLines.push({
+        key,
+        name: String(bundles.find((b) => b.id === c.bundle_id)?.name ?? '약'),
+        on: String(c.on_date),
+        kind: String(c.kind),
+        n: 1,
+      })
+  }
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
@@ -302,11 +329,11 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           </div>
         </div>
       ))}
-      {changes.map((c) => (
-        // I-033: 약이 바뀐 날(시작 · 끝 · 양 · 시각)도 한 장에
-        <p key={c.id} className="sub" data-testid="X9-change">
-          약 바뀜: {String(bundles.find((b) => b.id === c.bundle_id)?.name ?? '약')} · {monthDay(String(c.on_date))}{' '}
-          {CHANGE_WORD[String(c.kind)] ?? '바뀜'}
+      {changeLines.map((c) => (
+        // I-033: 약이 바뀐 날(시작 · 끝 · 양 · 시각)도 한 장에. I-041: 같은 묶음 · 같은 날 · 같은 일은 한 줄(n가지)
+        <p key={c.key} className="sub" data-testid="X9-change">
+          약 바뀜: {c.name} · {monthDay(c.on)} {CHANGE_WORD[c.kind] ?? '바뀜'}
+          {c.n > 1 ? ` · ${c.n}가지` : ''}
         </p>
       ))}
       {pauses.map((p) => (
