@@ -382,6 +382,33 @@ function isoDate(y: string, m: string, d: string): string | null {
 }
 
 const DATE = /(\d{4}|\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/g
+// 받은 날 글자: 조제일·교부일·처방일·발행일(·연월일), 처방전 '교부번호 2026년 …'. '발행기관'은 아님
+const DATE_LABEL = /(?:조제|교부|처방|발행)\s*(?:일|년\s*월\s*일|연\s*월\s*일|번호)/
+// 받은 날이 아닌 날짜: 사용기간·복용 완료일·다음 예약일
+const NOT_RECEIVED = /(까지|완료|예약|다음|유효|사용\s*기간)/
+
+/** 받은 날 글자 조각과 가장 가까운 날짜 조각(사진 안 거리, 돌려 묶기와 무관). 글자 높이의 6배보다 멀면 없음 */
+function receivedByPlace(lines: OcrLine[], today: string): string | null {
+  if (!lines.every((l) => l.x !== undefined && l.y !== undefined && l.h !== undefined)) return null
+  const dates: { d: string; x: number; y: number; same: OcrLine }[] = []
+  for (const l of lines) {
+    const t = l.text.replace(/(\d) (?=\d)/g, '$1')
+    if (NOT_RECEIVED.test(t)) continue
+    for (const m of t.matchAll(DATE)) {
+      const d = isoDate(m[1], m[2], m[3])
+      if (d && d <= today) dates.push({ d, x: l.x!, y: l.y! + l.h! / 2, same: l })
+    }
+  }
+  let best: { d: string; dist: number } | null = null
+  for (const l of lines) {
+    if (!DATE_LABEL.test(l.text)) continue
+    for (const c of dates) {
+      const dist = c.same === l ? 0 : Math.hypot(c.x - l.x!, c.y - (l.y! + l.h! / 2))
+      if (dist <= l.h! * 6 && (!best || dist < best.dist)) best = { d: c.d, dist }
+    }
+  }
+  return best?.d ?? null
+}
 
 /** 글자 인식이 숫자·단위 근처에서 흔히 틀리는 것만 고친다('1Omog' → '10mg') */
 export function fixOcr(s: string): string {
@@ -409,12 +436,12 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     const t = r.text
     // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
     const dt = t.replace(/(\d) (?=\d)/g, '$1')
-    const kw = dt.search(/(?:조제|교부|처방|발행)\s*(?:일|년\s*월\s*일)/)
+    const kw = dt.search(DATE_LABEL)
     let near: { d: string; dist: number } | null = null
     for (const m of dt.matchAll(DATE)) {
       const d = isoDate(m[1], m[2], m[3])
       if (!d || d > today) continue
-      if (!latest || d > latest) latest = d
+      if (!NOT_RECEIVED.test(dt) && (!latest || d > latest)) latest = d
       // 한 줄에 날짜가 여럿이면(돌려 묶은 줄) 조제일·교부일 글자 바로 뒤의 날짜
       if (kw >= 0) {
         const dist = m.index! >= kw ? m.index! - kw : 1000 + kw - m.index!
@@ -454,7 +481,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   }
   return {
     meds,
-    received: received ?? latest,
+    received: receivedByPlace(lines, today) ?? received ?? latest,
     days: days ?? most(meds.map((m) => m.days)),
     timesPerDay: times ?? most(meds.map((m) => m.times)),
     hospital,

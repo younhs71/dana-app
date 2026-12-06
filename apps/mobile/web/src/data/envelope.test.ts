@@ -141,6 +141,20 @@ describe('약봉투 읽기', () => {
     expect(e.received).toBe('2026-02-02')
   })
 
+  it('받은 날: 글자와 날짜가 따로 읽혀도 가장 가까운 날짜, 사용기간·완료일은 아님', () => {
+    const P = (text: string, x: number, y: number) => ({ text, x, y, h: 50 })
+    const e = parseEnvelope(
+      [
+        P('교부번호 2026년 08월 07일', 500, 600),
+        P('사용기간 2026년 08월 18일까지', 500, 2500),
+        P('조제년월 일', 600, 2900),
+        P('복용완료일 : 2026-02-05', 300, 3200),
+      ],
+      TODAY,
+    )
+    expect(e.received).toBe('2026-08-07')
+  })
+
   it('글자 인식이 흔히 틀리는 숫자·단위, 숫자 사이 빈칸 날짜', () => {
     const e = parseEnvelope(L('발행일: 2026-1 1-1 0', '약A캡슐 1Omog 1 3 5'), TODAY)
     expect(e.received).toBe('2026-11-10')
