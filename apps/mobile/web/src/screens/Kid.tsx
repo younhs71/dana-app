@@ -65,7 +65,8 @@ export function KidShell() {
   // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
   const due = doses.find(
     (d) =>
-      (d.status === null && localToDate(d.plannedAt).getTime() - now.getTime() < 3600_000) ||
+      // 네이티브는 답하지 않은 약의 status를 빼고 보낸다(undefined) — null과 같이 본다
+      ((d.status ?? null) === null && localToDate(d.plannedAt).getTime() - now.getTime() < 3600_000) ||
       (d.status === 'postponed' && d.movedAt && Date.parse(d.movedAt) <= now.getTime()),
   )
   const next = doses.find((d) => d.status !== 'taken' && d.status !== 'not_taken')
