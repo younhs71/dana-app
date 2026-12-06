@@ -59,6 +59,8 @@ android {
         ocreval {
             initWith debug
             matchingFallbacks = ['debug']
+            // 실제 폰(Gemini Nano 시험)에 깔아도 다나 앱·데이터를 건드리지 않게 다른 패키지로
+            applicationIdSuffix ".ocreval"
         }
     }
 }
@@ -93,6 +95,8 @@ dependencies {
     // OCR 시험 모드(ocreval)만: 모델을 APK에 넣은 판(같은 API). 시험 에뮬레이터의 Play 서비스(23.x, 계정 없음)는
     // 한글 모델을 받지 못한다(ZappDownloader: No successful module downloads)
     ocrevalImplementation "com.google.mlkit:text-recognition-korean:16.0.1"
+    // OCR 시험 모드만(beta5는 Kotlin 2.4 표준 라이브러리를 끌어와 지금 컴파일러로 안 됨): 기기 안 Gemini Nano(AICore)로 읽은 글자를 약 표로 정리해 보는 시험(지원 기종: S25·S26 등)
+    ocrevalImplementation "com.google.mlkit:genai-prompt:1.0.0-beta4"
     implementation "com.google.android.gms:play-services-base:18.5.0"
     // 푸시: '소식 있음' 신호만 받는다
     implementation "com.google.firebase:firebase-messaging:24.1.2"
@@ -103,6 +107,11 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// 시험 빌드(.ocreval 패키지)는 푸시 설정 파일에 없어 그 처리를 건너뛴다
+tasks.configureEach { t ->
+    if (t.name.contains('Ocreval') && t.name.contains('GoogleServices')) t.enabled = false
+}
 
 try {
     def servicesJSON = file('google-services.json')

@@ -98,3 +98,16 @@ node --experimental-strip-types scripts/ocr_eval/score.mts <ref> <run-판>/app <
 - 종류·개발/홀드아웃·사진 상태·기종별로 나눠 보기, 틀린 유형 집계
 
 Node 22.6 이상(24 권장). 시험: `node --experimental-strip-types --test scripts/ocr_eval/score.test.mts`
+
+## 실제 폰 + Gemini Nano
+
+USB로 연결한 실제 폰에서 읽는다(윈도우 adb.exe 사용). Gemini Nano(AICore)가 되는 폰(Galaxy S25·S26 등)이면
+ML Kit 줄 결과와 사진을 기기 안 Nano에 주고 약 표(JSON)를 받아, 지금 해석 규칙과 나란히 채점한다(`nano-dict`).
+
+```
+PHONE=1 bash scripts/ocr_eval/wsl.sh "/mnt/c/Users/<나>/Documents/OCR TEST" v0.7 실물 실물추가
+```
+
+- 시험 앱은 `com.yoonmaru.dana.ocreval` 패키지라 폰의 다나 앱·데이터를 건드리지 않는다.
+- 넣은 사진과 결과는 끝나면 폰에서 지운다. 처리는 모두 기기 안(클라우드 아님).
+- 해석만 다시: `parse.mts <lines> <app> [오늘] --nano --dict dict.json`

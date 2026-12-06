@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # 다나 OCR 기준선 한 번에(WSL, 다나 러너가 있는 PC): 빌드 → 에뮬레이터 1대 → 설치 → 읽기 → 해석 → 채점 → 정리
 #   bash scripts/ocr_eval/wsl.sh <작업 폴더> <판 이름> [묶음 …]
+#   PHONE=1 bash scripts/ocr_eval/wsl.sh …  → 에뮬레이터 대신 USB로 연결한 실제 폰(윈도우 adb.exe)에서 읽는다.
+#     Gemini Nano가 되는 폰(S25·S26 등)이면 Nano 정리 결과도 함께 채점한다(nano-dict). 시험 앱은 다른 패키지(.ocreval)라
+#     폰의 다나 앱·데이터는 건드리지 않고, 넣은 사진·결과는 끝나면 폰에서 지운다.
 # 묶음(없으면 합성 실물):
 #   합성  — OCR/DANA_OCR_Test_Package_v1/images, 참조 다나OCR검증/ref-합성
 #   실물  — OCR/약봉투 · OCR/처방전, 참조 다나OCR검증/ref-실물
@@ -44,13 +47,26 @@ done
 LOG="$ROOT/build/ocr-eval"; mkdir -p "$LOG"
 
 stop_emu() { adb emu kill >/dev/null 2>&1 || true; [ -n "${EMU_PID:-}" ] && kill "$EMU_PID" 2>/dev/null || true; }
-trap stop_emu EXIT
+if [ -n "${PHONE:-}" ]; then
+  # WSL은 USB 기기를 못 보므로 윈도우의 adb.exe를 쓴다
+  ADB=$(command -v adb.exe || ls /mnt/c/Users/*/AppData/Local/Android/Sdk/platform-tools/adb.exe /mnt/c/platform-tools/adb.exe 2>/dev/null | head -1 || true)
+  [ -n "$ADB" ] || { echo "윈도우용 adb.exe를 못 찾았어요. https://developer.android.com/tools/releases/platform-tools 에서 Windows용을 받아 C:\\platform-tools 에 풀어 주세요"; exit 1; }
+  export ADB
+  ANDROID_SERIAL=$("$ADB" devices | tr -d '\r' | awk 'NR>1 && $2=="device" && $1 !~ /^emulator-/ {print $1}' | head -1)
+  [ -n "$ANDROID_SERIAL" ] || { echo "USB로 연결된 폰이 없어요(USB 디버깅 켜기·'허용' 누르기). 지금 보이는 기기:"; "$ADB" devices; exit 1; }
+  export ANDROID_SERIAL
+else
+  trap stop_emu EXIT
+fi
 
 echo "1/5 앱 빌드(ocreval, 몇 분)"
 (cd "$ROOT/apps/mobile/web" && npm ci --no-audit --no-fund >/dev/null && npx vite build >/dev/null && npx cap sync android >/dev/null)
 (cd "$ROOT/apps/mobile/android" && ./gradlew --no-daemon -q assembleOcreval)
 APK="$ROOT/apps/mobile/android/app/build/outputs/apk/ocreval/app-ocreval.apk"
 
+if [ -n "${PHONE:-}" ]; then
+  echo "2/5 폰 연결 확인: $("$ADB" -s "$ANDROID_SERIAL" shell getprop ro.product.model | tr -d '\r') ($ANDROID_SERIAL)"
+else
 echo "2/5 에뮬레이터 켜기($ANDROID_SERIAL, 창 없이)"
 IMG="system-images;android-34;google_apis;x86_64"
 [ -d "$SDK/system-images/android-34/google_apis/x86_64" ] || (yes 2>/dev/null | sdkmanager --install "$IMG" >/dev/null) || true
@@ -74,8 +90,9 @@ done
 echo
 [ -n "$booted" ] || { echo "6분 안에 안 켜졌어요. 기록:"; tail -15 "$LOG/emulator.log"; exit 1; }
 
+fi
 echo "3/5 설치"
-adb install -r -t "$APK" >/dev/null
+if [ -n "${PHONE:-}" ]; then "$ADB" -s "$ANDROID_SERIAL" install -r -t "$(wslpath -w "$APK")" >/dev/null; else adb install -r -t "$APK" >/dev/null; fi
 
 TODAY=$(date +%F)
 echo "4/5 읽기·해석 (${SETS[*]})"
@@ -95,6 +112,13 @@ for s in "${SETS[@]}"; do
     printf '%s 읽기 %-6s ' "$s" "$ps"
     sc "$EV/ref-$s" "$R/app" "$R/score"
   done
+  if grep -lq '"nano"' "$EV/run-$VER-$s/lines/"*.lines.json 2>/dev/null; then
+    R="$EV/run-$VER-$s/nano-dict"
+    if [ -f "$EV/dict.json" ]; then pa "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --nano --dict "$EV/dict.json"
+    else pa "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --nano; fi
+    printf '%s Gemini Nano+사전 ' "$s"
+    sc "$EV/ref-$s" "$R/app" "$R/score"
+  fi
   if [ -f "$EV/dict.json" ]; then
     R="$EV/run-$VER-$s/p12-dict"
     pa "$EV/run-$VER-$s/lines" "$R/app" "$TODAY" --passes 1,2 --dict "$EV/dict.json"

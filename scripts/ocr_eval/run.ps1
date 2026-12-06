@@ -10,7 +10,7 @@ param(
   [int]$TimeoutMin = 90
 )
 $ErrorActionPreference = "Stop"
-$pkg = "com.yoonmaru.dana"
+$pkg = "com.yoonmaru.dana.ocreval"
 $dir = "files/dana-ocr"
 $s = ""; $adbArgs = @(); if ($Serial) { $adbArgs = @("-s", $Serial); $s = "-s $Serial " }
 function As { & adb @adbArgs shell run-as $pkg @args }
@@ -50,7 +50,7 @@ foreach ($try in 1..4) {
 }
 if ($miss.Count -gt 0) { throw "사진 $($miss.Count)장을 끝내 못 넣었습니다: $($miss.Name -join ', ')" }
 Write-Host "사진 $($files.Count)장 넣음. 읽기 시작"
-& adb @adbArgs shell am start -n "$pkg/.ocreval.OcrEvalActivity" | Out-Null
+& adb @adbArgs shell am start -n "$pkg/com.yoonmaru.dana.ocreval.OcrEvalActivity" | Out-Null
 
 $deadline = (Get-Date).AddMinutes($TimeoutMin)
 while ($true) {

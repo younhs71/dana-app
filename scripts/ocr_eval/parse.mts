@@ -2,11 +2,13 @@
 // <사진>.app.json 을 쓴다. 해석 규칙만 바꿨을 때는 사진을 다시 읽지 않고 이것만 다시 돈다.
 //   node --experimental-strip-types scripts/ocr_eval/parse.mts <lines 폴더> <app 폴더> [오늘 YYYY-MM-DD] [--passes 1,2,3]
 // --passes: 어느 읽기를 쓸지(1 원본, 2 잘라 키우기, 3 대비). 없으면 줄 결과에 있는 것 모두
+// --nano: 기기 안 Gemini Nano가 정리한 약 표(<사진>.lines.json의 "nano")를 앱 결과로(같은 사전 맞추기)
 // --dict <파일>: 약 이름 사전(GET /v1/drugs/dict 응답, gzip 풀린 JSON)으로 이름 맞추기까지(폰과 같은 drugDict.ts)
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   parseEnvelope,
+  type Envelope,
   type OcrLine,
 } from "../../apps/mobile/web/src/data/envelope.ts";
 import {
@@ -20,6 +22,9 @@ const args = process.argv.slice(2);
 const pi = args.indexOf("--passes");
 const passes = pi >= 0 ? new Set(args[pi + 1].split(",").map(Number)) : null;
 if (pi >= 0) args.splice(pi, 2);
+const ni = args.indexOf("--nano");
+const useNano = ni >= 0;
+if (useNano) args.splice(ni, 1);
 const di = args.indexOf("--dict");
 const dict =
   di >= 0
@@ -42,17 +47,27 @@ for (const f of readdirSync(linesDir).filter((x) =>
     file: string;
     lines?: OcrLine[];
     error?: string;
+    nano?: string;
+    nanoError?: string;
   };
   const file = raw.file ?? f.replace(/\.lines\.json$/, "");
   let out: Result & { error?: string; ms?: number };
   if (raw.error || !raw.lines) {
     failed++;
     out = { file, meds: [], received: null, error: raw.error ?? "줄 없음" };
+  } else if (useNano && !raw.nano) {
+    failed++;
+    out = {
+      file,
+      meds: [],
+      received: null,
+      error: raw.nanoError ?? "nano 없음",
+    };
   } else {
     const lines = passes
       ? raw.lines.filter((l) => passes.has(l.p ?? 1))
       : raw.lines;
-    const e = parseEnvelope(lines, today);
+    const e = useNano ? fromNano(raw) : parseEnvelope(lines, today);
     // 약마다 값이 하나라도 있는 사진(표·약마다 적힌 봉투)은 빈 칸을 사진 전체 값으로 채우지 않는다(틀린 값보다 빈 칸)
     const perTimes = e.meds.some((m) => m.times !== null);
     const perDays = e.meds.some((m) => m.days !== null);
@@ -84,3 +99,51 @@ for (const f of readdirSync(linesDir).filter((x) =>
   n++;
 }
 console.log(`해석 ${n}장 (읽기 실패 ${failed}장) → ${appDir}`);
+
+/** Nano 답(JSON 글)을 앱 해석 결과 모양으로. 깨진 답·빈 값은 비워 둔다(지어내지 않음) */
+function fromNano(raw: { nano?: string }): Envelope {
+  const empty: Envelope = {
+    meds: [],
+    received: null,
+    days: null,
+    timesPerDay: null,
+    hospital: null,
+    pharmacy: null,
+  };
+  const t = (raw.nano ?? "").replace(/```(?:json)?/g, "");
+  const s = t.indexOf("{");
+  const e = t.lastIndexOf("}");
+  if (s < 0 || e <= s) return empty;
+  let j: { received?: unknown; meds?: unknown };
+  try {
+    j = JSON.parse(t.slice(s, e + 1));
+  } catch {
+    return empty;
+  }
+  const n = (v: unknown) =>
+    typeof v === "number" && isFinite(v)
+      ? v
+      : typeof v === "string" && v.trim() !== "" && isFinite(Number(v))
+        ? Number(v)
+        : null;
+  const meds = (Array.isArray(j.meds) ? j.meds : [])
+    .filter(
+      (m): m is Record<string, unknown> =>
+        !!m &&
+        typeof m === "object" &&
+        typeof (m as { name?: unknown }).name === "string" &&
+        !!(m as { name: string }).name.trim(),
+    )
+    .map((m) => ({
+      name: String(m.name).trim(),
+      amount: n(m.amount) ?? 1,
+      unit: typeof m.unit === "string" && m.unit ? m.unit : "정",
+      times: n(m.times),
+      days: n(m.days),
+    }));
+  const r =
+    typeof j.received === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.received)
+      ? j.received
+      : null;
+  return { ...empty, meds, received: r };
+}
