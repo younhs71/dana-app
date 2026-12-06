@@ -2100,3 +2100,24 @@ fieldset.plain {
   font-size: calc(15px * var(--fs));
   font-weight: 800;
 }
+
+/* 도움·문의 X13a 상태 3단계(받음 → 확인 중 → 고침 또는 답함) */
+ol.steps {
+  list-style: none;
+  padding: 0;
+}
+ol.steps li {
+  padding: 12px 14px;
+  color: var(--text-sub);
+  border-bottom: 1px solid var(--line);
+}
+ol.steps li:last-child {
+  border-bottom: 0;
+}
+ol.steps li.done {
+  color: var(--text);
+}
+ol.steps li.on {
+  color: var(--text);
+  font-weight: 800;
+}

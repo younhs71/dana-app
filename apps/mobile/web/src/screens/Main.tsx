@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ReportLink, useSupportState } from './Help'
 import { nameOf, RECENT, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { addDays, fromLabel, hhmm, localDay, localToDate, monthDay, sev } from '../app/time'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
@@ -597,6 +598,7 @@ export function ChatRoom(props: {
                 <button className="btn text" onClick={() => answer(m, '나중에')}>
                   나중에
                 </button>
+                <ReportLink category="alarm" />
               </Say>
             )
           // D-030 내가 쓴 말만 오른쪽, 가족·아이가 쓴 말은 왼쪽에 누가 썼는지
@@ -1364,7 +1366,9 @@ export function More(props: {
   alarm: () => void
   info: () => void
   display: () => void
+  help?: () => void
 }) {
+  const support = useSupportState()
   return (
     <Screen id="X1" title="더보기" tabs>
       <PersonChips />
@@ -1456,6 +1460,27 @@ export function More(props: {
             ›
           </span>
         </button>
+        {/* 도움·문의(v0.82 X10): 원격 스위치 support가 켜졌을 때만(파일럿 끔) */}
+        {support.on && props.help && (
+          <button className="list-row" data-testid="X1-help" onClick={props.help}>
+            <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />
+            <span className="grow">
+              <strong>
+                도움·문의
+                {support.newAnswers > 0 && (
+                  <span className="pill on" data-testid="X1-help-new">
+                    {' '}
+                    답 {support.newAnswers}
+                  </span>
+                )}
+              </strong>
+              <small>자주 묻는 질문 · 묻고 답하기 · 오류 신고</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        )}
       </div>
       <Tabs on="X1" go={props.tab} />
     </Screen>
