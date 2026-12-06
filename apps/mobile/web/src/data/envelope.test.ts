@@ -50,6 +50,33 @@ describe('약봉투 읽기', () => {
     expect(e.meds.map((m) => m.name)).toEqual(['약마바캡슐'])
   })
 
+  it("표시 기호(*·@·▶)가 붙거나 뒤에 '/1정'·'_(1정)'이 붙은 이름", () => {
+    const e = parseEnvelope(
+      L('약품명', '*약가정80mg(성분)_(80mg/1정) 1 1 60', '@약나수정 1 2 7', '▶약다정/1정 1 3 3', '약라연질캡슐 1 1 30'),
+      TODAY,
+    )
+    expect(e.meds.map((m) => m.name)).toEqual(['약가정 80mg', '약나수정', '약다정', '약라연질캡슐'])
+  })
+
+  it('옆으로(90°) 찍혀 상자가 세로로 긴 줄도 한 줄씩 묶는다', () => {
+    // 원래 가로줄(y=100, 200)이 90° 돌아 x가 줄 자리, y가 글 방향
+    const v = (text: string, x: number, y: number, h: number) => ({ text, x, y, w: 40, h, a: 90 })
+    const e = parseEnvelope(
+      [
+        v('약가정10mg/1정', 900, 100, 600),
+        v('1 1 60', 900, 800, 200),
+        v('약나캡슐', 800, 100, 400),
+        v('1 2 7', 800, 800, 200),
+        v('약품명', 1000, 100, 200),
+      ],
+      TODAY,
+    )
+    expect(e.meds.map((m) => [m.name, m.times, m.days])).toEqual([
+      ['약가정 10mg', 1, 60],
+      ['약나캡슐', 2, 7],
+    ])
+  })
+
   it('머리말·안내 줄은 약으로 잡지 않고, 같은 약은 한 번만', () => {
     const e = parseEnvelope(L('약품명', '복약 주의사항', '약A정 1/2', '약A정 1/2', '보관 방법 실온'), TODAY)
     expect(e.meds).toEqual([{ name: '약A정', amount: 0.5, unit: '정', times: null, days: null }])

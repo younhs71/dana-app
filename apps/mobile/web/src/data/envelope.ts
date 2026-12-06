@@ -84,7 +84,8 @@ function splitTall(lines: OcrLine[]): OcrLine[] {
   const out: OcrLine[] = []
   for (const l of lines) {
     const nums = l.text.match(/\d+(?:\.\d+)?/g) ?? []
-    if (mh > 0 && l.h! > mh * 2.5 && nums.length >= 2) {
+    // 옆으로 찍혀 상자가 긴 약 이름 줄('약이름정10/5밀리그램')은 나누지 않는다
+    if (mh > 0 && l.h! > mh * 2.5 && nums.length >= 2 && !/[가-힣]{3,}/.test(l.text)) {
       // 숫자들을 조각 높이 안에 고르게 둔다(머리말 글자는 버림)
       const step = l.h! / nums.length
       nums.forEach((n, i) => out.push({ text: n, x: l.x, y: l.y! + step * i + step / 2 - mh / 2, h: mh }))
@@ -107,16 +108,30 @@ function groupRows(lines: OcrLine[]): OcrLine[][] {
   return rows
 }
 
-/** 조각 자리를 원점 기준으로 deg만큼 되돌린다(왼쪽 위 + 높이 절반 = 글줄 위의 한 점) */
+/**
+ * 조각 자리를 원점 기준으로 deg만큼 되돌린다. 조각 가운데를 돌리고(너비를 모르면 왼쪽 위 + 높이 절반),
+ * 옆으로(45° 넘게) 돌릴 때는 너비·높이를 바꾼다(옆으로 찍힌 글줄은 상자 높이가 글줄 길이라서 줄 묶기가 깨진다)
+ */
 function rotate(lines: OcrLine[], deg: number): OcrLine[] {
   if (deg === 0) return lines
   const r = (-deg * Math.PI) / 180
   const c = Math.cos(r)
   const s = Math.sin(r)
+  const side = Math.abs((((deg % 180) + 180) % 180) - 90) < 45
   return lines.map((l) => {
-    const px = l.x ?? 0
+    const w = l.w ?? 0
+    const px = (l.x ?? 0) + (side ? w / 2 : 0)
     const py = l.y! + l.h! / 2
-    return { ...l, x: px * c - py * s, y: px * s + py * c - l.h! / 2 }
+    const h = side && l.w ? l.w : l.h!
+    const nw = side && l.w ? l.h! : l.w
+    const cx = px * c - py * s
+    return {
+      ...l,
+      x: side ? cx - (nw ?? 0) / 2 : cx,
+      y: px * s + py * c - h / 2,
+      h,
+      ...(nw !== undefined ? { w: nw } : {}),
+    }
   })
 }
 
@@ -153,7 +168,9 @@ function buildRows(lines: OcrLine[]): Row[] {
   for (const a of cands) {
     const rows = groupRows(rotate(base, a))
     const sc = layoutScore(rows)
-    if (sc > bestScore + 0.5) {
+    // 글줄 각도가 거의 0인데 조금만 돌린 각도는 이득이 분명할 때만(같은 표가 각도에 따라 숫자 줄이 엇갈려 묶임)
+    const margin = Math.abs(given) <= 1 && Math.abs(a) <= 14 ? 1 : 0.5
+    if (sc > bestScore + margin) {
       best = rows
       bestScore = sc
     }
@@ -188,10 +205,11 @@ const FORMS = [
   '액',
 ]
 const SKIP =
-  /(약품명|약 ?이름|복약|안내|주의|부작용|조제|교부|환자|성명|나이|처방|보관|약국|의원|병원|전화|주소|투약|용법|합계|금액|본인|부담|영수|날짜|일자|번호|면허|약사|확인|효능|모양|색|코팅|장방형|원형|타원|사각|삼각|발행|문서|가상 데이터|총액|약제비|수정|변경|경질|연질|기호)/
-// 줄 어디에서든: 앞이 줄 처음·빈칸·괄호 닫힘이고, 제형 끝말로 끝나며 뒤가 빈칸·숫자·괄호·끝
+  /(약품명|약 ?이름|복약|안내|주의|부작용|조제|교부|환자|성명|나이|처방|보관|약국|의원|병원|전화|주소|투약|용법|합계|금액|본인|부담|영수|날짜|일자|번호|면허|약사|확인|효능|모양|색|코팅|장방형|원형|타원|사각|삼각|발행|문서|가상 데이터|총액|약제비|^수정$|변경|^경질|^연질|기호)/
+// 줄 어디에서든: 앞이 줄 처음·빈칸·괄호 닫힘·표시 기호(*·@·▶·★ 등)이고, 제형 끝말로 끝나며
+// 뒤가 빈칸·숫자·괄호·'/'·'_'·끝('약이름정/1정', '약이름정_(1정)')
 const NAME = new RegExp(
-  `(?:^|[\\s\\]】)])([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+]{0,30}?(?:${FORMS.join('|')}))(?=[\\s\\d(\\[]|$)`,
+  `(?:^|[\\s\\]】)*@▶►★☆•'"])([가-힣A-Za-z][가-힣A-Za-z0-9·\\-+]{0,30}?(?:${FORMS.join('|')}))(?=[\\s\\d(\\[/_]|$)`,
   'g',
 )
 // 복합제 함량 '5/50mg'도 한 덩어리로(앞 숫자를 버리면 다른 함량이 된다)
@@ -299,7 +317,7 @@ interface Header {
 }
 
 const HEAD: [Col, RegExp][] = [
-  ['amount', /(1\s*회\s*(?:투약)?\s*량|투약량|1회\s*투약량)/],
+  ['amount', /(1\s*회\s*(?:투약|투여)?\s*량|투약량|투여량)/],
   ['times', /(1\s*일\s*(?:투여)?\s*횟수|횟수)/],
   ['days', /((?:총\s*)?투약\s*일수|일수)/],
 ]
@@ -312,7 +330,8 @@ function findHeader(rows: Row[]): Header | null {
     const cols: { col: Col; x: number }[] = []
     for (const [col, re] of HEAD) {
       const p = r.pieces.find((q) => re.test(q.text) && HEAD.filter(([, r2]) => r2.test(q.text)).length === 1)
-      if (p?.x !== undefined) cols.push({ col, x: p.x })
+      // 칸 가운데(너비를 모르면 왼쪽)
+      if (p?.x !== undefined) cols.push({ col, x: p.x + (p.w ?? 0) / 2 })
     }
     return { cols }
   }
@@ -320,16 +339,34 @@ function findHeader(rows: Row[]): Header | null {
 }
 
 /** 표 칸 자리로: 숫자 조각을 가장 가까운 칸에 */
+/** 숫자 칸 여럿이 한 조각으로 읽힌 것('1.000 2 21')을 글자 자리 비율로 나눈다 */
+function splitNumbers(pieces: OcrLine[]): OcrLine[] {
+  const out: OcrLine[] = []
+  for (const p of pieces) {
+    const toks = [...p.text.matchAll(/(½|1\/2|1\/4|\d+(?:\.\d+)?)/g)]
+    if (toks.length < 2 || !p.w || p.x === undefined || !/^[\s\d.½/]+$/.test(p.text)) {
+      out.push(p)
+      continue
+    }
+    const len = p.text.length
+    for (const t of toks) {
+      out.push({ ...p, text: t[0], x: p.x + (p.w * t.index!) / len, w: (p.w * t[0].length) / len })
+    }
+  }
+  return out
+}
+
 function byColumns(pieces: OcrLine[], header: Header): Partial<Record<Col, number>> {
   const out: Partial<Record<Col, number>> = {}
   if (header.cols.length < 2) return out
   const xs = header.cols.map((c) => c.x).sort((a, b) => a - b)
   const gap = Math.min(...xs.slice(1).map((x, i) => x - xs[i]))
-  for (const p of pieces) {
+  for (const p of splitNumbers(pieces)) {
     if (p.x === undefined || !NUM_ONLY.test(p.text)) continue
+    const px = p.x + (p.w ?? 0) / 2
     let best = header.cols[0]
-    for (const c of header.cols) if (Math.abs(c.x - p.x) < Math.abs(best.x - p.x)) best = c
-    if (Math.abs(best.x - p.x) > gap * 0.6 || out[best.col] !== undefined) continue
+    for (const c of header.cols) if (Math.abs(c.x - px) < Math.abs(best.x - px)) best = c
+    if (Math.abs(best.x - px) > gap * 0.6 || out[best.col] !== undefined) continue
     out[best.col] = num(p.text.trim())
   }
   return out
@@ -354,7 +391,8 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   let times = inl.times
   let days = inl.days
 
-  // 표 칸 자리
+  // 표 칸 자리(머리말 자리로 숫자를 하나도 못 놓으면 칸이 없는 것처럼 숫자 순서로)
+  let placed = false
   if (header) {
     const namePiece = row.pieces.find((p) => p.text.includes(found.name.slice(0, 2)))
     const cells = byColumns(
@@ -364,10 +402,11 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     if (amount === null && cells.amount !== undefined && okAmount(cells.amount)) amount = cells.amount
     if (times === null && cells.times !== undefined && okTimes(cells.times)) times = cells.times
     if (days === null && cells.days !== undefined && okDays(cells.days)) days = cells.days
+    placed = Object.keys(cells).length > 0
   }
   // 칸 자리가 없으면 남은 숫자 순서대로(양·횟수·일수)
   const bare = (inl.rest.match(/(?:^|\s)(½|1\/2|1\/4|\d+(?:\.\d+)?)(?=\s|$)/g) ?? []).map((x) => num(x.trim()))
-  const noCols = !header || header.cols.length < 2
+  const noCols = !header || header.cols.length < 2 || !placed
   if (noCols && bare.length) {
     // 1회 양을 이미 알면(물약 'N mL', '1회 N') 남은 숫자는 횟수·일수부터
     // 글자 인식이 붙여 읽은 '1 3' → '13'(숫자 둘뿐이고 첫째가 양 1~2·횟수 1~6로 나뉠 때만)
