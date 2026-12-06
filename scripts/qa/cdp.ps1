@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $ports = @{}; foreach ($kv in ($Map -split ',' | Where-Object { $_ })) { $a = $kv -split '='; $ports[$a[0]] = $a[1] }
 $steps = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'cdp.json') | ConvertFrom-Json
 $helpers = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'helpers.js')
-$conns = @{}; $script:id = 0
+$conns = @{}; $script:id = 0; $vars = @{}
 function Send-Cdp($ws, $method, $params) {
   $script:id++; $my = $script:id
   $msg = @{ id = $my; method = $method; params = $params } | ConvertTo-Json -Depth 6 -Compress
@@ -37,9 +37,11 @@ foreach ($st in $steps) {
       Write-Output "--- [srv] $note`n$($v | ConvertTo-Json -Depth 5 -Compress)"; if ($st.after) { Start-Sleep -Milliseconds $st.after }; continue
     }
     $ws = Get-Conn $st.dev
-    $o = Send-Cdp $ws 'Runtime.evaluate' @{ expression = ($helpers + "`n" + $st.js); awaitPromise = $true; returnByValue = $true }
+    $js = $st.js; foreach ($k in $vars.Keys) { $js = $js.Replace('{{' + $k + '}}', $vars[$k]) }
+    $o = Send-Cdp $ws 'Runtime.evaluate' @{ expression = ($helpers + "`n" + $js); awaitPromise = $true; returnByValue = $true }
     $v = $o.result.result.value; if ($null -eq $v) { $v = $o.result.exceptionDetails.exception.description }
     if ($v -isnot [string]) { $v = $v | ConvertTo-Json -Depth 5 -Compress }
+    foreach ($m in [regex]::Matches([string]$v, 'VAR:(\w+)=([^\s]+)')) { $vars[$m.Groups[1].Value] = $m.Groups[2].Value }
     Write-Output "--- [$($st.dev)] $note`n$v"
   } catch { Write-Output "--- [$($st.dev)] 실패: $_" }
   if ($st.after) { Start-Sleep -Milliseconds $st.after }
