@@ -266,7 +266,11 @@ try {
     await tap(kid, 'K2-took')
     await waitScreen(kid, (s) => s === 'K3')
     await tap(kid, 'K3-ok')
-    await waitScreen(kid, (s) => s === 'K4')
+    // 약 때가 먼저 오면 K2가 첫 인사(K1)보다 앞선다 → 답한 뒤 K1이 나올 수 있음
+    if ((await waitScreen(kid, (s) => s === 'K4' || s === 'K1')) === 'K1') {
+      await tap(kid, 'K1-start')
+      await waitScreen(kid, (s) => s === 'K4')
+    }
     took0 = true
     step('② 하늘이 폰 먹었어요')
   } else {
