@@ -36,6 +36,24 @@ export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>
   return '약'
 }
 
+/**
+ * I-050: 같은 때(같은 이름 · 같은 시각)에 묶음이 둘 이상이면 카드 제목 뒤에 묶음 이름(없으면 약 이름).
+ * 하나뿐이면 빈 값 — 제목은 지금처럼 '아침 약 · 8:00'.
+ */
+export function useTwinName(dose: Dose, meds: { name: string }[]): string {
+  const doses = useDoses(dose.plannedAt.slice(0, 10))
+  const bundle = useRows('med_bundle', { id: dose.bundleId })[0]
+  const twin = doses.some(
+    (d) =>
+      d.id !== dose.id &&
+      d.bundleId !== dose.bundleId &&
+      slotName(d) === slotName(dose) &&
+      hhmm(d.plannedAt) === hhmm(dose.plannedAt),
+  )
+  if (!twin) return ''
+  return String(bundle?.name || meds.map((m) => m.name).join(' · ') || '')
+}
+
 /** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩") */
 export function useDoseLine(d: Dose | undefined): string {
   const items = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
@@ -179,6 +197,8 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
   const self = app.person === app.me
   const now = (props.now ?? (() => nowDate()))()
   const act = useDoseAnswer(dose, now)
+  const twin = useTwinName(dose, doseMeds)
+  const title = twin ? `${slotName(dose)} · ${twin}` : slotName(dose)
 
   if (done(dose)) {
     // D-050: 내가 적은 답만 오른쪽, 아이·다른 가족이 적은 답은 왼쪽에 누가 답했는지(D-030과 같은 기준)
@@ -193,7 +213,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
         {who && <span className="sub">{josa(who, '가')} 답함</span>}
         <div>
           <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
-          <span className="sub"> · {slotName(dose)}</span>
+          <span className="sub"> · {title}</span>
           {dose.status === 'taken' && partial && (
             <span className="sub" data-testid="C2-partial">
               {' '}
@@ -245,7 +265,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     return (
       <Say label={`${slotName(dose)} 물음`}>
         <div className="row" data-testid="C1-later">
-          <strong className="grow">{slotName(dose)}</strong>
+          <strong className="grow">{title}</strong>
           <span className="when">{hhmm(dose.movedAt ?? dose.plannedAt)}</span>
         </div>
         <span className="sub">약 먹을 때가 되면 물어볼게요 · 1시간 전부터 적을 수 있어요</span>
@@ -261,8 +281,9 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
           <div className="dose-card" data-testid="C1-ask">
             <div className="row">
               <Badge d={ICONS.pill} small />
-              <strong>
+              <strong data-testid="C1-title">
                 {slotName(dose)} · {hhmm(dose.plannedAt)}
+                {twin ? ` · ${twin}` : ''}
               </strong>
             </div>
             {line && <span className="sub">{line}</span>}
@@ -278,7 +299,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
   return (
     <Say label={`${slotName(dose)} 물음`}>
       <div className="row">
-        <strong className="grow">{slotName(dose)}</strong>
+        <strong className="grow">{title}</strong>
         <span className="when">{hhmm(dose.plannedAt)}</span>
       </div>
       {dose.status === 'postponed' && dose.movedAt && (

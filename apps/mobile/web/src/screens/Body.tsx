@@ -634,7 +634,8 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
     const o = occ.find((x) => x.id === id)
     if (!o || !o.status) return ''
     if (o.entered_via === 'guardian' || (o.entered_by && o.entered_by !== who.person))
-      return `${josa(nameOf(app.persons, String(o.entered_by)) || '가족', '가')} 대신`
+      // I-051: 대신 적은 것도 2시간 넘게 차이 나면 '나중에 적음'을 함께
+      return `${josa(nameOf(app.persons, String(o.entered_by)) || '가족', '가')} 대신${o.late_entry ? ' · 나중에 적음' : ''}`
     return o.late_entry ? '나중에 적음' : '직접 · 실시간'
   }
   const [editRec, setEditRec] = useState<Row | null>(null)
@@ -889,9 +890,15 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
       </button>
       {same && <p className="sub">바꾼 것이 없어요</p>}
       {sure ? (
-        <button className="btn" onClick={remove}>
-          정말 지울게요
-        </button>
+        // I-048: X8처럼 지우지 않을 길도 함께
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" data-testid="R3-remove-yes" onClick={remove}>
+            정말 지울게요
+          </button>
+          <button className="btn text grow" data-testid="R3-remove-no" onClick={() => setSure(false)}>
+            그대로 둘게요
+          </button>
+        </div>
       ) : (
         <button className="btn text" onClick={() => setSure(true)}>
           이 기록 지우기
