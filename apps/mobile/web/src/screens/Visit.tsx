@@ -242,6 +242,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       : todayIso()
     : todayIso()
   const from = prev ? addDays(localDate(String(prev.starts_at)), 1) : addDays(to, -29)
+  const prevMemo = prev?.memo ? String(prev.memo).trim() : ''
   const records = useRows('symptom_record', { person_id: person }, 'local_date desc', 1000)
   const noSymptom = useRows('no_symptom_day', { person_id: person }, 'local_date desc', 400)
   const occurrences = useRows('dose_occurrence', { person_id: person }, 'local_date desc', 1000)
@@ -303,7 +304,10 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   }
   async function share() {
     const head = conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')
-    const text = (head ? `${head}\n` : '') + sheetText(s, monthDay)
+    const memo = prevMemo
+      ? `[지난 진료(${monthDay(localDate(String(prev!.starts_at)))}) 때 들은 말]\n${prevMemo}\n\n`
+      : ''
+    const text = (head ? `${head}\n` : '') + memo + sheetText(s, monthDay)
     if (navigator.share) await navigator.share({ text }).catch(() => undefined)
     else await navigator.clipboard?.writeText(text)
   }
@@ -314,6 +318,13 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
         {monthDay(from)} ~ {monthDay(to)}
       </p>
       {conds.length > 0 && <p>{conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')}</p>}
+      {prevMemo && (
+        // D-092(FR-VIS-006): 지난 진료 때 들은 말을 다음 진료 한 장에. 긴 메모도 줄을 바꿔 가로로 넘치지 않게
+        <div className="card" data-testid="X9-prev-memo">
+          <strong>지난 진료({monthDay(localDate(String(prev!.starts_at)))}) 때 들은 말</strong>
+          <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '6px 0 0' }}>{prevMemo}</p>
+        </div>
+      )}
       <h3>아픈 곳</h3>
       {s.places.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.places.map((p) => (
