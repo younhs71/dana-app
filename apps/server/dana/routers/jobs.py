@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, crypto, drugs, erase, push
+from .. import alerts, crypto, drugs, erase, push, support
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -18,6 +18,8 @@ def tick(db: Session = Depends(get_db)) -> dict:
     out = alerts.tick(db)
     with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
         out["erased"] = erase.purge(db)
+        # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
+        out["support_purged"] = support.purge(db)
     db.commit()
     return out
 

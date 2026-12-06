@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import appver, bundles, errors
+from .. import appver, bundles, errors, support
 from ..db import get_db
 from ..deps import require_internal
 from ..models import AppPolicy, WebBundle
@@ -41,6 +41,8 @@ def read_app_version(x_dana_app: str | None = Header(default=None), db: Session 
         }
     return {
         "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode},
+        # 원격 스위치(기능 켜고 끄기). 앱은 받은 값을 저장해 두고 다음 실행까지 쓴다
+        "switches": support.switches(db),
         "update_native": bool(ver and ver.native < policy.min_native),
         "web": web,
     }
@@ -85,6 +87,8 @@ async def register_web_bundle(
 class PolicyChange(BaseModel):
     min_native: int | None = None
     web_mode: str | None = None
+    # 원격 스위치: {"support": false}처럼 바꿀 것만
+    switches: dict[str, bool] | None = None
 
 
 @router.post("/internal/app/policy", dependencies=[Depends(require_internal)])
@@ -99,5 +103,6 @@ def change_policy(change: PolicyChange, db: Session = Depends(get_db)) -> dict:
         if change.web_mode not in WEB_MODES:
             raise errors.fail(errors.BAD_WEB_MODE)
         policy.web_mode = change.web_mode
+    sw = support.set_switches(db, change.switches) if change.switches is not None else support.switches(db)
     db.commit()
-    return {"min_native": policy.min_native, "web_mode": policy.web_mode}
+    return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw}

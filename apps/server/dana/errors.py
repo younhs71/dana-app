@@ -49,6 +49,10 @@ LAST_MANAGER = (409, "FAM0007", "같이 기록하는 가족이 한 명은 남아
 SOLE_MANAGER = (409, "FAM0008", "혼자 챙기는 사람이 있어 지울 수 없습니다(먼저 지우거나 넘기기)")
 NOT_LINKED = (404, "FAM0009", "이어진 가족이 아닙니다")
 NEED_SHARE_CONSENT = (409, "FAM0010", "가족과 기록을 나누는 동의(④)가 필요합니다")
+# 도움·문의(FR-COM-004~008)
+SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
+SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
+SUPPORT_PHOTO = (413, "SUP0003", "사진은 3장까지, 한 장 2MB 이하(jpeg · png · webp)")
 # 동기화
 SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 

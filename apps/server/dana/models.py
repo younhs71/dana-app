@@ -60,6 +60,8 @@ class AppPolicy(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     min_native: Mapped[int] = mapped_column(Integer, default=1)
     web_mode: Mapped[str] = mapped_column(String(10), default="AUTO")
+    # 원격 스위치(JSON 글). 앱이 켜질 때 /v1/app/version으로 받는다. 비어 있으면 기본값(support.DEFAULT_SWITCHES)
+    switches: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 # ── 약 목록(공공데이터 · 식약처): 사람 기록이 아닌 공개 참고 자료. 폰으로 동기화하지 않고 서버 배치가 하루 한 번 채운다
@@ -142,3 +144,88 @@ class DrugSync(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# ── 도움·문의(FR-COM-004~008, B4 v0.82 X10~X13a): 운영팀과 1:1. 주인(person_id)만 읽고 쓴다(RLS). 동기화 표가 아니다
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_ticket"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    # 주인(이 폰의 사람). 가족도 못 본다
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # question / bug
+    category: Mapped[str] = mapped_column(String(20))
+    title: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # 암호화
+    status: Mapped[str] = mapped_column(String(10), default="received")
+    target_device: Mapped[str | None] = mapped_column(String(10), nullable=True)  # bug: this / child
+    ref_no: Mapped[str] = mapped_column(String(16), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 운영자가 마지막으로 답한 때 · 사용자가 마지막으로 본 때(X1 '답 n' 알약)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    user_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class SupportMessage(Base):
+    __tablename__ = "support_message"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    ticket_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("support_ticket.id"), index=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    author: Mapped[str] = mapped_column(String(10))  # user / operator
+    body: Mapped[bytes] = mapped_column(LargeBinary)  # 암호화
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SupportAttachment(Base):
+    __tablename__ = "support_attachment"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    ticket_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("support_ticket.id"), index=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    mime: Mapped[str] = mapped_column(String(20))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)  # 암호화(사진 바이트의 base64)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SupportDeviceInfo(Base):
+    """오류 신고의 '함께 보낼 정보'. 사용자가 끈 칸은 비운다. 건강 기록 · 약 이름 · 병명 칸은 없다(만들지 않음)"""
+
+    __tablename__ = "support_device_info"
+
+    ticket_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("support_ticket.id"), primary_key=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    app_ver: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    web_ver: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    os: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FaqItem(Base):
+    """자주 묻는 질문(운영자가 쓰고 모두 읽음, FR-COM-006). 실명 · 병명 · 약 이름 없이"""
+
+    __tablename__ = "faq_item"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    category: Mapped[str] = mapped_column(String(20))
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    ord: Mapped[int] = mapped_column(Integer, default=0)
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class FaqFeedback(Base):
+    """도움이 됐어요/안 됐어요. 누가 눌렀는지는 남기지 않는다(숫자만)"""
+
+    __tablename__ = "faq_feedback"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    faq_id: Mapped[str] = mapped_column(String(40), ForeignKey("faq_item.id"), index=True)
+    helpful: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

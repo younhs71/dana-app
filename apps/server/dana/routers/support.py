@@ -1,0 +1,137 @@
+"""도움·문의 (도메인: 도움·문의 SUP, FR-COM-004~008). 화면 X10 · X11 · X11a · X12 · X12a · X12b · X13 · X13a."""
+
+from datetime import datetime
+from typing import Literal
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from .. import support
+from ..access import Actor, current_actor
+from ..db import get_db
+from ..deps import current_device
+from ..models import Device, SupportTicket
+
+router = APIRouter(prefix="/v1", tags=["support"])
+
+UUID = r"^[0-9a-fA-F-]{36}$"
+
+
+class Photo(BaseModel):
+    mime: str = Field(max_length=20)
+    data: str  # base64(폰에서 줄인 사진)
+
+
+class DeviceInfo(BaseModel):
+    """사용자가 끈 칸은 비워서 온다. 건강 기록 · 약 이름 · 병명 칸은 없다"""
+
+    app_ver: str | None = Field(default=None, max_length=40)
+    web_ver: str | None = Field(default=None, max_length=40)
+    model: str | None = Field(default=None, max_length=60)
+    os: str | None = Field(default=None, max_length=40)
+    sent_at: datetime | None = None
+
+
+class TicketIn(BaseModel):
+    id: str = Field(pattern=UUID)
+    message_id: str | None = Field(default=None, pattern=UUID)
+    kind: Literal["question", "bug"]
+    category: str = Field(max_length=20)
+    title: str | None = Field(default=None, max_length=support.MAX_TITLE)
+    body: str = Field(min_length=1, max_length=support.MAX_BODY)
+    target_device: Literal["this", "child"] | None = None
+    attachments: list[Photo] = Field(default_factory=list)
+    device_info: DeviceInfo | None = None
+
+
+class MessageIn(BaseModel):
+    id: str | None = Field(default=None, pattern=UUID)
+    body: str = Field(min_length=1, max_length=support.MAX_BODY)
+
+
+class FeedbackIn(BaseModel):
+    helpful: bool
+
+
+@router.get("/faq")
+def faq(since: datetime | None = None, _: Device = Depends(current_device), db: Session = Depends(get_db)) -> dict:
+    """자주 묻는 질문. 폰이 받아 두고 연결이 없어도 본다. since 뒤에 바뀐 것만(숨긴 것은 published=false로)"""
+    support.require_on(db)
+    now = support.rows.to_json("timestamptz", support.rows.now())
+    return {"items": support.faq_since(db, since), "server_time": now}
+
+
+@router.post("/faq/{faq_id}/feedback", status_code=204)
+def faq_feedback(
+    faq_id: str, body: FeedbackIn, _: Device = Depends(current_device), db: Session = Depends(get_db)
+) -> None:
+    support.require_on(db)
+    support.faq_feedback(db, faq_id, body.helpful)
+    db.commit()
+
+
+@router.post("/support/tickets", status_code=201)
+def create_ticket(body: TicketIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    data = body.model_dump(mode="json")
+    data["device_info"] = body.device_info.model_dump() if body.device_info else None
+    t = support.create_ticket(db, pid, data)
+    db.flush()
+    out = support.summary(db, t)  # 커밋 전에(커밋 뒤에는 연결이 바뀌어 RLS 세션 값이 없을 수 있음)
+    db.commit()
+    return out
+
+
+@router.get("/support/tickets")
+def list_tickets(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """내 것만(RLS로 한 번 더 막음). 답이 와서 아직 안 본 수는 X1 · X10 알약"""
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    items = [
+        support.summary(db, t)
+        for t in db.scalars(
+            sa.select(SupportTicket).where(SupportTicket.person_id == pid).order_by(SupportTicket.updated_at.desc())
+        )
+    ]
+    return {"items": items, "new_answers": sum(1 for x in items if x["new_answer"])}
+
+
+@router.get("/support/tickets/{tid}")
+def read_ticket(tid: str, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    t = support.get_own(db, pid, tid)
+    out = support.detail(db, t)
+    t.user_read_at = support.rows.now()
+    db.commit()
+    return out | {"new_answer": False}
+
+
+@router.post("/support/tickets/{tid}/messages", status_code=201)
+def more(tid: str, body: MessageIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """더 묻기(X12b)"""
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    t = support.get_own(db, pid, tid)
+    support.add_message(db, pid, t, "user", body.body, body.id)
+    db.flush()
+    out = support.detail(db, t)
+    db.commit()
+    return out
+
+
+@router.post("/support/tickets/{tid}/resolve")
+def resolve(tid: str, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """해결됐어요(X12b) — 사용자가 닫는다"""
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    t = support.get_own(db, pid, tid)
+    t.status = "resolved"
+    t.updated_at = support.rows.now()
+    t.user_read_at = t.updated_at
+    out = support.summary(db, t)
+    db.commit()
+    return out
