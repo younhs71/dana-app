@@ -1,1 +1,1 @@
-[{"dev": "5570", "js": "H.run(async () => { await H.sleep(1500); return H.at()+' :: '+H.text(500).replace(/\\n/g,' / ') })\n", "note": "지운뒤"}]
+[{"dev": "5572", "js": "H.run(async () => { await H.tap(/가족 초대 · 아이 폰 잇기/); await H.sleep(1200); H.say('→ '+H.at()+' '+H.text(600).replace(/\\n/g,' / ')+' | '+H.ids().slice(0,300)); return 'ok' })\n", "note": "초대"}]
