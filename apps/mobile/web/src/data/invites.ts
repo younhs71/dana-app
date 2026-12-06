@@ -22,6 +22,7 @@ export interface Invites {
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
 export const INVITE_ERRORS: Record<string, string> = {
+  FAM0002: '이 폰은 이미 다나를 쓰고 있어요. 아이 · 환자 폰 초대는 그 사람 폰에서 열어 주세요',
   FAM0003: '없거나 이미 쓴 초대예요',
   FAM0004: '초대 기한이 지났어요. 새 코드를 받아 주세요',
   FAM0005: '코드를 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요',

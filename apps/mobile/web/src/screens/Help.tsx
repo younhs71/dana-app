@@ -25,7 +25,7 @@ import {
   type TicketDetail,
   type TicketKind,
 } from '../data/support'
-import { Screen, useTestId } from '../ui/kit'
+import { Badge, ICONS, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 
 const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
@@ -382,12 +382,15 @@ function PhotoPick(props: { screen: string; photos: Photo[]; onChange: (p: Photo
   const [note, setNote] = useState('')
   return (
     <div>
-      <label
-        className="btn"
-        style={{ display: 'flex', justifyContent: 'center' }}
-        data-testid={`${props.screen}-photo`}
-      >
-        {props.label} · {props.photos.length}/{MAX_PHOTOS}
+      {/* 디자인 대조 G-2: 카메라 아이콘 칸(48) + 옆 설명, 글자는 세로 가운데 */}
+      <label className="photo-pick" data-testid={`${props.screen}-photo`}>
+        <Badge d={ICONS.camera} />
+        <span className="grow">
+          <strong>사진 붙이기</strong>
+          <small>
+            {props.label} · {props.photos.length}/{MAX_PHOTOS}
+          </small>
+        </span>
         <input
           type="file"
           accept="image/*"
@@ -518,9 +521,9 @@ export function AskNew(props: { onBack: () => void; sent: (t: Ticket) => void })
         onChange={setBody}
         placeholder="어떤 화면에서 무엇을 하려고 했는지 적어 주세요"
       />
-      <PhotoPick screen="X12a" photos={photos} onChange={setPhotos} label="화면 사진 · 선택 · 3장까지" />
+      <PhotoPick screen="X12a" photos={photos} onChange={setPhotos} label="화면 사진 · 선택" />
       {/* 의료 판단 안내 띠는 늘 보임 */}
-      <div className="notice-band" role="note" data-testid="X12a-medical">
+      <div className="notice-band prep" role="note" data-testid="X12a-medical">
         <strong>약을 끊거나 바꾸는 건 답할 수 없어요</strong>
         <span className="sub">몸이나 약에 대한 판단은 의료진과 상담해 주세요</span>
       </div>
@@ -667,7 +670,8 @@ function InfoSwitch(props: { id: string; title: string; value: string; on: boole
         <strong>{props.title}</strong>
         <small>{props.on ? props.value || '알 수 없음' : '보내지 않아요'}</small>
       </span>
-      <span className={props.on ? 'pill on' : 'pill'}>{props.on ? '보냄' : '끔'}</span>
+      {/* 디자인 대조 G-3: 앱 공통 켜고 끄기 스위치 */}
+      <span className={props.on ? 'switch on' : 'switch'} aria-hidden />
     </button>
   )
 }
@@ -750,7 +754,7 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
       )}
       <p className="section">무슨 일이 있었나요?</p>
       <BodyField screen="X13" value={body} onChange={setBody} placeholder="예) 아침 8:00 알림이 안 울렸어요" />
-      <PhotoPick screen="X13" photos={photos} onChange={setPhotos} label="화면 사진 붙이기 · 선택 · 3장까지" />
+      <PhotoPick screen="X13" photos={photos} onChange={setPhotos} label="화면 사진 · 선택" />
       <p className="section">함께 보낼 정보 · 끌 수 있어요</p>
       <div className="group">
         <InfoSwitch
@@ -795,26 +799,26 @@ export function BugDone(props: { ticket: Ticket; onOk: () => void; list: () => v
     <Screen id="X13a" title="오류 신고" onBack={props.onOk}>
       {t.pending ? (
         <p className="notice" data-testid="X13a-pending">
-          연결되면 보낼게요. 보낸 뒤 접수 번호가 생겨요
+          연결되면 보낼게요. 보낸 뒤 접수 번호가 생겨요 · {catLabel('bug', t.category)}
         </p>
       ) : (
-        <>
-          <p className="sub">접수 번호</p>
-          <h2 className="q" data-testid="X13a-ref">
-            {t.ref_no}
-          </h2>
-        </>
+        // 디자인 대조 G-4: 진한 카드 — 큰 번호 + 분류 · 폰 · 시각
+        <div className="ref-card" data-testid="X13a-card">
+          <small>접수 번호</small>
+          <strong data-testid="X13a-ref">{t.ref_no}</strong>
+          <small>
+            {catLabel('bug', t.category)} ·{' '}
+            {t.target_device === 'child' && kid ? `${String(kid.display_name)} 폰` : '이 폰'} · {dayOf(t.created_at)}{' '}
+            {hhmm(t.created_at)}
+          </small>
+        </div>
       )}
-      <p className="sub">
-        {catLabel('bug', t.category)} ·{' '}
-        {t.target_device === 'child' && kid ? `${String(kid.display_name)} 폰` : '이 폰'} · {dayOf(t.created_at)}{' '}
-        {hhmm(t.created_at)}
-      </p>
       <ol className="group steps">
         {steps.map((s, i) => (
           <li
             key={i}
-            className={i === step ? 'on' : i < step ? 'done' : ''}
+            // G-4: 지난 단계는 채운 점, 다음에 올 단계는 진한 링, 남은 단계는 옅은 링
+            className={i === step ? 'on done' : i < step ? 'done' : i === step + 1 ? 'upcoming' : ''}
             aria-current={i === step ? 'step' : undefined}
           >
             {s}
@@ -822,7 +826,7 @@ export function BugDone(props: { ticket: Ticket; onOk: () => void; list: () => v
         ))}
       </ol>
       {t.category === 'alarm' && (
-        <div className="notice-band" role="note">
+        <div className="notice-band prep" role="note">
           <strong>약 알림 문제는 바로 확인해요</strong>
           <span className="sub">그동안은 약 시간에 직접 대화방을 열어 적어 주세요</span>
         </div>

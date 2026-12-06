@@ -15,14 +15,38 @@ import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Parti
 export function useDoses(date?: string): Dose[] {
   const { store, person, tick } = useApp()
   const [doses, setDoses] = useState<Dose[]>([])
+  // D-101: 약 · 일정이 바뀌면(이 폰에서 넣었든 받아 왔든) 다시 센다
+  const plan = useRows('dose_schedule', person ? { person_id: person } : null)
+  const planKey = plan.map((r) => `${r.id}:${r.version ?? ''}:${r.deleted_at ?? ''}`).join(',')
+  // D-101: 앱을 켠 채 날이 바뀌거나 앱으로 돌아오면 다시 센다
+  const [day, setDay] = useState(todayIso())
+  useEffect(() => {
+    const check = () => setDay(todayIso())
+    const id = setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
   useEffect(() => {
     if (!person) return
     let live = true
-    store.doses(date ?? todayIso(), person).then((d) => live && setDoses(d))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // D-101: 저장 직후 폰이 일정을 다시 짜는 동안 읽기가 실패하면 잠깐 뒤 다시(세 번까지)
+    const load = (left: number) =>
+      store
+        .doses(date ?? day, person)
+        .then((d) => live && setDoses(d))
+        .catch(() => {
+          if (live && left > 0) timer = setTimeout(() => void load(left - 1), 1500)
+        })
+    void load(3)
     return () => {
       live = false
+      if (timer) clearTimeout(timer)
     }
-  }, [store, person, date, tick])
+  }, [store, person, date, day, tick, planKey])
   return doses
 }
 
