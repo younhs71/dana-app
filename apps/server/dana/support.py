@@ -1,0 +1,327 @@
+"""도움·문의(FR-COM-004~008, B4 v0.82 X10~X13a).
+
+- 문의(question) · 오류 신고(bug)는 운영팀과 1:1. 주인(이 폰의 사람)만 본다 — 가족도 못 봄(RLS: person_id = dana.me).
+- 제목 · 내용 · 사진은 주인의 키로 암호화한다(운영자 웹은 서버가 풀어 보여 줌).
+- 자동 정보는 앱 판 · 화면 판 · 기종 · OS · 보낸 시각만. 건강 기록 · 약 이름 · 병명 칸은 없다.
+- 1년 뒤(purge_at) 첨부까지 지운다(주기 작업). 사람을 지우면(30일 뒤 파기) 그 사람 것도 함께.
+- 원격 스위치 support: 꺼져 있으면 API가 없는 것처럼(SUP0001). 동의 문구(Q-43) 결정 전까지 가족용 켬 · 파일럿 끔.
+"""
+
+import base64
+import contextlib
+import json
+import uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from . import crypto, errors, rows
+from .access import Actor, bypass
+from .models import (
+    AppPolicy,
+    FaqFeedback,
+    FaqItem,
+    SupportAttachment,
+    SupportDeviceInfo,
+    SupportMessage,
+    SupportTicket,
+)
+
+DEFAULT_SWITCHES: dict[str, bool] = {"support": True}
+SEOUL = ZoneInfo("Asia/Seoul")
+
+
+def _new_id() -> str:
+    return str(uuid.uuid4())
+
+
+KEEP = timedelta(days=365)
+MAX_BODY = 1000
+MAX_TITLE = 60
+MAX_PHOTOS = 3
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
+PHOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
+
+# B4 v0.82 X12a · X13 · X11 분류
+QUESTION_CATS = ("use", "alarm", "family", "child", "privacy", "other")
+BUG_CATS = ("alarm", "record", "family", "screen", "other")
+FAQ_CATS = ("start", "alarm", "record", "family", "child", "privacy")
+# 운영자에게 바로 알리는 신고 분류(NFR-REL-003)
+URGENT_BUG = ("alarm", "record")
+STATUSES = ("received", "checking", "answered", "fixed", "resolved")
+
+
+# ── 원격 스위치
+
+
+def switches(db: Session) -> dict[str, bool]:
+    policy = db.get(AppPolicy, 1)
+    out = dict(DEFAULT_SWITCHES)
+    if policy is not None and policy.switches:
+        with contextlib.suppress(ValueError, AttributeError):
+            out.update({k: bool(v) for k, v in json.loads(policy.switches).items()})
+    return out
+
+
+def set_switches(db: Session, change: dict[str, bool]) -> dict[str, bool]:
+    policy = db.get(AppPolicy, 1)
+    if policy is None:
+        policy = AppPolicy(id=1, min_native=1, web_mode="AUTO")
+        db.add(policy)
+    cur = switches(db)
+    cur.update({k: bool(v) for k, v in change.items()})
+    policy.switches = json.dumps(cur, sort_keys=True)
+    return cur
+
+
+def require_on(db: Session) -> None:
+    if not switches(db).get("support"):
+        raise errors.fail(errors.SUPPORT_OFF)
+
+
+def require_owner(actor: Actor) -> str:
+    """아이 폰에는 진입점이 없다(FR-COM-007). 사람이 있는 보호자 · 본인 폰만"""
+    if actor.is_child_phone:
+        raise errors.fail(errors.FORBIDDEN)
+    if not actor.person_id:
+        raise errors.fail(errors.NO_PERSON)
+    return actor.person_id
+
+
+# ── 암호화
+
+
+def _enc(db: Session, pid: str, table: str, col: str, row_id: str, value: str) -> bytes:
+    return crypto.encrypt(crypto.keys_for(db, pid), table, col, row_id, value)
+
+
+def _dec(db: Session, pid: str, table: str, col: str, row_id: str, blob: bytes | None) -> str:
+    if blob is None:
+        return ""
+    return crypto.decrypt(crypto.keys_for(db, pid), table, col, row_id, bytes(blob))
+
+
+# ── 접수 번호: R-MMDD-nn(신고) · Q-MMDD-nn(문의). 그날 그 종류의 몇 번째(모든 사람 기준이라 bypass로 셈)
+
+
+def _ref_no(db: Session, kind: str, now: datetime) -> str:
+    head = ("R" if kind == "bug" else "Q") + rows._aware(now).astimezone(SEOUL).strftime("-%m%d-")
+    with bypass(db):
+        n = db.scalar(sa.select(sa.func.count()).where(SupportTicket.ref_no.like(head + "%"))) or 0
+    return f"{head}{n + 1:02d}"
+
+
+def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
+    """새 문의 · 신고. 같은 id가 다시 오면(폰 보낼 줄 재시도) 있는 것을 돌려준다"""
+    tid = data["id"]
+    # 남의 id인지는 RLS가 숨기므로 주인만 bypass로 확인한다(내용은 읽지 않음)
+    with bypass(db):
+        owner = db.scalar(sa.select(SupportTicket.person_id).where(SupportTicket.id == tid))
+    if owner is not None:
+        if str(owner) != pid:
+            raise errors.fail(errors.FORBIDDEN)
+        return get_own(db, pid, tid)
+    kind, cat = data["kind"], data["category"]
+    if cat not in (BUG_CATS if kind == "bug" else QUESTION_CATS):
+        raise errors.fail(errors.INVALID_REQUEST)
+    photos = data.get("attachments") or []
+    if len(photos) > MAX_PHOTOS:
+        raise errors.fail(errors.SUPPORT_PHOTO)
+    decoded: list[tuple[str, bytes]] = []
+    for ph in photos:
+        if ph["mime"] not in PHOTO_MIMES:
+            raise errors.fail(errors.SUPPORT_PHOTO)
+        try:
+            raw = base64.b64decode(ph["data"], validate=True)
+        except ValueError:
+            raise errors.fail(errors.SUPPORT_PHOTO) from None
+        if len(raw) > MAX_PHOTO_BYTES:
+            raise errors.fail(errors.SUPPORT_PHOTO)
+        decoded.append((ph["mime"], raw))
+    now = rows.now()
+    t = SupportTicket(
+        id=tid,
+        person_id=pid,
+        kind=kind,
+        category=cat,
+        status="received",
+        target_device=data.get("target_device") if kind == "bug" else None,
+        ref_no=_ref_no(db, kind, now),
+        created_at=now,
+        updated_at=now,
+        purge_at=now + KEEP,
+    )
+    title = (data.get("title") or "").strip()
+    if title:
+        t.title = _enc(db, pid, "support_ticket", "title", tid, title)
+    db.add(t)
+    db.flush()
+    add_message(db, pid, t, "user", data["body"], data.get("message_id"), now)
+    for mime, raw in decoded:
+        aid = _new_id()
+        db.add(
+            SupportAttachment(
+                id=aid,
+                ticket_id=tid,
+                person_id=pid,
+                mime=mime,
+                size=len(raw),
+                data=_enc(db, pid, "support_attachment", "data", aid, base64.b64encode(raw).decode()),
+                created_at=now,
+            )
+        )
+    info = data.get("device_info")
+    if kind == "bug" and info:
+        db.add(
+            SupportDeviceInfo(
+                ticket_id=tid,
+                person_id=pid,
+                app_ver=info.get("app_ver"),
+                web_ver=info.get("web_ver"),
+                model=info.get("model"),
+                os=info.get("os"),
+                sent_at=info.get("sent_at"),
+            )
+        )
+    return t
+
+
+def add_message(
+    db: Session,
+    pid: str,
+    t: SupportTicket,
+    author: str,
+    body: str,
+    message_id: str | None = None,
+    now: datetime | None = None,
+) -> SupportMessage:
+    now = now or rows.now()
+    mid = message_id or _new_id()
+    with bypass(db):
+        owner = db.scalar(sa.select(SupportMessage.person_id).where(SupportMessage.id == mid))
+    if owner is not None:  # 같은 줄 재시도(남의 줄 id면 막음)
+        if str(owner) != pid:
+            raise errors.fail(errors.FORBIDDEN)
+        return db.get(SupportMessage, mid)  # type: ignore[return-value]
+    m = SupportMessage(
+        id=mid,
+        ticket_id=t.id,
+        person_id=pid,
+        author=author,
+        body=_enc(db, pid, "support_message", "body", mid, body.strip()),
+        created_at=now,
+    )
+    db.add(m)
+    t.updated_at = now
+    if author == "operator":
+        t.answered_at = now
+        if t.status in ("received", "checking"):
+            t.status = "answered"
+    elif t.status in ("answered", "fixed", "resolved"):
+        # 더 묻기: 다시 받음으로(운영자가 다시 봄)
+        t.status = "received"
+    return m
+
+
+def get_own(db: Session, pid: str, tid: str) -> SupportTicket:
+    t = db.get(SupportTicket, tid)
+    if t is None or str(t.person_id) != pid:
+        raise errors.fail(errors.SUPPORT_NOT_FOUND)
+    return t
+
+
+def summary(db: Session, t: SupportTicket) -> dict:
+    new_answer = t.answered_at is not None and (
+        t.user_read_at is None or rows._aware(t.user_read_at) < rows._aware(t.answered_at)
+    )
+    return {
+        "id": str(t.id),
+        "kind": t.kind,
+        "category": t.category,
+        "title": _dec(db, str(t.person_id), "support_ticket", "title", str(t.id), t.title),
+        "status": t.status,
+        "target_device": t.target_device,
+        "ref_no": t.ref_no,
+        "created_at": rows.to_json("timestamptz", t.created_at),
+        "updated_at": rows.to_json("timestamptz", t.updated_at),
+        "new_answer": bool(new_answer and t.status != "resolved"),
+    }
+
+
+def detail(db: Session, t: SupportTicket) -> dict:
+    pid = str(t.person_id)
+    msgs = db.scalars(
+        sa.select(SupportMessage).where(SupportMessage.ticket_id == t.id).order_by(SupportMessage.created_at)
+    ).all()
+    photos = db.scalar(sa.select(sa.func.count()).where(SupportAttachment.ticket_id == t.id)) or 0
+    info = db.get(SupportDeviceInfo, t.id)
+    return summary(db, t) | {
+        "messages": [
+            {
+                "id": str(m.id),
+                "author": m.author,
+                "body": _dec(db, pid, "support_message", "body", str(m.id), m.body),
+                "created_at": rows.to_json("timestamptz", m.created_at),
+            }
+            for m in msgs
+        ],
+        "photos": int(photos),
+        "device_info": None
+        if info is None
+        else {
+            "app_ver": info.app_ver,
+            "web_ver": info.web_ver,
+            "model": info.model,
+            "os": info.os,
+            "sent_at": rows.to_json("timestamptz", info.sent_at) if info.sent_at else None,
+        },
+    }
+
+
+def _delete_tickets(db: Session, where: sa.ColumnElement[bool]) -> int:
+    ids = [str(x) for x in db.scalars(sa.select(SupportTicket.id).where(where))]
+    if not ids:
+        return 0
+    for model in (SupportAttachment, SupportMessage, SupportDeviceInfo):
+        db.execute(sa.delete(model).where(model.ticket_id.in_(ids)))
+    db.execute(sa.delete(SupportTicket).where(SupportTicket.id.in_(ids)))
+    return len(ids)
+
+
+def purge(db: Session, now: datetime | None = None) -> int:
+    """주기 작업(bypass 안에서): 1년 지난 문의 · 신고와 첨부를 지운다(FR-COM-008)"""
+    return _delete_tickets(db, SupportTicket.purge_at <= (now or rows.now()))
+
+
+def purge_person(db: Session, pid: str) -> int:
+    """사람을 파기할 때(모든 기록 지우기 + 30일) 그 사람의 문의 · 신고도 함께"""
+    return _delete_tickets(db, SupportTicket.person_id == pid)
+
+
+# ── 자주 묻는 질문
+
+
+def faq_since(db: Session, since: datetime | None) -> list[dict]:
+    # since가 있으면 숨긴 것도 보낸다(폰이 지우게), 처음 받을 때는 보이는 것만
+    q = sa.select(FaqItem)
+    q = q.where(FaqItem.updated_at > since) if since is not None else q.where(FaqItem.published.is_(True))
+    return [
+        {
+            "id": f.id,
+            "category": f.category,
+            "question": f.question,
+            "answer": f.answer,
+            "order": f.ord,
+            "published": bool(f.published),
+            "updated_at": rows.to_json("timestamptz", f.updated_at),
+        }
+        for f in db.scalars(q.order_by(FaqItem.category, FaqItem.ord))
+    ]
+
+
+def faq_feedback(db: Session, faq_id: str, helpful: bool) -> None:
+    if db.get(FaqItem, faq_id) is None:
+        raise errors.fail(errors.SUPPORT_NOT_FOUND)
+    db.add(FaqFeedback(id=_new_id(), faq_id=faq_id, helpful=helpful, created_at=rows.now()))

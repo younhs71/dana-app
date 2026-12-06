@@ -14,7 +14,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, rows
+from . import crypto, errors, rows, support
 from .access import Actor, bypass
 from .models import Device
 from .schema import TABLES
@@ -167,6 +167,7 @@ def purge(db: Session, now: datetime | None = None) -> int:
     ]
     ap, cl = TABLES["alert_pref"], TABLES["care_link"]
     for pid in due:
+        support.purge_person(db, pid)
         for t in _person_tables():
             db.execute(t.delete().where(t.c.person_id == pid))
         db.execute(ap.delete().where(ap.c.receiver_id == pid))

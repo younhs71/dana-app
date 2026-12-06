@@ -38,14 +38,19 @@ def set_session(db: Session, *, person_ids: set[str], me: str | None, device: st
 
 @contextmanager
 def bypass(db: Session) -> Iterator[None]:
-    """서버 자신의 일(초대 받기 조회, 배치)에서만. 요청 처리에 함부로 쓰지 않는다."""
+    """서버 자신의 일(초대 받기 조회, 배치)에서만. 요청 처리에 함부로 쓰지 않는다.
+
+    겹쳐 써도 된다: 끝날 때 앞 값으로 되돌린다(안쪽 bypass가 바깥 bypass를 끄지 않게).
+    """
+    prev = ""
     if _pg(db):
+        prev = db.execute(sa.text("SELECT coalesce(current_setting('dana.bypass', true), '')")).scalar() or ""
         db.execute(sa.text("SELECT set_config('dana.bypass', 'on', false)"))
     try:
         yield
     finally:
         if _pg(db):
-            db.execute(sa.text("SELECT set_config('dana.bypass', '', false)"))
+            db.execute(sa.text("SELECT set_config('dana.bypass', :v, false)"), {"v": prev})
 
 
 # 아이 폰이 '설정 보이기'(K10)가 켜졌을 때만 쓰는 표. 줄 단위 조건은 sync.child_extra
