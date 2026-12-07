@@ -266,6 +266,7 @@ const KIND: Record<string, string> = {
   sensitive: '① 건강 정보(민감 정보) 수집·이용',
   overseas: '② 기록 보관 서버(국외) 이전',
   legal_rep: '법정대리인 확인',
+  share_guardian: '④ 가족과 기록 나누기', // D-116
 }
 
 /** 가족 권한·지우기 실패를 짧은 문구로 */
@@ -292,6 +293,7 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
   const consents = useRows('consent', app.person ? { person_id: app.person } : null, 'at desc', 50)
   const canManage = useCanManage()
+  const canWrite = useCanWrite()
   const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
   const [erasing, setErasing] = useState(false)
   const [sure, setSure] = useState(false)
@@ -317,15 +319,19 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
   if (!me) return <Screen id="X7" title="내 정보" onBack={props.onBack} children={null} />
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
-    await app.store.write('person', {
-      id: me!.id,
-      display_name: name.trim(),
-      birth_year: year || null,
-      sex: sex || null,
-      phone: telOnly(phone) || null,
-    })
+    const want = { display_name: name.trim(), birth_year: year || null, sex: sex || null }
+    await app.store.write('person', { id: me!.id, ...want, phone: telOnly(phone) || null })
     app.bump()
-    setSaved('고쳤어요')
+    // D-115: 서버가 거절하면(폰이 서버 값으로 되돌림) '고쳤어요' 대신 거절 안내
+    await app.store.sync().catch(() => false)
+    const now = (await app.store.select('person', { id: me!.id }))[0]
+    const kept =
+      !now ||
+      (String(now.display_name ?? '') === want.display_name &&
+        Number(now.birth_year ?? 0) === Number(want.birth_year ?? 0) &&
+        String(now.sex ?? '') === String(want.sex ?? ''))
+    app.bump()
+    setSaved(kept ? '고쳤어요' : '바꾸지 못했어요 · 같이 기록하는 가족만 고칠 수 있어요')
   }
   const latest = new Map<string, (typeof consents)[number]>()
   for (const c of consents) if (!latest.has(String(c.kind))) latest.set(String(c.kind), c)
@@ -378,7 +384,13 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
     >
       {guard}
       <p className="section">부르는 이름 · 태어난 해</p>
-      <div className="card">
+      {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
+      {!canWrite && (
+        <p className="notice" data-testid="X7-readonly">
+          보기만이라 바꿀 수 없어요
+        </p>
+      )}
+      <fieldset className="card" disabled={!canWrite} style={{ border: 0, margin: 0, minWidth: 0 }}>
         <input
           className="field"
           aria-label="부르는 이름"
@@ -425,7 +437,7 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
         </button>
         {saved && <p className="notice">{saved}</p>}
         <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
-      </div>
+      </fieldset>
       {/* FR-SHR-011: 급할 때 걸 번호 — 가족 3명(이 폰에만) · 병원 번호는 X7a에서 */}
       {props.phones && (
         <div className="group">

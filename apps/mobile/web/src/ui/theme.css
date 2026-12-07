@@ -2185,3 +2185,37 @@ ol.steps li.done::before {
 ol.steps li.upcoming::before {
   border: 2px solid var(--text);
 }
+
+/* D-106 · FR-PLT-007 한 단계씩 천천히: 아픈 곳 기록(S1)을 하나씩, 큰 글자 · 큰 버튼 */
+.sym-sheet.step .tiles .tile {
+  min-height: 72px;
+  font-size: calc(20px * var(--fs));
+}
+.sym-sheet.step .scale button {
+  min-height: 72px;
+  font-size: calc(18px * var(--fs));
+}
+.sym-sheet.step .sym-foot .btn {
+  min-height: 64px;
+  font-size: calc(19px * var(--fs));
+}
+
+/* D-108: 처리방침 · 약관 본문 */
+.legal-body h2 {
+  font-size: calc(19px * var(--fs));
+  margin: 4px 0 8px;
+}
+.legal-body h3 {
+  font-size: calc(16px * var(--fs));
+  margin: 14px 0 6px;
+}
+.legal-body p,
+.legal-body li {
+  font-size: calc(15px * var(--fs));
+  line-height: 1.6;
+  margin: 0 0 6px;
+}
+.legal-body ul {
+  margin: 0 0 6px;
+  padding-left: 20px;
+}

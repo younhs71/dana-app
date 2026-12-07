@@ -144,6 +144,10 @@ export function Display(props: { onBack: () => void }) {
         value={look.view}
         onChange={(view) => setLook({ view })}
       />
+      <p className="sub" data-testid="X6-view-note">
+        한 단계씩: 아픈 곳 기록을 곳 → 얼마나 → 언제 하나씩 묻고 글자 · 버튼을 크게 보여요. 약 추가는 원래 한
+        단계씩이에요
+      </p>
 
       <p className="section">글자</p>
       <Chips

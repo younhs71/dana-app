@@ -1,6 +1,8 @@
 """DEC-012 시험 서버 전용 오류 주입"""
 
-from fastapi import FastAPI, Request
+import time
+
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from dana.config import Settings
@@ -11,10 +13,7 @@ def _app() -> TestClient:
     app = FastAPI()
     app.include_router(test_faults.router)
 
-    @app.middleware("http")
-    async def inject(request: Request, call_next):  # noqa: ANN001, ANN202
-        hit = test_faults.take(request)
-        return hit if hit is not None else await call_next(request)
+    app.middleware("http")(test_faults.apply)
 
     @app.post("/v1/me/person")
     def me() -> dict:
@@ -48,3 +47,18 @@ def test_only_on_sqlite_test_server() -> None:
     assert not Settings(test_faults=True, database_url="postgresql+psycopg://u@h/d").faults_on
     assert not Settings(test_faults=True, database_url=None, db_host="h").faults_on  # 운영(관리 ID)
     assert not Settings(test_faults=False, database_url="sqlite:///x.db").faults_on
+
+
+def test_delay_without_error() -> None:
+    """v0.37 5-2: status 0 + delay_ms면 오류 없이 늦게만('보내는 중…' 시험)"""
+    c = _app()
+    c.delete("/test/faults")
+    assert c.post("/test/faults", json={"path": "/v1/me", "status": 0, "delay_ms": 300}).status_code == 201
+    t = time.monotonic()
+    assert c.post("/v1/me/person").json() == {"ok": True}
+    assert time.monotonic() - t >= 0.25
+    try:
+        bad = c.post("/test/faults", json={"path": "/v1/me", "status": 300}).status_code
+    except Exception:  # noqa: BLE001 — 이 작은 시험 앱에는 오류 처리기가 없어 DanaError가 그대로 올라옴
+        bad = 422
+    assert bad == 422

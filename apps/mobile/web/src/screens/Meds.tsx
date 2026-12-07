@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useApp, useCanWrite, useRows } from '../app/context'
-import { ro } from '../app/josa'
+import { useApp, useCanWrite, useRows, useWriterName } from '../app/context'
+import { josa, ro } from '../app/josa'
 import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
@@ -21,6 +21,12 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   const doses = useRows('prn_dose', where, 'taken_at desc', 200)
   const [ask, setAsk] = useState<Row | null>(null)
   const [done, setDone] = useState('')
+  // I-053: 보호자 폰은 '먹였어요', 먹은 때 옆에 누가 적었는지
+  const other = app.person !== app.me
+  const ate = other ? '먹였어요' : '먹었어요'
+  const writerName = useWriterName(app.person)
+  const byWho = (d: Row) =>
+    d.entered_by && d.entered_by !== app.person ? ` ${josa(writerName(String(d.entered_by)) || '가족', '가')}` : ''
   const today = todayIso()
   const todayOf = (m: Row) =>
     doses.filter((d) => d.medication_id === m.id && todayIso(new Date(String(d.taken_at))) === today)
@@ -39,7 +45,9 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
     })
     app.bump()
     setAsk(null)
-    setDone(`${String(m.name)} · ${hhmm(now)} 먹었다고 적었어요. 1시간 뒤에 지금은 어떤지 물어볼게요`)
+    setDone(
+      `${String(m.name)} · ${hhmm(now)} ${other ? '먹였다고' : '먹었다고'} 적었어요. 1시간 뒤에 지금은 어떤지 물어볼게요`,
+    )
   }
 
   return (
@@ -92,13 +100,15 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
                   </div>
                 )}
                 {t.length > 0 && (
-                  <small className="sub">오늘 먹은 때 · {t.map((d) => hhmm(String(d.taken_at))).join(' · ')}</small>
+                  <small className="sub">
+                    오늘 먹은 때 · {t.map((d) => `${hhmm(String(d.taken_at))}${byWho(d)}`).join(' · ')}
+                  </small>
                 )}
                 <button
                   className={early ? 'btn small' : 'btn small answer'}
                   onClick={() => (early || (max && t.length >= max) ? setAsk(m) : take(m))}
                 >
-                  지금 먹었어요
+                  지금 {ate}
                 </button>
               </div>
             )
@@ -120,7 +130,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
             안 적을게요
           </button>
           <button className="btn" onClick={() => take(ask)}>
-            그래도 먹었다고 적기
+            그래도 {other ? '먹였다고' : '먹었다고'} 적기
           </button>
         </Sheet>
       )}

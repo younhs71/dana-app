@@ -1013,7 +1013,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                     singles.map((m) => `${m.name}: ${(single[m.id]?.slots ?? []).map((x) => SLOT_LABEL[x]).join('·')}`),
                   )
                   .join(' · ')}
-                onClick={() => go(together !== 'single' ? 'MA4' : 'MA5')}
+                // D-110: 약이 하나면 MA3(같이 · 따로)을 건너뛰고 MA5에서 때를 골랐다 — 고치기도 MA5로
+                onClick={() => go(together !== 'single' && meds.length > 1 ? 'MA4' : 'MA5')}
               />
               <Choice
                 chev
