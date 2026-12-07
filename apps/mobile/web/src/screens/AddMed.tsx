@@ -9,6 +9,7 @@ import { why } from '../data/people'
 import { checkNames, type Checked } from '../data/drugDict'
 import { loadDict, refreshDict } from '../data/drugDictStore'
 import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
+import { readNotice } from '../data/readNotice'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Choice, ICONS, Next, Question, Screen, Sheet, TestScope } from '../ui/kit'
@@ -539,6 +540,9 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         )
       case 'MA2': {
         const e = photo!
+        // 일부만 읽혔을 때 무엇을 더 봐야 하는지(이름 확인·횟수 일수·받은 날)
+        const notice = e.meds.length ? readNotice(e, e.meds).lines : []
+        const place = e.pharmacy ?? e.hospital
         return (
           <Screen
             title="약봉투 읽기"
@@ -570,14 +574,18 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                       {[m.times && `하루 ${m.times}번`, m.days && `${m.days}일`].filter(Boolean).join(' · ')}
                     </span>
                   )}
+                  {!(m.times ?? e.timesPerDay) && !(m.days ?? e.days) && (
+                    <span className="sub">하루 몇 번·며칠분 못 읽음</span>
+                  )}
                   {m.suggest && <span className="sub">혹시 {m.suggest}?</span>}
                 </span>
                 {m.needsCheck && <span className="need-check">확인 필요</span>}
               </div>
             ))}
-            {(e.received || e.days || e.timesPerDay) && (
+            {(e.received || e.days || e.timesPerDay || place) && (
               <p className="sub">
                 {[
+                  place,
                   e.received && `받은 날 ${monthDay(e.received)}`,
                   e.timesPerDay && `하루 ${e.timesPerDay}번`,
                   e.days && `${e.days}일분`,
@@ -585,6 +593,13 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                   .filter(Boolean)
                   .join(' · ')}
               </p>
+            )}
+            {notice.length > 0 && (
+              <div className="notice" data-testid="MA2-notice">
+                {notice.map((l) => (
+                  <p key={l}>{l}</p>
+                ))}
+              </div>
             )}
             <button className="btn" onClick={() => readPhoto('camera')}>
               다시 찍기

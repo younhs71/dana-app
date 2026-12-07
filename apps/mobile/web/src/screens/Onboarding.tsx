@@ -15,6 +15,7 @@ import { DanaCore } from '../bridge/core'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { parseEnvelope, slotsFor } from '../data/envelope'
+import { readNotice } from '../data/readNotice'
 import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
@@ -160,6 +161,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
   const [fromPhoto, setFromPhoto] = useState(false)
+  // 사진에서 일부만 읽혔을 때 OM3에 보여 줄 안내
+  const [photoNotice, setPhotoNotice] = useState<string[]>([])
   // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
   const [kidLinked, setKidLinked] = useState(false)
   const kidChecked = useRef(false)
@@ -279,6 +282,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       if (e.meds.length === 0) return setStepRaw('OM2x')
       setMeds(e.meds.map((m) => ({ id: newId(), ...m })))
       setFromPhoto(true)
+      setPhotoNotice(readNotice(e, e.meds).lines)
       if (e.received) setReceived(e.received)
       if (e.days) setDays(e.days)
       const pickSlots = slotsFor(e.timesPerDay)
@@ -942,6 +946,13 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                   : '여러 개 넣을 수 있어요. 양·기간은 나중에 내 약에서 채워도 돼요.'
               }
             />
+            {fromPhoto && photoNotice.length > 0 && (
+              <div className="notice" data-testid="OM3-notice">
+                {photoNotice.map((l) => (
+                  <p key={l}>{l}</p>
+                ))}
+              </div>
+            )}
             <div className="group">
               {meds.map((m) => (
                 <div key={m.id} className="row place-row">
