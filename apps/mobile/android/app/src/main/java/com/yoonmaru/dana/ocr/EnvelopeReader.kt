@@ -38,7 +38,8 @@ import org.json.JSONObject
  *     (2·3은 키울 수 있는 작은 사진만 읽어 폰으로 찍은 사진에서는 돌지 않았다).
  * 5 = 처방전 표의 숫자 칸(1회 투약량·투여 횟수·투약 일수 머리말 아래)만 잘라 크게 키워 다시 읽기
  *     (글자 인식이 표 칸의 숫자를 아예 못 읽는 것 보완). 머리말을 못 찾거나 옆으로 찍힌 사진이면 건너뜀.
- * 4·5는 지금 OCR 시험 모드에서만 읽는다(효과를 잰 뒤 앱 기본에 넣을지 정함).
+ * 실기기 측정(OCR 검증 v0.11, S22+): 5는 실물 그대로·촬영 묶음 73.4% → 75.4%라 앱 기본에 넣고,
+ * 4는 실물이 79.5% → 76.8%로 내려가 OCR 시험 모드에서만 읽는다.
  */
 object EnvelopeReader {
     const val FILE = "envelope.jpg"
@@ -74,7 +75,10 @@ object EnvelopeReader {
             val first = process(recognizer, image)
             val out = JSONArray()
             addLines(out, first, pass = 1, dx = 0f, dy = 0f, scale = 1f)
-            if (4 in passes || 5 in passes) readCrops(context, uri, recognizer, first, image, passes, out)
+            // 더 읽기는 덤: 큰 사진을 다시 여는 데 실패해도(메모리 등) 원본 읽기 결과는 그대로 돌려준다
+            if (4 in passes || 5 in passes) {
+                runCatching { readCrops(context, uri, recognizer, first, image, passes, out) }
+            }
             // 잘라 키우기는 작은 사진만(약 줄 범위는 가로 전체라 긴 변 2400px의 1.2배 이상 키울 수 있을 때).
             // 큰 사진은 그림을 다시 열지 않는다
             if ((2 in passes || 3 in passes) && MAX_SIDE / image.width >= 1.2f) {
@@ -127,10 +131,11 @@ object EnvelopeReader {
     }
 
     /**
-     * 앱 기본: 원본 + 약 줄 범위 잘라 키워 다시 읽기(OCR 검증 v0.3: 합성 전체 칸 71.5% → 78.0%).
+     * 앱 기본: 원본 + 약 줄 범위 잘라 키워 다시 읽기(OCR 검증 v0.3: 합성 전체 칸 71.5% → 78.0%)
+     * + 처방전 숫자 칸 키워 다시 읽기(v0.11: 실기기 촬영 묶음 73.4% → 75.4%, 머리말이 있는 처방전에서만 돎).
      * 대비(3)는 더 나아지는 것이 작아(78.1%) 시험 모드에서만 읽는다
      */
-    val DEFAULT_PASSES = setOf(1, 2)
+    val DEFAULT_PASSES = setOf(1, 2, 5)
 
     /** 다시 읽기는 이 크기(긴 변, 픽셀)까지만 키운다(속도·메모리) */
     private const val MAX_SIDE = 2400f
