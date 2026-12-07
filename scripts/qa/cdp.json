@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "dumpsys window > /sdcard/w.txt; grep -E 'mCurrentFocus|mFocusedApp' /sdcard/w.txt"}]
+[{"dev": "adb5570", "cmd": "pidof com.yoonmaru.dana; logcat -d -t 400 > /sdcard/lc.txt; grep -E 'FATAL|AndroidRuntime|Biometric|KeyguardManager|dana' /sdcard/lc.txt | tail -25"}]
