@@ -108,11 +108,18 @@ export interface DanaCorePlugin {
   /** 알림·정확한 알람 권한 상태 */
   /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
   pendingLink(): Promise<{ token: string | null }>
-  /** L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음, 사진은 바로 지움) */
+  /**
+   * L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음).
+   * 사진은 askNano·dropPhoto를 부를 때까지만 앱 안 캐시에 둔다
+   */
   readPhoto(options: { source?: 'camera' | 'gallery' }): Promise<{
     cancelled: boolean
     lines: { text: string; x: number; y: number; h: number }[]
   }>
+  /** 약 이름을 못 찾은 사진만: 기기 안 Gemini Nano로 한 번 더 읽기(Nano 없는 폰은 unavailable). 끝나면 사진 지움 */
+  askNano(): Promise<{ unavailable: boolean; text?: string | null }>
+  /** 사진 읽기가 끝났으면 사진을 지운다 */
+  dropPhoto(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */

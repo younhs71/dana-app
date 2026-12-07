@@ -101,7 +101,10 @@ dependencies {
     // 한글 모델을 받지 못한다(ZappDownloader: No successful module downloads)
     ocrevalImplementation "com.google.mlkit:text-recognition-korean:16.0.1"
     // OCR 시험 모드만(beta5는 Kotlin 2.4 표준 라이브러리를 끌어와 지금 컴파일러로 안 됨): 기기 안 Gemini Nano(AICore)로 읽은 글자를 약 표로 정리해 보는 시험(지원 기종: S25·S26 등)
-    ocrevalImplementation "com.google.mlkit:genai-prompt:1.0.0-beta4"
+    // 기기 안 Gemini Nano(AICore): 약 이름을 못 찾은 사진만 한 번 더 읽기(앱·시험 모드 모두)
+    implementation "com.google.mlkit:genai-prompt:1.0.0-beta4"
+    // 문서 스캐너(Google Play 서비스, 기기 안): 시험 모드에만(OCR 검증 v0.13 — 앱에서는 나아지지 않아 쓰지 않음)
+    ocrevalImplementation "com.google.android.gms:play-services-mlkit-document-scanner:16.0.0"
     implementation "com.google.android.gms:play-services-base:18.5.0"
     // 푸시: '소식 있음' 신호만 받는다
     implementation "com.google.firebase:firebase-messaging:24.1.2"

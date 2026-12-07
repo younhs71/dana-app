@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
+import android.net.Uri
 import android.os.CancellationSignal
 import android.os.PowerManager
 import android.provider.MediaStore
@@ -34,6 +35,7 @@ import com.yoonmaru.dana.dose.DoseNotifier
 import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.ocr.EnvelopeReader
+import com.yoonmaru.dana.ocr.NanoReader
 import com.yoonmaru.dana.sync.Convert
 import com.yoonmaru.dana.sync.LocalStore
 import com.yoonmaru.dana.sync.SyncEngine
@@ -42,6 +44,7 @@ import com.yoonmaru.dana.update.WebUpdater
 import java.time.LocalDate
 import java.util.Locale
 import java.util.concurrent.Executors
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -401,9 +404,62 @@ class DanaCorePlugin : Plugin() {
         call.resolve(JSObject().put("token", DeepLink.consume()))
     }
 
-    /** L4: 약봉투 사진 → 글 줄(폰 안에서만). source: camera(기본) · gallery. 취소하면 cancelled */
+    // 마지막으로 읽은 사진의 줄 결과: 약 이름을 못 찾으면 화면이 askNano로 한 번 더 읽게 한다
+    private var lastLines: JSONArray? = null
+
+    override fun load() {
+        // 지난번에 남은 사진이 있으면 지운다(사진은 읽고 판단이 끝날 때까지만 앱 안 캐시에 둔다)
+        EnvelopeReader.photoFile(context).delete()
+    }
+
+    /**
+     * L4: 약봉투 사진 → 글 줄(폰 안에서만). source: camera(기본) · gallery. 취소하면 cancelled.
+     * 문서 스캐너는 실기기 측정(OCR 검증 v0.13)에서 나아지지 않아 쓰지 않는다(시험 모드에만 남김).
+     * 사진은 화면이 dropPhoto·askNano를 부를 때까지 앱 안 캐시에 둔다(다음 readPhoto·앱 켤 때도 지움)
+     */
     @PluginMethod
     fun readPhoto(call: PluginCall) {
+        EnvelopeReader.photoFile(context).delete()
+        lastLines = null
+        camera(call)
+    }
+
+    /** 고른·찍은 사진을 앱 안 캐시로 옮겨 읽는다(Nano로 한 번 더 읽을 때까지 남겨 둠) */
+    private fun readKept(call: PluginCall, uri: Uri) = background(call) {
+        val file = EnvelopeReader.photoFile(context)
+        if (uri.path != file.path) {
+            context.contentResolver.openInputStream(uri)!!.use { i -> file.outputStream().use { i.copyTo(it) } }
+        }
+        val lines = EnvelopeReader.read(context, Uri.fromFile(file), keepPhoto = true)
+        lastLines = lines
+        JSObject().put("cancelled", false).put("lines", JSArray(lines.toString()))
+    }
+
+    /**
+     * 약 이름을 못 찾은 사진만: 기기 안 Gemini Nano에 사진과 줄 결과를 주고 약 표(JSON 글)를 받는다.
+     * Nano가 없는 폰이면 unavailable. 끝나면 사진을 지운다
+     */
+    @PluginMethod
+    fun askNano(call: PluginCall) = background(call) {
+        try {
+            val model = NanoReader.model()
+            val text = model?.let { NanoReader.ask(it, EnvelopeReader.photoFile(context), lastLines ?: JSONArray()) }
+            JSObject().put("unavailable", model == null).put("text", text)
+        } finally {
+            EnvelopeReader.photoFile(context).delete()
+            lastLines = null
+        }
+    }
+
+    /** 읽기가 끝났으면 사진을 지운다 */
+    @PluginMethod
+    fun dropPhoto(call: PluginCall) {
+        EnvelopeReader.photoFile(context).delete()
+        lastLines = null
+        call.resolve()
+    }
+
+    private fun camera(call: PluginCall) {
         val intent = if (call.getString("source") == "gallery") {
             Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
         } else {
@@ -428,16 +484,9 @@ class DanaCorePlugin : Plugin() {
             call.resolve(JSObject().put("cancelled", true).put("lines", JSArray()))
             return
         }
-        val uri = result.data?.data
-            ?: FileProvider.getUriForFile(
-                context,
-                context.packageName + ".fileprovider",
-                EnvelopeReader.photoFile(context)
-            )
-        background(call) {
-            val lines = EnvelopeReader.read(context, uri)
-            JSObject().put("cancelled", false).put("lines", JSArray(lines.toString()))
-        }
+        // 예전 카메라는 앱 캐시 사진 파일에 바로 쓴다(그대로 읽음), 갤러리는 고른 사진을 캐시로 옮겨 읽는다
+        val uri = result.data?.data ?: Uri.fromFile(EnvelopeReader.photoFile(context))
+        readKept(call, uri)
     }
 
     /** 알림·정확한 알람 권한 상태 */
