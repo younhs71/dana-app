@@ -45,7 +45,19 @@ function WaitOnline {
 }
 function Running { [bool](& $adb @adbArgs shell pidof $pkg 2>$null) }
 if ($Resume) { $Apk = "" }
-if ($Apk) { Write-Host "시험 앱 설치"; & $adb @adbArgs install -r -t $Apk | Out-Null }
+if ($Apk) {
+  Write-Host "시험 앱 설치"
+  $ErrorActionPreference = "Continue"
+  $r = (& $adb @adbArgs install -r -t $Apk 2>&1) -join " "
+  # 다른 컴퓨터에서 만든 시험 앱(서명 다름)이 깔려 있으면 덮어쓰지 못한다 → 시험 앱만 지우고 다시(다나 앱은 그대로)
+  if ($r -match "INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match") {
+    Write-Host "서명이 다른 이전 시험 앱을 지우고 다시 설치합니다(다나 앱은 건드리지 않음)"
+    & $adb @adbArgs uninstall $pkg | Out-Null
+    $r = (& $adb @adbArgs install -t $Apk 2>&1) -join " "
+  }
+  $ErrorActionPreference = "Stop"
+  if ($r -notmatch "Success") { throw "시험 앱을 설치하지 못했습니다: $r" }
+}
 
 $files = Get-ChildItem -Path $Photos -Recurse -File | Where-Object { $_.Extension -match '^\.(jpe?g|png|webp|heic)$' -and -not ($Skip -and $_.Name -match $Skip) } | Sort-Object FullName
 if ($files.Count -eq 0) { throw "사진이 없습니다: $Photos" }
