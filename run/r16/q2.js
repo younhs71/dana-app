@@ -1,0 +1,3 @@
+H.run(async () => { await back(); await H.tap('tab-M6'); await H.sleep(1000); const hn=BX('haneul'); hn&&hn.click(); await H.sleep(800); B(/약 추가/).click(); await H.sleep(1200); B(/^직접 적기/).click(); await H.sleep(1200);
+ const i=[...document.querySelectorAll('[data-testid=screen-MD1] input')].filter(x=>x.getClientRects().length)[0]; i.focus(); setv(i,'메파'); await H.sleep(1800); const c=V().find(b=>/메파정\(시험\)/.test(b.innerText)); c&&c.click(); await H.sleep(800);
+ await H.tap('MD1-next'); await H.sleep(1500); const t=T(400); const q=(t.match(/[^/]*한 번에 얼마나[^/]*/)||['?'])[0]; H.say('R D-120|'+(/메파정\(시험\)을 한 번에 얼마나/.test(t)?'P':'F')+'|후보 메파정(시험) 고름 → MD2 "'+q.trim()+'"'); return 'ok' })

@@ -1,0 +1,11 @@
+const V=()=>[...document.querySelectorAll('button,[role=button],a,input,textarea,select')].filter(b=>b.getClientRects().length);
+const B=re=>V().find(b=>re.test((b.innerText||b.getAttribute('aria-label')||'').trim()));
+const tapT=async(re,ms=700)=>{const b=B(re); if(!b){return false} b.click(); await H.sleep(ms); return true};
+const T=(n=4000)=>H.text(n).replace(/\n+/g,' / ');
+const back=async(n=6)=>{for(let i=0;i<n;i++){const ds=B(/저장하지 않고 나가기|그대로 둘게요$/); if(ds){ds.click(); await H.sleep(400)}const b=[...document.querySelectorAll('[data-testid$="-back"],button[aria-label="뒤로"]')].find(x=>x.getClientRects().length); const s=[...document.querySelectorAll('[role=dialog],.sheet')].filter(x=>x.getClientRects().length); if(!b||!b.getClientRects().length) break; b.click(); await H.sleep(450)}};
+const more=async()=>{await back(); await H.tap('tab-X1'); await H.sleep(700)};
+const row=async(re)=>{await more(); const r=[...document.querySelectorAll('.list-row')].find(x=>re.test(x.innerText)); if(!r) return false; r.click(); await H.sleep(1000); return true};
+const tids=()=>[...document.querySelectorAll('[data-testid]')].filter(x=>x.getClientRects().length).map(x=>x.dataset.testid);
+const S=(id,ok,note)=>H.say(id+'|'+(ok?'P':'F')+'|'+String(note).slice(0,260));
+const setv=(el,v)=>{const s=Object.getOwnPropertyDescriptor((el.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement).prototype,'value').set; s.call(el,v); el.dispatchEvent(new Event('input',{bubbles:true}))};
+const AL=l=>[...document.querySelectorAll('[aria-label]')].find(x=>x.getAttribute('aria-label')===l&&x.getClientRects().length);

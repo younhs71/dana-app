@@ -1,0 +1,1 @@
+H.run(async () => { await back(1); await H.sleep(500); await H.tap('X10-faq'); await H.sleep(2500); const n=tids().filter(x=>x.startsWith('X11-item-')).length; H.say('R UT-X11-03|'+(n===6?'P':'F')+'|비행기 모드에서 도움·문의 › 자주 묻는 질문 → 질문 '+n+'개(폰에 받아 둔 것) :: '+T(300)); await back(3); return 'ok' })

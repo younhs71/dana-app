@@ -1,0 +1,3 @@
+H.run(async () => { await H.walk({ OP11: () => H.tap(/나중에 할게요/), OF1: () => H.tap('OF1-next'), O10: () => H.tap('O10-next'), ME: () => H.tap('ME-next') }, s => s==='C7'||s==='H1'); const ok=H.q('C7a-ok'); ok&&ok.click(); await H.sleep(800);
+ await H.tap('tab-M6'); await H.sleep(1200); const m=T(800); const n=(m.match(/Meca 1정/g)||[]).length; await more(); const r=[...document.querySelectorAll('.list-row,button')].filter(x=>x.getClientRects().length).find(x=>/^내 정보/.test(x.innerText.trim())); r.click(); await H.sleep(1500); const t=T(2500); const c=(t.match(/테스트/g)||[]).length;
+ H.say('DUP M6 Meca 줄 '+n+'(아침·저녁) · 내 정보 병 이름 "테스트" '+c+'번 :: '+m.slice(0,200)); return 'ok' })

@@ -1,0 +1,2 @@
+H.run(async () => { const ks=Object.keys(localStorage); H.say('LS '+ks.join(',').slice(0,900)); for(const k of ks){ if(/person|people|me|self|profile/i.test(k)) H.say(k+'='+String(localStorage.getItem(k)).slice(0,200)) }
+ await back(); const r=[...document.querySelectorAll('.list-row,button')].filter(x=>x.getClientRects().length).find(x=>/^내 정보/.test(x.innerText.trim())); r&&r.click(); await H.sleep(1500); H.say('X7 '+T(900)); return 'ok' })

@@ -1,0 +1,4 @@
+H.run(async () => { await more(); const r=[...document.querySelectorAll('.list-row,button')].filter(x=>x.getClientRects().length).find(x=>/^앱 정보/.test(x.innerText.trim())); r.click(); await H.sleep(1500); H.say('X14 '+T(800)); H.say('IDS '+tids().join(','));
+ const p=B(/처리방침/); p&&p.click(); await H.sleep(2500); const b=H.q('X14b-body'); const raw=b?b.innerText:''; const hs=b?[...b.querySelectorAll('h1,h2,h3,ul,ol,strong')].length:0;
+ H.say('R D-108|'+(b&&!/(^|\n)\s*#{1,3}\s/.test(raw)&&hs>0?'P':'F')+'|앱 정보 › 처리방침: 제목·목록 요소 '+hs+'개, # 기호 줄='+/(^|\n)\s*#{1,3}\s/.test(raw)+' · 첫 줄 "'+raw.split('\n')[0]+'"');
+ await back(1); const tm=B(/약관/); tm&&tm.click(); await H.sleep(2500); const b2=H.q('X14b-body'); const r2=b2?b2.innerText:''; H.say('TERMS #='+/(^|\n)\s*#{1,3}\s/.test(r2)+' els='+(b2?b2.querySelectorAll('h1,h2,h3,ul,ol').length:0)+' first="'+r2.split('\n')[0]+'"'); await back(1); return 'ok' })

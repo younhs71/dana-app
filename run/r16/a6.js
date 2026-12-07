@@ -1,0 +1,2 @@
+H.run(async () => { H.say('R1 '+T(600)); const tr=BX('추이'); tr&&tr.click(); await H.sleep(1500); H.say('TREND '+T(800));
+ await back(); await H.tap('tab-C7'); await H.sleep(1000); const r=[...document.querySelectorAll('button,.list-row,[role=button]')].filter(x=>x.getClientRects().length).find(x=>/나의 약과 몸/.test(x.innerText)); r&&r.click(); await H.sleep(2000); H.say('ROOM at='+H.at()+' :: '+T(1500).slice(-900)); return 'ok' })

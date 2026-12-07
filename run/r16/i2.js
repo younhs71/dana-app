@@ -1,0 +1,1 @@
+H.run(async () => { await H.tap('X14-check'); await H.sleep(6000); const t=T(800); H.say('R D-107|'+(H.at()==='X14a'?'P':'F')+'|426 주입 뒤 앱 정보 › 업데이트 확인 → '+H.at()+' :: '+t.slice(0,250)); return 'ok' })

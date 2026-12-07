@@ -1,0 +1,1 @@
+H.run(async () => { await H.tap('X3i-chip-manage'); await H.sleep(300); await H.tap('X3i-agree-share'); await H.sleep(300); await H.tap('X3i-next'); await H.sleep(4000); const t=T(1500); H.say('CODE at='+H.at()+' '+t.replace(/\d{6}/g,'######')); const m=t.match(/\b\d{6}\b/); window.__code=m&&m[0]; H.say('CODE6 '+(m?m[0]:'none')); return 'ok' })

@@ -1,0 +1,2 @@
+H.run(async () => { const p=BX('+1'); H.say('aria-dis='+(p&&p.getAttribute('aria-disabled'))+' cls='+(p&&p.className)); p&&p.click(); await H.sleep(500); const y=(T(1500).match(/\d{4}년 · \d+세/)||['?'])[0]; const sv=B(/^고친 대로 저장/); H.say('save aria='+(sv&&sv.getAttribute('aria-disabled'))+' cls='+(sv&&sv.className)); sv&&sv.click(); await H.sleep(2500); const t=T(1500);
+ H.say('R D-115b|'+(y==='1996년 · 30세'&&!/고쳤어요/.test(t)?'P':'F')+'|+1 누른 뒤 해 "'+y+'" · 저장 누른 뒤 안내 "'+((t.match(/[^/]*(고쳤어요|바꿀 수 없어요|못했어요)[^/]*/g)||['없음']).join(' ; '))+'"'); return 'ok' })

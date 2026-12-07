@@ -1,0 +1,3 @@
+H.run(async () => { await H.tap('tab-M6'); await H.sleep(1000); const mn=BX('Mina'); mn&&mn.click(); await H.sleep(1500); H.say('M6 '+T(600));
+ const r=V().find(b=>/^Mezz/.test(b.innerText.trim()))||[...document.querySelectorAll('*')].find(e=>e.children.length<6&&/^Mezz\n?/.test(e.innerText||'')&&e.getClientRects().length); r&&r.click(); await H.sleep(1500); H.say('P1 at='+H.at()+' '+T(900)); H.say('IDS '+tids().filter(x=>/P1|M8/.test(x)).join(','));
+ const b=B(/^지금 먹(였|었)어요/); H.say('R I-053a|'+(b&&/먹였어요/.test(b.innerText)?'P':'F')+'|보호자 폰 Mina Mezz 화면 버튼 "'+(b&&b.innerText)+'"'); b&&b.click(); await H.sleep(2500); H.say('AFTER '+T(900)); return 'ok' })

@@ -1,0 +1,1 @@
+H.run(async () => { await H.tap('tab-H1'); await H.sleep(1200); H.say('H1 '+T(500)); await more(); const r=[...document.querySelectorAll('.list-row,button')].filter(x=>x.getClientRects().length).find(x=>/^가족/.test(x.innerText.trim())); r&&r.click(); await H.sleep(1500); H.say('X3 '+T(1200)); return 'ok' })

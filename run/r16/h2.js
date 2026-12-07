@@ -1,0 +1,1 @@
+H.run(async () => { const p=BX('권한'); p&&p.click(); await H.sleep(1000); H.say('SHEET '+T(1500).slice(-300)); const v=B(/보기만으로 바꾸기/); H.say('btn '+(v&&v.innerText)+' dis='+(v&&v.disabled)); v&&v.click(); await H.sleep(2500); H.say('X3 '+T(600)); return 'ok' })

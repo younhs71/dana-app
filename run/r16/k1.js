@@ -1,0 +1,2 @@
+H.run(async () => { await more(); const r=[...document.querySelectorAll('.list-row,button')].filter(x=>x.getClientRects().length).find(x=>/^도움/.test(x.innerText.trim())); H.say('row '+(r&&r.innerText.slice(0,30))); r&&r.click(); await H.sleep(1500); H.say('X10 at='+H.at()+' '+T(800)); H.say('IDS '+tids().join(','));
+ const f=B(/자주 묻는 질문/); f&&f.click(); await H.sleep(2000); H.say('X11 at='+H.at()+' '+T(1500)); H.say('IDS '+tids().join(',')); return 'ok' })
