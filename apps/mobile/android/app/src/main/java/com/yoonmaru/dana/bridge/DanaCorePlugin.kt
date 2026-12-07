@@ -15,9 +15,6 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import androidx.activity.result.ActivityResult
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
@@ -27,11 +24,6 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
-import com.google.android.gms.common.moduleinstall.ModuleInstall
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanner
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.DeepLink
 import com.yoonmaru.dana.LocalPrefs
@@ -412,77 +404,35 @@ class DanaCorePlugin : Plugin() {
         call.resolve(JSObject().put("token", DeepLink.consume()))
     }
 
-    // 문서 스캐너(Google Play 서비스, 기기 안): 종이 테두리를 찾아 자르고 펴서 돌려준다. 카메라 권한 필요 없음
-    private var scanLauncher: ActivityResultLauncher<IntentSenderRequest>? = null
-    private var scanCall: PluginCall? = null
-
     // 마지막으로 읽은 사진의 줄 결과: 약 이름을 못 찾으면 화면이 askNano로 한 번 더 읽게 한다
     private var lastLines: JSONArray? = null
 
     override fun load() {
-        // 스캐너 결과 받기는 화면이 뜨기 전(onCreate 중)에만 등록할 수 있다
-        // (늦게 불리면 등록이 실패한다 → 스캐너 없이 예전 카메라로. 앱이 멈추지 않게)
-        scanLauncher = runCatching {
-            activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { scanDone(it) }
-        }.getOrNull()
         // 지난번에 남은 사진이 있으면 지운다(사진은 읽고 판단이 끝날 때까지만 앱 안 캐시에 둔다)
         EnvelopeReader.photoFile(context).delete()
-        // 스캐너 모듈을 미리 받아 둔다(와이파이·쉬는 때 Play 서비스가 백그라운드로). 처음 찍을 때 기다리지 않게
-        runCatching { ModuleInstall.getClient(context).deferredInstall(scanner()) }
     }
-
-    private fun scanner(): GmsDocumentScanner = GmsDocumentScanning.getClient(
-        GmsDocumentScannerOptions.Builder()
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-            .setGalleryImportAllowed(false)
-            .setPageLimit(1)
-            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-            .build()
-    )
 
     /**
      * L4: 약봉투 사진 → 글 줄(폰 안에서만). source: camera(기본) · gallery. 취소하면 cancelled.
-     * camera는 문서 스캐너로 찍는다(scanner:false면 예전 카메라). 스캐너를 못 열면 예전 카메라로.
+     * 문서 스캐너는 실기기 측정(OCR 검증 v0.13)에서 나아지지 않아 쓰지 않는다(시험 모드에만 남김).
      * 사진은 화면이 dropPhoto·askNano를 부를 때까지 앱 안 캐시에 둔다(다음 readPhoto·앱 켤 때도 지움)
      */
     @PluginMethod
     fun readPhoto(call: PluginCall) {
         EnvelopeReader.photoFile(context).delete()
         lastLines = null
-        val launcher = scanLauncher
-        if (call.getString("source") != "gallery" && call.getBoolean("scanner", true) == true && launcher != null) {
-            scanner().getStartScanIntent(activity)
-                .addOnSuccessListener { sender ->
-                    scanCall = call
-                    launcher.launch(IntentSenderRequest.Builder(sender).build())
-                }
-                .addOnFailureListener { camera(call) }
-            return
-        }
         camera(call)
     }
 
-    private fun scanDone(result: ActivityResult) {
-        val call = scanCall ?: return
-        scanCall = null
-        val uri = result.data?.let { GmsDocumentScanningResult.fromActivityResultIntent(it) }
-            ?.pages?.firstOrNull()?.imageUri
-        if (result.resultCode != Activity.RESULT_OK || uri == null) {
-            call.resolve(JSObject().put("cancelled", true).put("lines", JSArray()))
-            return
-        }
-        readKept(call, uri, scanned = true)
-    }
-
     /** 고른·찍은 사진을 앱 안 캐시로 옮겨 읽는다(Nano로 한 번 더 읽을 때까지 남겨 둠) */
-    private fun readKept(call: PluginCall, uri: Uri, scanned: Boolean) = background(call) {
+    private fun readKept(call: PluginCall, uri: Uri) = background(call) {
         val file = EnvelopeReader.photoFile(context)
         if (uri.path != file.path) {
             context.contentResolver.openInputStream(uri)!!.use { i -> file.outputStream().use { i.copyTo(it) } }
         }
         val lines = EnvelopeReader.read(context, Uri.fromFile(file), keepPhoto = true)
         lastLines = lines
-        JSObject().put("cancelled", false).put("scanned", scanned).put("lines", JSArray(lines.toString()))
+        JSObject().put("cancelled", false).put("lines", JSArray(lines.toString()))
     }
 
     /**
@@ -536,7 +486,7 @@ class DanaCorePlugin : Plugin() {
         }
         // 예전 카메라는 앱 캐시 사진 파일에 바로 쓴다(그대로 읽음), 갤러리는 고른 사진을 캐시로 옮겨 읽는다
         val uri = result.data?.data ?: Uri.fromFile(EnvelopeReader.photoFile(context))
-        readKept(call, uri, scanned = false)
+        readKept(call, uri)
     }
 
     /** 알림·정확한 알람 권한 상태 */

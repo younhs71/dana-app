@@ -109,12 +109,11 @@ export interface DanaCorePlugin {
   /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
   pendingLink(): Promise<{ token: string | null }>
   /**
-   * L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음). camera는 문서 스캐너(scanner:false면 예전 카메라).
+   * L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음).
    * 사진은 askNano·dropPhoto를 부를 때까지만 앱 안 캐시에 둔다
    */
-  readPhoto(options: { source?: 'camera' | 'gallery'; scanner?: boolean }): Promise<{
+  readPhoto(options: { source?: 'camera' | 'gallery' }): Promise<{
     cancelled: boolean
-    scanned?: boolean
     lines: { text: string; x: number; y: number; h: number }[]
   }>
   /** 약 이름을 못 찾은 사진만: 기기 안 Gemini Nano로 한 번 더 읽기(Nano 없는 폰은 unavailable). 끝나면 사진 지움 */

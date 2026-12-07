@@ -28,21 +28,14 @@ object NanoReader {
         "[{\"name\":\"\",\"amount\":1,\"unit\":\"정\",\"times\":3,\"days\":5}]}\n" +
         "글자 인식 결과:\n"
 
-    /** Nano를 쓸 수 있으면 모델, 아니면 null(받을 수 있는 상태면 다음을 위해 받기만 시작) */
+    /**
+     * Nano를 바로 쓸 수 있으면 모델, 아니면 null. 모델 받기는 앱이 걸지 않는다
+     * (용량이 커서 사용자 모르게 데이터를 쓰지 않도록 — 폰의 AICore가 알아서 받아 둔 경우만 쓴다)
+     */
     fun model(): GenerativeModel? {
         val m = runCatching { Generation.getClient() }.getOrNull() ?: return null
         return runCatching {
-            runBlocking {
-                when (m.checkStatus()) {
-                    FeatureStatus.AVAILABLE -> m
-                    FeatureStatus.DOWNLOADABLE -> {
-                        // 지금은 기다리지 않는다(용량이 커서): 다음 사진부터 쓰도록 받기만 건다
-                        Thread { runCatching { runBlocking { m.download().collect { } } } }.start()
-                        null
-                    }
-                    else -> null
-                }
-            }
+            runBlocking { if (m.checkStatus() == FeatureStatus.AVAILABLE) m else null }
         }.getOrNull()
     }
 
