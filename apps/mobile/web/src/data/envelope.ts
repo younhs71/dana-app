@@ -326,8 +326,9 @@ interface Header {
 }
 
 const HEAD: [Col, RegExp][] = [
-  ['amount', /(1\s*회\s*(?:투약|투여)?\s*량|투약량|투여량)/],
-  ['times', /(1\s*일\s*(?:투여)?\s*횟수|횟수)/],
+  // 약봉투 영수증 표는 '투약량 회수 일수'(회수), 글자 인식은 '투악랑'으로도 읽는다
+  ['amount', /(1\s*회\s*(?:투약|투여)?\s*량|투[약악]\s*[량랑]|투여량)/],
+  ['times', /(1\s*일\s*(?:투여)?\s*횟수|횟수|(?<!폐의약품\s*)회\s*수(?!\s*봉투))/],
   ['days', /((?:총\s*)?투약\s*일\s*수|일수)/],
 ]
 
@@ -445,6 +446,51 @@ function readMed(row: Row, header: Header | null): Candidate | null {
 const CODE_BEFORE_NAME = /(?:^|\s)([A-Z]?\d{8,9})\s*(?:\(\s*약\s*\)\s*)?(?=[가-힣A-Za-z])/
 
 const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
+
+/**
+ * 약 표 찾기: 머리말 줄(칸 이름 둘 이상) 바로 아래로 '약 이름 + 숫자' 줄이 2줄 이상 이어지는 곳.
+ * 약 아닌 줄이 2줄 잇달아 나오면 표가 끝난 것으로 본다. 여러 곳이면 약 줄이 가장 많은 곳
+ */
+function findTable(rows: Row[]): { header: Header; rows: number[]; learned: Header | null } | null {
+  let best: { header: Header; rows: number[]; learned: Header | null } | null = null
+  rows.forEach((r, h) => {
+    if (HEAD.filter(([, re]) => re.test(r.text)).length < 2) return
+    const header = findHeader([r])!
+    const got: number[] = []
+    let gap = 0
+    for (let j = h + 1; j < rows.length && gap < 2; j++) {
+      const m = readMed(rows[j], header)
+      if (m && (m.times !== null || m.days !== null)) {
+        got.push(j)
+        gap = 0
+      } else gap++
+    }
+    if (got.length >= 2 && (!best || got.length > best.rows.length))
+      best = { header, rows: got, learned: learnColumns(rows, got) }
+  })
+  return best
+}
+
+const numberXs = (r: Row) =>
+  splitNumbers(r.pieces)
+    .filter((p) => p.x !== undefined && NUM_ONLY.test(p.text))
+    .map((p) => p.x! + (p.w ?? 0) / 2)
+    .sort((a, b) => a - b)
+
+/**
+ * 표 칸 자리를 숫자가 셋 다 있는 표 줄들에서 배운다(머리말이 한 조각으로 읽혀 칸 자리를 모를 때 쓰려고).
+ * 숫자가 빠진 줄('약이름 1 4')에만 쓴다: 4를 일수 칸에 놓도록
+ */
+function learnColumns(rows: Row[], got: number[]): Header | null {
+  const xs: number[][] = [[], [], []]
+  for (const j of got) {
+    const n = numberXs(rows[j])
+    if (n.length === 3) n.forEach((x, i) => xs[i].push(x))
+  }
+  if (xs[0].length < 2) return null
+  const cols: Col[] = ['amount', 'times', 'days']
+  return { cols: cols.map((col, i) => ({ col, x: median(xs[i]) })) }
+}
 
 /**
  * 처방전 표에서 숫자 칸(1회 양·횟수·일수)이 약 이름보다 조금 위·아래로 찍혀 따로 한 줄이 된 것을
@@ -586,6 +632,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     .filter((r) => r.text)
   const header = findHeader(rows)
   attachNumberRows(rows, header)
+  const table = findTable(rows)
   const meds: Candidate[] = []
   let received: string | null = null
   let latest: string | null = null
@@ -593,7 +640,11 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   let times: number | null = null
 
   let lastMedRow = -100
-  for (const [rowNo, r] of rows.entries()) {
+  // 영수증 표(머리말 아래 '약 이름 + 양·횟수·일수' 줄)가 있으면 그 줄을 먼저 읽는다: 같은 약이 복약안내 칸에
+  // 다시 나오면 표의 값이 남고(먼저 넣은 값이 이김), 안내 칸에서는 빈 값만 채운다
+  const order = table ? [...table.rows, ...[...rows.keys()].filter((i) => !table.rows.includes(i))] : [...rows.keys()]
+  for (const rowNo of order) {
+    const r = rows[rowNo]
     const t = r.text
     // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
     const dt = t.replace(/(\d) (?=\d)/g, '$1')
@@ -611,7 +662,14 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     }
     if (near) received = received ?? near.d
 
-    const med = readMed(r, header)
+    const inTable = !!table?.rows.includes(rowNo)
+    const hdr =
+      inTable && table!.learned && numberXs(r).length < 3 && table!.header.cols.length < 3
+        ? table!.learned
+        : inTable
+          ? table!.header
+          : header
+    const med = readMed(r, hdr)
     if (!med) {
       // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
       // 하나도 못 읽었으면 그 약 값으로(사이에 설명 줄이 끼어도 약 줄 뒤 4줄까지)
@@ -634,12 +692,19 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     // 같은 약이 안내 칸·영수증 표에 두 번 나오면 하나로(빈 값은 채움). 양·횟수·일수가 둘 다 적혀 있고
     // 다르면 다른 줄(처방전에 같은 약이 용량만 달리 여러 줄 있음)
     // 한 글자 차이는 바로 앞 약과는 맞추지 않는다(사이에 다른 약이 있어야 '다시 나온 같은 약')
-    const same = meds.find((m) => sameDrug(m.name, med.name, m !== meds[meds.length - 1]) && compatible(m, med))
+    // 표 밖(복약안내 칸)에 다시 나온 표의 약은 함량을 다르게 읽었어도 같은 약으로 본다('…정3mg' 오인식)
+    const tableSame =
+      table && !inTable && med.times === null && med.days === null
+        ? meds.find((m) => core(m.name) === core(med.name) || sameDrug(m.name, med.name))
+        : undefined
+    const same =
+      tableSame ?? meds.find((m) => sameDrug(m.name, med.name, m !== meds[meds.length - 1]) && compatible(m, med))
     if (same) {
       same.times = same.times ?? med.times
       same.days = same.days ?? med.days
       if (!same.code && med.code) same.code = med.code
-      if (same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
+      // 표의 이름이 기준(안내 칸에서 함량을 잘못 읽은 이름으로 바꾸지 않음)
+      if (!tableSame && same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
       continue
     }
     meds.push(med)
