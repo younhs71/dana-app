@@ -18,8 +18,8 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import java.io.File
-import kotlin.math.abs
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -213,7 +213,14 @@ object EnvelopeReader {
             part
         }
         try {
-            addLines(out, process(recognizer, InputImage.fromBitmap(img, 0)), pass, r.left.toFloat(), r.top.toFloat(), scale)
+            addLines(
+                out,
+                process(recognizer, InputImage.fromBitmap(img, 0)),
+                pass,
+                r.left.toFloat(),
+                r.top.toFloat(),
+                scale
+            )
         } finally {
             if (img !== part) img.recycle()
             part.recycle()
