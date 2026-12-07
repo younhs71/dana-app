@@ -6,10 +6,11 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, hhmm, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { why } from '../data/people'
-import { checkNames, type Checked } from '../data/drugDict'
+import { type Checked } from '../data/drugDict'
 import { loadDict, refreshDict } from '../data/drugDictStore'
-import { parseEnvelope, slotsFor, type Envelope } from '../data/envelope'
+import { slotsFor, type Envelope } from '../data/envelope'
 import { readNotice } from '../data/readNotice'
+import { readEnvelope } from '../data/photoRead'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Choice, ICONS, Next, Question, Screen, Sheet, TestScope } from '../ui/kit'
@@ -108,6 +109,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
     setShapeOpen(false)
     go('MD3')
   }
+  // 약 이름을 못 찾아 Nano로 한 번 더 읽는 중(MA2a 문구)
+  const [readingAgain, setReadingAgain] = useState(false)
   const [received, setReceived] = useState(todayIso())
   const [hospital, setHospital] = useState('')
   const [nameOwn, setNameOwn] = useState('') // D-045 MA4 묶음 이름(비우면 받은 날 + 병원)
@@ -422,10 +425,17 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
       const out = await DanaCore.readPhoto({ source })
       if (turn !== readTurn.current) return
       if (out.cancelled) return setStep('MA1')
-      const e = parseEnvelope(out.lines, todayIso())
       const dict = await loadDict()
       if (turn !== readTurn.current) return
-      setPhoto({ ...e, meds: checkNames(e, dict) })
+      // 약 이름을 못 찾았을 때만 기기 안 Nano로 한 번 더(지원 폰만, 10초 안팎)
+      const r = await readEnvelope(out.lines, todayIso(), dict, {
+        askNano: () => DanaCore.askNano(),
+        dropPhoto: () => DanaCore.dropPhoto(),
+        onNano: () => turn === readTurn.current && setReadingAgain(true),
+      })
+      setReadingAgain(false)
+      if (turn !== readTurn.current) return
+      setPhoto({ ...r.envelope, meds: r.meds })
       setStep('MA2')
     } catch (e) {
       // 처음 한 번: 글자 읽기 모델을 폰이 받는 중(Google Play 서비스)
@@ -535,7 +545,14 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               setStep('MA1')
             }}
           >
-            <Question q="약 이름을 읽는 중이에요" why="폰 안에서만 읽어요. 사진은 읽고 나면 지워요." />
+            {readingAgain ? (
+              <Question
+                q="한 번 더 꼼꼼히 읽는 중이에요"
+                why="약 이름이 잘 안 보여서 다시 읽고 있어요(10초쯤). 폰 안에서만 읽어요."
+              />
+            ) : (
+              <Question q="약 이름을 읽는 중이에요" why="폰 안에서만 읽어요. 사진은 읽고 나면 지워요." />
+            )}
           </Screen>
         )
       case 'MA2': {

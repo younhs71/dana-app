@@ -60,7 +60,7 @@ function jamo(s: string): string[] {
   return [...s.normalize('NFD')]
 }
 
-function editRatio(a: string, b: string): number {
+export function editRatio(a: string, b: string): number {
   const x = jamo(a)
   const y = jamo(b)
   const n = Math.max(x.length, y.length)

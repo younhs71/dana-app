@@ -14,8 +14,9 @@ import { hhmm, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
-import { parseEnvelope, slotsFor } from '../data/envelope'
+import { slotsFor } from '../data/envelope'
 import { readNotice } from '../data/readNotice'
+import { readEnvelope } from '../data/photoRead'
 import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
@@ -161,6 +162,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
   const [fromPhoto, setFromPhoto] = useState(false)
+  // 약 이름을 못 찾아 Nano로 한 번 더 읽는 중(OM2 문구)
+  const [readingAgain, setReadingAgain] = useState(false)
   // 사진에서 일부만 읽혔을 때 OM3에 보여 줄 안내
   const [photoNotice, setPhotoNotice] = useState<string[]>([])
   // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
@@ -278,7 +281,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
       // BACK-11 읽는 중에 뒤로 갔으면 늦게 온 결과는 버린다
       if (turn !== readTurn.current) return
       if (out.cancelled) return back()
-      const e = parseEnvelope(out.lines, todayIso())
+      // 약 이름을 못 찾았을 때만 기기 안 Nano로 한 번 더(지원 폰만). 처음 시작은 사전 없이
+      const r = await readEnvelope(out.lines, todayIso(), null, {
+        askNano: () => DanaCore.askNano(),
+        dropPhoto: () => DanaCore.dropPhoto(),
+        onNano: () => turn === readTurn.current && setReadingAgain(true),
+      })
+      setReadingAgain(false)
+      if (turn !== readTurn.current) return
+      const e = r.envelope
       if (e.meds.length === 0) return setStepRaw('OM2x')
       setMeds(e.meds.map((m) => ({ id: newId(), ...m })))
       setFromPhoto(true)
@@ -893,8 +904,14 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             }}
           >
             <Question
-              q={reading ? '약 이름을 읽는 중이에요' : '사진을 기다려요'}
-              why="이 폰 안에서만 읽어요. 사진은 서버로 가지 않아요."
+              q={
+                readingAgain ? '한 번 더 꼼꼼히 읽는 중이에요' : reading ? '약 이름을 읽는 중이에요' : '사진을 기다려요'
+              }
+              why={
+                readingAgain
+                  ? '약 이름이 잘 안 보여서 다시 읽고 있어요(10초쯤). 이 폰 안에서만 읽어요.'
+                  : '이 폰 안에서만 읽어요. 사진은 서버로 가지 않아요.'
+              }
             />
           </Screen>
         )

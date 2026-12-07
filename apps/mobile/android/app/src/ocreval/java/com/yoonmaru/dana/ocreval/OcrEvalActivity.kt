@@ -1,23 +1,27 @@
 package com.yoonmaru.dana.ocreval
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
-import com.google.mlkit.genai.prompt.ImagePart
-import com.google.mlkit.genai.prompt.TextPart
-import com.google.mlkit.genai.prompt.generateContentRequest
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.yoonmaru.dana.ocr.EnvelopeReader
+import com.yoonmaru.dana.ocr.NanoReader
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,11 +44,51 @@ class OcrEvalActivity : AppCompatActivity() {
     private var nano: GenerativeModel? = null
     private var nanoState = "확인 전"
 
+    // 스캔 모드(--ez scan true): 문서 스캐너로 찍은 사진을 dana-ocr/scan 에 차례로 저장(취소하면 끝)
+    private var scanned = 0
+    private val scanLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { r ->
+        val uri = r.data?.let { GmsDocumentScanningResult.fromActivityResultIntent(it) }
+            ?.pages?.firstOrNull()?.imageUri
+        if (r.resultCode != RESULT_OK || uri == null) {
+            File(File(filesDir, "dana-ocr"), "scan/_done.json")
+                .writeText(JSONObject().put("photos", scanned).toString())
+            say("스캔 끝: ${scanned}장 저장. 노트북 창에서 Enter를 눌러 주세요")
+            return@registerForActivityResult
+        }
+        val dir = File(File(filesDir, "dana-ocr"), "scan").apply { mkdirs() }
+        scanned++
+        val name = "SCAN_%02d_%s.jpg".format(scanned, SimpleDateFormat("HHmmss", Locale.US).format(Date()))
+        contentResolver.openInputStream(uri)!!.use { i -> File(dir, name).outputStream().use { i.copyTo(it) } }
+        say("$scanned. $name 저장")
+        startScan()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         log = TextView(this).apply { setPadding(32, 32, 32, 32) }
         setContentView(ScrollView(this).apply { addView(log) })
+        if (intent.getBooleanExtra("scan", false)) {
+            File(File(filesDir, "dana-ocr"), "scan").deleteRecursively()
+            say("문서 스캐너로 약봉투·처방전을 한 장씩 찍어 주세요. 다 찍으면 스캐너에서 뒤로 가기(취소)")
+            startScan()
+            return
+        }
         Thread { runAll() }.start()
+    }
+
+    private fun startScan() {
+        GmsDocumentScanning.getClient(
+            GmsDocumentScannerOptions.Builder()
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                .setGalleryImportAllowed(false)
+                .setPageLimit(1)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                .build()
+        ).getStartScanIntent(this)
+            .addOnSuccessListener { scanLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+            .addOnFailureListener { say("스캐너를 열지 못했어요: ${it.message}") }
     }
 
     private fun say(s: String) = runOnUiThread { log.append(s + "\n") }
@@ -147,61 +191,16 @@ class OcrEvalActivity : AppCompatActivity() {
         if (nanoState.startsWith("사용")) nano = model
     }
 
-    /** 줄 결과(읽기 1, 위에서 아래로)와 사진을 Nano에 주고 약 표를 받아 result.nano(글 그대로)에 둔다 */
+    /** 줄 결과와 사진을 Nano에 주고 약 표를 받아 result.nano(글 그대로)에 둔다(앱과 같은 NanoReader) */
     private fun askNano(f: File, result: JSONObject) {
         val model = nano ?: return
-        val arr = result.optJSONArray("lines") ?: JSONArray()
-        val lines = (0 until arr.length()).map { arr.getJSONObject(it) }
-            .filter { it.optInt("p", 1) == 1 }
-            .sortedWith(compareBy({ it.optDouble("y", 0.0) }, { it.optDouble("x", 0.0) }))
-            .map { it.optString("text") }
-        var ocr = lines.joinToString("\n")
-        if (ocr.length > OCR_MAX) ocr = ocr.take(OCR_MAX)
-        val bmp = try {
-            smallBitmap(f)
-        } catch (e: Exception) {
-            null
-        }
         val started = System.currentTimeMillis()
-        repeat(NANO_TRIES) { n ->
-            try {
-                val prompt = PROMPT + ocr
-                val req = if (bmp != null) {
-                    generateContentRequest(ImagePart(bmp), TextPart(prompt)) { temperature = 0.1f }
-                } else {
-                    generateContentRequest(TextPart(prompt)) { temperature = 0.1f }
-                }
-                val text = runBlocking { model.generateContent(req) }.candidates.firstOrNull()?.text ?: ""
-                result.put("nano", text).put("nanoMs", System.currentTimeMillis() - started)
-                if (bmp == null) result.put("nanoNoImage", true)
-                return
-            } catch (e: Exception) {
-                // 앱마다 추론 횟수 한도가 있다: 잠깐 쉬고 다시
-                result.put("nanoError", e.javaClass.simpleName + ": " + (e.message ?: ""))
-                if (n < NANO_TRIES - 1) Thread.sleep(5_000L * (n + 1))
-            }
-        }
-    }
-
-    /** 긴 변 NANO_SIDE 픽셀로 줄인 사진(돌림 정보 반영) */
-    private fun smallBitmap(f: File): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { dec, info, _ ->
-        val w = info.size.width
-        val h = info.size.height
-        val k = NANO_SIDE.toFloat() / maxOf(w, h)
-        if (k < 1f) dec.setTargetSize((w * k).toInt(), (h * k).toInt())
-        dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val text = NanoReader.ask(model, f, result.optJSONArray("lines") ?: JSONArray())
+        if (text != null) result.put("nano", text).put("nanoMs", System.currentTimeMillis() - started)
+        else result.put("nanoError", "Nano 답 없음")
     }
 
     private companion object {
-        const val OCR_MAX = 2500
-        const val NANO_TRIES = 3
-        const val NANO_SIDE = 1024
-        const val PROMPT = "이 사진은 한국 약국의 약봉투나 병원 처방전입니다. 아래 글자 인식 결과에는 오타·빠진 숫자가 있을 수 있으니 " +
-            "사진을 함께 보고, 처방된 약마다 이름(함량 포함), 1회 투약량, 단위(정·캡슐·mL·g·포), 1일 투여 횟수, 총 투약 일수를 읽으세요. " +
-            "사진에서 확인할 수 없는 값은 null로 두고 지어내지 마세요. 조제일자(없으면 교부일)는 YYYY-MM-DD. " +
-            "JSON 하나로만 답하세요: {\"received\":\"YYYY-MM-DD 또는 null\",\"meds\":" +
-            "[{\"name\":\"\",\"amount\":1,\"unit\":\"정\",\"times\":3,\"days\":5}]}\n" +
-            "글자 인식 결과:\n"
         const val DONE = "_done.json"
         const val MODEL_WAIT_TRIES = 30
         val EXT = setOf("jpg", "jpeg", "png", "webp", "heic")
