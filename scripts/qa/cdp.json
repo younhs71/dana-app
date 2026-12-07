@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "pidof com.yoonmaru.dana; logcat -d -t 400 > /sdcard/lc.txt; grep -E 'FATAL|AndroidRuntime|Biometric|KeyguardManager|dana' /sdcard/lc.txt | tail -25"}]
+[{"dev": "adb5570", "cmd": "grep -E -B2 -A8 'FATAL EXCEPTION' /sdcard/lc.txt | head -30"}]
