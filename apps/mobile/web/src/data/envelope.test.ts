@@ -336,6 +336,24 @@ describe('약봉투 읽기', () => {
     expect(parseEnvelope(L('달빛 약국 02-000-0000', '약가나정 1 3 5'), TODAY).pharmacy).toBe('달빛약국')
   })
 
+  it("약봉투 영수증 표('약품명 투약량 회수 일수')를 먼저 읽고, 복약안내 칸에 다시 나온 약은 같은 약으로", () => {
+    const e = parseEnvelope(
+      L(
+        '약가나정 [해열진통제] 흰색 정제',
+        '약다라캡슐 (알러지질환약)',
+        '약품명 투약량 회수 일수',
+        '약가나정 1 3 5',
+        '약다라캡슐 1 2 5',
+        '약가나정3mg 흰색 장방형',
+      ),
+      TODAY,
+    )
+    expect(e.meds.map((m) => [m.name, m.amount, m.times, m.days])).toEqual([
+      ['약가나정', 1, 3, 5],
+      ['약다라캡슐', 1, 2, 5],
+    ])
+  })
+
   it('하루 횟수 → 처음 고를 때', () => {
     expect(slotsFor(2)).toEqual(['morning', 'dinner'])
     expect(slotsFor(null)).toEqual([])
