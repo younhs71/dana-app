@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { hhmm } from '../app/time'
 import { nowDate } from '../app/clock'
 import { DanaCore } from '../bridge/core'
 import { DOC_TITLE, loadDoc, type DocKind, type LegalDoc } from '../data/legal'
 import { appFeatures } from '../data/localPrefs'
+import { markUpdateRequired, versionNeedsUpdate } from '../data/update'
 import licenses from '../data/licenses.json'
 import { useBack } from '../ui/back'
 import { Choice, ICONS, Screen } from '../ui/kit'
@@ -41,10 +42,14 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
     }
     try {
       const r = await DanaCore.checkUpdate()
+      // D-107: 426은 연결 문제가 아니라 업데이트 필요 — X14a
+      if (r.updateRequired) return markUpdateRequired()
       if (r.updateNative) setState({ k: 'native' })
       else if (r.pending > r.web) setState({ k: 'web', v: r.pending })
       else setState({ k: 'latest', at: hhmm(nowDate().toISOString()) })
     } catch {
+      // 옛 APK(426을 오류로 돌려줌): 화면 쪽 판 확인으로 한 번 더 — 426이면 X14a
+      if (await versionNeedsUpdate()) return markUpdateRequired()
       setState({ k: 'fail' })
     }
   }
@@ -108,6 +113,38 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
   )
 }
 
+/** D-108: 서버 문서의 # · ## 제목과 - 목록을 글 모양으로(기호는 보이지 않게). 그 밖의 줄은 문단 */
+export function LegalText(props: { body: string }) {
+  const out: ReactElement[] = []
+  let list: string[] = []
+  const flush = () => {
+    if (!list.length) return
+    const items = list
+    out.push(
+      <ul key={`u${out.length}`}>
+        {items.map((t, i) => (
+          <li key={i}>{t}</li>
+        ))}
+      </ul>,
+    )
+    list = []
+  }
+  for (const raw of props.body.split('\n')) {
+    const line = raw.trim()
+    if (line.startsWith('- ')) {
+      list.push(line.slice(2))
+      continue
+    }
+    flush()
+    if (!line) continue
+    if (line.startsWith('## ')) out.push(<h3 key={out.length}>{line.slice(3)}</h3>)
+    else if (line.startsWith('# ')) out.push(<h2 key={out.length}>{line.slice(2)}</h2>)
+    else out.push(<p key={out.length}>{line.replace(/^>\s*/, '')}</p>)
+  }
+  flush()
+  return <>{out}</>
+}
+
 /** X14b 처리방침 · 약관 · 라이선스: 제목 · 판 · 시행일 · 본문. 연결이 없으면 마지막으로 받은 판 */
 export function LegalView(props: { kind: DocKind | 'licenses'; onBack: () => void }) {
   const [doc, setDoc] = useState<LegalDoc | null>(null)
@@ -158,7 +195,7 @@ export function LegalView(props: { kind: DocKind | 'licenses'; onBack: () => voi
             {offline ? ' · 마지막으로 받은 판' : ''}
           </p>
           <div className="card legal-body" data-testid="X14b-body">
-            {doc.body}
+            <LegalText body={doc.body} />
           </div>
         </>
       )}

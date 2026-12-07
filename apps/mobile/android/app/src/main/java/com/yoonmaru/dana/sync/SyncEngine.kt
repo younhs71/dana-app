@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.update.UpdateFlag
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -65,6 +66,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
             }
             val body = JSONObject().put("changes", changes).toString()
             val r = runCatching { http.authed("POST", "/v1/sync/push", body) }.getOrNull()
+            if (r?.status == 426) UpdateFlag.required = true // D-107: 화면이 X14a로
             if (r == null || r.status != 200) {
                 backoff(batch)
                 return false
@@ -96,7 +98,8 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                     val row = res.optJSONObject("row")
                     if (row != null) {
                         d.putServerRow(p.table, row)
-                    } else if (res.optBoolean("missing")) {
+                    } else if (res.optBoolean("missing") && JSONObject(p.payload).has("person_id")) {
+                        // D-112: 새로 만든 줄만 지운다. 일부 칸만 고친 줄(서버에 없던 기록)은 그대로 둔다
                         d.db.delete(p.table, "id = ?", arrayOf(p.rowId))
                     }
                 }
@@ -155,6 +158,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
     private fun fetch(since: Long, person: String?): JSONObject? {
         val q = "/v1/sync/pull?since=$since&limit=$PAGE" + (person?.let { "&person_id=$it" } ?: "")
         val r = runCatching { http.authed("GET", q, null) }.getOrNull() ?: return null
+        if (r.status == 426) UpdateFlag.required = true // D-107
         return if (r.status == 200) JSONObject(r.body) else null
     }
 

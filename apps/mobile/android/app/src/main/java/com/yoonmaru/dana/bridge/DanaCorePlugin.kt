@@ -37,6 +37,7 @@ import com.yoonmaru.dana.ocr.EnvelopeReader
 import com.yoonmaru.dana.sync.Convert
 import com.yoonmaru.dana.sync.LocalStore
 import com.yoonmaru.dana.sync.SyncEngine
+import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
 import java.time.LocalDate
 import java.util.Locale
@@ -78,6 +79,7 @@ class DanaCorePlugin : Plugin() {
                 .put("ring", true)
                 .put("shareText", true)
                 .put("update", true)
+                .put("updateState", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -159,6 +161,9 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun checkUpdate(call: PluginCall) = background(call) {
         val r = http.getPublic("/v1/app/version")
+        UpdateFlag.fromVersion(r.status, r.body)
+        // D-107: 426은 연결 문제가 아니라 업데이트가 필요하다는 뜻 — 화면이 X14a로
+        if (r.status == 426) return@background JSObject().put("updateRequired", true)
         require(r.status == 200) { "연결 안 됨" }
         WebUpdater.check(context, r.body)
         val info = JSONObject(r.body)
@@ -170,6 +175,13 @@ class DanaCorePlugin : Plugin() {
             .put("minNative", min)
             .put("native", BuildConfig.VERSION_CODE)
             .put("updateNative", BuildConfig.VERSION_CODE < min)
+            .put("updateRequired", UpdateFlag.required)
+    }
+
+    /** D-107: 서버가 426 · update_native를 준 적이 있는지(앱 켤 때 판 확인 · 동기화 · 업데이트 확인) */
+    @PluginMethod
+    fun updateState(call: PluginCall) {
+        call.resolve(JSObject().put("required", UpdateFlag.required))
     }
 
     /** 받아 둔 새 화면 묶음으로 다시 열기(업데이트 확인 뒤 '다시 열기') */
@@ -245,30 +257,40 @@ class DanaCorePlugin : Plugin() {
     fun unlock(call: PluginCall) {
         val act = activity ?: return call.resolve(JSObject().put("ok", false).put("reason", "activity"))
         val auth = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        val can = context.getSystemService(BiometricManager::class.java)?.canAuthenticate(auth)
+        // D-113: 권한 · 기기 문제로 예외가 나도 앱을 끄지 않고 '잠금 없음'으로 돌려준다
+        val can = runCatching {
+            context.getSystemService(BiometricManager::class.java)?.canAuthenticate(auth)
+        }.getOrNull()
         if (can != BiometricManager.BIOMETRIC_SUCCESS) {
             call.resolve(JSObject().put("ok", false).put("reason", "none"))
             return
         }
-        val prompt = BiometricPrompt.Builder(act)
-            .setTitle("다나 잠금 풀기")
-            .setSubtitle("지문 또는 폰 화면 잠금(패턴·PIN)")
-            .setAllowedAuthenticators(auth)
-            .build()
+        val prompt = runCatching {
+            BiometricPrompt.Builder(act)
+                .setTitle("다나 잠금 풀기")
+                .setSubtitle("지문 또는 폰 화면 잠금(패턴·PIN)")
+                .setAllowedAuthenticators(auth)
+                .build()
+        }.getOrElse {
+            call.resolve(JSObject().put("ok", false).put("reason", "error"))
+            return
+        }
         act.runOnUiThread {
-            prompt.authenticate(
-                CancellationSignal(),
-                act.mainExecutor,
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                        call.resolve(JSObject().put("ok", true))
-                    }
+            runCatching {
+                prompt.authenticate(
+                    CancellationSignal(),
+                    act.mainExecutor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                            call.resolve(JSObject().put("ok", true))
+                        }
 
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                        call.resolve(JSObject().put("ok", false).put("reason", errorCode.toString()))
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                            call.resolve(JSObject().put("ok", false).put("reason", errorCode.toString()))
+                        }
                     }
-                }
-            )
+                )
+            }.onFailure { call.resolve(JSObject().put("ok", false).put("reason", "error")) }
         }
     }
 

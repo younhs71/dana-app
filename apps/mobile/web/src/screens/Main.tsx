@@ -991,7 +991,7 @@ function Everyone(props: { kind: 'home' | 'meds' }) {
         const worry = hard.length
           ? `${String(hard[hard.length - 1].place_name)} · 많이 아파요`
           : missing.length
-            ? `${slotName(missing[0])} 약 기록이 아직 없어요`
+            ? `${slotName(missing[0])} 기록이 아직 없어요` // D-109: slotName에 '약'이 이미 들어 있음
             : null
         const nd = nextDose(doses)
         const sup = supply(

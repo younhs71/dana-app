@@ -286,6 +286,10 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         raise Reject("invalid", "id 필요")
     current = rows.get(db, table, row_id)
     pid = _person_for(db, table, v, current)
+    # D-112: 서버에 없는 줄을 일부 칸만 고쳐 보낸 것(이 폰에서만 쓰는 사람 · 동의 전 기록) — 사람을 알 수 없다.
+    # 거절하되 '되돌리기(missing)'는 주지 않는다(폰이 그 줄을 지우지 않게)
+    if current is None and pid is None and table != "device_setting":
+        raise Reject("forbidden", "not_on_server")
 
     if table == "device_setting":
         dev = str(current.device_id) if current is not None else v.get("device_id")

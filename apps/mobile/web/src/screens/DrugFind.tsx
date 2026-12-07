@@ -105,7 +105,20 @@ export function PillFinder(props: { onPick: (p: Picked) => void; onClose: () => 
     setHits(await app.people.identifyDrugs({ mark, shape, colors, form, line }).catch(() => null))
     setBusy(false)
   }
-  const toggle = (c: string) => setColors((cs) => (cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c].slice(0, 3)))
+  // D-114: 색은 두 가지까지 — 셋째를 누르면 안내만
+  const [colorNote, setColorNote] = useState(false)
+  const toggle = (c: string) =>
+    setColors((cs) => {
+      if (cs.includes(c)) {
+        setColorNote(false)
+        return cs.filter((x) => x !== c)
+      }
+      if (cs.length >= 2) {
+        setColorNote(true)
+        return cs
+      }
+      return [...cs, c]
+    })
   const chip = (on: boolean) => (on ? 'chip on' : 'chip')
   return (
     <Sheet title="모양으로 찾기" onClose={props.onClose}>
@@ -144,6 +157,11 @@ export function PillFinder(props: { onPick: (p: Picked) => void; onClose: () => 
           </button>
         ))}
       </div>
+      {colorNote && (
+        <p className="notice" role="status" data-testid="MD1b-color-max">
+          두 가지까지 고를 수 있어요
+        </p>
+      )}
       <p className="section">제형 · 분할선</p>
       <div className="chips">
         {[

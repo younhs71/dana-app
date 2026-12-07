@@ -73,10 +73,7 @@ if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1�
 
     app.include_router(test_faults.router)
 
-    @app.middleware("http")
-    async def inject_faults(request: Request, call_next):  # noqa: ANN001, ANN201
-        hit = test_faults.take(request)
-        return hit if hit is not None else await call_next(request)
+    app.middleware("http")(test_faults.apply)
 
 
 @app.middleware("http")

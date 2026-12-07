@@ -1,3 +1,4 @@
+import { useLook } from '../ui/look'
 import { useEffect, useState } from 'react'
 import { MoodPic } from '../ui/yeonami'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
@@ -96,6 +97,12 @@ export function SymptomRecord(props: {
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
   const words = WORDS[who.scale] ?? WORDS.adult5
+  // D-106 · FR-PLT-007 '한 단계씩 천천히': 곳 → 얼마나 → 언제를 한 화면에 하나씩(큰 글자 · 큰 버튼)
+  const step = useLook().view === 'step'
+  const stage: 'place' | 'sev' | 'when' = !p ? 'place' : !word ? 'sev' : 'when'
+  const showPlace = !step || stage === 'place'
+  const showSev = !step || stage === 'sev'
+  const showWhen = !step || stage === 'when'
 
   async function save(important: boolean) {
     const now = nowDate()
@@ -137,72 +144,110 @@ export function SymptomRecord(props: {
   const lastedLabel = LASTED.find((x) => x.value === lasted)?.label
   return (
     <TestScope id="S1">
-      <Sheet title="어디가 아파요?" className="sym-sheet" screenId="S1" onClose={() => tryLeave(props.onBack)}>
+      <Sheet
+        title={
+          step
+            ? stage === 'place'
+              ? '어디가 아파요?'
+              : stage === 'sev'
+                ? '얼마나 아파요?'
+                : '언제부터요?'
+            : '어디가 아파요?'
+        }
+        className={step ? 'sym-sheet step' : 'sym-sheet'}
+        screenId="S1"
+        onClose={() => tryLeave(props.onBack)}
+      >
+        {step && (
+          <p className="sub" data-testid="S1-step">
+            {stage === 'place' ? 1 : stage === 'sev' ? 2 : 3}/3
+            {stage !== 'place' && (
+              <>
+                {' · '}
+                <button
+                  className="sym-link"
+                  data-testid="S1-step-back"
+                  onClick={() => (stage === 'when' ? setWord(null) : setPlace(null))}
+                >
+                  ‹ 앞으로
+                </button>
+              </>
+            )}
+          </p>
+        )}
         {/* 곳 칩 한 줄 4칸. 고른 것 진한 면 */}
         {places.length === 0 && (
           <p className="notice" role="status" data-testid="S1-no-place">
             보이는 아픈 곳이 없어요 · 아래 '아픈 곳 목록 고치기'에서 보이기를 켜 주세요
           </p>
         )}
-        <div className="tiles" role="group" aria-label="어디">
-          {places.map((x) => (
-            <button
-              key={x.id}
-              className={place === x.id ? 'tile on' : 'tile'}
-              aria-pressed={place === x.id}
-              onClick={() => setPlace(x.id)}
-            >
-              {String(x.name)}
-              {Boolean(x.important) && <small> · 중요</small>}
-            </button>
-          ))}
-        </div>
+        {showPlace && (
+          <div className="tiles" role="group" aria-label="어디">
+            {places.map((x) => (
+              <button
+                key={x.id}
+                className={place === x.id ? 'tile on' : 'tile'}
+                aria-pressed={place === x.id}
+                onClick={() => setPlace(x.id)}
+              >
+                {String(x.name)}
+                {Boolean(x.important) && <small> · 중요</small>}
+              </button>
+            ))}
+          </div>
+        )}
         {Boolean(p?.important) && (
           <button className="imp-note" data-testid="S1-important" onClick={() => save(true)}>
             {josa(p?.name, '는')} 중요 증상이에요 → 중요 증상으로 기록하기 ›
           </button>
         )}
         {needSev && !word && <p className="notice">이 앱 판에서는 세기를 먼저 골라 주세요</p>}
-        <div>
-          <p className="sym-label">얼마나</p>
-          <div className={words.length === 5 ? 'scale five' : 'scale'}>
-            {words.map((w) => (
-              <button
-                key={w.value}
-                className={word === w.value ? 'on' : ''}
-                aria-pressed={word === w.value}
-                onClick={() => setWord(w.value)}
-              >
-                <b>{words.length === 5 ? w.n : '●'.repeat(Math.ceil(w.n / 2))}</b>
-                <small>{w.label.replace(/^\d\s*/, '')}</small>
-              </button>
-            ))}
+        {showSev && (
+          <div>
+            <p className="sym-label">얼마나</p>
+            <div className={words.length === 5 ? 'scale five' : 'scale'}>
+              {words.map((w) => (
+                <button
+                  key={w.value}
+                  className={word === w.value ? 'on' : ''}
+                  aria-pressed={word === w.value}
+                  onClick={() => setWord(w.value)}
+                >
+                  <b>{words.length === 5 ? w.n : '●'.repeat(Math.ceil(w.n / 2))}</b>
+                  <small>{w.label.replace(/^\d\s*/, '')}</small>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div>
-          <p className="sym-label">언제부터</p>
-          <Chips options={START} value={ago} onChange={setAgo} />
-          {/* 얼마나 오래는 한 줄 — 누르면 칩이 펼쳐짐(질문 수 줄이기) */}
-          <button className="tl tl-btn" data-testid="S1-lasted" aria-expanded={long} onClick={() => setLong(!long)}>
-            얼마나 오래: {lastedLabel ?? '모름'} · 바꿀 때만 눌러요
-          </button>
-          {long && <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />}
-        </div>
-        <div className="row sym-foot">
-          {/* D-046 S1 사진 자리(0.81처럼 기록하기 옆 아이콘). 사진·영상은 1.5단계 */}
-          <button
-            className="btn sq"
-            disabled
-            data-testid="S1-photo"
-            aria-label="사진 더하기 · 다음 업데이트에서 쓸 수 있어요"
-            title="다음 업데이트에서 쓸 수 있어요"
-          >
-            <Badge d={ICONS.camera} small />
-          </button>
-          <button className="btn pri grow" disabled={!p || !word} onClick={() => save(false)}>
-            기록하기
-          </button>
-        </div>
+        )}
+        {showWhen && (
+          <div>
+            <p className="sym-label">언제부터</p>
+            <Chips options={START} value={ago} onChange={setAgo} />
+            {/* 얼마나 오래는 한 줄 — 누르면 칩이 펼쳐짐(질문 수 줄이기) */}
+            <button className="tl tl-btn" data-testid="S1-lasted" aria-expanded={long} onClick={() => setLong(!long)}>
+              얼마나 오래: {lastedLabel ?? '모름'} · 바꿀 때만 눌러요
+            </button>
+            {long && <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />}
+          </div>
+        )}
+        {showWhen && (
+          <div className="row sym-foot">
+            {/* D-046 S1 사진 자리(0.81처럼 기록하기 옆 아이콘). 사진·영상은 1.5단계 */}
+            <button
+              className="btn sq"
+              disabled
+              data-testid="S1-photo"
+              aria-label="사진 더하기 · 다음 업데이트에서 쓸 수 있어요"
+              title="다음 업데이트에서 쓸 수 있어요"
+            >
+              <Badge d={ICONS.camera} small />
+            </button>
+            <button className="btn pri grow" disabled={!p || !word} onClick={() => save(false)}>
+              기록하기
+            </button>
+          </div>
+        )}
         <button className="sym-link" onClick={() => tryLeave(props.editList)}>
           아픈 곳 목록 고치기
         </button>
@@ -631,6 +676,15 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
       return `${josa(nameOf(app.persons, String(o.entered_by)) || '가족', '가')} 대신${o.late_entry ? ' · 나중에 적음' : ''}`
     return o.late_entry ? '나중에 적음' : '직접 · 실시간'
   }
+  const takenOf = (id: string) => {
+    const t = occ.find((x) => x.id === id)?.taken_at
+    return t ? String(t) : null
+  }
+  // I-053: 그날 필요할 때 약(누가 적었는지)
+  const prnMeds = useRows('medication', { person_id: who.person }).filter((m) => m.is_prn)
+  const prn = useRows('prn_dose', { person_id: who.person }, 'taken_at desc', 200).filter(
+    (x) => !x.deleted_at && todayIso(new Date(String(x.taken_at))) === date,
+  )
   const [editRec, setEditRec] = useState<Row | null>(null)
   const [fixDose, setFixDose] = useState<Dose | null>(null)
   const [pickTime, setPickTime] = useState<Dose | null>(null)
@@ -705,7 +759,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
                 </p>
                 {props.visit && (
                   <button className="btn text" onClick={props.visit}>
-                    진료 한 장에 넣기
+                    진료 한 장 보기
                   </button>
                 )}
                 <button className="btn text" onClick={() => setEditRec(r)}>
@@ -734,7 +788,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
                 </span>
                 <span className={d.status === 'taken' ? 'pill on' : 'pill'}>
                   {d.status === 'taken'
-                    ? '먹었어요'
+                    ? `먹었어요${takenOf(d.id) ? ` · ${hhmm(takenOf(d.id)!)}` : ''}` // I-054
                     : d.status === 'not_taken'
                       ? '안 먹어요'
                       : notCome(d, nowDate().getTime())
@@ -747,6 +801,25 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
             ))}
           </div>
           {doses.length > 0 && <p className="sub">약 줄을 누르면 기록을 고치거나 더해요</p>}
+          {prn.length > 0 && (
+            <>
+              <p className="section">필요할 때 약</p>
+              <div className="group">
+                {[...prn].reverse().map((x) => (
+                  <div key={x.id} className="row dose-row" data-testid="R1-prn">
+                    <span className="when big">{hhmm(String(x.taken_at))}</span>
+                    <span className="grow">
+                      {String(prnMeds.find((m) => m.id === x.medication_id)?.name ?? '필요할 때 약')}
+                      {Boolean(x.entered_by) && x.entered_by !== who.person && (
+                        <small className="sub"> · {josa(writerName(String(x.entered_by)) || '가족', '가')} 대신</small>
+                      )}
+                    </span>
+                    <span className="pill on">먹었어요</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
           {health.length > 0 && (
             <>
               <p className="section">몸 · 물 · 잠</p>
@@ -800,6 +873,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
       {pickTime && (
         <TakenTimeSheet
           dose={pickTime}
+          current={takenOf(pickTime.id)}
           onClose={() => setPickTime(null)}
           onPick={async (iso) => {
             await takenAt(app.store, pickTime, iso, who.person)

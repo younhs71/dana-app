@@ -10,7 +10,7 @@ import symRecord from '../assets/intro/O01_sym_record@2x.png'
 import viewAll from '../assets/intro/OP9_preview_all.svg'
 import viewStep from '../assets/intro/OP9_preview_step.svg'
 import { useApp } from '../app/context'
-import { sayTime } from '../app/time'
+import { hhmm, sayTime } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
@@ -1055,7 +1055,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
                     }
                   >
                     <span className="grow">
-                      {SLOT_LABEL[s]} · {slotTimes[s] ?? DEFAULT_LIFE_TIME[s]}
+                      {SLOT_LABEL[s]} · {hhmm(slotTimes[s] ?? DEFAULT_LIFE_TIME[s])}
                       <small>{meds.map((m) => m.name).join(', ')}</small>
                     </span>
                     <span className={on ? 'check on' : 'check'} aria-hidden>

@@ -238,6 +238,13 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
         <div>
           <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
           <span className="sub"> · {title}</span>
+          {/* I-054: 먹은 시각(고친 시각 포함) */}
+          {dose.status === 'taken' && Boolean(occ?.taken_at) && (
+            <span className="sub" data-testid="C2-taken-at">
+              {' '}
+              · {hhmm(String(occ.taken_at))}
+            </span>
+          )}
           {dose.status === 'taken' && partial && (
             <span className="sub" data-testid="C2-partial">
               {' '}
@@ -272,6 +279,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
         {sheet === 'time' && (
           <TakenTimeSheet
             dose={dose}
+            current={occ?.taken_at}
             onPick={async (iso) => {
               await takenAt(app.store, dose, iso, app.person ?? undefined)
               setSheet(null)
@@ -452,11 +460,15 @@ export function TakenTimeSheet(props: {
   onPick: (iso: string) => void
   onClose: () => void
   now?: () => Date
+  /** I-054: 이미 적힌 먹은 시각 — 시트를 그 시각으로 연다 */
+  current?: unknown
 }) {
   const now = (props.now ?? (() => nowDate()))()
   const planned = localToDate(props.dose.plannedAt)
+  const cur = props.current ? new Date(String(props.current)) : null
+  const start = cur && !Number.isNaN(cur.getTime()) ? cur : now
   const [direct, setDirect] = useState(
-    `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
   )
   const ago = (m: number) => new Date(now.getTime() - m * 60_000)
   const pick = (d: Date) => props.onPick((d > now ? now : d).toISOString())
@@ -468,6 +480,11 @@ export function TakenTimeSheet(props: {
   }
   return (
     <Sheet title="언제 먹었어요?" onClose={props.onClose}>
+      {cur && (
+        <p className="sub" data-testid="C10-current">
+          지금 적힌 시각 · {hhmm(cur.toISOString())}
+        </p>
+      )}
       <div className="time-grid">
         <button className="btn answer" onClick={() => pick(now)}>
           지금

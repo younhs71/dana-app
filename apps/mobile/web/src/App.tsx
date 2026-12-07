@@ -20,7 +20,9 @@ import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
 import { setDocsApi, type DocKind } from './data/legal'
-import { useUpdateRequired } from './data/update'
+import { withWriteFaults } from './data/testFaults'
+import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
+import { appFeatures } from './data/localPrefs'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
@@ -114,6 +116,21 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     void getSupport()
       .enabled()
       .catch(() => false)
+    // D-107: 앱 켤 때 폰의 판 확인 · 동기화가 426을 받았으면 X14a(돌아올 때 · 1분마다 다시 봄)
+    const look = () =>
+      void appFeatures().then((i) => {
+        if (i?.updateState)
+          DanaCore.updateState()
+            .then((r) => r.required && markUpdateRequired())
+            .catch(() => undefined)
+      })
+    look()
+    const t = setInterval(look, 60_000)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', look)
+    }
   }, [])
   const open = (r: Route) => setStack((s) => [...s, r])
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
@@ -407,7 +424,7 @@ function Root() {
   const native = Capacitor.isNativePlatform()
   const [ready, setReady] = useState<{ me: string | null; link: string | null } | null>(null)
   const memMe = useMemo(() => ({ id: null as string | null }), [])
-  const store: Store = useMemo(() => (native ? nativeStore : memoryStore('local')), [native])
+  const store: Store = useMemo(() => withWriteFaults(native ? nativeStore : memoryStore('local')), [native])
   const api = useMemo(() => defaultApi(API_BASE, WEB_VERSION), [])
   const people = useMemo(
     () => (native ? serverPeople(api, store) : memoryPeople(store, memMe)),
@@ -418,6 +435,20 @@ function Root() {
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
   useMemo(() => setDocsApi(native ? api : null), [native, api])
+  // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)
+  useMemo(
+    () =>
+      setVersionCall(
+        native
+          ? async () => {
+              const r = await api<{ update_native?: boolean }>({ method: 'GET', path: '/v1/app/version' })
+              if (r.data?.update_native) markUpdateRequired()
+              return r.status
+            }
+          : null,
+      ),
+    [native, api],
+  )
   useEffect(() => {
     if (native) DanaCore.webReady().catch(() => undefined)
     // 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록(첫 화면), 없으면 첫 실행

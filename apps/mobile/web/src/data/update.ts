@@ -28,3 +28,17 @@ export function useUpdateRequired(): boolean {
     () => need,
   )
 }
+
+type VersionCall = () => Promise<number | null>
+let versionCall: VersionCall | null = null
+/** 화면 쪽 판 확인(GET /v1/app/version)의 응답 상태를 돌려주는 함수 — App이 넣는다 */
+export function setVersionCall(f: VersionCall | null) {
+  versionCall = f
+}
+
+/** D-107: 화면 쪽 판 확인이 426이거나 update_native이면 true(api가 426이면 이미 표시함) */
+export async function versionNeedsUpdate(): Promise<boolean> {
+  if (!versionCall) return need
+  await versionCall().catch(() => null)
+  return need
+}

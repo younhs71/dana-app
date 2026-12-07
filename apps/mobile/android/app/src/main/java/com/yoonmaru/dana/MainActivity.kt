@@ -11,6 +11,7 @@ import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.push.Push
 import com.yoonmaru.dana.sync.SyncEngine
+import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
 import kotlin.concurrent.thread
 
@@ -43,7 +44,10 @@ class MainActivity : BridgeActivity() {
         val app = applicationContext
         thread(name = "dana-web-check", isDaemon = true) {
             runCatching { NativeHttp(app).getPublic("/v1/app/version") }
-                .onSuccess { if (it.status == 200) WebUpdater.check(app, it.body) }
+                .onSuccess {
+                    UpdateFlag.fromVersion(it.status, it.body)
+                    if (it.status == 200) WebUpdater.check(app, it.body)
+                }
         }
     }
 

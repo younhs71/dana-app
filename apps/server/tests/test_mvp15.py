@@ -324,3 +324,11 @@ def test_child_accept_returns_guardian_name(family):  # noqa: ANN001
     child = Phone(family["client"])
     out = child.post("/v1/invites/accept", {"link_token": inv["link_token"]})
     assert out["role"] == "patient_phone" and out.get("guardian_name")
+
+
+def test_d112_partial_edit_of_unknown_row_keeps_phone_row(family):  # noqa: ANN001
+    """D-112: 서버에 없는 기록(이 폰에서만 쓰는 사람)을 일부 칸만 고쳐 보내면 거절하되 missing은 주지 않음"""
+    mom = family["mom"]
+    res = mom.push(up("symptom_record", {"id": nid(), "duration_min": 30, "duration_unknown": False}, 1))
+    assert res[0]["status"] == "forbidden"
+    assert res[0].get("message") == "not_on_server" and "missing" not in res[0]

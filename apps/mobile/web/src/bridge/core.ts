@@ -40,6 +40,8 @@ export interface DanaCorePlugin {
     ring?: boolean
     shareText?: boolean
     update?: boolean
+    /** D-107: updateState()가 있는 APK */
+    updateState?: boolean
     /** 화면 캡처 막기 처음 값(빌드 설정: 가족용 · 파일럿 false, 정식 true) */
     captureBlockDefault?: boolean
     /** 앱 추천 링크(빌드 설정) */
@@ -65,7 +67,11 @@ export interface DanaCorePlugin {
     minNative: number
     native: number
     updateNative: boolean
+    /** D-107: 서버가 426(또는 update_native)을 줌 — 화면은 X14a */
+    updateRequired?: boolean
   }>
+  /** D-107: 앱 켤 때 판 확인 · 동기화에서 426을 받은 적이 있는지 */
+  updateState(): Promise<{ required: boolean }>
   /** 받아 둔 화면 묶음으로 다시 열기 */
   restart(): Promise<void>
   /** 앱 잠금 풀기(appInfo().lock일 때만): 지문, 안 되면 패턴·PIN. reason 'none'이면 폰에 화면 잠금이 없음 */
