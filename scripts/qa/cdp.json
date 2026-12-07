@@ -1,1 +1,1 @@
-[{"dev": "adb5570", "cmd": "grep -E -B2 -A8 'FATAL EXCEPTION' /sdcard/lc.txt | head -30"}]
+[{"dev": "adb5570", "cmd": "am force-stop com.yoonmaru.dana; am start -n com.yoonmaru.dana/.MainActivity; sleep 8"}]
