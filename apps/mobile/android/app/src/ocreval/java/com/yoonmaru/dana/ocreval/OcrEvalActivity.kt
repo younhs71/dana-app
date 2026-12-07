@@ -196,8 +196,11 @@ class OcrEvalActivity : AppCompatActivity() {
         val model = nano ?: return
         val started = System.currentTimeMillis()
         val text = NanoReader.ask(model, f, result.optJSONArray("lines") ?: JSONArray())
-        if (text != null) result.put("nano", text).put("nanoMs", System.currentTimeMillis() - started)
-        else result.put("nanoError", "Nano 답 없음")
+        if (text != null) {
+            result.put("nano", text).put("nanoMs", System.currentTimeMillis() - started)
+        } else {
+            result.put("nanoError", "Nano 답 없음")
+        }
     }
 
     private companion object {
