@@ -30,7 +30,7 @@ describe('약봉투 읽기', () => {
     expect(e.days).toBe(5)
     expect(e.timesPerDay).toBe(3)
     expect(e.hospital).toBe('하늘소아과의원')
-    expect(e.pharmacy).toBe('구름약국 02-000-0000')
+    expect(e.pharmacy).toBe('구름약국')
   })
 
   it('복합제 함량(5/50mg)을 그대로, 같은 제품의 다른 함량은 다른 약으로', () => {
@@ -318,6 +318,22 @@ describe('약봉투 읽기', () => {
       TODAY,
     )
     expect(e.meds.map((m) => m.name)).toEqual(['약가정 50mg'])
+  })
+
+  it("약국·병원은 줄 전체가 아니라 이름만('상 호 …약국', 낱글자로 띄어 읽힌 '하 늘 병 원')", () => {
+    const e = parseEnvelope(
+      L(
+        '본인부담금 6,100 원 병원정보 : 구름소아과의원 우',
+        '상 호 별빛약국 흰색 장방형 필름코팅정',
+        '사용기한 내에 병원 외부 약국에 제출하셔야 합니다.',
+        '약가나정 1 3 5',
+      ),
+      TODAY,
+    )
+    expect(e.pharmacy).toBe('별빛약국')
+    expect(e.hospital).toBe('구름소아과의원')
+    expect(parseEnvelope(L('발행기관 하 늘 병 원', '약가나정 1 3 5'), TODAY).hospital).toBe('하늘병원')
+    expect(parseEnvelope(L('달빛 약국 02-000-0000', '약가나정 1 3 5'), TODAY).pharmacy).toBe('달빛약국')
   })
 
   it('하루 횟수 → 처음 고를 때', () => {

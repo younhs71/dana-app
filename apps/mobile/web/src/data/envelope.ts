@@ -591,8 +591,6 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   let latest: string | null = null
   let days: number | null = null
   let times: number | null = null
-  let hospital: string | null = null
-  let pharmacy: string | null = null
 
   let lastMedRow = -100
   for (const [rowNo, r] of rows.entries()) {
@@ -612,9 +610,6 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       }
     }
     if (near) received = received ?? near.d
-    if (!hospital && /(의원|병원|소아과|클리닉)/.test(t) && !/약국/.test(t))
-      hospital = t.replace(/^(병원|의료기관|발행기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
-    if (!pharmacy && /약국/.test(t)) pharmacy = t.replace(/^(약국|발행기관)\s*(명|이름)?\s*:?\s*/, '').slice(0, 40)
 
     const med = readMed(r, header)
     if (!med) {
@@ -661,9 +656,49 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     received: receivedByPlace(lines, today) ?? received ?? latest,
     days: days ?? most(meds.map((m) => m.days)),
     timesPerDay: times ?? most(meds.map((m) => m.times)),
-    hospital,
-    pharmacy,
+    hospital: placeName(rows, HOSPITAL_END),
+    pharmacy: placeName(rows, PHARMACY_END),
   }
+}
+
+const PHARMACY_END = /약국$/
+const HOSPITAL_END = /(의원|병원|의학과|소아과|치과|클리닉)$/
+// 이름 앞에 붙어 읽히는 칸 이름('상호'·'명칭'), 이름이 아닌 말('처방조제약국'·'병원정보'·'외부 병원')
+const PLACE_LABEL = /^(상호|상|호|성|명|칭|명칭|기관명|조제기관명|의료기관|발행기관|처방전|참고사항|발행|병원명|약국명)/
+const NOT_PLACE = /^(처방|조제|외부|병원|약국|의원|의료|정보|발행|담당|협력|인근|원외|내에)/
+
+/**
+ * 약국·병원 이름만 골라낸다(줄 전체가 아니라). 끝말(약국·의원·병원…)로 끝나는 낱말에, 앞의 한두 글자 조각
+ * ('송 파 웰 약국')을 붙인다. 여러 번 나오면 '상호·명칭' 칸 줄의 것 → 가장 많이 나온 것
+ */
+function placeName(rows: Row[], end: RegExp): string | null {
+  const count = new Map<string, number>()
+  let labeled: string | null = null
+  for (const r of rows) {
+    // 낱글자로 띄어 읽힌 이름('서 울 아 산 병 원')은 먼저 붙인다
+    const toks = r.text
+      .replace(/(?<=(?:^|\s)[가-힣])\s(?=[가-힣](?:\s|$))/g, '')
+      .split(/[\s|:：()[\]{}<>"'.,·*]+/)
+      .map((t) => t.replace(/[^가-힣A-Za-z0-9&]/g, ''))
+      .filter(Boolean)
+    toks.forEach((t, i) => {
+      if (!end.test(t)) return
+      let name = t
+      // 끝말만 따로 읽혔으면('송파웰 약국') 바로 앞 낱말을 붙인다(칸 이름 '상호'·'명칭'에서 멈춤)
+      for (let j = i - 1; j >= 0 && j >= i - 3 && name.replace(end, '').length < 2; j--) {
+        const p = toks[j]
+        if (!/^[가-힣0-9]{1,8}$/.test(p) || /^(상|호|성|명|칭|상호|명칭|싱|내에|외부|및|또는|에서)$/.test(p)) break
+        name = p + name
+      }
+      name = name.replace(PLACE_LABEL, '')
+      const core = name.replace(end, '')
+      if (core.length < 2 || NOT_PLACE.test(name) || name.length > 20) return
+      count.set(name, (count.get(name) ?? 0) + 1)
+      if (!labeled && /(상\s*호|명\s*칭|기관\s*명|약국\s*명|병원\s*명|발행\s*기관)/.test(r.text)) labeled = name
+    })
+  }
+  if (labeled) return labeled
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
 /** 하루 몇 번 → 처음 고를 때(사람이 MA4·MA5에서 바꿈) */
