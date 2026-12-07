@@ -918,6 +918,9 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
       started_at: at().toISOString(),
       duration_min: dur === -1 ? null : dur,
       duration_unknown: dur === -1,
+      // D-121: 서버에 한 번도 올라가지 않은 줄(이 폰에서만 쓰는 '나' 등)은 서버가 판을 올려 주지 않으므로
+      // 폰에서 판을 하나 올려 '고침'이 보이게 한다. 서버는 이 열을 받지 않는다(SERVER_COLUMNS)
+      ...(Number(r.seq ?? 0) === 0 ? { version: Number(r.version ?? 1) + 1 } : {}),
     })
     app.bump()
     props.onClose()

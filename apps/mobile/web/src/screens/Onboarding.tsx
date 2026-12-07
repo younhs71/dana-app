@@ -19,6 +19,7 @@ import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
+import { writeOnboardMeds, type OnboardMemo } from '../data/onboardMeds'
 import { Badge, Check, Chips, Choice, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
@@ -86,7 +87,10 @@ const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OG8', 'OG9', 'OG10'])
 
 export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: string | null }) {
   const app = useApp()
-  const created = useRef<{ me: string | null; target: string | null }>({ me: null, target: null })
+  const created = useRef<{ me: string | null; target: string | null; meds?: OnboardMemo }>({
+    me: null,
+    target: null,
+  })
   const [step, setStepRaw] = useState<Step>(props.link ? 'OG1' : 'O00')
   const [trail, setTrail] = useState<Step[]>([])
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
@@ -250,60 +254,15 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     }
   }
 
-  /** OM1–OM4에서 고른 약: 묶음 하나(받은 날·며칠분은 사진에서 읽었으면 그 값), 고른 때마다 일정 */
+  /** OM1–OM4에서 고른 약: 묶음 하나, 고른 때마다 일정(D-119: 다시 눌러도 같은 id — data/onboardMeds) */
   async function writeMeds(person: string) {
-    const s = app.store
-    const base = { person_id: person }
-    const bid = newId()
-    const endsOn = days ? addDaysIso(received, days - 1) : null
-    await s.write('med_bundle', {
-      ...base,
-      id: bid,
-      kind: meds.length > 1 ? 'bundle' : 'single',
-      name:
-        meds.length > 1 ? `${Number(received.slice(5, 7))}/${Number(received.slice(8))} 처음 넣은 약` : meds[0].name,
-      received_on: received,
-      from_photo: false,
-      status: 'active',
-    })
-    for (const m of meds)
-      await s.write('medication', {
-        ...base,
-        id: m.id,
-        bundle_id: bid,
-        name: m.name,
-        source: 'manual',
-        amount: m.amount,
-        unit: m.unit,
-        is_prn: false,
-        prescribed_on: received,
-        days_supply: days,
-        remaining: null,
-        remind_before_end: Boolean(days),
-      })
-    for (const slot of slots) {
-      const sid = newId()
-      await s.write('dose_schedule', {
-        ...base,
-        id: sid,
-        bundle_id: bid,
-        slot,
-        fixed_time: null,
-        meal: 'after',
-        alert_mode: 'sound',
-        starts_on: todayIso(),
-        ends_on: endsOn,
-      })
-      for (const m of meds)
-        await s.write('schedule_item', { ...base, id: newId(), schedule_id: sid, medication_id: m.id })
-    }
-    // OM4에서 바꾼 시각은 생활 시간 기본값이 된다(B4). 이미 있는 생활 시간은 고친다
-    for (const slot of slots) {
-      const at = slotTimes[slot]
-      if (!at || at === DEFAULT_LIFE_TIME[slot]) continue
-      const row = (await s.select('life_time', { person_id: person, slot }))[0]
-      await s.write('life_time', row ? { id: row.id, at_time: at } : { ...base, id: newId(), slot, at_time: at })
-    }
+    await writeOnboardMeds(
+      app.store,
+      person,
+      { meds, slots, slotTimes, days, received },
+      created.current.meds,
+      (m) => (created.current.meds = m), // 쓰기가 도중에 실패해도 다음 시도가 같은 묶음 id를 쓰게
+    )
   }
 
   async function readPhoto(source: 'camera' | 'gallery') {
@@ -1569,12 +1528,6 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
     }
     go('OP5a')
   }
-}
-
-function addDaysIso(date: string, n: number): string {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
 }
 
 function YearPicker(props: { value: number; steps: number[]; onChange: (y: number) => void; label: string }) {
