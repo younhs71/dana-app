@@ -179,7 +179,7 @@ jobs:
               last=$(az containerapp job execution list -g "$RG" -n "$j" --query "[0].[properties.status, properties.startTime]" -o tsv 2>/dev/null | tr '\t' ' ')
               echo "| $j | $cron | ${last:-아직 없음} |"
             done; } >> "$GITHUB_STEP_SUMMARY"
-      # 구독 예산 알림(연 100달러·월 8달러, infra/budget.bicep). 권한·구독 종류로 막히면 경고만 남기고 배포는 성공으로 둔다
+      # 구독 예산 알림(연 14만 원·월 1만 1천 원 ≈ 100·8달러, 청구 통화 KRW, infra/budget.bicep). 권한·구독 종류로 막히면 경고만 남기고 배포는 성공으로 둔다
       - name: 예산 알림(구독)
         continue-on-error: true
         run: |

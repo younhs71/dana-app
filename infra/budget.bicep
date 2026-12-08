@@ -6,10 +6,11 @@ targetScope = 'subscription'
 
 @description('예산 시작일(달의 1일, 바꾸지 않는다)')
 param startDate string = '2026-12-01'
-@description('연 예산(USD)')
-param yearlyAmount int = 100
-@description('월 예산(USD). 연 100달러 ÷ 12')
-param monthlyAmount int = 8
+// 금액 단위는 구독의 청구 통화(원화, KRW)다. 달러 숫자를 그대로 넣으면 '100원·8원'이 된다(12/8 비용 점검에서 발견).
+@description('연 예산(KRW). 약 100달러')
+param yearlyAmount int = 140000
+@description('월 예산(KRW). 약 8달러(연 예산 ÷ 12)')
+param monthlyAmount int = 11000
 
 var roles = [ 'Owner' ]
 
