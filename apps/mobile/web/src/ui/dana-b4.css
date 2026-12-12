@@ -1,6 +1,7 @@
 /* =====================================================================
- * dana-b4.css — 다나 디자인 시스템 v1.2 (B4 와이어프레임 v0.85 + 구글 스티치 v2 반영)
- * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.0
+ * dana-b4.css — 다나 디자인 시스템 v1.3 (B4 와이어프레임 v4.5 기준 · 구글 스티치 v2 반영)
+ * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
+ * v1.3(12/12): 와이어프레임 그림 기준으로 고르기 카드(동그라미형) · 입력 칸 안 이름표 · 방 줄 아이콘 칸 · 꼬리표 · 완료 배지 · 탭 글자색 · 큰 질문 자동 줄바꿈 추가
  *
  * 쓰는 법(개발 세션)
  *  1. apps/mobile/web/src/ui/dana-b4.css 로 넣고, main.tsx 에서 theme.css 바로 뒤에 불러온다.
@@ -63,7 +64,7 @@
   --accent-soft: var(--fox-soft);
   --primary: var(--ink);
   --on-primary: #ffffff;
-  --selected: var(--ink);            /* 고른 상태 = 먹색 면 + 흰 글씨(역상) */
+  --selected: var(--ink);            /* 고른 상태 = 칩 · 타일 · 스위치는 먹색 면 + 흰 글씨(역상), 고르기 카드(.choice)는 먹색 테두리 + 동그라미 */
   --on-selected: #ffffff;
   --disabled-bg: var(--paper-3);
   --confirm: var(--lemon);           /* 노란 = 확인이 필요한 값(사용자가 보고 눌러야 지워짐) */
@@ -182,7 +183,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 /* 큰 질문 머리(여남이 40 + 질문) */
 .ask { display: flex; gap: var(--s-3); align-items: flex-start; }
 .ask .face { width: var(--face); height: var(--face); flex: none; object-fit: contain; }
-.q { margin: 0; font-size: var(--t-h2); font-weight: var(--w-heavy); line-height: var(--lh-tight); }
+.q { margin: 0; font-size: var(--t-h2); font-weight: var(--w-heavy); line-height: var(--lh-tight); text-wrap: balance; }   /* 줄바꿈은 손으로 넣지 않고 자동(균형) */
 .stepped .q, .q.big { font-size: var(--t-q); }
 .why { font-size: var(--t-sm); color: var(--text-sub); line-height: var(--lh); }
 
@@ -227,14 +228,15 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .chip.s { min-height: 34px; padding: 0 11px; font-size: var(--t-sm); }
 .chip.on, .chip[aria-pressed='true'] { background: var(--selected); border-color: var(--selected); color: var(--on-selected); font-weight: var(--w-heavy); }
 .chip.check { background: var(--confirm); border-color: var(--confirm-line); font-weight: var(--w-bold); }
-.choice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 16px 18px; border-radius: var(--r-btn);
+.choice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 16px; border-radius: var(--r-btn);
   border: 1.5px solid var(--line); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; text-decoration: none; }
-.choice b { display: block; font-size: var(--t-h3); }
-.choice small { display: block; font-size: var(--t-sm); color: var(--text-sub); font-weight: var(--w-reg); }
-.choice.on, .choice.primary { background: var(--selected); border-color: var(--selected); color: var(--on-selected); }
-.choice.on small, .choice.primary small { color: inherit; opacity: 0.8; }
-.choice .icon { width: 52px; height: 52px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; background: var(--bg); flex: none; }
-.choice.primary .icon { background: rgb(255 255 255 / 14%); }
+.choice b { display: block; font-size: var(--t-title); }
+.choice small { display: block; margin-top: 3px; font-size: var(--t-body); color: var(--text-sub); font-weight: var(--w-reg); }
+.choice .icon { width: 46px; height: 46px; border-radius: var(--r-md); display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.choice .dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); }   /* 오른쪽 동그라미 */
+.choice.on { border: 2px solid var(--text); }                                  /* 고른 상태 = 먹색 2px 테두리 + 속 찬 동그라미 + 먹색 아이콘 칸 */
+.choice.on .icon { background: var(--selected); color: var(--on-selected); }
+.choice.on .dot { border-color: var(--text); background: var(--text); box-shadow: inset 0 0 0 4px var(--surface); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .tile { min-height: 56px; border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--surface); font: inherit; font-size: var(--t-body-lg); font-weight: var(--w-heavy); display: flex; align-items: center; justify-content: center; gap: var(--s-2); }
 .tile.on { background: var(--selected); border-color: var(--selected); color: var(--on-selected); }
@@ -260,6 +262,10 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .field.big { min-height: 64px; border-radius: var(--r-btn); font-size: var(--t-h3); }
 .field.year { justify-content: center; }                                      /* 연도 칸: 가운데 정렬 */
 .field.year .num { font-size: var(--t-num); font-weight: var(--w-heavy); letter-spacing: 1px; }
+.field.in-label { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 10px 16px; border-radius: var(--radius); }   /* 이름표가 칸 안 위쪽 */
+.field.in-label .cap { font-size: var(--t-cap); font-weight: var(--w-bold); color: var(--text-sub); }
+.field.in-label .row { display: flex; align-items: center; gap: var(--s-2); }
+.field.in-label .row input { flex: 1; min-width: 0; padding: 4px 0; font-size: var(--t-h2); font-weight: var(--w-bold); }
 .field-hint { font-size: var(--t-xs); color: var(--text-sub); }
 
 /* ---------- 5 · 카드 · 목록 · 상자 ---------- */
@@ -268,8 +274,9 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .card .title { font-size: var(--t-body-lg); font-weight: var(--w-heavy); }
 .card .meta { font-size: var(--t-cap); color: var(--text-sub); }
 .group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 12px; }
-.list-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 13px 4px; border-bottom: 1px solid var(--line-soft); color: var(--text); text-decoration: none; }
+.list-row { display: flex; align-items: center; gap: var(--s-3); min-height: 56px; padding: 11px 4px; border-bottom: 1px solid var(--line-soft); color: var(--text); text-decoration: none; }
 .list-row:last-child { border-bottom: 0; }
+.list-row .ico { width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: var(--r-xs); background: var(--accent-soft); color: var(--accent); }   /* 방 줄 왼쪽 아이콘 칸 */
 .list-row .title { flex: 1; font-size: var(--t-body); font-weight: var(--w-bold); }
 .list-row .title small { display: block; font-size: var(--t-2xs); color: var(--text-sub); font-weight: var(--w-reg); margin-top: 2px; }
 .list-row .chev { color: var(--text-sub); }
@@ -281,6 +288,8 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .confirm-tag { background: var(--confirm); border: 1.5px solid var(--confirm-line); border-radius: var(--r-pill); padding: 2px 10px; font-size: var(--t-cap); font-weight: var(--w-heavy); }
 .guess { background: var(--confirm); border-radius: var(--r-tail); padding: 0 3px; color: var(--text); }                         /* 글 안 '추정' 표시 */
 .danger-box { background: var(--danger-soft); border: 1px solid var(--danger-line); border-left: 4px solid var(--danger); border-radius: var(--r-md); padding: 10px 12px; font-size: var(--t-sm); }
+.tag { display: inline-block; padding: 2px 6px; border-radius: var(--r-tail); background: var(--accent-soft); color: var(--accent); font-size: var(--t-xs); font-weight: var(--w-bold); }   /* 연주황 꼬리표('필수' · '많이 써요') */
+.tag.ok { padding: 2px 6px; border-radius: var(--r-xs); background: var(--ok-soft); color: var(--ok); font-size: var(--t-2xs); font-weight: var(--w-heavy); }   /* 완료 ✓ · 연결됨 배지(올리브, 화면 5% 이하) */
 .ok-mark { color: var(--ok); font-weight: var(--w-heavy); }
 .band { background: var(--info); padding: 8px var(--gutter); display: flex; gap: 10px; font-size: var(--t-cap); }   /* 대화방 위 요약 띠 */
 .band .strong { margin-left: auto; color: var(--accent); font-weight: var(--w-heavy); }
@@ -322,7 +331,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 
 /* ---------- 8 · 아래 탭 ---------- */
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 3; }
-.tabs button { flex: 1; min-height: var(--h-tab); border: 0; background: none; font-size: var(--t-2xs); color: var(--text-faint); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tabs button { flex: 1; min-height: var(--h-tab); border: 0; background: none; font-size: var(--t-2xs); color: var(--text-sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .tabs button.on { color: var(--accent); font-weight: var(--w-heavy); }
 .screen.sub .tabs { display: none; }   /* 하위 화면(‹ 있는 화면)은 아래 탭 숨김(G-C9) */
 /* 아래 탭 5칸: 대화 · 홈 · ＋기록 · 내 약 · 더보기 — 가운데 주황 원형이 탭 바 위로 18px 올라옴(스티치 v2) */
