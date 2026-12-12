@@ -479,7 +479,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
 })
 
 // ── 보호자 홈(B5) — GM1 전체 · GR1 누구 기록 · GM2 여러 명 중 한 사람(어머님을 더해 셋) ──
-await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4', async () => {
+await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4·OGNa·X6m', async () => {
   await click('홈', true)
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
   await chip('전체')
@@ -526,6 +526,14 @@ await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4', async () => {
   await click('뒤로')
   await tid('GM7-people')
   await shot('GM4')
+  // D-B6-06: ＋ 챙길 사람 더하기 → OGN(가입된 폰에서 더하기, ‹는 GM4로)
+  await tid('GM4-add')
+  await shot('OGNa')
+  await click('뒤로')
+  await click('뒤로')
+  // D-B6-05: 화면(어머님 폰) → 그 사람 폰의 글자 크기 · 크게 보기
+  await tid('GM7-display')
+  await shot('X6m')
   await click('뒤로')
   await click('홈', true)
   await chip('전체')

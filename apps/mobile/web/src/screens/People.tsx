@@ -6,7 +6,7 @@ import { personCaption } from './PersonChips'
  * GM4 더보기 › 챙기는 사람(와이어프레임 B4 v4.5): 사람마다 한 줄. 누르면 그 사람 설정으로.
  * 한 줄 = 이름 · 사람 종류 · 약 개수 · 함께 보는 보호자.
  */
-export function PeopleList(props: { onBack: () => void; open: (person: string) => void }) {
+export function PeopleList(props: { onBack: () => void; open: (person: string) => void; add?: () => void }) {
   const app = useApp()
   const links = useRows('care_link', {})
   const meds = useRows('medication', {})
@@ -25,6 +25,7 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
           const sub = [
             personCaption(p, app.me),
             p.phone_kind === 'child' ? '아이 폰 이어짐' : '',
+            p.large_text === true || p.large_text === 1 ? '크게 보기' : '',
             count ? `약 ${count}개` : '',
             guardians.length ? `보호자 ${guardians.join('·')}` : '',
           ].filter(Boolean)
@@ -44,6 +45,12 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
           )
         })}
       </div>
+      {/* D-B6-06: ＋ 챙길 사람 더하기 → OGN(관리 보호자만 — 새 사람의 약 · 병을 적는 사람) */}
+      {props.add && (
+        <button className="btn gm4-add" data-testid="GM4-add" onClick={props.add}>
+          ＋ 챙길 사람 더하기
+        </button>
+      )}
       <div className="card">
         <b className="title">사람을 누르면</b>
         <p className="sub">

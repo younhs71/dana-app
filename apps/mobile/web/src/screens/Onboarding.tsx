@@ -106,13 +106,20 @@ export function Onboarding(props: {
   revoked?: boolean
   /** O00r에서 '시작하기' — 해제 표시를 지운다 */
   onRestart?: () => void
+  /**
+   * D-B6-06 GM4 '＋ 챙길 사람 더하기': 가입된 보호자 폰에서 OGN부터 사람 하나를 더 등록한다.
+   * 나(보호자)는 이미 있으므로 '나를 부르는 말'(ME) 단계는 건너뛰고, 이 폰의 보는 방식(X6)은 바꾸지 않는다.
+   * OGN의 ‹(또는 폰 뒤로)는 onCancel로 GM4에 돌아간다.
+   */
+  add?: { onCancel: () => void }
 }) {
   const app = useApp()
+  const adding = Boolean(props.add)
   const created = useRef<{ me: string | null; target: string | null }>({
-    me: null,
+    me: adding ? app.me : null,
     target: null,
   })
-  const [step, setStepRaw] = useState<Step>(props.link ? 'OG1' : props.revoked ? 'O00r' : 'O00')
+  const [step, setStepRaw] = useState<Step>(adding ? 'OGN' : props.link ? 'OG1' : props.revoked ? 'O00r' : 'O00')
   const [trail, setTrail] = useState<Step[]>([])
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const go = (s: Step) => {
@@ -132,16 +139,21 @@ export function Onboarding(props: {
       if (prev && AFTER_SAVE.has(prev)) back()
       return true
     }
-    if (trail.length === 0) return false
+    if (trail.length === 0) {
+      if (!props.add) return false
+      props.add.onCancel()
+      return true
+    }
     back()
     return true
   }, 0)
 
-  const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>('patient')
+  const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>(adding ? 'guardian' : 'patient')
   const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
-  const [year, setYear] = useState(THIS_YEAR - 30)
+  // 더하기(GM4)로 열면 OG1을 거치지 않으므로 아이(첫 칸)에 맞춘 태어난 해로 시작
+  const [year, setYear] = useState(THIS_YEAR - (adding ? 10 : 30))
   const [sex, setSex] = useState<'female' | 'male' | 'none' | ''>('')
   const [legal, setLegal] = useState(false)
   const [relation, setRelation] = useState<string | null>(null)
@@ -152,7 +164,9 @@ export function Onboarding(props: {
   const [condIdx, setCondIdx] = useState(0)
   const [view, setView] = useState<'all' | 'step'>('all')
   // FR-PLT-007: OP9에서 고른 보는 방식이 X6 '보는 방식'의 처음 값
-  useEffect(() => setLook({ view }), [view])
+  useEffect(() => {
+    if (!adding) setLook({ view })
+  }, [view, adding])
   const [introMeds, setIntroMeds] = useState<IntroMeds | null>(null)
   // D-042 O09·OG9: 허락 상태를 스위치로(폰 설정을 다녀오면 다시 읽음)
   const [perm, setPerm] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
@@ -250,7 +264,7 @@ export function Onboarding(props: {
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
       if (meds?.draft.meds.length)
         await writeMeds(target, meds).catch((e) => Promise.reject(new StepError('약 저장', e)))
-      setLook({ view })
+      if (!adding) setLook({ view })
       app.setPerson(target)
       app.bump()
       return true
@@ -611,7 +625,7 @@ export function Onboarding(props: {
           <Screen
             className="intro"
             title=""
-            onBack={back}
+            onBack={trail.length === 0 && props.add ? props.add.onCancel : back}
             progress={[1, 2]}
             steps={GUARD_STEPS}
             footer={
@@ -963,6 +977,11 @@ export function Onboarding(props: {
                   label={isOther ? '동의하고 다음' : busy ? '저장 중…' : '동의하고 연결하기'}
                   disabled={!all || busy}
                   onClick={async () => {
+                    if (adding) {
+                      // D-B6-06: 나는 이미 있으니 ME를 건너뛰고 바로 저장
+                      if (await finish(true)) go(share ? 'OP11' : kidPhone && under14 ? 'OF1' : 'O10')
+                      return
+                    }
                     if (isOther) return go('ME')
                     if (await finish(true)) go('OP11')
                   }}
@@ -983,9 +1002,10 @@ export function Onboarding(props: {
                   <button
                     className="link small"
                     disabled={!all || busy}
-                    onClick={() => {
+                    onClick={async () => {
                       setShare(false)
-                      go('ME')
+                      if (!adding) return go('ME')
+                      if (await finish(true)) go(kidPhone && under14 ? 'OF1' : 'O10')
                     }}
                   >
                     동의하고 혼자만 볼게요

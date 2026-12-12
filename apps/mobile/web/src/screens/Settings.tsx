@@ -56,6 +56,8 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
   const rp = useRingPrefs()
   const [st, setSt] = useState<Status | null>(null)
   const ds = useRows('device_setting', {})[0]
+  // D-B6-05: 보호자가 GM8에서 정한 내 사람 설정이 있으면 그 값이 앞선다(비면 이 폰 값)
+  const myPs = useRows('person_setting', app.me ? { person_id: app.me } : null)[0]
   useEffect(() => {
     const read = () => app.store.alarmStatus().then(setSt)
     void read()
@@ -71,18 +73,24 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
         .then((i) => setFull(Boolean(i.fullscreen)))
         .catch(() => undefined)
   }, [])
-  const fullOn = Boolean(ds?.fullscreen_alarm)
   // X5 스위치(폰마다). 폰 DB는 0/1
   const flag = (v: unknown, dflt: boolean) => (v === undefined || v === null ? dflt : v !== false && v !== 0)
+  const byPerson = (k: 'fullscreen_alarm' | 'body_ask') => myPs?.[k] !== undefined && myPs?.[k] !== null
+  const fullOn = byPerson('fullscreen_alarm') ? flag(myPs?.fullscreen_alarm, false) : Boolean(ds?.fullscreen_alarm)
   const preOn = flag(ds?.pre_alarm, false)
   const onTime = flag(ds?.on_time, true) || !preOn
   const againOn = flag(ds?.ask_again, true)
-  const bodyOn = flag(ds?.body_ask, true)
+  const bodyOn = byPerson('body_ask') ? flag(myPs?.body_ask, true) : flag(ds?.body_ask, true)
   const nightOn = ds ? ds.night_close_on !== false : true
   const nightAt = String(ds?.night_close_time ?? '22:00').slice(0, 5)
   const setNight = async (row: Record<string, unknown>) => {
     await app.store.write('device_setting', ds ? { id: ds.id, ...row } : { id: newId(), ...row })
     app.bump()
+  }
+  // 전체화면 · 몸 묻기: 사람 설정이 있으면 같이 바꿔 두 값이 어긋나지 않게
+  const setBoth = async (k: 'fullscreen_alarm' | 'body_ask', v: boolean) => {
+    if (myPs && byPerson(k)) await app.store.write('person_setting', { id: myPs.id, [k]: v })
+    await setNight({ [k]: v })
   }
   return (
     <Screen id="X5" title="알림" onBack={props.onBack}>
@@ -161,14 +169,14 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
             on={fullOn}
             title="전체화면 알람"
             sub="폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요"
-            onClick={() => setNight({ fullscreen_alarm: !fullOn })}
+            onClick={() => setBoth('fullscreen_alarm', !fullOn)}
           />
         )}
         <Switch
           on={bodyOn}
           title="몸 상태 묻기"
           sub="새 약을 먹기 시작한 뒤 · 필요할 때 약을 먹고 1시간 뒤 대화방에서"
-          onClick={() => setNight({ body_ask: !bodyOn })}
+          onClick={() => setBoth('body_ask', !bodyOn)}
         />
       </div>
       {fresh && (
@@ -911,8 +919,63 @@ export function PersonAlarm(props: { onBack: () => void; lifeTime: () => void; r
     <Screen id="GM8" title="알림" onBack={props.onBack}>
       {top}
       <PersonAlerts person={app.person} />
+      <PersonPhoneAlerts person={app.person} />
       <p className="field-hint">조용한 시간과 소리는 &lsquo;내 폰 알림 방식&rsquo;에서 한 번만 정해요</p>
     </Screen>
+  )
+}
+
+/**
+ * GM8 아래 묶음 '그 사람 폰에 가는 알림'(D-B6-05): 약 시간 전체 화면 · 먹고 나서 몸 묻기.
+ * 사람 설정(person_setting)에 두고, 그 사람 폰은 '사람 값 → 비면 그 폰 X5 값'으로 읽는다.
+ * 관리 보호자만 바꾼다(보기만 가족은 보기만). 아이 폰은 F5(하늘이 폰 설정)에서 정하므로 여기엔 없다.
+ */
+function PersonPhoneAlerts(props: { person: string }) {
+  const app = useApp()
+  const canWrite = useCanWrite(props.person)
+  const ps = useRows('person_setting', { person_id: props.person })[0]
+  const p = app.persons.find((x) => x.id === props.person)
+  if (!p || p.phone_kind === 'child') return null
+  const name = nameOf(app.persons, props.person)
+  const flag = (v: unknown, dflt: boolean) => (v === undefined || v === null ? dflt : v !== false && v !== 0)
+  const fullOn = flag(ps?.fullscreen_alarm, false)
+  const bodyOn = flag(ps?.body_ask, true)
+  const set = async (change: Record<string, unknown>) => {
+    await app.store.write(
+      'person_setting',
+      ps ? { id: ps.id, ...change } : { id: newId(), person_id: props.person, ...change },
+    )
+    app.bump()
+  }
+  const rows: [string, string, boolean, () => void, string][] = [
+    ['약 시간', '전체 화면 · 크게 읽어 주기', fullOn, () => set({ fullscreen_alarm: !fullOn }), 'GM8-full'],
+    ['먹고 나서 몸 묻기', '새 약 시작 1~3일', bodyOn, () => set({ body_ask: !bodyOn }), 'GM8-body'],
+  ]
+  return (
+    <>
+      <p className="section">{name} 폰에 가는 알림</p>
+      <div className="group">
+        {rows.map(([title, sub, on, go, testid]) => (
+          <button
+            key={testid}
+            className="choice with-icon"
+            role="switch"
+            aria-checked={on}
+            data-testid={testid}
+            disabled={!canWrite}
+            onClick={go}
+          >
+            <span className="grow">
+              {title}
+              <small>{sub}</small>
+            </span>
+            <span className={on ? 'switch on' : 'switch'} aria-hidden />
+          </button>
+        ))}
+      </div>
+      {!canWrite && <p className="field-hint">보기만 하는 가족은 바꿀 수 없어요</p>}
+      {canWrite && p.phone_kind === 'none' && <p className="field-hint">{name} 폰을 이으면 그 폰에 적용돼요</p>}
+    </>
   )
 }
 

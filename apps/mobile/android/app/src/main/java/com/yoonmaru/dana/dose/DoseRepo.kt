@@ -20,11 +20,27 @@ class DoseRepo(private val d: DanaDb) {
     }
 
     /** 아이 폰 잠금 화면 알람(K2L) — 보호자가 F5에서 켠다 */
-    /** N2 어른 전체화면 알람: 이 폰 설정(X5)에서 켰을 때만. 기본 꺼짐 */
-    fun fullscreenAlarm(): Boolean = d.db.query(
-        "SELECT fullscreen_alarm FROM device_setting WHERE deleted_at IS NULL LIMIT 1",
-        emptyArray<Any>()
-    ).use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) != 0L }
+    /**
+     * N2 어른 전체화면 알람. 기본 꺼짐.
+     * 보호자가 GM8 '그 사람 폰에 가는 알림'에서 정한 사람 설정(person_setting, D-B6-05)이 있으면 그 값,
+     * 비어 있으면 이 폰 설정(X5 device_setting).
+     */
+    fun fullscreenAlarm(): Boolean {
+        val person = me
+        if (person != null) {
+            val byPerson = runCatching {
+                d.db.query(
+                    "SELECT fullscreen_alarm FROM person_setting WHERE person_id = ? AND deleted_at IS NULL LIMIT 1",
+                    arrayOf(person)
+                ).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) != 0L else null }
+            }.getOrNull()
+            if (byPerson != null) return byPerson
+        }
+        return d.db.query(
+            "SELECT fullscreen_alarm FROM device_setting WHERE deleted_at IS NULL LIMIT 1",
+            emptyArray<Any>()
+        ).use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) != 0L }
+    }
 
     /** X5 알림 스위치(폰 설정). 줄이 없으면 기본값: 10분 전 끔 · 정각 켬 · 다시 묻기 켬 */
     data class AlarmPrefs(val pre: Boolean, val onTime: Boolean, val again: Boolean)

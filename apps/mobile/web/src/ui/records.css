@@ -391,3 +391,10 @@
   font-size: var(--t-2xs);
   font-weight: var(--w-reg);
 }
+
+/* GM4 ＋ 챙길 사람 더하기(와이어프레임 B4 v4.5: 52 · 점선 · 강조 글자 · 16 · 모서리 16) */
+.btn.gm4-add {
+  width: 100%;
+  border-style: dashed;
+  color: var(--accent);
+}
