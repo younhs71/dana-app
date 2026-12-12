@@ -15,7 +15,8 @@
     "@capacitor/android": "8.6.2",
     "@capacitor/core": "8.6.2",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",

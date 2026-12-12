@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAMS = ROOT / "docs/다나_프로그램목록_v4.0.csv"
+PROGRAMS = ROOT / "docs/다나_프로그램목록_v4.1.csv"
 OUT = ROOT / "docs/trace/다나_화면추적표_v4.0.csv"
 BASELINE = ROOT / "apps/mobile/web/tests/visual/baseline"
 COLS = [

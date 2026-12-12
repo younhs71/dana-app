@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Row } from '../bridge/core'
 import type { Invites } from '../data/invites'
+import { offlineTransfers, type Transfers } from '../data/transfers'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
 
@@ -9,6 +10,8 @@ export interface App {
   store: Store
   people: People
   invites: Invites
+  /** B2 새 폰으로 옮기기(X7t · O03a) */
+  transfers: Transfers
   me: string | null
   setMe: (id: string) => void
   person: string | null // 지금 보는 사람(보호자는 바꿀 수 있음)
@@ -29,6 +32,7 @@ export function AppProvider(props: {
   store: Store
   people: People
   invites: Invites
+  transfers?: Transfers
   me: string | null
   /** 처음 고른 사람(시험용, 없으면 나) */
   person?: string | null
@@ -74,6 +78,7 @@ export function AppProvider(props: {
     store: props.store,
     people: props.people,
     invites: props.invites,
+    transfers: props.transfers ?? offlineTransfers,
     me,
     setMe: (id) => {
       setMe(id)

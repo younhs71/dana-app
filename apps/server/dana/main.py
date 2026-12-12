@@ -16,7 +16,21 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import appver, errors
 from .config import settings
 from .db import session_factory
-from .routers import admin, app_version, devices, drugs, health, jobs, legal, links, metrics, people, support, sync
+from .routers import (
+    admin,
+    app_version,
+    devices,
+    drugs,
+    health,
+    jobs,
+    legal,
+    links,
+    metrics,
+    people,
+    support,
+    sync,
+    transfers,
+)
 
 log = logging.getLogger("dana.api")
 
@@ -59,6 +73,7 @@ app.include_router(health.router)
 app.include_router(devices.router)
 app.include_router(app_version.router)
 app.include_router(people.router)
+app.include_router(transfers.router)
 app.include_router(sync.router)
 app.include_router(jobs.router)
 app.include_router(links.router)

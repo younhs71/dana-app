@@ -2,7 +2,7 @@
  * CI-01 디자인 검사 ①~③ (개발계획서 v4.0 B0, 개발지시문 v4.0 D-5, 디자인퍼블리싱가이드 v1.3 6-2). 실패하면 병합 금지.
  * ④ 화면 캡처 비교는 tests/visual(Playwright)에서 한다. 시나리오 UT-ALL-DSN01.
  *
- * ① 디자인 값: src/**\/*.tsx 에 색 직접 값(#hex · rgb()) 0개. style={{ }} 는 기준 84개에서 늘면 실패(줄이기만).
+ * ① 디자인 값: src/**\/*.tsx 에 색 직접 값(#hex · rgb()) 0개. style={{ }} 는 기준 67개(B2에서 84→67)에서 늘면 실패(줄이기만).
  *    줄 끝에 `// design-ok: 이유` 가 있으면 그 줄은 예외(움직이는 값: 진행 % · 위치 계산).
  * ② CSS 단계: ui/*.css 의 :root 밖 font-size · border-radius · height · min-height 의 px 값이 단계 목록 안.
  *    단계 목록 = dana-b4.css 의 토큰 값 + dana-b4.css 가 쓰는 값(값의 기준은 그 파일 하나).
@@ -18,7 +18,7 @@ import postcss, { type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
 
 /** 인라인 스타일 기준(12/12 main). 줄이면 이 숫자도 같이 줄인다 */
-const STYLE_LIMIT = 84
+const STYLE_LIMIT = 67
 /** theme.css 의 단계 밖 px 기준(B0 정리 뒤). 줄이면 이 숫자도 같이 줄인다 */
 const THEME_OFF_SCALE_LIMIT = 27
 

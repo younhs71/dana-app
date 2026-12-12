@@ -180,13 +180,7 @@ def _share_consent_fresh(db: Session, person_id: str, now: datetime) -> bool:
     return bool(row and row.granted and rows._aware(row.created_at) > now - timedelta(minutes=SHARE_CONSENT_MINUTES))
 
 
-def create_invite(db: Session, actor: Actor, person_id: str, role: str, permission: str | None) -> dict:
-    if not actor.can_write(person_id, "invite"):
-        raise errors.fail(errors.FORBIDDEN)
-    now = rows.now()
-    if role == "guardian_phone" and not _share_consent_fresh(db, person_id, now):
-        raise errors.fail(errors.NEED_SHARE_CONSENT)
-    link = secrets.token_urlsafe(32)
+def _free_code(db: Session, now: datetime) -> str:
     inv = TABLES["invite"]
     while True:
         code = f"{secrets.randbelow(10**6):06d}"
@@ -194,7 +188,17 @@ def create_invite(db: Session, actor: Actor, person_id: str, role: str, permissi
             sa.select(inv.c.id).where(inv.c.code_hash == _h(code), inv.c.status == "open", inv.c.code_expires_at > now)
         ).first()
         if clash is None:
-            break
+            return code
+
+
+def create_invite(db: Session, actor: Actor, person_id: str, role: str, permission: str | None) -> dict:
+    if not actor.can_write(person_id, "invite"):
+        raise errors.fail(errors.FORBIDDEN)
+    now = rows.now()
+    if role == "guardian_phone" and not _share_consent_fresh(db, person_id, now):
+        raise errors.fail(errors.NEED_SHARE_CONSENT)
+    link = secrets.token_urlsafe(32)
+    code = _free_code(db, now)
     iid = _new_id()
     values = {
         "id": iid,
@@ -216,6 +220,32 @@ def create_invite(db: Session, actor: Actor, person_id: str, role: str, permissi
         "link_expires_at": rows.to_json("timestamptz", values["link_expires_at"]),
         "code_expires_at": rows.to_json("timestamptz", values["code_expires_at"]),
     }
+
+
+def renew_code(db: Session, actor: Actor, invite_id: str) -> dict:
+    """희성님 12/12 23:14: 코드(10분)가 지나면 '새 코드 받기' — 같은 초대에 새 코드, 링크(7일 · 한 번)는 그대로."""
+    inv = TABLES["invite"]
+    row = db.execute(sa.select(inv).where(inv.c.id == invite_id)).first()
+    if row is None or not actor.can_write(str(row.person_id), "invite"):
+        raise errors.fail(errors.INVITE_NOT_FOUND)
+    now = rows.now()
+    if row.status != "open":
+        raise errors.fail(errors.INVITE_NOT_FOUND)
+    if rows._aware(row.link_expires_at) <= now:
+        raise errors.fail(errors.INVITE_EXPIRED)
+    code = _free_code(db, now)
+    exp = now + timedelta(minutes=CODE_MINUTES)
+    rows.update(
+        db,
+        "invite",
+        str(row.id),
+        {"code_hash": _h(code), "code_expires_at": exp},
+        version=row.version,
+        actor_person=actor.person_id,
+        actor_device=actor.device_id,
+        person_id=str(row.person_id),
+    )
+    return {"invite_id": str(row.id), "code": code, "code_expires_at": rows.to_json("timestamptz", exp)}
 
 
 # 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)

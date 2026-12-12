@@ -106,6 +106,8 @@ dependencies {
     // 문서 스캐너(Google Play 서비스, 기기 안): 시험 모드에만(OCR 검증 v0.13 — 앱에서는 나아지지 않아 쓰지 않음)
     ocrevalImplementation "com.google.android.gms:play-services-mlkit-document-scanner:16.0.0"
     implementation "com.google.android.gms:play-services-base:18.5.0"
+    // QR 찍기(B2 AND-01 · AQ-06): Google Play 서비스 코드 스캐너 — 카메라 권한 없이 시스템 화면이 찍고 글만 돌려준다
+    implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
     // 푸시: '소식 있음' 신호만 받는다
     implementation "com.google.firebase:firebase-messaging:24.1.2"
     testImplementation "junit:junit:$junitVersion"

@@ -24,6 +24,9 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.DeepLink
 import com.yoonmaru.dana.LocalPrefs
@@ -83,6 +86,8 @@ class DanaCorePlugin : Plugin() {
                 .put("shareText", true)
                 .put("update", true)
                 .put("updateState", true)
+                // B2 QR 찍기(OG2 초대 · O03a 옮겨오기): scanQr()
+                .put("scanQr", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -295,6 +300,20 @@ class DanaCorePlugin : Plugin() {
                 )
             }.onFailure { call.resolve(JSObject().put("ok", false).put("reason", "error")) }
         }
+    }
+
+    /**
+     * B2 AND-01 QR 찍기: Play 서비스 코드 스캐너(카메라 권한 없음, 사진 저장 없음). 글만 돌려준다.
+     * 취소하면 cancelled, 스캐너를 못 쓰는 폰이면 error(화면은 번호 넣기로 안내).
+     */
+    @PluginMethod
+    fun scanQr(call: PluginCall) {
+        val act = activity ?: return call.resolve(JSObject().put("error", "no_activity"))
+        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(act, opts).startScan()
+            .addOnSuccessListener { call.resolve(JSObject().put("text", it.rawValue ?: "")) }
+            .addOnCanceledListener { call.resolve(JSObject().put("cancelled", true)) }
+            .addOnFailureListener { call.resolve(JSObject().put("error", it.message ?: "scan")) }
     }
 
     /** 기기 토큰(Keystore 보관). 화면은 메모리에만 두고 fetch에 붙인다 */

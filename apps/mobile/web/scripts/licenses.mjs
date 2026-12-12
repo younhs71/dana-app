@@ -12,7 +12,7 @@ const fixed = [
   ['AndroidX AppCompat · Core · SQLite · Coordinator Layout', 'Apache-2.0'],
   ['Kotlin Coroutines', 'Apache-2.0'],
   ['SQLCipher for Android', 'BSD-3-Clause'],
-  ['Google Play services · Firebase Cloud Messaging · ML Kit 글자 인식', 'Android SDK License(Google)'],
+  ['Google Play services · Firebase Cloud Messaging · ML Kit 글자 인식 · 코드 스캐너', 'Android SDK License(Google)'],
   ['Capacitor Android', 'MIT'],
 ].map(([name, license]) => ({ name, version: '', license, where: '폰' }))
 const fonts = [

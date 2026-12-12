@@ -2,9 +2,10 @@ import { setFor } from '../app/personKeys'
 import { FailNote } from './Help'
 import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
-import { sayTime } from '../app/time'
-import { inviteUrl, InviteError, type Invite } from '../data/invites'
-import { Check, Chips, Choice, Next, Question, Screen, useTestId } from '../ui/kit'
+import { InviteError, type Invite } from '../data/invites'
+import { Chips, Choice, Field, Next, Question, Screen, useTestId } from '../ui/kit'
+import { Ask, CodeInput, ScanButton, Tick } from '../ui/intro'
+import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
 import { ShareConsent } from '../ui/ShareConsent'
 
@@ -35,26 +36,16 @@ export function FamilyInvite(props: { onBack: () => void }) {
       setError(failMessage(e, '초대를 만들지 못했어요'))
     }
   }
-  async function share() {
-    if (!inv) return
-    const text = role === 'patient_phone' ? `${name} 폰에서 이 링크를 눌러요` : `${name}의 기록을 같이 봐요`
-    await navigator.share?.({ title: '다나 초대', text, url: inviteUrl(inv.link_token) }).catch(() => undefined)
-  }
-
   if (inv)
     return (
       <Screen id="X3i" title="가족 초대" onBack={props.onBack}>
-        <Question q="이 코드를 받은 폰에 넣어요" why="초대 코드로 연결하기 › 6자리. 10분 동안 쓸 수 있어요." />
-        <p className="big-time" style={{ textAlign: 'center', letterSpacing: 4 }} aria-label="초대 코드">
-          {inv.code.slice(0, 3)} {inv.code.slice(3)}
-        </p>
-        <p className="sub" style={{ textAlign: 'center' }}>
-          {sayTime(inv.code_expires_at)}까지 · 10분 동안
-        </p>
-        <button className="btn primary" onClick={share}>
-          링크 보내기
-        </button>
-        <p className="sub">링크는 7일 동안 한 번 쓸 수 있어요</p>
+        <Question q="이 코드를 받은 폰에 넣어요" why="받은 폰의 '6자리 코드로 이을게요'에 넣거나, QR을 찍어요." />
+        <InviteCode
+          inv={inv}
+          who={role === 'patient_phone' ? `${name} 폰에 넣을 코드` : '가족에게 알려 줄 코드'}
+          text={role === 'patient_phone' ? `${name} 폰에서 이 링크를 눌러요` : `${name}의 기록을 같이 봐요`}
+          onRenew={(c) => setInv({ ...inv, ...c })}
+        />
       </Screen>
     )
 
@@ -100,7 +91,16 @@ export function FamilyInvite(props: { onBack: () => void }) {
   )
 }
 
-/** OG2 6자리 코드로 잇기(보호자 폰 · 아이 폰 모두). 역할은 초대가 정한다 */
+/** 초대 QR(링크 주소)에서 토큰만 꺼낸다. 주소가 아니면 null */
+export function tokenOf(text: string): string | null {
+  const m = /\/i\/([^/?#\s]+)/.exec(text.trim())
+  return m ? decodeURIComponent(m[1]) : null
+}
+
+/**
+ * OG2 6자리 코드 · OGL 받은 링크로 잇기(보호자 폰 · 아이 폰 모두). 역할은 초대가 정한다.
+ * B4 v4.3: 진행 2칸(연결 · 알림), 큰 질문 머리, 코드 칸 + QR 찍기, 동의 ③ 칸
+ */
 export function InviteAccept(props: {
   onBack: () => void
   onDone: (me: string, role: string) => void
@@ -108,19 +108,19 @@ export function InviteAccept(props: {
   link?: string | null
 }) {
   const app = useApp()
+  const [link, setLink] = useState(props.link ?? null)
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [asGuardian, setAsGuardian] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const codeId = useTestId('code')
   const nameId = useTestId('name')
-  async function go() {
+  async function go(linkToken = link) {
     setBusy(true)
     setError('')
     try {
       const me0 = name.trim() ? { display_name: name.trim() } : undefined
-      const out = await app.invites.accept(props.link ? { link_token: props.link, me: me0 } : { code, me: me0 })
+      const out = await app.invites.accept(linkToken ? { link_token: linkToken, me: me0 } : { code, me: me0 })
       // D-054: 이어진 뒤 받아 오기가 늦어도 화면을 붙잡지 않는다(8초 넘으면 다음으로, 받기는 뒤에서 이어짐)
       // R7 K1 부르는 말: 8초 넘게 받으면 먼저 다음 화면으로 가지만, 받기가 끝나면 다시 그리게(bump) — K1이 '가족'에 머물지 않게
       const got = app.store
@@ -141,46 +141,66 @@ export function InviteAccept(props: {
       setBusy(false)
     }
   }
+  const nameBlocks = Boolean(name.trim()) && !asGuardian
   return (
     <Screen
-      title="연결"
+      className="intro"
+      title=""
       onBack={props.onBack}
+      progress={[1, 2]}
+      steps={['연결', '알림']}
       footer={
-        <Next
-          label={busy ? '잇는 중…' : '연결하기'}
-          disabled={(!props.link && code.length !== 6) || busy || (Boolean(name.trim()) && !asGuardian)}
-          onClick={go}
-        />
+        <>
+          <Next
+            label={busy ? '잇는 중…' : link ? '받아들이고 연결하기' : '연결하기'}
+            disabled={(!link && code.length !== 6) || busy || nameBlocks}
+            onClick={() => go()}
+          />
+          {link && (
+            <button className="link small" data-testid="OGC-use-code" onClick={() => setLink(null)}>
+              초대 코드로 연결하기
+            </button>
+          )}
+        </>
       }
     >
-      {props.link ? (
-        <Question q="가족이 보낸 초대로 열었어요" why="연결하기를 누르면 가족과 이어져요." />
+      {link ? (
+        <Ask
+          kicker="초대 링크로 열었어요"
+          q="가족이 보낸 초대예요"
+          why="받아들이면 같은 기록을 보고, 많이 아플 때나 약 기록이 없을 때 알림을 받아요."
+        />
       ) : (
         <>
-          <Question
-            q="6자리 코드를 넣어 주세요"
-            why="가족 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요."
+          <Ask
+            kicker="연결 · 코드"
+            q={
+              <>
+                6자리 코드를
+                <br />
+                넣어 주세요
+              </>
+            }
+            why="상대 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요."
           />
-          <input
-            className="field"
-            inputMode="numeric"
-            aria-label="초대 코드"
-            data-testid={codeId}
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            style={{ fontSize: 32, letterSpacing: 8, textAlign: 'center' }}
+          <CodeInput value={code} onChange={setCode} label="초대 코드" />
+          <ScanButton
+            onText={(text) => {
+              const t = tokenOf(text)
+              if (!t) return setError('다나 초대 QR이 아니에요. 코드를 넣어 주세요')
+              setLink(t)
+            }}
+            onError={setError}
           />
         </>
       )}
       {props.needName && (
         <>
-          <label className="sub" htmlFor="accept-name">
-            부르는 말(보호자 폰만) · 아이 폰이면 비워 두세요
+          <label className="label" htmlFor="accept-name">
+            부르는 말 <small>· 보호자 폰만 · 아이 폰이면 비워 두세요</small>
           </label>
-          <input
+          <Field
             id="accept-name"
-            className="field"
             placeholder="예: 엄마"
             aria-label="부르는 말"
             data-testid={nameId}
@@ -190,18 +210,18 @@ export function InviteAccept(props: {
           />
           {name.trim() && (
             // OG2 동의 ③: 보호자 폰으로 들어올 때만(아이 폰은 이름을 비우므로 묻지 않음)
-            // D-054(R4): 누를 칸인 줄 알게 동의처럼 체크 칸 모양 + 안 눌렀으면 한 줄 안내
             <>
               <button
-                className={asGuardian ? 'agree all on' : 'agree all'}
+                className={asGuardian ? 'agree-card on' : 'agree-card'}
                 data-testid="OGC-guardian"
                 aria-pressed={asGuardian}
                 onClick={() => setAsGuardian((v) => !v)}
               >
-                <Check on={asGuardian} />이 폰을 보호자 폰으로 새로 시작해요
+                <Tick on={asGuardian} />이 폰을 보호자 폰으로 새로 시작해요
               </button>
+              <p className="field-hint">확인 ③ 이 폰에 있던 약·아픈 곳 기록 대신, 이어진 분의 기록을 받아 보여 줘요.</p>
               {!asGuardian && (
-                <p className="sub" data-testid="OGC-guardian-hint">
+                <p className="field-hint" data-testid="OGC-guardian-hint">
                   보호자 폰이면 위 칸을 눌러 주세요 · 아이 폰이면 부르는 말을 비워 두세요
                 </p>
               )}
@@ -210,7 +230,7 @@ export function InviteAccept(props: {
         </>
       )}
       {busy && (
-        <p className="sub" data-testid="OGC-busy">
+        <p className="field-hint" data-testid="OGC-busy">
           가족과 잇는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
         </p>
       )}

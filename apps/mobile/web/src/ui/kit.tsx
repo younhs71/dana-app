@@ -29,6 +29,10 @@ export function Screen(props: {
   tabs?: boolean
   /** [몇 번째, 모두] 또는 [몇 번째, 모두, 그 안의 몇 번째](I-012: 2-1/4 · 2-2/4) */
   progress?: [number, number] | [number, number, number]
+  /** 진행 막대 칸 아래 이름(없으면 인트로 4칸만 이름). 보호자 연결은 ['연결', '알림'] */
+  steps?: string[]
+  /** 화면 틀에 더할 이름(예 'intro' — 인트로 머리 바탕 · 큰 이유 글) */
+  className?: string
   children: ReactNode
   footer?: ReactNode
 }) {
@@ -73,6 +77,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
     mo.observe(main, { childList: true, subtree: true })
     return () => mo.disconnect()
   }, [hasFoot])
+  const names = props.steps ?? (props.progress?.[1] === STEP_NAMES.length ? STEP_NAMES : undefined)
   const progressBar = props.progress && (
     <div
       className="progress"
@@ -86,10 +91,10 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
       {Array.from({ length: props.progress[1] }, (_, i) => (
         <div key={i} className={i + 1 === props.progress![0] ? 'seg now' : 'seg'}>
           <i>{i < props.progress![0] && <b />}</i>
-          {props.progress![1] === STEP_NAMES.length && <span>{STEP_NAMES[i]}</span>}
+          {names && <span>{names[i]}</span>}
         </div>
       ))}
-      {props.progress[1] === STEP_NAMES.length && (
+      {names && (
         <span className="progress-count">
           {props.progress[0]}/{props.progress[1]}
         </span>
@@ -98,7 +103,11 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
   )
   return (
     <div
-      className={(props.tabs ? 'screen' : 'screen no-tabs') + (props.progress ? ' stepped' : '')}
+      className={
+        (props.tabs ? 'screen' : 'screen no-tabs') +
+        (props.progress ? ' stepped' : '') +
+        (props.className ? ` ${props.className}` : '')
+      }
       data-testid={props.scope ? `screen-${props.scope}` : undefined}
     >
       {(props.title !== undefined || props.onBack) && (
@@ -192,6 +201,8 @@ export const ICONS = {
   share:
     'M18 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM18 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 11l8-4M8 13l8 4',
   info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7.5v.5',
+  lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
 }
 
@@ -206,7 +217,11 @@ export function Choice(props: {
   onClick: () => void
 }) {
   const id = useTestId(props.testid ?? 'choice')
-  const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon'].filter(Boolean).join(' ')
+  // 고르는 칸(chev 없음)은 와이어프레임 B4 v4.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미(희성님 12/12 23:41 정정, choice.css)
+  const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon', !props.chev && 'radio']
+    .filter(Boolean)
+    .join(' ')
+  const dot = <span className="radio-dot" aria-hidden />
   if (!props.icon && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
@@ -215,6 +230,7 @@ export function Choice(props: {
           <b>{props.title}</b>
           {props.sub && <small>{props.sub}</small>}
         </span>
+        {dot}
       </button>
     )
   return (
@@ -224,10 +240,12 @@ export function Choice(props: {
         <b>{props.title}</b>
         {props.sub && <small>{props.sub}</small>}
       </span>
-      {props.chev && (
+      {props.chev ? (
         <span className="chev" aria-hidden>
           ›
         </span>
+      ) : (
+        dot
       )}
     </button>
   )
@@ -241,11 +259,13 @@ export function Chips<T extends string | number>(props: {
   seg?: boolean
   /** I-037: 한 화면에 칩 줄이 여럿이면 이름표를 나눈다(X6-chip-motion-normal · X6-chip-size-normal) */
   name?: string
+  /** 칩 줄 모양 더하기(예 'grid3' — OP7 3열) */
+  className?: string
 }) {
   const on = (v: T) => (Array.isArray(props.value) ? props.value.includes(v) : props.value === v)
   const chip = useTestId('chip')
   return (
-    <div className={props.seg ? 'chips seg' : 'chips'}>
+    <div className={['chips', props.seg && 'seg', props.className].filter(Boolean).join(' ')}>
       {props.options.map((o) => (
         <button
           key={String(o.value)}

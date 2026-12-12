@@ -81,7 +81,7 @@ describe('D-054(R4) 보호자 폰 칸', () => {
     renderWith(<InviteAccept needName onBack={vi.fn()} onDone={vi.fn()} />)
     fireEvent.change(screen.getByLabelText('부르는 말'), { target: { value: 'Dad' } })
     const box = await screen.findByTestId('OGC-guardian')
-    expect(box.querySelector('.check')).toBeTruthy()
+    expect(box.querySelector('.tick')).toBeTruthy()
     expect(screen.getByTestId('OGC-guardian-hint')).toBeTruthy()
     fireEvent.click(box)
     expect(screen.queryByTestId('OGC-guardian-hint')).toBeNull()
