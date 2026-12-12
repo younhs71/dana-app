@@ -1,4 +1,4 @@
--- schema-hash: 5a28febe2a8e
+-- schema-hash: 960ab7eda931
 -- 다나 폰 DB 스키마. apps/server/scripts/gen_phone_schema.py가 만든다. 손으로 고치지 않는다.
 -- 원본: apps/server/dana/schema_spec.py (테이블정의서 '폰_컬럼정의' 시트와 같다)
 
@@ -161,7 +161,12 @@ CREATE TABLE IF NOT EXISTS dose_schedule (
   meal TEXT NOT NULL,
   alert_mode TEXT NOT NULL,
   starts_date TEXT NOT NULL,
-  ends_date TEXT
+  ends_date TEXT,
+  repeat_kind TEXT NOT NULL,
+  repeat_n INTEGER,
+  repeat_weekdays INTEGER,
+  repeat_day_from INTEGER,
+  repeat_day_to INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_dose_schedule_person ON dose_schedule (person_id);
 

@@ -17,7 +17,13 @@ from .alerts import _name, backfill_guardian_names
 from .models import Device
 from .schema import TABLES
 
-LIFE_TIME_DEFAULTS = {"morning": time(8, 0), "lunch": time(12, 30), "dinner": time(19, 0), "bedtime": time(22, 0)}
+LIFE_TIME_DEFAULTS = {
+    "before_breakfast": time(7, 30),
+    "morning": time(8, 0),
+    "lunch": time(12, 30),
+    "dinner": time(19, 0),
+    "bedtime": time(22, 0),
+}
 ALERT_DEFAULTS = (
     ("no_record", True),
     ("risk_card", True),

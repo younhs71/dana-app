@@ -62,4 +62,23 @@ class DosePlannerTest {
         assertEquals("여남이: 아침 약 시간이에요", DosePlanner.title("morning"))
         assertEquals("저녁 약 먹었어요?", DosePlanner.title("dinner", child = true))
     }
+
+    @Test
+    fun specialRepeat_ut_mn321a() {
+        val start = LocalDate.of(2026, 12, 1) // 화요일
+        fun s(kind: String, n: Int? = null, wd: Int? = null, from: Int? = null, to: Int? = null) =
+            Schedule("r", "b", "morning", null, "sound", start, null, kind, n, wd, from, to)
+        assertTrue(DosePlanner.runsOn(s("every_n_days", 2), LocalDate.of(2026, 12, 3)))
+        assertFalse(DosePlanner.runsOn(s("every_n_days", 2), LocalDate.of(2026, 12, 4)))
+        assertTrue(DosePlanner.runsOn(s("weekdays", wd = 1 or 4), LocalDate.of(2026, 12, 7))) // 월
+        assertFalse(DosePlanner.runsOn(s("weekdays", wd = 1 or 4), LocalDate.of(2026, 12, 8)))
+        assertTrue(DosePlanner.runsOn(s("every_n_weeks", 2), LocalDate.of(2026, 12, 15)))
+        assertFalse(DosePlanner.runsOn(s("every_n_weeks", 2), LocalDate.of(2026, 12, 8)))
+        assertTrue(DosePlanner.runsOn(s("cycle_days", from = 10, to = 23), LocalDate.of(2026, 12, 10)))
+        assertFalse(DosePlanner.runsOn(s("cycle_days", from = 10, to = 23), LocalDate.of(2026, 12, 9)))
+        assertTrue(DosePlanner.runsOn(s("month_days", from = 10, to = 23), LocalDate.of(2027, 1, 23)))
+        assertFalse(DosePlanner.runsOn(s("month_days", from = 10, to = 23), LocalDate.of(2027, 1, 24)))
+        assertTrue(DosePlanner.dayOff(LocalDate.of(2026, 12, 25)))
+        assertFalse(DosePlanner.dayOff(LocalDate.of(2026, 12, 24)))
+    }
 }

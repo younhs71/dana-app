@@ -162,7 +162,7 @@ def test_one_guardian_three_people(family):  # noqa: ANN001
     }
     rooms = rows_of(got, "chat_room")
     assert len(rooms) == 6  # 사람마다 여남이 방 + 가족 방
-    assert len(rows_of(got, "life_time")) == 12
+    assert len(rows_of(got, "life_time")) == 15  # 사람마다 5칸(아침 식전 · 아침 · 점심 · 저녁 · 자기 전, MN7)
     assert mom.c.get("/v1/me", headers=mom.h).json()["role"] == "guardian_phone"
 
 

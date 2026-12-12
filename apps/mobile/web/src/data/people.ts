@@ -251,6 +251,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     await store.write('person', { id, ...p, severity_scale: scale(p.birth_year), created_by: g } as Partial<Row>)
     await store.write('care_link', { id: newId(), person_id: id, guardian_id: g, permission: 'manage' })
     const life: [string, string][] = [
+      ['before_breakfast', '07:30'],
       ['morning', '08:00'],
       ['lunch', '12:30'],
       ['dinner', '19:00'],

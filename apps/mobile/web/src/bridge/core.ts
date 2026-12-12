@@ -12,7 +12,7 @@ export interface Dose {
   id: string
   scheduleId: string
   bundleId: string
-  slot: 'morning' | 'lunch' | 'dinner' | 'bedtime' | null
+  slot: 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime' | null
   plannedAt: string
   quiet: boolean
   status: 'taken' | 'not_taken' | 'postponed' | 'no_record' | null

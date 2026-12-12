@@ -9,10 +9,40 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from . import schema_spec as spec
+from .holidays import day_off
 from .schema import TABLES
 
-DEFAULT_LIFE_TIME = {"morning": time(8, 0), "lunch": time(12, 30), "dinner": time(19, 0), "bedtime": time(22, 0)}
+DEFAULT_LIFE_TIME = {
+    "before_breakfast": time(7, 30),
+    "morning": time(8, 0),
+    "lunch": time(12, 30),
+    "dinner": time(19, 0),
+    "bedtime": time(22, 0),
+}
 _NS = uuid.UUID(spec.DOSE_NAMESPACE)
+
+
+def runs_on(r, day: date) -> bool:
+    """특수 주기(MN321a · 데이터 사전 v4.1): 그날 이 일정이 도는가. 폰 DosePlanner · 화면 planner.ts와 같은 규칙"""
+    kind = getattr(r, "repeat_kind", None) or "daily"
+    start: date = r.starts_date
+    since = (day - start).days
+    n = r.repeat_n or 1
+    bit = 1 << day.weekday()  # 월=1 … 일=64
+    if kind == "every_n_days":
+        return since % n == 0
+    if kind == "weekdays":
+        return bool((r.repeat_weekdays or 127) & bit)
+    if kind == "every_n_weeks":
+        days = r.repeat_weekdays or (1 << start.weekday())
+        return (since // 7) % n == 0 and bool(days & bit)
+    if kind == "cycle_days":
+        # 복용 시작 후 from~to일째. repeat_n이 있으면 그 길이마다 되풀이(예 28일 주기)
+        idx = (since % r.repeat_n if r.repeat_n else since) + 1
+        return (r.repeat_day_from or 1) <= idx <= (r.repeat_day_to or 366)
+    if kind == "month_days":
+        return (r.repeat_day_from or 1) <= day.day <= (r.repeat_day_to or 31)
+    return True  # daily · every_n_hours(시각마다 한 줄로 펼쳐 저장)
 
 
 @dataclass(frozen=True)
@@ -26,7 +56,7 @@ class Planned:
 
 def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
     s, b, lt = TABLES["dose_schedule"], TABLES["med_bundle"], TABLES["life_time"]
-    weekend = day.weekday() >= 5  # 토·일은 주말 시각이 있으면 그것(MR1, 12/5 팀장)
+    weekend = day_off(day)  # 토·일·공휴일은 주말 시각이 있으면 그것(MR1 · MN7 CR-13)
     life = {
         r.slot: (r.weekend_time if weekend and r.weekend_time else r.at_time)
         for r in db.execute(sa.select(lt).where(lt.c.person_id == person_id, lt.c.deleted_at.is_(None)))
@@ -55,7 +85,7 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
     }
     out = []
     for r in rows:
-        if None in paused or str(r.bundle_id) in paused:
+        if None in paused or str(r.bundle_id) in paused or not runs_on(r, day):
             continue
         at = r.fixed_time or (life.get(r.slot) or DEFAULT_LIFE_TIME.get(r.slot or ""))
         if at is None:
