@@ -35,6 +35,8 @@ export function Screen(props: {
   className?: string
   children: ReactNode
   footer?: ReactNode
+  /** 머리 줄(.top) 대신 쓰는 화면 맨 위 한 줄(O01 · O02 점 단계 64px — 와이어프레임처럼 본문 밖) */
+  head?: ReactNode
 }) {
   // 폰 뒤로 버튼 = 위의 '‹'
   useBack(
@@ -125,6 +127,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
           {props.right}
         </header>
       )}
+      {props.head}
       <main className="body" ref={body}>
         {props.progress && props.title && (
           // 인트로 공통 머리: 여남이 엠블럼. 여남이 옆 단계 꼬리표는 지움(디자인 가이드 v1.3 5장 정리 6, B0).

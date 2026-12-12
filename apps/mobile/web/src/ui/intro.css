@@ -112,27 +112,38 @@
   text-align: center;
 }
 
-/* O01 · O02 머리: 점 단계 + 꼬리표 */
-.dots {
+/* O01 · O02 머리: 점 단계 64px 줄(본문 밖) + 꼬리표. 와이어프레임 B4 v4.5: 줄 64 · 좌우 18 · 점 사이 6 · 본문 좌우 22 · 간격 12
+   (결함 D-B2-01: 본문 안에 두어 위가 27px 더 벌어졌음. 달력 .dots와 이름이 겹쳐 .intro-dots로 나눔) */
+.intro-dots {
+  flex: none;
+  height: 64px;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 64px;
+  padding: 0 18px;
 }
-.dots i {
+.intro-dots .pips {
+  display: flex;
+  gap: 6px;
+}
+.intro-dots i {
   display: block;
   width: 8px;
   height: 8px;
   border-radius: var(--r-tail);
   background: var(--line);
 }
-.dots i.on {
+.intro-dots i.on {
   width: 22px;
   background: var(--accent);
 }
-.dots span {
+.intro-dots > span:last-child {
   font-size: var(--t-cap);
   color: var(--text-sub);
+}
+.intro.dotted .body {
+  padding: 0 22px;
+  gap: var(--s-3);
 }
 .kicker-line {
   margin: 0;
