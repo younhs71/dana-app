@@ -217,7 +217,11 @@ export function Choice(props: {
   onClick: () => void
 }) {
   const id = useTestId(props.testid ?? 'choice')
-  const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon'].filter(Boolean).join(' ')
+  // 고르는 칸(chev 없음)은 와이어프레임 B4 v4.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미(희성님 12/12 23:41 정정, choice.css)
+  const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon', !props.chev && 'radio']
+    .filter(Boolean)
+    .join(' ')
+  const dot = <span className="radio-dot" aria-hidden />
   if (!props.icon && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
@@ -226,6 +230,7 @@ export function Choice(props: {
           <b>{props.title}</b>
           {props.sub && <small>{props.sub}</small>}
         </span>
+        {dot}
       </button>
     )
   return (
@@ -235,10 +240,12 @@ export function Choice(props: {
         <b>{props.title}</b>
         {props.sub && <small>{props.sub}</small>}
       </span>
-      {props.chev && (
+      {props.chev ? (
         <span className="chev" aria-hidden>
           ›
         </span>
+      ) : (
+        dot
       )}
     </button>
   )
