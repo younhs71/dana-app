@@ -27,6 +27,8 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # F-03: 왜 풀렸나 admin(운영자) / transfer(새 폰으로 옮김) / erase(모두 지우기). 풀린 폰은 DEV0003을 받는다
+    revoke_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # 앱이 보내는 판 머리글(X-Dana-App) 그대로. 누가 어느 판을 쓰는지 운영 확인용
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # 이 폰을 쓰는 사람과 역할. 초대를 받기 전에는 비어 있다(데이터모델 D1: 사람과 폰은 다르다)
@@ -243,3 +245,30 @@ class AdminAccessLog(Base):
     action: Mapped[str] = mapped_column(String(30))
     target: Mapped[str | None] = mapped_column(String(40), nullable=True)
     ip_hash: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class Transfer(Base):
+    """새 폰으로 옮기기(X7t · O03a · O03b, 아키텍처 v4.0 3.2 · AQ-06). 서버에만 둔다.
+
+    예전 폰이 발급한다(QR 토큰 + 6자리 번호, 24시간 · 한 번). 새 폰이 QR 또는 번호로 받으면
+    새 폰이 같은 사람 · 역할로 이어지고 예전 폰은 풀린다(revoke_reason = transfer).
+    토큰 · 번호는 해시만 저장한다. 번호 틀린 수는 받는 폰의 기기 줄(code_fail_*)에 센다(초대 코드와 같은 규칙).
+    """
+
+    __tablename__ = "transfer"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), index=True)
+    from_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
+    to_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
+    # qr / code / manual(운영자 수동, 관리자 6번 — 관리자 웹 P0)
+    method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    code_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    # open / used / cancelled(새 번호를 받으면 앞 번호) / expired
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 수동 옮기기 근거(문의 번호 등). 개인정보는 적지 않는다
+    note: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

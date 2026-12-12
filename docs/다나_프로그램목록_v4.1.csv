@@ -235,7 +235,7 @@ SRV-SUP-01,서버 API,X12 · X12b · X13a,문의 상태 바뀔 때마다 알림(
 SRV-KID-01,서버 API,K10 · F5 · F3,child_extra: child_show_settings 조건 삭제 · 목소리 허용 · 보호자 방 시스템 한 줄,수정,B5,"sync.py, access.py",F-05,서버,
 SRV-VER-01,서버 API,MNA1 · MN2,/v1/app/version에 약 사전 판(ETag),수정,B3,"appver.py, routers/app_version.py",F-06,서버,
 SRV-DOC-01,서버 API,X14b · X14c · OP5a,문서 판 체계 하나: policy_doc · GET /v1/docs/{kind}(판·바뀐 부분) · GET /v1/consents/pending · consent.text_version → policy_doc 판,신규,B6,"legal.py, routers/legal.py, legal/*.md","F-07, AQ-11",서버,"X14c 실제 적용(멈춤 규칙)은 파일럿 전, 화면·API는 이번에"
-SRV-INV-01,서버 API,OP11 · OP11q · OGL · OG2 · F2 · SC13,"초대 링크 24시간·한 번(LINK_DAYS 7 → 24시간), 보호자 INVITE_DAYS 확인",수정,B2,people.py,F-08,서버,
+SRV-INV-01,서버 API,OP11 · OP11q · OGL · OG2 · F2 · SC13,"초대 링크 7일·한 번 그대로(F-08 취소, 희성님 12/12 23:10)",취소,B2,people.py,F-08,서버,바뀜 없음
 SRV-SCN-01,서버 API,SC01~SC16,scenario_def.buttons에 action(동작 이름),수정,B4,"jobs.py, schema_spec.py",F-02,서버,
 SRV-CHT-01,서버 API,C12 · C7 · X16,"chat_room.kind news(다나 소식 방) · 대화 보관 기간(기본 7일, 줄이면 다음 날 새벽 정리, 기록 데이터 유지)",수정,B4,"sync.py, jobs.py(tick 정리)",AQ-03·AQ-04,서버,
 SRV-ALR-01,서버 API,S5 · S5n · S6 · S7 · N3,보호자 알림 문장형(S6) · '확인'(N3) 문구·흐름,수정,B5,"alerts.py, guardian.py",바뀐화면목록 부록 8,서버,

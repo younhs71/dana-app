@@ -102,6 +102,7 @@ TABLES = [
             ("push_token", "FCM 푸시 토큰", "bytea", False, "null", "", "E", "GM8"),
             ("last_seen_at", "마지막 접속(10분 단위)", "timestamptz", False, "null", "", "-", "PR #1"),
             ("revoked_at", "토큰 폐기 시각", "timestamptz", False, "null", "", "-", "PR #1"),
+            ("revoke_reason", "해제 이유 admin/transfer/erase", "text", False, "null", "CHECK", "-", "F-03, O00r"),
         ],
     ),
     (

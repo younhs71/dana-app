@@ -29,8 +29,10 @@ def current_device(
     if not authorization or not authorization.startswith("Bearer "):
         raise errors.fail(errors.NO_TOKEN)
     device = db.scalar(select(Device).where(Device.token_hash == token_hash(authorization[7:].strip())))
-    if device is None or device.revoked_at is not None:
+    if device is None:
         raise errors.fail(errors.UNKNOWN_DEVICE)
+    if device.revoked_at is not None:
+        raise errors.fail(errors.REVOKED_DEVICE)
 
     now = datetime.now(UTC)
     changed = False

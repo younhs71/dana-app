@@ -140,6 +140,7 @@ def erase(db: Session, actor: Actor, person_id: str) -> datetime:
         db.execute(inv.update().where(inv.c.person_id == person_id, inv.c.status == "open").values(status="cancelled"))
         for dev in db.scalars(sa.select(Device).where(Device.person_id == person_id)):
             dev.revoked_at = now
+            dev.revoke_reason = "erase"
             dev.push_token = None
     return now + timedelta(days=ERASE_DAYS)
 

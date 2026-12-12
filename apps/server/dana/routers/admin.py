@@ -24,7 +24,7 @@ from .. import errors, support
 from ..access import bypass
 from ..config import settings
 from ..db import get_db
-from ..models import AdminAccessLog, FaqFeedback, FaqItem, SupportAttachment, SupportTicket
+from ..models import AdminAccessLog, Device, FaqFeedback, FaqItem, SupportAttachment, SupportTicket
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -386,6 +386,31 @@ def faq_import(request: Request, data: str = Form(...), db: Session = Depends(ge
     _log(db, request, "faq_import", str(len(items)))
     db.commit()
     return RedirectResponse("/admin/faq", status_code=303)
+
+
+# ── 기기 해제(F-03 · 관리자 6번 분실 기기 해제의 서버 쪽). 화면은 관리자 웹 P0에서
+
+
+@router.post("/devices/{did}/revoke")
+def revoke_device(did: str, request: Request, reason: str = Form(...), db: Session = Depends(get_db)) -> Response:
+    """이 폰의 접근을 푼다. 이유는 꼭 적고(개인정보 말고 문의 번호 등), 접속 기록에 두 줄로 남는다.
+    풀린 폰은 다음 요청에서 DEV0003을 받아 폰 사본을 지우고 O00r을 띄운다."""
+    if (r := _need(request, db)) is not None:
+        return r
+    why = reason.strip()
+    if not why:
+        raise errors.fail(errors.INVALID_REQUEST)
+    dev = db.get(Device, did)
+    if dev is None:
+        raise errors.fail(errors.NOT_FOUND)
+    if dev.revoked_at is None:
+        dev.revoked_at = datetime.now(UTC)
+        dev.revoke_reason = "admin"
+        dev.push_token = None
+    _log(db, request, "device_revoke", did)
+    _log(db, request, "revoke_reason", why[:40])
+    db.commit()
+    return JSONResponse({"device_id": did, "revoked": True})
 
 
 # ── 접속 기록

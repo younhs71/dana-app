@@ -29,7 +29,11 @@ INVALID_REQUEST = (422, "COM0004", "요청 형식이 맞지 않음")
 SERVER_ERROR = (500, "COM0005", "서버 오류")
 # 기기
 NO_TOKEN = (401, "DEV0001", "기기 토큰이 없습니다")
-UNKNOWN_DEVICE = (401, "DEV0002", "등록되지 않았거나 해제된 기기입니다")
+UNKNOWN_DEVICE = (401, "DEV0002", "등록되지 않은 기기입니다")
+# F-03: 해제된 기기(운영자 해제 · 새 폰으로 옮김 · 모두 지우기). 앱은 폰 사본을 지우고 O00r
+REVOKED_DEVICE = (401, "DEV0003", "해제된 기기입니다")
+TRANSFER_NOT_FOUND = (410, "DEV0004", "옮기기 번호가 없거나 지났습니다(24시간 · 한 번)")
+TRANSFER_LOCKED = (429, "DEV0005", "옮기기 번호를 너무 많이 틀렸습니다. 10분 뒤에 다시")
 # 앱 판 · 화면 묶음
 UPDATE_REQUIRED = (426, "APP0001", "앱을 업데이트해 주세요")
 BUNDLE_NOT_FOUND = (404, "APP0002", "없는 화면 묶음")

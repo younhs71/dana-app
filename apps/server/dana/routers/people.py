@@ -80,6 +80,17 @@ def create_invite(body: InviteIn, actor: Actor = Depends(current_actor), db: Ses
     return out
 
 
+@router.post("/invites/{invite_id}/code")
+def renew_invite_code(
+    invite_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    """OP11q · OF1 · F2 '새 코드 받기': 같은 초대에 새 6자리 코드(10분). 링크는 그대로."""
+    require_person(actor)
+    out = people.renew_code(db, actor, str(invite_id))
+    db.commit()
+    return out
+
+
 @router.post("/invites/accept")
 def accept_invite(
     body: AcceptIn,
