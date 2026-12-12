@@ -294,7 +294,7 @@ await step('C11 남은 준비: 병 이름 적기 안내', async () => {
 await step('GM1 홈 · 전체 탭(2명)', async () => {
   await click('홈', true)
   await page.getByRole('tab', { name: '전체' }).click()
-  await see('홈 · 전체')
+  await see('우리 가족')
   await page.locator('.everyone').first().waitFor()
   if ((await page.locator('.everyone').count()) < 2) throw new Error('사람 카드가 2장이 아님')
   await page.locator('.everyone').first().click()

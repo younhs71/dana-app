@@ -5,7 +5,7 @@ import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { NightClose } from '../screens/Body'
-import { phraseGroups } from '../screens/Kid'
+import { sendGroups } from '../screens/Kid'
 import { SEND_DEFAULT } from '../screens/KidSettings'
 import { BundleEdit, PrnTake } from '../screens/Meds'
 import { makeCtx, renderWith } from './render'
@@ -18,11 +18,14 @@ async function meCtx() {
   return { ctx, me }
 }
 
-describe('D-043 K4p 보낼 말 묶음', () => {
-  it('기본 문구는 세 묶음, 고친 말은 내가 정한 말', () => {
-    const g = phraseGroups([...SEND_DEFAULT, '학교 끝났어요'])
-    expect(g.map((x) => x.name)).toEqual(['마음 전하기', '지금 나는', '부탁해요', '내가 정한 말'])
-    expect(g.flatMap((x) => x.texts)).toHaveLength(SEND_DEFAULT.length + 1)
+describe('K4p · K10 보낼 말 묶음(B5 v4.5)', () => {
+  it('기본 문구는 마음 · 지금 나는 · 엄마에게 세 묶음 4개씩, 묶음 없는 옛 말은 마음, 넘치면 4개까지', () => {
+    const rows = [...SEND_DEFAULT.map((text) => ({ text })), { text: '학교 끝났어요' }]
+    const g = sendGroups(rows, '엄마')
+    expect(g.map((x) => x.name)).toEqual(['마음', '지금 나는', '엄마에게'])
+    expect(g.map((x) => x.texts.length)).toEqual([4, 4, 4])
+    const mine = sendGroups([{ text: '학교 끝났어요', grp: 'now' }], '엄마')
+    expect(mine[1].texts).toEqual(['학교 끝났어요'])
   })
 })
 

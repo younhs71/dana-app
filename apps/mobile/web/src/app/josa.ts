@@ -34,3 +34,10 @@ export function ro(word: unknown): string {
   else if (/[0-9]/.test(c)) rieul = '178'.includes(c) // 일·칠·팔
   return w + (hasFinal(w) && !rieul ? '으로' : '로')
 }
+
+/** 부르는 말(F4 응원 문구): '하늘이' → '하늘아' · '민준' → '민준아' · '지우' → '지우야' */
+export function callTo(name: unknown): string {
+  const w = String(name ?? '').trim()
+  if (w.length >= 3 && w.endsWith('이') && hasFinal(w.slice(0, -1))) return w.slice(0, -1) + '아'
+  return w + (hasFinal(w) ? '아' : '야')
+}

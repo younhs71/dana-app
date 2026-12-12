@@ -53,7 +53,11 @@ export function Everyone(props: { kind: 'home' | 'meds' }) {
           times: doses.map((d) => `${hhmm(d.movedAt ?? d.plannedAt)} ${slotName(d)}`),
         })
       }
-      out.sort((a, b) => Number(Boolean(b.worry)) - Number(Boolean(a.worry)))
+      // 걱정 있는 사람이 위, 나는 맨 뒤(와이어프레임 GM1)
+      out.sort(
+        (a, b) =>
+          Number(Boolean(b.worry)) - Number(Boolean(a.worry)) || Number(a.id === app.me) - Number(b.id === app.me),
+      )
       if (live) setCards(out)
     })()
     return () => {

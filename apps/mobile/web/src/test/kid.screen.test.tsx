@@ -115,21 +115,29 @@ describe('아이 폰', () => {
     expect(at()).toBe('K5')
   })
 
-  it('UT-K7: 세기를 고르면 기록되고 알렸어요(K7) → 확인이면 K4', async () => {
+  it('UT-K7: 세기(기본 조금)를 고르고 확인하면 기록되고 알렸어요(K7) → 확인이면 K4', async () => {
     const { ctx, kid } = await kidPhone()
     await tap('K4-hurt')
     await act(async () => {
       fireEvent.click(document.querySelector('[data-testid^="K5-place-"]') as HTMLElement)
     })
+    // v0.85: '조금'을 골라 둔 채 열리고, 고르기만으로는 보내지 않는다
+    expect(screen.getByTestId('K6-level-c_little').getAttribute('aria-pressed')).toBe('true')
     await act(async () => {
-      fireEvent.click(document.querySelector('[data-testid^="K6-level-"]') as HTMLElement)
+      fireEvent.click(screen.getByTestId('K6-level-c_very'))
+    })
+    expect(at()).toBe('K6')
+    expect((await ctx.store.select('symptom_record', { person_id: kid })).length).toBe(0)
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('K6-ok'))
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(at()).toBe('K7')
     const recs = await ctx.store.select('symptom_record', { person_id: kid })
     expect(recs.length).toBe(1)
-    // D-048 무엇을 언제 보냈는지 한 줄
-    expect(screen.getByTestId('K7-sent').textContent).toMatch(/· \d{1,2}:\d{2} .+에게 보냄$/)
+    expect(recs[0].severity_word).toBe('c_very')
+    // D-048 · v0.85 무엇을 언제 보냈는지: '배가 아주 많이 아팠어요' · '14:20 · 엄마에게 보냄'
+    expect(screen.getByTestId('K7-sent').textContent).toMatch(/아주 많이 (아팠|났)어요\d{1,2}:\d{2} · .+에게 보냄$/)
     await tap('K7-ok')
     expect(at()).toBe('K4')
   })
@@ -174,5 +182,27 @@ describe('아이 폰', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(at()).toBe('K1')
+  })
+
+  it('F-05 K10: 톱니는 늘 보이고, 여남이 목소리를 바꾸면 설정에 쓰고 보호자 방에 한 줄', async () => {
+    const { ctx, kid } = await kidPhone()
+    await ctx.store.write('chat_room', { id: newId(), person_id: kid, kind: 'family' })
+    await tap('K4-settings')
+    expect(at()).toBe('K10')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: '진동만' }))
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    const ps = await ctx.store.select('person_setting', { person_id: kid })
+    expect(ps[0]?.child_voice).toBe('vibrate')
+    const lines = await ctx.store.select('chat_message', { person_id: kid })
+    expect(lines.some((m) => String(m.body).includes('여남이 목소리'))).toBe(true)
+  })
+
+  it('K10: 보낼 말은 묶음마다 4개까지 — 다 차면 말 더하기가 꺼진다', async () => {
+    await kidPhone()
+    await tap('K4-settings')
+    expect(screen.getByRole('tab', { name: '마음 4' })).toBeTruthy()
+    expect((screen.getByText(/말 더하기/).closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 })

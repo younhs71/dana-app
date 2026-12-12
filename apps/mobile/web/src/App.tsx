@@ -28,6 +28,8 @@ import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
 import { ChatRoom, type ScenarioGo } from './screens/ChatRoom'
+import { KidRoom } from './screens/KidRoom'
+import { WhoRecord } from './screens/GuardianHome'
 import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
 import { More } from './screens/More'
@@ -122,6 +124,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     props.after ? [{ tab: 'C7' }, { name: props.after }] : [{ tab: 'C7' }],
   )
   const route = stack[stack.length - 1]
+  const kidRoom =
+    !!app.person && app.person !== app.me && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
   useScrollPerScreen(route, stack.length)
   const [first, setFirst] = useState(props.firstTime)
   const firstTab = useRef(false)
@@ -153,7 +157,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const tab = (t: Tab) => {
     // ＋기록: 탭 화면을 바꾸지 않고 아픈 곳 빠른 기록(S1)을 연다. 보호자 GR1 · 어르신 E3는 B5·MVP2
     if (t === 'PLUS') {
-      setSymptom(true)
+      // GR1: 여러 사람을 챙기면 누구 기록인지 먼저 고른다
+      if (app.persons.length > 1) setWho(true)
+      else setSymptom(true)
       return
     }
     // 처음 안내(C7a)를 본 뒤 처음 누른 탭(지표 first_list_opened, 한 번만)
@@ -212,6 +218,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   }, [])
   // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
   const [symptom, setSymptom] = useState(false)
+  const [who, setWho] = useState(false)
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
@@ -238,6 +245,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     <>
       {renderRoute()}
       {sheet}
+      {who && !symptom && (
+        <WhoRecord
+          onClose={() => setWho(false)}
+          symptom={() => {
+            setWho(false)
+            setSymptom(true)
+          }}
+        />
+      )}
       {lockOcc && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
     </>
   )
@@ -283,6 +299,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'medHistory':
           return <MedHistory medId={route.id} onBack={back} />
         case 'room':
+          // F3: 아이 폰이 있는 아이의 방은 보호자 폰에서 '함께 보는' 방으로 연다(B5)
+          if (kidRoom)
+            return (
+              <KidRoom
+                onBack={back}
+                settings={() => open({ name: 'kidSettings' })}
+                phrases={() => open({ name: 'phrases', kind: 'cheer' })}
+              />
+            )
           return (
             <ChatRoom
               onBack={back}
@@ -313,9 +338,23 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             <InviteAccept needName={false} link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
           )
         case 'family':
+          if (kidRoom)
+            return (
+              <KidRoom
+                onBack={back}
+                settings={() => open({ name: 'kidSettings' })}
+                phrases={() => open({ name: 'phrases', kind: 'cheer' })}
+              />
+            )
           return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
         case 'kidSettings':
-          return <KidPhoneSettings onBack={back} phrases={(kind) => open({ name: 'phrases', kind })} />
+          return (
+            <KidPhoneSettings
+              onBack={back}
+              phrases={(kind) => open({ name: 'phrases', kind })}
+              night={() => open({ name: 'night' })}
+            />
+          )
         case 'phrases':
           return <PhraseEdit kind={route.kind} person={app.person!} onDone={back} />
         case 'visit':
@@ -481,7 +520,10 @@ function Root() {
     [native, api, demo],
   )
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
-  if (demo) (window as unknown as { __danaDemo?: { store: Store } }).__danaDemo = { store }
+  if (demo) {
+    const w = window as unknown as { __danaDemo?: { store: Store } }
+    w.__danaDemo = { ...w.__danaDemo, store }
+  }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장

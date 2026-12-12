@@ -1,0 +1,1077 @@
+/*
+ * 아이 폰 K1~K10 · K2L · K4p (B5, 와이어프레임 B4 v4.5). 토큰만 쓴다(값은 dana-b4.css).
+ * dana-b4.css의 .kid-head(여남이 왼쪽 + 말풍선) · .btn.l(아이 판 72) 위에, 화면마다 다른 머리 높이와
+ * 카드 · 고르기 · 대화창 모양을 더한다. 같은 선택자를 dana-b4.css와 두 번 정하지 않는다.
+ */
+
+:root {
+  /* K4 머리 연보라(자는 여남이 바탕) — 와이어프레임 값. dana-b4.css에 없는 색이라 v1.4 판 올림 후보(희성님 확인 전, docs/decisions.md) */
+  --kid-nap: #ece6ff;
+}
+
+/* 머리 높이: K1 250(원본) · K2 · K3 · K7 · K8 330 · K5 · K6 200 — 와이어프레임 값 */
+.kid-head.tall {
+  height: 330px; /* design-ok: 와이어프레임 K2 · K3 · K7 · K8 머리 */
+}
+.kid-head.short {
+  height: 200px; /* design-ok: 와이어프레임 K5 · K6 머리 */
+}
+.kid-head .face.k150 {
+  height: 150px; /* design-ok: 와이어프레임 K5 · K6 여남이 */
+  margin-bottom: 6px;
+}
+.kid-head .face.k190 {
+  height: 190px; /* design-ok: 와이어프레임 K2 · K7 · K8 여남이 */
+}
+.kid-head .face.k200 {
+  height: 200px; /* design-ok: 와이어프레임 K3 여남이 */
+}
+.kid-head.short .say {
+  box-shadow: none;
+}
+.kid-head .spark {
+  position: absolute;
+  color: var(--accent);
+  font-size: var(--t-q);
+  left: 236px;
+  top: 200px;
+}
+.kid-head .spark.sm {
+  font-size: var(--t-h2);
+  left: 28px;
+  top: 96px;
+}
+
+/* 아이 폰 화면 틀: 머리 · 본문 · 아래 버튼(한 화면 필요형은 버튼이 맨 아래) */
+.kid-screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.kid-lead {
+  margin: var(--s-3) var(--gutter-wide) 0;
+  font-size: var(--t-title);
+  font-weight: var(--w-heavy);
+  line-height: var(--lh);
+}
+.kid-info {
+  margin: var(--s-3) var(--gutter) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.kid-info > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: 12px 14px;
+  font-size: var(--t-lead);
+  line-height: 1.45;
+}
+.kid-info .ico {
+  width: 44px;
+  height: 44px; /* design-ok: 와이어프레임 K1 아이콘 칸 */
+  flex: none;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-h3);
+  font-weight: var(--w-heavy);
+}
+.kid-card {
+  margin: 14px var(--gutter) 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: 14px var(--s-4);
+  font-size: var(--t-head);
+  font-weight: var(--w-bold);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+}
+.kid-card small {
+  font-size: var(--t-body);
+  font-weight: var(--w-reg);
+  color: var(--text-sub);
+}
+.kid-card.done {
+  background: var(--accent-soft);
+}
+.kid-card.sent {
+  background: var(--danger-soft);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-1);
+}
+.kid-card.sent b {
+  font-size: var(--t-title);
+}
+.kid-card.cheer {
+  border: 1.5px dashed var(--accent);
+  padding: var(--s-4);
+  font-size: var(--t-h3);
+  line-height: var(--lh);
+  display: block;
+}
+.kid-card.cheer small {
+  font-size: var(--t-sm);
+}
+.kid-note {
+  margin: 10px 18px 0;
+  font-size: var(--t-body);
+  color: var(--text-sub);
+  line-height: var(--lh);
+}
+.kid-foot {
+  margin-top: auto;
+  padding: 14px var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kid-foot .foot-note {
+  text-align: center;
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+  padding-bottom: var(--s-1);
+}
+.kid-foot .link {
+  min-height: 40px;
+  padding: var(--s-2);
+}
+
+/* K5 곳 고르기 · K6 세기 */
+.kid-pick {
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  flex: 1;
+}
+.kid-pick.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.kid-pick .btn.l.on {
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--on-selected);
+}
+.kid-pick .btn.l.very {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
+.kid-pick .why {
+  text-align: center;
+}
+
+/* K8 답하기 2칸 */
+.kid-reply-label {
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+  color: var(--text-sub);
+}
+.kid-replies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.kid-replies .btn {
+  height: var(--h-btn-l);
+  border-radius: var(--r-btn);
+  font-size: var(--t-title);
+}
+
+/* K4 대화창 머리: 자는 여남이 + 다음 약 한 줄 + ♪ + 톱니(늘 보임, F-05) */
+.kid-top {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, var(--kid-nap), var(--bg));
+  padding: 14px var(--gutter) var(--s-3);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+.kid-top .nap {
+  width: 64px;
+  height: 64px; /* design-ok: 와이어프레임 K4 자는 여남이 */
+  object-fit: contain;
+  flex: none;
+}
+.kid-top .what {
+  flex: 1;
+  min-width: 0;
+}
+.kid-top .what b {
+  display: block;
+  font-size: var(--t-lead);
+  font-weight: var(--w-heavy);
+  line-height: 1.35;
+}
+.kid-top .what small {
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+.kid-top .sound {
+  width: 44px;
+  height: 44px; /* design-ok: 와이어프레임 K4 ♪ */
+  border-radius: 50%;
+  border: 0;
+  background: var(--surface);
+  flex: none;
+  font-size: var(--t-head);
+  font-weight: var(--w-heavy);
+  color: var(--text);
+}
+.kid-top .gear {
+  width: 36px;
+  min-height: var(--h-tap);
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  flex: none;
+  opacity: 0.55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kid-chat {
+  flex: 1;
+  padding: var(--s-4) 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  justify-content: flex-end;
+}
+.kid-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.kid-day {
+  align-self: center;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  background: var(--surface);
+  border-radius: var(--r-xs);
+  padding: var(--s-1) 10px;
+}
+.kid-msg {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-end;
+}
+.kid-msg.mine {
+  justify-content: flex-end;
+  gap: 6px;
+}
+.kid-msg .stamp {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.kid-msg .who-pic {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  object-fit: contain;
+  flex: none;
+}
+.kid-msg .who-name {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+  flex: none;
+}
+.kid-say {
+  max-width: 74%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) var(--r-lg) var(--r-tail);
+  padding: var(--s-3) 15px;
+  font-size: var(--t-title);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.kid-say.me {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+  border-radius: var(--r-lg) var(--r-lg) var(--r-tail) var(--r-lg);
+  font-weight: var(--w-bold);
+}
+.kid-say.cheer {
+  border: 1.5px dashed var(--accent);
+}
+.kid-bar {
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 10px var(--s-3) var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.kid-bar .hurt {
+  height: var(--h-btn-l);
+  border-radius: var(--r-btn);
+  font-size: var(--t-h2);
+  gap: 10px;
+}
+.kid-bar .write {
+  display: flex;
+  gap: var(--s-2);
+}
+.kid-bar .plus {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  padding: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: var(--t-q);
+}
+.kid-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 54px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 var(--s-3);
+  font: inherit;
+  font-size: var(--t-lead);
+  color: var(--text);
+  background: var(--surface);
+}
+.kid-bar input::placeholder {
+  color: var(--text-placeholder);
+}
+.kid-bar .send {
+  width: 72px;
+  height: 54px;
+  flex: none;
+  padding: 0;
+  border-radius: var(--radius);
+  font-size: var(--t-body-lg);
+}
+
+/* K4p 보낼 말 시트 */
+.kid-sheet {
+  background: var(--surface);
+  gap: var(--s-3);
+}
+.kid-sheet h2 .close {
+  font-size: var(--t-body);
+  font-weight: var(--w-reg);
+}
+.kid-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kid-group > b {
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+.kid-group .grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.kid-group .grid .btn {
+  height: 54px;
+  font-size: var(--t-lead);
+}
+.kid-sheet .foot-note {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+
+/* K10 내 설정 */
+.kid-set {
+  padding: var(--s-4) 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kid-set .box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kid-set .head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.kid-set .head b,
+.kid-set .box > b {
+  font-size: var(--t-head);
+  flex: 1;
+}
+.kid-set .head small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.kid-seg {
+  display: flex;
+  gap: 6px;
+}
+.kid-seg button {
+  flex: 1;
+  min-height: var(--h-tap);
+  padding: 0;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-lead);
+  font-weight: var(--w-heavy);
+}
+.kid-seg button.on {
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--on-selected);
+}
+.kid-seg.grp button {
+  min-height: 44px; /* design-ok: 와이어프레임 K10 묶음 탭 */
+  border-radius: var(--r-sm);
+  font-size: var(--t-body-lg);
+}
+.kid-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  overflow: hidden;
+}
+.kid-list > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.kid-list > div:last-child {
+  border-bottom: 0;
+}
+.kid-list .handle {
+  border: 0;
+  background: none;
+  min-height: var(--h-tap);
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-body-lg);
+}
+.kid-list .text {
+  flex: 1;
+  font-size: var(--t-lead);
+}
+.kid-list input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: var(--t-lead);
+  background: none;
+  color: var(--text);
+}
+.kid-list .edit {
+  border: 0;
+  background: none;
+  min-height: var(--h-tap);
+  font: inherit;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.kid-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) 14px;
+  border-radius: var(--radius);
+  border: 1.5px dashed var(--line);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-bold);
+  text-align: left;
+}
+.kid-add:disabled {
+  color: var(--text-placeholder);
+}
+.kid-add small {
+  font-size: var(--t-cap);
+  font-weight: var(--w-reg);
+}
+
+/* K2L 잠금 화면 알람(어두운 바탕) */
+.kid-lock {
+  min-height: 100dvh;
+  background: linear-gradient(180deg, var(--dark-surface), var(--dark-bg));
+  color: var(--bg-sunken);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.kid-lock .clock {
+  margin-top: 56px;
+  font-size: 64px; /* design-ok: 와이어프레임 K2L 시계 */
+  font-weight: var(--w-heavy);
+  line-height: 1.2;
+}
+.kid-lock .date,
+.kid-lock .what {
+  font-size: var(--t-body-lg);
+  color: var(--text-placeholder);
+}
+.kid-lock .pic {
+  margin-top: 34px;
+  width: 220px;
+  height: 220px; /* design-ok: 와이어프레임 K2L 그림 원 */
+  border-radius: 50%;
+  background: var(--accent-soft);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+.kid-lock .pic img {
+  height: 200px; /* design-ok: 와이어프레임 K2L 여남이 */
+}
+.kid-lock .q {
+  margin-top: 22px;
+  font-size: var(--t-q);
+  text-align: center;
+}
+.kid-lock .acts {
+  margin-top: auto;
+  width: 100%;
+  padding: var(--s-4) 18px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kid-lock .acts .btn.primary {
+  background: var(--bg-sunken);
+  border-color: var(--bg-sunken);
+  color: var(--dark-bg);
+}
+.kid-lock .acts .btn.ghost {
+  border-color: var(--text-faint);
+  color: var(--bg-sunken);
+}
+.kid-lock .foot-note {
+  font-size: var(--t-cap);
+  text-align: center;
+}
+
+/* 여남이 그림은 높이만 정하고 폭은 그림 비율대로(공통 .face 폭을 쓰지 않음) */
+.kid-head img.face {
+  width: auto;
+  max-width: none;
+  border-radius: 0;
+  background: none;
+}
+
+/* ── F3 보호자 · 아이 방(F3 · F3b · F4 · S5 · S6) ── */
+.kid-room .chat-flow {
+  justify-content: flex-end;
+}
+.kid-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kid-answer.mine {
+  align-items: flex-end;
+}
+.kid-answer .stamp.left {
+  align-self: flex-start;
+  margin-left: calc(var(--face-chat) + var(--s-2));
+}
+.kid-room .face.name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.kid-room .room-foot .btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.kid-room .room-foot .foot-note {
+  margin: 6px 0 0;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.risk-card {
+  align-self: stretch;
+  margin: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.risk-card b {
+  color: var(--danger);
+  font-size: var(--t-lead);
+}
+.risk-card small {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.risk-card .btn {
+  width: 100%;
+}
+.kid-room.dark {
+  background: var(--dark-bg);
+  color: var(--on-danger);
+}
+.kid-room.dark .body,
+.kid-room.dark .room-foot,
+.kid-room.dark .top {
+  background: var(--dark-bg);
+  color: var(--on-danger);
+  border-color: var(--dark-surface);
+}
+.kid-room.dark .room-title .sub,
+.kid-room.dark .stamp {
+  color: var(--text-placeholder);
+}
+.kid-room.dark .bubble {
+  background: var(--dark-surface);
+  color: var(--on-danger);
+  border-color: var(--dark-surface);
+}
+.risk-card.night {
+  background: var(--dark-surface);
+  border-color: var(--dark-surface);
+  border-left-color: var(--danger-line);
+}
+.risk-card.night b {
+  color: var(--danger-line);
+}
+.risk-card.night small {
+  color: var(--text-placeholder);
+}
+.risk-card.night .btn.warn {
+  background: var(--danger-line);
+  border-color: var(--danger-line);
+  color: var(--text);
+}
+.risk-card.night .btn:not(.warn) {
+  background: transparent;
+  color: var(--on-danger);
+  border-color: var(--text-sub);
+}
+.proxy-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--s-2);
+  margin: var(--s-3) 0;
+}
+.cheer-sheet .proxy-row {
+  grid-template-columns: 1fr 2fr;
+}
+.proxy-later {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-2);
+}
+.proxy-later .btn {
+  width: 100%;
+}
+.cheer-sheet {
+  position: relative;
+}
+.cheer-edit {
+  position: absolute;
+  right: var(--gutter);
+  top: 24px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+  font-size: var(--t-body);
+}
+.kid-pain {
+  background: var(--accent-soft);
+  color: var(--text-sub);
+  border-color: var(--accent-soft);
+}
+.kid-room.dark .top button,
+.kid-room.dark .top .icon-btn {
+  color: var(--on-danger);
+}
+.kid-room.dark .room-foot .btn.primary {
+  background: var(--bg);
+  border-color: var(--bg);
+  color: var(--text);
+}
+.kid-room.dark .room-foot .foot-note,
+.kid-room.dark .day-line {
+  color: var(--text-placeholder);
+  background: transparent;
+}
+.kid-room.dark .bubble.kid-pain {
+  background: var(--dark-surface);
+  color: var(--text-placeholder);
+}
+.kid-room .room-foot .foot-note.mid {
+  text-align: center;
+}
+
+/* ── S10g 아플 때 카드(보호자 폰) ── */
+.sick-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sick-card b {
+  font-size: var(--t-body);
+}
+.sick-card p {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+  white-space: pre-wrap;
+}
+.sick-card small {
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.sick-card.linked {
+  border-left: 4px solid var(--danger);
+}
+.sick-call {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.sick-call .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.sick-call .btn.sos {
+  color: var(--danger);
+}
+
+/* ── S8 · S8g 밤 정리(오늘 정리) ── */
+.night-close .nc-h {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.nc-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.nc-box.pad,
+.nc-box .pad {
+  padding: var(--s-3) var(--s-3);
+}
+.nc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--t-body);
+  text-align: left;
+}
+.nc-row:last-child {
+  border-bottom: 0;
+}
+.nc-row b {
+  min-width: 48px;
+}
+.nc-row.rec {
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  width: 100%;
+  color: inherit;
+}
+.nc-fix {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+  font-size: var(--t-body);
+}
+.nc-acts {
+  flex-basis: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--s-2);
+}
+.nc-acts .btn {
+  width: 100%;
+}
+.nc-chips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.nc-level {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.nc-day {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.nc-note {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.nc-later {
+  display: block;
+  margin: 6px auto 0;
+  text-decoration: underline;
+}
+
+/* ── F5 아이 폰 설정(보호자 폰) ── */
+.f5 .body {
+  gap: var(--s-2);
+}
+.f5-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: var(--s-3) var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.f5-card > b,
+.f5-row b {
+  font-size: var(--t-body-lg);
+}
+.f5-card > small,
+.f5-row small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.f5-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.f5-seg .btn {
+  width: 100%;
+  padding: 0 4px;
+}
+.f5-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.f5-row + .f5-row {
+  border-top: 1px solid var(--line-soft);
+  padding-top: var(--s-2);
+}
+.f5-link {
+  flex-direction: row;
+  align-items: center;
+}
+.f5-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+
+/* ── F6 · F6b 응원 · 답장 문구 ── */
+.f6-h {
+  font-size: var(--t-body-lg);
+}
+.f6-sub {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.f6-list .text {
+  font-size: var(--t-body-lg);
+}
+.f6-list .handle {
+  color: var(--text-placeholder);
+}
+.f6-list .out {
+  border: 0;
+  background: none;
+  min-height: var(--h-tap);
+  font: inherit;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.f6-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s-2);
+}
+.f5-link .grow > b {
+  display: block;
+  font-size: var(--t-body-lg);
+}
+.f5-link .grow > small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.nc-row > b {
+  font-size: var(--t-body-lg);
+}
+.nc-row > span {
+  font-size: var(--t-body);
+}
+
+/* ── GM1 · GM2 보호자 홈(여러 명) ── */
+.everyone.card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px var(--s-2);
+  text-align: left;
+}
+.everyone.card::after {
+  content: '›';
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+.everyone.card > strong {
+  font-size: var(--t-lead);
+}
+.everyone.card > .pill.on {
+  justify-self: start;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-soft);
+}
+.everyone.card > .sub {
+  grid-column: 1 / -1;
+  font-size: var(--t-body);
+}
+.gm2 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.gm2-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.gm2-tile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  font: inherit;
+}
+.gm2-tile b {
+  font-size: var(--t-body-lg);
+}
+.gm2-tile small {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.gr1-row {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-3);
+}
+.gr1-row .grow b,
+.gr1-row .grow small {
+  display: block;
+}
+.gr1-row .face.name {
+  width: var(--face-chat);
+  height: var(--face-chat);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.kid-room .who.asked .bubble.yo {
+  color: var(--text-faint);
+}

@@ -522,19 +522,28 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
     assert sched
 
 
-def test_child_edits_send_phrases_only_when_shown(family):  # noqa: ANN001
-    """K10: 보호자가 F5에서 '설정 보이기'를 켜야 아이 폰이 '보낼 말'을 고친다. 응원 말은 못 고친다"""
+def test_child_edits_send_phrases_and_voice(family):  # noqa: ANN001
+    """K10(F-05, 늘 열림): 아이 폰은 '보낼 말'과 여남이 목소리를 바로 고친다. 응원 · 답장 · 다른 설정은 못 고친다"""
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     child = _child_phone(family)
-    send = {"id": nid(), "person_id": kid, "kind": "send", "text": "배고파요", "sort_order": 0}
-    assert child.push(up("phrase", send))[0]["status"] == "forbidden"
-    ps = next(r for r in rows_of(mom.pull_all(), "person_setting") if r["person_id"] == kid)
-    assert mom.push(up("person_setting", {**ps, "child_show_settings": True}, ps["version"]))[0]["status"] == "ok"
+    send = {"id": nid(), "person_id": kid, "kind": "send", "text": "배고파요", "sort_order": 0, "grp": "now"}
     assert child.push(up("phrase", send))[0]["status"] == "ok"
     cheer = {"id": nid(), "person_id": kid, "kind": "cheer", "text": "잘했어", "sort_order": 0}
     assert child.push(up("phrase", cheer))[0]["status"] == "forbidden"
+    reply = {"id": nid(), "person_id": kid, "kind": "reply", "text": "고마워요", "sort_order": 0}
+    assert child.push(up("phrase", reply))[0]["status"] == "forbidden"
     assert mom.push(up("phrase", cheer))[0]["status"] == "ok"
+    assert mom.push(up("phrase", reply))[0]["status"] == "ok"
+    ps = next(r for r in rows_of(mom.pull_all(), "person_setting") if r["person_id"] == kid)
+    assert ps["child_voice"] == "sound"
+    r = child.push(up("person_setting", {**ps, "child_voice": "vibrate"}, ps["version"]))[0]
+    assert r["status"] == "ok"
+    ps = next(r for r in rows_of(mom.pull_all(), "person_setting") if r["person_id"] == kid)
+    assert ps["child_voice"] == "vibrate"
+    assert child.push(up("person_setting", {**ps, "child_lock_alarm": True}, ps["version"]))[0]["status"] == "forbidden"
+    bad = {**send, "id": nid(), "grp": "nope"}
+    assert mom.push(up("phrase", bad))[0]["status"] != "ok"
 
 
 def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001

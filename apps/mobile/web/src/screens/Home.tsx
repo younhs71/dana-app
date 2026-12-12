@@ -11,6 +11,8 @@ import { now as nowMs, nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
 import type { ScenarioGo } from './ChatRoom'
 import { Everyone } from './Everyone'
+import { GuardianHome } from './GuardianHome'
+import { josa } from '../app/josa'
 
 /** H1 홈: 다음 약 카드 · 빠른 버튼 · 오늘 약. 할 일이 없으면 H3 */
 export function Home(props: {
@@ -27,11 +29,36 @@ export function Home(props: {
   const name = nameOf(app.persons, app.me)
   const subject = app.persons.find((p) => p.id === app.person)
   const guardian = app.person !== app.me
+  // GM1: 여러 명 · 전체 탭 — '우리 가족' 사람 카드(걱정 있는 사람이 위)
+  const family = (
+    <span className="room-title">
+      <b>우리 가족</b>
+      <small className="sub">
+        {app.everyone
+          ? `챙기는 사람 ${app.persons.length}명 · 나 포함`
+          : `${josa(nameOf(app.persons, app.person), '를')} 보는 중`}
+      </small>
+    </span>
+  )
   if (app.everyone && app.persons.length > 1)
     return (
-      <Screen id="H1" title="홈 · 전체" tabs>
+      <Screen id="GM1" title={family} tabs>
         <PersonChips all />
         <Everyone kind="home" />
+        <Tabs on="H1" go={props.tab} />
+      </Screen>
+    )
+  // GM2: 여러 명을 챙기는 보호자가 한 사람 탭을 볼 때(한 사람만 챙기면 G4 = 아래 보호자 홈)
+  if (guardian && app.persons.length > 2)
+    return (
+      <Screen id="GM2" title={family} tabs>
+        <PersonChips all />
+        <GuardianHome
+          openRoom={props.openRoom}
+          records={() => props.go('records')}
+          meds={() => props.tab('M6')}
+          phone={() => props.go('kidSettings')}
+        />
         <Tabs on="H1" go={props.tab} />
       </Screen>
     )
