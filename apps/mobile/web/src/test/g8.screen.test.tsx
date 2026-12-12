@@ -21,8 +21,8 @@ async function setup() {
     bundle_id: b,
     slot: null,
     fixed_time: '00:00',
-    starts_on: todayIso(),
-    ends_on: null,
+    starts_date: todayIso(),
+    ends_date: null,
   })
   return { ctx, me }
 }

@@ -17,7 +17,7 @@ const LENGTHS: [string, number][] = [
 export function useActivePauses(person: string | null) {
   const rows = useRows('med_pause', person ? { person_id: person } : null)
   const today = todayIso()
-  return rows.filter((r) => !r.deleted_at && String(r.ends_on) >= today)
+  return rows.filter((r) => !r.deleted_at && String(r.ends_date) >= today)
 }
 
 /** M10 알림 쉬기: 어떤 약 · 왜 · 언제까지 → 쉬기 시작. 쉬는 동안 그 약은 회차·알림·'기록 없음' 알림이 없다 */
@@ -34,8 +34,8 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
       id: newId(),
       person_id: props.person,
       bundle_id: bundle,
-      starts_on: today,
-      ends_on: addDays(today, days),
+      starts_date: today,
+      ends_date: addDays(today, days),
       reason: reason.trim() || null,
     })
     app.bump()
@@ -122,19 +122,20 @@ export function PauseBand(props: { person: string | null }) {
     <>
       {pauses.map((p) => {
         const name = p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'
-        const future = String(p.starts_on) > today
+        const future = String(p.starts_date) > today
         return (
           <div key={p.id} className="notice row">
             <span className="grow">
-              {name} 알림 {future ? `${monthDay(String(p.starts_on))}부터` : '쉬는 중'} · {monthDay(String(p.ends_on))}
+              {name} 알림 {future ? `${monthDay(String(p.starts_date))}부터` : '쉬는 중'} ·{' '}
+              {monthDay(String(p.ends_date))}
               까지
             </span>
             <button
               className="btn text"
               onClick={async () => {
                 // 오늘 시작한 쉬기는 지우고, 지난날부터 쉰 것은 어제로 끝냄(쉰 기록은 진료 한 장에 남음)
-                if (String(p.starts_on) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
-                else await app.store.write('med_pause', { id: p.id, ends_on: addDays(today, -1) })
+                if (String(p.starts_date) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
+                else await app.store.write('med_pause', { id: p.id, ends_date: addDays(today, -1) })
                 app.bump()
               }}
             >

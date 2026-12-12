@@ -34,8 +34,8 @@ async function dose(ctx: ReturnType<typeof makeCtx>, person: string, at: string)
     bundle_id: b,
     slot: null,
     fixed_time: at,
-    starts_on: todayIso(),
-    ends_on: null,
+    starts_date: todayIso(),
+    ends_date: null,
   })
   return (await ctx.store.doses(todayIso(), person))[0]
 }
@@ -93,10 +93,10 @@ describe('D-058 나뉜 일정', () => {
     const today = todayIso()
     const rows = currentSchedules(
       [
-        { id: 'a', bundle_id: 'b', starts_on: addDays(today, -3), ends_on: today, fixed_time: '13:00' },
-        { id: 'c', bundle_id: 'b', starts_on: addDays(today, 1), ends_on: null, fixed_time: '14:00' },
-        { id: 'm', bundle_id: 'b', starts_on: addDays(today, -3), ends_on: null, slot: 'morning' },
-        { id: 'x', bundle_id: 'b', starts_on: addDays(today, -9), ends_on: addDays(today, -1), slot: 'dinner' },
+        { id: 'a', bundle_id: 'b', starts_date: addDays(today, -3), ends_date: today, fixed_time: '13:00' },
+        { id: 'c', bundle_id: 'b', starts_date: addDays(today, 1), ends_date: null, fixed_time: '14:00' },
+        { id: 'm', bundle_id: 'b', starts_date: addDays(today, -3), ends_date: null, slot: 'morning' },
+        { id: 'x', bundle_id: 'b', starts_date: addDays(today, -9), ends_date: addDays(today, -1), slot: 'dinner' },
       ],
       today,
     )
@@ -105,7 +105,10 @@ describe('D-058 나뉜 일정', () => {
   })
   it('그만 먹기(끝날만 있고 이어지는 일정 없음)는 끝날까지 보임', () => {
     const today = todayIso()
-    const rows = currentSchedules([{ id: 'a', bundle_id: 'b', starts_on: today, ends_on: addDays(today, 2) }], today)
+    const rows = currentSchedules(
+      [{ id: 'a', bundle_id: 'b', starts_date: today, ends_date: addDays(today, 2) }],
+      today,
+    )
     expect(rows).toHaveLength(1)
   })
 })
@@ -132,7 +135,7 @@ describe('R5(시험 지시문 v0.8)', () => {
   it('D-062: 그만 먹은 묶음의 약은 남은 양에서 빠짐', async () => {
     const { supply } = await import('../data/supply')
     const today = todayIso()
-    const meds = [{ id: 'm', bundle_id: 'b', ends_on: addDays(today, 6) }]
+    const meds = [{ id: 'm', bundle_id: 'b', ends_date: addDays(today, 6) }]
     expect(supply(meds, [], today).left).toBe(7)
     expect(supply(meds, [], today, undefined, [{ id: 'b', status: 'ended' }]).left).toBeNull()
   })

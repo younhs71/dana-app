@@ -14,8 +14,8 @@ export interface ScheduleRow {
   slot: Slot | null
   fixed_time: string | null
   alert_mode: 'sound' | 'quiet'
-  starts_on: string
-  ends_on: string | null
+  starts_date: string
+  ends_date: string | null
 }
 
 export interface BusyRow {
@@ -43,12 +43,12 @@ export interface PlannedDose {
 /** 알림 쉬기(M10): bundle_id가 null이면 모든 약. 그 기간(끝날 포함)에는 회차를 만들지 않는다 */
 export interface PauseRow {
   bundle_id: string | null
-  starts_on: string
-  ends_on: string
+  starts_date: string
+  ends_date: string
 }
 
 export function paused(p: PauseRow, bundleId: string, date: string): boolean {
-  return (p.bundle_id === null || p.bundle_id === bundleId) && date >= p.starts_on && date <= p.ends_on
+  return (p.bundle_id === null || p.bundle_id === bundleId) && date >= p.starts_date && date <= p.ends_date
 }
 
 /** 월=1 … 일=64 비트. date는 YYYY-MM-DD */
@@ -66,7 +66,7 @@ export function plan(
   pauses: PauseRow[] = [],
 ): PlannedDose[] {
   return schedules
-    .filter((s) => date >= s.starts_on && (s.ends_on === null || date <= s.ends_on))
+    .filter((s) => date >= s.starts_date && (s.ends_date === null || date <= s.ends_date))
     .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)))
     .flatMap((s) => {
       const time = s.fixed_time ?? (s.slot ? (lifeTime[s.slot] ?? DEFAULT_LIFE_TIME[s.slot]) : null)
@@ -104,15 +104,15 @@ export function currentSchedules(rows: Row[], today: string): (Row & { from: str
     x.setUTCDate(x.getUTCDate() + 1)
     return x.toISOString().slice(0, 10)
   }
-  const live = rows.filter((s) => !s.ends_on || String(s.ends_on) >= today)
+  const live = rows.filter((s) => !s.ends_date || String(s.ends_date) >= today)
   if (live.length === 0) return rows.map((s) => ({ ...s, from: null }))
   return live
     .filter(
       (s) =>
-        !s.ends_on ||
+        !s.ends_date ||
         !rows.some(
-          (o) => o.id !== s.id && o.bundle_id === s.bundle_id && String(o.starts_on) === next(String(s.ends_on)),
+          (o) => o.id !== s.id && o.bundle_id === s.bundle_id && String(o.starts_date) === next(String(s.ends_date)),
         ),
     )
-    .map((s) => ({ ...s, from: String(s.starts_on ?? '') > today ? String(s.starts_on) : null }))
+    .map((s) => ({ ...s, from: String(s.starts_date ?? '') > today ? String(s.starts_date) : null }))
 }

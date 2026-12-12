@@ -114,7 +114,7 @@ def seed(s: Session, today: date | None = None) -> dict:
                     "person_id": KID,
                     "bundle_id": BUNDLE,
                     "slot": slot,
-                    "starts_on": today,
+                    "starts_date": today,
                 },
             )
         for name in MEDS:
@@ -127,7 +127,7 @@ def seed(s: Session, today: date | None = None) -> dict:
                     "bundle_id": BUNDLE,
                     "name": name,
                     "source": "manual",
-                    "prescribed_on": today,
+                    "prescribed_date": today,
                     "days_supply": 7,
                 },
             )

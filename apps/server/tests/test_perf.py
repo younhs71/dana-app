@@ -51,7 +51,7 @@ def seed(mom: Phone, kid: str) -> None:
         base.append(
             up(
                 "dose_schedule",
-                {"id": sid, "person_id": kid, "bundle_id": bundle, "slot": slot, "starts_on": start.isoformat()},
+                {"id": sid, "person_id": kid, "bundle_id": bundle, "slot": slot, "starts_date": start.isoformat()},
             )
         )
         base.append(up("schedule_item", {"id": nid(), "person_id": kid, "schedule_id": sid, "medication_id": med}))

@@ -188,7 +188,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   }
   /**
    * '이후 모두'(D-056): 오늘 이 때를 이미 적었거나 시각이 지났으면 오늘 회차는 원래 시각 그대로 두고
-   * 일정을 나눈다 — 지금 일정은 오늘까지(ends_on), 바꾼 시각의 새 일정은 내일부터(서버가 '시각 바뀜'을 남김).
+   * 일정을 나눈다 — 지금 일정은 오늘까지(ends_date), 바꾼 시각의 새 일정은 내일부터(서버가 '시각 바뀜'을 남김).
    * 오늘 이 때가 아직이고 답도 없으면 지금처럼 그 일정의 시각만 바꾼다(오늘 알림도 옮겨 감).
    */
   async function fromNowOn(sch: Row, at: string) {
@@ -200,7 +200,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
       return
     }
     const tomorrow = addDays(today, 1)
-    await app.store.write('dose_schedule', { id: sch.id, ends_on: today })
+    await app.store.write('dose_schedule', { id: sch.id, ends_date: today })
     const items = await app.store.select('schedule_item', { schedule_id: sch.id })
     const id = newId()
     await app.store.write('dose_schedule', {
@@ -211,8 +211,8 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
       fixed_time: at,
       meal: sch.meal ?? 'any',
       alert_mode: sch.alert_mode ?? 'sound',
-      starts_on: tomorrow,
-      ends_on: sch.ends_on && String(sch.ends_on) >= tomorrow ? sch.ends_on : null,
+      starts_date: tomorrow,
+      ends_date: sch.ends_date && String(sch.ends_date) >= tomorrow ? sch.ends_date : null,
     })
     for (const it of items)
       await app.store.write('schedule_item', {
@@ -228,7 +228,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   if (!bundle) return <Screen id="M7" title="약 고치기" onBack={props.onBack} children={null} />
   const ended =
     bundle.status === 'ended' ||
-    (schedules.length > 0 && schedules.every((x) => x.ends_on && String(x.ends_on) < todayIso()))
+    (schedules.length > 0 && schedules.every((x) => x.ends_date && String(x.ends_date) < todayIso()))
 
   async function stopNow() {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'ended' })
@@ -236,19 +236,19 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     setStop(false)
     props.onBack()
   }
-  // D-045 M9 언제부터: 내일·고른 날부터 그만 → 그 전날까지만 일정(ends_on). 그날이 지나면 '끝난 약'에 보임
+  // D-045 M9 언제부터: 내일·고른 날부터 그만 → 그 전날까지만 일정(ends_date). 그날이 지나면 '끝난 약'에 보임
   async function stopFrom(day: string) {
     const last = addDays(day, -1)
-    for (const sc of schedules) await app.store.write('dose_schedule', { id: sc.id, ends_on: last })
+    for (const sc of schedules) await app.store.write('dose_schedule', { id: sc.id, ends_date: last })
     app.bump()
     setStop(false)
     setSaved(`${monthDay(day)}부터 그만 먹어요 · ${monthDay(last)}까지 알려 드려요`)
   }
   const lastDay =
-    schedules.length && schedules.every((x) => x.ends_on)
+    schedules.length && schedules.every((x) => x.ends_date)
       ? String(
           schedules
-            .map((x) => x.ends_on)
+            .map((x) => x.ends_date)
             .sort()
             .reverse()[0],
         )
@@ -256,7 +256,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   async function restart() {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'active' })
     // M9 날짜로 끝낸 일정도 다시 열어 둠
-    for (const sc of schedules) if (sc.ends_on) await app.store.write('dose_schedule', { id: sc.id, ends_on: null })
+    for (const sc of schedules) if (sc.ends_date) await app.store.write('dose_schedule', { id: sc.id, ends_date: null })
     app.bump()
     setSaved('다시 먹는 약으로 옮겼어요. 알림도 다시 와요')
   }
@@ -284,7 +284,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
                 <small className="sub" style={{ display: 'block' }}>
                   한 번에 {Number(m.amount)}
                   {String(m.unit)}
-                  {m.ends_on ? ` · ${monthDay(String(m.ends_on))}까지` : ''}
+                  {m.ends_date ? ` · ${monthDay(String(m.ends_date))}까지` : ''}
                 </small>
               </span>
               {/* I-045: 한 번 양 바꾸기(바뀐 이력 '양 바뀜' — 서버가 남김) */}

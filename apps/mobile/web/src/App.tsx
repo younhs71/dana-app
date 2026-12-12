@@ -23,6 +23,7 @@ import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
+import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
@@ -449,8 +450,12 @@ function Root() {
       setVersionCall(
         native
           ? async () => {
-              const r = await api<{ update_native?: boolean }>({ method: 'GET', path: '/v1/app/version' })
+              const r = await api<{ update_native?: boolean; drug_dict?: string }>({
+                method: 'GET',
+                path: '/v1/app/version',
+              })
               if (r.data?.update_native) markUpdateRequired()
+              noteDictVersion(r.data?.drug_dict)
               return r.status
             }
           : null,

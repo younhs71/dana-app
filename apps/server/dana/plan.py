@@ -28,7 +28,7 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
     s, b, lt = TABLES["dose_schedule"], TABLES["med_bundle"], TABLES["life_time"]
     weekend = day.weekday() >= 5  # 토·일은 주말 시각이 있으면 그것(MR1, 12/5 팀장)
     life = {
-        r.slot: (r.weekend_at if weekend and r.weekend_at else r.at_time)
+        r.slot: (r.weekend_time if weekend and r.weekend_time else r.at_time)
         for r in db.execute(sa.select(lt).where(lt.c.person_id == person_id, lt.c.deleted_at.is_(None)))
     }
     rows = db.execute(
@@ -39,8 +39,8 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
             s.c.deleted_at.is_(None),
             b.c.deleted_at.is_(None),
             b.c.status == "active",
-            s.c.starts_on <= day,
-            sa.or_(s.c.ends_on.is_(None), s.c.ends_on >= day),
+            s.c.starts_date <= day,
+            sa.or_(s.c.ends_date.is_(None), s.c.ends_date >= day),
         )
     ).all()
     # 알림 쉬기(M10): 그날을 덮는 쉬기 줄. bundle_id가 없으면 모든 약
@@ -49,7 +49,7 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
         (str(r.bundle_id) if r.bundle_id else None)
         for r in db.execute(
             sa.select(mp.c.bundle_id).where(
-                mp.c.person_id == person_id, mp.c.deleted_at.is_(None), mp.c.starts_on <= day, mp.c.ends_on >= day
+                mp.c.person_id == person_id, mp.c.deleted_at.is_(None), mp.c.starts_date <= day, mp.c.ends_date >= day
             )
         )
     }

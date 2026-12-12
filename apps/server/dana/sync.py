@@ -32,7 +32,7 @@ _NS = uuid.UUID(spec.DOSE_NAMESPACE)
 NO_CLIENT_INSERT = {"person", "care_link", "scenario_def", "med_change"}
 NO_CLIENT_UPDATE = {"care_link", "scenario_def", "med_change", *spec.INSERT_ONLY}
 FUTURE_COLUMNS = {("dose_occurrence", "taken_at"), ("prn_dose", "taken_at"), ("symptom_record", "started_at")}
-PAST_DATES = {("med_bundle", "received_on"), ("medication", "prescribed_on")}
+PAST_DATES = {("med_bundle", "received_date"), ("medication", "prescribed_date")}
 
 
 def occurrence_id(schedule_id: str, local_date: str) -> str:
@@ -103,11 +103,11 @@ def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict
         out["entered_by"] = actor.person_id  # 폰 값을 믿지 않는다(R17)
     if table == "dose_occurrence" and out.get("taken_at") is not None and out.get("planned_at") is not None:
         out["late_entry"] = abs(out["taken_at"] - out["planned_at"]) > LATE_AFTER
-    if table == "medication" and out.get("prescribed_on") and out.get("days_supply"):
+    if table == "medication" and out.get("prescribed_date") and out.get("days_supply"):
         # D-083: 폰이 끝날을 함께 보내면(앞 약 끝난 다음 날부터 이어서 · 오래된 봉투는 오늘부터) 그 날을 쓴다
-        computed = out["prescribed_on"] + timedelta(days=out["days_supply"] - 1)
-        given = out.get("ends_on")
-        out["ends_on"] = given if given and given >= computed else computed
+        computed = out["prescribed_date"] + timedelta(days=out["days_supply"] - 1)
+        given = out.get("ends_date")
+        out["ends_date"] = given if given and given >= computed else computed
     if table == "symptom_record" and new and "place_id" in out:
         sp = TABLES["symptom_place"]
         src = db.execute(sa.select(sp).where(sp.c.id == out["place_id"])).first()
@@ -183,7 +183,7 @@ def _time_only(table: str, changes: dict, current: Any) -> bool:
 
 def _continues(db: Session, v: dict) -> bool:
     """새 일정이 같은 묶음의 앞 일정이 끝난 다음 날부터 이어지는지(일정 나누기 = 시각 바뀜)"""
-    starts = v.get("starts_on")
+    starts = v.get("starts_date")
     if not starts or not v.get("bundle_id"):
         return False
     t = TABLES["dose_schedule"]
@@ -194,7 +194,7 @@ def _continues(db: Session, v: dict) -> bool:
         sa.select(t.c.id)
         .where(
             t.c.bundle_id == v["bundle_id"],
-            t.c.ends_on == day_before,
+            t.c.ends_date == day_before,
             t.c.id != v.get("id"),
             t.c.deleted_at.is_(None),
         )
@@ -369,7 +369,7 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         changes = {
             k: x
             for k, x in derive(db, table, merged, actor, new=False).items()
-            if k in changes or k in ("late_entry", "ends_on")
+            if k in changes or k in ("late_entry", "ends_date")
         }
     n = rows.update(
         db,

@@ -88,14 +88,14 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
   const person = app.person!
   const life = useRows('life_time', { person_id: person })
   const existing = useRows('medication', { person_id: person })
-  const bundles = useRows('med_bundle', { person_id: person }, 'received_on desc', 30)
+  const bundles = useRows('med_bundle', { person_id: person }, 'received_date desc', 30)
   const oldSchedules = useRows('dose_schedule', { person_id: person })
   const oldItems = useRows('schedule_item', { person_id: person })
   const lifeAt = (s: Slot) => String(life.find((l) => l.slot === s)?.at_time ?? DEFAULT_LIFE_TIME[s])
   // D-077 ②: 보이는 시각은 앞 0 없이(7:30, I-018)
   const lifeShow = (s: Slot) => hhmm(lifeAt(s))
 
-  const allPause = useActivePauses(person).find((p) => !p.bundle_id && String(p.starts_on) <= todayIso())
+  const allPause = useActivePauses(person).find((p) => !p.bundle_id && String(p.starts_date) <= todayIso())
   const [step, setStep] = useState<Step>('MA1')
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const [history, setHistory] = useState<Step[]>([])
@@ -201,11 +201,11 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
     })
     // 앞 묶음이 아직 먹는 중이면(끝날이 오늘 이후) 저장 때 이어 갈지 묻는다
     const today = todayIso()
-    const live = scheds.filter((x) => !x.ends_on || String(x.ends_on) >= today)
-    const ends = live.some((x) => !x.ends_on)
+    const live = scheds.filter((x) => !x.ends_date || String(x.ends_date) >= today)
+    const ends = live.some((x) => !x.ends_date)
       ? null
       : live
-          .map((x) => String(x.ends_on))
+          .map((x) => String(x.ends_date))
           .sort()
           .pop()
     // 끝날 없이 먹는 묶음이면 이어서는 없음(ends null) — 오늘부터 바꾸기 / 따로 하나 더만
@@ -249,7 +249,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
             !x.deleted_at &&
             x.slot === slot &&
             !(joinMode && joinMode !== 'both' && x.bundle_id === refillPrev?.id) &&
-            (!x.ends_on || String(x.ends_on) >= (joinMode === 'continue' ? startOn : today)) &&
+            (!x.ends_date || String(x.ends_date) >= (joinMode === 'continue' ? startOn : today)) &&
             bundles.some((b) => b.id === x.bundle_id && b.status === 'active') &&
             oldItems.some(
               (i) =>
@@ -281,10 +281,10 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         amount: m.amount,
         unit: m.unit,
         is_prn: false,
-        prescribed_on: received,
+        prescribed_date: received,
         days_supply: keepTaking ? null : days,
         // D-083: 화면에 보인 끝날(이어서 · 오래된 봉투는 그날부터) 그대로
-        ends_on: keepTaking || !days ? null : endsOn,
+        ends_date: keepTaking || !days ? null : endsOn,
         remaining: left[m.id] ?? null,
         remind_before_end: !keepTaking && afterEnd === 'again',
         ...(m.shape ? { shape: m.shape } : {}),
@@ -298,8 +298,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         fixed_time: null,
         meal,
         alert_mode: quiet ? 'quiet' : 'sound',
-        starts_on: startOn,
-        ends_on: keepTaking ? null : endsOn,
+        starts_date: startOn,
+        ends_date: keepTaking ? null : endsOn,
       })
       const inBundle = meds.filter((m) => together !== 'single' && usedInBundle.has(m.id))
       if (inBundle.length > 0) {
@@ -309,7 +309,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           id: bid,
           kind: 'bundle',
           name: bundleName(),
-          received_on: received,
+          received_date: received,
           hospital: hospital || null,
           from_photo: Boolean(photo),
           status: 'active',
@@ -338,7 +338,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
           id: bid,
           kind: 'single',
           name: m.name,
-          received_on: received,
+          received_date: received,
           hospital: hospital || null,
           from_photo: Boolean(photo),
           status: 'active',
@@ -359,8 +359,8 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         // 오늘부터 바꾸기: 앞 묶음은 어제까지(오늘 적은 기록은 그대로) · 끝난 약으로
         const yesterday = addDays(todayIso(), -1)
         for (const x of oldSchedules.filter((x) => x.bundle_id === refillPrev.id && !x.deleted_at))
-          if (!x.ends_on || String(x.ends_on) > yesterday)
-            await s.write('dose_schedule', { id: x.id, ends_on: yesterday })
+          if (!x.ends_date || String(x.ends_date) > yesterday)
+            await s.write('dose_schedule', { id: x.id, ends_date: yesterday })
         await s.write('med_bundle', { id: refillPrev.id, status: 'ended' })
       }
       app.bump()
@@ -382,7 +382,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
         id: bid,
         kind: 'single',
         name: draft.name,
-        received_on: todayIso(),
+        received_date: todayIso(),
         from_photo: false,
         status: 'active',
       })
@@ -791,7 +791,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
                 chev
                 icon={ICONS.pill}
                 title={String(b.name)}
-                sub={`${b.received_on ? `${monthDay(String(b.received_on))} 받음 · ` : ''}${
+                sub={`${b.received_date ? `${monthDay(String(b.received_date))} 받음 · ` : ''}${
                   existing.filter((m) => m.bundle_id === b.id && !m.deleted_at).length
                 }개 약${b.status === 'ended' ? ' · 끝난 약' : ''}`}
                 onClick={() => refill(b)}
@@ -1140,7 +1140,7 @@ export function AddMed(props: { onClose: () => void; onDone: () => void }) {
               why={
                 // D-077 ①: 모든 약 알림 쉬는 중이면 그 끝날까지는 알리지 않음
                 allPause
-                  ? `알림 쉬는 중이라 ${monthDay(String(allPause.ends_on))}까지는 알리지 않아요.`
+                  ? `알림 쉬는 중이라 ${monthDay(String(allPause.ends_date))}까지는 알리지 않아요.`
                   : '먹을 시간이 되면 알려 드려요.'
               }
             />

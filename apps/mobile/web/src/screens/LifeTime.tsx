@@ -15,12 +15,12 @@ export function LifeTime(props: { onBack: () => void }) {
   const [saved, setSaved] = useState('')
   const slots: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
 
-  const [weekendOpen, setWeekendOpen] = useState(() => life.some((l) => l.weekend_at))
-  const hasWeekend = weekendOpen || life.some((l) => l.weekend_at)
+  const [weekendOpen, setWeekendOpen] = useState(() => life.some((l) => l.weekend_time))
+  const hasWeekend = weekendOpen || life.some((l) => l.weekend_time)
 
   async function setTime(slot: Slot, at: string, weekend = false) {
     const row = life.find((l) => l.slot === slot)
-    const col = weekend ? 'weekend_at' : 'at_time'
+    const col = weekend ? 'weekend_time' : 'at_time'
     await app.store.write(
       'life_time',
       row
@@ -81,7 +81,7 @@ export function LifeTime(props: { onBack: () => void }) {
                     type="time"
                     aria-label={`주말 ${SLOT_LABEL[s]}`}
                     data-testid={`MR1-weekend-${s}`}
-                    value={String(row?.weekend_at ?? '')}
+                    value={String(row?.weekend_time ?? '')}
                     onChange={(e) => setTime(s, e.target.value, true)}
                   />
                 </label>

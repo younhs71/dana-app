@@ -35,8 +35,8 @@ export function SelfFirstCard(props: { addMed: () => void }) {
   async function stopPause(p: Row) {
     // M10과 같게: 오늘 시작한 쉬기는 지우고, 지난날부터 쉰 것은 어제로 끝냄
     const today = todayIso()
-    if (String(p.starts_on) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
-    else await app.store.write('med_pause', { id: p.id, ends_on: addDays(today, -1) })
+    if (String(p.starts_date) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
+    else await app.store.write('med_pause', { id: p.id, ends_date: addDays(today, -1) })
     app.bump()
   }
   async function answer(a: 'taken' | 'not_taken') {
@@ -45,12 +45,12 @@ export function SelfFirstCard(props: { addMed: () => void }) {
     app.bump()
   }
   // D-071: 모든 약 알림 쉬는 중이면 약이 없는 사람처럼 보이지 않게
-  const pause = pauses.find((p) => !p.bundle_id && String(p.starts_on) <= todayIso())
+  const pause = pauses.find((p) => !p.bundle_id && String(p.starts_date) <= todayIso())
   if (doses.length === 0 && pause)
     return (
       <div className="first-card" data-testid="H1-first">
         <div className="fc-top">알림 쉬는 중</div>
-        <div className="fc-mid">{monthDay(String(pause.ends_on))}까지</div>
+        <div className="fc-mid">{monthDay(String(pause.ends_date))}까지</div>
         <div className="fc-sub">쉬는 동안은 약 시간에 묻지 않아요</div>
         <div className="fc-btns">
           <button className="fc-no" data-testid="H1-pause-stop" onClick={() => void stopPause(pause)}>

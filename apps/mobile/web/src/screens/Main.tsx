@@ -414,7 +414,7 @@ export function ChatRoom(props: {
     }
   }, [app.people, app.person, app.me, subject?.phone_kind])
   // 인트로에서 이름만 넣은 약: 기간(며칠분)이 비어 있으면 채우기(Q-40)
-  const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_on)
+  const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_date)
   const todo: [string, ScenarioGo][] = [
     ...(alarmOff === 'notifications'
       ? ([['알림 켜기 · 꺼져 있으면 약 시간을 알려 드릴 수 없어요', 'alarm']] as [string, ScenarioGo][])
@@ -1093,7 +1093,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
   const recent = useRows('symptom_record', where, 'started_at desc', 30).filter((r) => !r.deleted_at)
   const places = useRows('symptom_place', where).filter((p) => p.important)
   const homeBundles = useRows('med_bundle', where)
-  const meds = useRows('medication', where).filter((m) => m.ends_on && String(m.ends_on) >= today)
+  const meds = useRows('medication', where).filter((m) => m.ends_date && String(m.ends_date) >= today)
   const visits = useRows('visit', where, 'starts_at').filter(
     (v) => !v.deleted_at && new Date(String(v.starts_at)).getTime() >= nowMs() - 3 * 3600_000,
   )
@@ -1165,7 +1165,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
         <div className={left <= 7 ? 'card' : 'card soft'}>
           <strong>약 남은 양{left <= 7 ? ' · 곧 떨어져요' : ''}</strong>
           <small style={{ display: 'block' }} className="sub">
-            {String(soon.name)} · {left}일치 남았어요 · {monthDay(String(soon.ends_on))}까지
+            {String(soon.name)} · {left}일치 남았어요 · {monthDay(String(soon.ends_date))}까지
           </small>
         </div>
       )}
@@ -1242,7 +1242,7 @@ function MyMedsOne(props: {
   const today = todayIso()
   const overByDate = (b: (typeof bundles)[number]) => {
     const sc = schedules.filter((x) => x.bundle_id === b.id)
-    return sc.length > 0 && sc.every((x) => x.ends_on && String(x.ends_on) < today)
+    return sc.length > 0 && sc.every((x) => x.ends_date && String(x.ends_date) < today)
   }
   const shown = bundles.filter((b) => (b.status === 'ended' || overByDate(b)) === ended)
   const isPrn = (b: (typeof bundles)[number]) => meds.some((m) => m.bundle_id === b.id && m.is_prn)
@@ -1274,7 +1274,7 @@ function MyMedsOne(props: {
         </div>
       )}
       {shown.map((b) => {
-        const ends = meds.find((m) => m.bundle_id === b.id && m.ends_on)
+        const ends = meds.find((m) => m.bundle_id === b.id && m.ends_date)
         return (
           <div key={b.id} className="group med-group">
             <button
@@ -1284,7 +1284,7 @@ function MyMedsOne(props: {
               <Badge d={isPrn(b) ? ICONS.drop : ICONS.pill} small />
               <strong className="grow">{String(b.name)}</strong>
               {isPrn(b) && <span className="pill">필요할 때</span>}
-              {ends && !ended && <span className="pill on">{monthDay(String(ends.ends_on))}까지</span>}
+              {ends && !ended && <span className="pill on">{monthDay(String(ends.ends_date))}까지</span>}
               <span className="chev" aria-hidden>
                 ›
               </span>

@@ -57,7 +57,7 @@ export async function writeOnboardMeds(
     id: bid,
     kind: meds.length > 1 ? 'bundle' : 'single',
     name: meds.length > 1 ? `${Number(received.slice(5, 7))}/${Number(received.slice(8))} 처음 넣은 약` : meds[0].name,
-    received_on: received,
+    received_date: received,
     from_photo: false,
     status: 'active',
   })
@@ -71,7 +71,7 @@ export async function writeOnboardMeds(
       amount: m.amount,
       unit: m.unit,
       is_prn: false,
-      prescribed_on: received,
+      prescribed_date: received,
       days_supply: days,
       remaining: null,
       remind_before_end: Boolean(days),
@@ -86,8 +86,8 @@ export async function writeOnboardMeds(
       fixed_time: null,
       meal: 'after',
       alert_mode: 'sound',
-      starts_on: todayIso(),
-      ends_on: endsOn,
+      starts_date: todayIso(),
+      ends_date: endsOn,
     })
     for (const m of meds)
       await s.write('schedule_item', {

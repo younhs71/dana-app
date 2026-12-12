@@ -78,7 +78,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
   const againOn = flag(ds?.ask_again, true)
   const bodyOn = flag(ds?.body_ask, true)
   const nightOn = ds ? ds.night_close_on !== false : true
-  const nightAt = String(ds?.night_close_at ?? '22:00').slice(0, 5)
+  const nightAt = String(ds?.night_close_time ?? '22:00').slice(0, 5)
   const setNight = async (row: Record<string, unknown>) => {
     await app.store.write('device_setting', ds ? { id: ds.id, ...row } : { id: newId(), ...row })
     app.bump()
@@ -193,7 +193,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
                   type="time"
                   aria-label="밤 정리 시각"
                   value={nightAt}
-                  onChange={(e) => e.target.value && setNight({ night_close_at: e.target.value })}
+                  onChange={(e) => e.target.value && setNight({ night_close_time: e.target.value })}
                 />
               </label>
             )}

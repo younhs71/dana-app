@@ -264,11 +264,14 @@ def test_name_dict_api(client, db):  # noqa: ANN001
     assert rows["100"] == ["100", drugs.name_key("약에이정 500밀리그램"), "약에이정 500밀리그램", "641600010", 0]
     assert rows["103"][4] == 1 and rows["101"][3] is None
     etag = r.headers["etag"]
+    # F-06(SRV-VER-01): 앱 판 확인이 같은 사전 판을 알려 준다 → 폰이 다르면 바로 받음
+    assert client.get("/v1/app/version").json()["drug_dict"] == etag
     same = client.get("/v1/drugs/dict", headers={**phone.h, "If-None-Match": etag})
     assert same.status_code == 304 and same.content == b""
     # 배치가 새로 한 바퀴 끝나면 ETag가 바뀐다
     drugs.step(db, now + timedelta(hours=23), fake({"item": ITEMS[:4], "pill": PILLS, "easy": EASY}), 30)
     r2 = client.get("/v1/drugs/dict", headers={**phone.h, "If-None-Match": etag})
     assert r2.status_code == 200 and r2.headers["etag"] != etag
+    assert client.get("/v1/app/version").json()["drug_dict"] == r2.headers["etag"]
     raw2 = gzip.decompress(r2.content) if r2.content[:2] == b"\x1f\x8b" else r2.content
     assert len(json.loads(raw2)["items"]) == 4

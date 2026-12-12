@@ -87,7 +87,7 @@ class DoseRepo(private val d: DanaDb) {
     ).use { it.moveToFirst() && it.getInt(0) == 0 }
 
     fun schedules(person: String): List<DosePlanner.Schedule> = d.db.query(
-        "SELECT s.id, s.bundle_id, s.slot, s.fixed_time, s.alert_mode, s.starts_on, s.ends_on FROM dose_schedule s " +
+        "SELECT s.id, s.bundle_id, s.slot, s.fixed_time, s.alert_mode, s.starts_date, s.ends_date FROM dose_schedule s " +
             "JOIN med_bundle b ON b.id = s.bundle_id " +
             "WHERE s.person_id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL AND b.status = 'active'",
         arrayOf(person)
@@ -105,9 +105,9 @@ class DoseRepo(private val d: DanaDb) {
         }.toList()
     }
 
-    /** 생활 시간. 토·일은 주말 시각(weekend_at)이 있으면 그것(MR1) */
+    /** 생활 시간. 토·일은 주말 시각(weekend_time)이 있으면 그것(MR1) */
     fun lifeTime(person: String, date: LocalDate? = null): Map<String, LocalTime> = d.db.query(
-        "SELECT slot, at_time, weekend_at FROM life_time WHERE person_id = ? AND deleted_at IS NULL",
+        "SELECT slot, at_time, weekend_time FROM life_time WHERE person_id = ? AND deleted_at IS NULL",
         arrayOf(person)
     ).use { c ->
         val weekend = date != null && date.dayOfWeek.value >= 6
@@ -135,7 +135,7 @@ class DoseRepo(private val d: DanaDb) {
     }
 
     fun pauses(person: String): List<DosePlanner.Pause> = d.db.query(
-        "SELECT bundle_id, starts_on, ends_on FROM med_pause WHERE person_id = ? AND deleted_at IS NULL",
+        "SELECT bundle_id, starts_date, ends_date FROM med_pause WHERE person_id = ? AND deleted_at IS NULL",
         arrayOf(person)
     ).use { c ->
         generateSequence {

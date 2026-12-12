@@ -148,7 +148,7 @@ def attach_device(db: Session, device: Device, person_id: str, role: str) -> Non
                 "device_id": str(device.id),
                 "quiet_start": time(22),
                 "quiet_end": time(7),
-                "night_close_at": time(22),
+                "night_close_time": time(22),
                 "night_close_on": not (role == "patient_phone" and kind == "child"),
             },
             actor_person=person_id,

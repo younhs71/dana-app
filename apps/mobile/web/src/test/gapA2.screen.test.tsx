@@ -61,7 +61,7 @@ describe('D-045 M9 언제부터 그만', () => {
       person_id: me,
       bundle_id: b,
       slot: 'morning',
-      starts_on: todayIso(),
+      starts_date: todayIso(),
     })
     renderWith(<BundleEdit bundleId={b} onBack={vi.fn()} />, ctx, me)
     const stopBtn = await screen.findByText('그만 먹기')
@@ -75,8 +75,8 @@ describe('D-045 M9 언제부터 그만', () => {
       fireEvent.click(screen.getByTestId('M9-stop'))
     })
     const row = (await ctx.store.select('dose_schedule', { id: sc }))[0]
-    expect(row.ends_on).toBe(todayIso())
-    expect(addDays(String(row.ends_on), 1)).toBe(addDays(todayIso(), 1))
+    expect(row.ends_date).toBe(todayIso())
+    expect(addDays(String(row.ends_date), 1)).toBe(addDays(todayIso(), 1))
     expect(await screen.findByTestId('M7-until')).toBeTruthy()
   })
 })
@@ -107,8 +107,8 @@ describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
       bundle_id: b,
       slot: null,
       fixed_time: '00:01',
-      starts_on: todayIso(),
-      ends_on: null,
+      starts_date: todayIso(),
+      ends_date: null,
     })
     const d = (await ctx.store.doses(todayIso(), me))[0]
     await ctx.store.answer(d.id, 'taken', { personId: me })

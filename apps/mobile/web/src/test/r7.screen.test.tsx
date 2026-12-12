@@ -25,8 +25,8 @@ describe('R7', () => {
       id: newId(),
       person_id: me,
       bundle_id: null,
-      starts_on: todayIso(),
-      ends_on: addDays(todayIso(), 6),
+      starts_date: todayIso(),
+      ends_date: addDays(todayIso(), 6),
     })
     renderWith(<Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} />, ctx, me)
     await settle()

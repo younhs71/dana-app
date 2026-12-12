@@ -33,8 +33,8 @@ async function schedule(ctx: ReturnType<typeof makeCtx>, person: string, at: str
     bundle_id: b,
     slot: null,
     fixed_time: at,
-    starts_on: todayIso(),
-    ends_on: null,
+    starts_date: todayIso(),
+    ends_date: null,
   })
   return (await ctx.store.doses(todayIso(), person))[0]
 }
@@ -171,7 +171,7 @@ describe('D-056 시각 이후 모두', () => {
     expect(today.plannedAt.slice(11, 16)).toBe('00:01')
     const all = await ctx.store.select('dose_schedule', { bundle_id: d.bundleId })
     expect(all).toHaveLength(2)
-    expect(all.find((x) => x.id === d.scheduleId)!.ends_on).toBe(todayIso())
+    expect(all.find((x) => x.id === d.scheduleId)!.ends_date).toBe(todayIso())
     expect(all.find((x) => x.id !== d.scheduleId)!.fixed_time).toBe('14:00')
   })
 })

@@ -1,4 +1,4 @@
--- schema-hash: a297f285a813
+-- schema-hash: 5a28febe2a8e
 -- 다나 폰 DB 스키마. apps/server/scripts/gen_phone_schema.py가 만든다. 손으로 고치지 않는다.
 -- 원본: apps/server/dana/schema_spec.py (테이블정의서 '폰_컬럼정의' 시트와 같다)
 
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS life_time (
   deleted_at INTEGER,
   slot TEXT NOT NULL,
   at_time TEXT NOT NULL,
-  weekend_at TEXT
+  weekend_time TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_life_time_person ON life_time (person_id);
 
@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS med_bundle (
   deleted_at INTEGER,
   kind TEXT NOT NULL,
   name TEXT NOT NULL,
-  received_on TEXT,
+  received_date TEXT,
   hospital TEXT,
   pharmacy TEXT,
   pharmacy_phone TEXT,
@@ -137,9 +137,9 @@ CREATE TABLE IF NOT EXISTS medication (
   unit TEXT NOT NULL,
   shape TEXT,
   is_prn INTEGER NOT NULL,
-  prescribed_on TEXT,
+  prescribed_date TEXT,
   days_supply INTEGER,
-  ends_on TEXT,
+  ends_date TEXT,
   remaining INTEGER,
   remind_before_end INTEGER NOT NULL
 );
@@ -160,8 +160,8 @@ CREATE TABLE IF NOT EXISTS dose_schedule (
   fixed_time TEXT,
   meal TEXT NOT NULL,
   alert_mode TEXT NOT NULL,
-  starts_on TEXT NOT NULL,
-  ends_on TEXT
+  starts_date TEXT NOT NULL,
+  ends_date TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_dose_schedule_person ON dose_schedule (person_id);
 
@@ -370,8 +370,8 @@ CREATE TABLE IF NOT EXISTS med_pause (
   updated_device TEXT NOT NULL,
   deleted_at INTEGER,
   bundle_id TEXT,
-  starts_on TEXT NOT NULL,
-  ends_on TEXT NOT NULL,
+  starts_date TEXT NOT NULL,
+  ends_date TEXT NOT NULL,
   reason TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_med_pause_person ON med_pause (person_id);
@@ -514,7 +514,7 @@ CREATE TABLE IF NOT EXISTS device_setting (
   sound INTEGER NOT NULL,
   fullscreen_alarm INTEGER NOT NULL,
   night_close_on INTEGER NOT NULL,
-  night_close_at TEXT NOT NULL,
+  night_close_time TEXT NOT NULL,
   pre_alarm INTEGER NOT NULL,
   on_time INTEGER NOT NULL,
   ask_again INTEGER NOT NULL,
