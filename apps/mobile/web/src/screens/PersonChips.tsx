@@ -17,17 +17,20 @@ export function PersonChips(props: { all?: boolean }) {
           전체
         </button>
       )}
-      {app.persons.map((p) => (
-        <button
-          key={p.id}
-          role="tab"
-          aria-selected={!all && p.id === app.person}
-          className={!all && p.id === app.person ? 'chip on' : 'chip'}
-          onClick={() => app.setPerson(p.id)}
-        >
-          {p.id === app.me ? '나' : String(p.display_name)}
-        </button>
-      ))}
+      {/* GM 사람 탭: 챙기는 사람이 먼저, 나는 맨 뒤(와이어프레임 GM1) */}
+      {[...app.persons]
+        .sort((a, b) => Number(a.id === app.me) - Number(b.id === app.me))
+        .map((p) => (
+          <button
+            key={p.id}
+            role="tab"
+            aria-selected={!all && p.id === app.person}
+            className={!all && p.id === app.person ? 'chip on' : 'chip'}
+            onClick={() => app.setPerson(p.id)}
+          >
+            {p.id === app.me ? '나' : String(p.display_name)}
+          </button>
+        ))}
     </div>
   )
 }

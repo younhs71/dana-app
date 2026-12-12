@@ -123,30 +123,32 @@ export function WhoRecord(props: { onClose: () => void; symptom: () => void }) {
   return (
     <Sheet title="누구 기록할까요?" onClose={props.onClose} screenId="GR1" closeX>
       <p className="sub">보호자가 적은 기록은 &lsquo;{josa(anyCall, '가')} 대신&rsquo;으로 남아요</p>
-      {app.persons.map((p) => {
-        const id = String(p.id)
-        const me = id === app.me
-        const name = me ? '나' : String(p.display_name)
-        return (
-          <button
-            key={id}
-            className="gm2-tile gr1-row"
-            data-testid={`GR1-${me ? 'me' : id}`}
-            onClick={() => {
-              app.setPerson(id)
-              if (me) props.symptom()
-              else setWho(id)
-            }}
-          >
-            <span className="face name">{name.slice(0, 2)}</span>
-            <span className="grow">
-              <b>{name}</b>
-              <small>{me ? '내 아픈 곳 · 몸 상태' : '약 · 아픈 곳 · 상태 대신 적기'}</small>
-            </span>
-            ›
-          </button>
-        )
-      })}
+      {[...app.persons]
+        .sort((a, b) => Number(a.id === app.me) - Number(b.id === app.me))
+        .map((p) => {
+          const id = String(p.id)
+          const me = id === app.me
+          const name = me ? '나' : String(p.display_name)
+          return (
+            <button
+              key={id}
+              className="gm2-tile gr1-row"
+              data-testid={`GR1-${me ? 'me' : id}`}
+              onClick={() => {
+                app.setPerson(id)
+                if (me) props.symptom()
+                else setWho(id)
+              }}
+            >
+              <span className="face name">{name.slice(0, 2)}</span>
+              <span className="grow">
+                <b>{name}</b>
+                <small>{me ? '내 아픈 곳 · 몸 상태' : '약 · 아픈 곳 · 상태 대신 적기'}</small>
+              </span>
+              ›
+            </button>
+          )
+        })}
     </Sheet>
   )
 }

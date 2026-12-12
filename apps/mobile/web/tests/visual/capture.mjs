@@ -393,7 +393,7 @@ await branch('X2·X8', async () => {
 })
 
 // ── 보호자 · 아이 방(B5) — F3 · F3b · F4, 아주 많이 아픔 S5(낮) · S6(밤) ──
-await branch('F3·F3b·F4·S5·S10g·S6', async () => {
+await branch('F3·F3b·F4·S5·S10g', async () => {
   // 앞 갈래(진료 X8)에서 아래 탭이 보일 때까지 뒤로
   for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
     await click('뒤로')
@@ -441,6 +441,7 @@ await branch('F3·F3b·F4·S5·S10g·S6', async () => {
         place_id: place.id,
         place_name: place.name,
         severity_word: word,
+        severity: word === 'c_very' ? 5 : 3,
         started_at: new Date(at).toISOString(),
         local_date: '2026-12-07',
         entered_by: kid.id,
@@ -469,14 +470,61 @@ await branch('F3·F3b·F4·S5·S10g·S6', async () => {
   await click('아플 때 카드 · 병원 · 119 번호')
   await shot('S10g')
   await click('뒤로')
-  await page.clock.setFixedTime(new Date('2026-12-07T23:40:00+09:00'))
+  // 위험 카드는 확인하지 않은 채 둔다(GM2 걱정 카드 · 맨 끝 S6 밤)
   await click('뒤로')
-  await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
-  await page.waitForTimeout(400)
-  await shot('S6')
-  await page.clock.setFixedTime(new Date(FIXED_NOW))
-  await tid('F3-ack')
+})
+
+// ── 보호자 홈(B5) — GM1 전체 · GR1 누구 기록 · GM2 여러 명 중 한 사람(어머님을 더해 셋) ──
+await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4', async () => {
+  await click('홈', true)
+  const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
+  await chip('전체')
+  await page.waitForTimeout(300)
+  await shot('GM1')
+  await tid('tab-PLUS')
+  await shot('GR1')
+  await click('닫기', true)
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const id = crypto.randomUUID()
+    await d.store.write('person', {
+      id,
+      display_name: '어머님',
+      relation: 'parent',
+      phone_kind: 'none',
+      birth_year: 1950,
+    })
+    await d.store.write('care_link', {
+      id: crypto.randomUUID(),
+      person_id: id,
+      guardian_id: d.app.me,
+      permission: 'manage',
+    })
+    d.app.bump()
+  })
+  await page.waitForTimeout(300)
+  await chip('하늘이')
+  await page.waitForTimeout(300)
+  await shot('GM2')
+  await tid('GM2-records')
+  await shot('GM3')
   await click('뒤로')
+  await click('대화', true)
+  await shot('GM5')
+  await click('내 약', true)
+  await chip('하늘이').catch(() => undefined)
+  await shot('GM6')
+  await click('더보기', true)
+  await chip('어머님').catch(() => undefined)
+  await shot('GM7')
+  await click('알림')
+  await shot('GM8')
+  await click('뒤로')
+  await click('가족')
+  await shot('GM4')
+  await click('뒤로')
+  await click('홈', true)
+  await chip('전체')
 })
 
 // ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
@@ -486,6 +534,7 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
     const d = window.__danaDemo
     const kid = d.app.persons.find((p) => p.display_name === '하늘이')
     d.app.setMe(kid.id)
+    d.app.setPerson(kid.id)
   })
   await page.waitForTimeout(500)
   await shot('K1')
@@ -523,6 +572,24 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   })
   await page.waitForTimeout(600)
   await shot('K2L')
+})
+
+// ── S6 많이 아플 때 · 밤(맨 끝: 시각을 밤으로 옮기면 지난 약이 지나간 것으로 바뀌므로) ──
+await branch('S6', async () => {
+  await page.clock.setFixedTime(new Date('2026-12-07T23:40:00+09:00'))
+  await page.evaluate(() => {
+    const d = window.__danaDemo
+    localStorage.removeItem('dana.demoLock')
+    const mom = d.app.persons.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    d.app.setMe(mom.id)
+    d.app.setPerson(mom.id)
+  })
+  await page.waitForTimeout(500)
+  // 사람을 바꾸면 처음 안내(C7a)가 다시 뜰 수 있음
+  await click('알았어요').catch(() => undefined)
+  await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
+  await page.waitForTimeout(400)
+  await shot('S6')
 })
 
 await browser.close()
