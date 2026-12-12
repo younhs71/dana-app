@@ -12,7 +12,6 @@ import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { useBack } from '../ui/back'
-import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
@@ -30,7 +29,6 @@ export function ChatList(props: {
   onSeen?: () => void
 }) {
   const app = useApp()
-  const five = useLook().tabs5
   const [edit, setEdit] = useState(false)
   // 편집 중이면 폰 뒤로 버튼은 편집부터 끝낸다(앱이 뒤로 가지 않게)
   useBack(
@@ -80,8 +78,7 @@ export function ChatList(props: {
       </button>
       {props.firstTime && (
         <Sheet title="처음 한 번 · 다나 둘러보기" onClose={() => props.onSeen?.()}>
-          {/* I-015: 아래 칸 수(4·5)에 맞춰 */}
-          <strong>다나는 아래 {five ? '다섯' : '네'} 칸에서 찾아요</strong>
+          <strong>다나는 아래 다섯 칸에서 찾아요</strong>
           <div className="tour">
             <span>
               <b>대화</b>여남이와 가족
@@ -92,14 +89,12 @@ export function ChatList(props: {
             <span>
               <b>내 약</b>약 보기·추가
             </span>
-            {five && (
-              <span>
-                <b>진료</b>진료 일정·보여 줄 한 장
-              </span>
-            )}
+            <span>
+              <b>＋기록</b>아픈 곳 바로 적기
+            </span>
             <span>
               <b>더보기</b>
-              {five ? '가족·설정' : '진료·가족·설정'}
+              진료·가족·설정
             </span>
           </div>
           <button className="btn primary" data-testid="C7a-ok" onClick={props.onSeen}>

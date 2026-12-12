@@ -27,7 +27,7 @@ export function Display(props: { onBack: () => void }) {
     if (info?.secure) await DanaCore.setSecure({ on }).catch(() => undefined)
     await setCapture(on ? '1' : '0')
   }
-  // FR-PLT-008 처음 모습으로: 글자 크기 · 색 · 캐릭터 · 움직임 · 밤 · 크게 보기 · 아래 탭 5칸만(잠금 · 캡처 · 기록 · 알림은 그대로)
+  // FR-PLT-008 처음 모습으로: 글자 크기 · 색 · 캐릭터 · 움직임 · 밤 · 크게 보기만(잠금 · 캡처 · 기록 · 알림은 그대로)
   function resetLook() {
     setLook({
       pal: DEFAULT_LOOK.pal,
@@ -35,7 +35,6 @@ export function Display(props: { onBack: () => void }) {
       night: DEFAULT_LOOK.night,
       motion: DEFAULT_LOOK.motion,
       large: DEFAULT_LOOK.large,
-      tabs5: DEFAULT_LOOK.tabs5,
     })
     setTextSize('normal')
     setSize('normal')
@@ -170,12 +169,6 @@ export function Display(props: { onBack: () => void }) {
           sub="글자 20 · 버튼을 더 크게. 켜면 위 글자 크기보다 앞서요"
           onClick={() => setLook({ large: !look.large })}
         />
-        <Switch
-          on={look.tabs5}
-          title="아래 탭 5칸"
-          sub="진료를 더보기에서 꺼내 아래 탭에 둬요"
-          onClick={() => setLook({ tabs5: !look.tabs5 })}
-        />
       </div>
 
       {lockable && (
@@ -222,8 +215,8 @@ export function Display(props: { onBack: () => void }) {
       {reset && (
         <Sheet title="처음 모습으로 되돌릴까요?" onClose={() => setReset(false)}>
           <p className="sub">
-            글자 크기 · 색 · 캐릭터 · 움직임 · 야간 · 크게 보기 · 아래 탭 5칸을 처음 값으로 돌려요. 앱 잠금 · 화면 캡처
-            · 기록 · 알림은 그대로예요
+            글자 크기 · 색 · 캐릭터 · 움직임 · 야간 · 크게 보기를 처음 값으로 돌려요. 앱 잠금 · 화면 캡처 · 기록 ·
+            알림은 그대로예요
           </p>
           <button className="btn primary" data-testid="X6-reset-yes" onClick={resetLook}>
             되돌리기

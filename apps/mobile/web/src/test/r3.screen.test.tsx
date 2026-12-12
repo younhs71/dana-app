@@ -136,12 +136,12 @@ describe('D-053 · I-020 S1 얼마나 오래', () => {
   })
 })
 
-describe('D-055 진료 탭', () => {
-  it('탭으로 열면 아래 탭이 있고 ‹ 없음', async () => {
+describe('X2 진료(더보기 안, 아래 탭 5칸에는 없음)', () => {
+  it('‹ 있고 아래 탭 없음', async () => {
     const { ctx, me } = await family()
-    renderWith(<VisitHome tab={vi.fn()} onBack={vi.fn()} edit={vi.fn()} sheet={vi.fn()} />, ctx, me)
-    expect(await screen.findByTestId('tab-X1')).toBeTruthy()
-    expect(screen.queryByLabelText('뒤로')).toBeNull()
+    renderWith(<VisitHome onBack={vi.fn()} edit={vi.fn()} sheet={vi.fn()} />, ctx, me)
+    expect(await screen.findByLabelText('뒤로')).toBeTruthy()
+    expect(screen.queryByTestId('tab-X1')).toBeNull()
   })
 })
 

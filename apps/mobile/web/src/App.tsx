@@ -136,14 +136,17 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
   // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
   const tab = (t: Tab) => {
+    // ＋기록: 탭 화면을 바꾸지 않고 아픈 곳 빠른 기록(S1)을 연다. 보호자 GR1 · 어르신 E3는 B5·MVP2
+    if (t === 'PLUS') {
+      setSymptom(true)
+      return
+    }
     // 처음 안내(C7a)를 본 뒤 처음 누른 탭(지표 first_list_opened, 한 번만)
     if (firstTab.current) {
       firstTab.current = false
       app.people.metric('first_list_opened', { tab: t })
     }
-    setStack(
-      t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }], // D-055: 진료(X2)도 아래 탭이 있는 탭 화면
-    )
+    setStack(t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }])
   }
   // D-067: 중요 증상 시간을 재던 중 앱이 꺼졌다 다시 켜지면 S3로 돌아와 시작 시각부터 이어서 잰다(R12)
   useEffect(() => {
@@ -383,15 +386,6 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             addMed={() => open({ name: 'add' })}
             open={(id) => open({ name: 'bundle', id })}
             prn={() => open({ name: 'prn' })}
-          />
-        )
-      case 'X2':
-        return (
-          <VisitHome
-            tab={tab}
-            onBack={back}
-            edit={(visit, memo) => open({ name: 'visitEdit', visit, memo })}
-            sheet={(visit) => open({ name: 'visitSheet', visit })}
           />
         )
       case 'X1':

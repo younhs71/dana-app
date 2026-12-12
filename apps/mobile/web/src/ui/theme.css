@@ -96,17 +96,6 @@ html.typing .body {
 :where(.body) {
   transition: padding-bottom 0.2s;
 }
-.progress i {
-  /* 정리 5: 6px · --accent(dana-b4.css). 칸 아래 단계 이름(.seg 구조)은 B1 */
-  flex: 1;
-  height: 6px;
-  border-radius: var(--r-bar);
-  background: var(--line);
-}
-.progress i.on {
-  background: var(--accent);
-}
-
 /* ── 카드·글 ── */
 .row {
   display: flex;

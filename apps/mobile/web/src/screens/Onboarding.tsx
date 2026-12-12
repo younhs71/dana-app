@@ -22,7 +22,7 @@ import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { writeOnboardMeds, type OnboardMemo } from '../data/onboardMeds'
-import { Badge, Check, Chips, Choice, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
+import { Badge, Check, Chips, Choice, Field, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
@@ -577,8 +577,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               q={isOther ? '챙길 가족을 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'}
               why="가족 화면과 알림에 이 이름이 보여요. 부르는 이름만 받아요."
             />
-            <input
-              className="field"
+            <Field
               aria-label="부르는 이름"
               data-testid="OP1-name"
               value={name}
@@ -741,8 +740,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               }
             />
             <div className="row">
-              <input
-                className="field grow"
+              <Field
+                className="grow"
                 aria-label="병 이름"
                 data-testid="OP7-condition"
                 placeholder="목록에 없으면 직접 쓰기"
@@ -973,8 +972,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
             <div className="group">
               {meds.map((m) => (
                 <div key={m.id} className="row place-row">
-                  <input
-                    className="field grow"
+                  <Field
+                    className="grow"
                     aria-label="약 이름"
                     data-testid="OM3-med"
                     value={m.name}
@@ -993,8 +992,8 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               ))}
             </div>
             <div className="row">
-              <input
-                className="field grow"
+              <Field
+                className="grow"
                 aria-label="약 더 넣기"
                 data-testid="OM3-more"
                 placeholder="약 이름"
@@ -1292,8 +1291,7 @@ export function Onboarding(props: { onDone: (to?: AfterIntro) => void; link?: st
               value={myName}
               onChange={setMyName}
             />
-            <input
-              className="field"
+            <Field
               aria-label="부르는 말"
               data-testid="OP11-call"
               value={myName}

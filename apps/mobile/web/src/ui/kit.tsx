@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
 import { useBack } from './back'
-import { useLook } from './look'
 import { Face } from './yeonami'
 
 /**
@@ -15,6 +14,9 @@ export function useTestId(role: string): string {
   const scope = useContext(ScreenId)
   return scope ? `${scope}-${role}` : role
 }
+
+/** 인트로 진행 막대 칸 아래 단계 이름(화면명세 v4.4 · 와이어프레임 B4 v4.2) */
+const STEP_NAMES = ['챙길 가족', '가족과 나누기', '병과 약', '알림·가족']
 
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
@@ -99,9 +101,18 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
           aria-valuemax={props.progress[1]}
           aria-valuenow={props.progress[0]}
         >
+          {/* 칸마다 .seg(6px 막대 + 아래 단계 이름). 인트로 4칸만 이름이 있다(G-C1 되돌림) */}
           {Array.from({ length: props.progress[1] }, (_, i) => (
-            <i key={i} className={i < props.progress![0] ? 'on' : ''} />
+            <div key={i} className={i + 1 === props.progress![0] ? 'seg now' : 'seg'}>
+              <i>{i < props.progress![0] && <b />}</i>
+              {props.progress![1] === STEP_NAMES.length && <span>{STEP_NAMES[i]}</span>}
+            </div>
           ))}
+          {props.progress[1] === STEP_NAMES.length && (
+            <span className="progress-count">
+              {props.progress[0]}/{props.progress[1]}
+            </span>
+          )}
         </div>
       )}
       <main className="body" ref={body}>
@@ -198,9 +209,9 @@ export function Choice(props: {
   if (!props.icon && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
-        {/* dana-b4.css .choice는 가로 flex — 제목·설명을 한 칸에 묶어 위아래로(B0). 제목 <b> 20은 B1 부품 정리 */}
+        {/* dana-b4.css .choice는 가로 flex — 제목·설명을 한 칸에 묶어 위아래로(B0). 제목은 <b>(20) */}
         <span className="grow">
-          {props.title}
+          <b>{props.title}</b>
           {props.sub && <small>{props.sub}</small>}
         </span>
       </button>
@@ -209,7 +220,7 @@ export function Choice(props: {
     <button className={cls} data-testid={id} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
       {props.icon && <Badge d={props.icon} small />}
       <span className="grow">
-        {props.title}
+        <b>{props.title}</b>
         {props.sub && <small>{props.sub}</small>}
       </span>
       {props.chev && (
@@ -279,10 +290,11 @@ export function Sheet(props: {
   )
 }
 
-export type Tab = 'C7' | 'H1' | 'M6' | 'X2' | 'X1'
+/** 아래 탭 5칸: 대화 · 홈 · ＋기록(가운데, 탭 화면이 아니라 빠른 기록 시트로 가는 버튼) · 내 약 · 더보기 */
+export type Tab = 'C7' | 'H1' | 'PLUS' | 'M6' | 'X1'
 
 /** B2 아이콘(24 격자, 선 1.75, 단색): 대화·홈·내 약·더보기 */
-const ICON: Record<Tab, ReactNode> = {
+const ICON: Record<Exclude<Tab, 'PLUS'>, ReactNode> = {
   C7: <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />,
   H1: <path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z" />,
   M6: (
@@ -291,7 +303,6 @@ const ICON: Record<Tab, ReactNode> = {
       <path d="M9.6 9.1l4.8 6.8" />
     </>
   ),
-  X2: <path d="M7 4h10v16H7zM10 8h4M10 12h4M10 16h2" />,
   X1: (
     <>
       <circle cx="6" cy="12" r="1.4" />
@@ -301,40 +312,82 @@ const ICON: Record<Tab, ReactNode> = {
   ),
 }
 
+const TABS: [Tab, string][] = [
+  ['C7', '대화'],
+  ['H1', '홈'],
+  ['PLUS', '기록'],
+  ['M6', '내 약'],
+  ['X1', '더보기'],
+]
+
 export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
-  // 설정 › 화면에서 5칸을 켜면 진료가 더보기에서 나와 탭이 된다(A1 1장)
-  const five = useLook().tabs5
-  const items: [Tab, string][] = [
-    ['C7', '대화'],
-    ['H1', '홈'],
-    ['M6', '내 약'],
-    ...(five ? ([['X2', '진료']] as [Tab, string][]) : []),
-    ['X1', '더보기'],
-  ]
   return (
     <nav className="tabs">
-      {items.map(([t, label]) => (
-        <button
-          key={t}
-          className={props.on === t ? 'on' : ''}
-          aria-current={props.on === t}
-          data-testid={`tab-${t}`}
-          onClick={() => props.go(t)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-            aria-hidden
+      {TABS.map(([t, label]) =>
+        t === 'PLUS' ? (
+          // 가운데 ＋기록: 주황 원형이 탭 바 위로 18px(.tab-plus). 누르면 환자 S1 · 보호자 GR1(B5)
+          <button key={t} className="tab-plus" data-testid="tab-PLUS" onClick={() => props.go(t)}>
+            <i aria-hidden>
+              <svg
+                viewBox="0 0 24 24"
+                width="28"
+                height="28"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                aria-hidden
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </i>
+            {label}
+          </button>
+        ) : (
+          <button
+            key={t}
+            className={props.on === t ? 'on' : ''}
+            aria-current={props.on === t}
+            data-testid={`tab-${t}`}
+            onClick={() => props.go(t)}
           >
-            {ICON[t]}
-          </svg>
-          {label}
-        </button>
-      ))}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              {ICON[t]}
+            </svg>
+            {label}
+          </button>
+        ),
+      )}
     </nav>
+  )
+}
+
+/** 글 입력 칸(.field): 1.5px 테두리 · 오른쪽 연필(.pen)은 '고칠 수 있는 칸' 표시. className은 바깥 칸(label)에 붙는다 */
+export function Field(props: InputHTMLAttributes<HTMLInputElement>) {
+  const { className, ...input } = props
+  return (
+    <label className={className ? `field ${className}` : 'field'}>
+      <input {...input} />
+      <svg
+        className="pen"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+      </svg>
+    </label>
   )
 }
 
