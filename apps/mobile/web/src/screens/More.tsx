@@ -275,6 +275,7 @@ function MoreMulti(
       ? '나'
       : String(app.persons.find((p) => p.id === app.person)?.display_name ?? '')
     : ''
+  const kindOf = app.persons.find((p) => p.id === app.person)?.phone_kind
   const forPerson: Row3[] = [
     { icon: D.paper, title: '진료 · 보여 줄 한 장', sub: `${name} 진료 일정 · 한 장`, go: props.visit },
     {
@@ -284,7 +285,18 @@ function MoreMulti(
       go: props.personAlarm,
       testid: 'GM7-alarm',
     },
-    ...(mine ? [{ icon: D.gear, title: '화면', sub: '크게 보기 · 글씨 크기', go: props.display }] : []),
+    // D-B6-05: 다른 사람 탭이면 그 사람 폰의 글자 크기 · 크게 보기(아이 폰은 K 화면이라 없음)
+    ...(mine || kindOf !== 'child'
+      ? [
+          {
+            icon: D.gear,
+            title: '화면',
+            sub: mine ? '크게 보기 · 글씨 크기' : `크게 보기 · 글씨 크기(${name} 폰)`,
+            go: props.display,
+            testid: 'GM7-display',
+          },
+        ]
+      : []),
     { icon: D.people, title: '함께 보는 가족', sub: '나 · 동생', go: props.invite },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]

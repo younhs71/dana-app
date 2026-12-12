@@ -98,7 +98,10 @@ async function gather(store: Store, person: string, extra: Partial<Facts>) {
     visits,
     prnOverlap,
     endings,
-    bodyAsk: bodyAskOf((await store.select('device_setting', {}))[0]?.body_ask),
+    bodyAsk: bodyAskOf(
+      (await store.select('person_setting', { person_id: person }))[0]?.body_ask ??
+        (await store.select('device_setting', {}))[0]?.body_ask,
+    ),
     sentToday,
     lastKey: Object.fromEntries(states.map((s) => [String(s.scenario_code), (s.last_key as string) ?? null])),
     ...extra,
@@ -182,7 +185,7 @@ export function remindOf(v: unknown): string[] | undefined {
   return undefined
 }
 
-/** device_setting.body_ask(폰 DB 0/1, 없으면 켜짐) */
+/** 몸 묻기 켬: 사람 설정(GM8, D-B6-05) → 없으면 이 폰 X5(device_setting). 폰 DB 0/1, 둘 다 없으면 켜짐 */
 export function bodyAskOf(v: unknown): boolean {
   return v === undefined || v === null ? true : v !== false && v !== 0
 }

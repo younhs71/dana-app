@@ -272,6 +272,9 @@ GUARDIAN_ONLY_SETTINGS = (
     "child_show_settings",
     "child_lock_alarm",
     "child_free_text",
+    "fullscreen_alarm",
+    "body_ask",
+    "text_size",
 )
 
 

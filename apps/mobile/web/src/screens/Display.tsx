@@ -6,13 +6,43 @@ import { Chips, Screen, Sheet } from '../ui/kit'
 import { CHARS, DEFAULT_LOOK, PALS, setLook, useLook, type Motion, type Night } from '../ui/look'
 import { getTextSize, setTextSize, type TextSize } from '../ui/textSize'
 import { Face } from '../ui/yeonami'
+import { nameOf, useApp, useCanWrite, useRows } from '../app/context'
+import { newId } from '../data/store'
+import { rememberPersonLook } from '../data/personLook'
 
 /**
  * X6 화면(이 폰에만): 색 6종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 글자 크기 · 하단 탭 5칸 · 앱 잠금.
  * 앱 잠금은 처음에 꺼져 있다. 켤 때 한 번 풀어 봐야 켜진다(폰에 화면 잠금이 없으면 켤 수 없음).
  */
 export function Display(props: { onBack: () => void }) {
+  const app = useApp()
+  if (app.person && app.me && app.person !== app.me) return <PersonDisplay person={app.person} onBack={props.onBack} />
+  return <MyDisplay onBack={props.onBack} />
+}
+
+/** 이 폰(본인)이 바꾼 글자 크기 · 크게 보기를 사람 설정에도 써 둔다(보호자 GM7에서 같은 값이 보이게, D-B6-05) */
+function useMirrorMine() {
+  const app = useApp()
+  const ps = useRows('person_setting', app.me ? { person_id: app.me } : null)[0]
+  return async (patch: { size?: TextSize; large?: boolean }) => {
+    if (!app.me) return
+    rememberPersonLook(patch)
+    try {
+      if (patch.size)
+        await app.store.write(
+          'person_setting',
+          ps ? { id: ps.id, text_size: patch.size } : { id: newId(), person_id: app.me, text_size: patch.size },
+        )
+      if (patch.large !== undefined) await app.store.write('person', { id: app.me, large_text: patch.large })
+    } catch {
+      // 서버에 못 써도 이 폰에는 이미 적용됨
+    }
+  }
+}
+
+function MyDisplay(props: { onBack: () => void }) {
   const look = useLook()
+  const mirror = useMirrorMine()
   const [size, setSize] = useState<TextSize>(getTextSize())
   const [lockable, setLockable] = useState(false)
   const [note, setNote] = useState('')
@@ -38,6 +68,7 @@ export function Display(props: { onBack: () => void }) {
     })
     setTextSize('normal')
     setSize('normal')
+    void mirror({ size: 'normal', large: DEFAULT_LOOK.large })
     setReset(false)
     setDone('처음 모습으로 되돌렸어요')
   }
@@ -88,6 +119,7 @@ export function Display(props: { onBack: () => void }) {
         onChange={(v: TextSize) => {
           setTextSize(v)
           setSize(v)
+          void mirror({ size: v })
         }}
       />
       <p className="section">색</p>
@@ -167,7 +199,10 @@ export function Display(props: { onBack: () => void }) {
           on={look.large}
           title="크게 보기"
           sub="글자 20 · 버튼을 더 크게. 켜면 위 글자 크기보다 앞서요"
-          onClick={() => setLook({ large: !look.large })}
+          onClick={() => {
+            setLook({ large: !look.large })
+            void mirror({ large: !look.large })
+          }}
         />
       </div>
 
@@ -226,6 +261,67 @@ export function Display(props: { onBack: () => void }) {
           </button>
         </Sheet>
       )}
+    </Screen>
+  )
+}
+
+/**
+ * GM7 '화면 · 크게 보기 · 글씨 크기(어머님 폰)'(D-B6-05): 보호자가 그 사람 폰의 글자 크기 · 크게 보기만 정한다.
+ * 색 · 캐릭터 · 잠금 · 캡처는 그 폰에만(Q-45). 관리 보호자만 바꾼다.
+ */
+function PersonDisplay(props: { person: string; onBack: () => void }) {
+  const app = useApp()
+  const canWrite = useCanWrite(props.person)
+  const p = app.persons.find((x) => x.id === props.person)
+  const ps = useRows('person_setting', { person_id: props.person })[0]
+  const name = nameOf(app.persons, props.person)
+  const size: TextSize = ps?.text_size === 'small' || ps?.text_size === 'large' ? ps.text_size : 'normal'
+  const large = p?.large_text === true || p?.large_text === 1
+  async function setSize(v: TextSize) {
+    await app.store.write(
+      'person_setting',
+      ps ? { id: ps.id, text_size: v } : { id: newId(), person_id: props.person, text_size: v },
+    )
+    app.bump()
+  }
+  async function toggleLarge() {
+    await app.store.write('person', { id: props.person, large_text: !large })
+    app.bump()
+  }
+  return (
+    <Screen id="X6" title="화면" onBack={props.onBack}>
+      <p className="section">{name} 폰 · 글자</p>
+      <Chips
+        name="size"
+        options={[
+          { value: 'small', label: '작게' },
+          { value: 'normal', label: '보통' },
+          { value: 'large', label: '크게' },
+        ]}
+        value={size}
+        onChange={(v: TextSize) => canWrite && void setSize(v)}
+      />
+      <div className="group">
+        <button
+          className="choice with-icon"
+          role="switch"
+          aria-checked={large}
+          data-testid="X6-person-large"
+          disabled={!canWrite}
+          onClick={toggleLarge}
+        >
+          <span className="grow">
+            크게 보기
+            <small>글자 20 · 버튼을 더 크게. 켜면 위 글자 크기보다 앞서요</small>
+          </span>
+          <span className={large ? 'switch on' : 'switch'} aria-hidden />
+        </button>
+      </div>
+      <p className="field-hint">
+        {canWrite
+          ? `${name} 폰에 적용돼요 · 색 · 잠금 같은 다른 화면 설정은 ${name} 폰에서 바꿔요`
+          : '보기만 하는 가족은 바꿀 수 없어요'}
+      </p>
     </Screen>
   )
 }
