@@ -471,7 +471,7 @@ export function Onboarding(props: {
                 <span>참기 힘들어요 →</span>
               </div>
               <button
-                className={practice.place && practice.level ? 'btn primary' : 'btn'}
+                className={practice.place && practice.level ? 'btn accent' : 'btn'}
                 disabled={!practice.place || !practice.level}
                 onClick={() => go('O02b')}
               >
