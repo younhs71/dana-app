@@ -93,8 +93,15 @@ describe('OP1 · OP2 나에 대해', () => {
     await tap('O03-next')
   }
 
-  it('UT-OP1-01: 이름이 비면 다음을 못 누른다', async () => {
+  it('UT-OP1-00: 처음 열면 첫 칩(하늘이)이 골라져 있다(화면명세 v4.6)', async () => {
     await toOP1()
+    expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('하늘이')
+    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('UT-OP1-01: 이름을 지우면 다음을 못 누른다', async () => {
+    await toOP1()
+    await type('OP1s-name', '')
     expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(true)
   })
 

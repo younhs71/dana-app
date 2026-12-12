@@ -539,7 +539,11 @@ export function Onboarding(props: {
               <>
                 <Next
                   onClick={() => {
-                    if (role === 'patient') return go('OP1s')
+                    // 화면명세 v4.6 OP1s: 처음 열면 첫 칩('하늘이')이 골라진 상태
+                    if (role === 'patient') {
+                      setName((n) => n || '하늘이')
+                      return go('OP1s')
+                    }
                     // 초대를 받았어요: 보호자 시작 화면을 건너뛰고 바로 코드 칸(OG2)
                     if (role === 'invited') {
                       setStart('code')
@@ -683,7 +687,13 @@ export function Onboarding(props: {
             steps={GUARD_STEPS}
             footer={
               <>
-                <Next onClick={() => go('OP1')} />
+                <Next
+                  onClick={() => {
+                    // 화면명세 v4.6 OP1: 처음 열면 첫 칩('첫째')이 골라진 상태
+                    setName((n) => n || '첫째')
+                    go('OP1')
+                  }}
+                />
                 <p className="foot-note">등록한 가족 폰은 마지막에 링크로 불러요 · 폰이 없어도 돼요</p>
               </>
             }
@@ -736,7 +746,7 @@ export function Onboarding(props: {
             </label>
             <Field
               id="op1-name"
-              className="big"
+              className={name.trim() ? 'big filled' : 'big'}
               aria-label="부르는 이름"
               data-testid={`${step}-name`}
               placeholder={isOther ? '예: 첫째, 우리 딸' : '예: 하늘이'}

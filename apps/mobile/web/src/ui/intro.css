@@ -506,3 +506,8 @@
   background: var(--surface);
   padding: 0 var(--s-3);
 }
+
+/* 큰 입력 칸: 글자가 커서 입력 칸이 넓어져 연필이 밖으로 밀리던 것 */
+.field.big > input {
+  min-width: 0;
+}
