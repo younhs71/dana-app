@@ -62,6 +62,7 @@ describe('남은 약 · 다음 진료(A1-6)', () => {
     const { ctx, me } = await withSupply()
     renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} />, ctx, me)
     await settle()
-    expect(document.body.textContent).toMatch(/약 3일치 남음 · 다음 진료 D-7/)
+    // B4 C11: 머리 요약 대신 대화 속 '지금 챙길 것' 카드(약 3일치 · 내일 진료)
+    expect(screen.getByText('약이 3일치 남았어요')).toBeTruthy()
   })
 })

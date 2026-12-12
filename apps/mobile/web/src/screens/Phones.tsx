@@ -29,43 +29,77 @@ export function useFamilyPhones(person: string | null | undefined): FamilyPhone[
   return list.length ? list : telOnly(legacy) ? [{ name: '가족', tel: telOnly(legacy) }] : []
 }
 
-const TEL_STYLE = { display: 'grid', placeItems: 'center', textDecoration: 'none' } as const
+/** X7b 번호 가운데를 가림(010-••••-1234) — 시트는 남이 볼 수 있는 화면이라 */
+export function telMasked(tel: unknown): string {
+  const t = telShow(tel)
+  const parts = t.split('-')
+  return parts.length === 3 ? `${parts[0]}-••••-${parts[2]}` : t
+}
 
-/** 아플 때 카드 · 중요 증상의 '가족에게 전화': 1명이면 바로 전화, 2~3명이면 고르는 시트 */
-export function FamilyCallButton(props: { person: string; testId?: string; label?: string }) {
+/**
+ * X7b 누구에게 걸까요(가족 부르기, A-19 · FR-SHR-011): 급할 때 걸 번호(X7a)의 가족. 번호는 이 폰에만.
+ * 1명이면 이 시트 없이 바로 전화(FamilyCallButton), 2~3명이면 이 시트. 아래 '번호 바꾸기 · 급할 때 걸 번호 ›' → X7a
+ */
+export function FamilyCallSheet(props: {
+  person: string
+  onClose: () => void
+  edit?: () => void
+  /** 이미 읽은 목록(버튼에서 열 때 · 시트가 빈 채로 깜빡이지 않게) */
+  list?: FamilyPhone[]
+}) {
+  const loaded = useFamilyPhones(props.person)
+  const list = loaded?.length ? loaded : (props.list ?? [])
+  return (
+    <Sheet title="누구에게 걸까요?" onClose={props.onClose} screenId="X7b">
+      <div className="call-list">
+        {list.length === 0 && <p className="sub">아직 적은 번호가 없어요</p>}
+        {list.map((f, i) => (
+          <a key={i} className="call-row" data-testid={`call-family-${i}`} href={telHref(f.tel) ?? undefined}>
+            <span className="grow">
+              <b>{f.name}</b>
+              <span className="sub">{telMasked(f.tel)}</span>
+            </span>
+            <span className="btn s call-btn">전화하기</span>
+          </a>
+        ))}
+      </div>
+      {props.edit && (
+        <button className="link" data-testid="X7b-edit" onClick={props.edit}>
+          번호 바꾸기 · 급할 때 걸 번호 ›
+        </button>
+      )}
+    </Sheet>
+  )
+}
+
+/** 아플 때 카드 · 중요 증상 · C5의 가족 전화: 1명이면 바로 전화, 0명 · 2~3명이면 X7b 시트 */
+export function FamilyCallButton(props: {
+  person: string
+  testId?: string
+  label?: string
+  /** 번호가 없을 때도 보이고 X7b에서 번호 적기로(C5 가족 부르기) */
+  always?: boolean
+  edit?: () => void
+  className?: string
+}) {
   const list = useFamilyPhones(props.person) ?? []
   const [pick, setPick] = useState(false)
   const label = props.label ?? '가족에게 전화'
-  if (!list.length) return null
+  const cls = props.className ?? 'btn'
+  if (!list.length && !props.always) return null
   if (list.length === 1)
     return (
-      <a className="btn" data-testid={props.testId} href={telHref(list[0].tel) ?? undefined} style={TEL_STYLE}>
+      <a className={`${cls} tel`} data-testid={props.testId} href={telHref(list[0].tel) ?? undefined}>
         {label} · {list[0].name}
       </a>
     )
   return (
     <>
-      <button className="btn" data-testid={props.testId} onClick={() => setPick(true)}>
-        {label} ›
+      <button className={cls} data-testid={props.testId} onClick={() => setPick(true)}>
+        {label}
+        {list.length > 1 ? ' ›' : ''}
       </button>
-      {pick && (
-        <Sheet title="누구에게 걸까요?" onClose={() => setPick(false)}>
-          {list.map((f, i) => (
-            <a
-              key={i}
-              className="btn"
-              data-testid={`call-family-${i}`}
-              href={telHref(f.tel) ?? undefined}
-              style={TEL_STYLE}
-            >
-              {f.name} · {telShow(f.tel)}
-            </a>
-          ))}
-          <button className="btn text" onClick={() => setPick(false)}>
-            닫기
-          </button>
-        </Sheet>
-      )}
+      {pick && <FamilyCallSheet person={props.person} list={list} onClose={() => setPick(false)} edit={props.edit} />}
     </>
   )
 }

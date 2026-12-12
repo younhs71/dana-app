@@ -22,7 +22,9 @@ const STEP_NAMES = ['챙길 가족', '가족과 나누기', '병과 약', '알�
 export function Screen(props: {
   /** 화면 ID(시나리오와 같게). 없으면 감싼 TestScope를 따른다 */
   id?: string
-  title?: string
+  title?: ReactNode
+  /** 머리 줄(.top)에 더할 이름(대화방 'room' — ‹ + 얼굴 + 두 줄 제목 + 오른쪽 버튼) */
+  topClass?: string
   lead?: ReactNode
   onBack?: () => void
   right?: ReactNode
@@ -37,6 +39,8 @@ export function Screen(props: {
   className?: string
   children: ReactNode
   footer?: ReactNode
+  /** 본문 밖 맨 아래에 그대로 두는 줄(대화방 .room-foot — 답 줄 · 입력 줄) */
+  bottom?: ReactNode
   /** 머리 줄(.top) 대신 쓰는 화면 맨 위 한 줄(O01 · O02 점 단계 64px — 와이어프레임처럼 본문 밖) */
   head?: ReactNode
 }) {
@@ -115,7 +119,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
       data-testid={props.scope ? `screen-${props.scope}` : undefined}
     >
       {(props.title !== undefined || props.onBack) && (
-        <header className="top">
+        <header className={props.topClass ? `top ${props.topClass}` : 'top'}>
           {props.onBack && (
             <button className="back" aria-label="뒤로" data-testid={back} onClick={props.onBack}>
               ‹
@@ -140,6 +144,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
         )}
         {props.children}
       </main>
+      {props.bottom}
       {props.footer && (
         <div className="next" ref={foot}>
           {props.footer}
@@ -190,6 +195,7 @@ export function Badge(props: { d: string; small?: boolean }) {
 
 /** 자주 쓰는 아이콘 path */
 export const ICONS = {
+  gear: 'M18.7 10.5l2.2.1v2.8l-2.2.1-.9 2.2 1.5 1.6-2 2-1.6-1.5-2.2.9-.1 2.2h-2.8l-.1-2.2-2.2-.9-1.6 1.5-2-2 1.5-1.6-.9-2.2-2.2-.1v-2.8l2.2-.1.9-2.2-1.5-1.6 2-2 1.6 1.5 2.2-.9.1-2.2h2.8l.1 2.2 2.2.9 1.6-1.5 2 2-1.5 1.6zM12 9.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6z',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z',
   pill: 'M9.5 4.5a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7-7zM7 9.5l7 7',
   pen: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',

@@ -13,18 +13,8 @@ const TEL = { display: 'grid', placeItems: 'center', textDecoration: 'none' } as
 
 export function SickCard(props: { place: Row; person: string; onClose: () => void }) {
   const app = useApp()
-  const [called, setCalled] = useState('')
-  const self = props.person === app.me
   const who = app.persons.find((p) => p.id === props.person)
   const hospital = telHref(who?.hospital_phone)
-  async function call() {
-    try {
-      const n = await app.people.callFamily(props.person)
-      setCalled(n ? '가족 폰에 알렸어요' : '같이 보는 가족이 없어요')
-    } catch {
-      setCalled('부르지 못했어요. 바로 전화해 주세요')
-    }
-  }
   return (
     <Sheet title={`아플 때 카드 · ${String(props.place.name)}`} onClose={props.onClose}>
       {props.place.sick_card ? (
@@ -55,12 +45,6 @@ export function SickCard(props: { place: Row; person: string; onClose: () => voi
       )}
       {/* FR-SHR-011: 가족 1명이면 바로 전화, 2~3명이면 고르는 시트(번호는 이 폰에만) */}
       <FamilyCallButton person={props.person} testId="S10-call-family" />
-      {self && (
-        <button className="btn" onClick={call}>
-          가족 부르기
-        </button>
-      )}
-      {called && <p className="notice">{called}</p>}
       <button className="btn text" onClick={props.onClose}>
         닫기
       </button>

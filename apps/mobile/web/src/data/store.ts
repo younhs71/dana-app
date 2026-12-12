@@ -83,9 +83,11 @@ export function todayIso(now = nowDate()): string {
 
 /** 시험·브라우저용. 네이티브와 같은 규칙: 회차 계산, 4가지 결과, 누가(entered_by) */
 export function memoryStore(
-  me: string,
+  meOf: string | (() => string),
   now: () => Date = () => nowDate(),
 ): Store & { tables: Map<string, Map<string, Row>> } {
+  // 브라우저(캡처 ?demo)는 인트로에서 사람이 생긴 뒤의 id를 쓴다(답한 사람 = 이 폰 사람)
+  const me0 = () => (typeof meOf === 'function' ? meOf() : meOf)
   const tables = new Map<string, Map<string, Row>>()
   const t = (name: string) => {
     if (!tables.has(name)) tables.set(name, new Map())
@@ -112,7 +114,7 @@ export function memoryStore(
       t(table).set(id, { version: 1, ...cur, ...row, id } as Row)
       return id
     },
-    async doses(date = todayIso(now()), personId = me) {
+    async doses(date = todayIso(now()), personId = me0()) {
       const schedules = (await store.select('dose_schedule', { person_id: personId })) as unknown as ScheduleRow[]
       const active = new Set(
         (await store.select('med_bundle', { person_id: personId, status: 'active' })).map((b) => b.id),
@@ -157,6 +159,7 @@ export function memoryStore(
       answer: 'taken' | 'not_taken' | 'later',
       opts?: { takenAt?: string; minutes?: number; personId?: string },
     ) {
+      const me = me0()
       const who = opts?.personId ?? me
       const all = await store.doses(undefined, who)
       const d = all.find((x) => x.id === occurrenceId)

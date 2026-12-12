@@ -50,6 +50,7 @@ const branch = async (ids, fn) => {
   try {
     await fn()
   } catch (e) {
+    if (process.env.VISUAL_DEBUG) await page.screenshot({ path: join(OUT, `fail-${ids}.png`) })
     missed.push(`${ids} — ${String(e.message ?? e).split('\n')[0]}`)
   }
 }
@@ -241,6 +242,44 @@ await branch('C8·F5·F6', async () => {
   await shot('F6')
   await click('다 됐어요')
   await click('뒤로')
+  await click('뒤로')
+})
+
+// ── 대화방(B4) — C7 → 첫 방 · ＋ 판 · 메모 · 몸 상태 · 아픈 곳, 톱니 → X16 ─────────
+const closeSheet = async () => {
+  await page
+    .locator('.sheet-bg')
+    .first()
+    .click({ position: { x: 5, y: 5 }, timeout: 2000 })
+  await page.waitForTimeout(250)
+}
+await branch('X16', async () => {
+  await tid('C7-settings')
+  await shot('X16')
+  await click('뒤로')
+})
+await branch('C1·C5·C6·S4·S1', async () => {
+  await page.locator('.room-list button').first().click({ timeout: 3000 })
+  await page.waitForTimeout(400)
+  await shot('C1')
+  await tid('C1-plus')
+  await shot('C5')
+  await click('메모 쓰기')
+  await shot('C6')
+  await closeSheet()
+  await tid('C1-plus')
+  await click('몸 상태')
+  await shot('S4')
+  await click('나중에', true)
+  await tid('C1-plus')
+  await click('아픈 곳', true)
+  await page.waitForTimeout(300)
+  await shot('S1')
+  await closeSheet()
+  await click('뒤로')
+  // 아래 탭 화면은 아이 방 기준으로 찍으므로 아이 방을 한 번 열었다 닫음
+  await page.locator('.room-list button').nth(1).click({ timeout: 3000 })
+  await page.waitForTimeout(300)
   await click('뒤로')
 })
 

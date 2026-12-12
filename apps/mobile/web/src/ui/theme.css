@@ -1452,9 +1452,6 @@ textarea.field {
 
 /* ── 2차 G8 대화방(B4 v0.81 C1): 위 요약 흰 카드 한 줄 · 약 카드 · 아래 고정 답 줄 ── */
 .room-sum {
-  position: sticky;
-  top: 66px;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1494,25 +1491,9 @@ textarea.field {
 .dose-card .badge {
   color: var(--accent);
 }
-.answer-bar {
-  position: sticky;
-  bottom: 0;
-  margin: auto -16px -24px;
-  padding: 10px 12px calc(16px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .tl {
   font-size: calc(11px * var(--fs));
   color: var(--text-sub);
-}
-.answer-bar .ab-btns {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
 }
 .answer-bar .btn {
   min-height: 52px;
@@ -1641,13 +1622,6 @@ textarea.field {
   font-size: calc(11px * var(--fs));
   color: var(--accent);
   font-weight: 700;
-}
-/* D-074: 답 줄 아래 원래 버튼 줄(대신 적기 · 응원 보내기 · ＋)을 그대로 */
-.answer-bar .room-foot {
-  position: static;
-  margin: 2px 0 0;
-  padding: 0;
-  background: none;
 }
 /* D-072 · D-076 보기만이면 고치기 칸을 한 번에 끄는 묶음(모양 없음) */
 fieldset.plain {

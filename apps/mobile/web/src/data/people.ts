@@ -26,8 +26,6 @@ export interface People {
   removeGuardian(personId: string, guardianId: string): Promise<void>
   /** 파일럿 지표(FR-PLT-002): 정해진 이름·값만, 실패해도 그만(화면을 막지 않음) */
   metric(name: 'person_added' | 'scenario_answered' | 'first_list_opened', props: Record<string, string>): void
-  /** S11 보호자 부르기: 같이 보는 가족 폰에 '찾아요'. 보낸 가족 수 */
-  callFamily(personId: string): Promise<number>
   /** MD1 약 이름 자동완성(두 글자 이상). 서버에 닿지 않으면 null — 화면은 '적은 이름 그대로'로 */
   searchDrugs(q: string): Promise<DrugHit[] | null>
   /** MD1b 낱알식별(아는 것만) */
@@ -124,16 +122,7 @@ export function serverPeople(call: Call, store: Store): People {
     async removeGuardian(personId, guardianId) {
       await family(call, store, 'DELETE', `/v1/people/${personId}/guardians/${guardianId}`)
     },
-    async callFamily(personId) {
-      const r = await call<{ family?: number }>({
-        method: 'POST',
-        path: `/v1/people/${personId}/call`,
-        body: {},
-      }).catch(() => null)
-      if (!r || r.status >= 500) throw failOf(r)
-      if (r.status !== 200) throw new FamilyError('부르지 못했어요. 바로 전화해 주세요')
-      return r.data?.family ?? 0
-    },
+
     async searchDrugs(q) {
       const r = await call<{ items: DrugHit[] }>({
         method: 'GET',
@@ -300,7 +289,6 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
         throw new FamilyError(FAMILY_ERRORS.FAM0007)
       if (link) await store.write('care_link', { id: link.id }, { delete: true })
     },
-    callFamily: () => Promise.reject(new NeedNetwork('서버 없음')),
     patientPhone: async () => false,
     phoneInfo: async () => null,
     // 브라우저(개발): 서버가 없으니 시험용 몇 줄(지어낸 이름)

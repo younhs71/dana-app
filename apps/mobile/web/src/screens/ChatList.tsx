@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../app/context'
+import { useApp, useRows } from '../app/context'
+import { roomName } from '../app/rooms'
+import { hhmm } from '../app/time'
 import { todayIso } from '../data/store'
 import { unreadIn } from '../data/reads'
-import { Screen, Sheet, Tabs, type Tab } from '../ui/kit'
-import type { Dose } from '../bridge/core'
+import { ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
@@ -15,6 +16,8 @@ export function ChatList(props: {
   family: () => void
   firstTime?: boolean
   onSeen?: () => void
+  /** 톱니 → X16 대화 설정 */
+  settings?: () => void
 }) {
   const app = useApp()
   const [edit, setEdit] = useState(false)
@@ -49,21 +52,39 @@ export function ChatList(props: {
       hidden: rooms.hidden.includes(id) ? rooms.hidden.filter((x) => x !== id) : [...rooms.hidden, id],
     })
   const pull = usePull(app.refresh)
+  const links = useRows('care_link', {})
   return (
     <Screen
       id="C7"
       title="대화"
       tabs
       right={
-        <button className="btn text" onClick={() => setEdit((v) => !v)}>
-          {edit ? '다 됐어요' : '편집'}
-        </button>
+        <>
+          <button className="btn text" onClick={() => setEdit((v) => !v)}>
+            {edit ? '다 됐어요' : '편집'}
+          </button>
+          {props.settings && (
+            <button className="icon-btn" aria-label="대화 설정" data-testid="C7-settings" onClick={props.settings}>
+              <svg
+                aria-hidden
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={ICONS.gear} />
+              </svg>
+            </button>
+          )}
+        </>
       }
     >
-      {/* G4: 평소엔 조용히(당기거나 눌러 새로 받기), 받는 중에만 글 */}
-      <button {...pull.handlers} className="pull" aria-label="새로 받기">
-        {pull.busy ? '새로 받는 중…' : '↓'}
-      </button>
+      {/* B4 v4.5 C7: 위 '↓' 줄은 지움. 목록을 아래로 당기면 새로 받기(F6), 받는 중에만 한 줄 */}
+      {pull.busy && <p className="sub center">새로 받는 중…</p>}
       {props.firstTime && (
         <Sheet title="처음 한 번 · 다나 둘러보기" onClose={() => props.onSeen?.()}>
           <strong>다나는 아래 다섯 칸에서 찾아요</strong>
@@ -90,7 +111,7 @@ export function ChatList(props: {
           </button>
         </Sheet>
       )}
-      <div className="room-list">
+      <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)
           const row =
@@ -105,7 +126,13 @@ export function ChatList(props: {
                 </span>
                 <span className="grow">
                   <strong>우리 가족</strong>
-                  <small>가족 소식과 응원이 이 방에 모여요</small>
+                  <small>
+                    <LastLine
+                      rooms={app.persons.map((x) => String(x.id))}
+                      kind="family"
+                      fallback="가족 소식과 응원이 이 방에 모여요"
+                    />
+                  </small>
                 </span>
                 <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
               </button>
@@ -120,7 +147,7 @@ export function ChatList(props: {
               >
                 <Face large />
                 <span className="grow">
-                  <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
+                  <strong>{roomName({ person: String(p.id), me: app.me, persons: app.persons, links })}</strong>
                   <small>
                     <RoomSummary person={String(p.id)} />
                   </small>
@@ -153,22 +180,68 @@ export function ChatList(props: {
   )
 }
 
-/** C7 방 한 줄 요약(W6): 사람마다 그 사람의 오늘 약 기록 수. 지금 보는 사람이 아니어도 같은 모양 */
+/**
+ * C7 방 한 줄 요약(B4 v4.5): 그 방의 마지막 일 — 마지막 말('먹었어요 · 8:41'처럼 약 답도 포함).
+ * 오늘 아무 일이 없으면 오늘 약 수(W6), 약이 없으면 '오늘 먹을 약 없음'
+ */
 function RoomSummary(props: { person: string }) {
   const { store, tick } = useApp()
-  const [doses, setDoses] = useState<Dose[] | null>(null)
+  const [line, setLine] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    store
-      .doses(todayIso(), props.person)
-      .then((d) => live && setDoses(d))
-      .catch(() => undefined)
+    void (async () => {
+      const doses = await store.doses(todayIso(), props.person)
+      const room = (await store.select('chat_room', { person_id: props.person, kind: 'yeonami' }))[0]
+      const msg = room
+        ? (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 20)).find(
+            (m) => m.kind !== 'recorded_line' && m.body,
+          )
+        : undefined
+      const taken = (await store.select('dose_occurrence', { person_id: props.person }, 'taken_at desc', 5)).find(
+        (o) => o.status === 'taken' && o.taken_at,
+      )
+      const msgAt = msg ? String(msg.created_at ?? '') : ''
+      const out =
+        taken && (!msgAt || String(taken.taken_at) >= msgAt)
+          ? `먹었어요 · ${hhmm(String(taken.taken_at))}`
+          : msg
+            ? `${String(msg.body)}`
+            : doses.length
+              ? `오늘 약 ${countDone(doses)}`
+              : '오늘 먹을 약 없음'
+      if (live) setLine(out)
+    })().catch(() => undefined)
     return () => {
       live = false
     }
   }, [store, props.person, tick])
-  if (!doses) return <>대화방 열기</>
-  return <>{doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음'}</>
+  return <>{line ?? '대화방 열기'}</>
+}
+
+/** 우리 가족 방 마지막 말(없으면 안내 글) */
+function LastLine(props: { rooms: string[]; kind: string; fallback: string }) {
+  const { store, tick } = useApp()
+  const [line, setLine] = useState('')
+  const key = props.rooms.join(',')
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      let best: { at: string; body: string } | null = null
+      for (const person of props.rooms) {
+        const room = (await store.select('chat_room', { person_id: person, kind: props.kind }))[0]
+        if (!room) continue
+        const m = (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 1))[0]
+        if (m?.body && (!best || String(m.created_at) > best.at))
+          best = { at: String(m.created_at), body: String(m.body) }
+      }
+      if (live) setLine(best?.body ?? '')
+    })().catch(() => undefined)
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, tick, key, props.kind])
+  return <>{line || props.fallback}</>
 }
 
 /** C7 당겨서 새로 받기(F6): 목록 맨 위에서 아래로 80px 넘게 끌면 */

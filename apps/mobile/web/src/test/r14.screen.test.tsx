@@ -152,16 +152,17 @@ describe('D-096 준비 안내 머리글 숫자', () => {
     await bundleAt(ctx, me, '아침 묶음', 'Meca')
     renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} openBundle={openBundle} />, ctx, me)
     await settle()
+    fireEvent.click(byId('C1-prep')!)
     const band = byId('C1-prep')!
-    const n = band.querySelectorAll('button.link-row').length
+    const n = band.querySelectorAll('button.todo-row').length
     return { n, title: byId('C1-prep-title')!.textContent ?? '' }
   }
   it('보이는 줄 수와 머리글 숫자가 같음(기간 채우기 길이 있을 때 · 없을 때)', async () => {
     const a = await room(vi.fn())
-    expect(a.title.startsWith(`${a.n}가지`)).toBe(true)
+    expect(a.title).toBe(`할 일 ${a.n}`)
     cleanupAll()
     const b = await room(undefined)
-    expect(b.title.startsWith(`${b.n}가지`)).toBe(true)
+    expect(b.title).toBe(`할 일 ${b.n}`)
     expect(b.n).toBe(a.n - 1)
   })
 })
