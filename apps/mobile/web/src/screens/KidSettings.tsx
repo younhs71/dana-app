@@ -3,7 +3,7 @@ import { nameOf, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
 import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
-import { Chips, Choice, Screen } from '../ui/kit'
+import { Screen } from '../ui/kit'
 import { callTo, josa } from '../app/josa'
 
 /** 보낼 말 묶음(K10 · K4p, 와이어프레임 B4 v4.5): 마음 · 지금 나는 · 엄마에게. 묶음마다 4개까지 */
