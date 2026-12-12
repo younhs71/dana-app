@@ -4,7 +4,7 @@ import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
 import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
 import { Chips, Choice, Screen } from '../ui/kit'
-import { josa } from '../app/josa'
+import { callTo, josa } from '../app/josa'
 
 /** 보낼 말 묶음(K10 · K4p, 와이어프레임 B4 v4.5): 마음 · 지금 나는 · 엄마에게. 묶음마다 4개까지 */
 export type SendGroup = 'heart' | 'now' | 'ask'
@@ -20,6 +20,13 @@ export const SEND_DEFAULT = SEND_GROUPS.flatMap((g) => g.texts)
 export const REPLY_DEFAULT = ['고마워요', '사랑해요', '보고 싶어요', '나 잘했지?']
 /** F6 · F4 응원(보호자가 누르는 말). 부르는 말이 들어간 기본 문구는 cheerDefaults로 */
 export const CHEER_DEFAULT = ['잘했어요!', '금방 갈게', '오늘도 힘내자', '사랑해']
+/** 응원 기본 문구에 부르는 이름을 넣는다(와이어프레임 F4: '엄마가 금방 갈게' · '사랑해 하늘아') */
+export const cheerDefaults = (call: string, kid: string) => [
+  '잘했어요!',
+  call ? `${josa(call, '가')} 금방 갈게` : '금방 갈게',
+  '오늘도 힘내자',
+  kid ? `사랑해 ${callTo(kid)}` : '사랑해',
+]
 
 export type PhraseKind = 'send' | 'cheer' | 'reply'
 const DEFAULT: Record<PhraseKind, string[]> = { send: SEND_DEFAULT, cheer: CHEER_DEFAULT, reply: REPLY_DEFAULT }
@@ -52,7 +59,14 @@ export function uniquePhrases(rows: Row[]): { keep: Row[]; extra: Row[] } {
 export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row[]; texts: string[]; extra: Row[] } {
   const all = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter((r) => !r.deleted_at)
   const { keep: rows, extra } = uniquePhrases(all)
-  return { rows, extra, texts: rows.length ? rows.map((r) => String(r.text)) : DEFAULT[kind] }
+  const app = useApp()
+  const links = useRows('care_link', person && kind === 'cheer' ? { person_id: person } : null)
+  // 부르는 이름(엄마 등) — 없으면 보호자 자기 이름(B4 방 이름과 같은 규칙)
+  const call =
+    String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
+    (person !== app.me ? nameOf(app.persons, app.me) : '')
+  const base = kind === 'cheer' ? cheerDefaults(call, nameOf(app.persons, person)) : DEFAULT[kind]
+  return { rows, extra, texts: rows.length ? rows.map((r) => String(r.text)) : base }
 }
 
 /** 적고 보내기 칸(기본 켜짐). 폰 DB는 0/1, 서버는 true/false */

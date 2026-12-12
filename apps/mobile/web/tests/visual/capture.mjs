@@ -386,8 +386,12 @@ await branch('X2·X8', async () => {
   await shot('X8')
 })
 
-// ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
-await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
+// ── 보호자 · 아이 방(B5) — F3 · F3b · F4, 아주 많이 아픔 S5(낮) · S6(밤) ──
+await branch('F3·F3b·F4·S5·S6', async () => {
+  // 앞 갈래(진료 X8)에서 아래 탭이 보일 때까지 뒤로
+  for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
+    await click('뒤로')
+  await click('대화', true)
   await page.evaluate(async () => {
     const d = window.__danaDemo
     const kid = d.app.persons.find((p) => p.display_name === '하늘이')
@@ -404,6 +408,74 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
         quiet: false,
         created_at: new Date().toISOString(),
       })
+  })
+  await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
+  await page.waitForTimeout(400)
+  await shot('F3')
+  await tid('F3-record')
+  await shot('F3b')
+  await closeSheet()
+  await tid('F3-talk')
+  await page.getByTestId('F4-cheer-0').click()
+  await shot('F4')
+  await click('취소', true)
+  // 하늘이가 아이 폰에서 '배 · 아주 많이'를 적은 것처럼 넣고 다시 연다
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const place = (await d.store.select('symptom_place', { person_id: kid.id }))[0]
+    const room = (await d.store.select('chat_room', { person_id: kid.id, kind: 'family' }))[0]
+    const t = Date.now()
+    // 아이 폰 번호(시험용 가짜 번호)가 있어야 '하늘이에게 전화하기'가 보인다
+    await d.store.write('person', { id: kid.id, phone: '010-0000-0000' })
+    const rec = (id, at, word) =>
+      d.store.write('symptom_record', {
+        id,
+        person_id: kid.id,
+        place_id: place.id,
+        place_name: place.name,
+        severity_word: word,
+        started_at: new Date(at).toISOString(),
+        local_date: '2026-12-07',
+        entered_by: kid.id,
+        entered_via: 'child_phone',
+      })
+    await rec(crypto.randomUUID(), t - 600_000, 'c_much')
+    const id = crypto.randomUUID()
+    await rec(id, t, 'c_very')
+    await d.store.write('chat_message', {
+      id: crypto.randomUUID(),
+      person_id: kid.id,
+      room_id: room.id,
+      sender_kind: 'system',
+      kind: 'news',
+      subject_key: 'alert:risk:' + id,
+      state: 'open',
+      body: '하늘이가 많이 아프대요',
+      quiet: false,
+      created_at: new Date(t).toISOString(),
+    })
+  })
+  await click('뒤로')
+  await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
+  await page.waitForTimeout(400)
+  await shot('S5')
+  await page.clock.setFixedTime(new Date('2026-12-07T23:40:00+09:00'))
+  await click('뒤로')
+  await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
+  await page.waitForTimeout(400)
+  await shot('S6')
+  await page.clock.setFixedTime(new Date(FIXED_NOW))
+  await tid('F3-ack')
+  await click('뒤로')
+})
+
+// ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
+await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
+  // 응원 한 줄은 위 F3 갈래에서 넣었다
+  await page.evaluate(() => {
+    const d = window.__danaDemo
+    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
     d.app.setMe(kid.id)
   })
   await page.waitForTimeout(500)

@@ -28,6 +28,7 @@ import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
 import { ChatRoom, type ScenarioGo } from './screens/ChatRoom'
+import { KidRoom } from './screens/KidRoom'
 import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
 import { More } from './screens/More'
@@ -122,6 +123,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     props.after ? [{ tab: 'C7' }, { name: props.after }] : [{ tab: 'C7' }],
   )
   const route = stack[stack.length - 1]
+  const kidRoom =
+    !!app.person && app.person !== app.me && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
   useScrollPerScreen(route, stack.length)
   const [first, setFirst] = useState(props.firstTime)
   const firstTab = useRef(false)
@@ -283,6 +286,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'medHistory':
           return <MedHistory medId={route.id} onBack={back} />
         case 'room':
+          // F3: 아이 폰이 있는 아이의 방은 보호자 폰에서 '함께 보는' 방으로 연다(B5)
+          if (kidRoom)
+            return (
+              <KidRoom
+                onBack={back}
+                settings={() => open({ name: 'kidSettings' })}
+                phrases={() => open({ name: 'phrases', kind: 'cheer' })}
+              />
+            )
           return (
             <ChatRoom
               onBack={back}
@@ -313,6 +325,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             <InviteAccept needName={false} link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
           )
         case 'family':
+          if (kidRoom)
+            return (
+              <KidRoom
+                onBack={back}
+                settings={() => open({ name: 'kidSettings' })}
+                phrases={() => open({ name: 'phrases', kind: 'cheer' })}
+              />
+            )
           return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
         case 'kidSettings':
           return <KidPhoneSettings onBack={back} phrases={(kind) => open({ name: 'phrases', kind })} />

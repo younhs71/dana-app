@@ -1,0 +1,466 @@
+import { useState, type ReactNode } from 'react'
+import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
+import { now as nowMs, nowDate } from '../app/clock'
+import { josa } from '../app/josa'
+import { roomName } from '../app/rooms'
+import { addDays, hhmm, localDay, localToDate } from '../app/time'
+import type { Dose, Row } from '../bridge/core'
+import { telHref } from '../data/tel'
+import { newId, todayIso } from '../data/store'
+import { Screen, Sheet } from '../ui/kit'
+import { Face } from '../ui/yeonami'
+import facePic from '../assets/yeonami/face.webp'
+import { WORDS } from './Body'
+import { countDone, nextDose, slotName, useDoses } from './Dose'
+import { usePhrases } from './KidSettings'
+import { SickCard } from './SickCard'
+
+/**
+ * F3 보호자 · 아이 방(와이어프레임 B4 v4.5): 아이 폰이 있는 아이의 방을 보호자 폰에서 함께 본다.
+ * 위 요약 띠 · 하늘이 답은 왼쪽 초록 완료 말풍선 · 엄마 글은 오른쪽 · 안내 알약 하나 ·
+ * 아래 [하늘이 상태기록(F3b) | 대화하기(F4)]. 아주 많이 아프면 맨 위 위험 카드(S5 낮 · S6 밤, 확인했어요까지).
+ */
+export function KidRoom(props: { onBack: () => void; settings: () => void; phrases: () => void }) {
+  const app = useApp()
+  const kid = app.person!
+  const kidName = nameOf(app.persons, kid)
+  const writerName = useWriterName(kid)
+  const me = nameOf(app.persons, app.me) || '보호자'
+  const links = useRows('care_link', { person_id: kid })
+  const call = String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') || me
+  const title = roomName({ person: kid, me: app.me, persons: app.persons, links })
+  const doses = useDoses()
+  const occ = useRows('dose_occurrence', { person_id: kid })
+  const msgs = [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse()
+  const pains = useRows('symptom_record', { person_id: kid, local_date: todayIso() })
+  // 다음 물음: 아직 오지 않은 회차(지난 회차는 대화에 이미 물음이 있음)
+  const next = nextDose(doses.filter((d) => localToDate(d.movedAt ?? d.plannedAt).getTime() > nowMs()))
+  const [sheet, setSheet] = useState<'F3b' | 'F4' | null>(null)
+  // S10g: 위험 카드의 '아플 때 카드' → 보호자 폰 아플 때 카드
+  const [sick, setSick] = useState(false)
+  const night = nowDate().getHours() >= 21 || nowDate().getHours() < 6
+
+  // S5 · S6: 아직 확인하지 않은 '아주 많이' 소식(하루 안)
+  const risk = [...msgs]
+    .reverse()
+    .find(
+      (m) =>
+        String(m.subject_key ?? '').startsWith('alert:risk:') &&
+        m.state !== 'answered' &&
+        nowMs() - Date.parse(String(m.created_at)) < 86_400_000,
+    )
+  const riskRec = useRows('symptom_record', risk ? { id: String(risk.subject_key).split(':')[2] } : null)[0] as
+    Row | undefined
+  const riskPlace = useRows('symptom_place', riskRec ? { id: riskRec.place_id } : null)[0] as Row | undefined
+  const kidPhone = useRows('person', { id: kid })[0]?.phone as string | undefined
+
+  // 대화 줄: 약 물음(지났거나 답한 것) + 말, 시각 순서 · 날짜 구분선
+  const items: { at: number; day: string; key: string; node: ReactNode }[] = []
+  for (const d of doses) {
+    const at = localToDate(d.plannedAt).getTime()
+    if (!d.status && at > nowMs()) continue
+    const o = occ.find((x) => x.id === d.id)
+    items.push({
+      at,
+      day: localDay(d.plannedAt),
+      key: `q-${d.id}`,
+      node: (
+        <div className="who past">
+          <img className="face" src={facePic} alt="" />
+          <div className="bubble yo">{slotName(d)} 먹을 시간이에요. 먹었어요?</div>
+        </div>
+      ),
+    })
+    if (d.status === 'taken' || d.status === 'not_taken') {
+      const byKid = o?.entered_via === 'child_phone' || o?.entered_via === 'self'
+      const when = hhmm(String(o?.taken_at ?? o?.updated_at ?? d.plannedAt))
+      items.push({
+        at: at + 1,
+        day: localDay(d.plannedAt),
+        key: `a-${d.id}`,
+        node: (
+          <div className="kid-answer">
+            <div className="who">
+              <span className="face name">{byKid ? kidName.slice(0, 2) : call.slice(0, 2)}</span>
+              <div className="bubble done">
+                {d.status === 'taken' ? (byKid ? '✓ 먹었어요' : '✓ 먹였어요') : '안 먹어요'}
+              </div>
+            </div>
+            <span className="stamp left">{byKid ? `${kidName} · ${when} · 아이 폰` : `${call}가 대신 · ${when}`}</span>
+          </div>
+        ),
+      })
+    }
+  }
+  // 아이 폰에서 적은 아픈 곳(S5 · S6): 오른쪽 옅은 말풍선, 아주 많이면 여남이가 '{보호자}에게 알렸어요'
+  for (const r of pains) {
+    if (r.entered_via !== 'child_phone') continue
+    const at = Date.parse(String(r.started_at)) || 0
+    const word = WORDS.child3.find((w) => w.value === r.severity_word)?.label
+    items.push({
+      at,
+      day: localDay(r.started_at),
+      key: `p-${r.id}`,
+      node: (
+        <div className="kid-answer mine">
+          <div className="bubble kid-pain">
+            {josa(String(r.place_name), '가')} 아파요{word ? ` · ${word}` : ''}
+          </div>
+          <span className="stamp">
+            {kidName} · {hhmm(String(r.started_at))} · 아이 폰
+          </span>
+        </div>
+      ),
+    })
+    if (r.severity_word === 'c_very')
+      items.push({
+        at: at + 1,
+        day: localDay(r.started_at),
+        key: `pa-${r.id}`,
+        node: (
+          <div className="who">
+            <img className="face" src={facePic} alt="" />
+            <div className="bubble yo">{call}에게 알렸어요</div>
+          </div>
+        ),
+      })
+  }
+  for (const m of msgs) {
+    if (m.kind === 'question' || String(m.subject_key ?? '').startsWith('alert:risk:')) continue
+    const mine = m.sender_id === app.me
+    const at = Date.parse(String(m.created_at)) || 0
+    const cheer = m.kind === 'cheer'
+    const who = m.sender_kind === 'system' || m.sender_kind === 'yeonami' ? '' : writerName(String(m.sender_id))
+    items.push({
+      at,
+      day: localDay(m.created_at),
+      key: String(m.id),
+      node:
+        m.sender_kind === 'system' ? (
+          <p className="pill-note">{String(m.body)}</p>
+        ) : mine || m.sender_kind === 'guardian' ? (
+          <div className="kid-answer mine">
+            <div className={cheer ? 'bubble cheer' : 'bubble me'}>
+              {cheer ? '응원 · ' : ''}
+              {String(m.body)}
+            </div>
+            <span className="stamp">
+              {who} · {hhmm(String(m.created_at))}
+            </span>
+          </div>
+        ) : (
+          <div className="kid-answer">
+            <div className="who">
+              <span className="face name">{kidName.slice(0, 2)}</span>
+              <div className="bubble yo">{String(m.body)}</div>
+            </div>
+            <span className="stamp left">
+              {kidName} · {hhmm(String(m.created_at))} · 아이 폰
+            </span>
+          </div>
+        ),
+    })
+  }
+  items.sort((a, b) => a.at - b.at)
+  const chat: ReactNode[] = []
+  let lastDay = ''
+  for (const it of items) {
+    if (it.day !== lastDay) {
+      // 오늘만 있으면 구분선 없이(와이어프레임 F3), 지난 날이 섞이면 날마다 한 줄
+      if (lastDay || it.day !== todayIso())
+        chat.push(
+          <div key={`day-${it.day}`} className="day-line">
+            {it.day === todayIso() ? '오늘' : it.day === addDays(todayIso(), -1) ? '어제' : it.day.slice(5)}
+          </div>,
+        )
+      lastDay = it.day
+    }
+    chat.push(<div key={it.key}>{it.node}</div>)
+  }
+
+  async function ackRisk() {
+    if (!risk) return
+    await app.store.write('chat_message', { id: risk.id, state: 'answered' })
+    app.bump()
+  }
+
+  const riskWord = riskRec ? WORDS.child3.find((w) => w.value === riskRec.severity_word)?.label : ''
+  // 같은 곳을 조금 전에도 적었으면 함께 보여 준다(와이어프레임 '10분 전에도 배 · 많이')
+  const at = (r: Row) => Date.parse(String(r.started_at))
+  const prev = riskRec
+    ? pains
+        .filter((p) => p.id !== riskRec.id && p.place_id === riskRec.place_id && at(p) < at(riskRec))
+        .sort((a, b) => at(b) - at(a))[0]
+    : undefined
+  const prevWord = prev ? WORDS.child3.find((w) => w.value === prev.severity_word)?.label : ''
+  const before =
+    prev && riskRec
+      ? ` · ${Math.max(1, Math.round((at(riskRec) - at(prev)) / 60_000))}분 전에도 ${String(riskRec.place_name)} · ${prevWord ?? ''}`
+      : ''
+  const riskCard = risk && (
+    <div
+      className={night ? 'risk-card night' : 'risk-card'}
+      role="alert"
+      data-testid={night ? 'screen-S6' : 'screen-S5'}
+    >
+      <b>
+        {night
+          ? `${josa(kidName, '가')} ${riskPlace ? `${josa(String(riskPlace.name), '가')} ` : ''}${riskWord ?? ''} 아프대요`
+          : [kidName, riskPlace?.name, riskWord].filter(Boolean).join(' · ')}
+      </b>
+      <small>
+        {hhmm(String(risk.created_at))} {josa(kidName, '가')} 적음{before}
+      </small>
+      {telHref(kidPhone) ? (
+        <a className="btn warn" href={telHref(kidPhone)!}>
+          {kidName}에게 전화하기
+        </a>
+      ) : null}
+      <button className="btn" onClick={() => setSick(true)}>
+        아플 때 카드 · 병원 · 119 번호
+      </button>
+    </div>
+  )
+
+  const foot = risk ? (
+    <div className="room-foot">
+      <button className="btn l primary" data-testid="F3-ack" onClick={ackRisk}>
+        확인했어요
+      </button>
+      <p className="foot-note mid">누르면 위 카드가 접히고 대신 적기 · 응원 보내기가 다시 보여요</p>
+    </div>
+  ) : (
+    <div className="room-foot">
+      <div className="btn-row">
+        <button className="btn l primary" data-testid="F3-record" onClick={() => setSheet('F3b')}>
+          {kidName} 상태기록
+        </button>
+        <button className="btn l" data-testid="F3-talk" onClick={() => setSheet('F4')}>
+          대화하기
+        </button>
+      </div>
+      <p className="foot-note">상태기록은 &lsquo;{call}가 대신&rsquo;으로 남아요</p>
+    </div>
+  )
+
+  return (
+    <Screen
+      id={risk ? (night ? 'S6' : 'S5') : 'F3'}
+      topClass="room"
+      className={night && risk ? 'chat-screen kid-room dark' : 'chat-screen kid-room'}
+      lead={<Face />}
+      title={
+        <span className="room-title">
+          <b>{title}</b>
+          <small className="sub">아이 폰 대화를 함께 보는 중</small>
+        </span>
+      }
+      right={
+        <button
+          className="icon-btn"
+          aria-label={`${kidName} 폰 설정`}
+          data-testid="F3-settings"
+          onClick={props.settings}
+        >
+          <GearIcon />
+        </button>
+      }
+      onBack={props.onBack}
+      head={
+        !risk && (
+          <div className="band" data-testid="F3-band">
+            <span>오늘</span>
+            <span>약 {countDone(doses)}</span>
+            <span>아픈 곳 {pains.length}</span>
+            {next && (
+              <span className="strong">
+                다음 {slotName(next).replace(' 약', '')} {hhmm(next.movedAt ?? next.plannedAt)}
+              </span>
+            )}
+          </div>
+        )
+      }
+      bottom={foot}
+    >
+      {riskCard}
+      <div className="chat-flow" data-testid="F3-chat">
+        {chat}
+        {next && !risk && (
+          <p className="pill-note">
+            ⏱ {slotName(next)}은 {hhmm(next.movedAt ?? next.plannedAt)}에 {kidName}에게 물어볼게요
+          </p>
+        )}
+      </div>
+      {sick && riskPlace && <SickCard place={riskPlace} person={kid} onClose={() => setSick(false)} />}
+      {sheet === 'F3b' && (
+        <ProxySheet kid={kid} kidName={kidName} call={call} doses={doses} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'F4' && (
+        <CheerSheet
+          kid={kid}
+          kidName={kidName}
+          onClose={() => setSheet(null)}
+          edit={() => {
+            setSheet(null)
+            props.phrases()
+          }}
+        />
+      )}
+    </Screen>
+  )
+}
+
+const GearIcon = () => (
+  <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+    <path d="M18.73 10.49 L20.89 10.57 L20.89 13.43 L18.73 13.51 L17.83 15.70 L19.30 17.27 L17.27 19.30 L15.70 17.83 L13.51 18.73 L13.43 20.89 L10.57 20.89 L10.49 18.73 L8.30 17.83 L6.73 19.30 L4.70 17.27 L6.17 15.70 L5.27 13.51 L3.11 13.43 L3.11 10.57 L5.27 10.49 L6.17 8.30 L4.70 6.73 L6.73 4.70 L8.30 6.17 L10.49 5.27 L10.57 3.11 L13.43 3.11 L13.51 5.27 L15.70 6.17 L17.27 4.70 L19.30 6.73 L17.83 8.30 Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </svg>
+)
+
+/**
+ * F3b 하늘이 상태기록(대신 답하기): 답 안 한 약 물음 하나 → 먹였어요(2/3) · 안 먹어요(1/3, 놓침과 따로) ·
+ * 다시알림 10 · 20 · 30분 · 직접(시각). F3c 시간 바꾸기 시트는 이 안으로 합쳐 지움(v0.85).
+ */
+function ProxySheet(props: { kid: string; kidName: string; call: string; doses: Dose[]; onClose: () => void }) {
+  const app = useApp()
+  const open = props.doses.find(
+    (d) => (!d.status || d.status === 'postponed') && localToDate(d.plannedAt).getTime() <= nowMs() + 3600_000,
+  )
+  const [mins, setMins] = useState(10)
+  const [pick, setPick] = useState(false)
+  const [at, setAt] = useState('')
+  async function act(a: 'taken' | 'not_taken' | 'later', minutes?: number) {
+    if (!open) return
+    await app.store.answer(open.id, a, { personId: props.kid, minutes })
+    app.bump()
+    props.onClose()
+  }
+  function laterAt(hm: string) {
+    const [h, m] = hm.split(':').map(Number)
+    const t = nowDate()
+    t.setHours(h, m, 0, 0)
+    if (t.getTime() <= nowMs()) t.setDate(t.getDate() + 1)
+    return act('later', Math.max(1, Math.round((t.getTime() - nowMs()) / 60_000)))
+  }
+  return (
+    <Sheet title={`${props.kidName} 상태기록`} onClose={props.onClose} screenId="F3b">
+      {open ? (
+        <>
+          <div className="card">
+            <span className="title">
+              {hhmm(open.plannedAt)} 물음 · {slotName(open)} 먹었어요?
+            </span>
+            <span className="meta">{josa(props.kidName, '가')} 아직 답하지 않았어요</span>
+          </div>
+          <div className="proxy-row">
+            <button className="btn l primary" data-testid="F3b-taken" onClick={() => act('taken')}>
+              먹였어요
+            </button>
+            <button className="btn l" data-testid="F3b-skip" onClick={() => act('not_taken')}>
+              안 먹어요
+            </button>
+          </div>
+          <p className="label">
+            다시알림 <small>({mins}분 뒤)</small>
+          </p>
+          <div className="proxy-later">
+            {[10, 20, 30].map((m) => (
+              <button
+                key={m}
+                className={mins === m ? 'btn s primary' : 'btn s'}
+                data-testid={`F3b-later-${m}`}
+                onClick={() => (setMins(m), act('later', m))}
+              >
+                {m}분
+              </button>
+            ))}
+            <button className="btn s" data-testid="F3b-later-pick" onClick={() => setPick(true)}>
+              직접 ›
+            </button>
+          </div>
+          {pick && (
+            <div className="btn-row">
+              <input
+                className="field grow"
+                type="time"
+                aria-label="다시 물을 시각"
+                value={at}
+                onChange={(e) => setAt(e.target.value)}
+              />
+              <button className="btn s primary" disabled={!at} onClick={() => laterAt(at)}>
+                정하기
+              </button>
+            </div>
+          )}
+          <p className="field-hint">&lsquo;{props.call}가 대신&rsquo;으로 남고, 아이 폰 물음은 조용히 닫혀요</p>
+        </>
+      ) : (
+        <p className="sub">지금 답할 약 물음이 없어요</p>
+      )}
+    </Sheet>
+  )
+}
+
+/** F4 응원 보내기(대화하기): 응원 문구 고르기 또는 직접 쓰기 → 아이 폰 K8 */
+function CheerSheet(props: { kid: string; kidName: string; onClose: () => void; edit: () => void }) {
+  const app = useApp()
+  const cheers = usePhrases(props.kid, 'cheer').texts
+  const room = useRows('chat_room', { person_id: props.kid, kind: 'family' })[0]
+  const [text, setText] = useState('')
+  const [picked, setPicked] = useState<string | null>(null)
+  async function send() {
+    const body = text.trim() || picked
+    if (!room || !body) return
+    await app.store.write('chat_message', {
+      id: newId(),
+      person_id: props.kid,
+      room_id: room.id,
+      sender_kind: 'guardian',
+      sender_id: app.me,
+      kind: 'cheer',
+      body,
+      quiet: false,
+      created_at: nowDate().toISOString(),
+    })
+    app.bump()
+    props.onClose()
+  }
+  return (
+    <Sheet title={`${props.kidName}에게 응원`} onClose={props.onClose} screenId="F4" className="cheer-sheet">
+      <button className="cheer-edit" onClick={props.edit}>
+        응원 문구 고치기 ›
+      </button>
+      <div className="chips">
+        {cheers.map((t, i) => (
+          <button
+            key={t}
+            className={picked === t ? 'chip on' : 'chip'}
+            data-testid={`F4-cheer-${i}`}
+            aria-pressed={picked === t}
+            onClick={() => setPicked(picked === t ? null : t)}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      <p className="label">직접 쓰기</p>
+      <input
+        className="field"
+        aria-label="직접 쓰기"
+        data-testid="F4-write"
+        maxLength={100}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="proxy-row">
+        <button className="btn l" onClick={props.onClose}>
+          취소
+        </button>
+        <button className="btn l primary" data-testid="F4-send" disabled={!text.trim() && !picked} onClick={send}>
+          보내기
+        </button>
+      </div>
+      <p className="field-hint">{props.kidName} 폰에 그림 말풍선으로 가요. 소리로도 들을 수 있어요</p>
+    </Sheet>
+  )
+}

@@ -605,3 +605,158 @@
   border-radius: 0;
   background: none;
 }
+
+/* ── F3 보호자 · 아이 방(F3 · F3b · F4 · S5 · S6) ── */
+.kid-room .chat-flow {
+  justify-content: flex-end;
+}
+.kid-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kid-answer.mine {
+  align-items: flex-end;
+}
+.kid-answer .stamp.left {
+  align-self: flex-start;
+  margin-left: calc(var(--face-chat) + var(--s-2));
+}
+.kid-room .face.name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.kid-room .room-foot .btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.kid-room .room-foot .foot-note {
+  margin: 6px 0 0;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.risk-card {
+  align-self: stretch;
+  margin: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.risk-card b {
+  color: var(--danger);
+  font-size: var(--t-lead);
+}
+.risk-card small {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.risk-card .btn {
+  width: 100%;
+}
+.kid-room.dark {
+  background: var(--dark-bg);
+  color: var(--on-danger);
+}
+.kid-room.dark .body,
+.kid-room.dark .room-foot,
+.kid-room.dark .top {
+  background: var(--dark-bg);
+  color: var(--on-danger);
+  border-color: var(--dark-surface);
+}
+.kid-room.dark .room-title .sub,
+.kid-room.dark .stamp {
+  color: var(--text-placeholder);
+}
+.kid-room.dark .bubble {
+  background: var(--dark-surface);
+  color: var(--on-danger);
+  border-color: var(--dark-surface);
+}
+.risk-card.night {
+  background: var(--dark-surface);
+  border-color: var(--dark-surface);
+  border-left-color: var(--danger-line);
+}
+.risk-card.night b {
+  color: var(--danger-line);
+}
+.risk-card.night small {
+  color: var(--text-placeholder);
+}
+.risk-card.night .btn.warn {
+  background: var(--danger-line);
+  border-color: var(--danger-line);
+  color: var(--text);
+}
+.risk-card.night .btn:not(.warn) {
+  background: transparent;
+  color: var(--on-danger);
+  border-color: var(--text-sub);
+}
+.proxy-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--s-2);
+  margin: var(--s-3) 0;
+}
+.cheer-sheet .proxy-row {
+  grid-template-columns: 1fr 2fr;
+}
+.proxy-later {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-2);
+}
+.proxy-later .btn {
+  width: 100%;
+}
+.cheer-sheet {
+  position: relative;
+}
+.cheer-edit {
+  position: absolute;
+  right: var(--gutter);
+  top: 24px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+  font-size: var(--t-body);
+}
+.kid-pain {
+  background: var(--accent-soft);
+  color: var(--text-sub);
+  border-color: var(--accent-soft);
+}
+.kid-room.dark .top button,
+.kid-room.dark .top .icon-btn {
+  color: var(--on-danger);
+}
+.kid-room.dark .room-foot .btn.primary {
+  background: var(--bg);
+  border-color: var(--bg);
+  color: var(--text);
+}
+.kid-room.dark .room-foot .foot-note,
+.kid-room.dark .day-line {
+  color: var(--text-placeholder);
+  background: transparent;
+}
+.kid-room.dark .bubble.kid-pain {
+  background: var(--dark-surface);
+  color: var(--text-placeholder);
+}
+.kid-room .room-foot .foot-note.mid {
+  text-align: center;
+}
