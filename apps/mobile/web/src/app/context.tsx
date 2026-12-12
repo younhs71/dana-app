@@ -32,6 +32,8 @@ export function AppProvider(props: {
   me: string | null
   /** 처음 고른 사람(시험용, 없으면 나) */
   person?: string | null
+  /** F-01: 켤 때 뒤에서 받기가 끝날 때마다 늘어난다 → 화면을 다시 읽는다 */
+  synced?: number
   children: ReactNode
 }) {
   const [me, setMe] = useState(props.me)
@@ -62,6 +64,9 @@ export function AppProvider(props: {
       clearInterval(t)
     }
   }, [refresh])
+  useEffect(() => {
+    if (props.synced) bump()
+  }, [props.synced, bump])
   useEffect(() => {
     props.store.select('person', {}, 'created_at').then(setPersons)
   }, [props.store, tick])

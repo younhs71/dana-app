@@ -27,11 +27,11 @@ import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './scree
 import { Display } from './screens/Display'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
+import { startUp } from './app/startup'
 import { useBack } from './ui/back'
 import { setPersonMotion } from './ui/look'
 import { AppLock } from './ui/lock'
 import type { Tab } from './ui/kit'
-import './ui/theme.css'
 
 const WEB_VERSION = Number(import.meta.env.VITE_WEB_VERSION || 0)
 // 빈 값이면 기본 주소(CI 변수 DANA_SERVER_URL이 아직 없을 때)
@@ -449,24 +449,30 @@ function Root() {
       ),
     [native, api],
   )
-  useEffect(() => {
-    if (native) DanaCore.webReady().catch(() => undefined)
-    // 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록(첫 화면), 없으면 첫 실행
-    const load = async () => {
-      if (native) await store.sync().catch(() => false)
-      const all = await store.select('person').catch(() => [])
-      const mine = all.find((p) => p.relation === 'self') ?? (all.length === 1 ? all[0] : undefined)
-      // 초대 링크로 처음 열었으면 코드 없이 바로 잇기(OG2)
-      const link = native && !mine ? ((await DanaCore.pendingLink().catch(() => null))?.token ?? null) : null
-      setReady({ me: mine?.id ?? null, link })
-    }
-    void load()
-  }, [native, store])
   const [onboarded, setOnboarded] = useState(false)
   const [after, setAfter] = useState<AfterIntro | undefined>()
+  // 뒤 받기가 끝난 횟수 — 화면을 한 번 다시 읽게 AppProvider에 넘긴다(F-01)
+  const [synced, setSynced] = useState(0)
+  const introDone = useRef(false)
+  useEffect(() => {
+    if (native) DanaCore.webReady().catch(() => undefined)
+    // F-01 첫 화면 먼저: 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록, 없으면 첫 실행. 서버 받기는 뒤에서
+    void startUp({
+      store,
+      native,
+      // 초대 링크로 처음 열었으면 코드 없이 바로 잇기(OG2)
+      pendingLink: async () => (await DanaCore.pendingLink())?.token ?? null,
+      show: setReady,
+      synced: (me) => {
+        setSynced((n) => n + 1)
+        // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
+        if (me && !introDone.current) setReady((r) => (r && !r.me ? { me, link: null } : r))
+      },
+    })
+  }, [native, store])
   if (!ready) return null
   return (
-    <AppProvider store={store} people={people} invites={invites} me={ready.me}>
+    <AppProvider key={ready.me ?? 'new'} store={store} people={people} invites={invites} me={ready.me} synced={synced}>
       {native && <AppLock />}
       {ready.me || onboarded ? (
         <Shell firstTime={onboarded} after={after} />
@@ -474,6 +480,7 @@ function Root() {
         <Onboarding
           link={ready.link}
           onDone={(to) => {
+            introDone.current = true
             setAfter(to)
             setOnboarded(true)
           }}

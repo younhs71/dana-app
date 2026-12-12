@@ -106,13 +106,10 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
       )}
       <main className="body" ref={body}>
         {props.progress && props.title && (
-          // 인트로 공통 머리(B4): 여남이 엠블럼 + 단계 이름 + 몇 번째. 큰 질문(27)은 아래 Question
+          // 인트로 공통 머리: 여남이 엠블럼. 여남이 옆 단계 꼬리표는 지움(디자인 가이드 v1.3 5장 정리 6, B0).
+          // 단계 이름은 진행 막대 칸 아래로 옮긴다(B1). 큰 질문(27)은 아래 Question
           <div className="step-head" aria-hidden>
             <Face />
-            <span>
-              {props.title} · {props.progress[0]}
-              {props.progress[2] ? `-${props.progress[2]}` : ''}/{props.progress[1]}
-            </span>
           </div>
         )}
         {props.children}
@@ -201,8 +198,11 @@ export function Choice(props: {
   if (!props.icon && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
-        {props.title}
-        {props.sub && <small>{props.sub}</small>}
+        {/* dana-b4.css .choice는 가로 flex — 제목·설명을 한 칸에 묶어 위아래로(B0). 제목 <b> 20은 B1 부품 정리 */}
+        <span className="grow">
+          {props.title}
+          {props.sub && <small>{props.sub}</small>}
+        </span>
       </button>
     )
   return (

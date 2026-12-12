@@ -241,6 +241,21 @@ jobs:
           node scripts/a11y.mjs
         env:
           VITE_WEB_VERSION: ${{ github.run_number }}
+      # CI-01 ④ · CI-02 디자인 화면 비교(B0, 희성님 승인 12/12): 390×844 · 시험 데이터 고정으로 화면 ID마다 찍어
+      # 기준 그림(tests/visual/baseline, 희성님 승인분)과 비교 — 차이 0.5% 넘으면 실패. ①~③은 위 vitest(src/ui/design.test.ts)
+      - name: 디자인 화면 비교(Playwright 390×844, 기준 그림 차이 0.5% 이하)
+        run: |
+          curl -sf -o /dev/null http://localhost:4173/ || { (npx vite preview --port 4173 &) && sleep 3; }
+          node tests/visual/capture.mjs
+          node tests/visual/compare.mjs
+      - name: 화면 캡처 올리기(기준 그림 승인 · 차이 확인용)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-${{ github.run_number }}
+          path: apps/mobile/web/tests/visual/out
+          retention-days: 14
+          if-no-files-found: ignore
       # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
       - uses: actions/setup-python@v5
         with:
