@@ -3,7 +3,7 @@ import { act, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { Home } from '../screens/Main'
+import { Home } from '../screens/Home'
 import { makeCtx, renderWith } from './render'
 
 /** 2차 G6 홈 첫 카드(다나_2차기준_G6G8G7 1장) */

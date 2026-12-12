@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { ChatRoom, Home, MyMeds } from '../screens/Main'
+import { ChatRoom } from '../screens/ChatRoom'
+import { Home } from '../screens/Home'
+import { MyMeds } from '../screens/MyMeds'
 import { makeCtx, renderWith } from './render'
 
 /** 갭분석 A1-6: 3일분 약 + 다음 주 진료면 H2·M6·C11에 '약 3일치 남음 · 다음 진료 D-7' */

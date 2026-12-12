@@ -5,7 +5,7 @@ import { memoryPeople } from '../data/people'
 import { addDays } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { PlaceList, SymptomRecord } from '../screens/Body'
-import { Home } from '../screens/Main'
+import { Home } from '../screens/Home'
 import { makeCtx, renderWith } from './render'
 
 /** 재시험 R7(시험 지시문 v0.10~v0.12) · 검수 t1808 개발 쪽 시험 */

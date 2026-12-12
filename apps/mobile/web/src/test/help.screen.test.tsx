@@ -12,7 +12,7 @@ import {
   type NewTicket,
 } from '../data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FailNote, FaqList, FaqView, SERVER_FAIL } from '../screens/Help'
-import { More } from '../screens/Main'
+import { More } from '../screens/More'
 import { makeCtx, renderWith } from './render'
 
 /** 도움·문의(FR-COM-004~008, B4 v0.82 X1 · X10~X13a) */

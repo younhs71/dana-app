@@ -5,7 +5,7 @@ import { todayIso } from '../data/store'
 import { ICONS } from '../ui/kit'
 import { now as nowMs } from '../app/clock'
 import { countDone, done, slotName, useDoseLine, useDoses } from './Dose'
-import type { ScenarioGo } from './Main'
+import type { ScenarioGo } from './ChatRoom'
 import { useActivePauses } from './Pause'
 
 /**
