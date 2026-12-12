@@ -54,7 +54,7 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
       day: localDay(d.plannedAt),
       key: `q-${d.id}`,
       node: (
-        <div className="who past">
+        <div className="who asked">
           <img className="face" src={facePic} alt="" />
           <div className="bubble yo">{slotName(d)} 먹을 시간이에요. 먹었어요?</div>
         </div>
