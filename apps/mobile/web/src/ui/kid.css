@@ -993,3 +993,82 @@
 .nc-row > span {
   font-size: var(--t-body);
 }
+
+/* ── GM1 · GM2 보호자 홈(여러 명) ── */
+.everyone.card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px var(--s-2);
+  text-align: left;
+}
+.everyone.card::after {
+  content: '›';
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+.everyone.card > strong {
+  font-size: var(--t-lead);
+}
+.everyone.card > .pill.on {
+  justify-self: start;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-soft);
+}
+.everyone.card > .sub {
+  grid-column: 1 / -1;
+  font-size: var(--t-body);
+}
+.gm2 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.gm2-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.gm2-tile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  font: inherit;
+}
+.gm2-tile b {
+  font-size: var(--t-body-lg);
+}
+.gm2-tile small {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.gr1-row {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-3);
+}
+.gr1-row .grow b,
+.gr1-row .grow small {
+  display: block;
+}
+.gr1-row .face.name {
+  width: var(--face-chat);
+  height: var(--face-chat);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}

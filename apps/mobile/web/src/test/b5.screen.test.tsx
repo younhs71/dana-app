@@ -5,6 +5,8 @@ import { callTo } from '../app/josa'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { KidRoom } from '../screens/KidRoom'
+import { Home } from '../screens/Home'
+import { WhoRecord } from '../screens/GuardianHome'
 import { cheerDefaults, KidPhoneSettings, PhraseEdit } from '../screens/KidSettings'
 import { makeCtx, renderWith } from './render'
 
@@ -161,5 +163,63 @@ describe('B5 보호자 · 아이 방', () => {
     await settle()
     expect(at()).toBe('F6b')
     expect((screen.getByLabelText('더할 말') as HTMLInputElement).disabled).toBe(true)
+  })
+
+  it('GM2: 여러 명을 챙기는 보호자의 사람 탭 홈 · 지난 회차는 대신 적기(F3b)', async () => {
+    const ctx = makeCtx()
+    const people = memoryPeople(ctx.store, ctx.me)
+    const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+    ctx.me.id = mom
+    const kid = await people.createOther({
+      display_name: '하늘이',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    await people.createOther({ display_name: '어머님', birth_year: 1950, relation: 'parent', phone_kind: 'none' })
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: kid, kind: 'bundle', name: '묶음', status: 'active' })
+    await ctx.store.write('dose_schedule', {
+      id: newId(),
+      person_id: kid,
+      bundle_id: b,
+      slot: null,
+      fixed_time: '00:00',
+      starts_date: todayIso(),
+      ends_date: null,
+    })
+    renderWith(
+      <Home tab={() => undefined} addMed={() => undefined} openRoom={() => undefined} go={() => undefined} />,
+      ctx,
+      mom,
+      kid,
+    )
+    await settle()
+    expect(at()).toBe('GM2')
+    expect(screen.getByTestId('GM2-phone')).toBeTruthy()
+    await tap('GM2-proxy')
+    expect(screen.getByTestId('screen-F3b')).toBeTruthy()
+  })
+
+  it('GR1: ＋기록은 누구 기록인지 먼저 · 다른 사람은 상태기록 시트', async () => {
+    const ctx = makeCtx()
+    const people = memoryPeople(ctx.store, ctx.me)
+    const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+    ctx.me.id = mom
+    const kid = await people.createOther({
+      display_name: '하늘이',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    let pain = 0
+    renderWith(<WhoRecord onClose={() => undefined} symptom={() => (pain += 1)} />, ctx, mom, mom)
+    await settle()
+    expect(screen.getByTestId('screen-GR1')).toBeTruthy()
+    await tap(`GR1-${kid}`)
+    await settle()
+    expect(screen.getByTestId('screen-F3b')).toBeTruthy()
+    await tap('F3b-pain')
+    expect(pain).toBe(1)
   })
 })

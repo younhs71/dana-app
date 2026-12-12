@@ -40,18 +40,7 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
   const [sick, setSick] = useState(false)
   const night = nowDate().getHours() >= 21 || nowDate().getHours() < 6
 
-  // S5 · S6: 아직 확인하지 않은 '아주 많이' 소식(하루 안)
-  const risk = [...msgs]
-    .reverse()
-    .find(
-      (m) =>
-        String(m.subject_key ?? '').startsWith('alert:risk:') &&
-        m.state !== 'answered' &&
-        nowMs() - Date.parse(String(m.created_at)) < 86_400_000,
-    )
-  const riskRec = useRows('symptom_record', risk ? { id: String(risk.subject_key).split(':')[2] } : null)[0] as
-    Row | undefined
-  const riskPlace = useRows('symptom_place', riskRec ? { id: riskRec.place_id } : null)[0] as Row | undefined
+  const { risk, riskPlace, riskWord, before } = useRisk(msgs, pains)
   const kidPhone = useRows('person', { id: kid })[0]?.phone as string | undefined
 
   // 대화 줄: 약 물음(지났거나 답한 것) + 말, 시각 순서 · 날짜 구분선
@@ -184,19 +173,6 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
     app.bump()
   }
 
-  const riskWord = riskRec ? WORDS.child3.find((w) => w.value === riskRec.severity_word)?.label : ''
-  // 같은 곳을 조금 전에도 적었으면 함께 보여 준다(와이어프레임 '10분 전에도 배 · 많이')
-  const at = (r: Row) => Date.parse(String(r.started_at))
-  const prev = riskRec
-    ? pains
-        .filter((p) => p.id !== riskRec.id && p.place_id === riskRec.place_id && at(p) < at(riskRec))
-        .sort((a, b) => at(b) - at(a))[0]
-    : undefined
-  const prevWord = prev ? WORDS.child3.find((w) => w.value === prev.severity_word)?.label : ''
-  const before =
-    prev && riskRec
-      ? ` · ${Math.max(1, Math.round((at(riskRec) - at(prev)) / 60_000))}분 전에도 ${String(riskRec.place_name)} · ${prevWord ?? ''}`
-      : ''
   const riskCard = risk && (
     <div
       className={night ? 'risk-card night' : 'risk-card'}
@@ -321,11 +297,24 @@ const GearIcon = () => (
  * F3b 하늘이 상태기록(대신 답하기): 답 안 한 약 물음 하나 → 먹였어요(2/3) · 안 먹어요(1/3, 놓침과 따로) ·
  * 다시알림 10 · 20 · 30분 · 직접(시각). F3c 시간 바꾸기 시트는 이 안으로 합쳐 지움(v0.85).
  */
-function ProxySheet(props: { kid: string; kidName: string; call: string; doses: Dose[]; onClose: () => void }) {
+export function ProxySheet(props: {
+  kid: string
+  kidName: string
+  call: string
+  doses: Dose[]
+  onClose: () => void
+  /** GM2 줄의 '대신 적기': 그 회차 */
+  doseId?: string
+  /** GR1: 같은 시트에서 아픈 곳도 대신 적기 */
+  onPain?: () => void
+}) {
   const app = useApp()
-  const open = props.doses.find(
-    (d) => (!d.status || d.status === 'postponed') && localToDate(d.plannedAt).getTime() <= nowMs() + 3600_000,
-  )
+  const picked = props.doseId ? props.doses.find((d) => d.id === props.doseId) : undefined
+  const open =
+    picked ??
+    props.doses.find(
+      (d) => (!d.status || d.status === 'postponed') && localToDate(d.plannedAt).getTime() <= nowMs() + 3600_000,
+    )
   const [mins, setMins] = useState(10)
   const [pick, setPick] = useState(false)
   const [at, setAt] = useState('')
@@ -397,6 +386,11 @@ function ProxySheet(props: { kid: string; kidName: string; call: string; doses: 
       ) : (
         <p className="sub">지금 답할 약 물음이 없어요</p>
       )}
+      {props.onPain && (
+        <button className="btn" data-testid="F3b-pain" onClick={props.onPain}>
+          아픈 곳 대신 적기 ›
+        </button>
+      )}
     </Sheet>
   )
 }
@@ -463,4 +457,33 @@ function CheerSheet(props: { kid: string; kidName: string; onClose: () => void; 
       <p className="field-hint">{props.kidName} 폰에 그림 말풍선으로 가요. 소리로도 들을 수 있어요</p>
     </Sheet>
   )
+}
+
+/** S5 · S6 · GM2: 아직 확인하지 않은 '아주 많이' 소식(하루 안)과 그 기록 · 곳 · 조금 전 같은 곳 기록 */
+export function useRisk(msgs: Row[], pains: Row[]) {
+  const risk = [...msgs]
+    .reverse()
+    .find(
+      (m) =>
+        String(m.subject_key ?? '').startsWith('alert:risk:') &&
+        m.state !== 'answered' &&
+        nowMs() - Date.parse(String(m.created_at)) < 86_400_000,
+    )
+  const riskRec = useRows('symptom_record', risk ? { id: String(risk.subject_key).split(':')[2] } : null)[0] as
+    Row | undefined
+  const riskPlace = useRows('symptom_place', riskRec ? { id: riskRec.place_id } : null)[0] as Row | undefined
+  const riskWord = riskRec ? WORDS.child3.find((w) => w.value === riskRec.severity_word)?.label : ''
+  // 같은 곳을 조금 전에도 적었으면 함께 보여 준다(와이어프레임 '10분 전에도 배 · 많이')
+  const at = (r: Row) => Date.parse(String(r.started_at))
+  const prev = riskRec
+    ? pains
+        .filter((p) => p.id !== riskRec.id && p.place_id === riskRec.place_id && at(p) < at(riskRec))
+        .sort((a, b) => at(b) - at(a))[0]
+    : undefined
+  const prevWord = prev ? WORDS.child3.find((w) => w.value === prev.severity_word)?.label : ''
+  const before =
+    prev && riskRec
+      ? ` · ${Math.max(1, Math.round((at(riskRec) - at(prev)) / 60_000))}분 전에도 ${String(riskRec.place_name)} · ${prevWord ?? ''}`
+      : ''
+  return { risk, riskRec, riskPlace, riskWord, before }
 }

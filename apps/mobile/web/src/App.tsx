@@ -29,6 +29,7 @@ import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
 import { ChatRoom, type ScenarioGo } from './screens/ChatRoom'
 import { KidRoom } from './screens/KidRoom'
+import { WhoRecord } from './screens/GuardianHome'
 import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
 import { More } from './screens/More'
@@ -156,7 +157,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const tab = (t: Tab) => {
     // ＋기록: 탭 화면을 바꾸지 않고 아픈 곳 빠른 기록(S1)을 연다. 보호자 GR1 · 어르신 E3는 B5·MVP2
     if (t === 'PLUS') {
-      setSymptom(true)
+      // GR1: 여러 사람을 챙기면 누구 기록인지 먼저 고른다
+      if (app.persons.length > 1) setWho(true)
+      else setSymptom(true)
       return
     }
     // 처음 안내(C7a)를 본 뒤 처음 누른 탭(지표 first_list_opened, 한 번만)
@@ -215,6 +218,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   }, [])
   // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
   const [symptom, setSymptom] = useState(false)
+  const [who, setWho] = useState(false)
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
@@ -241,6 +245,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     <>
       {renderRoute()}
       {sheet}
+      {who && !symptom && (
+        <WhoRecord
+          onClose={() => setWho(false)}
+          symptom={() => {
+            setWho(false)
+            setSymptom(true)
+          }}
+        />
+      )}
       {lockOcc && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
     </>
   )
