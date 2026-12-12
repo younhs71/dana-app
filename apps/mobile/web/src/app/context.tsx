@@ -96,6 +96,9 @@ export function AppProvider(props: {
     bump,
     refresh,
   }
+  // 캡처(?demo)만: 캡처 스크립트가 이 폰의 사람을 바꿔(아이 폰 K 화면) 찍는다
+  const demo = (window as unknown as { __danaDemo?: { app?: App } }).__danaDemo
+  if (demo) demo.app = value
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
 }
 

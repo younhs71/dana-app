@@ -481,7 +481,10 @@ function Root() {
     [native, api, demo],
   )
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
-  if (demo) (window as unknown as { __danaDemo?: { store: Store } }).__danaDemo = { store }
+  if (demo) {
+    const w = window as unknown as { __danaDemo?: { store: Store } }
+    w.__danaDemo = { ...w.__danaDemo, store }
+  }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장

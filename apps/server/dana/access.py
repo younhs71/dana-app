@@ -53,8 +53,8 @@ def bypass(db: Session) -> Iterator[None]:
             db.execute(sa.text("SELECT set_config('dana.bypass', :v, false)"), {"v": prev})
 
 
-# 아이 폰이 '설정 보이기'(K10)가 켜졌을 때만 쓰는 표. 줄 단위 조건은 sync.child_extra
-CHILD_IF_SHOWN = {"phrase"}
+# 아이 폰이 K10(내 설정, F-05 늘 열림)에서 고치는 표. 줄 · 칸 단위 조건은 sync.child_extra
+CHILD_IF_SHOWN = {"phrase", "person_setting"}
 
 
 @dataclass

@@ -594,9 +594,10 @@ TABLES = [
         "full",
         "Y",
         [
-            ("kind", "cheer/send", "text", True, "", "CHECK", "-", "F6, K4p"),
+            ("kind", "cheer/send/reply", "text", True, "", "CHECK", "-", "F6, F6b, K4p"),
             ("text", "문구", "bytea", True, "", "", "E", "F6"),
             ("sort_order", "순서", "smallint", True, "0", "", "-", ""),
+            ("grp", "보낼 말 묶음 heart/now/ask(send만)", "text", False, "null", "CHECK", "-", "K10, K4p"),
         ],
     ),
     (
@@ -657,6 +658,7 @@ TABLES = [
                 "-",
                 "K4",
             ),
+            ("child_voice", "여남이 목소리 sound/vibrate/off", "text", True, "'sound'", "CHECK", "-", "F5, K10"),
         ],
     ),
     (
@@ -886,7 +888,9 @@ ENUMS = {
     ("chat_message", "state"): ("open", "answered", "closed_silent", "expired"),
     ("chat_message", "answer_type"): ("dose_occurrence", "symptom_record", "prn_dose", "no_symptom_day"),
     ("scenario_def", "target"): ("person", "guardian"),
-    ("phrase", "kind"): ("cheer", "send"),
+    ("phrase", "kind"): ("cheer", "send", "reply"),
+    ("phrase", "grp"): ("heart", "now", "ask"),
+    ("person_setting", "child_voice"): ("sound", "vibrate", "off"),
     ("alert_pref", "kind"): ("on_time", "no_record", "risk_card", "daily_summary", "visit", "end_soon"),
     ("metric_event", "name"): ("person_added", "scenario_answered", "first_list_opened"),
     ("app_policy", "web_mode"): ("AUTO", "OTA", "BUILTIN"),

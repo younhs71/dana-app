@@ -327,6 +327,7 @@
   "child_free_text": "boolean",
   "child_lock_alarm": "boolean",
   "child_show_settings": "boolean",
+  "child_voice": "text",
   "created_at": "timestamptz",
   "deleted_at": "timestamptz",
   "id": "uuid",
@@ -342,6 +343,7 @@
  "phrase": {
   "created_at": "timestamptz",
   "deleted_at": "timestamptz",
+  "grp": "text",
   "id": "uuid",
   "kind": "text",
   "person_id": "uuid",

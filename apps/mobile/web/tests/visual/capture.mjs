@@ -8,6 +8,7 @@
 //   VISUAL_URL   화면 주소(기본 http://localhost:4173/)
 // 비교는 compare.mjs가 한다(기준 그림 tests/visual/baseline/{화면ID}.png).
 // 화면 길은 묶음마다 B4 최신(v4.3) 화면 ID로 더한다. B2: 인트로 갈래 · 새 폰(O03a · X7t). B3: 새 약 등록 MN(인트로 직접 입력 길).
+// B5: 아이 폰 K 화면은 맨 끝에서 이 폰의 사람을 하늘이로 바꿔(?demo의 __danaDemo.app.setMe) 찍는다.
 // 주소 ?demo: 초대 코드 · 옮기기 번호를 고정값으로(서버 없음), &link=… 은 받은 초대 링크(OGL)
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -383,6 +384,64 @@ await branch('X2·X8', async () => {
   await shot('X2')
   await click('+ 진료 일정 더하기')
   await shot('X8')
+})
+
+// ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
+await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const room = (await d.store.select('chat_room', { person_id: kid.id, kind: 'family' }))[0]
+    if (room)
+      await d.store.write('chat_message', {
+        id: crypto.randomUUID(),
+        person_id: kid.id,
+        room_id: room.id,
+        sender_kind: 'guardian',
+        sender_id: d.app.me,
+        kind: 'cheer',
+        body: '잘했어 하늘아! 저녁에 맛있는 거 먹자',
+        quiet: false,
+        created_at: new Date().toISOString(),
+      })
+    d.app.setMe(kid.id)
+  })
+  await page.waitForTimeout(500)
+  await shot('K1')
+  await tid('K1-start')
+  await shot('K2')
+  await tid('K2-took')
+  await shot('K3')
+  await tid('K3-ok')
+  await shot('K8')
+  await page.getByTestId('K8-grid').getByRole('button').first().click()
+  await page.waitForTimeout(300)
+  await shot('K4')
+  await tid('K4-plus')
+  await shot('K4p')
+  await click('닫기', true)
+  await tid('K4-hurt')
+  await shot('K5')
+  await page.locator('[data-testid^="K5-place-"]').nth(1).click()
+  await page.waitForTimeout(200)
+  await shot('K6')
+  await tid('K6-level-c_very')
+  await tid('K6-ok')
+  await shot('K7')
+  await tid('K7-ok')
+  await tid('K4-settings')
+  await shot('K10')
+  // K2L: 잠금 화면 알람(캡처용 표시로 다음 회차를 띄움)
+  await page.evaluate(() => {
+    const d = window.__danaDemo
+    localStorage.setItem('dana.demoLock', '1')
+    const mom = d.app.persons.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    d.app.setMe(mom.id)
+    setTimeout(() => d.app.setMe(kid.id), 100)
+  })
+  await page.waitForTimeout(600)
+  await shot('K2L')
 })
 
 await browser.close()

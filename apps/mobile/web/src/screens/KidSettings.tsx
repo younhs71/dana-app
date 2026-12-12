@@ -6,23 +6,26 @@ import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
 import { Chips, Choice, Screen } from '../ui/kit'
 import { josa } from '../app/josa'
 
-/** B5-6 기본 문구(보호자가 F6에서 고침) */
-export const SEND_DEFAULT = [
-  '고마워요',
-  '사랑해요',
-  '보고 싶어요',
-  '괜찮아요',
-  '졸려요',
-  '배고파요',
-  '심심해요',
-  '전화해 줘요',
-  '언제 와요?',
-  '나 잘했지?',
+/** 보낼 말 묶음(K10 · K4p, 와이어프레임 B4 v4.5): 마음 · 지금 나는 · 엄마에게. 묶음마다 4개까지 */
+export type SendGroup = 'heart' | 'now' | 'ask'
+export const SEND_GROUPS: { grp: SendGroup; texts: string[] }[] = [
+  { grp: 'heart', texts: ['사랑해요', '보고 싶어요', '고마워요', '나 잘했지?'] },
+  { grp: 'now', texts: ['심심해요', '배고파요', '졸려요', '기분 좋아요'] },
+  { grp: 'ask', texts: ['언제 와요?', '안아 주세요', '전화해 주세요', '괜찮아요'] },
 ]
-export const CHEER_DEFAULT = ['잘했어!', '오늘도 고마워', '사랑해', '금방 갈게', '힘내자', '같이 하자']
+export const GROUP_MAX = 4
+/** B5-6 기본 문구(보호자가 F6 · F6b에서, 아이가 K10에서 고침) */
+export const SEND_DEFAULT = SEND_GROUPS.flatMap((g) => g.texts)
+/** F6b · K8 답장(아이가 응원을 받으면 누르는 말, 4개까지) */
+export const REPLY_DEFAULT = ['고마워요', '사랑해요', '보고 싶어요', '나 잘했지?']
+/** F6 · F4 응원(보호자가 누르는 말). 부르는 말이 들어간 기본 문구는 cheerDefaults로 */
+export const CHEER_DEFAULT = ['잘했어요!', '금방 갈게', '오늘도 힘내자', '사랑해']
 
-export type PhraseKind = 'send' | 'cheer'
-const DEFAULT: Record<PhraseKind, string[]> = { send: SEND_DEFAULT, cheer: CHEER_DEFAULT }
+export type PhraseKind = 'send' | 'cheer' | 'reply'
+const DEFAULT: Record<PhraseKind, string[]> = { send: SEND_DEFAULT, cheer: CHEER_DEFAULT, reply: REPLY_DEFAULT }
+/** 기본 문구의 묶음(보낼 말만). 옛 줄(grp 없음)도 기본 문구면 그 묶음, 아니면 마음 */
+export const groupOf = (row: { [k: string]: unknown }): SendGroup =>
+  (row.grp as SendGroup) || SEND_GROUPS.find((g) => g.texts.includes(String(row.text)))?.grp || 'heart'
 
 /** 기본 문구를 줄로 옮길 때 id는 사람·종류·순번으로 정한다 — 두 번 옮겨도(두 번 누름 · 두 폰) 같은 줄(D-097) */
 export const defaultPhraseId = (person: string, kind: PhraseKind, i: number) =>
@@ -167,6 +170,7 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
         kind: props.kind,
         text: t,
         sort_order: i,
+        ...(props.kind === 'send' ? { grp: groupOf({ text: t }) } : {}),
       }
       await app.store.write('phrase', row)
       made.push(row as Row)

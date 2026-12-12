@@ -25,22 +25,6 @@
   font-weight: 800;
   font-display: swap;
 }
-/* F5: 주아 줄인 판에 없는 글자(사용자가 더한 아픈 곳 이름 등)는 같은 'Jua' 이름의 폰 굵은 글꼴로.
-   같은 이름의 글꼴은 나중에 적은 것부터 찾고, 글자가 없으면 앞의 것으로 넘어간다 */
-@font-face {
-  font-family: 'Jua';
-  src:
-    local('Noto Sans CJK KR Bold'), local('NotoSansCJKkr-Bold'), local('Noto Sans KR Bold'), local('NotoSansKR-Bold'),
-    local('Malgun Gothic Bold'), local('Apple SD Gothic Neo Bold');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Jua';
-  src: url('../assets/fonts/Jua-Regular-kid.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
 html {
   /* dana-b4.css에 없는 앱 값(말풍선 모서리)과 누름 강조 끔. D-023 스크롤 막대 숨김 */
   --r-bubble: 18px;
@@ -393,25 +377,6 @@ textarea.field {
   gap: 8px;
   padding: 4px 0 12px;
 }
-/* 아이 폰: 큰 글자·큰 버튼(B2-4 본문 18 · 큰 버튼 22) */
-.kid {
-  font-family: 'Jua', 'Nanum Square Round', system-ui, sans-serif;
-  --t-body: 18px;
-  --t-body-lg: 20px;
-  --t-title: 24px;
-  --t-h1: 30px;
-  font-size: var(--t-body);
-}
-.kid .center {
-  text-align: center;
-  align-self: center;
-}
-.kid .hero {
-  width: 180px;
-  height: 180px;
-  align-self: center;
-  border-radius: 50%;
-}
 .hop {
   animation: hop 600ms var(--m-ease);
 }
@@ -494,12 +459,6 @@ textarea.field {
   gap: 8px;
 }
 
-/* 주아는 한 굵기라 굵게 그리지 않는다 */
-.kid strong,
-.kid b,
-.kid h1 {
-  font-weight: 400;
-}
 /* 지난 기록: 한 주 날짜 줄 */
 .days {
   display: grid;
@@ -626,12 +585,6 @@ textarea.field {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-/* 아이 폰 보낼 말: 한 줄에 하나, 큰 버튼 */
-.say-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 /* 추이: 때별 막대(판단 색 없음, 한 색) */
 .bars {
   display: grid;
@@ -701,15 +654,6 @@ textarea.field {
 .text-size .chips {
   margin-top: 8px;
 }
-.kid .kid-cheer {
-  font-size: 24px;
-  align-self: center;
-  max-width: 90%;
-}
-.kid .sound {
-  align-self: center;
-}
-
 /* ===== X6 화면 꾸미기(B2 v1.0): 색 6종 · 야간 '짙은 밤' · 움직임 세 단계 · 크게 보기 ===== */
 :root[data-pal='record'] {
   --paper: #f0efea;
@@ -993,14 +937,6 @@ textarea.field {
   margin: 0;
 }
 
-/* K1 할 일 3줄 */
-.kid-todo {
-  margin: 0;
-  padding-left: 1.2em;
-  font-size: var(--t-body-lg);
-  line-height: 1.6;
-}
-
 /* MP4 다음에 먹을 수 있는 시각 */
 .next-ok {
   display: flex;
@@ -1061,16 +997,6 @@ textarea.field {
   padding: 4px 0;
 }
 
-/* D-043 K8 답 2×2 · K4p 묶음 */
-.say-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.say-group + .say-group {
-  margin-top: 8px;
-}
-
 /* D-044 C5 더 하기: 아이콘 판 */
 .btn.plus-item {
   display: flex;
@@ -1087,9 +1013,6 @@ textarea.field {
 .tile.on small {
   color: inherit;
   opacity: 0.8;
-}
-.kid .btn.answer {
-  border: 2px solid var(--accent-line);
 }
 .chips.seg {
   flex-wrap: nowrap;
@@ -1136,12 +1059,6 @@ textarea.field {
 .btn.answer {
   color: var(--text);
   border: 1.5px solid var(--line);
-}
-.kid .btn {
-  min-height: 72px;
-  border-radius: var(--r-lg);
-  font-weight: 400;
-  font-size: var(--t-body-lg);
 }
 .field:focus {
   outline: none;
@@ -1285,13 +1202,6 @@ textarea.field {
   font-weight: 700;
   font-size: var(--t-body);
 }
-/* D-048 K7 보낸 줄 */
-.kid-sent {
-  font-size: var(--t-body);
-  color: var(--text-sub);
-  margin: 4px 0 8px;
-}
-
 /* 한 줄로 자르기(넘치면 …) */
 .one-line {
   display: block;

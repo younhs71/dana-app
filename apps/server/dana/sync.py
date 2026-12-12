@@ -265,12 +265,29 @@ def _own_read(actor: Actor, v: dict, current: Any, pid: str | None) -> bool:
     return reader == actor.person_id and keeps and bool(pid) and actor.can_read(str(pid))
 
 
+# 아이 폰이 고치지 못하는 사람 설정 칸(보호자 F5에서만)
+GUARDIAN_ONLY_SETTINGS = (
+    "recheck_interval_min",
+    "snooze_options",
+    "child_show_settings",
+    "child_lock_alarm",
+    "child_free_text",
+)
+
+
 def child_extra(db: Session, table: str, v: dict, current: Any, pid: str) -> None:
-    """아이 폰: 보호자가 '설정 보이기'를 켰을 때 '보낼 말'만 고친다(K10)"""
-    ps = TABLES["person_setting"]
-    shown = db.execute(sa.select(ps.c.child_show_settings).where(ps.c.person_id == pid)).scalar()
+    """아이 폰 K10(F-05, 희성님 12/12: 늘 열림): '보낼 말'(send)과 여남이 목소리만 고친다.
+
+    보호자가 켜야 하던 조건(child_show_settings)은 없앴다. 응원 · 답장 문구와 다른 설정 칸은 보호자 폰에서만.
+    """
+    if table == "person_setting":
+        if current is None:
+            raise Reject("forbidden")
+        if any(k in v and v[k] != getattr(current, k) for k in GUARDIAN_ONLY_SETTINGS):
+            raise Reject("forbidden")
+        return
     kind = current.kind if current is not None else v.get("kind")
-    if not shown or kind != "send" or v.get("kind", kind) != "send":
+    if kind != "send" or v.get("kind", kind) != "send":
         raise Reject("forbidden")
 
 
