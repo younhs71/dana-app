@@ -168,6 +168,14 @@ describe('공지 화면', () => {
 })
 
 describe('H1 배너 칸', () => {
+  // 23:59 약이 '1시간 넘게 남음'이 되게 낮 시각으로 고정(CI가 밤 11시대에 돌면 실패하던 시계 의존)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 30))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   const home = (extra = {}) => (
     <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} openLink={vi.fn()} {...extra} />
   )

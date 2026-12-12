@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { Home } from '../screens/Home'
@@ -37,6 +37,14 @@ const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const home = () => <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} />
 
 describe('G6 홈', () => {
+  // 23:59 약이 '1시간 넘게 남음'이 되게 낮 시각으로 고정(CI가 밤 11시대에 돌면 실패하던 시계 의존)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 30))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   it('보호자 홈: 진한 첫 카드 하나 · 오늘 카드(빠른 칸 없음), 약 물음 카드는 홈에 없음', async () => {
     const { ctx, me, kid } = await family()
     await med(ctx, kid, '23:59')
