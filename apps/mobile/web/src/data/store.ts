@@ -1,3 +1,4 @@
+import { dayOff } from './holidays'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
 import { nowDate } from '../app/clock'
@@ -116,12 +117,12 @@ export function memoryStore(
       const active = new Set(
         (await store.select('med_bundle', { person_id: personId, status: 'active' })).map((b) => b.id),
       )
-      // 토·일은 주말 시각(weekend_at)이 있으면 그것(MR1)
-      const weekend = [0, 6].includes(new Date(`${date}T12:00:00`).getDay())
+      // 토·일·공휴일은 주말 시각(weekend_time)이 있으면 그것(MR1 · MN7 CR-13)
+      const weekend = dayOff(date)
       const life = Object.fromEntries(
         (await store.select('life_time', { person_id: personId })).map((l) => [
           l.slot,
-          weekend && l.weekend_at ? l.weekend_at : l.at_time,
+          weekend && l.weekend_time ? l.weekend_time : l.at_time,
         ]),
       ) as Partial<Record<Slot, string>>
       const busy = (await store.select('busy_window', { person_id: personId })) as unknown as BusyRow[]

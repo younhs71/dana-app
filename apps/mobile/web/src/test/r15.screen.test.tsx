@@ -120,8 +120,8 @@ describe('R15 회신 · D-101', () => {
       bundle_id: b,
       slot: null,
       fixed_time: '23:59',
-      starts_on: todayIso(),
-      ends_on: null,
+      starts_date: todayIso(),
+      ends_date: null,
     })
     await ctx.store.write('schedule_item', { id: newId(), person_id: me, schedule_id: sc, medication_id: m })
     await act(async () => {

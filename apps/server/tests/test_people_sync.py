@@ -129,12 +129,13 @@ def add_med_and_schedule(phone: Phone, pid: str) -> tuple[str, str, str]:
                 "bundle_id": bundle,
                 "name": "약A",
                 "source": "manual",
-                "prescribed_on": TODAY,
+                "prescribed_date": TODAY,
                 "days_supply": 7,
             },
         ),
         up(
-            "dose_schedule", {"id": sched, "person_id": pid, "bundle_id": bundle, "slot": "morning", "starts_on": TODAY}
+            "dose_schedule",
+            {"id": sched, "person_id": pid, "bundle_id": bundle, "slot": "morning", "starts_date": TODAY},
         ),
         up("schedule_item", {"id": nid(), "person_id": pid, "schedule_id": sched, "medication_id": med}),
     )
@@ -161,7 +162,7 @@ def test_one_guardian_three_people(family):  # noqa: ANN001
     }
     rooms = rows_of(got, "chat_room")
     assert len(rooms) == 6  # 사람마다 여남이 방 + 가족 방
-    assert len(rows_of(got, "life_time")) == 12
+    assert len(rows_of(got, "life_time")) == 15  # 사람마다 5칸(아침 식전 · 아침 · 점심 · 저녁 · 자기 전, MN7)
     assert mom.c.get("/v1/me", headers=mom.h).json()["role"] == "guardian_phone"
 
 
@@ -380,7 +381,7 @@ def test_medication_derived_values_and_change_log(family):  # noqa: ANN001
     add_med_and_schedule(mom, kid)
     got = mom.pull_all()
     med = rows_of(got, "medication")[0]
-    assert med["ends_on"] == (date.today() + timedelta(days=6)).isoformat()
+    assert med["ends_date"] == (date.today() + timedelta(days=6)).isoformat()
     assert [c["kind"] for c in rows_of(got, "med_change")] == ["start"]
 
 

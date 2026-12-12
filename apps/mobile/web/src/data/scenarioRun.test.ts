@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { endsOnOf, runScenarios } from './scenarioRun'
 import { memoryStore } from './store'
 
-/** W3: 등록 직후(서버가 ends_on을 계산해 돌려주기 전)에도 약 끝나는 날 안내(SC15)가 3일 전·하루 전·당일에 나온다 */
+/** W3: 등록 직후(서버가 ends_date을 계산해 돌려주기 전)에도 약 끝나는 날 안내(SC15)가 3일 전·하루 전·당일에 나온다 */
 describe('약 끝나는 날(SC15)', () => {
-  it('ends_on이 없으면 처방일 + 며칠분 − 1', () => {
-    expect(endsOnOf({ prescribed_on: '2026-12-05', days_supply: 3 })).toBe('2026-12-07')
-    expect(endsOnOf({ ends_on: '2026-12-10', prescribed_on: '2026-12-05', days_supply: 3 })).toBe('2026-12-10')
-    expect(endsOnOf({ prescribed_on: '2026-12-05', days_supply: null })).toBeNull()
+  it('ends_date이 없으면 처방일 + 며칠분 − 1', () => {
+    expect(endsOnOf({ prescribed_date: '2026-12-05', days_supply: 3 })).toBe('2026-12-07')
+    expect(endsOnOf({ ends_date: '2026-12-10', prescribed_date: '2026-12-05', days_supply: 3 })).toBe('2026-12-10')
+    expect(endsOnOf({ prescribed_date: '2026-12-05', days_supply: null })).toBeNull()
   })
 
   for (const [day, when] of [
@@ -33,7 +33,7 @@ describe('약 끝나는 날(SC15)', () => {
         person_id: 'me',
         bundle_id: 'b1',
         name: '약A',
-        prescribed_on: '2026-12-05',
+        prescribed_date: '2026-12-05',
         days_supply: 3,
         remind_before_end: true,
         is_prn: false,
@@ -69,7 +69,7 @@ describe('약 끝나는 날(SC15)', () => {
       person_id: 'kid',
       bundle_id: 'b1',
       name: '약A',
-      prescribed_on: '2026-12-05',
+      prescribed_date: '2026-12-05',
       days_supply: 3,
       is_prn: false,
     })

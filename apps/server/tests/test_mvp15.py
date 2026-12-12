@@ -58,7 +58,7 @@ def test_health_log_kind_checked(family):  # noqa: ANN001
 def test_med_pause_view_guardian_cannot_write(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
-    row = {"id": nid(), "person_id": kid, "starts_on": "2026-12-06", "ends_on": "2026-12-08", "reason": "여행"}
+    row = {"id": nid(), "person_id": kid, "starts_date": "2026-12-06", "ends_date": "2026-12-08", "reason": "여행"}
     assert mom.push(up("med_pause", row))[0]["status"] == "ok"
     dad, _ = _dad(family)  # 보기만
     got = next(r for r in rows_of(dad.pull_all(), "med_pause") if r["id"] == row["id"])
@@ -85,13 +85,13 @@ def test_paused_bundle_has_no_plan_or_sc03(family):  # noqa: ANN001
         "id": nid(),
         "person_id": kid,
         "bundle_id": bundle,
-        "starts_on": (today - timedelta(days=3)).isoformat(),
-        "ends_on": today.isoformat(),
+        "starts_date": (today - timedelta(days=3)).isoformat(),
+        "ends_date": today.isoformat(),
     }
     assert mom.push(up("med_pause", pause))[0]["status"] == "ok"
     with _db() as s, bypass(s):
         t = TABLES["dose_schedule"]
-        s.execute(t.update().where(t.c.id == sched).values(starts_on=today - timedelta(days=5)))
+        s.execute(t.update().where(t.c.id == sched).values(starts_date=today - timedelta(days=5)))
         assert plan.plan(s, kid, today, seoul) == []
         assert len(plan.plan(s, kid, today + timedelta(days=1), seoul)) == 1
         now = datetime.combine(today, datetime.min.time().replace(hour=9), seoul)
@@ -178,10 +178,10 @@ def test_weekend_life_time(family):  # noqa: ANN001
     with _db() as s, bypass(s):
         t = TABLES["dose_schedule"]
         s.execute(
-            t.update().where(t.c.id == sched).values(starts_on=date(2026, 12, 1), fixed_time=None, slot="morning")
+            t.update().where(t.c.id == sched).values(starts_date=date(2026, 12, 1), fixed_time=None, slot="morning")
         )
         lt = TABLES["life_time"]
-        s.execute(lt.update().where(lt.c.person_id == kid, lt.c.slot == "morning").values(weekend_at=time(10, 0)))
+        s.execute(lt.update().where(lt.c.person_id == kid, lt.c.slot == "morning").values(weekend_time=time(10, 0)))
         sat = plan.plan(s, kid, date(2026, 12, 5), ZoneInfo("Asia/Seoul"))
         fri = plan.plan(s, kid, date(2026, 12, 4), ZoneInfo("Asia/Seoul"))
     assert sat and sat[0].at.hour == 10
@@ -236,8 +236,8 @@ def test_schedule_split_is_logged_as_time(family):  # noqa: ANN001
     consent_all(mom, kid, child=True)
     bundle, _, sched = add_med_and_schedule(mom, kid)
     row = next(r for r in rows_of(mom.pull_all(), "dose_schedule") if r["id"] == sched)
-    today = date.fromisoformat(str(row["starts_on"])[:10])
-    res = mom.push(up("dose_schedule", {"id": sched, "ends_on": today.isoformat()}, row["version"]))
+    today = date.fromisoformat(str(row["starts_date"])[:10])
+    res = mom.push(up("dose_schedule", {"id": sched, "ends_date": today.isoformat()}, row["version"]))
     assert res[0]["status"] == "ok", res
     new = {
         "id": nid(),
@@ -247,7 +247,7 @@ def test_schedule_split_is_logged_as_time(family):  # noqa: ANN001
         "fixed_time": "14:00",
         "meal": "any",
         "alert_mode": "sound",
-        "starts_on": (today + timedelta(days=1)).isoformat(),
+        "starts_date": (today + timedelta(days=1)).isoformat(),
     }
     res = mom.push(up("dose_schedule", new))
     assert res[0]["status"] == "ok", res

@@ -84,4 +84,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 아이 폰 잠금 화면 알람(K2L, 보호자가 켰을 때만) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- B3 MN1c: 화면 가득 카메라(앱 화면 안 미리보기, 찍을 때만 허락). 사진은 폰 안에서만 읽는다 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

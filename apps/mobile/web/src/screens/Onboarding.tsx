@@ -1,5 +1,4 @@
 import { ShareConsent } from '../ui/ShareConsent'
-import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ask, Tick } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
@@ -12,18 +11,14 @@ import symFamily from '../assets/intro/O01_sym_family@2x.png'
 import symRecord from '../assets/intro/O01_sym_record@2x.png'
 import { useApp } from '../app/context'
 import { hhmm } from '../app/time'
-import { DanaCore } from '../bridge/core'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
-import { slotsFor } from '../data/envelope'
-import { readNotice } from '../data/readNotice'
-import { readEnvelope } from '../data/photoRead'
 import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
-import { DEFAULT_LIFE_TIME, SLOT_LABEL, type Slot } from '../data/planner'
-import { newId, todayIso } from '../data/store'
-import { writeOnboardMeds, type OnboardMemo } from '../data/onboardMeds'
-import { Badge, Chips, Choice, Field, ICONS, Next, Question, Screen, TestScope, useTestId } from '../ui/kit'
+import { newId } from '../data/store'
+import { toRows } from '../data/medDraft'
+import { MedNew, type IntroMeds } from './MedNew'
+import { Badge, Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
@@ -59,13 +54,7 @@ type Step =
   | 'OP5'
   | 'OP7'
   | 'OP8'
-  | 'OM1'
-  | 'OM2'
-  | 'OM2x'
-  | 'OM3'
-  | 'OM4'
-  | 'O08'
-  | 'O09'
+  | 'MN'
   | 'OP5a'
   | 'ME'
   | 'OP11'
@@ -80,14 +69,6 @@ type Step =
 export type AfterIntro = 'info' | 'add' | 'alarm' | 'familyList' | 'invite'
 
 const THIS_YEAR = nowDate().getFullYear()
-const SLOTS: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
-
-interface Med {
-  id: string
-  name: string
-  amount: number
-  unit: string
-}
 
 /** 사람·동의를 서버에 만든 뒤의 단계: 뒤로 가도 만들기 전 화면으로 돌아가지 않는다 */
 const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OG8', 'OG9', 'OG10'])
@@ -127,7 +108,7 @@ export function Onboarding(props: {
   onRestart?: () => void
 }) {
   const app = useApp()
-  const created = useRef<{ me: string | null; target: string | null; meds?: OnboardMemo }>({
+  const created = useRef<{ me: string | null; target: string | null }>({
     me: null,
     target: null,
   })
@@ -160,7 +141,6 @@ export function Onboarding(props: {
   const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
-  const [slotTimes, setSlotTimes] = useState<Partial<Record<Slot, string>>>({})
   const [year, setYear] = useState(THIS_YEAR - 30)
   const [sex, setSex] = useState<'female' | 'male' | 'none' | ''>('')
   const [legal, setLegal] = useState(false)
@@ -173,13 +153,10 @@ export function Onboarding(props: {
   const [view, setView] = useState<'all' | 'step'>('all')
   // FR-PLT-007: OP9에서 고른 보는 방식이 X6 '보는 방식'의 처음 값
   useEffect(() => setLook({ view }), [view])
-  const [meds, setMeds] = useState<Med[]>([])
-  const [medDraft, setMedDraft] = useState('')
-  const [slots, setSlots] = useState<Slot[]>(['morning', 'dinner'])
-  const [moreSlots, setMoreSlots] = useState(false) // D-042 OM4 '+ 시간 더하기'
+  const [introMeds, setIntroMeds] = useState<IntroMeds | null>(null)
   // D-042 O09·OG9: 허락 상태를 스위치로(폰 설정을 다녀오면 다시 읽음)
   const [perm, setPerm] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
-  const permStep = step === 'O09' || step === 'OG9'
+  const permStep = step === 'OG9'
   useEffect(() => {
     if (!permStep) return
     const read = () =>
@@ -195,19 +172,11 @@ export function Onboarding(props: {
   const permSwitch = (on: boolean | undefined, testid: string) => (
     <span className={on ? 'switch on' : 'switch'} role="img" aria-label={on ? '켜짐' : '꺼짐'} data-testid={testid} />
   )
-  const [days, setDays] = useState<number | null>(null)
-  const [received, setReceived] = useState(todayIso())
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
-  const [fromPhoto, setFromPhoto] = useState(false)
-  // 약 이름을 못 찾아 Nano로 한 번 더 읽는 중(OM2 문구)
-  const [readingAgain, setReadingAgain] = useState(false)
-  // 사진에서 일부만 읽혔을 때 OM3에 보여 줄 안내
-  const [photoNotice, setPhotoNotice] = useState<string[]>([])
   // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
   const [kidLinked, setKidLinked] = useState(false)
   const kidChecked = useRef(false)
-  const readTurn = useRef(0)
   const [myName, setMyName] = useState('')
   const [practice, setPractice] = useState<{ place: string; level: number }>({ place: '', level: 0 })
   const [kidWay, setKidWay] = useState<'link' | 'qr' | null>(null)
@@ -218,7 +187,6 @@ export function Onboarding(props: {
   const [error, setError] = useState('')
   useEffect(() => setError(''), [step]) // D-059: 화면이 바뀌면 앞 화면의 저장 오류를 지움
   const [busy, setBusy] = useState(false)
-  const [reading, setReading] = useState(false)
 
   const isOther = role === 'guardian'
   // OG8 · OG10: 이어진 가족 이름(새로 등록했으면 그 이름, 초대로 이었으면 내 사람 아닌 첫 사람)
@@ -280,7 +248,8 @@ export function Onboarding(props: {
             ...(sex ? { sex } : {}),
           })
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
-      if (meds.length) await writeMeds(target).catch((e) => Promise.reject(new StepError('약 저장', e)))
+      if (introMeds?.draft.meds.length)
+        await writeMeds(target).catch((e) => Promise.reject(new StepError('약 저장', e)))
       setLook({ view })
       app.setPerson(target)
       app.bump()
@@ -297,49 +266,23 @@ export function Onboarding(props: {
     }
   }
 
-  /** OM1–OM4에서 고른 약: 묶음 하나, 고른 때마다 일정(D-119: 다시 눌러도 같은 id — data/onboardMeds) */
+  /** MN 흐름에서 넣은 약 · 약 먹는 시간 · 알림 받기: 사람을 만든 뒤 한 번에(D-119: 다시 눌러도 같은 id — toRows가 uuid5) */
   async function writeMeds(person: string) {
-    await writeOnboardMeds(
-      app.store,
-      person,
-      { meds, slots, slotTimes, days, received },
-      created.current.meds,
-      (m) => (created.current.meds = m), // 쓰기가 도중에 실패해도 다음 시도가 같은 묶음 id를 쓰게
-    )
-  }
-
-  async function readPhoto(source: 'camera' | 'gallery') {
-    if (!Capacitor.isNativePlatform()) return go('OM3') // 브라우저에서는 직접 적기
-    setReading(true)
-    go('OM2')
-    const turn = ++readTurn.current
-    try {
-      const out = await DanaCore.readPhoto({ source })
-      // BACK-11 읽는 중에 뒤로 갔으면 늦게 온 결과는 버린다
-      if (turn !== readTurn.current) return
-      if (out.cancelled) return back()
-      // 약 이름을 못 찾았을 때만 기기 안 Nano로 한 번 더(지원 폰만). 처음 시작은 사전 없이
-      const r = await readEnvelope(out.lines, todayIso(), null, {
-        askNano: () => DanaCore.askNano(),
-        dropPhoto: () => DanaCore.dropPhoto(),
-        onNano: () => turn === readTurn.current && setReadingAgain(true),
+    if (!introMeds) return
+    const r = toRows(introMeds.draft, person)
+    await app.store.write('med_bundle', r.bundle)
+    for (const m of r.meds) await app.store.write('medication', m)
+    for (const x of r.schedules) await app.store.write('dose_schedule', x)
+    for (const x of r.items) await app.store.write('schedule_item', x)
+    for (const x of r.prn) await app.store.write('prn_rule', x)
+    const rows = await app.store.select('life_time', { person_id: person })
+    for (const [slot, v] of Object.entries(introMeds.life)) {
+      const row = rows.find((l) => l.slot === slot)
+      await app.store.write('life_time', {
+        ...(row ? { id: row.id } : { id: newId(), person_id: person, slot }),
+        at_time: v.at,
+        weekend_time: v.weekend,
       })
-      setReadingAgain(false)
-      if (turn !== readTurn.current) return
-      const e = r.envelope
-      if (e.meds.length === 0) return setStepRaw('OM2x')
-      setMeds(e.meds.map((m) => ({ id: newId(), ...m })))
-      setFromPhoto(true)
-      setPhotoNotice(readNotice(e, e.meds).lines)
-      if (e.received) setReceived(e.received)
-      if (e.days) setDays(e.days)
-      const pickSlots = slotsFor(e.timesPerDay)
-      if (pickSlots.length) setSlots(pickSlots)
-      setStepRaw('OM3')
-    } catch {
-      if (turn === readTurn.current) setStepRaw('OM2x')
-    } finally {
-      setReading(false)
     }
   }
 
@@ -899,8 +842,7 @@ export function Onboarding(props: {
                   className="link small"
                   onClick={() => {
                     setConds([])
-                    // B3 전까지 지금 약 등록 길(MN1은 B3)
-                    go('OM1')
+                    go('MN')
                   }}
                 >
                   아직 몰라요 · 나중에 적을게요
@@ -941,8 +883,8 @@ export function Onboarding(props: {
       }
       case 'OP8': {
         const c = conds[condIdx]
-        // OP9(보는 방식)는 지웠다(B4 v0.85). 다음은 MN1 — B3 전까지 지금 약 등록 길(OM1)
-        const nextCond = () => (condIdx + 1 < conds.length ? setCondIdx(condIdx + 1) : go('OM1'))
+        // OP9(보는 방식)는 지웠다(B4 v0.85). 다음은 MN1(B3)
+        const nextCond = () => (condIdx + 1 < conds.length ? setCondIdx(condIdx + 1) : go('MN'))
         if (!c) return null
         const setYearOf = (y: number | null) =>
           setConds((cs) => cs.map((x, i) => (i === condIdx ? { ...x, year: y } : x)))
@@ -987,342 +929,24 @@ export function Onboarding(props: {
           </Screen>
         )
       }
-      case 'OM1':
+      case 'MN':
+        // B3: 약 단계는 새 약 등록 흐름 MN1 … MN7 → MN34 → MN8(알림 허락 합침) → OP5a (화면명세 v4.7 MN8)
         return (
-          <Screen
-            title="약 등록"
-            onBack={back}
-            progress={progress(3)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <button className="btn" onClick={() => go('O08')}>
-                나중에 등록할게요
-              </button>
-            }
-          >
-            <Question
-              q="먹는 약을 알려 주세요"
-              why="약봉투가 있으면 찍기만 하면 돼요. 글자는 이 폰 안의 AI가 읽어요."
-            />
-            <Choice
-              icon={ICONS.camera}
-              title="약봉투 찍기"
-              sub="가장 빨라요"
-              chev
-              onClick={() => readPhoto('camera')}
-            />
-            <Choice
-              icon={ICONS.camera}
-              title="처방전 찍기"
-              sub="약봉투가 없을 때"
-              chev
-              onClick={() => readPhoto('camera')}
-            />
-            <Choice
-              icon={ICONS.image}
-              title="사진에서 고르기"
-              sub="미리 찍어 둔 약봉투·처방전 사진"
-              chev
-              onClick={() => readPhoto('gallery')}
-            />
-            <Choice icon={ICONS.pen} title="직접 적기" sub="약 이름을 하나씩" chev onClick={() => go('OM3')} />
-          </Screen>
-        )
-      case 'OM2':
-        return (
-          <Screen
-            title="약봉투 찍기"
-            onBack={() => {
-              readTurn.current++
-              back()
+          <MedNew
+            intro={{
+              name,
+              onBack: back,
+              later: () => {
+                setNotif(false)
+                void afterNotif()
+              },
+              done: (r) => {
+                setIntroMeds(r)
+                setNotif(r.notify)
+                void afterNotif()
+              },
             }}
-          >
-            <Question
-              q={
-                readingAgain ? '한 번 더 꼼꼼히 읽는 중이에요' : reading ? '약 이름을 읽는 중이에요' : '사진을 기다려요'
-              }
-              why={
-                readingAgain
-                  ? '약 이름이 잘 안 보여서 다시 읽고 있어요(10초쯤). 이 폰 안에서만 읽어요.'
-                  : '이 폰 안에서만 읽어요. 사진은 서버로 가지 않아요.'
-              }
-            />
-          </Screen>
-        )
-      case 'OM2x':
-        return (
-          <Screen
-            title="약봉투 찍기"
-            onBack={back}
-            progress={progress(3)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <button className="btn" onClick={() => go('O08')}>
-                약은 나중에 등록할게요
-              </button>
-            }
-          >
-            <Question q="글자를 못 읽었어요" why="빛이 반사되거나 흔들리면 그럴 수 있어요. 다른 방법으로 이어 가요." />
-            <Choice
-              icon={ICONS.camera}
-              title="다시 찍기"
-              sub="밝은 곳에서, 봉투를 평평하게"
-              chev
-              onClick={() => readPhoto('camera')}
-            />
-            <Choice
-              icon={ICONS.calendar}
-              title="사진에서 고르기"
-              sub="찍어 둔 사진이 있으면"
-              chev
-              onClick={() => readPhoto('gallery')}
-            />
-            <Choice icon={ICONS.pen} title="직접 적기" sub="약 이름을 하나씩" chev onClick={() => go('OM3')} />
-          </Screen>
-        )
-      case 'OM3':
-        return (
-          <Screen
-            title="약 확인"
-            onBack={back}
-            progress={progress(3)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <Next label={`약 ${meds.length}개 · 다음`} disabled={meds.length === 0} onClick={() => go('OM4')} />
-            }
-          >
-            <Question
-              q={fromPhoto ? '이렇게 읽었어요' : '약 이름을 적어 주세요'}
-              why={
-                fromPhoto
-                  ? '다르게 읽은 약만 고치거나 빼 주세요. 양·기간은 나중에 내 약에서 채워도 돼요.'
-                  : '여러 개 넣을 수 있어요. 양·기간은 나중에 내 약에서 채워도 돼요.'
-              }
-            />
-            {fromPhoto && photoNotice.length > 0 && (
-              <div className="notice" data-testid="OM3-notice">
-                {photoNotice.map((l) => (
-                  <p key={l}>{l}</p>
-                ))}
-              </div>
-            )}
-            <div className="group">
-              {meds.map((m) => (
-                <div key={m.id} className="row place-row">
-                  <Field
-                    className="grow"
-                    aria-label="약 이름"
-                    data-testid="OM3-med"
-                    value={m.name}
-                    onChange={(e) =>
-                      setMeds((ms) => ms.map((x) => (x.id === m.id ? { ...x, name: e.target.value } : x)))
-                    }
-                  />
-                  <span className="sub" data-testid="OM3-sum">
-                    {m.amount}
-                    {m.unit} · 하루 {slots.length || 1}번
-                  </span>
-                  <button className="btn text" onClick={() => setMeds((ms) => ms.filter((x) => x.id !== m.id))}>
-                    빼기
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="row">
-              <Field
-                className="grow"
-                aria-label="약 더 넣기"
-                data-testid="OM3-more"
-                placeholder="약 이름"
-                maxLength={40}
-                value={medDraft}
-                onChange={(e) => setMedDraft(e.target.value)}
-              />
-              <button
-                data-testid="OM3-add"
-                className="btn small answer"
-                disabled={!medDraft.trim()}
-                onClick={() => {
-                  setMeds((ms) => [...ms, { id: newId(), name: medDraft.trim(), amount: 1, unit: '정' }])
-                  setMedDraft('')
-                }}
-              >
-                약 더 넣기
-              </button>
-            </div>
-          </Screen>
-        )
-      case 'OM4':
-        return (
-          <Screen
-            title="약 먹을 시간"
-            onBack={back}
-            progress={progress(3)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={<Next label="좋아요 · 다음" disabled={slots.length === 0} onClick={() => go('O08')} />}
-          >
-            <Question
-              q="약 먹을 시간이에요"
-              why="같이 먹는 약은 한 번에 알려 드려요. 시각을 누르면 바꿀 수 있어요. 바꾼 시각은 생활 시간이 돼요."
-            />
-            {SLOTS.filter((s) => moreSlots || slots.includes(s)).map((s) => {
-              const on = slots.includes(s)
-              return (
-                <div key={s} className="row">
-                  <button
-                    className={on ? 'choice on with-icon grow' : 'choice with-icon grow'}
-                    aria-pressed={on}
-                    onClick={() =>
-                      setSlots((ss) =>
-                        on ? ss.filter((x) => x !== s) : SLOTS.filter((x) => x === s || ss.includes(x)),
-                      )
-                    }
-                  >
-                    <span className="grow">
-                      {SLOT_LABEL[s]} · {hhmm(slotTimes[s] ?? DEFAULT_LIFE_TIME[s])}
-                      <small>{meds.map((m) => m.name).join(', ')}</small>
-                    </span>
-                    <span className={on ? 'check on' : 'check'} aria-hidden>
-                      ✓
-                    </span>
-                  </button>
-                  {on && (
-                    <input
-                      className="field time"
-                      type="time"
-                      aria-label={`${SLOT_LABEL[s]} 시각 바꾸기`}
-                      data-testid={`O08-time-${s}`}
-                      value={slotTimes[s] ?? DEFAULT_LIFE_TIME[s]}
-                      onChange={(e) => e.target.value && setSlotTimes((t) => ({ ...t, [s]: e.target.value }))}
-                    />
-                  )}
-                </div>
-              )
-            })}
-            {!moreSlots && slots.length < SLOTS.length && (
-              <button className="btn" data-testid="OM4-more" onClick={() => setMoreSlots(true)}>
-                ＋ 시간 더하기
-              </button>
-            )}
-          </Screen>
-        )
-      case 'O08':
-        return (
-          <Screen
-            title="알림·가족"
-            onBack={back}
-            progress={progress(4)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <div style={{ display: 'grid', gap: 8 }}>
-                <Next label="알림 켜러 가기" onClick={() => go('O09')} />
-                <button
-                  data-testid={`${step}-skip`}
-                  className="btn"
-                  onClick={() => {
-                    setNotif(false)
-                    void afterNotif()
-                  }}
-                >
-                  알림 없이 계속
-                </button>
-              </div>
-            }
-          >
-            <Question q="잠금 화면에 이렇게 떠요" why="허락 창을 띄우기 전에, 무엇이 오는지 먼저 보여 드려요." />
-            {/* D-028 실제 알림과 같게: 잠금 화면엔 앱 이름만, 풀면 때만(이름·약 이름·병 이름 없음) */}
-            <div className="card">
-              <span className="sub">잠금 화면</span>
-              <strong style={{ display: 'block' }}>다나</strong>
-            </div>
-            <div className="card">
-              <span className="sub">잠금을 풀면 · 다나 · 지금</span>
-              <strong style={{ display: 'block' }}>여남이: 아침 약 시간이에요</strong>
-              <span className="sub">눌러서 대화방에서 확인해요</span>
-              <div className="chips">
-                <span className="chip">먹었어요</span>
-                <span className="chip">조금 있다가</span>
-              </div>
-            </div>
-            <p className="section">받는 사람마다 말이 달라요</p>
-            <div className="group" data-testid="O08-who">
-              <div className="row place-row">
-                <strong className="grow">내 폰</strong>
-                <span className="sub">아침 약 시간이에요 · 눌러서 대화방에서 확인해요</span>
-              </div>
-              <div className="row place-row">
-                <strong className="grow">아이 폰</strong>
-                <span className="sub">아침 약 시간이에요 · 눌러서 답해요</span>
-              </div>
-              <div className="row place-row">
-                <strong className="grow">가족 폰</strong>
-                <span className="sub">답이 없을 때만 · 아침 약 기록이 아직 없어요</span>
-              </div>
-            </div>
-            <p className="sub">알림에는 이름·약 이름·병 이름이 나오지 않아요</p>
-            {error && <p className="notice">{error}</p>}
-          </Screen>
-        )
-      case 'O09':
-        return (
-          <Screen
-            title="알림 허락"
-            onBack={back}
-            progress={progress(4)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <div style={{ display: 'grid', gap: 8 }}>
-                <Next
-                  label="켜고 계속"
-                  onClick={async () => {
-                    await app.store.requestPermission('notifications').catch(() => undefined)
-                    const st = await app.store.alarmStatus().catch(() => null)
-                    setNotif(st ? st.notifications : true)
-                    void afterNotif()
-                  }}
-                />
-                <button
-                  data-testid={`${step}-later`}
-                  className="btn"
-                  onClick={() => {
-                    setNotif(false)
-                    void afterNotif()
-                  }}
-                >
-                  나중에 할게요
-                </button>
-              </div>
-            }
-          >
-            <Question
-              q="알림을 켜면 준비가 거의 끝나요"
-              why="허락 창은 켠 것마다 한 번씩 떠요. 나머지는 쓸 때 여쭤봐요."
-            />
-            <div className="list-row">
-              <Badge d={ICONS.bell} />
-              <span className="grow">
-                <strong>알림</strong>
-                <small>약 먹을 시간에 알려 드려요</small>
-              </span>
-              {permSwitch(perm?.notifications, 'O09-notif')}
-            </div>
-            <div className="list-row">
-              <Badge d={ICONS.clock} />
-              <span className="grow">
-                <strong>정확한 시간에 울리기</strong>
-                <small>절전 중에도 제시간에 · 대화방 안내에서 켜요</small>
-              </span>
-              {permSwitch(perm?.exactAlarm, 'O09-exact')}
-            </div>
-            <div className="list-row">
-              <Badge d={ICONS.camera} />
-              <span className="grow">
-                <strong>카메라</strong>
-                <small>약봉투를 찍을 때만 써요 · 쓸 때만</small>
-              </span>
-            </div>
-            {error && <p className="notice">{error}</p>}
-          </Screen>
+          />
         )
       case 'OP5a': {
         const all = agree.sensitive && agree.overseas
@@ -1595,13 +1219,14 @@ export function Onboarding(props: {
             .then((v) => v && setKidLinked(true))
             .catch(() => undefined)
         }
+        const n = introMeds?.draft.meds.length ?? 0
         // 화면명세 v4.5 O10: 줄은 이름 · 약 · 약 알림 · 가족(가족과 같이 봐요 · 병 이름 · 아이 폰 줄은 지움)
         const lines: [boolean, string, string, AfterIntro][] = [
           [true, `${name} · ${age}세`, `${year}년생`, 'info'],
           [
-            meds.length > 0,
-            meds.length ? `약 ${meds.length}개` : '약',
-            meds.length ? meds.map((m) => m.name).join(' · ') : '나중에 등록',
+            n > 0,
+            n ? `약 ${n}개` : '약',
+            n ? introMeds!.draft.meds.map((m) => m.name).join(' · ') : '나중에 등록',
             'add',
           ],
           [Boolean(notif), '약 알림', notif ? '잠금 화면에 보여요' : '나중에 켜기', 'alarm'],

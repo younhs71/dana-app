@@ -264,7 +264,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const medications = useRows('medication', { person_id: person })
   // M10 알림 쉰 기간(기간과 겹치는 것만)
   const pauses = useRows('med_pause', { person_id: person }).filter(
-    (p) => !p.deleted_at && String(p.starts_on) <= to && String(p.ends_on) >= from,
+    (p) => !p.deleted_at && String(p.starts_date) <= to && String(p.ends_date) >= from,
   )
   const changes = useRows('med_change', { person_id: person }, 'on_date', 200).filter(
     (c) => String(c.on_date) >= from && String(c.on_date) <= to,
@@ -273,8 +273,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const schedules = useRows('dose_schedule', { person_id: person })
   const startOf = (bundleId: unknown) =>
     schedules
-      .filter((x) => x.bundle_id === bundleId && !x.deleted_at && x.starts_on)
-      .map((x) => String(x.starts_on))
+      .filter((x) => x.bundle_id === bundleId && !x.deleted_at && x.starts_date)
+      .map((x) => String(x.starts_date))
       .sort()[0]
   const changeLines: { key: string; name: string; on: string; kind: string; n: number }[] = []
   for (const c of changes) {
@@ -376,7 +376,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       {pauses.map((p) => (
         <p key={p.id} className="sub">
           알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
-          {monthDay(String(p.starts_on))}~{monthDay(String(p.ends_on))}
+          {monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
           {p.reason ? ` · ${String(p.reason)}` : ''}
         </p>
       ))}

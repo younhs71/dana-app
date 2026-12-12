@@ -9,13 +9,13 @@ import { memoryPeople, serverPeople } from './data/people'
 import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
 import { memoryStore, nativeStore, type Store } from './data/store'
-import { AddMed } from './screens/AddMed'
+import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite, InviteAccept } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
-import { LifeTime } from './screens/LifeTime'
 import { BundleEdit, PrnTake } from './screens/Meds'
+import { AlarmFull } from './screens/AlarmFull'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
@@ -23,6 +23,7 @@ import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
+import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
@@ -175,6 +176,20 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     document.addEventListener('visibilitychange', take)
     return () => document.removeEventListener('visibilitychange', take)
   }, [])
+  // B3 N2: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
+  const [lockOcc, setLockOcc] = useState<string | null>(null)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const take = () => {
+      if (document.visibilityState === 'hidden') return
+      DanaCore.lockAlarm()
+        .then((r) => r?.occurrenceId && setLockOcc(r.occurrenceId))
+        .catch(() => undefined)
+    }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => document.removeEventListener('visibilitychange', take)
+  }, [])
   // 도움·문의: 서버 오류 · 알림 막힘 안내의 '문제 알리기 ›' → X13(분류 미리 고름)
   useEffect(() => {
     const on = (e: Event) => {
@@ -212,6 +227,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     <>
       {renderRoute()}
       {sheet}
+      {lockOcc && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
     </>
   )
   function renderRoute() {
@@ -259,9 +275,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             />
           )
         case 'add':
-          return <AddMed onClose={back} onDone={() => tab('M6')} />
+          return <MedNew onBack={back} onDone={() => tab('M6')} />
         case 'life':
-          return <LifeTime onBack={back} />
+          return <LifeTimeEdit onBack={back} />
         case 'timer':
           return <ImportantTimer recordId={route.record} onDone={back} openInfo={() => open({ name: 'info' })} />
         case 'places':
@@ -449,8 +465,12 @@ function Root() {
       setVersionCall(
         native
           ? async () => {
-              const r = await api<{ update_native?: boolean }>({ method: 'GET', path: '/v1/app/version' })
+              const r = await api<{ update_native?: boolean; drug_dict?: string }>({
+                method: 'GET',
+                path: '/v1/app/version',
+              })
               if (r.data?.update_native) markUpdateRequired()
+              noteDictVersion(r.data?.drug_dict)
               return r.status
             }
           : null,

@@ -21,7 +21,7 @@ from .josa import josa
 from .models import Device
 from .schema import TABLES
 
-SLOT = {"morning": "아침", "lunch": "점심", "dinner": "저녁", "bedtime": "자기 전"}
+SLOT = {"before_breakfast": "아침 식전", "morning": "아침", "lunch": "점심", "dinner": "저녁", "bedtime": "자기 전"}
 WORD = {
     "c_much": "많이",
     "c_very": "아주 많이",

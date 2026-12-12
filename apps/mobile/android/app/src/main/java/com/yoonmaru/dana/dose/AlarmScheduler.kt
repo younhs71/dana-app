@@ -142,7 +142,7 @@ object AlarmScheduler {
 
     /** 밤 정리(S8a): 폰 설정 시각(기본 22:00). 울릴 때 다 적은 날이면 조용히 지나간다 */
     private fun scheduleNight(context: Context, d: DanaDb, am: AlarmManager, zone: java.time.ZoneId) {
-        val (on, at) = d.db.query("SELECT night_close_on, night_close_at FROM device_setting LIMIT 1").use {
+        val (on, at) = d.db.query("SELECT night_close_on, night_close_time FROM device_setting LIMIT 1").use {
             if (it.moveToFirst()) (it.getLong(0) != 0L) to (it.getString(1) ?: "22:00") else true to "22:00"
         }
         if (!on) return

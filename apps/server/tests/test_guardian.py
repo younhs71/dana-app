@@ -69,7 +69,7 @@ def test_two_days_missing_once(family):  # noqa: ANN001
 
         with bypass(s):
             t = TABLES["dose_schedule"]
-            s.execute(t.update().where(t.c.id == sched).values(starts_on=date.today() - timedelta(days=5)))
+            s.execute(t.update().where(t.c.id == sched).values(starts_date=date.today() - timedelta(days=5)))
             now = datetime.combine(date.today(), datetime.min.time().replace(hour=9), SEOUL)
             dev = alerts.system_device(s)
             assert guardian.two_days_missing(s, now, dev) == 1

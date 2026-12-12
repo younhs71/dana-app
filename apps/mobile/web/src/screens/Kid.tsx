@@ -1,3 +1,4 @@
+import { liveItems } from '../data/medDraft'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { DanaCore } from '../bridge/core'
@@ -215,7 +216,7 @@ export function KidShell() {
   const myMeds = useRows('medication', { person_id: me })
   const dueInfo = due
     ? [
-        ...dueItems.map((i) => {
+        ...liveItems(dueItems, myMeds, due.plannedAt.slice(0, 10)).map((i) => {
           const m = myMeds.find((x) => x.id === i.medication_id)
           return m ? `${String(m.shape || m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit ?? '')}` : ''
         }),

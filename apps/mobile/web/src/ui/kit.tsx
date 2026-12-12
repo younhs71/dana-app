@@ -31,6 +31,8 @@ export function Screen(props: {
   progress?: [number, number] | [number, number, number]
   /** 진행 막대 칸 아래 이름(없으면 인트로 4칸만 이름). 보호자 연결은 ['연결', '알림'] */
   steps?: string[]
+  /** 이름 없이도 '1/5' 숫자를 보인다(약 등록 MN 진행 막대) */
+  count?: boolean
   /** 화면 틀에 더할 이름(예 'intro' — 인트로 머리 바탕 · 큰 이유 글) */
   className?: string
   children: ReactNode
@@ -96,7 +98,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
           {names && <span>{names[i]}</span>}
         </div>
       ))}
-      {names && (
+      {(names || props.count) && (
         <span className="progress-count">
           {props.progress[0]}/{props.progress[1]}
         </span>
@@ -211,6 +213,8 @@ export const ICONS = {
 
 export function Choice(props: {
   on?: boolean
+  /** 먼저 권하는 방법(먹색 면) — 쓰는 화면이 범위 CSS로 모양을 정한다(B3 MN1) */
+  lead?: boolean
   title: string
   sub?: string
   icon?: string
@@ -221,7 +225,7 @@ export function Choice(props: {
 }) {
   const id = useTestId(props.testid ?? 'choice')
   // 고르는 칸(chev 없음)은 dana-b4.css v1.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미 + 먹색 아이콘 칸
-  const cls = ['choice', props.on && 'on', props.chev && 'with-icon'].filter(Boolean).join(' ')
+  const cls = ['choice', props.on && 'on', props.lead && 'lead', props.chev && 'with-icon'].filter(Boolean).join(' ')
   const dot = <span className="dot" aria-hidden />
   if (!props.icon && !props.chev)
     return (
@@ -307,6 +311,8 @@ export function Sheet(props: {
   /** 2차 G7: 화면 대신 시트로 여는 것(S1)은 그 화면 이름표를 그대로 */
   className?: string
   screenId?: string
+  /** 제목 줄 오른쪽 × (와이어프레임 B4 시트) */
+  closeX?: boolean
 }) {
   // 아래에서 올라온 창이 열려 있으면 폰 뒤로 버튼은 창부터 닫는다
   useBack(() => {
@@ -323,7 +329,14 @@ export function Sheet(props: {
         data-testid={props.screenId ? `screen-${props.screenId}` : sheet}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>{props.title}</h2>
+        <h2>
+          {props.title}
+          {props.closeX && (
+            <button className="close" aria-label="닫기" onClick={props.onClose}>
+              ×
+            </button>
+          )}
+        </h2>
         {props.children}
       </div>
     </div>
@@ -410,7 +423,7 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
 }
 
 /** 글 입력 칸(.field): 1.5px 테두리 · 오른쪽 연필(.pen)은 '고칠 수 있는 칸' 표시. className은 바깥 칸(label)에 붙는다 */
-const PEN = (
+export const PEN = (
   <svg
     className="pen"
     viewBox="0 0 24 24"

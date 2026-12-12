@@ -1,0 +1,401 @@
+import type { Row } from '../bridge/core'
+import { addDays } from '../app/time'
+import type { Checked, DrugDict } from './drugDict'
+import type { Envelope } from './envelope'
+import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from './planner'
+import { newId } from './store'
+import { DOSE_NAMESPACE, uuid5 } from './uuid5'
+
+/**
+ * 새 약 등록(MN 흐름, 화면명세 v4.7 · 약 등록 프로세스 정의서 v0.1)의 '아직 저장하지 않은 약'과 규칙.
+ * 화면은 시간 칸으로 묶어 보이고(MN31), 저장은 약 1개 + 복용 줄 n개(CR-01).
+ * 규칙 ID(BR · CR · ER · VR)는 정의서 그대로.
+ */
+
+/** 기본 5칸(CR-03): 아침 식전 · 아침 · 점심 · 저녁 · 자기 전 */
+export const SLOTS5: Slot[] = ['before_breakfast', 'morning', 'lunch', 'dinner', 'bedtime']
+export const SLOT_NAME: Record<Slot, string> = {
+  before_breakfast: '아침 식전',
+  morning: '아침',
+  lunch: '점심',
+  dinner: '저녁',
+  bedtime: '자기 전',
+}
+
+export type Meal = 'before' | 'after' | 'between' | 'any'
+
+export interface Repeat {
+  kind: RepeatKind
+  n?: number | null
+  weekdays?: number | null
+  from?: number | null
+  to?: number | null
+}
+export const DAILY: Repeat = { kind: 'daily' }
+
+/** 복용 줄 하나: 칸(slot) 또는 직접 시각 + 1회 양(줄마다 다를 수 있음, CR-01) */
+export interface DoseLine {
+  id: string
+  slot: Slot | null
+  /** 직접 시각(점심 · 저녁 식전 · 식간 · n시간마다, CR-04) */
+  time: string | null
+  meal: Meal
+  amount: number
+  /** 노란 '추정'(ER-07): 1회 양을 못 읽어 약 정보 표준량으로 채움. 누르거나 고치면 지움(VR-02) */
+  guess?: boolean
+  /** 노란 '확인해 주세요'(ER-08): 점심 · 저녁 식전을 읽어 시각을 사람이 정함 */
+  askTime?: boolean
+}
+
+export interface DraftMed {
+  id: string
+  name: string
+  /** 품목기준코드(사전에서 확실히 맞춘 약) */
+  registry?: string
+  unit: string
+  /** 며칠분(필요할 때 약은 null 가능) */
+  days: number | null
+  repeat: Repeat
+  lines: DoseLine[]
+  /** 필요할 때 약(CR-10): 하루 최대 n번, 알림 없음 */
+  prn?: { maxPerDay: number | null } | null
+  /** 봉투에 적힌 총량(ER-06 비교용) */
+  envelopeTotal?: number | null
+  /** MN32: 언제 먹는지 아직 모름(회색) */
+  unknown?: boolean
+  /** ER-03 · ER-16 이름 후보(최대 3) */
+  nameChoices?: string[]
+}
+
+export interface Draft {
+  meds: DraftMed[]
+  /** 언제부터 먹나요(CR-07, 묶음 안 모든 약에 같이) */
+  startDate: string
+  /** 첫 복용 칸(CR-08) */
+  firstSlot: Slot
+  dept: string
+  hospital: string | null
+  received: string | null
+  fromPhoto: boolean
+}
+
+let seq = 0
+export const lineId = () => `l${Date.now().toString(36)}${(seq++).toString(36)}`
+
+/** CR-08 첫 복용 칸: 등록 시각 뒤 가장 가까운 칸(지금 오후 4시면 저녁) */
+export function firstSlotAfter(now: string, life: Partial<Record<Slot, string>> = {}): Slot {
+  const t = now.slice(11, 16)
+  for (const s of ['morning', 'lunch', 'dinner', 'bedtime'] as Slot[])
+    if ((life[s] ?? DEFAULT_LIFE_TIME[s]) > t) return s
+  return 'bedtime'
+}
+
+/** 하루 줄 수(필요할 때 약은 0) */
+export const perDay = (m: DraftMed) => (m.prn ? 0 : m.lines.length)
+
+/** CR-05 총 횟수 = 며칠분 × 하루 줄 수 */
+export const totalTimes = (m: DraftMed) => (m.days ?? 0) * perDay(m)
+
+/** CR-06 총 개수 = Σ(횟수 × 1회 양) */
+export function totalCount(m: DraftMed): number {
+  return (m.days ?? 0) * m.lines.reduce((a, l) => a + l.amount, 0)
+}
+
+/** ½ 단위 표시 */
+export function amountText(n: number, unit = '정'): string {
+  const whole = Math.floor(n)
+  const half = n - whole >= 0.5
+  if (whole === 0 && half) return `½${unit}`
+  return `${whole}${half ? '½' : ''}${unit}`
+}
+
+/** CR-09 끝나는 날 = 시작일 + 며칠분 − 1, 묶음은 가장 늦은 약 */
+export function endDate(start: string, days: number | null): string | null {
+  return days && days > 0 ? addDays(start, days - 1) : null
+}
+export function draftEnd(d: Draft): { date: string | null; by: string | null } {
+  let best: { date: string | null; by: string | null } = { date: null, by: null }
+  for (const m of d.meds) {
+    const e = endDate(d.startDate, m.days)
+    if (e && (!best.date || e > best.date)) best = { date: e, by: m.name }
+  }
+  return best
+}
+
+/** 시간 칸 한 장(MN31 카드). key가 같으면 같은 카드 */
+export interface Cell {
+  key: string
+  slot: Slot | null
+  time: string | null
+  meal: Meal
+  repeat: Repeat
+  prn: boolean
+  items: { med: DraftMed; line: DoseLine | null }[]
+}
+
+const repeatKey = (r: Repeat) => `${r.kind}:${r.n ?? ''}:${r.weekdays ?? ''}:${r.from ?? ''}:${r.to ?? ''}`
+export const lineKey = (l: DoseLine, r: Repeat) => `${l.slot ?? l.time}|${l.slot ? '' : l.meal}|${repeatKey(r)}`
+
+/** 시각 순서(칸은 생활 시간, 직접 시각은 그대로) */
+export function cellTime(c: { slot: Slot | null; time: string | null }, life: Partial<Record<Slot, string>> = {}) {
+  return c.time ?? (c.slot ? (life[c.slot] ?? DEFAULT_LIFE_TIME[c.slot]) : '99:99')
+}
+
+/** MN31: 시간 칸으로 묶기(필요할 때 약은 맨 아래 한 칸) */
+export function cells(d: Draft, life: Partial<Record<Slot, string>> = {}): Cell[] {
+  const map = new Map<string, Cell>()
+  for (const m of d.meds) {
+    if (m.unknown) continue
+    if (m.prn) {
+      const c = map.get('prn') ?? {
+        key: 'prn',
+        slot: null,
+        time: null,
+        meal: 'any',
+        repeat: DAILY,
+        prn: true,
+        items: [],
+      }
+      c.items.push({ med: m, line: null })
+      map.set('prn', c)
+      continue
+    }
+    for (const l of m.lines) {
+      const k = lineKey(l, m.repeat)
+      const c = map.get(k) ?? {
+        key: k,
+        slot: l.slot,
+        time: l.time,
+        meal: l.meal,
+        repeat: m.repeat,
+        prn: false,
+        items: [],
+      }
+      c.items.push({ med: m, line: l })
+      map.set(k, c)
+    }
+  }
+  return [...map.values()].sort((a, b) => {
+    if (a.prn !== b.prn) return a.prn ? 1 : -1
+    return cellTime(a, life).localeCompare(cellTime(b, life))
+  })
+}
+
+/** 주기 꼬리말(MN31 '자기 전 · 10~23일째만') */
+export function repeatText(r: Repeat): string {
+  const days = ['월', '화', '수', '목', '금', '토', '일']
+  switch (r.kind) {
+    case 'every_n_days':
+      return r.n === 2 ? '이틀에 한 번' : `${r.n ?? 2}일마다`
+    case 'weekdays':
+      return `${days.filter((_, i) => ((r.weekdays ?? 0) >> i) & 1).join(' · ')}요일만`
+    case 'every_n_hours':
+      return `${r.n ?? 8}시간마다`
+    case 'every_n_weeks':
+      return `${r.n ?? 2}주마다`
+    case 'cycle_days':
+      return `${r.from ?? 1}~${r.to ?? 1}일째만`
+    case 'month_days':
+      return `매달 ${r.from ?? 1}~${r.to ?? 1}일만`
+    default:
+      return ''
+  }
+}
+
+/** 카드 이름(아침 식전 · 점심 식전 · 식간 14:30 · 자기 전 · 10~23일째만 · 필요할 때) */
+export function cellName(c: Cell): string {
+  if (c.prn) return '필요할 때'
+  let base = c.slot
+    ? SLOT_NAME[c.slot]
+    : c.meal === 'between'
+      ? `식간 ${c.time}`
+      : c.meal === 'before'
+        ? `${Number(c.time!.slice(0, 2)) < 15 ? '점심' : '저녁'} 식전`
+        : (c.time ?? '')
+  const rep = repeatText(c.repeat)
+  if (rep) base += ` · ${rep}`
+  return base
+}
+
+/** 노란 항목 수(VR-01 · MN31 '확인할 것 n') */
+export function pending(d: Draft): { text: string; medId: string }[] {
+  const out: { text: string; medId: string }[] = []
+  for (const m of d.meds) {
+    if (m.lines.some((l) => l.askTime)) out.push({ text: `${m.name} 알림 시각`, medId: m.id })
+    if (m.lines.some((l) => l.guess)) out.push({ text: `${m.name} 1회 양(추정)`, medId: m.id })
+  }
+  return out
+}
+
+/** 읽은 하루 횟수 → 기본 칸(아침 · 점심 · 저녁 = 식후 기본, CR-03) */
+export function slotsForTimes(times: number | null): Slot[] {
+  if (times === 1) return ['morning']
+  if (times === 2) return ['morning', 'dinner']
+  if (times === 3) return ['morning', 'lunch', 'dinner']
+  if (times === 4) return ['morning', 'lunch', 'dinner', 'bedtime']
+  return []
+}
+
+export const linesFor = (slots: Slot[], amount: number, guess = false): DoseLine[] =>
+  slots.map((slot) => ({ id: lineId(), slot, time: null, meal: 'after', amount, guess: guess || undefined }))
+
+/**
+ * BR-03 읽은 결과 나누기: 모두 명확 → MN31 / 하나라도 모름 → MN32 / 하나도 못 읽음 → MN2e.
+ * 명확 = 사전에서 확실히 맞춘 이름 + 하루 횟수를 앎 + 함량 형제 없음(ER-16).
+ */
+export function fromRead(
+  env: Envelope,
+  meds: Checked[],
+  dict: DrugDict | null,
+  base: Omit<Draft, 'meds' | 'dept' | 'hospital' | 'received' | 'fromPhoto'>,
+): { draft: Draft; clear: boolean } {
+  const list: DraftMed[] = meds.map((c) => {
+    const times = c.times ?? env.timesPerDay
+    const slots = slotsForTimes(times)
+    const siblings = dict && !c.needsCheck ? dict.siblings(c.name) : []
+    const choices = siblings.length
+      ? siblings
+      : c.needsCheck
+        ? [c.suggest, ...(dict?.prefix(c.name).map((m) => m.name) ?? [])].filter((x): x is string => Boolean(x))
+        : []
+    const guess = !(c.amount > 0)
+    return {
+      id: newId(),
+      name: c.name,
+      ...(c.itemSeq && !c.needsCheck ? { registry: c.itemSeq } : {}),
+      unit: c.unit || '정',
+      days: c.days ?? env.days,
+      repeat: DAILY,
+      lines: linesFor(slots, guess ? 1 : c.amount, guess),
+      unknown: slots.length === 0 || c.needsCheck || siblings.length > 0,
+      nameChoices: [...new Set(choices)].slice(0, 3),
+    }
+  })
+  const draft: Draft = {
+    ...base,
+    meds: list,
+    dept: '',
+    hospital: env.hospital ?? env.pharmacy,
+    received: env.received,
+    fromPhoto: true,
+  }
+  return { draft, clear: list.every((m) => !m.unknown) }
+}
+
+/** BR-07 겹치는 약: 같은 약(품목 코드 같음, 없으면 이름 앞부분)이 먹는 중이고 남은 양 > 0 */
+export interface Overlap {
+  med: DraftMed
+  old: Row
+  leftTimes: number | null
+  endsDate: string | null
+}
+export function overlaps(d: Draft, current: Row[], today: string): Overlap[] {
+  const head = (s: string) => s.replace(/\s|\(.*$/g, '').slice(0, 4)
+  const out: Overlap[] = []
+  for (const m of d.meds) {
+    const old = current.find(
+      (o) =>
+        !o.deleted_at &&
+        !o.is_prn &&
+        (!o.ends_date || String(o.ends_date) >= today) &&
+        ((m.registry && o.registry_code === m.registry) || head(String(o.name ?? '')) === head(m.name)),
+    )
+    if (!old) continue
+    const left = old.ends_date
+      ? Math.max(0, Math.round((Date.parse(String(old.ends_date)) - Date.parse(today)) / 86_400_000) + 1)
+      : null
+    if (left === 0) continue
+    out.push({ med: m, old, leftTimes: left, endsDate: old.ends_date ? String(old.ends_date) : null })
+  }
+  return out
+}
+
+/** 저장할 줄(med_bundle 1 · medication n · dose_schedule · schedule_item · prn_rule). 같은 시간 칸은 일정 하나(CR-11) */
+export function toRows(d: Draft, person: string, startOverride: Record<string, string> = {}) {
+  const id = (k: string) => uuid5(DOSE_NAMESPACE, `mn:${person}:${d.startDate}:${k}`)
+  const bundleId = id(`bundle:${d.meds.map((m) => m.id).join(',')}`)
+  const bundle = {
+    id: bundleId,
+    person_id: person,
+    kind: 'bundle',
+    name: `${d.startDate.slice(5).replace('-', '/')} ${d.dept || d.hospital || '받은 약'}`,
+    received_date: d.received,
+    hospital: d.hospital || null,
+    from_photo: d.fromPhoto,
+    status: 'active',
+  }
+  const meds = d.meds.map((m) => {
+    const start = startOverride[m.id] ?? d.startDate
+    return {
+      id: m.id,
+      person_id: person,
+      bundle_id: bundleId,
+      name: m.name,
+      source: m.registry ? 'registry' : d.fromPhoto ? 'photo' : 'manual',
+      ...(m.registry ? { registry_code: m.registry } : {}),
+      amount: m.lines[0]?.amount ?? 1,
+      unit: m.unit,
+      is_prn: Boolean(m.prn),
+      prescribed_date: d.received,
+      days_supply: m.days,
+      ends_date: m.prn ? null : endDate(start, m.days),
+      remaining: m.days && !m.prn ? totalCount(m) : null,
+      remind_before_end: !m.prn,
+    }
+  })
+  const schedules = new Map<string, Record<string, unknown>>()
+  const items: Record<string, unknown>[] = []
+  for (const m of d.meds) {
+    if (m.prn) continue
+    const start = startOverride[m.id] ?? d.startDate
+    const end = endDate(start, m.days)
+    for (const l of m.lines) {
+      const k = `${lineKey(l, m.repeat)}|${start}`
+      let s = schedules.get(k)
+      if (!s) {
+        s = {
+          id: id(`schedule:${k}`),
+          person_id: person,
+          bundle_id: bundleId,
+          slot: l.slot,
+          fixed_time: l.slot ? null : l.time,
+          meal: l.slot && l.slot !== 'before_breakfast' ? 'after' : l.meal,
+          alert_mode: 'sound',
+          starts_date: start,
+          ends_date: end,
+          repeat_kind: m.repeat.kind,
+          repeat_n: m.repeat.n ?? null,
+          repeat_weekdays: m.repeat.weekdays ?? null,
+          repeat_day_from: m.repeat.from ?? null,
+          repeat_day_to: m.repeat.to ?? null,
+        }
+        schedules.set(k, s)
+      } else if (s.ends_date !== null && (end === null || end > String(s.ends_date))) {
+        s.ends_date = end // 일정은 그 칸에서 가장 늦게 끝나는 약까지(약마다 끝은 medication.ends_date)
+      }
+      items.push({
+        id: id(`item:${String(s.id)}:${m.id}`),
+        person_id: person,
+        schedule_id: s.id,
+        medication_id: m.id,
+        amount: l.amount,
+      })
+    }
+  }
+  const prn = d.meds
+    .filter((m) => m.prn)
+    .map((m) => ({
+      id: id(`prn:${m.id}`),
+      person_id: person,
+      medication_id: m.id,
+      max_per_day: m.prn?.maxPerDay ?? null,
+      received_count: m.envelopeTotal ?? null,
+    }))
+  return { bundle, meds, schedules: [...schedules.values()], items, prn }
+}
+
+/** 같은 약이 그날 끝났으면 회차의 약 목록에서 뺀다(일정은 칸의 가장 늦은 약까지 이어짐) */
+export function liveItems<T extends Row>(items: T[], meds: Row[], date: string): T[] {
+  const ended = new Set(meds.filter((m) => m.ends_date && String(m.ends_date) < date).map((m) => String(m.id)))
+  return items.filter((i) => !ended.has(String(i.medication_id)))
+}

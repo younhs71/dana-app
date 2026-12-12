@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { MedNew } from '../screens/MedNew'
+import { TakenTimeSheet } from '../screens/Dose'
+import { makeCtx, renderWith } from './render'
+
+/** B3(개발계획서 v4.1): 새 약 등록 MN 흐름 — 직접 입력으로 끝까지(사진 없이) */
+const tap = async (id: string) => {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId(id))
+  })
+}
+
+describe('B3 새 약 등록', () => {
+  it('MN1 → MNA1 직접 입력 → MN31 → MN7 → MN34 → MN8 → MN9, 표에 같은 칸 일정 하나', async () => {
+    const ctx = makeCtx()
+    const done = vi.fn()
+    renderWith(<MedNew onBack={vi.fn()} onDone={done} />, ctx, 'p1', 'p1')
+    expect(screen.getByTestId('screen-MN1')).toBeTruthy()
+    await tap('MN1-manual')
+    fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'A약' } })
+    await tap('MNA1-slot-morning')
+    await tap('MNA1-slot-dinner')
+    await tap('MNA1-next-med')
+    fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'B약' } })
+    await tap('MNA1-same')
+    await tap('MNA1-done')
+    expect(screen.getByTestId('screen-MN31')).toBeTruthy()
+    expect(screen.getAllByTestId('MN31-cell')).toHaveLength(2)
+    await tap('MN31-save')
+    expect(screen.getByTestId('screen-MN7')).toBeTruthy()
+    await tap('MN7-next')
+    expect(screen.getByTestId('screen-MN34')).toBeTruthy()
+    await tap('MN34-save')
+    expect(screen.getByTestId('screen-MN8')).toBeTruthy()
+    await tap('MN8-agree')
+    expect(await screen.findByTestId('screen-MN9')).toBeTruthy()
+    const meds = await ctx.store.select('medication', { person_id: 'p1' })
+    expect(meds.map((m) => m.name).sort()).toEqual(['A약', 'B약'])
+    const sch = await ctx.store.select('dose_schedule', { person_id: 'p1' })
+    expect(sch).toHaveLength(2)
+    expect(await ctx.store.select('schedule_item', { person_id: 'p1' })).toHaveLength(4)
+    const life = await ctx.store.select('life_time', { person_id: 'p1' })
+    expect(life.some((l) => l.slot === 'before_breakfast')).toBe(true)
+    await tap('MN9-meds')
+    expect(done).toHaveBeenCalled()
+  })
+})
+
+describe('B3 C10 먹은 시각', () => {
+  it('5분 전을 고르면 한 줄이 바뀌고, 이 시각으로 기록 → 그 시각', async () => {
+    const now = new Date(2026, 11, 7, 8, 31)
+    const onPick = vi.fn()
+    const dose = {
+      id: 'o',
+      scheduleId: 's',
+      bundleId: 'b',
+      slot: 'morning',
+      plannedAt: '2026-12-07T08:30:00',
+      quiet: false,
+      status: null,
+      movedAt: null,
+    } as const
+    renderWith(<TakenTimeSheet dose={dose as never} now={() => now} onPick={onPick} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('5분 전'))
+    expect(screen.getByTestId('C10-line').textContent).toContain('8:26 먹었어요로')
+    fireEvent.click(screen.getByTestId('C10-save'))
+    expect(onPick).toHaveBeenCalledWith(new Date(now.getTime() - 5 * 60_000).toISOString())
+  })
+})

@@ -29,8 +29,8 @@ async function med(ctx: ReturnType<typeof makeCtx>, person: string, at: string) 
     bundle_id: b,
     slot: null,
     fixed_time: at,
-    starts_on: todayIso(),
-    ends_on: null,
+    starts_date: todayIso(),
+    ends_date: null,
   })
 }
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))

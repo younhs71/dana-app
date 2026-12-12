@@ -17,7 +17,13 @@ from .alerts import _name, backfill_guardian_names
 from .models import Device
 from .schema import TABLES
 
-LIFE_TIME_DEFAULTS = {"morning": time(8, 0), "lunch": time(12, 30), "dinner": time(19, 0), "bedtime": time(22, 0)}
+LIFE_TIME_DEFAULTS = {
+    "before_breakfast": time(7, 30),
+    "morning": time(8, 0),
+    "lunch": time(12, 30),
+    "dinner": time(19, 0),
+    "bedtime": time(22, 0),
+}
 ALERT_DEFAULTS = (
     ("no_record", True),
     ("risk_card", True),
@@ -148,7 +154,7 @@ def attach_device(db: Session, device: Device, person_id: str, role: str) -> Non
                 "device_id": str(device.id),
                 "quiet_start": time(22),
                 "quiet_end": time(7),
-                "night_close_at": time(22),
+                "night_close_time": time(22),
                 "night_close_on": not (role == "patient_phone" and kind == "child"),
             },
             actor_person=person_id,

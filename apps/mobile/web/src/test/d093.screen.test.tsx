@@ -30,8 +30,8 @@ async function bundle2() {
     bundle_id: b,
     slot: null,
     fixed_time: '08:00',
-    starts_on: todayIso(),
-    ends_on: null,
+    starts_date: todayIso(),
+    ends_date: null,
   })
   for (const m of [meca, mexa])
     await ctx.store.write('schedule_item', { id: newId(), person_id: me, schedule_id: sc, medication_id: m })

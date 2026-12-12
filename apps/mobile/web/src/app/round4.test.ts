@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ro } from './josa'
 import { notYet } from './time'
-import { bigAmount } from '../screens/AddMed'
 import { slotName } from '../screens/Dose'
 import { howMuch } from '../screens/Kid'
 
@@ -17,15 +16,6 @@ describe('I-018 으로/로', () => {
     expect(ro('서울')).toBe('서울로')
     expect(ro('집')).toBe('집으로')
     expect(ro('학교')).toBe('학교로')
-  })
-})
-
-describe('I-011 큰 양', () => {
-  it('알약 5 넘게, 물약 30mL 넘게', () => {
-    expect(bigAmount(5, '정')).toBe(false)
-    expect(bigAmount(11, '정')).toBe(true)
-    expect(bigAmount(20, 'mL')).toBe(false)
-    expect(bigAmount(40, 'mL')).toBe(true)
   })
 })
 

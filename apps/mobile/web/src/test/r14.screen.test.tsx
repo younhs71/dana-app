@@ -35,8 +35,8 @@ async function bundleAt(ctx: ReturnType<typeof makeCtx>, person: string, name: s
     bundle_id: b,
     slot: null,
     fixed_time: time,
-    starts_on: todayIso(),
-    ends_on: null,
+    starts_date: todayIso(),
+    ends_date: null,
   })
   await ctx.store.write('schedule_item', { id: newId(), person_id: person, schedule_id: sc, medication_id: m })
   return b

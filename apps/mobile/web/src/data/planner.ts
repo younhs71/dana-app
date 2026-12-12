@@ -6,7 +6,11 @@ import { occurrenceId } from './uuid5'
  * 화면의 시험용 저장소와 보호자 웹이 쓴다. 앱 안에서는 네이티브 DanaCore.doses가 같은 값을 준다.
  */
 
-export type Slot = 'morning' | 'lunch' | 'dinner' | 'bedtime'
+export type Slot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
+
+/** 특수 주기(MN321a · 데이터 사전 v4.1) */
+export type RepeatKind =
+  'daily' | 'every_n_days' | 'weekdays' | 'every_n_hours' | 'every_n_weeks' | 'cycle_days' | 'month_days'
 
 export interface ScheduleRow {
   id: string
@@ -14,8 +18,45 @@ export interface ScheduleRow {
   slot: Slot | null
   fixed_time: string | null
   alert_mode: 'sound' | 'quiet'
-  starts_on: string
-  ends_on: string | null
+  starts_date: string
+  ends_date: string | null
+  repeat_kind?: RepeatKind | null
+  repeat_n?: number | null
+  repeat_weekdays?: number | null
+  repeat_day_from?: number | null
+  repeat_day_to?: number | null
+}
+
+const DAY = 86_400_000
+const dayNo = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY)
+
+/** 그날 이 일정이 도는가(서버 plan.runs_on · 폰 DosePlanner.runsOn과 같은 규칙). n시간마다는 시각마다 한 줄로 펼쳐 저장 */
+export function runsOn(s: ScheduleRow, date: string): boolean {
+  const since = dayNo(date) - dayNo(s.starts_date)
+  const n = Math.max(1, s.repeat_n ?? 1)
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay()
+  const bit = 1 << (dow === 0 ? 6 : dow - 1)
+  switch (s.repeat_kind ?? 'daily') {
+    case 'every_n_days':
+      return since % n === 0
+    case 'weekdays':
+      return ((s.repeat_weekdays ?? 127) & bit) !== 0
+    case 'every_n_weeks': {
+      const sd = new Date(`${s.starts_date}T00:00:00Z`).getUTCDay()
+      const days = s.repeat_weekdays ?? 1 << (sd === 0 ? 6 : sd - 1)
+      return Math.floor(since / 7) % n === 0 && (days & bit) !== 0
+    }
+    case 'cycle_days': {
+      const idx = (s.repeat_n ? since % n : since) + 1
+      return idx >= (s.repeat_day_from ?? 1) && idx <= (s.repeat_day_to ?? 366)
+    }
+    case 'month_days': {
+      const dom = Number(date.slice(8, 10))
+      return dom >= (s.repeat_day_from ?? 1) && dom <= (s.repeat_day_to ?? 31)
+    }
+    default:
+      return true
+  }
 }
 
 export interface BusyRow {
@@ -25,6 +66,7 @@ export interface BusyRow {
 }
 
 export const DEFAULT_LIFE_TIME: Record<Slot, string> = {
+  before_breakfast: '07:30',
   morning: '08:00',
   lunch: '12:30',
   dinner: '19:00',
@@ -43,12 +85,12 @@ export interface PlannedDose {
 /** 알림 쉬기(M10): bundle_id가 null이면 모든 약. 그 기간(끝날 포함)에는 회차를 만들지 않는다 */
 export interface PauseRow {
   bundle_id: string | null
-  starts_on: string
-  ends_on: string
+  starts_date: string
+  ends_date: string
 }
 
 export function paused(p: PauseRow, bundleId: string, date: string): boolean {
-  return (p.bundle_id === null || p.bundle_id === bundleId) && date >= p.starts_on && date <= p.ends_on
+  return (p.bundle_id === null || p.bundle_id === bundleId) && date >= p.starts_date && date <= p.ends_date
 }
 
 /** 월=1 … 일=64 비트. date는 YYYY-MM-DD */
@@ -66,8 +108,8 @@ export function plan(
   pauses: PauseRow[] = [],
 ): PlannedDose[] {
   return schedules
-    .filter((s) => date >= s.starts_on && (s.ends_on === null || date <= s.ends_on))
-    .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)))
+    .filter((s) => date >= s.starts_date && (s.ends_date === null || date <= s.ends_date))
+    .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)) && runsOn(s, date))
     .flatMap((s) => {
       const time = s.fixed_time ?? (s.slot ? (lifeTime[s.slot] ?? DEFAULT_LIFE_TIME[s.slot]) : null)
       if (!time) return []
@@ -87,6 +129,7 @@ export function plan(
 }
 
 export const SLOT_LABEL: Record<Slot, string> = {
+  before_breakfast: '아침 식전',
   morning: '아침',
   lunch: '점심',
   dinner: '저녁',
@@ -104,15 +147,15 @@ export function currentSchedules(rows: Row[], today: string): (Row & { from: str
     x.setUTCDate(x.getUTCDate() + 1)
     return x.toISOString().slice(0, 10)
   }
-  const live = rows.filter((s) => !s.ends_on || String(s.ends_on) >= today)
+  const live = rows.filter((s) => !s.ends_date || String(s.ends_date) >= today)
   if (live.length === 0) return rows.map((s) => ({ ...s, from: null }))
   return live
     .filter(
       (s) =>
-        !s.ends_on ||
+        !s.ends_date ||
         !rows.some(
-          (o) => o.id !== s.id && o.bundle_id === s.bundle_id && String(o.starts_on) === next(String(s.ends_on)),
+          (o) => o.id !== s.id && o.bundle_id === s.bundle_id && String(o.starts_date) === next(String(s.ends_date)),
         ),
     )
-    .map((s) => ({ ...s, from: String(s.starts_on ?? '') > today ? String(s.starts_on) : null }))
+    .map((s) => ({ ...s, from: String(s.starts_date ?? '') > today ? String(s.starts_date) : null }))
 }

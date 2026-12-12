@@ -767,7 +767,7 @@ function placeName(rows: Row[], end: RegExp): string | null {
 }
 
 /** 하루 몇 번 → 처음 고를 때(사람이 MA4·MA5에서 바꿈) */
-export function slotsFor(times: number | null): ('morning' | 'lunch' | 'dinner' | 'bedtime')[] {
+export function slotsFor(times: number | null): import('./planner').Slot[] {
   if (times === 1) return ['morning']
   if (times === 2) return ['morning', 'dinner']
   if (times === 3) return ['morning', 'lunch', 'dinner']

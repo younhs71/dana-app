@@ -28,9 +28,9 @@ async function withSupply() {
     bundle_id: bundle,
     name: '약A',
     source: 'manual',
-    prescribed_on: today,
+    prescribed_date: today,
     days_supply: 3,
-    ends_on: addDays(today, 2),
+    ends_date: addDays(today, 2),
   })
   await ctx.store.write('visit', { id: newId(), person_id: me, starts_at: `${addDays(today, 7)}T10:00:00+09:00` })
   return { ctx, me }

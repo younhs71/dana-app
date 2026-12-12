@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import appver, bundles, errors, support
+from .. import appver, bundles, drugs, errors, support
 from ..db import get_db
 from ..deps import require_internal
 from ..models import AppPolicy, WebBundle
@@ -45,6 +45,8 @@ def read_app_version(x_dana_app: str | None = Header(default=None), db: Session 
         "switches": support.switches(db),
         "update_native": bool(ver and ver.native < policy.min_native),
         "web": web,
+        # F-06 약 사전 판(GET /v1/drugs/dict의 ETag). 폰에 받아 둔 판과 다르면 7일을 기다리지 않고 바로 받는다
+        "drug_dict": drugs.dict_etag(db),
     }
 
 

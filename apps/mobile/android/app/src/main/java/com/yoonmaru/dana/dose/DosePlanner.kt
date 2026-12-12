@@ -19,7 +19,13 @@ object DosePlanner {
         val fixedTime: LocalTime?,
         val alertMode: String,
         val startsOn: LocalDate,
-        val endsOn: LocalDate?
+        val endsOn: LocalDate?,
+        /** 특수 주기(MN321a · 데이터 사전 v4.1). n시간마다는 시각마다 한 줄로 펼쳐 저장하므로 daily처럼 */
+        val repeatKind: String = "daily",
+        val repeatN: Int? = null,
+        val repeatWeekdays: Int? = null,
+        val repeatDayFrom: Int? = null,
+        val repeatDayTo: Int? = null
     )
 
     /** 알림 쉬기(M10): bundleId가 null이면 모든 약. starts~ends(그날 포함)에는 회차를 만들지 않는다 */
@@ -40,6 +46,7 @@ object DosePlanner {
     )
 
     val DEFAULT_LIFE_TIME: Map<String, LocalTime> = mapOf(
+        "before_breakfast" to LocalTime.of(7, 30),
         "morning" to LocalTime.of(8, 0),
         "lunch" to LocalTime.of(12, 30),
         "dinner" to LocalTime.of(19, 0),
@@ -55,7 +62,7 @@ object DosePlanner {
         pauses: List<Pause> = emptyList()
     ): List<Occurrence> = schedules
         .filter { !date.isBefore(it.startsOn) && (it.endsOn == null || !date.isAfter(it.endsOn)) }
-        .filter { s -> pauses.none { paused(it, s.bundleId, date) } }
+        .filter { s -> pauses.none { paused(it, s.bundleId, date) } && runsOn(s, date) }
         .mapNotNull { s ->
             val at = s.fixedTime ?: s.slot?.let { lifeTime[it] ?: DEFAULT_LIFE_TIME[it] } ?: return@mapNotNull null
             val forced = busy.any { inBusy(it, date.dayOfWeek, at) }
@@ -72,6 +79,79 @@ object DosePlanner {
         }
         .sortedBy { it.plannedAtMillis }
 
+    /** 그날 이 일정이 도는가(서버 plan.runs_on · 화면 planner.ts와 같은 규칙) */
+    fun runsOn(s: Schedule, date: LocalDate): Boolean {
+        val since = java.time.temporal.ChronoUnit.DAYS.between(s.startsOn, date)
+        val n = (s.repeatN ?: 1).coerceAtLeast(1)
+        val bit = 1 shl (date.dayOfWeek.value - 1)
+        return when (s.repeatKind) {
+            "every_n_days" -> since % n == 0L
+            "weekdays" -> (s.repeatWeekdays ?: 127) and bit != 0
+            "every_n_weeks" -> {
+                val days = s.repeatWeekdays ?: (1 shl (s.startsOn.dayOfWeek.value - 1))
+                (since / 7) % n == 0L && days and bit != 0
+            }
+            "cycle_days" -> {
+                val idx = (if (s.repeatN != null) since % n else since) + 1
+                idx >= (s.repeatDayFrom ?: 1) && idx <= (s.repeatDayTo ?: 366)
+            }
+            "month_days" -> date.dayOfMonth >= (s.repeatDayFrom ?: 1) && date.dayOfMonth <= (s.repeatDayTo ?: 31)
+            else -> true
+        }
+    }
+
+    /** 토·일·공휴일(주말 · 공휴일 시각, MN7 CR-13). 목록은 서버 dana/holidays.py와 같다 */
+    fun dayOff(date: LocalDate): Boolean = date.dayOfWeek.value >= 6 || date.toString() in HOLIDAYS
+
+    val HOLIDAYS: Set<String> = setOf(
+        "2026-01-01",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-03-01",
+        "2026-03-02",
+        "2026-05-01",
+        "2026-05-05",
+        "2026-05-24",
+        "2026-05-25",
+        "2026-06-03",
+        "2026-06-06",
+        "2026-07-17",
+        "2026-08-15",
+        "2026-08-17",
+        "2026-09-24",
+        "2026-09-25",
+        "2026-09-26",
+        "2026-10-03",
+        "2026-10-05",
+        "2026-10-09",
+        "2026-12-25",
+        "2027-01-01",
+        "2027-02-06",
+        "2027-02-07",
+        "2027-02-08",
+        "2027-02-09",
+        "2027-03-01",
+        "2027-05-01",
+        "2027-05-03",
+        "2027-05-05",
+        "2027-05-13",
+        "2027-06-06",
+        "2027-07-17",
+        "2027-07-19",
+        "2027-08-15",
+        "2027-08-16",
+        "2027-09-14",
+        "2027-09-15",
+        "2027-09-16",
+        "2027-10-03",
+        "2027-10-04",
+        "2027-10-09",
+        "2027-10-11",
+        "2027-12-25",
+        "2027-12-27"
+    )
+
     fun paused(p: Pause, bundleId: String, date: LocalDate): Boolean =
         (p.bundleId == null || p.bundleId == bundleId) && !date.isBefore(p.startsOn) && !date.isAfter(p.endsOn)
 
@@ -83,6 +163,7 @@ object DosePlanner {
     /** 알림 제목(B5 N1·K2). 때만 쓰고 약 이름은 넣지 않는다(R22). 아이 폰은 묻는 말 */
     fun title(slot: String?, child: Boolean = false): String {
         val time = when (slot) {
+            "before_breakfast" -> "아침 식전 약"
             "morning" -> "아침 약"
             "lunch" -> "점심 약"
             "dinner" -> "저녁 약"
