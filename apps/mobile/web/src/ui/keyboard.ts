@@ -6,10 +6,14 @@ const FIELDS = 'input:not([type=checkbox]):not([type=radio]), textarea, select'
 
 export function keepFieldVisible(el: Element, win: Window = window): void {
   const vv = win.visualViewport
+  // 새 웹뷰는 자판 정보를 받아 보이는 영역을 따로 줄이고 위로 밀 수 있다(offsetTop > 0).
+  // 칸 위치(r)는 화면 전체 기준이라 밀린 만큼(top)을 빼고 견준다.
+  const top = vv ? vv.offsetTop : 0
   const viewH = vv ? vv.height : win.innerHeight
   const foot = win.document.querySelector('.next')
   const footH = foot ? foot.getBoundingClientRect().height : 0
-  const r = el.getBoundingClientRect()
+  const rect = el.getBoundingClientRect()
+  const r = { top: rect.top - top, bottom: rect.bottom - top }
   const bottomLimit = viewH - footH - 12
   if (r.bottom > bottomLimit) win.scrollBy({ top: r.bottom - bottomLimit + 8, behavior: 'smooth' })
   else if (r.top < 64) win.scrollBy({ top: r.top - 64, behavior: 'smooth' })
@@ -23,6 +27,21 @@ export function shouldLift(el: Element, win: Window = window): boolean {
     if (pos === 'sticky' || pos === 'fixed') return false
   }
   return true
+}
+
+/** 보이는 영역(밀림 top · 높이 h)을 CSS 변수로 알려 고정 시트·창이 그 안에 들어오게 한다(theme.css html.kb) */
+export function syncViewportVars(win: Window = window): void {
+  const vv = win.visualViewport
+  const root = win.document.documentElement
+  const shrunk = !!vv && (vv.offsetTop > 1 || win.innerHeight - vv.height > 80)
+  root.classList.toggle('kb', shrunk)
+  if (vv && shrunk) {
+    root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`)
+    root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`)
+  } else {
+    root.style.removeProperty('--vv-top')
+    root.style.removeProperty('--vv-h')
+  }
 }
 
 export function installKeyboardFollow(win: Window = window): () => void {
@@ -42,16 +61,20 @@ export function installKeyboardFollow(win: Window = window): () => void {
     win.document.documentElement.classList.remove('typing')
   }
   const onResize = () => {
+    syncViewportVars(win)
     const a = win.document.activeElement
     if (a && shouldLift(a, win)) keepFieldVisible(a, win)
   }
+  const onScroll = () => syncViewportVars(win)
   win.document.addEventListener('focusin', onFocus)
   win.document.addEventListener('focusout', onBlur)
   win.visualViewport?.addEventListener('resize', onResize)
+  win.visualViewport?.addEventListener('scroll', onScroll)
   return () => {
     clearTimeout(timer)
     win.document.removeEventListener('focusin', onFocus)
     win.document.removeEventListener('focusout', onBlur)
     win.visualViewport?.removeEventListener('resize', onResize)
+    win.visualViewport?.removeEventListener('scroll', onScroll)
   }
 }
