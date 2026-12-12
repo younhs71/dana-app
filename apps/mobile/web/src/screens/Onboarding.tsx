@@ -104,13 +104,15 @@ function hhmmNow() {
   return hhmm(nowDate().toISOString())
 }
 
-/** O01 · O02 위 점 2개(지금 단계만 길게) + '1 / 2' */
+/** O01 · O02 맨 위 64px 줄: 점 2개(지금 단계만 길게) + '1 / 2'. 와이어프레임처럼 본문 밖 머리 자리(결함 D-B2-01) */
 function Dots(props: { n: number }) {
   return (
-    <div className="dots" aria-label={`2단계 중 ${props.n}단계`}>
-      {[1, 2].map((i) => (
-        <i key={i} className={i === props.n ? 'on' : undefined} />
-      ))}
+    <div className="intro-dots" aria-label={`2단계 중 ${props.n}단계`}>
+      <span className="pips">
+        {[1, 2].map((i) => (
+          <i key={i} className={i === props.n ? 'on' : undefined} />
+        ))}
+      </span>
       <span>{props.n} / 2</span>
     </div>
   )
@@ -404,8 +406,7 @@ export function Onboarding(props: {
         )
       case 'O01':
         return (
-          <Screen className="intro" footer={<Next onClick={() => go('O02')} />}>
-            <Dots n={1} />
+          <Screen className="intro dotted" head={<Dots n={1} />} footer={<Next onClick={() => go('O02')} />}>
             <p className="kicker-line">01 · 다나가 하는 일</p>
             <p className="q big">다나가 곁에서 이렇게 도와요</p>
             <div className="feature">
@@ -439,8 +440,7 @@ export function Onboarding(props: {
         )
       case 'O02':
         return (
-          <Screen className="intro" footer={<Next onClick={() => go('O03')} />}>
-            <Dots n={2} />
+          <Screen className="intro dotted" head={<Dots n={2} />} footer={<Next onClick={() => go('O03')} />}>
             <p className="kicker-line">02 · 직접 해보기</p>
             <p className="q big">누르기만 하면 기록이 끝나요</p>
             <p className="why lead">불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요.</p>
@@ -482,8 +482,7 @@ export function Onboarding(props: {
         )
       case 'O02b':
         return (
-          <Screen className="intro" footer={<Next onClick={() => go('O03')} />}>
-            <Dots n={2} />
+          <Screen className="intro dotted" head={<Dots n={2} />} footer={<Next onClick={() => go('O03')} />}>
             <p className="kicker-line">02 · 직접 해보기</p>
             <p className="q big">잘했어요! 이렇게 남아요</p>
             <div className="chat">
