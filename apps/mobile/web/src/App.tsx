@@ -19,6 +19,7 @@ import { AlarmFull } from './screens/AlarmFull'
 import { MedHistory, TimeEdit } from './screens/MedEdit'
 import { AlarmSettings, FamilyList, MyInfo, PersonAlarm } from './screens/Settings'
 import { PeopleList } from './screens/People'
+import { usePersonLook } from './data/personLook'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
@@ -63,6 +64,7 @@ type Route =
         | 'alarm'
         | 'personAlarm'
         | 'people'
+        | 'addPerson'
         | 'info'
         | 'familyList'
         | 'display'
@@ -98,6 +100,7 @@ export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
   const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
   // 움직임 기본값: 아이 폰은 신나게, 13세 이하·65세 이상은 차분하게(person.motion), 설정에서 바꾸면 그 값
   useEffect(() => setPersonMotion(mine?.motion as string | undefined, kid), [mine?.motion, kid])
+  usePersonLook() // D-B6-05: 보호자가 바꾼 글자 크기 · 크게 보기를 이 폰에
   // 아이 폰: 이 폰의 사람이 아이(아이 폰)면 아이 화면만(탭·설정 없음)
   if (mine && mine.relation === 'child' && mine.phone_kind === 'child')
     return (
@@ -295,10 +298,19 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return (
             <PersonAlarm onBack={back} lifeTime={() => open({ name: 'life' })} ring={() => open({ name: 'ring' })} />
           )
+        case 'addPerson':
+          // D-B6-06 GM4 ＋ 챙길 사람 더하기 → OGN … OG10. 끝나면 그 사람 홈(G5 갈래)으로
+          return (
+            <Onboarding
+              add={{ onCancel: back }}
+              onDone={(to) => setStack(to ? [{ tab: 'C7' }, { name: to }] : [{ tab: 'C7' }, { tab: 'H1' }])}
+            />
+          )
         case 'people':
           return (
             <PeopleList
               onBack={back}
+              add={() => open({ name: 'addPerson' })}
               open={(id) => {
                 app.setPerson(id)
                 const p = app.persons.find((x) => x.id === id)
