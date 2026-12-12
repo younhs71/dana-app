@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId } from '../data/store'
-import { ChatRoom } from '../screens/Main'
+import { ChatRoom } from '../screens/ChatRoom'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { makeCtx, renderWith } from './render'
 
