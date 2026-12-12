@@ -12,9 +12,7 @@ from tests.test_people_sync import Phone, consent_all, nid, rows_of, share_ok, u
 
 def _link(phone: Phone, person: str, guardian: str) -> dict:
     return next(
-        r
-        for r in rows_of(phone.pull_all(), "care_link")
-        if r["person_id"] == person and r["guardian_id"] == guardian
+        r for r in rows_of(phone.pull_all(), "care_link") if r["person_id"] == person and r["guardian_id"] == guardian
     )
 
 
