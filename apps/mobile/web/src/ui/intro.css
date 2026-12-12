@@ -474,15 +474,6 @@
   color: var(--text-sub);
 }
 
-/* 아래 보조 버튼을 테두리 버튼으로(X7t '새 번호 받기' L 64 — theme.css 옛 규칙은 링크 모양) */
-.next .btn.l.boxed:not(.warn) {
-  border: 1.5px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: var(--w-heavy);
-  text-decoration: none;
-}
-
 /* 초대 코드 칸(OP11q · OF1 · F2): 테두리 안에 받는 사람 · 코드 · 기한 */
 .code-card {
   display: flex;

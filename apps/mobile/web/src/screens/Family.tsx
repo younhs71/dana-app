@@ -174,13 +174,7 @@ export function InviteAccept(props: {
         <>
           <Ask
             kicker="연결 · 코드"
-            q={
-              <>
-                6자리 코드를
-                <br />
-                넣어 주세요
-              </>
-            }
+            q={<>6자리 코드를 넣어 주세요</>}
             why="상대 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요."
           />
           <CodeInput value={code} onChange={setCode} label="초대 코드" />

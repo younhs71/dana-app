@@ -53,13 +53,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
     >
       <Ask
         kicker="새 폰으로 옮겨오기"
-        q={
-          <>
-            예전 폰의 번호나
-            <br />
-            QR을 넣어 주세요
-          </>
-        }
+        q={<>예전 폰의 번호나 QR을 넣어 주세요</>}
         why="예전 폰의 더보기 › 내 정보 › 새 폰으로 옮기기에 보여요. 24시간 동안 한 번 쓸 수 있어요."
       />
       <CodeInput value={code} onChange={setCode} label="옮기기 번호" />
@@ -98,7 +92,7 @@ export function MoveOut(props: { onBack: () => void }) {
         title="새 폰으로 옮기기"
         onBack={props.onBack}
         footer={
-          <button className="btn l boxed" data-testid="X7t-renew" disabled={busy} onClick={make}>
+          <button className="btn l" data-testid="X7t-renew" disabled={busy} onClick={make}>
             새 번호 받기
           </button>
         }
