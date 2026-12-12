@@ -1,5 +1,5 @@
 /**
- * X6 화면 꾸미기(B2 v1.0, 이 폰에만): 색 6종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 하단 탭 5칸 · 앱 잠금.
+ * X6 화면 꾸미기(B2 v1.0, 이 폰에만): 색 6종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 앱 잠금.
  * 값은 폰 저장소에 두고 앱을 열 때 <html data-*>로 바로 입힌다(가족은 각자 자기 폰에서 고른다).
  * 앱 잠금은 처음에 꺼져 있고, 설정에서 켠다(12/5 팀장).
  */
@@ -17,7 +17,6 @@ export interface Look {
   /** null이면 그 사람의 나이에 맞춘 값(person.motion: less → 차분하게) */
   motion: Motion | null
   large: boolean
-  tabs5: boolean
   lock: boolean
   /** OP9 보는 방식: 한 화면에 모두 / 한 단계씩(13세 이하·65세 이상 미리 고름) */
   view: 'all' | 'step'
@@ -44,7 +43,6 @@ export const DEFAULT_LOOK: Look = {
   night: 'off',
   motion: null,
   large: false,
-  tabs5: false,
   lock: false,
   view: 'all',
 }

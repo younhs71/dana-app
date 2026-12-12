@@ -12,7 +12,6 @@ import { Badge, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { useBack } from '../ui/back'
-import { useLook } from '../ui/look'
 import { PauseBand, PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
@@ -30,7 +29,6 @@ export function ChatList(props: {
   onSeen?: () => void
 }) {
   const app = useApp()
-  const five = useLook().tabs5
   const [edit, setEdit] = useState(false)
   // 편집 중이면 폰 뒤로 버튼은 편집부터 끝낸다(앱이 뒤로 가지 않게)
   useBack(
@@ -80,8 +78,7 @@ export function ChatList(props: {
       </button>
       {props.firstTime && (
         <Sheet title="처음 한 번 · 다나 둘러보기" onClose={() => props.onSeen?.()}>
-          {/* I-015: 아래 칸 수(4·5)에 맞춰 */}
-          <strong>다나는 아래 {five ? '다섯' : '네'} 칸에서 찾아요</strong>
+          <strong>다나는 아래 다섯 칸에서 찾아요</strong>
           <div className="tour">
             <span>
               <b>대화</b>여남이와 가족
@@ -92,14 +89,12 @@ export function ChatList(props: {
             <span>
               <b>내 약</b>약 보기·추가
             </span>
-            {five && (
-              <span>
-                <b>진료</b>진료 일정·보여 줄 한 장
-              </span>
-            )}
+            <span>
+              <b>＋기록</b>아픈 곳 바로 적기
+            </span>
             <span>
               <b>더보기</b>
-              {five ? '가족·설정' : '진료·가족·설정'}
+              진료·가족·설정
             </span>
           </div>
           <button className="btn primary" data-testid="C7a-ok" onClick={props.onSeen}>
@@ -107,67 +102,63 @@ export function ChatList(props: {
           </button>
         </Sheet>
       )}
-      {visible.map((id) => {
-        const p = app.persons.find((x) => x.id === id)
-        const row =
-          id === FAMILY ? (
-            <button className="list-row grow" onClick={props.family} disabled={edit}>
-              <span className="family-face" aria-hidden>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                  <circle cx="8" cy="8" r="3" />
-                  <circle cx="16.5" cy="9.5" r="2.5" />
-                  <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
-                </svg>
-              </span>
-              <span className="grow">
-                <strong>우리 가족</strong>
-                <small>가족 소식과 응원이 이 방에 모여요</small>
-              </span>
-              <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
-              <span className="chev" aria-hidden>
-                ›
-              </span>
-            </button>
-          ) : p ? (
-            <button
-              className="list-row grow"
-              disabled={edit}
-              onClick={() => {
-                app.setPerson(String(p.id))
-                props.open(String(p.id))
-              }}
-            >
-              <Face large />
-              <span className="grow">
-                <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
-                <small>
-                  <RoomSummary person={String(p.id)} />
-                </small>
-              </span>
-              <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
-              <span className="chev" aria-hidden>
-                ›
-              </span>
-            </button>
-          ) : null
-        if (!row) return null
-        if (!edit) return <div key={id}>{row}</div>
-        const hidden = rooms.hidden.includes(id)
-        return (
-          <div key={id} className="row" style={{ opacity: hidden ? 0.5 : 1 }}>
-            {row}
-            <button className="btn small" aria-label="위로" onClick={() => move(id, -1)}>
-              ↑
-            </button>
-            <button className="btn small" aria-label="아래로" onClick={() => move(id, 1)}>
-              ↓
-            </button>
-            <button className="btn text" onClick={() => hide(id)}>
-              {hidden ? '보이기' : '숨기기'}
-            </button>
-          </div>
-        )
-      })}
+      <div className="room-list">
+        {visible.map((id) => {
+          const p = app.persons.find((x) => x.id === id)
+          const row =
+            id === FAMILY ? (
+              <button className="list-row grow" onClick={props.family} disabled={edit}>
+                <span className="family-face" aria-hidden>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                    <circle cx="8" cy="8" r="3" />
+                    <circle cx="16.5" cy="9.5" r="2.5" />
+                    <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
+                  </svg>
+                </span>
+                <span className="grow">
+                  <strong>우리 가족</strong>
+                  <small>가족 소식과 응원이 이 방에 모여요</small>
+                </span>
+                <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
+              </button>
+            ) : p ? (
+              <button
+                className="list-row grow"
+                disabled={edit}
+                onClick={() => {
+                  app.setPerson(String(p.id))
+                  props.open(String(p.id))
+                }}
+              >
+                <Face large />
+                <span className="grow">
+                  <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
+                  <small>
+                    <RoomSummary person={String(p.id)} />
+                  </small>
+                </span>
+                <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
+              </button>
+            ) : null
+          if (!row) return null
+          if (!edit) return <div key={id}>{row}</div>
+          const hidden = rooms.hidden.includes(id)
+          return (
+            <div key={id} className="row" style={{ opacity: hidden ? 0.5 : 1 }}>
+              {row}
+              <button className="btn small" aria-label="위로" onClick={() => move(id, -1)}>
+                ↑
+              </button>
+              <button className="btn small" aria-label="아래로" onClick={() => move(id, 1)}>
+                ↓
+              </button>
+              <button className="btn text" onClick={() => hide(id)}>
+                {hidden ? '보이기' : '숨기기'}
+              </button>
+            </div>
+          )
+        })}
+      </div>
       {edit && <p className="sub">순서와 숨기기는 이 폰에만 적용돼요. 숨긴 방에도 알림은 와요</p>}
       <Tabs on="C7" go={props.tab} />
     </Screen>

@@ -6,8 +6,7 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
-import { Badge, Chips, ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
-import { PersonChips } from './PersonChips'
+import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 
@@ -38,8 +37,6 @@ function useVisits() {
 /** X2 진료 */
 export function VisitHome(props: {
   onBack: () => void
-  /** D-055: 5칸의 진료 탭으로 열면 아래 탭과 사람 고르기(대화·홈과 같은 칩) */
-  tab?: (t: Tab) => void
   edit: (visitId: string | null, memo?: boolean) => void
   sheet: (visitId: string | null) => void
 }) {
@@ -55,9 +52,8 @@ export function VisitHome(props: {
             ? '진료 · 나'
             : '진료'
       }
-      onBack={props.tab ? undefined : props.onBack}
+      onBack={props.onBack}
     >
-      {props.tab && <PersonChips />}
       {next ? (
         <div className="card">
           <p className="sub">다음 진료</p>
@@ -119,7 +115,6 @@ export function VisitHome(props: {
       <button className="choice" onClick={() => props.edit(null)}>
         + 진료 일정 더하기
       </button>
-      {props.tab && <Tabs on="X2" go={props.tab} />}
     </Screen>
   )
 }
