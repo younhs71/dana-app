@@ -132,6 +132,7 @@ def resolve(tid: str, actor: Actor = Depends(current_actor), db: Session = Depen
     pid = support.require_owner(actor)
     t = support.get_own(db, pid, tid)
     t.status = "resolved"
+    t.resolved_by = "user"
     t.updated_at = support.rows.now()
     t.user_read_at = t.updated_at
     out = support.summary(db, t)

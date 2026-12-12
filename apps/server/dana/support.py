@@ -242,6 +242,7 @@ def summary(db: Session, t: SupportTicket) -> dict:
         "category": t.category,
         "title": _dec(db, str(t.person_id), "support_ticket", "title", str(t.id), t.title),
         "status": t.status,
+        "resolved_by": t.resolved_by,
         "target_device": t.target_device,
         "ref_no": t.ref_no,
         "created_at": rows.to_json("timestamptz", t.created_at),
@@ -429,4 +430,6 @@ def set_status(db: Session, tid: str, status: str) -> SupportTicket:
     t.updated_at = rows.now()
     if status in ("answered", "fixed"):
         t.answered_at = t.updated_at
+    if status == "resolved":
+        t.resolved_by = "operator"  # F-04: 운영자가 해결로 바꿈(사용자가 닫으면 'user')
     return t
