@@ -73,6 +73,29 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
     mo.observe(main, { childList: true, subtree: true })
     return () => mo.disconnect()
   }, [hasFoot])
+  const progressBar = props.progress && (
+    <div
+      className="progress"
+      role="progressbar"
+      aria-label={`${props.progress[1]}단계 중 ${props.progress[0]}단계${props.progress[2] ? `의 ${props.progress[2]}` : ''}`}
+      aria-valuemin={1}
+      aria-valuemax={props.progress[1]}
+      aria-valuenow={props.progress[0]}
+    >
+      {/* 칸마다 .seg(6px 막대 + 아래 단계 이름). 인트로 4칸만 이름이 있다(G-C1 되돌림) */}
+      {Array.from({ length: props.progress[1] }, (_, i) => (
+        <div key={i} className={i + 1 === props.progress![0] ? 'seg now' : 'seg'}>
+          <i>{i < props.progress![0] && <b />}</i>
+          {props.progress![1] === STEP_NAMES.length && <span>{STEP_NAMES[i]}</span>}
+        </div>
+      ))}
+      {props.progress[1] === STEP_NAMES.length && (
+        <span className="progress-count">
+          {props.progress[0]}/{props.progress[1]}
+        </span>
+      )}
+    </div>
+  )
   return (
     <div
       className={(props.tabs ? 'screen' : 'screen no-tabs') + (props.progress ? ' stepped' : '')}
@@ -89,31 +112,9 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
             {props.lead}
             {props.title}
           </h1>
+          {props.progress && progressBar}
           {props.right}
         </header>
-      )}
-      {props.progress && (
-        <div
-          className="progress"
-          role="progressbar"
-          aria-label={`${props.progress[1]}단계 중 ${props.progress[0]}단계${props.progress[2] ? `의 ${props.progress[2]}` : ''}`}
-          aria-valuemin={1}
-          aria-valuemax={props.progress[1]}
-          aria-valuenow={props.progress[0]}
-        >
-          {/* 칸마다 .seg(6px 막대 + 아래 단계 이름). 인트로 4칸만 이름이 있다(G-C1 되돌림) */}
-          {Array.from({ length: props.progress[1] }, (_, i) => (
-            <div key={i} className={i + 1 === props.progress![0] ? 'seg now' : 'seg'}>
-              <i>{i < props.progress![0] && <b />}</i>
-              {props.progress![1] === STEP_NAMES.length && <span>{STEP_NAMES[i]}</span>}
-            </div>
-          ))}
-          {props.progress[1] === STEP_NAMES.length && (
-            <span className="progress-count">
-              {props.progress[0]}/{props.progress[1]}
-            </span>
-          )}
-        </div>
       )}
       <main className="body" ref={body}>
         {props.progress && props.title && (
