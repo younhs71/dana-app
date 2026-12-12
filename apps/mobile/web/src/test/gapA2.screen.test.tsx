@@ -102,6 +102,8 @@ describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
       fireEvent.click(screen.getByTestId('M8-take'))
     })
     expect(screen.getByTestId('M8c-why').textContent).toContain('1시간 0분 전')
+    // A-1 재결정(12/13): 와이어프레임 원본대로 빨강 경고 칸
+    expect(screen.getByTestId('M8c-why').className).toContain('danger-box')
     await act(async () => {
       fireEvent.click(screen.getByTestId('M8c-yes'))
     })

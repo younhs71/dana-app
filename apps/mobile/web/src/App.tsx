@@ -22,6 +22,7 @@ import { PeopleList } from './screens/People'
 import { usePersonLook } from './data/personLook'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
+import { MyFace } from './screens/MyFace'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
 import { ConsentFlow, NewsRoom, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
 import { setNoticesApi, type NoticeItem } from './data/notices'
@@ -73,6 +74,7 @@ type Route =
         | 'appInfo'
         | 'recommend'
         | 'move'
+        | 'myFace'
         | 'chatKeep'
     }
   | { name: 'legal'; kind: DocKind | 'licenses' }
@@ -322,7 +324,16 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'ring':
           return <RingSettings onBack={back} />
         case 'info':
-          return <MyInfo onBack={back} phones={() => open({ name: 'phones' })} move={() => open({ name: 'move' })} />
+          return (
+            <MyInfo
+              onBack={back}
+              phones={() => open({ name: 'phones' })}
+              move={() => open({ name: 'move' })}
+              face={() => open({ name: 'myFace' })}
+            />
+          )
+        case 'myFace':
+          return <MyFace onBack={back} />
         case 'move':
           return <MoveOut onBack={back} />
         case 'phones':

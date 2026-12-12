@@ -86,7 +86,10 @@ def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) ->
             "person_id": pid,
             "guardian_id": guardian_id,
             "permission": "manage",
-            "guardian_name": data["display_name"] if guardian_id == pid else _name(db, guardian_id),
+            # B-5: 부르는 말은 필수 — 본인은 자기 이름, 보호자는 적어 준 말(옛 폰이 안 보내면 보호자 이름)
+            "guardian_name": data["display_name"]
+            if guardian_id == pid
+            else (str(data.get("guardian_name") or "").strip() or _name(db, guardian_id)),
         },
     )
     for slot, at in LIFE_TIME_DEFAULTS.items():

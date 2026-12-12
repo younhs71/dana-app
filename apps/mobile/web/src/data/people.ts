@@ -12,6 +12,8 @@ export interface PersonInput {
   birth_year: number | null
   relation: 'self' | 'child' | 'parent' | 'spouse' | 'other'
   phone_kind: 'own' | 'child' | 'none'
+  /** 이 사람이 나(보호자)를 부르는 말(챙길 사람을 더할 때 필수 · B-5 희성님 12/13 재결정) */
+  guardian_name?: string
 }
 
 export interface People {
@@ -245,8 +247,15 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
   async function make(p: PersonInput, guardian: string | null): Promise<string> {
     const id = newId()
     const g = guardian ?? id
-    await store.write('person', { id, ...p, severity_scale: scale(p.birth_year), created_by: g } as Partial<Row>)
-    await store.write('care_link', { id: newId(), person_id: id, guardian_id: g, permission: 'manage' })
+    const { guardian_name, ...person } = p
+    await store.write('person', { id, ...person, severity_scale: scale(p.birth_year), created_by: g } as Partial<Row>)
+    await store.write('care_link', {
+      id: newId(),
+      person_id: id,
+      guardian_id: g,
+      permission: 'manage',
+      ...(guardian_name ? { guardian_name } : {}),
+    })
     const life: [string, string][] = [
       ['before_breakfast', '07:30'],
       ['morning', '08:00'],

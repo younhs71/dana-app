@@ -33,6 +33,7 @@
  "care_link": {
   "created_at": "timestamptz",
   "deleted_at": "timestamptz",
+  "face": "text",
   "guardian_id": "uuid",
   "guardian_name": "bytea",
   "id": "uuid",
@@ -347,6 +348,7 @@
   "created_at": "timestamptz",
   "deleted_at": "timestamptz",
   "grp": "text",
+  "guardian_id": "uuid",
   "id": "uuid",
   "kind": "text",
   "person_id": "uuid",
