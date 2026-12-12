@@ -1,0 +1,211 @@
+// CI-02 기준 그림 체계 · CI-01 ④ 화면 캡처 비교 (개발계획서 v4.0 B0, 개발지시문 v4.0 D-5 ④ · D-6)
+//
+// 빌드한 화면(메모리 저장소)을 390×844로 열어 화면 ID마다 캡처한다.
+// 시험 데이터 고정: 시각 2026-12-07(월) 09:30 서울, 이름 '하늘이', 약 A약~F약, 글꼴 다 읽은 뒤, 찍을 때 움직임 멈춤.
+//
+// 쓰는 법: npx vite build && (npx vite preview --port 4173 &) && node tests/visual/capture.mjs
+//   VISUAL_OUT   캡처를 둘 곳(기본 tests/visual/out — 커밋하지 않음)
+//   VISUAL_URL   화면 주소(기본 http://localhost:4173/)
+// 비교는 compare.mjs가 한다(기준 그림 tests/visual/baseline/{화면ID}.png).
+// 화면 길은 묶음마다 B4 v4.2 화면 ID로 더한다. 옛 길(OP9·OM·O08·O09)은 B2·B3에서 새 길로 바뀐다.
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+
+const URL = process.env.VISUAL_URL ?? 'http://localhost:4173/'
+const OUT = process.env.VISUAL_OUT ?? 'tests/visual/out'
+const FIXED_NOW = '2026-12-07T09:30:00+09:00'
+const MEDS = ['A약', 'B약', 'C약', 'D약', 'E약', 'F약']
+mkdirSync(OUT, { recursive: true })
+
+const browser = await chromium.launch()
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  locale: 'ko-KR',
+  timezoneId: 'Asia/Seoul',
+})
+const page = await context.newPage()
+await page.clock.setFixedTime(new Date(FIXED_NOW))
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+await page.goto(URL)
+
+const shots = []
+const missed = []
+const click = async (name, exact = false) => {
+  await page.getByRole('button', { name, exact }).first().click({ timeout: 5000 })
+  await page.waitForTimeout(200)
+}
+/** 화면 하나 캡처: 글꼴을 다 읽고, 깜빡이는 글자 커서를 숨기고 찍는다 */
+const shot = async (id) => {
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(150)
+  await page.screenshot({ path: join(OUT, `${id}.png`), caret: 'hide', animations: 'disabled' })
+  shots.push(id)
+}
+/** 한 갈래가 실패해도 다음 갈래는 찍는다(실패한 화면 ID는 끝에 알림) */
+const branch = async (ids, fn) => {
+  try {
+    await fn()
+  } catch (e) {
+    missed.push(`${ids} — ${String(e.message ?? e).split('\n')[0]}`)
+  }
+}
+
+// ── 인트로(보호자가 아이 하늘이를 등록하는 길) ─────────────────────
+await shot('O00')
+await click('시작하기')
+await shot('O01')
+await click('다음')
+await click('머리가 아파요')
+await click('3', true)
+await click('저장하기')
+await shot('O02')
+await click('다음')
+await shot('O03')
+await click('보호자예요')
+await click('다음')
+await shot('OG1')
+await click('다음')
+await shot('OGN')
+await click('아이')
+await click('다음')
+await page.getByLabel('부르는 이름').fill('하늘이')
+await shot('OP1')
+await click('다음')
+for (let i = 0; i < 5; i++) await click('+10', true)
+for (let i = 0; i < 7; i++) await click('−1', true)
+await shot('OP2')
+await click('다음')
+await click('법정대리인')
+await click('엄마', true)
+await shot('OP4')
+await click('확인했어요')
+await shot('OP5')
+await click('다음')
+await page.getByLabel('병 이름').fill('[병 이름 1]')
+await click('더하기', true)
+await shot('OP7')
+await click('1개 골랐어요 · 다음')
+await shot('OP8')
+await click('다음')
+await shot('OP9')
+await click('약 등록하러 가기')
+await shot('OM1')
+await click('직접 적기')
+for (const m of MEDS) {
+  await page.getByLabel('약 더 넣기').fill(m)
+  await click('약 더 넣기', true)
+}
+await shot('OM3')
+await click(`약 ${MEDS.length}개 · 다음`)
+await shot('OM4')
+await click('좋아요 · 다음')
+await shot('O08')
+await click('알림 켜러 가기')
+await shot('O09')
+await click('나중에 할게요')
+await click('모두 동의해요')
+await shot('OP5a')
+await click('동의하고 다음')
+await page.getByLabel('부르는 말').fill('엄마')
+await click('다음')
+await page.waitForTimeout(400)
+await shot('OP11')
+await click('나중에 할게요')
+await shot('OF1')
+await click('폰이 없어요')
+await shot('O10')
+await click('시작하기')
+await page.waitForTimeout(400)
+await shot('C7a')
+await click('알았어요')
+await shot('C7')
+
+// ── 가족 · 아이 폰 설정 ─────────────────────────────────────
+await branch('C8·F5·F6', async () => {
+  await click('우리 가족')
+  await shot('C8')
+  await click('폰 설정')
+  await shot('F5')
+  await click('응원 문구')
+  await shot('F6')
+  await click('다 됐어요')
+  await click('뒤로')
+  await click('뒤로')
+})
+
+// ── 탭 ─────────────────────────────────────────────────────
+for (const [tab, id] of [
+  ['홈', 'H1'],
+  ['내 약', 'M6'],
+  ['더보기', 'X1'],
+]) {
+  await branch(id, async () => {
+    await click(tab, true)
+    await shot(id)
+  })
+}
+
+// ── 더보기 아래 ─────────────────────────────────────────────
+await branch('X10·X11·X11a·X12a·X13', async () => {
+  await click('도움·문의')
+  await shot('X10')
+  await click('자주 묻는 질문')
+  await shot('X11')
+  await click('약 알림이 안 울려요')
+  await shot('X11a')
+  await click('그래도 모르겠어요')
+  await shot('X12a')
+  await click('뒤로')
+  await click('설정해도 안 울려요')
+  await shot('X13')
+  for (let i = 0; i < 4; i++) await click('뒤로')
+})
+await branch('X5·X5a', async () => {
+  await click('알림')
+  await shot('X5')
+  await click('울리는 방식')
+  await shot('X5a')
+  await click('뒤로')
+  await click('뒤로')
+})
+await branch('X6', async () => {
+  await click('화면')
+  await shot('X6')
+  await click('뒤로')
+})
+await branch('X7·X7a', async () => {
+  await click('내 정보')
+  await shot('X7')
+  await click('급할 때 걸 번호')
+  await shot('X7a')
+  await click('뒤로')
+  await click('뒤로')
+})
+await branch('X14·X14b', async () => {
+  await click('앱 정보')
+  await shot('X14')
+  await click('개인정보 처리방침')
+  await shot('X14b')
+  await click('뒤로')
+  await click('뒤로')
+})
+await branch('X15', async () => {
+  await click('앱 추천하기')
+  await shot('X15')
+  await click('뒤로')
+})
+await branch('X2·X8', async () => {
+  await click('진료')
+  await shot('X2')
+  await click('+ 진료 일정 더하기')
+  await shot('X8')
+})
+
+await browser.close()
+console.log(`캡처 ${shots.length}장 → ${OUT}`)
+if (missed.length) console.error('찍지 못한 화면:\n' + missed.join('\n'))
+if (errors.length) console.error('화면 오류:', errors)
+process.exit(missed.length || errors.length ? 1 : 0)

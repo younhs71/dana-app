@@ -1,3 +1,7 @@
 node_modules/
 dist/
 *.tsbuildinfo
+tests/visual/out/
+# 캡처 하네스는 커밋하지 않는다(프로젝트 규칙)
+_capture.html
+src/_capture.tsx

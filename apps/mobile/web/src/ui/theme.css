@@ -1,13 +1,28 @@
 /*
- * 다나 화면 기본 — B2 디자인시스템 v1.0(살구 테마) 토큰을 그대로 쓴다.
- * 원칙(B2·B3): 꽉 찬 색은 한 화면에 하나(주 버튼 = 짙은 먹색, 대화방에서는 '아픈 곳 기록하기'),
- * 고른 칸 = 연살구 바탕 + 주황 테두리 2px, 강조 글자 = 짙은 주황(seal), 주황(fox)은 테두리에만.
- * 글자: 본문 15 · 보조 13 · 제목 20 · 질문 24, 누르는 곳 48 이상 · 주 버튼 60 · 답 버튼 52.
+ * 다나 앱 화면 CSS — dana-b4.css(디자인 시스템 v1.2, 값의 기준) 바로 앞에 불러온다(main.tsx).
+ * 개발계획서 v4.0 B0 · APP-CMN-01, 디자인퍼블리싱가이드 v1.3 5장 정리 14건(12/12).
+ *  - 토큰(색·글자·모서리·높이·움직임)과 부품 클래스(.btn · .chip · .top · .sheet · .tabs …)는 dana-b4.css에만 둔다.
+ *  - 같은 선택자를 이 파일과 dana-b4.css 두 곳에 두지 않는다(CI 디자인 검사 ③).
+ *  - dana-b4.css에 없는 앱 구조 속성(탭 자리 · 고정 아래칸 · 버튼 초기화)은 :where(선택자)로 둔다 — 특이도 0이라 dana-b4.css 값을 덮지 않는다.
+ *  - 아직 화면 묶음(B1~B6)에서 dana-b4.css 부품으로 옮기지 않은 앱 전용 클래스가 남아 있다.
  */
 @font-face {
   font-family: 'Nanum Square Round';
   src: url('../assets/fonts/NanumSquareRound-Regular-sub.woff2') format('woff2');
-  font-weight: 400; /* 굵은 판이 없어 굵게는 브라우저가 그린다 */
+  font-weight: 400;
+  font-display: swap;
+}
+/* D-3: 굵은 판(B4와 같은 글자 모양). 700 = --w-bold, 800 = --w-heavy */
+@font-face {
+  font-family: 'Nanum Square Round';
+  src: url('../assets/fonts/NanumSquareRound-Bold-sub.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nanum Square Round';
+  src: url('../assets/fonts/NanumSquareRound-ExtraBold-sub.woff2') format('woff2');
+  font-weight: 800;
   font-display: swap;
 }
 /* F5: 주아 줄인 판에 없는 글자(사용자가 더한 아픈 곳 이름 등)는 같은 'Jua' 이름의 폰 굵은 글꼴로.
@@ -26,78 +41,11 @@
   font-weight: 400;
   font-display: swap;
 }
-:root[data-size='small'] {
-  --fs: 0.9;
-}
-:root[data-size='large'] {
-  --fs: 1.15;
-}
-:root {
-  /* 층 1 · 살구 원시 값 */
-  --paper: #fff7ee;
-  --paper-2: #fcebd9;
-  --surface-raw: #ffffff;
-  --ink: #2b241f;
-  --ink-2: #5b4e44;
-  --ink-3: #74665b;
-  --rule: #ecdccb;
-  --rule-soft: #f4e9de;
-  --seal: #a8420c;
-  --seal-2: #963a0b;
-  --fox: #cf6414;
-  --fox-fill: #f5a05a;
-  --fox-soft: #ffe3cc;
-
-  /* 층 2 · 의미 토큰(화면은 이것만) */
-  --bg: var(--paper);
-  --bg-sunken: var(--paper-2);
-  --surface: var(--surface-raw);
-  --text: var(--ink);
-  --text-sub: var(--ink-2);
-  --text-faint: var(--ink-3);
-  --line: var(--rule);
-  --line-soft: var(--rule-soft);
-  --accent: var(--seal);
-  --accent-strong: var(--seal-2);
-  --accent-line: var(--fox);
-  --accent-fill: var(--fox-fill);
-  --accent-soft: var(--fox-soft);
-  --primary: var(--ink);
-  --on-primary: var(--paper);
-  --danger: #9a2f24;
-  --danger-soft: rgb(154 47 36 / 7%);
-  --on-danger: #fff;
-  --ok: #2f6b4f;
-
-  /* 글자 크기: 더보기 › 글자 크기(이 폰) — 작게 0.9 · 보통 1 · 크게 1.15. 폰 설정의 글꼴 크기는 따르지 않는다 */
-  --fs: 1;
-  --t-cap: calc(13px * var(--fs));
-  --t-body: calc(15px * var(--fs));
-  --t-body-lg: calc(16px * var(--fs));
-  --t-title: calc(19px * var(--fs));
-  --t-h1: calc(22px * var(--fs));
-  --r-sm: 12px;
-  --radius: 16px;
-  --r-lg: 20px;
+html {
+  /* dana-b4.css에 없는 앱 값(말풍선 모서리)과 누름 강조 끔. D-023 스크롤 막대 숨김 */
   --r-bubble: 18px;
-  --r-tail: 6px;
-  --sh-1: 0 1px 2px rgb(60 40 20 / 5%);
-  --sh-2: 0 1px 2px rgb(60 40 20 / 5%), 0 6px 16px rgb(60 40 20 / 6%);
-  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-  font-family: 'Nanum Square Round', 'NanumSquareRound', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
-  color: var(--text);
-  background: var(--bg);
   -webkit-tap-highlight-color: transparent;
-  word-break: keep-all;
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  font-size: var(--t-body);
-  line-height: 1.5;
+  scrollbar-width: none;
 }
 button {
   font: inherit;
@@ -123,31 +71,13 @@ p {
 html.typing .body {
   padding-bottom: 40vh;
 }
-.screen {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
+:where(.screen) {
   padding-bottom: 76px;
 }
 .screen.no-tabs {
   padding-bottom: 0;
 }
-.top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 56px;
-  padding: 4px 16px;
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  z-index: 2;
-}
-.top h1 {
-  font-size: var(--t-title);
-  font-weight: 800;
-  margin: 0;
-  flex: 1;
+:where(.top h1) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -163,56 +93,21 @@ html.typing .body {
   margin-left: -14px;
   color: var(--text);
 }
-.body {
-  flex: 1;
-  padding: 8px 16px 24px;
+:where(.body) {
   transition: padding-bottom 0.2s;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.q {
-  font-size: var(--t-h1);
-  font-weight: 800;
-  line-height: 1.3;
-  margin: 8px 0 0;
-}
-.why {
-  font-size: var(--t-body);
-  color: var(--text-sub);
-  margin: -4px 0 4px;
-}
-.progress {
-  display: flex;
-  gap: 4px;
-  padding: 0 16px 4px;
 }
 .progress i {
+  /* 정리 5: 6px · --accent(dana-b4.css). 칸 아래 단계 이름(.seg 구조)은 B1 */
   flex: 1;
-  height: 4px;
-  border-radius: 2px;
+  height: 6px;
+  border-radius: var(--r-bar);
   background: var(--line);
 }
 .progress i.on {
-  background: var(--accent-line);
+  background: var(--accent);
 }
 
 /* ── 카드·글 ── */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px;
-  box-shadow: var(--sh-1);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.card.soft {
-  background: var(--accent-soft);
-  border-color: transparent;
-  box-shadow: none;
-}
 .row {
   display: flex;
   align-items: center;
@@ -243,29 +138,6 @@ html.typing .body {
 }
 
 /* ── 버튼 ── */
-.btn {
-  min-height: 52px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  padding: 0 18px;
-  font-size: var(--t-body-lg);
-  font-weight: 700;
-  transition: transform 120ms var(--m-ease);
-}
-.btn:active {
-  transform: scale(0.98);
-}
-.btn.primary {
-  min-height: 60px;
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-.btn.answer {
-  border: 2px solid var(--accent-line);
-  color: var(--text);
-}
 .btn.small {
   min-height: 48px;
   font-size: var(--t-body);
@@ -279,119 +151,19 @@ html.typing .body {
   padding: 0 4px;
   font-size: var(--t-body);
 }
-.btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.next {
-  position: sticky;
-  bottom: 0;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--bg) 30%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.next .btn {
-  width: 100%;
-}
 
 /* 고르는 카드: 고르면 연살구 + 주황 테두리 */
-.choice {
-  text-align: left;
-  display: block;
+:where(.field) {
   width: 100%;
-  padding: 16px;
-  min-height: 72px;
-  border-radius: var(--radius);
-  border: 2px solid var(--line);
-  background: var(--surface);
-  font-size: var(--t-body-lg);
-  font-weight: 700;
-  box-shadow: var(--sh-1);
-}
-.choice small {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--t-cap);
-  color: var(--text-sub);
-  font-weight: 400;
-}
-.choice.on {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  box-shadow: none;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chip {
-  min-height: 48px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: var(--t-body);
-}
-.chip.on {
-  background: var(--accent-soft);
-  border: 2px solid var(--accent-line);
-  color: var(--text);
-  font-weight: 700;
-  padding: 0 15px;
-}
-.field {
-  width: 100%;
-  min-height: 52px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  padding: 0 16px;
-  font-size: var(--t-body-lg);
-  background: var(--surface);
 }
 textarea.field {
   padding: 12px 16px;
 }
-.field:focus {
-  border: 2px solid var(--accent-line);
-  outline: none;
-  padding: 0 15px;
-}
 
 /* ── 아래 탭(아이콘 + 글자, 지금 탭은 강조 글자색) ── */
-.tabs {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
-  z-index: 3;
-}
-.tabs button {
-  flex: 1;
-  min-height: 64px;
-  border: 0;
-  background: none;
-  font-size: 12px;
-  color: var(--text-faint);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
 .tabs button svg {
   width: 24px;
   height: 24px;
-}
-.tabs button.on {
-  color: var(--accent);
-  font-weight: 800;
 }
 
 /* ── 대화 ── */
@@ -424,13 +196,7 @@ textarea.field {
   max-width: 92%;
   animation: rise 220ms var(--m-ease);
 }
-.bubble {
-  max-width: 85%;
-  padding: 12px 14px;
-  overflow-wrap: anywhere; /* I-017 긴 말이 화면 끝까지 밀지 않게 */
-  border-radius: var(--r-bubble);
-  background: var(--surface);
-  border: 1px solid var(--line);
+:where(.bubble) {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -440,12 +206,8 @@ textarea.field {
   flex: 1;
   border-top-left-radius: var(--r-tail);
 }
-.bubble.me {
-  align-self: flex-end;
-  margin-right: 4px; /* I-017 본문 여백 16 + 4: 오른쪽 끝에 붙어 보이지 않게 */
-  background: var(--accent-soft);
-  border-color: transparent;
-  border-top-right-radius: var(--r-tail);
+:where(.bubble.me) {
+  margin-right: 4px;
   animation: rise 220ms var(--m-ease);
 }
 .bubble .when {
@@ -467,26 +229,15 @@ textarea.field {
   align-self: center;
   border-radius: 50%;
 }
-.room-foot {
+:where(.room-foot) {
   position: sticky;
   bottom: 0;
   margin: auto -16px -24px;
-  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--bg) 24%);
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 8px;
 }
-.list-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+:where(.list-row) {
   width: 100%;
   text-align: left;
-  padding: 12px 4px;
-  min-height: 72px;
   border: 0;
-  border-bottom: 1px solid var(--line-soft);
   background: none;
 }
 .list-row strong {
@@ -497,10 +248,6 @@ textarea.field {
   display: block;
   color: var(--text-sub);
   font-size: var(--t-cap);
-}
-.list-row .chev {
-  color: var(--text-faint);
-  font-size: 22px;
 }
 .family-face {
   width: 52px;
@@ -518,37 +265,6 @@ textarea.field {
 }
 
 /* ── 바텀 시트 ── */
-.sheet-bg {
-  position: fixed;
-  inset: 0;
-  background: rgba(43, 36, 31, 0.35);
-  z-index: 10;
-  display: flex;
-  align-items: flex-end;
-}
-.sheet {
-  background: var(--bg);
-  width: 100%;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  animation: up 300ms var(--m-ease);
-}
-.sheet::before {
-  content: '';
-  align-self: center;
-  width: 40px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
-  margin-bottom: 6px;
-}
-.sheet h2 {
-  margin: 0 0 4px;
-  font-size: var(--t-title);
-}
 @keyframes rise {
   from {
     opacity: 0;
@@ -560,13 +276,6 @@ textarea.field {
     transform: translateY(40%);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
 .tour {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -635,28 +344,11 @@ textarea.field {
   font-weight: 700;
 }
 /* 아픈 곳: 칸으로 고르기(B3 ⑥ 8칸) */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.tile {
-  min-height: 64px;
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: var(--t-body-lg);
-  font-weight: 700;
-}
 .tile small {
   display: block;
   font-size: 11px;
   color: var(--danger);
   font-weight: 700;
-}
-.tile.on {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
 }
 /* 세기: 1~5 한 줄(어른), 점 단계(아이·어르신) */
 .scale {
@@ -693,13 +385,6 @@ textarea.field {
 }
 
 /* 더보기: 묶음 카드 안의 줄 */
-.group {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--sh-1);
-  padding: 0 12px;
-}
 .group .list-row:last-child {
   border-bottom: 0;
 }
@@ -721,11 +406,6 @@ textarea.field {
   --t-title: 24px;
   --t-h1: 30px;
   font-size: var(--t-body);
-}
-.kid .btn {
-  min-height: 72px;
-  font-size: 22px;
-  border-radius: var(--r-lg);
 }
 .kid .center {
   text-align: center;
@@ -750,9 +430,6 @@ textarea.field {
 }
 
 /* 디자인 4차: 내 약 · 약 추가 */
-.card.row {
-  flex-direction: row;
-}
 .choice.with-icon {
   display: flex;
   align-items: center;
@@ -815,20 +492,17 @@ textarea.field {
 .add-med {
   width: 100%;
 }
-.empty {
+:where(.empty) {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 32px 0 16px;
-  text-align: center;
 }
 
 /* 주아는 한 굵기라 굵게 그리지 않는다 */
 .kid strong,
 .kid b,
-.kid h1,
-.kid .btn {
+.kid h1 {
   font-weight: 400;
 }
 /* 지난 기록: 한 주 날짜 줄 */
@@ -854,10 +528,6 @@ textarea.field {
   font-size: var(--t-cap);
   color: var(--text-sub);
   font-weight: 400;
-}
-.day.on {
-  background: var(--accent-soft);
-  border: 2px solid var(--accent-line);
 }
 .place-row {
   min-height: 64px;
@@ -915,11 +585,6 @@ textarea.field {
   font-size: var(--t-body-lg);
   box-shadow: var(--sh-1);
 }
-.agree.all.on {
-  background: var(--accent-soft);
-  border: 2px solid var(--accent-line);
-  padding: 11px 15px;
-}
 .check {
   flex: none;
   width: 28px;
@@ -930,11 +595,6 @@ textarea.field {
   display: grid;
   place-items: center;
   background: var(--surface);
-}
-.check.on {
-  background: var(--accent-line);
-  border-color: var(--accent-line);
-  color: #fff;
 }
 .agree-item {
   border-bottom: 1px solid var(--line-soft);
@@ -964,33 +624,6 @@ textarea.field {
   margin: 0;
 }
 /* 켜고 끄기 스위치 */
-.switch {
-  flex: none;
-  width: 52px;
-  height: 30px;
-  border-radius: 999px;
-  background: var(--line);
-  position: relative;
-  transition: background 150ms var(--m-ease);
-}
-.switch::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--sh-1);
-  transition: transform 150ms var(--m-ease);
-}
-.switch.on {
-  background: var(--accent-line);
-}
-.switch.on::after {
-  transform: translateX(22px);
-}
 /* 먹은 시각 고르기: 2×2 */
 .time-grid {
   display: grid;
@@ -1048,9 +681,6 @@ textarea.field {
   align-items: center;
   justify-content: center;
   gap: 2px;
-}
-.cal-day.today {
-  border: 2px solid var(--accent-line);
 }
 .cal-day:disabled {
   opacity: 0.35;
@@ -1332,22 +962,6 @@ textarea.field {
 }
 
 /* 인트로 공통 머리(B4): 엠블럼 · 단계 이름 · 큰 질문 27 */
-.step-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-sub);
-  font-size: var(--t-cap);
-  font-weight: 700;
-}
-.step-head .face {
-  width: 32px;
-  height: 32px;
-}
-.stepped .q {
-  font-size: calc(27px * var(--fs));
-  line-height: 1.25;
-}
 
 /* G4 오늘 상태 한 줄 */
 .today-line {
@@ -1362,11 +976,6 @@ textarea.field {
 }
 
 /* D18 경고색: 아이 폰 '아파요' · '아주 많이' */
-.btn.warn {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--on-danger);
-}
 /* D-039 S3 '끝났어요' 같은 큰 면 */
 .btn.big {
   min-height: 72px;
@@ -1425,12 +1034,6 @@ textarea.field {
 }
 
 /* C7 당겨서 새로 받기(F6) */
-.pull {
-  text-align: center;
-  font-size: var(--t-cap);
-  color: var(--text-sub);
-  padding: 4px 0 8px;
-}
 
 /* R2 달력: 아픈 곳 기록 수에 따라 진하기(판단 색 아님) */
 .dot.pain.n1 {
@@ -1445,9 +1048,6 @@ textarea.field {
 }
 
 /* F23 폰 화면은 손가락으로 넘기므로 스크롤 막대를 그리지 않는다(웹뷰가 늘 짙은 막대를 그림) */
-html {
-  scrollbar-width: none;
-}
 ::-webkit-scrollbar {
   width: 0;
   height: 0;
@@ -1488,27 +1088,9 @@ html {
    G1 고른 것: 칩·타일은 진한 면, 고르기 카드는 진한 테두리(0.81 O03·OP1·OP7·S1). 세기 칸은 그대로(0.81도 살구)
    G2 답 버튼: 첫 답만 진한 면, 나머지는 옅은 테두리(주황 2px 테두리 줄임). 아이 폰은 그대로
    G3 보기 바꾸기: 한 줄 탭(0.81 R1 하루·추이, M6 먹는 중·끝난 약) */
-.chip.on {
-  background: var(--primary);
-  border: 1px solid var(--primary);
-  color: var(--on-primary);
-  padding: 0 16px;
-}
-.tile.on {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-}
 .tile.on small {
   color: inherit;
   opacity: 0.8;
-}
-.choice.on {
-  border-color: var(--primary);
-  background: var(--surface);
-}
-.btn.answer {
-  border: 1px solid var(--line);
 }
 .kid .btn.answer {
   border: 2px solid var(--accent-line);
@@ -1531,6 +1113,9 @@ html {
   color: var(--on-primary);
 }
 .pull {
+  text-align: center;
+  font-size: var(--t-cap);
+  padding: 4px 0 8px;
   display: block;
   width: 100%;
   min-height: 24px;
@@ -1552,18 +1137,19 @@ html {
    G11 안내는 한 모양(살구 면 · 테두리 없음 · 모서리 14 · 12×14)
    G12 카드 · 목록: 흰 면 + 1px 베이지 · 모서리 14~16 · 그림자 없음
    G13 주 버튼 하나, 두 번째 길은 밑줄 글자 링크 */
-.btn {
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius);
-  font-size: var(--t-body);
-}
 .btn.answer {
+  color: var(--text);
   border: 1.5px solid var(--line);
 }
 .kid .btn {
+  min-height: 72px;
+  border-radius: var(--r-lg);
+  font-weight: 400;
   font-size: var(--t-body-lg);
 }
 .field:focus {
+  outline: none;
+  padding: 0 15px;
   border: 2px solid var(--primary);
 }
 .day.on {
@@ -1577,22 +1163,25 @@ html {
 .cal-day.today {
   border: 2px solid var(--primary);
 }
-.check.on,
-.switch.on {
+.check.on {
+  color: #fff;
   background: var(--primary);
   border-color: var(--primary);
 }
 .agree.all.on {
+  padding: 11px 15px;
   background: var(--surface);
   border: 2px solid var(--primary);
 }
-.card,
-.group {
-  box-shadow: none;
-  border: 1px solid var(--line);
-}
-.card.soft,
 .notice-band {
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.card.soft {
+  border-color: transparent;
+  box-shadow: none;
   background: var(--accent-soft);
   border: 0;
   border-radius: 14px;
@@ -1609,6 +1198,8 @@ html {
 }
 /* G5 인트로 머리: 여남이 원형 48 + 주황 꼬리표 12 굵게 + 질문 26~27. 위 제목 줄 글자는 숨김(읽기 도구에는 남김) */
 .step-head {
+  display: flex;
+  align-items: center;
   color: var(--accent);
   font-size: 12px;
   font-weight: 800;
@@ -2106,11 +1697,6 @@ ol.steps {
   list-style: none;
   padding: 0;
 }
-ol.steps li {
-  padding: 12px 14px;
-  color: var(--text-sub);
-  border-bottom: 1px solid var(--line);
-}
 ol.steps li:last-child {
   border-bottom: 0;
 }
@@ -2139,11 +1725,11 @@ ol.steps li.on {
   height: 48px;
   flex: none;
 }
-.photo-pick strong,
-.photo-pick small {
+.photo-pick strong {
   display: block;
 }
 .photo-pick small {
+  display: block;
   color: var(--text-sub);
 }
 /* G-4: 접수 번호 진한 카드 */
@@ -2165,6 +1751,9 @@ ol.steps li.on {
 }
 /* G-4: 단계 앞 9×9 점 — 받음 채움 · 지금 진한 링 · 남은 단계 옅은 링 */
 ol.steps li {
+  padding: 12px 14px;
+  color: var(--text-sub);
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   gap: 10px;

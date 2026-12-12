@@ -67,6 +67,7 @@ PR(코드 변경) — 모두 만족해야 병합한다. 병합은 팀장, CI가 
 - 시험 전부 통과: pytest(SQLite·PostgreSQL 둘 다) · vitest · JUnit
 - **서버 커버리지 70% 이상**(`--cov-fail-under=70`). 화면·Kotlin 커버리지 목표는 [미확정](개발표준 11.1 "화면 개발이 시작되면 정한다")
 - 접근성(axe) 통과, 화면 크기 예산·브리지 판 확인 통과, 폰 스키마 검사 통과
+- 디자인 4검사(B0 · CI-01, UT-ALL-DSN01): ① tsx 색 직접 값 0 · `style={{ }}` 84 이하 ② CSS 단계 ③ 중복 선택자 — `src/ui/design.test.ts`(vitest) ④ 390×844 화면 비교 차이 0.5% 이하 — `node tests/visual/capture.mjs && node tests/visual/compare.mjs`(빌드·preview 뒤). 기준 그림 `tests/visual/baseline/{화면ID}.png`은 희성님 승인분만, 바꾸는 PR 본문에 승인 날짜. CI가 캡처를 산출물(visual-실행번호)로 올린다
 - 알려진 취약점 없음: pip-audit, npm audit(high 이상)
 - journey.mjs는 CI에 없다. 화면 흐름을 바꾼 PR은 개발 세션이 로컬에서 돌려 결과를 PR·회신에 적는다(지금까지 관행 — 필수 여부 [미확정])
 
