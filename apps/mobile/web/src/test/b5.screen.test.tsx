@@ -5,7 +5,7 @@ import { callTo } from '../app/josa'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { KidRoom } from '../screens/KidRoom'
-import { cheerDefaults } from '../screens/KidSettings'
+import { cheerDefaults, KidPhoneSettings, PhraseEdit } from '../screens/KidSettings'
 import { makeCtx, renderWith } from './render'
 
 /** B5 보호자 · 아이 방(F3 · F3b · F4 · S5): 와이어프레임 B4 v4.5 */
@@ -122,5 +122,44 @@ describe('B5 보호자 · 아이 방', () => {
     expect(callTo('지우')).toBe('지우야')
     expect(callTo('민준')).toBe('민준아')
     expect(cheerDefaults('엄마', '하늘이')).toEqual(['잘했어요!', '엄마가 금방 갈게', '오늘도 힘내자', '사랑해 하늘아'])
+  })
+
+  it('F5: 설정 보이기 줄 없음(F-05) · 여남이 목소리 · 답장 문구는 reply', async () => {
+    const ctx = makeCtx()
+    const people = memoryPeople(ctx.store, ctx.me)
+    const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+    ctx.me.id = mom
+    const kid = await people.createOther({
+      display_name: '하늘이',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    const kinds: string[] = []
+    renderWith(<KidPhoneSettings onBack={() => undefined} phrases={(k) => kinds.push(k)} />, ctx, mom, kid)
+    await settle()
+    expect(screen.queryByText(/설정 보이기/)).toBeNull()
+    await tap('F5-voice-vibrate')
+    const ps = await ctx.store.select('person_setting', { person_id: kid })
+    expect(ps[0]?.child_voice).toBe('vibrate')
+    await tap('F5-reply')
+    expect(kinds).toEqual(['reply'])
+  })
+
+  it('F6b: 답장 문구는 4개까지(다 차면 더하기 꺼짐)', async () => {
+    const ctx = makeCtx()
+    const people = memoryPeople(ctx.store, ctx.me)
+    const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+    ctx.me.id = mom
+    const kid = await people.createOther({
+      display_name: '하늘이',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    renderWith(<PhraseEdit kind="reply" person={kid} onDone={() => undefined} />, ctx, mom, kid)
+    await settle()
+    expect(at()).toBe('F6b')
+    expect((screen.getByLabelText('더할 말') as HTMLInputElement).disabled).toBe(true)
   })
 })

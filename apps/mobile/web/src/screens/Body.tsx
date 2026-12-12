@@ -1,6 +1,5 @@
 import { useLook } from '../ui/look'
 import { useEffect, useState } from 'react'
-import { MoodPic } from '../ui/yeonami'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
 import { shown } from '../data/rows'
@@ -483,8 +482,6 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   const app = useApp()
   const who = useWho()
   const doses = useDoses()
-  const open = doses.filter((d) => d.status !== 'taken' && d.status !== 'not_taken')
-  const done = doses.filter((d) => d.status === 'taken' || d.status === 'not_taken')
   const [editRec, setEditRec] = useState<Row | null>(null)
   const today = todayIso()
   const records = useRows('symptom_record', { person_id: who.person, local_date: today })
@@ -537,68 +534,128 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
     app.bump()
   }
 
+  const self = who.via === 'self'
+  const name = nameOf(app.persons, who.person)
+  const subject = app.persons.find((p) => p.id === who.person)
+  const links = useRows('care_link', self ? null : { person_id: who.person })
+  const call =
+    String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
+    nameOf(app.persons, app.me)
+  const [more, setMore] = useState(false)
+  const short = (d: Dose) => slotName(d).replace(/ 약$/, '')
+  const takenTime = (id: string) => {
+    const t = occ.find((o) => o.id === id)?.taken_at
+    return t ? `${hhmm(String(t))} ` : ''
+  }
+  const wordOf = (r: Row) =>
+    r.severity === null || r.severity === undefined
+      ? '세기 모름'
+      : (words.find((w) => w.value === r.severity_word)?.label ??
+        words.find((w) => w.n === Number(r.severity))?.label ??
+        '')
+  const painPick = (
+    <>
+      <Chips options={places.map((p) => ({ value: p.id, label: String(p.name) }))} value={place} onChange={setPlace} />
+      {place && (
+        <div className="nc-level">
+          <span className="sub">얼마나</span>
+          <Chips options={words.map((w) => ({ value: w.value, label: w.label }))} value={null} onChange={pain} />
+        </div>
+      )}
+    </>
+  )
+  // D-084: 오늘 아픈 곳을 적었으면 '없었어요'는 고를 수 없음. 고르면 고른 표시(aria-pressed)
+  const noPainButton = (cls: string) => (
+    <button
+      className={noneDay.length && !records.length ? `${cls} on` : cls}
+      aria-pressed={noneDay.length > 0 && !records.length}
+      data-testid="S8-no-pain"
+      disabled={records.length > 0}
+      onClick={noPain}
+    >
+      {records.length && self
+        ? '오늘 적은 아픈 곳이 있어요'
+        : noneDay.length
+          ? '✓ 아픈 곳 없었어요'
+          : '아픈 곳 없었어요'}
+    </button>
+  )
+
   return (
     <Screen
-      id="S8"
-      title={who.via === 'self' ? '오늘 정리' : `${nameOf(app.persons, who.person)} 오늘 정리`}
+      id={self ? 'S8' : 'S8g'}
+      className="night-close"
+      title={
+        <span className="room-title">
+          <b>{self ? '오늘 정리' : `${name} 오늘 정리`}</b>
+          <small className="sub">
+            {self ? '밤 10시 알람 · 1분이면 끝나요' : `밤 10시 알람 · ${josa(call, '가')} 대신 적어요`}
+          </small>
+        </span>
+      }
       onBack={props.onBack}
       footer={
-        <button className="btn primary" onClick={props.onDone}>
-          다 적었어요
-        </button>
+        <>
+          <button className="btn l primary" onClick={props.onDone}>
+            {self ? '다 적었어요' : `다 적었어요 · ${josa(call, '가')} 대신`}
+          </button>
+          {self ? (
+            <button className="btn text small nc-later" onClick={props.onBack}>
+              내일 아침에 할게요
+            </button>
+          ) : (
+            <p className="nc-note">
+              {josa(name, '가')} 이미 적은 건 그대로 둬요
+              {subject?.phone_kind === 'child' ? ` · ${name} 폰에는 밤 알람이 가지 않아요` : ''}
+            </p>
+          )}
+        </>
       }
     >
-      <div className="row">
-        <MoodPic mood="sleep" small />
-        <span className="why grow">1분이면 끝나요. 기록이 없는 것만 골라요.</span>
-      </div>
-      <strong>오늘 약</strong>
-      {open.length === 0 && <p className="sub">오늘 약은 모두 적혀 있어요</p>}
-      {done.map((d) => (
-        <div key={d.id} className="row done-line" data-testid={`S8-done-${d.id}`}>
-          <span className="grow sub">
-            ✓ {slotName(d)} · {hhmm(d.plannedAt)} · {d.status === 'taken' ? takenWord(d.id) : '안 먹었어요'}
-            <PartialNote dose={d} />
-          </span>
-          <button className="btn text small" data-testid="S8-fix-dose" onClick={() => setTimeFor(d.id)}>
-            고치기 ›
-          </button>
-        </div>
-      ))}
-      {open.map((d) =>
-        // DEC-015: 아직 오지 않은 회차는 '미등록(아직 안 옴)' — 미리 '먹었어요'로 적지 않는다
-        notCome(d, nowDate().getTime()) ? (
-          <div key={d.id} className="row done-line" data-testid={`S8-notyet-${d.id}`}>
-            <span className="grow sub">
-              {slotName(d)} · {hhmm(d.plannedAt)} · 미등록(아직 안 옴)
-            </span>
-          </div>
-        ) : (
-          <div key={d.id} className="card">
-            <div className="row">
+      <p className="nc-h">{self ? '오늘 약 · 기록이 없는 것만 골라요' : `${name} 약 · 기록이 없는 것만`}</p>
+      <div className="nc-box">
+        {doses.length === 0 && <p className="sub nc-row">오늘 약은 모두 적혀 있어요</p>}
+        {doses.map((d) =>
+          d.status === 'taken' || d.status === 'not_taken' ? (
+            <div key={d.id} className="nc-row done-line" data-testid={`S8-done-${d.id}`}>
+              <b>{short(d)}</b>
               <span className="grow">
-                {slotName(d)} · {hhmm(d.plannedAt)}
+                {d.status === 'taken' ? `${takenTime(d.id)}${takenWord(d.id)}` : `${hhmm(d.plannedAt)} · 안 먹었어요`}
+                <PartialNote dose={d} />
               </span>
-              <span className="sub">기록이 아직 없어요</span>
-            </div>
-            <div className="row">
-              <button className="btn small grow" onClick={() => setTimeFor(d.id)}>
-                {yes}
+              <button className="nc-fix" data-testid="S8-fix-dose" onClick={() => setTimeFor(d.id)}>
+                고치기
               </button>
-              <button
-                className="btn small grow"
-                onClick={async () => {
-                  await app.store.answer(d.id, 'not_taken', { personId: who.person })
-                  app.bump()
-                }}
-              >
-                안 먹었어요
-              </button>
-              <PartialButton dose={d} personId={who.person} />
             </div>
-          </div>
-        ),
-      )}
+          ) : // DEC-015: 아직 오지 않은 회차는 '미등록(아직 안 옴)' — 미리 '먹었어요'로 적지 않는다
+          notCome(d, nowDate().getTime()) ? (
+            <div key={d.id} className="nc-row done-line" data-testid={`S8-notyet-${d.id}`}>
+              <b>{short(d)}</b>
+              <span className="grow sub">{hhmm(d.plannedAt)} · 미등록(아직 안 옴)</span>
+            </div>
+          ) : (
+            <div key={d.id} className="nc-row open">
+              <b>{short(d)}</b>
+              <span className="grow sub">{hhmm(d.plannedAt)} · 기록이 아직 없어요</span>
+              <div className="nc-acts">
+                <button className="btn primary" onClick={() => setTimeFor(d.id)}>
+                  {yes}
+                </button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await app.store.answer(d.id, 'not_taken', { personId: who.person })
+                    app.bump()
+                  }}
+                >
+                  안 먹었어요
+                </button>
+                <PartialButton dose={d} personId={who.person} />
+              </div>
+            </div>
+          ),
+        )}
+      </div>
       {/* D-051: 시트는 흐린 줄(opacity) 안이 아니라 화면 맨 아래에 한 번 — 비치지 않고 '다 적었어요' 위에 */}
       {timeDose && (
         <TakenTimeSheet
@@ -611,34 +668,45 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
           }}
         />
       )}
-      <strong>오늘 몸</strong>
-      {records.length > 0 && <p className="sub">낮에 적은 것은 그대로 두고 더 적어요</p>}
-      {records.map((r) => (
-        <div key={String(r.id)} className="row done-line">
-          <span className="grow sub">
-            ✓ {hhmm(String(r.started_at))} {String(r.place_name)} ·{' '}
-            {r.severity === null || r.severity === undefined
-              ? '세기 모름'
-              : (words.find((w) => w.n === Number(r.severity))?.label ?? '')}
-          </span>
-          <button className="btn text small" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
-            고치기 ›
-          </button>
+      <p className="nc-h">{self ? '오늘 몸 · 하루에 한 번이면 돼요' : `${name} 몸 · 오늘 아팠던 곳`}</p>
+      {self ? (
+        <div className="nc-box pad">
+          <div className="nc-chips">
+            {noPainButton('chip')}
+            {painPick}
+          </div>
+          {records.map((r) => (
+            <p key={String(r.id)} className="nc-day">
+              낮에 적은 것: {hhmm(String(r.started_at))} {String(r.place_name)} · {wordOf(r)} (그대로 두고 더 적어요)
+              <button className="nc-fix" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
+                고치기
+              </button>
+            </p>
+          ))}
         </div>
-      ))}
+      ) : (
+        <div className="nc-box">
+          {records.map((r) => (
+            <button key={String(r.id)} className="nc-row rec" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
+              <span className="sub">{hhmm(String(r.started_at))}</span>
+              <b className="grow">
+                {String(r.place_name)} · {wordOf(r)}
+              </b>
+              <small className="sub">
+                {r.entered_by === who.person ? `${name} 적음` : `${writerName(String(r.entered_by))} 적음`}
+              </small>
+            </button>
+          ))}
+          <div className="nc-acts pad">
+            {noPainButton('btn')}
+            <button className={more ? 'btn on' : 'btn'} aria-pressed={more} onClick={() => setMore(!more)}>
+              아픈 곳 더 있어요
+            </button>
+          </div>
+          {more && <div className="nc-chips pad">{painPick}</div>}
+        </div>
+      )}
       {editRec && <RecordEdit rec={editRec} words={words} onClose={() => setEditRec(null)} />}
-      {/* D-084: 오늘 아픈 곳을 적었으면 '없었어요'는 고를 수 없음. 고르면 고른 표시(aria-pressed) */}
-      <button
-        className={noneDay.length && !records.length ? 'chip on' : 'chip'}
-        aria-pressed={noneDay.length > 0 && !records.length}
-        data-testid="S8-no-pain"
-        disabled={records.length > 0}
-        onClick={noPain}
-      >
-        {records.length ? '오늘 적은 아픈 곳이 있어요' : noneDay.length ? '✓ 아픈 곳 없었어요' : '아픈 곳 없었어요'}
-      </button>
-      <Chips options={places.map((p) => ({ value: p.id, label: String(p.name) }))} value={place} onChange={setPlace} />
-      {place && <Chips options={words.map((w) => ({ value: w.value, label: w.label }))} value={null} onChange={pain} />}
     </Screen>
   )
 }

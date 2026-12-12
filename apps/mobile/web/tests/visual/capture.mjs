@@ -234,7 +234,7 @@ await click('알았어요')
 await shot('C7')
 
 // ── 가족 · 아이 폰 설정 ─────────────────────────────────────
-await branch('C8·F5·F6', async () => {
+await branch('C8·F5·F6·F6b·S8g', async () => {
   await click('우리 가족')
   await shot('C8')
   await click('폰 설정')
@@ -242,6 +242,12 @@ await branch('C8·F5·F6', async () => {
   await click('응원 문구')
   await shot('F6')
   await click('다 됐어요')
+  await tid('F5-reply')
+  await shot('F6b')
+  await click('다 됐어요')
+  await tid('F5-night')
+  await shot('S8g')
+  await click('뒤로')
   await click('뒤로')
   await click('뒤로')
 })
@@ -387,7 +393,7 @@ await branch('X2·X8', async () => {
 })
 
 // ── 보호자 · 아이 방(B5) — F3 · F3b · F4, 아주 많이 아픔 S5(낮) · S6(밤) ──
-await branch('F3·F3b·F4·S5·S6', async () => {
+await branch('F3·F3b·F4·S5·S10g·S6', async () => {
   // 앞 갈래(진료 X8)에서 아래 탭이 보일 때까지 뒤로
   for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
     await click('뒤로')
@@ -460,6 +466,9 @@ await branch('F3·F3b·F4·S5·S6', async () => {
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('S5')
+  await click('아플 때 카드 · 병원 · 119 번호')
+  await shot('S10g')
+  await click('뒤로')
   await page.clock.setFixedTime(new Date('2026-12-07T23:40:00+09:00'))
   await click('뒤로')
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })

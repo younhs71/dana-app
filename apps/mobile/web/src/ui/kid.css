@@ -760,3 +760,236 @@
 .kid-room .room-foot .foot-note.mid {
   text-align: center;
 }
+
+/* ── S10g 아플 때 카드(보호자 폰) ── */
+.sick-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sick-card b {
+  font-size: var(--t-body);
+}
+.sick-card p {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+  white-space: pre-wrap;
+}
+.sick-card small {
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.sick-card.linked {
+  border-left: 4px solid var(--danger);
+}
+.sick-call {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.sick-call .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.sick-call .btn.sos {
+  color: var(--danger);
+}
+
+/* ── S8 · S8g 밤 정리(오늘 정리) ── */
+.night-close .nc-h {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.nc-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.nc-box.pad,
+.nc-box .pad {
+  padding: var(--s-3) var(--s-3);
+}
+.nc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--t-body);
+  text-align: left;
+}
+.nc-row:last-child {
+  border-bottom: 0;
+}
+.nc-row b {
+  min-width: 48px;
+}
+.nc-row.rec {
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  width: 100%;
+  color: inherit;
+}
+.nc-fix {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+  font-size: var(--t-body);
+}
+.nc-acts {
+  flex-basis: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--s-2);
+}
+.nc-acts .btn {
+  width: 100%;
+}
+.nc-chips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.nc-level {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.nc-day {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.nc-note {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.nc-later {
+  display: block;
+  margin: 6px auto 0;
+  text-decoration: underline;
+}
+
+/* ── F5 아이 폰 설정(보호자 폰) ── */
+.f5 .body {
+  gap: var(--s-2);
+}
+.f5-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: var(--s-3) var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.f5-card > b,
+.f5-row b {
+  font-size: var(--t-body-lg);
+}
+.f5-card > small,
+.f5-row small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.f5-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.f5-seg .btn {
+  width: 100%;
+  padding: 0 4px;
+}
+.f5-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.f5-row + .f5-row {
+  border-top: 1px solid var(--line-soft);
+  padding-top: var(--s-2);
+}
+.f5-link {
+  flex-direction: row;
+  align-items: center;
+}
+.f5-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+
+/* ── F6 · F6b 응원 · 답장 문구 ── */
+.f6-h {
+  font-size: var(--t-body-lg);
+}
+.f6-sub {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.f6-list .text {
+  font-size: var(--t-body-lg);
+}
+.f6-list .handle {
+  color: var(--text-placeholder);
+}
+.f6-list .out {
+  border: 0;
+  background: none;
+  min-height: var(--h-tap);
+  font: inherit;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.f6-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s-2);
+}
+.f5-link .grow > b {
+  display: block;
+  font-size: var(--t-body-lg);
+}
+.f5-link .grow > small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.nc-row > b {
+  font-size: var(--t-body-lg);
+}
+.nc-row > span {
+  font-size: var(--t-body);
+}

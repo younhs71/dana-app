@@ -335,7 +335,13 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             )
           return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
         case 'kidSettings':
-          return <KidPhoneSettings onBack={back} phrases={(kind) => open({ name: 'phrases', kind })} />
+          return (
+            <KidPhoneSettings
+              onBack={back}
+              phrases={(kind) => open({ name: 'phrases', kind })}
+              night={() => open({ name: 'night' })}
+            />
+          )
         case 'phrases':
           return <PhraseEdit kind={route.kind} person={app.person!} onDone={back} />
         case 'visit':

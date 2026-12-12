@@ -13,7 +13,7 @@ import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
 import { countDone, nextDose, slotName, useDoses } from './Dose'
 import { usePhrases } from './KidSettings'
-import { SickCard } from './SickCard'
+import { SickCardScreen } from './SickCard'
 
 /**
  * F3 보호자 · 아이 방(와이어프레임 B4 v4.5): 아이 폰이 있는 아이의 방을 보호자 폰에서 함께 본다.
@@ -243,6 +243,7 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
     </div>
   )
 
+  if (sick && riskPlace) return <SickCardScreen place={riskPlace} person={kid} onBack={() => setSick(false)} />
   return (
     <Screen
       id={risk ? (night ? 'S6' : 'S5') : 'F3'}
@@ -291,7 +292,6 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
           </p>
         )}
       </div>
-      {sick && riskPlace && <SickCard place={riskPlace} person={kid} onClose={() => setSick(false)} />}
       {sheet === 'F3b' && (
         <ProxySheet kid={kid} kidName={kidName} call={call} doses={doses} onClose={() => setSheet(null)} />
       )}

@@ -77,7 +77,12 @@ export function usePersonSetting(person: string | null): Row | undefined {
 }
 
 /** F5 아이 폰 설정(보호자 폰). 가족 방 톱니에서 열림 */
-export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: PhraseKind) => void }) {
+export function KidPhoneSettings(props: {
+  onBack: () => void
+  phrases: (kind: PhraseKind) => void
+  /** 밤 정리 알람 › → S8g(보호자가 대신 정리) */
+  night?: () => void
+}) {
   const app = useApp()
   const kid = app.person!
   const name = nameOf(app.persons, kid)
@@ -98,70 +103,126 @@ export function KidPhoneSettings(props: { onBack: () => void; phrases: (kind: Ph
     app.bump()
   }
 
-  const toggle = (on: boolean, flip: () => void, label: string, sub?: string) => (
-    <button className="choice with-icon" role="switch" aria-checked={on} onClick={flip}>
+  const links = useRows('care_link', { person_id: kid })
+  const call =
+    String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
+    nameOf(app.persons, app.me)
+  const voice = String(ps?.child_voice ?? 'sound')
+  async function setVoice(v: string) {
+    if (v === voice) return
+    await setPs({ child_voice: v })
+  }
+  const toggle = (on: boolean, flip: () => void, label: string, sub?: string, testId?: string) => (
+    <button className="f5-row" role="switch" aria-checked={on} data-testid={testId} onClick={flip}>
       <span className="grow">
-        {label}
+        <b>{label}</b>
         {sub && <small>{sub}</small>}
       </span>
       <span className={on ? 'switch on' : 'switch'} aria-hidden />
     </button>
   )
+  const seg = <T extends string | number>(
+    items: { value: T; label: string }[],
+    on: T,
+    pick: (v: T) => void,
+    testId: string,
+  ) => (
+    <div className="f5-seg" role="radiogroup">
+      {items.map((it) => (
+        <button
+          key={String(it.value)}
+          role="radio"
+          aria-checked={it.value === on}
+          data-testid={`${testId}-${it.value}`}
+          className={it.value === on ? 'btn s primary' : 'btn s'}
+          onClick={() => pick(it.value)}
+        >
+          {it.label}
+        </button>
+      ))}
+    </div>
+  )
 
+  // F-05: 아이 폰 설정(K10)은 늘 열림 — '설정 보이기' 줄은 없앤다(와이어프레임 B4 v4.5 F5)
   return (
-    <Screen title={`${name} 폰 설정`} onBack={props.onBack}>
-      <p className="section">약 시간</p>
-      <p className="sub">‘조금 뒤에’를 누르면 다시 묻는 간격</p>
-      <Chips
-        options={[10, 20, 30, 60].map((m) => ({ value: m, label: `${m}분` }))}
-        value={Number(ps?.recheck_interval_min ?? 30)}
-        onChange={(m) => setPs({ recheck_interval_min: m })}
-      />
-      <p className="sub">약 기록이 없을 때 나에게 알리기</p>
-      <Chips
-        options={[{ value: 0, label: '알리지 않기' }, ...[15, 30, 60].map((m) => ({ value: m, label: `${m}분 뒤` }))]}
-        value={noRecord?.enabled === false ? 0 : Number(noRecord?.delay_min ?? 30)}
-        onChange={(m) => setPref('no_record', noRecord, m ? { enabled: true, delay_min: m } : { enabled: false })}
-      />
-      <p className="section">알림과 화면</p>
-      <div className="group">
+    <Screen id="F5" title={`${name} 폰 설정`} onBack={props.onBack} className="f5">
+      <div className="f5-card">
+        <b>&lsquo;조금 뒤에&rsquo;를 누르면</b>
+        <small>얼마 뒤에 다시 물을지 정해요</small>
+        {seg(
+          [10, 20, 30, 60].map((m) => ({ value: m, label: m === 60 ? '1시간' : `${m}분` })),
+          Number(ps?.recheck_interval_min ?? 30),
+          (m) => setPs({ recheck_interval_min: m }),
+          'F5-recheck',
+        )}
+      </div>
+      <div className="f5-card">
+        <b>여남이 목소리</b>
+        <small>아이 폰의 ♪ 버튼도 여기에 따라요</small>
+        {seg(VOICE_ITEMS, voice, (v) => setVoice(v), 'F5-voice')}
+      </div>
+      <div className="f5-card">
+        <b>{call}에게 알릴 때</b>
+        <small>기록이 없으면 {call} 폰에 알려요 · 20분 안팎 늦을 수 있어요</small>
+        {seg(
+          [15, 30, 60, 0].map((m) => ({
+            value: m,
+            label: m === 0 ? '알리지 않기' : m === 60 ? '1시간 뒤' : `${m}분 뒤`,
+          })),
+          noRecord?.enabled === false ? 0 : Number(noRecord?.delay_min ?? 30),
+          (m) => setPref('no_record', noRecord, m ? { enabled: true, delay_min: m } : { enabled: false }),
+          'F5-norecord',
+        )}
+      </div>
+      <div className="f5-card">
+        {toggle(
+          Boolean(ps?.child_lock_alarm),
+          () => setPs({ child_lock_alarm: !ps?.child_lock_alarm }),
+          '잠금 화면 알람',
+          '잠겨 있어도 약 시간에 화면 가득(K2L)',
+          'F5-lock',
+        )}
+      </div>
+      <div className="f5-card">
         {toggle(
           risk?.enabled !== false,
           () => setPref('risk_card', risk, { enabled: risk?.enabled === false }),
           '‘많이 아파요’를 누르면 바로 알리기',
-        )}
-        {toggle(
-          Boolean(ps?.child_lock_alarm),
-          () => setPs({ child_lock_alarm: !ps?.child_lock_alarm }),
-          '잠금 화면에 약 시간 크게 띄우기',
-          `${name} 폰이 잠겨 있을 때`,
-        )}
-        {toggle(
-          Boolean(ps?.child_show_settings),
-          () => setPs({ child_show_settings: !ps?.child_show_settings }),
-          `${name} 폰에 설정 보이기`,
-          '보낼 말을 직접 고칠 수 있어요',
+          undefined,
+          'F5-risk',
         )}
         {toggle(
           freeTextOn(ps?.child_free_text),
           () => setPs({ child_free_text: !freeTextOn(ps?.child_free_text) }),
           `${name} 폰에서 직접 적어 보내기`,
           '끄면 고른 말만 보낼 수 있어요',
+          'F5-free',
         )}
       </div>
-      <p className="section">문구</p>
-      <div className="group">
-        <Choice chev title="응원 문구" sub="가족 방에서 누르면 바로 가는 말" onClick={() => props.phrases('cheer')} />
-        <Choice
-          chev
-          title={`${name} 답장 문구`}
-          sub={`${josa(name, '가')} ＋에서 고르는 말`}
-          onClick={() => props.phrases('send')}
-        />
+      <button className="f5-card f5-link" data-testid="F5-night" onClick={props.night} disabled={!props.night}>
+        <span className="grow">
+          <b>밤 정리 알람</b>
+          <small>기록 없는 약 · 오늘 몸을 {call} 폰에서 정리</small>
+        </span>
+        <b>밤 10시 ›</b>
+      </button>
+      <div className="f5-two">
+        <button className="f5-card f5-link" data-testid="F5-cheer" onClick={() => props.phrases('cheer')}>
+          <b className="grow">응원 문구</b>›
+        </button>
+        <button className="f5-card f5-link" data-testid="F5-reply" onClick={() => props.phrases('reply')}>
+          <b className="grow">답장 문구</b>›
+        </button>
       </div>
     </Screen>
   )
 }
+
+const VOICE_ITEMS = [
+  { value: 'sound', label: '소리로' },
+  { value: 'vibrate', label: '진동만' },
+  { value: 'off', label: '소리 없이' },
+]
 
 /** F6 응원 · 답장 문구: 더하기 · 고치기 · 빼기 · 순서(위로). 처음 고치면 기본 문구를 줄로 옮겨 적는다 */
 export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: () => void }) {
@@ -233,46 +294,71 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
       await app.store.write('phrase', { id: list[i - 1].id, sort_order: i })
     })
 
+  const name = nameOf(app.persons, props.person)
+  const links = useRows('care_link', { person_id: props.person })
+  const call =
+    String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
+    nameOf(app.persons, app.me)
+  const cheer = props.kind === 'cheer'
+  // F6b: 답장 문구는 아이 폰 응원 아래 버튼이라 4개까지
+  const full = props.kind === 'reply' && editing === null && texts.length >= GROUP_MAX
   return (
     <Screen
-      title={props.kind === 'cheer' ? '응원 문구' : '답장 문구'}
+      id={cheer ? 'F6' : props.kind === 'reply' ? 'F6b' : 'F6s'}
+      className="f6"
+      title={cheer ? '응원 문구' : props.kind === 'reply' ? `${name} 답장 문구` : `${name} 보낼 말`}
       onBack={props.onDone}
       footer={
-        <button className="btn primary" onClick={props.onDone}>
+        <button className="btn l primary" onClick={props.onDone}>
           다 됐어요
         </button>
       }
     >
-      {texts.map((t, i) => (
-        <div key={`${i}${t}`} className="row card">
-          <button
-            className="grow"
-            style={{ textAlign: 'left', background: 'none', border: 0, font: 'inherit', color: 'inherit', padding: 8 }}
-            onClick={() => (setEditing(i), setText(t))}
-          >
-            {t}
-          </button>
-          <button className="btn small" aria-label="위로" disabled={i === 0} onClick={() => up(i)}>
-            ↑
-          </button>
-          <button className="btn small" onClick={() => remove(i)}>
-            빼기
-          </button>
-        </div>
-      ))}
-      <div className="row">
+      <b className="f6-h">
+        {cheer ? `${call} 응원 문구` : props.kind === 'reply' ? `${name} 답장 문구` : `${name} 보낼 말`}
+      </b>
+      <small className="f6-sub">
+        {cheer
+          ? '응원 보내기에서 바로 누를 말이에요 · 끌어서 순서를 바꿔요'
+          : `${josa(name, '가')} 응원을 받으면 누를 말이에요 · 끌어서 순서를 바꿔요`}
+      </small>
+      <div className="kid-list f6-list">
+        {texts.map((t, i) => (
+          <div key={`${i}${t}`} className="row">
+            <button className="handle" aria-label="위로" disabled={i === 0} onClick={() => up(i)}>
+              ≡
+            </button>
+            <span className="text">{t}</span>
+            <button className="edit" onClick={() => (setEditing(i), setText(t))}>
+              고치기
+            </button>
+            <button className="out" onClick={() => remove(i)}>
+              빼기
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="f6-add">
         <input
-          className="field grow"
+          className="field"
           aria-label={editing !== null ? '고칠 말' : '더할 말'}
-          placeholder={editing !== null ? '고칠 말' : '더할 말'}
+          placeholder={editing !== null ? '고칠 말' : '새 문구 적기'}
           maxLength={30}
           value={text}
+          disabled={full}
           onChange={(e) => setText(e.target.value)}
         />
-        <button className="btn small" disabled={!text.trim()} onClick={add}>
+        <button className="btn primary" disabled={!text.trim() || full} onClick={add}>
           {editing !== null ? '고치기' : '더하기'}
         </button>
       </div>
+      <small className="f6-sub">
+        {cheer
+          ? `${name} 폰에는 여남이 말풍선으로 가요`
+          : props.kind === 'reply'
+            ? `${name} 폰의 응원 아래 답 버튼으로 보여요 · ${GROUP_MAX}개까지`
+            : `${name} 폰의 ＋에서 골라 보내요`}
+      </small>
     </Screen>
   )
 }

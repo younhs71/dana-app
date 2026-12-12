@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useApp } from '../app/context'
+import { useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
-import { Sheet } from '../ui/kit'
+import { Screen, Sheet } from '../ui/kit'
 import { telHref, telShow } from '../data/tel'
 import { FamilyCallButton } from './Phones'
 
@@ -95,5 +95,76 @@ export function SickCardEdit(props: { place: Row; onClose: () => void }) {
         저장
       </button>
     </Sheet>
+  )
+}
+
+/**
+ * S10g 아플 때 카드(보호자 폰, 와이어프레임 B4 v4.5): S5 · S6 위험 카드에서 연다.
+ * 이어진 곳 · 병원에서 알려 준 안내 · 병원에 갈 때 알릴 것 · [병원 | 119], 아래 '카드 내용 고치기'(관리 권한만).
+ */
+export function SickCardScreen(props: { place: Row; person: string; onBack: () => void }) {
+  const app = useApp()
+  const who = app.persons.find((p) => p.id === props.person)
+  const hospital = telHref(who?.hospital_phone)
+  const links = useRows('care_link', { person_id: props.person })
+  const manage = links.some((l) => l.guardian_id === app.me && l.permission === 'manage' && !l.deleted_at)
+  const [edit, setEdit] = useState(false)
+  return (
+    <Screen
+      id="S10g"
+      title="아플 때 카드"
+      onBack={props.onBack}
+      footer={
+        manage ? (
+          <button className="btn" data-testid="S10g-edit" onClick={() => setEdit(true)}>
+            카드 내용 고치기 (관리 권한)
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="sick-card linked">
+        <b>연결된 곳: {String(props.place.name)}</b>
+        <small>이 곳을 적으면 이 카드가 안내돼요</small>
+      </div>
+      <div className="sick-card">
+        <b>병원에서 알려 준 안내</b>
+        <p>{props.place.sick_card ? String(props.place.sick_card) : '아직 적은 안내가 없어요'}</p>
+      </div>
+      <div className="sick-card">
+        <b>병원에 갈 때 알릴 것</b>
+        <p>{props.place.guide ? String(props.place.guide) : '아직 적은 글이 없어요'}</p>
+      </div>
+      <div className="sick-call">
+        {hospital ? (
+          <a className="btn l primary" href={hospital}>
+            <PhoneIcon /> 병원
+          </a>
+        ) : (
+          <button className="btn l primary" disabled>
+            <PhoneIcon /> 병원
+          </button>
+        )}
+        <a className="btn l sos" href="tel:119">
+          119
+        </a>
+      </div>
+      {edit && <SickCardEdit place={props.place} onClose={() => setEdit(false)} />}
+    </Screen>
+  )
+}
+
+function PhoneIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+    </svg>
   )
 }
