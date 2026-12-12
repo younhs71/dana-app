@@ -71,6 +71,12 @@ p {
 html.typing .body {
   padding-bottom: 40vh;
 }
+/* 자판 때문에 보이는 영역이 줄거나 밀리면 고정 시트·창을 그 안으로(시트 제목·확인 버튼이 위로 잘리지 않게) */
+html.kb .sheet-bg,
+html.kb .dialog-bg {
+  inset: var(--vv-top, 0) 0 auto 0;
+  height: var(--vv-h, 100%);
+}
 :where(.screen) {
   padding-bottom: 76px;
 }

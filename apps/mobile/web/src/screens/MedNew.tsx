@@ -379,7 +379,11 @@ export function MedNew(props: {
           <>
             <div className="mn-ask-head">
               <Face />
-              <p className="q">약을 어떻게 넣을까요?</p>
+              <p className="q">
+                약을 어떻게
+                <br />
+                넣을까요?
+              </p>
             </div>
             <p className="why">처방전이나 약봉투를 찍으면 약 이름 · 먹는 양 · 며칠분을 읽어서 채워 드려요.</p>
             <Choice
@@ -429,6 +433,7 @@ export function MedNew(props: {
               나중에 할게요
             </button>
           ) : undefined,
+          { className: 'mn1' },
         )
       case 'MN1c':
         return <Camera shots={shots} setShots={setShots} onBack={back} onDone={() => void startRead(shots)} />
