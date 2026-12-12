@@ -45,6 +45,13 @@ jobs:
               | "\($ok) | \($bad) | \($n-$ok-$bad) | \($last) | \($long)"' ex.json)
             echo "| $j | $line |" >> "$GITHUB_STEP_SUMMARY"
             echo "::notice title=$j::성공 | 실패 | 그 밖 | 최근 | 최장(초) = $line"
+            # 실패한 실행은 하나씩: 이름·시작·끝(UTC). 로그 저장소가 없어 원인은 이 시각으로 DB·원천 상태를 맞춰 본다
+            jq -r --arg s "$since" '.[] | select(.properties.startTime >= $s and .properties.status != "Succeeded" and .properties.status != "Running")
+              | "\(.name) | \(.properties.status) | \(.properties.startTime) | \(.properties.endTime // "-")"' ex.json |
+              while read -r f; do
+                echo "::warning title=$j 실패::이름 | 상태 | 시작 | 끝 = $f"
+                echo "| ↳ $j 실패 | $f | | |" >> "$GITHUB_STEP_SUMMARY"
+              done
           done
       - name: 약 목록 배치 상태(drug_sync, 읽기만)
         continue-on-error: true
