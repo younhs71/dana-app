@@ -1,0 +1,96 @@
+# 다나 아키텍처 요약
+
+기준: 아키텍처정의서 v0.6(2026-12-05, PR #71). 상세는 [다나_아키텍처정의서_v0.6.md](다나_아키텍처정의서_v0.6.md)와 [arch/](arch/) 별첨 A~J.
+코드로 알 수 있는 세부는 적지 않고 경로만 둔다. 비밀값은 이름만, 값은 쓰지 않는다.
+
+## 1. 시스템 구성
+
+| 구성 | 정함 | 경로 |
+|---|---|---|
+| 앱 | 안드로이드 APK 하나(`com.yoonmaru.dana`) = Capacitor 껍데기 + Kotlin 폰 기능 + React 화면 묶음(WebView). 모드(표준·크게 보기·아이 폰)는 설정으로 바뀜 | `apps/mobile/android`, `apps/mobile/web` |
+| 서버 | FastAPI 서버 1개 `dana`, 도메인별 라우터. Azure Container Apps 전용 환경 `dana-cae`(WorkloadProfiles·Consumption), 0~1개 | `apps/server/dana`, `infra/main.bicep` |
+| DB | PostgreSQL 16(구앱 서버 공유, DB `dana`만 분리). 폰은 SQLCipher 암호화 사본 + outbox | `apps/server/dana/schema_spec.py`, `infra/sql/` |
+| 저장소 | Blob `dana-web`(서명 화면 묶음) · `dana-photos` | `infra/main.bicep` |
+| 키 | Key Vault `dana-kek`(필드 암호화 KEK) | `apps/server/dana/crypto.py` |
+| 외부 | FCM(신호만) · Cloudflare DNS(프록시 끔) · GitHub Actions(CI/CD·tick 20분) · Google Drive(APK 배포) · 폰 안 ML Kit 한글 | `apps/server/dana/push.py`, `infra/domain.sh`, `.github/workflows/` |
+| 주소 | `dana-api.yoonmaru.com`(API) · `dana.yoonmaru.com`(초대 링크·앱 링크 확인). 관리 인증서 | 별첨 E |
+
+흐름 요약: 폰이 먼저 쓰고(로컬 우선) outbox로 보낸다 → 서버가 원본 → 다른 폰은 FCM 신호를 받고 pull. 서버가 없어도 알람·복용 기록은 폰에서 계속된다.
+
+## 2. 모듈 구조와 디렉터리 규칙
+
+```
+apps/server/dana/        FastAPI 앱 (main.py, deps.py, config.py, errors.py)
+  routers/<도메인>.py     도메인당 라우터 하나 — 경로·권한은 여기
+  <도메인>.py             규칙 모듈(sync, access, crypto, alerts, people, bundles …)
+  schema_spec.py          테이블 정의 원본(서버·폰·테이블정의서가 여기서 나옴)
+apps/server/alembic/      마이그레이션
+apps/mobile/web/          React 화면 묶음(앱 WebView·보호자 웹 공용)
+apps/mobile/android/      Capacitor 껍데기 + Kotlin(com/yoonmaru/dana/…: db, sync, dose, push, ocr, update, net, bridge)
+infra/                    Bicep · 첫 배포·도메인·푸시 설정 스크립트 · DB 권한 SQL
+scripts/                  CI 보조(화면 묶음 서명·크기 예산·브리지 판·배포 메일)
+docs/  docs/arch/         설계 문서 · 아키텍처 별첨
+```
+
+규칙
+- 도메인 경계 = 라우터 파일 + 테이블 묶음. 다른 도메인 테이블은 그 도메인 모듈 함수로만 쓴다.
+- 화면(React)이 판단·서버 호출, Kotlin은 폰 기능·토큰·백그라운드만. 네이티브가 부르는 서버 경로는 `net/PathGuard.kt`에 고정.
+- 화면·흐름 변경은 서명 묶음(OTA)으로, APK는 브리지·알람·인식·폰 DB가 바뀔 때만.
+- 테이블은 `schema_spec.py` 한 곳에서 고친다(CI가 폰 스키마와 같은지 검사).
+
+## 3. 기술 스택
+
+버전은 파일이 원본: `apps/mobile/web/package.json`, `apps/mobile/android/variables.gradle`·`app/build.gradle`, `apps/server/requirements*.txt`, `apps/server/Dockerfile`, 정리본은 별첨 D.
+
+| 층 | 주 기술 | 선택 이유(한 줄) |
+|---|---|---|
+| 화면 | React 19 · TypeScript · Vite | 앱과 보호자 웹이 같은 코드, APK 없이 화면 교체 |
+| 앱 껍데기 | Capacitor 8 · Kotlin | 화면은 웹, 알람·암호 DB·인식은 네이티브로 |
+| 폰 DB | SQLCipher + androidx.sqlite | 인터넷 없이 기록, 파일 전체 암호화 (Room·Hilt·WorkManager 안 씀) |
+| 서버 | Python 3.12 · FastAPI · SQLAlchemy 2 · Alembic | 구앱 자산 재사용, 혼자 운영하기 쉬움(12/5 유지 결정) |
+| DB | PostgreSQL 16 Flexible B1MS | 무료 범위, 행 수준 보안(RLS) |
+| 인프라 | Azure Container Apps · Bicep | 0까지 줄어 월 0원, 다시 만들 수 있게 코드로 |
+| 인증 연결 | Azure 관리 ID · Entra DB 인증 · GitHub OIDC | 비밀번호·연결 문자열을 두지 않음 |
+| 신호 | FCM | 폰을 깨우는 유일한 무료 경로, 내용은 안 실음 |
+| 서명 | Ed25519 | 화면 묶음 위변조 방지, 공개키는 APK 안 |
+| 글자 인식 | ML Kit 한글(Play 서비스) | 사진을 폰 밖으로 안 보냄, APK 작게 |
+
+## 4. 데이터 모델 핵심
+
+원본: `apps/server/dana/schema_spec.py`, 설명: [다나_데이터모델정의서_v0.53.md](다나_데이터모델정의서_v0.53.md).
+
+| 묶음 | 핵심 엔티티 | 관계 |
+|---|---|---|
+| A 사람·챙김 | person, care_link, invite, consent, device | 기기 → 사람 1. 보호자 ─care_link(view/manage)→ 환자 N |
+| B 약 | med_bundle, medication, dose_schedule, schedule_item | 사람 → 약 묶음 → 약 → 일정 |
+| C 복용 | dose_occurrence, dose_exception, prn_dose | 일정 × 날 → 회차(id = uuid5(일정+날)) |
+| D 몸 | symptom_place, symptom_record | 사람 → 기록 |
+| E 대화 | chat_room, chat_message | 사람마다 여남이 방, 소식 말풍선 |
+| F 알림 | alert_pref, device_setting | 보호자 → 환자별 알림 간격 |
+| G 진료 | visit, visit_sheet | 사람 → 진료 |
+| 시스템 | person_key, web_bundle, app_policy, metric_event | 사람별 암호 키 · 화면 판 · 정책 |
+
+공통 열: `id`(UUID, 폰 생성) · `person_id` · `version` · `seq` · `updated_by/device` · `deleted_at`. 권한·RLS·암호 키가 모두 사람 단위.
+동기화: push(줄마다 결과, base_version 다르면 conflict + 서버 줄) / pull(seq > since). 규칙은 `apps/server/dana/sync.py`.
+
+## 5. API 설계 원칙
+
+| 항목 | 원칙 |
+|---|---|
+| 경로 | `/v1/<도메인 명사>` 복수형·소문자, 업무 데이터는 `/v1/sync/push`·`pull` 한 길. CI 전용은 `/internal/*` |
+| 판 | `/v1`은 하위 호환만, 깨는 변경은 `/v2` 추가. 폰은 `X-Dana-App: n.w.b`, 최소 판 미달 426 |
+| 인증 | 기기 토큰(Bearer, 서버는 SHA-256만) → 허용 사람 = 내 사람 ∪ care_link → DB 세션 값(RLS). `/internal/*`는 내부 비밀 머리글, 비밀 없으면 404 |
+| 오류 형식 | `{code, message}`, code = 도메인 3자 + 4자리(COM·DEV·APP·FAM·SYN…). 목록은 `apps/server/dana/errors.py` |
+| 응답 | gzip(1KB+), `Server-Timing`, 본문·로그에 이름·약·아픈 곳 없음 |
+| CORS | `https://localhost`(앱) · `https://dana.yoonmaru.com`만 |
+
+## 6. 배포·운영 (요약)
+
+- PR → CI(바뀐 폴더 작업만) → 팀장 병합 → main에서 배포(`DANA_DEPLOY=on`일 때). `.github/workflows/ci.yml`, 별첨 C.
+- 환경: 로컬 · CI · 가족용(Azure 일본 동부). 파일럿 환경은 [미확정](Q-27).
+- 백업: PostgreSQL 자동 7일, Key Vault 소프트 삭제 90일. 별첨 F.
+- 로그 저장소 없음(0원). 확인은 `/healthz`·`/readyz`·Server-Timing.
+
+## 7. 이 문서 이후 바뀐 것
+
+12/5 v0.6 이후 다른 세션에서 라우터(admin, drugs, legal, metrics, support, test_faults)와 워크플로우(batch-status, drug-sample)가 추가되었다. 이 문서와 별첨 A·C에는 반영하지 않았다 — [미확정] 다음 판에서 정리.
