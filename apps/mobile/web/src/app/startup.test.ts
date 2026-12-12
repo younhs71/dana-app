@@ -78,8 +78,9 @@ describe('UT-CMN06 F-01 첫 화면 먼저(폰 DB로 열고 받기는 뒤에서)'
     let called = false
     store.sync = async () => (called = true)
     const shown: unknown[] = []
+    // 링크는 브라우저에서도 받는다(캡처 ?demo&link=… → OGL), 받기(sync)만 안 부른다
     await startUp({ store, native: false, pendingLink: async () => 'x', show: (s) => shown.push(s), synced: () => 0 })
-    expect(shown).toEqual([{ me: null, link: null }])
+    expect(shown).toEqual([{ me: null, link: 'x' }])
     expect(called).toBe(false)
   })
   it('이 폰의 사람: self 우선, 없으면 한 명일 때만', () => {
@@ -91,5 +92,24 @@ describe('UT-CMN06 F-01 첫 화면 먼저(폰 DB로 열고 받기는 뒤에서)'
     ).toBe('b')
     expect(pickMine([{ id: 'a', relation: 'child' }] as never)?.id).toBe('a')
     expect(pickMine([{ id: 'a' }, { id: 'b' }] as never)).toBeUndefined()
+  })
+  it('F-03 사람이 있던 폰이 받기 뒤 비었으면(해제) revoked', async () => {
+    const store = memoryStore('local')
+    await store.write('person', { id: 'p1', relation: 'self', display_name: '하늘이' })
+    slowSync(store, async () => {
+      await store.write('person', { id: 'p1' }, { delete: true })
+    })(true)
+    let gone = 0
+    const synced: unknown[] = []
+    await startUp({
+      store,
+      native: true,
+      pendingLink: async () => null,
+      show: () => undefined,
+      synced: (me) => synced.push(me),
+      revoked: () => void gone++,
+    })
+    expect(gone).toBe(1)
+    expect(synced).toEqual([])
   })
 })

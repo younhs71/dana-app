@@ -20,13 +20,17 @@ export async function startUp(o: {
   pendingLink: () => Promise<string | null>
   show: (s: { me: string | null; link: string | null }) => void
   synced: (me: string | null) => void
+  /** F-03: 사람이 있던 폰인데 받기 뒤 사람이 없어짐(해제돼 네이티브가 사본을 비움) → O00r */
+  revoked?: () => void
 }): Promise<void> {
   const mine = pickMine(await o.store.select('person').catch(() => []))
-  const link = o.native && !mine ? await o.pendingLink().catch(() => null) : null
+  const link = !mine ? await o.pendingLink().catch(() => null) : null
   o.show({ me: mine?.id ?? null, link })
   if (!o.native) return
   const ok = await o.store.sync().catch(() => false)
   if (!ok) return
-  const after = mine ?? pickMine(await o.store.select('person').catch(() => []))
+  const now = pickMine(await o.store.select('person').catch(() => []))
+  if (mine && !now && o.revoked) return o.revoked()
+  const after = mine ?? now
   o.synced(after?.id ?? null)
 }

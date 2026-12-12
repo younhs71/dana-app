@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
 import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
-import { offlineInvites, serverInvites } from './data/invites'
+import { demoInvites, offlineInvites, serverInvites } from './data/invites'
+import { demoTransfers, offlineTransfers, serverTransfers } from './data/transfers'
 import { memoryPeople, serverPeople } from './data/people'
 import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
@@ -25,9 +26,11 @@ import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/up
 import { appFeatures } from './data/localPrefs'
 import { ChatList, ChatRoom, Home, More, MyMeds, type ScenarioGo } from './screens/Main'
 import { Display } from './screens/Display'
+import { MoveOut } from './screens/Transfer'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { startUp } from './app/startup'
+import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
 import { useBack } from './ui/back'
 import { setPersonMotion } from './ui/look'
 import { AppLock } from './ui/lock'
@@ -41,7 +44,7 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
-  | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' }
+  | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' | 'move' }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
@@ -221,7 +224,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'ring':
           return <RingSettings onBack={back} />
         case 'info':
-          return <MyInfo onBack={back} phones={() => open({ name: 'phones' })} />
+          return <MyInfo onBack={back} phones={() => open({ name: 'phones' })} move={() => open({ name: 'move' })} />
+        case 'move':
+          return <MoveOut onBack={back} />
         case 'phones':
           return <EmergencyPhones onBack={back} />
         case 'appInfo':
@@ -424,7 +429,16 @@ function Root() {
     () => (native ? serverPeople(api, store) : memoryPeople(store, memMe)),
     [native, api, store, memMe],
   )
-  const invites = useMemo(() => (native ? serverInvites(api) : offlineInvites), [native, api])
+  // 화면 캡처 · 시험(브라우저 주소 ?demo): 초대 코드 · 옮기기 번호를 고정값으로 그린다(서버 없음)
+  const demo = !native && /[?&]demo\b/.test(window.location.search)
+  const invites = useMemo(
+    () => (native ? serverInvites(api) : demo ? demoInvites : offlineInvites),
+    [native, api, demo],
+  )
+  const transfers = useMemo(
+    () => (native ? serverTransfers(api) : demo ? demoTransfers : offlineTransfers),
+    [native, api, demo],
+  )
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
@@ -448,6 +462,7 @@ function Root() {
   // 뒤 받기가 끝난 횟수 — 화면을 한 번 다시 읽게 AppProvider에 넘긴다(F-01)
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
+  const [revoked, setRevoked] = useState(isRevoked)
   useEffect(() => {
     if (native) DanaCore.webReady().catch(() => undefined)
     // F-01 첫 화면 먼저: 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록, 없으면 첫 실행. 서버 받기는 뒤에서
@@ -455,24 +470,54 @@ function Root() {
       store,
       native,
       // 초대 링크로 처음 열었으면 코드 없이 바로 잇기(OG2)
-      pendingLink: async () => (await DanaCore.pendingLink())?.token ?? null,
+      // 캡처(?demo&link=…)는 주소의 링크를 받은 초대로 본다(OGL)
+      pendingLink: async () =>
+        demo
+          ? new URLSearchParams(window.location.search).get('link')
+          : ((await DanaCore.pendingLink())?.token ?? null),
       show: setReady,
       synced: (me) => {
         setSynced((n) => n + 1)
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
         if (me && !introDone.current) setReady((r) => (r && !r.me ? { me, link: null } : r))
       },
+      // F-03: 해제돼 폰 사본이 비었으면 첫 화면을 O00r로
+      revoked: () => {
+        markRevoked()
+        setRevoked(true)
+        setReady({ me: null, link: null })
+      },
     })
-  }, [native, store])
+    // 쓰는 중에 DEV0003을 받으면: 받기로 사본을 비우고(네이티브) 처음부터 다시 연다 → O00r
+    return onRevoked(() => {
+      void store
+        .sync()
+        .catch(() => false)
+        .finally(() => window.location.reload())
+    })
+  }, [native, store, demo])
   if (!ready) return null
   return (
-    <AppProvider key={ready.me ?? 'new'} store={store} people={people} invites={invites} me={ready.me} synced={synced}>
+    <AppProvider
+      key={ready.me ?? 'new'}
+      store={store}
+      people={people}
+      invites={invites}
+      transfers={transfers}
+      me={ready.me}
+      synced={synced}
+    >
       {native && <AppLock />}
       {ready.me || onboarded ? (
         <Shell firstTime={onboarded} after={after} />
       ) : (
         <Onboarding
           link={ready.link}
+          revoked={revoked}
+          onRestart={() => {
+            clearRevoked()
+            setRevoked(false)
+          }}
           onDone={(to) => {
             introDone.current = true
             setAfter(to)

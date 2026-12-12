@@ -4,7 +4,7 @@ import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
-import { addDays, localDay, monthDay, sayTime } from '../app/time'
+import { addDays, localDay, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
 import { collect, toCsv, toJson } from '../data/exportRecords'
@@ -18,7 +18,6 @@ import { ConsentTable } from './Onboarding'
 import { ringLabel, useRingPrefs } from './Ring'
 import { useLeaveGuard } from '../ui/leave'
 import { hhmm } from '../app/time'
-import { inviteUrl, type Invite } from '../data/invites'
 import type { Row } from '../bridge/core'
 import { nowDate } from '../app/clock'
 
@@ -282,7 +281,7 @@ const useCanManage = () => useCanWrite()
  * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 내 기록 내보내기 ·
  * 기록 모두 지우기(1.5).
  */
-export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
+export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: () => void }) {
   const app = useApp()
   const me = app.persons.find((p) => p.id === app.person)
   const [name, setName] = useState('')
@@ -452,7 +451,19 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void }) {
         </div>
       )}
       <Conditions person={me} canEdit={canManage} />
-      {app.person === app.me && <MovePhone />}
+      {/* X7t 새 폰으로 옮기기(B2): 이 폰을 옮기는 것이라 보는 사람과 상관없이 한 줄 → 옮기기 QR · 번호 화면 */}
+      {app.me && props.move && (
+        <div className="group">
+          <Choice
+            chev
+            icon={ICONS.qr}
+            title="새 폰으로 옮기기"
+            sub="QR이나 번호로 새 폰에 그대로 옮겨요"
+            testid="move"
+            onClick={props.move}
+          />
+        </div>
+      )}
       <p className="section">동의</p>
       <div className="group">
         {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
@@ -875,55 +886,6 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
           <p className="sub">이 정보는 암호화해 보관하고, 잠금 화면 알림에는 나오지 않아요</p>
         </div>
       )}
-    </>
-  )
-}
-
-/** X7 새 폰으로 옮기기: 이 사람을 새 폰에 잇는 초대(링크 7일·코드 10분). 새 폰에서 '초대를 받았어요'로 넣는다 */
-function MovePhone() {
-  const app = useApp()
-  const [inv, setInv] = useState<Invite | null>(null)
-  const [err, setErr] = useState('')
-  async function make() {
-    setErr('')
-    try {
-      setInv(await app.invites.create(app.me!, 'patient_phone'))
-    } catch (e) {
-      setErr(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
-    }
-  }
-  return (
-    <>
-      <p className="section">새 폰으로 옮기기</p>
-      <div className="card">
-        {inv ? (
-          <>
-            <p>새 폰에서 다나를 열고 「초대를 받았어요」에 이 코드를 넣어요</p>
-            <p className="big-time" style={{ textAlign: 'center', letterSpacing: 4 }} aria-label="옮기기 코드">
-              {inv.code.slice(0, 3)} {inv.code.slice(3)}
-            </p>
-            <p className="sub" style={{ textAlign: 'center' }}>
-              {sayTime(inv.code_expires_at)}까지 · 10분 동안
-            </p>
-            <button
-              className="btn"
-              onClick={() =>
-                navigator.share?.({ title: '다나 옮기기', url: inviteUrl(inv.link_token) }).catch(() => undefined)
-              }
-            >
-              링크 보내기
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="sub">기록은 서버에 있어서 새 폰에 그대로 이어져요. 옛 폰은 그대로 써도 되고 지워도 돼요</p>
-            <button className="btn answer" onClick={make}>
-              옮기기 코드 만들기
-            </button>
-          </>
-        )}
-        {err && <FailNote text={err} />}
-      </div>
     </>
   )
 }

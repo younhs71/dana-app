@@ -1,4 +1,5 @@
 import { markUpdateRequired } from '../data/update'
+import { markRevoked } from '../data/revoked'
 import { Capacitor } from '@capacitor/core'
 import { DanaCore } from '../bridge/core'
 import { BRIDGE_LEVEL } from '../bridge/level'
@@ -76,14 +77,27 @@ export function createApi(base: string, auth: AuthSource, fetchImpl: FetchLike =
   return async function call<T = unknown>(req: ApiRequest): Promise<ApiResponse<T>> {
     if (!isAllowedPath(req.path)) throw new ApiError(`허용되지 않은 경로: ${req.path}`, 0)
     let res = await send(req, false)
-    if (res.status === 401) res = await send(req, true)
+    let text = await res.text()
+    if (res.status === 401) {
+      // F-03: 해제된 기기(DEV0003)면 폰 사본을 비우고 O00r로(새 토큰으로 다시 부르는 것은 그대로)
+      if (codeOf(text) === 'DEV0003') markRevoked()
+      res = await send(req, true)
+      text = await res.text()
+    }
     if (res.status === 426) {
       // FR-PLT-005: 어느 화면에서든 오류 문구 대신 X14a
       markUpdateRequired()
       throw new ApiError('앱 업데이트가 필요해요', 426)
     }
-    const text = await res.text()
     return { status: res.status, data: text ? (JSON.parse(text) as T) : null }
+  }
+}
+
+function codeOf(text: string): string | undefined {
+  try {
+    return (JSON.parse(text) as { code?: string }).code
+  } catch {
+    return undefined
   }
 }
 

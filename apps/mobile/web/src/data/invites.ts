@@ -17,6 +17,8 @@ export interface Invites {
     link_token?: string
     me?: { display_name: string }
   }): Promise<{ person_id: string; role: string; guardian_name?: string }>
+  /** 희성님 12/12 23:14: 코드(10분)가 지나면 '새 코드 받기' — 같은 초대에 새 코드, 링크(7일)는 그대로 */
+  renewCode(inviteId: string): Promise<Pick<Invite, 'code' | 'code_expires_at'>>
 }
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
@@ -53,6 +55,11 @@ export function serverInvites(call: Call): Invites {
         throw new InviteError(INVITE_ERRORS[r.data?.code ?? ''] ?? '연결하지 못했어요')
       return r.data
     },
+    async renewCode(inviteId) {
+      const r = await call<Invite>({ method: 'POST', path: `/v1/invites/${inviteId}/code`, body: {} }).catch(() => null)
+      if (!r || r.status !== 200 || !r.data) throw failOf(r)
+      return r.data
+    },
   }
 }
 
@@ -60,6 +67,20 @@ export function serverInvites(call: Call): Invites {
 export const offlineInvites: Invites = {
   create: () => Promise.reject(new NeedNetwork('서버 없음')),
   accept: () => Promise.reject(new NeedNetwork('서버 없음')),
+  renewCode: () => Promise.reject(new NeedNetwork('서버 없음')),
+}
+
+/** 화면 캡처 · 시험용(브라우저 주소에 ?demo): 고정 코드로 화면만 그린다(서버에 아무것도 만들지 않음) */
+export const demoInvites: Invites = {
+  create: async () => ({
+    invite_id: 'demo',
+    link_token: 'demo-link',
+    code: '482915',
+    link_expires_at: '2026-12-14T00:30:00Z',
+    code_expires_at: '2026-12-07T00:40:00Z',
+  }),
+  accept: () => Promise.reject(new NeedNetwork('서버 없음')),
+  renewCode: async () => ({ code: '615203', code_expires_at: '2026-12-07T00:50:00Z' }),
 }
 
 /** 초대 링크(앱 링크). 받은 폰에서 열면 OGL/K1 */

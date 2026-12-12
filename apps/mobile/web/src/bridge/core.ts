@@ -48,6 +48,8 @@ export interface DanaCorePlugin {
     storeUrl?: string
     /** 개발 빌드인지(시험 채널 같은 개발용 줄을 보일지) */
     debug?: boolean
+    /** B2: scanQr()가 있는 APK(없으면 'QR 찍기' 버튼을 숨기고 번호로) */
+    scanQr?: boolean
   }>
   /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
@@ -120,6 +122,8 @@ export interface DanaCorePlugin {
   askNano(): Promise<{ unavailable: boolean; text?: string | null }>
   /** 사진 읽기가 끝났으면 사진을 지운다 */
   dropPhoto(): Promise<void>
+  /** B2 QR 찍기(appInfo().scanQr가 있는 APK만). 글만 돌려준다 */
+  scanQr(): Promise<{ text?: string; cancelled?: boolean; error?: string }>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */

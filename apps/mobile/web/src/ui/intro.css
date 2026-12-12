@@ -1,0 +1,508 @@
+/* B2 인트로 · 가족 연결 · 새 폰 (와이어프레임 B4 v4.3). dana-b4.css 토큰만 쓴다(hex · 단계 밖 px 금지). */
+.intro .top {
+  background: var(--bg);
+  border-bottom: 0;
+}
+.intro .top h1 {
+  font-size: var(--t-head);
+}
+.intro-ask {
+  align-items: flex-start;
+}
+.intro-ask .kicker {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.intro-ask .q {
+  margin-top: 2px;
+}
+.why.lead {
+  margin: 0;
+  font-size: var(--t-lead);
+}
+.intro .body {
+  gap: 14px;
+}
+
+/* 6자리 큰 숫자 칸 */
+.code-input {
+  text-align: center;
+  font-size: var(--t-num);
+  font-weight: var(--w-heavy);
+  letter-spacing: 8px;
+}
+.code-field {
+  min-height: 72px;
+  border: 2px solid var(--text);
+  border-radius: var(--r-btn);
+}
+.qr-box {
+  align-self: center;
+  width: 200px;
+  padding: var(--s-2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+}
+.qr-box svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: var(--text);
+}
+
+/* 체크 동그라미 */
+.tick {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-primary);
+}
+.tick.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+/* O00 · O00r 첫 화면 */
+.splash {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--s-2);
+}
+.splash .wordmark-pic {
+  width: 230px;
+  height: auto;
+  mix-blend-mode: multiply;
+}
+.splash .emblem-pic {
+  width: 205px;
+  height: auto;
+  margin-top: var(--s-3);
+}
+.splash .line1 {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-h2);
+  font-weight: var(--w-heavy);
+  line-height: var(--lh-tight);
+}
+.splash .line2 {
+  margin: 0;
+  font-size: var(--t-body-lg);
+  color: var(--text-sub);
+}
+.splash .line3 {
+  margin: 0;
+  font-size: var(--t-body);
+  color: var(--accent);
+}
+.splash .notice-box {
+  margin-top: var(--s-3);
+  text-align: center;
+}
+
+/* O01 · O02 머리: 점 단계 + 꼬리표 */
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+}
+.dots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-tail);
+  background: var(--line);
+}
+.dots i.on {
+  width: 22px;
+  background: var(--accent);
+}
+.dots span {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.kicker-line {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.feature {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 14px;
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+.feature img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex: none;
+  mix-blend-mode: multiply;
+}
+.feature .sym {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: var(--r-btn);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.feature b {
+  display: block;
+  font-size: var(--t-title);
+}
+.feature small {
+  display: block;
+  font-size: var(--t-body);
+  color: var(--text-sub);
+  line-height: var(--lh);
+}
+
+/* O02 연습 칸 */
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+.practice .label {
+  margin: 0;
+}
+.scale5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.scale5 button {
+  min-height: 64px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.scale5 button b {
+  font-size: var(--t-title);
+}
+.scale5 button small {
+  font-size: var(--t-2xs);
+  color: var(--text-sub);
+}
+.scale5 button.l4,
+.scale5 button.l5 {
+  background: var(--accent-soft);
+}
+.scale5 button.on {
+  border: 2px solid var(--text);
+}
+.scale-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.practice-line {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  padding: var(--s-4);
+  border-radius: var(--r-btn);
+  border: 2px solid var(--text);
+  background: var(--surface);
+}
+.practice-line .mark {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.practice-line b {
+  display: block;
+  font-size: var(--t-lead);
+}
+.practice-line small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+
+/* 연도 칸(OP2 · OP8) */
+.year-steps {
+  display: flex;
+  gap: var(--s-2);
+}
+.year-steps .btn {
+  flex: 1;
+  height: 54px;
+}
+.year-steps .btn.mid {
+  flex: 1.3;
+  font-size: var(--t-title);
+}
+
+/* OP7 병 칩 3열 */
+.chips.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.chips.grid3 .chip {
+  justify-content: center;
+}
+
+/* OP11 묶음 칸: 할 수 있는 일 · 알림 */
+.kv {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--t-body);
+}
+.kv:last-child {
+  border-bottom: 0;
+}
+.kv > span:first-child {
+  width: 88px;
+  flex: none;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+}
+.kv b {
+  font-size: var(--t-body);
+}
+
+/* O10 · OG10 준비 완료 */
+.done-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s-1);
+}
+.done-head img {
+  width: 114px;
+  height: auto;
+}
+.done-head .kicker-line {
+  margin-top: var(--s-1);
+}
+.done-head .q {
+  text-align: center;
+}
+.done-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 56px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.done-row:last-child {
+  border-bottom: 0;
+}
+.done-row .grow b {
+  display: block;
+  font-size: var(--t-body-lg);
+}
+.done-row .grow small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.done-row .fix {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+  min-height: var(--h-tap);
+}
+
+/* OG8 잠금 화면 모형 */
+.lock-mock {
+  padding: var(--s-3);
+  border-radius: var(--r-btn);
+  background: var(--dark-bg);
+}
+.lock-mock .note {
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.lock-mock .meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.lock-mock .note b {
+  font-size: var(--t-body);
+}
+.dot-list {
+  margin: 0;
+  padding-left: var(--s-4);
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+  line-height: var(--lh);
+}
+
+/* 동의 묶음(OP5a) */
+.agree-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+  text-align: left;
+  color: var(--text);
+}
+.agree-card.on {
+  border: 2px solid var(--text);
+}
+.agree-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 56px;
+}
+.agree-line .agree-tap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-body);
+  font-weight: var(--w-bold);
+  text-align: left;
+  color: var(--text);
+  padding: 8px 0;
+}
+.agree-line .more {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+  min-height: var(--h-tap);
+}
+.need {
+  font-size: var(--t-xs);
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+
+/* QR 찍기 · 큰 번호(평문) · 연도 넣기 */
+.btn.scan {
+  height: 52px;
+  gap: var(--s-2);
+  font-size: var(--t-body);
+}
+.code-plain {
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-num);
+  font-weight: var(--w-heavy);
+  letter-spacing: 8px;
+}
+.field.code-field .code-input {
+  text-align: center;
+  font-size: var(--t-num);
+  font-weight: var(--w-heavy);
+  letter-spacing: 8px;
+}
+.field.year input.num {
+  flex: none;
+  width: 4.4ch;
+  text-align: right;
+}
+.field.year .unit {
+  font-size: var(--t-title);
+  font-weight: var(--w-heavy);
+}
+.field.year .age {
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+.center-note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+
+/* 아래 보조 버튼을 테두리 버튼으로(X7t '새 번호 받기' L 64 — theme.css 옛 규칙은 링크 모양) */
+.next .btn.l.boxed:not(.warn) {
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--w-heavy);
+  text-decoration: none;
+}
+
+/* 초대 코드 칸(OP11q · OF1 · F2): 테두리 안에 받는 사람 · 코드 · 기한 */
+.code-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-4);
+  border: 2px solid var(--text);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+}
+.code-card .label,
+.code-card .center-note {
+  margin: 0;
+}
+
+/* 동의 한 칸씩(OP5a) */
+.agree-box {
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 0 var(--s-3);
+}

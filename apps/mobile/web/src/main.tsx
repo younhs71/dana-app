@@ -4,6 +4,7 @@ import { App } from './App'
 // 디자인 기반(B0 · D-1): 앱 화면 CSS 다음에 디자인 시스템(dana-b4.css v1.2) — 같은 선택자는 두 곳에 두지 않는다
 import './ui/theme.css'
 import './ui/dana-b4.css'
+import './ui/intro.css'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { installKeyboardFollow } from './ui/keyboard'
 import { applyLook } from './ui/look'
