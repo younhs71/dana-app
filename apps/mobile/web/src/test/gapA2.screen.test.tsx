@@ -82,7 +82,7 @@ describe('D-045 M9 언제부터 그만', () => {
 })
 
 describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
-  it('D-045 필요할 때 약: 간격 안이면 다음 때를 크게 + 막대', async () => {
+  it('M8 · M8c(B3, 와이어프레임 B4 v4.5): 간격 안에서 지금 먹었어요 → 한 번 더 볼게요(막지 않음)', async () => {
     const { ctx, me } = await meCtx()
     const m = newId()
     await ctx.store.write('medication', { id: m, person_id: me, bundle_id: 'b', name: '약A', is_prn: true })
@@ -94,7 +94,15 @@ describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
       taken_at: new Date(Date.now() - 60 * 60_000).toISOString(),
     })
     renderWith(<PrnTake onBack={vi.fn()} addPrn={vi.fn()} />, ctx, me)
-    expect(await screen.findByTestId('P1-next')).toBeTruthy()
+    expect((await screen.findByTestId('M8-med')).textContent).toContain('4시간 간격')
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('M8-take'))
+    })
+    expect(screen.getByTestId('M8c-why').textContent).toContain('1시간 0분 전')
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('M8c-yes'))
+    })
+    expect(await ctx.store.select('prn_dose', { person_id: me })).toHaveLength(2)
   })
 
   it('D-046 밤 정리: 먹었어요 기록이 있으면 흐린 줄 + 고치기', async () => {

@@ -1856,7 +1856,7 @@ function Manual(props: {
   const [special, setSpecial] = useState(false)
   const amount = m.lines[0]?.amount ?? 1
   const slots = m.lines.filter((l) => l.slot).map((l) => l.slot!)
-  const ok = m.name.trim() && m.lines.length > 0
+  const ok = m.name.trim() && (m.lines.length > 0 || Boolean(m.prn))
   const cands =
     props.dict && m.name.trim().length >= 2
       ? props.dict

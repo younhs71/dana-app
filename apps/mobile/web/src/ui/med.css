@@ -362,3 +362,98 @@
 .mn .choice.lead .chev {
   color: var(--on-primary);
 }
+/* B3 M6 내 약(와이어프레임 B4 v4.5): 시각 카드 · 필요할 때 카드 · 아래 남은 양 띠 */
+.m6-pause {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--t-sm);
+}
+.m6-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.m6-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  padding: var(--s-3) var(--s-4);
+}
+.m6-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+.m6-head b {
+  font-size: var(--t-body-lg);
+}
+.m6-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.m6-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.m6-row small {
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.m6-supply {
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--t-sm);
+}
+/* B3 M8 필요할 때 약 · M8c 한 번 더 볼게요 */
+.m8-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.m8-name {
+  font-size: var(--t-h3);
+}
+.m8-tiles {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.m8-tiles span {
+  flex: 1;
+  text-align: center;
+  background: var(--bg);
+  border-radius: var(--r-md);
+  padding: var(--s-2);
+  font-size: var(--t-sm);
+}
+.m8-note {
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+.m8-other {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.m8-direct {
+  position: relative;
+}
+.m8-direct input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.m8-when .chip {
+  flex: 1;
+  justify-content: center;
+}

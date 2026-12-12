@@ -155,6 +155,12 @@ for (const [i, m] of MEDS.slice(0, 3).entries()) {
   if (i < 2) await tid('MNA1-next-med')
 }
 await shot('MNA1')
+// 필요할 때 약 하나(M6 아래 카드 · M8)
+await tid('MNA1-next-med')
+await page.getByTestId('MNA1-name').fill(MEDS[3])
+await tid('MNA1-direct')
+await tid('MN321a-kind-prn')
+await page.locator('[data-testid$="MN321a-ok"]').click({ timeout: 5000 })
 await tid('MNA1-done')
 await shot('MN31')
 await branch('MN52·MN321', async () => {
@@ -249,6 +255,20 @@ for (const [tab, id] of [
     await shot(id)
   })
 }
+await branch('M8·M8c', async () => {
+  await click('내 약', true)
+  await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click({ timeout: 3000 })
+  await page.waitForTimeout(300)
+  await tid('M8-take')
+  await shot('M8')
+  await tid('M8-take') // 하루 2번까지 → 세 번째에 한 번 더 묻기
+  await tid('M8-take')
+  await page.waitForTimeout(300)
+  await shot('M8c')
+  await tid('M8c-no')
+  await click('뒤로')
+  await click('더보기', true)
+})
 
 // ── 더보기 아래 ─────────────────────────────────────────────
 await branch('X10·X11·X11a·X12a·X13', async () => {

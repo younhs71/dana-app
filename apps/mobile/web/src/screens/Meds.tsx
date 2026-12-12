@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useApp, useCanWrite, useRows, useWriterName } from '../app/context'
-import { josa, ro } from '../app/josa'
+import { useApp, useCanWrite, useRows } from '../app/context'
+import { ro } from '../app/josa'
 import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
@@ -16,43 +16,62 @@ import { now as nowMs, nowDate } from '../app/clock'
 export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   const app = useApp()
   const where = app.person ? { person_id: app.person } : null
-  const meds = useRows('medication', where).filter((m) => m.is_prn)
+  const meds = useRows('medication', where).filter((m) => m.is_prn && !m.deleted_at)
   const rules = useRows('prn_rule', where)
   const doses = useRows('prn_dose', where, 'taken_at desc', 200)
-  const [ask, setAsk] = useState<Row | null>(null)
+  const [pick, setPick] = useState<string | null>(null)
+  const [ask, setAsk] = useState(false)
+  const [when, setWhen] = useState<string | null>(null) // 먹은 시각 고르기 시트(M8 아래 링크)
   const [done, setDone] = useState('')
-  // I-053: 보호자 폰은 '먹였어요', 먹은 때 옆에 누가 적었는지
+  // I-053: 보호자 폰은 '먹였어요'
   const other = app.person !== app.me
   const ate = other ? '먹였어요' : '먹었어요'
-  const writerName = useWriterName(app.person)
-  const byWho = (d: Row) =>
-    d.entered_by && d.entered_by !== app.person ? ` ${josa(writerName(String(d.entered_by)) || '가족', '가')}` : ''
   const today = todayIso()
-  const todayOf = (m: Row) =>
-    doses.filter((d) => d.medication_id === m.id && todayIso(new Date(String(d.taken_at))) === today)
-  const maxOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.max_per_day ?? 0)
-  const gapOf = (m: Row) => Number(rules.find((r) => r.medication_id === m.id)?.interval_hint_min ?? 0)
+  const m = meds.find((x) => x.id === pick) ?? meds[0]
+  const rest = meds.filter((x) => x !== m)
+  const ruleOf = (x: Row) => rules.find((r) => r.medication_id === x.id)
+  const ruleLine = (x: Row) => {
+    const r = ruleOf(x)
+    return [
+      r?.max_per_day ? `하루 ${Number(r.max_per_day)}번까지` : '',
+      r?.interval_hint_min ? `${Number(r.interval_hint_min) / 60}시간 간격` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  const todayOf = (x: Row) =>
+    doses.filter((d) => d.medication_id === x.id && todayIso(new Date(String(d.taken_at))) === today)
+  const last = m ? doses.find((d) => d.medication_id === m.id) : undefined
+  const lastToday = m ? todayOf(m)[0] : undefined
 
-  async function take(m: Row) {
-    const now = nowDate().toISOString()
+  /** M8c: 하루 횟수를 넘었거나 간격 안이면 한 번 더 묻기(막지 않음) */
+  function needAsk(x: Row, at: number): boolean {
+    const r = ruleOf(x)
+    const max = Number(r?.max_per_day ?? 0)
+    const gap = Number(r?.interval_hint_min ?? 0)
+    if (max && todayOf(x).length >= max) return true
+    return Boolean(gap && last && at - Date.parse(String(last.taken_at)) < gap * 60_000)
+  }
+  async function take(x: Row, at: number) {
+    const iso = new Date(at).toISOString()
     await app.store.write('prn_dose', {
       id: newId(),
       person_id: app.person,
-      medication_id: m.id,
-      taken_at: now,
+      medication_id: x.id,
+      taken_at: iso,
       entered_by: app.me,
       entered_via: app.person === app.me ? 'self' : 'guardian',
     })
     app.bump()
-    setAsk(null)
-    setDone(
-      `${String(m.name)} · ${hhmm(now)} ${other ? '먹였다고' : '먹었다고'} 적었어요. 1시간 뒤에 지금은 어떤지 물어볼게요`,
-    )
+    setAsk(false)
+    setWhen(null)
+    setDone(`${String(x.name)} · ${hhmm(iso)} ${other ? '먹였다고' : '먹었다고'} 적었어요`)
   }
+  const tryTake = (at: number) => (m ? (needAsk(m, at) ? setAsk(true) : void take(m, at)) : undefined)
 
-  return (
-    <Screen id="P1" title="필요할 때 약" onBack={props.onBack}>
-      {meds.length === 0 ? (
+  if (!m)
+    return (
+      <Screen id="M8" title="필요할 때 약" onBack={props.onBack}>
         <div className="empty">
           <Badge d={ICONS.drop} />
           <p className="sub">적어 둔 필요할 때 약이 없어요</p>
@@ -60,82 +79,140 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
             필요할 때 약 넣기
           </button>
         </div>
-      ) : (
-        // I-013: 약마다 카드 한 장(바깥 묶음 테두리 없이)
+      </Screen>
+    )
+  const ago = lastToday ? agoText(nowMs() - Date.parse(String(lastToday.taken_at))) : ''
+  const gapH = Number(ruleOf(m)?.interval_hint_min ?? 0) / 60
+  return (
+    <Screen
+      id="M8"
+      title="필요할 때 약"
+      onBack={props.onBack}
+      footer={
         <>
-          {meds.map((m) => {
-            const t = todayOf(m)
-            const max = maxOf(m)
-            const rule = rules.find((r) => r.medication_id === m.id)
-            const gap = Number(rule?.interval_hint_min ?? 0)
-            const last = doses.find((d) => d.medication_id === m.id)
-            const nextAt = gap && last ? new Date(Date.parse(String(last.taken_at)) + gap * 60_000) : null
-            const early = nextAt !== null && nextAt.getTime() > nowMs()
-            return (
-              <div key={m.id} className="card">
-                <div className="row">
-                  <Badge d={ICONS.drop} small />
-                  <span className="grow">
-                    <strong>{String(m.name)}</strong>
-                    <small className="sub" style={{ display: 'block' }}>
-                      {rule?.when_text ? `${String(rule.when_text)} · ` : ''}오늘 {t.length}번
-                      {max ? ` / 많아도 ${max}번` : ''}
-                    </small>
-                  </span>
-                </div>
-                {early && (
-                  // MP4 약 정보에 적힌 간격으로 본 다음 시각(안내만, 막지 않음)
-                  // D-045: 다음 시각을 크게 + 지난 간격 막대(B4 MP4·M8b)
-                  <div className="next-ok" role="status" data-testid="P1-next">
-                    <small className="sub">다음에 먹을 수 있는 때</small>
-                    <strong className="next-ok-time">{hhmm(nextAt!.toISOString())}부터</strong>
-                    <div className="gap-bar" aria-hidden>
-                      <span
-                        style={{
-                          width: `${Math.min(100, Math.max(0, 100 - ((nextAt!.getTime() - nowMs()) / (gap * 60_000)) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                    <small className="sub">약 정보 간격 {gap / 60}시간 · 안내만 해요</small>
-                  </div>
-                )}
-                {t.length > 0 && (
-                  <small className="sub">
-                    오늘 먹은 때 · {t.map((d) => `${hhmm(String(d.taken_at))}${byWho(d)}`).join(' · ')}
-                  </small>
-                )}
-                <button
-                  className={early ? 'btn small' : 'btn small answer'}
-                  onClick={() => (early || (max && t.length >= max) ? setAsk(m) : take(m))}
-                >
-                  지금 {ate}
-                </button>
-              </div>
-            )
-          })}
+          <button className="btn primary" data-testid="M8-take" onClick={() => tryTake(nowMs())}>
+            지금 {ate}
+          </button>
+          <button className="link" data-testid="M8-when" onClick={() => setWhen('now')}>
+            먹은 시각 고르기
+          </button>
+        </>
+      }
+    >
+      <div className="card m8-card" data-testid="M8-med">
+        <b className="m8-name">{String(m.name)}</b>
+        <small className="sub">{[ruleLine(m), '의사가 정해 준 값'].filter(Boolean).join(' · ')}</small>
+        <div className="m8-tiles">
+          <span>
+            오늘 <b>{todayOf(m).length}번</b>
+          </span>
+          <span>
+            마지막 <b>{last ? ampmOf(String(last.taken_at)) : '-'}</b>
+          </span>
+        </div>
+      </div>
+      <p className="card m8-note">먹은 뒤 1시간쯤 지나 여남이가 '좀 나아졌어요?' 물어요</p>
+      {done && (
+        <p className="notice" role="status">
+          {done}
+        </p>
+      )}
+      {rest.length > 0 && (
+        <>
+          <p className="label">다른 필요할 때 약</p>
+          {rest.map((x) => (
+            <button key={String(x.id)} className="card m8-other" onClick={() => setPick(String(x.id))}>
+              <b className="grow">{String(x.name)}</b>
+              <small className="sub">{ruleLine(x).split(' · ')[0]}</small>
+            </button>
+          ))}
         </>
       )}
-      {done && <p className="notice">{done}</p>}
-      <p className="sub">의사가 다르게 말했으면 의사 말을 따르세요</p>
+      {when && !ask && (
+        <Sheet title="먹은 시각" onClose={() => setWhen(null)} screenId="M8t">
+          <WhenChips value={when} onChange={setWhen} />
+          <button className="btn primary" onClick={() => tryTake(whenAt(when))}>
+            {other ? '먹였다고' : '먹었다고'} 적기
+          </button>
+        </Sheet>
+      )}
       {ask && (
-        <Sheet title="한 번 더 볼게요" onClose={() => setAsk(null)}>
-          <p>
-            오늘 {todayOf(ask).length}번 적혀 있어요.
-            {maxOf(ask) ? ` 받을 때 적어 둔 횟수는 하루 ${maxOf(ask)}번까지예요.` : ''}
-            {gapOf(ask) ? ` 약 정보에 적힌 간격은 ${gapOf(ask) / 60}시간이에요.` : ''}
-          </p>
-          <p className="sub">먹기 전이라면 약사나 의사에게 한 번 물어보세요.</p>
-          {/* D-061: 간격 안이면 '안 적을게요'가 먼저(주 버튼), 그래도 적기는 보통 버튼 */}
-          <button className="btn primary" onClick={() => setAsk(null)}>
-            안 적을게요
-          </button>
-          <button className="btn" onClick={() => take(ask)}>
-            그래도 {other ? '먹였다고' : '먹었다고'} 적기
-          </button>
+        <Sheet title="한 번 더 볼게요" onClose={() => setAsk(false)} screenId="M8c">
+          <div className="card m8-card">
+            <b>{String(m.name)}</b>
+            <small className="sub">{[ruleLine(m), '의사가 정해 준 값'].filter(Boolean).join(' · ')}</small>
+          </div>
+          {/* 색 규칙: 빨강은 119 · 긴급 · 삭제만 → 확인할 값은 노랑(confirm-box) */}
+          <div className="confirm-box" data-testid="M8c-why">
+            <b>
+              오늘 {todayOf(m).length}번 적혀 있어요{ago ? ` · ${ago}` : ''}
+            </b>
+            <br />
+            {gapH ? `적어 둔 간격은 ${gapH}시간이에요. ` : ''}그래도 {other ? '먹였다고' : '먹었다고'} 적을까요?
+          </div>
+          <p className="label">먹은 시각</p>
+          <WhenChips value={when ?? 'now'} onChange={setWhen} />
+          <div className="btn-row">
+            <button className="btn l" data-testid="M8c-no" onClick={() => setAsk(false)}>
+              안 적을게요
+            </button>
+            <button className="btn l primary" data-testid="M8c-yes" onClick={() => void take(m, whenAt(when ?? 'now'))}>
+              그래도 {other ? '먹였다고' : '먹었다고'} 적기
+            </button>
+          </div>
         </Sheet>
       )}
     </Screen>
   )
+}
+
+/** 먹은 시각 칩: 지금 · 10분 전 · 30분 전 · 직접(시:분) */
+function WhenChips(props: { value: string; onChange: (v: string) => void }) {
+  const opts: [string, string][] = [
+    ['now', '지금'],
+    ['10', '10분 전'],
+    ['30', '30분 전'],
+  ]
+  const direct = !opts.some(([v]) => v === props.value)
+  return (
+    <div className="chips m8-when">
+      {opts.map(([v, label]) => (
+        <button key={v} className={props.value === v ? 'chip on' : 'chip'} onClick={() => props.onChange(v)}>
+          {label}
+        </button>
+      ))}
+      <label className={direct ? 'chip on m8-direct' : 'chip m8-direct'}>
+        {direct ? props.value : '직접'}
+        <input
+          type="time"
+          aria-label="먹은 시각 직접"
+          value={direct ? props.value : ''}
+          onChange={(e) => e.target.value && props.onChange(e.target.value)}
+        />
+      </label>
+    </div>
+  )
+}
+
+function whenAt(v: string): number {
+  if (v === 'now') return nowMs()
+  if (/^\d+$/.test(v)) return nowMs() - Number(v) * 60_000
+  const d = nowDate()
+  const [h, mi] = v.split(':').map(Number)
+  d.setHours(h, mi, 0, 0)
+  return d.getTime()
+}
+
+function agoText(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000))
+  const h = Math.floor(min / 60)
+  return h ? `${h}시간 ${min % 60}분 전` : `${min}분 전`
+}
+
+function ampmOf(iso: string): string {
+  const t = hhmm(iso)
+  const [h, m] = t.split(':').map(Number)
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
 }
 
 /**
