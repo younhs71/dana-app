@@ -464,6 +464,9 @@
   font-size: var(--t-num);
   font-weight: var(--w-heavy);
   letter-spacing: 8px;
+  /* R-16: 입력칸 기본 너비(size=20)가 칸 밖으로 밀지 않게 칸 안에 가둔다 */
+  min-width: 0;
+  width: 100%;
 }
 .field.year input.num {
   flex: none;

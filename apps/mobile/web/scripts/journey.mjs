@@ -125,7 +125,9 @@ await step('C6 메모', async () => {
   await see('점심 늦게 먹음')
 })
 await step('S1 아픈 곳 기록', async () => {
-  await click('아픈 곳 기록하기')
+  // B4: 답한 뒤 열린 할 일이 있으면 아래 줄이 [＋ | 메시지 적기]라서 ＋ 판의 '아픈 곳'으로 간다
+  await click('더 하기')
+  await click('아픈 곳', true)
   await page.locator('.tiles button').first().click()
   await page.locator('.scale button').nth(2).click()
   // 2차 G7: S1은 대화방 위 시트 — 뒤 화면의 '아픈 곳 기록하기'와 헷갈리지 않게 정확히
@@ -230,7 +232,8 @@ await step('S9·S10 아플 때 카드 적기 → 기록하면 카드', async () 
     .getByRole('button', { name: /여남이/ })
     .first()
     .click()
-  await click('아픈 곳 기록하기')
+  await click('더 하기')
+  await click('아픈 곳', true)
   await page.locator('.tiles button').first().click()
   await page.locator('.scale button').nth(3).click()
   await click('기록하기', true)
@@ -279,15 +282,21 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
   await click('나중에 할게요')
   await click('폰이 없어요')
   await click('시작하기')
+  // 보호자 길은 시작 뒤에 알림 미리보기(2/2)가 한 번 더 있다: 허락 창 없이 계속
+  await click('알림 없이 계속')
+  await see('준비 완료')
+  await click('시작하기') // 준비 완료 화면
   await page.waitForTimeout(400)
   await click('알았어요').catch(() => undefined)
   await see('대화')
 })
+// B5: 아이 방(하늘이 · 엄마 방)은 KidRoom이라 '남은 준비'가 없다. C11은 내 방(나의 약과 몸)의 '할 일' 줄에서 연다
 await step('C11 남은 준비: 병 이름 적기 안내', async () => {
   await page
-    .getByRole('button', { name: /하늘이/ })
+    .getByRole('button', { name: /나의 약과 몸/ })
     .first()
     .click()
+  await click('펼치기')
   await see('병 이름 적기')
   await click('뒤로')
 })
