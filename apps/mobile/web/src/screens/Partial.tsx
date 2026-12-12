@@ -1,3 +1,4 @@
+import { liveItems } from '../data/medDraft'
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import type { Dose } from '../bridge/core'
@@ -13,9 +14,13 @@ import { Check, Sheet } from '../ui/kit'
 export type DoseMed = { id: string; name: string }
 
 /** 그 회차(일정)에 든 약 이름들 */
-export function useDoseMeds(d: Pick<Dose, 'scheduleId' | 'bundleId'> | undefined): DoseMed[] {
-  const items = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
+export function useDoseMeds(
+  d: (Pick<Dose, 'scheduleId' | 'bundleId'> & { plannedAt?: string }) | undefined,
+): DoseMed[] {
+  const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
   const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
+  // B3: 같은 칸이라도 그날 이미 끝난 약은 빼기(일정은 칸의 가장 늦은 약까지 이어짐)
+  const items = d?.plannedAt ? liveItems(all, meds, d.plannedAt.slice(0, 10)) : all
   return items
     .filter((i) => !i.deleted_at)
     .map((i) => ({

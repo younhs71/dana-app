@@ -120,6 +120,39 @@ export class DrugDict {
     return live.length ? live : ids
   }
 
+  /**
+   * ER-16 함량 형제: 이름(함량 뺀 것)이 같은 정상 품목의 이름이 둘 이상이면 그 이름들(예 A약 50mg · 100mg).
+   * 하나뿐이면 빈 배열(MN31 그대로), 둘 이상이면 MN32 노란 카드에서 함량을 고른다
+   */
+  siblings(name: string): string[] {
+    const ids = this.byCore.get(core(key(name)))
+    if (!ids) return []
+    const names = [
+      ...new Set(
+        this.pick(ids)
+          .filter((i) => this.rows[i][4] !== 1)
+          .map((i) => this.rows[i][2]),
+      ),
+    ]
+    return names.length > 1 ? names.slice(0, 3) : []
+  }
+
+  /** ER-03 이름 후보: 앞부분이 맞는 정상 품목 이름 최대 n개(MNA1 직접 입력 · MN32 잘린 이름) */
+  prefix(q: string, n = 3): Match[] {
+    const c = core(key(q))
+    if (c.length < 2) return []
+    const out: Match[] = []
+    const seen = new Set<string>()
+    for (const g of [c.slice(0, 2)])
+      for (const i of this.gramIdx.get(g) ?? []) {
+        if (this.rows[i][4] === 1 || !this.cores[i].startsWith(c) || seen.has(this.rows[i][2])) continue
+        seen.add(this.rows[i][2])
+        out.push(this.hit(i, 'prefix'))
+        if (out.length >= n) return out
+      }
+    return out
+  }
+
   match(name: string, code?: string): Match | null {
     if (code) {
       // 글자 인식이 첫 숫자를 영문으로 읽은 것('D73400340')은 숫자만으로도 찾아본다

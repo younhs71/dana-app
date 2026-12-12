@@ -1,3 +1,4 @@
+import { liveItems } from '../data/medDraft'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
@@ -80,8 +81,9 @@ export function useTwinName(dose: Dose, meds: { name: string }[]): string {
 
 /** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩") */
 export function useDoseLine(d: Dose | undefined): string {
-  const items = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
+  const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
   const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
+  const items = d ? liveItems(all, meds, d.plannedAt.slice(0, 10)) : all
   if (!d || items.length === 0) return ''
   const amounts = items.map((i) => {
     const m = meds.find((x) => x.id === i.medication_id)

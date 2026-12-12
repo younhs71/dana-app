@@ -9,12 +9,11 @@ import { memoryPeople, serverPeople } from './data/people'
 import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
 import { memoryStore, nativeStore, type Store } from './data/store'
-import { AddMed } from './screens/AddMed'
+import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite, InviteAccept } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
-import { LifeTime } from './screens/LifeTime'
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { RingSettings } from './screens/Ring'
@@ -260,9 +259,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             />
           )
         case 'add':
-          return <AddMed onClose={back} onDone={() => tab('M6')} />
+          return <MedNew onBack={back} onDone={() => tab('M6')} />
         case 'life':
-          return <LifeTime onBack={back} />
+          return <LifeTimeEdit onBack={back} />
         case 'timer':
           return <ImportantTimer recordId={route.record} onDone={back} openInfo={() => open({ name: 'info' })} />
         case 'places':

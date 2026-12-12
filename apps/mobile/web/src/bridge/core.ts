@@ -50,6 +50,8 @@ export interface DanaCorePlugin {
     debug?: boolean
     /** B2: scanQr()가 있는 APK(없으면 'QR 찍기' 버튼을 숨기고 번호로) */
     scanQr?: boolean
+    /** B3: readImage()가 있는 APK(없으면 MN1c는 폰 카메라 앱 · 사진첩은 한 장씩 readPhoto) */
+    readImage?: boolean
   }>
   /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
@@ -115,6 +117,11 @@ export interface DanaCorePlugin {
    * 사진은 askNano·dropPhoto를 부를 때까지만 앱 안 캐시에 둔다
    */
   readPhoto(options: { source?: 'camera' | 'gallery' }): Promise<{
+    cancelled: boolean
+    lines: { text: string; x: number; y: number; h: number }[]
+  }>
+  /** B3 MN1c · 사진첩 여러 장: 화면이 찍은(고른) JPEG 한 장(data URL 또는 base64)을 폰 안에서 읽는다 */
+  readImage(options: { jpeg: string }): Promise<{
     cancelled: boolean
     lines: { text: string; x: number; y: number; h: number }[]
   }>

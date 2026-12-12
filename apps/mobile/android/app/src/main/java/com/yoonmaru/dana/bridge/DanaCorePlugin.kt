@@ -88,6 +88,8 @@ class DanaCorePlugin : Plugin() {
                 .put("updateState", true)
                 // B2 QR 찍기(OG2 초대 · O03a 옮겨오기): scanQr()
                 .put("scanQr", true)
+                // B3 MN1c · 사진첩 여러 장: 화면이 찍은(고른) 사진 한 장을 넘겨 폰 안에서 읽기 readImage()
+                .put("readImage", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -441,6 +443,24 @@ class DanaCorePlugin : Plugin() {
         EnvelopeReader.photoFile(context).delete()
         lastLines = null
         camera(call)
+    }
+
+    /**
+     * B3 MN1c(화면 가득 카메라) · 사진첩 여러 장: 화면이 넘긴 JPEG(base64) 한 장을 캐시에 두고 읽는다.
+     * 사진은 폰 밖으로 나가지 않고, askNano · dropPhoto를 부를 때까지만 캐시에 둔다(readPhoto와 같음)
+     */
+    @PluginMethod
+    fun readImage(call: PluginCall) {
+        val data = call.getString("jpeg")?.substringAfter("base64,")
+        if (data.isNullOrEmpty()) return call.reject("사진이 없어요", "OCR_NO_IMAGE")
+        lastLines = null
+        val file = EnvelopeReader.photoFile(context)
+        try {
+            file.writeBytes(android.util.Base64.decode(data, android.util.Base64.DEFAULT))
+        } catch (e: IllegalArgumentException) {
+            return call.reject("사진을 열 수 없어요", "OCR_NO_IMAGE")
+        }
+        readKept(call, Uri.fromFile(file))
     }
 
     /** 고른·찍은 사진을 앱 안 캐시로 옮겨 읽는다(Nano로 한 번 더 읽을 때까지 남겨 둠) */

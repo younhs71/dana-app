@@ -31,6 +31,8 @@ export function Screen(props: {
   progress?: [number, number] | [number, number, number]
   /** 진행 막대 칸 아래 이름(없으면 인트로 4칸만 이름). 보호자 연결은 ['연결', '알림'] */
   steps?: string[]
+  /** 이름 없이도 '1/5' 숫자를 보인다(약 등록 MN 진행 막대) */
+  count?: boolean
   /** 화면 틀에 더할 이름(예 'intro' — 인트로 머리 바탕 · 큰 이유 글) */
   className?: string
   children: ReactNode
@@ -94,7 +96,7 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
           {names && <span>{names[i]}</span>}
         </div>
       ))}
-      {names && (
+      {(names || props.count) && (
         <span className="progress-count">
           {props.progress[0]}/{props.progress[1]}
         </span>
@@ -304,6 +306,8 @@ export function Sheet(props: {
   /** 2차 G7: 화면 대신 시트로 여는 것(S1)은 그 화면 이름표를 그대로 */
   className?: string
   screenId?: string
+  /** 제목 줄 오른쪽 × (와이어프레임 B4 시트) */
+  closeX?: boolean
 }) {
   // 아래에서 올라온 창이 열려 있으면 폰 뒤로 버튼은 창부터 닫는다
   useBack(() => {
@@ -320,7 +324,14 @@ export function Sheet(props: {
         data-testid={props.screenId ? `screen-${props.screenId}` : sheet}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>{props.title}</h2>
+        <h2>
+          {props.title}
+          {props.closeX && (
+            <button className="close" aria-label="닫기" onClick={props.onClose}>
+              ×
+            </button>
+          )}
+        </h2>
         {props.children}
       </div>
     </div>
