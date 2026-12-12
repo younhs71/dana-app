@@ -16,6 +16,7 @@ import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmFull } from './screens/AlarmFull'
+import { MedHistory, TimeEdit } from './screens/MedEdit'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
@@ -45,6 +46,8 @@ type Route =
   | { tab: Tab }
   | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
+  | { name: 'timeEdit'; ids: string[] }
+  | { name: 'medHistory'; id: string }
   | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' | 'move' }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
@@ -265,6 +268,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
         case 'bundle':
           return <BundleEdit bundleId={route.id} onBack={back} />
+        case 'timeEdit':
+          return <TimeEdit scheduleIds={route.ids} onBack={back} history={(id) => open({ name: 'medHistory', id })} />
+        case 'medHistory':
+          return <MedHistory medId={route.id} onBack={back} />
         case 'room':
           return (
             <ChatRoom
@@ -406,6 +413,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             tab={tab}
             addMed={() => open({ name: 'add' })}
             open={(id) => open({ name: 'bundle', id })}
+            editTime={(ids) => open({ name: 'timeEdit', ids })}
             prn={() => open({ name: 'prn' })}
           />
         )

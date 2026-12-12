@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { MedNew } from '../screens/MedNew'
 import { TakenTimeSheet } from '../screens/Dose'
+import { MedHistory, TimeEdit } from '../screens/MedEdit'
+import { addDays } from '../app/time'
+import { todayIso } from '../data/store'
 import { makeCtx, renderWith } from './render'
 
 /** B3(개발계획서 v4.1): 새 약 등록 MN 흐름 — 직접 입력으로 끝까지(사진 없이) */
@@ -67,5 +70,49 @@ describe('B3 C10 먹은 시각', () => {
     expect(screen.getByTestId('C10-line').textContent).toContain('8:26 먹었어요로')
     fireEvent.click(screen.getByTestId('C10-save'))
     expect(onPick).toHaveBeenCalledWith(new Date(now.getTime() - 5 * 60_000).toISOString())
+  })
+})
+
+describe('B3 M7 · M9 · M11', () => {
+  it('시각 카드 고치기: 약 하나 그만 먹기(보관) · 바뀐 내용 더하기', async () => {
+    const ctx = makeCtx()
+    renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} />, ctx, 'p1', 'p1')
+    await tap('MN1-manual')
+    fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'A약' } })
+    await tap('MNA1-slot-morning')
+    await tap('MNA1-next-med')
+    fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'B약' } })
+    await tap('MNA1-same')
+    await tap('MNA1-done')
+    await tap('MN31-save')
+    await tap('MN7-next')
+    await tap('MN34-save')
+    await tap('MN8-agree')
+    await screen.findByTestId('screen-MN9')
+    cleanup()
+    const sch = await ctx.store.select('dose_schedule', { person_id: 'p1' })
+    const history = vi.fn()
+    renderWith(
+      <TimeEdit scheduleIds={sch.map((x) => String(x.id))} onBack={vi.fn()} history={history} />,
+      ctx,
+      'p1',
+      'p1',
+    )
+    expect(await screen.findAllByTestId('M7-med')).toHaveLength(2)
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId('M7-stop')[0])
+    })
+    await tap('M9-stop')
+    const meds = await ctx.store.select('medication', { person_id: 'p1' })
+    expect(meds.filter((m) => m.ends_date === addDays(todayIso(), -1))).toHaveLength(1)
+    expect(await screen.findAllByTestId('M7-med')).toHaveLength(1)
+    cleanup()
+    renderWith(<MedHistory medId={String(meds[0].id)} onBack={vi.fn()} />, ctx, 'p1', 'p1')
+    await tap('M11-add')
+    fireEvent.change(screen.getByTestId('M11-note'), { target: { value: '진료 뒤 처방 바뀜' } })
+    await act(async () => {
+      fireEvent.click(screen.getByText('저장'))
+    })
+    expect((await screen.findAllByTestId('M11-row'))[0].textContent).toContain('진료 뒤 처방 바뀜')
   })
 })

@@ -1195,6 +1195,8 @@ export function MyMeds(props: {
   tab: (t: Tab) => void
   addMed: () => void
   open: (bundleId: string) => void
+  /** B3 M7: 시각 카드의 일정들 */
+  editTime: (scheduleIds: string[]) => void
   prn: () => void
 }) {
   const app = useApp()
@@ -1232,6 +1234,8 @@ function MyMedsOne(props: {
   tab: (t: Tab) => void
   addMed: () => void
   open: (bundleId: string) => void
+  /** B3 M7: 시각 카드의 일정들 */
+  editTime: (scheduleIds: string[]) => void
   prn: () => void
   ended: boolean
   setEnded: (v: boolean) => void
@@ -1265,7 +1269,10 @@ function MyMedsOne(props: {
   })
   const endedMeds = meds.filter((m) => !m.deleted_at && !liveMeds.includes(m))
   // B3 M6(와이어프레임 B4 v4.5): 같은 시각 · 식전/식후는 카드 하나(묶음을 넘어 합침), 필요할 때 약은 맨 아래 카드
-  const cards = new Map<string, { title: string; time: string; first: Row; rows: { med: Row; amount: number }[] }>()
+  const cards = new Map<
+    string,
+    { title: string; time: string; first: Row; ids: string[]; rows: { med: Row; amount: number }[] }
+  >()
   const liveIds = new Set(liveMeds.map((m) => String(m.id)))
   for (const s of currentSchedules(schedules, today)) {
     const t = timeOf(s)
@@ -1277,9 +1284,10 @@ function MyMedsOne(props: {
       const meal =
         s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : s.meal === 'between' ? ' · 식간' : ''
       const name = s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'
-      c = { title: `${name} ${clock12(t)}${meal}`, time: t, first: s, rows: [] }
+      c = { title: `${name} ${clock12(t)}${meal}`, time: t, first: s, ids: [], rows: [] }
       cards.set(key, c)
     }
+    c.ids.push(String(s.id))
     for (const i of its) {
       const m = meds.find((x) => x.id === i.medication_id)
       if (m && !c.rows.some((r) => r.med.id === m.id))
@@ -1339,7 +1347,7 @@ function MyMedsOne(props: {
             <div className="m6-head">
               <b className="grow">{c.title}</b>
               {can && (
-                <button className="mn-more" onClick={() => props.open(String(c.first.bundle_id))}>
+                <button className="mn-more" data-testid="M6-edit" onClick={() => props.editTime(c.ids)}>
                   고치기 ›
                 </button>
               )}
