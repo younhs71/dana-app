@@ -37,15 +37,15 @@ const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const home = () => <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} />
 
 describe('G6 홈', () => {
-  it('보호자 홈: 진한 첫 카드 하나 · 빠른 칸 4 · 오늘 카드, 약 물음 카드는 홈에 없음', async () => {
+  it('보호자 홈: 진한 첫 카드 하나 · 오늘 카드(빠른 칸 없음), 약 물음 카드는 홈에 없음', async () => {
     const { ctx, me, kid } = await family()
     await med(ctx, kid, '23:59')
     renderWith(home(), ctx, me, kid)
     await settle()
     expect(screen.getAllByTestId('H1-first')).toHaveLength(1)
     expect(screen.getByTestId('H1-first').textContent).toMatch(/약 0\/1 · 아픈 곳 0번/)
-    expect(document.querySelectorAll('.quick4 .q4')).toHaveLength(4)
-    expect(screen.getByTestId('H1-q-phone')).toBeTruthy()
+    expect(document.querySelectorAll('.quick4 .q4')).toHaveLength(0) // B6: 빠른 버튼 4개 삭제
+    expect(screen.queryByTestId('H1-q-phone')).toBeNull()
     expect(screen.getByTestId('H1-today').textContent).toContain('하늘 방 ›')
     expect(screen.queryByLabelText(/물음$/)).toBeNull()
     expect(screen.getByTestId('H1-cheer')).toBeTruthy()
@@ -58,6 +58,6 @@ describe('G6 홈', () => {
     const card = screen.getByTestId('H1-first')
     expect(card.textContent).toContain('23:59')
     expect(screen.queryByTestId('H1-took')).toBeNull()
-    expect(screen.getByTestId('H1-q-add')).toBeTruthy()
+    expect(screen.queryByTestId('H1-q-add')).toBeNull()
   })
 })

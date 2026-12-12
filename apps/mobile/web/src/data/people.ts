@@ -17,7 +17,7 @@ export interface PersonInput {
 export interface People {
   createMe(p: PersonInput): Promise<string>
   createOther(p: PersonInput): Promise<string>
-  consent(personId: string, givenBy: string, kinds: string[], granted: boolean): Promise<void>
+  consent(personId: string, givenBy: string, kinds: string[], granted: boolean, textVersion?: string): Promise<void>
   /** 이 폰으로 시험 푸시 하나. 어느 단계에서 막혔는지(server·token·fcm)와 FCM 이유 */
   pushTest(): Promise<PushTest>
   /** X3 가족 권한 바꾸기(보기만 ↔ 같이 기록) */
@@ -115,7 +115,8 @@ export function serverPeople(call: Call, store: Store): People {
       const r = await call<PushTest>({ method: 'POST', path: '/v1/devices/push/test', body: {} }).catch(() => null)
       return r?.status === 200 && r.data ? r.data : { ok: false, step: 'network' }
     },
-    consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+    consent: (personId, givenBy, kinds, granted, textVersion) =>
+      writeConsent(store, personId, givenBy, kinds, granted, textVersion),
     async setPermission(personId, guardianId, permission) {
       await family(call, store, 'PUT', `/v1/people/${personId}/guardians/${guardianId}`, { permission })
     },
@@ -216,7 +217,14 @@ async function syncStep(store: Store) {
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
 export const CONSENT_TEXT_VERSION = 'dana-1.0-2026-12-06'
 
-async function writeConsent(store: Store, personId: string, givenBy: string, kinds: string[], granted: boolean) {
+async function writeConsent(
+  store: Store,
+  personId: string,
+  givenBy: string,
+  kinds: string[],
+  granted: boolean,
+  textVersion = CONSENT_TEXT_VERSION,
+) {
   const at = nowDate().toISOString()
   for (const kind of kinds) {
     await store.write('consent', {
@@ -226,7 +234,7 @@ async function writeConsent(store: Store, personId: string, givenBy: string, kin
       kind,
       granted,
       method: 'screen_check',
-      text_version: CONSENT_TEXT_VERSION,
+      text_version: textVersion,
       at,
     })
   }
@@ -275,7 +283,8 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     },
     createOther: (p) => make(p, me.id),
     pushTest: async () => ({ ok: false, step: 'server' }),
-    consent: (personId, givenBy, kinds, granted) => writeConsent(store, personId, givenBy, kinds, granted),
+    consent: (personId, givenBy, kinds, granted, textVersion) =>
+      writeConsent(store, personId, givenBy, kinds, granted, textVersion),
     // 브라우저(서버 없음): 폰 안 줄만 바꾼다
     async setPermission(personId, guardianId, permission) {
       const link = (await store.select('care_link', { person_id: personId, guardian_id: guardianId }))[0]

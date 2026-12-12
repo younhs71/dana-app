@@ -2,6 +2,7 @@ import { useSupportState } from './Help'
 import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
+import { useNotices } from './News'
 
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
@@ -21,8 +22,11 @@ export function More(props: {
   appInfo?: () => void
   recommend?: () => void
   chat?: () => void
+  /** X17 공지 */
+  notices?: () => void
 }) {
   const support = useSupportState()
+  const news = useNotices()
   return (
     <Screen id="X1" title="더보기" tabs>
       <PersonChips />
@@ -75,7 +79,7 @@ export function More(props: {
           <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2" />
           <span className="grow">
             <strong>생활 시간</strong>
-            <small>아침 · 점심 · 저녁 · 자기 전 · 일하는/학교 시간</small>
+            <small>아침 식전 · 아침 · 점심 · 저녁 · 자기 전</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -140,6 +144,27 @@ export function More(props: {
             ›
           </span>
         </button>
+        {/* X17 공지(B6): 점검 · 새 판 · 약관 바뀜. 안 읽은 수 알약 */}
+        {props.notices && (
+          <button className="list-row" data-testid="X1-notices" onClick={props.notices}>
+            <MoreIcon d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6" />
+            <span className="grow">
+              <strong>
+                공지
+                {news.unread > 0 && (
+                  <span className="pill on" data-testid="X1-notices-new">
+                    {' '}
+                    새 글 {news.unread}
+                  </span>
+                )}
+              </strong>
+              <small>점검 · 새 판 · 약관 바뀜</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        )}
         {/* 도움·문의(v0.82 X10): 원격 스위치 support가 켜졌을 때만(파일럿 끔) */}
         {support.on && props.help && (
           <button className="list-row" data-testid="X1-help" onClick={props.help}>

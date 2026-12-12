@@ -76,6 +76,20 @@ export function Display(props: { onBack: () => void }) {
 
   return (
     <Screen id="X6" title="화면" onBack={props.onBack}>
+      <p className="section">글자</p>
+      <Chips
+        name="size"
+        options={[
+          { value: 'small', label: '작게' },
+          { value: 'normal', label: '보통' },
+          { value: 'large', label: '크게' },
+        ]}
+        value={size}
+        onChange={(v: TextSize) => {
+          setTextSize(v)
+          setSize(v)
+        }}
+      />
       <p className="section">색</p>
       <div className="swatches" role="radiogroup" aria-label="색">
         {/* I-036: 색 6종 — 동그라미 아래에 이름도 보이게(고른 색만 글자로 보여 한 가지로 보였음) */}
@@ -148,20 +162,6 @@ export function Display(props: { onBack: () => void }) {
         단계씩이에요
       </p>
 
-      <p className="section">글자</p>
-      <Chips
-        name="size"
-        options={[
-          { value: 'small', label: '작게' },
-          { value: 'normal', label: '보통' },
-          { value: 'large', label: '크게' },
-        ]}
-        value={size}
-        onChange={(v: TextSize) => {
-          setTextSize(v)
-          setSize(v)
-        }}
-      />
       <div className="group">
         <Switch
           on={look.large}

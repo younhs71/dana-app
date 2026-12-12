@@ -712,7 +712,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 }
 
 /** R1 지난 기록 · 하루: 아픈 곳 카드가 먼저, 약은 한 줄(누가·시각) */
-export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
+export function DayRecords(props: { onBack: () => void; visit?: () => void; initial?: 'day' | 'trend' | 'cal' }) {
   const app = useApp()
   const who = useWho()
   const [date, setDate] = useState(todayIso())
@@ -728,7 +728,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void }) {
   )
   const health = healthOfDay(useRows('health_log', { person_id: who.person, local_date: date }), date)
   const writerName = useWriterName(who.person)
-  const [view, setView] = useState<'day' | 'trend' | 'cal'>('day')
+  const [view, setView] = useState<'day' | 'trend' | 'cal'>(props.initial ?? 'day')
   // 고른 날이 가운데 오게(오늘보다 뒤로는 안 감)
   const end = [addDays(date, 3), todayIso()].sort()[0]
   const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6))

@@ -527,6 +527,68 @@ await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4', async () => {
   await chip('전체')
 })
 
+// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
+await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
+  const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
+  await click('홈', true)
+  // 엄마(본인)에게 약 하나(점심 12:30)를 적어 둔다: 오늘 약 카드 · 다음 약 · 배너 칸이 와이어프레임과 같은 모양으로 뜨게
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const b = crypto.randomUUID()
+    await d.store.write('med_bundle', { id: b, person_id: d.app.me, kind: 'bundle', name: '점심 약', status: 'active' })
+    await d.store.write('dose_schedule', {
+      id: crypto.randomUUID(),
+      person_id: d.app.me,
+      bundle_id: b,
+      slot: null,
+      fixed_time: '12:30',
+      starts_date: '2026-12-01',
+      ends_date: null,
+    })
+    d.app.bump()
+  })
+  await chip('나')
+  await page.waitForTimeout(400)
+  await shot('H1s')
+  await tid('H1-calendar')
+  await page.waitForTimeout(300)
+  await shot('H5')
+  await click('뒤로')
+  await click('더보기', true)
+  await tid('X1-notices')
+  await page.waitForTimeout(300)
+  await shot('X17')
+  await tid('X17-demo-maint')
+  await page.waitForTimeout(300)
+  await shot('X17a')
+  await tid('X17a-news')
+  await page.waitForTimeout(300)
+  await shot('C12')
+  await tid('C12-list')
+  await tid('X17-demo-policy')
+  await page.waitForTimeout(300)
+  await shot('X14c')
+  // 정리(실패해도 찍은 화면은 그대로): 다시 동의 화면에서 나와 홈 · 전체 탭으로
+  await click('나중에 할게요').catch(() => undefined)
+  for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
+    await click('뒤로').catch(() => undefined)
+  await click('홈', true).catch(() => undefined)
+  await chip('전체').catch(() => undefined)
+})
+
+// ── 지난 기록(B6) — R1 하루 · R2 추이 ──
+await branch('R1·R2', async () => {
+  await click('더보기', true)
+  await click('지난 기록')
+  await page.waitForTimeout(300)
+  await shot('R1')
+  await click('추이', true)
+  await page.waitForTimeout(300)
+  await shot('R2')
+  await click('뒤로')
+  await click('홈', true).catch(() => undefined)
+})
+
 // ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
 await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   // 응원 한 줄은 위 F3 갈래에서 넣었다
