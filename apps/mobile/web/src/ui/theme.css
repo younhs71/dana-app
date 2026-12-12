@@ -574,7 +574,8 @@ textarea.field {
   font-size: var(--t-body-lg);
   box-shadow: var(--sh-1);
 }
-.check {
+/* 동그라미 체크(Check 부품). 고르기 칩 .chip.check(노랑 후보 칩)에는 적용하지 않는다 */
+.check:not(.chip) {
   flex: none;
   width: 28px;
   height: 28px;
