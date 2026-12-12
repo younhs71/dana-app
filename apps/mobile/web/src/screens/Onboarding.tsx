@@ -407,11 +407,7 @@ export function Onboarding(props: {
           <Screen className="intro" footer={<Next onClick={() => go('O02')} />}>
             <Dots n={1} />
             <p className="kicker-line">01 · 다나가 하는 일</p>
-            <p className="q big">
-              다나가 곁에서
-              <br />
-              이렇게 도와요
-            </p>
+            <p className="q big">다나가 곁에서 이렇게 도와요</p>
             <div className="feature">
               <span className="sym" aria-hidden>
                 <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -446,11 +442,7 @@ export function Onboarding(props: {
           <Screen className="intro" footer={<Next onClick={() => go('O03')} />}>
             <Dots n={2} />
             <p className="kicker-line">02 · 직접 해보기</p>
-            <p className="q big">
-              누르기만 하면
-              <br />
-              기록이 끝나요
-            </p>
+            <p className="q big">누르기만 하면 기록이 끝나요</p>
             <p className="why lead">불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요.</p>
             <div className="practice">
               <p className="label">지금 기록하기 · 연습</p>
@@ -479,7 +471,7 @@ export function Onboarding(props: {
                 <span>참기 힘들어요 →</span>
               </div>
               <button
-                className={practice.place && practice.level ? 'btn primary l' : 'btn l'}
+                className={practice.place && practice.level ? 'btn primary' : 'btn'}
                 disabled={!practice.place || !practice.level}
                 onClick={() => go('O02b')}
               >
@@ -493,11 +485,7 @@ export function Onboarding(props: {
           <Screen className="intro" footer={<Next onClick={() => go('O03')} />}>
             <Dots n={2} />
             <p className="kicker-line">02 · 직접 해보기</p>
-            <p className="q big">
-              잘했어요!
-              <br />
-              이렇게 남아요
-            </p>
+            <p className="q big">잘했어요! 이렇게 남아요</p>
             <div className="chat">
               <div className="who">
                 <img className="face" src={doneEmblem} alt="" aria-hidden />
@@ -741,12 +729,10 @@ export function Onboarding(props: {
               q={isOther ? '챙길 가족을(아픈 환자) 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'}
               why="부르는 이름으로 호칭이나 애칭을 써 주세요."
             />
-            <label className="label" htmlFor="op1-name">
-              부르는 이름 <small>· 눌러서 쓰기</small>
-            </label>
             <Field
               id="op1-name"
-              className={name.trim() ? 'big filled' : 'big'}
+              cap="부르는 이름 · 눌러서 쓰기"
+              className={name.trim() ? 'filled' : undefined}
               aria-label="부르는 이름"
               data-testid={`${step}-name`}
               placeholder={isOther ? '예: 첫째, 우리 딸' : '예: 하늘이'}
@@ -786,16 +772,7 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask
-              q={
-                <>
-                  {subj} 언제
-                  <br />
-                  태어났어요?
-                </>
-              }
-              why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요."
-            />
+            <Ask q={<>{subj} 언제 태어났어요?</>} why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요." />
             <YearPicker value={year} steps={[-10, -1, 1, 10]} onChange={setYear} label={`${age}세`} />
             <p className="field-hint">칸을 눌러 바로 써도 되고, 버튼으로 바꿔도 돼요</p>
             <p className="label">
@@ -1483,13 +1460,7 @@ export function Onboarding(props: {
                 footer={<Next label="다음" onClick={() => go(nextAfter)} />}
               >
                 <Ask
-                  q={
-                    <>
-                      같이 챙길 가족을
-                      <br />
-                      초대해 주세요
-                    </>
-                  }
+                  q={<>같이 챙길 가족을 초대해 주세요</>}
                   why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 이어져요."
                 />
                 <InviteCode
@@ -1521,13 +1492,7 @@ export function Onboarding(props: {
             }
           >
             <Ask
-              q={
-                <>
-                  같이 챙길 가족을
-                  <br />
-                  초대해 주세요
-                </>
-              }
+              q={<>같이 챙길 가족을 초대해 주세요</>}
               why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 이어져요."
             />
             <Chips
@@ -1670,11 +1635,7 @@ export function Onboarding(props: {
             <div className="done-head">
               <img src={doneEmblem} alt="" aria-hidden />
               <p className="kicker-line">준비 완료</p>
-              <p className="q big">
-                이제 {name}의 치유를
-                <br />
-                제가 도울게요
-              </p>
+              <p className="q big">이제 {name}의 치유를 제가 도울게요</p>
             </div>
             <div className="group">
               {lines.map(([ok, title, sub, to]) => (
@@ -1789,7 +1750,6 @@ export function Onboarding(props: {
               {/* D-041 · t1312: 이어진 사람 이름(B4 OG10 '민지 님의 기록을…') */}
               <p className="q big">
                 {linkedName ? `${linkedName} 님의 기록을` : '가족의 기록을'}
-                <br />
                 같이 볼 준비가 됐어요
               </p>
             </div>

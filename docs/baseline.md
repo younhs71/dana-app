@@ -4,20 +4,20 @@ v0.2(B4 v0.85 기준)를 확정 와이어프레임 B4 v4.2와 '개발 전 문서
 
 ## 1. 기준 순서
 
-B4 와이어프레임 v4.2(그림) = dana-b4.css v1.2(값) > 화면별 디자인 가이드 v4.0 > 앱 코드. 앱이 B4와 다르면 앱이 틀린 것.
+B4 와이어프레임 v4.5(그림) = dana-b4.css v1.3(값) > 화면별 디자인 가이드 v4.2 > 앱 코드. 앱이 B4와 다르면 앱이 틀린 것.
 서버·DB는 아키텍처 정의서 v4.0 + 데이터 사전 v4.0. 요구사항 ID는 요구사항관리 v4.4, 화면 명세는 화면명세 v4.4.
 
 ## 2. 확정 기준 문서
 
 | 문서 | 판 | 위치 · id | 비고 |
 |---|---|---|---|
-| 앱 B4 와이어프레임 | v4.2 | 20_설계/앱 · 1kWmCLZmeq56Obqr3qZKwCztLV92iyQWx | 183장(안내 3 · 화면 180). v0.85 대비 새 12 · 바뀜 41 · 지움 1(S11). v4.1 대비 여남이 글자만 35화면에서 뺌(그림 그대로) |
+| 앱 B4 와이어프레임 | v4.5(드라이브 저장 대기) | 20_설계/앱 · 1kWmCLZmeq56Obqr3qZKwCztLV92iyQWx | 183장(안내 3 · 화면 180). v0.85 대비 새 12 · 바뀜 41 · 지움 1(S11). v4.1 대비 여남이 글자만 35화면에서 뺌(그림 그대로) |
 | 관리자 와이어프레임 | v4.1 | 20_설계/관리자웹 · 1e3LV3e15FMMPS3DYNJKGnPDg1WGhwET8 | 새 화면 8 |
 | 앱연동흐름 | v4.2 | 20_설계/관리자웹 · 1c_v9WufBwRME5Y9sZuld9X84ANFM3WDn | 그림 15장 |
 | 요구사항관리 | v4.4 | 10_요구사항 · 1ploUeO62IFyiypasBJkAXW1NSdsfUx5o (md) | 125 ID(FR 104 · NFR 21), 4.4에서 화면 연결 31개 보완 |
 | 화면명세 | v4.4 | 20_설계/앱 · 1_0H_M0sqe8aHa7lsamc7MjzNf5VFHjJV (md) | 4.4에서 B4 v4.2 문구(여남이 글자) 반영 |
-| dana-b4 css | v1.2 | 30_디자인 · 1EFctdAHygOGErxCwliRzHSH8m2pJvCiC | 저장소에는 dana-b4.css |
-| 디자인퍼블리싱가이드 | v1.3 | 30_디자인 · 1gf6Mg8BiASFg9GVaDdttcHnJ6gqoR4Mr | |
+| dana-b4 css | v1.3 | 30_디자인 · 1EFctdAHygOGErxCwliRzHSH8m2pJvCiC | 저장소에는 dana-b4.css |
+| 디자인퍼블리싱가이드 | v1.4 | 30_디자인 · 1gf6Mg8BiASFg9GVaDdttcHnJ6gqoR4Mr | |
 | 퍼블리싱 견본 | v1.1 | 30_디자인 · 1kvMe1U2BaCTrXk3uI0PCf9b0Q7GxhEHr | |
 
 ## 3. 이번 정리에서 새로 낸 4.X 문서 (md·csv)

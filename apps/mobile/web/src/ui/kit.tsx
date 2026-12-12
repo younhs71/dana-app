@@ -217,11 +217,9 @@ export function Choice(props: {
   onClick: () => void
 }) {
   const id = useTestId(props.testid ?? 'choice')
-  // 고르는 칸(chev 없음)은 와이어프레임 B4 v4.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미(희성님 12/12 23:41 정정, choice.css)
-  const cls = ['choice', props.on && 'on', (props.icon || props.chev) && 'with-icon', !props.chev && 'radio']
-    .filter(Boolean)
-    .join(' ')
-  const dot = <span className="radio-dot" aria-hidden />
+  // 고르는 칸(chev 없음)은 dana-b4.css v1.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미 + 먹색 아이콘 칸
+  const cls = ['choice', props.on && 'on', props.chev && 'with-icon'].filter(Boolean).join(' ')
+  const dot = <span className="dot" aria-hidden />
   if (!props.icon && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
@@ -235,7 +233,25 @@ export function Choice(props: {
     )
   return (
     <button className={cls} data-testid={id} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
-      {props.icon && <Badge d={props.icon} small />}
+      {props.icon &&
+        (props.chev ? (
+          <Badge d={props.icon} small />
+        ) : (
+          <span className="icon" aria-hidden>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={props.icon} />
+            </svg>
+          </span>
+        ))}
       <span className="grow">
         <b>{props.title}</b>
         {props.sub && <small>{props.sub}</small>}
@@ -391,23 +407,38 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
 }
 
 /** 글 입력 칸(.field): 1.5px 테두리 · 오른쪽 연필(.pen)은 '고칠 수 있는 칸' 표시. className은 바깥 칸(label)에 붙는다 */
-export function Field(props: InputHTMLAttributes<HTMLInputElement>) {
-  const { className, ...input } = props
+const PEN = (
+  <svg
+    className="pen"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+  </svg>
+)
+
+/** 입력 칸 + 연필. cap을 주면 이름표가 칸 안 위쪽에 들어가는 .field.in-label(큰 입력 OP1 · OP1s) */
+export function Field(props: InputHTMLAttributes<HTMLInputElement> & { cap?: string }) {
+  const { className, cap, ...input } = props
+  if (cap)
+    return (
+      <label className={['field in-label', className].filter(Boolean).join(' ')}>
+        <span className="cap">{cap}</span>
+        <span className="row">
+          <input {...input} />
+          {PEN}
+        </span>
+      </label>
+    )
   return (
     <label className={className ? `field ${className}` : 'field'}>
       <input {...input} />
-      <svg
-        className="pen"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
-      </svg>
+      {PEN}
     </label>
   )
 }
