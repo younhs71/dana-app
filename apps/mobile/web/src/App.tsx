@@ -21,6 +21,8 @@ import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
+import { ConsentFlow, NewsRoom, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
+import { setNoticesApi, type NoticeItem } from './data/notices'
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
@@ -51,7 +53,7 @@ const API_BASE = import.meta.env.VITE_API_BASE || 'https://dana-api.yoonmaru.com
 
 type Route =
   | { tab: Tab }
-  | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'invite' | 'family' | 'prn' }
+  | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'calendar' | 'invite' | 'family' | 'prn' }
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
   | { name: 'medHistory'; id: string }
@@ -66,7 +68,8 @@ type Route =
   | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit: string | null }
-  | { name: 'help' }
+  | { name: 'help' | 'notices' | 'news' | 'reconsent' }
+  | { name: 'notice'; id: string }
   | { name: 'faq'; query?: string }
   | { name: 'faqItem'; id: string }
   | { name: 'ask'; kind?: 'question' | 'bug' }
@@ -218,7 +221,17 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   }, [])
   // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
   const [symptom, setSymptom] = useState(false)
+  const [pending, donePending] = usePendingDoc(Boolean(app.me) && !props.firstTime)
   const [who, setWho] = useState(false)
+  // 공지 줄: 글 안 링크가 정해진 앱 화면이면 그 화면으로(MN1 새 약 · X3 가족 · X14c 다시 동의), 아니면 공지 보기(X17a)
+  const openLink = (link: string) => {
+    if (link === 'MN1') open({ name: 'add' })
+    else if (link === 'X3') open({ name: 'familyList' })
+    else if (link === 'X14c') open({ name: 'reconsent' })
+    else if (link.startsWith('notice:')) open({ name: 'notice', id: link.slice(7) })
+    else open({ name: 'notices' })
+  }
+  const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {
@@ -241,6 +254,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   )
   // FR-PLT-005: 서버 426 · 최소 판 미만이면 어느 화면에서든 X14a(뒤로 없음)
   if (needUpdate) return <UpdateRequired />
+  // X14c 바뀐 약관 다시 동의: 다시 동의가 필요한 판이 게시되면 다음 실행 때 한 번(멈춤 규칙은 파일럿 전, 화면 · API만)
+  if (pending && 'tab' in route) return <ConsentFlow doc={pending} onDone={donePending} />
   return (
     <>
       {renderRoute()}
@@ -274,6 +289,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <EmergencyPhones onBack={back} />
         case 'chatKeep':
           return <ChatKeep onBack={back} />
+        case 'notices':
+          return <NoticeList onBack={back} open={openNotice} />
+        case 'notice':
+          return <NoticeView id={route.id} onBack={back} news={() => open({ name: 'news' })} />
+        case 'news':
+          return <NewsRoom onBack={back} notice={openNotice} list={() => open({ name: 'notices' })} go={openNotice} />
+        case 'reconsent':
+          return <ReconsentRoute onBack={back} />
         case 'appInfo':
           return <AppInfo onBack={back} doc={(kind) => open({ name: 'legal', kind })} />
         case 'legal':
@@ -330,6 +353,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <NightClose onBack={back} onDone={back} />
         case 'records':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
+        case 'calendar':
+          // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
+          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="cal" />
         case 'invite':
           return <FamilyInvite onBack={back} />
         case 'joinInvite':
@@ -442,6 +468,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             open={() => open({ name: 'room' })}
             family={() => open({ name: 'family' })}
             settings={() => open({ name: 'chatKeep' })}
+            news={() => open({ name: 'news' })}
             firstTime={first}
             onSeen={() => {
               setFirst(false)
@@ -457,6 +484,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             openRoom={() => open({ name: 'room' })}
             go={go}
             openTimer={(record) => open({ name: 'timer', record })}
+            openLink={openLink}
           />
         )
       case 'M6':
@@ -485,6 +513,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             appInfo={() => open({ name: 'appInfo' })}
             recommend={() => open({ name: 'recommend' })}
             chat={() => open({ name: 'chatKeep' })}
+            notices={() => open({ name: 'notices' })}
           />
         )
     }
@@ -528,6 +557,8 @@ function Root() {
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
   useMemo(() => setDocsApi(native ? api : null), [native, api])
+  // 공지 · 홈 배너(B6): 앱 안이면 서버, 브라우저(개발)면 빈 목록(?demo만 견본)
+  useMemo(() => setNoticesApi(native ? api : null), [native, api])
   // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)
   useMemo(
     () =>

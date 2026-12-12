@@ -2,18 +2,17 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { todayIso } from '../data/store'
-import { ICONS } from '../ui/kit'
 import { now as nowMs } from '../app/clock'
 import { countDone, done, slotName, useDoseLine, useDoses } from './Dose'
-import type { ScenarioGo } from './ChatRoom'
 import { useActivePauses } from './Pause'
+import { PartialButton } from './Partial'
 
 /**
- * 2차 G6(다나_2차기준_G6G8G7 1장): 홈 맨 위 진한 첫 카드 하나 · 빠른 칸 한 줄 4칸 · 오늘 카드.
+ * 2차 G6(다나_2차기준_G6G8G7 1장): 홈 맨 위 진한 첫 카드 하나 · 오늘 카드. 빠른 칸 4개는 B6에서 뺌(화면명세 v4.8 H1 · H3).
  * B4 v0.81 H1(본인) · G4(보호자) 값 그대로. 다음 약 답은 DEC-017 ①대로 1시간 전부터만.
  */
 
-const at = (d: Dose) => localToDate(d.movedAt ?? d.plannedAt).getTime()
+export const at = (d: Dose) => localToDate(d.movedAt ?? d.plannedAt).getTime()
 
 function until(ms: number): string {
   const min = Math.round((ms - nowMs()) / 60_000)
@@ -94,14 +93,17 @@ export function SelfFirstCard(props: { addMed: () => void }) {
         {line ? ` · ${line}` : ''}
       </div>
       {soon ? (
-        <div className="fc-btns">
-          <button className="fc-yes" data-testid="H1-took" onClick={() => answer('taken')}>
-            먹었어요
-          </button>
-          <button className="fc-no" data-testid="H1-skip" onClick={() => answer('not_taken')}>
-            안 먹어요
-          </button>
-        </div>
+        <>
+          <div className="fc-btns">
+            <button className="fc-yes" data-testid="H1-took" onClick={() => answer('taken')}>
+              먹었어요
+            </button>
+            <button className="fc-no" data-testid="H1-skip" onClick={() => answer('not_taken')}>
+              안 먹어요
+            </button>
+          </div>
+          {app.person && <PartialButton link dose={next} personId={app.person} label="일부만 먹었어요" />}
+        </>
       ) : (
         <div className="fc-note">1시간 전부터 적을 수 있어요</div>
       )}
@@ -137,56 +139,7 @@ export function GuardianFirstCard() {
   )
 }
 
-function Q(props: { d: string; label: string; onClick: () => void; testid: string }) {
-  return (
-    <button className="q4" data-testid={props.testid} onClick={props.onClick}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
-        <path d={props.d} />
-      </svg>
-      {props.label}
-    </button>
-  )
-}
-
-const CHAT = 'M5 6h14v9H9l-4 3z'
-const PLUS = 'M12 5v14M5 12h14'
 export const BODY = 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17.5 9.5h.01'
-const PHONE = 'M8 3h8v18H8zM11 18h2'
-const SHEET = 'M6 3h9l3 3v15H6zM9 10h6M9 14h6'
-
-/** 빠른 칸 한 줄 4칸: 본인 [약 추가 · 아픈 곳 · 필요할 때 약 · 지난 기록], 보호자 [대화방 · 지난 기록 · 내 약 · 폰 설정(또는 진료 한 장)] */
-export function QuickFour(props: {
-  guardian: boolean
-  childPhone: boolean
-  addMed: () => void
-  openRoom: () => void
-  meds: () => void
-  go: (to: ScenarioGo) => void
-}) {
-  return (
-    <div className="quick4">
-      {props.guardian ? (
-        <>
-          <Q testid="H1-q-room" d={CHAT} label="대화방" onClick={props.openRoom} />
-          <Q testid="H1-q-records" d={ICONS.calendar} label="지난 기록" onClick={() => props.go('records')} />
-          <Q testid="H1-q-meds" d={ICONS.pill} label="내 약" onClick={props.meds} />
-          {props.childPhone ? (
-            <Q testid="H1-q-phone" d={PHONE} label="폰 설정" onClick={() => props.go('kidSettings')} />
-          ) : (
-            <Q testid="H1-q-visit" d={SHEET} label="진료 한 장" onClick={() => props.go('visit')} />
-          )}
-        </>
-      ) : (
-        <>
-          <Q testid="H1-q-add" d={PLUS} label="약 추가" onClick={props.addMed} />
-          <Q testid="H1-q-pain" d={BODY} label="아픈 곳" onClick={() => props.go('symptom')} />
-          <Q testid="H1-q-prn" d={ICONS.drop} label="필요할 때 약" onClick={() => props.go('prn')} />
-          <Q testid="H1-q-records" d={ICONS.calendar} label="지난 기록" onClick={() => props.go('records')} />
-        </>
-      )}
-    </div>
-  )
-}
 
 /** 오늘 카드: 시간 줄(시각 42 · 점 · 이름 · 오른쪽 상태). 보호자는 약과 아픈 곳을 한 시간 줄에 */
 export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {

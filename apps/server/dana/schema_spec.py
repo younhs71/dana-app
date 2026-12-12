@@ -892,7 +892,14 @@ ENUMS = {
     ("phrase", "grp"): ("heart", "now", "ask"),
     ("person_setting", "child_voice"): ("sound", "vibrate", "off"),
     ("alert_pref", "kind"): ("on_time", "no_record", "risk_card", "daily_summary", "visit", "end_soon"),
-    ("metric_event", "name"): ("person_added", "scenario_answered", "first_list_opened"),
+    ("metric_event", "name"): (
+        "person_added",
+        "scenario_answered",
+        "first_list_opened",
+        "banner_view",
+        "banner_tap",
+        "banner_close",
+    ),
     ("app_policy", "web_mode"): ("AUTO", "OTA", "BUILTIN"),
 }
 

@@ -51,6 +51,8 @@ export type ScenarioGo =
   | 'family'
   | 'kidSettings'
   | 'phones'
+  | 'calendar'
+  | 'display'
   | 'chatKeep'
 
 /** F-02: 시나리오 동작 이름 → 갈 화면(동작이 화면 이동만일 때). 나머지 동작은 answer() 안에서 */

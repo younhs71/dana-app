@@ -28,11 +28,16 @@ ALLOWED = {
     "person_added": {"relation": {"self", "child", "parent", "spouse", "other"}},
     "scenario_answered": {"code": {f"SC{n:02d}" for n in range(1, 30)}, "answer": {str(i) for i in range(5)}},
     "first_list_opened": {"tab": {"C7", "H1", "M6", "X2", "X1"}},
+    # 홈 배너(B6): 어느 배너인지(banner 줄 id)만. 사람 · 건강 정보는 없다
+    "banner_view": {},
+    "banner_tap": {},
+    "banner_close": {"days": {"0", "7"}},
 }
+_FREE = {"banner_view": "banner", "banner_tap": "banner", "banner_close": "banner"}
 
 
 class MetricIn(BaseModel):
-    name: Literal["person_added", "scenario_answered", "first_list_opened"]
+    name: Literal["person_added", "scenario_answered", "first_list_opened", "banner_view", "banner_tap", "banner_close"]
     props: dict[str, str] = Field(default_factory=dict)
 
 
@@ -46,6 +51,13 @@ def add_metric(body: MetricIn, device: Device = Depends(current_device), db: Ses
     now = datetime.now(UTC)
     keep = ALLOWED[body.name]
     props = {k: v for k, v in body.props.items() if k in keep and v in keep[k]}
+    if (
+        (key := _FREE.get(body.name))
+        and (bid := body.props.get(key, ""))
+        and len(bid) <= 40
+        and bid.replace("-", "").isalnum()
+    ):
+        props[key] = bid
     db.execute(
         TABLES["metric_event"]
         .insert()

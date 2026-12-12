@@ -257,10 +257,12 @@ def status(tid: str, request: Request, status: str = Form(...), db: Session = De
     if (r := _need(request, db)) is not None:
         return r
     with bypass(db):
+        before = db.get(SupportTicket, tid)
+        changed = before is not None and before.status != status
         t = support.set_status(db, tid, status)
         pid, ref = str(t.person_id), t.ref_no
         db.flush()  # bypass 안에서 써야 RLS를 지난다
-        if status in ("answered", "fixed"):
+        if changed:  # F-04: 상태가 바뀔 때마다(확인 중 포함) 주인 폰에 알림
             support.push_owner(db, pid)
     _log(db, request, f"status:{status}", ref)
     db.commit()

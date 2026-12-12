@@ -3,9 +3,10 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, localDay, monthDay, sev } from '../app/time'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
-import { Screen, Tabs, type Tab } from '../ui/kit'
+import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
-import { CheerCard, GuardianFirstCard, QuickFour, SelfFirstCard, TodayCard } from './HomeFirst'
+import { CheerCard, GuardianFirstCard, SelfFirstCard, TodayCard } from './HomeFirst'
+import { HomeBanner } from './HomeBanner'
 import { TimingBand } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
@@ -14,7 +15,7 @@ import { Everyone } from './Everyone'
 import { GuardianHome } from './GuardianHome'
 import { josa } from '../app/josa'
 
-/** H1 홈: 다음 약 카드 · 빠른 버튼 · 오늘 약. 할 일이 없으면 H3 */
+/** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
 export function Home(props: {
   tab: (t: Tab) => void
   addMed: () => void
@@ -22,12 +23,13 @@ export function Home(props: {
   go: (to: ScenarioGo) => void
   /** D-067 재는 중인 중요 증상으로 */
   openTimer?: (recordId: string) => void
+  /** 배너 링크(정해진 앱 화면 ID · notice:<id>) */
+  openLink?: (link: string) => void
 }) {
   const app = useApp()
   const hour = nowDate().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.persons, app.me)
-  const subject = app.persons.find((p) => p.id === app.person)
   const guardian = app.person !== app.me
   // GM1: 여러 명 · 전체 탭 — '우리 가족' 사람 카드(걱정 있는 사람이 위)
   const family = (
@@ -63,7 +65,21 @@ export function Home(props: {
       </Screen>
     )
   return (
-    <Screen id="H1" title="홈" tabs>
+    <Screen
+      id="H1"
+      title="홈"
+      tabs
+      right={
+        <>
+          <button className="icon-btn" aria-label="달력" data-testid="H1-calendar" onClick={() => props.go('calendar')}>
+            <HeadIcon d={ICONS.calendar} />
+          </button>
+          <button className="icon-btn" aria-label="화면 설정" data-testid="H1-gear" onClick={() => props.go('display')}>
+            <HeadIcon d={ICONS.gear} />
+          </button>
+        </>
+      }
+    >
       <PersonChips all />
       <div className="row hello-row">
         <Face />
@@ -78,15 +94,8 @@ export function Home(props: {
       {/* 2차 G6: 진한 첫 카드 하나 → 빠른 칸 한 줄 4칸 → 오늘 카드(다나_2차기준_G6G8G7 1장) */}
       {props.openTimer && <TimingBand open={props.openTimer} />}
       {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} />}
-      <QuickFour
-        guardian={guardian}
-        childPhone={subject?.phone_kind === 'child'}
-        addMed={props.addMed}
-        openRoom={props.openRoom}
-        meds={() => props.tab('M6')}
-        go={props.go}
-      />
       <TodayCard guardian={guardian} openRoom={props.openRoom} />
+      {!guardian && props.openLink && <HomeBanner open={props.openLink} />}
       <HomeMore go={props.go} visit={() => props.go('visit')} />
       {guardian && <CheerCard onClick={() => props.go('family')} />}
       <Tabs on="H1" go={props.tab} />
@@ -196,5 +205,23 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
         </div>
       )}
     </>
+  )
+}
+
+function HeadIcon(props: { d: string }) {
+  return (
+    <svg
+      aria-hidden
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={props.d} />
+    </svg>
   )
 }

@@ -8,6 +8,7 @@ import { ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
+import { useNotices } from './News'
 
 /** C7 대화 목록: 사람마다 여남이 방 + 가족 방(B5 2.1 첫 화면) */
 export function ChatList(props: {
@@ -18,6 +19,8 @@ export function ChatList(props: {
   onSeen?: () => void
   /** 톱니 → X16 대화 설정 */
   settings?: () => void
+  /** 맨 아래 '다나 소식' 줄 → C12 */
+  news?: () => void
 }) {
   const app = useApp()
   const [edit, setEdit] = useState(false)
@@ -35,7 +38,8 @@ export function ChatList(props: {
     setRooms(next)
     writeRoomPrefs(next)
   }
-  const ids = [...app.persons.map((p) => String(p.id)), FAMILY]
+  const notices = useNotices()
+  const ids = [...app.persons.map((p) => String(p.id)), FAMILY, ...(props.news ? [NEWS] : [])]
   const ordered = [...ids].sort((a, b) => rank(rooms, a, ids) - rank(rooms, b, ids))
   const visible = ordered.filter((id) => edit || !rooms.hidden.includes(id))
   const move = (id: string, by: number) => {
@@ -114,8 +118,30 @@ export function ChatList(props: {
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)
+          const lastNews = notices.items.find((n) => n.important) ?? notices.items[0]
           const row =
-            id === FAMILY ? (
+            id === NEWS ? (
+              <button className="list-row grow" data-testid="C7-news" disabled={edit} onClick={props.news}>
+                <Face large />
+                <span className="grow">
+                  <strong>다나 소식</strong>
+                  <small>
+                    {lastNews ? (
+                      <>
+                        {lastNews.important && <span className="tag">중요</span>} {lastNews.title}
+                      </>
+                    ) : (
+                      '운영팀 소식이 오는 방이에요'
+                    )}
+                  </small>
+                </span>
+                {notices.unread > 0 && (
+                  <span className="unread" aria-label={`안 읽은 소식 ${notices.unread}개`}>
+                    {notices.unread}
+                  </span>
+                )}
+              </button>
+            ) : id === FAMILY ? (
               <button className="list-row grow" onClick={props.family} disabled={edit}>
                 <span className="family-face" aria-hidden>
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -295,6 +321,7 @@ function Unread(props: { rooms: { person: string; kind: string }[] }) {
 }
 
 const FAMILY = 'family'
+const NEWS = 'news'
 const ROOM_KEY = 'dana.rooms'
 type RoomPrefs = { order: string[]; hidden: string[] }
 

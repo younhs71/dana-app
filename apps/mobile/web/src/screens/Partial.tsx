@@ -129,13 +129,24 @@ export function PartialSheet(props: { dose: Dose; personId: string; onDone: () =
 }
 
 /** 지난 기록 · 오늘 정리 약 줄의 '일부만' 버튼(약 2가지 이상일 때만) */
-export function PartialButton(props: { dose: Dose; personId: string; label?: string; onDone?: () => void }) {
+export function PartialButton(props: {
+  dose: Dose
+  personId: string
+  label?: string
+  onDone?: () => void
+  /** H1 첫 카드의 글 링크 모양(B6 · 화면명세 v4.8 H1 '일부만 먹었어요') */
+  link?: boolean
+}) {
   const meds = useDoseMeds(props.dose)
   const [open, setOpen] = useState(false)
   if (meds.length < 2) return null
   return (
     <>
-      <button className="btn small grow" data-testid="S8-partial" onClick={() => setOpen(true)}>
+      <button
+        className={props.link ? 'fc-link' : 'btn small grow'}
+        data-testid={props.link ? 'H1-partial' : 'S8-partial'}
+        onClick={() => setOpen(true)}
+      >
         {props.label ?? '일부만'}
       </button>
       {open && (

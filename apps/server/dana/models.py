@@ -169,6 +169,8 @@ class SupportTicket(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # 운영자가 마지막으로 답한 때 · 사용자가 마지막으로 본 때(X1 '답 n' 알약)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # F-04 누가 닫았나: user(해결됐어요) · operator(운영자가 해결로 바꿈)
+    resolved_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
     user_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
@@ -271,4 +273,68 @@ class Transfer(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 수동 옮기기 근거(문의 번호 등). 개인정보는 적지 않는다
     note: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── 공지 · 배너 · 문서 판(B6, DB-01·03). 운영자가 쓰고 모두 읽는다(관리자 웹 전까지는 초기 적재 스크립트)
+
+
+class Notice(Base):
+    __tablename__ = "notice"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    important: Mapped[bool] = mapped_column(Boolean, default=False)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    link: Mapped[str] = mapped_column(String(60), default="")  # 정해진 앱 화면 ID(예: X14c 다시 동의). 비면 X17a
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class NoticeRead(Base):
+    """사람마다 읽은 공지. 주인만 읽고 쓴다(RLS)"""
+
+    __tablename__ = "notice_read"
+
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), primary_key=True)
+    notice_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("notice.id"), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Banner(Base):
+    """홈 배너(H1). 누르면 정해진 앱 화면 이름(link)으로. 광고 배너는 P2"""
+
+    __tablename__ = "banner"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    kind: Mapped[str] = mapped_column(String(10), default="app")  # app / notice
+    title: Mapped[str] = mapped_column(Text)
+    sub: Mapped[str] = mapped_column(Text, default="")
+    image_key: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    alt_text: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str] = mapped_column(String(60), default="")  # 화면 ID(MN1) 또는 notice:<id>
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ord: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="on")  # on / off
+    version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class PolicyDoc(Base):
+    """처리방침 · 약관 판(F-07). consent.text_version이 version을 가리킨다"""
+
+    __tablename__ = "policy_doc"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    kind: Mapped[str] = mapped_column(String(10))  # privacy / terms
+    version: Mapped[str] = mapped_column(String(20))
+    effective: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    changes: Mapped[str] = mapped_column(Text, default="")  # 바뀐 부분(X14c)
+    reconsent_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
