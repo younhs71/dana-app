@@ -102,67 +102,63 @@ export function ChatList(props: {
           </button>
         </Sheet>
       )}
-      {visible.map((id) => {
-        const p = app.persons.find((x) => x.id === id)
-        const row =
-          id === FAMILY ? (
-            <button className="list-row grow" onClick={props.family} disabled={edit}>
-              <span className="family-face" aria-hidden>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                  <circle cx="8" cy="8" r="3" />
-                  <circle cx="16.5" cy="9.5" r="2.5" />
-                  <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
-                </svg>
-              </span>
-              <span className="grow">
-                <strong>우리 가족</strong>
-                <small>가족 소식과 응원이 이 방에 모여요</small>
-              </span>
-              <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
-              <span className="chev" aria-hidden>
-                ›
-              </span>
-            </button>
-          ) : p ? (
-            <button
-              className="list-row grow"
-              disabled={edit}
-              onClick={() => {
-                app.setPerson(String(p.id))
-                props.open(String(p.id))
-              }}
-            >
-              <Face large />
-              <span className="grow">
-                <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
-                <small>
-                  <RoomSummary person={String(p.id)} />
-                </small>
-              </span>
-              <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
-              <span className="chev" aria-hidden>
-                ›
-              </span>
-            </button>
-          ) : null
-        if (!row) return null
-        if (!edit) return <div key={id}>{row}</div>
-        const hidden = rooms.hidden.includes(id)
-        return (
-          <div key={id} className="row" style={{ opacity: hidden ? 0.5 : 1 }}>
-            {row}
-            <button className="btn small" aria-label="위로" onClick={() => move(id, -1)}>
-              ↑
-            </button>
-            <button className="btn small" aria-label="아래로" onClick={() => move(id, 1)}>
-              ↓
-            </button>
-            <button className="btn text" onClick={() => hide(id)}>
-              {hidden ? '보이기' : '숨기기'}
-            </button>
-          </div>
-        )
-      })}
+      <div className="room-list">
+        {visible.map((id) => {
+          const p = app.persons.find((x) => x.id === id)
+          const row =
+            id === FAMILY ? (
+              <button className="list-row grow" onClick={props.family} disabled={edit}>
+                <span className="family-face" aria-hidden>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                    <circle cx="8" cy="8" r="3" />
+                    <circle cx="16.5" cy="9.5" r="2.5" />
+                    <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
+                  </svg>
+                </span>
+                <span className="grow">
+                  <strong>우리 가족</strong>
+                  <small>가족 소식과 응원이 이 방에 모여요</small>
+                </span>
+                <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
+              </button>
+            ) : p ? (
+              <button
+                className="list-row grow"
+                disabled={edit}
+                onClick={() => {
+                  app.setPerson(String(p.id))
+                  props.open(String(p.id))
+                }}
+              >
+                <Face large />
+                <span className="grow">
+                  <strong>{p.id === app.me ? '여남이 · 나의 약과 몸' : `${String(p.display_name)} · 여남이`}</strong>
+                  <small>
+                    <RoomSummary person={String(p.id)} />
+                  </small>
+                </span>
+                <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
+              </button>
+            ) : null
+          if (!row) return null
+          if (!edit) return <div key={id}>{row}</div>
+          const hidden = rooms.hidden.includes(id)
+          return (
+            <div key={id} className="row" style={{ opacity: hidden ? 0.5 : 1 }}>
+              {row}
+              <button className="btn small" aria-label="위로" onClick={() => move(id, -1)}>
+                ↑
+              </button>
+              <button className="btn small" aria-label="아래로" onClick={() => move(id, 1)}>
+                ↓
+              </button>
+              <button className="btn text" onClick={() => hide(id)}>
+                {hidden ? '보이기' : '숨기기'}
+              </button>
+            </div>
+          )
+        })}
+      </div>
       {edit && <p className="sub">순서와 숨기기는 이 폰에만 적용돼요. 숨긴 방에도 알림은 와요</p>}
       <Tabs on="C7" go={props.tab} />
     </Screen>

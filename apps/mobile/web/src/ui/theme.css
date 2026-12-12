@@ -941,7 +941,7 @@ textarea.field {
   height: 24px;
   padding: 0 7px;
   border-radius: 12px;
-  background: var(--danger);
+  background: var(--accent);
   color: var(--on-danger);
   font-size: 14px;
   font-weight: 700;
@@ -1796,4 +1796,16 @@ ol.steps li.upcoming::before {
 .legal-body ul {
   margin: 0 0 6px;
   padding-left: 20px;
+}
+
+/* B1 · C7 대화 목록: 와이어프레임대로 방마다 흰 줄(좌우 끝까지, 아래 구분선) */
+.room-list {
+  margin: 0 calc(var(--gutter) * -1);
+  background: var(--surface);
+}
+.room-list .list-row {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 14px var(--gutter);
+  gap: 12px;
+  min-height: 0;
 }
