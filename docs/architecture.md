@@ -1,6 +1,6 @@
 # 다나 아키텍처 요약
 
-기준: 아키텍처정의서 v0.6(2026-12-05, PR #71). 상세는 [다나_아키텍처정의서_v0.6.md](다나_아키텍처정의서_v0.6.md)와 [arch/](arch/) 별첨 A~J.
+기준: 아키텍처정의서 v0.6(2026-12-05, PR #71) + **v4.0 개정(2026-12-12, 확정 와이어프레임 B4 v4.2 기준)**. 4.0 개정분(원칙 변경 P-1~P-5·새 API·새 표·디자인 CI·OTA 기준)과 데이터 사전 v4.0은 드라이브 20_설계/공통에 있고, 다르면 4.0이 앞선다. 상세는 [다나_아키텍처정의서_v0.6.md](다나_아키텍처정의서_v0.6.md)와 [arch/](arch/) 별첨 A~J.
 코드로 알 수 있는 세부는 적지 않고 경로만 둔다. 비밀값은 이름만, 값은 쓰지 않는다.
 
 ## 1. 시스템 구성
@@ -80,7 +80,7 @@ docs/  docs/arch/         설계 문서 · 아키텍처 별첨
 | 경로 | `/v1/<도메인 명사>` 복수형·소문자, 업무 데이터는 `/v1/sync/push`·`pull` 한 길. CI 전용은 `/internal/*` |
 | 판 | `/v1`은 하위 호환만, 깨는 변경은 `/v2` 추가. 폰은 `X-Dana-App: n.w.b`, 최소 판 미달 426 |
 | 인증 | 기기 토큰(Bearer, 서버는 SHA-256만) → 허용 사람 = 내 사람 ∪ care_link → DB 세션 값(RLS). `/internal/*`는 내부 비밀 머리글, 비밀 없으면 404 |
-| 오류 형식 | `{code, message}`, code = 도메인 3자 + 4자리(COM·DEV·APP·FAM·SYN…). 목록은 `apps/server/dana/errors.py` |
+| 오류 형식 | `{code, message}`, code = 도메인 3자 + 4자리(COM·DEV·APP·FAM·SYN·SUP). 한 번 쓴 코드 뜻은 바꾸지 않음. 목록은 `apps/server/dana/errors.py` |
 | 응답 | gzip(1KB+), `Server-Timing`, 본문·로그에 이름·약·아픈 곳 없음 |
 | CORS | `https://localhost`(앱) · `https://dana.yoonmaru.com`만 |
 
@@ -91,6 +91,10 @@ docs/  docs/arch/         설계 문서 · 아키텍처 별첨
 - 백업: PostgreSQL 자동 7일, Key Vault 소프트 삭제 90일. 별첨 F.
 - 로그 저장소 없음(0원). 확인은 `/healthz`·`/readyz`·Server-Timing.
 
-## 7. 이 문서 이후 바뀐 것
+## 7. v4.0에서 바뀐 것 (요약)
 
-12/5 v0.6 이후 다른 세션에서 라우터(admin, drugs, legal, metrics, support, test_faults)와 워크플로우(batch-status, drug-sample)가 추가되었다. 이 문서와 별첨 A·C에는 반영하지 않았다 — [미확정] 다음 판에서 정리.
+- v0.6 이후 추가된 라우터(admin, drugs, legal, metrics, support, test_faults)와 워크플로우(batch-status, drug-sample, cleanup, two-phone)를 4.0 3.1절에 넣었다.
+- 원칙(희성님 승인 대상): P-1 화면은 서버를 기다리지 않음(F-01) · P-2 값은 코드 기본값 → 서비스 설정 → 가족 값 세 층 · P-3 버튼은 동작 이름으로(F-02) · P-4 디자인 CI 4검사 · P-5 이름은 데이터 사전.
+- 새 API(안): 공지·다나 소식 방, 홈 배너, 새 폰 옮기기(QR·6자리 번호 24시간·한 번, 5번 틀리면 10분 잠금), 다시 동의(7일 한 번 미룸), 해제 기기 DEV0003. 초대 링크 24시간·한 번(F-08).
+- 새 표(안): notice·notice_read·banner·transfer·policy_doc·admin_audit·job_run·push_log·event_trace, P1 app_config·config_release·scenario_rule·scenario_rev.
+- 보관: 문의 본문·사진 1년(purge_at), 읽은 값 공유분은 문의 종료 즉시 삭제, 약관은 policy_doc 판으로.
