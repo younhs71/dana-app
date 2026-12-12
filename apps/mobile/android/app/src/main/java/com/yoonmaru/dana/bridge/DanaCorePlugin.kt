@@ -90,6 +90,8 @@ class DanaCorePlugin : Plugin() {
                 .put("scanQr", true)
                 // B3 MN1c · 사진첩 여러 장: 화면이 찍은(고른) 사진 한 장을 넘겨 폰 안에서 읽기 readImage()
                 .put("readImage", true)
+                // B3 N2: 잠금 화면 위 약 알림 → 전체화면 알람 lockAlarm()
+                .put("lockAlarm", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -417,6 +419,14 @@ class DanaCorePlugin : Plugin() {
         }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("ok", true)
+    }
+
+    /** B3 N2: 잠금 화면 위 약 알림으로 열렸으면 그 회차 id(한 번만) */
+    @PluginMethod
+    fun lockAlarm(call: PluginCall) {
+        val occ = com.yoonmaru.dana.MainActivity.lockOccurrence
+        com.yoonmaru.dana.MainActivity.lockOccurrence = null
+        call.resolve(JSObject().put("occurrenceId", occ))
     }
 
     /** L3: 초대 링크로 열렸으면 그 토큰(한 번만) */

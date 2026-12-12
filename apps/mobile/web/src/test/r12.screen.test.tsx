@@ -51,6 +51,7 @@ describe('R12 뒤', () => {
   it('D-091 조금 뒤에 직접 칸: 빈칸 · 0이면 꺼지고 안내', async () => {
     const onPick = vi.fn()
     renderWith(<LaterSheet onPick={onPick} onClose={vi.fn()} />)
+    fireEvent.click(byId('C9-direct')!)
     const field = screen.getByLabelText('직접(분)')
     fireEvent.change(field, { target: { value: '' } })
     expect(byId('C9-custom')!.disabled).toBe(true)

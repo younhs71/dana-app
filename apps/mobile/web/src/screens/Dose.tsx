@@ -150,7 +150,7 @@ export function answerable(d: Dose, nowMs: number): boolean {
 }
 
 /** 약 물음 답하기(먹었어요 · 안 먹어요 · 조금 있다가)와 그 시트 — 카드 안 버튼과 대화방 아래 답 줄이 같이 쓴다 */
-function useDoseAnswer(dose: Dose, now: Date) {
+export function useDoseAnswer(dose: Dose, now: Date) {
   const app = useApp()
   const [sheet, setSheet] = useState<'later' | 'early' | 'partial' | null>(null)
   const meds = useDoseMeds(dose)
@@ -408,55 +408,70 @@ function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: 
   )
 }
 
-/** C9 조금 있다가: 10·20·30분·1시간·식사 뒤(30분)·직접 */
+/** C9 조금 있다가(와이어프레임 B4 v4.5): 3칸 2줄 — 10·20·30분·1시간·식사 뒤(30분)·직접. 누르면 바로 미룸 */
 export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: () => void }) {
   const [custom, setCustom] = useState('45')
+  const [direct, setDirect] = useState(false)
   // D-091: 빈칸 · 0 · 600 넘음은 막음(1분 이상)
   const mins = Number(custom)
   const okMin = custom.trim() !== '' && Number.isFinite(mins) && mins >= 1 && mins <= 600
+  const opts: [number, string][] = [
+    [10, '10분 뒤'],
+    [20, '20분 뒤'],
+    [30, '30분 뒤'],
+    [60, '1시간 뒤'],
+    [30, '식사 뒤'],
+  ]
   return (
-    <Sheet title="언제 다시 알려 드릴까요?" onClose={props.onClose}>
-      {[
-        [10, '10분 뒤'],
-        [20, '20분 뒤'],
-        [30, '30분 뒤'],
-        [60, '1시간 뒤'],
-        [30, '식사 뒤'],
-      ].map(([m, label]) => (
-        <button key={label} className="btn" onClick={() => props.onPick(Number(m))}>
-          {label}
-        </button>
-      ))}
-      <div className="row">
-        <input
-          className="field grow"
-          type="number"
-          min={1}
-          max={600}
-          aria-label="직접(분)"
-          value={custom}
-          onChange={(e) => setCustom(e.target.value)}
-        />
-        <button
-          className="btn small"
-          data-testid="C9-custom"
-          disabled={!okMin}
-          onClick={() => props.onPick(Math.round(mins))}
-        >
-          분 뒤
+    <Sheet title="언제 다시 알려 드릴까요?" onClose={props.onClose} screenId="C9">
+      <div className="pick-grid">
+        {opts.map(([m, label]) => (
+          <button
+            key={label}
+            className={label === '30분 뒤' && !direct ? 'btn primary' : 'btn'}
+            onClick={() => props.onPick(m)}
+          >
+            {label}
+          </button>
+        ))}
+        <button className={direct ? 'btn primary' : 'btn'} data-testid="C9-direct" onClick={() => setDirect(true)}>
+          직접
         </button>
       </div>
-      {!okMin && (
-        <p className="notice" role="status" data-testid="C9-custom-hint">
-          1분 이상 600분 이하로 적어 주세요
-        </p>
+      {direct && (
+        <>
+          <div className="row">
+            <input
+              className="field grow"
+              type="number"
+              min={1}
+              max={600}
+              aria-label="직접(분)"
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+            />
+            <button
+              className="btn small"
+              data-testid="C9-custom"
+              disabled={!okMin}
+              onClick={() => props.onPick(Math.round(mins))}
+            >
+              분 뒤
+            </button>
+          </div>
+          {!okMin && (
+            <p className="notice" role="status" data-testid="C9-custom-hint">
+              1분 이상 600분 이하로 적어 주세요
+            </p>
+          )}
+        </>
       )}
       <p className="sub">미룬 시각에 다시 알려 드려요</p>
     </Sheet>
   )
 }
 
-/** C10 먹은 시각: 지금 · 5분 전 · 10분 전 · 예정 시각 · 직접. 미래는 못 고름 */
+/** C10 먹은 시각(와이어프레임 B4 v4.5): 지금 · 5분 전 · 10분 전 · 예정 시각 · 직접 → 고른 시각 한 줄 → 이 시각으로 기록. 미래는 못 고름 */
 export function TakenTimeSheet(props: {
   dose: Dose
   onPick: (iso: string) => void
@@ -469,52 +484,75 @@ export function TakenTimeSheet(props: {
   const planned = localToDate(props.dose.plannedAt)
   const cur = props.current ? new Date(String(props.current)) : null
   const start = cur && !Number.isNaN(cur.getTime()) ? cur : now
-  const [direct, setDirect] = useState(
-    `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
-  )
+  const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  const [pickKey, setPickKey] = useState<string>(cur ? 'direct' : 'now')
+  const [direct, setDirect] = useState(hm(start))
   const ago = (m: number) => new Date(now.getTime() - m * 60_000)
-  const pick = (d: Date) => props.onPick((d > now ? now : d).toISOString())
   const directDate = () => {
     const [h, m] = direct.split(':').map(Number)
     const d = new Date(planned)
     d.setHours(h, m, 0, 0)
     return d
   }
+  const chosen =
+    pickKey === 'now'
+      ? now
+      : pickKey === '5'
+        ? ago(5)
+        : pickKey === '10'
+          ? ago(10)
+          : pickKey === 'planned'
+            ? planned
+            : directDate()
+  const future = chosen > now
+  const label = (d: Date) =>
+    `${d.getHours() % 12 === 0 ? 12 : d.getHours() % 12}:${String(d.getMinutes()).padStart(2, '0')}`
+  const chip = (k: string) => (pickKey === k ? 'chip on' : 'chip')
   return (
-    <Sheet title="언제 먹었어요?" onClose={props.onClose}>
+    <Sheet title="언제 먹었어요?" onClose={props.onClose} screenId="C10">
       {cur && (
         <p className="sub" data-testid="C10-current">
           지금 적힌 시각 · {hhmm(cur.toISOString())}
         </p>
       )}
-      <div className="time-grid">
-        <button className="btn answer" onClick={() => pick(now)}>
+      <div className="chips">
+        <button className={chip('now')} onClick={() => setPickKey('now')}>
           지금
         </button>
-        <button className="btn" onClick={() => pick(ago(5))}>
+        <button className={chip('5')} onClick={() => setPickKey('5')}>
           5분 전
         </button>
-        <button className="btn" onClick={() => pick(ago(10))}>
+        <button className={chip('10')} onClick={() => setPickKey('10')}>
           10분 전
         </button>
-        <button className="btn" disabled={planned > now} onClick={() => pick(planned)}>
-          예정 {hhmm(props.dose.plannedAt)}
+        <button className={chip('planned')} disabled={planned > now} onClick={() => setPickKey('planned')}>
+          예정 시각 {label(planned)}
         </button>
+        <label className={`${chip('direct')} m8-direct`}>
+          직접
+          <input
+            type="time"
+            aria-label="먹은 시각 직접"
+            value={direct}
+            onChange={(e) => {
+              setDirect(e.target.value)
+              setPickKey('direct')
+            }}
+          />
+        </label>
       </div>
-      <p className="section">다른 시각</p>
-      <div className="row">
-        <input
-          className="field grow"
-          type="time"
-          aria-label="먹은 시각 직접"
-          value={direct}
-          onChange={(e) => setDirect(e.target.value)}
-        />
-        <button className="btn small answer" disabled={directDate() > now} onClick={() => pick(directDate())}>
-          이 시각으로
-        </button>
-      </div>
-      <p className="sub">지금보다 뒤 시각은 못 골라요 · 예정 시각과 많이 떨어지면 '나중에 적음'으로 남아요</p>
+      <p className="card c10-line" data-testid="C10-line">
+        <b>{label(chosen)}</b> 먹었어요로 남아요 · 지금보다 뒤 시각은 못 골라요
+      </p>
+      <p className="sub">예정 시각과 많이 떨어지면 '나중에 적음'으로 남아요</p>
+      <button
+        className="btn primary"
+        data-testid="C10-save"
+        disabled={future}
+        onClick={() => props.onPick(chosen.toISOString())}
+      >
+        이 시각으로 기록
+      </button>
     </Sheet>
   )
 }

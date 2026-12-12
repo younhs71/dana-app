@@ -2,6 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { MedNew } from '../screens/MedNew'
+import { TakenTimeSheet } from '../screens/Dose'
 import { makeCtx, renderWith } from './render'
 
 /** B3(개발계획서 v4.1): 새 약 등록 MN 흐름 — 직접 입력으로 끝까지(사진 없이) */
@@ -44,5 +45,27 @@ describe('B3 새 약 등록', () => {
     expect(life.some((l) => l.slot === 'before_breakfast')).toBe(true)
     await tap('MN9-meds')
     expect(done).toHaveBeenCalled()
+  })
+})
+
+describe('B3 C10 먹은 시각', () => {
+  it('5분 전을 고르면 한 줄이 바뀌고, 이 시각으로 기록 → 그 시각', async () => {
+    const now = new Date(2026, 11, 7, 8, 31)
+    const onPick = vi.fn()
+    const dose = {
+      id: 'o',
+      scheduleId: 's',
+      bundleId: 'b',
+      slot: 'morning',
+      plannedAt: '2026-12-07T08:30:00',
+      quiet: false,
+      status: null,
+      movedAt: null,
+    } as const
+    renderWith(<TakenTimeSheet dose={dose as never} now={() => now} onPick={onPick} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('5분 전'))
+    expect(screen.getByTestId('C10-line').textContent).toContain('8:26 먹었어요로')
+    fireEvent.click(screen.getByTestId('C10-save'))
+    expect(onPick).toHaveBeenCalledWith(new Date(now.getTime() - 5 * 60_000).toISOString())
   })
 })

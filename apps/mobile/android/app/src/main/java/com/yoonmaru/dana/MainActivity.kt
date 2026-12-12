@@ -71,6 +71,8 @@ class MainActivity : BridgeActivity() {
     /** 아이 폰 잠금 화면 알람(K2L): 약 알림의 전체화면 열기로 왔을 때만 잠금 위에 화면을 켠다 */
     private fun showOverLock(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_LOCK, false) != true) return
+        // B3 N2: 화면이 lockAlarm()으로 그 회차를 받아 전체화면 알람을 띄운다(한 번만)
+        lockOccurrence = intent.getStringExtra(EXTRA_OCC)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         // FR-PLT-004: 잠금 화면 위 약 알람 화면은 설정과 상관없이 늘 캡처를 막는다
@@ -96,6 +98,11 @@ class MainActivity : BridgeActivity() {
 
     companion object {
         const val EXTRA_LOCK = "dana.lock"
+        const val EXTRA_OCC = "dana.occurrence"
+
+        /** 잠금 화면 위 약 알림으로 열린 회차(화면이 가져가면 비움) */
+        @Volatile
+        var lockOccurrence: String? = null
 
         // 옛 화면 묶음엔 __danaBack이 없다 → false → 앱을 뒤로
         private const val BACK_JS = "(window.__danaBack ? window.__danaBack() : false) === true"

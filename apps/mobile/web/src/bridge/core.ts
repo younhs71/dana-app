@@ -52,6 +52,8 @@ export interface DanaCorePlugin {
     scanQr?: boolean
     /** B3: readImage()가 있는 APK(없으면 MN1c는 폰 카메라 앱 · 사진첩은 한 장씩 readPhoto) */
     readImage?: boolean
+    /** B3: lockAlarm()이 있는 APK(잠금 화면 위 약 알림 → N2 전체화면 알람) */
+    lockAlarm?: boolean
   }>
   /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
@@ -112,6 +114,8 @@ export interface DanaCorePlugin {
   /** 알림·정확한 알람 권한 상태 */
   /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
   pendingLink(): Promise<{ token: string | null }>
+  /** B3 N2: 잠금 화면 위 약 알림으로 열렸으면 그 회차 id(한 번만) */
+  lockAlarm(): Promise<{ occurrenceId: string | null }>
   /**
    * L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음).
    * 사진은 askNano·dropPhoto를 부를 때까지만 앱 안 캐시에 둔다

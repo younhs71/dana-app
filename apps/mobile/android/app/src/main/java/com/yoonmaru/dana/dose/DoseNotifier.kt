@@ -98,7 +98,8 @@ object DoseNotifier {
                 id xor LOCK_BIT,
                 Intent(context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.EXTRA_LOCK, true),
+                    .putExtra(MainActivity.EXTRA_LOCK, true)
+                    .putExtra(MainActivity.EXTRA_OCC, occurrenceId),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             n.setFullScreenIntent(lock, true).setCategory(NotificationCompat.CATEGORY_ALARM)

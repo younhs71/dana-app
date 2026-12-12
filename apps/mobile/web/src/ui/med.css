@@ -457,3 +457,46 @@
   flex: 1;
   justify-content: center;
 }
+/* B3 C9 조금 있다가: 3칸 2줄 */
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-2);
+}
+.c10-line {
+  font-size: var(--t-sm);
+}
+/* B3 N2 전체화면 알람 */
+.n2 {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+}
+.n2-body {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.n2-time {
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+}
+.n2-title {
+  font-size: var(--t-h1);
+}
+.n2-line {
+  color: var(--text-sub);
+}
+.n2-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-2);
+}
+.n2-off {
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+}

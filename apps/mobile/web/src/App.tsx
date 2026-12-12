@@ -15,6 +15,7 @@ import { FamilyInvite, InviteAccept } from './screens/Family'
 import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { BundleEdit, PrnTake } from './screens/Meds'
+import { AlarmFull } from './screens/AlarmFull'
 import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
@@ -175,6 +176,20 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     document.addEventListener('visibilitychange', take)
     return () => document.removeEventListener('visibilitychange', take)
   }, [])
+  // B3 N2: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
+  const [lockOcc, setLockOcc] = useState<string | null>(null)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const take = () => {
+      if (document.visibilityState === 'hidden') return
+      DanaCore.lockAlarm()
+        .then((r) => r?.occurrenceId && setLockOcc(r.occurrenceId))
+        .catch(() => undefined)
+    }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => document.removeEventListener('visibilitychange', take)
+  }, [])
   // 도움·문의: 서버 오류 · 알림 막힘 안내의 '문제 알리기 ›' → X13(분류 미리 고름)
   useEffect(() => {
     const on = (e: Event) => {
@@ -212,6 +227,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     <>
       {renderRoute()}
       {sheet}
+      {lockOcc && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
     </>
   )
   function renderRoute() {
