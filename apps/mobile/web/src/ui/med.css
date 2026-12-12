@@ -75,9 +75,6 @@
   font-weight: var(--w-bold);
   color: var(--accent);
 }
-.mn-seg {
-  margin-bottom: 2px;
-}
 .mn-life {
   position: relative;
   min-height: 56px;
@@ -92,10 +89,6 @@
   font-weight: var(--w-bold);
 }
 .mn-life .pen,
-.mn-done-med small {
-  width: 20px;
-  color: var(--accent);
-}
 .mn-time {
   text-align: left;
   font-size: var(--t-body);
@@ -300,4 +293,72 @@
   text-align: center;
   font-size: var(--t-cap);
   opacity: 0.8;
+}
+/* MN 머리 줄(와이어프레임 MN1~MN8): 화면 이름을 보이고, 진행 막대는 짧은 칸 + 'n/5'. 인트로 여남이 머리는 쓰지 않음 */
+.mn.stepped .top h1 {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  flex: 1;
+}
+.mn .top .progress {
+  flex: none;
+  align-items: center;
+  gap: var(--s-1);
+}
+.mn .top .progress .seg {
+  flex: none;
+  width: 18px;
+}
+.mn .step-head {
+  display: none;
+}
+/* MN1: 작은 여남이 + 두 줄 질문 */
+.mn-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mn-ask-head .face {
+  width: 40px;
+  height: 40px;
+}
+/* MN1 카메라 = 먹색 면 고르기 카드(와이어프레임 원본) */
+.mn .choice.lead {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.mn .choice.lead small {
+  color: var(--on-primary);
+}
+.mn .choice.lead .badge {
+  background: var(--ink-2);
+  color: var(--on-primary);
+}
+/* MNA1 넣은 약 줄: 작은 올리브 ✓ + 한 줄 */
+.mn-tick {
+  color: var(--ok);
+  font-weight: var(--w-heavy);
+}
+.mn-done-med small {
+  white-space: nowrap;
+  color: var(--text-sub);
+}
+.mn-done-med {
+  gap: var(--s-2);
+}
+/* MN51 시작일: 글로 보이고, 누르면 폰 날짜 고르기(투명 입력을 칸 위에 겹침) */
+.mn-date {
+  position: relative;
+}
+.mn-date input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.mn .choice.lead .chev {
+  color: var(--on-primary);
 }

@@ -7,7 +7,7 @@
 //   VISUAL_OUT   캡처를 둘 곳(기본 tests/visual/out — 커밋하지 않음)
 //   VISUAL_URL   화면 주소(기본 http://localhost:4173/)
 // 비교는 compare.mjs가 한다(기준 그림 tests/visual/baseline/{화면ID}.png).
-// 화면 길은 묶음마다 B4 최신(v4.3) 화면 ID로 더한다. B2: 인트로 갈래 · 새 폰(O03a · X7t). 옛 약 길(OM·O08·O09)은 B3에서 MN으로.
+// 화면 길은 묶음마다 B4 최신(v4.3) 화면 ID로 더한다. B2: 인트로 갈래 · 새 폰(O03a · X7t). B3: 새 약 등록 MN(인트로 직접 입력 길).
 // 주소 ?demo: 초대 코드 · 옮기기 번호를 고정값으로(서버 없음), &link=… 은 받은 초대 링크(OGL)
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -138,22 +138,55 @@ await page.getByLabel('병 이름').fill('[병 이름 1]')
 await shot('OP7')
 await click('1개 골랐어요 · 다음')
 await shot('OP8')
-// MN(새 약 등록)은 B3 — 지금은 옛 길(OM1 → OM3 → OM4 → O08 → O09)
-await click('다음')
-await shot('OM1')
-await click('직접 적기')
-for (const m of MEDS.slice(0, 3)) {
-  await page.getByLabel('약 더 넣기').fill(m)
-  await click('약 더 넣기', true)
+// MN(새 약 등록, B3): 직접 입력 길 — MN1 → MNA1 → MN31(+MN52 · MN321 · MN51)  → MN7 → MN34 → MN8
+const tid = async (id) => {
+  await page.getByTestId(id).first().click({ timeout: 5000 })
+  await page.waitForTimeout(200)
 }
-await shot('OM3')
-await click('약 3개 · 다음')
-await shot('OM4')
-await click('좋아요 · 다음')
-await shot('O08')
-await click('알림 켜러 가기')
-await shot('O09')
-await click('나중에 할게요')
+await click('다음')
+await shot('MN1')
+await tid('MN1-manual')
+for (const [i, m] of MEDS.slice(0, 3).entries()) {
+  await page.getByTestId('MNA1-name').fill(m)
+  if (i === 0) {
+    await tid('MNA1-slot-morning')
+    await tid('MNA1-slot-dinner')
+  } else await tid('MNA1-same')
+  if (i < 2) await tid('MNA1-next-med')
+}
+await shot('MNA1')
+await tid('MNA1-done')
+await shot('MN31')
+await branch('MN52·MN321', async () => {
+  await page.getByTestId('MN31-cell').first().getByRole('button', { name: '고치기' }).click({ timeout: 3000 })
+  await page.waitForTimeout(300)
+  await shot('MN52')
+  await page.getByTestId('MN52-med').first().getByRole('button', { name: '고치기' }).click({ timeout: 3000 })
+  await page.waitForTimeout(300)
+  await shot('MN321')
+  await page.getByRole('button', { name: '닫기' }).first().click({ timeout: 2000 })
+  await page.waitForTimeout(200)
+  await click('완료', true)
+})
+await branch('MN51', async () => {
+  await tid('MN31-sum-edit')
+  await page.waitForTimeout(300)
+  await shot('MN51')
+  await page
+    .getByRole('button', { name: '닫기' })
+    .first()
+    .click({ timeout: 2000 })
+    .catch(() => undefined)
+  await page.waitForTimeout(200)
+})
+await tid('MN31-save')
+await shot('MN7')
+await click('다음')
+await shot('MN34')
+await tid('MN34-save')
+await shot('MN8')
+await tid('MN8-skip')
+await page.waitForTimeout(300)
 await click('모두 동의해요')
 await shot('OP5a')
 await click('동의하고 다음')

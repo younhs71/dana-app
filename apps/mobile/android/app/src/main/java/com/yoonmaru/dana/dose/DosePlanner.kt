@@ -149,7 +149,7 @@ object DosePlanner {
         "2027-10-09",
         "2027-10-11",
         "2027-12-25",
-        "2027-12-27",
+        "2027-12-27"
     )
 
     fun paused(p: Pause, bundleId: String, date: LocalDate): Boolean =

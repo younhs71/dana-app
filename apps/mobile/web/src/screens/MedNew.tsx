@@ -34,7 +34,7 @@ import {
 import { fileToDataUrl, readShots, type ScanStep } from '../data/photoShots'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Check, Choice, Field, ICONS, Next, Screen, Sheet, TestScope } from '../ui/kit'
+import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { Face, MoodPic } from '../ui/yeonami'
 
@@ -61,8 +61,8 @@ const STEP_NO: Record<Step, [number, number]> = {
   MNA1: [1, 1],
   MN31: [2, 2],
   MN32: [2, 2],
-  MN33: [2, 2],
-  MN52: [2, 2],
+  MN33: [0, 0],
+  MN52: [0, 0],
   MN7: [3, 0],
   MN34: [4, 3],
   MN8: [5, 0],
@@ -377,10 +377,13 @@ export function MedNew(props: {
           'MN1',
           '약 등록',
           <>
-            <p className="q">약을 어떻게 넣을까요?</p>
+            <div className="mn-ask-head">
+              <Face />
+              <p className="q">약을 어떻게 넣을까요?</p>
+            </div>
             <p className="why">처방전이나 약봉투를 찍으면 약 이름 · 먹는 양 · 며칠분을 읽어서 채워 드려요.</p>
             <Choice
-              on
+              lead
               chev
               icon={ICONS.camera}
               title="카메라로 찍기"
@@ -952,6 +955,7 @@ export function MedNew(props: {
         <SummarySheet
           draft={draft}
           end={end}
+          now={nowLocal}
           onClose={() => setSumEdit(false)}
           onSave={(d) => {
             setDraft(d)
@@ -1290,7 +1294,7 @@ export function LifeTimes(props: {
     >
       <p className="q">{props.name ? `${props.name}는 보통` : '보통'} 몇 시에 먹나요?</p>
       <p className="mn-lead">적은 시각에 그대로 알림이 울려요</p>
-      <div className="chips seg mn-seg">
+      <div className="chips">
         <button
           className={weekend ? 'chip' : 'chip on'}
           data-testid={`${props.id}-weekday`}
@@ -1324,7 +1328,7 @@ export function LifeTimes(props: {
           </svg>
         </label>
       ))}
-      {props.hasBefore && gap < 30 && (
+      {props.hasBefore && gap <= 30 && (
         <div className="confirm-box" data-testid={`${props.id}-gap`}>
           아침 식전 약이 있으면 아침과 30분 넘게 띄워 주세요
         </div>
@@ -1472,7 +1476,7 @@ function MedSheet(props: {
   return (
     <Sheet title={`${m.name || '약'} · 언제 먹나요?`} onClose={props.onClose} closeX screenId="MN321">
       <p className="label">약 이름</p>
-      <Field
+      <MnField
         value={m.name}
         placeholder="약 이름"
         onChange={(e) => setM({ ...m, name: e.target.value })}
@@ -1529,7 +1533,7 @@ function MedSheet(props: {
       {!m.prn && (
         <>
           <p className="label">며칠분</p>
-          <Field
+          <MnField
             inputMode="numeric"
             value={m.days ? `${m.days}일` : ''}
             placeholder="며칠분"
@@ -1642,7 +1646,7 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
             </button>
           </div>
           <div className="mn-range">
-            <Field
+            <MnField
               inputMode="numeric"
               value={m.repeat.from ? `${m.repeat.from}${range === 'cycle_days' ? '일째' : '일'}` : ''}
               placeholder="시작"
@@ -1650,7 +1654,7 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
               data-testid="MN321a-from"
             />
             <span>~</span>
-            <Field
+            <MnField
               inputMode="numeric"
               value={m.repeat.to ? `${m.repeat.to}${range === 'cycle_days' ? '일째' : '일'}` : ''}
               placeholder="끝"
@@ -1665,7 +1669,7 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
           <p className="label">
             {kind === 'every_n_hours' ? '몇 시간마다' : kind === 'every_n_weeks' ? '몇 주마다' : '며칠마다'}
           </p>
-          <Field
+          <MnField
             inputMode="numeric"
             value={m.repeat.n ? String(m.repeat.n) : ''}
             onChange={(e) => rep({ n: num(e.target.value) })}
@@ -1692,7 +1696,7 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
       {kind === 'prn' && (
         <>
           <p className="label">하루 최대 몇 번</p>
-          <Field
+          <MnField
             inputMode="numeric"
             value={m.prn?.maxPerDay ? `${m.prn.maxPerDay}번` : ''}
             onChange={(e) => setM({ ...m, prn: { maxPerDay: num(e.target.value) } })}
@@ -1771,6 +1775,8 @@ function shift(t: string, min: number): string {
 function SummarySheet(props: {
   draft: Draft
   end: { date: string | null; by: string | null }
+  /** 지금(yyyy-mm-ddThh:mm) — 첫 복용을 왜 그 칸으로 정했는지 한 줄 */
+  now: string
   onClose: () => void
   onSave: (d: Draft) => void
 }) {
@@ -1781,9 +1787,15 @@ function SummarySheet(props: {
       <p className="label">
         언제부터 먹나요? <small>묶음 안 모든 약에 같이</small>
       </p>
-      <label className="field">
+      <label className="field filled mn-date">
+        <span className="grow">
+          {d.startDate.slice(0, 4)}년 {monthDay(d.startDate)}
+          {d.startDate === props.now.slice(0, 10) ? ' (오늘)' : ''}
+        </span>
+        {PEN}
         <input
           type="date"
+          aria-label="언제부터 먹나요"
           value={d.startDate}
           onChange={(e) => e.target.value && setD({ ...d, startDate: e.target.value })}
           data-testid="MN51-start"
@@ -1801,6 +1813,11 @@ function SummarySheet(props: {
           </button>
         ))}
       </div>
+      {d.startDate === props.now.slice(0, 10) && d.firstSlot === firstSlotAfter(props.now) && (
+        <p className="why">
+          지금 {ampm(props.now.slice(11, 16)).replace(/:00$/, '시')}라 {SLOT_NAME[d.firstSlot]}부터로 정했어요
+        </p>
+      )}
       <p className="label">
         끝나는 날 <small>약마다 며칠분으로 계산</small>
       </p>
@@ -1811,7 +1828,7 @@ function SummarySheet(props: {
       <p className="label">
         진료과 <small>모르면 비워 둬요</small>
       </p>
-      <Field
+      <MnField
         value={d.dept}
         placeholder="진료과"
         onChange={(e) => setD({ ...d, dept: e.target.value })}
@@ -1836,6 +1853,7 @@ function Manual(props: {
   const fresh = (): DraftMed => ({ id: newId(), name: '', unit: '정', days: prev?.days ?? 3, repeat: DAILY, lines: [] })
   const [m, setM] = useState<DraftMed>(fresh)
   const [same, setSame] = useState(false)
+  const [special, setSpecial] = useState(false)
   const amount = m.lines[0]?.amount ?? 1
   const slots = m.lines.filter((l) => l.slot).map((l) => l.slot!)
   const ok = m.name.trim() && m.lines.length > 0
@@ -1891,7 +1909,9 @@ function Manual(props: {
     >
       {props.draft.meds.map((x) => (
         <div key={x.id} className="card row mn-done-med" data-testid="MNA1-done-med">
-          <Check on />
+          <span className="mn-tick" aria-hidden>
+            ✓
+          </span>
           <span className="grow">{medLine(x).replace(/^/, `${x.name} · `)}</span>
           <small>총 {totalTimes(x)}회</small>
           <button className="btn xs" onClick={() => props.onEditDone(x.id)}>
@@ -1900,7 +1920,7 @@ function Manual(props: {
         </div>
       ))}
       <p className="label">약 이름</p>
-      <Field
+      <MnField
         value={m.name}
         placeholder="약 이름"
         onChange={(e) => setM({ ...m, name: e.target.value })}
@@ -1947,7 +1967,24 @@ function Manual(props: {
             {SLOT_NAME[s]}
           </button>
         ))}
+        <button
+          className={m.prn || m.repeat.kind !== 'daily' || m.lines.some((l) => l.time) ? 'chip on' : 'chip'}
+          data-testid="MNA1-direct"
+          onClick={() => setSpecial(true)}
+        >
+          직접 ›
+        </button>
       </div>
+      {special && (
+        <SpecialSheet
+          med={m}
+          onClose={() => setSpecial(false)}
+          onSave={(x) => {
+            setM(x)
+            setSpecial(false)
+          }}
+        />
+      )}
       <p className="label">
         1회 양 <small>시간마다 다르면 줄을 더해요</small>
       </p>
@@ -1971,7 +2008,7 @@ function Manual(props: {
         </button>
       </div>
       <p className="label">며칠분</p>
-      <Field
+      <MnField
         inputMode="numeric"
         value={m.days ? `${m.days}일${same ? ' · 앞 약과 같음' : ''}` : ''}
         placeholder="며칠분"
@@ -2036,6 +2073,16 @@ export function LifeTimeEdit(props: { onBack: () => void }) {
           setBusy(false)
         }
       }}
+    />
+  )
+}
+
+/** 값이 있는 칸은 먹색 2px 테두리(dana-b4.css .field.filled, 와이어프레임 MN 화면) */
+function MnField(props: Parameters<typeof Field>[0]) {
+  return (
+    <Field
+      {...props}
+      className={[props.className, props.value ? 'filled' : ''].filter(Boolean).join(' ') || undefined}
     />
   )
 }
