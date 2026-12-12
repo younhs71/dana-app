@@ -1,6 +1,6 @@
 # 설계 문서
 
-- [아키텍처 요약](architecture.md) · [결정 기록](decisions.md) · [백로그](backlog.md) — 새 세션은 여기부터
+- [아키텍처 요약](architecture.md) · [결정 기록](decisions.md) · [백로그](backlog.md) · [테스트 정책](test-policy.md) — 새 세션은 여기부터
 - [인프라/어플리케이션 아키텍처 정의서 v0.6](다나_아키텍처정의서_v0.6.md) — 별첨 A~J와 참고 그림 목록은 [arch/](arch/)
 - [개발표준정의서 v0.5](다나_개발표준정의서_v0.5.md)
 - 다나 새앱 개발계획서 (작성 중)
