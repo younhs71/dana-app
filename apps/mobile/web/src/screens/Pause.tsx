@@ -5,13 +5,8 @@ import { newId, todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
 
 /** 쉬는 이유 칩(B5 M10 '왜'). 직접 적기도 됨. reason은 E 열(서버에서 암호화) */
-const REASONS = ['여행', '입원', '의사가 쉬라고 했어요', '약이 떨어졌어요']
-const LENGTHS: [string, number][] = [
-  ['오늘만', 0],
-  ['3일', 2],
-  ['1주', 6],
-  ['2주', 13],
-]
+const REASONS = ['검사 전 금식', '의료진이 멈추라고 함', '외출·여행'] // 와이어프레임 B4 v4.5 M10
+const LENGTHS: [string, number][] = [['내일 아침까지', 0]]
 
 /** 지금 쉬는 중이거나 앞으로 쉴 줄(끝난 것 빼고) */
 export function useActivePauses(person: string | null) {
@@ -26,7 +21,9 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
   const bundles = useRows('med_bundle', { person_id: props.person }).filter((b) => b.status === 'active')
   const [bundle, setBundle] = useState<string | null>(null)
   const [reason, setReason] = useState('')
-  const [days, setDays] = useState<number | null>(null)
+  const [days, setDays] = useState<number | null>(0)
+  const [own, setOwn] = useState(false)
+  const [pick, setPick] = useState(false)
   const today = todayIso()
   async function start() {
     if (days === null) return
@@ -42,8 +39,8 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
     props.onClose()
   }
   return (
-    <Sheet title="알림 쉬기" onClose={props.onClose}>
-      <p className="section">어떤 약</p>
+    <Sheet title="알림을 잠깐 쉬어요" onClose={props.onClose} screenId="M10">
+      <p className="label">어떤 약</p>
       <div className="chips">
         <button
           className={bundle === null ? 'chip on' : 'chip'}
@@ -63,50 +60,77 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
           </button>
         ))}
       </div>
-      <p className="section">왜</p>
+      <p className="label">
+        왜 <small>(진료 한 장에 함께 남아요)</small>
+      </p>
       <div className="chips">
         {REASONS.map((r) => (
           <button
             key={r}
             className={reason === r ? 'chip on' : 'chip'}
             aria-pressed={reason === r}
-            onClick={() => setReason(r)}
+            onClick={() => {
+              setReason(r)
+              setOwn(false)
+            }}
           >
             {r}
           </button>
         ))}
+        <button className={own ? 'chip on' : 'chip'} aria-pressed={own} onClick={() => setOwn(true)}>
+          직접 적기
+        </button>
       </div>
-      <input
-        className="field"
-        aria-label="직접 적기"
-        placeholder="직접 적기"
-        maxLength={100}
-        value={REASONS.includes(reason) ? '' : reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
-      <p className="section">언제까지</p>
+      {own && (
+        <input
+          className="field"
+          aria-label="직접 적기"
+          placeholder="직접 적기"
+          maxLength={100}
+          value={REASONS.includes(reason) ? '' : reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      )}
+      <p className="label">언제까지</p>
       <div className="chips">
         {LENGTHS.map(([label, n]) => (
           <button
             key={label}
-            className={days === n ? 'chip on' : 'chip'}
-            aria-pressed={days === n}
-            onClick={() => setDays(n)}
+            className={!pick && days === n ? 'chip on' : 'chip'}
+            aria-pressed={!pick && days === n}
+            onClick={() => {
+              setPick(false)
+              setDays(n)
+            }}
           >
             {label}
           </button>
         ))}
+        <label className={pick ? 'chip on m8-direct' : 'chip m8-direct'}>
+          {pick && days !== null ? `${monthDay(addDays(today, days))}까지` : '날짜 고르기'}
+          <input
+            type="date"
+            aria-label="쉬는 마지막 날"
+            min={today}
+            onChange={(e) => {
+              if (!e.target.value) return
+              setPick(true)
+              setDays(Math.round((Date.parse(e.target.value) - Date.parse(today)) / 86_400_000))
+            }}
+          />
+        </label>
       </div>
       {days !== null && (
         <p className="sub">{monthDay(addDays(today, days))}까지 알림이 오지 않아요. 기록은 그대로 적을 수 있어요</p>
       )}
-      <button className="btn primary" disabled={days === null} onClick={start}>
-        쉬기 시작
-      </button>
-      <button className="btn text" onClick={props.onClose}>
-        취소
-      </button>
-      <p className="sub">쉰 기간과 이유는 진료 한 장에 남아요</p>
+      <div className="btn-row">
+        <button className="btn l" onClick={props.onClose}>
+          취소
+        </button>
+        <button className="btn l primary" disabled={days === null} onClick={start}>
+          쉬기 시작
+        </button>
+      </div>
     </Sheet>
   )
 }

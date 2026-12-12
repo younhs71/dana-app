@@ -255,6 +255,22 @@ for (const [tab, id] of [
     await shot(id)
   })
 }
+await branch('M7·M11·M10', async () => {
+  await click('내 약', true)
+  await tid('M6-edit')
+  await page.waitForTimeout(300)
+  await shot('M7')
+  await click('이력', true)
+  await page.waitForTimeout(300)
+  await shot('M11')
+  await click('뒤로')
+  await click('뒤로')
+  await tid('M6-pause')
+  await page.waitForTimeout(300)
+  await shot('M10')
+  await click('취소', true)
+  await click('더보기', true)
+})
 await branch('M8·M8c', async () => {
   await click('내 약', true)
   await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click({ timeout: 3000 })

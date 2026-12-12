@@ -269,6 +269,7 @@ TABLES = [
             ("ends_date", "끝나는 날(계산 저장)", "date", False, "null", "", "T", "FR-MED-016"),
             ("remaining", "남은 정(null=모름)", "integer", False, "null", "CHECK ≥ 0", "T", "MA6"),
             ("remind_before_end", "끝나기 전 알림", "boolean", True, "true", "", "-", "ME1"),
+            ("memo", "약별 메모", "bytea", False, "null", "", "E", "M7"),
         ],
     ),
     (
@@ -353,6 +354,9 @@ TABLES = [
             ("kind", "start/end/dose/new_bundle/time", "text", True, "", "CHECK", "T", "SC08"),
             ("bundle_id", "묶음", "uuid", False, "null", "FK", "-", "SC04"),
             ("medication_id", "약", "uuid", False, "null", "FK", "-", "SC04"),
+            ("note", "바뀐 내용 · 사유", "bytea", False, "null", "", "E", "M11"),
+            ("amount", "그때 한 번 양", "numeric(6,2)", False, "null", "", "T", "M11"),
+            ("per_day", "그때 하루 횟수", "smallint", False, "null", "", "T", "M11"),
         ],
     ),
     (
@@ -867,7 +871,7 @@ ENUMS = {
         "month_days",
     ),
     ("dose_schedule", "alert_mode"): ("sound", "quiet"),
-    ("med_change", "kind"): ("start", "end", "dose", "new_bundle", "time"),
+    ("med_change", "kind"): ("start", "end", "dose", "new_bundle", "time", "note"),
     ("dose_occurrence", "status"): ("taken", "not_taken", "postponed", "no_record"),
     ("dose_occurrence", "entered_via"): ("self", "guardian", "child_phone", "night_close"),
     ("dose_exception", "status"): ("not_taken",),
@@ -902,7 +906,7 @@ BLIND = {
 }
 
 # 동기화 규칙
-SERVER_WRITTEN = {"med_change"}  # 서버만 쓴다(폰은 받기만)
+SERVER_WRITTEN = {"med_change"}  # 서버가 쓴다(폰은 M11 '바뀐 내용 더하기' kind=note만 넣을 수 있다)
 INSERT_ONLY = {"consent"}  # 고치거나 지울 수 없다
 # 건강 기록: 동의(share·sensitive, 14세 미만은 legal_rep) 전에는 서버가 받지 않는다
 HEALTH = {

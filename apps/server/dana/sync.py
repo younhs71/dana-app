@@ -29,7 +29,7 @@ LATE_AFTER = timedelta(hours=2)
 _NS = uuid.UUID(spec.DOSE_NAMESPACE)
 
 # 폰이 sync로 만들 수 없는 표(전용 API가 있거나 서버만 씀)
-NO_CLIENT_INSERT = {"person", "care_link", "scenario_def", "med_change"}
+NO_CLIENT_INSERT = {"person", "care_link", "scenario_def"}
 NO_CLIENT_UPDATE = {"care_link", "scenario_def", "med_change", *spec.INSERT_ONLY}
 FUTURE_COLUMNS = {("dose_occurrence", "taken_at"), ("prn_dose", "taken_at"), ("symptom_record", "started_at")}
 PAST_DATES = {("med_bundle", "received_date"), ("medication", "prescribed_date")}
@@ -96,7 +96,7 @@ def validate(db: Session, table: str, v: dict, pid: str) -> None:
             raise Reject("invalid", "symptom_record: 세기와 고른 말이 척도에 맞지 않음")
 
 
-def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict:
+def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool, keep_end: bool = False) -> dict:
     """서버가 계산해 넣는 값."""
     out = dict(v)
     if new and "entered_by" in {c.name for c in INFO[table].cols}:
@@ -107,7 +107,8 @@ def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict
         # D-083: 폰이 끝날을 함께 보내면(앞 약 끝난 다음 날부터 이어서 · 오래된 봉투는 오늘부터) 그 날을 쓴다
         computed = out["prescribed_date"] + timedelta(days=out["days_supply"] - 1)
         given = out.get("ends_date")
-        out["ends_date"] = given if given and given >= computed else computed
+        # B3 M9 · MN33: 이미 있는 약을 '그만 먹기' · '새 처방으로 바꾸기'로 고치면 폰이 보낸 끝날(더 이른 날)을 그대로
+        out["ends_date"] = given if given and (keep_end or given >= computed) else computed
     if table == "symptom_record" and new and "place_id" in out:
         sp = TABLES["symptom_place"]
         src = db.execute(sa.select(sp).where(sp.c.id == out["place_id"])).first()
@@ -203,6 +204,20 @@ def _continues(db: Session, v: dict) -> bool:
     return hit is not None
 
 
+def _snapshot(db: Session, medication_id: str | None) -> dict:
+    """B3 M11: 그때 한 번 양 · 하루 횟수(그 약이 든 지금 일정 수)를 이력 줄에 같이 남긴다"""
+    if not medication_id:
+        return {}
+    med = rows.get(db, "medication", medication_id)
+    if med is None:
+        return {}
+    t = TABLES["schedule_item"]
+    n = db.execute(
+        sa.select(sa.func.count()).select_from(t).where(t.c.medication_id == medication_id, t.c.deleted_at.is_(None))
+    ).scalar_one()
+    return {"amount": med.amount, "per_day": n or None}
+
+
 def med_change(
     db: Session, actor: Actor, pid: str, kind: str, medication_id: str | None, bundle_id: str | None
 ) -> None:
@@ -216,6 +231,7 @@ def med_change(
             "kind": kind,
             "medication_id": medication_id,
             "bundle_id": bundle_id,
+            **_snapshot(db, medication_id),
         },
         actor_person=actor.person_id,
         actor_device=actor.device_id,
@@ -318,6 +334,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             return {"status": "ok"}
         if table in NO_CLIENT_INSERT:
             raise Reject("forbidden")
+        if table == "med_change" and v.get("kind") != "note":
+            # B3 M11: 폰은 '바뀐 내용 더하기'(note)만, 나머지 이력은 서버가 남긴다
+            raise Reject("forbidden")
         if table == "dose_occurrence":
             want = occurrence_id(str(v.get("schedule_id")), rows.to_json("date", v.get("local_date")))
             if row_id != want:
@@ -368,7 +387,7 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         validate(db, table, merged, pid or "")
         changes = {
             k: x
-            for k, x in derive(db, table, merged, actor, new=False).items()
+            for k, x in derive(db, table, merged, actor, new=False, keep_end="ends_date" in changes).items()
             if k in changes or k in ("late_entry", "ends_date")
         }
     n = rows.update(
@@ -389,6 +408,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             med_change(db, actor, pid or "", "end", row_id, str(current.bundle_id))
         elif "amount" in changes and changes["amount"] != current.amount:
             med_change(db, actor, pid or "", "dose", row_id, str(current.bundle_id))
+        elif changes.get("ends_date") and current.ends_date and changes["ends_date"] < current.ends_date:
+            # B3 M9: 약 하나를 그만 먹기(보관) → 바뀐 이력 '그만 먹음'
+            med_change(db, actor, pid or "", "end", row_id, str(current.bundle_id))
     if table == "med_bundle" and changes.get("status") == "ended" and current.status != "ended":
         # I-041: 묶음을 그만 먹으면 바뀐 이력에 '그만 먹음'(보여 줄 한 장에 그만 먹은 날 줄)
         med_change(db, actor, pid or "", "end", None, row_id)
