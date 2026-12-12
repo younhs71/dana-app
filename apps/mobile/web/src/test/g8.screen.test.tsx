@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { ChatRoom } from '../screens/Main'
+import { ChatRoom } from '../screens/ChatRoom'
 import { makeCtx, renderWith } from './render'
 
 /** 2차 G8 대화방 답 고정(다나_2차기준_G6G8G7 2장) */
