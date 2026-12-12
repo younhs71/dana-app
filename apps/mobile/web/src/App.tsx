@@ -17,7 +17,8 @@ import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSett
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmFull } from './screens/AlarmFull'
 import { MedHistory, TimeEdit } from './screens/MedEdit'
-import { AlarmSettings, FamilyList, MyInfo } from './screens/Settings'
+import { AlarmSettings, FamilyList, MyInfo, PersonAlarm } from './screens/Settings'
+import { PeopleList } from './screens/People'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
@@ -59,7 +60,18 @@ type Route =
   | { name: 'medHistory'; id: string }
   | {
       name:
-        'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' | 'move' | 'chatKeep'
+        | 'alarm'
+        | 'personAlarm'
+        | 'people'
+        | 'info'
+        | 'familyList'
+        | 'display'
+        | 'ring'
+        | 'phones'
+        | 'appInfo'
+        | 'recommend'
+        | 'move'
+        | 'chatKeep'
     }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
@@ -278,6 +290,22 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'alarm':
           return (
             <AlarmSettings onBack={back} lifeTime={() => open({ name: 'life' })} ring={() => open({ name: 'ring' })} />
+          )
+        case 'personAlarm':
+          return (
+            <PersonAlarm onBack={back} lifeTime={() => open({ name: 'life' })} ring={() => open({ name: 'ring' })} />
+          )
+        case 'people':
+          return (
+            <PeopleList
+              onBack={back}
+              open={(id) => {
+                app.setPerson(id)
+                const p = app.persons.find((x) => x.id === id)
+                if (p?.phone_kind === 'child') open({ name: 'kidSettings' })
+                else open({ name: 'personAlarm' })
+              }}
+            />
           )
         case 'ring':
           return <RingSettings onBack={back} />
@@ -507,6 +535,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             invite={() => open({ name: 'familyList' })}
             visit={() => open({ name: 'visit' })}
             alarm={() => open({ name: 'alarm' })}
+            people={() => open({ name: 'people' })}
+            personAlarm={() => open({ name: 'personAlarm' })}
             info={() => open({ name: 'info' })}
             display={() => open({ name: 'display' })}
             help={() => open({ name: 'help' })}

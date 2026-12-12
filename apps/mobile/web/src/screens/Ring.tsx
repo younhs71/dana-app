@@ -30,7 +30,7 @@ export function useRingPrefs() {
   }
 }
 
-export const ringLabel = (r: Ring) => RINGS.find((x) => x[0] === r)?.[1] ?? '소리+진동'
+export const ringLabel = (r: Ring) => RINGS.find((x) => x[0] === r)?.[1] ?? '소리 + 진동'
 
 /**
  * X5a 울리는 방식 · 간격(FR-NTF-014 · 015). 고르면 바로 저장하고 폰이 앞으로의 알람을 다시 건다.
@@ -64,7 +64,7 @@ export function RingSettings(props: { onBack: () => void }) {
   }
   const chip = (on: boolean) => (on ? 'chip on' : 'chip')
   return (
-    <Screen id="X5a" title="울리는 방식 · 간격" onBack={props.onBack}>
+    <Screen id="X5a" title="알림 · 간격과 방식" onBack={props.onBack}>
       <p className="section">울리는 방식</p>
       <div className="chips" role="radiogroup" aria-label="울리는 방식">
         {RINGS.map(([v, label]) => (
@@ -83,11 +83,18 @@ export function RingSettings(props: { onBack: () => void }) {
           </button>
         ))}
       </div>
-      <p className="sub">조용한 알림으로 정한 약 · 일하는/학교 시간에는 지금처럼 조용히 알려요</p>
       {channel && (
-        <button className="btn text" data-testid="X5a-channel" onClick={() => DanaCore.openChannelSettings()}>
-          폰에서 알람 소리 고르기 ›
-        </button>
+        <div className="group">
+          <button className="list-row" data-testid="X5a-channel" onClick={() => DanaCore.openChannelSettings()}>
+            <span className="title">
+              폰에서 알람 소리 고르기
+              <small>폰의 알림 설정이 열려요</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        </div>
       )}
 
       <p className="section">미리 알림</p>
@@ -108,7 +115,6 @@ export function RingSettings(props: { onBack: () => void }) {
           )
         })}
       </div>
-      <p className="sub">약 시간 전에 조용히 한 줄 먼저 알려요</p>
 
       <p className="section">먹었는지 다시 묻기</p>
       <div className="chips" role="radiogroup" aria-label="다시 묻기">
@@ -128,7 +134,10 @@ export function RingSettings(props: { onBack: () => void }) {
           </button>
         ))}
       </div>
-      <p className="sub">답이 없으면 한 번 더 물어요. 미루면 미룬 시각에 물어요</p>
+      <div className="notice-box">
+        <b>조용한 시간(밤 10시~아침 7시)에는 소리 없이 와요</b>
+        중요 증상 알림은 조용한 시간에도 울려요
+      </div>
       {note && (
         <p className="notice" role="status">
           {note}

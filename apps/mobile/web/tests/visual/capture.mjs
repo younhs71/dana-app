@@ -347,8 +347,12 @@ await branch('X10·X11·X11a·X12a·X13', async () => {
   await shot('X13')
   for (let i = 0; i < 4; i++) await click('뒤로')
 })
+await page
+  .getByRole('tab', { name: '나', exact: true })
+  .click({ timeout: 5000 })
+  .catch(() => undefined)
 await branch('X5·X5a', async () => {
-  await click('알림')
+  await click('내 폰 알림 방식')
   await shot('X5')
   await click('울리는 방식')
   await shot('X5a')
@@ -517,10 +521,10 @@ await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4', async () => {
   await click('더보기', true)
   await chip('어머님').catch(() => undefined)
   await shot('GM7')
-  await click('알림')
+  await tid('GM7-alarm')
   await shot('GM8')
   await click('뒤로')
-  await click('가족')
+  await tid('GM7-people')
   await shot('GM4')
   await click('뒤로')
   await click('홈', true)
@@ -577,12 +581,41 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
 })
 
 // ── 지난 기록(B6) — R1 하루 · R2 추이 ──
-await branch('R1·R2', async () => {
-  await click('더보기', true)
-  await click('지난 기록')
+await branch('R1·R2·R3', async () => {
+  // 나(엄마)가 어제 '머리 · 꽤'를 적은 것으로 넣는다(R1 아픈 곳 카드 · R2 막대 · R3 고치기)
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const me = d.app.persons.find((p) => p.id === d.app.me)
+    const place = (await d.store.select('symptom_place', { person_id: me.id }))[0]
+    await d.store.write('symptom_record', {
+      id: crypto.randomUUID(),
+      person_id: me.id,
+      place_id: place.id,
+      place_name: place.name,
+      severity_word: 'a3',
+      severity: 3,
+      started_at: new Date('2026-12-07T08:10:00+09:00').toISOString(),
+      duration_min: 30,
+      local_date: '2026-12-07',
+      entered_by: me.id,
+      entered_via: 'self',
+    })
+    d.app.bump()
+  })
+  // 여러 명을 챙기면 지난 기록은 홈(나 탭)의 머리 달력으로 연다
+  await click('홈', true)
+  await page.getByRole('tab', { name: '나', exact: true }).click({ timeout: 5000 })
+  await click('달력')
+  await click('하루', true)
   await page.waitForTimeout(300)
   await shot('R1')
-  await click('추이', true)
+  await click('고치기', true)
+  await page.waitForTimeout(300)
+  await shot('R3')
+  await click('닫기', true).catch(() => page.keyboard.press('Escape'))
+  await page.mouse.click(195, 60)
+  await page.waitForTimeout(200)
+  await click('추이 · 통계', true)
   await page.waitForTimeout(300)
   await shot('R2')
   await click('뒤로')

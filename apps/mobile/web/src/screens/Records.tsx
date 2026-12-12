@@ -5,13 +5,13 @@ import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { isWord3, topText } from '../data/visitSheet'
-import { Chips } from '../ui/kit'
+import { Chips, Sheet } from '../ui/kit'
 
 /**
  * R2 지난 기록 · 추이 (B5-4): 기간 7·30·90일·진료 사이 / 아픈 곳별 횟수·평균 세기·주로 언제 / 약 기록 'N/M번'.
  * 넣지 않음: 원인·연관 문구, 좋아짐·나빠짐 색, 연속 일수. 숫자는 나란히, 판단하지 않는다.
  */
-export function Trend(props: { person: string }) {
+export function Trend(props: { person: string; visit?: () => void; onDay?: () => void }) {
   const app = useApp()
   const today = todayIso()
   const visits = useRows('visit', { person_id: props.person }, 'starts_at desc', 20)
@@ -57,12 +57,47 @@ export function Trend(props: { person: string }) {
   const places = [...byPlace].sort((a, b) => b[1].length - a[1].length)
   const days = Math.round((Date.parse(today) - Date.parse(from)) / 86_400_000) + 1
   const recDays = new Set(recs.map((r) => String(r.local_date))).size
-  const weeks: { start: string; n: number }[] = []
+  const [picked, setPicked] = useState<string | null>(null)
+  const [pickOpen, setPickOpen] = useState(false)
+  const place = places.find(([n]) => n === picked) ?? places[0]
+  const rs = place ? place[1] : []
+  const weeks: { start: string; n: number; avg: number }[] = []
   for (let d = from; d <= today; d = addDays(d, 7)) {
     const end = addDays(d, 6)
-    weeks.push({ start: d, n: recs.filter((r) => String(r.local_date) >= d && String(r.local_date) <= end).length })
+    const inWeek = rs.filter((r) => String(r.local_date) >= d && String(r.local_date) <= end)
+    const known = inWeek.filter((r) => r.severity !== null && r.severity !== undefined)
+    weeks.push({
+      start: d,
+      n: inWeek.length,
+      avg: known.length ? known.reduce((t, r) => t + Number(r.severity), 0) / known.length : 0,
+    })
   }
   const weekMax = Math.max(1, ...weeks.map((w) => w.n))
+  const known = rs.filter((r) => r.severity !== null && r.severity !== undefined)
+  const avg = known.length ? known.reduce((t, r) => t + Number(r.severity), 0) / known.length : 0
+  const top = rs.length ? rs.reduce((a, r) => (Number(r.severity) > Number(a.severity) ? r : a), rs[0]) : null
+  // 주로 언제 5칸: 아침 5~11 · 점심 11~14 · 오후 14~18 · 저녁 18~22 · 밤
+  const when = [0, 0, 0, 0, 0]
+  for (const r of rs) {
+    const h = new Date(String(r.started_at)).getHours()
+    when[h >= 5 && h < 11 ? 0 : h >= 11 && h < 14 ? 1 : h >= 14 && h < 18 ? 2 : h >= 18 && h < 22 ? 3 : 4]++
+  }
+  const whenMax = Math.max(...when, 1)
+  // 달 달력: 그날 적은 가장 센 세기(짙을수록 셈) · 빈칸은 기록 없음
+  const month = today.slice(0, 7)
+  const monthFirst = `${month}-01`
+  const lead = new Date(`${monthFirst}T00:00`).getDay()
+  const monthCells: (string | null)[] = Array.from({ length: lead }, () => null)
+  for (let d = monthFirst; d.slice(0, 7) === month; d = addDays(d, 1)) monthCells.push(d)
+  const allRecs = useRows('symptom_record', { person_id: props.person }, 'local_date desc', 1000)
+  const level = (d: string) => {
+    const day = allRecs.filter((r) => String(r.local_date) === d)
+    if (!day.length) return 0
+    const n = Math.max(...day.map((r) => (r.severity === null || r.severity === undefined ? 2 : Number(r.severity))))
+    return n <= 1 ? 1 : n <= 2 ? 2 : n <= 3 ? 3 : 4
+  }
+  const lv = (n: number) => (n >= 4 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0)
+  const unwritten = Math.max(0, days - recDays - noneDays)
 
   return (
     <>
@@ -76,80 +111,91 @@ export function Trend(props: { person: string }) {
         value={span}
         onChange={setSpan}
       />
-      <p className="sub">
-        {monthDay(from)} ~ {monthDay(today)} · {days}일
-      </p>
-      <p className="section">아픈 곳</p>
-      {places.length === 0 && <p className="sub">이 기간에 적은 아픈 곳이 없어요</p>}
-      {recs.length > 0 && days > 7 && (
-        // R2 주별 횟수(B5-4): 숫자만 나란히, 좋아짐·나빠짐 색 없음
-        <div className="card">
-          <strong>주별 횟수</strong>
-          <div className="bars" aria-label="주별 아픈 곳 횟수">
+      <div className="r2-title">
+        <b>{place ? `아픈 곳 · ${place[0]} · 주별 횟수와 세기` : '아픈 곳'}</b>
+        {places.length > 1 && (
+          <button data-testid="R2-other" onClick={() => setPickOpen(true)}>
+            다른 곳 ▾ ›
+          </button>
+        )}
+      </div>
+      {!place && <p className="sub">이 기간에 적은 아픈 곳이 없어요</p>}
+      {place && (
+        <>
+          <div className="r2-bars" aria-label="주별 아픈 곳 횟수와 세기">
             {weeks.map((w) => (
               <div key={w.start} className="bar">
-                <i style={{ height: `${(w.n / weekMax) * 100}%` }} />
-                <small>
-                  {monthDay(w.start)} {w.n}
-                </small>
+                <i
+                  className={`lv${w.n ? lv(Math.round(w.avg) || 2) : 0}`}
+                  style={{ height: `${(w.n / weekMax) * 100}%` }}
+                />
+                <small>{w.start.slice(5).replace('-', '/').replace(/\/0/, '/').replace(/^0/, '')}</small>
               </div>
             ))}
           </div>
-        </div>
-      )}
-      {places.map(([name, rs]) => {
-        // 세기 모름(중요 증상 · null)은 평균에서 뺌
-        const known = rs.filter((r) => r.severity !== null && r.severity !== undefined)
-        const avg = known.length ? known.reduce((s, r) => s + Number(r.severity), 0) / known.length : 0
-        const top = rs.reduce((a, r) => (Number(r.severity) > Number(a.severity) ? r : a), rs[0])
-        const when = [0, 0, 0, 0]
-        for (const r of rs) {
-          const h = new Date(String(r.started_at)).getHours()
-          when[h >= 5 && h < 11 ? 0 : h >= 11 && h < 17 ? 1 : h >= 17 && h < 22 ? 2 : 3]++
-        }
-        const max = Math.max(...when, 1)
-        return (
-          <div key={name} className="card">
-            <div className="row">
-              <strong className="grow">{name}</strong>
-              <span>{rs.length}번</span>
-            </div>
-            <p className="sub">
-              {!known.length
-                ? '세기 모름'
-                : known.some((r) => isWord3(r.severity_word))
-                  ? // D-086: 아이 · 어르신 3단계는 말로(평균은 숫자라 뺌) — 한 장 topText와 같은 기준
-                    `가장 셀 때 ${topText({ top: Number(top.severity), topWord: String(top.severity_word ?? '') })} · ${monthDay(String(top.local_date))}`
-                  : `세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`}
-            </p>
-            <div className="bars" aria-label="주로 언제">
-              {['아침', '낮', '저녁', '밤'].map((l, i) => (
-                <div key={l} className="bar">
-                  <i style={{ height: `${(when[i] / max) * 100}%` }} />
-                  <small>
-                    {l} {when[i]}
-                  </small>
-                </div>
-              ))}
-            </div>
+          <p className="r2-sum">
+            {span || days}일 {rs.length}회
+            {top && known.length
+              ? known.some((r) => isWord3(r.severity_word))
+                ? ` · 가장 셀 때 ${topText({ top: Number(top.severity), topWord: String(top.severity_word ?? '') })} · ${monthDay(String(top.local_date))}`
+                : ` · 세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`
+              : ' · 세기 모름'}
+          </p>
+          <div className="r2-title">
+            <b>아픈 곳 · 주로 언제</b>
           </div>
-        )
-      })}
-      <p className="sub">
-        아픈 곳 없었어요 {noneDays}일 · 아픈 곳을 적은 날 {recDays}일
+          <div className="r2-when" aria-label="주로 언제">
+            {['아침', '점심', '오후', '저녁', '밤'].map((l, i) => (
+              <div key={l} className={`lv${when[i] ? lv(Math.ceil((when[i] / whenMax) * 4)) : 0}`}>
+                <small>{l}</small>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="r2-title">
+        <b>{Number(month.slice(5))}월 · 아픈 곳 달력</b>
+        {props.visit && <button onClick={props.visit}>진료 한 장에 넣기 ›</button>}
+      </div>
+      <div className="r2-cal" aria-label="아픈 곳 달력">
+        {monthCells.map((d, i) =>
+          d ? <i key={d} className={`lv${level(d)}`} /> : <i key={`e${i}`} className="gap" />,
+        )}
+      </div>
+      <p className="field-hint">
+        짙을수록 그날 적은 세기가 높음 · 아픈 곳 없었어요 {noneDays}일 · 안 적은 날 {unwritten}일
       </p>
-      <p className="section">약</p>
-      <div className="card">
+      <button className="r2-dose" data-testid="R2-dose" onClick={props.onDay}>
         {dose ? (
-          <strong>
-            약 기록 {dose.taken}/{dose.total}번
-          </strong>
+          <span>
+            약 기록{' '}
+            <b>
+              {dose.taken}/{dose.total}회
+            </b>{' '}
+            · {span || days}일
+          </span>
         ) : (
           <span className="sub">세는 중…</span>
         )}
-        {dose && dose.later > 0 && <span className="sub">오늘 남음 {dose.later}번(아직 시각 전이라 세지 않아요)</span>}
-        <span className="sub">기록이 없는 회차는 세지 않고 빈칸으로 둬요</span>
-      </div>
+        <span aria-hidden>›</span>
+      </button>
+      {dose && dose.later > 0 && <p className="field-hint">오늘 남음 {dose.later}번(아직 시각 전이라 세지 않아요)</p>}
+      {pickOpen && (
+        <Sheet title="어느 곳을 볼까요?" onClose={() => setPickOpen(false)}>
+          {places.map(([n, r]) => (
+            <button
+              key={n}
+              className={n === place?.[0] ? 'btn on' : 'btn'}
+              onClick={() => {
+                setPicked(n)
+                setPickOpen(false)
+              }}
+            >
+              {n} · {r.length}번
+            </button>
+          ))}
+        </Sheet>
+      )}
     </>
   )
 }

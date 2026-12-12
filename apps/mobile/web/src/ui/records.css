@@ -1,0 +1,393 @@
+/*
+ * 지난 기록 · 진료 일정 · 사람 탭 (B6 2차, 와이어프레임 B4 v4.5 R1 · R2 · R3 · X8 · GM3~GM8).
+ * dana-b4.css 토큰만 쓴다. 같은 선택자를 dana-b4.css · theme.css와 두 번 정하지 않는다.
+ */
+
+/* 칩 줄 한 칸씩 같은 너비(X8 알림 · R3 얼마나 오래) */
+.chips.fill > .chip {
+  flex: 1;
+  justify-content: center;
+  padding: 0 var(--s-2);
+}
+
+/* X8 진료 일정 */
+.x8-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.x8-pair {
+  display: flex;
+  gap: 6px;
+}
+.x8-pair > .field {
+  flex: 1;
+}
+.field.pick {
+  position: relative;
+}
+.field.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.field.memo {
+  min-height: calc(var(--h-input) + var(--s-3));
+  align-items: flex-start;
+  padding: var(--s-3) 14px;
+  font: inherit;
+  resize: none;
+}
+.pair-foot {
+  display: flex;
+  gap: var(--s-2);
+}
+.pair-foot > .btn {
+  flex: 1;
+}
+.pair-foot > .btn.primary {
+  flex: 2;
+}
+.btn.l.warn-text {
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+
+/* R3 기록 고치기 시트: 날짜 줄 · 시각 줄(−30분 · 오후 3:00 · +30분) */
+.r3-date {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.r3-date button {
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.r3-time {
+  display: flex;
+  gap: var(--s-2);
+}
+.r3-time > .btn {
+  height: var(--h-btn-m);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+}
+.r3-time > .field {
+  flex: 1;
+  justify-content: center;
+  min-height: var(--h-btn-m);
+  font-size: var(--t-h3);
+}
+.chips.num > .chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+/* R1 지난 기록 · 하루 */
+.r1-cal {
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  min-width: var(--h-tap);
+  min-height: var(--h-tap);
+}
+.r1-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.r1-ym {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+  color: var(--text);
+  padding: 0;
+}
+.r1-swipe {
+  display: flex;
+  gap: var(--s-2);
+}
+.r1-swipe button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.r1-days {
+  display: flex;
+  gap: 5px;
+}
+.r1-day {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-sub);
+  font: inherit;
+  font-size: var(--t-2xs);
+}
+.r1-day b {
+  margin: 1px 0;
+  font-size: var(--t-body-lg);
+  color: var(--text);
+}
+.r1-day.on {
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--on-selected);
+}
+.r1-day.on b {
+  color: var(--on-selected);
+}
+.r1-day:disabled {
+  opacity: 0.5;
+}
+.r1-day .mark {
+  display: block;
+  width: var(--s-2);
+  height: var(--s-2);
+  border-radius: 50%;
+}
+.r1-day .mark.pain {
+  background: var(--accent);
+}
+.r1-day.on .mark.pain {
+  background: var(--on-selected);
+}
+.r1-day .mark.nomed {
+  width: var(--s-1);
+  height: var(--s-1);
+  margin-top: 2px;
+  background: var(--text-placeholder);
+}
+.r1-legend {
+  margin: 0;
+  font-size: var(--t-2xs);
+  color: var(--text-sub);
+}
+.r1-legend .pain {
+  color: var(--accent);
+}
+.r1-legend .nomed {
+  color: var(--text-placeholder);
+}
+.r1-date {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+}
+.r1-sick {
+  background: var(--surface);
+  border: 1.5px solid var(--accent-fill);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.r1-sick .row strong {
+  font-size: var(--t-body-lg);
+}
+.r1-sick p {
+  margin: 0;
+  line-height: 1.6;
+  font-size: var(--t-cap);
+}
+.r1-sev {
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.r1-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--s-2);
+}
+.btn.xs.primary-soft {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+.r1-fold {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-sm);
+  color: var(--text);
+}
+.r1-fold span {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.r1-dose {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  color: var(--text);
+}
+.r1-dose .when {
+  width: 42px;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.r1-dose .dot {
+  width: var(--s-2);
+  height: var(--s-2);
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--text);
+}
+.r1-dose .dot.on {
+  background: var(--text);
+}
+.r1-dose .how {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.r1-more {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.r1-memo {
+  flex-direction: row;
+  justify-content: space-between;
+  font-size: var(--t-cap);
+}
+
+/* R2 지난 기록 · 추이 */
+.r2-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.r2-title b {
+  font-size: var(--t-sm);
+  color: var(--accent);
+}
+.r2-title button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+  text-decoration: underline;
+}
+.r2-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+  height: 64px;
+}
+.r2-bars .bar {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+}
+.r2-bars .bar i {
+  display: block;
+  border-radius: var(--r-xs) var(--r-xs) 0 0;
+}
+.r2-bars .bar small {
+  text-align: center;
+  font-size: var(--t-2xs);
+  color: var(--text-sub);
+}
+.r2-sum {
+  margin: 0;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.r2-when {
+  display: flex;
+  gap: 6px;
+}
+.r2-when > div {
+  flex: 1;
+  padding: var(--s-4) 0 var(--s-1);
+  border-radius: var(--r-xs);
+  text-align: center;
+  font-size: var(--t-2xs);
+}
+.r2-cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.r2-cal i {
+  display: block;
+  aspect-ratio: 3 / 1;
+  border-radius: var(--r-tail);
+}
+.r2-cal i.gap {
+  background: none;
+}
+.r2-dose {
+  display: flex;
+  justify-content: space-between;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-sm);
+  color: var(--accent);
+}
+.lv0 {
+  background: var(--bg-sunken);
+}
+.lv1 {
+  background: var(--accent-soft);
+}
+.lv2 {
+  background: var(--accent-fill);
+}
+.lv3 {
+  background: var(--accent-line);
+}
+.lv4 {
+  background: var(--accent);
+}
+.r2-when .lv3 small,
+.r2-when .lv4 small {
+  color: var(--on-primary);
+}
+
+/* 사람 칩 옆 작은 글자(GM 사람 탭) */
+.chips[role='tablist'] .chip small {
+  margin-left: var(--s-1);
+  font-size: var(--t-2xs);
+  font-weight: var(--w-reg);
+}

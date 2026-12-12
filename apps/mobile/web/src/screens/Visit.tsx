@@ -167,54 +167,75 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
     props.onDone()
   }
   return (
-    <Screen id="X8" title="진료 일정" onBack={leave}>
-      {guard}
-      <label className="sub">날짜</label>
-      <input className="field" type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
-      <label className="sub">시각</label>
-      <input className="field" type="time" aria-label="시각" value={tt} onChange={(e) => setTime(e.target.value)} />
-      <label className="sub">병원</label>
-      <input
-        className="field"
-        aria-label="병원"
-        maxLength={40}
-        value={hospital ?? String(v?.hospital ?? '')}
-        onChange={(e) => setHospital(e.target.value)}
-      />
-      <label className="sub">알림 · 여남이가 대화방에서 알려 드려요</label>
-      <Chips
-        options={[
-          { value: 'week', label: '일주일 전' },
-          { value: 'day', label: '하루 전' },
-          { value: 'morning', label: '당일 아침' },
-        ]}
-        value={rr}
-        onChange={(k) => setRemind(rr.includes(k) ? rr.filter((x) => x !== k) : [...rr, k])}
-      />
-      {(props.memo || v) && (
-        <>
-          <label className="sub">진료 뒤 메모</label>
-          <textarea
-            className="field"
-            aria-label="진료 뒤 메모"
-            rows={4}
-            maxLength={500}
-            placeholder="의사가 말한 것"
-            autoFocus={props.memo}
-            value={memo ?? String(v?.memo ?? '')}
-            onChange={(e) => setMemo(e.target.value)}
-          />
-        </>
-      )}
-      <div className="row" style={{ gap: 8, marginTop: 16 }}>
-        {v && (
-          <button className="btn" data-testid="X8-remove" onClick={() => setAskRemove(true)}>
-            지우기
+    <Screen
+      id="X8"
+      title="진료 일정"
+      onBack={leave}
+      footer={
+        <div className="pair-foot">
+          {v && (
+            <button className="btn l warn-text" data-testid="X8-remove" onClick={() => setAskRemove(true)}>
+              지우기
+            </button>
+          )}
+          <button className="btn l primary" disabled={bad} onClick={save}>
+            저장
           </button>
+        </div>
+      }
+    >
+      {guard}
+      <div className="x8-group">
+        <span className="label">날짜 · 시각</span>
+        <div className="x8-pair">
+          <label className="field pick">
+            {dd ? `${monthDay(dd)} (${DAY[new Date(`${dd}T00:00`).getDay()]})` : '날짜 고르기'}
+            <input type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field pick">
+            {tt || '시각 고르기'}
+            <input type="time" aria-label="시각" value={tt} onChange={(e) => setTime(e.target.value)} />
+          </label>
+        </div>
+      </div>
+      <div className="x8-group">
+        <span className="label">병원 · 진료과</span>
+        <input
+          className="field"
+          aria-label="병원"
+          maxLength={40}
+          value={hospital ?? String(v?.hospital ?? '')}
+          onChange={(e) => setHospital(e.target.value)}
+        />
+      </div>
+      <div className="x8-group">
+        <span className="label">알림</span>
+        <Chips
+          options={[
+            { value: 'week', label: '일주일 전' },
+            { value: 'day', label: '하루 전' },
+            { value: 'morning', label: '당일 아침' },
+          ]}
+          value={rr}
+          onChange={(k) => setRemind(rr.includes(k) ? rr.filter((x) => x !== k) : [...rr, k])}
+          className="fill"
+        />
+        {rr.includes('week') && (
+          <small className="field-hint">일주일 전에 여남이가 '한 장을 미리 볼까요?' 카드를 보내요</small>
         )}
-        <button className="btn primary grow" disabled={bad} onClick={save}>
-          저장
-        </button>
+      </div>
+      <div className="x8-group">
+        <span className="label">진료 뒤 메모</span>
+        <textarea
+          className="field memo"
+          aria-label="진료 뒤 메모"
+          rows={3}
+          maxLength={500}
+          placeholder="의사가 말한 것"
+          autoFocus={props.memo}
+          value={memo ?? String(v?.memo ?? '')}
+          onChange={(e) => setMemo(e.target.value)}
+        />
       </div>
       {bad && <p className="notice">날짜와 시각을 골라 주세요</p>}
       {/* I-040 지우기 전에 한 번 묻기(메모도 같이 지워짐) */}

@@ -75,7 +75,7 @@ export function useLocalPref(key: LocalKey): [string | null, (v: string) => Prom
 
 export type Ring = 'sv' | 'v' | 's'
 export const RINGS: [Ring, string][] = [
-  ['sv', '소리+진동'],
+  ['sv', '소리 + 진동'],
   ['v', '진동만'],
   ['s', '소리만'],
 ]

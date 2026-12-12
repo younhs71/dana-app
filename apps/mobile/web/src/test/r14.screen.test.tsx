@@ -101,11 +101,11 @@ describe('R13 회신', () => {
     expect(document.body.textContent).toContain('엄마가 대신 · 나중에 적음')
     fireEvent.click(screen.getByText('고치기'))
     await settle()
-    fireEvent.click(screen.getByText('이 기록 지우기'))
+    fireEvent.click(screen.getByText('지우기'))
     expect(byId('R3-remove-no')).toBeTruthy()
     fireEvent.click(byId('R3-remove-no')!)
     expect(byId('R3-remove-yes')).toBeNull()
-    expect(screen.getByText('이 기록 지우기')).toBeTruthy()
+    expect(screen.getByText('지우기')).toBeTruthy()
   })
 
   it('I-049: 몸 상태 적으면 방에 한 줄 확인, 다시 열면 오늘 값', async () => {

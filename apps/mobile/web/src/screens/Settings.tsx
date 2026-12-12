@@ -2,7 +2,7 @@ import { clearPersonKeys } from '../app/personKeys'
 import { clearSupportLocal } from '../data/support'
 import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
@@ -15,6 +15,7 @@ import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { ConsentTable } from './Onboarding'
+import { PersonChips } from './PersonChips'
 import { ringLabel, useRingPrefs } from './Ring'
 import { useLeaveGuard } from '../ui/leave'
 import { hhmm } from '../app/time'
@@ -50,7 +51,7 @@ function StatusRow(props: { label: string; sub?: string; on: boolean; fix: () =>
  * 설정 화면을 다녀오면 상태를 다시 읽는다(화면이 다시 보일 때).
  * 배터리·밤 정리는 새 APK가 알려 줄 때만 보인다(옛 APK면 숨김).
  */
-export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void; ring?: () => void }) {
+export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void; ring?: () => void; top?: ReactNode }) {
   const app = useApp()
   const rp = useRingPrefs()
   const [st, setSt] = useState<Status | null>(null)
@@ -85,6 +86,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
   }
   return (
     <Screen id="X5" title="알림" onBack={props.onBack}>
+      {props.top}
       {/* FR-NTF-014 · 015: 맨 위 울리는 방식 · 간격 → X5a */}
       {props.ring && (
         <div className="group">
@@ -200,7 +202,6 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
           </div>
         </>
       )}
-      {app.person && app.person !== app.me && <PersonAlerts person={app.person} />}
       <PushTestRow />
       <p className="section">약 시각</p>
       <div className="group">
@@ -891,14 +892,31 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
 }
 
 const ALERT_KIND: [string, string, string][] = [
-  ['no_record', '약 기록이 아직 없을 때', '정한 시간이 지나도 기록이 없으면'],
-  ['risk_card', '많이 아플 때 · 중요 증상', '바로 알려요'],
+  ['no_record', '약 기록이 없을 때', '정한 시간이 지나도 기록이 없으면'],
+  ['risk_card', '많이 아플 때 · 중요 증상', '바로'],
   ['daily_summary', '하루 요약', '저녁 8시, 숫자만'],
-  ['visit', '진료', '일주일 전 · 다녀온 다음 날'],
+  ['visit', '진료 전날 · 다녀온 뒤', '대화방에서 알려요'],
   ['end_soon', '약 끝나기 전', '3일 전 · 하루 전'],
 ]
 
-/** GM8 알림 · 사람별: 이 사람에 대해 내 폰으로 받을 소식(보기만 가족도 자기 설정은 고친다) */
+/**
+ * GM8 알림 · 사람별(와이어프레임 B4 v4.5): 사람 탭 아래, 그 사람에 대해 내 폰으로 받을 알림.
+ * 본인(나) 탭은 내 폰 알림(X5). 보기만 가족도 자기 알림은 고친다.
+ */
+export function PersonAlarm(props: { onBack: () => void; lifeTime: () => void; ring?: () => void }) {
+  const app = useApp()
+  const top = <PersonChips />
+  if (!app.person || app.person === app.me) return <AlarmSettings {...props} top={top} />
+  return (
+    <Screen id="GM8" title="알림" onBack={props.onBack}>
+      {top}
+      <PersonAlerts person={app.person} />
+      <p className="field-hint">조용한 시간과 소리는 &lsquo;내 폰 알림 방식&rsquo;에서 한 번만 정해요</p>
+    </Screen>
+  )
+}
+
+/** 이 사람에 대해 내 폰으로 받을 소식 */
 function PersonAlerts(props: { person: string }) {
   const app = useApp()
   const prefs = useRows('alert_pref', { person_id: props.person, receiver_id: app.me })
@@ -906,11 +924,11 @@ function PersonAlerts(props: { person: string }) {
     await app.store.write('alert_pref', { id: row.id, ...patch })
     app.bump()
   }
-  if (prefs.length === 0) return null
   return (
     <>
-      <p className="section">{nameOf(app.persons, props.person)} 소식 · 내 폰으로</p>
+      <p className="section">{nameOf(app.persons, props.person)}에 대해 내 폰으로 받을 알림</p>
       <div className="group">
+        {prefs.length === 0 && <p className="sub pad">받을 알림 설정이 아직 없어요</p>}
         {ALERT_KIND.map(([kind, title, sub]) => {
           const row = prefs.find((p) => p.kind === kind)
           if (!row) return null

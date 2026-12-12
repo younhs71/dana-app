@@ -1,0 +1,59 @@
+import { nameOf, useApp, useRows } from '../app/context'
+import { Screen } from '../ui/kit'
+import { personCaption } from './PersonChips'
+
+/**
+ * GM4 더보기 › 챙기는 사람(와이어프레임 B4 v4.5): 사람마다 한 줄. 누르면 그 사람 설정으로.
+ * 한 줄 = 이름 · 사람 종류 · 약 개수 · 함께 보는 보호자.
+ */
+export function PeopleList(props: { onBack: () => void; open: (person: string) => void }) {
+  const app = useApp()
+  const links = useRows('care_link', {})
+  const meds = useRows('medication', {})
+  const sorted = [...app.persons].sort((a, b) => Number(a.id === app.me) - Number(b.id === app.me))
+  return (
+    <Screen id="GM4" title="챙기는 사람" onBack={props.onBack}>
+      <div className="group">
+        {sorted.map((p) => {
+          const id = String(p.id)
+          const name = id === app.me ? '나' : String(p.display_name)
+          const guardians = links
+            .filter((l) => l.person_id === id && !l.deleted_at && l.guardian_id !== id)
+            .map((l) => String(l.guardian_name ?? '') || nameOf(app.persons, String(l.guardian_id)))
+            .filter(Boolean)
+          const count = meds.filter((m) => m.person_id === id && !m.deleted_at && !m.is_prn && !m.ended_at).length
+          const sub = [
+            personCaption(p, app.me),
+            p.phone_kind === 'child' ? '아이 폰 이어짐' : '',
+            count ? `약 ${count}개` : '',
+            guardians.length ? `보호자 ${guardians.join('·')}` : '',
+          ].filter(Boolean)
+          return (
+            <button key={id} className="list-row" data-testid={`GM4-${id}`} onClick={() => props.open(id)}>
+              <span className="ico" aria-hidden>
+                {name.slice(0, 1)}
+              </span>
+              <span className="title">
+                {name}
+                <small>{sub.join(' · ')}</small>
+              </span>
+              <span className="chev" aria-hidden>
+                ›
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="card">
+        <b className="title">사람을 누르면</b>
+        <p className="sub">
+          그 사람의 약 · 알림 시각 · 밤 정리 · 응원 문구 · 함께 보는 보호자를 따로 정해요. 내 알림(나)은 더보기 › 알림과
+          같아요.
+        </p>
+      </div>
+      <p className="field-hint">
+        알림은 누구 것인지 이름을 앞에 붙여 와요: &ldquo;하늘이 · 점심 약 기록이 아직 없어요&rdquo;
+      </p>
+    </Screen>
+  )
+}
