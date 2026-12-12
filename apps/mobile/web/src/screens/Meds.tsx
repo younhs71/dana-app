@@ -142,13 +142,14 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
             <b>{String(m.name)}</b>
             <small className="sub">{[ruleLine(m), '의사가 정해 준 값'].filter(Boolean).join(' · ')}</small>
           </div>
-          {/* 색 규칙: 빨강은 119 · 긴급 · 삭제만 → 확인할 값은 노랑(confirm-box) */}
-          <div className="confirm-box" data-testid="M8c-why">
+          {/* A-1(희성님 12/13 재결정): 와이어프레임 원본대로 빨강 경고 칸(danger-box) — 색 규칙보다 원본 우선 */}
+          <div className="danger-box m8-why" data-testid="M8c-why">
             <b>
               오늘 {todayOf(m).length}번 적혀 있어요{ago ? ` · ${ago}` : ''}
             </b>
-            <br />
-            {gapH ? `적어 둔 간격은 ${gapH}시간이에요. ` : ''}그래도 {other ? '먹였다고' : '먹었다고'} 적을까요?
+            <div>
+              {gapH ? `적어 둔 간격은 ${gapH}시간이에요. ` : ''}그래도 {other ? '먹였다고' : '먹었다고'} 적을까요?
+            </div>
           </div>
           <p className="label">먹은 시각</p>
           <WhenChips value={when ?? 'now'} onChange={setWhen} />

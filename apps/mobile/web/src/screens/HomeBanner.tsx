@@ -9,6 +9,7 @@ import { at } from './HomeFirst'
 /**
  * H1 배너 칸(B6, 화면명세 v4.8 H1 · AQ-05): 오늘 약 카드 아래 한 칸, 최대 3장, 손으로 넘김(저절로 안 넘어감).
  * × → '닫기 · 7일 동안 보지 않기'. 다음 약이 1시간 안이거나 답할 물음이 열려 있으면 칸을 접고, 못 받으면 칸째 숨긴다.
+ * H3(할 일 없음)에도 같은 칸을 보인다(D-3 희성님 12/13 재결정).
  * 아이 화면 · 어르신 화면에는 두지 않는다(이 화면은 본인 · 보호자 홈).
  */
 export function HomeBanner(props: { open: (link: string) => void }) {
@@ -29,8 +30,8 @@ export function HomeBanner(props: { open: (link: string) => void }) {
     }
   }, [app.tick])
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
-  // 다음 약이 없으면(오늘 다 함 · H3) · 1시간 안이면 · 열린 물음이 있으면 접는다
-  const fold = !next || at(next) - nowMs() <= 3600_000 || asks.some((m) => m.kind === 'question')
+  // 다음 약이 1시간 안이면 · 열린 물음이 있으면 접는다. 다음 약이 없어도(H3 할 일 없음) 보인다(D-3 희성님 12/13 재결정)
+  const fold = (next !== undefined && at(next) - nowMs() <= 3600_000) || asks.some((m) => m.kind === 'question')
   const shown = fold ? [] : items
   // 보였다는 지표: 한 장이 처음 보일 때만(배너 id뿐)
   const seen = useRef(new Set<string>())

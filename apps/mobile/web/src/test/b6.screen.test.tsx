@@ -168,6 +168,14 @@ describe('공지 화면', () => {
 })
 
 describe('H1 배너 칸', () => {
+  // 23:59 약이 '1시간 넘게 남음'이 되게 낮 시각으로 고정(CI가 밤 11시대에 돌면 실패하던 시계 의존)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 30))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   const home = (extra = {}) => (
     <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} openLink={vi.fn()} {...extra} />
   )
@@ -194,11 +202,11 @@ describe('H1 배너 칸', () => {
     expect(byId('H1-banner-demo-b1')).toBeNull()
     expect(byId('H1-banner-demo-b2')).toBeTruthy()
   })
-  it('오늘 약을 다 했거나 약이 없으면(H3) 칸을 접음', async () => {
+  it('D-3 재결정(12/13): 오늘 약을 다 했거나 약이 없어도(H3) 배너 칸을 보임', async () => {
     const { ctx, me } = await mom()
     renderWith(home(), ctx, me, me)
     await settle()
-    expect(byId('H1-banner')).toBeNull()
+    expect(byId('H1-banner')).toBeTruthy()
   })
 })
 

@@ -7,6 +7,16 @@
 :root {
   /* K4 머리 연보라(자는 여남이 바탕) — 와이어프레임 값. dana-b4.css에 없는 색이라 v1.4 판 올림 후보(희성님 확인 전, docs/decisions.md) */
   --kid-nap: #ece6ff;
+  /*
+   * X7c 보호자 캐릭터 6종(자리표시) 색 — 와이어프레임 X7c 값. dana-b4.css에 없는 새 색이라 공통 CSS 판 올림 후보
+   * (희성님 승인 전 · 12/13 재결정 C-1). 승인되면 dana-b4.css 토큰으로 옮긴다.
+   */
+  --face-bear: #7fa7d9;
+  --face-rabbit: #e8a0a8;
+  --face-chick: #f2c45a;
+  --face-frog: #8cc7a1;
+  --face-cat: #c3a6e0;
+  --face-puppy: #d9a07a;
 }
 
 /* 머리 높이: K1 250(원본) · K2 · K3 · K7 · K8 330 · K5 · K6 200 — 와이어프레임 값 */
@@ -1074,4 +1084,82 @@
 }
 .kid-room .who.asked .bubble.yo {
   color: var(--text-faint);
+}
+
+/* X7c 보호자 캐릭터(자리표시) — 얼굴 모양은 하나, 색만 다르다(ui/faces.tsx) */
+.gface {
+  flex: none;
+  width: var(--face-chat);
+  height: var(--face-chat);
+}
+.gface.md {
+  width: var(--face);
+  height: var(--face);
+}
+.gface.lg {
+  width: 56px;
+  height: 56px; /* design-ok: 와이어프레임 X7c 고르기 얼굴 */
+}
+.gface .fur {
+  fill: var(--face-c);
+}
+.gface .muzzle {
+  fill: var(--surface);
+}
+.gface .eye {
+  fill: var(--text);
+}
+.gface .mouth {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.gface-bear {
+  --face-c: var(--face-bear);
+}
+.gface-rabbit {
+  --face-c: var(--face-rabbit);
+}
+.gface-chick {
+  --face-c: var(--face-chick);
+}
+.gface-frog {
+  --face-c: var(--face-frog);
+}
+.gface-cat {
+  --face-c: var(--face-cat);
+}
+.gface-puppy {
+  --face-c: var(--face-puppy);
+}
+/* X7c 고르기 칸 3열 · 미리보기 줄 */
+.x7c-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--s-3);
+}
+.x7c-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-1);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  font-size: var(--t-sm);
+}
+.x7c-pick.on {
+  border: 2.5px solid var(--selected);
+}
+.x7c-preview {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  gap: var(--s-3);
+}
+.x7c-preview .grow {
+  font-size: var(--t-sm);
 }

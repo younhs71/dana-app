@@ -101,6 +101,8 @@ def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool, keep_en
     out = dict(v)
     if new and "entered_by" in {c.name for c in INFO[table].cols}:
         out["entered_by"] = actor.person_id  # 폰 값을 믿지 않는다(R17)
+    if table == "phrase" and new and out.get("kind") == "cheer":
+        out["guardian_id"] = actor.person_id  # C-2(12/13 재결정): 응원 문구는 보호자마다 따로 — 주인은 쓴 사람
     if table == "dose_occurrence" and out.get("taken_at") is not None and out.get("planned_at") is not None:
         out["late_entry"] = abs(out["taken_at"] - out["planned_at"]) > LATE_AFTER
     if table == "medication" and out.get("prescribed_date") and out.get("days_supply"):
@@ -258,6 +260,13 @@ def _own_alert(actor: Actor, v: dict, current: Any) -> bool:
     return receiver == actor.person_id and keeps and actor.can_read(str(current.person_id))
 
 
+def _own_face(actor: Actor, v: dict, current: Any, op: str) -> bool:
+    """X7c 내 캐릭터: 보호자가 자기 관계 줄(guardian_id가 나)의 face 칸만 고칠 때(보기만 가족도 자기 얼굴은 고른다)"""
+    if current is None or op == "delete":
+        return False
+    return str(current.guardian_id) == actor.person_id and set(v) - {"id"} <= {"face"}
+
+
 def _own_read(actor: Actor, v: dict, current: Any, pid: str | None) -> bool:
     """읽은 사람이 나이고 그 사람의 방을 볼 수 있을 때. 남의 읽음 줄은 고치지 못한다"""
     reader = str(current.reader_id) if current is not None else v.get("reader_id")
@@ -335,8 +344,17 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         pass  # 받는 사람(보기만 가족 포함)은 자기 알림 설정을 고칠 수 있다(GM8)
     elif table == "room_read" and _own_read(actor, v, current, pid):
         pass  # 방 읽음(C7 안 읽은 수): 보기만 가족도 '내가 읽은 줄'은 쓴다
+    elif table == "care_link" and _own_face(actor, v, current, op):
+        pass  # X7c: 내 캐릭터(관계 줄의 face만)
     elif not actor.can_write(pid, table):
         raise Reject("forbidden")
+    if table == "phrase" and current is not None and current.kind == "cheer":
+        # C-2: 다른 보호자의 응원 문구는 고치거나 지우지 못한다 · 주인은 바꾸지 못한다
+        if current.guardian_id is not None and str(current.guardian_id) != actor.person_id:
+            raise Reject("forbidden")
+        if "guardian_id" in v and v["guardian_id"] not in (None, str(current.guardian_id)):
+            raise Reject("invalid", "phrase.guardian_id는 바꿀 수 없음")
+        v.pop("guardian_id", None)
     if actor.is_child_phone and table in CHILD_IF_SHOWN:
         child_extra(db, table, v, current, pid or "")
     if current is None and "person_id" in v and pid != v["person_id"]:
@@ -392,7 +410,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         # 지운 채 남은 서버 줄을 되살린다(충돌로 돌려보내면 폰에 '지운 줄'이 다시 내려와 조용히 사라짐)
         base = current.version
         v = {**v, "deleted_at": None}
-    if table in NO_CLIENT_UPDATE or (table == "person" and op == "delete"):
+    own_face = table == "care_link" and _own_face(actor, v, current, op)
+    if (table in NO_CLIENT_UPDATE and not own_face) or (table == "person" and op == "delete"):
         raise Reject("forbidden")
     if base != current.version:
         return {"status": "conflict", "row": rows.open_row(db, table, current)}

@@ -364,9 +364,13 @@ await branch('X6', async () => {
   await shot('X6')
   await click('뒤로')
 })
-await branch('X7·X7a·X7t', async () => {
+await branch('X7·X7c·X7a·X7t', async () => {
   await click('내 정보')
   await shot('X7')
+  // C-1 재결정(12/13): 내 캐릭터 X7c(자리표시 6종)
+  await tid('X7-face')
+  await shot('X7c')
+  await click('뒤로')
   await click('급할 때 걸 번호')
   await shot('X7a')
   await click('뒤로')

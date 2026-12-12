@@ -108,7 +108,8 @@ export function Onboarding(props: {
   onRestart?: () => void
   /**
    * D-B6-06 GM4 '＋ 챙길 사람 더하기': 가입된 보호자 폰에서 OGN부터 사람 하나를 더 등록한다.
-   * 나(보호자)는 이미 있으므로 '나를 부르는 말'(ME) 단계는 건너뛰고, 이 폰의 보는 방식(X6)은 바꾸지 않는다.
+   * 나(보호자)는 이미 있지만 이 사람이 나를 부르는 말은 다를 수 있어 '나를 부르는 말'(ME)은 꼭 받는다(B-5 희성님 12/13 재결정).
+   * 이 폰의 보는 방식(X6)은 바꾸지 않는다.
    * OGN의 ‹(또는 폰 뒤로)는 onCancel로 GM4에 돌아간다.
    */
   add?: { onCancel: () => void }
@@ -242,7 +243,9 @@ export function Onboarding(props: {
           }))
         created.current.me = me
         app.setMe(me)
-        target = created.current.target ?? (await app.people.createOther(person))
+        target =
+          created.current.target ??
+          (await app.people.createOther({ ...person, ...(guardianName ? { guardian_name: guardianName } : {}) }))
         created.current.target = target
       } else {
         me = created.current.me ?? (await app.people.createMe(person))
@@ -977,11 +980,7 @@ export function Onboarding(props: {
                   label={isOther ? '동의하고 다음' : busy ? '저장 중…' : '동의하고 연결하기'}
                   disabled={!all || busy}
                   onClick={async () => {
-                    if (adding) {
-                      // D-B6-06: 나는 이미 있으니 ME를 건너뛰고 바로 저장
-                      if (await finish(true)) go(share ? 'OP11' : kidPhone && under14 ? 'OF1' : 'O10')
-                      return
-                    }
+                    // B-5(희성님 12/13 재결정): 부르는 말은 필수 — 더하기(GM4)에서도 이 사람이 나를 부르는 말을 받는다
                     if (isOther) return go('ME')
                     if (await finish(true)) go('OP11')
                   }}
@@ -1004,8 +1003,7 @@ export function Onboarding(props: {
                     disabled={!all || busy}
                     onClick={async () => {
                       setShare(false)
-                      if (!adding) return go('ME')
-                      if (await finish(true)) go(kidPhone && under14 ? 'OF1' : 'O10')
+                      go('ME')
                     }}
                   >
                     동의하고 혼자만 볼게요

@@ -14,6 +14,7 @@ import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
+import { faceLabel, myFace } from '../ui/faces'
 import { ConsentTable } from './Onboarding'
 import { PersonChips } from './PersonChips'
 import { ringLabel, useRingPrefs } from './Ring'
@@ -290,9 +291,11 @@ const useCanManage = () => useCanWrite()
  * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 내 기록 내보내기 ·
  * 기록 모두 지우기(1.5).
  */
-export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: () => void }) {
+export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: () => void; face?: () => void }) {
   const app = useApp()
   const me = app.persons.find((p) => p.id === app.person)
+  const allLinks = useRows('care_link', {})
+  const faceLinks = allLinks.filter((l) => l.guardian_id === app.me && l.person_id !== app.me && !l.deleted_at)
   const [name, setName] = useState('')
   const [year, setYear] = useState(0)
   const [sex, setSex] = useState('')
@@ -446,6 +449,19 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
         {saved && <p className="notice">{saved}</p>}
         <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </fieldset>
+      {/* X7c 내 캐릭터(C-1 희성님 12/13 재결정): 내가 누군가를 챙길 때만 — 내 정보(본인)에서 */}
+      {props.face && app.person === app.me && faceLinks.length > 0 && (
+        <div className="group">
+          <Choice
+            chev
+            icon={ICONS.family}
+            title="내 캐릭터"
+            sub={`가족 대화에서 내 말 옆에 보여요 · ${faceLabel(myFace(allLinks, app.me))}`}
+            testid="face"
+            onClick={props.face}
+          />
+        </div>
+      )}
       {/* FR-SHR-011: 급할 때 걸 번호 — 가족 3명(이 폰에만) · 병원 번호는 X7a에서 */}
       {props.phones && (
         <div className="group">

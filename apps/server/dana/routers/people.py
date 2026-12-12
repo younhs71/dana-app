@@ -25,6 +25,8 @@ class PersonIn(BaseModel):
     relation: Literal["self", "child", "parent", "spouse", "other"] = "child"
     phone_kind: Literal["own", "child", "none"] = "none"
     time_zone: str = "Asia/Seoul"
+    # B-5(12/13 재결정): 이 사람이 나(보호자)를 부르는 말. 챙길 사람을 더할 때(OGN · GM4) 필수로 받는다
+    guardian_name: str | None = Field(default=None, min_length=1, max_length=20)
 
 
 class PersonOut(BaseModel):

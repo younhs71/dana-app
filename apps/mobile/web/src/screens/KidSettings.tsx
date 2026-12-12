@@ -34,9 +34,15 @@ const DEFAULT: Record<PhraseKind, string[]> = { send: SEND_DEFAULT, cheer: CHEER
 export const groupOf = (row: { [k: string]: unknown }): SendGroup =>
   (row.grp as SendGroup) || SEND_GROUPS.find((g) => g.texts.includes(String(row.text)))?.grp || 'heart'
 
-/** 기본 문구를 줄로 옮길 때 id는 사람·종류·순번으로 정한다 — 두 번 옮겨도(두 번 누름 · 두 폰) 같은 줄(D-097) */
-export const defaultPhraseId = (person: string, kind: PhraseKind, i: number) =>
-  uuid5(DOSE_NAMESPACE, `phrase:${person}:${kind}:${i}`)
+/**
+ * 기본 문구를 줄로 옮길 때 id는 사람·종류·순번으로 정한다 — 두 번 옮겨도(두 번 누름 · 두 폰) 같은 줄(D-097).
+ * 응원(cheer)은 보호자마다 따로라(C-2 희성님 12/13 재결정) 보호자 id도 넣는다.
+ */
+export const defaultPhraseId = (person: string, kind: PhraseKind, i: number, guardian?: string | null) =>
+  uuid5(
+    DOSE_NAMESPACE,
+    kind === 'cheer' && guardian ? `phrase:${person}:cheer:${guardian}:${i}` : `phrase:${person}:${kind}:${i}`,
+  )
 
 /** 같은 말이 여러 줄이면 앞의 것만(D-097 전에 두 벌로 옮겨진 데이터) */
 export function uniquePhrases(rows: Row[]): { keep: Row[]; extra: Row[] } {
@@ -55,11 +61,13 @@ export function uniquePhrases(rows: Row[]): { keep: Row[]; extra: Row[] } {
   return { keep, extra }
 }
 
-/** 고친 문구가 있으면 그것, 없으면 기본 문구 */
+/** 고친 문구가 있으면 그것, 없으면 기본 문구. 응원(cheer)은 이 폰 보호자(나)의 것만(C-2 보호자마다 따로) */
 export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row[]; texts: string[]; extra: Row[] } {
-  const all = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter((r) => !r.deleted_at)
-  const { keep: rows, extra } = uniquePhrases(all)
   const app = useApp()
+  const all = useRows('phrase', person ? { person_id: person, kind } : null, 'sort_order').filter(
+    (r) => !r.deleted_at && (kind !== 'cheer' || r.guardian_id === app.me),
+  )
+  const { keep: rows, extra } = uniquePhrases(all)
   const links = useRows('care_link', person && kind === 'cheer' ? { person_id: person } : null)
   // 부르는 이름(엄마 등) — 없으면 보호자 자기 이름(B4 방 이름과 같은 규칙)
   const call =
@@ -240,11 +248,12 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
     const made: Row[] = []
     for (const [i, t] of texts.entries()) {
       const row = {
-        id: defaultPhraseId(props.person, props.kind, i),
+        id: defaultPhraseId(props.person, props.kind, i, app.me),
         person_id: props.person,
         kind: props.kind,
         text: t,
         sort_order: i,
+        ...(props.kind === 'cheer' ? { guardian_id: app.me } : {}),
         ...(props.kind === 'send' ? { grp: groupOf({ text: t }) } : {}),
       }
       await app.store.write('phrase', row)
@@ -276,6 +285,7 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
           kind: props.kind,
           text: t,
           sort_order: list.length,
+          ...(props.kind === 'cheer' ? { guardian_id: app.me } : {}),
         })
       }
       setText('')
@@ -300,6 +310,12 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
     nameOf(app.persons, app.me)
   const cheer = props.kind === 'cheer'
+  // C-2(희성님 12/13 재결정) F6 안내: 응원 문구는 보호자마다 따로 — 다른 보호자의 부르는 말(아빠 등)
+  const others = links
+    .filter((l) => l.guardian_id !== app.me && l.guardian_id !== props.person && !l.deleted_at)
+    .map((l) => String(l.guardian_name ?? ''))
+    .filter(Boolean)
+    .join(' · ')
   // F6b: 답장 문구는 아이 폰 응원 아래 버튼이라 4개까지
   const full = props.kind === 'reply' && editing === null && texts.length >= GROUP_MAX
   return (
@@ -354,7 +370,7 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
       </div>
       <small className="f6-sub">
         {cheer
-          ? `${name} 폰에는 여남이 말풍선으로 가요`
+          ? `${name} 폰에는 여남이 말풍선으로 가요 · ${others || '다른 가족'} 폰의 문구는 따로예요`
           : props.kind === 'reply'
             ? `${name} 폰의 응원 아래 답 버튼으로 보여요 · ${GROUP_MAX}개까지`
             : `${name} 폰의 ＋에서 골라 보내요`}

@@ -8,6 +8,7 @@ import type { Dose, Row } from '../bridge/core'
 import { telHref } from '../data/tel'
 import { newId, todayIso } from '../data/store'
 import { Screen, Sheet } from '../ui/kit'
+import { faceOf, GuardianFace } from '../ui/faces'
 import { Face } from '../ui/yeonami'
 import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
@@ -28,6 +29,9 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
   const me = nameOf(app.persons, app.me) || '보호자'
   const links = useRows('care_link', { person_id: kid })
   const call = String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') || me
+  // 대신 적은 보호자의 부르는 말(다른 보호자가 적었으면 그 사람 말 · 없으면 나)
+  const byName = (who: unknown) =>
+    String(links.find((l) => l.guardian_id === who && !l.deleted_at)?.guardian_name ?? '') || call
   const title = roomName({ person: kid, me: app.me, persons: app.persons, links })
   const doses = useDoses()
   const occ = useRows('dose_occurrence', { person_id: kid })
@@ -70,12 +74,19 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
         node: (
           <div className="kid-answer">
             <div className="who">
-              <span className="face name">{byKid ? kidName.slice(0, 2) : call.slice(0, 2)}</span>
+              {byKid ? (
+                <span className="face name">{kidName.slice(0, 2)}</span>
+              ) : (
+                // X7c(C-1 희성님 12/13 재결정): '엄마가 대신' 기록 옆에는 적은 보호자의 캐릭터 얼굴
+                <GuardianFace face={faceOf(links, kid, String(o?.entered_by ?? app.me))} />
+              )}
               <div className="bubble done">
                 {d.status === 'taken' ? (byKid ? '✓ 먹었어요' : '✓ 먹였어요') : '안 먹어요'}
               </div>
             </div>
-            <span className="stamp left">{byKid ? `${kidName} · ${when} · 아이 폰` : `${call}가 대신 · ${when}`}</span>
+            <span className="stamp left">
+              {byKid ? `${kidName} · ${when} · 아이 폰` : `${josa(byName(o?.entered_by), '가')} 대신 · ${when}`}
+            </span>
           </div>
         ),
       })

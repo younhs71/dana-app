@@ -494,6 +494,13 @@
   padding: var(--s-2);
   font-size: var(--t-sm);
 }
+/* M8c 경고 칸(A-1 재결정 · 와이어프레임 원본 빨강): 굵은 줄은 빨강, 설명은 한 줄 아래 */
+.m8-why b {
+  color: var(--danger);
+}
+.m8-why div {
+  margin-top: var(--s-1);
+}
 .m8-note {
   font-size: var(--t-sm);
   color: var(--text-sub);
