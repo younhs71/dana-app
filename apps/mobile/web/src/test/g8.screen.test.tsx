@@ -39,16 +39,16 @@ describe('G8 대화방', () => {
       within(bar.querySelector('.ab-btns') as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['먹었어요', '안 먹어요', '조금 있다가'])
+    ).toEqual(['✓ 먹었어요', '안 먹어요', '조금 있다가'])
     expect(within(screen.getByTestId('C1-ask')).queryByRole('button')).toBeNull()
-    expect(screen.queryByLabelText('여남이에게 적기')).toBeNull()
-    // D-074: 답 줄이 있어도 원래 버튼 줄(＋ 등)은 그대로
-    expect(within(bar).getByLabelText('더 하기')).toBeTruthy()
+    // B4(와이어프레임 C1): 약 물음이 열려 있으면 아래 줄은 답 줄만
+    expect(screen.queryByLabelText('메시지 적기')).toBeNull()
+    expect(screen.queryByLabelText('더 하기')).toBeNull()
     expect(screen.getByTestId('C1-sum').textContent).toContain('답 안 한 물음 1')
-    fireEvent.click(within(bar).getByText('먹었어요'))
+    fireEvent.click(within(bar).getByText('✓ 먹었어요'))
     await settle()
     expect(screen.queryByTestId('C1-answer-bar')).toBeNull()
-    expect(screen.getByLabelText('여남이에게 적기')).toBeTruthy()
+    expect(screen.getByLabelText('더 하기')).toBeTruthy()
     expect(screen.getByTestId('C2-answer')).toBeTruthy()
   })
 })

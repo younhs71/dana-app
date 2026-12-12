@@ -7,7 +7,7 @@ import { josa } from '../app/josa'
 import type { Dose } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
-import { Badge, ICONS, Sheet } from '../ui/kit'
+import { ICONS, Sheet } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
 import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Partial'
@@ -234,39 +234,61 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     // I-043: 이 폰에서 다르게 답했는데 다른 가족의 답이 먼저 들어갔으면 한 줄 알림
     const mineWas = mine ? null : myAnswer.get(dose.id)
     const replaced = mineWas && mineWas !== dose.status
+    const takenHm = dose.status === 'taken' && occ?.taken_at ? hhmm(String(occ.taken_at)) : ''
     return (
-      <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
-        {who && <span className="sub">{josa(who, '가')} 답함</span>}
-        <div>
-          <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
-          <span className="sub"> · {title}</span>
-          {/* I-054: 먹은 시각(고친 시각 포함) */}
-          {dose.status === 'taken' && Boolean(occ?.taken_at) && (
-            <span className="sub" data-testid="C2-taken-at">
-              {' '}
-              · {hhmm(String(occ.taken_at))}
-            </span>
-          )}
-          {dose.status === 'taken' && partial && (
-            <span className="sub" data-testid="C2-partial">
-              {' '}
-              · {partial}
+      <>
+        {/* C2(B4 v4.5): 답한 물음 카드는 흐리게 남고, 내 답 말풍선 + 아래 '8:41 · 기록됨 · 시각 고치기' */}
+        {props.bar && (
+          <Say past label={`${slotName(dose)} 물음`}>
+            <div className="dose-card">
+              <div className="row">
+                <PillIcon />
+                <strong>
+                  {slotName(dose)} · {hhmm(dose.plannedAt)}
+                  {twin ? ` · ${twin}` : ''}
+                </strong>
+              </div>
+              {line && <span className="sub">{line}</span>}
+            </div>
+          </Say>
+        )}
+        <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
+          {who && <span className="sub">{josa(who, '가')} 답함</span>}
+          <div>
+            <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
+            {!props.bar && <span className="sub"> · {title}</span>}
+            {dose.status === 'taken' && partial && (
+              <span className="sub" data-testid="C2-partial">
+                {' '}
+                · {partial}
+              </span>
+            )}
+          </div>
+          {replaced && (
+            <span className="sub" data-testid="C2-replaced">
+              {josa(who, '가')} 먼저 &lsquo;{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}&rsquo;로 적었어요 · 이
+              폰의 답은 들어가지 않았어요
             </span>
           )}
         </div>
-        {replaced && (
-          <span className="sub" data-testid="C2-replaced">
-            {josa(who, '가')} 먼저 &lsquo;{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}&rsquo;로 적었어요 · 이
-            폰의 답은 들어가지 않았어요
-          </span>
-        )}
-        {dose.status === 'taken' && (
-          <button className="btn text" onClick={() => setSheet('time')}>
-            기록됨 · 시각 고치기
+        {dose.status === 'taken' ? (
+          // I-054: 먹은 시각(고친 시각 포함) → C10 먹은 시각 고치기
+          <button
+            className={mine ? 'stamp link' : 'stamp link left'}
+            data-testid="C2-taken-at"
+            onClick={() => setSheet('time')}
+          >
+            {takenHm ? `${takenHm} · ` : ''}기록됨 · 시각 고치기
           </button>
+        ) : (
+          <span className={mine ? 'stamp' : 'stamp left'}>기록됨</span>
         )}
         {doseMeds.length > 1 && (
-          <button className="btn text" data-testid="C2-part-fix" onClick={() => setPart(true)}>
+          <button
+            className={mine ? 'stamp link' : 'stamp link left'}
+            data-testid="C2-part-fix"
+            onClick={() => setPart(true)}
+          >
             먹은 약 고치기
           </button>
         )}
@@ -290,7 +312,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
             onClose={() => setSheet(null)}
           />
         )}
-      </div>
+      </>
     )
   }
 
@@ -314,7 +336,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
         <Say label={`${slotName(dose)} 물음`}>
           <div className="dose-card" data-testid="C1-ask">
             <div className="row">
-              <Badge d={ICONS.pill} small />
+              <PillIcon />
               <strong data-testid="C1-title">
                 {slotName(dose)} · {hhmm(dose.plannedAt)}
                 {twin ? ` · ${twin}` : ''}
@@ -365,10 +387,10 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
  * 2차 G8 대화방 아래 고정 답 줄(B4 v0.81 C1): 11px "↳ '먹었어요?'에 답하기 · 1/2" + 버튼 셋 한 줄.
  * 답할 물음이 없으면 그리지 않는다(원래 아래 줄로 돌아감). 이른 것부터 하나씩
  */
-export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date; children?: ReactNode }) {
+export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date; children?: ReactNode; force?: boolean }) {
   const now = (props.now ?? (() => nowDate()))()
   const asks = props.doses
-    .filter((d) => answerable(d, now.getTime()))
+    .filter((d) => (props.force ? !done(d) : answerable(d, now.getTime())))
     .sort((a, b) => localToDate(a.movedAt ?? a.plannedAt).getTime() - localToDate(b.movedAt ?? b.plannedAt).getTime())
   if (!asks.length) return null
   return (
@@ -378,33 +400,49 @@ export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date; children
   )
 }
 
+/** C1(B4 v4.5 · 스티치 v2): '↳ 먹었어요?에 답하기' + '✓ 먹었어요'(전체 폭 L) / '안 먹어요'(1/3) + '조금 있다가'(2/3) */
 function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: ReactNode }) {
   const act = useDoseAnswer(props.dose, props.now)
   return (
-    <div className="answer-bar" data-testid="C1-answer-bar" role="group" aria-label="물음에 답하기">
+    <div className="room-foot answer-bar" data-testid="C1-answer-bar" role="group" aria-label="물음에 답하기">
       <div className="tl">
         {"↳ '먹었어요?'에 답하기"}
         {props.count > 1 ? ` · 1/${props.count}` : ''}
       </div>
       <div className="ab-btns">
-        <button className="btn pri" onClick={act.taken}>
-          {act.yes}
+        <button className="btn pri l ab-yes" aria-label={act.yes} onClick={act.taken}>
+          ✓ {act.yes}
         </button>
-        <button className="btn" onClick={act.skip}>
+        <button className="btn ab-skip" onClick={act.skip}>
           안 먹어요
         </button>
-        <button className="btn" onClick={act.later}>
+        <button className="btn ab-later" onClick={act.later}>
           {act.laterLabel}
         </button>
       </div>
-      {act.multi && (
-        <button className="btn text" data-testid="C1-answer-partial" onClick={act.partial}>
-          일부만 먹었어요 ›
-        </button>
-      )}
       {act.sheets}
       {props.children}
     </div>
+  )
+}
+
+/** 약 물음 카드 제목 앞 알약 선 아이콘(18, 강조색 — 와이어프레임 C1) */
+function PillIcon() {
+  return (
+    <svg
+      className="dose-ico"
+      aria-hidden
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={ICONS.pill} />
+    </svg>
   )
 }
 

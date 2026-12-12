@@ -108,9 +108,10 @@ export function MoodPic(props: { mood: Mood; small?: boolean }) {
 }
 
 /** 여남이가 하는 말: 왼쪽 얼굴 + 꼬리 있는 말풍선 */
-export function Say(props: { children: ReactNode; label?: string }) {
+export function Say(props: { children: ReactNode; label?: string; past?: boolean; ask?: boolean }) {
+  // past: 답한 물음(흐리게) · ask: 답을 기다리는 여남이 물음 카드(주황 테두리, SC 카드)
   return (
-    <div className="say" aria-label={props.label}>
+    <div className={`say${props.past ? ' past' : ''}${props.ask ? ' ask-card' : ''}`} aria-label={props.label}>
       <Face />
       <div className="bubble">{props.children}</div>
     </div>

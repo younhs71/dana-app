@@ -1,0 +1,367 @@
+/* B4 대화방(와이어프레임 B4 v4.5 C1~C11 · SC · X7b · X16). dana-b4.css 토큰만 쓰고 .chat-screen 화면 안으로 좁힌다. */
+
+/* 틀: 머리 · 요약 · 할 일 띠는 고정, 대화만 스크롤, 아래 줄 고정. 대화는 맨 아래(오늘)부터 */
+.chat-screen {
+  height: 100dvh;
+  min-height: 0;
+}
+.chat-screen .body {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 14px 14px 8px;
+}
+.chat-screen .room-foot {
+  margin: 0;
+  position: static;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.chat-flow {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* 머리: ‹ + 얼굴 34 + 두 줄 제목(16 · 11) + '＋ 아픈 곳' 알약 + 톱니 */
+.room-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.room-title b {
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-title .sub {
+  font-size: var(--t-2xs);
+  font-weight: var(--w-reg);
+}
+.room-pill {
+  flex: none;
+  height: 34px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.icon-btn {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  min-height: var(--h-tap);
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+}
+
+/* 머리 아래: 요약 흰 카드 · 할 일 띠(접힘 C1 · 펼침 C11) */
+.room-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 0;
+}
+.room-head .rs-today {
+  border: 0;
+  background: none;
+  font: inherit;
+  padding: 0;
+}
+.room-today {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--s-2) var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--t-cap);
+}
+.todo-band {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 7px var(--s-3);
+  font: inherit;
+  font-size: var(--t-cap);
+  text-align: left;
+  color: var(--text);
+}
+.todo-band b {
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+.todo-band .sub {
+  color: var(--text-sub);
+}
+.todo-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+  font-size: var(--t-cap);
+}
+.todo-band.open {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  border-radius: var(--r-md);
+  padding: 10px var(--s-3);
+  font-size: var(--t-sm);
+}
+.todo-band.open > .row {
+  gap: var(--s-2);
+}
+.todo-band.open > .sub {
+  font-size: var(--t-xs);
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--r-xs);
+  padding: 9px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+}
+.todo-row b {
+  font-size: var(--t-body);
+  color: var(--text);
+}
+.todo-row .sub {
+  font-size: var(--t-xs);
+}
+.todo-row .chev,
+.now-row .chev {
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+
+/* 대화 줄 */
+.day-line {
+  align-self: center;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+  background: var(--line-soft);
+  border-radius: var(--r-xs);
+  padding: 3px 10px;
+}
+.stamp.left {
+  align-self: flex-start;
+  margin-left: 42px;
+}
+.stamp.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-2xs);
+  color: var(--text-sub);
+  text-decoration: underline;
+  min-height: 0;
+}
+.say.past {
+  opacity: 0.55;
+}
+.say.ask-card .bubble {
+  border: 1.5px solid var(--accent);
+  max-width: 86%;
+  gap: 10px;
+}
+.sc-q {
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.sc-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.sc-btns .btn.s {
+  flex: 1 1 96px;
+  font-size: var(--t-sm);
+}
+.now-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+}
+.now-row b {
+  display: block;
+  font-size: var(--t-body);
+}
+.now-row .sub {
+  display: block;
+  font-size: var(--t-cap);
+}
+.now-ico {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+}
+
+/* 아래 줄: 답 줄(✓ 먹었어요 L / 안 먹어요 1 + 조금 있다가 2) · [아픈 곳 기록하기 | ＋] · [＋ | 메시지 적기] */
+.chat-screen .answer-bar .ab-btns {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--s-2);
+}
+.chat-screen .answer-bar .ab-yes {
+  grid-column: 1 / 3;
+  height: var(--h-btn-l);
+  border-radius: var(--r-btn);
+  font-size: var(--t-title);
+}
+.room-foot .btn.sq {
+  flex: none;
+  width: var(--h-btn-m);
+  padding: 0;
+  font-size: var(--t-h3);
+}
+.room-foot .btn.l {
+  height: var(--h-btn-l);
+  font-size: var(--t-title);
+  border-radius: var(--r-btn);
+}
+.room-foot .btn.l + .btn.sq {
+  height: var(--h-btn-l);
+}
+.chat-input {
+  height: var(--h-btn-m);
+  min-width: 0;
+}
+
+/* C5 ＋ 기능 판: 2열 타일(아이콘 칸 34 + 글 16/800, 높이 56) */
+.plus-tiles .tile {
+  justify-content: flex-start;
+  padding: 0 var(--s-3);
+  gap: 10px;
+  text-align: left;
+  color: var(--text);
+}
+.tile-ico {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-xs);
+}
+
+/* X7b 누구에게 걸까요 */
+.call-list {
+  display: flex;
+  flex-direction: column;
+}
+.call-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-1);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+.call-row b {
+  display: block;
+  font-size: var(--t-lead);
+}
+.call-row .sub {
+  font-size: var(--t-2xs);
+}
+.call-btn {
+  flex: none;
+  width: 96px;
+}
+.btn.tel {
+  text-decoration: none;
+}
+
+/* X16 대화 보관 기간: 동그라미 고르기 줄 */
+.pick-list .list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pick-dot {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-cap);
+  color: var(--on-selected);
+}
+.pick-dot.on {
+  background: var(--selected);
+  border-color: var(--selected);
+}
+.pick-list .tag {
+  margin-left: var(--s-1);
+}
+
+/* 약 물음 카드(C1): 알약 18 강조색 + '아침 약 · 8:30' 15/800 · 양 13 */
+.dose-card .row {
+  gap: 6px;
+}
+.dose-ico {
+  flex: none;
+  color: var(--accent);
+}
+
+/* C5: 시트 제목 대신 왼쪽 위 검정 × 네모(와이어프레임) */
+.sheet.plus-sheet h2 {
+  display: none;
+}
+.plus-x {
+  align-self: flex-start;
+  width: var(--h-btn-m);
+  padding: 0;
+  font-size: var(--t-h2);
+}
+
+/* S4 그 자리 답: 아래 줄 세 칸 */
+.s4-btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}

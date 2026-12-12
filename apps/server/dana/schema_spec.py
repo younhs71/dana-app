@@ -520,7 +520,7 @@ TABLES = [
         "full",
         "Y",
         [
-            ("kind", "yeonami/family", "text", True, "", "CHECK; UNIQUE(person_id, kind)", "-", "C*, F3"),
+            ("kind", "yeonami/family/news", "text", True, "", "CHECK; UNIQUE(person_id, kind)", "-", "C*, F3, C12"),
         ],
     ),
     (
@@ -562,12 +562,12 @@ TABLES = [
         "global",
         "R",
         [
-            ("code", "SC01…SC13", "text", True, "", "UNIQUE", "-", "SC1"),
+            ("code", "SC01…SC16", "text", True, "", "UNIQUE", "-", "SC1"),
             ("priority", "1~5", "smallint", True, "", "CHECK 1~5", "-", "메모 6장"),
             ("target", "person/guardian", "text", True, "", "CHECK", "-", ""),
             ("text_version", "문구 판", "text", True, "", "", "-", "D4"),
             ("text", "문구", "text", True, "", "", "-", "D4"),
-            ("buttons", "버튼(jsonb)", "jsonb", True, "'[]'", "", "-", "D4"),
+            ("buttons", "버튼 [{label, action, arg?}](jsonb, 동작 이름 F-02)", "jsonb", True, "'[]'", "", "-", "D4"),
             ("enabled", "전체 켜짐(원격 끄기)", "boolean", True, "true", "", "-", "D4"),
             ("bypass_quiet", "조용한 시간 예외", "boolean", True, "false", "", "-", ""),
         ],
@@ -880,7 +880,7 @@ ENUMS = {
     ("no_symptom_day", "entered_via"): ("self", "guardian", "night_close"),
     ("health_log", "kind"): ("body", "water", "sleep"),
     ("health_log", "entered_via"): ("self", "guardian", "child_phone"),
-    ("chat_room", "kind"): ("yeonami", "family"),
+    ("chat_room", "kind"): ("yeonami", "family", "news"),
     ("chat_message", "sender_kind"): ("yeonami", "person", "guardian", "system"),
     ("chat_message", "kind"): ("question", "card", "news", "cheer", "memo", "send_phrase", "recorded_line"),
     ("chat_message", "state"): ("open", "answered", "closed_silent", "expired"),

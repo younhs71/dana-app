@@ -1,4 +1,4 @@
-"""보호자 쪽 소식·시나리오(B5 N3 · S11 · SC03 · SC06 · SC13). 폰이 계산할 수 없는 것만 서버가 한다.
+"""보호자 쪽 소식·시나리오(B5 N3 · SC03 · SC06 · SC13). 폰이 계산할 수 없는 것만 서버가 한다.
 
 - N3 먹었대요: 아이 폰에서 '먹었어요'를 누르면 기록 없음 알림을 받는 보호자에게 바로(소리 있는 소식).
 - S11 보호자 부르기: 본인이 '부르기'를 누르면 같이 보는 가족 모두에게 '찾아요'(아픈 곳 이름 없음).
@@ -96,24 +96,6 @@ def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[st
     if _card(db, person_id, f"news:taken:{record['id']}", None, body, device, quiet=False, kind="news"):
         return set(recv)
     return set()
-
-
-def call_family(db: Session, person_id: str, device: str, now: datetime) -> set[str]:
-    """S11 보호자 부르기: 같이 보는 가족 모두에게. 1분 안에 다시 눌러도 한 번만."""
-    cl = TABLES["care_link"]
-    fam = {
-        str(g)
-        for g in db.execute(
-            sa.select(cl.c.guardian_id).where(
-                cl.c.person_id == person_id, cl.c.guardian_id != person_id, cl.c.deleted_at.is_(None)
-            )
-        ).scalars()
-    }
-    if not fam:
-        return set()
-    key = f"call:{now.strftime('%Y%m%d%H%M')}"
-    _card(db, person_id, key, None, f"{josa(_name(db, person_id), '가')} 찾아요", device, quiet=False, kind="news")
-    return fam
 
 
 # ── 주기 작업(tick) ─────────────────────────────────────────────────────

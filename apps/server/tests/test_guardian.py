@@ -49,12 +49,9 @@ def test_child_taken_news_and_call(family):  # noqa: ANN001
     taken = [m for m in _news(mom, kid) if str(m["subject_key"]).startswith("news:taken:")]
     assert taken and taken[0]["body"] == "하늘이가 아침 약을 먹었어요" and "약A" not in taken[0]["body"]
 
-    # S11 부르기: 아이 폰(본인)만, 같이 보는 가족이 있으면 '찾아요'
-    out = child.post(f"/v1/people/{kid}/call", {})
-    assert out["family"] == 1
-    assert any(m["body"] == "하늘이가 찾아요" for m in _news(mom, kid))
+    # S11 보호자 부르기는 지움(v4.0 A-19 → X7b 폰 전화). 서버 주소도 없음
     r = mom.c.post(f"/v1/people/{kid}/call", json={}, headers=mom.h)
-    assert r.status_code == 403  # 보호자가 부르는 기능이 아니다
+    assert r.status_code in (404, 405)
 
 
 def test_two_days_missing_once(family):  # noqa: ANN001

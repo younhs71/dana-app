@@ -205,7 +205,7 @@ export function Onboarding(props: {
   const subj = isOther ? josa(name, '는') : `${name}님은`
 
   /** 사람·동의를 서버에 만들고, 앞에서 고른 병 이름·약·보는 방식을 쓴다. 다시 눌러도 같은 사람을 또 만들지 않는다 */
-  async function finish(consent: boolean, guardianName?: string): Promise<boolean> {
+  async function finish(consent: boolean, guardianName?: string, meds = introMeds): Promise<boolean> {
     setBusy(true)
     setError('')
     try {
@@ -248,8 +248,8 @@ export function Onboarding(props: {
             ...(sex ? { sex } : {}),
           })
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
-      if (introMeds?.draft.meds.length)
-        await writeMeds(target).catch((e) => Promise.reject(new StepError('약 저장', e)))
+      if (meds?.draft.meds.length)
+        await writeMeds(target, meds).catch((e) => Promise.reject(new StepError('약 저장', e)))
       setLook({ view })
       app.setPerson(target)
       app.bump()
@@ -267,16 +267,15 @@ export function Onboarding(props: {
   }
 
   /** MN 흐름에서 넣은 약 · 약 먹는 시간 · 알림 받기: 사람을 만든 뒤 한 번에(D-119: 다시 눌러도 같은 id — toRows가 uuid5) */
-  async function writeMeds(person: string) {
-    if (!introMeds) return
-    const r = toRows(introMeds.draft, person)
+  async function writeMeds(person: string, meds: IntroMeds) {
+    const r = toRows(meds.draft, person)
     await app.store.write('med_bundle', r.bundle)
     for (const m of r.meds) await app.store.write('medication', m)
     for (const x of r.schedules) await app.store.write('dose_schedule', x)
     for (const x of r.items) await app.store.write('schedule_item', x)
     for (const x of r.prn) await app.store.write('prn_rule', x)
     const rows = await app.store.select('life_time', { person_id: person })
-    for (const [slot, v] of Object.entries(introMeds.life)) {
+    for (const [slot, v] of Object.entries(meds.life)) {
       const row = rows.find((l) => l.slot === slot)
       await app.store.write('life_time', {
         ...(row ? { id: row.id } : { id: newId(), person_id: person, slot }),
@@ -943,7 +942,8 @@ export function Onboarding(props: {
               done: (r) => {
                 setIntroMeds(r)
                 setNotif(r.notify)
-                void afterNotif()
+                // 결함 D-B4-01: 같은 누름 안에서 바로 저장하면 introMeds 상태가 아직 비어 있어 약이 빠졌다 → 값을 넘긴다
+                void afterNotif(r)
               },
             }}
           />
@@ -1398,10 +1398,10 @@ export function Onboarding(props: {
     }
   }
 
-  async function afterNotif() {
+  async function afterNotif(meds?: IntroMeds) {
     // 환자 본인이 '혼자만 봐요'면 동의(OP5a)를 건너뛰고 바로 저장 → 준비 완료
     if (!isOther && !share) {
-      if (await finish(false)) go('O10')
+      if (await finish(false, undefined, meds ?? introMeds)) go('O10')
       return
     }
     go('OP5a')

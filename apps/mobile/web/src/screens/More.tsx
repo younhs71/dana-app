@@ -1,6 +1,7 @@
 import { useSupportState } from './Help'
 import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
+import { keepLabel } from './ChatKeep'
 
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
@@ -19,6 +20,7 @@ export function More(props: {
   help?: () => void
   appInfo?: () => void
   recommend?: () => void
+  chat?: () => void
 }) {
   const support = useSupportState()
   return (
@@ -105,6 +107,19 @@ export function More(props: {
             ›
           </span>
         </button>
+        {props.chat && (
+          // X16 대화 보관 기간(B4)
+          <button className="list-row" data-testid="X1-chat" onClick={props.chat}>
+            <MoreIcon d="M5 5h14v10H9l-4 4z" />
+            <span className="grow">
+              <strong>대화</strong>
+              <small>대화 보관 기간 · {keepLabel()}</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        )}
         <button className="list-row" onClick={props.display}>
           <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
           <span className="grow">

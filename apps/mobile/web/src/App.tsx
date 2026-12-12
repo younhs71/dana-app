@@ -28,6 +28,7 @@ import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
 import { ChatRoom, type ScenarioGo } from './screens/ChatRoom'
+import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
 import { More } from './screens/More'
 import { MyMeds } from './screens/MyMeds'
@@ -52,7 +53,10 @@ type Route =
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
   | { name: 'medHistory'; id: string }
-  | { name: 'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' | 'move' }
+  | {
+      name:
+        'alarm' | 'info' | 'familyList' | 'display' | 'ring' | 'phones' | 'appInfo' | 'recommend' | 'move' | 'chatKeep'
+    }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
@@ -252,6 +256,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <MoveOut onBack={back} />
         case 'phones':
           return <EmergencyPhones onBack={back} />
+        case 'chatKeep':
+          return <ChatKeep onBack={back} />
         case 'appInfo':
           return <AppInfo onBack={back} doc={(kind) => open({ name: 'legal', kind })} />
         case 'legal':
@@ -283,6 +289,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
               addMed={() => open({ name: 'add' })}
               go={go}
               openBundle={(id) => open({ name: 'bundle', id })}
+              openTime={(ids) => open({ name: 'timeEdit', ids })}
+              openSheet={(visit) => open({ name: 'visitSheet', visit })}
             />
           )
         case 'add':
@@ -394,6 +402,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             tab={tab}
             open={() => open({ name: 'room' })}
             family={() => open({ name: 'family' })}
+            settings={() => open({ name: 'chatKeep' })}
             firstTime={first}
             onSeen={() => {
               setFirst(false)
@@ -436,6 +445,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             help={() => open({ name: 'help' })}
             appInfo={() => open({ name: 'appInfo' })}
             recommend={() => open({ name: 'recommend' })}
+            chat={() => open({ name: 'chatKeep' })}
           />
         )
     }
@@ -451,7 +461,10 @@ function Root() {
   const native = Capacitor.isNativePlatform()
   const [ready, setReady] = useState<{ me: string | null; link: string | null } | null>(null)
   const memMe = useMemo(() => ({ id: null as string | null }), [])
-  const store: Store = useMemo(() => withWriteFaults(native ? nativeStore : memoryStore('local')), [native])
+  const store: Store = useMemo(
+    () => withWriteFaults(native ? nativeStore : memoryStore(() => memMe.id ?? 'local')),
+    [native, memMe],
+  )
   const api = useMemo(() => defaultApi(API_BASE, WEB_VERSION), [])
   const people = useMemo(
     () => (native ? serverPeople(api, store) : memoryPeople(store, memMe)),
@@ -467,6 +480,8 @@ function Root() {
     () => (native ? serverTransfers(api) : demo ? demoTransfers : offlineTransfers),
     [native, api, demo],
   )
+  // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
+  if (demo) (window as unknown as { __danaDemo?: { store: Store } }).__danaDemo = { store }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
