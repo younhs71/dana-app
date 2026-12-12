@@ -39,9 +39,9 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
     props.onClose()
   }
   return (
-    <Sheet title="알림을 잠깐 쉬어요" onClose={props.onClose} screenId="M10">
+    <Sheet title="알림을 잠깐 쉬어요" onClose={props.onClose} screenId="M10" className="pause-sheet">
       <p className="label">어떤 약</p>
-      <div className="chips">
+      <div className="chips fill">
         <button
           className={bundle === null ? 'chip on' : 'chip'}
           aria-pressed={bundle === null}
@@ -92,7 +92,7 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
         />
       )}
       <p className="label">언제까지</p>
-      <div className="chips">
+      <div className="chips fill">
         {LENGTHS.map(([label, n]) => (
           <button
             key={label}
