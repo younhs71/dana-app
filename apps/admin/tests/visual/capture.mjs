@@ -5,6 +5,7 @@
 // A1: A0 상태판 · F1-2 사건 · F1-3 조치 · HISTORY(실행 이력 목록, 희성님 12/13 개선 ①). 데이터는 fixtures.mjs(가명).
 // SHELL은 상태판 데이터가 오기 전(틀과 제목만)으로 찍는다 — A0 기준 그림과 같은 모양을 지킨다.
 // A4: N7-1 문의함 + 답 쓰기 · F2-1 오류 신고 상세 · N7-2 자주 묻는 질문. 데이터는 ../fixtures/support.json(가명).
+// A2: S1 · S2 · S3 · S4 · F1-4. 데이터는 ../fixtures/studio.json(가명 · 시험 가구 T-01).
 // A3: F1-1 가구 연결 상태 · FAMILY(가구 목록, 와이어프레임에 없는 시작 화면) · N6 수동 옮기기 1단계 · N6b 2단계 대기.
 //
 // 쓰는 법: npx vite build && (npx vite preview --port 4174 &) && node tests/visual/capture.mjs
@@ -55,6 +56,22 @@ await context.route('**/admin/api/support/**', (r) => {
   return answer(r, { ...row, ...sup.detail[id] })
 })
 await context.route('**/admin/api/faq', (r) => answer(r, sup.faq))
+// A2 대화 스튜디오: 시험 데이터(tests/fixtures/studio.json, 가명 · 시험 가구 T-01)
+const st = JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/studio.json'), 'utf8'))
+await context.route('**/admin/api/studio/**', (r) => {
+  const p = new globalThis.URL(r.request().url()).pathname.replace('/admin/api/studio', '')
+  if (p === '/scenarios') return answer(r, st.scenarios)
+  if (p.startsWith('/scenarios/') && p.endsWith('/test-run'))
+    return answer(r, { ...st.retest, event_id: 'studio:SC03:H-7KQ:a1b2c3' })
+  if (p.startsWith('/scenarios/')) return answer(r, st.sheet)
+  if (p === '/households') return answer(r, st.households)
+  if (p === '/day') return answer(r, st.day)
+  if (p === '/campaigns') return answer(r, st.campaigns)
+  if (p === '/retest/sc10') return answer(r, st.retest)
+  return r.fulfill({ status: 404, body: '{}' })
+})
+// ①-4 재시험 사건(위 A1 사건 길보다 나중에 걸어 이쪽이 먼저 답함)
+await context.route(`**/admin/api/events/${encodeURIComponent(st.event.event_id)}*`, (r) => answer(r, st.event))
 let pendingTransfer = false
 await context.route('**/admin/api/households**', (r) => {
   const path = new globalThis.URL(r.request().url()).pathname
@@ -116,6 +133,21 @@ await open('/support/faq', '질문 목록')
 await page.getByRole('button', { name: '폰을 바꾸면 기록은 어떻게 되나요?' }).click()
 await shot('N7-2')
 
+// A2: S1 대화 지도 · S2 시나리오 한 장(SC03) · S3 시뮬레이터 · S4 캠페인 · F1-4 SC10 양쪽 화면 재시험(물음 연 뒤)
+await open('/studio', '아침 약 물음')
+await shot('S1')
+await open('/studio/scenarios/SC03', '④ 턴 T1')
+await shot('S2')
+await open('/studio/sim', '처리 기록 · 오늘 전체')
+await page.getByText('대리 기록 뒤 정상 종료 1').waitFor({ timeout: 5000 })
+await shot('S3')
+await open('/studio/campaigns', '받는 사람별 미리보기')
+await shot('S4')
+await open('/studio/retest', '한눈에')
+await page.getByRole('button', { name: 'SC10 양쪽 화면 재시험' }).click()
+await page.getByRole('button', { name: '1 환자 폰에 시험 물음 열기' }).click()
+await page.getByText('통과(서버 단계)').waitFor({ timeout: 5000 })
+await shot('F1-4')
 // A3: F1-1 · FAMILY · N6(1단계를 채운 모습 = 와이어프레임) · N6b(2단계 기다림)
 await open(`/family/${fx.HOUSEHOLD}`, '사람과 권한')
 await shot('F1-1')

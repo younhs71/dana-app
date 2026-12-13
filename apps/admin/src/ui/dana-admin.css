@@ -1,11 +1,12 @@
 /*
- * dana-admin.css v4.3 — 관리자 웹 디자인 원본(ADM-CMN-02, 관리자 개발 계획서 v4.0 4장).
+ * dana-admin.css v4.4 — 관리자 웹 디자인 원본(ADM-CMN-02, 관리자 개발 계획서 v4.0 4장).
  * 값은 관리자 와이어프레임 v4.2(22장)가 그린 값에서 뽑았다(색 47 · 글자 9단계 · 모서리 10단계 · 높이 10단계).
  * 앱 dana-b4.css와 따로 둔다(관리자 새 화면은 기존 관리자 값 그대로, 12/12). 화면 코드는 이 토큰만 쓴다.
  * 판 올림: 묶음(A1~A6)에서 부품을 더할 때 이 파일 판을 올리고 30_디자인 원본도 같이 고친다.
  * v4.1(A1): 상태 카드 · 패널 · 표 · 단계 줄 · 조치 카드 · 이유 칸(칩) · 버튼 4종, 토큰 --a-on-acc 하나 더함.
  * v4.2(A4): 탭 · 처리 단계 막대 · 대화 · 사진 · 분류 카드 · 금지어 경고 · 미리 보기 부품 더함, 메뉴 고정(sticky). 토큰 값은 그대로.
- * v4.3(A3): 찾기 칸 · 가구 알림 띠 · 표 줄 강조(끊김 · 해제) · 작은 버튼 · 위험 버튼 · 확인 목록 · 사실 목록 더함. 토큰 값은 그대로.
+ * v4.3(A2): 대화 스튜디오 부품 — 꺼진 탭 · 점선 꼬리표 · 등급 7색 · 하루 지도(18시간 칸) · 3단 칸 · 턴 · 답 카드 · 폰 틀 · 처리 기록. 토큰 값은 그대로.
+ * v4.4(A3): 찾기 칸 · 가구 알림 띠 · 표 줄 강조(끊김 · 해제) · 작은 버튼 · 위험 버튼 · 확인 목록 · 사실 목록 더함. 토큰 값은 그대로.
  */
 :root {
   /* ── 바탕 · 글자 · 선 ── */
@@ -1027,7 +1028,468 @@ body {
   color: var(--a-acc);
 }
 
-/* ══ A3 가족 · 기기(ADM-F1-1 · N6). 관리자 와이어프레임 v4.2 ①-1 · ⑥-2 값 ══ */
+/* ══ A2 대화 스튜디오(v4.3): 관리자 와이어프레임 v4.2 S1~S4 · ①-4 값 ══ */
+/* ── 탭: 아직 없는 탭(P1 · 나중)은 글자만 흐리게 + 점선 꼬리표 ── */
+.s-tab-off {
+  padding: 8px 14px;
+  color: var(--a-mute);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.s-tier {
+  font-size: var(--a-t-xs);
+  color: var(--a-warn);
+  border: 1px dashed var(--a-warn);
+  border-radius: var(--a-r-xs);
+  padding: 0 4px;
+  background: var(--a-warn-soft-3);
+}
+.s-later {
+  font-size: var(--a-t-sm);
+  color: var(--a-warn);
+  border: 1px dashed var(--a-warn-line);
+  border-radius: var(--a-r);
+  padding: 8px 10px;
+  background: var(--a-warn-soft-3);
+  line-height: 1.5;
+}
+/* ── 등급 7색(대화창 설계서 v4.0 메시지 등급) ── */
+.s-g {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  font-size: var(--a-t-xs);
+  font-weight: var(--a-w-bold);
+  border-radius: var(--a-r-tag);
+  padding: 1px 6px;
+  border: 1px solid transparent;
+}
+.s-g-A {
+  background: var(--a-bad-soft);
+  color: var(--a-bad);
+  border-color: var(--a-bad-line);
+}
+.s-g-B {
+  background: var(--a-acc-soft);
+  color: var(--a-acc);
+  border-color: var(--a-acc);
+}
+.s-g-C {
+  background: var(--a-teal-soft);
+  color: var(--a-teal);
+  border-color: var(--a-teal);
+}
+.s-g-D {
+  background: var(--a-warn-soft);
+  color: var(--a-warn);
+  border-color: var(--a-warn-line);
+}
+.s-g-E {
+  background: var(--a-purple-soft);
+  color: var(--a-purple);
+  border-color: var(--a-purple);
+}
+.s-g-F {
+  background: var(--a-surface-2);
+  color: var(--a-sub);
+  border-color: var(--a-line);
+}
+.s-g-G {
+  background: var(--a-pink-soft);
+  color: var(--a-pink);
+  border-color: var(--a-pink);
+}
+.s-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: var(--a-t-sm);
+  color: var(--a-ink-2);
+  align-items: center;
+}
+.s-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* ── S1 하루 지도: 이름 칸 150 + 6시~24시 18칸(1시간 = 1칸), 상자는 3칸 너비 ── */
+.s-map {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  font-size: var(--a-t-sm);
+}
+.s-hours {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  color: var(--a-sub);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--a-line-soft);
+}
+.s-lane-name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--a-line-soft);
+  font-size: var(--a-t-body);
+  font-weight: var(--a-w-bold);
+}
+.s-lane {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 6px 4px;
+  padding: 8px 0;
+  min-height: var(--a-h-104);
+  border-bottom: 1px solid var(--a-line-soft);
+  /* 회색 띠 = 조용한 시간(22~07시): 앞 1칸 · 뒤 2칸 */
+  background: linear-gradient(
+    to right,
+    var(--a-surface-2) 0 5.56%,
+    transparent 5.56% 88.89%,
+    var(--a-surface-2) 88.89% 100%
+  );
+}
+.s-box {
+  border-radius: var(--a-r);
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-decoration: none;
+  color: var(--a-ink);
+  line-height: 1.35;
+  border: 1px solid var(--a-line);
+  background: var(--a-surface);
+}
+.s-box.s-g-A,
+.s-box.s-g-B,
+.s-box.s-g-C,
+.s-box.s-g-D,
+.s-box.s-g-E,
+.s-box.s-g-F,
+.s-box.s-g-G {
+  color: var(--a-ink);
+  font-size: var(--a-t-sm);
+  font-weight: normal;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+.s-box.is-held {
+  border-style: dashed;
+}
+.s-box-time {
+  font-weight: var(--a-w-bold);
+}
+.s-box-sub {
+  color: var(--a-ink-3);
+}
+.s-h6 {
+  grid-column: 1 / span 3;
+}
+.s-h7 {
+  grid-column: 2 / span 3;
+}
+.s-h8 {
+  grid-column: 3 / span 3;
+}
+.s-h9 {
+  grid-column: 4 / span 3;
+}
+.s-h10 {
+  grid-column: 5 / span 3;
+}
+.s-h11 {
+  grid-column: 6 / span 3;
+}
+.s-h12 {
+  grid-column: 7 / span 3;
+}
+.s-h13 {
+  grid-column: 8 / span 3;
+}
+.s-h14 {
+  grid-column: 9 / span 3;
+}
+.s-h15 {
+  grid-column: 10 / span 3;
+}
+.s-h16 {
+  grid-column: 11 / span 3;
+}
+.s-h17 {
+  grid-column: 12 / span 3;
+}
+.s-h18 {
+  grid-column: 13 / span 3;
+}
+.s-h19 {
+  grid-column: 14 / span 3;
+}
+.s-h20 {
+  grid-column: 15 / span 3;
+}
+.s-h21 {
+  grid-column: 16 / span 3;
+}
+/* ── 3단 칸(S2 · S4): 왼쪽 · 가운데 · 오른쪽 ── */
+.s-three {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 230px;
+  gap: 12px;
+  align-items: start;
+}
+.s-three.is-wide {
+  grid-template-columns: 274px minmax(0, 1fr) 248px;
+}
+.s-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.s-fact {
+  font-size: var(--a-t-md);
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r);
+  padding: 8px 10px;
+  background: var(--a-surface);
+}
+.s-fact.is-fill {
+  background: var(--a-surface-2);
+  border-color: var(--a-surface-2);
+}
+.s-turn {
+  border: 2px solid var(--a-acc);
+  border-radius: var(--a-r-10);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.s-turn-kicker {
+  font-size: var(--a-t-sm);
+  color: var(--a-acc);
+  font-weight: var(--a-w-bold);
+}
+.s-say {
+  display: inline-block;
+  font-size: var(--a-t-body);
+  background: var(--a-warn-soft-2);
+  border-radius: var(--a-r-card);
+  padding: 8px 12px;
+  line-height: 1.5;
+}
+.s-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.s-answer {
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r-card);
+  padding: 10px 12px;
+  font-size: var(--a-t-md);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.45;
+}
+.s-answer.is-first {
+  border-color: var(--a-ok);
+  background: var(--a-ok-soft-2);
+}
+.s-answer.is-must {
+  border: 1px dashed var(--a-warn-line);
+  background: var(--a-warn-soft-3);
+}
+.s-answer-title {
+  font-size: var(--a-t-body);
+  font-weight: var(--a-w-bold);
+}
+.s-code {
+  font-family: ui-monospace, monospace;
+  font-size: var(--a-t-sm);
+  color: var(--a-ink-3);
+}
+.s-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.s-pick-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r);
+  padding: 10px 12px;
+  background: var(--a-surface);
+  color: var(--a-ink);
+  cursor: pointer;
+  text-decoration: none;
+}
+.s-pick-item[aria-current='true'] {
+  border: 2px solid var(--a-acc);
+}
+.s-pick-item.is-off {
+  border-style: dashed;
+  color: var(--a-sub);
+}
+.s-pick-title {
+  font-size: var(--a-t-body);
+  font-weight: var(--a-w-bold);
+}
+/* ── 폰 틀(S3 · ①-4): 두 폰 나란히 ── */
+.s-phones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.s-phone {
+  border: 6px solid var(--a-ink);
+  border-radius: var(--a-r-26);
+  background: var(--a-surface);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: var(--a-h-104);
+}
+.s-phone.is-patient {
+  background: var(--a-warn-soft-2);
+}
+.s-phone-head {
+  font-size: var(--a-t-sm);
+  color: var(--a-sub);
+  text-align: center;
+}
+.s-bubble {
+  font-size: var(--a-t-md);
+  background: var(--a-surface);
+  border-radius: var(--a-r-card);
+  padding: 8px 10px;
+  line-height: 1.45;
+}
+.s-phone:not(.is-patient) .s-bubble {
+  background: var(--a-surface-2);
+}
+.s-bubble.is-closed {
+  color: var(--a-sub);
+}
+/* ── 처리 기록(S3): 시각 · 등급 · 무엇 · 결과 ── */
+.s-log {
+  display: grid;
+  grid-template-columns: 52px 36px minmax(0, 1fr) 120px;
+  gap: 6px 8px;
+  align-items: center;
+  font-size: var(--a-t-md);
+}
+.s-log > span {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--a-bg-page);
+}
+.s-log-time {
+  color: var(--a-sub);
+  font-variant-numeric: tabular-nums;
+}
+.s-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.s-check {
+  font-size: var(--a-t-sm);
+  padding: 4px 10px;
+  border-radius: var(--a-r);
+  background: var(--a-ok-soft);
+  color: var(--a-ok);
+}
+.s-check.is-warn {
+  background: var(--a-warn-soft);
+  color: var(--a-warn);
+}
+.s-check.is-bad {
+  background: var(--a-bad-soft);
+  color: var(--a-bad);
+}
+.s-ok-line {
+  font-size: var(--a-t-md);
+  color: var(--a-ok);
+}
+.s-ok-line.is-wait {
+  color: var(--a-sub);
+}
+.s-ok-line.is-bad {
+  color: var(--a-bad);
+}
+.s-seg {
+  display: flex;
+  gap: 6px;
+}
+.s-seg-item {
+  font: inherit;
+  font-size: var(--a-t-md);
+  min-height: var(--a-h-36);
+  padding: 0 14px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r);
+  background: var(--a-surface);
+  color: var(--a-ink);
+  display: inline-flex;
+  align-items: center;
+}
+.s-seg-item.is-on {
+  background: var(--a-ink);
+  color: var(--a-on-acc);
+  border-color: var(--a-ink);
+}
+.s-kv {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px 12px;
+  font-size: var(--a-t-md);
+  align-items: start;
+}
+.s-kv-k {
+  font-weight: var(--a-w-bold);
+}
+.s-rule {
+  font-size: var(--a-t-md);
+  color: var(--a-ok);
+}
+.s-rule.is-bad {
+  color: var(--a-bad);
+}
+.s-ad {
+  border: 1px dashed var(--a-pink);
+  background: var(--a-pink-soft-2);
+  border-radius: var(--a-r-card);
+  padding: 12px 14px;
+  font-size: var(--a-t-sm);
+  line-height: 1.5;
+}
+.s-ad-title {
+  color: var(--a-pink);
+  font-size: var(--a-t-body);
+  font-weight: var(--a-w-bold);
+}
+/* 링크로 쓴 버튼(대화 스튜디오 · 공지 연결): 밑줄 없이 */
+a.a-btn-outline,
+a.a-btn-plain {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ══ A3 가족 · 기기(v4.4, ADM-F1-1 · N6). 관리자 와이어프레임 v4.2 ①-1 · ⑥-2 값 ══ */
 .a-find {
   display: flex;
   gap: 8px;

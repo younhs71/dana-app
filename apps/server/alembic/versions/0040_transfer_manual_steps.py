@@ -5,17 +5,17 @@
 - review_needed · reviewed_by · reviewed_at: 관리자가 1명이라 같은 사람이 10분 뒤 2단계를 했으면 사후 검토 표시(D-A4,
   희성님 12/13 20:28 확정). 두 번째 관리자가 생기면 2단계는 그 사람만.
 - status에 'pending'(1단계만 됨, 아직 번호 없음)을 더한다.
-번호: main 최신 0034 다음 0035(A2 대화 스튜디오는 0040대).
+번호: A2 대화 스튜디오(0039, main 병합) 다음 0040.
 
-Revision ID: 0035
-Revises: 0034
+Revision ID: 0040
+Revises: 0039
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0035"
-down_revision = "0034"
+revision = "0040"
+down_revision = "0039"
 branch_labels = None
 depends_on = None
 
