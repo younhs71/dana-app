@@ -27,3 +27,9 @@ from . import devices, events, status  # noqa: E402
 router.include_router(status.router)
 router.include_router(events.router)
 router.include_router(devices.router)
+
+# A4 문의 · FAQ(SRV-ADM-07 · 08) · 금지어 검사. 기기 해제 이관은 devices.py에
+from . import faq, tickets, words  # noqa: E402
+
+for _r in (tickets.router, faq.router, words.router):
+    router.include_router(_r)

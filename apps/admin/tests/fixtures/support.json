@@ -1,0 +1,150 @@
+{
+  "_": "A4 시험 데이터(가명 · 가짜 값만, 관리자 와이어프레임 v4.2 N7-1 · N7-2 · F2-1 예시와 같은 줄). 실명 · 병명 · 약 이름 없음",
+  "tickets": {
+    "items": [
+      {
+        "id": "t-r1207",
+        "ref_no": "R-1207-03",
+        "kind": "bug",
+        "category": "alarm",
+        "urgent": true,
+        "status": "checking",
+        "stage": "triage",
+        "assignee": "OCR 세션",
+        "triage": "defect",
+        "resolved_by": null,
+        "person_id": "7a21c",
+        "created_at": "2026-12-07T01:05:00Z",
+        "updated_at": "2026-12-07T02:00:00Z"
+      },
+      {
+        "id": "t-q1212",
+        "ref_no": "Q-1212-02",
+        "kind": "question",
+        "category": "family",
+        "urgent": false,
+        "status": "received",
+        "stage": "received",
+        "assignee": "운영",
+        "triage": null,
+        "resolved_by": null,
+        "person_id": "3c90d",
+        "created_at": "2026-12-12T02:02:00Z",
+        "updated_at": "2026-12-12T02:02:00Z"
+      },
+      {
+        "id": "t-q1211",
+        "ref_no": "Q-1211-01",
+        "kind": "question",
+        "category": "alarm",
+        "urgent": false,
+        "status": "answered",
+        "stage": "answered",
+        "assignee": "운영",
+        "triage": "ops",
+        "resolved_by": null,
+        "person_id": "51b4e",
+        "created_at": "2026-12-11T11:14:00Z",
+        "updated_at": "2026-12-11T12:00:00Z"
+      }
+    ],
+    "waiting": 1
+  },
+  "detail": {
+    "t-r1207": {
+      "title": "봉투 함량이 다르게 들어갔어요",
+      "target_device": "this",
+      "messages": [
+        {
+          "id": "m1",
+          "author": "user",
+          "body": "봉투에는 5mg라고 적혀 있는데 약 확인 화면에 50mg로 들어갔어요. 표시도 없었어요.",
+          "created_at": "2026-12-07T01:05:00Z"
+        }
+      ],
+      "photos": ["p1"],
+      "device_info": {
+        "app_ver": "n3",
+        "web_ver": "w41.b3",
+        "model": "보호자 폰",
+        "os": "Android 14",
+        "sent_at": "2026-12-07T01:05:00Z"
+      }
+    },
+    "t-q1211": {
+      "title": "저녁 약 알림이 가끔 안 울려요",
+      "target_device": null,
+      "messages": [
+        { "id": "m2", "author": "user", "body": "저녁 약 알림이 가끔 안 울려요", "created_at": "2026-12-11T11:14:00Z" },
+        {
+          "id": "m3",
+          "author": "operator",
+          "body": "배터리 제한을 풀면 대부분 고쳐져요. 더보기 › 알림 › 배터리 제한 풀기를 눌러 주세요.",
+          "created_at": "2026-12-11T12:00:00Z"
+        }
+      ],
+      "photos": [],
+      "device_info": null
+    }
+  },
+  "faq": {
+    "items": [
+      {
+        "id": "alarm-silent",
+        "category": "alarm",
+        "order": 1,
+        "question": "약 알림이 안 울려요",
+        "answer": "더보기 › 알림 › 배터리 제한 풀기를 눌러 주세요.",
+        "published": true,
+        "version": 3,
+        "draft": false,
+        "draft_question": null,
+        "draft_answer": null,
+        "helpful": 34,
+        "not_helpful": 7,
+        "warn": false,
+        "updated_at": "2026-12-10T00:00:00Z"
+      },
+      {
+        "id": "child-phone",
+        "category": "child",
+        "order": 2,
+        "question": "아이 폰은 어떻게 잇나요?",
+        "answer": "보호자 폰 더보기 › 가족에서 초대 코드를 띄워요.",
+        "published": true,
+        "version": 2,
+        "draft": false,
+        "draft_question": null,
+        "draft_answer": null,
+        "helpful": 18,
+        "not_helpful": 2,
+        "warn": false,
+        "updated_at": "2026-12-10T00:00:00Z"
+      },
+      {
+        "id": "new-phone",
+        "category": "start",
+        "order": 3,
+        "question": "폰을 바꾸면 기록은 어떻게 되나요?",
+        "answer": "예전 폰에서 옮기기를 해요.",
+        "published": true,
+        "version": 1,
+        "draft": true,
+        "draft_question": "폰을 바꾸면 기록은 어떻게 되나요?",
+        "draft_answer": "예전 폰 더보기 › 내 정보 › 새 폰으로 옮기기에서 번호나 QR을 띄우고, 새 폰에서 '이미 쓰고 있어요'를 눌러요. 예전 폰이 없으면 가족 폰의 도움 · 문의로 알려 주세요.",
+        "helpful": 2,
+        "not_helpful": 4,
+        "warn": true,
+        "updated_at": "2026-12-10T00:00:00Z"
+      }
+    ],
+    "categories": {
+      "start": "시작하기",
+      "alarm": "약 알림",
+      "record": "기록",
+      "family": "가족 연결",
+      "child": "아이 폰",
+      "privacy": "개인정보"
+    }
+  }
+}

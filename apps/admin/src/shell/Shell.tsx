@@ -5,9 +5,10 @@ import { DeviceAction } from '../screens/DeviceAction'
 import { EventTrace } from '../screens/EventTrace'
 import { History } from '../screens/History'
 import { Status } from '../screens/Status'
+import { Support } from '../screens/Support'
 import { Nav } from './Nav'
 
-/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치). 아직 없는 화면은 null(틀의 제목만) */
+/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
 export function routeOf(path: string, go: (to: string) => void): ReactNode {
   const [pathname, query = ''] = path.split('?')
   const params = new URLSearchParams(query)
@@ -21,6 +22,7 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   }
   if (parts[0] === 'audit' && parts[1] === 'devices' && parts[2])
     return <DeviceAction key={parts[2]} id={decodeURIComponent(parts[2])} eventId={params.get('event')} go={go} />
+  if (parts[0] === 'support') return <Support path={pathname} go={go} />
   return null
 }
 

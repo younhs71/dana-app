@@ -51,6 +51,20 @@ FAQ_CATS = ("start", "alarm", "record", "family", "child", "privacy")
 # 운영자에게 바로 알리는 신고 분류(NFR-REL-003)
 URGENT_BUG = ("alarm", "record")
 STATUSES = ("received", "checking", "answered", "fixed", "resolved")
+# 관리자 내부 단계(관리자 웹 N7-1 · F2-1, DB-ADM-06). 앱에는 단계가 아니라 상태(STATUSES)만 보인다
+STAGES = ("received", "triage", "assign", "action", "deploy", "retest", "answered", "closed")
+TRIAGES = ("ops", "defect", "improve")  # 운영 문의 · 결함(요구사항과 다름) · MVP 이후 개선
+
+
+def status_for(stage: str, kind: str, triage: str | None) -> str:
+    """내부 단계 → 앱 상태(N7-1 대응표). 종료는 결함으로 분류한 오류 신고면 '고침', 그 밖은 '해결됨'"""
+    if stage == "received":
+        return "received"
+    if stage == "answered":
+        return "answered"
+    if stage == "closed":
+        return "fixed" if kind == "bug" and triage == "defect" else "resolved"
+    return "checking"
 
 
 # ── 원격 스위치
@@ -219,9 +233,11 @@ def add_message(
         t.answered_at = now
         if t.status in ("received", "checking"):
             t.status = "answered"
+            t.stage = "answered"
     elif t.status in ("answered", "fixed", "resolved"):
         # 더 묻기: 다시 받음으로(운영자가 다시 봄)
         t.status = "received"
+        t.stage = "received"
     return m
 
 
@@ -435,3 +451,20 @@ def set_status(db: Session, tid: str, status: str) -> SupportTicket:
     if status == "resolved":
         t.resolved_by = "operator"  # F-04: 운영자가 해결로 바꿈(사용자가 닫으면 'user')
     return t
+
+
+def set_stage(db: Session, tid: str, stage: str) -> tuple[SupportTicket, bool]:
+    """관리자 내부 단계를 바꾸고 앱 상태를 대응표대로 맞춘다. (문의, 앱 상태가 바뀌었나)"""
+    if stage not in STAGES:
+        raise errors.fail(errors.INVALID_REQUEST)
+    t = db.get(SupportTicket, tid)
+    if t is None:
+        raise errors.fail(errors.SUPPORT_NOT_FOUND)
+    before = t.status
+    t.stage = stage
+    after = status_for(stage, t.kind, t.triage)
+    if after != before:
+        set_status(db, tid, after)
+    else:
+        t.updated_at = rows.now()
+    return t, after != before
