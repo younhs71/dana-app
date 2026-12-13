@@ -17,7 +17,6 @@ from . import appver, errors
 from .config import settings
 from .db import session_factory
 from .routers import (
-    admin,
     admin_api,
     app_version,
     devices,
@@ -86,7 +85,6 @@ app.include_router(support.router)
 app.include_router(legal.router)
 app.include_router(notices.router)
 app.include_router(admin_api.router)
-app.include_router(admin.router)
 
 if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1로 띄웠을 때만
     from .routers import test_faults

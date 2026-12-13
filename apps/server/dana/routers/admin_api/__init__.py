@@ -19,3 +19,10 @@ def me(request: Request, admin: Admin = Depends(current_admin), db: Session = De
     db.add(AdminAccessLog(action="admin_web_open", target=admin.alias, ip_hash=None))
     db.commit()
     return {"alias": admin.alias, "role": admin.role, "role_word": ROLE_WORD.get(admin.role, admin.role)}
+
+
+# A4 문의 · FAQ(SRV-ADM-07 · 08) · 기기 해제 이관 · 금지어 검사
+from . import devices, faq, tickets, words  # noqa: E402
+
+for _r in (tickets.router, faq.router, devices.router, words.router):
+    router.include_router(_r)
