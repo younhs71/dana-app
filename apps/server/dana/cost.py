@@ -121,7 +121,7 @@ def credit(db: Session | None = None) -> dict | None:
     if db is not None:
         row = db.get(AdminSetting, CREDIT_KEY)
         got = parse_credit(row.value) if row is not None else None
-        if got is not None:
+        if row is not None and got is not None:
             return got | {"source": "admin", "updated_at": history.as_iso(row.updated_at)}
     got = parse_credit(settings().cost_credit)
     return got | {"source": "env"} if got is not None else None

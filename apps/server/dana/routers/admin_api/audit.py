@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ... import history, legal
+from ...access import bypass
 from ...db import get_db
 from ...models import AdminAccessLog, AdminAudit, AdminUser, PolicyDoc
 from ...schema import TABLES
@@ -128,6 +129,11 @@ def audit_list(
 
 @router.get("/policy-docs")
 def policy_docs(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    with bypass(db):  # consent는 RLS 표
+        return _policy_docs(db)
+
+
+def _policy_docs(db: Session) -> dict:
     docs = [
         {
             "kind": d.kind,

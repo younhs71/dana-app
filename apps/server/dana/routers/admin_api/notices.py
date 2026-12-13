@@ -13,7 +13,7 @@
 모든 쓰기는 감사(admin_audit)에 남는다. 응답에 사람 이름 · 건강 정보는 없다.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ... import crypto, errors, history, push
+from ...access import bypass
 from ...db import get_db
 from ...models import Banner, Device, Notice, NoticeRead
 from ...notices import MAX_BANNERS
@@ -33,6 +34,11 @@ router = APIRouter(include_in_schema=False)
 SEOUL = ZoneInfo("Asia/Seoul")
 APP_LINKS = {"MN1": "새 약 등록(MN1)", "X3": "가족(X3)", "X14c": "다시 동의(X14c)"}
 WEEK_LIMIT = 1  # 다나 소식 방 글(F · G) 주 1회(B-11)
+
+
+def _aw(t: datetime) -> datetime:
+    """DB 시각을 시간대 있는 값으로(SQLite는 시간대 없이 돌려줌)"""
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def _start(d: date) -> datetime:
@@ -47,7 +53,7 @@ def _end(d: date | None) -> datetime | None:
 def _day(t: datetime | None, *, end: bool = False) -> str | None:
     if t is None:
         return None
-    local = history.aware(t).astimezone(SEOUL)
+    local = _aw(t).astimezone(SEOUL)
     return (local - timedelta(days=1) if end else local).date().isoformat()
 
 
@@ -58,7 +64,7 @@ def _period(starts: date, ends: date | None) -> tuple[datetime, datetime | None]
 
 
 def _live(starts: datetime, ends: datetime | None, now: datetime) -> bool:
-    return history.aware(starts) <= now and (ends is None or history.aware(ends) > now)
+    return _aw(starts) <= now and (ends is None or _aw(ends) > now)
 
 
 def _check_link(db: Session, link: str) -> str:
@@ -98,7 +104,7 @@ def _notice(n: Notice, reads: dict[str, int], now: datetime) -> dict:
     state = (
         "hidden"
         if not n.published
-        else ("live" if live else ("ended" if n.ends_at and history.aware(n.ends_at) <= now else "waiting"))
+        else ("live" if live else ("ended" if n.ends_at and _aw(n.ends_at) <= now else "waiting"))
     )
     return {
         "id": str(n.id),
@@ -118,6 +124,11 @@ def _notice(n: Notice, reads: dict[str, int], now: datetime) -> dict:
 
 @router.get("/notices")
 def notice_list(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    with bypass(db):  # notice_read · person · device는 RLS 표
+        return _notice_list(db)
+
+
+def _notice_list(db: Session) -> dict:
     now = history.now()
     reads = {
         str(nid): int(c)
@@ -199,20 +210,22 @@ def _save_notice(db: Session, admin: Admin, n: Notice, body: NoticeIn, *, was_lo
 
 @router.post("/notices")
 def notice_create(body: NoticeIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
-    n = Notice(title="", body="")
-    db.add(n)
-    return _save_notice(db, admin, n, body, was_loud=False, action="notice_create")
+    with bypass(db):
+        n = Notice(title="", body="")
+        db.add(n)
+        return _save_notice(db, admin, n, body, was_loud=False, action="notice_create")
 
 
 @router.patch("/notices/{notice_id}")
 def notice_update(
     notice_id: str, body: NoticeIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
 ) -> dict:
-    n = db.get(Notice, notice_id)
-    if n is None:
-        raise errors.fail(errors.ADMIN_TARGET_NOT_FOUND)
-    was = bool(n.important) and bool(n.published)
-    return _save_notice(db, admin, n, body, was_loud=was, action="notice_update")
+    with bypass(db):
+        n = db.get(Notice, notice_id)
+        if n is None:
+            raise errors.fail(errors.ADMIN_TARGET_NOT_FOUND)
+        was = bool(n.important) and bool(n.published)
+        return _save_notice(db, admin, n, body, was_loud=was, action="notice_update")
 
 
 # ── 배너 ─────────────────────────────────────────────────────────
@@ -253,7 +266,8 @@ def _banner_list(db: Session) -> dict:
 
 @router.get("/banners")
 def banner_list(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
-    return _banner_list(db)
+    with bypass(db):
+        return _banner_list(db)
 
 
 class BannerIn(BaseModel):
@@ -294,16 +308,18 @@ def _save_banner(db: Session, admin: Admin, b: Banner, body: BannerIn, action: s
 
 @router.post("/banners")
 def banner_create(body: BannerIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
-    b = Banner(title="", version=0)
-    db.add(b)
-    return _save_banner(db, admin, b, body, "banner_create")
+    with bypass(db):
+        b = Banner(title="", version=0)
+        db.add(b)
+        return _save_banner(db, admin, b, body, "banner_create")
 
 
 @router.patch("/banners/{banner_id}")
 def banner_update(
     banner_id: str, body: BannerIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
 ) -> dict:
-    b = db.get(Banner, banner_id)
-    if b is None:
-        raise errors.fail(errors.ADMIN_TARGET_NOT_FOUND)
-    return _save_banner(db, admin, b, body, "banner_update")
+    with bypass(db):
+        b = db.get(Banner, banner_id)
+        if b is None:
+            raise errors.fail(errors.ADMIN_TARGET_NOT_FOUND)
+        return _save_banner(db, admin, b, body, "banner_update")
