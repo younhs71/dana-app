@@ -47,6 +47,23 @@ param webHostname string = ''
 param bindApi bool = false
 param bindWeb bool = false
 
+@description('관리자 이름(dana-admin, D-A2). 비우면 관리자 웹이 꺼진다. CI의 infra/domain.sh가 인증서 · DNS를 보고 정한다')
+param adminHostname string = ''
+@secure()
+@description('관리자 이름의 Cloudflare Origin CA 인증서(PFX, base64). CI가 GitHub Secrets의 PEM에서 만든다. 비밀값')
+param adminCertPfx string = ''
+@secure()
+@description('위 PFX 암호(CI가 그때그때 만든 임의 값)')
+param adminCertPassword string = ''
+@description('Cloudflare Access 팀 도메인 · AUD 태그(서버의 JWT 재검증). GitHub Secrets에서 넘긴다')
+@secure()
+param cfAccessTeam string = ''
+@secure()
+param cfAccessAud string = ''
+@secure()
+@description('관리자 메일 명단(쉼표). GitHub Secret DANA_ADMIN_EMAILS. 서버는 해시만 남긴다')
+param adminEmails string = ''
+
 @description('앱 링크 확인용 APK 서명 인증서 SHA-256(공개값, 쉼표로 여럿). 비우면 assetlinks.json 없음')
 param androidCertSha256 string = ''
 
@@ -154,10 +171,13 @@ resource kekRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 var useAcr = startsWith(apiImage, registry.properties.loginServer)
+// 관리자 웹은 이름 · 인증서 · 팀 · AUD · 명단이 모두 있을 때만 켠다(하나라도 없으면 꺼짐 — 흉내 내지 않음)
+var adminOn = !empty(adminHostname) && !empty(adminCertPfx) && !empty(cfAccessTeam) && !empty(cfAccessAud) && !empty(adminEmails)
 var secretList = concat(
   empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ],
   empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ],
-  empty(dataGoKrKey) ? [] : [ { name: 'data-go-kr-key', value: dataGoKrKey } ])
+  empty(dataGoKrKey) ? [] : [ { name: 'data-go-kr-key', value: dataGoKrKey } ],
+  adminOn ? [ { name: 'cf-access-team', value: cfAccessTeam }, { name: 'cf-access-aud', value: cfAccessAud }, { name: 'admin-emails', value: adminEmails } ] : [])
 var serverEnv = concat([
   { name: 'DANA_DB_HOST', value: postgres.properties.fullyQualifiedDomainName }
   { name: 'DANA_DB_NAME', value: 'dana' }
@@ -171,7 +191,13 @@ var serverEnv = concat([
 ], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ],
   empty(fcmServiceAccount) ? [] : [ { name: 'DANA_FCM_SERVICE_ACCOUNT', secretRef: 'fcm-sa' } ],
   empty(dataGoKrKey) ? [] : [ { name: 'DANA_DATA_GO_KR_KEY', secretRef: 'data-go-kr-key' } ],
-  empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ])
+  empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ],
+  adminOn ? [
+    { name: 'DANA_ADMIN_HOST', value: adminHostname }
+    { name: 'DANA_CF_ACCESS_TEAM', secretRef: 'cf-access-team' }
+    { name: 'DANA_CF_ACCESS_AUD', secretRef: 'cf-access-aud' }
+    { name: 'DANA_ADMIN_EMAILS', secretRef: 'admin-emails' }
+  ] : [])
 
 // 사용자 도메인(아키텍처 나-2.3). 인증서는 Container Apps 무료 관리 인증서(CNAME 확인)
 // 순서: ① DNS(CNAME·asuid TXT) → ② 이름만 올리기(Disabled) → ③ 인증서 발급·SniEnabled. ②·③은 CI가 이어서 한다
@@ -188,6 +214,19 @@ resource certs 'Microsoft.App/managedEnvironments/managedCertificates@2024-03-01
   tags: tags
   properties: { subjectName: d.name, domainControlValidation: 'CNAME' }
 }]
+
+// 관리자 이름의 인증서: Cloudflare Origin CA(프록시 켬 + Full strict, D-A2 원칙 예외 승인 12/13). Azure 관리 인증서는 쓰지 않는다
+resource adminCert 'Microsoft.App/managedEnvironments/certificates@2024-03-01' = if (adminOn) {
+  parent: env
+  name: 'dana-admin-origin'
+  location: location
+  tags: tags
+  properties: { value: adminCertPfx, password: adminCertPassword }
+}
+var appDomains = [for d in domains: d.bind
+  ? { name: d.name, bindingType: 'SniEnabled', certificateId: '${env.id}/managedCertificates/dana-${replace(d.name, '.', '-')}' }
+  : { name: d.name, bindingType: 'Disabled' }]
+var adminDomains = adminOn ? [ { name: adminHostname, bindingType: 'SniEnabled', certificateId: '${env.id}/certificates/dana-admin-origin' } ] : []
 
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
   name: 'dana'
@@ -207,9 +246,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
         // 관리 인증서는 이름을 앱에 올린 다음 배포에서 붙인다(처음은 Disabled로 이름만 등록)
-        customDomains: [for d in domains: d.bind
-          ? { name: d.name, bindingType: 'SniEnabled', certificateId: '${env.id}/managedCertificates/dana-${replace(d.name, '.', '-')}' }
-          : { name: d.name, bindingType: 'Disabled' }]
+        customDomains: concat(appDomains, adminDomains)
       }
       registries: useAcr ? [ { server: registry.properties.loginServer, identity: apiIdentity.id } ] : []
       secrets: secretList
@@ -230,7 +267,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       scale: { minReplicas: 0, maxReplicas: 1 }
     }
   }
-  dependsOn: [ acrPull, certs ]
+  dependsOn: [ acrPull, certs, adminCert ]
 }
 
 // 주기 작업(tick·drugs) — Container Apps Job 예약 트리거(배치 러너 지시문 v0.1, 안 A-2). 다나 이미지일 때만

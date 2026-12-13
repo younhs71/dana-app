@@ -54,12 +54,29 @@ class Settings(BaseSettings):
     mail_app_password: str | None = None
     mail_to: str | None = None
 
+    # 관리자 웹(P0, 계획서 v4.0 4장 · D-A1 '나' · D-A2 Cloudflare Access).
+    # 이름 · 팀 · AUD · 명단 중 하나라도 비면 관리자 웹 자체가 꺼진다(404).
+    # admin_host: 관리자 화면·/admin/api 를 내려줄 이름(예: dana-admin.yoonmaru.com).
+    # 다른 이름(기본 주소 포함)으로는 404
+    admin_host: str | None = None
+    # Cloudflare Access 팀 도메인(<팀>.cloudflareaccess.com)과 Access 앱 AUD 태그. 서버가 JWT를 이 값으로 다시 검증한다
+    cf_access_team: str | None = None
+    cf_access_aud: str | None = None
+    # 관리자 메일 명단(쉼표). 비밀값으로만(GitHub Secrets DANA_ADMIN_EMAILS → Container Apps 비밀). DB에는 해시만 남긴다
+    admin_emails: str | None = None
+    # 빌드한 관리자 화면(apps/admin/dist)을 둔 곳. CI가 이미지에 넣는다. 없으면 화면은 404, API만 돈다
+    admin_static_dir: str = "./dana/admin_static"
+
     # DEC-012 시험 서버 전용 오류 주입(/test/faults). SQLite 시험 서버에서만 켜진다(운영 DB에서는 무시)
     test_faults: bool = False
 
     @property
     def faults_on(self) -> bool:
         return self.test_faults and (self.database_url or "").startswith("sqlite")
+
+    @property
+    def admin_on(self) -> bool:
+        return bool(self.admin_host and self.cf_access_team and self.cf_access_aud and self.admin_emails)
 
     @property
     def uses_managed_identity(self) -> bool:

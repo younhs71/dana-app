@@ -54,6 +54,10 @@ SOLE_MANAGER = (409, "FAM0008", "혼자 챙기는 사람이 있어 지울 수 �
 NOT_LINKED = (404, "FAM0009", "이어진 가족이 아닙니다")
 NEED_SHARE_CONSENT = (409, "FAM0010", "가족과 기록을 나누는 동의(④)가 필요합니다")
 # 도움·문의(FR-COM-004~008)
+ADMIN_NO_LOGIN = (401, "ADM0001", "관리자 로그인이 필요합니다")
+ADMIN_NOT_LISTED = (403, "ADM0002", "관리자 명단에 없거나 꺼진 계정입니다")
+ADMIN_NEED_REASON = (422, "ADM0003", "조치 이유를 적어 주세요")
+
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
 SUPPORT_PHOTO = (413, "SUP0003", "사진은 3장까지, 한 장 2MB 이하(jpeg · png · webp)")

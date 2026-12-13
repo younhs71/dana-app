@@ -1,0 +1,21 @@
+"""관리자 웹 API(/admin/api, 계획서 v4.0 6.1). 관리자 이름(admin_host)으로만 열리고 모든 경로가 관리자 JWT를 요구한다.
+
+응답에는 가명 ID · 상태 · 건수 · 시각 · 오류 코드만 싣는다(이름 · 병 · 약 · 증상 칸은 내보내지 않음, 설계 원칙).
+"""
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from ...db import get_db
+from ...models import AdminAccessLog
+from .auth import ROLE_WORD, Admin, current_admin
+
+router = APIRouter(prefix="/admin/api", include_in_schema=False)
+
+
+@router.get("/me")
+def me(request: Request, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """화면이 처음 열릴 때 부른다 = 들어옴 기록(admin_access_log, 대상 칸에 별명)."""
+    db.add(AdminAccessLog(action="admin_web_open", target=admin.alias, ip_hash=None))
+    db.commit()
+    return {"alias": admin.alias, "role": admin.role, "role_word": ROLE_WORD.get(admin.role, admin.role)}

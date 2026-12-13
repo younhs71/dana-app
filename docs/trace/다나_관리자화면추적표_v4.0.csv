@@ -1,5 +1,5 @@
 ﻿화면ID,화면명,메뉴,단계,묶음,프로그램ID,구현 파일,서버 API,앱 연동 화면,시험 ID(자동),시험 ID(에뮬·실기기),캡처 비교,상태
-NAV,공통 메뉴(부품),공통,P0,A0,ADM-NAV,apps/admin/src/shell/Nav.tsx,SRV-ADM-01,,AT-ADM-NAV-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
+NAV,공통 메뉴(부품),공통,P0,A0,ADM-NAV,apps/admin/src/shell/Nav.tsx,SRV-ADM-01,,AT-ADM-NAV-01~04 · AT-ADM-CMN-01~08,,와이어프레임 v4.2 | 개발 화면(220×900 차이 0.16%),개발 끝·판정 대기
 A0,운영 상태판,1,P0,A1,ADM-A0,apps/admin/src/screens/Status.tsx,SRV-ADM-02,X14a·MNA1,AT-ADM-A0-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 F1-1,가족·기기: 가구 연결 상태,6,P0,A3,ADM-F1-1,apps/admin/src/screens/Household.tsx,SRV-ADM-03,O00r,AT-ADM-F1-1-01~,EM-ADM-01(해제 → O00r),와이어프레임 v4.2 | 개발 화면(1280×900),계획
 F1-2,실행 이력: 사건 한 건 따라가기,3,P0,A1,ADM-F1-2,apps/admin/src/screens/EventTrace.tsx,SRV-ADM-04,S7·F3b·SC10·F5,AT-ADM-F1-2-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
