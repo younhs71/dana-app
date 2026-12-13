@@ -1,5 +1,6 @@
 import { candidates, fill, pick, quietNow, type Facts, type ScenarioDef } from './scenarios'
 import { newId, todayIso, type Store } from './store'
+import { stoppedMedIds } from './medPeriod'
 import { localDay } from '../app/time'
 import { nowDate } from '../app/clock'
 
@@ -66,9 +67,12 @@ async function gather(store: Store, person: string, extra: Partial<Facts>) {
     (await store.select('med_bundle', { person_id: person, status: 'active' })).map((b) => [b.id, String(b.name)]),
   )
   const endMap = new Map<string, string>()
+  // A-2: 약 하나만 그만 먹은 약은 '곧 떨어져요' 알림에서 뺀다
+  const stopped = stoppedMedIds(await store.select('schedule_item', { person_id: person }), today)
   for (const m of await store.select('medication', { person_id: person })) {
     const ends = endsOnOf(m)
     if (!ends || m.is_prn || m.remind_before_end === false || !active.has(String(m.bundle_id))) continue
+    if (stopped.has(String(m.id))) continue
     const prev = endMap.get(String(m.bundle_id))
     if (!prev || ends < prev) endMap.set(String(m.bundle_id), ends)
   }

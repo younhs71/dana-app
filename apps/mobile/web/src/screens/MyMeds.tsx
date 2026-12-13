@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp, useCanWrite, useRows } from '../app/context'
 import { monthDay } from '../app/time'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
+import { stoppedMedIds } from '../data/medPeriod'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
 import { Badge, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
@@ -75,7 +76,7 @@ function MyMedsOne(props: {
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const visits = useRows('visit', where)
   const prnRules = useRows('prn_rule', where)
-  const supplyLine = supply(meds, visits, todayIso(), undefined, bundles).line
+  const supplyLine = supply(meds, visits, todayIso(), undefined, bundles, items).line
   // D-045 M9: 정한 날까지만 먹는 묶음은 그날이 지나면 '끝난 약'에
   const today = todayIso()
   const overByDate = (b: (typeof bundles)[number]) => {
@@ -83,9 +84,16 @@ function MyMedsOne(props: {
     return sc.length > 0 && sc.every((x) => x.ends_date && String(x.ends_date) < today)
   }
   const endedBundle = (b: Row) => b.status === 'ended' || overByDate(b)
+  const stopped = stoppedMedIds(items, today) // A-2: 약 하나만 그만 먹은 것(그 약의 일정 줄이 모두 끝남)
   const liveMeds = meds.filter((m) => {
     const b = bundles.find((x) => x.id === m.bundle_id)
-    return !m.deleted_at && b && !endedBundle(b) && (!m.ends_date || String(m.ends_date) >= today)
+    return (
+      !m.deleted_at &&
+      b &&
+      !endedBundle(b) &&
+      !stopped.has(String(m.id)) &&
+      (!m.ends_date || String(m.ends_date) >= today)
+    )
   })
   const endedMeds = meds.filter((m) => !m.deleted_at && !liveMeds.includes(m))
   // B3 M6(와이어프레임 B4 v4.5): 같은 시각 · 식전/식후는 카드 하나(묶음을 넘어 합침), 필요할 때 약은 맨 아래 카드

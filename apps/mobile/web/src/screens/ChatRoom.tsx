@@ -320,7 +320,8 @@ export function ChatRoom(props: {
   const painToday = usePainToday(app.person)
   const roomBundles = useRows('med_bundle', where)
   const visits = useRows('visit', where)
-  const roomSupply = supply(meds, visits, todayIso(), undefined, roomBundles)
+  const roomItems = useRows('schedule_item', where)
+  const roomSupply = supply(meds, visits, todayIso(), undefined, roomBundles, roomItems)
   const nextVisit = roomSupply.visit
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
   useEffect(() => {

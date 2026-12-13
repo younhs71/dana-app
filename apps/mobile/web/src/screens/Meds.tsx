@@ -3,6 +3,7 @@ import { useApp, useCanWrite, useRows } from '../app/context'
 import { ro } from '../app/josa'
 import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
+import { itemPeriodFrom, medLastDay } from '../data/medPeriod'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
@@ -236,6 +237,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const where = app.person ? { person_id: app.person } : null
   const schedules = useRows('dose_schedule', { bundle_id: props.bundleId })
   const meds = useRows('medication', where).filter((m) => m.bundle_id === props.bundleId)
+  const bItems = useRows('schedule_item', where)
   const life = useRows('life_time', where)
   // M11 용량·시각 바뀐 이력(서버가 쓰는 med_change: 시작·끝·양 바뀜·새 묶음·시각 바뀜)
   const changes = useRows('med_change', { bundle_id: props.bundleId }, 'on_date desc', 50)
@@ -293,13 +295,15 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
       ends_date: sch.ends_date && String(sch.ends_date) >= tomorrow ? sch.ends_date : null,
     })
     for (const it of items)
-      await app.store.write('schedule_item', {
-        person_id: app.person!,
-        id: newId(),
-        schedule_id: id,
-        medication_id: it.medication_id,
-        amount: it.amount ?? null,
-      })
+      if (!it.deleted_at && (!it.ends_date || String(it.ends_date) >= tomorrow))
+        await app.store.write('schedule_item', {
+          person_id: app.person!,
+          id: newId(),
+          schedule_id: id,
+          medication_id: it.medication_id,
+          amount: it.amount ?? null,
+          ...itemPeriodFrom(it, tomorrow), // A-2: 약마다 기간은 새 일정에도 그대로
+        })
     app.bump()
     setSaved(`${ro(hhmm(at))} 바꿨어요 · 오늘 적은 것은 그대로, 내일부터`)
   }
@@ -362,7 +366,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
                 <small className="sub" style={{ display: 'block' }}>
                   한 번에 {Number(m.amount)}
                   {String(m.unit)}
-                  {m.ends_date ? ` · ${monthDay(String(m.ends_date))}까지` : ''}
+                  {medLastDay(m, bItems) ? ` · ${monthDay(String(medLastDay(m, bItems)))}까지` : ''}
                 </small>
               </span>
               {/* I-045: 한 번 양 바꾸기(바뀐 이력 '양 바뀜' — 서버가 남김) */}

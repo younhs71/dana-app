@@ -34,16 +34,34 @@ def test_memo_and_note_history(family):  # noqa: ANN001
     assert got["note"] == "진료 뒤 처방 바뀜" and got["per_day"] == 3
 
 
-def test_stop_one_med_keeps_earlier_end(family):  # noqa: ANN001
-    """B3 M9: 약 하나 그만 먹기 — 폰이 보낸 더 이른 끝날을 서버가 며칠분 계산으로 되돌리지 않는다"""
+def test_stop_one_med_on_item_only(family):  # noqa: ANN001
+    """A-2(희성님 12/13 '나' · 방식 1): 약 하나 그만 먹기는 그 약의 일정 줄 끝날만 — 약 떨어지는 날 · 다른 약은 그대로"""
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
-    _, med, _ = add_med_and_schedule(mom, kid)
+    bundle, med, sched = add_med_and_schedule(mom, kid)
+    other, other_item = nid(), nid()
+    res = mom.push(
+        up(
+            "medication",
+            {"id": other, "person_id": kid, "bundle_id": bundle, "name": "약B", "source": "manual"},
+        ),
+        up("schedule_item", {"id": other_item, "person_id": kid, "schedule_id": sched, "medication_id": other}),
+    )
+    assert [r["status"] for r in res] == ["ok", "ok"], res
     row = next(r for r in rows_of(mom.pull_all(), "medication") if r["id"] == med)
-    assert row["ends_date"]
+    supply_end = row["ends_date"]
     early = row["prescribed_date"]
+    # 약의 끝날을 앞당겨 보내도 '약 떨어지는 날'(계산값)로 남는다
     assert mom.push(up("medication", {"id": med, "ends_date": early}, row["version"]))[0]["status"] == "ok"
     got = next(r for r in rows_of(mom.pull_all(), "medication") if r["id"] == med)
-    assert got["ends_date"] == early
-    kinds = [c["kind"] for c in rows_of(mom.pull_all(), "med_change") if c["medication_id"] == med]
-    assert "end" in kinds
+    assert got["ends_date"] == supply_end
+    # 그만 먹기 = 일정 줄 끝날
+    item = next(r for r in rows_of(mom.pull_all(), "schedule_item") if r["medication_id"] == med)
+    assert item["ends_date"] is None and "starts_date" in item
+    assert mom.push(up("schedule_item", {"id": item["id"], "ends_date": early}, item["version"]))[0]["status"] == "ok"
+    pulled = mom.pull_all()
+    assert next(r for r in rows_of(pulled, "schedule_item") if r["id"] == item["id"])["ends_date"] == early
+    assert next(r for r in rows_of(pulled, "schedule_item") if r["id"] == other_item)["ends_date"] is None
+    ends = [c for c in rows_of(pulled, "med_change") if c["medication_id"] == med and c["kind"] == "end"]
+    assert len(ends) == 1
+    assert not [c for c in rows_of(pulled, "med_change") if c["medication_id"] == other and c["kind"] == "end"]

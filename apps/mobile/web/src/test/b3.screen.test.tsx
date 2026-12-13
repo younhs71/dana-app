@@ -104,7 +104,16 @@ describe('B3 M7 · M9 · M11', () => {
     })
     await tap('M9-stop')
     const meds = await ctx.store.select('medication', { person_id: 'p1' })
-    expect(meds.filter((m) => m.ends_date === addDays(todayIso(), -1))).toHaveLength(1)
+    // A-2(희성님 12/13 '나' · 방식 1): 약 떨어지는 날은 그대로, 그 약의 일정 줄만 어제까지 · 다른 약 · 일정은 그대로
+    expect(meds.filter((m) => m.ends_date === addDays(todayIso(), -1))).toHaveLength(0)
+    const its = await ctx.store.select('schedule_item', { person_id: 'p1' })
+    const stoppedIds = new Set(
+      its.filter((i) => i.ends_date === addDays(todayIso(), -1)).map((i) => String(i.medication_id)),
+    )
+    expect(stoppedIds.size).toBe(1)
+    expect(its.filter((i) => !stoppedIds.has(String(i.medication_id))).every((i) => !i.ends_date)).toBe(true)
+    const after = await ctx.store.select('dose_schedule', { person_id: 'p1' })
+    expect(after.every((x) => x.ends_date === sch.find((y) => y.id === x.id)?.ends_date)).toBe(true)
     expect(await screen.findAllByTestId('M7-med')).toHaveLength(1)
     cleanup()
     renderWith(<MedHistory medId={String(meds[0].id)} onBack={vi.fn()} />, ctx, 'p1', 'p1')
