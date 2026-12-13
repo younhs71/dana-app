@@ -36,5 +36,7 @@ def client(tmp_path, monkeypatch):
     db.engine().dispose()
 
 
-# 사람 장면 fixture(엄마·하늘이·할머니)를 다른 시험 파일에서도 쓴다
+# 사람 장면 fixture(엄마·하늘이·할머니)와 관리자 웹 시험 준비물(Cloudflare Access 시험 키 · 명단)을
+# 다른 시험 파일에서도 쓴다
+from tests.test_admin_a0 import admin  # noqa: E402, F401
 from tests.test_people_sync import family  # noqa: E402, F401

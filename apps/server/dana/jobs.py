@@ -58,19 +58,29 @@ def run_drugs(limit_s: float = DRUGS_LIMIT_S, wait_s: float = DRUGS_RETRY_WAIT_S
     batch = getattr(r, "drug_batch", None)
     if batch is None:  # 약 목록 기능이 아직 없는 이미지
         return {"skipped": "no_drugs"}
+    from . import history
+
     t0 = time.monotonic()
+    started = history.now()
+    token = history.DRUG_SPANS.set({})  # 한 실행 동안 원천별 쪽 범위를 모아 끝에 job_run 한 줄씩(A1)
     rounds, retries, out = 0, 0, {}
-    while True:
-        out = _call(batch)
-        rounds += 1
-        step = out.get("step")
-        if _drugs_done(step) or time.monotonic() - t0 >= limit_s:
-            break
-        if _drugs_retry(step):
-            retries += 1
-            if retries >= DRUGS_MAX_RETRY:
+    try:
+        while True:
+            out = _call(batch)
+            rounds += 1
+            step = out.get("step")
+            if _drugs_done(step) or time.monotonic() - t0 >= limit_s:
                 break
-            time.sleep(min(30.0, wait_s * retries))
+            if _drugs_retry(step):
+                retries += 1
+                if retries >= DRUGS_MAX_RETRY:
+                    break
+                time.sleep(min(30.0, wait_s * retries))
+        spans = history.DRUG_SPANS.get() or {}
+        if spans:
+            _call(lambda db: (history.record_drugs(db, spans, started), db.commit()))
+    finally:
+        history.DRUG_SPANS.reset(token)
     return {"rounds": rounds, "retries": retries, **out}
 
 

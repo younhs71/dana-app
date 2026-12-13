@@ -8,6 +8,7 @@
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -16,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import alerts, guardian, rows
+from . import alerts, guardian, history, rows
 from . import schema_spec as spec
 from .access import CHILD_IF_SHOWN, Actor
 from .schema import INFO, SYNC_COUNTER, SYNC_TABLES, TABLES
@@ -155,6 +156,8 @@ def after_write(db: Session, actor: Actor, table: str, v: dict, pid: str) -> Non
             actor_device=actor.device_id,
             person_id=pid,
         )
+    if opened:
+        _traced(db, actor, table, v, keys, opened, by_guardian)
     if by_guardian and opened:
         rooms = TABLES["chat_room"]
         room = db.execute(sa.select(rooms.c.id).where(rooms.c.person_id == pid, rooms.c.kind == "yeonami")).scalar()
@@ -174,6 +177,36 @@ def after_write(db: Session, actor: Actor, table: str, v: dict, pid: str) -> Non
                 actor_person=actor.person_id,
                 actor_device=actor.device_id,
             )
+
+
+def _traced(
+    db: Session, actor: Actor, table: str, v: dict, keys: list[str], opened: Sequence[Any], by_guardian: bool
+) -> None:
+    """A1 사건 단계(서버): 기록 저장(누가 · 어디서 · 순번)과 열린 물음 닫힘(순번). 내용은 남기지 않는다"""
+    try:
+        saved = rows.get(db, table, v["id"])
+        cm = TABLES["chat_message"]
+        closed_seq = db.execute(
+            sa.select(sa.func.max(cm.c.seq)).where(cm.c.id.in_([str(q.id) for q in opened]))
+        ).scalar()
+        via = v.get("entered_via") or "self"
+        for key in keys:
+            history.trace(
+                db,
+                key,
+                "record_saved",
+                device_id=actor.device_id,
+                ref=f"entered_via={via} · seq {saved.seq if saved is not None else '?'}",
+            )
+            history.trace(
+                db,
+                key,
+                "question_closed",
+                device_id=actor.device_id,
+                ref=f"{'closed_silent' if by_guardian else 'answered'} · seq {closed_seq}",
+            )
+    except Exception:  # noqa: BLE001 — 이력이 실패해도 기록은 그대로
+        history.log.warning("event_trace 남기기 실패")
 
 
 def _time_only(table: str, changes: dict, current: Any) -> bool:
@@ -528,6 +561,7 @@ def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
     db.commit()
     if actor.notify:
         alerts.ping(db, actor.notify)
+        db.commit()  # push_log(A1)
     return results
 
 

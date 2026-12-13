@@ -66,6 +66,8 @@ param adminEmails string = ''
 
 @description('앱 링크 확인용 APK 서명 인증서 SHA-256(공개값, 쉼표로 여럿). 비우면 assetlinks.json 없음')
 param androidCertSha256 string = ''
+@description('관리자 상태판 크레딧 잔액(수동, 형식 금액@YYYY-MM-DD). 비우면 상태판에 잔액 줄을 안 보인다')
+param costCredit string = ''
 
 @description('Key Vault 이름(전 세계에서 하나). 기본은 자원 그룹으로 만든 고정 이름')
 param keyVaultName string = 'dana-kv-${uniqueString(resourceGroup().id)}'
@@ -130,6 +132,12 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(registry.id, apiIdentity.id, 'acrpull')
   properties: { roleDefinitionId: acrPullRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
 }
+// 관리자 상태판 Azure 비용: 리소스 그룹 한정 Cost Management Reader(읽기만, A1 결정 12/13)
+var costReaderRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '72fafb9e-0641-4937-9268-a91bfd8191a3')
+resource costReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(resourceGroup().id, apiIdentity.id, 'costreader')
+  properties: { roleDefinitionId: costReaderRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
 // Blob 권한은 다나 컨테이너 둘에만(구앱 photos에는 주지 않는다)
 resource webBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: webContainer
@@ -187,11 +195,13 @@ var serverEnv = concat([
   { name: 'DANA_BUNDLE_BLOB_CONTAINER', value: 'dana-web' }
   // 판까지 고정한 키 id. 키를 바꾸면 이 값만 새 판으로(이전 판은 person_key.kek_version으로 풀린다)
   { name: 'DANA_KEYVAULT_KEY_ID', value: kek.properties.keyUriWithVersion }
+  { name: 'DANA_COST_SCOPE', value: resourceGroup().id }
   { name: 'DANA_CORS_ORIGINS', value: empty(webHostname) ? 'https://localhost' : 'https://localhost,https://${webHostname}' }
 ], empty(internalSecret) ? [] : [ { name: 'DANA_INTERNAL_SECRET', secretRef: 'internal-secret' } ],
   empty(fcmServiceAccount) ? [] : [ { name: 'DANA_FCM_SERVICE_ACCOUNT', secretRef: 'fcm-sa' } ],
   empty(dataGoKrKey) ? [] : [ { name: 'DANA_DATA_GO_KR_KEY', secretRef: 'data-go-kr-key' } ],
   empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ],
+  empty(costCredit) ? [] : [ { name: 'DANA_COST_CREDIT', value: costCredit } ],
   adminOn ? [
     { name: 'DANA_ADMIN_HOST', value: adminHostname }
     { name: 'DANA_CF_ACCESS_TEAM', secretRef: 'cf-access-team' }

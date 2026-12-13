@@ -267,8 +267,16 @@ def _due(st: DrugSync, now: datetime) -> bool:
     return now - fin >= EVERY
 
 
-def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, budget_s: float | None = None) -> dict:
-    """tick 한 번: 시간 예산 안에서 원천마다 몇 쪽씩. 키가 없으면 아무것도 안 함"""
+def step(
+    db: Session,
+    now: datetime | None = None,
+    fetch: Fetch | None = None,
+    budget_s: float | None = None,
+    only: str | None = None,
+) -> dict:
+    """tick 한 번: 시간 예산 안에서 원천마다 몇 쪽씩. 키가 없으면 아무것도 안 함.
+
+    only: 관리자 '그 구간만 다시'(A1) — 그 원천만, 멈춘 쪽부터 이어 받는다(시각 조건 _due는 보지 않음)."""
     if fetch is None:
         if service_key() is None:
             return {"skipped": "no_key"}
@@ -278,10 +286,14 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
     t0 = time.monotonic()
     out: dict[str, Any] = {}
     for src in SOURCES:
+        if only and src.name != only:
+            continue
         st = _state(db, src.name)
-        if not _due(st, now):
+        if not only and not _due(st, now):
             continue
         pages = 0
+        # A1 job_run: 이번 step에서 이 원천이 받은 쪽 범위 · 반영 줄 · 멈춘 쪽(관리자 상태판 '처리 범위 · 반영 건수')
+        span: dict[str, Any] = {"from": st.page, "to": None, "added": 0, "done": False, "last": None}
         while time.monotonic() - t0 < budget:
             if st.page == 1:
                 st.started_at, st.rows = now, 0
@@ -290,6 +302,8 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
             except SyncError as e:
                 st.last_error, st.last_error_at = str(e), now
                 db.commit()
+                span.update(error=str(e)[:40], stopped_at=st.page)
+                _note(src.name, span)
                 if transient(e):
                     # 연결 끊김: 받은 데까지 두고 이 원천은 다음 step에 같은 쪽부터. 다른 원천은 계속
                     out[src.name] = f"retry: {e}"
@@ -297,22 +311,49 @@ def step(db: Session, now: datetime | None = None, fetch: Fetch | None = None, b
                 out[src.name] = f"error: {e}"
                 return out  # 원천 오류 코드: 이번 실행은 여기까지(다음 실행에 같은 쪽부터)
             conv = [c for c in (CONVERT[src.name](r) for r in items) if c]
-            st.rows += _upsert(db, src, conv, st.run, now)
+            added = _upsert(db, src, conv, st.run, now)
+            st.rows += added
             st.total = total
             pages += 1
             last = max(1, math.ceil(total / ROWS))
+            span.update(to=st.page, added=span["added"] + added, last=last)
             if st.page >= last or not items:
                 _finish(db, src, st, now)
                 db.commit()
+                span["done"] = True
                 break
             st.page += 1
             db.commit()  # 쪽마다 남겨 두어 끊겨도 이어 받는다
+        if pages:
+            _note(src.name, span)
         if pages and src.name not in out:
             out[src.name] = {"pages": pages, "page": st.page, "total": st.total, "rows": st.rows}
         if time.monotonic() - t0 >= budget:
             break
     db.commit()
     return out
+
+
+def _note(source: str, span: dict) -> None:
+    """A1: 이번 실행의 원천별 범위를 모으는 곳이 있으면(dana.jobs run_drugs · 관리자 다시 돌리기) 거기에 남긴다"""
+    from .history import DRUG_SPANS
+
+    box = DRUG_SPANS.get()
+    if box is None:
+        return
+    prev = box.get(source)
+    if prev is None:
+        box[source] = dict(span)
+        return
+    # 같은 실행의 다음 step: 시작 쪽은 처음 것, 끝 쪽 · 반영 줄은 이어 붙임, 오류는 마지막 것
+    merged = {**prev, **{k: v for k, v in span.items() if k != "from"}}
+    merged["added"] = int(prev.get("added") or 0) + int(span.get("added") or 0)
+    if span.get("to") is None:
+        merged["to"] = prev.get("to")
+    if "error" not in span:
+        merged.pop("error", None)
+        merged.pop("stopped_at", None)
+    box[source] = merged
 
 
 def _retry(fetch: Fetch, path: str, page: int, tries: int = 3, wait_s: float = 3.0) -> dict:

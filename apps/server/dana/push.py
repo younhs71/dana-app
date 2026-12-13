@@ -36,6 +36,7 @@ class Fcm:
         self.key = key
         self.uri = account.get("token_uri", "https://oauth2.googleapis.com/token")
         self._token: tuple[float, str] | None = None
+        self.last_reason = ""  # 마지막 send의 이유(push_log에 남김, A1)
 
     def _access_token(self) -> str:
         if self._token and self._token[0] > time.time() + 60:
@@ -55,7 +56,8 @@ class Fcm:
         return self._token[1]
 
     def send(self, device_token: str) -> bool:
-        return self.try_send(device_token)[0]
+        ok, self.last_reason = self.try_send(device_token)
+        return ok
 
     def try_send(self, device_token: str, kind: str = "sync") -> tuple[bool, str]:
         """보내고 (성공, 이유). 이유는 FCM 오류 이름(UNREGISTERED·SENDER_ID_MISMATCH 등)만 — 토큰·키는 넣지 않는다"""
@@ -90,6 +92,12 @@ def sender() -> Sender | None:
     if not raw:
         return None
     return Fcm(json.loads(raw)).send
+
+
+def reason_of(send: Sender) -> str | None:
+    """sender()가 돌려준 함수의 마지막 이유(실제 FCM일 때만, 시험용 가짜는 없음)"""
+    owner = getattr(send, "__self__", None)
+    return getattr(owner, "last_reason", None) or None
 
 
 @lru_cache

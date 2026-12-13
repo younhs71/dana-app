@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     # 빌드한 관리자 화면(apps/admin/dist)을 둔 곳. CI가 이미지에 넣는다. 없으면 화면은 404, API만 돈다
     admin_static_dir: str = "./dana/admin_static"
 
+    # A1 상태판 Azure 비용(희성님 12/13 카드 A): 비용을 읽을 범위(리소스 그룹 id, Bicep이 넣는다).
+    # 서버 관리 ID에 그 범위의 Cost Management Reader만 준다. 없으면 비용 카드는 '연결 전'
+    cost_scope: str | None = None
+    # 학생 크레딧 잔액은 API로 읽히지 않아 손으로 넣는다: '금액@기준일'(예: 87@2026-12-01). 없으면 '수동 입력 전'
+    cost_credit: str | None = None
+
     # DEC-012 시험 서버 전용 오류 주입(/test/faults). SQLite 시험 서버에서만 켜진다(운영 DB에서는 무시)
     test_faults: bool = False
 
