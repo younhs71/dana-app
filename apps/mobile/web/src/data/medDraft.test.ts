@@ -4,9 +4,12 @@ import {
   amountText,
   draftEnd,
   firstSlotAfter,
+  fromRead,
   linesFor,
   liveItems,
   overlaps,
+  pending,
+  shortName,
   slotsForTimes,
   toRows,
   totalCount,
@@ -102,5 +105,33 @@ describe('B3 새 약 등록 계산(medDraft)', () => {
       { id: 'b', ends_date: '2026-12-13' },
     ]
     expect(liveItems(items, meds, '2026-12-10').map((i) => i.id)).toEqual(['i2'])
+  })
+})
+
+describe('OCR 표시 이름·투약일수 확인', () => {
+  it('shortName: 뒤 괄호(성분명)만 빼고 함량은 남김', () => {
+    expect(shortName('A약75mg(가나다성분)')).toBe('A약75mg')
+    expect(shortName('B약정 (성분 1/2)')).toBe('B약정')
+    expect(shortName('C약')).toBe('C약')
+    expect(shortName('(괄호뿐)')).toBe('(괄호뿐)')
+  })
+  const env = { meds: [], timesPerDay: 3, days: null, hospital: null, pharmacy: null, received: null } as never
+  const checked = (name: string, days: number | null) =>
+    ({ name, amount: 1, unit: '정', times: 3, days, needsCheck: false }) as never
+  const base = { startDate: '2026-12-07', firstSlot: 'morning' as const }
+  it('읽은 일수 90일 이하는 그대로, 90일 초과는 노랑 확인', () => {
+    const { draft: d } = fromRead(
+      env,
+      [checked('A약', 90), checked('B약', 91), checked('C약', 206), checked('D약', null)],
+      null,
+      base,
+    )
+    expect(d.meds.map((m) => Boolean(m.daysCheck))).toEqual([false, true, true, false])
+    expect(d.meds.map((m) => m.days)).toEqual([90, 91, 206, null])
+  })
+  it('노랑 일수는 막지 않고 확인 목록에 짧은 이름으로만 올라감(VR-01)', () => {
+    const { draft: d } = fromRead(env, [checked('A약(성분)', 206)], null, base)
+    expect(pending(d)).toEqual([{ text: 'A약 며칠분(206일)', medId: d.meds[0].id }])
+    expect(d.meds[0].name).toBe('A약(성분)') // 저장 이름은 그대로
   })
 })

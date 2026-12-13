@@ -66,7 +66,15 @@ export interface DraftMed {
   unknown?: boolean
   /** ER-03 · ER-16 이름 후보(최대 3) */
   nameChoices?: string[]
+  /** 노란 '확인해 주세요': 사진에서 읽은 며칠분이 90일을 넘음(오인식 가능, 맞으면 그대로 저장) */
+  daysCheck?: boolean
 }
+
+/** 사진에서 읽은 며칠분이 이 값을 넘으면 노랑으로 확인을 부탁한다(희성님 12/13: 206일·140일은 맞는 값, 막지 않고 확인만) */
+export const DAYS_CHECK_OVER = 90
+
+/** 화면에 보이는 약 이름: 뒤 괄호(성분명 등)를 뺀 짧은 이름. 저장 이름·품목 코드는 그대로 */
+export const shortName = (name: string): string => name.replace(/\s*[(（].*$/, '').trim() || name
 
 export interface Draft {
   meds: DraftMed[]
@@ -222,8 +230,9 @@ export function cellName(c: Cell): string {
 export function pending(d: Draft): { text: string; medId: string }[] {
   const out: { text: string; medId: string }[] = []
   for (const m of d.meds) {
-    if (m.lines.some((l) => l.askTime)) out.push({ text: `${m.name} 알림 시각`, medId: m.id })
-    if (m.lines.some((l) => l.guess)) out.push({ text: `${m.name} 1회 양(추정)`, medId: m.id })
+    if (m.lines.some((l) => l.askTime)) out.push({ text: `${shortName(m.name)} 알림 시각`, medId: m.id })
+    if (m.lines.some((l) => l.guess)) out.push({ text: `${shortName(m.name)} 1회 양(추정)`, medId: m.id })
+    if (m.daysCheck) out.push({ text: `${shortName(m.name)} 며칠분(${m.days}일)`, medId: m.id })
   }
   return out
 }
@@ -260,12 +269,14 @@ export function fromRead(
         ? [c.suggest, ...(dict?.prefix(c.name).map((m) => m.name) ?? [])].filter((x): x is string => Boolean(x))
         : []
     const guess = !(c.amount > 0)
+    const days = c.days ?? env.days
     return {
       id: newId(),
       name: c.name,
       ...(c.itemSeq && !c.needsCheck ? { registry: c.itemSeq } : {}),
       unit: c.unit || '정',
-      days: c.days ?? env.days,
+      days,
+      ...(days !== null && days !== undefined && days > DAYS_CHECK_OVER ? { daysCheck: true } : {}),
       repeat: DAILY,
       lines: linesFor(slots, guess ? 1 : c.amount, guess),
       unknown: slots.length === 0 || c.needsCheck || siblings.length > 0,
