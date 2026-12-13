@@ -5,12 +5,12 @@
 """
 
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from dana.sync import occurrence_id
 from tests.test_admin_a0 import get, token
 from tests.test_admin_a1 import post, sql
 from tests.test_people_sync import (
-    TODAY,
     _bundle_of,
     _child_phone,
     add_med_and_schedule,
@@ -105,7 +105,9 @@ def test_day_map_and_sc10_retest(admin, family):
     r = post(c, "/admin/api/studio/retest/sc10", {"household": "T-01", "reason": "SC10 양쪽 화면"})
     assert r.status_code == 200, r.text
     j = r.json()
-    occ = occurrence_id(sched, TODAY)
+    # 서버는 그 사람 시간대(기본 서울)의 오늘로 회차를 고름 → 시험도 같은 날짜로(UTC 15시~24시엔 하루 다름)
+    day = datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    occ = occurrence_id(sched, day)
     assert j["event_id"] == f"dose:{occ}" and j["slot_word"] == "아침"
     child.pull_all()
     planned = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=5)
@@ -117,7 +119,7 @@ def test_day_map_and_sc10_retest(admin, family):
                 "person_id": kid,
                 "schedule_id": sched,
                 "bundle_id": _bundle_of(mom, sched),
-                "local_date": TODAY,
+                "local_date": day,
                 "planned_at": iso(planned),
                 "status": "taken",
                 "taken_at": iso(planned),
