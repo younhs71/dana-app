@@ -5,17 +5,17 @@
 - support_ticket.assignee: 담당(짧은 글, 역할 · 세션 이름. 사람 이름 · 메일 말고), triage: ops · defect · improve.
 - faq_item.version: 게시할 때마다 +1(0 = 게시 전). 있던 게시 줄은 1. draft_question · draft_answer: 고치는 중인 초안
   (앱에는 가지 않음). 서버 전용 칸이라 폰 DB · 사본에는 영향 없음.
-번호: 관리자 웹 A1(0030~)과 겹치지 않게 0034(착수 때 main 0029 + 5).
+번호: 관리자 웹 A1(0030)과 겹치지 않게 0034(착수 때 main 0029 + 5), A1 병합 뒤 0030 다음으로 이음.
 
 Revision ID: 0034
-Revises: 0029
+Revises: 0030
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0034"
-down_revision = "0029"
+down_revision = "0030"
 branch_labels = None
 depends_on = None
 

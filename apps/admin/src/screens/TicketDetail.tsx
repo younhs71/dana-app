@@ -102,15 +102,15 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
           {t.ref_no} · {KIND_WORD[t.kind]} · {CAT_WORD[t.category] ?? t.category}
           {t.target_device && TARGET[t.target_device] ? ` · ${TARGET[t.target_device]}` : ''}
         </h2>
-        <span className="a-pill">앱: {statusWord(t.status, t.kind)}</span>
+        <span className="a-app-state">앱: {statusWord(t.status, t.kind)}</span>
       </div>
       {t.title && <p className="a-quote">“{t.title}”</p>}
-      <div className="a-steps" role="group" aria-label="처리 단계(누르면 앱 상태가 함께 바뀜)">
+      <div className="a-stages" role="group" aria-label="처리 단계(누르면 앱 상태가 함께 바뀜)">
         {steps.map((s, i) => (
           <button
             key={s}
             type="button"
-            className="a-step"
+            className="a-stage"
             data-state={i < at ? 'done' : i === at ? 'now' : 'todo'}
             aria-current={i === at ? 'step' : undefined}
             disabled={busy || i === at}
@@ -132,8 +132,8 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
       )}
       <div className="a-cols">
         <div className="a-col">
-          <section className="a-sec" aria-label="대화">
-            <div className="a-sec-head">
+          <section className="a-panel" aria-label="대화">
+            <div className="a-panel-head">
               <h3 className="a-h2">대화</h3>
               <span className="a-note">이 문의 안에서만 보여요 · 암호화 · 본문·사진 1년 보관(AQ-08)</span>
             </div>
@@ -161,7 +161,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               </p>
             )}
           </section>
-          <section className="a-sec" aria-label="답 쓰기">
+          <section className="a-panel" aria-label="답 쓰기">
             <h3 className="a-h2">{t.ref_no} · 답 쓰기</h3>
             {first && <p className="a-quote-sm">“{first.body.split('\n')[0]}”</p>}
             <label className="a-field">
@@ -183,12 +183,17 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               </div>
             )}
             <div className="a-btns">
-              <button type="button" className="a-btn" disabled={busy || !answer.trim()} onClick={send}>
+              <button
+                type="button"
+                className="a-btn-primary a-btn-pad"
+                disabled={busy || !answer.trim()}
+                onClick={send}
+              >
                 {hits && hits.length > 0 ? '그대로 보내기' : '답 보내기'}
               </button>
             </div>
           </section>
-          <section className="a-sec" aria-label="분류">
+          <section className="a-panel" aria-label="분류">
             <h3 className="a-h2">분류</h3>
             <div className="a-radios" role="radiogroup" aria-label="문의 종류">
               {TRIAGE.map((k) => (
@@ -212,8 +217,8 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
           </section>
         </div>
         <aside className="a-aside">
-          <section className="a-sec a-info" aria-label="연결된 정보">
-            <h3 className="a-h3">연결된 정보</h3>
+          <section className="a-panel a-info" aria-label="연결된 정보">
+            <h3 className="a-h2-sm">연결된 정보</h3>
             <span>사람 {alias('person', t.person_id)}</span>
             {t.device_info && (
               <>
@@ -236,7 +241,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
           </section>
           {t.kind === 'bug' && (
             <a
-              className="a-btn a-btn-big"
+              className="a-btn-primary a-btn-block"
               href="/drugs"
               onClick={(e) => {
                 e.preventDefault()
@@ -257,7 +262,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
             />
             <button
               type="button"
-              className="a-btn-line a-btn-big"
+              className="a-btn-outline a-btn-block"
               disabled={busy || assignee.trim() === (t.assignee ?? '')}
               onClick={() =>
                 run(async () => apply(await setMeta(t.id, { assignee: assignee.trim() }), '담당을 바꿨어요.'))
@@ -266,8 +271,8 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               담당: {assignee.trim() || '비움'} 지정
             </button>
           </div>
-          <section className="a-sec" aria-label="상태 대응 · 알림">
-            <h3 className="a-h3">상태 대응 · 알림</h3>
+          <section className="a-panel" aria-label="상태 대응 · 알림">
+            <h3 className="a-h2-sm">상태 대응 · 알림</h3>
             <table className="a-table">
               <thead>
                 <tr>

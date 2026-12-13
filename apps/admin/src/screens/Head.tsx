@@ -19,7 +19,7 @@ export function Head({
   }
   return (
     <>
-      <header className="a-page-head">
+      <header className="a-head-col">
         <a className="a-back" href={back.path} onClick={link(back.path)}>
           ‹ {back.label}
         </a>

@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import appver, errors
+from . import appver, errors, history
 from .config import settings
 from .db import session_factory
 from .routers import (
@@ -110,6 +110,22 @@ async def unhandled_as_json(request: Request, call_next):  # noqa: ANN001, ANN20
         log.exception("unhandled %s %s", request.method, request.url.path)
         status, code, message = errors.SERVER_ERROR
         return JSONResponse(errors.body(code, message), status_code=status)
+
+
+@app.middleware("http")
+async def count_server_errors(request: Request, call_next):  # noqa: ANN001, ANN201
+    """A1 상태판(희성님 12/13 카드 A): 5xx를 시간 · 상태 · 경로 묶음으로 센다(error_tally).
+    내용 · 주소 값은 남기지 않음"""
+    response = await call_next(request)
+    if response.status_code >= 500:
+        db = session_factory()()
+        try:
+            history.tally(db, response.status_code, request.url.path)
+        except Exception:  # noqa: BLE001 — 세기가 실패해도 응답은 그대로
+            log.warning("error_tally 실패")
+        finally:
+            db.close()
+    return response
 
 
 # 화면(WebView·보호자 웹)이 fetch로 바로 부른다. 쿠키는 쓰지 않는다(토큰은 Authorization 머리글).

@@ -46,8 +46,8 @@ export function Inbox({ selected, go }: { selected: string | null; go: (path: st
         go={go}
         tabs={SUPPORT_TABS('inbox')}
       />
-      <section className="a-sec" aria-label="받은 문의 · 신고">
-        <div className="a-sec-head">
+      <section className="a-panel" aria-label="받은 문의 · 신고">
+        <div className="a-panel-head">
           <h2 className="a-h2">받은 문의 · 신고</h2>
           <div className="a-filters">
             <select className="a-select" aria-label="종류" value={kind} onChange={(e) => setKind(e.target.value)}>

@@ -1,19 +1,36 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AdminApiError, getMe, type Me } from '../api/client'
 import { menuOf } from '../data/menu'
+import { DeviceAction } from '../screens/DeviceAction'
+import { EventTrace } from '../screens/EventTrace'
+import { History } from '../screens/History'
+import { Status } from '../screens/Status'
 import { Support } from '../screens/Support'
 import { Nav } from './Nav'
 
-/** 메뉴별 화면(묶음마다 더함). 화면이 있으면 머리(제목 · 탭)도 화면이 그린다 */
-const SCREENS: Record<string, (p: { path: string; go: (to: string) => void }) => React.ReactNode> = {
-  support: Support,
+/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
+export function routeOf(path: string, go: (to: string) => void): ReactNode {
+  const [pathname, query = ''] = path.split('?')
+  const params = new URLSearchParams(query)
+  const parts = pathname.split('/').filter(Boolean)
+  if (parts.length === 0) return <Status go={go} />
+  if (parts[0] === 'history' && parts.length === 1) return <History go={go} />
+  if (parts[0] === 'history' && parts[1] === 'events' && parts[2]) {
+    const from = params.get('from')
+    const src = from === 'status' || from === 'household' ? from : 'history'
+    return <EventTrace key={parts[2]} id={decodeURIComponent(parts[2])} from={src} go={go} />
+  }
+  if (parts[0] === 'audit' && parts[1] === 'devices' && parts[2])
+    return <DeviceAction key={parts[2]} id={decodeURIComponent(parts[2])} eventId={params.get('event')} go={go} />
+  if (parts[0] === 'support') return <Support path={pathname} go={go} />
+  return null
 }
 
 type Gate = { kind: 'loading' } | { kind: 'ok'; me: Me } | { kind: 'denied'; status: number } | { kind: 'error' }
 
 /** 틀(ADM-CMN-01): 들어오면 /me로 신원을 확인하고, 메뉴 + 본문. 화면 본문은 묶음 A1~A6에서 채운다 */
 export function Shell() {
-  const [path, setPath] = useState(() => window.location.pathname)
+  const [path, setPath] = useState(() => window.location.pathname + window.location.search)
   const [gate, setGate] = useState<Gate>({ kind: 'loading' })
   const [waking, setWaking] = useState(false)
 
@@ -33,27 +50,30 @@ export function Shell() {
   }, [])
 
   useEffect(() => {
-    const back = () => setPath(window.location.pathname)
+    const back = () => setPath(window.location.pathname + window.location.search)
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
 
   const go = useCallback((to: string) => {
-    if (to !== window.location.pathname) window.history.pushState(null, '', to)
-    setPath(to)
+    if (to !== window.location.pathname + window.location.search + window.location.hash)
+      window.history.pushState(null, '', to)
+    const [pathAndQuery, hash] = to.split('#')
+    setPath(pathAndQuery || '/')
+    if (hash) setTimeout(() => document.getElementById(hash)?.scrollIntoView(), 0)
+    else window.scrollTo(0, 0)
   }, [])
 
-  const current = menuOf(path)
+  const pathname = path.split('?')[0]
+  const current = menuOf(pathname)
   const me = gate.kind === 'ok' ? gate.me : null
-  const Screen = gate.kind === 'ok' ? SCREENS[current.key] : undefined
+  const screen = gate.kind === 'ok' ? routeOf(path, go) : null
 
   return (
     <div className="a-shell">
       <Nav current={current} me={me} go={go} />
       <main className="a-main">
-        {Screen ? (
-          <Screen path={path} go={go} />
-        ) : (
+        {screen ?? (
           <header className="a-head">
             <div className="a-head-text">
               <h1 className="a-h1">{current.title}</h1>

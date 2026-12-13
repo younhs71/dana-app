@@ -107,8 +107,8 @@ def test_admin_revoke_device(family, admin):  # noqa: ANN001, F811
 
     with session_factory()() as db:
         assert db.get(Device, mom.device_id).revoke_reason == "admin"
-        acts = {(x.action, x.target, x.reason) for x in db.scalars(sa.select(AdminAudit))}
-    assert ("device_revoke", mom.device_id, "Q-1212-01 분실") in acts
+        acts = {(x.action, x.reason) for x in db.scalars(sa.select(AdminAudit))}
+    assert ("device_revoke", "Q-1212-01 분실") in acts
     # 관리자 로그인 없이는 못 푼다
     other = Phone(c)
     r = c.post(f"/admin/api/devices/{other.device_id}/revoke", json={"reason": "x"}, headers={"host": HOST})

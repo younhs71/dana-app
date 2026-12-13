@@ -4,36 +4,69 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, crypto, drugs, erase, push, support
+from .. import alerts, cost, crypto, drugs, erase, history, push, support
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
-from ..models import Device
+from ..models import Device, JobRun
 
 router = APIRouter(tags=["jobs"])
 
 
 @router.post("/internal/jobs/tick", dependencies=[Depends(require_internal)])
 def tick(db: Session = Depends(get_db)) -> dict:
-    out = alerts.tick(db)
-    with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
-        out["erased"] = erase.purge(db)
-        # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
-        out["support_purged"] = support.purge(db)
-        # 운영자 묶음 메일(하루 한 번, 9시 뒤)
-        out["support_digest"] = support.digest(db)
+    run = history.job_begin(db, "tick")
+    run_id = run.id
     db.commit()
+    tokens = (history.CURRENT_JOB.set(run_id), history.PENDING.set({}))
+    try:
+        out = alerts.tick(db)
+        with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
+            out["erased"] = erase.purge(db)
+            # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
+            out["support_purged"] = support.purge(db)
+            # 운영자 묶음 메일(하루 한 번, 9시 뒤)
+            out["support_digest"] = support.digest(db)
+            # A1: 90일 지난 운영 이력(job_run · push_log · event_trace · error_tally)
+            out["history_purged"] = history.purge(db)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        failed = db.get(JobRun, run_id)
+        if failed is not None:
+            history.job_end(db, failed, "fail", error_code=type(e).__name__)
+            db.commit()
+        raise
+    finally:
+        history.CURRENT_JOB.reset(tokens[0])
+        history.PENDING.reset(tokens[1])
+    done = db.get(JobRun, run_id)
+    if done is not None:
+        history.record_tick(db, out, done)
+        db.commit()
+    # A1(희성님 12/13 카드 A): Azure 이번 달 비용은 6시간마다 한 번 읽어 job_run(cost)에 남긴다
+    cost.refresh_if_due(db)
     return out
 
 
 @router.post("/internal/jobs/drugs", dependencies=[Depends(require_internal)])
 def drug_batch(db: Session = Depends(get_db)) -> dict:
     """약 목록(공공데이터) 밤 배치(Azure 예약 작업 23:00·01:00): 시간 예산 안에서 이어 받기"""
+    own = history.DRUG_SPANS.get() is None  # HTTP로 한 번만 부른 것: 이 호출을 job_run에 남긴다
+    token = history.DRUG_SPANS.set({}) if own else None
+    started = history.now()
     try:
-        out = drugs.step(db)
-    except Exception as e:  # noqa: BLE001 — 배치 실패는 다음 호출에 이어 감
-        db.rollback()
-        out = {"error": type(e).__name__}
+        try:
+            out = drugs.step(db)
+        except Exception as e:  # noqa: BLE001 — 배치 실패는 다음 호출에 이어 감
+            db.rollback()
+            out = {"error": type(e).__name__}
+        if own:
+            history.record_drugs(db, history.DRUG_SPANS.get() or {}, started)
+            db.commit()
+    finally:
+        if token is not None:
+            history.DRUG_SPANS.reset(token)
     return {"step": out, "status": drugs.status(db)}
 
 
@@ -80,4 +113,6 @@ def push_test(
     except Exception:  # noqa: BLE001
         return {"ok": False, "step": "token"}
     ok, reason = fcm.try_send(token, "test")
+    history.push_logged(db, str(device.id), "test", ok, reason)  # A1
+    db.commit()
     return {"ok": ok, "step": "fcm", "reason": reason}

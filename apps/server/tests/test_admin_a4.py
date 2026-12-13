@@ -193,7 +193,7 @@ def test_migration_0034_keeps_old_rows(family):  # noqa: ANN001
     q = _ask(mom)
     b = _bug(mom)
     cfg = Config("alembic.ini")
-    command.downgrade(cfg, "0029")
+    command.downgrade(cfg, "0030")
     with _session() as s, bypass(s):
         s.execute(sa.text("UPDATE support_ticket SET status = 'fixed' WHERE ref_no = :r"), {"r": b["ref_no"]})
         s.execute(

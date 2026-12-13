@@ -152,13 +152,13 @@ export function Faq({ go }: { go: (path: string) => void }) {
         go={go}
         tabs={SUPPORT_TABS('faq')}
       />
-      <section className="a-sec" aria-label="질문 목록">
-        <div className="a-sec-head">
+      <section className="a-panel" aria-label="질문 목록">
+        <div className="a-panel-head">
           <h2 className="a-h2">질문 목록</h2>
           <div className="a-btns">
             <button
               type="button"
-              className="a-btn-line"
+              className="a-btn-outline a-btn-pad"
               onClick={() => {
                 setEdit({ ...EMPTY, order: (items?.length ?? 0) + 1 })
                 setIsNew(true)
@@ -169,10 +169,10 @@ export function Faq({ go }: { go: (path: string) => void }) {
             >
               새 질문
             </button>
-            <a className="a-btn-line" href={FAQ_EXPORT_URL} download="dana_faq.json">
+            <a className="a-btn-outline a-btn-pad" href={FAQ_EXPORT_URL} download="dana_faq.json">
               내보내기(JSON)
             </a>
-            <button type="button" className="a-btn-line" onClick={() => file.current?.click()}>
+            <button type="button" className="a-btn-outline a-btn-pad" onClick={() => file.current?.click()}>
               가져오기
             </button>
             <input ref={file} type="file" accept="application/json,.json" hidden onChange={onImport} />
@@ -194,7 +194,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
                 <td>{f.order}</td>
                 <td>{cats[f.category] ?? f.category}</td>
                 <td>
-                  <button type="button" className="a-link" onClick={() => pick(f)}>
+                  <button type="button" className="a-link a-link-btn" onClick={() => pick(f)}>
                     {f.draft_question ?? f.question}
                   </button>
                 </td>
@@ -227,7 +227,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
       )}
       <div className="a-cols">
         {edit && (
-          <section className="a-sec a-col" aria-label="고치기">
+          <section className="a-panel a-col" aria-label="고치기">
             <h2 className="a-h2">{isNew ? '새 질문' : `${edit.order} · 고치기`}</h2>
             {isNew && (
               <label className="a-field">
@@ -258,7 +258,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
                 onChange={(e) => set({ answer: e.target.value })}
               />
             </label>
-            <div className="a-field-row">
+            <div className="a-field a-field-row">
               <label className="a-field">
                 분류
                 <select className="a-select" value={edit.category} onChange={(e) => set({ category: e.target.value })}>
@@ -290,32 +290,32 @@ export function Faq({ go }: { go: (path: string) => void }) {
             <div className="a-btns">
               <button
                 type="button"
-                className="a-btn"
+                className="a-btn-primary a-btn-pad"
                 disabled={busy || !edit.id || !edit.question.trim() || !edit.answer.trim()}
                 onClick={publish}
               >
                 {hits && hits.length > 0 ? '그대로 게시' : '게시'}
               </button>
-              <button type="button" className="a-btn-line" onClick={() => setPreview((p) => !p)}>
+              <button type="button" className="a-btn-outline a-btn-pad" onClick={() => setPreview((p) => !p)}>
                 미리 보기
               </button>
               <button
                 type="button"
-                className="a-btn-line"
+                className="a-btn-outline a-btn-pad"
                 disabled={busy || !edit.id || !edit.question.trim() || !edit.answer.trim()}
                 onClick={save}
               >
                 초안 저장
               </button>
               {current?.published && (
-                <button type="button" className="a-btn-line" disabled={busy} onClick={unpublish}>
+                <button type="button" className="a-btn-outline a-btn-pad" disabled={busy} onClick={unpublish}>
                   앱에서 내리기
                 </button>
               )}
             </div>
           </section>
         )}
-        <section className="a-sec a-side" aria-label="반영">
+        <section className="a-panel a-side" aria-label="반영">
           <h2 className="a-h2">반영</h2>
           <p className="a-note a-lines">
             · 게시하면 앱이 다음 실행 때 받아 폰에 둠(연결 없어도 봄, FR-COM-006)

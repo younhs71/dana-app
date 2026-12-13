@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, plan, push, rows
+from . import crypto, history, plan, push, rows
 from .access import bypass
 from .josa import josa
 from .models import Device
@@ -165,7 +165,16 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
                     )
                     if _post(db, pid, f"alert:no_record:{d.id}:{guardian}", body, system_device):
                         notify.add(guardian)
+                        _alert_traced(db, f"dose:{d.id}", now, due + timedelta(minutes=delay), guardian)
     return notify
+
+
+def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, guardian: str) -> None:
+    """A1 사건 단계 'tick: 기록 없음 → 보호자 알림 S7'. 예정보다 늦게 알린 분(D1)과 이 tick의 job_run을 남긴다"""
+    late = max(0, int((now - should).total_seconds() // 60))
+    job = history.CURRENT_JOB.get()
+    history.trace(db, event_id, "guardian_alert", ref=f"job_run {job[:8]}" if job else "tick", late_min=late, at=now)
+    history.pending_add(guardian, event_id)
 
 
 def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[str]:
@@ -207,8 +216,24 @@ def ping(db: Session, guardians: set[str]) -> int:
             token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
         except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
             continue
-        sent += 1 if send(token) else 0
+        ok = bool(send(token))
+        sent += 1 if ok else 0
+        _logged(db, str(dev.id), str(dev.person_id), ok, push.reason_of(send))
     return sent
+
+
+def _logged(db: Session, device_id: str, guardian: str, ok: bool, reason: str | None) -> None:
+    """A1: 푸시 결과를 push_log에, 이 보호자에게 알린 사건이 있으면 사건 단계 '보호자 폰 FCM 접수'로 잇는다"""
+    try:
+        with db.begin_nested():
+            events = history.pending_for(guardian)
+            row = history.push_logged(
+                db, device_id, "sync", ok, reason or ("ok" if ok else "fail"), events[0] if events else None
+            )
+            for ev in events:
+                history.trace(db, ev, "push_guardian", device_id=device_id, ok=ok, ref=f"push_log {row.id[:8]}")
+    except Exception:  # noqa: BLE001 — 이력이 실패해도 알림은 이미 갔다
+        history.log.warning("push_log 남기기 실패")
 
 
 def backfill(db: Session, system_device: str) -> int:
