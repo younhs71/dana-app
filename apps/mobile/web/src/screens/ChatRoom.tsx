@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReportLink } from './Help'
 import { RECENT, useApp, useRows, useWriterName } from '../app/context'
-import { hhmm, localDay, localToDate, monthDay } from '../app/time'
+import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
 import { markRead } from '../data/reads'
 import { supply } from '../data/supply'
 import { sc15Line } from '../data/scenarioLines'
+import { startBundleOn } from '../data/bundleStart'
 import { ICONS, Screen, Sheet } from '../ui/kit'
 import { scenarioButtons, type ScenarioAction, type ScenarioButton } from '../data/scenarioButtons'
 import { keepSince, roomName, useChatKeepDays } from '../app/rooms'
@@ -140,7 +141,13 @@ export function ChatRoom(props: {
     if (b.action === 'prn_recheck' && subject.startsWith('prn:'))
       await app.store.write('prn_dose', { id: subject.slice(4), recheck_answer: b.label })
     if (b.action === 'pick_start_date' && b.arg && subject.includes('SC04:'))
-      await startBundle(app.store, subject.split('SC04:')[1], b.arg === 'tonight' ? 0 : 1)
+      await startBundleOn(
+        app.store,
+        String(app.person),
+        subject.split('SC04:')[1],
+        b.arg === 'tonight' ? todayIso() : addDays(todayIso(), 1),
+        todayIso(),
+      )
     app.bump()
     setCatchUp(false)
     // SC15 그만 먹어요 → 그 묶음 고치기(그만 먹기는 거기서 한 번 더 확인)
@@ -578,6 +585,13 @@ export function ChatRoom(props: {
           <div>{String(m.body)}</div>
         )}
         {/* SC15(B4 v4.5): 카드 아래 '12월 7일까지 · 처방 14일분' */}
+        {/* SC04(B4 v4.5): '12/5 소아과 약 · 약 3개' · '지난 약은 그 전날 끝나고, 바뀐 날로 남아요' */}
+        {m.scenario_code === 'SC04' && String(m.subject_key ?? '').includes('SC04:') && (
+          <NewBundleLines
+            bundle={roomBundles.find((x) => x.id === String(m.subject_key).split('SC04:')[1])}
+            meds={meds}
+          />
+        )}
         {m.scenario_code === 'SC15' && String(m.subject_key ?? '').startsWith('bundle:') && (
           <EndsLine meds={meds} items={roomItems} bundleId={String(m.subject_key).slice(7)} />
         )}
@@ -925,15 +939,6 @@ export function ChatRoom(props: {
   )
 }
 
-/** SC04 '오늘 저녁부터 · 내일 아침부터': 새 묶음의 일정 시작 날짜를 오늘(0) · 내일(1)로 */
-async function startBundle(store: ReturnType<typeof useApp>['store'], bundleId: string, offset: 0 | 1) {
-  const d = nowDate()
-  d.setDate(d.getDate() + offset)
-  const day = todayIso(d)
-  for (const s of await store.select('dose_schedule', { bundle_id: bundleId }))
-    await store.write('dose_schedule', { id: s.id, starts_date: day })
-}
-
 /** 선 아이콘 한 개(24 격자) — 글자 옆 · 버튼 안 */
 function Icon(props: { d: string; small?: boolean }) {
   const n = props.small ? 14 : 20
@@ -1058,6 +1063,20 @@ function NewsBody(props: { body: unknown }) {
     <>
       <div>{main}</div>
       {sub && <span className="sub">{sub}</span>}
+    </>
+  )
+}
+
+/** SC04 카드 아래 두 줄 — 묶음이 없으면(지웠음) 안 보임 */
+function NewBundleLines(props: { bundle?: Row; meds: Row[] }) {
+  if (!props.bundle) return null
+  const n = props.meds.filter((x) => x.bundle_id === props.bundle!.id && !x.deleted_at).length
+  return (
+    <>
+      <span className="sub">
+        {String(props.bundle.name)} · 약 {n}개
+      </span>
+      <span className="sub">지난 약은 그 전날 끝나고, 바뀐 날로 남아요</span>
     </>
   )
 }

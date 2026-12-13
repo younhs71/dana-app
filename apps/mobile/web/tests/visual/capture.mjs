@@ -635,7 +635,7 @@ await branch('R1·R2·R3', async () => {
 })
 
 // ── SC15 약이 끝나 가요(잔여 4건 ①): 내 방에 SC15 카드를 넣어 처방 줄을 찍는다(K 갈래 앞: 내 방은 뒤에서 다시 안 찍음) ──
-await branch('SC15', async () => {
+await branch('SC15·SC04', async () => {
   await page.evaluate(async () => {
     const d = window.__danaDemo
     const me = d.app.me
@@ -683,6 +683,29 @@ await branch('SC15', async () => {
   await page.locator('.room-list button').first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('SC15')
+  // SC04 새 약은 언제부터(희성님 12/13 결정: 먹는 약봉투가 있을 때 새 약을 넣으면) — 위 묶음을 새 약봉투로 보고 카드를 넣는다
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const me = d.app.me
+    const room = (await d.store.select('chat_room', { person_id: me, kind: 'yeonami' }))[0]
+    const b = (await d.store.select('med_bundle', { person_id: me, name: '11/24 내과' }))[0]
+    await d.store.write('chat_message', {
+      id: crypto.randomUUID(),
+      person_id: me,
+      room_id: room.id,
+      sender_kind: 'yeonami',
+      kind: 'question',
+      scenario_code: 'SC04',
+      subject_key: `scenario:SC04:${b.id}`,
+      body: '새 약은 언제부터 먹나요?',
+      state: 'open',
+      quiet: false,
+      created_at: new Date(Date.now() + 60_000).toISOString(),
+    })
+    d.app.bump()
+  })
+  await page.waitForTimeout(400)
+  await shot('SC04')
   await click('뒤로')
 })
 

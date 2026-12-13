@@ -33,6 +33,8 @@ import {
 } from '../data/medDraft'
 import { fileToDataUrl, readShots, type ScanStep } from '../data/photoShots'
 import { stopMed } from '../data/medPeriod'
+import { hasOtherActiveBundle } from '../data/bundleStart'
+import { runScenarios } from '../data/scenarioRun'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
@@ -286,6 +288,9 @@ export function MedNew(props: {
           quiet: false,
           created_at: new Date().toISOString(),
         })
+      // SC04(희성님 12/13 결정): 다른 약봉투를 먹는 중에 새 약을 넣었으면 대화방에 '새 약은 언제부터' 카드
+      if (notify && (await hasOtherActiveBundle(s, person, rows.bundle.id)))
+        await runScenarios(s, person, { justAddedBundle: rows.bundle.id }, ['SC04']).catch(() => 0)
       app.bump()
       setHist([])
       setStep('MN9')
