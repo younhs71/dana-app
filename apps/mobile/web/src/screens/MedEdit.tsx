@@ -5,6 +5,7 @@ import { ro } from '../app/josa'
 import { addDays, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { liveItems } from '../data/medDraft'
+import { itemPeriodFrom, stopMed } from '../data/medPeriod'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Field, Screen, Sheet } from '../ui/kit'
@@ -84,13 +85,15 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
       repeat_day_to: s.repeat_day_to ?? null,
     })
     for (const it of items.filter((i) => i.schedule_id === s.id && !i.deleted_at))
-      await app.store.write('schedule_item', {
-        person_id: app.person!,
-        id: newId(),
-        schedule_id: id,
-        medication_id: it.medication_id,
-        amount: it.amount ?? null,
-      })
+      if (!it.ends_date || String(it.ends_date) >= tomorrow)
+        await app.store.write('schedule_item', {
+          person_id: app.person!,
+          id: newId(),
+          schedule_id: id,
+          medication_id: it.medication_id,
+          amount: it.amount ?? null,
+          ...itemPeriodFrom(it, tomorrow), // A-2: 약마다 기간은 새 일정에도 그대로
+        })
   }
   async function save() {
     if (time && time !== base) for (const s of schedules) await (when === 'once' ? moveOnce(s) : moveAll(s))
@@ -100,7 +103,8 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
     props.onBack()
   }
   async function stop(m: Row, from: string) {
-    await app.store.write('medication', { id: m.id, ends_date: addDays(from, -1) })
+    // A-2: 그 약의 일정 줄만 끝냄(같은 때의 다른 약 · 알림 시각은 그대로). 약 떨어지는 날(medication.ends_date)은 안 건드림
+    await stopMed(app.store, String(m.id), addDays(from, -1), items, all, meds)
     app.bump()
     setStopOf(null)
     setSaved(`${String(m.name)} · ${monthDay(from)}부터 그만 먹어요`)

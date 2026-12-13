@@ -112,6 +112,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
   const places = useRows('symptom_place', where).filter((p) => p.important)
   const homeBundles = useRows('med_bundle', where)
   const meds = useRows('medication', where).filter((m) => m.ends_date && String(m.ends_date) >= today)
+  const homeItems = useRows('schedule_item', where)
   const visits = useRows('visit', where, 'starts_at').filter(
     (v) => !v.deleted_at && new Date(String(v.starts_at)).getTime() >= nowMs() - 3 * 3600_000,
   )
@@ -135,7 +136,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
     }
   }, [app.store, app.person, app.tick, today])
   const weekStart = addDays(today, -6)
-  const { soon, left, visit: next, dday } = supply(meds, visits, today, undefined, homeBundles)
+  const { soon, left, visit: next, dday } = supply(meds, visits, today, undefined, homeBundles, homeItems)
   return (
     <>
       {places.map((p) => {
