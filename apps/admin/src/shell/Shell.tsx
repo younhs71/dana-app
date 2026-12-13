@@ -13,9 +13,15 @@ import { DayMap } from '../screens/studio/DayMap'
 import { Simulator } from '../screens/studio/Simulator'
 import { Support } from '../screens/Support'
 import { Transfers } from '../screens/Transfers'
+import { Audit } from '../screens/ops/Audit'
+import { Banners } from '../screens/ops/Banners'
+import { Config } from '../screens/ops/Config'
+import { Docs } from '../screens/ops/Docs'
+import { Messages } from '../screens/ops/Messages'
+import { Notices } from '../screens/ops/Notices'
 import { Nav } from './Nav'
 
-/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
+/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문, A6: 감사 · 문서 판 · 설정 · 메시지 · 공지 · 배너). 아직 없는 화면은 null(틀의 제목만) */
 export function routeOf(path: string, go: (to: string) => void): ReactNode {
   const [pathname, query = ''] = path.split('?')
   const params = new URLSearchParams(query)
@@ -29,6 +35,13 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   }
   if (parts[0] === 'audit' && parts[1] === 'devices' && parts[2])
     return <DeviceAction key={parts[2]} id={decodeURIComponent(parts[2])} eventId={params.get('event')} go={go} />
+  // A6 감사 · 동의(⑩ 문서 판 · 감사 이력) · 코드 · 설정값(⑪) · 메시지(⑫) · 공지(⑬) · 배너(⑭)
+  if (parts[0] === 'audit' && parts.length === 1) return <Docs go={go} />
+  if (parts[0] === 'audit' && parts[1] === 'log') return <Audit go={go} />
+  if (parts[0] === 'config') return <Config go={go} />
+  if (parts[0] === 'messages') return <Messages go={go} />
+  if (parts[0] === 'notices') return <Notices go={go} />
+  if (parts[0] === 'banners') return <Banners go={go} />
   if (parts[0] === 'support') return <Support path={pathname} go={go} />
   // A2 대화 스튜디오: S1 지도 · S2 빌더(목록 · 한 장) · S3 시뮬레이터 · S4 캠페인 · ①-4 SC10 재시험
   if (parts[0] === 'studio') {

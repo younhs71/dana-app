@@ -67,6 +67,7 @@ async def enforce_min_version(request: Request, call_next):  # noqa: ANN001, ANN
             db.close()
         if appver.needs_update(request.url.path, ver, policy.min_native):
             status, code, message = errors.UPDATE_REQUIRED
+            request.state.dana_code = code  # A6 ⑫ 7일 건수
             return JSONResponse(errors.body(code, message, min_native=policy.min_native), status_code=status)
     return await call_next(request)
 
@@ -117,10 +118,13 @@ async def count_server_errors(request: Request, call_next):  # noqa: ANN001, ANN
     """A1 상태판(희성님 12/13 카드 A): 5xx를 시간 · 상태 · 경로 묶음으로 센다(error_tally).
     내용 · 주소 값은 남기지 않음"""
     response = await call_next(request)
-    if response.status_code >= 500:
+    # A6 ⑫: 업무 오류 코드(4xx, 예: FAM0004)도 코드별로 센다. 관리자 API 자신의 코드(ADM)는 세지 않는다
+    code = getattr(request.state, "dana_code", None)
+    code = code if code and not code.startswith("ADM") and response.status_code < 500 else None
+    if response.status_code >= 500 or code:
         db = session_factory()()
         try:
-            history.tally(db, response.status_code, request.url.path)
+            history.tally(db, code or response.status_code, request.url.path)
         except Exception:  # noqa: BLE001 — 세기가 실패해도 응답은 그대로
             log.warning("error_tally 실패")
         finally:

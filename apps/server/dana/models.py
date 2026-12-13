@@ -297,6 +297,20 @@ class AdminAudit(Base):
     result: Mapped[str] = mapped_column(String(10))
 
 
+class AdminSetting(Base):
+    """관리자 웹에서 바꾸는 운영 값(A6, 0046). 지금은 cost_credit('금액@기준일') 하나.
+
+    바꿀 때마다 admin_audit에도 남는다.
+    """
+
+    __tablename__ = "admin_setting"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    updated_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 # ── 운영 이력(관리자 웹 A1, DB-ADM-03 · 04 · 05). 기록 내용(이름 · 약 · 증상)은 두지 않는다. 보관 90일
 
 

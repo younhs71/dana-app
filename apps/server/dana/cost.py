@@ -3,7 +3,8 @@
 - 서버 관리 ID로 Cost Management API를 읽는다(범위 = 다나 리소스 그룹, 권한 Cost Management Reader만).
 - 실제값(MonthToDate)과 이번 달 추정(forecast)을 6시간마다 한 번 job_run(job=cost) 요약에 남긴다.
 - Azure 비용 데이터는 8~24시간 늦게 들어오므로 '실제값 기준 날'(마지막 비용이 잡힌 날)을 같이 둔다.
-- 학생 크레딧 잔액은 API로 읽히지 않아 설정값(DANA_COST_CREDIT='금액@기준일')을 '수동'으로 보여 준다.
+- 학생 크레딧 잔액은 API로 읽히지 않아 손으로 넣은 값('금액@기준일')을 '수동'으로 보여 준다. A6부터 관리자 웹 ⑪에서
+  넣고(admin_setting.cost_credit, 감사 남음), 그 값이 없을 때만 서버 설정값 DANA_COST_CREDIT를 예비로 쓴다.
 """
 
 import calendar
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import history
 from .config import settings
-from .models import JobRun
+from .models import AdminSetting, JobRun
 
 log = logging.getLogger("dana.cost")
 EVERY = timedelta(hours=6)
@@ -101,8 +102,11 @@ def read(scope: str, today: date, post: Post = http_post) -> dict:
     }
 
 
-def credit() -> dict | None:
-    raw = (settings().cost_credit or "").strip()
+CREDIT_KEY = "cost_credit"
+
+
+def parse_credit(raw: str | None) -> dict | None:
+    raw = (raw or "").strip()
     if "@" not in raw:
         return None
     amount, _, on = raw.partition("@")
@@ -110,6 +114,17 @@ def credit() -> dict | None:
         return {"amount": float(amount), "on": date.fromisoformat(on.strip()).isoformat()}
     except ValueError:
         return None
+
+
+def credit(db: Session | None = None) -> dict | None:
+    """크레딧 잔액(수동): 관리자 웹에서 넣은 값(admin_setting) → 없으면 서버 설정값. source로 어디서 왔는지 알린다"""
+    if db is not None:
+        row = db.get(AdminSetting, CREDIT_KEY)
+        got = parse_credit(row.value) if row is not None else None
+        if got is not None:
+            return got | {"source": "admin", "updated_at": history.as_iso(row.updated_at)}
+    got = parse_credit(settings().cost_credit)
+    return got | {"source": "env"} if got is not None else None
 
 
 def latest(db: Session) -> JobRun | None:

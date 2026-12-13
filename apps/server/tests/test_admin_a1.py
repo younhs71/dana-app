@@ -301,7 +301,7 @@ def test_cost_read_and_refresh(client, monkeypatch):
     s = json.loads(run.summary)
     assert s == {"actual": 6.4, "forecast": 9.8, "currency": "USD", "asof": "2026-12-06"}
     assert cost.refresh_if_due(db, at + timedelta(hours=1), fake) is None  # 6시간 안
-    assert cost.credit() == {"amount": 87.0, "on": "2026-12-01"}
+    assert cost.credit() == {"amount": 87.0, "on": "2026-12-01", "source": "env"}
 
     def broken(url, body):
         raise OSError("권한 없음")

@@ -68,6 +68,11 @@ ADMIN_TICKET_MISMATCH = (422, "ADM0011", "문의번호와 가구 · 권한이 �
 ADMIN_STEP_WAIT = (409, "ADM0012", "관리자가 한 명이라 1단계 뒤 10분이 지나야 2단계를 할 수 있어요")
 ADMIN_STEP_OTHER = (409, "ADM0013", "2단계는 1단계와 다른 관리자가 해야 해요")
 ADMIN_STEP_STATE = (409, "ADM0014", "이미 끝났거나 취소된 옮기기예요")
+# A6 감사 · 공지 · 설정 · 배너(ADM0061~, 같이 도는 A5와 겹치지 않게 61부터)
+ADMIN_BAD_LINK = (422, "ADM0061", "링크는 정해진 앱 화면(MN1 · X3 · X14c)이나 있는 공지만 고를 수 있어요")
+ADMIN_CONFIRM_IMPORTANT = (409, "ADM0062", "중요 공지는 가족 폰에 알림이 가요. 확인한 뒤 다시 눌러 주세요")
+ADMIN_BAD_PERIOD = (422, "ADM0063", "게시 기간이 맞지 않아요(끝 날이 시작 날보다 앞)")
+ADMIN_BAD_CREDIT = (422, "ADM0064", "크레딧 잔액은 0 이상 숫자, 기준일은 오늘이나 그 앞이어야 해요")
 
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
@@ -86,8 +91,9 @@ def body(code: str, message: str, **extra: object) -> dict:
 
 
 # 처리기는 Starlette 형식(Exception을 받음)에 맞추고 안에서 형을 좁힌다
-async def dana_error_handler(_: Request, exc: Exception) -> JSONResponse:
+async def dana_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DanaError)  # noqa: S101
+    request.state.dana_code = exc.code  # A6 ⑫: 바깥 미들웨어가 코드별 시간 건수로 센다(내용 · 주소 값은 안 남김)
     return JSONResponse(body(exc.code, exc.message, **exc.extra), status_code=exc.status)
 
 

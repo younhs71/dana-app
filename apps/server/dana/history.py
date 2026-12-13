@@ -274,10 +274,10 @@ def route_group(path: str) -> str:
     return ("/" + "/".join(parts))[:40] if parts else "/"
 
 
-def tally(db: Session, status: int, path: str) -> None:
-    """5xx 하나를 시간 칸에 더한다(같은 칸이 있으면 +1)"""
+def tally(db: Session, status: int | str, path: str) -> None:
+    """5xx 하나(code = '500') 또는 업무 오류 코드 하나('FAM0004', A6 ⑫)를 시간 칸에 더한다(같은 칸이면 +1)"""
     hour = now().replace(minute=0, second=0, microsecond=0)
-    key = {"hour": hour, "code": str(status), "route": route_group(path)}
+    key = {"hour": hour, "code": str(status)[:20], "route": route_group(path)}
     n = db.execute(
         sa.update(ErrorTally)
         .where(ErrorTally.hour == hour, ErrorTally.code == key["code"], ErrorTally.route == key["route"])
@@ -289,10 +289,22 @@ def tally(db: Session, status: int, path: str) -> None:
 
 
 def errors_since(db: Session, since: datetime, route_prefix: str | None = None) -> int:
-    q = sa.select(sa.func.coalesce(sa.func.sum(ErrorTally.count), 0)).where(ErrorTally.hour >= since)
+    q = sa.select(sa.func.coalesce(sa.func.sum(ErrorTally.count), 0)).where(
+        ErrorTally.hour >= since, ErrorTally.code.like("5%")
+    )
     if route_prefix:
         q = q.where(ErrorTally.route.like(f"{route_prefix}%"))
     return int(db.execute(q).scalar_one())
+
+
+def codes_since(db: Session, since: datetime) -> dict[str, int]:
+    """업무 오류 코드별 건수(A6 ⑫ 7일 건수). 5xx 칸(숫자 코드)은 뺀다"""
+    q = (
+        sa.select(ErrorTally.code, sa.func.sum(ErrorTally.count))
+        .where(ErrorTally.hour >= since, ~ErrorTally.code.like("5%"))
+        .group_by(ErrorTally.code)
+    )
+    return {c: int(n) for c, n in db.execute(q)}
 
 
 # ── 정리 ─────────────────────────────────────────────────────────────

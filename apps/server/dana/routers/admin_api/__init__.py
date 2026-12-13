@@ -44,3 +44,9 @@ from . import households, transfers  # noqa: E402
 
 router.include_router(households.router)
 router.include_router(transfers.router)
+
+# A6 감사 · 공지 · 설정 · 배너(SRV-ADM-11~14): 감사 이력 · 문서 판 · 코드 · 설정값 · 메시지 · 공지 · 배너
+from . import audit, catalog, notices  # noqa: E402
+
+for _r in (audit.router, catalog.router, notices.router):
+    router.include_router(_r)

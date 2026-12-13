@@ -335,7 +335,10 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
         errs = [
             {"hour": history.as_iso(e.hour), "code": e.code, "route": e.route, "count": e.count}
             for e in db.scalars(
-                sa.select(ErrorTally).where(ErrorTally.hour >= day).order_by(ErrorTally.hour.desc()).limit(50)
+                sa.select(ErrorTally)
+                .where(ErrorTally.hour >= day, ErrorTally.code.like("5%"))
+                .order_by(ErrorTally.hour.desc())
+                .limit(50)
             )
         ]
         db.commit()
