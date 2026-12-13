@@ -1,0 +1,68 @@
+// 화면 글자 모양(서울 시각 · 숫자 · 돈). 서버는 UTC ISO로 주고 화면은 서울 시각으로만 보여 준다.
+const TZ = 'Asia/Seoul'
+
+function parts(iso: string) {
+  const f = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    weekday: 'short',
+    hourCycle: 'h23',
+  })
+  const out: Record<string, string> = {}
+  for (const p of f.formatToParts(new Date(iso))) out[p.type] = p.value
+  return out
+}
+
+/** 12:10 */
+export function hm(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const p = parts(iso)
+  return `${p.hour}:${p.minute}`
+}
+
+/** 12/7 */
+export function md(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const p = parts(iso)
+  return `${p.month}/${p.day}`
+}
+
+/** 12/7 01:00 */
+export function mdhm(iso: string | null | undefined): string {
+  return iso ? `${md(iso)} ${hm(iso)}` : '—'
+}
+
+/** 12월 7일 (월) 12:10 */
+export function headDate(iso: string): string {
+  const p = parts(iso)
+  return `${p.month}월 ${p.day}일 (${p.weekday}) ${p.hour}:${p.minute}`
+}
+
+/** 2026-12-01 → 12/1 */
+export function dayOnly(ymd: string | null | undefined): string {
+  if (!ymd) return '—'
+  const [, m, d] = ymd.split('-').map(Number)
+  return `${m}/${d}`
+}
+
+export const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString('ko-KR'))
+
+/** 통화 기호를 붙인 돈(USD $6.40 · KRW ₩8,800) */
+export function money(v: number | null | undefined, currency: string | null | undefined): string {
+  if (v === null || v === undefined) return '—'
+  if ((currency ?? 'USD').toUpperCase() === 'KRW') return `₩${Math.round(v).toLocaleString('ko-KR')}`
+  return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`
+}
+
+/** 지금부터 몇 시간 전(정수, 버림) */
+export function hoursSince(iso: string | null | undefined, now: string): number {
+  if (!iso) return 0
+  return Math.max(0, Math.floor((new Date(now).getTime() - new Date(iso).getTime()) / 3_600_000))
+}
+
+/** ① ② … (20까지) */
+export const circled = (n: number) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : String(n))

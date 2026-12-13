@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import errors, sync
+from .. import errors, history, sync
 from ..access import Actor, current_actor, require_person
 from ..db import get_db
 
@@ -40,4 +40,7 @@ def pull(
 ) -> dict:
     """seq > since. 새로 챙기게 된 사람은 person_id를 주고 since=0으로 한 번 받는다."""
     require_person(actor)
-    return sync.pull(db, actor, since, limit, person_id)
+    out = sync.pull(db, actor, since, limit, person_id)
+    if person_id is None:  # 새로 챙기게 된 사람만 따로 받는 것은 이 폰의 순번이 아니다
+        history.pulled(db, actor.device_id, int(out["next"]))  # A1: 폰이 받아 간 순번(실행 이력 · 동기화 지연)
+    return out

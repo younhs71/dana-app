@@ -1,8 +1,9 @@
 /*
- * dana-admin.css v4.0 — 관리자 웹 디자인 원본(ADM-CMN-02, 관리자 개발 계획서 v4.0 4장).
+ * dana-admin.css v4.1 — 관리자 웹 디자인 원본(ADM-CMN-02, 관리자 개발 계획서 v4.0 4장).
  * 값은 관리자 와이어프레임 v4.2(22장)가 그린 값에서 뽑았다(색 47 · 글자 9단계 · 모서리 10단계 · 높이 10단계).
  * 앱 dana-b4.css와 따로 둔다(관리자 새 화면은 기존 관리자 값 그대로, 12/12). 화면 코드는 이 토큰만 쓴다.
  * 판 올림: 묶음(A1~A6)에서 부품을 더할 때 이 파일 판을 올리고 30_디자인 원본도 같이 고친다.
+ * v4.1(A1): 상태 카드 · 패널 · 표 · 단계 줄 · 조치 카드 · 이유 칸(칩) · 버튼 4종, 토큰 --a-on-acc 하나 더함.
  */
 :root {
   /* ── 바탕 · 글자 · 선 ── */
@@ -25,6 +26,7 @@
   --a-acc-ink: #1d3f9e;
   --a-acc-soft: #e0eaff;
   --a-acc-soft-2: #f5f8ff;
+  --a-on-acc: #ffffff; /* 파랑 바탕 위 글자 */
 
   /* ── 상태: 정상(초록) · 주의(주황) · 실패(빨강) ── */
   --a-ok: #1e7a46;
@@ -256,5 +258,493 @@ body {
 .a-deny-title {
   font-size: var(--a-t-xl);
   font-weight: var(--a-w-bold);
+  color: var(--a-bad);
+}
+
+/* ══ A1 부품(v4.1): 관리자 와이어프레임 v4.2 A0 · ①-2 · ①-3 값 ══ */
+
+/* ── 화면 머리(제목 아래로 쌓는 것) ── */
+.a-head-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.a-back,
+.a-link {
+  font-size: var(--a-t-md);
+  color: var(--a-acc);
+  text-decoration: none;
+}
+.a-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.a-chips {
+  display: flex;
+  gap: 8px;
+  font-size: var(--a-t-sm);
+}
+.a-chip {
+  padding: 3px 8px;
+  border-radius: var(--a-r-tag);
+  background: var(--a-surface-2);
+  color: var(--a-sub);
+}
+.a-chip.is-ok {
+  background: var(--a-ok-soft);
+  color: var(--a-ok);
+}
+.a-chip.is-bad {
+  background: var(--a-bad-soft);
+  color: var(--a-bad);
+}
+.a-sr {
+  position: absolute;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.a-mute-text {
+  color: var(--a-sub);
+}
+
+/* ── 상태 카드(A0) ── */
+.a-grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.a-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.a-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.a-stat {
+  background: var(--a-surface);
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r-card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--a-ink);
+}
+.a-stat.is-bad {
+  background: var(--a-bad-soft);
+  border-color: var(--a-bad-line);
+}
+.a-stat.is-warn {
+  background: var(--a-warn-soft);
+  border-color: var(--a-warn-line);
+}
+.a-stat.is-link:focus-visible,
+.a-watch:focus-visible {
+  outline: 2px solid var(--a-acc);
+  outline-offset: 1px;
+}
+.a-stat-label {
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+}
+.a-pill {
+  border: 1px solid var(--a-warn);
+  border-radius: var(--a-r-xs);
+  padding: 0 4px;
+  font-size: var(--a-t-xs);
+}
+.a-stat-num {
+  font-size: var(--a-t-num);
+  font-weight: var(--a-w-bold);
+}
+.a-stat-num.is-ok {
+  color: var(--a-ok);
+}
+.a-stat-num.is-warn {
+  color: var(--a-warn);
+}
+.a-stat-num.is-bad {
+  color: var(--a-bad);
+}
+.a-stat-unit {
+  font-size: var(--a-t-sm);
+  font-weight: var(--a-w-mid);
+  color: var(--a-sub);
+}
+.a-stat-sub {
+  font-size: var(--a-t-sm);
+  color: var(--a-sub);
+}
+.a-stat.is-bad .a-stat-sub {
+  color: var(--a-bad-ink);
+}
+.a-stat.is-warn .a-stat-sub {
+  color: var(--a-warn-ink);
+}
+.a-stat-foot {
+  font-size: var(--a-t-xs);
+  color: var(--a-sub);
+}
+
+/* ── 패널 · 표 ── */
+.a-panel {
+  background: var(--a-surface);
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.a-panel-8 {
+  gap: 8px;
+}
+.a-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.a-panel-head.is-base {
+  align-items: baseline;
+}
+.a-h2 {
+  margin: 0;
+  font-size: var(--a-t-xl);
+}
+.a-h2-sm {
+  margin: 0;
+  font-size: var(--a-t-lg);
+}
+.a-h3 {
+  margin: 4px 0 0;
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+}
+.a-note {
+  font-size: var(--a-t-sm);
+  color: var(--a-sub);
+}
+.a-watch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--a-h-44);
+  padding: 0 12px;
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r);
+  text-decoration: none;
+  color: var(--a-ink);
+}
+.a-watch-no.is-bad {
+  color: var(--a-bad);
+}
+.a-watch-no.is-warn {
+  color: var(--a-warn);
+}
+.a-link-sm {
+  font-size: var(--a-t-md);
+  color: var(--a-acc);
+}
+.a-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--a-t-md);
+}
+.a-table th {
+  text-align: left;
+  color: var(--a-sub);
+  font-weight: var(--a-w-mid);
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--a-line-soft);
+}
+.a-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--a-bg-page);
+}
+.a-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.a-res {
+  font-weight: var(--a-w-bold);
+}
+.a-res.is-ok {
+  color: var(--a-ok);
+}
+.a-res.is-partial {
+  color: var(--a-warn);
+}
+.a-res.is-fail {
+  color: var(--a-bad);
+}
+.a-res.is-skipped,
+.a-res.is-running {
+  color: var(--a-sub);
+}
+
+/* ── 버튼 · 입력 ── */
+.a-btn {
+  border-radius: var(--a-r);
+  font: inherit;
+  cursor: pointer;
+  min-height: var(--a-h-36);
+  padding: 0 12px;
+  border: 1px solid var(--a-acc);
+  background: var(--a-surface);
+  color: var(--a-acc);
+}
+.a-btn-primary {
+  border-radius: var(--a-r);
+  font: inherit;
+  font-weight: var(--a-w-bold);
+  cursor: pointer;
+  text-decoration: none;
+  min-height: var(--a-h-44);
+  border: 0;
+  background: var(--a-acc);
+  color: var(--a-on-acc);
+}
+.a-btn-outline {
+  border-radius: var(--a-r);
+  font: inherit;
+  font-weight: var(--a-w-bold);
+  cursor: pointer;
+  min-height: var(--a-h-44);
+  border: 1px solid var(--a-acc);
+  background: var(--a-surface);
+  color: var(--a-acc);
+}
+.a-btn-plain {
+  border-radius: var(--a-r);
+  font: inherit;
+  font-weight: var(--a-w-bold);
+  cursor: pointer;
+  min-height: var(--a-h-44);
+  border: 1px solid var(--a-line);
+  background: var(--a-surface);
+  color: var(--a-ink);
+}
+.a-btn:disabled,
+.a-btn-primary:disabled,
+.a-btn-outline:disabled,
+.a-btn-plain:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.a-btn:focus-visible,
+.a-btn-primary:focus-visible,
+.a-btn-outline:focus-visible,
+.a-btn-plain:focus-visible,
+.a-input:focus-visible,
+.a-reason-chip:focus-visible {
+  outline: 2px solid var(--a-acc);
+  outline-offset: 1px;
+}
+.a-btn-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  font-size: var(--a-t-body);
+}
+.a-cta {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  font-size: var(--a-t-body);
+}
+.a-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--a-t-md);
+}
+.a-field-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.a-input {
+  min-height: var(--a-h-36);
+  padding: 0 10px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r);
+  font: inherit;
+  min-width: 0;
+}
+.a-inline-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.a-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.a-reason-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.a-reason-chip {
+  font: inherit;
+  font-size: var(--a-t-sm);
+  padding: 3px 8px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r-tag);
+  background: var(--a-surface-3);
+  color: var(--a-ink-3);
+  cursor: pointer;
+}
+.a-reason-chip[aria-pressed='true'] {
+  border-color: var(--a-acc);
+  background: var(--a-acc-soft-2);
+  color: var(--a-acc-ink);
+}
+
+/* ── 사건 따라가기(①-2): 단계 줄 + 오른쪽 판단 ── */
+.a-split {
+  display: flex;
+  gap: 16px;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+.a-steps {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--a-surface);
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r-card);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+}
+.a-step {
+  display: grid;
+  grid-template-columns: 52px 24px minmax(0, 1fr) 82px;
+  gap: 8px;
+  align-items: start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--a-bg-page);
+}
+.a-step-time {
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+  font-variant-numeric: tabular-nums;
+}
+.a-dot {
+  width: var(--a-h-dot);
+  height: var(--a-h-dot);
+  border-radius: var(--a-r);
+  margin-top: 4px;
+  background: var(--a-mute);
+}
+.a-dot.is-ok {
+  background: var(--a-ok);
+}
+.a-dot.is-break {
+  background: var(--a-bad);
+}
+.a-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.a-step-title {
+  font-size: var(--a-t-body);
+  font-weight: var(--a-w-mid);
+}
+.a-step-sub {
+  font-size: var(--a-t-sm);
+  color: var(--a-sub);
+}
+.a-badge {
+  justify-self: end;
+  font-size: var(--a-t-sm);
+  padding: 2px 8px;
+  border-radius: var(--a-r-tag);
+  background: var(--a-surface-2);
+  color: var(--a-sub);
+}
+.a-badge.is-ok {
+  background: var(--a-ok-soft);
+  color: var(--a-ok);
+}
+.a-badge.is-break {
+  background: var(--a-bad-soft);
+  color: var(--a-bad);
+}
+.a-aside {
+  flex: 0 0 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.a-card-8 {
+  gap: 8px;
+}
+.a-p {
+  margin: 0;
+  font-size: var(--a-t-md);
+  line-height: 1.55;
+}
+.a-ol {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--a-t-md);
+  line-height: 1.55;
+}
+
+/* ── 조치 카드(①-3) ── */
+.a-act {
+  background: var(--a-surface);
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r-card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.a-act.is-on {
+  border: 2px solid var(--a-acc);
+}
+.a-act-kicker {
+  font-size: var(--a-t-sm);
+  color: var(--a-sub);
+  font-weight: var(--a-w-bold);
+}
+.a-act-kicker.is-acc {
+  color: var(--a-acc);
+}
+.a-act-desc {
+  margin: 0;
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+  line-height: 1.5;
+}
+.a-act-facts {
+  font-size: var(--a-t-md);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.a-done {
+  font-size: var(--a-t-md);
+  background: var(--a-ok-soft);
+  color: var(--a-ok);
+  border-radius: var(--a-r);
+  padding: 8px 10px;
+  line-height: 1.5;
+}
+.a-done.is-fail {
+  background: var(--a-bad-soft);
   color: var(--a-bad);
 }

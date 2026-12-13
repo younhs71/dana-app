@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, rows
+from . import crypto, errors, history, rows
 from .access import Actor, bypass
 from .models import (
     AppPolicy,
@@ -407,7 +407,9 @@ def push_owner(db: Session, pid: str) -> int:
             token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
         except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
             continue
-        sent += 1 if fcm.try_send(token, "support")[0] else 0
+        ok, reason = fcm.try_send(token, "support")
+        sent += 1 if ok else 0
+        history.push_logged(db, str(dev.id), "support", ok, reason)  # A1
     return sent
 
 

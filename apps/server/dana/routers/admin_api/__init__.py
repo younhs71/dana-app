@@ -19,3 +19,11 @@ def me(request: Request, admin: Admin = Depends(current_admin), db: Session = De
     db.add(AdminAccessLog(action="admin_web_open", target=admin.alias, ip_hash=None))
     db.commit()
     return {"alias": admin.alias, "role": admin.role, "role_word": ROLE_WORD.get(admin.role, admin.role)}
+
+
+# A1 상태판 · 실행 이력 · 조치(계획서 v4.0 SRV-ADM-02 · 03 · 04)
+from . import devices, events, status  # noqa: E402
+
+router.include_router(status.router)
+router.include_router(events.router)
+router.include_router(devices.router)

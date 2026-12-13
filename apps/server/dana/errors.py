@@ -57,6 +57,8 @@ NEED_SHARE_CONSENT = (409, "FAM0010", "가족과 기록을 나누는 동의(④)
 ADMIN_NO_LOGIN = (401, "ADM0001", "관리자 로그인이 필요합니다")
 ADMIN_NOT_LISTED = (403, "ADM0002", "관리자 명단에 없거나 꺼진 계정입니다")
 ADMIN_NEED_REASON = (422, "ADM0003", "조치 이유를 적어 주세요")
+ADMIN_ALREADY_RERUN = (409, "ADM0004", "같은 구간을 오늘 이미 다시 돌렸어요(중복 방지 키)")
+ADMIN_TARGET_NOT_FOUND = (404, "ADM0005", "없는 대상입니다(사건 · 기기 · 사람)")
 
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")

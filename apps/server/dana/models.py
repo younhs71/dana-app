@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, Uuid
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -39,6 +39,9 @@ class Device(Base):
     # D-070: 초대 코드 틀린 수(10분 창). 메모리에 두면 컨테이너가 0대로 줄었다 다시 뜰 때 셈이 사라진다
     code_fail_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     code_fail_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A1(DB-ADM-04): 이 폰이 마지막으로 받아 간 서버 순번과 때(실행 이력 '받아 감' 단계 · 상태판 동기화 지연)
+    last_pull_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    last_pull_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class WebBundle(Base):
@@ -283,6 +286,83 @@ class AdminAudit(Base):
     target: Mapped[str | None] = mapped_column(String(60), nullable=True)
     reason: Mapped[str] = mapped_column(Text)
     result: Mapped[str] = mapped_column(String(10))
+
+
+# ── 운영 이력(관리자 웹 A1, DB-ADM-03 · 04 · 05). 기록 내용(이름 · 약 · 증상)은 두지 않는다. 보관 90일
+
+
+class JobRun(Base):
+    """작업 실행 이력: tick · 약 배치(원천마다) · 비용 읽기. 관리자 다시 돌리기는 run_by=admin + 중복 방지 키"""
+
+    __tablename__ = "job_run"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    job: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result: Mapped[str] = mapped_column(String(10), default="running")
+    error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    range_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    range_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rows_done: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 건수 요약 JSON(보호자 알림 수 · 비용 등 숫자만)
+    summary: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    run_by: Mapped[str] = mapped_column(String(10), default="schedule")
+    admin_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(80), unique=True, nullable=True)
+
+
+class PushLog(Base):
+    """푸시 결과. 토큰 · 내용 없이 기기 · 종류 · 성공 · FCM 사유 코드만"""
+
+    __tablename__ = "push_log"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    device_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    ok: Mapped[bool] = mapped_column(Boolean)
+    reason: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    event_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+
+
+class EventTrace(Base):
+    """사건 추적 서버 단계(사건 ID = 물음 subject_key, 예: dose:<회차 id>). 폰 단계는 P1"""
+
+    __tablename__ = "event_trace"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    event_id: Mapped[str] = mapped_column(String(80), index=True)
+    step: Mapped[str] = mapped_column(String(30))
+    device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    result: Mapped[str] = mapped_column(String(10), default="ok")
+    ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # D1: 보호자 알림이 '예정 + 간격'보다 늦게 나간 분(tick 20분마다라 최대 20분 안팎)
+    late_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class HouseholdAlias(Base):
+    """가명 가구 ID(H-xxx). 챙김 받는 사람(기준 사람) 하나에 한 줄, 한 번 정하면 바뀌지 않는다"""
+
+    __tablename__ = "household_alias"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    alias: Mapped[str] = mapped_column(String(10), unique=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ErrorTally(Base):
+    """서버 오류 건수(시간 단위). 코드는 HTTP 상태(예: 500), 경로는 앞 두 마디(/v1/drugs)"""
+
+    __tablename__ = "error_tally"
+
+    hour: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    route: Mapped[str] = mapped_column(String(40), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Transfer(Base):
