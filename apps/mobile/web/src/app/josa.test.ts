@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { josa } from './josa'
 
-describe('조사', () => {
+describe('UT-COM-01 조사', () => {
   it('받침에 따라 고른다', () => {
     expect(josa('하늘', '는')).toBe('하늘은')
     expect(josa('하늘이', '가')).toBe('하늘이가')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { telHref, telOnly, telShow } from './tel'
 
-describe('전화번호', () => {
+describe('UT-COM-12 전화번호', () => {
   it('숫자만 남기고 길이를 본다', () => {
     expect(telOnly('010-1234-5678')).toBe('01012345678')
     expect(telOnly('12')).toBe('')

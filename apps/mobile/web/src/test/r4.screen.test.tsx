@@ -41,14 +41,14 @@ async function dose(ctx: ReturnType<typeof makeCtx>, person: string, at: string)
 }
 
 describe('D-060 · DEC-017 ①', () => {
-  it('1시간 넘게 남은 회차는 시각만, 답 버튼 없음', async () => {
+  it('UT-C1-03: 1시간 넘게 남은 회차는 시각만, 답 버튼 없음', async () => {
     const { ctx, me } = await family()
     const d = await dose(ctx, me, '12:00')
     renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T07:00:00`)} />, ctx, me)
     expect(await screen.findByTestId('C1-later')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '먹었어요' })).toBeNull()
   })
-  it('1시간 안이면 답 버튼', async () => {
+  it('UT-C1-04: 1시간 안이면 답 버튼', async () => {
     const { ctx, me } = await family()
     const d = await dose(ctx, me, '12:00')
     renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T11:10:00`)} />, ctx, me)

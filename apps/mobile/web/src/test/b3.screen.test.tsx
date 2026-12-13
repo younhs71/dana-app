@@ -87,7 +87,7 @@ describe('B3 새 약 등록', () => {
 })
 
 describe('B3 C10 먹은 시각', () => {
-  it('5분 전을 고르면 한 줄이 바뀌고, 이 시각으로 기록 → 그 시각', async () => {
+  it('UT-C10-05: 5분 전을 고르면 한 줄이 바뀌고, 이 시각으로 기록 → 그 시각', async () => {
     const now = new Date(2026, 11, 7, 8, 31)
     const onPick = vi.fn()
     const dose = {

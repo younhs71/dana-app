@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { supply } from './supply'
 
-describe('남은 약 · 다음 진료', () => {
+describe('UT-COM-04 남은 약 · 다음 진료', () => {
   const now = Date.parse('2026-12-05T09:00:00+09:00')
   it('가장 빨리 끝나는 약과 가장 가까운 진료', () => {
     const s = supply(

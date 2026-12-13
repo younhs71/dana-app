@@ -11,7 +11,7 @@ const rec = (place: string, name: string, date: string, sev: number, by = P) => 
   entered_by: by,
 })
 
-describe('보여 줄 한 장', () => {
+describe('UT-COM-06 보여 줄 한 장', () => {
   const input = {
     person: P,
     records: [

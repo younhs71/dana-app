@@ -4,7 +4,7 @@ import { parseEnvelope, slotsFor } from './envelope'
 const L = (...t: string[]) => t.map((text) => ({ text }))
 const TODAY = '2026-12-05'
 
-describe('약봉투 읽기', () => {
+describe('UT-COM-11 약봉투 읽기', () => {
   it('표 모양 봉투: 이름·양·며칠분·하루 횟수·받은 날·병원·약국', () => {
     const e = parseEnvelope(
       L(

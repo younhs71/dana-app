@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { collect, toCsv, toJson } from './exportRecords'
 import { memoryStore } from './store'
 
-describe('내 기록 내보내기(X7)', () => {
+describe('UT-COM-13 내 기록 내보내기(X7)', () => {
   it('한 사람 기록만, CSV는 BOM·수식 막기·따옴표', async () => {
     const s = memoryStore('me', () => new Date('2026-12-05T09:00:00'))
     await s.write('symptom_record', {
