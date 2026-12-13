@@ -18,6 +18,7 @@ from .config import settings
 from .db import session_factory
 from .routers import (
     admin,
+    admin_api,
     app_version,
     devices,
     drugs,
@@ -32,6 +33,7 @@ from .routers import (
     sync,
     transfers,
 )
+from .routers.admin_api import web as admin_web
 
 log = logging.getLogger("dana.api")
 
@@ -83,6 +85,7 @@ app.include_router(drugs.router)
 app.include_router(support.router)
 app.include_router(legal.router)
 app.include_router(notices.router)
+app.include_router(admin_api.router)
 app.include_router(admin.router)
 
 if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1로 띄웠을 때만
@@ -91,6 +94,12 @@ if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1�
     app.include_router(test_faults.router)
 
     app.middleware("http")(test_faults.apply)
+
+
+@app.middleware("http")
+async def admin_host_gate(request: Request, call_next):  # noqa: ANN001, ANN201
+    """관리자 화면 · /admin/api는 관리자 이름(dana-admin)으로만(SRV-ADM-20)."""
+    return await admin_web.gate(request, call_next)
 
 
 @app.middleware("http")

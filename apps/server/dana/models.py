@@ -249,6 +249,42 @@ class AdminAccessLog(Base):
     ip_hash: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
+class AdminUser(Base):
+    """관리자 웹 운영자(DB-ADM-01, 데이터 사전 v4.7). 메일 원문은 두지 않는다(해시만).
+
+    명단 원문은 Cloudflare · GitHub Secrets에만.
+
+    처음 들어올 때 서버가 만든다(별명 '운영자 A'부터 차례로, 역할 기술운영). 끄면(enabled=false) 명단에 있어도 403.
+    """
+
+    __tablename__ = "admin_user"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    email_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    alias: Mapped[str] = mapped_column(String(20), unique=True)
+    role: Mapped[str] = mapped_column(String(20), default="ops")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AdminAudit(Base):
+    """관리자 조치 감사(DB-ADM-02). 누가 · 무엇을 · 어디에 · 왜 · 결과.
+
+    더하기만(PostgreSQL RLS로 고치기 · 지우기 막힘).
+    """
+
+    __tablename__ = "admin_audit"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    admin_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), index=True)
+    action: Mapped[str] = mapped_column(String(40))
+    target: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    reason: Mapped[str] = mapped_column(Text)
+    result: Mapped[str] = mapped_column(String(10))
+
+
 class Transfer(Base):
     """새 폰으로 옮기기(X7t · O03a · O03b, 아키텍처 v4.0 3.2 · AQ-06). 서버에만 둔다.
 

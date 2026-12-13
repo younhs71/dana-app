@@ -2,6 +2,7 @@
 #   apps/server/**           → server  (pytest → 이미지 → dana-api 배포)
 #   apps/mobile/web/**       → web     (vitest → 빌드 → 크기 예산 → 서명 → 서버에 화면 묶음 등록)
 #   apps/mobile/android/**   → android (단위 시험 → APK). 브리지 판이 바뀔 때만 생긴다
+#   apps/admin/**            → admin   (린트 · vitest · 빌드 · 디자인 4검사 1280×900 · 접근성). 배포는 서버 이미지에 같이 실림(D-A1 '나')
 #   infra/**                 → infra   (Bicep 검증만. 배포는 수동)
 # 어디서 돌릴지(구앱과 같음): 저장소 변수 CI_RUNNER(데스크탑 러너 라벨 dana-emu)가 있으면 시험·빌드(changes·server·web·android)를
 # 그 러너에서(GitHub 무료 분량을 쓰지 않음, server는 Docker 필요). 없으면 GitHub 러너. 러너 PC를 오래 끌 때는 CI_RUNNER를 지운다.
@@ -34,6 +35,7 @@ jobs:
       web: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.web }}
       android: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.android }}
       infra: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.infra }}
+      admin: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.admin }}
     steps:
       - uses: actions/checkout@v4
       - id: f
@@ -54,6 +56,9 @@ jobs:
               - 'apps/mobile/web/src/bridge/**'
             infra:
               - 'infra/**'
+            admin:
+              - 'apps/admin/**'
+              - '.github/workflows/ci.yml'
 
   server:
     needs: changes
@@ -100,12 +105,53 @@ jobs:
       - name: 알려진 취약점 없는지(서버 의존성, 보안설계서 11장)
         run: pip install -q pip-audit && pip-audit -r requirements.txt
 
+  # CI-ADM-01 관리자 화면(관리자 개발 계획서 v4.0 8장, 희성님 CI 변경 승인 12/13): 앱 web과 같은 도구 · 같은 디자인 검사(①~③ vitest, ④ 1280×900)
+  admin:
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+      - run: npm ci
+      - name: 알려진 취약점 없는지(관리자 화면에 들어가는 것만)
+        run: npm audit --omit=dev --audit-level=high
+      - name: 코드 표준 (eslint · prettier)
+        run: npm run lint
+      - name: 단위 · 디자인 검사 ①~③ (vitest)
+        run: npx vitest run
+      - run: npx tsc -b
+      - run: npx vite build
+      - name: 접근성(axe) · 디자인 화면 비교 ④ (Playwright 1280×900, 기준 그림 차이 0.5% 이하)
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
+          (npx vite preview --port 4174 &) && sleep 3
+          node tests/visual/a11y.mjs
+          node tests/visual/capture.mjs
+          node tests/visual/compare.mjs
+      - name: 화면 캡처 올리기(기준 그림 승인 · 차이 확인용)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-visual-${{ github.run_number }}
+          path: apps/admin/tests/visual/out
+          retention-days: 14
+          if-no-files-found: ignore
+
   server-deploy:
-    # 서버 코드 또는 인프라(Bicep·도메인)가 바뀌면 배포한다
-    needs: [changes, server]
+    # 서버 코드 · 인프라(Bicep·도메인) · 관리자 화면(같은 이미지)이 바뀌면 배포한다
+    needs: [changes, server, admin]
     outputs:
       url: ${{ steps.deploy.outputs.url }}
-    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && needs.admin.result != 'failure' && needs.admin.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.admin == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -117,6 +163,16 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # D-A1 '나': 관리자 화면은 같은 서버 이미지에 넣어 dana-admin 이름으로만 내려준다(apps/server/dana/admin_static, 커밋 안 함)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+      - name: 관리자 화면 빌드 → 서버 이미지에 넣기
+        run: |
+          cd apps/admin && npm ci && npx vite build
+          rm -rf ../server/dana/admin_static && cp -r dist ../server/dana/admin_static
       # 학생 구독은 ACR Tasks(az acr build)가 막혀 있어 러너에서 docker로 만들어 올린다
       - name: 이미지 만들기(러너) · 올리기
         run: |
@@ -126,10 +182,30 @@ jobs:
           docker push "$IMG"
           echo "IMG=$IMG" >> "$GITHUB_ENV"
       # DNS(Cloudflare)가 준비된 도메인만 붙인다. 아직이면 넣을 CNAME·TXT 값을 작업 요약에 적는다
-      - name: 사용자 도메인 확인(dana-api·dana.yoonmaru.com)
+      # CI-ADM-02 관리자 이름 인증서(D-A2): Secrets의 Origin CA PEM 두 개 → 임시 PFX(러너 임시 폴더, 끝나면 지움). 없으면 관리자 웹은 꺼진 채
+      - name: 관리자 인증서 준비(Origin CA, 있을 때만)
+        id: admcert
+        env:
+          CERT: ${{ secrets.DANA_ADMIN_ORIGIN_CERT }}
+          KEY: ${{ secrets.DANA_ADMIN_ORIGIN_KEY }}
+        run: |
+          if [ -n "$CERT" ] && [ -n "$KEY" ]; then
+            umask 077
+            printf '%s\n' "$CERT" > "$RUNNER_TEMP/adm.crt"; printf '%s\n' "$KEY" > "$RUNNER_TEMP/adm.key"
+            PW=$(openssl rand -hex 24)
+            openssl pkcs12 -export -in "$RUNNER_TEMP/adm.crt" -inkey "$RUNNER_TEMP/adm.key" -out "$RUNNER_TEMP/adm.pfx" -passout "pass:$PW"
+            echo "::add-mask::$PW"
+            echo "ADMIN_PFX_PW=$PW" >> "$GITHUB_ENV"
+            rm -f "$RUNNER_TEMP/adm.crt" "$RUNNER_TEMP/adm.key"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 사용자 도메인 확인(dana-api·dana·dana-admin.yoonmaru.com)
         id: dom
         env:
           DOMAINS: ${{ vars.DANA_DOMAINS || 'on' }}
+          ADMIN_CERT_READY: ${{ steps.admcert.outputs.ready }}
         run: bash infra/domain.sh "${{ vars.AZURE_RESOURCE_GROUP }}" >> "$GITHUB_OUTPUT"
       - name: 배포(Bicep — 인프라와 서버를 한 번에, 다시 돌려도 같음)
         id: deploy
@@ -137,13 +213,21 @@ jobs:
           INTERNAL: ${{ secrets.DANA_INTERNAL_SECRET }}
           FCM_SA: ${{ secrets.DANA_FCM_SERVICE_ACCOUNT }}
           DATA_KEY: ${{ secrets.DANA_DATA_GO_KR_KEY }}
+          CF_TEAM: ${{ secrets.DANA_CF_ACCESS_TEAM }}
+          CF_AUD: ${{ secrets.DANA_CF_ACCESS_AUD }}
+          ADMIN_EMAILS: ${{ secrets.DANA_ADMIN_EMAILS }}
         run: |
           # 비밀값(JSON)은 명령줄이 아니라 러너 임시 매개변수 파일로 넘긴다(끝나면 지움)
           PF="$RUNNER_TEMP/secret-params.json"
-          trap 'rm -f "$PF"' EXIT
+          trap 'rm -f "$PF" "$RUNNER_TEMP/adm.pfx"' EXIT
+          PFX=""; [ -f "$RUNNER_TEMP/adm.pfx" ] && PFX=$(base64 -w0 "$RUNNER_TEMP/adm.pfx")
           jq -n --arg i "$INTERNAL" --arg f "$FCM_SA" --arg d "$DATA_KEY" \
+            --arg ah "${{ steps.dom.outputs.admin_host }}" --arg ap "$PFX" --arg aw "${ADMIN_PFX_PW:-}" \
+            --arg ct "$CF_TEAM" --arg ca "$CF_AUD" --arg ae "$ADMIN_EMAILS" \
             '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#","contentVersion":"1.0.0.0",
-              "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f},"dataGoKrKey":{"value":$d}}}' > "$PF"
+              "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f},"dataGoKrKey":{"value":$d},
+                "adminHostname":{"value":$ah},"adminCertPfx":{"value":$ap},"adminCertPassword":{"value":$aw},
+                "cfAccessTeam":{"value":$ct},"cfAccessAud":{"value":$ca},"adminEmails":{"value":$ae}}}' > "$PF"
           deploy() { # $1 bindApi, $2 bindWeb
             az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
               -p @"$PF" \

@@ -88,6 +88,8 @@
 - [ ] GM7 더보기(사람 탭) · GM8 알림(사람 탭) · GM3 · GM4 사람 탭 · X5a · X7a · X8 진료 일정(메모 · 지우기) 모양 맞추기
 - [ ] 데이터 사전 v4.4(notice.link · policy_doc 열) · 관리자 웹 P0에서 공지 · 배너 입력 · 실기기 · APK
 - [x] 관리자 웹 P0 개발 계획서 v4.0(묶음 A0~A6 · 프로그램 66줄 · 추적표) — 확정 12/13, D-A1 나
+- [x] 관리자 웹 A0 기반(apps/admin 틀·공통 메뉴·dana-admin.css v4.0·인증 SRV-ADM-01·이름 나누기 SRV-ADM-20·admin_user·admin_audit 0029·CI admin 잡) — 12/13, D-A2 Cloudflare Access
+- [ ] 관리자 웹 A0 외부 설정(희성님 OPS-ADM-01~04: DNS·Zero Trust·Origin CA·명단 Secrets) → 배포 뒤 명단 메일로만 들어가짐 확인 · NAV 기준 그림 승인
 - [x] D-B6-05 GM8 '어머님 폰에 가는 알림' · GM7 '화면(어머님 폰)' — 0025 person_setting.fullscreen_alarm · body_ask · text_size, 관리 보호자만 (데이터 사전 v4.3)
 - [x] D-B6-06 GM4 '＋ 챙길 사람 더하기' → OGN 더하기 모드
 - [ ] 0025 칸이 실폰에서 동작하려면 새 APK(폰 DB 칸 · Kotlin 전체화면 읽기) — 실기기 · 두 폰 시험(로컬)
