@@ -35,7 +35,7 @@ def test_memo_and_note_history(family):  # noqa: ANN001
 
 
 def test_stop_one_med_on_item_only(family):  # noqa: ANN001
-    """A-2(희성님 12/13 '나' · 방식 1): 약 하나 그만 먹기는 그 약의 일정 줄 끝날만 — 약 떨어지는 날 · 다른 약은 그대로"""
+    """A-2(희성님 12/13 '나' · 방식 1): 약 하나 그만 먹기는 그 약의 일정 줄 끝날만(다른 약·떨어지는 날 그대로)"""
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     bundle, med, sched = add_med_and_schedule(mom, kid)
