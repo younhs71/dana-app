@@ -14,7 +14,7 @@ P0는 조회와 시험 가구에서 실제로 돌려 보기까지다(편집 · �
 
 import secrets
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
@@ -453,7 +453,8 @@ def day(
     with bypass(db):
         tz = _zone(db, anchor)
         local_day = on or history.now().astimezone(tz).date()
-        start = datetime.combine(local_day, datetime.min.time(), tz)
+        # 그 사람의 하루를 UTC로 바꿔 비교(SQLite는 시각을 글자로 비교해서 +09:00 그대로면 자정~09시가 빠짐)
+        start = datetime.combine(local_day, datetime.min.time(), tz).astimezone(UTC)
         end = start + timedelta(days=1)
         guardians = _guardians(db, anchor)
         rooms = {
