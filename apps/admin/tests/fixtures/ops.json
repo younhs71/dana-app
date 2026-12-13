@@ -1,0 +1,376 @@
+{
+  "docs": {
+    "docs": [
+      {
+        "kind": "privacy",
+        "kind_word": "개인정보 처리방침",
+        "version": "1.2",
+        "effective": "2026-12-01",
+        "state": "published",
+        "changes": "",
+        "reconsent_required": false
+      },
+      {
+        "kind": "privacy",
+        "kind_word": "개인정보 처리방침",
+        "version": "1.3",
+        "effective": "2027-01-01",
+        "state": "draft",
+        "changes": "3 보관 · 지우기(문의 1년) · 5 국외 이전",
+        "reconsent_required": true
+      },
+      {
+        "kind": "terms",
+        "kind_word": "이용약관",
+        "version": "1.0",
+        "effective": "2026-12-01",
+        "state": "published",
+        "changes": "",
+        "reconsent_required": false
+      }
+    ],
+    "consent": [{ "version": "dana-1.0", "people": 41 }]
+  },
+  "audit": {
+    "days": 7,
+    "items": [
+      {
+        "at": "2026-12-07T02:55:00Z",
+        "admin": "운영자 A",
+        "action": "credit_set",
+        "action_word": "크레딧 잔액 입력",
+        "target": "87@2026-12-01",
+        "link": null,
+        "reason": "포털 12/1 값",
+        "result": "ok"
+      },
+      {
+        "at": "2026-12-07T01:20:00Z",
+        "admin": "운영자 A",
+        "action": "device_revoke",
+        "action_word": "기기 해제",
+        "target": "D-7KQ2",
+        "link": "/audit/devices/D-7KQ2",
+        "reason": "분실 신고 R-1207-03",
+        "result": "ok"
+      },
+      {
+        "at": "2026-12-06T23:41:00Z",
+        "admin": "운영자 A",
+        "action": "resync",
+        "action_word": "동기화 신호 다시 보내기",
+        "target": "D-3MP8",
+        "link": "/audit/devices/D-3MP8",
+        "reason": "dose:O-5521 아이 폰 물음 남음",
+        "result": "fail"
+      },
+      {
+        "at": "2026-12-06T08:02:00Z",
+        "admin": "운영자 A",
+        "action": "notice_create",
+        "action_word": "공지 씀",
+        "target": "공지 9b1e04c2",
+        "link": null,
+        "reason": "12월 20일 새벽 점검 안내 (고정 · 중요 · 게시)",
+        "result": "ok"
+      }
+    ],
+    "access": [
+      {
+        "at": "2026-12-07T03:09:00Z",
+        "action": "admin_web_open",
+        "action_word": "관리자 웹 들어옴",
+        "target": "운영자 A"
+      },
+      {
+        "at": "2026-12-07T01:18:00Z",
+        "action": "ticket_view",
+        "action_word": "문의 열람",
+        "target": "R-1207-03 운영자 A"
+      }
+    ],
+    "filters": {
+      "actions": {
+        "device_revoke": "기기 해제",
+        "resync": "동기화 신호 다시 보내기",
+        "credit_set": "크레딧 잔액 입력",
+        "notice_create": "공지 씀"
+      },
+      "admins": ["운영자 A"]
+    }
+  },
+  "config": {
+    "settings": [
+      {
+        "key": "invite",
+        "name": "초대 링크 · 코드",
+        "value": "링크 7일 · 1회 / 코드 10분",
+        "family": "아니요",
+        "grade": "security",
+        "grade_word": "보안",
+        "where": "G1 · OP11q · F2",
+        "source": "server"
+      },
+      {
+        "key": "transfer",
+        "name": "새 폰 옮기기 번호",
+        "value": "24시간 · 1회 · 5번 틀리면 10분 잠금",
+        "family": "아니요",
+        "grade": "security",
+        "grade_word": "보안",
+        "where": "O03a · X7t",
+        "source": "server"
+      },
+      {
+        "key": "reask",
+        "name": "다시 묻는 간격(아이)",
+        "value": "새 가족 처음 값 30분 (10 · 20 · 30 · 60)",
+        "family": "예 · 새 가족 처음 값만",
+        "grade": "alarm",
+        "grade_word": "알람",
+        "where": "F5",
+        "source": "app"
+      },
+      {
+        "key": "guardian_after",
+        "name": "엄마에게 알릴 때",
+        "value": "30분 (15 · 30 · 60 · 알리지 않기) · 20분 안팎 늦을 수 있음",
+        "family": "예 · 새 가족 처음 값만",
+        "grade": "alarm",
+        "grade_word": "알람",
+        "where": "F5 (IX-16)",
+        "source": "app"
+      },
+      {
+        "key": "guardian_mode",
+        "name": "보호자 알림 받는 방식",
+        "value": "기록 없을 때만 (매번 · 받지 않음)",
+        "family": "예 · 새 가족 처음 값만",
+        "grade": "alarm",
+        "grade_word": "알람",
+        "where": "S7",
+        "source": "app"
+      },
+      {
+        "key": "quiet",
+        "name": "조용한 시간 · 하루 상한",
+        "value": "22~07시 · 약 알림 빼고 3개",
+        "family": "아니요",
+        "grade": "normal",
+        "grade_word": "일반",
+        "where": "앱 2.4",
+        "source": "app"
+      },
+      {
+        "key": "chat_keep",
+        "name": "대화 보관 기간",
+        "value": "7일 (하루 · 3일 · 30일 · 90일)",
+        "family": "예",
+        "grade": "normal",
+        "grade_word": "일반",
+        "where": "X16",
+        "source": "app"
+      },
+      {
+        "key": "dict_refresh",
+        "name": "약 사전 새로고침",
+        "value": "7일 (앱 시작 때 판 비교는 F-06)",
+        "family": "아니요",
+        "grade": "normal",
+        "grade_word": "일반",
+        "where": "MNA1 · MN2",
+        "source": "app"
+      },
+      {
+        "key": "tick",
+        "name": "tick 주기",
+        "value": "20분 · 07:00~23:40",
+        "family": "아니요",
+        "grade": "ops",
+        "grade_word": "기술운영",
+        "where": "서버(조회만)",
+        "source": "server"
+      }
+    ],
+    "codes": [
+      { "group": "person.relation", "values": ["self", "child", "parent", "spouse", "other"] },
+      { "group": "care_link.permission", "values": ["manage", "view"] }
+    ],
+    "credit": { "amount": 87, "on": "2026-12-01", "source": "admin", "updated_at": "2026-12-07T02:55:00Z" },
+    "credit_by": "운영자 A"
+  },
+  "messages": {
+    "items": [
+      {
+        "code": "FAM0004",
+        "area": "FAM",
+        "area_word": "가족",
+        "status": 410,
+        "meaning": "초대 기한이 지났습니다",
+        "app_text": "OG2 · OGL '초대 기한이 지났어요. 새 코드를 받아 주세요'",
+        "new": null,
+        "count_7d": 2
+      },
+      {
+        "code": "FAM0005",
+        "area": "FAM",
+        "area_word": "가족",
+        "status": 429,
+        "meaning": "초대 코드를 너무 많이 틀렸습니다. 10분 뒤에 다시",
+        "app_text": "OG2 '코드를 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요'",
+        "new": null,
+        "count_7d": 0
+      },
+      {
+        "code": "DEV0002",
+        "area": "DEV",
+        "area_word": "기기",
+        "status": 401,
+        "meaning": "등록되지 않은 기기입니다",
+        "app_text": "처음 화면으로",
+        "new": null,
+        "count_7d": 1
+      },
+      {
+        "code": "DEV0003",
+        "area": "DEV",
+        "area_word": "기기",
+        "status": 401,
+        "meaning": "해제된 기기입니다",
+        "app_text": "O00r '이 폰은 연결이 풀렸어요'",
+        "new": "F-03",
+        "count_7d": 0
+      },
+      {
+        "code": "SUP0001",
+        "area": "SUP",
+        "area_word": "도움 · 문의",
+        "status": 404,
+        "meaning": "도움·문의가 꺼져 있습니다(원격 스위치)",
+        "app_text": "X1 '도움 · 문의' 줄 숨김",
+        "new": null,
+        "count_7d": 0
+      },
+      {
+        "code": "APP0001",
+        "area": "APP",
+        "area_word": "앱 판",
+        "status": 426,
+        "meaning": "앱을 업데이트해 주세요",
+        "app_text": "X14a 업데이트가 필요해요",
+        "new": null,
+        "count_7d": 0
+      }
+    ],
+    "areas": {
+      "COM": "공통",
+      "DEV": "기기",
+      "APP": "앱 판",
+      "FAM": "가족",
+      "SYN": "동기화",
+      "SUP": "도움 · 문의",
+      "ADM": "관리자 웹"
+    },
+    "server_5xx_7d": 0
+  },
+  "notices": {
+    "items": [
+      {
+        "id": "n-maint",
+        "title": "12월 20일 새벽 점검 안내",
+        "body": "점검 중에도 약 알람은 폰에서 그대로 울려요",
+        "link": "",
+        "important": true,
+        "pinned": true,
+        "published": true,
+        "state": "live",
+        "starts": "2026-12-12",
+        "ends": "2026-12-21",
+        "reads": 18
+      },
+      {
+        "id": "n-policy",
+        "title": "개인정보 처리방침이 바뀌어요",
+        "body": "바뀐 부분을 확인해 주세요",
+        "link": "X14c",
+        "important": false,
+        "pinned": false,
+        "published": true,
+        "state": "live",
+        "starts": "2026-12-10",
+        "ends": "2027-01-31",
+        "reads": 25
+      },
+      {
+        "id": "n-new",
+        "title": "다나 새 판이 나왔어요",
+        "body": "더 빨라졌어요",
+        "link": "",
+        "important": false,
+        "pinned": false,
+        "published": true,
+        "state": "live",
+        "starts": "2026-12-05",
+        "ends": "2026-12-19",
+        "reads": 33
+      }
+    ],
+    "audience": 41,
+    "week_news": 0,
+    "week_limit": 1,
+    "links": { "MN1": "새 약 등록(MN1)", "X3": "가족(X3)", "X14c": "다시 동의(X14c)" }
+  },
+  "banners": {
+    "items": [
+      {
+        "id": "b-1",
+        "title": "약봉투 사진으로 약 적기",
+        "sub": "찍으면 이름 · 시간을 읽어 드려요",
+        "alt_text": "카메라 그림",
+        "link": "MN1",
+        "kind": "app",
+        "order": 1,
+        "on": true,
+        "live": true,
+        "shown": true,
+        "starts": "2026-12-12",
+        "ends": "2027-01-12",
+        "version": 1
+      },
+      {
+        "id": "b-2",
+        "title": "12월 20일 점검 안내",
+        "sub": "점검 중에도 약 알람은 울려요",
+        "alt_text": "",
+        "link": "notice:n-maint",
+        "kind": "notice",
+        "order": 2,
+        "on": true,
+        "live": true,
+        "shown": true,
+        "starts": "2026-12-12",
+        "ends": "2026-12-21",
+        "version": 1
+      },
+      {
+        "id": "b-3",
+        "title": "가족 초대하기",
+        "sub": "가족을 초대하면 기록을 같이 봐요",
+        "alt_text": "",
+        "link": "X3",
+        "kind": "app",
+        "order": 3,
+        "on": false,
+        "live": false,
+        "shown": false,
+        "starts": "2026-12-12",
+        "ends": "2027-01-12",
+        "version": 2
+      }
+    ],
+    "live": 2,
+    "max": 3,
+    "links": { "MN1": "새 약 등록(MN1)", "X3": "가족(X3)", "X14c": "다시 동의(X14c)" },
+    "notices": [{ "link": "notice:n-maint", "title": "12월 20일 새벽 점검 안내" }]
+  }
+}

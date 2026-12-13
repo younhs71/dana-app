@@ -76,6 +76,12 @@ ADMIN_EVAL_BAD = (422, "ADM0034", "채점 결과(summary.json)에 사전 맞추�
 ADMIN_POLICY_BAD = (422, "ADM0035", "정책 값이 잘못됐어요(최소 앱 판 1 이상 · 비상 스위치 AUTO/BUILTIN)")
 ADMIN_BUNDLE_LAST = (409, "ADM0036", "남은 화면 묶음이 이것뿐이라 거둘 수 없어요")
 
+# A6 감사 · 공지 · 설정 · 배너(ADM0061~, 같이 도는 A5와 겹치지 않게 61부터)
+ADMIN_BAD_LINK = (422, "ADM0061", "링크는 정해진 앱 화면(MN1 · X3 · X14c)이나 있는 공지만 고를 수 있어요")
+ADMIN_CONFIRM_IMPORTANT = (409, "ADM0062", "중요 공지는 가족 폰에 알림이 가요. 확인한 뒤 다시 눌러 주세요")
+ADMIN_BAD_PERIOD = (422, "ADM0063", "게시 기간이 맞지 않아요(끝 날이 시작 날보다 앞)")
+ADMIN_BAD_CREDIT = (422, "ADM0064", "크레딧 잔액은 0 이상 숫자, 기준일은 오늘이나 그 앞이어야 해요")
+
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
 SUPPORT_PHOTO = (413, "SUP0003", "사진은 3장까지, 한 장 2MB 이하(jpeg · png · webp)")
@@ -93,8 +99,9 @@ def body(code: str, message: str, **extra: object) -> dict:
 
 
 # 처리기는 Starlette 형식(Exception을 받음)에 맞추고 안에서 형을 좁힌다
-async def dana_error_handler(_: Request, exc: Exception) -> JSONResponse:
+async def dana_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DanaError)  # noqa: S101
+    request.state.dana_code = exc.code  # A6 ⑫: 바깥 미들웨어가 코드별 시간 건수로 센다(내용 · 주소 값은 안 남김)
     return JSONResponse(body(exc.code, exc.message, **exc.extra), status_code=exc.status)
 
 

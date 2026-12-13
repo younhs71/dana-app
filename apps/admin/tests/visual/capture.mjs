@@ -95,6 +95,18 @@ await context.route('**/admin/api/deploy**', (r) => {
   const p = new globalThis.URL(r.request().url()).pathname
   return answer(r, p.endsWith('/preview') ? dr.preview : dr.deploy)
 })
+
+// A6 감사 · 공지 · 설정 · 배너: 시험 데이터(tests/fixtures/ops.json, 가명 · 지어낸 글)
+const ops = JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/ops.json'), 'utf8'))
+await context.route('**/admin/api/policy-docs', (r) => answer(r, ops.docs))
+await context.route(
+  (u) => u.pathname === '/admin/api/audit',
+  (r) => answer(r, ops.audit),
+)
+await context.route('**/admin/api/config', (r) => answer(r, ops.config))
+await context.route('**/admin/api/messages', (r) => answer(r, ops.messages))
+await context.route('**/admin/api/notices', (r) => answer(r, ops.notices))
+await context.route('**/admin/api/banners', (r) => answer(r, ops.banners))
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date(FIXED_NOW))
 const errors = []
@@ -190,6 +202,26 @@ fixMode = 'test'
 await open('/deploy', '이번 배포 · 함께 나가는 두 가지')
 await page.getByText('문의 R-1207-03 ›').waitFor({ timeout: 5000 })
 await shot('F2-4')
+
+// A6: ⑩ 문서 판 · 감사 이력 · ⑪ · ⑫ · ⑬(새 공지 채움) · ⑭(첫 배너 고치기)
+await open('/audit', '문서 판 (조회)')
+await shot('N10')
+await open('/audit/log', '관리자 조치 · 4건')
+await shot('AUDIT')
+await open('/config', '설정값 (지금 값)')
+await shot('N11')
+await open('/messages', '메시지 사전 (최근 7일 건수)')
+await shot('N12')
+await open('/notices', '공지 목록')
+await page.getByLabel('제목').fill('12월 20일 새벽 2시~4시 점검이 있어요')
+await page.getByLabel('본문 (글과 링크만)').fill('점검 중에도 약 알람은 폰에서 그대로 울려요 …')
+await page.getByLabel('시작 날').fill('2026-12-12')
+await page.getByLabel('끝 날').fill('2026-12-21')
+await page.getByLabel('상단 고정').check()
+await page.getByLabel('중요(소식 방 한 줄 + 알림)').check()
+await shot('N13')
+await open('/banners', '1 · 고치기')
+await shot('N14')
 
 await browser.close()
 console.log(`관리자 캡처 ${shots.length}장: ${shots.join(' ')}`)

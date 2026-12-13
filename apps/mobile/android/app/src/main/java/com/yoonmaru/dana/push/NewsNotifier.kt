@@ -50,6 +50,14 @@ object NewsNotifier {
 
     private const val TEST_ID = 7_010
     private const val SUPPORT_ID = 7_011
+    private const val NOTICE_ID = 7_012
+
+    /** 중요 공지가 올라왔어요(관리자 웹 ⑬) — 잠금 화면에는 앱 이름만, 공지 글은 알림에 넣지 않는다 */
+    fun notice(context: Context) {
+        channel(context)
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTICE_ID, build(context, NOTICE_ID, "다나 공지가 올라왔어요. 다나 소식 방에서 볼 수 있어요"))
+    }
 
     /** '문의에 답이 왔어요' — 잠금 화면에는 앱 이름만(공개판), 본문에도 문의 내용은 없다 */
     fun support(context: Context) {

@@ -172,7 +172,7 @@ def _drugs_card(runs: list[dict]) -> dict:
 
 def _cost(db: Session) -> dict:
     run = cost.latest(db)
-    credit = cost.credit()
+    credit = cost.credit(db)
     if run is None:
         return {"state": "none", "credit": credit}
     s = history.job_summary(run)
