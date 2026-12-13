@@ -158,6 +158,8 @@ def after_write(db: Session, actor: Actor, table: str, v: dict, pid: str) -> Non
         )
     if opened:
         _traced(db, actor, table, v, keys, opened, by_guardian)
+    if by_guardian and opened and pid != actor.person_id:
+        actor.closed.setdefault(pid, []).extend(keys)
     if by_guardian and opened:
         rooms = TABLES["chat_room"]
         room = db.execute(sa.select(rooms.c.id).where(rooms.c.person_id == pid, rooms.c.kind == "yeonami")).scalar()
@@ -562,6 +564,9 @@ def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
     if actor.notify:
         alerts.ping(db, actor.notify)
         db.commit()  # push_log(A1)
+    if actor.closed:
+        alerts.ping_closed(db, actor.closed, actor.device_id)
+        db.commit()
     return results
 
 

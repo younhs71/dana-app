@@ -4,11 +4,13 @@ import { menuOf } from '../data/menu'
 import { DeviceAction } from '../screens/DeviceAction'
 import { EventTrace } from '../screens/EventTrace'
 import { History } from '../screens/History'
+import { Household, Households } from '../screens/Household'
 import { Status } from '../screens/Status'
 import { Support } from '../screens/Support'
+import { Transfers } from '../screens/Transfers'
 import { Nav } from './Nav'
 
-/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
+/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
 export function routeOf(path: string, go: (to: string) => void): ReactNode {
   const [pathname, query = ''] = path.split('?')
   const params = new URLSearchParams(query)
@@ -23,6 +25,11 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   if (parts[0] === 'audit' && parts[1] === 'devices' && parts[2])
     return <DeviceAction key={parts[2]} id={decodeURIComponent(parts[2])} eventId={params.get('event')} go={go} />
   if (parts[0] === 'support') return <Support path={pathname} go={go} />
+  if (parts[0] === 'family' && parts.length === 1) return <Households key={query} q={params.get('q') ?? ''} go={go} />
+  if (parts[0] === 'family' && parts[2] === 'transfers')
+    return <Transfers key={parts[1]} alias={decodeURIComponent(parts[1]).toUpperCase()} go={go} />
+  if (parts[0] === 'family' && parts[1])
+    return <Household key={parts[1]} alias={decodeURIComponent(parts[1]).toUpperCase()} go={go} />
   return null
 }
 

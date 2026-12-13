@@ -1,7 +1,7 @@
 ﻿화면ID,화면명,메뉴,단계,묶음,프로그램ID,구현 파일,서버 API,앱 연동 화면,시험 ID(자동),시험 ID(에뮬·실기기),캡처 비교,상태
 NAV,공통 메뉴(부품),공통,P0,A0,ADM-NAV,apps/admin/src/shell/Nav.tsx,SRV-ADM-01,,AT-ADM-NAV-01~04 · AT-ADM-CMN-01~08,,와이어프레임 v4.2 | 개발 화면(220×900 차이 0.16%),개발 끝·판정 대기
 A0,운영 상태판,1,P0,A1,ADM-A0,apps/admin/src/screens/Status.tsx,SRV-ADM-02,X14a·MNA1,AT-ADM-A0-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),승인 · 기준 그림(12/13 19:29)
-F1-1,가족·기기: 가구 연결 상태,6,P0,A3,ADM-F1-1,apps/admin/src/screens/Household.tsx,SRV-ADM-03,O00r,AT-ADM-F1-1-01~,EM-ADM-01(해제 → O00r),와이어프레임 v4.2 | 개발 화면(1280×900),계획
+F1-1,가족·기기: 가구 연결 상태,6,P0,A3,ADM-F1-1,apps/admin/src/screens/Household.tsx,SRV-ADM-03,O00r,AT-ADM-F1-1-01~,EM-ADM-01(해제 → O00r),와이어프레임 v4.2 | 개발 화면(1280×900),개발(A3)
 F1-2,실행 이력: 사건 한 건 따라가기,3,P0,A1,ADM-F1-2,apps/admin/src/screens/EventTrace.tsx,SRV-ADM-04,S7·F3b·SC10·F5,AT-ADM-F1-2-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),승인 · 기준 그림(12/13 19:29)
 F1-3,조치와 감사 기록,3·10,P0,A1,ADM-F1-3,apps/admin/src/screens/DeviceAction.tsx,SRV-ADM-03·04,SC12,AT-ADM-F1-3-01~,EM-ADM-02(신호 다시 보내기 → 물음 닫힘),와이어프레임 v4.2 | 개발 화면(1280×900),승인 · 기준 그림(12/13 19:29)
 HISTORY,실행 이력 목록(최근 7일 사건 · 배치 · 푸시 · 서버 오류),3,P0,A1,ADM-HISTORY,apps/admin/src/screens/History.tsx,SRV-ADM-04,—,AT-ADM-HIS-01~,,와이어프레임 없음(개선 ① 12/13 18:47) | 개발 화면(1280×900),승인 · 기준 그림(12/13 19:29)
@@ -14,7 +14,7 @@ S1,대화 스튜디오: 대화 지도(조회),2,P0,A2,ADM-S1,apps/admin/src/scre
 S2,대화 스튜디오: 시나리오 한 장(조회),2,P0,A2,ADM-S2,apps/admin/src/screens/studio/Builder.tsx,SRV-ADM-05,SC01~SC16,AT-ADM-S2-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 S3,대화 스튜디오: 시뮬레이터(범위 D-A3),2,P0,A2,ADM-S3,apps/admin/src/screens/studio/Simulator.tsx,SRV-ADM-05,K2·S7·SC10,AT-ADM-S3-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 S4,대화 스튜디오: 캠페인(조회·공지 연결),2·13,P0,A2,ADM-S4,apps/admin/src/screens/studio/Campaign.tsx,SRV-ADM-05·13,C12,AT-ADM-S4-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
-N6,옮기기 이력·수동 옮기기,6,P0,A3,ADM-N6,apps/admin/src/screens/Transfers.tsx,SRV-ADM-06,O03a·O03b·X7t·O00r,AT-ADM-N6-01~,EM-ADM-07(수동 옮기기 → 새 폰),와이어프레임 v4.2 | 개발 화면(1280×900),계획
+N6,옮기기 이력·수동 옮기기,6,P0,A3,ADM-N6,apps/admin/src/screens/Transfers.tsx,SRV-ADM-06,O03a·O03b·X7t·O00r,AT-ADM-N6-01~,EM-ADM-07(수동 옮기기 → 새 폰 O03a 번호),와이어프레임 v4.2 | 개발 화면(1280×900),개발(A3)
 N7-1,문의함과 답하기,7,P0,A4,ADM-N7-1,apps/admin/src/screens/Inbox.tsx,SRV-ADM-07,X12·X12a·X12b,AT-ADM-N7-1-01~,EM-ADM-08(답 → X12b 1분),와이어프레임 v4.2 | 개발 화면(1280×900),개발(A4)
 N7-2,자주 묻는 질문 작성·게시,7,P0,A4,ADM-N7-2,apps/admin/src/screens/Faq.tsx,SRV-ADM-08,X11·X11a,AT-ADM-N7-2-01~,EM-ADM-09(FAQ → X11a),와이어프레임 v4.2 | 개발 화면(1280×900),개발(A4)
 N10,감사·동의: 문서 판(조회)·감사·접근 기록,10,P0,A6,ADM-N10,apps/admin/src/screens/Docs.tsx,SRV-ADM-11,X14b·X14c,AT-ADM-N10-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획

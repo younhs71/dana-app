@@ -399,6 +399,15 @@ class Transfer(Base):
     # 수동 옮기기 근거(문의 번호 등). 개인정보는 적지 않는다
     note: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # A3(DB-ADM-07, 0035): 수동 옮기기 근거 문의번호 · 2단계 확인(D-A4) · 사후 검토. status 'pending' = 1단계만
+    ref_ticket: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    step1_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    step1_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    step2_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    step2_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_needed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    reviewed_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 # ── 공지 · 배너 · 문서 판(B6, DB-01·03). 운영자가 쓰고 모두 읽는다(관리자 웹 전까지는 초기 적재 스크립트)

@@ -211,3 +211,150 @@ export const history = {
   push_failures: [],
   errors: [{ hour: '2026-12-07T01:00:00Z', code: '500', route: '/v1/sync', count: 2 }],
 }
+
+// ── A3 가족 · 기기(F1-1 · N6): 와이어프레임 v4.2 ①-1 · ⑥-2 예시 그대로(가명) ──
+export const HOUSEHOLD = 'H-7Q2'
+const GUARD_DEV = '3a7d0000-0000-4000-8000-000000000001'
+export const households = {
+  q: '',
+  items: [
+    { household: 'H-7Q2', people_count: 2, device_count: 2, last_seen_at: '2026-12-07T03:05:00Z', lagging: true },
+    { household: 'H-4MC', people_count: 3, device_count: 3, last_seen_at: '2026-12-07T02:58:00Z', lagging: false },
+  ],
+}
+export const household = {
+  household: 'H-7Q2',
+  people_count: 2,
+  device_count: 2,
+  people: [
+    {
+      person: 'P-41A',
+      role_word: '환자',
+      relation: 'child',
+      permission: '—',
+      consent: '같이 보기 · 민감정보 · 국외 이전 (법정대리인, 문구 dana-1.0)',
+    },
+    {
+      person: 'P-41B',
+      role_word: '보호자',
+      relation: 'parent',
+      permission: '관리 (대신 적기 가능)',
+      consent: '보호자 열람 ④',
+    },
+  ],
+  devices: [
+    {
+      device_id: GUARD_DEV,
+      device: 'D-3A',
+      person: 'P-41B',
+      role_word: '보호자 폰',
+      app_version: 'n3.w41.b3',
+      last_seen_at: '2026-12-07T03:05:00Z',
+      last_pull_seq: 1240,
+      last_pull_at: '2026-12-07T03:05:00Z',
+      queue: '미확인',
+      pushes: [{ at: '2026-12-07T00:00:00Z', ok: true }],
+      revoked: false,
+      revoked_at: null,
+      revoke_reason: null,
+      lagging: false,
+    },
+    {
+      device_id: DEVICE,
+      device: 'D-9F',
+      person: 'P-41A',
+      role_word: '환자 폰 (아이)',
+      app_version: 'n3.w41.b3',
+      last_seen_at: '2026-12-06T23:31:00Z',
+      last_pull_seq: 1199,
+      last_pull_at: '2026-12-06T23:31:00Z',
+      queue: '미확인',
+      pushes: [
+        { at: '2026-12-07T00:02:00Z', ok: true },
+        { at: '2026-12-07T00:22:00Z', ok: true },
+      ],
+      revoked: false,
+      revoked_at: null,
+      revoke_reason: null,
+      lagging: true,
+    },
+  ],
+  invites: [
+    {
+      created_at: '2026-12-02T11:10:00Z',
+      role_word: '환자 폰',
+      method: '링크 (7일 · 1회) · 6자리 코드 (10분)',
+      status: 'used',
+      status_word: '사용됨',
+      used_at: '2026-12-02T11:14:00Z',
+      used_device: 'D-9F',
+    },
+    {
+      created_at: '2026-12-05T10:40:00Z',
+      role_word: '보호자 폰',
+      method: '링크 (7일 · 1회) · 6자리 코드 (10분)',
+      status: 'expired',
+      status_word: '만료',
+      used_at: null,
+      used_device: null,
+    },
+  ],
+  banner: {
+    device: 'D-9F',
+    device_id: DEVICE,
+    role_word: '환자 폰',
+    pulled_at: '2026-12-06T23:31:00Z',
+    closed_at: '2026-12-07T00:02:00Z',
+    seq: 1208,
+    event_id: EV,
+  },
+  audit: [],
+}
+const doneRow = {
+  id: 't-1',
+  at: '2026-12-03T12:10:00Z',
+  method: 'code',
+  method_word: '번호(O03a) · 24시간 · 1회',
+  person: 'P-41A',
+  from_device: 'D-1C 환자 폰',
+  to_device: 'D-9F 환자 폰',
+  status: 'used',
+  result: '완료 · 예전 폰 로그아웃 → 앱 O00r',
+  ref_ticket: null,
+  step1: null,
+  step2: null,
+  step2_after: null,
+  review_needed: false,
+  reviewed: null,
+}
+const people = [
+  { person_id: 'p-41a', person: 'P-41A', device: 'D-9F', role_word: '환자 폰', revoked: false },
+  { person_id: 'p-41b', person: 'P-41B', device: 'D-3A', role_word: '보호자 폰', revoked: false },
+]
+export const transfers = { household: 'H-7Q2', items: [doneRow], people, admins: 1 }
+export const transfersPending = {
+  household: 'H-7Q2',
+  items: [
+    {
+      id: 't-2',
+      at: '2026-12-07T02:20:00Z',
+      method: 'manual',
+      method_word: '수동(운영자) · 문의 Q-1207-02',
+      person: 'P-41A',
+      from_device: 'D-9F 환자 폰 (없음 · 분실)',
+      to_device: null,
+      status: 'pending',
+      result: '2단계 승인 대기',
+      ref_ticket: 'Q-1207-02',
+      step1: { by: '운영자 A', at: '2026-12-07T02:20:00Z' },
+      step2: null,
+      step2_after: '2026-12-07T02:30:00Z',
+      review_needed: false,
+      reviewed: null,
+    },
+    doneRow,
+  ],
+  people,
+  admins: 1,
+}
+export const ticketCheck = { household_ok: true, permission_ok: true, sender: 'P-41B' }

@@ -8,7 +8,7 @@
 
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -25,6 +25,19 @@ def _h(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def free_code(db: Session, now: datetime) -> str:
+    """열린 옮기기와 겹치지 않는 6자리 번호(수동 옮기기 2단계도 이것을 쓴다)"""
+    while True:
+        code = f"{secrets.randbelow(10**6):06d}"
+        clash = db.scalar(
+            sa.select(Transfer.id).where(
+                Transfer.code_hash == _h(code), Transfer.status == "open", Transfer.expires_at > now
+            )
+        )
+        if clash is None:
+            return code
+
+
 def create(db: Session, actor: Actor, device: Device) -> dict:
     """예전 폰(X7t)이 번호 · QR을 받는다. 앞서 받은 열린 번호는 닫는다(새 번호 받기)."""
     if not actor.person_id or not device.role:
@@ -36,15 +49,7 @@ def create(db: Session, actor: Actor, device: Device) -> dict:
         .values(status="cancelled")
     )
     token = secrets.token_urlsafe(32)
-    while True:
-        code = f"{secrets.randbelow(10**6):06d}"
-        clash = db.scalar(
-            sa.select(Transfer.id).where(
-                Transfer.code_hash == _h(code), Transfer.status == "open", Transfer.expires_at > now
-            )
-        )
-        if clash is None:
-            break
+    code = free_code(db, now)
     t = Transfer(
         person_id=actor.person_id,
         from_device_id=str(device.id),
@@ -101,8 +106,30 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
     t.status = "used"
     t.used_at = now
     t.to_device_id = str(device.id)
-    t.method = "qr" if qr is not None else "code"
+    if t.method == "manual":
+        _manual_done(db, t)
+    else:
+        t.method = "qr" if qr is not None else "code"
     return {"person_id": pid, "role": role}
+
+
+def _manual_done(db: Session, t: Transfer) -> None:
+    """수동 옮기기(관리자 N6)를 새 폰이 받으면: 근거 문의에 '옮겼어요' 답 + 상태 '해결됐어요'(종료)"""
+    from . import support
+    from .models import SupportTicket
+
+    with bypass(db):
+        ticket = (
+            db.scalar(sa.select(SupportTicket).where(SupportTicket.ref_no == t.ref_ticket)) if t.ref_ticket else None
+        )
+        if ticket is None:
+            return
+        support.operator_reply(
+            db, str(ticket.id), "새 폰으로 옮겼어요. 기록 · 약 · 가족 연결이 새 폰에서 그대로 이어져요."
+        )
+        support.set_stage(db, str(ticket.id), "closed")
+        db.flush()
+        support.push_owner(db, str(ticket.person_id))
 
 
 # 폰마다 둔 설정(조용한 시간 · 밤 닫기 등)은 새 폰에 그대로

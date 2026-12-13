@@ -66,6 +66,8 @@ class Actor:
     allowed: dict[str, str] = field(default_factory=dict)
     # 이번 요청에서 '소식 있음' 신호를 보낼 보호자(알림)
     notify: set[str] = field(default_factory=set)
+    # ⑧(A3): 보호자가 대신 적어 닫은 물음 — 그 사람 id → 사건 키. 요청 끝에 그 사람 폰에 동기화 신호
+    closed: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def is_child_phone(self) -> bool:

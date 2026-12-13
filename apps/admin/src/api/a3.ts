@@ -1,0 +1,107 @@
+// A3 관리자 API(SRV-ADM-03 · 06): 가구 연결 상태 · 옮기기 이력 · 수동 옮기기. 응답에는 가명 ID · 상태 · 시각만 있다.
+import { call } from './client'
+import type { AuditRow } from './a1'
+
+export type HouseholdItem = {
+  household: string
+  people_count: number
+  device_count: number
+  last_seen_at: string | null
+  lagging: boolean
+}
+
+export type PersonRow = { person: string; role_word: string; relation: string; permission: string; consent: string }
+
+export type DeviceRow = {
+  device_id: string
+  device: string
+  person: string
+  role_word: string
+  app_version: string | null
+  last_seen_at: string | null
+  last_pull_seq: number | null
+  last_pull_at: string | null
+  queue: string
+  pushes: { at: string | null; ok: boolean }[]
+  revoked: boolean
+  revoked_at: string | null
+  revoke_reason: string | null
+  lagging: boolean
+}
+
+export type InviteRow = {
+  created_at: string | null
+  role_word: string
+  method: string
+  status: string
+  status_word: string
+  used_at: string | null
+  used_device: string | null
+}
+
+export type HouseholdView = {
+  household: string
+  people_count: number
+  device_count: number
+  people: PersonRow[]
+  devices: DeviceRow[]
+  invites: InviteRow[]
+  banner: {
+    device: string
+    device_id: string
+    role_word: string
+    pulled_at: string | null
+    closed_at: string | null
+    seq: number | null
+    event_id: string
+  } | null
+  audit: AuditRow[]
+}
+
+export type Step = { by: string | null; at: string | null }
+
+export type TransferRow = {
+  id: string
+  at: string | null
+  method: 'qr' | 'code' | 'manual'
+  method_word: string
+  person: string
+  from_device: string | null
+  to_device: string | null
+  status: 'pending' | 'open' | 'used' | 'cancelled' | 'expired'
+  result: string
+  ref_ticket: string | null
+  step1: Step | null
+  step2: Step | null
+  step2_after: string | null
+  review_needed: boolean
+  reviewed: Step | null
+}
+
+export type Candidate = { person_id: string; person: string; device: string; role_word: string; revoked: boolean }
+
+export type TransferList = { household: string; items: TransferRow[]; people: Candidate[]; admins: number }
+
+const post = <T>(path: string, body: unknown) =>
+  call<T>(path, {
+    init: { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } },
+  })
+
+const enc = encodeURIComponent
+
+export const findHouseholds = (q: string) =>
+  call<{ q: string; items: HouseholdItem[] }>(`/households${q ? `?q=${enc(q)}` : ''}`)
+export const getHousehold = (alias: string) => call<HouseholdView>(`/households/${enc(alias)}`)
+export const revokeDevice = (deviceId: string, reason: string) =>
+  post<{ device_id: string; revoked: boolean }>(`/devices/${enc(deviceId)}/revoke`, { reason })
+
+export const getTransfers = (alias: string) => call<TransferList>(`/households/${enc(alias)}/transfers`)
+export const checkTicket = (alias: string, ref_ticket: string, person_id: string) =>
+  post<{ household_ok: boolean; permission_ok: boolean; sender: string | null }>(
+    `/households/${enc(alias)}/transfers/check`,
+    { ref_ticket, person_id },
+  )
+export const manualStep1 = (alias: string, ref_ticket: string, person_id: string, reason: string) =>
+  post<TransferRow>(`/households/${enc(alias)}/transfers/manual`, { ref_ticket, person_id, reason })
+export const transferAct = (id: string, act: 'approve' | 'cancel' | 'review', reason: string) =>
+  post<TransferRow>(`/transfers/${enc(id)}/${act}`, { reason })

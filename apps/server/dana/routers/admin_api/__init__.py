@@ -33,3 +33,9 @@ from . import faq, tickets, words  # noqa: E402
 
 for _r in (tickets.router, faq.router, words.router):
     router.include_router(_r)
+
+# A3 가족 · 기기(SRV-ADM-03 · 06): 가구 연결 상태 · 옮기기 이력 · 수동 옮기기
+from . import households, transfers  # noqa: E402
+
+router.include_router(households.router)
+router.include_router(transfers.router)
