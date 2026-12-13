@@ -71,4 +71,31 @@ describe('약 이름 사전 맞추기', () => {
     ])
     expect(checkNames(e, null).every((m) => !m.needsCheck)).toBe(true)
   })
+
+  it('교정표: 오인식 교정은 이름을 바꾸지 않고 제안만, 늘 확인 품목은 맞아도 확인 필요', () => {
+    const fixed = new DrugDict({
+      ...FILE,
+      fix: {
+        v: 3,
+        items: [
+          { k: 'misread', t: '가상아자처서방정', s: '6', n: '가상아자차서방정(성분)' },
+          { k: 'check', s: '3', n: '가상다라캡슐' },
+          { k: 'other' as 'check', s: '1', n: '무시' },
+        ],
+      },
+    })
+    expect(fixed.fixVersion).toBe(3)
+    const e = parseEnvelope(
+      ['가상아자처서방정 1 1 3', '가상다라캡슐 1 2 3'].map((text) => ({ text })),
+      '2026-12-06',
+    )
+    const out = checkNames(e, fixed)
+    expect(out.map((m) => [m.name, m.how, m.needsCheck, m.suggest ?? null, m.itemSeq])).toEqual([
+      ['가상아자처서방정', 'fix', true, '가상아자차서방정(성분)', '6'],
+      ['가상다라캡슐', 'exact', true, '가상다라캡슐', '3'],
+    ])
+    // 교정표가 없으면 예전과 같다
+    expect(checkNames(e, dict)[1].needsCheck).toBe(false)
+    expect(dict.fixVersion).toBe(0)
+  })
 })

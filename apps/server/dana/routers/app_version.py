@@ -5,14 +5,21 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import appver, bundles, drugs, errors, support
+from .. import appver, bundles, drugs, errors, ocrfix, support
 from ..db import get_db
-from ..deps import require_internal
-from ..models import AppPolicy, WebBundle
+from ..deps import require_internal, token_hash
+from ..models import AppPolicy, Device, WebBundle
 
 router = APIRouter(tags=["app"])
 
 WEB_MODES = ("AUTO", "BUILTIN")
+
+
+def _device_or_none(db: Session, authorization: str | None) -> Device | None:
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    d = db.scalar(select(Device).where(Device.token_hash == token_hash(authorization[7:].strip())))
+    return d if d is not None and d.revoked_at is None else None
 
 
 def load_policy(db: Session) -> AppPolicy:
@@ -20,14 +27,19 @@ def load_policy(db: Session) -> AppPolicy:
 
 
 @router.get("/v1/app/version")
-def read_app_version(x_dana_app: str | None = Header(default=None), db: Session = Depends(get_db)) -> dict:
+def read_app_version(
+    x_dana_app: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict:
     """앱이 켜질 때 부른다. 받을 화면 묶음과 정책을 알려 준다.
 
     폰의 브리지 판보다 높은 min_bridge를 요구하는 묶음은 주지 않는다(그 폰은 APK가 먼저 올라와야 함).
     """
     policy = load_policy(db)
     ver = appver.parse(x_dana_app)
-    query = select(WebBundle).order_by(WebBundle.version.desc())
+    # A5: 거둬들인 묶음은 주지 않는다(이미 받은 폰은 낮은 판으로 내려가지 않음)
+    query = select(WebBundle).where(WebBundle.withdrawn_at.is_(None)).order_by(WebBundle.version.desc())
     if ver is not None:
         query = query.where(WebBundle.min_bridge <= ver.bridge)
     latest = db.scalars(query.limit(1)).first()
@@ -46,7 +58,9 @@ def read_app_version(x_dana_app: str | None = Header(default=None), db: Session 
         "update_native": bool(ver and ver.native < policy.min_native),
         "web": web,
         # F-06 약 사전 판(GET /v1/drugs/dict의 ETag). 폰에 받아 둔 판과 다르면 7일을 기다리지 않고 바로 받는다
-        "drug_dict": drugs.dict_etag(db),
+        # A5: 토큰을 실어 부르면(앱 화면) 시험 가구 폰은 교정표 시험 판이 붙은 판을 받는다.
+        # 토큰이 없거나 틀려도 막지 않음
+        "drug_dict": drugs.dict_etag(db, ocrfix.payload(db, ocrfix.for_device(db, _device_or_none(db, authorization)))),
     }
 
 

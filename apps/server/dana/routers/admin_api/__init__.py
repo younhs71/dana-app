@@ -44,3 +44,10 @@ from . import households, transfers  # noqa: E402
 
 router.include_router(households.router)
 router.include_router(transfers.router)
+
+# A5 약 · OCR · 배포(SRV-ADM-09 · 10): 교정표 · 채점 결과 · 정책 · 묶음 거둬들이기
+from . import deploy  # noqa: E402
+from . import drugs as drugs_admin  # noqa: E402
+
+router.include_router(drugs_admin.router)
+router.include_router(deploy.router)
