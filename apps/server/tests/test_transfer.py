@@ -5,8 +5,8 @@ from datetime import timedelta
 import sqlalchemy as sa
 
 from dana import rows
+from tests.test_admin_a0 import HOST, admin, token  # noqa: F401
 from tests.test_people_sync import Phone
-from tests.test_support_admin import _admin
 
 
 def _code(c, h):  # noqa: ANN001, ANN202
@@ -91,27 +91,28 @@ def test_unknown_device_is_dev0002(client):  # noqa: ANN001
     assert r.status_code == 401 and r.json()["code"] == "DEV0002"
 
 
-def test_admin_revoke_device(family, monkeypatch):  # noqa: ANN001
+def test_admin_revoke_device(family, admin):  # noqa: ANN001, F811
+    """기기 해제(F-03): 옛 /admin에서 /admin/api로 옮김(A4). 이유 필수 · 감사 · 풀린 폰은 DEV0003"""
     mom, c = family["mom"], family["client"]
-    h = _admin(c, monkeypatch)
+    h = {"host": HOST, "Cf-Access-Jwt-Assertion": token()}
     # 이유 없이는 풀지 않는다
-    r = c.post(f"/admin/devices/{mom.device_id}/revoke", data={"reason": "  "}, headers=h)
+    r = c.post(f"/admin/api/devices/{mom.device_id}/revoke", json={"reason": "  "}, headers=h)
     assert r.status_code == 422
-    r = c.post(f"/admin/devices/{mom.device_id}/revoke", data={"reason": "Q-1212-01 분실"}, headers=h)
+    r = c.post(f"/admin/api/devices/{mom.device_id}/revoke", json={"reason": "Q-1212-01 분실"}, headers=h)
     assert r.status_code == 200 and r.json()["revoked"] is True
     r = c.get("/v1/me", headers=mom.h)
     assert r.status_code == 401 and r.json()["code"] == "DEV0003"
     from dana.db import session_factory
-    from dana.models import AdminAccessLog, Device
+    from dana.models import AdminAudit, Device
 
     with session_factory()() as db:
         assert db.get(Device, mom.device_id).revoke_reason == "admin"
-        acts = {(x.action, x.target) for x in db.scalars(sa.select(AdminAccessLog))}
-    assert ("device_revoke", mom.device_id) in acts and ("revoke_reason", "Q-1212-01 분실") in acts
-    # 로그인 없이는 못 푼다
+        acts = {(x.action, x.reason) for x in db.scalars(sa.select(AdminAudit))}
+    assert ("device_revoke", "Q-1212-01 분실") in acts
+    # 관리자 로그인 없이는 못 푼다
     other = Phone(c)
-    r = c.post(f"/admin/devices/{other.device_id}/revoke", data={"reason": "x"}, follow_redirects=False)
-    assert r.status_code == 303
+    r = c.post(f"/admin/api/devices/{other.device_id}/revoke", json={"reason": "x"}, headers={"host": HOST})
+    assert r.status_code == 401
 
 
 def test_invite_link_stays_7_days(family):  # noqa: ANN001

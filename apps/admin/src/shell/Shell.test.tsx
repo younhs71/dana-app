@@ -37,9 +37,14 @@ describe('공통 메뉴 · 틀(AT-ADM-NAV)', () => {
   })
 
   it('들어오면 별명 · 권한을 메뉴 아래에, 메뉴를 누르면 제목과 aria-current가 바뀜', async () => {
+    // /me만 신원으로 답한다. 상태판 데이터(/status)까지 신원 JSON으로 답하면 상태판이 시각을 못 읽어 가끔 깨졌다(A4에서 고침)
     const f = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(() => reply(200, { alias: '운영자 A', role: 'ops', role_word: '기술운영' }))
+      .mockImplementation((input) =>
+        String(input) === '/admin/api/me'
+          ? reply(200, { alias: '운영자 A', role: 'ops', role_word: '기술운영' })
+          : reply(503, { code: 'COM0001', message: '시험: 데이터 없음' }),
+      )
     render(<Shell />)
     expect(await screen.findByText('운영자 A · 기술운영 권한')).toBeTruthy()
     expect(f).toHaveBeenCalledWith('/admin/api/me', expect.objectContaining({ credentials: 'same-origin' }))

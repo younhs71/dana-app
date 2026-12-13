@@ -175,6 +175,10 @@ class SupportTicket(Base):
     # F-04 누가 닫았나: user(해결됐어요) · operator(운영자가 해결로 바꿈)
     resolved_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
     user_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 관리자 웹 A4(DB-ADM-06): 내부 단계 · 담당(짧은 글, 이름 말고 역할 · 세션) · 분류(운영 문의 · 결함 · 개선)
+    stage: Mapped[str] = mapped_column(String(12), default="received")
+    assignee: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    triage: Mapped[str | None] = mapped_column(String(10), nullable=True)
     purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
@@ -227,6 +231,11 @@ class FaqItem(Base):
     ord: Mapped[int] = mapped_column(Integer, default=0)
     published: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    # 관리자 웹 A4: 판(게시할 때마다 +1, 0 = 한 번도 게시 안 함) · 고치는 중인 초안(게시하면 위 칸으로 옮기고 비움).
+    # 앱은 게시된 question · answer만 받는다(초안은 폰에 가지 않음)
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    draft_question: Mapped[str | None] = mapped_column(Text, nullable=True)
+    draft_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class FaqFeedback(Base):

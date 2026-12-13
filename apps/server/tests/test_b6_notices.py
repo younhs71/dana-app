@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from tests.test_admin_a0 import admin  # noqa: F401
 from tests.test_people_sync import Phone
 from tests.test_support import _ask, _session
 
@@ -133,7 +134,7 @@ def test_docs_from_policy_doc_and_pending(family):  # noqa: ANN001
     assert [x["version"] for x in items] == ["1.3"] and "1년" in items[0]["changes"]
 
 
-def test_support_resolved_by_and_status_push(family, monkeypatch):  # noqa: ANN001
+def test_support_resolved_by_and_status_push(family, admin, monkeypatch):  # noqa: ANN001, F811
     mom, client = family["mom"], family["client"]
     q = _ask(mom)
     assert q["resolved_by"] is None
@@ -149,10 +150,12 @@ def test_support_resolved_by_and_status_push(family, monkeypatch):  # noqa: ANN0
     assert mom.c.get(f"/v1/support/tickets/{q2['id']}", headers=mom.h).json()["resolved_by"] in (None, "operator")
     pushed: list[str] = []
     monkeypatch.setattr(support, "push_owner", lambda db, pid: pushed.append(pid) or 1)
-    from tests.test_support_admin import _admin  # noqa: PLC0415
+    from tests.test_admin_a0 import HOST, token  # noqa: PLC0415
 
-    h = _admin(client, monkeypatch)
+    h = {"host": HOST, "Cf-Access-Jwt-Assertion": token()}
     q3 = _ask(mom)
-    for st in ("checking", "checking", "answered"):
-        client.post(f"/admin/support/{q3['id']}/status", data={"status": st}, headers=h, follow_redirects=False)
+    # 관리자 웹 A4: 내부 단계 → 앱 상태. 분류 · 담당(확인 중 바뀜) → 담당(같은 확인 중) → 답 보냄(답함 바뀜)
+    for st in ("triage", "assign", "answered"):
+        r = client.post(f"/admin/api/support/tickets/{q3['id']}/stage", json={"stage": st}, headers=h)
+        assert r.status_code == 200, r.text
     assert len(pushed) == 2  # 확인 중(바뀜) · 답함(바뀜). 같은 상태 반복은 알리지 않음

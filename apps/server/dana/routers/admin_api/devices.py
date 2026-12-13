@@ -184,3 +184,27 @@ def improve(device_id: str, body: ActIn, admin: Admin = Depends(current_admin), 
         f"구분: 개선 · 발견: 운영(실행 이력) · {history.as_iso(at)}\n개선요청대장에 옮기고 번호를 붙여 주세요.",
     )
     return {"ok": True, "mailed": mailed}
+
+
+class RevokeIn(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+@router.post("/devices/{device_id}/revoke")
+def revoke_device(
+    device_id: str, body: RevokeIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """기기 해제(F-03 · 관리자 6번 분실 기기 해제의 서버 쪽). 옛 /admin에서 옮김(A4 제안 6, 화면은 A3).
+
+    이유는 꼭 적고(개인정보 말고 문의 번호 등) 감사에 남는다.
+    풀린 폰은 다음 요청에서 DEV0003을 받아 폰 사본을 지우고 O00r.
+    """
+    reason = _need(body.reason)
+    dev = _device(db, device_id)
+    if dev.revoked_at is None:
+        dev.revoked_at = datetime.now(UTC)
+        dev.revoke_reason = "admin"
+        dev.push_token = None
+    record(db, admin, action="device_revoke", target=history.short("D", dev.id, 2), reason=reason, ok=True)
+    db.commit()
+    return {"device_id": str(dev.id), "revoked": True}
