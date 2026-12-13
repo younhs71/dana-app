@@ -222,6 +222,46 @@ def ping(db: Session, guardians: set[str]) -> int:
     return sent
 
 
+def ping_closed(db: Session, closed: dict[str, list[str]], skip_device: str) -> int:
+    """⑧(A3, 와이어프레임 F1-2): 보호자가 대신 적어 닫은 물음을 그 사람 폰에 바로 알린다.
+
+    신호에는 내용이 없고(토큰만) 폰은 받으면 동기화한다. 결과는 push_log(kind=sync)와 사건 단계 'push_patient'.
+    """
+    send = push.sender()
+    if not send or not closed:
+        return 0
+    sent = 0
+    for dev in db.query(Device).filter(
+        Device.person_id.in_(list(closed)),
+        Device.push_token.is_not(None),
+        Device.revoked_at.is_(None),
+        Device.id != skip_device,
+    ):
+        try:
+            keys = crypto.keys_for(db, str(dev.person_id), create=False)
+            token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
+        except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
+            continue
+        ok = bool(send(token))
+        sent += 1 if ok else 0
+        events = closed.get(str(dev.person_id), [])
+        try:
+            with db.begin_nested():
+                row = history.push_logged(
+                    db,
+                    str(dev.id),
+                    "sync",
+                    ok,
+                    push.reason_of(send) or ("ok" if ok else "fail"),
+                    events[0] if events else None,
+                )
+                for ev in events:
+                    history.trace(db, ev, "push_patient", device_id=str(dev.id), ok=ok, ref=f"push_log {row.id[:8]}")
+        except Exception:  # noqa: BLE001 — 이력이 실패해도 신호는 이미 갔다
+            history.log.warning("push_log 남기기 실패")
+    return sent
+
+
 def _logged(db: Session, device_id: str, guardian: str, ok: bool, reason: str | None) -> None:
     """A1: 푸시 결과를 push_log에, 이 보호자에게 알린 사건이 있으면 사건 단계 '보호자 폰 FCM 접수'로 잇는다"""
     try:

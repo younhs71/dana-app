@@ -6,6 +6,7 @@
 // SHELL은 상태판 데이터가 오기 전(틀과 제목만)으로 찍는다 — A0 기준 그림과 같은 모양을 지킨다.
 // A4: N7-1 문의함 + 답 쓰기 · F2-1 오류 신고 상세 · N7-2 자주 묻는 질문. 데이터는 ../fixtures/support.json(가명).
 // A2: S1 · S2 · S3 · S4 · F1-4. 데이터는 ../fixtures/studio.json(가명 · 시험 가구 T-01).
+// A3: F1-1 가구 연결 상태 · FAMILY(가구 목록, 와이어프레임에 없는 시작 화면) · N6 수동 옮기기 1단계 · N6b 2단계 대기.
 //
 // 쓰는 법: npx vite build && (npx vite preview --port 4174 &) && node tests/visual/capture.mjs
 //   VISUAL_OUT 캡처를 둘 곳(기본 tests/visual/out — 커밋하지 않음), VISUAL_URL 화면 주소(기본 http://localhost:4174/)
@@ -71,6 +72,14 @@ await context.route('**/admin/api/studio/**', (r) => {
 })
 // ①-4 재시험 사건(위 A1 사건 길보다 나중에 걸어 이쪽이 먼저 답함)
 await context.route(`**/admin/api/events/${encodeURIComponent(st.event.event_id)}*`, (r) => answer(r, st.event))
+let pendingTransfer = false
+await context.route('**/admin/api/households**', (r) => {
+  const path = new globalThis.URL(r.request().url()).pathname
+  if (path.endsWith('/transfers/check')) return answer(r, fx.ticketCheck)
+  if (path.endsWith('/transfers')) return answer(r, pendingTransfer ? fx.transfersPending : fx.transfers)
+  if (path.endsWith('/households')) return answer(r, fx.households)
+  return answer(r, fx.household)
+})
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date(FIXED_NOW))
 const errors = []
@@ -139,6 +148,19 @@ await page.getByRole('button', { name: 'SC10 양쪽 화면 재시험' }).click()
 await page.getByRole('button', { name: '1 환자 폰에 시험 물음 열기' }).click()
 await page.getByText('통과(서버 단계)').waitFor({ timeout: 5000 })
 await shot('F1-4')
+// A3: F1-1 · FAMILY · N6(1단계를 채운 모습 = 와이어프레임) · N6b(2단계 기다림)
+await open(`/family/${fx.HOUSEHOLD}`, '사람과 권한')
+await shot('F1-1')
+await open('/family', '열기 ›')
+await shot('FAMILY')
+await open(`/family/${fx.HOUSEHOLD}/transfers`, '수동 옮기기 · 예전 폰이 없을 때')
+await page.getByLabel('문의 번호 (보호자 폰 X12a').fill('Q-1207-02')
+await page.getByRole('button', { name: '예전 폰 분실 · 보호자 확인 · 문의 답으로 알림' }).click()
+await page.getByText('P-41B가 보냄').waitFor({ timeout: 5000 })
+await shot('N6')
+pendingTransfer = true
+await open(`/family/${fx.HOUSEHOLD}/transfers`, '수동 옮기기 · 2단계 확인')
+await shot('N6b')
 
 await browser.close()
 console.log(`관리자 캡처 ${shots.length}장: ${shots.join(' ')}`)

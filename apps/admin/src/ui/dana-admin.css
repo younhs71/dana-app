@@ -1,11 +1,12 @@
 /*
- * dana-admin.css v4.2 — 관리자 웹 디자인 원본(ADM-CMN-02, 관리자 개발 계획서 v4.0 4장).
+ * dana-admin.css v4.4 — 관리자 웹 디자인 원본(ADM-CMN-02, 관리자 개발 계획서 v4.0 4장).
  * 값은 관리자 와이어프레임 v4.2(22장)가 그린 값에서 뽑았다(색 47 · 글자 9단계 · 모서리 10단계 · 높이 10단계).
  * 앱 dana-b4.css와 따로 둔다(관리자 새 화면은 기존 관리자 값 그대로, 12/12). 화면 코드는 이 토큰만 쓴다.
  * 판 올림: 묶음(A1~A6)에서 부품을 더할 때 이 파일 판을 올리고 30_디자인 원본도 같이 고친다.
  * v4.1(A1): 상태 카드 · 패널 · 표 · 단계 줄 · 조치 카드 · 이유 칸(칩) · 버튼 4종, 토큰 --a-on-acc 하나 더함.
  * v4.2(A4): 탭 · 처리 단계 막대 · 대화 · 사진 · 분류 카드 · 금지어 경고 · 미리 보기 부품 더함, 메뉴 고정(sticky). 토큰 값은 그대로.
  * v4.3(A2): 대화 스튜디오 부품 — 꺼진 탭 · 점선 꼬리표 · 등급 7색 · 하루 지도(18시간 칸) · 3단 칸 · 턴 · 답 카드 · 폰 틀 · 처리 기록. 토큰 값은 그대로.
+ * v4.4(A3): 찾기 칸 · 가구 알림 띠 · 표 줄 강조(끊김 · 해제) · 작은 버튼 · 위험 버튼 · 확인 목록 · 사실 목록 더함. 토큰 값은 그대로.
  */
 :root {
   /* ── 바탕 · 글자 · 선 ── */
@@ -1486,4 +1487,140 @@ a.a-btn-plain {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ══ A3 가족 · 기기(v4.4, ADM-F1-1 · N6). 관리자 와이어프레임 v4.2 ①-1 · ⑥-2 값 ══ */
+.a-find {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+}
+.a-find-label {
+  font-size: var(--a-t-md);
+}
+.a-find-input {
+  width: 260px;
+  color: var(--a-ink);
+}
+.a-mono {
+  font-family: monospace;
+}
+.a-table tr.is-bad-row td {
+  background: var(--a-bad-soft);
+}
+.a-table tr.is-off-row td {
+  color: var(--a-mute);
+}
+.a-mute-cell {
+  color: var(--a-sub);
+}
+.a-alert {
+  background: var(--a-bad-soft);
+  border: 1px solid var(--a-bad-line);
+  border-radius: var(--a-r-card);
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.a-alert.is-calm {
+  background: var(--a-surface);
+  border-color: var(--a-line-soft);
+}
+.a-alert-text {
+  font-size: var(--a-t-body);
+  flex: 1 1 0%;
+}
+.a-alert-strong {
+  color: var(--a-bad);
+}
+.a-alert-btn {
+  flex: 0 0 auto;
+  min-height: var(--a-h-40);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  font-size: var(--a-t-body);
+  text-decoration: none;
+}
+.a-btn-link {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--a-t-md);
+}
+.a-btn-sm {
+  min-height: var(--a-h-36);
+  padding: 0 10px;
+  font-weight: var(--a-w-mid);
+}
+.a-btn-danger {
+  border-radius: var(--a-r);
+  font: inherit;
+  font-weight: var(--a-w-bold);
+  cursor: pointer;
+  min-height: var(--a-h-44);
+  padding: 0 14px;
+  border: 0;
+  background: var(--a-bad);
+  color: var(--a-on-acc);
+}
+.a-btn-danger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.a-confirm {
+  border-color: var(--a-bad-line);
+}
+.a-act-kicker.is-bad {
+  color: var(--a-bad);
+}
+.a-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+}
+.a-checks li::before {
+  content: '○ ';
+}
+.a-checks li.is-ok {
+  color: var(--a-ink);
+}
+.a-checks li.is-ok::before {
+  content: '✓ ';
+  color: var(--a-ok);
+}
+.a-lines-list {
+  margin: 0;
+  padding: 0 0 0 2px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--a-t-md);
+  color: var(--a-sub);
+  line-height: 1.5;
+}
+.a-lines-list li::before {
+  content: '· ';
+}
+.a-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  font-size: var(--a-t-md);
+}
+.a-facts dt {
+  color: var(--a-sub);
+}
+.a-facts dd {
+  margin: 0;
 }

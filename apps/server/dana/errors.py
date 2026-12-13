@@ -63,6 +63,11 @@ ADMIN_TARGET_NOT_FOUND = (404, "ADM0005", "없는 대상입니다(사건 · 기�
 ADMIN_NOT_TEST_HOUSEHOLD = (409, "ADM0021", "시험 가구에서만 실제로 돌릴 수 있어요")
 ADMIN_NO_OPEN_DOSE = (409, "ADM0022", "오늘 아직 답하지 않은 약 회차가 없어요")
 ADMIN_STUDIO_BUSY = (409, "ADM0023", "방금 같은 시험을 보냈어요. 1분 뒤 다시 눌러 주세요")
+# A3 수동 옮기기(D-A4). 번호는 A2와 겹치지 않게 0011부터
+ADMIN_TICKET_MISMATCH = (422, "ADM0011", "문의번호와 가구 · 권한이 맞지 않아요(가족 연결 문의 · 관리 권한 보호자만)")
+ADMIN_STEP_WAIT = (409, "ADM0012", "관리자가 한 명이라 1단계 뒤 10분이 지나야 2단계를 할 수 있어요")
+ADMIN_STEP_OTHER = (409, "ADM0013", "2단계는 1단계와 다른 관리자가 해야 해요")
+ADMIN_STEP_STATE = (409, "ADM0014", "이미 끝났거나 취소된 옮기기예요")
 
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
