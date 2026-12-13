@@ -146,7 +146,7 @@
   align-items: center;
 }
 .mn-dim {
-  min-height: 70vh;
+  min-height: 70dvh;
 }
 .mn-fail-head {
   display: flex;
@@ -166,7 +166,7 @@
 /* MN2 읽는 중: 사진 위로 읽는 줄이 내려간다 */
 .mn-scan {
   position: relative;
-  height: 38vh;
+  height: 38dvh;
   border-radius: var(--radius);
   background: var(--dark-surface);
   padding: 22px 30px;

@@ -53,7 +53,7 @@ p {
 /* ── 화면 틀 ── */
 /* D-026 입력 중: 입력칸이 아래 고정 버튼·자판 위로 올라올 자리 */
 html.typing .body {
-  padding-bottom: 40vh;
+  padding-bottom: 40dvh;
 }
 /* 자판 때문에 보이는 영역이 줄거나 밀리면 고정 시트·창을 그 안으로(시트 제목·확인 버튼이 위로 잘리지 않게) */
 html.kb .sheet-bg,
@@ -508,7 +508,7 @@ textarea.field {
   align-items: center;
   text-align: center;
   gap: 8px;
-  margin-top: 8vh;
+  margin-top: 8dvh;
 }
 .welcome-pic {
   width: 180px;
@@ -822,7 +822,7 @@ textarea.field {
   font-weight: 800;
 }
 .lock-screen {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   align-content: center;
@@ -1401,7 +1401,7 @@ textarea.field {
   border-radius: 22px 22px 0 0;
   padding: 12px 16px calc(20px + env(safe-area-inset-bottom));
   gap: 12px;
-  max-height: 92vh;
+  max-height: 92dvh;
   overflow-y: auto;
 }
 .sheet.sym-sheet h2 {

@@ -1,6 +1,7 @@
 /* =====================================================================
- * dana-b4.css — 다나 디자인 시스템 v1.3 (B4 와이어프레임 v4.5 기준 · 구글 스티치 v2 반영)
+ * dana-b4.css — 다나 디자인 시스템 v1.4 (B4 와이어프레임 v4.5 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
+ * v1.4(12/13): 짧은 화면 규칙(가이드 11장: 높이 779 이하 간격 한 단계·여남이 작게) · 글자 아주 크게 1.3(12장) · 캐릭터 색 --face-bear 외 5종(X7c) · 시트 최대 높이·내부 스크롤
  * v1.3(12/12): 와이어프레임 그림 기준으로 고르기 카드(동그라미형) · 입력 칸 안 이름표 · 방 줄 아이콘 칸 · 꼬리표 · 완료 배지 · 탭 글자색 · 큰 질문 자동 줄바꿈 추가
  *
  * 쓰는 법(개발 세션)
@@ -133,6 +134,14 @@
   --face: 40px;              /* 화면 머리 여남이 */
   --face-chat: 34px;         /* 대화 얼굴 */
 
+  /* 보호자 캐릭터 6종 색(X7c 자리표시). 그림이 확정되면 이 여섯 값만 고친다 */
+  --face-bear: #7fa7d9;
+  --face-rabbit: #e8a0a8;
+  --face-chick: #f2c45a;
+  --face-frog: #8cc7a1;
+  --face-cat: #c3a6e0;
+  --face-puppy: #d9a07a;
+
   --sh-1: 0 1px 2px rgb(60 40 20 / 5%);
   --sh-2: 0 4px 12px rgb(43 36 31 / 8%);
   --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -147,6 +156,16 @@
 }
 :root[data-size='small'] { --fs: 0.9; }
 :root[data-size='large'] { --fs: 1.15; }
+:root[data-size='xlarge'] { --fs: 1.3; }   /* 아주 크게(가이드 12장). 150% 이상은 MVP2 */
+
+/* 짧은 화면(가이드 11장 · 희성님 12/13 확정): 글자 · 버튼 · 누르는 곳 48 · 머리 60은 줄이지 않는다.
+ * 짧음 780 미만: 덩어리 사이 간격 한 단계 줄임 + 여남이 작게. 기준 그림(390×844)은 그대로. */
+@media (max-height: 779px) {
+  :root {
+    --s-3: 8px; --s-4: 12px; --s-5: 16px; --s-6: 20px; --s-8: 24px;
+    --face: 32px;
+  }
+}
 
 /* ---------- 바탕 ---------- */
 :root { font-family: 'Nanum Square Round', 'NanumSquareRound', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; color: var(--text); background: var(--bg); word-break: keep-all; }
@@ -298,7 +317,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 
 /* ---------- 6 · 아래 시트 · 가운데 창 ---------- */
 .sheet-bg { position: fixed; inset: 0; background: var(--scrim); display: flex; flex-direction: column; justify-content: flex-end; z-index: 10; }
-.sheet { background: var(--bg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 10px var(--gutter) calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+.sheet { max-height: 92dvh; overflow-y: auto; background: var(--bg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 10px var(--gutter) calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 .sheet::before { content: ''; align-self: center; width: 44px; height: 5px; border-radius: var(--r-bar); background: var(--line); }
 .sheet h2 { margin: 0; font-size: var(--t-title); font-weight: var(--w-heavy); display: flex; align-items: center; }
 .sheet h2 .close { margin-left: auto; font-size: var(--t-h2); color: var(--text-sub); background: none; border: 0; min-width: var(--h-tap); min-height: var(--h-tap); }
