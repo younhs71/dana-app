@@ -114,6 +114,7 @@ function MyDisplay(props: { onBack: () => void }) {
           { value: 'small', label: '작게' },
           { value: 'normal', label: '보통' },
           { value: 'large', label: '크게' },
+          { value: 'xlarge', label: '아주 크게' },
         ]}
         value={size}
         onChange={(v: TextSize) => {
@@ -275,7 +276,8 @@ function PersonDisplay(props: { person: string; onBack: () => void }) {
   const p = app.persons.find((x) => x.id === props.person)
   const ps = useRows('person_setting', { person_id: props.person })[0]
   const name = nameOf(app.persons, props.person)
-  const size: TextSize = ps?.text_size === 'small' || ps?.text_size === 'large' ? ps.text_size : 'normal'
+  const size: TextSize =
+    ps?.text_size === 'small' || ps?.text_size === 'large' || ps?.text_size === 'xlarge' ? ps.text_size : 'normal'
   const large = p?.large_text === true || p?.large_text === 1
   async function setSize(v: TextSize) {
     await app.store.write(
@@ -297,6 +299,7 @@ function PersonDisplay(props: { person: string; onBack: () => void }) {
           { value: 'small', label: '작게' },
           { value: 'normal', label: '보통' },
           { value: 'large', label: '크게' },
+          { value: 'xlarge', label: '아주 크게' },
         ]}
         value={size}
         onChange={(v: TextSize) => canWrite && void setSize(v)}
