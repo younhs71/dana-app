@@ -464,7 +464,8 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
         s.close()
     assert sent == ["fcm-token-for-mom-phone"]  # 신호에는 토큰만, 내용 없음
     news = [m for m in rows_of(mom.pull_all(), "chat_message") if m["kind"] == "news"]
-    assert news[0]["body"] == "하늘이 · 아침 약 기록이 아직 없어요"
+    # S7(B4 v4.5) 두 줄: 큰 글 + '8:00 약 · 30분이 지났어요'(그 사람 시간)
+    assert news[0]["body"] == "하늘이의 아침 약 기록이 아직 없어요\n8:00 약 · 30분이 지났어요"
     assert "약A" not in news[0]["body"]
     # 아이가 '많이'를 누르면 바로(곳 이름 없이)
     place = next(p for p in rows_of(mom.pull_all(), "symptom_place") if p["person_id"] == kid)
@@ -505,6 +506,9 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
     risk = [m for m in rows_of(mom.pull_all(), "chat_message") if m["subject_key"].startswith("alert:risk")]
     assert len(risk) == 1 and place["name"] not in risk[0]["body"] and "하늘이가" in risk[0]["body"]
     assert "눌렀어요" in risk[0]["body"]
+    # S5n(B4 v4.5) 둘째 줄: 'H:MM · 아이 폰에서'
+    first, second = risk[0]["body"].split("\n")
+    assert first == "하늘이가 '많이 아파요'를 눌렀어요" and second.endswith(" · 아이 폰에서")
     # D-032: 다른 가족(할머니)이 대신 적었으면 엄마 방에 '할머니가 하늘이 대신 적었어요'
     s = dbm.session_factory()()
     try:

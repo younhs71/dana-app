@@ -7,6 +7,7 @@ import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
 import { markRead } from '../data/reads'
 import { supply } from '../data/supply'
+import { sc15Line } from '../data/scenarioLines'
 import { ICONS, Screen, Sheet } from '../ui/kit'
 import { scenarioButtons, type ScenarioAction, type ScenarioButton } from '../data/scenarioButtons'
 import { keepSince, roomName, useChatKeepDays } from '../app/rooms'
@@ -19,6 +20,7 @@ import { SickCard } from './SickCard'
 import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
 import { BODY } from './HomeFirst'
 import { now as nowMs, nowDate } from '../app/clock'
+import { newsLines, newsTitle } from '../data/newsLines'
 
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -398,7 +400,7 @@ export function ChatRoom(props: {
     foot = (
       <div className="room-foot" role="group" aria-label="이어서 답하기">
         <div className="tl">
-          ↳ 1/{pending.length} · &lsquo;{hhmm(String(catchItem.msg.created_at ?? ''))} {String(catchItem.msg.body)}
+          ↳ 1/{pending.length} · &lsquo;{hhmm(String(catchItem.msg.created_at ?? ''))} {newsTitle(catchItem.msg.body)}
           &rsquo;에 답하기
         </div>
         <div className="btn-row">
@@ -567,7 +569,17 @@ export function ChatRoom(props: {
     const scenario = Boolean(m.scenario_code)
     const body = (
       <>
-        {scenario ? <strong className="sc-q">{String(m.body)}</strong> : <div>{String(m.body)}</div>}
+        {scenario ? (
+          <strong className="sc-q">{String(m.body)}</strong>
+        ) : m.kind === 'news' ? (
+          <NewsBody body={m.body} />
+        ) : (
+          <div>{String(m.body)}</div>
+        )}
+        {/* SC15(B4 v4.5): 카드 아래 '12월 7일까지 · 처방 14일분' */}
+        {m.scenario_code === 'SC15' && String(m.subject_key ?? '').startsWith('bundle:') && (
+          <EndsLine meds={meds} bundleId={String(m.subject_key).slice(7)} />
+        )}
         {/* I-006 위험 소식: 아픈 곳 이름은 앱 안에서만(푸시·잠금 화면에는 없음) */}
         {risk && <RiskWhere recordId={String(m.subject_key).split(':')[2]} />}
         {risk && (
@@ -1029,5 +1041,22 @@ function HealthSheet(props: {
         </>
       )}
     </Sheet>
+  )
+}
+
+/** SC15 카드 아래 처방 줄 — 그 묶음 약이 없으면(지웠거나 아직 안 받음) 안 보임 */
+function EndsLine(props: { meds: Row[]; bundleId: string }) {
+  const line = sc15Line(props.meds, props.bundleId)
+  return line ? <span className="sub">{line}</span> : null
+}
+
+/** 소식(S7 · S5n · N3): 서버가 '첫 줄\n둘째 줄'로 남김 — 둘째 줄(시각 · 어디서)은 작게 */
+function NewsBody(props: { body: unknown }) {
+  const [main, sub] = newsLines(props.body)
+  return (
+    <>
+      <div>{main}</div>
+      {sub && <span className="sub">{sub}</span>}
+    </>
   )
 }

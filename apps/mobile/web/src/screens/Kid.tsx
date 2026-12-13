@@ -12,6 +12,7 @@ import { markRead } from '../data/reads'
 import { useBack } from '../ui/back'
 import { Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
+import { faceOf, GuardianFace } from '../ui/faces'
 import facePic from '../assets/yeonami/face.webp'
 import helloPic from '../assets/yeonami/hello.webp'
 import napPic from '../assets/yeonami/nap.webp'
@@ -113,6 +114,8 @@ export function KidShell() {
   const places = useRows('symptom_place', { person_id: me }, 'sort_order').filter(shown)
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
+  const occ = useRows('dose_occurrence', { person_id: me })
+  const links = useRows('care_link', { person_id: me })
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
   useEffect(() => {
     markRead(app.store, family, me).catch(() => undefined)
@@ -686,6 +689,96 @@ export function KidShell() {
 
   // K4 대화창(+ K4p 보낼 말 시트): 보관 기간 동안의 대화, 날짜 구분선, 맨 아래(오늘)에서 시작
   let lastDay = ''
+  // 대화 줄: 가족 방 말 + 오늘 약 물음·답(와이어프레임 K4 '아침 약 먹었어요? · 먹었어요 · 잘했어요!'), 시각 순서
+  const kidLines: { at: number; day: string; key: string; node: ReactNode }[] = msgs.map((m) => {
+    const mine = m.sender_id === me
+    const yeonami = m.sender_kind === 'yeonami' || m.sender_kind === 'system'
+    return {
+      at: Date.parse(String(m.created_at)) || 0,
+      day: localDay(m.created_at),
+      key: String(m.id),
+      node: (
+        <div className={mine ? 'kid-msg mine' : 'kid-msg'}>
+          {mine && <span className="stamp">{hhmm(String(m.created_at))}</span>}
+          {!mine &&
+            (yeonami ? (
+              <img className="who-pic" src={facePic} alt="" />
+            ) : (
+              <span className="who-name">{guardian.slice(0, 2)}</span>
+            ))}
+          <div className={mine ? 'kid-say me' : m.kind === 'cheer' ? 'kid-say cheer' : 'kid-say'}>{String(m.body)}</div>
+          {!mine && <span className="stamp">{hhmm(String(m.created_at))}</span>}
+        </div>
+      ),
+    }
+  })
+  for (const d of doses) {
+    const at = localToDate(d.plannedAt).getTime()
+    if (!d.status && at > now.getTime()) continue // 아직 오지 않은 약은 물음도 없음
+    const day = localDay(d.plannedAt)
+    kidLines.push({
+      at,
+      day,
+      key: `q-${d.id}`,
+      node: (
+        <div className="kid-msg">
+          <img className="who-pic" src={facePic} alt="" />
+          <div className="kid-say">{slotName(d)} 먹었어요?</div>
+          <span className="stamp">{hhmm(d.plannedAt)}</span>
+        </div>
+      ),
+    })
+    if (d.status !== 'taken' && d.status !== 'not_taken') continue
+    const o = occ.find((x) => x.id === d.id)
+    const when = String(o?.taken_at ?? o?.updated_at ?? d.plannedAt)
+    const answerAt = Math.max(at + 1, Date.parse(when) || 0)
+    const byKid = !o?.entered_via || o.entered_via === 'child_phone' || o.entered_via === 'self'
+    if (byKid) {
+      kidLines.push({
+        at: answerAt,
+        day,
+        key: `a-${d.id}`,
+        node: (
+          <div className="kid-msg mine">
+            <span className="stamp">{hhmm(when)}</span>
+            <div className="kid-say me">{d.status === 'taken' ? '먹었어요' : '안 먹어요'}</div>
+          </div>
+        ),
+      })
+      if (d.status === 'taken')
+        kidLines.push({
+          at: answerAt + 1,
+          day,
+          key: `g-${d.id}`,
+          node: (
+            <div className="kid-msg">
+              <img className="who-pic" src={facePic} alt="" />
+              <div className="kid-say">잘했어요!</div>
+              <span className="stamp">{hhmm(when)}</span>
+            </div>
+          ),
+        })
+    } else {
+      // X7c(희성님 12/13 재결정 C-1 · 화면명세 v4.8): '엄마가 대신' 적은 기록 옆에 그 보호자의 캐릭터 얼굴 — 아이 폰에서도 같다
+      const by = String(o?.entered_by ?? '')
+      const byName = String(links.find((l) => l.guardian_id === by && !l.deleted_at)?.guardian_name ?? '') || guardian
+      kidLines.push({
+        at: answerAt,
+        day,
+        key: `a-${d.id}`,
+        node: (
+          <div className="kid-msg" data-testid="K4-proxy">
+            <GuardianFace face={faceOf(links, me, by)} size="md" />
+            <div className="kid-say">{d.status === 'taken' ? '먹였어요' : '안 먹어요'}</div>
+            <span className="stamp">
+              {josa(byName, '가')} 대신 · {hhmm(when)}
+            </span>
+          </div>
+        ),
+      })
+    }
+  }
+  kidLines.sort((a, b) => a.at - b.at)
   return (
     <KidScreen id={step === 'K4p' ? 'K4p' : 'K4'}>
       <header className="kid-top">
@@ -708,31 +801,16 @@ export function KidShell() {
         </button>
       </header>
       <div className="kid-chat">
-        {msgs.map((m) => {
-          const day = localDay(m.created_at)
-          const divider = day !== lastDay ? (lastDay = day) : null
-          const mine = m.sender_id === me
-          const yeonami = m.sender_kind === 'yeonami' || m.sender_kind === 'system'
+        {kidLines.map((it) => {
+          const divider = it.day !== lastDay ? (lastDay = it.day) : null
           return (
-            <div key={m.id} className="kid-row">
-              {divider && <p className="kid-day">{dayLabel(day)}</p>}
-              <div className={mine ? 'kid-msg mine' : 'kid-msg'}>
-                {mine && <span className="stamp">{hhmm(String(m.created_at))}</span>}
-                {!mine &&
-                  (yeonami ? (
-                    <img className="who-pic" src={facePic} alt="" />
-                  ) : (
-                    <span className="who-name">{guardian.slice(0, 2)}</span>
-                  ))}
-                <div className={mine ? 'kid-say me' : m.kind === 'cheer' ? 'kid-say cheer' : 'kid-say'}>
-                  {String(m.body)}
-                </div>
-                {!mine && <span className="stamp">{hhmm(String(m.created_at))}</span>}
-              </div>
+            <div key={it.key} className="kid-row">
+              {divider && <p className="kid-day">{dayLabel(it.day)}</p>}
+              {it.node}
             </div>
           )
         })}
-        {msgs.length === 0 && (
+        {kidLines.length === 0 && (
           <div className="empty">
             <MoodPic mood="cheer" small />
             <p>{guardian}에게 하고 싶은 말을 보내 보세요</p>

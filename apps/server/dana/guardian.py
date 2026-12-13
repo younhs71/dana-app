@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from . import plan, rows
-from .alerts import SLOT, _already, _name, _room, receivers
+from .alerts import FROM, SLOT, _already, _name, _room, hm, receivers
 from .josa import josa
 from .schema import TABLES
 
@@ -93,6 +93,8 @@ def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[st
     sched = TABLES["dose_schedule"]
     slot = db.execute(sa.select(sched.c.slot).where(sched.c.id == record.get("schedule_id"))).scalar()
     body = f"{josa(_name(db, person_id), '가')} {SLOT.get(slot or '', '')} 약을 먹었어요".replace("  ", " ")
+    # N3(B4 v4.5) 둘째 줄: '8:41 · 아이 폰에서'
+    body += f"\n{hm(record.get('taken_at'), _tz(db, person_id))} · {FROM['child_phone']}"
     if _card(db, person_id, f"news:taken:{record['id']}", None, body, device, quiet=False, kind="news"):
         return set(recv)
     return set()

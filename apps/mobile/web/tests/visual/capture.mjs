@@ -634,6 +634,58 @@ await branch('R1·R2·R3', async () => {
   await click('홈', true).catch(() => undefined)
 })
 
+// ── SC15 약이 끝나 가요(잔여 4건 ①): 내 방에 SC15 카드를 넣어 처방 줄을 찍는다(K 갈래 앞: 내 방은 뒤에서 다시 안 찍음) ──
+await branch('SC15', async () => {
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const me = d.app.me
+    const room = (await d.store.select('chat_room', { person_id: me, kind: 'yeonami' }))[0]
+    if (!room) throw new Error('SC15: 내 방 없음')
+    // 내 약 한 묶음(12/7 끝, 처방 14일분) — 와이어프레임 SC15 장면
+    const bundle = crypto.randomUUID()
+    await d.store.write('med_bundle', {
+      id: bundle,
+      person_id: me,
+      kind: 'bundle',
+      name: '11/24 내과',
+      status: 'active',
+    })
+    const meds = [{ id: crypto.randomUUID(), name: 'A약' }]
+    await d.store.write('medication', {
+      ...meds[0],
+      person_id: me,
+      bundle_id: bundle,
+      is_prn: false,
+      prescribed_date: '2026-11-24',
+      days_supply: 14,
+      ends_date: '2026-12-07',
+      remind_before_end: true,
+    })
+    meds[0].bundle_id = bundle
+    await d.store.write('chat_message', {
+      id: crypto.randomUUID(),
+      person_id: me,
+      room_id: room.id,
+      sender_kind: 'yeonami',
+      kind: 'question',
+      scenario_code: 'SC15',
+      subject_key: `bundle:${meds[0].bundle_id}`,
+      body: `${meds[0].name}이 3일 뒤 끝나요. 다음 약은 어떻게 할까요?`,
+      state: 'open',
+      quiet: false,
+      created_at: new Date().toISOString(),
+    })
+    d.app.setPerson(me)
+    d.app.bump()
+  })
+  await click('홈', true).catch(() => undefined)
+  await click('대화', true)
+  await page.locator('.room-list button').first().click({ timeout: 3000 })
+  await page.waitForTimeout(400)
+  await shot('SC15')
+  await click('뒤로')
+})
+
 // ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
 await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   // 응원 한 줄은 위 F3 갈래에서 넣었다
@@ -653,6 +705,7 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   await shot('K8')
   await page.getByTestId('K8-grid').getByRole('button').first().click()
   await page.waitForTimeout(300)
+  // K4: 위 F3 갈래에서 엄마가 대신 적은 아침 약이 보호자 얼굴(X7c)과 함께 보인다(잔여 4건 ④)
   await shot('K4')
   await tid('K4-plus')
   await shot('K4p')

@@ -6,6 +6,8 @@
   그 사이 기록이 생기면 만들지 않는다(= 알림 취소, R19). 같은 회차·같은 보호자에게 한 번만.
 - S5n 많이 아파요: 아이·어르신 척도에서 '많이' 이상(세기 3 이상)을 고르면 바로.
 문구에는 약 이름·아픈 곳 이름을 넣지 않는다(R22). 사람 이름은 넣는다(B5 2.2 '보호자에게는 이름을 앞에').
+문구는 와이어프레임 B4 v4.5 S7 · S5n · N3 알림 두 줄: '큰 글\n작은 줄(시각 · 어디서)'.
+폰은 첫 줄을 제목, 둘째 줄을 본문으로 쓴다.
 """
 
 import uuid
@@ -32,6 +34,33 @@ WORD = {
     "a5": "아주 심해요",
 }
 LOOKBACK = timedelta(hours=6)  # 오래된 회차는 거슬러 알리지 않는다
+FROM = {"child_phone": "아이 폰에서"}  # 알림 둘째 줄 '어디서'(보호자가 대신 적은 것은 첫 줄에 이미 누가 있음)
+
+
+def _zone(db: Session, person_id: str) -> ZoneInfo:
+    p = TABLES["person"]
+    return ZoneInfo(db.execute(sa.select(p.c.time_zone).where(p.c.id == person_id)).scalar() or "Asia/Seoul")
+
+
+def hm(at: object, tz: ZoneInfo) -> str:
+    """알림 둘째 줄의 시각 'H:MM'(그 사람 시간, 앞 0 없음 — 8:30 · 14:20). 못 읽으면 지금"""
+    when: datetime | None = None
+    if isinstance(at, datetime):
+        when = at
+    elif isinstance(at, str) and at:
+        try:
+            when = datetime.fromisoformat(at.replace("Z", "+00:00"))
+        except ValueError:
+            when = None
+    local = rows._aware(when or datetime.now(UTC)).astimezone(tz)
+    return f"{local.hour}:{local.minute:02d}"
+
+
+def _after(minutes: int) -> str:
+    """S7 '30분이 지났어요' · '1시간이 지났어요' · '1시간 30분이 지났어요'"""
+    h, m = divmod(max(0, minutes), 60)
+    text = " ".join(x for x in (f"{h}시간" if h else "", f"{m}분" if m or not h else "") if x)
+    return f"{text}이 지났어요"
 
 
 def _name(db: Session, person_id: str) -> str:
@@ -101,7 +130,7 @@ def receivers(db: Session, person_id: str, kind: str) -> list[tuple[str, int | N
 
 def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     """S7. 알림을 받을 보호자 id들을 돌려준다(푸시용)."""
-    ap, p, occ = TABLES["alert_pref"], TABLES["person"], TABLES["dose_occurrence"]
+    ap, occ = TABLES["alert_pref"], TABLES["dose_occurrence"]
     people = {
         str(r.person_id)
         for r in db.execute(
@@ -114,7 +143,7 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     for pid in people:
         if not consent_ok(db, pid):  # 동의를 거둔 사람: 기록이 오지 않으니 '기록 없음'도 보내지 않는다
             continue
-        tz = ZoneInfo(db.execute(sa.select(p.c.time_zone).where(p.c.id == pid)).scalar() or "Asia/Seoul")
+        tz = _zone(db, pid)
         local = now.astimezone(tz)
         recv = receivers(db, pid, "no_record")
         for day in {local.date(), (local - LOOKBACK).date()}:
@@ -128,7 +157,12 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
                 for guardian, delay in recv:
                     if delay is None or now < due + timedelta(minutes=delay):
                         continue
-                    body = f"{_name(db, pid)} · {SLOT.get(d.slot or '', '')} 약 기록이 아직 없어요".replace("  ", " ")
+                    # S7(B4 v4.5): '하늘이의 아침 약 기록이 아직 없어요' / '8:30 약 · 30분이 지났어요'
+                    slot = SLOT.get(d.slot or "", "")
+                    body = (
+                        f"{_name(db, pid)}의 {slot} 약 기록이 아직 없어요".replace("  ", " ")
+                        + f"\n{hm(due, tz)} 약 · {_after(delay)}"
+                    )
                     if _post(db, pid, f"alert:no_record:{d.id}:{guardian}", body, system_device):
                         notify.add(guardian)
     return notify
@@ -147,6 +181,10 @@ def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[st
         body = f"{josa(_guardian_name(db, person_id, by), '가')} {name} 대신 적었어요 · '{WORD.get(word, '')} 아파요'"
     else:
         body = f"{josa(name, '가')} '{WORD.get(word, '')} 아파요'를 눌렀어요"
+    # S5n(B4 v4.5) 둘째 줄: '14:20 · 아이 폰에서'
+    when = hm(record.get("started_at") or record.get("created_at"), _zone(db, person_id))
+    where = FROM.get(str(record.get("entered_via") or ""))
+    body += f"\n{when} · {where}" if where else f"\n{when}"
     for guardian, _ in receivers(db, person_id, "risk_card"):
         if guardian == by:  # 적은 사람에게는 다시 알리지 않는다
             continue
