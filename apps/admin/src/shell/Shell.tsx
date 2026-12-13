@@ -5,10 +5,15 @@ import { DeviceAction } from '../screens/DeviceAction'
 import { EventTrace } from '../screens/EventTrace'
 import { History } from '../screens/History'
 import { Status } from '../screens/Status'
+import { ScenarioTest } from '../screens/ScenarioTest'
+import { Builder } from '../screens/studio/Builder'
+import { Campaign } from '../screens/studio/Campaign'
+import { DayMap } from '../screens/studio/DayMap'
+import { Simulator } from '../screens/studio/Simulator'
 import { Support } from '../screens/Support'
 import { Nav } from './Nav'
 
-/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
+/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A4: 문의함 · 자주 묻는 질문). 아직 없는 화면은 null(틀의 제목만) */
 export function routeOf(path: string, go: (to: string) => void): ReactNode {
   const [pathname, query = ''] = path.split('?')
   const params = new URLSearchParams(query)
@@ -23,6 +28,14 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   if (parts[0] === 'audit' && parts[1] === 'devices' && parts[2])
     return <DeviceAction key={parts[2]} id={decodeURIComponent(parts[2])} eventId={params.get('event')} go={go} />
   if (parts[0] === 'support') return <Support path={pathname} go={go} />
+  // A2 대화 스튜디오: S1 지도 · S2 빌더(목록 · 한 장) · S3 시뮬레이터 · S4 캠페인 · ①-4 SC10 재시험
+  if (parts[0] === 'studio') {
+    if (parts[1] === 'scenarios') return <Builder key={parts[2] ?? ''} code={parts[2] ?? null} go={go} />
+    if (parts[1] === 'sim') return <Simulator key={params.get('code') ?? ''} code={params.get('code')} go={go} />
+    if (parts[1] === 'campaigns') return <Campaign go={go} />
+    if (parts[1] === 'retest') return <ScenarioTest go={go} />
+    return <DayMap key={params.get('household') ?? ''} household={params.get('household')} go={go} />
+  }
   return null
 }
 
