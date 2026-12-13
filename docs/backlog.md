@@ -91,7 +91,9 @@
 - [x] 관리자 웹 A0 기반(apps/admin 틀·공통 메뉴·dana-admin.css v4.0·인증 SRV-ADM-01·이름 나누기 SRV-ADM-20·admin_user·admin_audit 0029·CI admin 잡) — 12/13, D-A2 Cloudflare Access
 - [x] 관리자 웹 A0 외부 설정(희성님 OPS-ADM-01~04: DNS·Zero Trust·Origin CA·명단 Secrets) → 배포 뒤 명단 메일로만 들어가짐 확인 · NAV 기준 그림 승인 — 12/13 18:09 개통
 - [x] 관리자 웹 A1 상태판·실행 이력(0030 job_run·push_log·event_trace·household_alias·error_tally·device.last_pull_*, 상태판 A0 · 실행 이력 목록(새) · F1-2 · F1-3, 약 배치 구간 다시 돌리기 · 신호 다시 · SC12 되돌리기 · 개선 등록) — 12/13
-- [ ] 관리자 A1 남은 것: A0·F1-2·F1-3·HISTORY 기준 그림(희성님 판정 뒤) · 크레딧 잔액 값 넣는 곳(A6 설정 또는 Bicep costCredit) · 보호자가 닫은 물음을 환자 폰에 바로 알리는 동기화 신호(와이어프레임 ⑧, 지금 없음 · 결정 필요) · 폰 알람 단계 수집(파일럿 전 event_trace, P1)
+- [x] 관리자 A1 기준 그림 4장(A0·HISTORY·F1-2·F1-3) — 희성님 12/13 19:29 승인
+- [ ] A3: 보호자가 닫은 물음을 그 사람 폰에 바로 알리는 동기화 신호(와이어프레임 F1-2 ⑧, 12/13 19:29 결정)
+- [ ] A6: 상태판 크레딧 잔액 입력(설정 화면) · 폰 알람 단계 수집(event_trace, P1)
 - [x] D-B6-05 GM8 '어머님 폰에 가는 알림' · GM7 '화면(어머님 폰)' — 0025 person_setting.fullscreen_alarm · body_ask · text_size, 관리 보호자만 (데이터 사전 v4.3)
 - [x] D-B6-06 GM4 '＋ 챙길 사람 더하기' → OGN 더하기 모드
 - [ ] 0025 칸이 실폰에서 동작하려면 새 APK(폰 DB 칸 · Kotlin 전체화면 읽기) — 실기기 · 두 폰 시험(로컬)
