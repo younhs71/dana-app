@@ -19,6 +19,14 @@ describe('SC15 처방 줄(B4 v4.5)', () => {
     expect(sc15Line([med({ ends_date: '2026-01-05' })], 'b1')).toBe('1월 5일까지')
     expect(sc15Line([], 'b1')).toBeNull()
   })
+  it('A-2: 그만 먹은 약은 빼고 다음으로 이른 약', () => {
+    const meds = [
+      med({ id: 'a', ends_date: '2026-12-07', days_supply: 14 }),
+      med({ id: 'b', ends_date: '2026-12-10', days_supply: 17 }),
+    ]
+    const items = [{ id: 'i', medication_id: 'a', ends_date: '2026-12-01' }]
+    expect(sc15Line(meds, 'b1', items, '2026-12-05')).toBe('12월 10일까지 · 처방 17일분')
+  })
 })
 
 describe('소식 두 줄(S7 · S5n · N3)', () => {

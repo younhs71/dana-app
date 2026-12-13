@@ -579,7 +579,7 @@ export function ChatRoom(props: {
         )}
         {/* SC15(B4 v4.5): 카드 아래 '12월 7일까지 · 처방 14일분' */}
         {m.scenario_code === 'SC15' && String(m.subject_key ?? '').startsWith('bundle:') && (
-          <EndsLine meds={meds} bundleId={String(m.subject_key).slice(7)} />
+          <EndsLine meds={meds} items={roomItems} bundleId={String(m.subject_key).slice(7)} />
         )}
         {/* I-006 위험 소식: 아픈 곳 이름은 앱 안에서만(푸시·잠금 화면에는 없음) */}
         {risk && <RiskWhere recordId={String(m.subject_key).split(':')[2]} />}
@@ -1046,8 +1046,8 @@ function HealthSheet(props: {
 }
 
 /** SC15 카드 아래 처방 줄 — 그 묶음 약이 없으면(지웠거나 아직 안 받음) 안 보임 */
-function EndsLine(props: { meds: Row[]; bundleId: string }) {
-  const line = sc15Line(props.meds, props.bundleId)
+function EndsLine(props: { meds: Row[]; items: Row[]; bundleId: string }) {
+  const line = sc15Line(props.meds, props.bundleId, props.items, todayIso())
   return line ? <span className="sub">{line}</span> : null
 }
 
