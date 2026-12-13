@@ -180,3 +180,33 @@ def test_mail_urgent_now_and_daily_digest(family, monkeypatch):  # noqa: ANN001
     assert len(sent) == 2 and q["ref_no"] in sent[1][1] and b["ref_no"] not in sent[1][1]
     r = client.post("/internal/jobs/tick", headers={"X-Dana-Internal": SECRET})
     assert "support_digest" in r.json()
+
+
+def test_migration_0034_keeps_old_rows(family):  # noqa: ANN001
+    """D-A5 이관 확인: 옛 /admin이 쓰던 문의 · FAQ 줄이 0034 뒤에도 그대로, 단계 · 판은 지금 상태에서 채움"""
+    from alembic import command
+    from alembic.config import Config
+
+    from dana.access import bypass
+
+    mom = family["mom"]
+    q = _ask(mom)
+    b = _bug(mom)
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0029")
+    with _session() as s, bypass(s):
+        s.execute(sa.text("UPDATE support_ticket SET status = 'fixed' WHERE ref_no = :r"), {"r": b["ref_no"]})
+        s.execute(
+            sa.text(
+                "INSERT INTO faq_item (id, category, question, answer, ord, published, updated_at) VALUES "
+                "('old-1', 'alarm', '옛 질문', '옛 답', 1, true, CURRENT_TIMESTAMP), "
+                "('old-2', 'start', '숨긴 질문', '답', 2, false, CURRENT_TIMESTAMP)"
+            )
+        )
+        s.commit()
+    command.upgrade(cfg, "head")
+    with _session() as s, bypass(s):
+        got = dict(s.execute(sa.text("SELECT ref_no, stage FROM support_ticket")).all())
+        faq = dict(s.execute(sa.text("SELECT id, version FROM faq_item")).all())
+    assert got == {q["ref_no"]: "received", b["ref_no"]: "closed"}
+    assert faq == {"old-1": 1, "old-2": 0}

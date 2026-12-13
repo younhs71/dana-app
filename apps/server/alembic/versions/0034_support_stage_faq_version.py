@@ -32,6 +32,9 @@ def upgrade() -> None:
         b.create_check_constraint(
             "ck_support_ticket_triage", "triage IS NULL OR triage IN ('ops', 'defect', 'improve')"
         )
+    pg = op.get_bind().dialect.name == "postgresql"
+    if pg:  # 문의 표는 행 수준 보안(주인만) — 있던 줄을 모두 채우려면 서버 일(bypass)로
+        op.execute("SELECT set_config('dana.bypass', 'on', true)")
     op.execute(
         "UPDATE support_ticket SET stage = CASE status WHEN 'checking' THEN 'triage' WHEN 'answered' THEN 'answered' "
         "WHEN 'fixed' THEN 'closed' WHEN 'resolved' THEN 'closed' ELSE 'received' END"
@@ -41,6 +44,8 @@ def upgrade() -> None:
         b.add_column(sa.Column("draft_question", sa.Text(), nullable=True))
         b.add_column(sa.Column("draft_answer", sa.Text(), nullable=True))
     op.execute("UPDATE faq_item SET version = 1 WHERE published")
+    if pg:
+        op.execute("SELECT set_config('dana.bypass', '', true)")
 
 
 def downgrade() -> None:
