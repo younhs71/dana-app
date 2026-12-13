@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AdminApiError, getMe, type Me } from '../api/client'
 import { menuOf } from '../data/menu'
+import { Support } from '../screens/Support'
 import { Nav } from './Nav'
+
+/** 메뉴별 화면(묶음마다 더함). 화면이 있으면 머리(제목 · 탭)도 화면이 그린다 */
+const SCREENS: Record<string, (p: { path: string; go: (to: string) => void }) => React.ReactNode> = {
+  support: Support,
+}
 
 type Gate = { kind: 'loading' } | { kind: 'ok'; me: Me } | { kind: 'denied'; status: number } | { kind: 'error' }
 
@@ -39,16 +45,21 @@ export function Shell() {
 
   const current = menuOf(path)
   const me = gate.kind === 'ok' ? gate.me : null
+  const Screen = gate.kind === 'ok' ? SCREENS[current.key] : undefined
 
   return (
     <div className="a-shell">
       <Nav current={current} me={me} go={go} />
       <main className="a-main">
-        <header className="a-head">
-          <div className="a-head-text">
-            <h1 className="a-h1">{current.title}</h1>
-          </div>
-        </header>
+        {Screen ? (
+          <Screen path={path} go={go} />
+        ) : (
+          <header className="a-head">
+            <div className="a-head-text">
+              <h1 className="a-h1">{current.title}</h1>
+            </div>
+          </header>
+        )}
         {waking && gate.kind === 'loading' && (
           <div className="a-wake" role="status">
             서버를 깨우는 중이에요. 처음 열 때 1~2분 걸릴 수 있어요.

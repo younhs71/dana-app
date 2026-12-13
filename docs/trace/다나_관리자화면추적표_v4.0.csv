@@ -5,7 +5,7 @@ F1-1,가족·기기: 가구 연결 상태,6,P0,A3,ADM-F1-1,apps/admin/src/screen
 F1-2,실행 이력: 사건 한 건 따라가기,3,P0,A1,ADM-F1-2,apps/admin/src/screens/EventTrace.tsx,SRV-ADM-04,S7·F3b·SC10·F5,AT-ADM-F1-2-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 F1-3,조치와 감사 기록,3·10,P0,A1,ADM-F1-3,apps/admin/src/screens/DeviceAction.tsx,SRV-ADM-03·04,SC12,AT-ADM-F1-3-01~,EM-ADM-02(신호 다시 보내기 → 물음 닫힘),와이어프레임 v4.2 | 개발 화면(1280×900),계획
 F1-4,시나리오 양쪽 화면 재시험,2,P0,A2,ADM-F1-4,apps/admin/src/screens/ScenarioTest.tsx,SRV-ADM-05,K2·K2L·F3b·SC10,AT-ADM-F1-4-01~,EM-ADM-03(SC10 양쪽),와이어프레임 v4.2 | 개발 화면(1280×900),계획
-F2-1,오류 신고: 첨부 사진·값 대조,7,P0,A4,ADM-F2-1,apps/admin/src/screens/TicketReport.tsx,SRV-ADM-07,X13·MN31,AT-ADM-F2-1-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
+F2-1,오류 신고: 첨부 사진·값 대조,7,P0,A4,ADM-F2-1,apps/admin/src/screens/TicketReport.tsx,SRV-ADM-07,X13·MN31,AT-ADM-F2-1-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),개발(A4)
 F2-2,약·OCR: 원인 확인(수집 이력·약 찾기 시험·맞추는 길),4,P0,A5,ADM-F2-2,apps/admin/src/screens/DrugMatch.tsx,SRV-ADM-09,MN2·MN31·MN32,AT-ADM-F2-2-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 F2-3,교정표 초안과 전후 비교,4,P0,A5,ADM-F2-3,apps/admin/src/screens/OcrFix.tsx,SRV-ADM-09,MN32,AT-ADM-F2-3-01~,EM-ADM-04(교정표 → MN32) · RD-ADM-01(같은 봉투 재시험),와이어프레임 v4.2 | 개발 화면(1280×900),계획
 F2-4,배포: 판·정책·스위치·복원,5,P0,A5,ADM-F2-4,apps/admin/src/screens/Deploy.tsx,SRV-ADM-10,X14·X14a·X10,AT-ADM-F2-4-01~,EM-ADM-05(support 끔 → X10) · EM-ADM-06(min_native → X14a),와이어프레임 v4.2 | 개발 화면(1280×900),계획
@@ -14,8 +14,8 @@ S2,대화 스튜디오: 시나리오 한 장(조회),2,P0,A2,ADM-S2,apps/admin/s
 S3,대화 스튜디오: 시뮬레이터(범위 D-A3),2,P0,A2,ADM-S3,apps/admin/src/screens/studio/Simulator.tsx,SRV-ADM-05,K2·S7·SC10,AT-ADM-S3-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 S4,대화 스튜디오: 캠페인(조회·공지 연결),2·13,P0,A2,ADM-S4,apps/admin/src/screens/studio/Campaign.tsx,SRV-ADM-05·13,C12,AT-ADM-S4-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 N6,옮기기 이력·수동 옮기기,6,P0,A3,ADM-N6,apps/admin/src/screens/Transfers.tsx,SRV-ADM-06,O03a·O03b·X7t·O00r,AT-ADM-N6-01~,EM-ADM-07(수동 옮기기 → 새 폰),와이어프레임 v4.2 | 개발 화면(1280×900),계획
-N7-1,문의함과 답하기,7,P0,A4,ADM-N7-1,apps/admin/src/screens/Inbox.tsx,SRV-ADM-07,X12·X12a·X12b,AT-ADM-N7-1-01~,EM-ADM-08(답 → X12b 1분),와이어프레임 v4.2 | 개발 화면(1280×900),계획
-N7-2,자주 묻는 질문 작성·게시,7,P0,A4,ADM-N7-2,apps/admin/src/screens/Faq.tsx,SRV-ADM-08,X11·X11a,AT-ADM-N7-2-01~,EM-ADM-09(FAQ → X11a),와이어프레임 v4.2 | 개발 화면(1280×900),계획
+N7-1,문의함과 답하기,7,P0,A4,ADM-N7-1,apps/admin/src/screens/Inbox.tsx,SRV-ADM-07,X12·X12a·X12b,AT-ADM-N7-1-01~,EM-ADM-08(답 → X12b 1분),와이어프레임 v4.2 | 개발 화면(1280×900),개발(A4)
+N7-2,자주 묻는 질문 작성·게시,7,P0,A4,ADM-N7-2,apps/admin/src/screens/Faq.tsx,SRV-ADM-08,X11·X11a,AT-ADM-N7-2-01~,EM-ADM-09(FAQ → X11a),와이어프레임 v4.2 | 개발 화면(1280×900),개발(A4)
 N10,감사·동의: 문서 판(조회)·감사·접근 기록,10,P0,A6,ADM-N10,apps/admin/src/screens/Docs.tsx,SRV-ADM-11,X14b·X14c,AT-ADM-N10-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 N11,코드·설정값(조회),11,P0,A6,ADM-N11,apps/admin/src/screens/Config.tsx,SRV-ADM-12,F5·S7·X16,AT-ADM-N11-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
 N12,오류·안내 메시지(조회),12,P0,A6,ADM-N12,apps/admin/src/screens/Messages.tsx,SRV-ADM-12,OG2·O00r·X14a,AT-ADM-N12-01~,,와이어프레임 v4.2 | 개발 화면(1280×900),계획
