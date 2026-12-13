@@ -9,6 +9,7 @@ import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
 import { useNotices } from './News'
+import { newsTitle } from '../data/newsLines'
 
 /** C7 대화 목록: 사람마다 여남이 방 + 가족 방(B5 2.1 첫 화면) */
 export function ChatList(props: {
@@ -231,7 +232,7 @@ function RoomSummary(props: { person: string }) {
         taken && (!msgAt || String(taken.taken_at) >= msgAt)
           ? `먹었어요 · ${hhmm(String(taken.taken_at))}`
           : msg
-            ? `${String(msg.body)}`
+            ? newsTitle(msg.body)
             : doses.length
               ? `오늘 약 ${countDone(doses)}`
               : '오늘 먹을 약 없음'
@@ -258,7 +259,7 @@ function LastLine(props: { rooms: string[]; kind: string; fallback: string }) {
         if (!room) continue
         const m = (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 1))[0]
         if (m?.body && (!best || String(m.created_at) > best.at))
-          best = { at: String(m.created_at), body: String(m.body) }
+          best = { at: String(m.created_at), body: newsTitle(m.body) }
       }
       if (live) setLine(best?.body ?? '')
     })().catch(() => undefined)

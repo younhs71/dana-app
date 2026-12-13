@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { memoryStore, newId, todayIso } from '../data/store'
 import { KidRoom } from '../screens/KidRoom'
+import { KidShell } from '../screens/Kid'
+import { setFor } from '../app/personKeys'
 import { PhraseEdit } from '../screens/KidSettings'
 import { MyFace } from '../screens/MyFace'
 import { faceOf, FACES } from '../ui/faces'
@@ -89,6 +91,17 @@ describe('C-1 X7c 내 캐릭터', () => {
     expect(screen.getByText('✓ 먹였어요')).toBeTruthy()
     expect(document.querySelector('.kid-answer [data-face="cat"]')).toBeTruthy()
     expect(screen.getByText(/엄마가 대신 ·/)).toBeTruthy()
+    cleanup()
+
+    // 아이 폰(K4)에서도 같은 얼굴: 물음 '먹었어요?' 다음에 고양이 얼굴 + '먹였어요' + '엄마가 대신 · 시각'
+    setFor('dana.kidIntro', kid, '1')
+    renderWith(<KidShell />, ctx, kid)
+    await settle()
+    const proxy = screen.getByTestId('K4-proxy')
+    expect(proxy.querySelector('[data-face="cat"]')).toBeTruthy()
+    expect(proxy.textContent).toContain('먹였어요')
+    expect(proxy.textContent).toMatch(/엄마가 대신 · \d{1,2}:\d{2}/)
+    expect(screen.getByText(/먹었어요\?$/)).toBeTruthy()
   })
 })
 

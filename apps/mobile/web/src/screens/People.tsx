@@ -59,7 +59,7 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
         </p>
       </div>
       <p className="field-hint">
-        알림은 누구 것인지 이름을 앞에 붙여 와요: &ldquo;하늘이 · 점심 약 기록이 아직 없어요&rdquo;
+        알림은 누구 것인지 이름을 앞에 붙여 와요: &ldquo;하늘이의 점심 약 기록이 아직 없어요&rdquo;
       </p>
     </Screen>
   )

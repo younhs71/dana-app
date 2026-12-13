@@ -49,6 +49,41 @@ describe('B3 새 약 등록', () => {
     await tap('MN9-meds')
     expect(done).toHaveBeenCalled()
   })
+
+  it('SC04(희성님 12/13): 다른 약봉투를 먹는 중일 때만 MN9 뒤 대화방에 새 약은 언제부터 카드', async () => {
+    const ctx = makeCtx()
+    await ctx.store.write('chat_room', { id: 'r1', person_id: 'p1', kind: 'yeonami' })
+    await ctx.store.write('scenario_def', {
+      id: 'd4',
+      code: 'SC04',
+      priority: 4,
+      enabled: true,
+      bypass_quiet: true,
+      text: '새 약은 언제부터 먹나요?',
+      buttons: [{ label: '오늘 저녁부터', action: 'pick_start_date', arg: 'tonight' }],
+    })
+    const register = async (name: string) => {
+      renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} />, ctx, 'p1', 'p1')
+      await tap('MN1-manual')
+      fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: name } })
+      await tap('MNA1-slot-morning')
+      await tap('MNA1-done')
+      await tap('MN31-save')
+      if (screen.queryByTestId('MN7-next')) await tap('MN7-next')
+      await tap('MN34-save')
+      if (screen.queryByTestId('MN8-agree')) await tap('MN8-agree')
+      await screen.findByTestId('screen-MN9')
+      cleanup()
+    }
+    const sc04 = async () =>
+      (await ctx.store.select('chat_message', { person_id: 'p1' })).filter((m) => m.scenario_code === 'SC04')
+    await register('A약') // 처음 약봉투: 먹는 약봉투가 없으니 카드 없음
+    expect(await sc04()).toHaveLength(0)
+    await register('C약') // 먹는 중에 새 약봉투 → 카드 하나
+    const cards = await sc04()
+    expect(cards).toHaveLength(1)
+    expect(String(cards[0].subject_key)).toContain('SC04:')
+  })
 })
 
 describe('B3 C10 먹은 시각', () => {

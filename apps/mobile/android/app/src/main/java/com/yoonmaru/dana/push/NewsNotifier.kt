@@ -12,8 +12,9 @@ import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.sync.LocalStore
 
 /**
- * 보호자 폰의 소식 알림(S7 기록이 아직 없어요 · S5n 많이 아파요).
+ * 보호자 폰의 소식 알림(S7 기록이 아직 없어요 · S5n 많이 아파요 · N3 먹었대요).
  * 문구는 서버가 방에 남긴 그대로(이름 + 때, 약·아픈 곳 이름 없음). 잠금 화면에는 '다나'만.
+ * 서버 문구는 두 줄(와이어프레임 B4 v4.5): 첫 줄은 알림 제목, 둘째 줄(시각 · 어디서)은 본문. 옛 한 줄 소식은 제목만.
  * 이 폰 사람 자신의 방 소식은 알리지 않는다(아이 폰이 자기 소식을 받지 않게).
  */
 object NewsNotifier {
@@ -59,8 +60,8 @@ object NewsNotifier {
 
     private fun build(context: Context, id: Int, body: String) = NotificationCompat.Builder(context, CH)
         .setSmallIcon(R.drawable.ic_stat_dana)
-        .setContentTitle("여남이 소식")
-        .setContentText(body)
+        .setContentTitle(body.substringBefore('\n'))
+        .setContentText(body.substringAfter('\n', "").ifBlank { null })
         .setContentIntent(
             PendingIntent.getActivity(
                 context,
