@@ -41,7 +41,8 @@ describe('R10', () => {
       { severity: 3, word: 'c_much' },
     ])
     expect(t).toContain('가장 셀 때 많이')
-    expect(t).not.toContain('/5')
+    // 날짜 '12/5' 같은 것은 세기 점수가 아니다 — 점수 모양(4.0/5 · 4/5)만 막는다
+    expect(t).not.toMatch(/\d\.\d\/5|(?<![\d/])[1-5]\/5(?!\d)/)
   })
   it('D-086 성인 기록은 지금처럼 n/5', async () => {
     const t = await rec(1980, [{ severity: 4, word: 'a4' }])
