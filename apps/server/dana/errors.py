@@ -68,6 +68,13 @@ ADMIN_TICKET_MISMATCH = (422, "ADM0011", "문의번호와 가구 · 권한이 �
 ADMIN_STEP_WAIT = (409, "ADM0012", "관리자가 한 명이라 1단계 뒤 10분이 지나야 2단계를 할 수 있어요")
 ADMIN_STEP_OTHER = (409, "ADM0013", "2단계는 1단계와 다른 관리자가 해야 해요")
 ADMIN_STEP_STATE = (409, "ADM0014", "이미 끝났거나 취소된 옮기기예요")
+# A5 약 · OCR · 배포(ADM0031~)
+ADMIN_FIX_STATE = (409, "ADM0031", "지금 교정표 상태에서는 할 수 없어요(초안 · 시험 · 전체 판을 확인해 주세요)")
+ADMIN_FIX_GATE = (409, "ADM0032", "같은 시험 자료로 낸 전후 비교가 없거나 조건을 넘지 못해 발행할 수 없어요")
+ADMIN_FIX_BAD_ITEM = (422, "ADM0033", "약 사전에 없는 품목이거나 항목이 잘못됐어요")
+ADMIN_EVAL_BAD = (422, "ADM0034", "채점 결과(summary.json)에 사전 맞추기 숫자가 없어요(parse --dict로 돌려 주세요)")
+ADMIN_POLICY_BAD = (422, "ADM0035", "정책 값이 잘못됐어요(최소 앱 판 1 이상 · 비상 스위치 AUTO/BUILTIN)")
+ADMIN_BUNDLE_LAST = (409, "ADM0036", "남은 화면 묶음이 이것뿐이라 거둘 수 없어요")
 
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")

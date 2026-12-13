@@ -35,7 +35,7 @@ SRV-ADM-05,서버 API,관리자 웹,시나리오 조회·시험 가구 실행·�
 SRV-ADM-06,서버 API,관리자 웹,옮기기 이력·수동 옮기기 2단계,신규,A3,dana/routers/admin_api/transfers.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
 SRV-ADM-07,서버 API,관리자 웹,문의함·답·상태·사진·메일 묶음(옛 admin.py 기능 이관),신규,A4,dana/routers/admin_api/tickets.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
 SRV-ADM-08,서버 API,관리자 웹,FAQ 쓰기·판 올림,신규,A4,dana/routers/admin_api/faq.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
-SRV-ADM-09,서버 API,관리자 웹,약 수집 이력·맞추는 길·교정표·비교 결과 올리기,신규,A5,dana/routers/admin_api/drugs.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
+SRV-ADM-09,서버 API,관리자 웹,약 수집 이력·맞추는 길·교정표·비교 결과 올리기,신규,A5,dana/routers/admin_api/drugs.py · dana/ocrfix.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
 SRV-ADM-10,서버 API,관리자 웹,배포 정책(min_native 영향 기기 미리 보기·web_mode·switches)·묶음 복원,신규,A5,dana/routers/admin_api/deploy.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
 SRV-ADM-11,서버 API,관리자 웹,감사·접근 기록·문서 판 조회,신규,A6,dana/routers/admin_api/audit.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
 SRV-ADM-12,서버 API,관리자 웹,코드·설정값·오류 코드별 7일 건수 조회,신규,A6,dana/routers/admin_api/catalog.py,설계안 v4.2 · 아키텍처 v4.1 3.2,서버,
@@ -54,10 +54,10 @@ DB-ADM-04,DB,관리자 웹,event_trace(서버 단계) · device.last_pull_seq·l
 DB-ADM-05,DB,관리자 웹,household_alias(가명 가구 ID),신규,A1,apps/server/alembic/versions/(번호는 착수 때 main 기준),데이터 사전 v4.7(먼저 올림),서버,
 DB-ADM-06,DB,관리자 웹,support_ticket.stage·assignee,수정,A4,apps/server/alembic/versions/(번호는 착수 때 main 기준),데이터 사전 v4.7(먼저 올림),서버,
 DB-ADM-07,DB,관리자 웹,transfer.ref_ticket·step1_by·step2_by,수정,A3,apps/server/alembic/versions/(번호는 착수 때 main 기준),데이터 사전 v4.7(먼저 올림),서버,
-DB-ADM-08,DB,관리자 웹,ocr_fix · ocr_eval_run,신규,A5,apps/server/alembic/versions/(번호는 착수 때 main 기준),데이터 사전 v4.7(먼저 올림),서버,
+DB-ADM-08,DB,관리자 웹,ocr_fix · ocr_eval_run,신규,A5,apps/server/alembic/versions/0041_ocr_fix_deploy.py,데이터 사전 v4.7(먼저 올림),서버,
 DB-ADM-09,DB,관리자 웹,"seed_admin_demo.py 시험 데이터(가명, 다시 돌려도 같음)",신규,A0~A6,apps/server/scripts/seed_admin_demo.py,데이터 사전 v4.7(먼저 올림),서버,
 APP-MN2,앱 화면,MN2·MN32,drugDict가 교정표·'함량 주의'를 읽음(처음 한 번),수정,A5,apps/mobile/web/src/data/drugDict.ts,설계안 v4.2 4번 · ②-3,OTA,
-APP-CMN-HDR,앱 공통,요청 머리글,화면 묶음 판을 요청 머리글로 보냄(기기별 적용 결과),수정,A5,apps/mobile/web/src/data/api.ts,설계안 v4.2 5번,OTA,
+APP-CMN-HDR,앱 공통,요청 머리글,화면 묶음 판을 요청 머리글로 보냄(기기별 적용 결과),수정,A5,apps/mobile/web/src/api/client.ts,설계안 v4.2 5번,OTA,할 일 없음: 이미 X-Dana-App n·w·b를 보냄. 사전 판은 서버가 device.dict_etag에 적음(A5 제안 6)
 CI-ADM-01,CI,관리자 웹,admin 잡: 린트·vitest·tsc·빌드·디자인 4검사(1280×900),신규,A0,.github/workflows/ci.yml,아키텍처 v4.1 5.2,CI,CI 설정 변경 — 희성님 승인
 CI-ADM-02,CI,관리자 웹,도메인 연결: dana-admin 사용자 도메인 + Origin CA 인증서,신규,A0,infra/domain.sh · main.bicep,D-A2,CI,CI·인프라 변경 — 희성님 승인
 CI-ADM-03,CI,서버 이미지,서버 이미지에 관리자 화면 빌드 결과 넣기,수정,A0,apps/server/Dockerfile,D-A1,CI,

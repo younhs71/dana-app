@@ -10,18 +10,31 @@
  *  4. 잘린 이름: 사전 이름이 OCR 이름으로 시작하는 약이 하나뿐
  *  5. 한 글자 오인식: 자모 편집거리 비율 0.85 이상 중 가장 가까운 것(두 글자 조각 색인으로 후보만 비교)
  *  못 맞추면 이름은 그대로 두고 '확인 필요'
+ *
+ * 교정표(관리자 웹 A5, 사전 파일의 fix 칸 · 희성님 12/13 23:29): 맞추기 전에 '오인식 교정'(읽은 글 → 품목)이면 이름은
+ * 그대로 두고 확인 필요 + '혹시 ○○?', 맞춘 품목이 '늘 확인'이면 이름은 바꾸되 확인 필요. 교정표가 없으면 예전과 같다.
  */
 import type { Candidate, Envelope } from './envelope'
 
 export type DictRow = [itemSeq: string, nameKey: string, itemName: string, edi: string | null, canceled: 0 | 1]
 
+/** 교정표 항목: k misread(읽은 글 t → 품목 s, 제안만) · check(품목 s는 늘 확인). n은 사전 허가 이름 */
+export interface FixItem {
+  k: 'misread' | 'check'
+  t?: string
+  s: string
+  n: string
+}
+
 export interface DictFile {
   v: number
   updated_at: string
   items: DictRow[]
+  /** 교정표(없으면 예전과 같음). 모르는 k는 무시한다 */
+  fix?: { v: number; items: FixItem[] }
 }
 
-export type MatchHow = 'code' | 'exact' | 'core' | 'prefix' | 'near'
+export type MatchHow = 'code' | 'exact' | 'core' | 'prefix' | 'near' | 'fix'
 
 export interface Match {
   itemSeq: string
@@ -94,10 +107,19 @@ export class DrugDict {
   private byCore = new Map<string, number[]>()
   private cores: string[] = []
   private gramIdx = new Map<string, number[]>()
+  /** 교정표 판(없으면 0) */
+  readonly fixVersion: number
+  private misreads = new Map<string, FixItem>()
+  private alwaysCheck = new Set<string>()
 
   constructor(file: DictFile) {
     this.rows = file.items
     this.size = file.items.length
+    this.fixVersion = file.fix?.v ?? 0
+    for (const f of file.fix?.items ?? []) {
+      if (f.k === 'misread' && f.t) this.misreads.set(key(f.t), f)
+      else if (f.k === 'check') this.alwaysCheck.add(f.s)
+    }
     file.items.forEach((r, i) => {
       for (const c of (r[3] ?? '').split(/[,\s]+/)) if (/^\d{9}$/.test(c)) this.byCode.set(c, i)
       const k = key(r[2] || r[1])
@@ -112,6 +134,17 @@ export class DrugDict {
   private hit(i: number, how: MatchHow): Match {
     const r = this.rows[i]
     return { itemSeq: r[0], name: r[2], how, canceled: r[4] === 1 }
+  }
+
+  /** 교정표 '오인식 교정': 읽은 글(이름 키)이 교정표에 있으면 그 품목 */
+  misread(name: string): Match | null {
+    const f = this.misreads.get(key(name))
+    return f ? { itemSeq: f.s, name: f.n, how: 'fix', canceled: false } : null
+  }
+
+  /** 교정표 '늘 확인' 품목인가 */
+  mustCheck(itemSeq: string): boolean {
+    return this.alwaysCheck.has(itemSeq)
   }
 
   /** 정상 품목을 만료·취하보다 앞에 */
@@ -225,15 +258,26 @@ export const CODE_NAME_MIN = 0.5
  * - 코드·이름·함량 뺀 이름·잘린 이름으로 맞으면 허가 이름으로 바꾼다(만료·취하 품목은 확인 필요)
  * - 한 글자 오인식(near)·읽은 이름과 동떨어진 코드는 이름을 그대로 두고 확인 필요 + '혹시 ○○?'
  * - 못 맞추면 이름 그대로 + 확인 필요
+ * - 교정표: 오인식 교정 글이면 이름 그대로 + 확인 필요 + 제안, 늘 확인 품목이면 허가 이름 + 확인 필요
  */
 export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
   return e.meds.map((m) => {
     if (!dict) return { ...m, needsCheck: false }
+    const fix = dict.misread(m.name)
+    if (fix) return { ...m, needsCheck: true, suggest: fix.name, itemSeq: fix.itemSeq, how: fix.how }
     const hit = dict.match(m.name, m.code)
     if (!hit) return { ...m, needsCheck: true }
     const far = hit.how === 'code' && editRatio(core(key(m.name)), core(key(hit.name))) < CODE_NAME_MIN
     if (hit.how === 'near' || far)
       return { ...m, needsCheck: true, suggest: hit.name, itemSeq: hit.itemSeq, how: hit.how }
-    return { ...m, name: hit.name, itemSeq: hit.itemSeq, how: hit.how, needsCheck: hit.canceled }
+    const must = dict.mustCheck(hit.itemSeq)
+    return {
+      ...m,
+      name: hit.name,
+      itemSeq: hit.itemSeq,
+      how: hit.how,
+      needsCheck: hit.canceled || must,
+      ...(must ? { suggest: hit.name } : {}),
+    }
   })
 }

@@ -7,6 +7,8 @@
 // A4: N7-1 문의함 + 답 쓰기 · F2-1 오류 신고 상세 · N7-2 자주 묻는 질문. 데이터는 ../fixtures/support.json(가명).
 // A2: S1 · S2 · S3 · S4 · F1-4. 데이터는 ../fixtures/studio.json(가명 · 시험 가구 T-01).
 // A3: F1-1 가구 연결 상태 · FAMILY(가구 목록, 와이어프레임에 없는 시작 화면) · N6 수동 옮기기 1단계 · N6b 2단계 대기.
+// A5: F2-2 약 찾기 시험(가짜 사전 · '[약 이름]정50mg' 넣어 맞춰 봄) · F2-3 교정표 v3 초안 · F2-4 배포(시험 판 v3).
+//     데이터는 ../fixtures/drugs.json(가짜 약 이름 · 가명).
 //
 // 쓰는 법: npx vite build && (npx vite preview --port 4174 &) && node tests/visual/capture.mjs
 //   VISUAL_OUT 캡처를 둘 곳(기본 tests/visual/out — 커밋하지 않음), VISUAL_URL 화면 주소(기본 http://localhost:4174/)
@@ -79,6 +81,19 @@ await context.route('**/admin/api/households**', (r) => {
   if (path.endsWith('/transfers')) return answer(r, pendingTransfer ? fx.transfersPending : fx.transfers)
   if (path.endsWith('/households')) return answer(r, fx.households)
   return answer(r, fx.household)
+})
+// A5 약 · OCR · 배포: 교정표 상태는 화면마다 다르게(F2-3 초안 · F2-4 시험 판)
+const dr = JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/drugs.json'), 'utf8'))
+let fixMode = 'draft'
+await context.route('**/admin/api/drugs/**', (r) => {
+  const p = new globalThis.URL(r.request().url()).pathname
+  if (p.endsWith('/dict')) return answer(r, dr.dict)
+  return answer(r, dr.overview)
+})
+await context.route('**/admin/api/ocr-fix', (r) => answer(r, fixMode === 'draft' ? dr.fixDraft : dr.fixTest))
+await context.route('**/admin/api/deploy**', (r) => {
+  const p = new globalThis.URL(r.request().url()).pathname
+  return answer(r, p.endsWith('/preview') ? dr.preview : dr.deploy)
 })
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date(FIXED_NOW))
@@ -161,6 +176,20 @@ await shot('N6')
 pendingTransfer = true
 await open(`/family/${fx.HOUSEHOLD}/transfers`, '수동 옮기기 · 2단계 확인')
 await shot('N6b')
+
+// A5: F2-2(맞춰 본 모습 = 와이어프레임) · F2-3 · F2-4
+await open('/drugs', '읽은 글 넣어 보기')
+await page.getByText('사전 6개').waitFor({ timeout: 5000 })
+await page.getByLabel('읽은 글 넣어 보기').fill('[약 이름]정50mg')
+await page.getByRole('button', { name: '맞춰 보기' }).click()
+await page.getByText('같은 이름의 함량 형제 품목').waitFor({ timeout: 5000 })
+await shot('F2-2')
+await open('/drugs/fix', '같은 시험 자료로 전후 비교')
+await shot('F2-3')
+fixMode = 'test'
+await open('/deploy', '이번 배포 · 함께 나가는 두 가지')
+await page.getByText('문의 R-1207-03 ›').waitFor({ timeout: 5000 })
+await shot('F2-4')
 
 await browser.close()
 console.log(`관리자 캡처 ${shots.length}장: ${shots.join(' ')}`)

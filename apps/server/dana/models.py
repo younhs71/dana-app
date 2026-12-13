@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, Uuid
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -42,6 +42,9 @@ class Device(Base):
     # A1(DB-ADM-04): 이 폰이 마지막으로 받아 간 서버 순번과 때(실행 이력 '받아 감' 단계 · 상태판 동기화 지연)
     last_pull_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     last_pull_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A5: 이 폰이 마지막으로 받아 간 약 사전 판(교정표 판 포함 ETag)과 때(기기별 적용 결과)
+    dict_etag: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    dict_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class WebBundle(Base):
@@ -55,6 +58,8 @@ class WebBundle(Base):
     signature: Mapped[str] = mapped_column(Text)
     size: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # A5: 거둬들인 묶음(아직 안 받은 폰에 주지 않음). 폰은 낮은 판으로 내려가지 않으므로 받은 폰은 그대로
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AppPolicy(Base):
@@ -483,4 +488,60 @@ class PolicyDoc(Base):
     changes: Mapped[str] = mapped_column(Text, default="")  # 바뀐 부분(X14c)
     reconsent_required: Mapped[bool] = mapped_column(Boolean, default=False)
     published: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── A5 약 · OCR(DB-ADM-08): 교정표와 채점 결과. 약 이름 사전(공개 자료) 품목만 가리키고 사람 기록과 잇지 않는다
+
+
+class OcrFixSet(Base):
+    """OCR 약 이름 교정표 한 판. status draft(초안) · test(시험 가구만) · live(전체) · old(지난 판)"""
+
+    __tablename__ = "ocr_fix_set"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    version: Mapped[int] = mapped_column(Integer, unique=True)
+    status: Mapped[str] = mapped_column(String(10))
+    ref_ticket: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retest_result: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    retest_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    retest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OcrFixItem(Base):
+    """교정표 항목. kind misread(읽은 글 → 품목, 제안만) · check(그 품목은 늘 확인 필요)"""
+
+    __tablename__ = "ocr_fix_item"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    set_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("ocr_fix_set.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(10))
+    read_text: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    item_seq: Mapped[str] = mapped_column(String(20))
+    memo: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    ord: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class OcrEvalRun(Base):
+    """같은 시험 자료로 낸 채점 결과(score.mts summary.json의 숫자만). fix_version 0 = 교정표 없음"""
+
+    __tablename__ = "ocr_eval_run"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    fix_version: Mapped[int] = mapped_column(Integer, index=True)
+    dataset: Mapped[str] = mapped_column(String(40))
+    photos: Mapped[int] = mapped_column(Integer)
+    ref_meds: Mapped[int] = mapped_column(Integer)
+    name_exact: Mapped[float] = mapped_column(Float)
+    wrong_match: Mapped[int] = mapped_column(Integer)
+    needs_check: Mapped[int] = mapped_column(Integer)
+    sure_ok: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fake_matched: Mapped[int] = mapped_column(Integer)
+    uploaded_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
