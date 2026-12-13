@@ -37,6 +37,9 @@ FROM_WORD = {"status": "상태판 정합성 점검", "household": "가구 연결
 
 def event_alias(event_id: str) -> str:
     kind, _, ident = event_id.partition(":")
+    if kind == "studio":  # studio:{코드}:{가구}:{짧은 id} — A2 시험 가구 실행
+        code, _, rest = ident.partition(":")
+        return f"studio:{code}·{rest.split(':')[0]}"
     letter = {"dose": "O", "prn": "R", "night": "N"}.get(kind, "E")
     return f"{kind}:{history.short(letter, ident, 4)}"
 
@@ -141,6 +144,18 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                     "side": "server",
                 }
             )
+        elif t.step == "studio_sent":  # A2 대화 스튜디오: 시험 가구에 실제로 보냄(운영자)
+            steps.append(
+                {
+                    "at": t.at,
+                    "title": "대화 스튜디오 시험 물음 보냄(운영자)",
+                    "sub": f"서버 · chat_message {t.ref or ''}",
+                    "state": "ok",
+                    "side": "server",
+                }
+            )
+            if closed_seq is None and t.ref and "seq " in t.ref:
+                closed_seq, closed_at = _seq_of(t.ref), t.at  # 아직 안 닫혔으면 '보낸 순번을 받아 갔나'로 본다
         elif t.step == "record_saved":
             by_guardian = "entered_via=guardian" in (t.ref or "")
             word = STATUS_WORD.get(occ.status, "") if occ is not None else ""

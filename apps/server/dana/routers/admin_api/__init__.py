@@ -33,3 +33,8 @@ from . import faq, tickets, words  # noqa: E402
 
 for _r in (tickets.router, faq.router, words.router):
     router.include_router(_r)
+
+# A2 대화 스튜디오(SRV-ADM-05)
+from . import studio  # noqa: E402
+
+router.include_router(studio.router)

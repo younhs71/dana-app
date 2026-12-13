@@ -363,6 +363,18 @@ class HouseholdAlias(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class TestHousehold(Base):
+    """시험 가구(A2 대화 스튜디오 · D-A3): 이 가구에서만 시나리오를 실제로 돌려 본다. 가명 가구 하나에 한 줄.
+    T-01 같은 시험 이름만 두고 사람 정보는 없다. 지정은 scripts/mark_test_household.py(감사 남김)"""
+
+    __tablename__ = "test_household"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    label: Mapped[str] = mapped_column(String(10), unique=True)
+    household_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("household_alias.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class ErrorTally(Base):
     """서버 오류 건수(시간 단위). 코드는 HTTP 상태(예: 500), 경로는 앞 두 마디(/v1/drugs)"""
 
