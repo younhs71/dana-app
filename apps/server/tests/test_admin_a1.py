@@ -42,6 +42,8 @@ def sql(q, **kw):
     from dana.db import engine
 
     with engine().begin() as x:
+        if x.dialect.name == "postgresql":  # 시험 장면 준비만: RLS를 이 트랜잭션에서만 건너뜀
+            x.execute(sa.text("SELECT set_config('dana.bypass', 'on', true)"))
         return x.execute(sa.text(q), kw)
 
 

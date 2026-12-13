@@ -6,6 +6,7 @@
 열람은 감사에 남는다(무엇을 봤는지가 아니라 '사건 열람 · 기록 내용 열람 없음').
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -54,11 +55,19 @@ def _seq_of(ref: str | None) -> int | None:
         return None
 
 
+def _is_uuid(v: str) -> bool:
+    try:
+        uuid.UUID(v)
+    except ValueError:
+        return False
+    return True
+
+
 def build(db: Session, event_id: str, at: datetime) -> dict:
     kind, _, ident = event_id.partition(":")
     traces = list(db.scalars(sa.select(EventTrace).where(EventTrace.event_id == event_id).order_by(EventTrace.at)))
     pushes = {p.id[:8]: p for p in db.scalars(sa.select(PushLog).where(PushLog.event_id == event_id))}
-    occ = rows.get(db, "dose_occurrence", ident) if kind == "dose" else None
+    occ = rows.get(db, "dose_occurrence", ident) if kind == "dose" and _is_uuid(ident) else None
     cm = TABLES["chat_message"]
     person = str(occ.person_id) if occ is not None else None
     if person is None:
