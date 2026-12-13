@@ -315,7 +315,7 @@ def test_cost_read_and_refresh(client, monkeypatch):
 
 
 def test_history_overview_lists_broken_first(admin, family):
-    """AT-ADM-HIS-01: 희성님 12/13 개선 ①·②: 실행 이력 첫 화면 = 최근 7일 사건 목록(끊김 먼저) · 작업 · 푸시 실패 · 서버 오류"""
+    """AT-ADM-HIS-01: 희성님 12/13 개선 ①·②: 실행 이력 첫 화면 = 최근 7일 사건 목록(끊김 먼저) 외"""
     c, _ = admin
     s = proxy_close(family)
     from dana import history
