@@ -1639,7 +1639,7 @@ a.a-btn-plain {
   min-height: var(--a-h-70);
 }
 .a-input-date {
-  width: 150px;
+  width: 140px;
 }
 .a-input-num {
   width: 72px;
@@ -1655,7 +1655,8 @@ a.a-btn-plain {
 }
 .a-row.a-top {
   align-items: flex-start;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
 }
 .a-checkline {
   display: flex;
@@ -1666,6 +1667,9 @@ a.a-btn-plain {
   border: 1px solid var(--a-line);
   border-radius: var(--a-r);
   font-size: var(--a-t-md);
+}
+.a-checkline label {
+  white-space: nowrap;
 }
 .a-gap-l {
   margin-left: 8px;
