@@ -42,6 +42,7 @@ export function Everyone(props: { kind: 'home' | 'meds' }) {
           today,
           undefined,
           await app.store.select('med_bundle', { person_id: id }),
+          await app.store.select('schedule_item', { person_id: id }),
         ).line
         out.push({
           id,

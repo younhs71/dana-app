@@ -35,7 +35,8 @@ export function GuardianHome(props: {
   const meds = useRows('medication', { person_id: kid })
   const visits = useRows('visit', { person_id: kid })
   const bundles = useRows('med_bundle', { person_id: kid })
-  const { left } = supply(meds, visits, todayIso(), undefined, bundles)
+  const kidItems = useRows('schedule_item', { person_id: kid })
+  const { left } = supply(meds, visits, todayIso(), undefined, bundles, kidItems)
   const [proxy, setProxy] = useState<string | null>(null)
 
   const line = (id: string) => {

@@ -334,6 +334,18 @@ TABLES = [
             ),
             ("medication_id", "약", "uuid", True, "", "FK medication.id", "-", "MA4"),
             ("amount", "이 때의 양", "numeric(6,2)", False, "null", "", "T", "MA4"),
+            # A-2(희성님 12/13 '나' · 방식 1, 데이터 사전 v4.5): 약마다 기간. 알림 · 회차는 일정(때) 단위 그대로
+            ("starts_date", "이 약 시작(null=일정 시작)", "date", False, "null", "", "T", "M9·MN33"),
+            (
+                "ends_date",
+                "이 약 그만 먹는 날(그날 포함, null=약 떨어질 때까지)",
+                "date",
+                False,
+                "null",
+                "",
+                "T",
+                "M9·MN33",
+            ),
         ],
     ),
     (

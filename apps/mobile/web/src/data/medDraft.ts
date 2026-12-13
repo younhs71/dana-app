@@ -4,6 +4,7 @@ import type { Checked, DrugDict } from './drugDict'
 import type { Envelope } from './envelope'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from './planner'
 import { newId } from './store'
+import { itemLiveOn, stoppedMedIds } from './medPeriod'
 import { DOSE_NAMESPACE, uuid5 } from './uuid5'
 
 /**
@@ -289,14 +290,16 @@ export interface Overlap {
   leftTimes: number | null
   endsDate: string | null
 }
-export function overlaps(d: Draft, current: Row[], today: string): Overlap[] {
+export function overlaps(d: Draft, current: Row[], today: string, items: Row[] = []): Overlap[] {
   const head = (s: string) => s.replace(/\s|\(.*$/g, '').slice(0, 4)
+  const stopped = stoppedMedIds(items, today) // A-2: 이미 그만 먹은 약은 겹침이 아님
   const out: Overlap[] = []
   for (const m of d.meds) {
     const old = current.find(
       (o) =>
         !o.deleted_at &&
         !o.is_prn &&
+        !stopped.has(String(o.id)) &&
         (!o.ends_date || String(o.ends_date) >= today) &&
         ((m.registry && o.registry_code === m.registry) || head(String(o.name ?? '')) === head(m.name)),
     )
@@ -379,6 +382,8 @@ export function toRows(d: Draft, person: string, startOverride: Record<string, s
         schedule_id: s.id,
         medication_id: m.id,
         amount: l.amount,
+        starts_date: start, // A-2: 약마다 시작(앞 처방에 이어 먹으면 그다음 날)
+        ends_date: null, // A-2: 그만 먹을 때만 채움(약 떨어지는 날은 medication.ends_date)
       })
     }
   }
@@ -394,8 +399,16 @@ export function toRows(d: Draft, person: string, startOverride: Record<string, s
   return { bundle, meds, schedules: [...schedules.values()], items, prn }
 }
 
-/** 같은 약이 그날 끝났으면 회차의 약 목록에서 뺀다(일정은 칸의 가장 늦은 약까지 이어짐) */
+/**
+ * 그날 회차의 약 목록: 약마다 기간(A-2 schedule_item.starts_date·ends_date)과 약 떨어지는 날(medication.ends_date)
+ * 안의 약만. 일정은 칸의 가장 늦은 약까지 이어진다
+ */
 export function liveItems<T extends Row>(items: T[], meds: Row[], date: string): T[] {
-  const ended = new Set(meds.filter((m) => m.ends_date && String(m.ends_date) < date).map((m) => String(m.id)))
-  return items.filter((i) => !ended.has(String(i.medication_id)))
+  return items.filter((i) =>
+    itemLiveOn(
+      i,
+      meds.find((m) => m.id === i.medication_id),
+      date,
+    ),
+  )
 }

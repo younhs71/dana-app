@@ -1,0 +1,99 @@
+import type { Row } from '../bridge/core'
+
+/**
+ * A-2(희성님 12/13 결정 '나' · 방식 1): 약마다 기간을 일정 줄(schedule_item)에 따로 둔다.
+ * - schedule_item.starts_date: 이 때에 이 약을 먹기 시작한 날(null = 일정 시작과 같음)
+ * - schedule_item.ends_date: 이 때에 이 약을 마지막으로 먹는 날(그만 먹기 · 새 처방으로 바꾸기, null = 약이 떨어질 때까지)
+ * - medication.ends_date는 '약이 떨어지는 날'(처방일 + 며칠분, 서버 계산)로만 쓴다.
+ * 알림 · 회차는 지금처럼 '때'(dose_schedule) 단위. 그 때의 약이 모두 끝나면 일정도 같은 날 끝낸다.
+ */
+
+const str = (v: unknown) => (v === null || v === undefined || v === '' ? null : String(v))
+
+/** 그날 이 일정 줄의 약이 회차에 드는가(약 떨어진 날 지나도 빠짐) */
+export function itemLiveOn(item: Row, med: Row | undefined, date: string): boolean {
+  if (item.deleted_at) return false
+  const from = str(item.starts_date)
+  const to = str(item.ends_date)
+  const out = str(med?.ends_date)
+  return (!from || date >= from) && (!to || date <= to) && (!out || date <= out)
+}
+
+/** 그만 먹은 약: 일정 줄이 하나 이상 있고 모두 그만 먹은 날(ends_date)이 오늘 전 */
+export function stoppedMedIds(items: Row[], today: string): Set<string> {
+  const by = new Map<string, Row[]>()
+  for (const i of items) {
+    if (i.deleted_at) continue
+    const k = String(i.medication_id)
+    by.set(k, [...(by.get(k) ?? []), i])
+  }
+  const out = new Set<string>()
+  for (const [k, list] of by) if (list.every((i) => str(i.ends_date) && String(i.ends_date) < today)) out.add(k)
+  return out
+}
+
+/** 그 약을 언제까지 먹나: 일정 줄 끝(가장 늦은 것)과 약 떨어지는 날 중 이른 날. 둘 다 없으면 null */
+export function medLastDay(med: Row, items: Row[]): string | null {
+  const its = items.filter((i) => !i.deleted_at && i.medication_id === med.id)
+  const ends = its.map((i) => str(i.ends_date))
+  const stop = its.length && ends.every(Boolean) ? (ends as string[]).sort().reverse()[0] : null
+  const out = str(med.ends_date)
+  if (stop && out) return stop < out ? stop : out
+  return stop ?? out
+}
+
+interface Writer {
+  write(table: string, row: Record<string, unknown>): Promise<unknown>
+}
+
+/**
+ * 약 하나를 그만 먹기(M9 · MN33): 그 약의 일정 줄만 last(그날 포함)까지. 같은 때의 다른 약 · 알림 시각은 그대로.
+ * 그 때에 남은 약이 없으면 일정도 last까지(빈 알림이 오지 않게).
+ */
+export async function stopMed(
+  store: Writer,
+  medId: string,
+  last: string,
+  items: Row[],
+  schedules: Row[],
+  meds: Row[],
+): Promise<void> {
+  const mine = items.filter((i) => !i.deleted_at && i.medication_id === medId)
+  for (const i of mine) {
+    if (str(i.ends_date) && String(i.ends_date) <= last) continue
+    await store.write('schedule_item', { id: i.id, ends_date: last })
+  }
+  const next = (d: string) => {
+    const x = new Date(`${d}T12:00:00Z`)
+    x.setUTCDate(x.getUTCDate() + 1)
+    return x.toISOString().slice(0, 10)
+  }
+  const after = next(last)
+  for (const sid of new Set(mine.map((i) => String(i.schedule_id)))) {
+    const s = schedules.find((x) => x.id === sid)
+    if (!s || (str(s.ends_date) && String(s.ends_date) <= last)) continue
+    const others = items.filter((i) => i.schedule_id === sid && i.medication_id !== medId)
+    const alive = others.some((i) =>
+      itemLiveOrLater(
+        i,
+        meds.find((m) => m.id === i.medication_id),
+        after,
+      ),
+    )
+    if (!alive) await store.write('dose_schedule', { id: sid, ends_date: last })
+  }
+}
+
+/** date 이후 하루라도 회차에 들 수 있는가 */
+function itemLiveOrLater(item: Row, med: Row | undefined, date: string): boolean {
+  if (item.deleted_at) return false
+  const to = str(item.ends_date)
+  const out = str(med?.ends_date)
+  return (!to || to >= date) && (!out || out >= date)
+}
+
+/** '이후 모두'로 일정을 나눌 때 새 일정 줄의 약별 기간(시작은 from 이후, 그만 먹는 날은 그대로) */
+export function itemPeriodFrom(item: Row, from: string): { starts_date: string; ends_date: string | null } {
+  const start = str(item.starts_date)
+  return { starts_date: start && start > from ? start : from, ends_date: str(item.ends_date) }
+}

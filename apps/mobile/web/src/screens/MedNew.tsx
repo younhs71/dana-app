@@ -32,6 +32,7 @@ import {
   type Repeat,
 } from '../data/medDraft'
 import { fileToDataUrl, readShots, type ScanStep } from '../data/photoShots'
+import { stopMed } from '../data/medPeriod'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
@@ -97,6 +98,8 @@ export function MedNew(props: {
   const where = person ? { person_id: person } : null
   const lifeRows = useRows('life_time', where)
   const current = useRows('medication', where)
+  const curItems = useRows('schedule_item', where)
+  const curSchedules = useRows('dose_schedule', where)
   const persons = useRows('person', {})
   const links = useRows('care_link', where)
   const prefs = useRows('alert_pref', where)
@@ -241,7 +244,7 @@ export function MedNew(props: {
   /** 저장 버튼: MN33(BR-07) → MNV(VR-01) → MN7 · MN34(BR-08) */
   function trySave(skipOverlap = false, skipConfirm = false) {
     if (!skipOverlap && person) {
-      const o = overlaps(draft, current, todayIso())
+      const o = overlaps(draft, current, todayIso(), curItems)
       if (o.length) {
         setOverlapList(o)
         return go('MN33')
@@ -260,9 +263,9 @@ export function MedNew(props: {
     try {
       const s = app.store
       const rows = (await import('../data/medDraft')).toRows(draft, person, startOverride)
-      // MN33 '새 처방으로 바꾸기': 지난 처방은 어제까지
+      // MN33 '새 처방으로 바꾸기': 지난 처방은 어제까지(A-2: 그 약의 일정 줄만 끝냄, 같은 때의 다른 약은 그대로)
       for (const o of overlapList.filter((x) => decided[x.med.id] === 'replace'))
-        await s.write('medication', { id: o.old.id, ends_date: addDays(todayIso(), -1) })
+        await stopMed(s, String(o.old.id), addDays(todayIso(), -1), curItems, curSchedules, current)
       await s.write('med_bundle', rows.bundle)
       for (const m of rows.meds) await s.write('medication', m)
       for (const x of rows.schedules) await s.write('dose_schedule', x)
