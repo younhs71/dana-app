@@ -13,6 +13,7 @@
 모든 쓰기는 감사(admin_audit)에 남는다. 응답에 사람 이름 · 건강 정보는 없다.
 """
 
+import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -42,12 +43,12 @@ def _aw(t: datetime) -> datetime:
 
 
 def _start(d: date) -> datetime:
-    return datetime.combine(d, time(0), SEOUL)
+    return datetime.combine(d, time(0), SEOUL).astimezone(UTC)  # DB에는 UTC로(SQLite는 시간대를 버림)
 
 
 def _end(d: date | None) -> datetime | None:
     """끝 날 하루 끝까지(다음 날 0시 앞)"""
-    return datetime.combine(d + timedelta(days=1), time(0), SEOUL) if d else None
+    return datetime.combine(d + timedelta(days=1), time(0), SEOUL).astimezone(UTC) if d else None
 
 
 def _day(t: datetime | None, *, end: bool = False) -> str | None:
@@ -67,11 +68,19 @@ def _live(starts: datetime, ends: datetime | None, now: datetime) -> bool:
     return _aw(starts) <= now and (ends is None or _aw(ends) > now)
 
 
+def _is_uuid(v: str) -> bool:
+    try:
+        uuid.UUID(v)
+    except ValueError:
+        return False
+    return True
+
+
 def _check_link(db: Session, link: str) -> str:
     link = (link or "").strip()
     if not link or link in APP_LINKS:
         return link
-    if link.startswith("notice:") and db.get(Notice, link[7:]) is not None:
+    if link.startswith("notice:") and _is_uuid(link[7:]) and db.get(Notice, link[7:]) is not None:
         return link
     raise errors.fail(errors.ADMIN_BAD_LINK)
 
