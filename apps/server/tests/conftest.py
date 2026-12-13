@@ -1,5 +1,6 @@
 import base64
 import os
+import time
 
 import pytest
 import sqlalchemy as sa
@@ -8,6 +9,12 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 
 SECRET = "test-internal"
+
+# 시간 의존 시험을 고정: 시험 프로세스의 시계 구역을 서울로 맞춘다. 서버는 서울 날짜로 하루를 나누는데
+# 시험의 date.today()가 러너(UTC)의 날짜면 서울 00~09시(UTC 15~24시)에 하루 어긋나 실패했다(A2 사고).
+# 러너·개발 PC 구역과 상관없이 같아진다. 시험 모듈이 날짜를 읽기 전(수집 단계)에 conftest가 먼저 불린다.
+os.environ["TZ"] = "Asia/Seoul"
+time.tzset()
 
 
 @pytest.fixture()

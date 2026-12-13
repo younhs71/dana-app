@@ -7,7 +7,10 @@
 # 어디서 돌릴지(구앱과 같음): 저장소 변수 CI_RUNNER(데스크탑 러너 라벨 dana-emu)가 있으면 시험·빌드(changes·server·web·android)를
 # 그 러너에서(GitHub 무료 분량을 쓰지 않음, server는 Docker 필요). 없으면 GitHub 러너. 러너 PC를 오래 끌 때는 CI_RUNNER를 지운다.
 # 배포 단계는 저장소 변수 DANA_DEPLOY == 'on' 이고 main에 push(또는 수동 실행)일 때만 돈다(그 전에는 시험만).
-# 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기).
+# 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기). 단 APK 배포 메일은 입력 send_apk_mail을 켰을 때만 간다.
+# 경로 분리(희성님 승인 12/13): ① 서버 배포는 서버·DB 시험(필수)만 통과하면 열린다 — 관리자·앱 시험 실패가 막지 않는다
+#   (관리자 화면은 배포 때 타입·빌드가 한 번 더 통과해야 이미지에 실린다) ② APK 메일은 앱 코드(android·브리지) 변경 또는 수동 입력일 때만
+#   ③ ci-gate는 항상 도는 단일 확인 작업(경로 필터로 건너뛴 작업은 통과, 실패·취소만 실패). 브랜치 보호의 필수 검사는 ci-gate 하나로 건다.
 name: ci
 
 # 문서만 바뀐 푸시·PR은 시험을 건너뛴다(GitHub 사용 한도 절약, 12/12 결정). 수동 실행은 항상 돈다.
@@ -18,6 +21,11 @@ on:
   pull_request:
     paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
+    inputs:
+      send_apk_mail:
+        description: 'APK를 드라이브에 올리고 배포 메일을 보낸다(기본 끔)'
+        type: boolean
+        default: false
 
 # main의 배포 실행은 다음 병합이 와도 끊지 않는다(배포 도중 취소되면 서버·도메인이 반쯤 바뀐 채 남음). PR은 새 커밋이 오면 끊는다
 concurrency:
@@ -31,11 +39,12 @@ jobs:
   changes:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     outputs:
-      server: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.server }}
-      web: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.web }}
-      android: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.android }}
-      infra: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.infra }}
-      admin: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.f.outputs.admin }}
+      server: ${{ steps.o.outputs.server }}
+      web: ${{ steps.o.outputs.web }}
+      android: ${{ steps.o.outputs.android }}
+      apk: ${{ steps.o.outputs.apk }}
+      infra: ${{ steps.o.outputs.infra }}
+      admin: ${{ steps.o.outputs.admin }}
     steps:
       - uses: actions/checkout@v4
       - id: f
@@ -59,6 +68,27 @@ jobs:
             admin:
               - 'apps/admin/**'
               - '.github/workflows/ci.yml'
+            apk:
+              - 'apps/mobile/android/**'
+              - 'apps/mobile/web/src/bridge/**'
+      # 수동 실행은 모두 true. main 푸시(배포 경로)에서는 서버 이미지가 바뀌는 경우(서버·관리자·인프라) 서버·DB 시험도 돌려 배포 전 필수 검사를 지킨다
+      - id: o
+        env:
+          EV: ${{ github.event_name }}
+          F_SERVER: ${{ steps.f.outputs.server }}
+          F_WEB: ${{ steps.f.outputs.web }}
+          F_ANDROID: ${{ steps.f.outputs.android }}
+          F_APK: ${{ steps.f.outputs.apk }}
+          F_INFRA: ${{ steps.f.outputs.infra }}
+          F_ADMIN: ${{ steps.f.outputs.admin }}
+        run: |
+          if [ "$EV" = workflow_dispatch ]; then
+            F_SERVER=true F_WEB=true F_ANDROID=true F_INFRA=true F_ADMIN=true
+          elif [ "$EV" = push ] && { [ "$F_ADMIN" = true ] || [ "$F_INFRA" = true ]; }; then
+            F_SERVER=true
+          fi
+          for k in server web android infra admin; do v="F_${k^^}"; echo "$k=${!v:-false}" >> "$GITHUB_OUTPUT"; done
+          echo "apk=${F_APK:-false}" >> "$GITHUB_OUTPUT"
 
   server:
     needs: changes
@@ -148,10 +178,10 @@ jobs:
 
   server-deploy:
     # 서버 코드 · 인프라(Bicep·도메인) · 관리자 화면(같은 이미지)이 바뀌면 배포한다
-    needs: [changes, server, admin]
+    needs: [changes, server]
     outputs:
       url: ${{ steps.deploy.outputs.url }}
-    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && needs.admin.result != 'failure' && needs.admin.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.admin == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.admin == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -171,7 +201,8 @@ jobs:
           cache-dependency-path: apps/admin/package-lock.json
       - name: 관리자 화면 빌드 → 서버 이미지에 넣기
         run: |
-          cd apps/admin && npm ci && npx vite build
+          # 관리자 시험(admin 작업)이 실패해도 서버 배포는 막지 않되, 타입·빌드가 깨진 화면은 이미지에 싣지 않는다
+          cd apps/admin && npm ci && npx tsc -b && npx vite build
           rm -rf ../server/dana/admin_static && cp -r dist ../server/dana/admin_static
       # 학생 구독은 ACR Tasks(az acr build)가 막혀 있어 러너에서 docker로 만들어 올린다
       - name: 이미지 만들기(러너) · 올리기
@@ -429,8 +460,9 @@ jobs:
       # 구앱과 같은 방식: 드라이브 다온케어/새앱_다나/배포 폴더의 고정 파일(Dana_latest.apk)을 덮어쓰고 메일로 링크를 보낸다.
       # 설정(GitHub 저장소): Secrets DRIVE_SA_KEY · RELEASE_MAIL_USER · RELEASE_MAIL_APP_PASSWORD,
       #   Variables RELEASE_MAIL_TO(받는 주소, 쉼표). 파일 ID는 기본값이 있다. 비어 있으면 건너뛴다(빌드는 성공).
+      # 앱 코드(android·브리지) 변경 또는 수동 실행에서 send_apk_mail을 켰을 때만. ci.yml·화면 변경으로는 나가지 않는다
       - name: 드라이브 업로드 · 배포 메일
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+        if: ((github.event_name == 'push' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
         env:
           DRIVE_SA_KEY: ${{ secrets.DRIVE_SA_KEY }}
           DRIVE_FILE_ID: ${{ vars.RELEASE_DRIVE_FILE_ID || '1g67cHy5ZvqR6pPgWoHuvyfmcmU5Wte4-' }} # 새앱_다나/배포/Dana_latest.apk (비밀 아님)
@@ -461,3 +493,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: az bicep install && az bicep build --file infra/main.bicep --stdout > /dev/null && az bicep build --file infra/budget.bicep --stdout > /dev/null
+
+  # 항상 도는 단일 확인 작업. 경로 필터로 건너뛴 작업은 통과로 보고, 실패·취소가 하나라도 있으면 실패한다.
+  # 브랜치 보호의 필수 검사는 이 이름(ci-gate)만 건다 — 경로에 따라 안 도는 작업 이름을 필수로 걸면 병합이 영원히 막힌다.
+  # (server-deploy 건너뜀·관리자 시험 실패가 배포를 막지 않는 것과 별개로, PR 병합 조건은 모든 시험이 초록이다)
+  ci-gate:
+    if: always()
+    needs: [changes, server, admin, server-deploy, web, android, infra]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 필요한 작업이 모두 통과(또는 해당 없어 건너뜀)했는지
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "결과: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) echo "::error::실패한 작업이 있다"; exit 1;; esac
