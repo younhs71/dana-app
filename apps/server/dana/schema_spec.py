@@ -693,7 +693,7 @@ TABLES = [
             ("child_voice", "여남이 목소리 sound/vibrate/off", "text", True, "'sound'", "CHECK", "-", "F5, K10"),
             ("fullscreen_alarm", "약 시간 전체 화면(비면 그 폰 X5)", "boolean", False, "null", "", "-", "GM8"),
             ("body_ask", "먹고 나서 몸 묻기(비면 그 폰 X5)", "boolean", False, "null", "", "-", "GM8"),
-            ("text_size", "글자 크기 small/normal/large/xlarge(비면 폰 값)", "text", False, "null", "CHECK", "-", "GM7, X6"),
+            ("text_size", "글자 크기 small~xlarge(비면 폰 값)", "text", False, "null", "CHECK", "-", "GM7, X6"),
         ],
     ),
     (
