@@ -45,6 +45,13 @@ from . import households, transfers  # noqa: E402
 router.include_router(households.router)
 router.include_router(transfers.router)
 
+# A5 약 · OCR · 배포(SRV-ADM-09 · 10): 교정표 · 채점 결과 · 정책 · 묶음 거둬들이기
+from . import deploy  # noqa: E402
+from . import drugs as drugs_admin  # noqa: E402
+
+router.include_router(drugs_admin.router)
+router.include_router(deploy.router)
+
 # A6 감사 · 공지 · 설정 · 배너(SRV-ADM-11~14): 감사 이력 · 문서 판 · 코드 · 설정값 · 메시지 · 공지 · 배너
 from . import audit, catalog, notices  # noqa: E402
 

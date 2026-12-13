@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AdminApiError, getMe, type Me } from '../api/client'
 import { menuOf } from '../data/menu'
+import { Deploy } from '../screens/Deploy'
 import { DeviceAction } from '../screens/DeviceAction'
+import { DrugMatch, DrugSync } from '../screens/DrugMatch'
 import { EventTrace } from '../screens/EventTrace'
 import { History } from '../screens/History'
+import { OcrFix } from '../screens/OcrFix'
 import { Household, Households } from '../screens/Household'
 import { Status } from '../screens/Status'
 import { ScenarioTest } from '../screens/ScenarioTest'
@@ -21,7 +24,7 @@ import { Messages } from '../screens/ops/Messages'
 import { Notices } from '../screens/ops/Notices'
 import { Nav } from './Nav'
 
-/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문, A6: 감사 · 문서 판 · 설정 · 메시지 · 공지 · 배너). 아직 없는 화면은 null(틀의 제목만) */
+/** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문, A5: 약 · OCR · 배포, A6: 감사 · 문서 판 · 설정 · 메시지 · 공지 · 배너). 아직 없는 화면은 null(틀의 제목만) */
 export function routeOf(path: string, go: (to: string) => void): ReactNode {
   const [pathname, query = ''] = path.split('?')
   const params = new URLSearchParams(query)
@@ -51,6 +54,13 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
     if (parts[1] === 'retest') return <ScenarioTest go={go} />
     return <DayMap key={params.get('household') ?? ''} household={params.get('household')} go={go} />
   }
+  // A5 약 · OCR · 배포: ②-2 약 찾기 시험(/drugs) · 수집 이력 · ②-3 교정표(/drugs/fix) · ②-4 배포(/deploy)
+  if (parts[0] === 'drugs') {
+    if (parts[1] === 'fix') return <OcrFix go={go} />
+    if (parts[1] === 'sync') return <DrugSync go={go} />
+    return <DrugMatch go={go} />
+  }
+  if (parts[0] === 'deploy') return <Deploy go={go} />
   if (parts[0] === 'family' && parts.length === 1) return <Households key={query} q={params.get('q') ?? ''} go={go} />
   if (parts[0] === 'family' && parts[2] === 'transfers')
     return <Transfers key={parts[1]} alias={decodeURIComponent(parts[1]).toUpperCase()} go={go} />

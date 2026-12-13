@@ -524,38 +524,48 @@ def info(db: Session, item_seq: str) -> dict | None:
 # ── 약 이름 사전(OCR 이름 맞추기, 폰이 주 1회 받음) ──────────────────
 
 _DICT: dict[str, bytes] = {}
+_DICT_KEEP = 3  # 전체 판 · 시험 가구 판 · 관리자 내려받기 판이 번갈아 와도 다시 만들지 않게
 
 
-def dict_etag(db: Session) -> str:
-    """제품 허가 원천의 마지막 한 바퀴 끝난 시각. 아직 한 바퀴도 안 돌았으면 'none'"""
+def dict_etag(db: Session, fix: dict | None = None) -> str:
+    """제품 허가 원천의 마지막 한 바퀴 끝난 시각(+ 교정표 판). 아직 한 바퀴도 안 돌았으면 'none'.
+    교정표가 없으면 예전 모양 그대로(받아 둔 폰이 다시 받지 않게), 있으면 '"시각.f판"'"""
     st = db.get(DrugSync, "item")
     fin = st.finished_at if st else None
-    if fin is None:
-        return '"none"'
-    if fin.tzinfo is None:
-        fin = fin.replace(tzinfo=UTC)
-    return f'"{int(fin.timestamp())}"'
+    base = "none"
+    if fin is not None:
+        if fin.tzinfo is None:
+            fin = fin.replace(tzinfo=UTC)
+        base = str(int(fin.timestamp()))
+    return f'"{base}.f{fix["v"]}"' if fix else f'"{base}"'
 
 
-def dict_gz(db: Session, etag: str) -> bytes:
+def dict_gz(db: Session, etag: str, fix: dict | None = None) -> bytes:
     """drug_item 전부(만료·취하 포함)를 [item_seq, name_key, item_name, edi_code, canceled] 배열로, gzip.
-    같은 바퀴(ETag)면 한 번 만든 압축본을 다시 쓴다. 사진에서 읽은 글은 받지 않는다(서버는 사전만 줌)"""
+    교정표(A5)가 있으면 fix 칸에 같이 싣는다(옛 폰은 모르는 칸이라 무시).
+    같은 판(ETag)이면 한 번 만든 압축본을 다시 쓴다. 사진에서 읽은 글은 받지 않는다(서버는 사전만 줌)"""
     hit = _DICT.get(etag)
     if hit is not None:
         return hit
+    gz = gzip.compress(json.dumps(dict_body(db, fix), ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0)
+    while len(_DICT) >= _DICT_KEEP:
+        _DICT.pop(next(iter(_DICT)))
+    _DICT[etag] = gz
+    return gz
+
+
+def dict_body(db: Session, fix: dict | None = None) -> dict:
     cols = (DrugItem.item_seq, DrugItem.name_key, DrugItem.item_name, DrugItem.edi_code, DrugItem.canceled)
     rows = db.execute(sa.select(*cols).order_by(DrugItem.item_seq)).all()
     st = db.get(DrugSync, "item")
     fin = st.finished_at if st else None
     if fin is not None and fin.tzinfo is None:
         fin = fin.replace(tzinfo=UTC)
-    body = {
+    body: dict = {
         "v": 1,
         "updated_at": fin.astimezone(KST).isoformat(timespec="seconds") if fin else None,
         "items": [[r[0], r[1], r[2], r[3] or None, 1 if r[4] else 0] for r in rows],
     }
-    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-    gz = gzip.compress(raw, compresslevel=6, mtime=0)
-    _DICT.clear()  # 지난 바퀴 압축본은 버림(하나만 둠)
-    _DICT[etag] = gz
-    return gz
+    if fix:
+        body["fix"] = fix
+    return body
