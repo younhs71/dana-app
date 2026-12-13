@@ -47,12 +47,14 @@ def _set_json(db: Session, s: OcrFixSet | None, with_items: bool = False) -> dic
         else None,
     }
     if with_items:
-        names = dict(
+        names: dict[str, str] = dict(
             db.execute(
                 sa.select(DrugItem.item_seq, DrugItem.item_name).where(
                     DrugItem.item_seq.in_({r.item_seq for r in rows})
                 )
-            ).all()
+            )
+            .tuples()
+            .all()
         )
         out["items"] = [
             {

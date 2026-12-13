@@ -39,10 +39,12 @@ def payload(db: Session, s: OcrFixSet | None) -> dict | None:
     if s is None:
         return None
     rows = items(db, s)
-    names = dict(
+    names: dict[str, str] = dict(
         db.execute(
             sa.select(DrugItem.item_seq, DrugItem.item_name).where(DrugItem.item_seq.in_({r.item_seq for r in rows}))
-        ).all()
+        )
+        .tuples()
+        .all()
     )
     out = []
     for r in rows:
