@@ -362,6 +362,9 @@ await branch('X5·X5a', async () => {
 await branch('X6', async () => {
   await click('화면')
   await shot('X6')
+  await click('아주 크게') // 글자 130%(0028)
+  await shot('X6x')
+  await click('보통')
   await click('뒤로')
 })
 await branch('X7·X7c·X7a·X7t', async () => {
