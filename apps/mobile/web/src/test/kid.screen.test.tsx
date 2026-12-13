@@ -36,7 +36,7 @@ async function kidPhone(intro = false) {
 }
 
 describe('아이 폰', () => {
-  it('UT-K1: 처음 켜면 인사(K1), 시작하면 대화창(K4)', async () => {
+  it('K1: 처음 켜면 인사(K1), 시작하면 대화창(K4)', async () => {
     await kidPhone(true)
     expect(at()).toBe('K1')
     await tap('K1-start')
@@ -75,13 +75,13 @@ describe('아이 폰', () => {
     expect(at()).toBe('K2')
   })
 
-  it('UT-K4-01: 첫 화면은 K4, 아파요 버튼이 있다', async () => {
+  it('K4: 첫 화면은 K4, 아파요 버튼이 있다', async () => {
     await kidPhone()
     expect(at()).toBe('K4')
     expect(screen.getByTestId('K4-hurt')).toBeTruthy()
   })
 
-  it('UT-K5: 아파요 → 어디가 아파요(K5)에 곳 버튼', async () => {
+  it('K5: 아파요 → 어디가 아파요(K5)에 곳 버튼', async () => {
     await kidPhone()
     await tap('K4-hurt')
     expect(at()).toBe('K5')
@@ -100,7 +100,7 @@ describe('아이 폰', () => {
     stray()
   })
 
-  it('UT-K6: 곳을 고르면 세기(K6), 폰 뒤로는 K5로', async () => {
+  it('UT-K6-05: 곳을 고르면 세기(K6), 폰 뒤로는 K5로', async () => {
     await kidPhone()
     await tap('K4-hurt')
     const first = document.querySelector('[data-testid^="K5-place-"]') as HTMLElement
@@ -115,7 +115,7 @@ describe('아이 폰', () => {
     expect(at()).toBe('K5')
   })
 
-  it('UT-K7: 세기(기본 조금)를 고르고 확인하면 기록되고 알렸어요(K7) → 확인이면 K4', async () => {
+  it('UT-K7-02: 세기(기본 조금)를 고르고 확인하면 기록되고 알렸어요(K7) → 확인이면 K4', async () => {
     const { ctx, kid } = await kidPhone()
     await tap('K4-hurt')
     await act(async () => {
@@ -142,7 +142,7 @@ describe('아이 폰', () => {
     expect(at()).toBe('K4')
   })
 
-  it('BACK-09: K4에서 폰 뒤로는 앱 기본(뒤로 보냄)', async () => {
+  it('UT-K4-09 BACK-09: K4에서 폰 뒤로는 앱 기본(뒤로 보냄)', async () => {
     await kidPhone()
     let handled = true
     await act(async () => {
@@ -151,7 +151,7 @@ describe('아이 폰', () => {
     expect(handled).toBe(false)
   })
 
-  it('UT-K4p: ＋ → 보낼 말(K4p), 폰 뒤로는 K4', async () => {
+  it('K4p: ＋ → 보낼 말(K4p), 폰 뒤로는 K4', async () => {
     await kidPhone()
     await tap('K4-plus')
     expect(at()).toBe('K4p')
@@ -161,7 +161,7 @@ describe('아이 폰', () => {
     expect(at()).toBe('K4')
   })
 
-  it('UT-K4-06(I-007): 적기 칸에서 나온 직후 아파요 누름은 무시', async () => {
+  it('UT-K4-11(I-007): 적기 칸에서 나온 직후 아파요 누름은 무시', async () => {
     await kidPhone()
     const write = screen.getByTestId('K4-write')
     await act(async () => {

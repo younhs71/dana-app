@@ -15,7 +15,7 @@ function slowSync(store: ReturnType<typeof memoryStore>, onSync?: () => Promise<
 }
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
-describe('UT-CMN06 F-01 첫 화면 먼저(폰 DB로 열고 받기는 뒤에서)', () => {
+describe('UT-CMN06-01 F-01 첫 화면 먼저(폰 DB로 열고 받기는 뒤에서)', () => {
   it('사람이 있으면 받기 전에 대화 목록을 열고, 받기 뒤 한 번 다시 읽는다', async () => {
     const store = memoryStore('local')
     await store.write('person', { id: 'p1', relation: 'self', display_name: '하늘이' })

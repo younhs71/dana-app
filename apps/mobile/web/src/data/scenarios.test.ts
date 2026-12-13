@@ -36,7 +36,7 @@ const base = (over: Partial<Facts> = {}): Facts => ({
   ...over,
 })
 
-describe('시나리오 엔진', () => {
+describe('UT-COM-05 시나리오 엔진', () => {
   it('새 약 시작 1~3일 · 먹고 1시간 뒤(SC01)', () => {
     const f = base({ newMedStarts: ['2026-12-04'], takenToday: [new Date('2026-12-05T12:30:00').toISOString()] })
     expect(candidates(f).map((c) => c.code)).toContain('SC01')

@@ -13,7 +13,7 @@ const morning: ScheduleRow = {
 }
 const fixed: ScheduleRow = { ...morning, id: 's2', bundle_id: 'b2', slot: null, fixed_time: '14:00' }
 
-describe('회차 계산(폰 DosePlanner와 같은 규칙)', () => {
+describe('UT-COM-03 회차 계산(폰 DosePlanner와 같은 규칙)', () => {
   it('생활 시간을 따라가고 직접 시각은 그대로', () => {
     const p = plan('2026-12-04', [fixed, morning], { morning: '07:30' }, [])
     expect(p.map((d) => [d.scheduleId, d.time])).toEqual([

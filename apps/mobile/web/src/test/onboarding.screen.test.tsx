@@ -26,14 +26,14 @@ async function toO03() {
 }
 
 describe('인트로 첫 화면들', () => {
-  it('UT-O00: 첫 화면에서 시작하기 → 다나가 하는 일', async () => {
+  it('UT-O00-02: 첫 화면에서 시작하기 → 다나가 하는 일', async () => {
     renderWith(<Onboarding onDone={vi.fn()} />)
     expect(at()).toBe('O00')
     await tap('O00-next')
     expect(at()).toBe('O01')
   })
 
-  it('BACK-02: O01에서 폰 뒤로 → O00, O00에서는 폰 기본(앱을 뒤로)', async () => {
+  it('UT-O01-04 UT-O00-05 BACK-02: O01에서 폰 뒤로 → O00, O00에서는 폰 기본(앱을 뒤로)', async () => {
     renderWith(<Onboarding onDone={vi.fn()} />)
     await tap('O00-next')
     let handled = false
@@ -48,7 +48,7 @@ describe('인트로 첫 화면들', () => {
     expect(handled).toBe(false)
   })
 
-  it('UT-O02: 직접 해보기는 곳·세기 칩을 고를 수 있다', async () => {
+  it('O02: 직접 해보기는 곳·세기 칩을 고를 수 있다', async () => {
     renderWith(<Onboarding onDone={vi.fn()} />)
     await tap('O00-next')
     await tap('O01-next')
@@ -57,7 +57,7 @@ describe('인트로 첫 화면들', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('UT-O03: 환자 → 나에 대해(OP1)', async () => {
+  it('UT-O03-02: 환자 → 나에 대해(OP1)', async () => {
     await toO03()
     await tap('O03-patient')
     expect(screen.getByTestId('O03-patient').getAttribute('aria-pressed')).toBe('true')
@@ -65,21 +65,21 @@ describe('인트로 첫 화면들', () => {
     expect(at()).toBe('OP1s')
   })
 
-  it('UT-O03: 초대를 받았어요 → 코드 넣기(OGC)', async () => {
+  it('UT-O03-04: 초대를 받았어요 → 코드 넣기(OGC)', async () => {
     await toO03()
     await tap('O03-invited')
     await tap('O03-next')
     expect(at()).toBe('OGC')
   })
 
-  it('UT-O03: 보호자 → OG1', async () => {
+  it('UT-O03-03: 보호자 → OG1', async () => {
     await toO03()
     await tap('O03-guardian')
     await tap('O03-next')
     expect(at()).toBe('OG1')
   })
 
-  it('BACK-01: O03의 ‹는 O02로', async () => {
+  it('UT-O03-06 BACK-01: O03의 ‹는 O02로', async () => {
     await toO03()
     await tap('O03-back')
     expect(at()).toBe('O02')
@@ -99,19 +99,19 @@ describe('OP1 · OP2 나에 대해', () => {
     expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('UT-OP1-01: 이름을 지우면 다음을 못 누른다', async () => {
+  it('UT-OP1-03: 이름을 지우면 다음을 못 누른다', async () => {
     await toOP1()
     await type('OP1s-name', '')
     expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('UT-OP1-02: 빈칸만 적어도 다음을 못 누른다', async () => {
+  it('UT-OP1-04: 빈칸만 적어도 다음을 못 누른다', async () => {
     await toOP1()
     await type('OP1s-name', '   ')
     expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('UT-OP1-03: 이름을 적으면 다음 → OP2', async () => {
+  it('UT-OP1-05: 이름을 적으면 다음 → OP2', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(false)
@@ -119,7 +119,7 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(at()).toBe('OP2')
   })
 
-  it('BACK-02: OP2에서 폰 뒤로 → OP1, 적은 이름은 그대로', async () => {
+  it('UT-OP1-10 BACK-02: OP2에서 폰 뒤로 → OP1, 적은 이름은 그대로', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
@@ -130,7 +130,7 @@ describe('OP1 · OP2 나에 대해', () => {
     expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('하늘')
   })
 
-  it('UT-OP2: 성별은 하나만 눌린다', async () => {
+  it('OP2: 성별은 하나만 눌린다', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
@@ -140,7 +140,7 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('UT-OP5: 혼자만 봐요를 고를 수 있다', async () => {
+  it('OP5: 혼자만 봐요를 고를 수 있다', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
@@ -158,13 +158,13 @@ describe('초대 코드(OGC)', () => {
     await tap('O03-next')
   }
 
-  it('UT-OGC: 숫자만 들어간다', async () => {
+  it('UT-OGC-06: 숫자만 들어간다', async () => {
     await toOGC()
     await type('OGC-code', '12a3-4')
     expect((screen.getByTestId('OGC-code') as HTMLInputElement).value).toBe('1234')
   })
 
-  it('UT-OGC: 여섯 자리 전에는 잇기를 못 누른다', async () => {
+  it('UT-OGC-04: 여섯 자리 전에는 잇기를 못 누른다', async () => {
     await toOGC()
     await type('OGC-code', '123')
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(true)
@@ -172,7 +172,7 @@ describe('초대 코드(OGC)', () => {
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('UT-O03a: O03 "이미 쓰고 있어요 · 새 폰으로 옮겨요" → O03a, "예전 폰이 없어요" → O03b', async () => {
+  it('UT-O03a-V05: O03 "이미 쓰고 있어요 · 새 폰으로 옮겨요" → O03a, "예전 폰이 없어요" → O03b', async () => {
     await toO03()
     await tap('O03-move')
     expect(at()).toBe('O03a')
@@ -184,7 +184,7 @@ describe('초대 코드(OGC)', () => {
     expect(at()).toBe('O03b')
   })
 
-  it('F-03 O00r: 해제된 폰은 첫 화면에 안내 한 줄, 시작하기를 누르면 해제 표시를 지운다', async () => {
+  it('UT-O00r-V02 F-03 O00r: 해제된 폰은 첫 화면에 안내 한 줄, 시작하기를 누르면 해제 표시를 지운다', async () => {
     const restart = vi.fn()
     renderWith(<Onboarding onDone={vi.fn()} revoked onRestart={restart} />)
     expect(at()).toBe('O00r')

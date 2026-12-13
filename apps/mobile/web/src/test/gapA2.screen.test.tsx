@@ -85,7 +85,7 @@ describe('D-045 M9 언제부터 그만', () => {
 })
 
 describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
-  it('M8 · M8c(B3, 와이어프레임 B4 v4.5): 간격 안에서 지금 먹었어요 → 한 번 더 볼게요(막지 않음)', async () => {
+  it('UT-M8-04 M8 · M8c(B3, 와이어프레임 B4 v4.5): 간격 안에서 지금 먹었어요 → 한 번 더 볼게요(막지 않음)', async () => {
     const { ctx, me } = await meCtx()
     const m = newId()
     await ctx.store.write('medication', { id: m, person_id: me, bundle_id: 'b', name: '약A', is_prn: true })
