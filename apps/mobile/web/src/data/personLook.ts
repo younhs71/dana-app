@@ -32,7 +32,8 @@ function writeSeen(v: Seen) {
 }
 
 const bool = (v: unknown): boolean | null => (v === undefined || v === null ? null : v !== false && v !== 0)
-const size = (v: unknown): TextSize | null => (v === 'small' || v === 'normal' || v === 'large' ? v : null)
+const size = (v: unknown): TextSize | null =>
+  v === 'small' || v === 'normal' || v === 'large' || v === 'xlarge' ? v : null
 
 /** 이 폰(본인)이 X6에서 바꾼 값을 '본 값'으로 기억(다음 동기화 때 다시 적용하지 않게) */
 export function rememberPersonLook(patch: Partial<Seen>) {

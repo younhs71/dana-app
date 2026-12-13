@@ -20,6 +20,7 @@ import {
   pending,
   perDay,
   repeatText,
+  shortName,
   SLOT_NAME,
   SLOTS5,
   totalCount,
@@ -576,7 +577,7 @@ export function MedNew(props: {
             {draft.meds.map((m) => (
               <div key={m.id} className={m.unknown ? 'card row mn-unknown' : 'card row'} data-testid="MN32-med">
                 <span className="grow">
-                  <span className="title">{m.name}</span>
+                  <span className="title">{shortName(m.name)}</span>
                   <span className="meta">{m.unknown ? '아직 몰라요' : medLine(m)}</span>
                   {m.unknown && (m.nameChoices?.length ?? 0) > 0 && (
                     <span className="chips">
@@ -586,7 +587,7 @@ export function MedNew(props: {
                           className="chip s check"
                           onClick={() => setMed(m.id, (x) => ({ ...x, name: c, nameChoices: [] }))}
                         >
-                          {c}
+                          {shortName(c)}
                         </button>
                       ))}
                     </span>
@@ -640,7 +641,7 @@ export function MedNew(props: {
             <p className="q">이미 먹고 있는 약이 있어요</p>
             {overlapList.map((o) => (
               <div key={o.med.id} className="card" data-testid="MN33-old">
-                <span className="title">{String(o.old.name)} · 지난 처방</span>
+                <span className="title">{shortName(String(o.old.name))} · 지난 처방</span>
                 <span className="meta">
                   {o.leftTimes !== null ? `남은 약 ${o.leftTimes}회분쯤 · ` : ''}
                   {o.endsDate ? `${monthDay(o.endsDate)}에 끝나요` : '끝나는 날 없음'}
@@ -699,7 +700,7 @@ export function MedNew(props: {
                       ≡
                     </span>
                     <span className="grow">
-                      <span className="title">{med.name}</span>
+                      <span className="title">{shortName(med.name)}</span>
                       <span className="meta">
                         {line && <Amount line={line} unit={med.unit} />} · {med.days ?? '-'}일 (총 {totalTimes(med)}회)
                       </span>
@@ -722,11 +723,11 @@ export function MedNew(props: {
             {askSame && (
               <Sheet title="다른 시간 약도 바꿀까요?" onClose={() => setAskSame(null)} closeX screenId="MN52c">
                 <p>
-                  {cellName(c).split(' · ')[0]} {askSame.med.name} 1회 양을{' '}
+                  {cellName(c).split(' · ')[0]} {shortName(askSame.med.name)} 1회 양을{' '}
                   <b>{amountText(askSame.from, askSame.med.unit)}</b> →{' '}
                   <b>{amountText(askSame.to, askSame.med.unit)}</b>으로 바꿨어요.
                   <br />
-                  {askSame.med.name}은 <b>{otherNames(askSame.med, askSame.line)}</b>에도 먹어요.
+                  {shortName(askSame.med.name)}은 <b>{otherNames(askSame.med, askSame.line)}</b>에도 먹어요.
                 </p>
                 <div className="card">
                   {askSame.med.lines
@@ -734,8 +735,8 @@ export function MedNew(props: {
                     .map((l) => (
                       <span key={l.id} className="meta">
                         {SLOT_NAME[l.slot ?? 'lunch']} ·{' '}
-                        {cellTime({ slot: l.slot, time: l.time }, lifeAt).replace(/^0/, '')} {askSame.med.name}{' '}
-                        {amountText(l.amount, askSame.med.unit)} →{' '}
+                        {cellTime({ slot: l.slot, time: l.time }, lifeAt).replace(/^0/, '')}{' '}
+                        {shortName(askSame.med.name)} {amountText(l.amount, askSame.med.unit)} →{' '}
                         <b className="mn-accent">{amountText(askSame.to, askSame.med.unit)}</b>
                       </span>
                     ))}
@@ -979,7 +980,7 @@ export function MedNew(props: {
       {removeAsk && (
         <div className="dialog-bg">
           <div className="dialog" role="dialog" aria-label="약 빼기">
-            <h2>{removeAsk.med.name}을 아예 뺄까요?</h2>
+            <h2>{shortName(removeAsk.med.name)}을 아예 뺄까요?</h2>
             <p className="why">이 약의 마지막 시간이에요.</p>
             <button
               className="btn l primary"
@@ -1066,7 +1067,7 @@ function Result(props: {
           return (
             <div key={c.key} className="confirm-box mn-ask" data-testid="MN31-ask">
               <b>{SLOT_NAME[slot]} 식전 · 확인해 주세요</b>
-              <span>{ask.med.name} · 몇 시에 알려 드릴까요?</span>
+              <span>{shortName(ask.med.name)} · 몇 시에 알려 드릴까요?</span>
               <div className="chips">
                 <button
                   className="chip on"
@@ -1107,13 +1108,15 @@ function Result(props: {
                 {c.items.map(({ med, line }, i) => (
                   <span key={med.id}>
                     {i > 0 && ' · '}
-                    {med.name}{' '}
+                    {shortName(med.name)}{' '}
                     {c.prn ? (
                       `${amountText(med.lines[0]?.amount ?? 1, med.unit)} · 하루 최대 ${med.prn?.maxPerDay ?? '-'}번`
                     ) : line ? (
                       <>
                         <Amount line={line} unit={med.unit} />
-                        {!line.guess && med.days ? ` (${med.days}일)` : ''}
+                        {!line.guess && med.days ? (
+                          <span className={med.daysCheck ? 'guess' : undefined}> ({med.days}일)</span>
+                        ) : null}
                       </>
                     ) : null}
                   </span>
@@ -1139,7 +1142,7 @@ function Preview(props: { draft: Draft; cells: Cell[]; lifeAt: Partial<Record<Sl
   const notes: string[] = []
   for (const c of props.cells) {
     if (c.prn) {
-      notes.push(`필요할 때 ${c.items.map((x) => x.med.name).join(' · ')}은 알림 없음`)
+      notes.push(`필요할 때 ${c.items.map((x) => shortName(x.med.name)).join(' · ')}은 알림 없음`)
       continue
     }
     if (c.repeat.kind !== 'daily') {
@@ -1148,14 +1151,14 @@ function Preview(props: { draft: Draft; cells: Cell[]; lifeAt: Partial<Record<Sl
           ? `${monthDay(endDate(props.draft.startDate, c.repeat.from ?? 1) ?? props.draft.startDate)}부터`
           : ''
       notes.unshift(
-        `${ampm(cellTime(c, props.lifeAt))} · ${c.items.map((x) => x.med.name).join(' · ')}은 ${start}(${repeatText(c.repeat).replace(/만$/, '')})`,
+        `${ampm(cellTime(c, props.lifeAt))} · ${c.items.map((x) => shortName(x.med.name)).join(' · ')}은 ${start}(${repeatText(c.repeat).replace(/만$/, '')})`,
       )
       continue
     }
     const t = cellTime(c, props.lifeAt)
     const cur = byTime.get(t) ?? { names: [], meal: '' }
     for (const { med, line } of c.items)
-      cur.names.push(`${med.name}${line && line.amount !== 1 ? ` ${amountText(line.amount, '')}` : ''}`)
+      cur.names.push(`${shortName(med.name)}${line && line.amount !== 1 ? ` ${amountText(line.amount, '')}` : ''}`)
     if (c.slot === 'before_breakfast' || c.meal === 'before')
       cur.meal = c.slot ? '아침 식전' : `${Number(t.slice(0, 2)) < 15 ? '점심' : '저녁'} 식전`
     byTime.set(t, cur)
@@ -1572,7 +1575,7 @@ function MedSheet(props: {
         disabled={!m.name.trim() || (!m.prn && perDay(m) === 0)}
         onClick={() =>
           props.onSave(
-            { ...m, name: m.name.trim() },
+            { ...m, name: m.name.trim(), daysCheck: undefined },
             props.med && focus
               ? (() => {
                   const was = props.med.lines.find((l) => l.id === focus.id)?.amount ?? amount

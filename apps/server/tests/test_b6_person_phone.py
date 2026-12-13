@@ -19,6 +19,10 @@ def test_guardian_sets_other_phone_settings(family):  # noqa: ANN001
     assert mom.push(up("person_setting", change, ps["version"]))[0]["status"] == "ok"
     ps = _ps(mom, gran)
     assert (ps["fullscreen_alarm"], ps["body_ask"], ps["text_size"]) == (True, False, "large")
+    xl = {**ps, "text_size": "xlarge"}  # X6 '아주 크게'(0028)
+    assert mom.push(up("person_setting", xl, ps["version"]))[0]["status"] == "ok"
+    ps = _ps(mom, gran)
+    assert ps["text_size"] == "xlarge"
     bad = {**ps, "text_size": "huge"}
     assert mom.push(up("person_setting", bad, ps["version"]))[0]["status"] != "ok"
     person = next(p for p in rows_of(mom.pull_all(), "person") if p["id"] == gran)
