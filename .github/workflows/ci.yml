@@ -371,6 +371,23 @@ jobs:
           path: apps/mobile/web/tests/visual/out
           retention-days: 14
           if-no-files-found: ignore
+      # F-09 크기별 비교(희성님 12/16 승인): 같은 화면 길을 360×780 · 344×700 으로도 돌려 옆으로 넘침을 막고 캡처를 올린다
+      # 기준 그림(tests/visual/baseline-WxH)은 희성님이 승인해 넣기 전까지 '기준 없음'으로 알리기만 한다
+      - name: 크기별 화면 비교(360×780 · 344×700, 옆 넘침 없음)
+        run: |
+          for size in 360x780 344x700; do
+            VISUAL_SIZE=$size VISUAL_OUT=tests/visual/out-$size node tests/visual/capture.mjs
+            VISUAL_SIZE=$size node tests/visual/compare.mjs tests/visual/out-$size
+          done
+      - name: 크기별 캡처 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-sizes-${{ github.run_number }}
+          path: |
+            apps/mobile/web/tests/visual/out-*
+          retention-days: 14
+          if-no-files-found: ignore
       # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
       - uses: actions/setup-python@v5
         with:
