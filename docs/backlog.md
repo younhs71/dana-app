@@ -109,3 +109,12 @@
 ## 화면 마무리 잔여 (12/13)
 - [x] SC15 카드 아래 처방 줄('12월 7일까지 · 처방 14일분')
 - [x] SC04 트리거 — 다른 약봉투를 먹는 중일 때만 MN9 뒤 카드(희성님 12/13 결정) · 오늘 저녁/내일 아침은 시작일·끝나는 날 같이 옮김 · 카드 아래 두 줄
+
+## 안드로이드 자체 배포 (자체배포 설계서 v4.1, 12/16)
+- [x] W0-2 문서: 화면명세 v4.9(W-DL1~3 · X14a · X15) · 데이터 사전 v4.13(app_release, 0047) · decisions
+- [ ] D1 서버: app_release(0047) · Blob dana-apk · `/download` · `/download/apk` · `/` → `/download` · `/internal/app/releases` · 관리자 API
+- [ ] D2 CI: assembleRelease 전환 · 업로드 · 메일 링크 `/download`
+- [ ] D3 관리자 F2-4 'APK 판' 카드
+- [ ] D4 앱 X14a · X15 링크
+- [ ] 실기기 T-06~T-11(희성님 PC 스레드) · 첫 판 공개(희성님) · 개발자 인증 등록(2026-12 안, 희성님)
+- [ ] 고도화(보류): 선택 업데이트 안내 · SAS/CDN · QR · 비식별 통계 · versionCode 독립 · Play 비공개 테스트
