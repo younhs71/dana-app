@@ -43,7 +43,7 @@ import { Display } from './screens/Display'
 import { MoveOut } from './screens/Transfer'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
-import { startUp } from './app/startup'
+import { startUp, wakeServer } from './app/startup'
 import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
 import { useBack } from './ui/back'
 import { setPersonMotion } from './ui/look'
@@ -649,6 +649,8 @@ function Root() {
           ? new URLSearchParams(window.location.search).get('link')
           : ((await DanaCore.pendingLink())?.token ?? null),
       show: setReady,
+      // 받기 전에 서버를 깨워 둔다(잠든 서버를 받기가 기다리면 폰 DB 읽기가 그 뒤에 줄 섬)
+      wake: () => wakeServer(API_BASE),
       synced: (me) => {
         setSynced((n) => n + 1)
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
