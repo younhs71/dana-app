@@ -6,6 +6,8 @@
 // 쓰는 법: npx vite build && (npx vite preview --port 4173 &) && node tests/visual/capture.mjs
 //   VISUAL_OUT   캡처를 둘 곳(기본 tests/visual/out — 커밋하지 않음)
 //   VISUAL_URL   화면 주소(기본 http://localhost:4173/)
+//   VISUAL_SIZE  화면 크기 WxH(기본 390x844). 다른 크기(예: 360x780 · 344x700)는 옆으로 넘치는 화면이 있으면 실패하고,
+//                기준 그림은 tests/visual/baseline-WxH 에서 찾는다(없으면 '기준 없음', 희성님 승인 뒤 더함)
 // 비교는 compare.mjs가 한다(기준 그림 tests/visual/baseline/{화면ID}.png).
 // 화면 길은 묶음마다 B4 최신(v4.3) 화면 ID로 더한다. B2: 인트로 갈래 · 새 폰(O03a · X7t). B3: 새 약 등록 MN(인트로 직접 입력 길).
 // B5: 아이 폰 K 화면은 맨 끝에서 이 폰의 사람을 하늘이로 바꿔(?demo의 __danaDemo.app.setMe) 찍는다.
@@ -16,13 +18,14 @@ import { chromium } from 'playwright'
 
 const URL = process.env.VISUAL_URL ?? 'http://localhost:4173/'
 const OUT = process.env.VISUAL_OUT ?? 'tests/visual/out'
+const [VW, VH] = (process.env.VISUAL_SIZE ?? '390x844').split('x').map(Number)
 const FIXED_NOW = '2026-12-07T09:30:00+09:00'
 const MEDS = ['A약', 'B약', 'C약', 'D약', 'E약', 'F약']
 mkdirSync(OUT, { recursive: true })
 
 const browser = await chromium.launch()
 const context = await browser.newContext({
-  viewport: { width: 390, height: 844 },
+  viewport: { width: VW, height: VH },
   deviceScaleFactor: 1,
   locale: 'ko-KR',
   timezoneId: 'Asia/Seoul',
@@ -35,6 +38,7 @@ await page.goto(URL)
 
 const shots = []
 const missed = []
+const overflowed = []
 const click = async (name, exact = false) => {
   await page.getByRole('button', { name, exact }).first().click({ timeout: 5000 })
   await page.waitForTimeout(200)
@@ -43,6 +47,19 @@ const click = async (name, exact = false) => {
 const shot = async (id) => {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(150)
+  // 옆으로 넘침(최소 폭 344 규칙, 가이드 v1.5 12장): 화면 폭보다 내용이 넓으면 기록
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  if (over > 0) {
+    const who = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('body *')].find(
+        (e) => e.getBoundingClientRect().right > window.innerWidth + 1,
+      )
+      return el
+        ? `${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''}<${el.parentElement?.getAttribute('class') ?? ''}`
+        : '?'
+    })
+    overflowed.push(`${id}(+${over}px ${who})`)
+  }
   await page.screenshot({ path: join(OUT, `${id}.png`), caret: 'hide', animations: 'disabled' })
   shots.push(id)
 }
@@ -782,4 +799,5 @@ await browser.close()
 console.log(`캡처 ${shots.length}장 → ${OUT}`)
 if (missed.length) console.error('찍지 못한 화면:\n' + missed.join('\n'))
 if (errors.length) console.error('화면 오류:', errors)
-process.exit(missed.length || errors.length ? 1 : 0)
+if (overflowed.length) console.error(`옆으로 넘치는 화면(${VW}×${VH}): ${overflowed.join(' ')}`)
+process.exit(missed.length || errors.length || overflowed.length ? 1 : 0)

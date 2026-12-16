@@ -538,6 +538,9 @@
   inset: 0;
   z-index: 50;
   background: var(--bg);
+  /* R-08: 글자 크게 · 짧은 화면에서 내용이 길면 안에서 내려 볼 수 있게(버튼은 아래에 붙어 따라옴) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .n2-body {
   align-items: center;

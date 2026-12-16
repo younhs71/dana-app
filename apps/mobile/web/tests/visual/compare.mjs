@@ -23,7 +23,9 @@ export function diffRatio(a, b, out) {
 
 function main() {
   const shots = process.argv[2] ?? 'tests/visual/out'
-  const base = process.argv[3] ?? 'tests/visual/baseline'
+  const size = process.env.VISUAL_SIZE
+  const base =
+    process.argv[3] ?? (size && size !== '390x844' ? `tests/visual/baseline-${size}` : 'tests/visual/baseline')
   const diffDir = join(shots, 'diff')
   mkdirSync(diffDir, { recursive: true })
   const read = (p) => PNG.sync.read(readFileSync(p))

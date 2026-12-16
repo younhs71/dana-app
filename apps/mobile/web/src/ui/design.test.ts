@@ -169,3 +169,17 @@ describe('③ 중복 선택자', () => {
     expect(found).toEqual([])
   })
 })
+
+/** F-09 작은 화면(가이드 v1.5 12장): 최소 폭 344 · N2 알람은 안에서 스크롤 · 앱은 세로 고정 */
+describe('F-09 작은 화면 규칙', () => {
+  it('body 최소 폭 344px', () => {
+    expect(css['./theme.css']).toMatch(/:where\(body\)\s*\{[^}]*min-width:\s*344px/)
+  })
+  it('N2 전체화면 알람은 내용이 길면 안에서 스크롤(R-08)', () => {
+    expect(css['./med.css']).toMatch(/\.n2\s*\{[^}]*overflow-y:\s*auto/)
+  })
+  it('Manifest 세로 고정', () => {
+    const m = readFileSync(join(process.cwd(), '../android/app/src/main/AndroidManifest.xml'), 'utf8')
+    expect(m).toContain('android:screenOrientation="portrait"')
+  })
+})
