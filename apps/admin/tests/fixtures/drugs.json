@@ -411,5 +411,54 @@
         "seen_at": "2026-12-07T02:00:00Z"
       }
     ]
+  },
+  "releases": {
+    "serving": 201,
+    "min_native": 180,
+    "suggest_min_native": 201,
+    "items": [
+      {
+        "version_code": 205,
+        "version_name": "0.1.205",
+        "size": 31500000,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cert_sha256": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+        "git_sha": "5c7ffb9",
+        "notes": null,
+        "status": "pending",
+        "download_count": 0,
+        "created_at": "2026-12-16T05:10:00Z",
+        "published_at": null,
+        "withdrawn_at": null
+      },
+      {
+        "version_code": 203,
+        "version_name": "0.1.203",
+        "size": 31400000,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "cert_sha256": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+        "git_sha": "840ec0d",
+        "notes": "설치 오류",
+        "status": "withdrawn",
+        "download_count": 2,
+        "created_at": "2026-12-15T05:10:00Z",
+        "published_at": "2026-12-15T06:00:00Z",
+        "withdrawn_at": "2026-12-15T09:00:00Z"
+      },
+      {
+        "version_code": 201,
+        "version_name": "0.1.201",
+        "size": 31200000,
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "cert_sha256": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+        "git_sha": "01aaf26",
+        "notes": "약 등록 화면을 고쳤어요",
+        "status": "live",
+        "download_count": 7,
+        "created_at": "2026-12-14T05:10:00Z",
+        "published_at": "2026-12-14T06:00:00Z",
+        "withdrawn_at": null
+      }
+    ]
   }
 }

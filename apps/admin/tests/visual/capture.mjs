@@ -93,7 +93,7 @@ await context.route('**/admin/api/drugs/**', (r) => {
 await context.route('**/admin/api/ocr-fix', (r) => answer(r, fixMode === 'draft' ? dr.fixDraft : dr.fixTest))
 await context.route('**/admin/api/deploy**', (r) => {
   const p = new globalThis.URL(r.request().url()).pathname
-  return answer(r, p.endsWith('/preview') ? dr.preview : dr.deploy)
+  return answer(r, p.endsWith('/preview') ? dr.preview : p.endsWith('/releases') ? dr.releases : dr.deploy)
 })
 
 // A6 감사 · 공지 · 설정 · 배너: 시험 데이터(tests/fixtures/ops.json, 가명 · 지어낸 글)
