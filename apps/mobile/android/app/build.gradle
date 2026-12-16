@@ -22,8 +22,8 @@ android {
         }
         // FR-PLT-004 화면 캡처 막기 처음 값(Q-45): 가족용 · 파일럿 빌드는 허용(false), 정식 출시판(release)은 막음(true)
         buildConfigField "boolean", "CAPTURE_BLOCK_DEFAULT", (System.getenv("DANA_CAPTURE_BLOCK") == "1" ? "true" : "false")
-        // FR-PLT-009 앱 추천하기 링크(공개 값). 없으면 다나 소개 페이지
-        buildConfigField "String", "STORE_URL", "\"" + (System.getenv("DANA_STORE_URL") ?: "https://dana.yoonmaru.com").replaceAll("[^A-Za-z0-9:/._?=&-]", "") + "\""
+        // FR-PLT-009 앱 추천하기 링크(공개 값). 없으면 다나 받는 곳(/download, 자체배포 DST-11)
+        buildConfigField "String", "STORE_URL", "\"" + (System.getenv("DANA_STORE_URL") ?: "https://dana.yoonmaru.com/download").replaceAll("[^A-Za-z0-9:/._?=&-]", "") + "\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -54,7 +54,7 @@ android {
         }
         release {
             if (ks) signingConfig signingConfigs.dana
-            buildConfigField "boolean", "CAPTURE_BLOCK_DEFAULT", "true"
+            // 캡처 막기 처음 값은 defaultConfig와 같이 DANA_CAPTURE_BLOCK을 따른다(자체배포 D-4: 베타는 허용, Q-45)
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

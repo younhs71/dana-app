@@ -123,3 +123,32 @@ export const withdrawBundle = (version: number, reason: string) =>
   call<{ serving: number | null }>(`/deploy/bundles/${version}/withdraw`, { init: send('POST', { reason }) })
 export const restoreBundle = (version: number, reason: string) =>
   call<{ serving: number | null }>(`/deploy/bundles/${version}/restore`, { init: send('POST', { reason }) })
+
+/** 자체 배포 APK 판(F2-4 'APK 판' 카드, 자체배포 설계서 v4.1 DST-07) */
+export type AppRelease = {
+  version_code: number
+  version_name: string
+  size: number
+  sha256: string
+  cert_sha256: string
+  git_sha: string
+  notes: string | null
+  status: 'pending' | 'live' | 'withdrawn'
+  download_count: number
+  created_at: string | null
+  published_at: string | null
+  withdrawn_at: string | null
+}
+export type ReleaseState = {
+  serving: number | null
+  min_native: number
+  suggest_min_native: number | null
+  items: AppRelease[]
+}
+export const getReleases = () => call<ReleaseState>('/deploy/releases')
+export const publishRelease = (code: number, reason: string, notes?: string) =>
+  call<ReleaseState>(`/deploy/releases/${code}/publish`, {
+    init: send('POST', notes === undefined ? { reason } : { reason, notes }),
+  })
+export const withdrawRelease = (code: number, reason: string) =>
+  call<ReleaseState>(`/deploy/releases/${code}/withdraw`, { init: send('POST', { reason }) })

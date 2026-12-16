@@ -51,6 +51,8 @@ ACTION_WORD = {
     "banner_create": "배너 만듦",
     "banner_update": "배너 고침",
     "credit_set": "크레딧 잔액 입력",
+    "apk_publish": "APK 판 공개",
+    "apk_withdraw": "APK 판 중지",
 }
 ACCESS_WORD = {
     "admin_web_open": "관리자 웹 들어옴",

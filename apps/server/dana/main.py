@@ -20,6 +20,7 @@ from .routers import (
     admin_api,
     app_version,
     devices,
+    download,
     drugs,
     health,
     jobs,
@@ -80,6 +81,7 @@ app.include_router(transfers.router)
 app.include_router(sync.router)
 app.include_router(jobs.router)
 app.include_router(links.router)
+app.include_router(download.router)
 app.include_router(metrics.router)
 app.include_router(drugs.router)
 app.include_router(support.router)

@@ -451,40 +451,48 @@ jobs:
           DANA_FCM_PROJECT_ID: ${{ vars.DANA_FCM_PROJECT_ID }}
           DANA_FCM_API_KEY: ${{ secrets.DANA_FCM_API_KEY }}
           DANA_FCM_SENDER_ID: ${{ vars.DANA_FCM_SENDER_ID }}
-        run: ./gradlew --no-daemon ktlintCheck testDebugUnitTest assembleDebug
+        # 배포본은 release 빌드(자체배포 설계서 v4.1 D-5 · DST-06, 디버그 빌드는 밖으로 내지 않음). 단위 시험은 debug 그대로
+        run: ./gradlew --no-daemon ktlintCheck testDebugUnitTest assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: dana-debug-${{ github.run_number }}
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: dana-release-${{ github.run_number }}
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           retention-days: 7
-      # 구앱과 같은 방식: 드라이브 다온케어/새앱_다나/배포 폴더의 고정 파일(Dana_latest.apk)을 덮어쓰고 메일로 링크를 보낸다.
-      # 설정(GitHub 저장소): Secrets DRIVE_SA_KEY · RELEASE_MAIL_USER · RELEASE_MAIL_APP_PASSWORD,
-      #   Variables RELEASE_MAIL_TO(받는 주소, 쉼표). 파일 ID는 기본값이 있다. 비어 있으면 건너뛴다(빌드는 성공).
+      # 자체 배포(자체배포 설계서 v4.1 D2 · D-7): release APK를 서버에 '대기' 판으로 올리고(Blob dana-apk),
+      # 메일은 받는 곳 링크(/download)만 보낸다 — 관리자 웹 F2-4에서 '공개'를 눌러야 페이지에 나온다.
+      # 설정(GitHub 저장소): Secrets DANA_INTERNAL_SECRET · DANA_ANDROID_KEYSTORE(_PASSWORD) · RELEASE_MAIL_USER ·
+      #   RELEASE_MAIL_APP_PASSWORD, Variables RELEASE_MAIL_TO. 메일 값이 비면 메일만 건너뛴다.
       # 앱 코드(android·브리지) 변경 또는 수동 실행에서 send_apk_mail을 켰을 때만. ci.yml·화면 변경으로는 나가지 않는다
-      - name: 드라이브 업로드 · 배포 메일
+      - name: APK 판 올리기(대기) · 배포 메일
         if: ((github.event_name == 'push' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
         env:
-          DRIVE_SA_KEY: ${{ secrets.DRIVE_SA_KEY }}
-          DRIVE_FILE_ID: ${{ vars.RELEASE_DRIVE_FILE_ID || '1g67cHy5ZvqR6pPgWoHuvyfmcmU5Wte4-' }} # 새앱_다나/배포/Dana_latest.apk (비밀 아님)
+          DANA_INTERNAL_SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
           MAIL_USER: ${{ secrets.RELEASE_MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.RELEASE_MAIL_APP_PASSWORD }}
           MAIL_TO: ${{ vars.RELEASE_MAIL_TO }}
           BEFORE_SHA: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
+          if [ -z "${DANA_KEYSTORE_PATH:-}" ]; then
+            echo "::error::서명 키(DANA_ANDROID_KEYSTORE)가 없어 release APK를 올리지 않습니다(DST-06)"; exit 1
+          fi
           DAY=$(TZ=Asia/Seoul date +%Y-%m-%d)
           VER="0.1.${GITHUB_RUN_NUMBER}"
-          APK="$RUNNER_TEMP/Dana_v${VER}_$(TZ=Asia/Seoul date +%Y%m%d)_${GITHUB_SHA::7}.apk"
-          cp apps/mobile/android/app/build/outputs/apk/debug/*.apk "$APK"
+          APK="$RUNNER_TEMP/DANA_${VER}.apk"
+          cp apps/mobile/android/app/build/outputs/apk/release/*.apk "$APK"
           git cat-file -e "$BEFORE_SHA" 2>/dev/null || BEFORE_SHA=""
-          # 앱 내용 열쇠: 안드로이드 코드 · 브리지 · 서버 주소 · 푸시 설정. 같으면 올리지도 메일하지도 않는다
-          # (화면만 바뀐 병합은 OTA로 가므로 새 APK가 필요 없다. 수동 실행은 늘 보낸다)
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then export RELEASE_KEY=""; else
-            export RELEASE_KEY=$( { git ls-tree -r HEAD apps/mobile/android apps/mobile/web/src/bridge
-              echo "$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"; } | sha256sum | cut -c1-32)
+          # 앱 내용 열쇠: 안드로이드 코드 · 브리지 · 서버 주소 · 푸시 설정. 앞 커밋과 같으면 올리지도 메일하지도 않는다
+          # (화면만 바뀐 병합은 OTA로 가므로 새 APK가 필요 없다. 수동 실행은 늘 올린다)
+          ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"
+          key() { { git ls-tree -r "$1" apps/mobile/android apps/mobile/web/src/bridge; echo "$ENVKEY"; } | sha256sum | cut -c1-32; }
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE_SHA" ] && [ "$(key HEAD)" = "$(key "$BEFORE_SHA")" ]; then
+            echo "같은 앱 — APK 판 올리기 · 메일 건너뜀"; exit 0
           fi
-          rc=0; DRIVE_LINK=$(python3 scripts/upload_release_drive.py "$APK") || rc=$?
-          if [ "$rc" = 3 ]; then echo "같은 앱 — 배포 메일 건너뜀"; exit 0; fi
-          DRIVE_LINK="$DRIVE_LINK" BEFORE_SHA="$BEFORE_SHA" python3 scripts/send_release_mail.py "$APK" "$VER" "$DAY" "${GITHUB_SHA::7}" "$GITHUB_RUN_NUMBER"
+          rc=0; FP=$(python3 scripts/upload_release_apk.py "$APK" "$SERVER_URL" "$GITHUB_RUN_NUMBER" "$VER" "$GITHUB_SHA") || rc=$?
+          if [ "$rc" = 3 ]; then echo "이미 올린 판 — 메일 건너뜀"; exit 0; fi
+          [ "$rc" = 0 ] || exit "$rc"
+          echo "서명 지문(공개 값): $FP"
+          DOWNLOAD_LINK=https://dana.yoonmaru.com/download BEFORE_SHA="$BEFORE_SHA" \
+            python3 scripts/send_release_mail.py "$APK" "$VER" "$DAY" "${GITHUB_SHA::7}" "$GITHUB_RUN_NUMBER"
 
   infra:
     needs: changes

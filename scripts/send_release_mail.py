@@ -5,7 +5,9 @@
   Secrets   RELEASE_MAIL_USER          보내는 Gmail 주소
             RELEASE_MAIL_APP_PASSWORD  그 계정의 앱 비밀번호(2단계 인증 필요)
   Variables RELEASE_MAIL_TO            받는 주소, 쉼표로 구분 (Secrets에 넣어도 읽는다)
-DRIVE_LINK 환경 변수가 있으면 드라이브 다운로드 링크로 안내하고 첨부하지 않는다.
+DOWNLOAD_LINK 환경 변수가 있으면 다나 받는 곳(/download, 자체배포 설계서 v4.1 D-7)으로 안내하고 첨부하지 않는다.
+  이때 새 판은 서버에 '대기'로만 올라가 있어 관리자 웹 F2-4에서 공개해야 페이지에 나온다(메일이 그 알림을 겸함).
+DRIVE_LINK 환경 변수가 있으면 드라이브 다운로드 링크로 안내하고 첨부하지 않는다(옛 방식).
 없으면 GitHub 릴리스 링크로 안내한다(Gmail은 APK 첨부를 거절하므로 첨부는 시도 후 링크로 다시 보냄).
 값이 없으면 발송을 건너뛰고 성공으로 끝낸다(빌드는 실패시키지 않는다).
 
@@ -83,15 +85,24 @@ def main() -> int:
     limits = notes.get("알려진 한계", "")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
 
-    drive = os.environ.get("DRIVE_LINK", "").strip()
+    download = os.environ.get("DOWNLOAD_LINK", "").strip()
+    drive = download or os.environ.get("DRIVE_LINK", "").strip()
     link = drive or f"https://github.com/{repo}/releases/tag/debug-latest"
     how = (
-        "(구글 드라이브 링크입니다. 링크는 늘 같고 내용만 최신본으로 바뀝니다. 열어서 다운로드를 누릅니다)"
+        "(다나 받는 곳입니다. 이 판은 '대기'로 올라가 있어, "
+        "관리자 웹 > 배포 > APK 판에서 '공개'를 눌러야 여기에 나옵니다)"
+        if download
+        else "(구글 드라이브 링크입니다. 링크는 늘 같고 내용만 최신본으로 바뀝니다. 열어서 다운로드를 누릅니다)"
         if drive
         else "(GitHub에 로그인한 상태에서 Assets의 APK를 받습니다)"
     )
     limits_block = f"\n■ 알려진 한계\n{limits}\n" if limits else ""
-    body = f"""다나 새 빌드가 배포되었습니다.
+    intro = (
+        "다나 새 판이 '대기'로 올라왔습니다. 관리자 웹에서 확인 뒤 공개해 주세요."
+        if download
+        else "다나 새 빌드가 배포되었습니다."
+    )
+    body = f"""{intro}
 
 버전: v{version} (빌드 {run})
 날짜: {day}
@@ -152,7 +163,11 @@ def main() -> int:
             print(f"::warning::첨부가 거절되어 링크로 다시 보냅니다 ({e.smtp_code})")
             attached = False
             s.send_message(build(False))
-    how_sent = "예" if attached else ("아니오(드라이브 링크)" if drive else "아니오(GitHub 링크)")
+    how_sent = (
+        "예"
+        if attached
+        else ("아니오(받는 곳 링크)" if download else "아니오(드라이브 링크)" if drive else "아니오(GitHub 링크)")
+    )
     print(f"배포 메일 발송: 수신 {len(to)}명, 첨부 {how_sent}")
     return 0
 

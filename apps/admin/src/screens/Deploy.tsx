@@ -3,15 +3,19 @@ import {
   cancelTest,
   changePolicy,
   getDeploy,
+  getReleases,
   getFix,
   getPreview,
   makeLive,
+  publishRelease,
   restoreBundle,
   saveRetest,
   withdrawBundle,
+  withdrawRelease,
   type DeployState,
   type FixState,
   type Preview,
+  type ReleaseState,
 } from '../api/a5'
 import { AdminApiError } from '../api/client'
 import { getHouseholds, type TestHousehold } from '../api/studio'
@@ -129,6 +133,7 @@ export function Deploy({ go }: { go: (to: string) => void }) {
       </div>
       {ticket && <TicketStages id={ticket.id} go={go} />}
       {d && <Policy d={d} done={load} />}
+      <Releases />
       {d && <Bundles d={d} done={load} />}
     </>
   )
@@ -479,6 +484,135 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
         거둔 판은 아직 안 받은 폰에 주지 않아요. 이미 받은 폰을 되돌리려면 비상 스위치(BUILTIN)나 CI 새 판을 써요. 폰이
         거둔 판을 보고 스스로 앞 판으로 가는 것은 다음 APK 때(개선).
       </span>
+      {err && <p className="a-error">{err}</p>}
+    </section>
+  )
+}
+
+const STATUS_WORD = { pending: '대기', live: '공개', withdrawn: '중지' } as const
+const mb = (n: number) => `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}MB`
+
+/** APK 판(자체배포 설계서 v4.1 5장 · DST-07): CI가 올린 대기 판을 공개 · 중지. 다운로드 페이지는 공개 판 중 가장 높은 것 */
+function Releases() {
+  const [s, setS] = useState<ReleaseState | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [reason, setReason] = useState('')
+  const [notes, setNotes] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    getReleases()
+      .then(setS)
+      .catch(() => setFailed(true))
+  }, [])
+  const act = (p: Promise<ReleaseState>, word: string) =>
+    p
+      .then((r) => {
+        setS(r)
+        setMsg(word)
+        setErr(null)
+        setReason('')
+        setNotes('')
+      })
+      .catch((e) => setErr(errWord(e, '하지 못했어요')))
+  return (
+    <section className="a-panel" aria-label="APK 판">
+      <div className="a-panel-head">
+        <h2 className="a-h2">APK 판 · 앱 받는 곳(/download)</h2>
+        <span className="a-note">
+          지금 받는 곳에 나오는 판: {s?.serving ? `n${s.serving}` : '없음(준비 중 화면)'} · 공개 · 중지는 이유 필수 ·
+          감사
+        </span>
+      </div>
+      {failed && <p className="a-error">APK 판을 읽지 못했어요</p>}
+      <table className="a-table">
+        <thead>
+          <tr>
+            <th>판</th>
+            <th>크기</th>
+            <th>커밋</th>
+            <th>상태</th>
+            <th>받은 수</th>
+            <th>올린 때</th>
+            <th>
+              <span className="a-sr">조치</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {s && s.items.length === 0 && (
+            <tr>
+              <td colSpan={7}>CI가 올린 APK 판이 없어요</td>
+            </tr>
+          )}
+          {s?.items.map((r) => (
+            <tr key={r.version_code} aria-selected={r.version_code === s.serving}>
+              <td>
+                {r.version_name} (n{r.version_code})
+              </td>
+              <td>{mb(r.size)}</td>
+              <td>{r.git_sha}</td>
+              <td
+                className={r.status === 'live' ? 'a-res is-ok' : r.status === 'withdrawn' ? 'a-res is-fail' : undefined}
+              >
+                {STATUS_WORD[r.status]}
+                {r.version_code === s.serving ? ' · 지금 주는 판' : ''}
+              </td>
+              <td>{r.download_count}</td>
+              <td>{md(r.created_at)}</td>
+              <td>
+                {r.status === 'live' ? (
+                  <button
+                    type="button"
+                    className="a-btn a-btn-sm"
+                    disabled={!reason.trim()}
+                    onClick={() => act(withdrawRelease(r.version_code, reason), `${r.version_name}을 중지했어요.`)}
+                  >
+                    중지
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="a-btn a-btn-sm"
+                    disabled={!reason.trim()}
+                    onClick={() =>
+                      act(
+                        publishRelease(r.version_code, reason, notes.trim() ? notes : undefined),
+                        `${r.version_name}을 공개했어요.`,
+                      )
+                    }
+                  >
+                    공개
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label className="a-field">
+        이번 판에서 바뀐 것(공개할 때, 3줄 이하 · 받는 곳에 그대로 보임)
+        <textarea
+          className="a-input"
+          rows={3}
+          maxLength={600}
+          value={notes}
+          placeholder="예: 약 등록 화면을 고쳤어요"
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </label>
+      <Reason value={reason} set={setReason} row chips={['가족 공개', '설치 오류', '시험 통과']} />
+      {s?.suggest_min_native && (
+        <p className="a-warnbox" role="status">
+          공개 판 n{s.suggest_min_native}이 최소 지원 앱 판 n{s.min_native}보다 높아요. 옛 판 폰에 업데이트를 꼭 받게
+          하려면 위 &apos;정책 · 스위치&apos;에서 최소 지원 앱 판도 올릴까요? (자동으로 올리지 않아요)
+        </p>
+      )}
+      {msg && (
+        <p className="a-done" role="status">
+          {msg}
+        </p>
+      )}
       {err && <p className="a-error">{err}</p>}
     </section>
   )

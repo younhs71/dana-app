@@ -1,0 +1,19 @@
+/* W-DL1~3 다운로드 페이지(화면명세 v4.9). dana-b4.css 토큰과 부품만 쓴다(색 숫자 직접 값 금지). */
+body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Noto Sans KR', sans-serif;
+  font-size: var(--t-body); line-height: var(--lh); }
+.dl { max-width: 480px; margin: 0 auto; padding: var(--s-6) var(--gutter-wide) var(--s-8); display: flex; flex-direction: column; gap: var(--s-5); }
+.dl-head { display: flex; align-items: center; gap: var(--s-3); }
+.dl-head img { width: var(--face); height: var(--face); border-radius: var(--r-md); }
+.dl-head .name { font-size: var(--t-h2); font-weight: var(--w-heavy); }
+.dl-head .tag { margin-left: auto; }
+.dl-lead { margin: 0; font-size: var(--t-head); font-weight: var(--w-bold); line-height: var(--lh-tight); }
+.dl-get { display: flex; flex-direction: column; gap: var(--s-2); }
+.dl-meta { text-align: center; font-size: var(--t-cap); color: var(--text-sub); }
+.dl h2 { margin: 0 0 var(--s-2); font-size: var(--t-body-lg); font-weight: var(--w-heavy); }
+.dl ol, .dl ul { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-1); }
+.dl p { margin: 0; }
+.dl-foot { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--t-xs); color: var(--text-faint); }
+.dl-foot .links { display: flex; gap: var(--s-4); flex-wrap: wrap; }
+.dl-foot a { color: var(--text-sub); }
+.dl-hash { word-break: break-all; }
+.dl-doc { white-space: pre-wrap; font-size: var(--t-sm); }

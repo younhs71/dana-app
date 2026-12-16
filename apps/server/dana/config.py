@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     bundle_blob_account: str | None = None
     bundle_blob_container: str = "dana-web"
 
+    # 자체 배포 APK 보관 위치(자체배포 설계서 v4.1 D-1 B안). Blob 계정은 화면 묶음과 같고 컨테이너만 다르다(비공개).
+    # 로컬·시험은 폴더
+    apk_dir: str = "./var/apk"
+    apk_blob_container: str = "dana-apk"
+    # 다운로드 페이지 '문의' 줄에 보일 연락 주소(mailto: 또는 https). 없으면 문의 글만 보인다. 배포 설정으로만 넣는다
+    download_contact: str | None = None
+
     # CI가 화면 묶음을 등록할 때 쓰는 내부 주소의 공유 비밀. 없으면 내부 주소가 꺼진다
     internal_secret: str | None = None
 

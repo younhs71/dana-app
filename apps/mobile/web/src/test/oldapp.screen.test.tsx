@@ -10,7 +10,7 @@ import { getLook, setLook } from '../ui/look'
 import { makeCtx, renderWith } from './render'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from '../screens/AppInfo'
 import { browserAuth, createApi } from '../api/client'
-import { resetUpdateRequired, useUpdateRequired } from '../data/update'
+import { DOWNLOAD_URL, resetUpdateRequired, shareLink, useUpdateRequired } from '../data/update'
 
 /** 구앱 설정 반영(Q-45): X5a · X6 · X7a · 가족 부르기 — 가짜 번호만 */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
@@ -156,6 +156,17 @@ describe('X14 · X14b · X15 · X14a', () => {
     expect(byId('X15-share')).toBeTruthy()
   })
 
+  it('앱 추천 · X14a: 받는 곳 링크는 /download(자체배포 DST-10 · 11)', async () => {
+    expect(shareLink(undefined)).toBe(DOWNLOAD_URL)
+    expect(shareLink('https://dana.yoonmaru.com/')).toBe(DOWNLOAD_URL)
+    expect(shareLink('https://play.google.com/store/apps/details?id=com.yoonmaru.dana')).toContain('play.google')
+    expect(DOWNLOAD_URL).toBe('https://dana.yoonmaru.com/download')
+    const { ctx, id } = await me()
+    renderWith(<Recommend onBack={vi.fn()} />, ctx, id, id)
+    await settle()
+    expect(byId('X15-preview').textContent).toContain(DOWNLOAD_URL)
+  })
+
   it('서버 426이면 업데이트 필요 표시 → X14a(뒤로 없음)', async () => {
     const call = createApi('http://x', browserAuth(1), async () => new Response('{}', { status: 426 }))
     await expect(call({ method: 'GET', path: '/v1/sync/pull' })).rejects.toThrow()
@@ -166,8 +177,13 @@ describe('X14 · X14b · X15 · X14a', () => {
     renderWith(<Probe />, ctx, id, id)
     expect(byId('need').textContent).toBe('true')
     resetUpdateRequired()
-    renderWith(<UpdateRequired />, ctx, id, id)
+    const open = vi.fn()
+    renderWith(<UpdateRequired open={open} />, ctx, id, id)
     expect(byId('X14a-update')).toBeTruthy()
     expect(screen.queryByLabelText('뒤로')).toBeNull()
+    fireEvent.click(byId('X14a-update'))
+    await settle()
+    expect(open).toHaveBeenCalledWith(DOWNLOAD_URL)
+    expect(screen.getByText('다나 받는 곳을 열게요')).toBeTruthy()
   })
 })
