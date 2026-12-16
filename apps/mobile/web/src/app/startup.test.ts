@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from '../data/store'
-import { pickMine, startUp } from './startup'
+import { pickMine, startUp, wakeServer } from './startup'
 
 /** 받기(sync)가 끝나지 않는 동안에도 첫 화면이 열리는지 보려고, 손으로 끝내는 받기 */
 function slowSync(store: ReturnType<typeof memoryStore>, onSync?: () => Promise<void>) {
@@ -111,5 +111,69 @@ describe('UT-CMN06-01 F-01 첫 화면 먼저(폰 DB로 열고 받기는 뒤에�
     })
     expect(gone).toBe(1)
     expect(synced).toEqual([])
+  })
+  it('F-01 보강: 서버가 깨어날 때까지 받기를 걸지 않는다(그동안 폰 DB 읽기가 줄 서지 않게), 화면은 바로', async () => {
+    const store = memoryStore('local')
+    await store.write('person', { id: 'p1', relation: 'self', display_name: '하늘이' })
+    const order: string[] = []
+    store.sync = async () => {
+      order.push('sync')
+      return true
+    }
+    let awake!: () => void
+    const shown: unknown[] = []
+    const run = startUp({
+      store,
+      native: true,
+      pendingLink: async () => null,
+      show: (s) => shown.push(s),
+      synced: () => order.push('synced'),
+      wake: () => new Promise<void>((r) => (awake = r)),
+    })
+    await tick()
+    expect(shown).toEqual([{ me: 'p1', link: null }])
+    // 깨어나는 동안 폰 DB는 계속 읽힌다
+    expect(await store.select('person')).toHaveLength(1)
+    expect(order).toEqual([])
+    awake()
+    await run
+    expect(order).toEqual(['sync', 'synced'])
+  })
+  it('깨우기가 실패해도(오프라인) 받기는 한다', async () => {
+    const store = memoryStore('local')
+    let called = false
+    store.sync = async () => (called = true)
+    await startUp({
+      store,
+      native: true,
+      pendingLink: async () => null,
+      show: () => undefined,
+      synced: () => undefined,
+      wake: async () => {
+        throw new Error('offline')
+      },
+    })
+    expect(called).toBe(true)
+  })
+})
+
+describe('wakeServer', () => {
+  it('공개 판 확인 주소를 no-cors로 부르고, 실패해도 던지지 않는다', async () => {
+    const urls: string[] = []
+    await wakeServer('https://x.test/', 1000, async (u, i) => {
+      urls.push(u)
+      expect(i.mode).toBe('no-cors')
+      throw new Error('down')
+    })
+    expect(urls).toEqual(['https://x.test/v1/app/version'])
+  })
+  it('시간이 넘으면 끊고 돌아온다', async () => {
+    const t0 = Date.now()
+    await wakeServer(
+      'https://x.test',
+      20,
+      (_u, i) => new Promise((_r, rej) => i.signal!.addEventListener('abort', () => rej(new Error('abort')))),
+    )
+    expect(Date.now() - t0).toBeLessThan(1000)
   })
 })
