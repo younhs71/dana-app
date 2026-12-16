@@ -149,11 +149,23 @@ def latest_apk(db: Session = Depends(get_db)) -> Response:
     return RedirectResponse(f"/download/apk/{rel.version_code}", status_code=302, headers={"Cache-Control": "no-store"})
 
 
-@router.get("/download/apk/{code}")
-def apk_file(code: int, db: Session = Depends(get_db)) -> StreamingResponse:
+@router.api_route("/download/apk/{code}", methods=["GET", "HEAD"])
+def apk_file(code: int, request: Request, db: Session = Depends(get_db)) -> Response:
     rel = db.get(AppRelease, code)
     if rel is None or rel.status != "live":
         raise errors.fail(errors.APK_NOT_FOUND)
+    name = f"DANA_{rel.version_name}.apk"
+    headers = {
+        "Content-Length": str(rel.size),
+        "Content-Disposition": f'attachment; filename="{name}"',
+        # APK는 이미 압축된 파일: 응답 압축(GZip)을 건너뛰어 크기(Content-Length)가 그대로 가게
+        "Content-Encoding": "identity",
+        # 판 주소는 내용이 바뀌지 않지만, 중지 · 받은 수가 맞게 중간 캐시(CDN)에는 두지 않는다
+        "Cache-Control": "private, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.method == "HEAD":  # 내려받기 관리자가 크기만 묻는 것: 세지 않고 머리글만
+        return Response(media_type=APK_TYPE, headers=headers)
     chunks = releases.store().open(code)
     if chunks is None:
         raise errors.fail(errors.APK_NOT_FOUND)
@@ -164,20 +176,7 @@ def apk_file(code: int, db: Session = Depends(get_db)) -> StreamingResponse:
         .values(download_count=AppRelease.download_count + 1)
     )
     db.commit()
-    name = f"DANA_{rel.version_name}.apk"
-    return StreamingResponse(
-        chunks,
-        media_type=APK_TYPE,
-        headers={
-            "Content-Length": str(rel.size),
-            # APK는 이미 압축된 파일: 응답 압축(GZip)을 건너뛰어 크기(Content-Length)가 그대로 가게
-            "Content-Encoding": "identity",
-            "Content-Disposition": f'attachment; filename="{name}"',
-            # 판 주소는 내용이 바뀌지 않지만, 중지 · 받은 수가 맞게 중간 캐시(CDN)에는 두지 않는다
-            "Cache-Control": "private, max-age=86400",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return StreamingResponse(chunks, media_type=APK_TYPE, headers=headers)
 
 
 @router.get("/download/static/{name}")

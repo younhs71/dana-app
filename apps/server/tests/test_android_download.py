@@ -106,6 +106,8 @@ def test_publish_download_withdraw_flow(admin):
     assert 'filename="DANA_0.1.101.apk"' in f.headers["content-disposition"]
     assert f.headers["content-length"] == str(len(data))
     assert "private" in f.headers["cache-control"]
+    h = c.head("/download/apk/101")
+    assert h.status_code == 200 and h.headers["content-length"] == str(len(data))
     assert get(c, "/admin/api/deploy/releases", token()).json()["items"][1]["download_count"] == 1
     # 대기 판은 판 주소로도 못 받는다
     assert c.get("/download/apk/102").status_code == 404
