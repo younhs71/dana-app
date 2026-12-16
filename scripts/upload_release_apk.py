@@ -33,14 +33,26 @@ def apksigner() -> str:
     return found[-1]
 
 
+def parse_cert_sha256(out: str) -> str | None:
+    """apksigner 출력에서 첫 서명 인증서의 SHA-256을 찾는다.
+
+    'Signer #1 certificate ...'(v1/v2)와 'Signer (minSdkVersion=34, ...) certificate ...'(v3 이상)
+    두 모양을 모두 받는다. 줄 맨 앞 글자·공백·콜론 모양에 덜 민감하게 'certificate SHA-256 digest' 뒤 64자리 16진수만 본다.
+    """
+    m = re.search(r"certificate\s+SHA-256\s+digest\s*[:=]?\s*([0-9a-fA-F]{64})", out, re.IGNORECASE)
+    return m.group(1).upper() if m else None
+
+
 def cert_sha256(apk: str) -> str:
-    out = subprocess.run(  # noqa: S603 — 고정 인자
-        [apksigner(), "verify", "--print-certs", apk], capture_output=True, text=True, check=True
-    ).stdout
-    m = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", out)
-    if not m:
-        sys.exit("서명 지문을 읽지 못함(서명되지 않은 APK?)")
-    return m.group(1).upper()
+    r = subprocess.run(  # noqa: S603 — 고정 인자
+        [apksigner(), "verify", "--print-certs", apk], capture_output=True, text=True, check=False
+    )
+    fp = parse_cert_sha256(r.stdout + "\n" + r.stderr)
+    if not fp:
+        # 원인을 CI 로그에서 바로 보도록 원문을 남긴다(인증서 지문·공개 정보뿐, 비밀값 없음)
+        print(f"apksigner 종료 코드 {r.returncode}\n--- stdout ---\n{r.stdout}\n--- stderr ---\n{r.stderr}", file=sys.stderr)
+        sys.exit("서명 지문을 읽지 못함(서명되지 않은 APK이거나 apksigner 출력 형식이 다름 — 위 원문 확인)")
+    return fp
 
 
 def main() -> int:
