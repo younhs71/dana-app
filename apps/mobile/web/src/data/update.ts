@@ -4,6 +4,26 @@ import { useSyncExternalStore } from 'react'
  * X14a 업데이트가 필요해요(FR-PLT-005): 서버가 426(최소 앱 판 미만)을 주거나 판 정보가 update_native이면
  * 어느 화면에서든 X14a로. 한 번 알면 앱을 다시 켤 때까지 그대로(업데이트해야 풀림).
  */
+/** 다나 받는 곳(자체배포 설계서 v4.1 DST-10 · 11, 화면명세 v4.9 W-DL1). 공개 주소라 비밀 아님 */
+export const DOWNLOAD_URL = 'https://dana.yoonmaru.com/download'
+
+/**
+ * X15 공유 링크: APK에 든 STORE_URL이 다나 기본 주소(옛 판)거나 비면 받는 곳으로, 스토어 주소가 따로 있으면 그대로
+ * (스토어 출시 전까지는 /download, DST-11)
+ */
+export function shareLink(storeUrl: string | undefined | null): string {
+  const u = (storeUrl ?? '').trim().replace(/\/+$/, '')
+  return !u || u === 'https://dana.yoonmaru.com' ? DOWNLOAD_URL : u
+}
+
+/**
+ * X14a '업데이트하기'가 화면 묶음으로 풀리지 않을 때(네이티브 판 미달) 폰 브라우저로 받는 곳을 연다(DST-10).
+ * 앱 밖 주소로 가면 Capacitor가 앱 안에서 열지 않고 폰 브라우저(ACTION_VIEW)에 넘긴다 — 브리지 변경 없음(OTA)
+ */
+export function openDownload(go: (url: string) => void = (url) => window.location.assign(url)) {
+  go(DOWNLOAD_URL)
+}
+
 let need = false
 const listeners = new Set<() => void>()
 

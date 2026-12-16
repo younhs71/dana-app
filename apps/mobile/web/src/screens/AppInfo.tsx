@@ -4,7 +4,7 @@ import { nowDate } from '../app/clock'
 import { DanaCore } from '../bridge/core'
 import { DOC_TITLE, loadDoc, type DocKind, type LegalDoc } from '../data/legal'
 import { appFeatures } from '../data/localPrefs'
-import { markUpdateRequired, versionNeedsUpdate } from '../data/update'
+import { markUpdateRequired, openDownload, shareLink, versionNeedsUpdate } from '../data/update'
 import licenses from '../data/licenses.json'
 import { useBack } from '../ui/back'
 import { Choice, ICONS, Screen } from '../ui/kit'
@@ -207,7 +207,7 @@ export function LegalView(props: { kind: DocKind | 'licenses'; onBack: () => voi
  * X14a 업데이트가 필요해요(서버 426 · 최소 앱 판 미만): 어느 화면에서든 이 화면, 뒤로 없음.
  * 약 알람은 폰에서 그대로 울리고 기록은 폰에 두었다가 업데이트 뒤 보낸다.
  */
-export function UpdateRequired() {
+export function UpdateRequired(props: { open?: (url: string) => void } = {}) {
   // 폰 뒤로 버튼으로 이 화면을 넘기지 않는다(앱만 뒤로 감)
   useBack(() => false, 3)
   const [note, setNote] = useState('')
@@ -217,7 +217,9 @@ export function UpdateRequired() {
       const r = await DanaCore.checkUpdate().catch(() => null)
       if (r && !r.updateNative && r.pending > r.web) return DanaCore.restart()
     }
-    setNote('가족 단톡방이나 메일로 받은 새 앱을 설치해 주세요')
+    // 화면 묶음으로 안 풀리면 받는 곳(/download)을 폰 브라우저로(화면명세 v4.9 X14a)
+    setNote('다나 받는 곳을 열게요')
+    openDownload(props.open)
   }
   return (
     <Screen id="X14a" title="업데이트">
@@ -245,7 +247,7 @@ export function Recommend(props: { onBack: () => void }) {
   useEffect(() => {
     appFeatures().then(setInfo)
   }, [])
-  const text = recommendText(info?.storeUrl || 'https://dana.yoonmaru.com')
+  const text = recommendText(shareLink(info?.storeUrl))
   async function share() {
     setNote('')
     if (info?.shareText) {
