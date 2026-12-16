@@ -1,0 +1,163 @@
+"""안드로이드 자체 배포(자체배포 설계서 v4.1 · 화면명세 v4.9 W-DL1~3 · 데이터 사전 v4.13 app_release).
+
+시험 ID: UT-DL-01~. APK는 가짜 바이트, 지문은 가짜 값만.
+"""
+
+import hashlib
+from pathlib import Path
+
+from tests.conftest import SECRET
+from tests.test_admin_a0 import HOST, get, token
+from tests.test_admin_a1 import post
+
+UA_S26 = "Mozilla/5.0 (Linux; Android 15; SM-S938N) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+UA_OLD = "Mozilla/5.0 (Linux; Android 12; SM-G991N) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"
+UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+UA_KAKAO = UA_S26 + " KAKAOTALK 10.8.0"
+CERT = "AB:CD:" + ":".join(["01"] * 30)
+
+
+def upload(
+    client, code=101, data=b"APK-" * 1000, *, sha=None, cert=CERT, notes="약 화면 고침\n알림 고침", secret=SECRET
+):
+    return client.post(
+        "/internal/app/releases",
+        headers={"X-Dana-Internal": secret} if secret else {},
+        data={
+            "version_code": str(code),
+            "version_name": f"0.1.{code}",
+            "sha256": sha or hashlib.sha256(data).hexdigest(),
+            "cert_sha256": cert,
+            "git_sha": "abcdef1234",
+            "notes": notes,
+        },
+        files={"file": ("app-release.apk", data, "application/octet-stream")},
+    )
+
+
+def test_root_redirects_and_preparing_page(client):
+    """UT-DL-01: / → /download. 공개 판이 없으면 W-DL3 준비 중(버튼 없음)"""
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/download"
+    p = client.get("/download", headers={"user-agent": UA_S26})
+    assert p.status_code == 200
+    assert "지금 새 판을 준비하고 있어요" in p.text
+    assert '/download/apk"' not in p.text
+    assert p.headers["x-robots-tag"].startswith("noindex")
+    assert p.headers["referrer-policy"] == "no-referrer"
+    assert 'property="og:title"' in p.text and 'property="og:image"' in p.text
+    # 공개 판이 없으면 /download/apk는 페이지로 돌려보낸다
+    assert client.get("/download/apk", follow_redirects=False).headers["location"] == "/download"
+
+
+def test_internal_upload_checks(client):
+    """UT-DL-02: 내부 비밀 · 해시 · 같은 판 거절. 대기 판은 페이지에 안 나옴"""
+    assert upload(client, secret=None).status_code == 403
+    assert upload(client, sha="0" * 64).json()["code"] == "APP0004"
+    r = upload(client)
+    assert r.status_code == 201, r.text
+    assert r.json() == {"version_code": 101, "status": "pending"}
+    assert upload(client).json()["code"] == "APP0010"
+    assert "지금 새 판을 준비하고 있어요" in client.get("/download").text
+    assert client.get("/download/apk/101").json()["code"] == "APP0008"
+
+
+def test_cert_must_match_server_setting(client, monkeypatch):
+    """UT-DL-03: 서버에 다나 키 지문(assetlinks와 같은 값)이 있으면 다른 지문 APK는 거절(S-03)"""
+    from dana import config
+
+    monkeypatch.setenv("DANA_ANDROID_CERT_SHA256", CERT.replace(":", "").lower())
+    config.settings.cache_clear()
+    try:
+        assert upload(client, cert="FF:" * 31 + "FF").json()["code"] == "APP0011"
+        assert upload(client).status_code == 201
+    finally:
+        config.settings.cache_clear()
+
+
+def test_publish_download_withdraw_flow(admin):
+    """UT-DL-04: 관리자 공개 → W-DL1 · 파일 내려받기(형식 · 이름 · 받은 수) → 새 판 공개 → 중지하면 앞 판"""
+    c, _ = admin
+    data = b"PK\x03\x04" + b"x" * 5000
+    assert upload(c, 101, data).status_code == 201
+    assert upload(c, 102, data + b"y").status_code == 201
+
+    lst = get(c, "/admin/api/deploy/releases", token()).json()
+    assert [i["version_code"] for i in lst["items"]] == [102, 101]
+    assert all(i["status"] == "pending" for i in lst["items"])
+    assert lst["serving"] is None
+
+    # 이유 없으면 422, 공개는 감사에 남는다
+    assert post(c, "/admin/api/deploy/releases/101/publish", {"reason": ""}).status_code == 422
+    r = post(c, "/admin/api/deploy/releases/101/publish", {"reason": "첫 판 가족 공개"})
+    assert r.status_code == 200, r.text
+    assert r.json()["serving"] == 101 and r.json()["suggest_min_native"] == 101
+    assert post(c, "/admin/api/deploy/releases/101/publish", {"reason": "x"}).json()["code"] == "ADM0071"
+
+    p = c.get("/download", headers={"user-agent": UA_S26})
+    assert "다나 앱 받기" in p.text and "판 0.1.101" in p.text and "Android 14 이상" in p.text
+    assert "약 화면 고침" in p.text and hashlib.sha256(data).hexdigest() in p.text
+    assert "카카오톡 안에서는" not in p.text
+
+    assert c.get("/download/apk", follow_redirects=False).headers["location"] == "/download/apk/101"
+    f = c.get("/download/apk/101")
+    assert f.status_code == 200 and f.content == data
+    assert f.headers["content-type"] == "application/vnd.android.package-archive"
+    assert 'filename="DANA_0.1.101.apk"' in f.headers["content-disposition"]
+    assert f.headers["content-length"] == str(len(data))
+    assert "private" in f.headers["cache-control"]
+    assert get(c, "/admin/api/deploy/releases", token()).json()["items"][1]["download_count"] == 1
+    # 대기 판은 판 주소로도 못 받는다
+    assert c.get("/download/apk/102").status_code == 404
+
+    # 새 판 공개(바뀐 것 고쳐 쓰기) → 페이지는 높은 판
+    r = post(c, "/admin/api/deploy/releases/102/publish", {"reason": "2판", "notes": "한 줄\n둘\n셋\n넷"})
+    assert r.json()["serving"] == 102
+    assert r.json()["items"][0]["notes"] == "한 줄\n둘\n셋"
+    assert "판 0.1.102" in c.get("/download").text
+    # 중지 → 앞 공개 판, 중지한 판은 못 받음
+    assert post(c, "/admin/api/deploy/releases/102/withdraw", {"reason": "설치 오류"}).json()["serving"] == 101
+    assert c.get("/download/apk/102").json()["code"] == "APP0008"
+    assert post(c, "/admin/api/deploy/releases/102/withdraw", {"reason": "x"}).json()["code"] == "ADM0071"
+    acts = get(c, "/admin/api/audit", token()).text
+    assert "apk_publish" in acts and "apk_withdraw" in acts
+
+
+def test_unsupported_phone_and_kakao_notice(admin):
+    """UT-DL-05: Android 14 미만 · 아이폰 → W-DL2(그래도 받기 링크는 둠), 카톡 인앱 → 노랑 띠(버튼 그대로)"""
+    c, _ = admin
+    assert upload(c, 101).status_code == 201
+    post(c, "/admin/api/deploy/releases/101/publish", {"reason": "공개"})
+    for ua in (UA_OLD, UA_IPHONE):
+        t = c.get("/download", headers={"user-agent": ua}).text
+        assert "이 폰에서는 아직 다나를 쓸 수 없어요" in t and "그래도 받기" in t
+        assert 'class="btn l primary"' not in t
+    k = c.get("/download", headers={"user-agent": UA_KAKAO}).text
+    assert "카카오톡 안에서는 설치가 막힐 수 있어요" in k and "다나 앱 받기" in k
+
+
+def test_page_static_docs_and_no_admin_leak(admin):
+    """UT-DL-06: CSS · 그림 · 처방방침 페이지. 관리자 이름으로는 다운로드 대신 관리자 화면"""
+    c, _ = admin
+    css = c.get("/download/static/download.css")
+    assert css.status_code == 200 and "text/css" in css.headers["content-type"]
+    assert c.get("/download/static/og.png").headers["content-type"] == "image/png"
+    assert c.get("/download/static/../config.py").status_code == 404
+    d = c.get("/download/docs/privacy")
+    assert d.status_code == 200 and "개인정보" in d.text
+    assert c.get("/download/docs/nope").status_code == 404
+    assert "다나 운영" in c.get("/download", headers={"host": HOST}).text
+
+
+def test_download_css_tokens_only_and_b4_copy_in_sync():
+    """UT-DL-07: 페이지 CSS는 토큰만(색 숫자 직접 값 없음), 서버의 dana-b4.css 사본은 앱 원본과 같아야 한다"""
+    import re
+
+    here = Path(__file__).resolve().parents[1] / "dana" / "download_static"
+    css = (here / "download.css").read_text(encoding="utf-8")
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", css)
+    app = Path(__file__).resolve().parents[2] / "mobile" / "web" / "src" / "ui" / "dana-b4.css"
+    if app.is_file():  # 저장소 전체를 받은 곳(CI · 개발 PC)에서만
+        assert (here / "dana-b4.css").read_bytes() == app.read_bytes(), (
+            "apps/server/dana/download_static/dana-b4.css를 앱 원본으로 다시 복사"
+        )

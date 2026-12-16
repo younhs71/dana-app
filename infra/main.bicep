@@ -117,6 +117,12 @@ resource photoContainer 'Microsoft.Storage/storageAccounts/blobServices/containe
   name: 'dana-photos'
   properties: { publicAccess: 'None' }
 }
+// 자체 배포 APK(자체배포 설계서 v4.1 D-1 B안): 비공개, 서버가 읽어 전송
+resource apkContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'dana-apk'
+  properties: { publicAccess: 'None' }
+}
 
 resource apiIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'dana-api-id'
@@ -138,7 +144,7 @@ resource costReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(resourceGroup().id, apiIdentity.id, 'costreader')
   properties: { roleDefinitionId: costReaderRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
 }
-// Blob 권한은 다나 컨테이너 둘에만(구앱 photos에는 주지 않는다)
+// Blob 권한은 다나 컨테이너(dana-web · dana-photos · dana-apk)에만(구앱 photos에는 주지 않는다)
 resource webBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: webContainer
   name: guid(webContainer.id, apiIdentity.id, 'blob')
@@ -147,6 +153,11 @@ resource webBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 resource photoBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: photoContainer
   name: guid(photoContainer.id, apiIdentity.id, 'blob')
+  properties: { roleDefinitionId: blobContributorRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+resource apkBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: apkContainer
+  name: guid(apkContainer.id, apiIdentity.id, 'blob')
   properties: { roleDefinitionId: blobContributorRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
 }
 
@@ -193,6 +204,7 @@ var serverEnv = concat([
   { name: 'DANA_AZURE_CLIENT_ID', value: apiIdentity.properties.clientId }
   { name: 'DANA_BUNDLE_BLOB_ACCOUNT', value: storage.name }
   { name: 'DANA_BUNDLE_BLOB_CONTAINER', value: 'dana-web' }
+  { name: 'DANA_APK_BLOB_CONTAINER', value: 'dana-apk' }
   // 판까지 고정한 키 id. 키를 바꾸면 이 값만 새 판으로(이전 판은 person_key.kek_version으로 풀린다)
   { name: 'DANA_KEYVAULT_KEY_ID', value: kek.properties.keyUriWithVersion }
   { name: 'DANA_COST_SCOPE', value: resourceGroup().id }

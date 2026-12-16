@@ -559,3 +559,28 @@ class OcrEvalRun(Base):
     fake_matched: Mapped[int] = mapped_column(Integer)
     uploaded_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AppRelease(Base):
+    """자체 배포 APK 한 판(0047, 자체배포 설계서 v4.1 7장).
+
+    파일은 보관소(Blob dana-apk · 로컬 폴더)에, 여기는 확인 정보만.
+
+    CI가 pending으로 올리고 관리자가 F2-4에서 live로 공개한다(이유 · 감사). 다운로드 페이지는 가장 높은 live 판을 준다.
+    받은 수는 숫자만 센다(IP · 기기 · 사람을 남기지 않음, DST-12).
+    """
+
+    __tablename__ = "app_release"
+
+    version_code: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    version_name: Mapped[str] = mapped_column(String(40))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer)
+    cert_sha256: Mapped[str] = mapped_column(String(100))
+    git_sha: Mapped[str] = mapped_column(String(7))
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    download_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

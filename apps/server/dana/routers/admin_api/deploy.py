@@ -8,6 +8,8 @@
 - 묶음 '복원' = 거둬들이기: 폰은 낮은 판으로 내려가지 않고(WebUpdater) 서버는 묶음에 서명할 수 없으므로,
   거둔 판은 아직 안 받은 폰에 주지 않는다. 이미 받은 폰은 비상 스위치(APK 안 화면) 또는 CI 새 판으로.
 - 화면 묶음 '시험 가구 먼저'(bundle_rollout)는 설계안대로 P1.
+- APK 판(자체배포 설계서 v4.1 DST-07, 0047): CI가 올린 '대기' 판을 공개 · 중지(이유 필수 · 감사). 공개 판이 바뀌어도
+  min_native는 자동으로 올리지 않고 안내만 한다.
 """
 
 from collections import Counter
@@ -18,9 +20,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ... import appver, drugs, errors, history, ocrfix, support
+from ... import appver, drugs, errors, history, ocrfix, releases, support
 from ...db import get_db
-from ...models import Device, WebBundle
+from ...models import AppRelease, Device, WebBundle
 from ..app_version import WEB_MODES, load_policy
 from .auth import Admin, current_admin, record
 from .drugs import dict_counts
@@ -198,3 +200,89 @@ def restore(version: int, body: ReasonIn, admin: Admin = Depends(current_admin),
         db.commit()
     s = _serving(db)
     return {"version": version, "withdrawn": False, "serving": s.version if s else None}
+
+
+# ---------- APK 판(자체 배포, F2-4 'APK 판' 카드) ----------
+RELEASES_SHOWN = 5
+
+
+def _release_row(r: AppRelease) -> dict:
+    return {
+        "version_code": r.version_code,
+        "version_name": r.version_name,
+        "size": r.size,
+        "sha256": r.sha256,
+        "cert_sha256": r.cert_sha256,
+        "git_sha": r.git_sha,
+        "notes": r.notes,
+        "status": r.status,
+        "download_count": r.download_count,
+        "created_at": history.as_iso(r.created_at),
+        "published_at": history.as_iso(r.published_at),
+        "withdrawn_at": history.as_iso(r.withdrawn_at),
+    }
+
+
+def _release_state(db: Session) -> dict:
+    live = releases.latest_live(db)
+    policy = load_policy(db)
+    rows = db.scalars(sa.select(AppRelease).order_by(AppRelease.version_code.desc()).limit(RELEASES_SHOWN))
+    return {
+        "serving": live.version_code if live else None,
+        "min_native": policy.min_native,
+        # 공개 판이 최소 지원 판보다 높으면 '올릴까요?' 안내만(자동으로 올리지 않음)
+        "suggest_min_native": live.version_code if live and live.version_code > policy.min_native else None,
+        "items": [_release_row(r) for r in rows],
+    }
+
+
+@router.get("/releases")
+def release_list(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    return _release_state(db)
+
+
+def _release(db: Session, code: int) -> AppRelease:
+    r = db.get(AppRelease, code)
+    if r is None:
+        raise errors.fail(errors.APK_NOT_FOUND)
+    return r
+
+
+class PublishIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+    # 페이지 '이번 판에서 바뀐 것'(3줄 이하). 비우면 CI가 올린 글 그대로
+    notes: str | None = Field(default=None, max_length=600)
+
+
+@router.post("/releases/{code}/publish")
+def release_publish(
+    code: int, body: PublishIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """대기 · 중지 판을 공개한다. 다운로드 페이지는 공개 판 중 가장 높은 것을 준다"""
+    r = _release(db, code)
+    if r.status == "live":
+        raise errors.fail(errors.ADMIN_APK_STATE)
+    if body.notes is not None:
+        lines = [ln.strip()[:120] for ln in body.notes.splitlines() if ln.strip()][:3]
+        r.notes = "\n".join(lines) or None
+    r.status = "live"
+    r.published_at = history.now()
+    r.withdrawn_at = None
+    record(db, admin, action="apk_publish", target=f"apk{code}", reason=body.reason, ok=True)
+    db.commit()
+    return _release_state(db)
+
+
+@router.post("/releases/{code}/withdraw")
+def release_withdraw(
+    code: int, body: ReasonIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """공개 판을 중지한다. 바로 앞 공개 판이 있으면 그 판이, 없으면 '준비 중'(W-DL3)이 나온다"""
+    r = _release(db, code)
+    if r.status != "live":
+        raise errors.fail(errors.ADMIN_APK_STATE)
+    r.status = "withdrawn"
+    r.withdrawn_at = history.now()
+    record(db, admin, action="apk_withdraw", target=f"apk{code}", reason=body.reason, ok=True)
+    db.commit()
+    return _release_state(db)
