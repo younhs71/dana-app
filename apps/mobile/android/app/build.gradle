@@ -54,7 +54,7 @@ android {
         }
         release {
             if (ks) signingConfig signingConfigs.dana
-            buildConfigField "boolean", "CAPTURE_BLOCK_DEFAULT", "true"
+            // 캡처 막기 처음 값은 defaultConfig와 같이 DANA_CAPTURE_BLOCK을 따른다(자체배포 D-4: 베타는 허용, Q-45)
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
