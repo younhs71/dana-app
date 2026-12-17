@@ -896,7 +896,7 @@ export function Onboarding(props: {
                   type="button"
                   className="btn xs add-cond"
                   data-testid="OP7-add"
-                  aria-label="병 이름 더하기"
+                  aria-label="병 더하기"
                   disabled={!typed}
                   onClick={() => {
                     // OP7 ＋: 쓴 이름을 칩으로 올리고 칸을 비운다(안 눌러도 [다음]에서 함께 넣음, B4 v4.9)
