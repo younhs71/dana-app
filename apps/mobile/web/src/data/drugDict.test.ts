@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DrugDict, checkNames, core, key, type DictFile } from './drugDict'
 import { parseEnvelope } from './envelope'
+import { fromRead } from './medDraft'
 
 // 가상 허가 목록(실제 약 이름 아님)
 const FILE: DictFile = {
@@ -97,5 +98,60 @@ describe('약 이름 사전 맞추기', () => {
     // 교정표가 없으면 예전과 같다
     expect(checkNames(e, dict)[1].needsCheck).toBe(false)
     expect(dict.fixVersion).toBe(0)
+  })
+})
+
+describe('ER-16 함량 형제(D-B3-05)', () => {
+  const many = new DrugDict({
+    v: 1,
+    updated_at: '2026-12-17T00:00:00+09:00',
+    items: [
+      ['1', '가상갑정100마이크로그램', '가상갑정100마이크로그램', null, 0],
+      ['2', '가상갑정50마이크로그램', '가상갑정50마이크로그램', null, 0],
+      ['3', '가상갑정150마이크로그램', '가상갑정150마이크로그램', null, 0],
+      ['4', '가상갑정75마이크로그램', '가상갑정75마이크로그램', '641600075', 0],
+    ],
+  })
+
+  it('읽은 함량의 이름을 맨 앞에(3개로 잘라도 빠지지 않음)', () => {
+    expect(many.siblings('가상갑정75마이크로그램')[0]).toBe('가상갑정75마이크로그램')
+    expect(many.siblings('가상갑정 75mcg')).toHaveLength(3)
+    expect(many.siblings('가상갑정 75mcg')[0]).toBe('가상갑정75마이크로그램')
+  })
+
+  const env = (name: string, code?: string) => ({
+    meds: [{ name, amount: 1, unit: '정', times: 1, days: 30, ...(code ? { code } : {}) }],
+    received: null,
+    days: null,
+    timesPerDay: null,
+    hospital: null,
+    pharmacy: null,
+  })
+  const base = { startDate: '2026-12-18', firstSlot: 'morning' as const }
+
+  it('보험 코드와 읽은 함량이 맞으면 묻지 않음(명확 · MN31)', () => {
+    const e = env('가상갑정 75mcg', '641600075')
+    const [c] = checkNames(e, many)
+    expect(c).toMatchObject({ name: '가상갑정75마이크로그램', strengthSure: true, needsCheck: false })
+    const { draft, clear } = fromRead(e, [c], many, base)
+    expect(clear).toBe(true)
+    expect(draft.meds[0].nameChoices).toEqual([])
+  })
+
+  it('코드만 맞고 함량이 다르거나 없으면, 또는 코드 없이 이름만 맞으면 지금처럼 묻는다', () => {
+    for (const e of [env('가상갑정 50mcg', '641600075'), env('가상갑정', '641600075'), env('가상갑정 75mcg')]) {
+      const checked = checkNames(e, many)
+      expect(checked[0].strengthSure).toBeUndefined()
+      const { clear } = fromRead(e, checked, many, base)
+      expect(clear).toBe(false)
+    }
+  })
+
+  it('함량을 못 읽었으면 사전 순서 그대로', () => {
+    expect(many.siblings('가상갑정')).toEqual([
+      '가상갑정100마이크로그램',
+      '가상갑정50마이크로그램',
+      '가상갑정150마이크로그램',
+    ])
   })
 })
