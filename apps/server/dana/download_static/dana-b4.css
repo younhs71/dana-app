@@ -1,6 +1,7 @@
 /* =====================================================================
- * dana-b4.css — 다나 디자인 시스템 v1.4 (B4 와이어프레임 v4.5 기준 · 구글 스티치 v2 반영)
+ * dana-b4.css — 다나 디자인 시스템 v1.5 (B4 와이어프레임 v4.7 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
+ * v1.5(12/17): 시각 고르기 시트 부품(.time-sheet · .time-wheel · .step-row · .chip-grid.cols-4) · 세기 칸 .level5(S1) · 높이 토큰 --h-wheel 160 · --h-wheel-row 32 · --h-step 44 · 가이드 v1.7 4-10
  * v1.4(12/13): 짧은 화면 규칙(가이드 11장: 높이 779 이하 간격 한 단계·여남이 작게) · 글자 아주 크게 1.3(12장) · 캐릭터 색 --face-bear 외 5종(X7c) · 시트 최대 높이·내부 스크롤
  * v1.3(12/12): 와이어프레임 그림 기준으로 고르기 카드(동그라미형) · 입력 칸 안 이름표 · 방 줄 아이콘 칸 · 꼬리표 · 완료 배지 · 탭 글자색 · 큰 질문 자동 줄바꿈 추가
  *
@@ -131,6 +132,9 @@
   --h-btn-elder: 68px;
   --h-btn-kid: 72px;
   --h-tab: 64px;
+  --h-wheel: 160px;          /* 시각 휠 높이(TP1) = 행 5칸 */
+  --h-wheel-row: 32px;       /* 시각 휠 한 행 · 가운데 노란 띠 높이 */
+  --h-step: 44px;            /* ±분 버튼(TP1) */
   --face: 40px;              /* 화면 머리 여남이 */
   --face-chat: 34px;         /* 대화 얼굴 */
 
@@ -379,6 +383,34 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .scan-steps li::before { content: '○'; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--text-placeholder); color: #fff; font-size: var(--t-cap); }
 .scan-steps li.done::before { content: '✓'; background: var(--ok); }
 .scan-steps li.now::before { content: '●'; background: var(--accent); }
+
+/* ---------- 3-1 · 시각 고르기 시트(TP1 · TP1c · 가이드 v1.7 4-10 · 와이어프레임 B4 v4.8) ---------- */
+.chip-grid { display: grid; gap: 6px; }                                      /* 칩 격자: 언제 먹나요 4열(MN321) */
+.chip-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.chip-grid > .chip { justify-content: center; padding: 0 var(--s-1); }
+.chip-grid > .span-3 { grid-column: span 3; }
+.time-sheet { background: var(--surface); padding: 12px var(--gutter) calc(20px + env(safe-area-inset-bottom)); gap: var(--s-3); }   /* 시트 틀(.sheet 위에 얹음) */
+.time-sheet .sub { font-size: var(--t-cap); color: var(--text-sub); margin-top: 2px; }
+.time-wheel { position: relative; display: flex; height: var(--h-wheel); padding: 0 var(--s-2); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+.time-wheel::before { content: ''; position: absolute; left: var(--s-2); right: var(--s-2); top: calc((var(--h-wheel) - var(--h-wheel-row)) / 2); height: var(--h-wheel-row); border-radius: 10px; background: var(--confirm); border: 1.5px solid var(--confirm-line); }   /* 가운데 노란 띠 = 지금 고른 값 */
+.time-wheel .col { position: relative; flex: 1; display: flex; flex-direction: column; }
+.time-wheel .row { height: var(--h-wheel-row); display: flex; align-items: center; justify-content: center; font-size: var(--t-body); color: var(--text-sub); opacity: .35; }
+.time-wheel .row.near { font-size: var(--t-lead); opacity: .65; }
+.time-wheel .row.on { font-size: var(--t-h2); font-weight: var(--w-heavy); color: var(--text); opacity: 1; }
+.time-wheel .row.off { opacity: .2; }                                        /* 못 고르는 시 · 분(TP1c 지금보다 뒤) */
+.step-row { display: flex; gap: 6px; }
+.step-row > button { flex: 1; height: var(--h-step); border-radius: var(--r-sm); border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-body); font-weight: var(--w-heavy); }
+.step-row > button:disabled { opacity: .35; }
+
+.level5 { display: flex; gap: 6px; }                                         /* 세기 1~5(S1): 주황 계열 단계 색 · 가이드 v1.7 4-11 */
+.level5 > button { flex: 1; padding: 8px 0; border-radius: var(--r-sm); border: 1px solid var(--line); font: inherit; font-weight: var(--w-heavy); color: var(--text); background: var(--bg-sunken); }
+.level5 > button small { display: block; font-size: var(--t-2xs); font-weight: var(--w-reg); }
+/* 단계가 올라갈수록 주황을 조금씩 더 섞음(연하게). 고른 칸은 다른 칩처럼 먹색 면 + 흰 글씨 */
+.level5 > .lv2 { background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface)); }
+.level5 > .lv3 { background: color-mix(in srgb, var(--accent-fill) 35%, var(--surface)); }
+.level5 > .lv4 { background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface)); }
+.level5 > .lv5 { background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface)); }
+.level5 > .on { background: var(--selected); border: 2px solid var(--selected); color: var(--on-selected); }
 
 /* ---------- 10 · 접근성 · 움직임 ---------- */
 :focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
