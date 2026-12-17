@@ -40,6 +40,7 @@ import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { josa } from '../app/josa'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
+import { useBack } from '../ui/back'
 import { useToTop } from '../ui/scroll'
 import { Face, MoodPic } from '../ui/yeonami'
 
@@ -234,6 +235,9 @@ export function MedNew(props: {
   const [cellKey, setCellKey] = useState<string | null>(null)
   const [askSame, setAskSame] = useState<{ med: DraftMed; line: DoseLine; from: number; to: number } | null>(null)
   const [removeAsk, setRemoveAsk] = useState<{ med: DraftMed; cell: Cell } | null>(null)
+  // D-B3-09·10: 읽은 결과(MN31 · MN32)에서 고친 뒤 뒤로 가면 먼저 묻는다(고친 게 없으면 바로 나감)
+  const [leaveAsk, setLeaveAsk] = useState(false)
+  const readBase = useRef<string | null>(null)
   const [overlapList, setOverlapList] = useState<Overlap[]>([])
   const [startOverride, setStartOverride] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -359,6 +363,23 @@ export function MedNew(props: {
     if (first) return a ? [a, 5] : undefined
     return b ? [b, 3] : undefined
   }
+  const resultStep = step === 'MN31' || step === 'MN32'
+  if (step === 'MN1') readBase.current = null
+  else if (resultStep && readBase.current === null) readBase.current = JSON.stringify(draft)
+  const dirty = resultStep && readBase.current !== null && readBase.current !== JSON.stringify(draft)
+  const backGuarded = () => (dirty ? setLeaveAsk(true) : back())
+  // D-B3-11: 열린 확인 창에서 폰 뒤로는 그 창만 닫는다(앞 화면이나 MN1로 가지 않음)
+  useBack(
+    confirm || removeAsk || leaveAsk
+      ? () => {
+          if (leaveAsk) setLeaveAsk(false)
+          else if (removeAsk) setRemoveAsk(null)
+          else setConfirm(false)
+          return true
+        }
+      : undefined,
+    2,
+  )
   const scr = (
     s: Step,
     title: string,
@@ -369,7 +390,7 @@ export function MedNew(props: {
     <Screen
       id={s}
       title={title}
-      onBack={extra?.onBack ?? back}
+      onBack={extra?.onBack ?? (s === 'MN31' || s === 'MN32' ? backGuarded : back)}
       progress={progress(s)}
       count
       className={['mn', extra?.className].filter(Boolean).join(' ')}
@@ -977,6 +998,27 @@ export function MedNew(props: {
             setSumEdit(false)
           }}
         />
+      )}
+      {leaveAsk && (
+        <div className="dialog-bg" data-testid="MN-leave">
+          <div className="dialog" role="dialog" aria-label="뒤로 가기 확인">
+            <h2>수정한 내용이 사라집니다</h2>
+            <p className="why">그래도 뒤로 가시겠습니까?</p>
+            <button className="btn l primary" data-testid="MN-leave-stay" onClick={() => setLeaveAsk(false)}>
+              계속 고칠게요
+            </button>
+            <button
+              className="btn l"
+              data-testid="MN-leave-go"
+              onClick={() => {
+                setLeaveAsk(false)
+                back()
+              }}
+            >
+              그래도 뒤로 가기
+            </button>
+          </div>
+        </div>
       )}
       {removeAsk && (
         <div className="dialog-bg">
