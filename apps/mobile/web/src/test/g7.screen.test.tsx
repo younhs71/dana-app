@@ -33,7 +33,7 @@ describe('G7 아픈 곳 기록 시트', () => {
     fireEvent.click(screen.getByRole('button', { name: '30분쯤' }))
     expect(screen.getByTestId('S1-lasted').textContent).toContain('얼마나 오래: 30분쯤')
     fireEvent.click(await screen.findByRole('button', { name: '시험곳' }))
-    fireEvent.click(document.querySelector('.scale button') as HTMLButtonElement)
+    fireEvent.click(document.querySelector('.scale button, .level5 button') as HTMLButtonElement)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '기록하기' }))
     })

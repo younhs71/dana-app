@@ -41,6 +41,7 @@ import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { josa } from '../app/josa'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
+import { useBack } from '../ui/back'
 import { useToTop } from '../ui/scroll'
 import { TimeSheet } from '../ui/TimeSheet'
 import { Face, MoodPic } from '../ui/yeonami'
@@ -236,6 +237,9 @@ export function MedNew(props: {
   const [cellKey, setCellKey] = useState<string | null>(null)
   const [askSame, setAskSame] = useState<{ med: DraftMed; line: DoseLine; from: number; to: number } | null>(null)
   const [removeAsk, setRemoveAsk] = useState<{ med: DraftMed; cell: Cell } | null>(null)
+  // D-B3-09·10: 읽은 결과(MN31 · MN32)에서 고친 뒤 뒤로 가면 먼저 묻는다(고친 게 없으면 바로 나감)
+  const [leaveAsk, setLeaveAsk] = useState(false)
+  const readBase = useRef<string | null>(null)
   const [overlapList, setOverlapList] = useState<Overlap[]>([])
   const [startOverride, setStartOverride] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -361,6 +365,23 @@ export function MedNew(props: {
     if (first) return a ? [a, 5] : undefined
     return b ? [b, 3] : undefined
   }
+  const resultStep = step === 'MN31' || step === 'MN32'
+  if (step === 'MN1') readBase.current = null
+  else if (resultStep && readBase.current === null) readBase.current = JSON.stringify(draft)
+  const dirty = resultStep && readBase.current !== null && readBase.current !== JSON.stringify(draft)
+  const backGuarded = () => (dirty ? setLeaveAsk(true) : back())
+  // D-B3-11: 열린 확인 창에서 폰 뒤로는 그 창만 닫는다(앞 화면이나 MN1로 가지 않음)
+  useBack(
+    confirm || removeAsk || leaveAsk
+      ? () => {
+          if (leaveAsk) setLeaveAsk(false)
+          else if (removeAsk) setRemoveAsk(null)
+          else setConfirm(false)
+          return true
+        }
+      : undefined,
+    2,
+  )
   const scr = (
     s: Step,
     title: string,
@@ -371,7 +392,7 @@ export function MedNew(props: {
     <Screen
       id={s}
       title={title}
-      onBack={extra?.onBack ?? back}
+      onBack={extra?.onBack ?? (s === 'MN31' || s === 'MN32' ? backGuarded : back)}
       progress={progress(s)}
       count
       className={['mn', extra?.className].filter(Boolean).join(' ')}
@@ -981,6 +1002,27 @@ export function MedNew(props: {
           }}
         />
       )}
+      {leaveAsk && (
+        <div className="dialog-bg" data-testid="MN-leave">
+          <div className="dialog" role="dialog" aria-label="뒤로 가기 확인">
+            <h2>수정한 내용이 사라집니다</h2>
+            <p className="why">그래도 뒤로 가시겠습니까?</p>
+            <button className="btn l primary" data-testid="MN-leave-stay" onClick={() => setLeaveAsk(false)}>
+              계속 고칠게요
+            </button>
+            <button
+              className="btn l"
+              data-testid="MN-leave-go"
+              onClick={() => {
+                setLeaveAsk(false)
+                back()
+              }}
+            >
+              그래도 뒤로 가기
+            </button>
+          </div>
+        </div>
+      )}
       {removeAsk && (
         <div className="dialog-bg">
           <div className="dialog" role="dialog" aria-label="약 빼기">
@@ -1081,7 +1123,7 @@ function Result(props: {
                     }))
                   }
                 >
-                  {ask.line.time}
+                  {ampm(ask.line.time ?? '12:00')}
                 </button>
                 <button
                   className="chip"
@@ -1094,7 +1136,7 @@ function Result(props: {
                     }))
                   }
                 >
-                  {SLOT_NAME[slot]} 시간 그대로 {meal}
+                  {SLOT_NAME[slot]} 시간 그대로 {ampm(meal)}
                 </button>
                 <button className="chip" onClick={() => props.onEdit(c)}>
                   직접 ›
@@ -1528,40 +1570,27 @@ function MedSheet(props: {
       <p className="label">
         언제 먹나요? <small>여러 개 골라요</small>
       </p>
-      <div className="chip-rows">
-        <div className="chip-row">
-          {SLOTS5.slice(0, 4).map((s) => (
-            <button
-              key={s}
-              className={slots.includes(s) ? 'chip on' : 'chip'}
-              aria-pressed={slots.includes(s)}
-              data-testid={`MN321-slot-${s}`}
-              onClick={() => toggleSlot(s)}
-            >
-              {SLOT_NAME[s]}
-            </button>
-          ))}
-        </div>
-        <div className="chip-row">
-          {SLOTS5.slice(4).map((s) => (
-            <button
-              key={s}
-              className={slots.includes(s) ? 'chip on' : 'chip'}
-              aria-pressed={slots.includes(s)}
-              data-testid={`MN321-slot-${s}`}
-              onClick={() => toggleSlot(s)}
-            >
-              {SLOT_NAME[s]}
-            </button>
-          ))}
+      <div className="chip-grid cols-4">
+        {SLOTS5.map((s) => (
           <button
-            className={m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on wide' : 'chip wide'}
-            data-testid="MN321-special"
-            onClick={() => props.setSpecial(true)}
+            key={s}
+            className={slots.includes(s) ? 'chip on' : 'chip'}
+            aria-pressed={slots.includes(s)}
+            data-testid={`MN321-slot-${s}`}
+            onClick={() => toggleSlot(s)}
           >
-            직접 · 특수 주기 ›
+            {SLOT_NAME[s]}
           </button>
-        </div>
+        ))}
+        <button
+          className={
+            m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on span-3' : 'chip span-3'
+          }
+          data-testid="MN321-special"
+          onClick={() => props.setSpecial(true)}
+        >
+          직접 · 특수 주기 ›
+        </button>
       </div>
       <p className="why">아침 · 점심 · 저녁은 식후 기본이에요. 정한 시각에 그대로 울려요</p>
       <p className="label">
@@ -1637,11 +1666,6 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
   const rep = (r: Partial<Repeat>) => setM((x) => ({ ...x, prn: null, repeat: { ...x.repeat, ...r } as Repeat }))
   const amount = m.lines[0]?.amount ?? 1
   const times = m.lines.filter((l) => l.time)
-  const presets: { label: string; time: string; meal: DoseLine['meal'] }[] = [
-    { label: '점심 식전', time: shift(DEFAULT_LIFE_TIME.lunch, -30), meal: 'before' },
-    { label: '저녁 식전', time: shift(DEFAULT_LIFE_TIME.dinner, -30), meal: 'before' },
-    { label: '식간', time: shift(DEFAULT_LIFE_TIME.lunch, 120), meal: 'between' },
-  ]
   const hasTime = (t: string) => times.some((l) => l.time === t)
   const toggleTime = (t: string, meal: DoseLine['meal']) =>
     setM((x) => ({
@@ -1765,22 +1789,11 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
             시각 <small>기본 5칸 말고 따로 정할 때</small>
           </p>
           <div className="chips">
-            {presets.map((p) => (
-              <button
-                key={p.label}
-                className={hasTime(p.time) ? 'chip on' : 'chip'}
-                onClick={() => toggleTime(p.time, p.meal)}
-              >
-                {p.label} {ampm(p.time)}
+            {times.map((l) => (
+              <button key={l.id} className="chip on" onClick={() => toggleTime(l.time!, l.meal)}>
+                {ampm(l.time!)}
               </button>
             ))}
-            {times
-              .filter((l) => !presets.some((p) => p.time === l.time))
-              .map((l) => (
-                <button key={l.id} className="chip on" onClick={() => toggleTime(l.time!, l.meal)}>
-                  {ampm(l.time!)}
-                </button>
-              ))}
             <button className="chip" data-testid="MN321a-add-time" onClick={() => setAdding(true)}>
               ＋ 시각
             </button>
@@ -1796,10 +1809,6 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
               }}
             />
           )}
-          <p className="why">
-            식전은 식사 시각 30분 전, 식간은 식사 2시간 뒤를 미리 채워 둬요. 눌러서 고칠 수 있고, 적은 시각에 그대로
-            울려요
-          </p>
         </>
       )}
       <Next label="확인" testid="MN321a-ok" onClick={() => props.onSave(expandHours(m))} />
@@ -1823,12 +1832,6 @@ function expandHours(m: DraftMed): DraftMed {
       amount,
     })
   return { ...m, lines }
-}
-
-function shift(t: string, min: number): string {
-  const [h, m] = t.split(':').map(Number)
-  const x = (h * 60 + m + min + 1440) % 1440
-  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
 }
 
 /** MN51 요약 고치기 */

@@ -6,7 +6,7 @@ import { TakenTimeSheet } from '../screens/Dose'
 import { MedHistory, TimeEdit } from '../screens/MedEdit'
 import { addDays } from '../app/time'
 import { todayIso } from '../data/store'
-import { makeCtx, renderWith } from './render'
+import { makeCtx, phoneBack, renderWith } from './render'
 
 /** B3(개발계획서 v4.1): 새 약 등록 MN 흐름 — 직접 입력으로 끝까지(사진 없이) */
 const tap = async (id: string) => {
@@ -48,6 +48,41 @@ describe('B3 새 약 등록', () => {
     expect(life.some((l) => l.slot === 'before_breakfast')).toBe(true)
     await tap('MN9-meds')
     expect(done).toHaveBeenCalled()
+  })
+
+  it('UT-MN31-B1 D-B3-09·11: 고친 뒤 뒤로 가면 확인 창 · 폰 뒤로는 창만 닫음 · 안 고치면 바로 나감', async () => {
+    renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} />, makeCtx(), 'p1', 'p1')
+    await tap('MN1-manual')
+    fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'A약' } })
+    await tap('MNA1-slot-morning')
+    await tap('MNA1-slot-dinner')
+    await tap('MNA1-done')
+    expect(screen.getByTestId('screen-MN31')).toBeTruthy()
+    // 안 고쳤으면 확인 없이 뒤로
+    await act(async () => {
+      phoneBack()
+    })
+    expect(screen.queryByTestId('screen-MN31')).toBeNull()
+    await tap('MNA1-done')
+    // 빼기로 고친 뒤 뒤로 → 확인 창
+    await act(async () => {
+      fireEvent.click(screen.getAllByText('빼기')[0])
+    })
+    await act(async () => {
+      phoneBack()
+    })
+    expect(screen.getByTestId('MN-leave')).toBeTruthy()
+    // 폰 뒤로 = 창만 닫음
+    await act(async () => {
+      phoneBack()
+    })
+    expect(screen.queryByTestId('MN-leave')).toBeNull()
+    expect(screen.getByTestId('screen-MN31')).toBeTruthy()
+    await act(async () => {
+      phoneBack()
+    })
+    await tap('MN-leave-go')
+    expect(screen.queryByTestId('screen-MN31')).toBeNull()
   })
 
   it('SC04(희성님 12/13): 다른 약봉투를 먹는 중일 때만 MN9 뒤 대화방에 새 약은 언제부터 카드', async () => {

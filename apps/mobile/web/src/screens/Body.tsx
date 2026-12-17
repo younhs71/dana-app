@@ -214,11 +214,13 @@ export function SymptomRecord(props: {
         {showSev && (
           <div>
             <p className="sym-label">얼마나</p>
-            <div className={words.length === 5 ? 'scale five' : 'scale'}>
+            <div className={words.length === 5 ? 'level5' : 'scale'}>
               {words.map((w) => (
                 <button
                   key={w.value}
-                  className={word === w.value ? 'on' : ''}
+                  className={[words.length === 5 ? `lv${w.n}` : '', word === w.value ? 'on' : '']
+                    .filter(Boolean)
+                    .join(' ')}
                   aria-pressed={word === w.value}
                   onClick={() => setWord(w.value)}
                 >
