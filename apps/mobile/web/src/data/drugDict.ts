@@ -155,10 +155,12 @@ export class DrugDict {
 
   /**
    * ER-16 함량 형제: 이름(함량 뺀 것)이 같은 정상 품목의 이름이 둘 이상이면 그 이름들(예 A약 50mg · 100mg).
-   * 하나뿐이면 빈 배열(MN31 그대로), 둘 이상이면 MN32 노란 카드에서 함량을 고른다
+   * 하나뿐이면 빈 배열(MN31 그대로), 둘 이상이면 MN32 노란 카드에서 함량을 고른다.
+   * 읽은(맞춘) 함량의 이름을 맨 앞에 둔다(3개로 자를 때 읽은 함량이 빠지면 고를 수 없음 · D-B3-05)
    */
   siblings(name: string): string[] {
-    const ids = this.byCore.get(core(key(name)))
+    const k = key(name)
+    const ids = this.byCore.get(core(k))
     if (!ids) return []
     const names = [
       ...new Set(
@@ -167,7 +169,11 @@ export class DrugDict {
           .map((i) => this.rows[i][2]),
       ),
     ]
-    return names.length > 1 ? names.slice(0, 3) : []
+    if (names.length < 2) return []
+    const st = strength(k)
+    const first = names.findIndex((n) => key(n) === k || (st !== null && strength(key(n)) === st))
+    if (first > 0) names.unshift(...names.splice(first, 1))
+    return names.slice(0, 3)
   }
 
   /** ER-03 이름 후보: 앞부분이 맞는 정상 품목 이름 최대 n개(MNA1 직접 입력 · MN32 잘린 이름) */
@@ -248,6 +254,11 @@ export interface Checked extends Candidate {
   needsCheck: boolean
   // 확실하지 않을 때 이름은 읽은 그대로 두고 '혹시 이 약?'으로만 보여 줄 사전 이름
   suggest?: string
+  /**
+   * ER-16 함량 확정(희성님 12/18): 처방전 보험 코드로 찾은 품목의 함량이 사진에서 읽은 함량과 같음.
+   * 이때는 함량 형제가 있어도 다시 묻지 않는다(코드 · 함량 둘 다 맞음). 그 밖에는 지금처럼 묻는다
+   */
+  strengthSure?: boolean
 }
 
 /** 코드로 찾은 약 이름이 읽은 이름과 이만큼은 비슷해야 믿는다(코드 숫자 오인식으로 다른 약이 되는 것 막기) */
@@ -271,8 +282,11 @@ export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
     if (hit.how === 'near' || far)
       return { ...m, needsCheck: true, suggest: hit.name, itemSeq: hit.itemSeq, how: hit.how }
     const must = dict.mustCheck(hit.itemSeq)
+    const readSt = strength(key(m.name))
+    const sure = hit.how === 'code' && readSt !== null && readSt === strength(key(hit.name))
     return {
       ...m,
+      ...(sure ? { strengthSure: true } : {}),
       name: hit.name,
       itemSeq: hit.itemSeq,
       how: hit.how,

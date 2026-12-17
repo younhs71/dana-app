@@ -252,6 +252,7 @@ export const linesFor = (slots: Slot[], amount: number, guess = false): DoseLine
 /**
  * BR-03 읽은 결과 나누기: 모두 명확 → MN31 / 하나라도 모름 → MN32 / 하나도 못 읽음 → MN2e.
  * 명확 = 사전에서 확실히 맞춘 이름 + 하루 횟수를 앎 + 함량 형제 없음(ER-16).
+ * 단 보험 코드와 읽은 함량이 둘 다 맞으면 함량 형제가 있어도 명확(희성님 12/18 · D-B3-05)
  */
 export function fromRead(
   env: Envelope,
@@ -262,7 +263,7 @@ export function fromRead(
   const list: DraftMed[] = meds.map((c) => {
     const times = c.times ?? env.timesPerDay
     const slots = slotsForTimes(times)
-    const siblings = dict && !c.needsCheck ? dict.siblings(c.name) : []
+    const siblings = dict && !c.needsCheck && !c.strengthSure ? dict.siblings(c.name) : []
     const choices = siblings.length
       ? siblings
       : c.needsCheck
