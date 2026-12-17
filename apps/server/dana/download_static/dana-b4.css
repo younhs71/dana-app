@@ -405,11 +405,12 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .level5 { display: flex; gap: 6px; }                                         /* 세기 1~5(S1): 주황 계열 단계 색 · 가이드 v1.7 4-11 */
 .level5 > button { flex: 1; padding: 8px 0; border-radius: var(--r-sm); border: 1px solid var(--line); font: inherit; font-weight: var(--w-heavy); color: var(--text); background: var(--bg-sunken); }
 .level5 > button small { display: block; font-size: var(--t-2xs); font-weight: var(--w-reg); }
-.level5 > .lv2 { background: var(--accent-soft); }
-.level5 > .lv3 { background: var(--accent-fill); }
-.level5 > .lv4 { background: var(--accent-line); color: var(--on-primary); }
-.level5 > .lv5 { background: var(--accent); color: var(--on-primary); }
-.level5 > .on { border: 2px solid var(--text); }
+/* 단계가 올라갈수록 주황을 조금씩 더 섞음(연하게). 고른 칸은 다른 칩처럼 먹색 면 + 흰 글씨 */
+.level5 > .lv2 { background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface)); }
+.level5 > .lv3 { background: color-mix(in srgb, var(--accent-fill) 35%, var(--surface)); }
+.level5 > .lv4 { background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface)); }
+.level5 > .lv5 { background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface)); }
+.level5 > .on { background: var(--selected); border: 2px solid var(--selected); color: var(--on-selected); }
 
 /* ---------- 10 · 접근성 · 움직임 ---------- */
 :focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
