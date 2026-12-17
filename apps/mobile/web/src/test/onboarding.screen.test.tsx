@@ -140,6 +140,28 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
   })
 
+  it("UT-OP2-15: OP2에 개인정보 안내 글과 '말하지 않을래요' 칩이 없다(B4 v4.9)", async () => {
+    await toOP1()
+    await type('OP1s-name', '하늘')
+    await tap('OP1s-next')
+    expect(screen.queryByText('태어난 해와 성별은 이 폰에만 두어요')).toBeNull()
+    expect(screen.queryByTestId('OP2-chip-none')).toBeNull()
+  })
+
+  it('UT-OP7-10: ＋는 빈 칸이면 꺼져 있고, 누르면 병이 칩으로 올라가고 칸이 비워진다', async () => {
+    await toOP1()
+    await type('OP1s-name', '하늘')
+    await tap('OP1s-next')
+    await tap('OP2-next')
+    await tap('OP5-next')
+    expect(at()).toBe('OP7')
+    expect((screen.getByTestId('OP7-add') as HTMLButtonElement).disabled).toBe(true)
+    await type('OP7-condition', '[병 이름 9]')
+    await tap('OP7-add')
+    expect((screen.getByTestId('OP7-condition') as HTMLInputElement).value).toBe('')
+    expect(screen.getByText('[병 이름 9]')).toBeTruthy()
+  })
+
   it('OP5: 혼자만 봐요를 고를 수 있다', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
