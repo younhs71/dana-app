@@ -125,7 +125,7 @@ describe('D-053 · I-020 S1 얼마나 오래', () => {
     })
     renderWith(<SymptomRecord onBack={vi.fn()} onImportant={vi.fn()} editList={vi.fn()} />, ctx, me)
     fireEvent.click(await screen.findByRole('button', { name: '시험곳' }))
-    const scale = document.querySelector('.scale button') as HTMLButtonElement
+    const scale = document.querySelector('.scale button, .level5 button') as HTMLButtonElement
     fireEvent.click(scale)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '기록하기' }))

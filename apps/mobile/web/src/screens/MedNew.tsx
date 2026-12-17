@@ -1510,40 +1510,27 @@ function MedSheet(props: {
       <p className="label">
         언제 먹나요? <small>여러 개 골라요</small>
       </p>
-      <div className="chip-rows">
-        <div className="chip-row">
-          {SLOTS5.slice(0, 4).map((s) => (
-            <button
-              key={s}
-              className={slots.includes(s) ? 'chip on' : 'chip'}
-              aria-pressed={slots.includes(s)}
-              data-testid={`MN321-slot-${s}`}
-              onClick={() => toggleSlot(s)}
-            >
-              {SLOT_NAME[s]}
-            </button>
-          ))}
-        </div>
-        <div className="chip-row">
-          {SLOTS5.slice(4).map((s) => (
-            <button
-              key={s}
-              className={slots.includes(s) ? 'chip on' : 'chip'}
-              aria-pressed={slots.includes(s)}
-              data-testid={`MN321-slot-${s}`}
-              onClick={() => toggleSlot(s)}
-            >
-              {SLOT_NAME[s]}
-            </button>
-          ))}
+      <div className="chip-grid cols-4">
+        {SLOTS5.map((s) => (
           <button
-            className={m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on wide' : 'chip wide'}
-            data-testid="MN321-special"
-            onClick={() => props.setSpecial(true)}
+            key={s}
+            className={slots.includes(s) ? 'chip on' : 'chip'}
+            aria-pressed={slots.includes(s)}
+            data-testid={`MN321-slot-${s}`}
+            onClick={() => toggleSlot(s)}
           >
-            직접 · 특수 주기 ›
+            {SLOT_NAME[s]}
           </button>
-        </div>
+        ))}
+        <button
+          className={
+            m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on span-3' : 'chip span-3'
+          }
+          data-testid="MN321-special"
+          onClick={() => props.setSpecial(true)}
+        >
+          직접 · 특수 주기 ›
+        </button>
       </div>
       <p className="why">아침 · 점심 · 저녁은 식후 기본이에요. 정한 시각에 그대로 울려요</p>
       <p className="label">
@@ -1614,11 +1601,6 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
   const rep = (r: Partial<Repeat>) => setM((x) => ({ ...x, prn: null, repeat: { ...x.repeat, ...r } as Repeat }))
   const amount = m.lines[0]?.amount ?? 1
   const times = m.lines.filter((l) => l.time)
-  const presets: { label: string; time: string; meal: DoseLine['meal'] }[] = [
-    { label: '점심 식전', time: shift(DEFAULT_LIFE_TIME.lunch, -30), meal: 'before' },
-    { label: '저녁 식전', time: shift(DEFAULT_LIFE_TIME.dinner, -30), meal: 'before' },
-    { label: '식간', time: shift(DEFAULT_LIFE_TIME.lunch, 120), meal: 'between' },
-  ]
   const hasTime = (t: string) => times.some((l) => l.time === t)
   const toggleTime = (t: string, meal: DoseLine['meal']) =>
     setM((x) => ({
@@ -1741,22 +1723,11 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
             시각 <small>기본 5칸 말고 따로 정할 때</small>
           </p>
           <div className="chips">
-            {presets.map((p) => (
-              <button
-                key={p.label}
-                className={hasTime(p.time) ? 'chip on' : 'chip'}
-                onClick={() => toggleTime(p.time, p.meal)}
-              >
-                {p.label} {p.time}
+            {times.map((l) => (
+              <button key={l.id} className="chip on" onClick={() => toggleTime(l.time!, l.meal)}>
+                {l.time}
               </button>
             ))}
-            {times
-              .filter((l) => !presets.some((p) => p.time === l.time))
-              .map((l) => (
-                <button key={l.id} className="chip on" onClick={() => toggleTime(l.time!, l.meal)}>
-                  {l.time}
-                </button>
-              ))}
             <label className="chip mn-plus-time">
               ＋ 시각
               <input
@@ -1767,10 +1738,6 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
               />
             </label>
           </div>
-          <p className="why">
-            식전은 식사 시각 30분 전, 식간은 식사 2시간 뒤를 미리 채워 둬요. 눌러서 고칠 수 있고, 적은 시각에 그대로
-            울려요
-          </p>
         </>
       )}
       <Next label="확인" testid="MN321a-ok" onClick={() => props.onSave(expandHours(m))} />
@@ -1794,12 +1761,6 @@ function expandHours(m: DraftMed): DraftMed {
       amount,
     })
   return { ...m, lines }
-}
-
-function shift(t: string, min: number): string {
-  const [h, m] = t.split(':').map(Number)
-  const x = (h * 60 + m + min + 1440) % 1440
-  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
 }
 
 /** MN51 요약 고치기 */
