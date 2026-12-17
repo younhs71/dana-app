@@ -1121,7 +1121,7 @@ function Result(props: {
                     }))
                   }
                 >
-                  {ask.line.time}
+                  {ampm(ask.line.time ?? '12:00')}
                 </button>
                 <button
                   className="chip"
@@ -1134,7 +1134,7 @@ function Result(props: {
                     }))
                   }
                 >
-                  {SLOT_NAME[slot]} 시간 그대로 {meal}
+                  {SLOT_NAME[slot]} 시간 그대로 {ampm(meal)}
                 </button>
                 <button className="chip" onClick={() => props.onEdit(c)}>
                   직접 ›
