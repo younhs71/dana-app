@@ -8,10 +8,13 @@ const L = (...t: string[]) => t.map((text, i) => ({ text, x: 0, y: i * 40, h: 20
 const TABLE = L(
   '처방 의약품의 명칭 1회투약량 1일투여횟수 총투약일수 용법',
   '664602220 (약) 약가 정 [75mcg] 1 TAB 1 206 206 TAB 1일 1회, 아침 식사 전 복용',
-  '652500120 (약) 약다 정 [0.1mg] 0.5 TAB 1 103 103 TAB 1일 1회, 취침전 복용',
+  // 며칠분 칸을 못 읽고 총량(103 TAB = ½ × 206)만 읽힌 줄(1회차 실기기, 희성님 12/18: 자기 전도 206일)
+  '652500120 (약) 약다 정 [0.1mg] 0.5 TAB 1 103 TAB 1일 1회, 취침전 복용',
   '642105020 (약) 약마 정 [5mg] 0.5 TAB 2 206 206 TAB 1일 2회, 아침, 저녁 식사 후 복용',
   '652500120 (약) 약다 정 [0.1mg] 0.5 TAB 1 30 15 TAB 증상 발현시 복용',
   '652500120 (약) 약다 정 [0.1mg] 0.5 TAB 2 206 206 TAB 1일 2회, 점심, 저녁 식사 후 복용',
+  '(약) 약아 정 [10mg] 1 TAB 1 14 14 TAB 1일 1회 아침',
+  '(약) 약아 정 [10mg] 1 TAB 1 7 7 TAB 1일 1회 자기 전',
 )
 const base = { startDate: '2026-12-18', firstSlot: 'morning' as const }
 
@@ -42,7 +45,7 @@ describe('같은 약 여러 줄 → 약 하나(D-B3-05)', () => {
   it('읽기: 줄마다 1회 양 · 횟수 · 며칠분 · 칸이 그대로', () => {
     const rows = env.meds.filter((m) => m.name === '약다정 0.1mg')
     expect(rows.map((m) => [m.amount, m.times, m.days])).toEqual([
-      [0.5, 1, 103],
+      [0.5, 1, 206],
       [0.5, 1, 30],
       [0.5, 2, 206],
     ])
@@ -57,16 +60,24 @@ describe('같은 약 여러 줄 → 약 하나(D-B3-05)', () => {
     expect(daily.lines.map((l) => [l.slot, l.amount, l.days ?? daily.days])).toEqual([
       ['lunch', 0.5, 206],
       ['dinner', 0.5, 206],
-      ['bedtime', 0.5, 103],
+      ['bedtime', 0.5, 206],
     ])
     expect(prn.prn).toEqual({ maxPerDay: 1 })
     expect(prn.days).toBeNull()
   })
 
-  it('총 횟수 · 총 개수는 줄마다 며칠분으로', () => {
+  it('총량 칸을 며칠분으로 읽지 않음 · 총 횟수 · 총 개수는 줄마다 며칠분으로', () => {
     const daily = da[0]
-    expect(totalTimes(daily)).toBe(206 + 206 + 103)
-    expect(totalCount(daily)).toBe((206 + 206 + 103) * 0.5)
+    expect(totalTimes(daily)).toBe(206 * 3)
+    expect(totalCount(daily)).toBe(206 * 3 * 0.5)
+    expect(daily.lines.every((l) => l.days === undefined)).toBe(true)
+    const a = draft.meds.find((m) => m.name.startsWith('약아정'))!
+    expect(a.days).toBe(14)
+    expect(a.lines.map((l) => [l.slot, l.days ?? a.days])).toEqual([
+      ['morning', 14],
+      ['bedtime', 7],
+    ])
+    expect(totalTimes(a)).toBe(21)
   })
 
   it('다른 약은 용법 글의 칸으로(아침 식전 · 아침 · 저녁)', () => {
@@ -75,31 +86,27 @@ describe('같은 약 여러 줄 → 약 하나(D-B3-05)', () => {
     expect(slots('약마정')).toEqual(['morning', 'dinner'])
   })
 
-  it('MN31 칸 카드: 자기 전 줄만 103일, 필요할 때 칸은 맨 아래', () => {
+  it('MN31 칸 카드: 짧은 줄만 그 줄 며칠분, 필요할 때 칸은 맨 아래', () => {
     const cs = cells(draft)
     const bed = cs.find((c) => c.slot === 'bedtime')!
-    const it = bed.items.find((x) => x.med.name.startsWith('약다정'))!
-    expect(it.line?.days).toBe(103)
+    expect(bed.items.find((x) => x.med.name.startsWith('약아정'))!.line?.days).toBe(7)
+    expect(bed.items.find((x) => x.med.name.startsWith('약다정'))!.line?.days).toBeUndefined()
     expect(cs[cs.length - 1].prn).toBe(true)
-    expect(
-      pending(draft)
-        .map((p) => p.text)
-        .sort(),
-    ).toEqual(['약가정 75mcg 며칠분(206일)', '약다정 0.1mg 며칠분(206일)', '약마정 5mg 며칠분(206일)'].sort())
+    expect(pending(draft).map((p) => p.text)).toHaveLength(3)
   })
 
   it('저장: 약 하나 · 짧은 줄만 그 줄 끝날(schedule_item.ends_date)', () => {
     const rows = toRows(draft, 'p1')
-    const daily = da[0]
-    const items = rows.items.filter((i) => i.medication_id === daily.id)
-    expect(items).toHaveLength(3)
+    const da0 = rows.items.filter((i) => i.medication_id === da[0].id)
+    expect(da0).toHaveLength(3)
+    expect(da0.every((i) => i.ends_date === null)).toBe(true)
+    expect(rows.meds.find((m) => m.id === da[0].id)).toMatchObject({ days_supply: 206, remaining: 309 })
+    const a = draft.meds.find((m) => m.name.startsWith('약아정'))!
+    const items = rows.items.filter((i) => i.medication_id === a.id)
     const bedSched = rows.schedules.find((s) => s.slot === 'bedtime')!
-    const bed = items.find((i) => i.schedule_id === bedSched.id)!
-    expect(bed.ends_date).toBe('2027-03-30') // 12/18부터 103일째
-    expect(items.filter((i) => i.ends_date === null)).toHaveLength(2)
-    const med = rows.meds.find((m) => m.id === daily.id)!
-    expect(med.days_supply).toBe(206)
-    expect(med.remaining).toBe(257.5)
+    expect(items.find((i) => i.schedule_id === bedSched.id)!.ends_date).toBe('2026-12-24') // 12/18부터 7일째
+    expect(items.filter((i) => i.ends_date === null)).toHaveLength(1)
+    expect(bedSched.ends_date).toBe('2027-07-11') // 같은 칸의 가장 늦은 약(206일)까지
     expect(rows.prn).toHaveLength(1)
   })
 

@@ -445,6 +445,15 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   const others = (body.slice(0, found.start) + ' ' + (strengthNear ? tail.replace(strength![0], ' ') : tail)).trim()
 
   const inl = inlineDose(others)
+  // 총량 칸('103 TAB' · '206정'): 1회 양('0.5 TAB')과 함께 단위 붙은 수가 둘 이상이면 마지막이 총량.
+  // 며칠분 칸을 못 읽은 줄에서 총량을 며칠분으로 읽지 않게 빼 두고, 나중에 며칠분 계산에 쓴다(D-B3-05)
+  const QTY = /(?:^|\s)(\d+(?:\.\d+)?)\s*(?:TAB|T|정|캡슐|CAP|C)(?![가-힣A-Za-z])/gi
+  const qty = [...inl.rest.matchAll(QTY)]
+  const total = qty.length >= 2 ? Number(qty[qty.length - 1][1]) : null
+  if (total !== null) {
+    const last = qty[qty.length - 1]
+    inl.rest = inl.rest.slice(0, last.index) + ' ' + inl.rest.slice(last.index! + last[0].length)
+  }
   let amount = liquidDose ? Number(strength![1]) : inl.amount
   const unit = liquidDose ? 'mL' : inl.unit
   let times = inl.times
@@ -479,6 +488,11 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     if (amount === null && a !== undefined && okAmount(a)) amount = a
     if (times === null && t !== undefined && okTimes(t)) times = t
     if (days === null && d !== undefined && okDays(d)) days = d
+  }
+  // 며칠분 = 총량 ÷ (1회 양 × 하루 횟수): 며칠분을 못 읽었거나, 읽은 며칠분이 총량과 같은 수(총량을 며칠분으로 읽음)일 때
+  if (total !== null && amount !== null && times !== null && amount * times !== 1) {
+    const d = total / (amount * times)
+    if (Number.isInteger(d) && okDays(d) && (days === null || days === total)) days = d
   }
   const code = row.text.match(CODE_BEFORE_NAME)?.[1]
   const when = readUsage(others, times)
