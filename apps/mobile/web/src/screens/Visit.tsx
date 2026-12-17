@@ -6,7 +6,9 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
-import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
+import { TimeSheet } from '../ui/TimeSheet'
+import { ampmLabel, presetList } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 
@@ -126,6 +128,8 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
   const v: Row | undefined = rows[0]
   const [date, setDate] = useState<string | null>(null)
   const [time, setTime] = useState<string | null>(null)
+  // TP1 시각 고르기(G-C2)
+  const [pickTime, setPickTime] = useState(false)
   const [hospital, setHospital] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
   const [remind, setRemind] = useState<string[] | null>(null)
@@ -184,6 +188,18 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
         </div>
       }
     >
+      {pickTime && (
+        <TimeSheet
+          title="진료는 몇 시예요?"
+          value={tt || '10:00'}
+          presets={presetList(['09:00', '09:30', '10:00', '10:30', '11:00', '14:00'], tt || null)}
+          onClose={() => setPickTime(false)}
+          onPick={(t) => {
+            setTime(t)
+            setPickTime(false)
+          }}
+        />
+      )}
       {guard}
       <div className="x8-group">
         <span className="label">날짜 · 시각</span>
@@ -192,10 +208,15 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
             {dd ? `${monthDay(dd)} (${DAY[new Date(`${dd}T00:00`).getDay()]})` : '날짜 고르기'}
             <input type="date" aria-label="날짜" value={dd} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="field pick">
-            {tt || '시각 고르기'}
-            <input type="time" aria-label="시각" value={tt} onChange={(e) => setTime(e.target.value)} />
-          </label>
+          {/* 와이어프레임 B4 v4.7 X8: '오전 10:30' + 연필 → TP1 시각 고르기 */}
+          <button
+            className={tt ? 'field filled pick' : 'field pick'}
+            data-testid="X8-time"
+            onClick={() => setPickTime(true)}
+          >
+            <span className="grow">{tt ? ampmLabel(tt) : '시각 고르기'}</span>
+            {PEN}
+          </button>
         </div>
       </div>
       <div className="x8-group">

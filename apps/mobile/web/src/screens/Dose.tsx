@@ -8,6 +8,8 @@ import type { Dose } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
 import { ICONS, Sheet } from '../ui/kit'
+import { TimeSheet } from '../ui/TimeSheet'
+import { ampmLabel, presetList, shiftTime } from '../app/timePick'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
 import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Partial'
@@ -525,6 +527,9 @@ export function TakenTimeSheet(props: {
   const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   const [pickKey, setPickKey] = useState<string>(cur ? 'direct' : 'now')
   const [direct, setDirect] = useState(hm(start))
+  // '직접 ›' → TP1c 시각 고르기(지난 시각만). 예정일이 오늘이면 지금보다 뒤는 못 고름
+  const [sheet, setSheet] = useState(false)
+  const sameDay = planned.toDateString() === now.toDateString()
   const ago = (m: number) => new Date(now.getTime() - m * 60_000)
   const directDate = () => {
     const [h, m] = direct.split(':').map(Number)
@@ -566,19 +571,25 @@ export function TakenTimeSheet(props: {
         <button className={chip('planned')} disabled={planned > now} onClick={() => setPickKey('planned')}>
           예정 시각 {label(planned)}
         </button>
-        <label className={`${chip('direct')} m8-direct`}>
-          직접
-          <input
-            type="time"
-            aria-label="먹은 시각 직접"
-            value={direct}
-            onChange={(e) => {
-              setDirect(e.target.value)
-              setPickKey('direct')
-            }}
-          />
-        </label>
+        <button className={chip('direct')} data-testid="C10-direct" onClick={() => setSheet(true)}>
+          직접 ›
+        </button>
       </div>
+      {sheet && (
+        <TimeSheet
+          title="언제 먹었어요?"
+          sub={sameDay ? `지금(${ampmLabel(hm(now))})보다 뒤 시각은 못 골라요` : undefined}
+          value={hm(chosen)}
+          max={sameDay ? hm(now) : null}
+          presets={presetList([shiftTime(hm(planned), -60), shiftTime(hm(planned), -30), hm(planned)], null, 3)}
+          onClose={() => setSheet(false)}
+          onPick={(t) => {
+            setDirect(t)
+            setPickKey('direct')
+            setSheet(false)
+          }}
+        />
+      )}
       <p className="card c10-line" data-testid="C10-line">
         <b>{label(chosen)}</b> 먹었어요로 남아요 · 지금보다 뒤 시각은 못 골라요
       </p>

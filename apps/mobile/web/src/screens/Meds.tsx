@@ -6,7 +6,9 @@ import type { Row } from '../bridge/core'
 import { itemPeriodFrom, medLastDay } from '../data/medPeriod'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Badge, Chips, ICONS, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
+import { TimeSheet } from '../ui/TimeSheet'
+import { ampmLabel, fromMin, presetList, shiftTime, toMin } from '../app/timePick'
 import { now as nowMs, nowDate } from '../app/clock'
 
 /**
@@ -168,7 +170,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
   )
 }
 
-/** 먹은 시각 칩: 지금 · 10분 전 · 30분 전 · 직접(시:분) */
+/** 먹은 시각 칩: 지금 · 10분 전 · 30분 전 · 직접 ›(TP1c 시각 고르기, 와이어프레임 B4 v4.7 M8c) */
 function WhenChips(props: { value: string; onChange: (v: string) => void }) {
   const opts: [string, string][] = [
     ['now', '지금'],
@@ -176,6 +178,11 @@ function WhenChips(props: { value: string; onChange: (v: string) => void }) {
     ['30', '30분 전'],
   ]
   const direct = !opts.some(([v]) => v === props.value)
+  // '직접 ›' → TP1c 시각 고르기(지난 시각만 · 오늘)
+  const [sheet, setSheet] = useState(false)
+  const d = nowDate()
+  const now = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  const near5 = fromMin(Math.floor(toMin(now) / 5) * 5)
   return (
     <div className="chips m8-when">
       {opts.map(([v, label]) => (
@@ -183,15 +190,23 @@ function WhenChips(props: { value: string; onChange: (v: string) => void }) {
           {label}
         </button>
       ))}
-      <label className={direct ? 'chip on m8-direct' : 'chip m8-direct'}>
-        {direct ? props.value : '직접'}
-        <input
-          type="time"
-          aria-label="먹은 시각 직접"
-          value={direct ? props.value : ''}
-          onChange={(e) => e.target.value && props.onChange(e.target.value)}
+      <button className={direct ? 'chip on' : 'chip'} data-testid="M8c-direct" onClick={() => setSheet(true)}>
+        {direct ? ampmLabel(props.value) : '직접 ›'}
+      </button>
+      {sheet && (
+        <TimeSheet
+          title="언제 먹었어요?"
+          sub={`지금(${ampmLabel(now)})보다 뒤 시각은 못 골라요`}
+          value={direct ? props.value : now}
+          max={now}
+          presets={presetList([shiftTime(near5, -60), shiftTime(near5, -30), near5], null, 3)}
+          onClose={() => setSheet(false)}
+          onPick={(t) => {
+            props.onChange(t)
+            setSheet(false)
+          }}
         />
-      </label>
+      )}
     </div>
   )
 }
@@ -246,6 +261,8 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const [stopDay, setStopDay] = useState('')
   const [saved, setSaved] = useState('')
   const [moving, setMoving] = useState<{ s: Row; at: string } | null>(null)
+  // M7 시각 칸 → TP1 시각 고르기(G-C2) → 고르면 이번만/이후 모두 확인(moving)
+  const [pickFor, setPickFor] = useState<Row | null>(null)
   const timeOf = (s: Row) => String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '').slice(0, 5)
   const write = async (row: Partial<Row>, msg: string) => {
     await app.store.write('dose_schedule', row)
@@ -391,13 +408,15 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
                       {s.slot ? SLOT_LABEL[s.slot as Slot] : '직접 시각'}
                       {s.from && <small className="sub"> · {fromLabel(s.from, todayIso())}</small>}
                     </strong>
-                    <input
-                      className="field time"
-                      type="time"
-                      aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각`}
-                      value={timeOf(s)}
-                      onChange={(e) => e.target.value && setMoving({ s, at: e.target.value })}
-                    />
+                    <button
+                      className="field filled pick m7-time"
+                      aria-label={`${s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'} 시각 ${ampmLabel(timeOf(s))} 바꾸기`}
+                      data-testid={`M7-time-${String(s.id)}`}
+                      onClick={() => setPickFor(s)}
+                    >
+                      {ampmLabel(timeOf(s))}
+                      {PEN}
+                    </button>
                   </div>
                   <Chips
                     options={[
@@ -443,6 +462,19 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
           <button className="btn" onClick={() => setStop(true)}>
             그만 먹기
           </button>
+        )}
+        {pickFor && (
+          <TimeSheet
+            title={`${pickFor.slot ? SLOT_LABEL[pickFor.slot as Slot] : '직접'} 시각 바꾸기`}
+            value={timeOf(pickFor)}
+            presets={presetList(currentSchedules(schedules, todayIso()).map(timeOf), timeOf(pickFor))}
+            onClose={() => setPickFor(null)}
+            onPick={(t) => {
+              const s = pickFor
+              setPickFor(null)
+              if (t !== timeOf(s)) setMoving({ s, at: t })
+            }}
+          />
         )}
         {moving && (
           <Sheet title={`${ro(hhmm(moving.at))} 바꿀까요?`} onClose={() => setMoving(null)}>

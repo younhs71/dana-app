@@ -8,6 +8,8 @@ import type { Dose, Row } from '../bridge/core'
 import { telHref } from '../data/tel'
 import { newId, todayIso } from '../data/store'
 import { Screen, Sheet } from '../ui/kit'
+import { TimeSheet } from '../ui/TimeSheet'
+import { fromMin, presetList, toMin } from '../app/timePick'
 import { faceOf, GuardianFace } from '../ui/faces'
 import { Face } from '../ui/yeonami'
 import facePic from '../assets/yeonami/face.webp'
@@ -328,8 +330,10 @@ export function ProxySheet(props: {
       (d) => (!d.status || d.status === 'postponed') && localToDate(d.plannedAt).getTime() <= nowMs() + 3600_000,
     )
   const [mins, setMins] = useState(10)
+  // '직접 ›' → TP1 시각 고르기(다시 물을 시각, 와이어프레임 B4 v4.7 F3b)
   const [pick, setPick] = useState(false)
-  const [at, setAt] = useState('')
+  const nd = nowDate()
+  const nowHm = `${String(nd.getHours()).padStart(2, '0')}:${String(nd.getMinutes()).padStart(2, '0')}`
   async function act(a: 'taken' | 'not_taken' | 'later', minutes?: number) {
     if (!open) return
     await app.store.answer(open.id, a, { personId: props.kid, minutes })
@@ -380,18 +384,19 @@ export function ProxySheet(props: {
             </button>
           </div>
           {pick && (
-            <div className="btn-row">
-              <input
-                className="field grow"
-                type="time"
-                aria-label="다시 물을 시각"
-                value={at}
-                onChange={(e) => setAt(e.target.value)}
-              />
-              <button className="btn s primary" disabled={!at} onClick={() => laterAt(at)}>
-                정하기
-              </button>
-            </div>
+            <TimeSheet
+              title="몇 시에 다시 물을까요?"
+              value={fromMin(Math.ceil((toMin(nowHm) + 30) / 5) * 5)}
+              presets={presetList(
+                [30, 60, 90, 120, 180, 240].map((m) => fromMin(Math.ceil((toMin(nowHm) + m) / 5) * 5)),
+                null,
+              )}
+              onClose={() => setPick(false)}
+              onPick={(t) => {
+                setPick(false)
+                void laterAt(t)
+              }}
+            />
           )}
           <p className="field-hint">&lsquo;{props.call}가 대신&rsquo;으로 남고, 아이 폰 물음은 조용히 닫혀요</p>
         </>

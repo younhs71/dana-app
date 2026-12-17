@@ -16,6 +16,7 @@ import {
   fromRead,
   lineId,
   linesFor,
+  liveItems,
   overlaps,
   pending,
   perDay,
@@ -40,6 +41,8 @@ import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
+import { TimeSheet } from '../ui/TimeSheet'
+import { presetList } from '../app/timePick'
 import { Face, MoodPic } from '../ui/yeonami'
 
 /**
@@ -77,6 +80,31 @@ const STEP_NO: Record<Step, [number, number]> = {
 export function ampm(t: string): string {
   const [h, m] = t.split(':').map(Number)
   return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
+}
+
+/**
+ * TP1b 다른 약이 쓰는 시각(2.3a ⑤): 같은 사람의 다른 약(이미 먹는 약 + 이번에 넣는 약)이 쓰는 알림 시각.
+ * 이 약 자신은 빼고, 같은 시각은 한 칩(약 이름은 먼저 나온 것) — 이 약에 이미 있는 시각은 시트에서 뺀다
+ */
+export type OtherTime = { time: string; name: string; med: string }
+function otherTimes(meds: DraftMed[], lifeAt: Partial<Record<Slot, string>>, known: OtherTime[]): OtherTime[] {
+  const out: OtherTime[] = [...known]
+  for (const m of meds)
+    if (!m.prn && !m.unknown)
+      for (const l of m.lines) {
+        const t = cellTime({ slot: l.slot, time: l.time }, lifeAt)
+        if (/^\d{2}:\d{2}$/.test(t)) out.push({ time: t, name: m.name || '약', med: m.id })
+      }
+  return out
+}
+function othersFor(all: OtherTime[], self: DraftMed): { time: string; name: string }[] {
+  const mine = new Set(self.lines.map((l) => l.time).filter(Boolean))
+  const seen = new Set<string>()
+  return all
+    .filter((o) => o.med !== self.id && !mine.has(o.time) && !seen.has(o.time) && (seen.add(o.time), true))
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .slice(0, 3)
+    .map(({ time, name }) => ({ time, name }))
 }
 
 const KINDS: { value: RepeatKind | 'prn'; label: string }[] = [
@@ -147,6 +175,17 @@ export function MedNew(props: {
     for (const s of SLOTS5) out[s] = life[s]?.at ?? DEFAULT_LIFE_TIME[s]
     return out
   }, [life])
+  // TP1b: 이미 먹는 약이 쓰는 알림 시각(약 이름 같이)
+  const known: OtherTime[] = liveItems(
+    curItems.filter((i) => !i.deleted_at),
+    current,
+    todayIso(),
+  ).flatMap((i) => {
+    const sc = curSchedules.find((x) => x.id === i.schedule_id && !x.deleted_at)
+    const med = current.find((x) => x.id === i.medication_id && !x.deleted_at)
+    const t = sc ? String(sc.fixed_time ?? (sc.slot ? (lifeAt[sc.slot as Slot] ?? '') : '')).slice(0, 5) : ''
+    return med && /^\d{2}:\d{2}$/.test(t) ? [{ time: t, name: shortName(String(med.name)), med: String(med.id) }] : []
+  })
 
   const blank = (): Draft => ({
     meds: [],
@@ -622,6 +661,8 @@ export function MedNew(props: {
         return (
           <Manual
             draft={draft}
+            lifeAt={lifeAt}
+            known={known}
             dict={dict}
             progress={progress('MNA1')}
             onBack={back}
@@ -942,6 +983,7 @@ export function MedNew(props: {
       {view}
       {edit && (
         <MedSheet
+          others={otherTimes(draft.meds, lifeAt, known)}
           med={editing ?? null}
           cell={edit.cell ? cellList.find((c) => c.key === edit.cell) : undefined}
           dict={dict}
@@ -1281,6 +1323,8 @@ export function LifeTimes(props: {
   busy?: boolean
 }) {
   const [weekend, setWeekend] = useState(false)
+  // TP1 시각 고르기(G-C2): 칸을 누르면 그 때의 시각 시트
+  const [pick, setPick] = useState<Slot | null>(null)
   const get = (s: Slot) => {
     const v = props.life[s]
     return (weekend ? (v?.weekend ?? v?.at) : v?.at) ?? DEFAULT_LIFE_TIME[s]
@@ -1327,22 +1371,23 @@ export function LifeTimes(props: {
         </button>
       </div>
       {SLOTS5.map((s) => (
-        <label key={s} className="card row mn-life" data-testid={`${props.id}-slot-${s}`}>
+        <button
+          key={s}
+          type="button"
+          className="card row mn-life"
+          data-testid={`${props.id}-slot-${s}`}
+          aria-label={`${SLOT_NAME[s]} 시각 ${ampm(get(s))} 바꾸기`}
+          onClick={() => setPick(s)}
+        >
           <span className="grow">
             <span className="title">{s === 'morning' ? '아침' : SLOT_NAME[s]}</span>
             {sub[s] && <span className="meta">{sub[s]}</span>}
           </span>
           <span className="mn-clock">{ampm(get(s))}</span>
-          <input
-            type="time"
-            value={get(s)}
-            aria-label={`${SLOT_NAME[s]} 시각`}
-            onChange={(e) => e.target.value && set(s, e.target.value)}
-          />
           <svg className="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
             <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
           </svg>
-        </label>
+        </button>
       ))}
       {props.hasBefore && gap <= 30 && (
         <div className="confirm-box" data-testid={`${props.id}-gap`}>
@@ -1350,6 +1395,19 @@ export function LifeTimes(props: {
         </div>
       )}
       <p className="why">설정 › 생활 시간에서 언제든 바꿀 수 있고, 모든 약에 같이 적용돼요</p>
+      {pick && (
+        <TimeSheet
+          title={`${pick === 'morning' ? '아침' : SLOT_NAME[pick]}은 몇 시에 먹나요?`}
+          sub="적은 시각에 그대로 알림이 울려요"
+          value={get(pick)}
+          presets={presetList(SLOTS5.map(get), get(pick))}
+          onClose={() => setPick(null)}
+          onPick={(t) => {
+            set(pick, t)
+            setPick(null)
+          }}
+        />
+      )}
     </Screen>
   )
 }
@@ -1435,6 +1493,7 @@ function Camera(props: {
 
 /** MN321 약 추가 · 설정 공통 시트(+ MN321a 특수 주기) */
 function MedSheet(props: {
+  others?: OtherTime[]
   med: DraftMed | null
   cell?: Cell
   dict: DrugDict | null
@@ -1485,6 +1544,7 @@ function MedSheet(props: {
     return (
       <SpecialSheet
         med={m}
+        others={props.others}
         onClose={() => props.setSpecial(false)}
         onSave={(x) => (setM(x), props.setSpecial(false))}
       />
@@ -1590,7 +1650,13 @@ function MedSheet(props: {
 }
 
 /** MN321a 직접 입력 · 특수 주기 */
-function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: DraftMed) => void }) {
+function SpecialSheet(props: {
+  med: DraftMed
+  /** TP1b 다른 약이 쓰는 시각 후보(이 약 자신은 시트에서 뺌) */
+  others?: OtherTime[]
+  onClose: () => void
+  onSave: (m: DraftMed) => void
+}) {
   const [m, setM] = useState(props.med)
   const kind: RepeatKind | 'prn' = m.prn ? 'prn' : m.repeat.kind
   const [range, setRange] = useState<'cycle_days' | 'month_days'>(
@@ -1612,7 +1678,8 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
         ? x.lines.filter((l) => l.time !== t)
         : [...x.lines, { id: lineId(), slot: null, time: t, meal, amount }],
     }))
-  const [extra, setExtra] = useState('21:00')
+  // '＋ 시각' → TP1b 시각 고르기(다른 약 시각 칩은 맞을 때만)
+  const [adding, setAdding] = useState(false)
   const num = (v: string) => {
     const n = Number(v.replace(/\D/g, ''))
     return n > 0 ? n : null
@@ -1732,26 +1799,34 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
                 className={hasTime(p.time) ? 'chip on' : 'chip'}
                 onClick={() => toggleTime(p.time, p.meal)}
               >
-                {p.label} {p.time}
+                {p.label} {ampm(p.time)}
               </button>
             ))}
             {times
               .filter((l) => !presets.some((p) => p.time === l.time))
               .map((l) => (
                 <button key={l.id} className="chip on" onClick={() => toggleTime(l.time!, l.meal)}>
-                  {l.time}
+                  {ampm(l.time!)}
                 </button>
               ))}
-            <label className="chip mn-plus-time">
+            <button className="chip" data-testid="MN321a-add-time" onClick={() => setAdding(true)}>
               ＋ 시각
-              <input
-                type="time"
-                value={extra}
-                onChange={(e) => setExtra(e.target.value)}
-                onBlur={() => extra && !hasTime(extra) && toggleTime(extra, 'any')}
-              />
-            </label>
+            </button>
           </div>
+          {adding && (
+            <TimeSheet
+              title="알림 시각 더하기"
+              sub="다른 약이 이미 쓰는 시각을 같이 쓸 수 있어요"
+              value={times[times.length - 1]?.time ?? '21:00'}
+              presets={presetList([...presets.map((p) => p.time), ...times.map((l) => l.time!)], null)}
+              others={othersFor(props.others ?? [], m)}
+              onClose={() => setAdding(false)}
+              onPick={(t) => {
+                if (!hasTime(t)) toggleTime(t, 'any')
+                setAdding(false)
+              }}
+            />
+          )}
           <p className="why">
             식전은 식사 시각 30분 전, 식간은 식사 2시간 뒤를 미리 채워 둬요. 눌러서 고칠 수 있고, 적은 시각에 그대로
             울려요
@@ -1858,6 +1933,8 @@ function SummarySheet(props: {
 /** MNA1 직접 입력: 한 화면에서 약을 계속 넣고, 끝난 약은 위에 카드로 쌓임(BR-06) */
 function Manual(props: {
   draft: Draft
+  lifeAt?: Partial<Record<Slot, string>>
+  known?: OtherTime[]
   dict: DrugDict | null
   progress?: [number, number]
   onBack: () => void
@@ -1994,6 +2071,7 @@ function Manual(props: {
       {special && (
         <SpecialSheet
           med={m}
+          others={otherTimes(props.draft.meds, props.lifeAt ?? {}, props.known ?? [])}
           onClose={() => setSpecial(false)}
           onSave={(x) => {
             setM(x)

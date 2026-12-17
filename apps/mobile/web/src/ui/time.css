@@ -1,0 +1,59 @@
+/* =====================================================================
+ * time.css — 시각 고르기 시트(TP1~TP1c) 앱 구조 보완. 모양 값은 dana-b4.css v1.5(가이드 v1.6 4-10)에만 둔다.
+ * 여기는 휠 스크롤(한 행씩 멈춤) · 이름표 줄 · 버튼 폭처럼 원본이 정하지 않은 구조 속성만.
+ * ===================================================================== */
+:where(.time-wheel .col) {
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.time-wheel .col::-webkit-scrollbar {
+  display: none;
+}
+:where(.time-wheel .row) {
+  flex: none;
+  scroll-snap-align: start;
+  user-select: none;
+}
+/* 이름표 줄('자주 쓰는 시각' · '지금 고른 시각에서 옮기기'): 와이어프레임 12 · 굵게 · 보조색 */
+.time-sheet .ts-cap {
+  margin: 0 0 6px;
+  font-size: var(--t-xs);
+  font-weight: var(--w-bold);
+  color: var(--text-sub);
+}
+.time-sheet .ts-others > .chip {
+  flex: 1;
+  justify-content: center;
+}
+/* 숫자를 잘못 적었을 때: 빨강 아닌 먹색 한 줄(2.3a ③) */
+.time-sheet .ts-bad {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: var(--w-bold);
+  color: var(--text);
+}
+.time-sheet .field.num input {
+  min-width: 0;
+}
+.ts-foot > .btn.primary {
+  flex: 2;
+}
+.time-sheet > * {
+  flex-shrink: 0;
+}
+/* 제목 아래 부제는 제목에 붙임(와이어프레임: 제목 · 부제 한 덩어리, 2px) */
+.time-sheet > h2 + .sub {
+  margin: calc(2px - var(--s-3)) 0 0;
+}
+/* X5 밤 정리 알람 '시각 바꾸기' 밑줄 글(와이어프레임 B4 v4.7: 주황 · 굵게 · 밑줄) */
+.place-row .x5-time {
+  color: var(--accent);
+  padding: 0 var(--s-1);
+}
+/* X8 시각 칸(와이어프레임 B4 v4.7: 왼쪽 굵은 '오전 10:30' + 오른쪽 연필) */
+.x8-pair > button.field {
+  text-align: left;
+}
