@@ -33,7 +33,7 @@ F3,보호자 · 아이 방,APP-F3,수정,B5,Kid.tsx ChatRoom.tsx people.ts schem
 N3,보호자 알림 · 먹었대요,APP-N3,유지(디자인 재적용·회귀),B5,guardian.py ChatRoom.tsx,UT-N3-V01,0,0,1,,,,
 F4,응원 보내기,APP-F4,수정,B5,Kid.tsx schema_spec.py alerts.py,UT-F4-V01,1,0,0,,,,
 S7,보호자 알림 · 30분 지났어요,APP-S7,수정,B5,plan.py schema_spec.py alerts.py NewsNotifier.kt,UT-S7-V01,0,0,1,,,,
-F3b,대신 답하기,APP-F3b,수정,B5,ChatRoom.tsx schema_spec.py,,0,0,0,,,,
+F3b,대신 답하기,APP-F3b,수정,B5,ChatRoom.tsx schema_spec.py KidRoom.tsx TimeSheet.tsx,UT-TP1-09,1,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 S5n,보호자 알림 · 많이 아프대요,APP-S5n,수정,B5,alerts.py NewsNotifier.kt,UT-S5n-V01,1,0,0,,,,
 S5,많이 아플 때 · 낮,APP-S5,수정,B5,alerts.py NewsNotifier.kt,UT-S5-V01,1,0,0,,,,
 S6,많이 아플 때 · 밤,APP-S6,수정,B5,alerts.py NewsNotifier.kt,UT-S6-V01,1,0,0,,,,
@@ -74,7 +74,7 @@ H3,홈 · 할 일 없음,APP-H3,수정,B6,Home.tsx,UT-H3-01,1,0,0,,,,
 H5,달력,APP-H5,수정,B6,Records.tsx,UT-H5-01 UT-H5-02 UT-H5-03 UT-H5-04 UT-H5-05,5,0,0,,,,
 R1,지난 기록 · 하루,APP-R1,수정,B6,Body.tsx Partial.tsx health.ts,UT-R1-01 UT-R1-02 UT-R1-03 UT-R1-04 UT-R1-05 UT-R1-06 UT-R1-07 UT-R1-08 UT-R1-09 UT-R1-10 UT-R1-11 UT-R1-12 UT-R1-13,13,0,0,,,,
 R2,지난 기록 · 추이,APP-R2,수정,B6,Records.tsx Body.tsx schema_spec.py,UT-R2-01 UT-R2-02 UT-R2-03 UT-R2-04 UT-R2-05 UT-R2-06 UT-R2-07 UT-R2-08 UT-R2-V01,9,0,0,,,,
-R3,기록 고치기,APP-R3,수정,B6,Body.tsx visitSheet.ts schema_spec.py,UT-R3-01 UT-R3-02 UT-R3-03 UT-R3-04 UT-R3-05,5,0,0,,,,
+R3,기록 고치기,APP-R3,수정,B6,Body.tsx visitSheet.ts schema_spec.py TimeSheet.tsx,UT-R3-01 UT-R3-02 UT-R3-03 UT-R3-04 UT-R3-05 UT-TP1-09,6,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 SC1,대화방 시나리오 목록,APP-SC1,제외(안내),-,,UT-SC1-V01,1,0,0,,,,
 SC03,이틀째 같은 때 기록 없음 · 보호자,APP-SC03,수정,B4,ChatRoom.tsx scenarios.ts guardian.py,UT-SC03-V01,1,0,0,,,,
 SC06,보호자 하루 요약 · 20:00,APP-SC06,수정,B4,ChatRoom.tsx scenarios.ts guardian.py,UT-SC06-V01,1,0,0,,,,
@@ -119,14 +119,14 @@ MN2e,읽지 못했을 때 (ER-01·02·14),APP-MN2e,신규,B3,,UT-MN2e-V01 UT-MN2
 MN31,#3-1 읽은 결과 (명확),APP-MN31,신규,B3,,UT-MN31-V01 UT-MN31-V02 UT-MN31-V03 UT-MN31-V04 UT-MN31-V05 UT-MN31-V06,6,0,0,,,,
 MN32,#3-2 읽은 결과 (불명확),APP-MN32,신규,B3,,UT-MN32-V01 UT-MN32-V02 UT-MN32-V03,3,0,0,,,,
 MN321,#3-2-1 약 추가 · 설정 (공통 시트),APP-MN321,신규,B3,MedNew.tsx med.css,UT-MN321-V01 UT-MN321-V02 UT-MN321-V03,3,0,0,,,,
-MN321a,#3-2-1a 직접 입력 · 특수 주기,APP-MN321a,신규,B3,,UT-MN321a-V01 UT-MN321a-V02,2,0,0,,,,
+MN321a,#3-2-1a 직접 입력 · 특수 주기,APP-MN321a,신규,B3,MedNew.tsx TimeSheet.tsx,UT-MN321a-V01 UT-MN321a-V02 UT-TP1-11 UT-TP1-09,4,0,0,,,,"G-C2 시각 고르기 → TP1 시트(＋ 시각)(B4 v4.8, 명세 v4.11)"
 MNA1,#A-1 직접 입력,APP-MNA1,신규,B3,,UT-MNA1-V01 UT-MNA1-V02 UT-MNA1-V03 UT-MNA1-V04,4,0,0,,,,
 MN33,#3-3 겹치는 약 확인 (있을 때만),APP-MN33,신규,B3,,UT-MN33-V01 UT-MN33-V02,2,0,0,,,,
 MNV,저장할 때 한 번 확인 (VR-01),APP-MNV,신규,B3,,UT-MNV-V01 UT-MNV-V02 UT-MNV-V03,3,0,0,,,,
 MN51,#5-1 요약 고치기 (시트),APP-MN51,신규,B3,,UT-MN51-V01 UT-MN51-V02,2,0,0,,,,
 MN52,#5-2 아침 카드 고치기,APP-MN52,신규,B3,,UT-MN52-V01 UT-MN52-V02 UT-MN52-V03 UT-MN52-V04,4,0,0,,,,
 MN52c,#5-2 다른 시간도 같이 바꿀까요?,APP-MN52c,신규,B3,,UT-MN52c-V01 UT-MN52c-V02 UT-MN52c-V03 UT-MN52c-V04,4,0,0,,,,
-MN7,#7 약 먹는 시간 정하기 (처음 한 번),APP-MN7,신규,B3,,UT-MR1-01 UT-MR1-02 UT-MR1-03 UT-MR1-04 UT-MR1-05 UT-MN7-V01 UT-MN7-V02 UT-MN7-V03,8,0,0,,,,
+MN7,#7 약 먹는 시간 정하기 (처음 한 번),APP-MN7,신규,B3,MedNew.tsx TimeSheet.tsx,UT-MR1-01 UT-MR1-02 UT-MR1-03 UT-MR1-04 UT-MR1-05 UT-MN7-V01 UT-MN7-V02 UT-MN7-V03 UT-TP1-10 UT-TP1-09,10,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 MN34,#3-4 알림 미리보기 (시험 적용),APP-MN34,신규,B3,,UT-MN34-V01 UT-MN34-V02 UT-MN34-V03 UT-MN34-V04,4,0,0,,,,
 MN8,#8 알림 받기 (처음 한 번),APP-MN8,신규,B3,,UT-MN8-V01 UT-MN8-V02 UT-MN8-V03,3,0,0,,,,
 MN9,약 등록 끝,APP-MN9,신규,B3,,UT-MN9-V01 UT-MN9-V02 UT-MN9-V03,3,0,0,,,,
@@ -136,16 +136,16 @@ M3,묶음 제안,APP-M3,삭제(참고용·개발 제외),B3,MyMeds.tsx,UT-M3-V01
 M4,알림 시각과 저장,APP-M4,삭제(참고용·개발 제외),B3,MyMeds.tsx,UT-M4-V01,1,0,0,,,,
 M5,직접 적기,APP-M5,삭제(참고용·개발 제외),B3,HomeFirst.tsx MyMeds.tsx,UT-M5-V01,1,0,0,,,,
 M6,내 약,APP-M6,수정,B3,HomeFirst.tsx MyMeds.tsx App.tsx supply.ts,UT-M6-01 UT-M6-02 UT-M6-03 UT-M6-04 UT-M6-05 UT-M6-06 UT-M6-V01,7,0,0,있음,,,
-M7,묶음 · 약 고치기,APP-M7,수정,B3,Meds.tsx,UT-M7-01 UT-M7-02 UT-M7-03 UT-M7-04 UT-M7-05 UT-M7-06 UT-M7-07 UT-M7-08 UT-M7-09,9,0,0,,,,
+M7,묶음 · 약 고치기,APP-M7,수정,B3,Meds.tsx MedEdit.tsx TimeSheet.tsx,UT-M7-01 UT-M7-02 UT-M7-03 UT-M7-04 UT-M7-05 UT-M7-06 UT-M7-07 UT-M7-08 UT-M7-09 UT-TP1-09,10,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 M8,필요할 때 약,APP-M8,수정,B3,HomeFirst.tsx Meds.tsx MyMeds.tsx,UT-M8-01 UT-M8-02 UT-M8-03 UT-M8-04 UT-M8-05 UT-M8-06 UT-M8-07 UT-M8-08 UT-M8-09,9,0,0,,,,
-M8c,필요할 때 약 · 한 번 더 볼게요,APP-M8c,신규,B3,,UT-M8c-V01,1,0,0,,,,
+M8c,필요할 때 약 · 한 번 더 볼게요,APP-M8c,신규,B3,Meds.tsx TimeSheet.tsx,UT-M8c-V01 UT-TP1-09,2,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 M9,그만 먹기 · 보관,APP-M9,유지(디자인 재적용·회귀),B3,Meds.tsx MyMeds.tsx,UT-M9-01 UT-M9-02 UT-M9-03 UT-M9-04,4,0,0,,,,
 M10,알림 쉬기,APP-M10,유지(디자인 재적용·회귀),B3,Visit.tsx HomeFirst.tsx Pause.tsx planner.ts plan.py schema_spec.py DosePlanner.kt,UT-M10-01 UT-M10-02 UT-M10-03 UT-M10-04 UT-M10-05 UT-M10-06 UT-M10-07 UT-M10-08,8,0,0,,,,
 M11,용량 · 시각 바뀐 이력,APP-M11,유지(디자인 재적용·회귀),B3,Meds.tsx,UT-M11-V01,1,0,0,,,,
 N2,전체화면 알람,APP-N2,수정,B3,Ring.tsx DoseNotifier.kt,UT-N2-V01,1,0,0,,,,
 C9,조금 있다가,APP-C9,수정,B3,Dose.tsx schema_spec.py,UT-C9-01 UT-C9-02 UT-C9-03 UT-C9-04 UT-C9-05,5,0,0,,,,
-C10,먹은 시각,APP-C10,수정,B3,Dose.tsx schema_spec.py,UT-C10-01 UT-C10-02 UT-C10-03 UT-C10-04 UT-C10-05 UT-C10-06,6,0,0,,,,
-S1,아픈 곳 기록,APP-S1,수정,B4,Body.tsx Onboarding.tsx App.tsx crypto.py schema_spec.py,UT-S1-01 UT-S1-02 UT-S1-03 UT-S1-04 UT-S1-05 UT-S1-06 UT-S1-07 UT-S1-08 UT-S1-09 UT-S1-10 UT-S1-11 UT-S1-12 UT-S1-13 UT-S1-14 UT-S1-15 UT-S1-16 UT-S1-17 UT-S1-18,18,0,0,,,,
+C10,먹은 시각,APP-C10,수정,B3,Dose.tsx schema_spec.py TimeSheet.tsx,UT-C10-01 UT-C10-02 UT-C10-03 UT-C10-04 UT-C10-05 UT-C10-06 UT-TP1-12 UT-TP1-09,8,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
+S1,아픈 곳 기록,APP-S1,수정,B4,Body.tsx Onboarding.tsx App.tsx crypto.py schema_spec.py TimeSheet.tsx,UT-S1-01 UT-S1-02 UT-S1-03 UT-S1-04 UT-S1-05 UT-S1-06 UT-S1-07 UT-S1-08 UT-S1-09 UT-S1-10 UT-S1-11 UT-S1-12 UT-S1-13 UT-S1-14 UT-S1-15 UT-S1-16 UT-S1-17 UT-S1-18 UT-TP1-09,19,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 S3,중요 증상,APP-S3,수정,B4,Body.tsx More.tsx App.tsx sync.py schema_spec.py,UT-S3-01 UT-S3-02 UT-S3-03 UT-S3-04 UT-S3-05 UT-S3-06,5,0,1,,,,
 S4,몸 상태 하루 한 번,APP-S4,수정,B4,ChatRoom.tsx health.ts schema_spec.py,UT-S4-V01,1,0,0,,,,
 S8,밤 정리 · 환자,APP-S8,수정,B4,Body.tsx Partial.tsx schema_spec.py,UT-S8-01 UT-S8-02 UT-S8-03 UT-S8-04 UT-S8-05 UT-S8-06,6,0,0,,,,
@@ -154,10 +154,10 @@ S10,아플 때 카드 (1.5),APP-S10,유지(디자인 재적용·회귀),B4,SickC
 S8a,밤 정리 알람 · 잠금 화면,APP-S8a,수정,B4,schema_spec.py DoseNotifier.kt AlarmScheduler.kt,UT-S8a-V01,1,0,0,,,,
 X1,더보기 (탭),APP-X1,수정,B6,Help.tsx More.tsx App.tsx models.py,UT-X1-01 UT-X1-02 UT-X1-20 UT-X1-21 UT-X1-V01,5,0,0,있음,,,
 X2,진료,APP-X2,수정,B6,Visit.tsx App.tsx schema_spec.py,UT-X2-01 UT-X2-02 UT-X2-03 UT-X2-04,4,0,0,있음,,,
-X8,진료 일정,APP-X8,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py,UT-X8-01 UT-X8-02 UT-X8-03 UT-X8-04 UT-X8-05 UT-X8-06 UT-X8-07 UT-X8-08,8,0,0,있음,,,
+X8,진료 일정,APP-X8,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py TimeSheet.tsx,UT-X8-01 UT-X8-02 UT-X8-03 UT-X8-04 UT-X8-05 UT-X8-06 UT-X8-07 UT-X8-08 UT-TP1-09,9,0,0,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts schema_spec.py,UT-X9-01 UT-X9-02 UT-X9-03 UT-X9-04 UT-X9-05 UT-X9-06 UT-X9-07 UT-X9-08,7,0,1,,,,
 X3,가족,APP-X3,수정,B6,Settings.tsx people.ts,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11,11,0,0,,,,
-X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11,16,0,3,있음,,,
+X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt TimeSheet.tsx,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11 UT-TP1-09,20,0,3,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X6,화면,APP-X6,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,UT-X6-01 UT-X6-02 UT-X6-03 UT-X6-04 UT-X6-05 UT-X6-06 UT-X6-07 UT-X6-08 UT-X6-09 UT-X6-20 UT-X6-21 UT-X6-22,9,0,3,있음,,,
 X7,내 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,UT-X7-01 UT-X7-02 UT-X7-03 UT-X7-04 UT-X7-05 UT-X7-06 UT-X7-07 UT-X7-08 UT-X7-09 UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-04 UT-X7e-05 UT-X7e-06 UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7m-01 UT-X7m-02 UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-V01,25,0,2,있음,,,
 X7t,새 폰으로 옮기기,APP-X7t,신규,B2,,UT-X7t-V01 UT-X7t-V02 UT-X7t-V03 UT-X7t-V04,4,0,0,,,,
@@ -213,3 +213,5 @@ OM4,(지운 화면),APP-OM4,삭제,B3,Onboarding.tsx onboardMeds.ts,,0,0,0,있�
 O08,(지운 화면),APP-O08,삭제,B2,Onboarding.tsx,,0,0,0,있음,,,
 O09,(지운 화면),APP-O09,삭제,B2,Onboarding.tsx,,0,0,0,있음,,,
 F3c,(지운 화면),APP-F3c,삭제(코드 없음),B5,,,0,0,0,,,,
+TP1,시각 고르기 (공통 시트),APP-TP1,신규,G-C2,TimeSheet.tsx timePick.ts time.css,UT-TP1-01 UT-TP1-02 UT-TP1-03 UT-TP1-04 UT-TP1-05 UT-TP1-06 UT-TP1-08,7,0,0,,,,12/17 신규 · 12/18 단순화(B4 v4.8: 휠+±분만) · 캡처 MN7 아침 칸
+TP1c,시각 고르기 · 지난 시각만(먹은 시각),APP-TP1c,신규,G-C2,TimeSheet.tsx Dose.tsx Meds.tsx Body.tsx,UT-TP1-07 UT-TP1-12,2,0,0,,,,12/17 신규 · 12/18 단순화(B4 v4.8) · 캡처 M8c 직접 ›

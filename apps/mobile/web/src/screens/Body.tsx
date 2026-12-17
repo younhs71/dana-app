@@ -17,6 +17,8 @@ import { josa } from '../app/josa'
 import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
 import { nowDate } from '../app/clock'
+import { TimeSheet } from '../ui/TimeSheet'
+import { ampmLabel, fromMin, toMin } from '../app/timePick'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -89,6 +91,9 @@ export function SymptomRecord(props: {
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
+  // '직접 ›'(-2) → TP1c 시각 고르기(오늘 · 지난 시각만)
+  const [at, setAt] = useState<string | null>(null)
+  const [pickWhen, setPickWhen] = useState(false)
   const [lasted, setLasted] = useState<number | null>(null)
   const [long, setLong] = useState(false)
   const [needSev, setNeedSev] = useState(false)
@@ -105,7 +110,12 @@ export function SymptomRecord(props: {
 
   async function save(important: boolean) {
     const now = nowDate()
-    const started = ago === -1 ? new Date(nowDate().setHours(8, 0, 0, 0)) : new Date(now.getTime() - ago * 60_000)
+    const started =
+      ago === -2 && at
+        ? new Date(nowDate().setHours(Math.floor(toMin(at) / 60), toMin(at) % 60, 0, 0))
+        : ago === -1
+          ? new Date(nowDate().setHours(8, 0, 0, 0))
+          : new Date(now.getTime() - ago * 60_000)
     // 검수 t1808 ①: 중요 증상은 세기 없이 바로 S3 — 고르지 않았으면 세기 모름(null), S3 끝난 뒤 물음
     const w = words.find((x) => x.value === word)
     const id = newId()
@@ -222,7 +232,25 @@ export function SymptomRecord(props: {
         {showWhen && (
           <div>
             <p className="sym-label">언제부터</p>
-            <Chips options={START} value={ago} onChange={setAgo} />
+            <Chips
+              options={[...START, { value: -2, label: ago === -2 && at ? ampmLabel(at) : '직접 ›' }]}
+              value={ago}
+              onChange={(v) => (v === -2 ? setPickWhen(true) : setAgo(v))}
+            />
+            {pickWhen && (
+              <TimeSheet
+                title="언제부터 아팠어요?"
+                sub={`지금(${ampmLabel(nowHm())})보다 뒤 시각은 못 골라요`}
+                value={at ?? fromMin(Math.floor(toMin(nowHm()) / 5) * 5)}
+                max={nowHm()}
+                onClose={() => setPickWhen(false)}
+                onPick={(t) => {
+                  setAt(t)
+                  setAgo(-2)
+                  setPickWhen(false)
+                }}
+              />
+            )}
             {/* 얼마나 오래는 한 줄 — 누르면 칩이 펼쳐짐(질문 수 줄이기) */}
             <button className="tl tl-btn" data-testid="S1-lasted" aria-expanded={long} onClick={() => setLong(!long)}>
               얼마나 오래: {lastedLabel ?? '모름'} · 바꿀 때만 눌러요
@@ -1064,6 +1092,12 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
   )
 }
 
+/** 지금 'HH:MM'(TP1c 지난 시각만의 끝) */
+const nowHm = () => {
+  const d = nowDate()
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 /** '오후 3:00' (앱 자체 표기 — 폰 기본 '09:05 AM'이 아니라, G-C2) */
 const ampm = (d: Date) =>
   `${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -1094,6 +1128,8 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
   }
   const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
   const today = todayIso()
+  const [pickClock, setPickClock] = useState(false)
+  const isToday = todayIso(at) === today
   async function save() {
     const w = props.words.find((x) => x.value === word)!
     await app.store.write('symptom_record', {
@@ -1138,16 +1174,29 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
         <button className="btn" onClick={() => shift(-30)}>
           −30분
         </button>
-        <label className="field filled pick">
+        {/* 와이어프레임 B4 v4.7 R3: 가운데 칸 → TP1c 시각 고르기(지난 시각만). 날짜는 위 날짜 줄에서 먼저 고름 */}
+        <button className="field filled pick" data-testid="R3-time" onClick={() => setPickClock(true)}>
           <span>{ampm(at)}</span>
           {PEN}
-          <input type="time" aria-label="시작 시각" value={clock} onChange={(e) => setClock(e.target.value)} />
-        </label>
+        </button>
         <button className="btn" disabled={at.getTime() + 30 * 60000 > nowDate().getTime()} onClick={() => shift(30)}>
           +30분
         </button>
       </div>
       {future && <p className="notice">지금보다 뒤 시각은 못 골라요</p>}
+      {pickClock && (
+        <TimeSheet
+          title="언제부터 아팠어요?"
+          sub={isToday ? `지금(${ampmLabel(nowHm())})보다 뒤 시각은 못 골라요` : undefined}
+          value={clock}
+          max={isToday ? nowHm() : null}
+          onClose={() => setPickClock(false)}
+          onPick={(t) => {
+            setClock(t)
+            setPickClock(false)
+          }}
+        />
+      )}
       <span className="label">얼마나 오래</span>
       <Chips
         className="fill"
