@@ -19,7 +19,7 @@ describe('B1 아래 탭 5칸 · 진행 막대', () => {
       </Screen>,
     )
     expect(container.querySelectorAll('.progress .seg')).toHaveLength(4)
-    expect(container.querySelector('.progress .seg.now span')?.textContent).toBe('가족과 나누기')
+    expect(container.querySelector('.progress .seg.now span')?.textContent).toBe('가족 초대')
     expect(container.querySelector('.progress-count')?.textContent).toBe('2/4')
   })
 })

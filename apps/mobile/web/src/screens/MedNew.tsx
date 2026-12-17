@@ -38,6 +38,7 @@ import { hasOtherActiveBundle } from '../data/bundleStart'
 import { runScenarios } from '../data/scenarioRun'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
+import { josa } from '../app/josa'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { Face, MoodPic } from '../ui/yeonami'
@@ -889,7 +890,7 @@ export function MedNew(props: {
   }
 
   function removeCell(c: Cell) {
-    // BR-12: 그 시간 칸의 복용 줄만 지움. 마지막 줄이면 '약을 아예 뺄까요?'
+    // BR-12: 그 시간 칸의 복용 줄만 지움. 마지막 줄이면 '[약 이름]을 정말로 빼나요?'
     for (const { med, line } of c.items) {
       if (c.prn || med.lines.length <= 1) {
         setRemoveAsk({ med, cell: c })
@@ -980,8 +981,7 @@ export function MedNew(props: {
       {removeAsk && (
         <div className="dialog-bg">
           <div className="dialog" role="dialog" aria-label="약 빼기">
-            <h2>{shortName(removeAsk.med.name)}을 아예 뺄까요?</h2>
-            <p className="why">이 약의 마지막 시간이에요.</p>
+            <h2>{josa(shortName(removeAsk.med.name), '를')} 정말로 빼나요?</h2>
             <button
               className="btn l primary"
               onClick={() => {
@@ -1051,7 +1051,7 @@ function Result(props: {
             요약{d.dept ? ` · ${d.dept}` : ''} · 약 {d.meds.length}개
           </span>
           <span className="meta">
-            {monthDay(d.startDate)} {SLOT_NAME[d.firstSlot]}부터{props.end ? ` · 끝 ${monthDay(props.end)}` : ''}
+            {monthDay(d.startDate)} {SLOT_NAME[d.firstSlot]}부터{props.end ? ` · ${monthDay(props.end)}까지` : ''}
           </span>
         </span>
         <button className="btn xs" data-testid="MN31-sum-edit" onClick={props.onSummary}>
@@ -1094,7 +1094,7 @@ function Result(props: {
                   {SLOT_NAME[slot]} 시간 그대로 {meal}
                 </button>
                 <button className="chip" onClick={() => props.onEdit(c)}>
-                  직접
+                  직접 ›
                 </button>
               </div>
             </div>
@@ -1510,25 +1510,40 @@ function MedSheet(props: {
       <p className="label">
         언제 먹나요? <small>여러 개 골라요</small>
       </p>
-      <div className="chips">
-        {SLOTS5.map((s) => (
+      <div className="chip-rows">
+        <div className="chip-row">
+          {SLOTS5.slice(0, 4).map((s) => (
+            <button
+              key={s}
+              className={slots.includes(s) ? 'chip on' : 'chip'}
+              aria-pressed={slots.includes(s)}
+              data-testid={`MN321-slot-${s}`}
+              onClick={() => toggleSlot(s)}
+            >
+              {SLOT_NAME[s]}
+            </button>
+          ))}
+        </div>
+        <div className="chip-row">
+          {SLOTS5.slice(4).map((s) => (
+            <button
+              key={s}
+              className={slots.includes(s) ? 'chip on' : 'chip'}
+              aria-pressed={slots.includes(s)}
+              data-testid={`MN321-slot-${s}`}
+              onClick={() => toggleSlot(s)}
+            >
+              {SLOT_NAME[s]}
+            </button>
+          ))}
           <button
-            key={s}
-            className={slots.includes(s) ? 'chip on' : 'chip'}
-            aria-pressed={slots.includes(s)}
-            data-testid={`MN321-slot-${s}`}
-            onClick={() => toggleSlot(s)}
+            className={m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on wide' : 'chip wide'}
+            data-testid="MN321-special"
+            onClick={() => props.setSpecial(true)}
           >
-            {SLOT_NAME[s]}
+            직접 · 특수 주기 ›
           </button>
-        ))}
-        <button
-          className={m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on' : 'chip'}
-          data-testid="MN321-special"
-          onClick={() => props.setSpecial(true)}
-        >
-          직접 · 특수 주기 ›
-        </button>
+        </div>
       </div>
       <p className="why">아침 · 점심 · 저녁은 식후 기본이에요. 정한 시각에 그대로 울려요</p>
       <p className="label">
