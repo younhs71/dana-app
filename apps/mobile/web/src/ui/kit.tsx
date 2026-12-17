@@ -445,8 +445,8 @@ export const PEN = (
 )
 
 /** 입력 칸 + 연필. cap을 주면 이름표가 칸 안 위쪽에 들어가는 .field.in-label(큰 입력 OP1 · OP1s) */
-export function Field(props: InputHTMLAttributes<HTMLInputElement> & { cap?: string; extra?: ReactNode }) {
-  const { className, cap, extra, ...input } = props
+export function Field(props: InputHTMLAttributes<HTMLInputElement> & { cap?: string }) {
+  const { className, cap, ...input } = props
   if (cap)
     return (
       <label className={['field in-label', className].filter(Boolean).join(' ')}>
@@ -461,7 +461,6 @@ export function Field(props: InputHTMLAttributes<HTMLInputElement> & { cap?: str
     <label className={className ? `field ${className}` : 'field'}>
       <input {...input} />
       {PEN}
-      {extra}
     </label>
   )
 }
