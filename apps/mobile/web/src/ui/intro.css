@@ -516,3 +516,16 @@
 .field.big > input {
   min-width: 0;
 }
+
+/* OP7 병 이름 칸 오른쪽 ＋ (B4 v4.9): 빈 칸이면 흐리게 */
+.field .btn.add-cond {
+  flex: none;
+  width: 30px;
+  padding: 0;
+  font-size: var(--t-h3);
+  font-weight: var(--w-heavy);
+  color: var(--text-sub);
+}
+.field .btn.add-cond:disabled {
+  opacity: 0.35;
+}

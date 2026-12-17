@@ -718,16 +718,13 @@ export function Onboarding(props: {
             progress={progress(1)}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
-              <>
-                <Next
-                  onClick={() => {
-                    // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
-                    setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
-                    go(needLegal ? 'OP4' : 'OP5')
-                  }}
-                />
-                <p className="foot-note">태어난 해와 성별은 이 폰에만 두어요</p>
-              </>
+              <Next
+                onClick={() => {
+                  // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
+                  setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
+                  go(needLegal ? 'OP4' : 'OP5')
+                }}
+              />
             }
           >
             <Ask q={<>{subj} 언제 태어났어요?</>} why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요." />
@@ -894,6 +891,23 @@ export function Onboarding(props: {
               maxLength={40}
               value={condDraft}
               onChange={(e) => setCondDraft(e.target.value)}
+              extra={
+                <button
+                  type="button"
+                  className="btn xs add-cond"
+                  data-testid="OP7-add"
+                  aria-label="병 이름 더하기"
+                  disabled={!typed}
+                  onClick={() => {
+                    // OP7 ＋: 쓴 이름을 칩으로 올리고 칸을 비운다(안 눌러도 [다음]에서 함께 넣음, B4 v4.9)
+                    if (!conds.some((c) => c.name === typed))
+                      setConds((cs) => [...cs, { name: typed, year: THIS_YEAR - 1 }])
+                    setCondDraft('')
+                  }}
+                >
+                  ＋
+                </button>
+              }
             />
             <p className="field-hint">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
           </Screen>
