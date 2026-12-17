@@ -16,7 +16,7 @@ export function useTestId(role: string): string {
 }
 
 /** 인트로 진행 막대 칸 아래 단계 이름(화면명세 v4.4 · 와이어프레임 B4 v4.2) */
-const STEP_NAMES = ['챙길 가족', '가족과 나누기', '병과 약', '알림·가족']
+const STEP_NAMES = ['내정보', '가족 초대', '병과 약', '알림설정']
 
 /** 화면 틀(B5 2.1): 위 제목줄 · 본문 · 아래 '다음' */
 export function Screen(props: {
