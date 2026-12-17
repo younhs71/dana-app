@@ -221,17 +221,29 @@
 }
 .scale5 button b {
   font-size: var(--t-title);
+  color: var(--accent);
 }
 .scale5 button small {
   font-size: var(--t-2xs);
   color: var(--text-sub);
 }
-.scale5 button.l4,
-.scale5 button.l5 {
+.scale5 button.l1 {
+  background: var(--bg);
+}
+.scale5 button.l2 {
+  background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface));
+}
+.scale5 button.l3 {
   background: var(--accent-soft);
 }
+.scale5 button.l4 {
+  background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface));
+}
+.scale5 button.l5 {
+  background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface));
+}
 .scale5 button.on {
-  border: 2px solid var(--text);
+  border: 2.5px solid var(--text);
 }
 .scale-ends {
   display: flex;
@@ -538,4 +550,11 @@
 }
 .cond-add > .btn.add-cond:disabled {
   opacity: 0.35;
+}
+
+/* O02b 연습 결과: 말풍선은 제목 바로 아래부터(B4 v4.9 · 아래로 밀리지 않음) */
+.intro .chat {
+  flex: none;
+  padding: 0;
+  justify-content: flex-start;
 }
