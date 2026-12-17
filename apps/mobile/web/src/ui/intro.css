@@ -221,17 +221,29 @@
 }
 .scale5 button b {
   font-size: var(--t-title);
+  color: var(--accent);
 }
 .scale5 button small {
   font-size: var(--t-2xs);
   color: var(--text-sub);
 }
-.scale5 button.l4,
-.scale5 button.l5 {
+.scale5 button.l1 {
+  background: var(--bg);
+}
+.scale5 button.l2 {
+  background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface));
+}
+.scale5 button.l3 {
   background: var(--accent-soft);
 }
+.scale5 button.l4 {
+  background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface));
+}
+.scale5 button.l5 {
+  background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface));
+}
 .scale5 button.on {
-  border: 2px solid var(--text);
+  border: 2.5px solid var(--text);
 }
 .scale-ends {
   display: flex;
@@ -517,15 +529,32 @@
   min-width: 0;
 }
 
-/* OP7 병 이름 칸 오른쪽 ＋ (B4 v4.9): 빈 칸이면 흐리게 */
-.field .btn.add-cond {
-  flex: none;
-  width: 30px;
-  padding: 0;
-  font-size: var(--t-h3);
-  font-weight: var(--w-heavy);
-  color: var(--text-sub);
+/* OP7 병 이름 칸 + 바깥 오른쪽 ＋ (B4 v4.9): 52 정사각 · 입력창과 같은 높이 · 빈 칸이면 35% */
+.cond-add {
+  display: flex;
+  gap: var(--s-2);
+  align-items: stretch;
 }
-.field .btn.add-cond:disabled {
+.cond-add > .field {
+  flex: 1;
+  min-width: 0;
+}
+.cond-add > .btn.add-cond {
+  flex: none;
+  width: 52px;
+  height: auto;
+  padding: 0;
+  font-size: var(--t-h2);
+  font-weight: var(--w-heavy);
+  color: var(--text);
+}
+.cond-add > .btn.add-cond:disabled {
   opacity: 0.35;
+}
+
+/* O02b 연습 결과: 말풍선은 제목 바로 아래부터(B4 v4.9 · 아래로 밀리지 않음) */
+.intro .chat {
+  flex: none;
+  padding: 0;
+  justify-content: flex-start;
 }

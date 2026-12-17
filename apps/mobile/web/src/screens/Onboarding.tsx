@@ -884,31 +884,31 @@ export function Onboarding(props: {
                 )
               }
             />
-            <Field
-              aria-label="병 이름"
-              data-testid="OP7-condition"
-              placeholder="목록에 없으면 직접 쓰기 · 예: [병 이름]"
-              maxLength={40}
-              value={condDraft}
-              onChange={(e) => setCondDraft(e.target.value)}
-              extra={
-                <button
-                  type="button"
-                  className="btn xs add-cond"
-                  data-testid="OP7-add"
-                  aria-label="병 더하기"
-                  disabled={!typed}
-                  onClick={() => {
-                    // OP7 ＋: 쓴 이름을 칩으로 올리고 칸을 비운다(안 눌러도 [다음]에서 함께 넣음, B4 v4.9)
-                    if (!conds.some((c) => c.name === typed))
-                      setConds((cs) => [...cs, { name: typed, year: THIS_YEAR - 1 }])
-                    setCondDraft('')
-                  }}
-                >
-                  ＋
-                </button>
-              }
-            />
+            <div className="cond-add">
+              <Field
+                aria-label="병 이름"
+                data-testid="OP7-condition"
+                placeholder="목록에 없으면 직접 쓰기"
+                maxLength={40}
+                value={condDraft}
+                onChange={(e) => setCondDraft(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn add-cond"
+                data-testid="OP7-add"
+                aria-label="병 더하기"
+                disabled={!typed}
+                onClick={() => {
+                  // OP7 ＋: 쓴 이름을 칩으로 올리고 칸을 비운다(안 눌러도 [다음]에서 함께 넣음, B4 v4.9)
+                  if (!conds.some((c) => c.name === typed))
+                    setConds((cs) => [...cs, { name: typed, year: THIS_YEAR - 1 }])
+                  setCondDraft('')
+                }}
+              >
+                ＋
+              </button>
+            </div>
             <p className="field-hint">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
           </Screen>
         )
