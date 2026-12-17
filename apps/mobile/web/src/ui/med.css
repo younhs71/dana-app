@@ -77,12 +77,10 @@
 }
 .mn-life {
   position: relative;
+  width: 100%;
   min-height: 56px;
-}
-.mn-life input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
+  text-align: left;
+  color: var(--text);
 }
 .mn-clock {
   font-size: var(--t-h3);
@@ -129,14 +127,6 @@
 }
 .mn-range .field {
   flex: 1;
-}
-.mn-plus-time {
-  position: relative;
-}
-.mn-plus-time input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
 }
 .mn-guess {
   font-size: var(--t-cap);
@@ -611,4 +601,25 @@
 /* 시트 안 저장 버튼은 내용이 길어 스크롤돼도 줄어들지 않는다 */
 .sheet > .btn {
   flex-shrink: 0;
+}
+/* M7 가운데 시각 + 연필 → TP1 시각 고르기(와이어프레임 B4 v4.7). 양옆 −/+ 버튼 모양은 그대로 */
+.stepper .m7-clock {
+  flex: 1;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.stepper .m7-clock output {
+  flex: none;
+}
+.m7-clock .pen {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent);
 }

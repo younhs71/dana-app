@@ -8,7 +8,9 @@ import { liveItems } from '../data/medDraft'
 import { itemPeriodFrom, stopMed } from '../data/medPeriod'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Chips, Field, Screen, Sheet } from '../ui/kit'
+import { Chips, Field, PEN, Screen, Sheet } from '../ui/kit'
+import { TimeSheet } from '../ui/TimeSheet'
+import { ampmLabel } from '../app/timePick'
 
 /**
  * B3 M7 묶음 고치기(와이어프레임 B4 v4.5): M6 시각 카드 하나(같은 시각 · 식전/식후의 일정들)를 고친다.
@@ -28,6 +30,7 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   const timeOf = (s: Row) => String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '').slice(0, 5)
   const base = first ? timeOf(first) : ''
   const [at, setAt] = useState<string | null>(null)
+  const [pick, setPick] = useState(false)
   const time = at ?? base
   const [when, setWhen] = useState<'once' | 'all'>('all')
   const [memo, setMemo] = useState<Record<string, string>>({})
@@ -47,10 +50,6 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
     const [h, m] = time.split(':').map(Number)
     const t = (((h * 60 + m + min) % 1440) + 1440) % 1440
     setAt(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`)
-  }
-  const clock = (t: string) => {
-    const [h, m] = t.split(':').map(Number)
-    return Number.isNaN(h) ? '-' : `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
   }
 
   async function moveOnce(s: Row) {
@@ -131,16 +130,37 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
       )}
       <p className="label">시각</p>
       <div className="stepper">
-        <button aria-label="10분 앞으로" disabled={!can} onClick={() => step(-10)}>
+        <button aria-label="30분 앞으로" disabled={!can} onClick={() => step(-30)}>
           −
         </button>
-        <output data-testid="M7-time">
-          {slotName} {clock(time)}
-        </output>
-        <button aria-label="10분 뒤로" disabled={!can} onClick={() => step(10)}>
+        {/* 와이어프레임 B4 v4.7 M7: 가운데 시각 + 연필 → TP1 시각 고르기 · 양옆 −/+ 30분씩 */}
+        <button
+          className="m7-clock"
+          data-testid="M7-time"
+          disabled={!can}
+          aria-label={`${slotName} 시각 ${time ? ampmLabel(time) : ''} 바꾸기`}
+          onClick={() => setPick(true)}
+        >
+          <output>
+            {slotName} {time ? ampmLabel(time) : '-'}
+          </output>
+          {PEN}
+        </button>
+        <button aria-label="30분 뒤로" disabled={!can} onClick={() => step(30)}>
           +
         </button>
       </div>
+      {pick && (
+        <TimeSheet
+          title={`${slotName} 시각 바꾸기`}
+          value={time}
+          onClose={() => setPick(false)}
+          onPick={(t) => {
+            setAt(t)
+            setPick(false)
+          }}
+        />
+      )}
       <p className="label">바꾼 시각을 언제부터</p>
       <div className="btn-row">
         <button className={when === 'once' ? 'btn s primary' : 'btn s'} onClick={() => setWhen('once')}>

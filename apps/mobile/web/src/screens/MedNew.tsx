@@ -42,6 +42,7 @@ import { josa } from '../app/josa'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { useBack } from '../ui/back'
 import { useToTop } from '../ui/scroll'
+import { TimeSheet } from '../ui/TimeSheet'
 import { Face, MoodPic } from '../ui/yeonami'
 
 /**
@@ -550,9 +551,9 @@ export function MedNew(props: {
               <Result
                 draft={draft}
                 cells={cellList}
+                lifeAt={lifeAt}
                 left={left.length}
                 end={end.date}
-                lifeAt={lifeAt}
                 onSummary={() => setSumEdit(true)}
                 onEdit={(c) => {
                   setCellKey(c.key)
@@ -1323,6 +1324,8 @@ export function LifeTimes(props: {
   busy?: boolean
 }) {
   const [weekend, setWeekend] = useState(false)
+  // TP1 시각 고르기(G-C2): 칸을 누르면 그 때의 시각 시트
+  const [pick, setPick] = useState<Slot | null>(null)
   const get = (s: Slot) => {
     const v = props.life[s]
     return (weekend ? (v?.weekend ?? v?.at) : v?.at) ?? DEFAULT_LIFE_TIME[s]
@@ -1369,22 +1372,23 @@ export function LifeTimes(props: {
         </button>
       </div>
       {SLOTS5.map((s) => (
-        <label key={s} className="card row mn-life" data-testid={`${props.id}-slot-${s}`}>
+        <button
+          key={s}
+          type="button"
+          className="card row mn-life"
+          data-testid={`${props.id}-slot-${s}`}
+          aria-label={`${SLOT_NAME[s]} 시각 ${ampm(get(s))} 바꾸기`}
+          onClick={() => setPick(s)}
+        >
           <span className="grow">
             <span className="title">{s === 'morning' ? '아침' : SLOT_NAME[s]}</span>
             {sub[s] && <span className="meta">{sub[s]}</span>}
           </span>
           <span className="mn-clock">{ampm(get(s))}</span>
-          <input
-            type="time"
-            value={get(s)}
-            aria-label={`${SLOT_NAME[s]} 시각`}
-            onChange={(e) => e.target.value && set(s, e.target.value)}
-          />
           <svg className="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
             <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
           </svg>
-        </label>
+        </button>
       ))}
       {props.hasBefore && gap <= 30 && (
         <div className="confirm-box" data-testid={`${props.id}-gap`}>
@@ -1392,6 +1396,18 @@ export function LifeTimes(props: {
         </div>
       )}
       <p className="why">설정 › 생활 시간에서 언제든 바꿀 수 있고, 모든 약에 같이 적용돼요</p>
+      {pick && (
+        <TimeSheet
+          title={`${pick === 'morning' ? '아침' : SLOT_NAME[pick]}은 몇 시에 먹나요?`}
+          sub="적은 시각에 그대로 알림이 울려요"
+          value={get(pick)}
+          onClose={() => setPick(null)}
+          onPick={(t) => {
+            set(pick, t)
+            setPick(null)
+          }}
+        />
+      )}
     </Screen>
   )
 }
@@ -1651,7 +1667,8 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
         ? x.lines.filter((l) => l.time !== t)
         : [...x.lines, { id: lineId(), slot: null, time: t, meal, amount }],
     }))
-  const [extra, setExtra] = useState('21:00')
+  // '＋ 시각' → TP1 시각 고르기(v4.8: 다른 약 시각 칩 줄 삭제)
+  const [adding, setAdding] = useState(false)
   const num = (v: string) => {
     const n = Number(v.replace(/\D/g, ''))
     return n > 0 ? n : null
@@ -1767,19 +1784,24 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
           <div className="chips">
             {times.map((l) => (
               <button key={l.id} className="chip on" onClick={() => toggleTime(l.time!, l.meal)}>
-                {l.time}
+                {ampm(l.time!)}
               </button>
             ))}
-            <label className="chip mn-plus-time">
+            <button className="chip" data-testid="MN321a-add-time" onClick={() => setAdding(true)}>
               ＋ 시각
-              <input
-                type="time"
-                value={extra}
-                onChange={(e) => setExtra(e.target.value)}
-                onBlur={() => extra && !hasTime(extra) && toggleTime(extra, 'any')}
-              />
-            </label>
+            </button>
           </div>
+          {adding && (
+            <TimeSheet
+              title="알림 시각 더하기"
+              value={times[times.length - 1]?.time ?? '21:00'}
+              onClose={() => setAdding(false)}
+              onPick={(t) => {
+                if (!hasTime(t)) toggleTime(t, 'any')
+                setAdding(false)
+              }}
+            />
+          )}
         </>
       )}
       <Next label="확인" testid="MN321a-ok" onClick={() => props.onSave(expandHours(m))} />

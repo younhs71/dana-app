@@ -14,6 +14,8 @@ import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
+import { TimeSheet } from '../ui/TimeSheet'
+import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
 import { ConsentTable } from './Onboarding'
 import { PersonChips } from './PersonChips'
@@ -84,6 +86,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
   const bodyOn = byPerson('body_ask') ? flag(myPs?.body_ask, true) : flag(ds?.body_ask, true)
   const nightOn = ds ? ds.night_close_on !== false : true
   const nightAt = String(ds?.night_close_time ?? '22:00').slice(0, 5)
+  const [pickNight, setPickNight] = useState(false)
   const setNight = async (row: Record<string, unknown>) => {
     await app.store.write('device_setting', ds ? { id: ds.id, ...row } : { id: newId(), ...row })
     app.bump()
@@ -197,16 +200,24 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
               <span className={nightOn ? 'switch on' : 'switch'} aria-hidden />
             </button>
             {nightOn && (
-              <label className="row place-row">
-                <strong className="grow">시각</strong>
-                <input
-                  className="field time"
-                  type="time"
-                  aria-label="밤 정리 시각"
-                  value={nightAt}
-                  onChange={(e) => e.target.value && setNight({ night_close_time: e.target.value })}
-                />
-              </label>
+              <div className="row place-row" data-testid="X5-night-time">
+                <span className="grow">밤 {ampmLabel(nightAt)}</span>
+                {/* 와이어프레임 B4 v4.7 X5: '시각 바꾸기' → TP1 시각 고르기 */}
+                <button className="link small x5-time" data-testid="X5-night-pick" onClick={() => setPickNight(true)}>
+                  시각 바꾸기
+                </button>
+              </div>
+            )}
+            {pickNight && (
+              <TimeSheet
+                title="밤 정리 알람은 몇 시에 울릴까요?"
+                value={nightAt}
+                onClose={() => setPickNight(false)}
+                onPick={(t) => {
+                  void setNight({ night_close_time: t })
+                  setPickNight(false)
+                }}
+              />
             )}
           </div>
         </>

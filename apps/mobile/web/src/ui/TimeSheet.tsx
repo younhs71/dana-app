@@ -1,0 +1,196 @@
+/**
+ * TP1 시각 고르기 공통 시트(와이어프레임 B4 v4.8 TP1 · TP1c, 화면명세 v4.11 2.3a,
+ * 디자인퍼블리싱가이드 v1.7 4-10 · dana-b4.css v1.5).
+ * 앱 안에서 시각을 고르는 곳은 모두 이 시트를 부른다(폰 기본 시각 고르기 · 원형 시계 · input type=time 쓰지 않음).
+ * 휠(오전/오후 · 시 · 5분) + ±10/30분 + 닫기/정하기만(희성님 12/18 단순화 · 와이어프레임 B4 v4.8 · 명세 v4.11 2.3a).
+ * 부른 화면이 제목 · 부제를 정하고, '이 시각으로 정하기'를 누르면 5분 단위 'HH:MM'을 돌려받는다.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { fromWheel, later, shiftTime, start5, toMin, wheelOf } from '../app/timePick'
+import { Sheet } from './kit'
+
+type Item = { key: string; label: string; value: number; off: boolean }
+
+/** 휠 한 줄(오전/오후 · 시 · 분): 한 행씩 끊어 멈추는 스크롤 · 행을 눌러도 고름. 가운데 행 = 지금 고른 값 */
+function WheelCol(props: {
+  id: string
+  name: string
+  items: Item[]
+  sel: number
+  cyclic: boolean
+  onPick: (v: number) => void
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const touched = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const blank = (k: string): Item => ({ key: k, label: '', value: Number.NaN, off: true })
+  const rows: Item[] = props.cyclic
+    ? [...props.items, ...props.items, ...props.items]
+    : [blank('a'), blank('b'), ...props.items, blank('c'), blank('d')]
+  const at = props.items.findIndex((x) => x.value === props.sel)
+  const selIdx = (props.cyclic ? props.items.length : 2) + Math.max(0, at)
+  const rowH = () => (box.current?.firstElementChild as HTMLElement | null)?.getBoundingClientRect().height || 32
+
+  // 고른 값이 바뀌면(칩 · ± · 숫자 · 휠) 가운데 행으로 맞춘다. 사용자가 굴린 것이 아니므로 손댐 표시는 지움
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    touched.current = false
+    el.scrollTop = (selIdx - 2) * rowH()
+  }, [selIdx])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const settle = () => {
+    const el = box.current
+    if (!el || !touched.current) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const it = rows[Math.round(el.scrollTop / rowH()) + 2]
+      touched.current = false
+      if (it && !it.off && it.value !== props.sel) props.onPick(it.value)
+      else el.scrollTop = (selIdx - 2) * rowH()
+    }, 120)
+  }
+  const touch = () => {
+    touched.current = true
+  }
+  return (
+    <div
+      ref={box}
+      className="col"
+      role="group"
+      aria-label={props.name}
+      onScroll={settle}
+      onPointerDown={touch}
+      onTouchStart={touch}
+      onWheel={touch}
+      onClick={(e) => {
+        const i = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i)
+        const it = rows[i]
+        if (it && !it.off) props.onPick(it.value)
+      }}
+    >
+      {rows.map((it, i) => {
+        const d = Math.abs(i - selIdx)
+        const cls = ['row', d === 0 ? 'on' : d === 1 ? 'near' : '', it.off && it.label ? 'off' : '']
+        const mid = props.cyclic ? i >= props.items.length && i < props.items.length * 2 : Boolean(it.label)
+        return (
+          <div
+            key={`${i}-${it.key}`}
+            className={cls.filter(Boolean).join(' ')}
+            data-i={i}
+            data-testid={mid ? `${props.id}-${props.name}-${it.key}` : undefined}
+            aria-current={d === 0 ? 'true' : undefined}
+          >
+            {it.label}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export type TimeSheetProps = {
+  /** 시트 제목(부른 화면이 정함: '아침은 몇 시에 먹나요?' · '언제 먹었어요?') */
+  title: string
+  /** 제목 아래 한 줄(부른 화면이 정함) */
+  sub?: string
+  /** 부른 화면의 지금 값 'HH:MM'(5분 단위가 아니면 가장 가까운 5분 칸에서 시작) */
+  value: string
+  /** TP1c 지난 시각만: 이 시각('HH:MM')보다 뒤는 회색 · 안 눌림 · 숫자로 적어도 안 넘어감 */
+  max?: string | null
+  /** 화면 이름표(TP1 · TP1b · TP1c) */
+  screenId?: string
+  onPick: (t: string) => void
+  onClose: () => void
+}
+
+export function TimeSheet(props: TimeSheetProps) {
+  const [value, setValue] = useState(() => start5(props.value, props.max))
+  const w = wheelOf(value)
+  const tooLate = (t: string) => later(t, props.max)
+  const id = props.screenId ?? (props.max ? 'TP1c' : 'TP1')
+  const pick = (t: string) => {
+    if (tooLate(t)) return
+    setValue(t)
+  }
+  const maxMin = props.max ? toMin(props.max) : Infinity
+  const hour24 = (pm: boolean, h12: number) => (h12 % 12) + (pm ? 12 : 0)
+
+  const ampmItems: Item[] = [
+    { key: 'am', label: '오전', value: 0, off: false },
+    { key: 'pm', label: '오후', value: 1, off: 12 * 60 > maxMin },
+  ]
+  const hourItems: Item[] = Array.from({ length: 12 }, (_, i) => i + 1).map((h) => ({
+    key: String(h),
+    label: `${h}시`,
+    value: h,
+    off: hour24(w.pm, h) * 60 > maxMin,
+  }))
+  const minItems: Item[] = Array.from({ length: 12 }, (_, i) => i * 5).map((m) => ({
+    key: String(m),
+    label: `${m}분`,
+    value: m,
+    off: hour24(w.pm, w.h12) * 60 + m > maxMin,
+  }))
+  const curMin = Number(value.slice(3, 5))
+
+  // 다른 시트(C10 · M8c · MN321a · R3 · F3b) 위에서도 열리므로 화면 맨 위(body)에 띄운다
+  return createPortal(
+    <Sheet title={props.title} onClose={props.onClose} className="time-sheet" screenId={id}>
+      {props.sub && <p className="sub">{props.sub}</p>}
+      <div className="time-wheel" data-testid={`${id}-wheel`}>
+        <WheelCol
+          id={id}
+          name="오전 오후"
+          items={ampmItems}
+          sel={w.pm ? 1 : 0}
+          cyclic={false}
+          onPick={(v) => pick(fromWheel({ pm: v === 1, h12: w.h12, m: curMin }))}
+        />
+        <WheelCol
+          id={id}
+          name="시"
+          items={hourItems}
+          sel={w.h12}
+          cyclic
+          onPick={(v) => pick(fromWheel({ pm: w.pm, h12: v, m: curMin }))}
+        />
+        <WheelCol
+          id={id}
+          name="분"
+          items={minItems}
+          sel={w.m5}
+          cyclic
+          onPick={(v) => pick(fromWheel({ pm: w.pm, h12: w.h12, m: v }))}
+        />
+      </div>
+      <div>
+        <p className="ts-cap">지금 고른 시각에서 옮기기</p>
+        <div className="step-row">
+          {[-30, -10, 10, 30].map((m) => (
+            <button
+              key={m}
+              type="button"
+              data-testid={`${id}-step-${m}`}
+              disabled={tooLate(shiftTime(value, m))}
+              onClick={() => pick(shiftTime(value, m))}
+            >
+              {m < 0 ? `−${-m}분` : `+${m}분`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="btn-row ts-foot">
+        <button type="button" className="btn l" data-testid={`${id}-close`} onClick={props.onClose}>
+          닫기
+        </button>
+        <button type="button" className="btn primary l" data-testid={`${id}-ok`} onClick={() => props.onPick(value)}>
+          이 시각으로 정하기
+        </button>
+      </div>
+    </Sheet>,
+    document.body,
+  )
+}

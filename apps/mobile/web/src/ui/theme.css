@@ -502,10 +502,6 @@ textarea.field {
 .place-row strong {
   font-size: var(--t-body-lg);
 }
-.field.time {
-  width: 9.5em;
-  flex: none;
-}
 .pad {
   padding: 12px 4px;
 }
