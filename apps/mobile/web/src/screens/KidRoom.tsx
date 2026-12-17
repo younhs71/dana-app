@@ -9,7 +9,7 @@ import { telHref } from '../data/tel'
 import { newId, todayIso } from '../data/store'
 import { Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
-import { fromMin, presetList, toMin } from '../app/timePick'
+import { fromMin, toMin } from '../app/timePick'
 import { faceOf, GuardianFace } from '../ui/faces'
 import { Face } from '../ui/yeonami'
 import facePic from '../assets/yeonami/face.webp'
@@ -387,10 +387,6 @@ export function ProxySheet(props: {
             <TimeSheet
               title="몇 시에 다시 물을까요?"
               value={fromMin(Math.ceil((toMin(nowHm) + 30) / 5) * 5)}
-              presets={presetList(
-                [30, 60, 90, 120, 180, 240].map((m) => fromMin(Math.ceil((toMin(nowHm) + m) / 5) * 5)),
-                null,
-              )}
               onClose={() => setPick(false)}
               onPick={(t) => {
                 setPick(false)

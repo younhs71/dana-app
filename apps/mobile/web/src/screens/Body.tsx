@@ -18,7 +18,7 @@ import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
 import { nowDate } from '../app/clock'
 import { TimeSheet } from '../ui/TimeSheet'
-import { ampmLabel, fromMin, presetList, shiftTime, toMin } from '../app/timePick'
+import { ampmLabel, fromMin, toMin } from '../app/timePick'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -243,11 +243,6 @@ export function SymptomRecord(props: {
                 sub={`지금(${ampmLabel(nowHm())})보다 뒤 시각은 못 골라요`}
                 value={at ?? fromMin(Math.floor(toMin(nowHm()) / 5) * 5)}
                 max={nowHm()}
-                presets={presetList(
-                  [60, 30, 0].map((m) => fromMin(Math.floor((toMin(nowHm()) - m) / 5) * 5)),
-                  null,
-                  3,
-                )}
                 onClose={() => setPickWhen(false)}
                 onPick={(t) => {
                   setAt(t)
@@ -1195,7 +1190,6 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
           sub={isToday ? `지금(${ampmLabel(nowHm())})보다 뒤 시각은 못 골라요` : undefined}
           value={clock}
           max={isToday ? nowHm() : null}
-          presets={presetList([shiftTime(clock, -60), shiftTime(clock, -30), clock], null, 3)}
           onClose={() => setPickClock(false)}
           onPick={(t) => {
             setClock(t)

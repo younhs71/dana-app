@@ -9,7 +9,7 @@ import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
 import { ICONS, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
-import { ampmLabel, presetList, shiftTime } from '../app/timePick'
+import { ampmLabel } from '../app/timePick'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
 import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Partial'
@@ -581,7 +581,6 @@ export function TakenTimeSheet(props: {
           sub={sameDay ? `지금(${ampmLabel(hm(now))})보다 뒤 시각은 못 골라요` : undefined}
           value={hm(chosen)}
           max={sameDay ? hm(now) : null}
-          presets={presetList([shiftTime(hm(planned), -60), shiftTime(hm(planned), -30), hm(planned)], null, 3)}
           onClose={() => setSheet(false)}
           onPick={(t) => {
             setDirect(t)

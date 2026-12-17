@@ -17,26 +17,12 @@
   scroll-snap-align: start;
   user-select: none;
 }
-/* 이름표 줄('자주 쓰는 시각' · '지금 고른 시각에서 옮기기'): 와이어프레임 12 · 굵게 · 보조색 */
+/* 이름표 줄('지금 고른 시각에서 옮기기'): 와이어프레임 12 · 굵게 · 보조색 */
 .time-sheet .ts-cap {
   margin: 0 0 6px;
   font-size: var(--t-xs);
   font-weight: var(--w-bold);
   color: var(--text-sub);
-}
-.time-sheet .ts-others > .chip {
-  flex: 1;
-  justify-content: center;
-}
-/* 숫자를 잘못 적었을 때: 빨강 아닌 먹색 한 줄(2.3a ③) */
-.time-sheet .ts-bad {
-  margin: 0;
-  font-size: var(--t-sm);
-  font-weight: var(--w-bold);
-  color: var(--text);
-}
-.time-sheet .field.num input {
-  min-width: 0;
 }
 .ts-foot > .btn.primary {
   flex: 2;

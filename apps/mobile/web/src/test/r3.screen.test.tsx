@@ -163,9 +163,11 @@ describe('D-056 시각 이후 모두', () => {
     const d = await schedule(ctx, me, '00:01')
     await ctx.store.answer(d.id, 'taken', { personId: me })
     renderWith(<BundleEdit bundleId={d.bundleId} onBack={vi.fn()} />, ctx, me)
-    // TP1 시각 고르기(와이어프레임 B4 v4.7): 시각 칸 → 숫자로 적기 1400 → 정하기
+    // TP1 시각 고르기: 시각 칸 → 휠 오후 · 2시 · 0분 → 정하기(00:01 → 14:00)
     fireEvent.click(await screen.findByTestId(`M7-time-${d.scheduleId}`))
-    fireEvent.change(screen.getByTestId('TP1-num'), { target: { value: '1400' } })
+    fireEvent.click(screen.getByTestId('TP1-오전 오후-pm'))
+    fireEvent.click(screen.getByTestId('TP1-시-2'))
+    fireEvent.click(screen.getByTestId('TP1-분-0'))
     fireEvent.click(screen.getByTestId('TP1-ok'))
     await act(async () => {
       fireEvent.click(await screen.findByRole('button', { name: '이후 모두' }))

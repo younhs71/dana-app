@@ -8,7 +8,7 @@ import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
-import { ampmLabel, presetList } from '../app/timePick'
+import { ampmLabel } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 
@@ -192,7 +192,6 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
         <TimeSheet
           title="진료는 몇 시예요?"
           value={tt || '10:00'}
-          presets={presetList(['09:00', '09:30', '10:00', '10:30', '11:00', '14:00'], tt || null)}
           onClose={() => setPickTime(false)}
           onPick={(t) => {
             setTime(t)

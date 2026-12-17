@@ -1,12 +1,13 @@
 /**
- * TP1 시각 고르기 공통 시트(와이어프레임 B4 v4.7 TP1 · TP1a · TP1b · TP1c, 화면명세 v4.10 2.3a,
- * 디자인퍼블리싱가이드 v1.6 4-10 · dana-b4.css v1.5).
+ * TP1 시각 고르기 공통 시트(와이어프레임 B4 v4.8 TP1 · TP1c, 화면명세 v4.11 2.3a,
+ * 디자인퍼블리싱가이드 v1.7 4-10 · dana-b4.css v1.5).
  * 앱 안에서 시각을 고르는 곳은 모두 이 시트를 부른다(폰 기본 시각 고르기 · 원형 시계 · input type=time 쓰지 않음).
- * 부른 화면이 제목 · 부제 · 자주 쓰는 시각 칩을 정하고, '이 시각으로 정하기'를 누르면 'HH:MM'을 돌려받는다.
+ * 휠(오전/오후 · 시 · 5분) + ±10/30분 + 닫기/정하기만(희성님 12/18 단순화 · 와이어프레임 B4 v4.8 · 명세 v4.11 2.3a).
+ * 부른 화면이 제목 · 부제를 정하고, '이 시각으로 정하기'를 누르면 5분 단위 'HH:MM'을 돌려받는다.
  */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ampmLabel, fromWheel, later, readTyped, shiftTime, toMin, wheelOf } from '../app/timePick'
+import { fromWheel, later, shiftTime, start5, toMin, wheelOf } from '../app/timePick'
 import { Sheet } from './kit'
 
 type Item = { key: string; label: string; value: number; off: boolean }
@@ -95,12 +96,8 @@ export type TimeSheetProps = {
   title: string
   /** 제목 아래 한 줄(부른 화면이 정함) */
   sub?: string
-  /** 처음 고른 값 'HH:MM' */
+  /** 부른 화면의 지금 값 'HH:MM'(5분 단위가 아니면 가장 가까운 5분 칸에서 시작) */
   value: string
-  /** ① 자주 쓰는 시각 칩 'HH:MM'(부른 화면이 정함 · 보통 6칸) */
-  presets: string[]
-  /** ⑤ TP1b 다른 약이 쓰는 시각(MN321a만). 비어 있으면 줄을 숨긴다 */
-  others?: { time: string; name: string }[]
   /** TP1c 지난 시각만: 이 시각('HH:MM')보다 뒤는 회색 · 안 눌림 · 숫자로 적어도 안 넘어감 */
   max?: string | null
   /** 화면 이름표(TP1 · TP1b · TP1c) */
@@ -110,28 +107,14 @@ export type TimeSheetProps = {
 }
 
 export function TimeSheet(props: TimeSheetProps) {
-  const [value, setValue] = useState(
-    props.value && /^\d{1,2}:\d{2}/.test(props.value) ? props.value.slice(0, 5) : '08:00',
-  )
-  const [typed, setTyped] = useState('')
+  const [value, setValue] = useState(() => start5(props.value, props.max))
   const w = wheelOf(value)
-  const read = readTyped(typed, w.pm)
   const tooLate = (t: string) => later(t, props.max)
-  const bad = read === 'bad' || (typeof read === 'string' && read !== 'bad' && tooLate(read))
-  const id = props.screenId ?? (props.max ? 'TP1c' : props.others?.length ? 'TP1b' : 'TP1')
-  // 칩 · 휠 · ±분 중 하나를 건드리면 숫자 칸은 지워지고 거기서부터 다시(2.3a)
+  const id = props.screenId ?? (props.max ? 'TP1c' : 'TP1')
   const pick = (t: string) => {
     if (tooLate(t)) return
-    setTyped('')
     setValue(t)
   }
-  const type = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 4)
-    setTyped(digits)
-    const r = readTyped(digits, w.pm)
-    if (typeof r === 'string' && r !== 'bad' && !tooLate(r)) setValue(r)
-  }
-  const ready = !typed || (typeof read === 'string' && !bad)
   const maxMin = props.max ? toMin(props.max) : Infinity
   const hour24 = (pm: boolean, h12: number) => (h12 % 12) + (pm ? 12 : 0)
 
@@ -153,36 +136,10 @@ export function TimeSheet(props: TimeSheetProps) {
   }))
   const curMin = Number(value.slice(3, 5))
 
-  const chip = (t: string, label: string, key: string) => (
-    <button
-      key={key}
-      type="button"
-      className={['chip', t === value ? 'on' : '', tooLate(t) ? 'dis' : ''].filter(Boolean).join(' ')}
-      data-testid={`${id}-chip-${key}`}
-      aria-pressed={t === value}
-      disabled={tooLate(t)}
-      onClick={() => pick(t)}
-    >
-      {label}
-    </button>
-  )
-  const others = (props.others ?? []).slice(0, 3)
   // 다른 시트(C10 · M8c · MN321a · R3 · F3b) 위에서도 열리므로 화면 맨 위(body)에 띄운다
   return createPortal(
     <Sheet title={props.title} onClose={props.onClose} className="time-sheet" screenId={id}>
       {props.sub && <p className="sub">{props.sub}</p>}
-      <div>
-        <p className="ts-cap">자주 쓰는 시각</p>
-        <div className="chip-grid cols-3">{props.presets.map((t) => chip(t, ampmLabel(t), t.replace(':', '')))}</div>
-      </div>
-      {others.length > 0 && (
-        <div>
-          <p className="ts-cap">다른 약이 쓰는 시각</p>
-          <div className="chips ts-others">
-            {others.map((o) => chip(o.time, `${ampmLabel(o.time)} · ${o.name}`, `other-${o.time.replace(':', '')}`))}
-          </div>
-        </div>
-      )}
       <div className="time-wheel" data-testid={`${id}-wheel`}>
         <WheelCol
           id={id}
@@ -209,30 +166,6 @@ export function TimeSheet(props: TimeSheetProps) {
           onPick={(v) => pick(fromWheel({ pm: w.pm, h12: w.h12, m: v }))}
         />
       </div>
-      <label className={typed ? 'field num typing' : 'field num'}>
-        <span className="cap">숫자로 적기</span>
-        <input
-          className="val"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="off"
-          placeholder="예: 0830"
-          aria-label="숫자로 적기"
-          data-testid={`${id}-num`}
-          value={typed}
-          onChange={(e) => type(e.target.value)}
-        />
-        {typeof read === 'string' && !bad && (
-          <span className="tag confirm" data-testid={`${id}-num-result`}>
-            → {ampmLabel(read)}
-          </span>
-        )}
-      </label>
-      {bad && (
-        <p className="ts-bad" role="status" data-testid={`${id}-num-bad`}>
-          {read === 'bad' ? '시각을 다시 적어 주세요' : '지금보다 뒤 시각은 못 골라요'}
-        </p>
-      )}
       <div>
         <p className="ts-cap">지금 고른 시각에서 옮기기</p>
         <div className="step-row">
@@ -253,13 +186,7 @@ export function TimeSheet(props: TimeSheetProps) {
         <button type="button" className="btn l" data-testid={`${id}-close`} onClick={props.onClose}>
           닫기
         </button>
-        <button
-          type="button"
-          className="btn primary l"
-          data-testid={`${id}-ok`}
-          disabled={!ready}
-          onClick={() => props.onPick(value)}
-        >
+        <button type="button" className="btn primary l" data-testid={`${id}-ok`} onClick={() => props.onPick(value)}>
           이 시각으로 정하기
         </button>
       </div>

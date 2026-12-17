@@ -10,7 +10,7 @@ import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Chips, Field, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
-import { ampmLabel, presetList } from '../app/timePick'
+import { ampmLabel } from '../app/timePick'
 
 /**
  * B3 M7 묶음 고치기(와이어프레임 B4 v4.5): M6 시각 카드 하나(같은 시각 · 식전/식후의 일정들)를 고친다.
@@ -154,7 +154,6 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
         <TimeSheet
           title={`${slotName} 시각 바꾸기`}
           value={time}
-          presets={presetList(all.filter((x) => !x.deleted_at).map(timeOf), time)}
           onClose={() => setPick(false)}
           onPick={(t) => {
             setAt(t)

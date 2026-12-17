@@ -16,7 +16,6 @@ import {
   fromRead,
   lineId,
   linesFor,
-  liveItems,
   overlaps,
   pending,
   perDay,
@@ -39,10 +38,10 @@ import { hasOtherActiveBundle } from '../data/bundleStart'
 import { runScenarios } from '../data/scenarioRun'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
+import { josa } from '../app/josa'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { TimeSheet } from '../ui/TimeSheet'
-import { presetList } from '../app/timePick'
 import { Face, MoodPic } from '../ui/yeonami'
 
 /**
@@ -80,31 +79,6 @@ const STEP_NO: Record<Step, [number, number]> = {
 export function ampm(t: string): string {
   const [h, m] = t.split(':').map(Number)
   return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
-}
-
-/**
- * TP1b 다른 약이 쓰는 시각(2.3a ⑤): 같은 사람의 다른 약(이미 먹는 약 + 이번에 넣는 약)이 쓰는 알림 시각.
- * 이 약 자신은 빼고, 같은 시각은 한 칩(약 이름은 먼저 나온 것) — 이 약에 이미 있는 시각은 시트에서 뺀다
- */
-export type OtherTime = { time: string; name: string; med: string }
-function otherTimes(meds: DraftMed[], lifeAt: Partial<Record<Slot, string>>, known: OtherTime[]): OtherTime[] {
-  const out: OtherTime[] = [...known]
-  for (const m of meds)
-    if (!m.prn && !m.unknown)
-      for (const l of m.lines) {
-        const t = cellTime({ slot: l.slot, time: l.time }, lifeAt)
-        if (/^\d{2}:\d{2}$/.test(t)) out.push({ time: t, name: m.name || '약', med: m.id })
-      }
-  return out
-}
-function othersFor(all: OtherTime[], self: DraftMed): { time: string; name: string }[] {
-  const mine = new Set(self.lines.map((l) => l.time).filter(Boolean))
-  const seen = new Set<string>()
-  return all
-    .filter((o) => o.med !== self.id && !mine.has(o.time) && !seen.has(o.time) && (seen.add(o.time), true))
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .slice(0, 3)
-    .map(({ time, name }) => ({ time, name }))
 }
 
 const KINDS: { value: RepeatKind | 'prn'; label: string }[] = [
@@ -175,17 +149,6 @@ export function MedNew(props: {
     for (const s of SLOTS5) out[s] = life[s]?.at ?? DEFAULT_LIFE_TIME[s]
     return out
   }, [life])
-  // TP1b: 이미 먹는 약이 쓰는 알림 시각(약 이름 같이)
-  const known: OtherTime[] = liveItems(
-    curItems.filter((i) => !i.deleted_at),
-    current,
-    todayIso(),
-  ).flatMap((i) => {
-    const sc = curSchedules.find((x) => x.id === i.schedule_id && !x.deleted_at)
-    const med = current.find((x) => x.id === i.medication_id && !x.deleted_at)
-    const t = sc ? String(sc.fixed_time ?? (sc.slot ? (lifeAt[sc.slot as Slot] ?? '') : '')).slice(0, 5) : ''
-    return med && /^\d{2}:\d{2}$/.test(t) ? [{ time: t, name: shortName(String(med.name)), med: String(med.id) }] : []
-  })
 
   const blank = (): Draft => ({
     meds: [],
@@ -567,9 +530,9 @@ export function MedNew(props: {
               <Result
                 draft={draft}
                 cells={cellList}
+                lifeAt={lifeAt}
                 left={left.length}
                 end={end.date}
-                lifeAt={lifeAt}
                 onSummary={() => setSumEdit(true)}
                 onEdit={(c) => {
                   setCellKey(c.key)
@@ -661,8 +624,6 @@ export function MedNew(props: {
         return (
           <Manual
             draft={draft}
-            lifeAt={lifeAt}
-            known={known}
             dict={dict}
             progress={progress('MNA1')}
             onBack={back}
@@ -930,7 +891,7 @@ export function MedNew(props: {
   }
 
   function removeCell(c: Cell) {
-    // BR-12: 그 시간 칸의 복용 줄만 지움. 마지막 줄이면 '약을 아예 뺄까요?'
+    // BR-12: 그 시간 칸의 복용 줄만 지움. 마지막 줄이면 '[약 이름]을 정말로 빼나요?'
     for (const { med, line } of c.items) {
       if (c.prn || med.lines.length <= 1) {
         setRemoveAsk({ med, cell: c })
@@ -983,7 +944,6 @@ export function MedNew(props: {
       {view}
       {edit && (
         <MedSheet
-          others={otherTimes(draft.meds, lifeAt, known)}
           med={editing ?? null}
           cell={edit.cell ? cellList.find((c) => c.key === edit.cell) : undefined}
           dict={dict}
@@ -1022,8 +982,7 @@ export function MedNew(props: {
       {removeAsk && (
         <div className="dialog-bg">
           <div className="dialog" role="dialog" aria-label="약 빼기">
-            <h2>{shortName(removeAsk.med.name)}을 아예 뺄까요?</h2>
-            <p className="why">이 약의 마지막 시간이에요.</p>
+            <h2>{josa(shortName(removeAsk.med.name), '를')} 정말로 빼나요?</h2>
             <button
               className="btn l primary"
               onClick={() => {
@@ -1093,7 +1052,7 @@ function Result(props: {
             요약{d.dept ? ` · ${d.dept}` : ''} · 약 {d.meds.length}개
           </span>
           <span className="meta">
-            {monthDay(d.startDate)} {SLOT_NAME[d.firstSlot]}부터{props.end ? ` · 끝 ${monthDay(props.end)}` : ''}
+            {monthDay(d.startDate)} {SLOT_NAME[d.firstSlot]}부터{props.end ? ` · ${monthDay(props.end)}까지` : ''}
           </span>
         </span>
         <button className="btn xs" data-testid="MN31-sum-edit" onClick={props.onSummary}>
@@ -1136,7 +1095,7 @@ function Result(props: {
                   {SLOT_NAME[slot]} 시간 그대로 {meal}
                 </button>
                 <button className="chip" onClick={() => props.onEdit(c)}>
-                  직접
+                  직접 ›
                 </button>
               </div>
             </div>
@@ -1400,7 +1359,6 @@ export function LifeTimes(props: {
           title={`${pick === 'morning' ? '아침' : SLOT_NAME[pick]}은 몇 시에 먹나요?`}
           sub="적은 시각에 그대로 알림이 울려요"
           value={get(pick)}
-          presets={presetList(SLOTS5.map(get), get(pick))}
           onClose={() => setPick(null)}
           onPick={(t) => {
             set(pick, t)
@@ -1493,7 +1451,6 @@ function Camera(props: {
 
 /** MN321 약 추가 · 설정 공통 시트(+ MN321a 특수 주기) */
 function MedSheet(props: {
-  others?: OtherTime[]
   med: DraftMed | null
   cell?: Cell
   dict: DrugDict | null
@@ -1544,7 +1501,6 @@ function MedSheet(props: {
     return (
       <SpecialSheet
         med={m}
-        others={props.others}
         onClose={() => props.setSpecial(false)}
         onSave={(x) => (setM(x), props.setSpecial(false))}
       />
@@ -1570,25 +1526,40 @@ function MedSheet(props: {
       <p className="label">
         언제 먹나요? <small>여러 개 골라요</small>
       </p>
-      <div className="chips">
-        {SLOTS5.map((s) => (
+      <div className="chip-rows">
+        <div className="chip-row">
+          {SLOTS5.slice(0, 4).map((s) => (
+            <button
+              key={s}
+              className={slots.includes(s) ? 'chip on' : 'chip'}
+              aria-pressed={slots.includes(s)}
+              data-testid={`MN321-slot-${s}`}
+              onClick={() => toggleSlot(s)}
+            >
+              {SLOT_NAME[s]}
+            </button>
+          ))}
+        </div>
+        <div className="chip-row">
+          {SLOTS5.slice(4).map((s) => (
+            <button
+              key={s}
+              className={slots.includes(s) ? 'chip on' : 'chip'}
+              aria-pressed={slots.includes(s)}
+              data-testid={`MN321-slot-${s}`}
+              onClick={() => toggleSlot(s)}
+            >
+              {SLOT_NAME[s]}
+            </button>
+          ))}
           <button
-            key={s}
-            className={slots.includes(s) ? 'chip on' : 'chip'}
-            aria-pressed={slots.includes(s)}
-            data-testid={`MN321-slot-${s}`}
-            onClick={() => toggleSlot(s)}
+            className={m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on wide' : 'chip wide'}
+            data-testid="MN321-special"
+            onClick={() => props.setSpecial(true)}
           >
-            {SLOT_NAME[s]}
+            직접 · 특수 주기 ›
           </button>
-        ))}
-        <button
-          className={m.repeat.kind !== 'daily' || m.prn || m.lines.some((l) => l.time) ? 'chip on' : 'chip'}
-          data-testid="MN321-special"
-          onClick={() => props.setSpecial(true)}
-        >
-          직접 · 특수 주기 ›
-        </button>
+        </div>
       </div>
       <p className="why">아침 · 점심 · 저녁은 식후 기본이에요. 정한 시각에 그대로 울려요</p>
       <p className="label">
@@ -1650,13 +1621,7 @@ function MedSheet(props: {
 }
 
 /** MN321a 직접 입력 · 특수 주기 */
-function SpecialSheet(props: {
-  med: DraftMed
-  /** TP1b 다른 약이 쓰는 시각 후보(이 약 자신은 시트에서 뺌) */
-  others?: OtherTime[]
-  onClose: () => void
-  onSave: (m: DraftMed) => void
-}) {
+function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: DraftMed) => void }) {
   const [m, setM] = useState(props.med)
   const kind: RepeatKind | 'prn' = m.prn ? 'prn' : m.repeat.kind
   const [range, setRange] = useState<'cycle_days' | 'month_days'>(
@@ -1678,7 +1643,7 @@ function SpecialSheet(props: {
         ? x.lines.filter((l) => l.time !== t)
         : [...x.lines, { id: lineId(), slot: null, time: t, meal, amount }],
     }))
-  // '＋ 시각' → TP1b 시각 고르기(다른 약 시각 칩은 맞을 때만)
+  // '＋ 시각' → TP1 시각 고르기(v4.8: 다른 약 시각 칩 줄 삭제)
   const [adding, setAdding] = useState(false)
   const num = (v: string) => {
     const n = Number(v.replace(/\D/g, ''))
@@ -1816,10 +1781,7 @@ function SpecialSheet(props: {
           {adding && (
             <TimeSheet
               title="알림 시각 더하기"
-              sub="다른 약이 이미 쓰는 시각을 같이 쓸 수 있어요"
               value={times[times.length - 1]?.time ?? '21:00'}
-              presets={presetList([...presets.map((p) => p.time), ...times.map((l) => l.time!)], null)}
-              others={othersFor(props.others ?? [], m)}
               onClose={() => setAdding(false)}
               onPick={(t) => {
                 if (!hasTime(t)) toggleTime(t, 'any')
@@ -1933,8 +1895,6 @@ function SummarySheet(props: {
 /** MNA1 직접 입력: 한 화면에서 약을 계속 넣고, 끝난 약은 위에 카드로 쌓임(BR-06) */
 function Manual(props: {
   draft: Draft
-  lifeAt?: Partial<Record<Slot, string>>
-  known?: OtherTime[]
   dict: DrugDict | null
   progress?: [number, number]
   onBack: () => void
@@ -2071,7 +2031,6 @@ function Manual(props: {
       {special && (
         <SpecialSheet
           med={m}
-          others={otherTimes(props.draft.meds, props.lifeAt ?? {}, props.known ?? [])}
           onClose={() => setSpecial(false)}
           onSave={(x) => {
             setM(x)

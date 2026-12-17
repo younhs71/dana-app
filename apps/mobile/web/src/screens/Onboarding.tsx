@@ -79,7 +79,7 @@ const LEVEL_WORD = ['아주 약해요', '약해요', '보통', '심해요', '아
 /** 보호자 연결 진행 막대 2칸 이름(B4 v4.3 OG1 · OGN · OG8–OG9) */
 const GUARD_STEPS = ['연결', '알림']
 /** 환자 본인 길(OP1s …)은 첫 칸 이름이 '나' */
-const SELF_STEPS = ['나', '가족과 나누기', '병과 약', '알림·가족']
+const SELF_STEPS = ['내정보', '가족 초대', '병과 약', '알림설정']
 
 function hhmmNow() {
   return hhmm(nowDate().toISOString())
@@ -507,7 +507,7 @@ export function Onboarding(props: {
             <Ask
               kicker="시작하기"
               q="누구로 시작할까요?"
-              why="고른 쪽에 맞춰 다음 질문이 달라져요. 나중에 바꿀 수 있어요."
+              why="보호자를 선택하면 환자의 상황을 같이 보고 도와줄 수 있어요"
             />
             <Choice
               on={role === 'patient'}
@@ -530,7 +530,7 @@ export function Onboarding(props: {
               icon={ICONS.link}
               title="초대를 받았어요"
               testid="invited"
-              sub="가족이 보낸 링크나 6자리 코드로 이어요"
+              sub="가족이 보낸 링크나 6자리 코드로 시작해요"
               onClick={() => setRole('invited')}
             />
           </Screen>
@@ -733,10 +733,12 @@ export function Onboarding(props: {
             <Ask q={<>{subj} 언제 태어났어요?</>} why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요." />
             <YearPicker value={year} steps={[-10, -1, 1, 10]} onChange={setYear} label={`${age}세`} />
             <p className="field-hint">칸을 눌러 바로 써도 되고, 버튼으로 바꿔도 돼요</p>
-            <p className="label">
-              성별 <small>· 골라도, 안 골라도 돼요</small>
-            </p>
-            <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : (v as typeof sex))} />
+            <p className="label">성별</p>
+            <Chips
+              options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
+              value={sex}
+              onChange={(v) => setSex(sex === v ? '' : (v as typeof sex))}
+            />
             {/* D-049 · I-005: 본인 길만 */}
             {!isOther && (age <= 13 || age >= 65) && (
               <p className="notice-box">
@@ -928,8 +930,8 @@ export function Onboarding(props: {
             }
           >
             <Ask
-              q="언제 처음 진단받았어요?"
-              why={`${c.name}${conds.length > 1 ? ` · ${condIdx + 1}/${conds.length}` : ''} · 진단받은 해만 받아요. 모르면 건너뛰어도 돼요.`}
+              q={`${josa(c.name, '는')} 언제 진단받았어요?`}
+              why="진단받은 해를 알려주세요. 모르면 건너뛰어도 돼요."
             />
             <YearPicker
               value={c.year ?? THIS_YEAR}
@@ -938,10 +940,6 @@ export function Onboarding(props: {
               label={`${Math.max(0, THIS_YEAR - (c.year ?? THIS_YEAR))}년 됐어요`}
             />
             <p className="field-hint">연도를 바로 써도 되고 버튼으로 눌러도 돼요.</p>
-            <p className="notice-box">
-              <b>진료 한 장에 함께 적혀요</b>
-              언제부터 치료했는지 의사 선생님이 바로 봐요
-            </p>
           </Screen>
         )
       }

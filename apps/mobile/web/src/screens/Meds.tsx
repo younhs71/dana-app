@@ -8,7 +8,7 @@ import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
-import { ampmLabel, fromMin, presetList, shiftTime, toMin } from '../app/timePick'
+import { ampmLabel } from '../app/timePick'
 import { now as nowMs, nowDate } from '../app/clock'
 
 /**
@@ -182,7 +182,6 @@ function WhenChips(props: { value: string; onChange: (v: string) => void }) {
   const [sheet, setSheet] = useState(false)
   const d = nowDate()
   const now = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const near5 = fromMin(Math.floor(toMin(now) / 5) * 5)
   return (
     <div className="chips m8-when">
       {opts.map(([v, label]) => (
@@ -199,7 +198,6 @@ function WhenChips(props: { value: string; onChange: (v: string) => void }) {
           sub={`지금(${ampmLabel(now)})보다 뒤 시각은 못 골라요`}
           value={direct ? props.value : now}
           max={now}
-          presets={presetList([shiftTime(near5, -60), shiftTime(near5, -30), near5], null, 3)}
           onClose={() => setSheet(false)}
           onPick={(t) => {
             props.onChange(t)
@@ -467,7 +465,6 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
           <TimeSheet
             title={`${pickFor.slot ? SLOT_LABEL[pickFor.slot as Slot] : '직접'} 시각 바꾸기`}
             value={timeOf(pickFor)}
-            presets={presetList(currentSchedules(schedules, todayIso()).map(timeOf), timeOf(pickFor))}
             onClose={() => setPickFor(null)}
             onPick={(t) => {
               const s = pickFor

@@ -15,7 +15,7 @@ import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
-import { ampmLabel, presetList } from '../app/timePick'
+import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
 import { ConsentTable } from './Onboarding'
 import { PersonChips } from './PersonChips'
@@ -212,7 +212,6 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
               <TimeSheet
                 title="밤 정리 알람은 몇 시에 울릴까요?"
                 value={nightAt}
-                presets={presetList(['21:00', '21:30', '22:00', '22:30', '23:00', '23:30'], nightAt)}
                 onClose={() => setPickNight(false)}
                 onPick={(t) => {
                   void setNight({ night_close_time: t })
