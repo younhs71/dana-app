@@ -23,6 +23,7 @@ import {
   shortName,
   SLOT_NAME,
   SLOTS5,
+  lineDays,
   totalCount,
   totalTimes,
   type Cell,
@@ -704,7 +705,8 @@ export function MedNew(props: {
                     <span className="grow">
                       <span className="title">{shortName(med.name)}</span>
                       <span className="meta">
-                        {line && <Amount line={line} unit={med.unit} />} · {med.days ?? '-'}일 (총 {totalTimes(med)}회)
+                        {line && <Amount line={line} unit={med.unit} />} ·{' '}
+                        {(line && lineDays(med, line)) ?? med.days ?? '-'}일 (총 {totalTimes(med)}회)
                       </span>
                     </span>
                     <button className="btn xs" onClick={() => setEdit({ id: med.id, from: 'MN52', cell: c.key })}>
@@ -1115,8 +1117,8 @@ function Result(props: {
                     ) : line ? (
                       <>
                         <Amount line={line} unit={med.unit} />
-                        {!line.guess && med.days ? (
-                          <span className={med.daysCheck ? 'guess' : undefined}> ({med.days}일)</span>
+                        {!line.guess && lineDays(med, line) ? (
+                          <span className={med.daysCheck ? 'guess' : undefined}> ({lineDays(med, line)}일)</span>
                         ) : null}
                       </>
                     ) : null}
@@ -1506,7 +1508,7 @@ function MedSheet(props: {
       />
     )
   return (
-    <Sheet title={`${m.name || '약'} · 언제 먹나요?`} onClose={props.onClose} closeX screenId="MN321">
+    <Sheet title={`${shortName(m.name) || '약'} · 언제 먹나요?`} onClose={props.onClose} closeX screenId="MN321">
       <p className="label">약 이름</p>
       <MnField
         value={m.name}
@@ -1518,7 +1520,7 @@ function MedSheet(props: {
         <div className="chips">
           {m.nameChoices!.map((c) => (
             <button key={c} className="chip s check" onClick={() => setM({ ...m, name: c, nameChoices: [] })}>
-              {c}
+              {shortName(c)}
             </button>
           ))}
         </div>
@@ -1587,7 +1589,12 @@ function MedSheet(props: {
             data-testid="MN321-days"
             onChange={(e) => {
               const n = Number(e.target.value.replace(/\D/g, ''))
-              setM({ ...m, days: n > 0 ? Math.min(365, n) : null })
+              // 며칠분을 고치면 줄마다 다르던 며칠분(같은 약 여러 줄)도 이 값 하나로
+              setM({
+                ...m,
+                days: n > 0 ? Math.min(365, n) : null,
+                lines: m.lines.map((l) => ({ ...l, days: undefined })),
+              })
             }}
           />
           <p className={mismatch ? 'confirm-box' : 'why'} data-testid="MN321-total">

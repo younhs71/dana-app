@@ -46,7 +46,15 @@ export interface DoseLine {
   guess?: boolean
   /** 노란 '확인해 주세요'(ER-08): 점심 · 저녁 식전을 읽어 시각을 사람이 정함 */
   askTime?: boolean
+  /**
+   * 이 줄만의 며칠분(같은 약이 처방전에 여러 줄 · 희성님 12/18 '약 하나로 합치기'). 없으면 약의 며칠분.
+   * 약보다 짧으면 저장 때 schedule_item.ends_date(A-2 약마다 기간)로 그 줄만 먼저 끝난다
+   */
+  days?: number | null
 }
+
+/** 줄의 며칠분(줄 값이 없으면 약 값) */
+export const lineDays = (m: DraftMed, l: DoseLine): number | null => l.days ?? m.days
 
 export interface DraftMed {
   id: string
@@ -102,12 +110,12 @@ export function firstSlotAfter(now: string, life: Partial<Record<Slot, string>> 
 /** 하루 줄 수(필요할 때 약은 0) */
 export const perDay = (m: DraftMed) => (m.prn ? 0 : m.lines.length)
 
-/** CR-05 총 횟수 = 며칠분 × 하루 줄 수 */
-export const totalTimes = (m: DraftMed) => (m.days ?? 0) * perDay(m)
+/** CR-05 총 횟수 = 며칠분 × 하루 줄 수(줄마다 며칠분이 다르면 줄마다 더함) */
+export const totalTimes = (m: DraftMed) => (m.prn ? 0 : m.lines.reduce((a, l) => a + (lineDays(m, l) ?? 0), 0))
 
 /** CR-06 총 개수 = Σ(횟수 × 1회 양) */
 export function totalCount(m: DraftMed): number {
-  return (m.days ?? 0) * m.lines.reduce((a, l) => a + l.amount, 0)
+  return m.lines.reduce((a, l) => a + (lineDays(m, l) ?? 0) * l.amount, 0)
 }
 
 /** ½ 단위 표시 */
@@ -250,6 +258,36 @@ export const linesFor = (slots: Slot[], amount: number, guess = false): DoseLine
   slots.map((slot) => ({ id: lineId(), slot, time: null, meal: 'after', amount, guess: guess || undefined }))
 
 /**
+ * 같은 약이 처방전에 여러 줄(1회 양 · 칸 · 며칠분이 다름)이면 약 하나 + 복용 줄 n개로 합친다
+ * (희성님 12/18 '약 하나로 합치기' · D-B3-05 · CR-01). 같은 약 = 품목 코드가 같거나, 코드가 없으면 이름이 같음.
+ * - 줄마다 며칠분을 지킨다(DoseLine.days, 약의 며칠분 = 가장 긴 값)
+ * - 필요할 때 줄은 알림이 없는 다른 종류라 합치지 않고 같은 이름의 '필요할 때' 약으로 둔다
+ * - 칸이 겹치거나(같은 칸 두 줄) 아직 모르는 약(MN32 회색)은 합치지 않는다(사람이 MN32에서 정함)
+ */
+export function mergeSame(list: DraftMed[]): DraftMed[] {
+  const out: DraftMed[] = []
+  const idOf = (m: DraftMed) => m.registry ?? `name:${m.name.replace(/\s+/g, '')}`
+  for (const m of list) {
+    const into = m.prn || m.unknown ? undefined : out.find((o) => !o.prn && !o.unknown && idOf(o) === idOf(m))
+    const clash = into && m.lines.some((l) => into.lines.some((x) => x.slot === l.slot && x.time === l.time))
+    if (!into || clash || m.unit !== into.unit) {
+      out.push(m)
+      continue
+    }
+    const days = Math.max(into.days ?? 0, m.days ?? 0) || null
+    into.lines = [
+      ...into.lines.map((l) => ({ ...l, days: l.days ?? into.days })),
+      ...m.lines.map((l) => ({ ...l, days: l.days ?? m.days })),
+    ].map((l) => (l.days === days ? { ...l, days: undefined } : l))
+    into.days = days
+    if (m.daysCheck) into.daysCheck = true
+    const order = SLOTS5
+    into.lines.sort((a, b) => order.indexOf(a.slot!) - order.indexOf(b.slot!))
+  }
+  return out
+}
+
+/**
  * BR-03 읽은 결과 나누기: 모두 명확 → MN31 / 하나라도 모름 → MN32 / 하나도 못 읽음 → MN2e.
  * 명확 = 사전에서 확실히 맞춘 이름 + 하루 횟수를 앎 + 함량 형제 없음(ER-16).
  * 단 보험 코드와 읽은 함량이 둘 다 맞으면 함량 형제가 있어도 명확(희성님 12/18 · D-B3-05)
@@ -260,9 +298,11 @@ export function fromRead(
   dict: DrugDict | null,
   base: Omit<Draft, 'meds' | 'dept' | 'hospital' | 'received' | 'fromPhoto'>,
 ): { draft: Draft; clear: boolean } {
-  const list: DraftMed[] = meds.map((c) => {
+  const read: DraftMed[] = meds.map((c) => {
     const times = c.times ?? env.timesPerDay
-    const slots = slotsForTimes(times)
+    // 용법 글에서 칸을 읽었으면 그 칸(D-B3-05), 아니면 하루 횟수로 기본 칸(CR-03)
+    const slots = c.when?.slots.length ? c.when.slots : slotsForTimes(times)
+    const prn = Boolean(c.when?.prn) && !c.when?.slots.length
     const siblings = dict && !c.needsCheck && !c.strengthSure ? dict.siblings(c.name) : []
     const choices = siblings.length
       ? siblings
@@ -271,19 +311,26 @@ export function fromRead(
         : []
     const guess = !(c.amount > 0)
     const days = c.days ?? env.days
+    const lines = prn
+      ? linesFor(['morning'], guess ? 1 : c.amount, guess)
+      : linesFor(slots, guess ? 1 : c.amount, guess).map((l) =>
+          c.when?.before.includes(l.slot!) && (l.slot === 'lunch' || l.slot === 'dinner') ? { ...l, askTime: true } : l,
+        )
     return {
       id: newId(),
       name: c.name,
       ...(c.itemSeq && !c.needsCheck ? { registry: c.itemSeq } : {}),
       unit: c.unit || '정',
-      days,
-      ...(days !== null && days !== undefined && days > DAYS_CHECK_OVER ? { daysCheck: true } : {}),
+      days: prn ? null : days,
+      ...(!prn && days !== null && days !== undefined && days > DAYS_CHECK_OVER ? { daysCheck: true } : {}),
       repeat: DAILY,
-      lines: linesFor(slots, guess ? 1 : c.amount, guess),
-      unknown: slots.length === 0 || c.needsCheck || siblings.length > 0,
+      lines,
+      ...(prn ? { prn: { maxPerDay: times ?? null } } : {}),
+      unknown: (!prn && slots.length === 0) || c.needsCheck || siblings.length > 0,
       nameChoices: [...new Set(choices)].slice(0, 3),
     }
   })
+  const list = mergeSame(read)
   const draft: Draft = {
     ...base,
     meds: list,
@@ -363,8 +410,10 @@ export function toRows(d: Draft, person: string, startOverride: Record<string, s
   for (const m of d.meds) {
     if (m.prn) continue
     const start = startOverride[m.id] ?? d.startDate
-    const end = endDate(start, m.days)
     for (const l of m.lines) {
+      // 줄마다 며칠분이 다르면(같은 약 여러 줄) 그 줄만 먼저 끝난다(A-2 schedule_item.ends_date)
+      const end = endDate(start, lineDays(m, l))
+      const short = typeof l.days === 'number' && typeof m.days === 'number' && l.days < m.days
       const k = `${lineKey(l, m.repeat)}|${start}`
       let s = schedules.get(k)
       if (!s) {
@@ -395,7 +444,8 @@ export function toRows(d: Draft, person: string, startOverride: Record<string, s
         medication_id: m.id,
         amount: l.amount,
         starts_date: start, // A-2: 약마다 시작(앞 처방에 이어 먹으면 그다음 날)
-        ends_date: null, // A-2: 그만 먹을 때만 채움(약 떨어지는 날은 medication.ends_date)
+        // A-2: 그만 먹을 때 채움(약 떨어지는 날은 medication.ends_date). 같은 약의 짧은 줄은 그 줄 끝날(D-B3-05)
+        ends_date: short ? end : null,
       })
     }
   }

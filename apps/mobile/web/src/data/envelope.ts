@@ -55,6 +55,55 @@ export interface Candidate {
   days: number | null
   // 처방전 이름 앞에 찍힌 보험 코드(9자리). 있으면 약 이름 사전에서 정확히 찾는다(drugDict.ts)
   code?: string
+  // 용법 글('1일 2회, 점심, 저녁' · '취침전' · '증상 발현시')에서 읽은 칸 · 식전 칸 · 필요할 때(D-B3-05)
+  when?: Usage
+}
+
+export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
+export interface Usage {
+  /** 읽은 칸(시각 순서). 하루 횟수와 개수가 다르면 비움 */
+  slots: UsageSlot[]
+  /** 점심 · 저녁 '식전'으로 읽은 칸(ER-08: 시각을 사람이 확인) */
+  before: UsageSlot[]
+  /** '증상 발현시' · '필요시' · '통증시' 같은 필요할 때 약 */
+  prn: boolean
+}
+
+const PRN_WORDS = /(증상\s*발현|필요\s*시|필요할\s*때|통증\s*시|아플\s*때|발열\s*시|열\s*날\s*때|PRN)/i
+
+/**
+ * 용법 글 → 칸(D-B3-05 · 희성님 12/18 '약 하나로 합치기': 같은 약 줄을 합치려면 줄마다 칸을 알아야 함).
+ * 아침(식사) 전 · 공복 · 기상 → 아침 식전, 취침 · 자기 전 → 자기 전, 아침 · 점심 · 저녁 → 식후 칸.
+ * 하루 횟수를 알면 읽은 칸 수가 같을 때만 믿는다(설명 글의 '아침'이 섞이는 것 막기)
+ */
+export function readUsage(text: string, times: number | null): Usage | undefined {
+  const t = text.replace(/\s+/g, ' ')
+  const prn = PRN_WORDS.test(t)
+  const found: { slot: UsageSlot; at: number; before: boolean }[] = []
+  const take = (re: RegExp, slot: UsageSlot, before = false) => {
+    const m = t.match(re)
+    if (m && !found.some((f) => f.slot === slot)) found.push({ slot, at: m.index!, before })
+  }
+  take(/(취침\s*전|취침|자기\s*전|잠자기\s*전)/, 'bedtime')
+  take(/(아침\s*(?:식사\s*)?(?:\d+\s*분\s*)?(?:식전|전)|공복|기상)/, 'before_breakfast')
+  if (!found.some((f) => f.slot === 'before_breakfast')) take(/아침/, 'morning')
+  const meal = (word: string, slot: UsageSlot) => {
+    const m = t.match(new RegExp(`${word}\\s*(?:식사\\s*)?(?:\\d+\\s*분\\s*)?(식전|전)?`))
+    if (m) found.push({ slot, at: m.index!, before: Boolean(m[1]) })
+    return m
+  }
+  const lunch = meal('점심', 'lunch')
+  const dinner = meal('저녁', 'dinner')
+  // '점심, 저녁 식사 30분 전'처럼 식전이 뒤에 한 번만 적힌 것: 사이에 다른 말이 없으면 점심도 식전
+  const l = found.find((f) => f.slot === 'lunch')
+  const d = found.find((f) => f.slot === 'dinner')
+  if (lunch && dinner && l && d && d.before && !/[가-힣]/.test(t.slice(l.at + 2, d.at))) l.before = true
+  if (!found.length && !prn) return undefined
+  const order: UsageSlot[] = ['before_breakfast', 'morning', 'lunch', 'dinner', 'bedtime']
+  let slots = found.map((f) => f.slot).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  if (times !== null && slots.length !== times) slots = []
+  const before = slots.filter((s) => found.find((f) => f.slot === s)?.before)
+  return { slots, before, prn }
 }
 
 export interface Envelope {
@@ -432,6 +481,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     if (days === null && d !== undefined && okDays(d)) days = d
   }
   const code = row.text.match(CODE_BEFORE_NAME)?.[1]
+  const when = readUsage(others, times)
   return {
     name: full.replace(/\s+/g, ' ').trim(),
     amount: amount ?? 1,
@@ -439,6 +489,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     times,
     days,
     ...(code ? { code } : {}),
+    ...(when ? { when } : {}),
   }
 }
 
@@ -703,6 +754,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       same.times = same.times ?? med.times
       same.days = same.days ?? med.days
       if (!same.code && med.code) same.code = med.code
+      if (!same.when && med.when) same.when = med.when
       // 표의 이름이 기준(안내 칸에서 함량을 잘못 읽은 이름으로 바꾸지 않음)
       if (!tableSame && same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
       continue
