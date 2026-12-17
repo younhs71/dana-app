@@ -1,7 +1,7 @@
 /* =====================================================================
  * dana-b4.css — 다나 디자인 시스템 v1.5 (B4 와이어프레임 v4.7 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
- * v1.5(12/17): 시각 고르기 시트 부품(.time-sheet · .time-wheel · .step-row · .chip-grid.cols-4) · 높이 토큰 --h-wheel 160 · --h-wheel-row 32 · --h-step 44 · 가이드 v1.7 4-10
+ * v1.5(12/17): 시각 고르기 시트 부품(.time-sheet · .time-wheel · .step-row · .chip-grid.cols-4) · 세기 칸 .level5(S1) · 높이 토큰 --h-wheel 160 · --h-wheel-row 32 · --h-step 44 · 가이드 v1.7 4-10
  * v1.4(12/13): 짧은 화면 규칙(가이드 11장: 높이 779 이하 간격 한 단계·여남이 작게) · 글자 아주 크게 1.3(12장) · 캐릭터 색 --face-bear 외 5종(X7c) · 시트 최대 높이·내부 스크롤
  * v1.3(12/12): 와이어프레임 그림 기준으로 고르기 카드(동그라미형) · 입력 칸 안 이름표 · 방 줄 아이콘 칸 · 꼬리표 · 완료 배지 · 탭 글자색 · 큰 질문 자동 줄바꿈 추가
  *
@@ -401,6 +401,16 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .step-row { display: flex; gap: 6px; }
 .step-row > button { flex: 1; height: var(--h-step); border-radius: var(--r-sm); border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-body); font-weight: var(--w-heavy); }
 .step-row > button:disabled { opacity: .35; }
+
+.level5 { display: flex; gap: 6px; }                                         /* 세기 1~5(S1): 주황 계열 단계 색 · 가이드 v1.7 4-11 */
+.level5 > button { flex: 1; padding: 8px 0; border-radius: var(--r-sm); border: 1px solid var(--line); font: inherit; font-weight: var(--w-heavy); color: var(--text); background: var(--bg-sunken); }
+.level5 > button small { display: block; font-size: var(--t-2xs); font-weight: var(--w-reg); }
+/* 단계가 올라갈수록 주황을 조금씩 더 섞음(연하게). 고른 칸은 다른 칩처럼 먹색 면 + 흰 글씨 */
+.level5 > .lv2 { background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface)); }
+.level5 > .lv3 { background: color-mix(in srgb, var(--accent-fill) 35%, var(--surface)); }
+.level5 > .lv4 { background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface)); }
+.level5 > .lv5 { background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface)); }
+.level5 > .on { background: var(--selected); border: 2px solid var(--selected); color: var(--on-selected); }
 
 /* ---------- 10 · 접근성 · 움직임 ---------- */
 :focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
