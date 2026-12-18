@@ -15,7 +15,7 @@ const click = async (el: HTMLElement) => {
 }
 const HH = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 
-/** 지금 막 답할 수 있는 회차(예정 시각 = 한 시간 안) 하나 */
+/** 지금 막 답할 수 있는 회차(약 시각이 막 지남, G-02 약 시각부터만 묻기) 하나 */
 async function dueDose(plannedHm = '12:00') {
   const { ctx, me } = await selfCtx()
   const b = newId()
@@ -30,7 +30,7 @@ async function dueDose(plannedHm = '12:00') {
     ends_date: null,
   })
   const d = (await ctx.store.doses(todayIso(), me))[0]
-  return { ctx, me, d, now: () => new Date(`${todayIso()}T11:10:00`) }
+  return { ctx, me, d, now: () => new Date(`${todayIso()}T12:10:00`) }
 }
 
 describe('C1 약 물음 · C9 조금 있다가', () => {

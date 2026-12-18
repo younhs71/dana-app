@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
@@ -40,19 +40,32 @@ async function dose(ctx: ReturnType<typeof makeCtx>, person: string, at: string)
   return (await ctx.store.doses(todayIso(), person))[0]
 }
 
-describe('D-060 · DEC-017 ①', () => {
-  it('UT-C1-03: 1시간 넘게 남은 회차는 시각만, 답 버튼 없음', async () => {
+describe('D-060 · G-02(12/19 약 시각부터만 묻기, 옛 DEC-017 ① 대신)', () => {
+  it('UT-C1-03: 약 시각 전 회차는 시각만, 답 버튼 없음 · 일찍 먹었어요 입구', async () => {
     const { ctx, me } = await family()
     const d = await dose(ctx, me, '12:00')
     renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T07:00:00`)} />, ctx, me)
     expect(await screen.findByTestId('C1-later')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '먹었어요' })).toBeNull()
+    expect(screen.getByTestId('C1-early')).toBeTruthy()
   })
-  it('UT-C1-04: 1시간 안이면 답 버튼', async () => {
+  it('UT-C1-04: D-617-06 약 시각 1시간 안이어도 아직 묻지 않음, 시각이 되면 답 버튼', async () => {
     const { ctx, me } = await family()
     const d = await dose(ctx, me, '12:00')
     renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T11:10:00`)} />, ctx, me)
+    expect(await screen.findByTestId('C1-later')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '먹었어요' })).toBeNull()
+    cleanup()
+    renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T12:00:00`)} />, ctx, me)
     expect(await screen.findByRole('button', { name: '먹었어요' })).toBeTruthy()
+  })
+  it('일찍 먹었어요 → 아직 시간 전이에요 · 적을게요 → 먹었어요 기록', async () => {
+    const { ctx, me } = await family()
+    const d = await dose(ctx, me, '12:00')
+    renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T07:00:00`)} />, ctx, me)
+    fireEvent.click(await screen.findByTestId('C1-early'))
+    fireEvent.click(await screen.findByRole('button', { name: '적을게요' }))
+    await waitFor(async () => expect((await ctx.store.doses(todayIso(), me))[0].status).toBe('taken'))
   })
 })
 

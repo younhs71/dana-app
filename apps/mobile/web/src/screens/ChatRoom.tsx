@@ -20,6 +20,8 @@ import { PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import {
   afterLines,
+  answeredAtOf,
+  earlierMissed,
   answerable,
   byPlanned,
   countDone,
@@ -32,6 +34,7 @@ import {
   useDoses,
 } from './Dose'
 import { BODY } from './HomeFirst'
+import { symptomLine } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
 import { newsLines, newsTitle } from '../data/newsLines'
 
@@ -47,10 +50,10 @@ function RiskWhere(props: { recordId: string }) {
 /** H1 '3시간 남음'(지났으면 '지금') */
 
 /** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
-function usePainToday(person: string | null): number {
+function useSymptomsToday(person: string | null): Row[] {
   return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', 50).filter(
     (r) => (r.local_date ? String(r.local_date) : localDay(r.created_at)) === todayIso() && !r.deleted_at,
-  ).length
+  )
 }
 
 export type ScenarioGo =
@@ -196,6 +199,8 @@ export function ChatRoom(props: {
   ].sort((a, b) => b.at - a.at)
   const family = links.filter((l) => l.guardian_id !== app.person && !l.deleted_at)
   const [plus, setPlus] = useState(false)
+  // D-617-10: 답 칸이 받을 회차(대화의 약 카드를 눌러 고름)
+  const [pick, setPick] = useState<string | null>(null)
   const [proxy, setProxy] = useState(false)
   const [health, setHealth] = useState<HealthKind | null>(null)
   const [healthDone, setHealthDone] = useState('')
@@ -338,7 +343,10 @@ export function ChatRoom(props: {
   const familyPhones = useFamilyPhones(app.person) ?? []
   const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
-  const painToday = usePainToday(app.person)
+  const symptomsToday = useSymptomsToday(app.person)
+  const painToday = symptomsToday.length
+  // D-617-10: 답한 시각(먹은 시각 · 고친 시각) — 그때 이미 지난 약 시각을 '알려 드릴게요'로 말하지 않게
+  const occToday = useRows('dose_occurrence', app.person ? { person_id: app.person, local_date: todayIso() } : null)
   const roomBundles = useRows('med_bundle', where)
   const visits = useRows('visit', where)
   const roomItems = useRows('schedule_item', where)
@@ -438,7 +446,7 @@ export function ChatRoom(props: {
     )
   else if (catchItem?.dose || asks)
     foot = (
-      <DoseAnswerBar doses={catchItem?.dose ? [catchItem.dose] : doses} force={Boolean(catchItem?.dose)}>
+      <DoseAnswerBar doses={catchItem?.dose ? [catchItem.dose] : doses} force={Boolean(catchItem?.dose)} pick={pick}>
         {catchItem && (
           <button className="btn text" onClick={() => setCatchUp(false)}>
             나중에
@@ -510,21 +518,47 @@ export function ChatRoom(props: {
         at: localToDate(d.plannedAt).getTime(),
         day: todayIso(),
         key: `dose-${d.id}`,
-        node: <DoseCard key={d.id} dose={d} bar />,
+        node: <DoseCard key={d.id} dose={d} bar onPick={() => setPick(d.id)} />,
       })),
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
+  // D-617-09 · CT-12-01: 아픈 곳을 적으면 대화에 '머리 · 보통 1:31 기록됨' 한 줄(적은 시각 자리)
+  for (const r of symptomsToday)
+    items.push({
+      at: Date.parse(String(r.created_at ?? '')) || 0,
+      day: todayIso(),
+      key: `sym-${r.id}`,
+      node: (
+        <>
+          <div className="line" data-testid="C2-symptom-line">
+            {symptomLine(r)}
+          </div>
+          {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
+          {self && <Say>적어 뒀어요</Say>}
+        </>
+      ),
+    })
+  // G-05(추천안): 앞 약이 답 없이 지났는데 뒤 약 물음이 오면, 뒤 약 카드 바로 위에 한 줄(권유 없이 사실만)
+  const missed = earlierMissed(doses, now)
+  if (self && missed)
+    items.push({
+      at: localToDate(missed.later.plannedAt).getTime() - 1,
+      day: todayIso(),
+      key: `missed-${missed.earlier.id}`,
+      node: <Say>{slotName(missed.earlier)} 기록이 아직 없어요</Say>,
+    })
   // D-617-04: 한 번 한 말은 바뀌지 않게 — 답한 회차마다, 그 뒤 약 시각(미룬 시각 아님)으로
+  // D-617-10: 답할 때 이미 지난 약 시각이면 '알려 드릴게요'를 붙이지 않는다
   if (self)
-    for (const d of afterLines(doses))
+    for (const d of afterLines(doses, answeredAtOf(occToday)))
       items.push({
         at: localToDate(d.done.plannedAt).getTime() + 1,
         day: todayIso(),
         key: `after-${d.done.id}`,
         node: (
           <Say>
-            {d.done.status === 'taken' ? '잘 챙기셨어요. ' : '알았어요. '}
-            {slotName(d.then)}은 {hhmm(d.then.plannedAt)}에 알려 드릴게요
+            {d.done.status === 'taken' ? '잘 챙기셨어요.' : '알았어요.'}
+            {d.then ? ` ${slotName(d.then)}은 ${hhmm(d.then.plannedAt)}에 알려 드릴게요` : ''}
           </Say>
         ),
       })
