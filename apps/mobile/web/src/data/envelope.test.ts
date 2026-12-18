@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseEnvelope, slotsFor } from './envelope'
+import { measureSkew, parseEnvelope, slotsFor, type OcrLine } from './envelope'
 
 const L = (...t: string[]) => t.map((text) => ({ text }))
 const TODAY = '2026-12-05'
@@ -352,6 +352,75 @@ describe('UT-COM-11 약봉투 읽기', () => {
       ['약가나정', 1, 3, 5],
       ['약다라캡슐', 1, 2, 5],
     ])
+  })
+
+  describe('D-617-11 넓은 처방전 표가 조금 기울면 줄이 섞이던 것', () => {
+    // 약품명 · 1회량 · 1일 횟수 · 일수 · 복용법 표(합성 처방전 모양). 한 줄 높이 44, 표 너비 약 900
+    const cells: [string, number, number, number, number][] = [
+      ['문서번호: 시험-01', 66, 212, 248, 27],
+      ['환자: 하늘이', 66, 252, 180, 26],
+      ['발행일: 2026-11-01', 66, 292, 241, 26],
+      ['발행기관: 가상의원', 66, 332, 230, 26],
+      ['약품명', 66, 395, 63, 24],
+      ['1회량', 520, 395, 54, 22],
+      ['1일 횟수', 651, 395, 96, 28],
+      ['일수', 829, 395, 42, 22],
+      ['복용법', 949, 395, 63, 22],
+      ['약가나정 5mg', 66, 446, 170, 28],
+      ['0.5', 518, 447, 33, 18],
+      ['2', 661, 447, 11, 18],
+      ['3', 830, 447, 10, 17],
+      ['식후', 949, 447, 41, 22],
+      ['약다라캡슐 10mg', 66, 490, 204, 27],
+      ['1', 520, 491, 5, 16],
+      ['3', 663, 491, 10, 18],
+      ['5', 829, 491, 11, 18],
+      ['식전', 949, 491, 42, 22],
+      ['약마바정 25mg', 66, 535, 180, 24],
+      ['2', 517, 535, 11, 18],
+      ['1', 663, 535, 6, 17],
+      ['7', 829, 535, 11, 18],
+      ['취침 전', 949, 535, 71, 22],
+    ]
+    /** deg만큼 기운 사진(글자 인식은 기운 각도를 0으로 줄 때가 있음 → a 없이) */
+    const tilted = (deg: number, drop: string[] = []): OcrLine[] => {
+      const r = (deg * Math.PI) / 180
+      return cells
+        .filter(([t, x]) => !drop.includes(`${t}@${x}`))
+        .map(([text, x, cy, w, h]) => {
+          const cx = x + w / 2
+          const nx = cx * Math.cos(r) - cy * Math.sin(r)
+          const ny = cx * Math.sin(r) + cy * Math.cos(r)
+          return { text, x: nx - w / 2, y: ny - h / 2, w, h, a: 0 }
+        })
+    }
+    const rowsOf = (lines: OcrLine[]) =>
+      parseEnvelope(lines, TODAY).meds.map((m) => [m.name, m.times, m.days, m.when?.slots ?? []])
+    const right = [
+      ['약가나정 5mg', 2, 3, []],
+      ['약다라캡슐 10mg', 3, 5, []],
+      ['약마바정 25mg', 1, 7, ['bedtime']],
+    ]
+
+    it('2~3° 기울어도 줄마다 제 값(다른 줄의 자기 전·일수가 붙지 않음)', () => {
+      for (const deg of [-3, -2.5, -2, 0, 2, 2.5, 3]) expect(rowsOf(tilted(deg)), `${deg}°`).toEqual(right)
+    })
+
+    it('숫자 한 자를 못 읽어도 그 칸만 비고 옆 줄 값을 가져오지 않는다', () => {
+      const got = rowsOf(tilted(3, ['2@661']))
+      expect(got[0]).toEqual(['약가나정 5mg', null, 3, []])
+      expect(got.slice(1)).toEqual(right.slice(1))
+      const got2 = rowsOf(tilted(-3, ['7@829']))
+      expect(got2[2]).toEqual(['약마바정 25mg', 1, null, ['bedtime']])
+      expect(got2.slice(0, 2)).toEqual(right.slice(0, 2))
+    })
+
+    it('조각 자리로 기울기를 잰다', () => {
+      // 짝마다 글자 높이 1/4 안이면 맞다고 보는 어림값(같은 방향, 1° 안 · 같은 표면 0°에 가까운 쪽)
+      expect(measureSkew(tilted(3))).toBeGreaterThanOrEqual(2)
+      expect(measureSkew(tilted(-2))).toBeLessThanOrEqual(-1)
+      expect(measureSkew(tilted(0))).toBe(0)
+    })
   })
 
   it('하루 횟수 → 처음 고를 때', () => {
