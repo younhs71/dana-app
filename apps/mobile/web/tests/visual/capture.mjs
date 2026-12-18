@@ -544,6 +544,23 @@ await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4·OGNa·X6m', async () 
       guardian_id: d.app.me,
       permission: 'manage',
     })
+    // GM8 '알림 받기' 줄: 보호자 처음 값(놓쳤을 때만 켬 · 많이 아플 때 · 진료 · 약 끝)
+    for (const [kind, enabled] of [
+      ['on_time', false],
+      ['no_record', true],
+      ['risk_card', true],
+      ['daily_summary', false],
+      ['visit', true],
+      ['end_soon', true],
+    ])
+      await d.store.write('alert_pref', {
+        id: crypto.randomUUID(),
+        person_id: id,
+        receiver_id: d.app.me,
+        kind,
+        enabled,
+        ...(kind === 'no_record' ? { delay_min: 30 } : {}),
+      })
     d.app.bump()
   })
   await page.waitForTimeout(300)
