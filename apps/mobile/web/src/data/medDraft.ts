@@ -126,14 +126,56 @@ export function amountText(n: number, unit = '정'): string {
   return `${whole}${half ? '½' : ''}${unit}`
 }
 
-/** CR-09 끝나는 날 = 시작일 + 며칠분 − 1, 묶음은 가장 늦은 약 */
+/** 며칠분으로 끝나는 날 = 시작일 + 며칠분 − 1 (첫날에 그 줄을 먹을 수 있을 때) */
 export function endDate(start: string, days: number | null): string | null {
   return days && days > 0 ? addDays(start, days - 1) : null
 }
-export function draftEnd(d: Draft): { date: string | null; by: string | null } {
+
+/**
+ * 줄의 첫 복용일(CR-09 v4.14 · D-B4-07): 묶음 시작일 첫날에 '첫 복용 칸'(CR-08)보다 앞선 줄은 이미 지났으니
+ * 다음 날부터 먹는다(매일 먹는 약만). 그래야 총 횟수(CR-05)가 모두 들어간다.
+ * 예) 오전 10시에 아침 약 3일분 → 첫 복용 칸 점심 → 아침 줄은 19일부터 21일까지 3번.
+ * 앞 처방에 이어 먹는 약(startOverride)은 그날 모든 칸을 먹으므로 밀지 않는다.
+ */
+export function lineStart(
+  d: Pick<Draft, 'startDate' | 'firstSlot'>,
+  m: Pick<DraftMed, 'repeat'>,
+  l: Pick<DoseLine, 'slot' | 'time'>,
+  start: string = d.startDate,
+  life: Partial<Record<Slot, string>> = {},
+): string {
+  if (start !== d.startDate || m.repeat.kind !== 'daily') return start
+  // 첫 복용 칸 바로 앞 칸의 시각까지는 지났다고 본다(CR-08: 첫 칸 = 등록 시각 뒤 가장 가까운 칸)
+  const order: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
+  const prev = order[order.indexOf(d.firstSlot) - 1]
+  if (!prev) return start
+  return cellTime(l, life) <= cellTime({ slot: prev, time: null }, life) ? addDays(start, 1) : start
+}
+
+/** CR-09 약의 끝나는 날 = 줄마다(첫 복용일 + 그 줄 며칠분 − 1) 중 가장 늦은 날 */
+export function medEnd(
+  d: Pick<Draft, 'startDate' | 'firstSlot'>,
+  m: DraftMed,
+  start: string = d.startDate,
+  life: Partial<Record<Slot, string>> = {},
+): string | null {
+  if (m.prn) return null
+  let best: string | null = null
+  for (const l of m.lines) {
+    const e = endDate(lineStart(d, m, l, start, life), lineDays(m, l))
+    if (e && (!best || e > best)) best = e
+  }
+  return best ?? endDate(start, m.days)
+}
+
+/** CR-09 묶음의 끝나는 날 = 약 중 가장 늦은 날 */
+export function draftEnd(
+  d: Draft,
+  life: Partial<Record<Slot, string>> = {},
+): { date: string | null; by: string | null } {
   let best: { date: string | null; by: string | null } = { date: null, by: null }
   for (const m of d.meds) {
-    const e = endDate(d.startDate, m.days)
+    const e = medEnd(d, m, d.startDate, life)
     if (e && (!best.date || e > best.date)) best = { date: e, by: m.name }
   }
   return best
@@ -373,7 +415,12 @@ export function overlaps(d: Draft, current: Row[], today: string, items: Row[] =
 }
 
 /** 저장할 줄(med_bundle 1 · medication n · dose_schedule · schedule_item · prn_rule). 같은 시간 칸은 일정 하나(CR-11) */
-export function toRows(d: Draft, person: string, startOverride: Record<string, string> = {}) {
+export function toRows(
+  d: Draft,
+  person: string,
+  startOverride: Record<string, string> = {},
+  life: Partial<Record<Slot, string>> = {},
+) {
   const id = (k: string) => uuid5(DOSE_NAMESPACE, `mn:${person}:${d.startDate}:${k}`)
   const bundleId = id(`bundle:${d.meds.map((m) => m.id).join(',')}`)
   const bundle = {
@@ -400,7 +447,7 @@ export function toRows(d: Draft, person: string, startOverride: Record<string, s
       is_prn: Boolean(m.prn),
       prescribed_date: d.received,
       days_supply: m.days,
-      ends_date: m.prn ? null : endDate(start, m.days),
+      ends_date: medEnd(d, m, start, life),
       remaining: m.days && !m.prn ? totalCount(m) : null,
       remind_before_end: !m.prn,
     }
@@ -409,11 +456,14 @@ export function toRows(d: Draft, person: string, startOverride: Record<string, s
   const items: Record<string, unknown>[] = []
   for (const m of d.meds) {
     if (m.prn) continue
-    const start = startOverride[m.id] ?? d.startDate
+    const medStart = startOverride[m.id] ?? d.startDate
+    const medLast = medEnd(d, m, medStart, life)
     for (const l of m.lines) {
+      // CR-09 v4.14: 첫날 이미 지난 칸의 줄은 다음 날부터(총 횟수가 다 들어가게)
+      const start = lineStart(d, m, l, medStart, life)
       // 줄마다 며칠분이 다르면(같은 약 여러 줄) 그 줄만 먼저 끝난다(A-2 schedule_item.ends_date)
       const end = endDate(start, lineDays(m, l))
-      const short = typeof l.days === 'number' && typeof m.days === 'number' && l.days < m.days
+      const short = end !== null && medLast !== null && end < medLast
       const k = `${lineKey(l, m.repeat)}|${start}`
       let s = schedules.get(k)
       if (!s) {

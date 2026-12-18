@@ -37,10 +37,13 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   const [amountOf, setAmountOf] = useState<Row | null>(null)
   const [stopOf, setStopOf] = useState<Row | null>(null)
   const [saved, setSaved] = useState('')
+  // 아직 시작 전인 카드(M6 '내일부터' · CR-09 첫날 지난 칸은 다음 날부터)는 그 시작일의 약을 보인다
+  const starts = schedules.map((s) => String(s.starts_date ?? '')).filter((d) => d > today)
+  const seenOn = schedules.length > 0 && starts.length === schedules.length ? starts.sort()[0] : today
   const inCell = liveItems(
     items.filter((i) => props.scheduleIds.includes(String(i.schedule_id)) && !i.deleted_at),
     meds,
-    today,
+    seenOn,
   )
   const cellMeds = meds.filter((m) => inCell.some((i) => i.medication_id === m.id) && !m.deleted_at)
   const [memoFor, setMemoFor] = useState<string | null>(null)

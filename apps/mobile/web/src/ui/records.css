@@ -10,6 +10,12 @@
   padding: 0 var(--s-2);
 }
 
+/* R3 얼마나 오래: 글자 '아주 크게'에서도 '더 길게'가 한 줄(D-R16-02) */
+.chips.fill.dur > .chip {
+  padding: 0 var(--s-1);
+  white-space: nowrap;
+}
+
 /* X8 진료 일정 */
 .x8-group {
   display: flex;

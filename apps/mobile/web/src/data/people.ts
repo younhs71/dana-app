@@ -272,6 +272,9 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
       ['목', 30],
       ['피곤함', null],
       ['열', null],
+      // B4 v4.9 S1 8개(D-B4-03): 서버 PLACE_DEFAULTS와 같게
+      ['팔·다리', 30],
+      ['그 밖', null],
     ]
     for (const [i, [name, min]] of places.entries())
       await store.write('symptom_place', {

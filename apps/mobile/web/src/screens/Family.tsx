@@ -148,6 +148,7 @@ export function InviteAccept(props: {
       title=""
       onBack={props.onBack}
       progress={[1, 2]}
+      fill={link ? 100 : 66} /* B4 v4.9: OGL 받은 링크 100 · OG2 6자리 코드 66 */
       steps={['연결', '알림']}
       footer={
         <>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Slot } from './planner'
 import {
   DAILY,
   amountText,
@@ -18,7 +19,7 @@ import {
   type DraftMed,
 } from './medDraft'
 
-const med = (id: string, name: string, days: number, slots = ['morning', 'dinner'] as const): DraftMed => ({
+const med = (id: string, name: string, days: number, slots: readonly Slot[] = ['morning', 'dinner']): DraftMed => ({
   id,
   name,
   unit: '정',
@@ -62,6 +63,36 @@ describe('B3 새 약 등록 계산(medDraft)', () => {
   it('CR-09 끝나는 날은 묶음에서 가장 늦은 약', () => {
     const d = draft([med('a', 'A약', 3), med('b', 'B약', 7)])
     expect(draftEnd(d)).toEqual({ date: '2026-12-13', by: 'B약' })
+  })
+
+  it('UT-MN31-CR09 D-B4-07 아침 지난 뒤 등록한 아침 약 3일분은 다음 날부터 3번(끝나는 날 +1)', () => {
+    const m = med('a', 'A약', 3, ['morning'])
+    const d = { ...draft([m]), startDate: '2026-12-18', firstSlot: firstSlotAfter('2026-12-18T10:00') }
+    expect(d.firstSlot).toBe('lunch')
+    expect(draftEnd(d)).toEqual({ date: '2026-12-21', by: 'A약' })
+    const r = toRows(d, 'p1')
+    expect(r.meds[0].ends_date).toBe('2026-12-21')
+    expect(r.schedules[0]).toMatchObject({ starts_date: '2026-12-19', ends_date: '2026-12-21' })
+    expect(r.items[0]).toMatchObject({ starts_date: '2026-12-19', ends_date: null })
+  })
+
+  it('UT-MN31-CR09 아침·저녁 약은 저녁 줄이 하루 먼저 끝남(총 횟수 그대로)', () => {
+    const m = med('a', 'A약', 3, ['morning', 'dinner'])
+    const d = { ...draft([m]), startDate: '2026-12-18', firstSlot: 'lunch' as const }
+    const r = toRows(d, 'p1')
+    expect(r.meds[0].ends_date).toBe('2026-12-21')
+    const by = Object.fromEntries(r.schedules.map((x) => [String(x.slot), x]))
+    expect(by.morning).toMatchObject({ starts_date: '2026-12-19', ends_date: '2026-12-21' })
+    expect(by.dinner).toMatchObject({ starts_date: '2026-12-18', ends_date: '2026-12-20' })
+    const dinnerItem = r.items.find((i) => i.schedule_id === by.dinner.id)
+    expect(dinnerItem?.ends_date).toBe('2026-12-20')
+  })
+
+  it('UT-MN31-CR09 첫 칸이 아침이면(아직 안 지남) 아침 식전도 그날부터', () => {
+    const m = med('a', 'A약', 3, ['before_breakfast', 'morning'])
+    const d = { ...draft([m]), startDate: '2026-12-18', firstSlot: 'morning' as const }
+    expect(draftEnd(d).date).toBe('2026-12-20')
+    expect(toRows(d, 'p1').schedules.every((x) => x.starts_date === '2026-12-18')).toBe(true)
   })
 
   it('CR-11 같은 시간 칸은 일정 하나, 약은 item으로 · 같은 입력이면 같은 id', () => {
