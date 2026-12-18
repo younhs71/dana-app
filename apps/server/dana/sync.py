@@ -36,6 +36,16 @@ FUTURE_COLUMNS = {("dose_occurrence", "taken_at"), ("prn_dose", "taken_at"), ("s
 PAST_DATES = {("med_bundle", "received_date"), ("medication", "prescribed_date")}
 
 
+def sent_at(raw: dict) -> datetime:
+    """말풍선 보낸 때(0048): 폰이 보낸 created_at(폰 시계). 없거나 형식이 틀리거나 미래면 서버 시각."""
+    now = rows.now()
+    try:
+        at = rows.to_db("chat_message", "created_at", "timestamptz", raw.get("created_at"))
+    except rows.InvalidValueError:
+        return now
+    return at if at is not None and at <= now + FUTURE_SLACK else now
+
+
 def occurrence_id(schedule_id: str, local_date: str) -> str:
     return str(uuid.uuid5(_NS, f"{schedule_id}:{local_date}"))
 
@@ -448,6 +458,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             v["device_id"] = actor.device_id
         validate(db, table, v, pid or "")
         v = derive(db, table, v, actor, new=True)
+        if table == "chat_message":
+            v["sent_at"] = sent_at(raw)
         try:
             with db.begin_nested():
                 rows.insert(db, table, v, actor_person=actor.person_id, actor_device=actor.device_id)

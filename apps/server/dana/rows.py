@@ -18,7 +18,7 @@ from . import crypto
 from . import schema_spec as spec
 from .schema import INFO, SYNC_COUNTER, TABLES
 
-SERVER_COLUMNS = {"version", "seq", "created_at", "updated_at", "updated_by", "updated_device"}
+SERVER_COLUMNS = {"version", "seq", "created_at", "created_by", "updated_at", "updated_by", "updated_device"}
 
 
 class InvalidValueError(ValueError):
@@ -163,6 +163,10 @@ def insert(db: Session, table: str, values: dict, *, actor_person: str | None, a
     v.setdefault("version", 1)
     v["seq"] = next_seq(db)
     v["created_at"] = ts
+    if "created_by" in names:
+        v.setdefault("created_by", actor_person)  # 0048: 만든 사람(person은 people.py가 넣은 값 그대로)
+    if "sent_at" in names:
+        v.setdefault("sent_at", ts)  # 0048: 말풍선 보낸 때(폰이 보낸 줄은 sync가 폰 시각으로 채움)
     if "updated_at" in names:
         v["updated_at"] = ts
     if "updated_by" in names:

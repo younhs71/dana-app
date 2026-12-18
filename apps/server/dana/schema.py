@@ -6,12 +6,13 @@
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 from . import schema_spec as spec
-from .db import Base
+from .db import Base, actor_default
 
 # models.py가 이미 가진 표
 _LEGACY = {"device", "web_bundle", "app_policy"}
@@ -37,6 +38,10 @@ _FK_BY_NAME = {
     "visit_id": "visit.id",
     "scenario_code": "scenario_def.code",
 }
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
 
 
 def sa_type(pg: str) -> sa.types.TypeEngine:
@@ -136,6 +141,19 @@ def _build(name: str, kind: str, cols: list) -> sa.Table:
         if (name, cname) in spec.ENUMS:
             vals = ", ".join(f"'{v}'" for v in spec.ENUMS[(name, cname)])
             columns.append(sa.CheckConstraint(f"{cname} IN ({vals})", name=f"ck_{name}_{cname}"))
+    for cname, _desc, pg, required, _default, cons, _prot, _src in spec.server_only(name, kind):
+        # 서버 전용 열(0048): 폰에 나가지 않는다(INFO에 없음). 사람 열은 요청의 행위자로, 시각은 지금으로 채운다
+        args = [sa.ForeignKey(cons.removeprefix("FK "))] if cons.startswith("FK ") else []
+        kw = {"nullable": not required}
+        if pg == "uuid":
+            kw["default"] = actor_default
+            if cname == "updated_by":
+                kw["onupdate"] = actor_default
+        elif pg == "timestamptz":
+            kw["default"] = _utcnow
+            if cname == "updated_at":
+                kw["onupdate"] = _utcnow
+        columns.append(sa.Column(cname, sa_type(pg), *args, **kw))
     for u in uniques:
         columns.append(sa.UniqueConstraint(*u, name=f"uq_{name}_{'_'.join(u)}"))
     names = {c[0] for c in _columns(name, kind, cols)}

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ... import errors
 from ...config import settings
-from ...db import get_db
+from ...db import get_db, set_actor
 from ...models import AdminAudit, AdminUser
 from . import cf_access
 
@@ -76,6 +76,7 @@ def current_admin(request: Request, db: Session = Depends(get_db)) -> Admin:
         raise errors.fail(errors.ADMIN_NOT_LISTED)
     user.last_seen_at = datetime.now(UTC)
     db.commit()
+    set_actor(db, user.id)  # 이 요청에서 쓰는 표의 created_by · updated_by = 이 관리자
     return Admin(id=user.id, alias=user.alias, role=user.role)
 
 

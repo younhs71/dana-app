@@ -126,3 +126,9 @@
 - [ ] D4 앱 X14a · X15 링크
 - [ ] 실기기 T-06~T-11(희성님 PC 스레드) · 첫 판 공개(희성님) · 개발자 인증 등록(2026-12 안, 희성님)
 - [ ] 고도화(보류): 선택 업데이트 안내 · SAS/CDN · QR · 비식별 통계 · versionCode 독립 · Play 비공개 테스트
+
+## 감사 열 · 데이터 사전 맞추기 (12/19)
+
+- [x] 공통 4열(created_at · created_by · updated_at · updated_by) 모든 표 · 로그 표 행위자 · chat_message.sent_at — 마이그레이션 0048, 서버 채우기, 시험 test_audit_columns.py
+- [x] 데이터 사전 v4.15(실제 DB 66표 · 892칸 대조) — docs/model · 드라이브 20_설계/공통
+- [ ] (MVP2) 칸별 변경 이력 표 · 로그 표 at → created_at 이름 통일

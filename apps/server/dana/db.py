@@ -16,6 +16,28 @@ class Base(DeclarativeBase):
     pass
 
 
+# ── 누가 썼나(공통 4열 created_by · updated_by, 데이터 사전 v4.15 2.3절) ─────────────────────────
+# 요청마다 행위자(폰 요청 = 그 폰의 사람 person.id, 관리자 요청 = admin_user.id, 서버 작업 = 없음)를 세션에 두고,
+# 세션이 연결을 잡을 때마다 연결 정보에 옮긴다. 표 열의 기본값(actor_default)이 그 값을 읽는다 →
+# ORM(add)과 Core(insert · update) 어느 쪽으로 써도 같은 값이 들어간다. 폰이 보낸 값은 쓰지 않는다(R17).
+ACTOR_KEY = "dana_actor"
+
+
+def set_actor(db: Session, actor_id: str | None) -> None:
+    """이번 요청의 행위자를 정한다(access.load_actor · 관리자 current_admin이 부른다)."""
+    db.info[ACTOR_KEY] = actor_id
+    db.connection().info[ACTOR_KEY] = actor_id
+
+
+def actor_default(ctx) -> str | None:  # noqa: ANN001 — SQLAlchemy 실행 문맥
+    return ctx.connection.info.get(ACTOR_KEY)
+
+
+@event.listens_for(Session, "after_begin")
+def _carry_actor(session: Session, _tx, conn) -> None:  # noqa: ANN001
+    conn.info[ACTOR_KEY] = session.info.get(ACTOR_KEY)
+
+
 def url() -> str:
     s = settings()
     if s.database_url:
@@ -41,6 +63,10 @@ def engine() -> Engine:
         @event.listens_for(eng, "do_connect")
         def _token(dialect, conn_rec, cargs, cparams):  # noqa: ANN001
             cparams["password"] = cred.get_token(_PG_SCOPE).token
+
+    @event.listens_for(eng, "checkin")
+    def _reset_actor(_dbapi_conn, rec):  # noqa: ANN001
+        rec.info.pop(ACTOR_KEY, None)  # 풀로 돌아간 연결에 앞 요청의 행위자가 남지 않게
 
     if eng.dialect.name == "postgresql":
 

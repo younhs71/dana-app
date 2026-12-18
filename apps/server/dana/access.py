@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import errors
 from . import schema_spec as spec
-from .db import get_db
+from .db import get_db, set_actor
 from .deps import current_device
 from .models import Device
 from .schema import TABLES
@@ -108,6 +108,7 @@ def load_actor(db: Session, device: Device) -> Actor:
         if device.role != "patient_phone":
             kind = None if kind == "child" else kind
     set_session(db, person_ids=set(allowed), me=me, device=dev)
+    set_actor(db, me)  # 공통 4열의 created_by · updated_by(서버 전용 표·서버만 아는 열)
     return Actor(dev, me, kind, allowed)
 
 

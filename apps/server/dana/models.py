@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .db import Base
+from .db import Base, actor_default
 
 
 def _now() -> datetime:
@@ -15,6 +15,24 @@ def _now() -> datetime:
 
 def _uuid() -> str:
     return str(uuid.uuid4())
+
+
+# 공통 4열(데이터 사전 v4.15 2.3절, 0048): 만든 때 · 만든 사람 ·고친 때 ·고친 사람.
+# 사람 = 폰 요청이면 person.id, 관리자 요청이면 admin_user.id, 서버 작업(배치 · CI)이면 비움. 서버가 채운다
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), default=_now)
+
+
+def _updated_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+def _created_by() -> Mapped[str | None]:
+    return mapped_column(Uuid(as_uuid=False), nullable=True, default=actor_default)
+
+
+def _updated_by() -> Mapped[str | None]:
+    return mapped_column(Uuid(as_uuid=False), nullable=True, default=actor_default, onupdate=actor_default)
 
 
 class Device(Base):
@@ -45,6 +63,10 @@ class Device(Base):
     # A5: 이 폰이 마지막으로 받아 간 약 사전 판(교정표 판 포함 ETag)과 때(기기별 적용 결과)
     dict_etag: Mapped[str | None] = mapped_column(String(40), nullable=True)
     dict_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class WebBundle(Base):
@@ -60,6 +82,10 @@ class WebBundle(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # A5: 거둬들인 묶음(아직 안 받은 폰에 주지 않음). 폰은 낮은 판으로 내려가지 않으므로 받은 폰은 그대로
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class AppPolicy(Base):
@@ -74,6 +100,11 @@ class AppPolicy(Base):
     switches: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 도움·문의 하루 한 번 묶음 메일을 마지막으로 보낸 때
     support_digest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 # ── 약 목록(공공데이터 · 식약처): 사람 기록이 아닌 공개 참고 자료. 폰으로 동기화하지 않고 서버 배치가 하루 한 번 채운다
@@ -98,6 +129,10 @@ class DrugItem(Base):
     canceled: Mapped[bool] = mapped_column(Boolean, default=False)
     seen_run: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class DrugPill(Base):
@@ -121,6 +156,10 @@ class DrugPill(Base):
     form_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     seen_run: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class DrugEasy(Base):
@@ -140,6 +179,10 @@ class DrugEasy(Base):
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     seen_run: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class DrugSync(Base):
@@ -156,6 +199,11 @@ class DrugSync(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 # ── 도움·문의(FR-COM-004~008, B4 v0.82 X10~X13a): 운영팀과 1:1. 주인(person_id)만 읽고 쓴다(RLS). 동기화 표가 아니다
@@ -185,6 +233,9 @@ class SupportTicket(Base):
     assignee: Mapped[str | None] = mapped_column(String(20), nullable=True)
     triage: Mapped[str | None] = mapped_column(String(10), nullable=True)
     purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # 0048 공통 4열
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class SupportMessage(Base):
@@ -196,6 +247,8 @@ class SupportMessage(Base):
     author: Mapped[str] = mapped_column(String(10))  # user / operator
     body: Mapped[bytes] = mapped_column(LargeBinary)  # 암호화
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 행위자(이용자 글 = person.id, 운영자 답 = admin_user.id)
+    created_by: Mapped[str | None] = _created_by()
 
 
 class SupportAttachment(Base):
@@ -241,6 +294,10 @@ class FaqItem(Base):
     version: Mapped[int] = mapped_column(Integer, default=0)
     draft_question: Mapped[str | None] = mapped_column(Text, nullable=True)
     draft_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class FaqFeedback(Base):
@@ -264,6 +321,10 @@ class AdminAccessLog(Base):
     action: Mapped[str] = mapped_column(String(30))
     target: Mapped[str | None] = mapped_column(String(40), nullable=True)
     ip_hash: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # 0048: 들어온 관리자(행위자). 대상 칸의 별명과 같은 사람
+    admin_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True, default=actor_default
+    )
 
 
 class AdminUser(Base):
@@ -283,6 +344,10 @@ class AdminUser(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class AdminAudit(Base):
@@ -314,6 +379,9 @@ class AdminSetting(Base):
     value: Mapped[str] = mapped_column(Text)
     updated_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
 
 
 # ── 운영 이력(관리자 웹 A1, DB-ADM-03 · 04 · 05). 기록 내용(이름 · 약 · 증상)은 두지 않는다. 보관 90일
@@ -380,6 +448,10 @@ class HouseholdAlias(Base):
     alias: Mapped[str] = mapped_column(String(10), unique=True)
     person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class TestHousehold(Base):
@@ -392,6 +464,10 @@ class TestHousehold(Base):
     label: Mapped[str] = mapped_column(String(10), unique=True)
     household_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("household_alias.id"), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class ErrorTally(Base):
@@ -439,6 +515,10 @@ class Transfer(Base):
     review_needed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     reviewed_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 # ── 공지 · 배너 · 문서 판(B6, DB-01·03). 운영자가 쓰고 모두 읽는다(관리자 웹 전까지는 초기 적재 스크립트)
@@ -457,6 +537,10 @@ class Notice(Base):
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     published: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class NoticeRead(Base):
@@ -486,6 +570,11 @@ class Banner(Base):
     ord: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(10), default="on")  # on / off
     version: Mapped[int] = mapped_column(Integer, default=1)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class PolicyDoc(Base):
@@ -503,6 +592,10 @@ class PolicyDoc(Base):
     reconsent_required: Mapped[bool] = mapped_column(Boolean, default=False)
     published: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 # ── A5 약 · OCR(DB-ADM-08): 교정표와 채점 결과. 약 이름 사전(공개 자료) 품목만 가리키고 사람 기록과 잇지 않는다
@@ -524,6 +617,9 @@ class OcrFixSet(Base):
     retest_result: Mapped[str | None] = mapped_column(String(10), nullable=True)
     retest_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
     retest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class OcrFixItem(Base):
@@ -540,6 +636,11 @@ class OcrFixItem(Base):
     item_seq: Mapped[str] = mapped_column(String(20))
     memo: Mapped[str | None] = mapped_column(String(100), nullable=True)
     ord: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class OcrEvalRun(Base):
@@ -559,6 +660,10 @@ class OcrEvalRun(Base):
     fake_matched: Mapped[int] = mapped_column(Integer)
     uploaded_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
 
 
 class AppRelease(Base):
@@ -584,3 +689,7 @@ class AppRelease(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    updated_at: Mapped[datetime] = _updated_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
