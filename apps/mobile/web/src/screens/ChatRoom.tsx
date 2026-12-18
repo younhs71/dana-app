@@ -20,6 +20,7 @@ import { PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
 import {
   afterLines,
+  answeredAtOf,
   answerable,
   byPlanned,
   countDone,
@@ -32,6 +33,7 @@ import {
   useDoses,
 } from './Dose'
 import { BODY } from './HomeFirst'
+import { symptomLine } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
 import { newsLines, newsTitle } from '../data/newsLines'
 
@@ -47,10 +49,10 @@ function RiskWhere(props: { recordId: string }) {
 /** H1 '3시간 남음'(지났으면 '지금') */
 
 /** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
-function usePainToday(person: string | null): number {
+function useSymptomsToday(person: string | null): Row[] {
   return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', 50).filter(
     (r) => (r.local_date ? String(r.local_date) : localDay(r.created_at)) === todayIso() && !r.deleted_at,
-  ).length
+  )
 }
 
 export type ScenarioGo =
@@ -338,7 +340,10 @@ export function ChatRoom(props: {
   const familyPhones = useFamilyPhones(app.person) ?? []
   const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
-  const painToday = usePainToday(app.person)
+  const symptomsToday = useSymptomsToday(app.person)
+  const painToday = symptomsToday.length
+  // D-617-10: 답한 시각(먹은 시각 · 고친 시각) — 그때 이미 지난 약 시각을 '알려 드릴게요'로 말하지 않게
+  const occToday = useRows('dose_occurrence', app.person ? { person_id: app.person, local_date: todayIso() } : null)
   const roomBundles = useRows('med_bundle', where)
   const visits = useRows('visit', where)
   const roomItems = useRows('schedule_item', where)
@@ -514,17 +519,30 @@ export function ChatRoom(props: {
       })),
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
+  // D-617-09 · CT-12-01: 아픈 곳을 적으면 대화에 '머리 · 보통 1:31 기록됨' 한 줄(적은 시각 자리)
+  for (const r of symptomsToday)
+    items.push({
+      at: Date.parse(String(r.created_at ?? '')) || 0,
+      day: todayIso(),
+      key: `sym-${r.id}`,
+      node: (
+        <div className="line" data-testid="C2-symptom-line">
+          {symptomLine(r)}
+        </div>
+      ),
+    })
   // D-617-04: 한 번 한 말은 바뀌지 않게 — 답한 회차마다, 그 뒤 약 시각(미룬 시각 아님)으로
+  // D-617-10: 답할 때 이미 지난 약 시각이면 '알려 드릴게요'를 붙이지 않는다
   if (self)
-    for (const d of afterLines(doses))
+    for (const d of afterLines(doses, answeredAtOf(occToday)))
       items.push({
         at: localToDate(d.done.plannedAt).getTime() + 1,
         day: todayIso(),
         key: `after-${d.done.id}`,
         node: (
           <Say>
-            {d.done.status === 'taken' ? '잘 챙기셨어요. ' : '알았어요. '}
-            {slotName(d.then)}은 {hhmm(d.then.plannedAt)}에 알려 드릴게요
+            {d.done.status === 'taken' ? '잘 챙기셨어요.' : '알았어요.'}
+            {d.then ? ` ${slotName(d.then)}은 ${hhmm(d.then.plannedAt)}에 알려 드릴게요` : ''}
           </Say>
         ),
       })

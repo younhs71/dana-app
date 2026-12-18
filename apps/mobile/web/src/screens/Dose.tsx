@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
-import type { Dose } from '../bridge/core'
+import type { Dose, Row } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
 import { ICONS, Sheet } from '../ui/kit'
@@ -654,13 +654,30 @@ export function todayState(d: Dose): string {
   return '아직'
 }
 
-/** D-617-04: 답한 회차마다 그 바로 뒤 약 시각의 회차(없으면 줄 없음) — 나중에 미루거나 답해도 지난 말은 그대로 */
-export function afterLines(doses: Dose[]): { done: Dose; then: Dose }[] {
+/** D-617-04: 답한 회차마다 그 바로 뒤 약 시각의 회차(없으면 줄 없음) — 나중에 미루거나 답해도 지난 말은 그대로.
+ * D-617-10: 답한 시각(answeredAt, 회차 id → ms)에 이미 지난 뒤 회차는 then을 비운다('알려 드릴게요' 없이 한 마디만) */
+export function afterLines(
+  doses: Dose[],
+  answeredAt: Record<string, number> = {},
+): { done: Dose; then: Dose | null }[] {
   const list = byPlanned(doses)
   return list.flatMap((d, i) => {
     if (!done(d)) return []
     const at = localToDate(d.plannedAt).getTime()
     const then = list.slice(i + 1).find((x) => localToDate(x.plannedAt).getTime() > at)
-    return then ? [{ done: d, then }] : []
+    if (!then) return []
+    const when = answeredAt[d.id]
+    return [{ done: d, then: when && localToDate(then.plannedAt).getTime() <= when ? null : then }]
   })
+}
+
+/** 회차 기록 줄 → 답한 시각(ms): 고친 시각(updated_at) · 먹은 시각 · 만든 시각 중 있는 것 */
+export function answeredAtOf(rows: Row[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const r of rows) {
+    const v = r.updated_at ?? r.taken_at ?? r.created_at
+    const ms = typeof v === 'number' ? v : Date.parse(String(v ?? ''))
+    if (Number.isFinite(ms) && ms > 0) out[String(r.id)] = ms
+  }
+  return out
 }
