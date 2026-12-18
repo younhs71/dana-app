@@ -216,7 +216,7 @@ export function useDoseAnswer(dose: Dose, now: Date) {
  * 본인 '먹었어요' · 보호자가 아이 대신 '먹였어요' · 어른 대신 '대신 적기'.
  * bar: 2차 G8 — 대화방에서는 카드에 약 이름·시각·양만 두고 답은 아래 고정 답 줄(DoseAnswerBar)에서
  */
-export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean }) {
+export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; onPick?: () => void }) {
   const app = useApp()
   const { dose } = props
   const [sheet, setSheet] = useState<'time' | null>(null)
@@ -357,7 +357,15 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     return (
       <>
         <Say label={`${slotName(dose)} 물음`}>
-          <div className="dose-card" data-testid="C1-ask">
+          <div
+            className="dose-card"
+            data-testid="C1-ask"
+            role={props.onPick ? 'button' : undefined}
+            tabIndex={props.onPick ? 0 : undefined}
+            aria-label={props.onPick ? `${slotName(dose)} ${hhmm(dose.plannedAt)}에 답하기` : undefined}
+            onClick={props.onPick}
+            onKeyDown={(e) => props.onPick && (e.key === 'Enter' || e.key === ' ') && props.onPick()}
+          >
             <div className="row">
               <PillIcon />
               <strong data-testid="C1-title">
@@ -410,27 +418,39 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
  * 2차 G8 대화방 아래 고정 답 줄(B4 v0.81 C1): 11px "↳ '먹었어요?'에 답하기 · 1/2" + 버튼 셋 한 줄.
  * 답할 물음이 없으면 그리지 않는다(원래 아래 줄로 돌아감). 이른 것부터 하나씩
  */
-export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date; children?: ReactNode; force?: boolean }) {
+export function DoseAnswerBar(props: {
+  doses: Dose[]
+  now?: () => Date
+  children?: ReactNode
+  force?: boolean
+  /** D-617-10: 대화의 약 카드를 눌러 고른 회차(없으면 이른 것부터) */
+  pick?: string | null
+}) {
   const now = (props.now ?? (() => nowDate()))()
   const asks = props.doses
     .filter((d) => (props.force ? !done(d) : answerable(d, now.getTime())))
-    .sort((a, b) => localToDate(a.movedAt ?? a.plannedAt).getTime() - localToDate(b.movedAt ?? b.plannedAt).getTime())
+    .sort((a, b) => localToDate(a.plannedAt).getTime() - localToDate(b.plannedAt).getTime())
   if (!asks.length) return null
+  const i = Math.max(
+    0,
+    asks.findIndex((d) => d.id === props.pick),
+  )
   return (
-    <AnswerBarFor key={asks[0].id} dose={asks[0]} count={asks.length} now={now}>
+    <AnswerBarFor key={asks[i].id} dose={asks[i]} index={i + 1} count={asks.length} now={now}>
       {props.children}
     </AnswerBarFor>
   )
 }
 
 /** C1(B4 v4.5 · 스티치 v2): '↳ 먹었어요?에 답하기' + '✓ 먹었어요'(전체 폭 L) / '안 먹어요'(1/3) + '조금 있다가'(2/3) */
-function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: ReactNode }) {
+function AnswerBarFor(props: { dose: Dose; index: number; count: number; now: Date; children?: ReactNode }) {
   const act = useDoseAnswer(props.dose, props.now)
   return (
     <div className="room-foot answer-bar" data-testid="C1-answer-bar" role="group" aria-label="물음에 답하기">
-      <div className="tl">
-        {"↳ '먹었어요?'에 답하기"}
-        {props.count > 1 ? ` · 1/${props.count}` : ''}
+      {/* D-617-05 · 10: 어느 회차에 답하는지(약 이름·시각) — 둘 이상이면 대화의 약 카드를 눌러 고른다 */}
+      <div className="tl" data-testid="C1-answer-for">
+        {`↳ ${slotName(props.dose)} ${hhmm(props.dose.plannedAt)} · '먹었어요?'에 답하기`}
+        {props.count > 1 ? ` · ${props.index}/${props.count} · 약 카드를 누르면 바꿔요` : ''}
       </div>
       <div className="ab-btns">
         <button className="btn pri l ab-yes" aria-label={act.yes} onClick={act.taken}>
@@ -680,4 +700,10 @@ export function answeredAtOf(rows: Row[]): Record<string, number> {
     if (Number.isFinite(ms) && ms > 0) out[String(r.id)] = ms
   }
   return out
+}
+
+/** G-05: 지금 물을 회차(약 시각이 된 것) 중 가장 늦은 것보다 앞에, 답 없이 지난 회차가 있으면 그 둘(하루 중 가장 이른 앞 약) */
+export function earlierMissed(doses: Dose[], nowMs: number): { earlier: Dose; later: Dose } | null {
+  const due = byPlanned(doses).filter((d) => !done(d) && localToDate(d.plannedAt).getTime() <= nowMs)
+  return due.length > 1 ? { earlier: due[0], later: due[due.length - 1] } : null
 }

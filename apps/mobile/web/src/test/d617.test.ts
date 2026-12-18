@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterLines, answeredAtOf, byPlanned, countDone, nextDose, todayState } from '../screens/Dose'
+import { afterLines, answeredAtOf, byPlanned, countDone, earlierMissed, nextDose, todayState } from '../screens/Dose'
 import { symptomLine } from '../screens/Body'
 import type { Dose } from '../bridge/core'
 
@@ -69,5 +69,14 @@ describe('D-617 대화방 오늘 요약 · 다음 · 지난 말', () => {
       '배 · 많이 1:31 기록됨',
     )
     expect(symptomLine({ id: 'r', place_name: '머리', severity_word: null, created_at: at })).toBe('머리 1:31 기록됨')
+  })
+
+  it("G-05: 앞 약(1:40)이 답 없이 지났고 뒤 약(1:50)도 시각이 되면 '앞 약 기록이 아직 없어요' 한 줄 대상", () => {
+    const list = [dose('a', '01:40'), dose('b', '01:50'), dose('c', '03:00')]
+    const at = (hm: string) => new Date(`${day}T${hm}:00`).getTime()
+    expect(earlierMissed(list, at('01:45'))).toBeNull()
+    const m = earlierMissed(list, at('01:51'))
+    expect([m?.earlier.id, m?.later.id]).toEqual(['a', 'b'])
+    expect(earlierMissed([dose('a', '01:40', 'not_taken'), dose('b', '01:50')], at('01:51'))).toBeNull()
   })
 })

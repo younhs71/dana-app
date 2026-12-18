@@ -21,6 +21,7 @@ import { SickCard } from './SickCard'
 import {
   afterLines,
   answeredAtOf,
+  earlierMissed,
   answerable,
   byPlanned,
   countDone,
@@ -198,6 +199,8 @@ export function ChatRoom(props: {
   ].sort((a, b) => b.at - a.at)
   const family = links.filter((l) => l.guardian_id !== app.person && !l.deleted_at)
   const [plus, setPlus] = useState(false)
+  // D-617-10: 답 칸이 받을 회차(대화의 약 카드를 눌러 고름)
+  const [pick, setPick] = useState<string | null>(null)
   const [proxy, setProxy] = useState(false)
   const [health, setHealth] = useState<HealthKind | null>(null)
   const [healthDone, setHealthDone] = useState('')
@@ -443,7 +446,7 @@ export function ChatRoom(props: {
     )
   else if (catchItem?.dose || asks)
     foot = (
-      <DoseAnswerBar doses={catchItem?.dose ? [catchItem.dose] : doses} force={Boolean(catchItem?.dose)}>
+      <DoseAnswerBar doses={catchItem?.dose ? [catchItem.dose] : doses} force={Boolean(catchItem?.dose)} pick={pick}>
         {catchItem && (
           <button className="btn text" onClick={() => setCatchUp(false)}>
             나중에
@@ -515,7 +518,7 @@ export function ChatRoom(props: {
         at: localToDate(d.plannedAt).getTime(),
         day: todayIso(),
         key: `dose-${d.id}`,
-        node: <DoseCard key={d.id} dose={d} bar />,
+        node: <DoseCard key={d.id} dose={d} bar onPick={() => setPick(d.id)} />,
       })),
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
@@ -526,10 +529,23 @@ export function ChatRoom(props: {
       day: todayIso(),
       key: `sym-${r.id}`,
       node: (
-        <div className="line" data-testid="C2-symptom-line">
-          {symptomLine(r)}
-        </div>
+        <>
+          <div className="line" data-testid="C2-symptom-line">
+            {symptomLine(r)}
+          </div>
+          {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
+          {self && <Say>적어 뒀어요</Say>}
+        </>
       ),
+    })
+  // G-05(추천안): 앞 약이 답 없이 지났는데 뒤 약 물음이 오면, 뒤 약 카드 바로 위에 한 줄(권유 없이 사실만)
+  const missed = earlierMissed(doses, now)
+  if (self && missed)
+    items.push({
+      at: localToDate(missed.later.plannedAt).getTime() - 1,
+      day: todayIso(),
+      key: `missed-${missed.earlier.id}`,
+      node: <Say>{slotName(missed.earlier)} 기록이 아직 없어요</Say>,
     })
   // D-617-04: 한 번 한 말은 바뀌지 않게 — 답한 회차마다, 그 뒤 약 시각(미룬 시각 아님)으로
   // D-617-10: 답할 때 이미 지난 약 시각이면 '알려 드릴게요'를 붙이지 않는다
