@@ -62,6 +62,11 @@ SERVER_ONLY = {
         ("created_by", "만든 사람(서버 작업이면 비움)", "uuid", False, "null", "", "-", "감사열 v4.0"),
         ("updated_by", "마지막으로 고친 사람(서버 작업이면 비움)", "uuid", False, "null", "", "-", "감사열 v4.0"),
     ],
+    # 0049(방 구조 · 보호자 역할 설계 v4.0 2장): 알림 방식은 보호자 본인이 GM8에서 고른다. 알람(전체 화면)은
+    # 새 APK가 있어야 울리므로 지금은 서버에만 두고 /v1/people/{id}/alert-style로 읽고 쓴다(폰 DB · APK 영향 없음)
+    "alert_pref": [
+        ("style", "알림 방식 push(기본)/alarm(전체 화면 · 울림)", "text", True, "'push'", "CHECK", "-", "GM8 v4.11"),
+    ],
     "chat_message": [
         (
             "sent_at",
@@ -691,7 +696,16 @@ TABLES = [
         "Y",
         [
             ("receiver_id", "받는 보호자", "uuid", True, "", "FK; UNIQUE(receiver_id, person_id, kind)", "T", "GM8"),
-            ("kind", "no_record/risk_card/daily_summary/visit/end_soon", "text", True, "", "CHECK", "-", "S7"),
+            (
+                "kind",
+                "on_time(매번: 약 시간마다 · 먹었대요)/no_record(놓쳤을 때만)/risk_card/daily_summary/visit/end_soon",
+                "text",
+                True,
+                "",
+                "CHECK",
+                "-",
+                "S7 · 방구조 v4.0",
+            ),
             ("enabled", "켬", "boolean", True, "true(daily_summary false)", "", "-", "B5 2.5"),
             ("delay_min", "기록 없음 간격 15/30/60", "smallint", False, "30", "CHECK", "-", "F5"),
             ("at_time", "하루 요약 시각", "time", False, "20:00", "", "-", ""),
@@ -979,6 +993,7 @@ ENUMS = {
     ("person_setting", "child_voice"): ("sound", "vibrate", "off"),
     ("person_setting", "text_size"): ("small", "normal", "large", "xlarge"),
     ("alert_pref", "kind"): ("on_time", "no_record", "risk_card", "daily_summary", "visit", "end_soon"),
+    ("alert_pref", "style"): ("push", "alarm"),
     ("metric_event", "name"): (
         "person_added",
         "scenario_answered",

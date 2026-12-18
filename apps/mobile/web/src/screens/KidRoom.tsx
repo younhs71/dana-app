@@ -1,3 +1,4 @@
+import { RoleGuide } from './RoleGuide'
 import { useState, type ReactNode } from 'react'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -24,7 +25,13 @@ import { newsTitle } from '../data/newsLines'
  * 위 요약 띠 · 하늘이 답은 왼쪽 초록 완료 말풍선 · 엄마 글은 오른쪽 · 안내 알약 하나 ·
  * 아래 [하늘이 상태기록(F3b) | 대화하기(F4)]. 아주 많이 아프면 맨 위 위험 카드(S5 낮 · S6 밤, 확인했어요까지).
  */
-export function KidRoom(props: { onBack: () => void; settings: () => void; phrases: () => void }) {
+export function KidRoom(props: {
+  onBack: () => void
+  settings: () => void
+  phrases: () => void
+  /** SC17 [알림 바꾸기] → GM8(이 아이 알림) */
+  alerts?: () => void
+}) {
   const app = useApp()
   const kid = app.person!
   const kidName = nameOf(app.persons, kid)
@@ -35,7 +42,7 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
   // 대신 적은 보호자의 부르는 말(다른 보호자가 적었으면 그 사람 말 · 없으면 나)
   const byName = (who: unknown) =>
     String(links.find((l) => l.guardian_id === who && !l.deleted_at)?.guardian_name ?? '') || call
-  const title = roomName({ person: kid, me: app.me, persons: app.persons, links })
+  const title = roomName({ person: kid, me: app.me, persons: app.persons, links, header: true })
   const doses = useDoses()
   const occ = useRows('dose_occurrence', { person_id: kid })
   const msgs = [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse()
@@ -276,6 +283,8 @@ export function KidRoom(props: { onBack: () => void; settings: () => void; phras
       {riskCard}
       <div className="chat-flow" data-testid="F3-chat">
         {chat}
+        {/* SC17 알림 받기 안내(설계 v4.0 3장): 보호자 폰에서 한 번씩 */}
+        <RoleGuide msgs={msgs} changeAlerts={() => props.alerts?.()} seePeople={() => props.alerts?.()} />
         {next && !risk && (
           <p className="pill-note">
             ⏱ {slotName(next)}은 {hhmm(next.movedAt ?? next.plannedAt)}에 {kidName}에게 물어볼게요

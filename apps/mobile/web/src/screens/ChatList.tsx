@@ -11,7 +11,10 @@ import { countDone } from './Dose'
 import { useNotices } from './News'
 import { newsTitle } from '../data/newsLines'
 
-/** C7 대화 목록: 사람마다 여남이 방 + 가족 방(B5 2.1 첫 화면) */
+/**
+ * C7 대화 목록(방 구조 · 보호자 역할 설계 v4.0): 환자마다 방 하나 + 다나 소식(계정당 하나).
+ * '우리 가족'(C8) 줄은 MVP 목록에서 숨김(희성님 12/19) — 화면 · 코드는 커뮤니티 때 되살리려고 남긴다
+ */
 export function ChatList(props: {
   tab: (t: Tab) => void
   open: (person: string) => void
@@ -40,7 +43,7 @@ export function ChatList(props: {
     writeRoomPrefs(next)
   }
   const notices = useNotices()
-  const ids = [...app.persons.map((p) => String(p.id)), FAMILY, ...(props.news ? [NEWS] : [])]
+  const ids = [...app.persons.map((p) => String(p.id)), ...(SHOW_FAMILY ? [FAMILY] : []), ...(props.news ? [NEWS] : [])]
   const ordered = [...ids].sort((a, b) => rank(rooms, a, ids) - rank(rooms, b, ids))
   const visible = ordered.filter((id) => edit || !rooms.hidden.includes(id))
   const move = (id: string, by: number) => {
@@ -322,6 +325,8 @@ function Unread(props: { rooms: { person: string; kind: string }[] }) {
 }
 
 const FAMILY = 'family'
+/** C8 우리 가족 방: MVP 목록에서 숨김(희성님 12/19 결정, 설계 v4.0 1.2) */
+const SHOW_FAMILY = false
 const NEWS = 'news'
 const ROOM_KEY = 'dana.rooms'
 type RoomPrefs = { order: string[]; hidden: string[] }

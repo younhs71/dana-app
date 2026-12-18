@@ -84,17 +84,21 @@ def _status(db: Session, occurrence_id: str) -> str | None:
 
 
 def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[str]:
-    """N3: 아이 폰에서 먹었어요 → 보호자에게 '먹었대요'(약 이름 없이 때만)."""
-    if record.get("status") != "taken" or record.get("entered_via") != "child_phone":
+    """N3: 환자(아이 폰 · 본인 폰)가 먹었어요 → '알림 받기'가 매번(on_time)인 보호자에게 '먹었대요'(약 이름 없이 때만).
+
+    방 구조 · 보호자 역할 설계 v4.0 2장: '놓쳤을 때만'(기본)이면 먹었을 때는 오지 않는다(와이어프레임 B4 v4.11 N3)."""
+    if record.get("status") != "taken" or record.get("entered_via") not in ("child_phone", "self"):
         return set()
-    recv = [g for g, _ in receivers(db, person_id, "no_record")]
+    recv = [g for g, _ in receivers(db, person_id, "on_time")]
     if not recv:
         return set()
     sched = TABLES["dose_schedule"]
     slot = db.execute(sa.select(sched.c.slot).where(sched.c.id == record.get("schedule_id"))).scalar()
     body = f"{josa(_name(db, person_id), '가')} {SLOT.get(slot or '', '')} 약을 먹었어요".replace("  ", " ")
     # N3(B4 v4.5) 둘째 줄: '8:41 · 아이 폰에서'
-    body += f"\n{hm(record.get('taken_at'), _tz(db, person_id))} · {FROM['child_phone']}"
+    where = FROM.get(str(record.get("entered_via")))
+    when = hm(record.get("taken_at"), _tz(db, person_id))
+    body += f"\n{when} · {where}" if where else f"\n{when}"
     if _card(db, person_id, f"news:taken:{record['id']}", None, body, device, quiet=False, kind="news"):
         return set(recv)
     return set()

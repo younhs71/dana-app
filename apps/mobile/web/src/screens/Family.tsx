@@ -16,9 +16,11 @@ export function FamilyInvite(props: { onBack: () => void }) {
   const app = useApp()
   const person = app.persons.find((p) => p.id === app.person)
   const name = nameOf(app.persons, app.person)
-  const canPhone = person && person.id !== app.me && person.phone_kind !== 'none'
+  // 설계 v4.0 1.1 ④: 보호자만 가입해 만든 가상 환자(폰 없음)에도 본인 폰을 이을 수 있다(같은 사람 · 같은 방)
+  const canPhone = person && person.id !== app.me
   const [role, setRole] = useState<'guardian_phone' | 'patient_phone'>('guardian_phone')
-  const [perm, setPerm] = useState<'view' | 'manage'>('view')
+  // 설계 v4.0 2.1: 보호자 처음 값은 '대신 적기 켬'(같이 기록)
+  const [perm, setPerm] = useState<'view' | 'manage'>('manage')
   const [inv, setInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
   const [agree, setAgree] = useState(false) // I-024 ④
@@ -67,7 +69,11 @@ export function FamilyInvite(props: { onBack: () => void }) {
         <Choice
           on={role === 'patient_phone'}
           title={`${name} 폰`}
-          sub={`${name} 폰이 이 기록과 이어져요 · 큰 버튼으로 답해요`}
+          sub={
+            person?.phone_kind === 'child'
+              ? `${name} 폰이 이 기록과 이어져요 · 큰 버튼으로 답해요`
+              : `${name} 폰이 이 기록과 이어져요 · 대화와 기록이 그대로 이어져요`
+          }
           onClick={() => setRole('patient_phone')}
         />
       )}

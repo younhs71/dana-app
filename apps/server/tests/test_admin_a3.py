@@ -53,7 +53,7 @@ def test_household_list_search_and_detail(admin, family):
     roles = sorted(p["role_word"] for p in j["people"])
     assert roles == ["보호자", "환자", "환자"]
     mom_row = next(p for p in j["people"] if p["role_word"] == "보호자")
-    assert mom_row["permission"] == "관리 (대신 적기 가능)"
+    assert mom_row["permission"] == "대신 적기 켬"  # 설계 v4.0 2장 용어
     kid_row = j["people"][0]  # 기준 사람(챙김 받는 첫 사람)
     assert "같이 보기" in kid_row["consent"]
     child = next(d for d in j["devices"] if d["role_word"].startswith("환자 폰"))

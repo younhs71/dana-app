@@ -19,7 +19,7 @@
 - [ ] iOS — v3
 
 ## 개발 대기 (수정 리스트 v4.0 · 개발 계획서 승인 뒤 한꺼번에)
-- [ ] 방 구조·보호자 역할(설계 다나_방구조_보호자역할_설계_v4.0): SRV-RMN-01 · SRV-GRD-01 · SRV-COA-01(신규), SRV-ALR-01 · APP-C7 · F3 · F5 · GM4 · GM8 · X3 · OG8 · OG10 수정, APP-SC17 · SC18 신규(확정), C8 숨김(확정) — 개발은 문서 확정 뒤 한꺼번에
+- [x] 방 구조·보호자 역할(설계 다나_방구조_보호자역할_설계_v4.0, 12/19 개발 · 0049 · 알람 전체 화면은 새 APK 때): SRV-RMN-01 · SRV-GRD-01 · SRV-COA-01(신규), SRV-ALR-01 · APP-C7 · F3 · F5 · GM4 · GM8 · X3 · OG8 · OG10 수정, APP-SC17 · SC18 신규(확정), C8 숨김(확정) — 개발은 문서 확정 뒤 한꺼번에
 
 - [x] F-01 첫 화면 먼저(OTA) — B0(APP-CMN-06) 구현 · 12/16 서버 깨우기 뒤 받기(startup.ts wakeServer) 보강
 - [ ] F-01b(APK 필요, 제안): DanaCorePlugin.syncNow · dbWrite 뒤 받기를 DB 읽기와 다른 실행기로 · MainActivity.applySecure의 DB 열기를 화면 스레드 밖으로

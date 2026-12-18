@@ -153,7 +153,12 @@ def _build(name: str, kind: str, cols: list) -> sa.Table:
             kw["default"] = _utcnow
             if cname == "updated_at":
                 kw["onupdate"] = _utcnow
+        elif (lit := literal_default(_default)) is not None:  # 0049 alert_pref.style 같은 보통 값 열
+            kw["default"] = lit
         columns.append(sa.Column(cname, sa_type(pg), *args, **kw))
+        if (name, cname) in spec.ENUMS:
+            vals = ", ".join(f"'{v}'" for v in spec.ENUMS[(name, cname)])
+            columns.append(sa.CheckConstraint(f"{cname} IN ({vals})", name=f"ck_{name}_{cname}"))
     for u in uniques:
         columns.append(sa.UniqueConstraint(*u, name=f"uq_{name}_{'_'.join(u)}"))
     names = {c[0] for c in _columns(name, kind, cols)}

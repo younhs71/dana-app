@@ -473,11 +473,11 @@ alert_pref,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메�
 alert_pref,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
 alert_pref,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
 alert_pref,receiver_id,받는 보호자,uuid,Y,,"FK; UNIQUE(receiver_id, person_id, kind)",T,GM8,있음,맞음
-alert_pref,kind,on_time/no_record/risk_card/daily_summary/visit/end_soon(제시간 on_time = MN8),text,Y,,CHECK,-,S7·MN8,바꿈,맞음
+alert_pref,kind,on_time(매번)/no_record(놓쳤을 때만)/risk_card/daily_summary/visit/end_soon(제시간 on_time = MN8),text,Y,,CHECK,-,S7·MN8,바꿈,맞음
 alert_pref,enabled,켬,boolean,Y,true(daily_summary false),,-,B5 2.5,있음,맞음
 alert_pref,delay_min,기록 없음 간격 15/30/60,smallint,,30,CHECK,-,F5,있음,맞음
 alert_pref,at_time,하루 요약 시각,time,,20:00,,-,,있음,맞음
-alert_pref,style,보호자 알림 방식 push(소리 알림)/alarm(전체 화면·울림),text,Y,'push',CHECK push/alarm,-,GM8,"새(v4.14, 마이그레이션 전)",새 열 v4.14
+alert_pref,style,보호자 알림 방식 push(소리 알림)/alarm(전체 화면·울림) — 서버에만(폰 DB 없음),text,Y,'push',CHECK push/alarm,-,GM8,"있음(v4.16, 0049 · 서버에만)",맞음
 alert_pref,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 device_setting,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
 device_setting,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음

@@ -258,10 +258,14 @@ await click('알았어요')
 await shot('C7')
 
 // ── 가족 · 아이 폰 설정 ─────────────────────────────────────
-await branch('C8·F5·F6·F6b·S8g', async () => {
-  await click('우리 가족')
-  await shot('C8')
-  await click('폰 설정')
+// 방 구조 · 보호자 역할 설계 v4.0: C8 우리 가족 줄은 MVP 목록에서 숨김 → 아이 방(F3) 위 톱니로 F5
+await branch('F5·F6·F6b·S8g', async () => {
+  await page
+    .getByRole('button', { name: /하늘이 · 엄마 방/ })
+    .first()
+    .click({ timeout: 5000 })
+  await page.waitForTimeout(300)
+  await click('하늘이 폰 설정')
   await shot('F5')
   await click('응원 문구')
   await shot('F6')

@@ -24,6 +24,19 @@ import { useLeaveGuard } from '../ui/leave'
 import { hhmm } from '../app/time'
 import type { Row } from '../bridge/core'
 import { nowDate } from '../app/clock'
+import {
+  alertLevel,
+  cachedStyle,
+  cacheStyle,
+  canSetWrite,
+  LEVEL_LABEL,
+  LEVELS,
+  setAlertLevel,
+  STYLE_LABEL,
+  writeLabel,
+  type AlertLevel,
+  type AlertStyle,
+} from '../app/guardianRoles'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean }
 
@@ -627,15 +640,22 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
   )
 }
 
-const PERM: Record<string, string> = { manage: '보기와 같이 기록', view: '보기만' }
-
-/** X3 가족: 이 사람을 같이 보는 가족(보호자)과 권한, + 가족 초대 · 권한 바꾸기·빼기 · 그만 보기(1.5) */
+/**
+ * X3 가족(함께하는 사람): 이 사람을 같이 보는 가족(보호자)과 대신 적기 · 알림 받기(설계 v4.0 2장),
+ * + 가족 초대 · 대신 적기 바꾸기 · 빼기 · 그만 보기(1.5). 대신 적기는 환자 본인이(아이 폰 · 가상 환자면 대신 적기 켠 보호자),
+ * 알림 받기 · 방식은 보호자 본인이 GM8에서 바꾼다
+ */
 export function FamilyList(props: { onBack: () => void; invite: () => void; join?: () => void }) {
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
   const canManage = useCanManage()
   const others = links.filter((l) => l.guardian_id !== app.person)
+  const subject = app.persons.find((p) => p.id === app.person)
+  const canWriteSwitch = canSetWrite(subject, app.me, links)
+  const prefs = useRows('alert_pref', app.person ? { person_id: app.person } : null)
+  const levelOf = (guardian: unknown) =>
+    LEVEL_LABEL[alertLevel(prefs.filter((p) => p.receiver_id === guardian && !p.deleted_at))]
   const managers = links.filter((l) => l.permission === 'manage').length
   // D-099: 내가 그 사람의 마지막 같이 기록 가족이면 '그만 보기'를 끄고 까닭을 한 줄(서버 FAM0007과 같은 기준)
   const allLinks = useRows('care_link', mine.length ? {} : null).filter((l) => !l.deleted_at)
@@ -680,7 +700,6 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
     void app.refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const subject = app.persons.find((p) => p.id === app.person)
   const [phone, setPhone] = useState<PhoneInfo | null>(null)
   useEffect(() => {
     if (!app.person || subject?.phone_kind !== 'child') return
@@ -724,18 +743,18 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
                 {l.guardian_id === app.me ? ' (나)' : ''}
               </strong>
               <small className="sub" style={{ display: 'block' }}>
-                {PERM[String(l.permission)] ?? String(l.permission)}
+                {writeLabel(l.permission)} · 알림 받기: {levelOf(l.guardian_id)}
               </small>
             </span>
-            {canManage && (
-              // I-008 마지막 같이 기록 가족은 보기만으로 바꿀 수 없음 — 버튼을 끄고 까닭을 한 줄
+            {canWriteSwitch && (
+              // I-008 마지막 대신 적기 가족은 끌 수 없음 — 버튼을 끄고 까닭을 한 줄
               <button
                 className="btn small"
                 disabled={l.permission === 'manage' && managers <= 1}
                 aria-describedby={l.permission === 'manage' && managers <= 1 ? 'last-manager' : undefined}
                 onClick={() => open('perm', app.person!, String(l.guardian_id))}
               >
-                권한
+                바꾸기
               </button>
             )}
             {(canManage || l.guardian_id === app.me) && (
@@ -761,7 +780,7 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
                 <div key={l.id} className="row place-row">
                   <Badge d={ICONS.child} small />
                   <strong className="grow">{nameOf(app.persons, String(l.person_id))}</strong>
-                  <span className="pill">{PERM[String(l.permission)] ?? ''}</span>
+                  <span className="pill">{writeLabel(l.permission)}</span>
                   <button
                     className="btn text"
                     disabled={soleMe(l.person_id)}
@@ -778,14 +797,13 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
       {soleNames.length > 0 && (
         <p className="sub" id="sole-me">
           {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 그만 볼 수 없어요.
-          다른 가족을 초대해 '같이 기록'으로 정하면 그만 볼 수 있어요. 더 챙기지 않을 거면 그 사람 정보 › 기록 모두
-          지우기로 정리해요
+          다른 가족을 초대해 &lsquo;대신 적기&rsquo;를 켜면 그만 볼 수 있어요. 더 챙기지 않을 거면 그 사람 정보 › 기록
+          모두 지우기로 정리해요
         </p>
       )}
-      {canManage && managers <= 1 && others.some((l) => l.permission === 'manage') && (
+      {canWriteSwitch && managers <= 1 && others.some((l) => l.permission === 'manage') && (
         <p className="sub" id="last-manager">
-          같이 기록하는 가족이 한 명이라 권한을 '보기만'으로 바꿀 수 없어요. 다른 가족을 '같이 기록'으로 먼저 정해
-          주세요
+          대신 적는 가족이 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족의 대신 적기를 먼저 켜 주세요
         </p>
       )}
       <button className="btn answer" onClick={props.invite}>
@@ -798,13 +816,17 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
         </button>
       )}
       <p className="sub">
-        '같이 기록'은 대신 답하고 약·아픈 곳 목록도 고쳐요. 같이 기록하는 가족은 한 명은 남아야 해요
+        &lsquo;대신 적기&rsquo;를 켜면 대신 답하고 약 · 아픈 곳 · 일정도 고쳐요(카드에 &lsquo;엄마가 대신 적음&rsquo;).
+        {subject?.phone_kind === 'own'
+          ? ` 대신 적기는 ${nameOf(app.persons, app.person)} 본인이 바꾸고,`
+          : ' 대신 적는 가족은 한 명은 남아야 하고,'}{' '}
+        알림 받기는 가족마다 자기 알림에서 바꿔요
       </p>
       {ask && (
         <Sheet
           title={
             ask.kind === 'perm'
-              ? `${name(ask.guardian)} 권한을 바꿀까요?`
+              ? `${name(ask.guardian)} 대신 적기를 ${toView ? '끌' : '켤'}까요?`
               : ask.kind === 'leave'
                 ? `${nameOf(app.persons, ask.person)} 기록을 그만 볼까요?`
                 : `${josa(name(ask.guardian), '를')} 뺄까요?`
@@ -814,14 +836,14 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
           <p className="sub">
             {ask.kind === 'perm'
               ? toView
-                ? '보기만으로 바꾸면 기록을 볼 수는 있지만 대신 적거나 약을 고칠 수 없어요.'
-                : '같이 기록으로 바꾸면 대신 답하고 약·아픈 곳 목록도 고칠 수 있어요.'
+                ? '끄면 기록을 볼 수는 있지만 대신 적거나 약을 고칠 수 없어요.'
+                : '켜면 대신 답하고 약 · 아픈 곳 · 일정도 고칠 수 있어요. 카드에 누가 대신 적었는지 남아요.'
               : ask.kind === 'leave'
                 ? '그만 보면 이 폰에서 그 사람의 기록이 지워지고 알림도 오지 않아요. 다시 보려면 새 초대를 받아요.'
                 : '빼면 그 가족 폰에서 이 기록이 지워지고 알림도 가지 않아요. 다시 같이 보려면 새로 초대해요.'}
           </p>
           {ask.kind !== 'leave' && toView && managers <= 1 && (
-            <p className="notice">같이 기록하는 가족이 이 한 명뿐이에요. 다른 가족을 먼저 같이 기록으로 바꿔 주세요</p>
+            <p className="notice">대신 적는 가족이 이 한 명뿐이에요. 다른 가족의 대신 적기를 먼저 켜 주세요</p>
           )}
           {fail && <FailNote text={fail} />}
           <button className="btn primary" disabled={busy} onClick={run}>
@@ -829,8 +851,8 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
               ? '바꾸는 중…'
               : ask.kind === 'perm'
                 ? toView
-                  ? '보기만으로 바꾸기'
-                  : '같이 기록으로 바꾸기'
+                  ? '대신 적기 끄기'
+                  : '대신 적기 켜기'
                 : ask.kind === 'leave'
                   ? '그만 보기'
                   : '빼기'}
@@ -926,8 +948,8 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
   )
 }
 
+// GM8(B4 v4.11): 맨 위 '알림 받기'(놓쳤을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
 const ALERT_KIND: [string, string, string][] = [
-  ['no_record', '약 기록이 없을 때', '정한 시간이 지나도 기록이 없으면'],
   ['risk_card', '많이 아플 때 · 중요 증상', '바로'],
   ['daily_summary', '하루 요약', '저녁 8시, 숫자만'],
   ['visit', '진료 전날 · 다녀온 뒤', '대화방에서 알려요'],
@@ -1006,48 +1028,117 @@ function PersonPhoneAlerts(props: { person: string }) {
   )
 }
 
-/** 이 사람에 대해 내 폰으로 받을 소식 */
+/** 이 사람에 대해 내 폰으로 받을 소식(받는 보호자 본인이 올리고 낮춤, 설계 v4.0 2.2 — 보기만 가족도) */
 function PersonAlerts(props: { person: string }) {
   const app = useApp()
   const prefs = useRows('alert_pref', { person_id: props.person, receiver_id: app.me })
+  const level = alertLevel(prefs)
+  const [style, setStyle] = useState<AlertStyle>(() => cachedStyle(props.person))
+  const [styleOpen, setStyleOpen] = useState(false)
+  const [fail, setFail] = useState('')
+  useEffect(() => {
+    let live = true
+    app.people
+      .alertStyle(props.person)
+      .then((v) => {
+        if (!live || !v) return
+        setStyle(v)
+        cacheStyle(props.person, v)
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.people, props.person])
   const set = async (row: Row, patch: Record<string, unknown>) => {
     await app.store.write('alert_pref', { id: row.id, ...patch })
     app.bump()
   }
+  const pickLevel = async (v: AlertLevel) => {
+    await setAlertLevel(app.store, prefs, { person: props.person, receiver: app.me! }, v)
+    app.bump()
+  }
+  const pickStyle = async (v: AlertStyle) => {
+    setFail('')
+    try {
+      await app.people.setAlertStyle(props.person, v)
+      setStyle(v)
+      cacheStyle(props.person, v)
+      setStyleOpen(false)
+    } catch (e) {
+      setFail(failMessage(e, '바꾸지 못했어요. 다시 눌러 주세요'))
+    }
+  }
+  const name = nameOf(app.persons, props.person)
   return (
     <>
-      <p className="section">{nameOf(app.persons, props.person)}에 대해 내 폰으로 받을 알림</p>
+      <p className="section">{name}에 대해 내 폰으로 받을 알림</p>
       <div className="group">
         {prefs.length === 0 && <p className="sub pad">받을 알림 설정이 아직 없어요</p>}
+        {prefs.length > 0 && (
+          <div data-testid="GM8-level">
+            <div className="choice with-icon">
+              <span className="grow">
+                알림 받기
+                <small>
+                  {level === 'every'
+                    ? '매번 · 약 시간마다 · 먹었을 때도'
+                    : level === 'missed'
+                      ? '놓쳤을 때만 · 약 시각 30분 뒤'
+                      : '안 받음 · 많이 아플 때는 아래에서'}
+                </small>
+              </span>
+            </div>
+            <Chips options={LEVELS} value={level} onChange={pickLevel} />
+          </div>
+        )}
+        {prefs.length > 0 && (
+          <button className="choice with-icon" data-testid="GM8-style" onClick={() => setStyleOpen(true)}>
+            <span className="grow">
+              알림 방식
+              <small>푸시(소리 알림) · 알람(전체 화면 · 울림) 중 고름</small>
+            </span>
+            <strong>{STYLE_LABEL[style]} ›</strong>
+          </button>
+        )}
         {ALERT_KIND.map(([kind, title, sub]) => {
           const row = prefs.find((p) => p.kind === kind)
           if (!row) return null
           const on = Boolean(row.enabled)
           return (
-            <div key={kind}>
-              <button
-                className="choice with-icon"
-                role="switch"
-                aria-checked={on}
-                onClick={() => set(row, { enabled: !on })}
-              >
-                <span className="grow">
-                  {title}
-                  <small>{sub}</small>
-                </span>
-                <span className={on ? 'switch on' : 'switch'} aria-hidden />
-              </button>
-              {kind === 'no_record' && on && (
-                <Chips
-                  options={[15, 30, 60].map((m) => ({ value: m, label: m === 60 ? '1시간 뒤' : `${m}분 뒤` }))}
-                  value={Number(row.delay_min ?? 30)}
-                  onChange={(m) => set(row, { delay_min: m })}
-                />
-              )}
-            </div>
+            <button
+              key={kind}
+              className="choice with-icon"
+              role="switch"
+              aria-checked={on}
+              onClick={() => set(row, { enabled: !on })}
+            >
+              <span className="grow">
+                {title}
+                <small>{sub}</small>
+              </span>
+              <span className={on ? 'switch on' : 'switch'} aria-hidden />
+            </button>
           )
         })}
       </div>
+      {styleOpen && (
+        <Sheet title={`${name} 알림 방식`} onClose={() => setStyleOpen(false)}>
+          <Choice
+            on={style === 'push'}
+            title="푸시"
+            sub="소리 알림 · 알림 줄에 떠요"
+            onClick={() => void pickStyle('push')}
+          />
+          <Choice
+            on={style === 'alarm'}
+            title="알람"
+            sub="전체 화면 · 울림 · 앱을 새로 받으면 이렇게 울려요"
+            onClick={() => void pickStyle('alarm')}
+          />
+          {fail && <FailNote text={fail} />}
+        </Sheet>
+      )}
     </>
   )
 }

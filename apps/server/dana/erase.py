@@ -59,8 +59,24 @@ def _link_of(db: Session, person_id: str, guardian_id: str) -> Any:
 # ── 가족 권한 ───────────────────────────────────────────────────────────────
 
 
+def can_set_write(db: Session, actor: Actor, person_id: str) -> bool:
+    """'대신 적기' 켬/끔을 바꾸는 사람(방 구조 · 보호자 역할 설계 v4.0 2.2): 환자 본인.
+    환자가 스스로 폰을 쓰지 않으면(아이 폰 · 가상 환자) 대신 적기가 켜진 보호자."""
+    if actor.is_child_phone:
+        return False
+    perm = actor.allowed.get(person_id)
+    if perm == "self":
+        return True
+    if perm != "manage":
+        return False
+    p = TABLES["person"]
+    with bypass(db):
+        kind = db.execute(sa.select(p.c.phone_kind).where(p.c.id == person_id)).scalar()
+    return kind != "own"
+
+
 def set_permission(db: Session, actor: Actor, person_id: str, guardian_id: str, permission: str) -> None:
-    if not _can_manage(actor, person_id):
+    if not can_set_write(db, actor, person_id):
         raise errors.fail(errors.FORBIDDEN)
     link = _link_of(db, person_id, guardian_id)
     if link.permission == permission:
