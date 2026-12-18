@@ -360,7 +360,10 @@ class AdminAudit(Base):
 
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
-    admin_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), index=True)
+    # 비면 사람이 아닌 자동 조치(CI 자동 공개, 0049). 화면에는 'CI 자동'으로 나온다
+    admin_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("admin_user.id"), index=True, nullable=True
+    )
     action: Mapped[str] = mapped_column(String(40))
     target: Mapped[str | None] = mapped_column(String(60), nullable=True)
     reason: Mapped[str] = mapped_column(Text)

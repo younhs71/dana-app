@@ -5,15 +5,15 @@
 - '알림 받기' 3수준(놓쳤을 때만=no_record · 매번=on_time+no_record · 안 받음=둘 다 끔)은 이미 있는 kind로 나타낸다.
   매번(on_time) 줄은 서버 주기 작업(alerts.backfill)이 꺼진 채로 채운다.
 
-Revision ID: 0049
-Revises: 0048
+Revision ID: 0050
+Revises: 0049
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0049"
-down_revision = "0048"
+revision = "0050"
+down_revision = "0049"
 branch_labels = None
 depends_on = None
 

@@ -3,9 +3,9 @@
 
 - 서명 인증서 지문(SHA-256)은 Android SDK의 apksigner로 읽는다(minSdk 34라 v1 서명이 없어 keytool로는 못 읽음).
 - 서버(/internal/app/releases)가 해시 · 같은 판 · 다나 키 지문(DANA_ANDROID_CERT_SHA256)을 다시 확인한다.
-- 올린 판은 관리자 웹 F2-4에서 '공개'해야 다운로드 페이지(/download)에 나온다.
+- 올린 판은 기본으로 '대기'이고 관리자 웹 F2-4에서 '공개'해야 /download에 나온다. 단 DANA_AUTO_PUBLISH가 켜져 있으면(기본) 서버가 바로 공개하고 감사에 'CI 자동'으로 남긴다.
 
-환경 변수: DANA_INTERNAL_SECRET(비밀) · ANDROID_HOME 또는 ANDROID_SDK_ROOT
+환경 변수: DANA_INTERNAL_SECRET(비밀) · DANA_AUTO_PUBLISH(off면 대기만) · ANDROID_HOME 또는 ANDROID_SDK_ROOT
 사용: upload_release_apk.py <apk> <서버 주소> <versionCode> <versionName> <커밋>
 표준 출력: 지문(공개 값) 한 줄. 같은 판이 이미 있으면(409 APP0010) 3으로 끝낸다.
 """
@@ -72,6 +72,9 @@ def main() -> int:
         # 페이지 '이번 판에서 바뀐 것'은 관리자가 공개할 때 적는다(커밋 글을 공개 페이지에 내지 않음)
         "notes": "",
     }
+    # 자동 공개(희성님 12/19 승인): GitHub Variable DANA_AUTO_PUBLISH가 off가 아니면(기본 켬) 서버가 올리자마자 공개한다
+    if os.environ.get("DANA_AUTO_PUBLISH", "on").strip().lower() not in ("off", "0", "false", "no"):
+        fields["auto_publish"] = "1"
     boundary = uuid.uuid4().hex
     parts = [
         f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()

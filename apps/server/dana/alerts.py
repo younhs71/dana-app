@@ -313,7 +313,7 @@ def _logged(db: Session, device_id: str, guardian: str, ok: bool, reason: str | 
 
 def backfill(db: Session, system_device: str) -> int:
     """이어진 보호자에게 없는 알림 종류 줄을 기본값으로 채운다(초대로 들어온 보호자 12/5 고침 전,
-    0049 '매번'(on_time) 줄이 생기기 전에 이은 보호자). 지운 줄(그만 보기 등)은 되살리지 않는다. 채운 줄 수"""
+    0050 '매번'(on_time) 줄이 생기기 전에 이은 보호자). 지운 줄(그만 보기 등)은 되살리지 않는다. 채운 줄 수"""
     from .people import ALERT_DEFAULTS
 
     cl, ap = TABLES["care_link"], TABLES["alert_pref"]

@@ -153,7 +153,7 @@ def _build(name: str, kind: str, cols: list) -> sa.Table:
             kw["default"] = _utcnow
             if cname == "updated_at":
                 kw["onupdate"] = _utcnow
-        elif (lit := literal_default(_default)) is not None:  # 0049 alert_pref.style 같은 보통 값 열
+        elif (lit := literal_default(_default)) is not None:  # 0050 alert_pref.style 같은 보통 값 열
             kw["default"] = lit
         columns.append(sa.Column(cname, sa_type(pg), *args, **kw))
         if (name, cname) in spec.ENUMS:
