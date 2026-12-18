@@ -3,6 +3,8 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from tests.test_admin_a0 import admin  # noqa: F401
 from tests.test_people_sync import Phone
 from tests.test_support import _ask, _session
@@ -134,6 +136,7 @@ def test_docs_from_policy_doc_and_pending(family):  # noqa: ANN001
     assert [x["version"] for x in items] == ["1.3"] and "1년" in items[0]["changes"]
 
 
+@pytest.mark.scenario("IT-V4-014N")
 def test_support_resolved_by_and_status_push(family, admin, monkeypatch):  # noqa: ANN001, F811
     mom, client = family["mom"], family["client"]
     q = _ask(mom)

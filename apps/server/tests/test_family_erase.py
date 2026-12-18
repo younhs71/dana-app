@@ -5,6 +5,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 import sqlalchemy as sa
 
 from tests.test_people_sync import (
@@ -47,6 +48,9 @@ def _link(phone: Phone, kid: str, guardian: str) -> dict:
     return links[-1]
 
 
+@pytest.mark.scenario("UT-SV-13")
+@pytest.mark.scenario("IT-R-079N")
+@pytest.mark.scenario("IT-R-080E")
 def test_change_permission_and_last_manager(family):  # noqa: ANN001
     mom, kid, me = family["mom"], family["kid"], family["me"]
     consent_all(mom, kid, child=True)
@@ -109,6 +113,7 @@ def test_remove_guardian_and_leave(family):  # noqa: ANN001
     assert kid in {p["id"] for p in rows_of(dad.pull_all(), "person")}
 
 
+@pytest.mark.scenario("UT-SV-11")
 def test_consent_withdrawal_stops_records(family):  # noqa: ANN001
     mom, kid, me = family["mom"], family["kid"], family["me"]
     consent_all(mom, kid, child=True)
@@ -137,6 +142,8 @@ def test_consent_withdrawal_stops_records(family):  # noqa: ANN001
     assert res[0]["status"] == "ok"
 
 
+@pytest.mark.scenario("UT-SV-12")
+@pytest.mark.scenario("IT-S-007E")
 def test_erase_child_hides_now_and_purges_later(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)

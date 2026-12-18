@@ -203,6 +203,7 @@ def test_two_guardians_one_child(family):  # noqa: ANN001
     assert r.status_code == 404 and r.json()["code"] == "FAM0003"
 
 
+@pytest.mark.scenario("UT-SV-09")
 def test_invite_code_lockout(family):  # noqa: ANN001
     stranger = Phone(family["client"])
     codes = []
@@ -283,6 +284,7 @@ def _bundle_of(phone: Phone, sched: str) -> str:
 # ── 8.4 두 폰이 같은 회차를 동시에 적음 ─────────────────────────────────────────
 
 
+@pytest.mark.scenario("UT-SV-03")
 def test_first_write_wins_on_same_occurrence(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
@@ -385,6 +387,7 @@ def test_medication_derived_values_and_change_log(family):  # noqa: ANN001
     assert [c["kind"] for c in rows_of(got, "med_change")] == ["start"]
 
 
+@pytest.mark.scenario("UT-SV-14")
 def test_fields_are_encrypted_at_rest(family):  # noqa: ANN001
     from dana import db as dbm
     from dana.access import bypass
@@ -440,6 +443,8 @@ def test_defaults_places_and_scenarios(family):  # noqa: ANN001
     assert {"SC01", "SC10", "SC13", "SC14", "SC15", "SC16"} <= codes and len(codes) == 16
 
 
+@pytest.mark.scenario("UT-SV-05")
+@pytest.mark.scenario("UT-SV-06")
 def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN001
     """S7: 예정+30분 지나도 기록이 없으면 보호자 소식 한 번. S5n: 아이 '많이'면 바로. 약·곳 이름 없음"""
     from dana import alerts, push
@@ -562,6 +567,7 @@ def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001
     assert j[0]["target"]["package_name"] == "com.yoonmaru.dana"
 
 
+@pytest.mark.scenario("UT-SV-15")
 def test_logs_and_errors_have_no_personal_values(family, caplog):  # noqa: ANN001
     """보안설계서 9·11장 · R22: 이름·약·아픈 곳이 로그와 오류 응답에 남지 않는다"""
     import logging
@@ -632,6 +638,7 @@ def test_invited_guardian_gets_alerts(family, monkeypatch):  # noqa: ANN001
         s.close()
 
 
+@pytest.mark.scenario("UT-SV-19")
 def test_push_test_reports_step(family, monkeypatch):  # noqa: ANN001
     """알림 시험: 서버 설정 없음 → server, 토큰 없음 → token, 있으면 FCM 결과"""
     from dana import push
