@@ -91,4 +91,16 @@ class DosePlannerTest {
         assertFalse(DoseActions.notificationMayAnswer("not_taken"))
         assertFalse(DoseActions.notificationMayAnswer("taken"))
     }
+
+    /** D-634-02 · I-030: 8:01에 등록한 약의 8:00 회차는 알람을 걸지 않는다(오늘 목록에 없으니) */
+    @Test
+    fun alarm_skipsDoseBeforeScheduleMade() {
+        val life = DosePlanner.DEFAULT_LIFE_TIME
+        val o = DosePlanner.plan(fri, seoul, listOf(morning), life, emptyList()).single()
+        val eight = o.plannedAtMillis
+        assertTrue(DosePlanner.beforeMade(o, mapOf("s1" to eight + 60_000)))
+        assertFalse(DosePlanner.beforeMade(o, mapOf("s1" to eight)))
+        assertFalse(DosePlanner.beforeMade(o, mapOf("s1" to eight - 60_000)))
+        assertFalse(DosePlanner.beforeMade(o, emptyMap()))
+    }
 }

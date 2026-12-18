@@ -687,16 +687,34 @@ export function todayState(d: Dose): string {
 export function afterLines(
   doses: Dose[],
   answeredAt: Record<string, number> = {},
+  madeAt: Record<string, number> = {},
 ): { done: Dose; then: Dose | null }[] {
   const list = byPlanned(doses)
   return list.flatMap((d, i) => {
     if (!done(d)) return []
     const at = localToDate(d.plannedAt).getTime()
-    const then = list.slice(i + 1).find((x) => localToDate(x.plannedAt).getTime() > at)
-    if (!then) return []
     const when = answeredAt[d.id]
+    // D-634 재시험(D-617-04): 답한 뒤에 넣은 약(일정을 만든 때 > 답한 때)은 그때 한 말의 '뒤 약'이 될 수 없다
+    const then = list
+      .slice(i + 1)
+      .find(
+        (x) =>
+          localToDate(x.plannedAt).getTime() > at && !(when && madeAt[x.scheduleId] && madeAt[x.scheduleId] > when),
+      )
+    if (!then) return []
     return [{ done: d, then: when && localToDate(then.plannedAt).getTime() <= when ? null : then }]
   })
+}
+
+/** 일정 줄 → 만든 시각(ms). 회차의 scheduleId로 찾는다(D-617-04) */
+export function madeAtOf(rows: Row[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const r of rows) {
+    const v = r.created_at
+    const ms = typeof v === 'number' ? v : Date.parse(String(v ?? ''))
+    if (Number.isFinite(ms) && ms > 0) out[String(r.id)] = ms
+  }
+  return out
 }
 
 /** 회차 기록 줄 → 답한 시각(ms): 고친 시각(updated_at) · 먹은 시각 · 만든 시각 중 있는 것 */

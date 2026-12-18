@@ -3,7 +3,7 @@ import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { now as nowMs } from '../app/clock'
-import { countDone, done, slotName, useDoseLine, useDoses } from './Dose'
+import { countDone, done, slotName, todayState, useDoseLine, useDoses } from './Dose'
 import { useActivePauses } from './Pause'
 import { PartialButton } from './Partial'
 
@@ -152,9 +152,10 @@ export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
   type Line = { key: string; t: string; dot: 'on' | 'next' | 'left' | 'pain'; name: string; right: string }
   const lines: Line[] = [
+    // D-617-03: 시간 줄은 약 시각(미룬 시각은 오른쪽 상태 'h:mm에 다시') — 대화방 오늘 펼침과 같게
     ...doses.map((d) => ({
       key: d.id,
-      t: d.movedAt ?? d.plannedAt,
+      t: d.plannedAt,
       dot: (done(d) ? 'on' : d.id === next?.id ? 'next' : 'left') as Line['dot'],
       name: slotName(d),
       right:
@@ -162,10 +163,10 @@ export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {
           ? '먹었어요'
           : d.status === 'not_taken'
             ? '안 먹어요'
-            : d.id === next?.id
-              ? '다음'
-              : d.status === 'postponed'
-                ? '미룸'
+            : d.status === 'postponed' && d.movedAt
+              ? todayState(d)
+              : d.id === next?.id
+                ? '다음'
                 : '남음',
     })),
     ...recs.map((r) => ({

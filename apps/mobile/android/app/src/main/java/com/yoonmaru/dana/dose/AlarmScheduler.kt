@@ -43,10 +43,13 @@ object AlarmScheduler {
         // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 30)
         val preMs = LocalPrefs.preMinutes(context) * 60_000L
         val againMs = LocalPrefs.againMinutes(context) * 60_000L
+        val made = repo.madeAt(me)
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
                 if (st != null && st.first in FINAL) continue
+                // D-634-02 · I-030: 약을 등록하기 전 시각의 회차는 오늘 목록에 없으니 알람도 걸지 않는다
+                if (st == null && DosePlanner.beforeMade(o, made)) continue
                 val planned = st?.second ?: o.plannedAtMillis
                 // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
                 val at = if (!prefs.onTime && st?.second == null) planned - preMs else planned

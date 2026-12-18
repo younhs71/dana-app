@@ -26,6 +26,7 @@ import {
   lineDays,
   totalCount,
   totalTimes,
+  undecided,
   type Cell,
   type DoseLine,
   type Draft,
@@ -253,6 +254,8 @@ export function MedNew(props: {
 
   /** 저장 버튼: MN33(BR-07) → MNV(VR-01) → MN7 · MN34(BR-08) */
   function trySave(skipOverlap = false, skipConfirm = false) {
+    // D-634-01: 언제 먹는지 아직 모르는 약(요약 카드에 안 보임)이 있으면 저장하지 않고 MN32에서 정하게
+    if (undecided(draft)) return go('MN32')
     if (!skipOverlap && person) {
       const o = overlaps(draft, current, todayIso(), curItems)
       if (o.length) {
@@ -654,7 +657,8 @@ export function MedNew(props: {
             onEditDone={(id) => setEdit({ id, from: 'MNA1' })}
             onFinish={(m) => {
               setDraft((d) => ({ ...d, meds: m ? [...d.meds, m] : d.meds }))
-              go('MN31')
+              // D-634-01: 읽은 약 중 언제 먹는지 모르는 약이 남았으면 MN32(회색 약 정하기)로 — 요약에서 빠진 채 저장되지 않게
+              go(undecided(draft) ? 'MN32' : 'MN31')
             }}
           />
         )

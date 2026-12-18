@@ -276,6 +276,11 @@ export function cellName(c: Cell): string {
   return base
 }
 
+/** D-634-01: 언제 먹는지 아직 정하지 않은 약(MN31 카드에 안 나옴)이 있나 — 있으면 MN32에서 정한 뒤 요약·저장 */
+export function undecided(d: Pick<Draft, 'meds'>): boolean {
+  return d.meds.some((m) => m.unknown)
+}
+
 /** 노란 항목 수(VR-01 · MN31 '확인할 것 n') */
 export function pending(d: Draft): { text: string; medId: string }[] {
   const out: { text: string; medId: string }[] = []
