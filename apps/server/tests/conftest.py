@@ -48,3 +48,11 @@ def client(tmp_path, monkeypatch):
 # 다른 시험 파일에서도 쓴다
 from tests.test_admin_a0 import admin  # noqa: E402, F401
 from tests.test_people_sync import family  # noqa: E402, F401
+
+
+def pytest_collection_modifyitems(items):
+    """@pytest.mark.scenario("UT-SV-03") → junit xml에 scenario 속성으로 남겨 시나리오 결과 집계에 쓴다."""
+    for item in items:
+        for mk in item.iter_markers("scenario"):
+            for sid in mk.args:
+                item.user_properties.append(("scenario", sid))

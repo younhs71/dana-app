@@ -51,7 +51,7 @@ describe('X5a 울리는 방식 · 간격', () => {
 })
 
 describe('X6 보는 방식 · 화면 캡처 · 되돌리기', () => {
-  it('캡처 막기 스위치는 이 폰에 저장, 되돌리기는 화면만', async () => {
+  it('UT-X6-20 UT-X6-22 캡처 막기 스위치는 이 폰에 저장, 되돌리기는 화면만', async () => {
     const { ctx, id } = await me()
     setLook({ pal: 'forest', large: true, lock: true, view: 'all' })
     renderWith(<Display onBack={vi.fn()} />, ctx, id, id)
@@ -74,7 +74,7 @@ describe('X6 보는 방식 · 화면 캡처 · 되돌리기', () => {
 })
 
 describe('X7a 가족 번호 3명(이 폰에만)', () => {
-  it('예전 번호는 첫 가족으로 옮기고 서버 칸을 비움, 3명이면 더하기 숨김', async () => {
+  it('UT-X7a-01 예전 번호는 첫 가족으로 옮기고 서버 칸을 비움, 3명이면 더하기 숨김', async () => {
     const { ctx, id } = await me()
     await ctx.store.write('person', { id, guardian_phone: '01000000001' })
     renderWith(<EmergencyPhones onBack={vi.fn()} />, ctx, id, id)

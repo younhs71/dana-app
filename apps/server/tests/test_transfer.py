@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+import pytest
 import sqlalchemy as sa
 
 from dana import rows
@@ -46,6 +47,7 @@ def test_transfer_by_qr_and_new_number_cancels_old(family):  # noqa: ANN001
     assert new.post("/v1/transfers/claim", {"qr": second["qr"]})["person_id"] == family["me"]
 
 
+@pytest.mark.scenario("IT-V4-002E")
 def test_transfer_expires_after_24_hours(family):  # noqa: ANN001
     mom, c = family["mom"], family["client"]
     t = _code(c, mom.h)
@@ -60,6 +62,7 @@ def test_transfer_expires_after_24_hours(family):  # noqa: ANN001
     assert r.status_code == 410 and r.json()["code"] == "DEV0004"
 
 
+@pytest.mark.scenario("IT-V4-002E")
 def test_transfer_wrong_code_five_times_locks(family):  # noqa: ANN001
     mom, c = family["mom"], family["client"]
     t = _code(c, mom.h)

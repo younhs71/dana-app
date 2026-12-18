@@ -6,6 +6,8 @@
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from dana.sync import occurrence_id
 from tests.test_people_sync import _child_phone, add_med_and_schedule, consent_all, iso, rows_of, up
 
@@ -80,6 +82,7 @@ def test_two_days_missing_once(family):  # noqa: ANN001
     assert cards[0]["quiet"] is True
 
 
+@pytest.mark.scenario("UT-SV-07")
 def test_daily_summary_only_when_on(family):  # noqa: ANN001
     from dana import alerts, guardian
     from dana.access import bypass

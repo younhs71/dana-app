@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 import sqlalchemy as sa
 
 from tests.test_family_erase import _dad
@@ -30,6 +31,7 @@ def test_conditions_encrypted(family):  # noqa: ANN001
     assert raw and "병A".encode() not in bytes(raw)  # DB에는 암호문만
 
 
+@pytest.mark.scenario("UT-SV-16")
 def test_metrics_keep_allowed_props_only(family):  # noqa: ANN001
     mom = family["mom"]
     mom.post("/v1/metrics", {"name": "person_added", "props": {"relation": "child", "name": "하늘이"}}, 204)

@@ -44,7 +44,7 @@ const more = () => ({
 })
 
 describe('X1 · 원격 스위치', () => {
-  it('켜지면 더보기 맨 아래 도움·문의 + 답 온 수, 꺼지면(파일럿) 없음', async () => {
+  it('UT-X1-20 켜지면 더보기 맨 아래 도움·문의 + 답 온 수, 꺼지면(파일럿) 없음', async () => {
     const s = memorySupport()
     setSupport(s)
     const t = await s.create({ id: 't1', message_id: 'm1', kind: 'question', category: 'use', body: '소리 바꾸기' })
@@ -65,7 +65,7 @@ describe('X1 · 원격 스위치', () => {
 })
 
 describe('X11 · X11a 자주 묻는 질문', () => {
-  it('분류 칩 · 낱말 찾기(폰 안) · 도움이 됐어요 · 오류 신고로(분류 미리)', async () => {
+  it('UT-X11-01 UT-X11-05 분류 칩 · 낱말 찾기(폰 안) · 도움이 됐어요 · 오류 신고로(분류 미리)', async () => {
     const { ctx, me } = await mom()
     const open = vi.fn()
     const r = renderWith(<FaqList onBack={vi.fn()} open={open} ask={vi.fn()} />, ctx, me)
@@ -92,7 +92,7 @@ describe('X11 · X11a 자주 묻는 질문', () => {
 })
 
 describe('X12 · X12a · X12b 묻고 답하기', () => {
-  it('분류 · 내용 없으면 보내기 꺼짐, 이름 낱말이면 한 줄, 보내면 목록 → 답 → 해결됐어요', async () => {
+  it('UT-X12-07 UT-X12-08 분류 · 내용 없으면 보내기 꺼짐, 이름 낱말이면 한 줄, 보내면 목록 → 답 → 해결됐어요', async () => {
     const s = memorySupport()
     setSupport(s)
     const { ctx, me } = await mom()
@@ -137,7 +137,7 @@ describe('X12 · X12a · X12b 묻고 답하기', () => {
 })
 
 describe('X13 · X13a 오류 신고', () => {
-  it('어느 폰은 아이 폰이 있을 때만, 끈 정보는 비워 보냄, 접수 번호 · 상태 3단계', async () => {
+  it('UT-X13-02 UT-X13-03 UT-X13-05 어느 폰은 아이 폰이 있을 때만, 끈 정보는 비워 보냄, 접수 번호 · 상태 3단계', async () => {
     const s = memorySupport()
     const create = vi.spyOn(s, 'create')
     setSupport(s)
@@ -209,7 +209,7 @@ describe('data/support', () => {
     ).toEqual({ os: 'Android 14', model: 'Pixel 7' })
   })
 
-  it('연결이 없으면 폰에 두고(연결되면 보낼게요) 다음에 보낸다 · 스위치는 받은 값', async () => {
+  it('UT-X13-08 IT-Q-004E 연결이 없으면 폰에 두고(연결되면 보낼게요) 다음에 보낸다 · 스위치는 받은 값', async () => {
     let online = false
     const sentBodies: unknown[] = []
     const call = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {

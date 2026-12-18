@@ -1,5 +1,6 @@
 """MVP 1.5: 몸 상태·물·잠(health_log, C5·S4) · 알림 쉬기(med_pause, M10)."""
 
+import pytest
 import sqlalchemy as sa
 
 from tests.test_family_erase import _dad, nid
@@ -269,6 +270,7 @@ def test_bundle_end_is_logged(family):  # noqa: ANN001
     assert kinds.count("end") == 1
 
 
+@pytest.mark.scenario("UT-SV-10")
 def test_child_phone_gets_guardian_name_on_link(family):  # noqa: ANN001
     """R6 확인(K1 '가족이'): 관계의 부르는 말이 비어 있어도 아이 폰을 이을 때 채워 아이 폰이 바로 '엄마가'"""
     from dana.access import bypass

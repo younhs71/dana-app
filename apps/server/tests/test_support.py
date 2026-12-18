@@ -8,6 +8,7 @@ import base64
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 import sqlalchemy as sa
 
 from tests.conftest import SECRET
@@ -178,6 +179,7 @@ def test_switch_off_hides_support(family):  # noqa: ANN001
     assert mom.c.get("/v1/support/tickets", headers=mom.h).status_code == 200
 
 
+@pytest.mark.scenario("IT-Q-007N")
 def test_purge_after_a_year(family):  # noqa: ANN001
     mom, client = family["mom"], family["client"]
     old = _bug(mom)
