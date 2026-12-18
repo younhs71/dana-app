@@ -798,26 +798,6 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   const header = findHeader(rows)
   attachNumberRows(rows, header)
   const table = findTable(rows)
-  // 머리말 칸 이름을 하나라도 못 읽었으면(폰 글자 인식이 '일수'를 '일스'로 읽는 등) 숫자 셋이 다 있는 표 줄에서 배운
-  // 칸 자리로 채운다(D-617-11 재발: 일수 칸 자리를 몰라 모든 약의 며칠분이 비었다)
-  const tableCols =
-    table && table.learned && table.header.cols.length < 3
-      ? {
-          cols: [
-            ...table.header.cols,
-            ...table.learned.cols.filter((c) => !table.header.cols.some((h) => h.col === c.col)),
-          ],
-        }
-      : null
-  // 머리말을 아예 못 찾은 표: 약 이름 + 숫자 셋인 줄이 둘 이상이면 그 숫자 자리를 칸으로 본다. 숫자가 빠진 줄을
-  // 숫자 순서로 읽으면 1회 양 '2'가 하루 횟수로 들어가 다른 약의 시간처럼 보였다(D-617-11 재발)
-  const rowCols =
-    !table && !header
-      ? learnColumns(
-          rows,
-          [...rows.keys()].filter((i) => findName(rows[i].text)),
-        )
-      : null
   const meds: Candidate[] = []
   let received: string | null = null
   let latest: string | null = null
@@ -848,7 +828,12 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     if (near) received = received ?? near.d
 
     const inTable = !!table?.rows.includes(rowNo)
-    const hdr = inTable ? (tableCols ?? table!.header) : (header ?? rowCols)
+    const hdr =
+      inTable && table!.learned && numberXs(r).length < 3 && table!.header.cols.length < 3
+        ? table!.learned
+        : inTable
+          ? table!.header
+          : header
     const med = readMed(r, hdr)
     if (!med) {
       // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
