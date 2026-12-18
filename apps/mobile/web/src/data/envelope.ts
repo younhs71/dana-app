@@ -208,6 +208,66 @@ function layoutScore(rows: OcrLine[][]): number {
 // 사진이 기운 각도 후보: 조금 기운 것(±15°)과 옆으로·거꾸로
 const ANGLES = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10, -12, 12, -14, 14, 180, 90, -90, 176, 184, 86, 94, -86, -94]
 
+/**
+ * 사진 기울기(도)를 조각 자리로 잰다(D-617-11): 같은 줄일 수 있는 짝(오른쪽으로 글자 14자 안, 세로로 한 줄 높이 안)을
+ * 0.25°마다 그 기울기로 이어 보고, 세로 차이가 글자 높이의 1/4 안인 짝이 가장 많은 각도. 짝이 적으면 null
+ */
+export function measureSkew(lines: OcrLine[]): number | null {
+  const ps = lines.filter((l) => l.x !== undefined && l.w !== undefined && l.w > 0 && l.h! > 0)
+  const pairs: { dx: number; dy: number; h: number }[] = []
+  for (const p of ps)
+    for (const q of ps) {
+      if (q === p) continue
+      const hh = Math.max(p.h!, q.h!)
+      if (Math.min(p.h!, q.h!) < hh * 0.5) continue
+      const dx = q.x! + q.w! / 2 - (p.x! + p.w! / 2)
+      const dy = q.y! + q.h! / 2 - (p.y! + p.h! / 2)
+      if (dx < hh * 1.5 || dx > hh * 14 || Math.abs(dy) > hh) continue
+      pairs.push({ dx, dy, h: hh })
+    }
+  if (pairs.length < 4) return null
+  let best = { deg: 0, votes: -1 }
+  for (let k = -24; k <= 24; k++) {
+    const deg = k / 4
+    const t = Math.tan((deg * Math.PI) / 180)
+    let votes = 0
+    for (const pr of pairs) if (Math.abs(pr.dy - pr.dx * t) < pr.h * 0.25) votes++
+    // 같으면 0°에 가까운 것(바로 찍힌 사진을 괜히 돌리지 않음)
+    if (votes > best.votes || (votes === best.votes && Math.abs(deg) < Math.abs(best.deg))) best = { deg, votes }
+  }
+  return best.votes >= 4 ? best.deg : null
+}
+
+/**
+ * 같은 글줄이라고 확신할 수 있는 이웃 짝(D-617-11): 조각마다 오른쪽으로 가장 가까운 조각 중 세로 가운데가
+ * 글자 높이의 절반 안이고 글자 크기가 비슷한 것. 표 칸끼리는 가까워서 사진이 2~3° 기울어도 짝이 맞다
+ */
+function sameLineLinks(lines: OcrLine[]): [OcrLine, OcrLine][] {
+  const ps = lines.filter((l) => l.x !== undefined && l.w !== undefined && l.w > 0 && l.h! > 0)
+  const out: [OcrLine, OcrLine][] = []
+  for (const p of ps) {
+    let pick: { q: OcrLine; dx: number } | null = null
+    for (const q of ps) {
+      if (q === p) continue
+      const hh = Math.max(p.h!, q.h!)
+      if (Math.min(p.h!, q.h!) < hh * 0.6) continue
+      const gap = q.x! - (p.x! + p.w!)
+      const dy = q.y! + q.h! / 2 - (p.y! + p.h! / 2)
+      if (gap < -hh * 0.3 || gap > hh * 12 || Math.abs(dy) > hh * 0.45) continue
+      if (!pick || gap < pick.dx) pick = { q, dx: gap }
+    }
+    if (pick) out.push([p, pick.q])
+  }
+  return out
+}
+
+/** 이 묶음에서 같은 글줄 짝이 다른 줄로 갈라진 수(적을수록 바르게 묶음) */
+function breaks(rows: OcrLine[][], links: [OcrLine, OcrLine][]): number {
+  const at = new Map<OcrLine, number>()
+  rows.forEach((r, i) => r.forEach((p) => at.set(p, i)))
+  return links.filter(([a, b]) => at.get(a) !== at.get(b)).length
+}
+
 function buildRows(lines: OcrLine[]): Row[] {
   if (!lines.length || !lines.every((l) => l.y !== undefined && l.h !== undefined)) {
     return lines.map((l) => ({ text: l.text, pieces: [l] }))
@@ -216,11 +276,39 @@ function buildRows(lines: OcrLine[]): Row[] {
   // 글자 인식이 준 줄 각도가 있으면 그 각도(와 반대 방향)도 후보 앞에
   const as = lines.filter((l) => l.a !== undefined && l.text.length >= 3).map((l) => l.a!)
   const given = as.length >= 3 ? Math.round(median(as)) : 0
-  let best: OcrLine[][] = groupRows(base)
+  const old = given && Math.abs(given) > 1 ? [given, -given, ...ANGLES.slice(1)] : ANGLES.slice(1)
+  // 조각 자리로 잰 기울기(0.25° 단위)도 후보 앞에: 2° 간격 후보로는 넓은 표의 3° 기울기를 바로 세우지 못한다
+  const rest = Math.abs(given) <= 45 ? measureSkew(rotate(base, given)) : null
+  const fine = rest !== null ? [given + rest] : []
+  const cands = [...fine, ...old.filter((a) => !fine.includes(a))]
+  // 조금 기운 각도(옆으로·거꾸로 아님)는 먼저 같은 글줄 짝을 가장 적게 가르는 각도만 남긴다(D-617-11).
+  // 약 줄 점수는 다른 줄의 숫자·용법이 붙어도 오르므로, 넓은 표가 2~3° 기울면 점수만으로는 줄이 한 칸씩 밀려 섞인다
+  const small = (a: number) => Math.abs(a) <= 15
+  const links = Math.abs(given) <= 45 ? sameLineLinks(base) : []
+  const grouped = new Map<number, OcrLine[][]>()
+  const rowsAt = (a: number) => {
+    if (!grouped.has(a)) grouped.set(a, groupRows(rotate(base, a)))
+    return grouped.get(a)!
+  }
+  let allowed: (a: number) => boolean = () => true
+  if (links.length >= 3) {
+    const tried = [0, ...cands.filter(small)]
+    const b = new Map(tried.map((a) => [a, breaks(rowsAt(a), links)]))
+    const least = Math.min(...b.values())
+    allowed = (a: number) => !small(a) || b.get(a) === least
+  }
+  // 출발점: 잰 기울기 → 0° → 갈라짐이 가장 적은 각도 중 0°에 가까운 것(갈라짐이 가장 적은 것만)
+  const start =
+    fine.length && allowed(fine[0])
+      ? fine[0]
+      : allowed(0)
+        ? 0
+        : [...cands.filter((a) => small(a) && allowed(a))].sort((x, y) => Math.abs(x) - Math.abs(y))[0]
+  let best: OcrLine[][] = rowsAt(start)
   let bestScore = layoutScore(best)
-  const cands = given && Math.abs(given) > 1 ? [given, -given, ...ANGLES.slice(1)] : ANGLES.slice(1)
   for (const a of cands) {
-    const rows = groupRows(rotate(base, a))
+    if (a === start || !allowed(a)) continue
+    const rows = rowsAt(a)
     const sc = layoutScore(rows)
     // 글줄 각도가 거의 0인데 조금만 돌린 각도는 이득이 분명할 때만(같은 표가 각도에 따라 숫자 줄이 엇갈려 묶임)
     const margin = Math.abs(given) <= 1 && Math.abs(a) <= 14 ? 1 : 0.5
