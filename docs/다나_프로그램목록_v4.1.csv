@@ -251,8 +251,8 @@ ADM-01,관리자 웹,메뉴 1·3·2·6·7·4·5·10·13·11·12·14,관리자 �
 SRV-ADM-01,서버 API,관리자 웹,admin_audit · job_run · push_log · event_trace 표와 관리자 API,신규,A1~,routers/admin.py,아키텍처 4.3,서버,관리자 웹 트랙
 SRV-RMN-01,서버 API,C7 · F3,방 구성(환자당 1 + 알림 방)·방 이름 계산,신규,B7(방·보호자 역할),sync.py people.py(착수 때 확정),방구조 12/19,APK 불필요,가상 환자·합류·2명 이상 이름
 SRV-GRD-01,서버 API,F5 · GM4 · OGN,보호자 연결 때 유형별 기본값 심기·대신 적기 잠금,신규,B7(방·보호자 역할),people.py access.py schema_spec.py,방구조 12/19,-,기본값(대신 적기 켬·놓쳤을 때만·푸시) 심기
-SRV-COA-01,서버 API,SC17 · SC18,알림 받기 안내 시나리오 보내기(한 번·조용한 시간),신규,B7(방·보호자 역할),scenario*.py guardian.py,방구조 12/19,-,화면 추가 확인 뒤
-APP-SC17,앱 화면,SC17,알림 받기 안내(보호자),신규(화면 추가 확인 뒤),B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
-APP-SC18,앱 화면,SC18,알림 받기 안내(환자 폰),신규(화면 추가 확인 뒤),B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
+SRV-COA-01,서버 API,SC17 · SC18,알림 받기 안내 시나리오 보내기(한 번·조용한 시간),신규,B7(방·보호자 역할),scenario*.py guardian.py,방구조 12/19,-,SC17·SC18 보내기
+APP-SC17,앱 화면,SC17,알림 받기 안내(보호자),신규,B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
+APP-SC18,앱 화면,SC18,알림 받기 안내(환자 폰),신규,B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
 AND-ALARM-02,앱 네이티브,GM8 · N3 · S7,보호자 알림 방식 알람(전체 화면·울림),신규,B7(방·보호자 역할),NewsNotifier.kt AlarmScheduler.kt,방구조 12/19,APK 필요(희성님 승인),alert_pref.style=alarm
 DB-ALR-01,DB,alert_pref,"alert_pref.style 열(push/alarm, 기본 push)",신규,B7(방·보호자 역할),schema_spec.py alembic schema.sql,방구조 12/19,-,실사용자 전이라 자유
