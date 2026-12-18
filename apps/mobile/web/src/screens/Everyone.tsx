@@ -4,7 +4,7 @@ import { hhmm, localToDate } from '../app/time'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
 import type { Dose } from '../bridge/core'
-import { countDone, done, nextDose, slotName } from './Dose'
+import { byPlanned, countDone, done, nextDose, slotName } from './Dose'
 import { now as nowMs } from '../app/clock'
 
 /**
@@ -51,7 +51,7 @@ export function Everyone(props: { kind: 'home' | 'meds' }) {
           line: doses.length
             ? `오늘 약 ${countDone(doses)}${nd ? ` · 다음 ${slotName(nd)} ${hhmm(nd.movedAt ?? nd.plannedAt)}` : ''}${sup ? ` · ${sup}` : ''}`
             : '오늘 먹을 약 없음' + (sup ? ` · ${sup}` : ''),
-          times: doses.map((d) => `${hhmm(d.movedAt ?? d.plannedAt)} ${slotName(d)}`),
+          times: byPlanned(doses).map((d) => `${hhmm(d.plannedAt)} ${slotName(d)}`),
         })
       }
       // 걱정 있는 사람이 위, 나는 맨 뒤(와이어프레임 GM1)

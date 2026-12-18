@@ -113,6 +113,9 @@ class DoseActionReceiver : BroadcastReceiver() {
         thread(name = "dana-dose-action") {
             try {
                 DoseNotifier.cancel(context, occ)
+                // D-617-02: 이미 답한 회차(앱에서 '안 먹어요' 등)는 지난 알림 버튼으로 바꾸지 않는다
+                val st = DoseRepo(DanaDb.get(context)).state(occ)?.first
+                if (!DoseActions.notificationMayAnswer(st)) return@thread
                 when (what) {
                     TAKEN -> DoseActions.taken(context, occ, System.currentTimeMillis())
                     LATER -> DoseActions.postpone(context, occ, LATER_MINUTES)

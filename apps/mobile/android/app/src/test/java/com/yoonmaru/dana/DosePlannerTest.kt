@@ -1,5 +1,6 @@
 package com.yoonmaru.dana
 
+import com.yoonmaru.dana.dose.DoseActions
 import com.yoonmaru.dana.dose.DosePlanner
 import com.yoonmaru.dana.dose.DosePlanner.Busy
 import com.yoonmaru.dana.dose.DosePlanner.Schedule
@@ -80,5 +81,14 @@ class DosePlannerTest {
         assertFalse(DosePlanner.runsOn(s("month_days", from = 10, to = 23), LocalDate.of(2027, 1, 24)))
         assertTrue(DosePlanner.dayOff(LocalDate.of(2026, 12, 25)))
         assertFalse(DosePlanner.dayOff(LocalDate.of(2026, 12, 24)))
+    }
+
+    /** D-617-02: 지난 알림 버튼은 답 없음·미룸에만 쓰이고, 이미 적힌 '먹었어요'·'안 먹어요'를 덮어쓰지 않는다 */
+    @Test
+    fun notificationButtons_neverOverwriteAnsweredDose() {
+        assertTrue(DoseActions.notificationMayAnswer(null))
+        assertTrue(DoseActions.notificationMayAnswer("postponed"))
+        assertFalse(DoseActions.notificationMayAnswer("not_taken"))
+        assertFalse(DoseActions.notificationMayAnswer("taken"))
     }
 }
