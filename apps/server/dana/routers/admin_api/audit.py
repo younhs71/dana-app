@@ -54,6 +54,7 @@ ACTION_WORD = {
     "apk_publish": "APK 판 공개",
     "apk_withdraw": "APK 판 중지",
 }
+CI_ALIAS = "CI 자동"  # 사람이 아닌 자동 조치(admin_id 비움)
 ACCESS_WORD = {
     "admin_web_open": "관리자 웹 들어옴",
     "ticket_list": "문의함 목록 봄",
@@ -87,7 +88,7 @@ def audit_list(
     since = history.now() - timedelta(days=days)
     q = (
         sa.select(AdminAudit, AdminUser.alias)
-        .join(AdminUser, AdminUser.id == AdminAudit.admin_id)
+        .outerjoin(AdminUser, AdminUser.id == AdminAudit.admin_id)
         .where(AdminAudit.at >= since)
         .order_by(AdminAudit.at.desc())
         .limit(200)
@@ -99,7 +100,7 @@ def audit_list(
     items = [
         {
             "at": history.as_iso(a.at),
-            "admin": alias,
+            "admin": alias or CI_ALIAS,
             "action": a.action,
             "action_word": ACTION_WORD.get(a.action, a.action),
             "target": a.target,

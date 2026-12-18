@@ -484,6 +484,8 @@ jobs:
         if: ((github.event_name == 'push' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
         env:
           DANA_INTERNAL_SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
+          # 자동 공개: 저장소 Variable DANA_AUTO_PUBLISH를 off로 두면 '대기'로만 올린다(없으면 켬)
+          DANA_AUTO_PUBLISH: ${{ vars.DANA_AUTO_PUBLISH || 'on' }}
           MAIL_USER: ${{ secrets.RELEASE_MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.RELEASE_MAIL_APP_PASSWORD }}
           MAIL_TO: ${{ vars.RELEASE_MAIL_TO }}

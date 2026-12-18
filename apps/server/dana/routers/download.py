@@ -15,11 +15,11 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
 
-from .. import errors, legal, notices, releases
+from .. import errors, history, legal, notices, releases
 from ..config import settings
 from ..db import get_db
 from ..deps import require_internal
-from ..models import AppRelease
+from ..models import AdminAudit, AppRelease
 
 router = APIRouter(include_in_schema=False)
 
@@ -208,6 +208,7 @@ def register_release(
     cert_sha256: str = Form(..., max_length=100),
     git_sha: str = Form(..., min_length=7, max_length=40),
     notes: str = Form("", max_length=600),
+    auto_publish: str = Form(""),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -225,17 +226,31 @@ def register_release(
         raise errors.fail(errors.BUNDLE_SHA_MISMATCH)
     releases.store().put(version_code, file.file, size)
     lines = [ln.strip()[:120] for ln in notes.splitlines() if ln.strip()][:3]
-    db.add(
-        AppRelease(
-            version_code=version_code,
-            version_name=version_name,
-            sha256=digest,
-            size=size,
-            cert_sha256=releases.norm_cert(cert_sha256),
-            git_sha=git_sha[:7],
-            notes="\n".join(lines) or None,
-            status="pending",
-        )
+    row = AppRelease(
+        version_code=version_code,
+        version_name=version_name,
+        sha256=digest,
+        size=size,
+        cert_sha256=releases.norm_cert(cert_sha256),
+        git_sha=git_sha[:7],
+        notes="\n".join(lines) or None,
+        status="pending",
     )
+    db.add(row)
+    status = "pending"
+    if auto_publish == "1":
+        # CI 자동 공개(희성님 승인, Variable DANA_AUTO_PUBLISH 기본 켬). 사람 없는 조치라 감사에 admin_id 없이 남긴다
+        status = "live"
+        row.status = "live"
+        row.published_at = history.now()
+        db.add(
+            AdminAudit(
+                admin_id=None,
+                action="apk_publish",
+                target=f"apk{version_code}",
+                reason="CI 자동 공개(DANA_AUTO_PUBLISH 켬)",
+                result="ok",
+            )
+        )
     db.commit()
-    return {"version_code": version_code, "status": "pending"}
+    return {"version_code": version_code, "status": status}

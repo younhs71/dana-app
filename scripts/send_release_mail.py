@@ -88,8 +88,11 @@ def main() -> int:
     download = os.environ.get("DOWNLOAD_LINK", "").strip()
     drive = download or os.environ.get("DRIVE_LINK", "").strip()
     link = drive or f"https://github.com/{repo}/releases/tag/debug-latest"
+    auto = os.environ.get("DANA_AUTO_PUBLISH", "off").strip().lower() not in ("off", "0", "false", "no", "")
     how = (
-        "(다나 받는 곳입니다. 이 판은 '대기'로 올라가 있어, "
+        "(다나 받는 곳입니다. 이 판은 CI가 자동으로 공개했습니다. 관리자 웹 > 배포 > APK 판에서 중지할 수 있습니다)"
+        if download and auto
+        else "(다나 받는 곳입니다. 이 판은 '대기'로 올라가 있어, "
         "관리자 웹 > 배포 > APK 판에서 '공개'를 눌러야 여기에 나옵니다)"
         if download
         else "(구글 드라이브 링크입니다. 링크는 늘 같고 내용만 최신본으로 바뀝니다. 열어서 다운로드를 누릅니다)"
@@ -98,7 +101,9 @@ def main() -> int:
     )
     limits_block = f"\n■ 알려진 한계\n{limits}\n" if limits else ""
     intro = (
-        "다나 새 판이 '대기'로 올라왔습니다. 관리자 웹에서 확인 뒤 공개해 주세요."
+        "다나 새 판이 공개되었습니다. 아래 받는 곳에서 받을 수 있습니다."
+        if download and auto
+        else "다나 새 판이 '대기'로 올라왔습니다. 관리자 웹에서 확인 뒤 공개해 주세요."
         if download
         else "다나 새 빌드가 배포되었습니다."
     )

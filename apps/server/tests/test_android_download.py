@@ -125,6 +125,32 @@ def test_publish_download_withdraw_flow(admin):
     assert "apk_publish" in acts and "apk_withdraw" in acts
 
 
+def test_auto_publish_from_ci_leaves_audit(admin):
+    """CI 자동 공개: auto_publish=1이면 올리자마자 공개, 감사에는 'CI 자동'으로 남는다(admin_id 없음)"""
+    c, _ = admin
+    data = b"PK\x03\x04" + b"z" * 3000
+    r = c.post(
+        "/internal/app/releases",
+        headers={"X-Dana-Internal": SECRET},
+        data={
+            "version_code": "201",
+            "version_name": "0.1.201",
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "cert_sha256": CERT,
+            "git_sha": "abcdef1234",
+            "notes": "",
+            "auto_publish": "1",
+        },
+        files={"file": ("app-release.apk", data, "application/octet-stream")},
+    )
+    assert r.status_code == 201 and r.json()["status"] == "live"
+    assert get(c, "/admin/api/deploy/releases", token()).json()["serving"] == 201
+    assert c.get("/download/apk/201").status_code == 200
+    a = get(c, "/admin/api/audit", token()).json()["items"]
+    row = next(i for i in a if i["target"] == "apk201")
+    assert row["action"] == "apk_publish" and row["admin"] == "CI 자동"
+
+
 def test_unsupported_phone_and_kakao_notice(admin):
     """UT-DL-05: Android 14 미만 · 아이폰 → W-DL2(그래도 받기 링크는 둠), 카톡 인앱 → 노랑 띠(버튼 그대로)"""
     c, _ = admin
