@@ -93,7 +93,12 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
   it('UT-X7e-03: 아이 기록 모두 지우기 → "지웠어요. m월 d일에 서버에서도 완전히 지워져요"', async () => {
     const { ctx, me } = await granted()
     const people = memoryPeople(ctx.store, ctx.me)
-    const kid = await people.createOther({ display_name: '별이', birth_year: 2016, relation: 'child', phone_kind: 'child' })
+    const kid = await people.createOther({
+      display_name: '별이',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
     renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, kid)
     await act(async () => {
       await settle()

@@ -21,7 +21,12 @@ async function kidSetup(opts: { dueNow?: boolean; hurtMinAgo?: number } = {}) {
   const people = memoryPeople(ctx.store, ctx.me)
   const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
   ctx.me.id = mom
-  const kid = await people.createOther({ display_name: '하늘', birth_year: 2016, relation: 'child', phone_kind: 'child' })
+  const kid = await people.createOther({
+    display_name: '하늘',
+    birth_year: 2016,
+    relation: 'child',
+    phone_kind: 'child',
+  })
   setFor('dana.kidIntro', kid, '1')
   if (opts.dueNow) {
     const b = newId()

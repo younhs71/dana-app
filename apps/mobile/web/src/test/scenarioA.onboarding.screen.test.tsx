@@ -56,8 +56,7 @@ describe('인트로 · 직접 해보기', () => {
     expect(at()).toBe('O02b')
     expect(screen.getByText(/잘했어요/)).toBeTruthy()
     expect(screen.getByText(/연습이라 기록에는 남지 않아요/)).toBeTruthy()
-    for (const t of ['symptom_record', 'symptom_place'])
-      expect((await ctx.store.select(t, {})).length).toBe(0)
+    for (const t of ['symptom_record', 'symptom_place']) expect((await ctx.store.select(t, {})).length).toBe(0)
   })
 })
 

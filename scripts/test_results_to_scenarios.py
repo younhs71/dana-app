@@ -13,7 +13,7 @@
   cd apps/mobile/web && npx vitest run --reporter=json --outputFile=/tmp/vitest.json
   cd apps/server && python -m pytest -q --junitxml=/tmp/pytest.xml
   python3 scripts/test_results_to_scenarios.py --vitest /tmp/vitest.json --pytest /tmp/pytest.xml \
-      --in docs/다나_테스트시나리오_v4.7.csv --out docs/다나_테스트시나리오_v4.7.csv \
+      --in docs/다나_테스트시나리오_v4.8.csv --out docs/다나_테스트시나리오_v4.8.csv \
       --commit <앱 판 커밋> --date 2026-12-13 --runner CI --evidence "Actions run <번호>" --reset-auto
 """
 

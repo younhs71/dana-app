@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { describe, expect, it, vi } from 'vitest'
 import { newId, todayIso } from '../data/store'
 import { countDone, DoseCard, TakenTimeSheet } from '../screens/Dose'
-import { Dose } from '../data/store'
+import type { Dose } from '../bridge/core'
 import { renderWith } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
@@ -60,18 +60,29 @@ describe('C1 약 물음 · C9 조금 있다가', () => {
 })
 
 describe('C10 먹은 시각', () => {
-  const doseOf = (plannedAt: string): Dose => ({ id: 'd1', scheduleId: 's1', slot: 'morning', plannedAt, status: null }) as unknown as Dose
+  const doseOf = (plannedAt: string): Dose =>
+    ({ id: 'd1', scheduleId: 's1', slot: 'morning', plannedAt, status: null }) as unknown as Dose
   it('UT-C10-02: 예정 시각이 지금보다 뒤면 "예정 시각" 버튼 비활성', async () => {
     const { ctx, me } = await selfCtx()
     const now = new Date(`${todayIso()}T08:00:00`)
-    renderWith(<TakenTimeSheet dose={doseOf(`${todayIso()}T20:00:00`)} onPick={vi.fn()} onClose={vi.fn()} now={() => now} />, ctx, me, me)
+    renderWith(
+      <TakenTimeSheet dose={doseOf(`${todayIso()}T20:00:00`)} onPick={vi.fn()} onClose={vi.fn()} now={() => now} />,
+      ctx,
+      me,
+      me,
+    )
     expect((screen.getByRole('button', { name: /^예정 시각/ }) as HTMLButtonElement).disabled).toBe(true)
   })
   it('UT-C10-04: 지금보다 뒤 시각은 기록 못 한다(이 시각으로 기록 비활성)', async () => {
     const { ctx, me } = await selfCtx()
     const now = new Date(`${todayIso()}T08:00:00`)
     const onPick = vi.fn()
-    renderWith(<TakenTimeSheet dose={doseOf(`${todayIso()}T07:00:00`)} onPick={onPick} onClose={vi.fn()} now={() => now} />, ctx, me, me)
+    renderWith(
+      <TakenTimeSheet dose={doseOf(`${todayIso()}T07:00:00`)} onPick={onPick} onClose={vi.fn()} now={() => now} />,
+      ctx,
+      me,
+      me,
+    )
     expect((screen.getByTestId('C10-save') as HTMLButtonElement).disabled).toBe(false)
     await click(screen.getByTestId('C10-save'))
     expect(onPick).toHaveBeenCalledTimes(1)
