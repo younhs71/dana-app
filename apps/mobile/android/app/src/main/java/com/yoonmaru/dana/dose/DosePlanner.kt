@@ -45,6 +45,10 @@ object DosePlanner {
         val quietForced: Boolean
     )
 
+    /** I-030: 일정을 만든 때보다 앞선 회차(등록 전 시각) — 화면 fromStart와 같은 규칙 */
+    fun beforeMade(o: Occurrence, madeAt: Map<String, Long>): Boolean =
+        madeAt[o.scheduleId]?.let { o.plannedAtMillis < it } ?: false
+
     val DEFAULT_LIFE_TIME: Map<String, LocalTime> = mapOf(
         "before_breakfast" to LocalTime.of(7, 30),
         "morning" to LocalTime.of(8, 0),

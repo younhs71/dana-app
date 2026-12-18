@@ -22,6 +22,7 @@ import { SickCard } from './SickCard'
 import {
   afterLines,
   answeredAtOf,
+  madeAtOf,
   earlierMissed,
   answerable,
   byPlanned,
@@ -350,6 +351,7 @@ export function ChatRoom(props: {
   const painToday = symptomsToday.length
   // D-617-10: 답한 시각(먹은 시각 · 고친 시각) — 그때 이미 지난 약 시각을 '알려 드릴게요'로 말하지 않게
   const occToday = useRows('dose_occurrence', app.person ? { person_id: app.person, local_date: todayIso() } : null)
+  const schedRows = useRows('dose_schedule', app.person ? { person_id: app.person } : null)
   const roomBundles = useRows('med_bundle', where)
   const visits = useRows('visit', where)
   const roomItems = useRows('schedule_item', where)
@@ -553,7 +555,7 @@ export function ChatRoom(props: {
   // D-617-04: 한 번 한 말은 바뀌지 않게 — 답한 회차마다, 그 뒤 약 시각(미룬 시각 아님)으로
   // D-617-10: 답할 때 이미 지난 약 시각이면 '알려 드릴게요'를 붙이지 않는다
   if (self)
-    for (const d of afterLines(doses, answeredAtOf(occToday)))
+    for (const d of afterLines(doses, answeredAtOf(occToday), madeAtOf(schedRows)))
       items.push({
         at: localToDate(d.done.plannedAt).getTime() + 1,
         day: todayIso(),

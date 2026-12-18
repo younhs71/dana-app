@@ -175,6 +175,16 @@ class DoseRepo(private val d: DanaDb) {
         arrayOf(occurrenceId)
     ).use { if (it.moveToFirst()) it.getString(0) to (if (it.isNull(1)) null else it.getLong(1)) else null }
 
+    /** 일정 줄을 만든 때(ms) — I-030: 등록 전 회차는 묻지 않는다(D-634-02) */
+    fun madeAt(person: String): Map<String, Long> = d.db.query(
+        "SELECT id, created_at FROM dose_schedule WHERE person_id = ? AND deleted_at IS NULL",
+        arrayOf(person)
+    ).use { c ->
+        generateSequence { if (c.moveToNext()) c else null }
+            .filter { !it.isNull(1) }
+            .associate { it.getString(0) to it.getLong(1) }
+    }
+
     fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> =
         DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person, date), busy(person), pauses(person))
 
