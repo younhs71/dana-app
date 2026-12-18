@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { afterLines, byPlanned, countDone, nextDose, todayState } from '../screens/Dose'
+import { afterLines, answeredAtOf, byPlanned, countDone, earlierMissed, nextDose, todayState } from '../screens/Dose'
+import { symptomLine } from '../screens/Body'
 import type { Dose } from '../bridge/core'
 
 /** 1회차 617 실기기 대화방 약 알림 반복 시험(결함대장 v4.20 D-617-03 · 04 · 08) */
@@ -43,10 +44,39 @@ describe('D-617 대화방 오늘 요약 · 다음 · 지난 말', () => {
       dose('b', '00:55', 'not_taken'),
       dose('c', '01:05', 'postponed', '01:28'),
     ])
-    expect(before.map((l) => [l.done.id, l.then.plannedAt])).toEqual([['a', `${day}T00:55:00`]])
-    expect(after.map((l) => [l.done.id, l.then.plannedAt])).toEqual([
+    expect(before.map((l) => [l.done.id, l.then?.plannedAt])).toEqual([['a', `${day}T00:55:00`]])
+    expect(after.map((l) => [l.done.id, l.then?.plannedAt])).toEqual([
       ['a', `${day}T00:55:00`],
       ['b', `${day}T01:05:00`],
     ])
+  })
+
+  it("D-617-10: 1:51에 1:40 약을 답하면 이미 지난 1:50을 '알려 드릴게요'로 말하지 않는다", () => {
+    const list = [dose('a', '01:40', 'taken'), dose('b', '01:50')]
+    const at = answeredAtOf([{ id: 'a', taken_at: new Date(`${day}T01:51:00`).toISOString() }])
+    expect(afterLines(list, at).map((l) => [l.done.id, l.then])).toEqual([['a', null]])
+    // 1:45에 답했으면 1:50 알림을 말한다
+    const early = answeredAtOf([{ id: 'a', updated_at: new Date(`${day}T01:45:00`).getTime() }])
+    expect(afterLines(list, early)[0].then?.id).toBe('b')
+  })
+
+  it("D-617-09: 아픈 곳 기록 줄 '머리 · 보통 1:31 기록됨'(세기 모르면 곳만)", () => {
+    const at = new Date(`${day}T01:31:00`).toISOString()
+    expect(symptomLine({ id: 'r', place_name: '머리', severity_word: 'a3', created_at: at })).toBe(
+      '머리 · 보통 1:31 기록됨',
+    )
+    expect(symptomLine({ id: 'r', place_name: '배', severity_word: 'c_much', created_at: at })).toBe(
+      '배 · 많이 1:31 기록됨',
+    )
+    expect(symptomLine({ id: 'r', place_name: '머리', severity_word: null, created_at: at })).toBe('머리 1:31 기록됨')
+  })
+
+  it("G-05: 앞 약(1:40)이 답 없이 지났고 뒤 약(1:50)도 시각이 되면 '앞 약 기록이 아직 없어요' 한 줄 대상", () => {
+    const list = [dose('a', '01:40'), dose('b', '01:50'), dose('c', '03:00')]
+    const at = (hm: string) => new Date(`${day}T${hm}:00`).getTime()
+    expect(earlierMissed(list, at('01:45'))).toBeNull()
+    const m = earlierMissed(list, at('01:51'))
+    expect([m?.earlier.id, m?.later.id]).toEqual(['a', 'b'])
+    expect(earlierMissed([dose('a', '01:40', 'not_taken'), dose('b', '01:50')], at('01:51'))).toBeNull()
   })
 })

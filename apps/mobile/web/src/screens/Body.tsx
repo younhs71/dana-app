@@ -41,6 +41,14 @@ export const WORDS: Record<string, { value: string; label: string; n: number }[]
   ],
 }
 
+/** D-617-09: 대화방 기록 줄 '머리 · 보통 1:31 기록됨'(세기를 안 골랐으면 곳만) */
+export function symptomLine(r: Row): string {
+  const all = Object.values(WORDS).flat()
+  const w = all.find((x) => x.value === r.severity_word)?.label.replace(/^\d\s*/, '')
+  const t = r.created_at ? hhmm(String(r.created_at)) : ''
+  return `${[String(r.place_name ?? '아픈 곳'), w].filter(Boolean).join(' · ')}${t ? ` ${t}` : ''} 기록됨`
+}
+
 function useWho() {
   const app = useApp()
   const me = app.persons.find((p) => p.id === app.person)

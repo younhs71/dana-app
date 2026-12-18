@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
-import type { Dose } from '../bridge/core'
+import type { Dose, Row } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
 import { ICONS, Sheet } from '../ui/kit'
@@ -144,11 +144,14 @@ const myAnswer = {
   },
 }
 
-/** 지금 답할 수 있는 물음(DEC-017 ①: 예정·미룬 시각 1시간 전부터, 답하지 않은 것) */
+/**
+ * 지금 물을 회차(답하지 않은 것): 약 시각(미뤘으면 미룬 시각)이 된 것만.
+ * D-617-06 · G-02(12/19 희성님 '약 시각부터만 묻기'): 옛 DEC-017 ①의 '1시간 전부터'를 대신한다.
+ * 그 전엔 카드에 시각만 보이고, 일찍 먹었으면 카드의 '일찍 먹었어요'로 적는다.
+ */
 export function answerable(d: Dose, nowMs: number): boolean {
   if (done(d)) return false
-  const at = d.status === 'postponed' && d.movedAt ? Date.parse(d.movedAt) : localToDate(d.plannedAt).getTime()
-  return at - nowMs <= 3600_000
+  return dueAt(d) <= nowMs
 }
 
 /** 약 물음 답하기(먹었어요 · 안 먹어요 · 조금 있다가)와 그 시트 — 카드 안 버튼과 대화방 아래 답 줄이 같이 쓴다 */
@@ -172,6 +175,8 @@ export function useDoseAnswer(dose: Dose, now: Date) {
     laterLabel: child ? '조금 뒤에' : '조금 있다가',
     // 예정보다 1시간 넘게 이르면 한 번 더 묻는다(C1 예외)
     taken: () => (planned.getTime() - now.getTime() > 3600_000 ? setSheet('early') : void answer('taken')),
+    /** 약 시각 전 카드의 '일찍 먹었어요' — 한 번 더 묻고 적는다 */
+    early: () => setSheet('early'),
     skip: () => void answer('not_taken'),
     later: () => setSheet('later'),
     /** D-093 · DEC-024 ①: 약이 2가지 이상인 묶음만 '일부만'(아이 폰 K2는 쓰지 않음) */
@@ -211,7 +216,7 @@ export function useDoseAnswer(dose: Dose, now: Date) {
  * 본인 '먹었어요' · 보호자가 아이 대신 '먹였어요' · 어른 대신 '대신 적기'.
  * bar: 2차 G8 — 대화방에서는 카드에 약 이름·시각·양만 두고 답은 아래 고정 답 줄(DoseAnswerBar)에서
  */
-export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean }) {
+export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; onPick?: () => void }) {
   const app = useApp()
   const { dose } = props
   const [sheet, setSheet] = useState<'time' | null>(null)
@@ -318,7 +323,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     )
   }
 
-  // DEC-017 ①(D-060): 예정(미룬) 시각 1시간 전부터만 답 — 그 전엔 시각만(대화방 D-004 · 오늘 정리 DEC-015와 한 기준)
+  // G-02(12/19): 약(미룬) 시각이 되기 전엔 묻지 않고 시각만 — 일찍 먹었으면 '일찍 먹었어요'로 적기
   if (!answerable(dose, now.getTime()))
     return (
       <Say label={`${slotName(dose)} 물음`}>
@@ -326,7 +331,23 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
           <strong className="grow">{title}</strong>
           <span className="when">{hhmm(dose.movedAt ?? dose.plannedAt)}</span>
         </div>
-        <span className="sub">약 먹을 때가 되면 물어볼게요 · 1시간 전부터 적을 수 있어요</span>
+        {dose.status === 'postponed' && dose.movedAt ? (
+          // 미룬 회차: 약 시각은 지났으니 다시 울리기 전에도 바로 적을 수 있다
+          <>
+            <span className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</span>
+            <button className="btn small" data-testid="C1-early" onClick={act.taken}>
+              {act.yes}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="sub">약 먹을 때가 되면 물어볼게요</span>
+            <button className="btn small" data-testid="C1-early" onClick={act.early}>
+              일찍 먹었어요
+            </button>
+          </>
+        )}
+        {act.sheets}
       </Say>
     )
 
@@ -336,7 +357,15 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     return (
       <>
         <Say label={`${slotName(dose)} 물음`}>
-          <div className="dose-card" data-testid="C1-ask">
+          <div
+            className="dose-card"
+            data-testid="C1-ask"
+            role={props.onPick ? 'button' : undefined}
+            tabIndex={props.onPick ? 0 : undefined}
+            aria-label={props.onPick ? `${slotName(dose)} ${hhmm(dose.plannedAt)}에 답하기` : undefined}
+            onClick={props.onPick}
+            onKeyDown={(e) => props.onPick && (e.key === 'Enter' || e.key === ' ') && props.onPick()}
+          >
             <div className="row">
               <PillIcon />
               <strong data-testid="C1-title">
@@ -389,27 +418,39 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
  * 2차 G8 대화방 아래 고정 답 줄(B4 v0.81 C1): 11px "↳ '먹었어요?'에 답하기 · 1/2" + 버튼 셋 한 줄.
  * 답할 물음이 없으면 그리지 않는다(원래 아래 줄로 돌아감). 이른 것부터 하나씩
  */
-export function DoseAnswerBar(props: { doses: Dose[]; now?: () => Date; children?: ReactNode; force?: boolean }) {
+export function DoseAnswerBar(props: {
+  doses: Dose[]
+  now?: () => Date
+  children?: ReactNode
+  force?: boolean
+  /** D-617-10: 대화의 약 카드를 눌러 고른 회차(없으면 이른 것부터) */
+  pick?: string | null
+}) {
   const now = (props.now ?? (() => nowDate()))()
   const asks = props.doses
     .filter((d) => (props.force ? !done(d) : answerable(d, now.getTime())))
-    .sort((a, b) => localToDate(a.movedAt ?? a.plannedAt).getTime() - localToDate(b.movedAt ?? b.plannedAt).getTime())
+    .sort((a, b) => localToDate(a.plannedAt).getTime() - localToDate(b.plannedAt).getTime())
   if (!asks.length) return null
+  const i = Math.max(
+    0,
+    asks.findIndex((d) => d.id === props.pick),
+  )
   return (
-    <AnswerBarFor key={asks[0].id} dose={asks[0]} count={asks.length} now={now}>
+    <AnswerBarFor key={asks[i].id} dose={asks[i]} index={i + 1} count={asks.length} now={now}>
       {props.children}
     </AnswerBarFor>
   )
 }
 
 /** C1(B4 v4.5 · 스티치 v2): '↳ 먹었어요?에 답하기' + '✓ 먹었어요'(전체 폭 L) / '안 먹어요'(1/3) + '조금 있다가'(2/3) */
-function AnswerBarFor(props: { dose: Dose; count: number; now: Date; children?: ReactNode }) {
+function AnswerBarFor(props: { dose: Dose; index: number; count: number; now: Date; children?: ReactNode }) {
   const act = useDoseAnswer(props.dose, props.now)
   return (
     <div className="room-foot answer-bar" data-testid="C1-answer-bar" role="group" aria-label="물음에 답하기">
-      <div className="tl">
-        {"↳ '먹었어요?'에 답하기"}
-        {props.count > 1 ? ` · 1/${props.count}` : ''}
+      {/* D-617-05 · 10: 어느 회차에 답하는지(약 이름·시각) — 둘 이상이면 대화의 약 카드를 눌러 고른다 */}
+      <div className="tl" data-testid="C1-answer-for">
+        {`↳ ${slotName(props.dose)} ${hhmm(props.dose.plannedAt)} · '먹었어요?'에 답하기`}
+        {props.count > 1 ? ` · ${props.index}/${props.count} · 약 카드를 누르면 바꿔요` : ''}
       </div>
       <div className="ab-btns">
         <button className="btn pri l ab-yes" aria-label={act.yes} onClick={act.taken}>
@@ -633,13 +674,36 @@ export function todayState(d: Dose): string {
   return '아직'
 }
 
-/** D-617-04: 답한 회차마다 그 바로 뒤 약 시각의 회차(없으면 줄 없음) — 나중에 미루거나 답해도 지난 말은 그대로 */
-export function afterLines(doses: Dose[]): { done: Dose; then: Dose }[] {
+/** D-617-04: 답한 회차마다 그 바로 뒤 약 시각의 회차(없으면 줄 없음) — 나중에 미루거나 답해도 지난 말은 그대로.
+ * D-617-10: 답한 시각(answeredAt, 회차 id → ms)에 이미 지난 뒤 회차는 then을 비운다('알려 드릴게요' 없이 한 마디만) */
+export function afterLines(
+  doses: Dose[],
+  answeredAt: Record<string, number> = {},
+): { done: Dose; then: Dose | null }[] {
   const list = byPlanned(doses)
   return list.flatMap((d, i) => {
     if (!done(d)) return []
     const at = localToDate(d.plannedAt).getTime()
     const then = list.slice(i + 1).find((x) => localToDate(x.plannedAt).getTime() > at)
-    return then ? [{ done: d, then }] : []
+    if (!then) return []
+    const when = answeredAt[d.id]
+    return [{ done: d, then: when && localToDate(then.plannedAt).getTime() <= when ? null : then }]
   })
+}
+
+/** 회차 기록 줄 → 답한 시각(ms): 고친 시각(updated_at) · 먹은 시각 · 만든 시각 중 있는 것 */
+export function answeredAtOf(rows: Row[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const r of rows) {
+    const v = r.updated_at ?? r.taken_at ?? r.created_at
+    const ms = typeof v === 'number' ? v : Date.parse(String(v ?? ''))
+    if (Number.isFinite(ms) && ms > 0) out[String(r.id)] = ms
+  }
+  return out
+}
+
+/** G-05: 지금 물을 회차(약 시각이 된 것) 중 가장 늦은 것보다 앞에, 답 없이 지난 회차가 있으면 그 둘(하루 중 가장 이른 앞 약) */
+export function earlierMissed(doses: Dose[], nowMs: number): { earlier: Dose; later: Dose } | null {
+  const due = byPlanned(doses).filter((d) => !done(d) && localToDate(d.plannedAt).getTime() <= nowMs)
+  return due.length > 1 ? { earlier: due[0], later: due[due.length - 1] } : null
 }
