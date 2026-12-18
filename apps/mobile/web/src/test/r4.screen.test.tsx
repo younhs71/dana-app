@@ -85,7 +85,7 @@ describe('D-050(R4) 다른 보호자 답', () => {
     })
     const got = (await ctx.store.doses(todayIso(), kid))[0]
     renderWith(<DoseCard dose={got} />, ctx, me, kid)
-    expect((await screen.findByTestId('C2-answer')).textContent).toMatch(/Dad(이|가) 답함/)
+    expect((await screen.findByTestId('C2-answer')).textContent).toMatch(/Dad(이|가) 대신 적음/) // 설계 v4.0 2장 '엄마가 대신 적음'
   })
 })
 

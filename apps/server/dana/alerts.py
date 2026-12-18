@@ -169,6 +169,41 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     return notify
 
 
+ON_TIME_WINDOW = timedelta(minutes=40)  # 주기 작업이 20분마다 — 한 번 거르더라도 약 시각 알림을 한 번은 보낸다
+
+
+def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
+    """'알림 받기 · 매번'(on_time, 방 구조 · 보호자 역할 설계 v4.0 2장): 환자와 같게 약 시간마다 보호자에게.
+    그 사이 기록이 생겼으면 보내지 않는다. 같은 회차 · 같은 보호자에게 한 번. 문구에 약 이름 없음(R22)."""
+    from .sync import consent_ok
+
+    ap, occ = TABLES["alert_pref"], TABLES["dose_occurrence"]
+    people = {
+        str(r.person_id)
+        for r in db.execute(
+            sa.select(ap.c.person_id).where(ap.c.kind == "on_time", ap.c.enabled.is_(True), ap.c.deleted_at.is_(None))
+        )
+    }
+    notify: set[str] = set()
+    for pid in people:
+        if not consent_ok(db, pid):
+            continue
+        tz = _zone(db, pid)
+        recv = [g for g, _ in receivers(db, pid, "on_time")]
+        for d in plan.plan(db, pid, now.astimezone(tz).date(), tz):
+            if not (d.at <= now < d.at + ON_TIME_WINDOW):
+                continue
+            st = db.execute(sa.select(occ.c.status).where(occ.c.id == d.id)).scalar()
+            if st in ("taken", "not_taken", "no_record"):
+                continue
+            slot = SLOT.get(d.slot or "", "")
+            body = f"{_name(db, pid)}의 {slot} 약 시간이에요".replace("  ", " ") + f"\n{hm(d.at, tz)} 약"
+            for guardian in recv:
+                if _post(db, pid, f"alert:on_time:{d.id}:{guardian}", body, system_device):
+                    notify.add(guardian)
+    return notify
+
+
 def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, guardian: str) -> None:
     """A1 사건 단계 'tick: 기록 없음 → 보호자 알림 S7'. 예정보다 늦게 알린 분(D1)과 이 tick의 job_run을 남긴다"""
     late = max(0, int((now - should).total_seconds() // 60))
@@ -277,19 +312,23 @@ def _logged(db: Session, device_id: str, guardian: str, ok: bool, reason: str | 
 
 
 def backfill(db: Session, system_device: str) -> int:
-    """이어진 보호자 중 알림 설정이 하나도 없는 연결에 기본값을 채운다(초대로 들어온 보호자, 12/5 고침 전)"""
+    """이어진 보호자에게 없는 알림 종류 줄을 기본값으로 채운다(초대로 들어온 보호자 12/5 고침 전,
+    0050 '매번'(on_time) 줄이 생기기 전에 이은 보호자). 지운 줄(그만 보기 등)은 되살리지 않는다. 채운 줄 수"""
     from .people import ALERT_DEFAULTS
 
     cl, ap = TABLES["care_link"], TABLES["alert_pref"]
-    missing = db.execute(
-        sa.select(cl.c.person_id, cl.c.guardian_id).where(
-            cl.c.deleted_at.is_(None),
-            cl.c.guardian_id != cl.c.person_id,
-            ~sa.exists().where(ap.c.person_id == cl.c.person_id, ap.c.receiver_id == cl.c.guardian_id),
-        )
-    ).all()
-    for person_id, guardian_id in missing:
-        for kind, on in ALERT_DEFAULTS:
+    made = 0
+    for kind, on in ALERT_DEFAULTS:
+        missing = db.execute(
+            sa.select(cl.c.person_id, cl.c.guardian_id).where(
+                cl.c.deleted_at.is_(None),
+                cl.c.guardian_id != cl.c.person_id,
+                ~sa.exists().where(
+                    ap.c.person_id == cl.c.person_id, ap.c.receiver_id == cl.c.guardian_id, ap.c.kind == kind
+                ),
+            )
+        ).all()
+        for person_id, guardian_id in missing:
             rows.insert(
                 db,
                 "alert_pref",
@@ -303,7 +342,8 @@ def backfill(db: Session, system_device: str) -> int:
                 actor_person=str(guardian_id),
                 actor_device=system_device,
             )
-    return len(missing)
+            made += 1
+    return made
 
 
 def tick(db: Session, now: datetime | None = None) -> dict:
@@ -314,6 +354,7 @@ def tick(db: Session, now: datetime | None = None) -> dict:
         backfill(db, dev)
         backfill_guardian_names(db, dev)
         notify = no_record(db, now, dev)
+        notify |= on_time(db, now, dev)
         from . import guardian  # guardian이 alerts를 쓴다(순환 피하기)
 
         sc03 = guardian.two_days_missing(db, now, dev)

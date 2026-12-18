@@ -12,6 +12,7 @@ import { startBundleOn } from '../data/bundleStart'
 import { ICONS, Screen, Sheet } from '../ui/kit'
 import { scenarioButtons, type ScenarioAction, type ScenarioButton } from '../data/scenarioButtons'
 import { keepSince, roomName, useChatKeepDays } from '../app/rooms'
+import { RoleGuide } from './RoleGuide'
 import { FamilyCallSheet, useFamilyPhones } from './Phones'
 import { telHref } from '../data/tel'
 import type { Dose, Row } from '../bridge/core'
@@ -72,6 +73,8 @@ export type ScenarioGo =
   | 'calendar'
   | 'display'
   | 'chatKeep'
+  | 'personAlarm'
+  | 'people'
 
 /** F-02: 시나리오 동작 이름 → 갈 화면(동작이 화면 이동만일 때). 나머지 동작은 answer() 안에서 */
 const ACTION_GO: Partial<Record<ScenarioAction, ScenarioGo>> = {
@@ -112,7 +115,7 @@ export function ChatRoom(props: {
   // X16 보관 기간: 그 기간 안의 대화만(열린 물음은 기간이 지나도 남김). 기록(약·몸)은 지우지 않는다
   const since = keepSince(todayIso(), keepDays)
   const msgs = allMsgs.filter((m) => m.state === 'open' || localDay(m.created_at) >= since)
-  const title = roomName({ person: app.person, me: app.me, persons: app.persons, links })
+  const title = roomName({ person: app.person, me: app.me, persons: app.persons, links, header: true })
   const next = nextDose(doses)
   const manages = links.some((l) => l.guardian_id === app.me && l.permission === 'manage' && !l.deleted_at)
   const subjectKind = app.persons.find((p) => p.id === app.person)?.phone_kind
@@ -782,6 +785,8 @@ export function ChatRoom(props: {
     >
       <div className="chat-flow" data-testid="C1-chat">
         {chat}
+        {/* SC17 · SC18 알림 받기 안내(설계 v4.0 3장): 한 번씩, 이 폰 화면에만 */}
+        <RoleGuide msgs={allMsgs} changeAlerts={() => props.go('personAlarm')} seePeople={() => props.go('people')} />
         {(soonLeft !== null || tomorrowVisit) && (
           <Say>
             <b>지금 챙길 것</b>

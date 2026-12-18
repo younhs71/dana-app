@@ -1,10 +1,11 @@
 import { nameOf, useApp, useRows } from '../app/context'
 import { Screen } from '../ui/kit'
 import { personCaption } from './PersonChips'
+import { writeLabel } from '../app/guardianRoles'
 
 /**
  * GM4 더보기 › 챙기는 사람(와이어프레임 B4 v4.5): 사람마다 한 줄. 누르면 그 사람 설정으로.
- * 한 줄 = 이름 · 사람 종류 · 약 개수 · 함께 보는 보호자.
+ * 한 줄 = 이름 · 사람 종류 · 약 개수 · 함께 보는 보호자 · 대신 적기 켬/끔(B4 v4.11).
  */
 export function PeopleList(props: { onBack: () => void; open: (person: string) => void; add?: () => void }) {
   const app = useApp()
@@ -17,8 +18,8 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
         {sorted.map((p) => {
           const id = String(p.id)
           const name = id === app.me ? '나' : String(p.display_name)
-          const guardians = links
-            .filter((l) => l.person_id === id && !l.deleted_at && l.guardian_id !== id)
+          const mine = links.filter((l) => l.person_id === id && !l.deleted_at && l.guardian_id !== id)
+          const guardians = mine
             .map((l) => String(l.guardian_name ?? '') || nameOf(app.persons, String(l.guardian_id)))
             .filter(Boolean)
           const count = meds.filter((m) => m.person_id === id && !m.deleted_at && !m.is_prn && !m.ended_at).length
@@ -28,6 +29,8 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
             p.large_text === true || p.large_text === 1 ? '크게 보기' : '',
             count ? `약 ${count}개` : '',
             guardians.length ? `보호자 ${guardians.join('·')}` : '',
+            // B4 v4.11 GM4: 옛 '관리 · 보기' 대신 '대신 적기 켬/끔'(설계 v4.0 2장)
+            mine.length ? writeLabel(mine.some((l) => l.permission === 'manage') ? 'manage' : 'view') : '',
           ].filter(Boolean)
           return (
             <button key={id} className="list-row" data-testid={`GM4-${id}`} onClick={() => props.open(id)}>

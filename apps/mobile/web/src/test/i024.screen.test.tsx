@@ -45,7 +45,8 @@ describe('I-024', () => {
     await settle()
     const rows = await ctx.store.select('consent', { person_id: kid })
     expect(rows.some((r) => r.kind === 'share_guardian' && r.granted)).toBe(true)
-    expect(invites.create).toHaveBeenCalledWith(kid, 'guardian_phone', 'view')
+    // 설계 v4.0 2.1: 처음 값은 '대신 적기 켬'(manage)
+    expect(invites.create).toHaveBeenCalledWith(kid, 'guardian_phone', 'manage')
   })
   it('아이 폰(본인 폰) 초대는 ④ 없이', async () => {
     const { ctx, kid, invites } = await setup()

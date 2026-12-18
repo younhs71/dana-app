@@ -4,16 +4,27 @@ import { nowDate } from './clock'
 import { nameOf } from './context'
 
 /**
- * 대화방 이름 규칙(화면명세 v4.8 C7 · 희성님 12/12 09:23).
- * 내 방 = '나의 약과 몸'. 챙기는 사람 방 = 보호자가 있으면 '하늘이 · 엄마 방'(보호자 부르는 이름), 없으면 '하늘이 방'.
- * 보호자는 이 폰 사람(내가 챙기면 내 부르는 이름)을 먼저 본다.
+ * 대화방 이름 규칙(방 구조 · 보호자 역할 설계 v4.0 1.1 · 와이어프레임 B4 v4.11 C7 · F3).
+ * 방은 환자당 하나(+ 다나 소식). 내 방 = '나의 약과 몸'.
+ * 챙기는 사람 방: 보호자 2명 이상 '하늘이 · 가족 방' · 보호자만 가입한 가상 환자(폰 없음) '하늘이 방' ·
+ * 그 밖에는 보호자 부르는 이름을 붙여 '하늘이 · 엄마 방'(보호자 폰은 이 폰 사람을 먼저 본다).
+ * header: 방 머리(보호자 폰 안)는 내가 챙기는 방이면 '하늘이 · 나 방'.
  */
-export function roomName(o: { person: string | null; me: string | null; persons: Row[]; links: Row[] }): string {
+export function roomName(o: {
+  person: string | null
+  me: string | null
+  persons: Row[]
+  links: Row[]
+  header?: boolean
+}): string {
   if (!o.person) return ''
   if (o.person === o.me) return '나의 약과 몸'
   const name = nameOf(o.persons, o.person)
   const live = o.links.filter((l) => l.person_id === o.person && l.guardian_id !== o.person && !l.deleted_at)
+  if (live.length >= 2) return `${name} · 가족 방`
+  if (o.persons.find((p) => p.id === o.person)?.phone_kind === 'none') return `${name} 방`
   const mine = live.find((l) => l.guardian_id === o.me)
+  if (o.header && mine) return `${name} · 나 방`
   // 부르는 이름이 비면 내 이름(보호자 폰에서 내가 챙기는 방)
   const g =
     String((mine ?? live.find((l) => l.guardian_name))?.guardian_name ?? '') ||

@@ -23,7 +23,8 @@ from .status import unsynced_closes
 router = APIRouter()
 
 RELATION = {"self": "self", "child": "child", "parent": "parent", "spouse": "spouse", "other": "other"}
-PERMISSION_WORD = {"manage": "관리 (대신 적기 가능)", "view": "보기만"}
+# 방 구조 · 보호자 역할 설계 v4.0 2장(ADM-HH-01): 옛 '관리 · 보기만' → '대신 적기 켬 · 끔'(코드값은 그대로)
+PERMISSION_WORD = {"manage": "대신 적기 켬", "view": "대신 적기 끔"}
 CONSENT_WORD = {
     "share": "같이 보기",
     "sensitive": "민감정보",

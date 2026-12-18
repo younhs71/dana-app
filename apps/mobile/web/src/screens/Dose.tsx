@@ -238,6 +238,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
     const writer = occ?.entered_by ? String(occ.entered_by) : ''
     const mine = !writer || writer === app.me
     const who = mine ? '' : writerName(writer)
+    const byProxy = occ?.entered_via === 'guardian' && Boolean(writer) && writer !== app.person
     // I-043: 이 폰에서 다르게 답했는데 다른 가족의 답이 먼저 들어갔으면 한 줄 알림
     const mineWas = mine ? null : myAnswer.get(dose.id)
     const replaced = mineWas && mineWas !== dose.status
@@ -260,7 +261,14 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
           </Say>
         )}
         <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
-          {who && <span className="sub">{josa(who, '가')} 답함</span>}
+          {/* 설계 v4.0 2장: 보호자가 대신 적은 답은 '엄마가 대신 적음'(두 폰에 같게, 보호자 폰 자기 답은 '대신 적음') */}
+          {byProxy ? (
+            <span className="sub" data-testid="C2-proxy">
+              {who ? `${josa(who, '가')} 대신 적음` : '대신 적음'}
+            </span>
+          ) : (
+            who && <span className="sub">{josa(who, '가')} 답함</span>
+          )}
           <div>
             <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
             {!props.bar && <span className="sub"> · {title}</span>}

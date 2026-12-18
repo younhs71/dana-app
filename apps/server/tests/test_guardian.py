@@ -28,6 +28,10 @@ def test_child_taken_news_and_call(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     bundle, _, sched = add_med_and_schedule(mom, kid)
+    # 방 구조 · 보호자 역할 v4.0: '먹었대요'는 알림 받기가 '매번'(on_time)일 때만 — 엄마가 올린다
+    every = next(p for p in rows_of(mom.pull_all(), "alert_pref") if p["person_id"] == kid and p["kind"] == "on_time")
+    assert every["enabled"] is False  # 처음 값은 '놓쳤을 때만'
+    assert mom.push(up("alert_pref", {"id": every["id"], "enabled": True}, every["version"]))[0]["status"] == "ok"
     child = _child_phone(family)
     today = date.today().isoformat()
     now = datetime.now(UTC).replace(microsecond=0)

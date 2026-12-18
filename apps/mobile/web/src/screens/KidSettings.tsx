@@ -5,6 +5,7 @@ import { newId } from '../data/store'
 import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
 import { Screen } from '../ui/kit'
 import { callTo, josa } from '../app/josa'
+import { alertLevel, LEVELS, setAlertLevel } from '../app/guardianRoles'
 
 /** 보낼 말 묶음(K10 · K4p, 와이어프레임 B4 v4.5): 마음 · 지금 나는 · 엄마에게. 묶음마다 4개까지 */
 export type SendGroup = 'heart' | 'now' | 'ask'
@@ -96,7 +97,6 @@ export function KidPhoneSettings(props: {
   const name = nameOf(app.persons, kid)
   const ps = usePersonSetting(kid)
   const prefs = useRows('alert_pref', { person_id: kid, receiver_id: app.me })
-  const noRecord = prefs.find((p) => p.kind === 'no_record')
   const risk = prefs.find((p) => p.kind === 'risk_card')
 
   async function setPs(change: Partial<Row>) {
@@ -170,15 +170,13 @@ export function KidPhoneSettings(props: {
         {seg(VOICE_ITEMS, voice, (v) => setVoice(v), 'F5-voice')}
       </div>
       <div className="f5-card">
-        <b>{call}에게 알릴 때</b>
-        <small>기록이 없으면 {call} 폰에 알려요 · 20분 안팎 늦을 수 있어요</small>
+        {/* B4 v4.11 F5: '엄마에게 알릴 때'(15·30·60분) → '알림 받기'(매번 · 놓쳤을 때만(기본) · 안 받음). 방식은 GM8 */}
+        <b>알림 받기</b>
+        <small>기본은 놓쳤을 때만(약 시각 30분 뒤) · 20분 안팎 늦을 수 있어요</small>
         {seg(
-          [15, 30, 60, 0].map((m) => ({
-            value: m,
-            label: m === 0 ? '알리지 않기' : m === 60 ? '1시간 뒤' : `${m}분 뒤`,
-          })),
-          noRecord?.enabled === false ? 0 : Number(noRecord?.delay_min ?? 30),
-          (m) => setPref('no_record', noRecord, m ? { enabled: true, delay_min: m } : { enabled: false }),
+          LEVELS,
+          alertLevel(prefs),
+          (v) => void setAlertLevel(app.store, prefs, { person: kid, receiver: app.me! }, v).then(app.bump),
           'F5-norecord',
         )}
       </div>

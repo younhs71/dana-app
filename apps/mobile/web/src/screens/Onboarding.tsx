@@ -1433,7 +1433,8 @@ export function Onboarding(props: {
                 <Tick on />
                 <span className="grow">
                   <b>알림</b>
-                  <small>기록이 없을 때 · 30분 뒤</small>
+                  {/* B4 v4.11 OG10: 처음 값 '놓쳤을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람) */}
+                  <small>놓쳤을 때만 · 약 시각 30분 뒤</small>
                 </span>
               </div>
             </div>

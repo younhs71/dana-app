@@ -1,7 +1,7 @@
 """사람·챙김·초대 (도메인: 가족 FAM). 화면 OGN · OP1–OP11 · OF1 · OG2 · K1."""
 
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends
@@ -129,9 +129,63 @@ def change_permission(
     actor: Actor = Depends(current_actor),
     db: Session = Depends(get_db),
 ) -> None:
-    """X3 권한 바꾸기: 보기만 ↔ 같이 기록. 같이 기록하는 가족이 한 명은 남아야 한다."""
+    """X3 대신 적기 켬(manage) ↔ 끔(view). 바꾸는 사람은 환자 본인(아이 폰 · 가상 환자면 대신 적기 켠 보호자),
+    대신 적기가 켜진 가족이 한 명은 남아야 한다(설계 v4.0 2.1 · 2.2)."""
     require_person(actor)
     erase.set_permission(db, actor, str(person_id), str(guardian_id), body.permission)
+    db.commit()
+
+
+class AlertStyleIn(BaseModel):
+    style: Literal["push", "alarm"]
+
+
+def _my_alert_rows(db: Session, actor: Actor, person_id: str) -> list[Any]:
+    """이 사람에 대해 내가 받는 알림 줄(지운 줄 빼고). 볼 수 없는 사람이면 403"""
+    require_person(actor)
+    if person_id == actor.person_id or not actor.can_read(person_id):
+        raise errors.fail(errors.FORBIDDEN)
+    ap = TABLES["alert_pref"]
+    with bypass(db):
+        return list(
+            db.execute(
+                sa.select(ap).where(
+                    ap.c.person_id == person_id, ap.c.receiver_id == actor.person_id, ap.c.deleted_at.is_(None)
+                )
+            ).all()
+        )
+
+
+@router.get("/people/{person_id}/alert-style")
+def get_alert_style(person_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """GM8 알림 방식(설계 v4.0 2장): 이 사람 알림을 내 폰에서 푸시로 받나 알람으로 받나. 줄이 없으면 push"""
+    found = _my_alert_rows(db, actor, str(person_id))
+    styles = {r.style for r in found}
+    return {"style": "alarm" if "alarm" in styles else "push"}
+
+
+@router.put("/people/{person_id}/alert-style", status_code=204)
+def put_alert_style(
+    person_id: uuid.UUID, body: AlertStyleIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> None:
+    """GM8 알림 방식 바꾸기: 받는 보호자 본인만(보기만 가족도 자기 알림은 고친다). 그 사람의 내 알림 줄 모두에 같은 값.
+    알람(전체 화면 · 울림)으로 실제 울리는 것은 새 APK부터(AND-ALARM-02)"""
+    found = _my_alert_rows(db, actor, str(person_id))
+    if not found:
+        raise errors.fail(errors.NOT_LINKED)
+    with bypass(db):
+        for r in found:
+            if r.style != body.style:
+                rows.update(
+                    db,
+                    "alert_pref",
+                    str(r.id),
+                    {"style": body.style},
+                    version=r.version,
+                    actor_person=actor.person_id,
+                    actor_device=actor.device_id,
+                    person_id=str(person_id),
+                )
     db.commit()
 
 

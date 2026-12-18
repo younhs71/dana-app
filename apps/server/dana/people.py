@@ -24,7 +24,10 @@ LIFE_TIME_DEFAULTS = {
     "dinner": time(19, 0),
     "bedtime": time(22, 0),
 }
+# 방 구조 · 보호자 역할 설계 v4.0 2.1(희성님 12/19 01:36): 보호자 처음 값은 모든 환자 유형이 같다 —
+# 대신 적기 켬(manage) · 알림 받기 '놓쳤을 때만'(no_record 30분, on_time 끔) · 알림 방식 푸시(alert_pref.style 기본)
 ALERT_DEFAULTS = (
+    ("on_time", False),
     ("no_record", True),
     ("risk_card", True),
     ("daily_summary", False),
@@ -223,7 +226,8 @@ def create_invite(db: Session, actor: Actor, person_id: str, role: str, permissi
         "id": iid,
         "person_id": person_id,
         "role": role,
-        "permission": permission or ("view" if role == "guardian_phone" else None),
+        # 설계 v4.0 2.1: 보호자 처음 값은 '대신 적기 켬'(manage). 초대 화면에서 고르면 그 값
+        "permission": permission or ("manage" if role == "guardian_phone" else None),
         "link_hash": _h(link),
         "link_expires_at": now + timedelta(days=LINK_DAYS),
         "code_hash": _h(code),
@@ -320,6 +324,22 @@ def accept_invite(
             backfill_guardian_names(db, actor.device_id, target)
         set_session(db, person_ids=set(actor.allowed), me=target, device=actor.device_id)
         attach_device(db, device, target, "patient_phone")
+        # 설계 v4.0 1.1 ④: 보호자만 가입해 만든 '가상 환자'(폰 없음)에 본인 폰이 붙으면 같은 사람 · 같은 방이 이어지고
+        # 그때부터 본인 폰(own)이다(새 사람을 만들지 않음). 아이 폰(child)은 그대로
+        p = TABLES["person"]
+        with bypass(db):
+            cur = db.execute(sa.select(p).where(p.c.id == target)).first()
+            if cur is not None and cur.phone_kind == "none":
+                rows.update(
+                    db,
+                    "person",
+                    target,
+                    {"phone_kind": "own"},
+                    version=cur.version,
+                    actor_person=target,
+                    actor_device=actor.device_id,
+                    person_id=target,
+                )
     else:
         if not actor.person_id:
             if not me or not me.get("display_name"):
@@ -327,7 +347,7 @@ def accept_invite(
             mid = me.get("id") or _new_id()
             mine = create_person(db, actor, {**me, "id": mid, "relation": "self", "phone_kind": "own"}, guardian_id=mid)
             attach_device(db, device, mine, "guardian_phone")
-        actor.grant(db, target, row.permission or "view")
+        actor.grant(db, target, row.permission or "manage")
         cl = TABLES["care_link"]
         with bypass(db):
             old = db.execute(sa.select(cl).where(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)).first()
@@ -339,7 +359,7 @@ def accept_invite(
                 {
                     "person_id": target,
                     "guardian_id": actor.person_id,
-                    "permission": row.permission or "view",
+                    "permission": row.permission or "manage",
                     "guardian_name": _name(db, str(actor.person_id)),
                 },
             )
@@ -349,7 +369,7 @@ def accept_invite(
                 "care_link",
                 str(old.id),
                 {
-                    "permission": row.permission or "view",
+                    "permission": row.permission or "manage",
                     "deleted_at": None,
                     "guardian_name": _name(db, str(actor.person_id)),
                 },

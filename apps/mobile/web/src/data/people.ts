@@ -22,8 +22,12 @@ export interface People {
   consent(personId: string, givenBy: string, kinds: string[], granted: boolean, textVersion?: string): Promise<void>
   /** 이 폰으로 시험 푸시 하나. 어느 단계에서 막혔는지(server·token·fcm)와 FCM 이유 */
   pushTest(): Promise<PushTest>
-  /** X3 가족 권한 바꾸기(보기만 ↔ 같이 기록) */
+  /** X3 대신 적기 켬(manage) ↔ 끔(view) — 환자 본인(아이 폰 · 가상 환자면 대신 적기 켠 보호자) */
   setPermission(personId: string, guardianId: string, permission: 'manage' | 'view'): Promise<void>
+  /** GM8 알림 방식(푸시 · 알람): 이 사람 알림을 내 폰에서 어떻게 받나. 서버에 닿지 않으면 null */
+  alertStyle(personId: string): Promise<'push' | 'alarm' | null>
+  /** GM8 알림 방식 바꾸기(받는 보호자 본인) */
+  setAlertStyle(personId: string, style: 'push' | 'alarm'): Promise<void>
   /** X3 가족 빼기 · 그만 보기(guardianId가 나) */
   removeGuardian(personId: string, guardianId: string): Promise<void>
   /** 파일럿 지표(FR-PLT-002): 정해진 이름·값만, 실패해도 그만(화면을 막지 않음) */
@@ -124,6 +128,19 @@ export function serverPeople(call: Call, store: Store): People {
     },
     async removeGuardian(personId, guardianId) {
       await family(call, store, 'DELETE', `/v1/people/${personId}/guardians/${guardianId}`)
+    },
+    async alertStyle(personId) {
+      const r = await call<{ style?: string }>({ method: 'GET', path: `/v1/people/${personId}/alert-style` }).catch(
+        () => null,
+      )
+      if (r?.status !== 200) return null
+      return r.data?.style === 'alarm' ? 'alarm' : 'push'
+    },
+    async setAlertStyle(personId, style) {
+      const r = await call({ method: 'PUT', path: `/v1/people/${personId}/alert-style`, body: { style } }).catch(
+        () => null,
+      )
+      if (!r || r.status >= 300) throw failOf(r)
     },
 
     async searchDrugs(q) {
@@ -265,6 +282,24 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     ]
     for (const [slot, at] of life) await store.write('life_time', { id: newId(), person_id: id, slot, at_time: at })
     for (const kind of ['yeonami', 'family']) await store.write('chat_room', { id: newId(), person_id: id, kind })
+    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 놓쳤을 때만 켬(30분) · 많이 아플 때 켬
+    if (g !== id)
+      for (const [kind, enabled] of [
+        ['on_time', false],
+        ['no_record', true],
+        ['risk_card', true],
+        ['daily_summary', false],
+        ['visit', true],
+        ['end_soon', true],
+      ] as const)
+        await store.write('alert_pref', {
+          id: newId(),
+          person_id: id,
+          receiver_id: g,
+          kind,
+          enabled,
+          ...(kind === 'no_record' ? { delay_min: 30 } : {}),
+        })
     const places: [string, number | null][] = [
       ['머리', 30],
       ['배', 30],
@@ -310,6 +345,9 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
         throw new FamilyError(FAMILY_ERRORS.FAM0007)
       if (link) await store.write('care_link', { id: link.id }, { delete: true })
     },
+    // 브라우저(서버 없음): 알림 방식은 이 폰에만
+    alertStyle: async () => null,
+    setAlertStyle: async () => undefined,
     patientPhone: async () => false,
     phoneInfo: async () => null,
     // 브라우저(개발): 서버가 없으니 시험용 몇 줄(지어낸 이름)
