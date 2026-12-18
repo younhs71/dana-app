@@ -140,7 +140,7 @@ describe('UT-GM8-05 · UT-X3-12 화면 용어', () => {
     const level = await screen.findByTestId('GM8-level')
     expect(level.textContent).toMatch(/놓쳤을 때만 · 약 시각 30분 뒤/)
     expect((await screen.findByTestId('GM8-style')).textContent).toMatch(/푸시 ›/)
-    fireEvent.click(screen.getByRole('button', { name: '매번' }))
+    fireEvent.click(await screen.findByTestId('GM8-every'))
     await waitFor(async () =>
       expect(alertLevel(await ctx.store.select('alert_pref', { person_id: kid, receiver_id: me }))).toBe('every'),
     )

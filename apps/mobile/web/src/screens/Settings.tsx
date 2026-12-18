@@ -30,7 +30,6 @@ import {
   cacheStyle,
   canSetWrite,
   LEVEL_LABEL,
-  LEVELS,
   setAlertLevel,
   STYLE_LABEL,
   writeLabel,
@@ -1076,8 +1075,14 @@ function PersonAlerts(props: { person: string }) {
       <div className="group">
         {prefs.length === 0 && <p className="sub pad">받을 알림 설정이 아직 없어요</p>}
         {prefs.length > 0 && (
-          <div data-testid="GM8-level">
-            <div className="choice with-icon">
+          <>
+            <button
+              className="choice with-icon"
+              role="switch"
+              aria-checked={level !== 'off'}
+              data-testid="GM8-level"
+              onClick={() => pickLevel(level === 'off' ? 'missed' : 'off')}
+            >
               <span className="grow">
                 알림 받기
                 <small>
@@ -1088,9 +1093,24 @@ function PersonAlerts(props: { person: string }) {
                       : '안 받음 · 많이 아플 때는 아래에서'}
                 </small>
               </span>
-            </div>
-            <Chips options={LEVELS} value={level} onChange={pickLevel} />
-          </div>
+              <span className={level !== 'off' ? 'switch on' : 'switch'} aria-hidden />
+            </button>
+            {level !== 'off' && (
+              <button
+                className="choice with-icon"
+                role="switch"
+                aria-checked={level === 'every'}
+                data-testid="GM8-every"
+                onClick={() => pickLevel(level === 'every' ? 'missed' : 'every')}
+              >
+                <span className="grow">
+                  매번 받기
+                  <small>약 시간마다 · 먹었을 때도</small>
+                </span>
+                <span className={level === 'every' ? 'switch on' : 'switch'} aria-hidden />
+              </button>
+            )}
+          </>
         )}
         {prefs.length > 0 && (
           <button className="choice with-icon" data-testid="GM8-style" onClick={() => setStyleOpen(true)}>
