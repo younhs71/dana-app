@@ -33,6 +33,56 @@ COMMON = [
 # 전역 표(사람 열 없음)는 아래 공통만 쓴다
 COMMON_GLOBAL = [c for c in COMMON if c[0] in ("id", "version", "seq", "created_at", "updated_at", "deleted_at")]
 
+# 서버에만 두는 열(0048, 감사 열 점검 v4.0 · 데이터 사전 v4.15 2.3절). 폰 DB(schema.sql)와 동기화(받기 · 보내기)에
+# 나가지 않는다 → APK 영향 없음. 값은 서버가 채운다(폰 값을 믿지 않음, R17).
+# "full" = 가족 데이터 표 공통(person은 자기 created_by가 있어 빠짐)
+SERVER_ONLY = {
+    "full": [
+        (
+            "created_by",
+            "만든 사람 person.id(서버가 채움, 폰에 없음)",
+            "uuid",
+            False,
+            "null",
+            "FK person.id",
+            "T",
+            "감사열 v4.0",
+        ),
+    ],
+    "device_setting": [
+        ("created_by", "만든 사람 person.id(서버가 채움)", "uuid", False, "null", "", "T", "감사열 v4.0"),
+        ("updated_by", "마지막으로 고친 사람 person.id(서버가 채움)", "uuid", False, "null", "", "T", "감사열 v4.0"),
+    ],
+    "scenario_def": [
+        ("created_by", "만든 관리자 admin_user.id(시드 · 배치면 비움)", "uuid", False, "null", "", "-", "감사열 v4.0"),
+        ("updated_by", "마지막으로 고친 관리자 admin_user.id", "uuid", False, "null", "", "-", "감사열 v4.0"),
+    ],
+    "person_key": [
+        ("updated_at", "고친 시각(UTC, 키 교체 포함)", "timestamptz", True, "now()", "", "-", "감사열 v4.0"),
+        ("created_by", "만든 사람(서버 작업이면 비움)", "uuid", False, "null", "", "-", "감사열 v4.0"),
+        ("updated_by", "마지막으로 고친 사람(서버 작업이면 비움)", "uuid", False, "null", "", "-", "감사열 v4.0"),
+    ],
+    "chat_message": [
+        (
+            "sent_at",
+            "보낸 때(폰 시계 기준 · 미래면 서버 시각). 저장 때는 created_at",
+            "timestamptz",
+            True,
+            "now()",
+            "",
+            "-",
+            "감사열 v4.0 4-3",
+        ),
+    ],
+}
+
+
+def server_only(name: str, kind: str) -> list[tuple]:
+    """그 표에 서버만 더하는 열."""
+    base = SERVER_ONLY["full"] if kind == "full" and name != "person" else []
+    return base + SERVER_ONLY.get(name, [])
+
+
 # (표 이름, 한글 이름, 묶음, 설명, 공통 종류[full/global/none], 폰에 둠[Y/N/R=읽기전용 사본], 열들)
 TABLES = [
     (

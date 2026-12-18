@@ -1,0 +1,902 @@
+﻿표,칸,한글 뜻,형식,필수,기본값,제약·키,보호,근거(화면·문서),상태,이름 규칙
+person,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+person,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),DB에 없음(v4.15 대조 — id가 곧 person_id),맞음
+person,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+person,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+person,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+person,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+person,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+person,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+person,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+person,display_name,부르는 이름(실명 칸 없음),bytea,Y,,,E,"OP1, OGN",있음,맞음
+person,birth_year,태어난 해(척도·화면 단계용),smallint,,null,CHECK 1900~2100,T,OP2,있음,맞음
+person,relation,관계 self/child/parent/spouse/other,text,Y,,CHECK 5값,T,OP3,있음,맞음
+person,phone_kind,폰 종류 own/child/none,text,Y,'none',CHECK,-,OP4,있음,맞음
+person,severity_scale,세기 말 세트 adult5/child3/elder3,text,Y,,CHECK,-,B5-2,있음,맞음
+person,large_text,크게 보기,boolean,Y,false,,-,X6,있음,맞음
+person,theme,화면 테마,text,Y,'apricot',,-,B5 2.5,있음,맞음
+person,motion,움직임 normal/less,text,Y,'normal',CHECK,-,B5 2.5,있음,맞음
+person,time_zone,IANA 시간대,text,Y,'Asia/Seoul',,-,메모 4장,있음,맞음
+person,created_by,만든 사람,uuid,Y,,FK person.id,T,GM4,있음,맞음
+person,conditions,"병 이름·진단 해 JSON [{name, year}] (암호화, 12/5 팀장)",bytea,,null,,E,OP7·OP8,있음,맞음
+person,sex,"성별 female/male/none(골라도 안 골라도, 12/5 팀장)",text,,null,CHECK,T,OP2,있음,맞음
+person,phone,"이 사람 전화번호(가족이 전화하기, 시험 단계, 12/5 팀장)",bytea,,null,,E,X7·S3,있음,맞음
+person,guardian_phone,이 사람이 급할 때 걸 가족 번호(엄마에게 전화),bytea,,null,,E,X7·S3,있음,맞음
+person,hospital_phone,다니는 병원 전화번호,bytea,,null,,E,X7·S10,있음,맞음
+device,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+device,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,DB에 없음(v4.15 대조 — device는 동기화하지 않아 판·순번·지움 칸 없음),맞음
+device,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,DB에 없음(v4.15 대조 — device는 동기화하지 않아 판·순번·지움 칸 없음),맞음
+device,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+device,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+device,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,DB에 없음(v4.15 대조 — device는 동기화하지 않아 판·순번·지움 칸 없음),맞음
+device,token_hash,기기 토큰 SHA-256 16진(원문 저장 안 함),varchar(64),Y,,UNIQUE,H,아키텍처 6장,있음,맞음
+device,person_id,이 폰을 쓰는 사람(초대 전 null),uuid,,null,FK person.id,T,OF1,있음,맞음
+device,role,guardian_phone/patient_phone,varchar(20),,null,CHECK,-,FR-SHR-008,있음,맞음
+device,app_version,X-Dana-App 마지막 값,varchar(40),,null,,-,PR #1,있음,맞음
+device,push_token,FCM 푸시 토큰,bytea,,null,,E,GM8,있음,맞음
+device,last_seen_at,마지막 접속(10분 단위),timestamptz,,null,,-,PR #1,있음,맞음
+device,revoked_at,토큰 폐기 시각,timestamptz,,null,,-,PR #1,있음,맞음
+device,revoke_reason,해제 이유(관리자·옮기기·지우기),varchar(20),,null,CHECK,-,"F-03, O00r",새,맞음
+device,last_pull_seq,폰이 마지막으로 받아 간 순번(서버 전용),bigint,N,,,-,설계안 v4.2 ①-2 · F1-3,새,맞음
+device,last_pull_at,마지막으로 받아 간 시각(서버 전용),timestamptz,N,,,-,설계안 v4.2 ①-2 · F1-3,새,맞음
+device,dict_etag,폰이 마지막으로 받아 간 약 사전 판(교정표 판 포함 ETag),text(40),N,null,,-,관리자 F2-4 · A5 제안 6,새(v4.11),맞음
+device,dict_at,약 사전을 받아 간 때,timestamptz,N,null,,-,관리자 F2-4,새(v4.11),_at
+device,code_fail_count,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,0,,-,alembic,있음(v4.15 보충),맞음
+device,code_fail_since,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+device,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+device,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+care_link,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+care_link,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+care_link,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+care_link,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+care_link,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+care_link,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+care_link,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+care_link,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+care_link,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+care_link,guardian_id,보호자 person.id,uuid,Y,,"FK person.id; UNIQUE(guardian_id, person_id) 살아있는 행",T,Q-38,있음,맞음
+care_link,permission,manage/view,text,Y,'manage',CHECK,-,GM4,있음,맞음
+care_link,sort_order,보호자 홈 카드 순서,smallint,Y,0,,-,GM1,있음,맞음
+care_link,guardian_name,"보호자 부르는 말(아이 폰 '엄마에게 알렸어요', F4)",bytea,,null,,E,K1·K7,있음,맞음
+care_link,face,보호자 캐릭터(X7c 자리표시 6종). 비면 처음 이은 순서대로 다른 얼굴,text,N,null,CHECK(bear/rabbit/chick/frog/cat/puppy),-,X7c · F3(B4 v4.5),있음(0026),맞음
+care_link,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+invite,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+invite,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+invite,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+invite,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+invite,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+invite,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+invite,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+invite,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+invite,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+invite,role,guardian_phone/patient_phone,text,Y,,CHECK,-,FR-SHR-008,있음,맞음
+invite,permission,보호자 폰일 때 줄 권한,text,,'view',CHECK,-,GM4,있음,맞음
+invite,link_hash,링크 토큰 SHA-256(256비트 난수라 소금 불필요),bytea,Y,,UNIQUE,H,OGL,있음,맞음
+invite,link_expires_at,링크 만료(7일),timestamptz,Y,now()+7d,,-,OGL,있음,맞음
+invite,code_hash,6자리 코드 SHA-256(10분 만료·시도 제한),bytea,,null,인덱스,H,OG2,있음,맞음
+invite,code_expires_at,코드 만료(10분),timestamptz,,null,,-,OG2,있음,맞음
+invite,status,open/used/expired/cancelled,text,Y,'open',CHECK,-,SC13,있음,맞음
+invite,used_device,받은 폰,uuid,,null,FK device.id,T,K1,있음,맞음
+invite,used_at,받은 시각,timestamptz,,null,,-,K1,있음,맞음
+invite,opened_at,처음 연 때,timestamptz,,null,,-,메모 6장,있음,맞음
+invite,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+consent,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+consent,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+consent,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+consent,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+consent,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+consent,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+consent,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+consent,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+consent,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+consent,given_by,동의한 사람(법정대리인 포함),uuid,Y,,FK person.id,T,OP5a,있음,맞음
+consent,kind,share/sensitive/overseas/legal_rep/share_guardian(④ 초대마다),text,Y,,CHECK,-,OP5,있음,맞음
+consent,granted,true 동의 · false 철회,boolean,Y,,,-,OP5,있음,맞음
+consent,method,확인 수단,text,Y,,,-,OP5,있음,맞음
+consent,text_version,보여 준 문구 판,text,Y,,,-,메모 2장,있음,맞음
+consent,at,시각,timestamptz,Y,,,-,OP4,있음,맞음
+consent,text_version,policy_doc 판을 가리킴,text,Y,,,-,F-07,바꿈,맞음
+consent,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+life_time,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+life_time,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+life_time,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+life_time,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+life_time,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+life_time,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+life_time,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+life_time,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+life_time,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+life_time,slot,before_breakfast/morning/lunch/dinner/bedtime,text,Y,,"CHECK; UNIQUE(person_id, slot)",-,MR1,있음,맞음
+life_time,at_time,시각(그 사람 시간대),time,Y,07:30/08:00/12:30/19:00/22:00(아침 식전부터),,T,FR-MED-014·MN7,바꿈,맞음
+life_time,weekend_time,"주말(토·일) 시각, 없으면 평일과 같음(12/5 팀장)",time,,null,,T,MR1,있음,맞음(0019)
+life_time,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+busy_window,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+busy_window,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+busy_window,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+busy_window,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+busy_window,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+busy_window,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+busy_window,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+busy_window,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+busy_window,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+busy_window,kind,work/school,text,Y,,CHECK,T,MR1,있음,맞음
+busy_window,weekdays,요일 비트(월=1…일=64),smallint,Y,31,CHECK 1~127,T,MR1,있음,맞음
+busy_window,start_time,시작,time,Y,,,T,MR1,있음,맞음
+busy_window,end_time,끝,time,Y,,CHECK end>start,T,MR1,있음,맞음
+busy_window,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+med_bundle,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+med_bundle,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+med_bundle,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+med_bundle,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+med_bundle,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+med_bundle,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+med_bundle,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+med_bundle,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+med_bundle,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+med_bundle,kind,bundle/single,text,Y,,CHECK,-,MA3,있음,맞음
+med_bundle,name,이름(받은 날+진료과),bytea,Y,,,E,MA4,있음,맞음
+med_bundle,received_date,받은 날,date,,null,CHECK ≤ 오늘,T,MA2,있음,맞음(0019)
+med_bundle,hospital,병원 이름,bytea,,null,,E,MA2,있음,맞음
+med_bundle,pharmacy,약국 이름,bytea,,null,,E,MA2,있음,맞음
+med_bundle,pharmacy_phone,약봉투 약국 번호,bytea,,null,,E,MP3,있음,맞음
+med_bundle,photo_key,Blob 위치 키(사람·묶음 UUID만),text,,null,,T,아키텍처 6장,있음,맞음
+med_bundle,from_photo,사진에서 읽음,boolean,Y,false,,-,MA2a,있음,맞음
+med_bundle,status,active/ended,text,Y,'active',CHECK,-,ME1,있음,맞음
+med_bundle,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+medication,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+medication,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+medication,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+medication,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+medication,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+medication,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+medication,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+medication,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+medication,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+medication,bundle_id,묶음,uuid,Y,,FK med_bundle.id,-,FR-MED-008,있음,맞음
+medication,name,약 이름,bytea,Y,,,E,MA2,있음,맞음
+medication,name_idx,약 이름 블라인드 인덱스(중복 확인),bytea,Y,,"인덱스(person_id, name_idx)",B,FR-MED-007,있음,맞음
+medication,source,photo/registry/manual,text,Y,,CHECK,-,MD1–MD3,있음,맞음
+medication,registry_code,허가 목록 코드,bytea,,null,,E,FR-MED-015,있음,맞음
+medication,registry_idx,허가 코드 블라인드 인덱스,bytea,,null,인덱스,B,FR-MED-007,있음,맞음
+medication,amount,한 번 양,"numeric(6,2)",Y,1,CHECK > 0,T,MA2,있음,맞음
+medication,unit,정/포/mL…,text,Y,'정',,T,MA2,있음,맞음
+medication,shape,색·모양·각인,bytea,,null,,E,MD2,있음,맞음
+medication,is_prn,필요할 때 약,boolean,Y,false,,T,MP1,있음,맞음
+medication,prescribed_date,처방일,date,,null,CHECK ≤ 오늘,T,MA6,있음,맞음(0019)
+medication,days_supply,며칠분,smallint,,null,CHECK > 0,T,MA6,있음,맞음
+medication,ends_date,끝나는 날(계산 저장),date,,null,,T,FR-MED-016,있음,맞음(0019)
+medication,remaining,남은 정(null=모름),integer,,null,CHECK ≥ 0,T,MA6,있음,맞음
+medication,remind_before_end,끝나기 전 알림,boolean,Y,true,,-,ME1,있음,맞음
+medication,memo,약별 메모,bytea,N,null,,E,M7(B4 v4.5),있음(0021),맞음
+medication,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+dose_schedule,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+dose_schedule,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+dose_schedule,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+dose_schedule,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+dose_schedule,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+dose_schedule,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+dose_schedule,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+dose_schedule,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+dose_schedule,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+dose_schedule,bundle_id,묶음,uuid,Y,,FK med_bundle.id,-,MA4,있음,맞음
+dose_schedule,slot,생활 시간 칸(따라감),text,,null,CHECK slot XOR fixed_time,T,MA5,있음,맞음
+dose_schedule,fixed_time,직접 시각(그대로),time,,null,,T,MA5,있음,맞음
+dose_schedule,meal,before/after/between/any(식간 between),text,Y,'any',CHECK,T,MA4,있음,맞음
+dose_schedule,alert_mode,sound/quiet,text,Y,'sound',CHECK,-,MA7,있음,맞음
+dose_schedule,starts_date,적용 시작,date,Y,오늘,,T,FR-MED-009,있음,맞음(0019)
+dose_schedule,ends_date,적용 끝,date,,null,,T,FR-MED-009,있음,맞음(0019)
+dose_schedule,repeat_kind,주기 daily/every_n_days/weekdays/every_n_hours/every_n_weeks/cycle_days/month_days,text,Y,'daily',CHECK 7값,-,MN321a,새,맞음
+dose_schedule,repeat_n,n일·n시간·n주(주기가 every_n_*일 때),smallint,,null,CHECK > 0,-,MN321a,새,맞음
+dose_schedule,repeat_weekdays,요일 비트(월=1…일=64; weekdays · every_n_weeks),smallint,,null,CHECK 1~127,-,MN321a,새,맞음
+dose_schedule,repeat_day_from,기간 지정 시작(cycle_days 복용 n일째 · month_days 매달 n일),smallint,,null,CHECK 1~366,-,MN321a,새,맞음
+dose_schedule,repeat_day_to,기간 지정 끝(그날 포함),smallint,,null,CHECK ≥ repeat_day_from,-,MN321a,새,맞음
+dose_schedule,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+schedule_item,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+schedule_item,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+schedule_item,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+schedule_item,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+schedule_item,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+schedule_item,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+schedule_item,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+schedule_item,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+schedule_item,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+schedule_item,schedule_id,일정,uuid,Y,,"FK dose_schedule.id; UNIQUE(schedule_id, medication_id)",-,MA4,있음,맞음
+schedule_item,medication_id,약,uuid,Y,,FK medication.id,-,MA4,있음,맞음
+schedule_item,amount,이 때의 양,"numeric(6,2)",,null,,T,MA4,있음,맞음
+schedule_item,starts_date,이 약 시작(null=일정 시작),date,,null,,T,M9·MN33(A-2),바꿈,맞음
+schedule_item,ends_date,"이 약 그만 먹는 날(그날 포함, null=약 떨어질 때까지)",date,,null,,T,M9·MN33(A-2),바꿈,맞음
+schedule_item,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+prn_rule,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+prn_rule,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+prn_rule,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+prn_rule,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+prn_rule,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+prn_rule,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+prn_rule,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+prn_rule,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+prn_rule,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+prn_rule,medication_id,약,uuid,Y,,FK medication.id UNIQUE,-,MP1,있음,맞음
+prn_rule,when_text,"언제 먹나요(열이 날 때 등, MP1)",bytea,,null,,E,MP1,있음,맞음
+prn_rule,how,먹는 방식,bytea,,null,,E,MP2,있음,맞음
+prn_rule,max_per_day,하루 몇 번(안내),smallint,,null,,T,MP3,있음,맞음
+prn_rule,interval_hint_min,간격(안내),smallint,,null,,T,MP4,있음,맞음
+prn_rule,received_count,받은 양(정),integer,,null,,T,MP2,있음,맞음
+prn_rule,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+med_change,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+med_change,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+med_change,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+med_change,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+med_change,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+med_change,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+med_change,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+med_change,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+med_change,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+med_change,on_date,그날,date,Y,,,T,R2,있음,맞음
+med_change,kind,start/end/dose/new_bundle/time,text,Y,,CHECK,T,SC08,있음,맞음
+med_change,bundle_id,묶음,uuid,,null,FK,-,SC04,있음,맞음
+med_change,medication_id,약,uuid,,null,FK,-,SC04,있음,맞음
+med_change,note,바뀐 내용 · 사유,bytea,N,null,,E,M11(B4 v4.5),있음(0021),맞음
+med_change,amount,그때 한 번 양,"numeric(6,2)",N,null,,T,M11,있음(0021),맞음
+med_change,per_day,그때 하루 횟수,smallint,N,null,,T,M11,있음(0021),맞음
+med_change,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+dose_occurrence,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+dose_occurrence,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+dose_occurrence,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+dose_occurrence,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+dose_occurrence,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+dose_occurrence,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+dose_occurrence,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+dose_occurrence,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+dose_occurrence,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+dose_occurrence,schedule_id,일정,uuid,Y,,"FK; UNIQUE(schedule_id, local_date)",-,C1,있음,맞음
+dose_occurrence,bundle_id,묶음,uuid,Y,,FK,-,C1,있음,맞음
+dose_occurrence,local_date,그 사람의 날,date,Y,,"인덱스(person_id, local_date)",T,C1,있음,맞음
+dose_occurrence,planned_at,예정 시각,timestamptz,Y,,,T,C1,있음,맞음
+dose_occurrence,moved_at,미룬 시각,timestamptz,,null,,T,C9,있음,맞음
+dose_occurrence,status,taken/not_taken/postponed/no_record,text,Y,,CHECK 4값,T,FR-LOG-002,있음,맞음
+dose_occurrence,taken_at,먹은 시각,timestamptz,,null,CHECK ≤ now()+1분; taken이면 NOT NULL,T,C10,있음,맞음
+dose_occurrence,late_entry,나중에 적음(2시간 초과),boolean,Y,false,,-,C10,있음,맞음
+dose_occurrence,entered_by,누가,uuid,Y,,FK person.id,T,F3b,있음,맞음
+dose_occurrence,entered_via,self/guardian/child_phone/night_close,text,Y,,CHECK,-,메모 5장,있음,맞음
+dose_occurrence,quiet_forced,일·학교 시간이라 조용히,boolean,Y,false,,-,메모 3장,있음,맞음
+dose_occurrence,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+dose_exception,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+dose_exception,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+dose_exception,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+dose_exception,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+dose_exception,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+dose_exception,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+dose_exception,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+dose_exception,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+dose_exception,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+dose_exception,occurrence_id,회차,uuid,Y,,"FK; UNIQUE(occurrence_id, medication_id)",-,R3,있음,맞음
+dose_exception,medication_id,약,uuid,Y,,FK,-,R3,있음,맞음
+dose_exception,status,not_taken,text,Y,'not_taken',CHECK,T,FR-LOG-006,있음,맞음
+dose_exception,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+prn_dose,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+prn_dose,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+prn_dose,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+prn_dose,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+prn_dose,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+prn_dose,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+prn_dose,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+prn_dose,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+prn_dose,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+prn_dose,medication_id,약,uuid,Y,,FK,-,MP3,있음,맞음
+prn_dose,taken_at,먹은 시각,timestamptz,Y,,CHECK ≤ now()+1분,T,MP3,있음,맞음
+prn_dose,entered_by,누가,uuid,Y,,FK person.id,T,,있음,맞음
+prn_dose,entered_via,self/guardian/child_phone,text,Y,,CHECK,-,,있음,맞음
+prn_dose,recheck_answer,1시간 뒤 답,text,,null,,T,SC02,있음,맞음
+prn_dose,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+symptom_place,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+symptom_place,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+symptom_place,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+symptom_place,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+symptom_place,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+symptom_place,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+symptom_place,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+symptom_place,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+symptom_place,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+symptom_place,name,곳 이름,bytea,Y,,,E,S9,있음,맞음
+symptom_place,visible,보이기,boolean,Y,true,,-,S9,있음,맞음
+symptom_place,sort_order,순서,smallint,Y,0,,-,S9,있음,맞음
+symptom_place,important,중요 증상,boolean,Y,false,,T,구앱 P-5,있음,맞음
+symptom_place,sick_card,아플 때 카드 글,bytea,,null,,E,FR-SYE-008,있음,맞음
+symptom_place,default_duration_min,기본 지속(분),smallint,,null,,-,S3,있음,맞음
+symptom_place,guide,안내 글,bytea,,null,,E,S9,있음,맞음
+symptom_place,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+symptom_record,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+symptom_record,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+symptom_record,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+symptom_record,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+symptom_record,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+symptom_record,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+symptom_record,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+symptom_record,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+symptom_record,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+symptom_record,place_id,곳,uuid,Y,,FK ON DELETE RESTRICT,-,S1,있음,맞음
+symptom_record,place_name,기록 당시 곳 이름,bytea,Y,,,E,FR-SYT-003,있음,맞음
+symptom_record,severity,세기 1~5(모름=null),smallint,,null,CHECK 1~5,T,B5-2,있음,맞음
+symptom_record,severity_word,고른 말 코드(모름=null),text,,null,CHECK 척도별 값,T,B5-2,있음,맞음
+symptom_record,started_at,시작,timestamptz,Y,,CHECK ≤ now()+1분,T,S1,있음,맞음
+symptom_record,timer_started_at,시간 재기 시작,timestamptz,,null,,T,S3,있음,맞음
+symptom_record,duration_min,지속(분),integer,,null,CHECK ≥ 0,T,,있음,맞음
+symptom_record,duration_unknown,지속 모름,boolean,Y,false,,-,B5-1,있음,맞음
+symptom_record,local_date,그 사람의 날,date,Y,,"인덱스(person_id, local_date)",T,,있음,맞음
+symptom_record,memo,메모,bytea,,null,,E,K7,있음,맞음
+symptom_record,entered_by,누가,uuid,Y,,FK person.id,T,,있음,맞음
+symptom_record,entered_via,self/guardian/child_phone/night_close,text,Y,,CHECK,-,,있음,맞음
+symptom_record,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+no_symptom_day,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+no_symptom_day,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+no_symptom_day,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+no_symptom_day,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+no_symptom_day,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+no_symptom_day,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+no_symptom_day,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+no_symptom_day,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+no_symptom_day,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+no_symptom_day,local_date,날,date,Y,,"UNIQUE(person_id, local_date)",T,S8,있음,맞음
+no_symptom_day,entered_by,누가,uuid,Y,,FK person.id,T,,있음,맞음
+no_symptom_day,entered_via,self/guardian/night_close,text,Y,,CHECK,-,,있음,맞음
+no_symptom_day,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+health_log,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+health_log,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+health_log,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+health_log,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+health_log,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+health_log,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+health_log,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+health_log,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+health_log,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+health_log,kind,body/water/sleep,text,Y,,CHECK,-,FR-HLT-004·005,있음,맞음
+health_log,local_date,날,date,Y,,인덱스,T,S4,있음,맞음
+health_log,at,적은 때,timestamptz,Y,,,T,C5,있음,맞음
+health_log,value,body: good/soso/bad · water: 잔 수 · sleep: 분,bytea,Y,,,E,S4,있음,맞음
+health_log,entered_by,누가,uuid,Y,,FK person.id,T,,있음,맞음
+health_log,entered_via,self/guardian/child_phone,text,Y,,CHECK,-,,있음,맞음
+health_log,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+med_pause,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+med_pause,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+med_pause,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+med_pause,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+med_pause,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+med_pause,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+med_pause,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+med_pause,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+med_pause,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+med_pause,bundle_id,쉬는 묶음(없으면 모든 약),uuid,,null,FK med_bundle.id,T,M10,있음,맞음
+med_pause,starts_date,쉬기 시작,date,Y,,,T,M10,있음,맞음(0019)
+med_pause,ends_date,쉬기 끝(그날까지),date,Y,,,T,M10,있음,맞음(0019)
+med_pause,reason,왜,bytea,,null,,E,M10,있음,맞음
+med_pause,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+room_read,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+room_read,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+room_read,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+room_read,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+room_read,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+room_read,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+room_read,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+room_read,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+room_read,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+room_read,room_id,방,uuid,Y,,"FK chat_room.id; UNIQUE(room_id, reader_id)",T,C7,있음,맞음
+room_read,reader_id,읽은 사람,uuid,Y,,FK person.id,T,C7,있음,맞음
+room_read,read_at,마지막으로 본 때,timestamptz,Y,,,T,C7,있음,맞음
+room_read,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+chat_room,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+chat_room,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+chat_room,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+chat_room,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+chat_room,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+chat_room,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+chat_room,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+chat_room,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+chat_room,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+chat_room,kind,yeonami/family,text,Y,,"CHECK; UNIQUE(person_id, kind)",-,"C*, F3",있음,맞음
+chat_room,kind,값에 news 추가,text,Y,,CHECK,-,C12,바꿈,맞음
+chat_room,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+chat_message,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+chat_message,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+chat_message,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+chat_message,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+chat_message,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+chat_message,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+chat_message,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+chat_message,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+chat_message,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+chat_message,room_id,방,uuid,Y,,"FK chat_room.id; 인덱스(room_id, created_at)",-,,있음,맞음
+chat_message,sender_kind,yeonami/person/guardian/system,text,Y,,CHECK,-,메모 6장,있음,맞음
+chat_message,sender_id,보낸 사람,uuid,,null,FK person.id,T,,있음,맞음
+chat_message,kind,question/card/news/cheer/memo/send_phrase/recorded_line,text,Y,,CHECK,-,C*,있음,맞음
+chat_message,scenario_code,시나리오 번호,text,,null,FK scenario_def.code,-,SC1,있음,맞음
+chat_message,subject_key,"무엇에 대한 물음(dose:{id} 등, UUID·날짜만)",text,,null,"인덱스(person_id, subject_key) WHERE state='open'",T,D3,있음,맞음
+chat_message,body,문구 판 키 + 값,bytea,Y,,,E,,있음,맞음
+chat_message,state,open/answered/closed_silent/expired,text,,null,CHECK,-,C4,있음,맞음
+chat_message,expires_at,열림 끝,timestamptz,,null,,-,C4,있음,맞음
+chat_message,answer_type,답이 된 표 이름,text,,null,CHECK,-,답=기록,있음,맞음
+chat_message,answer_id,답이 된 행 id,uuid,,null,,-,답=기록,있음,맞음
+chat_message,quiet,조용한 시간이라 소리 없음,boolean,Y,false,,-,,있음,맞음
+chat_message,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+chat_message,sent_at,"보낸 때(폰 시계, 미래면 서버 시각). 저장 때는 created_at",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+scenario_def,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+scenario_def,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+scenario_def,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+scenario_def,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+scenario_def,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+scenario_def,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+scenario_def,code,SC01…SC13,text,Y,,UNIQUE,-,SC1,있음,맞음
+scenario_def,priority,1~5,smallint,Y,,CHECK 1~5,-,메모 6장,있음,맞음
+scenario_def,target,person/guardian,text,Y,,CHECK,-,,있음,맞음
+scenario_def,text_version,문구 판,text,Y,,,-,D4,있음,맞음
+scenario_def,text,문구,text,Y,,,-,D4,있음,맞음
+scenario_def,buttons,버튼(jsonb),jsonb,Y,'[]',,-,D4,있음,맞음
+scenario_def,enabled,전체 켜짐(원격 끄기),boolean,Y,true,,-,D4,있음,맞음
+scenario_def,bypass_quiet,조용한 시간 예외,boolean,Y,false,,-,,있음,맞음
+scenario_def,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+scenario_def,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+scenario_state,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+scenario_state,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+scenario_state,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+scenario_state,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+scenario_state,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+scenario_state,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+scenario_state,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+scenario_state,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+scenario_state,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+scenario_state,scenario_code,시나리오,text,Y,,"FK; UNIQUE(person_id, scenario_code)",-,,있음,맞음
+scenario_state,enabled,이 사람에게 켬,boolean,Y,true,,-,SC1,있음,맞음
+scenario_state,last_key,마지막 일 키(UUID·날짜만),text,,null,,T,메모 6장,있음,맞음
+scenario_state,last_sent_at,마지막 보낸 때,timestamptz,,null,,-,메모 6장,있음,맞음
+scenario_state,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+phrase,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+phrase,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+phrase,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+phrase,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+phrase,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+phrase,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+phrase,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+phrase,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+phrase,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+phrase,kind,cheer/send,text,Y,,CHECK,-,"F6, K4p",있음,맞음
+phrase,text,문구,bytea,Y,,,E,F6,있음,맞음
+phrase,sort_order,순서,smallint,Y,0,,-,,있음,맞음
+phrase,grp,보낼 말 묶음 heart(마음)/now(지금 나는)/ask(엄마에게) — send만,text,,null,"CHECK grp IN (heart, now, ask)",-,K10 · K4p (0023),있음(v4.3),맞음
+phrase,guardian_id,응원 문구(cheer) 주인 보호자 — 보호자마다 따로,uuid,N,null,FK person.id,T,F6 · F4(B4 v4.5),있음(0026),맞음
+phrase,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+alert_pref,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+alert_pref,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+alert_pref,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+alert_pref,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+alert_pref,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+alert_pref,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+alert_pref,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+alert_pref,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+alert_pref,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+alert_pref,receiver_id,받는 보호자,uuid,Y,,"FK; UNIQUE(receiver_id, person_id, kind)",T,GM8,있음,맞음
+alert_pref,kind,on_time/no_record/risk_card/daily_summary/visit/end_soon(제시간 on_time = MN8),text,Y,,CHECK,-,S7·MN8,바꿈,맞음
+alert_pref,enabled,켬,boolean,Y,true(daily_summary false),,-,B5 2.5,있음,맞음
+alert_pref,delay_min,기록 없음 간격 15/30/60,smallint,,30,CHECK,-,F5,있음,맞음
+alert_pref,at_time,하루 요약 시각,time,,20:00,,-,,있음,맞음
+alert_pref,style,보호자 알림 방식 push(소리 알림)/alarm(전체 화면·울림),text,Y,'push',CHECK push/alarm,-,GM8,"새(v4.14, 마이그레이션 전)",새 열 v4.14
+alert_pref,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+device_setting,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+device_setting,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+device_setting,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+device_setting,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+device_setting,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+device_setting,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+device_setting,device_id,폰,uuid,Y,,FK device.id UNIQUE,T,X5,있음,맞음
+device_setting,quiet_start,조용한 시간 시작,time,Y,22:00,,-,,있음,맞음
+device_setting,quiet_end,조용한 시간 끝,time,Y,07:00,,-,,있음,맞음
+device_setting,sound,소리,boolean,Y,true,,-,,있음,맞음
+device_setting,fullscreen_alarm,전체화면 알람,boolean,Y,false,,-,FR-NTF-003,있음,맞음
+device_setting,night_close_on,밤 정리,boolean,Y,true(아이 폰 false),,-,S8a,있음,맞음
+device_setting,night_close_time,밤 정리 시각,time,Y,22:00,,-,S8a,있음,맞음(0019)
+device_setting,pre_alarm,10분 전 미리 알림,boolean,Y,false,,-,X5,있음,맞음
+device_setting,on_time,정각에 울리기(끄면 10분 전이 본 알람),boolean,Y,true,,-,X5,있음,맞음
+device_setting,ask_again,답이 없으면 30분 뒤 한 번 더 묻기,boolean,Y,true,,-,X5,있음,맞음
+device_setting,body_ask,새 약·필요할 때 약 뒤 몸 상태 묻기(SC01·SC02),boolean,Y,true,,-,X5,있음,맞음
+device_setting,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+device_setting,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+person_setting,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+person_setting,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+person_setting,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+person_setting,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+person_setting,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+person_setting,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+person_setting,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+person_setting,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+person_setting,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+person_setting,recheck_interval_min,아이 다시 묻기 간격,smallint,Y,30,,-,B5-1,있음,맞음
+person_setting,snooze_options,미루기 버튼(jsonb),jsonb,Y,"[10,20,30,60,'meal','custom']",,-,C9,있음,맞음
+person_setting,child_show_settings,아이 폰 설정 보이기,boolean,Y,false,,-,K10,있음,맞음
+person_setting,child_lock_alarm,아이 폰 잠금 화면 알람,boolean,Y,false,,-,K2L,있음,맞음
+person_setting,child_free_text,아이 폰 K4 '적고 보내기' 칸 보이기(보호자가 F5에서 끔),boolean,Y,true,,-,K4,있음,맞음
+person_setting,child_voice,여남이 목소리 sound/vibrate/off,text,Y,'sound',CHECK,-,F5 · K10 (0023),있음(v4.3),맞음
+person_setting,fullscreen_alarm,그 사람 폰 약 시간 전체 화면 · 크게 읽어 주기. 비면 그 폰 X5(device_setting) 값,boolean,,null,,-,"GM8 (0025, D-B6-05)",있음(v4.3),맞음
+person_setting,body_ask,그 사람 폰 먹고 나서 몸 묻기(SC01 · SC02). 비면 그 폰 X5 값,boolean,,null,,-,"GM8 (0025, D-B6-05)",있음(v4.3),맞음
+person_setting,text_size,그 사람 폰 글자 크기 small/normal/large/xlarge. 비면 그 폰에 둔 값,text,,null,"CHECK text_size IN (small, normal, large, xlarge)",-,"GM7 · X6 (0025, D-B6-05 · 0028 xlarge)",있음(v4.3),맞음
+person_setting,reconsent_deferred_at,다시 동의 미룬 때(7일 한 번),timestamptz,,null,,-,X14c,새(안),맞음
+person_setting,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+visit,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+visit,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+visit,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+visit,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+visit,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+visit,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+visit,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+visit,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+visit,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+visit,starts_at,진료 시각,timestamptz,Y,,,T,X2,있음,맞음
+visit,hospital,병원,bytea,,null,,E,X2,있음,맞음
+visit,dept,진료과,bytea,,null,,E,X2,있음,맞음
+visit,purpose,목적,bytea,,null,,E,X2,있음,맞음
+visit,memo,메모,bytea,,null,,E,FR-VIS-006,있음,맞음
+visit,remind,"알림 고르기 [week, day, morning] · 비면 일주일 전만",jsonb,,null,,-,X8,있음,맞음
+visit,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+visit_sheet,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
+visit_sheet,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
+visit_sheet,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
+visit_sheet,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,있음,맞음
+visit_sheet,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+visit_sheet,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,있음,맞음
+visit_sheet,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,있음,맞음
+visit_sheet,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,있음,맞음
+visit_sheet,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,있음,맞음
+visit_sheet,visit_id,진료,uuid,,null,FK visit.id,-,X8,있음,맞음
+visit_sheet,from_date,기간 시작,date,Y,,,T,X9,있음,맞음
+visit_sheet,to_date,기간 끝,date,Y,,CHECK ≥ from_date,T,X9,있음,맞음
+visit_sheet,place_ids,넣은 아픈 곳(UUID 배열),jsonb,Y,'[]',,T,X9,있음,맞음
+visit_sheet,helpful,도움 됐나요,boolean,,null,,-,FR-PLT-003,있음,맞음
+visit_sheet,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+person_key,person_id,"사람(FK 없음: 사람 줄보다 키가 먼저 생기고, 파기 순서가 자유롭게)",uuid,Y,,PK,-,보안설계서 4장,있음,맞음
+person_key,wrapped_dek,Key Vault KEK로 감싼 데이터 키,bytea,Y,,,H,보안설계서 4장,있음,맞음
+person_key,hmac_key_wrapped,블라인드 인덱스용 키(감싼 것),bytea,Y,,,H,보안설계서 4장,있음,맞음
+person_key,kek_version,KEK 판(키 교체 추적),text,Y,,,-,보안설계서 4장,있음,맞음
+person_key,created_at,만든 때,timestamptz,Y,now(),,-,,있음,맞음
+person_key,rotated_at,바꾼 때,timestamptz,,null,,-,,있음,맞음
+person_key,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+person_key,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+person_key,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+metric_event,id,행 UUID,uuid,Y,,PK,-,,있음,맞음
+metric_event,name,person_added/scenario_answered/first_list_opened,text,Y,,CHECK,-,B5-9,있음,맞음
+metric_event,at,시각(시 단위 내림),timestamptz,Y,,,-,,있음,맞음
+metric_event,device_hash,기기 HMAC(매월 키 바꿈),bytea,Y,,,H,,있음,맞음
+metric_event,props,허용 키만(관계·시나리오 번호·답 종류),jsonb,Y,'{}',,-,7장,있음,맞음
+metric_event,name,값에 banner_view·banner_tap·banner_close·ocr_done 추가,text,Y,,CHECK,-,"H1, MN",바꿈,맞음
+web_bundle,version,판,integer,Y,,PK,-,PR #1,있음,맞음
+web_bundle,sha256,해시,varchar(64),Y,,,-,,있음,맞음
+web_bundle,min_bridge,최소 브리지,integer,Y,,,-,,있음,맞음
+web_bundle,signature,Ed25519 서명,text,Y,,,-,,있음,맞음
+web_bundle,size,크기,integer,Y,,,-,,있음,맞음
+web_bundle,created_at,등록,timestamptz,Y,now(),,-,,있음,맞음
+web_bundle,withdrawn_at,거둬들인 때(아직 안 받은 폰에 주지 않음),timestamptz,N,null,,-,관리자 F2-4 · A5 제안 4,새(v4.11),_at
+web_bundle,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+web_bundle,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+web_bundle,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_policy,id,1,smallint,Y,1,PK CHECK id=1,-,PR #1,있음,맞음
+app_policy,min_native,최소 네이티브 판,integer,Y,1,,-,,있음,맞음
+app_policy,web_mode,AUTO/OTA/BUILTIN,varchar(10),Y,'AUTO',CHECK,-,,있음,맞음
+app_policy,switches,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+app_policy,support_digest_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+app_policy,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_policy,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_policy,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_policy,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+support_ticket,resolved_by,종료 주체 user/operator,varchar(10),,null,CHECK,-,"F-04, X12b",있음,맞음
+support_ticket,stage,관리자 내부 단계,varchar(12),Y,received,CHECK,-,"관리자 N7-1 · F2-1, A4 0034",새,맞음
+support_ticket,assignee,담당(역할·세션 이름 20자),varchar(20),,null,-,-,"관리자 F2-1, A4 0034",새,맞음
+support_ticket,triage,분류 ops/defect/improve,varchar(10),,null,CHECK,-,"관리자 F2-1, A4 0034",새,맞음
+support_ticket,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,kind,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,category,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(20),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,title,(사전 누락 보충 v4.15 — 실제 DB 대조),bytea,N,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,status,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,target_device,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),N,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,ref_no,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(16),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,updated_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,answered_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,user_read_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,purge_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_ticket,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+support_ticket,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+faq_item,version,게시 판(게시마다 +1),int,Y,0,-,-,"관리자 N7-2, A4 0034",새,맞음
+faq_item,draft_question,고치는 중인 질문(앱에 안 감),text,,null,-,-,"관리자 N7-2, A4 0034",새,맞음
+faq_item,draft_answer,고치는 중인 답(앱에 안 감),text,,null,-,-,"관리자 N7-2, A4 0034",새,맞음
+faq_item,id,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,category,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(20),Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,question,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,answer,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,ord,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,published,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,updated_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_item,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+faq_item,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+faq_item,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_user,id,행 UUID(서버에서 생성),uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-01,새,맞음
+admin_user,email_hash,관리자 메일 해시(sha256 'dana-admin:'+소문자 메일),varchar(64),Y,,UNIQUE,H,설계안 v4.2 10번,새,맞음
+admin_user,alias,화면·감사에 보이는 별명(운영자 A),varchar(20),Y,,UNIQUE,-,설계안 v4.2 10번,새,맞음
+admin_user,role,역할 ops 기술운영 · support 고객지원 · security 보안관리,varchar(20),Y,ops,CHECK,-,설계안 v4.2 10번,새,맞음
+admin_user,enabled,켜짐(끄면 명단에 있어도 403),boolean,Y,true,,-,관리자 계획서 v4.0,새,맞음
+admin_user,created_at,처음 들어온 때,timestamptz,Y,,,-,표준 7장,새,맞음
+admin_user,last_seen_at,마지막 들어온 때,timestamptz,N,,,-,표준 7장,새,맞음
+admin_user,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_user,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_user,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_audit,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-02,새,맞음
+admin_audit,at,조치 시각,timestamptz,Y,,인덱스,-,표준 7장,새,맞음
+admin_audit,admin_id,누가(관리자),uuid,Y,,"FK admin_user.id, 인덱스",-,설계안 v4.2 10번,새,맞음
+admin_audit,action,무엇(정해진 조치 이름),varchar(40),Y,,,-,설계안 v4.2 ①-3,새,맞음
+admin_audit,target,대상 가명 ID(D- · H- · P- · 문의번호),varchar(60),N,,,-,설계안 v4.2 ①-3,새,맞음
+admin_audit,reason,이유(비면 안 됨),text,Y,,CHECK length>0,-,설계안 v4.2 ①-3,새,맞음
+admin_audit,result,결과 ok · fail,varchar(10),Y,,CHECK,-,설계안 v4.2 ①-3,새,맞음
+job_run,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-03,새,맞음
+job_run,job,무슨 실행(tick · drugs · cost),varchar(20),Y,,인덱스,-,설계안 v4.2 ① · A1 결정,새,맞음
+job_run,source,원천(e약은요 · 허가 목록 · 낱알식별 등),varchar(20),N,,,-,설계안 v4.2 ①,새,맞음
+job_run,started_at,시작 시각,timestamptz,Y,,인덱스,-,표준 7장,새,맞음
+job_run,ended_at,끝난 시각,timestamptz,N,,,-,표준 7장,새,맞음
+job_run,result,결과(running · ok · partial · fail · skipped),varchar(10),Y,running,CHECK,-,설계안 v4.2 ①,새,맞음
+job_run,error_code,실패 이유 코드(HTTP 503 · 예외 이름),varchar(40),N,,,-,설계안 v4.2 ①,새,맞음
+job_run,range_from,처리 시작 쪽,integer,N,,,-,설계안 v4.2 ①,새,맞음
+job_run,range_to,처리 끝 쪽,integer,N,,,-,설계안 v4.2 ①,새,맞음
+job_run,rows_done,반영 건수,integer,N,,,-,설계안 v4.2 ①,새,맞음
+job_run,summary,요약(JSON 400자 안: 멈춘 쪽 · 비용 실제값 등),varchar(400),N,,,-,A1,새,맞음
+job_run,run_by,누가 돌림(schedule · admin),varchar(10),Y,schedule,CHECK,-,설계안 v4.2 ①-3,새,맞음
+job_run,admin_id,다시 돌린 관리자,uuid,N,,FK admin_user.id,-,설계안 v4.2 10번,새,맞음
+job_run,dedupe_key,중복 막는 키(원천 · 멈춘 쪽 · 날짜),varchar(80),N,,UNIQUE,-,설계안 v4.2 ①-3,새,맞음
+push_log,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-03,새,맞음
+push_log,at,보낸 시각,timestamptz,Y,,인덱스,-,표준 7장,새,맞음
+push_log,device_id,받는 기기,uuid,N,,인덱스(FK 없음 · 기기 지워도 남음),-,설계안 v4.2 ①,새,맞음
+push_log,kind,무슨 푸시(ping · test · support · resync),varchar(20),Y,,,-,A1,새,맞음
+push_log,ok,FCM 접수됨,boolean,Y,,,-,설계안 v4.2 ①,새,맞음
+push_log,reason,실패 이유(no_token · UNREGISTERED 등),varchar(60),N,,,-,설계안 v4.2 ①,새,맞음
+push_log,event_id,이어진 사건,varchar(80),N,,인덱스,-,A1,새,맞음
+event_trace,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-03,새,맞음
+event_trace,event_id,사건(dose:회차 UUID),varchar(80),Y,,인덱스,-,설계안 v4.2 ①-2,새,맞음
+event_trace,step,단계(record_saved · question_closed · guardian_alert · push_guardian · resync),varchar(30),Y,,,-,설계안 v4.2 ①-2,새,맞음
+event_trace,device_id,관련 기기,uuid,N,,,-,설계안 v4.2 ①-2,새,맞음
+event_trace,at,단계 시각,timestamptz,Y,,,-,표준 7장,새,맞음
+event_trace,result,결과(ok · fail),varchar(10),Y,ok,CHECK,-,설계안 v4.2 ①-2,새,맞음
+event_trace,ref,근거(순번 · job_run · 입력 경로),varchar(80),N,,,-,설계안 v4.2 ①-2,새,맞음
+event_trace,late_min,늦은 분,integer,N,,,-,설계안 v4.2 ①-2,새,맞음
+household_alias,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-03,새,맞음
+household_alias,alias,가구 별명(H-xxx),varchar(10),Y,,UNIQUE,-,설계안 v4.2 가명 원칙,새,맞음
+household_alias,person_id,가구 기준 사람(챙김 받는 사람),uuid,Y,,"UNIQUE, FK person.id",-,설계안 v4.2 가명 원칙,새,맞음
+household_alias,created_at,만든 시각,timestamptz,Y,now,,-,표준 7장,새,맞음
+household_alias,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+household_alias,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+household_alias,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+error_tally,hour,시간(정시),timestamptz,Y,,PK,-,A1 결정 12/13 18:32,새,맞음
+error_tally,code,상태 · 오류 코드(500 · 503 등),varchar(20),Y,,PK,-,A1 결정,새,맞음
+error_tally,route,경로 묶음(/v1/drugs 등),varchar(40),Y,,PK,-,A1 결정 · ER-14,새,맞음
+error_tally,count,건수,integer,Y,0,,-,A1 결정,새,맞음
+transfer,ref_ticket,근거 문의번호(Q-/R-),text(16),N,null,,-,관리자 N6 · D-A4,새(v4.10),_ticket
+transfer,step1_by,1단계 관리자,uuid,N,null,FK admin_user.id,-,D-A4,새(v4.10),_by
+transfer,step1_at,1단계 때,timestamptz,N,null,,-,D-A4,새(v4.10),_at
+transfer,step2_by,2단계 관리자,uuid,N,null,FK admin_user.id,-,D-A4,새(v4.10),_by
+transfer,step2_at,2단계 때,timestamptz,N,null,,-,D-A4,새(v4.10),_at
+transfer,review_needed,사후 검토 필요(같은 사람이 두 단계),boolean,Y,false,,-,D-A4,새(v4.10),불리언 형용
+transfer,reviewed_by,사후 검토한 관리자,uuid,N,null,FK admin_user.id,-,D-A4,새(v4.10),_by
+transfer,reviewed_at,사후 검토 때,timestamptz,N,null,,-,D-A4,새(v4.10),_at
+transfer,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+transfer,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+transfer,from_device_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,to_device_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,method,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,token_hash,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(64),N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,code_hash,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(64),N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,status,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,'open'::character varying,,-,alembic,있음(v4.15 보충),맞음
+transfer,expires_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+transfer,used_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,note,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(80),N,,,-,alembic,있음(v4.15 보충),맞음
+transfer,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+transfer,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+transfer,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+transfer,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_fix_set,id,행 UUID,uuid,Y,,PK,-,관리자 F2-3,새(v4.11),맞음
+ocr_fix_set,version,교정표 판 번호,integer,Y,,UNIQUE,-,관리자 F2-3,새(v4.11),맞음
+ocr_fix_set,status,draft · test · live · old,text(10),Y,,CHECK,-,관리자 F2-3 · F2-4,새(v4.11),맞음
+ocr_fix_set,ref_ticket,근거 문의번호(R-/Q-),text(16),N,null,,-,관리자 F2-3,새(v4.11),_ticket
+ocr_fix_set,created_by,만든 관리자,uuid,N,null,FK admin_user.id,-,관리자 F2-3,새(v4.11),_by
+ocr_fix_set,created_at,만든 때,timestamptz,Y,now(),,-,관리자 F2-3,새(v4.11),_at
+ocr_fix_set,test_at,시험 가구에 발행한 때,timestamptz,N,null,,-,관리자 F2-3,새(v4.11),_at
+ocr_fix_set,live_at,전체 적용 · 복원한 때,timestamptz,N,null,,-,관리자 F2-4,새(v4.11),_at
+ocr_fix_set,retest_result,재시험 판정 pass · fail,text(10),N,null,CHECK,-,관리자 F2-4,새(v4.11),맞음
+ocr_fix_set,retest_note,재시험 메모(약 이름 · 사진 없음),text(200),N,null,,-,관리자 F2-4,새(v4.11),_note
+ocr_fix_set,retest_at,재시험 적은 때,timestamptz,N,null,,-,관리자 F2-4,새(v4.11),_at
+ocr_fix_set,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_fix_set,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_fix_item,id,행 UUID,uuid,Y,,PK,-,관리자 F2-3,새(v4.11),맞음
+ocr_fix_item,set_id,교정표 판,uuid,Y,,FK ocr_fix_set.id(지우면 같이),-,관리자 F2-3,새(v4.11),_id
+ocr_fix_item,kind,misread · check,text(10),Y,,CHECK,-,관리자 F2-3 · A5 제안 1,새(v4.11),맞음
+ocr_fix_item,read_text,읽은 글(오인식 교정만),text(80),N,null,,-,관리자 F2-3,새(v4.11),_text
+ocr_fix_item,item_seq,이어 줄 품목(품목기준코드),text(20),Y,,,-,관리자 F2-3,새(v4.11),맞음
+ocr_fix_item,memo,근거(문의번호 · 표본 번호),text(100),N,null,,-,관리자 F2-3,새(v4.11),맞음
+ocr_fix_item,ord,순서,integer,Y,0,,-,관리자 F2-3,새(v4.11),맞음
+ocr_fix_item,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_fix_item,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_fix_item,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_fix_item,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_eval_run,id,행 UUID,uuid,Y,,PK,-,관리자 F2-3,새(v4.11),맞음
+ocr_eval_run,fix_version,채점한 교정표 판(0 = 없음),integer,Y,,인덱스,-,관리자 F2-3,새(v4.11),맞음
+ocr_eval_run,dataset,시험 자료 이름(같은 이름끼리 비교),text(40),Y,,,-,관리자 F2-3 · A5 제안 2,새(v4.11),맞음
+ocr_eval_run,photos,사진 수,integer,Y,,,-,score.mts,새(v4.11),맞음
+ocr_eval_run,ref_meds,정답 약 수,integer,Y,,,-,score.mts,새(v4.11),맞음
+ocr_eval_run,name_exact,정확 일치율 %,real,Y,,,-,score.mts nameExact,새(v4.11),맞음
+ocr_eval_run,wrong_match,잘못 매칭 수(realWrong + fakeMatched),integer,Y,,,-,score.mts dict,새(v4.11),맞음
+ocr_eval_run,needs_check,확인 필요 수(realCheck + fakeCheck),integer,Y,,,-,score.mts dict,새(v4.11),맞음
+ocr_eval_run,sure_ok,표시 없는 약 중 맞는 비율 %,real,N,null,,-,score.mts dict,새(v4.11),맞음
+ocr_eval_run,fake_matched,사전에 없는 약을 맞춰 버린 수,integer,Y,,,-,score.mts dict,새(v4.11),맞음
+ocr_eval_run,uploaded_by,올린 관리자,uuid,N,null,FK admin_user.id,-,관리자 F2-3,새(v4.11),_by
+ocr_eval_run,created_at,올린 때,timestamptz,Y,now(),,-,관리자 F2-3,새(v4.11),_at
+ocr_eval_run,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_eval_run,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+ocr_eval_run,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_setting,key,운영 값 이름(cost_credit),varchar(40),Y,,PK,-,관리자 A6 제안 2,새,맞음
+admin_setting,value,값(cost_credit = 금액@기준일),text,Y,,,-,관리자 A6 제안 2,새,맞음
+admin_setting,updated_by,바꾼 관리자,uuid,N,,FK admin_user.id,-,설계안 v4.2 10번,새,맞음
+admin_setting,updated_at,바꾼 때,timestamptz,Y,,,-,표준 7장,새,맞음
+admin_setting,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_setting,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_release,version_code,APK 판 번호(versionCode = 네이티브 판 n),integer,Y,,PK,-,자체배포 설계서 v4.1 7장,새(v4.13),맞음
+app_release,version_name,판 이름(0.1.N),varchar(40),Y,,,-,DST-02,새(v4.13),맞음
+app_release,sha256,파일 해시(SHA-256 16진),varchar(64),Y,,,-,DST-08,새(v4.13),맞음
+app_release,size,파일 크기(바이트),integer,Y,,,-,DST-02,새(v4.13),맞음
+app_release,cert_sha256,서명 인증서 지문(공개 값),varchar(100),Y,,,-,DST-08 · S-03,새(v4.13),맞음
+app_release,git_sha,git 커밋 7자리,varchar(7),Y,,,-,DST-08,새(v4.13),맞음
+app_release,notes,이번 판에서 바뀐 것(3줄 이하),text,N,null,,-,DST-02,새(v4.13),맞음
+app_release,status,상태(pending · live · withdrawn),varchar(10),Y,pending,CHECK,-,DST-07,새(v4.13),맞음
+app_release,download_count,받은 수(숫자만),integer,Y,0,,-,DST-12,새(v4.13),맞음
+app_release,created_at,올린 때,timestamptz,Y,now(),,-,표준 7장,새(v4.13),_at
+app_release,published_at,공개한 때,timestamptz,N,null,,-,DST-07,새(v4.13),_at
+app_release,withdrawn_at,중지한 때,timestamptz,N,null,,-,DST-07,새(v4.13),_at
+app_release,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_release,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+app_release,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+admin_access_log,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+admin_access_log,at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+admin_access_log,action,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(30),Y,,,-,alembic,있음(v4.15 보충),맞음
+admin_access_log,target,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),N,,,-,alembic,있음(v4.15 보충),맞음
+admin_access_log,ip_hash,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(16),N,,,-,alembic,있음(v4.15 보충),맞음
+admin_access_log,admin_id,행위자 관리자 admin_user.id,uuid,N,null,FK admin_user.id,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+banner,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+banner,kind,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,'app'::character varying,,-,alembic,있음(v4.15 보충),맞음
+banner,title,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+banner,sub,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,''::text,,-,alembic,있음(v4.15 보충),맞음
+banner,image_key,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(60),N,,,-,alembic,있음(v4.15 보충),맞음
+banner,alt_text,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,''::text,,-,alembic,있음(v4.15 보충),맞음
+banner,link,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(60),Y,''::character varying,,-,alembic,있음(v4.15 보충),맞음
+banner,starts_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+banner,ends_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+banner,ord,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,0,,-,alembic,있음(v4.15 보충),맞음
+banner,status,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,'on'::character varying,,-,alembic,있음(v4.15 보충),맞음
+banner,version,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,1,,-,alembic,있음(v4.15 보충),맞음
+banner,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+banner,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+banner,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+banner,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_easy,item_seq,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,item_name,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,efcy,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,use_method,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,atpn_warn,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,atpn,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,intrc,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,se,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,deposit,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,image_url,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,seen_run,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,updated_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_easy,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_easy,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_easy,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_item,item_seq,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,item_name,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,name_key,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,chosung,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,entp_name,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,etc_otc,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,edi_code,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,image_url,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,canceled,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,seen_run,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,updated_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_item,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_item,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_item,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_pill,item_seq,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,item_name,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,entp_name,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,image_url,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,print_front,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,print_back,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,print_key,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,shape,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,color1,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,color2,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,line_front,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,line_back,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,form_name,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,seen_run,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,updated_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_pill,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_pill,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_pill,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_sync,source,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,run,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,page,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,total,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,rows,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,started_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,finished_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,last_error,(사전 누락 보충 v4.15 — 실제 DB 대조),text,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,last_error_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+drug_sync,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_sync,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_sync,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+drug_sync,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+faq_feedback,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_feedback,faq_id,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_feedback,helpful,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,,,-,alembic,있음(v4.15 보충),맞음
+faq_feedback,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice,title,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice,body,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice,important,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,false,,-,alembic,있음(v4.15 보충),맞음
+notice,pinned,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,false,,-,alembic,있음(v4.15 보충),맞음
+notice,link,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(60),Y,''::character varying,,-,alembic,있음(v4.15 보충),맞음
+notice,starts_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice,ends_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+notice,published,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,true,,-,alembic,있음(v4.15 보충),맞음
+notice,updated_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice,created_at,"만든 시각(UTC, 저장 때) — 공통 4열",timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+notice,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+notice,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+notice_read,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice_read,notice_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+notice_read,read_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,kind,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,version,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(20),Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,effective,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,title,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,body,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,changes,(사전 누락 보충 v4.15 — 실제 DB 대조),text,Y,''::text,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,reconsent_required,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,false,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,published,(사전 누락 보충 v4.15 — 실제 DB 대조),boolean,Y,true,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+policy_doc,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+policy_doc,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+policy_doc,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+support_attachment,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,ticket_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,mime,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(20),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,size,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,data,(사전 누락 보충 v4.15 — 실제 DB 대조),bytea,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,ticket_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,app_ver,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),N,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,web_ver,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),N,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,model,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(60),N,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,os,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),N,,,-,alembic,있음(v4.15 보충),맞음
+support_device_info,sent_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
+support_message,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_message,ticket_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_message,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_message,author,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_message,body,(사전 누락 보충 v4.15 — 실제 DB 대조),bytea,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_message,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_message,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+sync_counter,id,(사전 누락 보충 v4.15 — 실제 DB 대조),smallint,Y,nextval('sync_counter_id_seq':,,-,alembic,있음(v4.15 보충),맞음
+sync_counter,value,(사전 누락 보충 v4.15 — 실제 DB 대조),bigint,Y,,,-,alembic,있음(v4.15 보충),맞음
+test_household,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+test_household,label,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(10),Y,,,-,alembic,있음(v4.15 보충),맞음
+test_household,household_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
+test_household,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+test_household,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+test_household,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+test_household,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
