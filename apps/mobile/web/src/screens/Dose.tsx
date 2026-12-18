@@ -144,11 +144,14 @@ const myAnswer = {
   },
 }
 
-/** 지금 답할 수 있는 물음(DEC-017 ①: 예정·미룬 시각 1시간 전부터, 답하지 않은 것) */
+/**
+ * 지금 물을 회차(답하지 않은 것): 약 시각(미뤘으면 미룬 시각)이 된 것만.
+ * D-617-06 · G-02(12/19 희성님 '약 시각부터만 묻기'): 옛 DEC-017 ①의 '1시간 전부터'를 대신한다.
+ * 그 전엔 카드에 시각만 보이고, 일찍 먹었으면 카드의 '일찍 먹었어요'로 적는다.
+ */
 export function answerable(d: Dose, nowMs: number): boolean {
   if (done(d)) return false
-  const at = d.status === 'postponed' && d.movedAt ? Date.parse(d.movedAt) : localToDate(d.plannedAt).getTime()
-  return at - nowMs <= 3600_000
+  return dueAt(d) <= nowMs
 }
 
 /** 약 물음 답하기(먹었어요 · 안 먹어요 · 조금 있다가)와 그 시트 — 카드 안 버튼과 대화방 아래 답 줄이 같이 쓴다 */
@@ -172,6 +175,8 @@ export function useDoseAnswer(dose: Dose, now: Date) {
     laterLabel: child ? '조금 뒤에' : '조금 있다가',
     // 예정보다 1시간 넘게 이르면 한 번 더 묻는다(C1 예외)
     taken: () => (planned.getTime() - now.getTime() > 3600_000 ? setSheet('early') : void answer('taken')),
+    /** 약 시각 전 카드의 '일찍 먹었어요' — 한 번 더 묻고 적는다 */
+    early: () => setSheet('early'),
     skip: () => void answer('not_taken'),
     later: () => setSheet('later'),
     /** D-093 · DEC-024 ①: 약이 2가지 이상인 묶음만 '일부만'(아이 폰 K2는 쓰지 않음) */
@@ -318,7 +323,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
     )
   }
 
-  // DEC-017 ①(D-060): 예정(미룬) 시각 1시간 전부터만 답 — 그 전엔 시각만(대화방 D-004 · 오늘 정리 DEC-015와 한 기준)
+  // G-02(12/19): 약(미룬) 시각이 되기 전엔 묻지 않고 시각만 — 일찍 먹었으면 '일찍 먹었어요'로 적기
   if (!answerable(dose, now.getTime()))
     return (
       <Say label={`${slotName(dose)} 물음`}>
@@ -326,7 +331,23 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean })
           <strong className="grow">{title}</strong>
           <span className="when">{hhmm(dose.movedAt ?? dose.plannedAt)}</span>
         </div>
-        <span className="sub">약 먹을 때가 되면 물어볼게요 · 1시간 전부터 적을 수 있어요</span>
+        {dose.status === 'postponed' && dose.movedAt ? (
+          // 미룬 회차: 약 시각은 지났으니 다시 울리기 전에도 바로 적을 수 있다
+          <>
+            <span className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</span>
+            <button className="btn small" data-testid="C1-early" onClick={act.taken}>
+              {act.yes}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="sub">약 먹을 때가 되면 물어볼게요</span>
+            <button className="btn small" data-testid="C1-early" onClick={act.early}>
+              일찍 먹었어요
+            </button>
+          </>
+        )}
+        {act.sheets}
       </Say>
     )
 
