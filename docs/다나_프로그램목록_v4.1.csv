@@ -25,11 +25,11 @@ APP-O10,앱 화면,O10,준비 완료,수정,B2,Onboarding.tsx ChatRoom.tsx App.t
 APP-OG1,앱 화면,OG1,보호자 · 어떻게 시작할까요,유지(디자인 재적용·회귀),B2,Onboarding.tsx,,OTA,
 APP-OG2,앱 화면,OG2,6자리 코드,수정,B2,Family.tsx Onboarding.tsx App.tsx people.py schema_spec.py,v0.85 수정,OTA,
 APP-OGL,앱 화면,OGL,초대 링크로 열림,수정,B2,Onboarding.tsx invites.ts schema_spec.py,v0.85 수정,OTA,
-APP-OG8,앱 화면,OG8,보호자 알림 미리보기,수정,B2,Onboarding.tsx ChatRoom.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,
+APP-OG8,앱 화면,OG8,보호자 알림 미리보기,수정,B2,Onboarding.tsx ChatRoom.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-OG9,앱 화면,OG9,보호자 알림 허락,수정,B2,Onboarding.tsx,v0.85 수정,OTA,
-APP-OG10,앱 화면,OG10,보호자 준비 완료,수정,B2,Onboarding.tsx ChatRoom.tsx,v0.85 수정,OTA,
+APP-OG10,앱 화면,OG10,보호자 준비 완료,수정,B2,Onboarding.tsx ChatRoom.tsx,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-OGN,앱 화면,OGN,누구를 챙기나요,수정,B2,Onboarding.tsx people.ts people.py schema_spec.py SyncEngine.kt,v4.0/4.1 바뀜 · v0.85 수정,OTA,
-APP-F3,앱 화면,F3,보호자 · 아이 방,수정,B5,Kid.tsx ChatRoom.tsx people.ts schema_spec.py,v0.85 수정,OTA,
+APP-F3,앱 화면,F3,보호자 · 아이 방,수정,B5,Kid.tsx ChatRoom.tsx people.ts schema_spec.py,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-N3,앱 화면,N3,보호자 알림 · 먹었대요,유지(디자인 재적용·회귀),B5,guardian.py ChatRoom.tsx,,OTA,
 APP-F4,앱 화면,F4,응원 보내기,수정,B5,Kid.tsx schema_spec.py alerts.py,v0.85 수정,OTA,
 APP-S7,앱 화면,S7,보호자 알림 · 30분 지났어요,수정,B5,plan.py schema_spec.py alerts.py NewsNotifier.kt,v0.85 수정,OTA,
@@ -38,7 +38,7 @@ APP-S5n,앱 화면,S5n,보호자 알림 · 많이 아프대요,수정,B5,alerts.
 APP-S5,앱 화면,S5,많이 아플 때 · 낮,수정,B5,alerts.py NewsNotifier.kt,v0.85 수정,OTA,
 APP-S6,앱 화면,S6,많이 아플 때 · 밤,수정,B5,alerts.py NewsNotifier.kt,v0.85 수정,OTA,
 APP-S10g,앱 화면,S10g,아플 때 카드 (보호자 폰),신규,B5,,v0.85 신규,OTA,
-APP-F5,앱 화면,F5,하늘이 폰 설정,수정,B5,Kid.tsx KidSettings.tsx schema_spec.py DoseRepo.kt,v4.0/4.1 바뀜 · v0.85 수정,OTA,
+APP-F5,앱 화면,F5,하늘이 폰 설정,수정,B5,Kid.tsx KidSettings.tsx schema_spec.py DoseRepo.kt,v4.0/4.1 바뀜 · v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-F6,앱 화면,F6,응원 문구,수정,B5,Kid.tsx KidSettings.tsx ChatList.tsx schema_spec.py,v0.85 수정,OTA,
 APP-F6b,앱 화면,F6b,하늘이 답장 문구,신규,B5,,v4.0/4.1 바뀜 · v0.85 신규 · v0.85 수정,OTA,
 APP-S8g,앱 화면,S8g,밤 정리 · 보호자,수정,B5,ChatRoom.tsx,v0.85 수정,OTA,
@@ -62,9 +62,9 @@ APP-C3,앱 화면,C3,일부만 고르기,수정,B4,Partial.tsx,v0.85 수정,OTA,
 APP-C4,앱 화면,C4,이어서 답하기,수정,B4,ChatRoom.tsx schema_spec.py,v0.85 수정,OTA,
 APP-C5,앱 화면,C5,＋ 기능 판,수정,B4,ChatRoom.tsx health.ts schema_spec.py,v4.0/4.1 바뀜 · v0.85 수정,OTA,
 APP-C6,앱 화면,C6,메모 쓰기,수정,B4,Body.tsx,v0.85 수정,OTA,
-APP-C7,앱 화면,C7,대화 상대 목록,수정,B4,ChatList.tsx App.tsx reads.ts sync.py schema_spec.py,v4.0/4.1 바뀜 · v0.85 수정 · 아래 탭 5칸,OTA,
-APP-C7a,앱 화면,C7a,대화 목록 · 처음 열었을 때,수정,B4,ChatList.tsx App.tsx,v0.85 수정 · 아래 탭 5칸,OTA,
-APP-C8,앱 화면,C8,우리 가족 방,수정,B4,Kid.tsx,v0.85 수정,OTA,
+APP-C7,앱 화면,C7,대화 상대 목록,수정,B4,ChatList.tsx App.tsx reads.ts sync.py schema_spec.py,v4.0/4.1 바뀜 · v0.85 수정 · 아래 탭 5칸,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
+APP-C7a,앱 화면,C7a,대화 목록 · 처음 열었을 때,수정,B4,ChatList.tsx App.tsx,v0.85 수정 · 아래 탭 5칸,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
+APP-C8,앱 화면,C8,우리 가족 방,수정,B4,Kid.tsx,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-C12,앱 화면,C12,다나 소식 방,신규,B6,,v4.2 새 화면,OTA,공지 API(SRV-NTC-01)와 같은 묶음
 APP-N1,앱 화면,N1,잠금 화면 알림,유지(디자인 재적용·회귀),B4,DosePlanner.kt,,OTA,
 APP-C11,앱 화면,C11,대화방 · 남은 준비 안내,수정,B4,Onboarding.tsx ChatRoom.tsx people.ts supply.ts scenarios.ts,v4.0/4.1 바뀜 · v0.85 수정,OTA,
@@ -99,11 +99,11 @@ APP-G5,앱 화면,G5,보호자 대화 목록,수정,B5,ChatList.tsx,v4.0/4.1 바
 APP-GM1,앱 화면,GM1,보호자 홈 · 여러 명 · 전체,수정,B5,Everyone.tsx Home.tsx schema_spec.py,v0.85 수정 · 아래 탭 5칸,OTA,
 APP-GM2,앱 화면,GM2,보호자 홈 · 하늘이 탭,수정,B5,Home.tsx,아래 탭 5칸,OTA,
 APP-GM3,앱 화면,GM3,지난 기록 · 사람 탭,수정,B5,MyMeds.tsx,아래 탭 5칸,OTA,
-APP-GM4,앱 화면,GM4,더보기 · 챙기는 사람,수정,B5,More.tsx Family.tsx,v0.85 수정,OTA,
+APP-GM4,앱 화면,GM4,더보기 · 챙기는 사람,수정,B5,More.tsx Family.tsx,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-GM5,앱 화면,GM5,대화 · 여러 명,수정,B5,ChatList.tsx,v0.85 수정 · 아래 탭 5칸,OTA,
 APP-GM6,앱 화면,GM6,내 약 · 사람 탭,수정,B5,Everyone.tsx MyMeds.tsx supply.ts,v0.85 수정 · 아래 탭 5칸,OTA,
 APP-GM7,앱 화면,GM7,더보기 · 사람별과 공통,수정,B5,More.tsx,아래 탭 5칸,OTA,
-APP-GM8,앱 화면,GM8,알림 · 사람별,수정,B5,Settings.tsx sync.py schema_spec.py,v0.85 수정,OTA,
+APP-GM8,앱 화면,GM8,알림 · 사람별,수정,B5,Settings.tsx sync.py schema_spec.py,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-GR1,앱 화면,GR1,＋기록 · 누구 기록할까요? (보호자),신규,B5,,v0.85 신규,OTA,
 APP-E0,앱 화면,E0,크게 보기로 시작,신규,MVP2(이번 회차 제외),,v4.0/4.1 바뀜,OTA,어르신 화면 — 희성님 12/12 21:34 이번 회차 제외
 APP-E1,앱 화면,E1,어르신 홈,신규,MVP2(이번 회차 제외),,아래 탭 5칸,OTA,어르신 화면 — 희성님 12/12 21:34 이번 회차 제외
@@ -156,7 +156,7 @@ APP-X1,앱 화면,X1,더보기 (탭),수정,B6,Help.tsx More.tsx App.tsx models.
 APP-X2,앱 화면,X2,진료,수정,B6,Visit.tsx App.tsx schema_spec.py,v0.85 수정,OTA,
 APP-X8,앱 화면,X8,진료 일정,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py,v0.85 수정,OTA,
 APP-X9,앱 화면,X9,보여 줄 한 장,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts schema_spec.py,,OTA,
-APP-X3,앱 화면,X3,가족,수정,B6,Settings.tsx people.ts,v0.85 수정,OTA,
+APP-X3,앱 화면,X3,가족,수정,B6,Settings.tsx people.ts,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-X5,앱 화면,X5,알림,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt,v0.85 수정,OTA,
 APP-X6,앱 화면,X6,화면,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,v0.85 수정,OTA,
 APP-X7,앱 화면,X7,내 정보,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,v4.0/4.1 바뀜 · v0.85 수정,OTA,
@@ -238,7 +238,7 @@ SRV-DOC-01,서버 API,X14b · X14c · OP5a,문서 판 체계 하나: policy_doc 
 SRV-INV-01,서버 API,OP11 · OP11q · OGL · OG2 · F2 · SC13,"초대 링크 7일·한 번 그대로(F-08 취소, 희성님 12/12 23:10)",취소,B2,people.py,F-08,서버,바뀜 없음
 SRV-SCN-01,서버 API,SC01~SC16,scenario_def.buttons에 action(동작 이름),수정,B4,"jobs.py, schema_spec.py",F-02,서버,
 SRV-CHT-01,서버 API,C12 · C7 · X16,"chat_room.kind news(다나 소식 방) · 대화 보관 기간(기본 7일, 줄이면 다음 날 새벽 정리, 기록 데이터 유지)",수정,B4,"sync.py, jobs.py(tick 정리)",AQ-03·AQ-04,서버,
-SRV-ALR-01,서버 API,S5 · S5n · S6 · S7 · N3,보호자 알림 문장형(S6) · '확인'(N3) 문구·흐름,수정,B5,"alerts.py, guardian.py",바뀐화면목록 부록 8,서버,
+SRV-ALR-01,서버 API,S5 · S5n · S6 · S7 · N3,보호자 알림 문장형(S6) · '확인'(N3) 문구·흐름,수정,B5,"alerts.py, guardian.py",바뀐화면목록 부록 8,서버,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 DB-01,DB 마이그레이션,notice · notice_read · banner,공지·읽음·배너 표,신규,B6,alembic 0018~,"아키텍처 4.3, 데이터 사전",서버,이름은 데이터 사전 그대로
 DB-02,DB 마이그레이션,transfer · device,transfer 새 표 · device.revoked_at·revoke_reason,신규,B2,alembic,아키텍처 4.3,서버,
 DB-03,DB 마이그레이션,policy_doc · consent · person_setting,policy_doc 새 표 · consent.text_version 연결 · person_setting.reconsent_deferred_at,신규,B6,alembic,"아키텍처 4.3, F-07",서버,
@@ -249,3 +249,8 @@ CI-01,CI,PR,디자인 4검사: 색 직접 값 금지 · style={{ }} 84 넘으면
 CI-02,CI,기준 그림,기준 그림(B4 v4.2 캡처를 희성님 승인) tests/visual/baseline/{화면ID}.png · 시험 데이터 고정,신규,B0~B6,web/tests/visual,D-6,-,"묶음마다 그 묶음 화면 추가, 캡처 하네스는 커밋 안 함"
 ADM-01,관리자 웹,메뉴 1·3·2·6·7·4·5·10·13·11·12·14,관리자 웹 P0 14메뉴(설계안 v4.1 순서),신규,A1~,"(새 앱, 기술 구성은 착수 전 결정)",관리자 설계안 v4.1,관리자 웹,앱 B6 뒤 별도 계획서로 — 결정 카드 2
 SRV-ADM-01,서버 API,관리자 웹,admin_audit · job_run · push_log · event_trace 표와 관리자 API,신규,A1~,routers/admin.py,아키텍처 4.3,서버,관리자 웹 트랙
+SRV-RMN-01,서버 API,C7 · F3,방 구성(환자당 1 + 알림 방)·방 이름 계산,신규,B7(방·보호자 역할),sync.py people.py(착수 때 확정),방구조 12/19,APK 불필요,가상 환자·합류·2명 이상 이름
+SRV-GRD-01,서버 API,F5 · GM4 · OGN,보호자 연결 때 유형별 기본값 심기·대신 적기 잠금,신규,B7(방·보호자 역할),people.py access.py schema_spec.py,방구조 12/19,-,DB 변경 없음
+SRV-COA-01,서버 API,SC17 · SC18,알림 받기 안내 시나리오 보내기(한 번·조용한 시간),신규,B7(방·보호자 역할),scenario*.py guardian.py,방구조 12/19,-,화면 추가 확인 뒤
+APP-SC17,앱 화면,SC17,알림 받기 안내(보호자),신규(화면 추가 확인 뒤),B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
+APP-SC18,앱 화면,SC18,알림 받기 안내(환자 폰),신규(화면 추가 확인 뒤),B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
