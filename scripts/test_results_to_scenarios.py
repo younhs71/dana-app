@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""vitest 결과(JSON)를 시나리오 ID별로 모아 시나리오 csv의 결과 칸을 채운다.
+"""vitest 결과(JSON)·pytest 결과(junit xml)를 시나리오 ID별로 모아 시나리오 csv의 결과 칸을 채운다.
 
 규칙
-- 시험 이름(describe 제목 + it 제목)에 적힌 시나리오 ID(UT-/IT-/US-/CC- 로 시작, 예: UT-MN7-01)를 찾는다.
+- 화면 시험(vitest): 시험 이름(describe 제목 + it 제목)에 적힌 시나리오 ID(UT-/IT-/US-/CC- 로 시작, 예: UT-MN7-01)를 찾는다.
+- 서버 시험(pytest): 함수 위의 `@pytest.mark.scenario("UT-SV-03")` 표시를 junit xml의 scenario 속성에서 읽는다(apps/server/tests/conftest.py).
 - 수행 방법이 '자동'이고 판정 증거가 캡처 비교(Playwright)가 아닌 행만 채운다. 폐기 행은 건드리지 않는다.
 - 같은 ID가 붙은 시험이 모두 통과해야 '통과', 하나라도 실패면 '실패'. 건너뜀만 있으면 그대로 둔다.
 - csv에 없는 ID는 목록으로 알린다(--strict면 실패 종료). 추측해서 채우지 않는다.
@@ -10,8 +11,9 @@
 
 사용 예(저장소 루트)
   cd apps/mobile/web && npx vitest run --reporter=json --outputFile=/tmp/vitest.json
-  python3 scripts/test_results_to_scenarios.py --vitest /tmp/vitest.json \
-      --in docs/다나_테스트시나리오_v4.6.csv --out docs/다나_테스트시나리오_v4.6.csv \
+  cd apps/server && python -m pytest -q --junitxml=/tmp/pytest.xml
+  python3 scripts/test_results_to_scenarios.py --vitest /tmp/vitest.json --pytest /tmp/pytest.xml \
+      --in docs/다나_테스트시나리오_v4.7.csv --out docs/다나_테스트시나리오_v4.7.csv \
       --commit <앱 판 커밋> --date 2026-12-13 --runner CI --evidence "Actions run <번호>" --reset-auto
 """
 
@@ -20,6 +22,7 @@ import csv
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 
 ID_RE = re.compile(r"\b(?:UT|IT|US|CC)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+")
@@ -38,6 +41,24 @@ def collect(path, root_marker="apps/mobile/web/"):
             for i in set(ID_RE.findall(full)):
                 found[i].append((t["status"], short, t["title"]))
     return found
+
+
+def collect_pytest(path, found):
+    """junit xml의 testcase별 scenario 속성(여러 개 가능) → found[id]. 상태는 vitest와 같은 낱말로 맞춘다."""
+    for case in ET.parse(path).getroot().iter("testcase"):
+        ids = {p.get("value") for p in case.iter("property") if p.get("name") == "scenario"}
+        if not ids:
+            continue
+        if case.find("failure") is not None or case.find("error") is not None:
+            st = "failed"
+        elif case.find("skipped") is not None:
+            st = "skipped"
+        else:
+            st = "passed"
+        mod = case.get("classname", "").replace(".", "/")
+        short = f"apps/server/{mod}.py"
+        for i in ids:
+            found[i].append((st, short, case.get("name", "")))
 
 
 def pct(n, d):
@@ -94,7 +115,8 @@ def write_progress(a, rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vitest", required=True)
+    ap.add_argument("--vitest", help="vitest --reporter=json 결과 파일")
+    ap.add_argument("--pytest", help="pytest --junitxml 결과 파일")
     ap.add_argument("--in", dest="src", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--commit", required=True)
@@ -108,10 +130,15 @@ def main():
     ap.add_argument("--screens", help="화면 추적표 csv(화면ID,제목): 있으면 '화면 이름' 칸을 채운다")
     ap.add_argument("--progress", help="진척률 md를 이 경로에 쓴다(표만, 머리말은 --progress-head 파일)")
     ap.add_argument("--progress-head", help="진척률 md 맨 위에 붙일 글 파일")
+    ap.add_argument("--unpaired", help="짝이 없는 자동 항목(결과 미수행·캡처 비교 아님)을 이 csv로 남긴다")
     ap.add_argument("--strict", action="store_true")
     a = ap.parse_args()
 
-    found = collect(a.vitest)
+    if not (a.vitest or a.pytest):
+        ap.error("--vitest 또는 --pytest 중 하나는 필요하다")
+    found = collect(a.vitest) if a.vitest else defaultdict(list)
+    if a.pytest:
+        collect_pytest(a.pytest, found)
     with open(a.src, encoding="utf-8-sig", newline="") as fh:
         rd = csv.DictReader(fh)
         cols = list(rd.fieldnames)
@@ -177,6 +204,14 @@ def main():
         w.writerows(rows)
     if a.progress:
         write_progress(a, rows)
+    if a.unpaired:
+        keep = ["ID", "화면 이름", "한 줄 제목", "묶음", "우선", "결과 비고"]
+        with open(a.unpaired, "w", encoding="utf-8-sig", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(keep)
+            for r in rows:
+                if r["수행 방법"] == "자동" and r["결과"] == "미수행" and not r["판정 증거"].startswith("Playwright"):
+                    w.writerow([r[k] for k in keep])
     print(dict(stats))
     if unknown:
         print("csv에 없는 ID:", ", ".join(unknown))

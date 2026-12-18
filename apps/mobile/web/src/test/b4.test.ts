@@ -12,7 +12,7 @@ describe('F-02 시나리오 버튼 동작 이름', () => {
     ])
     expect(scenarioButtons('SC07', raw).map((b) => b.action)).toEqual(['open_night_close', 'close_no_record'])
   })
-  it('관리자가 글자를 바꿔도 동작은 그대로', () => {
+  it('IT-V4-011N 관리자가 글자를 바꿔도 동작은 그대로', () => {
     const b = scenarioButtons('SC07', [{ label: '저녁 마무리 하기', action: 'open_night_close' }])
     expect(b[0]).toEqual({ label: '저녁 마무리 하기', action: 'open_night_close' })
   })

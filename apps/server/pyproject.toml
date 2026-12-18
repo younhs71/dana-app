@@ -3,6 +3,7 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["scenario(*ids): 이 시험이 확인하는 시험 시나리오 ID(docs 시나리오 csv). 같은 내용일 때만 붙인다"]
 addopts = "--cov=dana --cov-report=term-missing:skip-covered --cov-fail-under=70"
 
 [tool.ruff]

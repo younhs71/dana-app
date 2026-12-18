@@ -121,6 +121,7 @@ def seed(mom: Phone, kid: str) -> None:
         assert all(r["status"] == "ok" for r in res), [r for r in res if r["status"] != "ok"][:2]
 
 
+@pytest.mark.scenario("UT-SV-20")
 def test_six_months_stays_fast(family):  # noqa: ANN001, F811
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)

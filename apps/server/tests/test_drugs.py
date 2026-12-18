@@ -166,6 +166,7 @@ def test_no_key_skips(db, monkeypatch):  # noqa: ANN001
     assert drugs.service_key() == "abc+def=="  # 인코딩된 키도 풀어서 쓴다
 
 
+@pytest.mark.scenario("UT-SV-18")
 def test_search_identify_info_api(client, db):  # noqa: ANN001
     from dana import drugs
 
