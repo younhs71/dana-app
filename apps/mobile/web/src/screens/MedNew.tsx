@@ -249,7 +249,7 @@ export function MedNew(props: {
 
   const cellList = cells(draft, lifeAt)
   const left = pending(draft)
-  const end = draftEnd(draft)
+  const end = draftEnd(draft, lifeAt)
 
   /** 저장 버튼: MN33(BR-07) → MNV(VR-01) → MN7 · MN34(BR-08) */
   function trySave(skipOverlap = false, skipConfirm = false) {
@@ -265,14 +265,15 @@ export function MedNew(props: {
     go(first ? 'MN7' : 'MN34')
   }
 
-  async function saveAll() {
-    if (props.intro) return props.intro.done({ draft, life, notify })
+  /** D-B4-04: 알림 선택을 막 바꾼 버튼은 값을 직접 넘김(setNotify 직후엔 state가 아직 옛 값) */
+  async function saveAll(notifyNow: boolean = notify) {
+    if (props.intro) return props.intro.done({ draft, life, notify: notifyNow })
     if (!person) return
     setSaving(true)
     setError('')
     try {
       const s = app.store
-      const rows = (await import('../data/medDraft')).toRows(draft, person, startOverride)
+      const rows = (await import('../data/medDraft')).toRows(draft, person, startOverride, lifeAt)
       // MN33 '새 처방으로 바꾸기': 지난 처방은 어제까지(A-2: 그 약의 일정 줄만 끝냄, 같은 때의 다른 약은 그대로)
       for (const o of overlapList.filter((x) => decided[x.med.id] === 'replace'))
         await stopMed(s, String(o.old.id), addDays(todayIso(), -1), curItems, curSchedules, current)
@@ -297,7 +298,7 @@ export function MedNew(props: {
           created_at: new Date().toISOString(),
         })
       // SC04(희성님 12/13 결정): 다른 약봉투를 먹는 중에 새 약을 넣었으면 대화방에 '새 약은 언제부터' 카드
-      if (notify && (await hasOtherActiveBundle(s, person, rows.bundle.id)))
+      if (notifyNow && (await hasOtherActiveBundle(s, person, rows.bundle.id)))
         await runScenarios(s, person, { justAddedBundle: rows.bundle.id }, ['SC04']).catch(() => 0)
       app.bump()
       setHist([])
@@ -848,7 +849,7 @@ export function MedNew(props: {
                 setNotify(true)
                 await app.store.requestPermission('notifications').catch(() => undefined)
                 if (phones?.exact !== false) await app.store.requestPermission('exactAlarm').catch(() => undefined)
-                void saveAll()
+                void saveAll(true)
               }}
             />
             <button
@@ -856,7 +857,7 @@ export function MedNew(props: {
               data-testid="MN8-skip"
               onClick={() => {
                 setNotify(false)
-                void saveAll()
+                void saveAll(false)
               }}
             >
               알림 없이 기록만 할게요
@@ -992,6 +993,7 @@ export function MedNew(props: {
       )}
       {sumEdit && (
         <SummarySheet
+          life={lifeAt}
           draft={draft}
           end={end}
           now={nowLocal}
@@ -1837,6 +1839,8 @@ function expandHours(m: DraftMed): DraftMed {
 /** MN51 요약 고치기 */
 function SummarySheet(props: {
   draft: Draft
+  /** 약 먹는 시간(CR-09 첫날 지난 칸 계산) */
+  life: Partial<Record<Slot, string>>
   end: { date: string | null; by: string | null }
   /** 지금(yyyy-mm-ddThh:mm) — 첫 복용을 왜 그 칸으로 정했는지 한 줄 */
   now: string
@@ -1844,7 +1848,7 @@ function SummarySheet(props: {
   onSave: (d: Draft) => void
 }) {
   const [d, setD] = useState(props.draft)
-  const end = draftEnd(d)
+  const end = draftEnd(d, props.life)
   return (
     <Sheet title="요약 고치기" onClose={props.onClose} closeX screenId="MN51">
       <p className="label">

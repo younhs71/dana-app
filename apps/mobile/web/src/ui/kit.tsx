@@ -31,6 +31,8 @@ export function Screen(props: {
   tabs?: boolean
   /** [몇 번째, 모두] 또는 [몇 번째, 모두, 그 안의 몇 번째](I-012: 2-1/4 · 2-2/4) */
   progress?: [number, number] | [number, number, number]
+  /** 지금 칸을 얼마나 채우나(%) — 단계 안 진행만큼 부분 채움(B4 v4.9 OP1 33 · OP2 66 …, D-B2-06). 없으면 다 채움 */
+  fill?: number
   /** 진행 막대 칸 아래 이름(없으면 인트로 4칸만 이름). 보호자 연결은 ['연결', '알림'] */
   steps?: string[]
   /** 이름 없이도 '1/5' 숫자를 보인다(약 등록 MN 진행 막대) */
@@ -98,7 +100,15 @@ function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
       {/* 칸마다 .seg(6px 막대 + 아래 단계 이름). 인트로 4칸만 이름이 있다(G-C1 되돌림) */}
       {Array.from({ length: props.progress[1] }, (_, i) => (
         <div key={i} className={i + 1 === props.progress![0] ? 'seg now' : 'seg'}>
-          <i>{i < props.progress![0] && <b />}</i>
+          <i>
+            {i + 1 < props.progress![0] && <b />}
+            {i + 1 === props.progress![0] &&
+              (props.fill === undefined ? (
+                <b />
+              ) : props.fill > 0 ? (
+                <b style={{ width: `${props.fill}%` }} /> // design-ok: 진행 %
+              ) : null)}
+          </i>
           {names && <span>{names[i]}</span>}
         </div>
       ))}
@@ -204,6 +214,14 @@ export const ICONS = {
   calendar: 'M5 5h14v14H5zM5 9h14M9 3v4M15 3v4',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9a1.5 1.5 0 1 1 0 .01',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4',
+  /** O03 환자예요(B4 v4.9 사람 + 작은 점, D-B2-05) */
+  person:
+    'M12 3.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 20.5c0-4.4 3.1-7.5 7-7.5s7 3.1 7 7.5M14.5 16.1a.4.4 0 1 1 0 .8.4.4 0 0 1 0-.8z',
+  /** OG1 가족을 새로 등록(사람 + 더하기, D-B4-05) */
+  personAdd: 'M10 5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM3.5 19a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6',
+  /** OG1 6자리 코드(숫자 자판, D-B4-05) */
+  keypad:
+    'M6 6h12a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 6zM7.5 10h.01M11 10h.01M14.5 10h.01M17 10h.01M7.5 14h9',
   child: 'M12 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM8 21v-6l-2-3 3-2h6l3 2-2 3v6M10 21v-4h4v4',
   elder: 'M11 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM8 21l1-7-2-2 2-3h4l2 4M17 13v8M15 13h3',
   family:
@@ -222,6 +240,8 @@ export function Choice(props: {
   /** 먼저 권하는 방법(먹색 면) — 쓰는 화면이 범위 CSS로 모양을 정한다(B3 MN1) */
   lead?: boolean
   title: string
+  /** 제목 옆 연주황 꼬리표(.tag, 예 OG1 '많이 써요') */
+  tag?: string
   sub?: string
   icon?: string
   chev?: boolean
@@ -266,7 +286,10 @@ export function Choice(props: {
           </span>
         ))}
       <span className="grow">
-        <b>{props.title}</b>
+        <b>
+          {props.title}
+          {props.tag && <span className="tag">{props.tag}</span>}
+        </b>
         {props.sub && <small>{props.sub}</small>}
       </span>
       {props.chev ? (

@@ -285,7 +285,9 @@ export function Onboarding(props: {
 
   /** MN 흐름에서 넣은 약 · 약 먹는 시간 · 알림 받기: 사람을 만든 뒤 한 번에(D-119: 다시 눌러도 같은 id — toRows가 uuid5) */
   async function writeMeds(person: string, meds: IntroMeds) {
-    const r = toRows(meds.draft, person)
+    // CR-09: 첫날 지난 칸 계산에 고른 약 먹는 시간을 쓴다
+    const life = Object.fromEntries(Object.entries(meds.life).map(([k, v]) => [k, v.at]))
+    const r = toRows(meds.draft, person, {}, life)
     await app.store.write('med_bundle', r.bundle)
     for (const m of r.meds) await app.store.write('medication', m)
     for (const x of r.schedules) await app.store.write('dose_schedule', x)
@@ -511,7 +513,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={role === 'patient'}
-              icon={ICONS.pill}
+              icon={ICONS.person}
               title="환자예요"
               testid="patient"
               sub="내 약과 몸 상태를 이 폰에 적어요"
@@ -571,6 +573,7 @@ export function Onboarding(props: {
             title=""
             onBack={trail.length ? back : undefined}
             progress={[1, 2]}
+            fill={33}
             steps={GUARD_STEPS}
             footer={
               <Next
@@ -592,9 +595,10 @@ export function Onboarding(props: {
             />
             <Choice
               on={start === 'new'}
-              icon={ICONS.child}
+              icon={ICONS.personAdd}
               title="가족을 새로 등록할게요"
-              sub="많이 써요 · 아이·어르신의 약과 병을 제가 적어요"
+              tag="많이 써요"
+              sub="아이·어르신의 약과 병을 제가 적어요"
               onClick={() => setStart('new')}
             />
             <Choice
@@ -606,7 +610,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={start === 'code'}
-              icon={ICONS.pen}
+              icon={ICONS.keypad}
               title="6자리 코드로 이을게요"
               sub="상대 폰의 더보기 › 가족에 코드가 있어요"
               onClick={() => setStart('code')}
@@ -630,6 +634,7 @@ export function Onboarding(props: {
             title=""
             onBack={trail.length === 0 && props.add ? props.add.onCancel : back}
             progress={[1, 2]}
+            fill={50}
             steps={GUARD_STEPS}
             footer={
               <>
@@ -680,6 +685,7 @@ export function Onboarding(props: {
             title=""
             onBack={back}
             progress={progress(1)}
+            fill={33}
             steps={isOther ? undefined : SELF_STEPS}
             footer={<Next disabled={!name.trim()} onClick={() => go('OP2')} />}
           >
@@ -716,6 +722,7 @@ export function Onboarding(props: {
             title=""
             onBack={back}
             progress={progress(1)}
+            fill={66}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <Next
@@ -837,6 +844,7 @@ export function Onboarding(props: {
             title=""
             onBack={back}
             progress={progress(3)}
+            fill={20}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
@@ -926,6 +934,7 @@ export function Onboarding(props: {
             title=""
             onBack={() => (condIdx > 0 ? setCondIdx(condIdx - 1) : back())}
             progress={progress(3)}
+            fill={40}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
@@ -985,6 +994,7 @@ export function Onboarding(props: {
             title=""
             onBack={back}
             progress={progress(4)}
+            fill={75}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
@@ -1069,6 +1079,7 @@ export function Onboarding(props: {
             title=""
             onBack={back}
             progress={progress(4)}
+            fill={80}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <Next
@@ -1109,6 +1120,7 @@ export function Onboarding(props: {
                 className="intro"
                 title=""
                 progress={progress(4)}
+                fill={90}
                 steps={isOther ? undefined : SELF_STEPS}
                 footer={<Next label="다음" onClick={() => go(nextAfter)} />}
               >
@@ -1130,6 +1142,7 @@ export function Onboarding(props: {
             className="intro"
             title=""
             progress={progress(4)}
+            fill={90}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
@@ -1315,6 +1328,7 @@ export function Onboarding(props: {
             title=""
             onBack={AFTER_SAVE.has(trail[trail.length - 1] ?? '') ? undefined : back}
             progress={[2, 2]}
+            fill={50}
             steps={GUARD_STEPS}
             footer={
               <>

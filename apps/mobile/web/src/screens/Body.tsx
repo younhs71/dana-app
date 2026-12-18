@@ -1200,14 +1200,14 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
         />
       )}
       <span className="label">얼마나 오래</span>
+      {/* B4 v4.9 R3: 칩 4개뿐(D-R16-02 '모름' 칩 뺌). 모름으로 남긴 기록은 아무 칩도 안 고른 채로 열리고, 안 고르면 모름 그대로 */}
       <Chips
-        className="fill"
+        className="fill dur"
         options={[
           { value: 10, label: '10분' },
           { value: 30, label: '30분' },
           { value: 60, label: '1시간' },
           { value: 120, label: '더 길게' },
-          ...(firstDur === -1 ? [{ value: -1, label: '모름' }] : []),
         ]}
         value={dur}
         onChange={setDur}

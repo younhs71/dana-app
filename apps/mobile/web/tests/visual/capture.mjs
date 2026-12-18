@@ -197,11 +197,11 @@ await branch('MN51', async () => {
   await tid('MN31-sum-edit')
   await page.waitForTimeout(300)
   await shot('MN51')
-  await page
-    .getByRole('button', { name: '닫기' })
-    .first()
-    .click({ timeout: 2000 })
-    .catch(() => undefined)
+  // CR-09(명세 v4.14): 9:30 등록이면 첫 복용 칸이 점심이라 아침 약은 내일부터 — 아래 홈 · 아이 폰(K2 먹었어요)
+  // 화면이 오늘 아침 회차를 쓰므로 '오늘 아침부터 먹었어요'로 첫 칸을 아침으로 고른다
+  const mn51 = page.getByTestId('screen-MN51')
+  await mn51.getByRole('button', { name: '아침', exact: true }).click({ timeout: 2000 })
+  await mn51.getByRole('button', { name: '저장', exact: true }).evaluate((b) => b.click())
   await page.waitForTimeout(200)
 })
 await tid('MN31-save')
