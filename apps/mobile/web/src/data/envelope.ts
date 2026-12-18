@@ -261,10 +261,13 @@ function sameLineLinks(lines: OcrLine[]): [OcrLine, OcrLine][] {
   return out
 }
 
-/** 이 묶음에서 같은 글줄 짝이 다른 줄로 갈라진 수(적을수록 바르게 묶음) */
-function breaks(rows: OcrLine[][], links: [OcrLine, OcrLine][]): number {
+/**
+ * 이 묶음에서 같은 글줄 짝이 다른 줄로 갈라진 수(적을수록 바르게 묶음). rows는 돌린 조각이라 origOf로 원래 조각을 찾는다
+ * (D-617-11 재발: 돌린 조각을 원래 조각과 바로 맞대 0°가 아닌 각도는 늘 0으로 세어 이 거름이 듣지 않았다)
+ */
+function breaks(rows: OcrLine[][], links: [OcrLine, OcrLine][], origOf: Map<OcrLine, OcrLine>): number {
   const at = new Map<OcrLine, number>()
-  rows.forEach((r, i) => r.forEach((p) => at.set(p, i)))
+  rows.forEach((r, i) => r.forEach((p) => at.set(origOf.get(p) ?? p, i)))
   return links.filter(([a, b]) => at.get(a) !== at.get(b)).length
 }
 
@@ -278,26 +281,35 @@ function buildRows(lines: OcrLine[]): Row[] {
   const given = as.length >= 3 ? Math.round(median(as)) : 0
   const old = given && Math.abs(given) > 1 ? [given, -given, ...ANGLES.slice(1)] : ANGLES.slice(1)
   // 조각 자리로 잰 기울기(0.25° 단위)도 후보 앞에: 2° 간격 후보로는 넓은 표의 3° 기울기를 바로 세우지 못한다
-  const rest = Math.abs(given) <= 45 ? measureSkew(rotate(base, given)) : null
-  const fine = rest !== null ? [given + rest] : []
+  // 글줄 각도가 조금(±6° 안)이면 돌리지 않은 자리에서 바로 잰다(D-617-11 재발): 바로 찍은 넓은 표에서도 폰 글자 인식이
+  // 줄마다 1~2° 각도를 주는데, 그만큼 먼저 돌려 놓고 남은 각도를 재면 0.25° 차이가 잘 안 갈려 그 각도에 머물렀다
+  const rest =
+    Math.abs(given) <= 6 ? measureSkew(base) : Math.abs(given) <= 45 ? measureSkew(rotate(base, given)) : null
+  const fine = rest !== null ? [Math.abs(given) <= 6 ? rest : given + rest] : []
   const cands = [...fine, ...old.filter((a) => !fine.includes(a))]
   // 조금 기운 각도(옆으로·거꾸로 아님)는 먼저 같은 글줄 짝을 가장 적게 가르는 각도만 남긴다(D-617-11).
   // 약 줄 점수는 다른 줄의 숫자·용법이 붙어도 오르므로, 넓은 표가 2~3° 기울면 점수만으로는 줄이 한 칸씩 밀려 섞인다
   const small = (a: number) => Math.abs(a) <= 15
   const links = Math.abs(given) <= 45 ? sameLineLinks(base) : []
   const grouped = new Map<number, OcrLine[][]>()
+  const origOf = new Map<OcrLine, OcrLine>()
   const rowsAt = (a: number) => {
-    if (!grouped.has(a)) grouped.set(a, groupRows(rotate(base, a)))
+    if (!grouped.has(a)) {
+      const turned = rotate(base, a)
+      turned.forEach((t, i) => origOf.set(t, base[i]))
+      grouped.set(a, groupRows(turned))
+    }
     return grouped.get(a)!
   }
   let allowed: (a: number) => boolean = () => true
   if (links.length >= 3) {
     const tried = [0, ...cands.filter(small)]
-    const b = new Map(tried.map((a) => [a, breaks(rowsAt(a), links)]))
-    const least = Math.min(...b.values())
-    allowed = (a: number) => !small(a) || b.get(a) === least
+    const b = new Map(tried.map((a) => [a, breaks(rowsAt(a), links, origOf)]))
+    // 잰 기울기(없으면 0°)보다 같은 글줄 짝을 더 많이 가르는 각도는 쓰지 않는다
+    const s0 = fine.length ? fine[0] : 0
+    allowed = (a: number) => !small(a) || b.get(a)! <= b.get(s0)!
   }
-  // 출발점: 잰 기울기 → 0° → 갈라짐이 가장 적은 각도 중 0°에 가까운 것(갈라짐이 가장 적은 것만)
+  // 출발점: 잰 기울기 → 0° → 쓸 수 있는 각도 중 0°에 가까운 것
   const start =
     fine.length && allowed(fine[0])
       ? fine[0]
@@ -786,6 +798,26 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   const header = findHeader(rows)
   attachNumberRows(rows, header)
   const table = findTable(rows)
+  // 머리말 칸 이름을 하나라도 못 읽었으면(폰 글자 인식이 '일수'를 '일스'로 읽는 등) 숫자 셋이 다 있는 표 줄에서 배운
+  // 칸 자리로 채운다(D-617-11 재발: 일수 칸 자리를 몰라 모든 약의 며칠분이 비었다)
+  const tableCols =
+    table && table.learned && table.header.cols.length < 3
+      ? {
+          cols: [
+            ...table.header.cols,
+            ...table.learned.cols.filter((c) => !table.header.cols.some((h) => h.col === c.col)),
+          ],
+        }
+      : null
+  // 머리말을 아예 못 찾은 표: 약 이름 + 숫자 셋인 줄이 둘 이상이면 그 숫자 자리를 칸으로 본다. 숫자가 빠진 줄을
+  // 숫자 순서로 읽으면 1회 양 '2'가 하루 횟수로 들어가 다른 약의 시간처럼 보였다(D-617-11 재발)
+  const rowCols =
+    !table && !header
+      ? learnColumns(
+          rows,
+          [...rows.keys()].filter((i) => findName(rows[i].text)),
+        )
+      : null
   const meds: Candidate[] = []
   let received: string | null = null
   let latest: string | null = null
@@ -816,12 +848,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     if (near) received = received ?? near.d
 
     const inTable = !!table?.rows.includes(rowNo)
-    const hdr =
-      inTable && table!.learned && numberXs(r).length < 3 && table!.header.cols.length < 3
-        ? table!.learned
-        : inTable
-          ? table!.header
-          : header
+    const hdr = inTable ? (tableCols ?? table!.header) : (header ?? rowCols)
     const med = readMed(r, hdr)
     if (!med) {
       // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
