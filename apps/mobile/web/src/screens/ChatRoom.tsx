@@ -18,7 +18,19 @@ import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { PauseSheet } from './Pause'
 import { SickCard } from './SickCard'
-import { answerable, countDone, done, DoseAnswerBar, DoseCard, nextDose, slotName, useDoses } from './Dose'
+import {
+  afterLines,
+  answerable,
+  byPlanned,
+  countDone,
+  done,
+  DoseAnswerBar,
+  DoseCard,
+  nextDose,
+  slotName,
+  todayState,
+  useDoses,
+} from './Dose'
 import { BODY } from './HomeFirst'
 import { now as nowMs, nowDate } from '../app/clock'
 import { newsLines, newsTitle } from '../data/newsLines'
@@ -501,20 +513,21 @@ export function ChatRoom(props: {
         node: <DoseCard key={d.id} dose={d} bar />,
       })),
   ]
-  // C2: 방금 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
-  const lastDone = [...doses].filter(done).sort((a, b) => b.plannedAt.localeCompare(a.plannedAt))[0]
-  if (self && lastDone && next)
-    items.push({
-      at: localToDate(lastDone.plannedAt).getTime() + 1,
-      day: todayIso(),
-      key: `after-${lastDone.id}`,
-      node: (
-        <Say>
-          {lastDone.status === 'taken' ? '잘 챙기셨어요. ' : '알았어요. '}
-          {slotName(next)}은 {hhmm(next.movedAt ?? next.plannedAt)}에 알려 드릴게요
-        </Say>
-      ),
-    })
+  // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
+  // D-617-04: 한 번 한 말은 바뀌지 않게 — 답한 회차마다, 그 뒤 약 시각(미룬 시각 아님)으로
+  if (self)
+    for (const d of afterLines(doses))
+      items.push({
+        at: localToDate(d.done.plannedAt).getTime() + 1,
+        day: todayIso(),
+        key: `after-${d.done.id}`,
+        node: (
+          <Say>
+            {d.done.status === 'taken' ? '잘 챙기셨어요. ' : '알았어요. '}
+            {slotName(d.then)}은 {hhmm(d.then.plannedAt)}에 알려 드릴게요
+          </Say>
+        ),
+      })
   items.sort((a, b) => a.at - b.at)
   const chat: ReactNode[] = []
   let lastDay = ''
@@ -691,14 +704,12 @@ export function ChatRoom(props: {
           {todayOpen && (
             <div className="room-today" data-testid="C1-today">
               {doses.length === 0 && <span className="sub">오늘 먹을 약이 없어요</span>}
-              {doses.map((d) => (
+              {byPlanned(doses).map((d) => (
                 <span key={d.id} className="row">
                   <span className="grow">
-                    {slotName(d)} · {hhmm(d.movedAt ?? d.plannedAt)}
+                    {slotName(d)} · {hhmm(d.plannedAt)}
                   </span>
-                  <span className="sub">
-                    {d.status === 'taken' ? '먹었어요' : d.status === 'not_taken' ? '안 먹어요' : '아직'}
-                  </span>
+                  <span className="sub">{todayState(d)}</span>
                 </span>
               ))}
             </div>

@@ -605,10 +605,41 @@ export function TakenTimeSheet(props: {
   )
 }
 
+/** G-01(12/19 희성님 확정): '오늘 n'은 '먹었어요'만 센다(안 먹어요는 펼침 줄에 따로). 분모 = 오늘 회차 */
 export function countDone(doses: Dose[]): string {
-  return `${doses.filter(done).length}/${doses.length}`
+  return `${doses.filter((d) => d.status === 'taken').length}/${doses.length}`
 }
 
+/** 회차가 울릴 시각: 미뤘으면 미룬 시각, 아니면 약 시각 */
+export function dueAt(d: Dose): number {
+  return d.status === 'postponed' && d.movedAt ? Date.parse(d.movedAt) : localToDate(d.plannedAt).getTime()
+}
+
+/** D-617-03: 다음 = 답하지 않은 회차 중 가장 먼저 울릴 것(미룬 회차가 목록 앞에 있어도 시각 순서로) */
 export function nextDose(doses: Dose[]): Dose | undefined {
-  return doses.find((d) => !done(d))
+  return doses.filter((d) => !done(d)).sort((a, b) => dueAt(a) - dueAt(b))[0]
+}
+
+/** D-617-03: 오늘 펼침은 약 시각 순서(미룬 시각으로 섞이지 않게) */
+export function byPlanned(doses: Dose[]): Dose[] {
+  return [...doses].sort((a, b) => localToDate(a.plannedAt).getTime() - localToDate(b.plannedAt).getTime())
+}
+
+/** 오늘 펼침 줄의 상태: 먹었어요 · 안 먹어요 · 미뤘으면 '1:06에 다시' · 아직 */
+export function todayState(d: Dose): string {
+  if (d.status === 'taken') return '먹었어요'
+  if (d.status === 'not_taken') return '안 먹어요'
+  if (d.status === 'postponed' && d.movedAt) return `${hhmm(d.movedAt)}에 다시`
+  return '아직'
+}
+
+/** D-617-04: 답한 회차마다 그 바로 뒤 약 시각의 회차(없으면 줄 없음) — 나중에 미루거나 답해도 지난 말은 그대로 */
+export function afterLines(doses: Dose[]): { done: Dose; then: Dose }[] {
+  const list = byPlanned(doses)
+  return list.flatMap((d, i) => {
+    if (!done(d)) return []
+    const at = localToDate(d.plannedAt).getTime()
+    const then = list.slice(i + 1).find((x) => localToDate(x.plannedAt).getTime() > at)
+    return then ? [{ done: d, then }] : []
+  })
 }

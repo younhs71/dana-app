@@ -17,6 +17,12 @@ object DoseActions {
             .firstOrNull { it.id == occurrenceId }
     }
 
+    /**
+     * D-617-02: 알림 버튼(먹었어요 · 조금 있다가)은 아직 답이 없거나 미룬 회차에만 쓴다.
+     * 이미 '먹었어요'·'안 먹어요'로 적힌 회차는 지난 알림 버튼이 덮어쓰지 않는다(바꾸려면 대화방에서 고치기).
+     */
+    fun notificationMayAnswer(status: String?): Boolean = status == null || status == "postponed"
+
     fun taken(context: Context, occurrenceId: String, takenAt: Long, person: String? = null) {
         write(context, occurrenceId, person) { it.put("status", "taken").put("taken_at", Convert.millisToIso(takenAt)) }
     }
@@ -55,5 +61,7 @@ object DoseActions {
             .put("late_entry", false)
         fill(row)
         LocalStore(d).write("dose_occurrence", row)
+        // D-617-02: 답한 회차의 알림은 서랍에서 지운다(미뤘으면 미룬 시각에 다시 울린다)
+        if (who == me) runCatching { DoseNotifier.cancel(context, occurrenceId) }
     }
 }
