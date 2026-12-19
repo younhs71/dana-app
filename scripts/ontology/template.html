@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다나 데이터 구조 · 약 흐름 그래프</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#2b2824;--mute:#756f66;--line:#ddd7cc;--accent:#2b2824;--warn:#b3541e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+header h1{font-size:16px;margin:0}
+header .sub{color:var(--mute);font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{border:1px solid var(--line);background:var(--card);padding:6px 14px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.banner{background:#fdeee3;color:var(--warn);padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line)}
+main{height:calc(100% - 52px)}
+#dataView{display:grid;grid-template-columns:230px 1fr 340px;height:100%}
+aside{overflow:auto;padding:12px;border-right:1px solid var(--line);background:var(--card);font-size:13px}
+aside.right{border-right:0;border-left:1px solid var(--line)}
+aside h3{margin:14px 0 6px;font-size:12px;color:var(--mute);font-weight:600}
+aside h3:first-child{margin-top:0}
+label.row{display:flex;gap:6px;align-items:center;padding:2px 0;cursor:pointer}
+.sw{width:10px;height:10px;border-radius:50%;flex:none}
+.step-btn{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);padding:5px 8px;border-radius:6px;margin:3px 0;cursor:pointer;font:inherit}
+.step-btn.on{background:var(--accent);color:#fff}
+input[type=search]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.node text{font-size:11px;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.node circle{stroke:#fff;stroke-width:1.5px;cursor:pointer}
+.node.dim{opacity:.2}.node.sel circle{stroke:var(--ink);stroke-width:3px}
+.node.planned circle{stroke-dasharray:3 2;stroke:var(--mute)}
+.node.w circle{stroke:var(--ink);stroke-width:3px}.node.r circle{stroke:var(--ink);stroke-width:2px;stroke-dasharray:2 2}
+.edge{stroke:#8d867a;stroke-width:1.2;fill:none;opacity:.7}
+.edge.owner{stroke:#b9b2a5;stroke-dasharray:4 3}.edge.audit{stroke:#d6c8a8;stroke-dasharray:1 3}
+.edge.dim{opacity:.05}.edge.hi{stroke:var(--ink);stroke-width:2.2;opacity:1}
+.panel h2{font-size:15px;margin:0 0 2px}.panel .id{color:var(--mute);font-family:ui-monospace,monospace;font-size:12px}
+.panel p{margin:6px 0}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:11px;margin:0 3px 3px 0;background:var(--bg)}
+table.cols{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}
+table.cols td,table.cols th{border-top:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top}
+table.cols .n{font-family:ui-monospace,monospace}
+.link{cursor:pointer;color:#1f5fa8;text-decoration:underline}
+.hint{color:var(--mute);font-size:12px}
+#flowView{display:none;height:100%;overflow:auto;padding:16px}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start}
+.step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;position:relative}
+.step h3{margin:0;font-size:15px}.step .who{color:var(--mute);font-size:11px;margin-bottom:4px}
+.step h4{margin:10px 0 3px;font-size:11px;color:var(--mute)}
+.chip{display:inline-block;margin:0 3px 3px 0;padding:1px 7px;border-radius:10px;font-size:12px;cursor:pointer;border:1px solid var(--ink)}
+.chip.W{background:var(--ink);color:#fff}.chip.R{background:#fff}.chip.seam{outline:2px solid var(--warn);outline-offset:1px}
+.code{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--mute);word-break:break-all;margin:2px 0}
+.matrix{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:760px;max-width:1100px}
+.matrix table{border-collapse:collapse;width:100%;font-size:12px}
+.matrix td,.matrix th{border:1px solid var(--line);padding:4px 6px;text-align:center}
+.matrix td.l,.matrix th.l{text-align:left}
+.matrix td.W{background:var(--ink);color:#fff}.matrix td.R{background:#eee9df}
+.matrix tr.seam td.l{color:var(--warn);font-weight:600}
+.legend{color:var(--mute);font-size:12px;margin:8px 0}
+@media (max-width:900px){#dataView{grid-template-columns:1fr;grid-template-rows:auto 60vh auto}aside,aside.right{border:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>다나 데이터 구조 · 약 흐름</h1>
+  <span class="sub" id="meta"></span>
+  <nav><button id="tabData" class="on">데이터 구조</button><button id="tabFlow">약 흐름</button><button id="tabOnto">개념·리니지</button></nav>
+</header>
+<div id="problems" class="banner" hidden></div>
+<main>
+  <div id="dataView">
+    <aside>
+      <input type="search" id="q" placeholder="표 찾기(한글·영문)">
+      <h3>약 흐름 단계 보기</h3>
+      <div id="stepBtns"></div>
+      <h3>묶음</h3>
+      <div id="groups"></div>
+      <h3>선</h3>
+      <label class="row"><input type="checkbox" id="tOwner"> 사람 소유(person_id)</label>
+      <label class="row"><input type="checkbox" id="tAudit"> 감사 열(만든·고친 사람·폰)</label>
+      <h3>표</h3>
+      <label class="row"><input type="checkbox" id="tPlanned"> 아직 없는 계획 표</label>
+      <p class="hint">점선 테두리 = 계획 표. 굵은 테두리 = 흐름 단계에서 쓰는 표(쓰기), 가는 점선 = 읽기. 끌어서 옮기고, 눌러서 자세히 봅니다.</p>
+    </aside>
+    <div><svg id="svg"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8d867a"/></marker></defs><g id="vp"><g id="gE"></g><g id="gN"></g></g></svg></div>
+    <aside class="right panel" id="panel"><p class="hint">표를 누르면 칸과 연결이 여기에 나옵니다.</p></aside>
+  </div>
+  <div id="flowView">
+    <p class="legend">검은 칩 = 그 단계가 <b>쓰는</b> 표, 흰 칩 = <b>읽는</b> 표. 주황 테두리 = 둘 이상의 단계가 쓰는 표(이음매: 덮어쓰기·누락이 생기기 쉬운 곳). 칩을 누르면 데이터 구조에서 그 표가 열립니다.</p>
+    <div class="steps" id="steps"></div>
+    <div class="matrix"><b>단계 × 표 한눈에</b><div id="matrix"></div></div>
+  </div>
+  <div id="ontoView" style="display:none;height:100%;overflow:auto;padding:16px"></div>
+</main>
+<script id="payload" type="application/json">/*__DATA__*/null</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("payload").textContent);
+const M = D.model, F = D.flow;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byId = new Map(M.nodes.map((n) => [n.id, n]));
+$("meta").textContent = `표 ${M.nodes.length}개 · 사전 ${M.dictionary} · 프로그램 목록 ${F.program_list}`;
+if (F.problems && F.problems.length) { $("problems").hidden = false; $("problems").textContent = "문서와 저장소가 어긋남: " + F.problems.join(" / "); }
+
+/* 묶음 색 */
+const groups = [...new Set(M.nodes.map((n) => n.group))];
+const gColor = (g) => `hsl(${(groups.indexOf(g) * 137) % 360} 50% 52%)`;
+const defaultOn = (g) => /^[A-H] /.test(g);
+const gOn = new Map(groups.map((g) => [g, defaultOn(g)]));
+
+/* 흐름 → 표 */
+const stepOf = new Map(); // table → [{step, role}]
+F.steps.forEach((s) => s.tables.forEach(([t, r]) => {
+  if (!stepOf.has(t)) stepOf.set(t, []);
+  stepOf.get(t).push({ step: s, role: r });
+}));
+const seam = (t) => (stepOf.get(t) || []).filter((x) => x.role === "W").length >= 2;
+let curStep = null, selected = null;
+
+/* 사이드바 */
+$("stepBtns").innerHTML = F.steps.map((s) => `<button class="step-btn" data-s="${s.id}">${esc(s.name)}</button>`).join("");
+$("groups").innerHTML = groups.map((g, i) => {
+  const c = M.nodes.filter((n) => n.group === g).length;
+  return `<label class="row"><input type="checkbox" data-g="${i}" ${gOn.get(g) ? "checked" : ""}><span class="sw" style="background:${gColor(g)}"></span>${esc(g)} <span class="hint">${c}</span></label>`;
+}).join("");
+
+/* 노드·선 */
+const nodes = M.nodes.map((n) => ({ ...n, r: 7 + Math.sqrt(n.ncols) * 1.3, x: 0, y: 0, vx: 0, vy: 0 }));
+const nById = new Map(nodes.map((n) => [n.id, n]));
+const edges = M.edges.filter((e) => e.s !== e.t).map((e) => ({ ...e, a: nById.get(e.s), b: nById.get(e.t) }));
+const showEdge = (e) => (e.kind === "fk" || (e.kind === "owner" && $("tOwner").checked) || (e.kind === "audit" && $("tAudit").checked));
+const showNode = (n) => gOn.get(n.group) && (!n.planned || $("tPlanned").checked) && (!q || (n.id + n.ko).toLowerCase().includes(q));
+let q = "";
+
+const NS = "http://www.w3.org/2000/svg";
+const mk = (tag, attrs, parent) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); parent && parent.appendChild(el); return el; };
+nodes.forEach((n) => {
+  n.el = mk("g", { class: "node" }, $("gN"));
+  n.c = mk("circle", { r: n.r, fill: gColor(n.group) }, n.el);
+  n.t = mk("text", { dy: n.r + 11 }, n.el); n.t.textContent = n.ko;
+  mk("title", {}, n.el).textContent = `${n.ko} (${n.id}) · 칸 ${n.ncols}`;
+  n.el.addEventListener("pointerdown", (ev) => startDrag(ev, n));
+});
+edges.forEach((e) => { e.el = mk("path", { class: "edge " + e.kind, "marker-end": "url(#arr)" }, $("gE")); mk("title", {}, e.el).textContent = `${e.s}.${e.cols.join(",")} → ${e.t}`; });
+
+/* 힘 배치 */
+const W = () => $("svg").clientWidth || 900, H = () => $("svg").clientHeight || 700;
+function seed() {
+  const gs = groups.filter((g) => gOn.get(g));
+  nodes.forEach((n) => {
+    const gi = Math.max(0, gs.indexOf(n.group)), ang = (gi / Math.max(1, gs.length)) * Math.PI * 2;
+    n.gx = W() / 2 + Math.cos(ang) * W() * 0.28; n.gy = H() / 2 + Math.sin(ang) * H() * 0.30;
+    if (!n.x) { n.x = n.gx + (Math.random() - 0.5) * 80; n.y = n.gy + (Math.random() - 0.5) * 80; }
+  });
+}
+let alpha = 1, raf = 0;
+function tick() {
+  const vis = nodes.filter(showNode), ve = edges.filter((e) => showEdge(e) && showNode(e.a) && showNode(e.b));
+  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+    const a = vis[i], b = vis[j]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
+    if (d2 > 90000) continue;
+    const f = (2600 / d2) * alpha, d = Math.sqrt(d2); dx /= d; dy /= d;
+    a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+  }
+  ve.forEach((e) => {
+    const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01, k = ((d - 95) / d) * 0.05 * alpha;
+    e.a.vx += dx * k; e.a.vy += dy * k; e.b.vx -= dx * k; e.b.vy -= dy * k;
+  });
+  vis.forEach((n) => {
+    n.vx += (n.gx - n.x) * 0.012 * alpha; n.vy += (n.gy - n.y) * 0.012 * alpha;
+    n.vx += (W() / 2 - n.x) * 0.002; n.vy += (H() / 2 - n.y) * 0.002;
+    if (n.drag) { n.vx = n.vy = 0; return; }
+    n.vx *= 0.82; n.vy *= 0.82; n.x += n.vx; n.y += n.vy;
+  });
+  alpha *= 0.985;
+}
+function draw() {
+  nodes.forEach((n) => {
+    const on = showNode(n); n.el.style.display = on ? "" : "none";
+    n.el.setAttribute("transform", `translate(${n.x},${n.y})`);
+  });
+  edges.forEach((e) => {
+    const on = showEdge(e) && showNode(e.a) && showNode(e.b); e.el.style.display = on ? "" : "none";
+    if (!on) return;
+    const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / d, uy = dy / d;
+    const x1 = e.a.x + ux * e.a.r, y1 = e.a.y + uy * e.a.r, x2 = e.b.x - ux * (e.b.r + 3), y2 = e.b.y - uy * (e.b.r + 3);
+    const mx = (x1 + x2) / 2 - uy * 14, my = (y1 + y2) / 2 + ux * 14;
+    e.el.setAttribute("d", `M${x1},${y1}Q${mx},${my} ${x2},${y2}`);
+  });
+}
+function loop() { tick(); draw(); raf = alpha > 0.02 || drag ? requestAnimationFrame(loop) : 0; }
+function kick(a = 0.8) { alpha = Math.max(alpha, a); if (!raf) raf = requestAnimationFrame(loop); }
+function settle() { seed(); alpha = 1; for (let i = 0; i < 350; i++) tick(); alpha = 0.3; draw(); fit(); kick(0.3); }
+function fit() {
+  const v = nodes.filter(showNode); if (!v.length) return;
+  const x0 = Math.min(...v.map((n) => n.x - 40)), x1 = Math.max(...v.map((n) => n.x + 40)), y0 = Math.min(...v.map((n) => n.y - 30)), y1 = Math.max(...v.map((n) => n.y + 40));
+  const k = Math.min(1.0, Math.max(0.4, Math.min(W() / (x1 - x0), H() / (y1 - y0))));
+  pan = { k, x: (W() - (x1 - x0) * k) / 2 - x0 * k, y: (H() - (y1 - y0) * k) / 2 - y0 * k }; applyPan();
+}
+
+/* 드래그·이동·확대 */
+let drag = null, pan = { x: 0, y: 0, k: 1 }, panning = null;
+function applyPan() { $("vp").setAttribute("transform", `translate(${pan.x},${pan.y}) scale(${pan.k})`); }
+function pt(ev) { const r = $("svg").getBoundingClientRect(); return [(ev.clientX - r.left - pan.x) / pan.k, (ev.clientY - r.top - pan.y) / pan.k]; }
+function startDrag(ev, n) { ev.stopPropagation(); drag = { n, moved: false, x0: ev.clientX, y0: ev.clientY }; n.drag = true; $("svg").setPointerCapture(ev.pointerId); kick(0.3); }
+$("svg").addEventListener("pointerdown", (ev) => { if (!drag) panning = { x: ev.clientX - pan.x, y: ev.clientY - pan.y }; });
+$("svg").addEventListener("pointermove", (ev) => {
+  if (drag) { if (Math.abs(ev.clientX - drag.x0) + Math.abs(ev.clientY - drag.y0) > 4) drag.moved = true; [drag.n.x, drag.n.y] = pt(ev); kick(0.3); }
+  else if (panning) { pan.x = ev.clientX - panning.x; pan.y = ev.clientY - panning.y; applyPan(); }
+});
+$("svg").addEventListener("pointerup", () => { if (drag) { drag.n.drag = false; if (!drag.moved) select(drag.n.id); drag = null; } panning = null; });
+$("svg").addEventListener("wheel", (ev) => {
+  ev.preventDefault(); const r = $("svg").getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const k = Math.min(3, Math.max(0.4, pan.k * (ev.deltaY < 0 ? 1.1 : 0.9)));
+  pan.x = mx - ((mx - pan.x) / pan.k) * k; pan.y = my - ((my - pan.y) / pan.k) * k; pan.k = k; applyPan();
+}, { passive: false });
+
+/* 강조 */
+function paint() {
+  const stTables = curStep ? new Map(curStep.tables.map(([t, r]) => [t, r])) : null;
+  const nb = new Set(); if (selected) { nb.add(selected); edges.forEach((e) => { if (e.s === selected) nb.add(e.t); if (e.t === selected) nb.add(e.s); }); }
+  nodes.forEach((n) => {
+    const cl = ["node"]; if (n.planned) cl.push("planned"); if (n.id === selected) cl.push("sel");
+    if (stTables) { cl.push(stTables.has(n.id) ? (stTables.get(n.id) === "W" ? "w" : "r") : "dim"); }
+    else if (selected && !nb.has(n.id)) cl.push("dim");
+    n.el.setAttribute("class", cl.join(" "));
+  });
+  edges.forEach((e) => {
+    const cl = ["edge", e.kind];
+    if (stTables) { if (!(stTables.has(e.s) && stTables.has(e.t))) cl.push("dim"); }
+    else if (selected) cl.push(e.s === selected || e.t === selected ? "hi" : "dim");
+    e.el.setAttribute("class", cl.join(" "));
+  });
+}
+
+/* 자세히 */
+function select(id) {
+  selected = id; const n = byId.get(id); if (!n) return;
+  if (!gOn.get(n.group)) { gOn.set(n.group, true); document.querySelector(`[data-g="${groups.indexOf(n.group)}"]`).checked = true; settle(); }
+  const outs = M.edges.filter((e) => e.s === id && e.s !== e.t), ins = M.edges.filter((e) => e.t === id && e.s !== e.t);
+  const lk = (t) => `<span class="link" data-t="${t}">${esc(byId.get(t)?.ko || t)}</span>`;
+  const rel = (list, key, label) => list.filter((e) => e.kind === "fk").length ? `<p><b>${label}</b> ${list.filter((e) => e.kind === "fk").map((e) => `${lk(e[key])} <span class="hint">(${esc(e.cols.join(", "))})</span>`).join(" · ")}</p>` : "";
+  const owner = outs.some((e) => e.t === "person" && e.kind === "owner") ? '<span class="tag">사람 소유(person_id)</span>' : "";
+  const steps = (stepOf.get(id) || []).map((x) => `<span class="tag">${esc(x.step.name)} ${x.role === "W" ? "쓰기" : "읽기"}</span>`).join("");
+  const enc = n.cols.filter((c) => c.prot === "E").length;
+  $("panel").innerHTML = `<h2>${esc(n.ko)}</h2><div class="id">${esc(n.id)}</div>
+    <p><span class="tag" style="border-color:${gColor(n.group)}">${esc(n.group)}</span><span class="tag">${n.phone === "Y" ? "폰에 둠" : n.phone === "R" ? "폰은 읽기만" : "서버에만"}</span>${n.planned ? '<span class="tag">계획(아직 없음)</span>' : ""}${owner}${enc ? `<span class="tag">암호화 칸 ${enc}</span>` : ""}</p>
+    <p>${esc(n.desc)}</p>${steps ? `<p><b>약 흐름</b> ${steps}</p>` : ""}${seam(id) ? '<p style="color:var(--warn)">여러 단계가 쓰는 표(이음매) — 고칠 때 앞뒤 단계를 같이 확인.</p>' : ""}
+    ${rel(outs, "t", "가리키는 표 →")}${rel(ins, "s", "← 이 표를 가리키는 표")}
+    <table class="cols"><tr><th>칸</th><th>뜻</th><th>형식</th></tr>${n.cols.map((c) => `<tr><td class="n">${esc(c.n)}${c.req ? "*" : ""}</td><td>${esc(c.ko)}${c.prot === "E" ? " 🔒" : ""}</td><td>${esc(c.t)}</td></tr>`).join("")}</table>
+    <p class="hint">* 필수 · 🔒 앱 단 암호화</p>`;
+  paint();
+}
+$("panel").addEventListener("click", (ev) => { const t = ev.target.closest("[data-t]"); if (t) select(t.dataset.t); });
+
+/* 컨트롤 */
+$("groups").addEventListener("change", (ev) => { const i = ev.target.dataset.g; if (i === undefined) return; gOn.set(groups[+i], ev.target.checked); settle(); });
+["tOwner", "tAudit", "tPlanned"].forEach((id) => $(id).addEventListener("change", () => { settle(); }));
+$("q").addEventListener("input", (ev) => { q = ev.target.value.trim().toLowerCase(); draw(); });
+$("stepBtns").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-s]"); if (!b) return;
+  curStep = curStep && curStep.id === b.dataset.s ? null : F.steps.find((s) => s.id === b.dataset.s);
+  document.querySelectorAll(".step-btn").forEach((x) => x.classList.toggle("on", curStep && x.dataset.s === curStep.id));
+  if (curStep) curStep.tables.forEach(([t]) => { const g = byId.get(t)?.group; if (g && !gOn.get(g)) { gOn.set(g, true); document.querySelector(`[data-g="${groups.indexOf(g)}"]`).checked = true; } });
+  settle(); paint();
+});
+
+/* 약 흐름 보기 */
+$("steps").innerHTML = F.steps.map((s) => `<div class="step"><h3>${esc(s.name)}</h3><div class="who">${esc(s.who)}</div><div>${esc(s.desc)}</div>
+  <h4>표</h4>${s.tables.map(([t, r]) => `<span class="chip ${r} ${r === "W" && seam(t) ? "seam" : ""}" data-t="${t}" title="${esc(t)}">${esc(byId.get(t)?.ko || t)}</span>`).join("")}
+  <h4>프로그램</h4>${s.programs.map((p) => `<div class="code">${esc(p.id)} ${esc(p.name)}</div>`).join("")}
+  <h4>파일</h4>${s.files.map((f) => `<div class="code">${esc(f.replace(/^apps\//, ""))}</div>`).join("")}</div>`).join("");
+const allT = [...stepOf.keys()];
+$("matrix").innerHTML = `<table><tr><th class="l">표</th>${F.steps.map((s) => `<th>${esc(s.name)}</th>`).join("")}</tr>${allT.map((t) =>
+  `<tr class="${seam(t) ? "seam" : ""}"><td class="l"><span class="link" data-t="${t}">${esc(byId.get(t)?.ko || t)}</span>${seam(t) ? " ⚠ 이음매" : ""}</td>${F.steps.map((s) => { const x = s.tables.find(([n]) => n === t); return `<td class="${x ? x[1] : ""}">${x ? (x[1] === "W" ? "쓰기" : "읽기") : ""}</td>`; }).join("")}</tr>`).join("")}</table>`;
+$("flowView").addEventListener("click", (ev) => { const c = ev.target.closest("[data-t]"); if (c) { show("data"); select(c.dataset.t); } });
+
+const O = F.onto, cName = new Map(O.concepts.map((c) => [c.id, c.ko]));
+const kindCls = { "입력": "R", "처리": "", "저장": "W", "출력": "R" };
+$("ontoView").innerHTML = `<p class="legend">원본: docs/model/ontology.json (개념 ${O.concepts.length}개, 실제 DB 표만 · 의료 추론 관계 없음)</p>
+<div class="matrix" style="max-width:1300px"><b>약 데이터 흐름(리니지)</b><div style="margin-top:8px;line-height:2.4">${O.lineage.nodes.map((n, i) => `<span class="chip ${kindCls[n.kind]}" title="${esc((n.where || "") + " " + (n.note || ""))}">${esc(n.ko)}</span>${i < O.lineage.nodes.length - 1 ? " → " : ""}`).join("")}</div>
+<p class="hint">검은 칩 = 저장(표), 흰 칩 = 입력·출력, 테두리만 있는 칩 = 처리. 정확한 선: ${O.lineage.edges.map(([a, b]) => esc(a) + "→" + esc(b)).join(", ")}</p>
+<table style="margin-top:8px"><tr><th class="l">단계</th><th class="l">종류</th><th class="l">어디서</th><th class="l">표</th><th class="l">비고</th></tr>${O.lineage.nodes.map((n) => `<tr><td class="l">${esc(n.ko)}</td><td class="l">${esc(n.kind)}</td><td class="l">${esc(n.where || "")}</td><td class="l">${(n.concept ? O.concepts.find((c) => c.id === n.concept).tables : []).map((t) => `<span class="link" data-t="${t}">${esc(t)}</span>`).join(", ")}</td><td class="l">${esc(n.note || "")}</td></tr>`).join("")}</table></div>
+<div class="matrix" style="max-width:1300px"><b>개념 ${O.concepts.length}개</b><table style="margin-top:8px"><tr><th class="l">개념</th><th class="l">표</th><th class="l">뜻</th><th class="l">관계</th></tr>${O.concepts.map((c) => `<tr><td class="l"><b>${esc(c.ko)}</b></td><td class="l">${c.tables.map((t) => `<span class="link" data-t="${t}">${esc(t)}</span>`).join(", ")}</td><td class="l">${esc(c.desc)}</td><td class="l">${O.relations.filter((r) => r.s === c.id).map((r) => `${esc(r.p)} → ${esc(cName.get(r.t))}`).join("<br>")}</td></tr>`).join("")}</table></div>`;
+$("ontoView").addEventListener("click", (ev) => { const c = ev.target.closest("[data-t]"); if (c) { show("data"); select(c.dataset.t); } });
+function show(v) {
+  $("ontoView").style.display = v === "onto" ? "block" : "none"; $("tabOnto").classList.toggle("on", v === "onto");
+  $("dataView").style.display = v === "data" ? "grid" : "none"; $("flowView").style.display = v === "flow" ? "block" : "none";
+  $("tabData").classList.toggle("on", v === "data"); $("tabFlow").classList.toggle("on", v === "flow");
+  if (v === "data") settle();
+}
+$("tabData").onclick = () => show("data"); $("tabFlow").onclick = () => show("flow"); $("tabOnto").onclick = () => show("onto");
+applyPan(); show("data"); paint();
+if (location.hash === "#flow") show("flow");
+window.addEventListener("resize", () => kick(0.2));
+</script>
+</body>
+</html>
