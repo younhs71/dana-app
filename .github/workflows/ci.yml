@@ -8,6 +8,7 @@
 # 그 러너에서(GitHub 무료 분량을 쓰지 않음, server는 Docker 필요). 없으면 GitHub 러너. 러너 PC를 오래 끌 때는 CI_RUNNER를 지운다.
 # 배포 단계는 저장소 변수 DANA_DEPLOY == 'on' 이고 main에 push(또는 수동 실행)일 때만 돈다(그 전에는 시험만).
 # 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기). 단 APK 배포 메일은 입력 send_apk_mail을 켰을 때만 간다.
+#   수동 실행도 직전에 올린 APK와 앱 내용(안드로이드 · 브리지 · 서버 주소 · 푸시 설정)이 같으면 APK 빌드 · 올리기 · 메일을 건너뛰고 OTA만 낸다(12/19 승인). 강제로 만들려면 입력 force_apk.
 # 경로 분리(희성님 승인 12/13): ① 서버 배포는 서버·DB 시험(필수)만 통과하면 열린다 — 관리자·앱 시험 실패가 막지 않는다
 #   (관리자 화면은 배포 때 타입·빌드가 한 번 더 통과해야 이미지에 실린다) ② APK 메일은 앱 코드(android·브리지) 변경 또는 수동 입력일 때만
 #   ③ ci-gate는 항상 도는 단일 확인 작업(경로 필터로 건너뛴 작업은 통과, 실패·취소만 실패). 브랜치 보호의 필수 검사는 ci-gate 하나로 건다.
@@ -24,6 +25,10 @@ on:
     inputs:
       send_apk_mail:
         description: 'APK를 드라이브에 올리고 배포 메일을 보낸다(기본 끔)'
+        type: boolean
+        default: false
+      force_apk:
+        description: '직전 APK와 앱 내용이 같아도 APK를 새로 만들어 올린다(기본 끔 — 같으면 OTA만)'
         type: boolean
         default: false
 
@@ -409,12 +414,16 @@ jobs:
           pip install cryptography
           LEVEL=$(grep -oE 'BRIDGE_LEVEL = [0-9]+' apps/mobile/web/src/bridge/level.ts | grep -oE '[0-9]+')
           python3 scripts/web_bundle.py --dist apps/mobile/web/dist --version ${{ github.run_number }} --min-bridge "$LEVEL" --upload "$SERVER_URL"
+          echo "OTA 안내: 새 화면은 앱을 완전히 종료(최근 앱 목록에서 밀어 끄기)한 뒤 다시 켜면 보인다." >> "$GITHUB_STEP_SUMMARY"
 
   android:
     # 서버 배포(도메인 붙이기 포함)가 있으면 끝난 뒤에 — APK에 넣을 서버 주소를 정하려고
     needs: [changes, server-deploy]
     if: always() && needs.server-deploy.result != 'failure' && needs.changes.outputs.android == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      actions: read # 직전 APK 열쇠(apk-base 산출물)를 찾아 내려받기
     steps:
       - uses: actions/checkout@v4
         with:
@@ -441,6 +450,33 @@ jobs:
           done
           echo "SERVER_URL=$U" >> "$GITHUB_ENV"
           echo "서버 주소: $U"
+      # 수동 실행: 직전에 올린 APK와 앱 내용 열쇠가 같으면 APK 빌드·올리기·메일을 건너뛴다(화면만 바뀐 것은 OTA로 간다).
+      # 열쇠 = 안드로이드 코드 · 브리지 · 서버 주소 · 푸시 설정. 직전 열쇠는 APK를 올릴 때 남긴 산출물 apk-base에 있다(없으면 만든다).
+      - name: APK가 필요한지(앱 내용 열쇠 비교)
+        id: apkneed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_apk }}
+        working-directory: .
+        run: |
+          ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"
+          NOW=$({ git ls-tree -r HEAD apps/mobile/android apps/mobile/web/src/bridge; echo "$ENVKEY"; } | sha256sum | cut -c1-32)
+          mkdir -p "$RUNNER_TEMP/apkbase"; echo "$NOW" > "$RUNNER_TEMP/apkbase/key"; echo "${GITHUB_SHA::7}" > "$RUNNER_TEMP/apkbase/sha"
+          need=true
+          if [ "${{ github.event_name }}" = workflow_dispatch ] && [ "$FORCE" != true ]; then
+            id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=apk-base&per_page=1" --jq '.artifacts[0].id // empty' 2>/dev/null || true)
+            if [ -n "$id" ]; then
+              mkdir -p "$RUNNER_TEMP/prev"
+              if gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > "$RUNNER_TEMP/prev.zip" 2>/dev/null && unzip -oq "$RUNNER_TEMP/prev.zip" -d "$RUNNER_TEMP/prev" && [ "$(cat "$RUNNER_TEMP/prev/key")" = "$NOW" ]; then
+                need=false
+                echo "직전 APK($(cat "$RUNNER_TEMP/prev/sha"))와 앱 내용이 같다 — APK 빌드 · 올리기 · 메일을 건너뛰고 OTA만 낸다(강제: force_apk)" | tee -a "$GITHUB_STEP_SUMMARY"
+                echo "OTA 안내: 새 화면은 앱을 완전히 종료(최근 앱 목록에서 밀어 끄기)한 뒤 다시 켜면 보인다." | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+            else
+              echo "직전 APK 기록(apk-base)이 없어 APK를 만든다"
+            fi
+          fi
+          echo "need=$need" >> "$GITHUB_OUTPUT"
       - name: 화면 빌드 · 앱에 넣기
         working-directory: apps/mobile/web
         env:
@@ -469,8 +505,14 @@ jobs:
           DANA_FCM_API_KEY: ${{ secrets.DANA_FCM_API_KEY }}
           DANA_FCM_SENDER_ID: ${{ vars.DANA_FCM_SENDER_ID }}
         # 배포본은 release 빌드(자체배포 설계서 v4.1 D-5 · DST-06, 디버그 빌드는 밖으로 내지 않음). 단위 시험은 debug 그대로
-        run: ./gradlew --no-daemon ktlintCheck testDebugUnitTest assembleRelease
+        run: |
+          if [ "${{ steps.apkneed.outputs.need }}" = true ]; then
+            ./gradlew --no-daemon ktlintCheck testDebugUnitTest assembleRelease
+          else
+            ./gradlew --no-daemon ktlintCheck testDebugUnitTest
+          fi
       - uses: actions/upload-artifact@v4
+        if: steps.apkneed.outputs.need == 'true'
         with:
           name: dana-release-${{ github.run_number }}
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
@@ -481,7 +523,8 @@ jobs:
       #   RELEASE_MAIL_APP_PASSWORD, Variables RELEASE_MAIL_TO. 메일 값이 비면 메일만 건너뛴다.
       # 앱 코드(android·브리지) 변경 또는 수동 실행에서 send_apk_mail을 켰을 때만. ci.yml·화면 변경으로는 나가지 않는다
       - name: APK 판 올리기(대기) · 배포 메일
-        if: ((github.event_name == 'push' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+        id: apkpub
+        if: steps.apkneed.outputs.need == 'true' && ((github.event_name == 'push' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
         env:
           DANA_INTERNAL_SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
           # 자동 공개: 저장소 Variable DANA_AUTO_PUBLISH를 off로 두면 '대기'로만 올린다(없으면 켬)
@@ -512,6 +555,16 @@ jobs:
           echo "서명 지문(공개 값): $FP"
           DOWNLOAD_LINK=https://dana.yoonmaru.com/download BEFORE_SHA="$BEFORE_SHA" \
             python3 scripts/send_release_mail.py "$APK" "$VER" "$DAY" "${GITHUB_SHA::7}" "$GITHUB_RUN_NUMBER"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      # 올린 APK의 앱 내용 열쇠를 남긴다 — 다음 수동 실행이 비교한다(90일)
+      - uses: actions/upload-artifact@v4
+        if: steps.apkpub.outputs.published == 'true'
+        with:
+          name: apk-base
+          path: |
+            ${{ runner.temp }}/apkbase/key
+            ${{ runner.temp }}/apkbase/sha
+          retention-days: 90
 
   infra:
     needs: changes
