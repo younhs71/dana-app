@@ -47,26 +47,26 @@ object AlarmScheduler {
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
-                if (st != null && st.first in FINAL) continue
+                if (!AlarmRules.isOpen(st?.first)) continue
                 // D-634-02 · I-030: 약을 등록하기 전 시각의 회차는 오늘 목록에 없으니 알람도 걸지 않는다
                 if (st == null && DosePlanner.beforeMade(o, made)) continue
                 val planned = st?.second ?: o.plannedAtMillis
                 // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
-                val at = if (!prefs.onTime && st?.second == null) planned - preMs else planned
-                if (at >= now - LATE_WINDOW) {
+                val at = AlarmRules.mainAt(planned, st?.second, prefs.onTime, preMs)
+                if (AlarmRules.scheduleMain(at, now)) {
                     val code = (o.id.hashCode() and 0x7fffffff)
-                    set(context, am, maxOf(at, now + 1_000), o.id, code, o.quiet)
+                    set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet)
                     slot(d, o.id, me, at, "dose", o.quiet, code)
                 }
                 // X5 미리 알림(정각도 켰을 때만 따로, 조용히)
-                if (prefs.pre && prefs.onTime && st?.second == null && planned - preMs > now) {
+                if (AlarmRules.scheduleExtraPre(prefs.pre, prefs.onTime, st?.second, planned, preMs, now)) {
                     val key = "pre:${o.id}"
                     val code = (key.hashCode() and 0x7fffffff)
                     extra(context, am, planned - preMs, PRE, o.id, code)
                     slot(d, key, me, planned - preMs, "pre", true, code)
                 }
                 // X5 답이 없으면 정한 분 뒤 한 번 더(울릴 때 이미 답했으면 조용히)
-                if (prefs.again && planned + againMs > now) {
+                if (AlarmRules.scheduleAgain(prefs.again, planned, againMs, now)) {
                     val key = "again:${o.id}"
                     val code = (key.hashCode() and 0x7fffffff)
                     extra(context, am, planned + againMs, AGAIN, o.id, code)
@@ -199,9 +199,8 @@ object AlarmScheduler {
         d.db.delete("alarm_slot", "1 = 1", emptyArray())
     }
 
-    private val FINAL = setOf("taken", "not_taken", "no_record")
     private const val NIGHT_CODE = 7_002
 
     /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
-    private const val LATE_WINDOW = 30 * 60 * 1000L
+    private const val LATE_WINDOW = AlarmRules.LATE_WINDOW_MS
 }

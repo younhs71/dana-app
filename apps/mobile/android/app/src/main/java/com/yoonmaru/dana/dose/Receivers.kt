@@ -28,7 +28,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val me = repo.me ?: return@thread
                 val st = repo.state(occ)?.first
                 // 다시 묻기는 답이 아예 없을 때만(미뤘으면 미룬 시각 알람이 따로 있다)
-                if (st == null || (st == "postponed" && !again)) {
+                if (AlarmRules.shouldRing(st, again)) {
                     val found = DoseActions.find(repo, me, occ)
                     val slot = found?.slot
                     val q = if (again) found?.quiet ?: quiet else quiet
@@ -115,7 +115,7 @@ class DoseActionReceiver : BroadcastReceiver() {
                 DoseNotifier.cancel(context, occ)
                 // D-617-02: 이미 답한 회차(앱에서 '안 먹어요' 등)는 지난 알림 버튼으로 바꾸지 않는다
                 val st = DoseRepo(DanaDb.get(context)).state(occ)?.first
-                if (!DoseActions.notificationMayAnswer(st)) return@thread
+                if (!AlarmRules.buttonMayAnswer(st)) return@thread
                 when (what) {
                     TAKEN -> DoseActions.taken(context, occ, System.currentTimeMillis())
                     LATER -> DoseActions.postpone(context, occ, LATER_MINUTES)
