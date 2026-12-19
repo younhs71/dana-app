@@ -12,6 +12,7 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
   const links = useRows('care_link', {})
   const meds = useRows('medication', {})
   const sorted = [...app.persons].sort((a, b) => Number(a.id === app.me) - Number(b.id === app.me))
+  const other = String(sorted.find((p) => p.id !== app.me)?.display_name ?? '')
   return (
     <Screen id="GM4" title="챙기는 사람" onBack={props.onBack}>
       <div className="group">
@@ -61,9 +62,12 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
           같아요.
         </p>
       </div>
-      <p className="field-hint">
-        알림은 누구 것인지 이름을 앞에 붙여 와요: &ldquo;하늘이의 점심 약 기록이 아직 없어요&rdquo;
-      </p>
+      {/* D-670-01: 견본 이름 대신 실제로 챙기는 다른 사람 이름(없으면 안내 줄 숨김) */}
+      {other && (
+        <p className="field-hint">
+          알림은 누구 것인지 이름을 앞에 붙여 와요: &ldquo;{other}의 점심 약 기록이 아직 없어요&rdquo;
+        </p>
+      )}
     </Screen>
   )
 }

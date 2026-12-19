@@ -1,5 +1,5 @@
 import { useSupportState } from './Help'
-import { useApp } from '../app/context'
+import { nameOf, useApp, useRows } from '../app/context'
 import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
@@ -276,6 +276,15 @@ function MoreMulti(
       : String(app.persons.find((p) => p.id === app.person)?.display_name ?? '')
     : ''
   const kindOf = app.persons.find((p) => p.id === app.person)?.phone_kind
+  // D-670-01: 함께 보는 가족은 견본이 아니라 이 사람에게 이어진 보호자 이름(나는 '나')
+  const links = useRows('care_link', {})
+  const family = links
+    .filter((l) => l.person_id === app.person && !l.deleted_at && l.guardian_id !== app.person)
+    .map((l) =>
+      l.guardian_id === app.me ? '나' : String(l.guardian_name ?? '') || nameOf(app.persons, String(l.guardian_id)),
+    )
+    .filter(Boolean)
+  const familySub = family.length ? [...new Set(family)].join(' · ') : '아직 없어요 · 초대하기'
   const forPerson: Row3[] = [
     { icon: D.paper, title: '진료 · 보여 줄 한 장', sub: `${name} 진료 일정 · 한 장`, go: props.visit },
     {
@@ -297,7 +306,7 @@ function MoreMulti(
           },
         ]
       : []),
-    { icon: D.people, title: '함께 보는 가족', sub: '나 · 동생', go: props.invite },
+    { icon: D.people, title: '함께 보는 가족', sub: familySub, go: props.invite },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]
   const common: Row3[] = [
