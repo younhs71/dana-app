@@ -38,8 +38,7 @@ object AlarmRules {
         planned: Long,
         preMs: Long,
         now: Long
-    ): Boolean =
-        preOn && onTime && postponedAt == null && planned - preMs > now
+    ): Boolean = preOn && onTime && postponedAt == null && planned - preMs > now
 
     /** 답이 없으면 정한 분 뒤 한 번 더 */
     fun scheduleAgain(againOn: Boolean, planned: Long, againMs: Long, now: Long): Boolean =
