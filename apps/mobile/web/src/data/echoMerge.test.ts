@@ -168,3 +168,47 @@ describe('사전에 없는 약이 두 곳에서 똑같이 읽힘(12/19 희성님
     expect(fromRead(syrup, mergeEchoes(checkNames(syrup, d2)), d2, { start: '2026-12-19' } as never).clear).toBe(false)
   })
 })
+
+describe('설명 칸 이름에 근처 용법 줄 값이 붙어도 합침 · 모든 약 아침 · 점심 · 저녁(12/19 18:30 재시험)', () => {
+  const L = (text: string, x: number, y: number, w = text.length * 22) => ({ text, x, y, w, h: 24 })
+  // 함량이 여럿인 알약(가애니펜정) · 사전에 없는 약(한국가상없는정) · 확실한 약(가슈다페드정)
+  const d3 = new DrugDict({
+    ...FILE,
+    items: [
+      ['31', '가애니펜정300mg', '가애니펜정300밀리그램', null, 0],
+      ['32', '가애니펜정150mg', '가애니펜정150밀리그램', null, 0],
+      ['12', '가슈다페드정', '가슈다페드정', null, 0],
+    ],
+  })
+  const lines = [
+    L('투약량', 420, 100),
+    L('횟수', 520, 100),
+    L('일수', 600, 100),
+    ...(
+      [
+        ['한국가상없는정', '1'],
+        ['가애니펜정', '1'],
+        ['가슈다페드정', '0.5'],
+      ] as const
+    ).flatMap(([n, a], i) => [
+      L(n, 40, 140 + i * 40),
+      L(a, 440, 140 + i * 40),
+      L('3', 530, 140 + i * 40),
+      L('4', 610, 140 + i * 40),
+    ]),
+    L('한국가상없는정', 40, 600),
+    L('가해디펜정', 40, 700),
+    L('1일 3회 4일분', 40, 760),
+  ]
+
+  it('약 3개 모두 아침 · 점심 · 저녁, [다음] 켜짐', () => {
+    const e = parseEnvelope(lines, '2026-12-19')
+    const r = fromRead(e, mergeEchoes(checkNames(e, d3)), d3, { start: '2026-12-19' } as never)
+    expect(r.draft.meds.map((m) => [m.name, m.unknown, m.lines.map((l) => l.slot).join(',')])).toEqual([
+      ['한국가상없는정', false, 'morning,lunch,dinner'],
+      ['가애니펜정', false, 'morning,lunch,dinner'],
+      ['가슈다페드정', false, 'morning,lunch,dinner'],
+    ])
+    expect(r.clear).toBe(true)
+  })
+})

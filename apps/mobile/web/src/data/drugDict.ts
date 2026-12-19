@@ -355,7 +355,8 @@ export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
 /** 한 사진에서 같은 약이 두 번 나온 것으로 볼 이름 가까움(함량 뺀 이름의 자모 비율) */
 export const ECHO_MIN = 0.8
 
-const bare = (m: Checked) => m.times === null && m.days === null
+/** 표에서 읽은 값이 없는 약(값이 아예 없거나, 아래 복용법 줄에서 빌려 온 값) */
+const bare = (m: Checked) => (m.times === null && m.days === null) || Boolean(m.borrowed)
 const sureHit = (m: Checked) => Boolean(m.itemSeq) && !m.needsCheck
 
 /** 두 이름이 같은 약을 다르게 읽은 것인가(가까움 점수, 아니면 0) */
@@ -392,19 +393,25 @@ function echoScore(a: Checked, b: Checked): number {
 export function mergeEchoes(meds: Checked[]): Checked[] {
   const out = meds.map((m) => ({ ...m }))
   const gone = new Set<number>()
+  // 값이 둘 다 표에서 읽은 것이면(같은 약 여러 줄 · 다른 약) 여기서 합치지 않는다
+  const score = (i: number, j: number) =>
+    j === i || gone.has(j) || (!bare(out[i]) && !bare(out[j])) ? 0 : echoScore(out[i], out[j])
   for (let i = 0; i < out.length; i++) {
     if (gone.has(i) || !bare(out[i])) continue
     const scored = out
-      .map((o, j) => ({ j, s: j === i || gone.has(j) ? 0 : echoScore(out[i], o) }))
+      .map((_, j) => ({ j, s: score(i, j) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s || Number(bare(out[a.j])) - Number(bare(out[b.j])))
     if (!scored.length) continue
     if (scored.length > 1 && scored[1].s === scored[0].s && bare(out[scored[0].j]) === bare(out[scored[1].j])) continue
-    // 값이 있는 쪽에 합친다. 둘 다 값이 없으면 먼저 나온 쪽에(약 순서 그대로)
-    const [k, d] = bare(out[scored[0].j]) && scored[0].j > i ? [i, scored[0].j] : [scored[0].j, i]
+    const j = scored[0].j
+    // 값이 있는 쪽에 합친다. 둘 다 같으면(둘 다 값 없음 · 둘 다 값 있음) 먼저 나온 쪽에(약 순서 그대로)
+    const keepI = bare(out[j]) === bare(out[i]) ? i < j : bare(out[j])
+    const [k, d] = keepI ? [i, j] : [j, i]
     const [keep, drop] = [out[k], out[d]]
     keep.times = keep.times ?? drop.times
     keep.days = keep.days ?? drop.days
+    if (!drop.borrowed) delete keep.borrowed
     if (!keep.code && drop.code) keep.code = drop.code
     if (core(key(keep.name)) === core(key(drop.name))) {
       keep.readTwice = true
@@ -420,10 +427,15 @@ export function mergeEchoes(meds: Checked[]): Checked[] {
       keep.suggest = drop.suggest
       if (drop.strengthSure) keep.strengthSure = true
       else delete keep.strengthSure
+    } else if (!sureHit(keep) && keep.suggest && core(key(keep.suggest)) === core(key(drop.name))) {
+      // 사전이 '혹시 ○○?'로 가리킨 이름이 다른 곳에서 읽은 이름이면 그 이름(이쪽이 오인식)
+      keep.name = drop.name
+      keep.needsCheck = drop.needsCheck
+      keep.suggest = drop.suggest
     }
+    if (drop.noStrength === undefined) delete keep.noStrength
     gone.add(d)
-    if (d === i) continue
-    i-- // 이 약이 남았으니 다른 짝이 더 있는지 다시 본다
+    if (k === i) i-- // 이 약이 남았으니 다른 짝이 더 있는지 다시 본다
   }
   return out.filter((_, i) => !gone.has(i))
 }

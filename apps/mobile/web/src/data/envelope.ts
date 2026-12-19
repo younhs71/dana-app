@@ -74,6 +74,8 @@ export interface Candidate {
   when?: Usage
   /** 한 사진의 다른 곳(영수증 표 · 약 설명 칸)에서 함량 뺀 이름이 글자까지 똑같이 한 번 더 읽힘(12/19 희성님) */
   readTwice?: boolean
+  /** 약 줄 아래 따로 찍힌 복용법 줄('1일 3회 4일분')에서 가져온 횟수 · 일수(약 설명 칸 이름에 붙기도 함) */
+  borrowed?: boolean
 }
 
 export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
@@ -905,6 +907,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
         if (d.times !== null && d.days !== null) {
           last.times = d.times
           last.days = d.days
+          last.borrowed = true
           if (d.amount !== null && last.amount === 1) last.amount = d.amount
         }
       }
