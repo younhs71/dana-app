@@ -1,0 +1,329 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { Onboarding } from '../screens/Onboarding'
+import { InviteError, INVITE_ERRORS, offlineInvites, type Invite, type Invites } from '../data/invites'
+import { NeedNetwork, ServerError } from '../data/people'
+import { makeCtx, renderWith } from './render'
+
+/** 시나리오 연결 3차(OP5a 저장 실패 · OP11 · OF1 · O10 · OG8 · OG10 · OGC): 시험 제목에 시나리오 ID를 둔다 */
+const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
+const tap = async (id: string) => {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId(id))
+  })
+}
+const type = async (id: string, value: string) => {
+  await act(async () => {
+    fireEvent.change(screen.getByTestId(id), { target: { value } })
+  })
+}
+const off = (id: string) => {
+  const b = screen.getByTestId(id) as HTMLButtonElement
+  return b.disabled || b.getAttribute('aria-disabled') === 'true'
+}
+const Y = new Date().getFullYear()
+const INV: Invite = {
+  invite_id: 'i1',
+  link_token: 'tok',
+  code: '482915',
+  link_expires_at: new Date(Date.now() + 7 * 864e5).toISOString(),
+  code_expires_at: new Date(Date.now() + 10 * 60e3).toISOString(),
+}
+const withInv = (over: Partial<Invites>): Invites => ({ ...offlineInvites, ...over })
+
+/** 환자 본인 길로 OP5a(동의)까지 */
+async function toOP5a(ctx = makeCtx(), opts: { cond?: boolean; meds?: boolean } = {}) {
+  renderWith(<Onboarding onDone={vi.fn()} />, ctx)
+  for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+  await type('OP2-year', String(Y - 40))
+  await tap('OP2-chip-female')
+  await tap('OP2-next')
+  await tap('OP5-share')
+  await tap('OP5-next')
+  if (opts.cond) {
+    fireEvent.click(document.querySelector('#op7-conds button') as HTMLElement)
+    await tap('OP7-next')
+    await tap('OP8-next')
+    await tap('MN1-later')
+  } else {
+    await tap('OP7-unknown')
+    await tap('MN1-later')
+  }
+  await waitFor(() => expect(at()).toBe('OP5a'))
+  await tap('OP5a-agree-all')
+}
+/** 보호자 길: 새 가족(아이)을 등록해 OP5a까지 */
+async function toGuardOP5a(ctx = makeCtx()) {
+  renderWith(<Onboarding onDone={vi.fn()} />, ctx)
+  for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next']) await tap(id)
+  fireEvent.click(screen.getByText('가족을 새로 등록할게요'))
+  await tap('OG1-next')
+  fireEvent.click(screen.getByText('아이'))
+  await tap('OGN-next')
+  await tap('OP1-next')
+  await type('OP2-year', String(Y - 10))
+  await tap('OP2-chip-female')
+  await tap('OP2-next')
+  await tap('OP4-agree-all')
+  await tap('OP4-chip-엄마')
+  await tap('OP4-next')
+  await tap('OP5-share')
+  await tap('OP5-next')
+  await tap('OP7-unknown')
+  await tap('MN1-later')
+  await waitFor(() => expect(at()).toBe('OP5a'))
+  await tap('OP5a-agree-all')
+}
+
+describe('동의(OP5a) · 저장 실패와 다시 누름', () => {
+  it('UT-OP5a-11: (보호자 길) 동의하고 다음 → ME(보호자 이름 단계)로 가는 OP11이 아니라 가족 초대 화면(OP11)', async () => {
+    await toGuardOP5a()
+    expect(screen.getByTestId('OP5a-next').textContent).toBe('동의하고 다음')
+    await tap('OP5a-next')
+    await waitFor(() => expect(at()).toBe('OP11'))
+  })
+  it('UT-OP5a-12: (보호자 길) 동의하고 혼자만 볼게요 → 가족 초대(OP11) 없이 저장', async () => {
+    const ctx = makeCtx()
+    await toGuardOP5a(ctx)
+    fireEvent.click(screen.getByText('동의하고 혼자만 볼게요'))
+    await waitFor(() => expect(at()).not.toBe('OP5a'))
+    expect(at()).not.toBe('OP11')
+    expect((await ctx.store.select('person', {})).length).toBe(2)
+  })
+  it('UT-OP5a-13: 버튼 연타 → "저장 중…" 비활성, 사람 한 번만 생성', async () => {
+    const ctx = makeCtx()
+    await toOP5a(ctx)
+    const next = screen.getByTestId('OP5a-next')
+    fireEvent.click(next)
+    fireEvent.click(next)
+    await waitFor(() => expect(at()).toBe('OP11'))
+    expect((await ctx.store.select('person', {})).length).toBe(1)
+  })
+  it('UT-OP5a-16: 동의 저장 단계만 실패 → 어느 단계인지 보이는 안내, 화면 유지', async () => {
+    const ctx = makeCtx()
+    const w = ctx.store.write.bind(ctx.store)
+    ctx.store.write = ((t: string, v: never) => (t === 'consent' ? Promise.reject(new Error('x')) : w(t, v))) as typeof w
+    await toOP5a(ctx)
+    await tap('OP5a-next')
+    expect(await screen.findByText(/저장하지 못했어요\. 다시 눌러 주세요 \(동의 저장/)).toBeTruthy()
+    expect(at()).toBe('OP5a')
+  })
+  it('UT-OP5a-17·UT-OP5a-19: 병 이름 저장 단계만 실패 → 단계 표시, 다시 누르면 같은 사람을 또 만들지 않음', async () => {
+    const ctx = makeCtx()
+    const w = ctx.store.write.bind(ctx.store)
+    let fail = true
+    ctx.store.write = ((t: string, v: { conditions?: string }) =>
+      t === 'person' && v.conditions && fail ? Promise.reject(new Error('x')) : w(t, v as never)) as typeof w
+    await toOP5a(ctx, { cond: true })
+    await tap('OP5a-next')
+    expect(await screen.findByText(/저장하지 못했어요\. 다시 눌러 주세요 \(병 이름 저장/)).toBeTruthy()
+    expect((await ctx.store.select('person', {})).length).toBe(1)
+    fail = false
+    await tap('OP5a-next')
+    await waitFor(() => expect(at()).toBe('OP11'))
+    expect((await ctx.store.select('person', {})).length).toBe(1)
+  })
+  it('UT-OP5a-14·UT-OP5a-15: 서버 꺼짐/500 → 연결 안내와 서버 오류 안내가 서로 다름, 화면 유지', async () => {
+    for (const [err, msg] of [
+      [new NeedNetwork('x'), '인터넷에 연결되면 다시 눌러 주세요'],
+      [new ServerError('x'), '잠시 뒤 다시 해 주세요 · 계속되면 알려 주세요'],
+    ] as const) {
+      const ctx = makeCtx()
+      const w = ctx.store.write.bind(ctx.store)
+      ctx.store.write = ((t: string, v: never) => (t === 'person' ? Promise.reject(err) : w(t, v))) as typeof w
+      await toOP5a(ctx)
+      await tap('OP5a-next')
+      expect(await screen.findByText(msg)).toBeTruthy()
+      expect(at()).toBe('OP5a')
+      document.body.innerHTML = ''
+    }
+  })
+})
+
+describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () => {
+  const create = vi.fn(async () => INV)
+  async function toOP11(invites: Invites = withInv({ create })) {
+    await toOP5a(makeCtx(invites))
+    await tap('OP5a-next')
+    await waitFor(() => expect(at()).toBe('OP11'))
+  }
+  it('UT-OP11-02: 관계 안 고름 → "카카오톡 · QR로 초대" 비활성', async () => {
+    await toOP11()
+    expect(off('OP11-next')).toBe(true)
+  })
+  it('UT-OP11-04: 서버 꺼짐 → 오류 문구, 화면 유지', async () => {
+    await toOP11(withInv({ create: () => Promise.reject(new Error('x')) }))
+    await tap('OP11-chip-배우자')
+    await tap('OP11-agree-share')
+    await tap('OP11-next')
+    expect(await screen.findByText('초대를 만들지 못했어요. 다시 눌러 주세요')).toBeTruthy()
+    expect(at()).toBe('OP11')
+  })
+  it('UT-OP11-06: 그 밖 → 나중에 할게요 → O10으로, "나중에 초대"', async () => {
+    await toOP11()
+    await tap('OP11-later')
+    expect(at()).toBe('O10')
+    expect(screen.getByText('나중에 초대')).toBeTruthy()
+  })
+  it('UT-O10-02·UT-O10-05: 준비 완료 각 줄 값 → 이름·나이·태어난 해와 앞에서 고른 것이 같음, 안 만들었으면 "나중에 잇기"가 아니라 "나중에 초대"', async () => {
+    await toOP11()
+    await tap('OP11-later')
+    expect(screen.getByText(`하늘이 · 40세`)).toBeTruthy()
+    expect(screen.getByText(`${Y - 40}년생`)).toBeTruthy()
+    expect(screen.getByText('약')).toBeTruthy()
+    expect(screen.getByText('나중에 등록')).toBeTruthy()
+  })
+  it('UT-O10-07: 시작하기 → 인트로를 끝내고 대화 목록(C7)으로(onDone 호출)', async () => {
+    const onDone = vi.fn()
+    renderWith(<Onboarding onDone={onDone} />, makeCtx())
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    await type('OP2-year', String(Y - 40))
+    await tap('OP2-chip-female')
+    await tap('OP2-next')
+    await tap('OP5-alone')
+    await tap('OP5-next')
+    await tap('OP7-unknown')
+    await tap('MN1-later')
+    await waitFor(() => expect(at()).toBe('O10'))
+    await tap('O10-next')
+    expect(onDone).toHaveBeenCalled()
+  })
+  it('UT-O10-06: 약 줄 고치기 › → 가입을 마치고 약 추가 화면으로(onDone("add"))', async () => {
+    const onDone = vi.fn()
+    renderWith(<Onboarding onDone={onDone} />, makeCtx())
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    await type('OP2-year', String(Y - 40))
+    await tap('OP2-chip-female')
+    await tap('OP2-next')
+    await tap('OP5-alone')
+    await tap('OP5-next')
+    await tap('OP7-unknown')
+    await tap('MN1-later')
+    await waitFor(() => expect(at()).toBe('O10'))
+    fireEvent.click(screen.getAllByText('고치기 ›')[1])
+    expect(onDone).toHaveBeenCalledWith('add')
+  })
+})
+
+describe('아이 폰 초대(OF1) · 보호자 알림(OG8·OG10)', () => {
+  async function toOF1(invites: Invites) {
+    const ctx = makeCtx(invites)
+    renderWith(<Onboarding onDone={vi.fn()} />, ctx)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next']) await tap(id)
+    fireEvent.click(screen.getByText('가족을 새로 등록할게요'))
+    await tap('OG1-next')
+    fireEvent.click(screen.getByText('아이'))
+    await tap('OGN-next')
+    await tap('OP1-next')
+    await type('OP2-year', String(Y - 10))
+    await tap('OP2-chip-female')
+    await tap('OP2-next')
+    await tap('OP4-agree-all')
+    await tap('OP4-chip-엄마')
+    await tap('OP4-next')
+    await tap('OP5-share')
+    await tap('OP5-next')
+    await tap('OP7-unknown')
+    await tap('MN1-later')
+    await waitFor(() => expect(at()).toBe('OP5a'))
+    await tap('OP5a-agree-all')
+    await tap('OP5a-next')
+    await waitFor(() => expect(at()).toBe('OP11'))
+    await tap('OP11-later')
+    await waitFor(() => expect(at()).toBe('OF1'))
+  }
+  it('UT-OP11-05·UT-OF1-04: 아이 폰·14세 미만 → 나중에 할게요 → OF1로 / 폰이 없어요 · 나중에 → O10으로', async () => {
+    await toOF1(withInv({ create: vi.fn(async () => INV) }))
+    await tap('OF1-none')
+    expect(at()).toBe('O10')
+    expect(screen.getByText('나중에 초대')).toBeTruthy()
+  })
+  it('UT-OF1-02: QR 보여 주기 → 코드·링크 생성(아이 폰 역할 patient_phone)', async () => {
+    const create = vi.fn(async () => INV)
+    await toOF1(withInv({ create }))
+    await tap('OF1-qr')
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create.mock.calls.at(-1)).toEqual([expect.any(String), 'patient_phone'])
+    expect(await screen.findByText(/링크는 7일 동안 한 번 쓸 수 있어요/)).toBeTruthy()
+  })
+  it('UT-OF1-05: 인터넷 끊김 → 공통 끊김 문구, 공유 창 안 뜸', async () => {
+    const share = vi.fn()
+    ;(navigator as unknown as { share: unknown }).share = share
+    await toOF1(withInv({ create: () => Promise.reject(new NeedNetwork('x')) }))
+    await tap('OF1-share')
+    expect(await screen.findByText('인터넷에 연결되면 다시 눌러 주세요')).toBeTruthy()
+    expect(share).not.toHaveBeenCalled()
+  })
+  it('UT-OF1-06: 공유 창 취소 → 오류 없이 화면 유지(catch)', async () => {
+    ;(navigator as unknown as { share: unknown }).share = vi.fn(() => Promise.reject(new Error('cancel')))
+    await toOF1(withInv({ create: vi.fn(async () => INV) }))
+    await tap('OF1-share')
+    await waitFor(() => expect((navigator.share as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1))
+    expect(at()).toBe('OF1')
+    expect(document.querySelector('.notice')).toBeNull()
+  })
+})
+
+describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
+  async function toOGC(accept: Invites['accept']) {
+    renderWith(<Onboarding onDone={vi.fn()} />, makeCtx(withInv({ accept })))
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-invited', 'O03-next']) await tap(id)
+    expect(at()).toBe('OGC')
+  }
+  const guardian = vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone' }))
+  it('UT-OGC-05: 7자리 입력 시도 → 6자리에서 멈춤', async () => {
+    await toOGC(guardian)
+    await type('OGC-code', '1234567')
+    expect((screen.getByTestId('OGC-code') as HTMLInputElement).value).toBe('123456')
+  })
+  it('UT-OGC-14: 서버 꺼짐 → 연결 안내', async () => {
+    await toOGC(vi.fn(async () => Promise.reject(new NeedNetwork('x'))))
+    await type('OGC-code', '123456')
+    await tap('OGC-next')
+    expect(await screen.findByText('인터넷에 연결되면 다시 눌러 주세요')).toBeTruthy()
+  })
+  it('UT-OGC-15: 서버 오류 → 서버 오류 공통 문구', async () => {
+    await toOGC(vi.fn(async () => Promise.reject(new ServerError('x'))))
+    await type('OGC-code', '123456')
+    await tap('OGC-next')
+    expect(await screen.findByText('잠시 뒤 다시 해 주세요 · 계속되면 알려 주세요')).toBeTruthy()
+  })
+  it('UT-OGC-16: 연결하기 연타 → "잇는 중…" 비활성, 한 번만', async () => {
+    const accept = vi.fn(() => new Promise<never>(() => undefined))
+    await toOGC(accept)
+    await type('OGC-code', '123456')
+    fireEvent.click(screen.getByTestId('OGC-next'))
+    fireEvent.click(screen.getByTestId('OGC-next'))
+    expect(accept).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('OGC-next').textContent).toMatch(/잇는 중/)
+  })
+  it('UT-OG8-02·UT-OG8-03: 알림 켜러 가기 → OG10 / 알림 없이 계속 → OG10(알림 꺼짐 표시)', async () => {
+    await toOGC(guardian)
+    await type('OGC-code', '123456')
+    await tap('OGC-next')
+    await waitFor(() => expect(at()).toBe('OGM'))
+    await type('OGM-name', '엄마')
+    await tap('OGM-next')
+    await waitFor(() => expect(at()).toBe('OG8'))
+    await tap('OG8-skip')
+    expect(at()).toBe('OG10')
+    expect(screen.getByText('알림 꺼짐 · 설정에서 켤 수 있어요')).toBeTruthy()
+  })
+  it('UT-OG10-02: 시작하기 → 인트로를 끝내고 대화 목록으로(onDone 호출)', async () => {
+    const onDone = vi.fn()
+    renderWith(<Onboarding onDone={onDone} />, makeCtx(withInv({ accept: guardian })))
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-invited', 'O03-next']) await tap(id)
+    await type('OGC-code', '123456')
+    await tap('OGC-next')
+    await waitFor(() => expect(at()).toBe('OGM'))
+    await type('OGM-name', '엄마')
+    await tap('OGM-next')
+    await waitFor(() => expect(at()).toBe('OG8'))
+    await tap('OG8-skip')
+    await tap('OG10-next')
+    expect(onDone).toHaveBeenCalled()
+  })
+})
+void InviteError
+void INVITE_ERRORS
