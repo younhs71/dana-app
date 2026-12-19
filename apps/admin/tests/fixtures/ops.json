@@ -184,7 +184,7 @@
       {
         "key": "tick",
         "name": "tick 주기",
-        "value": "20분 · 07:00~23:40",
+        "value": "20분 · 24시간",
         "family": "아니요",
         "grade": "ops",
         "grade_word": "기술운영",

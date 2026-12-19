@@ -1,5 +1,5 @@
 # 보호자 알림 주기 작업(S7 기록이 아직 없어요)을 손으로 한 번 부르는 예비 워크플로.
-# - 정기 실행은 Azure 예약 작업 dana-job-tick(infra/jobs.bicep, 한국 7시~24시 20분마다)이 맡는다.
+# - 정기 실행은 Azure 예약 작업 dana-job-tick(infra/jobs.bicep, 24시간 20분마다)이 맡는다.
 #   서버를 깨우지 않고 도는 동안만 과금되므로, GitHub 일정(cron)은 2026-12-08 비용 점검에서 지웠다
 #   (일정이 남아 있으면 부를 때마다 서버가 깨어 약 330초 과금되고 Azure 작업과 겹친다).
 # - Azure 작업이 멈췄을 때만 Actions → tick → Run workflow로 돌린다.

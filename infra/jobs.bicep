@@ -21,8 +21,8 @@ param secrets object
 @description('서버와 같은 환경 변수(비밀값은 secretRef로만)')
 param env array
 
-@description('tick: 한국 07:00~23:40 20분마다 = UTC 22~23시·0~14시')
-param tickCron string = '*/20 22-23,0-14 * * *'
+@description('tick: 24시간 20분마다(하루 72번). 12/20 K-02: 밤(23:40~07:00)에 멈춰 늦은 약 보호자 알림이 빠지던 것을 고침')
+param tickCron string = '*/20 * * * *'
 @description('drugs: 한국 23:00 한 번 끝까지 + 01:00 이어 받기 한 번 = UTC 14·16시')
 param drugsCron string = '0 14,16 * * *'
 
