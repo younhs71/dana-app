@@ -23,13 +23,25 @@ const clickText = async (t: string) => {
 }
 
 async function kidSetup(
-  opts: { intro?: boolean; due?: boolean; doneToday?: boolean; hurtMinAgo?: number; guardian?: boolean; cheer?: string } = {},
+  opts: {
+    intro?: boolean
+    due?: boolean
+    doneToday?: boolean
+    hurtMinAgo?: number
+    guardian?: boolean
+    cheer?: string
+  } = {},
 ) {
   const ctx = makeCtx()
   const people = memoryPeople(ctx.store, ctx.me)
   const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
   ctx.me.id = mom
-  const kid = await people.createOther({ display_name: '하늘', birth_year: 2016, relation: 'child', phone_kind: 'child' })
+  const kid = await people.createOther({
+    display_name: '하늘',
+    birth_year: 2016,
+    relation: 'child',
+    phone_kind: 'child',
+  })
   if (!opts.intro) setFor('dana.kidIntro', kid, '1')
   if (opts.due || opts.doneToday) {
     const b = newId()
@@ -112,7 +124,8 @@ describe('K1 시작 · K4 대화창', () => {
         await settle(30)
       })
     }
-    const count = async () => (await ctx.store.select('chat_message', { person_id: kid })).filter((m) => m.body === '배고파').length
+    const count = async () =>
+      (await ctx.store.select('chat_message', { person_id: kid })).filter((m) => m.body === '배고파').length
     await send('배고파')
     await send('배고파')
     expect(await count()).toBe(1)

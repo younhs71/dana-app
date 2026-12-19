@@ -104,9 +104,9 @@ describe('인트로(O00~O03)', () => {
     fireEvent.click(screen.getByText('머리가 아파요'))
     fireEvent.click(screen.getByText('어지러워요'))
     const places = ['머리가 아파요', '어지러워요', '속이 메스꺼워요', '피곤해요']
-    expect(places.filter((p) => screen.getByText(p).closest('button')?.getAttribute('aria-pressed') === 'true')).toEqual([
-      '어지러워요',
-    ])
+    expect(
+      places.filter((p) => screen.getByText(p).closest('button')?.getAttribute('aria-pressed') === 'true'),
+    ).toEqual(['어지러워요'])
     await tap('O02-chip-4')
     expect(screen.getByTestId('O02-chip-4').getAttribute('aria-pressed')).toBe('true')
   })
@@ -159,7 +159,7 @@ describe('이름(OP1) · 태어난 해(OP2)', () => {
     await toOP5Share(ctx, '  하늘이  ')
     const people = await ctx.store.select('person', {})
     expect(people.length).toBeGreaterThanOrEqual(1)
-    expect(String((people[0] as { display_name: string }).display_name)).toBe('하늘이')
+    expect(String((people[0] as unknown as { display_name: string }).display_name)).toBe('하늘이')
   })
   it('UT-OP1-09: 아래 안내 → 안내 표시', async () => {
     await toOP1s()

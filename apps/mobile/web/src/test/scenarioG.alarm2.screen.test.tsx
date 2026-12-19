@@ -9,7 +9,10 @@ import { makeCtx } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 시나리오 연결 2차(알림 X5 · 알림 시험 X5p): 시험 제목에 시나리오 ID를 둔다 */
-async function open(push?: () => Promise<PushTest>, status?: Awaited<ReturnType<ReturnType<typeof makeCtx>['store']['alarmStatus']>>) {
+async function open(
+  push?: () => Promise<PushTest>,
+  status?: Awaited<ReturnType<ReturnType<typeof makeCtx>['store']['alarmStatus']>>,
+) {
   const { ctx, me } = await selfCtx()
   if (status) ctx.store.alarmStatus = async () => status
   const people = { ...memoryPeople(ctx.store, ctx.me), ...(push ? { pushTest: push } : {}) }
@@ -29,7 +32,8 @@ const click = async (el: HTMLElement) => {
     fireEvent.click(el)
   })
 }
-const setting = async (ctx: Awaited<ReturnType<typeof open>>['ctx']) => (await ctx.store.select('device_setting', {}))[0]
+const setting = async (ctx: Awaited<ReturnType<typeof open>>['ctx']) =>
+  (await ctx.store.select('device_setting', {}))[0]
 
 describe('X5 알림 스위치', () => {
   it('UT-X5-02: 알림 켜짐 → 폰 허락 줄에 "켜짐" 표시', async () => {

@@ -157,7 +157,12 @@ describe('H2 홈 아래', () => {
     document.body.innerHTML = ''
     at(10, 0)
     const c2 = await solo()
-    await c2.ctx.store.write('visit', { id: newId(), person_id: c2.me, starts_at: '2026-12-07T15:00:00', hospital: '병원' })
+    await c2.ctx.store.write('visit', {
+      id: newId(),
+      person_id: c2.me,
+      starts_at: '2026-12-07T15:00:00',
+      hospital: '병원',
+    })
     renderWith(home(), c2.ctx, c2.me, c2.me)
     await settle()
     expect(document.body.textContent).toMatch(/다음 진료 · .*오늘/)

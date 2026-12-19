@@ -103,7 +103,8 @@ describe('동의(OP5a) · 저장 실패와 다시 누름', () => {
   it('UT-OP5a-16: 동의 저장 단계만 실패 → 어느 단계인지 보이는 안내, 화면 유지', async () => {
     const ctx = makeCtx()
     const w = ctx.store.write.bind(ctx.store)
-    ctx.store.write = ((t: string, v: never) => (t === 'consent' ? Promise.reject(new Error('x')) : w(t, v))) as typeof w
+    ctx.store.write = ((t: string, v: never) =>
+      t === 'consent' ? Promise.reject(new Error('x')) : w(t, v)) as typeof w
     await toOP5a(ctx)
     await tap('OP5a-next')
     expect(await screen.findByText(/저장하지 못했어요\. 다시 눌러 주세요 \(동의 저장/)).toBeTruthy()
