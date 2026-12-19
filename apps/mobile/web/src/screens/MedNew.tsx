@@ -2172,7 +2172,13 @@ function HoldTitle(props: { text: string }) {
     timer.current = window.setTimeout(() => void shareTrace(DanaCore), 2000)
   }
   return (
-    <span onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>
+    <span
+      className="hold-title"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       {props.text}
     </span>
   )
