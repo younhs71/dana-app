@@ -192,6 +192,24 @@ export function Onboarding(props: {
   const [kidInv, setKidInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
   useEffect(() => setError(''), [step]) // D-059: 화면이 바뀌면 앞 화면의 저장 오류를 지움
+  // D-695-03: OG10에서 폰 알림 상태를 다시 읽는다 — 허락 창 · 설정 화면에서 돌아온 뒤에 켰어도 '알림 꺼짐'에 머물지 않게
+  // (옛 네이티브는 허락 창의 답을 기다리지 않고 끝내 OG8이 답하기 전 상태를 읽었다)
+  useEffect(() => {
+    if (step !== 'OG10' || guardNotif !== false) return
+    const read = () =>
+      void app.store
+        .alarmStatus()
+        .then((st) => st.notifications && setGuardNotif(true))
+        .catch(() => undefined)
+    const onShow = () => document.visibilityState === 'visible' && read()
+    read()
+    document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('focus', read)
+    return () => {
+      document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('focus', read)
+    }
+  }, [step, guardNotif, app.store])
   const [busy, setBusy] = useState(false)
 
   const isOther = role === 'guardian'
@@ -1417,8 +1435,8 @@ export function Onboarding(props: {
               <p className="kicker-line">준비 완료</p>
               {/* D-041 · t1312: 이어진 사람 이름(B4 OG10 '민지 님의 기록을…') */}
               <p className="q big">
-                {linkedName ? `${linkedName} 님의 기록을` : '가족의 기록을'}
-                같이 볼 준비가 됐어요
+                {/* D-695-06: 줄바꿈 자리에 띄어쓰기('기록을 같이') */}
+                {linkedName ? `${linkedName} 님의 기록을` : '가족의 기록을'} 같이 볼 준비가 됐어요
               </p>
             </div>
             <div className="group">

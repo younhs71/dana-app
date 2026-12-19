@@ -678,9 +678,13 @@ export function ChatRoom(props: {
         {scenario && open && stamp}
       </>
     ) : (
-      <div className={mine ? 'bubble me' : 'bubble'}>
-        {who && <span className="sub">{who}</span>}
-        {body}
+      // D-695-04 · B4 C1: 사람이 쓴 말(가족 응원 포함)도 말풍선 옆 아래에 보낸 시각(메모 줄과 같은 모양)
+      <div className={mine ? 'msg-row me' : 'msg-row'}>
+        <div className={mine ? 'bubble me' : 'bubble'}>
+          {who && <span className="sub">{who}</span>}
+          {body}
+        </div>
+        {stamp}
       </div>
     )
   }

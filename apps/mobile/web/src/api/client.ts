@@ -106,7 +106,11 @@ export function nativeAuth(): AuthSource {
   let cache: { token: string | null; appHeader: string } | null = null
   return async (refresh) => {
     if (!cache || refresh) {
-      const [t, info] = await Promise.all([DanaCore.getToken({ refresh }), DanaCore.appInfo()])
+      // D-695-02: 401을 받은 토큰을 함께 보낸다 — 그새 폰이 새 토큰을 받아 두었으면 기기를 또 등록하지 않고 그것을 쓴다
+      const [t, info] = await Promise.all([
+        DanaCore.getToken({ refresh, stale: refresh ? (cache?.token ?? null) : null }),
+        DanaCore.appInfo(),
+      ])
       cache = { token: t.token, appHeader: `n${info.native}.w${info.web}.b${info.bridge}` }
     }
     return cache

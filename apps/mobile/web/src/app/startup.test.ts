@@ -93,6 +93,25 @@ describe('UT-CMN06-01 F-01 첫 화면 먼저(폰 DB로 열고 받기는 뒤에�
     expect(pickMine([{ id: 'a', relation: 'child' }] as never)?.id).toBe('a')
     expect(pickMine([{ id: 'a' }, { id: 'b' }] as never)).toBeUndefined()
   })
+  it('D-695-02 페르소나별 나: 환자 폰이 받은 보호자 줄(self)을 나로 고르지 않는다', () => {
+    const G = { id: 'g', relation: 'self' } // 보호자(엄마)
+    const V = { id: 'v', relation: 'parent' } // 보호자가 만든 가상 환자
+    const P = { id: 'p', relation: 'self' } // 환자 먼저 가입한 본인
+    const l = (g: string, p: string) => ({ id: g + p, guardian_id: g, person_id: p })
+    // 환자 혼자: 그대로
+    expect(pickMine([P] as never, null, [l('p', 'p')] as never)?.id).toBe('p')
+    // 보호자만 · 가상 환자(보호자 폰): 보호자 자신
+    expect(pickMine([G, V] as never, null, [l('g', 'g'), l('g', 'v')] as never)?.id).toBe('g')
+    // 가상 환자에 환자 폰이 합류(PG-03): 보호자 줄 · 환자 줄을 받지만 나는 환자
+    expect(pickMine([G, V] as never, null, [l('g', 'v')] as never)?.id).toBe('v')
+    // 환자 먼저 → 보호자 연결(PG-01): 보호자 폰은 보호자, 환자 폰은 환자
+    expect(pickMine([P, G] as never, null, [l('p', 'p'), l('g', 'p'), l('g', 'g')] as never)?.id).toBe('g')
+    expect(pickMine([G, P] as never, null, [l('p', 'p'), l('g', 'p')] as never)?.id).toBe('p')
+    // 아이(아이 폰): 아이 줄 하나
+    expect(pickMine([{ id: 'k', relation: 'child' }, G] as never, null, [l('g', 'k')] as never)?.id).toBe('k')
+    // 기억해 둔 나가 있으면 그것
+    expect(pickMine([G, V] as never, 'v', [l('g', 'g'), l('g', 'v')] as never)?.id).toBe('v')
+  })
   it('F-03 사람이 있던 폰이 받기 뒤 비었으면(해제) revoked', async () => {
     const store = memoryStore('local')
     await store.write('person', { id: 'p1', relation: 'self', display_name: '하늘이' })

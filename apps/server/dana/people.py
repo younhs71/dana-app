@@ -389,6 +389,17 @@ def accept_invite(
         if not shared:
             raise errors.fail(errors.NEED_SHARE_CONSENT)
         relation = getattr(row, "guardian_name", None)
+        cl = TABLES["care_link"]
+        if actor.person_id:
+            from . import access
+
+            with bypass(db):
+                pair = sa.and_(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)
+                old = db.execute(sa.select(cl).where(pair)).first()
+            # D-695-01 · R-02: 이미 이 환자와 이어진 보호자 폰이 같은 환자의 두 번째 초대(다른 관계)를 열면
+            # 관계를 덮지 않고 안내만 한다(초대는 쓰지 않은 채로 둔다)
+            if old is not None and old.deleted_at is None and access.PAIR_RULE and str(target) != actor.person_id:
+                raise errors.fail(errors.ROLE_FIXED, role="보호자")
         if not actor.person_id:
             # R-03: 이름은 이어진 뒤 OGM에서 받는다 — 그때까지 초대의 관계(없으면 '보호자')로
             me = {**(me or {}), "display_name": (me or {}).get("display_name") or relation or "보호자"}
@@ -396,7 +407,6 @@ def accept_invite(
             mine = create_person(db, actor, {**me, "id": mid, "relation": "self", "phone_kind": "own"}, guardian_id=mid)
             attach_device(db, device, mine, "guardian_phone")
         actor.grant(db, target, row.permission or "manage")
-        cl = TABLES["care_link"]
         with bypass(db):
             old = db.execute(sa.select(cl).where(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)).first()
         if old is None:

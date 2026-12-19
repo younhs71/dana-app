@@ -3,6 +3,7 @@ import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
 import { nowDate } from '../app/clock'
 import { localToDate } from '../app/time'
+import { rememberMe } from '../app/myself'
 
 /**
  * 화면이 기록을 읽고 쓰는 단 하나의 길(아키텍처 가-7: 화면은 서버를 기다리지 않는다).
@@ -62,6 +63,8 @@ export const nativeStore: Store = {
   async sync() {
     const r = await DanaCore.syncNow()
     setHeld(r.held ?? 0)
+    // D-695-02: 이 기기의 사람(서버가 정한 '나')을 기억해 둔다(옛 네이티브는 보내지 않음)
+    if (r.me) rememberMe(r.me)
     return r.ok
   },
   alarmStatus: () => DanaCore.alarmStatus(),
