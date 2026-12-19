@@ -22,6 +22,8 @@ export interface Invites {
     code?: string
     link_token?: string
     me?: { display_name: string }
+    /** 정의 v4.2 1.1: 코드는 역할 안에서만 — 환자 길은 폰 잇기 초대만(patient_phone), 보호자 길은 보호자 초대만 */
+    expect?: 'guardian_phone' | 'patient_phone'
   }): Promise<{ person_id: string; role: string; guardian_name?: string; relation?: string; me?: string }>
   /** 희성님 12/12 23:14: 코드(10분)가 지나면 '새 코드 받기' — 같은 초대에 새 코드, 링크(7일)는 그대로 */
   renewCode(inviteId: string): Promise<Pick<Invite, 'code' | 'code_expires_at'>>
@@ -105,7 +107,7 @@ export const demoInvites: Invites = {
   renewCode: async () => ({ code: '615203', code_expires_at: '2026-12-07T00:50:00Z' }),
 }
 
-/** 초대 링크(앱 링크). 받은 폰에서 열면 OGL/K1 */
+/** 가족초대 링크(앱 링크, 정의 v4.2 1장: `/i/` 주소가 곧 가족초대 구분자 family). 받은 폰에서 열면 OGL/K1 */
 export function inviteUrl(token: string): string {
   return `https://dana.yoonmaru.com/i/${encodeURIComponent(token)}`
 }

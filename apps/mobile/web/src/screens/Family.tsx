@@ -135,6 +135,10 @@ export function InviteAccept(props: {
   /** relation: 초대에 담긴 관계(보호자 폰일 때, 설계 v4.1 R-03 — OGM의 처음 값) */
   onDone: (me: string, role: string, relation?: string) => void
   link?: string | null
+  /** 정의 v4.2 1.1: 들어온 길이 받을 초대 역할(보호자 길 OG1 = guardian_phone, 환자 길 OP1s = patient_phone) */
+  expect?: 'guardian_phone' | 'patient_phone'
+  /** 환자용 변형(OG2p, OP1s '가족이 먼저 나를 등록했어요'): 보호자 진행 막대(연결 · 알림) 없이 */
+  patient?: boolean
 }) {
   const app = useApp()
   const [link, setLink] = useState(props.link ?? null)
@@ -146,7 +150,10 @@ export function InviteAccept(props: {
     setError('')
     try {
       // 설계 v4.1 R-03: 보호자 이름은 이어진 뒤 OGM에서 받는다(서버는 그때까지 초대의 관계로 둔다)
-      const out = await app.invites.accept(linkToken ? { link_token: linkToken } : { code })
+      // 링크(구분자 family)는 역할을 초대가 정한다. 코드 · QR은 들어온 길의 역할만(expect)
+      const out = await app.invites.accept(
+        linkToken ? { link_token: linkToken } : { code, ...(props.expect ? { expect: props.expect } : {}) },
+      )
       // D-054: 이어진 뒤 받아 오기가 늦어도 화면을 붙잡지 않는다(8초 넘으면 다음으로, 받기는 뒤에서 이어짐)
       // R7 K1 부르는 말: 8초 넘게 받으면 먼저 다음 화면으로 가지만, 받기가 끝나면 다시 그리게(bump) — K1이 '가족'에 머물지 않게
       const got = app.store
@@ -172,9 +179,9 @@ export function InviteAccept(props: {
       className="intro"
       title=""
       onBack={props.onBack}
-      progress={[1, 2]}
-      fill={link ? 100 : 66} /* B4 v4.9: OGL 받은 링크 100 · OG2 6자리 코드 66 */
-      steps={['연결', '알림']}
+      progress={props.patient ? undefined : [1, 2]}
+      fill={props.patient ? undefined : link ? 100 : 66} /* B4 v4.9: OGL 받은 링크 100 · OG2 6자리 코드 66 */
+      steps={props.patient ? undefined : ['연결', '알림']}
       footer={
         <>
           <Next
@@ -201,7 +208,7 @@ export function InviteAccept(props: {
       ) : (
         <>
           <Ask
-            kicker="연결 · 코드"
+            kicker={props.patient ? '가족이 먼저 나를 등록했어요' : '연결 · 코드'}
             q={<>6자리 코드를 넣어 주세요</>}
             why="상대 폰의 더보기 › 가족 › 초대에 보여요. 10분 동안 쓸 수 있어요."
           />

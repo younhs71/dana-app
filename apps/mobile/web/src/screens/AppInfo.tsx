@@ -7,7 +7,7 @@ import { appFeatures } from '../data/localPrefs'
 import { markUpdateRequired, openDownload, shareLink, versionNeedsUpdate } from '../data/update'
 import licenses from '../data/licenses.json'
 import { useBack } from '../ui/back'
-import { Choice, ICONS, Screen } from '../ui/kit'
+import { Choice, ICONS, Next, Screen } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 
 /** I-042 이 화면 묶음을 만든 커밋(7자리). CI가 VITE_COMMIT으로 넣는다 */
@@ -236,9 +236,12 @@ export function UpdateRequired(props: { open?: (url: string) => void } = {}) {
   )
 }
 
-/** X15 앱 추천하기(FR-PLT-009): 정해진 소개 글 미리 보기 + 공유. 이름 · 병 · 기록 없음, 보상 없음 */
+/**
+ * X15 앱 추천하기(FR-PLT-009, 명세 v4.21 일반초대): 정해진 소개 글(B4 v4.17 그대로) + `/download?k=g` 링크.
+ * 이름 · 병 · 기록 없음, 보상 없음. 가족초대(`/i/`)와 섞지 않는다 — 받는 사람은 일반 신규 인트로(O00부터)
+ */
 export function recommendText(link: string) {
-  return `약 먹는 시간과 아픈 곳을 가족과 함께 챙기는 앱 '다나'를 써 보세요. 약 시간에 알려 주고, 먹었는지와 아픈 곳을 같이 볼 수 있어요.\n${link}`
+  return `아픈 사람과 가족이 약과 몸 상태를 같이 챙기는 앱, 다나예요. 약 시간에 알려 주고 기록을 가족과 같이 볼 수 있어요.\n${link}`
 }
 
 export function Recommend(props: { onBack: () => void }) {
@@ -262,14 +265,17 @@ export function Recommend(props: { onBack: () => void }) {
     }
   }
   return (
-    <Screen id="X15" title="앱 추천하기" onBack={props.onBack}>
-      <p className="sub">이렇게 보내져요(이름 · 병 · 기록은 들어가지 않아요)</p>
+    <Screen
+      id="X15"
+      title="앱 추천하기"
+      onBack={props.onBack}
+      footer={<Next label="공유하기" testid="share" onClick={() => share()} />}
+    >
+      <p className="sub">이렇게 보내져요</p>
       <div className="card" data-testid="X15-preview" style={{ whiteSpace: 'pre-wrap' }}>
         {text}
       </div>
-      <button className="btn primary" data-testid="X15-share" onClick={() => void share()}>
-        공유하기
-      </button>
+      <p className="sub">이름 · 병 · 기록은 들어가지 않아요. 보상은 없어요.</p>
       {note && <p className="notice">{note}</p>}
     </Screen>
   )

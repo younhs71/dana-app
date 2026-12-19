@@ -46,6 +46,8 @@ class AcceptIn(BaseModel):
     code: str | None = Field(default=None, pattern=r"^\d{6}$")
     # 보호자 폰이 처음 들어올 때 자기 사람(부르는 이름)
     me: PersonIn | None = None
+    # 정의 v4.2 1.1: 들어온 길이 기대하는 초대 역할(환자 길 = patient_phone, 보호자 길 = guardian_phone). 없으면 둘 다
+    expect: Literal["guardian_phone", "patient_phone"] | None = None
 
 
 @router.post("/me/person", status_code=201, response_model=PersonOut)
@@ -109,7 +111,13 @@ def accept_invite(
     if not body.link_token and not body.code:
         raise errors.fail(errors.INVALID_REQUEST)
     out = people.accept_invite(
-        db, actor, device, link_token=body.link_token, code=body.code, me=body.me.model_dump() if body.me else None
+        db,
+        actor,
+        device,
+        link_token=body.link_token,
+        code=body.code,
+        me=body.me.model_dump() if body.me else None,
+        expect=body.expect,
     )
     db.commit()
     return out

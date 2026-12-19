@@ -15,24 +15,53 @@ export interface TransferTicket {
 export interface Transfers {
   /** X7t 새 번호 받기(앞 번호는 바로 못 씀) */
   create(): Promise<TransferTicket>
+  /** X3 '새 폰 이어 주기'(정의 v4.2 M2): 이어진 가족의 새 폰이 넣을 번호(10분 · 한 번) */
+  forFamily(personId: string): Promise<TransferTicket>
   /** O03a 옮겨오기: QR 내용 또는 번호 */
   claim(input: { qr?: string; code?: string }): Promise<{ person_id: string; role: string }>
 }
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
+/** 명세 v4.21 O03a 오류 문구(틀림 · 지남 · 이미 씀은 한 문구 — 어느 쪽인지 알려 주지 않음) */
 export const TRANSFER_ERRORS: Record<string, string> = {
-  DEV0004: '번호가 맞지 않거나 지났어요. 예전 폰에서 새 번호를 받아 주세요',
-  DEV0005: '번호를 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요',
-  FAM0002: '이 폰은 이미 다나를 쓰고 있어요',
+  DEV0004: '번호가 맞지 않거나 시간이 지났어요',
+  DEV0005: '너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요',
+  FAM0002: '이 폰은 이미 쓰고 있어요. 더보기 › 처음부터 다시 한 뒤 옮겨 주세요',
+  DEV0006: '이 가족은 이어진 폰이 없어요. 가족 초대의 폰 잇기를 써 주세요',
+}
+/** 카메라 허락을 거절했을 때(명세 v4.21 O03a) */
+export const CAMERA_DENIED = '6자리 번호로 옮길 수 있어요'
+
+/** 잠금(DEV0005)인지 — 잠금 중에는 [옮겨오기]를 끈다 */
+export function isLocked(e: unknown): boolean {
+  return e instanceof TransferError && e.code === 'DEV0005'
 }
 
-export class TransferError extends Error {}
+export class TransferError extends Error {
+  constructor(
+    message: string,
+    readonly code = '',
+  ) {
+    super(message)
+  }
+}
 
 export function serverTransfers(call: Call): Transfers {
   return {
     async create() {
       const r = await call<TransferTicket>({ method: 'POST', path: '/v1/transfers', body: {} }).catch(() => null)
+      if (!r || r.status !== 201 || !r.data) throw failOf(r)
+      return r.data
+    },
+    async forFamily(personId) {
+      const r = await call<TransferTicket & { code?: string }>({
+        method: 'POST',
+        path: '/v1/transfers/family',
+        body: { person_id: personId },
+      }).catch(() => null)
+      if (r && r.status === 409 && r.data?.code === 'DEV0006')
+        throw new TransferError(TRANSFER_ERRORS.DEV0006, 'DEV0006')
       if (!r || r.status !== 201 || !r.data) throw failOf(r)
       return r.data
     },
@@ -44,7 +73,10 @@ export function serverTransfers(call: Call): Transfers {
       }).catch(() => null)
       if (!r || r.status >= 500) throw failOf(r)
       if (r.status !== 200 || !r.data?.person_id)
-        throw new TransferError(TRANSFER_ERRORS[r.data?.code ?? ''] ?? '옮겨 오지 못했어요. 다시 눌러 주세요')
+        throw new TransferError(
+          TRANSFER_ERRORS[r.data?.code ?? ''] ?? '옮겨 오지 못했어요. 다시 눌러 주세요',
+          r.data?.code ?? '',
+        )
       return r.data
     },
   }
@@ -53,6 +85,7 @@ export function serverTransfers(call: Call): Transfers {
 /** 브라우저(서버 없음) */
 export const offlineTransfers: Transfers = {
   create: () => Promise.reject(new NeedNetwork('서버 없음')),
+  forFamily: () => Promise.reject(new NeedNetwork('서버 없음')),
   claim: () => Promise.reject(new NeedNetwork('서버 없음')),
 }
 
@@ -64,5 +97,32 @@ export const demoTransfers: Transfers = {
     code: '731204',
     expires_at: '2026-12-08T00:30:00Z',
   }),
-  claim: () => Promise.reject(new TransferError('번호가 맞지 않거나 지났어요. 예전 폰에서 새 번호를 받아 주세요')),
+  forFamily: async () => ({
+    transfer_id: 'demo-family',
+    qr: 'dana-transfer:demo-family',
+    code: '508317',
+    expires_at: '2026-12-08T00:10:00Z',
+  }),
+  claim: () => Promise.reject(new TransferError(TRANSFER_ERRORS.DEV0004, 'DEV0004')),
+}
+
+/**
+ * 명세 v4.21 O03a: 옮긴 뒤 기록 받기에 실패하면 도착 화면(C7 · G5) 위 '기록을 받아 오는 중이에요' 줄 + 자동 다시 받기.
+ * 표시는 이 폰에만(폰 저장소) 둔다.
+ */
+const MOVE_PENDING = 'dana.movePending'
+export function markMovePending(on: boolean) {
+  try {
+    if (on) localStorage.setItem(MOVE_PENDING, '1')
+    else localStorage.removeItem(MOVE_PENDING)
+  } catch {
+    /* 저장소를 못 쓰면 줄만 안 보인다 */
+  }
+}
+export function movePending(): boolean {
+  try {
+    return localStorage.getItem(MOVE_PENDING) === '1'
+  } catch {
+    return false
+  }
 }

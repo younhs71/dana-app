@@ -1,24 +1,43 @@
-"""초대 링크 https://dana.yoonmaru.com/i/{토큰} (배포 때 이 주소를 API로 잇는다).
+"""가족초대 링크 https://dana.yoonmaru.com/i/{토큰} (배포 때 이 주소를 API로 잇는다).
 
+- `/i/` 주소 자체가 가족초대 구분자(family)다. 일반초대(앱 추천)는 `/download?k=g`(정의 v4.2 1장).
 - 앱이 있으면 안드로이드가 앱으로 바로 연다(앱 링크, assetlinks.json으로 확인).
-- 앱이 없으면 이 쪽이 열린다: 설치 안내와 '코드로 잇기' 안내만. 토큰은 화면에 다시 쓰지 않는다.
+- 앱이 없으면 이 쪽이 열린다(G1): 설치 안내 + 6자리 코드(명세 v4.21). 설치를 거치며 링크가 사라지면
+  보호자는 '보호자예요 › 6자리 코드로 이을게요', 환자 · 아이 폰은 '환자예요 › 가족이 먼저 나를 등록했어요'에 넣는다.
+  토큰은 화면에 다시 쓰지 않는다.
 """
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+import html
 
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import HTMLResponse, JSONResponse
+from sqlalchemy.orm import Session
+
+from .. import people
 from ..config import settings
+from ..db import get_db
 
 router = APIRouter(include_in_schema=False)
 
 PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>다나 초대</title>
+<title>다나 가족 초대</title>
 <body style="font-family:sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;line-height:1.6">
 <h1>다나 가족 초대</h1>
 <p>다나 앱을 설치한 뒤 이 링크를 다시 눌러 주세요.</p>
-<p>또는 앱에서 <b>시작하기 › 초대를 받았어요</b>를 누르고, 가족 폰에 보이는 6자리 코드를 넣어 주세요.</p>
+{code}
 </body></html>"""
+
+CODE = """<p>링크가 열리지 않으면 앱에서 <b>{where}</b>를 누르고 아래 코드를 넣어 주세요.</p>
+<p style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center">{code}</p>
+<p>10분 동안 쓸 수 있어요. 지나면 이 페이지를 다시 열어 주세요.</p>"""
+
+WHERE = {
+    "guardian_phone": "보호자예요 › 6자리 코드로 이을게요",
+    "patient_phone": "환자예요 › 가족이 먼저 나를 등록했어요",
+}
+
+GONE = "<p>이 초대는 이미 썼거나 기한(7일)이 지났어요. 가족에게 새 초대를 부탁해 주세요.</p>"
 
 
 @router.get("/.well-known/assetlinks.json")
@@ -41,5 +60,12 @@ def assetlinks() -> JSONResponse:
 
 
 @router.get("/i/{token}", response_class=HTMLResponse)
-def invite_page(token: str) -> HTMLResponse:  # noqa: ARG001 — 토큰은 앱이 읽는다
-    return HTMLResponse(PAGE, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+def invite_page(token: str, db: Session = Depends(get_db)) -> HTMLResponse:
+    found = people.page_code(db, token) if len(token) <= 120 else None
+    db.commit()
+    if found is None:
+        body = GONE
+    else:
+        role, code = found
+        body = CODE.format(where=WHERE.get(role, WHERE["guardian_phone"]), code=html.escape(f"{code[:3]} {code[3:]}"))
+    return HTMLResponse(PAGE.format(code=body), headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})

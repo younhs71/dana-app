@@ -498,7 +498,7 @@ class Transfer(Base):
     person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), index=True)
     from_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
     to_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
-    # qr / code / manual(운영자 수동, 관리자 6번 — 관리자 웹 P0)
+    # qr / code / manual(운영자 수동, 관리자 6번 — 관리자 웹 P0) / family(가족 도움 M2, 정의 v4.2)
     method: Mapped[str | None] = mapped_column(String(10), nullable=True)
     token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     code_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)

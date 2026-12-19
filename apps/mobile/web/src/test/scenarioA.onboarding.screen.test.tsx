@@ -42,9 +42,10 @@ async function toOP2(year?: number) {
 }
 
 describe('인트로 · 직접 해보기', () => {
-  it('UT-O00-04: 초대 링크로 열면 O00이 아니라 OG1(링크 모드)부터 시작', () => {
+  it('UT-O00-04 · IT-V4-040N: 가족초대 링크로 열면 O00 · O03 · 역할 선택 없이 OGL(받은 링크)부터(명세 v4.21)', () => {
     renderWith(<Onboarding onDone={vi.fn()} link="tok-1" />)
-    expect(at()).toBe('OG1')
+    expect(at()).toBe('OGC')
+    expect(screen.getByText('가족이 보낸 초대예요')).toBeTruthy()
   })
 
   it('UT-O02-05: 곳·정도를 고르고 저장하면 완료 문구가 뜨고 서버·폰 DB에 증상 기록이 생기지 않는다(연습)', async () => {
@@ -93,13 +94,13 @@ describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
     await tap('OP2-next')
     expect(at()).toBe('OP4')
   })
-  it('UT-OP2-10: 어른 → 다음 → OP4 없이 OP5', async () => {
+  it('UT-OP2-10: 어른 → 다음 → OP4 없이 OP7(명세 v4.21 OP5 삭제)', async () => {
     await toOP2(THIS_YEAR - 40)
     await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
-    expect(at()).toBe('OP5')
+    expect(at()).toBe('OP7')
   })
-  it('UT-OP2-11: 법정대리인 판단 경계 — 14세까지는 OP4, 15세부터는 OP5', async () => {
+  it('UT-OP2-11: 법정대리인 판단 경계 — 14세까지는 OP4, 15세부터는 OP7', async () => {
     await toOP2(THIS_YEAR - 14)
     await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
@@ -108,7 +109,7 @@ describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
     await type('OP2-year', String(THIS_YEAR - 15))
     await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
-    expect(at()).toBe('OP5')
+    expect(at()).toBe('OP7')
   })
   async function toOP4() {
     await toOP2(THIS_YEAR - 10)
@@ -130,38 +131,37 @@ describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
     await tap('OP4-chip-엄마')
     expect(off('OP4-next')).toBe(true)
   })
-  it('UT-OP4-05: 체크 + 엄마 → 확인했어요 → OP5', async () => {
+  it('UT-OP4-05: 체크 + 엄마 → 확인했어요 → OP7(명세 v4.21 OP5 삭제)', async () => {
     await toOP4()
     await tap('OP4-agree-all')
     await tap('OP4-chip-엄마')
     expect(off('OP4-next')).toBe(false)
     await tap('OP4-next')
-    expect(at()).toBe('OP5')
+    expect(at()).toBe('OP7')
   })
 })
 
-describe('나누기 선택(OP5) · 동의(OP5a)', () => {
+describe('동의(OP5a, 명세 v4.21: OP5를 합쳐 늘 나옴)', () => {
   async function toOP5() {
     await toOP2(THIS_YEAR - 40)
     await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
-    expect(at()).toBe('OP5')
+    expect(at()).toBe('OP7')
   }
   /** OP5 → OP7(병 건너뛰기) → MN1 나중에 → (나누면) OP5a */
   async function toOP5a() {
     await toOP5()
-    await tap('OP5-share')
-    await tap('OP5-next')
     await tap('OP7-unknown')
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
   }
-  it('UT-OP5-04: 혼자만 봐요 → 다음 → 동의(OP5a) 없이 저장 → O10', async () => {
+  it('UT-OP5-04 · IT-V4-061N: OP5a 혼자만 볼게요 → 나누기 동의 거절로 저장 → O10(가족 초대 없음)', async () => {
     await toOP5()
-    await tap('OP5-alone')
-    await tap('OP5-next')
     await tap('OP7-unknown')
     await tap('MN1-later')
+    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '혼자만 볼게요'
+    await waitFor(() => expect(at()).toBe('OP5a'))
+    await tap('OP5a-alone')
     await waitFor(() => expect(at()).toBe('O10'))
   })
   it('UT-OP5a-02: 아무것도 체크 안 함 → 동의 버튼 비활성', async () => {
@@ -197,8 +197,6 @@ describe('나누기 선택(OP5) · 동의(OP5a)', () => {
     await type('OP2-year', String(THIS_YEAR - 40))
     await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
-    await tap('OP5-share')
-    await tap('OP5-next')
     await tap('OP7-unknown')
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
@@ -216,8 +214,10 @@ describe('초대 코드 연결(OGC)', () => {
     await tap('O00-next')
     await tap('O01-next')
     await tap('O02-next')
-    await tap('O03-invited')
+    await tap('O03-guardian')
     await tap('O03-next')
+    await tap('OG1-code')
+    await tap('OG1-next')
     expect(at()).toBe('OGC')
     return onDone
   }
@@ -245,13 +245,19 @@ describe('초대 코드 연결(OGC)', () => {
     await type('OGC-code', '123456')
     await tap('OGC-next')
     await waitFor(() => expect(at()).toBe('OGM'))
-    expect(accept).toHaveBeenCalledWith({ code: '123456' })
+    // 정의 v4.2 1.1: 보호자 길 코드는 보호자 초대만
+    expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'guardian_phone' })
   })
-  it('UT-OGC-09: 연결하기 → 아이 폰으로 연결 → 인트로를 끝내고 아이 화면(K1)으로', async () => {
-    const onDone = await toOGC(ok('patient_phone'))
-    await type('OGC-code', '123456')
-    await tap('OGC-next')
+  it('UT-OGC-09 · IT-V4-043E: 환자예요 › 가족이 먼저 나를 등록했어요 › 코드 → 폰 잇기 초대만 받고 인트로 끝(아이 화면 K1 · 가상 환자 방)', async () => {
+    const accept = ok('patient_phone')
+    const onDone = vi.fn()
+    renderWith(<Onboarding onDone={onDone} />, makeCtx(invitesOf(accept)))
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-registered']) await tap(id)
+    expect(at()).toBe('OG2p')
+    await type('OG2p-code', '123456')
+    await tap('OG2p-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'patient_phone' })
   })
   it('UT-OGC-10: 틀린 코드 → 오류 문구, 칸 유지', async () => {
     await toOGC(vi.fn(async () => Promise.reject(new InviteError(INVITE_ERRORS.FAM0003))))

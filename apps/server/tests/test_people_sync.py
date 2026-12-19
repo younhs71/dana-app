@@ -585,7 +585,7 @@ def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001
     from dana import config
 
     r = client.get("/i/abcdefghijklmnopqrstuvwxyz012345")
-    assert r.status_code == 200 and "abcdefghijklmnop" not in r.text and "6자리 코드" in r.text
+    assert r.status_code == 200 and "abcdefghijklmnop" not in r.text and "다나 가족 초대" in r.text
     assert client.get("/.well-known/assetlinks.json").status_code == 404
     monkeypatch.setattr(config.settings(), "android_cert_sha256", "AA:BB")
     j = client.get("/.well-known/assetlinks.json").json()

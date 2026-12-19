@@ -40,7 +40,7 @@ import { Home } from './screens/Home'
 import { More } from './screens/More'
 import { MyMeds } from './screens/MyMeds'
 import { Display } from './screens/Display'
-import { MoveOut } from './screens/Transfer'
+import { FamilyMove, MoveOut } from './screens/Transfer'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { startUp, wakeServer } from './app/startup'
@@ -93,6 +93,7 @@ type Route =
   | { name: 'askView'; id: string }
   | { name: 'bug'; category?: string; note?: string }
   | { name: 'joinInvite'; link: string | null }
+  | { name: 'familyMove'; person: string; who: string }
   | { name: 'bugDone'; ticket: Ticket }
 
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
@@ -362,8 +363,11 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
               onBack={back}
               invite={() => open({ name: 'invite' })}
               join={() => open({ name: 'joinInvite', link: null })}
+              move={(person, who) => open({ name: 'familyMove', person, who })}
             />
           )
+        case 'familyMove':
+          return <FamilyMove person={route.person} name={route.who} onBack={back} />
         case 'prn':
           return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
         case 'bundle':

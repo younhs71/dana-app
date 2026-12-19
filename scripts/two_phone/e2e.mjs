@@ -204,10 +204,6 @@ try {
       await press(mom, tid(mom, 'OP4-chip-엄마'), '엄마')
       await tap(mom, 'OP4-next')
     },
-    OP5: async () => {
-      await press(mom, tid(mom, 'OP5-share'), '가족과 같이 봐요')
-      await tap(mom, 'OP5-next')
-    },
     OP7: () => tapText(mom, /아직 몰라요/), // TEXT
     OP9: () => tap(mom, 'OP9-next'), // 약 등록하러 가기
     OM1: () => tapIn(mom, 'OM1-choice', '직접 적기'),
@@ -258,13 +254,15 @@ try {
     O00: () => tap(kid, 'O00-next'),
     O01: () => tap(kid, 'O01-next'),
     O02: () => tap(kid, 'O02-next'),
+    // 명세 v4.21: '초대를 받았어요' 칸 삭제 — 아이 · 환자 폰 코드는 환자예요 › OP1s '가족이 먼저 나를 등록했어요'(OG2p)
     O03: async () => {
-      await tap(kid, 'O03-invited')
+      await tap(kid, 'O03-patient')
       await tap(kid, 'O03-next')
     },
-    OGC: async () => {
-      await fill(kid, 'OGC-code', code)
-      await tap(kid, 'OGC-next')
+    OP1s: () => tap(kid, 'OP1s-registered'),
+    OG2p: async () => {
+      await fill(kid, 'OG2p-code', code)
+      await tap(kid, 'OG2p-next')
     },
     K1: () => tapSure(kid, 'K1-start'),
   }
