@@ -1,4 +1,4 @@
-import { checkNames, type Checked, type DrugDict } from './drugDict'
+import { checkNames, mergeEchoes, type Checked, type DrugDict } from './drugDict'
 import { parseEnvelope, type Envelope, type OcrLine } from './envelope'
 import { fromNano, mixNano } from './nano'
 
@@ -33,7 +33,7 @@ export async function readEnvelope(
   },
 ): Promise<PhotoRead> {
   const envelope = parseEnvelope(lines, today)
-  const meds = checkNames(envelope, dict)
+  const meds = mergeEchoes(checkNames(envelope, dict))
   if (!namesMissing(meds, !!dict)) {
     native.dropPhoto().catch(() => undefined)
     return { envelope, meds, viaNano: false }
@@ -47,7 +47,7 @@ export async function readEnvelope(
   const mixed = envelope.meds.length
     ? mixNano(envelope, nano)
     : { ...envelope, meds: nano.meds, received: envelope.received ?? nano.received }
-  const mixedMeds = checkNames(mixed, dict)
+  const mixedMeds = mergeEchoes(checkNames(mixed, dict))
   const better = dict ? sure(mixedMeds) > sure(meds) : mixedMeds.length > meds.length
   return better ? { envelope: mixed, meds: mixedMeds, viaNano: true } : { envelope, meds, viaNano: false }
 }
