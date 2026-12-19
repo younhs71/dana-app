@@ -128,3 +128,40 @@ describe('약봉투 표 + 설명 칸 배치(12/19 실기기 약봉투)', () => {
     expect(fromRead(e, ms, dict, { start: '2026-12-19' } as never).clear).toBe(true)
   })
 })
+
+describe('사전에 없는 약이 두 곳에서 똑같이 읽힘(12/19 희성님)', () => {
+  const L = (text: string, x: number, y: number, w = text.length * 22) => ({ text, x, y, w, h: 24 })
+  const head = [L('투약량', 420, 100), L('횟수', 520, 100), L('일수', 600, 100)]
+  const row = (n: string, y: number) => [L(n, 40, y), L('1', 440, y), L('3', 530, y), L('4', 610, y)]
+
+  it('표와 설명 칸 이름이 글자까지 같고 횟수를 읽었으면 확인 없이(✓)', () => {
+    const e = parseEnvelope([...head, ...row('가상없는약정', 140), L('가상없는약정', 40, 600)], '2026-12-19')
+    const ms = mergeEchoes(checkNames(e, dict))
+    expect(names(ms)).toEqual([['가상없는약정', 1, 3, 4, false]])
+    expect(fromRead(e, ms, dict, { start: '2026-12-19' } as never).clear).toBe(true)
+  })
+
+  it('한 곳에만 나오면 지금처럼 확인', () => {
+    const e = parseEnvelope([...head, ...row('가상없는약정', 140)], '2026-12-19')
+    expect(checkNames(e, dict)[0].needsCheck).toBe(true)
+  })
+
+  it('두 곳 글자가 조금 다르면(오인식 가능) 확인', () => {
+    const e = parseEnvelope([...head, ...row('가상없는약정', 140), L('가상엾는약정', 40, 600)], '2026-12-19')
+    expect(mergeEchoes(checkNames(e, dict))[0].needsCheck).toBe(true)
+  })
+
+  it('사전에 함량이 여럿인데 함량을 못 읽은 약은 두 번 읽혀도 함량을 묻는다(ER-16)', () => {
+    const d2 = new DrugDict({
+      ...FILE,
+      items: [
+        ...FILE.items,
+        ['21', '가상함량정100mg', '가상함량정100밀리그램', null, 0],
+        ['22', '가상함량정200mg', '가상함량정200밀리그램', null, 0],
+      ],
+    })
+    const e = parseEnvelope([...head, ...row('가상함량정', 140), L('가상함량정', 40, 600)], '2026-12-19')
+    const r = fromRead(e, mergeEchoes(checkNames(e, d2)), d2, { start: '2026-12-19' } as never)
+    expect(r.clear).toBe(false)
+  })
+})

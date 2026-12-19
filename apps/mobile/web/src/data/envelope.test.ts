@@ -79,7 +79,7 @@ describe('UT-COM-11 약봉투 읽기', () => {
 
   it('머리말·안내 줄은 약으로 잡지 않고, 같은 약은 한 번만', () => {
     const e = parseEnvelope(L('약품명', '복약 주의사항', '약A정 1/2', '약A정 1/2', '보관 방법 실온'), TODAY)
-    expect(e.meds).toEqual([{ name: '약A정', amount: 0.5, unit: '정', times: null, days: null }])
+    expect(e.meds).toEqual([{ name: '약A정', amount: 0.5, unit: '정', times: null, days: null, readTwice: true }])
   })
 
   it('미래 날짜는 받은 날이 아니다, 조제일이 없으면 가장 최근 날짜', () => {

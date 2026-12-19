@@ -329,7 +329,8 @@ export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
     const fix = dict.misread(m.name)
     if (fix) return { ...m, needsCheck: true, suggest: fix.name, itemSeq: fix.itemSeq, how: fix.how }
     const hit = dict.match(m.name, m.code)
-    if (!hit) return { ...m, needsCheck: true }
+    // 사전에 없는 약: 표와 약 설명 칸에서 따로 읽은 이름이 글자까지 같고 하루 횟수를 읽었으면 믿는다(12/19 희성님)
+    if (!hit) return { ...m, needsCheck: !(m.readTwice && m.times !== null) }
     const far = hit.how === 'code' && editRatio(core(key(m.name)), core(key(hit.name))) < CODE_NAME_MIN
     if (hit.how === 'near' || far)
       return { ...m, needsCheck: true, suggest: hit.name, itemSeq: hit.itemSeq, how: hit.how }
@@ -402,6 +403,11 @@ export function mergeEchoes(meds: Checked[]): Checked[] {
     keep.times = keep.times ?? drop.times
     keep.days = keep.days ?? drop.days
     if (!keep.code && drop.code) keep.code = drop.code
+    if (core(key(keep.name)) === core(key(drop.name))) {
+      keep.readTwice = true
+      // 사전에 없는 이름도 두 곳이 글자까지 같으면 믿는다(checkNames와 같은 규칙)
+      if (!keep.itemSeq && !keep.suggest && keep.times !== null) keep.needsCheck = false
+    }
     if (!keep.when && drop.when) keep.when = drop.when
     if (!sureHit(keep) && sureHit(drop)) {
       keep.name = drop.name
