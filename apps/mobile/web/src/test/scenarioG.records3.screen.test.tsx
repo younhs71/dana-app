@@ -53,7 +53,7 @@ describe('R2 지난 기록 · 추이', () => {
     await click(screen.getByRole('button', { name: '진료 사이' }))
     expect(screen.queryByText(/아직 지난 진료가 없어/)).toBeNull()
   })
-  it('UT-R2-04: 기록이 없으면 안내', async () => {
+  it('UT-R2-04 · IT-R-066E: 기록이 없으면 안내', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(<Trend person={me} />, ctx, me, me)
     await settle(60)

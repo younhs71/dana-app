@@ -52,7 +52,14 @@ const BUTTONS: Record<string, string[]> = {
   SC15: ['새 약 넣기', '그만 먹어요', '알았어요'],
   SC13: ['코드 보기', '알았어요'],
 }
-async function ask(ctx: Ctx, person: string, code: string, body: string, subject = `scenario:${code}:t`, at = Date.now() - 60_000) {
+async function ask(
+  ctx: Ctx,
+  person: string,
+  code: string,
+  body: string,
+  subject = `scenario:${code}:t`,
+  at = Date.now() - 60_000,
+) {
   const r = (await ctx.store.select('chat_room', { person_id: person, kind: 'yeonami' }))[0]
   const id = newId()
   const btns = BUTTONS[code]
@@ -76,7 +83,13 @@ async function ask(ctx: Ctx, person: string, code: string, body: string, subject
 /** 본인 방 + 가족(보호자) 한 명이 이어진 상태 */
 async function withFamily(ctx: Ctx, me: string) {
   const g = newId()
-  await ctx.store.write('person', { id: g, display_name: '엄마', birth_year: 1960, relation: 'parent', phone_kind: 'own' })
+  await ctx.store.write('person', {
+    id: g,
+    display_name: '엄마',
+    birth_year: 1960,
+    relation: 'parent',
+    phone_kind: 'own',
+  })
   await ctx.store.write('care_link', { id: newId(), person_id: me, guardian_id: g, permission: 'manage' })
 }
 const stable = async (ctx: Ctx, me: string) => {

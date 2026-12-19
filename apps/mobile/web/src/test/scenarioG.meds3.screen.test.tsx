@@ -50,13 +50,13 @@ async function bundleOf(
 const myMeds = () => <MyMeds tab={vi.fn()} addMed={vi.fn()} open={vi.fn()} editTime={vi.fn()} prn={vi.fn()} />
 
 describe('M6 내 약', () => {
-  it('UT-M6-02: 약이 없으면 "먹는 중" 빈 상태', async () => {
+  it('UT-M6-02 · IT-R-004E: 약이 없으면 "먹는 중" 빈 상태', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(myMeds(), ctx, me, me)
     await settle()
     expect(screen.getByText(/아직 적은 약이 없어요/)).toBeTruthy()
   })
-  it('UT-M6-03: 끝난 약이 없으면 "끝난 약" 빈 상태', async () => {
+  it('UT-M6-03 · IT-R-004E: 끝난 약이 없으면 "끝난 약" 빈 상태', async () => {
     const { ctx, me } = await selfCtx()
     await bundleOf(ctx, me, '08:00')
     renderWith(myMeds(), ctx, me, me)
@@ -169,7 +169,7 @@ describe('M9 그만 먹기', () => {
     expect(screen.getByTestId('M9-stop').textContent).toMatch(/보관하기/)
     expect(screen.getByRole('button', { name: '그만둘래요' })).toBeTruthy()
   })
-  it('UT-M9-03: 그만둘래요 → 변화 없음', async () => {
+  it('UT-M9-03 · IT-R-008E: 그만둘래요 → 변화 없음', async () => {
     const { ctx, me } = await selfCtx()
     const { b } = await bundleOf(ctx, me, '12:10')
     renderWith(<BundleEdit bundleId={b} onBack={vi.fn()} />, ctx, me, me)
@@ -187,5 +187,17 @@ describe('M9 그만 먹기', () => {
     await waitFor(() => expect(screen.getByText(/알림도 다시 와요/)).toBeTruthy())
     expect((await ctx.store.select('med_bundle', { id: b }))[0].status).toBe('active')
     expect((await ctx.store.select('dose_schedule', { id: sc }))[0].ends_date).toBeNull()
+  })
+})
+
+describe('통합(남은 양 · 한 장 메모)', () => {
+  it('IT-R-016E: 남은 양 정보가 없으면 내 약에 남은 양 띠가 없고 오류도 없음', async () => {
+    const { ctx, me } = await selfCtx()
+    const { m } = await bundleOf(ctx, me, '08:00')
+    await ctx.store.write('medication', { id: m, days_supply: null, ends_date: null })
+    renderWith(myMeds(), ctx, me, me)
+    await settle()
+    expect(screen.getAllByTestId('M6-card').length).toBe(1)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

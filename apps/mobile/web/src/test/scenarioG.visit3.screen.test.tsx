@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays, monthDay } from '../app/time'
 import { newId, todayIso } from '../data/store'
@@ -54,14 +54,14 @@ describe('X8 진료 일정', () => {
     await click(screen.getByTestId('X8-remove-yes'))
     await waitFor(async () => expect((await visits(ctx, me)).length).toBe(0))
   })
-  it('UT-X8-06: 없는 진료 id로 열면 오류 없이 빈 화면', async () => {
+  it('UT-X8-06 · IT-R-070E: 없는 진료 id로 열면 오류 없이 빈 화면', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(<VisitEdit visitId="nope" onDone={vi.fn()} />, ctx, me, me)
     await settle()
     expect(screen.getByText('진료 일정')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '저장' })).toBeNull()
   })
-  it('UT-X8-07: 날짜를 비우면 저장이 막히고 안내가 보임', async () => {
+  it('UT-X8-07 · IT-R-070E: 날짜를 비우면 저장이 막히고 안내가 보임', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(<VisitEdit visitId={null} onDone={vi.fn()} />, ctx, me, me)
     await settle()
@@ -81,7 +81,7 @@ describe('X8 진료 일정', () => {
 })
 
 describe('X9 보여 줄 한 장', () => {
-  it('UT-X9-02: 기록이 없으면 아픈 곳 · 약 모두 "기록이 없어요"', async () => {
+  it('UT-X9-02 · IT-R-073E: 기록이 없으면 아픈 곳 · 약 모두 "기록이 없어요"', async () => {
     const { ctx, me } = await selfCtx()
     const id = await visitAt(ctx, me, addDays(todayIso(), 3))
     renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, me)
@@ -149,5 +149,32 @@ describe('X9 보여 줄 한 장', () => {
     renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, me)
     await settle()
     expect(screen.getByText('적은 이: 직접 1 · 보호자 1')).toBeTruthy()
+  })
+})
+
+describe('통합(진료 뒤 메모 · 한 장 피드백)', () => {
+  it('IT-R-074N: 지난 진료에 적은 메모가 다음 진료 한 장에 "지난 진료 때 들은 말"로 보임', async () => {
+    const { ctx, me } = await selfCtx()
+    const past = await visitAt(ctx, me, addDays(todayIso(), -7))
+    renderWith(<VisitEdit visitId={past} memo onDone={vi.fn()} />, ctx, me, me)
+    await settle()
+    await type(screen.getByLabelText('진료 뒤 메모'), '짠 음식 줄이기')
+    await click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(async () => expect((await visits(ctx, me))[0].memo).toBe('짠 음식 줄이기'))
+    cleanup()
+    const next = await visitAt(ctx, me, addDays(todayIso(), 5))
+    renderWith(<VisitSheet visitId={next} onBack={vi.fn()} />, ctx, me, me)
+    await settle()
+    expect(screen.getByTestId('X9-prev-memo').textContent).toContain('짠 음식 줄이기')
+  })
+  it('IT-R-132E: 한 장 피드백은 한 번 누르면 끝(두 번째 누름이 없음), 마지막 값 하나만 저장', async () => {
+    const { ctx, me } = await selfCtx()
+    const id = await visitAt(ctx, me, addDays(todayIso(), 3))
+    renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, me)
+    await settle()
+    await click(screen.getByRole('button', { name: '네' }))
+    expect(await screen.findByText('알려 주셔서 고마워요')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '아니요' })).toBeNull()
+    expect((await ctx.store.select('visit_sheet', { visit_id: id })).length).toBe(1)
   })
 })
