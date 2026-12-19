@@ -329,10 +329,54 @@ function buildRows(lines: OcrLine[]): Row[] {
       bestScore = sc
     }
   }
-  return best.map((r) => {
-    const pieces = [...r].sort((a, b) => (a.x ?? 0) - (b.x ?? 0))
-    return { text: pieces.map((p) => p.text).join(' '), pieces }
-  })
+  return splitByNames(
+    best.map((r) => {
+      const pieces = [...r].sort((a, b) => (a.x ?? 0) - (b.x ?? 0))
+      return { text: pieces.map((p) => p.text).join(' '), pieces }
+    }),
+  )
+}
+
+/**
+ * 한 줄로 묶였는데 약 이름 조각이 둘 이상이고 세로 자리가 다르면(위아래 두 약 줄이 붙음) 이름마다 줄을 나눈다(D-617-11 재발 2).
+ * 묶음 각도·키 큰 조각 때문에 위아래 표 줄이 한 줄이 되면 아래 약이 통째로 빠지고 그 숫자가 위 약에 붙었다.
+ * 조각마다 세로 가운데가 가장 가까운 이름의 줄로 보낸다. 같은 높이에 나란히 적힌 이름(옆 칸)은 그대로 둔다
+ */
+function splitByNames(rows: Row[]): Row[] {
+  const out: Row[] = []
+  const mid = (p: OcrLine) => p.y! + p.h! / 2
+  for (const r of rows) {
+    const named = r.pieces.filter((p) => p.y !== undefined && p.h !== undefined && findName(fixOcr(p.text)))
+    if (named.length < 2) {
+      out.push(r)
+      continue
+    }
+    const sorted = [...named].sort((a, b) => mid(a) - mid(b))
+    const groups: OcrLine[][] = [[sorted[0]]]
+    for (const p of sorted.slice(1)) {
+      const g = groups[groups.length - 1]
+      const gm = median(g.map(mid))
+      const h = median([...g, p].map((q) => q.h!))
+      if (mid(p) - gm >= h * 0.5) groups.push([p])
+      else g.push(p)
+    }
+    if (groups.length < 2 || !r.pieces.every((p) => p.y !== undefined && p.h !== undefined)) {
+      out.push(r)
+      continue
+    }
+    const centers = groups.map((g) => median(g.map(mid)))
+    const parts: OcrLine[][] = centers.map(() => [])
+    for (const p of r.pieces) {
+      let k = 0
+      for (let i = 1; i < centers.length; i++) if (Math.abs(mid(p) - centers[i]) < Math.abs(mid(p) - centers[k])) k = i
+      parts[k].push(p)
+    }
+    for (const ps of parts) {
+      const pieces = [...ps].sort((a, b) => (a.x ?? 0) - (b.x ?? 0))
+      out.push({ text: pieces.map((p) => p.text).join(' '), pieces })
+    }
+  }
+  return out
 }
 
 /** 세로 가운데가 가까운 조각을 한 줄로(왼쪽부터). 자리가 없으면 받은 순서 그대로 */

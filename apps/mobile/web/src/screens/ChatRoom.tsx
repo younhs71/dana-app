@@ -535,7 +535,7 @@ export function ChatRoom(props: {
       key: `sym-${r.id}`,
       node: (
         <>
-          <div className="line" data-testid="C2-symptom-line">
+          <div className="line sym" data-testid="C2-symptom-line">
             {symptomLine(r)}
           </div>
           {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
