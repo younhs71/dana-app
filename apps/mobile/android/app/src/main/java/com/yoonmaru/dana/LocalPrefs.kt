@@ -33,5 +33,5 @@ object LocalPrefs {
     fun preMinutes(context: Context): Int = get(context, "pre_min")?.toIntOrNull()?.takeIf { it in PRE_MINS } ?: 10
 
     fun againMinutes(context: Context): Int =
-        get(context, "again_min")?.toIntOrNull()?.takeIf { it in AGAIN_MINS } ?: 30
+        get(context, "again_min")?.toIntOrNull()?.takeIf { it in AGAIN_MINS } ?: 15
 }

@@ -185,6 +185,55 @@ class DoseRepo(private val d: DanaDb) {
             .associate { it.getString(0) to it.getLong(1) }
     }
 
+    /** K-03 진료(지난 것 빼고). remind는 JSON 글(["week","day","morning"]) */
+    fun visits(person: String, now: Long): List<CareRules.Visit> = d.db.query(
+        "SELECT id, starts_at, remind FROM visit WHERE person_id = ? AND deleted_at IS NULL AND starts_at > ?",
+        arrayOf<Any>(person, now)
+    ).use { c ->
+        generateSequence { if (c.moveToNext()) c else null }.map {
+            val remind = if (it.isNull(2)) {
+                emptyList()
+            } else {
+                Regex("[a-z]+").findAll(it.getString(2)).map { m ->
+                    m.value
+                }.toList()
+            }
+            CareRules.Visit(it.getString(0), it.getLong(1), remind)
+        }.toList()
+    }
+
+    /**
+     * K-03 약 끝나는 날: 먹는 중인 묶음마다 가장 이른 끝나는 날(끝나기 전 알림을 켠 약 · 필요할 때 약 빼고).
+     * 일정 줄이 모두 끝난 약(약 하나 그만 먹기, A-2)은 뺀다 — 앱 scenarioRun endings와 같은 규칙
+     */
+    fun endings(person: String, today: LocalDate): List<CareRules.Ending> {
+        val stopped = d.db.query(
+            "SELECT medication_id FROM schedule_item WHERE person_id = ? AND deleted_at IS NULL " +
+                "GROUP BY medication_id HAVING sum(CASE WHEN ends_date IS NOT NULL AND ends_date < ? THEN 0 ELSE 1 END) = 0",
+            arrayOf(person, today.toString())
+        ).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
+        val out = mutableMapOf<String, LocalDate>()
+        d.db.query(
+            "SELECT m.id, m.bundle_id, m.ends_date, m.prescribed_date, m.days_supply FROM medication m " +
+                "JOIN med_bundle b ON b.id = m.bundle_id WHERE m.person_id = ? AND m.deleted_at IS NULL " +
+                "AND b.deleted_at IS NULL AND b.status = 'active' AND m.is_prn = 0 AND m.remind_before_end != 0",
+            arrayOf(person)
+        ).use { c ->
+            while (c.moveToNext()) {
+                if (c.getString(0) in stopped) continue
+                val ends = when {
+                    !c.isNull(2) -> runCatching { LocalDate.parse(c.getString(2)) }.getOrNull()
+                    !c.isNull(3) && !c.isNull(4) && c.getInt(4) > 0 ->
+                        runCatching { LocalDate.parse(c.getString(3)).plusDays(c.getLong(4) - 1) }.getOrNull()
+                    else -> null
+                } ?: continue
+                val b = c.getString(1)
+                if (out[b]?.let { ends < it } != false) out[b] = ends
+            }
+        }
+        return out.map { (b, e) -> CareRules.Ending(b, e) }
+    }
+
     fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> =
         DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person, date), busy(person), pauses(person))
 

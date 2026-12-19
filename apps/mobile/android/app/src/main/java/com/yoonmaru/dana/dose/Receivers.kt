@@ -14,6 +14,8 @@ class AlarmReceiver : BroadcastReceiver() {
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.RECHECK) return recheck(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.PRE) return pre(context, intent)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.KEEP) return keep(context)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.CARE) return care(context, intent)
         val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
         // X5 다시 묻기: 일정의 조용한/소리 설정을 그대로 쓴다
         val again = intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.AGAIN
@@ -42,6 +44,25 @@ class AlarmReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+/** K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게) */
+private fun AlarmReceiver.keep(context: Context) {
+    val done = goAsync()
+    thread(name = "dana-keep") {
+        try {
+            runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
+        } finally {
+            done.finish()
+        }
+    }
+}
+
+/** K-03 진료 · 약 끝나기 전 알림(병원 · 약 이름 없음). 지워진 진료 · 그만 먹는 약이면 다시 걸 때 빠진다 */
+private fun AlarmReceiver.care(context: Context, intent: Intent) {
+    val key = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
+    val title = intent.getStringExtra(AlarmScheduler.EXTRA_TITLE) ?: return
+    DoseNotifier.care(context, key.hashCode(), title, intent.getStringExtra(AlarmScheduler.EXTRA_TEXT).orEmpty())
 }
 
 /** X5 10분 전 미리 알림: 아직 답이 없을 때만 조용히 한 줄(약 이름 없음) */

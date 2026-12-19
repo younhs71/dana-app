@@ -443,7 +443,7 @@ def test_row_level_security_blocks_other_people(family):  # noqa: ANN001
         assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 2
         assert s.execute(sa.text("SELECT count(*) FROM chat_room")).scalar() == 2
         # 보호자 이름 줄은 읽기만 — 고치기는 0줄(p_person_guardian은 SELECT 전용)
-        up_mom = sa.text("UPDATE person SET birth_year = 1 WHERE id = :i").bindparams(i=family["me"])
+        up_mom = sa.text("UPDATE person SET birth_year = 1 WHERE id = CAST(:i AS uuid)").bindparams(i=family["me"])
         assert s.execute(up_mom).rowcount == 0
         with pytest.raises(sa.exc.DBAPIError):
             s.execute(sa.text("UPDATE person SET birth_year = 1 WHERE id = :i").bindparams(i=family["kid"]))

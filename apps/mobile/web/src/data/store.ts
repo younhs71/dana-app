@@ -21,8 +21,8 @@ export interface Store {
   ): Promise<void>
   sync(): Promise<boolean>
   /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
-  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
-  requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery'): Promise<void>
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
+  requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'): Promise<void>
 }
 
 /**

@@ -137,9 +137,9 @@ export interface DanaCorePlugin {
   /** B2 QR 찍기(appInfo().scanQr가 있는 APK만). 글만 돌려준다 */
   scanQr(): Promise<{ text?: string; cancelled?: boolean; error?: string }>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
-  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */
-  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' }): Promise<void>
+  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen' }): Promise<void>
 }
 
 export const DanaCore = registerPlugin<DanaCorePlugin>('DanaCore')

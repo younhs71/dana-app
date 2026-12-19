@@ -92,7 +92,9 @@ object DoseNotifier {
             )
             .addAction(0, "먹었어요", action(context, occurrenceId, DoseActionReceiver.TAKEN))
             .addAction(0, laterLabel(child), action(context, occurrenceId, DoseActionReceiver.LATER))
-        if (fullScreen) {
+        // K-04: 전체 화면 허락이 꺼져 있으면 보통 알림으로(설정 화면에 '허락 필요' 줄이 보인다)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (fullScreen && nm.canUseFullScreenIntent()) {
             val lock = PendingIntent.getActivity(
                 context,
                 id xor LOCK_BIT,
@@ -167,6 +169,27 @@ object DoseNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(NIGHT_ID, n)
+    }
+
+    /** K-03 진료 · 약 끝나기 전 알림(보통 채널, 버튼 없음, 병원 · 약 이름 없음 R22) */
+    fun care(context: Context, id: Int, title: String, text: String) {
+        channels(context)
+        val open = PendingIntent.getActivity(
+            context,
+            id,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(context, ringChannel(context))
+            .setSmallIcon(R.drawable.ic_stat_dana)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
     private const val NIGHT_ID = 7_003

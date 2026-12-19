@@ -37,7 +37,7 @@ import {
   type AlertStyle,
 } from '../app/guardianRoles'
 
-type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean }
+type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
 
 function StatusRow(props: { label: string; sub?: string; on: boolean; fix: () => void }) {
   return (
@@ -140,6 +140,15 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
               on={st.exactAlarm}
               fix={() => app.store.requestPermission('exactAlarm')}
             />
+            {/* K-04: 전체화면 알람을 켰는데 폰 허락이 꺼져 있으면(안드로이드 14+) 허락 줄 */}
+            {fullOn && st.fullScreen === false && (
+              <StatusRow
+                label="전체 화면 알람 허락"
+                sub="꺼져 있으면 잠금 화면에 크게 뜨지 않고 보통 알림으로 와요"
+                on={false}
+                fix={() => app.store.requestPermission('fullScreen')}
+              />
+            )}
             {fresh && (
               <StatusRow
                 label="배터리 제한 풀기"
@@ -185,7 +194,11 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
             on={fullOn}
             title="전체화면 알람"
             sub="폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요"
-            onClick={() => setBoth('fullscreen_alarm', !fullOn)}
+            onClick={async () => {
+              await setBoth('fullscreen_alarm', !fullOn)
+              // K-04: 켤 때 폰 허락이 없으면 바로 허락 화면
+              if (!fullOn && st?.fullScreen === false) await app.store.requestPermission('fullScreen')
+            }}
           />
         )}
         <Switch

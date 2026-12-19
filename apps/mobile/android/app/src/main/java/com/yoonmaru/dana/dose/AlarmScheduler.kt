@@ -11,13 +11,15 @@ import com.yoonmaru.dana.db.DanaDb
 import java.time.LocalDate
 
 /**
- * 앞으로 2일치 약 알람을 건다(서버·네트워크가 없어도 울리게, 테스트계획 1.1-1).
+ * 앞으로 7일치 약 알람을 건다(서버·네트워크가 없어도 울리게, 테스트계획 1.1-1).
+ * K-01(알림 비교검토 v4.0): 2일치만 걸면 앱을 안 여는 사람의 알람이 끊겨서 7일치로 늘리고,
+ * 밤 정리와 상관없이 하루 한 번(새벽) 다시 거는 알람을 둔다. 앱 업데이트 뒤에도 다시 건다(매니페스트).
  * 이미 먹었어요·안 먹어요로 끝난 회차는 걸지 않는다. 미룬 회차는 미룬 시각에 건다.
  * 일정·생활 시간이 바뀌거나 받기(pull)가 끝나면, 부팅·시간대 변경 때 다시 부른다.
  */
 object AlarmScheduler {
     const val EXTRA_OCCURRENCE = "occurrence"
-    private const val DAYS = 2L
+    private const val DAYS = 7L
 
     const val EXTRA_KIND = "kind"
     const val NIGHT = "night_close"
@@ -26,9 +28,14 @@ object AlarmScheduler {
     const val EXTRA_K = "k"
     const val PRE = "pre"
     const val AGAIN = "again"
+    const val KEEP = "keep"
+    const val CARE = "care"
+    const val EXTRA_TITLE = "title"
+    const val EXTRA_TEXT = "text"
 
+    /** lateOk=false: 하루 한 번 다시 걸 때는 방금 울린 회차를 늦은 알람으로 또 울리지 않는다 */
     @Synchronized
-    fun reschedule(context: Context) {
+    fun reschedule(context: Context, lateOk: Boolean = true) {
         val d = DanaDb.get(context)
         val repo = DoseRepo(d)
         val am = context.getSystemService(AlarmManager::class.java)
@@ -38,6 +45,9 @@ object AlarmScheduler {
         val now = System.currentTimeMillis()
         val today = LocalDate.now(repo.zone(me))
         scheduleNight(context, d, am, repo.zone(me))
+        scheduleKeep(context, am, repo.zone(me))
+        // K-03 진료 · 약 끝나기 전(아이 폰은 보호자 폰이 챙긴다)
+        if (repo.via(me) != "child_phone") scheduleCare(context, d, am, repo, me, today, now)
         if (repo.via(me) == "child_phone") scheduleRechecks(context, d, am, repo, me, now)
         val prefs = repo.alarmPrefs()
         // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 30)
@@ -53,7 +63,7 @@ object AlarmScheduler {
                 val planned = st?.second ?: o.plannedAtMillis
                 // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
                 val at = AlarmRules.mainAt(planned, st?.second, prefs.onTime, preMs)
-                if (AlarmRules.scheduleMain(at, now)) {
+                if (AlarmRules.scheduleMain(at, now) && (lateOk || at > now)) {
                     val code = (o.id.hashCode() and 0x7fffffff)
                     set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet)
                     slot(d, o.id, me, at, "dose", o.quiet, code)
@@ -200,6 +210,50 @@ object AlarmScheduler {
     }
 
     private const val NIGHT_CODE = 7_002
+    private const val KEEP_CODE = 7_004
+
+    /** K-01 하루 한 번 03:10에 7일치를 다시 건다(밤 정리를 꺼도, 앱을 안 열어도) */
+    private fun scheduleKeep(context: Context, am: AlarmManager, zone: java.time.ZoneId) {
+        val time = java.time.LocalTime.of(3, 10)
+        var day = LocalDate.now(zone)
+        if (!java.time.LocalTime.now(zone).isBefore(time)) day = day.plusDays(1)
+        val fire = day.atTime(time).atZone(zone).toInstant().toEpochMilli()
+        val pi = PendingIntent.getBroadcast(
+            context,
+            KEEP_CODE,
+            Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_KIND, KEEP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        // 몇 분 늦어도 되는 일이라 정확한 알람이 아니어도 된다
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
+    }
+
+    /** K-03 진료 일주일 전 · 전날 · 당일 아침, 약 끝나기 3일 전 · 전날 · 당일 폰 알림(CareRules) */
+    private fun scheduleCare(
+        context: Context,
+        d: DanaDb,
+        am: AlarmManager,
+        repo: DoseRepo,
+        me: String,
+        today: LocalDate,
+        now: Long
+    ) {
+        for (n in CareRules.plan(repo.visits(me, now), repo.endings(me, today), repo.zone(me), now)) {
+            val code = (("c" + n.key).hashCode() and 0x7fffffff)
+            val pi = PendingIntent.getBroadcast(
+                context,
+                code,
+                Intent(context, AlarmReceiver::class.java)
+                    .putExtra(EXTRA_KIND, CARE)
+                    .putExtra(EXTRA_OCCURRENCE, n.key)
+                    .putExtra(EXTRA_TITLE, n.title)
+                    .putExtra(EXTRA_TEXT, n.text),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, n.at, pi)
+            slot(d, n.key, me, n.at, "care", false, code)
+        }
+    }
 
     /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
     private const val LATE_WINDOW = AlarmRules.LATE_WINDOW_MS

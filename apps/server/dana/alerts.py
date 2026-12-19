@@ -11,7 +11,7 @@
 """
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
@@ -204,6 +204,115 @@ def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
     return notify
 
 
+VISIT_EVE = (20, 0)  # 진료 전날 20:00부터(폰 로컬 알림 CareRules와 같은 시각)
+END_AT = (9, 0)  # 약 끝나기 3일 전 · 전날 · 당일 09:00부터
+
+
+def _people_with(db: Session, kind: str) -> set[str]:
+    ap = TABLES["alert_pref"]
+    return {
+        str(r.person_id)
+        for r in db.execute(
+            sa.select(ap.c.person_id).where(ap.c.kind == kind, ap.c.enabled.is_(True), ap.c.deleted_at.is_(None))
+        )
+    }
+
+
+def visit_eve(db: Session, now: datetime, system_device: str) -> set[str]:
+    """K-03(알림 비교검토 v4.0): 보호자 GM8 '진료 전날'. 전날 20시가 지나면 한 번(진료마다 · 보호자마다).
+    문구에 병원 · 과 이름 없음(R22)."""
+    from .sync import consent_ok
+
+    v = TABLES["visit"]
+    notify: set[str] = set()
+    for pid in _people_with(db, "visit"):
+        if not consent_ok(db, pid):
+            continue
+        tz = _zone(db, pid)
+        local = now.astimezone(tz)
+        if (local.hour, local.minute) < VISIT_EVE:
+            continue
+        tomorrow = local.date() + timedelta(days=1)
+        start = datetime.combine(tomorrow, datetime.min.time(), tz)
+        for r in db.execute(
+            sa.select(v.c.id, v.c.starts_at).where(
+                v.c.person_id == pid,
+                v.c.deleted_at.is_(None),
+                v.c.starts_at >= start,
+                v.c.starts_at < start + timedelta(days=1),
+            )
+        ):
+            body = f"{_name(db, pid)}의 진료가 내일이에요\n{hm(r.starts_at, tz)} 진료"
+            for guardian, _ in receivers(db, pid, "visit"):
+                if _post(db, pid, f"alert:visit:{r.id}:{guardian}", body, system_device):
+                    notify.add(guardian)
+    return notify
+
+
+def endings(db: Session, pid: str, today: date) -> dict[str, date]:
+    """먹는 중인 묶음마다 가장 이른 끝나는 날(앱 scenarioRun endings · 폰 DoseRepo.endings와 같은 규칙):
+    끝나기 전 알림을 켠 약만, 필요할 때 약 · 일정 줄이 모두 끝난 약(약 하나 그만 먹기)은 뺀다."""
+    m, b, si = TABLES["medication"], TABLES["med_bundle"], TABLES["schedule_item"]
+    items: dict[str, list[date | None]] = {}
+    for r in db.execute(
+        sa.select(si.c.medication_id, si.c.ends_date).where(si.c.person_id == pid, si.c.deleted_at.is_(None))
+    ):
+        items.setdefault(str(r.medication_id), []).append(r.ends_date)
+    stopped = {k for k, ends in items.items() if all(e is not None and e < today for e in ends)}
+    out: dict[str, date] = {}
+    q = (
+        sa.select(m.c.id, m.c.bundle_id, m.c.ends_date, m.c.prescribed_date, m.c.days_supply)
+        .join(b, b.c.id == m.c.bundle_id)
+        .where(
+            m.c.person_id == pid,
+            m.c.deleted_at.is_(None),
+            b.c.deleted_at.is_(None),
+            b.c.status == "active",
+            m.c.is_prn.is_(False),
+            m.c.remind_before_end.is_(True),
+        )
+    )
+    for r in db.execute(q):
+        if str(r.id) in stopped:
+            continue
+        ends = r.ends_date
+        if ends is None and r.prescribed_date is not None and r.days_supply:
+            ends = r.prescribed_date + timedelta(days=int(r.days_supply) - 1)
+        if ends is None:
+            continue
+        key = str(r.bundle_id)
+        if key not in out or ends < out[key]:
+            out[key] = ends
+    return out
+
+
+END_WHEN = {3: "3일 뒤", 1: "내일", 0: "오늘"}
+
+
+def end_soon(db: Session, now: datetime, system_device: str) -> set[str]:
+    """K-03: 보호자 GM8 '약 끝나기 전'. 끝나는 날 3일 전 · 전날 · 당일 9시가 지나면 한 번씩(묶음마다). 약 이름 없음."""
+    from .sync import consent_ok
+
+    notify: set[str] = set()
+    for pid in _people_with(db, "end_soon"):
+        if not consent_ok(db, pid):
+            continue
+        tz = _zone(db, pid)
+        local = now.astimezone(tz)
+        if (local.hour, local.minute) < END_AT:
+            continue
+        today = local.date()
+        for bundle, ends in endings(db, pid, today).items():
+            left = (ends - today).days
+            if left not in END_WHEN:
+                continue
+            body = f"{_name(db, pid)}의 약이 {END_WHEN[left]} 떨어져요\n약을 더 받을지 확인해요"
+            for guardian, _ in receivers(db, pid, "end_soon"):
+                if _post(db, pid, f"alert:end_soon:{bundle}:{ends}:{left}:{guardian}", body, system_device):
+                    notify.add(guardian)
+    return notify
+
+
 def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, guardian: str) -> None:
     """A1 사건 단계 'tick: 기록 없음 → 보호자 알림 S7'. 예정보다 늦게 알린 분(D1)과 이 tick의 job_run을 남긴다"""
     late = max(0, int((now - should).total_seconds() // 60))
@@ -355,6 +464,9 @@ def tick(db: Session, now: datetime | None = None) -> dict:
         backfill_guardian_names(db, dev)
         notify = no_record(db, now, dev)
         notify |= on_time(db, now, dev)
+        # K-03 보호자 '진료 전날' · '약 끝나기 전'(GM8 줄이 실제로 가게)
+        notify |= visit_eve(db, now, dev)
+        notify |= end_soon(db, now, dev)
         from . import guardian  # guardian이 alerts를 쓴다(순환 피하기)
 
         sc03 = guardian.two_days_missing(db, now, dev)

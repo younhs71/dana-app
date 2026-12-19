@@ -33,7 +33,8 @@ describe('X5a 울리는 방식 · 간격', () => {
     await settle()
     expect(byId('X5a-ring-sv').getAttribute('aria-checked')).toBe('true')
     expect(byId('X5a-pre-off').getAttribute('aria-checked')).toBe('true')
-    expect(byId('X5a-again-30').getAttribute('aria-checked')).toBe('true')
+    // Q-1(12/19): 다시 묻기 기본 15분
+    expect(byId('X5a-again-15').getAttribute('aria-checked')).toBe('true')
     fireEvent.click(byId('X5a-ring-v'))
     fireEvent.click(byId('X5a-again-60'))
     await settle()
