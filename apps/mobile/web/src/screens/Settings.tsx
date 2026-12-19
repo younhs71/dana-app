@@ -3,7 +3,7 @@ import { clearSupportLocal } from '../data/support'
 import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState, type ReactNode } from 'react'
-import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
+import { guardianLabel, nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
@@ -13,7 +13,7 @@ import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
-import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
@@ -601,7 +601,12 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
             지우면 바로 {self ? '이 폰과 가족 폰에서' : '가족 폰에서'} 보이지 않아요. 30일 뒤(
             {monthDay(addDays(todayIso(), 30))})에는 서버에서도 완전히 지워져 누구도 되살릴 수 없어요.
           </p>
-          <button className="row agree-item" style={{ width: '100%' }} onClick={() => setSure((v) => !v)}>
+          <button
+            id="erase-sure"
+            className="row agree-item"
+            style={{ width: '100%' }}
+            onClick={() => setSure((v) => !v)}
+          >
             <span className={sure ? 'check on' : 'check'} aria-hidden>
               ✓
             </span>
@@ -610,9 +615,14 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
             </span>
           </button>
           {fail && <FailNote text={fail} />}
-          <button className="btn primary" disabled={!sure || busy} onClick={eraseNow}>
-            {busy ? '지우는 중…' : '모두 지우기'}
-          </button>
+          <Next
+            label={busy ? '지우는 중…' : '모두 지우기'}
+            rawTestid="erase-now"
+            disabled={!sure || busy}
+            why={sure ? undefined : '위 확인을 눌러 주세요'}
+            focus="erase-sure"
+            onClick={eraseNow}
+          />
           <button className="btn text" onClick={() => setErasing(false)}>
             그대로 둘게요
           </button>
@@ -739,7 +749,8 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
             <Badge d={ICONS.family} small />
             <span className="grow">
               <strong>
-                {name(l.guardian_id)}
+                {/* 설계 v4.1 R-03: '엄마(서연)' */}
+                {String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id)}
                 {l.guardian_id === app.me ? ' (나)' : ''}
               </strong>
               <small className="sub" style={{ display: 'block' }}>

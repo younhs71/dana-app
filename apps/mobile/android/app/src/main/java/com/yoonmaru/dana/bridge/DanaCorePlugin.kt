@@ -371,9 +371,11 @@ class DanaCorePlugin : Plugin() {
     /** 보내기·받기 한 바퀴. 받은 것에 일정이 있으면 알람도 다시 */
     @PluginMethod
     fun syncNow(call: PluginCall) = background(call) {
-        val ok = SyncEngine(local, http).runOnce()
+        val engine = SyncEngine(local, http)
+        val ok = engine.runOnce()
         runCatching { AlarmScheduler.reschedule(context) }
-        JSObject().put("ok", ok)
+        // 설계 v4.1 R-08: 동의 없음으로 보관한 줄 수(화면 한 줄 알림). 옛 화면은 이 칸을 읽지 않는다
+        JSObject().put("ok", ok).put("held", runCatching { engine.heldCount() }.getOrDefault(0))
     }
 
     /** 그날 회차(계산값)와 기록 상태. date 없으면 오늘 */

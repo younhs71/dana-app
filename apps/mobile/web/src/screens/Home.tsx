@@ -29,7 +29,7 @@ export function Home(props: {
   const app = useApp()
   const hour = nowDate().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
-  const name = nameOf(app.persons, app.me)
+  const name = nameOf(app.everybody, app.me)
   const guardian = app.person !== app.me
   // GM1: 여러 명 · 전체 탭 — '우리 가족' 사람 카드(걱정 있는 사람이 위)
   const family = (
@@ -201,7 +201,10 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
       )}
       {cheer && (
         <div className="card soft">
-          <strong>{nameOf(app.persons, String(cheer.sender_id)) || '가족'}의 응원</strong>
+          <strong>
+            {nameOf(app.persons, String(cheer.sender_id)) || nameOf(app.everybody, String(cheer.sender_id)) || '가족'}의
+            응원
+          </strong>
           <div>{String(cheer.body)}</div>
         </div>
       )}

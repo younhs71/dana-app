@@ -25,7 +25,7 @@ import {
   type TicketDetail,
   type TicketKind,
 } from '../data/support'
-import { Badge, ICONS, Screen, useTestId } from '../ui/kit'
+import { Badge, ICONS, Next, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 
 const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
@@ -54,7 +54,7 @@ function CatChips(props: {
   onChange: (id: string) => void
 }) {
   return (
-    <div className="chips" role="group">
+    <div id={`${props.screen}-cat`} className="chips" role="group">
       {props.options.map((o) => (
         <button
           key={o.id}
@@ -437,6 +437,7 @@ function BodyField(props: { screen: string; value: string; onChange: (v: string)
     <>
       <textarea
         className="field"
+        id={`${props.screen}-body`}
         rows={5}
         maxLength={MAX_BODY}
         data-testid={`${props.screen}-body`}
@@ -473,10 +474,12 @@ export function AskNew(props: { onBack: () => void; sent: (t: Ticket) => void })
       title="새로 묻기"
       onBack={props.onBack}
       footer={
-        <button
-          className="btn primary"
-          data-testid="X12a-send"
+        <Next
+          label="보내기"
+          testid="send"
           disabled={!ok || busy}
+          why={ok ? undefined : !cat ? '분류를 골라 주세요' : '내용을 적어 주세요'}
+          focus={!cat ? 'X12a-cat' : 'X12a-body'}
           onClick={async () => {
             setBusy(true)
             setErr('')
@@ -497,9 +500,7 @@ export function AskNew(props: { onBack: () => void; sent: (t: Ticket) => void })
               setBusy(false)
             }
           }}
-        >
-          보내기
-        </button>
+        />
       }
     >
       <p className="section">무엇에 대해 물어요?</p>
@@ -696,10 +697,12 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
       title="오류 신고"
       onBack={props.onBack}
       footer={
-        <button
-          className="btn primary"
-          data-testid="X13-send"
+        <Next
+          label="신고 보내기"
+          testid="send"
           disabled={!ok || busy}
+          why={ok ? undefined : !cat ? '분류를 골라 주세요' : '내용을 적어 주세요'}
+          focus={!cat ? 'X13-cat' : 'X13-body'}
           onClick={async () => {
             setBusy(true)
             setErr('')
@@ -727,9 +730,7 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
               setBusy(false)
             }
           }}
-        >
-          신고 보내기
-        </button>
+        />
       }
     >
       <p className="section">무엇이 이상해요?</p>

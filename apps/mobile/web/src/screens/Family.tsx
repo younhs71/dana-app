@@ -3,11 +3,12 @@ import { FailNote } from './Help'
 import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { InviteError, type Invite } from '../data/invites'
-import { Choice, Field, Next, Question, Screen, useTestId } from '../ui/kit'
-import { Ask, CodeInput, ScanButton, Tick } from '../ui/intro'
+import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { josa } from '../app/josa'
+import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
-import { ShareConsent } from '../ui/ShareConsent'
+import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
 
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
@@ -24,16 +25,25 @@ export function FamilyInvite(props: { onBack: () => void }) {
   const [inv, setInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
   const [agree, setAgree] = useState(false) // I-024 ④
+  // 설계 v4.1 R-03: 초대에 담는 관계(받은 폰 OGM의 처음 값) — F2 '나와의 관계'
+  const [rel, setRel] = useState<string | null>(null)
 
   async function make() {
     setError('')
     try {
       if (role === 'guardian_phone') {
-        // I-024 ④: 보호자 폰 초대를 만들 때마다 따로 받아 서버에 먼저 올린다
-        await app.people.consent(app.person!, app.me!, ['share_guardian'], true)
+        // I-024 ④ · 설계 v4.1 R-08: ④ 체크가 곧 가족과 나누기 동의(인트로 '혼자만 볼게요'였어도) — 서버에 먼저 올린다
+        await agreeToShare(app, app.person!, app.me!)
         await app.store.sync().catch(() => false)
       }
-      setInv(await app.invites.create(app.person!, role, role === 'guardian_phone' ? perm : undefined))
+      setInv(
+        await app.invites.create(
+          app.person!,
+          role,
+          role === 'guardian_phone' ? perm : undefined,
+          role === 'guardian_phone' && rel !== '기타' ? (rel ?? undefined) : undefined,
+        ),
+      )
     } catch (e) {
       setError(failMessage(e, '초대를 만들지 못했어요'))
     }
@@ -58,8 +68,14 @@ export function FamilyInvite(props: { onBack: () => void }) {
       onBack={props.onBack}
       footer={
         <Next
-          label={role === 'guardian_phone' && !agree ? '초대 만들기 · ④에 동의하면 켜져요' : '초대 만들기'}
-          disabled={role === 'guardian_phone' && !agree}
+          label={
+            role === 'guardian_phone' && !rel
+              ? '초대 만들기 · 관계를 고르면 켜져요'
+              : role === 'guardian_phone' && !agree
+                ? '초대 만들기 · ④에 동의하면 켜져요'
+                : '초대 만들기'
+          }
+          disabled={role === 'guardian_phone' && (!rel || !agree)}
           onClick={make}
         />
       }
@@ -85,7 +101,18 @@ export function FamilyInvite(props: { onBack: () => void }) {
       )}
       {role === 'guardian_phone' && (
         <>
-          <ShareConsent who="가족" perm={perm} on={agree} onToggle={() => setAgree((v) => !v)} />
+          <p className="label">{josa(name, '와')}의 관계</p>
+          <Chips
+            options={['엄마', '아빠', '배우자', '형제', '자녀', '기타'].map((v) => ({ value: v, label: v }))}
+            value={rel}
+            onChange={setRel}
+          />
+          <ShareConsent
+            who={rel && rel !== '기타' ? rel : '가족'}
+            perm={perm}
+            on={agree}
+            onToggle={() => setAgree((v) => !v)}
+          />
         </>
       )}
       {error && <FailNote text={error} />}
@@ -105,24 +132,21 @@ export function tokenOf(text: string): string | null {
  */
 export function InviteAccept(props: {
   onBack: () => void
-  onDone: (me: string, role: string) => void
-  needName: boolean
+  /** relation: 초대에 담긴 관계(보호자 폰일 때, 설계 v4.1 R-03 — OGM의 처음 값) */
+  onDone: (me: string, role: string, relation?: string) => void
   link?: string | null
 }) {
   const app = useApp()
   const [link, setLink] = useState(props.link ?? null)
   const [code, setCode] = useState('')
-  const [name, setName] = useState('')
-  const [asGuardian, setAsGuardian] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const nameId = useTestId('name')
   async function go(linkToken = link) {
     setBusy(true)
     setError('')
     try {
-      const me0 = name.trim() ? { display_name: name.trim() } : undefined
-      const out = await app.invites.accept(linkToken ? { link_token: linkToken, me: me0 } : { code, me: me0 })
+      // 설계 v4.1 R-03: 보호자 이름은 이어진 뒤 OGM에서 받는다(서버는 그때까지 초대의 관계로 둔다)
+      const out = await app.invites.accept(linkToken ? { link_token: linkToken } : { code })
       // D-054: 이어진 뒤 받아 오기가 늦어도 화면을 붙잡지 않는다(8초 넘으면 다음으로, 받기는 뒤에서 이어짐)
       // R7 K1 부르는 말: 8초 넘게 받으면 먼저 다음 화면으로 가지만, 받기가 끝나면 다시 그리게(bump) — K1이 '가족'에 머물지 않게
       const got = app.store
@@ -130,20 +154,19 @@ export function InviteAccept(props: {
         .catch(() => false)
         .finally(() => app.bump())
       await Promise.race([got, new Promise((r) => setTimeout(r, 8000))])
-      const me = (out as { me?: string }).me ?? out.person_id
+      const me = out.me ?? out.person_id
       // I-047: 아이 폰은 받기가 끝나기 전에도 K1에서 보호자 부르는 말을 쓰게(폰에만)
       if (out.guardian_name) setFor('dana.guardianName', me, out.guardian_name)
       app.setMe(me)
       app.setPerson(out.person_id)
       app.bump()
-      props.onDone(me, out.role)
+      props.onDone(me, out.role, out.relation)
     } catch (e) {
       setError(e instanceof InviteError ? e.message : failMessage(e, '연결하지 못했어요. 다시 눌러 주세요'))
     } finally {
       setBusy(false)
     }
   }
-  const nameBlocks = Boolean(name.trim()) && !asGuardian
   return (
     <Screen
       className="intro"
@@ -156,7 +179,9 @@ export function InviteAccept(props: {
         <>
           <Next
             label={busy ? '잇는 중…' : link ? '받아들이고 연결하기' : '연결하기'}
-            disabled={(!link && code.length !== 6) || busy || nameBlocks}
+            disabled={(!link && code.length !== 6) || busy}
+            why={!link && code.length !== 6 ? '6자리를 모두 넣어 주세요' : undefined}
+            focus="code-input"
             onClick={() => go()}
           />
           {link && (
@@ -189,41 +214,6 @@ export function InviteAccept(props: {
             }}
             onError={setError}
           />
-        </>
-      )}
-      {props.needName && (
-        <>
-          <label className="label" htmlFor="accept-name">
-            부르는 말 <small>· 보호자 폰만 · 아이 폰이면 비워 두세요</small>
-          </label>
-          <Field
-            id="accept-name"
-            placeholder="예: 엄마"
-            aria-label="부르는 말"
-            data-testid={nameId}
-            value={name}
-            maxLength={20}
-            onChange={(e) => setName(e.target.value)}
-          />
-          {name.trim() && (
-            // OG2 동의 ③: 보호자 폰으로 들어올 때만(아이 폰은 이름을 비우므로 묻지 않음)
-            <>
-              <button
-                className={asGuardian ? 'agree-card on' : 'agree-card'}
-                data-testid="OGC-guardian"
-                aria-pressed={asGuardian}
-                onClick={() => setAsGuardian((v) => !v)}
-              >
-                <Tick on={asGuardian} />이 폰을 보호자 폰으로 새로 시작해요
-              </button>
-              <p className="field-hint">확인 ③ 이 폰에 있던 약·아픈 곳 기록 대신, 이어진 분의 기록을 받아 보여 줘요.</p>
-              {!asGuardian && (
-                <p className="field-hint" data-testid="OGC-guardian-hint">
-                  보호자 폰이면 위 칸을 눌러 주세요 · 아이 폰이면 부르는 말을 비워 두세요
-                </p>
-              )}
-            </>
-          )}
         </>
       )}
       {busy && (

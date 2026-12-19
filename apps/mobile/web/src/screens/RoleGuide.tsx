@@ -112,7 +112,7 @@ export function RoleGuide(props: { msgs: Row[]; changeAlerts: () => void; seePeo
   let view: Guide
   if (g.code === 'SC18') {
     const link = links.find((l) => l.guardian_id === g.guardian)
-    const call = String(link?.guardian_name ?? '') || nameOf(app.persons, g.guardian ?? '')
+    const call = String(link?.guardian_name ?? '') || nameOf(app.everybody, g.guardian ?? '')
     const level = alertLevel(prefs.filter((p) => p.receiver_id === g.guardian && !p.deleted_at))
     view = {
       key: g.key,

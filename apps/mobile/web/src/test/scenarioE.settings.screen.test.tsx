@@ -8,6 +8,7 @@ import { DEFAULT_LOOK, getLook, setLook } from '../ui/look'
 import { getTextSize, setTextSize } from '../ui/textSize'
 import { renderWith } from './render'
 import { selfCtx, settle } from './scenarioKit'
+import { OFF } from './render'
 
 /** 시나리오 단위 자동 시험(화면 X6 · 내 정보 X7 · 동의 거두기 · 기록 모두 지우기) */
 const click = async (el: HTMLElement) => {
@@ -86,7 +87,7 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
       await settle()
     })
     await click(screen.getByText('내 기록 모두 지우기'))
-    expect((screen.getByText('모두 지우기') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByText('모두 지우기') as HTMLButtonElement).matches(OFF)).toBe(true)
     await click(screen.getByText('되살릴 수 없다는 것을 알아요'))
     expect((screen.getByText('모두 지우기') as HTMLButtonElement).disabled).toBe(false)
   })

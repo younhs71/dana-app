@@ -151,7 +151,7 @@ describe('R15 회신 · D-100', () => {
     const people = memoryPeople(ctx.store, ctx.me)
     const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
     ctx.me.id = me
-    renderWith(<InviteAccept needName={false} link={null} onBack={vi.fn()} onDone={vi.fn()} />, ctx, me, me)
+    renderWith(<InviteAccept link={null} onBack={vi.fn()} onDone={vi.fn()} />, ctx, me, me)
     await settle()
     expect(screen.getByLabelText('초대 코드')).toBeTruthy()
     expect(screen.queryByPlaceholderText('예: 엄마')).toBeNull()

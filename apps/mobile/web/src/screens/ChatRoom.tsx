@@ -9,7 +9,7 @@ import { markRead } from '../data/reads'
 import { supply } from '../data/supply'
 import { sc15Line } from '../data/scenarioLines'
 import { startBundleOn } from '../data/bundleStart'
-import { ICONS, Screen, Sheet } from '../ui/kit'
+import { ICONS, Next, Screen, Sheet } from '../ui/kit'
 import { scenarioButtons, type ScenarioAction, type ScenarioButton } from '../data/scenarioButtons'
 import { keepSince, roomName, useChatKeepDays } from '../app/rooms'
 import { RoleGuide } from './RoleGuide'
@@ -1074,7 +1074,7 @@ function HealthSheet(props: {
       ) : (
         <>
           <p className="sub">어젯밤 몇 시간 잤어요?</p>
-          <div className="chips">
+          <div id="c5-sleep" className="chips">
             {[4, 5, 6, 7, 8, 9, 10].map((h) => (
               <button
                 key={h}
@@ -1091,13 +1091,14 @@ function HealthSheet(props: {
               오늘은 {sleepNow}시간으로 적었어요
             </p>
           )}
-          <button
-            className="btn primary"
+          <Next
+            label={sleepNow !== null ? '고쳐 적기' : '적기'}
+            rawTestid="C5-sleep-save"
             disabled={sleepPick === null || (sleep === null && sleepNow !== null)}
+            why={sleepPick === null ? '몇 시간 잤는지 골라 주세요' : undefined}
+            focus="c5-sleep"
             onClick={() => save('sleep', String(sleepPick! * 60))}
-          >
-            {sleepNow !== null ? '고쳐 적기' : '적기'}
-          </button>
+          />
         </>
       )}
     </Sheet>

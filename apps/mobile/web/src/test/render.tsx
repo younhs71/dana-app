@@ -45,3 +45,6 @@ afterEach(() => {
   cleanup()
   localStorage.clear()
 })
+
+/** 명세 2.6: 꺼진 진행 버튼(disabled 또는 이유 글이 있는 aria-disabled) */
+export const OFF = ':disabled, [aria-disabled="true"]'

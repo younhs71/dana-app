@@ -99,7 +99,8 @@ export interface DanaCorePlugin {
   /** 폰 DB 쓰기: 바로 저장하고 서버로 보낼 줄에 넣는다(화면은 서버를 기다리지 않는다) */
   dbWrite(options: { table: string; row: Partial<Row>; delete?: boolean }): Promise<{ id: string }>
   /** 보내기·받기 한 바퀴 */
-  syncNow(): Promise<{ ok: boolean }>
+  /** held: 동의 없음으로 보관한 줄 수(설계 v4.1 R-08, 새 APK만) */
+  syncNow(): Promise<{ ok: boolean; held?: number }>
   /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
   doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
   /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */

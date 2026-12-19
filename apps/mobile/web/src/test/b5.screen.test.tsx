@@ -165,7 +165,8 @@ describe('B5 보호자 · 아이 방', () => {
     expect((screen.getByLabelText('더할 말') as HTMLInputElement).disabled).toBe(true)
   })
 
-  it('GM2: 여러 명을 챙기는 보호자의 사람 탭 홈 · 지난 회차는 대신 적기(F3b)', async () => {
+  // 설계 v4.1 R-02: 보호자 1명은 환자 1명(MVP) — GM2는 MVP 숨김(확산 단계에서 되살림)
+  it.skip('GM2: 여러 명을 챙기는 보호자의 사람 탭 홈 · 지난 회차는 대신 적기(F3b)', async () => {
     const ctx = makeCtx()
     const people = memoryPeople(ctx.store, ctx.me)
     const mom = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })

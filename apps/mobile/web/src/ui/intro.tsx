@@ -59,11 +59,12 @@ export function Tick(props: { on: boolean }) {
 }
 
 /** 6자리 넣기 칸(OG2 · O03a): 숫자만, 큰 글씨 · 먹색 2px 테두리 */
-export function CodeInput(props: { value: string; onChange: (v: string) => void; label: string }) {
+export function CodeInput(props: { value: string; onChange: (v: string) => void; label: string; id?: string }) {
   const id = useTestId('code')
   return (
     <label className="field code-field">
       <input
+        id={props.id ?? 'code-input'}
         className="code-input"
         inputMode="numeric"
         autoComplete="one-time-code"

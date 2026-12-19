@@ -11,6 +11,15 @@ import { InviteAccept } from '../screens/Family'
 import { makeCtx, renderWith } from './render'
 
 /** 재시험 R4(시험 지시문 v0.7) 개발 쪽 화면 시험 */
+/** 설계 v4.1 R-01: 본인 기록 시험은 환자 폰(혼자)에서 — 보호자 폰에는 보호자 본인 자리가 없다 */
+async function solo() {
+  const ctx = makeCtx()
+  const people = memoryPeople(ctx.store, ctx.me)
+  const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+  ctx.me.id = me
+  return { ctx, me }
+}
+
 async function family() {
   const ctx = makeCtx()
   const people = memoryPeople(ctx.store, ctx.me)
@@ -60,7 +69,7 @@ describe('D-060 · G-02(12/19 약 시각부터만 묻기, 옛 DEC-017 ① 대신
     expect(await screen.findByRole('button', { name: '먹었어요' })).toBeTruthy()
   })
   it('일찍 먹었어요 → 아직 시간 전이에요 · 적을게요 → 먹었어요 기록', async () => {
-    const { ctx, me } = await family()
+    const { ctx, me } = await solo()
     const d = await dose(ctx, me, '12:00')
     renderWith(<DoseCard dose={d} now={() => new Date(`${todayIso()}T07:00:00`)} />, ctx, me)
     fireEvent.click(await screen.findByTestId('C1-early'))
@@ -89,15 +98,11 @@ describe('D-050(R4) 다른 보호자 답', () => {
   })
 })
 
-describe('D-054(R4) 보호자 폰 칸', () => {
-  it('체크 칸 모양 + 안 눌렀으면 안내 한 줄', async () => {
-    renderWith(<InviteAccept needName onBack={vi.fn()} onDone={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText('부르는 말'), { target: { value: 'Dad' } })
-    const box = await screen.findByTestId('OGC-guardian')
-    expect(box.querySelector('.tick')).toBeTruthy()
-    expect(screen.getByTestId('OGC-guardian-hint')).toBeTruthy()
-    fireEvent.click(box)
-    expect(screen.queryByTestId('OGC-guardian-hint')).toBeNull()
+describe('D-054(R4) → 설계 v4.1 R-03 · 명세 2.6 연결 화면', () => {
+  it('OG2: 이름 칸은 없고(OGM에서 받음) 6자리가 비면 이유 한 줄', async () => {
+    renderWith(<InviteAccept onBack={vi.fn()} onDone={vi.fn()} />)
+    expect(screen.queryByLabelText('부르는 말')).toBeNull()
+    expect((await screen.findByText('6자리를 모두 넣어 주세요')).className).toContain('next-why')
   })
 })
 

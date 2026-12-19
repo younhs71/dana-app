@@ -42,7 +42,7 @@ export function rememberPersonLook(patch: Partial<Seen>) {
 
 export function usePersonLook() {
   const app = useApp()
-  const mine = app.persons.find((p) => p.id === app.me)
+  const mine = app.everybody.find((p) => p.id === app.me)
   const ps = useRows('person_setting', app.me ? { person_id: app.me } : null)[0]
   const nowSize = size(ps?.text_size)
   const nowLarge = bool(mine?.large_text)

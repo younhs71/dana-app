@@ -57,6 +57,12 @@ def bypass(db: Session) -> Iterator[None]:
 CHILD_IF_SHOWN = {"phrase", "person_setting"}
 
 
+# 설계 v4.1 0장 환자-보호자 쌍(MVP): 보호자 1명은 환자 1명 · 보호자 본인 환자 자리 없음 · 환자 폰은 보호자가 될 수 없음.
+# 여러 환자 맡기(요양보호사 · 간병인)는 확산 단계에서 이 스위치를 끄고 되살린다(GM 화면 · 서버 코드는 남겨 둠).
+# 시험의 옛 '여러 명 가족' 준비물(test_people_sync.family)만 끈다
+PAIR_RULE = True
+
+
 @dataclass
 class Actor:
     device_id: str
@@ -81,6 +87,11 @@ class Actor:
         if perm == "self":
             return not self.is_child_phone or table in spec.CHILD_WRITABLE or table in CHILD_IF_SHOWN
         return perm == "manage"
+
+    @property
+    def is_guardian(self) -> bool:
+        """설계 v4.1 R-01: 다른 사람을 챙기는(살아 있는 챙김 관계가 있는) 폰 = 보호자 폰"""
+        return PAIR_RULE and any(pid != self.person_id for pid in self.allowed)
 
     def grant(self, db: Session, person_id: str, perm: str) -> None:
         """새로 만든 사람을 이번 요청에서 바로 쓸 수 있게(RLS 세션 값도 갱신)."""

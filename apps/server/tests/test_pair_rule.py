@@ -1,0 +1,157 @@
+"""환자-보호자 쌍(방 구조 · 보호자 역할 설계 v4.1 0장 R-01 · R-02 · R-03 · R-08, 희성님 12/19 21:30 확정).
+
+예시 사람: 하늘이(환자 · 본인 폰), 엄마 · 아빠(보호자 폰). 실명 · 약 이름은 쓰지 않는다.
+"""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from tests.test_people_sync import Phone, add_med_and_schedule, consent_all, iso, nid, rows_of, share_ok, up
+
+
+def _patient(client, *, agree: bool = True) -> tuple[Phone, str]:  # noqa: ANN001
+    """인트로를 마친 환자 폰. agree=False는 '혼자만 볼게요'(가족과 나누기 동의 거절)"""
+    p = Phone(client)
+    me = p.post("/v1/me/person", {"display_name": "하늘이", "birth_year": 1990}, 201)["person_id"]
+    if agree:
+        consent_all(p, me)
+    else:
+        rows = [
+            up(
+                "consent",
+                {
+                    "id": nid(),
+                    "person_id": me,
+                    "given_by": me,
+                    "kind": k,
+                    "granted": False,
+                    "method": "screen_check",
+                    "text_version": "v1",
+                    "at": "2026-12-19T00:00:00Z",
+                },
+            )
+            for k in ("share", "sensitive", "overseas")
+        ]
+        assert all(r["status"] == "ok" for r in p.push(*rows))
+    return p, me
+
+
+def _invite(patient: Phone, me: str, relation: str | None = "엄마") -> dict:
+    share_ok(patient, me)
+    return patient.post(
+        "/v1/invites", {"person_id": me, "role": "guardian_phone", **({"relation": relation} if relation else {})}, 201
+    )
+
+
+@pytest.mark.scenario("PG-01")
+def test_pg01_link_then_same_room_same_meds(client):  # noqa: ANN001
+    """PG-01 · R-03 · R-06: 환자 먼저 → 보호자 초대(링크) → 둘이 같은 약, 보호자 이름 '엄마(서연)' 재료가 환자 폰에"""
+    pat, me = _patient(client)
+    add_med_and_schedule(pat, me)
+    inv = _invite(pat, me)
+    mom = Phone(client)
+    out = mom.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    assert out["role"] == "guardian_phone" and out["relation"] == "엄마"
+    gid = out["me"]
+    # 이름은 이어진 뒤 OGM에서: 처음 이름은 초대의 관계
+    got = mom.pull_all()
+    meds = rows_of(got, "medication")
+    assert [m["person_id"] for m in meds] == [me]
+    link = next(c for c in rows_of(got, "care_link") if c["guardian_id"] == gid)
+    assert link["guardian_name"] == "엄마"
+    # OGM: 보호자가 자기 이름(사람 줄)과 관계(자기 챙김 관계)를 고친다
+    mine = next(p for p in rows_of(got, "person") if p["id"] == gid)
+    res = mom.push(
+        up("person", {"id": gid, "display_name": "서연"}, mine["version"]),
+        up("care_link", {"id": link["id"], "guardian_name": "엄마"}, link["version"]),
+    )
+    assert [r["status"] for r in res] == ["ok", "ok"], res
+    # 환자 폰: 보호자 사람 줄(이름)과 관계가 내려온다 → X3 '엄마(서연)'
+    seen = pat.pull_all()
+    names = {p["id"]: p["display_name"] for p in rows_of(seen, "person")}
+    assert names.get(gid) == "서연"
+    assert any(c["guardian_id"] == gid and c["guardian_name"] == "엄마" for c in rows_of(seen, "care_link"))
+
+
+@pytest.mark.scenario("PG-05")
+def test_pg05_role_fixed_phones_are_not_linked(client):  # noqa: ANN001
+    """R-02: 이어진 보호자 폰 · 환자 폰은 다른 초대로 잇지 않는다(안내만)"""
+    pat, me = _patient(client)
+    mom = Phone(client)
+    mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})
+    other, other_me = _patient(client)
+    inv2 = _invite(other, other_me)
+    r = mom.c.post("/v1/invites/accept", json={"link_token": inv2["link_token"]}, headers=mom.h)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "보호자"
+    # 환자 폰이 보호자 초대를 열어도 같다
+    r = pat.c.post("/v1/invites/accept", json={"link_token": inv2["link_token"]}, headers=pat.h)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "환자"
+    # 초대는 그대로 열려 있어 맞는 폰이 쓸 수 있다
+    dad = Phone(client)
+    assert dad.post("/v1/invites/accept", {"link_token": inv2["link_token"]})["role"] == "guardian_phone"
+
+
+def test_r02_guardian_cannot_add_second_person(client):  # noqa: ANN001
+    """R-02: 보호자만 가입(가상 환자 1명) 뒤 두 번째 사람은 못 만든다 · 환자 폰은 챙길 사람을 못 만든다"""
+    mom = Phone(client)
+    mom.post("/v1/me/person", {"display_name": "보호자"}, 201)
+    mom.post("/v1/people", {"display_name": "하늘이", "relation": "child", "guardian_name": "엄마"}, 201)
+    r = mom.c.post("/v1/people", json={"display_name": "둘째", "relation": "child"}, headers=mom.h)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0011"
+    pat, _ = _patient(client)
+    r = pat.c.post("/v1/people", json={"display_name": "엄마", "relation": "parent"}, headers=pat.h)
+    assert r.status_code == 409 and r.json()["role"] == "환자"
+
+
+def test_r01_guardian_own_records_rejected(client):  # noqa: ANN001
+    """R-01: 보호자 폰에는 보호자 본인의 환자 자리가 없다 — 본인 약은 서버가 받지 않는다"""
+    pat, me = _patient(client)
+    mom = Phone(client)
+    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})["me"]
+    res = mom.push(up("med_bundle", {"id": nid(), "person_id": gid, "kind": "single", "name": "x"}))
+    assert res[0]["status"] == "forbidden" and res[0]["message"] == "guardian_self"
+    # 환자 약은 대신 적을 수 있다(대신 적기 켬)
+    add_med_and_schedule(mom, me)
+
+
+@pytest.mark.scenario("PG-06")
+def test_pg06_alone_then_invite_needs_one_consent(client):  # noqa: ANN001
+    """R-08: '혼자만 볼게요'(거절)면 ④만으로는 초대가 안 만들어지고, 같은 동의 줄을 '동의함'으로 바꾸면 된다.
+    거절 동안 올린 약은 '동의 없음'으로 거절되고(폰이 보관), 동의 뒤 다시 올리면 받는다"""
+    pat, me = _patient(client, agree=False)
+    held = pat.push(up("med_bundle", {"id": (b := nid()), "person_id": me, "kind": "single", "name": "x"}))
+    assert held[0] == {"table": "med_bundle", "id": b, "status": "forbidden", "message": "consent_required"}
+    share_ok(pat, me)
+    r = pat.c.post("/v1/invites", json={"person_id": me, "role": "guardian_phone"}, headers=pat.h)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0010"
+    consent_all(pat, me)  # ④ 체크 = 가족과 나누기 동의(앱 agreeToShare)
+    again = pat.push(up("med_bundle", {"id": b, "person_id": me, "kind": "single", "name": "x"}))
+    assert again[0]["status"] == "ok"
+    inv = _invite(pat, me)
+    mom = Phone(client)
+    mom.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    assert [x["id"] for x in rows_of(mom.pull_all(), "med_bundle")] == [b]
+
+
+def test_r08_accept_needs_patient_consent(client):  # noqa: ANN001
+    """R-08: 초대를 만든 뒤 환자가 동의를 거두면 수락(연결)도 안 된다 — 동의 없이 연결만 되는 길 없음"""
+    pat, me = _patient(client)
+    inv = _invite(pat, me)
+    withdraw = up(
+        "consent",
+        {
+            "id": nid(),
+            "person_id": me,
+            "given_by": me,
+            "kind": "share",
+            "granted": False,
+            "method": "screen_check",
+            "text_version": "v1",
+            "at": iso(datetime.now(UTC)),
+        },
+    )
+    assert pat.push(withdraw)[0]["status"] == "ok"
+    mom = Phone(client)
+    r = mom.c.post("/v1/invites/accept", json={"link_token": inv["link_token"]}, headers=mom.h)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0010"

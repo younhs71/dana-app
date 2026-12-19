@@ -36,7 +36,7 @@ export function KidRoom(props: {
   const kid = app.person!
   const kidName = nameOf(app.persons, kid)
   const writerName = useWriterName(kid)
-  const me = nameOf(app.persons, app.me) || '보호자'
+  const me = nameOf(app.everybody, app.me) || '보호자'
   const links = useRows('care_link', { person_id: kid })
   const call = String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') || me
   // 대신 적은 보호자의 부르는 말(다른 보호자가 적었으면 그 사람 말 · 없으면 나)

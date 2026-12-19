@@ -18,7 +18,11 @@ const type = async (id: string, value: string) => {
     fireEvent.change(screen.getByTestId(id), { target: { value } })
   })
 }
-const off = (id: string) => (screen.getByTestId(id) as HTMLButtonElement).disabled
+/** 꺼진 버튼: disabled, 또는 이유 글이 있는 꺼짐(aria-disabled — 명세 2.6 눌림은 받고 빠진 칸으로) */
+const off = (id: string) => {
+  const b = screen.getByTestId(id) as HTMLButtonElement
+  return b.disabled || b.getAttribute('aria-disabled') === 'true'
+}
 const THIS_YEAR = new Date().getFullYear()
 
 async function toO03(props: Partial<React.ComponentProps<typeof Onboarding>> = {}) {
@@ -235,13 +239,13 @@ describe('초대 코드 연결(OGC)', () => {
     await act(async () => release({ person_id: 'p1', role: 'patient_phone' }))
     expect(accept).toHaveBeenCalledTimes(1)
   })
-  it('UT-OGC-08: 연결하기 → 보호자 폰으로 연결 → OG8', async () => {
+  it('UT-OGC-08: 연결하기 → 보호자 폰으로 연결 → OGM(보호자 이름, 설계 v4.1 R-03)', async () => {
     const accept = ok('guardian_phone')
     await toOGC(accept)
     await type('OGC-code', '123456')
     await tap('OGC-next')
-    await waitFor(() => expect(at()).toBe('OG8'))
-    expect(accept).toHaveBeenCalledWith({ code: '123456', me: undefined })
+    await waitFor(() => expect(at()).toBe('OGM'))
+    expect(accept).toHaveBeenCalledWith({ code: '123456' })
   })
   it('UT-OGC-09: 연결하기 → 아이 폰으로 연결 → 인트로를 끝내고 아이 화면(K1)으로', async () => {
     const onDone = await toOGC(ok('patient_phone'))

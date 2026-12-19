@@ -578,7 +578,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   const links = useRows('care_link', self ? null : { person_id: who.person })
   const call =
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
-    nameOf(app.persons, app.me)
+    nameOf(app.everybody, app.me)
   const [more, setMore] = useState(false)
   const short = (d: Dose) => slotName(d).replace(/ 약$/, '')
   const takenTime = (id: string) => {
@@ -776,7 +776,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
     if (!o || !o.status) return ''
     if (o.entered_via === 'guardian' || (o.entered_by && o.entered_by !== who.person))
       // I-051: 대신 적은 것도 2시간 넘게 차이 나면 '나중에 적음'을 함께
-      return `${josa(nameOf(app.persons, String(o.entered_by)) || '가족', '가')} 대신${o.late_entry ? ' · 나중에 적음' : ''}`
+      return `${josa(writerName(String(o.entered_by)), '가')} 대신${o.late_entry ? ' · 나중에 적음' : ''}`
     return o.late_entry ? '나중에 적음' : '직접 · 실시간'
   }
   const takenOf = (id: string) => {

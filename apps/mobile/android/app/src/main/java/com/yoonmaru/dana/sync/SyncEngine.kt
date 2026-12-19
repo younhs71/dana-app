@@ -11,6 +11,7 @@ import org.json.JSONObject
 /**
  * 보내기 → 받기 한 바퀴(아키텍처 6장). 앱이 열릴 때와 기록 직후에 부른다. 알림으로 깨우는 것은 S2에서.
  * - 보내기: outbox를 200줄씩. ok면 지우고, conflict면 서버 줄로 덮고 지우고, forbidden·invalid는 지우고 세어 둔다.
+ *   단 '동의 없음'(consent_required · not_on_server)은 보관했다가 동의가 서버에 닿으면 다시 올린다(설계 v4.1 R-08).
  * - 받기: seq 순서로. 아직 못 보낸 줄은 덮지 않는다. 새로 챙기게 된 사람은 처음부터 한 번 받는다.
  */
 class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
@@ -72,15 +73,42 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                 return false
             }
             val results = JSONObject(r.body).getJSONArray("results")
+            var consentOk = false
             d.db.beginTransaction()
             try {
                 for (i in 0 until results.length()) {
-                    apply(batch[i], results.getJSONObject(i))
+                    val res = results.getJSONObject(i)
+                    apply(batch[i], res)
+                    if (batch[i].table == "consent" && res.optString("status") == "ok") consentOk = true
                 }
+                // 설계 v4.1 R-08: 동의가 서버에 닿으면 '동의 없음'으로 보관해 둔 줄과 서버에 없는 기록을 다시 올린다(같은 바퀴에서)
+                if (consentOk) resendHeld()
                 d.db.setTransactionSuccessful()
             } finally {
                 d.db.endTransaction()
             }
+        }
+    }
+
+    /** 동의 없음으로 보관한 줄 수(화면 한 줄 알림용) */
+    fun heldCount(): Int = d.db.query("SELECT COUNT(*) FROM outbox WHERE next_try_at >= ?", arrayOf<Any>(PARKED)).use {
+        if (it.moveToFirst()) it.getInt(0) else 0
+    }
+
+    /**
+     * R-08 다시 올리기: ① 보관한 줄을 다시 보낼 줄로 ② 서버에 한 번도 닿지 않은 기록(seq 0)을 보낼 줄에 다시 넣는다 —
+     * 옛 앱이 '동의 없음' 거절 줄을 지운 폰(12/19 단이 폰)도 폰에 남은 약 · 기록이 올라간다. 순서는 표 순서(묶음 → 약 → 일정 …).
+     */
+    private fun resendHeld() {
+        d.db.execSQL("UPDATE outbox SET next_try_at = 0, tries = 0 WHERE next_try_at >= ?", arrayOf<Any>(PARKED))
+        val waiting = pendingRowIds()
+        val store = LocalStore(d)
+        for (table in RESEND_ORDER) {
+            if (!d.columns.containsKey(table)) continue
+            val ids = d.db.query("SELECT id FROM $table WHERE seq IS NULL OR seq = 0").use { c ->
+                generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList()
+            }
+            ids.filter { it !in waiting }.forEach { store.requeue(table, it) }
         }
     }
 
@@ -93,6 +121,11 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
             "conflict" -> res.optJSONObject("row")?.let { d.putServerRow(p.table, it) } // 먼저 온 서버 줄이 맞다
             else -> {
                 d.metaPut(META_REJECTED, ((d.metaGet(META_REJECTED)?.toIntOrNull() ?: 0) + 1).toString())
+                // 설계 v4.1 R-08: '동의 없음'(과 그 기록을 고친 '서버에 없음')은 버리지 않고 보관한다 → 동의가 생기면 다시 올림
+                if (res.optString("status") == "forbidden" && res.optString("message") in HOLD) {
+                    d.db.execSQL("UPDATE outbox SET next_try_at = ? WHERE id = ?", arrayOf<Any>(PARKED, p.id))
+                    return
+                }
                 // D-072 · D-076: 권한이 없어 거절된 줄은 되돌린다(있던 줄은 서버 줄로, 새 줄은 지움)
                 if (res.optString("status") == "forbidden") {
                     val row = res.optJSONObject("row")
@@ -212,5 +245,14 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         const val BATCH = 200
         const val PAGE = 500
         const val META_REJECTED = "sync_rejected"
+        /** 보관한 줄의 다음 시도 시각(사실상 '다시 올리기 전까지 안 보냄') */
+        const val PARKED = Long.MAX_VALUE / 4
+        val HOLD = setOf("consent_required", "not_on_server")
+        /** 다시 올리는 표 순서(서버 FK 순서: 묶음 → 약 → 일정 → 회차 → 몸 → 대화 · 진료) */
+        val RESEND_ORDER = listOf(
+            "med_bundle", "medication", "dose_schedule", "schedule_item", "prn_rule", "med_pause", "med_change",
+            "dose_occurrence", "dose_exception", "prn_dose", "symptom_place", "symptom_record", "no_symptom_day",
+            "health_log", "chat_message", "visit", "visit_sheet"
+        )
     }
 }
