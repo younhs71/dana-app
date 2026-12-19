@@ -584,7 +584,8 @@ class DanaCorePlugin : Plugin() {
                 }
                 return
             }
-            "exactAlarm" -> if (am.canScheduleExactAlarms()) null else Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+            "exactAlarm" ->
+                if (am.canScheduleExactAlarms()) null else Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
             // 배터리 제한 목록 화면을 연다(사용자가 다나를 '제한 없음'으로). 바로 빼 달라는 권한은 쓰지 않는다
             "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             // K-04: 전체 화면 알람 허락 화면(이 앱 자리로 바로)
