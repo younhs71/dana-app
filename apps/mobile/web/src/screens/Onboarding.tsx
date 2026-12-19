@@ -175,6 +175,8 @@ export function Onboarding(props: {
   const [introMeds, setIntroMeds] = useState<IntroMeds | null>(null)
   // 설계 v4.1 R-04 OG8: 알림 허락 결과(거절이면 OG10 알림 줄 '알림 꺼짐')
   const [guardNotif, setGuardNotif] = useState<boolean | null>(null)
+  // D-695-03: OG8 '알림 켜러 가기'로 허락을 물었는지('알림 없이 계속'이면 OG10은 꺼짐 그대로)
+  const askedNotif = useRef(false)
   // 설계 v4.1 R-03 OGM: 보호자 이름(필수) · 관계(초대에 담긴 값이 처음 값)
   const [ogmName, setOgmName] = useState('')
   const [ogmRel, setOgmRel] = useState('엄마')
@@ -195,7 +197,7 @@ export function Onboarding(props: {
   // D-695-03: OG10에서 폰 알림 상태를 다시 읽는다 — 허락 창 · 설정 화면에서 돌아온 뒤에 켰어도 '알림 꺼짐'에 머물지 않게
   // (옛 네이티브는 허락 창의 답을 기다리지 않고 끝내 OG8이 답하기 전 상태를 읽었다)
   useEffect(() => {
-    if (step !== 'OG10' || guardNotif !== false) return
+    if (step !== 'OG10' || guardNotif !== false || !askedNotif.current) return
     const read = () =>
       void app.store
         .alarmStatus()
@@ -1382,6 +1384,7 @@ export function Onboarding(props: {
                   label="알림 켜러 가기"
                   onClick={async () => {
                     // 설계 v4.1 R-04(OG9 합침): 바로 폰 알림 허락 창 → (안드로이드 12+) 정확한 시간 허락 → OG10. 거절해도 OG10
+                    askedNotif.current = true
                     await app.store.requestPermission('notifications').catch(() => undefined)
                     await app.store.requestPermission('exactAlarm').catch(() => undefined)
                     const st = await app.store.alarmStatus().catch(() => null)
@@ -1393,6 +1396,7 @@ export function Onboarding(props: {
                   data-testid={`${step}-skip`}
                   className="link small"
                   onClick={() => {
+                    askedNotif.current = false
                     setGuardNotif(false)
                     go('OG10')
                   }}
