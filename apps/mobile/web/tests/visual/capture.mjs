@@ -445,7 +445,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
   await click('대화', true)
   await page.evaluate(async () => {
     const d = window.__danaDemo
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     const room = (await d.store.select('chat_room', { person_id: kid.id, kind: 'family' }))[0]
     if (room)
       await d.store.write('chat_message', {
@@ -473,7 +473,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
   // 하늘이가 아이 폰에서 '배 · 아주 많이'를 적은 것처럼 넣고 다시 연다
   await page.evaluate(async () => {
     const d = window.__danaDemo
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     const place = (await d.store.select('symptom_place', { person_id: kid.id }))[0]
     const room = (await d.store.select('chat_room', { person_id: kid.id, kind: 'family' }))[0]
     const t = Date.now()
@@ -651,7 +651,7 @@ await branch('R1·R2·R3', async () => {
   // 나(엄마)가 어제 '머리 · 꽤'를 적은 것으로 넣는다(R1 아픈 곳 카드 · R2 막대 · R3 고치기)
   await page.evaluate(async () => {
     const d = window.__danaDemo
-    const me = d.app.persons.find((p) => p.id === d.app.me)
+    const me = d.app.everybody.find((p) => p.id === d.app.me)
     const place = (await d.store.select('symptom_place', { person_id: me.id }))[0]
     await d.store.write('symptom_record', {
       id: crypto.randomUUID(),
@@ -768,7 +768,7 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   // 응원 한 줄은 위 F3 갈래에서 넣었다
   await page.evaluate(() => {
     const d = window.__danaDemo
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     d.app.setMe(kid.id)
     d.app.setPerson(kid.id)
   })
@@ -802,8 +802,8 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   await page.evaluate(() => {
     const d = window.__danaDemo
     localStorage.setItem('dana.demoLock', '1')
-    const mom = d.app.persons.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const mom = d.app.everybody.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     d.app.setMe(mom.id)
     setTimeout(() => d.app.setMe(kid.id), 100)
   })
@@ -817,7 +817,7 @@ await branch('S6', async () => {
   await page.evaluate(() => {
     const d = window.__danaDemo
     localStorage.removeItem('dana.demoLock')
-    const mom = d.app.persons.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    const mom = d.app.everybody.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
     d.app.setMe(mom.id)
     d.app.setPerson(mom.id)
   })
