@@ -140,6 +140,17 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('UT-OP2-16: 성별을 고르기 전에는 다음이 꺼져 있다(희성님 12/19 필수)', async () => {
+    await toOP1()
+    await type('OP1s-name', '하늘')
+    await tap('OP1s-next')
+    expect((screen.getByTestId('OP2-next') as HTMLButtonElement).disabled).toBe(true)
+    await tap('OP2-chip-male')
+    await tap('OP2-chip-male') // 다시 눌러도 풀리지 않음
+    expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
+    expect((screen.getByTestId('OP2-next') as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it("UT-OP2-15: OP2에 개인정보 안내 글과 '말하지 않을래요' 칩이 없다(B4 v4.9)", async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
@@ -152,6 +163,7 @@ describe('OP1 · OP2 나에 대해', () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     await tap('OP5-next')
     expect(at()).toBe('OP7')
@@ -166,6 +178,7 @@ describe('OP1 · OP2 나에 대해', () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP5')
     await tap('OP5-alone')

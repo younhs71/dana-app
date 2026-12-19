@@ -69,6 +69,7 @@ await step('환자 본인 인트로 O00→O10→C7', async () => {
   await click('다음')
   await page.getByLabel('부르는 이름').fill('민지')
   await click('다음')
+  await page.getByTestId('OP2-chip-female').click() // 성별 필수(12/19)
   await click('다음') // OP2(기본 해) → OP5
   await click('혼자만 봐요')
   await click('다음')

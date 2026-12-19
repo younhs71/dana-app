@@ -255,8 +255,9 @@ export interface Checked extends Candidate {
   // 확실하지 않을 때 이름은 읽은 그대로 두고 '혹시 이 약?'으로만 보여 줄 사전 이름
   suggest?: string
   /**
-   * ER-16 함량 확정(희성님 12/18): 처방전 보험 코드로 찾은 품목의 함량이 사진에서 읽은 함량과 같음.
-   * 이때는 함량 형제가 있어도 다시 묻지 않는다(코드 · 함량 둘 다 맞음). 그 밖에는 지금처럼 묻는다
+   * ER-16 함량 확정: 사전에서 찾은 품목(보험 코드 또는 함량 뺀 이름으로 맞춤)의 함량이 사진에서 읽은 함량과 같음.
+   * 이때는 함량 형제가 있어도 다시 묻지 않는다(희성님 12/18 코드 · 12/19 이름: 함량 뺀 이름만 맞으면 읽은 함량 그대로).
+   * 함량을 못 읽었거나, 코드로 찾은 품목의 함량이 읽은 함량과 다르면 지금처럼 묻는다
    */
   strengthSure?: boolean
 }
@@ -283,7 +284,7 @@ export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
       return { ...m, needsCheck: true, suggest: hit.name, itemSeq: hit.itemSeq, how: hit.how }
     const must = dict.mustCheck(hit.itemSeq)
     const readSt = strength(key(m.name))
-    const sure = hit.how === 'code' && readSt !== null && readSt === strength(key(hit.name))
+    const sure = readSt !== null && readSt === strength(key(hit.name))
     return {
       ...m,
       ...(sure ? { strengthSure: true } : {}),
