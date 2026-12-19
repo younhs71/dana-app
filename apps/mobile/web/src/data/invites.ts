@@ -11,12 +11,18 @@ export interface Invite {
 }
 
 export interface Invites {
-  create(personId: string, role: 'guardian_phone' | 'patient_phone', permission?: 'manage' | 'view'): Promise<Invite>
+  /** relation: 초대에 담는 관계(엄마 등, 설계 v4.1 R-03 — 받은 폰 OGM의 처음 값) */
+  create(
+    personId: string,
+    role: 'guardian_phone' | 'patient_phone',
+    permission?: 'manage' | 'view',
+    relation?: string,
+  ): Promise<Invite>
   accept(input: {
     code?: string
     link_token?: string
     me?: { display_name: string }
-  }): Promise<{ person_id: string; role: string; guardian_name?: string }>
+  }): Promise<{ person_id: string; role: string; guardian_name?: string; relation?: string; me?: string }>
   /** 희성님 12/12 23:14: 코드(10분)가 지나면 '새 코드 받기' — 같은 초대에 새 코드, 링크(7일)는 그대로 */
   renewCode(inviteId: string): Promise<Pick<Invite, 'code' | 'code_expires_at'>>
 }
@@ -29,30 +35,46 @@ export const INVITE_ERRORS: Record<string, string> = {
   FAM0004: '초대 기한이 지났어요. 새 코드를 받아 주세요',
   FAM0005: '코드를 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요',
   FAM0006: '부르는 이름을 적어 주세요',
+  // 설계 v4.1 R-08 · R-02
+  FAM0010: '환자 폰에서 가족과 나누기(④)에 동의해야 이어져요',
+  FAM0011: '이 폰은 이미 다른 역할로 쓰고 있어요',
+}
+
+/** FAM0011: '이 폰은 이미 ○○ 폰이에요'(R-02) */
+function inviteError(data: { code?: string; role?: string } | undefined): string {
+  if (data?.code === 'FAM0011' && data.role) return `이 폰은 이미 ${data.role} 폰이에요 · 이 초대로 잇지 않아요`
+  return INVITE_ERRORS[data?.code ?? ''] ?? '연결하지 못했어요'
 }
 
 export class InviteError extends Error {}
 
 export function serverInvites(call: Call): Invites {
   return {
-    async create(personId, role, permission) {
+    async create(personId, role, permission, relation) {
       const r = await call<Invite>({
         method: 'POST',
         path: '/v1/invites',
-        body: { person_id: personId, role, permission },
+        body: { person_id: personId, role, permission, ...(relation ? { relation } : {}) },
       }).catch(() => null)
       if (!r || r.status !== 201 || !r.data) throw failOf(r)
       return r.data
     },
     async accept(input) {
-      const r = await call<{ person_id: string; role: string; code?: string; guardian_name?: string }>({
+      const r = await call<{
+        person_id: string
+        role: string
+        code?: string
+        guardian_name?: string
+        relation?: string
+        me?: string
+      }>({
         method: 'POST',
         path: '/v1/invites/accept',
         body: input,
       }).catch(() => null)
       if (!r || r.status >= 500) throw failOf(r)
       if (r.status !== 200 || !r.data?.person_id)
-        throw new InviteError(INVITE_ERRORS[r.data?.code ?? ''] ?? '연결하지 못했어요')
+        throw new InviteError(inviteError(r.data as { code?: string; role?: string } | undefined))
       return r.data
     },
     async renewCode(inviteId) {

@@ -98,7 +98,7 @@ type Route =
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
 export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
   const app = useApp()
-  const mine = app.persons.find((p) => p.id === app.me)
+  const mine = app.everybody.find((p) => p.id === app.me)
   const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
   // 움직임 기본값: 아이 폰은 신나게, 13세 이하·65세 이상은 차분하게(person.motion), 설정에서 바꾸면 그 값
   useEffect(() => setPersonMotion(mine?.motion as string | undefined, kid), [mine?.motion, kid])
@@ -312,7 +312,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return (
             <PeopleList
               onBack={back}
-              add={() => open({ name: 'addPerson' })}
+              // 설계 v4.1 R-02: 보호자 1명은 환자 1명(MVP) — '＋ 챙길 사람 더하기' 숨김(확산 단계에서 되살림)
               open={(id) => {
                 app.setPerson(id)
                 const p = app.persons.find((x) => x.id === id)
@@ -412,9 +412,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <FamilyInvite onBack={back} />
         case 'joinInvite':
           // D-100: 가입된 폰이 새 초대(링크 · 6자리 코드)를 받기. 원래 챙기던 사람은 그대로, 새 사람 방이 생김
-          return (
-            <InviteAccept needName={false} link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
-          )
+          return <InviteAccept link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
         case 'family':
           if (kidRoom)
             return (

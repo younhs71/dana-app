@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
 import { hhmm } from '../app/time'
-import { todayIso } from '../data/store'
+import { syncHeld, todayIso } from '../data/store'
 import { unreadIn } from '../data/reads'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
@@ -59,6 +59,8 @@ export function ChatList(props: {
     })
   const pull = usePull(app.refresh)
   const links = useRows('care_link', {})
+  const shared = links.some((l) => l.guardian_id !== l.person_id && !l.deleted_at)
+  const held = shared && app.tick >= 0 ? syncHeld() : 0
   return (
     <Screen
       id="C7"
@@ -91,6 +93,12 @@ export function ChatList(props: {
     >
       {/* B4 v4.5 C7: 위 '↓' 줄은 지움. 목록을 아래로 당기면 새로 받기(F6), 받는 중에만 한 줄 */}
       {pull.busy && <p className="sub center">새로 받는 중…</p>}
+      {held > 0 && (
+        // 설계 v4.1 R-08: 서버가 '동의 없음'으로 받지 않은 기록을 조용히 버리지 않고 알린다(가족과 이어진 폰만)
+        <p className="notice" role="status" data-testid="C7-held">
+          가족과 나누기 동의가 없어 폰에만 있는 기록이 {held}개 있어요 · 더보기 › 가족에서 ④에 동의하면 올라가요
+        </p>
+      )}
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)

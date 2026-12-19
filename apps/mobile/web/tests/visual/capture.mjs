@@ -111,8 +111,7 @@ await branch('OG2', async () => {
   await click('초대를 받았어요')
   await click('다음')
   await page.getByLabel('초대 코드').fill('123456')
-  await page.getByLabel('부르는 말').fill('엄마')
-  await click('이 폰을 보호자 폰으로 새로 시작해요')
+  // 설계 v4.1 R-03: OG2에는 이름 칸이 없다(연결 뒤 OGM에서 받음)
   await shot('OG2')
 })
 await branch('OGL', async () => {
@@ -223,9 +222,6 @@ await page.waitForTimeout(300)
 await click('모두 동의해요')
 await shot('OP5a')
 await click('동의하고 다음')
-await page.getByLabel('부르는 말').fill('엄마')
-await shot('ME')
-await click('다음')
 await page.waitForTimeout(400)
 await click('엄마', true)
 await page.getByTestId('OP11-agree-share').click()
@@ -247,10 +243,14 @@ await shot('OF1')
 await click('다음')
 await shot('O10')
 await click('시작하기')
+// 설계 v4.1 R-03 OGM 보호자 이름(빈 칸 = 꺼진 [다음] + 이유 글) → OG8 한 장(OG9 합침)
+await shot('OGM')
+await page.getByTestId('OGM-name').fill('서연')
+await click('다음')
+await page.waitForTimeout(300)
 await shot('OG8')
 await click('알림 켜러 가기')
-await shot('OG9')
-await click('나중에 할게요')
+await page.waitForTimeout(300)
 await shot('OG10')
 await click('시작하기')
 await page.waitForTimeout(400)
@@ -293,10 +293,44 @@ await branch('X16', async () => {
   await shot('X16')
   await click('뒤로')
 })
+// 설계 v4.1 R-01: 보호자 폰에는 본인 방이 없다 — 환자 화면(C1 · H1 · M6 · X1 …)은 이 폰을 하늘이 본인 폰으로 바꿔 찍는다
+const asPatient = async () => {
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
+    window.__danaGuardian ??= d.app.me
+    await d.store.write('person', { id: kid.id, phone_kind: 'own' })
+    d.app.setMe(kid.id)
+    d.app.setPerson(kid.id)
+    d.app.bump()
+  })
+  await page.waitForTimeout(500)
+  await click('대화', true).catch(() => undefined)
+}
+const asGuardian = async () => {
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
+    await d.store.write('person', { id: kid.id, phone_kind: 'child' })
+    d.app.setMe(window.__danaGuardian)
+    d.app.setPerson(kid.id)
+    d.app.bump()
+  })
+  await page.waitForTimeout(500)
+  await click('대화', true).catch(() => undefined)
+}
+await asPatient()
 await branch('C1·C5·C6·S4·S1', async () => {
   await page.locator('.room-list button').first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('C1')
+  // 환자 폰(하늘이 본인)은 약이 있어 먼저 약 물음 답 줄(G8) — 답하면 [아픈 곳 | ＋] 줄(C2)
+  await page
+    .getByRole('button', { name: '먹었어요', exact: false })
+    .last()
+    .click({ timeout: 2000 })
+    .catch(() => undefined)
+  await page.waitForTimeout(300)
   await tid('C1-plus')
   await shot('C5')
   await click('메모 쓰기')
@@ -312,10 +346,13 @@ await branch('C1·C5·C6·S4·S1', async () => {
   await shot('S1')
   await closeSheet()
   await click('뒤로')
-  // 아래 탭 화면은 아이 방 기준으로 찍으므로 아이 방을 한 번 열었다 닫음
-  await page.locator('.room-list button').nth(1).click({ timeout: 3000 })
-  await page.waitForTimeout(300)
-  await click('뒤로')
+  // 위에서 답한 아침 약을 되돌린다(아래 K2 아이 폰 '먹었어요'가 같은 회차를 쓴다)
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    for (const o of await d.store.select('dose_occurrence', { person_id: d.app.me }))
+      if (o.status === 'taken') await d.store.write('dose_occurrence', { id: o.id }, { delete: true })
+    d.app.bump()
+  })
 })
 
 // ── 탭 ─────────────────────────────────────────────────────
@@ -385,7 +422,7 @@ await page
   .click({ timeout: 5000 })
   .catch(() => undefined)
 await branch('X5·X5a', async () => {
-  await click('내 폰 알림 방식')
+  await click('알림')
   await shot('X5')
   await click('울리는 방식')
   await shot('X5a')
@@ -404,9 +441,12 @@ await branch('X7·X7c·X7a·X7t', async () => {
   await click('내 정보')
   await shot('X7')
   // C-1 재결정(12/13): 내 캐릭터 X7c(자리표시 6종)
-  await tid('X7-face')
-  await shot('X7c')
-  await click('뒤로')
+  // 아이(만 14세 미만)는 캐릭터 고르기가 없을 수 있다 — 있으면 찍는다
+  if (await page.getByTestId('X7-face').count()) {
+    await tid('X7-face')
+    await shot('X7c')
+    await click('뒤로')
+  }
   await click('급할 때 걸 번호')
   await shot('X7a')
   await click('뒤로')
@@ -437,6 +477,7 @@ await branch('X2·X8', async () => {
 })
 
 // ── 보호자 · 아이 방(B5) — F3 · F3b · F4, 아주 많이 아픔 S5(낮) · S6(밤) ──
+await asGuardian()
 await branch('F3·F3b·F4·S5·S10g', async () => {
   // 앞 갈래(진료 X8)에서 아래 탭이 보일 때까지 뒤로
   for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
@@ -444,7 +485,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
   await click('대화', true)
   await page.evaluate(async () => {
     const d = window.__danaDemo
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     const room = (await d.store.select('chat_room', { person_id: kid.id, kind: 'family' }))[0]
     if (room)
       await d.store.write('chat_message', {
@@ -472,7 +513,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
   // 하늘이가 아이 폰에서 '배 · 아주 많이'를 적은 것처럼 넣고 다시 연다
   await page.evaluate(async () => {
     const d = window.__danaDemo
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     const place = (await d.store.select('symptom_place', { person_id: kid.id }))[0]
     const room = (await d.store.select('chat_room', { person_id: kid.id, kind: 'family' }))[0]
     const t = Date.now()
@@ -518,84 +559,9 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
   await click('뒤로')
 })
 
-// ── 보호자 홈(B5) — GM1 전체 · GR1 누구 기록 · GM2 여러 명 중 한 사람(어머님을 더해 셋) ──
-await branch('GM1·GR1·GM2·GM3·GM5·GM6·GM7·GM8·GM4·OGNa·X6m', async () => {
-  await click('홈', true)
-  const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
-  await chip('전체')
-  await page.waitForTimeout(300)
-  await shot('GM1')
-  await tid('tab-PLUS')
-  await shot('GR1')
-  await click('닫기', true)
-  await page.evaluate(async () => {
-    const d = window.__danaDemo
-    const id = crypto.randomUUID()
-    await d.store.write('person', {
-      id,
-      display_name: '어머님',
-      relation: 'parent',
-      phone_kind: 'none',
-      birth_year: 1950,
-    })
-    await d.store.write('care_link', {
-      id: crypto.randomUUID(),
-      person_id: id,
-      guardian_id: d.app.me,
-      permission: 'manage',
-    })
-    // GM8 '알림 받기' 줄: 보호자 처음 값(놓쳤을 때만 켬 · 많이 아플 때 · 진료 · 약 끝)
-    for (const [kind, enabled] of [
-      ['on_time', false],
-      ['no_record', true],
-      ['risk_card', true],
-      ['daily_summary', false],
-      ['visit', true],
-      ['end_soon', true],
-    ])
-      await d.store.write('alert_pref', {
-        id: crypto.randomUUID(),
-        person_id: id,
-        receiver_id: d.app.me,
-        kind,
-        enabled,
-        ...(kind === 'no_record' ? { delay_min: 30 } : {}),
-      })
-    d.app.bump()
-  })
-  await page.waitForTimeout(300)
-  await chip('하늘이')
-  await page.waitForTimeout(300)
-  await shot('GM2')
-  await tid('GM2-records')
-  await shot('GM3')
-  await click('뒤로')
-  await click('대화', true)
-  await shot('GM5')
-  await click('내 약', true)
-  await chip('하늘이').catch(() => undefined)
-  await shot('GM6')
-  await click('더보기', true)
-  await chip('어머님').catch(() => undefined)
-  await shot('GM7')
-  await tid('GM7-alarm')
-  await shot('GM8')
-  await click('뒤로')
-  await tid('GM7-people')
-  await shot('GM4')
-  // D-B6-06: ＋ 챙길 사람 더하기 → OGN(가입된 폰에서 더하기, ‹는 GM4로)
-  await tid('GM4-add')
-  await shot('OGNa')
-  await click('뒤로')
-  await click('뒤로')
-  // D-B6-05: 화면(어머님 폰) → 그 사람 폰의 글자 크기 · 크게 보기
-  await tid('GM7-display')
-  await shot('X6m')
-  await click('뒤로')
-  await click('홈', true)
-  await chip('전체')
-})
+// GM1 · GR1 · GM2 · GM3 · GM5 · GM6 · GM7 · GM8 여러 명 화면은 MVP에서 숨김(설계 v4.1 R-02, 확산 때 되살림)
 
+await asPatient()
 // ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
 await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
@@ -616,7 +582,6 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
     })
     d.app.bump()
   })
-  await chip('나')
   await page.waitForTimeout(400)
   await shot('H1s')
   await tid('H1-calendar')
@@ -650,7 +615,7 @@ await branch('R1·R2·R3', async () => {
   // 나(엄마)가 어제 '머리 · 꽤'를 적은 것으로 넣는다(R1 아픈 곳 카드 · R2 막대 · R3 고치기)
   await page.evaluate(async () => {
     const d = window.__danaDemo
-    const me = d.app.persons.find((p) => p.id === d.app.me)
+    const me = d.app.everybody.find((p) => p.id === d.app.me)
     const place = (await d.store.select('symptom_place', { person_id: me.id }))[0]
     await d.store.write('symptom_record', {
       id: crypto.randomUUID(),
@@ -669,7 +634,6 @@ await branch('R1·R2·R3', async () => {
   })
   // 여러 명을 챙기면 지난 기록은 홈(나 탭)의 머리 달력으로 연다
   await click('홈', true)
-  await page.getByRole('tab', { name: '나', exact: true }).click({ timeout: 5000 })
   await click('달력')
   await click('하루', true)
   await page.waitForTimeout(300)
@@ -763,11 +727,12 @@ await branch('SC15·SC04', async () => {
 })
 
 // ── 아이 폰(B5) — 이 폰의 사람을 하늘이(아이 폰)로 바꿔 K 화면을 찍는다(맨 끝: 바꾼 뒤 보호자 화면으로 돌아가지 않음) ──
+await asGuardian()
 await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   // 응원 한 줄은 위 F3 갈래에서 넣었다
   await page.evaluate(() => {
     const d = window.__danaDemo
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     d.app.setMe(kid.id)
     d.app.setPerson(kid.id)
   })
@@ -801,8 +766,8 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   await page.evaluate(() => {
     const d = window.__danaDemo
     localStorage.setItem('dana.demoLock', '1')
-    const mom = d.app.persons.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
-    const kid = d.app.persons.find((p) => p.display_name === '하늘이')
+    const mom = d.app.everybody.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
     d.app.setMe(mom.id)
     setTimeout(() => d.app.setMe(kid.id), 100)
   })
@@ -816,7 +781,7 @@ await branch('S6', async () => {
   await page.evaluate(() => {
     const d = window.__danaDemo
     localStorage.removeItem('dana.demoLock')
-    const mom = d.app.persons.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    const mom = d.app.everybody.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
     d.app.setMe(mom.id)
     d.app.setPerson(mom.id)
   })

@@ -26,7 +26,7 @@ export function GuardianHome(props: {
   const links = useRows('care_link', { person_id: kid })
   const call =
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
-    nameOf(app.persons, app.me)
+    nameOf(app.everybody, app.me)
   const doses = useDoses()
   const occ = useRows('dose_occurrence', { person_id: kid, local_date: todayIso() })
   const msgs = [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse()
@@ -118,7 +118,7 @@ export function WhoRecord(props: { onClose: () => void; symptom: () => void }) {
   const links = useRows('care_link', {})
   const callOf = (id: string) =>
     String(links.find((l) => l.person_id === id && l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
-    nameOf(app.persons, app.me)
+    nameOf(app.everybody, app.me)
   const anyCall = callOf(String(app.persons.find((p) => p.id !== app.me)?.id ?? ''))
   if (who) return <ProxyFor call={callOf(who)} onClose={props.onClose} onPain={props.symptom} />
   return (

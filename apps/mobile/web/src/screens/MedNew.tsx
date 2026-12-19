@@ -1564,6 +1564,7 @@ function MedSheet(props: {
     <Sheet title={`${shortName(m.name) || '약'} · 언제 먹나요?`} onClose={props.onClose} closeX screenId="MN321">
       <p className="label">약 이름</p>
       <MnField
+        id="mn321-name"
         value={m.name}
         placeholder="약 이름"
         onChange={(e) => setM({ ...m, name: e.target.value })}
@@ -1581,7 +1582,7 @@ function MedSheet(props: {
       <p className="label">
         언제 먹나요? <small>여러 개 골라요</small>
       </p>
-      <div className="chip-grid cols-4">
+      <div id="mn321-slots" className="chip-grid cols-4">
         {SLOTS5.map((s) => (
           <button
             key={s}
@@ -1651,6 +1652,8 @@ function MedSheet(props: {
         label="저장"
         testid="MN321-save"
         disabled={!m.name.trim() || (!m.prn && perDay(m) === 0)}
+        why={!m.name.trim() ? '약 이름을 적어 주세요' : '언제 먹는지 골라 주세요'}
+        focus={!m.name.trim() ? 'mn321-name' : 'mn321-slots'}
         onClick={() =>
           props.onSave(
             { ...m, name: m.name.trim(), daysCheck: undefined },

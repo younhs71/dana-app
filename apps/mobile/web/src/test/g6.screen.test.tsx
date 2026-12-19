@@ -7,6 +7,15 @@ import { Home } from '../screens/Home'
 import { makeCtx, renderWith } from './render'
 
 /** 2차 G6 홈 첫 카드(다나_2차기준_G6G8G7 1장) */
+/** 설계 v4.1 R-01: 본인 기록 시험은 환자 폰(혼자)에서 — 보호자 폰에는 보호자 본인 자리가 없다 */
+async function solo() {
+  const ctx = makeCtx()
+  const people = memoryPeople(ctx.store, ctx.me)
+  const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+  ctx.me.id = me
+  return { ctx, me }
+}
+
 async function family() {
   const ctx = makeCtx()
   const people = memoryPeople(ctx.store, ctx.me)
@@ -59,7 +68,7 @@ describe('G6 홈', () => {
     expect(screen.getByTestId('H1-cheer')).toBeTruthy()
   })
   it('본인 홈: 다음 약 시각 크게, 1시간 넘게 남으면 버튼 없이 안내', async () => {
-    const { ctx, me } = await family()
+    const { ctx, me } = await solo()
     await med(ctx, me, '23:59')
     renderWith(home(), ctx, me)
     await settle()

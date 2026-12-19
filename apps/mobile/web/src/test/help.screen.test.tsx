@@ -13,7 +13,7 @@ import {
 } from '../data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FailNote, FaqList, FaqView, SERVER_FAIL } from '../screens/Help'
 import { More } from '../screens/More'
-import { makeCtx, renderWith } from './render'
+import { OFF, makeCtx, renderWith } from './render'
 
 /** 도움·문의(FR-COM-004~008, B4 v0.82 X1 · X10~X13a) */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
@@ -100,7 +100,7 @@ describe('X12 · X12a · X12b 묻고 답하기', () => {
     const r = renderWith(<AskNew onBack={vi.fn()} sent={sent} />, ctx, me)
     await settle()
     expect(byId('X12a-medical')!.textContent).toContain('의료진과 상담')
-    expect(byId('X12a-send')!.disabled).toBe(true)
+    expect(byId('X12a-send')!.matches(OFF)).toBe(true)
     fireEvent.click(byId('X12a-cat-alarm')!)
     fireEvent.change(byId('X12a-body')!, { target: { value: '엄마 폰 알림 소리를 줄이고 싶어요' } })
     expect(byId('X12a-private')!.textContent).toContain('꼭 필요할 때만 적어요')
@@ -172,7 +172,7 @@ describe('X13 · X13a 오류 신고', () => {
     renderWith(<BugReport onBack={vi.fn()} sent={vi.fn()} />, ctx, me)
     await settle()
     expect(byId('X13-device-this')).toBeNull()
-    expect(byId('X13-send')!.disabled).toBe(true)
+    expect(byId('X13-send')!.matches(OFF)).toBe(true)
   })
 })
 

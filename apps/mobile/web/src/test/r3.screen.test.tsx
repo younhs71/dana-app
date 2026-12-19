@@ -10,6 +10,15 @@ import { VisitHome } from '../screens/Visit'
 import { makeCtx, renderWith } from './render'
 
 /** 재시험 R3(시험 지시문 v0.5 · v0.6) 개발 쪽 화면 시험 */
+/** 설계 v4.1 R-01: 본인 기록 시험은 환자 폰(혼자)에서 — 보호자 폰에는 보호자 본인 자리가 없다 */
+async function solo() {
+  const ctx = makeCtx()
+  const people = memoryPeople(ctx.store, ctx.me)
+  const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
+  ctx.me.id = me
+  return { ctx, me }
+}
+
 async function family() {
   const ctx = makeCtx()
   const people = memoryPeople(ctx.store, ctx.me)
@@ -66,7 +75,7 @@ describe('D-050 약 카드 답 말풍선', () => {
 
 describe('S8 오늘 정리', () => {
   it('D-051: 고치기 시트는 흐린 줄 밖(화면 아래)에 한 번', async () => {
-    const { ctx, me } = await family()
+    const { ctx, me } = await solo()
     const d = await schedule(ctx, me, '00:01')
     await ctx.store.answer(d.id, 'taken', { personId: me })
     renderWith(<NightClose onBack={vi.fn()} onDone={vi.fn()} />, ctx, me)
@@ -115,7 +124,7 @@ describe('R1 지난 기록', () => {
 
 describe('D-053 · I-020 S1 얼마나 오래', () => {
   it('고르지 않으면 지속 시간 없음(모름) — 30분으로 채우지 않음', async () => {
-    const { ctx, me } = await family()
+    const { ctx, me } = await solo()
     await ctx.store.write('symptom_place', {
       id: newId(),
       person_id: me,
@@ -159,7 +168,7 @@ describe('D-054 서버 응답이 없을 때', () => {
 describe('D-056 시각 이후 모두', () => {
   it('오늘 이미 적은 회차가 있으면 일정을 나눠 오늘 기록은 원래 시각 그대로', async () => {
     const { BundleEdit } = await import('../screens/Meds')
-    const { ctx, me } = await family()
+    const { ctx, me } = await solo()
     const d = await schedule(ctx, me, '00:01')
     await ctx.store.answer(d.id, 'taken', { personId: me })
     renderWith(<BundleEdit bundleId={d.bundleId} onBack={vi.fn()} />, ctx, me)

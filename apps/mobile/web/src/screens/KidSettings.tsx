@@ -73,7 +73,7 @@ export function usePhrases(person: string | null, kind: PhraseKind): { rows: Row
   // 부르는 이름(엄마 등) — 없으면 보호자 자기 이름(B4 방 이름과 같은 규칙)
   const call =
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
-    (person !== app.me ? nameOf(app.persons, app.me) : '')
+    (person !== app.me ? nameOf(app.everybody, app.me) : '')
   const base = kind === 'cheer' ? cheerDefaults(call, nameOf(app.persons, person)) : DEFAULT[kind]
   return { rows, extra, texts: rows.length ? rows.map((r) => String(r.text)) : base }
 }
@@ -114,7 +114,7 @@ export function KidPhoneSettings(props: {
   const links = useRows('care_link', { person_id: kid })
   const call =
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
-    nameOf(app.persons, app.me)
+    nameOf(app.everybody, app.me)
   const voice = String(ps?.child_voice ?? 'sound')
   async function setVoice(v: string) {
     if (v === voice) return
@@ -306,7 +306,7 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
   const links = useRows('care_link', { person_id: props.person })
   const call =
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
-    nameOf(app.persons, app.me)
+    nameOf(app.everybody, app.me)
   const cheer = props.kind === 'cheer'
   // C-2(희성님 12/13 재결정) F6 안내: 응원 문구는 보호자마다 따로 — 다른 보호자의 부르는 말(아빠 등)
   const others = links

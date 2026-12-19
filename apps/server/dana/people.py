@@ -213,11 +213,47 @@ def _free_code(db: Session, now: datetime) -> str:
             return code
 
 
-def create_invite(db: Session, actor: Actor, person_id: str, role: str, permission: str | None) -> dict:
+def _patient_consent_ok(db: Session, person_id: str) -> bool:
+    from .sync import consent_ok  # 순환 import 피하기(sync → people 없음)
+
+    return consent_ok(db, person_id)
+
+
+def is_patient(db: Session, person_id: str) -> bool:
+    """설계 v4.1 R-02: 이 사람이 환자로 시작했나 — 자기 동의 줄이나 약이 있으면 환자(보호자 본인은 둘 다 없다)."""
+    c, m = TABLES["consent"], TABLES["medication"]
+    with bypass(db):
+        return (
+            db.execute(sa.select(c.c.id).where(c.c.person_id == person_id).limit(1)).first() is not None
+            or db.execute(sa.select(m.c.id).where(m.c.person_id == person_id).limit(1)).first() is not None
+        )
+
+
+def role_fixed(db: Session, actor: Actor, target: str | None = None) -> str | None:
+    """R-02: 이미 역할이 정해진 폰이면 그 역할('보호자' / '환자'), 아니면 None.
+    보호자 폰 = 다른 사람(target 말고)을 챙기는 폰, 환자 폰 = 자기 기록(동의 · 약)이 있는 폰."""
+    from . import access
+
+    if not actor.person_id or not access.PAIR_RULE:
+        return None
+    if any(pid not in (actor.person_id, target) for pid in actor.allowed):
+        return "보호자"
+    if not actor.is_guardian and is_patient(db, actor.person_id):
+        return "환자"
+    return None
+
+
+def create_invite(
+    db: Session, actor: Actor, person_id: str, role: str, permission: str | None, relation: str | None = None
+) -> dict:
     if not actor.can_write(person_id, "invite"):
         raise errors.fail(errors.FORBIDDEN)
     now = rows.now()
     if role == "guardian_phone" and not _share_consent_fresh(db, person_id, now):
+        raise errors.fail(errors.NEED_SHARE_CONSENT)
+    # 설계 v4.1 R-08: 가족과 나누기 동의(share · sensitive …)가 '동의함'이어야 보호자 폰 초대를 만든다
+    # (인트로 '혼자만 볼게요'인 채 초대하면 연결은 되고 기록은 못 올라가던 결함, 12/19 원인 분석)
+    if role == "guardian_phone" and not _patient_consent_ok(db, person_id):
         raise errors.fail(errors.NEED_SHARE_CONSENT)
     link = secrets.token_urlsafe(32)
     code = _free_code(db, now)
@@ -233,6 +269,8 @@ def create_invite(db: Session, actor: Actor, person_id: str, role: str, permissi
         "code_hash": _h(code),
         "code_expires_at": now + timedelta(minutes=CODE_MINUTES),
         "status": "open",
+        # R-03: 초대에 담은 관계(엄마 등) — 받은 폰의 OGM에 처음 골라져 있다
+        "guardian_name": ((relation or "").strip()[:20] or None) if role == "guardian_phone" else None,
     }
     rows.check_enums("invite", values)
     rows.insert(db, "invite", values, actor_person=actor.person_id, actor_device=actor.device_id)
@@ -341,9 +379,19 @@ def accept_invite(
                     person_id=target,
                 )
     else:
+        # R-02: 이어진 보호자 폰(다른 환자) · 환자 폰은 보호자로 잇지 않는다
+        fixed = role_fixed(db, actor, target)
+        if fixed:
+            raise errors.fail(errors.ROLE_FIXED, role=fixed)
+        # R-08: 환자의 가족과 나누기 동의가 살아 있을 때만 잇는다(동의 없이 연결만 되는 길 없음)
+        with bypass(db):
+            shared = _patient_consent_ok(db, target)
+        if not shared:
+            raise errors.fail(errors.NEED_SHARE_CONSENT)
+        relation = getattr(row, "guardian_name", None)
         if not actor.person_id:
-            if not me or not me.get("display_name"):
-                raise errors.fail(errors.NEED_NAME)
+            # R-03: 이름은 이어진 뒤 OGM에서 받는다 — 그때까지 초대의 관계(없으면 '보호자')로
+            me = {**(me or {}), "display_name": (me or {}).get("display_name") or relation or "보호자"}
             mid = me.get("id") or _new_id()
             mine = create_person(db, actor, {**me, "id": mid, "relation": "self", "phone_kind": "own"}, guardian_id=mid)
             attach_device(db, device, mine, "guardian_phone")
@@ -360,7 +408,7 @@ def accept_invite(
                     "person_id": target,
                     "guardian_id": actor.person_id,
                     "permission": row.permission or "manage",
-                    "guardian_name": _name(db, str(actor.person_id)),
+                    "guardian_name": relation or _name(db, str(actor.person_id)),
                 },
             )
         else:
@@ -371,7 +419,7 @@ def accept_invite(
                 {
                     "permission": row.permission or "manage",
                     "deleted_at": None,
-                    "guardian_name": _name(db, str(actor.person_id)),
+                    "guardian_name": relation or _name(db, str(actor.person_id)),
                 },
                 version=old.version,
                 actor_person=actor.person_id,
@@ -393,6 +441,8 @@ def accept_invite(
             person_id=target,
         )
     out = {"person_id": target, "role": row.role, "me": actor.person_id}
+    if row.role == "guardian_phone":
+        out["relation"] = getattr(row, "guardian_name", None) or ""
     if row.role == "patient_phone":
         # I-047: 아이 폰이 K1을 그리기 전에 보호자 부르는 말을 바로 알게(받기가 끝나기 전에도 "엄마가")
         cl = TABLES["care_link"]

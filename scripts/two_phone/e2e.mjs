@@ -227,10 +227,6 @@ try {
       await press(mom, mom.page.locator('[data-testid="screen-OP5a"] button.agree.all'), '모두 동의해요')
       await tap(mom, 'OP5a-next')
     },
-    ME: async () => {
-      if (!(await tid(mom, 'OP11-call').inputValue().catch(() => ''))) await fill(mom, 'OP11-call', '엄마')
-      await tap(mom, 'ME-next')
-    },
     OP11: () => tapText(mom, '나중에 할게요'), // TEXT 가족(보호자) 초대는 건너뜀
     OF1: async () => {
       if (!code) {
@@ -241,6 +237,13 @@ try {
       await tap(mom, 'OF1-next')
     },
     O10: () => tap(mom, 'O10-next'),
+    // 설계 v4.1 R-03 · R-04: 보호자 이름(OGM) → 알림 미리보기 한 장(OG8, OG9 합침) → 준비 완료
+    OGM: async () => {
+      await fill(mom, 'OGM-name', '서연')
+      await tap(mom, 'OGM-next')
+    },
+    OG8: () => tapText(mom, '알림 없이 계속'), // TEXT
+    OG10: () => tap(mom, 'OG10-next'),
   }
   const inShell = async (ph) => (await ph.page.getByTestId(/^tab-/).count().catch(() => 0)) > 0
   await walk(mom, MOMS, (s) => !(s in MOMS) && s !== '', '엄마 폰 가입')

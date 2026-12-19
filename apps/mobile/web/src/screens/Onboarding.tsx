@@ -19,7 +19,7 @@ import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { newId } from '../data/store'
 import { toRows } from '../data/medDraft'
 import { MedNew, type IntroMeds } from './MedNew'
-import { Badge, Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from '../ui/kit'
+import { Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
@@ -33,7 +33,7 @@ import { nowDate } from '../app/clock'
  * 공통: O00 → O01 → O02 → O03
  * 환자 본인: OP1 → OP2 (→ OP4) → OP5 → OP7 → OP8 → OP9 → OM1–OM4 → O08 → O09 → OP5a → OP11 → O10
  * 보호자가 가족을 새로: OG1 → OGN → OP1 … OP5a → 나를 부르는 말 → OP11 → OF1(14세 미만 아이) → O10
- * 초대받은 보호자: OG1 → OGL(받은 링크) · OG2(6자리 코드) → OG8 → OG9 → OG10
+ * 초대받은 보호자: OG1 → OGL(받은 링크) · OG2(6자리 코드) → OGM(이름) → OG8(알림, OG9 합침) → OG10
  * 저장 순서: 사람·동의는 OP5a(또는 혼자만) 때 서버에 만들고, 그 전에 고른 병 이름·약·보는 방식은 그 뒤 한 번에 쓴다
  * (동의 전에는 서버가 건강 기록을 받지 않으므로). '나중에'로 넘긴 것은 O10과 대화방 C11에 남는다.
  */
@@ -57,13 +57,12 @@ type Step =
   | 'OP8'
   | 'MN'
   | 'OP5a'
-  | 'ME'
   | 'OP11'
   | 'OF1'
   | 'O10'
   | 'OGC'
   | 'OG8'
-  | 'OG9'
+  | 'OGM'
   | 'OG10'
 
 /** 준비 완료(O10)에서 '고치기 ›'로 열 화면 */
@@ -72,13 +71,17 @@ export type AfterIntro = 'info' | 'add' | 'alarm' | 'familyList' | 'invite'
 const THIS_YEAR = nowDate().getFullYear()
 
 /** 사람·동의를 서버에 만든 뒤의 단계: 뒤로 가도 만들기 전 화면으로 돌아가지 않는다 */
-const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OG8', 'OG9', 'OG10'])
+const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OGM', 'OG8', 'OG10'])
 
 /** O02 연습 칩 · 아픈 정도 5칸(B4 v4.3 O02) */
 const PRACTICE = ['머리가 아파요', '어지러워요', '속이 메스꺼워요', '피곤해요']
 const LEVEL_WORD = ['아주 약해요', '약해요', '보통', '심해요', '아주 심해요']
-/** 보호자 연결 진행 막대 2칸 이름(B4 v4.3 OG1 · OGN · OG8–OG9) */
+/** 보호자 연결 진행 막대 2칸 이름(B4 v4.3 OG1 · OGN · OG8) */
 const GUARD_STEPS = ['연결', '알림']
+/** 설계 v4.1 R-03 OGM 관계 칩(B4 v4.16). '그 밖에'는 관계 '가족'으로 남긴다 */
+const OGM_RELS = ['엄마', '아빠', '배우자', '자녀', '형제자매', '그 밖에']
+/** 보호자 가족 새로 등록 길: 이름은 준비 완료 뒤 OGM에서 받으므로 그때까지 쓰는 이름 */
+const GUARD_NAME_LATER = '보호자'
 /** 환자 본인 길(OP1s …)은 첫 칸 이름이 '나' */
 const SELF_STEPS = ['내정보', '가족 초대', '병과 약', '알림설정']
 
@@ -170,30 +173,17 @@ export function Onboarding(props: {
     if (!adding) setLook({ view })
   }, [view, adding])
   const [introMeds, setIntroMeds] = useState<IntroMeds | null>(null)
-  // D-042 O09·OG9: 허락 상태를 스위치로(폰 설정을 다녀오면 다시 읽음)
-  const [perm, setPerm] = useState<{ notifications: boolean; exactAlarm: boolean } | null>(null)
-  const permStep = step === 'OG9'
-  useEffect(() => {
-    if (!permStep) return
-    const read = () =>
-      app.store
-        .alarmStatus()
-        .then((st) => setPerm({ notifications: Boolean(st.notifications), exactAlarm: Boolean(st.exactAlarm) }))
-        .catch(() => undefined)
-    void read()
-    const on = () => document.visibilityState === 'visible' && read()
-    document.addEventListener('visibilitychange', on)
-    return () => document.removeEventListener('visibilitychange', on)
-  }, [permStep, app.store])
-  const permSwitch = (on: boolean | undefined, testid: string) => (
-    <span className={on ? 'switch on' : 'switch'} role="img" aria-label={on ? '켜짐' : '꺼짐'} data-testid={testid} />
-  )
+  // 설계 v4.1 R-04 OG8: 알림 허락 결과(거절이면 OG10 알림 줄 '알림 꺼짐')
+  const [guardNotif, setGuardNotif] = useState<boolean | null>(null)
+  // 설계 v4.1 R-03 OGM: 보호자 이름(필수) · 관계(초대에 담긴 값이 처음 값)
+  const [ogmName, setOgmName] = useState('')
+  const [ogmRel, setOgmRel] = useState('엄마')
+  const [ogmFromInvite, setOgmFromInvite] = useState(false)
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
   // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
   const [kidLinked, setKidLinked] = useState(false)
   const kidChecked = useRef(false)
-  const [myName, setMyName] = useState('')
   const [practice, setPractice] = useState<{ place: string; level: number }>({ place: '', level: 0 })
   const [kidWay, setKidWay] = useState<'link' | 'qr' | null>(null)
   const [famRel, setFamRel] = useState<string | null>(null)
@@ -619,13 +609,20 @@ export function Onboarding(props: {
           </Screen>
         )
       case 'OGC':
-        // OGL(받은 링크) · OG2(6자리 코드): 이어지면 보호자는 OG8 → OG9 → OG10, 아이·환자 폰은 바로 시작
+        // OGL(받은 링크) · OG2(6자리 코드): 이어지면 보호자는 OGM → OG8 → OG10, 아이·환자 폰은 바로 시작
         return (
           <InviteAccept
-            needName
             link={start === 'link' ? props.link : null}
             onBack={back}
-            onDone={(_me, r) => (r === 'guardian_phone' ? go('OG8') : props.onDone())}
+            onDone={(_me, r, relation) => {
+              if (r !== 'guardian_phone') return props.onDone()
+              // 설계 v4.1 R-03: 이어진 뒤 OGM(보호자 이름 · 관계) → OG8
+              if (relation) {
+                setOgmRel(OGM_RELS.includes(relation) ? relation : '그 밖에')
+                setOgmFromInvite(true)
+              }
+              go('OGM')
+            }}
           />
         )
       case 'OGN':
@@ -688,7 +685,9 @@ export function Onboarding(props: {
             progress={progress(1)}
             fill={33}
             steps={isOther ? undefined : SELF_STEPS}
-            footer={<Next disabled={!name.trim()} onClick={() => go('OP2')} />}
+            footer={
+              <Next disabled={!name.trim()} why="이름을 적어 주세요" focus="op1-name" onClick={() => go('OP2')} />
+            }
           >
             <Ask
               q={isOther ? '챙길 가족을(아픈 환자) 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'}
@@ -729,6 +728,8 @@ export function Onboarding(props: {
               <Next
                 // 성별은 꼭 골라야 다음(희성님 12/19 · 명세 OP2 개정)
                 disabled={!sex}
+                why="성별을 골라 주세요"
+                focus="op2-sex"
                 onClick={() => {
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
                   setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
@@ -742,6 +743,7 @@ export function Onboarding(props: {
             <p className="field-hint">칸을 눌러 바로 써도 되고, 버튼으로 바꿔도 돼요</p>
             <p className="label">성별</p>
             <Chips
+              id="op2-sex"
               options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
               value={sex}
               onChange={(v) => setSex(v as typeof sex)}
@@ -763,7 +765,15 @@ export function Onboarding(props: {
             onBack={back}
             progress={progress(1)}
             steps={isOther ? undefined : SELF_STEPS}
-            footer={<Next label="확인했어요" disabled={!legal || !relation} onClick={() => go('OP5')} />}
+            footer={
+              <Next
+                label="확인했어요"
+                disabled={!legal || !relation}
+                why={!legal ? '법정대리인 확인을 눌러 주세요' : '관계를 골라 주세요'}
+                focus={!legal ? 'op4-legal' : 'op4-rel'}
+                onClick={() => go('OP5')}
+              />
+            }
           >
             <Ask
               q="만 14세 미만은 부모님 확인이 필요해요"
@@ -773,6 +783,7 @@ export function Onboarding(props: {
               지금 이 폰을 들고 있는 분이 <b>{name}</b>의 부모나 후견인이라면 아래를 눌러 주세요.
             </p>
             <button
+              id="op4-legal"
               data-testid={`${step}-agree-all`}
               className={legal ? 'agree-card on' : 'agree-card'}
               aria-pressed={legal}
@@ -783,12 +794,13 @@ export function Onboarding(props: {
             </button>
             <p className="label">{josa(name, '와')}의 관계</p>
             <Chips
+              id="op4-rel"
               options={['엄마', '아빠', '후견인', '기타'].map((v) => ({ value: v, label: v }))}
               value={relation}
               onChange={(v) => {
                 setRelation(v)
-                // F18 뒤 '나를 뭐라고 부르나요?'에 미리 채움
-                if (v === '엄마' || v === '아빠') setMyName((n) => n || v)
+                // 설계 v4.1 OGM '나는' 관계 칩에 미리 고름
+                if (v === '엄마' || v === '아빠') setOgmRel(v)
               }}
             />
           </Screen>
@@ -854,6 +866,8 @@ export function Onboarding(props: {
                 <Next
                   label={count ? `${count}개 골랐어요 · 다음` : '다음'}
                   disabled={count === 0}
+                  why="병을 하나 골라 주세요"
+                  focus="op7-conds"
                   onClick={() => {
                     // 직접 쓴 이름은 '더하기' 없이 [다음]을 누를 때 함께 넣는다(B4 v0.84)
                     if (typed && !conds.some((c) => c.name === typed))
@@ -881,6 +895,7 @@ export function Onboarding(props: {
               why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요."
             />
             <Chips
+              id="op7-conds"
               className="grid3"
               options={[...new Set([...COMMON_CONDITIONS, ...conds.map((c) => c.name)])].map((n) => ({
                 value: n,
@@ -1004,9 +1019,20 @@ export function Onboarding(props: {
                 <Next
                   label={isOther ? '동의하고 다음' : busy ? '저장 중…' : '동의하고 연결하기'}
                   disabled={!all || busy}
+                  why={
+                    all
+                      ? undefined
+                      : !agree.sensitive
+                        ? '① 건강 정보 동의를 눌러 주세요'
+                        : '② 국외 이전 동의를 눌러 주세요'
+                  }
+                  focus="op5-all"
                   onClick={async () => {
-                    // B-5(희성님 12/13 재결정): 부르는 말은 필수 — 더하기(GM4)에서도 이 사람이 나를 부르는 말을 받는다
-                    if (isOther) return go('ME')
+                    // 설계 v4.1 R-03: 보호자 이름 · 관계는 준비 완료 뒤 OGM에서 받는다(그때까지 '보호자'로 만들어 둠)
+                    if (isOther) {
+                      if (await finish(true, GUARD_NAME_LATER)) go('OP11')
+                      return
+                    }
                     if (await finish(true)) go('OP11')
                   }}
                 />
@@ -1028,7 +1054,7 @@ export function Onboarding(props: {
                     disabled={!all || busy}
                     onClick={async () => {
                       setShare(false)
-                      go('ME')
+                      if (await finish(true, GUARD_NAME_LATER)) go(kidPhone && under14 ? 'OF1' : 'O10')
                     }}
                   >
                     동의하고 혼자만 볼게요
@@ -1040,6 +1066,7 @@ export function Onboarding(props: {
           >
             <Ask q="동의가 필요해요" why="법으로 받아야 하는 동의예요. 하나씩 펼쳐서 읽을 수 있어요." />
             <button
+              id="op5-all"
               data-testid={`${step}-agree-all`}
               className={all ? 'agree-card on' : 'agree-card'}
               aria-pressed={all}
@@ -1075,44 +1102,6 @@ export function Onboarding(props: {
           </Screen>
         )
       }
-      case 'ME':
-        return (
-          <Screen
-            className="intro"
-            title=""
-            onBack={back}
-            progress={progress(4)}
-            fill={80}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <Next
-                label={busy ? '저장 중…' : '다음'}
-                disabled={!myName.trim() || busy}
-                onClick={async () => {
-                  if (await finish(true, myName.trim())) go(share ? 'OP11' : kidPhone && under14 ? 'OF1' : 'O10')
-                }}
-              />
-            }
-          >
-            <Ask
-              q={`${josa(name, '는')} 나를 뭐라고 부르나요?`}
-              why="알림과 기록에 '엄마가 대신'처럼 이 말로 보여요."
-            />
-            <Chips
-              options={['엄마', '아빠', '할머니', '할아버지'].map((v) => ({ value: v, label: v }))}
-              value={myName}
-              onChange={setMyName}
-            />
-            <Field
-              aria-label="부르는 말"
-              data-testid="OP11-call"
-              value={myName}
-              maxLength={20}
-              onChange={(e) => setMyName(e.target.value)}
-            />
-            {error && <p className="notice">{error}</p>}
-          </Screen>
-        )
       case 'OP11': {
         const nextAfter: Step = kidPhone && under14 ? 'OF1' : 'O10'
         // OP11q 보호자 초대 · 코드: 초대를 만들면 같은 자리에서 코드 화면으로
@@ -1152,6 +1141,8 @@ export function Onboarding(props: {
                 <Next
                   label={famRel && !shareAgree ? '초대하기 · ④에 동의하면 켜져요' : '카카오톡 · QR로 초대'}
                   disabled={!famRel || !shareAgree}
+                  why={famRel ? undefined : '관계를 골라 주세요'}
+                  focus="op11-rel"
                   onClick={() => makeInvite('family')}
                 />
                 <button data-testid={`${step}-later`} className="link small" onClick={() => go(nextAfter)}>
@@ -1165,6 +1156,7 @@ export function Onboarding(props: {
               why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 이어져요."
             />
             <Chips
+              id="op11-rel"
               options={['엄마', '아빠', '배우자', '형제', '자녀', '기타'].map((v) => ({ value: v, label: v }))}
               value={famRel}
               onChange={setFamRel}
@@ -1284,8 +1276,8 @@ export function Onboarding(props: {
                 label="시작하기"
                 onClick={() => {
                   // 시작하기 갈래(화면명세 v4.5 O10): ① 본인 → 대화 목록 ② 보호자가 가족을 새로 등록 → OG8 → OG10
-                  // ③ 65세 이상 · 어르신(E0)은 MVP2 — 그때까지 지금 길(①)
-                  if (isOther) return go('OG8')
+                  // ③ 65세 이상 · 어르신(E0)은 MVP2 — 그때까지 지금 길(①). 설계 v4.1: 보호자 길은 OGM(이름) → OG8
+                  if (isOther) return go('OGM')
                   props.onDone()
                 }}
               />
@@ -1313,6 +1305,50 @@ export function Onboarding(props: {
           </Screen>
         )
       }
+      case 'OGM': {
+        // 설계 v4.1 R-03 · B4 v4.16 OGM: 보호자 이름(필수) + 관계. 이름 = 내 사람 display_name, 관계 = 챙김 관계 guardian_name
+        const subject = linkedName || '가족'
+        const rel = ogmRel === '그 밖에' ? '가족' : ogmRel
+        return (
+          <Screen
+            className="intro"
+            title=""
+            onBack={AFTER_SAVE.has(trail[trail.length - 1] ?? '') ? undefined : back}
+            progress={[1, 2]}
+            fill={100}
+            steps={GUARD_STEPS}
+            footer={
+              <Next
+                disabled={!ogmName.trim() || busy}
+                why={ogmName.trim() ? undefined : '이름을 적어 주세요'}
+                focus="ogm-name"
+                onClick={async () => {
+                  if (await saveGuardianName(ogmName.trim(), rel)) go('OG8')
+                }}
+              />
+            }
+          >
+            <Ask kicker="연결 · 내 이름" q="보호자님 이름을 알려 주세요" />
+            <p className="why">
+              {subject} 님 폰의 가족 목록에 '{rel}(이름)'으로 보여요. 방 이름과 알림에는 관계({rel})가 쓰여요.
+            </p>
+            <Field
+              id="ogm-name"
+              cap="내 이름 · 필수 · 눌러서 쓰기"
+              placeholder="예: 서연"
+              data-testid="OGM-name"
+              aria-invalid={!ogmName.trim() || undefined}
+              value={ogmName}
+              maxLength={20}
+              onChange={(e) => setOgmName(e.target.value)}
+            />
+            <p className="label">{subject} 님에게 나는</p>
+            <Chips options={OGM_RELS.map((v) => ({ value: v, label: v }))} value={ogmRel} onChange={setOgmRel} />
+            {ogmFromInvite && <p className="field-hint">초대에 담긴 관계({rel})가 골라져 있어요. 바꿀 수 있어요.</p>}
+            {error && <p className="notice">{error}</p>}
+          </Screen>
+        )
+      }
       case 'OG8':
         return (
           <Screen
@@ -1324,8 +1360,25 @@ export function Onboarding(props: {
             steps={GUARD_STEPS}
             footer={
               <>
-                <Next label="알림 켜러 가기" onClick={() => go('OG9')} />
-                <button data-testid={`${step}-skip`} className="link small" onClick={() => go('OG10')}>
+                <Next
+                  label="알림 켜러 가기"
+                  onClick={async () => {
+                    // 설계 v4.1 R-04(OG9 합침): 바로 폰 알림 허락 창 → (안드로이드 12+) 정확한 시간 허락 → OG10. 거절해도 OG10
+                    await app.store.requestPermission('notifications').catch(() => undefined)
+                    await app.store.requestPermission('exactAlarm').catch(() => undefined)
+                    const st = await app.store.alarmStatus().catch(() => null)
+                    setGuardNotif(Boolean(st?.notifications))
+                    go('OG10')
+                  }}
+                />
+                <button
+                  data-testid={`${step}-skip`}
+                  className="link small"
+                  onClick={() => {
+                    setGuardNotif(false)
+                    go('OG10')
+                  }}
+                >
                   알림 없이 계속
                 </button>
               </>
@@ -1334,7 +1387,7 @@ export function Onboarding(props: {
             <Ask
               kicker="알림 · 미리보기"
               q="이런 알림이 와요"
-              why="허락 창을 띄우기 전에, 무엇이 오는지 먼저 보여 드려요."
+              why="아래 버튼을 누르면 폰의 알림 허락 창이 바로 떠요. 이어서 '정확한 시간' 허락도 물어요."
             />
             <div className="lock-mock" aria-label="잠금 화면 알림 모양">
               <div className="note">
@@ -1354,51 +1407,6 @@ export function Onboarding(props: {
               <li>중요 증상 · 많이 아플 때는 바로</li>
               <li>그 밖의 기록은 하루 요약으로</li>
             </ul>
-          </Screen>
-        )
-      case 'OG9':
-        return (
-          <Screen
-            className="intro"
-            title=""
-            onBack={back}
-            progress={[2, 2]}
-            steps={GUARD_STEPS}
-            footer={
-              <>
-                <Next
-                  label="다음"
-                  onClick={async () => {
-                    await app.store.requestPermission('notifications').catch(() => undefined)
-                    go('OG10')
-                  }}
-                />
-                <button data-testid={`${step}-later`} className="link small" onClick={() => go('OG10')}>
-                  나중에 할게요
-                </button>
-              </>
-            }
-          >
-            <Ask kicker="알림 허락" q="알림을 켜면 준비가 끝나요" why="허락 창이 한 번 떠요." />
-            <div className="card row">
-              <Badge d={ICONS.bell} small />
-              <span className="grow">
-                <b className="title">알림</b>
-                <small className="meta">기록이 없거나 많이 아플 때 알려 드려요</small>
-              </span>
-              {permSwitch(perm?.notifications, 'OG9-notif')}
-            </div>
-            <button
-              className="card row"
-              onClick={() => app.store.requestPermission('exactAlarm').catch(() => undefined)}
-            >
-              <Badge d={ICONS.clock} small />
-              <span className="grow">
-                <b className="title">정확한 시간에 울리기</b>
-                <small className="meta">절전 중에도 제시간에</small>
-              </span>
-              {permSwitch(perm?.exactAlarm, 'OG9-exact')}
-            </button>
           </Screen>
         )
       case 'OG10':
@@ -1425,13 +1433,40 @@ export function Onboarding(props: {
                 <Tick on />
                 <span className="grow">
                   <b>알림</b>
-                  {/* B4 v4.11 OG10: 처음 값 '놓쳤을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람) */}
-                  <small>놓쳤을 때만 · 약 시각 30분 뒤</small>
+                  {/* B4 v4.11 OG10: 처음 값 '놓쳤을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람).
+                      v4.16: 폰 알림을 거절했으면 '알림 꺼짐' */}
+                  <small>
+                    {guardNotif === false ? '알림 꺼짐 · 설정에서 켤 수 있어요' : '놓쳤을 때만 · 약 시각 30분 뒤'}
+                  </small>
                 </span>
               </div>
             </div>
           </Screen>
         )
+    }
+  }
+
+  /** 설계 v4.1 R-03 OGM: 내 이름(person.display_name)과 관계(내 챙김 관계 guardian_name)를 쓰고 서버에 올린다 */
+  async function saveGuardianName(display: string, rel: string): Promise<boolean> {
+    const me = created.current.me ?? app.me
+    const target = created.current.target ?? app.person
+    if (!me) return true
+    setBusy(true)
+    setError('')
+    try {
+      await app.store.write('person', { id: me, display_name: display })
+      const link = (await app.store.select('care_link', { guardian_id: me })).find(
+        (l) => l.person_id === target && !l.deleted_at,
+      )
+      if (link) await app.store.write('care_link', { id: link.id, guardian_name: rel })
+      void app.store.sync().catch(() => false)
+      app.bump()
+      return true
+    } catch (e) {
+      setError(`저장하지 못했어요. 다시 눌러 주세요 (${why(e)})`)
+      return false
+    } finally {
+      setBusy(false)
     }
   }
 

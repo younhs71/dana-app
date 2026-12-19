@@ -21,7 +21,7 @@ export function MyFace(props: { onBack: () => void }) {
   const [busy, setBusy] = useState(false)
   const face = pick ?? myFace(allLinks, app.me)
   const kid = links[0] ? nameOf(app.persons, String(links[0].person_id)) : ''
-  const call = String(links[0]?.guardian_name ?? '') || nameOf(app.persons, app.me) || '엄마'
+  const call = String(links[0]?.guardian_name ?? '') || nameOf(app.everybody, app.me) || '엄마'
   async function save() {
     setBusy(true)
     try {

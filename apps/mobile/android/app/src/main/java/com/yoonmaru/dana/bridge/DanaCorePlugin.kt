@@ -371,9 +371,11 @@ class DanaCorePlugin : Plugin() {
     /** 보내기·받기 한 바퀴. 받은 것에 일정이 있으면 알람도 다시 */
     @PluginMethod
     fun syncNow(call: PluginCall) = background(call) {
-        val ok = SyncEngine(local, http).runOnce()
+        val engine = SyncEngine(local, http)
+        val ok = engine.runOnce()
         runCatching { AlarmScheduler.reschedule(context) }
-        JSObject().put("ok", ok)
+        // 설계 v4.1 R-08: 동의 없음으로 보관한 줄 수(화면 한 줄 알림). 옛 화면은 이 칸을 읽지 않는다
+        JSObject().put("ok", ok).put("held", runCatching { engine.heldCount() }.getOrDefault(0))
     }
 
     /** 그날 회차(계산값)와 기록 상태. date 없으면 오늘 */
@@ -550,6 +552,8 @@ class DanaCorePlugin : Plugin() {
                 .put("exactAlarm", am.canScheduleExactAlarms())
                 // 배터리 제한에서 빠졌는지(빠져야 절전 중에도 제시간에). 이 값이 있으면 화면은 X5 새 항목을 보인다
                 .put("battery", pm.isIgnoringBatteryOptimizations(context.packageName))
+                // K-04: 전체 화면 알람 권한(안드로이드 14+). 꺼져 있으면 '알람'을 골라도 보통 알림으로만 뜬다
+                .put("fullScreen", nm.canUseFullScreenIntent())
         )
     }
 
@@ -565,6 +569,10 @@ class DanaCorePlugin : Plugin() {
             "exactAlarm" -> activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
             // 배터리 제한 목록 화면을 연다(사용자가 다나를 '제한 없음'으로). 바로 빼 달라는 권한은 쓰지 않는다
             "battery" -> activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            // K-04: 전체 화면 알람 허락 화면(이 앱 자리로 바로)
+            "fullScreen" -> activity.startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+            )
         }
         call.resolve()
     }

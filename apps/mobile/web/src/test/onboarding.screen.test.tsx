@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { Onboarding } from '../screens/Onboarding'
 import { SENSITIVE } from '../data/consentText'
-import { phoneBack, renderWith } from './render'
+import { OFF, phoneBack, renderWith } from './render'
 
 /** I-001: 인트로(Onboarding) '상' 시나리오 화면 단위 시험. 문구가 아니라 data-testid(I-003)로 찾는다 */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -102,13 +102,22 @@ describe('OP1 · OP2 나에 대해', () => {
   it('UT-OP1-03: 이름을 지우면 다음을 못 누른다', async () => {
     await toOP1()
     await type('OP1s-name', '')
-    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).matches(OFF)).toBe(true)
   })
 
   it('UT-OP1-04: 빈칸만 적어도 다음을 못 누른다', async () => {
     await toOP1()
     await type('OP1s-name', '   ')
-    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).matches(OFF)).toBe(true)
+  })
+
+  it('UT-OP1-06: 명세 2.6 — 꺼진 [다음]을 누르면 이유 한 줄 + 이름 칸 포커스', async () => {
+    await toOP1()
+    await type('OP1s-name', '')
+    expect(screen.getByText('이름을 적어 주세요')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('OP1s-next'))
+    expect(document.activeElement?.id).toBe('op1-name')
+    expect(screen.getByTestId('OP1s-name')).toBeTruthy()
   })
 
   it('UT-OP1-05: 이름을 적으면 다음 → OP2', async () => {
@@ -144,7 +153,7 @@ describe('OP1 · OP2 나에 대해', () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
-    expect((screen.getByTestId('OP2-next') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('OP2-next') as HTMLButtonElement).matches(OFF)).toBe(true)
     await tap('OP2-chip-male')
     await tap('OP2-chip-male') // 다시 눌러도 풀리지 않음
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
@@ -202,7 +211,9 @@ describe('초대 코드(OGC)', () => {
   it('UT-OGC-04: 여섯 자리 전에는 잇기를 못 누른다', async () => {
     await toOGC()
     await type('OGC-code', '123')
-    expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(true)
+    // 명세 2.6: 이유 글이 있는 꺼짐은 aria-disabled(눌림은 받아 빠진 칸으로)
+    expect(screen.getByTestId('OGC-next').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByText('6자리를 모두 넣어 주세요')).toBeTruthy()
     await type('OGC-code', '123456')
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
   })
@@ -211,7 +222,7 @@ describe('초대 코드(OGC)', () => {
     await toO03()
     await tap('O03-move')
     expect(at()).toBe('O03a')
-    expect((screen.getByTestId('O03a-next') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('O03a-next') as HTMLButtonElement).matches(OFF)).toBe(true)
     await type('O03a-code', '73a1-204')
     expect((screen.getByTestId('O03a-code') as HTMLInputElement).value).toBe('731204')
     expect((screen.getByTestId('O03a-next') as HTMLButtonElement).disabled).toBe(false)

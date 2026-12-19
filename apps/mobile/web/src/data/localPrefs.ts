@@ -83,7 +83,8 @@ export const PRE_MINS = [5, 10, 15, 30]
 export const AGAIN_MINS = [15, 30, 60]
 export const ringOf = (v: string | null): Ring => (v === 'v' || v === 's' ? v : 'sv')
 export const preOf = (v: string | null) => (PRE_MINS.includes(Number(v)) ? Number(v) : 10)
-export const againOf = (v: string | null) => (AGAIN_MINS.includes(Number(v)) ? Number(v) : 30)
+// Q-1(희성님 12/19 22:30): 다시 묻기 기본 15분 — 보호자 '놓쳤을 때만'(30분)보다 먼저 환자에게 한 번 더
+export const againOf = (v: string | null) => (AGAIN_MINS.includes(Number(v)) ? Number(v) : 15)
 
 // ── FR-SHR-011 급할 때 걸 가족 번호(3명까지, 사람마다, 이 폰에만)
 

@@ -8,7 +8,7 @@ import { liveItems } from '../data/medDraft'
 import { itemPeriodFrom, stopMed } from '../data/medPeriod'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Chips, Field, PEN, Screen, Sheet } from '../ui/kit'
+import { Chips, Field, Next, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 
@@ -385,14 +385,20 @@ export function MedHistory(props: { medId: string; onBack: () => void }) {
           </label>
           <p className="label">무엇이 바뀌었나요</p>
           <Field
+            id="m11-note"
             value={note}
             placeholder="예: 진료 뒤 처방 바뀜"
             onChange={(e) => setNote(e.target.value)}
             data-testid="M11-note"
           />
-          <button className="btn primary" disabled={!note.trim()} onClick={() => void save()}>
-            저장
-          </button>
+          <Next
+            label="저장"
+            rawTestid="M11-save"
+            disabled={!note.trim()}
+            why="무엇이 바뀌었는지 적어 주세요"
+            focus="m11-note"
+            onClick={() => save()}
+          />
         </Sheet>
       )}
     </Screen>

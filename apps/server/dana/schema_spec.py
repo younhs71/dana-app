@@ -174,7 +174,7 @@ TABLES = [
                 "uuid",
                 True,
                 "",
-                "FK person.id; UNIQUE(guardian_id, person_id) 살아있는 행",
+                "FK person.id; UNIQUE(guardian_id, person_id) 살아있는 행; 보호자당 남 챙김 1개(서버 검사, v4.1 R-02)",
                 "T",
                 "Q-38",
             ),
@@ -220,6 +220,7 @@ TABLES = [
             ("used_device", "받은 폰", "uuid", False, "null", "FK device.id", "T", "K1"),
             ("used_at", "받은 시각", "timestamptz", False, "null", "", "-", "K1"),
             ("opened_at", "처음 연 때", "timestamptz", False, "null", "", "-", "메모 6장"),
+            ("guardian_name", "초대에 담은 관계(엄마 등, OGM 처음 값)", "text", False, "null", "", "-", "OGL · OGM"),
         ],
     ),
     (

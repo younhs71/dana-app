@@ -33,6 +33,15 @@ class LocalStore(private val d: DanaDb) {
         }
     }
 
+    /**
+     * R-08 다시 올리기: 폰에만 있는(서버에 닿지 않은) 한 줄을 통째로 보낼 줄에 다시 넣는다. 서버가 채우는 열은 뺀다
+     */
+    fun requeue(table: String, id: String) {
+        val row = d.rowJson(table, id) ?: return
+        SERVER_COLUMNS.forEach { row.remove(it) }
+        enqueue(table, id, "upsert", row, null)
+    }
+
     private fun newRow(): JSONObject {
         val now = Convert.millisToIso(System.currentTimeMillis())
         return JSONObject()
@@ -77,5 +86,14 @@ class LocalStore(private val d: DanaDb) {
     companion object {
         const val META_ME = "me"
         const val META_DEVICE = "device"
+        private val SERVER_COLUMNS =
+            listOf(
+                "version",
+                "seq",
+                "created_at",
+                "updated_at",
+                "updated_by",
+                "updated_device"
+            )
     }
 }

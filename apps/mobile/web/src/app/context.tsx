@@ -19,7 +19,15 @@ export interface App {
   /** GM1·GM6 '전체' 탭(챙기는 사람이 2명 이상일 때 홈·내 약). 사람을 고르면 꺼짐 */
   everyone: boolean
   setEveryone: (on: boolean) => void
+  /**
+   * 이 폰이 보는 환자(설계 v4.1 0장 환자-보호자 쌍): 환자 폰 = 나 한 명, 보호자 폰 = 이어진 환자 한 명(보호자 본인 자리 없음, R-01).
+   * 보호자 본인 · 다른 보호자의 사람 줄은 everybody에만 있다(X3 '엄마(서연)', 인사 이름)
+   */
   persons: Row[]
+  /** 폰에 있는 사람 줄 모두(나 · 환자 · 이어진 보호자) */
+  everybody: Row[]
+  /** 보호자 폰(다른 사람을 챙기는 폰) */
+  guardianPhone: boolean
   tick: number
   bump: () => void
   /** 서버에서 새로 받아 오고 화면을 다시 읽는다(F6: 앱으로 돌아올 때·방을 열 때·당겨서). 5초 안에 또 부르면 한 번만 */
@@ -43,7 +51,8 @@ export function AppProvider(props: {
   const [me, setMe] = useState(props.me)
   const [person, setPerson] = useState<string | null>(props.person ?? props.me)
   const [everyone, setEveryone] = useState(false)
-  const [persons, setPersons] = useState<Row[]>([])
+  const [everybody, setEverybody] = useState<Row[]>([])
+  const [links, setLinks] = useState<Row[]>([])
   const [tick, setTick] = useState(0)
   const bump = useCallback(() => setTick((t) => t + 1), [])
   const last = useRef(0)
@@ -72,8 +81,20 @@ export function AppProvider(props: {
     if (props.synced) bump()
   }, [props.synced, bump])
   useEffect(() => {
-    props.store.select('person', {}, 'created_at').then(setPersons)
+    let live = true
+    Promise.all([
+      props.store.select('person', {}, 'created_at'),
+      props.store.select('care_link', {}).catch(() => [] as Row[]),
+    ]).then(([p, l]) => {
+      if (!live) return
+      setEverybody(p)
+      setLinks(l)
+    })
+    return () => {
+      live = false
+    }
   }, [props.store, tick])
+  const { persons, guardianPhone } = subjects(everybody, links, me)
   const value: App = {
     store: props.store,
     people: props.people,
@@ -84,7 +105,8 @@ export function AppProvider(props: {
       setMe(id)
       setPerson((p) => p ?? id)
     },
-    person: person ?? me,
+    // 보호자 폰은 처음부터 이어진 환자를 본다(보호자 본인 자리 없음, R-01)
+    person: guardianPhone && (person ?? me) === me && persons[0] ? String(persons[0].id) : (person ?? me),
     setPerson: (id) => {
       setEveryone(false)
       setPerson(id)
@@ -92,6 +114,8 @@ export function AppProvider(props: {
     everyone,
     setEveryone,
     persons,
+    everybody,
+    guardianPhone,
     tick,
     bump,
     refresh,
@@ -125,6 +149,25 @@ export function useRows(table: string, where: Record<string, unknown> | null, or
   return rows
 }
 
+/**
+ * 이 폰이 보는 환자 고르기(설계 v4.1 0장). 살아 있는 '남 챙김' 줄(보호자 = 나, 사람 ≠ 나)이 있으면 보호자 폰 —
+ * 그 사람들만(MVP는 한 명, R-02). 아니면 환자 폰 — 나 한 명(다른 보호자의 사람 줄은 빼고).
+ * 사람 줄을 아직 못 받았으면(보호자 첫 받기 전) 나만 둔다.
+ */
+export function subjects(
+  everybody: Row[],
+  links: Row[],
+  me: string | null,
+): { persons: Row[]; guardianPhone: boolean } {
+  const cared = new Set(
+    links.filter((l) => l.guardian_id === me && l.person_id !== me && !l.deleted_at).map((l) => String(l.person_id)),
+  )
+  const theirs = everybody.filter((p) => cared.has(String(p.id)))
+  if (cared.size > 0 && theirs.length > 0) return { persons: theirs, guardianPhone: true }
+  const mine = everybody.filter((p) => p.id === me)
+  return { persons: mine.length ? mine : everybody, guardianPhone: cared.size > 0 }
+}
+
 export function nameOf(persons: Row[], id: string | null | undefined): string {
   return String(persons.find((p) => p.id === id)?.display_name ?? '')
 }
@@ -135,10 +178,11 @@ export function nameOf(persons: Row[], id: string | null | undefined): string {
  */
 export function useWriterName(person: string | null): (id: string) => string {
   const links = useRows('care_link', person ? { person_id: person } : null)
-  const { persons } = useApp()
+  const { persons, everybody } = useApp()
   return (id: string) =>
     nameOf(persons, id) ||
     String(links.find((l) => l.guardian_id === id && !l.deleted_at && l.guardian_name)?.guardian_name ?? '') ||
+    nameOf(everybody, id) ||
     '가족'
 }
 
@@ -155,4 +199,15 @@ export function useCanWrite(person?: string | null): boolean {
   const links = useRows('care_link', app.me && who ? { guardian_id: app.me, person_id: who } : null)
   if (!who || who === app.me) return true
   return links.some((l) => l.permission === 'manage' && !l.deleted_at)
+}
+
+/**
+ * 설계 v4.1 R-03: 보호자 표시 '엄마(서연)' — 관계(챙김 관계 guardian_name) + 이름(보호자 사람 줄).
+ * 이름 줄이 없거나 관계와 같으면 하나만. 방 이름 · 알림 · '대신 적음'은 관계만 쓴다(이 함수 아님)
+ */
+export function guardianLabel(link: Row, everybody: Row[]): string {
+  const rel = String(link.guardian_name ?? '')
+  const real = nameOf(everybody, String(link.guardian_id))
+  if (rel && real && real !== rel && real !== '보호자') return `${rel}(${real})`
+  return rel || real || '가족'
 }

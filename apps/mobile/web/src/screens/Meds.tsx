@@ -6,7 +6,7 @@ import type { Row } from '../bridge/core'
 import { itemPeriodFrom, medLastDay } from '../data/medPeriod'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
-import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, ICONS, Next, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -511,22 +511,23 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
                 className="field"
                 type="date"
                 aria-label="그만 먹는 날"
+                id="m9-date"
                 data-testid="M9-date"
                 min={addDays(todayIso(), 1)}
                 value={stopDay}
                 onChange={(e) => setStopDay(e.target.value)}
               />
             )}
-            <button
-              className="btn primary"
-              data-testid="M9-stop"
+            <Next
+              rawTestid="M9-stop"
+              label={stopWhen === 'today' ? '지금 보관하기' : '그날부터 그만 먹기'}
               disabled={stopWhen === 'pick' && !(stopDay > todayIso())}
+              why="내일이나 그 뒤 날을 골라 주세요"
+              focus="m9-date"
               onClick={() =>
                 stopWhen === 'today' ? stopNow() : stopFrom(stopWhen === 'tomorrow' ? addDays(todayIso(), 1) : stopDay)
               }
-            >
-              {stopWhen === 'today' ? '지금 보관하기' : '그날부터 그만 먹기'}
-            </button>
+            />
             <button className="btn" onClick={() => setStop(false)}>
               그만둘래요
             </button>

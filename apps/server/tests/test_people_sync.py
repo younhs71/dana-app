@@ -86,8 +86,22 @@ def consent_all(phone: Phone, pid: str, child: bool = False) -> None:
     assert all(r["status"] == "ok" for r in res), res
 
 
-def share_ok(phone: Phone, pid: str, granted: bool = True) -> None:
-    """I-024: 보호자 폰 초대 전 ④ 공유 동의(초대마다)"""
+def share_ok(phone: Phone, pid: str, granted: bool = True, with_share: bool = True) -> None:
+    """I-024: 보호자 폰 초대 전 ④ 공유 동의(초대마다).
+    설계 v4.1 R-08: 같이 보기 동의(share·sensitive)도 함께(앱 agreeToShare와 같게)"""
+    if granted and with_share:
+        for kind in ("share", "sensitive", "legal_rep"):
+            row0 = {
+                "id": nid(),
+                "person_id": pid,
+                "given_by": pid,
+                "kind": kind,
+                "granted": True,
+                "method": "screen_check",
+                "text_version": "v1",
+                "at": iso(datetime.now(UTC)),
+            }
+            assert phone.push(up("consent", row0))[0]["status"] == "ok"
     row = {
         "id": nid(),
         "person_id": pid,
@@ -102,8 +116,13 @@ def share_ok(phone: Phone, pid: str, granted: bool = True) -> None:
 
 
 @pytest.fixture()
-def family(client):  # noqa: ANN001, ANN201
-    """엄마 폰 하나로 엄마(본인)·하늘이(아이 폰)·할머니(폰 없음)를 만든다."""
+def family(client, monkeypatch):  # noqa: ANN001, ANN201
+    """엄마 폰 하나로 엄마(본인)·하늘이(아이 폰)·할머니(폰 없음)를 만든다.
+    설계 v4.1 0장(환자-보호자 쌍)은 MVP에서 이 모양을 막는다 — 숨겨 둔 여러 명 코드(확산 단계)를 지키는 옛 준비물이라
+    쌍 규칙 스위치를 끄고 만든다. 쌍 규칙 시험은 tests/test_pair_rule.py"""
+    from dana import access
+
+    monkeypatch.setattr(access, "PAIR_RULE", False)
     mom = Phone(client)
     me = mom.post("/v1/me/person", {"display_name": "엄마", "birth_year": 1985}, 201)["person_id"]
     kid = mom.post(
@@ -192,7 +211,8 @@ def test_two_guardians_one_child(family):  # noqa: ANN001
     assert out["role"] == "guardian_phone" and out["person_id"] == kid
     got = dad.pull_all()
     names = {p["display_name"] for p in rows_of(got, "person")}
-    assert names == {"아빠", "하늘이"}  # 할머니·엄마 기록은 안 보인다
+    # 설계 v4.1: 같은 환자를 챙기는 보호자 이름(엄마)은 보인다(관계 표시 '엄마(서연)'), 할머니는 안 보인다
+    assert names == {"아빠", "하늘이", "엄마"}
     assert [m["name"] for m in rows_of(got, "medication")] == ["약A"]
     # 보기 권한은 쓸 수 없다
     res = dad.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "y"}))
@@ -419,8 +439,12 @@ def test_row_level_security_blocks_other_people(family):  # noqa: ANN001
     try:
         assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 0  # 세션 값 없음 → 아무것도 안 보임
         set_session(s, person_ids={family["gran"]}, me=None, device=None)
-        assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 1
+        # 할머니 + 할머니를 챙기는 보호자(엄마) 이름 줄(설계 v4.1 '엄마(서연)' 표시)
+        assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 2
         assert s.execute(sa.text("SELECT count(*) FROM chat_room")).scalar() == 2
+        # 보호자 이름 줄은 읽기만 — 고치기는 0줄(p_person_guardian은 SELECT 전용)
+        up_mom = sa.text("UPDATE person SET birth_year = 1 WHERE id = CAST(:i AS uuid)").bindparams(i=family["me"])
+        assert s.execute(up_mom).rowcount == 0
         with pytest.raises(sa.exc.DBAPIError):
             s.execute(sa.text("UPDATE person SET birth_year = 1 WHERE id = :i").bindparams(i=family["kid"]))
             s.execute(

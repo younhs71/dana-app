@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react'
 import { useBack } from './back'
 import { Face } from './yeonami'
 
@@ -174,12 +183,91 @@ export function Question(props: { q: string; why?: string }) {
   )
 }
 
-export function Next(props: { label?: string; disabled?: boolean; onClick: () => void; testid?: string }) {
-  const id = useTestId(props.testid ?? 'next')
+/**
+ * 진행 버튼(다음 · 확인 · 저장).
+ * - 화면명세 v4.20 2.6 입력 오류: 꺼졌을 때 why(꺼진 이유 한 줄)를 버튼 바로 위에 늘 보이고, 꺼진 버튼을 눌러도
+ *   ① 이유 글을 한 번 강조 ② focus(칸 id)로 스크롤 ③ 그 칸에 포커스. why · focus가 없으면 지금처럼 그냥 꺼짐(아이 폰 등).
+ * - 2.7 누름 즉시 표시: 누른 즉시 눌린 모양(:active), onClick이 약속(Promise)이면 처리하는 동안 다시 눌리지 않고
+ *   0.3초를 넘으면 '잠깐만요…' + 작은 돌기(새 색 없음).
+ */
+const FOCUSABLE = 'input, textarea, select, button'
+
+export function Next(props: {
+  label?: string
+  disabled?: boolean
+  onClick: () => void | Promise<unknown>
+  testid?: string
+  /** 화면 범위 없이 그대로 쓰는 data-testid(시트 안 버튼 등) */
+  rawTestid?: string
+  /** 2.6 꺼진 이유 한 줄(예: '이름을 적어 주세요') */
+  why?: string
+  /** 2.6 꺼진 버튼을 누르면 보이게 하고 포커스할 칸의 id */
+  focus?: string
+}) {
+  const scoped = useTestId(props.testid ?? 'next')
+  const id = props.rawTestid ?? scoped
+  const whyId = useId()
+  const [busy, setBusy] = useState<'no' | 'now' | 'slow'>('no')
+  const [flash, setFlash] = useState(0)
+  const live = useRef(true)
+  useEffect(
+    () => () => {
+      live.current = false
+    },
+    [],
+  )
+  const guided = Boolean(props.disabled && props.why)
+  const click = () => {
+    if (busy !== 'no') return
+    if (props.disabled) {
+      if (!guided) return
+      setFlash((n) => n + 1)
+      const box = props.focus ? document.getElementById(props.focus) : null
+      // 칸이 묶음(칩 줄 등)이면 그 안 첫 입력 · 버튼에 포커스
+      const el = box?.matches(FOCUSABLE) ? box : (box?.querySelector<HTMLElement>(FOCUSABLE) ?? box)
+      if (el) {
+        el.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+        el.focus?.({ preventScroll: true })
+      }
+      return
+    }
+    const r = props.onClick()
+    if (!(r instanceof Promise)) return
+    setBusy('now')
+    const slow = setTimeout(() => live.current && setBusy((b) => (b === 'now' ? 'slow' : b)), 300)
+    void r
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(slow)
+        if (live.current) setBusy('no')
+      })
+  }
   return (
-    <button className="btn primary" data-testid={id} disabled={props.disabled} onClick={props.onClick}>
-      {props.label ?? '다음'}
-    </button>
+    <>
+      {props.disabled && props.why && (
+        <p key={flash} id={whyId} className={flash ? 'foot-note next-why flash' : 'foot-note next-why'} role="status">
+          {props.why}
+        </p>
+      )}
+      <button
+        className={busy === 'slow' ? 'btn primary is-busy' : 'btn primary'}
+        data-testid={id}
+        disabled={props.disabled && !guided}
+        aria-disabled={guided || undefined}
+        aria-describedby={props.disabled && props.why ? whyId : undefined}
+        aria-busy={busy !== 'no' || undefined}
+        onClick={click}
+      >
+        {busy === 'slow' ? (
+          <>
+            <span className="spin" aria-hidden />
+            잠깐만요…
+          </>
+        ) : (
+          (props.label ?? '다음')
+        )}
+      </button>
+    </>
   )
 }
 
@@ -313,11 +401,13 @@ export function Chips<T extends string | number>(props: {
   name?: string
   /** 칩 줄 모양 더하기(예 'grid3' — OP7 3열) */
   className?: string
+  /** 2.6 꺼진 [다음]이 포커스할 칸 id */
+  id?: string
 }) {
   const on = (v: T) => (Array.isArray(props.value) ? props.value.includes(v) : props.value === v)
   const chip = useTestId('chip')
   return (
-    <div className={['chips', props.seg && 'seg', props.className].filter(Boolean).join(' ')}>
+    <div id={props.id} className={['chips', props.seg && 'seg', props.className].filter(Boolean).join(' ')}>
       {props.options.map((o) => (
         <button
           key={String(o.value)}

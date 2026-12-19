@@ -37,6 +37,8 @@ class InviteIn(BaseModel):
     person_id: str
     role: Literal["guardian_phone", "patient_phone"]
     permission: Literal["manage", "view"] | None = None
+    # R-03: 초대에 담는 관계(엄마 · 아빠 …). 받은 폰 OGM의 처음 값
+    relation: str | None = Field(default=None, max_length=20)
 
 
 class AcceptIn(BaseModel):
@@ -68,6 +70,10 @@ def create_me(
 def create_other(body: PersonIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> PersonOut:
     """챙길 사람을 더한다. 폰이 없어도 된다(FR-SHR-007). 만든 보호자는 관리 권한."""
     me = require_person(actor)
+    # 설계 v4.1 R-01 · R-02: 보호자 1명은 환자 1명만, 환자는 다른 사람의 보호자가 될 수 없다
+    fixed = people.role_fixed(db, actor)
+    if fixed or actor.is_guardian:
+        raise errors.fail(errors.ROLE_FIXED, role=fixed or "보호자")
     pid = people.create_person(db, actor, body.model_dump(), guardian_id=me)
     db.commit()
     return PersonOut(person_id=pid)
@@ -77,7 +83,7 @@ def create_other(body: PersonIn, actor: Actor = Depends(current_actor), db: Sess
 def create_invite(body: InviteIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
     """역할을 담은 초대(링크 7일·1회, 코드 10분). 토큰과 코드는 이 응답에서만 보인다."""
     require_person(actor)
-    out = people.create_invite(db, actor, body.person_id, body.role, body.permission)
+    out = people.create_invite(db, actor, body.person_id, body.role, body.permission, body.relation)
     db.commit()
     return out
 

@@ -21,8 +21,18 @@ export interface Store {
   ): Promise<void>
   sync(): Promise<boolean>
   /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
-  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
-  requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery'): Promise<void>
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
+  requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'): Promise<void>
+}
+
+/**
+ * 설계 v4.1 R-08: 서버가 '동의 없음'으로 받지 않아 폰에 보관한 줄 수(마지막 받기 기준).
+ * 가족과 나누기에 동의하면 폰이 다시 올린다. 화면은 한 줄 알림으로만 쓴다
+ */
+let heldRows = 0
+export const syncHeld = () => heldRows
+export function setHeld(n: number) {
+  heldRows = n
 }
 
 export const nativeStore: Store = {
@@ -50,7 +60,9 @@ export const nativeStore: Store = {
     await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })
   },
   async sync() {
-    return (await DanaCore.syncNow()).ok
+    const r = await DanaCore.syncNow()
+    setHeld(r.held ?? 0)
+    return r.ok
   },
   alarmStatus: () => DanaCore.alarmStatus(),
   requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),

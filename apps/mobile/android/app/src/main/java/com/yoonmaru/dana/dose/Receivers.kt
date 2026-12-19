@@ -14,6 +14,8 @@ class AlarmReceiver : BroadcastReceiver() {
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.RECHECK) return recheck(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.PRE) return pre(context, intent)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.KEEP) return keep(context)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.CARE) return care(context, intent)
         val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
         // X5 다시 묻기: 일정의 조용한/소리 설정을 그대로 쓴다
         val again = intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.AGAIN
@@ -28,7 +30,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val me = repo.me ?: return@thread
                 val st = repo.state(occ)?.first
                 // 다시 묻기는 답이 아예 없을 때만(미뤘으면 미룬 시각 알람이 따로 있다)
-                if (st == null || (st == "postponed" && !again)) {
+                if (AlarmRules.shouldRing(st, again)) {
                     val found = DoseActions.find(repo, me, occ)
                     val slot = found?.slot
                     val q = if (again) found?.quiet ?: quiet else quiet
@@ -42,6 +44,25 @@ class AlarmReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+/** K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게) */
+private fun AlarmReceiver.keep(context: Context) {
+    val done = goAsync()
+    thread(name = "dana-keep") {
+        try {
+            runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
+        } finally {
+            done.finish()
+        }
+    }
+}
+
+/** K-03 진료 · 약 끝나기 전 알림(병원 · 약 이름 없음). 지워진 진료 · 그만 먹는 약이면 다시 걸 때 빠진다 */
+private fun AlarmReceiver.care(context: Context, intent: Intent) {
+    val key = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
+    val title = intent.getStringExtra(AlarmScheduler.EXTRA_TITLE) ?: return
+    DoseNotifier.care(context, key.hashCode(), title, intent.getStringExtra(AlarmScheduler.EXTRA_TEXT).orEmpty())
 }
 
 /** X5 10분 전 미리 알림: 아직 답이 없을 때만 조용히 한 줄(약 이름 없음) */
@@ -115,7 +136,7 @@ class DoseActionReceiver : BroadcastReceiver() {
                 DoseNotifier.cancel(context, occ)
                 // D-617-02: 이미 답한 회차(앱에서 '안 먹어요' 등)는 지난 알림 버튼으로 바꾸지 않는다
                 val st = DoseRepo(DanaDb.get(context)).state(occ)?.first
-                if (!DoseActions.notificationMayAnswer(st)) return@thread
+                if (!AlarmRules.buttonMayAnswer(st)) return@thread
                 when (what) {
                     TAKEN -> DoseActions.taken(context, occ, System.currentTimeMillis())
                     LATER -> DoseActions.postpone(context, occ, LATER_MINUTES)

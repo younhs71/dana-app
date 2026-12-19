@@ -1,4 +1,4 @@
-import { nameOf, useApp, useRows } from '../app/context'
+import { guardianLabel, useApp, useRows } from '../app/context'
 import { Screen } from '../ui/kit'
 import { personCaption } from './PersonChips'
 import { writeLabel } from '../app/guardianRoles'
@@ -20,9 +20,7 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
           const id = String(p.id)
           const name = id === app.me ? '나' : String(p.display_name)
           const mine = links.filter((l) => l.person_id === id && !l.deleted_at && l.guardian_id !== id)
-          const guardians = mine
-            .map((l) => String(l.guardian_name ?? '') || nameOf(app.persons, String(l.guardian_id)))
-            .filter(Boolean)
+          const guardians = mine.map((l) => guardianLabel(l, app.everybody)).filter(Boolean)
           const count = meds.filter((m) => m.person_id === id && !m.deleted_at && !m.is_prn && !m.ended_at).length
           const sub = [
             personCaption(p, app.me),

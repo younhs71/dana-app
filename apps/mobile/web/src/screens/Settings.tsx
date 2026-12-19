@@ -3,7 +3,7 @@ import { clearSupportLocal } from '../data/support'
 import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState, type ReactNode } from 'react'
-import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
+import { guardianLabel, nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
@@ -13,7 +13,7 @@ import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
-import { Badge, Chips, Choice, ICONS, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
@@ -37,7 +37,7 @@ import {
   type AlertStyle,
 } from '../app/guardianRoles'
 
-type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean }
+type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
 
 function StatusRow(props: { label: string; sub?: string; on: boolean; fix: () => void }) {
   return (
@@ -140,6 +140,15 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
               on={st.exactAlarm}
               fix={() => app.store.requestPermission('exactAlarm')}
             />
+            {/* K-04: 전체화면 알람을 켰는데 폰 허락이 꺼져 있으면(안드로이드 14+) 허락 줄 */}
+            {fullOn && st.fullScreen === false && (
+              <StatusRow
+                label="전체 화면 알람 허락"
+                sub="꺼져 있으면 잠금 화면에 크게 뜨지 않고 보통 알림으로 와요"
+                on={false}
+                fix={() => app.store.requestPermission('fullScreen')}
+              />
+            )}
             {fresh && (
               <StatusRow
                 label="배터리 제한 풀기"
@@ -185,7 +194,11 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
             on={fullOn}
             title="전체화면 알람"
             sub="폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요"
-            onClick={() => setBoth('fullscreen_alarm', !fullOn)}
+            onClick={async () => {
+              await setBoth('fullscreen_alarm', !fullOn)
+              // K-04: 켤 때 폰 허락이 없으면 바로 허락 화면
+              if (!fullOn && st?.fullScreen === false) await app.store.requestPermission('fullScreen')
+            }}
           />
         )}
         <Switch
@@ -601,7 +614,12 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
             지우면 바로 {self ? '이 폰과 가족 폰에서' : '가족 폰에서'} 보이지 않아요. 30일 뒤(
             {monthDay(addDays(todayIso(), 30))})에는 서버에서도 완전히 지워져 누구도 되살릴 수 없어요.
           </p>
-          <button className="row agree-item" style={{ width: '100%' }} onClick={() => setSure((v) => !v)}>
+          <button
+            id="erase-sure"
+            className="row agree-item"
+            style={{ width: '100%' }}
+            onClick={() => setSure((v) => !v)}
+          >
             <span className={sure ? 'check on' : 'check'} aria-hidden>
               ✓
             </span>
@@ -610,9 +628,14 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
             </span>
           </button>
           {fail && <FailNote text={fail} />}
-          <button className="btn primary" disabled={!sure || busy} onClick={eraseNow}>
-            {busy ? '지우는 중…' : '모두 지우기'}
-          </button>
+          <Next
+            label={busy ? '지우는 중…' : '모두 지우기'}
+            rawTestid="erase-now"
+            disabled={!sure || busy}
+            why={sure ? undefined : '위 확인을 눌러 주세요'}
+            focus="erase-sure"
+            onClick={eraseNow}
+          />
           <button className="btn text" onClick={() => setErasing(false)}>
             그대로 둘게요
           </button>
@@ -739,7 +762,8 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
             <Badge d={ICONS.family} small />
             <span className="grow">
               <strong>
-                {name(l.guardian_id)}
+                {/* 설계 v4.1 R-03: '엄마(서연)' */}
+                {String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id)}
                 {l.guardian_id === app.me ? ' (나)' : ''}
               </strong>
               <small className="sub" style={{ display: 'block' }}>

@@ -43,6 +43,8 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
           <Next
             label={busy ? '옮겨 오는 중…' : '옮겨오기'}
             disabled={code.length !== 6 || busy}
+            why={code.length === 6 ? undefined : '6자리를 모두 넣어 주세요'}
+            focus="code-input"
             onClick={() => claim({ code })}
           />
           <button className="link small" data-testid="O03a-no-old" onClick={props.noOld}>

@@ -99,7 +99,8 @@ export interface DanaCorePlugin {
   /** 폰 DB 쓰기: 바로 저장하고 서버로 보낼 줄에 넣는다(화면은 서버를 기다리지 않는다) */
   dbWrite(options: { table: string; row: Partial<Row>; delete?: boolean }): Promise<{ id: string }>
   /** 보내기·받기 한 바퀴 */
-  syncNow(): Promise<{ ok: boolean }>
+  /** held: 동의 없음으로 보관한 줄 수(설계 v4.1 R-08, 새 APK만) */
+  syncNow(): Promise<{ ok: boolean; held?: number }>
   /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
   doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
   /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */
@@ -136,9 +137,9 @@ export interface DanaCorePlugin {
   /** B2 QR 찍기(appInfo().scanQr가 있는 APK만). 글만 돌려준다 */
   scanQr(): Promise<{ text?: string; cancelled?: boolean; error?: string }>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
-  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean }>
+  alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */
-  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' }): Promise<void>
+  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen' }): Promise<void>
 }
 
 export const DanaCore = registerPlugin<DanaCorePlugin>('DanaCore')

@@ -339,7 +339,8 @@ def _own_face(actor: Actor, v: dict, current: Any, op: str) -> bool:
     """X7c 내 캐릭터: 보호자가 자기 관계 줄(guardian_id가 나)의 face 칸만 고칠 때(보기만 가족도 자기 얼굴은 고른다)"""
     if current is None or op == "delete":
         return False
-    return str(current.guardian_id) == actor.person_id and set(v) - {"id"} <= {"face"}
+    # R-03 OGM: 보호자가 자기 관계(엄마 · 아빠 …)도 고친다
+    return str(current.guardian_id) == actor.person_id and set(v) - {"id"} <= {"face", "guardian_name"}
 
 
 def _own_read(actor: Actor, v: dict, current: Any, pid: str | None) -> bool:
@@ -423,6 +424,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         pass  # X7c: 내 캐릭터(관계 줄의 face만)
     elif not actor.can_write(pid, table):
         raise Reject("forbidden")
+    if table in spec.HEALTH and pid == actor.person_id and actor.is_guardian:
+        # 설계 v4.1 R-01: 보호자 폰에는 보호자 본인의 환자 자리가 없다 — 본인 약 · 기록을 받지 않는다
+        raise Reject("forbidden", "guardian_self")
     if table == "phrase" and current is not None and current.kind == "cheer":
         # C-2: 다른 보호자의 응원 문구는 고치거나 지우지 못한다 · 주인은 바꾸지 못한다
         if current.guardian_id is not None and str(current.guardian_id) != actor.person_id:
@@ -589,7 +593,10 @@ def _visible(table: str, actor: Actor) -> sa.ColumnElement[bool]:
     t = TABLES[table]
     ids = list(actor.allowed)
     if table == "person":
-        return t.c.id.in_(ids)
+        # R-03: 환자 폰도 이어진 보호자 사람 줄(이름)을 받는다 — X3 '엄마(서연)'
+        cl = TABLES["care_link"]
+        guardians = sa.select(cl.c.guardian_id).where(cl.c.person_id.in_(ids), cl.c.deleted_at.is_(None))
+        return sa.or_(t.c.id.in_(ids), t.c.id.in_(guardians))
     if table == "care_link":
         return sa.or_(t.c.person_id.in_(ids), t.c.guardian_id == actor.person_id)
     if table == "device_setting":
