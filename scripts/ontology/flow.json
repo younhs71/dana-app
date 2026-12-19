@@ -1,0 +1,54 @@
+{
+  "_안내": "약 흐름 7단계의 사람이 정한 연결(단계 → 표·프로그램·파일). 표 이름·파일 경로·프로그램 ID가 실제와 어긋나면 ontology_graph.py --check가 실패한다. 표 사이 관계(FK)와 칸은 데이터 사전에서 자동으로 읽는다.",
+  "steps": [
+    {
+      "id": "register", "name": "① 등록", "who": "폰(사진·직접) + 서버(약 사전)",
+      "desc": "처방전·약봉투 사진이나 직접 적기로 약을 만든다. 약 사전(공개 자료)과 이름을 맞추고, 모르는 약은 '확인'으로 둔다.",
+      "tables": [["med_bundle","W"],["medication","W"],["drug_item","R"],["drug_pill","R"],["drug_easy","R"],["ocr_fix_item","R"]],
+      "programs": ["APP-OP7","APP-M5","APP-M6","APP-CMN-09","AND-01"],
+      "files": ["apps/mobile/web/src/screens/MedNew.tsx","apps/mobile/web/src/data/photoRead.ts","apps/mobile/web/src/data/drugDict.ts","apps/mobile/web/src/data/medDraft.ts","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/ocr/EnvelopeReader.kt","apps/server/dana/drugs.py","apps/server/dana/ocrfix.py"]
+    },
+    {
+      "id": "schedule", "name": "② 일정", "who": "폰 · 서버가 같은 규칙",
+      "desc": "약마다 언제(생활 시간·직접 시각)·얼마나 자주(주기)·며칠 먹는지 정한다. 바뀐 날은 서버가 이력으로 남긴다.",
+      "tables": [["dose_schedule","W"],["schedule_item","W"],["life_time","R"],["busy_window","R"],["prn_rule","W"],["med_change","W"],["med_pause","R"]],
+      "programs": ["APP-M4","APP-M7","APP-M10","APP-M11","DB-05"],
+      "files": ["apps/mobile/web/src/data/planner.ts","apps/mobile/web/src/data/medPeriod.ts","apps/mobile/web/src/screens/MedEdit.tsx","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/DosePlanner.kt","apps/server/dana/plan.py"]
+    },
+    {
+      "id": "alarm", "name": "③ 알림", "who": "폰(네이티브)",
+      "desc": "그날 회차를 계산해 알람을 걸고, 시간이 되면 알림·전체 화면 알람으로 울린다. 회차 id는 일정+날짜로 정해져 폰·서버가 같다.",
+      "tables": [["dose_occurrence","W"],["dose_schedule","R"],["person_setting","R"],["device_setting","R"],["med_pause","R"]],
+      "programs": ["APP-N2","APP-X5","APP-X5a","AND-02"],
+      "files": ["apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/AlarmScheduler.kt","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/DoseNotifier.kt","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/Receivers.kt","apps/mobile/web/src/screens/Ring.tsx"]
+    },
+    {
+      "id": "answer", "name": "④ 답", "who": "폰 → 서버 동기화",
+      "desc": "먹었어요·안 먹어요·조금 있다가를 누르면 회차 결과가 남고 대화방에 말풍선이 생긴다. 보낸 줄은 서버가 순번을 붙여 모든 폰에 내려준다.",
+      "tables": [["dose_occurrence","W"],["dose_exception","W"],["prn_dose","W"],["chat_message","W"],["scenario_state","W"]],
+      "programs": ["APP-C1","APP-C2","APP-C9","APP-C10","APP-CMN-07","SRV-SCN-01"],
+      "files": ["apps/mobile/web/src/screens/Dose.tsx","apps/mobile/web/src/screens/ChatRoom.tsx","apps/mobile/web/src/data/scenarioRun.ts","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/DoseActions.kt","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/sync/SyncEngine.kt","apps/server/dana/sync.py"]
+    },
+    {
+      "id": "guardian", "name": "⑤ 보호자 알림", "who": "서버 주기 작업(tick) → 푸시",
+      "desc": "기록이 없으면 보호자가 정한 간격 뒤에 방에 소식을 남기고 푸시 신호만 보낸다. 약 이름은 문구에 넣지 않는다.",
+      "tables": [["alert_pref","R"],["care_link","R"],["chat_room","R"],["chat_message","W"],["push_log","W"],["event_trace","W"]],
+      "programs": ["SRV-ALR-01","SRV-COA-01","SRV-GRD-01","AND-ALARM-02"],
+      "files": ["apps/server/dana/alerts.py","apps/server/dana/guardian.py","apps/server/dana/push.py","apps/server/dana/jobs.py","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/push/NewsNotifier.kt"]
+    },
+    {
+      "id": "today", "name": "⑥ 오늘 n", "who": "폰 화면(계산만)",
+      "desc": "오늘 회차 중 '먹었어요'만 센다(안 먹어요는 따로). 분모는 오늘 회차 수.",
+      "tables": [["dose_occurrence","R"],["dose_exception","R"],["prn_dose","R"]],
+      "programs": ["APP-H1","APP-H2","APP-C1"],
+      "files": ["apps/mobile/web/src/screens/Dose.tsx","apps/mobile/web/src/screens/Home.tsx","apps/mobile/web/src/data/planner.ts"]
+    },
+    {
+      "id": "summary", "name": "⑦ 요약", "who": "폰 화면(진료 한 장)",
+      "desc": "진료 때 보여 줄 한 장: 아픈 곳 먼저 → 약 → 적은 이. 판단 말 없이 숫자를 나란히 둔다. 쉰 기간·이유도 남는다.",
+      "tables": [["visit","R"],["visit_sheet","W"],["symptom_record","R"],["symptom_place","R"],["health_log","R"],["dose_occurrence","R"],["med_pause","R"],["med_change","R"]],
+      "programs": ["APP-X2","APP-X8","APP-X9","APP-R2"],
+      "files": ["apps/mobile/web/src/data/visitSheet.ts","apps/mobile/web/src/screens/Visit.tsx","apps/mobile/web/src/screens/Records.tsx","apps/mobile/web/src/data/exportRecords.ts"]
+    }
+  ]
+}
