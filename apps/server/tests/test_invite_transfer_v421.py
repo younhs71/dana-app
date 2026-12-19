@@ -24,12 +24,13 @@ def _pair(client):  # noqa: ANN001, ANN202
 
 
 def _invite_row(token: str):  # noqa: ANN202
+    from dana.access import bypass
     from dana.db import session_factory
     from dana.people import _h
     from dana.schema import TABLES
 
     inv = TABLES["invite"]
-    with session_factory()() as db:
+    with session_factory()() as db, bypass(db):  # PG RLS: 시험이 서버 자신처럼 읽는다
         return db.execute(sa.select(inv).where(inv.c.link_hash == _h(token))).first()
 
 
@@ -44,13 +45,15 @@ def test_invite_is_family_and_link_page_shows_code(client):  # noqa: ANN001
     assert r.status_code == 200 and inv["link_token"] not in r.text
     assert f"{inv['code'][:3]} {inv['code'][3:]}" in r.text and "보호자예요" in r.text
     # 코드가 지났으면 페이지가 같은 초대에 새 코드를 만들고, 그 코드로 이어진다
+    from dana.access import bypass
     from dana.db import session_factory
     from dana.schema import TABLES
 
     t = TABLES["invite"]
-    with session_factory()() as db:
-        db.execute(sa.update(t).values(code_expires_at=rows.now() - timedelta(minutes=1)))
+    with session_factory()() as db, bypass(db):
+        n = db.execute(sa.update(t).values(code_expires_at=rows.now() - timedelta(minutes=1))).rowcount
         db.commit()
+    assert n == 1
     page = client.get(f"/i/{inv['link_token']}").text
     assert f"{inv['code'][:3]} {inv['code'][3:]}" not in page
     import re
