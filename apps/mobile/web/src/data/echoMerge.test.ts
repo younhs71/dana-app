@@ -128,3 +128,87 @@ describe('약봉투 표 + 설명 칸 배치(12/19 실기기 약봉투)', () => {
     expect(fromRead(e, ms, dict, { start: '2026-12-19' } as never).clear).toBe(true)
   })
 })
+
+describe('사전에 없는 약이 두 곳에서 똑같이 읽힘(12/19 희성님)', () => {
+  const L = (text: string, x: number, y: number, w = text.length * 22) => ({ text, x, y, w, h: 24 })
+  const head = [L('투약량', 420, 100), L('횟수', 520, 100), L('일수', 600, 100)]
+  const row = (n: string, y: number) => [L(n, 40, y), L('1', 440, y), L('3', 530, y), L('4', 610, y)]
+
+  it('표와 설명 칸 이름이 글자까지 같고 횟수를 읽었으면 확인 없이(✓)', () => {
+    const e = parseEnvelope([...head, ...row('가상없는약정', 140), L('가상없는약정', 40, 600)], '2026-12-19')
+    const ms = mergeEchoes(checkNames(e, dict))
+    expect(names(ms)).toEqual([['가상없는약정', 1, 3, 4, false]])
+    expect(fromRead(e, ms, dict, { start: '2026-12-19' } as never).clear).toBe(true)
+  })
+
+  it('한 곳에만 나오면 지금처럼 확인', () => {
+    const e = parseEnvelope([...head, ...row('가상없는약정', 140)], '2026-12-19')
+    expect(checkNames(e, dict)[0].needsCheck).toBe(true)
+  })
+
+  it('두 곳 글자가 조금 다르면(오인식 가능) 확인', () => {
+    const e = parseEnvelope([...head, ...row('가상없는약정', 140), L('가상엾는약정', 40, 600)], '2026-12-19')
+    expect(mergeEchoes(checkNames(e, dict))[0].needsCheck).toBe(true)
+  })
+
+  it('사전에 함량이 여럿인데 함량을 못 읽은 알약은 묻지 않음(희성님 12/19), 시럽은 물음', () => {
+    const d2 = new DrugDict({
+      ...FILE,
+      items: [
+        ...FILE.items,
+        ['21', '가상함량정100mg', '가상함량정100밀리그램', null, 0],
+        ['22', '가상함량정200mg', '가상함량정200밀리그램', null, 0],
+      ],
+    })
+    const e = parseEnvelope([...head, ...row('가상함량정', 140), L('가상함량정', 40, 600)], '2026-12-19')
+    const r = fromRead(e, mergeEchoes(checkNames(e, d2)), d2, { start: '2026-12-19' } as never)
+    expect(r.clear).toBe(true)
+    expect(r.draft.meds[0].name).toBe('가상함량정')
+    const syrup = { ...e, meds: e.meds.map((m) => ({ ...m, unit: 'mL' })) }
+    expect(fromRead(syrup, mergeEchoes(checkNames(syrup, d2)), d2, { start: '2026-12-19' } as never).clear).toBe(false)
+  })
+})
+
+describe('설명 칸 이름에 근처 용법 줄 값이 붙어도 합침 · 모든 약 아침 · 점심 · 저녁(12/19 18:30 재시험)', () => {
+  const L = (text: string, x: number, y: number, w = text.length * 22) => ({ text, x, y, w, h: 24 })
+  // 함량이 여럿인 알약(가애니펜정) · 사전에 없는 약(한국가상없는정) · 확실한 약(가슈다페드정)
+  const d3 = new DrugDict({
+    ...FILE,
+    items: [
+      ['31', '가애니펜정300mg', '가애니펜정300밀리그램', null, 0],
+      ['32', '가애니펜정150mg', '가애니펜정150밀리그램', null, 0],
+      ['12', '가슈다페드정', '가슈다페드정', null, 0],
+    ],
+  })
+  const lines = [
+    L('투약량', 420, 100),
+    L('횟수', 520, 100),
+    L('일수', 600, 100),
+    ...(
+      [
+        ['한국가상없는정', '1'],
+        ['가애니펜정', '1'],
+        ['가슈다페드정', '0.5'],
+      ] as const
+    ).flatMap(([n, a], i) => [
+      L(n, 40, 140 + i * 40),
+      L(a, 440, 140 + i * 40),
+      L('3', 530, 140 + i * 40),
+      L('4', 610, 140 + i * 40),
+    ]),
+    L('한국가상없는정', 40, 600),
+    L('가해디펜정', 40, 700),
+    L('1일 3회 4일분', 40, 760),
+  ]
+
+  it('약 3개 모두 아침 · 점심 · 저녁, [다음] 켜짐', () => {
+    const e = parseEnvelope(lines, '2026-12-19')
+    const r = fromRead(e, mergeEchoes(checkNames(e, d3)), d3, { start: '2026-12-19' } as never)
+    expect(r.draft.meds.map((m) => [m.name, m.unknown, m.lines.map((l) => l.slot).join(',')])).toEqual([
+      ['한국가상없는정', false, 'morning,lunch,dinner'],
+      ['가애니펜정', false, 'morning,lunch,dinner'],
+      ['가슈다페드정', false, 'morning,lunch,dinner'],
+    ])
+    expect(r.clear).toBe(true)
+  })
+})

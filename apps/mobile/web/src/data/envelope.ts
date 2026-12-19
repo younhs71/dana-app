@@ -72,6 +72,10 @@ export interface Candidate {
   code?: string
   // 용법 글('1일 2회, 점심, 저녁' · '취침전' · '증상 발현시')에서 읽은 칸 · 식전 칸 · 필요할 때(D-B3-05)
   when?: Usage
+  /** 한 사진의 다른 곳(영수증 표 · 약 설명 칸)에서 함량 뺀 이름이 글자까지 똑같이 한 번 더 읽힘(12/19 희성님) */
+  readTwice?: boolean
+  /** 약 줄 아래 따로 찍힌 복용법 줄('1일 3회 4일분')에서 가져온 횟수 · 일수(약 설명 칸 이름에 붙기도 함) */
+  borrowed?: boolean
 }
 
 export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
@@ -903,6 +907,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
         if (d.times !== null && d.days !== null) {
           last.times = d.times
           last.days = d.days
+          last.borrowed = true
           if (d.amount !== null && last.amount === 1) last.amount = d.amount
         }
       }
@@ -924,6 +929,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     const same =
       tableSame ?? meds.find((m) => sameDrug(m.name, med.name, m !== meds[meds.length - 1]) && compatible(m, med))
     if (same) {
+      if (core(same.name) === core(med.name)) same.readTwice = true
       same.times = same.times ?? med.times
       same.days = same.days ?? med.days
       if (!same.code && med.code) same.code = med.code

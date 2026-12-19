@@ -311,6 +311,8 @@ export interface Checked extends Candidate {
    * 함량을 못 읽었거나, 코드로 찾은 품목의 함량이 읽은 함량과 다르면 지금처럼 묻는다
    */
   strengthSure?: boolean
+  /** 사진에서 함량을 못 읽음(사전 이름으로 바뀌기 전 읽은 이름 기준) — 알약은 그때 묻지 않는다(희성님 12/19) */
+  noStrength?: boolean
 }
 
 /** 코드로 찾은 약 이름이 읽은 이름과 이만큼은 비슷해야 믿는다(코드 숫자 오인식으로 다른 약이 되는 것 막기) */
@@ -324,12 +326,14 @@ export const CODE_NAME_MIN = 0.5
  * - 교정표: 오인식 교정 글이면 이름 그대로 + 확인 필요 + 제안, 늘 확인 품목이면 허가 이름 + 확인 필요
  */
 export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
-  return e.meds.map((m) => {
+  return e.meds.map((c) => {
+    const m: Candidate & { noStrength?: boolean } = strength(key(c.name)) === null ? { ...c, noStrength: true } : c
     if (!dict) return { ...m, needsCheck: false }
     const fix = dict.misread(m.name)
     if (fix) return { ...m, needsCheck: true, suggest: fix.name, itemSeq: fix.itemSeq, how: fix.how }
     const hit = dict.match(m.name, m.code)
-    if (!hit) return { ...m, needsCheck: true }
+    // 사전에 없는 약: 표와 약 설명 칸에서 따로 읽은 이름이 글자까지 같고 하루 횟수를 읽었으면 믿는다(12/19 희성님)
+    if (!hit) return { ...m, needsCheck: !(m.readTwice && m.times !== null) }
     const far = hit.how === 'code' && editRatio(core(key(m.name)), core(key(hit.name))) < CODE_NAME_MIN
     if (hit.how === 'near' || far)
       return { ...m, needsCheck: true, suggest: hit.name, itemSeq: hit.itemSeq, how: hit.how }
@@ -351,7 +355,8 @@ export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
 /** 한 사진에서 같은 약이 두 번 나온 것으로 볼 이름 가까움(함량 뺀 이름의 자모 비율) */
 export const ECHO_MIN = 0.8
 
-const bare = (m: Checked) => m.times === null && m.days === null
+/** 표에서 읽은 값이 없는 약(값이 아예 없거나, 아래 복용법 줄에서 빌려 온 값) */
+const bare = (m: Checked) => (m.times === null && m.days === null) || Boolean(m.borrowed)
 const sureHit = (m: Checked) => Boolean(m.itemSeq) && !m.needsCheck
 
 /** 두 이름이 같은 약을 다르게 읽은 것인가(가까움 점수, 아니면 0) */
@@ -388,20 +393,31 @@ function echoScore(a: Checked, b: Checked): number {
 export function mergeEchoes(meds: Checked[]): Checked[] {
   const out = meds.map((m) => ({ ...m }))
   const gone = new Set<number>()
+  // 값이 둘 다 표에서 읽은 것이면(같은 약 여러 줄 · 다른 약) 여기서 합치지 않는다
+  const score = (i: number, j: number) =>
+    j === i || gone.has(j) || (!bare(out[i]) && !bare(out[j])) ? 0 : echoScore(out[i], out[j])
   for (let i = 0; i < out.length; i++) {
     if (gone.has(i) || !bare(out[i])) continue
     const scored = out
-      .map((o, j) => ({ j, s: j === i || gone.has(j) ? 0 : echoScore(out[i], o) }))
+      .map((_, j) => ({ j, s: score(i, j) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s || Number(bare(out[a.j])) - Number(bare(out[b.j])))
     if (!scored.length) continue
     if (scored.length > 1 && scored[1].s === scored[0].s && bare(out[scored[0].j]) === bare(out[scored[1].j])) continue
-    // 값이 있는 쪽에 합친다. 둘 다 값이 없으면 먼저 나온 쪽에(약 순서 그대로)
-    const [k, d] = bare(out[scored[0].j]) && scored[0].j > i ? [i, scored[0].j] : [scored[0].j, i]
+    const j = scored[0].j
+    // 값이 있는 쪽에 합친다. 둘 다 같으면(둘 다 값 없음 · 둘 다 값 있음) 먼저 나온 쪽에(약 순서 그대로)
+    const keepI = bare(out[j]) === bare(out[i]) ? i < j : bare(out[j])
+    const [k, d] = keepI ? [i, j] : [j, i]
     const [keep, drop] = [out[k], out[d]]
     keep.times = keep.times ?? drop.times
     keep.days = keep.days ?? drop.days
+    if (!drop.borrowed) delete keep.borrowed
     if (!keep.code && drop.code) keep.code = drop.code
+    if (core(key(keep.name)) === core(key(drop.name))) {
+      keep.readTwice = true
+      // 사전에 없는 이름도 두 곳이 글자까지 같으면 믿는다(checkNames와 같은 규칙)
+      if (!keep.itemSeq && !keep.suggest && keep.times !== null) keep.needsCheck = false
+    }
     if (!keep.when && drop.when) keep.when = drop.when
     if (!sureHit(keep) && sureHit(drop)) {
       keep.name = drop.name
@@ -411,10 +427,15 @@ export function mergeEchoes(meds: Checked[]): Checked[] {
       keep.suggest = drop.suggest
       if (drop.strengthSure) keep.strengthSure = true
       else delete keep.strengthSure
+    } else if (!sureHit(keep) && keep.suggest && core(key(keep.suggest)) === core(key(drop.name))) {
+      // 사전이 '혹시 ○○?'로 가리킨 이름이 다른 곳에서 읽은 이름이면 그 이름(이쪽이 오인식)
+      keep.name = drop.name
+      keep.needsCheck = drop.needsCheck
+      keep.suggest = drop.suggest
     }
+    if (drop.noStrength === undefined) delete keep.noStrength
     gone.add(d)
-    if (d === i) continue
-    i-- // 이 약이 남았으니 다른 짝이 더 있는지 다시 본다
+    if (k === i) i-- // 이 약이 남았으니 다른 짝이 더 있는지 다시 본다
   }
   return out.filter((_, i) => !gone.has(i))
 }

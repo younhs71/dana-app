@@ -148,18 +148,27 @@ describe('ER-16 함량 형제(D-B3-05)', () => {
     }
   })
 
-  it('코드만 맞고 함량이 다르거나 없으면, 또는 읽은 함량이 사전에 없으면 지금처럼 묻는다', () => {
-    for (const e of [
-      env('가상갑정 50mcg', '641600075'),
-      env('가상갑정', '641600075'),
-      env('가상갑정 60mcg'),
-      env('가상갑정'),
-    ]) {
+  it('코드만 맞고 읽은 함량이 다르거나, 읽은 함량이 사전에 없으면 지금처럼 묻는다', () => {
+    for (const e of [env('가상갑정 50mcg', '641600075'), env('가상갑정 60mcg')]) {
       const checked = checkNames(e, many)
       expect(checked[0].strengthSure).toBeUndefined()
       const { clear } = fromRead(e, checked, many, base)
       expect(clear).toBe(false)
     }
+  })
+
+  it('알약인데 함량을 못 읽었으면 묻지 않고 이름만, 함량 형제는 고치기 참고 칩으로(희성님 12/19)', () => {
+    // 보험 코드가 있으면 그 품목(코드가 함량까지 정함)
+    const coded = env('가상갑정', '641600075')
+    const a = fromRead(coded, checkNames(coded, many), many, base)
+    expect(a.clear).toBe(true)
+    expect(a.draft.meds[0].name).toBe('가상갑정75마이크로그램')
+    // 코드도 없으면 이름만
+    const bare = env('가상갑정')
+    const b = fromRead(bare, checkNames(bare, many), many, base)
+    expect(b.clear).toBe(true)
+    expect(b.draft.meds[0].name).toBe('가상갑정')
+    expect(b.draft.meds[0].nameChoices).toEqual(many.siblings('가상갑정'))
   })
 
   it('함량을 못 읽었으면 사전 순서 그대로', () => {
