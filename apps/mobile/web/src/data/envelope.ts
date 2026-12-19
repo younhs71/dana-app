@@ -42,8 +42,23 @@ export function mergePasses(lines: OcrLine[]): OcrLine[] {
     const bw = b.w ?? b.h! * Math.max(1, b.text.length)
     return a.x! < b.x! + bw && b.x! < a.x! + aw
   }
-  for (const e of extra) if (!out.some((o) => overlaps(o, e))) out.push(e)
-  return out
+  // D-617-11(실기기 664 줄 기록): 원본이 머리말과 첫 줄 숫자를 세로 한 조각('일 3', 키가 보통 줄의 4배)으로 읽으면
+  // 그 조각이 다시 읽은 정상 크기 '3'을 가려 첫 약 며칠분이 비었다. 키 큰 원본 조각은 가리지 않고,
+  // 다시 읽은 조각이 그 안에 들어오면 키 큰 조각은 버린다(같은 글을 두 번 세지 않게)
+  const mh = median(base.map((l) => l.h!))
+  const tall = (l: OcrLine) => mh > 0 && l.h! > mh * 2.5
+  const added: OcrLine[] = []
+  for (const e of extra)
+    if (!out.some((o) => !tall(o) && overlaps(o, e))) {
+      out.push(e)
+      added.push(e)
+    }
+  const inside = (t: OcrLine, e: OcrLine) =>
+    e.y! >= t.y! - mh / 2 &&
+    e.y! + e.h! <= t.y! + t.h! + mh / 2 &&
+    e.x! < t.x! + (t.w ?? t.h!) &&
+    t.x! < e.x! + (e.w ?? e.h!)
+  return out.filter((o) => !(tall(o) && (o.p ?? 1) === 1 && added.some((e) => !tall(e) && inside(o, e))))
 }
 
 export interface Candidate {
@@ -921,15 +936,24 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     lastMedRow = rowNo
   }
   // 사진 전체 값이 없으면 약마다 값 중 가장 많은 것
-  const most = (xs: (number | null)[]) => {
+  // D-617-11: 며칠분은 가장 많은 값이 하나로 정해지지 않으면(5일 · 7일 하나씩) 비운다 — 못 읽은 약에 옆 약의 값이
+  // 들어가 '1번째 약 5일'처럼 조용히 틀리지 않게(빈 값은 사람이 확인)
+  const most = (xs: (number | null)[], tie: 'first' | 'none' = 'first') => {
     const c = new Map<number, number>()
     for (const x of xs) if (x !== null) c.set(x, (c.get(x) ?? 0) + 1)
-    return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    const s = [...c].sort((a, b) => b[1] - a[1])
+    if (tie === 'none' && s.length > 1 && s[0][1] === s[1][1]) return null
+    return s[0]?.[0] ?? null
   }
   return {
     meds,
     received: receivedByPlace(lines, today) ?? received ?? latest,
-    days: days ?? most(meds.map((m) => m.days)),
+    days:
+      days ??
+      most(
+        meds.map((m) => m.days),
+        'none',
+      ),
     timesPerDay: times ?? most(meds.map((m) => m.times)),
     hospital: placeName(rows, HOSPITAL_END),
     pharmacy: placeName(rows, PHARMACY_END),
