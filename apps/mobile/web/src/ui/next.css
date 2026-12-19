@@ -1,8 +1,13 @@
 /*
  * 진행 버튼 Next(화면명세 v4.20 2.6 · 2.7). 색 · 글자 · 모서리는 dana-b4.css 토큰만(새 색 없음, 빨강 금지).
- * - .next-why: 꺼진 이유 한 줄(.next .foot-note 모양 그대로). 꺼진 버튼을 누르면 한 번 강조(.flash)
+ * - .next-why: 꺼진 이유 한 줄(.next .foot-note 모양 그대로, 바탕 채움). 꺼진 버튼을 누르면 한 번 강조(.flash)
  * - .is-busy: 처리 0.3초를 넘으면 '잠깐만요…' + 작은 돌기
  */
+/* D-695-05: 이유 줄은 아래 줄의 흐려지는 윗부분(투명)에 놓여, 자판이 열려 본문이 밀려 오면 뒤 글과 겹쳤다 → 바탕을 채운다 */
+.next .next-why {
+  background: var(--bg);
+  padding-top: var(--s-1);
+}
 .next .next-why.flash {
   color: var(--text);
   font-weight: 800;

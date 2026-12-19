@@ -4,6 +4,7 @@ import type { Invites } from '../data/invites'
 import { offlineTransfers, type Transfers } from '../data/transfers'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
+import { rememberMe } from './myself'
 
 /** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
 export interface App {
@@ -102,6 +103,7 @@ export function AppProvider(props: {
     transfers: props.transfers ?? offlineTransfers,
     me,
     setMe: (id) => {
+      rememberMe(id) // D-695-02: 다시 켤 때 '나'를 짐작하지 않게
       setMe(id)
       setPerson((p) => p ?? id)
     },
