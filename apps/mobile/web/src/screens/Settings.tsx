@@ -452,7 +452,8 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
           </button>
         </div>
         <p className="sub">성별</p>
-        <Chips options={SEX_OPTIONS} value={sex} onChange={(v) => setSex(sex === v ? '' : v)} />
+        {/* 성별은 꼭 고름(희성님 12/19): '말하지 않을래요' 없음 · 다시 눌러도 안 풀림, OP2와 같게 */}
+        <Chips options={SEX_OPTIONS.filter((x) => x.value !== 'none')} value={sex} onChange={setSex} />
         <p className="sub">전화번호(적고 싶을 때만)</p>
         {oldText && (
           <p className="notice" id="consent-renew">

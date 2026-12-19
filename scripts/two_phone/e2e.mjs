@@ -195,7 +195,10 @@ try {
       await fill(mom, 'OP1-name', '하늘이')
       await tap(mom, 'OP1-next')
     },
-    OP2: () => tap(mom, 'OP2-next'), // 태어난 해: 아이 기본값(14세 미만)
+    OP2: async () => {
+      await tap(mom, 'OP2-chip-female') // 성별 필수(12/19)
+      await tap(mom, 'OP2-next') // 태어난 해: 아이 기본값(14세 미만)
+    },
     OP4: async () => {
       await press(mom, mom.page.locator('[data-testid="screen-OP4"] button.agree'), '법정대리인') // TEXT 없음: 모양으로
       await press(mom, tid(mom, 'OP4-chip-엄마'), '엄마')

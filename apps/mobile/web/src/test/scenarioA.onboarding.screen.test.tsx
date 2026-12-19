@@ -85,25 +85,30 @@ describe('보호자 · 시작(OG1)', () => {
 describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
   it('UT-OP2-09: 10살 → 다음 → OP4(법정대리인)', async () => {
     await toOP2(THIS_YEAR - 10)
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP4')
   })
   it('UT-OP2-10: 어른 → 다음 → OP4 없이 OP5', async () => {
     await toOP2(THIS_YEAR - 40)
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP5')
   })
   it('UT-OP2-11: 법정대리인 판단 경계 — 14세까지는 OP4, 15세부터는 OP5', async () => {
     await toOP2(THIS_YEAR - 14)
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP4')
     await tap('OP4-back')
     await type('OP2-year', String(THIS_YEAR - 15))
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP5')
   })
   async function toOP4() {
     await toOP2(THIS_YEAR - 10)
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP4')
   }
@@ -134,6 +139,7 @@ describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
 describe('나누기 선택(OP5) · 동의(OP5a)', () => {
   async function toOP5() {
     await toOP2(THIS_YEAR - 40)
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     expect(at()).toBe('OP5')
   }
@@ -185,6 +191,7 @@ describe('나누기 선택(OP5) · 동의(OP5a)', () => {
     await tap('O03-next')
     await tap('OP1s-next')
     await type('OP2-year', String(THIS_YEAR - 40))
+    await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
     await tap('OP5-share')
     await tap('OP5-next')

@@ -727,6 +727,8 @@ export function Onboarding(props: {
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <Next
+                // 성별은 꼭 골라야 다음(희성님 12/19 · 명세 OP2 개정)
+                disabled={!sex}
                 onClick={() => {
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
                   setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
@@ -742,7 +744,7 @@ export function Onboarding(props: {
             <Chips
               options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
               value={sex}
-              onChange={(v) => setSex(sex === v ? '' : (v as typeof sex))}
+              onChange={(v) => setSex(v as typeof sex)}
             />
             {/* D-049 · I-005: 본인 길만 */}
             {!isOther && (age <= 13 || age >= 65) && (

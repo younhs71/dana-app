@@ -138,8 +138,23 @@ describe('ER-16 함량 형제(D-B3-05)', () => {
     expect(draft.meds[0].nameChoices).toEqual([])
   })
 
-  it('코드만 맞고 함량이 다르거나 없으면, 또는 코드 없이 이름만 맞으면 지금처럼 묻는다', () => {
-    for (const e of [env('가상갑정 50mcg', '641600075'), env('가상갑정', '641600075'), env('가상갑정 75mcg')]) {
+  it('코드 없이 함량 뺀 이름이 맞고 읽은 함량이 사전에 있으면 묻지 않음(희성님 12/19)', () => {
+    for (const e of [env('가상갑정 75mcg'), env('가상갑정75마이크로그램')]) {
+      const [c] = checkNames(e, many)
+      expect(c).toMatchObject({ name: '가상갑정75마이크로그램', strengthSure: true, needsCheck: false })
+      const { draft, clear } = fromRead(e, [c], many, base)
+      expect(clear).toBe(true)
+      expect(draft.meds[0].nameChoices).toEqual([])
+    }
+  })
+
+  it('코드만 맞고 함량이 다르거나 없으면, 또는 읽은 함량이 사전에 없으면 지금처럼 묻는다', () => {
+    for (const e of [
+      env('가상갑정 50mcg', '641600075'),
+      env('가상갑정', '641600075'),
+      env('가상갑정 60mcg'),
+      env('가상갑정'),
+    ]) {
       const checked = checkNames(e, many)
       expect(checked[0].strengthSure).toBeUndefined()
       const { clear } = fromRead(e, checked, many, base)

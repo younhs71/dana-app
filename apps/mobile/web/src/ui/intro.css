@@ -533,7 +533,7 @@
   min-width: 0;
 }
 
-/* OP7 병 이름 칸 + 바깥 오른쪽 ＋ (B4 v4.9): 52 정사각 · 입력창과 같은 높이 · 빈 칸이면 35% */
+/* OP7 병 이름 칸 + 바깥 오른쪽 ＋ (B4 v4.9): 52 정사각 · 입력창과 같은 높이 */
 .cond-add {
   display: flex;
   gap: var(--s-2);
@@ -552,8 +552,16 @@
   font-weight: var(--w-heavy);
   color: var(--text);
 }
+/* 잘 보이게(희성님 12/19 · R-B2-01 재요청 · 명세 OP7): 빈 칸이면 진한 회색 면 + 흰 ＋, 쓰면 먹색 면 + 흰 ＋ */
+.cond-add > .btn.add-cond:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
 .cond-add > .btn.add-cond:disabled {
-  opacity: 0.35;
+  background: var(--text-faint);
+  border-color: var(--text-faint);
+  color: var(--on-primary);
 }
 
 /* O02b 연습 결과: 말풍선은 제목 바로 아래부터(B4 v4.9 · 아래로 밀리지 않음) */

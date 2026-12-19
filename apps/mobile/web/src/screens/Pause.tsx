@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
+import type { Row } from '../bridge/core'
 import { addDays, monthDay } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
@@ -15,10 +16,32 @@ export function useActivePauses(person: string | null) {
   return rows.filter((r) => !r.deleted_at && String(r.ends_date) >= today)
 }
 
+/**
+ * M10 '어떤 약' 칩 글자(R-657-01): 같은 날 직접 넣은 묶음은 이름이 모두 '12/19 받은 약'이라 겹친다.
+ * 이름이 겹치는 묶음만 첫 약 이름을 붙인다(예: '12/19 받은 약 · A약 외 1'). 안 겹치면 묶음 이름 그대로
+ */
+export function bundleLabels(bundles: Row[], meds: Row[]): Map<string, string> {
+  const count = new Map<string, number>()
+  for (const b of bundles) count.set(String(b.name), (count.get(String(b.name)) ?? 0) + 1)
+  const out = new Map<string, string>()
+  for (const b of bundles) {
+    const name = String(b.name)
+    const mine = meds.filter((m) => m.bundle_id === b.id && !m.deleted_at).map((m) => String(m.name))
+    out.set(
+      String(b.id),
+      (count.get(name) ?? 0) > 1 && mine.length
+        ? `${name} · ${mine[0]}${mine.length > 1 ? ` 외 ${mine.length - 1}` : ''}`
+        : name,
+    )
+  }
+  return out
+}
+
 /** M10 알림 쉬기: 어떤 약 · 왜 · 언제까지 → 쉬기 시작. 쉬는 동안 그 약은 회차·알림·'기록 없음' 알림이 없다 */
 export function PauseSheet(props: { person: string; onClose: () => void }) {
   const app = useApp()
   const bundles = useRows('med_bundle', { person_id: props.person }).filter((b) => b.status === 'active')
+  const labels = bundleLabels(bundles, useRows('medication', { person_id: props.person }))
   const [bundle, setBundle] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [days, setDays] = useState<number | null>(0)
@@ -56,7 +79,7 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
             aria-pressed={bundle === b.id}
             onClick={() => setBundle(String(b.id))}
           >
-            {String(b.name)}
+            {labels.get(String(b.id))}
           </button>
         ))}
       </div>
