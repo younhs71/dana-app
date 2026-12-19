@@ -431,6 +431,7 @@ def test_fields_are_encrypted_at_rest(family):  # noqa: ANN001
 
 
 @pytest.mark.skipif(not os.environ.get("DANA_TEST_DATABASE_URL"), reason="RLS는 PostgreSQL에서만")
+@pytest.mark.scenario("UT-SV-01")
 def test_row_level_security_blocks_other_people(family):  # noqa: ANN001
     from dana import db as dbm
     from dana.access import set_session

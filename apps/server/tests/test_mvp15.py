@@ -13,6 +13,7 @@ def _db():  # noqa: ANN202
     return session_factory()()
 
 
+@pytest.mark.scenario("UT-SV-23")
 def test_health_log_encrypted_and_shared(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
