@@ -61,8 +61,15 @@ def read_tables(md: Path) -> dict[str, dict]:
         if name in out:
             continue
         out[name] = {
-            "name": name, "ko": c[1], "group": c[2], "status": c[3], "common": c[4],
-            "phone": c[5], "desc": c[6], "exception": c[7], "when": c[8],
+            "name": name,
+            "ko": c[1],
+            "group": c[2],
+            "status": c[3],
+            "common": c[4],
+            "phone": c[5],
+            "desc": c[6],
+            "exception": c[7],
+            "when": c[8],
         }
     return out
 
@@ -88,22 +95,31 @@ def build_model() -> dict:
         cl = cols.get(name, [])
         # '있음'이 아닌 칸(새·DB에 없음)만 있는 표는 계획 표
         planned = not cl or (t is not None and t["status"].startswith("새") and not cl)
-        nodes.append({
-            "id": name,
-            "ko": t["ko"] if t else name,
-            "group": t["group"] if t else "기타(표 목록에 없음)",
-            "status": t["status"] if t else "있음",
-            "phone": (t["phone"] if t else "N") or "N",
-            "desc": t["desc"] if t else "",
-            "when": t["when"] if t else "",
-            "planned": planned,
-            "ncols": len(cl),
-            "cols": [
-                {"n": c["칸"], "ko": c["한글 뜻"], "t": c["형식"], "req": c["필수"] == "Y",
-                 "key": c["제약·키"], "prot": c["보호"], "st": c["상태"]}
-                for c in cl
-            ],
-        })
+        nodes.append(
+            {
+                "id": name,
+                "ko": t["ko"] if t else name,
+                "group": t["group"] if t else "기타(표 목록에 없음)",
+                "status": t["status"] if t else "있음",
+                "phone": (t["phone"] if t else "N") or "N",
+                "desc": t["desc"] if t else "",
+                "when": t["when"] if t else "",
+                "planned": planned,
+                "ncols": len(cl),
+                "cols": [
+                    {
+                        "n": c["칸"],
+                        "ko": c["한글 뜻"],
+                        "t": c["형식"],
+                        "req": c["필수"] == "Y",
+                        "key": c["제약·키"],
+                        "prot": c["보호"],
+                        "st": c["상태"],
+                    }
+                    for c in cl
+                ],
+            }
+        )
 
     ids = {n["id"] for n in nodes}
     edges: dict[tuple[str, str], dict] = {}
@@ -153,10 +169,12 @@ def build_flow(model: dict) -> tuple[dict, list[str]]:
         for p in s["programs"]:
             if p not in prog:
                 problems.append(f"[{s['name']}] 없는 프로그램 ID: {p}")
-        steps.append({
-            **s,
-            "programs": [{"id": p, "name": prog[p]["이름"] if p in prog else "(없음)"} for p in s["programs"]],
-        })
+        steps.append(
+            {
+                **s,
+                "programs": [{"id": p, "name": prog[p]["이름"] if p in prog else "(없음)"} for p in s["programs"]],
+            }
+        )
     return {"steps": steps, "program_list": prog_csv.name}, problems
 
 
@@ -181,12 +199,19 @@ def build_concepts(model: dict) -> tuple[dict, list[str]]:
 
 def mermaid(onto: dict) -> str:
     cn = {c["id"]: c for c in onto["concepts"]}
-    out = ["# 다나 온톨로지 (자동 생성 — 원본: docs/model/ontology.json)", "",
-         "> 의료 추론 관계 없음. 개념은 실제 DB 표에 있는 것만.",
-         "> 직접 고치지 말고 원본 JSON을 고친 뒤 스크립트를 다시 돌린다.", "",
-         "## 개념과 관계", "", "```mermaid", "graph LR"]
+    out = [
+        "# 다나 온톨로지 (자동 생성 — 원본: docs/model/ontology.json)",
+        "",
+        "> 의료 추론 관계 없음. 개념은 실제 DB 표에 있는 것만.",
+        "> 직접 고치지 말고 원본 JSON을 고친 뒤 스크립트를 다시 돌린다.",
+        "",
+        "## 개념과 관계",
+        "",
+        "```mermaid",
+        "graph LR",
+    ]
     out += [f'  {c["id"]}["{c["ko"]}<br/>{", ".join(c["tables"])}"]' for c in onto["concepts"]]
-    out += [f'  {r["s"]} -->|{r["p"]}| {r["t"]}' for r in onto["relations"]]
+    out += [f"  {r['s']} -->|{r['p']}| {r['t']}" for r in onto["relations"]]
     out += ["```", "", "## 약 데이터 흐름(리니지)", "", "```mermaid", "graph LR"]
     for n in onto["lineage"]["nodes"]:
         w = f"<br/>{n['where']}" if n.get("where") else ""
@@ -216,8 +241,10 @@ def main() -> int:
     flow["onto"] = onto
     problems += [f"FK 대상 없음: {b}" for b in model["broken_fk"]]
     n_edge = sum(1 for e in model["edges"] if e["kind"] == "fk")
-    print(f"표 {len(model['nodes'])} · 관계(FK, 사람 소유·감사 제외) {n_edge} · 흐름 {len(flow['steps'])}단계 "
-          f"· 사전 {model['dictionary']}")
+    print(
+        f"표 {len(model['nodes'])} · 관계(FK, 사람 소유·감사 제외) {n_edge} · 흐름 {len(flow['steps'])}단계 "
+        f"· 사전 {model['dictionary']}"
+    )
     for p in problems:
         print("어긋남:", p)
     if a.check:
