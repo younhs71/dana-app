@@ -32,7 +32,7 @@ def test_visit_eve_and_end_soon_reach_guardian(client, monkeypatch):  # noqa: AN
     today = date.today()
     visit_at = datetime.combine(today + timedelta(days=1), datetime.min.time().replace(hour=10, minute=30), SEOUL)
     res = pat.push(
-        up("visit", {"id": nid(), "person_id": me, "starts_at": iso(visit_at), "hospital": "[병원 1]", "dept": "소아과"})
+        up("visit", {"id": nid(), "person_id": me, "starts_at": iso(visit_at), "hospital": "[병원 1]", "dept": "과"})
     )
     assert res[0]["status"] == "ok", res
     eve = datetime.combine(today, datetime.min.time().replace(hour=19, minute=50), SEOUL)
