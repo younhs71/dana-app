@@ -2,6 +2,7 @@ import { DanaCore } from '../bridge/core'
 import { key, type Checked, type DrugDict } from './drugDict'
 import type { Envelope } from './envelope'
 import { readEnvelope } from './photoRead'
+import { traceShot, traceStart } from './ocrTrace'
 
 /**
  * MN1c · 사진첩 여러 장 → MN2 읽는 중(화면명세 v4.7). 사진마다 폰 안에서 읽고(ML Kit, 필요하면 Nano)
@@ -74,6 +75,7 @@ export async function readShots(
   alive: () => boolean,
 ): Promise<ReadAll> {
   const reads: { envelope: Envelope; meds: Checked[] }[] = []
+  traceStart()
   for (let i = 0; i < shots.length; i++) {
     onStep('flatten', i)
     const jpeg = await shrink(shots[i])
@@ -94,6 +96,7 @@ export async function readShots(
       askNano: () => DanaCore.askNano(),
       dropPhoto: () => DanaCore.dropPhoto(),
     })
+    traceShot({ shot: i, viaNano: r.viaNano, lines: out.lines })
     reads.push({ envelope: r.envelope, meds: r.meds })
   }
   onStep('done', shots.length - 1)

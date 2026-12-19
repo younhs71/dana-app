@@ -35,6 +35,7 @@ import {
   type Repeat,
 } from '../data/medDraft'
 import { fileToDataUrl, readShots, type ScanStep } from '../data/photoShots'
+import { shareTrace, traceShot, traceStart } from '../data/ocrTrace'
 import { stopMed } from '../data/medPeriod'
 import { hasOtherActiveBundle } from '../data/bundleStart'
 import { runScenarios } from '../data/scenarioRun'
@@ -390,7 +391,7 @@ export function MedNew(props: {
   )
   const scr = (
     s: Step,
-    title: string,
+    title: ReactNode,
     children: ReactNode,
     footer?: ReactNode,
     extra?: { className?: string; onBack?: () => void },
@@ -554,7 +555,7 @@ export function MedNew(props: {
           <>
             {scr(
               'MN31',
-              '읽은 결과',
+              <HoldTitle text="읽은 결과" />,
               <Result
                 draft={draft}
                 cells={cellList}
@@ -600,7 +601,7 @@ export function MedNew(props: {
         const todo = draft.meds.filter((m) => m.unknown).length
         return scr(
           'MN32',
-          '읽은 결과',
+          <HoldTitle text="읽은 결과" />,
           <>
             <p className="q">약 이름은 찾았어요 언제 먹는지 알려 주세요</p>
             <p className="why">아는 약은 ✓ 표시했어요. 회색 약만 정하면 돼요.</p>
@@ -952,6 +953,8 @@ export function MedNew(props: {
         askNano: () => DanaCore.askNano(),
         dropPhoto: () => DanaCore.dropPhoto(),
       })
+      traceStart()
+      traceShot({ shot: 0, viaNano: r.viaNano, lines: out.lines })
       if (!r.meds.length) {
         setReadErr('none')
         return setStep('MN2e')
@@ -2157,5 +2160,26 @@ function MnField(props: Parameters<typeof Field>[0]) {
       {...props}
       className={[props.className, props.value ? 'filled' : ''].filter(Boolean).join(' ') || undefined}
     />
+  )
+}
+
+/** 시험용(D-617-11): 읽은 결과 제목을 2초 길게 누르면 폰이 읽은 글자 줄을 파일로 공유. 보이는 모양은 그대로 */
+function HoldTitle(props: { text: string }) {
+  const timer = useRef<number | undefined>(undefined)
+  const stop = () => window.clearTimeout(timer.current)
+  const start = () => {
+    stop()
+    timer.current = window.setTimeout(() => void shareTrace(DanaCore), 2000)
+  }
+  return (
+    <span
+      className="hold-title"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {props.text}
+    </span>
   )
 }
