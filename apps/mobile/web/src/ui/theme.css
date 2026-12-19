@@ -34,6 +34,13 @@ html {
 /* 최소 폭 344(작은 폰 · 폴더블 커버, 가이드 v1.5 12장). 그보다 좁으면 줄이지 않고 옆으로 스크롤(320은 MVP2) */
 :where(body) {
   min-width: 344px;
+  /* D-617-01: 띄어쓰기 없는 긴 약 이름 같은 낱말이 칸을 넘으면 그 자리에서 줄을 바꾼다(넘칠 때만) */
+  overflow-wrap: break-word;
+}
+/* D-617-01: 시트 제목(약 이름 · 언제 먹나요?)이 길어도 × 단추와 시트 폭은 화면 안 */
+:where(.sheet h2) {
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 /* 입력칸이 좁은 폭(344)에서 칸 밖으로 밀리지 않게 줄어들 수 있게(가이드 v1.5 12장) */
 :where(.field) :is(input, textarea) {

@@ -277,10 +277,10 @@
 }
 .practice-line b {
   display: block;
-  font-size: var(--t-lead);
+  font-size: var(--t-head);
 }
 .practice-line small {
-  font-size: var(--t-cap);
+  font-size: var(--t-sm);
   color: var(--text-sub);
 }
 
@@ -568,4 +568,19 @@
   margin-left: var(--s-1);
   white-space: nowrap;
   vertical-align: middle;
+}
+
+/* D-B2-03 O02b 결과 위치(와이어프레임 원본): 여남이 64 · 말풍선 위쪽에 맞춤 · 말풍선 글 16 */
+.o02b-who {
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.o02b-who .face {
+  width: 64px;
+  height: 64px;
+  background: none;
+}
+.o02b-who .bubble {
+  max-width: none;
+  font-size: var(--t-body-lg);
 }
