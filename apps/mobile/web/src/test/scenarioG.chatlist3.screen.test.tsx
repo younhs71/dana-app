@@ -85,7 +85,7 @@ describe('C7 대화 목록', () => {
     const dot = await screen.findByLabelText('안 읽은 말 3개')
     expect(dot.textContent).toBe('3')
   })
-  it('동그라미는 방마다 최근 50개까지만 센다(99+는 서버 합산 때)', async () => {
+  it('UT-C7-05: 동그라미는 방마다 최근 50개까지만 센다(99+는 서버 합산 때)', async () => {
     const { ctx, me } = await selfCtx()
     const room = await roomOf(ctx, me)
     // 목록은 최근 50개 안에서 센다(reads.ts) → 100개를 쓰면 50으로 센다. 99+는 여러 방의 합으로 넘을 때

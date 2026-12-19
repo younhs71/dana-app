@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { addDays } from '../app/time'
+import { memoryPeople } from '../data/people'
+import { newId, todayIso } from '../data/store'
+import { ChatRoom } from '../screens/ChatRoom'
+import { Trend } from '../screens/Records'
+import { FamilyList } from '../screens/Settings'
+import { renderWith } from './render'
+import { selfCtx, settle } from './scenarioKit'
+
+/** 시나리오 v4.12 문구 정리(희성님 12/20 '추천대로'): 시나리오를 앱 문구에 맞춘 뒤 잇는다 */
+const click = async (el: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(el)
+  })
+}
+const room = (go = vi.fn()) => <ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={go} />
+
+describe('C1 대화방 제목', () => {
+  it('UT-C1-01: 본인 방 제목은 "나의 약과 몸", 위 띠(다음·오늘)와 오늘 날짜 줄, 아래 ＋', async () => {
+    const { ctx, me } = await selfCtx()
+    renderWith(room(), ctx, me, me)
+    await settle()
+    expect(screen.getAllByText('나의 약과 몸').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('C1-sum')).toBeTruthy()
+    expect(document.querySelector('.day-line')?.textContent).toMatch(/^오늘 /)
+    expect(screen.getByTestId('C1-plus')).toBeTruthy()
+  })
+  it('UT-C1-02: 보호자가 아이 방을 열면 제목 "하늘 · 나 방", 대신 적기·응원 보내기 버튼', async () => {
+    const { ctx, me } = await selfCtx(1985, '엄마')
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    renderWith(room(), ctx, me, kid)
+    await settle()
+    expect(screen.getByText('하늘 · 나 방')).toBeTruthy()
+    expect(screen.getByTestId('C1-record').textContent).toBe('대신 적기')
+    expect(screen.getByTestId('C1-cheer').textContent).toBe('응원 보내기')
+  })
+})
+
+describe('R2 문구', () => {
+  it('UT-R2-03: 지난 진료가 없어도 "진료 사이"가 보이고 30일로 센다는 안내', async () => {
+    const { ctx, me } = await selfCtx()
+    renderWith(<Trend person={me} />, ctx, me, me)
+    await settle(60)
+    await click(screen.getByRole('button', { name: '진료 사이' }))
+    expect(screen.getByText(/아직 지난 진료가 없어 30일로/)).toBeTruthy()
+  })
+  it('UT-R2-06: "아픈 곳 없었어요 n일 · 안 적은 날 m일"', async () => {
+    const { ctx, me } = await selfCtx()
+    await ctx.store.write('no_symptom_day', { id: newId(), person_id: me, local_date: addDays(todayIso(), -2) })
+    renderWith(<Trend person={me} />, ctx, me, me)
+    await settle(60)
+    expect(document.body.textContent).toMatch(/아픈 곳 없었어요 1일 · 안 적은 날 \d+일/)
+  })
+})
+
+describe('X3 빼기 제목', () => {
+  it('UT-X3-11: 이름 받침에 맞춰 "하늘을 뺄까요?"', async () => {
+    const { ctx, me } = await selfCtx(1985, '엄마')
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    const g = newId()
+    await ctx.store.write('person', {
+      id: g,
+      display_name: '하늘',
+      birth_year: 1960,
+      relation: 'parent',
+      phone_kind: 'own',
+    })
+    await ctx.store.write('care_link', { id: newId(), person_id: kid, guardian_id: g, permission: 'view' })
+    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, kid)
+    await settle()
+    const row = screen.getAllByText(/^하늘$/)[0].closest('.place-row') as HTMLElement
+    await click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === '빼기') as HTMLElement)
+    await waitFor(() => expect(screen.getByText('하늘을 뺄까요?')).toBeTruthy())
+  })
+})

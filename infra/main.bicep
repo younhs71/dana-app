@@ -5,7 +5,7 @@
 //   다나 전용 일반 환경 dana-cae(WorkloadProfiles 모드, Consumption 프로필만, 기본요금 없음)를 만들고 서버를 dana로 옮겼다.
 //   남은 것(지우지 않음, 정리는 팀장 승인 뒤 수동): 예전 dana-api(구앱 환경, 옛 APK가 씀),
 //   dana-env·dana-server(모드를 안 적어 Express로 만들어진 첫 시도)
-// - 월 0원 목표: 0~1개로 늘고 주는 앱, 로그 저장소·비공개 네트워크 없음.
+// - 비용 목표: 서버 늘 1개(12/20, 월 약 $5 추정, 학생 크레딧 연 $100 안), 로그 저장소·비공개 네트워크 없음.
 //   Key Vault(Standard)는 필드 암호화 KEK용(보안설계 S1). 키 작업 건수 과금이고 서버가 10분 캐시하므로 아주 적다
 // - 비밀번호 없음: DB는 Entra 인증, 서버는 관리 ID. 비밀값은 이 파일·매개변수 파일에 두지 않는다
 targetScope = 'resourceGroup'
@@ -285,8 +285,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      // 요청이 없으면 0개(비용 없음). 가족 규모라 최대 1개
-      scale: { minReplicas: 0, maxReplicas: 1 }
+      // 12/20 희성님 B안: 늘 1개(콜드 스타트 없앰, 월 약 $5 추정·비용 모니터링). 가족 규모라 최대 1개
+      // 되돌리기 = minReplicas 0
+      scale: { minReplicas: 1, maxReplicas: 1 }
     }
   }
   dependsOn: [ acrPull, certs, adminCert ]
