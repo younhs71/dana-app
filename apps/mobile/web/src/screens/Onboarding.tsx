@@ -197,7 +197,7 @@ export function Onboarding(props: {
   const [practice, setPractice] = useState<{ place: string; level: number }>({ place: '', level: 0 })
   const [kidWay, setKidWay] = useState<'link' | 'qr' | null>(null)
   const [famRel, setFamRel] = useState<string | null>(null)
-  const [famPerm, setFamPerm] = useState<'view' | 'manage'>('manage')
+  const famPerm = 'manage' as const // 12/19 결정: 초대에서 역할을 묻지 않음(처음 값 대신 적기 켬, 바꾸기는 설정)
   const [famInv, setFamInv] = useState<Invite | null>(null)
   const [kidInv, setKidInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
@@ -1150,7 +1150,7 @@ export function Onboarding(props: {
             footer={
               <>
                 <Next
-                  label="카카오톡 · QR로 초대"
+                  label={famRel && !shareAgree ? '초대하기 · ④에 동의하면 켜져요' : '카카오톡 · QR로 초대'}
                   disabled={!famRel || !shareAgree}
                   onClick={() => makeInvite('family')}
                 />
@@ -1170,17 +1170,6 @@ export function Onboarding(props: {
               onChange={setFamRel}
             />
             <div className="group">
-              <div className="kv">
-                <span>할 수 있는 일</span>
-                <Chips
-                  options={[
-                    { value: 'manage', label: '보기와 같이 기록' },
-                    { value: 'view', label: '보기만' },
-                  ]}
-                  value={famPerm}
-                  onChange={setFamPerm}
-                />
-              </div>
               <div className="kv">
                 <span>알림</span>
                 <b>기록이 없을 때 · 30분 뒤</b>
@@ -1429,7 +1418,7 @@ export function Onboarding(props: {
                 <Tick on />
                 <span className="grow">
                   <b>{linkedName ? `${linkedName} 님과 이어졌어요` : '가족과 이어졌어요'}</b>
-                  <small>{famPerm === 'view' && !isOther ? '보기만' : '보기와 같이 기록'}</small>
+                  <small>보기와 같이 기록</small>
                 </span>
               </div>
               <div className="done-row">

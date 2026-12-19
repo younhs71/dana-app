@@ -3,7 +3,7 @@ import { FailNote } from './Help'
 import { useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { InviteError, type Invite } from '../data/invites'
-import { Chips, Choice, Field, Next, Question, Screen, useTestId } from '../ui/kit'
+import { Choice, Field, Next, Question, Screen, useTestId } from '../ui/kit'
 import { Ask, CodeInput, ScanButton, Tick } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
@@ -19,8 +19,8 @@ export function FamilyInvite(props: { onBack: () => void }) {
   // 설계 v4.0 1.1 ④: 보호자만 가입해 만든 가상 환자(폰 없음)에도 본인 폰을 이을 수 있다(같은 사람 · 같은 방)
   const canPhone = person && person.id !== app.me
   const [role, setRole] = useState<'guardian_phone' | 'patient_phone'>('guardian_phone')
-  // 설계 v4.0 2.1: 보호자 처음 값은 '대신 적기 켬'(같이 기록)
-  const [perm, setPerm] = useState<'view' | 'manage'>('manage')
+  // 설계 v4.0 2.1 · 12/19 결정: 초대에서 역할을 묻지 않고 처음 값 '대신 적기 켬'(같이 기록)으로 만든다. 바꾸기는 설정 › 함께하는 사람
+  const perm = 'manage' as const
   const [inv, setInv] = useState<Invite | null>(null)
   const [error, setError] = useState('')
   const [agree, setAgree] = useState(false) // I-024 ④
@@ -56,7 +56,13 @@ export function FamilyInvite(props: { onBack: () => void }) {
       id="X3i"
       title="가족 초대"
       onBack={props.onBack}
-      footer={<Next label="초대 만들기" disabled={role === 'guardian_phone' && !agree} onClick={make} />}
+      footer={
+        <Next
+          label={role === 'guardian_phone' && !agree ? '초대 만들기 · ④에 동의하면 켜져요' : '초대 만들기'}
+          disabled={role === 'guardian_phone' && !agree}
+          onClick={make}
+        />
+      }
     >
       <Question q={`${name}의 기록을 누구와 볼까요?`} />
       <Choice
@@ -79,16 +85,6 @@ export function FamilyInvite(props: { onBack: () => void }) {
       )}
       {role === 'guardian_phone' && (
         <>
-          <p className="sub">할 수 있는 일</p>
-          <Chips
-            options={[
-              { value: 'view', label: '보기만' },
-              { value: 'manage', label: '같이 기록' },
-            ]}
-            value={perm}
-            onChange={setPerm}
-          />
-          <p className="sub">'같이 기록'은 대신 답하고 약·아픈 곳 목록도 고쳐요</p>
           <ShareConsent who="가족" perm={perm} on={agree} onToggle={() => setAgree((v) => !v)} />
         </>
       )}
