@@ -452,6 +452,15 @@
   border-top: 1px solid var(--line-soft);
   font-size: var(--t-sm);
 }
+/* 12/19 실기기(아침 묶음 고치기): 띄어쓰기 없는 긴 약 이름이 '1.5정 · 이력' 칸 위로 넘쳐 겹침.
+   이름 칸은 남는 폭 안에서 어디서든 줄을 바꾸고(anywhere는 최소 폭 계산에도 들어감), 오른쪽 버튼 칸은 줄지 않는다 */
+.m6-row > .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m6-row > button {
+  flex: none;
+}
 .m6-row small {
   color: var(--text-sub);
   font-size: var(--t-xs);

@@ -4,7 +4,7 @@ import { roomName } from '../app/rooms'
 import { hhmm } from '../app/time'
 import { todayIso } from '../data/store'
 import { unreadIn } from '../data/reads'
-import { ICONS, Screen, Sheet, Tabs, type Tab } from '../ui/kit'
+import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
@@ -19,8 +19,6 @@ export function ChatList(props: {
   tab: (t: Tab) => void
   open: (person: string) => void
   family: () => void
-  firstTime?: boolean
-  onSeen?: () => void
   /** 톱니 → X16 대화 설정 */
   settings?: () => void
   /** 맨 아래 '다나 소식' 줄 → C12 */
@@ -93,32 +91,6 @@ export function ChatList(props: {
     >
       {/* B4 v4.5 C7: 위 '↓' 줄은 지움. 목록을 아래로 당기면 새로 받기(F6), 받는 중에만 한 줄 */}
       {pull.busy && <p className="sub center">새로 받는 중…</p>}
-      {props.firstTime && (
-        <Sheet title="처음 한 번 · 다나 둘러보기" onClose={() => props.onSeen?.()}>
-          <strong>다나는 아래 다섯 칸에서 찾아요</strong>
-          <div className="tour">
-            <span>
-              <b>대화</b>여남이와 가족
-            </span>
-            <span>
-              <b>홈</b>오늘 약
-            </span>
-            <span>
-              <b>내 약</b>약 보기·추가
-            </span>
-            <span>
-              <b>＋기록</b>아픈 곳 바로 적기
-            </span>
-            <span>
-              <b>더보기</b>
-              진료·가족·설정
-            </span>
-          </div>
-          <button className="btn primary" data-testid="C7a-ok" onClick={props.onSeen}>
-            알았어요
-          </button>
-        </Sheet>
-      )}
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)

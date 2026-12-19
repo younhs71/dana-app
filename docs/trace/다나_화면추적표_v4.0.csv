@@ -63,7 +63,7 @@ C4,이어서 답하기,APP-C4,수정,B4,ChatRoom.tsx schema_spec.py,UT-C4-V01,1,
 C5,＋ 기능 판,APP-C5,수정,B4,ChatRoom.tsx health.ts schema_spec.py,UT-C5-01 UT-C5-02 UT-C5-03 UT-C5-04 UT-C5-05 UT-C5-06 UT-C5-07 UT-C5-08 UT-C5-09 UT-C5-V01,10,0,0,,,,
 C6,메모 쓰기,APP-C6,수정,B4,Body.tsx,UT-C6-01 UT-C6-02 UT-C6-03 UT-C6-04,4,0,0,,,,
 C7,대화 상대 목록,APP-C7,수정,B4,ChatList.tsx rooms.ts App.tsx reads.ts sync.py schema_spec.py,UT-C7-01 UT-C7-02 UT-C7-03 UT-C7-04 UT-C7-05 UT-C7-06 UT-C7-07 UT-C7-08 UT-C7-09 UT-C7-10 UT-C7-11 UT-C7-12 UT-C7-13 UT-C7-V01 UT-RMN-01 AT-RMN-01,16,0,0,있음,,,
-C7a,대화 목록 · 처음 열었을 때,APP-C7a,수정,B4,ChatList.tsx App.tsx,UT-C7a-V01,1,0,0,있음,,,
+C7a,대화 목록 · 처음 열었을 때,APP-C7a,삭제,B4,ChatList.tsx App.tsx,UT-C7a-V01,1,0,0,있음,,,12/19 화면 삭제(B4 v4.14 · 명세 v4.17) — 시험 UT-C7a-V01 대상 없음
 C8,우리 가족 방,APP-C8,수정,B4,Kid.tsx ChatList.tsx,UT-C8-01 UT-C8-02 UT-C8-03 UT-C8-04 UT-C8-05,5,0,0,있음,,,C7 목록에서 숨김(희성님 12/19 · 화면·코드 유지)
 C12,다나 소식 방,APP-C12,신규,B6,,UT-C12-V01 UT-C12-V02 UT-C12-V03 UT-C12-V04 UT-C12-V05,5,0,0,,,,
 N1,잠금 화면 알림,APP-N1,유지(디자인 재적용·회귀),B4,DosePlanner.kt,UT-N1-V01,0,0,1,,,,

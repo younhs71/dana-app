@@ -610,13 +610,14 @@ export function ChatRoom(props: {
     const who = mine ? '' : writerName(String(m.sender_id))
     if (m.kind === 'memo')
       return (
-        <>
+        // B4 v4.14: 보낸 시각은 말풍선 옆 아래(내 말은 왼쪽, 가족 말은 오른쪽)
+        <div className={mine ? 'msg-row me' : 'msg-row'}>
           <div className={mine ? 'bubble me' : 'bubble'}>
             {who && <span className="sub">{who} · 메모</span>}
             <div>{String(m.body)}</div>
           </div>
-          <span className={mine ? 'stamp' : 'stamp left'}>메모 · {hhmm(String(m.created_at ?? ''))}</span>
-        </>
+          <span className="stamp">메모 · {hhmm(String(m.created_at ?? ''))}</span>
+        </div>
       )
     if (m.kind === 'recorded_line')
       return (
@@ -670,10 +671,11 @@ export function ChatRoom(props: {
     const stamp = <span className="stamp">{hhmm(String(m.created_at ?? ''))}</span>
     return m.sender_kind === 'yeonami' || m.sender_kind === 'system' ? (
       <>
-        <Say past={!open && scenario} ask={open && scenario}>
+        {/* B4 v4.14: 답한 말풍선은 시각을 오른쪽 옆에, 버튼이 있는 물음 카드는 카드 아래 그대로 */}
+        <Say past={!open && scenario} ask={open && scenario} stamp={scenario && !open ? stamp : undefined}>
           {body}
         </Say>
-        {scenario && stamp}
+        {scenario && open && stamp}
       </>
     ) : (
       <div className={mine ? 'bubble me' : 'bubble'}>

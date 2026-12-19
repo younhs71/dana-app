@@ -365,3 +365,20 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
+
+/* B4 v4.14(희성님 12/19): 보낸 시각은 말풍선 아래 대신 옆 아래쪽(메신저처럼).
+   내 말풍선은 시각이 왼쪽, 여남이 · 가족 말풍선은 오른쪽. 버튼 있는 물음 카드는 아래 그대로 */
+.msg-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-1);
+  align-self: stretch;
+}
+.msg-row.me {
+  flex-direction: row-reverse;
+}
+.msg-row > .stamp,
+.say > .stamp {
+  flex: none;
+  align-self: flex-end;
+}

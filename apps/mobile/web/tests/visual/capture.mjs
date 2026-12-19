@@ -254,8 +254,7 @@ await click('나중에 할게요')
 await shot('OG10')
 await click('시작하기')
 await page.waitForTimeout(400)
-await shot('C7a')
-await click('알았어요')
+// C7a 처음 안내 팝업은 12/19 희성님 결정으로 뺌
 await shot('C7')
 
 // ── 가족 · 아이 폰 설정 ─────────────────────────────────────
@@ -822,8 +821,6 @@ await branch('S6', async () => {
     d.app.setPerson(mom.id)
   })
   await page.waitForTimeout(500)
-  // 사람을 바꾸면 처음 안내(C7a)가 다시 뜰 수 있음
-  await click('알았어요').catch(() => undefined)
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('S6')

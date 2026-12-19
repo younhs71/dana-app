@@ -147,8 +147,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   const kidRoom =
     !!app.person && app.person !== app.me && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
   useScrollPerScreen(route, stack.length)
-  const [first, setFirst] = useState(props.firstTime)
-  const firstTab = useRef(false)
+  // 12/19 희성님: 처음 안내 팝업(C7a)은 뺌. 처음 연 뒤 처음 누른 탭은 그대로 셈(지표 first_list_opened, 한 번만)
+  const firstTab = useRef(props.firstTime)
   const needUpdate = useUpdateRequired()
   // FR-PLT-005: 켤 때 판 정보를 한 번 받아(원격 스위치 · update_native) 최소 판 미만이면 X14a
   useEffect(() => {
@@ -182,7 +182,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       else setSymptom(true)
       return
     }
-    // 처음 안내(C7a)를 본 뒤 처음 누른 탭(지표 first_list_opened, 한 번만)
+    // 처음 연 뒤 처음 누른 탭(지표 first_list_opened, 한 번만)
     if (firstTab.current) {
       firstTab.current = false
       app.people.metric('first_list_opened', { tab: t })
@@ -522,11 +522,6 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             family={() => open({ name: 'family' })}
             settings={() => open({ name: 'chatKeep' })}
             news={() => open({ name: 'news' })}
-            firstTime={first}
-            onSeen={() => {
-              setFirst(false)
-              firstTab.current = true
-            }}
           />
         )
       case 'H1':

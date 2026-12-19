@@ -113,9 +113,7 @@ await click('나중에 할게요')
 await scan('OG10')
 await click('시작하기')
 await page.waitForTimeout(400)
-// C7a 처음 한 번 안내는 아래 시트(D-044)
-await scan('C7a')
-await click('알았어요')
+// C7a 처음 안내 팝업은 12/19 희성님 결정으로 뺌
 await scan('C7')
 // C8 우리 가족 줄은 MVP 목록에서 숨김(설계 v4.0) → 아이 방(F3) 위 톱니로 F5
 await page
