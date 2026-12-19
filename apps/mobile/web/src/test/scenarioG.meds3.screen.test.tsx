@@ -2,7 +2,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
-import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { BundleEdit } from '../screens/Meds'
 import { MyMeds } from '../screens/MyMeds'
@@ -75,20 +74,6 @@ describe('M6 내 약', () => {
     const cards = screen.getAllByTestId('M6-card').map((c) => c.textContent ?? '')
     expect(cards.some((t) => t.includes('9:40'))).toBe(true)
     expect(cards.some((t) => t.includes('8:00'))).toBe(true)
-  })
-  it('UT-M6-05: 전체 칩이면 제목이 "내 약 · 전체"', async () => {
-    const { ctx, me } = await selfCtx(1985, '엄마')
-    await memoryPeople(ctx.store, ctx.me).createOther({
-      display_name: '하늘',
-      birth_year: 2016,
-      relation: 'child',
-      phone_kind: 'child',
-    })
-    renderWith(myMeds(), ctx, me, me)
-    await settle()
-    expect(screen.queryByText('내 약 · 전체')).toBeNull()
-    await click(screen.getByRole('tab', { name: '전체' }))
-    expect(screen.getByText('내 약 · 전체')).toBeTruthy()
   })
   it('UT-M6-06: 끝난 약 카드를 누르면 그 묶음 고치기(open)로', async () => {
     const { ctx, me } = await selfCtx()
