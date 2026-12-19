@@ -222,6 +222,156 @@ def mermaid(onto: dict) -> str:
     return "\n".join(out)
 
 
+GRADE_W = {"상": 3, "중": 2, "하": 1}
+CLOSED = ("종결",)
+NOT_OPEN = ("종결", "방침 확정(미개발)")
+
+
+def _snapshot_defects(csv_path: Path) -> list[dict]:
+    """결함대장(드라이브 50_테스트 최신판)에서 추적에 필요한 칸만 뽑는다. 결함 내용은 앞 90자만."""
+    with csv_path.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    return [
+        {
+            "id": r["ID"],
+            "grade": r["등급"],
+            "status": r["상태"],
+            "bundle": r["묶음"],
+            "screens_raw": r["화면(B4 v4.2)"],
+            "scenario": r["시나리오 ID"],
+            "pr": r["수정 PR"],
+            "title": re.sub(r"\s+", " ", r["결함 내용"])[:90],
+            "found": r["시험 일시"][:16],
+        }
+        for r in rows
+    ]
+
+
+def build_trace(model: dict, defects_csv: Path | None, flow: dict) -> tuple[dict, list[str]]:
+    """화면 → 프로그램 → 파일 · 시험 항목 · 결함. 근거: 추적표 · 프로그램 목록 · 시험 시나리오 · 결함대장."""
+    snap = ROOT / "docs/ontology/defects_snapshot.json"
+    if defects_csv:
+        defects = _snapshot_defects(defects_csv)
+        snap.write_text(
+            json.dumps({"source": defects_csv.name, "defects": defects}, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        src = defects_csv.name
+    elif snap.exists():
+        d = json.loads(snap.read_text(encoding="utf-8"))
+        defects, src = d["defects"], d["source"]
+    else:
+        defects, src = [], "(없음)"
+
+    with _latest("docs/trace/다나_화면추적표_v*.csv").open(encoding="utf-8-sig", newline="") as f:
+        trace = list(csv.DictReader(f))
+    with _latest("docs/다나_테스트시나리오_v*.csv").open(encoding="utf-8-sig", newline="") as f:
+        tests = list(csv.DictReader(f))
+    with _latest("docs/다나_프로그램목록_v*.csv").open(encoding="utf-8-sig", newline="") as f:
+        progs = {r["프로그램ID"]: r for r in csv.DictReader(f)}
+
+    live = [t for t in trace if not t["구분"].startswith(("삭제", "제외"))]
+    sids = {t["화면ID"] for t in live}
+    screens = {
+        t["화면ID"]: {
+            "id": t["화면ID"],
+            "title": t["제목"],
+            "program": t["프로그램ID"],
+            "kind": t["구분"],
+            "bundle": t["묶음"],
+            "files": t["구현 파일(착수 때 확정)"].split(),
+            "tests": {"통과": 0, "미수행": 0, "폐기": 0},
+            "methods": {},
+            "defects": [],
+        }
+        for t in live
+    }
+    for t in tests:
+        sid = t["화면(B4 v4.2)"].strip()
+        if sid in screens:
+            sc = screens[sid]
+            sc["tests"][t["결과"]] = sc["tests"].get(t["결과"], 0) + 1
+            if t["결과"] != "폐기":
+                sc["methods"][t["수행 방법"]] = sc["methods"].get(t["수행 방법"], 0) + 1
+    tok = re.compile(r"[A-Za-z]+\d+[a-z]*")
+    unmapped = []
+    for d in defects:
+        ids = {x for x in tok.findall(d["screens_raw"]) if x in sids}
+        d["screens"] = sorted(ids)
+        for sid in ids:
+            screens[sid]["defects"].append(d["id"])
+        if not ids:
+            unmapped.append(d["id"])
+    dmap = {d["id"]: d for d in defects}
+
+    def heat(ids):
+        return sum(GRADE_W.get(dmap[i]["grade"], 1) for i in ids if dmap[i]["status"] not in NOT_OPEN)
+
+    flow_progs: dict[str, list[str]] = {}
+    for st in flow["steps"]:
+        for p in st["programs"]:
+            flow_progs.setdefault(p["id"], []).append(st["name"])
+    for sc in screens.values():
+        sc["heat"] = heat(sc["defects"])
+        sc["open"] = sum(1 for i in sc["defects"] if dmap[i]["status"] not in NOT_OPEN)
+    programs: dict[str, dict] = {}
+    for sc in screens.values():
+        pr = programs.setdefault(
+            sc["program"],
+            {
+                "id": sc["program"],
+                "name": progs.get(sc["program"], {}).get("이름", ""),
+                "screens": [],
+                "defects": set(),
+                "steps": flow_progs.get(sc["program"], []),
+            },
+        )
+        pr["screens"].append(sc["id"])
+        pr["defects"].update(sc["defects"])
+    plist = []
+    for pr in programs.values():
+        pr["defects"] = sorted(pr["defects"])
+        pr["heat"] = heat(pr["defects"])
+        pr["open"] = sum(1 for i in pr["defects"] if dmap[i]["status"] not in NOT_OPEN)
+        plist.append(pr)
+    # 흐름 단계가 가리키는 프로그램이 추적표에 없으면(공통·서버 등) 결함 0으로 따로 둔다
+    for pid, steps in flow_progs.items():
+        if pid not in programs and pid in progs:
+            plist.append(
+                {
+                    "id": pid,
+                    "name": progs[pid]["이름"],
+                    "screens": [],
+                    "defects": [],
+                    "steps": steps,
+                    "heat": 0,
+                    "open": 0,
+                }
+            )
+    fmap: dict[str, dict] = {}
+    for sc in screens.values():
+        for fn in sc["files"]:
+            e = fmap.setdefault(fn, {"file": fn, "screens": [], "defects": set()})
+            e["screens"].append(sc["id"])
+            e["defects"].update(sc["defects"])
+    flist = []
+    for e in fmap.values():
+        e["defects"] = sorted(e["defects"])
+        e["heat"] = heat(e["defects"])
+        e["open"] = sum(1 for i in e["defects"] if dmap[i]["status"] not in NOT_OPEN)
+        flist.append(e)
+    out = {
+        "files": sorted(flist, key=lambda x: (-x["heat"], x["file"])),
+        "defect_source": src,
+        "scenario_file": _latest("docs/다나_테스트시나리오_v*.csv").name,
+        "trace_file": _latest("docs/trace/다나_화면추적표_v*.csv").name,
+        "screens": sorted(screens.values(), key=lambda x: (-x["heat"], x["id"])),
+        "programs": sorted(plist, key=lambda x: (-x["heat"], x["id"])),
+        "defects": defects,
+        "unmapped_defects": unmapped,
+    }
+    return out, []
+
+
 def render(model: dict, flow: dict) -> str:
     tpl = (ROOT / "scripts/ontology/template.html").read_text(encoding="utf-8")
     data = json.dumps({"model": model, "flow": flow}, ensure_ascii=False).replace("</", "<\\/")
@@ -231,6 +381,9 @@ def render(model: dict, flow: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="docs/ontology/다나_데이터_약흐름_그래프_v4.0.html")
+    ap.add_argument(
+        "--defects", help="결함대장 CSV(드라이브 50_테스트 최신판). 주면 docs/ontology/defects_snapshot.json을 갱신"
+    )
     ap.add_argument("--check", action="store_true", help="어긋남만 검사하고 파일은 쓰지 않는다")
     a = ap.parse_args()
 
@@ -239,6 +392,8 @@ def main() -> int:
     onto, op = build_concepts(model)
     problems += op
     flow["onto"] = onto
+    flow["trace"], tp = build_trace(model, Path(a.defects) if a.defects else None, flow)
+    problems += tp
     problems += [f"FK 대상 없음: {b}" for b in model["broken_fk"]]
     n_edge = sum(1 for e in model["edges"] if e["kind"] == "fk")
     print(

@@ -51,7 +51,7 @@ table.cols .n{font-family:ui-monospace,monospace}
 .chip{display:inline-block;margin:0 3px 3px 0;padding:1px 7px;border-radius:10px;font-size:12px;cursor:pointer;border:1px solid var(--ink)}
 .chip.W{background:var(--ink);color:#fff}.chip.R{background:#fff}.chip.seam{outline:2px solid var(--warn);outline-offset:1px}
 .code{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--mute);word-break:break-all;margin:2px 0}
-.matrix{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:760px;max-width:1100px}
+.matrix{overflow:auto;margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:760px;max-width:1100px}
 .matrix table{border-collapse:collapse;width:100%;font-size:12px}
 .matrix td,.matrix th{border:1px solid var(--line);padding:4px 6px;text-align:center}
 .matrix td.l,.matrix th.l{text-align:left}
@@ -65,7 +65,7 @@ table.cols .n{font-family:ui-monospace,monospace}
 <header>
   <h1>다나 데이터 구조 · 약 흐름</h1>
   <span class="sub" id="meta"></span>
-  <nav><button id="tabData" class="on">데이터 구조</button><button id="tabFlow">약 흐름</button><button id="tabOnto">개념·리니지</button></nav>
+  <nav><button id="tabData" class="on">데이터 구조</button><button id="tabFlow">약 흐름</button><button id="tabOnto">개념·리니지</button><button id="tabTrace">추적(화면→시험→결함)</button></nav>
 </header>
 <div id="problems" class="banner" hidden></div>
 <main>
@@ -91,6 +91,7 @@ table.cols .n{font-family:ui-monospace,monospace}
     <div class="steps" id="steps"></div>
     <div class="matrix"><b>단계 × 표 한눈에</b><div id="matrix"></div></div>
   </div>
+  <div id="traceView" style="display:none;height:100%;overflow:auto;padding:16px"></div>
   <div id="ontoView" style="display:none;height:100%;overflow:auto;padding:16px"></div>
 </main>
 <script id="payload" type="application/json">/*__DATA__*/null</script>
@@ -285,15 +286,38 @@ $("ontoView").innerHTML = `<p class="legend">원본: docs/model/ontology.json (�
 <table style="margin-top:8px"><tr><th class="l">단계</th><th class="l">종류</th><th class="l">어디서</th><th class="l">표</th><th class="l">비고</th></tr>${O.lineage.nodes.map((n) => `<tr><td class="l">${esc(n.ko)}</td><td class="l">${esc(n.kind)}</td><td class="l">${esc(n.where || "")}</td><td class="l">${(n.concept ? O.concepts.find((c) => c.id === n.concept).tables : []).map((t) => `<span class="link" data-t="${t}">${esc(t)}</span>`).join(", ")}</td><td class="l">${esc(n.note || "")}</td></tr>`).join("")}</table></div>
 <div class="matrix" style="max-width:1300px"><b>개념 ${O.concepts.length}개</b><table style="margin-top:8px"><tr><th class="l">개념</th><th class="l">표</th><th class="l">뜻</th><th class="l">관계</th></tr>${O.concepts.map((c) => `<tr><td class="l"><b>${esc(c.ko)}</b></td><td class="l">${c.tables.map((t) => `<span class="link" data-t="${t}">${esc(t)}</span>`).join(", ")}</td><td class="l">${esc(c.desc)}</td><td class="l">${O.relations.filter((r) => r.s === c.id).map((r) => `${esc(r.p)} → ${esc(cName.get(r.t))}`).join("<br>")}</td></tr>`).join("")}</table></div>`;
 $("ontoView").addEventListener("click", (ev) => { const c = ev.target.closest("[data-t]"); if (c) { show("data"); select(c.dataset.t); } });
+const T = F.trace, dById = new Map(T.defects.map((d) => [d.id, d])), isOpen = (d) => !["종결", "방침 확정(미개발)"].includes(d.status);
+const maxHeat = Math.max(1, ...T.screens.map((x) => x.heat), ...T.files.map((x) => x.heat));
+const bar = (h) => `<span style="display:inline-block;height:10px;width:${Math.round((h / maxHeat) * 120)}px;background:${h >= 6 ? "var(--warn)" : h >= 3 ? "#d9a05b" : "#cdbf9c"};border-radius:3px;vertical-align:middle"></span> <b>${h}</b>`;
+const dTag = (id) => { const d = dById.get(id); return `<span class="tag" title="${esc(d.title)}" style="${isOpen(d) ? "border-color:var(--warn);color:var(--warn)" : ""}">${esc(id)} ${esc(d.grade)}·${esc(d.status)}</span>`; };
+const openN = T.defects.filter(isOpen).length;
+$("traceView").innerHTML = `<p class="legend">근거: 추적표 ${esc(T.trace_file)} · 시험 ${esc(T.scenario_file)} · 결함대장 ${esc(T.defect_source)}(결함 ${T.defects.length}건, 열린 것 ${openN}건). 열기 점수 = 열린 결함의 등급 합(상 3 · 중 2 · 하 1, 종결·방침 확정 제외). 시험 숫자는 저장소 시나리오 판 기준이라 최신 시험 결과보다 늦을 수 있어요.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;align-items:start">
+<div class="matrix" style="max-width:none"><b>결함이 몰린 화면</b> <span class="hint">(위 15개, 눌러서 자세히)</span><table style="margin-top:8px"><tr><th class="l">화면</th><th class="l">프로그램</th><th>열린</th><th class="l">열기 점수</th><th>시험 통과/전체</th></tr>${T.screens.filter((x) => x.heat > 0).slice(0, 15).map((x) => `<tr><td class="l"><span class="link" data-sc="${x.id}">${esc(x.id)}</span> ${esc(x.title)}</td><td class="l">${esc(x.program)}</td><td>${x.open}</td><td class="l">${bar(x.heat)}</td><td>${x.tests["통과"]}/${x.tests["통과"] + x.tests["미수행"]}</td></tr>`).join("")}</table></div>
+<div class="matrix" style="max-width:none"><b>결함이 몰린 파일(프로그램)</b> <span class="hint">(여러 화면이 같이 쓰는 파일은 고칠 때 회귀 범위)</span><table style="margin-top:8px"><tr><th class="l">파일</th><th>화면 수</th><th>열린</th><th class="l">열기 점수</th></tr>${T.files.filter((x) => x.heat > 0).slice(0, 15).map((x) => `<tr><td class="l code" style="font-size:12px">${esc(x.file)}</td><td>${x.screens.length}</td><td>${x.open}</td><td class="l">${bar(x.heat)}</td></tr>`).join("")}</table></div>
+</div>
+<div class="matrix" style="max-width:none;margin-top:14px" id="scDetail"><b>화면을 누르면 사슬이 여기에 나옵니다</b><p class="hint">화면 → 프로그램 → 구현 파일 → 시험 항목 → 결함. 표 쪽(데이터 구조)과는 프로그램 ID로 이어져요.</p></div>
+<div class="matrix" style="max-width:none;margin-top:14px"><b>전체 화면 ${T.screens.length}개</b> <span class="hint">열기 점수 순 · 점수 0은 아래</span><div style="margin-top:8px;line-height:2.2">${T.screens.map((x) => `<span class="chip ${x.heat ? "W" : "R"}" data-sc="${x.id}" title="${esc(x.title)} · 열린 ${x.open}">${esc(x.id)}${x.heat ? " " + x.heat : ""}</span>`).join("")}</div>${T.unmapped_defects.length ? `<p class="hint">화면이 정해지지 않은 결함(처방전 읽기·대화방 공통 등): ${T.unmapped_defects.map(dTag).join(" ")}</p>` : ""}</div>`;
+$("traceView").addEventListener("click", (ev) => {
+  const c = ev.target.closest("[data-sc]"); if (!c) return;
+  const x = T.screens.find((y) => y.id === c.dataset.sc), steps = (T.programs.find((p) => p.id === x.program) || {}).steps || [];
+  const t = x.tests, m = Object.entries(x.methods).map(([k, v]) => `${esc(k)} ${v}`).join(" · ") || "-";
+  $("scDetail").innerHTML = `<b>${esc(x.id)} ${esc(x.title)}</b> <span class="hint">${esc(x.kind)} · 묶음 ${esc(x.bundle)}</span>
+  <p><span class="chip W">${esc(x.id)}</span> → <span class="chip R">${esc(x.program)}</span> → ${x.files.map((f) => `<span class="code" style="display:inline">${esc(f)}</span>`).join(", ") || "-"} ${steps.length ? `<br><span class="hint">약 흐름 단계: ${steps.map(esc).join(", ")}</span>` : ""}</p>
+  <p><b>시험</b> 통과 ${t["통과"]} · 미수행 ${t["미수행"]} · 폐기 ${t["폐기"]} <span class="hint">(수행 방법: ${m})</span></p>
+  <p><b>결함</b> ${x.defects.length ? x.defects.map((id) => `${dTag(id)} <span class="hint">${esc(dById.get(id).title)}</span>`).join("<br>") : "없음"}</p>`;
+  $("scDetail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
 function show(v) {
+  $("traceView").style.display = v === "trace" ? "block" : "none"; $("tabTrace").classList.toggle("on", v === "trace");
   $("ontoView").style.display = v === "onto" ? "block" : "none"; $("tabOnto").classList.toggle("on", v === "onto");
   $("dataView").style.display = v === "data" ? "grid" : "none"; $("flowView").style.display = v === "flow" ? "block" : "none";
   $("tabData").classList.toggle("on", v === "data"); $("tabFlow").classList.toggle("on", v === "flow");
   if (v === "data") settle();
 }
-$("tabData").onclick = () => show("data"); $("tabFlow").onclick = () => show("flow"); $("tabOnto").onclick = () => show("onto");
+$("tabData").onclick = () => show("data"); $("tabFlow").onclick = () => show("flow"); $("tabOnto").onclick = () => show("onto"); $("tabTrace").onclick = () => show("trace");
 applyPan(); show("data"); paint();
-if (location.hash === "#flow") show("flow");
+if (location.hash === "#flow") show("flow"); if (location.hash === "#trace") show("trace");
 window.addEventListener("resize", () => kick(0.2));
 </script>
 </body>
