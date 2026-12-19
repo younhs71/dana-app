@@ -588,8 +588,10 @@
   font-size: var(--t-cap);
   justify-content: center;
 }
+/* D-B3-04: 공통 '.chips.fill > .chip'(records.css)이 위아래 여백을 0으로 덮어 칩이 납작해지던 것 — 원본 여백 9 · 12 */
 .pause-sheet .chips.fill .chip {
   flex: 1;
+  padding: 9px 12px;
 }
 .pause-sheet .sub {
   font-size: var(--t-xs);

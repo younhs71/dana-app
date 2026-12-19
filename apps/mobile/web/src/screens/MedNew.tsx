@@ -359,7 +359,9 @@ export function MedNew(props: {
   function startText(): string {
     const todays = cellList.filter((c) => !c.prn && cellTime(c, lifeAt) > nowLocal.slice(11))
     const c = todays[0]
-    if (draft.startDate === todayIso() && c) return `오늘 ${ampm(cellTime(c, lifeAt))} ${cellName(c)} 약부터`
+    // D-617-07: 직접 정한 시각 칸은 이름이 곧 시각이라 '오전 12:40 00:40 약부터'처럼 겹치지 않게 시각만
+    if (draft.startDate === todayIso() && c)
+      return `오늘 ${ampm(cellTime(c, lifeAt))} ${/^\d/.test(cellName(c)) ? '' : `${cellName(c)} `}약부터`
     const c0 = cellList.find((x) => !x.prn)
     return `${monthDay(draft.startDate)} ${c0 ? cellName(c0) : ''} 약부터`.replace('  ', ' ')
   }

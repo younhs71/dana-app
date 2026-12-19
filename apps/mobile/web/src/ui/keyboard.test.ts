@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { installKeyboardFollow, shouldLift } from './keyboard'
+import { installKeyboardFollow, keepFieldVisible, shouldLift } from './keyboard'
 
 describe('D-026 입력칸 올리기', () => {
   afterEach(() => {
@@ -45,5 +45,27 @@ describe('자판 때문에 보이는 영역이 줄었을 때', () => {
     vv.height = 800
     syncViewportVars(win)
     expect(document.documentElement.classList.contains('kb')).toBe(false)
+  })
+})
+
+describe('D-B3-03 머리 줄에 가리지 않게', () => {
+  it('칸 위 이름(.label)까지 머리 줄(.top) 아래로 내린다', () => {
+    document.body.innerHTML =
+      '<header class="top"></header><p class="label" id="l">약 이름</p><div class="field"><input id="a"></div>'
+    const box = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect
+    document.querySelector('.top')!.getBoundingClientRect = box(0, 86)
+    document.getElementById('l')!.getBoundingClientRect = box(70, 90)
+    document.querySelector('.field')!.getBoundingClientRect = box(96, 150)
+    document.getElementById('a')!.getBoundingClientRect = box(100, 146)
+    let by = 0
+    const win = Object.assign(Object.create(window), {
+      visualViewport: { offsetTop: 0, height: 400 },
+      innerHeight: 800,
+      scrollBy: (o: ScrollToOptions) => (by = o.top ?? 0),
+    }) as Window
+    Object.defineProperty(win, 'document', { value: document })
+    keepFieldVisible(document.getElementById('a')!, win)
+    // 이름 위(70)가 머리 줄 아래(86) + 8 보다 위라 24만큼 위로 되돌린다
+    expect(by).toBe(-24)
   })
 })

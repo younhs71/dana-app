@@ -57,6 +57,27 @@ export function KidRoom(props: {
   const { risk, riskPlace, riskWord, before } = useRisk(msgs, pains)
   const kidPhone = useRows('person', { id: kid })[0]?.phone as string | undefined
 
+  // D-617-07 · G-12: 같은 방이라 환자 방(C1) 약 카드처럼 시각을 붙이고, 같은 때 묶음이 둘 이상이면 약 이름으로 가른다
+  const bundles = useRows('med_bundle', { person_id: kid })
+  const kidMeds = useRows('medication', { person_id: kid })
+  const askName = (d: Dose) => {
+    const twin = doses.some(
+      (x) =>
+        x.id !== d.id &&
+        x.bundleId !== d.bundleId &&
+        slotName(x) === slotName(d) &&
+        hhmm(x.plannedAt) === hhmm(d.plannedAt),
+    )
+    // 직접 넣은 약은 묶음 이름이 날짜('12/19 받은 약')로 같을 수 있어, 같은 때 둘 이상이면 약 이름으로 가른다
+    const name = !twin
+      ? ''
+      : kidMeds
+          .filter((m) => m.bundle_id === d.bundleId && !m.deleted_at)
+          .map((m) => String(m.name))
+          .join(' · ') || String(bundles.find((b) => b.id === d.bundleId)?.name ?? '')
+    // '아침 8:00 약' · 같은 때 둘 이상이면 '새벽 0:40 약(A약)'
+    return `${slotName(d).replace(/ ?약$/, '')} ${hhmm(d.plannedAt)} 약${name ? `(${name})` : ''}`
+  }
   // 대화 줄: 약 물음(지났거나 답한 것) + 말, 시각 순서 · 날짜 구분선
   const items: { at: number; day: string; key: string; node: ReactNode }[] = []
   for (const d of doses) {
@@ -70,7 +91,7 @@ export function KidRoom(props: {
       node: (
         <div className="who asked">
           <img className="face" src={facePic} alt="" />
-          <div className="bubble yo">{slotName(d)} 먹을 시간이에요. 먹었어요?</div>
+          <div className="bubble yo">{askName(d)} 먹을 시간이에요. 먹었어요?</div>
         </div>
       ),
     })

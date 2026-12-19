@@ -11,6 +11,7 @@ import symFamily from '../assets/intro/O01_sym_family@2x.png'
 import symRecord from '../assets/intro/O01_sym_record@2x.png'
 import { useApp } from '../app/context'
 import { hhmm } from '../app/time'
+import { ampmLabel } from '../app/timePick'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { inviteUrl, type Invite } from '../data/invites'
@@ -447,7 +448,7 @@ export function Onboarding(props: {
             <p className="kicker-line">02 · 직접 해보기</p>
             <p className="q big">잘했어요! 이렇게 남아요</p>
             <div className="chat">
-              <div className="who">
+              <div className="who o02b-who">
                 <img className="face" src={doneEmblem} alt="" aria-hidden />
                 <p className="bubble yo">
                   기록했어요. 실제로 쓸 때는 대화방에 이렇게 한 줄로 남고, 가족과 나누면 가족 폰에도 보여요.
@@ -462,7 +463,7 @@ export function Onboarding(props: {
                 <b>
                   {practice.place} · {practice.level} {LEVEL_WORD[practice.level - 1]}
                 </b>
-                <small>{hhmmNow()} · 연습이라 기록에는 남지 않아요</small>
+                <small>{ampmLabel(hhmmNow())} · 연습이라 기록에는 남지 않아요</small>
               </span>
             </div>
             <button

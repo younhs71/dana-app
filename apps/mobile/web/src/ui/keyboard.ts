@@ -15,8 +15,14 @@ export function keepFieldVisible(el: Element, win: Window = window): void {
   const rect = el.getBoundingClientRect()
   const r = { top: rect.top - top, bottom: rect.bottom - top }
   const bottomLimit = viewH - footH - 12
+  // D-B3-03: 위쪽은 칸 바로 위 이름(.label)까지 머리 줄(.top) 아래에 보이게 — 머리 줄 높이는 폰 글자 크기마다 달라 잰다
+  const box = el.closest('.field') ?? el
+  const prev = box.previousElementSibling
+  const headTop = (prev && prev.matches('.label') ? prev : box).getBoundingClientRect().top - top
+  const bar = win.document.querySelector('.top')
+  const topLimit = Math.max(64, (bar ? bar.getBoundingClientRect().bottom - top : 0) + 8)
   if (r.bottom > bottomLimit) win.scrollBy({ top: r.bottom - bottomLimit + 8, behavior: 'smooth' })
-  else if (r.top < 64) win.scrollBy({ top: r.top - 64, behavior: 'smooth' })
+  else if (headTop < topLimit) win.scrollBy({ top: headTop - topLimit, behavior: 'smooth' })
 }
 
 /** 아래 '다음' 줄이 있는 화면의 본문 입력칸만(대화방 입력줄·창·아이 폰 첫 화면은 그대로) */

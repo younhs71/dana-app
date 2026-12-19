@@ -106,43 +106,56 @@ export function Trend(props: { person: string; visit?: () => void; onDay?: () =>
           { value: 7, label: '7일' },
           { value: 30, label: '30일' },
           { value: 90, label: '90일' },
-          ...(lastVisit ? [{ value: 0, label: '진료 사이' }] : []),
+          // D-B6-02: 와이어프레임 R2대로 늘 보임. 진료 기록이 아직 없으면 30일로 센다(아래 안내)
+          { value: 0, label: '진료 사이' },
         ]}
         value={span}
         onChange={setSpan}
       />
-      <div className="r2-title">
-        <b>{place ? `아픈 곳 · ${place[0]} · 주별 횟수와 세기` : '아픈 곳'}</b>
-        {places.length > 1 && (
-          <button data-testid="R2-other" onClick={() => setPickOpen(true)}>
-            다른 곳 ▾ ›
-          </button>
+      {span === 0 && !lastVisit && <p className="field-hint">아직 지난 진료가 없어 30일로 보여 드려요</p>}
+      <section className="card r2-card">
+        <div className="r2-title">
+          <span>
+            <b>아픈 곳</b>
+            {place ? ` · ${place[0]} · 주별 횟수와 세기` : ''}
+          </span>
+          {places.length > 0 && (
+            <button data-testid="R2-other" onClick={() => setPickOpen(true)}>
+              다른 곳 ▾ ›
+            </button>
+          )}
+        </div>
+        {!place && <p className="sub">이 기간에 적은 아픈 곳이 없어요</p>}
+        {place && (
+          <>
+            <div className="r2-bars" aria-label="주별 아픈 곳 횟수와 세기">
+              {weeks.map((w) => (
+                <div key={w.start} className="bar">
+                  <i
+                    className={`lv${w.n ? lv(Math.round(w.avg) || 2) : 0}`}
+                    style={{ height: `${(w.n / weekMax) * 100}%` }}
+                  />
+                  <small>{w.start.slice(5).replace('-', '/').replace(/\/0/, '/').replace(/^0/, '')}</small>
+                </div>
+              ))}
+            </div>
+            <p className="r2-sum">
+              {span || days}일 {rs.length}회
+              {top && known.length
+                ? known.some((r) => isWord3(r.severity_word))
+                  ? ` · 가장 셀 때 ${topText({ top: Number(top.severity), topWord: String(top.severity_word ?? '') })} · ${monthDay(String(top.local_date))}`
+                  : ` · 세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`
+                : ' · 세기 모름'}
+            </p>
+          </>
         )}
-      </div>
-      {!place && <p className="sub">이 기간에 적은 아픈 곳이 없어요</p>}
+      </section>
       {place && (
-        <>
-          <div className="r2-bars" aria-label="주별 아픈 곳 횟수와 세기">
-            {weeks.map((w) => (
-              <div key={w.start} className="bar">
-                <i
-                  className={`lv${w.n ? lv(Math.round(w.avg) || 2) : 0}`}
-                  style={{ height: `${(w.n / weekMax) * 100}%` }}
-                />
-                <small>{w.start.slice(5).replace('-', '/').replace(/\/0/, '/').replace(/^0/, '')}</small>
-              </div>
-            ))}
-          </div>
-          <p className="r2-sum">
-            {span || days}일 {rs.length}회
-            {top && known.length
-              ? known.some((r) => isWord3(r.severity_word))
-                ? ` · 가장 셀 때 ${topText({ top: Number(top.severity), topWord: String(top.severity_word ?? '') })} · ${monthDay(String(top.local_date))}`
-                : ` · 세기 평균 ${avg.toFixed(1)}/5 · 가장 셌던 날 ${monthDay(String(top.local_date))} (${Number(top.severity)}/5)`
-              : ' · 세기 모름'}
-          </p>
+        <section className="card r2-card">
           <div className="r2-title">
-            <b>아픈 곳 · 주로 언제</b>
+            <span>
+              <b>아픈 곳</b> · 주로 언제
+            </span>
           </div>
           <div className="r2-when" aria-label="주로 언제">
             {['아침', '점심', '오후', '저녁', '밤'].map((l, i) => (
@@ -151,21 +164,23 @@ export function Trend(props: { person: string; visit?: () => void; onDay?: () =>
               </div>
             ))}
           </div>
-        </>
+        </section>
       )}
-      <div className="r2-title">
-        <b>{Number(month.slice(5))}월 · 아픈 곳 달력</b>
-        {props.visit && <button onClick={props.visit}>진료 한 장에 넣기 ›</button>}
-      </div>
-      <div className="r2-cal" aria-label="아픈 곳 달력">
-        {monthCells.map((d, i) =>
-          d ? <i key={d} className={`lv${level(d)}`} /> : <i key={`e${i}`} className="gap" />,
-        )}
-      </div>
-      <p className="field-hint">
-        짙을수록 그날 적은 세기가 높음 · 아픈 곳 없었어요 {noneDays}일 · 안 적은 날 {unwritten}일
-      </p>
-      <button className="r2-dose" data-testid="R2-dose" onClick={props.onDay}>
+      <section className="card r2-card">
+        <div className="r2-title">
+          <span>{Number(month.slice(5))}월 · 아픈 곳 달력</span>
+          {props.visit && <button onClick={props.visit}>진료 한 장에 넣기 ›</button>}
+        </div>
+        <div className="r2-cal" aria-label="아픈 곳 달력">
+          {monthCells.map((d, i) =>
+            d ? <i key={d} className={`lv${level(d)}`} /> : <i key={`e${i}`} className="gap" />,
+          )}
+        </div>
+        <p className="field-hint">
+          짙을수록 그날 적은 세기가 높음 · 아픈 곳 없었어요 {noneDays}일 · 안 적은 날 {unwritten}일
+        </p>
+      </section>
+      <button className="card row r2-dose" data-testid="R2-dose" onClick={props.onDay}>
         {dose ? (
           <span>
             약 기록{' '}
