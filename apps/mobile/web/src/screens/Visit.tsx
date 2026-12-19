@@ -11,6 +11,7 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
+import { shareText } from '../data/shareText'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -364,8 +365,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       ? `[지난 진료(${monthDay(localDate(String(prev!.starts_at)))}) 때 들은 말]\n${prevMemo}\n\n`
       : ''
     const text = (head ? `${head}\n` : '') + memo + sheetText(s, monthDay)
-    if (navigator.share) await navigator.share({ text }).catch(() => undefined)
-    else await navigator.clipboard?.writeText(text)
+    await shareText(text)
   }
 
   const body = (

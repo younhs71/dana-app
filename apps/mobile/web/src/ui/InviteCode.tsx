@@ -3,6 +3,7 @@ import { useApp } from '../app/context'
 import { nowDate } from '../app/clock'
 import { inviteUrl, type Invite } from '../data/invites'
 import { failMessage } from '../data/people'
+import { shareText } from '../data/shareText'
 import { QrBox } from './intro'
 import { useTestId } from './kit'
 
@@ -69,7 +70,12 @@ export function InviteCode(props: {
       <div className="btn-row">
         <button
           className="btn"
-          onClick={() => navigator.share?.({ title: '다나 초대', text: props.text, url }).catch(() => undefined)}
+          onClick={async () => {
+            setErr('')
+            const r = await shareText(`${props.text}\n${url}`)
+            if (r === 'copied') setErr('링크를 복사했어요. 보낼 곳에 붙여 넣어 주세요')
+            else if (r === 'failed') setErr('링크를 보내지 못했어요. QR을 보여 주거나 코드를 알려 주세요')
+          }}
         >
           링크 보내기
         </button>
