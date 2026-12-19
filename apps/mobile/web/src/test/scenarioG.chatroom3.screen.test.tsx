@@ -97,7 +97,6 @@ const stable = async (ctx: Ctx, me: string) => {
   await ctx.store.write('person', { id: me, conditions: '[병 이름 1]' })
   await withFamily(ctx, me)
 }
-const prepTitle = () => screen.queryByTestId('C1-prep-title')?.textContent ?? ''
 const prepText = () => screen.queryByTestId('C1-prep')?.textContent ?? ''
 
 describe('C1 남은 준비 띠', () => {

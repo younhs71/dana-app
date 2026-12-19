@@ -18,7 +18,7 @@ async function bundleOf(
   ctx: Ctx,
   me: string,
   fixed: string | null,
-  extra: { slot?: string; ends?: string | null } = {},
+  extra: { slot?: string | null; ends?: string | null } = {},
 ) {
   const b = newId()
   await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '묶음 A', status: 'active' })

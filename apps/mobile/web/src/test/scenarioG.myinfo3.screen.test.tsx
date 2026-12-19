@@ -22,6 +22,8 @@ const open = async (birth = 1985) => {
   const { ctx, me } = await selfCtx(birth, '하늘이')
   renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
   await settle()
+  // 사람 줄이 다 올라온 뒤에 고친다(늦게 올라오면 칸을 되돌려 놓음)
+  await waitFor(() => expect((screen.getByLabelText('부르는 이름') as HTMLInputElement).value).toBe('하늘이'))
   return { ctx, me }
 }
 
@@ -29,7 +31,7 @@ describe('X7 내 정보', () => {
   it('UT-X7-02: 이름을 지우면 "고친 대로 저장"이 꺼짐', async () => {
     await open()
     await type(screen.getByLabelText('부르는 이름'), '')
-    expect((screen.getByText('고친 대로 저장') as HTMLButtonElement).disabled).toBe(true)
+    await waitFor(() => expect((screen.getByText('고친 대로 저장') as HTMLButtonElement).disabled).toBe(true))
   })
   it('UT-X7-03: 이름 고침 → 저장 → "고쳤어요", 사람 표에도 바뀜', async () => {
     const { ctx, me } = await open()
