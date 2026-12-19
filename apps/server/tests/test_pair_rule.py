@@ -92,6 +92,50 @@ def test_pg05_role_fixed_phones_are_not_linked(client):  # noqa: ANN001
     assert dad.post("/v1/invites/accept", {"link_token": inv2["link_token"]})["role"] == "guardian_phone"
 
 
+@pytest.mark.scenario("PG-05")
+def test_d695_01_same_patient_second_invite_keeps_relation(client):  # noqa: ANN001
+    """D-695-01 · R-02: 엄마로 이어진 보호자 폰이 같은 환자의 두 번째 초대(아빠)를 열면 안내만, 관계는 엄마 그대로"""
+    pat, me = _patient(client)
+    mom = Phone(client)
+    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me, "엄마")["link_token"]})["me"]
+    inv2 = _invite(pat, me, "아빠")
+    for body in ({"link_token": inv2["link_token"]}, {"code": inv2["code"]}):
+        r = mom.c.post("/v1/invites/accept", json=body, headers=mom.h)
+        assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "보호자"
+    link = next(c for c in rows_of(pat.pull_all(), "care_link") if c["guardian_id"] == gid)
+    assert link["guardian_name"] == "엄마"
+    # 두 번째 초대는 그대로 열려 있어 새 보호자 폰은 쓸 수 있다(보호자 1 : 환자 1, 환자는 보호자 여럿)
+    dad = Phone(client)
+    assert dad.post("/v1/invites/accept", {"link_token": inv2["link_token"]})["relation"] == "아빠"
+
+
+@pytest.mark.scenario("PG-03")
+def test_pg03_patient_phone_joins_virtual_patient(client):  # noqa: ANN001
+    """D-695-02 · PG-03: 보호자만 가입(가상 환자 · 약) → 환자 폰이 6자리 코드로 합류 → 같은 사람 · 방 · 약을 받는다"""
+    mom = Phone(client)
+    gid = mom.post("/v1/me/person", {"display_name": "엄마"}, 201)["person_id"]
+    pid = mom.post("/v1/people", {"display_name": "하늘이", "relation": "parent", "guardian_name": "엄마"}, 201)[
+        "person_id"
+    ]
+    consent_all(mom, pid)
+    add_med_and_schedule(mom, pid)
+    rooms = {r["id"] for r in rows_of(mom.pull_all(), "chat_room") if r["person_id"] == pid}
+    inv = mom.post("/v1/invites", {"person_id": pid, "role": "patient_phone"}, 201)
+    phone = Phone(client)
+    out = phone.post("/v1/invites/accept", {"code": inv["code"]})
+    assert out["me"] == pid and out["role"] == "patient_phone"
+    assert phone.c.get("/v1/me", headers=phone.h).json()["person_id"] == pid
+    got = phone.pull_all()
+    assert [m["person_id"] for m in rows_of(got, "medication")] == [pid]
+    assert {r["id"] for r in rows_of(got, "chat_room") if r["person_id"] == pid} == rooms
+    # 환자 폰은 보호자 줄(relation self)도 받지만 보호자의 자기 관계(X→X)는 받지 않는다 → 화면이 '나'를 환자로 고른다
+    people = {p["id"]: p["relation"] for p in rows_of(got, "person")}
+    assert people == {pid: "parent", gid: "self"}
+    assert not any(c["guardian_id"] == gid and c["person_id"] == gid for c in rows_of(got, "care_link"))
+    # 다시 받아도(다시 켬) 같다
+    assert [m["person_id"] for m in rows_of(phone.pull_all(), "medication")] == [pid]
+
+
 def test_r02_guardian_cannot_add_second_person(client):  # noqa: ANN001
     """R-02: 보호자만 가입(가상 환자 1명) 뒤 두 번째 사람은 못 만든다 · 환자 폰은 챙길 사람을 못 만든다"""
     mom = Phone(client)

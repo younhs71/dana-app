@@ -87,7 +87,7 @@ export interface DanaCorePlugin {
   /** ♪ 여남이 목소리: 폰 안 음성 엔진으로 읽기(appInfo().tts일 때만) */
   speak(options: { text: string }): Promise<void>
   /** 기기 토큰(Keystore 보관). 없거나 refresh면 기기 등록 후 새로 받는다. 화면은 메모리에만 둔다 */
-  getToken(options: { refresh: boolean }): Promise<{ token: string | null }>
+  getToken(options: { refresh: boolean; stale?: string | null }): Promise<{ token: string | null }>
   /** 새 화면 묶음이 제대로 떴다는 신호(안 오면 다음 실행 때 앞 화면으로 되돌림) */
   webReady(): Promise<void>
 
@@ -100,7 +100,7 @@ export interface DanaCorePlugin {
   dbWrite(options: { table: string; row: Partial<Row>; delete?: boolean }): Promise<{ id: string }>
   /** 보내기·받기 한 바퀴 */
   /** held: 동의 없음으로 보관한 줄 수(설계 v4.1 R-08, 새 APK만) */
-  syncNow(): Promise<{ ok: boolean; held?: number }>
+  syncNow(): Promise<{ ok: boolean; held?: number; me?: string | null }>
   /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
   doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
   /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */

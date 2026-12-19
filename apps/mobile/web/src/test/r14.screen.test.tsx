@@ -124,6 +124,24 @@ describe('R13 회신', () => {
     expect(byId('S4-soso')!.getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('D-695-04: 가족 응원 말풍선 옆에 보낸 시각(B4 C1)', async () => {
+    const { ctx, me } = await mom()
+    const at = new Date()
+    at.setHours(9, 5, 0, 0)
+    await ctx.store.write('chat_message', {
+      id: newId(),
+      person_id: me,
+      sender_kind: 'guardian',
+      sender_id: 'dad',
+      kind: 'cheer',
+      body: '오늘도 힘내',
+      created_at: at.toISOString(),
+    })
+    renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} />, ctx, me)
+    await settle()
+    const row = screen.getByText('오늘도 힘내').closest('.msg-row')
+    expect(row?.querySelector('.stamp')?.textContent).toBe('9:05')
+  })
   it('I-050: 같은 때 묶음 둘이면 제목 뒤에 묶음 이름, 하나면 그대로', async () => {
     const { ctx, me } = await mom()
     await bundleAt(ctx, me, '비타민', 'Vita')

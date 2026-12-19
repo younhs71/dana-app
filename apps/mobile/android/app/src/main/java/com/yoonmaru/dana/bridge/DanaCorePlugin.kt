@@ -15,7 +15,6 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import androidx.activity.result.ActivityResult
-import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -24,6 +23,8 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -55,7 +56,11 @@ import org.json.JSONObject
  * 1판: 판 정보, 기기 토큰, 화면 확정
  * 2판: 폰 DB 읽기·쓰기(dbSelect·dbWrite), 동기화, 오늘 회차·복용 결과, 알림·정확한 알람 권한
  */
-@CapacitorPlugin(name = "DanaCore")
+@CapacitorPlugin(
+    name = "DanaCore",
+    // D-695-03: 알림 허락 창의 답을 기다리려고(Capacitor 권한 콜백)
+    permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])]
+)
 class DanaCorePlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
     private val http by lazy { NativeHttp(context) }
@@ -324,8 +329,10 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun getToken(call: PluginCall) {
         val refresh = call.getBoolean("refresh", false) ?: false
+        // D-695-02: 화면이 401을 받은 토큰. 그새 다른 쪽이 새로 받았으면 그 토큰을 준다(기기를 또 등록하지 않음)
+        val stale = call.getString("stale")
         io.execute {
-            runCatching { http.token(refresh) }
+            runCatching { http.token(refresh, stale) }
                 .onSuccess { call.resolve(JSObject().put("token", it)) }
                 .onFailure { call.resolve(JSObject().put("token", null as String?)) }
         }
@@ -376,6 +383,8 @@ class DanaCorePlugin : Plugin() {
         runCatching { AlarmScheduler.reschedule(context) }
         // 설계 v4.1 R-08: 동의 없음으로 보관한 줄 수(화면 한 줄 알림). 옛 화면은 이 칸을 읽지 않는다
         JSObject().put("ok", ok).put("held", runCatching { engine.heldCount() }.getOrDefault(0))
+            // D-695-02: 이 기기의 사람(서버 /v1/me). 화면이 폰 DB 사람 줄로 '나'를 짐작하지 않게(보호자 줄도 relation self)
+            .put("me", local.metaGet(LocalStore.META_ME))
     }
 
     /** 그날 회차(계산값)와 기록 상태. date 없으면 오늘 */
@@ -557,24 +566,48 @@ class DanaCorePlugin : Plugin() {
         )
     }
 
-    /** 권한 요청: notifications(시스템 물음) / exactAlarm(설정 화면 열기, SC12) */
+    /**
+     * 권한 요청: notifications(시스템 물음) / exactAlarm(설정 화면 열기, SC12) / battery / fullScreen.
+     * D-695-03: 답을 기다렸다가 끝낸다 — 전에는 바로 끝내서 화면이 이어서 정확한 시간 설정 화면을 알림 허락 창보다 먼저 열고,
+     * 답하기 전의 상태('꺼짐')를 읽었다. 이미 켜져 있으면 창을 열지 않고 바로 끝낸다.
+     */
     @PluginMethod
     fun requestAlarmPermission(call: PluginCall) {
-        when (call.getString("kind")) {
-            "notifications" -> ActivityCompat.requestPermissions(
-                activity,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                REQ_NOTIFICATIONS
-            )
-            "exactAlarm" -> activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val am = context.getSystemService(AlarmManager::class.java)
+        val intent = when (call.getString("kind")) {
+            "notifications" -> {
+                if (nm.areNotificationsEnabled()) {
+                    call.resolve()
+                } else {
+                    requestPermissionForAlias("notifications", call, "permissionDone")
+                }
+                return
+            }
+            "exactAlarm" ->
+                if (am.canScheduleExactAlarms()) null else Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
             // 배터리 제한 목록 화면을 연다(사용자가 다나를 '제한 없음'으로). 바로 빼 달라는 권한은 쓰지 않는다
-            "battery" -> activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             // K-04: 전체 화면 알람 허락 화면(이 앱 자리로 바로)
-            "fullScreen" -> activity.startActivity(
+            "fullScreen" ->
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
-            )
+            else -> null
         }
-        call.resolve()
+        if (intent == null) return call.resolve()
+        try {
+            // 설정 화면에서 돌아오면 끝낸다(화면이 그 뒤 상태를 읽는다)
+            startActivityForResult(call, intent, "settingsDone")
+        } catch (e: ActivityNotFoundException) {
+            call.resolve()
+        }
+    }
+
+    @PermissionCallback
+    private fun permissionDone(call: PluginCall) = call.resolve()
+
+    @ActivityCallback
+    private fun settingsDone(call: PluginCall?, result: ActivityResult) {
+        call?.resolve()
     }
 
     private fun background(call: PluginCall, work: () -> JSObject) {
@@ -603,6 +636,5 @@ class DanaCorePlugin : Plugin() {
             "person_setting",
             "symptom_record"
         )
-        const val REQ_NOTIFICATIONS = 7001
     }
 }

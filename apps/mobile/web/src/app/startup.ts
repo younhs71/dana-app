@@ -1,9 +1,27 @@
 import type { Row } from '../bridge/core'
 import type { Store } from '../data/store'
+import { rememberedMe } from './myself'
 
-/** 이 폰의 사람: 나(self), 없으면 한 명뿐인 사람 */
-export function pickMine(all: Row[]): Row | undefined {
-  return all.find((p) => p.relation === 'self') ?? (all.length === 1 ? all[0] : undefined)
+/**
+ * 이 폰의 사람: 기억해 둔 나(D-695-02) → 나(self) → 한 명뿐인 사람.
+ * 환자 폰은 이어진 보호자의 사람 줄(relation self)도 받는다(설계 v4.1 R-03). 그 보호자 줄은 '남을 챙기는데
+ * 자기 자신을 챙기는 관계(X→X)는 안 보이는' 줄이다 — 그 관계는 보호자 폰만 받는다. 그런 줄은 나로 고르지 않고,
+ * 그 보호자가 챙기는 사람(이 폰의 환자)을 고른다.
+ */
+export function pickMine(all: Row[], known?: string | null, links: Row[] = []): Row | undefined {
+  const k = known ? all.find((p) => p.id === known) : undefined
+  if (k) return k
+  const live = links.filter((l) => !l.deleted_at)
+  const caresFor = (id: unknown) => live.find((l) => l.guardian_id === id && l.person_id !== id)
+  const selfLink = (id: unknown) => live.some((l) => l.guardian_id === id && l.person_id === id)
+  const foreign = (p: Row) => !!caresFor(p.id) && !selfLink(p.id)
+  // 보호자 폰: 자기 관계(X→X)와 챙기는 관계가 함께 보이는 사람이 나(환자 쪽 X→X도 보이므로 먼저 본다)
+  const carer = all.find((p) => p.relation === 'self' && !!caresFor(p.id) && selfLink(p.id))
+  const mine = carer ?? all.find((p) => p.relation === 'self' && !foreign(p))
+  if (mine) return mine
+  const guardian = all.find((p) => p.relation === 'self' && foreign(p))
+  const cared = guardian ? all.find((p) => p.id === caresFor(guardian.id)?.person_id) : undefined
+  return cared ?? (all.length === 1 ? all[0] : undefined)
 }
 
 /**
@@ -29,14 +47,21 @@ export async function startUp(o: {
   /** 받기 전에 서버를 깨우고 깨어날 때까지 기다린다(실패해도 받기는 한다) */
   wake?: () => Promise<unknown>
 }): Promise<void> {
-  const mine = pickMine(await o.store.select('person').catch(() => []))
+  // D-695-02: 기억해 둔 나(네이티브가 알려 준 이 기기의 사람 · 화면이 정한 사람)와 관계 줄로 고른다
+  const read = async () =>
+    pickMine(
+      await o.store.select('person').catch(() => []),
+      rememberedMe(),
+      await o.store.select('care_link').catch(() => []),
+    )
+  const mine = await read()
   const link = !mine ? await o.pendingLink().catch(() => null) : null
   o.show({ me: mine?.id ?? null, link })
   if (!o.native) return
   if (o.wake) await o.wake().catch(() => undefined)
   const ok = await o.store.sync().catch(() => false)
   if (!ok) return
-  const now = pickMine(await o.store.select('person').catch(() => []))
+  const now = await read()
   if (mine && !now && o.revoked) return o.revoked()
   const after = mine ?? now
   o.synced(after?.id ?? null)
