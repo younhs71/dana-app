@@ -339,6 +339,10 @@ export function mergeSame(list: DraftMed[]): DraftMed[] {
  * 명확 = 사전에서 확실히 맞춘 이름 + 하루 횟수를 앎 + 함량 형제 없음(ER-16).
  * 단 사전에서 찾은 품목의 함량이 읽은 함량과 같으면(보험 코드 또는 함량 뺀 이름으로 맞춤) 함량 형제가 있어도 명확(D-B3-05 · 희성님 12/19)
  */
+const PILL_UNITS = new Set(['정', '캡슐', 'T', 'C', '알'])
+/** 이름에 함량이 적혀 있나('300mg' · '300밀리그램') */
+const READ_STRENGTH = /\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|밀리그램|밀리그람|마이크로그램|㎎|㎍)/i
+
 export function fromRead(
   env: Envelope,
   meds: Checked[],
@@ -351,11 +355,19 @@ export function fromRead(
     const slots = c.when?.slots.length ? c.when.slots : slotsForTimes(times)
     const prn = Boolean(c.when?.prn) && !c.when?.slots.length
     const siblings = dict && !c.needsCheck && !c.strengthSure ? dict.siblings(c.name) : []
+    // 희성님 12/19: 알약(정 · 캡슐)은 봉투에 함량이 없으면 묻지 않고 이름만 넣는다. 함량 형제는 참고로만 두고
+    // 고치기(MN321)에서 고를 수 있다. 시럽 · 가루약은 지금처럼 묻는다
+    // (함량이 여럿인데 못 읽으면 사전 맞추기가 '확인 필요'로 돌려준다: 함량 뺀 이름이 사전과 같으면 그 형제들)
+    const pillNoSt = PILL_UNITS.has(c.unit || '정') && (c.noStrength ?? !READ_STRENGTH.test(c.name))
+    const pillNoStrength =
+      pillNoSt && dict !== null && c.needsCheck && !c.suggest && !c.itemSeq && dict.siblings(c.name).length > 0
     const choices = siblings.length
       ? siblings
-      : c.needsCheck
-        ? [c.suggest, ...(dict?.prefix(c.name).map((m) => m.name) ?? [])].filter((x): x is string => Boolean(x))
-        : []
+      : pillNoStrength
+        ? dict!.siblings(c.name)
+        : c.needsCheck
+          ? [c.suggest, ...(dict?.prefix(c.name).map((m) => m.name) ?? [])].filter((x): x is string => Boolean(x))
+          : []
     const guess = !(c.amount > 0)
     const days = c.days ?? env.days
     const lines = prn
@@ -373,7 +385,7 @@ export function fromRead(
       repeat: DAILY,
       lines,
       ...(prn ? { prn: { maxPerDay: times ?? null } } : {}),
-      unknown: (!prn && slots.length === 0) || c.needsCheck || siblings.length > 0,
+      unknown: (!prn && slots.length === 0) || (c.needsCheck && !pillNoStrength) || (siblings.length > 0 && !pillNoSt),
       nameChoices: [...new Set(choices)].slice(0, 3),
     }
   })

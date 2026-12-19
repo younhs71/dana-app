@@ -151,7 +151,7 @@ describe('사전에 없는 약이 두 곳에서 똑같이 읽힘(12/19 희성님
     expect(mergeEchoes(checkNames(e, dict))[0].needsCheck).toBe(true)
   })
 
-  it('사전에 함량이 여럿인데 함량을 못 읽은 약은 두 번 읽혀도 함량을 묻는다(ER-16)', () => {
+  it('사전에 함량이 여럿인데 함량을 못 읽은 알약은 묻지 않음(희성님 12/19), 시럽은 물음', () => {
     const d2 = new DrugDict({
       ...FILE,
       items: [
@@ -162,6 +162,9 @@ describe('사전에 없는 약이 두 곳에서 똑같이 읽힘(12/19 희성님
     })
     const e = parseEnvelope([...head, ...row('가상함량정', 140), L('가상함량정', 40, 600)], '2026-12-19')
     const r = fromRead(e, mergeEchoes(checkNames(e, d2)), d2, { start: '2026-12-19' } as never)
-    expect(r.clear).toBe(false)
+    expect(r.clear).toBe(true)
+    expect(r.draft.meds[0].name).toBe('가상함량정')
+    const syrup = { ...e, meds: e.meds.map((m) => ({ ...m, unit: 'mL' })) }
+    expect(fromRead(syrup, mergeEchoes(checkNames(syrup, d2)), d2, { start: '2026-12-19' } as never).clear).toBe(false)
   })
 })

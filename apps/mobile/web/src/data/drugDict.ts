@@ -311,6 +311,8 @@ export interface Checked extends Candidate {
    * 함량을 못 읽었거나, 코드로 찾은 품목의 함량이 읽은 함량과 다르면 지금처럼 묻는다
    */
   strengthSure?: boolean
+  /** 사진에서 함량을 못 읽음(사전 이름으로 바뀌기 전 읽은 이름 기준) — 알약은 그때 묻지 않는다(희성님 12/19) */
+  noStrength?: boolean
 }
 
 /** 코드로 찾은 약 이름이 읽은 이름과 이만큼은 비슷해야 믿는다(코드 숫자 오인식으로 다른 약이 되는 것 막기) */
@@ -324,7 +326,8 @@ export const CODE_NAME_MIN = 0.5
  * - 교정표: 오인식 교정 글이면 이름 그대로 + 확인 필요 + 제안, 늘 확인 품목이면 허가 이름 + 확인 필요
  */
 export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
-  return e.meds.map((m) => {
+  return e.meds.map((c) => {
+    const m: Candidate & { noStrength?: boolean } = strength(key(c.name)) === null ? { ...c, noStrength: true } : c
     if (!dict) return { ...m, needsCheck: false }
     const fix = dict.misread(m.name)
     if (fix) return { ...m, needsCheck: true, suggest: fix.name, itemSeq: fix.itemSeq, how: fix.how }
