@@ -23,33 +23,48 @@ export function useDoses(date?: string): Dose[] {
   const planKey = plan.map((r) => `${r.id}:${r.version ?? ''}:${r.deleted_at ?? ''}`).join(',')
   // D-101: 앱을 켠 채 날이 바뀌거나 앱으로 돌아오면 다시 센다
   const [day, setDay] = useState(todayIso())
+  // D-643-01: 앱으로 돌아오면 날이 같아도 다시 읽는다(덮어 설치 직후 첫 읽기가 비었으면 그대로 남던 것)
+  const [again, setAgain] = useState(0)
   useEffect(() => {
     const check = () => setDay(todayIso())
+    const back = () => {
+      check()
+      if (document.visibilityState === 'visible') setAgain((n) => n + 1)
+    }
     const id = setInterval(check, 60_000)
-    document.addEventListener('visibilitychange', check)
+    document.addEventListener('visibilitychange', back)
     return () => {
       clearInterval(id)
-      document.removeEventListener('visibilitychange', check)
+      document.removeEventListener('visibilitychange', back)
     }
   }, [])
+  const livePlan = plan.some((r) => !r.deleted_at)
   useEffect(() => {
     if (!person) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    // D-101: 저장 직후 폰이 일정을 다시 짜는 동안 읽기가 실패하면 잠깐 뒤 다시(세 번까지)
-    const load = (left: number) =>
+    // D-101: 저장 직후 폰이 일정을 다시 짜는 동안 읽기가 실패하면 잠깐 뒤 다시.
+    // D-643-01: 덮어 설치 직후(폰이 일정 · 알람을 다시 짜고 받아 오는 동안)는 더 길게 — 1.5초부터 늘려 여섯 번까지.
+    // 일정이 있는데 오늘 약이 비어 오면 두 번 더 확인한다(그날 약이 정말 없으면 같은 빈 값)
+    const waits = [1500, 3000, 5000, 8000, 12000, 20000]
+    const load = (fail: number, empty: number) =>
       store
         .doses(date ?? day, person)
-        .then((d) => live && setDoses(d))
-        .catch(() => {
-          if (live && left > 0) timer = setTimeout(() => void load(left - 1), 1500)
+        .then((d) => {
+          if (!live) return
+          setDoses(d)
+          if (d.length === 0 && livePlan && empty < 2)
+            timer = setTimeout(() => void load(fail, empty + 1), waits[empty + 1])
         })
-    void load(3)
+        .catch(() => {
+          if (live && fail < waits.length) timer = setTimeout(() => void load(fail + 1, empty), waits[fail])
+        })
+    void load(0, 0)
     return () => {
       live = false
       if (timer) clearTimeout(timer)
     }
-  }, [store, person, date, day, tick, planKey])
+  }, [store, person, date, day, tick, planKey, again, livePlan])
   return doses
 }
 

@@ -210,6 +210,11 @@ textarea.field {
   padding: 2px 12px;
   border-radius: 999px;
 }
+/* R-643-01: 대화방 아픈 곳 기록 줄은 말풍선과 같은 크기 · 진한 보조 색 */
+.line.sym {
+  font-size: var(--t-body);
+  color: var(--text-sub);
+}
 .mood {
   width: 96px;
   height: 96px;
