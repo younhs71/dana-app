@@ -73,6 +73,57 @@ function jamo(s: string): string[] {
   return [...s.normalize('NFD')]
 }
 
+/**
+ * 폰 글자 인식이 자주 헷갈리는 자모 짝(같은 자리: 첫소리끼리 · 가운데 소리끼리 · 받침끼리).
+ * 실기기 12/19: '애니펜정' → '해디펜정'(ㅇ↔ㅎ · ㄴ↔ㄷ), '슈다페드정' → '슈타파드정'(ㄷ↔ㅌ · ㅔ↔ㅏ)
+ */
+const CONFUSE_PAIRS = [
+  'ㅇㅎ',
+  'ㄴㄷ',
+  'ㄷㅌ',
+  'ㄷㄹ',
+  'ㄱㅋ',
+  'ㅈㅊ',
+  'ㅅㅈ',
+  'ㅁㅂ',
+  'ㅂㅍ',
+  'ㅌㅍ',
+  'ㅏㅑ',
+  'ㅓㅕ',
+  'ㅗㅛ',
+  'ㅜㅠ',
+  'ㅐㅔ',
+  'ㅏㅐ',
+  'ㅓㅔ',
+  'ㅏㅔ',
+  'ㅗㅜ',
+  'ㅡㅜ',
+  'ㅡㅗ',
+  'ㅣㅏ',
+]
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'
+const JONG = 'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'
+/** 조합형 자모 → [자리, 낱자]. 한글 자모가 아니면 null */
+function jamoKind(c: string): [string, string] | null {
+  const u = c.charCodeAt(0)
+  if (u >= 0x1100 && u <= 0x1112) return ['c', CHO[u - 0x1100]]
+  if (u >= 0x1161 && u <= 0x1175) return ['v', JUNG[u - 0x1161]]
+  if (u >= 0x11a8 && u <= 0x11c2) return ['f', JONG[u - 0x11a8]]
+  return null
+}
+const CONFUSE = new Set(CONFUSE_PAIRS.flatMap((p) => [p, p[1] + p[0]]))
+export const CONFUSE_COST = 0.5
+
+/** 두 자모를 바꾸는 값: 같으면 0, 같은 자리의 헷갈리는 짝이면 0.5, 아니면 1 */
+function subCost(a: string, b: string): number {
+  if (a === b) return 0
+  const x = jamoKind(a)
+  const y = jamoKind(b)
+  return x && y && x[0] === y[0] && CONFUSE.has(x[1] + y[1]) ? CONFUSE_COST : 1
+}
+
+/** 자모 편집거리 비율(1 = 같음). 글자 인식이 자주 헷갈리는 자모 짝은 반만 다르게 센다 */
 export function editRatio(a: string, b: string): number {
   const x = jamo(a)
   const y = jamo(b)
@@ -84,7 +135,7 @@ export function editRatio(a: string, b: string): number {
     prev[0] = i
     for (let j = 1; j <= y.length; j++) {
       const tmp = prev[j]
-      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (x[i - 1] === y[j - 1] ? 0 : 1))
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + subCost(x[i - 1], y[j - 1]))
       diag = tmp
     }
   }
@@ -295,4 +346,75 @@ export function checkNames(e: Envelope, dict: DrugDict | null): Checked[] {
       ...(must ? { suggest: hit.name } : {}),
     }
   })
+}
+
+/** 한 사진에서 같은 약이 두 번 나온 것으로 볼 이름 가까움(함량 뺀 이름의 자모 비율) */
+export const ECHO_MIN = 0.8
+
+const bare = (m: Checked) => m.times === null && m.days === null
+const sureHit = (m: Checked) => Boolean(m.itemSeq) && !m.needsCheck
+
+/** 두 이름이 같은 약을 다르게 읽은 것인가(가까움 점수, 아니면 0) */
+function echoScore(a: Checked, b: Checked): number {
+  const ka = key(a.name)
+  const kb = key(b.name)
+  const sa = strength(ka)
+  const sb = strength(kb)
+  if (sa && sb && sa !== sb) return 0
+  // 사전에서 둘 다 확실히 찾았는데 다른 품목이면 다른 약
+  if (sureHit(a) && sureHit(b)) return a.itemSeq === b.itemSeq ? 1 : 0
+  const x = core(ka)
+  const y = core(kb)
+  if (x === y) return 1
+  // 사전이 '혹시 ○○?'로 가리킨 이름이 다른 쪽 이름이면 같은 약
+  if ((a.suggest && key(a.suggest) === kb) || (b.suggest && key(b.suggest) === ka)) return 0.99
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x]
+  // 영수증 표가 잘라 찍은 이름('…메부' ↔ '…메부틴정')
+  if (s.length >= 4 && l.startsWith(s)) return 0.95
+  if (s.length < 3) return 0
+  const r = editRatio(x, y)
+  return r >= ECHO_MIN ? r : 0
+}
+
+/**
+ * 같은 약 두 번 읽기(12/19 실기기 약봉투): 약봉투는 오른쪽 영수증 표와 왼쪽 약 설명 칸에 같은 약 이름을 두 번 찍는다.
+ * 글자 인식이 두 곳을 조금 다르게 읽으면('애니펜정' · '해디펜정') 다른 약 두 개가 되고, 설명 칸 쪽은 하루 횟수·일수가 없어
+ * '아직 몰라요'로 남아 [다음]이 막혔다.
+ * - 횟수·일수가 없는 약(설명 칸)이 이름이 가까운 다른 약과 같은 약이면 하나로 합친다(값은 표 쪽, 이름은 사전에서 확실히 찾은 쪽)
+ * - 두 곳에서 따로 읽은 이름이 서로 맞으면 그 이름은 믿을 만하다: 한쪽이 사전에서 확실하면 그 품목으로 확정
+ * - 둘 다 값이 있는 약(처방전의 같은 약 여러 줄)은 여기서 합치지 않는다(medDraft.mergeSame)
+ * - 가까운 약이 둘 이상이면(어느 쪽인지 모름) 합치지 않는다
+ */
+export function mergeEchoes(meds: Checked[]): Checked[] {
+  const out = meds.map((m) => ({ ...m }))
+  const gone = new Set<number>()
+  for (let i = 0; i < out.length; i++) {
+    if (gone.has(i) || !bare(out[i])) continue
+    const scored = out
+      .map((o, j) => ({ j, s: j === i || gone.has(j) ? 0 : echoScore(out[i], o) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s || Number(bare(out[a.j])) - Number(bare(out[b.j])))
+    if (!scored.length) continue
+    if (scored.length > 1 && scored[1].s === scored[0].s && bare(out[scored[0].j]) === bare(out[scored[1].j])) continue
+    // 값이 있는 쪽에 합친다. 둘 다 값이 없으면 먼저 나온 쪽에(약 순서 그대로)
+    const [k, d] = bare(out[scored[0].j]) && scored[0].j > i ? [i, scored[0].j] : [scored[0].j, i]
+    const [keep, drop] = [out[k], out[d]]
+    keep.times = keep.times ?? drop.times
+    keep.days = keep.days ?? drop.days
+    if (!keep.code && drop.code) keep.code = drop.code
+    if (!keep.when && drop.when) keep.when = drop.when
+    if (!sureHit(keep) && sureHit(drop)) {
+      keep.name = drop.name
+      keep.itemSeq = drop.itemSeq
+      keep.how = drop.how
+      keep.needsCheck = false
+      keep.suggest = drop.suggest
+      if (drop.strengthSure) keep.strengthSure = true
+      else delete keep.strengthSure
+    }
+    gone.add(d)
+    if (d === i) continue
+    i-- // 이 약이 남았으니 다른 짝이 더 있는지 다시 본다
+  }
+  return out.filter((_, i) => !gone.has(i))
 }

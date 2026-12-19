@@ -20,6 +20,11 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  /* 12/19 실기기(MN32): 띄어쓰기 없는 긴 약 이름이 '언제 먹는지 정하기' 버튼 밑으로 넘쳐 겹침 → 이름 칸 안에서 줄바꿈(M7과 같은 규칙) */
+  overflow-wrap: anywhere;
+}
+.mn .card.row > .btn {
+  flex: none;
 }
 .mn .card .meta {
   font-size: var(--t-sm);

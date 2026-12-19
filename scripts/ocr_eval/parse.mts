@@ -16,6 +16,7 @@ import {
 import {
   DrugDict,
   checkNames,
+  mergeEchoes,
   type DictFile,
 } from "../../apps/mobile/web/src/data/drugDict.ts";
 import { coreName, similarity, type Result } from "./common.mts";
@@ -83,7 +84,7 @@ for (const f of readdirSync(linesDir).filter((x) =>
     out = {
       file,
       kind: null,
-      meds: checkNames(e, dict).map((m) => ({
+      meds: mergeEchoes(checkNames(e, dict)).map((m) => ({
         name: m.name,
         dose_amount: m.amount,
         dose_unit: m.unit,
