@@ -56,7 +56,7 @@ flowchart LR
 | B-04 | 필드 암호화 키 | dana | Key Vault | 양방향 | HTTPS | REST | DEK 풀 때(10분 캐시) | 관리 ID | Azure | crypto.py | MVP1 |
 | B-05 | DB | dana | PostgreSQL | 양방향 | PostgreSQL(TLS) | SQL | 요청마다 | Entra 토큰 | Azure | db.py | MVP1 |
 | B-06 | 화면 묶음·사진 보관 | dana | Blob | 양방향 | HTTPS | 파일 | 등록·내려받기 | 관리 ID | Azure | bundles.py | MVP1 |
-| B-07 | 주기 작업 | GitHub Actions | dana | 단방향 | HTTPS | — | 7~24시 20분 | 내부 비밀 | 인터넷 | tick.yml → alerts.py | MVP1 |
+| B-07 | 주기 작업 | GitHub Actions | dana | 단방향 | HTTPS | — | 24시간 20분 | 내부 비밀 | 인터넷 | tick.yml → alerts.py | MVP1 |
 | B-08 | 화면 묶음 등록 | CI | dana | 단방향 | HTTPS multipart | 파일 + 서명 | main 병합 | 내부 비밀 | 인터넷 | scripts/web_bundle.py | MVP1 |
 | B-09 | 배포 | CI | Azure 관리 API | 단방향 | HTTPS | Bicep | main 병합 | OIDC | 인터넷 | ci.yml | MVP1 |
 | B-10 | APK 배포 | CI | Google Drive · 메일 | 단방향 | HTTPS · SMTP | 파일·메일 | 앱 내용 바뀔 때 | 서비스 계정 · 앱 비밀번호 | 인터넷 | upload_release_drive.py · send_release_mail.py | 운영 |
@@ -94,7 +94,7 @@ sequenceDiagram
 감싸기·풀기만 하고 키는 밖으로 나오지 않는다. 키 id는 판까지 고정(`DANA_KEYVAULT_KEY_ID`), 키를 바꾸면 새 판 id만 바꾸고 이전 판은 person_key.kek_version으로 푼다. 로컬·시험은 같은 인터페이스의 로컬 키(별첨 G).
 
 ### B-07 주기 작업(tick)
-GitHub Actions 일정 `*/20 22-23,0-14 * * *`(UTC = 한국 7~24시, 하루 51회). 사용자 도메인이 살아 있으면 그쪽, 아니면 저장소 변수 주소. 실패하면 2번 다시. 5분마다 부르면 서버가 늘 깨어 있어 무료 분량을 넘으므로 20분(별첨 I).
+(12/08부터 Azure 예약 작업 dana-job-tick, 12/20부터 `*/20 * * * *` 24시간 하루 72회. 아래는 수동 실행 tick.yml 경로) 사용자 도메인이 살아 있으면 그쪽, 아니면 저장소 변수 주소. 실패하면 2번 다시. 5분마다 부르면 서버가 늘 깨어 있어 무료 분량을 넘으므로 20분(별첨 I).
 
 ### B-12·13 폰 안 인식
 사진은 폰 밖으로 보내지 않는다. 한글 모델은 APK에 넣지 않고 Play 서비스가 받아 둔다(앱 약 10MB 줄임). 설치 때 미리 받기, 없으면 처음 쓸 때.

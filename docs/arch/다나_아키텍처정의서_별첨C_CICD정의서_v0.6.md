@@ -159,7 +159,7 @@ flowchart TB
 
 | 작업 | 언제 | 하는 일 |
 |---|---|---|
-| tick | 7~24시 20분마다 | /internal/jobs/tick(별첨 I) |
+| tick | 24시간 20분마다(Azure 작업) | /internal/jobs/tick(별첨 I) |
 | two-phone | 모바일·서버 바뀐 PR·main | 에뮬레이터 2대 두 폰 시험, 실패 진단 |
 | cleanup-old-dana | 손으로, '삭제' 입력 | 쓰지 않는 다나 자원 3개만 확인 뒤 삭제(12/5 승인, 완료) |
 

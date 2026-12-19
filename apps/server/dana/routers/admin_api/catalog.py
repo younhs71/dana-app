@@ -70,7 +70,7 @@ def _settings() -> list[dict]:
         ("quiet", "조용한 시간 · 하루 상한", "22~07시 · 약 알림 빼고 3개", "no", "normal", "앱 2.4", "app"),
         ("chat_keep", "대화 보관 기간", "7일 (하루 · 3일 · 30일 · 90일)", "yes", "normal", "X16", "app"),
         ("dict_refresh", "약 사전 새로고침", "7일 (앱 시작 때 판 비교는 F-06)", "no", "normal", "MNA1 · MN2", "app"),
-        ("tick", "tick 주기", "20분 · 07:00~23:40", "no", "ops", "서버(조회만)", "server"),
+        ("tick", "tick 주기", "20분 · 24시간", "no", "ops", "서버(조회만)", "server"),
     ]
     family = {"no": "아니요", "new": "예 · 새 가족 처음 값만", "yes": "예"}
     return [
