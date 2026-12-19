@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
@@ -85,7 +85,13 @@ describe('D-045 M9 언제부터 그만', () => {
 })
 
 describe('t1312 3.3 재시험 확인(개발 쪽 재현)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('UT-M8-04 M8 · M8c(B3, 와이어프레임 B4 v4.5): 간격 안에서 지금 먹었어요 → 한 번 더 볼게요(막지 않음)', async () => {
+    // 현재 시각이 자정 직후면 '한 시간 전'이 어제가 되어 깨지므로 낮으로 고정한다(Date만, 타이머는 그대로)
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T03:00:00Z') })
     const { ctx, me } = await meCtx()
     const m = newId()
     await ctx.store.write('medication', { id: m, person_id: me, bundle_id: 'b', name: '약A', is_prn: true })
