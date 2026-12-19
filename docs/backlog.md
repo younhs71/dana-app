@@ -134,7 +134,7 @@
 - [ ] (MVP2) 칸별 변경 이력 표 · 로그 표 at → created_at 이름 통일
 
 ## 온톨로지 그래프 (12/19)
-- [x] 1차 시안: 데이터 구조 + 약 흐름 7단계 그래프(scripts/ontology/ontology_graph.py, docs/ontology/…_v4.0.html). `--check`로 흐름의 표·파일·프로그램 ID 어긋남 검사
+- [x] 1차 시안: 개념 22개 기준 파일(docs/model/ontology.json) + 데이터 구조 + 약 흐름 7단계 + 리니지(Mermaid 포함) 그래프(scripts/ontology/ontology_graph.py, docs/ontology/…_v4.0.html). `--check`로 흐름의 표·파일·프로그램 ID 어긋남 검사
 - [ ] 2차 제안: 화면 ID → 프로그램 → 표 → 시험 항목 → 결함 추적 그래프(희성님 시안 확인 뒤)
 - [ ] 흐름 어긋남 검사(`--check`)를 CI에 넣을지 결정(CI 설정 변경 = 희성님 승인)
 - [ ] 앱 안 기능(진료 요약의 약·증상 관계 보기)은 MVP2 실사용 뒤 검토

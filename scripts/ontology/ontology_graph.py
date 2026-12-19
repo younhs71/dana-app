@@ -160,6 +160,43 @@ def build_flow(model: dict) -> tuple[dict, list[str]]:
     return {"steps": steps, "program_list": prog_csv.name}, problems
 
 
+def build_concepts(model: dict) -> tuple[dict, list[str]]:
+    """docs/model/ontology.json(원본)을 읽고 표·개념 id가 실제와 맞는지 본다."""
+    onto = json.loads((ROOT / "docs/model/ontology.json").read_text(encoding="utf-8"))
+    ids = {n["id"] for n in model["nodes"]}
+    cids = {c["id"] for c in onto["concepts"]}
+    lids = {n["id"] for n in onto["lineage"]["nodes"]}
+    problems = []
+    for c in onto["concepts"]:
+        problems += [f"개념 {c['id']}: 없는 표 {t}" for t in c["tables"] if t not in ids]
+    for r in onto["relations"]:
+        problems += [f"관계 {r['s']}→{r['t']}: 없는 개념 {x}" for x in (r["s"], r["t"]) if x not in cids]
+    for n in onto["lineage"]["nodes"]:
+        if n.get("concept") and n["concept"] not in cids:
+            problems.append(f"흐름 {n['id']}: 없는 개념 {n['concept']}")
+    for a, b in onto["lineage"]["edges"]:
+        problems += [f"흐름 선 {a}→{b}: 없는 노드 {x}" for x in (a, b) if x not in lids]
+    return onto, problems
+
+
+def mermaid(onto: dict) -> str:
+    cn = {c["id"]: c for c in onto["concepts"]}
+    out = ["# 다나 온톨로지 (자동 생성 — 원본: docs/model/ontology.json)", "",
+         "> 의료 추론 관계 없음. 개념은 실제 DB 표에 있는 것만.",
+         "> 직접 고치지 말고 원본 JSON을 고친 뒤 스크립트를 다시 돌린다.", "",
+         "## 개념과 관계", "", "```mermaid", "graph LR"]
+    out += [f'  {c["id"]}["{c["ko"]}<br/>{", ".join(c["tables"])}"]' for c in onto["concepts"]]
+    out += [f'  {r["s"]} -->|{r["p"]}| {r["t"]}' for r in onto["relations"]]
+    out += ["```", "", "## 약 데이터 흐름(리니지)", "", "```mermaid", "graph LR"]
+    for n in onto["lineage"]["nodes"]:
+        w = f"<br/>{n['where']}" if n.get("where") else ""
+        extra = f"<br/>({', '.join(cn[n['concept']]['tables'])})" if n.get("concept") else ""
+        out.append(f'  {n["id"]}["{n["ko"]}{w}{extra}"]')
+    out += [f"  {a} --> {b}" for a, b in onto["lineage"]["edges"]]
+    out += ["```", ""]
+    return "\n".join(out)
+
+
 def render(model: dict, flow: dict) -> str:
     tpl = (ROOT / "scripts/ontology/template.html").read_text(encoding="utf-8")
     data = json.dumps({"model": model, "flow": flow}, ensure_ascii=False).replace("</", "<\\/")
@@ -174,6 +211,9 @@ def main() -> int:
 
     model = build_model()
     flow, problems = build_flow(model)
+    onto, op = build_concepts(model)
+    problems += op
+    flow["onto"] = onto
     problems += [f"FK 대상 없음: {b}" for b in model["broken_fk"]]
     n_edge = sum(1 for e in model["edges"] if e["kind"] == "fk")
     print(f"표 {len(model['nodes'])} · 관계(FK, 사람 소유·감사 제외) {n_edge} · 흐름 {len(flow['steps'])}단계 "
@@ -185,6 +225,9 @@ def main() -> int:
     if problems:
         print("어긋남이 있어 그래프에 '어긋남' 표시를 남기고 만든다.")
     flow["problems"] = problems
+    (ROOT / "docs/ontology").mkdir(parents=True, exist_ok=True)
+    mm = ROOT / "docs/ontology/다나_온톨로지_v4.0.md"
+    mm.write_text(mermaid(onto), encoding="utf-8")
     out = ROOT / a.out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(model, flow), encoding="utf-8")

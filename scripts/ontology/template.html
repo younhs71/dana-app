@@ -65,7 +65,7 @@ table.cols .n{font-family:ui-monospace,monospace}
 <header>
   <h1>다나 데이터 구조 · 약 흐름</h1>
   <span class="sub" id="meta"></span>
-  <nav><button id="tabData" class="on">데이터 구조</button><button id="tabFlow">약 흐름</button></nav>
+  <nav><button id="tabData" class="on">데이터 구조</button><button id="tabFlow">약 흐름</button><button id="tabOnto">개념·리니지</button></nav>
 </header>
 <div id="problems" class="banner" hidden></div>
 <main>
@@ -91,6 +91,7 @@ table.cols .n{font-family:ui-monospace,monospace}
     <div class="steps" id="steps"></div>
     <div class="matrix"><b>단계 × 표 한눈에</b><div id="matrix"></div></div>
   </div>
+  <div id="ontoView" style="display:none;height:100%;overflow:auto;padding:16px"></div>
 </main>
 <script id="payload" type="application/json">/*__DATA__*/null</script>
 <script>
@@ -276,12 +277,21 @@ $("matrix").innerHTML = `<table><tr><th class="l">표</th>${F.steps.map((s) => `
   `<tr class="${seam(t) ? "seam" : ""}"><td class="l"><span class="link" data-t="${t}">${esc(byId.get(t)?.ko || t)}</span>${seam(t) ? " ⚠ 이음매" : ""}</td>${F.steps.map((s) => { const x = s.tables.find(([n]) => n === t); return `<td class="${x ? x[1] : ""}">${x ? (x[1] === "W" ? "쓰기" : "읽기") : ""}</td>`; }).join("")}</tr>`).join("")}</table>`;
 $("flowView").addEventListener("click", (ev) => { const c = ev.target.closest("[data-t]"); if (c) { show("data"); select(c.dataset.t); } });
 
+const O = F.onto, cName = new Map(O.concepts.map((c) => [c.id, c.ko]));
+const kindCls = { "입력": "R", "처리": "", "저장": "W", "출력": "R" };
+$("ontoView").innerHTML = `<p class="legend">원본: docs/model/ontology.json (개념 ${O.concepts.length}개, 실제 DB 표만 · 의료 추론 관계 없음)</p>
+<div class="matrix" style="max-width:1300px"><b>약 데이터 흐름(리니지)</b><div style="margin-top:8px;line-height:2.4">${O.lineage.nodes.map((n, i) => `<span class="chip ${kindCls[n.kind]}" title="${esc((n.where || "") + " " + (n.note || ""))}">${esc(n.ko)}</span>${i < O.lineage.nodes.length - 1 ? " → " : ""}`).join("")}</div>
+<p class="hint">검은 칩 = 저장(표), 흰 칩 = 입력·출력, 테두리만 있는 칩 = 처리. 정확한 선: ${O.lineage.edges.map(([a, b]) => esc(a) + "→" + esc(b)).join(", ")}</p>
+<table style="margin-top:8px"><tr><th class="l">단계</th><th class="l">종류</th><th class="l">어디서</th><th class="l">표</th><th class="l">비고</th></tr>${O.lineage.nodes.map((n) => `<tr><td class="l">${esc(n.ko)}</td><td class="l">${esc(n.kind)}</td><td class="l">${esc(n.where || "")}</td><td class="l">${(n.concept ? O.concepts.find((c) => c.id === n.concept).tables : []).map((t) => `<span class="link" data-t="${t}">${esc(t)}</span>`).join(", ")}</td><td class="l">${esc(n.note || "")}</td></tr>`).join("")}</table></div>
+<div class="matrix" style="max-width:1300px"><b>개념 ${O.concepts.length}개</b><table style="margin-top:8px"><tr><th class="l">개념</th><th class="l">표</th><th class="l">뜻</th><th class="l">관계</th></tr>${O.concepts.map((c) => `<tr><td class="l"><b>${esc(c.ko)}</b></td><td class="l">${c.tables.map((t) => `<span class="link" data-t="${t}">${esc(t)}</span>`).join(", ")}</td><td class="l">${esc(c.desc)}</td><td class="l">${O.relations.filter((r) => r.s === c.id).map((r) => `${esc(r.p)} → ${esc(cName.get(r.t))}`).join("<br>")}</td></tr>`).join("")}</table></div>`;
+$("ontoView").addEventListener("click", (ev) => { const c = ev.target.closest("[data-t]"); if (c) { show("data"); select(c.dataset.t); } });
 function show(v) {
+  $("ontoView").style.display = v === "onto" ? "block" : "none"; $("tabOnto").classList.toggle("on", v === "onto");
   $("dataView").style.display = v === "data" ? "grid" : "none"; $("flowView").style.display = v === "flow" ? "block" : "none";
   $("tabData").classList.toggle("on", v === "data"); $("tabFlow").classList.toggle("on", v === "flow");
   if (v === "data") settle();
 }
-$("tabData").onclick = () => show("data"); $("tabFlow").onclick = () => show("flow");
+$("tabData").onclick = () => show("data"); $("tabFlow").onclick = () => show("flow"); $("tabOnto").onclick = () => show("onto");
 applyPan(); show("data"); paint();
 if (location.hash === "#flow") show("flow");
 window.addEventListener("resize", () => kick(0.2));
