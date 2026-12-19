@@ -86,10 +86,10 @@ def consent_all(phone: Phone, pid: str, child: bool = False) -> None:
     assert all(r["status"] == "ok" for r in res), res
 
 
-def share_ok(phone: Phone, pid: str, granted: bool = True) -> None:
+def share_ok(phone: Phone, pid: str, granted: bool = True, with_share: bool = True) -> None:
     """I-024: 보호자 폰 초대 전 ④ 공유 동의(초대마다).
     설계 v4.1 R-08: 같이 보기 동의(share·sensitive)도 함께(앱 agreeToShare와 같게)"""
-    if granted:
+    if granted and with_share:
         for kind in ("share", "sensitive", "legal_rep"):
             row0 = {
                 "id": nid(),
@@ -439,8 +439,12 @@ def test_row_level_security_blocks_other_people(family):  # noqa: ANN001
     try:
         assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 0  # 세션 값 없음 → 아무것도 안 보임
         set_session(s, person_ids={family["gran"]}, me=None, device=None)
-        assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 1
+        # 할머니 + 할머니를 챙기는 보호자(엄마) 이름 줄(설계 v4.1 '엄마(서연)' 표시)
+        assert s.execute(sa.text("SELECT count(*) FROM person")).scalar() == 2
         assert s.execute(sa.text("SELECT count(*) FROM chat_room")).scalar() == 2
+        # 보호자 이름 줄은 읽기만 — 고치기는 0줄(p_person_guardian은 SELECT 전용)
+        up_mom = sa.text("UPDATE person SET birth_year = 1 WHERE id = :i").bindparams(i=family["me"])
+        assert s.execute(up_mom).rowcount == 0
         with pytest.raises(sa.exc.DBAPIError):
             s.execute(sa.text("UPDATE person SET birth_year = 1 WHERE id = :i").bindparams(i=family["kid"]))
             s.execute(

@@ -245,14 +245,31 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         const val BATCH = 200
         const val PAGE = 500
         const val META_REJECTED = "sync_rejected"
+
         /** 보관한 줄의 다음 시도 시각(사실상 '다시 올리기 전까지 안 보냄') */
         const val PARKED = Long.MAX_VALUE / 4
         val HOLD = setOf("consent_required", "not_on_server")
+
         /** 다시 올리는 표 순서(서버 FK 순서: 묶음 → 약 → 일정 → 회차 → 몸 → 대화 · 진료) */
-        val RESEND_ORDER = listOf(
-            "med_bundle", "medication", "dose_schedule", "schedule_item", "prn_rule", "med_pause", "med_change",
-            "dose_occurrence", "dose_exception", "prn_dose", "symptom_place", "symptom_record", "no_symptom_day",
-            "health_log", "chat_message", "visit", "visit_sheet"
-        )
+        val RESEND_ORDER =
+            listOf(
+                "med_bundle",
+                "medication",
+                "dose_schedule",
+                "schedule_item",
+                "prn_rule",
+                "med_pause",
+                "med_change",
+                "dose_occurrence",
+                "dose_exception",
+                "prn_dose",
+                "symptom_place",
+                "symptom_record",
+                "no_symptom_day",
+                "health_log",
+                "chat_message",
+                "visit",
+                "visit_sheet"
+            )
     }
 }

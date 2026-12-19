@@ -122,7 +122,7 @@ def test_pg06_alone_then_invite_needs_one_consent(client):  # noqa: ANN001
     pat, me = _patient(client, agree=False)
     held = pat.push(up("med_bundle", {"id": (b := nid()), "person_id": me, "kind": "single", "name": "x"}))
     assert held[0] == {"table": "med_bundle", "id": b, "status": "forbidden", "message": "consent_required"}
-    share_ok(pat, me)
+    share_ok(pat, me, with_share=False)  # ④만(같이 보기 거절 그대로)
     r = pat.c.post("/v1/invites", json={"person_id": me, "role": "guardian_phone"}, headers=pat.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0010"
     consent_all(pat, me)  # ④ 체크 = 가족과 나누기 동의(앱 agreeToShare)

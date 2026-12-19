@@ -86,6 +86,14 @@ class LocalStore(private val d: DanaDb) {
     companion object {
         const val META_ME = "me"
         const val META_DEVICE = "device"
-        private val SERVER_COLUMNS = listOf("version", "seq", "created_at", "updated_at", "updated_by", "updated_device")
+        private val SERVER_COLUMNS =
+            listOf(
+                "version",
+                "seq",
+                "created_at",
+                "updated_at",
+                "updated_by",
+                "updated_device"
+            )
     }
 }
