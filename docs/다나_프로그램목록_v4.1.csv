@@ -7,24 +7,24 @@ APP-O00r,앱 화면,O00r,스플래시 · 연결이 풀린 폰,신규,B2,,v4.2 �
 APP-O01,앱 화면,O01,다나가 하는 일,수정,B2,Onboarding.tsx,v0.85 수정,OTA,
 APP-O02,앱 화면,O02,직접 해보기,수정,B2,Onboarding.tsx,v0.85 수정,OTA,
 APP-O02b,앱 화면,O02b,직접 해보기 · 저장 뒤,유지(디자인 재적용·회귀),B2,Onboarding.tsx,,OTA,
-APP-O03,앱 화면,O03,누구로 시작,수정,B2,Onboarding.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,
-APP-O03a,앱 화면,O03a,새 폰으로 옮겨오기,신규,B2,,v4.2 새 화면,OTA,
-APP-O03b,앱 화면,O03b,예전 폰이 없어요,신규,B2,,v4.2 새 화면,OTA,
+APP-O03,앱 화면,O03,누구로 시작,수정,B2,Onboarding.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,v4.21(12/20): '초대를 받았어요' 삭제 · 칸 3개 · 기존 사용자이신가요?
+APP-O03a,앱 화면,O03a,새 폰으로 옮겨오기,신규,B2,,v4.2 새 화면,OTA,v4.21(12/20): 예전 폰 있음/없음 고르기(M1 · M2) · 도착 C7/G5 · 오류 문구 · 허락 3종 · 기록 받기 실패 줄
+APP-O03b,앱 화면,O03b,예전 폰이 없어요,신규,B2,,v4.2 새 화면,OTA,v4.21(12/20): 가족 없으면 운영자 되묻기 수동 옮기기(앱 변경 없음)
 APP-OP1,앱 화면,OP1,부르는 이름,수정,B2,Onboarding.tsx people.ts schema_spec.py,v0.85 수정,OTA,
-APP-OP1s,앱 화면,OP1s,부르는 이름 · 본인,신규,B2,,,OTA,
+APP-OP1s,앱 화면,OP1s,부르는 이름 · 본인,신규,B2,,,OTA,v4.21(12/20): 아래 작은 글 '가족이 먼저 나를 등록했어요' → 환자용 코드 칸
 APP-OP2,앱 화면,OP2,태어난 해,수정,B2,Onboarding.tsx schema_spec.py,v4.0/4.1 바뀜 · v0.85 수정,OTA,
 APP-OP4,앱 화면,OP4,보호자 확인,수정,B2,Onboarding.tsx schema_spec.py,v0.85 수정,OTA,
-APP-OP5,앱 화면,OP5,가족과 같이 보기,수정,B2,Onboarding.tsx schema_spec.py,v0.85 수정,OTA,
+APP-OP5,앱 화면,OP5,가족과 같이 보기,삭제,B2,Onboarding.tsx schema_spec.py,v0.85 수정,OTA,v4.21(12/20): 삭제(OP5a에 합침) — 개발 전 OP5 선택값 사용처 확인
 APP-OP7,앱 화면,OP7,병 이름,수정,B2,Visit.tsx Onboarding.tsx Settings.tsx conditions.ts schema_spec.py,v4.0/4.1 바뀜 · v0.85 수정,OTA,
 APP-OP8,앱 화면,OP8,처음 진단받은 해,수정,B2,Visit.tsx Onboarding.tsx Settings.tsx schema_spec.py,v4.0/4.1 바뀜 · v0.85 수정,OTA,
-APP-OP5a,앱 화면,OP5a,가족과 나누기 동의,수정,B2,Onboarding.tsx people.ts consentText.ts testFaults.ts schema_spec.py,v0.85 수정,OTA,
+APP-OP5a,앱 화면,OP5a,가족과 나누기 동의,수정,B2,Onboarding.tsx people.ts consentText.ts testFaults.ts schema_spec.py,v0.85 수정,OTA,v4.21(12/20): 항상 나옴 · 제목 '가족과 같이 볼까요?'
 APP-OP11,앱 화면,OP11,보호자 초대,유지(디자인 재적용·회귀),B2,Family.tsx Onboarding.tsx people.py,,OTA,
 APP-OP11q,앱 화면,OP11q,보호자 초대 · 코드,수정,B2,Onboarding.tsx,v4.0/4.1 바뀜,OTA,
 APP-OF1,앱 화면,OF1,아이 폰 잇기,수정,B2,Family.tsx Onboarding.tsx ChatRoom.tsx people.py schema_spec.py,v0.85 수정,OTA,
 APP-O10,앱 화면,O10,준비 완료,수정,B2,Onboarding.tsx ChatRoom.tsx App.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,
-APP-OG1,앱 화면,OG1,보호자 · 어떻게 시작할까요,유지(디자인 재적용·회귀),B2,Onboarding.tsx,,OTA,
+APP-OG1,앱 화면,OG1,보호자 · 어떻게 시작할까요,유지(디자인 재적용·회귀),B2,Onboarding.tsx,,OTA,v4.21(12/20): 정식 입구(링크 · 6자리 코드)
 APP-OG2,앱 화면,OG2,6자리 코드,수정,B2,Family.tsx Onboarding.tsx App.tsx people.py schema_spec.py,v0.85 수정,OTA,
-APP-OGL,앱 화면,OGL,초대 링크로 열림,수정,B2,Onboarding.tsx invites.ts schema_spec.py,v0.85 수정,OTA,
+APP-OGL,앱 화면,OGL,초대 링크로 열림,수정,B2,Onboarding.tsx invites.ts schema_spec.py,v0.85 수정,OTA,v4.21(12/20): 구분자 family로 O03 없이 시작
 APP-OG8,앱 화면,OG8,보호자 알림 미리보기,수정,B2,Onboarding.tsx ChatRoom.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
 APP-OG9,앱 화면,OG9,보호자 알림 허락,수정,B2,Onboarding.tsx,v0.85 수정,OTA,
 APP-OG10,앱 화면,OG10,보호자 준비 완료,수정,B2,Onboarding.tsx ChatRoom.tsx,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
@@ -156,11 +156,11 @@ APP-X1,앱 화면,X1,더보기 (탭),수정,B6,Help.tsx More.tsx App.tsx models.
 APP-X2,앱 화면,X2,진료,수정,B6,Visit.tsx App.tsx schema_spec.py,v0.85 수정,OTA,
 APP-X8,앱 화면,X8,진료 일정,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py,v0.85 수정,OTA,
 APP-X9,앱 화면,X9,보여 줄 한 장,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts schema_spec.py,,OTA,
-APP-X3,앱 화면,X3,가족,수정,B6,Settings.tsx people.ts,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3]"
+APP-X3,앱 화면,X3,가족,수정,B6,Settings.tsx people.ts,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3] / v4.21(12/20): '새 폰 이어 주기'(M2 코드)"
 APP-X5,앱 화면,X5,알림,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt,v0.85 수정,OTA,
 APP-X6,앱 화면,X6,화면,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,v0.85 수정,OTA,
 APP-X7,앱 화면,X7,내 정보,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,v4.0/4.1 바뀜 · v0.85 수정,OTA,
-APP-X7t,앱 화면,X7t,새 폰으로 옮기기,신규,B2,,v4.2 새 화면,OTA,옮기기 API(SRV-TRF-01)와 같은 묶음
+APP-X7t,앱 화면,X7t,새 폰으로 옮기기,신규,B2,,v4.2 새 화면,OTA,옮기기 API(SRV-TRF-01)와 같은 묶음 / v4.21(12/20): 번호 경고 한 줄
 APP-X7c,앱 화면,X7c,내 캐릭터,신규,B5,,v0.85 신규 · v0.85 수정,OTA,
 APP-X16,앱 화면,X16,대화 보관 기간,신규,B4,,v0.85 신규 · v0.85 수정,OTA,
 APP-F2,앱 화면,F2,가족 초대 (더보기 › 가족),유지(디자인 재적용·회귀),B2,Family.tsx josa.py,,OTA,
@@ -181,7 +181,7 @@ APP-X14,앱 화면,X14,앱 정보,수정,B6,AppInfo.tsx Settings.tsx More.tsx We
 APP-X14a,앱 화면,X14a,업데이트가 필요해요,수정,B6,AppInfo.tsx App.tsx support.ts update.ts UpdateFlag.kt SyncEngine.kt DanaCorePlugin.kt,v0.85 수정,OTA,
 APP-X14b,앱 화면,X14b,문서 보기,수정,B6,AppInfo.tsx,v0.85 수정,OTA,
 APP-X14c,앱 화면,X14c,바뀐 약관 다시 동의,신규,B6,,v4.2 새 화면,OTA,
-APP-X15,앱 화면,X15,앱 추천하기,수정,B6,AppInfo.tsx More.tsx,v0.85 수정,OTA,
+APP-X15,앱 화면,X15,앱 추천하기,수정,B6,AppInfo.tsx More.tsx,v0.85 수정,OTA,v4.21(12/20): 링크 /download?k=g · 소개 글에 초대·가족·연결 없음
 APP-S11,앱 화면,S11,보호자 부르기,삭제,B4,people.ts guardian.py,,OTA,
 APP-MW0,앱 화면,MW0,(지운 화면),삭제(코드 없음),B3,,바뀐화면목록 부록 6,OTA,
 APP-MA1,앱 화면,MA1,(지운 화면),삭제,B3,AddMed.tsx,바뀐화면목록 부록 6,OTA,
@@ -256,3 +256,6 @@ APP-SC17,앱 화면,SC17,알림 받기 안내(보호자),신규,B7(방·보호�
 APP-SC18,앱 화면,SC18,알림 받기 안내(환자 폰),신규,B7(방·보호자 역할),ChatRoom.tsx scenarios.ts,방구조 12/19,OTA,
 AND-ALARM-02,앱 네이티브,GM8 · N3 · S7,보호자 알림 방식 알람(전체 화면·울림),신규,B7(방·보호자 역할),NewsNotifier.kt AlarmScheduler.kt,방구조 12/19,APK 필요(희성님 승인),alert_pref.style=alarm
 DB-ALR-01,DB,alert_pref,"alert_pref.style 열(push/alarm, 기본 push)",신규,B7(방·보호자 역할),schema_spec.py alembic schema.sql,방구조 12/19,-,실사용자 전이라 자유
+SRV-INV-01,서버 API,OGL · OG2 · OP1s · X15,초대 구분자 invite.kind(family|general) · 링크 /i/ 와 /download?k=g 구분 · 코드가 family를 가짐,신규,INV,routers/(초대),정의 v4.2 1장,서버,마이그레이션 번호는 개발 때
+SRV-TRF-02,서버 API,X3 · O03a,M2 가족 도움 새 폰 이어 주기: 가족 폰이 코드 발급(10분) → 새 폰 claim → 예전 폰 해제 + 상대 알림,신규,INV,routers/transfers.py,정의 v4.2 2.1,서버,
+APP-CMN-INV,앱 공통,O03a · 도착 화면,역할별 도착(C7/G5) · 기록 받기 실패 '받아 오는 중' 줄 · 허락 3종 다시,수정,INV,Transfer.tsx Onboarding.tsx,정의 v4.2 2.2~2.3,OTA,전체 화면 알람 허락은 기존 AND 코드
