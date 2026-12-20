@@ -5,6 +5,7 @@
   화면 파일 자체는 비밀이 아니고, 데이터는 모두 /admin/api가 JWT를 확인한 뒤에만 준다.
 """
 
+import mimetypes
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -13,6 +14,9 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from ... import errors
 from ...config import settings
+
+# 홈 화면 설치(관리자 웹 앱, 오류 신고 자동 처리 설계안 v4.0): 웹 앱 정보 파일 종류
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 API = "/admin/api"
 _PASS = ("/healthz", "/readyz")

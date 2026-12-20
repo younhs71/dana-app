@@ -233,6 +233,8 @@ class SupportTicket(Base):
     assignee: Mapped[str | None] = mapped_column(String(20), nullable=True)
     triage: Mapped[str | None] = mapped_column(String(10), nullable=True)
     purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # 0053 오류 신고 자동 처리: 자동 처리용 메일을 보낸 때(비면 아직, 주기 작업이 보낸다)
+    auto_mailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 0048 공통 4열
     created_by: Mapped[str | None] = _created_by()
     updated_by: Mapped[str | None] = _updated_by()
@@ -695,4 +697,69 @@ class AppRelease(Base):
     # 0048 공통 4열
     updated_at: Mapped[datetime] = _updated_at()
     created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class SupportFix(Base):
+    """오류 신고 처리 완료 기록(0053, 오류 신고 자동 처리 설계안 v4.0 7절 · 희성님 12/20 09:38 상시 규칙).
+
+    배포가 끝난 뒤 CI가 PR 본문의 `Fixes-Report:` 번호마다 한 줄씩 남긴다(사람이 고친 것도 같은 길).
+    수정 내용 한 줄 · PR 번호 · 배포 판 · 수정 일시. 신고 글 · 약 이름은 넣지 않는다(공개 저장소 PR에서 온 글).
+    """
+
+    __tablename__ = "support_fix"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    ticket_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("support_ticket.id"), index=True)
+    summary: Mapped[str] = mapped_column(String(200))
+    pr_no: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deploy_ver: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    fixed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class AutoQuestion(Base):
+    """자동 처리가 희성님께 묻는 것(0053, 설계안 v4.0 6절). 관리자 웹 '자동 처리 질문'에서 고른다.
+
+    글은 번호 · 화면 ID · 선택지 이름뿐(신고 글 · 약 이름 없음). 고르면 답 메일이 가고 다음 자동 실행이 읽는다.
+    """
+
+    __tablename__ = "auto_question"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    # 같은 질문을 두 번 올리지 않게(자동 실행이 정한 글, 예: R-1220-04#1)
+    qkey: Mapped[str] = mapped_column(String(40), unique=True)
+    ref_no: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    detail: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    options: Mapped[str] = mapped_column(Text)  # JSON 글 목록(2~4개)
+    recommended: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open / answered
+    answer: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    answered_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class AdminPushSub(Base):
+    """관리자 웹 앱(홈 화면 설치) 웹 푸시 구독(0053). 내용 없는 푸시만 보내므로 주소(endpoint)만 둔다."""
+
+    __tablename__ = "admin_push_sub"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    admin_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(600), unique=True)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0048 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
     updated_by: Mapped[str | None] = _updated_by()

@@ -14,7 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ... import errors, support
+from ... import autofix, errors, support
 from ...access import bypass
 from ...db import get_db
 from ...models import AdminAccessLog, SupportAttachment, SupportTicket
@@ -102,6 +102,7 @@ def ticket(tid: str, admin: Admin = Depends(current_admin), db: Session = Depend
             "messages": d["messages"],
             "photos": photos,
             "device_info": d["device_info"],
+            "fixes": autofix.fixes_of(db, str(t.id)),
         }
     _seen(db, admin, "ticket_view", t.ref_no)
     db.commit()
