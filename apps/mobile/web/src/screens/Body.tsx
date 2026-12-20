@@ -7,6 +7,7 @@ import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay, sayTime, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
+import { fillText } from '../data/settings'
 import { useBack } from '../ui/back'
 import { useLeaveGuard } from '../ui/leave'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet, TestScope } from '../ui/kit'
@@ -1088,7 +1089,9 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
             label="일부만 먹었어요 · 약 고르기"
             onDone={() => setFixDose(null)}
           />
-          <p className="sub">고른 시각대로 남아요 · 예정과 2시간 넘게 차이 나면 '나중에 적음'으로 표시돼요</p>
+          <p className="sub">
+            {fillText("고른 시각대로 남아요 · 예정과 {late_hours}시간 넘게 차이 나면 '나중에 적음'으로 표시돼요")}
+          </p>
         </Sheet>
       )}
       {pickTime && (

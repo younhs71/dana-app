@@ -141,6 +141,15 @@ def choices(db: Session | None, key: str) -> list[int]:
     return list(k.default) if v is None else v
 
 
+SNOOZE_FIRST = 30  # 미루기 '처음 고름'(데이터 사전 v4.20 `{snooze_default}`)
+
+
+def snooze_default(items: list[int]) -> int:
+    """미루기 선택지에서 처음 골라 둘 값: 30분이 있으면 30, 없으면 30에 가장 가까운 것(같으면 작은 것).
+    앱 data/settings.ts snoozeDefault와 같은 규칙"""
+    return min(items, key=lambda m: (abs(m - SNOOZE_FIRST), m)) if items else SNOOZE_FIRST
+
+
 def current(db: Session | None, key: str) -> int | list[int]:
     return choices(db, key) if KNOBS[key].is_list else value(db, key)
 
