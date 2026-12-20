@@ -94,7 +94,7 @@ docs/  docs/arch/         설계 문서 · 아키텍처 별첨
 ## 7. v4.0에서 바뀐 것 (요약)
 
 - v0.6 이후 추가된 라우터(admin, drugs, legal, metrics, support, test_faults)와 워크플로우(batch-status, drug-sample, cleanup, two-phone)를 4.0 3.1절에 넣었다.
-- 원칙(희성님 승인 대상): P-1 화면은 서버를 기다리지 않음(F-01) · P-2 값은 코드 기본값 → 서비스 설정 → 가족 값 세 층 · P-3 버튼은 동작 이름으로(F-02) · P-4 디자인 CI 4검사 · P-5 이름은 데이터 사전.
+- 원칙(희성님 승인 대상): P-1 화면은 서버를 기다리지 않음(F-01) · P-2 값은 코드 기본값 → 서비스 설정 → 가족 값 세 층 · P-3 버튼은 동작 이름으로(F-02) · P-4 디자인 CI 4검사 · P-5 이름은 데이터 사전. P-6 운영 정책 값은 코드에 박지 않는다 — 유효 기간 · 횟수 · 한도 · 알림 시점 · 선택지 목록은 설정 키(admin_setting, 키마다 기본 · 최소 · 최대는 서버 레지스트리)에 두고 앱은 `GET /v1/app/version`의 `settings`로 받으며 문구 속 숫자는 자리표시자로 채운다(기술 상수 · 보안 가드 · 알림 채널 ID는 예외, 키 목록 · 범위는 데이터 사전 v4.20; 희성님 승인 12/20).
 - 새 API(안): 공지·다나 소식 방, 홈 배너, 새 폰 옮기기(QR·6자리 번호 24시간·한 번, 5번 틀리면 10분 잠금), 다시 동의(7일 한 번 미룸), 해제 기기 DEV0003. 초대 링크 24시간·한 번(F-08).
 - 새 표(안): notice·notice_read·banner·transfer·policy_doc·admin_audit·job_run·push_log·event_trace, P1 app_config·config_release·scenario_rule·scenario_rev.
 - 보관: 문의 본문·사진 1년(purge_at), 읽은 값 공유분은 문의 종료 즉시 삭제, 약관은 policy_doc 판으로.
