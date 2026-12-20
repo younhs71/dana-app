@@ -25,9 +25,9 @@ on:
     paths-ignore: ['docs/**', '**/*.md', '!docs/model/**', '!docs/ontology/**', '!docs/trace/**', '!docs/다나_데이터사전_v*', '!docs/다나_프로그램목록_v*', '!docs/다나_테스트시나리오_v*']
   pull_request:
     paths-ignore: ['docs/**', '**/*.md', '!docs/model/**', '!docs/ontology/**', '!docs/trace/**', '!docs/다나_데이터사전_v*', '!docs/다나_프로그램목록_v*', '!docs/다나_테스트시나리오_v*']
-  # 짝수 정시 KST = UTC 홀수 시. GitHub 예약은 몇 분 늦을 수 있다
+  # 낮 짝수 정시 KST 10·12·14·16·18·20시 = UTC 1·3·5·7·9·11시. 야간(20~09시)은 병합마다 바로 배포하므로 예약은 20시까지만(20시 예약이 낮에 모인 것을 마무리). 예약은 몇 분 늦을 수 있다
   schedule:
-    - cron: '0 1-23/2 * * *'
+    - cron: '0 1,3,5,7,9,11 * * *'
   workflow_dispatch:
     inputs:
       send_apk_mail:
