@@ -592,7 +592,15 @@ export function MedNew(props: {
               <div key={m.id} className={m.unknown ? 'card row mn-unknown' : 'card row'} data-testid="MN32-med">
                 <span className="grow">
                   <span className="title">{shortName(m.name)}</span>
-                  <span className="meta">{m.unknown ? '아직 몰라요' : medLine(m)}</span>
+                  <span className="meta">
+                    {m.unknown ? (
+                      '아직 몰라요'
+                    ) : m.slotCheck ? (
+                      <span className="guess">{medLine(m)} 추정</span>
+                    ) : (
+                      medLine(m)
+                    )}
+                  </span>
                   {m.unknown && (m.nameChoices?.length ?? 0) > 0 && (
                     <span className="chips">
                       {m.nameChoices!.map((c) => (
@@ -1639,7 +1647,7 @@ function MedSheet(props: {
         focus={!m.name.trim() ? 'mn321-name' : 'mn321-slots'}
         onClick={() =>
           props.onSave(
-            { ...m, name: m.name.trim(), daysCheck: undefined },
+            { ...m, name: m.name.trim(), daysCheck: undefined, slotCheck: undefined },
             props.med && focus
               ? (() => {
                   const was = props.med.lines.find((l) => l.id === focus.id)?.amount ?? amount
