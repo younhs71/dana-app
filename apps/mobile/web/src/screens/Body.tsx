@@ -107,6 +107,7 @@ export function SymptomRecord(props: {
   const [lasted, setLasted] = useState<number | null>(null)
   const [long, setLong] = useState(false)
   const [needSev, setNeedSev] = useState(false)
+  const [photoHint, setPhotoHint] = useState(false)
   const { tryLeave, guard } = useLeaveGuard(Boolean(place || word))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
@@ -275,10 +276,9 @@ export function SymptomRecord(props: {
             {/* D-046 S1 사진 자리(0.81처럼 기록하기 옆 아이콘). 사진·영상은 1.5단계 */}
             <button
               className="btn sq"
-              disabled
               data-testid="S1-photo"
-              aria-label="사진 더하기 · 다음 업데이트에서 쓸 수 있어요"
-              title="다음 업데이트에서 쓸 수 있어요"
+              aria-label="사진 더하기"
+              onClick={() => setPhotoHint(true)}
             >
               <Badge d={ICONS.camera} small />
             </button>
@@ -286,6 +286,11 @@ export function SymptomRecord(props: {
               기록하기
             </button>
           </div>
+        )}
+        {photoHint && (
+          <p className="notice" role="status" data-testid="S1-photo-hint">
+            사진은 다음 업데이트에서 쓸 수 있어요
+          </p>
         )}
         <button className="sym-link" onClick={() => tryLeave(props.editList)}>
           아픈 곳 목록 고치기

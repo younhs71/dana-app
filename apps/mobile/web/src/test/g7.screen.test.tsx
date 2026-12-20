@@ -27,6 +27,8 @@ describe('G7 아픈 곳 기록 시트', () => {
     expect(sheet.getAttribute('role')).toBe('dialog')
     expect(sheet.className).toContain('sym-sheet')
     expect(screen.getByTestId('S1-photo')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('S1-photo'))
+    expect(screen.getByTestId('S1-photo-hint').textContent).toContain('다음 업데이트')
     expect(screen.queryByText(/곳과 세기만 고르면/)).toBeNull()
     expect(screen.queryByRole('button', { name: '30분쯤' })).toBeNull()
     fireEvent.click(screen.getByTestId('S1-lasted'))
