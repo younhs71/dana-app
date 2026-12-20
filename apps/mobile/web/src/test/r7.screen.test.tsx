@@ -53,7 +53,12 @@ describe('R7', () => {
   })
   it('D-1220-MED1 같이 기록 보호자는 역할을 읽는 동안에도 보기만 안내가 뜨지 않음', async () => {
     const { ctx, me, people } = await me1()
-    const kid = await people.createOther({ display_name: '하늘', birth_year: 2016, relation: 'child', phone_kind: 'child' })
+    const kid = await people.createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
     const link = (await ctx.store.select('care_link', { person_id: kid, guardian_id: me }))[0]
     await ctx.store.write('care_link', { id: link.id, permission: 'manage' })
     renderWith(<PlaceList onBack={vi.fn()} />, ctx, me, kid)
