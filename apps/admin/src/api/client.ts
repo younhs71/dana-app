@@ -35,3 +35,10 @@ export async function call<T>(
 
 export type Me = { alias: string; role: string; role_word: string }
 export const getMe = (onWaking?: (on: boolean) => void) => call<Me>('/me', { onWaking })
+
+/** 빌드가 싣는 정적 글 파일(예: /graph/structure.html)을 글로 받는다. /admin/api가 아니라 화면 파일이라 오류 본문은 없다 */
+export async function getStaticText(path: string): Promise<string> {
+  const r = await fetch(path, { credentials: 'same-origin' })
+  if (!r.ok) throw new Error(String(r.status))
+  return r.text()
+}
