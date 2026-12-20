@@ -677,7 +677,7 @@ export function FamilyList(props: {
   onBack: () => void
   invite: () => void
   join?: () => void
-  /** 명세 v4.21 X3 '새 폰 이어 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
+  /** 명세 v4.21 X3 '새 폰 연결해 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
   move?: (person: string, who: string) => void
   /** 보호자 폰 '내가 챙기는 사람' 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
   info?: (who: string) => void
@@ -749,7 +749,7 @@ export function FamilyList(props: {
       live = false
     }
   }, [app.people, app.person, subject?.phone_kind])
-  // M2 '새 폰 이어 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
+  // M2 '새 폰 연결해 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
   // 보호자 폰이면 챙기는 환자(본인 폰 · 아이 폰, 폰 없는 가상 환자는 빼고). 서버도 이어진 쌍만 받는다
   const moveTargets: { id: string; who: string }[] =
     app.person === app.me
@@ -783,8 +783,8 @@ export function FamilyList(props: {
         <div className="card soft" role="status">
           <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
           {phone.linked
-            ? `· 이어짐${phone.linkedAt ? ` (${monthDay(localDay(phone.linkedAt))} ${hhmm(phone.linkedAt)})` : ''}`
-            : '· 아직 이어지지 않았어요'}
+            ? `· 연결됨${phone.linkedAt ? ` (${monthDay(localDay(phone.linkedAt))} ${hhmm(phone.linkedAt)})` : ''}`
+            : '· 아직 연결되지 않았어요'}
           {phone.lastSeenAt && (
             <small className="sub">
               {' '}
@@ -904,7 +904,7 @@ export function FamilyList(props: {
         // 명세 v4.21 X3 · B4 v4.17: 예전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
         <div className="card row" data-testid="X7L-move">
           <span className="grow">
-            <strong>새 폰 이어 주기</strong>
+            <strong>새 폰 연결해 주기</strong>
             <br />
             <small className="sub">{fill('폰을 바꾸는 가족에게 {family_minutes}분짜리 번호를 만들어 줘요')}</small>
           </span>

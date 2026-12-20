@@ -1,8 +1,8 @@
 import { setFor } from '../app/personKeys'
 import { FailNote } from './Help'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { nameOf, useApp } from '../app/context'
-import { InviteError, type Invite } from '../data/invites'
+import { InviteError, type Invite, type InvitePreview } from '../data/invites'
 import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
 import { josa } from '../app/josa'
 import { Ask, CodeInput, ScanButton } from '../ui/intro'
@@ -52,7 +52,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
   if (inv)
     return (
       <Screen id="X3i" title="가족 초대" onBack={props.onBack}>
-        <Question q="이 코드를 받은 폰에 넣어요" why="받은 폰의 '6자리 코드로 이을게요'에 넣거나, QR을 찍어요." />
+        <Question q="이 코드를 받은 폰에 넣어요" why="받은 폰의 '6자리 코드로 연결할게요'에 넣거나, QR을 찍어요." />
         <InviteCode
           inv={inv}
           who={role === 'patient_phone' ? `${name} 폰에 넣을 코드` : '가족에게 알려 줄 코드'}
@@ -94,8 +94,8 @@ export function FamilyInvite(props: { onBack: () => void }) {
           title={`${name} 폰`}
           sub={
             person?.phone_kind === 'child'
-              ? `${name} 폰이 이 기록과 이어져요 · 큰 버튼으로 답해요`
-              : `${name} 폰이 이 기록과 이어져요 · 대화와 기록이 그대로 이어져요`
+              ? `${name} 폰이 이 기록과 연결돼요 · 큰 버튼으로 답해요`
+              : `${name} 폰이 이 기록과 연결돼요 · 대화와 기록이 그대로 연결돼요`
           }
           onClick={() => setRole('patient_phone')}
         />
@@ -134,7 +134,7 @@ export function tokenOf(text: string): string | null {
 export function InviteAccept(props: {
   onBack: () => void
   /** relation: 초대에 담긴 관계(보호자 폰일 때, 설계 v4.1 R-03 — OGM의 처음 값) */
-  onDone: (me: string, role: string, relation?: string) => void
+  onDone: (me: string, role: string, relation?: string, personName?: string) => void
   link?: string | null
   /** 정의 v4.2 1.1: 들어온 길이 받을 초대 역할(보호자 길 OG1 = guardian_phone, 환자 길 OP1s = patient_phone) */
   expect?: 'guardian_phone' | 'patient_phone'
@@ -147,6 +147,21 @@ export function InviteAccept(props: {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // OGL: 받아들이기 전에 누가 불렀는지 · 관계 · 할 수 있는 일을 보여 준다(D-758-06). 못 읽으면 예전 글만
+  const [pv, setPv] = useState<InvitePreview | null>(null)
+  const { invites } = app
+  useEffect(() => {
+    setPv(null)
+    if (!link) return
+    let live = true
+    invites
+      .preview(link)
+      .then((v) => live && setPv(v))
+      .catch((e) => live && e instanceof InviteError && setError(e.message))
+    return () => {
+      live = false
+    }
+  }, [link, invites])
   async function go(linkToken = link) {
     setBusy(true)
     setError('')
@@ -169,7 +184,7 @@ export function InviteAccept(props: {
       app.setMe(me)
       app.setPerson(out.person_id)
       app.bump()
-      props.onDone(me, out.role, out.relation)
+      props.onDone(me, out.role, out.relation, out.person_name)
     } catch (e) {
       setError(e instanceof InviteError ? e.message : failMessage(e, '연결하지 못했어요. 다시 눌러 주세요'))
     } finally {
@@ -187,7 +202,7 @@ export function InviteAccept(props: {
       footer={
         <>
           <Next
-            label={busy ? '잇는 중…' : link ? '받아들이고 연결하기' : '연결하기'}
+            label={busy ? '연결하는 중…' : '연결하기'}
             disabled={(!link && code.length !== 6) || busy}
             why={!link && code.length !== 6 ? '6자리를 모두 넣어 주세요' : undefined}
             focus="code-input"
@@ -202,11 +217,33 @@ export function InviteAccept(props: {
       }
     >
       {link ? (
-        <Ask
-          kicker="초대 링크로 열었어요"
-          q="가족이 보낸 초대예요"
-          why="받아들이면 같은 기록을 보고, 많이 아플 때나 약 기록이 없을 때 알림을 받아요."
-        />
+        <>
+          <Ask
+            kicker="초대 링크로 열었어요"
+            q={
+              pv?.person_name
+                ? `${pv.person_name} 님이 ${pv.role === 'patient_phone' ? '폰을 이어 달라고' : '보호자로'} 불렀어요`
+                : '가족이 보낸 초대예요'
+            }
+            why="연결하면 기록을 같이 보고, 많이 아플 때나 약을 안 먹었을 때 알림을 받아요."
+          />
+          {pv && pv.role === 'guardian_phone' && (
+            <div className="group" data-testid="OGL-table">
+              <div className="kv">
+                <span>관계</span>
+                <b>{pv.relation || '가족'}</b>
+              </div>
+              <div className="kv">
+                <span>할 수 있는 일</span>
+                <b>{pv.permission === 'view' ? '보기만' : '보기와 같이 기록'}</b>
+              </div>
+              <div className="kv">
+                <span>알림</span>
+                <b>많이 아플 때, 약을 안 먹었을 때</b>
+              </div>
+            </div>
+          )}
+        </>
       ) : (
         <>
           <Ask

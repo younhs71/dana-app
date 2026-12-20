@@ -24,7 +24,7 @@ export function PeopleList(props: { onBack: () => void; open: (person: string) =
           const count = meds.filter((m) => m.person_id === id && !m.deleted_at && !m.is_prn && !m.ended_at).length
           const sub = [
             personCaption(p, app.me),
-            p.phone_kind === 'child' ? '아이 폰 이어짐' : '',
+            p.phone_kind === 'child' ? '아이 폰 연결됨' : '',
             p.large_text === true || p.large_text === 1 ? '크게 보기' : '',
             count ? `약 ${count}개` : '',
             guardians.length ? `보호자 ${guardians.join('·')}` : '',

@@ -216,7 +216,7 @@ def _manual_done(db: Session, t: Transfer) -> None:
         if ticket is None:
             return
         support.operator_reply(
-            db, str(ticket.id), "새 폰으로 옮겼어요. 기록 · 약 · 가족 연결이 새 폰에서 그대로 이어져요."
+            db, str(ticket.id), "새 폰으로 옮겼어요. 기록 · 약 · 가족 연결이 새 폰에서 그대로 연결돼요."
         )
         support.set_stage(db, str(ticket.id), "closed")
         db.flush()

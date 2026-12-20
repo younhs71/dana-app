@@ -102,6 +102,16 @@ def renew_invite_code(
     return out
 
 
+class PreviewIn(BaseModel):
+    link_token: str
+
+
+@router.post("/invites/preview")
+def preview_invite(body: PreviewIn, device: Device = Depends(current_device), db: Session = Depends(get_db)) -> dict:
+    """OGL: 받아들이기 전 초대 내용 미리보기(읽기만). 링크가 열쇠라 기기만 확인한다."""
+    return people.preview_invite(db, body.link_token)
+
+
 @router.post("/invites/accept")
 def accept_invite(
     body: AcceptIn,

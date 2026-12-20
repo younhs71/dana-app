@@ -282,6 +282,41 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
     expect(at()).toBe('OGC')
   }
   const guardian = vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone' }))
+  it('UT-OGL-02 · D-758-06: 초대 링크로 열면 "○○ 님이 보호자로 불렀어요"와 관계·할 수 있는 일·알림 표', async () => {
+    const preview = vi.fn(async () => ({
+      role: 'guardian_phone',
+      person_name: '민지',
+      relation: '엄마',
+      permission: 'manage',
+    }))
+    renderWith(<Onboarding onDone={vi.fn()} link="tok-1" />, makeCtx(withInv({ preview })))
+    expect(await screen.findByText('민지 님이 보호자로 불렀어요')).toBeTruthy()
+    expect(preview).toHaveBeenCalledWith('tok-1')
+    const table = screen.getByTestId('OGL-table').textContent ?? ''
+    expect(table).toContain('엄마')
+    expect(table).toContain('보기와 같이 기록')
+    expect(table).toContain('많이 아플 때, 약을 안 먹었을 때')
+  })
+  it('UT-OGL-03 · D-758-06: 보기만 초대는 "보기만"', async () => {
+    const preview = vi.fn(async () => ({
+      role: 'guardian_phone',
+      person_name: '민지',
+      relation: '아빠',
+      permission: 'view',
+    }))
+    renderWith(<Onboarding onDone={vi.fn()} link="tok-2" />, makeCtx(withInv({ preview })))
+    await screen.findByText('민지 님이 보호자로 불렀어요')
+    expect(screen.getByTestId('OGL-table').textContent).toContain('보기만')
+  })
+  it('UT-OGM-04 · D-758-02: 6자리 코드로 이어도 OGM에 환자 이름("민지 님")', async () => {
+    const accept = vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone', person_name: '민지' }))
+    await toOGC(accept)
+    await type('OGC-code', '123456')
+    await tap('OGC-next')
+    await waitFor(() => expect(at()).toBe('OGM'))
+    expect(document.body.textContent).toContain('민지 님에게 나는')
+    expect(document.body.textContent).not.toContain('가족 님')
+  })
   it('UT-OGC-05: 7자리 입력 시도 → 6자리에서 멈춤', async () => {
     await toOGC(guardian)
     await type('OGC-code', '1234567')
@@ -299,14 +334,14 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
     await tap('OGC-next')
     expect(await screen.findByText('잠시 뒤 다시 해 주세요 · 계속되면 알려 주세요')).toBeTruthy()
   })
-  it('UT-OGC-16: 연결하기 연타 → "잇는 중…" 비활성, 한 번만', async () => {
+  it('UT-OGC-16: 연결하기 연타 → "연결하는 중…" 비활성, 한 번만', async () => {
     const accept = vi.fn(() => new Promise<never>(() => undefined))
     await toOGC(accept)
     await type('OGC-code', '123456')
     fireEvent.click(screen.getByTestId('OGC-next'))
     fireEvent.click(screen.getByTestId('OGC-next'))
     expect(accept).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('OGC-next').textContent).toMatch(/잇는 중/)
+    expect(screen.getByTestId('OGC-next').textContent).toMatch(/연결하는 중/)
   })
   it('UT-OG8-02·UT-OG8-03: 알림 켜러 가기 → OG10 / 알림 없이 계속 → OG10(알림 꺼짐 표시)', async () => {
     await toOGC(guardian)
