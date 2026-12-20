@@ -5,6 +5,7 @@ import { CAMERA_DENIED, isLocked, markMovePending, TransferError, type TransferT
 import { Ask, CodeInput, QrBox, ScanButton } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
 import { setting, useFill } from '../data/settings'
+import { CONSENT_PATH, usePause } from '../ui/ConsentPaused'
 
 /** 잠금(N번 틀림) 시간 — 서버와 같은 설정값(invite_code_minutes, 기본 10분). 잠금 중에는 [옮겨오기]를 끈다(QR은 횟수에 안 셈) */
 const lockMs = () => setting('invite_code_minutes') * 60 * 1000
@@ -161,6 +162,8 @@ export function FamilyMove(props: { person: string; name: string; onBack: () => 
 export function MoveOut(props: { onBack: () => void }) {
   const fill = useFill()
   const app = useApp()
+  // 동의문구 v4.0 3장(G-5): 거둔 동안 적은 기록은 서버에 없어 새 폰으로 옮겨지지 않는다 → 옮기기 전에 알림
+  const pause = usePause(app.me)
   const [t, setT] = useState<TransferTicket | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -207,6 +210,12 @@ export function MoveOut(props: { onBack: () => void }) {
           </>
         )}
         <p className="notice-box">옮기면 이 폰은 로그아웃돼요. 약 알람도 새 폰에서 울려요.</p>
+        {(pause.stopped || pause.held > 0) && (
+          <p className="notice" role="alert" data-testid="X7t-held">
+            {pause.held > 0 ? `이 폰에만 있는 기록 ${pause.held}개는` : '동의를 거둔 동안 적은 기록은'} 서버에 없어 새
+            폰으로 옮겨지지 않아요 · 옮기기 전에 {CONSENT_PATH}에서 다시 동의하면 올라간 뒤 함께 옮겨져요
+          </p>
+        )}
         {/* 명세 v4.21 X7t: 번호 아래 한 줄 경고(일반 글 색, 주황 상자 아님) */}
         <p className="why" data-testid="X7t-keep">
           이 번호는 나만 써요. 다른 사람에게 알려 주지 마세요.

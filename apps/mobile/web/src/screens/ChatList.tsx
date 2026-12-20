@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
 import { hhmm } from '../app/time'
-import { syncHeld, todayIso } from '../data/store'
+import { todayIso } from '../data/store'
+import { ConsentPaused } from '../ui/ConsentPaused'
 import { unreadIn } from '../data/reads'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
@@ -60,8 +61,6 @@ export function ChatList(props: {
     })
   const pull = usePull(app.refresh)
   const links = useRows('care_link', {})
-  const shared = links.some((l) => l.guardian_id !== l.person_id && !l.deleted_at)
-  const held = shared && app.tick >= 0 ? syncHeld() : 0
   // 명세 v4.21 O03a: 새 폰으로 옮긴 뒤 기록을 못 받았으면 '받아 오는 중' 줄 + 자동 다시 받기(15초마다)
   const [moving, setMoving] = useState(movePending)
   useEffect(() => {
@@ -116,13 +115,8 @@ export function ChatList(props: {
           기록을 받아 오는 중이에요 · 인터넷이 이어지면 채워져요
         </p>
       )}
-      {held > 0 && (
-        // 설계 v4.1 R-08: 서버가 '동의 없음'으로 받지 않은 기록을 조용히 버리지 않고 알린다(가족과 연결된 폰만)
-        <p className="notice" role="status" data-testid="C7-held">
-          가족과 나누기 동의가 없어 폰에만 있는 기록이 {held}개 있어요 · 더보기 › 프로필 › 연결 관리에서 ④에 동의하면
-          올라가요
-        </p>
-      )}
+      {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 · 폰에만 있는 기록 안내 — 혼자 쓰는 폰도 보임(옛 C7-held는 가족과 연결된 폰만) */}
+      <ConsentPaused person={app.person} testid="C7-held" />
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)

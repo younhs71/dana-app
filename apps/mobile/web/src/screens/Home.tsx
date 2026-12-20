@@ -15,6 +15,7 @@ import { Everyone } from './Everyone'
 import { GuardianHome } from './GuardianHome'
 import { CheerSheet } from './KidRoom'
 import { josa } from '../app/josa'
+import { ConsentPaused } from '../ui/ConsentPaused'
 
 /** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
 export function Home(props: {
@@ -98,6 +99,8 @@ export function Home(props: {
       {/* 2차 G6: 진한 첫 카드 하나 → 빠른 칸 한 줄 4칸 → 오늘 카드(다나_2차기준_G6G8G7 1장) */}
       {props.openTimer && <TimingBand open={props.openTimer} />}
       {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} />}
+      {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 안내(환자 · 혼자 폰 = 이 폰에만 / 보호자 폰 = 나눔 멈춤) */}
+      <ConsentPaused person={app.person} testid="H1-paused" />
       <TodayCard guardian={guardian} openRoom={props.openRoom} />
       {!guardian && props.openLink && <HomeBanner open={props.openLink} />}
       <HomeMore go={props.go} visit={() => props.go('visit')} />

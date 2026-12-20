@@ -235,7 +235,12 @@ async function syncStep(store: Store) {
 }
 
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
-export const CONSENT_TEXT_VERSION = 'dana-1.0-2026-12-06'
+export const CONSENT_TEXT_VERSION = 'dana-1.1-2026-12-20'
+
+/** D-029: 전화번호가 들어간 첫 문구 판(dana-1.0) 이후 판이면 번호를 적을 수 있다(1.1은 '안 해도 돼요'만 바뀜) */
+export function phoneTextOk(textVersion: unknown): boolean {
+  return /^dana-1\./.test(String(textVersion ?? ''))
+}
 
 /**
  * 지금 동의 문구 판. 문구 속 기간 숫자(지우기 erase_days · 알림 보관 push_ttl_min)가 기본값이면 위 판 그대로(이미 동의한 사람은

@@ -8,6 +8,7 @@ import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
 import { done, slotName, useDoses } from './Dose'
 import { ProxySheet, useRisk } from './KidRoom'
+import { ConsentPaused } from '../ui/ConsentPaused'
 
 /**
  * GM2 보호자 홈 · 사람 탭(와이어프레임 B4 v4.5, 여러 명을 챙길 때): 한 사람만 보는 홈.
@@ -49,6 +50,8 @@ export function GuardianHome(props: {
 
   return (
     <div className="gm2" data-testid="GM2">
+      {/* 동의문구 v4.0 3장: 환자가 기록 나눔을 멈췄으면 옛 기록만 보인다는 한 줄 */}
+      <ConsentPaused person={kid} testid="GM2-paused" />
       {risk && (
         <div className="risk-card" role="alert" data-testid="GM2-risk">
           <b>

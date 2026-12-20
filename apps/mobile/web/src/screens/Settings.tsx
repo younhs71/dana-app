@@ -10,7 +10,7 @@ import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
 import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { consentTextVersion, failMessage, FamilyError, type PhoneInfo } from '../data/people'
+import { consentTextVersion, failMessage, FamilyError, phoneTextOk, type PhoneInfo } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
@@ -420,7 +420,7 @@ export function MyInfo(props: {
   for (const c of consents) if (!latest.has(String(c.kind))) latest.set(String(c.kind), c)
   // D-029: 전화번호가 들어가기 전 문구에 동의했으면, 새 문구에 다시 동의하기 전까지 번호를 새로 적지 않는다
   const sens = latest.get('sensitive')
-  const oldText = !!sens?.granted && String(sens.text_version) !== consentTextVersion()
+  const oldText = !!sens?.granted && !phoneTextOk(sens.text_version)
   const self = subjectId === app.me
   const subjectName = String(me.display_name ?? '')
   const who = self ? '내' : `${subjectName}의`

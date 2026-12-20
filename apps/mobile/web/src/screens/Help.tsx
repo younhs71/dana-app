@@ -28,6 +28,7 @@ import {
 import { Badge, ICONS, Next, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 import { recentChanges } from '../data/changeLog'
+import { usePause } from '../ui/ConsentPaused'
 
 const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
 
@@ -524,6 +525,7 @@ export function AskNew(props: { onBack: () => void; sent: (t: Ticket) => void })
         placeholder="어떤 화면에서 무엇을 하려고 했는지 적어 주세요"
       />
       <PhotoPick screen="X12a" photos={photos} onChange={setPhotos} label="화면 사진 · 선택" />
+      <SupportServerNote screen="X12a" />
       {/* 의료 판단 안내 띠는 늘 보임 */}
       <div className="notice-band prep" role="note" data-testid="X12a-medical">
         <strong>약을 끊거나 바꾸는 건 답할 수 없어요</strong>
@@ -806,6 +808,7 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
       <p className="sub" data-testid="X13-no-health">
         건강 기록 · 약 이름 · 병 이름은 보내지 않아요.
       </p>
+      <SupportServerNote screen="X13" />
       {err && <p className="notice">{err}</p>}
     </Screen>
   )
@@ -899,6 +902,18 @@ export function ReportLink(props: { category: string }) {
 
 /** 서버 오류 안내(D-006 '잠시 뒤 다시 해 주세요') 아래에는 '문제 알리기 ›'(분류 '그 밖') */
 export const SERVER_FAIL = '잠시 뒤 다시 해 주세요 · 계속되면 알려 주세요'
+
+/** 동의문구 v4.0 3장(§1-8): 동의를 거둔 상태에서도 문의 · 신고는 내가 보내는 것이라 서버로 간다 — 거둔 사람에게만 한 줄 */
+function SupportServerNote(props: { screen: string }) {
+  const app = useApp()
+  const p = usePause(app.me)
+  if (!p.stopped) return null
+  return (
+    <p className="sub" data-testid={`${props.screen}-server`}>
+      동의를 거둔 상태여도 보내기를 누르면 적은 내용과 사진은 답을 드리려고 서버에 보관돼요
+    </p>
+  )
+}
 
 export function FailNote(props: { text: string }) {
   return (
