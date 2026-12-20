@@ -557,7 +557,8 @@ function inlineDose(s: string): Dose & { rest: string } {
   take(/(?:^|[\s/])(\d{1,3})\s*일(?![\s]*(?:\d|횟수|투여|분))/, (m) => {
     days = days ?? Number(m[1])
   })
-  if (amount !== null && !okAmount(amount)) amount = null
+  // 물약 'N mL'은 10을 넘기도 한다(시럽 15mL, D-1220-OCR3)
+  if (amount !== null && !(okAmount(amount) || (/^(?:mL|ml|㎖)$/.test(unit) && amount <= 30))) amount = null
   if (times !== null && !okTimes(times)) times = null
   if (days !== null && !okDays(days)) days = null
   return { amount, unit, times, days, rest }
@@ -690,6 +691,10 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   }
   const code = row.text.match(CODE_BEFORE_NAME)?.[1]
   const when = readUsage(others, times)
+  // 물약(시럽 · 현탁액 · 액)은 'N mL'로 적힌 양만 믿는다(희성님 12/20, D-1220-OCR3): 영수증 표 투약량 '1'은
+  // mL가 아니어서(손글씨 15mL) 1mL로 넣으면 틀린 양을 확신하게 된다 → 0(추정, MN31 노랑 '1회 양')으로 묻는다
+  const mlRead = liquidDose || /^(?:mL|ml|㎖)$/.test(unit)
+  if (LIQUID.test(name) && (!mlRead || amount === null)) amount = 0
   return {
     name: full.replace(/\s+/g, ' ').trim(),
     amount: amount ?? 1,

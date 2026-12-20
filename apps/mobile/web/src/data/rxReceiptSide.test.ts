@@ -16,7 +16,7 @@ describe('옆으로 찍은 영수증 표 + 복약안내 칸 약봉투(D-1220-OCR
       ['사아자정 10mg', 1, 2, 3],
       ['차카타정', 0.5, 3, 3],
       ['파하가캡슐', 1, 3, 3],
-      ['나다라마시럽', 1, 3, 3],
+      ['나다라마시럽', 0, 3, 3],
       ['가상나라다마바사아자하하정', 1, 3, 3],
     ])
   })
@@ -33,5 +33,13 @@ describe('옆으로 찍은 영수증 표 + 복약안내 칸 약봉투(D-1220-OCR
     )
     const last = parseEnvelope(noCut, '2026-02-10').meds.find((m) => m.name.startsWith('가상'))!
     expect([last.times, last.days]).toEqual([null, null])
+  })
+
+  it('물약은 mL로 적힌 양만 믿는다(D-1220-OCR3): 단위 없는 표 숫자면 0(추정)으로 묻는다', () => {
+    const one = (t: string) => parseEnvelope([{ text: t }], '2026-02-10').meds[0]
+    expect(one('가나시럽 10mL 3 5').amount).toBe(10)
+    expect(one('가나시럽 1회 15mL 1일 3회 5일분').amount).toBe(15)
+    expect(one('가나시럽 1 3 5').amount).toBe(0)
+    expect(one('가나정 1 3 5').amount).toBe(1)
   })
 })
