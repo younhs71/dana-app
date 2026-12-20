@@ -161,6 +161,24 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
       true,
     )
   })
+  it('UT-OP11-03b(D-758-07): 엄마를 고르면 초대 만들기에 관계 "엄마"를 보냄, 기타는 안 보냄', async () => {
+    const mk = vi.fn(async () => INV)
+    await toOP11(withInv({ create: mk as never }))
+    await tap('OP11-chip-엄마')
+    await tap('OP11-agree-share')
+    await tap('OP11-next')
+    await waitFor(() => expect(mk).toHaveBeenCalled())
+    expect((mk.mock.calls as unknown as unknown[][])[0][3]).toBe('엄마')
+  })
+  it('UT-OP11-03c(D-758-07): 기타는 관계를 안 보냄(Family와 같은 규칙)', async () => {
+    const mk = vi.fn(async () => INV)
+    await toOP11(withInv({ create: mk as never }))
+    await tap('OP11-chip-기타')
+    await tap('OP11-agree-share')
+    await tap('OP11-next')
+    await waitFor(() => expect(mk).toHaveBeenCalled())
+    expect((mk.mock.calls as unknown as unknown[][])[0][3]).toBeUndefined()
+  })
   it('UT-OP11-04: 서버 꺼짐 → 오류 문구, 화면 유지', async () => {
     await toOP11(withInv({ create: () => Promise.reject(new Error('x')) }))
     await tap('OP11-chip-배우자')
