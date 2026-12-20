@@ -38,6 +38,7 @@ import {
 import { BODY } from './HomeFirst'
 import { symptomLine } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
+import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
 
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
@@ -603,19 +604,22 @@ export function ChatRoom(props: {
   function renderMsg(m: Row): ReactNode {
     if (m.scenario_code === 'SC12' && m.state === 'open')
       return (
-        <Say>
-          <strong>알림이 늦게 올 수 있어요</strong>
-          <span className="sub">폰 설정에서 &lsquo;정확한 알람&rsquo;이 꺼져 있으면 약 알림이 몇 분 늦게 와요.</span>
-          <div className="btn-row">
-            <button className="btn pri" onClick={() => answer(m, { label: '고치기', action: 'open_phone_settings' })}>
-              정확한 알람 켜기
-            </button>
-            <button className="btn" onClick={() => answer(m, { label: '나중에', action: 'close_no_record' })}>
-              나중에
-            </button>
-          </div>
-          <ReportLink category="alarm" />
-        </Say>
+        <>
+          <Say>
+            <strong>알림이 늦게 올 수 있어요</strong>
+            <span className="sub">폰 설정에서 &lsquo;정확한 알람&rsquo;이 꺼져 있으면 약 알림이 몇 분 늦게 와요.</span>
+            <div className="btn-row">
+              <button className="btn pri" onClick={() => answer(m, { label: '고치기', action: 'open_phone_settings' })}>
+                정확한 알람 켜기
+              </button>
+              <button className="btn" onClick={() => answer(m, { label: '나중에', action: 'close_no_record' })}>
+                나중에
+              </button>
+            </div>
+            <ReportLink category="alarm" />
+          </Say>
+          {botTimeOn() && <span className="stamp">{hhmm(String(m.created_at ?? ''))}</span>}
+        </>
       )
     // D-030 내가 쓴 말만 오른쪽, 가족·아이가 쓴 말은 왼쪽에 누가 썼는지
     const mine = !m.sender_id || m.sender_id === app.me
@@ -684,7 +688,12 @@ export function ChatRoom(props: {
     return m.sender_kind === 'yeonami' || m.sender_kind === 'system' ? (
       <>
         {/* B4 v4.14: 답한 말풍선은 시각을 오른쪽 옆에, 버튼이 있는 물음 카드는 카드 아래 그대로 */}
-        <Say past={!open && scenario} ask={open && scenario} stamp={scenario && !open ? stamp : undefined}>
+        {/* 12/20 희성님: 여남이 말풍선에도 보낸 시각(당분간). 켜고 끄기는 서버 스위치 bot_time(관리자 · 배포 정책) */}
+        <Say
+          past={!open && scenario}
+          ask={open && scenario}
+          stamp={scenario ? (!open ? stamp : undefined) : botTimeOn() ? stamp : undefined}
+        >
           {body}
         </Say>
         {scenario && open && stamp}

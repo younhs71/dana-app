@@ -32,6 +32,7 @@ import { setNoticesApi, type NoticeItem } from './data/notices'
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
+import { noteSwitches } from './app/switches'
 import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
@@ -658,12 +659,13 @@ function Root() {
       setVersionCall(
         native
           ? async () => {
-              const r = await api<{ update_native?: boolean; drug_dict?: string }>({
+              const r = await api<{ update_native?: boolean; drug_dict?: string; switches?: Record<string, boolean> }>({
                 method: 'GET',
                 path: '/v1/app/version',
               })
               if (r.data?.update_native) markUpdateRequired()
               noteDictVersion(r.data?.drug_dict)
+              noteSwitches(r.data?.switches)
               return r.status
             }
           : null,
