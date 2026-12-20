@@ -8,6 +8,7 @@ import { josa } from '../app/josa'
 import type { Dose, Row } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso } from '../data/store'
+import { earlyMs, minutesLabel, snoozeDefault, useSetting } from '../data/settings'
 import { ICONS, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -201,8 +202,8 @@ export function useDoseAnswer(dose: Dose, now: Date) {
   return {
     yes: self ? '먹었어요' : child ? '먹였어요' : '대신 적기',
     laterLabel: child ? '조금 뒤에' : '조금 있다가',
-    // 예정보다 1시간 넘게 이르면 한 번 더 묻는다(C1 예외)
-    taken: () => (planned.getTime() - now.getTime() > 3600_000 ? setSheet('early') : void answer('taken')),
+    // 예정보다 1시간(early_record_hours) 넘게 이르면 한 번 더 묻는다(C1 예외)
+    taken: () => (planned.getTime() - now.getTime() > earlyMs() ? setSheet('early') : void answer('taken')),
     /** 약 시각 전 카드의 '일찍 먹었어요' — 한 번 더 묻고 적는다 */
     early: () => setSheet('early'),
     skip: () => void answer('not_taken'),
@@ -524,18 +525,20 @@ function PillIcon() {
   )
 }
 
-/** C9 조금 있다가(와이어프레임 B4 v4.5): 3칸 2줄 — 10·20·30분·1시간·식사 뒤(30분)·직접. 누르면 바로 미룸 */
+/**
+ * C9 조금 있다가(와이어프레임 B4 v4.5): 3칸 2줄 — 10·20·30분·1시간·식사 뒤(30분)·직접. 누르면 바로 미룸.
+ * 분 선택지는 설정 키 snooze_choices(기본 10·20·30·60, S3), 처음 고름은 snoozeDefault(30분)
+ */
 export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: () => void }) {
+  const choices = useSetting('snooze_choices')
+  const first = snoozeDefault(choices)
   const [custom, setCustom] = useState('45')
   const [direct, setDirect] = useState(false)
   // D-091: 빈칸 · 0 · 600 넘음은 막음(1분 이상)
   const mins = Number(custom)
   const okMin = custom.trim() !== '' && Number.isFinite(mins) && mins >= 1 && mins <= 600
   const opts: [number, string][] = [
-    [10, '10분 뒤'],
-    [20, '20분 뒤'],
-    [30, '30분 뒤'],
-    [60, '1시간 뒤'],
+    ...choices.map((m): [number, string] => [m, `${minutesLabel(m)} 뒤`]),
     [30, '식사 뒤'],
   ]
   return (
@@ -544,7 +547,7 @@ export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: 
         {opts.map(([m, label]) => (
           <button
             key={label}
-            className={label === '30분 뒤' && !direct ? 'btn primary' : 'btn'}
+            className={m === first && label !== '식사 뒤' && !direct ? 'btn primary' : 'btn'}
             onClick={() => props.onPick(m)}
           >
             {label}

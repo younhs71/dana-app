@@ -2,6 +2,7 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { todayIso } from '../data/store'
+import { earlyMs, fillText } from '../data/settings'
 import { now as nowMs } from '../app/clock'
 import { countDone, done, slotName, todayState, useDoseLine, useDoses } from './Dose'
 import { useActivePauses } from './Pause'
@@ -80,7 +81,7 @@ export function SelfFirstCard(props: { addMed: () => void }) {
       </div>
     )
   }
-  const soon = at(next) - nowMs() <= 3600_000
+  const soon = at(next) - nowMs() <= earlyMs()
   return (
     <div className="first-card" data-testid="H1-first">
       <div className="fc-top row">
@@ -105,7 +106,7 @@ export function SelfFirstCard(props: { addMed: () => void }) {
           {app.person && <PartialButton link dose={next} personId={app.person} label="일부만 먹었어요" />}
         </>
       ) : (
-        <div className="fc-note">1시간 전부터 적을 수 있어요</div>
+        <div className="fc-note">{fillText('{early_hours}시간 전부터 적을 수 있어요')}</div>
       )}
     </div>
   )
