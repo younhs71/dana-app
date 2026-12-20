@@ -1081,9 +1081,26 @@ function Amount(props: { line: DoseLine; unit: string }) {
   return props.line.guess ? <span className="guess">{t} 추정</span> : <>{t}</>
 }
 
+/**
+ * 카드 한 줄 요약: 시간 · 1회 양 · 며칠분. 같은 약 여러 줄(D-828-02)은 줄을 모두 보이고, 1회 양이나 며칠분이 줄마다
+ * 다르면 같은 값끼리 묶어 ' / '로 나눔(예: '자기 전 · ½정 · 206일 / 점심 · 저녁 · 1정 · 30일')
+ */
 function medLine(m: DraftMed): string {
-  const when = m.prn ? '필요할 때' : m.lines.map((l) => (l.slot ? SLOT_NAME[l.slot] : l.time)).join(' · ')
-  return `${when} · ${amountText(m.lines[0]?.amount ?? 1, m.unit)}${m.days ? ` · ${m.days}일` : ''}`
+  const tail = (amount: number, days: number | null | undefined) =>
+    `${amountText(amount, m.unit)}${days ? ` · ${days}일` : ''}`
+  if (m.prn) return `필요할 때 · ${tail(m.lines[0]?.amount ?? 1, m.days)}`
+  const groups: { key: string; when: string[]; amount: number; days: number | null | undefined }[] = []
+  for (const l of m.lines) {
+    const days = l.days ?? m.days
+    const key = `${l.amount}|${days ?? ''}`
+    const g = groups.find((x) => x.key === key) ?? groups[groups.push({ key, when: [], amount: l.amount, days }) - 1]
+    g.when.push(l.slot ? SLOT_NAME[l.slot] : (l.time ?? ''))
+  }
+  if (groups.length <= 1) {
+    const when = m.lines.map((l) => (l.slot ? SLOT_NAME[l.slot] : l.time)).join(' · ')
+    return `${when} · ${tail(m.lines[0]?.amount ?? 1, m.days)}`
+  }
+  return groups.map((g) => `${g.when.join(' · ')} · ${tail(g.amount, g.days)}`).join(' / ')
 }
 
 /** MN31 읽은 결과(명확): 요약 + 시간 칸 카드 */
