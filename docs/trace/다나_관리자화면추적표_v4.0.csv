@@ -23,3 +23,4 @@ N12,오류·안내 메시지(조회),12,P0,A6,ADM-N12,apps/admin/src/screens/ops
 N13,공지사항 목록·쓰기,13,P0,A6,ADM-N13,apps/admin/src/screens/ops/Notices.tsx,SRV-ADM-13,X17·X17a·C12,AT-ADM-N13-01~,EM-ADM-10(중요 공지 → X17·C12 알림),와이어프레임 v4.2 | 개발 화면(1280×900),개발 끝·판정 대기
 N14,홈·배너,14,P0,A6,ADM-N14,apps/admin/src/screens/ops/Banners.tsx,SRV-ADM-14,H1,AT-ADM-N14-01~,EM-ADM-11(배너 → H1) · RD-ADM-02(큰 글씨),와이어프레임 v4.2 | 개발 화면(1280×900),개발 끝·판정 대기
 AUDIT,"감사 이력(와이어프레임에 없는 새 화면, A6 제안 1)",10,P0,A6,ADM-AUDIT,apps/admin/src/screens/ops/Audit.tsx,SRV-ADM-11,,AT-ADM-AUDIT-01,,새 화면(1280×900),개발 끝·판정 대기
+GRAPH,"구조 그래프(와이어프레임에 없는 새 화면, 희성님 12/20)",15,P0,A7,ADM-GRAPH,apps/admin/src/screens/ops/Graph.tsx,,,AT-ADM-GRAPH-01~02,,새 화면(1280×900),개발 끝·판정 대기
