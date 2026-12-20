@@ -639,6 +639,8 @@ jobs:
         run: |
           R="repos/${{ github.repository }}/git/refs"
           CUR=$(gh api "$R/tags/deployed" --jq .object.sha 2>/dev/null || true)
+          # 태그가 없을 때 gh가 오류 본문을 표준출력에 내므로 40자리 해시인 것만 받는다
+          [[ "$CUR" =~ ^[0-9a-f]{40}$ ]] || CUR=""
           if [ -z "$CUR" ]; then
             gh api -X POST "$R" -f ref=refs/tags/deployed -f sha="$GITHUB_SHA" >/dev/null
           elif [ "$CUR" != "$GITHUB_SHA" ]; then
