@@ -132,6 +132,10 @@
 }
 .mn-range .field {
   flex: 1;
+  min-width: 0; /* D-828-03: 두 칸이 시트 폭을 넘어 끝 칸이 화면 밖으로 밀리지 않게 */
+}
+.mn-range .field input {
+  min-width: 0;
 }
 /* R-1220-01: 며칠분 · 기간 칸 — 입력은 숫자만, 단위('일' · '일째')는 숫자 바로 뒤 글자(지워지지 않음). 모양은 와이어프레임 '3일' 그대로 */
 .field.has-unit.filled input {

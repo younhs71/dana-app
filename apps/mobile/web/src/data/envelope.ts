@@ -85,6 +85,8 @@ export interface Candidate {
   readTwice?: boolean
   /** 약 줄 아래 따로 찍힌 복용법 줄('1일 3회 4일분')에서 가져온 횟수 · 일수(약 설명 칸 이름에 붙기도 함) */
   borrowed?: boolean
+  /** 용법 칸의 날짜 범위('1-23일' · '매월 1~23일') = 매달 N~M일만(희성님 12/20 D-828-04, 노랑 확인) */
+  monthDays?: { from: number; to: number }
 }
 
 export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
@@ -122,7 +124,7 @@ export function readUsage(text: string, times: number | null): Usage | undefined
     if (m) found.push({ slot, at: m.index!, before: Boolean(m[1]) })
     return m
   }
-  const lunch = meal('점심', 'lunch')
+  const lunch = meal('(?:점심|정심|점십)', 'lunch') // '정심' · '점십' 오인식(D-828-02)
   const dinner = meal('저녁', 'dinner')
   // '점심, 저녁 식사 30분 전'처럼 식전이 뒤에 한 번만 적힌 것: 사이에 다른 말이 없으면 점심도 식전
   const l = found.find((f) => f.slot === 'lunch')
@@ -472,7 +474,7 @@ const STRENGTH =
 const UNIT = '(정|캡슐|포|mL|ml|㎖|알|T|C|봉)'
 
 /** 약품 코드(예: D12345678)와 '(약)' 같은 머리말은 줄에서 뺀다 */
-const PREFIX = /(?:^|\s)(?:[A-Z]?\d{6,}\s*)?\(\s*약\s*\)\s*|(?:^|\s)[A-Z]?\d{6,}(?=\s)/g
+const PREFIX = /(?:^|\s)[-|.·']?(?:[A-Z]?\d{6,}\s*)?\(\s*약\s*\)\s*|(?:^|\s)[A-Z]?\d{6,}(?=\s)/g
 
 // 처방전은 '약이름 정 [함량]'처럼 제형 앞을 띄워 쓴다 → 붙여서 찾는다
 const SPACED_FORM = new RegExp(`([가-힣A-Za-z0-9])\\s(${FORMS.join('|')})(?=\\s*[\\[(\\d]|\\s*$)`, 'g')
@@ -713,7 +715,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
 }
 
 // 이름 바로 앞 보험 코드: '641601920 (약) 약이름…'(글자 인식이 첫 숫자를 영문으로 읽기도 함 'D73400340')
-const CODE_BEFORE_NAME = /(?:^|\s)([A-Z]?\d{8,9})\s*(?:\(\s*약\s*\)\s*)?(?=[가-힣A-Za-z])/
+const CODE_BEFORE_NAME = /(?:^|\s|[-|.·'])([A-Z]?\d{8,9})\s*(?:\(\s*약\s*\)\s*)?(?=[가-힣A-Za-z])/
 
 const core = (n: string) => n.replace(/\s+/g, '').replace(/\d+(?:\.\d+)?(?:mg|mcg|g|ml|mL)/gi, '')
 
@@ -911,12 +913,16 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
 
   const stubs: { stub: string; dose: Candidate }[] = []
   let lastMedRow = -100
+  const medRows: { row: number; med: Candidate }[] = []
   // 영수증 표(머리말 아래 '약 이름 + 양·횟수·일수' 줄)가 있으면 그 줄을 먼저 읽는다: 같은 약이 복약안내 칸에
   // 다시 나오면 표의 값이 남고(먼저 넣은 값이 이김), 안내 칸에서는 빈 값만 채운다
   const order = table ? [...table.rows, ...[...rows.keys()].filter((i) => !table.rows.includes(i))] : [...rows.keys()]
+  const footer = footerRow(rows)
   for (const rowNo of order) {
     const r = rows[rowNo]
     const t = r.text
+    // 처방전 표 아래 조제 내역 칸('조제 약사 성명' → '약-4정' 오인식, D-828-01)은 약 후보가 아니다. 날짜만 본다
+    const belowTable = rowNo > footer
     // 날짜 안 숫자 사이 빈칸('2026-1 1-10')은 날짜를 찾을 때만 붙인다
     const dt = t.replace(/(\d) (?=\d)/g, '$1')
     const kw = dt.search(DATE_LABEL)
@@ -940,7 +946,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
         : inTable
           ? table!.header
           : header
-    const med = readMed(r, hdr)
+    const med = belowTable ? null : readMed(r, hdr)
     // 영수증 표 이름 칸이 좁아 제형 끝말이 잘린 줄('…메부틴: 1 3 3', D-1220-OCR2): 이름 조각 + 숫자만이면
     // 따로 모았다가, 사진의 다른 곳(복약안내 칸)에서 그 이름으로 시작하는 약을 하나만 찾으면 그 약 값으로 쓴다
     const cut = med ? null : t.match(/^([가-힣]{5,})\s*[:;.·…]?\s+((?:(?:½|\d+(?:\.\d+)?)\s*){2,3})$/)
@@ -949,6 +955,13 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       if (dose && (dose.times !== null || dose.days !== null)) stubs.push({ stub: cut[1], dose })
     }
     if (!med) {
+      if (belowTable) continue
+      // 약 줄 바로 아래(3줄 안) 따로 적힌 날짜 범위('1-23일')는 위쪽 가장 가까운 약의 먹는 날(D-828-04)
+      if (onlyRange(t)) {
+        const above = medRows.filter((x) => x.row < rowNo && rowNo - x.row <= 3).sort((a, b) => b.row - a.row)[0]
+        if (above && !above.med.monthDays) above.med.monthDays = monthRange(t)!
+        continue
+      }
       // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
       // 하나도 못 읽었으면 그 약 값으로(사이에 설명 줄이 끼어도 약 줄 뒤 4줄까지)
       const last = meds[meds.length - 1]
@@ -962,7 +975,10 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
         }
       }
       // 약 줄이 아니면 사진 전체 값으로('1일 3회 5일분' 같은 손글씨·안내 줄)
-      const dm = t.match(/(\d{1,3})\s*일\s*분/) ?? t.match(/투약\s*일수\s*:?\s*(\d{1,3})/)
+      // 표 머리말 줄('투약일수 1일 투약횟수')의 숫자는 값이 아니다(D-828-01)
+      const dm = /1\s*회\s*투약량/.test(t)
+        ? null
+        : (t.match(/(\d{1,3})\s*일\s*분/) ?? t.match(/투약\s*일수\s*:?\s*(\d{1,3})/))
       if (dm && !days && okDays(Number(dm[1]))) days = Number(dm[1])
       const tm = t.match(/(?:1\s*일|하루)\s*(\d)\s*(?:회|번)/)
       if (tm && !times && okTimes(Number(tm[1]))) times = Number(tm[1])
@@ -988,7 +1004,10 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       if (!tableSame && same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
       continue
     }
+    const range = monthRange(t)
+    if (range && !med.when?.prn) med.monthDays = range
     meds.push(med)
+    medRows.push({ row: rowNo, med })
     lastMedRow = rowNo
   }
   for (const { stub, dose } of stubs) {
@@ -1024,6 +1043,31 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     hospital: placeName(rows, HOSPITAL_END),
     pharmacy: placeName(rows, PHARMACY_END),
   }
+}
+
+// 용법 칸 날짜 범위: '1-23일' · '1~23일' · '매월 1-23일'('1일 1회'·'5일분'·날짜 '12-20'은 아님)
+const MONTH_RANGE = /(?:^|\s)(?:매월|매달)?\s*(\d{1,2})\s*[-~∼]\s*(\d{1,2})\s*일(?!\s*(?:분|째|간))/
+function monthRange(t: string): { from: number; to: number } | null {
+  const m = t.match(MONTH_RANGE)
+  if (!m) return null
+  const [from, to] = [Number(m[1]), Number(m[2])]
+  return from >= 1 && from < to && to <= 31 ? { from, to } : null
+}
+/** 줄이 날짜 범위만으로 되어 있나(두 번 읽어 '1-23일 1-23일'로 붙은 것 포함) */
+const onlyRange = (t: string) =>
+  monthRange(t) !== null && t.replace(new RegExp(MONTH_RANGE.source, 'g'), ' ').trim() === ''
+
+// 처방전 약 표가 끝났음을 알리는 줄: '- 뒷장 계속 -', '의약품 조제 내역', '조제 시 참고사항'(빈칸·오인식 '조제 시4' 포함)
+const FOOTER = /뒷장계속|조제내역|조제시참고/
+/** 약 줄이 하나 이상 나온 뒤에 처음 나오는 표 끝 줄(없으면 끝까지) — 약봉투 맨 위 '조제내역' 머리말은 약 줄보다 위라 상관없음 */
+function footerRow(rows: Row[]): number {
+  let named = false
+  for (let i = 0; i < rows.length; i++) {
+    const flat = rows[i].text.replace(/\s+/g, '')
+    if (named && FOOTER.test(flat)) return i
+    if (findName(rows[i].text)) named = true
+  }
+  return Infinity
 }
 
 const PHARMACY_END = /약국$/

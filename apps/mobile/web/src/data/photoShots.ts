@@ -16,17 +16,28 @@ export interface ReadAll {
   meds: Checked[]
 }
 
-/** 사진 여러 장의 읽은 결과 합치기: 약은 이름(사전 키)이 같으면 하나로, 날짜 · 며칠분 · 횟수 · 병원은 먼저 읽은 값 */
+/**
+ * 사진 여러 장의 읽은 결과 합치기: 같은 약(품목 코드, 없으면 이름 사전 키)은 처음 나온 사진의 것만 쓴다.
+ * 날짜 · 며칠분 · 횟수 · 병원은 먼저 읽은 값.
+ * 한 사진 안의 같은 약 여러 줄(처방전 미니린 자기 전 · 점심 저녁 · 필요할 때)은 지우지 않는다 — 그 줄들은
+ * medDraft.mergeSame이 약 하나 + 복용 줄 n개(필요할 때 줄은 따로)로 묶는다(D-828-02, 희성님 12/18 '약 하나로 합치기')
+ */
 export function mergeReads(reads: { envelope: Envelope; meds: Checked[] }[]): ReadAll {
-  const seen = new Map<string, Checked>()
-  for (const r of reads)
+  const owner = new Map<string, number>()
+  const meds: Checked[] = []
+  reads.forEach((r, i) => {
     for (const m of r.meds) {
       const k = m.itemSeq ?? key(m.name)
-      if (!seen.has(k)) seen.set(k, m)
+      if (!owner.has(k)) owner.set(k, i)
+      if (owner.get(k) !== i) continue
+      // 같은 사진에서 값까지 똑같이 두 번 나온 줄(표 + 안내 칸)은 하나만
+      const sig = (x: Checked) => JSON.stringify([x.amount, x.times, x.days, x.when?.prn ?? false, x.when?.slots ?? []])
+      if (meds.some((o) => (o.itemSeq ?? key(o.name)) === k && sig(o) === sig(m))) continue
+      meds.push(m)
     }
+  })
   const first = <K extends keyof Envelope>(f: K) =>
     (reads.map((r) => r.envelope[f]).find((v) => v !== null && v !== undefined) ?? null) as Envelope[K]
-  const meds = [...seen.values()]
   return {
     meds,
     env: {

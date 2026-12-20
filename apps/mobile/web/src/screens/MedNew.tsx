@@ -1081,9 +1081,28 @@ function Amount(props: { line: DoseLine; unit: string }) {
   return props.line.guess ? <span className="guess">{t} 추정</span> : <>{t}</>
 }
 
+/**
+ * 카드 한 줄 요약: 시간 · 1회 양 · 며칠분. 같은 약 여러 줄(D-828-02)은 줄을 모두 보이고, 1회 양이나 며칠분이 줄마다
+ * 다르면 같은 값끼리 묶어 ' / '로 나눔(예: '자기 전 · ½정 · 206일 / 점심 · 저녁 · 1정 · 30일')
+ */
 function medLine(m: DraftMed): string {
-  const when = m.prn ? '필요할 때' : m.lines.map((l) => (l.slot ? SLOT_NAME[l.slot] : l.time)).join(' · ')
-  return `${when} · ${amountText(m.lines[0]?.amount ?? 1, m.unit)}${m.days ? ` · ${m.days}일` : ''}`
+  const tail = (amount: number, days: number | null | undefined) =>
+    `${amountText(amount, m.unit)}${days ? ` · ${days}일` : ''}`
+  if (m.prn) return `필요할 때 · ${tail(m.lines[0]?.amount ?? 1, m.days)}`
+  const groups: { key: string; when: string[]; amount: number; days: number | null | undefined }[] = []
+  for (const l of m.lines) {
+    const days = l.days ?? m.days
+    const key = `${l.amount}|${days ?? ''}`
+    const g = groups.find((x) => x.key === key) ?? groups[groups.push({ key, when: [], amount: l.amount, days }) - 1]
+    g.when.push(l.slot ? SLOT_NAME[l.slot] : (l.time ?? ''))
+  }
+  const rep = repeatText(m.repeat)
+  const head = rep ? `${rep} · ` : ''
+  if (groups.length <= 1) {
+    const when = m.lines.map((l) => (l.slot ? SLOT_NAME[l.slot] : l.time)).join(' · ')
+    return `${head}${when} · ${tail(m.lines[0]?.amount ?? 1, m.days)}`
+  }
+  return head + groups.map((g) => `${g.when.join(' · ')} · ${tail(g.amount, g.days)}`).join(' / ')
 }
 
 /** MN31 읽은 결과(명확): 요약 + 시간 칸 카드 */
@@ -1163,7 +1182,17 @@ function Result(props: {
         return (
           <div key={c.key} className="card row" data-testid="MN31-cell">
             <span className="grow">
-              <span className="title">{cellName(c)}</span>
+              <span className="title">
+                {c.items.some((x) => x.med.rangeCheck) ? (
+                  // D-828-04: 사진에서 읽은 날짜 범위(매달 N~M일만)는 노랑으로 확인받는다
+                  <>
+                    {cellName({ ...c, repeat: DAILY })}
+                    <span className="guess"> · {repeatText(c.repeat)}</span>
+                  </>
+                ) : (
+                  cellName(c)
+                )}
+              </span>
               <span className="meta">
                 {c.items.map(({ med, line }, i) => (
                   <span key={med.id}>
@@ -1660,7 +1689,7 @@ function MedSheet(props: {
         focus={!m.name.trim() ? 'mn321-name' : 'mn321-slots'}
         onClick={() =>
           props.onSave(
-            { ...m, name: m.name.trim(), daysCheck: undefined, slotCheck: undefined },
+            { ...m, name: m.name.trim(), daysCheck: undefined, slotCheck: undefined, rangeCheck: undefined },
             props.med && focus
               ? (() => {
                   const was = props.med.lines.find((l) => l.id === focus.id)?.amount ?? amount
@@ -1761,6 +1790,16 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
               data-testid="MN321a-to"
             />
           </div>
+          {/* D-828-04(희성님 12/20): 시작 · 끝을 넣는 뜻을 한 줄로 */}
+          <p className="field-hint" data-testid="MN321a-range-hint">
+            {range === 'month_days'
+              ? m.repeat.from && m.repeat.to
+                ? `매달 ${m.repeat.from}일부터 ${m.repeat.to}일까지 먹어요`
+                : '매달 먹는 날짜를 적어 주세요(예: 1일 ~ 23일)'
+              : m.repeat.from && m.repeat.to
+                ? `먹기 시작한 날을 1일째로 세어 ${m.repeat.from}~${m.repeat.to}일째에 먹어요`
+                : '먹기 시작한 날을 1일째로 세어 적어 주세요(예: 1일째 ~ 21일째)'}
+          </p>
         </>
       )}
       {(kind === 'every_n_hours' || kind === 'every_n_weeks' || kind === 'every_n_days') && (
