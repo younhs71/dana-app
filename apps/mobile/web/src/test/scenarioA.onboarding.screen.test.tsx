@@ -117,16 +117,16 @@ describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
     await tap('OP2-next')
     expect(at()).toBe('OP4')
   }
-  it('UT-OP4-02: 아무것도 안 함 → 확인했어요 비활성', async () => {
+  it('UT-OP4-02 · IT-R-134E: 아무것도 안 함 → 확인했어요 비활성', async () => {
     await toOP4()
     expect(off('OP4-next')).toBe(true)
   })
-  it('UT-OP4-03: 체크만 → 비활성', async () => {
+  it('UT-OP4-03 · IT-R-134E: 체크만 → 비활성', async () => {
     await toOP4()
     await tap('OP4-agree-all')
     expect(off('OP4-next')).toBe(true)
   })
-  it('UT-OP4-04: 관계만 → 비활성', async () => {
+  it('UT-OP4-04 · IT-R-134E: 관계만 → 비활성', async () => {
     await toOP4()
     await tap('OP4-chip-엄마')
     expect(off('OP4-next')).toBe(true)

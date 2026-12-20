@@ -43,7 +43,7 @@ describe('C1 약 물음 · C9 조금 있다가', () => {
     const after = (await ctx.store.doses(todayIso(), me))[0]
     expect(after.status).toBe('taken')
   })
-  it('UT-C9-02: 30분 뒤 → 카드에 "hh:mm에 다시 알려 드려요", 다시 알릴 시각이 약 30분 뒤', async () => {
+  it('UT-C9-02 · IT-R-042N: 30분 뒤 → 카드에 "hh:mm에 다시 알려 드려요", 다시 알릴 시각이 약 30분 뒤', async () => {
     const { ctx, me, d, now } = await dueDose()
     renderWith(<DoseCard dose={d} now={now} />, ctx, me, me)
     await click(await screen.findByRole('button', { name: '조금 있다가' }))
