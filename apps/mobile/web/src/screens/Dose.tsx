@@ -1,3 +1,4 @@
+import { writeLine } from '../data/recordLines'
 import { liveItems } from '../data/medDraft'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
@@ -119,15 +120,27 @@ export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken
  */
 export async function takenAt(
   store: {
+    select: (t: string, w?: Record<string, unknown>) => Promise<Row[]>
     write: (t: string, r: Record<string, unknown>) => Promise<unknown>
     answer: (id: string, a: 'taken', o: { takenAt: string; personId?: string }) => Promise<void>
   },
   dose: Dose,
   iso: string,
   personId?: string,
+  me?: string | null,
 ) {
-  if (dose.status === 'taken') await store.write('dose_occurrence', { id: dose.id, taken_at: iso })
-  else await store.answer(dose.id, 'taken', { takenAt: iso, personId })
+  if (dose.status !== 'taken') return store.answer(dose.id, 'taken', { takenAt: iso, personId })
+  const old = (await store.select('dose_occurrence', { id: dose.id }))[0]
+  await store.write('dose_occurrence', { id: dose.id, taken_at: iso })
+  // 명세 v4.28 #2: 먹은 시각을 고치면 대화방 기록 줄 '아침 약 8:12 → 8:30 고침'
+  const before = old?.taken_at ? hhmm(String(old.taken_at)) : ''
+  if (me && before && before !== hhmm(iso))
+    await writeLine(store, {
+      person: personId ?? String(old?.person_id ?? ''),
+      me,
+      kind: 'dose_fix',
+      vals: { what: slotName(dose), before, after: hhmm(iso) },
+    })
 }
 
 /** DEC-015: 아직 오지 않은 회차(예정·미룬 시각이 지금보다 뒤) — 오늘 정리에서 '먹었어요'로 적지 않는다 */
@@ -334,7 +347,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
             dose={dose}
             current={occ?.taken_at}
             onPick={async (iso) => {
-              await takenAt(app.store, dose, iso, app.person ?? undefined)
+              await takenAt(app.store, dose, iso, app.person ?? undefined, app.me)
               setSheet(null)
               app.bump()
             }}

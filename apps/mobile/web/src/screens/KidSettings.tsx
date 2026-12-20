@@ -180,7 +180,7 @@ export function KidPhoneSettings(props: {
         {seg(
           LEVELS,
           alertLevel(prefs),
-          (v) => void setAlertLevel(app.store, prefs, { person: kid, receiver: app.me! }, v).then(app.bump),
+          (v) => void setAlertLevel(app.store, prefs, { person: kid, receiver: app.me! }, v, app.me).then(app.bump),
           'F5-norecord',
         )}
       </div>

@@ -11,7 +11,12 @@
 import re
 from collections.abc import Sequence
 
+from .record_lines import AUDIENCE_KO, LINE_KINDS
 from .schema_spec import ENUMS
+
+# 표 칸이 없는 코드 그룹(값이 다른 칸에 담김).
+# 기록 줄 종류는 chat_message.subject_key 'line:{종류}'로 저장(명세 v4.28 3절)
+VIRTUAL: dict[tuple[str, str], tuple[str, ...]] = {("chat_message", "line_kind"): tuple(LINE_KINDS)}
 
 # 표.칸 → (한글 이름, 쓰이는 곳)
 GROUP_META: dict[str, tuple[str, str]] = {
@@ -51,6 +56,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "chat_message.kind": ("대화 · 말 종류", "대화방 C"),
     "chat_message.state": ("대화 · 물음 상태", "대화방 약 물음"),
     "chat_message.answer_type": ("대화 · 답이 된 기록", "대화방 약 물음 답"),
+    "chat_message.line_kind": ("대화 · 기록 줄 종류", "대화방 C1 · C2 기록 줄(subject_key 'line:종류')"),
     "scenario_def.target": ("시나리오 · 받는 사람", "관리자 대화 스튜디오 S1~S4"),
     "phrase.kind": ("문구 · 종류", "응원 · 보낼 말 · 답"),
     "phrase.grp": ("문구 · 묶음", "보낼 말 C(마음 · 지금 나는 · 엄마에게)"),
@@ -223,6 +229,13 @@ _put(
         ("no_symptom_day", "괜찮은 날"),
     ],
 )
+_put(
+    "chat_message.line_kind",
+    [
+        (k, name, f"{'켬' if on else '끔'} · {AUDIENCE_KO[aud]} · 문구 '{tpl}'")
+        for k, (name, on, aud, tpl) in LINE_KINDS.items()
+    ],
+)
 _put("scenario_def.target", [("person", "환자"), ("guardian", "보호자")])
 _put("phrase.kind", [("cheer", "응원"), ("send", "보낼 말"), ("reply", "답")])
 _put("phrase.grp", [("heart", "마음"), ("now", "지금 나는"), ("ask", "엄마에게")])
@@ -263,12 +276,12 @@ CODE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
 
 
 def groups() -> list[str]:
-    return [f"{t}.{c}" for (t, c) in ENUMS]
+    return [f"{t}.{c}" for (t, c) in {**ENUMS, **VIRTUAL}]
 
 
 def system_values(group: str) -> tuple[str, ...]:
     t, _, c = group.partition(".")
-    return tuple(ENUMS.get((t, c), ()))
+    return tuple(ENUMS.get((t, c), VIRTUAL.get((t, c), ())))
 
 
 def is_system(group: str, code: str) -> bool:
