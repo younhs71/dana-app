@@ -53,6 +53,7 @@ def test_invite_unopened_follows_days(family):  # noqa: ANN001
 def test_on_time_window_follows_minutes(family, monkeypatch):  # noqa: ANN001
     """AT-CFG-S3-02: '매번' 알림 — 기본 40분이면 약 시각 30분 뒤에도 보냄, 20분으로 줄이면 30분 뒤엔 안 보냄"""
     from dana import alerts, push
+    from dana.access import bypass
 
     monkeypatch.setattr(push, "sender", lambda: lambda t: True)
     mom, kid = family["mom"], family["kid"]
@@ -63,13 +64,13 @@ def test_on_time_window_follows_minutes(family, monkeypatch):  # noqa: ANN001
     with _session() as s:
         assert knobs.value(s, "on_time_window_min") == 40
     _put(None, "on_time_window_min", "20")
-    with _session() as s:
+    with _session() as s, bypass(s):
         alerts.on_time(s, _eight() + timedelta(minutes=30), alerts.system_device(s))
         s.commit()
     lines = rows_of(mom.pull_all(), "chat_message")
     assert not [m for m in lines if str(m["subject_key"]).startswith("alert:on_time:")]
     _put(None, "on_time_window_min", "40")
-    with _session() as s:
+    with _session() as s, bypass(s):
         assert alerts.on_time(s, _eight() + timedelta(minutes=30), alerts.system_device(s))
         s.commit()
 
@@ -77,6 +78,7 @@ def test_on_time_window_follows_minutes(family, monkeypatch):  # noqa: ANN001
 def test_lookback_follows_hours(family, monkeypatch):  # noqa: ANN001
     """AT-CFG-S3-03: '놓쳤을 때만'(30분) — 1시간으로 줄이면 2시간 지난 약은 거슬러 알리지 않음, 기본 6시간이면 알림"""
     from dana import alerts, push
+    from dana.access import bypass
 
     monkeypatch.setattr(push, "sender", lambda: lambda t: True)
     mom, kid = family["mom"], family["kid"]
@@ -84,11 +86,11 @@ def test_lookback_follows_hours(family, monkeypatch):  # noqa: ANN001
     add_med_and_schedule(mom, kid)
     at = _eight() + timedelta(hours=2)
     _put(None, "alert_lookback_hours", "1")
-    with _session() as s:
+    with _session() as s, bypass(s):
         assert alerts.no_record(s, at, alerts.system_device(s)) == set()
         s.commit()
     _put(None, "alert_lookback_hours", "6")
-    with _session() as s:
+    with _session() as s, bypass(s):
         assert alerts.no_record(s, at, alerts.system_device(s))
         s.commit()
 
