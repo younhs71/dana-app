@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from .. import people
 from ..config import settings
 from ..db import get_db
-from .download import in_kakao
+from .download import in_kakao, kakao_notice
 
 router = APIRouter(include_in_schema=False)
 
@@ -40,8 +40,6 @@ WHERE = {
     "guardian_phone": "보호자예요 › 6자리 코드로 이을게요",
     "patient_phone": "환자예요 › 가족이 먼저 나를 등록했어요",
 }
-
-KAKAO = "<p><b>카카오톡 안에서는 설치가 막힐 수 있어요.</b> 오른쪽 위 ⋮ → ‘다른 브라우저로 열기’를 눌러 주세요.</p>"
 
 GONE = "<p>이 초대는 이미 썼거나 기한(7일)이 지났어요. 가족에게 새 초대를 부탁해 주세요.</p>"
 
@@ -74,6 +72,10 @@ def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> 
     else:
         role, code = found
         body = CODE.format(where=WHERE.get(role, WHERE["guardian_phone"]), code=html.escape(f"{code[:3]} {code[3:]}"))
-    kakao = KAKAO if in_kakao(request.headers.get("user-agent", "")) else ""
+    kakao = (
+        kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"')
+        if in_kakao(request.headers.get("user-agent", ""))
+        else ""
+    )
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
     return HTMLResponse(PAGE.format(code=body, kakao=kakao), headers=headers)

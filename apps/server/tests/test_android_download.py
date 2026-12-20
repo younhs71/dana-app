@@ -162,6 +162,10 @@ def test_unsupported_phone_and_kakao_notice(admin):
         assert 'class="btn l primary"' not in t
     k = c.get("/download", headers={"user-agent": UA_KAKAO}).text
     assert "카카오톡 안에서는 설치가 막힐 수 있어요" in k and "다나 앱 받기" in k
+    # 카톡 ⋮ 메뉴는 오른쪽 아래. 자동 열기 + 크롬 버튼
+    assert "오른쪽 아래" in k and "오른쪽 위" not in k
+    assert "kakaotalk://web/openExternal?url=https%3A%2F%2Fdana.yoonmaru.com%2Fdownload" in k
+    assert "intent://dana.yoonmaru.com/download#Intent;scheme=https;package=com.android.chrome;end" in k
 
 
 def test_page_static_docs_and_no_admin_leak(admin):
