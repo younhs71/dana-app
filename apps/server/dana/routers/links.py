@@ -27,7 +27,8 @@ PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <h1>다나 가족 초대</h1>
 {kakao}<p>다나 앱이 없다면 아래에서 가장 최신 판을 받아 설치한 뒤, 이 링크를 다시 눌러 주세요.</p>
 <p style="text-align:center"><a href="/download/apk"
- style="display:inline-block;padding:.9rem 1.6rem;border-radius:.7rem;background:#222;color:#fff;font-weight:700;text-decoration:none">다나 앱 받기</a></p>
+ style="display:inline-block;padding:.9rem 1.6rem;border-radius:.7rem;background:#222;color:#fff;
+font-weight:700;text-decoration:none">다나 앱 받기</a></p>
 {code}
 </body></html>"""
 
