@@ -15,12 +15,18 @@ from datetime import datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import errors, people, rows
+from . import errors, knobs, people, rows
 from .access import Actor, bypass, set_session
 from .models import Device, Transfer
 from .schema import TABLES
 
-HOURS = 24
+HOURS = 24  # 기본값 — 지금 값은 knobs(관리자 ⑪, 12/20)
+
+
+def hours(db: Session | None) -> int:
+    return knobs.value(db, "transfer_hours")
+
+
 FAMILY_MINUTES = 10
 
 
@@ -59,7 +65,7 @@ def create(db: Session, actor: Actor, device: Device) -> dict:
         token_hash=_h(token),
         code_hash=_h(code),
         status="open",
-        expires_at=now + timedelta(hours=HOURS),
+        expires_at=now + timedelta(hours=hours(db)),
     )
     db.add(t)
     db.flush()
@@ -140,7 +146,7 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
     if actor.person_id:
         raise errors.fail(errors.PERSON_ALREADY)
     now = rows.now()
-    if code is not None and people._fail_window(device, now) >= people.CODE_TRIES:
+    if code is not None and people._fail_window(device, now) >= people.code_tries(db):
         raise errors.fail(errors.TRANSFER_LOCKED)
     if qr is not None:
         token = qr.removeprefix("dana-transfer:")

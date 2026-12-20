@@ -9,9 +9,9 @@ import uuid
 from datetime import date, datetime, time, timedelta
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
-from . import errors, rows
+from . import errors, knobs, rows
 from .access import Actor, bypass, set_session
 from .alerts import _name, backfill_guardian_names
 from .models import Device
@@ -46,9 +46,21 @@ PLACE_DEFAULTS = (
     ("팔·다리", 30),
     ("그 밖", None),
 )
-LINK_DAYS = 7
+LINK_DAYS = 7  # 기본값 — 지금 값은 knobs(관리자 ⑪에서 바꿈, 12/20)
 CODE_MINUTES = 10
 CODE_TRIES = 5
+
+
+def link_days(db: Session | None) -> int:
+    return knobs.value(db, "invite_link_days")
+
+
+def code_minutes(db: Session | None) -> int:
+    return knobs.value(db, "invite_code_minutes")
+
+
+def code_tries(db: Session | None) -> int:
+    return knobs.value(db, "code_tries")
 
 
 def _new_id() -> str:
@@ -265,9 +277,9 @@ def create_invite(
         # 설계 v4.0 2.1: 보호자 처음 값은 '대신 적기 켬'(manage). 초대 화면에서 고르면 그 값
         "permission": permission or ("manage" if role == "guardian_phone" else None),
         "link_hash": _h(link),
-        "link_expires_at": now + timedelta(days=LINK_DAYS),
+        "link_expires_at": now + timedelta(days=link_days(db)),
         "code_hash": _h(code),
-        "code_expires_at": now + timedelta(minutes=CODE_MINUTES),
+        "code_expires_at": now + timedelta(minutes=code_minutes(db)),
         "status": "open",
         # R-03: 초대에 담은 관계(엄마 등) — 받은 폰의 OGM에 처음 골라져 있다
         "guardian_name": ((relation or "").strip()[:20] or None) if role == "guardian_phone" else None,
@@ -299,7 +311,7 @@ def renew_code(db: Session, actor: Actor, invite_id: str) -> dict:
     if rows._aware(row.link_expires_at) <= now:
         raise errors.fail(errors.INVITE_EXPIRED)
     code = _free_code(db, now)
-    exp = now + timedelta(minutes=CODE_MINUTES)
+    exp = now + timedelta(minutes=code_minutes(db))
     rows.update(
         db,
         "invite",
@@ -331,7 +343,7 @@ def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
             db,
             "invite",
             str(row.id),
-            {"code_hash": _h(code), "code_expires_at": now + timedelta(minutes=CODE_MINUTES), "code": code},
+            {"code_hash": _h(code), "code_expires_at": now + timedelta(minutes=code_minutes(db)), "code": code},
             version=row.version,
             actor_person=str(row.updated_by),
             actor_device=str(row.updated_device),
@@ -343,13 +355,13 @@ def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
 # 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)
 def _fail_window(device: Device, now: datetime) -> int:
     since = device.code_fail_since
-    if since is None or rows._aware(since) <= now - timedelta(minutes=CODE_MINUTES):
+    if since is None or rows._aware(since) <= now - timedelta(minutes=code_minutes(object_session(device))):
         return 0
     return int(device.code_fail_count or 0)
 
 
 def _check_tries(device: Device, now: datetime) -> None:
-    if _fail_window(device, now) >= CODE_TRIES:
+    if _fail_window(device, now) >= code_tries(object_session(device)):
         raise errors.fail(errors.INVITE_LOCKED)
 
 
