@@ -29,7 +29,12 @@
         "reconsent_required": false
       }
     ],
-    "consent": [{ "version": "dana-1.0", "people": 41 }]
+    "consent": [
+      {
+        "version": "dana-1.0",
+        "people": 41
+      }
+    ]
   },
   "audit": {
     "days": 7,
@@ -104,99 +109,1967 @@
       {
         "key": "invite",
         "name": "초대 링크 · 코드",
+        "description": "가족초대 링크와 6자리 코드가 열려 있는 시간",
+        "where": "G1 · OP11q · F2",
         "value": "링크 7일 · 1회 / 코드 10분",
         "family": "아니요",
         "grade": "security",
         "grade_word": "보안",
-        "where": "G1 · OP11q · F2",
-        "source": "server"
+        "source": "server",
+        "fields": [
+          {
+            "key": "invite_link_days",
+            "label": "초대 링크 유효",
+            "unit": "일",
+            "value": 7,
+            "default": 7,
+            "lo": 1,
+            "hi": 30
+          },
+          {
+            "key": "invite_code_minutes",
+            "label": "6자리 코드 유효 · 잠금",
+            "unit": "분",
+            "value": 10,
+            "default": 10,
+            "lo": 5,
+            "hi": 60
+          }
+        ],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "transfer",
         "name": "새 폰 옮기기 번호",
+        "description": "새 폰으로 옮길 때 쓰는 번호의 유효 시간과 틀림 잠금",
+        "where": "O03a · X7t",
         "value": "24시간 · 1회 · 5번 틀리면 10분 잠금",
         "family": "아니요",
         "grade": "security",
         "grade_word": "보안",
-        "where": "O03a · X7t",
-        "source": "server"
+        "source": "server",
+        "fields": [
+          {
+            "key": "transfer_hours",
+            "label": "새 폰 옮기기 번호 유효",
+            "unit": "시간",
+            "value": 24,
+            "default": 24,
+            "lo": 1,
+            "hi": 72
+          },
+          {
+            "key": "code_tries",
+            "label": "코드 틀림 허용",
+            "unit": "번",
+            "value": 5,
+            "default": 5,
+            "lo": 3,
+            "hi": 10
+          }
+        ],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "reask",
         "name": "다시 묻는 간격(아이)",
+        "description": "아이가 답하지 않으면 다시 묻는 간격",
+        "where": "F5",
         "value": "새 가족 처음 값 30분 (10 · 20 · 30 · 60)",
         "family": "예 · 새 가족 처음 값만",
         "grade": "alarm",
         "grade_word": "알람",
-        "where": "F5",
-        "source": "app"
+        "source": "app",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "guardian_after",
         "name": "엄마에게 알릴 때",
+        "description": "환자 기록이 없을 때 보호자에게 알리기까지",
+        "where": "F5 (IX-16)",
         "value": "30분 (15 · 30 · 60 · 알리지 않기) · 20분 안팎 늦을 수 있음",
         "family": "예 · 새 가족 처음 값만",
         "grade": "alarm",
         "grade_word": "알람",
-        "where": "F5 (IX-16)",
-        "source": "app"
+        "source": "app",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "guardian_mode",
         "name": "보호자 알림 받는 방식",
+        "description": "보호자마다 매번 · 놓쳤을 때만 · 안 받음",
+        "where": "S7 (IX-16)",
         "value": "기록 없을 때만 (매번 · 받지 않음)",
         "family": "예 · 새 가족 처음 값만",
         "grade": "alarm",
         "grade_word": "알람",
-        "where": "S7",
-        "source": "app"
+        "source": "app",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "quiet",
         "name": "조용한 시간 · 하루 상한",
+        "description": "약 알림 말고 다른 알림을 쉬는 시간",
+        "where": "앱 2.4",
         "value": "22~07시 · 약 알림 빼고 3개",
         "family": "아니요",
         "grade": "normal",
         "grade_word": "일반",
-        "where": "앱 2.4",
-        "source": "app"
+        "source": "app",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "chat_keep",
         "name": "대화 보관 기간",
+        "description": "대화방 글을 폰에 남겨 두는 기간",
+        "where": "X16",
         "value": "7일 (하루 · 3일 · 30일 · 90일)",
         "family": "예",
         "grade": "normal",
         "grade_word": "일반",
-        "where": "X16",
-        "source": "app"
+        "source": "app",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "dict_refresh",
         "name": "약 사전 새로고침",
+        "description": "폰이 약 사전을 다시 받는 주기",
+        "where": "MNA1 · MN2",
         "value": "7일 (앱 시작 때 판 비교는 F-06)",
         "family": "아니요",
         "grade": "normal",
         "grade_word": "일반",
-        "where": "MNA1 · MN2",
-        "source": "app"
+        "source": "app",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       },
       {
         "key": "tick",
         "name": "tick 주기",
+        "description": "서버 주기 작업(알림 · 밤 마감) 간격",
+        "where": "서버(조회만)",
         "value": "20분 · 24시간",
         "family": "아니요",
         "grade": "ops",
         "grade_word": "기술운영",
-        "where": "서버(조회만)",
-        "source": "server"
+        "source": "server",
+        "fields": [],
+        "edited_by": null,
+        "edited_at": null
       }
     ],
     "codes": [
-      { "group": "person.relation", "values": ["self", "child", "parent", "spouse", "other"] },
-      { "group": "care_link.permission", "values": ["manage", "view"] }
+      {
+        "group": "person.relation",
+        "name": "사람 · 관계",
+        "description": "",
+        "used_in": "인트로 OM · 함께하는 사람 X3",
+        "values": [
+          {
+            "code": "self",
+            "name": "나",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child",
+            "name": "아이",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "parent",
+            "name": "부모",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "spouse",
+            "name": "배우자",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "other",
+            "name": "그 밖",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "person.phone_kind",
+        "name": "사람 · 폰 종류",
+        "description": "",
+        "used_in": "인트로 · 아이 폰 K",
+        "values": [
+          {
+            "code": "own",
+            "name": "자기 폰",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child",
+            "name": "아이 폰",
+            "description": "보호자가 준 아이용 폰",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "none",
+            "name": "폰 없음",
+            "description": "가상 환자 포함",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "person.severity_scale",
+        "name": "사람 · 세기 말 세트",
+        "description": "",
+        "used_in": "아픈 곳 기록 S",
+        "values": [
+          {
+            "code": "adult5",
+            "name": "어른 5단계",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child3",
+            "name": "아이 3단계",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "elder3",
+            "name": "어르신 3단계",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "person.motion",
+        "name": "사람 · 움직임",
+        "description": "",
+        "used_in": "인트로 몸 상태",
+        "values": [
+          {
+            "code": "normal",
+            "name": "보통",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "less",
+            "name": "덜 움직임",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "person.sex",
+        "name": "사람 · 성별",
+        "description": "",
+        "used_in": "인트로 OM",
+        "values": [
+          {
+            "code": "female",
+            "name": "여",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "male",
+            "name": "남",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "none",
+            "name": "안 고름",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "device.role",
+        "name": "기기 · 역할",
+        "description": "",
+        "used_in": "가입 · 새 폰 옮기기",
+        "values": [
+          {
+            "code": "guardian_phone",
+            "name": "보호자 폰",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "patient_phone",
+            "name": "환자 폰",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "care_link.permission",
+        "name": "챙김 · 대신 적기",
+        "description": "",
+        "used_in": "함께하는 사람 X3 · 보호자 역할",
+        "values": [
+          {
+            "code": "manage",
+            "name": "대신 적기 켬",
+            "description": "옛 용어 '관리 권한'",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "view",
+            "name": "보기만",
+            "description": "대신 적기 끔",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "care_link.face",
+        "name": "챙김 · 보호자 캐릭터",
+        "description": "",
+        "used_in": "X7c 보호자 얼굴",
+        "values": [
+          {
+            "code": "bear",
+            "name": "곰",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "rabbit",
+            "name": "토끼",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "chick",
+            "name": "병아리",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "frog",
+            "name": "개구리",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "cat",
+            "name": "고양이",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "puppy",
+            "name": "강아지",
+            "description": "",
+            "used_in": "",
+            "sort_no": 6,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "invite.role",
+        "name": "초대 · 역할",
+        "description": "",
+        "used_in": "가족초대 OP11 · G1",
+        "values": [
+          {
+            "code": "guardian_phone",
+            "name": "보호자 폰",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "patient_phone",
+            "name": "환자 폰",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "invite.permission",
+        "name": "초대 · 줄 권한",
+        "description": "",
+        "used_in": "가족초대 OP11",
+        "values": [
+          {
+            "code": "manage",
+            "name": "대신 적기 켬",
+            "description": "옛 용어 '관리 권한'",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "view",
+            "name": "보기만",
+            "description": "대신 적기 끔",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "invite.status",
+        "name": "초대 · 상태",
+        "description": "",
+        "used_in": "초대 목록 · 관리자 가구",
+        "values": [
+          {
+            "code": "open",
+            "name": "열림",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "used",
+            "name": "씀",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "expired",
+            "name": "기한 지남",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "cancelled",
+            "name": "취소",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "invite.kind",
+        "name": "초대 · 종류",
+        "description": "",
+        "used_in": "가족초대 · 앱 추천 X15",
+        "values": [
+          {
+            "code": "family",
+            "name": "가족초대",
+            "description": "환자-보호자 연결",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "general",
+            "name": "일반초대",
+            "description": "앱 추천, 줄을 만들지 않음(값 예약)",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "consent.kind",
+        "name": "동의 · 종류",
+        "description": "",
+        "used_in": "동의 화면 O08~O10",
+        "values": [
+          {
+            "code": "share",
+            "name": "가족과 나누기",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "sensitive",
+            "name": "민감 정보",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "overseas",
+            "name": "국외 이전",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "legal_rep",
+            "name": "법정대리인",
+            "description": "14세 미만",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "share_guardian",
+            "name": "보호자와 나누기",
+            "description": "초대마다",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "life_time.slot",
+        "name": "생활 시간 · 칸",
+        "description": "",
+        "used_in": "생활 시간 OP · X5",
+        "values": [
+          {
+            "code": "before_breakfast",
+            "name": "아침 식전",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "morning",
+            "name": "아침",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "lunch",
+            "name": "점심",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "dinner",
+            "name": "저녁",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "bedtime",
+            "name": "자기 전",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "busy_window.kind",
+        "name": "바쁜 시간 · 종류",
+        "description": "",
+        "used_in": "생활 시간(학교 · 일)",
+        "values": [
+          {
+            "code": "work",
+            "name": "일",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "school",
+            "name": "학교",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "med_bundle.kind",
+        "name": "약 묶음 · 종류",
+        "description": "",
+        "used_in": "약 등록 MN",
+        "values": [
+          {
+            "code": "bundle",
+            "name": "봉투 묶음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "single",
+            "name": "낱알 약",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "med_bundle.status",
+        "name": "약 묶음 · 상태",
+        "description": "",
+        "used_in": "약 목록 M6",
+        "values": [
+          {
+            "code": "active",
+            "name": "먹는 중",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "ended",
+            "name": "끝남",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "medication.source",
+        "name": "약 · 등록 경로",
+        "description": "",
+        "used_in": "약 등록 MN(사진 · 검색 · 직접)",
+        "values": [
+          {
+            "code": "photo",
+            "name": "사진 읽기",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "registry",
+            "name": "약 검색",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "manual",
+            "name": "직접 적기",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_schedule.slot",
+        "name": "복용 일정 · 시간 칸",
+        "description": "",
+        "used_in": "약 등록 MN8 · 오늘 H1",
+        "values": [
+          {
+            "code": "before_breakfast",
+            "name": "아침 식전",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "morning",
+            "name": "아침",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "lunch",
+            "name": "점심",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "dinner",
+            "name": "저녁",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "bedtime",
+            "name": "자기 전",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_schedule.meal",
+        "name": "복용 일정 · 식사 기준",
+        "description": "",
+        "used_in": "약 등록 MN8",
+        "values": [
+          {
+            "code": "before",
+            "name": "식전",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "after",
+            "name": "식후",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "between",
+            "name": "식간",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "any",
+            "name": "상관없음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_schedule.repeat_kind",
+        "name": "복용 일정 · 주기",
+        "description": "",
+        "used_in": "약 등록 MN8 특수 주기",
+        "values": [
+          {
+            "code": "daily",
+            "name": "매일",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "every_n_days",
+            "name": "n일마다",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "weekdays",
+            "name": "요일마다",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "every_n_hours",
+            "name": "n시간마다",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "every_n_weeks",
+            "name": "n주마다",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "cycle_days",
+            "name": "먹고 쉬기 주기",
+            "description": "",
+            "used_in": "",
+            "sort_no": 6,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "month_days",
+            "name": "매달 며칠",
+            "description": "",
+            "used_in": "",
+            "sort_no": 7,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_schedule.alert_mode",
+        "name": "복용 일정 · 알림 방식",
+        "description": "",
+        "used_in": "약 알림 설정",
+        "values": [
+          {
+            "code": "sound",
+            "name": "소리",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "quiet",
+            "name": "조용히",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "med_change.kind",
+        "name": "약 바뀐 내용 · 종류",
+        "description": "",
+        "used_in": "약 바뀐 내용 M11 · 진료 한 장",
+        "values": [
+          {
+            "code": "start",
+            "name": "시작",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "end",
+            "name": "끝",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "dose",
+            "name": "양 바뀜",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "new_bundle",
+            "name": "새 봉투",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "time",
+            "name": "시간 바뀜",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "note",
+            "name": "바뀐 내용 더함",
+            "description": "폰이 M11에서 적는 메모",
+            "used_in": "",
+            "sort_no": 6,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_occurrence.status",
+        "name": "복용 기록 · 상태",
+        "description": "",
+        "used_in": "대화방 약 물음 · 오늘 H1 · 진료 한 장",
+        "values": [
+          {
+            "code": "taken",
+            "name": "먹었어요",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "not_taken",
+            "name": "안 먹었어요",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "postponed",
+            "name": "조금 뒤에",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "no_record",
+            "name": "기록 없음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_occurrence.entered_via",
+        "name": "복용 기록 · 누가 적음",
+        "description": "",
+        "used_in": "대화방 · 보호자 대신 적기",
+        "values": [
+          {
+            "code": "self",
+            "name": "본인",
+            "description": "환자가 직접 적음",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "보호자가 대신 적음('○○이 대신 적음')",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child_phone",
+            "name": "아이 폰",
+            "description": "아이 폰에서 적음",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "night_close",
+            "name": "밤 마감",
+            "description": "밤에 답이 없어 서버가 닫음",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "dose_exception.status",
+        "name": "복용 예외 · 상태",
+        "description": "",
+        "used_in": "약 쉬기 · 건너뛰기",
+        "values": [
+          {
+            "code": "not_taken",
+            "name": "안 먹음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "prn_dose.entered_via",
+        "name": "필요할 때 약 · 누가 적음",
+        "description": "",
+        "used_in": "필요할 때 약 기록",
+        "values": [
+          {
+            "code": "self",
+            "name": "본인",
+            "description": "환자가 직접 적음",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "보호자가 대신 적음('○○이 대신 적음')",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child_phone",
+            "name": "아이 폰",
+            "description": "아이 폰에서 적음",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "symptom_record.entered_via",
+        "name": "아픈 곳 기록 · 누가 적음",
+        "description": "",
+        "used_in": "아픈 곳 기록 S",
+        "values": [
+          {
+            "code": "self",
+            "name": "본인",
+            "description": "환자가 직접 적음",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "보호자가 대신 적음('○○이 대신 적음')",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child_phone",
+            "name": "아이 폰",
+            "description": "아이 폰에서 적음",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "night_close",
+            "name": "밤 마감",
+            "description": "밤에 답이 없어 서버가 닫음",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "no_symptom_day.entered_via",
+        "name": "괜찮은 날 · 누가 적음",
+        "description": "",
+        "used_in": "대화방 '오늘 괜찮아요'",
+        "values": [
+          {
+            "code": "self",
+            "name": "본인",
+            "description": "환자가 직접 적음",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "보호자가 대신 적음('○○이 대신 적음')",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "night_close",
+            "name": "밤 마감",
+            "description": "밤에 답이 없어 서버가 닫음",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "health_log.kind",
+        "name": "건강 기록 · 종류",
+        "description": "",
+        "used_in": "몸 · 물 · 잠 기록",
+        "values": [
+          {
+            "code": "body",
+            "name": "몸",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "water",
+            "name": "물",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "sleep",
+            "name": "잠",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "mood",
+            "name": "기분",
+            "description": "기분 기록(개발 예정)",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "reserved",
+            "edited_by": "운영자 A"
+          }
+        ]
+      },
+      {
+        "group": "health_log.entered_via",
+        "name": "건강 기록 · 누가 적음",
+        "description": "",
+        "used_in": "몸 · 물 · 잠 기록",
+        "values": [
+          {
+            "code": "self",
+            "name": "본인",
+            "description": "환자가 직접 적음",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "보호자가 대신 적음('○○이 대신 적음')",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "child_phone",
+            "name": "아이 폰",
+            "description": "아이 폰에서 적음",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "chat_room.kind",
+        "name": "대화방 · 종류",
+        "description": "",
+        "used_in": "대화방 C · 다나 소식 C12",
+        "values": [
+          {
+            "code": "yeonami",
+            "name": "여남이 방",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "family",
+            "name": "환자 · 보호자 방",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "news",
+            "name": "다나 소식 방",
+            "description": "C12, 아이 폰 없음",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "chat_message.sender_kind",
+        "name": "대화 · 보낸 쪽",
+        "description": "",
+        "used_in": "대화방 C",
+        "values": [
+          {
+            "code": "yeonami",
+            "name": "여남이",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "person",
+            "name": "환자",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "system",
+            "name": "시스템",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "chat_message.kind",
+        "name": "대화 · 말 종류",
+        "description": "",
+        "used_in": "대화방 C",
+        "values": [
+          {
+            "code": "question",
+            "name": "물음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "card",
+            "name": "카드",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "news",
+            "name": "소식",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "cheer",
+            "name": "응원",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "memo",
+            "name": "메모",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "send_phrase",
+            "name": "보낸 말",
+            "description": "",
+            "used_in": "",
+            "sort_no": 6,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "recorded_line",
+            "name": "기록 한 줄",
+            "description": "",
+            "used_in": "",
+            "sort_no": 7,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "chat_message.state",
+        "name": "대화 · 물음 상태",
+        "description": "",
+        "used_in": "대화방 약 물음",
+        "values": [
+          {
+            "code": "open",
+            "name": "답 기다림",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "answered",
+            "name": "답함",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "closed_silent",
+            "name": "조용히 닫힘",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "expired",
+            "name": "기한 지남",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "chat_message.answer_type",
+        "name": "대화 · 답이 된 기록",
+        "description": "",
+        "used_in": "대화방 약 물음 답",
+        "values": [
+          {
+            "code": "dose_occurrence",
+            "name": "복용 기록",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "symptom_record",
+            "name": "아픈 곳 기록",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "prn_dose",
+            "name": "필요할 때 약",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "no_symptom_day",
+            "name": "괜찮은 날",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "scenario_def.target",
+        "name": "시나리오 · 받는 사람",
+        "description": "",
+        "used_in": "관리자 대화 스튜디오 S1~S4",
+        "values": [
+          {
+            "code": "person",
+            "name": "환자",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "guardian",
+            "name": "보호자",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "phrase.kind",
+        "name": "문구 · 종류",
+        "description": "",
+        "used_in": "응원 · 보낼 말 · 답",
+        "values": [
+          {
+            "code": "cheer",
+            "name": "응원",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "send",
+            "name": "보낼 말",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "reply",
+            "name": "답",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "phrase.grp",
+        "name": "문구 · 묶음",
+        "description": "",
+        "used_in": "보낼 말 C(마음 · 지금 나는 · 엄마에게)",
+        "values": [
+          {
+            "code": "heart",
+            "name": "마음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "now",
+            "name": "지금 나는",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "ask",
+            "name": "엄마에게",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "person_setting.child_voice",
+        "name": "설정 · 여남이 목소리",
+        "description": "",
+        "used_in": "아이 폰 설정",
+        "values": [
+          {
+            "code": "sound",
+            "name": "소리",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "vibrate",
+            "name": "진동",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "off",
+            "name": "끔",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "person_setting.text_size",
+        "name": "설정 · 글자 크기",
+        "description": "",
+        "used_in": "설정 X6",
+        "values": [
+          {
+            "code": "small",
+            "name": "작게",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "normal",
+            "name": "보통",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "large",
+            "name": "크게",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "xlarge",
+            "name": "아주 크게",
+            "description": "130%",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "alert_pref.kind",
+        "name": "알림 받기 · 종류",
+        "description": "",
+        "used_in": "알림 설정 S7 · 보호자 알림",
+        "values": [
+          {
+            "code": "on_time",
+            "name": "매번",
+            "description": "제시간 알림(MN8)",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "no_record",
+            "name": "놓쳤을 때만",
+            "description": "30분 안에 기록이 없을 때",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "risk_card",
+            "name": "위험 카드",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "daily_summary",
+            "name": "하루 요약",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "visit",
+            "name": "진료 알림",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "end_soon",
+            "name": "약 곧 떨어짐",
+            "description": "",
+            "used_in": "",
+            "sort_no": 6,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "alert_pref.style",
+        "name": "알림 받기 · 방식",
+        "description": "",
+        "used_in": "보호자 알림 방식(푸시 · 알람)",
+        "values": [
+          {
+            "code": "push",
+            "name": "푸시(소리 알림)",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "alarm",
+            "name": "알람(전체 화면 · 울림)",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "metric_event.name",
+        "name": "지표 사건 · 이름",
+        "description": "",
+        "used_in": "관리자 상태판 · 배너",
+        "values": [
+          {
+            "code": "person_added",
+            "name": "사람 더함",
+            "description": "",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "scenario_answered",
+            "name": "시나리오 답함",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "first_list_opened",
+            "name": "첫 목록 엶",
+            "description": "",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "banner_view",
+            "name": "배너 봄",
+            "description": "",
+            "used_in": "",
+            "sort_no": 4,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "banner_tap",
+            "name": "배너 누름",
+            "description": "",
+            "used_in": "",
+            "sort_no": 5,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "banner_close",
+            "name": "배너 닫음",
+            "description": "",
+            "used_in": "",
+            "sort_no": 6,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      },
+      {
+        "group": "app_policy.web_mode",
+        "name": "앱 정책 · 화면 묶음 방식",
+        "description": "",
+        "used_in": "관리자 배포 F2-4 비상 스위치",
+        "values": [
+          {
+            "code": "AUTO",
+            "name": "자동",
+            "description": "OTA 받고 안 되면 내장",
+            "used_in": "",
+            "sort_no": 1,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "OTA",
+            "name": "OTA만",
+            "description": "",
+            "used_in": "",
+            "sort_no": 2,
+            "state": "system",
+            "edited_by": null
+          },
+          {
+            "code": "BUILTIN",
+            "name": "내장만",
+            "description": "비상 스위치",
+            "used_in": "",
+            "sort_no": 3,
+            "state": "system",
+            "edited_by": null
+          }
+        ]
+      }
     ],
-    "credit": { "amount": 87, "on": "2026-12-01", "source": "admin", "updated_at": "2026-12-07T02:55:00Z" },
+    "credit": {
+      "amount": 87,
+      "on": "2026-12-01",
+      "source": "admin",
+      "updated_at": "2026-12-07T02:55:00Z"
+    },
     "credit_by": "운영자 A"
   },
   "messages": {
@@ -318,7 +2191,11 @@
     "audience": 41,
     "week_news": 0,
     "week_limit": 1,
-    "links": { "MN1": "새 약 등록(MN1)", "X3": "가족(X3)", "X14c": "다시 동의(X14c)" }
+    "links": {
+      "MN1": "새 약 등록(MN1)",
+      "X3": "가족(X3)",
+      "X14c": "다시 동의(X14c)"
+    }
   },
   "banners": {
     "items": [
@@ -370,7 +2247,16 @@
     ],
     "live": 2,
     "max": 3,
-    "links": { "MN1": "새 약 등록(MN1)", "X3": "가족(X3)", "X14c": "다시 동의(X14c)" },
-    "notices": [{ "link": "notice:n-maint", "title": "12월 20일 새벽 점검 안내" }]
+    "links": {
+      "MN1": "새 약 등록(MN1)",
+      "X3": "가족(X3)",
+      "X14c": "다시 동의(X14c)"
+    },
+    "notices": [
+      {
+        "link": "notice:n-maint",
+        "title": "12월 20일 새벽 점검 안내"
+      }
+    ]
   }
 }

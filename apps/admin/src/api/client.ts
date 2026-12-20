@@ -25,7 +25,13 @@ export async function call<T>(
     })
     const body = await r.json().catch(() => ({}))
     if (!r.ok)
-      throw new AdminApiError({ status: r.status, code: String(body.code ?? ''), message: String(body.message ?? '') })
+      // 서버가 붙인 덧값(ADM0081 before · after · changes 등)도 info에 함께 둔다
+      throw new AdminApiError({
+        ...body,
+        status: r.status,
+        code: String(body.code ?? ''),
+        message: String(body.message ?? ''),
+      })
     return body as T
   } finally {
     clearTimeout(timer)
