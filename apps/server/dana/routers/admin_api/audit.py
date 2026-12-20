@@ -51,6 +51,11 @@ ACTION_WORD = {
     "banner_create": "배너 만듦",
     "banner_update": "배너 고침",
     "credit_set": "크레딧 잔액 입력",
+    "code_meta_set": "코드 메타 고침",
+    "code_add": "코드 예약 등록",
+    "code_hide": "코드 숨김",
+    "code_show": "코드 다시 씀",
+    "setting_set": "설정값 고침",
     "apk_publish": "APK 판 공개",
     "apk_withdraw": "APK 판 중지",
 }
