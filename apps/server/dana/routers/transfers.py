@@ -1,4 +1,4 @@
-"""새 폰으로 옮기기 (도메인: 기기 DEV). 화면 X7t(예전 폰) · O03a(새 폰)."""
+"""새 폰으로 옮기기 (도메인: 기기 DEV). 화면 X7t(예전 폰) · X3 '새 폰 이어 주기'(가족 폰, M2) · O03a(새 폰)."""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -26,6 +26,23 @@ def create_transfer(
 ) -> dict:
     """X7t 새 번호 받기: QR 내용과 6자리 번호(24시간 · 한 번). 둘 다 이 응답에서만 보인다."""
     out = transfers.create(db, actor, device)
+    db.commit()
+    return out
+
+
+class FamilyIn(BaseModel):
+    person_id: str = Field(min_length=8, max_length=40)
+
+
+@router.post("/transfers/family", status_code=201)
+def create_family_transfer(
+    body: FamilyIn,
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> dict:
+    """X3 '새 폰 이어 주기'(정의 v4.2 M2): 이어진 가족의 새 폰이 넣을 번호(10분 · 한 번). 이 응답에서만 보인다."""
+    out = transfers.create_for_family(db, actor, device, body.person_id)
     db.commit()
     return out
 

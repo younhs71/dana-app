@@ -31,9 +31,13 @@ import { nowDate } from '../app/clock'
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
  * 공통: O00 → O01 → O02 → O03
- * 환자 본인: OP1 → OP2 (→ OP4) → OP5 → OP7 → OP8 → OP9 → OM1–OM4 → O08 → O09 → OP5a → OP11 → O10
+ * 환자 본인: OP1s → OP2 (→ OP4) → OP7 → OP8 → MN → OP5a(가족과 같이 볼까요? + 동의) → OP11 → O10
+ *   (명세 v4.21: OP5 삭제 — OP5a가 항상 나오고 '혼자만 볼게요'면 O10)
+ *   OP1s 아래 '가족이 먼저 나를 등록했어요' → OG2p(환자용 6자리 코드, 폰 잇기 초대만) → 바로 시작
  * 보호자가 가족을 새로: OG1 → OGN → OP1 … OP5a → 나를 부르는 말 → OP11 → OF1(14세 미만 아이) → O10
  * 초대받은 보호자: OG1 → OGL(받은 링크) · OG2(6자리 코드) → OGM(이름) → OG8(알림, OG9 합침) → OG10
+ * 가족초대 링크(`/i/`, 구분자 family)로 열면 O03 · 역할 선택 · 동의 없이 OGL부터(정의 v4.2 1장)
+ * 새 폰으로: O03 '기존 사용자이신가요?' → O03a(번호 · QR) · O03b(예전 폰이 없어요)
  * 저장 순서: 사람·동의는 OP5a(또는 혼자만) 때 서버에 만들고, 그 전에 고른 병 이름·약·보는 방식은 그 뒤 한 번에 쓴다
  * (동의 전에는 서버가 건강 기록을 받지 않으므로). '나중에'로 넘긴 것은 O10과 대화방 C11에 남는다.
  */
@@ -52,7 +56,6 @@ type Step =
   | 'OP1s'
   | 'OP2'
   | 'OP4'
-  | 'OP5'
   | 'OP7'
   | 'OP8'
   | 'MN'
@@ -61,6 +64,7 @@ type Step =
   | 'OF1'
   | 'O10'
   | 'OGC'
+  | 'OG2p'
   | 'OG8'
   | 'OGM'
   | 'OG10'
@@ -124,7 +128,8 @@ export function Onboarding(props: {
     me: adding ? app.me : null,
     target: null,
   })
-  const [step, setStepRaw] = useState<Step>(adding ? 'OGN' : props.link ? 'OG1' : props.revoked ? 'O00r' : 'O00')
+  // 정의 v4.2 1장: 가족초대 링크(구분자 family)로 열면 O03 · 역할 선택 · 동의를 건너뛰고 OGL(OGC)부터
+  const [step, setStepRaw] = useState<Step>(adding ? 'OGN' : props.link ? 'OGC' : props.revoked ? 'O00r' : 'O00')
   const [trail, setTrail] = useState<Step[]>([])
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const go = (s: Step) => {
@@ -153,7 +158,8 @@ export function Onboarding(props: {
     return true
   }, 0)
 
-  const [role, setRole] = useState<'patient' | 'guardian' | 'invited'>(adding ? 'guardian' : 'patient')
+  // 명세 v4.21 O03: 환자예요 · 보호자예요 · 기존 사용자이신가요?(새 폰으로 옮기기)
+  const [role, setRole] = useState<'patient' | 'guardian' | 'move'>(adding ? 'guardian' : 'patient')
   const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
@@ -162,7 +168,6 @@ export function Onboarding(props: {
   const [sex, setSex] = useState<'female' | 'male' | 'none' | ''>('')
   const [legal, setLegal] = useState(false)
   const [relation, setRelation] = useState<string | null>(null)
-  const [share, setShare] = useState(true)
   const [shareAgree, setShareAgree] = useState(false) // I-024 ④
   const [conds, setConds] = useState<{ name: string; year: number | null }[]>([])
   const [condDraft, setCondDraft] = useState('')
@@ -503,17 +508,11 @@ export function Onboarding(props: {
                       setName((n) => n || '하늘이')
                       return go('OP1s')
                     }
-                    // 초대를 받았어요: 보호자 시작 화면을 건너뛰고 바로 코드 칸(OG2)
-                    if (role === 'invited') {
-                      setStart('code')
-                      return go('OGC')
-                    }
+                    // 명세 v4.21: 기존 사용자이신가요? → 새 폰으로 옮겨오기(O03a)
+                    if (role === 'move') return go('O03a')
                     go('OG1')
                   }}
                 />
-                <button className="link small" data-testid="O03-move" onClick={() => go('O03a')}>
-                  이미 쓰고 있어요 · 새 폰으로 옮겨요
-                </button>
               </>
             }
           >
@@ -539,12 +538,12 @@ export function Onboarding(props: {
               onClick={() => setRole('guardian')}
             />
             <Choice
-              on={role === 'invited'}
+              on={role === 'move'}
               icon={ICONS.link}
-              title="초대를 받았어요"
-              testid="invited"
-              sub="가족이 보낸 링크나 6자리 코드로 시작해요"
-              onClick={() => setRole('invited')}
+              title="기존 사용자이신가요?"
+              testid="move"
+              sub="이미 쓰고 있다면 새 폰으로 옮겨요"
+              onClick={() => setRole('move')}
             />
           </Screen>
         )
@@ -622,6 +621,7 @@ export function Onboarding(props: {
             <Choice
               on={start === 'code'}
               icon={ICONS.keypad}
+              testid="code"
               title="6자리 코드로 이을게요"
               sub="상대 폰의 더보기 › 가족에 코드가 있어요"
               onClick={() => setStart('code')}
@@ -633,7 +633,9 @@ export function Onboarding(props: {
         return (
           <InviteAccept
             link={start === 'link' ? props.link : null}
-            onBack={back}
+            expect="guardian_phone"
+            // 링크로 바로 열었으면(앞 화면 없음) ‹ → OG1(명세 OGL ‹ → OG1)
+            onBack={trail.length ? back : () => setStepRaw('OG1')}
             onDone={(_me, r, relation) => {
               if (r !== 'guardian_phone') return props.onDone()
               // 설계 v4.1 R-03: 이어진 뒤 OGM(보호자 이름 · 관계) → OG8
@@ -645,6 +647,10 @@ export function Onboarding(props: {
             }}
           />
         )
+      case 'OG2p':
+        // 명세 v4.21 OP1s: '가족이 먼저 나를 등록했어요' → 환자용 6자리 코드(OG2 변형, QR 포함). 폰 잇기 초대만 받는다.
+        // 붙으면 보호자가 만든 사람(가상 환자 · 아이)에 이 폰이 이어지고 인트로는 여기서 끝(이름은 보호자가 적어 둔 그대로)
+        return <InviteAccept link={null} expect="patient_phone" patient onBack={back} onDone={() => props.onDone()} />
       case 'OGN':
         return (
           <Screen
@@ -706,7 +712,14 @@ export function Onboarding(props: {
             fill={33}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
-              <Next disabled={!name.trim()} why="이름을 적어 주세요" focus="op1-name" onClick={() => go('OP2')} />
+              <>
+                <Next disabled={!name.trim()} why="이름을 적어 주세요" focus="op1-name" onClick={() => go('OP2')} />
+                {step === 'OP1s' && (
+                  <button className="link small" data-testid="OP1s-registered" onClick={() => go('OG2p')}>
+                    가족이 먼저 나를 등록했어요
+                  </button>
+                )}
+              </>
             }
           >
             <Ask
@@ -753,7 +766,8 @@ export function Onboarding(props: {
                 onClick={() => {
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
                   setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
-                  go(needLegal ? 'OP4' : 'OP5')
+                  // 명세 v4.21: OP5 삭제 — 병 이름(OP7)으로 바로
+                  go(needLegal ? 'OP4' : 'OP7')
                 }}
               />
             }
@@ -791,7 +805,7 @@ export function Onboarding(props: {
                 disabled={!legal || !relation}
                 why={!legal ? '법정대리인 확인을 눌러 주세요' : '관계를 골라 주세요'}
                 focus={!legal ? 'op4-legal' : 'op4-rel'}
-                onClick={() => go('OP5')}
+                onClick={() => go('OP7')}
               />
             }
           >
@@ -822,51 +836,6 @@ export function Onboarding(props: {
                 // 설계 v4.1 OGM '나는' 관계 칩에 미리 고름
                 if (v === '엄마' || v === '아빠') setOgmRel(v)
               }}
-            />
-          </Screen>
-        )
-      case 'OP5':
-        return (
-          <Screen
-            className="intro"
-            title=""
-            onBack={back}
-            progress={progress(2)}
-            steps={isOther ? undefined : SELF_STEPS}
-            footer={
-              <>
-                <Next onClick={() => go('OP7')} />
-                <p className="foot-note">실제로 나누는 것은 설정 끝에서 동의한 뒤예요</p>
-              </>
-            }
-          >
-            <Ask
-              q="가족과 같이 볼까요?"
-              why={
-                isOther
-                  ? '나누면 다른 가족 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요.'
-                  : '나누면 보호자 폰에도 알림이 가고, 폰을 바꿔도 기록이 남아요.'
-              }
-            />
-            <Choice
-              on={share}
-              icon={ICONS.family}
-              title="가족과 같이 봐요 · 권해요"
-              testid="share"
-              sub="보호자 폰에서도 보고, 기록이 없으면 알려 줘요"
-              onClick={() => setShare(true)}
-            />
-            <Choice
-              on={!share}
-              icon={ICONS.lock}
-              title="혼자만 봐요"
-              testid="alone"
-              sub={
-                isOther
-                  ? '지금은 이 폰에서만 챙겨요 · 나중에 가족을 더할 수 있어요'
-                  : '기록은 이 폰 안에만 · 나중에 가족을 더할 수 있어요'
-              }
-              onClick={() => setShare(false)}
             />
           </Screen>
         )
@@ -1059,9 +1028,9 @@ export function Onboarding(props: {
                 {!isOther ? (
                   <button
                     className="link small"
+                    data-testid={`${step}-alone`}
                     disabled={busy}
                     onClick={async () => {
-                      setShare(false)
                       if (await finish(false)) go('O10')
                     }}
                   >
@@ -1073,7 +1042,6 @@ export function Onboarding(props: {
                     className="link small"
                     disabled={!all || busy}
                     onClick={async () => {
-                      setShare(false)
                       if (await finish(true, GUARD_NAME_LATER)) go(kidPhone && under14 ? 'OF1' : 'O10')
                     }}
                   >
@@ -1084,7 +1052,8 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask q="동의가 필요해요" why="법으로 받아야 하는 동의예요. 하나씩 펼쳐서 읽을 수 있어요." />
+            {/* 명세 v4.21: OP5를 합쳐 제목이 '가족과 같이 볼까요?'(동의 문구는 그 아래, 미리 체크 없음) */}
+            <Ask q="가족과 같이 볼까요?" why="법으로 받아야 하는 동의예요. 하나씩 펼쳐서 읽을 수 있어요." />
             <button
               id="op5-all"
               data-testid={`${step}-agree-all`}
@@ -1492,12 +1461,9 @@ export function Onboarding(props: {
     }
   }
 
+  /** 약 단계(MN8) 뒤: 명세 v4.21 — OP5를 지워 OP5a(가족과 같이 볼까요? + 동의)가 늘 나온다 */
   async function afterNotif(meds?: IntroMeds) {
-    // 환자 본인이 '혼자만 봐요'면 동의(OP5a)를 건너뛰고 바로 저장 → 준비 완료
-    if (!isOther && !share) {
-      if (await finish(false, undefined, meds ?? introMeds)) go('O10')
-      return
-    }
+    if (meds) setIntroMeds(meds)
     go('OP5a')
   }
 }

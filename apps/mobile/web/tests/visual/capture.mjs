@@ -96,10 +96,21 @@ await branch('OP1s', async () => {
   await click('다음')
   await shot('OP1s')
 })
+await branch('OG2p', async () => {
+  // 명세 v4.21 OP1s '가족이 먼저 나를 등록했어요' → 환자용 6자리 코드
+  await fresh()
+  await toO03()
+  await click('환자예요')
+  await click('다음')
+  await click('가족이 먼저 나를 등록했어요')
+  await page.getByLabel('초대 코드').fill('123456')
+  await shot('OG2p')
+})
 await branch('O03a·O03b', async () => {
   await fresh()
   await toO03()
-  await click('새 폰으로 옮겨요')
+  await click('기존 사용자이신가요?')
+  await click('다음')
   await page.getByLabel('옮기기 번호').fill('731204')
   await shot('O03a')
   await click('예전 폰이 없어요')
@@ -108,15 +119,18 @@ await branch('O03a·O03b', async () => {
 await branch('OG2', async () => {
   await fresh()
   await toO03()
-  await click('초대를 받았어요')
+  // 명세 v4.21: '초대를 받았어요' 칸 삭제 — 보호자예요 › 6자리 코드로 이을게요
+  await click('보호자예요')
+  await click('다음')
+  await click('6자리 코드로 이을게요')
   await click('다음')
   await page.getByLabel('초대 코드').fill('123456')
   // 설계 v4.1 R-03: OG2에는 이름 칸이 없다(연결 뒤 OGM에서 받음)
   await shot('OG2')
 })
 await branch('OGL', async () => {
+  // 명세 v4.21: 가족초대 링크로 열면 O03 · OG1 없이 OGL부터
   await fresh('&link=demo-link')
-  await click('다음')
   await shot('OGL')
 })
 
@@ -151,8 +165,6 @@ await click('법정대리인')
 await click('엄마', true)
 await shot('OP4')
 await click('확인했어요')
-await shot('OP5')
-await click('다음')
 await page.getByLabel('병 이름').fill('[병 이름 1]')
 await shot('OP7')
 await click('1개 골랐어요 · 다음')
@@ -467,6 +479,19 @@ await branch('X14·X14b', async () => {
 await branch('X15', async () => {
   await click('앱 추천하기')
   await shot('X15')
+  await click('뒤로')
+})
+await branch('X3·X3m', async () => {
+  // 명세 v4.21 X3 '새 폰 이어 주기'(M2) — 가족 폰이 만드는 10분 번호
+  await click('가족')
+  await page.waitForTimeout(300)
+  await shot('X3')
+  if (await page.getByTestId('X3-move-make').count()) {
+    await tid('X3-move-make')
+    await page.waitForTimeout(300)
+    await shot('X3m')
+    await click('뒤로')
+  }
   await click('뒤로')
 })
 await branch('X2·X8', async () => {

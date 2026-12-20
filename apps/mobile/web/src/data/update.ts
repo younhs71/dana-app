@@ -11,9 +11,12 @@ export const DOWNLOAD_URL = 'https://dana.yoonmaru.com/download'
  * X15 공유 링크: APK에 든 STORE_URL이 다나 기본 주소(옛 판)거나 비면 받는 곳으로, 스토어 주소가 따로 있으면 그대로
  * (스토어 출시 전까지는 /download, DST-11)
  */
+/** 명세 v4.21 X15: 일반초대(앱 추천) 링크 — 구분자 k=g만(사람 정보 · 토큰 없음). 가족초대 `/i/`와 섞지 않는다 */
+export const RECOMMEND_URL = `${DOWNLOAD_URL}?k=g`
+
 export function shareLink(storeUrl: string | undefined | null): string {
   const u = (storeUrl ?? '').trim().replace(/\/+$/, '')
-  return !u || u === 'https://dana.yoonmaru.com' ? DOWNLOAD_URL : u
+  return !u || u === 'https://dana.yoonmaru.com' || u === DOWNLOAD_URL ? RECOMMEND_URL : u
 }
 
 /**

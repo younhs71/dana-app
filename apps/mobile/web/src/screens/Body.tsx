@@ -392,7 +392,8 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
         <FamilyCallButton person={String(rec!.person_id)} testId="S3-call-family" />
       ) : (
         <>
-          <p className="sub">급할 때 걸 번호에 가족 번호를 적어 두면 여기서 바로 걸 수 있어요</p>
+          {/* 수정 리스트(희성님 12/19 승인) · UT-S3-05: 와이어프레임 문구 */}
+          <p className="sub">급할 때 걸 번호의 가족에게 바로 전화해요</p>
           {props.openInfo && (
             <button className="btn text" data-testid="S3-add-phone" onClick={props.openInfo}>
               급할 때 걸 번호 적기 ›

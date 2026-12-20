@@ -668,7 +668,13 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
  * + 가족 초대 · 대신 적기 바꾸기 · 빼기 · 그만 보기(1.5). 대신 적기는 환자 본인이(아이 폰 · 가상 환자면 대신 적기 켠 보호자),
  * 알림 받기 · 방식은 보호자 본인이 GM8에서 바꾼다
  */
-export function FamilyList(props: { onBack: () => void; invite: () => void; join?: () => void }) {
+export function FamilyList(props: {
+  onBack: () => void
+  invite: () => void
+  join?: () => void
+  /** 명세 v4.21 X3 '새 폰 이어 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
+  move?: (person: string, who: string) => void
+}) {
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
@@ -735,6 +741,18 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
       live = false
     }
   }, [app.people, app.person, subject?.phone_kind])
+  // M2 '새 폰 이어 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
+  // 보호자 폰이면 챙기는 환자(본인 폰 · 아이 폰, 폰 없는 가상 환자는 빼고). 서버도 이어진 쌍만 받는다
+  const moveTargets: { id: string; who: string }[] =
+    app.person === app.me
+      ? others.map((l) => ({
+          id: String(l.guardian_id),
+          who: String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id),
+        }))
+      : subject && subject.phone_kind !== 'none' && mine.some((l) => l.person_id === app.person && !l.deleted_at)
+        ? [{ id: String(app.person), who: nameOf(app.persons, app.person) }]
+        : []
+  const [pickMove, setPickMove] = useState(false)
   const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
   const toView = askLink?.permission === 'manage'
   return (
@@ -829,6 +847,41 @@ export function FamilyList(props: { onBack: () => void; invite: () => void; join
         <p className="sub" id="last-manager">
           대신 적는 가족이 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족의 대신 적기를 먼저 켜 주세요
         </p>
+      )}
+      {props.move && moveTargets.length > 0 && (
+        // 명세 v4.21 X3 · B4 v4.17: 예전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
+        <div className="card row" data-testid="X3-move">
+          <span className="grow">
+            <strong>새 폰 이어 주기</strong>
+            <br />
+            <small className="sub">폰을 바꾸는 가족에게 10분짜리 번호를 만들어 줘요</small>
+          </span>
+          <button
+            className="btn text"
+            data-testid="X3-move-make"
+            onClick={() =>
+              moveTargets.length === 1 ? props.move!(moveTargets[0].id, moveTargets[0].who) : setPickMove(true)
+            }
+          >
+            만들기
+          </button>
+        </div>
+      )}
+      {pickMove && props.move && (
+        <Sheet title="누구의 새 폰인가요?" onClose={() => setPickMove(false)}>
+          {moveTargets.map((t) => (
+            <button
+              key={t.id}
+              className="btn"
+              onClick={() => {
+                setPickMove(false)
+                props.move!(t.id, t.who)
+              }}
+            >
+              {t.who}
+            </button>
+          ))}
+        </Sheet>
       )}
       <button className="btn answer" onClick={props.invite}>
         ＋ 가족 초대 · 아이 폰 잇기

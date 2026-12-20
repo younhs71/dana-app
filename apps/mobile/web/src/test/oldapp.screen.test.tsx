@@ -157,15 +157,17 @@ describe('X14 · X14b · X15 · X14a', () => {
     expect(byId('X15-share')).toBeTruthy()
   })
 
-  it('앱 추천 · X14a: 받는 곳 링크는 /download(자체배포 DST-10 · 11)', async () => {
-    expect(shareLink(undefined)).toBe(DOWNLOAD_URL)
-    expect(shareLink('https://dana.yoonmaru.com/')).toBe(DOWNLOAD_URL)
+  it('UT-X15-V02 앱 추천 · X14a: 받는 곳 링크는 /download?k=g(일반초대 구분자, 명세 v4.21) · 글에 초대 · 연결 없음', async () => {
+    expect(shareLink(undefined)).toBe(`${DOWNLOAD_URL}?k=g`)
+    expect(shareLink('https://dana.yoonmaru.com/')).toBe(`${DOWNLOAD_URL}?k=g`)
     expect(shareLink('https://play.google.com/store/apps/details?id=com.yoonmaru.dana')).toContain('play.google')
     expect(DOWNLOAD_URL).toBe('https://dana.yoonmaru.com/download')
     const { ctx, id } = await me()
     renderWith(<Recommend onBack={vi.fn()} />, ctx, id, id)
     await settle()
-    expect(byId('X15-preview').textContent).toContain(DOWNLOAD_URL)
+    const t = byId('X15-preview').textContent ?? ''
+    expect(t).toContain(`${DOWNLOAD_URL}?k=g`)
+    expect(t).not.toMatch(/초대|연결|\/i\//)
   })
 
   it('서버 426이면 업데이트 필요 표시 → X14a(뒤로 없음)', async () => {

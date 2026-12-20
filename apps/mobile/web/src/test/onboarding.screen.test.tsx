@@ -65,10 +65,13 @@ describe('인트로 첫 화면들', () => {
     expect(at()).toBe('OP1s')
   })
 
-  it('UT-O03-04: 초대를 받았어요 → 코드 넣기(OGC)', async () => {
+  it('UT-O03-04: (명세 v4.21) 초대를 받았어요 칸 없음 — 보호자 코드는 보호자예요 › OG1 › 6자리 코드로', async () => {
     await toO03()
-    await tap('O03-invited')
+    expect(screen.queryByTestId('O03-invited')).toBeNull()
+    await tap('O03-guardian')
     await tap('O03-next')
+    await tap('OG1-code')
+    await tap('OG1-next')
     expect(at()).toBe('OGC')
   })
 
@@ -174,7 +177,6 @@ describe('OP1 · OP2 나에 대해', () => {
     await tap('OP1s-next')
     await tap('OP2-chip-female') // 성별 필수(12/19)
     await tap('OP2-next')
-    await tap('OP5-next')
     expect(at()).toBe('OP7')
     expect((screen.getByTestId('OP7-add') as HTMLButtonElement).disabled).toBe(true)
     await type('OP7-condition', '[병 이름 9]')
@@ -183,23 +185,22 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByText('[병 이름 9]')).toBeTruthy()
   })
 
-  it('OP5: 혼자만 봐요를 고를 수 있다', async () => {
+  it('UT-OP1s-V01: (명세 v4.21) OP1s 아래 "가족이 먼저 나를 등록했어요" → 환자용 6자리 코드(OG2p)', async () => {
     await toOP1()
-    await type('OP1s-name', '하늘')
-    await tap('OP1s-next')
-    await tap('OP2-chip-female') // 성별 필수(12/19)
-    await tap('OP2-next')
-    expect(at()).toBe('OP5')
-    await tap('OP5-alone')
-    expect(screen.getByTestId('OP5-alone').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('OP1s-registered').textContent).toBe('가족이 먼저 나를 등록했어요')
+    await tap('OP1s-registered')
+    expect(at()).toBe('OG2p')
+    expect(screen.getByTestId('OG2p-code')).toBeTruthy()
   })
 })
 
 describe('초대 코드(OGC)', () => {
   async function toOGC() {
     await toO03()
-    await tap('O03-invited')
+    await tap('O03-guardian')
     await tap('O03-next')
+    await tap('OG1-code')
+    await tap('OG1-next')
   }
 
   it('UT-OGC-06: 숫자만 들어간다', async () => {
@@ -218,9 +219,10 @@ describe('초대 코드(OGC)', () => {
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('UT-O03a-V05: O03 "이미 쓰고 있어요 · 새 폰으로 옮겨요" → O03a, "예전 폰이 없어요" → O03b', async () => {
+  it('UT-O03a-V05: O03 "기존 사용자이신가요?" → O03a, "예전 폰이 없어요" → O03b', async () => {
     await toO03()
     await tap('O03-move')
+    await tap('O03-next')
     expect(at()).toBe('O03a')
     expect((screen.getByTestId('O03a-next') as HTMLButtonElement).matches(OFF)).toBe(true)
     await type('O03a-code', '73a1-204')

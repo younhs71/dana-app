@@ -80,6 +80,8 @@ invite,used_device,받은 폰,uuid,,null,FK device.id,T,K1,있음,맞음
 invite,used_at,받은 시각,timestamptz,,null,,-,K1,있음,맞음
 invite,opened_at,처음 연 때,timestamptz,,null,,-,메모 6장,있음,맞음
 invite,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+invite,kind,family(가족초대 = 환자-보호자 연결)/general(앱 추천),text,Y,'family',CHECK,-,정의 v4.2 1장,"새(v4.17, 0052)",맞음
+invite,code,6자리 코드 암호문(G1 웹 페이지가 보여 줌 · 10분),bytea,N,null,,E,명세 v4.21 G1,"새(v4.17, 0052)",맞음
 consent,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
 consent,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
 consent,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음

@@ -271,6 +271,10 @@ def create_invite(
         "status": "open",
         # R-03: 초대에 담은 관계(엄마 등) — 받은 폰의 OGM에 처음 골라져 있다
         "guardian_name": ((relation or "").strip()[:20] or None) if role == "guardian_phone" else None,
+        # 정의 v4.2 1장: 이 줄은 늘 가족초대(일반초대 = 앱 추천은 줄을 만들지 않는다)
+        "kind": "family",
+        # G1 웹 페이지가 코드를 같이 보여 준다(E: 봉투 키 암호문, 10분)
+        "code": code,
     }
     rows.check_enums("invite", values)
     rows.insert(db, "invite", values, actor_person=actor.person_id, actor_device=actor.device_id)
@@ -300,13 +304,40 @@ def renew_code(db: Session, actor: Actor, invite_id: str) -> dict:
         db,
         "invite",
         str(row.id),
-        {"code_hash": _h(code), "code_expires_at": exp},
+        {"code_hash": _h(code), "code_expires_at": exp, "code": code},
         version=row.version,
         actor_person=actor.person_id,
         actor_device=actor.device_id,
         person_id=str(row.person_id),
     )
     return {"invite_id": str(row.id), "code": code, "code_expires_at": rows.to_json("timestamptz", exp)}
+
+
+def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
+    """G1 웹 페이지(`/i/{토큰}`, 명세 v4.21 · 정의 v4.2 1장): 살아 있는 초대면 (역할, 6자리 코드).
+    코드가 지났으면 같은 초대에 새 코드(10분)를 만든다. 링크가 지났거나 쓴 초대면 None.
+    링크를 가진 사람은 이미 받아들일 수 있으므로 코드를 보여 줘도 새로 열리는 길은 없다."""
+    inv = TABLES["invite"]
+    now = rows.now()
+    with bypass(db):
+        row = db.execute(sa.select(inv).where(inv.c.link_hash == _h(link_token))).first()
+        if row is None or row.status != "open" or rows._aware(row.link_expires_at) <= now:
+            return None
+        pid = str(row.person_id)
+        if row.code is not None and row.code_expires_at is not None and rows._aware(row.code_expires_at) > now:
+            return str(row.role), str(rows.open_row(db, "invite", row)["code"])
+        code = _free_code(db, now)
+        rows.update(
+            db,
+            "invite",
+            str(row.id),
+            {"code_hash": _h(code), "code_expires_at": now + timedelta(minutes=CODE_MINUTES), "code": code},
+            version=row.version,
+            actor_person=str(row.updated_by),
+            actor_device=str(row.updated_device),
+            person_id=pid,
+        )
+        return str(row.role), code
 
 
 # 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)
@@ -331,7 +362,14 @@ def _count_fail(db: Session, device: Device, now: datetime) -> None:
 
 
 def accept_invite(
-    db: Session, actor: Actor, device: Device, *, link_token: str | None, code: str | None, me: dict | None
+    db: Session,
+    actor: Actor,
+    device: Device,
+    *,
+    link_token: str | None,
+    code: str | None,
+    me: dict | None,
+    expect: str | None = None,
 ) -> dict:
     inv = TABLES["invite"]
     now = rows.now()
@@ -347,6 +385,10 @@ def accept_invite(
     if row is None or row.status != "open":
         if code is not None:
             _count_fail(db, device, now)
+        raise errors.fail(errors.INVITE_NOT_FOUND)
+    # 정의 v4.2 1.1: 코드는 역할 안에서만 넣는다 — 환자 길(OP1s '가족이 먼저 나를 등록했어요')은 폰 잇기 초대만,
+    # 보호자 길(OG1)은 보호자 초대만 받는다. 다른 쪽 코드면 초대는 쓰지 않은 채로 '없는 초대'(틀린 수는 세지 않음)
+    if expect is not None and row.role != expect:
         raise errors.fail(errors.INVITE_NOT_FOUND)
     if expired:
         raise errors.fail(errors.INVITE_EXPIRED)

@@ -43,9 +43,10 @@ describe('D-039 S3', () => {
     expect(screen.getByTestId('S3-done').className).toContain('warn')
   })
 
-  it('번호가 없으면 내 정보에서 번호 적기', async () => {
+  it('UT-S3-05: 번호가 없으면 와이어프레임 안내 글 + 내 정보에서 번호 적기', async () => {
     const openInfo = await timer(null)
     expect(screen.queryByTestId('S3-call-family')).toBeNull()
+    expect(screen.getByText('급할 때 걸 번호의 가족에게 바로 전화해요')).toBeTruthy()
     await act(async () => {
       screen.getByTestId('S3-add-phone').click()
     })

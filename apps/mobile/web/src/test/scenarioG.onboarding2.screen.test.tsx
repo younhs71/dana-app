@@ -46,16 +46,11 @@ async function toOP2(year?: number) {
   await tap('OP1s-next')
   if (year) await type('OP2-year', String(year))
 }
-async function toOP5(year = THIS_YEAR - 40) {
+/** 명세 v4.21: OP5 삭제 — OP2(성별) 다음은 OP7(병 이름) */
+async function toOP7(year = THIS_YEAR - 40) {
   await toOP2(year)
   await tap('OP2-chip-female')
   await tap('OP2-next')
-  expect(at()).toBe('OP5')
-}
-async function toOP7() {
-  await toOP5()
-  await tap('OP5-share')
-  await tap('OP5-next')
   expect(at()).toBe('OP7')
 }
 async function toOGN(who: '아이' | '어르신' | '다른 가족') {
@@ -69,9 +64,14 @@ async function toOGN(who: '아이' | '어르신' | '다른 가족') {
 }
 
 describe('인트로(O00~O03)', () => {
-  it('UT-O00-03: "이미 쓰고 있어요 · 새 폰으로 옮겨요" → 옮겨오기 입구(O03a)로 이동', async () => {
+  it('UT-O00-03 · UT-O03-V06: 칸 3개(환자 · 보호자 · 기존 사용자), 초대를 받았어요 없음 → 기존 사용자이신가요? → O03a', async () => {
     await toO03()
+    expect(screen.getAllByRole('button', { pressed: false }).length + 1).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('초대를 받았어요')).toBeNull()
+    expect(screen.queryByText('이미 쓰고 있어요 · 새 폰으로 옮겨요')).toBeNull()
+    expect(screen.getByText('이미 쓰고 있다면 새 폰으로 옮겨요')).toBeTruthy()
     await tap('O03-move')
+    await tap('O03-next')
     expect(at()).toBe('O03a')
   })
   it('UT-O01-02: 다음 → O02로', async () => {
@@ -122,8 +122,10 @@ describe('보호자 · 시작(OG1) · 누구를 챙기나요(OGN)', () => {
     await tap('OG1-next')
     expect(at()).toBe('OGC')
   })
-  it('UT-OG1-05: OG1을 링크로 열면 뒤로 버튼이 없다(trail 비었음)', () => {
+  it('UT-OG1-05: 링크로 열면 OGL부터, ‹ → OG1(명세 OGL ‹ → OG1) · OG1은 뒤로 버튼이 없다(trail 비었음)', async () => {
     renderWith(<Onboarding onDone={vi.fn()} link="tok-1" />)
+    expect(at()).toBe('OGC')
+    await tap('OGC-back')
     expect(at()).toBe('OG1')
     expect(screen.queryByTestId('OG1-back')).toBeNull()
   })
@@ -210,8 +212,6 @@ async function toOP5Share(ctx = makeCtx(), name = '하늘이') {
   await type('OP2-year', String(THIS_YEAR - 40))
   await tap('OP2-chip-female')
   await tap('OP2-next')
-  await tap('OP5-share')
-  await tap('OP5-next')
   await tap('OP7-unknown')
   await tap('MN1-later')
   await waitFor(() => expect(at()).toBe('OP5a'))
@@ -220,24 +220,17 @@ async function toOP5Share(ctx = makeCtx(), name = '하늘이') {
   await waitFor(() => expect(at()).toBe('OP11'))
 }
 
-describe('나누기 선택(OP5) · 병(OP7·OP8)', () => {
-  it('UT-OP5-03: 같이 봐요 → 다음 → OP7로', async () => {
-    await toOP5()
-    await tap('OP5-share')
-    await tap('OP5-next')
-    expect(at()).toBe('OP7')
-  })
-  it('UT-OP5-05: 혼자만 봐요 → "이 폰에서만" 안내, 다음은 그대로 OP7', async () => {
-    await toOP5()
-    await tap('OP5-alone')
-    expect(screen.getByTestId('OP5-alone').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByText(/나중에 가족을 더할 수 있어요/)).toBeTruthy()
-    await tap('OP5-next')
-    expect(at()).toBe('OP7')
-  })
-  it('UT-OP5-06: 아래 안내 → 표시', async () => {
-    await toOP5()
-    expect(screen.getByText('실제로 나누는 것은 설정 끝에서 동의한 뒤예요')).toBeTruthy()
+describe('병(OP7·OP8) · OP5 삭제(명세 v4.21)', () => {
+  it('UT-OP5a-V02: OP5 삭제 — OP2 → OP7 직행, OP5a가 늘 나옴(제목 "가족과 같이 볼까요?", 미리 체크 없음)', async () => {
+    await toOP7()
+    expect(screen.queryByText('가족과 같이 봐요 · 권해요')).toBeNull()
+    await tap('OP7-unknown')
+    await tap('MN1-later')
+    await waitFor(() => expect(at()).toBe('OP5a'))
+    expect(screen.getByText('가족과 같이 볼까요?')).toBeTruthy()
+    expect(screen.queryByText('동의가 필요해요')).toBeNull()
+    expect(screen.getByTestId('OP5a-agree-sensitive').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('OP5a-agree-overseas').getAttribute('aria-pressed')).toBe('false')
   })
   it('UT-OP7-02: 제목 → 질문(OP7)', async () => {
     await toOP7()
@@ -314,9 +307,7 @@ describe('나누기 선택(OP5) · 병(OP7·OP8)', () => {
 
 describe('동의(OP5a)', () => {
   async function toOP5a() {
-    await toOP5()
-    await tap('OP5-share')
-    await tap('OP5-next')
+    await toOP7()
     await tap('OP7-unknown')
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
