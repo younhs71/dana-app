@@ -136,6 +136,25 @@ describe('X12 · X12a · X12b 묻고 답하기', () => {
   })
 })
 
+describe('X12b 처리 내용', () => {
+  it('고친 내용 · 일시 · 판을 신고한 사람에게 보임(PR 번호 없음)', async () => {
+    const s = memorySupport()
+    setSupport(s)
+    const { ctx, me } = await mom()
+    const t = await s.create({ kind: 'bug', category: 'screen', title: '', body: '화면이 깨져요' } as never)
+    const base = await s.get(t.id)
+    vi.spyOn(s, 'get').mockResolvedValue({
+      ...base!,
+      status: 'fixed',
+      fixes: [{ summary: '며칠분 칸 숫자만', fixed_at: '2026-12-20T03:10:00+09:00', deploy_ver: '712' }],
+    })
+    renderWith(<AskView id={t.id} onBack={vi.fn()} alarm={vi.fn()} />, ctx, me)
+    await settle()
+    expect(byId('X12b-fix-0')!.textContent).toContain('며칠분 칸 숫자만')
+    expect(byId('X12b-fix-0')!.textContent).toContain('712판')
+  })
+})
+
 describe('X13 · X13a 오류 신고', () => {
   it('UT-X13-02 UT-X13-03 UT-X13-05 어느 폰은 아이 폰이 있을 때만, 끈 정보는 비워 보냄, 접수 번호 · 상태 3단계', async () => {
     const s = memorySupport()
