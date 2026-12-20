@@ -3,6 +3,7 @@ import { useApp, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { useFill } from '../data/settings'
 import { bannerMetric, closeBanner, loadBanners, type BannerItem } from '../data/notices'
+import { earlyMs } from '../data/settings'
 import { ICONS, Sheet } from '../ui/kit'
 import { done, useDoses } from './Dose'
 import { at } from './HomeFirst'
@@ -33,7 +34,7 @@ export function HomeBanner(props: { open: (link: string) => void }) {
   }, [app.tick])
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
   // 다음 약이 1시간 안이면 · 열린 물음이 있으면 접는다. 다음 약이 없어도(H3 할 일 없음) 보인다(D-3 희성님 12/13 재결정)
-  const fold = (next !== undefined && at(next) - nowMs() <= 3600_000) || asks.some((m) => m.kind === 'question')
+  const fold = (next !== undefined && at(next) - nowMs() <= earlyMs()) || asks.some((m) => m.kind === 'question')
   const shown = fold ? [] : items
   // 보였다는 지표: 한 장이 처음 보일 때만(배너 id뿐)
   const seen = useRef(new Set<string>())

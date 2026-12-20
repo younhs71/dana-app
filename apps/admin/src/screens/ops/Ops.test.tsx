@@ -156,6 +156,51 @@ describe('A6 감사 · 공지 · 설정 · 배너 화면', () => {
     })
   })
 
+  it('⑪ 목록 설정값(S3 미루기 선택지): 개수 · 겹침 검사, 작은 것부터 보냄', async () => {
+    const calls = server((c) => {
+      if (c.url === '/admin/api/config/settings/reask') {
+        return c.body?.confirm
+          ? reply({ settings: fx.config.settings })
+          : reply(
+              {
+                code: 'ADM0081',
+                message: '확인',
+                changes: [
+                  {
+                    key: 'snooze_choices',
+                    label: '미루기 선택지',
+                    unit: '분 목록',
+                    before: '10 · 20 · 30 · 60',
+                    after: '15 · 30 · 45',
+                  },
+                ],
+              },
+              409,
+            )
+      }
+      return undefined
+    })
+    at('/config')
+    render(<Shell />)
+    fireEvent.click(await screen.findByRole('button', { name: '펴기' }))
+    await screen.findByText('미루기 · 다시 묻는 간격 선택지')
+    expect(screen.getByText('앱이 받아 씀 · 여기서 바꿈')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: '고치기' })[2])
+    const box = screen.getByLabelText(/미루기 선택지\(분 목록\)/) as HTMLInputElement
+    expect(box.value).toBe('10, 20, 30, 60')
+    fireEvent.change(box, { target: { value: '30, 30' } })
+    expect(screen.getByRole('alert').textContent).toContain('겹치지 않게')
+    fireEvent.change(box, { target: { value: '45, 15, 30' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText(/10 · 20 · 30 · 60.*15 · 30 · 45/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '확인하고 저장' }))
+    expect(await screen.findByText(/앱은 다음 판 확인 때부터/)).toBeTruthy()
+    expect(calls.filter((c) => c.url === '/admin/api/config/settings/reask').at(-1)!.body).toMatchObject({
+      values: { snooze_choices: [15, 30, 45] },
+      confirm: true,
+    })
+  })
+
   it('⑫ 메시지: 새 코드 꼬리표 · 7일 건수', async () => {
     server()
     at('/messages')

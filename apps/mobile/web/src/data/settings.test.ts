@@ -9,7 +9,10 @@ import {
   noteSettings,
   pickSettings,
   resetSettings,
+  earlyMs,
+  minutesLabel,
   setting,
+  snoozeDefault,
   useSetting,
 } from './settings'
 
@@ -89,5 +92,34 @@ describe('설정 키(P-6) — 앱 판 확인의 settings를 받아 둠', () => {
     }
     await serverSupport(call as never).enabled()
     expect(setting('transfer_hours')).toBe(12)
+  })
+})
+
+describe('S3 알림 값 · 선택지', () => {
+  beforeEach(() => resetSettings())
+
+  it('기본값이면 지금과 같다: 미루기 10·20·30·60 · 처음 30 · 1시간 전 · 2시간 문구', () => {
+    expect(setting('snooze_choices')).toEqual([10, 20, 30, 60])
+    expect(snoozeDefault()).toBe(30)
+    expect(earlyMs()).toBe(3_600_000)
+    expect(fillText('{early_hours}시간 전부터')).toBe('1시간 전부터')
+    expect(fillText('{late_hours}시간 넘게')).toBe('2시간 넘게')
+  })
+
+  it('받은 값을 따른다', () => {
+    noteSettings({ snooze_choices: [15, 45], early_record_hours: 2, late_record_hours: 3 })
+    expect(snoozeDefault()).toBe(15)
+    expect(earlyMs()).toBe(7_200_000)
+    expect(fillText('{late_hours}시간')).toBe('3시간')
+  })
+
+  it('처음 고름은 30에 가장 가까운 것(같으면 작은 것) — 서버 snooze_default와 같은 규칙', () => {
+    expect(snoozeDefault([5, 40, 90])).toBe(40)
+    expect(snoozeDefault([20, 40])).toBe(20)
+    expect(snoozeDefault([])).toBe(30)
+  })
+
+  it('분 이름', () => {
+    expect([10, 60, 90, 120].map(minutesLabel)).toEqual(['10분', '1시간', '1시간 30분', '2시간'])
   })
 })

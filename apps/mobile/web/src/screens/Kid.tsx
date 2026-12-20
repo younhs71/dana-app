@@ -9,6 +9,7 @@ import type { Row } from '../bridge/core'
 import { shown } from '../data/rows'
 import { newId, todayIso } from '../data/store'
 import { markRead } from '../data/reads'
+import { earlyMs, snoozeDefault } from '../data/settings'
 import { useBack } from '../ui/back'
 import { Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
@@ -163,11 +164,11 @@ export function KidShell() {
   const [focusWrite, setFocusWrite] = useState(false) // K8 '다른 말 적기' → K4 적기 칸
   const typedAt = useRef(0)
   const now = nowDate()
-  // 약 시간(예정 1시간 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
+  // 약 시간(예정 1시간(early_record_hours) 전부터) 또는 미룬 시각이 지났고 아직 답이 없으면 K2
   const due = doses.find(
     (d) =>
       // 네이티브는 답하지 않은 약의 status를 빼고 보낸다(undefined) — null과 같이 본다
-      ((d.status ?? null) === null && localToDate(d.plannedAt).getTime() - now.getTime() < 3600_000) ||
+      ((d.status ?? null) === null && localToDate(d.plannedAt).getTime() - now.getTime() < earlyMs()) ||
       (d.status === 'postponed' && d.movedAt && Date.parse(d.movedAt) <= now.getTime()),
   )
   const next = doses.find((d) => d.status !== 'taken' && d.status !== 'not_taken')
@@ -233,7 +234,7 @@ export function KidShell() {
   const recent = useRows('symptom_record', { person_id: me, entered_via: 'child_phone' }, 'created_at desc', 5)
   const mine = useRows('chat_message', { person_id: me }, 'created_at desc', 200)
   const answered = new Set(mine.map((m) => String(m.subject_key ?? '')).filter((k) => k.startsWith('recheck:')))
-  const gap = Number(setting?.recheck_interval_min ?? 30) * 60_000
+  const gap = Number(setting?.recheck_interval_min ?? snoozeDefault()) * 60_000
   const recheck = recent
     .flatMap((r) => {
       const at = Date.parse(String(r.created_at))
@@ -352,7 +353,10 @@ export function KidShell() {
     setStep('K3')
   }
   async function later(d: NonNullable<typeof due>) {
-    await app.store.answer(d.id, 'later', { minutes: Number(setting?.recheck_interval_min ?? 30), personId: me })
+    await app.store.answer(d.id, 'later', {
+      minutes: Number(setting?.recheck_interval_min ?? snoozeDefault()),
+      personId: me,
+    })
     setLockOcc(null)
     app.bump()
   }

@@ -3,6 +3,7 @@ import { nameOf, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { newId } from '../data/store'
 import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
+import { minutesLabel, snoozeDefault, useSetting } from '../data/settings'
 import { Screen } from '../ui/kit'
 import { callTo, josa } from '../app/josa'
 import { alertLevel, LEVELS, setAlertLevel } from '../app/guardianRoles'
@@ -99,6 +100,7 @@ export function KidPhoneSettings(props: {
   const kid = app.person!
   const name = nameOf(app.persons, kid)
   const ps = usePersonSetting(kid)
+  const snooze = useSetting('snooze_choices')
   // 명세 v4.24 X7p 아이 폰: 아이 폰은 더보기가 없어 프로필 머리 카드를 여기 읽기 전용으로(이름 고치기는 보호자)
   const facts = useProfileFacts(kid)
   const prefs = useRows('alert_pref', { person_id: kid, receiver_id: app.me })
@@ -164,8 +166,8 @@ export function KidPhoneSettings(props: {
         <b>&lsquo;조금 뒤에&rsquo;를 누르면</b>
         <small>얼마 뒤에 다시 물을지 정해요</small>
         {seg(
-          [10, 20, 30, 60].map((m) => ({ value: m, label: m === 60 ? '1시간' : `${m}분` })),
-          Number(ps?.recheck_interval_min ?? 30),
+          snooze.map((m) => ({ value: m, label: minutesLabel(m) })),
+          Number(ps?.recheck_interval_min ?? snoozeDefault(snooze)),
           (m) => setPs({ recheck_interval_min: m }),
           'F5-recheck',
         )}

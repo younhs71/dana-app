@@ -50,10 +50,14 @@ export type SettingField = {
   key: string
   label: string
   unit: string
-  value: number
-  default: number
+  value: number | number[]
+  default: number | number[]
   lo: number
   hi: number
+  /** 목록 키(_choices, S3): 값은 분 목록, 항목 수 n_lo~n_hi */
+  list?: boolean
+  n_lo?: number
+  n_hi?: number
 }
 export type SettingRow = {
   key: string
@@ -94,7 +98,13 @@ export type MetaIn = {
   reason: string
   confirm?: boolean
 }
-export type SettingChange = { key: string; label: string; unit: string; before: number; after: number }
+export type SettingChange = {
+  key: string
+  label: string
+  unit: string
+  before: number | string
+  after: number | string
+}
 const put = (body: unknown): RequestInit => ({
   method: 'PUT',
   headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -111,8 +121,10 @@ export const toggleCode = (grp: string, code: string, on: boolean, reason: strin
   call<{ codes: CodeGroup[] }>(`/config/codes/${enc(grp)}/${enc(code)}/${on ? 'show' : 'hide'}`, {
     init: send('POST', { reason }),
   })
-export const setSetting = (key: string, body: Omit<MetaIn, 'sort_no'> & { values: Record<string, number> }) =>
-  call<{ settings: SettingRow[] }>(`/config/settings/${enc(key)}`, { init: put(body) })
+export const setSetting = (
+  key: string,
+  body: Omit<MetaIn, 'sort_no'> & { values: Record<string, number | number[]> },
+) => call<{ settings: SettingRow[] }>(`/config/settings/${enc(key)}`, { init: put(body) })
 export const setCredit = (body: { amount: number; on: string; reason: string }) =>
   call<{ credit: Credit; credit_by: string }>('/config/credit', { init: send('POST', body) })
 

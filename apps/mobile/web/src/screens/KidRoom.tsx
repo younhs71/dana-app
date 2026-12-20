@@ -20,6 +20,7 @@ import { usePhrases } from './KidSettings'
 import { SickCardScreen } from './SickCard'
 import { newsTitle } from '../data/newsLines'
 import { lineBy, lineVisible } from '../data/recordLines'
+import { earlyMs } from '../data/settings'
 
 /**
  * F3 보호자 · 아이 방(와이어프레임 B4 v4.5): 아이 폰이 있는 아이의 방을 보호자 폰에서 함께 본다.
@@ -362,7 +363,7 @@ export function ProxySheet(props: {
   const open =
     picked ??
     props.doses.find(
-      (d) => (!d.status || d.status === 'postponed') && localToDate(d.plannedAt).getTime() <= nowMs() + 3600_000,
+      (d) => (!d.status || d.status === 'postponed') && localToDate(d.plannedAt).getTime() <= nowMs() + earlyMs(),
     )
   const [mins, setMins] = useState(10)
   // '직접 ›' → TP1 시각 고르기(다시 물을 시각, 와이어프레임 B4 v4.7 F3b)

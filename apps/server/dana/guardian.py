@@ -4,7 +4,7 @@
 - S11 보호자 부르기: 본인이 '부르기'를 누르면 같이 보는 가족 모두에게 '찾아요'(아픈 곳 이름 없음).
 - SC03 이틀째 같은 때 기록 없음: 어제·그제 같은 일정에 기록이 없으면 그 사람 방에 카드 한 번(소리 없이).
 - SC06 하루 요약: 보호자가 켰을 때만(기본 꺼짐) 20시 이후 한 번. 숫자만.
-- SC13 초대를 아직 안 열었어요: 보낸 지 이틀이 지나도 열지 않은 초대를 만든 사람 방에 한 번.
+- SC13 초대를 아직 안 열었어요: 보낸 지 이틀(invite_unopened_days)이 지나도 열지 않은 초대를 만든 사람 방에 한 번.
 문구에 약 이름·아픈 곳 이름을 넣지 않는다(R22). 같은 일은 subject_key로 한 번만.
 """
 
@@ -15,13 +15,12 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import plan, rows
+from . import knobs, plan, rows
 from .alerts import FROM, SLOT, _already, _name, _room, hm, receivers
 from .josa import josa
 from .schema import TABLES
 
 DAILY_AT = 20  # 하루 요약 시각(B5-7)
-INVITE_DAYS = 2
 
 
 def _card(
@@ -156,14 +155,15 @@ def daily_summary(db: Session, now: datetime, device: str) -> set[str]:
 
 
 def invite_unopened(db: Session, now: datetime, device: str) -> int:
-    """SC13: 보낸 지 이틀 지난 열린 초대(아직 7일 안). 초대를 만든 사람 방에 한 번."""
+    """SC13: 보낸 지 이틀(설정 키 invite_unopened_days) 지난 열린 초대(링크 유효 안).
+    초대를 만든 사람 방에 한 번."""
     inv, p = TABLES["invite"], TABLES["person"]
     made = 0
     for r in db.execute(
         sa.select(inv).where(
             inv.c.status == "open",
             inv.c.opened_at.is_(None),
-            inv.c.created_at <= now - timedelta(days=INVITE_DAYS),
+            inv.c.created_at <= now - timedelta(days=knobs.value(db, "invite_unopened_days")),
             inv.c.link_expires_at > now,
         )
     ):
