@@ -315,13 +315,17 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
   const [min, setMin] = useState(d.policy.min_native)
   const [mode, setMode] = useState(d.policy.web_mode)
   const [support, setSupport] = useState(d.policy.switches.support !== false)
+  const [botTime, setBotTime] = useState(d.policy.switches.bot_time !== false)
   const [pv, setPv] = useState<Preview | null>(null)
   const [reason, setReason] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const raising = min > d.policy.min_native
   const changed =
-    min !== d.policy.min_native || mode !== d.policy.web_mode || support !== (d.policy.switches.support !== false)
+    min !== d.policy.min_native ||
+    mode !== d.policy.web_mode ||
+    support !== (d.policy.switches.support !== false) ||
+    botTime !== (d.policy.switches.bot_time !== false)
   useEffect(() => {
     if (!raising) return
     let live = true
@@ -358,6 +362,10 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
           <input type="checkbox" checked={support} onChange={(e) => setSupport(e.target.checked)} />
           도움·문의(support) 켬 — 끄면 앱 X10 줄을 숨김
         </label>
+        <label className="a-field a-field-row">
+          <input type="checkbox" checked={botTime} onChange={(e) => setBotTime(e.target.checked)} />
+          여남이 말풍선 시각(bot_time) 켬 — 끄면 대화방 여남이 말에 보낸 시각을 숨김
+        </label>
       </div>
       {raising && (
         <p className="a-warnbox" role="status">
@@ -380,7 +388,9 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
           changePolicy({
             ...(min !== d.policy.min_native ? { min_native: min } : {}),
             ...(mode !== d.policy.web_mode ? { web_mode: mode } : {}),
-            ...(support !== (d.policy.switches.support !== false) ? { switches: { support } } : {}),
+            ...(support !== (d.policy.switches.support !== false) || botTime !== (d.policy.switches.bot_time !== false)
+              ? { switches: { support, bot_time: botTime } }
+              : {}),
             reason,
           })
             .then((r) => {
