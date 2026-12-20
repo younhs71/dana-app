@@ -584,6 +584,16 @@ export function AskView(props: { id: string; onBack: () => void; alarm: () => vo
       <p className="sub" data-testid="X12b-status">
         {t.pending ? '연결되면 보낼게요' : STATUS_LABEL[t.status]}
       </p>
+      {(t.fixes ?? []).map((f, i) => (
+        <div key={i} className="notice-band" role="note" data-testid={`X12b-fix-${i}`}>
+          <strong>고쳤어요</strong>
+          <span>{f.summary}</span>
+          <span className="sub">
+            {dayOf(f.fixed_at)} {hhmm(f.fixed_at)}
+            {f.deploy_ver ? ` · ${f.deploy_ver}판` : ''}
+          </span>
+        </div>
+      ))}
       {answered && t.category === 'alarm' && (
         <button className="btn text" onClick={props.alarm}>
           알림 설정 열기 ›

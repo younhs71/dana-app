@@ -45,7 +45,15 @@ export interface DeviceInfo {
   trail?: ChangeEntry[]
 }
 
+export interface TicketFix {
+  summary: string
+  fixed_at: string
+  deploy_ver: string | null
+}
+
 export interface TicketDetail extends Ticket {
+  /** 처리 완료 기록(고친 내용 · 일시 · 판). 옛 서버는 안 줌 */
+  fixes?: TicketFix[]
   messages: Message[]
   photos: number
   device_info: DeviceInfo | null

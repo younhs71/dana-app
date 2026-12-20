@@ -65,7 +65,11 @@ def test_fixed_closes_ticket_and_shows_in_admin(family, admin, monkeypatch):  # 
     assert r.status_code == 200, r.text
     assert r.json() == {"done": [b["ref_no"]], "skipped": [], "missing": ["R-0101-99", "BAD"]}
     assert c.post("/internal/auto/fixed", json=body, headers=I).json()["skipped"] == [b["ref_no"]]
-    assert mom.c.get(f"/v1/support/tickets/{b['id']}", headers=mom.h).json()["status"] == "fixed"
+    own = mom.c.get(f"/v1/support/tickets/{b['id']}", headers=mom.h).json()
+    assert own["status"] == "fixed"
+    # 신고한 사람 앱에 처리 내용 · 일시 · 판(PR 번호는 안 줌)
+    assert [(f["summary"], f["deploy_ver"]) for f in own["fixes"]] == [("며칠분 칸 숫자만", "712")]
+    assert own["fixes"][0]["fixed_at"] and "pr_no" not in own["fixes"][0]
     d = c.get(f"/admin/api/support/tickets/{b['id']}", headers=_h()).json()
     assert d["stage"] == "closed" and d["triage"] == "defect"
     assert len(d["fixes"]) == 1 and d["fixes"][0]["pr_no"] == 281 and d["fixes"][0]["deploy_ver"] == "712"

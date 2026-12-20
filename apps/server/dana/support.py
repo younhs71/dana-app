@@ -276,7 +276,14 @@ def detail(db: Session, t: SupportTicket) -> dict:
     ).all()
     photos = db.scalar(sa.select(sa.func.count()).where(SupportAttachment.ticket_id == t.id)) or 0
     info = db.get(SupportDeviceInfo, t.id)
+    from . import autofix  # 순환 import 피하려 안에서
+
     return summary(db, t) | {
+        # 처리 완료 기록(내용 한 줄 · 일시 · 배포 판). PR 번호는 사용자에게 안 보임
+        "fixes": [
+            {"summary": f["summary"], "fixed_at": f["fixed_at"], "deploy_ver": f["deploy_ver"]}
+            for f in autofix.fixes_of(db, str(t.id))
+        ],
         "messages": [
             {
                 "id": str(m.id),
