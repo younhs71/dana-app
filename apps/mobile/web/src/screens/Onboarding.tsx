@@ -332,7 +332,12 @@ export function Onboarding(props: {
         // I-024 ④: 초대를 만들 때마다 따로 받아 서버에 먼저 올린다(서버가 30분 안 동의를 확인)
         await app.people.consent(target, created.current.me ?? target, ['share_guardian'], true)
         await app.store.sync().catch(() => false)
-        const inv = await app.invites.create(target, 'guardian_phone', famPerm)
+        const inv = await app.invites.create(
+          target,
+          'guardian_phone',
+          famPerm,
+          famRel && famRel !== '기타' ? famRel : undefined,
+        )
         setFamInv(inv)
         return inv
       }
