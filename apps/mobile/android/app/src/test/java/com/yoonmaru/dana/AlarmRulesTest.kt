@@ -1,6 +1,7 @@
 package com.yoonmaru.dana
 
 import com.yoonmaru.dana.dose.AlarmRules
+import com.yoonmaru.dana.dose.RingRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,5 +85,14 @@ class AlarmRulesTest {
         repeat(AlarmRules.RANG_KEEP + 5) { list = AlarmRules.addRang(list, AlarmRules.rangKey("o$it", now)) }
         assertEquals(AlarmRules.RANG_KEEP, list.size)
         assertFalse(a in list)
+    }
+
+    @Test
+    fun ringModeDecidesSoundAndVibration() {
+        // R-1220-05 2차: 앱이 직접 울릴 때도 FR-NTF-014 울리는 방식을 따른다
+        assertTrue(RingRules.sound("sv") && RingRules.vibrate("sv"))
+        assertTrue(!RingRules.sound("v") && RingRules.vibrate("v"))
+        assertTrue(RingRules.sound("s") && !RingRules.vibrate("s"))
+        assertTrue(RingRules.MAX_MS <= 3 * 60_000L) // shortService 3분 한도 안
     }
 }
