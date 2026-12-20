@@ -67,6 +67,22 @@ def test_invite_is_family_and_link_page_shows_code(client):  # noqa: ANN001
     assert "이미 썼거나" in client.get(f"/i/{inv['link_token']}").text
 
 
+@pytest.mark.scenario("UT-OGL-02")
+def test_invite_preview_and_accept_name(client):  # noqa: ANN001
+    """D-758-06 · D-758-02: 받아들이기 전 미리보기(읽기만, 초대는 그대로)와, 코드로 이어도 받자마자 환자 이름"""
+    pat, me = _patient(client)
+    inv = _invite(pat, me)
+    mom = Phone(client)
+    pv = mom.post("/v1/invites/preview", {"link_token": inv["link_token"]})
+    assert pv == {"role": "guardian_phone", "person_name": "하늘이", "relation": "엄마", "permission": "manage"}
+    # 미리보기는 초대를 쓰지 않는다 — 코드로 받아도 환자 이름이 같이 온다
+    out = mom.post("/v1/invites/accept", {"code": inv["code"], "expect": "guardian_phone"})
+    assert out["person_name"] == "하늘이"
+    # 쓴 초대 · 없는 링크는 미리보기도 막힌다
+    assert mom.c.post("/v1/invites/preview", json={"link_token": inv["link_token"]}, headers=mom.h).status_code >= 400
+    assert mom.c.post("/v1/invites/preview", json={"link_token": "nope"}, headers=mom.h).status_code >= 400
+
+
 @pytest.mark.scenario("IT-V4-045E")
 def test_code_only_in_its_role_path(client):  # noqa: ANN001
     """정의 v4.2 1.1: 환자 길(OP1s)은 폰 잇기 초대만, 보호자 길(OG1)은 보호자 초대만. 다른 쪽이면 초대를 쓰지 않는다"""

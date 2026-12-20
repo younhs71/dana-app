@@ -136,7 +136,7 @@ describe('C1 남은 준비 띠', () => {
     await click(screen.getByTestId('C1-prep'))
     expect(screen.getByText('같이 볼 가족 부르기')).toBeTruthy()
   })
-  it('UT-C1-16: 아이 폰이 안 이어졌으면 "하늘 폰 잇기"', async () => {
+  it('UT-C1-16: 아이 폰이 안 이어졌으면 "하늘 폰 연결"', async () => {
     const { ctx, me } = await selfCtx()
     const kid = await memoryPeople(ctx.store, ctx.me).createOther({
       display_name: '하늘',
@@ -148,7 +148,7 @@ describe('C1 남은 준비 띠', () => {
     renderWith(room(), ctx, me, kid)
     await waitFor(() => expect(prepText()).toContain('아이 폰'))
     await click(screen.getByTestId('C1-prep'))
-    expect(screen.getByText('하늘 폰 잇기')).toBeTruthy()
+    expect(screen.getByText('하늘 폰 연결')).toBeTruthy()
   })
   it('UT-C1-17: 병 이름이 없으면 "병 이름 적기"', async () => {
     const { ctx, me } = await selfCtx()

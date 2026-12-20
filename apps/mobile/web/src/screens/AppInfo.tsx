@@ -93,7 +93,7 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
       {state.k === 'native' && (
         <div className="notice-band prep" role="status">
           <strong>새 앱 판이 있어요</strong>
-          <span className="sub">가족 단톡방이나 메일로 받은 새 앱을 설치해 주세요. 기록은 그대로 이어져요</span>
+          <span className="sub">가족 단톡방이나 메일로 받은 새 앱을 설치해 주세요. 기록은 그대로 연결돼요</span>
         </div>
       )}
       {state.k === 'fail' && <p className="notice">인터넷에 연결되면 다시 눌러 주세요</p>}

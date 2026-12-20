@@ -286,15 +286,15 @@ export function ThisPhone(props: {
             return {
               id: String(l.person_id),
               label: `${n} 폰`,
-              state: kidPhone && !kidPhone.linked ? '아직 이어지지 않았어요' : '이어짐',
+              state: kidPhone && !kidPhone.linked ? '아직 연결되지 않았어요' : '연결됨',
             }
-          return { id: String(l.person_id), label: `${n} 폰`, state: '이어짐' }
+          return { id: String(l.person_id), label: `${n} 폰`, state: '연결됨' }
         })
     : app.me
       ? watchersOf(links, app.me).map((l) => ({
           id: String(l.guardian_id),
           label: `${String(l.guardian_name ?? '') || guardianLabel(l, app.everybody)} 폰`,
-          state: '이어짐',
+          state: '연결됨',
         }))
       : []
   const kid = app.guardianPhone ? app.persons.find((p) => p.phone_kind === 'child') : undefined

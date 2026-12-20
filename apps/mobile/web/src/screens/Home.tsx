@@ -13,6 +13,7 @@ import { PersonChips } from './PersonChips'
 import type { ScenarioGo } from './ChatRoom'
 import { Everyone } from './Everyone'
 import { GuardianHome } from './GuardianHome'
+import { CheerSheet } from './KidRoom'
 import { josa } from '../app/josa'
 
 /** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
@@ -25,8 +26,11 @@ export function Home(props: {
   openTimer?: (recordId: string) => void
   /** 배너 링크(정해진 앱 화면 ID · notice:<id>) */
   openLink?: (link: string) => void
+  /** F4 응원 문구 고치기 › → F6 */
+  phrases?: () => void
 }) {
   const app = useApp()
+  const [cheerOpen, setCheerOpen] = useState(false)
   const hour = nowDate().getHours()
   const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
   const name = nameOf(app.everybody, app.me)
@@ -97,7 +101,19 @@ export function Home(props: {
       <TodayCard guardian={guardian} openRoom={props.openRoom} />
       {!guardian && props.openLink && <HomeBanner open={props.openLink} />}
       <HomeMore go={props.go} visit={() => props.go('visit')} />
-      {guardian && <CheerCard onClick={() => props.go('family')} />}
+      {guardian && <CheerCard onClick={() => setCheerOpen(true)} />}
+      {cheerOpen && app.person && (
+        // D-758-05 · B4 G4 '응원 보내기 → F4': 전체 화면이 아니라 아래 시트
+        <CheerSheet
+          kid={app.person}
+          kidName={nameOf(app.persons, app.person)}
+          onClose={() => setCheerOpen(false)}
+          edit={() => {
+            setCheerOpen(false)
+            props.phrases?.()
+          }}
+        />
+      )}
       <Tabs on="H1" go={props.tab} />
     </Screen>
   )

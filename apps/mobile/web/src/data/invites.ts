@@ -11,6 +11,14 @@ export interface Invite {
   code_expires_at: string
 }
 
+/** OGL 초대 링크 미리보기: ○○ 님이 보호자로 불렀어요 · 관계 · 할 수 있는 일 */
+export interface InvitePreview {
+  role: string
+  person_name: string
+  relation: string
+  permission: string
+}
+
 export interface Invites {
   /** relation: 초대에 담는 관계(엄마 등, 설계 v4.1 R-03 — 받은 폰 OGM의 처음 값) */
   create(
@@ -23,9 +31,19 @@ export interface Invites {
     code?: string
     link_token?: string
     me?: { display_name: string }
-    /** 정의 v4.2 1.1: 코드는 역할 안에서만 — 환자 길은 폰 잇기 초대만(patient_phone), 보호자 길은 보호자 초대만 */
+    /** 정의 v4.2 1.1: 코드는 역할 안에서만 — 환자 길은 폰 연결 초대만(patient_phone), 보호자 길은 보호자 초대만 */
     expect?: 'guardian_phone' | 'patient_phone'
-  }): Promise<{ person_id: string; role: string; guardian_name?: string; relation?: string; me?: string }>
+  }): Promise<{
+    person_id: string
+    role: string
+    guardian_name?: string
+    relation?: string
+    me?: string
+    /** D-758-02: 이은 사람 이름(코드로 이어도 받자마자 OGM '○○ 님' 자리에) */
+    person_name?: string
+  }>
+  /** OGL: 받아들이기 전 초대 내용(읽기만, 초대는 그대로) */
+  preview(linkToken: string): Promise<InvitePreview>
   /** 희성님 12/12 23:14: 코드({code_minutes}분)가 지나면 '새 코드 받기' — 같은 초대에 새 코드, 링크({invite_days}일)는 그대로 */
   renewCode(inviteId: string): Promise<Pick<Invite, 'code' | 'code_expires_at'>>
 }
@@ -39,13 +57,13 @@ export const INVITE_ERRORS: Record<string, string> = {
   FAM0005: '코드를 너무 많이 틀렸어요. {code_minutes}분 뒤에 다시 해 주세요',
   FAM0006: '부르는 이름을 적어 주세요',
   // 설계 v4.1 R-08 · R-02
-  FAM0010: '환자 폰에서 가족과 나누기(④)에 동의해야 이어져요',
+  FAM0010: '환자 폰에서 가족과 나누기(④)에 동의해야 연결돼요',
   FAM0011: '이 폰은 이미 다른 역할로 쓰고 있어요',
 }
 
 /** FAM0011: '이 폰은 이미 ○○ 폰이에요'(R-02) */
 function inviteError(data: { code?: string; role?: string } | undefined): string {
-  if (data?.code === 'FAM0011' && data.role) return `이 폰은 이미 ${data.role} 폰이에요 · 이 초대로 잇지 않아요`
+  if (data?.code === 'FAM0011' && data.role) return `이 폰은 이미 ${data.role} 폰이에요 · 이 초대로 연결하지 않아요`
   return fillText(INVITE_ERRORS[data?.code ?? ''] ?? '연결하지 못했어요')
 }
 
@@ -75,6 +93,7 @@ export function serverInvites(call: Call): Invites {
         guardian_name?: string
         relation?: string
         me?: string
+        person_name?: string
       }>({
         method: 'POST',
         path: '/v1/invites/accept',
@@ -82,6 +101,17 @@ export function serverInvites(call: Call): Invites {
       }).catch(() => null)
       if (!r || r.status >= 500) throw failOf(r)
       if (r.status !== 200 || !r.data?.person_id)
+        throw new InviteError(inviteError(r.data as { code?: string; role?: string } | undefined))
+      return r.data
+    },
+    async preview(linkToken) {
+      const r = await call<InvitePreview>({
+        method: 'POST',
+        path: '/v1/invites/preview',
+        body: { link_token: linkToken },
+      }).catch(() => null)
+      if (!r || r.status >= 500) throw failOf(r)
+      if (r.status !== 200 || !r.data)
         throw new InviteError(inviteError(r.data as { code?: string; role?: string } | undefined))
       return r.data
     },
@@ -97,6 +127,7 @@ export function serverInvites(call: Call): Invites {
 export const offlineInvites: Invites = {
   create: () => Promise.reject(new NeedNetwork('서버 없음')),
   accept: () => Promise.reject(new NeedNetwork('서버 없음')),
+  preview: () => Promise.reject(new NeedNetwork('서버 없음')),
   renewCode: () => Promise.reject(new NeedNetwork('서버 없음')),
 }
 
@@ -110,6 +141,7 @@ export const demoInvites: Invites = {
     code_expires_at: '2026-12-07T00:40:00Z',
   }),
   accept: () => Promise.reject(new NeedNetwork('서버 없음')),
+  preview: async () => ({ role: 'guardian_phone', person_name: '민지', relation: '엄마', permission: 'manage' }),
   renewCode: async () => ({ code: '615203', code_expires_at: '2026-12-07T00:50:00Z' }),
 }
 

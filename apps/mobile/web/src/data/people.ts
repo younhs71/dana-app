@@ -41,7 +41,7 @@ export interface People {
   drugInfo(itemSeq: string): Promise<DrugInfo | null>
   /** OCR 이름 맞추기용 약 이름 사전 받기(서버 있을 때만). 사진에서 읽은 글은 보내지 않는다 */
   drugDict?(): Promise<DictFile | null>
-  /** C11 '아이 폰 잇기': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
+  /** C11 '아이 폰 연결': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
   patientPhone(personId: string): Promise<boolean | null>
   /** F8 가족 화면: 그 사람의 폰이 이어졌는지 · 언제(없으면 null = 서버에 닿지 않음) */
   phoneInfo(personId: string): Promise<PhoneInfo | null>
