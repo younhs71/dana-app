@@ -10,7 +10,7 @@
 # 짝수 시간 모아 배포(희성님 승인 12/20): main 병합(push)은 시험만 돌고 배포하지 않는다. 짝수 정시(00·02·…·22시 KST = UTC 홀수 시 정각)에
 #   예약 실행이 '마지막으로 배포가 끝난 커밋(태그 deployed)' 대비 바뀐 곳만 한 번에 배포한다(바뀐 게 없으면 모두 건너뜀). 상 결함 긴급은 수동 실행(workflow_dispatch)으로 바로 배포.
 #   야간(20:00~익일 09:00 KST, 희성님 12/20 10:32)에는 정시를 기다리지 않고 main 병합(push)마다 바로 배포한다(수시 배포) — 같은 기준(태그 deployed) 대비라 놓친 병합도 다음 실행이 같이 낸다.
-# 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기). 단 APK 배포 메일은 입력 send_apk_mail을 켰을 때만 간다.
+# 수동 실행(workflow_dispatch)은 기본으로 '마지막 배포 완료 커밋(태그 deployed)' 이후 바뀐 곳만 낸다(희성님 승인 12/20 — 예약 실행이 GitHub 쪽에서 안 돌아 Claude 예약 작업이 낮 짝수 정시에 부른다). 전부 다시 내려면 입력 full(태그가 없을 때도 전체). 단 APK 배포 메일은 입력 send_apk_mail을 켰을 때만 간다.
 #   수동 실행도 직전에 올린 APK와 앱 내용(안드로이드 · 브리지 · 서버 주소 · 푸시 설정)이 같으면 APK 빌드 · 올리기 · 메일을 건너뛰고 OTA만 낸다(12/19 승인). 강제로 만들려면 입력 force_apk.
 # 경로 분리(희성님 승인 12/13): ① 서버 배포는 서버·DB 시험(필수)만 통과하면 열린다 — 관리자·앱 시험 실패가 막지 않는다
 #   (관리자 화면은 배포 때 타입·빌드가 한 번 더 통과해야 이미지에 실린다) ② APK 메일은 앱 코드(android·브리지) 변경 또는 수동 입력일 때만
@@ -35,6 +35,10 @@ on:
     inputs:
       send_apk_mail:
         description: 'APK를 드라이브에 올리고 배포 메일을 보낸다(기본 끔)'
+        type: boolean
+        default: false
+      full:
+        description: '바뀐 곳과 관계없이 서버·화면·관리자를 모두 다시 배포한다(기본 끔 — 마지막 배포 완료 커밋 deployed 이후 바뀐 곳만)'
         type: boolean
         default: false
       force_apk:
@@ -83,7 +87,7 @@ jobs:
       # 배포가 실패 · 취소된 실행은 태그를 옮기지 못하므로 다음 실행이 다시 시도한다. 태그가 없으면 직전 커밋 대비.
       # (낮 push 실행은 배포하지 않고 시험만 하므로 이 기준을 쓰지 않는다 — 시험은 병합 직전 커밋 대비)
       - id: base
-        if: steps.t.outputs.deploy == 'true' && github.event_name != 'workflow_dispatch'
+        if: steps.t.outputs.deploy == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.full)
         run: |
           SHA=$(git rev-parse -q --verify refs/tags/deployed^{commit} || true)
           if [ -n "$SHA" ] && git merge-base --is-ancestor "$SHA" HEAD; then
@@ -91,6 +95,8 @@ jobs:
             echo "바뀐 곳 비교 기준: 마지막 배포 완료 커밋 $SHA" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
+            # 태그가 없는 수동 실행은 무엇이 나갔는지 모르므로 전체 배포로 본다
+            [ "${{ github.event_name }}" = workflow_dispatch ] && echo "full=true" >> "$GITHUB_OUTPUT"
           fi
       - id: f
         uses: dorny/paths-filter@v3
@@ -121,6 +127,7 @@ jobs:
       - id: o
         env:
           EV: ${{ github.event_name }}
+          FULL: ${{ github.event_name == 'workflow_dispatch' && (inputs.full || steps.base.outputs.full == 'true') }}
           F_SERVER: ${{ steps.f.outputs.server }}
           F_WEB: ${{ steps.f.outputs.web }}
           F_ANDROID: ${{ steps.f.outputs.android }}
@@ -128,7 +135,7 @@ jobs:
           F_INFRA: ${{ steps.f.outputs.infra }}
           F_ADMIN: ${{ steps.f.outputs.admin }}
         run: |
-          if [ "$EV" = workflow_dispatch ]; then
+          if [ "$EV" = workflow_dispatch ] && [ "$FULL" = true ]; then
             F_SERVER=true F_WEB=true F_ANDROID=true F_INFRA=true F_ADMIN=true
           elif [ "$EV" != pull_request ] && { [ "$F_ADMIN" = true ] || [ "$F_INFRA" = true ]; }; then
             F_SERVER=true
