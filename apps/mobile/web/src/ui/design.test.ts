@@ -176,7 +176,7 @@ describe('F-09 작은 화면 규칙', () => {
     expect(css['./theme.css']).toMatch(/:where\(body\)\s*\{[^}]*min-width:\s*344px/)
   })
   it('N2 전체화면 알람은 내용이 길면 안에서 스크롤(R-08)', () => {
-    expect(css['./med.css']).toMatch(/\.n2\s*\{[^}]*overflow-y:\s*auto/)
+    expect(css['./med.css']).toMatch(/\.n2-screen\s*\{[^}]*overflow-y:\s*auto/)
   })
   it('Manifest 세로 고정', () => {
     const m = readFileSync(join(process.cwd(), '../android/app/src/main/AndroidManifest.xml'), 'utf8')

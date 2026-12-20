@@ -7,6 +7,9 @@ import { loadDict, refreshDict } from '../data/drugDictStore'
 import type { DrugDict } from '../data/drugDict'
 import {
   amountText,
+  answerAsk,
+  askBefore,
+  askSlot,
   cellName,
   cells,
   cellTime,
@@ -1140,36 +1143,23 @@ function Result(props: {
       {props.cells.map((c) => {
         const ask = c.items.find((x) => x.line?.askTime)
         if (ask && ask.line) {
-          const lunch = Number((ask.line.time ?? '12:00').slice(0, 2)) < 15
-          const slot: Slot = lunch ? 'lunch' : 'dinner'
+          // D-1221-02: 칸은 줄의 칸(점심 · 저녁)으로, 식전 시각은 식사 시각 − 30분(askSlot · askBefore)
+          const slot = askSlot(ask.line)
           const meal = props.lifeAt[slot] ?? DEFAULT_LIFE_TIME[slot]
+          const pick = (p: 'before' | 'meal') =>
+            props.setMed(ask.med.id, (m) => ({
+              ...m,
+              lines: m.lines.map((l) => (l.id === ask.line!.id ? answerAsk(l, p, props.lifeAt) : l)),
+            }))
           return (
             <div key={c.key} className="confirm-box mn-ask" data-testid="MN31-ask">
               <b>{SLOT_NAME[slot]} 식전 · 확인해 주세요</b>
               <span>{shortName(ask.med.name)} · 몇 시에 알려 드릴까요?</span>
               <div className="chips">
-                <button
-                  className="chip on"
-                  onClick={() =>
-                    props.setMed(ask.med.id, (m) => ({
-                      ...m,
-                      lines: m.lines.map((l) => (l.id === ask.line!.id ? { ...l, askTime: undefined } : l)),
-                    }))
-                  }
-                >
-                  {ampm(ask.line.time ?? '12:00')}
+                <button className="chip on" data-testid="MN31-ask-before" onClick={() => pick('before')}>
+                  {ampm(askBefore(ask.line, props.lifeAt))}
                 </button>
-                <button
-                  className="chip"
-                  onClick={() =>
-                    props.setMed(ask.med.id, (m) => ({
-                      ...m,
-                      lines: m.lines.map((l) =>
-                        l.id === ask.line!.id ? { ...l, slot, time: null, meal: 'after', askTime: undefined } : l,
-                      ),
-                    }))
-                  }
-                >
+                <button className="chip" data-testid="MN31-ask-meal" onClick={() => pick('meal')}>
                   {SLOT_NAME[slot]} 시간 그대로 {ampm(meal)}
                 </button>
                 <button className="chip" onClick={() => props.onEdit(c)}>

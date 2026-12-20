@@ -89,6 +89,8 @@ export interface Candidate {
   monthDays?: { from: number; to: number }
   /** 처방전에서 읽은 총량('103 TAB' · '206정'). 며칠분 × 하루 횟수 × 1회 양과 맞으면 90일 넘어도 노랑 확인 안 함(희성님 12/20) */
   total?: number
+  /** 영수증 표 이름 칸에서 끝이 잘린 이름(제형 없음)이고 사진의 다른 곳에서 같은 약을 못 찾음(D-1221-03, 이름 확인) */
+  cut?: boolean
 }
 
 export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
@@ -880,6 +882,8 @@ function receivedByPlace(lines: OcrLine[], today: string): string | null {
 export function fixOcr(s: string): string {
   return (
     s
+      // 표 칸 줄('|')을 글자로 읽어 줄 앞뒤에 붙은 것: '|가나정'은 약 이름으로 못 읽혀 약이 빠졌다(D-1221-03)
+      .replace(/^[|¦]+\s*|\s*[|¦]+$/g, '')
       .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
       .replace(/(\d)[Oo](?=\d|\s*m)/g, '$10')
       .replace(/(\d)\s*(?:mog|rng|mq|ng|mgg)(?![a-z])/gi, '$1mg')
@@ -952,10 +956,17 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     const med = belowTable ? null : readMed(r, hdr)
     // 영수증 표 이름 칸이 좁아 제형 끝말이 잘린 줄('…메부틴: 1 3 3', D-1220-OCR2): 이름 조각 + 숫자만이면
     // 따로 모았다가, 사진의 다른 곳(복약안내 칸)에서 그 이름으로 시작하는 약을 하나만 찾으면 그 약 값으로 쓴다
-    const cut = med ? null : t.match(/^([가-힣]{5,})\s*[:;.·…]?\s+((?:(?:½|\d+(?:\.\d+)?)\s*){2,3})$/)
+    // D-1221-03: 이름 가운데가 띄어 읽힌 것('…아자 하하: 1 3 3')도 같은 줄로 본다
+    const cut = med
+      ? null
+      : t.match(/^([가-힣](?:[가-힣]| (?=[가-힣])){4,})\s*[:;.·…]?\s+((?:(?:½|\d+(?:\.\d+)?)\s*){2,3})$/)
     if (cut) {
-      const dose = readMed({ text: `${cut[1]}정 ${cut[2]}`, pieces: [] }, null)
-      if (dose && (dose.times !== null || dose.days !== null)) stubs.push({ stub: cut[1], dose })
+      const stub = cut[1].replace(/ /g, '')
+      // 숫자 두 칸이 붙어 읽힌 것('1 33' = 1 · 3 · 3): 칸이 둘뿐이고 끝 칸이 같은 숫자 두 자면 나눈다(33일로 읽지 않게)
+      const nums = cut[2].trim().split(/\s+/)
+      const fixed = nums.length === 2 && /^([1-9])\1$/.test(nums[1]) ? `${nums[0]} ${nums[1][0]} ${nums[1][1]}` : cut[2]
+      const dose = readMed({ text: `${stub}정 ${fixed}`, pieces: [] }, null)
+      if (dose && (dose.times !== null || dose.days !== null)) stubs.push({ stub, dose })
     }
     if (!med) {
       if (belowTable) continue
@@ -1015,6 +1026,13 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   }
   for (const { stub, dose } of stubs) {
     const hit = meds.filter((m) => core(m.name).startsWith(stub))
+    // D-1221-03: 사진의 다른 곳에서 그 이름의 약을 못 찾으면(안내 칸 이름을 못 읽음 · 글자 다름) 말없이 버리지 않고
+    // 잘린 이름 그대로 약 후보로 둔다 — 사전이 잘린 이름으로 맞추거나, 못 맞추면 MN32에서 이름을 확인받는다.
+    // 안내 칸 이름이 한 글자 다르게 읽혔으면 mergeEchoes(잘린 이름 · 자모 가까움)가 하나로 합친다
+    if (hit.length === 0) {
+      meds.push({ ...dose, name: stub, cut: true })
+      continue
+    }
     if (hit.length !== 1) continue
     const m = hit[0]
     if (m.times !== null || m.days !== null) continue

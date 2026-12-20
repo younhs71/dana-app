@@ -31,7 +31,7 @@ function AlarmFor(props: { dose: Dose; onClose: () => void }) {
   }, [answered, onClose])
   if (answered) return null
   return (
-    <div className="screen no-tabs n2" data-testid="screen-N2" role="dialog" aria-label="약 시간 알람">
+    <div className="screen no-tabs n2-screen" data-testid="screen-N2" role="dialog" aria-label="약 시간 알람">
       <main className="body n2-body">
         <p className="n2-time">{hhmm(now.toISOString())}</p>
         <MoodPic mood="cheer" />

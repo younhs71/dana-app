@@ -311,6 +311,39 @@ export function slotsForTimes(times: number | null): Slot[] {
   return []
 }
 
+/**
+ * ER-08 노란 확인(점심 · 저녁 식전): 미리 채운 시각 = 그 칸 식사 시각 − 30분(명세 MN31 · CR-04).
+ * 30분은 명세 규칙 값(식전 = 식사 30분 전)이라 여기 한 곳에만 둔다(설정 키 전환은 뒤로 미룸)
+ */
+export const BEFORE_MEAL_MIN = 30
+
+/** 확인 카드의 칸: 줄이 가진 칸(점심 · 저녁)을 쓴다. 칸이 없을 때만 시각으로 판단(D-1221-02: 저녁 카드가 점심으로 뜸) */
+export function askSlot(l: DoseLine): 'lunch' | 'dinner' {
+  if (l.slot === 'lunch' || l.slot === 'dinner') return l.slot
+  return l.time && Number(l.time.slice(0, 2)) >= 15 ? 'dinner' : 'lunch'
+}
+
+const minus = (t: string, min: number) => {
+  const [h, m] = t.split(':').map(Number)
+  const v = (((h * 60 + m - min) % 1440) + 1440) % 1440
+  return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
+}
+
+/** 확인 카드의 식전 시각(줄에 시각이 있으면 그 값, 없으면 식사 시각 − 30분) */
+export function askBefore(l: DoseLine, lifeAt: Partial<Record<Slot, string>>): string {
+  const slot = askSlot(l)
+  return l.time ?? minus(lifeAt[slot] ?? DEFAULT_LIFE_TIME[slot], BEFORE_MEAL_MIN)
+}
+
+/**
+ * 확인 카드 답을 줄에 반영. 'before' = 식전 시각 칩(직접 시각 줄), 'meal' = '○○ 시간 그대로'(그 칸 식후).
+ * 어느 쪽도 줄의 칸을 다른 칸으로 옮기지 않는다(D-1221-02: 저녁이 점심으로 옮겨 사라짐)
+ */
+export function answerAsk(l: DoseLine, pick: 'before' | 'meal', lifeAt: Partial<Record<Slot, string>>): DoseLine {
+  if (pick === 'meal') return { ...l, slot: askSlot(l), time: null, meal: 'after', askTime: undefined }
+  return { ...l, slot: null, time: askBefore(l, lifeAt), meal: 'before', askTime: undefined }
+}
+
 export const linesFor = (slots: Slot[], amount: number, guess = false): DoseLine[] =>
   slots.map((slot) => ({ id: lineId(), slot, time: null, meal: 'after', amount, guess: guess || undefined }))
 
