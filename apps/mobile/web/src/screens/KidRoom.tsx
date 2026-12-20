@@ -445,7 +445,7 @@ export function ProxySheet(props: {
 }
 
 /** F4 응원 보내기(대화하기): 응원 문구 고르기 또는 직접 쓰기 → 아이 폰 K8 */
-function CheerSheet(props: { kid: string; kidName: string; onClose: () => void; edit: () => void }) {
+export function CheerSheet(props: { kid: string; kidName: string; onClose: () => void; edit: () => void }) {
   const app = useApp()
   const cheers = usePhrases(props.kid, 'cheer').texts
   const room = useRows('chat_room', { person_id: props.kid, kind: 'family' })[0]

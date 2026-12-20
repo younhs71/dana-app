@@ -10,7 +10,7 @@ import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
 import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '../data/people'
+import { consentTextVersion, failMessage, FamilyError, type PhoneInfo } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
@@ -38,6 +38,7 @@ import {
   type AlertLevel,
   type AlertStyle,
 } from '../app/guardianRoles'
+import { useFill } from '../data/settings'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
 
@@ -382,12 +383,12 @@ export function MyInfo(props: {
     }
   }, [me])
   // B-4(백버튼 정비): 고친 칸이 있는데 저장하지 않고 나가면 묻는다
-  const dirty =
-    !!me &&
-    (name.trim() !== String(me.display_name ?? '').trim() ||
-      year !== Number(me.birth_year ?? 0) ||
-      sex !== String(me.sex ?? '') ||
-      telOnly(phone) !== telOnly(String(me.phone ?? '')))
+  const nameChg = !!me && name.trim() !== String(me.display_name ?? '').trim()
+  const yearChg = !!me && year !== Number(me.birth_year ?? 0)
+  const sexChg = !!me && sex !== String(me.sex ?? '')
+  const phoneChg = !!me && telOnly(phone) !== telOnly(String(me.phone ?? ''))
+  const changedCount = [nameChg, yearChg, sexChg, phoneChg].filter(Boolean).length
+  const dirty = changedCount > 0
   const { tryLeave, guard } = useLeaveGuard(dirty)
   // X7p에서 고른 칸(병 · 동의 · 내보내기 · 지우기)으로 한 번 내려간다
   useEffect(() => {
@@ -418,7 +419,7 @@ export function MyInfo(props: {
   for (const c of consents) if (!latest.has(String(c.kind))) latest.set(String(c.kind), c)
   // D-029: 전화번호가 들어가기 전 문구에 동의했으면, 새 문구에 다시 동의하기 전까지 번호를 새로 적지 않는다
   const sens = latest.get('sensitive')
-  const oldText = !!sens?.granted && String(sens.text_version) !== CONSENT_TEXT_VERSION
+  const oldText = !!sens?.granted && String(sens.text_version) !== consentTextVersion()
   const self = subjectId === app.me
   const subjectName = String(me.display_name ?? '')
   const who = self ? '내' : `${subjectName}의`
@@ -459,7 +460,16 @@ export function MyInfo(props: {
     }
   }
   return (
-    <Screen id="X7" title={self ? '기본 정보' : `${subjectName} 정보`} onBack={() => tryLeave(props.onBack)}>
+    <Screen
+      id="X7"
+      title={self ? '기본 정보' : `${subjectName} 정보`}
+      onBack={() => tryLeave(props.onBack)}
+      footer={
+        <button className="btn primary l answer" disabled={!canWrite || !name.trim()} onClick={save}>
+          고친 대로 저장
+        </button>
+      }
+    >
       {guard}
       <p className="section">부르는 이름 · 태어난 해</p>
       {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
@@ -468,28 +478,37 @@ export function MyInfo(props: {
           보기만이라 바꿀 수 없어요
         </p>
       )}
-      <fieldset className="card" disabled={!canWrite} style={{ border: 0, margin: 0, minWidth: 0 }}>
-        <input
-          className="field"
-          aria-label="부르는 이름"
-          value={name}
-          maxLength={20}
-          onChange={(e) => setName(e.target.value)}
-        />
-        {/* 명세 v4.24 X7: 태어난 해 −1/+1 → 연도 고르기 창(공통 시각창 방식) */}
+      {/* 와이어프레임 B4 v4.26 X7-A(희성님 12/20): 한 장에서 바로 고치기 — 이름표가 칸 안 위쪽 · 바꾼 칸은 노랑 · 아래 고정 저장 */}
+      <fieldset className="info-form" disabled={!canWrite}>
+        <label className={nameChg ? 'field in-label changed' : 'field in-label'}>
+          <span className="cap">부르는 이름</span>
+          <span className="row">
+            <input aria-label="부르는 이름" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+            <PenIcon />
+          </span>
+        </label>
+        {/* 명세 v4.24 X7: 태어난 해 → 연도 고르기 창(공통 시각창 방식) */}
         <button
           type="button"
-          className="field year-field"
+          className={yearChg ? 'field in-label year-field changed' : 'field in-label year-field'}
           data-testid="X7-year"
           aria-label="태어난 해"
           onClick={() => setPickYear(true)}
         >
-          {year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}
+          <span className="cap">태어난 해</span>
+          <span className="row">
+            <span className="val grow">{year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}</span>
+            <span className="pf-act">고르기</span>
+          </span>
         </button>
         <p className="sub">성별</p>
         {/* 성별은 꼭 고름(희성님 12/19): '말하지 않을래요' 없음 · 다시 눌러도 안 풀림, OP2와 같게 */}
-        <Chips options={SEX_OPTIONS.filter((x) => x.value !== 'none')} value={sex} onChange={setSex} />
-        <p className="sub">전화번호(적고 싶을 때만)</p>
+        <Chips
+          className="sex-chips"
+          options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
+          value={sex}
+          onChange={setSex}
+        />
         {oldText && (
           <p className="notice" id="consent-renew">
             동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). 아래 동의에서 새 문구를 읽고 다시 동의하면
@@ -498,13 +517,15 @@ export function MyInfo(props: {
         )}
         <TelField
           label={self ? '내 전화번호' : '이 사람 전화번호'}
+          cap="전화번호 (적고 싶을 때만)"
           value={phone}
           onChange={setPhone}
           disabled={oldText}
+          changed={phoneChg}
         />
-        <button className="btn answer" disabled={!name.trim()} onClick={save}>
-          고친 대로 저장
-        </button>
+        {changedCount > 0 && (
+          <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
+        )}
         {saved && <p className="notice">{saved}</p>}
         <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </fieldset>
@@ -545,7 +566,7 @@ export function MyInfo(props: {
               <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
               <small className="sub" style={{ display: 'block' }}>
                 {c.granted ? '동의함' : '거둠'} · {monthDay(localDay(c.at))} · {nameOf(app.persons, String(c.given_by))}
-                {String(c.text_version) !== CONSENT_TEXT_VERSION ? ' · 예전 문구' : ''}
+                {String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
               </small>
             </span>
             {(c.kind === 'sensitive' || c.kind === 'overseas') && (
@@ -553,7 +574,7 @@ export function MyInfo(props: {
                 {read === c.kind ? '접기' : '문구'}
               </button>
             )}
-            {canManage && !!c.granted && String(c.text_version) !== CONSENT_TEXT_VERSION && (
+            {canManage && !!c.granted && String(c.text_version) !== consentTextVersion() && (
               <button className="btn small primary" onClick={() => setAsk({ kind: String(c.kind), granted: true })}>
                 새 문구 동의
               </button>
@@ -676,11 +697,12 @@ export function FamilyList(props: {
   onBack: () => void
   invite: () => void
   join?: () => void
-  /** 명세 v4.21 X3 '새 폰 이어 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
+  /** 명세 v4.21 X3 '새 폰 연결해 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
   move?: (person: string, who: string) => void
   /** 보호자 폰 '내가 챙기는 사람' 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
   info?: (who: string) => void
 }) {
+  const fill = useFill()
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
@@ -747,7 +769,7 @@ export function FamilyList(props: {
       live = false
     }
   }, [app.people, app.person, subject?.phone_kind])
-  // M2 '새 폰 이어 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
+  // M2 '새 폰 연결해 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
   // 보호자 폰이면 챙기는 환자(본인 폰 · 아이 폰, 폰 없는 가상 환자는 빼고). 서버도 이어진 쌍만 받는다
   const moveTargets: { id: string; who: string }[] =
     app.person === app.me
@@ -781,8 +803,8 @@ export function FamilyList(props: {
         <div className="card soft" role="status">
           <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
           {phone.linked
-            ? `· 이어짐${phone.linkedAt ? ` (${monthDay(localDay(phone.linkedAt))} ${hhmm(phone.linkedAt)})` : ''}`
-            : '· 아직 이어지지 않았어요'}
+            ? `· 연결됨${phone.linkedAt ? ` (${monthDay(localDay(phone.linkedAt))} ${hhmm(phone.linkedAt)})` : ''}`
+            : '· 아직 연결되지 않았어요'}
           {phone.lastSeenAt && (
             <small className="sub">
               {' '}
@@ -902,9 +924,9 @@ export function FamilyList(props: {
         // 명세 v4.21 X3 · B4 v4.17: 예전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
         <div className="card row" data-testid="X7L-move">
           <span className="grow">
-            <strong>새 폰 이어 주기</strong>
+            <strong>새 폰 연결해 주기</strong>
             <br />
-            <small className="sub">폰을 바꾸는 가족에게 10분짜리 번호를 만들어 줘요</small>
+            <small className="sub">{fill('폰을 바꾸는 가족에게 {family_minutes}분짜리 번호를 만들어 줘요')}</small>
           </span>
           <button
             className="btn text"
@@ -1154,6 +1176,7 @@ function PersonPhoneAlerts(props: { person: string }) {
 
 /** 이 사람에 대해 내 폰으로 받을 소식(받는 보호자 본인이 올리고 낮춤, 설계 v4.0 2.2 — 보기만 가족도) */
 function PersonAlerts(props: { person: string }) {
+  const fill = useFill()
   const app = useApp()
   const prefs = useRows('alert_pref', { person_id: props.person, receiver_id: app.me })
   const level = alertLevel(prefs)
@@ -1214,7 +1237,7 @@ function PersonAlerts(props: { person: string }) {
                   {level === 'every'
                     ? '매번 · 약 시간마다 · 먹었을 때도'
                     : level === 'missed'
-                      ? '놓쳤을 때만 · 약 시각 30분 뒤'
+                      ? fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')
                       : '안 받음 · 많이 아플 때는 아래에서'}
                 </small>
               </span>
@@ -1338,10 +1361,17 @@ function ExportRecords(props: { person: string }) {
 }
 
 /** 전화번호 한 칸(숫자·-만, 폰 숫자 자판) */
-function TelField(props: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  return (
+function TelField(props: {
+  label: string
+  cap?: string
+  value: string
+  onChange: (v: string) => void
+  disabled?: boolean
+  changed?: boolean
+}) {
+  const input = (
     <input
-      className="field"
+      className={props.cap ? undefined : 'field'}
       disabled={props.disabled}
       type="tel"
       inputMode="tel"
@@ -1351,6 +1381,34 @@ function TelField(props: { label: string; value: string; onChange: (v: string) =
       value={props.value}
       onChange={(e) => props.onChange(e.target.value.replace(/[^0-9-]/g, ''))}
     />
+  )
+  if (!props.cap) return input
+  return (
+    <label className={props.changed ? 'field in-label changed' : 'field in-label'}>
+      <span className="cap">{props.cap}</span>
+      <span className="row">
+        {input}
+        <PenIcon />
+      </span>
+    </label>
+  )
+}
+
+/** 고칠 수 있는 칸 오른쪽 연필(.field .pen) */
+function PenIcon() {
+  return (
+    <svg
+      className="pen"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+    </svg>
   )
 }
 

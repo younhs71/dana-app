@@ -6,9 +6,10 @@ import { failMessage } from '../data/people'
 import { shareText } from '../data/shareText'
 import { QrBox } from './intro'
 import { useTestId } from './kit'
+import { useFill } from '../data/settings'
 
 /**
- * 초대 코드 보이기(OP11q · OF1): 코드 10분 · 링크 7일 한 번. 링크 보내기 · QR 보여 주기.
+ * 초대 코드 보이기(OP11q · OF1): 코드 {code_minutes}분 · 링크 {invite_days}일 한 번(설정값, 기본 10분 · 7일). 링크 보내기 · QR 보여 주기.
  * 희성님 12/12 23:14: 코드가 지난 뒤에만 '새 코드 받기'(같은 초대에 새 코드 10분, 링크는 그대로)
  */
 export function InviteCode(props: {
@@ -18,6 +19,7 @@ export function InviteCode(props: {
   qrFirst?: boolean
   onRenew: (c: Pick<Invite, 'code' | 'code_expires_at'>) => void
 }) {
+  const fill = useFill()
   const app = useApp()
   const [qr, setQr] = useState(Boolean(props.qrFirst))
   const [err, setErr] = useState('')
@@ -35,7 +37,7 @@ export function InviteCode(props: {
         <>
           <p className="label">{props.who}</p>
           <QrBox text={url} />
-          <p className="center-note">링크는 7일 동안 한 번 쓸 수 있어요</p>
+          <p className="center-note">{fill('링크는 {invite_days}일 동안 한 번 쓸 수 있어요')}</p>
         </>
       ) : (
         <div className="code-card">
@@ -45,8 +47,8 @@ export function InviteCode(props: {
           </p>
           <p className="center-note">
             {expired
-              ? '코드 10분이 지났어요 · 링크는 7일 동안 한 번 쓸 수 있어요'
-              : '코드는 10분 · 링크는 7일 동안 한 번 쓸 수 있어요'}
+              ? fill('코드 {code_minutes}분이 지났어요 · 링크는 {invite_days}일 동안 한 번 쓸 수 있어요')
+              : fill('코드는 {code_minutes}분 · 링크는 {invite_days}일 동안 한 번 쓸 수 있어요')}
           </p>
         </div>
       )}

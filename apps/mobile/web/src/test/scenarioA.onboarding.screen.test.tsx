@@ -78,9 +78,9 @@ describe('보호자 · 시작(OG1)', () => {
     await tap('OG1-next')
     expect(at()).toBe('OGN')
   })
-  it('UT-OG1-04: 6자리 코드로 이을게요 → 다음 → OGC 코드 칸', async () => {
+  it('UT-OG1-04: 6자리 코드로 연결할게요 → 다음 → OGC 코드 칸', async () => {
     await toOG1()
-    fireEvent.click(screen.getByText('6자리 코드로 이을게요'))
+    fireEvent.click(screen.getByText('6자리 코드로 연결할게요'))
     await tap('OG1-next')
     expect(at()).toBe('OGC')
     expect(screen.getByTestId('OGC-code')).toBeTruthy()
@@ -117,16 +117,16 @@ describe('태어난 해(OP2) · 보호자 확인(OP4)', () => {
     await tap('OP2-next')
     expect(at()).toBe('OP4')
   }
-  it('UT-OP4-02: 아무것도 안 함 → 확인했어요 비활성', async () => {
+  it('UT-OP4-02 · IT-R-134E: 아무것도 안 함 → 확인했어요 비활성', async () => {
     await toOP4()
     expect(off('OP4-next')).toBe(true)
   })
-  it('UT-OP4-03: 체크만 → 비활성', async () => {
+  it('UT-OP4-03 · IT-R-134E: 체크만 → 비활성', async () => {
     await toOP4()
     await tap('OP4-agree-all')
     expect(off('OP4-next')).toBe(true)
   })
-  it('UT-OP4-04: 관계만 → 비활성', async () => {
+  it('UT-OP4-04 · IT-R-134E: 관계만 → 비활성', async () => {
     await toOP4()
     await tap('OP4-chip-엄마')
     expect(off('OP4-next')).toBe(true)
@@ -228,14 +228,14 @@ describe('초대 코드 연결(OGC)', () => {
     await type('OGC-code', '12345')
     expect(off('OGC-next')).toBe(true)
   })
-  it('UT-OGC-07: 연결하기를 누르면 잇는 동안 비활성(중복 누름 막음)', async () => {
+  it('UT-OGC-07: 연결하기를 누르면 연결하는 동안 비활성(중복 누름 막음)', async () => {
     let release: (v: { person_id: string; role: string }) => void = () => undefined
     const accept = vi.fn(() => new Promise<{ person_id: string; role: string }>((r) => (release = r)))
     await toOGC(accept)
     await type('OGC-code', '123456')
     await tap('OGC-next')
     expect(off('OGC-next')).toBe(true)
-    expect(screen.getByTestId('OGC-next').textContent).toMatch(/잇는 중/)
+    expect(screen.getByTestId('OGC-next').textContent).toMatch(/연결하는 중/)
     await act(async () => release({ person_id: 'p1', role: 'patient_phone' }))
     expect(accept).toHaveBeenCalledTimes(1)
   })
@@ -248,7 +248,7 @@ describe('초대 코드 연결(OGC)', () => {
     // 정의 v4.2 1.1: 보호자 길 코드는 보호자 초대만
     expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'guardian_phone' })
   })
-  it('UT-OGC-09 · IT-V4-043E: 환자예요 › 가족이 먼저 나를 등록했어요 › 코드 → 폰 잇기 초대만 받고 인트로 끝(아이 화면 K1 · 가상 환자 방)', async () => {
+  it('UT-OGC-09 · IT-V4-043E: 환자예요 › 가족이 먼저 나를 등록했어요 › 코드 → 폰 연결 초대만 받고 인트로 끝(아이 화면 K1 · 가상 환자 방)', async () => {
     const accept = ok('patient_phone')
     const onDone = vi.fn()
     renderWith(<Onboarding onDone={onDone} />, makeCtx(invitesOf(accept)))

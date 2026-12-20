@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, history, rows
+from . import crypto, errors, history, knobs, rows
 from .access import Actor, bypass
 from .models import (
     AppPolicy,
@@ -39,11 +39,11 @@ def _new_id() -> str:
     return str(uuid.uuid4())
 
 
-KEEP = timedelta(days=365)
-MAX_BODY = 1000
+KEEP = timedelta(days=365)  # 기본값(설정 support_keep_days) — 문의를 받을 때 지울 날짜를 줄에 적어 둔다
+MAX_BODY = 1000  # 기본값(설정 support_body_max) — 받는 쪽 검사는 knobs 값
 MAX_TITLE = 60
-MAX_PHOTOS = 3
-MAX_PHOTO_BYTES = 2 * 1024 * 1024
+MAX_PHOTOS = 3  # 기본값(설정 support_photo_max)
+MAX_PHOTO_BYTES = 2 * 1024 * 1024  # 기본값(설정 support_photo_mb)
 PHOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
 
 # B4 v0.82 X12a · X13 · X11 분류
@@ -129,6 +129,12 @@ def _ref_no(db: Session, kind: str, now: datetime) -> str:
     return f"{head}{n + 1:02d}"
 
 
+def check_body(db: Session, body: str) -> None:
+    """글 길이 한도(설정 support_body_max). 받는 칸은 가장 큰 값까지 열어 두고 여기서 지금 값으로 막는다"""
+    if len(body) > knobs.value(db, "support_body_max"):
+        raise errors.fail(errors.SUPPORT_BODY, db=db)
+
+
 def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
     """새 문의 · 신고. 같은 id가 다시 오면(폰 보낼 줄 재시도) 있는 것을 돌려준다"""
     tid = data["id"]
@@ -139,12 +145,13 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
         if str(owner) != pid:
             raise errors.fail(errors.FORBIDDEN)
         return get_own(db, pid, tid)
+    check_body(db, data["body"])
     kind, cat = data["kind"], data["category"]
     if cat not in (BUG_CATS if kind == "bug" else QUESTION_CATS):
         raise errors.fail(errors.INVALID_REQUEST)
     photos = data.get("attachments") or []
-    if len(photos) > MAX_PHOTOS:
-        raise errors.fail(errors.SUPPORT_PHOTO)
+    if len(photos) > knobs.value(db, "support_photo_max"):
+        raise errors.fail(errors.SUPPORT_PHOTO, db=db)
     decoded: list[tuple[str, bytes]] = []
     for ph in photos:
         if ph["mime"] not in PHOTO_MIMES:
@@ -153,8 +160,8 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
             raw = base64.b64decode(ph["data"], validate=True)
         except ValueError:
             raise errors.fail(errors.SUPPORT_PHOTO) from None
-        if len(raw) > MAX_PHOTO_BYTES:
-            raise errors.fail(errors.SUPPORT_PHOTO)
+        if len(raw) > knobs.value(db, "support_photo_mb") * 1024 * 1024:
+            raise errors.fail(errors.SUPPORT_PHOTO, db=db)
         decoded.append((ph["mime"], raw))
     now = rows.now()
     t = SupportTicket(
@@ -167,7 +174,7 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
         ref_no=_ref_no(db, kind, now),
         created_at=now,
         updated_at=now,
-        purge_at=now + KEEP,
+        purge_at=now + timedelta(days=knobs.value(db, "support_keep_days")),
     )
     title = (data.get("title") or "").strip()
     if title:

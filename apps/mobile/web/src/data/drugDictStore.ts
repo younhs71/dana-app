@@ -5,11 +5,13 @@
  * 받기·열기가 실패해도 사진 읽기는 사전 없이 그대로 된다.
  */
 import { DrugDict, type DictFile } from './drugDict'
+import { setting } from './settings'
 
 const DB = 'dana-ocr'
 const STORE = 'dict'
 const KEY = 'v1'
-export const REFRESH_MS = 7 * 24 * 3600 * 1000
+/** 약 사전 받기 주기(ms) — 설정 drug_dict_refresh_days(기본 7일) */
+export const refreshMs = () => setting('drug_dict_refresh_days') * 24 * 3600 * 1000
 
 interface Saved {
   fetchedAt: number
@@ -91,7 +93,7 @@ export function refreshDict(fetchFile: () => Promise<DictFile | null>, now = Dat
     const saved = await read().catch(() => null)
     const latest = latestVersion()
     const sameVersion = !latest || saved?.etag === latest
-    if (saved && now - saved.fetchedAt < REFRESH_MS && sameVersion) return
+    if (saved && now - saved.fetchedAt < refreshMs() && sameVersion) return
     const file = await fetchFile().catch(() => null)
     if (!file?.items?.length) return
     await write({ fetchedAt: now, file, etag: latest })

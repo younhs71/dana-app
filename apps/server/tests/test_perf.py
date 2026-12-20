@@ -8,6 +8,7 @@ import os
 import statistics
 import time
 import uuid
+import warnings
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -154,10 +155,12 @@ def test_six_months_stays_fast(family):  # noqa: ANN001, F811
         assert r.status_code == 200
 
     push_one = timed(answer)
-    print(  # noqa: T201 — CI 로그에 남겨 1일차·28일차 비교
-        f"\n[성능] 1일차 바뀐 것 받기 p95={day1_incremental * 1000:.0f}ms · "
+    # CI 로그에 남겨 1일차·180일차 비교 — print는 통과하면 안 보여서 경고 요약에 남긴다
+    warnings.warn(
+        f"[성능] 1일차 바뀐 것 받기 p95={day1_incremental * 1000:.0f}ms · "
         f"{DAYS}일치 뒤 바뀐 것 받기 p95={incremental * 1000:.0f}ms · "
-        f"첫 쪽(500줄) p95={first_page * 1000:.0f}ms · 한 줄 보내기 p95={push_one * 1000:.0f}ms"
+        f"첫 쪽(500줄) p95={first_page * 1000:.0f}ms · 한 줄 보내기 p95={push_one * 1000:.0f}ms",
+        stacklevel=1,
     )
     assert incremental < P95_LIMIT
     assert first_page < P95_LIMIT * 2  # 새 폰 처음 받기(쪽 단위, 화면은 안 막음)

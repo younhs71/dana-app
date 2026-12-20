@@ -187,14 +187,56 @@ def test_one_guardian_three_people(family):  # noqa: ANN001
 
 def test_consent_required_before_health_records(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
-    res = mom.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "x"}))
+    res = mom.push(_med(kid, "x"))
     assert res[0]["status"] == "forbidden" and res[0]["message"] == "consent_required"
     consent_all(mom, kid, child=False)  # 14세 미만은 법정대리인 동의까지 필요
-    res = mom.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "x"}))
+    res = mom.push(_med(kid, "x"))
     assert res[0]["message"] == "consent_required"
     consent_all(mom, kid, child=True)
-    res = mom.push(up("med_bundle", {"id": nid(), "person_id": kid, "kind": "single", "name": "x"}))
+    res = mom.push(_med(kid, "x"))
     assert res[0]["status"] == "ok"
+
+
+def _consent(phone: Phone, pid: str, kind: str, granted: bool) -> dict:
+    row = {
+        "id": nid(),
+        "person_id": pid,
+        "given_by": pid,
+        "kind": kind,
+        "granted": granted,
+        "method": "screen_check",
+        "text_version": "v1",
+        "at": iso(datetime.now(UTC)),
+    }
+    return up("consent", row)
+
+
+def _med(pid: str, name: str) -> dict:
+    return up("med_bundle", {"id": nid(), "person_id": pid, "kind": "single", "name": name})
+
+
+def test_it_r_139e_overseas_withdraw_holds_records(family):  # noqa: ANN001
+    """IT-R-139E: 국외 이전(②) 동의를 거두면 새 기록이 서버로 가지 않는다(폰 보관) · 다시 동의하면 받는다."""
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    assert mom.push(_med(kid, "a"))[0]["status"] == "ok"
+    # 같은 묶음 안에서 거둔 뒤의 줄도 막는다
+    res = mom.push(
+        _consent(mom, kid, "overseas", False),
+        _med(kid, "b"),
+    )
+    assert res[0]["status"] == "ok"
+    assert res[1] == {**res[1], "status": "forbidden", "message": "consent_required"}
+    res = mom.push(_consent(mom, kid, "overseas", True), _med(kid, "c"))
+    assert [r["status"] for r in res] == ["ok", "ok"]
+
+
+def test_overseas_row_missing_old_member_not_blocked(family):  # noqa: ANN001
+    """국외 이전 줄이 없는 옛 가입자(share·sensitive만)는 거둔 적이 없으니 그대로 받는다(실사용 보호)."""
+    mom, kid = family["mom"], family["kid"]
+    res = mom.push(*[_consent(mom, kid, k, True) for k in ("share", "sensitive", "legal_rep")])
+    assert all(r["status"] == "ok" for r in res), res
+    assert mom.push(_med(kid, "x"))[0]["status"] == "ok"
 
 
 # ── 8.2 보호자 둘이 아이 하나 ───────────────────────────────────────────────────

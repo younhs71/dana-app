@@ -20,6 +20,35 @@ import { Head } from '../Head'
 
 const todaySeoul = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
 const errText = (e: unknown) => (e instanceof AdminApiError ? e.info.message : '서버에 닿지 않아요')
+// 코드 그룹 트리의 큰 갈래: 그룹 이름 앞부분(예: '약 묶음 · 종류'의 '약 묶음') → 갈래. 모르는 앞부분은 '기타'.
+const BRANCH: Record<string, string> = {
+  사람: '사람 · 기기',
+  기기: '사람 · 기기',
+  챙김: '함께하는 사람',
+  초대: '함께하는 사람',
+  동의: '함께하는 사람',
+  '약 묶음': '약',
+  약: '약',
+  '복용 일정': '약',
+  '약 바뀐 내용': '약',
+  '복용 기록': '약',
+  '복용 예외': '약',
+  '필요할 때 약': '약',
+  '아픈 곳 기록': '몸 · 생활 기록',
+  '괜찮은 날': '몸 · 생활 기록',
+  '건강 기록': '몸 · 생활 기록',
+  '생활 시간': '몸 · 생활 기록',
+  '바쁜 시간': '몸 · 생활 기록',
+  대화방: '대화',
+  대화: '대화',
+  시나리오: '대화',
+  문구: '대화',
+  설정: '설정 · 알림',
+  '알림 받기': '설정 · 알림',
+  '지표 사건': '운영',
+  '앱 정책': '운영',
+}
+const branchOf = (name: string) => BRANCH[name.split(' · ')[0]] ?? '기타'
 const STATE_WORD: Record<CodeValue['state'], string> = { system: '앱 사용 중', reserved: '예약', hidden: '사용 안 함' }
 
 /**
@@ -212,6 +241,7 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+  const [fold, setFold] = useState(false)
   const row = rows.find((r) => r.key === key)
   const pick = (r: SettingRow) => {
     setKey(r.key)
@@ -222,6 +252,7 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
     setConfirm(null)
     setMsg('')
     setError('')
+    setFold(true)
   }
   const badField = row?.fields.find((f) => parseField(f, values[f.key]) === null)
   const save = async (ok: boolean) => {
@@ -254,49 +285,61 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
   }
   return (
     <section className="a-panel" aria-label="설정값">
-      <h2 className="a-h2">설정값 (지금 값)</h2>
-      <table className="a-table">
-        <thead>
-          <tr>
-            <th>이름</th>
-            <th>지금 값</th>
-            <th>가족이 바꿈</th>
-            <th>등급</th>
-            <th>어디에</th>
-            <th>고치기</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((s) => (
-            <tr key={s.key} aria-selected={s.key === key}>
-              <td>
-                {s.name}
-                {s.description && <span className="a-cell-sub">{s.description}</span>}
-              </td>
-              <td>
-                {s.value}
-                <span className="a-cell-sub">
-                  {s.source === 'server'
-                    ? s.fields.length
-                      ? '서버 값 · 여기서 바꿈'
-                      : '서버 값 · 조회만'
-                    : s.fields.length
-                      ? '앱이 받아 씀 · 여기서 바꿈'
-                      : '앱 안 값 · 메타만'}
-                </span>
-              </td>
-              <td>{s.family}</td>
-              <td>{s.grade_word}</td>
-              <td>{s.where}</td>
-              <td className="a-cell-act">
-                <button type="button" className="a-btn-outline a-btn-sm" onClick={() => pick(s)}>
-                  고치기
-                </button>
-              </td>
+      <div className="a-panel-head">
+        <h2 className="a-h2">설정값 (지금 값) · {rows.length}개</h2>
+        <button
+          type="button"
+          className="a-btn-outline a-btn-sm"
+          aria-expanded={fold}
+          onClick={() => setFold((v) => !v)}
+        >
+          {fold ? '접기' : '펴기'}
+        </button>
+      </div>
+      {fold && (
+        <table className="a-table">
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>지금 값</th>
+              <th>가족이 바꿈</th>
+              <th>등급</th>
+              <th>어디에</th>
+              <th>고치기</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.key} aria-selected={s.key === key}>
+                <td>
+                  {s.name}
+                  {s.description && <span className="a-cell-sub">{s.description}</span>}
+                </td>
+                <td>
+                  {s.value}
+                  <span className="a-cell-sub">
+                    {s.source === 'server'
+                      ? s.fields.length
+                        ? '서버 값 · 여기서 바꿈'
+                        : '서버 값 · 조회만'
+                      : s.fields.length
+                        ? '앱이 받아 씀 · 여기서 바꿈'
+                        : '앱 안 값 · 메타만'}
+                  </span>
+                </td>
+                <td>{s.family}</td>
+                <td>{s.grade_word}</td>
+                <td>{s.where}</td>
+                <td className="a-cell-act">
+                  <button type="button" className="a-btn-outline a-btn-sm" onClick={() => pick(s)}>
+                    고치기
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {msg && (
         <p className="a-done" role="status">
           {msg}
@@ -353,11 +396,9 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
                   </li>
                 ))}
               </ul>
-              {(row.key === 'invite' || row.key === 'transfer') && (
-                <p className="a-act-desc">
-                  앱 문구(예: '10분 뒤에 다시', '7일')는 그대로예요. 문구도 바꾸려면 개발 요청이 필요해요.
-                </p>
-              )}
+              <p className="a-act-desc">
+                앱 문구('10분 뒤에 다시', '7일' 같은 숫자)도 앱이 다음에 켜질 때 새 값으로 바뀌어요.
+              </p>
               <div className="a-btns">
                 <button type="button" className="a-btn-danger" disabled={busy} onClick={() => save(true)}>
                   확인하고 저장
@@ -401,7 +442,8 @@ type Edit =
 
 function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => void }) {
   const [find, setFind] = useState('')
-  const [only, setOnly] = useState('')
+  const [sel, setSel] = useState('')
+  const [closed, setClosed] = useState<Record<string, boolean>>({})
   const [edit, setEdit] = useState<Edit | null>(null)
   const [meta, setMeta] = useState<Meta>({ name_ko: '', description: '', used_in: '', reason: '' })
   const [code, setCode] = useState('')
@@ -411,19 +453,24 @@ function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => 
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
 
-  const shown = useMemo(() => {
-    const q = find.trim().toLowerCase()
-    return groups
-      .filter((g) => !only || g.group === only)
-      .map((g) => {
-        const hitGroup = !q || g.group.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)
-        const values = hitGroup
-          ? g.values
-          : g.values.filter((v) => v.code.toLowerCase().includes(q) || v.name.toLowerCase().includes(q))
-        return { g, values }
-      })
-      .filter((x) => x.values.length > 0)
-  }, [groups, find, only])
+  const q = find.trim().toLowerCase()
+  // 트리: 큰 갈래(그룹 이름 앞부분) → 그룹. 찾기는 그룹 · 값 · 한글 이름이 맞는 것만 남김.
+  const tree = useMemo(() => {
+    const cats = new Map<string, { g: CodeGroup; values: CodeValue[] }[]>()
+    for (const g of groups) {
+      const hitGroup = !q || g.group.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)
+      const values = hitGroup
+        ? g.values
+        : g.values.filter((v) => v.code.toLowerCase().includes(q) || v.name.toLowerCase().includes(q))
+      if (values.length === 0) continue
+      const cat = branchOf(g.name)
+      cats.set(cat, [...(cats.get(cat) ?? []), { g, values }])
+    }
+    return [...cats.entries()]
+  }, [groups, q])
+  const flat = tree.flatMap(([, items]) => items)
+  const cur = flat.find((x) => x.g.group === sel) ?? flat[0]
+  const toggleCat = (c: string) => setClosed((s) => ({ ...s, [c]: !(s[c] ?? false) }))
 
   const open = (e: Edit) => {
     setEdit(e)
@@ -475,53 +522,12 @@ function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => 
       )
   }
   const codeOk = /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(code.trim())
-  const onlyGroup = groups.find((g) => g.group === only)
 
   return (
     <section className="a-panel" aria-label="공통 코드">
       <div className="a-panel-head">
-        <h2 className="a-h2">공통 코드 (한글 메타 · 등록 · 수정 · 숨기기)</h2>
-        <span className="a-note">앱이 쓰는 값은 잠금(메타만 · 저장 전 확인) · 새 값은 예약 등록</span>
-      </div>
-      <div className="a-row">
-        <label className="a-field a-field-row">
-          찾기
-          <input
-            className="a-input"
-            value={find}
-            placeholder="그룹 · 값 · 한글 이름"
-            onChange={(e) => setFind(e.target.value)}
-          />
-        </label>
-        <label className="a-field a-field-row">
-          그룹
-          <select className="a-select" value={only} onChange={(e) => setOnly(e.target.value)}>
-            <option value="">전체 {groups.length}개</option>
-            {groups.map((g) => (
-              <option key={g.group} value={g.group}>
-                {g.name} ({g.group})
-              </option>
-            ))}
-          </select>
-        </label>
-        {onlyGroup && (
-          <>
-            <button
-              type="button"
-              className="a-btn-outline a-btn-sm"
-              onClick={() => open({ kind: 'group', group: onlyGroup })}
-            >
-              그룹 고치기
-            </button>
-            <button
-              type="button"
-              className="a-btn-outline a-btn-sm"
-              onClick={() => open({ kind: 'new', group: onlyGroup })}
-            >
-              새 값 등록
-            </button>
-          </>
-        )}
+        <h2 className="a-h2">공통 코드 · {groups.length}개 그룹</h2>
+        <span className="a-note">앱이 쓰는 값은 잠금(메타만 · 저장 전 확인) · 새 코드는 예약 등록</span>
       </div>
       {msg && (
         <p className="a-done" role="status">
@@ -620,62 +626,110 @@ function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => 
           )}
         </div>
       )}
-      <table className="a-table">
-        <thead>
-          <tr>
-            <th>코드 그룹</th>
-            <th>값</th>
-            <th>한글 이름</th>
-            <th>설명</th>
-            <th>상태</th>
-            <th>고치기</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.length === 0 && (
-            <tr>
-              <td colSpan={6} className="a-empty">
-                맞는 코드가 없어요
-              </td>
-            </tr>
-          )}
-          {shown.map(({ g, values }) =>
-            values.map((v, i) => (
-              <tr key={`${g.group}:${v.code}`} className={v.state === 'hidden' ? 'is-off-row' : undefined}>
-                <td>
-                  {i === 0 && (
-                    <>
-                      {g.name}
-                      <span className="a-cell-sub a-mono">{g.group}</span>
-                    </>
-                  )}
-                </td>
-                <td className="a-mono">{v.code}</td>
-                <td>{v.name}</td>
-                <td>
-                  {v.description}
-                  {(v.used_in || (i === 0 && g.used_in)) && (
-                    <span className="a-cell-sub">{v.used_in || g.used_in}</span>
-                  )}
-                </td>
-                <td>
-                  <span className={v.state === 'system' ? 'a-app-state' : 'a-tag'}>{STATE_WORD[v.state]}</span>
-                </td>
-                <td className="a-cell-act">
+      <div className="a-codes">
+        <nav className="a-tree" aria-label="코드 그룹 트리">
+          <input
+            className="a-input"
+            aria-label="찾기"
+            value={find}
+            placeholder="그룹 · 값 · 한글 이름 찾기"
+            onChange={(e) => setFind(e.target.value)}
+          />
+          {tree.length === 0 && <p className="a-empty">맞는 코드가 없어요</p>}
+          {tree.map(([cat, items]) => {
+            const isClosed = !q && (closed[cat] ?? false)
+            return (
+              <div key={cat} className="a-tree-cat">
+                <button type="button" className="a-tree-head" aria-expanded={!isClosed} onClick={() => toggleCat(cat)}>
+                  <span>{isClosed ? '▸' : '▾'}</span>
+                  <span>{cat}</span>
+                  <span className="a-note">{items.length}</span>
+                </button>
+                {!isClosed &&
+                  items.map(({ g, values }) => (
+                    <button
+                      key={g.group}
+                      type="button"
+                      className="a-tree-item"
+                      aria-current={cur?.g.group === g.group}
+                      onClick={() => setSel(g.group)}
+                    >
+                      <span>{g.name}</span>
+                      <span className="a-note">{values.length}</span>
+                    </button>
+                  ))}
+              </div>
+            )
+          })}
+        </nav>
+        <div className="a-codes-main">
+          {cur && (
+            <>
+              <div className="a-panel-head">
+                <div>
+                  <h3 className="a-h2-sm">{cur.g.name}</h3>
+                  <span className="a-note a-mono">
+                    {cur.g.group} · 값 {cur.values.length}개
+                  </span>
+                  {cur.g.used_in && <span className="a-cell-sub">{cur.g.used_in}</span>}
+                </div>
+                <div className="a-row">
                   <button
                     type="button"
                     className="a-btn-outline a-btn-sm"
-                    aria-label={`${g.group} ${v.code} 고치기`}
-                    onClick={() => open({ kind: 'value', group: g, value: v })}
+                    onClick={() => open({ kind: 'group', group: cur.g })}
                   >
-                    고치기
+                    그룹 고치기
                   </button>
-                </td>
-              </tr>
-            )),
+                  <button
+                    type="button"
+                    className="a-btn-primary a-btn-sm"
+                    onClick={() => open({ kind: 'new', group: cur.g })}
+                  >
+                    + 새 코드
+                  </button>
+                </div>
+              </div>
+              <table className="a-table">
+                <thead>
+                  <tr>
+                    <th>값</th>
+                    <th>한글 이름</th>
+                    <th>설명</th>
+                    <th>상태</th>
+                    <th>고치기</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cur.values.map((v) => (
+                    <tr key={v.code} className={v.state === 'hidden' ? 'is-off-row' : undefined}>
+                      <td className="a-mono">{v.code}</td>
+                      <td>{v.name}</td>
+                      <td>
+                        {v.description}
+                        {v.used_in && <span className="a-cell-sub">{v.used_in}</span>}
+                      </td>
+                      <td>
+                        <span className={v.state === 'system' ? 'a-app-state' : 'a-tag'}>{STATE_WORD[v.state]}</span>
+                      </td>
+                      <td className="a-cell-act">
+                        <button
+                          type="button"
+                          className="a-btn-outline a-btn-sm"
+                          aria-label={`${cur.g.group} ${v.code} 고치기`}
+                          onClick={() => open({ kind: 'value', group: cur.g, value: v })}
+                        >
+                          고치기
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
-        </tbody>
-      </table>
+        </div>
+      </div>
     </section>
   )
 }

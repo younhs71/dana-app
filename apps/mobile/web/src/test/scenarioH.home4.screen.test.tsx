@@ -111,6 +111,21 @@ describe('H2 홈 아래', () => {
     await settle()
     expect(screen.getByTestId('H1-recent').textContent).toContain('배 · 많이')
   })
+  it('UT-H1-CHEER · D-758-05: 홈 "응원 보내기" 카드 → 전체 화면 이동 없이 F4 아래 시트', async () => {
+    const { ctx, mom } = await people(false)
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'none',
+    })
+    const go = vi.fn()
+    renderWith(<Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={go} />, ctx, mom, kid)
+    await settle()
+    fireEvent.click(screen.getByTestId('H1-cheer'))
+    expect(go).not.toHaveBeenCalled()
+    expect(await screen.findByTestId('screen-F4')).toBeTruthy()
+  })
   it('UT-H2-03: 홈 아래 "이번 주 복용 · n번 중 m번"(점 칸 없음), 약이 없으면 줄이 없음', async () => {
     const { ctx, mom } = await people(false)
     renderWith(home(), ctx, mom, mom)

@@ -53,6 +53,8 @@ class MainActivity : BridgeActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 약 알람이 울리는 중에 앱을 열면 울림을 멈춘다(알림은 남김)
+        com.yoonmaru.dana.dose.DoseRinger.stop(applicationContext)
         // 열 때마다 보내기·받기 한 바퀴(뒤에서). 화면은 로컬 DB를 바로 읽으므로 기다리지 않는다
         val app = applicationContext
         thread(name = "dana-sync", isDaemon = true) {

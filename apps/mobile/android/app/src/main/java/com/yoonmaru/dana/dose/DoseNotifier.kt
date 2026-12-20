@@ -29,6 +29,11 @@ object DoseNotifier {
     const val CH_VIBRATE = "dose_alarm_v"
     const val CH_SOUND_ONLY = "dose_alarm_s"
 
+    /**
+     * R-1220-05 2차(12/20): 약 알람의 소리 · 진동은 DoseRinger가 직접 울린다. 채널은 소리 · 진동 없이 띄우기만(겹쳐 울리지 않게)
+     */
+    const val CH_RING = "dose_ring"
+
     /** 옛 판 채널(알림 소리). 새 판을 처음 띄울 때 지운다 */
     private val OLD_CHANNELS = listOf("dose_sound", "dose_v", "dose_s")
 
@@ -77,6 +82,13 @@ object DoseNotifier {
             }
         )
         nm.createNotificationChannel(
+            NotificationChannel(CH_RING, "약 알람", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                setSound(null, null)
+                enableVibration(false)
+            }
+        )
+        nm.createNotificationChannel(
             NotificationChannel(CH_QUIET, "약 알림(조용히)", NotificationManager.IMPORTANCE_LOW).apply {
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                 setSound(null, null)
@@ -102,14 +114,16 @@ object DoseNotifier {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val ch = if (quiet) CH_QUIET else ringChannel(context)
+        val ch = if (quiet) CH_QUIET else CH_RING
         val n = NotificationCompat.Builder(context, ch)
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle(DosePlanner.title(slot, child))
             .setContentText(body(child))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // R-1220-05 재시험(12/20): Android 15+는 CATEGORY_ALARM 알림만 채널의 USAGE_ALARM 소리를 쓴다(그 밖은
+            // USAGE_NOTIFICATION으로 낮춰 무음 모드에서 소리 없음 · 방해 금지 '알람 허용'에서 막힘) → 울리는 약 알람은 늘 ALARM
+            .setCategory(if (quiet) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(context, ch)
@@ -119,6 +133,7 @@ object DoseNotifier {
             )
             .addAction(0, "먹었어요", action(context, occurrenceId, DoseActionReceiver.TAKEN))
             .addAction(0, laterLabel(child), action(context, occurrenceId, DoseActionReceiver.LATER))
+            .setDeleteIntent(stopRing(context, id))
         // K-04: 전체 화면 허락이 꺼져 있으면 보통 알림으로(설정 화면에 '허락 필요' 줄이 보인다)
         val nm = context.getSystemService(NotificationManager::class.java)
         if (fullScreen && nm.canUseFullScreenIntent()) {
@@ -133,8 +148,19 @@ object DoseNotifier {
             )
             n.setFullScreenIntent(lock, true).setCategory(NotificationCompat.CATEGORY_ALARM)
         }
-        context.getSystemService(NotificationManager::class.java).notify(id, n.build())
+        val built = n.build()
+        nm.notify(id, built)
+        // 조용한 알림은 울리지 않는다. 울리는 알림은 앱이 알람 소리 · 진동을 직접(무음 · 진동 모드에서도)
+        if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context))
     }
+
+    /** 알림을 밀어 지우면 울림도 멈춘다 */
+    private fun stopRing(context: Context, id: Int): PendingIntent = PendingIntent.getService(
+        context,
+        id xor STOP_BIT,
+        Intent(context, DoseRinger::class.java).setAction(DoseRinger.ACTION_STOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     /** X5 10분 전 미리 알림(조용한 채널, 버튼 없음). 정각 알림이 오면 같은 자리를 덮는다 */
     fun pre(context: Context, occurrenceId: String, slot: String?) {
@@ -221,6 +247,7 @@ object DoseNotifier {
 
     private const val NIGHT_ID = 7_003
     private const val LOCK_BIT = 0x40000000
+    private const val STOP_BIT = 0x20000000
 
     fun laterLabel(child: Boolean): String = if (child) "조금 뒤에" else "조금 있다가"
 
@@ -228,6 +255,7 @@ object DoseNotifier {
     fun body(child: Boolean): String = if (child) "눌러서 답해요" else "눌러서 대화방에서 확인해요"
 
     fun cancel(context: Context, occurrenceId: String) {
+        DoseRinger.stop(context)
         context.getSystemService(NotificationManager::class.java).cancel(occurrenceId.hashCode())
     }
 

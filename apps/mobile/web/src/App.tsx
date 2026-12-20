@@ -429,6 +429,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
               openBundle={(id) => open({ name: 'bundle', id })}
               openTime={(ids) => open({ name: 'timeEdit', ids })}
               openSheet={(visit) => open({ name: 'visitSheet', visit })}
+              phrases={() => open({ name: 'phrases', kind: 'cheer' })}
             />
           )
         case 'add':
@@ -569,6 +570,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             go={go}
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
+            phrases={() => open({ name: 'phrases', kind: 'cheer' })}
           />
         )
       case 'M6':

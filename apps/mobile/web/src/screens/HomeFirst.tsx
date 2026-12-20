@@ -205,7 +205,7 @@ export function CheerCard(props: { onClick: () => void }) {
   return (
     <button className="card cheer-card" data-testid="H1-cheer" onClick={props.onClick}>
       <strong>응원 보내기</strong>
-      <span className="sub">{nameOf(app.persons, app.person)}에게 한마디 · 가족 방에서 보내요 ›</span>
+      <span className="sub">{nameOf(app.persons, app.person)} 님에게 한 줄 ›</span>
     </button>
   )
 }

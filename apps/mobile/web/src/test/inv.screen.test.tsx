@@ -14,7 +14,7 @@ import { makeCtx, OFF } from './render'
 
 /**
  * 초대 분리 · 새 폰 옮기기(정의 v4.2 · 명세 v4.21 · B4 v4.17, 묶음 INV): O03a 오류 · 잠금 · 도착, X7t 경고 한 줄,
- * X3 '새 폰 이어 주기'(M2). 예시 사람: 하늘이(환자), 엄마(보호자).
+ * X3 '새 폰 연결해 주기'(M2). 예시 사람: 하늘이(환자), 엄마(보호자).
  */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const TICKET = { transfer_id: 't', qr: 'dana-transfer:x', code: '508317', expires_at: '2026-12-20T00:10:00Z' }
@@ -53,7 +53,7 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
       </TestScope>,
       { claim },
     )
-    expect(screen.getByText(/가족 폰의 더보기 › 프로필 › 연결 관리 › 새 폰 이어 주기에서 받아요/)).toBeTruthy()
+    expect(screen.getByText(/가족 폰의 더보기 › 프로필 › 연결 관리 › 새 폰 연결해 주기에서 받아요/)).toBeTruthy()
     expect(screen.getByText(/예전 폰 24시간 · 가족 폰 10분/)).toBeTruthy()
     code('508317')
     fireEvent.click(screen.getByTestId('O03a-next'))
@@ -128,7 +128,7 @@ describe('도착 화면(C7 · G5) 받아 오는 중 줄', () => {
   })
 })
 
-describe('X7t · X3 새 폰 이어 주기', () => {
+describe('X7t · X3 새 폰 연결해 주기', () => {
   it('UT-X7t-V05: 번호 아래 "이 번호는 나만 써요…" 한 줄(일반 글), 새 폰 입구 문구는 "기존 사용자이신가요?"', async () => {
     draw(<MoveOut onBack={vi.fn()} />, {})
     await settle()
@@ -137,7 +137,7 @@ describe('X7t · X3 새 폰 이어 주기', () => {
     expect(screen.getByText('기존 사용자이신가요?')).toBeTruthy()
   })
 
-  it('IT-V4-059N(앱): 환자 폰 X3에 "새 폰 이어 주기" — 이어진 보호자를 골라 10분 번호 화면으로', async () => {
+  it('IT-V4-059N(앱): 환자 폰 X3에 "새 폰 연결해 주기" — 이어진 보호자를 골라 10분 번호 화면으로', async () => {
     const ctx = makeCtx()
     const people = memoryPeople(ctx.store, ctx.me)
     const me = await people.createMe({ display_name: '하늘이', birth_year: 1990, relation: 'self', phone_kind: 'own' })

@@ -28,13 +28,14 @@ import { InviteAccept } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
+import { useFill } from '../data/settings'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
  * 공통: O00 → O01 → O02 → O03
  * 환자 본인: OP1s → OP2 (→ OP4) → OP7 → OP8 → MN → OP5a(가족과 같이 볼까요? + 동의) → OP11 → O10
  *   (명세 v4.21: OP5 삭제 — OP5a가 항상 나오고 '혼자만 볼게요'면 O10)
- *   OP1s 아래 '가족이 먼저 나를 등록했어요' → OG2p(환자용 6자리 코드, 폰 잇기 초대만) → 바로 시작
+ *   OP1s 아래 '가족이 먼저 나를 등록했어요' → OG2p(환자용 6자리 코드, 폰 연결 초대만) → 바로 시작
  * 보호자가 가족을 새로: OG1 → OGN → OP1 … OP5a → 나를 부르는 말 → OP11 → OF1(14세 미만 아이) → O10
  * 초대받은 보호자: OG1 → OGL(받은 링크) · OG2(6자리 코드) → OGM(이름) → OG8(알림, OG9 합침) → OG10
  * 가족초대 링크(`/i/`, 구분자 family)로 열면 O03 · 역할 선택 · 동의 없이 OGL부터(정의 v4.2 1장)
@@ -123,6 +124,7 @@ export function Onboarding(props: {
    */
   add?: { onCancel: () => void }
 }) {
+  const fill = useFill()
   const app = useApp()
   const adding = Boolean(props.add)
   const created = useRef<{ me: string | null; target: string | null }>({
@@ -189,7 +191,7 @@ export function Onboarding(props: {
   const [ogmFromInvite, setOgmFromInvite] = useState(false)
   const [notif, setNotif] = useState<boolean | null>(null)
   const [agree, setAgree] = useState({ sensitive: false, overseas: false })
-  // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '이어짐')
+  // F21 O10: 아이 폰이 실제로 이어졌는지(코드로 이었으면 '연결됨')
   const [kidLinked, setKidLinked] = useState(false)
   const kidChecked = useRef(false)
   const [practice, setPractice] = useState<{ place: string; level: number }>({ place: '', level: 0 })
@@ -219,10 +221,18 @@ export function Onboarding(props: {
     }
   }, [step, guardNotif, app.store])
   const [busy, setBusy] = useState(false)
+  // R-758-01: 코드·링크로 합류한 환자·아이 폰도 합류 직후 알림 → 정확한 시간 허락을 바로 묻는다(거절해도 이어감, OG8과 같은 순서)
+  async function askAlarmThenDone() {
+    await app.store.requestPermission('notifications').catch(() => undefined)
+    await app.store.requestPermission('exactAlarm').catch(() => undefined)
+    props.onDone()
+  }
 
   const isOther = role === 'guardian'
   // OG8 · OG10: 이어진 가족 이름(새로 등록했으면 그 이름, 초대로 이었으면 내 사람 아닌 첫 사람)
-  const linkedName = isOther ? name : String(app.persons.find((p) => p.id !== app.me)?.display_name ?? '')
+  const [ogmSubject, setOgmSubject] = useState('')
+  const linkedName =
+    ogmSubject || (isOther ? name : String(app.persons.find((p) => p.id !== app.me)?.display_name ?? ''))
   const age = THIS_YEAR - year
   const under14 = age < 14
   // DEC-019 ①(I-038): 태어난 해만 받으므로 14세가 되는 해(생일 전이면 만 13세)도 법정대리인 확인(OP4)
@@ -566,7 +576,7 @@ export function Onboarding(props: {
               <p className="title">같이 보는 가족이 없으면</p>
               <p className="meta">운영팀 메일 [운영 메일 주소]로 쓰던 이름과 바꾼 날을 알려 주세요.</p>
             </div>
-            <p className="notice-box">새로 시작하면 예전 기록은 이 폰에 오지 않아요. 옮긴 뒤에는 그대로 이어져요.</p>
+            <p className="notice-box">새로 시작하면 예전 기록은 이 폰에 오지 않아요. 옮긴 뒤에는 그대로 연결돼요.</p>
           </Screen>
         )
       case 'OG1':
@@ -615,7 +625,7 @@ export function Onboarding(props: {
               on={start === 'code'}
               icon={ICONS.keypad}
               testid="code"
-              title="6자리 코드로 이을게요"
+              title="6자리 코드로 연결할게요"
               sub="상대 폰의 더보기 › 프로필 › 연결 관리에 코드가 있어요"
               onClick={() => setStart('code')}
             />
@@ -629,8 +639,10 @@ export function Onboarding(props: {
             expect="guardian_phone"
             // 링크로 바로 열었으면(앞 화면 없음) ‹ → OG1(명세 OGL ‹ → OG1)
             onBack={trail.length ? back : () => setStepRaw('OG1')}
-            onDone={(_me, r, relation) => {
-              if (r !== 'guardian_phone') return props.onDone()
+            onDone={(_me, r, relation, personName) => {
+              if (r !== 'guardian_phone') return void askAlarmThenDone()
+              // D-758-02: 코드로 이어도 받자마자 환자 이름을 OGM에 쓴다(받기가 늦어도 '가족 님'으로 안 나오게)
+              if (personName) setOgmSubject(personName)
               // 설계 v4.1 R-03: 이어진 뒤 OGM(보호자 이름 · 관계) → OG8
               if (relation) {
                 setOgmRel(OGM_RELS.includes(relation) ? relation : '그 밖에')
@@ -641,9 +653,17 @@ export function Onboarding(props: {
           />
         )
       case 'OG2p':
-        // 명세 v4.21 OP1s: '가족이 먼저 나를 등록했어요' → 환자용 6자리 코드(OG2 변형, QR 포함). 폰 잇기 초대만 받는다.
+        // 명세 v4.21 OP1s: '가족이 먼저 나를 등록했어요' → 환자용 6자리 코드(OG2 변형, QR 포함). 폰 연결 초대만 받는다.
         // 붙으면 보호자가 만든 사람(가상 환자 · 아이)에 이 폰이 이어지고 인트로는 여기서 끝(이름은 보호자가 적어 둔 그대로)
-        return <InviteAccept link={null} expect="patient_phone" patient onBack={back} onDone={() => props.onDone()} />
+        return (
+          <InviteAccept
+            link={null}
+            expect="patient_phone"
+            patient
+            onBack={back}
+            onDone={() => void askAlarmThenDone()}
+          />
+        )
       case 'OGN':
         return (
           <Screen
@@ -1100,7 +1120,7 @@ export function Onboarding(props: {
               >
                 <Ask
                   q={<>같이 챙길 가족을 초대해 주세요</>}
-                  why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 이어져요."
+                  why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 연결돼요."
                 />
                 <InviteCode
                   inv={famInv}
@@ -1135,7 +1155,7 @@ export function Onboarding(props: {
           >
             <Ask
               q={<>같이 챙길 가족을 초대해 주세요</>}
-              why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 이어져요."
+              why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 연결돼요."
             />
             <Chips
               id="op11-rel"
@@ -1146,7 +1166,7 @@ export function Onboarding(props: {
             <div className="group">
               <div className="kv">
                 <span>알림</span>
-                <b>기록이 없을 때 · 30분 뒤</b>
+                <b>{fill('기록이 없을 때 · {late_min}분 뒤')}</b>
               </div>
             </div>
             <div className="card">
@@ -1245,7 +1265,7 @@ export function Onboarding(props: {
             famInv
               ? `${famRel && famRel !== '기타' ? famRel : '가족'} 초대함`
               : kidLinked
-                ? `${name} 폰 이어짐`
+                ? `${name} 폰 연결됨`
                 : '나중에 초대',
             'familyList',
           ],
@@ -1387,7 +1407,7 @@ export function Onboarding(props: {
               </div>
             </div>
             <ul className="dot-list">
-              <li>기록이 없을 때 30분 뒤</li>
+              <li>{fill('기록이 없을 때 {late_min}분 뒤')}</li>
               <li>중요 증상 · 많이 아플 때는 바로</li>
               <li>그 밖의 기록은 하루 요약으로</li>
             </ul>
@@ -1409,7 +1429,7 @@ export function Onboarding(props: {
               <div className="done-row">
                 <Tick on />
                 <span className="grow">
-                  <b>{linkedName ? `${linkedName} 님과 이어졌어요` : '가족과 이어졌어요'}</b>
+                  <b>{linkedName ? `${linkedName} 님과 연결했어요` : '가족과 연결했어요'}</b>
                   <small>보기와 같이 기록</small>
                 </span>
               </div>
@@ -1420,7 +1440,9 @@ export function Onboarding(props: {
                   {/* B4 v4.11 OG10: 처음 값 '놓쳤을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람).
                       v4.16: 폰 알림을 거절했으면 '알림 꺼짐' */}
                   <small>
-                    {guardNotif === false ? '알림 꺼짐 · 설정에서 켤 수 있어요' : '놓쳤을 때만 · 약 시각 30분 뒤'}
+                    {guardNotif === false
+                      ? '알림 꺼짐 · 설정에서 켤 수 있어요'
+                      : fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')}
                   </small>
                 </span>
               </div>
@@ -1538,12 +1560,13 @@ function AgreeItem(props: {
 }
 
 export function ConsentTable(props: { rows: ConsentRow[] }) {
+  const fill = useFill()
   return (
     <dl>
       {props.rows.map((r) => (
         <div key={r.k}>
           <dt>{r.k}</dt>
-          <dd>{r.v}</dd>
+          <dd>{fill(r.v)}</dd>
         </div>
       ))}
     </dl>

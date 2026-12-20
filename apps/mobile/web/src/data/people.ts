@@ -5,6 +5,7 @@ import type { DrugHit, DrugInfo, PillQuery } from './drugs'
 import { pillQueryString } from './drugs'
 import { newId, type Store } from './store'
 import { now, nowDate } from '../app/clock'
+import { setting, SETTING_DEFAULTS } from './settings'
 
 /** 사람 만들기·동의(OGN·OP1~OP5a). 사람은 서버가 만들고(기본값 포함) 폰은 받아 온다(데이터모델 D1) */
 export interface PersonInput {
@@ -40,7 +41,7 @@ export interface People {
   drugInfo(itemSeq: string): Promise<DrugInfo | null>
   /** OCR 이름 맞추기용 약 이름 사전 받기(서버 있을 때만). 사진에서 읽은 글은 보내지 않는다 */
   drugDict?(): Promise<DictFile | null>
-  /** C11 '아이 폰 잇기': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
+  /** C11 '아이 폰 연결': 그 사람 폰이 이어졌는지(서버에 닿지 않으면 null — 안내를 띄우지 않음) */
   patientPhone(personId: string): Promise<boolean | null>
   /** F8 가족 화면: 그 사람의 폰이 이어졌는지 · 언제(없으면 null = 서버에 닿지 않음) */
   phoneInfo(personId: string): Promise<PhoneInfo | null>
@@ -236,13 +237,24 @@ async function syncStep(store: Store) {
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
 export const CONSENT_TEXT_VERSION = 'dana-1.0-2026-12-06'
 
+/**
+ * 지금 동의 문구 판. 문구 속 기간 숫자(지우기 erase_days · 알림 보관 push_ttl_min)가 기본값이면 위 판 그대로(이미 동의한 사람은
+ * 다시 묻지 않는다), 하나라도 바뀌면 '-e60-p30'처럼 꼬리표가 붙어 판이 올라가고 다시 동의를 받는다. 서버 knobs.consent_suffix와 같은 규칙.
+ */
+export function consentTextVersion(): string {
+  let tail = ''
+  if (setting('erase_days') !== SETTING_DEFAULTS.erase_days) tail += `-e${setting('erase_days')}`
+  if (setting('push_ttl_min') !== SETTING_DEFAULTS.push_ttl_min) tail += `-p${setting('push_ttl_min')}`
+  return CONSENT_TEXT_VERSION + tail
+}
+
 async function writeConsent(
   store: Store,
   personId: string,
   givenBy: string,
   kinds: string[],
   granted: boolean,
-  textVersion = CONSENT_TEXT_VERSION,
+  textVersion = consentTextVersion(),
 ) {
   const at = nowDate().toISOString()
   for (const kind of kinds) {
@@ -282,7 +294,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     ]
     for (const [slot, at] of life) await store.write('life_time', { id: newId(), person_id: id, slot, at_time: at })
     for (const kind of ['yeonami', 'family']) await store.write('chat_room', { id: newId(), person_id: id, kind })
-    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 놓쳤을 때만 켬(30분) · 많이 아플 때 켬
+    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 놓쳤을 때만 켬({late_min}분 = 설정값 late_notice_min) · 많이 아플 때 켬
     if (g !== id)
       for (const [kind, enabled] of [
         ['on_time', false],
@@ -298,7 +310,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
           receiver_id: g,
           kind,
           enabled,
-          ...(kind === 'no_record' ? { delay_min: 30 } : {}),
+          ...(kind === 'no_record' ? { delay_min: setting('late_notice_min') } : {}),
         })
     const places: [string, number | null][] = [
       ['머리', 30],

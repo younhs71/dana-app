@@ -153,24 +153,15 @@ function Rows(props: { rows: PfRow[] }) {
   )
 }
 
-/** 더보기(X1 · GM7) 맨 위 '프로필' 줄 → X7p */
-export function ProfileMoreRow(props: { onClick: () => void }) {
+/** 더보기(X1 · GM7) 머리 줄 오른쪽 끝 '내 정보' 알약 → X7p (와이어프레임 B4 v4.26 X1-B · 희성님 12/20) */
+export function ProfileMoreButton(props: { onClick: () => void }) {
   const f = useProfileFacts()
   const id = useTestId('profile')
   if (!f) return null
   return (
-    <div className="group pf-more">
-      <button className="list-row" data-testid={id} onClick={props.onClick}>
-        <ProfileFace face={f.face} name={f.name} size="md" />
-        <span className="grow">
-          <strong>프로필</strong>
-          <small>{f.summary}</small>
-        </span>
-        <span className="chev" aria-hidden>
-          ›
-        </span>
-      </button>
-    </div>
+    <button className="pf-pill" data-testid={id} aria-label="내 정보 · 프로필" onClick={props.onClick}>
+      내 정보
+    </button>
   )
 }
 
@@ -295,15 +286,15 @@ export function ThisPhone(props: {
             return {
               id: String(l.person_id),
               label: `${n} 폰`,
-              state: kidPhone && !kidPhone.linked ? '아직 이어지지 않았어요' : '이어짐',
+              state: kidPhone && !kidPhone.linked ? '아직 연결되지 않았어요' : '연결됨',
             }
-          return { id: String(l.person_id), label: `${n} 폰`, state: '이어짐' }
+          return { id: String(l.person_id), label: `${n} 폰`, state: '연결됨' }
         })
     : app.me
       ? watchersOf(links, app.me).map((l) => ({
           id: String(l.guardian_id),
           label: `${String(l.guardian_name ?? '') || guardianLabel(l, app.everybody)} 폰`,
-          state: '이어짐',
+          state: '연결됨',
         }))
       : []
   const kid = app.guardianPhone ? app.persons.find((p) => p.phone_kind === 'child') : undefined

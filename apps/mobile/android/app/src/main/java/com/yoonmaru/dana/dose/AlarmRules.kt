@@ -27,6 +27,20 @@ object AlarmRules {
     /** 본 알람을 걸 것인가 */
     fun scheduleMain(at: Long, now: Long): Boolean = at >= now - LATE_WINDOW_MS
 
+    /**
+     * 4회차 시험(12/20): 지난 회차를 늦게 울리는 것은 그 시각에 한 번도 안 울렸을 때만(폰이 꺼져 있었음 등).
+     * 이미 울린 회차를 앱을 열 때 · 저장할 때마다(다시 걸기) 또 울리지 않는다. 앞으로 올 시각은 늘 건다
+     */
+    fun lateRing(at: Long, now: Long, rang: Boolean): Boolean = at > now || !rang
+
+    /** 울린 기록 열쇠(미룬 회차는 미룬 시각마다 따로) */
+    fun rangKey(occurrenceId: String, at: Long): String = "$occurrenceId@$at"
+
+    /** 울린 기록은 최근 것만 남긴다 */
+    const val RANG_KEEP = 60
+
+    fun addRang(list: List<String>, key: String): List<String> = (list.filter { it != key } + key).takeLast(RANG_KEEP)
+
     /** 이미 지난 시각이면 1초 뒤로 */
     fun fireAt(at: Long, now: Long): Long = maxOf(at, now + 1_000)
 

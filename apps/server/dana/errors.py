@@ -32,10 +32,10 @@ NO_TOKEN = (401, "DEV0001", "기기 토큰이 없습니다")
 UNKNOWN_DEVICE = (401, "DEV0002", "등록되지 않은 기기입니다")
 # F-03: 해제된 기기(운영자 해제 · 새 폰으로 옮김 · 모두 지우기). 앱은 폰 사본을 지우고 O00r
 REVOKED_DEVICE = (401, "DEV0003", "해제된 기기입니다")
-TRANSFER_NOT_FOUND = (410, "DEV0004", "옮기기 번호가 없거나 지났습니다(24시간 · 한 번)")
-TRANSFER_LOCKED = (429, "DEV0005", "옮기기 번호를 너무 많이 틀렸습니다. 10분 뒤에 다시")
+TRANSFER_NOT_FOUND = (410, "DEV0004", "옮기기 번호가 없거나 지났습니다({transfer_hours}시간 · 한 번)")
+TRANSFER_LOCKED = (429, "DEV0005", "옮기기 번호를 너무 많이 틀렸습니다. {code_minutes}분 뒤에 다시")
 # 정의 v4.2 2.1 M2(가족 도움): 이어 줄 가족에게 폰이 없음(가상 환자) — 환자 폰 잇기 초대를 쓴다
-TRANSFER_NO_PHONE = (409, "DEV0006", "이 가족은 이어진 폰이 없습니다(폰 잇기 초대를 쓰세요)")
+TRANSFER_NO_PHONE = (409, "DEV0006", "이 가족은 연결된 폰이 없습니다(폰 연결 초대를 쓰세요)")
 # 앱 판 · 화면 묶음
 UPDATE_REQUIRED = (426, "APP0001", "앱을 업데이트해 주세요")
 BUNDLE_NOT_FOUND = (404, "APP0002", "없는 화면 묶음")
@@ -54,11 +54,11 @@ NO_PERSON = (409, "FAM0001", "이 폰에 아직 사람이 없습니다")
 PERSON_ALREADY = (409, "FAM0002", "이 폰에는 이미 사람이 있습니다")
 INVITE_NOT_FOUND = (404, "FAM0003", "없거나 이미 쓴 초대입니다")
 INVITE_EXPIRED = (410, "FAM0004", "초대 기한이 지났습니다")
-INVITE_LOCKED = (429, "FAM0005", "초대 코드를 너무 많이 틀렸습니다. 10분 뒤에 다시")
+INVITE_LOCKED = (429, "FAM0005", "초대 코드를 너무 많이 틀렸습니다. {code_minutes}분 뒤에 다시")
 NEED_NAME = (422, "FAM0006", "보호자로 처음 들어오면 부르는 이름이 필요합니다")
 LAST_MANAGER = (409, "FAM0007", "같이 기록하는 가족이 한 명은 남아야 합니다")
 SOLE_MANAGER = (409, "FAM0008", "혼자 챙기는 사람이 있어 지울 수 없습니다(먼저 지우거나 넘기기)")
-NOT_LINKED = (404, "FAM0009", "이어진 가족이 아닙니다")
+NOT_LINKED = (404, "FAM0009", "연결된 가족이 아닙니다")
 NEED_SHARE_CONSENT = (409, "FAM0010", "가족과 기록을 나누는 동의(④)가 필요합니다")
 # 설계 v4.1 0장 R-02(환자-보호자 쌍): 한 폰 = 한 역할. 이어진 보호자 폰 · 환자 폰은 다른 초대로 잇지 않는다
 ROLE_FIXED = (409, "FAM0011", "이 폰은 이미 역할이 정해져 있습니다")
@@ -104,14 +104,18 @@ ADMIN_APK_STATE = (409, "ADM0071", "지금 APK 판 상태에서는 할 수 없�
 
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
-SUPPORT_PHOTO = (413, "SUP0003", "사진은 3장까지, 한 장 2MB 이하(jpeg · png · webp)")
+SUPPORT_PHOTO = (413, "SUP0003", "사진은 {photo_max}장까지, 한 장 {photo_mb}MB 이하(jpeg · png · webp)")
+SUPPORT_BODY = (422, "SUP0004", "글은 {body_max}자까지 쓸 수 있어요")
 # 동기화
 SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 
 
-def fail(err: tuple[int, str, str], **extra: object) -> DanaError:
+def fail(err: tuple[int, str, str], *, db: object | None = None, **extra: object) -> DanaError:
+    """오류 만들기. 문구 속 {자리표시자}는 설정값으로 채운다(db를 주면 지금 값, 없으면 기본값 — 아키텍처 P-6)"""
+    from . import knobs
+
     status, code, message = err
-    return DanaError(status, code, message, **extra)
+    return DanaError(status, code, knobs.fill(db, message) if "{" in message else message, **extra)  # type: ignore[arg-type]
 
 
 def body(code: str, message: str, **extra: object) -> dict:

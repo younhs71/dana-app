@@ -1867,3 +1867,67 @@ a.a-btn-plain {
   white-space: nowrap;
   width: 1%;
 }
+
+/* ── 공통 코드: 왼쪽 그룹 트리 + 오른쪽 값 표 ── */
+.a-codes {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.a-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.a-tree-cat {
+  display: flex;
+  flex-direction: column;
+}
+.a-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--a-h-44);
+  border: 0;
+  border-radius: var(--a-r-tag);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding-left: 24px;
+  font-size: var(--a-t-md);
+  text-align: left;
+  cursor: pointer;
+}
+.a-tree-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--a-h-44);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--a-r-tag);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--a-w-bold);
+  text-align: left;
+  cursor: pointer;
+}
+.a-tree-head .a-note,
+.a-tree-item .a-note {
+  margin-left: auto;
+}
+.a-tree-item[aria-current='true'] {
+  background: var(--a-acc-soft);
+  color: var(--a-acc-ink);
+  font-weight: var(--a-w-bold);
+}
+.a-codes-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}

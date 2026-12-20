@@ -71,7 +71,10 @@ def _today(db: Session, pid: str) -> date:
 
 
 def consent_ok(db: Session, pid: str) -> bool:
-    """같이 보기·민감정보 동의가 살아 있어야(14세 미만·14세 되는 해는 법정대리인까지) 건강 기록을 받는다."""
+    """같이 보기·민감정보 동의가 살아 있어야(14세 미만·14세 되는 해는 법정대리인까지) 건강 기록을 받는다.
+    IT-R-139E: 국외 이전(②) 동의를 거두면(마지막 줄이 거둠) 새 기록도 받지 않는다 — 동의 문구 ② '동의하지 않으면
+    서버에 저장하지 않고 이 폰에서만'. 국외 이전 줄이 아예 없는 옛 가입자는 거둔 적이 없으니 막지 않는다
+    (실사용 보호)."""
     c = TABLES["consent"]
     latest: dict[str, bool] = {}
     for kind, granted in db.execute(
@@ -83,6 +86,8 @@ def consent_ok(db: Session, pid: str) -> bool:
     # DEC-019 ①(I-038): 태어난 해만 알므로 14세가 되는 해(생일 전이면 만 13세)도 법정대리인 확인
     if person is not None and person.birth_year and _today(db, pid).year - person.birth_year <= 14:
         need.add("legal_rep")
+    if "overseas" in latest and not latest["overseas"]:
+        return False
     return all(latest.get(k) for k in need)
 
 
@@ -599,6 +604,8 @@ def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
         try:
             with db.begin_nested():
                 res = apply(db, actor, ch, consent_cache)
+            if ch.get("table") == "consent":
+                consent_cache.clear()  # 같은 묶음 안에서 동의를 거두거나 다시 하면 뒤 줄은 새 동의로 본다
         except Reject as r:
             res = {"status": r.status, **({"message": r.message} if r.message else {})}
             if r.status == "forbidden" and not r.message:
@@ -662,20 +669,30 @@ def pull(db: Session, actor: Actor, since: int, limit: int, only_person: str | N
             cond = sa.and_(cond, t.c.id == only_person)
         return cond
 
-    # 2) 바뀐 줄이 있는 표만 한 번에 찾고(왕복 1번), 그 표만 읽는다
-    probe = sa.union_all(
-        *[
-            sa.select(sa.literal(table).label("t")).where(sa.exists(sa.select(1).where(cond_of(table))))
-            for table in SYNC_TABLES
-        ]
-    )
-    changed = [str(x) for x in db.execute(probe).scalars()]
+    # 2) 표마다 순번(seq)만 limit+1개씩 모아 앞에서 limit+1개를 고른다(왕복 1번). 줄 전체는 읽지 않는다
+    #    → 이번 쪽에 들어갈 표와 마지막 순번(cutoff)을 먼저 알고, 그 표에서 cutoff까지만 줄을 읽는다.
+    #    (예전에는 바뀐 표마다 줄 전체를 limit+1개씩 읽어 버렸다 → 6개월치 첫 쪽이 3배 넘게 읽음, UT-SV-20)
+    heads = [
+        sa.select(sa.literal(table).label("tb"), TABLES[table].c.seq.label("seq"))
+        .where(cond_of(table))
+        .order_by(TABLES[table].c.seq)
+        .limit(limit + 1)
+        .subquery()
+        for table in SYNC_TABLES
+    ]
+    allq = sa.union_all(*[sa.select(h.c.tb, h.c.seq) for h in heads]).subquery()
+    head = db.execute(sa.select(allq.c.tb, allq.c.seq).order_by(allq.c.seq).limit(limit + 1)).all()
+    more = len(head) > limit
+    head = head[:limit]
+    if not head:
+        return empty
+    cutoff = int(head[-1].seq)
+    changed = sorted({str(h.tb) for h in head})
     for table in changed:
         t = TABLES[table]
-        for r in db.execute(sa.select(t).where(cond_of(table)).order_by(t.c.seq).limit(limit + 1)):
+        for r in db.execute(sa.select(t).where(cond_of(table), t.c.seq <= cutoff).order_by(t.c.seq)):
             picked.append((r.seq, table, r))
     picked.sort(key=lambda x: x[0])
-    more = len(picked) > limit
     picked = picked[:limit]
     return {
         "changes": [{"table": tb, "row": rows.open_row(db, tb, r)} for _, tb, r in picked],

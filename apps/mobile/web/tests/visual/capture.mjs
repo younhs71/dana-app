@@ -119,10 +119,10 @@ await branch('O03a·O03b', async () => {
 await branch('OG2', async () => {
   await fresh()
   await toO03()
-  // 명세 v4.21: '초대를 받았어요' 칸 삭제 — 보호자예요 › 6자리 코드로 이을게요
+  // 명세 v4.21: '초대를 받았어요' 칸 삭제 — 보호자예요 › 6자리 코드로 연결할게요
   await click('보호자예요')
   await click('다음')
-  await click('6자리 코드로 이을게요')
+  await click('6자리 코드로 연결할게요')
   await click('다음')
   await page.getByLabel('초대 코드').fill('123456')
   // 설계 v4.1 R-03: OG2에는 이름 칸이 없다(연결 뒤 OGM에서 받음)
@@ -494,7 +494,7 @@ await branch('X15', async () => {
   await click('뒤로')
 })
 await branch('X7L·X3m', async () => {
-  // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 이어 주기'(M2) — 가족 폰이 만드는 10분 번호
+  // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 연결해 주기'(M2) — 가족 폰이 만드는 10분 번호
   await tid('X1-profile')
   await tid('X7p-connections')
   await page.waitForTimeout(300)

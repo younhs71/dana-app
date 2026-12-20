@@ -1,0 +1,154 @@
+package com.yoonmaru.dana.dose
+
+import android.app.Notification
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.VibratorManager
+import android.util.Log
+
+/**
+ * R-1220-05 2차 재시험(12/20, 0.1.795 S22 plus): 알림이 category=alarm · 채널 USAGE_ALARM이어도 삼성 무음 모드에서
+ * 채널 소리 · 진동이 재생되지 않았다 → 알림 채널에 기대지 않고 앱이 알람 소리(MediaPlayer, USAGE_ALARM = 알람 음량)와
+ * 진동(VibrationAttributes USAGE_ALARM)을 직접 한 번 울린다(시계 앱 알람과 같은 길). 무음 · 진동 모드 · 방해 금지 '알람 허용'에서도 울린다.
+ * 짧은 포그라운드 서비스(shortService, 3분 한도)로 돌리고, 알림은 약 알림 그 자체(같은 id)를 쓴다 — 알림이 하나 더 생기지 않는다.
+ * 멈춤: 소리가 한 번 끝나면 · 30초 · 알림 버튼(먹었어요 · 조금 있다가) · 알림을 밀어 지움 · 앱을 열면.
+ */
+class DoseRinger : Service() {
+    private var player: MediaPlayer? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val stopper = Runnable { finish() }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            finish()
+            return START_NOT_STICKY
+        }
+        val id = intent?.getIntExtra(EXTRA_ID, 0) ?: 0
+        val notification = intent?.getParcelableExtra(EXTRA_NOTIFICATION, Notification::class.java)
+        if (notification == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
+        stopSound()
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: "sv"
+        if (RingRules.sound(mode)) playSound()
+        if (RingRules.vibrate(mode)) vibrate()
+        handler.removeCallbacks(stopper)
+        handler.postDelayed(stopper, RingRules.MAX_MS)
+        return START_NOT_STICKY
+    }
+
+    private fun playSound() {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: return
+        runCatching {
+            player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(this@DoseRinger, uri)
+                isLooping = false
+                setOnCompletionListener { finish() }
+                prepare()
+                start()
+            }
+        }.onFailure { Log.w(TAG, "알람 소리 재생 실패", it) }
+    }
+
+    private fun vibrate() {
+        runCatching {
+            val vm = getSystemService(VibratorManager::class.java)
+            vm.defaultVibrator.vibrate(
+                VibrationEffect.createWaveform(RingRules.VIBRATE, -1),
+                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
+            )
+        }.onFailure { Log.w(TAG, "알람 진동 실패", it) }
+    }
+
+    private fun stopSound() {
+        player?.let { p ->
+            runCatching { if (p.isPlaying) p.stop() }
+            p.release()
+        }
+        player = null
+    }
+
+    private fun finish() {
+        handler.removeCallbacks(stopper)
+        stopSound()
+        runCatching { getSystemService(VibratorManager::class.java).defaultVibrator.cancel() }
+        // 알림은 남긴다(버튼으로 답할 수 있게). 이미 지운 알림이면 그대로 없음
+        stopForeground(STOP_FOREGROUND_DETACH)
+        stopSelf()
+    }
+
+    /** shortService 3분 한도에 닿으면 바로 멈춘다(넘기면 앱이 멈춤 처리됨) */
+    override fun onTimeout(startId: Int, fgsType: Int) = finish()
+
+    /** Android 14(API 34)는 이쪽을 부른다 */
+    @Deprecated("API 35부터 onTimeout(startId, fgsType)")
+    override fun onTimeout(startId: Int) = finish()
+
+    override fun onDestroy() {
+        handler.removeCallbacks(stopper)
+        stopSound()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val TAG = "DoseRinger"
+        private const val EXTRA_ID = "id"
+        private const val EXTRA_NOTIFICATION = "notification"
+        private const val EXTRA_MODE = "mode"
+        const val ACTION_STOP = "com.yoonmaru.dana.RING_STOP"
+
+        /** 약 알림을 띄우면서 울린다. 서비스를 못 띄우면(정확한 알람 허락이 없어 뒤에서 시작 막힘 등) 알림만 남는다 */
+        fun start(context: Context, id: Int, notification: Notification, mode: String) {
+            runCatching {
+                context.startForegroundService(
+                    Intent(context, DoseRinger::class.java)
+                        .putExtra(EXTRA_ID, id)
+                        .putExtra(EXTRA_NOTIFICATION, notification)
+                        .putExtra(EXTRA_MODE, mode)
+                )
+            }.onFailure { Log.w(TAG, "울림 서비스 시작 실패", it) }
+        }
+
+        fun stop(context: Context) {
+            runCatching {
+                context.startService(Intent(context, DoseRinger::class.java).setAction(ACTION_STOP))
+            }
+        }
+    }
+}
+
+/** 울림 판단(순수, JVM 시험 대상) */
+object RingRules {
+    /** 한 번 울리는 최대 길이(알람 소리가 길거나 반복되는 파일이어도 여기서 멈춤) */
+    const val MAX_MS = 30_000L
+
+    /** 진동 모양(쉼 · 울림 반복) */
+    val VIBRATE = longArrayOf(0, 600, 400, 600, 400, 600)
+
+    /** FR-NTF-014: sv 소리+진동 · v 진동만 · s 소리만 */
+    fun sound(mode: String): Boolean = mode != "v"
+
+    fun vibrate(mode: String): Boolean = mode != "s"
+}

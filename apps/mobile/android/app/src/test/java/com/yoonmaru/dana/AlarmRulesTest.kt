@@ -1,6 +1,7 @@
 package com.yoonmaru.dana
 
 import com.yoonmaru.dana.dose.AlarmRules
+import com.yoonmaru.dana.dose.RingRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,5 +62,37 @@ class AlarmRulesTest {
         assertTrue(AlarmRules.scheduleAgain(true, planned, 30 * min, now))
         assertFalse(AlarmRules.scheduleAgain(false, planned, 30 * min, now))
         assertFalse(AlarmRules.scheduleAgain(true, now - 60 * min, 30 * min, now))
+    }
+
+    @Test
+    fun pastDoseRingsLateOnlyIfNeverRung() {
+        // 4회차 시험: 13:00 알림이 앱을 열 때마다 13:15 · 13:16 ... 다시 울리던 것
+        val at = now - 15 * min
+        assertTrue(AlarmRules.lateRing(at, now, rang = false))
+        assertFalse(AlarmRules.lateRing(at, now, rang = true))
+        assertTrue(AlarmRules.lateRing(now + min, now, rang = true))
+    }
+
+    @Test
+    fun rangListKeepsRecentAndPostponedTimesSeparately() {
+        val a = AlarmRules.rangKey("occ", now)
+        val b = AlarmRules.rangKey("occ", now + 10 * min)
+        assertTrue(a != b)
+        var list = emptyList<String>()
+        list = AlarmRules.addRang(list, a)
+        list = AlarmRules.addRang(list, a)
+        assertEquals(listOf(a), list)
+        repeat(AlarmRules.RANG_KEEP + 5) { list = AlarmRules.addRang(list, AlarmRules.rangKey("o$it", now)) }
+        assertEquals(AlarmRules.RANG_KEEP, list.size)
+        assertFalse(a in list)
+    }
+
+    @Test
+    fun ringModeDecidesSoundAndVibration() {
+        // R-1220-05 2차: 앱이 직접 울릴 때도 FR-NTF-014 울리는 방식을 따른다
+        assertTrue(RingRules.sound("sv") && RingRules.vibrate("sv"))
+        assertTrue(!RingRules.sound("v") && RingRules.vibrate("v"))
+        assertTrue(RingRules.sound("s") && !RingRules.vibrate("s"))
+        assertTrue(RingRules.MAX_MS <= 3 * 60_000L) // shortService 3분 한도 안
     }
 }

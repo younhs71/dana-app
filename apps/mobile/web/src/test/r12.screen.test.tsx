@@ -48,7 +48,7 @@ describe('R12 뒤', () => {
     expect(sev({ severity: 4, severity_word: 'a4' })).toBe('4/5')
     expect(sev({ severity: null, severity_word: null })).toBe('세기 모름')
   })
-  it('UT-C9-04 D-091 조금 뒤에 직접 칸: 빈칸 · 0이면 꺼지고 안내', async () => {
+  it('UT-C9-04 · IT-R-111E D-091 조금 뒤에 직접 칸: 빈칸 · 0이면 꺼지고 안내', async () => {
     const onPick = vi.fn()
     renderWith(<LaterSheet onPick={onPick} onClose={vi.fn()} />)
     fireEvent.click(byId('C9-direct')!)
