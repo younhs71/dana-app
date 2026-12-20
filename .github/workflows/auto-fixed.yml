@@ -1,0 +1,50 @@
+# 오류 신고 처리 완료 기록(설계안 v4.0 7절 · 희성님 12/20 09:38 상시 규칙 · 09:48 승인).
+# - main의 ci가 성공(배포 끝)하면, 그 커밋의 PR 본문에서 아래 두 줄을 읽어 서버 문의함에 '처리 완료'를 남긴다.
+#     Fixes-Report: R-1220-01, R-1220-02
+#     Fix-Summary: 며칠분 칸에 숫자만 넣게 함
+#   → 단계 종료 · 결함 분류 · 앱 '고침' · 처리 기록(수정 내용 · PR · 배포 판 = ci 실행 번호 · 수정 일시 KST) · 감사.
+# - 사람이 고친 PR도 같은 두 줄을 쓰면 같은 길로 기록된다. 로그에는 번호와 PR 번호만.
+name: auto-fixed
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  fixed:
+    if: vars.DANA_DEPLOY == 'on' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: PR에서 번호 읽기 · 처리 완료 기록
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_NO: ${{ github.event.workflow_run.run_number }}
+          URL: ${{ vars.DANA_SERVER_URL }}
+          SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
+        run: |
+          PR=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0]')
+          if [ -z "$PR" ] || [ "$PR" = null ]; then echo "이 커밋의 병합 PR 없음"; exit 0; fi
+          NO=$(jq -r .number <<<"$PR")
+          BODYTXT=$(jq -r '.body // ""' <<<"$PR" | tr -d '\r')
+          REFS=$(grep -m1 -E '^Fixes-Report:' <<<"$BODYTXT" | sed 's/^Fixes-Report://' | grep -oE '[RQ]-[0-9]{4}-[0-9]{2,3}' | jq -R . | jq -sc . || true)
+          if [ -z "$REFS" ] || [ "$REFS" = "[]" ]; then echo "PR #$NO: Fixes-Report 없음"; exit 0; fi
+          SUM=$(grep -m1 -E '^Fix-Summary:' <<<"$BODYTXT" | sed 's/^Fix-Summary:[[:space:]]*//' | cut -c1-200)
+          [ -n "$SUM" ] || SUM=$(jq -r .title <<<"$PR" | cut -c1-200)
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 90 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+            URL=https://dana-api.yoonmaru.com
+          fi
+          DATA=$(jq -nc --argjson refs "$REFS" --arg s "$SUM" --argjson pr "$NO" --arg v "$RUN_NO" \
+            '{refs: $refs, summary: $s, pr_no: $pr, deploy_ver: $v}')
+          echo "PR #$NO · 판 $RUN_NO · 번호 $REFS"
+          curl -fsS -m 90 --retry 2 -X POST "$URL/internal/auto/fixed" \
+            -H "X-Dana-Internal: $SECRET" -H 'Content-Type: application/json' --data "$DATA"
+          echo

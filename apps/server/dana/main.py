@@ -19,6 +19,7 @@ from .db import session_factory
 from .routers import (
     admin_api,
     app_version,
+    auto,
     devices,
     download,
     drugs,
@@ -85,6 +86,7 @@ app.include_router(download.router)
 app.include_router(metrics.router)
 app.include_router(drugs.router)
 app.include_router(support.router)
+app.include_router(auto.router)
 app.include_router(legal.router)
 app.include_router(notices.router)
 app.include_router(admin_api.router)

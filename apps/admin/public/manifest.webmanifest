@@ -1,0 +1,17 @@
+{
+  "name": "다나 운영",
+  "short_name": "다나 운영",
+  "description": "다나 관리자 웹 — 오류 신고 자동 처리 질문 알림",
+  "lang": "ko",
+  "id": "/",
+  "start_url": "/support/auto",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFF6E8",
+  "theme_color": "#FFF6E8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

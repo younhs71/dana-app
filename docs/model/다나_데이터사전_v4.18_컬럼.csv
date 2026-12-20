@@ -902,3 +902,37 @@ test_household,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),time
 test_household,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 test_household,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 test_household,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+support_ticket,auto_mailed_at,자동 처리용 메일 보낸 때,timestamptz,,null,-,-,오류 신고 자동 처리 0053,새,맞음
+support_fix,id,행 UUID,uuid,Y,,PK,-,0053,새,맞음
+support_fix,ticket_id,어느 신고,uuid,Y,,"FK support_ticket.id, 인덱스",-,0053,새,맞음
+support_fix,summary,수정 내용 한 줄(200자),varchar(200),Y,,-,-,0053,새,맞음
+support_fix,pr_no,PR 번호,integer,,null,-,-,0053,새,맞음
+support_fix,deploy_ver,배포 판(ci 실행 번호),varchar(40),,null,-,-,0053,새,맞음
+support_fix,fixed_at,수정 일시,timestamptz,Y,now,-,-,0053,새,맞음
+auto_question,id,행 UUID,uuid,Y,,PK,-,0053,새,맞음
+auto_question,qkey,질문 키(같은 질문 한 번만),varchar(40),Y,,UNIQUE,-,0053,새,맞음
+auto_question,ref_no,신고 번호,varchar(16),,null,인덱스,-,0053,새,맞음
+auto_question,title,질문(번호·화면 ID만),varchar(120),Y,,-,-,0053,새,맞음
+auto_question,detail,보충(400자),varchar(400),,null,-,-,0053,새,맞음
+auto_question,options,선택지 JSON 2~4개,text,Y,,-,-,0053,새,맞음
+auto_question,recommended,추천안 순번(0부터),integer,Y,0,-,-,0053,새,맞음
+auto_question,status,open/answered,varchar(10),Y,open,CHECK,-,0053,새,맞음
+auto_question,answer,고른 순번,integer,,null,-,-,0053,새,맞음
+auto_question,answered_by,고른 관리자,uuid,,null,FK admin_user.id,-,0053,새,맞음
+auto_question,answered_at,고른 때,timestamptz,,null,-,-,0053,새,맞음
+admin_push_sub,id,행 UUID,uuid,Y,,PK,-,0053,새,맞음
+admin_push_sub,admin_id,구독한 관리자,uuid,Y,,"FK admin_user.id, 인덱스",-,0053,새,맞음
+admin_push_sub,endpoint,웹 푸시 주소(알려진 푸시 서비스만),varchar(600),Y,,UNIQUE,-,0053,새,맞음
+admin_push_sub,last_ok_at,마지막 성공,timestamptz,,null,-,-,0053,새,맞음
+support_fix,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
+support_fix,created_by,만든 사람(비면 서버 작업 · CI),uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
+support_fix,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
+support_fix,updated_by,고친 사람,uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
+auto_question,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
+auto_question,created_by,만든 사람(비면 서버 작업 · CI),uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
+auto_question,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
+auto_question,updated_by,고친 사람,uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
+admin_push_sub,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
+admin_push_sub,created_by,만든 사람(비면 서버 작업 · CI),uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
+admin_push_sub,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
+admin_push_sub,updated_by,고친 사람,uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음

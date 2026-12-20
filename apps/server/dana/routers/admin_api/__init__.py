@@ -57,3 +57,8 @@ from . import audit, catalog, notices  # noqa: E402
 
 for _r in (audit.router, catalog.router, notices.router):
     router.include_router(_r)
+
+# 오류 신고 자동 처리(설계안 v4.0): 자동 처리 질문 · 웹 푸시 구독
+from . import auto  # noqa: E402
+
+router.include_router(auto.router)
