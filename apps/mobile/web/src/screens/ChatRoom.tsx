@@ -509,13 +509,25 @@ export function ChatRoom(props: {
     )
 
   // ── 대화 줄: 말 · 약 물음을 시각 순서로, 날짜가 바뀌면 구분선 ─────────────
+  // 12/20 희성님 캡처: 보호자 '기록이 아직 없어요'(S7)가 기록과 거의 같은 때 서버 주기 작업에서 만들어지면
+  // 기록 뒤에 거짓 말풍선이 남는다 → 그 회차가 이미 기록됐고 말풍선이 기록 뒤에 생긴 것이면 보이지 않는다
+  const staleNoRecord = (m: Row) => {
+    const key = String(m.subject_key ?? '')
+    if (!key.startsWith('alert:no_record:')) return false
+    const occ = occToday.find((o) => String(o.id) === key.split(':')[2])
+    if (!occ || (occ.status !== 'taken' && occ.status !== 'not_taken')) return false
+    const recorded = Date.parse(String(occ.updated_at ?? occ.taken_at ?? ''))
+    return Number.isFinite(recorded) && (Date.parse(String(m.created_at ?? '')) || 0) >= recorded
+  }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
-    ...msgs.filter(shown).map((m) => ({
-      at: Date.parse(String(m.created_at ?? '')) || 0,
-      day: localDay(m.created_at),
-      key: String(m.id),
-      node: renderMsg(m),
-    })),
+    ...msgs
+      .filter((m) => shown(m) && !staleNoRecord(m))
+      .map((m) => ({
+        at: Date.parse(String(m.created_at ?? '')) || 0,
+        day: localDay(m.created_at),
+        key: String(m.id),
+        node: renderMsg(m),
+      })),
     ...doses
       // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 요약에
       .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= 3600_000)
@@ -805,7 +817,7 @@ export function ChatRoom(props: {
                 </span>
                 <span className="grow">
                   <b>약이 {soonLeft}일치 남았어요</b>
-                  <span className="sub">약 다시 받을 날을 정해요</span>
+                  <span className="sub">새로 받은 약을 넣어요</span>
                 </span>
                 <span className="chev">›</span>
               </button>
