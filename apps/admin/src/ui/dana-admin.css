@@ -179,6 +179,16 @@ body {
   gap: 6px;
 }
 
+/* ── 구조 그래프(온톨로지 그림을 틀 안에 그대로 보여 주는 칸) ── */
+.a-graph-frame {
+  flex: 1 1 0%;
+  min-height: 75vh;
+  width: 100%;
+  border: 1px solid var(--a-line-soft);
+  border-radius: var(--a-r-card);
+  background: var(--a-surface);
+}
+
 /* ── 공통 메뉴(ADM-NAV, 와이어프레임 v4.2 '공통 메뉴 (부품)' 220×900) ── */
 .a-nav {
   width: var(--a-nav-w);

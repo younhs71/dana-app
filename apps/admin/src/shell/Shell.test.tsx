@@ -15,7 +15,7 @@ describe('공통 메뉴 · 틀(AT-ADM-NAV)', () => {
     vi.restoreAllMocks()
   })
 
-  it('메뉴 14개 · 와이어프레임 순서 · 꼬리표', () => {
+  it('메뉴 15개 · 와이어프레임 순서 · 꼬리표', () => {
     expect(MENU.map((m) => `${m.label} ${m.tier}`)).toEqual([
       '상태판 P0',
       '대화 스튜디오 P0',
@@ -31,6 +31,7 @@ describe('공통 메뉴 · 틀(AT-ADM-NAV)', () => {
       '오류·안내 메시지 P0·P1',
       '공지사항 P0',
       '홈·배너 P0·P1',
+      '구조 그래프 P0',
     ])
     expect(menuOf('/notices/12').key).toBe('notices')
     expect(menuOf('/nope').key).toBe('status')
