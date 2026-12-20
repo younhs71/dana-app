@@ -136,21 +136,40 @@ def seal(db: Session, table: str, values: dict, row_id: str, person_id: str | No
     return out
 
 
+# 표마다 폰에 보낼 열(이름 · 형식 · 풀어야 하나 · 바꿔야 하나)을 한 번만 만든다.
+# 첫 쪽 받기(500줄 × 열 20여 개)에서 열마다 보호 등급·형식을 다시 보지 않게(UT-SV-20)
+_PLAIN_PG = ("text", "boolean", "integer", "bigint", "smallint", "jsonb")
+_OUT_COLS: dict[str, list[tuple[str, str, bool, bool]]] = {}
+
+
+def _out_cols(table: str) -> list[tuple[str, str, bool, bool]]:
+    cols = _OUT_COLS.get(table)
+    if cols is None:
+        cols = [
+            (c.name, c.pg, c.protect == "E", not (c.pg in _PLAIN_PG or c.pg.startswith("varchar")))
+            for c in INFO[table].cols
+            if c.protect not in ("B", "H")
+        ]
+        _OUT_COLS[table] = cols
+    return cols
+
+
 def open_row(db: Session, table: str, row: Any) -> dict:
     """DB 한 줄 → 폰에 보낼 JSON(E는 풀고 H·B는 뺀다)."""
-    info = INFO[table]
     m = dict(row._mapping)
-    pid = person_of(table, m)
     keys = None
     out: dict = {}
-    for c in info.cols:
-        if c.protect in ("B", "H") or c.name not in m:
+    for name, pg, enc, conv in _out_cols(table):
+        if name not in m:
             continue
-        v = m[c.name]
-        if c.protect == "E" and v is not None:
-            keys = keys or crypto.keys_for(db, str(pid), create=False)
-            v = crypto.decrypt(keys, table, c.name, str(m["id"]), bytes(v))
-        out[c.name] = to_json(c.pg, v)
+        v = m[name]
+        if v is None:
+            out[name] = None
+            continue
+        if enc:
+            keys = keys or crypto.keys_for(db, str(person_of(table, m)), create=False)
+            v = crypto.decrypt(keys, table, name, str(m["id"]), bytes(v))
+        out[name] = to_json(pg, v) if conv else v
     return out
 
 

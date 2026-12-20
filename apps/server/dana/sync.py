@@ -661,20 +661,30 @@ def pull(db: Session, actor: Actor, since: int, limit: int, only_person: str | N
             cond = sa.and_(cond, t.c.id == only_person)
         return cond
 
-    # 2) 바뀐 줄이 있는 표만 한 번에 찾고(왕복 1번), 그 표만 읽는다
-    probe = sa.union_all(
-        *[
-            sa.select(sa.literal(table).label("t")).where(sa.exists(sa.select(1).where(cond_of(table))))
-            for table in SYNC_TABLES
-        ]
-    )
-    changed = [str(x) for x in db.execute(probe).scalars()]
+    # 2) 표마다 순번(seq)만 limit+1개씩 모아 앞에서 limit+1개를 고른다(왕복 1번). 줄 전체는 읽지 않는다
+    #    → 이번 쪽에 들어갈 표와 마지막 순번(cutoff)을 먼저 알고, 그 표에서 cutoff까지만 줄을 읽는다.
+    #    (예전에는 바뀐 표마다 줄 전체를 limit+1개씩 읽어 버렸다 → 6개월치 첫 쪽이 3배 넘게 읽음, UT-SV-20)
+    heads = [
+        sa.select(sa.literal(table).label("tb"), TABLES[table].c.seq.label("seq"))
+        .where(cond_of(table))
+        .order_by(TABLES[table].c.seq)
+        .limit(limit + 1)
+        .subquery()
+        for table in SYNC_TABLES
+    ]
+    allq = sa.union_all(*[sa.select(h.c.tb, h.c.seq) for h in heads]).subquery()
+    head = db.execute(sa.select(allq.c.tb, allq.c.seq).order_by(allq.c.seq).limit(limit + 1)).all()
+    more = len(head) > limit
+    head = head[:limit]
+    if not head:
+        return empty
+    cutoff = int(head[-1].seq)
+    changed = sorted({str(h.tb) for h in head})
     for table in changed:
         t = TABLES[table]
-        for r in db.execute(sa.select(t).where(cond_of(table)).order_by(t.c.seq).limit(limit + 1)):
+        for r in db.execute(sa.select(t).where(cond_of(table), t.c.seq <= cutoff).order_by(t.c.seq)):
             picked.append((r.seq, table, r))
     picked.sort(key=lambda x: x[0])
-    more = len(picked) > limit
     picked = picked[:limit]
     return {
         "changes": [{"table": tb, "row": rows.open_row(db, tb, r)} for _, tb, r in picked],
