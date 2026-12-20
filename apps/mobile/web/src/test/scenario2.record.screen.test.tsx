@@ -36,7 +36,7 @@ async function s1(opts: { onBack?: () => void; onImportant?: () => void; editLis
 }
 
 describe('S1 아픈 곳 기록 (2차)', () => {
-  it('UT-S1-04: 세기만 고름 → 기록하기 비활성', async () => {
+  it('UT-S1-04 · IT-R-120E: 세기만 고름 → 기록하기 비활성', async () => {
     await s1()
     await click(screen.getByText('보통'))
     expect(recordBtn().disabled).toBe(true)
@@ -211,21 +211,21 @@ describe('M8 필요할 때 약 (2차)', () => {
     expect(addPrn).toHaveBeenCalled()
   })
   // 간격(6시간) 안에서 누르면 한 번 더 묻는 시트 — 한밤 시계 경계를 피하려고 5분 전 기록으로 둔다
-  it('UT-M8-05: 간격 안에서 지금 먹었어요 → 한 번 더 묻는 시트에 간격 안내', async () => {
+  it('UT-M8-05 · IT-R-014E: 간격 안에서 지금 먹었어요 → 한 번 더 묻는 시트에 간격 안내', async () => {
     const { ctx, me } = await prn(5)
     renderWith(<PrnTake onBack={vi.fn()} addPrn={vi.fn()} />, ctx, me, me)
     await click(await screen.findByTestId('M8-take'))
     expect((await screen.findByTestId('M8c-why')).textContent).toMatch(/적어 둔 간격은 6시간/)
     expect(await ctx.store.select('prn_dose', { person_id: me })).toHaveLength(1)
   })
-  it('UT-M8-06: 그래도 먹었다고 적기 → 기록됨', async () => {
+  it('UT-M8-06 · IT-R-014E: 그래도 먹었다고 적기 → 기록됨', async () => {
     const { ctx, me } = await prn(5)
     renderWith(<PrnTake onBack={vi.fn()} addPrn={vi.fn()} />, ctx, me, me)
     await click(await screen.findByTestId('M8-take'))
     await click(await screen.findByTestId('M8c-yes'))
     await waitFor(async () => expect(await ctx.store.select('prn_dose', { person_id: me })).toHaveLength(2))
   })
-  it('UT-M8-07: 안 적을게요 → 기록 안 됨', async () => {
+  it('UT-M8-07 · IT-R-014E: 안 적을게요 → 기록 안 됨', async () => {
     const { ctx, me } = await prn(5)
     renderWith(<PrnTake onBack={vi.fn()} addPrn={vi.fn()} />, ctx, me, me)
     await click(await screen.findByTestId('M8-take'))
