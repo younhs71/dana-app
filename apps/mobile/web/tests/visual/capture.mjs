@@ -449,22 +449,34 @@ await branch('X6', async () => {
   await click('보통')
   await click('뒤로')
 })
-await branch('X7·X7c·X7a·X7t', async () => {
-  await click('내 정보')
+// 명세 v4.24: 더보기 맨 위 프로필(X7p) → 기본 정보(X7) · 내 캐릭터(X7c) · 급할 때 걸 번호(X7a) · 이 폰(X7d) › 새 폰으로 옮기기(X7t)
+await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
+  await tid('X1-profile')
+  await page.waitForTimeout(300)
+  await shot('X7p')
+  await tid('X7p-basic')
   await shot('X7')
-  // C-1 재결정(12/13): 내 캐릭터 X7c(자리표시 6종)
-  // 아이(만 14세 미만)는 캐릭터 고르기가 없을 수 있다 — 있으면 찍는다
-  if (await page.getByTestId('X7-face').count()) {
-    await tid('X7-face')
+  await tid('X7-year')
+  await page.waitForTimeout(300)
+  await shot('TPY')
+  await tid('TPY-close')
+  await click('뒤로')
+  // C-1 재결정(12/13): 내 캐릭터는 남을 챙길 때만 — 있으면 찍는다
+  if (await page.getByTestId('X7p-face').count()) {
+    await tid('X7p-face')
     await shot('X7c')
     await click('뒤로')
   }
-  await click('급할 때 걸 번호')
+  await tid('X7p-phones')
   await shot('X7a')
   await click('뒤로')
-  await click('새 폰으로 옮기기')
+  await tid('X7p-phone')
+  await page.waitForTimeout(300)
+  await shot('X7d')
+  await tid('X7d-move')
   await page.waitForTimeout(300)
   await shot('X7t')
+  await click('뒤로')
   await click('뒤로')
   await click('뒤로')
 })
@@ -481,17 +493,19 @@ await branch('X15', async () => {
   await shot('X15')
   await click('뒤로')
 })
-await branch('X3·X3m', async () => {
-  // 명세 v4.21 X3 '새 폰 이어 주기'(M2) — 가족 폰이 만드는 10분 번호
-  await click('가족')
+await branch('X7L·X3m', async () => {
+  // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 이어 주기'(M2) — 가족 폰이 만드는 10분 번호
+  await tid('X1-profile')
+  await tid('X7p-connections')
   await page.waitForTimeout(300)
-  await shot('X3')
-  if (await page.getByTestId('X3-move-make').count()) {
-    await tid('X3-move-make')
+  await shot('X7L')
+  if (await page.getByTestId('X7L-move-make').count()) {
+    await tid('X7L-move-make')
     await page.waitForTimeout(300)
     await shot('X3m')
     await click('뒤로')
   }
+  await click('뒤로')
   await click('뒤로')
 })
 await branch('X2·X8', async () => {

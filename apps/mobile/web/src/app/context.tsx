@@ -5,6 +5,7 @@ import { offlineTransfers, type Transfers } from '../data/transfers'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
 import { rememberMe } from './myself'
+import { markSynced } from './lastSync'
 
 /** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
 export interface App {
@@ -63,6 +64,7 @@ export function AppProvider(props: {
     if (Date.now() - last.current < 5000) return false
     last.current = Date.now()
     const ok = await store.sync().catch(() => false)
+    if (ok) markSynced() // X7d 마지막 맞춘 시각
     bump()
     return ok
   }, [store, bump])

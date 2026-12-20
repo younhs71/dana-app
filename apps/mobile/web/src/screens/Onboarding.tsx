@@ -616,7 +616,7 @@ export function Onboarding(props: {
               icon={ICONS.keypad}
               testid="code"
               title="6자리 코드로 이을게요"
-              sub="상대 폰의 더보기 › 가족에 코드가 있어요"
+              sub="상대 폰의 더보기 › 프로필 › 연결 관리에 코드가 있어요"
               onClick={() => setStart('code')}
             />
           </Screen>
@@ -1041,7 +1041,7 @@ export function Onboarding(props: {
                     동의하고 혼자만 볼게요
                   </button>
                 )}
-                <p className="foot-note">동의는 더보기 › 내 정보에서 언제든 거둘 수 있어요</p>
+                <p className="foot-note">동의는 더보기 › 프로필에서 언제든 거둘 수 있어요</p>
               </>
             }
           >
