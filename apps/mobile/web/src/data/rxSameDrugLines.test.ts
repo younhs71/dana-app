@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseEnvelope, type OcrLine } from './envelope'
 import { checkNames, mergeEchoes } from './drugDict'
-import { fromRead } from './medDraft'
+import { fromRead, pending } from './medDraft'
 import { mergeReads } from './photoShots'
 import fx from './__fixtures__/rx_same_drug_lines_828.json'
 
@@ -65,5 +65,25 @@ describe('같은 약 세 줄이 사진 합치기에서 사라지지 않는다(D-
       { envelope: env, meds: withSeq },
     ]).meds
     expect(all).toHaveLength(withSeq.length)
+  })
+})
+
+describe("용법 칸 날짜 범위 '1-23일' = 매달 1~23일만 + 노랑 확인(D-828-04, 희성님 12/20)", () => {
+  it('약 줄 아래 따로 찍힌 범위 줄은 위 약(가상카타파)의 먹는 날', () => {
+    expect(env.meds[7].monthDays).toEqual({ from: 1, to: 23 })
+    expect(env.meds.slice(0, 7).every((m) => !m.monthDays)).toBe(true)
+  })
+  it('약 등록 초안은 매달 1~23일만, 확인할 것에 올라감', () => {
+    const { draft } = fromRead(env, meds, null, base)
+    const m = draft.meds.find((x) => x.name.startsWith('가상카타파'))!
+    expect(m.repeat).toEqual({ kind: 'month_days', from: 1, to: 23 })
+    expect(m.rangeCheck).toBe(true)
+    expect(pending(draft).map((x) => x.text)).toContain('가상카타파정 1mg 먹는 날(매달 1~23일만)')
+  })
+  it("'1일 1회' · '5일분' · '3-5일분'은 범위가 아님", () => {
+    const one = (t: string) => parseEnvelope([{ text: t }], '2026-12-20').meds[0]?.monthDays
+    expect(one('가나정 1 1 30 1일 1회 아침')).toBeUndefined()
+    expect(one('가나정 1 3 5 3-5일분')).toBeUndefined()
+    expect(one('가나정 1 1 30 매월 1~21일')).toEqual({ from: 1, to: 21 })
   })
 })

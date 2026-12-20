@@ -1096,11 +1096,13 @@ function medLine(m: DraftMed): string {
     const g = groups.find((x) => x.key === key) ?? groups[groups.push({ key, when: [], amount: l.amount, days }) - 1]
     g.when.push(l.slot ? SLOT_NAME[l.slot] : (l.time ?? ''))
   }
+  const rep = repeatText(m.repeat)
+  const head = rep ? `${rep} · ` : ''
   if (groups.length <= 1) {
     const when = m.lines.map((l) => (l.slot ? SLOT_NAME[l.slot] : l.time)).join(' · ')
-    return `${when} · ${tail(m.lines[0]?.amount ?? 1, m.days)}`
+    return `${head}${when} · ${tail(m.lines[0]?.amount ?? 1, m.days)}`
   }
-  return groups.map((g) => `${g.when.join(' · ')} · ${tail(g.amount, g.days)}`).join(' / ')
+  return head + groups.map((g) => `${g.when.join(' · ')} · ${tail(g.amount, g.days)}`).join(' / ')
 }
 
 /** MN31 읽은 결과(명확): 요약 + 시간 칸 카드 */
@@ -1180,7 +1182,17 @@ function Result(props: {
         return (
           <div key={c.key} className="card row" data-testid="MN31-cell">
             <span className="grow">
-              <span className="title">{cellName(c)}</span>
+              <span className="title">
+                {c.items.some((x) => x.med.rangeCheck) ? (
+                  // D-828-04: 사진에서 읽은 날짜 범위(매달 N~M일만)는 노랑으로 확인받는다
+                  <>
+                    {cellName({ ...c, repeat: DAILY })}
+                    <span className="guess"> · {repeatText(c.repeat)}</span>
+                  </>
+                ) : (
+                  cellName(c)
+                )}
+              </span>
               <span className="meta">
                 {c.items.map(({ med, line }, i) => (
                   <span key={med.id}>
@@ -1677,7 +1689,7 @@ function MedSheet(props: {
         focus={!m.name.trim() ? 'mn321-name' : 'mn321-slots'}
         onClick={() =>
           props.onSave(
-            { ...m, name: m.name.trim(), daysCheck: undefined, slotCheck: undefined },
+            { ...m, name: m.name.trim(), daysCheck: undefined, slotCheck: undefined, rangeCheck: undefined },
             props.med && focus
               ? (() => {
                   const was = props.med.lines.find((l) => l.id === focus.id)?.amount ?? amount
@@ -1778,6 +1790,16 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
               data-testid="MN321a-to"
             />
           </div>
+          {/* D-828-04(희성님 12/20): 시작 · 끝을 넣는 뜻을 한 줄로 */}
+          <p className="field-hint" data-testid="MN321a-range-hint">
+            {range === 'month_days'
+              ? m.repeat.from && m.repeat.to
+                ? `매달 ${m.repeat.from}일부터 ${m.repeat.to}일까지 먹어요`
+                : '매달 먹는 날짜를 적어 주세요(예: 1일 ~ 23일)'
+              : m.repeat.from && m.repeat.to
+                ? `먹기 시작한 날을 1일째로 세어 ${m.repeat.from}~${m.repeat.to}일째에 먹어요`
+                : '먹기 시작한 날을 1일째로 세어 적어 주세요(예: 1일째 ~ 21일째)'}
+          </p>
         </>
       )}
       {(kind === 'every_n_hours' || kind === 'every_n_weeks' || kind === 'every_n_days') && (

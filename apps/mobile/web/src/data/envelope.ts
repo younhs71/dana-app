@@ -85,6 +85,8 @@ export interface Candidate {
   readTwice?: boolean
   /** 약 줄 아래 따로 찍힌 복용법 줄('1일 3회 4일분')에서 가져온 횟수 · 일수(약 설명 칸 이름에 붙기도 함) */
   borrowed?: boolean
+  /** 용법 칸의 날짜 범위('1-23일' · '매월 1~23일') = 매달 N~M일만(희성님 12/20 D-828-04, 노랑 확인) */
+  monthDays?: { from: number; to: number }
 }
 
 export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
@@ -911,6 +913,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
 
   const stubs: { stub: string; dose: Candidate }[] = []
   let lastMedRow = -100
+  const medRows: { row: number; med: Candidate }[] = []
   // 영수증 표(머리말 아래 '약 이름 + 양·횟수·일수' 줄)가 있으면 그 줄을 먼저 읽는다: 같은 약이 복약안내 칸에
   // 다시 나오면 표의 값이 남고(먼저 넣은 값이 이김), 안내 칸에서는 빈 값만 채운다
   const order = table ? [...table.rows, ...[...rows.keys()].filter((i) => !table.rows.includes(i))] : [...rows.keys()]
@@ -953,6 +956,12 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     }
     if (!med) {
       if (belowTable) continue
+      // 약 줄 바로 아래(3줄 안) 따로 적힌 날짜 범위('1-23일')는 위쪽 가장 가까운 약의 먹는 날(D-828-04)
+      if (onlyRange(t)) {
+        const above = medRows.filter((x) => x.row < rowNo && rowNo - x.row <= 3).sort((a, b) => b.row - a.row)[0]
+        if (above && !above.med.monthDays) above.med.monthDays = monthRange(t)!
+        continue
+      }
       // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
       // 하나도 못 읽었으면 그 약 값으로(사이에 설명 줄이 끼어도 약 줄 뒤 4줄까지)
       const last = meds[meds.length - 1]
@@ -995,7 +1004,10 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       if (!tableSame && same.name.length < med.name.length && sameDrug(same.name, med.name)) same.name = med.name
       continue
     }
+    const range = monthRange(t)
+    if (range && !med.when?.prn) med.monthDays = range
     meds.push(med)
+    medRows.push({ row: rowNo, med })
     lastMedRow = rowNo
   }
   for (const { stub, dose } of stubs) {
@@ -1032,6 +1044,18 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     pharmacy: placeName(rows, PHARMACY_END),
   }
 }
+
+// 용법 칸 날짜 범위: '1-23일' · '1~23일' · '매월 1-23일'('1일 1회'·'5일분'·날짜 '12-20'은 아님)
+const MONTH_RANGE = /(?:^|\s)(?:매월|매달)?\s*(\d{1,2})\s*[-~∼]\s*(\d{1,2})\s*일(?!\s*(?:분|째|간))/
+function monthRange(t: string): { from: number; to: number } | null {
+  const m = t.match(MONTH_RANGE)
+  if (!m) return null
+  const [from, to] = [Number(m[1]), Number(m[2])]
+  return from >= 1 && from < to && to <= 31 ? { from, to } : null
+}
+/** 줄이 날짜 범위만으로 되어 있나(두 번 읽어 '1-23일 1-23일'로 붙은 것 포함) */
+const onlyRange = (t: string) =>
+  monthRange(t) !== null && t.replace(new RegExp(MONTH_RANGE.source, 'g'), ' ').trim() === ''
 
 // 처방전 약 표가 끝났음을 알리는 줄: '- 뒷장 계속 -', '의약품 조제 내역', '조제 시 참고사항'(빈칸·오인식 '조제 시4' 포함)
 const FOOTER = /뒷장계속|조제내역|조제시참고/

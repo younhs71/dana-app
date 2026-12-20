@@ -82,6 +82,8 @@ export interface DraftMed {
    * 1회는 아침, 2회는 아침 · 저녁이 기본이지만 약마다 다를 수 있어 한 번 확인받는다. 고치기에서 저장하면 지운다
    */
   slotCheck?: boolean
+  /** 노란 '확인해 주세요': 용법 칸의 날짜 범위('1-23일')를 '매달 N~M일만'으로 읽음(희성님 12/20 D-828-04). 복용 시작 후 N~M일째일 수도 있어 확인 */
+  rangeCheck?: boolean
 }
 
 /** 사진에서 읽은 며칠분이 이 값을 넘으면 노랑으로 확인을 부탁한다(희성님 12/13: 206일·140일은 맞는 값, 막지 않고 확인만) */
@@ -295,6 +297,7 @@ export function pending(d: Draft): { text: string; medId: string }[] {
     if (m.lines.some((l) => l.guess)) out.push({ text: `${shortName(m.name)} 1회 양(추정)`, medId: m.id })
     if (m.daysCheck) out.push({ text: `${shortName(m.name)} 며칠분(${m.days}일)`, medId: m.id })
     if (m.slotCheck) out.push({ text: `${shortName(m.name)} 먹는 때(추정)`, medId: m.id })
+    if (m.rangeCheck) out.push({ text: `${shortName(m.name)} 먹는 날(${repeatText(m.repeat)})`, medId: m.id })
   }
   return out
 }
@@ -324,7 +327,7 @@ export function mergeSame(list: DraftMed[]): DraftMed[] {
   for (const m of list) {
     const into = m.prn || m.unknown ? undefined : out.find((o) => !o.prn && !o.unknown && idOf(o) === idOf(m))
     const clash = into && m.lines.some((l) => into.lines.some((x) => x.slot === l.slot && x.time === l.time))
-    if (!into || clash || m.unit !== into.unit) {
+    if (!into || clash || m.unit !== into.unit || JSON.stringify(m.repeat) !== JSON.stringify(into.repeat)) {
       out.push(m)
       continue
     }
@@ -396,7 +399,10 @@ export function fromRead(
       days: prn ? null : days,
       ...(!prn && days !== null && days !== undefined && days > daysCheckOver() ? { daysCheck: true } : {}),
       ...(!prn && !c.when?.slots.length && (times === 1 || times === 2) ? { slotCheck: true } : {}),
-      repeat: DAILY,
+      // 용법 칸 날짜 범위('1-23일')는 매달 N~M일만 + 노랑 확인(희성님 12/20 D-828-04)
+      ...(!prn && c.monthDays
+        ? { repeat: { kind: 'month_days' as const, from: c.monthDays.from, to: c.monthDays.to }, rangeCheck: true }
+        : { repeat: DAILY }),
       lines,
       ...(prn ? { prn: { maxPerDay: times ?? null } } : {}),
       unknown: (!prn && slots.length === 0) || (c.needsCheck && !pillNoStrength) || (siblings.length > 0 && !pillNoSt),
