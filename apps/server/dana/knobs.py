@@ -13,6 +13,7 @@
 catalog.SETTING_ROWS가 고른다 — 앱 문구가 그 값을 따라가게 고친 뒤(S1~S3)에만 연다.
 """
 
+import re
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -162,6 +163,41 @@ def settings(db: Session | None) -> dict[str, int | list[int]]:
             iv = parse_int(k, rows.get(key))
             out[key] = k.default if iv is None else iv  # type: ignore[assignment]
     return out
+
+
+# 문구 자리표시자 → 설정 키(데이터 사전 v4.20 '문구 자리표시자' 칸 · 앱 data/settings.ts PLACEHOLDERS와 같다)
+PLACEHOLDERS: dict[str, str] = {
+    "invite_days": "invite_link_days",
+    "code_minutes": "invite_code_minutes",
+    "code_tries": "code_tries",
+    "transfer_hours": "transfer_hours",
+    "family_minutes": "family_transfer_minutes",
+    "late_min": "late_notice_min",
+    "erase_days": "erase_days",
+    "push_min": "push_ttl_min",
+    "support_days": "support_keep_days",
+    "hide_days": "banner_hide_days",
+    "defer_days": "consent_defer_days",
+    "body_max": "support_body_max",
+    "photo_max": "support_photo_max",
+    "photo_mb": "support_photo_mb",
+    "phone_max": "family_phone_max",
+    "days_over": "med_days_check_over",
+    "late_hours": "late_record_hours",
+    "early_hours": "early_record_hours",
+}
+_HOLE = re.compile(r"\{([a-z_]+)\}")
+
+
+def fill(db: Session | None, text: str) -> str:
+    """문구 채우기: '링크 {invite_days}일' → '링크 7일'. 모르는 자리표시자는 그대로 둔다(눈에 띄어 시험에서 잡힘).
+    db가 없으면 기본값으로 채운다."""
+
+    def one(m: re.Match[str]) -> str:
+        key = PLACEHOLDERS.get(m.group(1))
+        return m.group(0) if key is None else str(value(db, key))
+
+    return _HOLE.sub(one, text)
 
 
 def is_set(db: Session, key: str) -> bool:

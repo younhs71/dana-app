@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ... import errors, history, rows
+from ... import errors, history, knobs, rows
 from ...access import bypass
 from ...db import get_db
 from ...models import Device, HouseholdAlias, PushLog, SupportTicket
@@ -175,7 +175,7 @@ def _invites(db: Session, people: list[str], now: datetime) -> list[dict]:
             {
                 "created_at": history.as_iso(r.created_at),
                 "role_word": INVITE_ROLE.get(r.role, r.role),
-                "method": "링크 (7일 · 1회) · 6자리 코드 (10분)",
+                "method": knobs.fill(db, "링크 ({invite_days}일 · 1회) · 6자리 코드 ({code_minutes}분)"),
                 "status": status,
                 "status_word": INVITE_STATUS.get(status, status),
                 "used_at": history.as_iso(r.used_at),

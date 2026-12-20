@@ -46,9 +46,6 @@ PLACE_DEFAULTS = (
     ("팔·다리", 30),
     ("그 밖", None),
 )
-LINK_DAYS = 7  # 기본값 — 지금 값은 knobs(관리자 ⑪에서 바꿈, 12/20)
-CODE_MINUTES = 10
-CODE_TRIES = 5
 
 
 def link_days(db: Session | None) -> int:
@@ -144,6 +141,11 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
     if any(r.deleted_at is None for r in have):
         return
     old = {r.kind: r for r in have}
+
+    def first(kind: str) -> dict:
+        # 설정값 late_notice_min(S1): '놓쳤을 때' 처음 간격. 보호자가 나중에 고친 값은 건드리지 않는다(위 return)
+        return {"delay_min": knobs.value(db, "late_notice_min")} if kind == "no_record" else {}
+
     for kind, on in ALERT_DEFAULTS:
         if kind in old:
             r = old[kind]
@@ -152,7 +154,7 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
                     db,
                     "alert_pref",
                     str(r.id),
-                    {"deleted_at": None, "enabled": on},
+                    {"deleted_at": None, "enabled": on, **first(kind)},
                     version=r.version,
                     actor_person=actor.person_id,
                     actor_device=actor.device_id,
@@ -163,7 +165,7 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
                 db,
                 actor,
                 "alert_pref",
-                {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on},
+                {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on, **first(kind)},
             )
 
 
@@ -362,7 +364,7 @@ def _fail_window(device: Device, now: datetime) -> int:
 
 def _check_tries(device: Device, now: datetime) -> None:
     if _fail_window(device, now) >= code_tries(object_session(device)):
-        raise errors.fail(errors.INVITE_LOCKED)
+        raise errors.fail(errors.INVITE_LOCKED, db=object_session(device))
 
 
 def _count_fail(db: Session, device: Device, now: datetime) -> None:
