@@ -8,6 +8,7 @@
 
 import html
 import re
+import urllib.parse
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -50,6 +51,21 @@ def phone_kind(ua: str) -> str:
 
 def in_kakao(ua: str) -> bool:
     return "kakaotalk" in (ua or "").lower()
+
+
+def kakao_notice(path: str, cls: str = "confirm-box", style: str = "") -> str:
+    """카톡 인앱 브라우저 안내. 카톡 ⋮ 메뉴는 오른쪽 아래. 자동으로 외부 브라우저 열기를 한 번 시도하고,
+    안 되면 '크롬으로 열기' 버튼(intent)과 바른 위치 안내를 보여 준다"""
+    url = BASE + path
+    ext = "kakaotalk://web/openExternal?url=" + urllib.parse.quote(url, safe="")
+    host_path = url.split("://", 1)[1]
+    chrome = f"intent://{host_path}#Intent;scheme=https;package=com.android.chrome;end"
+    e = html.escape
+    return f"""<section class="{cls}"{style}><b>카카오톡 안에서는 설치가 막힐 수 있어요.</b><br>
+<a href="{e(ext)}" id="kk-ext">다른 브라우저로 열기</a> · <a href="{e(chrome)}" id="kk-chrome">크롬으로 열기</a>
+<br>안 열리면 화면 오른쪽 아래 ⋮ → ‘다른 브라우저로 열기’를 눌러 주세요.</section>
+<script>try{{if(!sessionStorage.kkTry){{sessionStorage.kkTry=1;
+location.href=document.getElementById("kk-ext").href}}}}catch(e){{}}</script>"""
 
 
 def _mb(size: int) -> str:
@@ -103,12 +119,7 @@ def render(rel: AppRelease | None, ua: str) -> str:
     if rel is None:  # W-DL3
         main = """<section class="notice-box"><b>지금 새 판을 준비하고 있어요</b>잠시 뒤 다시 와 주세요.</section>"""
         return _page("다나 · 준비 중", main + _foot(None))
-    kakao = (
-        """<section class="confirm-box">카카오톡 안에서는 설치가 막힐 수 있어요.
-오른쪽 위 ⋮ → ‘다른 브라우저로 열기’를 눌러 주세요.</section>"""
-        if in_kakao(ua)
-        else ""
-    )
+    kakao = kakao_notice("/download") if in_kakao(ua) else ""
     meta = f"판 {e(rel.version_name)} · 약 {_mb(rel.size)} MB · Android {MIN_ANDROID} 이상"
     if phone_kind(ua) == "old":  # W-DL2
         get = f"""<section class="dl-get"><div class="notice-box"><b>이 폰에서는 아직 다나를 쓸 수 없어요</b>
