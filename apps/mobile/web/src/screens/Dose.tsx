@@ -275,44 +275,43 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
             </div>
           </Say>
         )}
-        <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
-          {/* 설계 v4.0 2장: 보호자가 대신 적은 답은 '엄마가 대신 적음'(두 폰에 같게, 보호자 폰 자기 답은 '대신 적음') */}
-          {byProxy ? (
-            <span className="sub" data-testid="C2-proxy">
-              {who ? `${josa(who, '가')} 대신 적음` : '대신 적음'}
-            </span>
-          ) : (
-            who && <span className="sub">{josa(who, '가')} 답함</span>
-          )}
-          <div>
-            <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
-            {!props.bar && <span className="sub"> · {title}</span>}
-            {dose.status === 'taken' && partial && (
-              <span className="sub" data-testid="C2-partial">
-                {' '}
-                · {partial}
+        {/* 기록 줄 시각은 말풍선 왼쪽(내 답) · 오른쪽(가족 답): msg-row */}
+        <div className={mine ? 'msg-row me' : 'msg-row'}>
+          <div className={mine ? 'bubble me' : 'bubble'} aria-label={`${slotName(dose)} 기록`} data-testid="C2-answer">
+            {/* 설계 v4.0 2장: 보호자가 대신 적은 답은 '엄마가 대신 적음'(두 폰에 같게, 보호자 폰 자기 답은 '대신 적음') */}
+            {byProxy ? (
+              <span className="sub" data-testid="C2-proxy">
+                {who ? `${josa(who, '가')} 대신 적음` : '대신 적음'}
+              </span>
+            ) : (
+              who && <span className="sub">{josa(who, '가')} 답함</span>
+            )}
+            <div>
+              <strong>{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}</strong>
+              {!props.bar && <span className="sub"> · {title}</span>}
+              {dose.status === 'taken' && partial && (
+                <span className="sub" data-testid="C2-partial">
+                  {' '}
+                  · {partial}
+                </span>
+              )}
+            </div>
+            {replaced && (
+              <span className="sub" data-testid="C2-replaced">
+                {josa(who, '가')} 먼저 &lsquo;{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}&rsquo;로 적었어요 ·
+                이 폰의 답은 들어가지 않았어요
               </span>
             )}
           </div>
-          {replaced && (
-            <span className="sub" data-testid="C2-replaced">
-              {josa(who, '가')} 먼저 &lsquo;{dose.status === 'taken' ? '먹었어요' : '안 먹어요'}&rsquo;로 적었어요 · 이
-              폰의 답은 들어가지 않았어요
-            </span>
+          {dose.status === 'taken' ? (
+            // I-054: 먹은 시각(고친 시각 포함) → C10 먹은 시각 고치기
+            <button className="stamp link" data-testid="C2-taken-at" onClick={() => setSheet('time')}>
+              {takenHm ? `${takenHm} · ` : ''}기록됨 · 시각 고치기
+            </button>
+          ) : (
+            <span className="stamp">기록됨</span>
           )}
         </div>
-        {dose.status === 'taken' ? (
-          // I-054: 먹은 시각(고친 시각 포함) → C10 먹은 시각 고치기
-          <button
-            className={mine ? 'stamp link' : 'stamp link left'}
-            data-testid="C2-taken-at"
-            onClick={() => setSheet('time')}
-          >
-            {takenHm ? `${takenHm} · ` : ''}기록됨 · 시각 고치기
-          </button>
-        ) : (
-          <span className={mine ? 'stamp' : 'stamp left'}>기록됨</span>
-        )}
         {doseMeds.length > 1 && (
           <button
             className={mine ? 'stamp link' : 'stamp link left'}
