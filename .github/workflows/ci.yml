@@ -25,6 +25,9 @@ on:
     paths-ignore: ['docs/**', '**/*.md', '!docs/model/**', '!docs/ontology/**', '!docs/trace/**', '!docs/다나_데이터사전_v*', '!docs/다나_프로그램목록_v*', '!docs/다나_테스트시나리오_v*']
   pull_request:
     paths-ignore: ['docs/**', '**/*.md', '!docs/model/**', '!docs/ontology/**', '!docs/trace/**', '!docs/다나_데이터사전_v*', '!docs/다나_프로그램목록_v*', '!docs/다나_테스트시나리오_v*']
+  # 병합 대기열(merge queue, 12/20 승인): 대기열이 최신 main 위에 PR을 얹은 임시 커밋(gh-readonly-queue/main/…)으로 시험만 돈다 — 배포·태그·처리 완료 기록은 하지 않는다
+  #   (배포 단계는 github.ref == main, auto-fixed는 branches: [main]으로 막혀 있고 changes가 deploy=false로 낸다). 경로 무시(paths-ignore)는 merge_group에 없어 문서만 바뀐 PR도 ci-gate가 돌지만 경로 필터로 나머지는 건너뛴다
+  merge_group:
   # 낮 짝수 정시 KST 10·12·14·16·18·20시 = UTC 1·3·5·7·9·11시. 야간(20~09시)은 병합마다 바로 배포하므로 예약은 20시까지만(20시 예약이 낮에 모인 것을 마무리). 예약은 몇 분 늦을 수 있다
   schedule:
     - cron: '0 1,3,5,7,9,11 * * *'
@@ -92,7 +95,7 @@ jobs:
       - id: f
         uses: dorny/paths-filter@v3
         with:
-          base: ${{ steps.base.outputs.sha }}
+          base: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || steps.base.outputs.sha }}
           filters: |
             server:
               - 'apps/server/**'
