@@ -40,6 +40,7 @@ import { symptomLine } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
 import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
+import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -522,7 +523,7 @@ export function ChatRoom(props: {
   }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
     ...msgs
-      .filter((m) => shown(m) && !staleNoRecord(m))
+      .filter((m) => shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person))
       .map((m) => ({
         at: Date.parse(String(m.created_at ?? '')) || 0,
         day: localDay(m.created_at),
@@ -634,6 +635,14 @@ export function ChatRoom(props: {
           </div>
           <span className="stamp">메모 · {hhmm(String(m.created_at ?? ''))}</span>
         </div>
+      )
+    // 명세 v4.28 2절 · B4 v4.24 C2: 사용자 입력 기록 줄은 가운데 알약 줄(다른 사람이 적었으면 '엄마가 대신 적음')
+    if (lineKindOf(m))
+      return (
+        <p className="pill-note" data-testid="C2-record-line">
+          {String(m.body ?? '')}
+          {lineBy(m, app.person, writerName)}
+        </p>
       )
     if (m.kind === 'recorded_line')
       return (

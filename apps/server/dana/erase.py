@@ -14,8 +14,9 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, rows, support
+from . import crypto, errors, record_lines, rows, support
 from .access import Actor, bypass
+from .alerts import _guardian_name
 from .models import Device
 from .schema import TABLES
 
@@ -93,6 +94,19 @@ def set_permission(db: Session, actor: Actor, person_id: str, guardian_id: str, 
         actor_device=actor.device_id,
         person_id=person_id,
     )
+    # 명세 v4.28 #12: '엄마 대신 적기: 켬 → 끔'(환자와 그 보호자에게만)
+    with bypass(db):
+        record_lines.post(
+            db,
+            person_id,
+            "role",
+            actor_person=actor.person_id,
+            actor_device=actor.device_id,
+            target=guardian_id,
+            what=f"{_guardian_name(db, person_id, guardian_id)} 대신 적기",
+            before="켬" if link.permission == "manage" else "끔",
+            after="켬" if permission == "manage" else "끔",
+        )
 
 
 def remove_guardian(db: Session, actor: Actor, person_id: str, guardian_id: str) -> None:
@@ -104,7 +118,12 @@ def remove_guardian(db: Session, actor: Actor, person_id: str, guardian_id: str)
         link = _link_of(db, person_id, guardian_id)
         if link.permission == "manage" and _other_managers(db, person_id, str(link.id)) == 0:
             raise errors.fail(errors.LAST_MANAGER)
+        call = _guardian_name(db, person_id, guardian_id)
         _soft_delete(db, "care_link", link, actor)
+        # 명세 v4.28 #11: 환자 방에 '엄마 연결이 끊겼어요'
+        record_lines.post(
+            db, person_id, "link_off", actor_person=actor.person_id, actor_device=actor.device_id, what=call
+        )
         ap = TABLES["alert_pref"]
         for pref in db.execute(
             sa.select(ap).where(ap.c.person_id == person_id, ap.c.receiver_id == guardian_id, ap.c.deleted_at.is_(None))

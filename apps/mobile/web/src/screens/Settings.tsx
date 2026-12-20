@@ -1,3 +1,4 @@
+import { writeLine } from '../data/recordLines'
 import { clearPersonKeys } from '../app/personKeys'
 import { clearSupportLocal } from '../data/support'
 import { FailNote, ReportLink } from './Help'
@@ -197,6 +198,13 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
             sub="폰이 잠겨 있어도 약 시간에 화면 가득 띄워요. 일하는·학교 시간과 조용한 알림은 빼요"
             onClick={async () => {
               await setBoth('fullscreen_alarm', !fullOn)
+              // 명세 v4.28 #13: 주요 알림 방식만 기록 줄(본인 폰에만 보임)
+              await writeLine(app.store, {
+                person: app.person,
+                me: app.me,
+                kind: 'alarm_set',
+                vals: { after: fullOn ? '보통 알림' : '알람(전체 화면)' },
+              })
               // K-04: 켤 때 폰 허락이 없으면 바로 허락 화면
               if (!fullOn && st?.fullScreen === false) await app.store.requestPermission('fullScreen')
             }}
@@ -1171,7 +1179,7 @@ function PersonAlerts(props: { person: string }) {
     app.bump()
   }
   const pickLevel = async (v: AlertLevel) => {
-    await setAlertLevel(app.store, prefs, { person: props.person, receiver: app.me! }, v)
+    await setAlertLevel(app.store, prefs, { person: props.person, receiver: app.me! }, v, app.me)
     app.bump()
   }
   const pickStyle = async (v: AlertStyle) => {

@@ -1,3 +1,5 @@
+import { writeLine } from '../data/recordLines'
+import { SLOT_LABEL } from '../data/planner'
 import { liveItems } from '../data/medDraft'
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
@@ -91,6 +93,7 @@ export function PartialSheet(props: { dose: Dose; personId: string; onDone: () =
   const [off, setOff] = useState<string[] | null>(null)
   const notTaken = off ?? skipped.filter((e) => !e.deleted_at).map((e) => String(e.medication_id))
   const ate = meds.filter((m) => !notTaken.includes(m.id)).map((m) => m.id)
+  const skippedNow = skipped.filter((e) => !e.deleted_at).length
   return (
     <Sheet title="먹은 약만 골라 주세요" onClose={props.onClose}>
       <p className="sub">안 먹은 약은 끄면 그 약만 &lsquo;안 먹음&rsquo;으로 남아요</p>
@@ -114,6 +117,19 @@ export function PartialSheet(props: { dose: Dose; personId: string; onDone: () =
         data-testid="C2-part-save"
         onClick={async () => {
           await writePartial(app.store, props.dose, meds, ate, { personId: props.personId })
+          // 명세 v4.28 #2: 이미 답한 회차의 먹은 약을 고치면 기록 줄 '아침 약 먹은 약 2가지 → 1가지 고침'
+          const was = props.dose.status === 'not_taken' ? 0 : meds.length - skippedNow
+          if (props.dose.status && was !== ate.length)
+            await writeLine(app.store, {
+              person: props.personId,
+              me: app.me,
+              kind: 'dose_fix',
+              vals: {
+                what: `${props.dose.slot ? `${SLOT_LABEL[props.dose.slot]} 약` : '약'} 먹은 약`,
+                before: `${was}가지`,
+                after: `${ate.length}가지`,
+              },
+            })
           app.bump()
           props.onDone()
         }}

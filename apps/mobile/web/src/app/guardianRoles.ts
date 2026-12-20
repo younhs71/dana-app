@@ -1,5 +1,6 @@
 import type { Row } from '../bridge/core'
 import { newId, type Store } from '../data/store'
+import { writeLine } from '../data/recordLines'
 
 /**
  * 보호자 역할 용어 3개(방 구조 · 보호자 역할 설계 v4.0 2장, 희성님 12/19 확정).
@@ -34,7 +35,10 @@ export async function setAlertLevel(
   prefs: Row[],
   who: { person: string; receiver: string },
   v: AlertLevel,
+  /** 바꾼 사람(이 폰 주인). 있으면 대화방 기록 줄 '엄마 알림: 놓쳤을 때만 → 매번'(명세 v4.28 #12, 환자와 그 보호자만) */
+  me?: string | null,
 ) {
+  const before = prefs.length ? alertLevel(prefs) : null
   const want: Record<string, boolean> = { on_time: v === 'every', no_record: v !== 'off' }
   for (const kind of ['on_time', 'no_record']) {
     const row = prefs.find((p) => p.kind === kind && !p.deleted_at)
@@ -46,6 +50,18 @@ export async function setAlertLevel(
         : { id: newId(), person_id: who.person, receiver_id: who.receiver, kind, enabled: want[kind] },
     )
   }
+  if (!me || !before || before === v) return
+  const link = (await store.select('care_link', { person_id: who.person, guardian_id: who.receiver })).find(
+    (l) => !l.deleted_at,
+  )
+  const call = String(link?.guardian_name ?? '') || '보호자'
+  await writeLine(store, {
+    person: who.person,
+    me,
+    kind: 'role',
+    target: who.receiver,
+    vals: { what: `${call} 알림`, before: LEVEL_LABEL[before], after: LEVEL_LABEL[v] },
+  })
 }
 
 export const writeLabel = (permission: unknown) => (permission === 'manage' ? '대신 적기 켬' : '대신 적기 끔')

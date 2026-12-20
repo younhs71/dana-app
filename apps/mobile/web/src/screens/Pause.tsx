@@ -1,3 +1,4 @@
+import { shortDay, writeLine } from '../data/recordLines'
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
@@ -57,6 +58,13 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
       starts_date: today,
       ends_date: addDays(today, days),
       reason: reason.trim() || null,
+    })
+    // 명세 v4.28 #8: 'A약 12/20부터 쉬어요'
+    await writeLine(app.store, {
+      person: props.person,
+      me: app.me,
+      kind: 'med_pause',
+      vals: { what: bundle ? (labels.get(bundle) ?? '약') : '모든 약', after: shortDay(today) },
     })
     app.bump()
     props.onClose()
@@ -183,6 +191,12 @@ export function PauseBand(props: { person: string | null }) {
                 // 오늘 시작한 쉬기는 지우고, 지난날부터 쉰 것은 어제로 끝냄(쉰 기록은 진료 한 장에 남음)
                 if (String(p.starts_date) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
                 else await app.store.write('med_pause', { id: p.id, ends_date: addDays(today, -1) })
+                await writeLine(app.store, {
+                  person: props.person,
+                  me: app.me,
+                  kind: 'med_resume',
+                  vals: { what: name },
+                })
                 app.bump()
               }}
             >

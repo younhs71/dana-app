@@ -19,6 +19,7 @@ import { countDone, nextDose, slotName, useDoses } from './Dose'
 import { usePhrases } from './KidSettings'
 import { SickCardScreen } from './SickCard'
 import { newsTitle } from '../data/newsLines'
+import { lineBy, lineVisible } from '../data/recordLines'
 
 /**
  * F3 보호자 · 아이 방(와이어프레임 B4 v4.5): 아이 폰이 있는 아이의 방을 보호자 폰에서 함께 본다.
@@ -158,6 +159,7 @@ export function KidRoom(props: {
   }
   for (const m of msgs) {
     if (m.kind === 'question' || String(m.subject_key ?? '').startsWith('alert:risk:')) continue
+    if (!lineVisible(m, app.me, kid)) continue
     const mine = m.sender_id === app.me
     const at = Date.parse(String(m.created_at)) || 0
     const cheer = m.kind === 'cheer'
@@ -168,7 +170,10 @@ export function KidRoom(props: {
       key: String(m.id),
       node:
         m.sender_kind === 'system' ? (
-          <p className="pill-note">{newsTitle(m.body)}</p>
+          <p className="pill-note">
+            {newsTitle(m.body)}
+            {lineBy(m, kid, writerName)}
+          </p>
         ) : mine || m.sender_kind === 'guardian' ? (
           <div className="kid-answer mine">
             <div className={cheer ? 'bubble cheer' : 'bubble me'}>

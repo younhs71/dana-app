@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { addDays, monthDay } from '../app/time'
+import { addDays, hhmm, monthDay } from '../app/time'
+import { shortDay, writeLine } from '../data/recordLines'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
@@ -163,11 +164,25 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
       memo: (memo ?? String(v?.memo ?? '')).trim() || null,
       remind: rr,
     })
+    // 명세 v4.28 #10: '12/27 10:00 진료 일정 적음'(날짜 · 시각을 바꾸면 '고침')
+    if (!v || dd !== d0 || tt !== t0)
+      await writeLine(app.store, {
+        person: app.person,
+        me: app.me,
+        kind: 'visit',
+        vals: { what: `${shortDay(dd)} ${hhmm(tt)}`, after: v ? '고침' : '적음' },
+      })
     app.bump()
     props.onDone()
   }
   async function remove() {
     await app.store.write('visit', { id: v!.id, version: v!.version }, { delete: true })
+    await writeLine(app.store, {
+      person: app.person,
+      me: app.me,
+      kind: 'visit',
+      vals: { what: `${shortDay(d0)} ${hhmm(t0)}`, after: '지움' },
+    })
     app.bump()
     props.onDone()
   }

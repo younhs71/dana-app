@@ -6,6 +6,7 @@ import type { Row } from '../bridge/core'
 import { itemPeriodFrom, medLastDay } from '../data/medPeriod'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
+import { shortDay, writeLine, type LineKind, type LineVals } from '../data/recordLines'
 import { Badge, Chips, ICONS, Next, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -64,6 +65,13 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
       taken_at: iso,
       entered_by: app.me,
       entered_via: app.person === app.me ? 'self' : 'guardian',
+    })
+    // 명세 v4.28 #3: '두통약 1정 · 10:12 기록됨'(먹은 시각)
+    await writeLine(app.store, {
+      person: app.person,
+      me: app.me,
+      kind: 'prn',
+      vals: { what: `${String(x.name)} ${Number(x.amount ?? 1)}${String(x.unit ?? '정')}`, at: hhmm(iso) },
     })
     app.bump()
     setAsk(false)
@@ -267,6 +275,9 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     app.bump()
     setSaved(msg)
   }
+  // 명세 v4.28 2절 #7 · #8: 약 수정 · 중단 · 다시 시작은 대화방 기록 줄
+  const line = (kind: LineKind, vals: LineVals) => writeLine(app.store, { person: app.person, me: app.me, kind, vals })
+  const schedName = (sch: Row) => (sch.slot ? `${SLOT_LABEL[sch.slot as Slot]} 약` : String(bundle?.name ?? '약'))
   async function onlyToday(sch: Row, at: string) {
     const today = todayIso()
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id && !x.status)
@@ -290,6 +301,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     const today = todayIso()
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id)
     const msg = `${ro(hhmm(at))} 바꿨어요 · 다음 알림부터`
+    await line('med_edit', { what: schedName(sch), before: hhmm(timeOf(sch)), after: hhmm(at) })
     if (!d || (d.status === null && localToDate(d.plannedAt).getTime() > nowMs())) {
       await write({ id: sch.id, slot: null, fixed_time: at }, msg)
       return
@@ -329,6 +341,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
 
   async function stopNow() {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'ended' })
+    await line('med_stop', { what: String(bundle.name), after: shortDay(todayIso()) })
     app.bump()
     setStop(false)
     props.onBack()
@@ -337,6 +350,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   async function stopFrom(day: string) {
     const last = addDays(day, -1)
     for (const sc of schedules) await app.store.write('dose_schedule', { id: sc.id, ends_date: last })
+    await line('med_stop', { what: String(bundle.name), after: shortDay(day) })
     app.bump()
     setStop(false)
     setSaved(`${monthDay(day)}부터 그만 먹어요 · ${monthDay(last)}까지 알려 드려요`)
@@ -354,6 +368,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'active' })
     // M9 날짜로 끝낸 일정도 다시 열어 둠
     for (const sc of schedules) if (sc.ends_date) await app.store.write('dose_schedule', { id: sc.id, ends_date: null })
+    await line('med_resume', { what: String(bundle.name) })
     app.bump()
     setSaved('다시 먹는 약으로 옮겼어요. 알림도 다시 와요')
   }
@@ -541,6 +556,13 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
             value={Number(amountOf.amount)}
             onChange={async (n) => {
               await app.store.write('medication', { id: amountOf.id, amount: n })
+              const unit = String(amountOf.unit ?? '정')
+              if (Number(amountOf.amount) !== n)
+                await line('med_edit', {
+                  what: `${String(amountOf.name)} 한 번에`,
+                  before: `${Number(amountOf.amount ?? 1)}${unit}`,
+                  after: `${n}${unit}`,
+                })
               setAmountOf(null)
               setSaved(`한 번에 ${ro(`${n}${String(amountOf.unit ?? '정')}`)} 바꿨어요 · 다음 약부터`)
               app.bump()

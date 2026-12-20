@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useApp, useCanWrite, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { ro } from '../app/josa'
-import { addDays, localToDate, monthDay } from '../app/time'
+import { addDays, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { liveItems } from '../data/medDraft'
 import { itemPeriodFrom, stopMed } from '../data/medPeriod'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
+import { shortDay, writeLine } from '../data/recordLines'
 import { Chips, Field, Next, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -99,6 +100,14 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   }
   async function save() {
     if (time && time !== base) for (const s of schedules) await (when === 'once' ? moveOnce(s) : moveAll(s))
+    // 명세 v4.28 #7: '이후 모두'로 시각을 바꾸면 대화방 기록 줄(이번만은 미룸과 같아 줄 없음)
+    if (time && base && time !== base && when === 'all')
+      await writeLine(app.store, {
+        person: app.person,
+        me: app.me,
+        kind: 'med_edit',
+        vals: { what: first?.slot ? `${slotName} 약` : '약', before: hhmm(base), after: hhmm(time) },
+      })
     for (const [id, text] of Object.entries(memo))
       await app.store.write('medication', { id, memo: text.trim() || null })
     app.bump()
@@ -107,6 +116,12 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   async function stop(m: Row, from: string) {
     // A-2: 그 약의 일정 줄만 끝냄(같은 때의 다른 약 · 알림 시각은 그대로). 약 떨어지는 날(medication.ends_date)은 안 건드림
     await stopMed(app.store, String(m.id), addDays(from, -1), items, all, meds)
+    await writeLine(app.store, {
+      person: app.person,
+      me: app.me,
+      kind: 'med_stop',
+      vals: { what: String(m.name), after: shortDay(from) },
+    })
     app.bump()
     setStopOf(null)
     setSaved(`${String(m.name)} · ${monthDay(from)}부터 그만 먹어요`)
@@ -235,6 +250,18 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
               await app.store.write('medication', { id: amountOf.id, amount: n })
               for (const it of inCell.filter((i) => i.medication_id === amountOf.id))
                 await app.store.write('schedule_item', { id: it.id, amount: n })
+              const unit = String(amountOf.unit ?? '정')
+              if (Number(amountOf.amount ?? 1) !== n)
+                await writeLine(app.store, {
+                  person: app.person,
+                  me: app.me,
+                  kind: 'med_edit',
+                  vals: {
+                    what: `${String(amountOf.name)} 한 번에`,
+                    before: `${Number(amountOf.amount ?? 1)}${unit}`,
+                    after: `${n}${unit}`,
+                  },
+                })
               setAmountOf(null)
               setSaved(`한 번에 ${ro(`${n}${String(amountOf.unit ?? '정')}`)} 바꿨어요 · 다음 약부터`)
               app.bump()
