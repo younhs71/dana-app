@@ -15,7 +15,7 @@ const SYNC_WAIT_MS = 8000
  * 새 폰으로 옮기기(B2 · 화면명세 v4.5 O03a · X7t, 아키텍처 v4.1 /v1/transfers).
  * 번호 · QR은 {transfer_hours}시간 · 한 번, 새 번호를 받으면 앞 번호는 못 쓴다. 번호를 {code_tries}번 틀리면 {code_minutes}분 잠금(설정값, 기본 24시간 · 5번 · 10분).
  * 옮기면 기록 · 약 · 가족 연결이 새 폰으로 오고, 예전 폰은 로그아웃(DEV0003 → O00r).
- * 명세 v4.21(정의 v4.2 2장): 번호는 예전 폰 X7t(M1, 24시간) 또는 가족 폰 X3 '새 폰 이어 주기'(M2, 10분).
+ * 명세 v4.21(정의 v4.2 2장): 번호는 예전 폰 X7t(M1, 24시간) 또는 가족 폰 X3 '새 폰 연결해 주기'(M2, 10분).
  * 옮긴 뒤 폰 허락 3종(알림 → 정확한 시간 → 전체 화면 알람)을 다시 묻고(거절해도 도착), 도착은 역할 화면
  * (환자 · 보호자 = 대화 목록 C7/G5, 아이 폰 = 아이 화면). 알람 7일치는 받기 뒤 폰이 다시 예약한다.
  */
@@ -87,7 +87,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
       <Ask
         kicker="새 폰으로 옮겨오기"
         q={<>예전 폰의 번호나 QR을 넣어 주세요</>}
-        why="예전 폰의 더보기 › 프로필 › 이 폰 › 새 폰으로 옮기기에 보여요. 예전 폰이 없으면 가족 폰의 더보기 › 프로필 › 연결 관리 › 새 폰 이어 주기에서 받아요. 번호는 한 번만 쓸 수 있어요(예전 폰 24시간 · 가족 폰 10분)."
+        why="예전 폰의 더보기 › 프로필 › 이 폰 › 새 폰으로 옮기기에 보여요. 예전 폰이 없으면 가족 폰의 더보기 › 프로필 › 연결 관리 › 새 폰 연결해 주기에서 받아요. 번호는 한 번만 쓸 수 있어요(예전 폰 24시간 · 가족 폰 10분)."
       />
       <CodeInput value={code} onChange={setCode} label="옮기기 번호" />
       <ScanButton onText={(text) => claim({ qr: text })} onError={() => setErr(CAMERA_DENIED)} />
@@ -101,7 +101,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
   )
 }
 
-/** X3 '새 폰 이어 주기'(정의 v4.2 M2): 폰을 바꾸는 가족의 새 폰이 O03a에 넣을 번호 · QR(10분 · 한 번) */
+/** X3 '새 폰 연결해 주기'(정의 v4.2 M2): 폰을 바꾸는 가족의 새 폰이 O03a에 넣을 번호 · QR(10분 · 한 번) */
 export function FamilyMove(props: { person: string; name: string; onBack: () => void }) {
   const fill = useFill()
   const app = useApp()
@@ -127,7 +127,7 @@ export function FamilyMove(props: { person: string; name: string; onBack: () => 
   return (
     <TestScope id="X3m">
       <Screen
-        title="새 폰 이어 주기"
+        title="새 폰 연결해 주기"
         onBack={props.onBack}
         footer={
           <button className="btn l" data-testid="X3m-renew" disabled={busy} onClick={make}>

@@ -20,7 +20,7 @@ APP-OP8,앱 화면,OP8,처음 진단받은 해,수정,B2,Visit.tsx Onboarding.ts
 APP-OP5a,앱 화면,OP5a,가족과 나누기 동의,수정,B2,Onboarding.tsx people.ts consentText.ts testFaults.ts schema_spec.py,v0.85 수정,OTA,v4.21(12/20): 항상 나옴 · 제목 '가족과 같이 볼까요?'
 APP-OP11,앱 화면,OP11,보호자 초대,유지(디자인 재적용·회귀),B2,Family.tsx Onboarding.tsx people.py,,OTA,
 APP-OP11q,앱 화면,OP11q,보호자 초대 · 코드,수정,B2,Onboarding.tsx,v4.0/4.1 바뀜,OTA,
-APP-OF1,앱 화면,OF1,아이 폰 잇기,수정,B2,Family.tsx Onboarding.tsx ChatRoom.tsx people.py schema_spec.py,v0.85 수정,OTA,
+APP-OF1,앱 화면,OF1,아이 폰 연결,수정,B2,Family.tsx Onboarding.tsx ChatRoom.tsx people.py schema_spec.py,v0.85 수정,OTA,
 APP-O10,앱 화면,O10,준비 완료,수정,B2,Onboarding.tsx ChatRoom.tsx App.tsx,v4.0/4.1 바뀜 · v0.85 수정,OTA,
 APP-OG1,앱 화면,OG1,보호자 · 어떻게 시작할까요,유지(디자인 재적용·회귀),B2,Onboarding.tsx,,OTA,v4.21(12/20): 정식 입구(링크 · 6자리 코드)
 APP-OG2,앱 화면,OG2,6자리 코드,수정,B2,Family.tsx Onboarding.tsx App.tsx people.py schema_spec.py,v0.85 수정,OTA,
@@ -156,7 +156,7 @@ APP-X1,앱 화면,X1,더보기 (탭),수정,B6,Help.tsx More.tsx App.tsx models.
 APP-X2,앱 화면,X2,진료,수정,B6,Visit.tsx App.tsx schema_spec.py,v0.85 수정,OTA,
 APP-X8,앱 화면,X8,진료 일정,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py,v0.85 수정,OTA,
 APP-X9,앱 화면,X9,보여 줄 한 장,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts schema_spec.py,,OTA,
-APP-X3,앱 화면,X3,가족,수정,B6,Settings.tsx people.ts,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3] / v4.21(12/20): '새 폰 이어 주기'(M2 코드)"
+APP-X3,앱 화면,X3,가족,수정,B6,Settings.tsx people.ts,v0.85 수정,OTA,"[방구조 12/19 추가 수정: 용어 3개·방 규칙, 설계 다나_방구조_보호자역할_설계_v4.0 4.3] / v4.21(12/20): '새 폰 연결해 주기'(M2 코드)"
 APP-X5,앱 화면,X5,알림,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt,v0.85 수정,OTA,
 APP-X6,앱 화면,X6,화면,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,v0.85 수정,OTA,
 APP-X7,앱 화면,X7,내 정보,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,v4.0/4.1 바뀜 · v0.85 수정,OTA,
@@ -257,5 +257,5 @@ APP-SC18,앱 화면,SC18,알림 받기 안내(환자 폰),신규,B7(방·보호�
 AND-ALARM-02,앱 네이티브,GM8 · N3 · S7,보호자 알림 방식 알람(전체 화면·울림),신규,B7(방·보호자 역할),NewsNotifier.kt AlarmScheduler.kt,방구조 12/19,APK 필요(희성님 승인),alert_pref.style=alarm
 DB-ALR-01,DB,alert_pref,"alert_pref.style 열(push/alarm, 기본 push)",신규,B7(방·보호자 역할),schema_spec.py alembic schema.sql,방구조 12/19,-,실사용자 전이라 자유
 SRV-INV-01,서버 API,OGL · OG2 · OP1s · X15,초대 구분자 invite.kind(family|general) · 링크 /i/ 와 /download?k=g 구분 · 코드가 family를 가짐,신규,INV,routers/(초대),정의 v4.2 1장,서버,마이그레이션 번호는 개발 때
-SRV-TRF-02,서버 API,X3 · O03a,M2 가족 도움 새 폰 이어 주기: 가족 폰이 코드 발급(10분) → 새 폰 claim → 예전 폰 해제 + 상대 알림,신규,INV,routers/transfers.py,정의 v4.2 2.1,서버,
+SRV-TRF-02,서버 API,X3 · O03a,M2 가족 도움 새 폰 연결해 주기: 가족 폰이 코드 발급(10분) → 새 폰 claim → 예전 폰 해제 + 상대 알림,신규,INV,routers/transfers.py,정의 v4.2 2.1,서버,
 APP-CMN-INV,앱 공통,O03a · 도착 화면,역할별 도착(C7/G5) · 기록 받기 실패 '받아 오는 중' 줄 · 허락 3종 다시,수정,INV,Transfer.tsx Onboarding.tsx,정의 v4.2 2.2~2.3,OTA,전체 화면 알람 허락은 기존 AND 코드

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReportLink } from './Help'
-import { RECENT, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
@@ -18,6 +18,7 @@ import { telHref } from '../data/tel'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { PauseSheet } from './Pause'
+import { CheerSheet } from './KidRoom'
 import { SickCard } from './SickCard'
 import {
   afterLines,
@@ -105,6 +106,8 @@ export function ChatRoom(props: {
   openTime?: (scheduleIds: string[]) => void
   /** C11 '내일 진료' · SC14 → X9 보여 줄 한 장 */
   openSheet?: (visitId: string) => void
+  /** F4 응원 문구 고치기 › → F6 */
+  phrases?: () => void
 }) {
   const app = useApp()
   const writerName = useWriterName(app.person)
@@ -208,6 +211,7 @@ export function ChatRoom(props: {
   // D-617-10: 답 칸이 받을 회차(대화의 약 카드를 눌러 고름)
   const [pick, setPick] = useState<string | null>(null)
   const [proxy, setProxy] = useState(false)
+  const [cheerOpen, setCheerOpen] = useState(false)
   const [health, setHealth] = useState<HealthKind | null>(null)
   const [healthDone, setHealthDone] = useState('')
   useEffect(() => {
@@ -317,7 +321,7 @@ export function ChatRoom(props: {
           {
             key: 'kid',
             short: '아이 폰',
-            label: `${String(subject?.display_name ?? '')} 폰 잇기`,
+            label: `${String(subject?.display_name ?? '')} 폰 연결`,
             hint: '아이 폰에서 큰 버튼으로 답해요',
             run: () => props.go('invite'),
           },
@@ -469,7 +473,7 @@ export function ChatRoom(props: {
           <button className="btn pri" data-testid="C1-record" onClick={() => setProxy(true)}>
             대신 적기
           </button>
-          <button className="btn" data-testid="C1-cheer" onClick={() => props.go('family')}>
+          <button className="btn" data-testid="C1-cheer" onClick={() => setCheerOpen(true)}>
             응원 보내기
           </button>
           {plusBtn}
@@ -795,7 +799,7 @@ export function ChatRoom(props: {
               <div className="todo-band open" role="note" aria-label="남은 준비" data-testid="C1-prep">
                 <div className="row">
                   <b data-testid="C1-prep-title">할 일 {prep.length}</b>
-                  <span className="grow sub">해 두면 알림과 기록이 제대로 이어져요</span>
+                  <span className="grow sub">해 두면 알림과 기록이 제대로 연결돼요</span>
                   <button className="todo-toggle" onClick={() => setPrepOpen(false)}>
                     접기 ▴
                   </button>
@@ -972,6 +976,18 @@ export function ChatRoom(props: {
             남기기
           </button>
         </Sheet>
+      )}
+      {cheerOpen && app.person && (
+        // D-758-05 · B4 F4: 응원 보내기는 대화방 위에 뜨는 아래 시트(문구 고르기·직접 쓰기·취소·보내기)
+        <CheerSheet
+          kid={app.person}
+          kidName={nameOf(app.persons, app.person)}
+          onClose={() => setCheerOpen(false)}
+          edit={() => {
+            setCheerOpen(false)
+            props.phrases?.()
+          }}
+        />
       )}
       {proxy && (
         // D-036 F3b 보호자 '대신 적기': 답 안 한 물음(약·몸)을 하나씩 → 아래에 아픈 곳 대신 적기 · 오늘 정리(D-037 S8g)

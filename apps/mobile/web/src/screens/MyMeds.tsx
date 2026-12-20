@@ -113,7 +113,7 @@ function MyMedsOne(props: {
       const meal =
         s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : s.meal === 'between' ? ' · 식간' : ''
       const name = s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'
-      c = { title: `${name} ${clock12(t)}${meal}`, time: t, first: s, ids: [], rows: [] }
+      c = { title: `${clock12(t)} ${name}${meal}`, time: t, first: s, ids: [], rows: [] }
       cards.set(key, c)
     }
     c.ids.push(String(s.id))

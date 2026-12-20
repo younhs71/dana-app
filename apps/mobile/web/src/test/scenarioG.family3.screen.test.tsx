@@ -45,7 +45,7 @@ const render = (ctx: Ctx, me: string, person: string) =>
   renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, person)
 
 describe('X3 가족', () => {
-  it('UT-X3-02: 아이 폰이 안 이어졌으면 "· 아직 이어지지 않았어요"', async () => {
+  it('UT-X3-02: 아이 폰이 안 이어졌으면 "· 아직 연결되지 않았어요"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     const kid = await kidOf(ctx)
     const people = {
@@ -57,7 +57,7 @@ describe('X3 가족', () => {
         <FamilyList onBack={vi.fn()} invite={vi.fn()} />
       </AppProvider>,
     )
-    expect(await screen.findByText(/아직 이어지지 않았어요/)).toBeTruthy()
+    expect(await screen.findByText(/아직 연결되지 않았어요/)).toBeTruthy()
   })
   it('UT-X3-03: 같이 보는 가족이 없으면 "아직 같이 보는 가족이 없어요"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')

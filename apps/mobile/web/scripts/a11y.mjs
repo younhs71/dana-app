@@ -230,7 +230,7 @@ await scan('O03b')
 await click('처음 화면으로')
 await click('보호자예요')
 await click('다음')
-await click('6자리 코드로 이을게요')
+await click('6자리 코드로 연결할게요')
 await click('다음')
 await scan('OG2')
 

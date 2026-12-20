@@ -230,12 +230,12 @@ describe('UT-X7 기본 정보(명세 v4.24)', () => {
 })
 
 describe('UT-X7PH 이 폰(X7d)', () => {
-  it('UT-X7PH-01 환자+보호자: 연결된 폰 엄마 폰 · 이어짐, 마지막 맞춤 방금', async () => {
+  it('UT-X7PH-01 환자+보호자: 연결된 폰 엄마 폰 · 연결됨, 마지막 맞춤 방금', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     markSynced()
     renderWith(<ThisPhone onBack={noop} appInfo={noop} connections={noop} move={noop} />, ctx, me, me)
-    await waitFor(() => expect(screen.getByTestId('X7d-linked').textContent).toContain('엄마 폰 · 이어짐'))
+    await waitFor(() => expect(screen.getByTestId('X7d-linked').textContent).toContain('엄마 폰 · 연결됨'))
     expect(screen.getByTestId('X7d-app').textContent).toContain('마지막 맞춘 시각 방금')
   })
   it('UT-X7PH-02 지금 맞추기 → 맞췄어요 · 보호자만이면 연결된 폰 = 하늘이 · 폰 없이', async () => {

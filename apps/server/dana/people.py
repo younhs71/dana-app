@@ -354,6 +354,25 @@ def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
         return str(row.role), code
 
 
+def preview_invite(db: Session, link_token: str) -> dict:
+    """OGL(받은 링크): 받아들이기 전에 '○○ 님이 보호자로 불렀어요' · 관계 · 할 수 있는 일을 보여 주려고 읽기만 한다.
+    초대는 쓰지 않고 틀린 횟수도 세지 않는다. 링크를 가진 사람만 본다(링크가 곧 열쇠). 없거나 지났으면 INVITE_*."""
+    inv = TABLES["invite"]
+    now = rows.now()
+    with bypass(db):
+        row = db.execute(sa.select(inv).where(inv.c.link_hash == _h(link_token))).first()
+        if row is None or row.status != "open":
+            raise errors.fail(errors.INVITE_NOT_FOUND)
+        if rows._aware(row.link_expires_at) <= now:
+            raise errors.fail(errors.INVITE_EXPIRED)
+        return {
+            "role": str(row.role),
+            "person_name": _name(db, str(row.person_id)),
+            "relation": getattr(row, "guardian_name", None) or "",
+            "permission": row.permission or "",
+        }
+
+
 # 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)
 def _fail_window(device: Device, now: datetime) -> int:
     since = device.code_fail_since
@@ -522,6 +541,9 @@ def accept_invite(
             person_id=target,
         )
     out = {"person_id": target, "role": row.role, "me": actor.person_id}
+    # D-758-02: 코드로 이을 때도 받자마자 환자 이름을 알게(받기가 끝나기 전에도 OGM '○○ 님' 자리)
+    with bypass(db):
+        out["person_name"] = _name(db, target)
     if row.role == "guardian_phone":
         out["relation"] = getattr(row, "guardian_name", None) or ""
     if row.role == "patient_phone":

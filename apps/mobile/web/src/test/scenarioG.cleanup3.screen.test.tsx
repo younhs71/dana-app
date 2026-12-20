@@ -44,6 +44,31 @@ describe('C1 대화방 제목', () => {
   })
 })
 
+describe('F4 응원 보내기 시트(D-758-05)', () => {
+  it('UT-F4-01: 보호자 방에서 응원 보내기 → 전체 화면이 아니라 대화방 위 아래 시트, 취소하면 닫힘', async () => {
+    const { ctx, me } = await selfCtx(1985, '엄마')
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'none',
+    })
+    const go = vi.fn()
+    renderWith(room(go), ctx, me, kid)
+    await settle()
+    await click(screen.getByTestId('C1-cheer'))
+    expect(go).not.toHaveBeenCalled()
+    expect(screen.getByTestId('screen-F4')).toBeTruthy()
+    expect(screen.getByText('하늘에게 응원')).toBeTruthy()
+    expect(screen.getByText('응원 문구 고치기 ›')).toBeTruthy()
+    expect(screen.getByLabelText('직접 쓰기')).toBeTruthy()
+    // 방 위에 떠 있다(방 머리 제목이 그대로)
+    expect(screen.getByTestId('C1-record')).toBeTruthy()
+    await click(screen.getByText('취소'))
+    expect(screen.queryByTestId('screen-F4')).toBeNull()
+  })
+})
+
 describe('R2 문구', () => {
   it('UT-R2-03: 지난 진료가 없어도 "진료 사이"가 보이고 30일로 센다는 안내', async () => {
     const { ctx, me } = await selfCtx()
