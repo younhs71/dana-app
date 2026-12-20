@@ -41,7 +41,8 @@ export function Head({
   )
 }
 
-export const SUPPORT_TABS = (on: 'inbox' | 'faq') => [
+export const SUPPORT_TABS = (on: 'inbox' | 'faq' | 'auto') => [
   { label: '문의함', path: '/support', on: on === 'inbox' },
   { label: '자주 묻는 질문', path: '/support/faq', on: on === 'faq' },
+  { label: '자동 처리 질문', path: '/support/auto', on: on === 'auto' },
 ]

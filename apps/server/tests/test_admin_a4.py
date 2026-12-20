@@ -159,7 +159,7 @@ def test_mail_urgent_now_and_daily_digest(family, monkeypatch):  # noqa: ANN001
     sent: list[tuple[str, str]] = []
     from dana import mailer
 
-    monkeypatch.setattr(mailer, "send", lambda s, b: sent.append((s, b)) or True)
+    monkeypatch.setattr(mailer, "send", lambda s, b, *_: sent.append((s, b)) or True)
     b = _bug(mom)
     assert len(sent) == 1 and b["ref_no"] in sent[0][0]
     assert "알림이 안 울렸어요" not in sent[0][1]

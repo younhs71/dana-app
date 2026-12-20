@@ -9,13 +9,14 @@
 
 import html
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from .. import people
 from ..config import settings
 from ..db import get_db
+from .download import in_kakao
 
 router = APIRouter(include_in_schema=False)
 
@@ -24,7 +25,10 @@ PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <title>다나 가족 초대</title>
 <body style="font-family:sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;line-height:1.6">
 <h1>다나 가족 초대</h1>
-<p>다나 앱을 설치한 뒤 이 링크를 다시 눌러 주세요.</p>
+{kakao}<p>다나 앱이 없다면 아래에서 가장 최신 판을 받아 설치한 뒤, 이 링크를 다시 눌러 주세요.</p>
+<p style="text-align:center"><a href="/download/apk"
+ style="display:inline-block;padding:.9rem 1.6rem;border-radius:.7rem;background:#222;color:#fff;
+font-weight:700;text-decoration:none">다나 앱 받기</a></p>
 {code}
 </body></html>"""
 
@@ -36,6 +40,8 @@ WHERE = {
     "guardian_phone": "보호자예요 › 6자리 코드로 이을게요",
     "patient_phone": "환자예요 › 가족이 먼저 나를 등록했어요",
 }
+
+KAKAO = "<p><b>카카오톡 안에서는 설치가 막힐 수 있어요.</b> 오른쪽 위 ⋮ → ‘다른 브라우저로 열기’를 눌러 주세요.</p>"
 
 GONE = "<p>이 초대는 이미 썼거나 기한(7일)이 지났어요. 가족에게 새 초대를 부탁해 주세요.</p>"
 
@@ -60,7 +66,7 @@ def assetlinks() -> JSONResponse:
 
 
 @router.get("/i/{token}", response_class=HTMLResponse)
-def invite_page(token: str, db: Session = Depends(get_db)) -> HTMLResponse:
+def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     found = people.page_code(db, token) if len(token) <= 120 else None
     db.commit()
     if found is None:
@@ -68,4 +74,6 @@ def invite_page(token: str, db: Session = Depends(get_db)) -> HTMLResponse:
     else:
         role, code = found
         body = CODE.format(where=WHERE.get(role, WHERE["guardian_phone"]), code=html.escape(f"{code[:3]} {code[3:]}"))
-    return HTMLResponse(PAGE.format(code=body), headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    kakao = KAKAO if in_kakao(request.headers.get("user-agent", "")) else ""
+    headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+    return HTMLResponse(PAGE.format(code=body, kakao=kakao), headers=headers)
