@@ -38,7 +38,7 @@ S5n,보호자 알림 · 많이 아프대요,APP-S5n,수정,B5,alerts.py NewsNoti
 S5,많이 아플 때 · 낮,APP-S5,수정,B5,alerts.py NewsNotifier.kt,UT-S5-V01,1,0,0,,,,
 S6,많이 아플 때 · 밤,APP-S6,수정,B5,alerts.py NewsNotifier.kt,UT-S6-V01,1,0,0,,,,
 S10g,아플 때 카드 (보호자 폰),APP-S10g,신규,B5,,UT-S10g-V01,1,0,0,,,,
-F5,하늘이 폰 설정,APP-F5,수정,B5,Kid.tsx KidSettings.tsx schema_spec.py DoseRepo.kt,UT-F5-01 UT-F5-02 UT-F5-03 UT-F5-04 UT-F5-05 UT-F5-06 UT-F5-V01 UT-GRD-01,8,0,1,있음,,,
+F5,하늘이 폰 설정,APP-F5,수정,B5,Kid.tsx KidSettings.tsx schema_spec.py DoseRepo.kt Profile.tsx,UT-F5-01 UT-F5-02 UT-F5-03 UT-F5-04 UT-F5-05 UT-F5-06 UT-F5-V01 UT-GRD-01 UT-X7p-04,9,0,1,있음,,,
 F6,응원 문구,APP-F6,수정,B5,Kid.tsx KidSettings.tsx ChatList.tsx schema_spec.py,UT-F6-01 UT-F6-02 UT-F6-03 UT-F6-04 UT-F6-05 UT-F6-06,6,0,0,있음,,,
 F6b,하늘이 답장 문구,APP-F6b,신규,B5,,UT-F6b-V01,1,0,0,,,,
 S8g,밤 정리 · 보호자,APP-S8g,수정,B5,ChatRoom.tsx,UT-S8g-V01,1,0,0,,,,
@@ -104,7 +104,7 @@ GM3,지난 기록 · 사람 탭,APP-GM3,수정,B5,MyMeds.tsx,UT-GM3-V01,1,0,0,,,
 GM4,더보기 · 챙기는 사람,APP-GM4,수정,B5,More.tsx Family.tsx,UT-GM4-V01,1,0,0,,,,
 GM5,대화 · 여러 명,APP-GM5,수정,B5,ChatList.tsx,UT-GM5-V01,1,0,0,,,,
 GM6,내 약 · 사람 탭,APP-GM6,수정,B5,Everyone.tsx MyMeds.tsx supply.ts,UT-GM6-V01,1,0,0,,,,
-GM7,더보기 · 사람별과 공통,APP-GM7,수정,B5,More.tsx,UT-GM7-V01,1,0,0,,,,
+GM7,더보기 · 사람별과 공통,APP-GM7,수정,B5,More.tsx,UT-GM7-V01,1,0,0,,,,v4.24(12/20): 맨 위 프로필 줄 · 함께 보는 가족 → 연결 관리
 GM8,알림 · 사람별,APP-GM8,수정,B5,Settings.tsx sync.py schema_spec.py,UT-GM8-01 UT-GM8-02 UT-GM8-03 UT-GM8-04 UT-GM8-05 AT-GRD-02,6,0,0,,,,
 GR1,＋기록 · 누구 기록할까요? (보호자),APP-GR1,신규,B5,,UT-GR1-V01,1,0,0,,,,
 E0,크게 보기로 시작,APP-E0,신규,MVP2(이번 회차 제외),,UT-E0-V01,1,0,0,,,,
@@ -154,18 +154,20 @@ S8,밤 정리 · 환자,APP-S8,수정,B4,Body.tsx Partial.tsx schema_spec.py,UT-
 S9,아픈 곳 목록,APP-S9,유지(디자인 재적용·회귀),B4,Body.tsx SickCard.tsx people.py schema_spec.py,UT-S9-01 UT-S9-02 UT-S9-03 UT-S9-04 UT-S9-05 UT-S9-06 UT-S9-07 UT-S9-08,8,0,0,,,,
 S10,아플 때 카드 (1.5),APP-S10,유지(디자인 재적용·회귀),B4,SickCard.tsx schema_spec.py,UT-S10-01 UT-S10-02 UT-S10-03 UT-S10-04 UT-S10-05,5,0,0,,,,
 S8a,밤 정리 알람 · 잠금 화면,APP-S8a,수정,B4,schema_spec.py DoseNotifier.kt AlarmScheduler.kt,UT-S8a-V01,1,0,0,,,,
-X1,더보기 (탭),APP-X1,수정,B6,Help.tsx More.tsx App.tsx models.py,UT-X1-01 UT-X1-02 UT-X1-20 UT-X1-21 UT-X1-V01,5,0,0,있음,,,
+X1,더보기 (탭),APP-X1,수정,B6,Help.tsx More.tsx App.tsx models.py Profile.tsx,UT-X1-01 UT-X1-02 UT-X1-20 UT-X1-21 UT-X1-22 UT-X1-V01,6,0,0,있음,,,v4.24(12/20): 맨 위 프로필 줄 · 가족 · 내 정보 줄 삭제
 X2,진료,APP-X2,수정,B6,Visit.tsx App.tsx schema_spec.py,UT-X2-01 UT-X2-02 UT-X2-03 UT-X2-04,4,0,0,있음,,,
 X8,진료 일정,APP-X8,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py TimeSheet.tsx,UT-X8-01 UT-X8-02 UT-X8-03 UT-X8-04 UT-X8-05 UT-X8-06 UT-X8-07 UT-X8-08 UT-TP1-09,9,0,0,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts schema_spec.py,UT-X9-01 UT-X9-02 UT-X9-03 UT-X9-04 UT-X9-05 UT-X9-06 UT-X9-07 UT-X9-08,7,0,1,,,,
-X3,가족,APP-X3,수정,B6,Settings.tsx people.ts,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03,14,0,0,,,,v4.21(12/20): '새 폰 이어 주기'(M2 코드)
+X7L,연결 관리(X3 가족 합침),APP-X7L,수정,B6,Settings.tsx people.ts Profile.tsx,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03 UT-X7L-01 UT-X7L-02 UT-X7L-03 UT-X7L-04,18,0,0,,,,v4.24(12/20): X3 가족을 X7L 연결 관리로 합침 · v4.21 '새 폰 이어 주기'(M2 코드)
 X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt TimeSheet.tsx,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11 UT-TP1-09,20,0,3,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X6,화면,APP-X6,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,UT-X6-01 UT-X6-02 UT-X6-03 UT-X6-04 UT-X6-05 UT-X6-06 UT-X6-07 UT-X6-08 UT-X6-09 UT-X6-20 UT-X6-21 UT-X6-22,9,0,3,있음,,,
-X7,내 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,UT-X7-01 UT-X7-02 UT-X7-03 UT-X7-04 UT-X7-05 UT-X7-06 UT-X7-07 UT-X7-08 UT-X7-09 UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-04 UT-X7e-05 UT-X7e-06 UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7m-01 UT-X7m-02 UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-V01,25,0,2,있음,,,
+X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p-02 UT-X7p-03 UT-X7p-05,4,0,0,,,,v4.24(12/20) 신규
+X7d,이 폰,APP-X7d,신규,PC,Profile.tsx lastSync.ts context.tsx,UT-X7PH-01 UT-X7PH-02,2,0,0,,,,v4.24(12/20) 신규
+X7,기본 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,UT-X7-01 UT-X7-02 UT-X7-03 UT-X7-04 UT-X7-05 UT-X7-06 UT-X7-07 UT-X7-08 UT-X7-09 UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-04 UT-X7e-05 UT-X7e-06 UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7m-01 UT-X7m-02 UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-V01 UT-X7-21 UT-X7-22,27,0,2,있음,,,v4.24(12/20): 제목 기본 정보 · 연도 고르기 창(TPY) · 폰과 앱 · 새 폰 옮기기는 X7d로
 X7t,새 폰으로 옮기기,APP-X7t,신규,B2,,UT-X7t-V01 UT-X7t-V02 UT-X7t-V03 UT-X7t-V04,4,0,0,,,,v4.21(12/20): 번호 경고 한 줄
 X7c,내 캐릭터,APP-X7c,신규,B5,,UT-X7c-01 UT-X7c-02 UT-X7c-03 UT-X7c-04 UT-X7c-05 UT-X7c-06,6,0,0,,,,
 X16,대화 보관 기간,APP-X16,신규,B4,ChatKeep.tsx rooms.ts ChatRoom.tsx ChatList.tsx,UT-X16-V01,1,0,0,,,,
-F2,가족 초대 (더보기 › 가족),APP-F2,유지(디자인 재적용·회귀),B2,Family.tsx josa.py,UT-F2-01 UT-F2-02 UT-F2-03 UT-F2-04 UT-F2-05 UT-F2-06,6,0,0,,,,
+F2,가족 초대 (프로필 › 연결 관리),APP-F2,유지(디자인 재적용·회귀),B2,Family.tsx josa.py,UT-F2-01 UT-F2-02 UT-F2-03 UT-F2-04 UT-F2-05 UT-F2-06,6,0,0,,,,
 X10,도움·문의,APP-X10,수정,B6,Help.tsx More.tsx App.tsx support.ts support.py models.py,UT-X10-01 UT-X10-02 UT-X10-03 UT-X10-04,4,0,0,있음,,,
 X11,자주 묻는 질문,APP-X11,수정,B6,Help.tsx support.ts support.py,UT-X11-01 UT-X11-02 UT-X11-03,3,0,0,있음,,,
 X11a,질문 보기,APP-X11a,수정,B6,Help.tsx,UT-X11-04 UT-X11-05,2,0,0,있음,,,

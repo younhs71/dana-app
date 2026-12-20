@@ -119,7 +119,8 @@ export function ChatList(props: {
       {held > 0 && (
         // 설계 v4.1 R-08: 서버가 '동의 없음'으로 받지 않은 기록을 조용히 버리지 않고 알린다(가족과 이어진 폰만)
         <p className="notice" role="status" data-testid="C7-held">
-          가족과 나누기 동의가 없어 폰에만 있는 기록이 {held}개 있어요 · 더보기 › 가족에서 ④에 동의하면 올라가요
+          가족과 나누기 동의가 없어 폰에만 있는 기록이 {held}개 있어요 · 더보기 › 프로필 › 연결 관리에서 ④에 동의하면
+          올라가요
         </p>
       )}
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>

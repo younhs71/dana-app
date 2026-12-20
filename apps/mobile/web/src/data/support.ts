@@ -353,7 +353,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       category: 'child',
       question: '아이 폰은 어떻게 잇나요?',
       answer:
-        "더보기 › 가족 › 아이 폰 잇기에서 6자리 코드를 만들고, 아이 폰에서 '초대를 받았어요'를 골라 그 코드를 넣어요.",
+        "더보기 › 프로필 › 연결 관리 › 가족 초대에서 6자리 코드를 만들고, 아이 폰에서 '초대를 받았어요'를 골라 그 코드를 넣어요.",
       order: 1,
     },
     {
@@ -374,7 +374,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       id: 'new-phone',
       category: 'start',
       question: '폰을 바꾸면 기록은 어떻게 되나요?',
-      answer: '더보기 › 내 정보 › 새 폰으로 옮기기에서 링크나 QR로 옮겨요.',
+      answer: '더보기 › 프로필 › 이 폰 › 새 폰으로 옮기기에서 링크나 QR로 옮겨요.',
       order: 1,
     },
     {

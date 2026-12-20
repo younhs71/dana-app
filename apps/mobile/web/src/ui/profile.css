@@ -1,0 +1,99 @@
+/*
+ * X7p 프로필 · X7L 연결 관리 · X7d 이 폰 · 더보기 맨 위 '프로필' 줄(와이어프레임 B4 v4.19 · 명세 v4.24).
+ * 색 · 글자 · 모서리 · 높이는 dana-b4.css 토큰만(새 색 없음).
+ */
+/* 머리 카드: 캐릭터(없으면 이름 첫 글자) · 이름 · 역할 · 방 이름 꼬리표 */
+.pf-head {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-3);
+}
+.pf-head .pf-name {
+  font-size: var(--t-h3);
+  font-weight: var(--w-heavy);
+}
+.pf-head .pf-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+}
+.pf-tag {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: var(--r-pill);
+  padding: 2px 8px;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+}
+/* 이름 첫 글자 동그라미(캐릭터가 없을 때 · 연결 관리 가족 줄) */
+.pf-letter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--w-heavy);
+  width: 44px;
+  height: 44px;
+}
+.pf-letter.lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--t-h2);
+}
+.pf-letter.md {
+  width: var(--face);
+  height: var(--face);
+}
+/* 프로필 · 이 폰의 줄 묶음: 흰 카드 안 제목 + 작은 글 + › */
+.pf-rows {
+  padding: 4px 12px;
+  gap: 0;
+}
+.pf-rows .list-row {
+  width: 100%;
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  text-align: left;
+  font: inherit;
+}
+.pf-rows .list-row:last-child {
+  border-bottom: 0;
+}
+.pf-rows .list-row strong {
+  display: block;
+  font-size: var(--t-body-lg);
+}
+.pf-rows .list-row small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+  margin-top: 2px;
+}
+.pf-rows .list-row.danger strong {
+  color: var(--danger);
+}
+/* 더보기 맨 위 '프로필' 줄 */
+.pf-more {
+  padding: 2px 12px;
+}
+.pf-more .list-row strong {
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+/* 연결 관리 가족 줄 오른쪽 글 버튼(바꾸기 · 빼기) */
+.pf-act {
+  color: var(--accent);
+  font-weight: var(--w-bold);
+  font-size: var(--t-cap);
+}
+/* X7 태어난 해: 누르면 연도 고르기 창(입력 칸 모양 그대로) */
+.year-field {
+  text-align: left;
+  cursor: pointer;
+}

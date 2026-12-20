@@ -14,7 +14,8 @@ import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
 import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet } from '../ui/kit'
-import { TimeSheet } from '../ui/TimeSheet'
+import { TimeSheet, YearSheet } from '../ui/TimeSheet'
+import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
 import { ConsentTable } from './Onboarding'
@@ -321,15 +322,31 @@ function failText(e: unknown): string {
 }
 
 /** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다(useCanWrite와 같은 기준) */
-const useCanManage = () => useCanWrite()
+const useCanManage = (person?: string | null) => useCanWrite(person)
+
+/** X7p 프로필 줄에서 X7로 올 때 내려가 열 칸(명세 v4.24) — 칸 제목 글 */
+const FOCUS_SECTION: Record<InfoFocus, string> = {
+  cond: '병 이름 · 처음 진단받은 해',
+  consent: '동의',
+  export: '내 기록 내보내기',
+  erase: '기록 모두 지우기',
+}
 
 /**
- * X7 내 정보: 부르는 이름·태어난 해 고치기 · 폰과 앱 · 동의 다시 보기·거두기 · 내 기록 내보내기 ·
- * 기록 모두 지우기(1.5).
+ * X7 기본 정보(명세 v4.24, 전 '내 정보'): 부르는 이름·태어난 해(연도 고르기 창)·성별·전화 · 병 · 동의 다시 보기·거두기 ·
+ * 내 기록 내보내기 · 기록 모두 지우기(1.5). '폰과 앱' · '새 폰으로 옮기기'는 X7d 이 폰으로 옮김.
+ * who: 이 사람(X7p = 나, 보호자 폰 X7L 챙기는 사람 줄 = 그 사람). 없으면 지금 보는 사람.
  */
-export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: () => void; face?: () => void }) {
+export function MyInfo(props: {
+  onBack: () => void
+  phones?: () => void
+  face?: () => void
+  who?: string
+  focus?: InfoFocus
+}) {
   const app = useApp()
-  const me = app.persons.find((p) => p.id === app.person)
+  const subjectId = props.who ?? app.person
+  const me = app.persons.find((p) => p.id === subjectId) ?? app.everybody.find((p) => p.id === subjectId)
   const allLinks = useRows('care_link', {})
   const faceLinks = allLinks.filter((l) => l.guardian_id === app.me && l.person_id !== app.me && !l.deleted_at)
   const [name, setName] = useState('')
@@ -338,9 +355,10 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
   const [phone, setPhone] = useState('')
   const [saved, setSaved] = useState('')
   const [read, setRead] = useState<'sensitive' | 'overseas' | null>(null)
-  const consents = useRows('consent', app.person ? { person_id: app.person } : null, 'at desc', 50)
-  const canManage = useCanManage()
-  const canWrite = useCanWrite()
+  const consents = useRows('consent', subjectId ? { person_id: subjectId } : null, 'at desc', 50)
+  const canManage = useCanManage(subjectId)
+  const canWrite = useCanWrite(subjectId)
+  const [pickYear, setPickYear] = useState(false)
   const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
   const [erasing, setErasing] = useState(false)
   const [sure, setSure] = useState(false)
@@ -363,7 +381,15 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
       sex !== String(me.sex ?? '') ||
       telOnly(phone) !== telOnly(String(me.phone ?? '')))
   const { tryLeave, guard } = useLeaveGuard(dirty)
-  if (!me) return <Screen id="X7" title="내 정보" onBack={props.onBack} children={null} />
+  // X7p에서 고른 칸(병 · 동의 · 내보내기 · 지우기)으로 한 번 내려간다
+  useEffect(() => {
+    if (!props.focus || !me) return
+    const want = FOCUS_SECTION[props.focus]
+    const at = [...document.querySelectorAll('.section')].find((n) => n.textContent?.trim() === want)
+    at?.scrollIntoView?.({ block: 'start' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.focus, !!me])
+  if (!me) return <Screen id="X7" title="기본 정보" onBack={props.onBack} children={null} />
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
     const want = { display_name: name.trim(), birth_year: year || null, sex: sex || null }
@@ -385,8 +411,9 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
   // D-029: 전화번호가 들어가기 전 문구에 동의했으면, 새 문구에 다시 동의하기 전까지 번호를 새로 적지 않는다
   const sens = latest.get('sensitive')
   const oldText = !!sens?.granted && String(sens.text_version) !== CONSENT_TEXT_VERSION
-  const self = app.person === app.me
-  const who = self ? '내' : `${nameOf(app.persons, app.person)}의`
+  const self = subjectId === app.me
+  const subjectName = String(me.display_name ?? '')
+  const who = self ? '내' : `${subjectName}의`
   // 스스로 폰을 쓰는 어른은 본인만 지운다(아이·폰 없는 사람은 같이 기록하는 가족도)
   const canErase = self || (canManage && me.phone_kind !== 'own')
   async function answer() {
@@ -414,7 +441,7 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
         return
       }
       setDone(`지웠어요. ${monthDay(localDay(after))}에 서버에서도 완전히 지워져요`)
-      app.setPerson(app.me!)
+      if (app.person === me!.id) app.setPerson(app.me!)
       app.bump()
       setErasing(false)
     } catch (e) {
@@ -424,11 +451,7 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
     }
   }
   return (
-    <Screen
-      id="X7"
-      title={app.person === app.me ? '내 정보' : `${nameOf(app.persons, app.person)} 정보`}
-      onBack={() => tryLeave(props.onBack)}
-    >
+    <Screen id="X7" title={self ? '기본 정보' : `${subjectName} 정보`} onBack={() => tryLeave(props.onBack)}>
       {guard}
       <p className="section">부르는 이름 · 태어난 해</p>
       {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
@@ -445,25 +468,16 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
           maxLength={20}
           onChange={(e) => setName(e.target.value)}
         />
-        <div className="row">
-          <button
-            className="btn small"
-            aria-label="한 해 앞"
-            onClick={() => setYear((y) => Math.max(1900, (y || THIS_YEAR) - 1))}
-          >
-            −1
-          </button>
-          <strong className="grow" style={{ textAlign: 'center' }}>
-            {year ? `${year}년 · ${THIS_YEAR - year}세` : '모름'}
-          </strong>
-          <button
-            className="btn small"
-            aria-label="한 해 뒤"
-            onClick={() => setYear((y) => Math.min(THIS_YEAR, (y || THIS_YEAR) + 1))}
-          >
-            +1
-          </button>
-        </div>
+        {/* 명세 v4.24 X7: 태어난 해 −1/+1 → 연도 고르기 창(공통 시각창 방식) */}
+        <button
+          type="button"
+          className="field year-field"
+          data-testid="X7-year"
+          aria-label="태어난 해"
+          onClick={() => setPickYear(true)}
+        >
+          {year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}
+        </button>
         <p className="sub">성별</p>
         {/* 성별은 꼭 고름(희성님 12/19): '말하지 않을래요' 없음 · 다시 눌러도 안 풀림, OP2와 같게 */}
         <Chips options={SEX_OPTIONS.filter((x) => x.value !== 'none')} value={sex} onChange={setSex} />
@@ -487,7 +501,7 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
         <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </fieldset>
       {/* X7c 내 캐릭터(C-1 희성님 12/13 재결정): 내가 누군가를 챙길 때만 — 내 정보(본인)에서 */}
-      {props.face && app.person === app.me && faceLinks.length > 0 && (
+      {props.face && self && faceLinks.length > 0 && (
         <div className="group">
           <Choice
             chev
@@ -512,20 +526,8 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
           />
         </div>
       )}
-      <Conditions person={me} canEdit={canManage} />
-      {/* X7t 새 폰으로 옮기기(B2): 이 폰을 옮기는 것이라 보는 사람과 상관없이 한 줄 → 옮기기 QR · 번호 화면 */}
-      {app.me && props.move && (
-        <div className="group">
-          <Choice
-            chev
-            icon={ICONS.qr}
-            title="새 폰으로 옮기기"
-            sub="QR이나 번호로 새 폰에 그대로 옮겨요"
-            testid="move"
-            onClick={props.move}
-          />
-        </div>
-      )}
+      {/* 병은 환자 것 — 보호자 본인 기본 정보에는 없음(챙기는 사람 정보에서) */}
+      {!(self && app.guardianPhone) && <Conditions person={me} canEdit={canManage} />}
       <p className="section">동의</p>
       <div className="group">
         {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
@@ -568,7 +570,7 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
           것은 이 폰에만 남아요
         </p>
       )}
-      {app.person && <ExportRecords person={app.person} />}
+      {subjectId && <ExportRecords person={subjectId} />}
       {canErase && (
         <>
           <p className="section">기록 모두 지우기</p>
@@ -641,30 +643,24 @@ export function MyInfo(props: { onBack: () => void; phones?: () => void; move?: 
           </button>
         </Sheet>
       )}
-      {/* FR-PLT-005: 판 표시는 더보기 › 앱 정보(X14)로 옮김. 여기는 서버 연결 · 동기화만 */}
-      {self && (
-        <>
-          <p className="section">폰과 앱</p>
-          <div className="card">
-            <span className="sub">
-              기록은 앱을 열 때 · 보는 동안 1분마다 서버와 맞춰요. 판은 더보기 › 앱 정보에서 봐요
-            </span>
-            <button
-              className="btn"
-              data-testid="X7-sync"
-              onClick={() => void app.refresh().then(() => setSaved('맞췄어요'))}
-            >
-              지금 맞추기
-            </button>
-          </div>
-        </>
+      {pickYear && (
+        <YearSheet
+          value={year || THIS_YEAR - 40}
+          max={THIS_YEAR}
+          onClose={() => setPickYear(false)}
+          onPick={(y) => {
+            setYear(y)
+            setPickYear(false)
+          }}
+        />
       )}
     </Screen>
   )
 }
 
 /**
- * X3 가족(함께하는 사람): 이 사람을 같이 보는 가족(보호자)과 대신 적기 · 알림 받기(설계 v4.0 2장),
+ * X7L 연결 관리(명세 v4.24 · 와이어프레임 B4 v4.19, 전 X3 가족을 합침 — X3의 동작을 그대로 가짐):
+ * 이 사람을 같이 보는 가족(보호자)과 대신 적기 · 알림 받기(설계 v4.0 2장),
  * + 가족 초대 · 대신 적기 바꾸기 · 빼기 · 그만 보기(1.5). 대신 적기는 환자 본인이(아이 폰 · 가상 환자면 대신 적기 켠 보호자),
  * 알림 받기 · 방식은 보호자 본인이 GM8에서 바꾼다
  */
@@ -674,6 +670,8 @@ export function FamilyList(props: {
   join?: () => void
   /** 명세 v4.21 X3 '새 폰 이어 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
   move?: (person: string, who: string) => void
+  /** 보호자 폰 '내가 챙기는 사람' 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
+  info?: (who: string) => void
 }) {
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
@@ -755,8 +753,21 @@ export function FamilyList(props: {
   const [pickMove, setPickMove] = useState(false)
   const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
   const toView = askLink?.permission === 'manage'
+  const cared = mine.filter((l) => l.person_id !== app.me && !l.deleted_at)
+  // X3의 줄을 그대로(나도 '(나)'로 보여 대신 적기 · 알림 받기를 본다)
+  const shown = others
+  const selfView = app.person === app.me
   return (
-    <Screen id="X3" title="가족" onBack={props.onBack}>
+    <Screen
+      id="X7L"
+      title="연결 관리"
+      onBack={props.onBack}
+      footer={
+        <button className="btn primary" data-testid="X7L-invite" onClick={props.invite}>
+          ＋ 가족 초대
+        </button>
+      }
+    >
       {phone && (
         // F8 아이 폰이 이어졌는지
         <div className="card soft" role="status">
@@ -772,46 +783,55 @@ export function FamilyList(props: {
           )}
         </div>
       )}
-      <p className="section">{nameOf(app.persons, app.person)} · 같이 보는 가족</p>
-      <div className="group">
-        {others.length === 0 && <p className="sub pad">아직 같이 보는 가족이 없어요</p>}
-        {others.map((l) => (
-          <div key={l.id} className="row place-row">
-            <Badge d={ICONS.family} small />
-            <span className="grow">
-              <strong>
-                {/* 설계 v4.1 R-03: '엄마(서연)' */}
-                {String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id)}
-                {l.guardian_id === app.me ? ' (나)' : ''}
-              </strong>
-              <small className="sub" style={{ display: 'block' }}>
-                {writeLabel(l.permission)} · 알림 받기: {levelOf(l.guardian_id)}
-              </small>
-            </span>
-            {canWriteSwitch && (
-              // I-008 마지막 대신 적기 가족은 끌 수 없음 — 버튼을 끄고 까닭을 한 줄
-              <button
-                className="btn small"
-                disabled={l.permission === 'manage' && managers <= 1}
-                aria-describedby={l.permission === 'manage' && managers <= 1 ? 'last-manager' : undefined}
-                onClick={() => open('perm', app.person!, String(l.guardian_id))}
-              >
-                바꾸기
-              </button>
-            )}
-            {(canManage || l.guardian_id === app.me) && (
-              <button
-                className="btn text"
-                disabled={l.guardian_id === app.me && soleMe(app.person)}
-                aria-describedby={l.guardian_id === app.me && soleMe(app.person) ? 'sole-me' : undefined}
-                onClick={() => open(l.guardian_id === app.me ? 'leave' : 'remove', app.person!, String(l.guardian_id))}
-              >
-                {l.guardian_id === app.me ? '그만 보기' : '빼기'}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      {(selfView || shown.length > 0 || cared.length === 0) && (
+        <p className="section">{selfView ? '나를 보는 가족' : `${nameOf(app.persons, app.person)} · 같이 보는 가족`}</p>
+      )}
+      {(selfView || shown.length > 0 || cared.length === 0) && (
+        <div className="group">
+          {shown.length === 0 && <p className="sub pad">아직 같이 보는 가족이 없어요</p>}
+          {shown.map((l) => (
+            <div key={l.id} className="row place-row" data-testid="X7L-family">
+              <span className="pf-letter" aria-hidden>
+                {(String(l.guardian_name ?? '') || name(l.guardian_id)).slice(0, 1)}
+              </span>
+              <span className="grow">
+                <strong>
+                  {/* 설계 v4.1 R-03: '엄마(서연)' */}
+                  {String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id)}
+                  {l.guardian_id === app.me ? ' (나)' : ''}
+                </strong>
+                <small className="sub" style={{ display: 'block' }}>
+                  {writeLabel(l.permission)} · 알림 받기: {levelOf(l.guardian_id)}
+                  {l.guardian_id === app.me ? ` · ${STYLE_LABEL[cachedStyle(String(app.person))]}` : ''}
+                </small>
+              </span>
+              {canWriteSwitch && (
+                // I-008 마지막 대신 적기 가족은 끌 수 없음 — 버튼을 끄고 까닭을 한 줄
+                <button
+                  className="btn text"
+                  disabled={l.permission === 'manage' && managers <= 1}
+                  aria-describedby={l.permission === 'manage' && managers <= 1 ? 'last-manager' : undefined}
+                  onClick={() => open('perm', app.person!, String(l.guardian_id))}
+                >
+                  바꾸기
+                </button>
+              )}
+              {(canManage || l.guardian_id === app.me) && (
+                <button
+                  className="btn text"
+                  disabled={l.guardian_id === app.me && soleMe(app.person)}
+                  aria-describedby={l.guardian_id === app.me && soleMe(app.person) ? 'sole-me' : undefined}
+                  onClick={() =>
+                    open(l.guardian_id === app.me ? 'leave' : 'remove', app.person!, String(l.guardian_id))
+                  }
+                >
+                  {l.guardian_id === app.me ? '그만 보기' : '빼기'}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {mine.filter((l) => l.person_id !== app.me).length > 0 && (
         <>
           <p className="section">내가 챙기는 사람</p>
@@ -819,7 +839,7 @@ export function FamilyList(props: {
             {mine
               .filter((l) => l.person_id !== app.me)
               .map((l) => (
-                <div key={l.id} className="row place-row">
+                <div key={l.id} className="row place-row" data-testid="X7L-cared">
                   <Badge d={ICONS.child} small />
                   <strong className="grow">{nameOf(app.persons, String(l.person_id))}</strong>
                   <span className="pill">{writeLabel(l.permission)}</span>
@@ -836,6 +856,28 @@ export function FamilyList(props: {
           </div>
         </>
       )}
+      {props.info &&
+        cared.map((l) => {
+          const p = app.persons.find((x) => x.id === l.person_id)
+          const n = nameOf(app.persons, String(l.person_id))
+          return (
+            // 명세 v4.24 X7L: 보호자 폰은 챙기는 사람 정보 — 가상 환자(폰 없음)는 이름 바꾸기
+            <div key={`info-${l.id}`} className="group">
+              <Choice
+                chev
+                icon={ICONS.pen}
+                title={p?.phone_kind === 'none' ? `${n} 이름 바꾸기` : `${n} 정보`}
+                sub={
+                  p?.phone_kind === 'none'
+                    ? '부르는 이름 · 태어난 해 · 병 · 기록 내보내기'
+                    : '병 이름 · 태어난 해 · 기록 내보내기'
+                }
+                testid={`info-${String(l.person_id)}`}
+                onClick={() => props.info!(String(l.person_id))}
+              />
+            </div>
+          )
+        })}
       {soleNames.length > 0 && (
         <p className="sub" id="sole-me">
           {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 그만 볼 수 없어요.
@@ -850,7 +892,7 @@ export function FamilyList(props: {
       )}
       {props.move && moveTargets.length > 0 && (
         // 명세 v4.21 X3 · B4 v4.17: 예전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
-        <div className="card row" data-testid="X3-move">
+        <div className="card row" data-testid="X7L-move">
           <span className="grow">
             <strong>새 폰 이어 주기</strong>
             <br />
@@ -858,7 +900,7 @@ export function FamilyList(props: {
           </span>
           <button
             className="btn text"
-            data-testid="X3-move-make"
+            data-testid="X7L-move-make"
             onClick={() =>
               moveTargets.length === 1 ? props.move!(moveTargets[0].id, moveTargets[0].who) : setPickMove(true)
             }
@@ -883,12 +925,9 @@ export function FamilyList(props: {
           ))}
         </Sheet>
       )}
-      <button className="btn answer" onClick={props.invite}>
-        ＋ 가족 초대 · 아이 폰 잇기
-      </button>
       {props.join && (
         // D-100: 가입된 폰도 가족이 보낸 초대(6자리 코드)를 받아 새 사람과 이어진다
-        <button className="btn text" data-testid="X3-join" onClick={props.join}>
+        <button className="btn text" data-testid="X7L-join" onClick={props.join}>
           받은 초대 코드 넣기 ›
         </button>
       )}
