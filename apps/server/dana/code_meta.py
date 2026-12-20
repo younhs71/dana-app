@@ -9,6 +9,7 @@
 """
 
 import re
+from collections.abc import Sequence
 
 from .schema_spec import ENUMS
 
@@ -65,12 +66,12 @@ GROUP_META: dict[str, tuple[str, str]] = {
 VALUE_META: dict[tuple[str, str], tuple[str, str]] = {}
 
 
-def _put(group: str, rows: list[tuple[str, str] | tuple[str, str, str]]) -> None:
+def _put(group: str, rows: Sequence[tuple[str, ...]]) -> None:
     for r in rows:
         VALUE_META[(group, r[0])] = (r[1], r[2] if len(r) > 2 else "")
 
 
-_ENTERED = [
+_ENTERED: list[tuple[str, ...]] = [
     ("self", "본인", "환자가 직접 적음"),
     ("guardian", "보호자", "보호자가 대신 적음('○○이 대신 적음')"),
     ("child_phone", "아이 폰", "아이 폰에서 적음"),
