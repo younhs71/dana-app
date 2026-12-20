@@ -266,7 +266,7 @@ export function InviteAccept(props: {
       )}
       {busy && (
         <p className="field-hint" data-testid="OGC-busy">
-          가족과 잇는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
+          가족과 연결하는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
         </p>
       )}
       {error && <FailNote text={error} />}
