@@ -104,7 +104,8 @@ ADMIN_APK_STATE = (409, "ADM0071", "지금 APK 판 상태에서는 할 수 없�
 
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
-SUPPORT_PHOTO = (413, "SUP0003", "사진은 3장까지, 한 장 2MB 이하(jpeg · png · webp)")
+SUPPORT_PHOTO = (413, "SUP0003", "사진은 {photo_max}장까지, 한 장 {photo_mb}MB 이하(jpeg · png · webp)")
+SUPPORT_BODY = (422, "SUP0004", "글은 {body_max}자까지 쓸 수 있어요")
 # 동기화
 SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 

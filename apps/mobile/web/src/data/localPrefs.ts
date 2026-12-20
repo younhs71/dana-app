@@ -92,7 +92,7 @@ export interface FamilyPhone {
   name: string
   tel: string
 }
-export const MAX_FAMILY_PHONES = 3
+// 가족 번호 칸 수는 설정 family_phone_max(기본 3). 줄여도 이미 적은 번호는 그대로 두고 새로 더하기만 화면(Phones)이 막는다
 
 export function parseFamily(raw: string | null): Record<string, FamilyPhone[]> {
   try {
@@ -106,13 +106,11 @@ export function parseFamily(raw: string | null): Record<string, FamilyPhone[]> {
 export function familyOf(raw: string | null, person: string | null | undefined): FamilyPhone[] {
   if (!person) return []
   const list = parseFamily(raw)[person]
-  return Array.isArray(list)
-    ? list.filter((f) => f && typeof f.tel === 'string' && f.tel).slice(0, MAX_FAMILY_PHONES)
-    : []
+  return Array.isArray(list) ? list.filter((f) => f && typeof f.tel === 'string' && f.tel) : []
 }
 
 export async function saveFamily(person: string, list: FamilyPhone[]) {
   const all = parseFamily(await localGet('family_phones'))
-  all[person] = list.slice(0, MAX_FAMILY_PHONES)
+  all[person] = list
   await localSet('family_phones', JSON.stringify(all))
 }

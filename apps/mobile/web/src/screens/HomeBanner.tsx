@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
+import { useFill } from '../data/settings'
 import { bannerMetric, closeBanner, loadBanners, type BannerItem } from '../data/notices'
 import { ICONS, Sheet } from '../ui/kit'
 import { done, useDoses } from './Dose'
@@ -13,6 +14,7 @@ import { at } from './HomeFirst'
  * 아이 화면 · 어르신 화면에는 두지 않는다(이 화면은 본인 · 보호자 홈).
  */
 export function HomeBanner(props: { open: (link: string) => void }) {
+  const fill = useFill()
   const app = useApp()
   const doses = useDoses()
   const asks = useRows('chat_message', app.person ? { person_id: app.person, state: 'open' } : null)
@@ -104,7 +106,7 @@ export function HomeBanner(props: { open: (link: string) => void }) {
                 setItems((l) => l.filter((x) => x.id !== ask.id))
               }}
             >
-              7일 동안 보지 않기
+              {fill('{hide_days}일 동안 보지 않기')}
             </button>
           </div>
         </Sheet>

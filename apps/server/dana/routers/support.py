@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import support
+from .. import knobs, support
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..deps import current_device
@@ -59,7 +59,7 @@ class TicketIn(BaseModel):
     kind: Literal["question", "bug"]
     category: str = Field(max_length=20)
     title: str | None = Field(default=None, max_length=support.MAX_TITLE)
-    body: str = Field(min_length=1, max_length=support.MAX_BODY)
+    body: str = Field(min_length=1, max_length=knobs.KNOBS["support_body_max"].hi)
     target_device: Literal["this", "child"] | None = None
     attachments: list[Photo] = Field(default_factory=list)
     device_info: DeviceInfo | None = None
@@ -67,7 +67,7 @@ class TicketIn(BaseModel):
 
 class MessageIn(BaseModel):
     id: str | None = Field(default=None, pattern=UUID)
-    body: str = Field(min_length=1, max_length=support.MAX_BODY)
+    body: str = Field(min_length=1, max_length=knobs.KNOBS["support_body_max"].hi)
 
 
 class FeedbackIn(BaseModel):
@@ -137,6 +137,7 @@ def more(tid: str, body: MessageIn, actor: Actor = Depends(current_actor), db: S
     support.require_on(db)
     pid = support.require_owner(actor)
     t = support.get_own(db, pid, tid)
+    support.check_body(db, body.body)
     support.add_message(db, pid, t, "user", body.body, body.id)
     db.flush()
     out = support.detail(db, t)

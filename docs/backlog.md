@@ -155,6 +155,7 @@
 - [x] 문서 개정: 데이터 사전 v4.20 · 명세 v4.29 2.8 · 요구사항 v4.11 · 관리자 설계안 v4.8(PR 문서만)
 - [x] 희성님 승인 12/20: 범위 · 알림 안전 값 하한(추천안) · architecture.md P-6. 남은 결정: 동의서 문구 연동 방식(약관 판 올림 확인)
 - [x] S0 기반(Opus): 레지스트리 23키 + 예약 8(knobs.py) · `/v1/app/version` settings 블록 · 앱 data/settings.ts(useSetting · fillText · 폰 저장)
+- [x] S2 동의서·보관(Sonnet, 12/20): 동의서 숫자 바뀔 때만 약관 판 올림·다시 동의, erase_days·push_ttl_min·문의 보관·한도·배너·미루기·사전 주기·가족 폰 수·투약일수 확인을 설정값으로, 관리자 ⑪ 줄 3개 열림
 - [x] S1 문구 어긋남(Sonnet, 12/20): 앱·서버 오류·G1 페이지·관리자 문구 속 7일·10분·24시간·30분을 자리표시자로, family_transfer_minutes·late_notice_min 새로 연결, 관리자 ⑪에서 두 키 열림
 - [ ] S2 동의서 · 보관(Sonnet) · S3 알림 값(Opus) — 개발 스레드는 시작 전 목록 제안 · 승인
 - [ ] S4 폰(Kotlin) 읽기는 다음 네이티브(APK) 변경 때, S5 관리자 임계값은 마지막

@@ -10,7 +10,7 @@ import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
 import { collect, toCsv, toJson } from '../data/exportRecords'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { CONSENT_TEXT_VERSION, failMessage, FamilyError, type PhoneInfo } from '../data/people'
+import { consentTextVersion, failMessage, FamilyError, type PhoneInfo } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
@@ -419,7 +419,7 @@ export function MyInfo(props: {
   for (const c of consents) if (!latest.has(String(c.kind))) latest.set(String(c.kind), c)
   // D-029: 전화번호가 들어가기 전 문구에 동의했으면, 새 문구에 다시 동의하기 전까지 번호를 새로 적지 않는다
   const sens = latest.get('sensitive')
-  const oldText = !!sens?.granted && String(sens.text_version) !== CONSENT_TEXT_VERSION
+  const oldText = !!sens?.granted && String(sens.text_version) !== consentTextVersion()
   const self = subjectId === app.me
   const subjectName = String(me.display_name ?? '')
   const who = self ? '내' : `${subjectName}의`
@@ -566,7 +566,7 @@ export function MyInfo(props: {
               <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
               <small className="sub" style={{ display: 'block' }}>
                 {c.granted ? '동의함' : '거둠'} · {monthDay(localDay(c.at))} · {nameOf(app.persons, String(c.given_by))}
-                {String(c.text_version) !== CONSENT_TEXT_VERSION ? ' · 예전 문구' : ''}
+                {String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
               </small>
             </span>
             {(c.kind === 'sensitive' || c.kind === 'overseas') && (
@@ -574,7 +574,7 @@ export function MyInfo(props: {
                 {read === c.kind ? '접기' : '문구'}
               </button>
             )}
-            {canManage && !!c.granted && String(c.text_version) !== CONSENT_TEXT_VERSION && (
+            {canManage && !!c.granted && String(c.text_version) !== consentTextVersion() && (
               <button className="btn small primary" onClick={() => setAsk({ kind: String(c.kind), granted: true })}>
                 새 문구 동의
               </button>

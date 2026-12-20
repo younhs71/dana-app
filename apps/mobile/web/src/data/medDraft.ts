@@ -3,6 +3,7 @@ import { addDays } from '../app/time'
 import type { Checked, DrugDict } from './drugDict'
 import type { Envelope } from './envelope'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from './planner'
+import { setting } from './settings'
 import { newId } from './store'
 import { itemLiveOn, stoppedMedIds } from './medPeriod'
 import { DOSE_NAMESPACE, uuid5 } from './uuid5'
@@ -79,7 +80,7 @@ export interface DraftMed {
 }
 
 /** 사진에서 읽은 며칠분이 이 값을 넘으면 노랑으로 확인을 부탁한다(희성님 12/13: 206일·140일은 맞는 값, 막지 않고 확인만) */
-export const DAYS_CHECK_OVER = 90
+export const daysCheckOver = () => setting('med_days_check_over') // 기본 90
 
 /** 화면에 보이는 약 이름: 뒤 괄호(성분명 등)를 뺀 짧은 이름. 저장 이름·품목 코드는 그대로 */
 export const shortName = (name: string): string => name.replace(/\s*[(（].*$/, '').trim() || name
@@ -381,7 +382,7 @@ export function fromRead(
       ...(c.itemSeq && !c.needsCheck ? { registry: c.itemSeq } : {}),
       unit: c.unit || '정',
       days: prn ? null : days,
-      ...(!prn && days !== null && days !== undefined && days > DAYS_CHECK_OVER ? { daysCheck: true } : {}),
+      ...(!prn && days !== null && days !== undefined && days > daysCheckOver() ? { daysCheck: true } : {}),
       repeat: DAILY,
       lines,
       ...(prn ? { prn: { maxPerDay: times ?? null } } : {}),

@@ -1560,12 +1560,13 @@ function AgreeItem(props: {
 }
 
 export function ConsentTable(props: { rows: ConsentRow[] }) {
+  const fill = useFill()
   return (
     <dl>
       {props.rows.map((r) => (
         <div key={r.k}>
           <dt>{r.k}</dt>
-          <dd>{r.v}</dd>
+          <dd>{fill(r.v)}</dd>
         </div>
       ))}
     </dl>

@@ -5,7 +5,7 @@ import type { DrugHit, DrugInfo, PillQuery } from './drugs'
 import { pillQueryString } from './drugs'
 import { newId, type Store } from './store'
 import { now, nowDate } from '../app/clock'
-import { setting } from './settings'
+import { setting, SETTING_DEFAULTS } from './settings'
 
 /** 사람 만들기·동의(OGN·OP1~OP5a). 사람은 서버가 만들고(기본값 포함) 폰은 받아 온다(데이터모델 D1) */
 export interface PersonInput {
@@ -237,13 +237,24 @@ async function syncStep(store: Store) {
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
 export const CONSENT_TEXT_VERSION = 'dana-1.0-2026-12-06'
 
+/**
+ * 지금 동의 문구 판. 문구 속 기간 숫자(지우기 erase_days · 알림 보관 push_ttl_min)가 기본값이면 위 판 그대로(이미 동의한 사람은
+ * 다시 묻지 않는다), 하나라도 바뀌면 '-e60-p30'처럼 꼬리표가 붙어 판이 올라가고 다시 동의를 받는다. 서버 knobs.consent_suffix와 같은 규칙.
+ */
+export function consentTextVersion(): string {
+  let tail = ''
+  if (setting('erase_days') !== SETTING_DEFAULTS.erase_days) tail += `-e${setting('erase_days')}`
+  if (setting('push_ttl_min') !== SETTING_DEFAULTS.push_ttl_min) tail += `-p${setting('push_ttl_min')}`
+  return CONSENT_TEXT_VERSION + tail
+}
+
 async function writeConsent(
   store: Store,
   personId: string,
   givenBy: string,
   kinds: string[],
   granted: boolean,
-  textVersion = CONSENT_TEXT_VERSION,
+  textVersion = consentTextVersion(),
 ) {
   const at = nowDate().toISOString()
   for (const kind of kinds) {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../app/context'
 import { now as nowMs } from '../app/clock'
+import { CONSENT_TEXT_VERSION, consentTextVersion } from '../data/people'
+import { useFill } from '../data/settings'
 import {
   canDefer,
   deferReconsent,
@@ -179,6 +181,7 @@ export function ConsentAgain(props: {
   onLater: () => void
   full: (kind: DocKind) => void
 }) {
+  const fill = useFill()
   const [ok, setOk] = useState(false)
   const later = canDefer(props.doc.version)
   const rows = props.doc.changes
@@ -205,7 +208,9 @@ export function ConsentAgain(props: {
           )}
           <p className="foot-note">
             {later
-              ? '한 번, 7일 동안 미룰 수 있어요. 그 뒤엔 가족과 나누기만 멈추고 알람 · 기록은 이 폰에서 계속돼요'
+              ? fill(
+                  '한 번, {defer_days}일 동안 미룰 수 있어요. 그 뒤엔 가족과 나누기만 멈추고 알람 · 기록은 이 폰에서 계속돼요',
+                )
               : '동의하기 전에도 알람 · 기록은 이 폰에서 계속돼요. 가족과 나누기는 동의한 뒤에 연결돼요'}
           </p>
         </>
@@ -255,6 +260,13 @@ export function usePendingDoc(enabled: boolean): [PendingDoc | null, () => void]
   return [done ? null : doc, () => setDone(true)]
 }
 
+/** 기간 숫자 바뀜으로 올라간 판(꼬리표)이면 앱의 동의 문구 판으로 적는다(더보기 '예전 문구' 표시와 맞추려고) */
+function versionToWrite(docVersion: string): string {
+  const mine = consentTextVersion()
+  const tail = mine.slice(CONSENT_TEXT_VERSION.length)
+  return tail && docVersion.endsWith(tail) ? mine : docVersion
+}
+
 /** X14c 한 흐름: 바뀐 부분 → (처리방침 전체 X14b) → 동의 · 나중에. 끝나면 onDone */
 export function ConsentFlow(props: { doc: PendingDoc; onDone: () => void }) {
   const app = useApp()
@@ -267,7 +279,7 @@ export function ConsentFlow(props: { doc: PendingDoc; onDone: () => void }) {
       onAgree={() => {
         if (app.me)
           void app.people
-            .consent(app.me, app.me, ['sensitive', 'overseas'], true, props.doc.version)
+            .consent(app.me, app.me, ['sensitive', 'overseas'], true, versionToWrite(props.doc.version))
             .then(() => app.bump())
             .catch(() => undefined)
         props.onDone()
