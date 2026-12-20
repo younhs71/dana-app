@@ -77,6 +77,11 @@ export interface DraftMed {
   nameChoices?: string[]
   /** 노란 '확인해 주세요': 사진에서 읽은 며칠분이 90일을 넘음(오인식 가능, 맞으면 그대로 저장) */
   daysCheck?: boolean
+  /**
+   * 노란 '확인해 주세요': 용법 글(아침 · 저녁 · 취침 전…) 없이 하루 횟수만으로 정한 1 · 2회 칸(희성님 12/20, D-1220-OCR1).
+   * 1회는 아침, 2회는 아침 · 저녁이 기본이지만 약마다 다를 수 있어 한 번 확인받는다. 고치기에서 저장하면 지운다
+   */
+  slotCheck?: boolean
 }
 
 /** 사진에서 읽은 며칠분이 이 값을 넘으면 노랑으로 확인을 부탁한다(희성님 12/13: 206일·140일은 맞는 값, 막지 않고 확인만) */
@@ -289,6 +294,7 @@ export function pending(d: Draft): { text: string; medId: string }[] {
     if (m.lines.some((l) => l.askTime)) out.push({ text: `${shortName(m.name)} 알림 시각`, medId: m.id })
     if (m.lines.some((l) => l.guess)) out.push({ text: `${shortName(m.name)} 1회 양(추정)`, medId: m.id })
     if (m.daysCheck) out.push({ text: `${shortName(m.name)} 며칠분(${m.days}일)`, medId: m.id })
+    if (m.slotCheck) out.push({ text: `${shortName(m.name)} 먹는 때(추정)`, medId: m.id })
   }
   return out
 }
@@ -329,6 +335,7 @@ export function mergeSame(list: DraftMed[]): DraftMed[] {
     ].map((l) => (l.days === days ? { ...l, days: undefined } : l))
     into.days = days
     if (m.daysCheck) into.daysCheck = true
+    if (m.slotCheck) into.slotCheck = true
     const order = SLOTS5
     into.lines.sort((a, b) => order.indexOf(a.slot!) - order.indexOf(b.slot!))
   }
@@ -383,6 +390,7 @@ export function fromRead(
       unit: c.unit || '정',
       days: prn ? null : days,
       ...(!prn && days !== null && days !== undefined && days > daysCheckOver() ? { daysCheck: true } : {}),
+      ...(!prn && !c.when?.slots.length && (times === 1 || times === 2) ? { slotCheck: true } : {}),
       repeat: DAILY,
       lines,
       ...(prn ? { prn: { maxPerDay: times ?? null } } : {}),
