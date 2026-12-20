@@ -360,7 +360,10 @@ export function fromRead(
   const read: DraftMed[] = meds.map((c) => {
     const times = c.times ?? env.timesPerDay
     // 용법 글에서 칸을 읽었으면 그 칸(D-B3-05), 아니면 하루 횟수로 기본 칸(CR-03)
-    const slots = c.when?.slots.length ? c.when.slots : slotsForTimes(times)
+    const allBefore = Boolean(c.when?.allBefore) && !c.when?.slots.length
+    const baseSlots = c.when?.slots.length ? c.when.slots : slotsForTimes(times)
+    // '식전'만 적힌 용법: 아침은 '아침 식전' 칸, 점심 · 저녁은 식전 시각 확인(ER-08)
+    const slots = allBefore ? baseSlots.map((s) => (s === 'morning' ? 'before_breakfast' : s)) : baseSlots
     const prn = Boolean(c.when?.prn) && !c.when?.slots.length
     const siblings = dict && !c.needsCheck && !c.strengthSure ? dict.siblings(c.name) : []
     // 희성님 12/19: 알약(정 · 캡슐)은 봉투에 함량이 없으면 묻지 않고 이름만 넣는다. 함량 형제는 참고로만 두고
@@ -381,7 +384,9 @@ export function fromRead(
     const lines = prn
       ? linesFor(['morning'], guess ? 1 : c.amount, guess)
       : linesFor(slots, guess ? 1 : c.amount, guess).map((l) =>
-          c.when?.before.includes(l.slot!) && (l.slot === 'lunch' || l.slot === 'dinner') ? { ...l, askTime: true } : l,
+          (allBefore || c.when?.before.includes(l.slot!)) && (l.slot === 'lunch' || l.slot === 'dinner')
+            ? { ...l, askTime: true }
+            : l,
         )
     return {
       id: newId(),
