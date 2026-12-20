@@ -48,6 +48,24 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("transfer_hours", "code_tries", "family_transfer_minutes"),
     ),
+    "erase": (
+        "탈퇴 뒤 지우기",
+        "'기록 모두 지우기' 뒤 서버에서 실제로 지우기까지(동의서 ① 속 숫자 — 바꾸면 약관 판이 올라가 다시 동의)",
+        "OP5a · 처리방침",
+        "no",
+        "security",
+        "server",
+        ("erase_days", "push_ttl_min"),
+    ),
+    "support_limits": (
+        "문의 한도",
+        "문의 보관 기간과 본문 글자 · 사진 장 수 · 사진 크기",
+        "X12a · X13",
+        "no",
+        "normal",
+        "server",
+        ("support_keep_days", "support_body_max", "support_photo_max", "support_photo_mb"),
+    ),
     "reask": ("다시 묻는 간격(아이)", "아이가 답하지 않으면 다시 묻는 간격", "F5", "new", "alarm", "app", ()),
     "guardian_after": (
         "엄마에게 알릴 때",
@@ -69,7 +87,24 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     ),
     "quiet": ("조용한 시간 · 하루 상한", "약 알림 말고 다른 알림을 쉬는 시간", "앱 2.4", "no", "normal", "app", ()),
     "chat_keep": ("대화 보관 기간", "대화방 글을 폰에 남겨 두는 기간", "X16", "yes", "normal", "app", ()),
-    "dict_refresh": ("약 사전 새로고침", "폰이 약 사전을 다시 받는 주기", "MNA1 · MN2", "no", "normal", "app", ()),
+    "dict_refresh": (
+        "약 사전 새로고침",
+        "폰이 약 사전을 다시 받는 주기",
+        "MNA1 · MN2",
+        "no",
+        "normal",
+        "server",
+        ("drug_dict_refresh_days",),
+    ),
+    "app_limits": (
+        "앱 안 기간 · 한도",
+        "배너 안 보기 · 다시 동의 미루기 기간, 가족 폰 번호 칸 수, 투약일수 확인(노랑) 기준",
+        "H1 · X14c · X3 · MN2",
+        "no",
+        "normal",
+        "server",
+        ("banner_hide_days", "consent_defer_days", "family_phone_max", "med_days_check_over"),
+    ),
     "tick": ("tick 주기", "서버 주기 작업(알림 · 밤 마감) 간격", "서버(조회만)", "no", "ops", "server", ()),
 }
 
@@ -82,12 +117,22 @@ def _setting_value(db: Session, key: str) -> str:
             f"{kv('transfer_hours')}시간 · 1회 · {kv('code_tries')}번 틀리면 {kv('invite_code_minutes')}분 잠금"
             f" · 가족 도움 번호 {kv('family_transfer_minutes')}분"
         ),
+        "erase": f"{kv('erase_days')}일 뒤 지움 · 못 전한 알림 {kv('push_ttl_min')}분 뒤 버림",
+        "support_limits": (
+            f"보관 {kv('support_keep_days')}일 · 본문 {kv('support_body_max')}자 · 사진 {kv('support_photo_max')}장"
+            f" · {kv('support_photo_mb')}MB"
+        ),
+        "app_limits": (
+            f"배너 {kv('banner_hide_days')}일 · 미루기 {kv('consent_defer_days')}일"
+            f" · 가족 폰 {kv('family_phone_max')}개"
+            f" · 투약일수 {kv('med_days_check_over')}일 초과 확인"
+        ),
         "reask": "새 가족 처음 값 30분 (10 · 20 · 30 · 60)",
         "guardian_after": f"처음 값 {kv('late_notice_min')}분 (15 · 30 · 60 · 알리지 않기) · 20분 안팎 늦을 수 있음",
         "guardian_mode": "기록 없을 때만 (매번 · 받지 않음)",
         "quiet": "22~07시 · 약 알림 빼고 3개",
         "chat_keep": "7일 (하루 · 3일 · 30일 · 90일)",
-        "dict_refresh": "7일 (앱 시작 때 판 비교는 F-06)",
+        "dict_refresh": f"{kv('drug_dict_refresh_days')}일 (앱 시작 때 판 비교는 F-06)",
         "tick": "20분 · 24시간",
     }[key]
 

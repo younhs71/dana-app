@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp } from '../app/context'
-import { familyOf, MAX_FAMILY_PHONES, saveFamily, useLocalPref, type FamilyPhone } from '../data/localPrefs'
+import { familyOf, saveFamily, useLocalPref, type FamilyPhone } from '../data/localPrefs'
 import { telHref, telOnly, telShow } from '../data/tel'
+import { useSetting } from '../data/settings'
 import { Screen, Sheet } from '../ui/kit'
 
 /**
@@ -110,6 +111,7 @@ export function EmergencyPhones(props: { onBack: () => void }) {
   const person = app.person
   const me = app.persons.find((p) => p.id === person)
   const list = useFamilyPhones(person)
+  const max = useSetting('family_phone_max')
   const [edit, setEdit] = useState<{ i: number | null; name: string; tel: string } | null>(null)
   const [hospital, setHospital] = useState('')
   const [note, setNote] = useState('')
@@ -143,7 +145,7 @@ export function EmergencyPhones(props: { onBack: () => void }) {
       title={person === app.me ? '급할 때 걸 번호' : `급할 때 걸 번호 · ${nameOf(app.persons, person)}`}
       onBack={props.onBack}
     >
-      <p className="section">가족 · {MAX_FAMILY_PHONES}명까지</p>
+      <p className="section">가족 · {max}명까지</p>
       <div className="group">
         {list.length === 0 && <p className="sub pad">아직 적은 번호가 없어요</p>}
         {list.map((f, i) => (
@@ -163,7 +165,7 @@ export function EmergencyPhones(props: { onBack: () => void }) {
           </div>
         ))}
       </div>
-      {list.length < MAX_FAMILY_PHONES && (
+      {list.length < max && (
         <button className="btn answer" data-testid="X7a-add" onClick={() => setEdit({ i: null, name: '', tel: '' })}>
           ＋ 가족 번호 더하기
         </button>

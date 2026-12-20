@@ -7,6 +7,7 @@
  * - 브라우저(개발)는 서버가 없어 빈 목록. 화면 캡처(?demo)만 와이어프레임 B4 v4.5의 견본 글을 보인다.
  */
 import type { ApiRequest, ApiResponse } from '../api/client'
+import { setting } from './settings'
 
 export interface NoticeItem {
   id: string
@@ -170,11 +171,13 @@ export async function loadBanners(nowMs: number): Promise<BannerItem[]> {
   return items.filter((b) => !hide[b.id] || hide[b.id] <= nowMs).slice(0, 3)
 }
 
-/** 배너 닫기: days 0은 오늘만(다음 날 새벽부터 다시), 7은 7일 동안 보지 않기 */
+/** 배너 닫기: days 0은 오늘만(다음 날 새벽부터 다시), 그 밖(7)은 설정 banner_hide_days(기본 7)일 동안 보지 않기 */
 export function closeBanner(id: string, days: 0 | 7, nowMs: number) {
   const d = new Date(nowMs)
   const until =
-    days === 0 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() : nowMs + 7 * 24 * 3600 * 1000
+    days === 0
+      ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
+      : nowMs + setting('banner_hide_days') * 24 * 3600 * 1000
   try {
     localStorage.setItem(CLOSED_KEY, JSON.stringify({ ...closed(), [id]: until }))
   } catch {
@@ -215,12 +218,15 @@ function deferredUntil(): Record<string, number> {
     return {}
   }
 }
-/** '나중에 할게요': 이 판은 7일 동안 한 번만 미룬다(두 번째 미루기는 없다) */
+/** '나중에 할게요': 이 판은 consent_defer_days(기본 7)일 동안 한 번만 미룬다(두 번째 미루기는 없다) */
 export function deferReconsent(version: string, nowMs: number): boolean {
   const cur = deferredUntil()
   if (cur[version]) return false
   try {
-    localStorage.setItem(DEFER_KEY, JSON.stringify({ ...cur, [version]: nowMs + 7 * 24 * 3600 * 1000 }))
+    localStorage.setItem(
+      DEFER_KEY,
+      JSON.stringify({ ...cur, [version]: nowMs + setting('consent_defer_days') * 24 * 3600 * 1000 }),
+    )
   } catch {
     // 저장이 안 되면 이번에만
   }

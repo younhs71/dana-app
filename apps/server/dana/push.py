@@ -61,8 +61,8 @@ class Fcm:
 
     def try_send(self, device_token: str, kind: str = "sync") -> tuple[bool, str]:
         """보내고 (성공, 이유). 이유는 FCM 오류 이름(UNREGISTERED·SENDER_ID_MISMATCH 등)만 — 토큰·키는 넣지 않는다"""
-        # 전하지 못한 알림은 1시간 뒤 버린다(동의 문구 ② 보관 기간과 같게)
-        android = {"priority": "high", "ttl": "3600s"}
+        # 전하지 못한 알림은 push_ttl_min(기본 1시간) 뒤 버린다(동의 문구 ② 보관 기간과 같게)
+        android = {"priority": "high", "ttl": f"{ttl_min() * 60}s"}
         msg = {"message": {"token": device_token, "data": {"t": kind}, "android": android}}
         url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
         req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST")  # noqa: S310
@@ -84,6 +84,28 @@ class Fcm:
         except Exception as e:  # noqa: BLE001 — 신호가 실패해도 기록은 다음 동기화 때 간다
             log.warning("fcm send failed %s", type(e).__name__)
             return False, type(e).__name__
+
+
+_TTL: tuple[float, int] | None = None
+
+
+def ttl_min() -> int:
+    """전하지 못한 알림을 서버가 쥐는 분(설정 push_ttl_min). 1분 동안은 읽어 둔 값을 쓰고, 못 읽으면 기본값"""
+    global _TTL  # noqa: PLW0603
+    from . import knobs
+
+    if _TTL is not None and _TTL[0] > time.time():
+        return _TTL[1]
+    v = knobs.KNOBS["push_ttl_min"].default
+    try:
+        from .db import session_factory
+
+        with session_factory()() as db:
+            v = knobs.value(db, "push_ttl_min")
+    except Exception:  # noqa: BLE001 — 값을 못 읽어도 알림은 나간다
+        log.warning("push ttl setting unreadable, using default")
+    _TTL = (time.time() + 60, int(v))  # type: ignore[arg-type]
+    return _TTL[1]
 
 
 @lru_cache

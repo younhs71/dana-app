@@ -10,7 +10,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import legal, rows
+from . import knobs, legal, rows
 from .models import Banner, Notice, NoticeRead, PolicyDoc
 from .schema import TABLES
 
@@ -92,13 +92,13 @@ def banners(db: Session, now: datetime | None = None) -> list[dict]:
 # ── 문서 판(F-07)
 
 
-def _doc_json(d: PolicyDoc) -> dict:
+def _doc_json(d: PolicyDoc, db: Session | None = None) -> dict:
     return {
         "kind": d.kind,
         "title": d.title,
         "version": d.version,
         "effective": d.effective,
-        "body": d.body,
+        "body": knobs.fill(db, d.body),
         "changes": d.changes,
         "reconsent_required": bool(d.reconsent_required),
     }
@@ -112,8 +112,16 @@ def latest_doc(db: Session, kind: str) -> dict:
         .limit(1)
     ).first()
     if d is not None:
-        return _doc_json(d)
-    return legal.load(kind) | {"changes": "", "reconsent_required": False}
+        return _doc_json(d, db)
+    # 첫 판(파일): 글 속 {erase_days}일은 지금 설정값으로, 동의서 속 기간 숫자가 바뀌었으면 판 꼬리표가 붙어 올라간다
+    doc = legal.load(kind)
+    suffix = knobs.consent_suffix(db) if kind == "privacy" else ""
+    return doc | {
+        "body": knobs.fill(db, doc["body"]),
+        "version": doc["version"] + suffix,
+        "changes": "보관 기간 숫자가 바뀌었어요." if suffix else "",
+        "reconsent_required": bool(suffix),
+    }
 
 
 def pending_consents(db: Session, pid: str) -> list[dict]:
@@ -132,5 +140,11 @@ def pending_consents(db: Session, pid: str) -> list[dict]:
         sa.select(PolicyDoc).where(PolicyDoc.published.is_(True), PolicyDoc.reconsent_required.is_(True))
     ):
         if d.version != last[0]:
-            out.append(_doc_json(d))
+            out.append(_doc_json(d, db))
+    # 첫 판(파일)이 숫자가 바뀐 채 올라간 경우: 이 사람이 동의한 문구 판에 그 꼬리표가 없으면 다시 동의
+    suffix = knobs.consent_suffix(db)
+    if suffix and not str(last[0]).endswith(suffix):
+        doc = latest_doc(db, "privacy")
+        if doc["version"].endswith(suffix) and all(x["version"] != doc["version"] for x in out):
+            out.append(doc)
     return out

@@ -14,13 +14,23 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, record_lines, rows, support
+from . import crypto, errors, knobs, record_lines, rows, support
 from .access import Actor, bypass
 from .alerts import _guardian_name
 from .models import Device
 from .schema import TABLES
 
-ERASE_DAYS = 30
+ERASE_DAYS = 30  # 기본값(설정 erase_days) — 동의 문구 ① '30일 안에 지워요'와 같은 값
+
+
+def _erase_days(db: Session) -> tuple[int, datetime | None]:
+    """지금 지우기 유예(일)와 그 값을 마지막으로 바꾼 때(바꾼 적 없으면 None)"""
+    from .models import AdminSetting
+
+    days = knobs.value(db, "erase_days")
+    row = db.get(AdminSetting, "erase_days")
+    changed = rows._aware(row.updated_at) if row is not None and row.updated_at is not None else None
+    return days, changed
 
 
 def _links(db: Session, **where: str) -> list[Any]:
@@ -177,7 +187,7 @@ def erase(db: Session, actor: Actor, person_id: str) -> datetime:
             dev.revoked_at = now
             dev.revoke_reason = "erase"
             dev.push_token = None
-    return now + timedelta(days=ERASE_DAYS)
+    return now + timedelta(days=_erase_days(db)[0])
 
 
 def _person_tables() -> list[sa.Table]:
@@ -188,19 +198,24 @@ def _person_tables() -> list[sa.Table]:
 
 
 def purge(db: Session, now: datetime | None = None) -> int:
-    """주기 작업: 지운 지 30일 지난 사람의 기록 줄과 키를 실제로 지운다. 지운 사람 수."""
+    """주기 작업: 지운 지 erase_days(기본 30일) 지난 사람의 기록 줄과 키를 실제로 지운다. 지운 사람 수.
+
+    기간을 줄여도 이미 지운 사람의 기록을 바로 앞당겨 지우지 않는다: 값을 바꾸기 전에 지운 사람은
+    (그때 동의서가 약속한) 기본 30일과 새 값 중 긴 쪽을 기다린다."""
     now = now or rows.now()
+    days, changed = _erase_days(db)
     p, pk = TABLES["person"], TABLES["person_key"]
-    due = [
-        str(x)
-        for x in db.execute(
-            sa.select(p.c.id).where(
-                p.c.deleted_at.is_not(None),
-                p.c.deleted_at <= now - timedelta(days=ERASE_DAYS),
-                sa.exists().where(pk.c.person_id == p.c.id),
-            )
-        ).scalars()
-    ]
+    due = []
+    for pid_, deleted_at in db.execute(
+        sa.select(p.c.id, p.c.deleted_at).where(
+            p.c.deleted_at.is_not(None),
+            p.c.deleted_at <= now - timedelta(days=days),
+            sa.exists().where(pk.c.person_id == p.c.id),
+        )
+    ):
+        wait = max(days, ERASE_DAYS) if changed is not None and rows._aware(deleted_at) < changed else days
+        if rows._aware(deleted_at) <= now - timedelta(days=wait):
+            due.append(str(pid_))
     ap, cl = TABLES["alert_pref"], TABLES["care_link"]
     for pid in due:
         support.purge_person(db, pid)

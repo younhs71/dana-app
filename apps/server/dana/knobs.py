@@ -200,6 +200,21 @@ def fill(db: Session | None, text: str) -> str:
     return _HOLE.sub(one, text)
 
 
+# 동의서(소프트 ① · ②)와 처리방침에 숫자로 적힌 설정 키. 이 값이 기본값에서 달라지면 약관 판이 올라간다(희성님 12/20)
+CONSENT_KEYS = ("erase_days", "push_ttl_min")
+
+
+def consent_suffix(db: Session | None) -> str:
+    """동의 문구 판 꼬리표. 동의서 속 기간 숫자가 모두 기본값이면 ''(지금 판 그대로, 다시 묻지 않음),
+    하나라도 바뀌었으면 '-e60-p30'처럼 바뀐 값을 담아 판이 올라가게 한다. 앱 consentTextVersion()과 같은 규칙."""
+    parts = []
+    for key, tag in (("erase_days", "e"), ("push_ttl_min", "p")):
+        v, d = value(db, key), KNOBS[key].default
+        if v != d:
+            parts.append(f"-{tag}{v}")
+    return "".join(parts)
+
+
 def is_set(db: Session, key: str) -> bool:
     from .models import AdminSetting
 
