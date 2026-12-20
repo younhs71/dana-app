@@ -87,6 +87,7 @@ docs/  docs/arch/         설계 문서 · 아키텍처 별첨
 ## 6. 배포·운영 (요약)
 
 - PR → CI(바뀐 폴더 작업만) → CI 초록이면 main 병합(병합 때는 시험만, 배포 없음) → **짝수 정시(00·02·…·22시 KST) 예약 실행**이 마지막 성공 배포 이후 바뀐 곳만 한 번에 배포(서버·OTA·바뀐 때만 APK, `DANA_DEPLOY=on`일 때. 마이그레이션은 서버 배포 때 순서대로). 야간(20~09시 KST)에는 병합마다 바로 배포. 기준은 태그 `deployed`(마지막 배포 완료 커밋). 상 결함 긴급은 수동 실행(workflow_dispatch)으로 바로 배포. `.github/workflows/ci.yml`, 별첨 C.
+- 병합 방법(12/20): main은 병합 대기열(merge queue)을 쓴다. 스레드는 CI가 초록이면 `gh pr merge <번호> --squash --auto`(또는 `gh api repos/{owner}/{repo}/pulls/{n}/ccr/auto_merge -X PUT -f merge_method=squash`)로 대기열에 넣는다 — 대기열이 최신 main 위에서 다시 시험(merge_group 실행, 배포 없음)한 뒤 한 줄로 하나씩 병합하므로 소스가 겹치지 않는다. 대기열에서 빠지면(시험 실패·충돌) 브랜치를 고쳐 다시 넣는다.
 - 환경: 로컬 · CI · 가족용(Azure 일본 동부). 파일럿 환경은 [미확정](Q-27).
 - 백업: PostgreSQL 자동 7일, Key Vault 소프트 삭제 90일. 별첨 F.
 - 로그 저장소 없음(0원). 확인은 `/healthz`·`/readyz`·Server-Timing.
