@@ -40,7 +40,7 @@ def test_same_id_push_overwrites_one_row(family):  # noqa: ANN001
 
 
 @pytest.mark.scenario("UT-SV-17")
-def test_drug_search_needs_two_chars_and_returns_ten(client, db):  # noqa: ANN001
+def test_drug_search_needs_two_chars_and_returns_ten(client, db):  # noqa: ANN001, F811
     from dana import drugs
 
     items = [
