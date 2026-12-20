@@ -32,6 +32,20 @@ object AlarmScheduler {
     const val CARE = "care"
     const val EXTRA_TITLE = "title"
     const val EXTRA_TEXT = "text"
+    const val EXTRA_AT = "at"
+    private const val META_RANG = "alarm.rang"
+
+    /** 본 알람이 울린 회차 · 시각(폰 DB local_meta, 사본을 비워도 남음) */
+    fun rang(d: DanaDb): List<String> = runCatching { d.metaGet(META_RANG) }.getOrNull()
+        ?.split('\n')
+        ?.filter { it.isNotBlank() }
+        ?: emptyList()
+
+    @Synchronized
+    fun markRang(d: DanaDb, occurrenceId: String, at: Long) {
+        val next = AlarmRules.addRang(rang(d), AlarmRules.rangKey(occurrenceId, at))
+        runCatching { d.metaPut(META_RANG, next.joinToString("\n")) }
+    }
 
     /** lateOk=false: 하루 한 번 다시 걸 때는 방금 울린 회차를 늦은 알람으로 또 울리지 않는다 */
     @Synchronized
@@ -54,6 +68,7 @@ object AlarmScheduler {
         val preMs = LocalPrefs.preMinutes(context) * 60_000L
         val againMs = LocalPrefs.againMinutes(context) * 60_000L
         val made = repo.madeAt(me)
+        val rung = rang(d).toSet()
         for (i in 0..DAYS) {
             for (o in repo.plan(me, today.plusDays(i))) {
                 val st = repo.state(o.id)
@@ -63,9 +78,11 @@ object AlarmScheduler {
                 val planned = st?.second ?: o.plannedAtMillis
                 // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
                 val at = AlarmRules.mainAt(planned, st?.second, prefs.onTime, preMs)
-                if (AlarmRules.scheduleMain(at, now) && (lateOk || at > now)) {
+                val wasRung = AlarmRules.rangKey(o.id, at) in rung
+                val ring = AlarmRules.scheduleMain(at, now) && (lateOk || at > now)
+                if (ring && AlarmRules.lateRing(at, now, wasRung)) {
                     val code = (o.id.hashCode() and 0x7fffffff)
-                    set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet)
+                    set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet, at)
                     slot(d, o.id, me, at, "dose", o.quiet, code)
                 }
                 // X5 미리 알림(정각도 켰을 때만 따로, 조용히)
@@ -176,13 +193,22 @@ object AlarmScheduler {
         }
     }
 
-    fun set(context: Context, am: AlarmManager, at: Long, occurrenceId: String, code: Int, quiet: Boolean) {
+    fun set(
+        context: Context,
+        am: AlarmManager,
+        at: Long,
+        occurrenceId: String,
+        code: Int,
+        quiet: Boolean,
+        due: Long = at
+    ) {
         val pi = PendingIntent.getBroadcast(
             context,
             code,
             Intent(context, AlarmReceiver::class.java)
                 .putExtra(EXTRA_OCCURRENCE, occurrenceId)
-                .putExtra("quiet", quiet),
+                .putExtra("quiet", quiet)
+                .putExtra(EXTRA_AT, due),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         if (am.canScheduleExactAlarms()) {
