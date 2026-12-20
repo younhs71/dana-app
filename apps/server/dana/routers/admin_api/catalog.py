@@ -48,7 +48,15 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("transfer_hours", "code_tries"),
     ),
-    "reask": ("다시 묻는 간격(아이)", "아이가 답하지 않으면 다시 묻는 간격", "F5", "new", "alarm", "app", ()),
+    "reask": (
+        "미루기 · 다시 묻는 간격 선택지",
+        "약 물음 '조금 있다가'(C9)와 아이 폰 '조금 뒤에'(F5)에 보이는 분 선택지",
+        "C9 · F5",
+        "new",
+        "alarm",
+        "app",
+        ("snooze_choices",),
+    ),
     "guardian_after": (
         "엄마에게 알릴 때",
         "환자 기록이 없을 때 보호자에게 알리기까지",
@@ -67,6 +75,33 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "app",
         (),
     ),
+    "alert_timing": (
+        "보호자 알림 시점",
+        "'매번' 알림을 약 시각부터 보낼 수 있는 폭과, 지난 약을 거슬러 알리지 않는 한계",
+        "S7 · 매번 알림",
+        "no",
+        "alarm",
+        "server",
+        ("on_time_window_min", "alert_lookback_hours"),
+    ),
+    "invite_nudge": (
+        "초대 안 열림 알림",
+        "보낸 초대를 며칠 동안 열지 않으면 만든 사람 방에 알리는지(SC13)",
+        "SC13",
+        "no",
+        "normal",
+        "server",
+        ("invite_unopened_days",),
+    ),
+    "record_window": (
+        "기록 시각 기준",
+        "약 시각 몇 시간 전부터 '먹었어요'를 받는지와, 예정과 몇 시간 넘게 차이 나면 '나중에 적음'인지",
+        "H1 · C1 · K2 · C10",
+        "no",
+        "normal",
+        "server",
+        ("early_record_hours", "late_record_hours"),
+    ),
     "quiet": ("조용한 시간 · 하루 상한", "약 알림 말고 다른 알림을 쉬는 시간", "앱 2.4", "no", "normal", "app", ()),
     "chat_keep": ("대화 보관 기간", "대화방 글을 폰에 남겨 두는 기간", "X16", "yes", "normal", "app", ()),
     "dict_refresh": ("약 사전 새로고침", "폰이 약 사전을 다시 받는 주기", "MNA1 · MN2", "no", "normal", "app", ()),
@@ -76,12 +111,20 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
 
 def _setting_value(db: Session, key: str) -> str:
     kv = lambda k: knobs.value(db, k)  # noqa: E731
+    sc = knobs.choices(db, "snooze_choices")
     return {
         "invite": f"링크 {kv('invite_link_days')}일 · 1회 / 코드 {kv('invite_code_minutes')}분",
         "transfer": (
             f"{kv('transfer_hours')}시간 · 1회 · {kv('code_tries')}번 틀리면 {kv('invite_code_minutes')}분 잠금"
         ),
-        "reask": "새 가족 처음 값 30분 (10 · 20 · 30 · 60)",
+        "reask": f"새 가족 처음 값 {knobs.snooze_default(sc)}분 ({' · '.join(str(m) for m in sc)})",
+        "alert_timing": (
+            f"약 시각부터 {kv('on_time_window_min')}분 안 · {kv('alert_lookback_hours')}시간 지난 약은 안 알림"
+        ),
+        "invite_nudge": f"보낸 지 {kv('invite_unopened_days')}일 · 링크가 살아 있을 때 한 번",
+        "record_window": (
+            f"약 시각 {kv('early_record_hours')}시간 전부터 · {kv('late_record_hours')}시간 넘게 차이 나면 나중에 적음"
+        ),
         "guardian_after": "30분 (15 · 30 · 60 · 알리지 않기) · 20분 안팎 늦을 수 있음",
         "guardian_mode": "기록 없을 때만 (매번 · 받지 않음)",
         "quiet": "22~07시 · 약 알림 빼고 3개",
@@ -89,6 +132,15 @@ def _setting_value(db: Session, key: str) -> str:
         "dict_refresh": "7일 (앱 시작 때 판 비교는 F-06)",
         "tick": "20분 · 24시간",
     }[key]
+
+
+def _plain(v: int | tuple[int, ...]) -> int | list[int]:
+    return list(v) if isinstance(v, tuple) else v
+
+
+def _shown(v: int | list[int]) -> int | str:
+    """저장 전 확인 · 감사 이력에 보이는 값: 목록은 '10 · 20 · 30 · 60'"""
+    return " · ".join(str(x) for x in v) if isinstance(v, list) else v
 
 
 def _alias(db: Session, admin_id: str | None) -> str | None:
@@ -121,8 +173,11 @@ def _settings(db: Session) -> list[dict]:
                         "key": kk,
                         "label": knobs.KNOBS[kk].label,
                         "unit": knobs.KNOBS[kk].unit,
-                        "value": knobs.value(db, kk),
-                        "default": knobs.KNOBS[kk].default,
+                        "value": knobs.current(db, kk),
+                        "default": _plain(knobs.KNOBS[kk].default),
+                        "list": knobs.KNOBS[kk].is_list,
+                        "n_lo": knobs.KNOBS[kk].n_lo,
+                        "n_hi": knobs.KNOBS[kk].n_hi,
                         "lo": knobs.KNOBS[kk].lo,
                         "hi": knobs.KNOBS[kk].hi,
                     }
@@ -314,7 +369,7 @@ class SettingIn(BaseModel):
     name_ko: str = Field(min_length=1, max_length=40)
     description: str = Field(default="", max_length=200)
     used_in: str = Field(default="", max_length=200)
-    values: dict[str, int] = Field(default_factory=dict)
+    values: dict[str, int | list[int]] = Field(default_factory=dict)
     reason: str = Field(default="", max_length=500)
     confirm: bool = False
 
@@ -330,21 +385,33 @@ def set_setting(
     if not body.name_ko.strip():
         raise errors.fail(errors.ADMIN_CODE_BAD)
     allowed = spec[6]
-    changes: dict[str, tuple[int, int]] = {}
+    changes: dict[str, tuple[int | list[int], int | list[int]]] = {}
     for k, v in body.values.items():
         if k not in allowed:
             raise errors.fail(errors.ADMIN_CODE_NOT_FOUND)
         kn = knobs.KNOBS[k]
-        if not kn.lo <= v <= kn.hi:
+        if kn.is_list:
+            # 목록 키: 항목 수 n_lo~n_hi · 항목 lo~hi · 겹침 없음(knobs.parse_list와 같은 규칙). 작은 것부터 저장
+            got = knobs.parse_list(kn, ",".join(str(x) for x in v)) if isinstance(v, list) else None
+            if got is None:
+                raise errors.fail(errors.ADMIN_SETTING_RANGE, key=k, lo=kn.lo, hi=kn.hi)
+            v = got
+        elif isinstance(v, list) or not kn.lo <= v <= kn.hi:
             raise errors.fail(errors.ADMIN_SETTING_RANGE, key=k, lo=kn.lo, hi=kn.hi)
-        now_v = knobs.value(db, k)
+        now_v = knobs.current(db, k)
         if v != now_v:
             changes[k] = (now_v, v)
     if changes and not body.confirm:
         raise errors.fail(
             errors.ADMIN_CONFIRM_CORE,
             changes=[
-                {"key": k, "label": knobs.KNOBS[k].label, "unit": knobs.KNOBS[k].unit, "before": a, "after": b}
+                {
+                    "key": k,
+                    "label": knobs.KNOBS[k].label,
+                    "unit": knobs.KNOBS[k].unit,
+                    "before": _shown(a),
+                    "after": _shown(b),
+                }
                 for k, (a, b) in changes.items()
             ],
         )
@@ -356,14 +423,17 @@ def set_setting(
     m.description = body.description.strip()
     m.used_in = body.used_in.strip()
     for k, (_, v) in changes.items():
+        text = ",".join(str(x) for x in v) if isinstance(v, list) else str(v)
         row = db.get(AdminSetting, k)
         if row is None:
-            row = AdminSetting(key=k, value=str(v))
+            row = AdminSetting(key=k, value=text)
             db.add(row)
-        row.value = str(v)
+        row.value = text
         row.updated_by = admin.id
         row.updated_at = history.now()
-    said = " · ".join(f"{knobs.KNOBS[k].label} {a}→{b}{knobs.KNOBS[k].unit}" for k, (a, b) in changes.items())
+    said = " · ".join(
+        f"{knobs.KNOBS[k].label} {_shown(a)}→{_shown(b)}{knobs.KNOBS[k].unit}" for k, (a, b) in changes.items()
+    )
     target = f"{key}{(' ' + said) if said else ''}"[:200]
     record(db, admin, action="setting_set", target=target, reason=body.reason or "설정 한글 메타", ok=True)
     db.commit()

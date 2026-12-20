@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import alerts, guardian, history, rows
+from . import alerts, guardian, history, knobs, rows
 from . import schema_spec as spec
 from .access import CHILD_IF_SHOWN, Actor
 from .schema import INFO, SYNC_COUNTER, SYNC_TABLES, TABLES
@@ -26,7 +26,6 @@ MAX_PUSH = 500
 # 같은 자리에 id가 하나로 정해진 줄(uuid5): 지운 뒤 다시 만들면 되살림(D-095)
 REVIVE_DELETED = {"dose_exception"}
 FUTURE_SLACK = timedelta(minutes=1)
-LATE_AFTER = timedelta(hours=2)
 _NS = uuid.UUID(spec.DOSE_NAMESPACE)
 
 # 폰이 sync로 만들 수 없는 표(전용 API가 있거나 서버만 씀)
@@ -115,7 +114,9 @@ def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict
     if table == "phrase" and new and out.get("kind") == "cheer":
         out["guardian_id"] = actor.person_id  # C-2(12/13 재결정): 응원 문구는 보호자마다 따로 — 주인은 쓴 사람
     if table == "dose_occurrence" and out.get("taken_at") is not None and out.get("planned_at") is not None:
-        out["late_entry"] = abs(out["taken_at"] - out["planned_at"]) > LATE_AFTER
+        # '나중에 적음': 예정과 n시간 넘게 차이(설정 키 late_record_hours, 기본 2시간 · S3)
+        late_after = timedelta(hours=knobs.value(db, "late_record_hours"))
+        out["late_entry"] = abs(out["taken_at"] - out["planned_at"]) > late_after
     if table == "medication" and out.get("prescribed_date") and out.get("days_supply"):
         # D-083: 폰이 끝날을 함께 보내면(앞 약 끝난 다음 날부터 이어서 · 오래된 봉투는 오늘부터) 그 날을 쓴다
         computed = out["prescribed_date"] + timedelta(days=out["days_supply"] - 1)

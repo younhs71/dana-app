@@ -164,3 +164,27 @@ export function resetSettings(): void {
   now = null
   listeners.forEach((f) => f())
 }
+
+/** 미루기 '처음 고름'(데이터 사전 v4.20 `{snooze_default}`) */
+const SNOOZE_FIRST = 30
+
+/**
+ * 미루기 선택지(snooze_choices)에서 처음 골라 둘 값: 30분이 있으면 30, 없으면 30에 가장 가까운 것(같으면 작은 것).
+ * 서버 knobs.snooze_default와 같은 규칙.
+ */
+export function snoozeDefault(items: readonly number[] = setting('snooze_choices')): number {
+  if (items.length === 0) return SNOOZE_FIRST
+  return [...items].sort((a, b) => Math.abs(a - SNOOZE_FIRST) - Math.abs(b - SNOOZE_FIRST) || a - b)[0]
+}
+
+/** 분 → '10분' · '1시간' · '1시간 30분'(미루기 칩 이름) */
+export function minutesLabel(m: number): string {
+  if (m < 60) return `${m}분`
+  const h = Math.floor(m / 60)
+  return m % 60 === 0 ? `${h}시간` : `${h}시간 ${m % 60}분`
+}
+
+/** 약 시각 몇 시간 전부터 답 · 물음을 여는지(early_record_hours, 기본 1시간)를 밀리초로 */
+export function earlyMs(): number {
+  return setting('early_record_hours') * 3_600_000
+}

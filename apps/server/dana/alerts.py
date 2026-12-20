@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, history, plan, push, rows
+from . import crypto, history, knobs, plan, push, rows
 from .access import bypass
 from .josa import josa
 from .models import Device
@@ -33,7 +33,6 @@ WORD = {
     "a4": "심해요",
     "a5": "아주 심해요",
 }
-LOOKBACK = timedelta(hours=6)  # 오래된 회차는 거슬러 알리지 않는다
 FROM = {"child_phone": "아이 폰에서"}  # 알림 둘째 줄 '어디서'(보호자가 대신 적은 것은 첫 줄에 이미 누가 있음)
 
 
@@ -140,19 +139,22 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     notify: set[str] = set()
     from .sync import consent_ok  # sync가 alerts를 부른다(순환 피하기)
 
+    # 오래된 회차는 거슬러 알리지 않는다(설정 키 alert_lookback_hours, 기본 6시간 · S3)
+    lookback = timedelta(hours=knobs.value(db, "alert_lookback_hours"))
+
     for pid in people:
         if not consent_ok(db, pid):  # 동의를 거둔 사람: 기록이 오지 않으니 '기록 없음'도 보내지 않는다
             continue
         tz = _zone(db, pid)
         local = now.astimezone(tz)
         recv = receivers(db, pid, "no_record")
-        for day in {local.date(), (local - LOOKBACK).date()}:
+        for day in {local.date(), (local - lookback).date()}:
             for d in plan.plan(db, pid, day, tz):
                 st = db.execute(sa.select(occ.c.status, occ.c.moved_at).where(occ.c.id == d.id)).first()
                 if st and st.status in ("taken", "not_taken", "no_record"):
                     continue
                 due = rows._aware(st.moved_at) if st and st.status == "postponed" and st.moved_at else d.at
-                if due < now - LOOKBACK:
+                if due < now - lookback:
                     continue
                 for guardian, delay in recv:
                     if delay is None or now < due + timedelta(minutes=delay):
@@ -169,9 +171,6 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     return notify
 
 
-ON_TIME_WINDOW = timedelta(minutes=40)  # 주기 작업이 20분마다 — 한 번 거르더라도 약 시각 알림을 한 번은 보낸다
-
-
 def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
     """'알림 받기 · 매번'(on_time, 방 구조 · 보호자 역할 설계 v4.0 2장): 환자와 같게 약 시간마다 보호자에게.
     그 사이 기록이 생겼으면 보내지 않는다. 같은 회차 · 같은 보호자에게 한 번. 문구에 약 이름 없음(R22)."""
@@ -185,13 +184,16 @@ def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
         )
     }
     notify: set[str] = set()
+    # 정시 알림 허용 폭(설정 키 on_time_window_min, 기본 40분 · S3). 주기 작업이 20분마다 — 한 번 거르더라도
+    # 약 시각 알림을 한 번은 보낸다(그래서 최소 20분)
+    window = timedelta(minutes=knobs.value(db, "on_time_window_min"))
     for pid in people:
         if not consent_ok(db, pid):
             continue
         tz = _zone(db, pid)
         recv = [g for g, _ in receivers(db, pid, "on_time")]
         for d in plan.plan(db, pid, now.astimezone(tz).date(), tz):
-            if not (d.at <= now < d.at + ON_TIME_WINDOW):
+            if not (d.at <= now < d.at + window):
                 continue
             st = db.execute(sa.select(occ.c.status).where(occ.c.id == d.id)).scalar()
             if st in ("taken", "not_taken", "no_record"):

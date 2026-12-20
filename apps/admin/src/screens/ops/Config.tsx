@@ -11,6 +11,7 @@ import {
   type CodeValue,
   type ConfigView,
   type SettingChange,
+  type SettingField,
   type SettingRow,
 } from '../../api/a6'
 import { AdminApiError } from '../../api/client'
@@ -182,6 +183,27 @@ function MetaFields({
   )
 }
 
+/** 칸 글자 → 값. 목록 키는 '10, 20, 30, 60'(쉼표 · 공백 · 가운뎃점)을 작은 것부터. 범위 · 개수 · 겹침이 틀리면 null */
+function parseField(f: SettingField, raw: string | undefined): number | number[] | null {
+  const int = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t.trim()) : NaN)
+  if (f.list) {
+    const items = (raw ?? '')
+      .split(/[,\s·]+/)
+      .filter(Boolean)
+      .map(int)
+    const ok =
+      items.length >= (f.n_lo ?? 1) &&
+      items.length <= (f.n_hi ?? 99) &&
+      new Set(items).size === items.length &&
+      items.every((v) => Number.isInteger(v) && v >= f.lo && v <= f.hi)
+    return ok ? [...items].sort((a, b) => a - b) : null
+  }
+  const v = int(raw ?? '')
+  return Number.isInteger(v) && v >= f.lo && v <= f.hi ? v : null
+}
+
+const shown = (v: number | number[]) => (Array.isArray(v) ? v.join(' · ') : String(v))
+
 function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) => void }) {
   const [key, setKey] = useState<string | null>(null)
   const [meta, setMeta] = useState<Meta>({ name_ko: '', description: '', used_in: '', reason: '' })
@@ -194,15 +216,14 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
   const pick = (r: SettingRow) => {
     setKey(r.key)
     setMeta({ name_ko: r.name, description: r.description, used_in: r.where, reason: '' })
-    setValues(Object.fromEntries(r.fields.map((f) => [f.key, String(f.value)])))
+    setValues(
+      Object.fromEntries(r.fields.map((f) => [f.key, Array.isArray(f.value) ? f.value.join(', ') : String(f.value)])),
+    )
     setConfirm(null)
     setMsg('')
     setError('')
   }
-  const badField = row?.fields.find((f) => {
-    const v = Number(values[f.key])
-    return !Number.isInteger(v) || v < f.lo || v > f.hi
-  })
+  const badField = row?.fields.find((f) => parseField(f, values[f.key]) === null)
   const save = async (ok: boolean) => {
     if (!row) return
     setBusy(true)
@@ -210,12 +231,18 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
     try {
       const r = await setSetting(row.key, {
         ...meta,
-        values: Object.fromEntries(row.fields.map((f) => [f.key, Number(values[f.key])])),
+        values: Object.fromEntries(row.fields.map((f) => [f.key, parseField(f, values[f.key]) ?? 0])),
         confirm: ok,
       })
       set(r.settings)
       setConfirm(null)
-      setMsg(ok ? '저장했어요. 서버 값은 다음 초대 · 옮기기부터 바로 쓰여요.' : '저장했어요.')
+      setMsg(
+        !ok
+          ? '저장했어요.'
+          : row.key === 'invite' || row.key === 'transfer'
+            ? '저장했어요. 서버 값은 다음 초대 · 옮기기부터 바로 쓰여요.'
+            : '저장했어요. 서버는 바로, 앱은 다음 판 확인 때부터 이 값을 써요.',
+      )
       setKey(null)
     } catch (e) {
       if (e instanceof AdminApiError && e.info.code === 'ADM0081') {
@@ -253,7 +280,9 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
                     ? s.fields.length
                       ? '서버 값 · 여기서 바꿈'
                       : '서버 값 · 조회만'
-                    : '앱 안 값 · 메타만'}
+                    : s.fields.length
+                      ? '앱이 받아 씀 · 여기서 바꿈'
+                      : '앱 안 값 · 메타만'}
                 </span>
               </td>
               <td>{s.family}</td>
@@ -284,7 +313,7 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
               {f.label}({f.unit})
               <input
                 className="a-input a-input-num"
-                inputMode="numeric"
+                inputMode={f.list ? 'text' : 'numeric'}
                 value={values[f.key] ?? ''}
                 onChange={(e) => {
                   setValues((v) => ({ ...v, [f.key]: e.target.value }))
@@ -292,7 +321,9 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
                 }}
               />
               <span className="a-note">
-                {f.lo}~{f.hi} · 처음 값 {f.default}
+                {f.list
+                  ? `항목 ${f.lo}~${f.hi} · ${f.n_lo}~${f.n_hi}개 · 쉼표로 · 처음 값 ${shown(f.default)}`
+                  : `${f.lo}~${f.hi} · 처음 값 ${shown(f.default)}`}
               </span>
             </label>
           ))}
@@ -305,7 +336,9 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
           )}
           {badField && (
             <p className="a-error" role="alert">
-              {badField.label}은 {badField.lo}~{badField.hi} 사이 정수로 적어 주세요
+              {badField.list
+                ? `${badField.label}은 ${badField.lo}~${badField.hi} 사이 정수 ${badField.n_lo}~${badField.n_hi}개를 겹치지 않게 적어 주세요`
+                : `${badField.label}은 ${badField.lo}~${badField.hi} 사이 정수로 적어 주세요`}
             </p>
           )}
           {confirm && (
@@ -320,9 +353,11 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
                   </li>
                 ))}
               </ul>
-              <p className="a-act-desc">
-                앱 문구(예: '10분 뒤에 다시', '7일')는 그대로예요. 문구도 바꾸려면 개발 요청이 필요해요.
-              </p>
+              {(row.key === 'invite' || row.key === 'transfer') && (
+                <p className="a-act-desc">
+                  앱 문구(예: '10분 뒤에 다시', '7일')는 그대로예요. 문구도 바꾸려면 개발 요청이 필요해요.
+                </p>
+              )}
               <div className="a-btns">
                 <button type="button" className="a-btn-danger" disabled={busy} onClick={() => save(true)}>
                   확인하고 저장

@@ -174,15 +174,28 @@
       },
       {
         "key": "reask",
-        "name": "다시 묻는 간격(아이)",
-        "description": "아이가 답하지 않으면 다시 묻는 간격",
-        "where": "F5",
+        "name": "미루기 · 다시 묻는 간격 선택지",
+        "description": "약 물음 '조금 있다가'(C9)와 아이 폰 '조금 뒤에'(F5)에 보이는 분 선택지",
+        "where": "C9 · F5",
         "value": "새 가족 처음 값 30분 (10 · 20 · 30 · 60)",
         "family": "예 · 새 가족 처음 값만",
         "grade": "alarm",
         "grade_word": "알람",
         "source": "app",
-        "fields": [],
+        "fields": [
+          {
+            "key": "snooze_choices",
+            "label": "미루기 선택지",
+            "unit": "분 목록",
+            "value": [10, 20, 30, 60],
+            "default": [10, 20, 30, 60],
+            "lo": 1,
+            "hi": 180,
+            "list": true,
+            "n_lo": 2,
+            "n_hi": 6
+          }
+        ],
         "edited_by": null,
         "edited_at": null
       },

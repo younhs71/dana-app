@@ -41,6 +41,7 @@ import { now as nowMs, nowDate } from '../app/clock'
 import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
 import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
+import { earlyMs } from '../data/settings'
 
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -532,7 +533,7 @@ export function ChatRoom(props: {
       })),
     ...doses
       // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 요약에
-      .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= 3600_000)
+      .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= earlyMs())
       .map((d) => ({
         at: localToDate(d.plannedAt).getTime(),
         day: todayIso(),
