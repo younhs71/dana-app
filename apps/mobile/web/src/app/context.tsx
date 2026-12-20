@@ -197,12 +197,37 @@ export const RECENT = 100
  * D-072 · D-076: 이 폰 사람이 지금 고른 사람의 기록 · 설정을 바꿀 수 있나 — 본인이거나 '같이 기록'(manage).
  * 보기만(view) 보호자는 화면에서 고치기 길을 끄고 "보기만이라 바꿀 수 없어요"(서버도 거절)
  */
-export function useCanWrite(person?: string | null): boolean {
+export type WriteState = 'loading' | 'yes' | 'no'
+
+/**
+ * D-1220-MED1: 역할을 아직 못 읽은 동안은 'loading' — 화면은 '보기만' 안내도 추가 버튼도 내지 않고 기다린다.
+ * (예전엔 관계 줄을 읽기 전 빈 목록을 '보기만'으로 잘못 판단해 안내가 잠깐 떴다가 사라졌음)
+ */
+export function useWriteState(person?: string | null): WriteState {
   const app = useApp()
   const who = person === undefined ? app.person : person
-  const links = useRows('care_link', app.me && who ? { guardian_id: app.me, person_id: who } : null)
-  if (!who || who === app.me) return true
-  return links.some((l) => l.permission === 'manage' && !l.deleted_at)
+  const need = !!(app.me && who && who !== app.me)
+  const key = need ? `${app.me}|${who}` : ''
+  const [got, setGot] = useState<{ key: string; rows: Row[] } | null>(null)
+  useEffect(() => {
+    if (!need) return
+    let live = true
+    app.store
+      .select('care_link', { guardian_id: app.me, person_id: who })
+      .then((rows) => live && setGot({ key, rows }))
+      .catch(() => live && setGot({ key, rows: [] }))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.store, key, app.tick])
+  if (!need) return 'yes'
+  if (!got || got.key !== key) return 'loading'
+  return got.rows.some((l) => l.permission === 'manage' && !l.deleted_at) ? 'yes' : 'no'
+}
+
+export function useCanWrite(person?: string | null): boolean {
+  return useWriteState(person) === 'yes'
 }
 
 /**

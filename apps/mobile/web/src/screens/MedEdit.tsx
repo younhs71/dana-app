@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp, useCanWrite, useRows } from '../app/context'
+import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { ro } from '../app/josa'
 import { addDays, hhmm, localToDate, monthDay } from '../app/time'
@@ -20,6 +20,7 @@ import { ampmLabel } from '../app/timePick'
 export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; history: (medId: string) => void }) {
   const app = useApp()
   const can = useCanWrite()
+  const denied = useWriteState() === 'no'
   const where = app.person ? { person_id: app.person } : null
   const all = useRows('dose_schedule', where)
   const schedules = all.filter((s) => props.scheduleIds.includes(String(s.id)))
@@ -141,7 +142,7 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
         ) : undefined
       }
     >
-      {!can && (
+      {denied && (
         <p className="notice" role="status" data-testid="M7-readonly">
           보기만이라 바꿀 수 없어요
         </p>

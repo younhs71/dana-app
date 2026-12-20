@@ -1,7 +1,7 @@
 import { writeLine } from '../data/recordLines'
 import { useLook } from '../ui/look'
 import { useEffect, useRef, useState } from 'react'
-import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
+import { nameOf, useApp, useCanWrite, useWriteState, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
 import { shown } from '../data/rows'
 import { addDays, hhmm, monthDay, sayTime, sev } from '../app/time'
@@ -432,6 +432,7 @@ export function PlaceList(props: { onBack: () => void }) {
   const app = useApp()
   const who = useWho()
   const can = useCanWrite(who.person)
+  const denied = useWriteState(who.person) === 'no'
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order')
   const [name, setName] = useState('')
   const [edit, setEdit] = useState<Row | null>(null)
@@ -447,7 +448,7 @@ export function PlaceList(props: { onBack: () => void }) {
   }
   return (
     <Screen id="S0" title="아픈 곳 목록" onBack={props.onBack}>
-      {!can && (
+      {denied && (
         <p className="notice" role="status" data-testid="S0-readonly">
           보기만이라 바꿀 수 없어요
         </p>
