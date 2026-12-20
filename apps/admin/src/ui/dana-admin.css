@@ -1005,6 +1005,20 @@ body {
   gap: 6px;
   font-size: var(--a-t-md);
 }
+/* 진단 기록(R-1220-04): 최근 약 시각 바뀜 목록 */
+.a-trail {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--a-t-sm);
+  word-break: break-all;
+}
+.a-trail small {
+  display: block;
+  color: var(--a-sub);
+}
 .a-assign {
   display: flex;
   flex-direction: column;

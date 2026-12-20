@@ -468,6 +468,13 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             with db.begin_nested():
                 rows.insert(db, table, v, actor_person=actor.person_id, actor_device=actor.device_id)
         except IntegrityError:
+            if table == "life_time":
+                # 생활 시간이 기본값으로 돌아감(12/20 단이 폰): 서버가 사람을 만들 때 5칸을 먼저 만드는데, 폰이 그 줄을
+                # 받기 전에 새 id로 저장하면 UNIQUE(person_id, slot)에 걸려 거절됐다 → 폰에만 남고 서버는 기본값 그대로,
+                # 폰 사본을 비우는 새 APK에서 기본값으로 돌아감. 같은 칸 줄이 있으면 폰 값으로 그 줄을 고치고 돌려준다
+                same = _life_time_same_slot(db, actor, v)
+                if same is not None:
+                    return {"status": "conflict", "row": same}
             # 같은 회차를 다른 폰이 먼저 적었거나(UNIQUE), 같은 id가 방금 들어왔다
             existing = _existing_for_conflict(db, table, v)
             if existing is None:
@@ -545,6 +552,30 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         if table == "dose_occurrence" and current.status != "taken":
             actor.notify |= guardian.taken_news(db, pid or "", merged_row, actor.device_id)
     return {"status": "ok", "version": current.version + 1}
+
+
+def _life_time_same_slot(db: Session, actor: Actor, v: dict) -> dict | None:
+    """같은 사람 · 같은 칸의 생활 시간 줄을 폰이 보낸 시각으로 고치고, 고친 서버 줄을 돌려준다"""
+    t = TABLES["life_time"]
+    cur = db.execute(sa.select(t).where(t.c.person_id == v["person_id"], t.c.slot == v.get("slot"))).first()
+    if cur is None:
+        return None
+    # 실사용 데이터 보호(12/20): 서버가 만든 기본 줄(판 1)이나 이 폰이 고친 줄만 폰 값으로 고친다.
+    # 다른 폰·사람이 이미 고친 서버 값은 건드리지 않고 서버 줄을 그대로 돌려준다(폰이 서버 값으로 맞춤)
+    mine = cur.version == 1 or getattr(cur, "updated_device", None) == actor.device_id
+    changes = {k: v[k] for k in ("at_time", "weekend_time", "deleted_at") if k in v}
+    if changes and mine:
+        rows.update(
+            db,
+            "life_time",
+            str(cur.id),
+            changes,
+            version=cur.version,
+            actor_person=actor.person_id,
+            actor_device=actor.device_id,
+            person_id=str(v["person_id"]),
+        )
+    return rows.open_row(db, "life_time", rows.get(db, "life_time", str(cur.id)))
 
 
 def _existing_for_conflict(db: Session, table: str, v: dict) -> Any:

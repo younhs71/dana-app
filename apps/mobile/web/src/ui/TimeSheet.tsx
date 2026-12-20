@@ -7,8 +7,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fromWheel, later, shiftTime, start5, toMin, wheelOf } from '../app/timePick'
+import { fromWheel, hourPm, later, shiftTime, start5, toMin, wheelOf } from '../app/timePick'
 import { Sheet } from './kit'
+import { logChange, noteStep, startSteps, takeSteps } from '../data/changeLog'
 
 type Item = { key: string; label: string; value: number; off: boolean }
 
@@ -19,7 +20,8 @@ function WheelCol(props: {
   items: Item[]
   sel: number
   cyclic: boolean
-  onPick: (v: number) => void
+  /** scroll: 굴려서 멈춤 · tap: 행을 누름 */
+  onPick: (v: number, how: 'scroll' | 'tap') => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const touched = useRef(false)
@@ -48,7 +50,7 @@ function WheelCol(props: {
     timer.current = setTimeout(() => {
       const it = rows[Math.round(el.scrollTop / rowH()) + 2]
       touched.current = false
-      if (it && !it.off && it.value !== props.sel) props.onPick(it.value)
+      if (it && !it.off && it.value !== props.sel) props.onPick(it.value, 'scroll')
       else el.scrollTop = (selIdx - 2) * rowH()
     }, 120)
   }
@@ -68,7 +70,7 @@ function WheelCol(props: {
       onClick={(e) => {
         const i = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i)
         const it = rows[i]
-        if (it && !it.off) props.onPick(it.value)
+        if (it && !it.off) props.onPick(it.value, 'tap')
       }}
     >
       {rows.map((it, i) => {
@@ -111,8 +113,11 @@ export function TimeSheet(props: TimeSheetProps) {
   const w = wheelOf(value)
   const tooLate = (t: string) => later(t, props.max)
   const id = props.screenId ?? (props.max ? 'TP1c' : 'TP1')
-  const pick = (t: string) => {
-    if (tooLate(t)) return
+  // 진단 기록(R-1220-04): 연 값 → 휠 · ±분으로 바뀐 차례 → 정하기를 남긴다(약 이름 · 제목 글은 넣지 않음)
+  useEffect(() => startSteps(id, value), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (t: string, how: string) => {
+    if (tooLate(t)) return noteStep(`${how} blocked`)
+    noteStep(`${how} ${t}`)
     setValue(t)
   }
   const maxMin = props.max ? toMin(props.max) : Infinity
@@ -147,7 +152,7 @@ export function TimeSheet(props: TimeSheetProps) {
           items={ampmItems}
           sel={w.pm ? 1 : 0}
           cyclic={false}
-          onPick={(v) => pick(fromWheel({ pm: v === 1, h12: w.h12, m: curMin }))}
+          onPick={(v) => pick(fromWheel({ pm: v === 1, h12: w.h12, m: curMin }), `ampm ${v === 1 ? 'pm' : 'am'}`)}
         />
         <WheelCol
           id={id}
@@ -155,7 +160,13 @@ export function TimeSheet(props: TimeSheetProps) {
           items={hourItems}
           sel={w.h12}
           cyclic
-          onPick={(v) => pick(fromWheel({ pm: w.pm, h12: v, m: curMin }))}
+          onPick={(v, how) =>
+            // 굴려서 11시 ↔ 12시를 넘으면 오전/오후도 같이(R-1220-04). 행을 눌러 고르면 누른 그대로
+            pick(
+              fromWheel({ pm: how === 'scroll' ? hourPm(w.pm, w.h12, v) : w.pm, h12: v, m: curMin }),
+              `hour ${v} ${how}`,
+            )
+          }
         />
         <WheelCol
           id={id}
@@ -163,7 +174,7 @@ export function TimeSheet(props: TimeSheetProps) {
           items={minItems}
           sel={w.m5}
           cyclic
-          onPick={(v) => pick(fromWheel({ pm: w.pm, h12: w.h12, m: v }))}
+          onPick={(v) => pick(fromWheel({ pm: w.pm, h12: w.h12, m: v }), `min ${v}`)}
         />
       </div>
       <div>
@@ -175,7 +186,7 @@ export function TimeSheet(props: TimeSheetProps) {
               type="button"
               data-testid={`${id}-step-${m}`}
               disabled={tooLate(shiftTime(value, m))}
-              onClick={() => pick(shiftTime(value, m))}
+              onClick={() => pick(shiftTime(value, m), `step ${m > 0 ? '+' : ''}${m}`)}
             >
               {m < 0 ? `−${-m}분` : `+${m}분`}
             </button>
@@ -183,10 +194,28 @@ export function TimeSheet(props: TimeSheetProps) {
         </div>
       </div>
       <div className="btn-row ts-foot">
-        <button type="button" className="btn l" data-testid={`${id}-close`} onClick={props.onClose}>
+        <button
+          type="button"
+          className="btn l"
+          data-testid={`${id}-close`}
+          onClick={() => {
+            noteStep('close')
+            takeSteps()
+            props.onClose()
+          }}
+        >
           닫기
         </button>
-        <button type="button" className="btn primary l" data-testid={`${id}-ok`} onClick={() => props.onPick(value)}>
+        <button
+          type="button"
+          className="btn primary l"
+          data-testid={`${id}-ok`}
+          onClick={() => {
+            noteStep(`ok ${value}`)
+            logChange({ screen: id, what: 'time.pick', from: props.value || null, to: value, via: takeSteps() })
+            props.onPick(value)
+          }}
+        >
           이 시각으로 정하기
         </button>
       </div>

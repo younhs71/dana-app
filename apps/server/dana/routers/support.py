@@ -19,9 +19,26 @@ router = APIRouter(prefix="/v1", tags=["support"])
 UUID = r"^[0-9a-fA-F-]{36}$"
 
 
+# 진단 기록 글자: 영문 · 숫자 · 시각 기호만(한글 이름 · 메모가 들어오지 않게)
+TRAIL_TEXT = r"^[A-Za-z0-9_:.\-+ >=·→?]*$"
+
+
 class Photo(BaseModel):
     mime: str = Field(max_length=20)
     data: str  # base64(폰에서 줄인 사진)
+
+
+class TrailEntry(BaseModel):
+    """진단 기록 한 줄. 글자 칸은 짧게 자르고 정해진 글자만(이름 · 메모 같은 글이 섞이지 않게)"""
+
+    at: str = Field(max_length=40)
+    screen: str = Field(max_length=40, pattern=TRAIL_TEXT)
+    what: str = Field(max_length=60, pattern=TRAIL_TEXT)
+    row: str | None = Field(default=None, max_length=12, pattern=TRAIL_TEXT)
+    from_: str | None = Field(default=None, alias="from", max_length=120, pattern=TRAIL_TEXT)
+    to: str | None = Field(default=None, max_length=120, pattern=TRAIL_TEXT)
+    via: str | None = Field(default=None, max_length=300, pattern=TRAIL_TEXT)
+    web: str | None = Field(default=None, max_length=20, pattern=TRAIL_TEXT)
 
 
 class DeviceInfo(BaseModel):
@@ -32,6 +49,8 @@ class DeviceInfo(BaseModel):
     model: str | None = Field(default=None, max_length=60)
     os: str | None = Field(default=None, max_length=40)
     sent_at: datetime | None = None
+    # R-1220-04 진단 기록: 최근 약 시각 · 일정 바뀜(시각 · 칸 · 날짜 · 화면 이름만, 폰이 걸러 보냄)
+    trail: list[TrailEntry] | None = Field(default=None, max_length=60)
 
 
 class TicketIn(BaseModel):
@@ -77,7 +96,7 @@ def create_ticket(body: TicketIn, actor: Actor = Depends(current_actor), db: Ses
     support.require_on(db)
     pid = support.require_owner(actor)
     data = body.model_dump(mode="json")
-    data["device_info"] = body.device_info.model_dump() if body.device_info else None
+    data["device_info"] = body.device_info.model_dump(by_alias=True) if body.device_info else None
     t = support.create_ticket(db, pid, data)
     db.flush()
     out = support.summary(db, t)  # 커밋 전에(커밋 뒤에는 연결이 바뀌어 RLS 세션 값이 없을 수 있음)
