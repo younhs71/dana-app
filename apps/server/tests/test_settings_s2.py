@@ -79,7 +79,17 @@ def test_admin_rows_open_s2_keys(client):
     from dana.routers.admin_api.catalog import SETTING_ROWS
 
     opened = {k for spec in SETTING_ROWS.values() for k in spec[6]}
-    for key in ("erase_days", "push_ttl_min", "support_keep_days", "support_body_max", "support_photo_max",
-                "support_photo_mb", "banner_hide_days", "consent_defer_days", "family_phone_max",
-                "med_days_check_over", "drug_dict_refresh_days"):
+    for key in (
+        "erase_days",
+        "push_ttl_min",
+        "support_keep_days",
+        "support_body_max",
+        "support_photo_max",
+        "support_photo_mb",
+        "banner_hide_days",
+        "consent_defer_days",
+        "family_phone_max",
+        "med_days_check_over",
+        "drug_dict_refresh_days",
+    ):
         assert key in opened, key
