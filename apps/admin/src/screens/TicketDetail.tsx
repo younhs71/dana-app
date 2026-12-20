@@ -239,6 +239,21 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               사진은 X13에서 사용자가 붙인 것(최대 3장)만 서버에 있어요. 열어 본 것도 감사에 남아요.
             </span>
           </section>
+          {t.device_info?.trail && t.device_info.trail.length > 0 && (
+            <section className="a-panel a-info" aria-label="진단 기록" data-testid="ticket-trail">
+              <h3 className="a-h2-sm">진단 기록 · 최근 약 시각 바뀜 {t.device_info.trail.length}건</h3>
+              <ol className="a-trail">
+                {[...t.device_info.trail].reverse().map((e, i) => (
+                  <li key={i}>
+                    <b>{when(e.at)}</b> · {e.screen} · {e.what}
+                    {e.row ? ` (${e.row})` : ''}: {e.from ?? '없음'} → {e.to ?? '없음'}
+                    {e.via && <small>입력 {e.via}</small>}
+                  </li>
+                ))}
+              </ol>
+              <span className="a-note">폰이 신고 때 붙인 것이에요. 시각 · 칸 · 날짜 · 화면 이름만 있어요.</span>
+            </section>
+          )}
           {t.kind === 'bug' && (
             <a
               className="a-btn-primary a-btn-block"

@@ -92,7 +92,7 @@ def test_ticket_flow_and_only_mine(family):  # noqa: ANN001
     # 자동 정보: 판 · 기종 · OS만. 건강 기록 · 약 이름 · 병명 칸이 없다
     d = mom.c.get(f"/v1/support/tickets/{b['id']}", headers=mom.h).json()
     assert d["photos"] == 1 and d["target_device"] == "this"
-    assert set(d["device_info"]) == {"app_ver", "web_ver", "model", "os", "sent_at"}
+    assert set(d["device_info"]) == {"app_ver", "web_ver", "model", "os", "sent_at", "trail"}
     assert d["messages"][0]["body"] == "아침 8:00 알림이 안 울렸어요"
 
     # 운영자 답 → 답 온 수 1 → 열면 0 → 더 묻기는 다시 받음 → 해결됐어요

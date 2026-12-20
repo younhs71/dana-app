@@ -1,4 +1,6 @@
 import { ShareConsent } from '../ui/ShareConsent'
+import { saveLifeTimes, type LifeValue } from '../data/lifeTimes'
+import type { Slot } from '../data/planner'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ask, Tick } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
@@ -16,7 +18,6 @@ import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
 import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
-import { newId } from '../data/store'
 import { toRows } from '../data/medDraft'
 import { MedNew, type IntroMeds } from './MedNew'
 import { Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from '../ui/kit'
@@ -309,15 +310,7 @@ export function Onboarding(props: {
     for (const x of r.schedules) await app.store.write('dose_schedule', x)
     for (const x of r.items) await app.store.write('schedule_item', x)
     for (const x of r.prn) await app.store.write('prn_rule', x)
-    const rows = await app.store.select('life_time', { person_id: person })
-    for (const [slot, v] of Object.entries(meds.life)) {
-      const row = rows.find((l) => l.slot === slot)
-      await app.store.write('life_time', {
-        ...(row ? { id: row.id } : { id: newId(), person_id: person, slot }),
-        at_time: v.at,
-        weekend_time: v.weekend,
-      })
-    }
+    await saveLifeTimes(app.store, person, meds.life as Partial<Record<Slot, LifeValue>>)
   }
 
   async function makeInvite(kind: 'family' | 'kid'): Promise<Invite | null> {

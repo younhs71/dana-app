@@ -9,6 +9,8 @@ import { memoryPeople, serverPeople } from './data/people'
 import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
 import { memoryStore, nativeStore, type Store } from './data/store'
+import { withChangeLog } from './data/changeLog'
+import { startOtaLive } from './app/otaLive'
 import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite, InviteAccept } from './screens/Family'
@@ -579,10 +581,18 @@ function Gate() {
 /** 앱 안: 폰 DB + 서버. 브라우저(개발): 메모리 저장소 */
 function Root() {
   const native = Capacitor.isNativePlatform()
+  // 쓰는 중에도 새 화면 확인 · 돌아올 때 적용(희성님 12/20 09:56)
+  useEffect(() => {
+    if (native) void startOtaLive()
+  }, [native])
   const [ready, setReady] = useState<{ me: string | null; link: string | null } | null>(null)
   const memMe = useMemo(() => ({ id: null as string | null }), [])
   const store: Store = useMemo(
-    () => withWriteFaults(native ? nativeStore : memoryStore(() => memMe.id ?? 'local')),
+    () =>
+      withChangeLog(
+        withWriteFaults(native ? nativeStore : memoryStore(() => memMe.id ?? 'local')),
+        String(WEB_VERSION),
+      ),
     [native, memMe],
   )
   const api = useMemo(() => defaultApi(API_BASE, WEB_VERSION), [])

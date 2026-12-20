@@ -1,3 +1,4 @@
+import type { ChangeEntry } from './changeLog'
 /**
  * 도움·문의(FR-COM-004~008, B4 v0.82 X10~X13a): 자주 묻는 질문 · 운영팀과 1:1 문의 · 오류 신고.
  *
@@ -40,6 +41,8 @@ export interface DeviceInfo {
   model: string | null
   os: string | null
   sent_at: string | null
+  /** R-1220-04 진단 기록(최근 약 시각 · 일정 바뀜, 시각 · 칸 · 날짜만) */
+  trail?: ChangeEntry[]
 }
 
 export interface TicketDetail extends Ticket {

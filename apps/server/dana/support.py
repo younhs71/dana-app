@@ -197,6 +197,7 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
                 model=info.get("model"),
                 os=info.get("os"),
                 sent_at=info.get("sent_at"),
+                trail=json.dumps(info["trail"], ensure_ascii=False) if info.get("trail") else None,
             )
         )
     return t
@@ -293,6 +294,7 @@ def detail(db: Session, t: SupportTicket) -> dict:
             "model": info.model,
             "os": info.os,
             "sent_at": rows.to_json("timestamptz", info.sent_at) if info.sent_at else None,
+            "trail": json.loads(info.trail) if info.trail else [],
         },
     }
 

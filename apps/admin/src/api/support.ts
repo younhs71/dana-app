@@ -29,6 +29,18 @@ export type DeviceInfo = {
   model: string | null
   os: string | null
   sent_at: string | null
+  /** R-1220-04 진단 기록: 최근 약 시각 · 일정 바뀜(시각 · 칸 · 날짜 · 화면 이름만) */
+  trail?: TrailEntry[]
+}
+export type TrailEntry = {
+  at: string
+  screen: string
+  what: string
+  row?: string | null
+  from?: string | null
+  to?: string | null
+  via?: string | null
+  web?: string | null
 }
 export type Ticket = TicketRow & {
   title: string
