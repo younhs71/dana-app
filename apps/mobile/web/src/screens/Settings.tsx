@@ -38,6 +38,7 @@ import {
   type AlertLevel,
   type AlertStyle,
 } from '../app/guardianRoles'
+import { useFill } from '../data/settings'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
 
@@ -681,6 +682,7 @@ export function FamilyList(props: {
   /** 보호자 폰 '내가 챙기는 사람' 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
   info?: (who: string) => void
 }) {
+  const fill = useFill()
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
@@ -904,7 +906,7 @@ export function FamilyList(props: {
           <span className="grow">
             <strong>새 폰 이어 주기</strong>
             <br />
-            <small className="sub">폰을 바꾸는 가족에게 10분짜리 번호를 만들어 줘요</small>
+            <small className="sub">{fill('폰을 바꾸는 가족에게 {family_minutes}분짜리 번호를 만들어 줘요')}</small>
           </span>
           <button
             className="btn text"
@@ -1154,6 +1156,7 @@ function PersonPhoneAlerts(props: { person: string }) {
 
 /** 이 사람에 대해 내 폰으로 받을 소식(받는 보호자 본인이 올리고 낮춤, 설계 v4.0 2.2 — 보기만 가족도) */
 function PersonAlerts(props: { person: string }) {
+  const fill = useFill()
   const app = useApp()
   const prefs = useRows('alert_pref', { person_id: props.person, receiver_id: app.me })
   const level = alertLevel(prefs)
@@ -1214,7 +1217,7 @@ function PersonAlerts(props: { person: string }) {
                   {level === 'every'
                     ? '매번 · 약 시간마다 · 먹었을 때도'
                     : level === 'missed'
-                      ? '놓쳤을 때만 · 약 시각 30분 뒤'
+                      ? fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')
                       : '안 받음 · 많이 아플 때는 아래에서'}
                 </small>
               </span>

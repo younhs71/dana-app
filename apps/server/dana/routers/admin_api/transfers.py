@@ -269,7 +269,7 @@ def step2(tid: str, body: ActIn, admin: Admin = Depends(current_admin), db: Sess
                 db,
                 str(ticket.id),
                 "새 폰으로 옮길 준비가 됐어요. 새 폰의 '새 폰으로 옮겨오기' 화면 번호 칸에 아래 번호를 넣어 주세요.\n"
-                f"옮기기 번호: {code}\n24시간 동안 한 번 쓸 수 있어요. 예전 폰은 로그아웃됐어요.",
+                f"옮기기 번호: {code}\n{transfers.hours(db)}시간 동안 한 번 쓸 수 있어요. 예전 폰은 로그아웃됐어요.",
             )
             db.flush()
             support.push_owner(db, str(ticket.person_id))

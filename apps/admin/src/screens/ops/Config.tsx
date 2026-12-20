@@ -321,7 +321,7 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
                 ))}
               </ul>
               <p className="a-act-desc">
-                앱 문구(예: '10분 뒤에 다시', '7일')는 그대로예요. 문구도 바꾸려면 개발 요청이 필요해요.
+                앱 문구('10분 뒤에 다시', '7일' 같은 숫자)도 앱이 다음에 켜질 때 새 값으로 바뀌어요.
               </p>
               <div className="a-btns">
                 <button type="button" className="a-btn-danger" disabled={busy} onClick={() => save(true)}>

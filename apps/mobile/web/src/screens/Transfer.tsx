@@ -4,15 +4,16 @@ import { failMessage } from '../data/people'
 import { CAMERA_DENIED, isLocked, markMovePending, TransferError, type TransferTicket } from '../data/transfers'
 import { Ask, CodeInput, QrBox, ScanButton } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
+import { setting, useFill } from '../data/settings'
 
-/** 잠금(5번 틀림) 10분 — 서버와 같은 값. 잠금 중에는 [옮겨오기]를 끈다(QR은 횟수에 안 셈) */
-const LOCK_MS = 10 * 60 * 1000
+/** 잠금(N번 틀림) 시간 — 서버와 같은 설정값(invite_code_minutes, 기본 10분). 잠금 중에는 [옮겨오기]를 끈다(QR은 횟수에 안 셈) */
+const lockMs = () => setting('invite_code_minutes') * 60 * 1000
 /** 옮긴 뒤 기록 받기를 기다리는 시간. 넘으면 도착 화면으로 가고 '받아 오는 중' 줄 */
 const SYNC_WAIT_MS = 8000
 
 /**
  * 새 폰으로 옮기기(B2 · 화면명세 v4.5 O03a · X7t, 아키텍처 v4.1 /v1/transfers).
- * 번호 · QR은 24시간 · 한 번, 새 번호를 받으면 앞 번호는 못 쓴다. 번호를 5번 틀리면 10분 잠금.
+ * 번호 · QR은 {transfer_hours}시간 · 한 번, 새 번호를 받으면 앞 번호는 못 쓴다. 번호를 {code_tries}번 틀리면 {code_minutes}분 잠금(설정값, 기본 24시간 · 5번 · 10분).
  * 옮기면 기록 · 약 · 가족 연결이 새 폰으로 오고, 예전 폰은 로그아웃(DEV0003 → O00r).
  * 명세 v4.21(정의 v4.2 2장): 번호는 예전 폰 X7t(M1, 24시간) 또는 가족 폰 X3 '새 폰 이어 주기'(M2, 10분).
  * 옮긴 뒤 폰 허락 3종(알림 → 정확한 시간 → 전체 화면 알람)을 다시 묻고(거절해도 도착), 도착은 역할 화면
@@ -21,6 +22,7 @@ const SYNC_WAIT_MS = 8000
 
 /** O03a 새 폰: 예전 폰의 번호나 QR을 넣는다 */
 export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: () => void }) {
+  const fill = useFill()
   const app = useApp()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,7 +52,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
       app.bump()
       props.onDone()
     } catch (e) {
-      if (isLocked(e)) setLockedUntil(Date.now() + LOCK_MS)
+      if (isLocked(e)) setLockedUntil(Date.now() + lockMs())
       setErr(e instanceof TransferError ? e.message : failMessage(e, '옮겨 오지 못했어요. 다시 눌러 주세요'))
     } finally {
       setBusy(false)
@@ -66,7 +68,13 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
           <Next
             label={busy ? '옮겨 오는 중…' : '옮겨오기'}
             disabled={code.length !== 6 || busy || locked}
-            why={locked ? '10분 뒤에 다시 해 주세요' : code.length === 6 ? undefined : '6자리를 모두 넣어 주세요'}
+            why={
+              locked
+                ? fill('{code_minutes}분 뒤에 다시 해 주세요')
+                : code.length === 6
+                  ? undefined
+                  : '6자리를 모두 넣어 주세요'
+            }
             focus="code-input"
             onClick={() => claim({ code })}
           />
@@ -95,6 +103,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
 
 /** X3 '새 폰 이어 주기'(정의 v4.2 M2): 폰을 바꾸는 가족의 새 폰이 O03a에 넣을 번호 · QR(10분 · 한 번) */
 export function FamilyMove(props: { person: string; name: string; onBack: () => void }) {
+  const fill = useFill()
   const app = useApp()
   const [t, setT] = useState<TransferTicket | null>(null)
   const [err, setErr] = useState('')
@@ -137,7 +146,7 @@ export function FamilyMove(props: { person: string; name: string; onBack: () => 
               <p className="code-plain" aria-label={`옮기기 번호 ${t.code.split('').join(' ')}`}>
                 {t.code.slice(0, 3)} {t.code.slice(3)}
               </p>
-              <p className="center-note">10분 동안 한 번 쓸 수 있어요</p>
+              <p className="center-note">{fill('{family_minutes}분 동안 한 번 쓸 수 있어요')}</p>
             </div>
           </>
         )}
@@ -150,6 +159,7 @@ export function FamilyMove(props: { person: string; name: string; onBack: () => 
 
 /** X7t 예전 폰: 옮기기 QR과 번호를 보여 준다(들어오면 바로 하나 받음) */
 export function MoveOut(props: { onBack: () => void }) {
+  const fill = useFill()
   const app = useApp()
   const [t, setT] = useState<TransferTicket | null>(null)
   const [err, setErr] = useState('')
@@ -192,7 +202,7 @@ export function MoveOut(props: { onBack: () => void }) {
               <p className="code-plain" aria-label={`옮기기 번호 ${t.code.split('').join(' ')}`}>
                 {t.code.slice(0, 3)} {t.code.slice(3)}
               </p>
-              <p className="center-note">24시간 동안 한 번 쓸 수 있어요</p>
+              <p className="center-note">{fill('{transfer_hours}시간 동안 한 번 쓸 수 있어요')}</p>
             </div>
           </>
         )}

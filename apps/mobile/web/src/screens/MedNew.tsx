@@ -49,6 +49,7 @@ import { useToTop } from '../ui/scroll'
 import { TimeSheet } from '../ui/TimeSheet'
 import { saveLifeTimes } from '../data/lifeTimes'
 import { Face, MoodPic } from '../ui/yeonami'
+import { useFill } from '../data/settings'
 
 /**
  * 새 약 등록 MN 흐름(B3 · 화면명세 v4.7 MN0~MN9 · 와이어프레임 B4 v4.5 · 약 등록 프로세스 정의서 v0.1).
@@ -1225,6 +1226,7 @@ function Alerts(props: {
   value: { on: string[]; miss: string[]; endSoon: boolean; exact: boolean } | null
   onChange: (v: { on: string[]; miss: string[]; endSoon: boolean; exact: boolean }) => void
 }) {
+  const fill = useFill()
   const v = props.value ?? {
     on: [props.receivers[0].id],
     miss: props.receivers.slice(1).map((r) => r.id),
@@ -1253,7 +1255,7 @@ function Alerts(props: {
         ))}
       </div>
       <p className="label">
-        놓쳤을 때 알림 받을 폰 <small>30분 지나도 기록이 없으면</small>
+        놓쳤을 때 알림 받을 폰 <small>{fill('{late_min}분 지나도 기록이 없으면')}</small>
       </p>
       <div className="chips">
         {props.receivers.map((r) => (

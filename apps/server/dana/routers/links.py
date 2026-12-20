@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
-from .. import people
+from .. import knobs, people
 from ..config import settings
 from ..db import get_db
 from .download import in_kakao, kakao_notice
@@ -34,14 +34,14 @@ font-weight:700;text-decoration:none">다나 앱 받기</a></p>
 
 CODE = """<p>링크가 열리지 않으면 앱에서 <b>{where}</b>를 누르고 아래 코드를 넣어 주세요.</p>
 <p style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center">{code}</p>
-<p>10분 동안 쓸 수 있어요. 지나면 이 페이지를 다시 열어 주세요.</p>"""
+<p>{code_minutes}분 동안 쓸 수 있어요. 지나면 이 페이지를 다시 열어 주세요.</p>"""
 
 WHERE = {
     "guardian_phone": "보호자예요 › 6자리 코드로 이을게요",
     "patient_phone": "환자예요 › 가족이 먼저 나를 등록했어요",
 }
 
-GONE = "<p>이 초대는 이미 썼거나 기한(7일)이 지났어요. 가족에게 새 초대를 부탁해 주세요.</p>"
+GONE = "<p>이 초대는 이미 썼거나 기한({invite_days}일)이 지났어요. 가족에게 새 초대를 부탁해 주세요.</p>"
 
 
 @router.get("/.well-known/assetlinks.json")
@@ -68,10 +68,12 @@ def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> 
     found = people.page_code(db, token) if len(token) <= 120 else None
     db.commit()
     if found is None:
-        body = GONE
+        body = knobs.fill(db, GONE)
     else:
         role, code = found
-        body = CODE.format(where=WHERE.get(role, WHERE["guardian_phone"]), code=html.escape(f"{code[:3]} {code[3:]}"))
+        body = knobs.fill(db, CODE).format(
+            where=WHERE.get(role, WHERE["guardian_phone"]), code=html.escape(f"{code[:3]} {code[3:]}")
+        )
     kakao = (
         kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"')
         if in_kakao(request.headers.get("user-agent", ""))

@@ -9,6 +9,7 @@ import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
 import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
+import { useFill } from '../data/settings'
 
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
@@ -140,6 +141,7 @@ export function InviteAccept(props: {
   /** 환자용 변형(OG2p, OP1s '가족이 먼저 나를 등록했어요'): 보호자 진행 막대(연결 · 알림) 없이 */
   patient?: boolean
 }) {
+  const fill = useFill()
   const app = useApp()
   const [link, setLink] = useState(props.link ?? null)
   const [code, setCode] = useState('')
@@ -210,7 +212,9 @@ export function InviteAccept(props: {
           <Ask
             kicker={props.patient ? '가족이 먼저 나를 등록했어요' : '연결 · 코드'}
             q={<>6자리 코드를 넣어 주세요</>}
-            why="상대 폰의 더보기 › 프로필 › 연결 관리 › 가족 초대에 보여요. 10분 동안 쓸 수 있어요."
+            why={fill(
+              '상대 폰의 더보기 › 프로필 › 연결 관리 › 가족 초대에 보여요. {code_minutes}분 동안 쓸 수 있어요.',
+            )}
           />
           <CodeInput value={code} onChange={setCode} label="초대 코드" />
           <ScanButton

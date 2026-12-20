@@ -5,6 +5,7 @@ import type { DrugHit, DrugInfo, PillQuery } from './drugs'
 import { pillQueryString } from './drugs'
 import { newId, type Store } from './store'
 import { now, nowDate } from '../app/clock'
+import { setting } from './settings'
 
 /** 사람 만들기·동의(OGN·OP1~OP5a). 사람은 서버가 만들고(기본값 포함) 폰은 받아 온다(데이터모델 D1) */
 export interface PersonInput {
@@ -282,7 +283,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     ]
     for (const [slot, at] of life) await store.write('life_time', { id: newId(), person_id: id, slot, at_time: at })
     for (const kind of ['yeonami', 'family']) await store.write('chat_room', { id: newId(), person_id: id, kind })
-    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 놓쳤을 때만 켬(30분) · 많이 아플 때 켬
+    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 놓쳤을 때만 켬({late_min}분 = 설정값 late_notice_min) · 많이 아플 때 켬
     if (g !== id)
       for (const [kind, enabled] of [
         ['on_time', false],
@@ -298,7 +299,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
           receiver_id: g,
           kind,
           enabled,
-          ...(kind === 'no_record' ? { delay_min: 30 } : {}),
+          ...(kind === 'no_record' ? { delay_min: setting('late_notice_min') } : {}),
         })
     const places: [string, number | null][] = [
       ['머리', 30],

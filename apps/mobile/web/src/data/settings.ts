@@ -154,6 +154,20 @@ export function fillText(template: string, extra: Record<string, string | number
   })
 }
 
+/**
+ * 문구 채우기(화면용): 앱 판 확인으로 값이 바뀌면 다시 그린다. 화면 안에서 `const fill = useFill()` 뒤 `fill('코드는 {code_minutes}분')`.
+ */
+export function useFill(): (template: string, extra?: Record<string, string | number>) => string {
+  useSyncExternalStore(
+    (f) => {
+      listeners.add(f)
+      return () => listeners.delete(f)
+    },
+    () => current(),
+  )
+  return fillText
+}
+
 /** 시험용: 저장해 둔 값을 지우고 기본값으로 */
 export function resetSettings(): void {
   try {
