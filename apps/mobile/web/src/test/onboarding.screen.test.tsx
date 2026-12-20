@@ -152,7 +152,7 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('UT-OP2-16: 성별을 고르기 전에는 다음이 꺼져 있다(희성님 12/19 필수)', async () => {
+  it('UT-OP2-16 · UT-OP2-12: 성별을 고르기 전에는 다음이 꺼져 있다(희성님 12/19 필수)', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')

@@ -736,7 +736,7 @@ ocr_eval_run,created_at,올린 때,timestamptz,Y,now(),,-,관리자 F2-3,새(v4.
 ocr_eval_run,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 ocr_eval_run,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 ocr_eval_run,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
-admin_setting,key,운영 값 이름(cost_credit),varchar(40),Y,,PK,-,관리자 A6 제안 2,새,맞음
+admin_setting,key,운영 값 이름(cost_credit · invite_link_days · invite_code_minutes · code_tries · transfer_hours — v4.19),varchar(40),Y,,PK,-,관리자 A6 제안 2,새,맞음
 admin_setting,value,값(cost_credit = 금액@기준일),text,Y,,,-,관리자 A6 제안 2,새,맞음
 admin_setting,updated_by,바꾼 관리자,uuid,N,,FK admin_user.id,-,설계안 v4.2 10번,새,맞음
 admin_setting,updated_at,바꾼 때,timestamptz,Y,,,-,표준 7장,새,맞음
@@ -936,3 +936,22 @@ admin_push_sub,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 
 admin_push_sub,created_by,만든 사람(비면 서버 작업 · CI),uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
 admin_push_sub,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0053,새,맞음
 admin_push_sub,updated_by,고친 사람,uuid,,null,-,-,공통 4열(0048) · 0053,새,맞음
+code_meta,grp,코드 그룹 '표.칸'(schema_spec.ENUMS 키),varchar(60),Y,,PK,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,code,값(''이면 그룹 자체 메타),varchar(40),Y,,PK,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,name_ko,한글 이름,varchar(40),Y,,,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,description,설명,varchar(200),Y,'',,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,used_in,쓰이는 곳(화면 · 기능),varchar(200),Y,'',,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,sort_no,보이는 순서(비면 ENUMS 순서),integer,,null,,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,enabled,켜짐(false = 숨김 · 사용 안 함. 예약 값만),boolean,Y,true,,-,관리자 ⑪ 12/20,새(0055),맞음
+code_meta,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
+code_meta,created_by,만든 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
+code_meta,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
+code_meta,updated_by,고친 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
+setting_meta,key,설정 줄 키(invite · transfer · reask …),varchar(40),Y,,PK,-,관리자 ⑪ 12/20,새(0055),맞음
+setting_meta,name_ko,한글 이름,varchar(40),Y,,,-,관리자 ⑪ 12/20,새(0055),맞음
+setting_meta,description,설명,varchar(200),Y,'',,-,관리자 ⑪ 12/20,새(0055),맞음
+setting_meta,used_in,쓰이는 곳(화면 · 기능),varchar(200),Y,'',,-,관리자 ⑪ 12/20,새(0055),맞음
+setting_meta,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
+setting_meta,created_by,만든 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
+setting_meta,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
+setting_meta,updated_by,고친 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음

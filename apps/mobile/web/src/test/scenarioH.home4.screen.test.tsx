@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApp } from '../app/context'
 import { memoryPeople } from '../data/people'
@@ -77,6 +77,51 @@ describe('H2 홈 아래', () => {
     await settle()
     expect(text()).toContain(`중요 증상 · ${String(place.name)}`)
     expect(text()).toContain('오늘 기록 있음 · 이번 주 1번')
+  })
+  it('UT-H2-02: 홈 아래 "최근 아픈 곳" 한 줄 = 곳 · 세기(어른은 n/5, 아이는 말)', async () => {
+    const { ctx, mom } = await people(false)
+    const place = (await ctx.store.select('symptom_place', { person_id: mom }, 'sort_order'))[0]
+    await hurt(ctx, mom, 3, String(place.name))
+    const rec = (await ctx.store.select('symptom_record', { person_id: mom }))[0]
+    await ctx.store.write('symptom_record', { id: rec.id, place_id: place.id })
+    renderWith(home(), ctx, mom, mom)
+    await settle()
+    expect(screen.getByTestId('H1-recent').textContent).toContain('최근 아픈 곳')
+    expect(screen.getByTestId('H1-recent').textContent).toContain(`${String(place.name)} · 3/5`)
+    cleanup()
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    await ctx.store.write('symptom_record', {
+      id: newId(),
+      person_id: kid,
+      place_id: newId(),
+      place_name: '배',
+      severity: 3,
+      severity_word: 'c_much',
+      started_at: new Date().toISOString(),
+      local_date: todayIso(),
+      entered_by: kid,
+      entered_via: 'child_phone',
+    })
+    renderWith(home(), ctx, mom, kid)
+    await settle()
+    expect(screen.getByTestId('H1-recent').textContent).toContain('배 · 많이')
+  })
+  it('UT-H2-03: 홈 아래 "이번 주 복용 · n번 중 m번"(점 칸 없음), 약이 없으면 줄이 없음', async () => {
+    const { ctx, mom } = await people(false)
+    renderWith(home(), ctx, mom, mom)
+    await settle()
+    expect(screen.queryByTestId('H1-week')).toBeNull()
+    cleanup()
+    await kidMorningDose(ctx, mom)
+    renderWith(home(), ctx, mom, mom)
+    await settle()
+    expect(screen.getByTestId('H1-week').textContent).toContain('이번 주 복용')
+    expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
   })
   it('UT-H2-08: 가족이 응원을 보내면 홈 아래 "엄마의 응원" 카드', async () => {
     const { ctx, mom, kid } = await people()
