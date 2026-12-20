@@ -223,3 +223,51 @@ export function TimeSheet(props: TimeSheetProps) {
     document.body,
   )
 }
+
+/**
+ * X7 태어난 해 고르기 창(명세 v4.24 · 공통 시각창 방식): 해 휠 + ±1 · 10년 + 닫기/정하기.
+ * 1900년 ~ 올해. 고른 해(숫자)를 돌려받는다.
+ */
+export function YearSheet(props: { value: number; max: number; onPick: (y: number) => void; onClose: () => void }) {
+  const MIN = 1900
+  const clamp = (y: number) => Math.min(props.max, Math.max(MIN, y))
+  const [year, setYear] = useState(() => clamp(props.value))
+  const items: Item[] = Array.from({ length: props.max - MIN + 1 }, (_, i) => MIN + i).map((y) => ({
+    key: String(y),
+    label: `${y}년`,
+    value: y,
+    off: false,
+  }))
+  return createPortal(
+    <Sheet title="태어난 해를 골라 주세요" onClose={props.onClose} className="time-sheet" screenId="TPY">
+      <p className="sub">
+        {year}년 · {props.max - year}세
+      </p>
+      <div className="time-wheel" data-testid="TPY-wheel">
+        <WheelCol id="TPY" name="해" items={items} sel={year} cyclic={false} onPick={(v) => setYear(clamp(v))} />
+      </div>
+      <div className="step-row">
+        {[-10, -1, 1, 10].map((d) => (
+          <button
+            key={d}
+            type="button"
+            data-testid={`TPY-step-${d}`}
+            disabled={clamp(year + d) === year}
+            onClick={() => setYear(clamp(year + d))}
+          >
+            {d < 0 ? `−${-d}년` : `+${d}년`}
+          </button>
+        ))}
+      </div>
+      <div className="btn-row ts-foot">
+        <button type="button" className="btn l" data-testid="TPY-close" onClick={props.onClose}>
+          닫기
+        </button>
+        <button type="button" className="btn primary l" data-testid="TPY-ok" onClick={() => props.onPick(year)}>
+          이 해로 정하기
+        </button>
+      </div>
+    </Sheet>,
+    document.body,
+  )
+}

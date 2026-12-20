@@ -20,6 +20,7 @@ import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmFull } from './screens/AlarmFull'
 import { MedHistory, TimeEdit } from './screens/MedEdit'
 import { AlarmSettings, FamilyList, MyInfo, PersonAlarm } from './screens/Settings'
+import { Profile, ThisPhone, type InfoFocus } from './screens/Profile'
 import { PeopleList } from './screens/People'
 import { usePersonLook } from './data/personLook'
 import { RingSettings } from './screens/Ring'
@@ -48,6 +49,7 @@ import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { startUp, wakeServer } from './app/startup'
 import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
 import { useBack } from './ui/back'
+import { markSynced } from './app/lastSync'
 import { setPersonMotion } from './ui/look'
 import { AppLock } from './ui/lock'
 import type { Tab } from './ui/kit'
@@ -68,7 +70,6 @@ type Route =
         | 'personAlarm'
         | 'people'
         | 'addPerson'
-        | 'info'
         | 'familyList'
         | 'display'
         | 'ring'
@@ -78,7 +79,10 @@ type Route =
         | 'move'
         | 'myFace'
         | 'chatKeep'
+        | 'profile'
+        | 'thisPhone'
     }
+  | { name: 'info'; who?: string; focus?: InfoFocus }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
@@ -246,7 +250,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
   // 공지 줄: 글 안 링크가 정해진 앱 화면이면 그 화면으로(MN1 새 약 · X3 가족 · X14c 다시 동의), 아니면 공지 보기(X17a)
   const openLink = (link: string) => {
     if (link === 'MN1') open({ name: 'add' })
-    else if (link === 'X3') open({ name: 'familyList' })
+    else if (link === 'X3' || link === 'X7L')
+      open({ name: 'familyList' }) // X3 가족 → X7L 연결 관리(명세 v4.24)
     else if (link === 'X14c') open({ name: 'reconsent' })
     else if (link.startsWith('notice:')) open({ name: 'notice', id: link.slice(7) })
     else open({ name: 'notices' })
@@ -329,10 +334,34 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'info':
           return (
             <MyInfo
+              key={`${route.who ?? ''}-${route.focus ?? ''}`}
               onBack={back}
+              who={route.who}
+              focus={route.focus}
               phones={() => open({ name: 'phones' })}
-              move={() => open({ name: 'move' })}
               face={() => open({ name: 'myFace' })}
+            />
+          )
+        case 'profile':
+          // X7p 프로필(명세 v4.24): 더보기 맨 위 '프로필' 줄
+          return (
+            <Profile
+              onBack={back}
+              info={(who, focus) => open({ name: 'info', who, focus })}
+              face={() => open({ name: 'myFace' })}
+              phones={() => open({ name: 'phones' })}
+              connections={() => open({ name: 'familyList' })}
+              thisPhone={() => open({ name: 'thisPhone' })}
+            />
+          )
+        case 'thisPhone':
+          // X7d 이 폰: X7의 '폰과 앱' · '새 폰으로 옮기기'를 옮김
+          return (
+            <ThisPhone
+              onBack={back}
+              appInfo={() => open({ name: 'appInfo' })}
+              connections={() => open({ name: 'familyList' })}
+              move={() => open({ name: 'move' })}
             />
           )
         case 'myFace':
@@ -366,6 +395,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
               invite={() => open({ name: 'invite' })}
               join={() => open({ name: 'joinInvite', link: null })}
               move={(person, who) => open({ name: 'familyMove', person, who })}
+              info={(who) => open({ name: 'info', who })}
             />
           )
         case 'familyMove':
@@ -557,6 +587,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
             places={() => open({ name: 'places' })}
             records={() => open({ name: 'records' })}
             invite={() => open({ name: 'familyList' })}
+            profile={() => open({ name: 'profile' })}
             visit={() => open({ name: 'visit' })}
             alarm={() => open({ name: 'alarm' })}
             people={() => open({ name: 'people' })}
@@ -661,6 +692,7 @@ function Root() {
       // 받기 전에 서버를 깨워 둔다(잠든 서버를 받기가 기다리면 폰 DB 읽기가 그 뒤에 줄 섬)
       wake: () => wakeServer(API_BASE),
       synced: (me) => {
+        markSynced() // X7d 마지막 맞춘 시각
         setSynced((n) => n + 1)
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
         if (me && !introDone.current) setReady((r) => (r && !r.me ? { me, link: null } : r))

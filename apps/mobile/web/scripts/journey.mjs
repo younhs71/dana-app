@@ -169,11 +169,13 @@ await step('R1 지난 기록에 몸·물·잠·메모', async () => {
   await click('뒤로')
 })
 await step('X7 내 기록 내보내기(CSV 파일)', async () => {
-  await click('내 정보')
+  await page.getByTestId('X1-profile').click()
+  await page.getByTestId('X7p-export').click()
   const dl = page.waitForEvent('download', { timeout: 5000 })
   await click('표(CSV)')
   const file = await dl
   if (!/dana_records_\d{8}\.csv/.test(file.suggestedFilename())) throw new Error(file.suggestedFilename())
+  await click('뒤로')
   await click('뒤로')
 })
 await step('X5a 울리는 방식 · 간격 · X7a 가족 번호(이 폰에만)', async () => {
@@ -185,8 +187,8 @@ await step('X5a 울리는 방식 · 간격 · X7a 가족 번호(이 폰에만)',
   await click('뒤로')
   await see('진동만')
   await click('뒤로')
-  await click('내 정보')
-  await click('급할 때 걸 번호')
+  await page.getByTestId('X1-profile').click()
+  await page.getByTestId('X7p-phones').click()
   await page.getByTestId('X7a-add').click()
   await page.getByTestId('X7a-name').fill('아빠')
   await page.getByTestId('X7a-tel').fill('01000000002')

@@ -142,7 +142,7 @@ describe('R15 회신 · D-100', () => {
     const join = vi.fn()
     renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} join={join} />, ctx, me, me)
     await settle()
-    fireEvent.click(screen.getByTestId('X3-join'))
+    fireEvent.click(screen.getByTestId('X7L-join'))
     expect(join).toHaveBeenCalled()
   })
 

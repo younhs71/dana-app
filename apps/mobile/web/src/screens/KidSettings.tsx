@@ -6,6 +6,7 @@ import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
 import { Screen } from '../ui/kit'
 import { callTo, josa } from '../app/josa'
 import { alertLevel, LEVELS, setAlertLevel } from '../app/guardianRoles'
+import { ProfileHead, useProfileFacts } from './Profile'
 
 /** 보낼 말 묶음(K10 · K4p, 와이어프레임 B4 v4.5): 마음 · 지금 나는 · 엄마에게. 묶음마다 4개까지 */
 export type SendGroup = 'heart' | 'now' | 'ask'
@@ -96,6 +97,8 @@ export function KidPhoneSettings(props: {
   const kid = app.person!
   const name = nameOf(app.persons, kid)
   const ps = usePersonSetting(kid)
+  // 명세 v4.24 X7p 아이 폰: 아이 폰은 더보기가 없어 프로필 머리 카드를 여기 읽기 전용으로(이름 고치기는 보호자)
+  const facts = useProfileFacts(kid)
   const prefs = useRows('alert_pref', { person_id: kid, receiver_id: app.me })
   const risk = prefs.find((p) => p.kind === 'risk_card')
 
@@ -154,6 +157,7 @@ export function KidPhoneSettings(props: {
   // F-05: 아이 폰 설정(K10)은 늘 열림 — '설정 보이기' 줄은 없앤다(와이어프레임 B4 v4.5 F5)
   return (
     <Screen id="F5" title={`${name} 폰 설정`} onBack={props.onBack} className="f5">
+      {facts && <ProfileHead facts={facts} />}
       <div className="f5-card">
         <b>&lsquo;조금 뒤에&rsquo;를 누르면</b>
         <small>얼마 뒤에 다시 물을지 정해요</small>
