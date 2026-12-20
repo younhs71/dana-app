@@ -492,6 +492,21 @@ def accept_invite(
             )
         # 초대로 들어온 보호자도 알림을 받는다(전에는 직접 등록한 보호자만 기본값이 있어 푸시가 가지 않았다)
         alert_defaults(db, actor, target, str(actor.person_id))
+        # 명세 v4.28 #11: 환자 방에 '엄마가 함께해요'(새로 이어졌거나 빠졌다 다시 이어질 때만)
+        if old is None or old.deleted_at is not None:
+            from . import record_lines
+            from .josa import josa
+
+            call = relation or _name(db, str(actor.person_id)) or "가족"
+            with bypass(db):
+                record_lines.post(
+                    db,
+                    target,
+                    "link_on",
+                    actor_person=actor.person_id,
+                    actor_device=actor.device_id,
+                    what=josa(call, "가"),
+                )
 
     with bypass(db):
         rows.update(

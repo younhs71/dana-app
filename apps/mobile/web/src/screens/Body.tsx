@@ -1,3 +1,4 @@
+import { writeLine } from '../data/recordLines'
 import { useLook } from '../ui/look'
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
@@ -542,7 +543,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
   }
 
   async function noPain() {
-    if (noneDay.length === 0)
+    if (noneDay.length === 0) {
       await app.store.write('no_symptom_day', {
         id: newId(),
         person_id: who.person,
@@ -550,6 +551,9 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
         entered_by: app.me,
         entered_via: 'night_close',
       })
+      // 명세 v4.28 #5: '오늘 아픈 곳 없음 · 21:30 기록됨'
+      await writeLine(app.store, { person: who.person, me: app.me, kind: 'no_pain', vals: {} })
+    }
     app.bump()
   }
   async function pain(word: string) {
@@ -701,7 +705,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
           dose={timeDose}
           onClose={() => setTimeFor(null)}
           onPick={async (iso) => {
-            await takenAt(app.store, timeDose, iso, who.person)
+            await takenAt(app.store, timeDose, iso, who.person, app.me)
             setTimeFor(null)
             app.bump()
           }}
@@ -1093,7 +1097,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
           current={takenOf(pickTime.id)}
           onClose={() => setPickTime(null)}
           onPick={async (iso) => {
-            await takenAt(app.store, pickTime, iso, who.person)
+            await takenAt(app.store, pickTime, iso, who.person, app.me)
             app.bump()
             setPickTime(null)
           }}

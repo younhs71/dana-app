@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import erase, errors, people, rows
+from .. import erase, errors, people, record_lines, rows
 from ..access import Actor, bypass, current_actor, require_person
+from ..alerts import _guardian_name
 from ..db import get_db
 from ..deps import current_device
 from ..models import Device
@@ -150,6 +151,9 @@ def change_permission(
     db.commit()
 
 
+_STYLE_KO = {"push": "푸시", "alarm": "알람"}
+
+
 class AlertStyleIn(BaseModel):
     style: Literal["push", "alarm"]
 
@@ -187,7 +191,21 @@ def put_alert_style(
     found = _my_alert_rows(db, actor, str(person_id))
     if not found:
         raise errors.fail(errors.NOT_LINKED)
+    was = "alarm" if any(r.style == "alarm" for r in found) else "push"
     with bypass(db):
+        # 명세 v4.28 #12: '엄마 알림 방식: 푸시 → 알람'(환자와 그 보호자에게만)
+        if was != body.style:
+            record_lines.post(
+                db,
+                str(person_id),
+                "role",
+                actor_person=actor.person_id,
+                actor_device=actor.device_id,
+                target=str(actor.person_id),
+                what=f"{_guardian_name(db, str(person_id), str(actor.person_id))} 알림 방식",
+                before=_STYLE_KO[was],
+                after=_STYLE_KO[body.style],
+            )
         for r in found:
             if r.style != body.style:
                 rows.update(
