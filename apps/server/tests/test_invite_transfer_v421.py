@@ -164,3 +164,17 @@ def test_claim_on_used_phone_is_fam0002(client):  # noqa: ANN001
     used, _ = _patient(client)
     r = client.post("/v1/transfers/claim", json={"code": t["code"]}, headers=used.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0002"
+
+
+@pytest.mark.scenario("IT-V4-INV-APK")
+def test_invite_page_links_latest_apk(client):  # noqa: ANN001
+    """앱이 없을 때 열리는 /i/ 페이지에 최신 APK 받기 버튼이 있고, 카톡 안이면 다른 브라우저 안내가 붙는다"""
+    pat, me = _patient(client)
+    inv = _invite(pat, me)
+    page = client.get(f"/i/{inv['link_token']}").text
+    assert 'href="/download/apk"' in page and "카카오톡 안에서는" not in page
+    ua = {"user-agent": "Mozilla/5.0 (Linux; Android 14) KAKAOTALK 10.0"}
+    kk = client.get(f"/i/{inv['link_token']}", headers=ua).text
+    assert "카카오톡 안에서는" in kk
+    # 일반초대 주소도 같은 최신 판 페이지로 간다
+    assert client.get("/download?k=g").status_code == 200
