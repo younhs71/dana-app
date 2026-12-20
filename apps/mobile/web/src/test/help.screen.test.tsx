@@ -92,7 +92,7 @@ describe('X11 · X11a 자주 묻는 질문', () => {
 })
 
 describe('X12 · X12a · X12b 묻고 답하기', () => {
-  it('UT-X12-07 UT-X12-08 분류 · 내용 없으면 보내기 꺼짐, 이름 낱말이면 한 줄, 보내면 목록 → 답 → 해결됐어요', async () => {
+  it('UT-X12-06 UT-X12-07 UT-X12-08 분류 · 내용 없으면 보내기 꺼짐, 이름 낱말이면 한 줄, 보내면 목록 → 답 → 해결됐어요', async () => {
     const s = memorySupport()
     setSupport(s)
     const { ctx, me } = await mom()
