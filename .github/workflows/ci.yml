@@ -8,7 +8,8 @@
 # 그 러너에서(GitHub 무료 분량을 쓰지 않음, server는 Docker 필요). 없으면 GitHub 러너. 러너 PC를 오래 끌 때는 CI_RUNNER를 지운다.
 # 배포 단계는 저장소 변수 DANA_DEPLOY == 'on' 이고 main의 '짝수 정시 예약 실행'(또는 수동 실행)일 때만 돈다(그 전에는 시험만).
 # 짝수 시간 모아 배포(희성님 승인 12/20): main 병합(push)은 시험만 돌고 배포하지 않는다. 짝수 정시(00·02·…·22시 KST = UTC 홀수 시 정각)에
-#   예약 실행이 '마지막으로 성공한 배포 실행(예약·수동)의 커밋' 대비 바뀐 곳만 한 번에 배포한다(바뀐 게 없으면 모두 건너뜀). 상 결함 긴급은 수동 실행(workflow_dispatch)으로 바로 배포.
+#   예약 실행이 '마지막으로 배포가 끝난 커밋(태그 deployed)' 대비 바뀐 곳만 한 번에 배포한다(바뀐 게 없으면 모두 건너뜀). 상 결함 긴급은 수동 실행(workflow_dispatch)으로 바로 배포.
+#   야간(20:00~익일 09:00 KST, 희성님 12/20 10:32)에는 정시를 기다리지 않고 main 병합(push)마다 바로 배포한다(수시 배포) — 같은 기준(태그 deployed) 대비라 놓친 병합도 다음 실행이 같이 낸다.
 # 수동 실행(workflow_dispatch)은 바뀐 곳과 관계없이 모두 돈다(첫 배포 뒤 APK·화면 묶음 만들기). 단 APK 배포 메일은 입력 send_apk_mail을 켰을 때만 간다.
 #   수동 실행도 직전에 올린 APK와 앱 내용(안드로이드 · 브리지 · 서버 주소 · 푸시 설정)이 같으면 APK 빌드 · 올리기 · 메일을 건너뛰고 OTA만 낸다(12/19 승인). 강제로 만들려면 입력 force_apk.
 # 경로 분리(희성님 승인 12/13): ① 서버 배포는 서버·DB 시험(필수)만 통과하면 열린다 — 관리자·앱 시험 실패가 막지 않는다
@@ -58,6 +59,7 @@ jobs:
       infra: ${{ steps.o.outputs.infra }}
       admin: ${{ steps.o.outputs.admin }}
       base: ${{ steps.base.outputs.sha }}
+      deploy: ${{ steps.t.outputs.deploy }}
     # 마지막으로 성공한 main 실행을 찾으려고 실행 목록을 읽는다
     permissions:
       contents: read
@@ -66,21 +68,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # 짝수 시간 모아 배포(12/20): 예약 실행은 '마지막으로 성공한 배포 실행(예약·수동)의 커밋' 대비로 바뀐 곳을 본다.
-      # 배포가 실패·취소된 실행은 기준이 되지 않으므로 다음 짝수 시간에 다시 시도된다. 기록이 없으면 직전 커밋 대비.
-      # (push 실행은 배포하지 않고 시험만 하므로 이 기준을 쓰지 않는다 — 시험은 병합 직전 커밋 대비)
-      - id: base
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
+          fetch-tags: true
+      # 이 실행이 배포하는 실행인가: 예약 · 수동은 항상, main 병합(push)은 야간(20~09시 KST)일 때만
+      - id: t
         run: |
-          # 데스크탑 러너에 gh · jq가 없을 수 있어 curl + python3만 쓴다
-          SHA=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" \
-            | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["workflow_runs"] if x["event"] in ("schedule","workflow_dispatch")]; print(r[0]["head_sha"] if r else "")' || true)
-          if [ -n "$SHA" ] && git cat-file -e "$SHA^{commit}" 2>/dev/null && git merge-base --is-ancestor "$SHA" HEAD; then
+          H=$(TZ=Asia/Seoul date +%H); H=$((10#$H)); D=false
+          case "${{ github.event_name }}" in schedule|workflow_dispatch) D=true;; push) { [ "$H" -ge 20 ] || [ "$H" -lt 9 ]; } && D=true;; esac
+          echo "deploy=$D" >> "$GITHUB_OUTPUT"
+          echo "배포 실행 여부: $D (KST ${H}시, ${{ github.event_name }})" >> "$GITHUB_STEP_SUMMARY"
+      # 짝수 시간 모아 배포(12/20): 배포하는 실행(예약 · 야간 push)은 '마지막으로 배포가 끝난 커밋'(태그 deployed) 대비로 바뀐 곳을 본다.
+      # 배포가 실패 · 취소된 실행은 태그를 옮기지 못하므로 다음 실행이 다시 시도한다. 태그가 없으면 직전 커밋 대비.
+      # (낮 push 실행은 배포하지 않고 시험만 하므로 이 기준을 쓰지 않는다 — 시험은 병합 직전 커밋 대비)
+      - id: base
+        if: steps.t.outputs.deploy == 'true' && github.event_name != 'workflow_dispatch'
+        run: |
+          SHA=$(git rev-parse -q --verify refs/tags/deployed^{commit} || true)
+          if [ -n "$SHA" ] && git merge-base --is-ancestor "$SHA" HEAD; then
             echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-            echo "바뀐 곳 비교 기준: 마지막 성공 배포 실행 $SHA" >> "$GITHUB_STEP_SUMMARY"
+            echo "바뀐 곳 비교 기준: 마지막 배포 완료 커밋 $SHA" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
           fi
@@ -122,7 +127,7 @@ jobs:
         run: |
           if [ "$EV" = workflow_dispatch ]; then
             F_SERVER=true F_WEB=true F_ANDROID=true F_INFRA=true F_ADMIN=true
-          elif { [ "$EV" = push ] || [ "$EV" = schedule ]; } && { [ "$F_ADMIN" = true ] || [ "$F_INFRA" = true ]; }; then
+          elif [ "$EV" != pull_request ] && { [ "$F_ADMIN" = true ] || [ "$F_INFRA" = true ]; }; then
             F_SERVER=true
           fi
           for k in server web android infra admin; do v="F_${k^^}"; echo "$k=${!v:-false}" >> "$GITHUB_OUTPUT"; done
@@ -219,7 +224,7 @@ jobs:
     needs: [changes, server]
     outputs:
       url: ${{ steps.deploy.outputs.url }}
-    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.admin == 'true') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+    if: always() && needs.server.result != 'failure' && needs.server.result != 'cancelled' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.admin == 'true') && needs.changes.outputs.deploy == 'true' && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -438,7 +443,7 @@ jobs:
           python3 scripts/check_bundle_size.py apps/mobile/web/dist
           python3 scripts/check_bridge_level.py
       - name: 화면 묶음 서명 · 등록 (APK 재설치 없이 다음 실행 때 교체)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on' && needs.changes.outputs.web == 'true'
+        if: needs.changes.outputs.deploy == 'true' && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on' && needs.changes.outputs.web == 'true'
         working-directory: .
         env:
           DANA_WEB_SIGNING_KEY: ${{ secrets.DANA_WEB_SIGNING_KEY }}
@@ -557,7 +562,7 @@ jobs:
       # 앱 코드(android·브리지) 변경 또는 수동 실행에서 send_apk_mail을 켰을 때만. ci.yml·화면 변경으로는 나가지 않는다
       - name: APK 판 올리기(대기) · 배포 메일
         id: apkpub
-        if: steps.apkneed.outputs.need == 'true' && ((github.event_name == 'schedule' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
+        if: steps.apkneed.outputs.need == 'true' && ((github.event_name != 'workflow_dispatch' && needs.changes.outputs.deploy == 'true' && needs.changes.outputs.apk == 'true') || (github.event_name == 'workflow_dispatch' && inputs.send_apk_mail)) && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on'
         env:
           DANA_INTERNAL_SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
           # 자동 공개: 저장소 Variable DANA_AUTO_PUBLISH를 off로 두면 '대기'로만 올린다(없으면 켬)
@@ -565,7 +570,7 @@ jobs:
           MAIL_USER: ${{ secrets.RELEASE_MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.RELEASE_MAIL_APP_PASSWORD }}
           MAIL_TO: ${{ vars.RELEASE_MAIL_TO }}
-          BEFORE_SHA: ${{ github.event_name == 'schedule' && needs.changes.outputs.base || '' }}
+          BEFORE_SHA: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.base || '' }}
         run: |
           if [ -z "${DANA_KEYSTORE_PATH:-}" ]; then
             echo "::error::서명 키(DANA_ANDROID_KEYSTORE)가 없어 release APK를 올리지 않습니다(DST-06)"; exit 1
@@ -579,7 +584,7 @@ jobs:
           # (화면만 바뀐 병합은 OTA로 가므로 새 APK가 필요 없다. 수동 실행은 늘 올린다)
           ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"
           key() { { git ls-tree -r "$1" apps/mobile/android apps/mobile/web/src/bridge; echo "$ENVKEY"; } | sha256sum | cut -c1-32; }
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -n "$BEFORE_SHA" ] && [ "$(key HEAD)" = "$(key "$BEFORE_SHA")" ]; then
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ -n "$BEFORE_SHA" ] && [ "$(key HEAD)" = "$(key "$BEFORE_SHA")" ]; then
             echo "같은 앱 — APK 판 올리기 · 메일 건너뜀"; exit 0
           fi
           rc=0; FP=$(python3 scripts/upload_release_apk.py "$APK" "$SERVER_URL" "$GITHUB_RUN_NUMBER" "$VER" "$GITHUB_SHA") || rc=$?
@@ -619,6 +624,29 @@ jobs:
           cat ont.log
           echo "::error title=온톨로지 어긋남::$(tr '\n' ' ' < ont.log | cut -c1-400) — docs/model/ontology.json·데이터 사전·프로그램 목록을 맞추거나 'python3 -I scripts/ontology/ontology_graph.py --check'로 확인"
           exit 1
+
+  # 배포가 끝난 커밋을 태그 deployed로 남긴다 — 다음 배포 실행이 여기부터 바뀐 곳을 본다. 배포가 실패 · 취소됐거나 DANA_DEPLOY가 꺼져 있으면 옮기지 않는다
+  mark-deployed:
+    needs: [changes, server-deploy, web, android]
+    if: always() && needs.changes.outputs.deploy == 'true' && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 태그 deployed 옮기기(앞으로만)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="repos/${{ github.repository }}/git/refs"
+          CUR=$(gh api "$R/tags/deployed" --jq .object.sha 2>/dev/null || true)
+          if [ -z "$CUR" ]; then
+            gh api -X POST "$R" -f ref=refs/tags/deployed -f sha="$GITHUB_SHA" >/dev/null
+          elif [ "$CUR" != "$GITHUB_SHA" ]; then
+            # 더 새 커밋이 이미 표시돼 있으면(순서가 뒤바뀐 실행) 옮기지 않는다
+            ST=$(gh api "repos/${{ github.repository }}/compare/$CUR...$GITHUB_SHA" --jq .status 2>/dev/null || echo diverged)
+            if [ "$ST" = ahead ]; then gh api -X PATCH "$R/tags/deployed" -f sha="$GITHUB_SHA" -F force=false >/dev/null; else echo "옮기지 않음($ST)"; fi
+          fi
+          echo "배포 완료 표시: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   # 항상 도는 단일 확인 작업. 경로 필터로 건너뛴 작업은 통과로 보고, 실패·취소가 하나라도 있으면 실패한다.
   # 브랜치 보호의 필수 검사는 이 이름(ci-gate)만 건다 — 경로에 따라 안 도는 작업 이름을 필수로 걸면 병합이 영원히 막힌다.
