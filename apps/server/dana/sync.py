@@ -72,7 +72,10 @@ def _today(db: Session, pid: str) -> date:
 
 
 def consent_ok(db: Session, pid: str) -> bool:
-    """같이 보기·민감정보 동의가 살아 있어야(14세 미만·14세 되는 해는 법정대리인까지) 건강 기록을 받는다."""
+    """같이 보기·민감정보 동의가 살아 있어야(14세 미만·14세 되는 해는 법정대리인까지) 건강 기록을 받는다.
+    IT-R-139E: 국외 이전(②) 동의를 거두면(마지막 줄이 거둠) 새 기록도 받지 않는다 — 동의 문구 ② '동의하지 않으면
+    서버에 저장하지 않고 이 폰에서만'. 국외 이전 줄이 아예 없는 옛 가입자는 거둔 적이 없으니 막지 않는다
+    (실사용 보호)."""
     c = TABLES["consent"]
     latest: dict[str, bool] = {}
     for kind, granted in db.execute(
@@ -84,6 +87,8 @@ def consent_ok(db: Session, pid: str) -> bool:
     # DEC-019 ①(I-038): 태어난 해만 알므로 14세가 되는 해(생일 전이면 만 13세)도 법정대리인 확인
     if person is not None and person.birth_year and _today(db, pid).year - person.birth_year <= 14:
         need.add("legal_rep")
+    if "overseas" in latest and not latest["overseas"]:
+        return False
     return all(latest.get(k) for k in need)
 
 
@@ -598,6 +603,8 @@ def push(db: Session, actor: Actor, changes: list[dict]) -> list[dict]:
         try:
             with db.begin_nested():
                 res = apply(db, actor, ch, consent_cache)
+            if ch.get("table") == "consent":
+                consent_cache.clear()  # 같은 묶음 안에서 동의를 거두거나 다시 하면 뒤 줄은 새 동의로 본다
         except Reject as r:
             res = {"status": r.status, **({"message": r.message} if r.message else {})}
             if r.status == "forbidden" and not r.message:
