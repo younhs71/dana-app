@@ -75,7 +75,7 @@ export interface DraftMed {
   unknown?: boolean
   /** ER-03 · ER-16 이름 후보(최대 3) */
   nameChoices?: string[]
-  /** 노란 '확인해 주세요': 사진에서 읽은 며칠분이 90일을 넘음(오인식 가능, 맞으면 그대로 저장) */
+  /** 노란 '확인해 주세요': 사진에서 읽은 며칠분이 90일을 넘음(오인식 가능, 맞으면 그대로 저장). 읽은 총량과 며칠분×횟수×1회 양이 맞으면 안 띄움 */
   daysCheck?: boolean
   /**
    * 노란 '확인해 주세요': 용법 글(아침 · 저녁 · 취침 전…) 없이 하루 횟수만으로 정한 1 · 2회 칸(희성님 12/20, D-1220-OCR1).
@@ -354,6 +354,18 @@ const PILL_UNITS = new Set(['정', '캡슐', 'T', 'C', '알'])
 /** 이름에 함량이 적혀 있나('300mg' · '300밀리그램') */
 const READ_STRENGTH = /\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|밀리그램|밀리그람|마이크로그램|㎎|㎍)/i
 
+/** 읽은 총량 = 며칠분 × 하루 횟수 × 1회 양이면 며칠분을 믿는다(90일 넘어도 노랑 없음, 희성님 12/20). 총량을 못 읽었거나 안 맞으면 false */
+export const totalMatches = (
+  c: { total?: number; amount: number; times: number | null },
+  days: number | null | undefined,
+) =>
+  c.total !== undefined &&
+  days !== null &&
+  days !== undefined &&
+  c.times !== null &&
+  c.amount > 0 &&
+  Math.abs(days * c.times * c.amount - c.total) < 1e-6
+
 export function fromRead(
   env: Envelope,
   meds: Checked[],
@@ -397,7 +409,9 @@ export function fromRead(
       ...(c.itemSeq && !c.needsCheck ? { registry: c.itemSeq } : {}),
       unit: c.unit || '정',
       days: prn ? null : days,
-      ...(!prn && days !== null && days !== undefined && days > daysCheckOver() ? { daysCheck: true } : {}),
+      ...(!prn && days !== null && days !== undefined && days > daysCheckOver() && !totalMatches({ ...c, times }, days)
+        ? { daysCheck: true }
+        : {}),
       ...(!prn && !c.when?.slots.length && (times === 1 || times === 2) ? { slotCheck: true } : {}),
       // 용법 칸 날짜 범위('1-23일')는 매달 N~M일만 + 노랑 확인(희성님 12/20 D-828-04)
       ...(!prn && c.monthDays

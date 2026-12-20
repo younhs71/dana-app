@@ -92,7 +92,8 @@ describe('같은 약 여러 줄 → 약 하나(D-B3-05)', () => {
     expect(bed.items.find((x) => x.med.name.startsWith('약아정'))!.line?.days).toBe(7)
     expect(bed.items.find((x) => x.med.name.startsWith('약다정'))!.line?.days).toBeUndefined()
     expect(cs[cs.length - 1].prn).toBe(true)
-    expect(pending(draft).map((p) => p.text)).toHaveLength(3)
+    // 206일은 총량(206 TAB · 103 TAB = ½ × 206)과 맞아 며칠분 노랑 없음(희성님 12/20, 명세 v4.34)
+    expect(pending(draft).map((p) => p.text)).toEqual([])
   })
 
   it('저장: 약 하나 · 짧은 줄만 그 줄 끝날(schedule_item.ends_date)', () => {

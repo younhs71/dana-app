@@ -87,6 +87,8 @@ export interface Candidate {
   borrowed?: boolean
   /** 용법 칸의 날짜 범위('1-23일' · '매월 1~23일') = 매달 N~M일만(희성님 12/20 D-828-04, 노랑 확인) */
   monthDays?: { from: number; to: number }
+  /** 처방전에서 읽은 총량('103 TAB' · '206정'). 며칠분 × 하루 횟수 × 1회 양과 맞으면 90일 넘어도 노랑 확인 안 함(희성님 12/20) */
+  total?: number
 }
 
 export type UsageSlot = 'before_breakfast' | 'morning' | 'lunch' | 'dinner' | 'bedtime'
@@ -709,6 +711,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     unit: unitOf(name, unit),
     times,
     days,
+    ...(total !== null ? { total } : {}),
     ...(code ? { code } : {}),
     ...(when ? { when } : {}),
   }
