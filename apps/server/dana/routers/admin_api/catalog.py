@@ -3,7 +3,9 @@
 - ⑪ 설정값: 설계안 '하드코딩 값' 표 중 와이어프레임 9줄. 서버에 있는 값은 서버 상수에서 읽고,
   앱에만 있는 값은 코드 기본값을 그대로 적는다
   (앱이 서버에서 설정을 읽는 전환은 MVP 결함 처리 다음 회차, 편집 · 발행은 P1).
-- ⑪ 코드: 서버 schema_spec.ENUMS(DB 제약과 같은 값 목록). 표시명 편집은 P1.
+- ⑪ 코드: 서버 schema_spec.ENUMS(DB 제약과 같은 값 목록) + 한글 메타(code_meta 표, 없으면 code_meta.py 기본값).
+  희성님 12/20 10:55 카드 '앱 값은 잠그고 예약 등록': 앱이 쓰는 값은 메타만 고침(저장 전 확인 ADM0081),
+  새 값은 '예약'으로 등록 · 숨기기(지우지 않음). 설정 줄 한글 메타(setting_meta)와 서버 숫자 4개(knobs)도 고침.
 - ⑪ 운영 값: 크레딧 잔액(금액@기준일) 입력 → admin_setting + 감사 → 상태판 바로 반영(A1 결정 12/13 19:29).
 - ⑫ 메시지: 서버 errors.py의 코드를 자동으로 모으고(새 코드가 생기면 자동 줄),
   앱 화면 · 문구는 아래 표, 7일 건수는 error_tally.
@@ -15,93 +17,357 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ... import cost, errors, history, people, transfers
+from ... import code_meta, cost, errors, history, knobs
 from ...db import get_db
-from ...models import AdminSetting
-from ...schema_spec import ENUMS
+from ...models import AdminSetting, CodeMeta, SettingMeta
 from .auth import Admin, current_admin, record
 
 router = APIRouter(include_in_schema=False)
 
 # 등급: security 보안 · alarm 알람 · normal 일반 · ops 기술운영(설계안 '위험 등급')
 GRADE_WORD = {"security": "보안", "alarm": "알람", "normal": "일반", "ops": "기술운영"}
+FAMILY_WORD = {"no": "아니요", "new": "예 · 새 가족 처음 값만", "yes": "예"}
+
+# 설정 줄 기본값: 키 → (한글 이름, 설명, 쓰이는 곳, 가족이 바꿈, 등급, 값 출처, 서버 숫자 키들)
+SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = {
+    "invite": (
+        "초대 링크 · 코드",
+        "가족초대 링크와 6자리 코드가 열려 있는 시간",
+        "G1 · OP11q · F2",
+        "no",
+        "security",
+        "server",
+        ("invite_link_days", "invite_code_minutes"),
+    ),
+    "transfer": (
+        "새 폰 옮기기 번호",
+        "새 폰으로 옮길 때 쓰는 번호의 유효 시간과 틀림 잠금",
+        "O03a · X7t",
+        "no",
+        "security",
+        "server",
+        ("transfer_hours", "code_tries"),
+    ),
+    "reask": ("다시 묻는 간격(아이)", "아이가 답하지 않으면 다시 묻는 간격", "F5", "new", "alarm", "app", ()),
+    "guardian_after": (
+        "엄마에게 알릴 때",
+        "환자 기록이 없을 때 보호자에게 알리기까지",
+        "F5 (IX-16)",
+        "new",
+        "alarm",
+        "app",
+        (),
+    ),
+    "guardian_mode": (
+        "보호자 알림 받는 방식",
+        "보호자마다 매번 · 놓쳤을 때만 · 안 받음",
+        "S7 (IX-16)",
+        "new",
+        "alarm",
+        "app",
+        (),
+    ),
+    "quiet": ("조용한 시간 · 하루 상한", "약 알림 말고 다른 알림을 쉬는 시간", "앱 2.4", "no", "normal", "app", ()),
+    "chat_keep": ("대화 보관 기간", "대화방 글을 폰에 남겨 두는 기간", "X16", "yes", "normal", "app", ()),
+    "dict_refresh": ("약 사전 새로고침", "폰이 약 사전을 다시 받는 주기", "MNA1 · MN2", "no", "normal", "app", ()),
+    "tick": ("tick 주기", "서버 주기 작업(알림 · 밤 마감) 간격", "서버(조회만)", "no", "ops", "server", ()),
+}
 
 
-def _settings() -> list[dict]:
-    p, t = people, transfers
-    rows = [
-        (
-            "invite",
-            "초대 링크 · 코드",
-            f"링크 {p.LINK_DAYS}일 · 1회 / 코드 {p.CODE_MINUTES}분",
-            "no",
-            "security",
-            "G1 · OP11q · F2",
-            "server",
+def _setting_value(db: Session, key: str) -> str:
+    kv = lambda k: knobs.value(db, k)  # noqa: E731
+    return {
+        "invite": f"링크 {kv('invite_link_days')}일 · 1회 / 코드 {kv('invite_code_minutes')}분",
+        "transfer": (
+            f"{kv('transfer_hours')}시간 · 1회 · {kv('code_tries')}번 틀리면 {kv('invite_code_minutes')}분 잠금"
         ),
-        (
-            "transfer",
-            "새 폰 옮기기 번호",
-            f"{t.HOURS}시간 · 1회 · {p.CODE_TRIES}번 틀리면 {p.CODE_MINUTES}분 잠금",
-            "no",
-            "security",
-            "O03a · X7t",
-            "server",
-        ),
-        ("reask", "다시 묻는 간격(아이)", "새 가족 처음 값 30분 (10 · 20 · 30 · 60)", "new", "alarm", "F5", "app"),
-        (
-            "guardian_after",
-            "엄마에게 알릴 때",
-            "30분 (15 · 30 · 60 · 알리지 않기) · 20분 안팎 늦을 수 있음",
-            "new",
-            "alarm",
-            "F5 (IX-16)",
-            "app",
-        ),
-        (
-            "guardian_mode",
-            "보호자 알림 받는 방식",
-            "기록 없을 때만 (매번 · 받지 않음)",
-            "new",
-            "alarm",
-            "S7 (IX-16)",
-            "app",
-        ),
-        ("quiet", "조용한 시간 · 하루 상한", "22~07시 · 약 알림 빼고 3개", "no", "normal", "앱 2.4", "app"),
-        ("chat_keep", "대화 보관 기간", "7일 (하루 · 3일 · 30일 · 90일)", "yes", "normal", "X16", "app"),
-        ("dict_refresh", "약 사전 새로고침", "7일 (앱 시작 때 판 비교는 F-06)", "no", "normal", "MNA1 · MN2", "app"),
-        ("tick", "tick 주기", "20분 · 24시간", "no", "ops", "서버(조회만)", "server"),
-    ]
-    family = {"no": "아니요", "new": "예 · 새 가족 처음 값만", "yes": "예"}
-    return [
-        {
-            "key": k,
-            "name": n,
-            "value": v,
-            "family": family[f],
-            "grade": g,
-            "grade_word": GRADE_WORD[g],
-            "where": w,
-            "source": s,
-        }
-        for k, n, v, f, g, w, s in rows
-    ]
+        "reask": "새 가족 처음 값 30분 (10 · 20 · 30 · 60)",
+        "guardian_after": "30분 (15 · 30 · 60 · 알리지 않기) · 20분 안팎 늦을 수 있음",
+        "guardian_mode": "기록 없을 때만 (매번 · 받지 않음)",
+        "quiet": "22~07시 · 약 알림 빼고 3개",
+        "chat_keep": "7일 (하루 · 3일 · 30일 · 90일)",
+        "dict_refresh": "7일 (앱 시작 때 판 비교는 F-06)",
+        "tick": "20분 · 24시간",
+    }[key]
 
 
-def _codes() -> list[dict]:
-    return [{"group": f"{t}.{c}", "values": list(v)} for (t, c), v in ENUMS.items()]
+def _alias(db: Session, admin_id: str | None) -> str | None:
+    if not admin_id:
+        return None
+    from ...models import AdminUser
+
+    u = db.get(AdminUser, admin_id)
+    return u.alias if u else None
+
+
+def _settings(db: Session) -> list[dict]:
+    metas = {m.key: m for m in db.query(SettingMeta).all()}
+    out = []
+    for k, (n, d, w, f, g, src, knob_keys) in SETTING_ROWS.items():
+        m = metas.get(k)
+        out.append(
+            {
+                "key": k,
+                "name": m.name_ko if m else n,
+                "description": m.description if m else d,
+                "where": m.used_in if m else w,
+                "value": _setting_value(db, k),
+                "family": FAMILY_WORD[f],
+                "grade": g,
+                "grade_word": GRADE_WORD[g],
+                "source": src,
+                "fields": [
+                    {
+                        "key": kk,
+                        "label": knobs.KNOBS[kk].label,
+                        "unit": knobs.KNOBS[kk].unit,
+                        "value": knobs.value(db, kk),
+                        "default": knobs.KNOBS[kk].default,
+                        "lo": knobs.KNOBS[kk].lo,
+                        "hi": knobs.KNOBS[kk].hi,
+                    }
+                    for kk in knob_keys
+                ],
+                "edited_by": _alias(db, m.updated_by) if m else None,
+                "edited_at": m.updated_at.isoformat() if m else None,
+            }
+        )
+    return out
+
+
+def _codes(db: Session) -> list[dict]:
+    rows: dict[str, dict[str, CodeMeta]] = {}
+    for r in db.query(CodeMeta).all():
+        rows.setdefault(r.grp, {})[r.code] = r
+    out = []
+    for grp in code_meta.groups():
+        mine = rows.get(grp, {})
+        gm = mine.get("")
+        gname, gused = code_meta.default_group(grp)
+        sys_vals = code_meta.system_values(grp)
+        reserved = sorted((c for c in mine if c and c not in sys_vals), key=lambda c: (mine[c].created_at, c))
+        values = []
+        for i, c in enumerate([*sys_vals, *reserved]):
+            m = mine.get(c)
+            dn, dd = code_meta.default_value(grp, c)
+            system = c in sys_vals
+            values.append(
+                {
+                    "code": c,
+                    "name": m.name_ko if m else dn,
+                    "description": m.description if m else dd,
+                    "used_in": m.used_in if m else "",
+                    "sort_no": m.sort_no if m and m.sort_no is not None else i + 1,
+                    "state": "system" if system else ("reserved" if m and m.enabled else "hidden"),
+                    "edited_by": _alias(db, m.updated_by) if m else None,
+                }
+            )
+        values.sort(key=lambda v: (v["sort_no"], v["code"]))
+        out.append(
+            {
+                "group": grp,
+                "name": gm.name_ko if gm else gname,
+                "description": gm.description if gm else "",
+                "used_in": gm.used_in if gm else gused,
+                "values": values,
+            }
+        )
+    return out
 
 
 @router.get("/config")
 def config_view(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
     row = db.get(AdminSetting, cost.CREDIT_KEY)
-    by = None
-    if row is not None and row.updated_by:
-        from ...models import AdminUser
+    by = _alias(db, row.updated_by) if row is not None else None
+    return {"settings": _settings(db), "codes": _codes(db), "credit": cost.credit(db), "credit_by": by}
 
-        u = db.get(AdminUser, row.updated_by)
-        by = u.alias if u else None
-    return {"settings": _settings(), "codes": _codes(), "credit": cost.credit(db), "credit_by": by}
+
+class MetaIn(BaseModel):
+    name_ko: str = Field(min_length=1, max_length=40)
+    description: str = Field(default="", max_length=200)
+    used_in: str = Field(default="", max_length=200)
+    sort_no: int | None = Field(default=None, ge=1, le=999)
+    reason: str = Field(default="", max_length=500)
+    confirm: bool = False
+
+
+class CodeIn(MetaIn):
+    code: str = Field(min_length=1, max_length=40)
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+def _group_or_404(grp: str) -> None:
+    if grp not in code_meta.groups():
+        raise errors.fail(errors.ADMIN_CODE_NOT_FOUND)
+
+
+def _code_row(db: Session, grp: str, code: str) -> CodeMeta | None:
+    return db.get(CodeMeta, (grp, code))
+
+
+def _apply(row: CodeMeta, body: MetaIn) -> None:
+    row.name_ko = body.name_ko.strip()
+    row.description = body.description.strip()
+    row.used_in = body.used_in.strip()
+    if body.sort_no is not None:
+        row.sort_no = body.sort_no
+
+
+@router.put("/config/codes/{grp}")
+def set_group_meta(
+    grp: str, body: MetaIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """코드 그룹 자체의 한글 이름 · 설명 · 쓰이는 곳(앱 동작과 무관 — 확인 단계 없음)"""
+    _group_or_404(grp)
+    if not body.name_ko.strip():
+        raise errors.fail(errors.ADMIN_CODE_BAD)
+    row = _code_row(db, grp, "")
+    if row is None:
+        row = CodeMeta(grp=grp, code="")
+        db.add(row)
+    _apply(row, body)
+    record(db, admin, action="code_meta_set", target=grp, reason=body.reason or "그룹 한글 메타", ok=True)
+    db.commit()
+    return {"codes": _codes(db)}
+
+
+@router.put("/config/codes/{grp}/{code}")
+def set_code_meta(
+    grp: str, code: str, body: MetaIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """값 하나의 한글 메타. 앱이 쓰는 값은 confirm이 있어야 저장(ADM0081)"""
+    _group_or_404(grp)
+    row = _code_row(db, grp, code)
+    system = code_meta.is_system(grp, code)
+    if not system and row is None:
+        raise errors.fail(errors.ADMIN_CODE_NOT_FOUND)
+    if not body.name_ko.strip():
+        raise errors.fail(errors.ADMIN_CODE_BAD)
+    if system and not body.confirm:
+        before = row.name_ko if row else code_meta.default_value(grp, code)[0]
+        raise errors.fail(errors.ADMIN_CONFIRM_CORE, before=before, after=body.name_ko.strip())
+    if row is None:
+        row = CodeMeta(grp=grp, code=code)
+        db.add(row)
+    _apply(row, body)
+    record(db, admin, action="code_meta_set", target=f"{grp}:{code}", reason=body.reason or "한글 메타", ok=True)
+    db.commit()
+    return {"codes": _codes(db)}
+
+
+@router.post("/config/codes/{grp}")
+def add_code(grp: str, body: CodeIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """새 값을 '예약'으로 등록(앱 · DB는 아직 안 받음 — 개발 회차에서 ENUMS에 넣으면 '앱 사용 중')"""
+    _group_or_404(grp)
+    code = body.code.strip()
+    if not code_meta.CODE_RE.match(code) or not body.name_ko.strip():
+        raise errors.fail(errors.ADMIN_CODE_BAD)
+    if code_meta.is_system(grp, code) or _code_row(db, grp, code) is not None:
+        raise errors.fail(errors.ADMIN_CODE_EXISTS)
+    row = CodeMeta(grp=grp, code=code, enabled=True)
+    _apply(row, body)
+    db.add(row)
+    record(db, admin, action="code_add", target=f"{grp}:{code}", reason=body.reason or "예약 값 등록", ok=True)
+    db.commit()
+    return {"codes": _codes(db)}
+
+
+def _toggle(db: Session, admin: Admin, grp: str, code: str, on: bool, reason: str) -> dict:
+    _group_or_404(grp)
+    if code_meta.is_system(grp, code):
+        raise errors.fail(errors.ADMIN_CODE_LOCKED)
+    row = _code_row(db, grp, code)
+    if row is None or code == "":
+        raise errors.fail(errors.ADMIN_CODE_NOT_FOUND)
+    row.enabled = on
+    record(
+        db,
+        admin,
+        action="code_show" if on else "code_hide",
+        target=f"{grp}:{code}",
+        reason=reason or ("다시 씀" if on else "사용 안 함"),
+        ok=True,
+    )
+    db.commit()
+    return {"codes": _codes(db)}
+
+
+@router.post("/config/codes/{grp}/{code}/hide")
+def hide_code(
+    grp: str, code: str, body: ReasonIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """삭제 = 숨기기(사용 안 함). 줄은 지우지 않는다(실사용 시험 중 데이터 유지)"""
+    return _toggle(db, admin, grp, code, False, body.reason.strip())
+
+
+@router.post("/config/codes/{grp}/{code}/show")
+def show_code(
+    grp: str, code: str, body: ReasonIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    return _toggle(db, admin, grp, code, True, body.reason.strip())
+
+
+class SettingIn(BaseModel):
+    name_ko: str = Field(min_length=1, max_length=40)
+    description: str = Field(default="", max_length=200)
+    used_in: str = Field(default="", max_length=200)
+    values: dict[str, int] = Field(default_factory=dict)
+    reason: str = Field(default="", max_length=500)
+    confirm: bool = False
+
+
+@router.put("/config/settings/{key}")
+def set_setting(
+    key: str, body: SettingIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """설정 줄 한글 메타 + (서버 값 줄이면) 숫자. 숫자가 바뀌면 confirm이 있어야 저장 — 바로 가입 · 옮기기에 쓰인다"""
+    spec = SETTING_ROWS.get(key)
+    if spec is None:
+        raise errors.fail(errors.ADMIN_CODE_NOT_FOUND)
+    if not body.name_ko.strip():
+        raise errors.fail(errors.ADMIN_CODE_BAD)
+    allowed = spec[6]
+    changes: dict[str, tuple[int, int]] = {}
+    for k, v in body.values.items():
+        if k not in allowed:
+            raise errors.fail(errors.ADMIN_CODE_NOT_FOUND)
+        kn = knobs.KNOBS[k]
+        if not kn.lo <= v <= kn.hi:
+            raise errors.fail(errors.ADMIN_SETTING_RANGE, key=k, lo=kn.lo, hi=kn.hi)
+        now_v = knobs.value(db, k)
+        if v != now_v:
+            changes[k] = (now_v, v)
+    if changes and not body.confirm:
+        raise errors.fail(
+            errors.ADMIN_CONFIRM_CORE,
+            changes=[
+                {"key": k, "label": knobs.KNOBS[k].label, "unit": knobs.KNOBS[k].unit, "before": a, "after": b}
+                for k, (a, b) in changes.items()
+            ],
+        )
+    m = db.get(SettingMeta, key)
+    if m is None:
+        m = SettingMeta(key=key)
+        db.add(m)
+    m.name_ko = body.name_ko.strip()
+    m.description = body.description.strip()
+    m.used_in = body.used_in.strip()
+    for k, (_, v) in changes.items():
+        row = db.get(AdminSetting, k)
+        if row is None:
+            row = AdminSetting(key=k, value=str(v))
+            db.add(row)
+        row.value = str(v)
+        row.updated_by = admin.id
+        row.updated_at = history.now()
+    said = " · ".join(f"{knobs.KNOBS[k].label} {a}→{b}{knobs.KNOBS[k].unit}" for k, (a, b) in changes.items())
+    target = f"{key}{(' ' + said) if said else ''}"[:200]
+    record(db, admin, action="setting_set", target=target, reason=body.reason or "설정 한글 메타", ok=True)
+    db.commit()
+    return {"settings": _settings(db)}
 
 
 class CreditIn(BaseModel):

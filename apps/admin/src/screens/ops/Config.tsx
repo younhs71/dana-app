@@ -1,28 +1,66 @@
-import { useEffect, useState } from 'react'
-import { getConfig, setCredit, type ConfigView } from '../../api/a6'
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  addCode,
+  getConfig,
+  setCodeMeta,
+  setCredit,
+  setGroupMeta,
+  setSetting,
+  toggleCode,
+  type CodeGroup,
+  type CodeValue,
+  type ConfigView,
+  type SettingChange,
+  type SettingRow,
+} from '../../api/a6'
 import { AdminApiError } from '../../api/client'
 import { mdhm } from '../../data/format'
 import { Head } from '../Head'
 
 const todaySeoul = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+const errText = (e: unknown) => (e instanceof AdminApiError ? e.info.message : '서버에 닿지 않아요')
+const STATE_WORD: Record<CodeValue['state'], string> = { system: '앱 사용 중', reserved: '예약', hidden: '사용 안 함' }
 
 /**
- * ADM-N11 코드 · 설정값(조회 P0 · 편집 P1) — 관리자 와이어프레임 v4.2 ⑪.
- * 위 '운영 값'은 크레딧 잔액 손 입력(A1에서 미룸, A6 제안 2): 넣으면 감사에 남고 상태판 비용 카드에 바로 보인다.
+ * ADM-N11 코드 · 설정값 — 관리자 와이어프레임 v4.2 ⑪ + 희성님 12/20 10:55 카드 '앱 값은 잠그고 예약 등록'.
+ * - 운영 값: 크레딧 잔액 손 입력(A6 제안 2).
+ * - 설정값: 줄마다 한글 이름 · 설명 · 쓰이는 곳을 고침. 서버 숫자 4개(초대 링크 · 코드 · 옮기기 · 틀림)는 저장 전 확인 뒤 바로 반영.
+ * - 공통 코드: 값마다 한글 메타. 앱이 쓰는 값은 잠금(메타만, 저장 전 확인), 새 값은 '예약' 등록 · 숨기기(지우지 않음).
  */
 export function Config({ go }: { go: (to: string) => void }) {
   const [data, setData] = useState<ConfigView | null>(null)
-  const [amount, setAmount] = useState('')
-  const [on, setOn] = useState(todaySeoul)
-  const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   useEffect(() => {
     getConfig()
       .then(setData)
       .catch(() => setError('설정값을 받지 못했어요'))
   }, [])
+  return (
+    <>
+      <Head
+        back={{ label: '상태판', path: '/' }}
+        title="코드 · 설정값"
+        note="11번 · 한글 메타 · 등록 · 수정 · 숨기기 · 바꿀 때마다 감사에 남음"
+        go={go}
+      />
+      {error && (
+        <p className="a-error" role="alert">
+          {error}
+        </p>
+      )}
+      <Credit data={data} setData={setData} />
+      <Settings rows={data?.settings ?? []} set={(settings) => setData((d) => (d ? { ...d, settings } : d))} />
+      <Codes groups={data?.codes ?? []} set={(codes) => setData((d) => (d ? { ...d, codes } : d))} />
+    </>
+  )
+}
 
+function Credit({ data, setData }: { data: ConfigView | null; setData: Dispatch<SetStateAction<ConfigView | null>> }) {
+  const [amount, setAmount] = useState('')
+  const [on, setOn] = useState(todaySeoul)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
     setError('')
@@ -32,7 +70,7 @@ export function Config({ go }: { go: (to: string) => void }) {
       setAmount('')
       setMsg('크레딧 잔액을 넣었어요. 상태판 비용 카드에 바로 보여요.')
     } catch (e) {
-      setError(e instanceof AdminApiError ? e.info.message : '서버에 닿지 않아요')
+      setError(errText(e))
     } finally {
       setBusy(false)
     }
@@ -40,111 +78,569 @@ export function Config({ go }: { go: (to: string) => void }) {
   const c = data?.credit
   const amountOk = amount.trim() !== '' && Number.isFinite(Number(amount)) && Number(amount) >= 0
   return (
-    <>
-      <Head
-        back={{ label: '상태판', path: '/' }}
-        title="코드 · 설정값"
-        note="11번 · 조회 P0 · 편집 P1 · 앱이 서버에서 읽는 전환은 MVP 결함 처리 다음 회차"
-        go={go}
-      />
-      <section className="a-panel" aria-label="운영 값">
-        <div className="a-panel-head">
-          <h2 className="a-h2">운영 값 · Azure 크레딧 잔액(수동)</h2>
-          <span className="a-note">
-            {c
-              ? `지금 $${c.amount} · 기준일 ${c.on} · ${c.source === 'admin' ? `${data?.credit_by ?? ''} ${mdhm(c.updated_at)} 입력` : '서버 설정값(예비)'}`
-              : '아직 넣지 않았어요'}
-          </span>
-        </div>
-        <div className="a-row">
-          <label className="a-field a-field-row">
-            잔액(USD)
-            <input
-              className="a-input a-input-short"
-              inputMode="decimal"
-              value={amount}
-              placeholder="예: 87"
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
-          <label className="a-field a-field-row">
-            기준일
-            <input
-              className="a-input a-input-short"
-              type="date"
-              value={on}
-              max={todaySeoul()}
-              onChange={(e) => setOn(e.target.value)}
-            />
-          </label>
-          <button type="button" className="a-btn-primary a-btn-pad" disabled={busy || !amountOk || !on} onClick={save}>
-            넣기
-          </button>
-          <span className="a-note">
-            학생 크레딧 잔액은 API로 안 읽혀요. Azure 포털 값을 옮겨 적어 주세요(감사에 남음).
-          </span>
-        </div>
-        {msg && (
-          <p className="a-done" role="status">
-            {msg}
-          </p>
-        )}
-        {error && (
-          <p className="a-error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
-      <section className="a-panel" aria-label="설정값">
-        <h2 className="a-h2">설정값 (지금 값)</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>이름</th>
-              <th>지금 값</th>
-              <th>가족이 바꿈</th>
-              <th>등급</th>
-              <th>어디에</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.settings.map((s) => (
-              <tr key={s.key}>
-                <td>{s.name}</td>
-                <td>{s.value}</td>
-                <td>{s.family}</td>
-                <td>{s.grade_word}</td>
-                <td>{s.where}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-      <div className="a-btns">
-        <button type="button" className="a-btn-outline a-btn-pad" disabled>
-          값 바꾸기 요청
-        </button>
-        <span className="s-tier">P1 · 초안 → 시험 가구 → 승인 → 발행</span>
+    <section className="a-panel" aria-label="운영 값">
+      <div className="a-panel-head">
+        <h2 className="a-h2">운영 값 · Azure 크레딧 잔액(수동)</h2>
+        <span className="a-note">
+          {c
+            ? `지금 $${c.amount} · 기준일 ${c.on} · ${c.source === 'admin' ? `${data?.credit_by ?? ''} ${mdhm(c.updated_at)} 입력` : '서버 설정값(예비)'}`
+            : '아직 넣지 않았어요'}
+        </span>
       </div>
-      <section className="a-panel" aria-label="공통 코드">
-        <h2 className="a-h2">공통 코드 (저장 값 · 조회)</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>코드 그룹</th>
-              <th>값</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.codes.map((g) => (
-              <tr key={g.group}>
-                <td className="a-mono">{g.group}</td>
-                <td className="a-mono">{g.values.join(' · ')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <div className="a-row">
+        <label className="a-field a-field-row">
+          잔액(USD)
+          <input
+            className="a-input a-input-short"
+            inputMode="decimal"
+            value={amount}
+            placeholder="예: 87"
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+        <label className="a-field a-field-row">
+          기준일
+          <input
+            className="a-input a-input-short"
+            type="date"
+            value={on}
+            max={todaySeoul()}
+            onChange={(e) => setOn(e.target.value)}
+          />
+        </label>
+        <button type="button" className="a-btn-primary a-btn-pad" disabled={busy || !amountOk || !on} onClick={save}>
+          넣기
+        </button>
+        <span className="a-note">
+          학생 크레딧 잔액은 API로 안 읽혀요. Azure 포털 값을 옮겨 적어 주세요(감사에 남음).
+        </span>
+      </div>
+      {msg && (
+        <p className="a-done" role="status">
+          {msg}
+        </p>
+      )}
+      {error && (
+        <p className="a-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
+
+type Meta = { name_ko: string; description: string; used_in: string; reason: string }
+
+function MetaFields({
+  meta,
+  set,
+  nameLabel = '한글 이름',
+}: {
+  meta: Meta
+  set: (m: Partial<Meta>) => void
+  nameLabel?: string
+}) {
+  return (
+    <>
+      <label className="a-field">
+        {nameLabel}
+        <input
+          className="a-input"
+          value={meta.name_ko}
+          maxLength={40}
+          onChange={(e) => set({ name_ko: e.target.value })}
+        />
+      </label>
+      <label className="a-field">
+        설명
+        <input
+          className="a-input"
+          value={meta.description}
+          maxLength={200}
+          onChange={(e) => set({ description: e.target.value })}
+        />
+      </label>
+      <label className="a-field">
+        쓰이는 곳(화면 · 기능)
+        <input
+          className="a-input"
+          value={meta.used_in}
+          maxLength={200}
+          onChange={(e) => set({ used_in: e.target.value })}
+        />
+      </label>
+      <label className="a-field">
+        바꾸는 이유(감사에 남음)
+        <input
+          className="a-input"
+          value={meta.reason}
+          maxLength={500}
+          onChange={(e) => set({ reason: e.target.value })}
+        />
+      </label>
     </>
+  )
+}
+
+function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) => void }) {
+  const [key, setKey] = useState<string | null>(null)
+  const [meta, setMeta] = useState<Meta>({ name_ko: '', description: '', used_in: '', reason: '' })
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [confirm, setConfirm] = useState<SettingChange[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  const row = rows.find((r) => r.key === key)
+  const pick = (r: SettingRow) => {
+    setKey(r.key)
+    setMeta({ name_ko: r.name, description: r.description, used_in: r.where, reason: '' })
+    setValues(Object.fromEntries(r.fields.map((f) => [f.key, String(f.value)])))
+    setConfirm(null)
+    setMsg('')
+    setError('')
+  }
+  const badField = row?.fields.find((f) => {
+    const v = Number(values[f.key])
+    return !Number.isInteger(v) || v < f.lo || v > f.hi
+  })
+  const save = async (ok: boolean) => {
+    if (!row) return
+    setBusy(true)
+    setError('')
+    try {
+      const r = await setSetting(row.key, {
+        ...meta,
+        values: Object.fromEntries(row.fields.map((f) => [f.key, Number(values[f.key])])),
+        confirm: ok,
+      })
+      set(r.settings)
+      setConfirm(null)
+      setMsg(ok ? '저장했어요. 서버 값은 다음 초대 · 옮기기부터 바로 쓰여요.' : '저장했어요.')
+      setKey(null)
+    } catch (e) {
+      if (e instanceof AdminApiError && e.info.code === 'ADM0081') {
+        setConfirm((e.info as unknown as { changes?: SettingChange[] }).changes ?? [])
+      } else setError(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="a-panel" aria-label="설정값">
+      <h2 className="a-h2">설정값 (지금 값)</h2>
+      <table className="a-table">
+        <thead>
+          <tr>
+            <th>이름</th>
+            <th>지금 값</th>
+            <th>가족이 바꿈</th>
+            <th>등급</th>
+            <th>어디에</th>
+            <th>고치기</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((s) => (
+            <tr key={s.key} aria-selected={s.key === key}>
+              <td>
+                {s.name}
+                {s.description && <span className="a-cell-sub">{s.description}</span>}
+              </td>
+              <td>
+                {s.value}
+                <span className="a-cell-sub">
+                  {s.source === 'server'
+                    ? s.fields.length
+                      ? '서버 값 · 여기서 바꿈'
+                      : '서버 값 · 조회만'
+                    : '앱 안 값 · 메타만'}
+                </span>
+              </td>
+              <td>{s.family}</td>
+              <td>{s.grade_word}</td>
+              <td>{s.where}</td>
+              <td className="a-cell-act">
+                <button type="button" className="a-btn-outline a-btn-sm" onClick={() => pick(s)}>
+                  고치기
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {msg && (
+        <p className="a-done" role="status">
+          {msg}
+        </p>
+      )}
+      {row && (
+        <div className="a-act is-on" aria-label={`${row.name} 고치기`}>
+          <span className="a-act-kicker is-acc">
+            설정 고치기 · {row.key} · {row.grade_word}
+          </span>
+          <MetaFields meta={meta} set={(m) => setMeta((x) => ({ ...x, ...m }))} />
+          {row.fields.map((f) => (
+            <label key={f.key} className="a-field a-field-row">
+              {f.label}({f.unit})
+              <input
+                className="a-input a-input-num"
+                inputMode="numeric"
+                value={values[f.key] ?? ''}
+                onChange={(e) => {
+                  setValues((v) => ({ ...v, [f.key]: e.target.value }))
+                  setConfirm(null)
+                }}
+              />
+              <span className="a-note">
+                {f.lo}~{f.hi} · 처음 값 {f.default}
+              </span>
+            </label>
+          ))}
+          {row.fields.length === 0 && (
+            <p className="a-act-desc">
+              {row.source === 'app'
+                ? '앱 안에 있는 값이라 숫자는 앱이 서버에서 읽게 바뀐 뒤 여기서 바꿔요. 지금은 이름 · 설명만 고쳐요.'
+                : '서버가 정한 값이라 조회만 해요. 이름 · 설명만 고쳐요.'}
+            </p>
+          )}
+          {badField && (
+            <p className="a-error" role="alert">
+              {badField.label}은 {badField.lo}~{badField.hi} 사이 정수로 적어 주세요
+            </p>
+          )}
+          {confirm && (
+            <div className="a-act a-confirm" role="dialog" aria-label="설정값 바꾸기 확인">
+              <span className="a-act-kicker is-bad">저장 전 확인 · 가입 · 옮기기에 바로 쓰여요</span>
+              <ul className="a-checks">
+                {confirm.map((c) => (
+                  <li key={c.key}>
+                    {c.label}: {c.before}
+                    {c.unit} → {c.after}
+                    {c.unit}
+                  </li>
+                ))}
+              </ul>
+              <p className="a-act-desc">
+                앱 문구(예: '10분 뒤에 다시', '7일')는 그대로예요. 문구도 바꾸려면 개발 요청이 필요해요.
+              </p>
+              <div className="a-btns">
+                <button type="button" className="a-btn-danger" disabled={busy} onClick={() => save(true)}>
+                  확인하고 저장
+                </button>
+                <button type="button" className="a-btn-plain a-btn-pad" onClick={() => setConfirm(null)}>
+                  취소
+                </button>
+              </div>
+            </div>
+          )}
+          {error && (
+            <p className="a-error" role="alert">
+              {error}
+            </p>
+          )}
+          {!confirm && (
+            <div className="a-btns">
+              <button
+                type="button"
+                className="a-btn-primary a-btn-pad"
+                disabled={busy || !meta.name_ko.trim() || !!badField}
+                onClick={() => save(false)}
+              >
+                저장
+              </button>
+              <button type="button" className="a-btn-plain a-btn-pad" onClick={() => setKey(null)}>
+                닫기
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+type Edit =
+  | { kind: 'group'; group: CodeGroup }
+  | { kind: 'value'; group: CodeGroup; value: CodeValue }
+  | { kind: 'new'; group: CodeGroup }
+
+function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => void }) {
+  const [find, setFind] = useState('')
+  const [only, setOnly] = useState('')
+  const [edit, setEdit] = useState<Edit | null>(null)
+  const [meta, setMeta] = useState<Meta>({ name_ko: '', description: '', used_in: '', reason: '' })
+  const [code, setCode] = useState('')
+  const [sortNo, setSortNo] = useState('')
+  const [confirm, setConfirm] = useState<{ before: string; after: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+
+  const shown = useMemo(() => {
+    const q = find.trim().toLowerCase()
+    return groups
+      .filter((g) => !only || g.group === only)
+      .map((g) => {
+        const hitGroup = !q || g.group.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)
+        const values = hitGroup
+          ? g.values
+          : g.values.filter((v) => v.code.toLowerCase().includes(q) || v.name.toLowerCase().includes(q))
+        return { g, values }
+      })
+      .filter((x) => x.values.length > 0)
+  }, [groups, find, only])
+
+  const open = (e: Edit) => {
+    setEdit(e)
+    setConfirm(null)
+    setMsg('')
+    setError('')
+    setCode('')
+    if (e.kind === 'group') {
+      setMeta({ name_ko: e.group.name, description: e.group.description, used_in: e.group.used_in, reason: '' })
+      setSortNo('')
+    } else if (e.kind === 'value') {
+      setMeta({ name_ko: e.value.name, description: e.value.description, used_in: e.value.used_in, reason: '' })
+      setSortNo(String(e.value.sort_no))
+    } else {
+      setMeta({ name_ko: '', description: '', used_in: '', reason: '' })
+      setSortNo('')
+    }
+  }
+  const run = async (fn: () => Promise<{ codes: CodeGroup[] }>, done: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      const r = await fn()
+      set(r.codes)
+      setMsg(done)
+      setEdit(null)
+      setConfirm(null)
+    } catch (e) {
+      if (e instanceof AdminApiError && e.info.code === 'ADM0081') {
+        const x = e.info as unknown as { before?: string; after?: string }
+        setConfirm({ before: x.before ?? '', after: x.after ?? meta.name_ko })
+      } else setError(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sortOk =
+    sortNo.trim() === '' || (Number.isInteger(Number(sortNo)) && Number(sortNo) >= 1 && Number(sortNo) <= 999)
+  const save = (ok: boolean) => {
+    if (!edit) return
+    const body = { ...meta, sort_no: sortNo.trim() ? Number(sortNo) : null, confirm: ok }
+    if (edit.kind === 'group') run(() => setGroupMeta(edit.group.group, body), '그룹 한글 메타를 고쳤어요.')
+    else if (edit.kind === 'value')
+      run(() => setCodeMeta(edit.group.group, edit.value.code, body), `${edit.value.code} 한글 메타를 고쳤어요.`)
+    else
+      run(
+        () => addCode(edit.group.group, { ...body, code: code.trim() }),
+        `${code.trim()}를 예약으로 등록했어요. 앱 · DB는 개발 회차에서 반영해요.`,
+      )
+  }
+  const codeOk = /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(code.trim())
+  const onlyGroup = groups.find((g) => g.group === only)
+
+  return (
+    <section className="a-panel" aria-label="공통 코드">
+      <div className="a-panel-head">
+        <h2 className="a-h2">공통 코드 (한글 메타 · 등록 · 수정 · 숨기기)</h2>
+        <span className="a-note">앱이 쓰는 값은 잠금(메타만 · 저장 전 확인) · 새 값은 예약 등록</span>
+      </div>
+      <div className="a-row">
+        <label className="a-field a-field-row">
+          찾기
+          <input
+            className="a-input"
+            value={find}
+            placeholder="그룹 · 값 · 한글 이름"
+            onChange={(e) => setFind(e.target.value)}
+          />
+        </label>
+        <label className="a-field a-field-row">
+          그룹
+          <select className="a-select" value={only} onChange={(e) => setOnly(e.target.value)}>
+            <option value="">전체 {groups.length}개</option>
+            {groups.map((g) => (
+              <option key={g.group} value={g.group}>
+                {g.name} ({g.group})
+              </option>
+            ))}
+          </select>
+        </label>
+        {onlyGroup && (
+          <>
+            <button
+              type="button"
+              className="a-btn-outline a-btn-sm"
+              onClick={() => open({ kind: 'group', group: onlyGroup })}
+            >
+              그룹 고치기
+            </button>
+            <button
+              type="button"
+              className="a-btn-outline a-btn-sm"
+              onClick={() => open({ kind: 'new', group: onlyGroup })}
+            >
+              새 값 등록
+            </button>
+          </>
+        )}
+      </div>
+      {msg && (
+        <p className="a-done" role="status">
+          {msg}
+        </p>
+      )}
+      {edit && (
+        <div className="a-act is-on" aria-label="코드 고치기">
+          <span className="a-act-kicker is-acc">
+            {edit.kind === 'group'
+              ? `그룹 고치기 · ${edit.group.group}`
+              : edit.kind === 'value'
+                ? `값 고치기 · ${edit.group.group} · ${edit.value.code} · ${STATE_WORD[edit.value.state]}`
+                : `새 값 등록(예약) · ${edit.group.group}`}
+          </span>
+          {edit.kind === 'new' && (
+            <>
+              <label className="a-field">
+                값(영문 · 숫자 · _)
+                <input
+                  className="a-input a-mono"
+                  value={code}
+                  maxLength={40}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              </label>
+              <p className="a-act-desc">
+                예약 값은 앱 · DB가 아직 받지 않아요. 개발 회차에서 반영하면 '앱 사용 중'으로 바뀌어요.
+              </p>
+            </>
+          )}
+          <MetaFields meta={meta} set={(m) => setMeta((x) => ({ ...x, ...m }))} />
+          {edit.kind === 'value' && (
+            <label className="a-field a-field-row">
+              보이는 순서
+              <input
+                className="a-input a-input-num"
+                inputMode="numeric"
+                value={sortNo}
+                onChange={(e) => setSortNo(e.target.value)}
+              />
+            </label>
+          )}
+          {confirm && (
+            <div className="a-act a-confirm" role="dialog" aria-label="앱 사용 코드 확인">
+              <span className="a-act-kicker is-bad">저장 전 확인 · 앱이 쓰는 코드예요</span>
+              <p className="a-act-desc">
+                한글 이름 '{confirm.before}' → '{confirm.after}'. 저장 값({edit.kind === 'value' ? edit.value.code : ''}
+                )과 앱 동작은 그대로이고, 관리자 화면 · 문서의 이름만 바뀌어요.
+              </p>
+              <div className="a-btns">
+                <button type="button" className="a-btn-danger" disabled={busy} onClick={() => save(true)}>
+                  확인하고 저장
+                </button>
+                <button type="button" className="a-btn-plain a-btn-pad" onClick={() => setConfirm(null)}>
+                  취소
+                </button>
+              </div>
+            </div>
+          )}
+          {error && (
+            <p className="a-error" role="alert">
+              {error}
+            </p>
+          )}
+          {!confirm && (
+            <div className="a-btns">
+              <button
+                type="button"
+                className="a-btn-primary a-btn-pad"
+                disabled={busy || !meta.name_ko.trim() || !sortOk || (edit.kind === 'new' && !codeOk)}
+                onClick={() => save(false)}
+              >
+                {edit.kind === 'new' ? '예약으로 등록' : '저장'}
+              </button>
+              {edit.kind === 'value' && edit.value.state !== 'system' && (
+                <button
+                  type="button"
+                  className="a-btn-outline a-btn-pad"
+                  disabled={busy}
+                  onClick={() => {
+                    const on = edit.value.state === 'hidden'
+                    run(
+                      () => toggleCode(edit.group.group, edit.value.code, on, meta.reason),
+                      on ? `${edit.value.code}를 다시 써요.` : `${edit.value.code}를 숨겼어요(지우지 않음).`,
+                    )
+                  }}
+                >
+                  {edit.value.state === 'hidden' ? '다시 쓰기' : '숨기기(사용 안 함)'}
+                </button>
+              )}
+              <button type="button" className="a-btn-plain a-btn-pad" onClick={() => setEdit(null)}>
+                닫기
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <table className="a-table">
+        <thead>
+          <tr>
+            <th>코드 그룹</th>
+            <th>값</th>
+            <th>한글 이름</th>
+            <th>설명</th>
+            <th>상태</th>
+            <th>고치기</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.length === 0 && (
+            <tr>
+              <td colSpan={6} className="a-empty">
+                맞는 코드가 없어요
+              </td>
+            </tr>
+          )}
+          {shown.map(({ g, values }) =>
+            values.map((v, i) => (
+              <tr key={`${g.group}:${v.code}`} className={v.state === 'hidden' ? 'is-off-row' : undefined}>
+                <td>
+                  {i === 0 && (
+                    <>
+                      {g.name}
+                      <span className="a-cell-sub a-mono">{g.group}</span>
+                    </>
+                  )}
+                </td>
+                <td className="a-mono">{v.code}</td>
+                <td>{v.name}</td>
+                <td>
+                  {v.description}
+                  {(v.used_in || (i === 0 && g.used_in)) && (
+                    <span className="a-cell-sub">{v.used_in || g.used_in}</span>
+                  )}
+                </td>
+                <td>
+                  <span className={v.state === 'system' ? 'a-app-state' : 'a-tag'}>{STATE_WORD[v.state]}</span>
+                </td>
+                <td className="a-cell-act">
+                  <button
+                    type="button"
+                    className="a-btn-outline a-btn-sm"
+                    aria-label={`${g.group} ${v.code} 고치기`}
+                    onClick={() => open({ kind: 'value', group: g, value: v })}
+                  >
+                    고치기
+                  </button>
+                </td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </table>
+    </section>
   )
 }

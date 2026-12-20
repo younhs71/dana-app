@@ -207,7 +207,7 @@ def step1(alias: str, body: ManualIn, admin: Admin = Depends(current_admin), db:
             from_device_id=str(old.id) if old else None,
             method="manual",
             status="pending",
-            expires_at=now + timedelta(hours=transfers.HOURS),
+            expires_at=now + timedelta(hours=transfers.hours(db)),
             note=reason[:80],
             ref_ticket=ticket.ref_no,
             step1_by=admin.id,
@@ -254,7 +254,7 @@ def step2(tid: str, body: ActIn, admin: Admin = Depends(current_admin), db: Sess
         code = transfers.free_code(db, now)
         t.code_hash = transfers._h(code)
         t.status = "open"
-        t.expires_at = now + timedelta(hours=transfers.HOURS)
+        t.expires_at = now + timedelta(hours=transfers.hours(db))
         t.step2_by = admin.id
         t.step2_at = now
         t.review_needed = t.step1_by == admin.id

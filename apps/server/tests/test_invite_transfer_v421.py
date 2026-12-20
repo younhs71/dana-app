@@ -175,6 +175,11 @@ def test_invite_page_links_latest_apk(client):  # noqa: ANN001
     assert 'href="/download/apk"' in page and "카카오톡 안에서는" not in page
     ua = {"user-agent": "Mozilla/5.0 (Linux; Android 14) KAKAOTALK 10.0"}
     kk = client.get(f"/i/{inv['link_token']}", headers=ua).text
-    assert "카카오톡 안에서는" in kk
+    assert (
+        "카카오톡 안에서는" in kk
+        and "오른쪽 아래" in kk
+        and "package=com.android.chrome" in kk
+        and "openExternal" in kk
+    )
     # 일반초대 주소도 같은 최신 판 페이지로 간다
     assert client.get("/download?k=g").status_code == 200
