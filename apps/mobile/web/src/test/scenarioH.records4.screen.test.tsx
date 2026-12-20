@@ -83,6 +83,15 @@ describe('R1 지난 기록 · 하루', () => {
     expect(proxy).toContain('대신')
     expect(proxy).toContain('고침')
   })
+  it('UT-R1-11: 증상 줄의 "진료 한 장에 넣기" 버튼은 진료 한 장으로 이동만 함(포함 표시 없음)', async () => {
+    const { ctx, me } = await selfCtx()
+    await record(ctx, me)
+    const visit = vi.fn()
+    await open(ctx, me, { visit })
+    await click(screen.getByRole('button', { name: '진료 한 장에 넣기' }))
+    expect(visit).toHaveBeenCalledTimes(1)
+    expect(text()).not.toContain('포함')
+  })
   it('UT-R1-08: 2시간 넘게 늦게 적은 약 줄에는 "나중에 적음"', async () => {
     const { ctx, me } = await selfCtx()
     const d = await dose(ctx, me)
