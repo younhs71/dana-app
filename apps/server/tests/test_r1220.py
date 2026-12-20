@@ -84,7 +84,7 @@ def test_life_time_same_slot_keeps_value_other_phone_set(family):  # noqa: ANN00
 
     from datetime import time
 
-    from dana import db
+    from dana import access, db
     from dana.schema import TABLES
 
     mom, me = family["mom"], family["me"]
@@ -92,12 +92,13 @@ def test_life_time_same_slot_keeps_value_other_phone_set(family):  # noqa: ANN00
     server = {r["slot"]: r for r in rows_of(mom.pull_all(), "life_time") if r["person_id"] == me}
     t = TABLES["life_time"]
     other = Phone(family["client"]).device_id
-    with db.session_factory()() as s:  # 다른 폰이 07:30으로 고친 것처럼
-        s.execute(
+    with db.session_factory()() as s, access.bypass(s):  # 다른 폰이 07:30으로 고친 것처럼(PostgreSQL RLS 우회)
+        done = s.execute(
             t.update()
             .where(t.c.id == server["morning"]["id"])
             .values(at_time=time(7, 30), version=2, updated_device=other)
         )
+        assert done.rowcount == 1
         s.commit()
     res = mom.push(up("life_time", {"id": nid(), "person_id": me, "slot": "morning", "at_time": "08:00"}))
     assert res[0]["status"] == "conflict", res
