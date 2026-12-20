@@ -35,12 +35,21 @@ export function mergePasses(lines: OcrLine[]): OcrLine[] {
   const extra = lines.filter((l) => (l.p ?? 1) > 1).sort((a, b) => a.p! - b.p!)
   if (!extra.length || !lines.every((l) => l.x !== undefined && l.y !== undefined && l.h !== undefined)) return base
   const out = [...base]
-  const overlaps = (a: OcrLine, b: OcrLine) => {
+  // 옆으로 찍힌 사진(D-1220-OCR1): 글줄 상자의 h가 글줄 길이라 숫자 한 자('1')는 h가 3~6뿐이다. 그 h로 재면
+  // 다시 읽은 같은 '1'이 몇 픽셀만 어긋나도 다른 조각으로 보여 두 번 더해졌다 → 글줄 방향으로 돌린 자리에서 잰다
+  const turn = sidewaysTurn(lines)
+  const frame = new Map<OcrLine, OcrLine>()
+  if (turn) rotate(lines, turn).forEach((t, i) => frame.set(lines[i], t))
+  const overlaps = (a0: OcrLine, b0: OcrLine) => {
+    const a = frame.get(a0) ?? a0
+    const b = frame.get(b0) ?? b0
     const ha = Math.max(a.h!, b.h!)
     if (Math.abs(a.y! + a.h! / 2 - (b.y! + b.h! / 2)) > ha * 0.6) return false
     const aw = a.w ?? a.h! * Math.max(1, a.text.length)
     const bw = b.w ?? b.h! * Math.max(1, b.text.length)
-    return a.x! < b.x! + bw && b.x! < a.x! + aw
+    // 돌린 자리에서는 글자 상자 폭이 몇 픽셀 어긋나도 같은 글자로(숫자 한 자 '1'은 폭이 3~6뿐)
+    const pad = turn ? ha * 0.5 : 0
+    return a.x! < b.x! + bw + pad && b.x! < a.x! + aw + pad
   }
   // D-617-11(실기기 664 줄 기록): 원본이 머리말과 첫 줄 숫자를 세로 한 조각('일 3', 키가 보통 줄의 4배)으로 읽으면
   // 그 조각이 다시 읽은 정상 크기 '3'을 가려 첫 약 며칠분이 비었다. 키 큰 원본 조각은 가리지 않고,
@@ -144,6 +153,20 @@ const NUM_ONLY = /^\s*(½|1\/2|1\/4|\d+(?:\.\d+)?)\s*$/
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b)
   return s.length ? s[Math.floor(s.length / 2)] : 0
+}
+
+/**
+ * 글자 인식이 준 줄 각도(a) 대부분이 옆·거꾸로(90° 단위, ±30° 안)면 그 90° 단위 각도, 아니면 0.
+ * 자리·크기가 모두 있어야 돌릴 수 있다
+ */
+function sidewaysTurn(lines: OcrLine[]): number {
+  if (!lines.length || !lines.every((l) => l.x !== undefined && l.y !== undefined && l.h !== undefined)) return 0
+  const as = lines.filter((l) => l.a !== undefined && l.text.length >= 3).map((l) => l.a!)
+  if (as.length < 3) return 0
+  const turn = (Math.round(median(as) / 90) * 90) % 360
+  if (turn === 0) return 0
+  const near = as.filter((a) => Math.abs(((((a - turn) % 360) + 540) % 360) - 180) <= 30)
+  return near.length > as.length / 2 ? turn : 0
 }
 
 /** 표 한 칸이 세로로 붙어 한 조각으로 읽힌 것('일 3 5 7', 키가 보통 줄의 몇 배)을 줄마다 나눈다 */
@@ -293,6 +316,14 @@ function breaks(rows: OcrLine[][], links: [OcrLine, OcrLine][], origOf: Map<OcrL
 function buildRows(lines: OcrLine[]): Row[] {
   if (!lines.length || !lines.every((l) => l.y !== undefined && l.h !== undefined)) {
     return lines.map((l) => ({ text: l.text, pieces: [l] }))
+  }
+  // 옆으로·거꾸로 찍힌 사진(D-1220-OCR1): 먼저 90° 단위로 바로 세운 뒤 조금 기운 사진처럼 묶는다. 옆 각도에서는
+  // 기울기 재기·같은 글줄 짝 거름이 듣지 않아, 약 줄 점수가 조금 더 높은 기운 각도(86°)를 골라 영수증 표 줄에
+  // 옆 복약안내 칸 이름·숫자가 섞여 붙었다
+  const turn = sidewaysTurn(lines)
+  if (turn) {
+    const upright = rotate(lines, turn).map((l) => (l.a !== undefined ? { ...l, a: l.a - turn } : l))
+    return buildRows(upright)
   }
   const base = splitTall(lines)
   // 글자 인식이 준 줄 각도가 있으면 그 각도(와 반대 방향)도 후보 앞에
@@ -867,6 +898,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   let days: number | null = null
   let times: number | null = null
 
+  const stubs: { stub: string; dose: Candidate }[] = []
   let lastMedRow = -100
   // 영수증 표(머리말 아래 '약 이름 + 양·횟수·일수' 줄)가 있으면 그 줄을 먼저 읽는다: 같은 약이 복약안내 칸에
   // 다시 나오면 표의 값이 남고(먼저 넣은 값이 이김), 안내 칸에서는 빈 값만 채운다
@@ -898,6 +930,13 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
           ? table!.header
           : header
     const med = readMed(r, hdr)
+    // 영수증 표 이름 칸이 좁아 제형 끝말이 잘린 줄('…메부틴: 1 3 3', D-1220-OCR2): 이름 조각 + 숫자만이면
+    // 따로 모았다가, 사진의 다른 곳(복약안내 칸)에서 그 이름으로 시작하는 약을 하나만 찾으면 그 약 값으로 쓴다
+    const cut = med ? null : t.match(/^([가-힣]{5,})\s*[:;.·…]?\s+((?:(?:½|\d+(?:\.\d+)?)\s*){2,3})$/)
+    if (cut) {
+      const dose = readMed({ text: `${cut[1]}정 ${cut[2]}`, pieces: [] }, null)
+      if (dose && (dose.times !== null || dose.days !== null)) stubs.push({ stub: cut[1], dose })
+    }
     if (!med) {
       // 약봉투가 이름 칸과 복용법 칸('1정 3회 5일')을 다른 높이로 찍은 것: 바로 앞 약이 횟수·일수를
       // 하나도 못 읽었으면 그 약 값으로(사이에 설명 줄이 끼어도 약 줄 뒤 4줄까지)
@@ -940,6 +979,16 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     }
     meds.push(med)
     lastMedRow = rowNo
+  }
+  for (const { stub, dose } of stubs) {
+    const hit = meds.filter((m) => core(m.name).startsWith(stub))
+    if (hit.length !== 1) continue
+    const m = hit[0]
+    if (m.times !== null || m.days !== null) continue
+    m.times = dose.times
+    m.days = dose.days
+    if (m.amount === 1) m.amount = dose.amount
+    m.readTwice = true
   }
   // 사진 전체 값이 없으면 약마다 값 중 가장 많은 것
   // D-617-11: 며칠분은 가장 많은 값이 하나로 정해지지 않으면(5일 · 7일 하나씩) 비운다 — 못 읽은 약에 옆 약의 값이
