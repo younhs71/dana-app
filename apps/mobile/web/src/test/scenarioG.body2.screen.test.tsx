@@ -64,7 +64,8 @@ describe('S8 밤 정리', () => {
     })
     renderWith(<NightClose onBack={vi.fn()} onDone={vi.fn()} />, ctx, me, me)
     await flush()
-    expect(screen.getByText(/낮에 적은 것: \d\d:\d\d 머리 .*\(그대로 두고 더 적어요\)/)).toBeTruthy()
+    // hhmm은 10시 전이면 한 자리 시(예: 9:05) — 시험이 시각에 따라 깨지지 않게
+    expect(screen.getByText(/낮에 적은 것: \d{1,2}:\d\d 머리 .*\(그대로 두고 더 적어요\)/)).toBeTruthy()
   })
   it('UT-S8-06: 이미 증상 없음 적음 → 아픈 곳 없었어요 다시 누르면 칩 상태 그대로 한 줄만 유지', async () => {
     const { ctx, me } = await night()
