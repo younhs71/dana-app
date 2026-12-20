@@ -10,6 +10,8 @@ import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
 import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
 import { useFill } from '../data/settings'
+import { usePause } from '../ui/ConsentPaused'
+import { pausedNames } from '../data/consentState'
 
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
@@ -28,6 +30,8 @@ export function FamilyInvite(props: { onBack: () => void }) {
   const [agree, setAgree] = useState(false) // I-024 ④
   // 설계 v4.1 R-03: 초대에 담는 관계(받은 폰 OGM의 처음 값) — F2 '나와의 관계'
   const [rel, setRel] = useState<string | null>(null)
+  // 동의문구 v4.0 3장(G-4): 거둔 동의가 있으면 ④ 체크가 그 동의도 다시 한다는 것을 조용히 하지 않고 보여 준다(R-08 '동의는 하나')
+  const pause = usePause(app.person)
 
   async function make() {
     setError('')
@@ -114,6 +118,12 @@ export function FamilyInvite(props: { onBack: () => void }) {
             on={agree}
             onToggle={() => setAgree((v) => !v)}
           />
+          {pause.stopped && pause.mine && (
+            <p className="notice" data-testid="X3i-revive">
+              거둔 동의({pausedNames(pause.kinds)})가 있어요 · ④에 체크하면 가족과 기록을 나누려고 이 동의도 다시
+              해요(기록이 서버에 올라가요)
+            </p>
+          )}
         </>
       )}
       {error && <FailNote text={error} />}

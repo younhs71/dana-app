@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { CONSENT_TEXT_VERSION, consentTextVersion } from '../data/people'
+import { consentPause } from '../data/consentState'
 import { useFill } from '../data/settings'
 import {
   canDefer,
@@ -277,11 +278,23 @@ export function ConsentFlow(props: { doc: PendingDoc; onDone: () => void }) {
       doc={props.doc}
       full={setFull}
       onAgree={() => {
-        if (app.me)
-          void app.people
-            .consent(app.me, app.me, ['sensitive', 'overseas'], true, versionToWrite(props.doc.version))
+        // 동의문구 v4.0 3장(G-4): 새 문구 동의는 지금 살아 있는 동의의 판만 올린다 — 거둔 동의(①·②)를 조용히 되살리지 않는다.
+        // 다시 켜려면 X7 '다시 동의'에서 따로
+        if (app.me) {
+          const me = app.me
+          void app.store
+            .select('consent', { person_id: me })
+            .then((rows) => {
+              const off = consentPause(rows).kinds
+              const kinds = (['sensitive', 'overseas'] as const).filter((k) => !off.includes(k))
+              // ① 건강 정보를 거뒀으면 서버가 이 판을 계속 '다시 동의할 판'으로 보므로 나중으로 미룬다(같은 날 또 묻지 않게)
+              if (off.includes('sensitive')) deferReconsent(props.doc.version, nowMs())
+              if (!kinds.length) return
+              return app.people.consent(me, me, [...kinds], true, versionToWrite(props.doc.version))
+            })
             .then(() => app.bump())
             .catch(() => undefined)
+        }
         props.onDone()
       }}
       onLater={() => {
