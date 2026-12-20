@@ -46,23 +46,73 @@ export type PolicyDocs = { docs: PolicyDoc[]; consent: { version: string; people
 export const getPolicyDocs = () => call<PolicyDocs>('/policy-docs')
 
 export type Credit = { amount: number; on: string; source: 'admin' | 'env'; updated_at?: string }
+export type SettingField = {
+  key: string
+  label: string
+  unit: string
+  value: number
+  default: number
+  lo: number
+  hi: number
+}
 export type SettingRow = {
   key: string
   name: string
+  description: string
   value: string
   family: string
   grade: string
   grade_word: string
   where: string
   source: 'server' | 'app'
+  fields: SettingField[]
+  edited_by: string | null
+  edited_at: string | null
 }
+export type CodeValue = {
+  code: string
+  name: string
+  description: string
+  used_in: string
+  sort_no: number
+  state: 'system' | 'reserved' | 'hidden'
+  edited_by: string | null
+}
+export type CodeGroup = { group: string; name: string; description: string; used_in: string; values: CodeValue[] }
 export type ConfigView = {
   settings: SettingRow[]
-  codes: { group: string; values: string[] }[]
+  codes: CodeGroup[]
   credit: Credit | null
   credit_by: string | null
 }
 export const getConfig = () => call<ConfigView>('/config')
+export type MetaIn = {
+  name_ko: string
+  description: string
+  used_in: string
+  sort_no?: number | null
+  reason: string
+  confirm?: boolean
+}
+export type SettingChange = { key: string; label: string; unit: string; before: number; after: number }
+const put = (body: unknown): RequestInit => ({
+  method: 'PUT',
+  headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+const enc = encodeURIComponent
+export const setGroupMeta = (grp: string, body: MetaIn) =>
+  call<{ codes: CodeGroup[] }>(`/config/codes/${enc(grp)}`, { init: put(body) })
+export const setCodeMeta = (grp: string, code: string, body: MetaIn) =>
+  call<{ codes: CodeGroup[] }>(`/config/codes/${enc(grp)}/${enc(code)}`, { init: put(body) })
+export const addCode = (grp: string, body: MetaIn & { code: string }) =>
+  call<{ codes: CodeGroup[] }>(`/config/codes/${enc(grp)}`, { init: send('POST', body) })
+export const toggleCode = (grp: string, code: string, on: boolean, reason: string) =>
+  call<{ codes: CodeGroup[] }>(`/config/codes/${enc(grp)}/${enc(code)}/${on ? 'show' : 'hide'}`, {
+    init: send('POST', { reason }),
+  })
+export const setSetting = (key: string, body: Omit<MetaIn, 'sort_no'> & { values: Record<string, number> }) =>
+  call<{ settings: SettingRow[] }>(`/config/settings/${enc(key)}`, { init: put(body) })
 export const setCredit = (body: { amount: number; on: string; reason: string }) =>
   call<{ credit: Credit; credit_by: string }>('/config/credit', { init: send('POST', body) })
 

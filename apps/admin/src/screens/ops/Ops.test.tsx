@@ -76,6 +76,86 @@ describe('A6 감사 · 공지 · 설정 · 배너 화면', () => {
     expect(screen.getByText(/지금 \$79.5 · 기준일 2026-12-10/)).toBeTruthy()
   })
 
+  it('⑪ 앱이 쓰는 코드: 한글 메타 고치기 → 저장 전 확인 → 확인하고 저장', async () => {
+    let n = 0
+    const calls = server((c) => {
+      if (c.url === '/admin/api/config/codes/dose_occurrence.status/taken' && c.method === 'PUT') {
+        n += 1
+        return c.body?.confirm
+          ? reply({ codes: fx.config.codes })
+          : reply({ code: 'ADM0081', message: '확인', before: '먹었어요', after: '먹음' }, 409)
+      }
+      return undefined
+    })
+    at('/config')
+    render(<Shell />)
+    fireEvent.click(await screen.findByRole('button', { name: 'dose_occurrence.status taken 고치기' }))
+    fireEvent.change(screen.getByLabelText('한글 이름'), { target: { value: '먹음' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText(/한글 이름 '먹었어요' → '먹음'/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '숨기기(사용 안 함)' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '확인하고 저장' }))
+    expect(await screen.findByText('taken 한글 메타를 고쳤어요.')).toBeTruthy()
+    expect(n).toBe(2)
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).toMatchObject({ name_ko: '먹음', confirm: true })
+  })
+
+  it('⑪ 새 값 예약 등록 · 예약 값 숨기기', async () => {
+    const calls = server((c) =>
+      c.url.startsWith('/admin/api/config/codes/health_log.kind') && c.method === 'POST'
+        ? reply({ codes: fx.config.codes })
+        : undefined,
+    )
+    at('/config')
+    render(<Shell />)
+    await screen.findByText('예약')
+    fireEvent.change(screen.getByLabelText('그룹'), { target: { value: 'health_log.kind' } })
+    fireEvent.click(screen.getByRole('button', { name: '새 값 등록' }))
+    fireEvent.change(screen.getByLabelText('값(영문 · 숫자 · _)'), { target: { value: 'pulse' } })
+    fireEvent.change(screen.getByLabelText('한글 이름'), { target: { value: '맥박' } })
+    fireEvent.click(screen.getByRole('button', { name: '예약으로 등록' }))
+    expect(await screen.findByText(/pulse를 예약으로 등록했어요/)).toBeTruthy()
+    expect(calls.find((c) => c.url === '/admin/api/config/codes/health_log.kind')!.body).toMatchObject({
+      code: 'pulse',
+      name_ko: '맥박',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'health_log.kind mood 고치기' }))
+    fireEvent.click(screen.getByRole('button', { name: '숨기기(사용 안 함)' }))
+    expect(await screen.findByText(/mood를 숨겼어요/)).toBeTruthy()
+    expect(calls.some((c) => c.url === '/admin/api/config/codes/health_log.kind/mood/hide')).toBe(true)
+  })
+
+  it('⑪ 서버 설정값: 숫자 바꾸면 바뀌는 값 확인 뒤 저장', async () => {
+    const calls = server((c) => {
+      if (c.url === '/admin/api/config/settings/invite') {
+        return c.body?.confirm
+          ? reply({ settings: fx.config.settings })
+          : reply(
+              {
+                code: 'ADM0081',
+                message: '확인',
+                changes: [{ key: 'invite_link_days', label: '초대 링크 유효', unit: '일', before: 7, after: 3 }],
+              },
+              409,
+            )
+      }
+      return undefined
+    })
+    at('/config')
+    render(<Shell />)
+    await screen.findByText('초대 링크 · 코드')
+    fireEvent.click(screen.getAllByRole('button', { name: '고치기' })[0])
+    fireEvent.change(screen.getByLabelText(/초대 링크 유효\(일\)/), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText('초대 링크 유효: 7일 → 3일')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '확인하고 저장' }))
+    expect(await screen.findByText(/서버 값은 다음 초대/)).toBeTruthy()
+    expect(calls.filter((c) => c.url === '/admin/api/config/settings/invite').at(-1)!.body).toMatchObject({
+      values: { invite_link_days: 3, invite_code_minutes: 10 },
+      confirm: true,
+    })
+  })
+
   it('⑫ 메시지: 새 코드 꼬리표 · 7일 건수', async () => {
     server()
     at('/messages')
