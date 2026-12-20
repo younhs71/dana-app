@@ -582,6 +582,8 @@ export function MedNew(props: {
         )
       case 'MN32': {
         const todo = draft.meds.filter((m) => m.unknown).length
+        // 이름만 사전에서 못 맞춘 약: 읽은 값(시간 · 1회 양 · 며칠분)은 그대로 보이고 '이름 확인'만 붙인다(희성님 12/20)
+        const nameOnly = (m: DraftMed) => Boolean(m.unknown && (m.prn || m.lines.length > 0))
         return scr(
           'MN32',
           <HoldTitle text="읽은 결과" />,
@@ -593,7 +595,11 @@ export function MedNew(props: {
                 <span className="grow">
                   <span className="title">{shortName(m.name)}</span>
                   <span className="meta">
-                    {m.unknown ? (
+                    {nameOnly(m) ? (
+                      <>
+                        {medLine(m)} <span className="confirm-tag">이름 확인</span>
+                      </>
+                    ) : m.unknown ? (
                       '아직 몰라요'
                     ) : m.slotCheck ? (
                       <span className="guess">{medLine(m)} 추정</span>
@@ -607,7 +613,14 @@ export function MedNew(props: {
                         <button
                           key={c}
                           className="chip s check"
-                          onClick={() => setMed(m.id, (x) => ({ ...x, name: c, nameChoices: [] }))}
+                          onClick={() =>
+                            setMed(m.id, (x) => ({
+                              ...x,
+                              name: c,
+                              nameChoices: [],
+                              ...(nameOnly(x) ? { unknown: false } : {}),
+                            }))
+                          }
                         >
                           {shortName(c)}
                         </button>
@@ -617,7 +630,7 @@ export function MedNew(props: {
                 </span>
                 {m.unknown ? (
                   <button className="btn xs primary" onClick={() => setEdit({ id: m.id, from: 'MN32' })}>
-                    언제 먹는지 정하기
+                    {nameOnly(m) ? '이름 · 시간 보기' : '언제 먹는지 정하기'}
                   </button>
                 ) : (
                   <>

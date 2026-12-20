@@ -123,3 +123,25 @@ describe('같은 약 여러 줄 → 약 하나(D-B3-05)', () => {
     expect(d.meds).toHaveLength(2)
   })
 })
+
+describe('칸 이름 없이 식전만 적힌 용법(희성님 12/20)', () => {
+  it('readUsage: 식전만 있으면 allBefore, 식후가 있으면 아님', () => {
+    expect(readUsage('1일 3회 식사 30분 전 복용', 3)).toMatchObject({ slots: [], allBefore: true })
+    expect(readUsage('1일 3회 식전', 3)?.allBefore).toBe(true)
+    expect(readUsage('1일 3회 식후 30분', 3)).toBeUndefined()
+  })
+  it('하루 3번 식전 약: 아침 식전 · 점심 · 저녁 식전 시각 확인', () => {
+    const env = parseEnvelope(
+      L(
+        '처방 의약품의 명칭 1회투약량 1일투여횟수 총투약일수 용법',
+        '664602220 (약) 약가 캡슐 [75mg] 1 CAP 3 7 21 CAP 1일 3회 식전 복용',
+        '652500120 (약) 약다 정 [0.1mg] 1 TAB 1 7 7 TAB 1일 1회 아침',
+      ),
+      '2026-12-18',
+    )
+    const { draft } = fromRead(env, checkNames(env, null), null, base)
+    const m = draft.meds[0]
+    expect(m.lines.map((l) => l.slot)).toEqual(['before_breakfast', 'lunch', 'dinner'])
+    expect(m.lines.map((l) => Boolean(l.askTime))).toEqual([false, true, true])
+  })
+})

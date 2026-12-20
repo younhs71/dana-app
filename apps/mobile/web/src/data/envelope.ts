@@ -95,6 +95,8 @@ export interface Usage {
   before: UsageSlot[]
   /** '증상 발현시' · '필요시' · '통증시' 같은 필요할 때 약 */
   prn: boolean
+  /** 칸 이름 없이 '식전'(식사 전 N분)만 적힘: 하루 횟수대로 놓은 칸을 모두 식전으로(희성님 12/20, 아침은 아침 식전 칸) */
+  allBefore?: boolean
 }
 
 const PRN_WORDS = /(증상\s*발현|필요\s*시|필요할\s*때|통증\s*시|아플\s*때|발열\s*시|열\s*날\s*때|PRN)/i
@@ -126,7 +128,11 @@ export function readUsage(text: string, times: number | null): Usage | undefined
   const l = found.find((f) => f.slot === 'lunch')
   const d = found.find((f) => f.slot === 'dinner')
   if (lunch && dinner && l && d && d.before && !/[가-힣]/.test(t.slice(l.at + 2, d.at))) l.before = true
-  if (!found.length && !prn) return undefined
+  if (!found.length && !prn) {
+    return /(?:식전|식사\s*(?:\d+\s*분\s*)?전)/.test(t) && !/식\s*후/.test(t)
+      ? { slots: [], before: [], prn: false, allBefore: true }
+      : undefined
+  }
   const order: UsageSlot[] = ['before_breakfast', 'morning', 'lunch', 'dinner', 'bedtime']
   let slots = found.map((f) => f.slot).sort((a, b) => order.indexOf(a) - order.indexOf(b))
   if (times !== null && slots.length !== times) slots = []
