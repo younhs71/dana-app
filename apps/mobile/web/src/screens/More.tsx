@@ -4,12 +4,12 @@ import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
-import { ProfileMoreRow } from './Profile'
+import { ProfileMoreButton } from './Profile'
 
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
 }
-/** X1 더보기(명세 v4.24: 맨 위 '프로필' 줄 → X7p, '가족' · '내 정보' 줄은 프로필 안으로) */
+/** X1 더보기(명세 v4.24: 머리 줄 오른쪽 끝 '내 정보' 알약 → X7p, '가족' · '내 정보' 줄은 프로필 안으로) */
 export function More(props: {
   tab: (t: Tab) => void
   /** X7p 프로필(명세 v4.24) */
@@ -46,9 +46,8 @@ export function More(props: {
       />
     )
   return (
-    <Screen id="X1" title="더보기" tabs>
+    <Screen id="X1" title="더보기" tabs right={props.profile && <ProfileMoreButton onClick={props.profile} />}>
       <PersonChips />
-      {props.profile && <ProfileMoreRow onClick={props.profile} />}
       <p className="section">기록과 진료</p>
       <div className="group">
         <button className="list-row" onClick={props.visit}>
@@ -383,9 +382,8 @@ function MoreMulti(
       : []),
   ]
   return (
-    <Screen id="GM7" title="더보기" tabs>
+    <Screen id="GM7" title="더보기" tabs right={props.profile && <ProfileMoreButton onClick={props.profile} />}>
       <PersonChips all />
-      {props.profile && <ProfileMoreRow onClick={props.profile} />}
       {!app.everyone && (
         <>
           <p className="section">{name} 것 · 사람 탭에 따라 바뀜</p>

@@ -134,12 +134,13 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
   })
 })
 
-describe('UT-X1 더보기 맨 위 프로필 줄(명세 v4.24)', () => {
-  it('UT-X1-22: 프로필 줄이 있고 \u2018가족\u2019 · \u2018내 정보\u2019 줄은 없음', async () => {
+describe('UT-X1 더보기 머리 줄 \u2018내 정보\u2019 알약(와이어프레임 B4 v4.26 · 명세 v4.24)', () => {
+  it('UT-X1-22: 머리 줄 오른쪽 끝 \u2018내 정보\u2019 알약이 있고 맨 위 프로필 줄은 없고 \u2018가족\u2019 · \u2018내 정보\u2019 줄은 없음', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     renderWith(more(), ctx, me, me)
-    await waitFor(() => expect(screen.getByTestId('X1-profile').textContent).toContain('민지 · 환자 · 가족 1명'))
+    await waitFor(() => expect(screen.getByTestId('X1-profile').textContent).toContain('내 정보'))
+    expect(screen.getByTestId('X1-profile').closest('header')).not.toBeNull()
     expect(screen.queryByText('가족', { selector: 'strong' })).toBeNull()
     expect(screen.queryByText('내 정보', { selector: 'strong' })).toBeNull()
     expect(screen.queryByText('기본 정보', { selector: 'strong' })).toBeNull()
@@ -199,6 +200,16 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
 })
 
 describe('UT-X7 기본 정보(명세 v4.24)', () => {
+  it('UT-X7-23: 바꾼 칸은 노랑으로 표시하고 안내 글이 뜸(B4 v4.26 X7-A)', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    renderWith(<MyInfo onBack={noop} />, ctx, me, me)
+    const name = (await screen.findByLabelText('부르는 이름')) as HTMLInputElement
+    await waitFor(() => expect(name.value).toBe('민지'))
+    expect(document.querySelector('.field.changed')).toBeNull()
+    fireEvent.change(name, { target: { value: '민지야' } })
+    await waitFor(() => expect(document.querySelectorAll('.field.changed').length).toBe(1))
+    expect(screen.getByText(/노란 칸 = 바꾼 칸/)).toBeTruthy()
+  })
   it("UT-X7-21: 제목 '기본 정보' · '폰과 앱' · '새 폰으로 옮기기' 없음", async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     renderWith(<MyInfo onBack={noop} />, ctx, me, me)

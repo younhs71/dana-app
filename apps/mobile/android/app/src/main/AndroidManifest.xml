@@ -68,6 +68,11 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- R-1220-05: 약 알람 소리 · 진동을 앱이 직접 한 번 울림(무음 · 진동 모드에서도). 최대 30초 -->
+        <service
+            android:name=".dose.DoseRinger"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
         <service
             android:name=".push.PushService"
             android:exported="false">
@@ -84,6 +89,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 아이 폰 잠금 화면 알람(K2L, 보호자가 켰을 때만) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />

@@ -383,12 +383,12 @@ export function MyInfo(props: {
     }
   }, [me])
   // B-4(백버튼 정비): 고친 칸이 있는데 저장하지 않고 나가면 묻는다
-  const dirty =
-    !!me &&
-    (name.trim() !== String(me.display_name ?? '').trim() ||
-      year !== Number(me.birth_year ?? 0) ||
-      sex !== String(me.sex ?? '') ||
-      telOnly(phone) !== telOnly(String(me.phone ?? '')))
+  const nameChg = !!me && name.trim() !== String(me.display_name ?? '').trim()
+  const yearChg = !!me && year !== Number(me.birth_year ?? 0)
+  const sexChg = !!me && sex !== String(me.sex ?? '')
+  const phoneChg = !!me && telOnly(phone) !== telOnly(String(me.phone ?? ''))
+  const changedCount = [nameChg, yearChg, sexChg, phoneChg].filter(Boolean).length
+  const dirty = changedCount > 0
   const { tryLeave, guard } = useLeaveGuard(dirty)
   // X7p에서 고른 칸(병 · 동의 · 내보내기 · 지우기)으로 한 번 내려간다
   useEffect(() => {
@@ -460,7 +460,16 @@ export function MyInfo(props: {
     }
   }
   return (
-    <Screen id="X7" title={self ? '기본 정보' : `${subjectName} 정보`} onBack={() => tryLeave(props.onBack)}>
+    <Screen
+      id="X7"
+      title={self ? '기본 정보' : `${subjectName} 정보`}
+      onBack={() => tryLeave(props.onBack)}
+      footer={
+        <button className="btn primary l answer" disabled={!canWrite || !name.trim()} onClick={save}>
+          고친 대로 저장
+        </button>
+      }
+    >
       {guard}
       <p className="section">부르는 이름 · 태어난 해</p>
       {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
@@ -469,28 +478,37 @@ export function MyInfo(props: {
           보기만이라 바꿀 수 없어요
         </p>
       )}
-      <fieldset className="card" disabled={!canWrite} style={{ border: 0, margin: 0, minWidth: 0 }}>
-        <input
-          className="field"
-          aria-label="부르는 이름"
-          value={name}
-          maxLength={20}
-          onChange={(e) => setName(e.target.value)}
-        />
-        {/* 명세 v4.24 X7: 태어난 해 −1/+1 → 연도 고르기 창(공통 시각창 방식) */}
+      {/* 와이어프레임 B4 v4.26 X7-A(희성님 12/20): 한 장에서 바로 고치기 — 이름표가 칸 안 위쪽 · 바꾼 칸은 노랑 · 아래 고정 저장 */}
+      <fieldset className="info-form" disabled={!canWrite}>
+        <label className={nameChg ? 'field in-label changed' : 'field in-label'}>
+          <span className="cap">부르는 이름</span>
+          <span className="row">
+            <input aria-label="부르는 이름" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+            <PenIcon />
+          </span>
+        </label>
+        {/* 명세 v4.24 X7: 태어난 해 → 연도 고르기 창(공통 시각창 방식) */}
         <button
           type="button"
-          className="field year-field"
+          className={yearChg ? 'field in-label year-field changed' : 'field in-label year-field'}
           data-testid="X7-year"
           aria-label="태어난 해"
           onClick={() => setPickYear(true)}
         >
-          {year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}
+          <span className="cap">태어난 해</span>
+          <span className="row">
+            <span className="val grow">{year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}</span>
+            <span className="pf-act">고르기</span>
+          </span>
         </button>
         <p className="sub">성별</p>
         {/* 성별은 꼭 고름(희성님 12/19): '말하지 않을래요' 없음 · 다시 눌러도 안 풀림, OP2와 같게 */}
-        <Chips options={SEX_OPTIONS.filter((x) => x.value !== 'none')} value={sex} onChange={setSex} />
-        <p className="sub">전화번호(적고 싶을 때만)</p>
+        <Chips
+          className="sex-chips"
+          options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
+          value={sex}
+          onChange={setSex}
+        />
         {oldText && (
           <p className="notice" id="consent-renew">
             동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). 아래 동의에서 새 문구를 읽고 다시 동의하면
@@ -499,13 +517,15 @@ export function MyInfo(props: {
         )}
         <TelField
           label={self ? '내 전화번호' : '이 사람 전화번호'}
+          cap="전화번호 (적고 싶을 때만)"
           value={phone}
           onChange={setPhone}
           disabled={oldText}
+          changed={phoneChg}
         />
-        <button className="btn answer" disabled={!name.trim()} onClick={save}>
-          고친 대로 저장
-        </button>
+        {changedCount > 0 && (
+          <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
+        )}
         {saved && <p className="notice">{saved}</p>}
         <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
       </fieldset>
@@ -1341,10 +1361,17 @@ function ExportRecords(props: { person: string }) {
 }
 
 /** 전화번호 한 칸(숫자·-만, 폰 숫자 자판) */
-function TelField(props: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  return (
+function TelField(props: {
+  label: string
+  cap?: string
+  value: string
+  onChange: (v: string) => void
+  disabled?: boolean
+  changed?: boolean
+}) {
+  const input = (
     <input
-      className="field"
+      className={props.cap ? undefined : 'field'}
       disabled={props.disabled}
       type="tel"
       inputMode="tel"
@@ -1354,6 +1381,34 @@ function TelField(props: { label: string; value: string; onChange: (v: string) =
       value={props.value}
       onChange={(e) => props.onChange(e.target.value.replace(/[^0-9-]/g, ''))}
     />
+  )
+  if (!props.cap) return input
+  return (
+    <label className={props.changed ? 'field in-label changed' : 'field in-label'}>
+      <span className="cap">{props.cap}</span>
+      <span className="row">
+        {input}
+        <PenIcon />
+      </span>
+    </label>
+  )
+}
+
+/** 고칠 수 있는 칸 오른쪽 연필(.field .pen) */
+function PenIcon() {
+  return (
+    <svg
+      className="pen"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+    </svg>
   )
 }
 
