@@ -149,6 +149,18 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await toOP11()
     expect(off('OP11-next')).toBe(true)
   })
+  it('UT-OP11-03: 배우자 → 동의 → 초대하기 → 같은 자리에 6자리 코드(3+3)·카카오톡 보내기, 권한은 묻지 않고 "대신 적기 켬"으로 만듦', async () => {
+    const mk = vi.fn(async () => INV)
+    await toOP11(withInv({ create: mk as never }))
+    await tap('OP11-chip-배우자')
+    await tap('OP11-agree-share')
+    await tap('OP11-next')
+    expect(await screen.findByText('같이 챙길 가족을 초대해 주세요')).toBeTruthy()
+    expect(screen.getByText('482 915')).toBeTruthy()
+    expect((mk.mock.calls as unknown as unknown[][]).some((c) => c[1] === 'guardian_phone' && c[2] === 'manage')).toBe(
+      true,
+    )
+  })
   it('UT-OP11-04: 서버 꺼짐 → 오류 문구, 화면 유지', async () => {
     await toOP11(withInv({ create: () => Promise.reject(new Error('x')) }))
     await tap('OP11-chip-배우자')
