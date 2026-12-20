@@ -277,6 +277,8 @@ class SupportDeviceInfo(Base):
     model: Mapped[str | None] = mapped_column(String(60), nullable=True)
     os: Mapped[str | None] = mapped_column(String(40), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # R-1220-04 진단 기록(JSON 글): 최근 약 시각 · 일정 바뀜 — 시각 · 칸 · 날짜 · 화면 이름만
+    trail: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class FaqItem(Base):
@@ -766,7 +768,7 @@ class AdminPushSub(Base):
 
 
 class CodeMeta(Base):
-    """공통 코드 한글 메타(0054, 관리자 ⑪ · 희성님 12/20 10:55 카드 '앱 값은 잠그고 예약 등록').
+    """공통 코드 한글 메타(0055, 관리자 ⑪ · 희성님 12/20 10:55 카드 '앱 값은 잠그고 예약 등록').
 
     grp = '표.칸'(schema_spec.ENUMS 키), code = 값, code '' = 그룹 자체 메타.
     줄이 없으면 code_meta.py 기본값을 보여 준다. ENUMS에 없는 code = 관리자가 등록한 '예약' 값(앱 · DB는 아직 안 받음).
@@ -790,7 +792,7 @@ class CodeMeta(Base):
 
 
 class SettingMeta(Base):
-    """설정값 한글 메타(0054, 관리자 ⑪). key = 설정 줄 키(invite · transfer · reask …).
+    """설정값 한글 메타(0055, 관리자 ⑪). key = 설정 줄 키(invite · transfer · reask …).
 
     줄이 없으면 catalog.py 기본값. 서버 숫자 값 자체는 admin_setting(knobs.py 키)에 둔다.
     """

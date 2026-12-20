@@ -27,6 +27,7 @@ import {
 } from '../data/support'
 import { Badge, ICONS, Next, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
+import { recentChanges } from '../data/changeLog'
 
 const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
 
@@ -684,7 +685,9 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
   const [device, setDevice] = useState<'this' | 'child'>('this')
   const [body, setBody] = useState(props.note ? `${props.note}\n` : '')
   const [photos, setPhotos] = useState<Photo[]>([])
-  const [info, setInfo] = useState({ app: true, device: true, time: true })
+  const [info, setInfo] = useState({ app: true, device: true, time: true, trail: true })
+  // R-1220-04: 최근 약 시각 · 일정 바뀐 기록(시각 · 칸 · 날짜만, 이 폰에만 있던 것)
+  const trail = useMemo(() => recentChanges(), [])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const ver = useAppVersion()
@@ -721,6 +724,7 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
                   model: info.device ? dev.model : null,
                   os: info.device ? dev.os : null,
                   sent_at: info.time ? new Date().toISOString() : null,
+                  ...(info.trail && trail.length ? { trail } : {}),
                 },
               })
               props.sent(t)
@@ -779,6 +783,15 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
           on={info.time}
           toggle={() => setInfo({ ...info, time: !info.time })}
         />
+        {trail.length > 0 && (
+          <InfoSwitch
+            id="trail"
+            title="최근 약 시각 바뀐 기록"
+            value={`${trail.length}건 · 시각 · 날짜만`}
+            on={info.trail}
+            toggle={() => setInfo({ ...info, trail: !info.trail })}
+          />
+        )}
       </div>
       <p className="sub" data-testid="X13-no-health">
         건강 기록 · 약 이름 · 병 이름은 보내지 않아요.

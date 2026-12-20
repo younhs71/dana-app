@@ -65,4 +65,5 @@ OPS-ADM-01,희성님 설정,Cloudflare·GitHub,dana-admin DNS 줄(프록시 켬)
 OPS-ADM-02,희성님 설정,Cloudflare·GitHub,Cloudflare Zero Trust·Access 앱·메일 명단 정책·팀 도메인·AUD를 GitHub Secrets에,신규,A0 착수 때,(저장소 밖),계획서 10장,-,값은 어디에도 적지 않음
 OPS-ADM-03,희성님 설정,Cloudflare·GitHub,"Origin CA 인증서·키를 GitHub Secrets에, dana-admin Full(strict)",신규,A0 착수 때,(저장소 밖),계획서 10장,-,값은 어디에도 적지 않음
 OPS-ADM-04,희성님 설정,Cloudflare·GitHub,관리자 메일 명단을 GitHub Secrets(DANA_ADMIN_EMAILS)에,신규,A0 착수 때,(저장소 밖),계획서 10장,-,값은 어디에도 적지 않음
-DB-ADM-0054,DB,관리자 웹,code_meta · setting_meta 표 추가(코드 · 설정 한글 메타),신규,12/20,apps/server/alembic/versions/0054_code_meta.py,데이터 사전 v4.19 · 희성님 12/20 10:55 카드,서버,표 추가만(실사용 데이터 변경 없음)
+ADM-GRAPH,관리자 화면,GRAPH,구조 그래프(온톨로지 그림: 데이터 구조·약 흐름·개념·리니지·추적),신규,A7,"apps/admin/src/screens/ops/Graph.tsx, apps/admin/vite.config.ts(graph/structure.html 싣기)",희성님 12/20 승인 · 와이어프레임에 없는 개선 · PR #254·#256,관리자 웹,결함 값은 만든 때의 스냅샷(docs/ontology/defects_snapshot.json)
+DB-ADM-0055,DB,관리자 웹,code_meta · setting_meta 표 추가(코드 · 설정 한글 메타),신규,12/20,apps/server/alembic/versions/0055_code_meta.py,데이터 사전 v4.19 · 희성님 12/20 10:55 카드,서버,표 추가만(실사용 데이터 변경 없음)

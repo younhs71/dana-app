@@ -42,10 +42,11 @@ import { runScenarios } from '../data/scenarioRun'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { josa } from '../app/josa'
-import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope } from '../ui/kit'
+import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope, useGuide } from '../ui/kit'
 import { useBack } from '../ui/back'
 import { useToTop } from '../ui/scroll'
 import { TimeSheet } from '../ui/TimeSheet'
+import { saveLifeTimes } from '../data/lifeTimes'
 import { Face, MoodPic } from '../ui/yeonami'
 
 /**
@@ -314,17 +315,8 @@ export function MedNew(props: {
     }
   }
   async function saveLife(p: string) {
-    for (const s of SLOTS5) {
-      const row = lifeRows.find((l) => l.slot === s)
-      // 고치지 않은 칸도 표에 없으면 화면에 보인 기본 시각으로 채움(5칸 모두 있게)
-      const v = life[s] ?? (row ? null : { at: DEFAULT_LIFE_TIME[s], weekend: null })
-      if (!v) continue
-      await app.store.write('life_time', {
-        ...(row ? { id: row.id } : { id: newId(), person_id: p, slot: s }),
-        at_time: v.at,
-        weekend_time: v.weekend,
-      })
-    }
+    // 고치지 않은 칸도 표에 없으면 화면에 보인 기본 시각으로 채움(5칸 모두 있게). 같은 칸 줄은 새로 만들지 않음
+    await saveLifeTimes(app.store, p, life, true)
   }
   const [phones, setPhones] = useState<{ on: string[]; miss: string[]; endSoon: boolean; exact: boolean } | null>(null)
   async function saveAlerts(p: string) {
@@ -1605,9 +1597,7 @@ function MedSheet(props: {
         </button>
       </div>
       <p className="why">아침 · 점심 · 저녁은 식후 기본이에요. 정한 시각에 그대로 울려요</p>
-      <p className="label">
-        1회 양 <small>시간마다 다르면 줄을 더해요</small>
-      </p>
+      <p className="label">1회 양</p>
       <div className={guess ? 'stepper check' : 'stepper'} data-testid="MN321-amount">
         <button aria-label="빼기" onClick={() => step(-0.5)}>
           −
@@ -1625,7 +1615,8 @@ function MedSheet(props: {
           <p className="label">며칠분</p>
           <MnField
             inputMode="numeric"
-            value={m.days ? `${m.days}일` : ''}
+            value={m.days ? String(m.days) : ''}
+            unit="일"
             placeholder="며칠분"
             data-testid="MN321-days"
             onChange={(e) => {
@@ -1741,7 +1732,8 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
           <div className="mn-range">
             <MnField
               inputMode="numeric"
-              value={m.repeat.from ? `${m.repeat.from}${range === 'cycle_days' ? '일째' : '일'}` : ''}
+              value={m.repeat.from ? String(m.repeat.from) : ''}
+              unit={range === 'cycle_days' ? '일째' : '일'}
               placeholder="시작"
               onChange={(e) => rep({ from: num(e.target.value) })}
               data-testid="MN321a-from"
@@ -1749,7 +1741,8 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
             <span>~</span>
             <MnField
               inputMode="numeric"
-              value={m.repeat.to ? `${m.repeat.to}${range === 'cycle_days' ? '일째' : '일'}` : ''}
+              value={m.repeat.to ? String(m.repeat.to) : ''}
+              unit={range === 'cycle_days' ? '일째' : '일'}
               placeholder="끝"
               onChange={(e) => rep({ to: num(e.target.value) })}
               data-testid="MN321a-to"
@@ -1936,6 +1929,12 @@ function Manual(props: {
   const amount = m.lines[0]?.amount ?? 1
   const slots = m.lines.filter((l) => l.slot).map((l) => l.slot!)
   const ok = m.name.trim() && (m.lines.length > 0 || Boolean(m.prn))
+  // R-1220-02: 꺼진 '다음 약 더하기 · 입력 끝'도 이유 한 줄 + 누르면 그 칸에 포커스(화면명세 2.6)
+  const guide = useGuide(
+    !ok,
+    !m.name.trim() ? '약 이름을 적어 주세요' : '언제 먹는지 골라 주세요',
+    !m.name.trim() ? 'mna1-name' : 'mna1-slots',
+  )
   const cands =
     props.dict && m.name.trim().length >= 2
       ? props.dict
@@ -1962,28 +1961,35 @@ function Manual(props: {
       count
       className="mn"
       footer={
-        <div className="btn-row">
-          <button
-            className="btn l"
-            data-testid="MNA1-next-med"
-            disabled={!ok}
-            onClick={() => {
-              props.onAdd({ ...m, name: m.name.trim() })
-              setM(fresh())
-              setSame(false)
-            }}
-          >
-            다음 약 더하기
-          </button>
-          <button
-            className="btn l primary"
-            data-testid="MNA1-done"
-            disabled={!ok && props.draft.meds.length === 0}
-            onClick={() => props.onFinish(ok ? { ...m, name: m.name.trim() } : null)}
-          >
-            입력 끝
-          </button>
-        </div>
+        <>
+          {guide.note}
+          <div className="btn-row">
+            <button
+              className="btn l"
+              data-testid="MNA1-next-med"
+              {...guide.button}
+              onClick={() => {
+                if (guide.blocked()) return
+                props.onAdd({ ...m, name: m.name.trim() })
+                setM(fresh())
+                setSame(false)
+              }}
+            >
+              다음 약 더하기
+            </button>
+            <button
+              className="btn l primary"
+              data-testid="MNA1-done"
+              {...(props.draft.meds.length === 0 ? guide.button : {})}
+              onClick={() => {
+                if (props.draft.meds.length === 0 && guide.blocked()) return
+                props.onFinish(ok ? { ...m, name: m.name.trim() } : null)
+              }}
+            >
+              입력 끝
+            </button>
+          </div>
+        </>
       }
     >
       {props.draft.meds.map((x) => (
@@ -2001,6 +2007,7 @@ function Manual(props: {
       <p className="label">약 이름</p>
       <MnField
         value={m.name}
+        id="mna1-name"
         placeholder="약 이름"
         onChange={(e) => setM({ ...m, name: e.target.value })}
         data-testid="MNA1-name"
@@ -2035,7 +2042,7 @@ function Manual(props: {
           </button>
         )}
       </div>
-      <div className="chips">
+      <div id="mna1-slots" className="chips">
         {SLOTS5.map((s) => (
           <button
             key={s}
@@ -2064,9 +2071,7 @@ function Manual(props: {
           }}
         />
       )}
-      <p className="label">
-        1회 양 <small>시간마다 다르면 줄을 더해요</small>
-      </p>
+      <p className="label">1회 양</p>
       <div className="stepper">
         <button
           aria-label="빼기"
@@ -2089,7 +2094,9 @@ function Manual(props: {
       <p className="label">며칠분</p>
       <MnField
         inputMode="numeric"
-        value={m.days ? `${m.days}일${same ? ' · 앞 약과 같음' : ''}` : ''}
+        value={m.days ? String(m.days) : ''}
+        unit="일"
+        after={same ? ' · 앞 약과 같음' : undefined}
         placeholder="며칠분"
         data-testid="MNA1-days"
         onChange={(e) => {
@@ -2136,16 +2143,7 @@ export function LifeTimeEdit(props: { onBack: () => void }) {
       onNext={async () => {
         setBusy(true)
         try {
-          for (const s of SLOTS5) {
-            const v = life[s]
-            if (!v) continue
-            const row = rows.find((l) => l.slot === s)
-            await app.store.write('life_time', {
-              ...(row ? { id: row.id } : { id: newId(), person_id: person, slot: s }),
-              at_time: v.at,
-              weekend_time: v.weekend,
-            })
-          }
+          await saveLifeTimes(app.store, person, life)
           app.bump()
           props.onBack()
         } finally {

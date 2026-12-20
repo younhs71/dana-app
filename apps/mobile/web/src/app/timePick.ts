@@ -39,6 +39,20 @@ export function fromWheel(w: { pm: boolean; h12: number; m: number }): string {
   return fromMin(h * 60 + w.m)
 }
 
+/**
+ * R-1220-04: 시 휠에서 11시 ↔ 12시 경계를 넘으면 오전/오후도 같이 바뀐다(폰 시계처럼).
+ * '오전'인 채로 11시 → 12시로 돌리면 낮 12시(오후 12:00)가 되고, 12시 → 11시로 되돌리면 다시 오전.
+ * 짧은 쪽으로 돌았다고 보고(휠은 둥글게 이어짐) 경계를 지났는지만 본다.
+ */
+export function hourPm(pm: boolean, from: number, to: number): boolean {
+  const a = from % 12 // 12시 = 0
+  const b = to % 12
+  const fwd = (b - a + 12) % 12
+  if (fwd === 0) return pm
+  const crossed = fwd <= 6 ? a + fwd >= 12 : a - (12 - fwd) < 0
+  return crossed ? !pm : pm
+}
+
 /** TP1c: 지금(max)보다 뒤 시각인지. max가 없으면 늘 고를 수 있다 */
 export function later(t: string, max?: string | null): boolean {
   return Boolean(max) && toMin(t) > toMin(max!)

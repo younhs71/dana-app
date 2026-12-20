@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.R
@@ -15,12 +17,31 @@ import com.yoonmaru.dana.R
  * 버튼: 먹었어요 · 조금 있다가(아이 폰은 '조금 뒤에', FR-NTF-005).
  */
 object DoseNotifier {
-    const val CH_SOUND = "dose_sound"
+    /**
+     * R-1220-05(12/20 단이 폰): 소리+진동으로 골랐는데 폰이 무음·진동 모드면 팝업만 떴다 — 채널 소리가 '알림' 소리라
+     * 폰 벨소리 모드를 따름. 약 알람은 '알람' 소리(USAGE_ALARM, 알람 음량)로 울려 무음·진동 모드에서도 울린다.
+     * 채널은 만든 뒤 소리 종류를 바꿀 수 없어 새 id로 만들고 옛 채널은 지운다.
+     */
+    const val CH_SOUND = "dose_alarm_sv"
     const val CH_QUIET = "dose_quiet"
 
-    /** FR-NTF-014 울리는 방식: 채널은 만든 뒤 소리·진동을 바꿀 수 없어 방식마다 채널을 둔다(소리+진동은 원래 채널) */
-    const val CH_VIBRATE = "dose_v"
-    const val CH_SOUND_ONLY = "dose_s"
+    /** FR-NTF-014 울리는 방식: 채널은 만든 뒤 소리·진동을 바꿀 수 없어 방식마다 채널을 둔다 */
+    const val CH_VIBRATE = "dose_alarm_v"
+    const val CH_SOUND_ONLY = "dose_alarm_s"
+
+    /** 옛 판 채널(알림 소리). 새 판을 처음 띄울 때 지운다 */
+    private val OLD_CHANNELS = listOf("dose_sound", "dose_v", "dose_s")
+
+    /** 진동 모양(쉼 · 울림 반복) */
+    private val VIBRATE = longArrayOf(0, 600, 400, 600, 400, 600)
+
+    private fun alarmAudio(): AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    private fun alarmSound() = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
     /** 지금 고른 울리는 방식의 채널(조용한 알림은 늘 CH_QUIET) */
     fun ringChannel(context: Context): String = when (com.yoonmaru.dana.LocalPrefs.ring(context)) {
@@ -31,9 +52,13 @@ object DoseNotifier {
 
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
+        OLD_CHANNELS.forEach { if (nm.getNotificationChannel(it) != null) nm.deleteNotificationChannel(it) }
         nm.createNotificationChannel(
-            NotificationChannel(CH_SOUND, "약 알람(소리)", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CH_SOUND, "약 알람(소리+진동)", NotificationManager.IMPORTANCE_HIGH).apply {
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                setSound(alarmSound(), alarmAudio())
+                enableVibration(true)
+                vibrationPattern = VIBRATE
             }
         )
         nm.createNotificationChannel(
@@ -41,11 +66,13 @@ object DoseNotifier {
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                 setSound(null, null)
                 enableVibration(true)
+                vibrationPattern = VIBRATE
             }
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_SOUND_ONLY, "약 알람(소리만)", NotificationManager.IMPORTANCE_HIGH).apply {
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                setSound(alarmSound(), alarmAudio())
                 enableVibration(false)
             }
         )
