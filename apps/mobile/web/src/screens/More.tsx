@@ -4,13 +4,16 @@ import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
+import { ProfileMoreRow } from './Profile'
 
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
 }
-/** X1 더보기 (S2: 알림 권한·생활 시간만. 나머지는 S3·S4) */
+/** X1 더보기(명세 v4.24: 맨 위 '프로필' 줄 → X7p, '가족' · '내 정보' 줄은 프로필 안으로) */
 export function More(props: {
   tab: (t: Tab) => void
+  /** X7p 프로필(명세 v4.24) */
+  profile?: () => void
   lifeTime: () => void
   places: () => void
   records: () => void
@@ -45,6 +48,7 @@ export function More(props: {
   return (
     <Screen id="X1" title="더보기" tabs>
       <PersonChips />
+      {props.profile && <ProfileMoreRow onClick={props.profile} />}
       <p className="section">기록과 진료</p>
       <div className="group">
         <button className="list-row" onClick={props.visit}>
@@ -80,16 +84,7 @@ export function More(props: {
       </div>
       <p className="section">가족과 생활</p>
       <div className="group">
-        <button className="list-row" onClick={props.invite}>
-          <MoreIcon d="M8 8m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 19c0-3 2.2-5 5-5s5 2 5 5M16.5 9.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
-          <span className="grow">
-            <strong>가족</strong>
-            <small>같이 보는 가족 · 초대 · 아이 폰 잇기</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
+        {/* 명세 v4.24: '가족' 줄 삭제 — 프로필 › 연결 관리(X7L) */}
         <button className="list-row" onClick={props.lifeTime}>
           <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2" />
           <span className="grow">
@@ -149,16 +144,7 @@ export function More(props: {
             ›
           </span>
         </button>
-        <button className="list-row" onClick={props.info}>
-          <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
-          <span className="grow">
-            <strong>내 정보</strong>
-            <small>부르는 이름 · 급할 때 걸 번호 · 동의 다시 보기</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
+        {/* 명세 v4.24: '내 정보' 줄 삭제 — 맨 위 프로필로 합침 */}
         {/* X17 공지(B6): 점검 · 새 판 · 약관 바뀜. 안 읽은 수 알약 */}
         {props.notices && (
           <button className="list-row" data-testid="X1-notices" onClick={props.notices}>
@@ -306,7 +292,8 @@ function MoreMulti(
           },
         ]
       : []),
-    { icon: D.people, title: '함께 보는 가족', sub: familySub, go: props.invite },
+    // 명세 v4.24 GM7: '함께 보는 가족' → '연결 관리'(X7L)
+    { icon: D.people, title: '연결 관리', sub: familySub, go: props.invite, testid: 'GM7-connections' },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]
   const common: Row3[] = [
@@ -398,6 +385,7 @@ function MoreMulti(
   return (
     <Screen id="GM7" title="더보기" tabs>
       <PersonChips all />
+      {props.profile && <ProfileMoreRow onClick={props.profile} />}
       {!app.everyone && (
         <>
           <p className="section">{name} 것 · 사람 탭에 따라 바뀜</p>

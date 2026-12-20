@@ -207,7 +207,7 @@ def step1(alias: str, body: ManualIn, admin: Admin = Depends(current_admin), db:
             from_device_id=str(old.id) if old else None,
             method="manual",
             status="pending",
-            expires_at=now + timedelta(hours=transfers.HOURS),
+            expires_at=now + timedelta(hours=transfers.hours(db)),
             note=reason[:80],
             ref_ticket=ticket.ref_no,
             step1_by=admin.id,
@@ -254,7 +254,7 @@ def step2(tid: str, body: ActIn, admin: Admin = Depends(current_admin), db: Sess
         code = transfers.free_code(db, now)
         t.code_hash = transfers._h(code)
         t.status = "open"
-        t.expires_at = now + timedelta(hours=transfers.HOURS)
+        t.expires_at = now + timedelta(hours=transfers.hours(db))
         t.step2_by = admin.id
         t.step2_at = now
         t.review_needed = t.step1_by == admin.id
@@ -269,7 +269,7 @@ def step2(tid: str, body: ActIn, admin: Admin = Depends(current_admin), db: Sess
                 db,
                 str(ticket.id),
                 "새 폰으로 옮길 준비가 됐어요. 새 폰의 '새 폰으로 옮겨오기' 화면 번호 칸에 아래 번호를 넣어 주세요.\n"
-                f"옮기기 번호: {code}\n24시간 동안 한 번 쓸 수 있어요. 예전 폰은 로그아웃됐어요.",
+                f"옮기기 번호: {code}\n{transfers.hours(db)}시간 동안 한 번 쓸 수 있어요. 예전 폰은 로그아웃됐어요.",
             )
             db.flush()
             support.push_owner(db, str(ticket.person_id))

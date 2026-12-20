@@ -92,7 +92,7 @@ describe('X11 · X11a 자주 묻는 질문', () => {
 })
 
 describe('X12 · X12a · X12b 묻고 답하기', () => {
-  it('UT-X12-07 UT-X12-08 분류 · 내용 없으면 보내기 꺼짐, 이름 낱말이면 한 줄, 보내면 목록 → 답 → 해결됐어요', async () => {
+  it('UT-X12-06 UT-X12-07 UT-X12-08 분류 · 내용 없으면 보내기 꺼짐, 이름 낱말이면 한 줄, 보내면 목록 → 답 → 해결됐어요', async () => {
     const s = memorySupport()
     setSupport(s)
     const { ctx, me } = await mom()
@@ -133,6 +133,25 @@ describe('X12 · X12a · X12b 묻고 답하기', () => {
     await settle()
     v.unmount()
     expect((await s.list()).items[0].status).toBe('resolved')
+  })
+})
+
+describe('X12b 처리 내용', () => {
+  it('고친 내용 · 일시 · 판을 신고한 사람에게 보임(PR 번호 없음)', async () => {
+    const s = memorySupport()
+    setSupport(s)
+    const { ctx, me } = await mom()
+    const t = await s.create({ kind: 'bug', category: 'screen', title: '', body: '화면이 깨져요' } as never)
+    const base = await s.get(t.id)
+    vi.spyOn(s, 'get').mockResolvedValue({
+      ...base!,
+      status: 'fixed',
+      fixes: [{ summary: '며칠분 칸 숫자만', fixed_at: '2026-12-20T03:10:00+09:00', deploy_ver: '712' }],
+    })
+    renderWith(<AskView id={t.id} onBack={vi.fn()} alarm={vi.fn()} />, ctx, me)
+    await settle()
+    expect(byId('X12b-fix-0')!.textContent).toContain('며칠분 칸 숫자만')
+    expect(byId('X12b-fix-0')!.textContent).toContain('712판')
   })
 })
 

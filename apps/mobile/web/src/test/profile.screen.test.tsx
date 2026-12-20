@@ -1,0 +1,242 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { memoryPeople } from '../data/people'
+import { newId } from '../data/store'
+import { More } from '../screens/More'
+import { Profile, profileFacts, ThisPhone } from '../screens/Profile'
+import { FamilyList, MyInfo } from '../screens/Settings'
+import { KidPhoneSettings } from '../screens/KidSettings'
+import { markSynced } from '../app/lastSync'
+import { renderWith, type Ctx } from './render'
+import { selfCtx, settle } from './scenarioKit'
+
+/**
+ * 프로필 · 연결 관리 · 이 폰(명세 v4.24 · 와이어프레임 B4 v4.19 X7p · X7L · X7d, X3 합침).
+ * 페르소나 4종: 환자 혼자 · 환자+보호자 · 보호자만(가상 환자) · 아이 폰. 사람 이름은 지어낸 것(하늘이 · 엄마).
+ */
+const click = async (el: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(el)
+  })
+}
+const noop = () => undefined
+const more = () => (
+  <More
+    tab={noop}
+    lifeTime={noop}
+    places={noop}
+    records={noop}
+    invite={noop}
+    visit={noop}
+    alarm={noop}
+    info={noop}
+    display={noop}
+    profile={noop}
+  />
+)
+const profile = (info = vi.fn()) => (
+  <Profile onBack={noop} info={info} face={noop} phones={noop} connections={noop} thisPhone={noop} />
+)
+
+/** 환자+보호자: 환자 폰(나)에 엄마가 이어짐 */
+async function withMom(ctx: Ctx, me: string, permission = 'manage') {
+  const mom = newId()
+  await ctx.store.write('person', { id: mom, display_name: '서연', relation: 'parent', phone_kind: 'own' })
+  await ctx.store.write('care_link', {
+    id: newId(),
+    person_id: me,
+    guardian_id: mom,
+    guardian_name: '엄마',
+    permission,
+  })
+  return mom
+}
+
+/** 보호자만: 보호자(나)가 만든 가상 환자 하늘이(폰 없음) */
+async function guardianOnly() {
+  const { ctx, me } = await selfCtx(1980, '서연')
+  const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+    display_name: '하늘이',
+    birth_year: 1995,
+    relation: 'other',
+    phone_kind: 'none',
+    guardian_name: '엄마',
+  })
+  return { ctx, me, kid }
+}
+
+describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
+  it('UT-X7p-01 환자 혼자: 환자 · 나의 약과 몸 · 같이 보는 가족 없음', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    renderWith(profile(), ctx, me, me)
+    await settle()
+    expect(screen.getByTestId('X7p-head-role').textContent).toBe('환자')
+    expect(screen.getByTestId('X7p-head-room').textContent).toBe('나의 약과 몸')
+    expect(within(screen.getByTestId('X7p-connections')).getByText('같이 보는 가족 없음 · 가족 초대')).toBeTruthy()
+    // 캐릭터가 없으면 이름 첫 글자, 내 캐릭터 줄은 남을 챙길 때만(C-1)
+    expect(screen.getByTestId('X7p-head').textContent).toContain('민')
+    expect(screen.queryByTestId('X7p-face')).toBeNull()
+    expect(screen.getByTestId('X7p-basic').textContent).toContain('민지 · 1990년대')
+    expect(screen.getByTestId('X7p-cond')).toBeTruthy()
+  })
+  it('UT-X7p-02 환자+보호자: 나 · 엄마 방 · 같이 보는 가족 1명 · 엄마(서연)', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    await withMom(ctx, me)
+    renderWith(profile(), ctx, me, me)
+    await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('나 · 엄마 방'))
+    expect(within(screen.getByTestId('X7p-connections')).getByText('같이 보는 가족 1명 · 엄마(서연)')).toBeTruthy()
+  })
+  it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 챙기는 사람 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {
+    const { ctx, me, kid } = await guardianOnly()
+    renderWith(profile(), ctx, me, kid)
+    await waitFor(() => expect(screen.getByTestId('X7p-head-role').textContent).toBe('보호자'))
+    expect(screen.getByTestId('X7p-head-room').textContent).toBe('하늘이 방')
+    expect(within(screen.getByTestId('X7p-connections')).getByText('챙기는 사람 1명 · 하늘이')).toBeTruthy()
+    expect(screen.queryByTestId('X7p-cond')).toBeNull()
+    expect(screen.getByTestId('X7p-face')).toBeTruthy()
+  })
+  it('UT-X7p-04 아이 폰: F5 안에 같은 머리 카드(아이 · 읽기 전용, 누르는 곳 없음)', async () => {
+    const { ctx, me } = await selfCtx(1980, '서연')
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘이',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+      guardian_name: '엄마',
+    })
+    renderWith(<KidPhoneSettings onBack={noop} phrases={noop} />, ctx, me, kid)
+    await waitFor(() => expect(screen.getByTestId('F5-head-role').textContent).toBe('아이'))
+    expect(within(screen.getByTestId('F5-head')).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.getByTestId('F5-head').textContent).toContain('하늘이')
+  })
+  it('UT-X7p-05 줄 → X7(기본 정보 · 병 · 동의 · 내보내기 · 지우기 칸으로)', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    const info = vi.fn()
+    renderWith(profile(info), ctx, me, me)
+    await settle()
+    await click(screen.getByTestId('X7p-basic'))
+    await click(screen.getByTestId('X7p-cond'))
+    await click(screen.getByTestId('X7p-consent'))
+    await click(screen.getByTestId('X7p-export'))
+    await click(screen.getByTestId('X7p-erase'))
+    expect(info.mock.calls).toEqual([[me], [me, 'cond'], [me, 'consent'], [me, 'export'], [me, 'erase']])
+  })
+  it('profileFacts: 더보기 프로필 줄 작은 글 = 이름 · 역할 · 가족 N명', () => {
+    const everybody = [
+      { id: 'me', display_name: '민지' },
+      { id: 'mom', display_name: '서연' },
+    ]
+    const links = [{ id: 'l', person_id: 'me', guardian_id: 'mom', guardian_name: '엄마', permission: 'manage' }]
+    const f = profileFacts({ me: 'me', persons: [everybody[0]], everybody, links, guardianPhone: false })
+    expect(f.summary).toBe('민지 · 환자 · 가족 1명')
+    expect(f.role).toBe('환자')
+  })
+})
+
+describe('UT-X1 더보기 맨 위 프로필 줄(명세 v4.24)', () => {
+  it('UT-X1-22: 프로필 줄이 있고 \u2018가족\u2019 · \u2018내 정보\u2019 줄은 없음', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    await withMom(ctx, me)
+    renderWith(more(), ctx, me, me)
+    await waitFor(() => expect(screen.getByTestId('X1-profile').textContent).toContain('민지 · 환자 · 가족 1명'))
+    expect(screen.queryByText('가족', { selector: 'strong' })).toBeNull()
+    expect(screen.queryByText('내 정보', { selector: 'strong' })).toBeNull()
+    expect(screen.queryByText('기본 정보', { selector: 'strong' })).toBeNull()
+  })
+})
+
+describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
+  const draw = (ctx: Ctx, me: string, person: string, info = vi.fn()) =>
+    renderWith(<FamilyList onBack={noop} invite={noop} info={info} />, ctx, me, person)
+  it('UT-X7L-01 환자 혼자: 나를 보는 가족 · 아직 없어요 · 아래 + 가족 초대', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    draw(ctx, me, me)
+    await settle()
+    expect(screen.getByText('나를 보는 가족')).toBeTruthy()
+    expect(screen.getByText('아직 같이 보는 가족이 없어요')).toBeTruthy()
+    expect(screen.getByTestId('X7L-invite').textContent).toBe('＋ 가족 초대')
+    expect(screen.getByRole('heading', { name: '연결 관리' })).toBeTruthy()
+  })
+  it('UT-X7L-02 환자+보호자: 엄마(서연) 줄 · 첫 글자 · 빼기 → 연결이 지워짐', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    const mom = await withMom(ctx, me, 'view')
+    draw(ctx, me, me)
+    const row = (await screen.findByText('엄마(서연)')).closest('.place-row') as HTMLElement
+    expect(row.querySelector('.pf-letter')?.textContent).toBe('엄')
+    expect(row.textContent).toContain('대신 적기 끔 · 알림 받기: 안 받음')
+    await click(within(row).getByRole('button', { name: '빼기' }))
+    await click(screen.getAllByRole('button', { name: '빼기' }).at(-1)!)
+    await waitFor(async () => {
+      const live = (await ctx.store.select('care_link', { person_id: me, guardian_id: mom })).filter(
+        (l) => !l.deleted_at,
+      )
+      expect(live).toHaveLength(0)
+    })
+  })
+  it('UT-X7L-03 보호자만: 내가 챙기는 사람 · 그만 보기(혼자라 꺼짐) · 하늘이 이름 바꾸기 → X7', async () => {
+    const { ctx, me, kid } = await guardianOnly()
+    const info = vi.fn()
+    draw(ctx, me, kid, info)
+    await waitFor(() => expect(screen.getByText('내가 챙기는 사람')).toBeTruthy())
+    const cared = screen.getByTestId('X7L-cared')
+    await waitFor(() =>
+      expect((within(cared).getByRole('button', { name: '그만 보기' }) as HTMLButtonElement).disabled).toBe(true),
+    )
+    await click(screen.getByText('하늘이 이름 바꾸기'))
+    expect(info).toHaveBeenCalledWith(kid)
+  })
+  it('UT-X7L-04 보호자만: 가상 환자 이름을 X7에서 바꿈', async () => {
+    const { ctx, me, kid } = await guardianOnly()
+    renderWith(<MyInfo onBack={noop} who={kid} />, ctx, me, kid)
+    const name = (await screen.findByLabelText('부르는 이름')) as HTMLInputElement
+    await waitFor(() => expect(name.value).toBe('하늘이'))
+    expect(screen.getByRole('heading', { name: '하늘이 정보' })).toBeTruthy()
+    fireEvent.change(name, { target: { value: '하늘' } })
+    await click(screen.getByText('고친 대로 저장'))
+    await waitFor(async () => expect((await ctx.store.select('person', { id: kid }))[0].display_name).toBe('하늘'))
+  })
+})
+
+describe('UT-X7 기본 정보(명세 v4.24)', () => {
+  it("UT-X7-21: 제목 '기본 정보' · '폰과 앱' · '새 폰으로 옮기기' 없음", async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    renderWith(<MyInfo onBack={noop} />, ctx, me, me)
+    await settle()
+    expect(screen.getByRole('heading', { name: '기본 정보' })).toBeTruthy()
+    expect(screen.queryByText('폰과 앱')).toBeNull()
+    expect(screen.queryByText('새 폰으로 옮기기')).toBeNull()
+    expect(screen.queryByTestId('X7-sync')).toBeNull()
+  })
+  it('UT-X7-22: 보호자 본인 기본 정보에는 병 칸이 없음', async () => {
+    const { ctx, me, kid } = await guardianOnly()
+    renderWith(<MyInfo onBack={noop} who={me} />, ctx, me, kid)
+    const name = (await screen.findByLabelText('부르는 이름')) as HTMLInputElement
+    await waitFor(() => expect(name.value).toBe('서연'))
+    expect(screen.queryByText('병 이름 · 처음 진단받은 해')).toBeNull()
+    expect(screen.getByRole('heading', { name: '기본 정보' })).toBeTruthy()
+  })
+})
+
+describe('UT-X7PH 이 폰(X7d)', () => {
+  it('UT-X7PH-01 환자+보호자: 연결된 폰 엄마 폰 · 이어짐, 마지막 맞춤 방금', async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    await withMom(ctx, me)
+    markSynced()
+    renderWith(<ThisPhone onBack={noop} appInfo={noop} connections={noop} move={noop} />, ctx, me, me)
+    await waitFor(() => expect(screen.getByTestId('X7d-linked').textContent).toContain('엄마 폰 · 이어짐'))
+    expect(screen.getByTestId('X7d-app').textContent).toContain('마지막 맞춘 시각 방금')
+  })
+  it('UT-X7PH-02 지금 맞추기 → 맞췄어요 · 보호자만이면 연결된 폰 = 하늘이 · 폰 없이', async () => {
+    const { ctx, me, kid } = await guardianOnly()
+    const move = vi.fn()
+    renderWith(<ThisPhone onBack={noop} appInfo={noop} connections={noop} move={move} />, ctx, me, kid)
+    await waitFor(() => expect(screen.getByTestId('X7d-linked').textContent).toContain('하늘이 · 폰 없이 대신 적어요'))
+    expect(screen.getByTestId('X7d-app').textContent).toContain('아직 없어요')
+    await click(screen.getByTestId('X7d-sync'))
+    expect(await screen.findByText('맞췄어요')).toBeTruthy()
+    expect(screen.getByTestId('X7d-app').textContent).toContain('방금')
+    await click(screen.getByTestId('X7d-move'))
+    expect(move).toHaveBeenCalled()
+  })
+})

@@ -28,6 +28,7 @@ import { InviteAccept } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
+import { useFill } from '../data/settings'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
@@ -123,6 +124,7 @@ export function Onboarding(props: {
    */
   add?: { onCancel: () => void }
 }) {
+  const fill = useFill()
   const app = useApp()
   const adding = Boolean(props.add)
   const created = useRef<{ me: string | null; target: string | null }>({
@@ -616,7 +618,7 @@ export function Onboarding(props: {
               icon={ICONS.keypad}
               testid="code"
               title="6자리 코드로 이을게요"
-              sub="상대 폰의 더보기 › 가족에 코드가 있어요"
+              sub="상대 폰의 더보기 › 프로필 › 연결 관리에 코드가 있어요"
               onClick={() => setStart('code')}
             />
           </Screen>
@@ -1041,7 +1043,7 @@ export function Onboarding(props: {
                     동의하고 혼자만 볼게요
                   </button>
                 )}
-                <p className="foot-note">동의는 더보기 › 내 정보에서 언제든 거둘 수 있어요</p>
+                <p className="foot-note">동의는 더보기 › 프로필에서 언제든 거둘 수 있어요</p>
               </>
             }
           >
@@ -1146,7 +1148,7 @@ export function Onboarding(props: {
             <div className="group">
               <div className="kv">
                 <span>알림</span>
-                <b>기록이 없을 때 · 30분 뒤</b>
+                <b>{fill('기록이 없을 때 · {late_min}분 뒤')}</b>
               </div>
             </div>
             <div className="card">
@@ -1387,7 +1389,7 @@ export function Onboarding(props: {
               </div>
             </div>
             <ul className="dot-list">
-              <li>기록이 없을 때 30분 뒤</li>
+              <li>{fill('기록이 없을 때 {late_min}분 뒤')}</li>
               <li>중요 증상 · 많이 아플 때는 바로</li>
               <li>그 밖의 기록은 하루 요약으로</li>
             </ul>
@@ -1420,7 +1422,9 @@ export function Onboarding(props: {
                   {/* B4 v4.11 OG10: 처음 값 '놓쳤을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람).
                       v4.16: 폰 알림을 거절했으면 '알림 꺼짐' */}
                   <small>
-                    {guardNotif === false ? '알림 꺼짐 · 설정에서 켤 수 있어요' : '놓쳤을 때만 · 약 시각 30분 뒤'}
+                    {guardNotif === false
+                      ? '알림 꺼짐 · 설정에서 켤 수 있어요'
+                      : fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')}
                   </small>
                 </span>
               </div>

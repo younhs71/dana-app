@@ -1,0 +1,206 @@
+"""설정 키 레지스트리 — 운영 정책 값(아키텍처 P-6, 데이터 사전 v4.20 '설정 키 레지스트리', 희성님 12/20).
+
+키마다 기본값 · 최소 · 최대를 여기에 한 번만 둔다. 값은 admin_setting(key = 아래 키, value = 글자)에 두고
+줄이 없거나 범위 밖이면 기본값(= 지금까지 코드에 박혀 있던 값)을 쓴다 — 잘못 넣은 값이 가입 · 알림을 막지 않게.
+
+- 정수 키: value(db, key) → int
+- 목록 키(`_choices`): choices(db, key) → list[int]. 값 글자는 쉼표로 이은 정수('10,20,30,60'),
+  항목 수(n_lo~n_hi) · 항목 범위(lo~hi)를 벗어나거나 겹치면 기본값
+- 예약 키(reserved, S4 폰 Kotlin이 같은 값을 따로 가진 것): 자리만 있고 앱에 보내지 않으며 관리자도 못 바꾼다
+  (한쪽만 바꾸면 알림이 두 번 오거나 안 오므로 다음 APK 때 한 번에 연다)
+
+앱은 GET /v1/app/version의 `settings`(settings(db))로 받아 저장해 둔다. 관리자 ⑪에서 바꿀 수 있는 키는
+catalog.SETTING_ROWS가 고른다 — 앱 문구가 그 값을 따라가게 고친 뒤(S1~S3)에만 연다.
+"""
+
+import re
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session
+
+
+@dataclass(frozen=True)
+class Knob:
+    key: str
+    label: str
+    unit: str
+    default: int | tuple[int, ...]
+    lo: int
+    hi: int
+    # 목록 키만: 항목 수 범위
+    n_lo: int = 0
+    n_hi: int = 0
+    reserved: bool = False
+
+    @property
+    def is_list(self) -> bool:
+        return isinstance(self.default, tuple)
+
+
+def _k(key: str, label: str, unit: str, default: int, lo: int, hi: int, reserved: bool = False) -> Knob:
+    return Knob(key, label, unit, default, lo, hi, reserved=reserved)
+
+
+def _list(
+    key: str, label: str, default: tuple[int, ...], lo: int, hi: int, n_lo: int, n_hi: int, reserved: bool = False
+) -> Knob:
+    return Knob(key, label, "분 목록", default, lo, hi, n_lo, n_hi, reserved)
+
+
+# 순서 · 값은 데이터 사전 v4.20 표 그대로(tests/test_settings_s0.py가 사전 표와 대조)
+KNOBS: dict[str, Knob] = {
+    k.key: k
+    for k in (
+        # S1 문구 어긋남 (앞 4개는 12/20 관리자 ⑪에서 이미 바꾸는 중 — 이름 그대로)
+        _k("invite_link_days", "초대 링크 유효", "일", 7, 1, 30),
+        _k("invite_code_minutes", "6자리 코드 유효 · 잠금", "분", 10, 5, 60),
+        _k("code_tries", "코드 틀림 허용", "번", 5, 3, 10),
+        _k("transfer_hours", "새 폰 옮기기 번호 유효", "시간", 24, 1, 72),
+        _k("family_transfer_minutes", "가족 도움 옮기기 번호 유효", "분", 10, 5, 60),
+        _k("late_notice_min", "보호자 '놓쳤을 때' 알림 처음 값", "분", 30, 10, 120),
+        # S2 동의서 · 보관 · 한도
+        _k("erase_days", "탈퇴 뒤 지우기까지", "일", 30, 7, 90),
+        _k("push_ttl_min", "알림 내용 서버 보관", "분", 60, 10, 180),
+        _k("support_keep_days", "문의 보관", "일", 365, 90, 1095),
+        _k("banner_hide_days", "배너 '안 보기' 기간", "일", 7, 1, 30),
+        _k("consent_defer_days", "다시 동의 미루기", "일", 7, 1, 14),
+        _k("drug_dict_refresh_days", "약 사전 받기 주기", "일", 7, 1, 30),
+        _k("support_body_max", "문의 본문 글자 수", "자", 1000, 200, 3000),
+        _k("support_photo_max", "문의 사진 장 수", "장", 3, 0, 5),
+        _k("support_photo_mb", "문의 사진 한 장 크기", "MB", 2, 1, 5),
+        _k("family_phone_max", "가족 폰 수(번호 칸)", "개", 3, 1, 5),
+        _k("med_days_check_over", "투약일수 확인(노랑) 기준", "일", 90, 30, 365),
+        # S3 알림 값(웹 · 서버)
+        _list("snooze_choices", "미루기 선택지", (10, 20, 30, 60), 1, 180, 2, 6),
+        _k("on_time_window_min", "정시 알림 허용 폭", "분", 40, 20, 90),
+        _k("alert_lookback_hours", "지난 약 거슬러 알리지 않는 한계", "시간", 6, 1, 12),
+        _k("invite_unopened_days", "초대 뒤 안 열면 보호자 알림", "일", 2, 1, 7),
+        _k("late_record_hours", "'나중에 적음' 기준", "시간", 2, 1, 12),
+        _k("early_record_hours", "약 시각 전 적기 가능", "시간", 1, 1, 3),
+        # S4 예약(다음 APK) — 폰은 계속 코드 값. 범위는 S4 때 사전에서 확정
+        _k("late_window_min", "지난 약 알림 새로 걸지 않는 한계", "분", 30, 30, 30, reserved=True),
+        _k("later_minutes", "알림 '나중에'", "분", 10, 10, 10, reserved=True),
+        _list("pre_mins_choices", "약 시각 전 알림 선택지", (5, 10, 15, 30), 5, 30, 4, 4, reserved=True),
+        _list("again_mins_choices", "다시 알림 선택지", (15, 30, 60), 15, 60, 3, 3, reserved=True),
+        _k("evening_hour", "진료 전날 · 하루 요약 시각", "시", 20, 20, 20, reserved=True),
+        _k("care_horizon_days", "진료 · 약 끝 알림 미리 거는 날", "일", 8, 8, 8, reserved=True),
+        _k("med_end_days_before", "약 끝 알림 며칠 전", "일", 3, 3, 3, reserved=True),
+        _k("phone_keep_days", "폰 기록 보관", "일", 90, 90, 90, reserved=True),
+    )
+}
+
+
+def _raw(db: Session | None, key: str) -> str | None:
+    if db is None or KNOBS[key].reserved:
+        return None
+    from .models import AdminSetting
+
+    row = db.get(AdminSetting, key)
+    return None if row is None else row.value
+
+
+def parse_int(k: Knob, raw: str | None) -> int | None:
+    """범위 안 정수면 그 값, 아니면 None"""
+    try:
+        v = int(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return v if k.lo <= v <= k.hi else None
+
+
+def parse_list(k: Knob, raw: str | None) -> list[int] | None:
+    """'10,20,30,60' → [10, 20, 30, 60]. 항목 수 · 항목 범위 밖이거나 겹치면 None. 작은 것부터 늘어놓는다"""
+    if raw is None:
+        return None
+    try:
+        items = [int(x) for x in raw.split(",") if x.strip()]
+    except ValueError:
+        return None
+    if not k.n_lo <= len(items) <= k.n_hi or len(set(items)) != len(items):
+        return None
+    if any(not k.lo <= x <= k.hi for x in items):
+        return None
+    return sorted(items)
+
+
+def value(db: Session | None, key: str) -> int:
+    """정수 키의 지금 값. db가 없으면(세션 밖 객체) 기본값"""
+    k = KNOBS[key]
+    if not isinstance(k.default, int):
+        raise TypeError(f"{key}는 목록 키 — choices()로 읽는다")
+    v = parse_int(k, _raw(db, key))
+    return k.default if v is None else v
+
+
+def choices(db: Session | None, key: str) -> list[int]:
+    """목록 키의 지금 값"""
+    k = KNOBS[key]
+    if not isinstance(k.default, tuple):
+        raise TypeError(f"{key}는 정수 키 — value()로 읽는다")
+    v = parse_list(k, _raw(db, key))
+    return list(k.default) if v is None else v
+
+
+def current(db: Session | None, key: str) -> int | list[int]:
+    return choices(db, key) if KNOBS[key].is_list else value(db, key)
+
+
+def settings(db: Session | None) -> dict[str, int | list[int]]:
+    """앱에 보내는 settings 블록: 예약 키를 뺀 모든 키의 지금 값(줄이 없으면 기본값)"""
+    if db is None:
+        return {k.key: current(None, k.key) for k in KNOBS.values() if not k.reserved}
+    from .models import AdminSetting
+
+    keys = [k.key for k in KNOBS.values() if not k.reserved]
+    rows = {r.key: r.value for r in db.query(AdminSetting).filter(AdminSetting.key.in_(keys)).all()}
+    out: dict[str, int | list[int]] = {}
+    for key in keys:
+        k = KNOBS[key]
+        if k.is_list:
+            lv = parse_list(k, rows.get(key))
+            out[key] = list(k.default) if lv is None else lv  # type: ignore[arg-type]
+        else:
+            iv = parse_int(k, rows.get(key))
+            out[key] = k.default if iv is None else iv  # type: ignore[assignment]
+    return out
+
+
+# 문구 자리표시자 → 설정 키(데이터 사전 v4.20 '문구 자리표시자' 칸 · 앱 data/settings.ts PLACEHOLDERS와 같다)
+PLACEHOLDERS: dict[str, str] = {
+    "invite_days": "invite_link_days",
+    "code_minutes": "invite_code_minutes",
+    "code_tries": "code_tries",
+    "transfer_hours": "transfer_hours",
+    "family_minutes": "family_transfer_minutes",
+    "late_min": "late_notice_min",
+    "erase_days": "erase_days",
+    "push_min": "push_ttl_min",
+    "support_days": "support_keep_days",
+    "hide_days": "banner_hide_days",
+    "defer_days": "consent_defer_days",
+    "body_max": "support_body_max",
+    "photo_max": "support_photo_max",
+    "photo_mb": "support_photo_mb",
+    "phone_max": "family_phone_max",
+    "days_over": "med_days_check_over",
+    "late_hours": "late_record_hours",
+    "early_hours": "early_record_hours",
+}
+_HOLE = re.compile(r"\{([a-z_]+)\}")
+
+
+def fill(db: Session | None, text: str) -> str:
+    """문구 채우기: '링크 {invite_days}일' → '링크 7일'. 모르는 자리표시자는 그대로 둔다(눈에 띄어 시험에서 잡힘).
+    db가 없으면 기본값으로 채운다."""
+
+    def one(m: re.Match[str]) -> str:
+        key = PLACEHOLDERS.get(m.group(1))
+        return m.group(0) if key is None else str(value(db, key))
+
+    return _HOLE.sub(one, text)
+
+
+def is_set(db: Session, key: str) -> bool:
+    from .models import AdminSetting
+
+    return db.get(AdminSetting, key) is not None

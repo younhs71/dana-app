@@ -15,13 +15,18 @@ from datetime import datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import errors, people, rows
+from . import errors, knobs, people, rows
 from .access import Actor, bypass, set_session
 from .models import Device, Transfer
 from .schema import TABLES
 
-HOURS = 24
-FAMILY_MINUTES = 10
+
+def hours(db: Session | None) -> int:
+    return knobs.value(db, "transfer_hours")
+
+
+def family_minutes(db: Session | None) -> int:
+    return knobs.value(db, "family_transfer_minutes")
 
 
 def _h(value: str) -> str:
@@ -59,7 +64,7 @@ def create(db: Session, actor: Actor, device: Device) -> dict:
         token_hash=_h(token),
         code_hash=_h(code),
         status="open",
-        expires_at=now + timedelta(hours=HOURS),
+        expires_at=now + timedelta(hours=hours(db)),
     )
     db.add(t)
     db.flush()
@@ -122,7 +127,7 @@ def create_for_family(db: Session, actor: Actor, device: Device, person_id: str)
             token_hash=_h(token),
             code_hash=_h(code),
             status="open",
-            expires_at=now + timedelta(minutes=FAMILY_MINUTES),
+            expires_at=now + timedelta(minutes=family_minutes(db)),
             note=f"도움 {actor.person_id}",
         )
         db.add(t)
@@ -140,8 +145,8 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
     if actor.person_id:
         raise errors.fail(errors.PERSON_ALREADY)
     now = rows.now()
-    if code is not None and people._fail_window(device, now) >= people.CODE_TRIES:
-        raise errors.fail(errors.TRANSFER_LOCKED)
+    if code is not None and people._fail_window(device, now) >= people.code_tries(db):
+        raise errors.fail(errors.TRANSFER_LOCKED, db=db)
     if qr is not None:
         token = qr.removeprefix("dana-transfer:")
         t = db.scalar(sa.select(Transfer).where(Transfer.token_hash == _h(token)))
@@ -150,7 +155,7 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
     if t is None or t.status != "open" or rows._aware(t.expires_at) <= now:
         if code is not None:
             people._count_fail(db, device, now)
-        raise errors.fail(errors.TRANSFER_NOT_FOUND)
+        raise errors.fail(errors.TRANSFER_NOT_FOUND, db=db)
     old = db.get(Device, t.from_device_id) if t.from_device_id else None
     role = (old.role if old else None) or "guardian_phone"
     pid = str(t.person_id)
@@ -158,7 +163,7 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
         p = TABLES["person"]
         alive = db.execute(sa.select(p.c.id).where(p.c.id == pid, p.c.deleted_at.is_(None))).first()
     if alive is None:
-        raise errors.fail(errors.TRANSFER_NOT_FOUND)
+        raise errors.fail(errors.TRANSFER_NOT_FOUND, db=db)
 
     actor.person_id = pid
     set_session(db, person_ids={pid}, me=pid, device=actor.device_id)

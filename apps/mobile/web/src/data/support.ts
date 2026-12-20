@@ -8,6 +8,7 @@ import type { ChangeEntry } from './changeLog'
  * - 원격 스위치 support가 꺼져 있으면(파일럿) 진입점을 숨긴다 — 동의 문구(Q-43) 결정 전까지 가족용 켬 · 파일럿 끔.
  */
 import type { ApiRequest, ApiResponse } from '../api/client'
+import { noteSettings } from './settings'
 import { markUpdateRequired } from './update'
 
 export type TicketKind = 'question' | 'bug'
@@ -45,7 +46,15 @@ export interface DeviceInfo {
   trail?: ChangeEntry[]
 }
 
+export interface TicketFix {
+  summary: string
+  fixed_at: string
+  deploy_ver: string | null
+}
+
 export interface TicketDetail extends Ticket {
+  /** 처리 완료 기록(고친 내용 · 일시 · 판). 옛 서버는 안 줌 */
+  fixes?: TicketFix[]
   messages: Message[]
   photos: number
   device_info: DeviceInfo | null
@@ -217,10 +226,12 @@ export function serverSupport(call: Call): Support {
   const send = (t: NewTicket) => call<Ticket>({ method: 'POST', path: '/v1/support/tickets', body: t })
   const self: Support = {
     async enabled() {
-      const r = await call<{ switches?: Record<string, boolean>; update_native?: boolean }>({
+      const r = await call<{ switches?: Record<string, boolean>; update_native?: boolean; settings?: unknown }>({
         method: 'GET',
         path: '/v1/app/version',
       }).catch(() => null)
+      // P-6 설정 키: 켤 때 받은 값을 저장해 둔다(없으면 마지막 값 · 기본값 그대로)
+      if (r?.status === 200) noteSettings(r.data?.settings)
       // FR-PLT-005: 이 앱 판이 최소 판보다 낮으면 X14a
       if (r?.status === 200 && r.data?.update_native) markUpdateRequired()
       if (r?.status === 200 && r.data?.switches) {
@@ -345,7 +356,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       category: 'child',
       question: '아이 폰은 어떻게 잇나요?',
       answer:
-        "더보기 › 가족 › 아이 폰 잇기에서 6자리 코드를 만들고, 아이 폰에서 '초대를 받았어요'를 골라 그 코드를 넣어요.",
+        "더보기 › 프로필 › 연결 관리 › 가족 초대에서 6자리 코드를 만들고, 아이 폰에서 '초대를 받았어요'를 골라 그 코드를 넣어요.",
       order: 1,
     },
     {
@@ -366,7 +377,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       id: 'new-phone',
       category: 'start',
       question: '폰을 바꾸면 기록은 어떻게 되나요?',
-      answer: '더보기 › 내 정보 › 새 폰으로 옮기기에서 링크나 QR로 옮겨요.',
+      answer: '더보기 › 프로필 › 이 폰 › 새 폰으로 옮기기에서 링크나 QR로 옮겨요.',
       order: 1,
     },
     {

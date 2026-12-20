@@ -9,9 +9,9 @@ import uuid
 from datetime import date, datetime, time, timedelta
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
-from . import errors, rows
+from . import errors, knobs, rows
 from .access import Actor, bypass, set_session
 from .alerts import _name, backfill_guardian_names
 from .models import Device
@@ -46,9 +46,18 @@ PLACE_DEFAULTS = (
     ("팔·다리", 30),
     ("그 밖", None),
 )
-LINK_DAYS = 7
-CODE_MINUTES = 10
-CODE_TRIES = 5
+
+
+def link_days(db: Session | None) -> int:
+    return knobs.value(db, "invite_link_days")
+
+
+def code_minutes(db: Session | None) -> int:
+    return knobs.value(db, "invite_code_minutes")
+
+
+def code_tries(db: Session | None) -> int:
+    return knobs.value(db, "code_tries")
 
 
 def _new_id() -> str:
@@ -132,6 +141,11 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
     if any(r.deleted_at is None for r in have):
         return
     old = {r.kind: r for r in have}
+
+    def first(kind: str) -> dict:
+        # 설정값 late_notice_min(S1): '놓쳤을 때' 처음 간격. 보호자가 나중에 고친 값은 건드리지 않는다(위 return)
+        return {"delay_min": knobs.value(db, "late_notice_min")} if kind == "no_record" else {}
+
     for kind, on in ALERT_DEFAULTS:
         if kind in old:
             r = old[kind]
@@ -140,7 +154,7 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
                     db,
                     "alert_pref",
                     str(r.id),
-                    {"deleted_at": None, "enabled": on},
+                    {"deleted_at": None, "enabled": on, **first(kind)},
                     version=r.version,
                     actor_person=actor.person_id,
                     actor_device=actor.device_id,
@@ -151,7 +165,7 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
                 db,
                 actor,
                 "alert_pref",
-                {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on},
+                {"person_id": person_id, "receiver_id": guardian_id, "kind": kind, "enabled": on, **first(kind)},
             )
 
 
@@ -265,9 +279,9 @@ def create_invite(
         # 설계 v4.0 2.1: 보호자 처음 값은 '대신 적기 켬'(manage). 초대 화면에서 고르면 그 값
         "permission": permission or ("manage" if role == "guardian_phone" else None),
         "link_hash": _h(link),
-        "link_expires_at": now + timedelta(days=LINK_DAYS),
+        "link_expires_at": now + timedelta(days=link_days(db)),
         "code_hash": _h(code),
-        "code_expires_at": now + timedelta(minutes=CODE_MINUTES),
+        "code_expires_at": now + timedelta(minutes=code_minutes(db)),
         "status": "open",
         # R-03: 초대에 담은 관계(엄마 등) — 받은 폰의 OGM에 처음 골라져 있다
         "guardian_name": ((relation or "").strip()[:20] or None) if role == "guardian_phone" else None,
@@ -299,7 +313,7 @@ def renew_code(db: Session, actor: Actor, invite_id: str) -> dict:
     if rows._aware(row.link_expires_at) <= now:
         raise errors.fail(errors.INVITE_EXPIRED)
     code = _free_code(db, now)
-    exp = now + timedelta(minutes=CODE_MINUTES)
+    exp = now + timedelta(minutes=code_minutes(db))
     rows.update(
         db,
         "invite",
@@ -331,7 +345,7 @@ def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
             db,
             "invite",
             str(row.id),
-            {"code_hash": _h(code), "code_expires_at": now + timedelta(minutes=CODE_MINUTES), "code": code},
+            {"code_hash": _h(code), "code_expires_at": now + timedelta(minutes=code_minutes(db)), "code": code},
             version=row.version,
             actor_person=str(row.updated_by),
             actor_device=str(row.updated_device),
@@ -343,14 +357,14 @@ def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
 # 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)
 def _fail_window(device: Device, now: datetime) -> int:
     since = device.code_fail_since
-    if since is None or rows._aware(since) <= now - timedelta(minutes=CODE_MINUTES):
+    if since is None or rows._aware(since) <= now - timedelta(minutes=code_minutes(object_session(device))):
         return 0
     return int(device.code_fail_count or 0)
 
 
 def _check_tries(device: Device, now: datetime) -> None:
-    if _fail_window(device, now) >= CODE_TRIES:
-        raise errors.fail(errors.INVITE_LOCKED)
+    if _fail_window(device, now) >= code_tries(object_session(device)):
+        raise errors.fail(errors.INVITE_LOCKED, db=object_session(device))
 
 
 def _count_fail(db: Session, device: Device, now: datetime) -> None:
@@ -480,6 +494,21 @@ def accept_invite(
             )
         # 초대로 들어온 보호자도 알림을 받는다(전에는 직접 등록한 보호자만 기본값이 있어 푸시가 가지 않았다)
         alert_defaults(db, actor, target, str(actor.person_id))
+        # 명세 v4.28 #11: 환자 방에 '엄마가 함께해요'(새로 이어졌거나 빠졌다 다시 이어질 때만)
+        if old is None or old.deleted_at is not None:
+            from . import record_lines
+            from .josa import josa
+
+            call = relation or _name(db, str(actor.person_id)) or "가족"
+            with bypass(db):
+                record_lines.post(
+                    db,
+                    target,
+                    "link_on",
+                    actor_person=actor.person_id,
+                    actor_device=actor.device_id,
+                    what=josa(call, "가"),
+                )
 
     with bypass(db):
         rows.update(

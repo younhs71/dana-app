@@ -326,6 +326,6 @@ describe('동의(OP5a)', () => {
   })
   it('UT-OP5a-20: 아래 안내 → 표시', async () => {
     await toOP5a()
-    expect(screen.getByText('동의는 더보기 › 내 정보에서 언제든 거둘 수 있어요')).toBeTruthy()
+    expect(screen.getByText('동의는 더보기 › 프로필에서 언제든 거둘 수 있어요')).toBeTruthy()
   })
 })

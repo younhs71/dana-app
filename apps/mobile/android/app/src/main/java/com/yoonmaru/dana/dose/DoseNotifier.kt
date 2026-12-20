@@ -109,7 +109,9 @@ object DoseNotifier {
             .setContentText(body(child))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // R-1220-05 재시험(12/20): Android 15+는 CATEGORY_ALARM 알림만 채널의 USAGE_ALARM 소리를 쓴다(그 밖은
+            // USAGE_NOTIFICATION으로 낮춰 무음 모드에서 소리 없음 · 방해 금지 '알람 허용'에서 막힘) → 울리는 약 알람은 늘 ALARM
+            .setCategory(if (quiet) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(context, ch)

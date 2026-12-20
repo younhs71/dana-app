@@ -49,7 +49,8 @@ def test_credit_input_goes_to_status_and_audit(admin, monkeypatch):
     names = [s["name"] for s in j["settings"]]
     assert names[0] == "초대 링크 · 코드" and "tick 주기" in names and len(names) == 9
     assert "링크 7일" in j["settings"][0]["value"] and j["settings"][0]["grade_word"] == "보안"
-    assert any(g["group"] == "care_link.permission" and g["values"] == ["manage", "view"] for g in j["codes"])
+    perm = next(g for g in j["codes"] if g["group"] == "care_link.permission")
+    assert [v["code"] for v in perm["values"]] == ["manage", "view"] and perm["values"][0]["state"] == "system"
     # 미래 기준일 · 음수는 안 됨
     assert post(c, "/admin/api/config/credit", {"amount": 80, "on": _day(2)}).status_code == 422
     assert post(c, "/admin/api/config/credit", {"amount": -1, "on": _today()}).status_code == 422

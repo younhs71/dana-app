@@ -228,6 +228,19 @@ describe('C1 답 줄 · 기록 줄', () => {
     await click(await screen.findByTestId('C2-taken-at'))
     expect(await screen.findByTestId('C10-save')).toBeTruthy()
   })
+  it('UT-C1-11b: 기록 줄 시각은 답 말풍선과 같은 줄(msg-row)에 놓임', async () => {
+    const { ctx, me } = await selfCtx()
+    await med(ctx, me)
+    renderWith(room(), ctx, me, me)
+    await settle()
+    await click(await screen.findByText('✓ 먹었어요'))
+    const stamp = await screen.findByTestId('C2-taken-at')
+    const row = stamp.closest('.msg-row')
+    const ans = screen.getByTestId('C2-answer')
+    // 줄 방향은 답 말풍선과 같다(내 답이면 me → 시각이 왼쪽, 가족 답이면 오른쪽)
+    expect(row?.classList.contains('me')).toBe(ans.classList.contains('me'))
+    expect(row?.contains(screen.getByTestId('C2-answer'))).toBe(true)
+  })
   it('UT-C1-07: 보호자가 아이 방을 열면 물음 버튼이 "먹였어요"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     const kid = await memoryPeople(ctx.store, ctx.me).createOther({

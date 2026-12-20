@@ -1,5 +1,6 @@
 import type { ApiRequest, ApiResponse } from '../api/client'
 import { failOf, NeedNetwork } from './people'
+import { fillText } from './settings'
 
 /**
  * 새 폰으로 옮기기(B2 · X7t 예전 폰, O03a 새 폰 — 아키텍처 v4.1 3.2 · /v1/transfers).
@@ -26,7 +27,7 @@ type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 /** 명세 v4.21 O03a 오류 문구(틀림 · 지남 · 이미 씀은 한 문구 — 어느 쪽인지 알려 주지 않음) */
 export const TRANSFER_ERRORS: Record<string, string> = {
   DEV0004: '번호가 맞지 않거나 시간이 지났어요',
-  DEV0005: '너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요',
+  DEV0005: '너무 많이 틀렸어요. {code_minutes}분 뒤에 다시 해 주세요',
   FAM0002: '이 폰은 이미 쓰고 있어요. 더보기 › 처음부터 다시 한 뒤 옮겨 주세요',
   DEV0006: '이 가족은 이어진 폰이 없어요. 가족 초대의 폰 잇기를 써 주세요',
 }
@@ -43,7 +44,7 @@ export class TransferError extends Error {
     message: string,
     readonly code = '',
   ) {
-    super(message)
+    super(fillText(message))
   }
 }
 

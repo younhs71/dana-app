@@ -6,6 +6,8 @@ import { DOSE_NAMESPACE, uuid5 } from '../data/uuid5'
 import { Screen } from '../ui/kit'
 import { callTo, josa } from '../app/josa'
 import { alertLevel, LEVELS, setAlertLevel } from '../app/guardianRoles'
+import { ProfileHead, useProfileFacts } from './Profile'
+import { useFill } from '../data/settings'
 
 /** 보낼 말 묶음(K10 · K4p, 와이어프레임 B4 v4.5): 마음 · 지금 나는 · 엄마에게. 묶음마다 4개까지 */
 export type SendGroup = 'heart' | 'now' | 'ask'
@@ -92,10 +94,13 @@ export function KidPhoneSettings(props: {
   /** 밤 정리 알람 › → S8g(보호자가 대신 정리) */
   night?: () => void
 }) {
+  const fill = useFill()
   const app = useApp()
   const kid = app.person!
   const name = nameOf(app.persons, kid)
   const ps = usePersonSetting(kid)
+  // 명세 v4.24 X7p 아이 폰: 아이 폰은 더보기가 없어 프로필 머리 카드를 여기 읽기 전용으로(이름 고치기는 보호자)
+  const facts = useProfileFacts(kid)
   const prefs = useRows('alert_pref', { person_id: kid, receiver_id: app.me })
   const risk = prefs.find((p) => p.kind === 'risk_card')
 
@@ -154,6 +159,7 @@ export function KidPhoneSettings(props: {
   // F-05: 아이 폰 설정(K10)은 늘 열림 — '설정 보이기' 줄은 없앤다(와이어프레임 B4 v4.5 F5)
   return (
     <Screen id="F5" title={`${name} 폰 설정`} onBack={props.onBack} className="f5">
+      {facts && <ProfileHead facts={facts} />}
       <div className="f5-card">
         <b>&lsquo;조금 뒤에&rsquo;를 누르면</b>
         <small>얼마 뒤에 다시 물을지 정해요</small>
@@ -172,11 +178,11 @@ export function KidPhoneSettings(props: {
       <div className="f5-card">
         {/* B4 v4.11 F5: '엄마에게 알릴 때'(15·30·60분) → '알림 받기'(매번 · 놓쳤을 때만(기본) · 안 받음). 방식은 GM8 */}
         <b>알림 받기</b>
-        <small>기본은 놓쳤을 때만(약 시각 30분 뒤) · 20분 안팎 늦을 수 있어요</small>
+        <small>{fill('기본은 놓쳤을 때만(약 시각 {late_min}분 뒤) · 20분 안팎 늦을 수 있어요')}</small>
         {seg(
           LEVELS,
           alertLevel(prefs),
-          (v) => void setAlertLevel(app.store, prefs, { person: kid, receiver: app.me! }, v).then(app.bump),
+          (v) => void setAlertLevel(app.store, prefs, { person: kid, receiver: app.me! }, v, app.me).then(app.bump),
           'F5-norecord',
         )}
       </div>

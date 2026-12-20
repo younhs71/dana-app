@@ -1,3 +1,4 @@
+import { writeLine } from '../data/recordLines'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DanaCore } from '../bridge/core'
 import { useApp, useRows } from '../app/context'
@@ -48,6 +49,7 @@ import { useToTop } from '../ui/scroll'
 import { TimeSheet } from '../ui/TimeSheet'
 import { saveLifeTimes } from '../data/lifeTimes'
 import { Face, MoodPic } from '../ui/yeonami'
+import { useFill } from '../data/settings'
 
 /**
  * 새 약 등록 MN 흐름(B3 · 화면명세 v4.7 MN0~MN9 · 와이어프레임 B4 v4.5 · 약 등록 프로세스 정의서 v0.1).
@@ -289,19 +291,8 @@ export function MedNew(props: {
       for (const x of rows.prn) await s.write('prn_rule', x)
       if (first) await saveLife(person)
       await saveAlerts(person)
-      // 대화방에도 한 줄(갭 MA9 A)
-      const room = (await s.select('chat_room', { person_id: person, kind: 'yeonami' }))[0]
-      if (room)
-        await s.write('chat_message', {
-          id: newId(),
-          person_id: person,
-          room_id: room.id,
-          sender_kind: 'yeonami',
-          kind: 'news',
-          body: `약 ${draft.meds.length}개를 넣었어요 · ${startText()} 알려 드려요`,
-          quiet: false,
-          created_at: new Date().toISOString(),
-        })
+      // 대화방에도 한 줄(갭 MA9 A) — 명세 v4.28 2절 #6: 여남이 말 '약 n개를 넣었어요' 대신 기록 줄 '약 3개 등록 · 14:02'
+      await writeLine(s, { person, me: app.me, kind: 'med_add', vals: { what: `약 ${draft.meds.length}개` } })
       // SC04(희성님 12/13 결정): 다른 약봉투를 먹는 중에 새 약을 넣었으면 대화방에 '새 약은 언제부터' 카드
       if (notifyNow && (await hasOtherActiveBundle(s, person, rows.bundle.id)))
         await runScenarios(s, person, { justAddedBundle: rows.bundle.id }, ['SC04']).catch(() => 0)
@@ -316,7 +307,7 @@ export function MedNew(props: {
   }
   async function saveLife(p: string) {
     // 고치지 않은 칸도 표에 없으면 화면에 보인 기본 시각으로 채움(5칸 모두 있게). 같은 칸 줄은 새로 만들지 않음
-    await saveLifeTimes(app.store, p, life, true)
+    await saveLifeTimes(app.store, p, life, true, app.me)
   }
   const [phones, setPhones] = useState<{ on: string[]; miss: string[]; endSoon: boolean; exact: boolean } | null>(null)
   async function saveAlerts(p: string) {
@@ -1235,6 +1226,7 @@ function Alerts(props: {
   value: { on: string[]; miss: string[]; endSoon: boolean; exact: boolean } | null
   onChange: (v: { on: string[]; miss: string[]; endSoon: boolean; exact: boolean }) => void
 }) {
+  const fill = useFill()
   const v = props.value ?? {
     on: [props.receivers[0].id],
     miss: props.receivers.slice(1).map((r) => r.id),
@@ -1263,7 +1255,7 @@ function Alerts(props: {
         ))}
       </div>
       <p className="label">
-        놓쳤을 때 알림 받을 폰 <small>30분 지나도 기록이 없으면</small>
+        놓쳤을 때 알림 받을 폰 <small>{fill('{late_min}분 지나도 기록이 없으면')}</small>
       </p>
       <div className="chips">
         {props.receivers.map((r) => (
@@ -2143,7 +2135,7 @@ export function LifeTimeEdit(props: { onBack: () => void }) {
       onNext={async () => {
         setBusy(true)
         try {
-          await saveLifeTimes(app.store, person, life)
+          await saveLifeTimes(app.store, person, life, false, app.me)
           app.bump()
           props.onBack()
         } finally {

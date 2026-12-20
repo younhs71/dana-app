@@ -765,3 +765,46 @@ class AdminPushSub(Base):
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()
     updated_by: Mapped[str | None] = _updated_by()
+
+
+class CodeMeta(Base):
+    """공통 코드 한글 메타(0055, 관리자 ⑪ · 희성님 12/20 10:55 카드 '앱 값은 잠그고 예약 등록').
+
+    grp = '표.칸'(schema_spec.ENUMS 키), code = 값, code '' = 그룹 자체 메타.
+    줄이 없으면 code_meta.py 기본값을 보여 준다. ENUMS에 없는 code = 관리자가 등록한 '예약' 값(앱 · DB는 아직 안 받음).
+    지우지 않는다: 숨기기는 enabled = false(예약 값만). 바꿀 때마다 admin_audit.
+    """
+
+    __tablename__ = "code_meta"
+
+    grp: Mapped[str] = mapped_column(String(60), primary_key=True)
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name_ko: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(String(200), default="")
+    used_in: Mapped[str] = mapped_column(String(200), default="")
+    sort_no: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class SettingMeta(Base):
+    """설정값 한글 메타(0055, 관리자 ⑪). key = 설정 줄 키(invite · transfer · reask …).
+
+    줄이 없으면 catalog.py 기본값. 서버 숫자 값 자체는 admin_setting(knobs.py 키)에 둔다.
+    """
+
+    __tablename__ = "setting_meta"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name_ko: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(String(200), default="")
+    used_in: Mapped[str] = mapped_column(String(200), default="")
+    # 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()

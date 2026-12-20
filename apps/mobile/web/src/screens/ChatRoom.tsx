@@ -38,7 +38,9 @@ import {
 import { BODY } from './HomeFirst'
 import { symptomLine } from './Body'
 import { now as nowMs, nowDate } from '../app/clock'
+import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
+import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -509,13 +511,25 @@ export function ChatRoom(props: {
     )
 
   // ── 대화 줄: 말 · 약 물음을 시각 순서로, 날짜가 바뀌면 구분선 ─────────────
+  // 12/20 희성님 캡처: 보호자 '기록이 아직 없어요'(S7)가 기록과 거의 같은 때 서버 주기 작업에서 만들어지면
+  // 기록 뒤에 거짓 말풍선이 남는다 → 그 회차가 이미 기록됐고 말풍선이 기록 뒤에 생긴 것이면 보이지 않는다
+  const staleNoRecord = (m: Row) => {
+    const key = String(m.subject_key ?? '')
+    if (!key.startsWith('alert:no_record:')) return false
+    const occ = occToday.find((o) => String(o.id) === key.split(':')[2])
+    if (!occ || (occ.status !== 'taken' && occ.status !== 'not_taken')) return false
+    const recorded = Date.parse(String(occ.updated_at ?? occ.taken_at ?? ''))
+    return Number.isFinite(recorded) && (Date.parse(String(m.created_at ?? '')) || 0) >= recorded
+  }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
-    ...msgs.filter(shown).map((m) => ({
-      at: Date.parse(String(m.created_at ?? '')) || 0,
-      day: localDay(m.created_at),
-      key: String(m.id),
-      node: renderMsg(m),
-    })),
+    ...msgs
+      .filter((m) => shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person))
+      .map((m) => ({
+        at: Date.parse(String(m.created_at ?? '')) || 0,
+        day: localDay(m.created_at),
+        key: String(m.id),
+        node: renderMsg(m),
+      })),
     ...doses
       // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 요약에
       .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= 3600_000)
@@ -591,19 +605,22 @@ export function ChatRoom(props: {
   function renderMsg(m: Row): ReactNode {
     if (m.scenario_code === 'SC12' && m.state === 'open')
       return (
-        <Say>
-          <strong>알림이 늦게 올 수 있어요</strong>
-          <span className="sub">폰 설정에서 &lsquo;정확한 알람&rsquo;이 꺼져 있으면 약 알림이 몇 분 늦게 와요.</span>
-          <div className="btn-row">
-            <button className="btn pri" onClick={() => answer(m, { label: '고치기', action: 'open_phone_settings' })}>
-              정확한 알람 켜기
-            </button>
-            <button className="btn" onClick={() => answer(m, { label: '나중에', action: 'close_no_record' })}>
-              나중에
-            </button>
-          </div>
-          <ReportLink category="alarm" />
-        </Say>
+        <>
+          <Say>
+            <strong>알림이 늦게 올 수 있어요</strong>
+            <span className="sub">폰 설정에서 &lsquo;정확한 알람&rsquo;이 꺼져 있으면 약 알림이 몇 분 늦게 와요.</span>
+            <div className="btn-row">
+              <button className="btn pri" onClick={() => answer(m, { label: '고치기', action: 'open_phone_settings' })}>
+                정확한 알람 켜기
+              </button>
+              <button className="btn" onClick={() => answer(m, { label: '나중에', action: 'close_no_record' })}>
+                나중에
+              </button>
+            </div>
+            <ReportLink category="alarm" />
+          </Say>
+          {botTimeOn() && <span className="stamp">{hhmm(String(m.created_at ?? ''))}</span>}
+        </>
       )
     // D-030 내가 쓴 말만 오른쪽, 가족·아이가 쓴 말은 왼쪽에 누가 썼는지
     const mine = !m.sender_id || m.sender_id === app.me
@@ -618,6 +635,14 @@ export function ChatRoom(props: {
           </div>
           <span className="stamp">메모 · {hhmm(String(m.created_at ?? ''))}</span>
         </div>
+      )
+    // 명세 v4.28 2절 · B4 v4.24 C2: 사용자 입력 기록 줄은 가운데 알약 줄(다른 사람이 적었으면 '엄마가 대신 적음')
+    if (lineKindOf(m))
+      return (
+        <p className="pill-note" data-testid="C2-record-line">
+          {String(m.body ?? '')}
+          {lineBy(m, app.person, writerName)}
+        </p>
       )
     if (m.kind === 'recorded_line')
       return (
@@ -672,7 +697,12 @@ export function ChatRoom(props: {
     return m.sender_kind === 'yeonami' || m.sender_kind === 'system' ? (
       <>
         {/* B4 v4.14: 답한 말풍선은 시각을 오른쪽 옆에, 버튼이 있는 물음 카드는 카드 아래 그대로 */}
-        <Say past={!open && scenario} ask={open && scenario} stamp={scenario && !open ? stamp : undefined}>
+        {/* 12/20 희성님: 여남이 말풍선에도 보낸 시각(당분간). 켜고 끄기는 서버 스위치 bot_time(관리자 · 배포 정책) */}
+        <Say
+          past={!open && scenario}
+          ask={open && scenario}
+          stamp={scenario ? (!open ? stamp : undefined) : botTimeOn() ? stamp : undefined}
+        >
           {body}
         </Say>
         {scenario && open && stamp}
@@ -805,7 +835,7 @@ export function ChatRoom(props: {
                 </span>
                 <span className="grow">
                   <b>약이 {soonLeft}일치 남았어요</b>
-                  <span className="sub">약 다시 받을 날을 정해요</span>
+                  <span className="sub">새로 받은 약을 넣어요</span>
                 </span>
                 <span className="chev">›</span>
               </button>

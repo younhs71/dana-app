@@ -24,6 +24,9 @@ class AlarmReceiver : BroadcastReceiver() {
         thread(name = "dana-alarm") {
             try {
                 val d = DanaDb.get(context)
+                // 본 알람이 울렸다는 기록: 앱을 열 때 · 저장할 때 · 아래 받기 뒤 다시 걸어도 같은 회차 · 시각을 또 울리지 않게
+                val due = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L)
+                if (!again && due > 0L) AlarmScheduler.markRang(d, occ, due)
                 // 울리기 직전에 서버 기록을 한 번 받아 본다(네트워크 없으면 그냥 지나감)
                 runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
                 val repo = DoseRepo(d)
