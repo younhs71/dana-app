@@ -4,7 +4,7 @@
 시각 · 칸 이름 · 날짜 · 화면 이름만 담는다(약 이름 · 사람 이름 · 메모 없음). 폰 DB(schema.sql)와 APK는 그대로.
 
 Revision ID: 0054
-Revises: 0052
+Revises: 0053
 """
 
 import sqlalchemy as sa
