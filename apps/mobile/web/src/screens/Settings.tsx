@@ -4,7 +4,7 @@ import { clearSupportLocal } from '../data/support'
 import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState, type ReactNode } from 'react'
-import { guardianLabel, nameOf, useApp, useCanWrite, useRows, useWriterName } from '../app/context'
+import { guardianLabel, nameOf, useApp, useCanWrite, useWriteState, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
 import { josa } from '../app/josa'
@@ -367,6 +367,7 @@ export function MyInfo(props: {
   const consents = useRows('consent', subjectId ? { person_id: subjectId } : null, 'at desc', 50)
   const canManage = useCanManage(subjectId)
   const canWrite = useCanWrite(subjectId)
+  const denied = useWriteState(subjectId) === 'no'
   const [pickYear, setPickYear] = useState(false)
   const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
   const [erasing, setErasing] = useState(false)
@@ -473,7 +474,7 @@ export function MyInfo(props: {
       {guard}
       <p className="section">부르는 이름 · 태어난 해</p>
       {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
-      {!canWrite && (
+      {denied && (
         <p className="notice" data-testid="X7-readonly">
           보기만이라 바꿀 수 없어요
         </p>
@@ -1128,6 +1129,7 @@ export function PersonAlarm(props: { onBack: () => void; lifeTime: () => void; r
 function PersonPhoneAlerts(props: { person: string }) {
   const app = useApp()
   const canWrite = useCanWrite(props.person)
+  const denied = useWriteState(props.person) === 'no'
   const ps = useRows('person_setting', { person_id: props.person })[0]
   const p = app.persons.find((x) => x.id === props.person)
   if (!p || p.phone_kind === 'child') return null
@@ -1168,7 +1170,7 @@ function PersonPhoneAlerts(props: { person: string }) {
           </button>
         ))}
       </div>
-      {!canWrite && <p className="field-hint">보기만 하는 가족은 바꿀 수 없어요</p>}
+      {denied && <p className="field-hint">보기만 하는 가족은 바꿀 수 없어요</p>}
       {canWrite && p.phone_kind === 'none' && <p className="field-hint">{name} 폰을 이으면 그 폰에 적용돼요</p>}
     </>
   )

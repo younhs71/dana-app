@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp, useCanWrite, useRows } from '../app/context'
+import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { monthDay } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
@@ -66,6 +66,7 @@ function MyMedsOne(props: {
 }) {
   const app = useApp()
   const can = useCanWrite()
+  const denied = useWriteState() === 'no'
   const { ended, setEnded, pause, setPause } = props
   const where = app.person ? { person_id: app.person } : null
   const bundles = useRows('med_bundle', where)
@@ -159,7 +160,7 @@ function MyMedsOne(props: {
           </button>
         )}
       </div>
-      {!can && (
+      {denied && (
         <p className="sub" data-testid="M6-readonly">
           보기만이라 약을 더하거나 바꿀 수 없어요
         </p>

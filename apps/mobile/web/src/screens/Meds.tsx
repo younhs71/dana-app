@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp, useCanWrite, useRows } from '../app/context'
+import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { ro } from '../app/josa'
 import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
@@ -253,6 +253,7 @@ const CHANGE: Record<string, string> = {
 export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const app = useApp()
   const can = useCanWrite()
+  const denied = useWriteState() === 'no'
   const [amountOf, setAmountOf] = useState<Row | null>(null)
   const bundle = useRows('med_bundle', { id: props.bundleId })[0]
   const where = app.person ? { person_id: app.person } : null
@@ -375,7 +376,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
 
   return (
     <Screen id="M7" title={String(bundle.name)} onBack={props.onBack}>
-      {!can && (
+      {denied && (
         <p className="notice" role="status" data-testid="M7-readonly">
           보기만이라 바꿀 수 없어요
         </p>
