@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp, useCanWrite, useRows } from '../app/context'
 import { monthDay } from '../app/time'
+import { ampmLabel } from '../app/timePick'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { stoppedMedIds } from '../data/medPeriod'
 import { todayIso } from '../data/store'
@@ -256,11 +257,11 @@ function MyMedsOne(props: {
   )
 }
 
-/** 12시간 시각(8:00 · 1:00 · 7:00), 와이어프레임 M6 */
+/** 앱 시각 표기(G-C2 '오전/오후 h:mm'). R-1220-04: 오전/오후 없이 '12:00'만 보이면 자정을 낮 12시로 읽음 */
 function clock12(t: string): string {
   const [h, m] = t.split(':').map(Number)
   if (Number.isNaN(h)) return ''
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m ?? 0).padStart(2, '0')}`
+  return ampmLabel(`${h}:${String(m ?? 0).padStart(2, '0')}`)
 }
 
 /** ½ 단위 양(1정 · ½정 · 1½정) */

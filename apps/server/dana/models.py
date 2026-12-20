@@ -277,6 +277,8 @@ class SupportDeviceInfo(Base):
     model: Mapped[str | None] = mapped_column(String(60), nullable=True)
     os: Mapped[str | None] = mapped_column(String(40), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # R-1220-04 진단 기록(JSON 글): 최근 약 시각 · 일정 바뀜 — 시각 · 칸 · 날짜 · 화면 이름만
+    trail: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class FaqItem(Base):

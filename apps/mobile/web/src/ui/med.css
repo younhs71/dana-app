@@ -133,6 +133,29 @@
 .mn-range .field {
   flex: 1;
 }
+/* R-1220-01: 며칠분 · 기간 칸 — 입력은 숫자만, 단위('일' · '일째')는 숫자 바로 뒤 글자(지워지지 않음). 모양은 와이어프레임 '3일' 그대로 */
+.field.has-unit.filled input {
+  flex: none;
+  width: 1ch;
+}
+.field.has-unit.filled input.n2 {
+  width: 2ch;
+}
+.field.has-unit.filled input.n3 {
+  width: 3ch;
+}
+.field.has-unit.filled input.n4 {
+  width: 4ch;
+}
+.field.has-unit {
+  gap: 0;
+}
+.field.has-unit .unit-after {
+  flex: 1;
+}
+.field.has-unit .pen {
+  margin-left: var(--s-2);
+}
 .mn-guess {
   font-size: var(--t-cap);
   color: var(--confirm-ink);

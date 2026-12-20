@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { useBack } from './back'
 import { Face } from './yeonami'
+import { enterScreen } from '../data/changeLog'
 
 /**
  * I-003 자동 시험 이름표: 화면 ID(시나리오와 같은 이름, 예 OP7) 아래에서 공통 부품이
@@ -75,6 +76,8 @@ export function Screen(props: {
 
 function ScreenBody(props: Parameters<typeof Screen>[0] & { scope: string }) {
   const back = useTestId('back')
+  // 진단 기록(R-1220-04): 약 일정 · 시각을 바꾼 화면 이름
+  useEffect(() => enterScreen(props.scope), [props.scope])
   const body = useRef<HTMLElement>(null)
   const foot = useRef<HTMLDivElement>(null)
   const hasFoot = Boolean(props.footer)
@@ -192,6 +195,42 @@ export function Question(props: { q: string; why?: string }) {
  */
 const FOCUSABLE = 'input, textarea, select, button'
 
+/**
+ * 2.6 꺼진 버튼 안내(Next와 버튼 두 개 줄이 함께 씀): 꺼진 이유 한 줄(note)과, 꺼진 버튼을 눌렀을 때
+ * 이유 강조 · 칸으로 스크롤 · 포커스(blocked). why가 없으면 안내 없이 그냥 꺼짐.
+ */
+export function useGuide(disabled: boolean | undefined, why?: string, focus?: string) {
+  const whyId = useId()
+  const [flash, setFlash] = useState(0)
+  const guided = Boolean(disabled && why)
+  const note =
+    disabled && why ? (
+      <p key={flash} id={whyId} className={flash ? 'foot-note next-why flash' : 'foot-note next-why'} role="status">
+        {why}
+      </p>
+    ) : null
+  /** 꺼져 있으면 안내하고 true(누름을 막음) */
+  const blocked = () => {
+    if (!disabled) return false
+    if (!guided) return true
+    setFlash((n) => n + 1)
+    const box = focus ? document.getElementById(focus) : null
+    // 칸이 묶음(칩 줄 등)이면 그 안 첫 입력 · 버튼에 포커스
+    const el = box?.matches(FOCUSABLE) ? box : (box?.querySelector<HTMLElement>(FOCUSABLE) ?? box)
+    if (el) {
+      el.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      el.focus?.({ preventScroll: true })
+    }
+    return true
+  }
+  const button = {
+    disabled: disabled && !guided,
+    'aria-disabled': guided || undefined,
+    'aria-describedby': disabled && why ? whyId : undefined,
+  }
+  return { note, blocked, button }
+}
+
 export function Next(props: {
   label?: string
   disabled?: boolean
@@ -206,9 +245,8 @@ export function Next(props: {
 }) {
   const scoped = useTestId(props.testid ?? 'next')
   const id = props.rawTestid ?? scoped
-  const whyId = useId()
+  const guide = useGuide(props.disabled, props.why, props.focus)
   const [busy, setBusy] = useState<'no' | 'now' | 'slow'>('no')
-  const [flash, setFlash] = useState(0)
   const live = useRef(true)
   useEffect(
     () => () => {
@@ -216,21 +254,9 @@ export function Next(props: {
     },
     [],
   )
-  const guided = Boolean(props.disabled && props.why)
   const click = () => {
     if (busy !== 'no') return
-    if (props.disabled) {
-      if (!guided) return
-      setFlash((n) => n + 1)
-      const box = props.focus ? document.getElementById(props.focus) : null
-      // 칸이 묶음(칩 줄 등)이면 그 안 첫 입력 · 버튼에 포커스
-      const el = box?.matches(FOCUSABLE) ? box : (box?.querySelector<HTMLElement>(FOCUSABLE) ?? box)
-      if (el) {
-        el.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
-        el.focus?.({ preventScroll: true })
-      }
-      return
-    }
+    if (guide.blocked()) return
     const r = props.onClick()
     if (!(r instanceof Promise)) return
     setBusy('now')
@@ -244,17 +270,11 @@ export function Next(props: {
   }
   return (
     <>
-      {props.disabled && props.why && (
-        <p key={flash} id={whyId} className={flash ? 'foot-note next-why flash' : 'foot-note next-why'} role="status">
-          {props.why}
-        </p>
-      )}
+      {guide.note}
       <button
         className={busy === 'slow' ? 'btn primary is-busy' : 'btn primary'}
         data-testid={id}
-        disabled={props.disabled && !guided}
-        aria-disabled={guided || undefined}
-        aria-describedby={props.disabled && props.why ? whyId : undefined}
+        {...guide.button}
         aria-busy={busy !== 'no' || undefined}
         onClick={click}
       >
@@ -439,6 +459,7 @@ export function Sheet(props: {
     return true
   }, 2)
   const sheet = useTestId('sheet')
+  useEffect(() => enterScreen(props.screenId), [props.screenId])
   return (
     <div className="sheet-bg" onClick={props.onClose}>
       <div
@@ -558,8 +579,31 @@ export const PEN = (
 )
 
 /** 입력 칸 + 연필. cap을 주면 이름표가 칸 안 위쪽에 들어가는 .field.in-label(큰 입력 OP1 · OP1s) */
-export function Field(props: InputHTMLAttributes<HTMLInputElement> & { cap?: string }) {
-  const { className, cap, ...input } = props
+export function Field(
+  props: InputHTMLAttributes<HTMLInputElement> & {
+    cap?: string
+    /** 칸 안 숫자 뒤 단위 글자(예: '일'). 입력 글자가 아니라 지워지지 않고 숫자만 고친다(R-1220-01) */
+    unit?: string
+    /** 단위 뒤 덧붙임(예: ' · 앞 약과 같음') */
+    after?: string
+  },
+) {
+  const { className, cap, unit, after, ...input } = props
+  if (unit !== undefined) {
+    const filled = input.value !== undefined && input.value !== ''
+    return (
+      <label className={['field has-unit', className].filter(Boolean).join(' ')}>
+        <input {...input} className={filled ? `n${Math.min(4, Math.max(1, String(input.value).length))}` : undefined} />
+        {filled && (
+          <span className="unit-after">
+            {unit}
+            {after}
+          </span>
+        )}
+        {PEN}
+      </label>
+    )
+  }
   if (cap)
     return (
       <label className={['field in-label', className].filter(Boolean).join(' ')}>
