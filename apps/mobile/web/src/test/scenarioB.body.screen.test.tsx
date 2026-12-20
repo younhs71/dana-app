@@ -29,7 +29,7 @@ describe('S1 아픈 곳 기록', () => {
     await s1()
     expect(recordBtn().disabled).toBe(true)
   })
-  it('UT-S1-03: 곳만 고름 → 비활성', async () => {
+  it('UT-S1-03 · IT-R-120E: 곳만 고름 → 비활성', async () => {
     await s1()
     await click(rec('머리'))
     expect(recordBtn().disabled).toBe(true)
