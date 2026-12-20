@@ -76,7 +76,11 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
     await click(screen.getAllByText('거두기')[0])
     await click(screen.getByText('거둘게요'))
     await waitFor(() => expect(screen.getByText(/거둔 동의가 있어/)).toBeTruthy())
+    // D-1221-04: 다시 동의하면 거둔 동안 적은 기록도 올라간다 — '이 폰에만 남아요'라고 하지 않는다
+    expect(screen.getByText(/거둔 동의가 있어/).textContent).toContain('거둔 동안 이 폰에 적은 기록도 서버에 올라가')
+    expect(screen.getByText(/거둔 동의가 있어/).textContent).not.toContain('이 폰에만 남아요')
     await click(screen.getByText('다시 동의'))
+    expect(screen.getByText(/거둔 동안 이 폰에만 있던 기록도 함께 올라가/)).toBeTruthy()
     await click(screen.getByText('동의해요'))
     await waitFor(() => expect(screen.queryByText(/거둔 동의가 있어/)).toBeNull())
   })

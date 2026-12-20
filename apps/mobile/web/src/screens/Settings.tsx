@@ -596,8 +596,9 @@ export function MyInfo(props: {
       )}
       {[...latest.values()].some((c) => !c.granted) && (
         <p className="notice">
-          거둔 동의가 있어 새 기록이 서버로 가지 않아요. 다시 동의하면 그 뒤에 적은 기록부터 보내요 · 거둔 동안 적은
-          것은 이 폰에만 남아요
+          {/* D-1221-04(동의문구 3장 1): 다시 동의하면 보관한 기록도 올라간다 */}
+          거둔 동의가 있어 새 기록이 서버로 가지 않아요 · 다시 동의하면 거둔 동안 이 폰에 적은 기록도 서버에 올라가 같이
+          보는 가족도 봐요
         </p>
       )}
       {subjectId && <ExportRecords person={subjectId} />}
@@ -629,7 +630,7 @@ export function MyInfo(props: {
           )}
           <p className="sub">
             {ask.granted
-              ? '동의하면 기록을 다시 서버에 보관하고, 같이 보는 가족도 새 기록을 봐요.'
+              ? '동의하면 기록을 다시 서버에 보관해요. 거둔 동안 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
               : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 아래 "기록 모두 지우기"를 눌러 주세요.'}
           </p>
           <button className="btn primary" onClick={answer}>

@@ -142,13 +142,13 @@
   flex: none;
   width: 1ch;
 }
-.field.has-unit.filled input.n2 {
+.field.has-unit.filled input.unit-w2 {
   width: 2ch;
 }
-.field.has-unit.filled input.n3 {
+.field.has-unit.filled input.unit-w3 {
   width: 3ch;
 }
-.field.has-unit.filled input.n4 {
+.field.has-unit.filled input.unit-w4 {
   width: 4ch;
 }
 .field.has-unit {
@@ -563,8 +563,8 @@
 .c10-line {
   font-size: var(--t-sm);
 }
-/* B3 N2 전체화면 알람 */
-.n2 {
+/* B3 N2 전체화면 알람. D-1221-01: 클래스는 n2-screen(예전 .n2는 입력칸 글자 수 n2 · 달력 아픈 곳 점 n2와 겹쳤음) */
+.n2-screen {
   position: fixed;
   inset: 0;
   z-index: 50;

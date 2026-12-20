@@ -590,10 +590,14 @@ export function Field(
 ) {
   const { className, cap, unit, after, ...input } = props
   if (unit !== undefined) {
+    // D-1221-01: 글자 수 클래스는 unit-w1~4. 예전 n1~n4는 전체화면 알람 .n2(position:fixed)와 이름이 겹쳐 두 자리 숫자가 화면 밖에 그려졌다
     const filled = input.value !== undefined && input.value !== ''
     return (
       <label className={['field has-unit', className].filter(Boolean).join(' ')}>
-        <input {...input} className={filled ? `n${Math.min(4, Math.max(1, String(input.value).length))}` : undefined} />
+        <input
+          {...input}
+          className={filled ? `unit-w${Math.min(4, Math.max(1, String(input.value).length))}` : undefined}
+        />
         {filled && (
           <span className="unit-after">
             {unit}
