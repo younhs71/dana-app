@@ -235,6 +235,12 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               받은 때 {when(t.created_at)} · 바뀐 때 {when(t.updated_at)}
             </span>
             {t.resolved_by && <span>종료: {t.resolved_by === 'user' ? "사용자 '해결됐어요'" : '운영자'}</span>}
+            {t.fixes?.map((f) => (
+              <span key={`${f.pr_no}-${f.fixed_at}`}>
+                처리 완료: {f.summary} · {f.pr_no ? `PR #${f.pr_no}` : 'PR 없음'} · 판 {f.deploy_ver ?? '—'} ·{' '}
+                {when(f.fixed_at)}
+              </span>
+            ))}
             <span className="a-note">
               사진은 X13에서 사용자가 붙인 것(최대 3장)만 서버에 있어요. 열어 본 것도 감사에 남아요.
             </span>

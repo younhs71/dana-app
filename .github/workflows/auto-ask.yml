@@ -1,0 +1,31 @@
+# 오류 신고 자동 처리(설계안 v4.0 6절, 희성님 12/20 09:48 승인): 자동 실행이 희성님께 묻는 것을 서버에 올린다.
+# - 예약된 클로이 실행이 repository_dispatch(auto-ask)로 부른다. 서버가 관리자 웹 앱(홈 화면 설치)으로 푸시한다.
+# - 글은 번호 · 화면 ID · 선택지 이름뿐(공개 저장소 — 신고 글 · 약 이름은 넣지 않는다). 로그에는 질문 키만 남긴다.
+name: auto-ask
+
+on:
+  repository_dispatch:
+    types: [auto-ask]
+
+permissions: {}
+
+jobs:
+  ask:
+    if: vars.DANA_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 질문 올리기
+        env:
+          URL: ${{ vars.DANA_SERVER_URL }}
+          SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 90 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+            URL=https://dana-api.yoonmaru.com
+          fi
+          BODY=$(jq -c '{qkey, ref_no, title, detail, options, recommended: (.recommended // 0)}' <<<"$PAYLOAD")
+          echo "질문 키: $(jq -r .qkey <<<"$BODY")"
+          curl -fsS -m 90 --retry 2 -X POST "$URL/internal/auto/questions" \
+            -H "X-Dana-Internal: $SECRET" -H 'Content-Type: application/json' --data "$BODY" \
+            | jq -c '{status, pushed}'

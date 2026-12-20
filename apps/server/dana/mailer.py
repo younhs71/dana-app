@@ -12,7 +12,8 @@ from .config import settings
 log = logging.getLogger("dana.mail")
 
 
-def send(subject: str, body: str) -> bool:
+def send(subject: str, body: str, attachments: list[tuple[str, bytes, str]] | None = None) -> bool:
+    """attachments: (mime, 바이트, 파일 이름) — 오류 신고 자동 처리용 메일의 사진만 쓴다"""
     s = settings()
     if not (s.mail_user and s.mail_app_password and s.mail_to):
         return False
@@ -21,6 +22,9 @@ def send(subject: str, body: str) -> bool:
     msg["From"] = s.mail_user
     msg["To"] = s.mail_to
     msg.set_content(body)
+    for mime, data, name in attachments or []:
+        main, _, sub = mime.partition("/")
+        msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
             smtp.login(s.mail_user, s.mail_app_password)

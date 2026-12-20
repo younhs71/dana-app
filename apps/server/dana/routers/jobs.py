@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, cost, crypto, drugs, erase, history, push, support
+from .. import alerts, autofix, cost, crypto, drugs, erase, history, push, support
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -27,6 +27,8 @@ def tick(db: Session = Depends(get_db)) -> dict:
             out["support_purged"] = support.purge(db)
             # 운영자 묶음 메일(하루 한 번, 9시 뒤)
             out["support_digest"] = support.digest(db)
+            # 오류 신고 자동 처리용 메일(설계안 v4.0): 신고마다 한 통
+            out["auto_mailed"] = autofix.mail_new_bugs(db)
             # A1: 90일 지난 운영 이력(job_run · push_log · event_trace · error_tally)
             out["history_purged"] = history.purge(db)
         db.commit()
