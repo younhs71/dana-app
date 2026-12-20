@@ -36,6 +36,8 @@ export type Ticket = TicketRow & {
   messages: Message[]
   photos: string[]
   device_info: DeviceInfo | null
+  /** 처리 완료 기록(오류 신고 자동 처리 · 배포 뒤 CI가 남김) */
+  fixes?: { summary: string; pr_no: number | null; deploy_ver: string | null; fixed_at: string }[]
 }
 export type Hit = { kind: 'judge' | 'dose' | 'drug'; word: string }
 

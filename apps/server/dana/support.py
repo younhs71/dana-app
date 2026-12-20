@@ -25,6 +25,7 @@ from .models import (
     FaqItem,
     SupportAttachment,
     SupportDeviceInfo,
+    SupportFix,
     SupportMessage,
     SupportTicket,
 )
@@ -301,7 +302,7 @@ def _delete_tickets(db: Session, where: sa.ColumnElement[bool]) -> int:
     ids = [str(x) for x in db.scalars(sa.select(SupportTicket.id).where(where))]
     if not ids:
         return 0
-    for model in (SupportAttachment, SupportMessage, SupportDeviceInfo):
+    for model in (SupportAttachment, SupportMessage, SupportDeviceInfo, SupportFix):
         db.execute(sa.delete(model).where(model.ticket_id.in_(ids)))
     db.execute(sa.delete(SupportTicket).where(SupportTicket.id.in_(ids)))
     return len(ids)
