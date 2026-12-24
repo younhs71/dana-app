@@ -15,7 +15,7 @@
 | 항목 | 지금(확인함) | 바꾸는 것 |
 |---|---|---|
 | 인증 | 기기 토큰 Bearer, 서버는 SHA-256만(`dana/deps.py current_device`). 폰 = `device`, 사람 = `person`, `device.person_id` · `role` | **그대로 둔다.** 기기 토큰이 평소 세션. Google은 '사람을 다시 찾는 열쇠'로만 더한다 |
-| 사람 | `person`(환자 · 보호자 · 가상 환자 모두, `phone_kind own/child/none`) | 그대로. **새 `account` 표를 만들지 않는다** — 한 사람 한 역할이라 `person`이 곧 계정 |
+| 사람 | `person`(환자 · 보호자 · 가상 환자 모두, `phone_kind own/child/none`) | 그대로(칸 · 데이터 변경 없음). 회원은 새 `account` 테이블로 따로 두고 `account_person`으로 잇는다(희성님 12/25 04:59: 구조는 지금 잡는다). 권한 · RLS · 암호 키는 계속 사람 단위 |
 | 관계 | `care_link`(view/manage) · 보호자 1 : 환자 1 서버 검사 `access.PAIR_RULE` | 그대로 |
 | 초대 · 옮기기 | `invite`(kind family/general) · `transfer`(qr/code/manual/family) | 초대 만들기 · 받기에 '계정 연결됨' 검사 추가, `transfer.method`에 `account` 값 추가 |
 | 법정대리인 | `consent.kind = legal_rep`(14세 미만, OP4 체크, `sync.py`가 요구) | 그대로 + 확인 방법은 결정 ①(8장) |
@@ -28,7 +28,7 @@ GPT 안의 '익명 Firebase 인증(A안)'은 쓰지 않고 **기존 구조 활�
 | # | 원칙 |
 |---|---|
 | P-7a | 평소 세션 = 기기 토큰. 앱을 열 때 · 재시작 · 알림 눌러 들어올 때 · 백그라운드 복귀 때 **인증 화면 0회**. 통신 장애를 로그아웃으로 다루지 않는다 |
-| P-7b | Google 계정은 `person`에 붙는 **복구 · 신원 열쇠**다. 이메일 · 이름을 계정 키로 쓰지 않고 Google `sub`의 키 해시만 서버에 둔다(폰 DB에 없음) |
+| P-7b | Google 계정은 회원(`account`)에 붙고 회원은 `person`을 가리키는 **복구 · 신원 열쇠**다. 이메일 · 이름을 계정 키로 쓰지 않고 Google `sub`의 키 해시만 서버에 둔다(폰 DB에 없음) |
 | P-7c | 계정 연결만으로 공유 · 서버 전송이 바뀌지 않는다. 공유는 지금처럼 초대 수락 + 동의(share · sensitive · overseas · share_guardian, 14세 미만 legal_rep)가 모두 있어야 한다 |
 | P-7d | 가족 연결(초대 만들기 · 받기)은 **자기 기록을 직접 관리하는 사람**만 계정 필수: 성인 · 청소년 환자, 보호자. 아이 폰 · 가상 환자는 계정 없음(보호자가 승인) |
 | P-7e | 자동 병합 금지. 이미 다른 사람에게 묶인 Google이면 멈추고 [다른 계정 고르기] [취소]. 어떤 실패에도 원래 기록을 지우거나 덮지 않는다 |
@@ -95,22 +95,47 @@ GPT 안의 '익명 Firebase 인증(A안)'은 쓰지 않고 **기존 구조 활�
 
 ## 5. 서버 · 데이터 (데이터 사전 v4.21 안, 더하기만)
 
-### 5.1 새 표 `person_identity` (서버 전용, 폰 사본 없음)
+### 5.1 새 테이블 3개 (서버 전용, 폰 사본 없음 · 희성님 12/25 04:59 '구조는 지금')
+
+회원 · 인증수단 · 사람을 나눈다. **기존 테이블 · 데이터는 건드리지 않는다**: 회원 줄은 Google을 연결하는 순간에만 생기고(기존 사람 줄에 회원번호를 채우는 이관 없음), 계정 없이 쓰는 사람은 줄이 없다.
+
+**account (회원)**
+
+| 칸 | 뜻 | 형식 | 제약 |
+|---|---|---|---|
+| id | 다나 회원번호(내부 UUID, 화면에 안 보임) | uuid | PK |
+| status | active / closed | text | CHECK |
+| closed_at | 닫은 때(연결 끊기 · 모든 기록 지우기) | timestamptz | |
+| (공통 4열) | created_at · updated_at · created_by · updated_by | | 0048 규칙 |
+
+**account_identity (인증수단)**
 
 | 칸 | 뜻 | 형식 | 제약 |
 |---|---|---|---|
 | id | 행 UUID | uuid | PK |
-| person_id | 이 계정의 사람 | uuid | FK person.id |
-| provider | 로그인 제공자 | text | CHECK `google`(나중에 kakao · apple · passkey 더하기) |
+| account_id | 회원 | uuid | FK account.id |
+| provider | 로그인 제공자 | text | CHECK `google`(나중에 kakao · apple · passkey · 본인확인을 줄로 더함) |
 | subject_hash | 제공자 사용자 ID(`sub`)의 HMAC-SHA256(서버 비밀 키) | text(64) | 살아 있는 줄에서 UNIQUE(provider, subject_hash) |
 | email_hint | 가린 이메일(yo***@gmail.com), 화면 표시용 | bytea | 필드 암호화(E) |
 | linked_device_id | 연결한 폰 | uuid | FK device.id |
 | linked_at · last_auth_at | 연결한 때 · 마지막 인증 | timestamptz | |
-| revoked_at · revoke_reason | 끊은 때 · 이유 user / admin / erase | timestamptz · text(20) | 살아 있는 줄은 사람당 제공자별 1개 |
-| (공통 4열) | updated_at · created_by · updated_by · created_at | | 0048 규칙 |
+| revoked_at · revoke_reason | 끊은 때 · 이유 user / admin / erase | timestamptz · text(20) | 살아 있는 줄은 회원당 제공자별 1개 |
+| (공통 4열) | | | 0048 규칙 |
 
+**account_person (회원-사람 연결)**
+
+| 칸 | 뜻 | 형식 | 제약 |
+|---|---|---|---|
+| id | 행 UUID | uuid | PK |
+| account_id | 회원 | uuid | FK account.id |
+| person_id | 이 회원이 '나'로 쓰는 사람 | uuid | FK person.id |
+| ended_at | 끝난 때 | timestamptz | 살아 있는 줄에서 UNIQUE(person_id) · **MVP는 UNIQUE(account_id)도**(회원 1 : 사람 1) |
+| (공통 4열) | | | 0048 규칙 |
+
+- MVP 규칙 '한 사람 한 역할'은 account_person의 UNIQUE(account_id)로 지킨다. 확산 단계에 '보호자이면서 본인도 환자'를 열 때 이 제약만 풀면 되고 인증수단 줄은 옮기지 않는다.
+- 권한 검사(`current_device` → 허용 사람 = 내 사람 ∪ care_link) · RLS · 필드 암호 키는 그대로 사람 단위. 회원 테이블은 '사람을 다시 찾는 길'에만 쓴다.
 - 원문 이메일 · 이름 · 사진은 저장하지 않는다. 비밀 키 이름만: `IDENTITY_PEPPER`(값은 Key Vault · GitHub Secrets).
-- **`account` 표 · `recovery_code` 표는 만들지 않는다**(person = 계정, 복구 코드는 결정 ②에서 '확산 단계').
+- `recovery_code` 테이블은 확산 단계(결정 ②).
 
 ### 5.2 기존 표에 값 더하기
 
@@ -136,7 +161,7 @@ ID 토큰 검증: 구글 공개키로 서명 · `aud`(다나 웹 클라이언트
 
 ### 5.4 APK가 필요한 범위
 
-- **APK 1번 필요**(C1 토큰 분실 분기 · C6 outbox 보존과 같은 판): 안드로이드 계정 고르기(Credential Manager, androidx.credentials + googleid)와 Kotlin 브리지 `Account.signIn()`(브리지 판 +1). 그 밖에 폰 DB 스키마 변경 없음(person_identity는 서버 전용).
+- **APK 1번 필요**(C1 토큰 분실 분기 · C6 outbox 보존과 같은 판): 안드로이드 계정 고르기(Credential Manager, androidx.credentials + googleid)와 Kotlin 브리지 `Account.signIn()`(브리지 판 +1). 그 밖에 폰 DB 스키마 변경 없음(새 테이블 3개는 서버 전용).
 - OTA로 충분: AC1 · AC2 · O03g · O03r · X7g 화면, 여남이 안내, 초대 길 검사.
 - 서버: 마이그레이션 1개(새 표 + CHECK 값 더하기), google-auth 라이브러리.
 - 운영 준비(희성님 작업, 무료): Google Cloud 콘솔 OAuth 동의 화면 · 안드로이드 클라이언트(패키지 + 서명 SHA-1, **새 서명 키 기준**) · 웹 클라이언트 ID. 외부 유료 API 없음.
