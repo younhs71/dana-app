@@ -64,7 +64,18 @@ type Route =
   | { tab: Tab }
   | {
       name:
-        'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'trend' | 'calendar' | 'invite' | 'family' | 'prn'
+        | 'room'
+        | 'add'
+        | 'life'
+        | 'places'
+        | 'night'
+        | 'records'
+        | 'trend'
+        | 'pains'
+        | 'calendar'
+        | 'invite'
+        | 'family'
+        | 'prn'
     }
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
@@ -448,8 +459,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'records':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
         case 'trend':
-          // H2 '이번 주 복용' → R2 지난 기록 · 추이
+          // H2 '이번 주 복용' → 지난 기록 · 약 · 7일(R4w), '최근 아픈 곳' → 아픈 곳 · 30일(R2m) — 명세 v4.35
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="trend" />
+        case 'pains':
+          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="pain" />
         case 'calendar':
           // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="cal" />

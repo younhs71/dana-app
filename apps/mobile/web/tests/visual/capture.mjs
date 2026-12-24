@@ -649,26 +649,48 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   await chip('전체').catch(() => undefined)
 })
 
-// ── 지난 기록(B6) — R1 하루 · R2 추이 ──
-await branch('R1·R2·R3', async () => {
-  // 나(엄마)가 어제 '머리 · 꽤'를 적은 것으로 넣는다(R1 아픈 곳 카드 · R2 막대 · R3 고치기)
+// ── 지난 기록(명세 v4.35 · B4 v4.28) — R1 하루 · R1w·R1m 전체 · R2m·R2h 아픈 곳 · R4w 약 · R5 기간 고르기 ──
+await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
+  // 나(엄마)가 지난 두 달 아픈 곳을 적어 온 것으로 넣는다(오늘 = 12/7 '머리 · 꽤': R1 아픈 곳 카드 · R3 고치기)
   await page.evaluate(async () => {
     const d = window.__danaDemo
     const me = d.app.everybody.find((p) => p.id === d.app.me)
-    const place = (await d.store.select('symptom_place', { person_id: me.id }))[0]
-    await d.store.write('symptom_record', {
-      id: crypto.randomUUID(),
-      person_id: me.id,
-      place_id: place.id,
-      place_name: place.name,
-      severity_word: 'a3',
-      severity: 3,
-      started_at: new Date('2026-12-07T08:10:00+09:00').toISOString(),
-      duration_min: 30,
-      local_date: '2026-12-07',
-      entered_by: me.id,
-      entered_via: 'self',
-    })
+    const places = await d.store.select('symptom_place', { person_id: me.id })
+    const add = (day, at, sev, k = 0) =>
+      d.store.write('symptom_record', {
+        id: crypto.randomUUID(),
+        person_id: me.id,
+        place_id: places[k % places.length].id,
+        place_name: places[k % places.length].name,
+        severity_word: `a${sev}`,
+        severity: sev,
+        started_at: new Date(`${day}T${at}:00+09:00`).toISOString(),
+        duration_min: 30,
+        local_date: day,
+        entered_by: me.id,
+        entered_via: 'self',
+      })
+    await add('2026-12-07', '08:10', 3)
+    const rows = [
+      ['2026-12-05', '14:20', 2, 0],
+      ['2026-12-05', '21:00', 4, 1],
+      ['2026-12-03', '07:40', 3, 0],
+      ['2026-12-01', '19:30', 2, 0],
+      ['2026-11-28', '08:00', 4, 0],
+      ['2026-11-27', '13:10', 3, 1],
+      ['2026-11-24', '22:15', 2, 0],
+      ['2026-11-20', '09:00', 5, 0],
+      ['2026-11-19', '15:00', 3, 0],
+      ['2026-11-15', '07:30', 2, 1],
+      ['2026-11-12', '20:00', 3, 0],
+      ['2026-11-10', '08:20', 4, 0],
+      ['2026-11-04', '12:00', 2, 0],
+      ['2026-10-30', '18:40', 3, 0],
+      ['2026-10-22', '09:10', 3, 1],
+    ]
+    for (const r of rows) await add(...r)
+    for (const day of ['2026-12-06', '2026-12-04', '2026-12-02', '2026-11-30', '2026-11-29'])
+      await d.store.write('no_symptom_day', { id: crypto.randomUUID(), person_id: me.id, local_date: day })
     d.app.bump()
   })
   // 여러 명을 챙기면 지난 기록은 홈(나 탭)의 머리 달력으로 연다
@@ -683,10 +705,42 @@ await branch('R1·R2·R3', async () => {
   await click('닫기', true).catch(() => page.keyboard.press('Escape'))
   await page.mouse.click(195, 60)
   await page.waitForTimeout(200)
-  await click('추이 · 통계', true)
+  const long = async (id) => {
+    await page.waitForTimeout(400)
+    await shot(id)
+    // 긴 화면 전체(검수용): VISUAL_FULL=폴더 를 줄 때만 따로 남긴다(비교 대상 아님)
+    if (process.env.VISUAL_FULL)
+      await page.screenshot({
+        path: join(process.env.VISUAL_FULL, `${id}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      })
+  }
+  await click('7일', true)
+  await long('R1w')
+  await click('30일', true)
+  await long('R1m')
+  await page.getByTestId('HX-tab-pain').click()
+  await long('R2m')
+  await page.getByTestId('HX-places').getByRole('button').first().click()
+  await long('R2h')
+  await page.getByTestId('HX-tab-med').click()
+  await click('7일', true)
+  await long('R4w')
+  await click('기간 입력', true)
   await page.waitForTimeout(300)
-  await shot('R2')
+  await shot('R5')
+  await page.mouse.click(195, 60)
+  await page.waitForTimeout(200)
+  // X9 진료 한 장: 지난 기록과 같은 한눈에 · 흐름 그림
+  await page.getByTestId('HX-tab-pain').click()
+  await click('30일', true)
+  await click('진료 한 장에 넣기')
+  await click('보여 줄 한 장 지금 보기')
+  await long('X9')
   await click('뒤로')
+  await click('뒤로')
+  await click('뒤로').catch(() => undefined)
   await click('홈', true).catch(() => undefined)
 })
 

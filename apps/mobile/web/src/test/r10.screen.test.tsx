@@ -3,7 +3,7 @@ import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { Trend } from '../screens/Records'
+import { DayRecords } from '../screens/Body'
 import { makeCtx, renderWith } from './render'
 
 /** 재시험 R10(시험 지시문 v0.16) 개발 쪽 시험 */
@@ -29,7 +29,7 @@ async function rec(birth: number, rows: { severity: number | null; word: string 
       entered_via: 'self',
     })
   }
-  renderWith(<Trend person={me} />, ctx, me)
+  renderWith(<DayRecords onBack={() => undefined} initial="pain" />, ctx, me, me)
   await settle()
   return document.body.textContent ?? ''
 }
@@ -40,12 +40,12 @@ describe('R10', () => {
       { severity: null, word: null },
       { severity: 3, word: 'c_much' },
     ])
-    expect(t).toContain('가장 셀 때 많이')
+    expect(t).toContain('가장 셀 때많이')
     // 날짜 '12/5' 같은 것은 세기 점수가 아니다 — 점수 모양(4.0/5 · 4/5)만 막는다
     expect(t).not.toMatch(/\d\.\d\/5|(?<![\d/])[1-5]\/5(?!\d)/)
   })
-  it('D-086 성인 기록은 지금처럼 n/5', async () => {
+  it('D-086 성인 기록은 세기 평균 숫자(명세 v4.35: 한눈에는 /5 없이)', async () => {
     const t = await rec(1980, [{ severity: 4, word: 'a4' }])
-    expect(t).toContain('세기 평균 4.0/5')
+    expect(t).toContain('세기 평균4')
   })
 })

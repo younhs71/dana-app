@@ -7,6 +7,7 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
+import { SheetGlance } from './History'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -306,6 +307,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const visit = all.find((v) => v.id === props.visitId)
   const before = all.filter((v) => !visit || String(v.starts_at) < String(visit.starts_at))
   const prev = visit ? before[before.length - 1] : all.filter((v) => new Date(String(v.starts_at)) < nowDate()).pop()
+  // 견줄 '지난번 진료 사이': 지난 진료의 앞 진료가 있을 때만
+  const prev2 = prev ? all.filter((v) => String(v.starts_at) < String(prev.starts_at)).pop() : undefined
   const to = visit
     ? localDate(String(visit.starts_at)) < todayIso()
       ? localDate(String(visit.starts_at))
@@ -396,6 +399,11 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '6px 0 0' }}>{prevMemo}</p>
         </div>
       )}
+      <SheetGlance
+        person={person}
+        range={{ from, to }}
+        prev={prev && prev2 ? { from: addDays(localDate(String(prev2.starts_at)), 1), to: addDays(from, -1) } : null}
+      />
       <h3>아픈 곳</h3>
       {s.places.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.places.map((p) => (

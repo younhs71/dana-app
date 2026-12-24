@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { DayRecords } from '../screens/Body'
-import { Trend } from '../screens/Records'
 import { writePartial } from '../screens/Partial'
 import { renderWith, type Ctx } from './render'
 import { selfCtx, settle } from './scenarioKit'
@@ -112,13 +111,13 @@ describe('IT-R 투약 회차 만들기', () => {
 })
 
 describe('R2 약 기록 분모 (희성님 12/20 결정)', () => {
-  it('UT-R2-07: 기록 없는 지난 복용도 분모에 넣는다 — 4회 중 1회 먹음 → "약 기록 1/4회"', async () => {
+  it('UT-R2-07: 기록 없는 지난 복용도 분모에 넣는다 — 4회 중 1회 먹음 → 약 탭 "먹었어요 1/4회"', async () => {
     const { ctx, me } = await selfCtx()
     await plan(ctx, me, ['00:00', '00:01', '00:02', '00:03'])
     const d = await ctx.store.doses(todayIso(), me)
     await ctx.store.answer(d[0].id, 'taken', { personId: me })
-    renderWith(<Trend person={me} />, ctx, me, me)
-    await flush()
-    expect(screen.getByTestId('R2-dose').textContent).toMatch(/약 기록\s*1\/4회/)
+    renderWith(<DayRecords onBack={vi.fn()} initial="trend" />, ctx, me, me)
+    await flush(120)
+    expect(screen.getByTestId('HX-dose').textContent).toMatch(/1\/4회/)
   })
 })
