@@ -234,18 +234,22 @@ def _patient_consent_ok(db: Session, person_id: str) -> bool:
 
 
 def is_patient(db: Session, person_id: str) -> bool:
-    """설계 v4.1 R-02: 이 사람이 환자로 시작했나 — 자기 동의 줄이나 약이 있으면 환자(보호자 본인은 둘 다 없다)."""
+    """설계 v4.1 R-02: 이 사람이 환자로 시작했나 — 자기 '같이 보기(share)' 동의 줄이나 약이 있으면 환자.
+
+    share 줄은 인트로에서 환자에게만 쓴다(동의 · 거절 모두). 보호자도 공지의 '새 문구 동의'(X14c)를 누르면
+    자기에게 sensitive · overseas 줄이 생기므로, 동의 줄이 있다는 것만으로는 환자로 보지 않는다(원인표 C4)."""
     c, m = TABLES["consent"], TABLES["medication"]
+    own_share = sa.and_(c.c.person_id == person_id, c.c.kind == "share")
     with bypass(db):
         return (
-            db.execute(sa.select(c.c.id).where(c.c.person_id == person_id).limit(1)).first() is not None
+            db.execute(sa.select(c.c.id).where(own_share).limit(1)).first() is not None
             or db.execute(sa.select(m.c.id).where(m.c.person_id == person_id).limit(1)).first() is not None
         )
 
 
 def role_fixed(db: Session, actor: Actor, target: str | None = None) -> str | None:
     """R-02: 이미 역할이 정해진 폰이면 그 역할('보호자' / '환자'), 아니면 None.
-    보호자 폰 = 다른 사람(target 말고)을 챙기는 폰, 환자 폰 = 자기 기록(동의 · 약)이 있는 폰."""
+    보호자 폰 = 다른 사람(target 말고)을 챙기는 폰, 환자 폰 = 자기 기록(같이 보기 동의 · 약)이 있는 폰."""
     from . import access
 
     if not actor.person_id or not access.PAIR_RULE:
