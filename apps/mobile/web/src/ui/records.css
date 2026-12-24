@@ -521,7 +521,9 @@
 .hx-cells small {
   font-size: var(--t-2xs);
   color: var(--text-sub);
-  white-space: nowrap;
+}
+.hx-glance {
+  overflow: hidden;
 }
 .hx-heroes .num {
   font-size: var(--t-q);
