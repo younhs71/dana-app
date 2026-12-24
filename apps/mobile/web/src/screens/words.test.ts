@@ -17,7 +17,7 @@ describe('화면 문구', () => {
         .filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
         .join('\n')
       const allowed = f.endsWith('Body.tsx')
-        ? text.replaceAll('안 먹었어요', '')
+        ? text.replaceAll('안 먹었어요', '').replaceAll('기간 입력', '') // '기간 입력': 12/24 희성님이 정한 기간 버튼 이름
         : f.endsWith('Family.tsx')
           ? text.replaceAll('약을 안 먹었을 때', '')
           : f.endsWith('MedNew.tsx')

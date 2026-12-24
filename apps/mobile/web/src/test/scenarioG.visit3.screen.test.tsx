@@ -95,7 +95,9 @@ describe('X9 보여 줄 한 장', () => {
     const id = await visitAt(ctx, me, addDays(todayIso(), 3))
     renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, me)
     await settle()
-    expect(screen.getByText(`${monthDay(addDays(prev, 1))} ~ ${monthDay(todayIso())}`)).toBeTruthy()
+    expect(screen.getByTestId('X9-range').textContent).toContain(
+      `이번: ${monthDay(addDays(prev, 1))} ~ ${monthDay(todayIso())} · 10일 (지난 진료 다음 날부터)`,
+    )
   })
   it('UT-X9-04: 전체 화면으로 → 글자 1.25배, 뒤로 → 일반 화면', async () => {
     const { ctx, me } = await selfCtx()
