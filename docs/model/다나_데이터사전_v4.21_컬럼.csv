@@ -955,3 +955,13 @@ setting_meta,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 00
 setting_meta,created_by,만든 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
 setting_meta,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
 setting_meta,updated_by,고친 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
+drug_usage,item_seq,품목기준코드,varchar(20),Y,,PK,-,alembic 0056,새로(v4.21),맞음
+drug_usage,item_name,품목명(허가 원문),text,Y,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,name_key,찾기 열쇠(띄어쓰기·괄호 뺀 소문자),text,Y,,색인,-,alembic 0056,새로(v4.21),맞음
+drug_usage,ud_text,용법용량 글(UD_DOC_DATA 태그 뺀 글),text,N,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,cancel_name,취소·취하 상태(원천 글 그대로),varchar(20),N,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,seen_run,배치 바퀴 번호,integer,Y,0,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,updated_at,바뀐 시각,timestamptz,Y,now(),,-,alembic 0056,새로(v4.21),맞음
+drug_usage,created_at,만든 시각(공통 4열),timestamptz,Y,now(),,-,alembic 0056,새로(v4.21),맞음
+drug_usage,created_by,만든 사람(공통 4열),uuid,N,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,updated_by,바꾼 사람(공통 4열),uuid,N,,,-,alembic 0056,새로(v4.21),맞음
