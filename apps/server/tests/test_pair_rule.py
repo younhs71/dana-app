@@ -199,3 +199,59 @@ def test_r08_accept_needs_patient_consent(client):  # noqa: ANN001
     mom = Phone(client)
     r = mom.c.post("/v1/invites/accept", json={"link_token": inv["link_token"]}, headers=mom.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0010"
+
+
+def _reconsent(phone: Phone, me: str) -> None:
+    """공지의 '새 문구 동의'(X14c): 앱이 보는 사람 자신에게 sensitive · overseas 줄만 올린다"""
+    rows = [
+        up(
+            "consent",
+            {
+                "id": nid(),
+                "person_id": me,
+                "given_by": me,
+                "kind": k,
+                "granted": True,
+                "method": "screen_check",
+                "text_version": "v2",
+                "at": iso(datetime.now(UTC)),
+            },
+        )
+        for k in ("sensitive", "overseas")
+    ]
+    assert all(r["status"] == "ok" for r in phone.push(*rows))
+
+
+@pytest.mark.scenario("PG-05")
+def test_c4_guardian_reconsent_then_relink(client):  # noqa: ANN001
+    """원인표 C4: 새 문구에 동의한 보호자가 '그만 보기' 뒤 새 초대를 받아도 '환자' 폰으로 거절하지 않는다"""
+    old, old_me = _patient(client)
+    mom = Phone(client)
+    gid = mom.post("/v1/invites/accept", {"link_token": _invite(old, old_me)["link_token"]})["me"]
+    _reconsent(mom, gid)
+    r = mom.c.delete(f"/v1/people/{old_me}/guardians/{gid}", headers=mom.h)
+    assert r.status_code == 204, r.text
+    new, new_me = _patient(client)
+    out = mom.post("/v1/invites/accept", {"link_token": _invite(new, new_me)["link_token"]})
+    assert out["role"] == "guardian_phone" and out["me"] == gid
+
+
+@pytest.mark.scenario("PG-05")
+def test_c4_guardian_only_reconsent_keeps_guardian_paths(client):  # noqa: ANN001
+    """원인표 C4: 아직 아무도 챙기지 않는 보호자 폰은 새 문구에 동의해도 챙길 사람을 더할 수 있다"""
+    mom = Phone(client)
+    gid = mom.post("/v1/me/person", {"display_name": "보호자"}, 201)["person_id"]
+    _reconsent(mom, gid)
+    mom.post("/v1/people", {"display_name": "하늘이", "relation": "child", "guardian_name": "엄마"}, 201)
+
+
+@pytest.mark.scenario("PG-05")
+@pytest.mark.parametrize("agree", [True, False])
+def test_c4_patient_stays_patient(client, agree):  # noqa: ANN001
+    """R-02 회귀: 혼자 쓰는 환자('혼자만 볼게요' 포함)는 약이 없어도, 새 문구에 동의해도 환자 폰이다"""
+    pat, me = _patient(client, agree=agree)
+    _reconsent(pat, me)
+    other, other_me = _patient(client)
+    inv = _invite(other, other_me)
+    r = pat.c.post("/v1/invites/accept", json={"link_token": inv["link_token"]}, headers=pat.h)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "환자"
