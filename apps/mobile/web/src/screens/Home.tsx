@@ -189,7 +189,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
         </button>
       )}
       {week && week.total > 0 && (
-        <button className="list-row card home-line" data-testid="H1-week" onClick={() => props.go('records')}>
+        <button className="list-row card home-line" data-testid="H1-week" onClick={() => props.go('trend')}>
           <strong className="grow">이번 주 복용</strong>
           <small>
             {week.total}번 중 {week.taken}번

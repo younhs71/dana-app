@@ -62,7 +62,10 @@ const API_BASE = import.meta.env.VITE_API_BASE || 'https://dana-api.yoonmaru.com
 
 type Route =
   | { tab: Tab }
-  | { name: 'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'calendar' | 'invite' | 'family' | 'prn' }
+  | {
+      name:
+        'room' | 'add' | 'life' | 'places' | 'night' | 'records' | 'trend' | 'calendar' | 'invite' | 'family' | 'prn'
+    }
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
   | { name: 'medHistory'; id: string }
@@ -444,6 +447,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return <NightClose onBack={back} onDone={back} />
         case 'records':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
+        case 'trend':
+          // H2 '이번 주 복용' → R2 지난 기록 · 추이
+          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="trend" />
         case 'calendar':
           // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="cal" />
