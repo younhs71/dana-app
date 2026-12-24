@@ -66,8 +66,8 @@ def fake(pages: dict[str, list[dict]], per: int = 2, fail: set[str] | None = Non
             from dana.drugs import SyncError
 
             raise SyncError(err)
-        key = "item" if "Prmsn" in path else "pill" if "Grn" in path else "easy"
-        rows = pages[key]
+        key = "usage" if "DtlInq" in path else "item" if "Prmsn" in path else "pill" if "Grn" in path else "easy"
+        rows = pages.get(key, [])
         chunk = rows[(page - 1) * per : page * per]
         body = {"items": chunk, "totalCount": len(rows), "pageNo": page}
         if key == "pill":
@@ -117,7 +117,7 @@ def test_error_keeps_data_and_resumes_same_page(db):  # noqa: ANN001
 
     now = datetime(2026, 12, 6, tzinfo=UTC)
     drugs.step(db, now, fake({"item": ITEMS, "pill": PILLS, "easy": EASY}), budget_s=30)
-    bad = fake({"item": ITEMS, "pill": [], "easy": []}, fail={"Prmsn"}, err="원천 오류 22")
+    bad = fake({"item": ITEMS, "pill": [], "easy": []}, fail={"PrmsnInq"}, err="원천 오류 22")
     out = drugs.step(db, now + timedelta(days=1), bad, 30)
     assert out == {"item": "error: 원천 오류 22"}  # 원천 오류 코드: 그 자리에서 멈춤(뒤 원천도 안 함)
     st = db.get(DrugSync, "item")
@@ -135,7 +135,7 @@ def test_disconnect_skips_to_next_source(db):  # noqa: ANN001
     for err in ("원천 오류 30", "HTTP 401", "인증키 없음"):
         assert not drugs.transient(drugs.SyncError(err))
     pages = {"item": ITEMS, "pill": PILLS, "easy": EASY}
-    out = drugs.step(db, now, fake(pages, fail={"Prmsn"}, err="URLError"), budget_s=30)
+    out = drugs.step(db, now, fake(pages, fail={"PrmsnInq"}, err="URLError"), budget_s=30)
     assert out["item"] == "retry: URLError" and out["pill"]["rows"] == 3 and out["easy"]["rows"] == 1
     assert db.query(DrugPill).count() == 3 and db.query(DrugEasy).count() == 1
     assert db.get(DrugSync, "item").last_error == "URLError"
@@ -211,7 +211,7 @@ def test_internal_batch_endpoint(client):  # noqa: ANN001
     assert client.post("/internal/jobs/drugs").status_code in (401, 403)
     r = client.post("/internal/jobs/drugs", headers={"X-Dana-Internal": SECRET})
     assert r.status_code == 200 and r.json()["step"] == {"skipped": "no_key"}
-    assert {s["source"] for s in r.json()["status"]} == {"item", "pill", "easy"}
+    assert {s["source"] for s in r.json()["status"]} == {"item", "pill", "easy", "usage"}
     # 상태만 읽기: 원천을 부르지 않고, 비밀 머리글이 있어야 열림
     assert client.get("/internal/jobs/drugs/status").status_code in (401, 403)
     r = client.get("/internal/jobs/drugs/status", headers={"X-Dana-Internal": SECRET})
@@ -276,3 +276,62 @@ def test_name_dict_api(client, db):  # noqa: ANN001
     assert client.get("/v1/app/version").json()["drug_dict"] == r2.headers["etag"]
     raw2 = gzip.decompress(r2.content) if r2.content[:2] == b"\x1f\x8b" else r2.content
     assert len(json.loads(raw2)["items"]) == 4
+
+
+# ── 허가 상세 용법용량(처방 약 읽기 lookup, 12/25) ──────────────────────
+
+_UD = (
+    '<DOC title="용법용량" type="UD"><SECTION title=""><ARTICLE title="">'
+    '<PARAGRAPH tagName="p"><![CDATA[{}]]></PARAGRAPH></ARTICLE></SECTION></DOC>'
+)
+USAGE = [
+    {
+        "ITEM_SEQ": "200",
+        "ITEM_NAME": "약디정2.5밀리그램",
+        "UD_DOC_DATA": _UD.format("1일 1회 2.5mg을 취침 전에 경구투여한다."),
+        "CANCEL_NAME": "정상",
+    },
+    {
+        "ITEM_SEQ": "201",
+        "ITEM_NAME": "약디정5밀리그램",
+        "UD_DOC_DATA": _UD.format("1일 1회 5mg을 취침 전에 경구투여한다."),
+        "CANCEL_NAME": "정상",
+    },
+    {
+        "ITEM_SEQ": "202",
+        "ITEM_NAME": "약디정 10밀리그램",
+        "UD_DOC_DATA": _UD.format("1일 1회 10mg &lt;식후&gt;"),
+        "CANCEL_NAME": "정상",
+    },
+    {
+        "ITEM_SEQ": "203",
+        "ITEM_NAME": "약디정10밀리그램(수출용)",
+        "UD_DOC_DATA": _UD.format("1일 1회"),
+        "CANCEL_NAME": "취소",
+    },
+    {"ITEM_SEQ": "204", "ITEM_NAME": "다른약디정", "UD_DOC_DATA": None, "CANCEL_NAME": "정상"},
+]
+
+
+@pytest.mark.scenario("UT-SV-18")
+def test_usage_batch_and_lookup(client, db):  # noqa: ANN001
+    from dana import drugs
+    from dana.models import DrugUsage
+
+    out = drugs.step(db, datetime(2026, 12, 25, tzinfo=UTC), fake({"item": ITEMS, "usage": USAGE}), 30)
+    assert out["usage"]["rows"] == 5 and db.query(DrugUsage).count() == 5
+    u = db.get(DrugUsage, "200")
+    assert u.ud_text == "1일 1회 2.5mg을 취침 전에 경구투여한다." and u.name_key == "약디정25밀리그램"  # CDATA 글 남김
+    assert db.get(DrugUsage, "202").ud_text == "1일 1회 10mg"  # CDATA 안 HTML 글자도 태그로 보고 뺌
+    assert db.get(DrugUsage, "204").ud_text is None
+    phone = Phone(client)
+    got = client.get("/v1/drugs/usage", params={"base": "약디 정"}, headers=phone.h).json()["items"]
+    # 띄어쓰기 무시 · 앞이 맞는 것만('다른약디정' 아님) · 취소 품목도 넘김(고르기는 파서) · 지시문 필드 이름
+    assert [g["ITEM_SEQ"] for g in got] == ["201", "202", "200", "203"]
+    assert set(got[0]) == {"ITEM_NAME", "ITEM_SEQ", "UD_DOC_DATA", "CANCEL_NAME"} and got[3]["CANCEL_NAME"] == "취소"
+    assert client.get("/v1/drugs/usage", params={"base": "없는약정"}, headers=phone.h).json()["items"] == []
+    assert client.get("/v1/drugs/usage", params={"base": "약"}, headers=phone.h).json()["items"] == []
+    # LIKE 기호는 글자로만(바인딩 + 이스케이프)
+    assert client.get("/v1/drugs/usage", params={"base": "약%"}, headers=phone.h).json()["items"] == []
+    assert client.get("/v1/drugs/usage", params={"base": "약디정"}).status_code == 401
+    assert len(drugs.usage_candidates(db, "약디정", limit=999)) <= drugs.USAGE_LIMIT

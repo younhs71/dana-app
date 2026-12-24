@@ -185,6 +185,25 @@ class DrugEasy(Base):
     updated_by: Mapped[str | None] = _updated_by()
 
 
+class DrugUsage(Base):
+    """의약품 제품 허가 상세의 용법용량(처방 약 읽기 1일 1회 약 복용 시간, 12/25 희성님 '허가 상세 받아 용법 칸 추가').
+    원문 XML은 글만 남겨 둔다. 취소 · 취하 상태는 원천 글 그대로(정상/취소/취하) — 고르기는 파서(drug_info.js)가 한다"""
+
+    __tablename__ = "drug_usage"
+
+    item_seq: Mapped[str] = mapped_column(String(20), primary_key=True)
+    item_name: Mapped[str] = mapped_column(Text)
+    # 찾기용: 띄어쓰기·괄호 뺀 소문자(drug_item.name_key와 같은 규칙)
+    name_key: Mapped[str] = mapped_column(Text, index=True)
+    ud_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cancel_name: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    seen_run: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
 class DrugSync(Base):
     """원천마다 배치 진행(이어 받기). run이 한 바퀴, page가 다음에 받을 쪽"""
 
