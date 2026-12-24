@@ -138,6 +138,18 @@ describe('H2 홈 아래', () => {
     expect(screen.getByTestId('H1-week').textContent).toContain('이번 주 복용')
     expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
   })
+  it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → R1(하루), "이번 주 복용" → R2(추이)로 서로 다른 화면', async () => {
+    const { ctx, mom } = await people(false)
+    await hurt(ctx, mom, 3, '배')
+    await kidMorningDose(ctx, mom)
+    const go = vi.fn()
+    renderWith(<Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={go} />, ctx, mom, mom)
+    await settle()
+    fireEvent.click(screen.getByTestId('H1-recent'))
+    expect(go).toHaveBeenLastCalledWith('records')
+    fireEvent.click(screen.getByTestId('H1-week'))
+    expect(go).toHaveBeenLastCalledWith('trend')
+  })
   it('UT-H2-08: 가족이 응원을 보내면 홈 아래 "엄마의 응원" 카드', async () => {
     const { ctx, mom, kid } = await people()
     const room = (await ctx.store.select('chat_room', { person_id: kid!, kind: 'family' }))[0]
