@@ -972,3 +972,8 @@ account_person,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.21)
 account_person,account_id,회원,uuid,Y,,FK account.id; UNIQUE WHERE ended_at IS NULL(MVP 회원 1 : 사람 1),-,Google 인증 설계 v4.0 5.1,새(v4.21),_id
 account_person,person_id,이 회원이 나로 쓰는 사람,uuid,Y,,FK person.id; UNIQUE WHERE ended_at IS NULL,-,Google 인증 설계 v4.0 5.1,새(v4.21),_id
 account_person,ended_at,끝난 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 5.1,새(v4.21),_at
+invite,target_hash,상대 Google 주소의 HMAC-SHA256(원문 없음),text(64),N,null,인덱스,H,Google 인증 설계 v4.0 4.4,새(v4.21),_hash
+invite,target_hint,가린 상대 주소(보낸 쪽 화면용),bytea,N,null,,E,Google 인증 설계 v4.0 4.4,새(v4.21),맞음
+invite,via,보낸 길 link/account/request,text,Y,'link',CHECK 3값,-,Google 인증 설계 v4.0 4.4,새(v4.21),맞음
+invite,accepted_person,수락한 사람(마지막 확인 전),uuid,N,null,FK person.id,T,Google 인증 설계 v4.0 4.4 ACK,새(v4.21),맞음
+invite,confirmed_at,보낸 쪽 마지막 확인 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 4.4 ACK,새(v4.21),_at
