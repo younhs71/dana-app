@@ -73,7 +73,7 @@ export function More(props: {
         <button className="list-row" onClick={props.places}>
           <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
           <span className="grow">
-            <strong>아픈 곳 목록</strong>
+            <strong>아픈 곳 목록 설정</strong>
             <small>중요 증상 · 보이기</small>
           </span>
           <span className="chev" aria-hidden>
@@ -321,7 +321,7 @@ function MoreMulti(
     },
   ]
   const apps: Row3[] = [
-    { icon: D.person, title: '아픈 곳 목록', sub: '중요 증상 · 보이기', go: props.places },
+    { icon: D.person, title: '아픈 곳 목록 설정', sub: '중요 증상 · 보이기', go: props.places },
     { icon: D.paper, title: '생활 시간', sub: '아침 식전 · 아침 · 점심 · 저녁 · 자기 전', go: props.lifeTime },
     ...(props.chat
       ? [

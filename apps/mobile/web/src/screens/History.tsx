@@ -241,7 +241,7 @@ export function FlowChart(props: {
   )
 }
 
-/** 달력(한 번에 한 달): 전체 = 아픈 날 점 + 약 빠진 날 진한 칸 · 아픈 곳 = 짙을수록 센 날 · 약 = 빠진 날 진한 칸(먹은 수/먹을 수) */
+/** 달력(한 번에 한 달): 전체 = 아픈 날 점 + 약 빠진 날 주황 테두리 · 아픈 곳 = 짙을수록 센 날 · 약 = 빠진 날 주황 테두리(먹은 수/먹을 수) */
 function MonthCal(props: { mode: Tab; range: Range; recs: Row[]; doses: DayDose[]; pickDay: (d: string) => void }) {
   const today = todayIso()
   const [month, setMonth] = useState(props.range.to.slice(0, 7))
@@ -323,12 +323,12 @@ function MonthCal(props: { mode: Tab; range: Range; recs: Row[]; doses: DayDose[
       <p className="hx-note">
         {props.mode === 'all' ? (
           <>
-            <i className="dot" /> 아픈 곳 · 진한 칸 = 약 안 적은 날
+            <i className="dot" /> 아픈 곳 · 주황 테두리 = 약 안 적은 날
           </>
         ) : props.mode === 'pain' ? (
           '짙을수록 센 날'
         ) : (
-          '진한 칸 = 안 적은 날(먹은 수/먹을 수)'
+          '주황 테두리 = 안 적은 날(먹은 수/먹을 수)'
         )}
       </p>
     </section>

@@ -454,7 +454,7 @@ export function PlaceList(props: { onBack: () => void }) {
     app.bump()
   }
   return (
-    <Screen id="S0" title="아픈 곳 목록" onBack={props.onBack}>
+    <Screen id="S0" title="아픈 곳 목록 설정" onBack={props.onBack}>
       {denied && (
         <p className="notice" role="status" data-testid="S0-readonly">
           보기만이라 바꿀 수 없어요
