@@ -49,7 +49,15 @@ export function useDayDoses(person: string, r: Range): DayDose[] | null {
       const days: DayDose[] = []
       for (let d = r.from; d <= r.to && d <= today; d = addDays(d, 1)) {
         const came = (await app.store.doses(d, person)).filter((x) => !notYet(x, at))
+        const blank = (x: { status: unknown }) => !x.status || x.status === 'no_record' || x.status === 'postponed'
+        const bundles: Record<string, { total: number; none: number }> = {}
+        for (const x of came) {
+          const o = (bundles[x.bundleId] ??= { total: 0, none: 0 })
+          o.total++
+          if (blank(x)) o.none++
+        }
         days.push({
+          bundles,
           date: d,
           total: came.length,
           taken: came.filter((x) => x.status === 'taken').length,
@@ -788,8 +796,11 @@ export function RangeSheet(props: { initial: Range; onClose: () => void; onPick:
 
 export { rangeText }
 
-/** 진료 한 장(X9) 위쪽: 지난 기록 '전체 · 지난 진료 뒤'와 같은 숫자 · 그림(한눈에 + 흐름). 누르는 곳은 없다 */
-export function SheetGlance(props: { person: string; range: Range; prev: Range | null }) {
+/**
+ * 진료 한 장(X9) 위쪽: 지난 기록과 같은 숫자 · 그림(한눈에 → 흐름 그림 → 주로 언제). 누르는 곳은 없다.
+ * prev = 견줄 기간(지난번 진료 사이, 없으면 같은 길이의 앞 기간). 그 기간에 적은 것이 하나도 없으면 비교를 숨긴다.
+ */
+export function SheetGlance(props: { person: string; range: Range; prev: Range | null; prevName: string }) {
   const { range, prev } = props
   const unit = unitOf(range)
   const allRecs = useRows('symptom_record', { person_id: props.person }, 'local_date desc', 1000)
@@ -797,9 +808,6 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
   const doses = useDayDoses(props.person, range)
   const recs = recsIn(allRecs, range)
   const prevRecs = prev ? recsIn(allRecs, prev) : []
-  const hasPrev =
-    !!prev &&
-    (prevRecs.length > 0 || noSymptom.some((n) => String(n.local_date) >= prev.from && String(n.local_date) <= prev.to))
   const bks = buckets(range, unit)
   const prevBks = prev ? buckets(prev, unit) : []
   const noted = new Set([
@@ -809,26 +817,63 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
   const cur: (PainCell | null)[] = painCells(recs, bks, unit).map((c, i) =>
     unit === 'day' && !noted.has(bks[i].from) ? null : c,
   )
-  const prevCells = hasPrev
+  const prevCells = prev
     ? bks.map((_, i) => painCells(prevRecs, prevBks.slice(i, i + 1), unit)[0] ?? { n: 0, sev: 0 })
     : null
+  const g = glance(recs)
+  const pg = glance(prevRecs)
+  const word3 = recs.some((r) => isWord3(r.severity_word))
+  const topWord = (r: Row) => (isWord3(r.severity_word) ? WORD3[String(r.severity_word)] : String(Number(r.severity)))
+  const when = whenOf(recs)
+  const whenMax = Math.max(1, ...when)
   return (
     <>
       <GlanceAll
         dose={doses ? doseSum(doses, range) : null}
-        count={glance(recs).count}
-        prevCount={hasPrev ? glance(prevRecs).count : null}
-        prevName="지난번"
+        count={g.count}
+        prevCount={prev ? pg.count : null}
+        prevName={props.prevName}
         split={daySplit(recs, noSymptom, range)}
       />
+      <section className="card hx-glance" data-testid="X9-cells">
+        <div className="hx-cells">
+          <div>
+            <small>아픈 날</small>
+            <Versus prev={prev ? String(pg.days) : null} cur={`${g.days}일`} />
+          </div>
+          <div>
+            <small>{word3 ? '가장 셀 때' : '세기 평균(1~5)'}</small>
+            {word3 ? (
+              <Versus prev={prev && pg.top ? topWord(pg.top) : null} cur={g.top ? topWord(g.top) : '모름'} />
+            ) : (
+              <Versus prev={prev && pg.avg !== null ? sevText(pg.avg) : null} cur={sevText(g.avg)} />
+            )}
+          </div>
+        </div>
+      </section>
       <FlowChart
         bks={bks}
         cur={cur}
         prev={prevCells}
         miss={doses ? missCells(doses, bks) : bks.map(() => 0)}
-        prevName="지난번 진료 사이"
+        prevName={props.prevName}
         day={unit === 'day'}
       />
+      {recs.length > 0 && (
+        <>
+          <div className="hx-sec">
+            <b>주로 언제(아픈 것이 시작된 때 · 횟수)</b>
+          </div>
+          <section className="card hx-when" aria-label="주로 언제">
+            {WHEN.map((l, i) => (
+              <div key={l}>
+                <b className={`lv${when[i] ? Math.max(1, Math.ceil((when[i] / whenMax) * 4)) : 0}`}>{when[i] || ''}</b>
+                <small>{l}</small>
+              </div>
+            ))}
+          </section>
+        </>
+      )}
     </>
   )
 }

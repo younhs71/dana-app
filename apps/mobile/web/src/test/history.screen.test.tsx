@@ -141,5 +141,54 @@ describe('진료 한 장 X9', () => {
     expect(screen.getByTestId('HX-band').textContent).toMatch(/아픈 날\s*1일/)
     expect(screen.getByTestId('HX-flow')).toBeTruthy()
     expect(text()).not.toMatch(/좋아졌|나빠졌|늘었|줄었/)
+    expect(text()).not.toContain('견줌:')
+    expect(screen.getByTestId('X9-how').textContent).toContain('모든 숫자는 이 앱에 적은 기록만 센 것이에요')
+  })
+  it('UT-X9-HX2: 앞 기간에 적은 것이 있으면 견줄 기간을 밝히고 "앞 숫자 → 이번"(아픈 횟수 · 아픈 날 · 세기 평균 · 아픈 곳마다)', async () => {
+    const { ctx, me } = await selfCtx()
+    await pain(ctx, me, 1, 4)
+    await pain(ctx, me, 2, 2)
+    await pain(ctx, me, 40, 2)
+    renderWith(<VisitSheet visitId={null} onBack={vi.fn()} />, ctx, me, me)
+    await act(async () => settle(80))
+    expect(screen.getByTestId('X9-range').textContent).toMatch(
+      /이번: .+ · 30일 \(지난 진료가 없어 최근 30일\)견줌: .+ · 30일 \(앞 30일\)/,
+    )
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수 · 앞 30일과 비교1회→2회/)
+    expect(screen.getByTestId('X9-cells').textContent).toMatch(/아픈 날1→2일세기 평균\(1~5\)2→3/)
+    expect(text()).toContain('2일 · 2번 · 가장 셀 때 4/5 · 앞 30일 1번')
+    expect(screen.getByTestId('X9-how').textContent).toContain('앞 숫자 → 이번 숫자')
+  })
+  it('UT-X9-HX3: 약 묶음 줄도 지난 기록과 같은 계산 — 기록 줄이 없는 지난 회차까지 "시각이 지난 m회 중 … 기록 없음 n"', async () => {
+    const { ctx, me } = await selfCtx()
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '아침 약', status: 'active' })
+    const med = newId()
+    await ctx.store.write('medication', { id: med, person_id: me, bundle_id: b, name: 'A약', amount: 1, unit: '정' })
+    const sch = newId()
+    await ctx.store.write('dose_schedule', {
+      id: sch,
+      person_id: me,
+      bundle_id: b,
+      fixed_time: '00:00',
+      starts_date: addDays(todayIso(), -2),
+      ends_date: null,
+    })
+    await ctx.store.write('schedule_item', {
+      id: newId(),
+      person_id: me,
+      schedule_id: sch,
+      medication_id: med,
+      amount: 1,
+    })
+    renderWith(<VisitSheet visitId={null} onBack={vi.fn()} />, ctx, me, me)
+    await act(async () => settle(120))
+    const dose = screen.getByTestId('HX-dose').textContent ?? ''
+    const m = /(\d+)\/(\d+)회/.exec(dose)!
+    const lines = [...document.querySelectorAll('[data-testid="X9-med"]')].map((e) => e.textContent ?? '')
+    const total = lines.reduce((a, l) => a + Number(/시각이 지난 (\d+)회/.exec(l)?.[1] ?? 0), 0)
+    expect(Number(m[2])).toBe(3)
+    expect(total).toBe(3)
+    expect(lines.join(' ')).toContain('기록 없음 3')
   })
 })

@@ -7,7 +7,8 @@ import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
-import { SheetGlance } from './History'
+import { SheetGlance, useDayDoses } from './History'
+import { before as rangeBefore, bundleSum, daysIn, recsIn } from '../data/history'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -353,6 +354,21 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
         n: 1,
       })
   }
+  // 견줄 기간: 지난번 진료 사이(지난 진료의 앞 진료가 있을 때), 없으면 같은 길이의 바로 앞 기간. 그 기간에 적은 것이 없으면 견주지 않음
+  const range = { from, to }
+  const cmpWant = prev2
+    ? { from: addDays(localDate(String(prev2.starts_at)), 1), to: addDays(from, -1) }
+    : rangeBefore(range)
+  const cmpRecs = recsIn(records, cmpWant)
+  const cmp =
+    cmpRecs.length > 0 ||
+    noSymptom.some((n) => !n.deleted_at && String(n.local_date) >= cmpWant.from && String(n.local_date) <= cmpWant.to)
+      ? cmpWant
+      : null
+  const cmpName = prev2 ? '지난번 진료 사이' : `앞 ${daysIn(range)}일`
+  // 약 묶음 줄: 지난 기록과 같은 계산(시각이 지난 회차 전부가 분모, 12/20 결정) — 기록 줄이 없는 지난 회차도 '기록 없음'
+  const planned = bundleSum(useDayDoses(person, range) ?? [], range)
+  const noneOf = (m: { bundleId: string; none: number }) => Math.max(m.none, planned[m.bundleId]?.none ?? 0)
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
@@ -360,6 +376,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const todayDoses = useDoses()
   const today = to === todayIso() ? todayDoses.map((d) => ({ ...d, date: to })) : []
   const s = summarize({ today, records, noSymptom, occurrences, bundles, person, exceptions, medications }, from, to)
+  // 기록 줄이 하나도 없는 묶음(전부 기록 없음)
+  const extra = Object.entries(planned).filter(([id, v]) => v.none > 0 && !s.meds.some((m) => m.bundleId === id))
   // OP7·OP8 병 이름 · 진단받은 해(진료 한 장 맨 위)
   const who = person === app.me ? '' : ` · ${nameOf(app.persons, person)}`
   const conds = conditionsOf(app.persons.find((p) => p.id === person)?.conditions)
@@ -382,14 +400,29 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     const memo = prevMemo
       ? `[지난 진료(${monthDay(localDate(String(prev!.starts_at)))}) 때 들은 말]\n${prevMemo}\n\n`
       : ''
-    const text = (head ? `${head}\n` : '') + memo + sheetText(s, monthDay)
+    // 지난 기록과 같은 숫자: 아픈 횟수(견줄 기간이 있으면 나란히) + 숫자 기준 한 줄
+    const count = recsIn(records, range).length
+    const glance =
+      `[한눈에] 아픈 횟수 ${count}회` +
+      (cmp ? ` (${cmpName} ${monthDay(cmp.from)} ~ ${monthDay(cmp.to)}: ${cmpRecs.length}회)` : '') +
+      '\n'
+    const how = '\n\n숫자는 이 앱에 적은 기록만 센 것이에요. 기록 없음은 적지 않아 알 수 없는 회차예요.'
+    const text = (head ? `${head}\n` : '') + memo + glance + sheetText(s, monthDay) + how
     await shareText(text)
   }
 
   const body = (
     <div className={full ? 'sheet-full' : ''} style={full ? { fontSize: '1.25em' } : undefined}>
-      <p className="sub">
-        {monthDay(from)} ~ {monthDay(to)}
+      <p className="sub" data-testid="X9-range">
+        이번: {monthDay(from)} ~ {monthDay(to)} · {daysIn(range)}일
+        {prev ? ' (지난 진료 다음 날부터)' : ' (지난 진료가 없어 최근 30일)'}
+        {cmp && (
+          <>
+            <br />
+            견줌: {monthDay(cmp.from)} ~ {monthDay(cmp.to)} · {daysIn(cmp)}일 ({cmpName}
+            {daysIn(cmp) !== daysIn(range) ? ' · 기간 길이가 달라요' : ''})
+          </>
+        )}
       </p>
       {conds.length > 0 && <p>{conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')}</p>}
       {prevMemo && (
@@ -399,24 +432,21 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '6px 0 0' }}>{prevMemo}</p>
         </div>
       )}
-      <SheetGlance
-        person={person}
-        range={{ from, to }}
-        prev={prev && prev2 ? { from: addDays(localDate(String(prev2.starts_at)), 1), to: addDays(from, -1) } : null}
-      />
+      <SheetGlance person={person} range={range} prev={cmp} prevName={cmpName} />
       <h3>아픈 곳</h3>
       {s.places.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.places.map((p) => (
-        <div key={p.placeId} className="row card">
-          <strong className="grow">{p.name}</strong>
-          <span>
+        <div key={p.placeId} className="card" data-testid="X9-place">
+          <strong className="one-line">{p.name}</strong>
+          <div className="sub">
             {p.days}일 · {p.times}번 · 가장 셀 때 {topText(p)}
-          </span>
+            {cmp && ` · ${cmpName} ${cmpRecs.filter((r) => String(r.place_id) === p.placeId).length}번`}
+          </div>
         </div>
       ))}
       {s.noSymptomDays > 0 && <p className="sub">아픈 곳 없었던 날 {s.noSymptomDays}일</p>}
       <h3>약</h3>
-      {s.meds.length === 0 && <p className="sub">기록이 없어요</p>}
+      {s.meds.length === 0 && extra.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.meds.map((m) => (
         // 갭분석 t1528: 묶음 이름은 한 줄(넘치면 …), 숫자는 아래 줄 — '오늘 남음'이 붙어도 이름이 세로로 꺾이지 않게
         <div key={m.bundleId} className="card" data-testid="X9-med">
@@ -424,9 +454,17 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
             {m.name}
           </strong>
           <div className="sub">
-            먹음 {m.taken}
-            {partialText(m)} · 안 먹음 {m.notTaken} · 기록 없음 {m.none}
+            {planned[m.bundleId] ? `시각이 지난 ${planned[m.bundleId].total}회 중 ` : ''}먹음 {m.taken}
+            {partialText(m)} · 안 먹음 {m.notTaken} · 기록 없음 {noneOf(m)}
             {m.later > 0 && ` · 오늘 남음 ${m.later}`}
+          </div>
+        </div>
+      ))}
+      {extra.map(([id, v]) => (
+        <div key={id} className="card" data-testid="X9-med">
+          <strong className="one-line">{String(bundles.find((b) => b.id === id)?.name ?? '약')}</strong>
+          <div className="sub">
+            시각이 지난 {v.total}회 중 먹음 0 · 안 먹음 0 · 기록 없음 {v.none}
           </div>
         </div>
       ))}
@@ -447,6 +485,30 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       <p className="sub">
         적은 이: 직접 {s.writers.self} · 보호자 {s.writers.guardian}
       </p>
+      <h3>숫자 읽는 법</h3>
+      <div className="card x9-how" data-testid="X9-how">
+        <p>모든 숫자는 이 앱에 적은 기록만 센 것이에요. 적지 않은 일은 들어 있지 않아요.</p>
+        <p>
+          <b>아픈 횟수</b> 아픈 곳을 적은 기록 수(하루에 여러 번 적으면 여러 번).
+        </p>
+        <p>
+          <b>아픈 날 · 없었어요 · 안 적은 날</b> 아픈 곳을 한 번이라도 적은 날 · &lsquo;아픈 곳 없었어요&rsquo;라고 적은
+          날 · 둘 다 적지 않은 날. 안 적은 날은 아팠는지 알 수 없는 날이에요.
+        </p>
+        <p>
+          <b>세기</b> 적을 때 스스로 고른 값(1 가장 약함 ~ 5 가장 셈). 평균은 세기를 적은 기록만으로 냈어요.
+        </p>
+        <p>
+          <b>약 n/m회</b> 약 시각이 지난 m회 가운데 &lsquo;먹었어요&rsquo;라고 적은 n회. <b>안 적음 · 기록 없음</b>은
+          아무것도 적지 않은 회차라서 먹었는지 알 수 없어요.
+        </p>
+        {cmp && (
+          <p>
+            <b>앞 숫자 → 이번 숫자</b> 앞 숫자는 {cmpName}({monthDay(cmp.from)} ~ {monthDay(cmp.to)}), 뒤 숫자는 이번
+            기간이에요. 약은 견주지 않아요.
+          </p>
+        )}
+      </div>
     </div>
   )
 

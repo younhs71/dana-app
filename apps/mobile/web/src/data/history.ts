@@ -148,6 +148,20 @@ export interface DayDose {
   total: number
   taken: number
   missing: { id: string; name: string; time: string }[]
+  /** 약 묶음마다: 시각이 지난 회차 수 · 기록 없는 회차 수(진료 한 장의 묶음 줄) */
+  bundles?: Record<string, { total: number; none: number }>
+}
+
+/** 기간 안 묶음마다 합(시각이 지난 회차 · 기록 없는 회차) */
+export function bundleSum(days: DayDose[], r: Range): Record<string, { total: number; none: number }> {
+  const out: Record<string, { total: number; none: number }> = {}
+  for (const d of days.filter((x) => inR(x.date, r)))
+    for (const [id, v] of Object.entries(d.bundles ?? {})) {
+      const o = (out[id] ??= { total: 0, none: 0 })
+      o.total += v.total
+      o.none += v.none
+    }
+  return out
 }
 
 export function doseSum(days: DayDose[], r: Range) {
