@@ -5,7 +5,7 @@ import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { ChatRoom } from '../screens/ChatRoom'
-import { Trend } from '../screens/Records'
+import { DayRecords } from '../screens/Body'
 import { FamilyList } from '../screens/Settings'
 import { renderWith } from './render'
 import { selfCtx, settle } from './scenarioKit'
@@ -70,19 +70,19 @@ describe('F4 응원 보내기 시트(D-758-05)', () => {
 })
 
 describe('R2 문구', () => {
-  it('UT-R2-03: 지난 진료가 없어도 "진료 사이"가 보이고 30일로 센다는 안내', async () => {
+  it('UT-R2-03: 지난 진료가 없으면 "지난 진료 뒤"가 보이지 않음(명세 v4.35)', async () => {
     const { ctx, me } = await selfCtx()
-    renderWith(<Trend person={me} />, ctx, me, me)
+    renderWith(<DayRecords onBack={vi.fn()} initial="pain" />, ctx, me, me)
     await settle(60)
-    await click(screen.getByRole('button', { name: '진료 사이' }))
-    expect(screen.getByText(/아직 지난 진료가 없어 30일로/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '30일' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '지난 진료 뒤' })).toBeNull()
   })
-  it('UT-R2-06: "아픈 곳 없었어요 n일 · 안 적은 날 m일"', async () => {
+  it('UT-R2-06: 날짜 나눔 띠 "아픈 날 n일 · 없었어요 n일 · 안 적은 날 m일"', async () => {
     const { ctx, me } = await selfCtx()
     await ctx.store.write('no_symptom_day', { id: newId(), person_id: me, local_date: addDays(todayIso(), -2) })
-    renderWith(<Trend person={me} />, ctx, me, me)
+    renderWith(<DayRecords onBack={vi.fn()} initial="pain" />, ctx, me, me)
     await settle(60)
-    expect(document.body.textContent).toMatch(/아픈 곳 없었어요 1일 · 안 적은 날 \d+일/)
+    expect(screen.getByTestId('HX-band').textContent).toMatch(/아픈 날\s*0일\s*없었어요\s*1일\s*안 적은 날\s*29일/)
   })
 })
 

@@ -1,0 +1,187 @@
+import { addDays } from '../app/time'
+import type { Row } from '../bridge/core'
+
+/**
+ * 지난 기록(R1w~R4q) · 진료 한 장(X9) 숫자 계산 — 화면명세 v4.35 '지난 기록 공통'.
+ * 판단하지 않는다: 앞 기간 숫자와 이번 숫자를 나란히 둘 뿐, 좋아짐 · 나빠짐을 정하지 않는다.
+ */
+export interface Range {
+  from: string
+  to: string
+}
+export type Unit = 'day' | 'week' | 'month'
+export interface Bucket extends Range {
+  label: string
+}
+
+export const daysIn = (r: Range) => Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) + 1
+
+/** 흐름 단위: 7일 = 날마다, 8~60일 = 주마다, 그보다 길면 달마다 */
+export const unitOf = (r: Range): Unit => (daysIn(r) <= 7 ? 'day' : daysIn(r) <= 60 ? 'week' : 'month')
+
+/** 같은 길이의 바로 앞 기간 */
+export const before = (r: Range): Range => ({ from: addDays(r.from, -daysIn(r)), to: addDays(r.from, -1) })
+
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`
+const WEEK = '일월화수목금토'
+
+export function buckets(r: Range, unit: Unit = unitOf(r)): Bucket[] {
+  const out: Bucket[] = []
+  if (unit === 'day') {
+    for (let d = r.from; d <= r.to; d = addDays(d, 1))
+      out.push({ from: d, to: d, label: `${WEEK[new Date(`${d}T00:00`).getDay()]} ${Number(d.slice(8))}` })
+  } else if (unit === 'week') {
+    for (let d = r.from; d <= r.to; d = addDays(d, 7)) {
+      const end = addDays(d, 6)
+      out.push({ from: d, to: end > r.to ? r.to : end, label: md(d) })
+    }
+  } else {
+    for (let d = r.from; d <= r.to;) {
+      const next = `${addDays(`${d.slice(0, 7)}-01`, 32).slice(0, 7)}-01`
+      const end = addDays(next, -1)
+      out.push({ from: d, to: end > r.to ? r.to : end, label: `${Number(d.slice(5, 7))}월` })
+      d = next
+    }
+  }
+  return out
+}
+
+const inR = (d: unknown, r: Range) => typeof d === 'string' && d >= r.from && d <= r.to
+const sevOf = (r: Row) => (r.severity === null || r.severity === undefined ? null : Number(r.severity))
+
+export const recsIn = (recs: Row[], r: Range, place?: string | null) =>
+  recs.filter((x) => !x.deleted_at && inR(x.local_date, r) && (!place || String(x.place_name) === place))
+
+export interface PainCell {
+  /** 횟수 */
+  n: number
+  /** 세기: 날 = 그날 가장 센 세기, 주 · 달 = 세기 평균(세기를 적은 기록만). 없으면 0 */
+  sev: number
+}
+
+export function painCells(recs: Row[], bks: Bucket[], unit: Unit): PainCell[] {
+  return bks.map((b) => {
+    const rs = recs.filter((x) => inR(x.local_date, b))
+    const known = rs.map(sevOf).filter((x): x is number => x !== null)
+    const sev = !known.length
+      ? 0
+      : unit === 'day'
+        ? Math.max(...known)
+        : known.reduce((a, c) => a + c, 0) / known.length
+    return { n: rs.length, sev }
+  })
+}
+
+export interface Glance {
+  count: number
+  days: number
+  /** 세기 평균(세기를 적은 기록만), 없으면 null */
+  avg: number | null
+  top: Row | null
+}
+
+export function glance(recs: Row[]): Glance {
+  const known = recs.filter((x) => sevOf(x) !== null)
+  return {
+    count: recs.length,
+    days: new Set(recs.map((x) => String(x.local_date))).size,
+    avg: known.length ? known.reduce((a, c) => a + Number(c.severity), 0) / known.length : null,
+    top: known.length ? known.reduce((a, c) => (Number(c.severity) > Number(a.severity) ? c : a), known[0]) : null,
+  }
+}
+
+/** 날짜 나눔: 아픈 날 · 아픈 곳 없었어요 · 안 적은 날(합 = 기간 일수). D-084: 아픈 곳을 적은 날은 '없었어요'로 세지 않음 */
+export function daySplit(recs: Row[], noSymptom: Row[], r: Range) {
+  const pain = new Set(recs.map((x) => String(x.local_date)))
+  const none = new Set(
+    noSymptom
+      .filter((x) => !x.deleted_at && inR(x.local_date, r) && !pain.has(String(x.local_date)))
+      .map((x) => String(x.local_date)),
+  )
+  return { pain: pain.size, none: none.size, blank: Math.max(0, daysIn(r) - pain.size - none.size) }
+}
+
+/** 주로 언제 5칸: 아침 5~11 · 점심 11~14 · 오후 14~18 · 저녁 18~22 · 밤 */
+export const WHEN = ['아침', '점심', '오후', '저녁', '밤']
+export function whenOf(recs: Row[]): number[] {
+  const out = [0, 0, 0, 0, 0]
+  for (const r of recs) {
+    const h = new Date(String(r.started_at)).getHours()
+    out[h >= 5 && h < 11 ? 0 : h >= 11 && h < 14 ? 1 : h >= 14 && h < 18 ? 2 : h >= 18 && h < 22 ? 3 : 4]++
+  }
+  return out
+}
+
+export interface PlaceRow {
+  name: string
+  cur: number
+  prev: number
+  avg: number | null
+}
+
+/** 아픈 곳마다 표: 이번 횟수 많은 순 */
+export function placeTable(cur: Row[], prev: Row[]): PlaceRow[] {
+  const names = [...new Set(cur.map((x) => String(x.place_name)))]
+  return names
+    .map((name) => {
+      const mine = cur.filter((x) => String(x.place_name) === name)
+      return {
+        name,
+        cur: mine.length,
+        prev: prev.filter((x) => String(x.place_name) === name).length,
+        avg: glance(mine).avg,
+      }
+    })
+    .sort((a, b) => b.cur - a.cur || a.name.localeCompare(b.name))
+}
+
+/** 기록 목록 순서: 센 순(세기 큰 것 → 최근) · 일자 순(최근부터) */
+export function sortRecs(recs: Row[], by: 'sev' | 'date'): Row[] {
+  const date = (a: Row, b: Row) =>
+    String(b.started_at ?? b.local_date).localeCompare(String(a.started_at ?? a.local_date))
+  return [...recs].sort(by === 'date' ? date : (a, b) => (sevOf(b) ?? 0) - (sevOf(a) ?? 0) || date(a, b))
+}
+
+/** 그날 약: 시각이 지난 회차 수 · 먹은 수 · 기록 없는 회차 */
+export interface DayDose {
+  date: string
+  total: number
+  taken: number
+  missing: { id: string; name: string; time: string }[]
+  /** 약 묶음마다: 시각이 지난 회차 수 · 기록 없는 회차 수(진료 한 장의 묶음 줄) */
+  bundles?: Record<string, { total: number; none: number }>
+}
+
+/** 기간 안 묶음마다 합(시각이 지난 회차 · 기록 없는 회차) */
+export function bundleSum(days: DayDose[], r: Range): Record<string, { total: number; none: number }> {
+  const out: Record<string, { total: number; none: number }> = {}
+  for (const d of days.filter((x) => inR(x.date, r)))
+    for (const [id, v] of Object.entries(d.bundles ?? {})) {
+      const o = (out[id] ??= { total: 0, none: 0 })
+      o.total += v.total
+      o.none += v.none
+    }
+  return out
+}
+
+export function doseSum(days: DayDose[], r: Range) {
+  const ds = days.filter((d) => inR(d.date, r))
+  return {
+    total: ds.reduce((a, d) => a + d.total, 0),
+    taken: ds.reduce((a, d) => a + d.taken, 0),
+    missing: ds.reduce((a, d) => a + d.missing.length, 0),
+  }
+}
+
+/** '약 안 적음' 줄: 칸마다 기록 없는 회차 수 */
+export const missCells = (days: DayDose[], bks: Bucket[]) => bks.map((b) => doseSum(days, b).missing)
+
+/** 세기 숫자 표기: 소수 한 자리('/5' 없이) */
+export const sevText = (n: number | null) => (n === null ? '모름' : Number.isInteger(n) ? String(n) : n.toFixed(1))
+
+export const rangeText = (r: Range) => {
+  const f = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`
+  return r.from === r.to
+    ? f(r.from)
+    : `${f(r.from)} ~ ${r.from.slice(0, 7) === r.to.slice(0, 7) ? `${Number(r.to.slice(8))}일` : f(r.to)}`
+}
