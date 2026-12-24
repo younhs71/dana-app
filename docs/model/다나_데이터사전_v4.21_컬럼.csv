@@ -955,3 +955,13 @@ setting_meta,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 00
 setting_meta,created_by,만든 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
 setting_meta,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
 setting_meta,updated_by,고친 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
+person_identity,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,안(v4.21),맞음
+person_identity,person_id,이 계정의 사람,uuid,Y,,FK person.id,-,P-7b,안(v4.21),맞음
+person_identity,provider,로그인 제공자 google,text,Y,'google',CHECK 1값(확장 예약),-,P-7b,안(v4.21),맞음
+person_identity,subject_hash,제공자 사용자 ID(sub)의 HMAC-SHA256,text(64),Y,,UNIQUE(provider; subject_hash) WHERE revoked_at IS NULL,-,P-7b · IDENTITY_PEPPER,안(v4.21),_hash
+person_identity,email_hint,가린 이메일(화면 표시용),bytea,N,null,,E,X7g,안(v4.21),맞음
+person_identity,linked_device_id,연결한 폰,uuid,N,null,FK device.id,-,5.1,안(v4.21),_id
+person_identity,linked_at,연결한 때,timestamptz,Y,now(),,-,5.1,안(v4.21),_at
+person_identity,last_auth_at,마지막 인증 때,timestamptz,N,null,,-,5.1,안(v4.21),_at
+person_identity,revoked_at,끊은 때,timestamptz,N,null,,-,X7g,안(v4.21),_at
+person_identity,revoke_reason,끊은 이유 user/admin/erase,text(20),N,null,CHECK 3값,-,P-7g,안(v4.21),맞음
