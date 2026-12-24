@@ -5,7 +5,6 @@ import { newId, todayIso } from '../data/store'
 import { NeedNetwork, ServerError } from '../data/people'
 import { DayRecords, NightClose, PlaceList, SymptomRecord } from '../screens/Body'
 import { Onboarding } from '../screens/Onboarding'
-import { Trend } from '../screens/Records'
 import { makeCtx, renderWith } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
@@ -125,10 +124,10 @@ describe('IT-R 아픈 곳 · 지난 기록', () => {
     expect(screen.getAllByText(/아픈 곳 없었어요/).length).toBeGreaterThan(0)
     expect(screen.queryByText(/아픈 곳 기록이 없어요/)).toBeNull()
     document.body.innerHTML = ''
-    // R2: "아픈 곳 없었어요 1일 · 안 적은 날 n일"
-    renderWith(<Trend person={me} />, ctx, me, me)
+    // R2m: 날짜 나눔 띠 "없었어요 1일 · 안 적은 날 29일"
+    renderWith(<DayRecords onBack={vi.fn()} initial="pain" />, ctx, me, me)
     await settle(60)
-    expect(document.body.textContent).toMatch(/아픈 곳 없었어요 1일 · 안 적은 날 \d+일/)
+    expect(screen.getByTestId('HX-band').textContent).toMatch(/없었어요\s*1일\s*안 적은 날\s*29일/)
   })
   it('IT-R-057N: 어제 기록이 없으면 R1은 "아픈 곳 기록이 없어요"로 오늘과 다르게 보인다', async () => {
     const { ctx, me } = await selfCtx()
