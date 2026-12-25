@@ -219,6 +219,24 @@ def mermaid(onto: dict) -> str:
         out.append(f'  {n["id"]}["{n["ko"]}{w}{extra}"]')
     out += [f"  {a} --> {b}" for a, b in onto["lineage"]["edges"]]
     out += ["```", ""]
+    dyn = onto.get("dynamics")
+    if dyn:  # v4.2: 상태 변화 · 프로세스(회원 · 초대 · 폰 · 동의부터)
+        out += ["## 상태 변화", ""]
+        for st in dyn.get("states", []):
+            ko = {v["id"]: v["ko"] for v in st["values"]}
+            out += [f"### {st['ko']} ({st['concept']})", "", "```mermaid", "stateDiagram-v2"]
+            out += [f'  {v["id"]}: {v["ko"]}' for v in st["values"]]
+            out += [f"  {m['from']} --> {m['to']}: {m['when'].replace(':', ' ')}" for m in st["moves"]]
+            out += ["```", ""]
+            assert all(m["from"] in ko and m["to"] in ko for m in st["moves"])
+        out += ["## 프로세스", ""]
+        for p in dyn.get("processes", []):
+            out += [f"### {p['id']} {p['ko']}", "", "| 순서 | 누가 | 화면 | 하는 일 | 요청 | 바뀌는 개념 |", "|---|---|---|---|---|---|"]
+            out += [
+                f"| {x['n']} | {x['who']} | {x['screen']} | {x['does']} | {x.get('api', '-')} | {', '.join(cn[t]['ko'] for t in x['touch'])} |"
+                for x in p["steps"]
+            ]
+            out.append("")
     return "\n".join(out)
 
 
