@@ -21,6 +21,7 @@ import {
   lineId,
   linesFor,
   overlaps,
+  oldEnvelope,
   pending,
   perDay,
   repeatText,
@@ -245,7 +246,8 @@ export function MedNew(props: {
   // ── 시트 · 확인 창 ───────────────────────────────
   const [edit, setEdit] = useState<{ id: string | null; from: Step; cell?: string } | null>(null)
   const [special, setSpecial] = useState(false)
-  const [sumEdit, setSumEdit] = useState(false)
+  // 'start' = MN31o '날짜 고르기'로 연 것(저장하면 그 날짜로 답한 것)
+  const [sumEdit, setSumEdit] = useState<false | 'all' | 'start'>(false)
   const [confirm, setConfirm] = useState(false)
   const [cellKey, setCellKey] = useState<string | null>(null)
   const [askSame, setAskSame] = useState<{ med: DraftMed; line: DoseLine; from: number; to: number } | null>(null)
@@ -261,7 +263,7 @@ export function MedNew(props: {
   const [returnTo, setReturnTo] = useState<Step | null>(null)
 
   const cellList = cells(draft, lifeAt)
-  const left = pending(draft)
+  const left = pending(draft, todayIso())
   const end = draftEnd(draft, lifeAt)
 
   /** 저장 버튼: MN33(BR-07) → MNV(VR-01) → MN7 · MN34(BR-08) */
@@ -556,7 +558,10 @@ export function MedNew(props: {
                 lifeAt={lifeAt}
                 left={left.length}
                 end={end.date}
-                onSummary={() => setSumEdit(true)}
+                old={oldEnvelope(draft, todayIso())}
+                onStartToday={() => setDraft((d) => ({ ...d, startDate: todayIso(), startSure: true }))}
+                onStartPick={() => setSumEdit('start')}
+                onSummary={() => setSumEdit('all')}
                 onEdit={(c) => {
                   setCellKey(c.key)
                   go('MN52')
@@ -1022,7 +1027,8 @@ export function MedNew(props: {
           now={nowLocal}
           onClose={() => setSumEdit(false)}
           onSave={(d) => {
-            setDraft(d)
+            const answered = sumEdit === 'start' || d.startDate !== draft.startDate
+            setDraft(answered ? { ...d, startSure: true } : d)
             setSumEdit(false)
           }}
         />
@@ -1122,6 +1128,10 @@ function Result(props: {
   left: number
   end: string | null
   lifeAt: Partial<Record<Slot, string>>
+  /** MN31o 오래된 봉투면 받은 날 · 며칠분(노란 물음) */
+  old: { received: string; days: number } | null
+  onStartToday: () => void
+  onStartPick: () => void
   onSummary: () => void
   onEdit: (c: Cell) => void
   onRemove: (c: Cell) => void
@@ -1147,6 +1157,22 @@ function Result(props: {
           고치기
         </button>
       </div>
+      {props.old && (
+        <div className="confirm-box mn-ask" data-testid="MN31o-ask">
+          <b>이미 끝난 약일 수 있어요</b>
+          <span>
+            {monthDay(props.old.received)}에 받은 {props.old.days}일분이에요 · 언제부터 먹나요?
+          </span>
+          <div className="chips">
+            <button className="chip on" data-testid="MN31o-today" onClick={props.onStartToday}>
+              오늘부터
+            </button>
+            <button className="chip" data-testid="MN31o-pick" onClick={props.onStartPick}>
+              날짜 고르기 ›
+            </button>
+          </div>
+        </div>
+      )}
       {props.cells.map((c) => {
         const ask = c.items.find((x) => x.line?.askTime)
         if (ask && ask.line) {
