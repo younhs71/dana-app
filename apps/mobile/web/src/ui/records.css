@@ -12,7 +12,7 @@
 
 /* R3 얼마나 오래: S1과 같은 칩 다섯(B4 v4.49) */
 .chips.dur > .chip {
-  padding: 0 12px;
+  padding: 0 clamp(4px, calc((100vw - 320px) * 0.172), 12px);
   white-space: nowrap;
   font-size: calc(13px * var(--fs));
 }
