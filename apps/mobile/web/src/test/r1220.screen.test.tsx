@@ -10,7 +10,7 @@ import { memoryStore } from '../data/store'
 import { makeCtx, renderWith } from './render'
 
 /**
- * 12/20 단이 폰 오류 신고 묶음(R-1220-01 · 02 · 04 · 생활 시간 기본값 돌아감)
+ * 12/20 하늘이 폰 오류 신고 묶음(R-1220-01 · 02 · 04 · 생활 시간 기본값 돌아감)
  */
 const tap = async (id: string) => {
   await act(async () => {
@@ -77,7 +77,7 @@ describe('진단 기록(R-1220-04 · 희성님 12/20 09:25)', () => {
   })
 })
 
-describe('생활 시간이 기본값으로 돌아감(12/20 단이 폰)', () => {
+describe('생활 시간이 기본값으로 돌아감(12/20 하늘이 폰)', () => {
   it('UT-LIFE-01 같은 칸 줄이 있으면 새 줄을 만들지 않고 그 줄(옛 판이 폰에만 만든 줄 포함)을 모두 고친다', async () => {
     const store = memoryStore(() => 'p1')
     await store.write('life_time', { id: 'server-lunch', person_id: 'p1', slot: 'lunch', at_time: '12:30' })
