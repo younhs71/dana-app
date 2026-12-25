@@ -207,7 +207,12 @@ def test_switch_back_to_old_record_keeps_both(idn):  # noqa: ANN001
     assert out["person_id"] == old_id and out["released"] == 1
     assert [m["person_id"] for m in rows_of(second.pull_all(), "medication")] == [old_id]
     # 이 폰에서 쓰던 기록은 지우지 않는다
-    left = {str(x[0]).replace("-", "") for x in _sql("SELECT person_id FROM medication WHERE deleted_at IS NULL")}
+    from dana.access import bypass
+    from dana.db import session_factory
+
+    with session_factory()() as s, bypass(s):  # PostgreSQL 행 규칙(RLS)을 넘어 두 사람 것을 같이 본다
+        kept = s.execute(sa.text("SELECT person_id FROM medication WHERE deleted_at IS NULL")).all()
+    left = {str(x[0]).replace("-", "") for x in kept}
     assert left == {old_id.replace("-", ""), new_id.replace("-", "")}
 
 
