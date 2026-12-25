@@ -10,6 +10,7 @@ from dana.code_word import Words
 from dana.db import session_factory
 from dana.models import AdminAudit, CodeMeta, ErrorTally
 from tests.test_admin_a0 import get, token
+from tests.test_people_sync import _child_phone
 
 SRC = Path(__file__).parents[1] / "dana"
 HANGUL = re.compile(r"[가-힣]")
@@ -165,13 +166,14 @@ def test_trail_in_korean(words):
     ] == ("저녁(dinner)")
 
 
-def test_edited_name_flows_to_screens(admin):
+def test_edited_name_flows_to_screens(admin, family):
     """AT-ADM-WORD-06: ⑪에서 고친 이름이 감사 이력 · 실행 이력에 바로 나온다"""
     c, _ = admin
+    child = _child_phone(family)
     db = session_factory()()
     db.add(CodeMeta(grp="admin_audit.action", code="diag_read", name_ko="기록 살펴보기"))
     db.add(AdminAudit(action="diag_read", target="server", reason="시험", result="ok"))
-    history.push_logged(db, "00000000-0000-4000-8000-000000000001", "sync", False, "HTTP 404 UNREGISTERED")
+    history.push_logged(db, child.device_id, "sync", False, "HTTP 404 UNREGISTERED")
     hour = history.now().replace(minute=0, second=0, microsecond=0)
     db.add(ErrorTally(hour=hour, code="500", route="/v1/sync", count=1))
     db.commit()
