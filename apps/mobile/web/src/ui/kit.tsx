@@ -360,6 +360,8 @@ export function Choice(props: {
   tag?: string
   sub?: string
   icon?: string
+  /** 선 아이콘 대신 넣는 그림(예: Google G 로고 — 색을 바꾸지 않는다) */
+  pic?: string
   chev?: boolean
   /** 시험 이름표 역할(예 'self'). 화면 ID가 앞에 붙는다 */
   testid?: string
@@ -369,7 +371,7 @@ export function Choice(props: {
   // 고르는 칸(chev 없음)은 dana-b4.css v1.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미 + 먹색 아이콘 칸
   const cls = ['choice', props.on && 'on', props.lead && 'lead', props.chev && 'with-icon'].filter(Boolean).join(' ')
   const dot = <span className="dot" aria-hidden />
-  if (!props.icon && !props.chev)
+  if (!props.icon && !props.pic && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
         {/* dana-b4.css .choice는 가로 flex — 제목·설명을 한 칸에 묶어 위아래로(B0). 제목은 <b>(20) */}
@@ -382,6 +384,11 @@ export function Choice(props: {
     )
   return (
     <button className={cls} data-testid={id} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
+      {props.pic && (
+        <span className="icon pic" aria-hidden>
+          <img src={props.pic} alt="" />
+        </span>
+      )}
       {props.icon &&
         (props.chev ? (
           <Badge d={props.icon} small />

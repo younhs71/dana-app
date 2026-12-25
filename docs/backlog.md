@@ -179,7 +179,7 @@
 - [x] IDN-0 준비: Google Cloud 콘솔 동의 화면 · 웹 · 안드로이드 클라이언트 ID(희성님 12/25), 서버 설정 DANA_GOOGLE_CLIENT_IDS · 비밀 DANA_IDENTITY_PEPPER 배포 연결(IDN-2, 12/25 승인). 남음: 희성님 GitHub Secret DANA_IDENTITY_PEPPER 등록
 - [x] IDN-1 서버: 0057(account · account_identity · account_person · invite 칸 5개 · 값 더하기), /v1/identity(가입 · 끊기 · 불러오기 preview/restore · 상태), ID 토큰 검증(시험은 가짜 검증기), 설정 2개(account_nudge_days · family_requires_account 끔), 오류 IDN0001~0007 · FAM0012, 데이터 사전 v4.23
 - [ ] IDN-2 폰(APK, 코드 병합 끝 · 끝 기준은 실기기): Credential Manager 브리지(5판) · C1 토큰 분실 표시 · C6 안 보낸 기록 보관(PR #258은 12/19 먼저 병합됨). 남음: 실기기 S22 plus 확인(IDN-6)
-- [x] IDN-3 가입 · 불러오기 화면(OTA): OP5a 회원 가입 · OG1 · OGI · OGS · OGW · O03g · O03r · AC1 · AC2 · X7g · 스스로 알아채기 · 가입 동의 ⓪(12/25). 남음: 가입 동의 문구 법률 검토, O03r 이전 폰 이름, 새 폰 로그인 알림, 코드 화면 [QR 찍기], 실기기(IDN-6)
+- [x] IDN-3 가입 · 불러오기 화면(OTA): OP5a 회원 가입 · OG1 · OGI · OGS · OGW · O03g · O03r · AC1 · AC2 · X7g · 스스로 알아채기 · 가입 동의 ⓪(12/25). 남음: 가입 동의 문구 법률 검토, O03r 이전 폰 이름, 새 폰 로그인 알림, [QR 찍기] 실기기 확인(IDN-6), 실기기(IDN-6)
 - [ ] IDN-4 Google 주소 초대 · 기록 고르기 · 스위치 켬(두 폰 시험 뒤)
 - [x] FR-SYE-006 아픈 곳 사진 · 동영상(찍은 폰에만)(12/25, PR #352, 새 APK): S1m · S1p · S1v · X7dv. 남음: 실기기 카메라 · 720p 줄이기 · 갤러리 · 공유 창 확인, 진료 한 장(X9)에 사진 넣기는 하지 않음, 동의 문구 dana-1.2 법률 검토
 - [x] IDN-5 글 · 아이콘(53화면, PR #334)

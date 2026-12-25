@@ -255,13 +255,15 @@ describe('보호자 가입(OG1 · OGW)', () => {
 
 describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
   const toO03g = () => intro('O03-move', 'O03-next')
-  it('UT-O03g-V01: 버튼 3개 → 로그인 · 이전 폰 O03a · 둘 다 없어요 O03b. 기록이 없으면 그 자리에서 알림', async () => {
+  it('UT-O03g-V01: 위에서 고르고 [다음] → 로그인 · 이전 폰 O03a · 둘 다 없어요 O03b. 기록이 없으면 그 자리에서 알림', async () => {
     const a = fake()
     await start(a)
     await toO03g()
-    await tap('O03g-google')
+    await tap('O03g-next')
     expect(screen.getByRole('alert').textContent).toBe('이 계정에 다나 기록이 없어요')
     await tap('O03g-move')
+    expect(at()).toBe('O03g') // 고르기만 하고, 넘어가는 것은 아래 [다음]
+    await tap('O03g-next')
     expect(at()).toBe('O03a')
     await tap('O03a-back')
     await tap('O03g-none')
@@ -273,7 +275,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     const onDone = vi.fn()
     renderWith(<Onboarding onDone={onDone} />, makeCtx({ ...offlineInvites, accept }, a))
     await toO03g()
-    await tap('O03g-google')
+    await tap('O03g-next')
     await tap('O03g-back')
     await tap('O03-invited')
     await type('OGC-code', '123456')
@@ -284,7 +286,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
   it('UT-O03r-V01: 이름 · 마지막 사용 · 로그아웃 한 줄 · 하루 넘게 저장이 없으면 노랑 안내', async () => {
     await start(fake(REC))
     await toO03g()
-    await tap('O03g-google')
+    await tap('O03g-next')
     expect(at()).toBe('O03r')
     expect(screen.getByText('하늘이 님, 이 폰에서 계속 쓸까요?')).toBeTruthy()
     expect(screen.getByTestId('O03r-last').textContent).toMatch(/^어제 \d+:\d\d$/)
@@ -298,7 +300,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     a.restore.mockRejectedValueOnce(new AccountError('IDN0004'))
     const { onDone } = await start(a)
     await toO03g()
-    await tap('O03g-google')
+    await tap('O03g-next')
     expect(screen.queryByTestId('O03r-stale')).toBeNull()
     await tap('O03r-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
@@ -308,7 +310,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     const a = fake({ ...REC, old_phone: null })
     const { onDone } = await start(a)
     await toO03g()
-    await tap('O03g-google')
+    await tap('O03g-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
   })
   it('IT-AC-007E: 이전 폰도 계정도 없으면 못 하는 복구를 약속하지 않는다(운영팀 문구 없음) → 처음부터', async () => {
@@ -345,7 +347,7 @@ describe('스스로 알아채기 · 열쇠를 잃은 폰', () => {
   it('열쇠를 잃은 폰은 O03g부터, 같은 사람이면 이전 폰이 있어도 묻지 않는다', async () => {
     const { onDone } = await start(fake(REC), { lost: 'old' })
     expect(at()).toBe('O03g')
-    await tap('O03g-google')
+    await tap('O03g-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
   })
   it('startUp: 받기가 lost를 알리면 사본이 있어도 첫 실행으로(지우지 않음), 다시 켜도 같음', async () => {
