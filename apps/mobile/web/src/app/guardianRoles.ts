@@ -14,10 +14,10 @@ export type AlertStyle = 'push' | 'alarm'
 
 export const LEVELS: { value: AlertLevel; label: string }[] = [
   { value: 'every', label: '매번' },
-  { value: 'missed', label: '놓쳤을 때만' },
+  { value: 'missed', label: '약을 안 먹었을 때만' },
   { value: 'off', label: '안 받음' },
 ]
-export const LEVEL_LABEL: Record<AlertLevel, string> = { every: '매번', missed: '놓쳤을 때만', off: '안 받음' }
+export const LEVEL_LABEL: Record<AlertLevel, string> = { every: '매번', missed: '약을 안 먹었을 때만', off: '안 받음' }
 export const STYLE_LABEL: Record<AlertStyle, string> = { push: '소리 알림', alarm: '알람' }
 
 const on = (r: Row | undefined) => Boolean(r && !r.deleted_at && r.enabled !== false && r.enabled !== 0)

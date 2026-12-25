@@ -1980,7 +1980,7 @@ export function Onboarding(props: {
                   <small>
                     {guardNotif === false
                       ? '알림 꺼짐 · 설정에서 켤 수 있어요'
-                      : fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')}
+                      : fill('약을 안 먹었을 때만 · 약 시각 {late_min}분 뒤')}
                   </small>
                 </span>
               </div>

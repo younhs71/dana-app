@@ -135,8 +135,8 @@ export function RoleGuide(props: { msgs: Row[]; changeAlerts: () => void; seePeo
         ? {
             key: g.key,
             title: `일주일 동안 ${name} 알림이 많이 왔어요`,
-            sub: "'놓쳤을 때만'으로 줄일 수도 있어요",
-            primary: '놓쳤을 때만으로',
+            sub: "'약을 안 먹었을 때만'으로 줄일 수도 있어요",
+            primary: '약을 안 먹었을 때만으로',
             secondary: '그대로',
             onPrimary: async () => {
               await setAlertLevel(app.store, mine, { person, receiver: app.me! }, 'missed')

@@ -1410,7 +1410,7 @@ function PersonAlerts(props: { person: string }) {
                   {level === 'every'
                     ? '매번 · 약 시간마다 · 먹었을 때도'
                     : level === 'missed'
-                      ? fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')
+                      ? fill('약을 안 먹었을 때만 · 약 시각 {late_min}분 뒤')
                       : '안 받음 · 많이 아플 때는 아래에서'}
                 </small>
               </span>

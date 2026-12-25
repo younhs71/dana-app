@@ -18,7 +18,7 @@ import { agreeToShare, ShareBox } from '../ui/ShareConsent'
  * 받은 쪽이 수락해도 보낸 쪽이 확인하기 전에는 아무 기록도 오지 않는다(서버가 막는다).
  */
 
-const ALERT_WORD: Record<AlertMode, string> = { missed: '놓쳤을 때만', every: '매번', off: '받지 않음' }
+const ALERT_WORD: Record<AlertMode, string> = { missed: '약을 안 먹었을 때만', every: '매번', off: '받지 않음' }
 
 function inviteMessage(e: unknown): string {
   if (e instanceof InviteError) {
