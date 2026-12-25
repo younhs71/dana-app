@@ -404,6 +404,7 @@
   justify-content: space-between;
   padding: 12px 0;
   font-size: var(--t-body-lg);
+  line-height: 1.5;
 }
 .kv.wide > span:first-child {
   width: auto;
@@ -917,6 +918,13 @@
 }
 .account-sheet::before {
   margin-bottom: var(--s-1);
+}
+.account-sheet h2 {
+  line-height: 1.4;
+}
+/* 표 칸 안쪽 여백(와이어프레임 ACK · XMC: 4 16) */
+.account-sheet .group:has(.kv.wide) {
+  padding: var(--s-1) var(--s-4);
 }
 .account-sheet .btn + :is(.btn, .link) {
   margin-top: calc(-1 * var(--s-1));

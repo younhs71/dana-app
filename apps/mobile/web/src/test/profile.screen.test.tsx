@@ -157,6 +157,9 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
     expect(screen.getByText('나를 보는 가족')).toBeTruthy()
     expect(screen.getByText('아직 같이 보는 가족이 없어요')).toBeTruthy()
     expect(screen.getByTestId('X7L-invite').textContent).toBe('＋ 가족 초대')
+    // 보기만 하고 나가는 길(희성님 12/26 05:02): 닫기 = 앞 화면
+    fireEvent.click(screen.getByTestId('X7L-close'))
+    await waitFor(() => expect(document.querySelector('[data-screen-id="X7L"]')).toBeNull())
     expect(screen.getByRole('heading', { name: '연결 관리' })).toBeTruthy()
   })
   it('UT-X7L-02 환자+보호자: 엄마(서연) 줄 · 첫 글자 · 빼기 → 연결이 지워짐', async () => {

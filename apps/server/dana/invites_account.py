@@ -396,7 +396,7 @@ def accept(
     history.trace(db, f"invite:{row.id}", "invite_accept", device_id=actor.device_id)
     with bypass(db):
         who = row.guardian_name or "가족" if row.role == "guardian_phone" else alerts._name(db, target)
-        body = f"{who} 님이 초대에 응했어요\n확인하면 연결돼요"
+        body = f"{who} 님이 초대를 수락했어요\n확인하면 연결돼요"
         if alerts._post(db, target, f"invite:ack:{row.id}", body, actor.device_id) and row.created_by:
             actor.notify.add(str(row.created_by))
     return {"state": "waiting"}

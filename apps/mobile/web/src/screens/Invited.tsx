@@ -158,8 +158,8 @@ export function Received(props: {
       </TestScope>
     )
   if (step.at === 'pick') {
-    const mineTitle = patient ? '내 폰의 기록' : '내가 적은 기록'
-    const theirTitle = patient ? `${josa(inv.from, '가')} 적은 기록` : `${inv.person_name} 폰의 기록`
+    const mineTitle = patient ? '내 폰의 약 목록' : '내가 적은 약 목록'
+    const theirTitle = patient ? `${josa(inv.from, '가')} 적은 약 목록` : `${inv.person_name} 폰의 약 목록`
     const needShare = patient && pick === 'mine' // 내 기록을 가족과 나누게 되므로 ④를 여기서 받는다
     const box = (which: 'mine' | 'theirs', title: string, s: RecordSum) => (
       <Choice
@@ -183,7 +183,7 @@ export function Received(props: {
           footer={
             <>
               <Next
-                label="이 기록으로 연결하기"
+                label="이 목록으로 연결하기"
                 disabled={needShare && !share}
                 why="④에 동의해 주세요"
                 focus="agree-share"
@@ -204,9 +204,9 @@ export function Received(props: {
             </>
           }
         >
-          <Ask kicker="가족 연결" q="어느 기록으로 같이 쓸까요?" />
+          <Ask kicker="가족 연결" q="어느 약 목록을 같이 볼까요?" />
           {patient ? boxes.reverse() : boxes}
-          <p className="field-hint">고르지 않은 기록도 지우지 않고 보관해요</p>
+          <p className="field-hint">고르지 않은 목록도 지우지 않고 보관해요</p>
           {needShare && <ShareBox who="가족" on={share} onToggle={() => setShare((v) => !v)} />}
           <Fail text={err} />
         </Screen>
@@ -393,13 +393,13 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
   const c = sent.choice
   if (c) {
     const caller = sent.role === 'guardian_phone' // 내가 환자 쪽
-    const phone = { long: `${sent.person_name} 폰의 기록`, short: `${sent.person_name} 폰` }
+    const phone = { long: `${sent.person_name} 폰의 약 목록`, short: `${sent.person_name} 폰` }
     const wrote = caller
       ? {
-          long: `${josa(sent.relation || '가족', '가')} 적은 기록`,
-          short: `${josa(sent.relation || '가족', '가')} 적은 기록`,
+          long: `${josa(sent.relation || '가족', '가')} 적은 약 목록`,
+          short: `${josa(sent.relation || '가족', '가')} 적은 목록`,
         }
-      : { long: '내가 적은 기록', short: '내가 적은 기록' }
+      : { long: '내가 적은 약 목록', short: '내가 적은 목록' }
     const name = { mine: caller ? phone : wrote, theirs: caller ? wrote : phone }
     const other = c.pick === 'mine' ? 'theirs' : 'mine'
     return (
@@ -412,13 +412,13 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
         >
           <div className="group">
             <div className="kv wide">
-              <span>같이 쓸 기록</span>
+              <span>같이 볼 목록</span>
               <b data-testid="XMC-use">
                 {name[c.pick].short} · 약 {c[c.pick].meds}개
               </b>
             </div>
             <div className="kv wide">
-              <span>보관할 기록</span>
+              <span>보관할 목록</span>
               <b data-testid="XMC-keep">
                 {name[other].short} · 약 {c[other].meds}개
               </b>
@@ -427,7 +427,7 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
           <Fail text={err} />
           {ok}
           {c.can_change ? (
-            <Next label="다른 기록으로 할게요" testid="other" className="btn" onClick={() => link(other)} />
+            <Next label="다른 목록으로 할게요" testid="other" className="btn" onClick={() => link(other)} />
           ) : (
             <Next label="아니에요" testid="no" className="btn" onClick={no} />
           )}
@@ -438,7 +438,7 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
   return (
     <TestScope id="ACK">
       <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={props.onClose}>
-        <Ask kicker="가족 초대" q={`${who} 님이 초대에 응했어요. 맞나요?`} />
+        <Ask kicker="가족 초대" q={`${who} 님이 초대를 수락했어요. 맞나요?`} />
         <div className="group">
           {sent.accepted_name && (
             <div className="kv wide">
@@ -483,7 +483,7 @@ export function endText(p: Ended): string | null {
   if (p.state === 'cancelled') return '초대가 취소됐어요'
   if (p.state === 'expired') return '초대 기한이 지났어요'
   if (p.state !== 'linked' || !p.changed) return null
-  const kept = p.kept === 'mine' ? '내가 적은 기록' : `${p.person_name} 폰의 기록`
+  const kept = p.kept === 'mine' ? '내가 적은 약 목록' : `${p.person_name} 폰의 약 목록`
   return `${p.person_name} 님이 '${kept}'으로 정했어요`
 }
 
