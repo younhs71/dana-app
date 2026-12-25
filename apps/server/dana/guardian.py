@@ -162,6 +162,7 @@ def invite_unopened(db: Session, now: datetime, device: str) -> int:
     for r in db.execute(
         sa.select(inv).where(
             inv.c.status == "open",
+            inv.c.via == "link",  # Google 주소 초대는 링크가 없고 연결 관리에 '수락 기다리는 중'으로 보인다
             inv.c.opened_at.is_(None),
             inv.c.created_at <= now - timedelta(days=knobs.value(db, "invite_unopened_days")),
             inv.c.link_expires_at > now,

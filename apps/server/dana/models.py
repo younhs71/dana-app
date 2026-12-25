@@ -861,6 +861,8 @@ class AccountIdentity(Base):
     subject_hash: Mapped[str] = mapped_column(String(64))
     # 가린 이메일(yo***@gmail.com)을 연결한 사람의 키로 암호화(E). 원문 이메일 · 이름 · 사진은 두지 않는다
     email_hint: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # 주소 초대(invite.target_hash)와 맞추는 값(0058). 0057 때 가입한 줄은 다음에 Google을 확인할 때 채운다
+    email_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     linked_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
     linked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_auth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

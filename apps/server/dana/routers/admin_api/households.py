@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ... import errors, history, knobs, rows
+from ... import errors, history, identity, knobs, rows
 from ...access import bypass
 from ...code_word import Words
 from ...db import get_db
@@ -109,6 +109,7 @@ def _people(db: Session, people: list[str], root: str) -> list[dict]:
                 "relation_word": words.word("person.relation", row.relation) if row else "—",
                 "permission": PERMISSION_WORD.get(perm or "", "—") if cared is None and pid != root else "—",
                 "consent": _consents(db, pid),
+                "account": identity.hint_of(db, pid),  # ADM-IDN-02: 가린 주소만, 가입 전이면 null
             }
         )
     return out
@@ -173,13 +174,18 @@ def _invites(db: Session, people: list[str], now: datetime) -> list[dict]:
         .limit(10)
     ):
         status = r.status
-        if status == "open" and r.link_expires_at is not None and rows._aware(r.link_expires_at) <= now:
+        if status in ("open", "accepted") and r.link_expires_at is not None and rows._aware(r.link_expires_at) <= now:
             status = "expired"
         out.append(
             {
                 "created_at": history.as_iso(r.created_at),
                 "role_word": words.word("invite.role", r.role),
-                "method": knobs.fill(db, "링크 ({invite_days}일 · 1회) · 6자리 코드 ({code_minutes}분)"),
+                "method": knobs.fill(
+                    db,
+                    "Google 주소 ({invite_days}일 · 1회)"
+                    if r.via == "account"
+                    else "링크 ({invite_days}일 · 1회) · 6자리 코드 ({code_minutes}분)",
+                ),
                 "status": status,
                 "status_word": words.word("invite.status", status),
                 "used_at": history.as_iso(r.used_at),

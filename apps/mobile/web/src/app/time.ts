@@ -121,3 +121,9 @@ export function dayTime(at: string | null | undefined, now: Date = nowDate()): s
   const label = day === today ? '오늘' : day === addDays(today, -1) ? '어제' : monthDay(day)
   return `${label} ${hhmm(new Date(at).toISOString())}`
 }
+
+/** 날짜(YYYY-MM-DD) → '오늘' · '어제' · '12월 3일' */
+export function dayWord(day: string, now: Date = nowDate()): string {
+  const today = localDay(now.toISOString())
+  return day === today ? '오늘' : day === addDays(today, -1) ? '어제' : monthDay(day)
+}

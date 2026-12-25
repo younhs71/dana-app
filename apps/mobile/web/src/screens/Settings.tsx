@@ -1,3 +1,8 @@
+import { settle } from '../app/arrive'
+import type { Sent } from '../data/addressInvites'
+import { InviteError } from '../data/invites'
+import { AckSheet, sentName, useInbox } from './Invited'
+import { AccountSheet, useAccountStatus } from './Account'
 import { writeLine } from '../data/recordLines'
 import { clearPersonKeys } from '../app/personKeys'
 import { clearSupportLocal } from '../data/support'
@@ -40,7 +45,7 @@ import {
   type AlertLevel,
   type AlertStyle,
 } from '../app/guardianRoles'
-import { useFill } from '../data/settings'
+import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
@@ -848,13 +853,30 @@ export function FamilyList(props: {
   // X3의 줄을 그대로(나도 '(나)'로 보여 대신 적기 · 알림 받기를 본다)
   const shown = others
   const selfView = app.person === app.me
+  // IDN-4: 내가 보낸 Google 주소 초대(수락 기다리는 중 · 확인할 것) + 초대 앞의 가입(AC1)
+  const { box, reload } = useInbox()
+  const sent = box.sent.filter((x) => x.person_id === app.person)
+  const [ackOf, setAckOf] = useState<Sent | null>(null)
+  const [inviteFail, setInviteFail] = useState('')
+  const [joinFirst, setJoinFirst] = useState(false)
+  const acct = useAccountStatus()
+  // 아이 폰만 이을 사람은 가입이 필요 없다 → F2에서 가족을 부를 때 묻는다
+  const needJoin =
+    setting('family_requires_account') === 1 &&
+    acct.can &&
+    acct.status?.linked === false &&
+    subject?.phone_kind !== 'child'
   return (
     <Screen
       id="X7L"
       title="연결 관리"
       onBack={props.onBack}
       footer={
-        <button className="btn primary" data-testid="X7L-invite" onClick={props.invite}>
+        <button
+          className="btn primary"
+          data-testid="X7L-invite"
+          onClick={needJoin ? () => setJoinFirst(true) : props.invite}
+        >
           ＋ 가족 초대
         </button>
       }
@@ -922,6 +944,67 @@ export function FamilyList(props: {
             </div>
           ))}
         </div>
+      )}
+      {sent.length > 0 && (
+        <>
+          <p className="section">보낸 초대</p>
+          <div className="group">
+            {sent.map((x) => (
+              <div key={x.invite_id} className="row place-row" data-testid="X7L-sent">
+                <span className="grow">
+                  <strong>{sentName(x)}</strong>
+                  <br />
+                  <small className="sub">
+                    {x.state === 'confirm' ? '수락했어요 · 확인하면 연결돼요' : '수락 기다리는 중'}
+                  </small>
+                </span>
+                {x.state === 'confirm' ? (
+                  <button className="btn text" data-testid="X7L-ack" onClick={() => setAckOf(x)}>
+                    확인하기
+                  </button>
+                ) : (
+                  <button
+                    className="btn text"
+                    data-testid="X7L-cancel"
+                    onClick={() => {
+                      setInviteFail('')
+                      app.invites.address
+                        .cancel(x.invite_id)
+                        .catch((e) => setInviteFail(e instanceof InviteError ? '' : failMessage(e)))
+                        .finally(reload)
+                    }}
+                  >
+                    취소
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {inviteFail && (
+            <p className="notice" role="alert">
+              {inviteFail}
+            </p>
+          )}
+        </>
+      )}
+      {ackOf && (
+        <AckSheet
+          sent={ackOf}
+          onClose={() => setAckOf(null)}
+          onDone={(r) => {
+            setAckOf(null)
+            reload()
+            if (r) void settle(app, r.me, r.person_id)
+          }}
+        />
+      )}
+      {joinFirst && (
+        <AccountSheet
+          why="family"
+          onClose={() => setJoinFirst(false)}
+          onJoined={props.invite}
+          onSwitched={props.onBack}
+        />
       )}
       {mine.filter((l) => l.person_id !== app.me).length > 0 && (
         <>

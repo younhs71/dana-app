@@ -1,0 +1,531 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { josa } from '../app/josa'
+import { dayWord } from '../app/time'
+import { useApp, type App } from '../app/context'
+import type { AlertMode, Ended, Inbox, Incoming, Linked, Progress, RecordSum, Sent } from '../data/addressInvites'
+import { InviteError } from '../data/invites'
+import { failMessage, NeedNetwork } from '../data/people'
+import { Ask } from '../ui/intro'
+import { LineIcon } from '../ui/icons'
+import { JoinConsent } from '../ui/JoinConsent'
+import { Choice, Next, Screen, Sheet, TestScope } from '../ui/kit'
+import { agreeToShare, ShareBox } from '../ui/ShareConsent'
+
+/**
+ * Google 주소 초대를 받은 쪽(OGA · XM · 기다림)과 보낸 쪽의 마지막 확인(ACK · XMC) — B4 v4.58, 묶음 IDN-4.
+ * 받은 쪽이 수락해도 보낸 쪽이 확인하기 전에는 아무 기록도 오지 않는다(서버가 막는다).
+ */
+
+const ALERT_WORD: Record<AlertMode, string> = { missed: '놓쳤을 때만', every: '매번', off: '받지 않음' }
+
+function inviteMessage(e: unknown): string {
+  if (e instanceof InviteError) {
+    if (e.code === 'FAM0003') return '초대가 취소됐어요'
+    if (e.code === 'FAM0004') return '초대 기한이 지났어요'
+    return e.message
+  }
+  return failMessage(e)
+}
+
+const sumLine = (s: RecordSum) =>
+  [`약 ${s.meds}개`, `기록 ${s.days}일`, s.last && `마지막 ${dayWord(s.last)}`].filter(Boolean).join(' · ')
+
+function Fail(props: { text: string }) {
+  if (!props.text) return null
+  return (
+    <p className="notice" role="alert">
+      {props.text}
+    </p>
+  )
+}
+
+type Step = { at: 'card' } | { at: 'same'; name: string } | { at: 'pick'; mine: RecordSum; theirs: RecordSum }
+
+/** OGA 받은 초대 → (등록해 둔 환자와 같은 사람인지) → XM 기록 고르기 → 수락 */
+export function Received(props: {
+  invites: Incoming[]
+  /** 사람 없는 폰(인트로): Google 확인으로 받은 토큰 */
+  token?: string | null
+  /** 인트로: 개인정보 동의를 이미 받았는지. 환자 본인 폰은 건강 정보 동의까지 여기서 받는다 */
+  agreed?: boolean
+  onBack: () => void
+  onAccepted: (inv: Incoming) => void
+  /** 남은 초대가 없음(모두 '모르는 사람이에요' 또는 취소됨) */
+  onNone: () => void
+}) {
+  const app = useApp()
+  const [list, setList] = useState(props.invites)
+  const [inv, setInv] = useState<Incoming | null>(list.length === 1 ? list[0] : null)
+  const [step, setStep] = useState<Step>({ at: 'card' })
+  const [pick, setPick] = useState<'mine' | 'theirs'>('theirs')
+  const [same, setSame] = useState(false)
+  const [consent, setConsent] = useState(false)
+  const [share, setShare] = useState(false)
+  const [err, setErr] = useState('')
+  const proof = props.token ? { id_token: props.token } : {}
+  const patient = inv?.role === 'patient_phone'
+  const fresh = !app.me
+  const ask = fresh && (patient || !props.agreed)
+
+  async function accept(input: { same_person?: boolean; pick?: 'mine' | 'theirs' } = {}) {
+    if (!inv) return
+    setErr('')
+    try {
+      // 이 폰에만 있는 기록부터 서버로: 고르지 않은 기록도 빠짐없이 보관된다
+      if (app.me && !(await app.store.sync().catch(() => false))) throw new NeedNetwork('안 보낸 기록')
+      const r = await app.invites.address.accept(inv.invite_id, { ...proof, ...input })
+      if (r.state === 'ask_same') return setStep({ at: 'same', name: r.cared_name })
+      if (r.state === 'choose') {
+        // 처음에는 환자 폰의 기록이 골라져 있다
+        setPick(patient ? 'mine' : 'theirs')
+        return setStep({ at: 'pick', mine: r.mine, theirs: r.theirs })
+      }
+      props.onAccepted(inv)
+    } catch (e) {
+      setErr(inviteMessage(e))
+    }
+  }
+  async function decline() {
+    if (!inv) return
+    setErr('')
+    try {
+      await app.invites.address.decline(inv.invite_id, props.token)
+    } catch (e) {
+      // 그새 취소된 초대면 거절과 같다
+      if (!(e instanceof InviteError)) return setErr(inviteMessage(e))
+    }
+    const rest = list.filter((x) => x.invite_id !== inv.invite_id)
+    if (!rest.length) return props.onNone()
+    setList(rest)
+    setInv(rest.length === 1 ? rest[0] : null)
+  }
+  const back = () => {
+    setErr('')
+    if (step.at !== 'card') return setStep({ at: 'card' })
+    if (inv && list.length > 1) return setInv(null)
+    props.onBack()
+  }
+
+  if (!inv)
+    return (
+      <TestScope id="OGA">
+        <Screen id="OGA" className="intro" title="" onBack={props.onBack}>
+          <Ask kicker="가족 초대" q={`초대가 ${list.length}개 왔어요`} why="먼저 볼 초대를 골라 주세요" />
+          {list.map((x) => (
+            <Choice
+              key={x.invite_id}
+              chev
+              testid={`invite-${x.invite_id}`}
+              title={`${x.from} 님`}
+              sub={x.relation ? `나를 부른 이름 · ${x.relation}` : `${x.person_name} 기록`}
+              onClick={() => setInv(x)}
+            />
+          ))}
+        </Screen>
+      </TestScope>
+    )
+  if (step.at === 'same')
+    return (
+      <TestScope id="OGA">
+        <Screen
+          id="OGA"
+          className="intro"
+          title=""
+          onBack={back}
+          footer={
+            <>
+              <Next
+                label="같은 사람이에요"
+                testid="same"
+                onClick={() => {
+                  setSame(true)
+                  return accept({ same_person: true })
+                }}
+              />
+              <button
+                className="link"
+                data-testid="OGA-different"
+                onClick={() => setErr(`이미 ${step.name} 님을 챙기고 있어요 · 이 초대로 연결하지 않아요`)}
+              >
+                다른 사람이에요
+              </button>
+            </>
+          }
+        >
+          <Ask kicker="가족 초대" q={`등록해 둔 ${josa(step.name, '와')} 같은 사람인가요?`} />
+          <Fail text={err} />
+        </Screen>
+      </TestScope>
+    )
+  if (step.at === 'pick') {
+    const mineTitle = patient ? '내 폰의 기록' : '내가 적은 기록'
+    const theirTitle = patient ? `${josa(inv.from, '가')} 적은 기록` : `${inv.person_name} 폰의 기록`
+    const needShare = patient && pick === 'mine' // 내 기록을 가족과 나누게 되므로 ④를 여기서 받는다
+    const box = (which: 'mine' | 'theirs', title: string, s: RecordSum) => (
+      <Choice
+        key={which}
+        on={pick === which}
+        testid={which}
+        line={(which === 'mine') === patient ? 'phone' : 'pencil'}
+        title={title}
+        sub={sumLine(s)}
+        onClick={() => setPick(which)}
+      />
+    )
+    const boxes = [box('theirs', theirTitle, step.theirs), box('mine', mineTitle, step.mine)]
+    return (
+      <TestScope id="XM">
+        <Screen
+          id="XM"
+          className="intro"
+          title=""
+          onBack={back}
+          footer={
+            <>
+              <Next
+                label="이 기록으로 연결하기"
+                disabled={needShare && !share}
+                why="④에 동의해 주세요"
+                focus="agree-share"
+                onClick={async () => {
+                  setErr('')
+                  if (needShare)
+                    try {
+                      await agreeToShare(app, app.me!, app.me!)
+                    } catch (e) {
+                      return setErr(failMessage(e))
+                    }
+                  await accept({ pick, ...(same ? { same_person: true } : {}) })
+                }}
+              />
+              <button className="link" data-testid="XM-cancel" onClick={props.onBack}>
+                취소
+              </button>
+            </>
+          }
+        >
+          <Ask kicker="가족 연결" q="어느 기록으로 같이 쓸까요?" />
+          {patient ? boxes.reverse() : boxes}
+          <p className="field-hint">고르지 않은 기록도 지우지 않고 보관해요</p>
+          {needShare && <ShareBox who="가족" on={share} onToggle={() => setShare((v) => !v)} />}
+          <Fail text={err} />
+        </Screen>
+      </TestScope>
+    )
+  }
+  return (
+    <TestScope id="OGA">
+      <Screen
+        id="OGA"
+        className="intro"
+        title=""
+        onBack={back}
+        footer={
+          <>
+            <Next
+              label="수락"
+              testid="accept"
+              disabled={ask && !consent}
+              why="동의를 눌러 주세요"
+              focus="join-agree"
+              onClick={() => accept()}
+            />
+            <button className="link" data-testid="OGA-unknown" onClick={() => void decline()}>
+              모르는 사람이에요
+            </button>
+          </>
+        }
+      >
+        <Ask
+          kicker="가족 초대"
+          q={patient ? `${inv.from}님이 ${inv.person_name}님을 먼저 등록했어요` : `${inv.from} 님이 초대했어요`}
+        />
+        <div className="group" data-testid="OGA-table">
+          <div className="kv wide">
+            <span>보낸 사람</span>
+            <b>{inv.from}</b>
+          </div>
+          {patient ? (
+            <div className="kv wide">
+              <span>나를 부른 이름</span>
+              <b>{inv.person_name}</b>
+            </div>
+          ) : (
+            <>
+              <div className="kv wide">
+                <span>나를 부른 이름</span>
+                <b>{inv.relation || '가족'}</b>
+              </div>
+              <div className="kv wide">
+                <span>할 수 있는 일</span>
+                <b>같이 보기 · 대신 적기</b>
+              </div>
+              <div className="kv wide">
+                <span>약 알림</span>
+                <b>{ALERT_WORD[inv.alert_mode]}</b>
+              </div>
+            </>
+          )}
+        </div>
+        <p className="notice-box">
+          <LineIcon name="lock" />
+          {inv.from} 님이 한 번 더 확인하면 연결돼요
+        </p>
+        {ask && <JoinConsent health={patient} on={consent} onToggle={() => setConsent((v) => !v)} />}
+        <Fail text={err} />
+      </Screen>
+    </TestScope>
+  )
+}
+
+const POLL_MS = 5000
+
+/** 수락한 뒤: 보낸 쪽이 확인할 때까지. 화면을 보고 있는 동안 5초마다 묻는다 */
+export function WaitConfirm(props: {
+  id: string
+  /** 보낸 사람(다시 켠 폰은 서버에서 다시 받는다) */
+  from?: string
+  onBack?: () => void
+  /** 이미 쓰는 폰: 기다리는 동안 하던 일로 */
+  onLater?: () => void
+  onEnd: (p: Ended) => void
+}) {
+  const { invites } = useApp()
+  const [from, setFrom] = useState(props.from ?? '')
+  const [err, setErr] = useState('')
+  const end = useRef(props.onEnd)
+  end.current = props.onEnd
+  const { id } = props
+  const over = useRef(false) // 끝난 것은 한 번만 알린다
+  const look = useCallback(async () => {
+    const p = await invites.address.state(id).catch((e): Progress => {
+      if (e instanceof InviteError) return { state: 'cancelled' } // 초대 자체가 없어짐(보낸 쪽이 기록을 지움 등)
+      throw e
+    })
+    if (over.current || p.state === 'waiting') return
+    over.current = true
+    end.current(p)
+  }, [invites, id])
+  useEffect(() => {
+    over.current = false
+    const tick = () => document.visibilityState !== 'hidden' && void look().catch(() => undefined)
+    tick()
+    const t = setInterval(tick, POLL_MS)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      over.current = true
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [look])
+  useEffect(() => {
+    if (from) return
+    let live = true
+    invites.address
+      .inbox()
+      .then((b) => live && setFrom(b.waiting.find((x) => x.invite_id === id)?.from ?? ''))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [invites, id, from])
+  return (
+    <TestScope id="OGAw">
+      <Screen
+        id="OGAw"
+        className="intro"
+        title=""
+        onBack={props.onBack}
+        footer={
+          props.onLater ? (
+            <Next label="확인" onClick={props.onLater} />
+          ) : (
+            <Next
+              label="다시 확인하기"
+              onClick={() => {
+                setErr('')
+                return look().catch((e) => setErr(inviteMessage(e)))
+              }}
+            />
+          )
+        }
+      >
+        <Ask
+          kicker="가족 초대"
+          q={`${from || '가족'} 님이 확인하면 연결돼요`}
+          why="연결되기 전에는 약과 기록이 보이지 않아요."
+        />
+        <Fail text={err} />
+      </Screen>
+    </TestScope>
+  )
+}
+
+/** '엄마(서연)'. 이름을 아직 모르면(처음 쓰는 폰) 관계만, 환자를 불렀으면 환자 이름 */
+export function sentName(s: Sent): string {
+  if (s.role === 'patient_phone') return s.person_name || '가족'
+  const rel = s.relation || '가족'
+  return s.accepted_name && s.accepted_name !== rel ? `${rel}(${s.accepted_name})` : rel
+}
+
+/** 보낸 쪽 마지막 확인: ACK, 두 기록이 있으면 XMC */
+export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: Linked | null) => void }) {
+  const app = useApp()
+  const { sent } = props
+  const [err, setErr] = useState('')
+  const who = sentName(sent)
+  async function run(work: () => Promise<Linked | null>) {
+    setErr('')
+    try {
+      props.onDone(await work())
+    } catch (e) {
+      setErr(inviteMessage(e))
+    }
+  }
+  const link = (pick?: 'mine' | 'theirs') =>
+    run(async () => {
+      // 이 폰에만 있는 기록부터 서버로(두 기록 가운데 하나를 고를 때)
+      if (sent.choice && !(await app.store.sync().catch(() => false))) throw new NeedNetwork('안 보낸 기록')
+      return app.invites.address.confirm(sent.invite_id, pick)
+    })
+  const no = () => run(() => app.invites.address.cancel(sent.invite_id).then(() => null))
+  const ok = <Next label="맞아요, 연결해요" testid="ok" className="btn primary l" onClick={() => link()} />
+  const c = sent.choice
+  if (c) {
+    const caller = sent.role === 'guardian_phone' // 내가 환자 쪽
+    const phone = { long: `${sent.person_name} 폰의 기록`, short: `${sent.person_name} 폰` }
+    const wrote = caller
+      ? {
+          long: `${josa(sent.relation || '가족', '가')} 적은 기록`,
+          short: `${josa(sent.relation || '가족', '가')} 적은 기록`,
+        }
+      : { long: '내가 적은 기록', short: '내가 적은 기록' }
+    const name = { mine: caller ? phone : wrote, theirs: caller ? wrote : phone }
+    const other = c.pick === 'mine' ? 'theirs' : 'mine'
+    return (
+      <TestScope id="XMC">
+        <Sheet
+          title={`${who} 님이 '${name[c.pick].long}'을 골랐어요`}
+          className="account-sheet"
+          screenId="XMC"
+          onClose={props.onClose}
+        >
+          <div className="group">
+            <div className="kv wide">
+              <span>같이 쓸 기록</span>
+              <b data-testid="XMC-use">
+                {name[c.pick].short} · 약 {c[c.pick].meds}개
+              </b>
+            </div>
+            <div className="kv wide">
+              <span>보관할 기록</span>
+              <b data-testid="XMC-keep">
+                {name[other].short} · 약 {c[other].meds}개
+              </b>
+            </div>
+          </div>
+          <Fail text={err} />
+          {ok}
+          {c.can_change ? (
+            <Next label="다른 기록으로 할게요" testid="other" className="btn" onClick={() => link(other)} />
+          ) : (
+            <Next label="아니에요" testid="no" className="btn" onClick={no} />
+          )}
+        </Sheet>
+      </TestScope>
+    )
+  }
+  return (
+    <TestScope id="ACK">
+      <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={props.onClose}>
+        <Ask kicker="가족 초대" q={`${who} 님이 수락했어요. 맞나요?`} />
+        <div className="group">
+          {sent.accepted_name && (
+            <div className="kv wide">
+              <span>부르는 이름</span>
+              <b>{sent.accepted_name}</b>
+            </div>
+          )}
+          <div className="kv wide">
+            <span>Google 주소</span>
+            <b data-testid="ACK-hint">{sent.hint}</b>
+          </div>
+          {sent.role === 'guardian_phone' && (
+            <div className="kv wide">
+              <span>관계</span>
+              <b>{sent.relation || '가족'}</b>
+            </div>
+          )}
+        </div>
+        <Fail text={err} />
+        {ok}
+        <button className="link" data-testid="ACK-no" onClick={() => void no()}>
+          아니에요
+        </button>
+      </Sheet>
+    </TestScope>
+  )
+}
+
+/** 한 줄 알림 시트: 초대가 취소됐어요 · 하늘이 님이 ○○ 기록으로 정했어요 */
+export function InviteNotice(props: { text: string; onClose: () => void }) {
+  return (
+    <TestScope id="OGAn">
+      <Sheet title={props.text} className="account-sheet" onClose={props.onClose}>
+        <Next label="확인" testid="ok" className="btn primary l" onClick={props.onClose} />
+      </Sheet>
+    </TestScope>
+  )
+}
+
+/** 기다리던 초대가 끝났을 때 알려 줄 말. 조용히 이어졌으면 null */
+export function endText(p: Ended): string | null {
+  if (p.state === 'cancelled') return '초대가 취소됐어요'
+  if (p.state === 'expired') return '초대 기한이 지났어요'
+  if (p.state !== 'linked' || !p.changed) return null
+  const kept = p.kept === 'mine' ? '내가 적은 기록' : `${p.person_name} 폰의 기록`
+  return `${p.person_name} 님이 '${kept}'으로 정했어요`
+}
+
+const EMPTY: Inbox = { incoming: [], waiting: [], sent: [], need_token: false }
+/** 화면을 보는 동안 다시 묻는 간격(앱의 1분 받기와 같이) */
+const ASK_MS = 55_000
+
+async function ask(app: App): Promise<Inbox> {
+  const { address } = app.invites
+  const box = await address.inbox()
+  if (!box.need_token || !(await app.account.available())) return box
+  // IDN-4 전에 가입한 계정: 받은 초대를 찾으려면 Google 확인이 한 번 필요하다(묻지 않고 될 때만)
+  const token = await app.account.silent()
+  return token ? address.inbox(token) : box
+}
+
+/** 받은 초대 · 보낸 초대. 앱을 열 때 · 돌아올 때 · 받기가 끝날 때 다시 묻는다. 못 받으면 마지막 것 그대로 */
+export function useInbox(): { box: Inbox; reload: () => void } {
+  const app = useApp()
+  const [box, setBox] = useState(EMPTY)
+  const last = useRef(0)
+  const live = useRef(true)
+  const now = useRef(app)
+  now.current = app
+  const reload = useCallback(() => {
+    last.current = Date.now()
+    ask(now.current)
+      .then((b) => live.current && setBox(b))
+      .catch(() => undefined)
+  }, [])
+  useEffect(() => {
+    live.current = true
+    const onShow = () => document.visibilityState === 'visible' && reload()
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      live.current = false
+      document.removeEventListener('visibilitychange', onShow)
+    }
+  }, [reload])
+  const { me, tick } = app
+  useEffect(() => {
+    if (me && Date.now() - last.current > ASK_MS) reload()
+  }, [me, tick, reload])
+  return { box, reload }
+}

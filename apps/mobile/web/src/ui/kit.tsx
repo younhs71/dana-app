@@ -8,6 +8,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react'
+import { LineIcon, type LineIconName } from './icons'
 import { useBack } from './back'
 import { Face } from './yeonami'
 import { enterScreen } from '../data/changeLog'
@@ -362,6 +363,8 @@ export function Choice(props: {
   icon?: string
   /** 선 아이콘 대신 넣는 그림(예: Google G 로고 — 색을 바꾸지 않는다) */
   pic?: string
+  /** 제목 글 앞 선 아이콘(XM 기록 고르기) */
+  line?: LineIconName
   chev?: boolean
   /** 시험 이름표 역할(예 'self'). 화면 ID가 앞에 붙는다 */
   testid?: string
@@ -376,7 +379,10 @@ export function Choice(props: {
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
         {/* dana-b4.css .choice는 가로 flex — 제목·설명을 한 칸에 묶어 위아래로(B0). 제목은 <b>(20) */}
         <span className="grow">
-          <b>{props.title}</b>
+          <b>
+            {props.line && <LineIcon name={props.line} />}
+            {props.title}
+          </b>
           {props.sub && <small>{props.sub}</small>}
         </span>
         {dot}
