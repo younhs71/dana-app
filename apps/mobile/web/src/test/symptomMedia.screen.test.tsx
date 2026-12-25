@@ -73,7 +73,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     setSymptomMedia(null)
   })
 
-  it('옛 앱(플러그인 없음)이면 안내만, 기록은 그대로 된다', async () => {
+  it('UT-S1m-01E: 옛 앱(플러그인 없음)이면 안내만, 기록은 그대로 된다', async () => {
     setSymptomMedia(null)
     const { ctx, me } = await solo()
     const { onBack } = await openS1(ctx, me)
@@ -83,7 +83,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(onBack).toHaveBeenCalled()
   })
 
-  it('사진 · 동영상을 골라 기록하면 둘 다 이 폰의 앨범에만 간다', async () => {
+  it('UT-S1m-02N: 사진 · 동영상을 골라 기록하면 둘 다 이 폰의 앨범에만 간다', async () => {
     const p = phone()
     const fetched = vi.spyOn(globalThis, 'fetch')
     setSymptomMedia(p)
@@ -104,7 +104,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('사진은 3장까지 · 고른 것 빼기 · 기록하지 않고 나가면 고르던 영상을 지운다', async () => {
+  it('UT-S1m-03E: 사진은 3장까지 · 고른 것 빼기 · 기록하지 않고 나가면 고르던 영상을 지운다', async () => {
     const p = phone()
     const drop = vi.spyOn(p, 'videoDraftDrop')
     setSymptomMedia(p)
@@ -120,7 +120,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(drop).toHaveBeenCalled()
   })
 
-  it('영상을 저장하지 못하면 기록하지 않고 알린다', async () => {
+  it('UT-S1m-04E: 영상을 저장하지 못하면 기록하지 않고 알린다', async () => {
     const p = phone()
     vi.spyOn(p, 'videoKeep').mockRejectedValue(new Error('공간 없음'))
     setSymptomMedia(p)
@@ -135,7 +135,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(0)
   })
 
-  it('기록을 적지 못하면 방금 앨범에 넣은 것도 되돌린다', async () => {
+  it('UT-S1m-05E: 기록을 적지 못하면 방금 앨범에 넣은 것도 되돌린다', async () => {
     const p = phone()
     setSymptomMedia(p)
     const { ctx, me } = await solo()
@@ -155,7 +155,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     process.off('unhandledRejection', quiet)
   })
 
-  it('다른 폰(보호자)에는 사진 · 동영상 줄이 없다', async () => {
+  it('UT-S1m-06N: 다른 폰(보호자)에는 사진 · 동영상 줄이 없다', async () => {
     setSymptomMedia(phone())
     const { ctx, me } = await solo()
     await recorded(phone(), ctx, me, { photo: true, video: true }) // 찍은 폰은 따로
@@ -165,7 +165,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(screen.queryByTestId('media-video')).toBeNull()
   })
 
-  it('사진 줄: 보기 · 보내기, 사진만 지우면 기록은 남는다', async () => {
+  it('UT-S1p-01N: 사진 줄: 보기 · 보내기, 사진만 지우면 기록은 남는다', async () => {
     const p = phone()
     const share = vi.spyOn(p, 'photosShare')
     setSymptomMedia(p)
@@ -183,7 +183,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1)
   })
 
-  it("갤러리에서 사진을 지웠으면 '이 폰에 사진이 없어요'", async () => {
+  it("UT-S1p-02E: 갤러리에서 사진을 지웠으면 '이 폰에 사진이 없어요'", async () => {
     const p = phone()
     setSymptomMedia(p)
     const { ctx, me } = await solo()
@@ -196,7 +196,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     await waitFor(() => expect(screen.queryByTestId('media-photos')).toBeNull())
   })
 
-  it('동영상 줄: 보기 · 보내기, 영상만 지우면 기록은 남는다', async () => {
+  it('UT-S1v-01N: 동영상 줄: 보기 · 보내기, 영상만 지우면 기록은 남는다', async () => {
     const p = phone()
     const share = vi.spyOn(p, 'videoShare')
     setSymptomMedia(p)
@@ -213,7 +213,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1)
   })
 
-  it('길게 누르면 바로 영상만 지우기 물음', async () => {
+  it('UT-S1v-02N: 길게 누르면 바로 영상만 지우기 물음', async () => {
     const p = phone()
     setSymptomMedia(p)
     const { ctx, me } = await solo()
@@ -230,7 +230,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(screen.getByRole('dialog', { name: '영상만 지울까요?' })).toBeTruthy()
   })
 
-  it("갤러리에서 지웠으면 오류 없이 '이 폰에 영상이 없어요'", async () => {
+  it("UT-S1v-03E: 갤러리에서 지웠으면 오류 없이 '이 폰에 영상이 없어요'", async () => {
     const p = phone()
     setSymptomMedia(p)
     const { ctx, me } = await solo()
@@ -243,7 +243,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     await waitFor(() => expect(screen.queryByTestId('media-video')).toBeNull())
   })
 
-  it('X7d 다나 사진 · 영상: 개수 · 용량 · 한꺼번에 지우기', async () => {
+  it('UT-X7dv-01N: X7d 다나 사진 · 영상: 개수 · 용량 · 한꺼번에 지우기', async () => {
     const p = phone()
     setSymptomMedia(p)
     const { ctx, me } = await solo()
