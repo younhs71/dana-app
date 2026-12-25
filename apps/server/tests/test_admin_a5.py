@@ -72,7 +72,7 @@ def test_overview_and_dict_download(admin):
     j = get(c, "/admin/api/drugs/overview", token()).json()
     fin = int(datetime(2026, 12, 6, 15, tzinfo=UTC).timestamp())
     assert j["dict"]["items"] == 4 and j["dict"]["etag"] == f'"{fin}"'
-    assert j["sources"][0]["source_word"] == "허가 목록" and j["fix"]["live"] is None
+    assert j["sources"][0]["source_word"] == "허가 목록(item)" and j["fix"]["live"] is None
     r = get(c, "/admin/api/drugs/dict?fix=none", token())
     assert r.status_code == 200 and r.headers["x-dana-fix"] == "0"
     d = _dict_of(r)
@@ -168,12 +168,15 @@ def test_policy_preview_switch_and_withdraw(admin, family):
     assert patch(c, "/admin/api/deploy/policy", {"web_mode": "X", "reason": "a"}).status_code == 422
     assert patch(c, "/admin/api/deploy/policy", {"switches": {"nope": True}, "reason": "a"}).status_code == 422
     r = patch(c, "/admin/api/deploy/policy", {"min_native": 3, "switches": {"support": False}, "reason": "브리지 3"})
-    assert r.status_code == 200 and r.json()["changed"] == ["최소 지원 앱 판 1→3", "도움 · 문의 끔"]
+    assert r.status_code == 200 and r.json()["changed"] == [
+        "최소 지원 앱 판(min_native) 1→3",
+        "도움 · 문의(support) 끔",
+    ]
     v = c.get("/v1/app/version", headers={"X-Dana-App": "n2.w41.b3"}).json()
     assert v["update_native"] is True and v["switches"]["support"] is False
     assert v["switches"]["bot_time"] is True  # 12/20: 여남이 말풍선 시각 기본 켬
     r = patch(c, "/admin/api/deploy/policy", {"switches": {"bot_time": False}, "reason": "시각 끔"})
-    assert r.status_code == 200 and r.json()["changed"] == ["여남이 말풍선 시각 끔"]
+    assert r.status_code == 200 and r.json()["changed"] == ["여남이 말풍선 시각(bot_time) 끔"]
     assert c.get("/v1/app/version").json()["switches"]["bot_time"] is False
     patch(c, "/admin/api/deploy/policy", {"switches": {"bot_time": True}, "reason": "시각 켬"})
 

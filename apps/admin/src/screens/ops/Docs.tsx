@@ -41,7 +41,7 @@ export function Docs({ go }: { go: (to: string) => void }) {
                 kind: d.kind_word,
                 version: d.version,
                 effective: d.effective,
-                state: STATE_WORD[d.state],
+                state: d.state === 'file' ? STATE_WORD.file : `${STATE_WORD[d.state]}(${d.state})`,
                 changes: d.changes,
                 reconsent: d.reconsent_required,
               })),
@@ -87,8 +87,8 @@ export function Docs({ go }: { go: (to: string) => void }) {
         </SortTable>
       </section>
       <p className="a-note">
-        판 번호는 한 체계로: 동의 기록의 문구 판이 이 판을 가리켜야 다시 동의 대상을 셀 수 있어요. 그 전까지 이 화면은
-        조회만.
+        판 번호는 한 체계로: 동의 기록의 문구 판(consent.text_version)이 이 판을 가리켜야 다시 동의 대상을 셀 수 있어요.
+        그 전까지 이 화면은 조회만.
       </p>
       <section className="a-panel" aria-label="다시 동의 대상">
         <h2 className="a-h2">
@@ -122,7 +122,8 @@ export function Docs({ go }: { go: (to: string) => void }) {
         </table>
       </section>
       <p className="a-note">
-        앱: 다음 실행 때 X14c 바뀐 부분만 보여 줌 · 한 번 7일 미룸 · 그 뒤 동의 전까지 서버 저장 멈춤(희성님 결정 12/12)
+        앱: 다음 실행 때 다시 동의(X14c)에서 바뀐 부분만 보여 줌 · 한 번 7일 미룸 · 그 뒤 동의 전까지 서버 저장
+        멈춤(희성님 결정 12/12)
       </p>
     </>
   )

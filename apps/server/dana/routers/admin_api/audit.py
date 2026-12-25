@@ -106,7 +106,7 @@ def _policy_docs(db: Session) -> dict:
     docs = [
         {
             "kind": d.kind,
-            "kind_word": DOC_WORD.get(d.kind, f"이름 없는 문서({d.kind})"),
+            "kind_word": f"{DOC_WORD.get(d.kind, '이름 없는 문서')}({d.kind})",
             "version": d.version,
             "effective": d.effective,
             "state": "published" if d.published else "draft",
@@ -122,7 +122,7 @@ def _policy_docs(db: Session) -> dict:
             docs.append(
                 {
                     "kind": kind,
-                    "kind_word": DOC_WORD[kind],
+                    "kind_word": f"{DOC_WORD[kind]}({kind})",
                     "version": f["version"],
                     "effective": f.get("effective", ""),
                     "state": "file",

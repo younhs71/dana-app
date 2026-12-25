@@ -101,7 +101,7 @@ export function Simulator({ code, go }: { code: string | null; go: (to: string) 
               <select className="a-select" value={pick} onChange={(e) => setPick(e.target.value)}>
                 {list.map((s) => (
                   <option key={s.code} value={s.code}>
-                    {s.code} {s.title}
+                    {s.title}({s.code})
                   </option>
                 ))}
               </select>
@@ -139,7 +139,7 @@ export function Simulator({ code, go }: { code: string | null; go: (to: string) 
         <section className="a-panel a-col">
           <div className="a-panel-head is-base">
             <h2 className="a-h2-sm">처리 기록 · 오늘 전체</h2>
-            <span className="a-note">물음 상태: 열림 → 답 · 대신 닫힘 · 만료</span>
+            <span className="a-note">물음(chat_message) 상태: 열림 → 답 · 대신 닫힘 · 만료</span>
           </div>
           <div className="s-log">
             {items.map((i, n) => (
@@ -153,7 +153,7 @@ export function Simulator({ code, go }: { code: string | null; go: (to: string) 
                 조용한 시간 위반 {c.quiet_violations}
               </span>
               <span className={`s-check${c.daily_counted > c.daily_limit ? ' is-warn' : ''}`}>
-                하루 상한(확인 · 안내 · 돌아보기) {c.daily_counted}/{c.daily_limit}
+                하루 상한(C 확인 · D 안내 · E 돌아보기) {c.daily_counted}/{c.daily_limit}
               </span>
               <span className="s-check is-warn">조용한 시간 쌓기 {c.quiet_held}</span>
               <span className="s-check">대리 기록 뒤 정상 종료 {c.proxy_closed}</span>

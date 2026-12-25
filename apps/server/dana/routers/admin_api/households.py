@@ -24,7 +24,7 @@ from .status import unsynced_closes
 router = APIRouter()
 
 # 방 구조 · 보호자 역할 설계 v4.0 2장(ADM-HH-01): 옛 '관리 · 보기만' → '대신 적기 켬 · 끔'(코드값은 그대로)
-PERMISSION_WORD = {"manage": "대신 적기 켬", "view": "대신 적기 끔"}
+PERMISSION_WORD = {"manage": "대신 적기 켬(manage)", "view": "대신 적기 끔(view)"}
 CONSENT_WORD = {
     "share": "같이 보기",
     "sensitive": "민감정보",
@@ -105,7 +105,8 @@ def _people(db: Session, people: list[str], root: str) -> list[dict]:
             {
                 "person": history.short("P", pid, 3),
                 "role_word": "환자" if cared is not None else "보호자",
-                "relation": words.word("person.relation", row.relation) if row else "—",
+                "relation": row.relation if row else None,
+                "relation_word": words.word("person.relation", row.relation) if row else "—",
                 "permission": PERMISSION_WORD.get(perm or "", "—") if cared is None and pid != root else "—",
                 "consent": _consents(db, pid),
             }

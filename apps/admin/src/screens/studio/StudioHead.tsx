@@ -114,7 +114,7 @@ const STATE_WORD: Record<string, string> = {
 export function stateWord(state: string): string {
   const [code, by] = state.split(' · ')
   if (!by) return wordOf(STATE_WORD, code)
-  return `${code === 'taken' ? '먹였어요' : wordOf(STATE_WORD, code)}(대신)`
+  return `대신 ${wordOf({ ...STATE_WORD, taken: '먹였어요' }, code)}`
 }
 
 export const today = () =>

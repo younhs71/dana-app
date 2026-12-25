@@ -136,19 +136,18 @@ def change(body: PolicyIn, admin: Admin = Depends(current_admin), db: Session = 
     """정책 바꾸기(이유 필수 · 감사). 기능 스위치는 아는 이름(support)만"""
     policy = load_policy(db)
     db.add(policy)
-    changes: list[str] = []
-    words = Words(db)
+    changes: list[str] = []  # 감사에는 코드로 짧게, 보여 줄 때 한글을 붙인다(code_word)
     if body.min_native is not None:
         if body.min_native < 1:
             raise errors.fail(errors.ADMIN_POLICY_BAD)
         if body.min_native != policy.min_native:
-            changes.append(f"최소 지원 앱 판 {policy.min_native}→{body.min_native}")
+            changes.append(f"min_native {policy.min_native}→{body.min_native}")
             policy.min_native = body.min_native
     if body.web_mode is not None:
         if body.web_mode not in WEB_MODES:
             raise errors.fail(errors.ADMIN_POLICY_BAD)
         if body.web_mode != policy.web_mode:
-            changes.append(f"비상 스위치 {words.web_mode(policy.web_mode)}→{words.web_mode(body.web_mode)}")
+            changes.append(f"web_mode {policy.web_mode}→{body.web_mode}")
             policy.web_mode = body.web_mode
     if body.switches:
         if any(k not in support.DEFAULT_SWITCHES for k in body.switches):
@@ -157,12 +156,13 @@ def change(body: PolicyIn, admin: Admin = Depends(current_admin), db: Session = 
         diff = {k: v for k, v in body.switches.items() if cur.get(k) != v}
         if diff:
             support.set_switches(db, diff)
-            changes += [f"{words.switch(k)} {'켬' if v else '끔'}" for k, v in diff.items()]
+            changes += [f"{k} {'켬' if v else '끔'}" for k, v in diff.items()]
     if changes:
         record(db, admin, action="policy_change", target=", ".join(changes)[:60], reason=body.reason, ok=True)
     db.commit()
-    sw = support.switches(db)
-    return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw, "changed": changes}
+    sw, words = support.switches(db), Words(db)
+    said = [words.audit_target("policy_change", c) for c in changes]
+    return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw, "changed": said}
 
 
 def _bundle(db: Session, version: int) -> WebBundle:

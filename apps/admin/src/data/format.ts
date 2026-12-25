@@ -67,13 +67,21 @@ export function hoursSince(iso: string | null | undefined, now: string): number 
 /** ① ② … (20까지) */
 export const circled = (n: number) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : String(n))
 
-/** 코드 → 한글 이름. 모르는 값도 코드만 보이지 않게(희성님 12/25 23:25) */
+/** 코드 → '한글(코드)'. 코드와 한글을 같이 적고(희성님 12/25 23:55), 모르는 값도 코드만 보이지 않게 */
 export const wordOf = (map: Record<string, string>, code: string | null | undefined): string =>
-  code ? (map[code] ?? `이름 없는 값(${code})`) : '—'
+  code ? `${map[code] ?? '이름 없는 값'}(${code})` : '—'
 
-/** 폰이 보낸 판 번호 'n3' · 'w41.b3' → '3판' · '41판' */
+/** 폰이 보낸 판 번호 'n3' · 'w41.b3' → '3판(n3)' · '41판(w41.b3)' */
 export const verWord = (raw: string | null | undefined): string => {
   if (!raw) return '—'
   const m = /^[nw](\d+)(?:\.b\d+)?$/.exec(raw)
-  return m ? `${m[1]}판` : raw
+  return m ? `${m[1]}판(${raw})` : raw
+}
+
+/** 목록에 코드 칸과 한글 칸을 따로 둘 때: '정기 점검(tick)' → '정기 점검' */
+export const nameOf = (word: string | null | undefined, code: string | null | undefined): string => {
+  if (!word) return '—'
+  if (!code) return word
+  if (word.endsWith(` · ${code})`)) return `${word.slice(0, -(code.length + 4))})`
+  return word.endsWith(`(${code})`) ? word.slice(0, -(code.length + 2)) : word
 }

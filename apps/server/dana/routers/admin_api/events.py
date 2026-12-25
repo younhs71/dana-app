@@ -69,7 +69,7 @@ def _is_uuid(v: str) -> bool:
 
 
 def _seq_word(seq: int | None) -> str:
-    return f" · 순번 {seq}" if seq is not None else ""
+    return f" · 순번(seq) {seq}" if seq is not None else ""
 
 
 def _saved_sub(words: Words, ref: str | None) -> str:
@@ -86,7 +86,7 @@ def _studio_ref(words: Words, ref: str | None) -> str:
     said = re.sub(
         r"^SC\d{2}(?= · )", lambda m: words.scenario(m.group(0)), ref.replace("SC10 시험 물음", "대신 적기 시험")
     )
-    return " · " + said.replace("seq ", "순번 ")
+    return " · " + said.replace("seq ", "순번(seq) ")
 
 
 # 사건 ID 'identity:…' 단계 → 제목(계정 주소 · 이름은 남기지 않음)
@@ -122,7 +122,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             {
                 "at": planned,
                 "title": "회차 예정 생성",
-                "sub": f"서버 · 복용 기록 · 예정 {_hm(planned)}",
+                "sub": f"서버 · 복용 기록(dose_occurrence) · 예정 {_hm(planned)}",
                 "state": "ok",
                 "side": "server",
             }
@@ -149,13 +149,13 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             alerted = True
             run = t.ref or ""
             late = t.late_min if t.late_min is not None else 0
-            title = f"정기 점검: 기록 없음 → 보호자 알림 · 예정보다 늦게 알림 {late}분"
+            title = f"정기 점검(tick): 기록 없음 → 보호자 알림(S7) · 예정보다 늦게 알림 {late}분"
             steps.append(
                 {
                     "at": t.at,
                     "title": title,
                     "note": "20분마다 점검해서 최대 20분 늦을 수 있음",
-                    "sub": "서버 · 정기 점검" + (f" 실행 {run[8:]}" if run.startswith("job_run ") else ""),
+                    "sub": "서버 · 작업 실행(job_run)" + (f" {run[8:]}" if run.startswith("job_run ") else ""),
                     "state": "ok",
                     "side": "server",
                 }
@@ -164,16 +164,16 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             p = pushes.get((t.ref or "")[-8:])
             who = "보호자 폰" if t.step == "push_guardian" else "환자 폰"
             title = (
-                f"푸시 접수 → {who} {dalias}"
+                f"푸시(FCM) 접수 → {who} {dalias}"
                 if t.step == "push_guardian"
-                else f"푸시 {'재신호' if t.step == 'resync' else '동기화 신호'} → {dalias}"
+                else f"푸시(FCM) {'재신호' if t.step == 'resync' else '동기화 신호'} → {dalias}"
             )
             reason = (p.reason if p else None) or ("ok" if t.result == "ok" else "fail")
             steps.append(
                 {
                     "at": t.at,
                     "title": title,
-                    "sub": f"서버 · 푸시 {words.reason('push_log.reason', reason)} (접수까지만 보임)",
+                    "sub": f"서버 · 푸시 기록(push_log) {words.reason('push_log.reason', reason)} (접수까지만 보임)",
                     "state": "ok" if t.result == "ok" else "break",
                     "side": "server",
                 }
@@ -183,7 +183,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                 {
                     "at": t.at,
                     "title": "대화 스튜디오 시험 물음 보냄(운영자)",
-                    "sub": f"서버 · 대화방 물음{_studio_ref(words, t.ref)}",
+                    "sub": f"서버 · 대화방 물음(chat_message){_studio_ref(words, t.ref)}",
                     "state": "ok",
                     "side": "server",
                 }
@@ -200,13 +200,13 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
         elif t.step == "question_closed":
             closed_seq, closed_at = _seq_of(t.ref), t.at
             silent = "closed_silent" in (t.ref or "")
-            how = "물음 조용히 닫힘" if silent else "물음에 답함"
-            title = "환자 쪽 열린 물음 조용히 닫음 + 대신 적음 한 줄" if silent else "열린 물음 답으로 닫힘"
+            how = "물음 조용히 닫힘(closed_silent)" if silent else "물음에 답함"
+            title = "환자 쪽 열린 물음 조용히 닫음 + 대신 적음 한 줄(SC10)" if silent else "열린 물음 답으로 닫힘"
             steps.append(
                 {
                     "at": t.at,
                     "title": title,
-                    "sub": f"서버 · 기록 저장 뒤 바로 · {how}{_seq_word(closed_seq)}",
+                    "sub": f"서버 · 기록 저장 뒤 바로(after_write) · {how}{_seq_word(closed_seq)}",
                     "state": "ok",
                     "side": "server",
                 }
@@ -241,7 +241,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                     {
                         "at": history.aware(dev.last_pull_at),
                         "title": f"{role}({alias})이 마지막으로 받아 감",
-                        "sub": f"서버 · 받아 간 마지막 순번 {last}",
+                        "sub": f"서버 · 받아 간 마지막 순번(last_pull_seq) {last}",
                         "state": "ok",
                         "side": "server",
                     }
@@ -252,18 +252,19 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                 {
                     "at": history.aware(dev.last_pull_at),
                     "title": f"{role}({alias})이 순번 {closed_seq}까지 받아 감",
-                    "sub": f"서버 · 받아 간 마지막 순번 {last}",
+                    "sub": f"서버 · 받아 간 마지막 순번(last_pull_seq) {last}",
                     "state": "ok",
                     "side": "server",
                 }
             )
         else:
+            stuck = last if last is not None else "없음"
             steps.append(
                 {
                     "at": None,
                     "after": history.aware(closed_at),
                     "title": f"{role}({alias})이 순번 {closed_seq}까지 받아 감",
-                    "sub": f"서버 · {_hm(at)} 현재 받아 간 순번 {last if last is not None else '없음'}에서 멈춤",
+                    "sub": f"서버 · {_hm(at)} 현재 받아 간 순번(last_pull_seq) {stuck}에서 멈춤",
                     "state": "break",
                     "side": "server",
                     "device_id": str(dev.id),
@@ -310,7 +311,7 @@ def _judge(db: Session, person: str | None, steps: list[dict], broken: dict | No
         return "서버 처리에서 끊긴 곳이 없어요.", []
     n = steps.index(broken) + 1
     text = f"서버 처리(①~{_circled(n - 1)})는 정상이에요. {_circled(n)} {broken['title']}에서 끊겼어요."
-    causes = ["푸시는 접수됐지만 폰이 깨지 않음: 배터리 제한"]
+    causes = ["푸시(FCM)는 접수됐지만 폰이 깨지 않음: 배터리 제한"]
     st = TABLES["scenario_state"]
     sc12 = (
         db.execute(sa.select(st.c.last_sent_at).where(st.c.person_id == person, st.c.scenario_code == "SC12")).scalar()

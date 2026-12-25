@@ -53,7 +53,7 @@ def test_household_list_search_and_detail(admin, family):
     roles = sorted(p["role_word"] for p in j["people"])
     assert roles == ["보호자", "환자", "환자"]
     mom_row = next(p for p in j["people"] if p["role_word"] == "보호자")
-    assert mom_row["permission"] == "대신 적기 켬"  # 설계 v4.0 2장 용어
+    assert mom_row["permission"] == "대신 적기 켬(manage)"  # 설계 v4.0 2장 용어
     kid_row = j["people"][0]  # 기준 사람(챙김 받는 첫 사람)
     assert "같이 보기" in kid_row["consent"]
     child = next(d for d in j["devices"] if d["role_word"].startswith("환자 폰"))
@@ -136,7 +136,7 @@ def test_guardian_close_signals_patient_phone(admin, family, monkeypatch):
     assert res[0]["status"] == "ok", res
     assert sent == ["fcm-token-for-kid-phone"]  # 적은 엄마 폰에는 보내지 않음, 내용 없이 토큰만
     steps = [s["title"] for s in get(c, f"/admin/api/events/dose:{occ}", token()).json()["steps"]]
-    assert any(t.startswith("푸시 동기화 신호 → D-") for t in steps), steps
+    assert any(t.startswith("푸시(FCM) 동기화 신호 → D-") for t in steps), steps
     n = sql("SELECT count(*) FROM event_trace WHERE step = 'push_patient'").scalar()
     assert n == 1
 

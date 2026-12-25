@@ -323,7 +323,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
           </p>
           {preview && edit && (
             <div className="a-preview" aria-label="앱 X11a 미리 보기">
-              <span className="a-preview-cat">{wordOf(cats, edit.category)}</span>
+              <span className="a-preview-cat">{cats[edit.category] ?? '분류 없음'}</span>
               <span className="a-preview-q">{edit.question || '질문'}</span>
               <span className="a-preview-a">{edit.answer || '답'}</span>
               <span className="a-preview-foot">도움이 됐어요 · 안 됐어요</span>

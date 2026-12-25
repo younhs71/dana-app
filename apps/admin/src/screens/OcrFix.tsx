@@ -11,7 +11,7 @@ import {
   type FixState,
 } from '../api/a5'
 import { AdminApiError } from '../api/client'
-import { md, mdhm } from '../data/format'
+import { md, mdhm, wordOf } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable } from '../shell/SortTable'
@@ -164,7 +164,7 @@ export function OcrFix({ go }: { go: (to: string) => void }) {
         <SortTable
           rows={rows}
           cols={[
-            { label: '종류', by: (r) => KIND_WORD[r.kind] },
+            { label: '종류', by: (r) => wordOf(KIND_WORD, r.kind) },
             { label: '읽은 글', by: (r) => r.read_text },
             { label: '이어 줄 품목', by: (r) => r.item_seq },
             { label: '폰에서 하는 일', by: (r) => DOES[r.kind] },
@@ -184,8 +184,8 @@ export function OcrFix({ go }: { go: (to: string) => void }) {
                   value={r.kind}
                   onChange={(e) => edit(i, { kind: e.target.value as Row['kind'] })}
                 >
-                  <option value="misread">{KIND_WORD.misread}</option>
-                  <option value="check">{KIND_WORD.check}</option>
+                  <option value="misread">{wordOf(KIND_WORD, 'misread')}</option>
+                  <option value="check">{wordOf(KIND_WORD, 'check')}</option>
                 </select>
               </td>
               <td>

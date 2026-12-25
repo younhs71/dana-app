@@ -65,7 +65,7 @@ META: dict[str, dict] = {
         grade="D",
         journey="매일 복약",
         where="server",
-        trigger="시간 · 20분마다 점검",
+        trigger="시간 · 20분마다 점검(tick)",
         conditions=["어제 · 그제 같은 일정 기록 없음", "보호자 쪽 방"],
         silence="열린 채 대기열로",
     ),
@@ -128,7 +128,7 @@ META: dict[str, dict] = {
         grade="B",
         journey="매일 복약",
         where="server",
-        trigger="기록 저장 · 보호자 대신 적기",
+        trigger="기록 저장 · 보호자 대신 적기(after_write)",
         conditions=["그 기록의 열린 물음이 환자 폰에 있음"],
         silence="물음 · 버튼 없음(한 줄)",
     ),
@@ -155,7 +155,7 @@ META: dict[str, dict] = {
         grade="D",
         journey="첫 7일 적응",
         where="server",
-        trigger="시간 · 20분마다 점검",
+        trigger="시간 · 20분마다 점검(tick)",
         conditions=["보낸 지 이틀", "초대 7일 안"],
         silence="열린 채 대기열로",
     ),
@@ -191,20 +191,20 @@ META: dict[str, dict] = {
 # 버튼 동작 이름(데이터 사전 v4.3 '동작 이름', F-02) → 관리자가 읽는 말 · 남는 기록
 ACTION_WORD: dict[str, tuple[str, str]] = {
     "close_no_record": ("기록 없이 닫기", "없음"),
-    "open_symptom": ("아픈 곳 적기(S1)", "아픈 곳 기록"),
-    "prn_recheck": ("필요할 때 약 다시 보기 답", "필요할 때 약 · 다시 본 답"),
-    "proxy_record": ("대신 적기(F3b)", "복용 기록(보호자가 대신)"),
-    "change_time": ("알림 시각 고치기(MN52)", "복용 일정"),
-    "pick_start_date": ("시작 날짜 고르기", "약 바뀐 내용"),
-    "add_to_sheet": ("진료 한 장에 넣기", "진료 한 장"),
+    "open_symptom": ("아픈 곳 적기(S1)", "아픈 곳 기록(symptom_record)"),
+    "prn_recheck": ("필요할 때 약 다시 보기 답", "필요할 때 약 · 다시 본 답(prn_dose.recheck_answer)"),
+    "proxy_record": ("대신 적기(F3b)", "보호자 복용 기록(dose_occurrence · guardian)"),
+    "change_time": ("알림 시각 고치기(MN52)", "복용 일정(dose_schedule)"),
+    "pick_start_date": ("시작 날짜 고르기", "약 바뀐 내용(med_change)"),
+    "add_to_sheet": ("진료 한 장에 넣기", "진료 한 장(visit_sheet)"),
     "open_records": ("지난 기록 보기", "없음"),
-    "open_night_close": ("밤 정리(S8)", "아픈 곳 기록 · 괜찮은 날"),
-    "pause_alarm": ("알림 쉬기(M10)", "약 알림 쉬기"),
-    "add_med": ("약 추가(MN1)", "약 묶음"),
-    "stop_med": ("그만 먹기(M9)", "약마다 끝나는 날"),
+    "open_night_close": ("밤 정리(S8)", "아픈 곳 기록(symptom_record) · 괜찮은 날(no_symptom_day)"),
+    "pause_alarm": ("알림 쉬기(M10)", "약 알림 쉬기(med_pause)"),
+    "add_med": ("약 추가(MN1)", "약 묶음(med_bundle)"),
+    "stop_med": ("그만 먹기(M9)", "약마다 끝나는 날(schedule_item.ends_date)"),
     "open_sheet": ("한 장 보기(X9)", "없음"),
     "open_phone_settings": ("폰 알림 설정 열기", "없음"),
-    "resend_invite": ("초대 다시 보내기", "가족 초대"),
+    "resend_invite": ("초대 다시 보내기", "가족 초대(invite)"),
     "open_visit": ("진료 보기(X2 · X8)", "없음"),
 }
 
@@ -358,7 +358,9 @@ def scenarios(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) 
     defs, counts = _defs(db), _week_counts(db, history.now())
     return {
         "scenarios": [_one(c, d, counts) for c, d in defs.items()],
-        "journeys": [{**j, "names": {c: scenario_title(c) for c in j["codes"] if scenario_title(c)}} for j in JOURNEYS],
+        "journeys": [
+            {**j, "names": {c: f"{scenario_title(c)}({c})" for c in j["codes"] if scenario_title(c)}} for j in JOURNEYS
+        ],
         "policy": POLICY,
         "grades": GRADE_WORD,
     }
@@ -428,13 +430,13 @@ def _item(m, lane: str, tz: ZoneInfo, titles: dict[str, str]) -> dict | None:
     if code:
         grade, title = META.get(code, {}).get("grade", "C"), f"{titles.get(code) or '이름 없는 시나리오'}({code})"
     elif m.kind == "recorded_line":
-        grade, title = "B", "대신 적어서 닫힘 한 줄"
+        grade, title = "B", "대신 적어서 닫힘 한 줄(SC10)"
     elif key.startswith("alert:no_record"):
-        grade, title = "B", "약 기록이 아직 없어요 알림"
+        grade, title = "B", "약 기록이 아직 없어요 알림(S7)"
     elif key.startswith("alert:risk"):
         grade, title = "A", "아파요 → 보호자 바로"
     elif key.startswith("news:taken"):
-        grade, title = "B", "먹었어요 알림"
+        grade, title = "B", "먹었어요 알림(N3)"
     elif key.startswith("dose:"):
         grade, title = "B", "약 물음(열린 물음)"
     elif m.kind == "news":

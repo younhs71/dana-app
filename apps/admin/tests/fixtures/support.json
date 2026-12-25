@@ -80,10 +80,10 @@
             "via": "TP1 open 08:30 > hour 9 > min 0 > ok 09:00",
             "web": "w41.b3",
             "screen_word": "약 먹는 시간 정하기(MN7)",
-            "what_word": "복용 일정 · 정한 시각",
+            "what_word": "복용 일정(dose_schedule) · 정한 시각(fixed_time)",
             "from_word": "08:30",
             "to_word": "09:00",
-            "via_word": "시각 고르기(TP1) 열기 08:30 › 시 9 › 분 0 › 정하기 09:00"
+            "via_word": "시각 고르기(TP1) 열기(open) 08:30 › 시(hour) 9 › 분(min) 0 › 정하기(ok) 09:00"
           },
           {
             "at": "2026-12-07T01:01:00Z",
@@ -95,7 +95,7 @@
             "via": null,
             "web": "w41.b3",
             "screen_word": "아침 카드 고치기(MN52)",
-            "what_word": "약 알림 쉬기 · 새로 넣음",
+            "what_word": "약 알림 쉬기(med_pause) · 새로 넣음(new)",
             "from_word": null,
             "to_word": "있음",
             "via_word": null

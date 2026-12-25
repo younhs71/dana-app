@@ -17,7 +17,7 @@ export const KIND_WORD = { question: '묻고 답하기', bug: '오류 신고' } 
 
 /** 앱에 보이는 상태(X12 · X12b 글자) */
 export function statusWord(status: string, kind: string): string {
-  if (status === 'received') return kind === 'bug' ? '신고 받음' : '문의 받음'
+  if (status === 'received') return kind === 'bug' ? '신고 받음(received)' : '문의 받음(received)'
   return wordOf({ checking: '확인 중', answered: '답이 왔어요', fixed: '고침', resolved: '해결됐어요' }, status)
 }
 

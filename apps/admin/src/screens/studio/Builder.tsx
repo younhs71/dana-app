@@ -91,7 +91,7 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
   if (!s)
     return (
       <>
-        <StudioHead back={{ label: '시나리오 빌더', path: '/studio/scenarios' }} title={code} go={go} />
+        <StudioHead back={{ label: '시나리오 빌더', path: '/studio/scenarios' }} title={`시나리오(${code})`} go={go} />
         {err && <p className="a-error">없는 시나리오예요</p>}
       </>
     )
@@ -103,7 +103,7 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
             ‹ 시나리오 빌더
           </Link>
           <h1 className="a-h1">
-            {s.code} {s.title}
+            {s.title}({s.code})
           </h1>
           <G g={s.grade} />
           <span className="a-sub">

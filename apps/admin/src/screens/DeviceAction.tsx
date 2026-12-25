@@ -67,7 +67,7 @@ export function DeviceAction({ id, eventId, go }: { id: string; eventId: string 
       <section className="a-panel a-panel-8" aria-label="감사 이력">
         <div className="a-panel-head is-base">
           <h2 className="a-h2">감사 이력 · 이 기기</h2>
-          <span className="a-note">지우거나 고칠 수 없어요</span>
+          <span className="a-note">감사 이력(admin_audit) · 지우거나 고칠 수 없어요</span>
         </div>
         <SortTable
           rows={dev.audit}
@@ -149,7 +149,7 @@ function Resync({
           if (p && (p.last_pull_seq ?? 0) > before) {
             setOut({
               ok: true,
-              text: `${hm(r.at)} 접수 → ${hm(p.last_pull_at)} ${dev.device}가 순번 ${p.last_pull_seq}까지 받아 감`,
+              text: `${hm(r.at)} 접수 → ${hm(p.last_pull_at)} ${dev.device}가 순번(seq) ${p.last_pull_seq}까지 받아 감`,
             })
             return
           }
@@ -166,7 +166,7 @@ function Resync({
     <section className="a-act is-on">
       <span className="a-act-kicker is-acc">조치 1 · 바로</span>
       <h2 className="a-h2">동기화 신호 다시 보내기</h2>
-      <p className="a-act-desc">이 기기에만 푸시 신호를 한 번 더 보내요. 기록 내용은 오가지 않아요.</p>
+      <p className="a-act-desc">이 기기에만 푸시(FCM) 신호를 한 번 더 보내요. 기록 내용은 오가지 않아요.</p>
       <Reason value={reason} set={setReason} chips={['닫힌 물음 미반영', '폰이 오래 받아 가지 않음']} />
       <button type="button" className="a-btn-primary" disabled={!reason.trim() || busy || dev.revoked} onClick={send}>
         신호 보내기
@@ -200,17 +200,17 @@ function Reset({ dev, done }: { dev: DeviceView; done: () => void }) {
       <span className="a-act-kicker">조치 2 · 가족에게 안내</span>
       <h2 className="a-h2">배터리 제한 안내 다시 띄우기</h2>
       <p className="a-act-desc">
-        이 사람의 배터리 안내 &apos;같은 일 한 번만&apos; 표시를 풀어, 다음 앱 실행 때 &apos;알림이 늦게 올 수
+        이 사람의 배터리 안내(SC12) &apos;같은 일 한 번만&apos; 표시를 풀어, 다음 앱 실행 때 &apos;알림이 늦게 올 수
         있어요&apos; 카드가 다시 떠요.
       </p>
-      <Reason value={reason} set={setReason} chips={['푸시 접수 후에도 폰이 깨지 않음', '배터리 제한 의심']} />
+      <Reason value={reason} set={setReason} chips={['푸시(FCM) 접수 후에도 폰이 깨지 않음', '배터리 제한 의심']} />
       <button
         type="button"
         className="a-btn-outline"
         disabled={!reason.trim() || busy || !dev.person_id}
         onClick={send}
       >
-        배터리 안내 다시 허용
+        배터리 안내(SC12) 다시 허용
       </button>
       {out && (
         <div role="status" className="a-done">

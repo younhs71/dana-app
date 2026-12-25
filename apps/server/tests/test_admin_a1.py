@@ -211,7 +211,7 @@ def test_drug_rerun_once_per_range(admin, client):
     assert post(c, "/admin/api/jobs/drugs/rerun", {"source": "pill", "reason": "x"}).status_code == 404
     audit = sql("SELECT action, target, result FROM admin_audit ORDER BY at").all()
     # 첫 번째는 키가 없어 건너뜀(성공 아님), 두 번째는 중복이라 막힘 — 둘 다 결과 fail로 남는다
-    assert audit == [("drugs_rerun", "e약은요 31쪽~", "fail")] * 2
+    assert audit == [("drugs_rerun", "e약은요(easy) 31쪽~", "fail")] * 2
     runs = get(c, "/admin/api/status", token()).json()["drug_runs"]
     assert any(x["run_by"] == "admin" for x in runs) and not any(x["can_rerun"] for x in runs)
 

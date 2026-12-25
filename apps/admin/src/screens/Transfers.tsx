@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { checkTicket, getTransfers, manualStep1, transferAct, type TransferList, type TransferRow } from '../api/a3'
 import { AdminApiError } from '../api/client'
-import { hm, mdhm } from '../data/format'
+import { hm, mdhm, wordOf } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
@@ -54,7 +54,7 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
             { label: '새 기기', by: (t) => t.to_device },
             { label: '결과', by: (t) => t.result },
           ]}
-          status={(t) => TRANSFER_WORD[t.status]}
+          status={(t) => wordOf(TRANSFER_WORD, t.status)}
           empty="옮긴 적이 없어요"
         >
           {(t, _i, no) => (
@@ -93,7 +93,7 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
               <li>새 폰은 &apos;새 폰으로 옮겨오기&apos;(앱 O03a) 번호 칸에 넣어요. 5번 틀리면 10분 잠금</li>
               <li>새 폰에 같은 사람을 잇고 서버 기록을 받아 가요 · 알람은 새 폰에서 다시 예약</li>
               <li>받으면 문의 답 &apos;옮겼어요&apos; + 앱 상태 &apos;해결됐어요&apos;</li>
-              <li>감사 이력: 누가 · 언제 · 왜 · 결과 · 옮기기 이력</li>
+              <li>감사 이력: 누가 · 언제 · 왜 · 결과(admin_audit) · 옮기기 이력(transfer)</li>
               <li>보호자가 없으면 운영 메일로 받은 뒤 같은 절차(앱 O03b)</li>
             </ul>
           </section>

@@ -49,7 +49,7 @@ export function Campaign({ go }: { go: (to: string) => void }) {
               >
                 <span className="s-pick-title">{x.title}</span>
                 <span className="a-note">
-                  소식 · {x.state} · 읽음 {x.reads}
+                  F 소식 · {x.state} · 읽음 {x.reads}
                   {x.important ? ' · 중요' : ''}
                 </span>
               </button>
@@ -57,11 +57,11 @@ export function Campaign({ go }: { go: (to: string) => void }) {
             {items?.length === 0 && <span className="a-empty">공지가 아직 없어요</span>}
             <span className="s-pick-item is-off">
               <span className="s-pick-title">파일럿 한 주 후기 설문</span>
-              <span className="a-note">소식 · 파일럿 전 · 동적 대상</span>
+              <span className="a-note">F 소식 · 파일럿 전 · 동적 대상</span>
             </span>
             <span className="s-pick-item is-off">
               <span className="s-pick-title">제휴 혜택</span>
-              <span className="a-note">광고 · 잠김 (무료 · 광고 없음 기간)</span>
+              <span className="a-note">G 광고 · 잠김 (무료 · 광고 없음 기간)</span>
             </span>
           </div>
         </section>

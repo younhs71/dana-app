@@ -130,17 +130,17 @@ function Cards({ d, go }: { d: S; go: (to: string) => void }) {
         label="서버 dana"
         value={d.server.ok ? '정상' : '응답 없음'}
         tone={d.server.ok ? 'ok' : 'bad'}
-        sub={`최근 24시간 오류 ${d.server.errors_24h}건 (5xx)${d.er14_24h ? ` · 약 검색 ${d.er14_24h}건` : ''} ›`}
+        sub={`최근 24시간 오류 ${d.server.errors_24h}건 (5xx)${d.er14_24h ? ` · 약 검색 오류(ER-14) ${d.er14_24h}건` : ''} ›`}
         to="/history#errors"
         go={go}
       />
       <Stat
-        label="정기 점검 (20분마다)"
+        label="정기 점검(tick) · 20분마다"
         value={d.tick ? `${hm(d.tick.at)} ${wordOf(RESULT_WORD, d.tick.result)}` : '기록 없음'}
         tone={d.tick && d.tick.result !== 'ok' ? 'bad' : undefined}
         sub={
           d.tick
-            ? `보호자 알림 ${d.tick.no_record} · 이틀째 기록 없음 ${d.tick.sc03} · 초대 안 열림 ${d.tick.sc13} ›`
+            ? `보호자 알림 ${d.tick.no_record} · 이틀째 기록 없음(SC03) ${d.tick.sc03} · 초대 안 열림(SC13) ${d.tick.sc13} ›`
             : '—'
         }
         to="/history#jobs"
@@ -272,7 +272,7 @@ function DrugRuns({ runs, reload }: { runs: DrugRun[]; reload: () => void }) {
     <section className="a-panel" id="drug-runs" aria-label="약 데이터 배치 실행 이력">
       <div className="a-panel-head">
         <h2 className="a-h2">약 데이터 배치 · 최근 실행</h2>
-        <span className="a-note">실패 구간과 영향 범위를 본 뒤 그 구간만 다시 돌려요</span>
+        <span className="a-note">작업 실행(job_run) · 실패 구간과 영향 범위를 본 뒤 그 구간만 다시 돌려요</span>
       </div>
       <SortTable
         rows={runs}

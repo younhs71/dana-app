@@ -20,7 +20,7 @@ import {
 import { AdminApiError } from '../api/client'
 import { getHouseholds, type TestHousehold } from '../api/studio'
 import { getTicket, setStage, type Ticket } from '../api/support'
-import { md, mdhm } from '../data/format'
+import { md, mdhm, wordOf } from '../data/format'
 import { STAGE_WORD, STEPS } from '../data/support'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
@@ -67,9 +67,10 @@ export function Deploy({ go }: { go: (to: string) => void }) {
         <h1 className="a-h1">배포 · 시험 가구 먼저</h1>
         {d && (
           <span className="a-sub">
-            지금 전체 판: 화면 묶음 {d.serving ?? '—'}판 · 교정표 {d.fix.live}판 · 최소 지원 앱 {d.policy.min_native}판
-            · 비상 스위치 {d.policy.web_mode_word} · 도움 · 문의 {sw ? '켬' : '끔'} · 최소 앱 판을 올릴 때는 &apos;이 판
-            아래 기기 n대 · 가구 n&apos;을 먼저 보고 이유를 적어요
+            지금 전체 판: 화면 묶음 {d.serving ?? '—'}판(w{d.serving ?? '—'}) · 교정표 {d.fix.live}판(v{d.fix.live}) ·
+            최소 지원 앱 {d.policy.min_native}판(n{d.policy.min_native}) · 비상 스위치 {d.policy.web_mode_word} · 도움 ·
+            문의(support) {sw ? '켬' : '끔'} · 최소 앱 판을 올릴 때는 &apos;이 판 아래 기기 n대 · 가구 n&apos;을 먼저
+            보고 이유를 적어요
           </span>
         )}
         {failed && <p className="a-error">배포 상태를 읽지 못했어요</p>}
@@ -90,7 +91,7 @@ export function Deploy({ go }: { go: (to: string) => void }) {
           <tbody>
             <tr>
               <td>화면 묶음 (OTA)</td>
-              <td>{serving ? `${serving.version}판 · CI 서명` : '—'}</td>
+              <td>{serving ? `${serving.version}판(w${serving.version}) · CI 서명` : '—'}</td>
               <td>CI가 낸 가장 높은 판(거둔 판 빼고)</td>
               <td>{serving ? `브리지 ${serving.min_bridge} 이상 · APK 재배포 없음` : '—'}</td>
               <td>전체 (시험 가구 먼저는 P1)</td>
@@ -98,7 +99,9 @@ export function Deploy({ go }: { go: (to: string) => void }) {
             </tr>
             <tr>
               <td>교정표 (데이터)</td>
-              <td>{test?.version ?? live?.version ?? 0}판</td>
+              <td>
+                {test?.version ?? live?.version ?? 0}판(v{test?.version ?? live?.version ?? 0})
+              </td>
               <td>
                 {test
                   ? `항목 ${test.count}개 (오인식 ${test.misread} · 늘 확인 ${test.check})`
@@ -345,7 +348,7 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
       <h2 className="a-h2">정책 · 스위치</h2>
       <div className="a-btns">
         <label className="a-field a-field-row">
-          최소 지원 앱 판
+          최소 지원 앱 판(n)
           <input
             className="a-input a-input-num"
             type="number"
@@ -357,17 +360,17 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
         <label className="a-field a-field-row">
           비상 스위치
           <select className="a-select" value={mode} onChange={(e) => setMode(e.target.value as 'AUTO' | 'BUILTIN')}>
-            <option value="AUTO">자동 (받은 화면 묶음)</option>
-            <option value="BUILTIN">내장만 (APK 안 화면)</option>
+            <option value="AUTO">자동(AUTO) · 받은 화면 묶음</option>
+            <option value="BUILTIN">내장만(BUILTIN) · APK 안 화면</option>
           </select>
         </label>
         <label className="a-field a-field-row">
           <input type="checkbox" checked={support} onChange={(e) => setSupport(e.target.checked)} />
-          도움·문의 켬 — 끄면 앱 도움 · 문의(X10) 줄을 숨김
+          도움·문의(support) 켬 — 끄면 앱 도움 · 문의(X10) 줄을 숨김
         </label>
         <label className="a-field a-field-row">
           <input type="checkbox" checked={botTime} onChange={(e) => setBotTime(e.target.checked)} />
-          여남이 말풍선 시각 켬 — 끄면 대화방 여남이 말에 보낸 시각을 숨김
+          여남이 말풍선 시각(bot_time) 켬 — 끄면 대화방 여남이 말에 보낸 시각을 숨김
         </label>
       </div>
       {raising && (
@@ -380,7 +383,9 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
         </p>
       )}
       {mode === 'BUILTIN' && d.policy.web_mode !== 'BUILTIN' && (
-        <p className="a-warnbox">내장만으로 바꾸면 모든 폰이 받은 화면 묶음 대신 APK 안 화면을 써요(비상용).</p>
+        <p className="a-warnbox">
+          내장만(BUILTIN)으로 바꾸면 모든 폰이 받은 화면 묶음 대신 APK 안 화면을 써요(비상용).
+        </p>
       )}
       <Reason value={reason} set={setReason} row chips={['브리지 판 올림', '화면 묶음 장애', '문의 몰림']} />
       <button
@@ -435,7 +440,7 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
         <h2 className="a-h2">화면 묶음 · 기기별 적용</h2>
         <span className="a-note">
           최근 {d.devices.active_days}일에 온 폰 {d.devices.active}대 · 앱 판:{' '}
-          {d.devices.by_native.map((x) => `${x.version}판 ${x.devices}대`).join(' · ') || '—'}
+          {d.devices.by_native.map((x) => `${x.version}판(n${x.version}) ${x.devices}대`).join(' · ') || '—'}
           {d.devices.unknown ? ` · 판 모름 ${d.devices.unknown}대` : ''}
         </span>
       </div>
@@ -455,7 +460,9 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
         {(b, _i, no) => (
           <tr key={b.version} aria-selected={b.version === d.serving}>
             {no}
-            <td>{b.version}판</td>
+            <td>
+              {b.version}판(w{b.version})
+            </td>
             <td>브리지 {b.min_bridge} 이상</td>
             <td>{md(b.created_at)}</td>
             <td>{b.devices}대</td>
@@ -488,8 +495,8 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
       </SortTable>
       <Reason value={reason} set={setReason} row chips={['화면 깨짐', '고침 확인']} />
       <span className="a-note">
-        거둔 판은 아직 안 받은 폰에 주지 않아요. 이미 받은 폰을 되돌리려면 비상 스위치(내장만)나 CI 새 판을 써요. 폰이
-        거둔 판을 보고 스스로 앞 판으로 가는 것은 다음 APK 때(개선).
+        거둔 판은 아직 안 받은 폰에 주지 않아요. 이미 받은 폰을 되돌리려면 비상 스위치 &apos;내장만(BUILTIN)&apos;나 CI
+        새 판을 써요. 폰이 거둔 판을 보고 스스로 앞 판으로 가는 것은 다음 APK 때(개선).
       </span>
       {err && <p className="a-error">{err}</p>}
     </section>
@@ -538,26 +545,26 @@ function Releases() {
           { label: '판', by: (r) => r.version_code },
           { label: '크기', by: (r) => r.size },
           { label: '커밋', by: (r) => r.git_sha },
-          { label: '상태', by: (r) => STATUS_WORD[r.status] },
+          { label: '상태', by: (r) => wordOf(STATUS_WORD, r.status) },
           { label: '받은 수', by: (r) => r.download_count },
           { label: '올린 때', by: (r) => time(r.created_at) },
           { label: <span className="a-sr">조치</span> },
         ]}
-        status={(r) => STATUS_WORD[r.status]}
+        status={(r) => wordOf(STATUS_WORD, r.status)}
         empty="CI가 올린 APK 판이 없어요"
       >
         {(r, _i, no) => (
           <tr key={r.version_code} aria-selected={r.version_code === s?.serving}>
             {no}
             <td>
-              {r.version_name} ({r.version_code}판)
+              {r.version_name} ({r.version_code}판 · n{r.version_code})
             </td>
             <td>{mb(r.size)}</td>
             <td>{r.git_sha}</td>
             <td
               className={r.status === 'live' ? 'a-res is-ok' : r.status === 'withdrawn' ? 'a-res is-fail' : undefined}
             >
-              {STATUS_WORD[r.status]}
+              {wordOf(STATUS_WORD, r.status)}
               {r.version_code === s?.serving ? ' · 지금 주는 판' : ''}
             </td>
             <td>{r.download_count}</td>

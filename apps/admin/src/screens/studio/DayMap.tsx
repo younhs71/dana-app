@@ -192,7 +192,7 @@ function Lane({ lane, items, go }: { lane: (typeof LANES)[number]; items: DayIte
           const body = (
             <>
               <span className="s-box-time">
-                {i.hm} {gradeWord(i.grade)}
+                {i.hm} {i.grade} {gradeWord(i.grade)}
               </span>
               <span>{i.title}</span>
               <span className="s-box-sub">{stateWord(i.state)}</span>

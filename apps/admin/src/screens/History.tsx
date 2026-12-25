@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getHistory, type HistoryView } from '../api/a1'
-import { hm, mdhm, wordOf } from '../data/format'
+import { hm, mdhm, nameOf, wordOf } from '../data/format'
 import { Link } from '../shell/Link'
 import { SortTable, time } from '../shell/SortTable'
 
@@ -106,7 +106,8 @@ export function History({ go }: { go: (to: string) => void }) {
               rows={data.jobs}
               cols={[
                 { label: '시작', by: (j) => time(j.started_at) },
-                { label: '작업', by: (j) => j.job_word },
+                { label: '작업 코드', by: (j) => j.job },
+                { label: '작업', by: (j) => nameOf(j.job_word, j.job) },
                 { label: '결과', by: (j) => wordOf(RESULT_WORD, j.result) },
                 { label: '요약', by: (j) => (j.job === 'tick' ? (j.summary.no_record ?? 0) : j.error_word) },
               ]}
@@ -117,69 +118,76 @@ export function History({ go }: { go: (to: string) => void }) {
                 <tr key={j.id}>
                   {no}
                   <td>{mdhm(j.started_at)}</td>
+                  <td className="a-mono">{[j.job, j.source].filter(Boolean).join(' · ')}</td>
                   <td>
-                    {j.job_word}
-                    {j.source_word ? ` · ${j.source_word}` : ''}
+                    {nameOf(j.job_word, j.job)}
+                    {j.source_word ? ` · ${nameOf(j.source_word, j.source)}` : ''}
                     {j.run_by === 'admin' ? ' · 관리자' : ''}
                   </td>
                   <td className={`a-res is-${j.result}`}>{wordOf(RESULT_WORD, j.result)}</td>
                   <td>
                     {j.job === 'tick'
-                      ? `보호자 알림 ${j.summary.no_record ?? 0} · 이틀째 기록 없음 ${j.summary.sc03 ?? 0} · 초대 안 열림 ${j.summary.sc13 ?? 0}`
+                      ? `보호자 알림 ${j.summary.no_record ?? 0} · 이틀째 기록 없음(SC03) ${j.summary.sc03 ?? 0} · 초대 안 열림(SC13) ${j.summary.sc13 ?? 0}`
                       : (j.error_word ?? '—')}
                   </td>
                 </tr>
               )}
             </SortTable>
           </section>
-          <div className="a-grid2">
-            <section className="a-panel" id="push" aria-label="푸시 실패">
-              <h2 className="a-h2">푸시 실패 · 24시간</h2>
-              <SortTable
-                rows={data.push_failures}
-                cols={[
-                  { label: '시각', by: (p) => time(p.at) },
-                  { label: '기기', by: (p) => p.device },
-                  { label: '종류', by: (p) => p.kind_word },
-                  { label: '실패 사유', by: (p) => p.reason_word },
-                ]}
-                empty="실패가 없어요"
-              >
-                {(p, i, no) => (
-                  <tr key={i}>
-                    {no}
-                    <td>{hm(p.at)}</td>
-                    <td>{p.device}</td>
-                    <td>{p.kind_word}</td>
-                    <td>{p.reason_word ?? '—'}</td>
-                  </tr>
-                )}
-              </SortTable>
-            </section>
-            <section className="a-panel" id="errors" aria-label="서버 오류">
-              <h2 className="a-h2">서버 오류(5xx) · 24시간</h2>
-              <SortTable
-                rows={data.errors}
-                cols={[
-                  { label: '시간', by: (e) => time(e.hour) },
-                  { label: '오류', by: (e) => e.code_word },
-                  { label: '기능', by: (e) => e.route_word },
-                  { label: '건수', by: (e) => e.count },
-                ]}
-                empty="오류가 없어요"
-              >
-                {(e, i, no) => (
-                  <tr key={i}>
-                    {no}
-                    <td>{hm(e.hour)}</td>
-                    <td>{e.code_word}</td>
-                    <td>{e.route_word}</td>
-                    <td>{e.count}</td>
-                  </tr>
-                )}
-              </SortTable>
-            </section>
-          </div>
+          <section className="a-panel" id="push" aria-label="푸시 실패">
+            <h2 className="a-h2">푸시 실패 · 24시간</h2>
+            <SortTable
+              rows={data.push_failures}
+              cols={[
+                { label: '시각', by: (p) => time(p.at) },
+                { label: '기기', by: (p) => p.device },
+                { label: '종류 코드', by: (p) => p.kind },
+                { label: '종류', by: (p) => nameOf(p.kind_word, p.kind) },
+                { label: '사유 코드(FCM)', by: (p) => p.reason },
+                { label: '실패 사유', by: (p) => nameOf(p.reason_word, p.reason) },
+              ]}
+              empty="실패가 없어요"
+            >
+              {(p, i, no) => (
+                <tr key={i}>
+                  {no}
+                  <td>{hm(p.at)}</td>
+                  <td>{p.device}</td>
+                  <td className="a-mono">{p.kind}</td>
+                  <td>{nameOf(p.kind_word, p.kind)}</td>
+                  <td className="a-mono">{p.reason ?? '—'}</td>
+                  <td>{nameOf(p.reason_word, p.reason)}</td>
+                </tr>
+              )}
+            </SortTable>
+          </section>
+          <section className="a-panel" id="errors" aria-label="서버 오류">
+            <h2 className="a-h2">서버 오류(5xx) · 24시간</h2>
+            <SortTable
+              rows={data.errors}
+              cols={[
+                { label: '시간', by: (e) => time(e.hour) },
+                { label: '코드', by: (e) => e.code },
+                { label: '오류', by: (e) => nameOf(e.code_word, e.code) },
+                { label: '경로', by: (e) => e.route },
+                { label: '기능', by: (e) => nameOf(e.route_word, e.route) },
+                { label: '건수', by: (e) => e.count },
+              ]}
+              empty="오류가 없어요"
+            >
+              {(e, i, no) => (
+                <tr key={i}>
+                  {no}
+                  <td>{hm(e.hour)}</td>
+                  <td className="a-mono">{e.code}</td>
+                  <td>{nameOf(e.code_word, e.code)}</td>
+                  <td className="a-mono">{e.route}</td>
+                  <td>{nameOf(e.route_word, e.route)}</td>
+                  <td>{e.count}</td>
+                </tr>
+              )}
+            </SortTable>
+          </section>
         </>
       )}
     </>

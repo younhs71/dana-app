@@ -1,7 +1,8 @@
 """코드 → 화면에 보일 한글(관리자 웹 공통, 희성님 12/25 23:25 '코드만 보이는 경우 반드시 한글 매핑').
 
 - 이름의 원본은 관리자 ⑪ 코드 · 설정값: 고친 이름(code_meta 표) → 기본값(code_meta.py · code_meta_ops.py).
-- 모르는 값도 코드만 내보내지 않는다: '이름 없는 값(x)'. 원인을 찾을 때 쓰는 오류 코드는 한글 뒤 괄호에 남긴다.
+- 한글 뒤 괄호에 코드를 늘 같이 적는다: '정기 점검(tick)'(희성님 12/25 23:55 '코드와 한글을 병기').
+- 모르는 값도 코드만 내보내지 않는다: '이름 없는 값(x)'.
 - 감사 이력은 고칠 수 없는 표라, 저장된 대상 · 이유 글자는 그대로 두고 읽을 때 한글로 바꾼다(옛 줄도 같이).
 """
 
@@ -27,6 +28,11 @@ def scenario_title(code: str) -> str | None:
     return META[code]["title"] if code in META else _EXTRA_SCENARIO.get(code)
 
 
+def both(name: str, code: str) -> str:
+    """'정기 점검' + 'tick' → '정기 점검(tick)'. 이름이 괄호로 끝나면 그 안에: '허가 상세(용법 · usage)'"""
+    return f"{name[:-1]} · {code})" if name.endswith(")") else f"{name}({code})"
+
+
 class Words:
     """요청 하나 동안 쓰는 한글 이름표. 고친 이름은 처음 물을 때 한 번만 읽는다"""
 
@@ -43,15 +49,15 @@ class Words:
     def word(self, group: str, code: str | None) -> str:
         if not code:
             return "—"
-        return self.find(group, code) or f"이름 없는 값({code})"
+        return both(self.find(group, code) or "이름 없는 값", code)
 
     def group(self, group: str) -> str:
-        return self.find(group, "") or code_meta.default_group(group)[0]
+        return both(self.find(group, "") or code_meta.default_group(group)[0], group)
 
     def all(self, group: str) -> dict[str, str]:
         return {c: self.word(group, c) for c in code_meta.system_values(group)}
 
-    # ── 오류 · 사유(코드도 괄호로 남김) ──
+    # ── 오류 · 사유 ──
 
     def reason(self, group: str, raw: str | None) -> str | None:
         """작업 오류 · 푸시 사유: 'HTTP 404 UNREGISTERED' · 'TimeoutError' · 'no_token' …"""
@@ -63,11 +69,7 @@ class Words:
         if m:
             said = (self.find(group, m.group(2)) if m.group(2) else None) or self.find("error_tally.code", m.group(1))
             return f"{said or '연결 오류'}({raw})"
-        said = self.find(group, raw)
-        if said is None:
-            return f"그 밖의 오류({raw})"
-        # 우리가 정한 값(no_token 등)은 한글만, 밖에서 온 오류 이름은 찾아볼 수 있게 괄호로
-        return said if raw.islower() else f"{said}({raw})"
+        return both(self.find(group, raw) or "그 밖의 오류", raw)
 
     def route(self, route: str) -> str:
         """'/v1/sync' → '동기화(/v1/sync)'"""
@@ -89,12 +91,12 @@ class Words:
         return f"{scenario_title(code) or '이름 없는 시나리오'}({code})"
 
     def app_version(self, raw: str | None) -> str | None:
-        """'n3.w41.b3' → '앱 3판 · 화면 41판'"""
+        """'n3.w41.b3' → '앱 3판 · 화면 41판(n3.w41.b3)'"""
         v = appver.parse(raw)
-        return f"앱 {v.native}판 · 화면 {v.web}판" if v else raw
+        return f"앱 {v.native}판 · 화면 {v.web}판({raw})" if v else raw
 
     def aliases(self, text: str) -> str:
-        """글 속 사건 가명: 'dose:O-5521' → '약 물음 O-5521', 'studio:SC03·H-7Q2' → '시나리오 시험 …'"""
+        """글 속 사건 가명: 'dose:O-5521' → '약 물음(dose) O-5521', 'studio:SC03·H-7Q2' → '시나리오 시험 …'"""
         text = _STUDIO_ALIAS.sub(
             lambda m: f"{self.word('event_trace.kind', 'studio')} {self.scenario(m.group(1))} · {m.group(2)}", text
         )
@@ -117,9 +119,9 @@ class Words:
         if action == "policy_change":
             return self._policy(target)
         if action.startswith("bundle_"):
-            return re.sub(r"^w(\d+)$", r"화면 묶음 \1판", target)
+            return re.sub(r"^w(\d+)$", r"화면 묶음 \1판(w\1)", target)
         if action.startswith("apk_"):
-            return re.sub(r"^apk(\d+)$", r"APK \1판", target)
+            return re.sub(r"^apk(\d+)$", r"APK \1판(apk\1)", target)
         if action.startswith("ocr_"):
             return self._fix(target)
         if action == "credit_set":
@@ -159,8 +161,8 @@ class Words:
 
         key, _, said = target.partition(" ")
         meta = self.db.get(SettingMeta, key)
-        name = meta.name_ko if meta else (SETTING_ROWS[key][0] if key in SETTING_ROWS else f"이름 없는 설정({key})")
-        return f"{name} · {said}" if said else name
+        name = meta.name_ko if meta else (SETTING_ROWS[key][0] if key in SETTING_ROWS else "이름 없는 설정")
+        return f"{both(name, key)} · {said}" if said else both(name, key)
 
     def switch(self, code: str) -> str:
         return self.word("app_policy.switches", code)
@@ -170,13 +172,13 @@ class Words:
 
     def _policy(self, target: str) -> str:
         """옛 줄 'min_native 1→3, web_mode AUTO→BUILTIN, support 끔'(40자에서 잘렸을 수 있음)"""
-        out = re.sub(r"\bmin_native\b", "최소 지원 앱 판", target)
-        out = re.sub(r"\bweb_mode\b", "비상 스위치", out)
+        out = re.sub(r"\bmin_native\b", "최소 지원 앱 판(min_native)", target)
+        out = re.sub(r"\bweb_mode\b", "비상 스위치(web_mode)", out)
         out = re.sub(r"\b(AUTO|OTA|BUILTIN)\b", lambda m: self.web_mode(m.group(1)), out)
         return re.sub(r"\b(support|bot_time)\b", lambda m: self.switch(m.group(1)), out)
 
     def _fix(self, target: str) -> str:
-        out = re.sub(r"\bpass\b", "통과", re.sub(r"\bfail\b", "실패", target))
+        out = re.sub(r"\bpass\b", "통과(pass)", re.sub(r"\bfail\b", "실패(fail)", target))
         m = re.match(r"^v(\d+) ← v(\d+)$", out)
         if m:
             return f"교정표 {m.group(2)}판 → {m.group(1)}판"
@@ -225,13 +227,13 @@ class Words:
         return v
 
     def _via(self, via: str | None) -> str | None:
-        """'TP1 open 21:00 > hour 12 scroll 12:00 > ok 12:00' → '시각 고르기(TP1) 열기 21:00 › 시 12 굴림 12:00 › …'"""
+        """'TP1 open 21:00 > hour 12 scroll 12:00 > ok 12:00' → '시각 고르기(TP1) 열기(open) 21:00 › …'"""
         if not via:
             return None
 
         def one(tok: str) -> str:
             if tok in ("am", "pm"):
-                return "오전" if tok == "am" else "오후"
+                return both("오전" if tok == "am" else "오후", tok)
             if re.match(r"^[A-Z]", tok):
                 return self.screen(tok)
             if re.match(r"^[a-z]", tok):
