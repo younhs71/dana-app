@@ -8,7 +8,7 @@ import { remindOf } from '../data/scenarioRun'
 import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
 import { SheetGlance, useDayDoses } from './History'
-import { before as rangeBefore, bundleSum, daysIn, recsIn } from '../data/history'
+import { before as rangeBefore, bundleSum, daysIn, doseSum, recsIn } from '../data/history'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -373,6 +373,11 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   // 약 묶음 줄: 지난 기록과 같은 계산(시각이 지난 회차 전부가 분모, 12/20 결정) — 기록 줄이 없는 지난 회차도 '기록 없음'
   const planned = bundleSum(useDayDoses(person, range) ?? [], range)
   const noneOf = (m: { bundleId: string; none: number }) => Math.max(m.none, planned[m.bundleId]?.none ?? 0)
+  // 이번 달 복용(12/25 결정): 이번 기간과 따로, 그 달 1일부터 한 장의 끝 날까지. 계산은 한눈에와 같음
+  const month = { from: `${to.slice(0, 7)}-01`, to }
+  const monthDays = useDayDoses(person, month)
+  const monthDose = monthDays ? doseSum(monthDays, month) : null
+  const monthName = to.slice(0, 7) === todayIso().slice(0, 7) ? '이번 달' : `${Number(to.slice(5, 7))}월`
   const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
@@ -410,8 +415,11 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       `[한눈에] 아픈 횟수 ${count}회` +
       (cmp ? ` (${cmpName} ${monthDay(cmp.from)} ~ ${monthDay(cmp.to)}: ${cmpRecs.length}회)` : '') +
       '\n'
+    const monthLine = monthDose?.total
+      ? `\n\n[${monthName} 복용] ${monthDay(month.from)} ~ ${monthDay(month.to)}: 시각이 지난 ${monthDose.total}회 중 먹음 ${monthDose.taken}회`
+      : ''
     const how = '\n\n숫자는 이 앱에 적은 기록만 센 것이에요. 기록 없음은 적지 않아 알 수 없는 회차예요.'
-    const text = (head ? `${head}\n` : '') + memo + glance + sheetText(s, monthDay) + how
+    const text = (head ? `${head}\n` : '') + memo + glance + sheetText(s, monthDay) + monthLine + how
     await shareText(text)
   }
 
@@ -450,6 +458,21 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       ))}
       {s.noSymptomDays > 0 && <p className="sub">아픈 곳 없었던 날 {s.noSymptomDays}일</p>}
       <h3>약</h3>
+      {!!monthDose?.total && (
+        <section className="card hx-glance" data-testid="X9-month">
+          <div className="hx-heroes">
+            <div>
+              <small>
+                {monthName} 복용 · {monthDay(month.from)} ~ {monthDay(month.to)}
+              </small>
+              <b className="num">
+                {monthDose.taken}/{monthDose.total}회
+              </b>
+              {monthDose.missing > 0 && <small>안 적음 {monthDose.missing}회</small>}
+            </div>
+          </div>
+        </section>
+      )}
       {s.meds.length === 0 && extra.length === 0 && <p className="sub">기록이 없어요</p>}
       {s.meds.map((m) => (
         // 갭분석 t1528: 묶음 이름은 한 줄(넘치면 …), 숫자는 아래 줄 — '오늘 남음'이 붙어도 이름이 세로로 꺾이지 않게
@@ -506,6 +529,12 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <b>약 n/m회</b> 약 시각이 지난 m회 가운데 &lsquo;먹었어요&rsquo;라고 적은 n회. <b>안 적음 · 기록 없음</b>은
           아무것도 적지 않은 회차라서 먹었는지 알 수 없어요.
         </p>
+        {!!monthDose?.total && (
+          <p>
+            <b>{monthName} 복용</b> {monthDay(month.from)}부터 {monthDay(month.to)}까지만 따로 센 것이에요. 위의 이번
+            기간과 날짜가 달라 숫자가 다를 수 있어요.
+          </p>
+        )}
         {cmp && (
           <p>
             <b>앞 숫자 → 이번 숫자</b> 앞 숫자는 {cmpName}({monthDay(cmp.from)} ~ {monthDay(cmp.to)}), 뒤 숫자는 이번
