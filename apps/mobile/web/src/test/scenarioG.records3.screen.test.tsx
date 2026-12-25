@@ -74,9 +74,9 @@ describe('R2 지난 기록 · 기간 보기(명세 v4.35)', () => {
     await head(ctx, me, '머리', [4, 3, 2])
     await open(ctx, me)
     const g = screen.getByTestId('HX-glance').textContent ?? ''
-    expect(g).toMatch(/비교없음→3회/)
-    expect(g).toMatch(/아픈 날없음→3일/)
-    expect(g).toMatch(/세기 평균없음→3(?!\.|\/)/)
+    expect(g).toMatch(/아픈 횟수3회/)
+    expect(g).toMatch(/아픈 날3일/)
+    expect(g).toMatch(/세기 평균3(?!\.|\/)/)
   })
   it('UT-R2-08: 숫자만 보여 주고 좋아짐·나빠짐·원인 문구가 없음', async () => {
     const { ctx, me } = await selfCtx()

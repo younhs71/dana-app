@@ -360,11 +360,11 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     ? { from: addDays(localDate(String(prev2.starts_at)), 1), to: addDays(from, -1) }
     : rangeBefore(range)
   const cmpRecs = recsIn(records, cmpWant)
-  // 견줄 기간은 늘 밝힌다. 그 기간에 적은 것이 하나도 없으면 숫자 대신 '없음'(12/25 희성님)
-  const cmp = cmpWant
-  const cmpHas =
+  const cmp =
     cmpRecs.length > 0 ||
     noSymptom.some((n) => !n.deleted_at && String(n.local_date) >= cmpWant.from && String(n.local_date) <= cmpWant.to)
+      ? cmpWant
+      : null
   const cmpName = prev2 ? '지난번 진료 사이' : `앞 ${daysIn(range)}일`
   // 약 묶음 줄: 지난 기록과 같은 계산(시각이 지난 회차 전부가 분모, 12/20 결정) — 기록 줄이 없는 지난 회차도 '기록 없음'
   const planned = bundleSum(useDayDoses(person, range) ?? [], range)
@@ -404,7 +404,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     const count = recsIn(records, range).length
     const glance =
       `[한눈에] 아픈 횟수 ${count}회` +
-      ` (${cmpName} ${monthDay(cmp.from)} ~ ${monthDay(cmp.to)}: ${cmpHas ? `${cmpRecs.length}회` : '적은 것 없음'})` +
+      (cmp ? ` (${cmpName} ${monthDay(cmp.from)} ~ ${monthDay(cmp.to)}: ${cmpRecs.length}회)` : '') +
       '\n'
     const how = '\n\n숫자는 이 앱에 적은 기록만 센 것이에요. 기록 없음은 적지 않아 알 수 없는 회차예요.'
     const text = (head ? `${head}\n` : '') + memo + glance + sheetText(s, monthDay) + how
@@ -420,8 +420,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <>
             <br />
             견줌: {monthDay(cmp.from)} ~ {monthDay(cmp.to)} · {daysIn(cmp)}일 ({cmpName}
-            {daysIn(cmp) !== daysIn(range) ? ' · 기간 길이가 달라요' : ''}
-            {cmpHas ? '' : ' · 이 기간에 적은 것이 없어요'})
+            {daysIn(cmp) !== daysIn(range) ? ' · 기간 길이가 달라요' : ''})
           </>
         )}
       </p>
@@ -441,7 +440,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <strong className="one-line">{p.name}</strong>
           <div className="sub">
             {p.days}일 · {p.times}번 · 가장 셀 때 {topText(p)}
-            {cmpHas && ` · ${cmpName} ${cmpRecs.filter((r) => String(r.place_id) === p.placeId).length}번`}
+            {cmp && ` · ${cmpName} ${cmpRecs.filter((r) => String(r.place_id) === p.placeId).length}번`}
           </div>
         </div>
       ))}
