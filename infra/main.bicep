@@ -5,7 +5,8 @@
 //   다나 전용 일반 환경 dana-cae(WorkloadProfiles 모드, Consumption 프로필만, 기본요금 없음)를 만들고 서버를 dana로 옮겼다.
 //   남은 것(지우지 않음, 정리는 팀장 승인 뒤 수동): 예전 dana-api(구앱 환경, 옛 APK가 씀),
 //   dana-env·dana-server(모드를 안 적어 Express로 만들어진 첫 시도)
-// - 비용 목표: 서버 늘 1개(12/20, 월 약 $5 추정, 학생 크레딧 연 $100 안), 로그 저장소·비공개 네트워크 없음.
+// - 비용 목표: 서버 늘 1개(12/20, 월 약 $5 추정, 학생 크레딧 연 $100 안), 비공개 네트워크 없음.
+//   로그 보관소 dana-logs(12/26 희성님 결정)는 재시작 이유(시스템 로그)만, 하루 한도로 월 무료 5GB 안에 묶는다
 //   Key Vault(Standard)는 필드 암호화 KEK용(보안설계 S1). 키 작업 건수 과금이고 서버가 10분 캐시하므로 아주 적다
 // - 비밀번호 없음: DB는 Entra 인증, 서버는 관리 ID. 비밀값은 이 파일·매개변수 파일에 두지 않는다
 targetScope = 'resourceGroup'
@@ -87,7 +88,7 @@ param keyVaultName string = 'dana-kv-${uniqueString(resourceGroup().id)}'
 
 var tags = { app: 'dana', env: 'family', costTarget: 'zero' }
 
-// 다나 전용 일반 환경. Consumption 프로필만(사용한 만큼만, 0까지 줄면 0원), 로그 저장소 없음
+// 다나 전용 일반 환경. Consumption 프로필만(사용한 만큼만, 0까지 줄면 0원). 로그는 Azure Monitor로 보내 아래 진단 설정이 고른 것만 보관한다
 // 모드를 적지 않으면 Azure가 Express 환경으로 만든다(사용자 도메인 안 됨, 모드는 나중에 못 바꿈) → WorkloadProfiles를 명시
 resource env 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: danaEnvName
@@ -97,6 +98,28 @@ resource env 'Microsoft.App/managedEnvironments@2026-07-01' = {
     environmentMode: 'WorkloadProfiles'
     workloadProfiles: [ { name: 'Consumption', workloadProfileType: 'Consumption' } ]
     zoneRedundant: false
+    appLogsConfiguration: { destination: 'azure-monitor' }
+  }
+}
+// 로그 보관소(12/26): '왜 재시작했나 · 점검이 왜 실패했나'를 30일 남긴다.
+// 앱이 찍는 글(ContainerAppConsoleLogs)은 오류 글에 입력값이 섞일 수 있어 보관하지 않는다
+resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+  name: 'dana-logs'
+  location: location
+  tags: tags
+  properties: {
+    sku: { name: 'PerGB2018' }
+    retentionInDays: 30
+    // 하루 0.1GB × 31일 = 3.1GB < 무료 5GB(결제 계정당 월). 넘으면 그날은 더 받지 않는다
+    workspaceCapping: { dailyQuotaGb: json('0.1') }
+  }
+}
+resource envLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: env
+  name: 'dana-system-logs'
+  properties: {
+    workspaceId: logs.id
+    logs: [ { category: 'ContainerAppSystemLogs', enabled: true } ]
   }
 }
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' existing = {
@@ -314,6 +337,24 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
     }
   }
   dependsOn: [ acrPull, certs, adminCert ]
+}
+
+// 서버 멈춤 원인 보기(12/26 희성님 결정): 서버 관리 ID가 다나 앱 · DB 서버 · 로그 보관소의 숫자와 상태를 읽기만 한다
+var monitorReaderRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '43d0d8ad-25c7-4714-9337-8ba259a9fe05')
+resource apiMonitor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: api
+  name: guid(api.id, apiIdentity.id, 'monitor')
+  properties: { roleDefinitionId: monitorReaderRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+resource dbMonitor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: postgres
+  name: guid(postgres.id, apiIdentity.id, 'monitor')
+  properties: { roleDefinitionId: monitorReaderRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
+}
+resource logsMonitor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: logs
+  name: guid(logs.id, apiIdentity.id, 'monitor')
+  properties: { roleDefinitionId: monitorReaderRole, principalId: apiIdentity.properties.principalId, principalType: 'ServicePrincipal' }
 }
 
 // 주기 작업(tick·drugs) — Container Apps Job 예약 트리거(배치 러너 지시문 v0.1, 안 A-2). 다나 이미지일 때만
