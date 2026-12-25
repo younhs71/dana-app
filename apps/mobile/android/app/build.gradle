@@ -20,6 +20,9 @@ android {
         ["APP_ID", "PROJECT_ID", "API_KEY", "SENDER_ID"].each { k ->
             buildConfigField "String", "FCM_" + k, "\"" + (System.getenv("DANA_FCM_" + k) ?: "").replaceAll("[^A-Za-z0-9:_\\-]", "") + "\""
         }
+        // IDN-2 Google 계정 고르기: 웹 클라이언트 ID(공개 값, 서버 DANA_GOOGLE_CLIENT_IDS의 첫 값과 같음).
+        // 비어 있으면 Google 버튼이 숨고(appInfo.account=false) 기기 열쇠 길만 쓴다
+        buildConfigField "String", "GOOGLE_CLIENT_ID", "\"" + ((System.getenv("DANA_GOOGLE_CLIENT_IDS") ?: "").split(",")[0].trim()).replaceAll("[^A-Za-z0-9._-]", "") + "\""
         // FR-PLT-004 화면 캡처 막기 처음 값(Q-45): 가족용 · 파일럿 빌드는 허용(false), 정식 출시판(release)은 막음(true)
         buildConfigField "boolean", "CAPTURE_BLOCK_DEFAULT", (System.getenv("DANA_CAPTURE_BLOCK") == "1" ? "true" : "false")
         // FR-PLT-009 앱 추천하기 링크(공개 값). 없으면 다나 받는 곳(/download, 자체배포 DST-11)
@@ -110,6 +113,10 @@ dependencies {
     implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
     // 푸시: '소식 있음' 신호만 받는다
     implementation "com.google.firebase:firebase-messaging:24.1.2"
+    // IDN-2 Google 계정 고르기(Credential Manager + Google ID). 토큰 검증은 서버가 직접(Firebase Auth 없음)
+    implementation "androidx.credentials:credentials:1.5.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.5.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

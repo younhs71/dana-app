@@ -54,6 +54,10 @@ export interface DanaCorePlugin {
     readImage?: boolean
     /** B3: lockAlarm()이 있는 APK(잠금 화면 위 약 알림 → N2 전체화면 알람) */
     lockAlarm?: boolean
+    /** IDN-2(5판): 웹 클라이언트 ID가 든 APK라 Google 계정 고르기(accountSignIn)를 쓸 수 있음 */
+    account?: boolean
+    /** IDN-2(5판): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않음(syncNow().lost) */
+    lostGuard?: boolean
   }>
   /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
@@ -100,7 +104,8 @@ export interface DanaCorePlugin {
   dbWrite(options: { table: string; row: Partial<Row>; delete?: boolean }): Promise<{ id: string }>
   /** 보내기·받기 한 바퀴 */
   /** held: 동의 없음으로 보관한 줄 수(설계 v4.1 R-08, 새 APK만) */
-  syncNow(): Promise<{ ok: boolean; held?: number; me?: string | null }>
+  /** lost: 토큰을 잃어 받기를 멈춘 폰이면 잃은 사람 id · kept: 다른 사람이 되기 전 안 보낸 기록 보관 줄 수(IDN-2, 5판 APK만) */
+  syncNow(): Promise<{ ok: boolean; held?: number; me?: string | null; lost?: string | null; kept?: number }>
   /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
   doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
   /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */
@@ -136,10 +141,23 @@ export interface DanaCorePlugin {
   dropPhoto(): Promise<void>
   /** B2 QR 찍기(appInfo().scanQr가 있는 APK만). 글만 돌려준다 */
   scanQr(): Promise<{ text?: string; cancelled?: boolean; error?: string }>
+  // ── 5판(IDN-2) ──
+  /**
+   * Google 계정 고르기(appInfo().account일 때만): 폰의 Google 계정 중 하나를 고르는 창 → Google ID 토큰.
+   * 화면은 idToken을 본문으로 /v1/identity/google · /v1/identity/restore/preview에 보낸다(저장하지 않음).
+   * reason: not_ready(클라이언트 ID 없는 APK) · cancel(사용자가 닫음) · none(계정 없음) · error(서명 불일치 등)
+   */
+  accountSignIn(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
+  /** 전에 허락한 계정이 하나면 묻지 않고 토큰(스플래시 자동 알아채기). 없으면 reason none */
+  accountSilent(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
+  /** 연결 끊기(X7g) 뒤 폰의 자동 선택 상태 지우기 */
+  accountSignOut(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
   /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */
   requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen' }): Promise<void>
 }
+
+export type AccountReason = 'not_ready' | 'cancel' | 'none' | 'error'
 
 export const DanaCore = registerPlugin<DanaCorePlugin>('DanaCore')

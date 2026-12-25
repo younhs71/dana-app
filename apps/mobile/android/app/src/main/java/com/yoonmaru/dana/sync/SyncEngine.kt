@@ -20,13 +20,26 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         val me = http.authed("GET", "/v1/me", null)
         if (me.status != 200) return false
         val meJson = JSONObject(me.body)
-        if (meJson.isNull("person_id")) {
-            // 아직 사람이 없다(첫 화면 OGN 전). 전에 사람이 있었으면 그 사람이 지워졌거나(기록 모두 지우기)
-            // 이 폰이 해제돼 새로 등록됐다: 서버가 더 이상 이 폰에 주지 않는 사본을 비운다
-            if (d.metaGet(LocalStore.META_ME) != null) d.wipe()
-            return true
+        val serverMe = if (meJson.isNull("person_id")) null else meJson.getString("person_id")
+        // IDN-2(C1 · C6): 토큰을 잃어 새 기기가 된 폰은 '새 사람'으로 다루지 않는다(TokenLoss)
+        when (TokenLoss.afterMe(serverMe, d.metaGet(LocalStore.META_ME), d.metaGet(LocalStore.META_LOST))) {
+            // 아직 사람이 없다(첫 화면 OGN 전)
+            TokenLoss.Action.IDLE -> return true
+            // 전에 사람이 있었고 서버가 이 폰에서 그 사람을 거뒀다(기록 모두 지우기 · 해제 · 새 폰으로 옮김):
+            // 서버가 더 이상 이 폰에 주지 않는 사본을 비운다 → 화면은 O00r
+            TokenLoss.Action.WIPE -> {
+                d.wipe()
+                return true
+            }
+            // 분실 중: 사본 · 안 보낸 기록 · 알람은 그대로 두고 보내기 · 받기를 멈춘다(보내면 '사람 없음'으로 거절돼 지워짐)
+            TokenLoss.Action.HOLD -> return false
+            // 같은 사람으로 돌아옴(Google로 불러오기 · 옮기기): 분실 표시를 지우고 아래에서 안 보낸 기록을 올린다
+            TokenLoss.Action.RESUME -> d.metaDelete(LocalStore.META_LOST)
+            // 다른 사람이 됨: 사본은 비우되 예전 사람의 안 보낸 기록은 보관(보내지 않음, 지우지 않음)
+            TokenLoss.Action.SWITCH -> d.wipeKeepOutbox(KEPT)
+            TokenLoss.Action.RUN -> Unit
         }
-        d.metaPut(LocalStore.META_ME, meJson.getString("person_id"))
+        d.metaPut(LocalStore.META_ME, serverMe!!)
         d.metaPut(LocalStore.META_DEVICE, meJson.getString("device_id"))
         // D-073: 보내기가 실패해도(서버 오류 · 기다리는 줄) 받기는 한다 — 가족 · 권한 바뀜이 늦지 않게
         val pushed = push()
@@ -91,16 +104,28 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
     }
 
     /** 동의 없음으로 보관한 줄 수(화면 한 줄 알림용) */
-    fun heldCount(): Int = d.db.query("SELECT COUNT(*) FROM outbox WHERE next_try_at >= ?", arrayOf<Any>(PARKED)).use {
+    fun heldCount(): Int = d.db.query(
+        "SELECT COUNT(*) FROM outbox WHERE next_try_at >= ? AND next_try_at < ?",
+        arrayOf<Any>(PARKED, KEPT)
+    ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    /** IDN-2: 다른 사람이 되기 전 사람의 안 보낸 기록으로 보관한 줄 수(지우지 않음) */
+    fun keptCount(): Int = d.db.query("SELECT COUNT(*) FROM outbox WHERE next_try_at >= ?", arrayOf<Any>(KEPT)).use {
         if (it.moveToFirst()) it.getInt(0) else 0
     }
+
+    /** IDN-2: 분실 중인지(잃은 사람 id). 화면이 '쓰던 기록 불러오기'를 띄우는 데 쓴다 */
+    fun lostMe(): String? = d.metaGet(LocalStore.META_LOST)
 
     /**
      * R-08 다시 올리기: ① 보관한 줄을 다시 보낼 줄로 ② 서버에 한 번도 닿지 않은 기록(seq 0)을 보낼 줄에 다시 넣는다 —
      * 옛 앱이 '동의 없음' 거절 줄을 지운 폰(12/19 단이 폰)도 폰에 남은 약 · 기록이 올라간다. 순서는 표 순서(묶음 → 약 → 일정 …).
      */
     private fun resendHeld() {
-        d.db.execSQL("UPDATE outbox SET next_try_at = 0, tries = 0 WHERE next_try_at >= ?", arrayOf<Any>(PARKED))
+        d.db.execSQL(
+            "UPDATE outbox SET next_try_at = 0, tries = 0 WHERE next_try_at >= ? AND next_try_at < ?",
+            arrayOf<Any>(PARKED, KEPT)
+        )
         val waiting = pendingRowIds()
         val store = LocalStore(d)
         for (table in RESEND_ORDER) {
@@ -248,6 +273,9 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
 
         /** 보관한 줄의 다음 시도 시각(사실상 '다시 올리기 전까지 안 보냄') */
         const val PARKED = Long.MAX_VALUE / 4
+
+        /** IDN-2: 다른 사람이 되기 전 사람의 안 보낸 기록(보내지 않고 지우지 않음). PARKED보다 커서 다시 올리기에 섞이지 않는다 */
+        const val KEPT = Long.MAX_VALUE / 2
         val HOLD = setOf("consent_required", "not_on_server")
 
         /** 다시 올리는 표 순서(서버 FK 순서: 묶음 → 약 → 일정 → 회차 → 몸 → 대화 · 진료) */
