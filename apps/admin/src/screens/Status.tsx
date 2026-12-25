@@ -4,6 +4,7 @@ import { AdminApiError } from '../api/client'
 import { circled, dayOnly, headDate, hm, hoursSince, mdhm, money, num } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
+import { SortTable, time } from '../shell/SortTable'
 
 /** ADM-A0 운영 상태판(관리자 와이어프레임 v4.2 A0). 1분마다 새로고침, 숫자를 누르면 그 이력으로 */
 export function Status({ go }: { go: (to: string) => void }) {
@@ -269,73 +270,67 @@ function DrugRuns({ runs, reload }: { runs: DrugRun[]; reload: () => void }) {
         <h2 className="a-h2">약 데이터 배치 · 최근 실행</h2>
         <span className="a-note">새 데이터 job_run · 실패 구간과 영향 범위를 본 뒤 그 구간만 다시 돌려요</span>
       </div>
-      <table className="a-table">
-        <thead>
-          <tr>
-            <th>시작</th>
-            <th>원천</th>
-            <th>처리 범위</th>
-            <th>반영 건수</th>
-            <th>결과</th>
-            <th>영향</th>
-            <th>
-              <span className="a-sr">조치</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.length === 0 && (
-            <tr>
-              <td colSpan={7}>아직 실행 기록이 없어요</td>
-            </tr>
-          )}
-          {runs.map((r) => {
-            const span = r.stopped_at ? `${r.stopped_at}~${r.last ?? ''}쪽` : ''
-            const effect =
-              r.result === 'partial' || r.result === 'fail'
-                ? `${span}이 하루 전 값 그대로${r.error ? ` · ${r.error}` : ''}`
-                : r.result === 'skipped'
-                  ? (r.error ?? '—')
-                  : r.run_by === 'admin'
-                    ? '관리자가 다시 돌림'
-                    : '—'
-            return [
-              <tr key={r.id}>
-                <td>{mdhm(r.started_at)}</td>
-                <td>{r.source_word}</td>
-                <td>{r.range_from !== null ? `${r.range_from}~${r.range_to ?? r.range_from}쪽` : '—'}</td>
-                <td>{num(r.rows)}</td>
-                <td className={`a-res is-${r.result}`}>{RESULT_WORD[r.result] ?? r.result}</td>
-                <td>{effect}</td>
-                <td>
-                  {r.can_rerun && (
-                    <button type="button" className="a-btn" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                      {span}만 다시
+      <SortTable
+        rows={runs}
+        cols={[
+          { label: '시작', by: (r) => time(r.started_at) },
+          { label: '원천', by: (r) => r.source_word },
+          { label: '처리 범위', by: (r) => r.range_from },
+          { label: '반영 건수', by: (r) => r.rows },
+          { label: '결과', by: (r) => RESULT_WORD[r.result] ?? r.result },
+          { label: '영향', by: (r) => r.error },
+          { label: <span className="a-sr">조치</span> },
+        ]}
+        status={(r) => RESULT_WORD[r.result] ?? r.result}
+        empty="아직 실행 기록이 없어요"
+      >
+        {(r, _i, no) => {
+          const span = r.stopped_at ? `${r.stopped_at}~${r.last ?? ''}쪽` : ''
+          const effect =
+            r.result === 'partial' || r.result === 'fail'
+              ? `${span}이 하루 전 값 그대로${r.error ? ` · ${r.error}` : ''}`
+              : r.result === 'skipped'
+                ? (r.error ?? '—')
+                : r.run_by === 'admin'
+                  ? '관리자가 다시 돌림'
+                  : '—'
+          return [
+            <tr key={r.id}>
+              {no}
+              <td>{mdhm(r.started_at)}</td>
+              <td>{r.source_word}</td>
+              <td>{r.range_from !== null ? `${r.range_from}~${r.range_to ?? r.range_from}쪽` : '—'}</td>
+              <td>{num(r.rows)}</td>
+              <td className={`a-res is-${r.result}`}>{RESULT_WORD[r.result] ?? r.result}</td>
+              <td>{effect}</td>
+              <td>
+                {r.can_rerun && (
+                  <button type="button" className="a-btn" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    {span}만 다시
+                  </button>
+                )}
+              </td>
+            </tr>,
+            open === r.id && (
+              <tr key={`${r.id}-why`}>
+                <td colSpan={8}>
+                  <div className="a-inline-form">
+                    <Reason
+                      value={reason}
+                      set={setReason}
+                      chips={[`${r.source_word} ${span} 받지 못함`, '원천 연결 끊김', '원천 오류 코드']}
+                      row
+                    />
+                    <button type="button" className="a-btn" disabled={!reason.trim() || busy} onClick={() => send(r)}>
+                      다시 돌리기
                     </button>
-                  )}
+                  </div>
                 </td>
-              </tr>,
-              open === r.id && (
-                <tr key={`${r.id}-why`}>
-                  <td colSpan={7}>
-                    <div className="a-inline-form">
-                      <Reason
-                        value={reason}
-                        set={setReason}
-                        chips={[`${r.source_word} ${span} 받지 못함`, '원천 연결 끊김', '원천 오류 코드']}
-                        row
-                      />
-                      <button type="button" className="a-btn" disabled={!reason.trim() || busy} onClick={() => send(r)}>
-                        다시 돌리기
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ),
-            ]
-          })}
-        </tbody>
-      </table>
+              </tr>
+            ),
+          ]
+        }}
+      </SortTable>
       {msg && (
         <span className="a-note" role="status">
           {msg}

@@ -4,6 +4,7 @@ import { listTickets, type TicketRow } from '../api/support'
 import { CAT_WORD, STAGE_WORD, statusWord, when } from '../data/support'
 import { Head, SUPPORT_TABS } from './Head'
 import { TicketDetail } from './TicketDetail'
+import { SortTable, time } from '../shell/SortTable'
 
 /**
  * ADM-N7-1 문의함과 답하기(+ ADM-F2-1 오류 신고 대조를 같은 상세에, A4 제안 1).
@@ -79,47 +80,42 @@ export function Inbox({ selected, go }: { selected: string | null; go: (path: st
             {error}
           </p>
         )}
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>번호</th>
-              <th>분류</th>
-              <th>받은 때</th>
-              <th>앱에 보이는 상태</th>
-              <th>내부 단계</th>
-              <th>담당</th>
+        <SortTable
+          rows={rows}
+          cols={[
+            { label: '번호', by: (t) => t.ref_no },
+            { label: '분류', by: (t) => CAT_WORD[t.category] ?? t.category },
+            { label: '받은 때', by: (t) => time(t.created_at) },
+            { label: '앱에 보이는 상태', by: (t) => statusWord(t.status, t.kind) },
+            { label: '내부 단계', by: (t) => STAGE_WORD[t.stage] ?? t.stage },
+            { label: '담당', by: (t) => t.assignee },
+          ]}
+          status={(t) => STAGE_WORD[t.stage] ?? t.stage}
+          empty="보여 줄 문의가 없어요"
+          emptyClass="a-empty"
+        >
+          {(t, _i, no) => (
+            <tr key={t.id} aria-selected={t.id === selected}>
+              {no}
+              <td>
+                {t.id === selected ? (
+                  <b>{t.ref_no}</b>
+                ) : (
+                  <a className="a-link" href={`/support/${t.id}`} onClick={open(t.id)}>
+                    {t.ref_no}
+                  </a>
+                )}
+              </td>
+              <td className={t.urgent ? 'a-urgent' : undefined}>{CAT_WORD[t.category] ?? t.category}</td>
+              <td>
+                {when(t.created_at)} · {t.urgent ? '바로 메일' : '하루 묶음'}
+              </td>
+              <td>{statusWord(t.status, t.kind)}</td>
+              <td>{STAGE_WORD[t.stage] ?? t.stage}</td>
+              <td>{t.assignee ?? '—'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {rows?.map((t) => (
-              <tr key={t.id} aria-selected={t.id === selected}>
-                <td>
-                  {t.id === selected ? (
-                    <b>{t.ref_no}</b>
-                  ) : (
-                    <a className="a-link" href={`/support/${t.id}`} onClick={open(t.id)}>
-                      {t.ref_no}
-                    </a>
-                  )}
-                </td>
-                <td className={t.urgent ? 'a-urgent' : undefined}>{CAT_WORD[t.category] ?? t.category}</td>
-                <td>
-                  {when(t.created_at)} · {t.urgent ? '바로 메일' : '하루 묶음'}
-                </td>
-                <td>{statusWord(t.status, t.kind)}</td>
-                <td>{STAGE_WORD[t.stage] ?? t.stage}</td>
-                <td>{t.assignee ?? '—'}</td>
-              </tr>
-            ))}
-            {rows && rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="a-empty">
-                  보여 줄 문의가 없어요
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       {selected && <TicketDetail key={selected} id={selected} go={go} onChanged={load} />}
     </>

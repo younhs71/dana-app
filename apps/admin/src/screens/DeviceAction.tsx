@@ -3,6 +3,7 @@ import { getDevice, getEvent, getPull, improve, resync, scenarioReset, type Audi
 import { hm } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
+import { SortTable, time } from '../shell/SortTable'
 
 const ACTION_WORD: Record<string, string> = {
   resync: '동기화 신호 다시 보내기',
@@ -76,47 +77,43 @@ export function DeviceAction({ id, eventId, go }: { id: string; eventId: string 
           <h2 className="a-h2">감사 이력 · 이 기기</h2>
           <span className="a-note">admin_audit · 지우거나 고칠 수 없어요</span>
         </div>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>시각</th>
-              <th>누가 (권한)</th>
-              <th>무엇</th>
-              <th>대상</th>
-              <th>이유</th>
-              <th>결과</th>
+        <SortTable
+          rows={dev.audit}
+          cols={[
+            { label: '시각', by: (a) => time(a.at) },
+            { label: '누가 (권한)', by: (a) => a.who },
+            { label: '무엇', by: (a) => ACTION_WORD[a.action] ?? a.action },
+            { label: '대상', by: (a) => a.target },
+            { label: '이유', by: (a) => a.reason },
+            { label: '결과', by: (a) => resultWord(a) },
+          ]}
+          status={(a) => resultWord(a)}
+          empty="아직 조치가 없어요"
+        >
+          {(a, i, no) => (
+            <tr key={i}>
+              {no}
+              <td>{hm(a.at)}</td>
+              <td>
+                {a.who} ({a.role_word})
+              </td>
+              <td>{ACTION_WORD[a.action] ?? a.action}</td>
+              <td>{a.target}</td>
+              <td>{a.reason}</td>
+              <td
+                className={
+                  a.action === 'resync' && a.result === 'ok'
+                    ? 'a-res is-ok'
+                    : a.result === 'fail'
+                      ? 'a-res is-fail'
+                      : undefined
+                }
+              >
+                {resultWord(a)}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {dev.audit.length === 0 && (
-              <tr>
-                <td colSpan={6}>아직 조치가 없어요</td>
-              </tr>
-            )}
-            {dev.audit.map((a, i) => (
-              <tr key={i}>
-                <td>{hm(a.at)}</td>
-                <td>
-                  {a.who} ({a.role_word})
-                </td>
-                <td>{ACTION_WORD[a.action] ?? a.action}</td>
-                <td>{a.target}</td>
-                <td>{a.reason}</td>
-                <td
-                  className={
-                    a.action === 'resync' && a.result === 'ok'
-                      ? 'a-res is-ok'
-                      : a.result === 'fail'
-                        ? 'a-res is-fail'
-                        : undefined
-                  }
-                >
-                  {resultWord(a)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
         <Link className="a-btn-primary a-cta" to="/studio/retest" go={go}>
           재시험하러 가기 ›
         </Link>

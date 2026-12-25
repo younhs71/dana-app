@@ -11,6 +11,7 @@ import { AdminApiError } from '../api/client'
 import { hm, mdhm } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
+import { SortTable, time } from '../shell/SortTable'
 
 const ACTION_WORD: Record<string, string> = {
   device_revoke: '접근 해제',
@@ -78,39 +79,35 @@ export function Households({ q, go }: { q: string; go: (to: string) => void }) {
       </header>
       <section className="a-panel a-panel-8" aria-label="가구">
         <h2 className="a-h2">{q ? `찾은 가구 · ${q}` : '가구'}</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>가구</th>
-              <th>사람</th>
-              <th>기기</th>
-              <th>마지막 요청</th>
-              <th>상태</th>
-              <th></th>
+        <SortTable
+          rows={items}
+          cols={[
+            { label: '가구', by: (h) => h.household },
+            { label: '사람', by: (h) => h.people_count },
+            { label: '기기', by: (h) => h.device_count },
+            { label: '마지막 요청', by: (h) => time(h.last_seen_at) },
+            { label: '상태', by: (h) => h.lagging },
+            { label: '' },
+          ]}
+          status={(h) => (h.lagging ? '받아 가지 않음' : '정상')}
+          empty="가구가 없어요"
+        >
+          {(h, _i, no) => (
+            <tr key={h.household} className={h.lagging ? 'is-bad-row' : undefined}>
+              {no}
+              <td className="a-mono">{h.household}</td>
+              <td>{h.people_count}</td>
+              <td>{h.device_count}</td>
+              <td>{mdhm(h.last_seen_at)}</td>
+              <td className={h.lagging ? 'a-res is-fail' : undefined}>{h.lagging ? '받아 가지 않음' : '정상'}</td>
+              <td>
+                <Link className="a-btn a-btn-link" to={`/family/${h.household}`} go={go}>
+                  열기 ›
+                </Link>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {items !== null && items.length === 0 && (
-              <tr>
-                <td colSpan={6}>가구가 없어요</td>
-              </tr>
-            )}
-            {(items ?? []).map((h) => (
-              <tr key={h.household} className={h.lagging ? 'is-bad-row' : undefined}>
-                <td className="a-mono">{h.household}</td>
-                <td>{h.people_count}</td>
-                <td>{h.device_count}</td>
-                <td>{mdhm(h.last_seen_at)}</td>
-                <td className={h.lagging ? 'a-res is-fail' : undefined}>{h.lagging ? '받아 가지 않음' : '정상'}</td>
-                <td>
-                  <Link className="a-btn a-btn-link" to={`/family/${h.household}`} go={go}>
-                    열기 ›
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
     </>
   )
@@ -193,79 +190,79 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
       )}
       <section className="a-panel a-panel-8" aria-label="사람과 권한">
         <h2 className="a-h2">사람과 권한</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>사람 ID</th>
-              <th>역할</th>
-              <th>관계</th>
-              <th>권한(care_link)</th>
-              <th>공유 동의</th>
+        <SortTable
+          rows={h.people}
+          cols={[
+            { label: '사람 ID', by: (p) => p.person },
+            { label: '역할', by: (p) => p.role_word },
+            { label: '관계', by: (p) => p.relation },
+            { label: '권한(care_link)', by: (p) => p.permission },
+            { label: '공유 동의', by: (p) => p.consent },
+          ]}
+          status={(p) => p.consent}
+        >
+          {(p, _i, no) => (
+            <tr key={p.person}>
+              {no}
+              <td className="a-mono">{p.person}</td>
+              <td>{p.role_word}</td>
+              <td>{p.relation}</td>
+              <td>{p.permission}</td>
+              <td>{p.consent}</td>
             </tr>
-          </thead>
-          <tbody>
-            {h.people.map((p) => (
-              <tr key={p.person}>
-                <td className="a-mono">{p.person}</td>
-                <td>{p.role_word}</td>
-                <td>{p.relation}</td>
-                <td>{p.permission}</td>
-                <td>{p.consent}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
         <span className="a-note">
           이름·병 이름은 암호화돼 있어 여기서 보이지 않아요. 가족 권한과 운영 권한은 따로예요.
         </span>
       </section>
       <section className="a-panel a-panel-8" aria-label="기기">
         <h2 className="a-h2">기기</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>기기</th>
-              <th>역할</th>
-              <th>앱 / 화면 묶음</th>
-              <th>마지막 요청</th>
-              <th>마지막으로 받아 감</th>
-              <th>폰 대기열</th>
-              <th>최근 푸시</th>
-              <th></th>
+        <SortTable
+          rows={h.devices}
+          cols={[
+            { label: '기기', by: (d) => d.device },
+            { label: '역할', by: (d) => d.role_word },
+            { label: '앱 / 화면 묶음', by: (d) => d.app_version },
+            { label: '마지막 요청', by: (d) => time(d.last_seen_at) },
+            { label: '마지막으로 받아 감', by: (d) => time(d.last_pull_at) },
+            { label: '폰 대기열', by: (d) => (d.revoked ? null : d.queue) },
+            { label: '최근 푸시', by: (d) => pushWord(d) },
+            { label: '' },
+          ]}
+          status={(d) => (d.revoked ? '해제됨' : d.lagging ? '받아 가지 않음' : '정상')}
+        >
+          {(d, _i, no) => (
+            <tr key={d.device_id} className={d.lagging ? 'is-bad-row' : d.revoked ? 'is-off-row' : undefined}>
+              {no}
+              <td className="a-mono">{d.device}</td>
+              <td>{d.role_word}</td>
+              <td>{d.app_version ?? '—'}</td>
+              <td className={d.lagging ? 'a-res is-fail' : undefined}>{hm(d.last_seen_at)}</td>
+              <td className={d.lagging ? 'a-res is-fail' : undefined}>
+                {d.last_pull_at ? `${hm(d.last_pull_at)} · seq ${d.last_pull_seq ?? '—'}` : '—'}
+              </td>
+              <td className="a-mute-cell">{d.revoked ? '—' : d.queue}</td>
+              <td>{pushWord(d)}</td>
+              <td>
+                {d.revoked ? (
+                  <span className="a-mute-cell">
+                    해제됨 {mdhm(d.revoked_at)}
+                    {d.revoke_reason === 'transfer' ? ' · 옮김' : ''}
+                  </span>
+                ) : d.lagging ? (
+                  <Link className="a-btn a-btn-link" to={`/audit/devices/${d.device_id}`} go={go}>
+                    조치 ›
+                  </Link>
+                ) : (
+                  <button type="button" className="a-btn-plain a-btn-sm" onClick={() => setRevoking(d)}>
+                    접근 해제
+                  </button>
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {h.devices.map((d) => (
-              <tr key={d.device_id} className={d.lagging ? 'is-bad-row' : d.revoked ? 'is-off-row' : undefined}>
-                <td className="a-mono">{d.device}</td>
-                <td>{d.role_word}</td>
-                <td>{d.app_version ?? '—'}</td>
-                <td className={d.lagging ? 'a-res is-fail' : undefined}>{hm(d.last_seen_at)}</td>
-                <td className={d.lagging ? 'a-res is-fail' : undefined}>
-                  {d.last_pull_at ? `${hm(d.last_pull_at)} · seq ${d.last_pull_seq ?? '—'}` : '—'}
-                </td>
-                <td className="a-mute-cell">{d.revoked ? '—' : d.queue}</td>
-                <td>{pushWord(d)}</td>
-                <td>
-                  {d.revoked ? (
-                    <span className="a-mute-cell">
-                      해제됨 {mdhm(d.revoked_at)}
-                      {d.revoke_reason === 'transfer' ? ' · 옮김' : ''}
-                    </span>
-                  ) : d.lagging ? (
-                    <Link className="a-btn a-btn-link" to={`/audit/devices/${d.device_id}`} go={go}>
-                      조치 ›
-                    </Link>
-                  ) : (
-                    <button type="button" className="a-btn-plain a-btn-sm" onClick={() => setRevoking(d)}>
-                      접근 해제
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
         {revoking && (
           <Revoke
             dev={revoking}
@@ -284,33 +281,29 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
       </section>
       <section className="a-panel a-panel-8" aria-label="초대">
         <h2 className="a-h2">초대</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>만든 때</th>
-              <th>역할</th>
-              <th>방식</th>
-              <th>상태</th>
-              <th>사용</th>
+        <SortTable
+          rows={h.invites}
+          cols={[
+            { label: '만든 때', by: (v) => time(v.created_at) },
+            { label: '역할', by: (v) => v.role_word },
+            { label: '방식', by: (v) => v.method },
+            { label: '상태', by: (v) => v.status_word },
+            { label: '사용', by: (v) => time(v.used_at) },
+          ]}
+          status={(v) => v.status_word}
+          empty="초대가 없어요"
+        >
+          {(v, i, no) => (
+            <tr key={i}>
+              {no}
+              <td>{mdhm(v.created_at)}</td>
+              <td>{v.role_word}</td>
+              <td>{v.method}</td>
+              <td>{v.status_word}</td>
+              <td>{v.used_at ? `${mdhm(v.used_at)} · ${v.used_device ?? ''}` : '—'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {h.invites.length === 0 && (
-              <tr>
-                <td colSpan={5}>초대가 없어요</td>
-              </tr>
-            )}
-            {h.invites.map((v, i) => (
-              <tr key={i}>
-                <td>{mdhm(v.created_at)}</td>
-                <td>{v.role_word}</td>
-                <td>{v.method}</td>
-                <td>{v.status_word}</td>
-                <td>{v.used_at ? `${mdhm(v.used_at)} · ${v.used_device ?? ''}` : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       {h.audit.length > 0 && (
         <section className="a-panel a-panel-8" aria-label="감사 이력">
@@ -318,30 +311,29 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
             <h2 className="a-h2">감사 이력 · 이 가구</h2>
             <span className="a-note">admin_audit · 지우거나 고칠 수 없어요</span>
           </div>
-          <table className="a-table">
-            <thead>
-              <tr>
-                <th>시각</th>
-                <th>누가 (권한)</th>
-                <th>무엇</th>
-                <th>대상</th>
-                <th>이유</th>
+          <SortTable
+            rows={h.audit}
+            cols={[
+              { label: '시각', by: (a) => time(a.at) },
+              { label: '누가 (권한)', by: (a) => a.who },
+              { label: '무엇', by: (a) => ACTION_WORD[a.action] ?? a.action },
+              { label: '대상', by: (a) => a.target },
+              { label: '이유', by: (a) => a.reason },
+            ]}
+          >
+            {(a, i, no) => (
+              <tr key={i}>
+                {no}
+                <td>{mdhm(a.at)}</td>
+                <td>
+                  {a.who} ({a.role_word})
+                </td>
+                <td>{ACTION_WORD[a.action] ?? a.action}</td>
+                <td>{a.target}</td>
+                <td>{a.reason}</td>
               </tr>
-            </thead>
-            <tbody>
-              {h.audit.map((a, i) => (
-                <tr key={i}>
-                  <td>{mdhm(a.at)}</td>
-                  <td>
-                    {a.who} ({a.role_word})
-                  </td>
-                  <td>{ACTION_WORD[a.action] ?? a.action}</td>
-                  <td>{a.target}</td>
-                  <td>{a.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            )}
+          </SortTable>
         </section>
       )}
     </>
