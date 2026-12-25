@@ -194,6 +194,15 @@ def build_concepts(model: dict) -> tuple[dict, list[str]]:
             problems.append(f"흐름 {n['id']}: 없는 개념 {n['concept']}")
     for a, b in onto["lineage"]["edges"]:
         problems += [f"흐름 선 {a}→{b}: 없는 노드 {x}" for x in (a, b) if x not in lids]
+    dyn = onto.get("dynamics", {})
+    for st in dyn.get("states", []):
+        vals = {v["id"] for v in st["values"]}
+        if st["concept"] not in cids:
+            problems.append(f"상태 {st['concept']}: 없는 개념")
+        for m in st["moves"]:
+            problems += [f"상태 {st['concept']}: 없는 값 {x}" for x in (m["from"], m["to"]) if x not in vals]
+    for p in dyn.get("processes", []):
+        problems += [f"프로세스 {p['id']}: 없는 개념 {t}" for x in p["steps"] for t in x["touch"] if t not in cids]
     return onto, problems
 
 
@@ -219,6 +228,22 @@ def mermaid(onto: dict) -> str:
         out.append(f'  {n["id"]}["{n["ko"]}{w}{extra}"]')
     out += [f"  {a} --> {b}" for a, b in onto["lineage"]["edges"]]
     out += ["```", ""]
+    dyn = onto.get("dynamics")
+    if dyn:  # v4.2: 상태 변화 · 프로세스(회원 · 초대 · 폰 · 동의부터)
+        out += ["## 상태 변화", ""]
+        for st in dyn.get("states", []):
+            out += [f"### {st['ko']} ({st['concept']})", "", "```mermaid", "stateDiagram-v2"]
+            out += [f"  {v['id']}: {v['ko']}" for v in st["values"]]
+            out += [f"  {m['from']} --> {m['to']}: {m['when'].replace(':', ' ')}" for m in st["moves"]]
+            out += ["```", ""]
+        out += ["## 프로세스", ""]
+        for p in dyn.get("processes", []):
+            out += [f"### {p['id']} {p['ko']}", ""]
+            out += ["| 순서 | 누가 | 화면 | 하는 일 | 요청 | 바뀌는 개념 |", "|---|---|---|---|---|---|"]
+            for x in p["steps"]:
+                touch = ", ".join(cn[t]["ko"] for t in x["touch"])
+                out.append(f"| {x['n']} | {x['who']} | {x['screen']} | {x['does']} | {x.get('api', '-')} | {touch} |")
+            out.append("")
     return "\n".join(out)
 
 
