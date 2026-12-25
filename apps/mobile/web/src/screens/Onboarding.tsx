@@ -7,6 +7,7 @@ import { InviteCode } from '../ui/InviteCode'
 import { MoveIn } from './Transfer'
 import wordmarkPic from '../assets/intro/O00_wordmark@2x.png'
 import emblemPic from '../assets/intro/O00_emblem@2x.png'
+import googleG from '../assets/google_g.svg'
 import doneEmblem from '../assets/intro/O10_emblem@2x.png'
 import symMed from '../assets/intro/O01_sym_med@2x.png'
 import symFamily from '../assets/intro/O01_sym_family@2x.png'
@@ -29,7 +30,7 @@ import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
 import { setting, useFill } from '../data/settings'
-import { LineIcon } from '../ui/icons'
+import { LineIcon, PATHS } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
 import { GoogleButton, JoinConsent, OnceNote } from '../ui/JoinConsent'
 import { join } from '../app/join'
@@ -190,6 +191,7 @@ export function Onboarding(props: {
   const [mail, setMail] = useState('')
   const [found, setFound] = useState<FoundRecord | null>(null)
   const [joinAgree, setJoinAgree] = useState(false)
+  const [loadWay, setLoadWay] = useState<'google' | 'move'>('google') // O03g
   const [invited, setInvited] = useState<'join' | 'new'>('join') // OGS
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
@@ -513,7 +515,8 @@ export function Onboarding(props: {
                 <br />몸 상태는 바로바로.
               </p>
               <p className="line2">매일 곁에서, 늘 함께</p>
-              <p className="line3">가입 없이 바로 시작해요</p>
+              {/* 로그아웃된 폰에는 맞지 않는 말이라 뺌(희성님 12/25 22:15) */}
+              {step === 'O00' && <p className="line3">가입 없이 바로 시작해요</p>}
               {step === 'O00r' && (
                 <p className="notice-box" data-testid="O00r-note">
                   이 폰은 로그아웃됐어요. 쓰던 기록을 불러오거나 처음부터 시작해요
@@ -635,7 +638,7 @@ export function Onboarding(props: {
       case 'O03':
         return (
           <Screen
-            className="intro"
+            className="intro pick"
             onBack={trail.length ? back : undefined}
             title=""
             footer={
@@ -690,26 +693,23 @@ export function Onboarding(props: {
           </Screen>
         )
       case 'O03g':
+        // 희성님 12/25 22:10: O03처럼 위에서 고르고 아래 [다음]
         return (
           <Screen
-            className="intro"
+            className="intro pick"
             onBack={back}
             title=""
             footer={
               <>
-                <GoogleButton
-                  label="Google로 로그인"
-                  onClick={() =>
-                    withGoogle(() => {
+                <Next
+                  onClick={() => {
+                    if (loadWay === 'move') return go('O03a')
+                    return withGoogle(() => {
                       token.current = null // 로그인만 해 본 것 — 가입 동의를 받지 않았으니 나중에 잇지 않는다
                       setError('이 계정에 다나 기록이 없어요')
                     })
-                  }
+                  }}
                 />
-                <button className="btn sub" data-testid="O03g-move" onClick={() => go('O03a')}>
-                  <LineIcon name="phone" />
-                  이전 폰에서 옮기기
-                </button>
                 <button className="link" data-testid="O03g-none" onClick={() => go('O03b')}>
                   둘 다 없어요
                 </button>
@@ -717,6 +717,22 @@ export function Onboarding(props: {
             }
           >
             <Ask kicker="기존 사용자" q="쓰던 기록 불러오기" why="어떻게 불러올까요?" />
+            <Choice
+              on={loadWay === 'google'}
+              pic={googleG}
+              title="Google로 로그인"
+              testid="google"
+              sub="가입한 계정으로 불러와요"
+              onClick={() => setLoadWay('google')}
+            />
+            <Choice
+              on={loadWay === 'move'}
+              icon={PATHS.phone}
+              title="이전 폰에서 옮기기"
+              testid="move"
+              sub="번호를 넣거나 QR을 찍어요"
+              onClick={() => setLoadWay('move')}
+            />
             {note()}
           </Screen>
         )
@@ -809,16 +825,12 @@ export function Onboarding(props: {
                   onClick={() => withGoogle(() => go('OGS'))}
                 />
                 <button className="btn sub" data-testid="OGI-code" onClick={() => go('OGC')}>
-                  아이 폰 · 코드 · QR 넣기
+                  초대 코드로 연결하기
                 </button>
               </>
             }
           >
-            <Ask
-              kicker="가족 초대"
-              q="초대를 받았어요"
-              why="어른 · 청소년은 Google로, 아이 폰은 코드 · QR로 연결해요."
-            />
+            <Ask kicker="가족 초대" q="초대를 받았어요" why="받은 초대를 Google 계정으로 확인해요." />
             <JoinConsent on={joinAgree} onToggle={() => setJoinAgree((v) => !v)} />
             {note()}
           </Screen>
@@ -1085,7 +1097,7 @@ export function Onboarding(props: {
               q="만 14세 미만은 부모님 확인이 필요해요"
               why="건강 기록은 민감한 정보라서, 법정대리인이 대신 동의해야 해요."
             />
-            <p className="why lead">
+            <p className="why lead op4-say">
               지금 이 폰을 들고 있는 분이 <b>{name}</b>의 부모나 후견인이라면 아래를 눌러 주세요.
             </p>
             <button
@@ -1627,7 +1639,7 @@ export function Onboarding(props: {
             }
           >
             <Ask kicker="연결 · 내 이름" q="보호자님 이름을 알려 주세요" />
-            <p className="why">
+            <p className="why lead">
               {subject} 님 폰에 '{rel}(이름)'으로 보여요
             </p>
             <Field

@@ -141,7 +141,7 @@ await branch('O03g·O03r', async () => {
   await click('기존 사용자이신가요?')
   await click('다음')
   await shot('O03g')
-  await click('Google로 로그인')
+  await click('다음')
   await shot('O03r')
 })
 await branch('OGI·OGS·OGW', async () => {
@@ -164,6 +164,7 @@ await branch('O03a·O03b', async () => {
   await click('기존 사용자이신가요?')
   await click('다음')
   await click('이전 폰에서 옮기기')
+  await click('다음')
   await page.getByLabel('옮기기 번호').fill('731204')
   await shot('O03a')
   await click('이전 폰이 없어요')

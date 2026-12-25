@@ -1,7 +1,22 @@
 /* B2 인트로 · 가족 연결 · 새 폰 (와이어프레임 B4 v4.3). dana-b4.css 토큰만 쓴다(hex · 단계 밖 px 금지). */
+.intro,
+.account-sheet {
+  --lh-plain: 1.13;
+}
 .intro .top {
+  height: 64px;
   background: var(--bg);
   border-bottom: 0;
+}
+.intro .top .back {
+  flex: none;
+  width: 30px;
+  margin: 0;
+  font-size: var(--t-q);
+  text-align: left;
+}
+.intro .progress {
+  line-height: var(--lh-plain);
 }
 .intro .top h1 {
   font-size: var(--t-head);
@@ -21,9 +36,30 @@
 .why.lead {
   margin: 0;
   font-size: var(--t-lead);
+  line-height: 1.55;
 }
+/* 본문 · 아래 버튼 자리: 와이어프레임 B4 인트로 공통 값(본문 8 · 20 · 0, 버튼 묶음 12 · 18 · 20, 줄 높이는 글꼴 그대로)
+   앱 글꼴은 normal이 그림보다 커서(1.27) 그림에서 잰 1.13을 쓴다 */
 .intro .body {
+  padding: var(--s-2) var(--gutter-wide) 0;
   gap: 14px;
+  line-height: var(--lh-plain);
+}
+.intro .next {
+  padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+  gap: 6px;
+  line-height: var(--lh-plain);
+}
+/* O03 · O03g 고르는 화면(버튼 아래 글 링크): 아래 14 */
+.intro.pick .next {
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+.intro .next:has(.google, .sub) {
+  gap: var(--s-2);
+}
+.intro .notice,
+.intro .consent-text {
+  line-height: var(--lh);
 }
 
 /* 6자리 큰 숫자 칸 */
@@ -79,7 +115,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: var(--s-2);
+  gap: 10px;
 }
 .splash .wordmark-pic {
   width: 230px;
@@ -92,10 +128,10 @@
   margin-top: var(--s-3);
 }
 .splash .line1 {
-  margin: var(--s-3) 0 0;
+  margin: var(--s-1) 0 0;
   font-size: var(--t-h2);
   font-weight: var(--w-heavy);
-  line-height: var(--lh-tight);
+  line-height: 1.4;
 }
 .splash .line2 {
   margin: 0;
@@ -103,12 +139,16 @@
   color: var(--text-sub);
 }
 .splash .line3 {
-  margin: 0;
-  font-size: var(--t-body);
+  margin: 2px 0 0;
+  font-size: var(--t-sm);
+  font-weight: var(--w-bold);
   color: var(--accent);
 }
-.splash .notice-box {
-  margin-top: var(--s-3);
+.intro .splash .notice-box {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  line-height: var(--lh);
   text-align: center;
 }
 
@@ -144,6 +184,19 @@
 .intro.dotted .body {
   padding: 0 22px;
   gap: var(--s-3);
+}
+/* O00 · O01 · O02 · O10 · OG10(머리 줄 없는 화면)은 아래 22 */
+.intro:not(:has(.top)) .next {
+  padding-bottom: calc(22px + env(safe-area-inset-bottom));
+}
+/* O02 연습 칸 안: 묶음 제목 14 · 칩 16 */
+.intro .practice .label {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.intro .practice .chip {
+  padding: 11px 14px;
+  font-size: var(--t-body-lg);
 }
 .kicker-line {
   margin: 0;
@@ -184,6 +237,7 @@
 }
 .feature small {
   display: block;
+  margin-top: 2px;
   font-size: var(--t-body);
   color: var(--text-sub);
   line-height: var(--lh);
@@ -198,9 +252,6 @@
   border-radius: var(--r-btn);
   background: var(--surface);
   border: 1.5px solid var(--line);
-}
-.practice .label {
-  margin: 0;
 }
 .scale5 {
   display: grid;
@@ -290,11 +341,13 @@
   gap: var(--s-2);
 }
 .year-steps .btn {
-  flex: 1;
+  flex: 1 1 0;
+  padding: 0;
+  border-radius: var(--r-md);
   height: 54px;
 }
 .year-steps .btn.mid {
-  flex: 1.3;
+  flex: 1.3 1 0;
   font-size: var(--t-title);
 }
 
@@ -303,8 +356,14 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
 }
-.chips.grid3 .chip {
+.intro .chips.grid3 {
+  gap: 6px;
+}
+.intro .chips.grid3 .chip {
   justify-content: center;
+  padding: 10px 4px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
 }
 
 /* OP11 묶음 칸: 할 수 있는 일 · 알림 */
@@ -312,7 +371,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  min-height: 48px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line-soft);
   font-size: var(--t-body);
 }
@@ -320,10 +379,10 @@
   border-bottom: 0;
 }
 .kv > span:first-child {
-  width: 88px;
+  width: 98px;
   flex: none;
   color: var(--text-sub);
-  font-size: var(--t-sm);
+  font-size: var(--t-body);
 }
 .kv b {
   font-size: var(--t-body);
@@ -332,9 +391,16 @@
 /* 이름이 긴 줄(OGW 내 Google 주소): 값은 오른쪽 */
 .kv.wide {
   justify-content: space-between;
+  padding: 12px 0;
+  font-size: var(--t-body-lg);
 }
 .kv.wide > span:first-child {
   width: auto;
+  font-size: var(--t-body-lg);
+}
+.kv.wide b {
+  font-size: var(--t-body-lg);
+  text-align: right;
 }
 
 /* O10 · OG10 준비 완료 */
@@ -346,11 +412,24 @@
   gap: var(--s-1);
 }
 .done-head img {
-  width: 114px;
-  height: auto;
+  width: auto;
+  height: 140px;
 }
-.done-head .kicker-line {
-  margin-top: var(--s-1);
+.intro .body:has(.done-head) {
+  padding: 30px 18px 0;
+}
+/* O10(줄마다 고치기가 있는 화면)은 그림이 작고 위로 붙음 */
+.intro .body:has(.fix) {
+  padding-top: 20px;
+  gap: var(--s-3);
+}
+.intro .body:has(.fix) .done-head img {
+  height: 120px;
+}
+.intro .done-head + .group {
+  padding: 0 14px;
+  border-width: 1.5px;
+  border-radius: var(--r-btn);
 }
 .done-head .q {
   text-align: center;
@@ -359,18 +438,22 @@
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  min-height: 56px;
-  padding: 10px 4px;
+  padding: 11px 0;
   border-bottom: 1px solid var(--line-soft);
+}
+.done-row .tick {
+  width: 26px;
+  height: 26px;
 }
 .done-row:last-child {
   border-bottom: 0;
 }
 .done-row .grow b {
   display: block;
-  font-size: var(--t-body-lg);
+  font-size: var(--t-lead);
 }
 .done-row .grow small {
+  display: block;
   font-size: var(--t-cap);
   color: var(--text-sub);
 }
@@ -378,20 +461,26 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: var(--t-cap);
+  position: relative;
+  padding: 0;
+  font-size: var(--t-sm);
   font-weight: var(--w-heavy);
   color: var(--accent);
-  min-height: var(--h-tap);
+}
+.done-row .fix::after {
+  content: '';
+  position: absolute;
+  inset: -16px -12px;
 }
 
 /* OG8 잠금 화면 모형 */
 .lock-mock {
-  padding: var(--s-3);
-  border-radius: var(--r-btn);
+  padding: 14px;
+  border-radius: var(--r-lg);
   background: var(--dark-bg);
 }
 .lock-mock .note {
-  padding: var(--s-3);
+  padding: 12px 14px;
   border-radius: var(--r-md);
   background: var(--surface);
   display: flex;
@@ -401,16 +490,21 @@
 .lock-mock .meta {
   display: flex;
   justify-content: space-between;
-  font-size: var(--t-xs);
+  font-size: var(--t-cap);
   color: var(--text-sub);
 }
 .lock-mock .note b {
-  font-size: var(--t-body);
+  font-size: var(--t-lead);
+}
+.lock-mock .btn.s {
+  height: 36px;
+  border-radius: var(--r-xs);
+  font-size: var(--t-body-lg);
 }
 .dot-list {
   margin: 0;
   padding-left: var(--s-4);
-  font-size: var(--t-sm);
+  font-size: var(--t-body);
   color: var(--text-sub);
   line-height: var(--lh);
 }
@@ -434,6 +528,21 @@
 }
 .agree-card.on {
   border: 2px solid var(--text);
+}
+.intro .agree-card {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  font-size: var(--t-lead);
+  font-weight: var(--w-bold);
+  line-height: 1.4;
+}
+.intro .agree-card.on {
+  border-width: 1.5px;
+}
+.intro .agree-card .tick {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-xs);
 }
 .agree-line {
   display: flex;
@@ -502,7 +611,7 @@
   font-weight: var(--w-heavy);
 }
 .field.year .age {
-  font-size: var(--t-sm);
+  font-size: var(--t-body);
   color: var(--text-sub);
 }
 .center-note {
@@ -517,15 +626,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-1);
-  padding: var(--s-4);
+  gap: 6px;
+  padding: 18px 16px;
   border: 2px solid var(--text);
-  border-radius: var(--r-btn);
+  border-radius: var(--r-lg);
   background: var(--surface);
 }
 .code-card .label,
 .code-card .center-note {
   margin: 0;
+}
+.intro .code-card .label {
+  font-size: var(--t-sm);
 }
 
 /* 동의 한 칸씩(OP5a) */
@@ -599,6 +711,7 @@
 .o02b-who .bubble {
   max-width: none;
   font-size: var(--t-body-lg);
+  line-height: var(--lh);
 }
 
 /* IDN-3 Google 가입(B4 v4.49 OG1 · OP5a · O03g · AC1): 흰 바탕 · 먹색 테두리 · G 로고 20 */
@@ -608,7 +721,7 @@
   gap: 10px;
   border-color: var(--text);
   border-radius: var(--r-btn);
-  font-size: var(--t-title);
+  font-size: var(--t-head);
 }
 .btn.google img {
   width: 20px;
@@ -624,16 +737,147 @@
   width: 24px;
   height: 24px;
 }
+/* 동의 한 줄: 안쪽 12 · 16, 글 16, '자세히'는 글 바로 옆. 누르는 곳은 ::after로 48 이상 */
+.agree-box.join {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+}
+.agree-box.join .agree-line {
+  min-height: 26px;
+  gap: var(--s-1);
+}
+.agree-box.join .agree-tap {
+  position: relative;
+  flex: 0 1 auto;
+  padding: 0;
+  font-size: var(--t-body-lg);
+  line-height: 1.4;
+}
+.agree-box.join .agree-tap::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0 -12px -16px;
+}
 .agree-box.join .more {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  padding: 0;
   color: var(--text-sub);
-  font-weight: var(--w-bold);
+  font-size: var(--t-cap);
+  font-weight: var(--w-reg);
+  line-height: 1.4;
   text-decoration: underline;
+}
+.agree-box.join .more::after {
+  content: '';
+  position: absolute;
+  inset: -16px -16px -16px 0;
 }
 /* 아래 버튼 묶음의 보조 버튼(52) */
 .intro .next .btn.sub {
   height: var(--h-btn-m);
   border-radius: var(--radius);
   font-size: var(--t-body-lg);
+}
+/* 아래 글 링크: 글 16 · 위아래 8. 보이는 높이는 34여도 누르는 곳은 48 */
+:is(.intro .next, .intro .body, .account-sheet) .link {
+  position: relative;
+  min-height: 0;
+  padding: var(--s-2);
+  font-size: var(--t-body-lg);
+  line-height: var(--lh-plain);
+}
+:is(.intro .next, .intro .body, .account-sheet) .link::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0 -8px;
+}
+.intro .next .foot-note {
+  font-size: var(--t-cap);
+  line-height: var(--lh);
+}
+/* 고르기 칸 · 칩 · 입력 칸 · 안내 상자 */
+/* 진행 막대가 있는 화면은 물음 아래 칸끼리 10(본문 간격 14) · OG1 두 칸은 8 */
+.intro.stepped
+  :is(.field, .chips, .choice, .year-steps, .field-hint, .label, .agree-card, .cond-add)
+  + :is(.field, .chips, .choice, .year-steps, .field-hint, .label, .agree-card, .cond-add, .notice-box) {
+  margin-top: calc(-1 * var(--s-1));
+}
+.intro .choice:has(+ .agree-box) {
+  margin-top: -6px;
+}
+.intro .code-field + :is(.scan, .notice-box),
+.intro .scan + :is(.notice-box, .choice) {
+  margin-top: calc(-1 * var(--s-1));
+}
+.intro .year-steps + .field-hint {
+  margin-top: calc(-1 * var(--s-2));
+}
+.intro .cond-add + .field-hint {
+  font-size: var(--t-cap);
+}
+.intro .choice {
+  min-height: 0;
+}
+.intro .field.year {
+  padding: 12px 16px;
+}
+.intro .btn.scan {
+  font-size: var(--t-body-lg);
+}
+.why.lead.op4-say {
+  color: var(--text);
+  font-size: var(--t-body-lg);
+}
+/* 그림 아이콘(Google G): 고른 상태에서도 흰 바탕 */
+.choice .icon.pic,
+.choice.on .icon.pic {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+.choice .icon.pic img {
+  width: 24px;
+  height: 24px;
+}
+.intro .chips {
+  gap: var(--s-2);
+}
+.intro .chip {
+  position: relative;
+  padding: 11px 16px;
+  border-radius: var(--r-md);
+  font-size: var(--t-lead);
+}
+.intro .notice-box {
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+.intro .field-hint {
+  font-size: var(--t-sm);
+}
+.intro .label {
+  font-size: var(--t-body);
+}
+.intro .card {
+  padding: 14px 16px;
+}
+.intro .card .title {
+  font-size: var(--t-lead);
+}
+.intro .card .meta {
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+.intro .group {
+  padding: 4px 16px;
+}
+.intro .group:has(.kv:not(.wide)) {
+  padding: 6px 16px;
+  border-width: 1.5px;
+}
+.intro.stepped .field + .label {
+  margin-top: 2px;
 }
 .tick.square {
   width: 26px;
@@ -642,17 +886,41 @@
 }
 .why.once {
   margin: 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-body);
 }
 .join-good {
   margin: 0;
   padding: 13px 0;
   border-bottom: 1px solid var(--line-soft);
+  font-size: var(--t-lead);
   font-weight: var(--w-bold);
 }
 .join-good:last-child {
   border-bottom: 0;
 }
-.account-sheet {
+/* AC1 · AC2 시트: 안쪽 10 · 20 · 20, 버튼 사이 8 */
+.sheet.account-sheet {
+  padding: 10px var(--gutter-wide) calc(20px + env(safe-area-inset-bottom));
   gap: var(--s-3);
+  line-height: var(--lh-plain);
+}
+.account-sheet::before {
+  margin-bottom: var(--s-1);
+}
+.account-sheet .btn + :is(.btn, .link) {
+  margin-top: calc(-1 * var(--s-1));
+}
+.account-sheet :is(.btn.google, .btn.primary) {
+  margin-top: var(--s-1);
+}
+.account-sheet .why.once {
+  font-size: var(--t-lead);
+  line-height: 1.55;
+}
+.account-sheet .notice-box {
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+.account-sheet :is(.notice, .consent-text) {
+  line-height: var(--lh);
 }
