@@ -66,6 +66,15 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("support_keep_days", "support_body_max", "support_photo_max", "support_photo_mb"),
     ),
+    "symptom_media": (
+        "아픈 곳 사진 · 동영상 한도",
+        "기록 하나의 사진 장 수와 동영상 길이(둘 다 찍은 폰에만 저장)",
+        "S1",
+        "new",
+        "normal",
+        "app",
+        ("symptom_photo_max", "symptom_video_seconds"),
+    ),
     "reask": (
         "미루기 · 다시 묻는 간격 선택지",
         "약 물음 '조금 있다가'(C9)와 아이 폰 '조금 뒤에'(F5)에 보이는 분 선택지",
@@ -168,6 +177,7 @@ def _setting_value(db: Session, key: str) -> str:
             f"보관 {kv('support_keep_days')}일 · 본문 {kv('support_body_max')}자 · 사진 {kv('support_photo_max')}장"
             f" · {kv('support_photo_mb')}MB"
         ),
+        "symptom_media": f"사진 {kv('symptom_photo_max')}장 · 동영상 {kv('symptom_video_seconds')}초",
         "app_limits": (
             f"배너 {kv('banner_hide_days')}일 · 미루기 {kv('consent_defer_days')}일"
             f" · 가족 폰 {kv('family_phone_max')}개"

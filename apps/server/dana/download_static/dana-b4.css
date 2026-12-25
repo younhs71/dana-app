@@ -2,6 +2,7 @@
  * dana-b4.css — 다나 디자인 시스템 v1.6 (B4 와이어프레임 v4.14 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
  * v1.6(12/19): 시각 휠 가운데 띠를 노랑 대신 먹색 역상(--selected 면 · --on-selected 글자) — 희성님 12/19, 가이드 v1.8 4-10
+ * v1.7(12/25): 아이 아픈 정도 칸 색 --pain-1~3 · .pain-card · 단계 설명 창 .sev-help(와이어프레임 v4.52)
  * v1.5(12/17): 시각 고르기 시트 부품(.time-sheet · .time-wheel · .step-row · .chip-grid.cols-4) · 세기 칸 .level5(S1) · 높이 토큰 --h-wheel 160 · --h-wheel-row 32 · --h-step 44 · 가이드 v1.7 4-10
  * v1.4(12/13): 짧은 화면 규칙(가이드 11장: 높이 779 이하 간격 한 단계·여남이 작게) · 글자 아주 크게 1.3(12장) · 캐릭터 색 --face-bear 외 5종(X7c) · 시트 최대 높이·내부 스크롤
  * v1.3(12/12): 와이어프레임 그림 기준으로 고르기 카드(동그라미형) · 입력 칸 안 이름표 · 방 줄 아이콘 칸 · 꼬리표 · 완료 배지 · 탭 글자색 · 큰 질문 자동 줄바꿈 추가
@@ -20,6 +21,10 @@
 /* ---------- 층 1 · 원시 값(여기서만 색 숫자를 쓴다) ---------- */
 :root {
   --paper: #fff7ee;          /* 화면 바탕 */
+  --pain-1: #e3df7c;         /* 아이 아픈 정도 K6 · K6i만(색 규칙 예외, ui-guide 4) */
+  --pain-2: #fda956;
+  --pain-3: #f17762;
+  --pain-ink: #2b241f;
   --paper-2: #f3ebe3;        /* 가라앉은 면 · 꺼진 칸 바탕 */
   --paper-3: #e9e0d6;        /* 꺼진 버튼 면 */
   --surface-raw: #ffffff;
@@ -416,3 +421,26 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 /* ---------- 10 · 접근성 · 움직임 ---------- */
 :focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* 아픈 정도 단계 보기(S1i · K6i)와 아이 고르기 칸(K6) */
+.sev-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.sev-link { margin-left: auto; min-height: 32px; border: 0; background: none; font: inherit; font-size: var(--t-xs); font-weight: var(--w-heavy); color: var(--accent); }
+.sev-help { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
+.sev-help li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line-soft); }
+.sev-help b { min-width: 6.5em; }
+.sev-help small { font-size: var(--t-cap); color: var(--text-sub); }
+.sev-help img { width: 60px; height: auto; }
+.sev-help .sev-mark { width: 10px; align-self: stretch; border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent-fill) 10%, var(--surface)); }
+.sev-help .b2 { background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface)); }
+.sev-help .b3 { background: color-mix(in srgb, var(--accent-fill) 35%, var(--surface)); }
+.sev-help .b4 { background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface)); }
+.sev-help .b5 { background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface)); }
+.pain-card { flex: none; height: clamp(88px, 13.5vh, 132px); display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); overflow: hidden; border: 1.5px solid var(--line); border-radius: var(--r-lg); font: inherit; font-size: var(--t-h2); font-weight: var(--w-heavy); color: var(--pain-ink); }
+.pain-card.p1 { background: var(--pain-1); }
+.pain-card.p2 { background: var(--pain-2); }
+.pain-card.p3 { background: var(--pain-3); }
+.pain-card.on { border: 3.5px solid var(--pain-ink); }
+.pain-card img { align-self: flex-end; height: 92%; width: auto; }
+.pain-card span { flex: 1; text-align: left; }
+.pain-card i { font-style: normal; }
+.sheet h2 .sheet-edit { float: right; margin-left: auto; min-height: 44px; margin-top: -10px; margin-bottom: -10px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-cap); font-weight: var(--w-heavy); white-space: nowrap; color: var(--accent); }

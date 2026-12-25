@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
 import java.time.LocalDate
@@ -55,16 +56,18 @@ object AlarmScheduler {
         val am = context.getSystemService(AlarmManager::class.java)
         // 이 폰의 사람이 없다(지워졌음): 걸어 둔 알람만 거두고 끝
         val me = repo.me ?: return clearAll(context, d, am)
+        // 아래에서 실패해도 내일 새벽에 다시 시도하게 '다시 걸기'부터 건다
+        scheduleKeep(context, am, repo.zone(me))
         clearAll(context, d, am)
         val now = System.currentTimeMillis()
         val today = LocalDate.now(repo.zone(me))
-        scheduleNight(context, d, am, repo.zone(me))
-        scheduleKeep(context, am, repo.zone(me))
+        // 곁 알림(밤 정리 · 진료 · 아픈 곳 다시 묻기) 하나가 실패해도 약 알람은 걸리게 따로 감싼다
+        side("night") { scheduleNight(context, d, am, repo.zone(me)) }
         // K-03 진료 · 약 끝나기 전(아이 폰은 보호자 폰이 챙긴다)
-        if (repo.via(me) != "child_phone") scheduleCare(context, d, am, repo, me, today, now)
-        if (repo.via(me) == "child_phone") scheduleRechecks(context, d, am, repo, me, now)
+        if (repo.via(me) != "child_phone") side("care") { scheduleCare(context, d, am, repo, me, today, now) }
+        if (repo.via(me) == "child_phone") side("recheck") { scheduleRechecks(context, d, am, repo, me, now) }
         val prefs = repo.alarmPrefs()
-        // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 30)
+        // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 15)
         val preMs = LocalPrefs.preMinutes(context) * 60_000L
         val againMs = LocalPrefs.againMinutes(context) * 60_000L
         val made = repo.madeAt(me)
@@ -101,6 +104,10 @@ object AlarmScheduler {
                 }
             }
         }
+    }
+
+    private fun side(what: String, block: () -> Unit) {
+        runCatching(block).onFailure { Log.w("DanaAlarm", "$what 예약 실패: ${it.javaClass.simpleName}") }
     }
 
     private fun slot(d: DanaDb, key: String, me: String, at: Long, kind: String, quiet: Boolean, code: Int) {
@@ -238,12 +245,13 @@ object AlarmScheduler {
     private const val NIGHT_CODE = 7_002
     private const val KEEP_CODE = 7_004
 
+    /** 다음 '다시 걸기'만 건다. 폰 DB를 못 열어도 되게 DB를 쓰지 않는다(폰 시간대) */
+    fun armKeep(context: Context) =
+        scheduleKeep(context, context.getSystemService(AlarmManager::class.java), java.time.ZoneId.systemDefault())
+
     /** K-01 하루 한 번 03:10에 7일치를 다시 건다(밤 정리를 꺼도, 앱을 안 열어도) */
     private fun scheduleKeep(context: Context, am: AlarmManager, zone: java.time.ZoneId) {
-        val time = java.time.LocalTime.of(3, 10)
-        var day = LocalDate.now(zone)
-        if (!java.time.LocalTime.now(zone).isBefore(time)) day = day.plusDays(1)
-        val fire = day.atTime(time).atZone(zone).toInstant().toEpochMilli()
+        val fire = AlarmRules.nextKeepAt(System.currentTimeMillis(), zone)
         val pi = PendingIntent.getBroadcast(
             context,
             KEEP_CODE,

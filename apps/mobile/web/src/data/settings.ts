@@ -28,6 +28,8 @@ export const SETTING_DEFAULTS = {
   support_body_max: 1000,
   support_photo_max: 3,
   support_photo_mb: 2,
+  symptom_photo_max: 3,
+  symptom_video_seconds: 60,
   family_phone_max: 3,
   med_days_check_over: 90,
   // S3
@@ -65,6 +67,8 @@ export const PLACEHOLDERS: Record<string, NumKey> = {
   body_max: 'support_body_max',
   photo_max: 'support_photo_max',
   photo_mb: 'support_photo_mb',
+  sym_photo_max: 'symptom_photo_max',
+  video_sec: 'symptom_video_seconds',
   phone_max: 'family_phone_max',
   days_over: 'med_days_check_over',
   late_hours: 'late_record_hours',

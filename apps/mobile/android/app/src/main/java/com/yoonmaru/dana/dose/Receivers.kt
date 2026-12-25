@@ -54,6 +54,8 @@ private fun AlarmReceiver.keep(context: Context) {
     val done = goAsync()
     thread(name = "dana-keep") {
         try {
+            // 폰 DB를 못 여는 등으로 이번이 실패해도 내일 다시 시도하게 다음 것부터 건다
+            runCatching { AlarmScheduler.armKeep(context) }
             runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
         } finally {
             done.finish()

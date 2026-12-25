@@ -2,6 +2,8 @@ package com.yoonmaru.dana
 
 import com.yoonmaru.dana.dose.AlarmRules
 import com.yoonmaru.dana.dose.RingRules
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,6 +87,21 @@ class AlarmRulesTest {
         repeat(AlarmRules.RANG_KEEP + 5) { list = AlarmRules.addRang(list, AlarmRules.rangKey("o$it", now)) }
         assertEquals(AlarmRules.RANG_KEEP, list.size)
         assertFalse(a in list)
+    }
+
+    @Test
+    fun keepAlarmAlwaysPointsToNextDawn() {
+        // K-01: 앱을 며칠 안 열어도 새벽마다 다음 다시 걸기가 이어진다
+        val seoul = ZoneId.of("Asia/Seoul")
+        fun at(day: Int, h: Int, m: Int) = ZonedDateTime.of(2026, 12, day, h, m, 0, 0, seoul).toInstant().toEpochMilli()
+        assertEquals(at(25, 3, 10), AlarmRules.nextKeepAt(at(25, 3, 9), seoul))
+        assertEquals(at(26, 3, 10), AlarmRules.nextKeepAt(at(25, 3, 10), seoul))
+        assertEquals(at(26, 3, 10), AlarmRules.nextKeepAt(at(25, 22, 0), seoul))
+        var t = at(20, 12, 0)
+        for (day in 21..30) {
+            t = AlarmRules.nextKeepAt(t, seoul)
+            assertEquals(at(day, 3, 10), t)
+        }
     }
 
     @Test

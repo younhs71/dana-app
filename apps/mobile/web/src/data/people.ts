@@ -245,9 +245,9 @@ async function syncStep(store: Store) {
 }
 
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
-export const CONSENT_TEXT_VERSION = 'dana-1.1-2026-12-20'
+export const CONSENT_TEXT_VERSION = 'dana-1.2-2026-12-25'
 
-/** D-029: 전화번호가 들어간 첫 문구 판(dana-1.0) 이후 판이면 번호를 적을 수 있다(1.1은 '안 해도 돼요'만 바뀜) */
+/** D-029: 전화번호가 들어간 첫 문구 판(dana-1.0) 이후 판이면 번호를 적을 수 있다(1.1은 '안 해도 돼요'만 바뀜, 1.2는 사진 · 동영상을 받지 않는다는 줄만 더함) */
 export function phoneTextOk(textVersion: unknown): boolean {
   return /^dana-1\./.test(String(textVersion ?? ''))
 }

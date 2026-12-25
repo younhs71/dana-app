@@ -1,0 +1,101 @@
+/* 아픈 곳 사진 · 동영상(S1m · S1p · S1v, 기록 줄 C2 · R1). 값은 dana-b4.css 토큰만 */
+.media-way {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--h-btn-l);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.media-way:disabled {
+  color: var(--text-disabled);
+}
+.media-way b {
+  display: block;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.media-way small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.media-picked,
+.media-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.media-thumb {
+  position: relative;
+}
+.media-thumb img {
+  display: block;
+  width: var(--h-btn-l);
+  height: var(--h-btn-l);
+  border-radius: var(--r-sm);
+  object-fit: cover;
+}
+.media-thumb button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--t-body-lg);
+}
+.media-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--h-tap);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-cap);
+  user-select: none;
+  touch-action: manipulation;
+}
+.media-chip button {
+  min-width: 28px;
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font-size: var(--t-lead);
+}
+.media-icon {
+  flex: none;
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.line.sym + .media-line {
+  justify-content: center;
+}
+.media-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+  margin: 0;
+}
+.media-photo img {
+  width: 100%;
+  border-radius: var(--r-md);
+}

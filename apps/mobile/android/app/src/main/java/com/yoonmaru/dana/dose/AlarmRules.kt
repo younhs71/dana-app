@@ -1,5 +1,9 @@
 package com.yoonmaru.dana.dose
 
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+
 /**
  * 알림 판단 규칙 모음(순수 함수, JVM 단위 시험 대상). AlarmScheduler·Receivers는 여기 답대로 예약·울리기만 한다.
  * 규칙을 고칠 때는 이 파일과 AlarmRulesTest만 보면 되고, 안드로이드 기기 시험은 예약·울림 연결 확인으로 줄인다.
@@ -57,4 +61,14 @@ object AlarmRules {
     /** 답이 없으면 정한 분 뒤 한 번 더 */
     fun scheduleAgain(againOn: Boolean, planned: Long, againMs: Long, now: Long): Boolean =
         againOn && planned + againMs > now
+
+    /** K-01 하루 한 번 다시 거는 시각 */
+    private val KEEP_TIME: LocalTime = LocalTime.of(3, 10)
+
+    /** 다음 다시 걸기 시각. 지금이 바로 그 시각이면 내일(방금 울린 것을 또 걸지 않게) */
+    fun nextKeepAt(now: Long, zone: ZoneId): Long {
+        val local = Instant.ofEpochMilli(now).atZone(zone)
+        val day = local.toLocalDate().plusDays(if (local.toLocalTime().isBefore(KEEP_TIME)) 0 else 1)
+        return day.atTime(KEEP_TIME).atZone(zone).toInstant().toEpochMilli()
+    }
 }
