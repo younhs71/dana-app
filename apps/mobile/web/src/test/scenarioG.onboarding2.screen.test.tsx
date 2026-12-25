@@ -57,22 +57,22 @@ async function toOGN(who: '아이' | '어르신' | '다른 가족') {
   await toO03()
   await tap('O03-guardian')
   await tap('O03-next')
-  fireEvent.click(screen.getByText('가족을 새로 등록할게요'))
+  fireEvent.click(screen.getByText('제가 먼저 시작할게요'))
+  await tap('OG1-agree')
   await tap('OG1-next')
   fireEvent.click(screen.getByText(who))
   await tap('OGN-next')
 }
 
 describe('인트로(O00~O03)', () => {
-  it('UT-O00-03 · UT-O03-V06: 칸 3개(환자 · 보호자 · 기존 사용자), 초대를 받았어요 없음 → 기존 사용자이신가요? → O03a', async () => {
+  it('UT-O00-03 · UT-O03-V06: 칸 3개(환자 · 보호자 · 기존 사용자), 초대를 받았어요는 작은 글 → 기존 사용자이신가요? → O03g', async () => {
     await toO03()
     expect(screen.getAllByRole('button', { pressed: false }).length + 1).toBeGreaterThanOrEqual(3)
-    expect(screen.queryByText('초대를 받았어요')).toBeNull()
-    expect(screen.queryByText('이미 쓰고 있어요 · 새 폰으로 옮겨요')).toBeNull()
-    expect(screen.getByText('이미 쓰고 있다면 새 폰으로 옮겨요')).toBeTruthy()
+    expect(screen.getByTestId('O03-invited').className).toBe('link')
+    expect(screen.getByText('쓰던 기록을 불러와요')).toBeTruthy()
     await tap('O03-move')
     await tap('O03-next')
-    expect(at()).toBe('O03a')
+    expect(at()).toBe('O03g')
   })
   it('UT-O01-02: 다음 → O02로', async () => {
     await start()
@@ -113,12 +113,14 @@ describe('인트로(O00~O03)', () => {
 })
 
 describe('보호자 · 시작(OG1) · 누구를 챙기나요(OGN)', () => {
-  it('UT-OG1-03: 받은 링크가 있어요 → 링크 안내(카톡·문자 링크 다시 누르기)', async () => {
+  it('UT-OG1-03: 환자가 이미 다나를 써요가 처음 골라져 있고, 동의 전에는 가입이 꺼짐', async () => {
     await toO03()
     await tap('O03-guardian')
     await tap('O03-next')
-    fireEvent.click(screen.getByText('받은 링크가 있어요'))
-    expect(screen.getByText('카톡·문자의 링크를 다시 눌러 주세요')).toBeTruthy()
+    expect(screen.getByTestId('OG1-join').getAttribute('aria-pressed')).toBe('true')
+    await tap('OG1-next')
+    expect(at()).toBe('OG1')
+    await tap('OG1-agree')
     await tap('OG1-next')
     expect(at()).toBe('OGC')
   })
@@ -215,22 +217,21 @@ async function toOP5Share(ctx = makeCtx(), name = '하늘이') {
   await tap('OP7-unknown')
   await tap('MN1-later')
   await waitFor(() => expect(at()).toBe('OP5a'))
-  await tap('OP5a-agree-all')
+  await tap('OP5a-agree')
   await tap('OP5a-next')
   await waitFor(() => expect(at()).toBe('OP11'))
 }
 
 describe('병(OP7·OP8) · OP5 삭제(명세 v4.21)', () => {
-  it('UT-OP5a-V02: OP5 삭제 — OP2 → OP7 직행, OP5a가 늘 나옴(제목 "가족과 같이 볼까요?", 미리 체크 없음)', async () => {
+  it('UT-OP5a-V02: OP5 삭제 — OP2 → OP7 직행, OP5a가 늘 나옴(제목 "회원 가입할까요?", 미리 체크 없음)', async () => {
     await toOP7()
     expect(screen.queryByText('가족과 같이 봐요 · 권해요')).toBeNull()
     await tap('OP7-unknown')
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
-    expect(screen.getByText('가족과 같이 볼까요?')).toBeTruthy()
+    expect(screen.getByText('회원 가입할까요?')).toBeTruthy()
     expect(screen.queryByText('동의가 필요해요')).toBeNull()
-    expect(screen.getByTestId('OP5a-agree-sensitive').getAttribute('aria-pressed')).toBe('false')
-    expect(screen.getByTestId('OP5a-agree-overseas').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('OP5a-agree').getAttribute('aria-pressed')).toBe('false')
   })
   it('UT-OP7-02: 제목 → 질문(OP7)', async () => {
     await toOP7()
@@ -312,20 +313,19 @@ describe('동의(OP5a)', () => {
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
   }
-  it('UT-OP5a-06: 모두 동의해요 다시 → 둘 다 풀림', async () => {
+  it('UT-OP5a-06: 동의 다시 누름 → 풀림', async () => {
     await toOP5a()
-    await tap('OP5a-agree-all')
-    await tap('OP5a-agree-all')
-    expect(screen.getByTestId('OP5a-agree-sensitive').getAttribute('aria-pressed')).toBe('false')
-    expect(screen.getByTestId('OP5a-agree-overseas').getAttribute('aria-pressed')).toBe('false')
+    await tap('OP5a-agree')
+    await tap('OP5a-agree')
+    expect(screen.getByTestId('OP5a-agree').getAttribute('aria-pressed')).toBe('false')
   })
-  it('UT-OP5a-10: 혼자만 볼게요 → 동의 없이 저장 → O10', async () => {
+  it('UT-OP5a-10: 가입 없이 혼자 쓸게요 → 동의 없이 저장 → O10', async () => {
     await toOP5a()
-    fireEvent.click(screen.getByText('혼자만 볼게요'))
+    fireEvent.click(screen.getByText('가입 없이 혼자 쓸게요'))
     await waitFor(() => expect(at()).toBe('O10'))
   })
-  it('UT-OP5a-20: 아래 안내 → 표시', async () => {
+  it('UT-OP5a-20: 안심 글 한 줄 → 표시', async () => {
     await toOP5a()
-    expect(screen.getByText('동의는 더보기 › 프로필에서 언제든 거둘 수 있어요')).toBeTruthy()
+    expect(screen.getByText('Google 계정으로 한 번만 확인해요')).toBeTruthy()
   })
 })

@@ -423,7 +423,7 @@ def accept_invite(
         if code is not None:
             _count_fail(db, device, now)
         raise errors.fail(errors.INVITE_NOT_FOUND)
-    # 정의 v4.2 1.1: 코드는 역할 안에서만 넣는다 — 환자 길(OP1s '가족이 먼저 나를 등록했어요')은 폰 잇기 초대만,
+    # 정의 v4.2 1.1: 코드는 역할 안에서만 넣는다 — 환자 길은 폰 잇기 초대만,
     # 보호자 길(OG1)은 보호자 초대만 받는다. 다른 쪽 코드면 초대는 쓰지 않은 채로 '없는 초대'(틀린 수는 세지 않음)
     if expect is not None and row.role != expect:
         raise errors.fail(errors.INVITE_NOT_FOUND)

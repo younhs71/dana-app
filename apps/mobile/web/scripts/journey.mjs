@@ -81,7 +81,7 @@ await step('환자 본인 인트로 O00→O10→C7', async () => {
   await click('다음')
   await page.getByTestId('MN34-save').click()
   await page.getByTestId('MN8-skip').click()
-  // 명세 v4.21: OP5 삭제 — OP5a '가족과 같이 볼까요?'에서 혼자만 볼게요
+  // 명세 v4.21: OP5 삭제 — OP5a 회원 가입에서 가입 없이 혼자 쓸게요
   await page.getByTestId('OP5a-alone').click()
   await see('준비')
   await click('시작하기')
@@ -256,7 +256,9 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
   await click('다음')
   await click('보호자예요')
   await click('다음')
-  await click('다음')
+  await page.getByTestId('OG1-agree').click()
+  await click('제가 먼저 시작할게요')
+  await click('동의하고 Google로 가입하기')
   await click('아이')
   await click('다음')
   await page.getByLabel('부르는 이름').fill('하늘이')

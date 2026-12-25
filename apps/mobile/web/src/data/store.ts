@@ -1,3 +1,4 @@
+import { noteLost } from './lost'
 import { dayOff } from './holidays'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
@@ -63,6 +64,7 @@ export const nativeStore: Store = {
   async sync() {
     const r = await DanaCore.syncNow()
     setHeld(r.held ?? 0)
+    noteLost(r.lost) // IDN-2: 기기 열쇠를 잃어 받기가 멈춘 폰
     // D-695-02: 이 기기의 사람(서버가 정한 '나')을 기억해 둔다(옛 네이티브는 보내지 않음)
     if (r.me) rememberMe(r.me)
     return r.ok

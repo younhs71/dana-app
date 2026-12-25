@@ -57,7 +57,7 @@ export function FamilyInvite(props: { onBack: () => void }) {
   if (inv)
     return (
       <Screen id="X3i" title="가족 초대" onBack={props.onBack}>
-        <Question q="이 코드를 받은 폰에 넣어요" why="받은 폰의 '6자리 코드로 연결할게요'에 넣거나, QR을 찍어요." />
+        <Question q="이 코드를 받은 폰에 넣어요" why="받은 폰의 '초대를 받았어요'에 넣거나, QR을 찍어요." />
         <InviteCode
           inv={inv}
           who={role === 'patient_phone' ? `${name} 폰에 넣을 코드` : '가족에게 알려 줄 코드'}
@@ -147,10 +147,8 @@ export function InviteAccept(props: {
   /** relation: 초대에 담긴 관계(보호자 폰일 때, 설계 v4.1 R-03 — OGM의 처음 값) */
   onDone: (me: string, role: string, relation?: string, personName?: string) => void
   link?: string | null
-  /** 정의 v4.2 1.1: 들어온 길이 받을 초대 역할(보호자 길 OG1 = guardian_phone, 환자 길 OP1s = patient_phone) */
+  /** 정의 v4.2 1.1: 들어온 길이 받을 초대 역할(보호자 길 OG1 = guardian_phone). 없으면 누구 초대든('초대를 받았어요') */
   expect?: 'guardian_phone' | 'patient_phone'
-  /** 환자용 변형(OG2p, OP1s '가족이 먼저 나를 등록했어요'): 보호자 진행 막대(연결 · 알림) 없이 */
-  patient?: boolean
 }) {
   const fill = useFill()
   const app = useApp()
@@ -207,9 +205,9 @@ export function InviteAccept(props: {
       className="intro"
       title=""
       onBack={props.onBack}
-      progress={props.patient ? undefined : [1, 2]}
-      fill={props.patient ? undefined : link ? 100 : 66} /* B4 v4.9: OGL 받은 링크 100 · OG2 6자리 코드 66 */
-      steps={props.patient ? undefined : ['연결', '알림']}
+      progress={[1, 2]}
+      fill={link ? 100 : 66} /* B4 v4.9: OGL 받은 링크 100 · OG2 6자리 코드 66 */
+      steps={['연결', '알림']}
       footer={
         <>
           <Next
@@ -263,7 +261,7 @@ export function InviteAccept(props: {
       ) : (
         <>
           <Ask
-            kicker={props.patient ? '가족이 먼저 나를 등록했어요' : '연결 · 코드'}
+            kicker="연결 · 코드"
             q={<>6자리 코드를 넣어 주세요</>}
             why={fill('상대 폰 더보기 › 가족 초대에 보여요 · {code_minutes}분')}
           />

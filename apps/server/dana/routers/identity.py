@@ -21,6 +21,11 @@ class TokenIn(BaseModel):
     id_token: str = Field(min_length=10, max_length=4096)
 
 
+class PreviewIn(TokenIn):
+    # AC2 '예전 기록으로 가기'(IDN-3): 이미 사람이 있는 폰이 같은 역할의 예전 기록으로 바꾼다
+    switch: bool = False
+
+
 class TicketIn(BaseModel):
     ticket: str = Field(min_length=20, max_length=120)
 
@@ -61,13 +66,14 @@ def unlink_google(actor: Actor = Depends(current_actor), db: Session = Depends(g
 
 @router.post("/restore/preview")
 def restore_preview(
-    body: TokenIn,
+    body: PreviewIn,
     device: Device = Depends(current_device),
     actor: Actor = Depends(current_actor),
     db: Session = Depends(get_db),
 ) -> dict:
-    """새 폰(사람 없음) Google 로그인 뒤 서버 판단: found = record(요약 + 5분 표) / invite / none"""
-    out = identity.preview(db, actor, device, body.id_token)
+    """새 폰(사람 없음) Google 로그인 뒤 서버 판단: found = record(요약 + 5분 표) / invite / none.
+    switch = 사람 있는 폰이 같은 역할의 예전 기록으로 바꾸기(가족과 이어져 있거나 역할이 다르면 IDN0002)"""
+    out = identity.preview(db, actor, device, body.id_token, switch=body.switch)
     db.commit()
     return out
 

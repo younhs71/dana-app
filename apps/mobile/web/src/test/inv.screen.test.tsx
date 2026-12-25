@@ -44,7 +44,7 @@ function draw(ui: React.ReactNode, transfers: Partial<Transfers>, ctx = makeCtx(
 const code = (v: string) => fireEvent.change(screen.getByTestId('O03a-code'), { target: { value: v } })
 
 describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
-  it('UT-O03a-V07: 안내 글이 예전 폰(24시간)과 가족 폰(10분) 번호를 모두 말하고, 번호를 넣으면 옮겨짐', async () => {
+  it('UT-O03a-V07: 안내 글이 이전 폰과 (아이 폰은) 보호자 폰을 모두 말하고, 번호를 넣으면 옮겨짐', async () => {
     const claim = vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone' }))
     const onDone = vi.fn()
     draw(
@@ -53,8 +53,8 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
       </TestScope>,
       { claim },
     )
-    expect(screen.getByText(/가족 폰의 더보기 › 프로필 › 연결 관리 › 새 폰 연결해 주기에서 받아요/)).toBeTruthy()
-    expect(screen.getByText(/예전 폰 24시간 · 가족 폰 10분/)).toBeTruthy()
+    expect(screen.getByText(/아이 폰은 보호자 폰 › 연결 관리에서 받아요/)).toBeTruthy()
+    expect(screen.getByText('이전 폰은 로그아웃돼요')).toBeTruthy()
     code('508317')
     fireEvent.click(screen.getByTestId('O03a-next'))
     await waitFor(() => expect(onDone).toHaveBeenCalled())

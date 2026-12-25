@@ -3,7 +3,7 @@ import { failOf, NeedNetwork } from './people'
 import { fillText } from './settings'
 
 /**
- * 새 폰으로 옮기기(B2 · X7t 예전 폰, O03a 새 폰 — 아키텍처 v4.1 3.2 · /v1/transfers).
+ * 새 폰으로 옮기기(B2 · X7t 이전 폰, O03a 새 폰 — 아키텍처 v4.1 3.2 · /v1/transfers).
  * QR 내용과 6자리 번호는 화면 메모리에만 둔다. 24시간 · 한 번, 번호 5번 틀리면 10분 잠금.
  */
 export interface TransferTicket {

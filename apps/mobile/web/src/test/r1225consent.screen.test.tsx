@@ -49,6 +49,13 @@ describe('R-1220-13 · 14', () => {
     expect(rows.every((r) => r.granted)).toBe(true)
     expect(screen.queryByTestId('X7-agree')).toBeNull()
   })
+  it('Google 가입 동의만 있는 사람에게도 동의하기가 보인다(IDN-3)', async () => {
+    const { ctx, id } = await setup()
+    await ctx.store.write('consent', { id: newId(), person_id: id, kind: 'account', granted: true, at: '1' })
+    renderWith(<MyInfo onBack={vi.fn()} />, ctx, id, id)
+    await settle()
+    expect(screen.getByTestId('X7-agree')).toBeTruthy()
+  })
   it('14세 이하는 여기서 동의하지 않는다(법정대리인 확인)', async () => {
     const { ctx, id } = await setup(new Date().getFullYear() - 10)
     renderWith(<MyInfo onBack={vi.fn()} />, ctx, id, id)
