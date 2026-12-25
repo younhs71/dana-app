@@ -178,7 +178,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
       })}
       {/* 검수 t1808 3장: 왼쪽 제목 · 오른쪽 짧은 요약 · › 한 줄 */}
       {recent.length > 0 && (
-        <button className="list-row card home-line" data-testid="H1-recent" onClick={() => props.go('records')}>
+        <button className="list-row card home-line" data-testid="H1-recent" onClick={() => props.go('pains')}>
           <strong className="grow">최근 아픈 곳</strong>
           <small>
             {String(recent[0].place_name ?? '')} · {sev(recent[0])}

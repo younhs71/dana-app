@@ -4,6 +4,8 @@
 - item: 의약품 제품 허가 목록(DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08) → MD1 약 이름 자동완성
 - pill: 의약품 낱알식별(MdcinGrnIdntfcInfoService03/getMdcinGrnIdntfcInfoList03) → MD1b 모양으로 찾기
 - easy: 의약품개요정보 e약은요(DrbEasyDrugInfoService/getDrbEasyDrugList) → 약 정보 보기 · MP2 안내
+- usage: 의약품 제품 허가 상세(DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08)의 용법용량
+  → 처방 약 읽기에서 1일 1회 약 복용 시간(취침/아침/점심/저녁) 찾기(usage_candidates, 12/25)
 
 배치(step): Azure 예약 작업 dana-job-drugs(한국 23:00 · 01:00, python -m dana.jobs drugs)가 시간 예산 안에서 몇 쪽씩
 이어 받는다. 한 바퀴 끝나면 그 바퀴에 안 보인 줄을 지우고(허가 취소·사라진 품목), 20시간 뒤 다시 돈다.
@@ -15,6 +17,7 @@
 """
 
 import gzip
+import html
 import json
 import math
 import re
@@ -31,7 +34,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import DrugEasy, DrugItem, DrugPill, DrugSync
+from .models import DrugEasy, DrugItem, DrugPill, DrugSync, DrugUsage
 
 KST = timezone(timedelta(hours=9))
 
@@ -54,7 +57,10 @@ SOURCES = (
     Source("item", "DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08", DrugItem),
     Source("pill", "MdcinGrnIdntfcInfoService03/getMdcinGrnIdntfcInfoList03", DrugPill),
     Source("easy", "DrbEasyDrugInfoService/getDrbEasyDrugList", DrugEasy),
+    Source("usage", "DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08", DrugUsage),
 )
+SLOW_PATH = "DtlInq"  # 허가 상세는 한 쪽에 문서(효능·용법·주의) 100건이라 무겁다 → 기다리는 시간을 늘림
+TIMEOUT_S, SLOW_TIMEOUT_S = 20, 60
 
 
 class SyncError(Exception):
@@ -87,7 +93,8 @@ def http_fetch(path: str, page: int) -> dict:
     q = urllib.parse.urlencode({"serviceKey": key, "pageNo": page, "numOfRows": ROWS, "type": "json"})
     req = urllib.request.Request(f"{BASE}/{path}?{q}", headers={"Accept": "application/json"})  # noqa: S310
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 (고정 https 주소)
+        wait = SLOW_TIMEOUT_S if SLOW_PATH in path else TIMEOUT_S
+        with urllib.request.urlopen(req, timeout=wait) as r:  # noqa: S310 (고정 https 주소)
             raw = r.read()
     except urllib.error.HTTPError as e:
         raise SyncError(f"HTTP {e.code}") from None
@@ -227,7 +234,35 @@ def to_easy(r: dict) -> dict | None:
     }
 
 
-CONVERT = {"item": to_item, "pill": to_pill, "easy": to_easy}
+_CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.S)
+
+
+def doc_text(v: str | None) -> str | None:
+    """허가 문서 XML(<DOC><SECTION><ARTICLE><PARAGRAPH><![CDATA[..]]>)을 글만.
+    CDATA를 먼저 풀어야 글이 태그로 지워지지 않는다"""
+    if v is None:
+        return None
+    t = plain(_CDATA.sub(lambda m: m.group(1), v))
+    if t is None:
+        return None
+    t = plain(html.unescape(t))  # CDATA 안의 &lt;p&gt; 같은 HTML도 한 번 더
+    return t.replace("\xa0", " ") if t else None
+
+
+def to_usage(r: dict) -> dict | None:
+    seq, name = pick(r, "ITEM_SEQ"), pick(r, "ITEM_NAME")
+    if not seq or not name:
+        return None
+    return {
+        "item_seq": seq,
+        "item_name": name,
+        "name_key": name_key(name),
+        "ud_text": doc_text(pick(r, "UD_DOC_DATA")),
+        "cancel_name": (pick(r, "CANCEL_NAME") or "")[:20] or None,
+    }
+
+
+CONVERT = {"item": to_item, "pill": to_pill, "easy": to_easy, "usage": to_usage}
 
 
 def _upsert(db: Session, src: Source, rows: list[dict], run: int, now: datetime) -> int:
@@ -519,6 +554,32 @@ def info(db: Session, item_seq: str) -> dict | None:
             k: getattr(easy, k) for k in ("efcy", "use_method", "atpn_warn", "atpn", "intrc", "se", "deposit")
         }
     return out
+
+
+USAGE_LIMIT = 30  # 지시문(12/25): 품목명이 검색어로 시작하는 후보 최대 30건
+
+
+def usage_candidates(db: Session, base: str, limit: int = USAGE_LIMIT) -> list[dict]:
+    """처방 약 읽기 lookup(base, ocrName): 함량 뗀 이름(base)으로 시작하는 품목(띄어쓰기 무시, 취소 · 취하 포함).
+    반환 모양은 파서(drug_info.js enrichUsage)가 받는 식약처 필드 이름 그대로. 검색어는 바인딩 값으로만 넘긴다"""
+    k = name_key(base or "")
+    if len(k) < 2:
+        return []
+    rows = db.execute(
+        sa.select(DrugUsage)
+        .where(DrugUsage.name_key.like(f"{_like(k)}%", escape="\\"))
+        .order_by(sa.func.length(DrugUsage.item_name), DrugUsage.item_name)
+        .limit(max(1, min(limit, USAGE_LIMIT)))
+    ).scalars()
+    return [
+        {
+            "ITEM_NAME": u.item_name,
+            "ITEM_SEQ": u.item_seq,
+            "UD_DOC_DATA": u.ud_text or "",
+            "CANCEL_NAME": u.cancel_name or "",
+        }
+        for u in rows
+    ]
 
 
 # ── 약 이름 사전(OCR 이름 맞추기, 폰이 주 1회 받음) ──────────────────

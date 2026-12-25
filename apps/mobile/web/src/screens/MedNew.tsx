@@ -39,6 +39,7 @@ import {
   type Repeat,
 } from '../data/medDraft'
 import { fileToDataUrl, readShots, type ScanStep } from '../data/photoShots'
+import { enrichUsage } from '../data/rxUsage'
 import { shareTrace, traceShot, traceStart } from '../data/ocrTrace'
 import { stopMed } from '../data/medPeriod'
 import { hasOtherActiveBundle } from '../data/bundleStart'
@@ -209,10 +210,13 @@ export function MedNew(props: {
         setReadErr('none')
         return setStep('MN2e')
       }
-      const { draft: d, clear } = fromRead(out.env, out.meds, dict, {
+      const { draft: d0, clear } = fromRead(out.env, out.meds, dict, {
         startDate: todayIso(),
         firstSlot: firstSlotAfter(nowLocal, lifeAt),
       })
+      // 하루 1회 약은 서버 약품 DB 허가 용법(취침 · 아침 · 점심 · 저녁)으로 칸 보강, 노랑 확인은 그대로(12/25)
+      const { draft: d } = await enrichUsage(d0, app.people.drugUsage?.bind(app.people))
+      if (my !== turn.current) return
       setDraft(d)
       setHist(['MN1'])
       setStep(clear ? 'MN31' : 'MN32')
@@ -966,10 +970,12 @@ export function MedNew(props: {
         setReadErr('none')
         return setStep('MN2e')
       }
-      const { draft: d, clear } = fromRead(r.envelope, r.meds, dict, {
+      const { draft: d0, clear } = fromRead(r.envelope, r.meds, dict, {
         startDate: todayIso(),
         firstSlot: firstSlotAfter(nowLocal, lifeAt),
       })
+      const { draft: d } = await enrichUsage(d0, app.people.drugUsage?.bind(app.people))
+      if (my !== turn.current) return
       setDraft(d)
       setStep(clear ? 'MN31' : 'MN32')
     } catch (e) {

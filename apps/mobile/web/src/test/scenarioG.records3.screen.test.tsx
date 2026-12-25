@@ -3,7 +3,8 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays, monthDay } from '../app/time'
 import { newId, todayIso } from '../data/store'
-import { Calendar, Trend } from '../screens/Records'
+import { DayRecords } from '../screens/Body'
+import { Calendar } from '../screens/Records'
 import { renderWith, type Ctx } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
@@ -30,48 +31,60 @@ const head = (ctx: Ctx, me: string, name: string, sev: number[], daysAgo = 1) =>
   )
 const text = () => document.body.textContent ?? ''
 
-describe('R2 지난 기록 · 추이', () => {
-  it('UT-R2-01: 기간 7·30·90일·진료 사이, 아픈 곳 주별 횟수·세기 평균, 약 기록 n/m회가 보임', async () => {
+const open = async (ctx: Ctx, me: string, initial: 'pain' | 'trend' | 'day' = 'pain') => {
+  renderWith(<DayRecords onBack={vi.fn()} initial={initial} />, ctx, me, me)
+  await settle(80)
+}
+
+describe('R2 지난 기록 · 기간 보기(명세 v4.35)', () => {
+  it('UT-R2-01: 탭 전체·아픈 곳·약, 기간 하루·7일·30일·기간 입력, 한눈에 아픈 횟수·세기 평균, 약 n/m회가 보임', async () => {
     const { ctx, me } = await selfCtx()
     await head(ctx, me, '머리', [2, 3])
-    renderWith(<Trend person={me} />, ctx, me, me)
-    await settle(60)
-    for (const l of ['7일', '30일', '90일', '진료 사이']) expect(screen.getByRole('button', { name: l })).toBeTruthy()
-    expect(text()).toContain('머리 · 주별 횟수와 세기')
+    await open(ctx, me)
+    for (const l of ['전체', '아픈 곳', '약']) expect(screen.getByRole('tab', { name: l })).toBeTruthy()
+    for (const l of ['하루', '7일', '30일', '기간 입력']) expect(screen.getByRole('button', { name: l })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '90일' })).toBeNull()
+    expect(text()).toContain('아픈 횟수')
     expect(text()).toContain('세기 평균')
-    expect(screen.getByTestId('R2-dose').textContent).toMatch(/약 기록\s*\d+\/\d+회/)
+    expect(text()).toContain('아픈 곳마다')
+    await click(screen.getByTestId('HX-tab-all'))
+    await settle(60)
+    expect(screen.getByTestId('HX-dose').textContent).toMatch(/\d+\/\d+회/)
+    expect(text()).not.toContain('아픈 곳마다')
   })
-  it('UT-R2-02: 지난 진료가 있으면 "진료 사이" 선택지가 보이고 30일 안내가 없음', async () => {
+  it('UT-R2-02: 지난 진료가 있으면 "지난 진료 뒤"가 보이고 누르면 그날부터 오늘까지', async () => {
     const { ctx, me } = await selfCtx()
     await ctx.store.write('visit', {
       id: newId(),
       person_id: me,
       starts_at: `${addDays(todayIso(), -9)}T10:00:00+09:00`,
     })
-    renderWith(<Trend person={me} />, ctx, me, me)
+    await open(ctx, me)
+    await click(screen.getByRole('button', { name: '지난 진료 뒤' }))
     await settle(60)
-    await click(screen.getByRole('button', { name: '진료 사이' }))
-    expect(screen.queryByText(/아직 지난 진료가 없어/)).toBeNull()
+    expect(text()).toContain(`${monthDay(addDays(todayIso(), -9))} 진료 뒤 ~ 오늘 · 10일`)
   })
   it('UT-R2-04 · IT-R-066E: 기록이 없으면 안내', async () => {
     const { ctx, me } = await selfCtx()
-    renderWith(<Trend person={me} />, ctx, me, me)
-    await settle(60)
+    await open(ctx, me)
     expect(screen.getByText('이 기간에 적은 아픈 곳이 없어요')).toBeTruthy()
   })
-  it('UT-R2-05: 머리 3번(세기 2·3·4) → "세기 평균 3.0/5 · 가장 셌던 날 …(4/5)"', async () => {
+  it('UT-R2-05: 머리 3번(세기 2·3·4) → 아픈 횟수 3회 · 아픈 날 3일 · 세기 평균 3("/5" 없음)', async () => {
     const { ctx, me } = await selfCtx()
     await head(ctx, me, '머리', [4, 3, 2])
-    renderWith(<Trend person={me} />, ctx, me, me)
-    await settle(60)
-    expect(text()).toMatch(/세기 평균 3\.0\/5 · 가장 셌던 날 .+\(4\/5\)/)
+    await open(ctx, me)
+    const g = screen.getByTestId('HX-glance').textContent ?? ''
+    expect(g).toMatch(/아픈 횟수3회/)
+    expect(g).toMatch(/아픈 날3일/)
+    expect(g).toMatch(/세기 평균3(?!\.|\/)/)
   })
   it('UT-R2-08: 숫자만 보여 주고 좋아짐·나빠짐·원인 문구가 없음', async () => {
     const { ctx, me } = await selfCtx()
     await head(ctx, me, '머리', [4, 3, 2])
-    renderWith(<Trend person={me} />, ctx, me, me)
-    await settle(60)
-    expect(text()).not.toMatch(/좋아졌|나빠졌|좋아짐|나빠짐|때문에|원인/)
+    await head(ctx, me, '머리', [5], 40)
+    await open(ctx, me)
+    expect(text()).toContain('앞 30일과 비교')
+    expect(text()).not.toMatch(/좋아졌|나빠졌|좋아짐|나빠짐|때문에|원인|늘었|줄었/)
   })
 })
 

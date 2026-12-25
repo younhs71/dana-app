@@ -116,7 +116,7 @@ GPT 안의 '익명 Firebase 인증(A안)'은 쓰지 않고 **기존 구조 활�
 
 데이터(더하기만): `invite.target_hash`(text 64, 인덱스) · `invite.target_hint`(bytea, 가린 주소 암호화) · `invite.via`(link / account / request, 기본 link) · `invite.status`에 accepted(수락 · 마지막 확인 대기) · declined 값 · `invite.accepted_person`(uuid) · `invite.confirmed_at`. API(안): `POST /v1/invites`에 target_email(선택) · `GET /v1/invites/incoming`(계정 확인 뒤 내게 온 초대 · 요청) · `POST /v1/invites/{id}/accept` · `/confirm` · `/decline` · `POST /v1/invites/requests`. 오류 FAM00xx(하루 한도 · 자기 주소). OTA로 충분(계정 고르기 브리지는 5.4의 같은 APK).
 
-## 5. 서버 · 데이터 (데이터 사전 v4.21 안, 더하기만)
+## 5. 서버 · 데이터 (데이터 사전 v4.22 안, 더하기만)
 
 ### 5.1 새 테이블 3개 (서버 전용, 폰 사본 없음 · 희성님 12/25 04:59 '구조는 지금')
 
@@ -257,7 +257,7 @@ ID 토큰 검증: 구글 공개키로 서명 · `aud`(다나 웹 클라이언트
 
 - 요구사항 4.12: 새 FR-PLT-014 계정 연결(선택) · FR-PLT-015 계정으로 기록 불러오기 · FR-PLT-016 세션 유지 규칙 · FR-SHR-018 가족 연결 계정 필수 · FR-SHR-019 계정 충돌, 수정 FR-PLT-010(옮기기 보조화) · FR-SHR-007 · 008.
 - 화면명세 v4.37 · 요구사항 v4.13(반영 끝, /mnt/project-files/doc-revision-v4/). 와이어프레임 B4 v4.30(반영 끝, /mnt/project-files/wireframe-v4/, 빌드 wireframe-v429/build_v4.29.py · wireframe-v430/build_v4.30.py): 새 화면 AC1 · AC2 · O03p · O03g · O03r · X7g + 바뀐 O03 · O03a · O03b · X7p. 드라이브 저장은 희성님 화면 확인 뒤.
-- 아키텍처 P-7 · 인증 행, 데이터 사전 v4.21(5장), 동의문구(14세 미만 판, 결정 ①), 정의 v4.2 → v4.3(7장 반영).
+- 아키텍처 P-7 · 인증 행, 데이터 사전 v4.22(5장), 동의문구(14세 미만 판, 결정 ①), 정의 v4.2 → v4.3(7장 반영).
 - 프로그램(안): SRV-IDN-01 계정 연결 · 불러오기 API · AND-IDN-01 계정 고르기 브리지(APK) · APP-AC1 · APP-AC2 · APP-O03g · APP-O03r · APP-X7g · APP-CMN-IDN(초대 길 검사) · DB 마이그레이션 1개. 묶음 'IDN': 서버 → 앱(OTA) → APK → 두 폰 시험.
 
 참고: [Google ID 토큰 서버 검증](https://developers.google.com/identity/sign-in/android/backend-auth) · [개인정보 보호법 시행령 제17조의2(법정대리인 동의 확인 방법)](https://law.go.kr/lsLinkCommonInfo.do?lspttninfSeq=182193)

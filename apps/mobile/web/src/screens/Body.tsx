@@ -14,7 +14,9 @@ import { Badge, Chips, ICONS, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { FamilyCallButton, useFamilyPhones } from './Phones'
 import { SickCard, SickCardEdit } from './SickCard'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
-import { Calendar, Trend } from './Records'
+import { Calendar } from './Records'
+import { PeriodView, RangeSheet, rangeText, type Tab } from './History'
+import type { Range } from '../data/history'
 import { josa } from '../app/josa'
 import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
@@ -452,7 +454,7 @@ export function PlaceList(props: { onBack: () => void }) {
     app.bump()
   }
   return (
-    <Screen id="S0" title="아픈 곳 목록" onBack={props.onBack}>
+    <Screen id="S0" title="아픈 곳 목록 설정" onBack={props.onBack}>
       {denied && (
         <p className="notice" role="status" data-testid="S0-readonly">
           보기만이라 바꿀 수 없어요
@@ -762,7 +764,16 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 }
 
 /** R1 지난 기록 · 하루: 아픈 곳 카드가 먼저, 약은 한 줄(누가·시각) */
-export function DayRecords(props: { onBack: () => void; visit?: () => void; initial?: 'day' | 'trend' | 'cal' }) {
+type Mode = 'day' | '7' | '30' | 'custom' | 'visit'
+/**
+ * 지난 기록(R1 하루 + 기간 화면): 위 탭 전체 · 아픈 곳 · 약, 기간 하루 · 7일 · 30일 · 기간 입력 · 지난 진료 뒤(화면명세 v4.35).
+ * initial: 'trend' = 약 · 7일(홈 '이번 주 복용') · 'pain' = 아픈 곳 · 30일(홈 '최근 아픈 곳') · 'cal' = 달력
+ */
+export function DayRecords(props: {
+  onBack: () => void
+  visit?: () => void
+  initial?: 'day' | 'trend' | 'cal' | 'pain'
+}) {
   const app = useApp()
   const who = useWho()
   const [date, setDate] = useState(todayIso())
@@ -778,7 +789,25 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
   )
   const health = healthOfDay(useRows('health_log', { person_id: who.person, local_date: date }), date)
   const writerName = useWriterName(who.person)
-  const [view, setView] = useState<'day' | 'trend' | 'cal'>(props.initial ?? 'day')
+  const [view, setView] = useState<'day' | 'cal'>(props.initial === 'cal' ? 'cal' : 'day')
+  const [tab, setTab] = useState<Tab>(props.initial === 'trend' ? 'med' : props.initial === 'pain' ? 'pain' : 'all')
+  const [mode, setMode] = useState<Mode>(props.initial === 'trend' ? '7' : props.initial === 'pain' ? '30' : 'day')
+  const [end, setEnd] = useState(todayIso())
+  const [custom, setCustom] = useState<Range | null>(null)
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const [place, setPlace] = useState<string | null>(null)
+  const [hospital, setHospital] = useState<string | null>(null)
+  // 누르면 그것만(주 → 그 주, 날 → 그날): 뒤로(‹)는 앞 기간 화면으로
+  const [trail, setTrail] = useState<{ mode: Mode; end: string; custom: Range | null; date: string }[]>([])
+  // 지난 진료 뒤: 병원 · 진료과마다 가장 최근 지난 진료일(그 앞 진료가 있으면 '지난번 진료 사이'와 견줌)
+  const visitRows = useRows('visit', { person_id: who.person }, 'starts_at desc', 40)
+  const pastVisits = visitRows
+    .filter((v) => !v.deleted_at)
+    .map((v) => ({ name: String(v.hospital ?? '').trim(), on: todayIso(new Date(String(v.starts_at))) }))
+    .filter((v) => v.on < todayIso())
+  const hospitals = [...new Set(pastVisits.map((v) => v.name))]
+  const pickedHospital = hospital !== null && hospitals.includes(hospital) ? hospital : (hospitals[0] ?? null)
+  const myVisits = pastVisits.filter((v) => v.name === pickedHospital)
   const words = WORDS[who.scale] ?? WORDS.adult5
   const taken = doses.filter((d) => d.status === 'taken').length
   // R1 약 줄마다 어떻게 적었는지(직접·실시간 / 누가 대신 / 나중에 적음)
@@ -830,6 +859,38 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
   const pain = new Set(weekRecs.map((r) => String(r.local_date)))
   const [y, mo] = date.split('-').map(Number)
   const swipe = useRef(0)
+  const span = mode === '30' ? 30 : 7
+  const range: Range =
+    mode === 'custom' && custom
+      ? custom
+      : mode === 'visit' && myVisits[0]
+        ? { from: myVisits[0].on, to: today }
+        : { from: addDays(end, -span + 1), to: end }
+  const prevRange: Range | null | undefined =
+    mode === 'visit' ? (myVisits[1] ? { from: myVisits[1].on, to: addDays(myVisits[0].on, -1) } : null) : undefined
+  const prevName = mode === 'visit' ? '지난번' : mode === 'custom' ? '앞 기간' : `앞 ${span}일`
+  const remember = () => setTrail((t) => [...t, { mode, end, custom, date }])
+  const goMode = (m: Mode) => {
+    if (m === 'custom') return setRangeOpen(true)
+    setTrail([])
+    setEnd(today)
+    setMode(m)
+    setView('day')
+  }
+  const shift = (n: number) => {
+    const to = addDays(end, span * n)
+    setEnd(to > today ? today : to)
+  }
+  const back = () => {
+    const last = trail[trail.length - 1]
+    if (!last) return props.onBack()
+    setTrail(trail.slice(0, -1))
+    setMode(last.mode)
+    setEnd(last.end)
+    setCustom(last.custom)
+    setDate(last.date)
+    setView('day')
+  }
   const goWeek = (n: number) => {
     const to = addDays(date, 7 * n)
     setDate(to > today ? today : to)
@@ -844,7 +905,7 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
     <Screen
       id="R1"
       title="지난 기록"
-      onBack={props.onBack}
+      onBack={back}
       right={
         <button className="r1-cal" aria-label="달력" data-testid="R1-cal" onClick={() => setView('cal')}>
           <svg
@@ -865,26 +926,146 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
       }
     >
       <PersonChips />
+      <div className="hx-tabs" role="tablist" aria-label="무엇을 볼까요">
+        {(
+          [
+            ['all', '전체'],
+            ['pain', '아픈 곳'],
+            ['med', '약'],
+          ] as [Tab, string][]
+        ).map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={tab === v} data-testid={`HX-tab-${v}`} onClick={() => setTab(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
       <Chips
+        name="span"
+        className="hx-spans"
         options={[
-          { value: 'day', label: '하루' },
-          { value: 'trend', label: '추이 · 통계' },
+          { value: 'day' as Mode, label: '하루' },
+          { value: '7' as Mode, label: '7일' },
+          { value: '30' as Mode, label: '30일' },
+          { value: 'custom' as Mode, label: '기간 입력' },
+          // 지난 진료가 없으면 버튼을 숨김(v4.35)
+          ...(myVisits.length ? [{ value: 'visit' as Mode, label: '지난 진료 뒤' }] : []),
         ]}
-        value={view}
-        onChange={setView}
-        seg
+        value={view === 'cal' ? null : mode}
+        onChange={goMode}
       />
       {view === 'cal' && (
         <Calendar
           person={who.person}
           pick={(d) => {
             setDate(d)
+            setMode('day')
             setView('day')
           }}
         />
       )}
-      {view === 'trend' && <Trend person={who.person} visit={props.visit} onDay={() => setView('day')} />}
-      {view === 'day' && (
+      {view === 'day' && mode !== 'day' && (
+        <div
+          className="hx-period"
+          onTouchStart={(e) => (swipe.current = e.changedTouches[0].clientX)}
+          onTouchEnd={(e) => {
+            const dx = e.changedTouches[0].clientX - swipe.current
+            const onCal = (e.target as HTMLElement).closest?.('.hx-cal-grid')
+            if (!onCal && (mode === '7' || mode === '30') && Math.abs(dx) > 80) shift(dx > 0 ? -1 : 1)
+          }}
+        >
+          {mode === 'visit' && hospitals.length > 1 && (
+            <div className="chips hx-hospitals">
+              {hospitals.map((h) => (
+                <button
+                  key={h}
+                  className={h === pickedHospital ? 'chip s on' : 'chip s'}
+                  aria-pressed={h === pickedHospital}
+                  onClick={() => setHospital(h)}
+                >
+                  {h || '병원 이름 없음'} · {Number(pastVisits.find((v) => v.name === h)!.on.slice(5, 7))}/
+                  {Number(pastVisits.find((v) => v.name === h)!.on.slice(8))}
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === '7' || mode === '30' ? (
+            <div className="hx-pline">
+              <button aria-label={`이전 ${span}일`} data-testid="HX-prev" onClick={() => shift(-1)}>
+                ‹
+              </button>
+              <button className="range" data-testid="HX-range" onClick={() => setRangeOpen(true)}>
+                {rangeText(range)} ▾
+              </button>
+              <button
+                aria-label={`다음 ${span}일`}
+                data-testid="HX-next"
+                disabled={end >= today}
+                onClick={() => shift(1)}
+              >
+                ›
+              </button>
+            </div>
+          ) : (
+            <button
+              className="hx-pline-text"
+              data-testid="HX-range"
+              onClick={() => mode === 'custom' && setRangeOpen(true)}
+            >
+              {mode === 'visit'
+                ? `${monthDay(range.from)} 진료 뒤 ~ 오늘 · ${Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1}일`
+                : `${rangeText(range)} · ${Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1}일 · 바꾸기 ›`}
+            </button>
+          )}
+          <PeriodView
+            person={who.person}
+            tab={tab}
+            range={range}
+            prev={prevRange}
+            prevName={prevName}
+            place={place}
+            setPlace={(p) => {
+              setPlace(p)
+              if (p) setTab('pain')
+            }}
+            pickRange={(r) => {
+              remember()
+              if (Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) === 6) {
+                setEnd(r.to)
+                setMode('7')
+              } else {
+                setCustom(r)
+                setMode('custom')
+              }
+            }}
+            pickDay={(d) => {
+              remember()
+              setDate(d)
+              setMode('day')
+            }}
+            visit={props.visit}
+            visitButton={mode === 'visit'}
+          />
+        </div>
+      )}
+      {rangeOpen && (
+        <RangeSheet
+          initial={range}
+          onClose={() => setRangeOpen(false)}
+          onPick={(r) => {
+            setRangeOpen(false)
+            setTrail([])
+            setView('day')
+            if (r.from === r.to) {
+              setDate(r.from)
+              setMode('day')
+            } else {
+              setCustom(r)
+              setMode('custom')
+            }
+          }}
+        />
+      )}
+      {view === 'day' && mode === 'day' && (
         <>
           {app.persons.length >= 2 && who.person !== app.me && (
             <div className="card r1-week" data-testid="GM3-week">
@@ -953,8 +1134,26 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
           <h2 className="r1-date">
             {monthDay(date)} {'일월화수목금토'[new Date(`${date}T00:00`).getDay()]}요일
           </h2>
-          {recs.length === 0 && <p className="sub">{none.length ? '아픈 곳 없었어요' : '아픈 곳 기록이 없어요'}</p>}
-          {recs.map((r) => (
+          {tab === 'all' && (
+            <section className="card hx-glance" data-testid="R1-glance">
+              <div className="hx-cells">
+                <div>
+                  <small>약</small>
+                  <b>
+                    {taken}/{doses.length}회
+                  </b>
+                </div>
+                <div>
+                  <small>아픈 곳</small>
+                  <b>{recs.length}회</b>
+                </div>
+              </div>
+            </section>
+          )}
+          {tab !== 'med' && recs.length === 0 && (
+            <p className="sub">{none.length ? '아픈 곳 없었어요' : '아픈 곳 기록이 없어요'}</p>
+          )}
+          {(tab === 'med' ? [] : recs).map((r) => (
             <div key={r.id} className="r1-sick">
               <div className="row">
                 <strong className="grow">
@@ -989,52 +1188,56 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
               </div>
             </div>
           ))}
-          <div className="card">
-            <button className="r1-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-              <b>
-                약 {taken}/{doses.length}
-                {doses.length > 0 && taken === doses.length ? ' · 다 먹었어요' : ''}
-              </b>
-              <span>펼침 {open ? '▴' : '▾'}</span>
-            </button>
-            {doses.length === 0 && <p className="sub">이날 먹을 약이 없었어요</p>}
-            {open &&
-              doses.map((d) => (
-                <button
-                  key={d.id}
-                  className="r1-dose"
-                  disabled={notCome(d, nowDate().getTime())}
-                  onClick={() => setFixDose(d)}
-                >
-                  <span className="when">{hhmm(d.plannedAt)}</span>
-                  <i className={d.status === 'taken' ? 'dot on' : 'dot'} aria-hidden />
-                  <span className="grow">
-                    {slotName(d)}
-                    <PartialNote dose={d} />
-                  </span>
-                  <span className="how">
-                    {d.status === 'taken'
-                      ? howEntered(d.id) || `먹었어요${takenOf(d.id) ? ` · ${hhmm(takenOf(d.id)!)}` : ''}` // I-054
-                      : d.status === 'not_taken'
-                        ? '안 먹어요'
-                        : notCome(d, nowDate().getTime())
-                          ? '미등록(아직 안 옴)'
-                          : d.status === 'postponed'
-                            ? '미룸'
-                            : '기록이 아직 없어요'}
-                  </span>
-                </button>
-              ))}
-            {open && doses.length > 0 && (
-              <button
-                className="r1-more"
-                onClick={() => setFixDose(doses.find((d) => !d.status && !notCome(d, nowDate().getTime())) ?? doses[0])}
-              >
-                약 기록 고치기 · 더하기 ›
+          {tab !== 'pain' && (
+            <div className="card">
+              <button className="r1-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+                <b>
+                  약 {taken}/{doses.length}
+                  {doses.length > 0 && taken === doses.length ? ' · 다 먹었어요' : ''}
+                </b>
+                <span>펼침 {open ? '▴' : '▾'}</span>
               </button>
-            )}
-          </div>
-          {prn.length > 0 && (
+              {doses.length === 0 && <p className="sub">이날 먹을 약이 없었어요</p>}
+              {open &&
+                doses.map((d) => (
+                  <button
+                    key={d.id}
+                    className="r1-dose"
+                    disabled={notCome(d, nowDate().getTime())}
+                    onClick={() => setFixDose(d)}
+                  >
+                    <span className="when">{hhmm(d.plannedAt)}</span>
+                    <i className={d.status === 'taken' ? 'dot on' : 'dot'} aria-hidden />
+                    <span className="grow">
+                      {slotName(d)}
+                      <PartialNote dose={d} />
+                    </span>
+                    <span className="how">
+                      {d.status === 'taken'
+                        ? howEntered(d.id) || `먹었어요${takenOf(d.id) ? ` · ${hhmm(takenOf(d.id)!)}` : ''}` // I-054
+                        : d.status === 'not_taken'
+                          ? '안 먹어요'
+                          : notCome(d, nowDate().getTime())
+                            ? '미등록(아직 안 옴)'
+                            : d.status === 'postponed'
+                              ? '미룸'
+                              : '기록이 아직 없어요'}
+                    </span>
+                  </button>
+                ))}
+              {open && doses.length > 0 && (
+                <button
+                  className="r1-more"
+                  onClick={() =>
+                    setFixDose(doses.find((d) => !d.status && !notCome(d, nowDate().getTime())) ?? doses[0])
+                  }
+                >
+                  약 기록 고치기 · 더하기 ›
+                </button>
+              )}
+            </div>
+          )}
+          {tab !== 'pain' && prn.length > 0 && (
             <>
               <p className="section">필요할 때 약</p>
               <div className="group">
@@ -1053,13 +1256,13 @@ export function DayRecords(props: { onBack: () => void; visit?: () => void; init
               </div>
             </>
           )}
-          {health.length > 0 && (
+          {tab === 'all' && health.length > 0 && (
             <>
               <p className="section">몸 · 물 · 잠</p>
               <div className="card">{health.join(' · ')}</div>
             </>
           )}
-          {memos.map((m) => (
+          {(tab === 'all' ? memos : []).map((m) => (
             <div key={m.id} className="card r1-memo">
               <span>메모 · {String(m.body)}</span>
               <span className="sub">{hhmm(String(m.created_at ?? ''))}</span>

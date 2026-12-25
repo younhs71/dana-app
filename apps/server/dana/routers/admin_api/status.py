@@ -23,7 +23,7 @@ router = APIRouter()
 SEOUL = ZoneInfo("Asia/Seoul")
 LAG = timedelta(hours=2)  # 동기화 지연: 2시간 넘게 새 줄을 받아 가지 않은 폰
 CLOSE_LAG = timedelta(minutes=30)  # 정합성 점검: 닫힌 물음이 30분 넘게 상대 폰에 안 감
-SOURCE_WORD = {"item": "허가 목록", "pill": "낱알식별", "easy": "e약은요"}
+SOURCE_WORD = {"item": "허가 목록", "pill": "낱알식별", "easy": "e약은요", "usage": "허가 상세(용법)"}
 ROLE_WORD = {"patient_phone": "환자 폰", "guardian_phone": "보호자 폰"}
 OPEN = ("received", "checking")
 

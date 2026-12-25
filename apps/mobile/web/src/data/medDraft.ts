@@ -79,7 +79,7 @@ export interface DraftMed {
   daysCheck?: boolean
   /**
    * 노란 '확인해 주세요': 용법 글(아침 · 저녁 · 취침 전…) 없이 하루 횟수만으로 정한 1 · 2회 칸(희성님 12/20, D-1220-OCR1).
-   * 1회는 아침, 2회는 아침 · 저녁이 기본이지만 약마다 다를 수 있어 한 번 확인받는다. 고치기에서 저장하면 지운다
+   * 1회는 아침, 2회는 아침 · 저녁, 4회는 아침 · 점심 · 저녁 · 자기 전(희성님 12/25)이 기본이지만 약마다 다를 수 있어 한 번 확인받는다. 고치기에서 저장하면 지운다
    */
   slotCheck?: boolean
   /** 노란 '확인해 주세요': 용법 칸의 날짜 범위('1-23일')를 '매달 N~M일만'으로 읽음(희성님 12/20 D-828-04). 복용 시작 후 N~M일째일 수도 있어 확인 */
@@ -445,7 +445,7 @@ export function fromRead(
       ...(!prn && days !== null && days !== undefined && days > daysCheckOver() && !totalMatches({ ...c, times }, days)
         ? { daysCheck: true }
         : {}),
-      ...(!prn && !c.when?.slots.length && (times === 1 || times === 2) ? { slotCheck: true } : {}),
+      ...(!prn && !c.when?.slots.length && (times === 1 || times === 2 || times === 4) ? { slotCheck: true } : {}),
       // 용법 칸 날짜 범위('1-23일')는 매달 N~M일만 + 노랑 확인(희성님 12/20 D-828-04)
       ...(!prn && c.monthDays
         ? { repeat: { kind: 'month_days' as const, from: c.monthDays.from, to: c.monthDays.to }, rangeCheck: true }

@@ -955,25 +955,35 @@ setting_meta,created_at,만든 때,timestamptz,Y,now,-,-,공통 4열(0048) · 00
 setting_meta,created_by,만든 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
 setting_meta,updated_at,고친 때,timestamptz,Y,now,-,-,공통 4열(0048) · 0055,새,맞음
 setting_meta,updated_by,고친 관리자,uuid,,null,-,-,공통 4열(0048) · 0055,새,맞음
-account,id,다나 회원번호(내부 UUID),uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.21),맞음
-account,status,상태 active/closed,text,Y,'active',CHECK 2값,-,Google 인증 설계 v4.0 5.1,새(v4.21),맞음
-account,closed_at,닫은 때,timestamptz,N,null,,-,P-7g,새(v4.21),_at
-account_identity,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.21),맞음
-account_identity,account_id,회원,uuid,Y,,FK account.id,-,Google 인증 설계 v4.0 5.1,새(v4.21),_id
-account_identity,provider,로그인 제공자 google,text,Y,'google',CHECK 1값(확장 예약),-,P-7b,새(v4.21),맞음
-account_identity,subject_hash,제공자 사용자 ID(sub)의 HMAC-SHA256,text(64),Y,,UNIQUE(provider; subject_hash) WHERE revoked_at IS NULL,-,P-7b · IDENTITY_PEPPER,새(v4.21),_hash
-account_identity,email_hint,가린 이메일(화면 표시용),bytea,N,null,,E,X7g,새(v4.21),맞음
-account_identity,linked_device_id,연결한 폰,uuid,N,null,FK device.id,-,Google 인증 설계 v4.0 5.1,새(v4.21),_id
-account_identity,linked_at,연결한 때,timestamptz,Y,now(),,-,Google 인증 설계 v4.0 5.1,새(v4.21),_at
-account_identity,last_auth_at,마지막 인증 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 5.1,새(v4.21),_at
-account_identity,revoked_at,끊은 때,timestamptz,N,null,,-,X7g,새(v4.21),_at
-account_identity,revoke_reason,끊은 이유 user/admin/erase,text(20),N,null,CHECK 3값,-,P-7g,새(v4.21),맞음
-account_person,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.21),맞음
-account_person,account_id,회원,uuid,Y,,FK account.id; UNIQUE WHERE ended_at IS NULL(MVP 회원 1 : 사람 1),-,Google 인증 설계 v4.0 5.1,새(v4.21),_id
-account_person,person_id,이 회원이 나로 쓰는 사람,uuid,Y,,FK person.id; UNIQUE WHERE ended_at IS NULL,-,Google 인증 설계 v4.0 5.1,새(v4.21),_id
-account_person,ended_at,끝난 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 5.1,새(v4.21),_at
-invite,target_hash,상대 Google 주소의 HMAC-SHA256(원문 없음),text(64),N,null,인덱스,H,Google 인증 설계 v4.0 4.4,새(v4.21),_hash
-invite,target_hint,가린 상대 주소(보낸 쪽 화면용),bytea,N,null,,E,Google 인증 설계 v4.0 4.4,새(v4.21),맞음
-invite,via,보낸 길 link/account/request,text,Y,'link',CHECK 3값,-,Google 인증 설계 v4.0 4.4,새(v4.21),맞음
-invite,accepted_person,수락한 사람(마지막 확인 전),uuid,N,null,FK person.id,T,Google 인증 설계 v4.0 4.4 ACK,새(v4.21),맞음
-invite,confirmed_at,보낸 쪽 마지막 확인 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 4.4 ACK,새(v4.21),_at
+drug_usage,item_seq,품목기준코드,varchar(20),Y,,PK,-,alembic 0056,새로(v4.21),맞음
+drug_usage,item_name,품목명(허가 원문),text,Y,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,name_key,찾기 열쇠(띄어쓰기·괄호 뺀 소문자),text,Y,,색인,-,alembic 0056,새로(v4.21),맞음
+drug_usage,ud_text,용법용량 글(UD_DOC_DATA 태그 뺀 글),text,N,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,cancel_name,취소·취하 상태(원천 글 그대로),varchar(20),N,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,seen_run,배치 바퀴 번호,integer,Y,0,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,updated_at,바뀐 시각,timestamptz,Y,now(),,-,alembic 0056,새로(v4.21),맞음
+drug_usage,created_at,만든 시각(공통 4열),timestamptz,Y,now(),,-,alembic 0056,새로(v4.21),맞음
+drug_usage,created_by,만든 사람(공통 4열),uuid,N,,,-,alembic 0056,새로(v4.21),맞음
+drug_usage,updated_by,바꾼 사람(공통 4열),uuid,N,,,-,alembic 0056,새로(v4.21),맞음
+account,id,다나 회원번호(내부 UUID),uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.22),맞음
+account,status,상태 active/closed,text,Y,'active',CHECK 2값,-,Google 인증 설계 v4.0 5.1,새(v4.22),맞음
+account,closed_at,닫은 때,timestamptz,N,null,,-,P-7g,새(v4.22),_at
+account_identity,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.22),맞음
+account_identity,account_id,회원,uuid,Y,,FK account.id,-,Google 인증 설계 v4.0 5.1,새(v4.22),_id
+account_identity,provider,로그인 제공자 google,text,Y,'google',CHECK 1값(확장 예약),-,P-7b,새(v4.22),맞음
+account_identity,subject_hash,제공자 사용자 ID(sub)의 HMAC-SHA256,text(64),Y,,UNIQUE(provider; subject_hash) WHERE revoked_at IS NULL,-,P-7b · IDENTITY_PEPPER,새(v4.22),_hash
+account_identity,email_hint,가린 이메일(화면 표시용),bytea,N,null,,E,X7g,새(v4.22),맞음
+account_identity,linked_device_id,연결한 폰,uuid,N,null,FK device.id,-,Google 인증 설계 v4.0 5.1,새(v4.22),_id
+account_identity,linked_at,연결한 때,timestamptz,Y,now(),,-,Google 인증 설계 v4.0 5.1,새(v4.22),_at
+account_identity,last_auth_at,마지막 인증 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 5.1,새(v4.22),_at
+account_identity,revoked_at,끊은 때,timestamptz,N,null,,-,X7g,새(v4.22),_at
+account_identity,revoke_reason,끊은 이유 user/admin/erase,text(20),N,null,CHECK 3값,-,P-7g,새(v4.22),맞음
+account_person,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,새(v4.22),맞음
+account_person,account_id,회원,uuid,Y,,FK account.id; UNIQUE WHERE ended_at IS NULL(MVP 회원 1 : 사람 1),-,Google 인증 설계 v4.0 5.1,새(v4.22),_id
+account_person,person_id,이 회원이 나로 쓰는 사람,uuid,Y,,FK person.id; UNIQUE WHERE ended_at IS NULL,-,Google 인증 설계 v4.0 5.1,새(v4.22),_id
+account_person,ended_at,끝난 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 5.1,새(v4.22),_at
+invite,target_hash,상대 Google 주소의 HMAC-SHA256(원문 없음),text(64),N,null,인덱스,H,Google 인증 설계 v4.0 4.4,새(v4.22),_hash
+invite,target_hint,가린 상대 주소(보낸 쪽 화면용),bytea,N,null,,E,Google 인증 설계 v4.0 4.4,새(v4.22),맞음
+invite,via,보낸 길 link/account/request,text,Y,'link',CHECK 3값,-,Google 인증 설계 v4.0 4.4,새(v4.22),맞음
+invite,accepted_person,수락한 사람(마지막 확인 전),uuid,N,null,FK person.id,T,Google 인증 설계 v4.0 4.4 ACK,새(v4.22),맞음
+invite,confirmed_at,보낸 쪽 마지막 확인 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 4.4 ACK,새(v4.22),_at

@@ -35,6 +35,16 @@ def identify(
     return {"items": drugs.identify(db, mark, shape, color[:3], form, line)}
 
 
+@router.get("/usage")
+def usage(
+    base: str = Query(min_length=1, max_length=60),
+    _: Device = Depends(current_device),
+    db: Session = Depends(get_db),
+) -> dict:
+    """처방 약 읽기 lookup: 함량 뗀 약 이름으로 시작하는 허가 품목 30건까지(용법용량 글 · 취소 상태 포함)"""
+    return {"items": drugs.usage_candidates(db, base)}
+
+
 @router.get("/dict")
 def name_dict(request: Request, device: Device = Depends(current_device), db: Session = Depends(get_db)) -> Response:
     """OCR 이름 맞추기용 약 이름 사전(drug_item 전부, 만료·취하 포함). 폰이 주 1회 받아 폰 안에서 맞춘다.

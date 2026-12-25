@@ -138,7 +138,7 @@ describe('H2 홈 아래', () => {
     expect(screen.getByTestId('H1-week').textContent).toContain('이번 주 복용')
     expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
   })
-  it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → R1(하루), "이번 주 복용" → R2(추이)로 서로 다른 화면', async () => {
+  it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → 아픈 곳 · 30일(R2m), "이번 주 복용" → 약 · 7일(R4w)로 서로 다른 화면', async () => {
     const { ctx, mom } = await people(false)
     await hurt(ctx, mom, 3, '배')
     await kidMorningDose(ctx, mom)
@@ -146,7 +146,7 @@ describe('H2 홈 아래', () => {
     renderWith(<Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={go} />, ctx, mom, mom)
     await settle()
     fireEvent.click(screen.getByTestId('H1-recent'))
-    expect(go).toHaveBeenLastCalledWith('records')
+    expect(go).toHaveBeenLastCalledWith('pains')
     fireEvent.click(screen.getByTestId('H1-week'))
     expect(go).toHaveBeenLastCalledWith('trend')
   })

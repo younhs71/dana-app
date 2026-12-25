@@ -3,803 +3,99 @@
   "version": "4.2",
   "_규칙_v4.1": "환자-보호자 쌍(희성님 12/19): 한 사람 한 역할, 보호자 1 : 환자 1(MVP), 여러 환자 맡기·보호자 본인 환자는 확산 단계. 기준 docs/다나_방구조_보호자역할_설계_v4.1.md 0장.",
   "concepts": [
-    {
-      "id": "person",
-      "ko": "사람",
-      "tables": [
-        "person"
-      ],
-      "desc": "환자나 보호자 — 한 사람 한 역할(v4.1). 보호자도 부를 이름(display_name 필수). 폰 없이도 있다(가상 환자)."
-    },
-    {
-      "id": "care_link",
-      "ko": "챙김 관계",
-      "tables": [
-        "care_link"
-      ],
-      "desc": "보호자→환자 연결. 환자 1 : 보호자 0..N, MVP는 보호자 1 : 환자 1(살아 있는 행 보호자당 1개). 역할은 보기·대신 적기·알림 받기. guardian_name=관계(엄마). 가족과 나누기 동의가 있어야 생긴다."
-    },
-    {
-      "id": "invite",
-      "ko": "초대",
-      "tables": [
-        "invite"
-      ],
-      "desc": "링크(7일·한 번)·6자리 코드로 관계를 만든다."
-    },
-    {
-      "id": "device",
-      "ko": "폰",
-      "tables": [
-        "device"
-      ],
-      "desc": "설치된 앱 하나. 사람과 다르다."
-    },
-    {
-      "id": "room",
-      "ko": "방",
-      "tables": [
-        "chat_room"
-      ],
-      "desc": "환자당 방 1 + 계정당 알림 방. 환자 폰 '나의 약과 몸'→보호자 이어지면 '나 · 엄마 방', 보호자 폰은 연결 환자 방 1 + 알림 방만(v4.1)."
-    },
-    {
-      "id": "message",
-      "ko": "말풍선",
-      "tables": [
-        "chat_message",
-        "scenario_def",
-        "scenario_state"
-      ],
-      "desc": "물음 하나→기록 하나. 시나리오가 만든다."
-    },
-    {
-      "id": "bundle",
-      "ko": "약 묶음",
-      "tables": [
-        "med_bundle"
-      ],
-      "desc": "한 번에 먹는 단위."
-    },
-    {
-      "id": "med",
-      "ko": "약",
-      "tables": [
-        "medication"
-      ],
-      "desc": "묶음 안의 약."
-    },
-    {
-      "id": "dict",
-      "ko": "약 사전",
-      "tables": [
-        "drug_item",
-        "drug_pill",
-        "drug_easy",
-        "ocr_fix_item"
-      ],
-      "desc": "공개 자료 + 교정표. 이름 맞추기 기준."
-    },
-    {
-      "id": "life",
-      "ko": "생활 시간",
-      "tables": [
-        "life_time",
-        "busy_window"
-      ],
-      "desc": "아침·점심·저녁·자기 전, 바쁜 시간."
-    },
-    {
-      "id": "schedule",
-      "ko": "일정(때)",
-      "tables": [
-        "dose_schedule",
-        "schedule_item"
-      ],
-      "desc": "언제·얼마나 자주·어느 약을."
-    },
-    {
-      "id": "change",
-      "ko": "약 바뀐 날",
-      "tables": [
-        "med_change"
-      ],
-      "desc": "용량·시각 바뀐 이력(서버가 남김)."
-    },
-    {
-      "id": "prn",
-      "ko": "필요할 때 약",
-      "tables": [
-        "prn_rule",
-        "prn_dose"
-      ],
-      "desc": "안내용 규칙과 먹은 기록(회차 없음)."
-    },
-    {
-      "id": "occurrence",
-      "ko": "회차",
-      "tables": [
-        "dose_occurrence",
-        "dose_exception"
-      ],
-      "desc": "일정+날짜로 정해지는 한 번의 복용과 결과."
-    },
-    {
-      "id": "pause",
-      "ko": "알림 쉬기",
-      "tables": [
-        "med_pause"
-      ],
-      "desc": "정한 기간 알림을 쉼."
-    },
-    {
-      "id": "alert_pref",
-      "ko": "알림 받기",
-      "tables": [
-        "alert_pref"
-      ],
-      "desc": "보호자마다 매번·놓쳤을 때·안 받음, 푸시·알람."
-    },
-    {
-      "id": "setting",
-      "ko": "설정",
-      "tables": [
-        "person_setting",
-        "device_setting"
-      ],
-      "desc": "사람·폰별 알림·글자 크기 등."
-    },
-    {
-      "id": "place",
-      "ko": "아픈 곳",
-      "tables": [
-        "symptom_place"
-      ],
-      "desc": "사용자가 만든 목록."
-    },
-    {
-      "id": "symptom",
-      "ko": "몸 기록",
-      "tables": [
-        "symptom_record",
-        "no_symptom_day",
-        "health_log"
-      ],
-      "desc": "세기·말·물·잠 같은 기록. 판단하지 않는다."
-    },
-    {
-      "id": "visit",
-      "ko": "진료",
-      "tables": [
-        "visit"
-      ],
-      "desc": "진료 일정."
-    },
-    {
-      "id": "sheet",
-      "ko": "진료 한 장",
-      "tables": [
-        "visit_sheet"
-      ],
-      "desc": "기간·넣은 아픈 곳을 골라 의사에게 보여 주는 요약."
-    },
-    {
-      "id": "consent",
-      "ko": "동의",
-      "tables": [
-        "consent",
-        "policy_doc"
-      ],
-      "desc": "가족과 나누기 동의는 한 줄(인트로 거절과 초대 ④가 같은 행, v4.1). 문서 판에 대한 동의(덧붙이기만)."
-    },
-    {
-      "id": "account",
-      "ko": "회원",
-      "tables": [
-        "account",
-        "account_identity",
-        "account_person"
-      ],
-      "desc": "Google 계정을 연결한 사람에게만 생기는 회원 줄(v4.2, 서버 전용 · 개발 묶음 IDN에서 만듦). 사람을 다시 찾는 길에만 쓰고 권한은 그대로 사람 단위."
-    }
+    {"id": "person", "ko": "사람", "tables": ["person"], "desc": "환자나 보호자 — 한 사람 한 역할(v4.1). 보호자도 부를 이름(display_name 필수). 폰 없이도 있다(가상 환자)."},
+    {"id": "care_link", "ko": "챙김 관계", "tables": ["care_link"], "desc": "보호자→환자 연결. 환자 1 : 보호자 0..N, MVP는 보호자 1 : 환자 1(살아 있는 행 보호자당 1개). 역할은 보기·대신 적기·알림 받기. guardian_name=관계(엄마). 가족과 나누기 동의가 있어야 생긴다."},
+    {"id": "invite", "ko": "초대", "tables": ["invite"], "desc": "링크(7일·한 번)·6자리 코드로 관계를 만든다."},
+    {"id": "device", "ko": "폰", "tables": ["device"], "desc": "설치된 앱 하나. 사람과 다르다."},
+    {"id": "room", "ko": "방", "tables": ["chat_room"], "desc": "환자당 방 1 + 계정당 알림 방. 환자 폰 '나의 약과 몸'→보호자 이어지면 '나 · 엄마 방', 보호자 폰은 연결 환자 방 1 + 알림 방만(v4.1)."},
+    {"id": "message", "ko": "말풍선", "tables": ["chat_message", "scenario_def", "scenario_state"], "desc": "물음 하나→기록 하나. 시나리오가 만든다."},
+    {"id": "bundle", "ko": "약 묶음", "tables": ["med_bundle"], "desc": "한 번에 먹는 단위."},
+    {"id": "med", "ko": "약", "tables": ["medication"], "desc": "묶음 안의 약."},
+    {"id": "dict", "ko": "약 사전", "tables": ["drug_item", "drug_pill", "drug_easy", "ocr_fix_item"], "desc": "공개 자료 + 교정표. 이름 맞추기 기준."},
+    {"id": "life", "ko": "생활 시간", "tables": ["life_time", "busy_window"], "desc": "아침·점심·저녁·자기 전, 바쁜 시간."},
+    {"id": "schedule", "ko": "일정(때)", "tables": ["dose_schedule", "schedule_item"], "desc": "언제·얼마나 자주·어느 약을."},
+    {"id": "change", "ko": "약 바뀐 날", "tables": ["med_change"], "desc": "용량·시각 바뀐 이력(서버가 남김)."},
+    {"id": "prn", "ko": "필요할 때 약", "tables": ["prn_rule", "prn_dose"], "desc": "안내용 규칙과 먹은 기록(회차 없음)."},
+    {"id": "occurrence", "ko": "회차", "tables": ["dose_occurrence", "dose_exception"], "desc": "일정+날짜로 정해지는 한 번의 복용과 결과."},
+    {"id": "pause", "ko": "알림 쉬기", "tables": ["med_pause"], "desc": "정한 기간 알림을 쉼."},
+    {"id": "alert_pref", "ko": "알림 받기", "tables": ["alert_pref"], "desc": "보호자마다 매번·놓쳤을 때·안 받음, 푸시·알람."},
+    {"id": "setting", "ko": "설정", "tables": ["person_setting", "device_setting"], "desc": "사람·폰별 알림·글자 크기 등."},
+    {"id": "place", "ko": "아픈 곳", "tables": ["symptom_place"], "desc": "사용자가 만든 목록."},
+    {"id": "symptom", "ko": "몸 기록", "tables": ["symptom_record", "no_symptom_day", "health_log"], "desc": "세기·말·물·잠 같은 기록. 판단하지 않는다."},
+    {"id": "visit", "ko": "진료", "tables": ["visit"], "desc": "진료 일정."},
+    {"id": "sheet", "ko": "진료 한 장", "tables": ["visit_sheet"], "desc": "기간·넣은 아픈 곳을 골라 의사에게 보여 주는 요약."},
+    {"id": "consent", "ko": "동의", "tables": ["consent", "policy_doc"], "desc": "가족과 나누기 동의는 한 줄(인트로 거절과 초대 ④가 같은 행, v4.1). 문서 판에 대한 동의(덧붙이기만)."},
+    {"id": "account", "ko": "회원", "tables": ["account", "account_identity", "account_person"], "desc": "Google 계정을 연결한 사람에게만 생기는 회원 줄(v4.2, 서버 전용 · 개발 묶음 IDN에서 만듦). 사람을 다시 찾는 길에만 쓰고 권한은 그대로 사람 단위."}
   ],
   "relations": [
-    {
-      "s": "person",
-      "p": "연결된다",
-      "t": "care_link"
-    },
-    {
-      "s": "care_link",
-      "p": "보호자는",
-      "t": "person"
-    },
-    {
-      "s": "invite",
-      "p": "만든다",
-      "t": "care_link"
-    },
-    {
-      "s": "consent",
-      "p": "있어야 만든다",
-      "t": "care_link"
-    },
-    {
-      "s": "person",
-      "p": "쓴다",
-      "t": "device"
-    },
-    {
-      "s": "person",
-      "p": "가진다",
-      "t": "room"
-    },
-    {
-      "s": "room",
-      "p": "담는다",
-      "t": "message"
-    },
-    {
-      "s": "person",
-      "p": "먹는다",
-      "t": "bundle"
-    },
-    {
-      "s": "bundle",
-      "p": "안에 있다",
-      "t": "med"
-    },
-    {
-      "s": "med",
-      "p": "이름 맞춘다",
-      "t": "dict"
-    },
-    {
-      "s": "life",
-      "p": "때를 정한다",
-      "t": "schedule"
-    },
-    {
-      "s": "bundle",
-      "p": "가진다",
-      "t": "schedule"
-    },
-    {
-      "s": "schedule",
-      "p": "넣는다",
-      "t": "med"
-    },
-    {
-      "s": "med",
-      "p": "바뀐다",
-      "t": "change"
-    },
-    {
-      "s": "med",
-      "p": "필요할 때 규칙",
-      "t": "prn"
-    },
-    {
-      "s": "schedule",
-      "p": "만든다",
-      "t": "occurrence"
-    },
-    {
-      "s": "occurrence",
-      "p": "말한다",
-      "t": "message"
-    },
-    {
-      "s": "pause",
-      "p": "쉬게 한다",
-      "t": "bundle"
-    },
-    {
-      "s": "alert_pref",
-      "p": "받는다",
-      "t": "occurrence"
-    },
-    {
-      "s": "setting",
-      "p": "방식을 정한다",
-      "t": "alert_pref"
-    },
-    {
-      "s": "person",
-      "p": "적는다",
-      "t": "symptom"
-    },
-    {
-      "s": "symptom",
-      "p": "어디",
-      "t": "place"
-    },
-    {
-      "s": "person",
-      "p": "간다",
-      "t": "visit"
-    },
-    {
-      "s": "visit",
-      "p": "보여 준다",
-      "t": "sheet"
-    },
-    {
-      "s": "sheet",
-      "p": "넣는다",
-      "t": "symptom"
-    },
-    {
-      "s": "sheet",
-      "p": "넣는다",
-      "t": "occurrence"
-    },
-    {
-      "s": "person",
-      "p": "동의한다",
-      "t": "consent"
-    },
-    {
-      "s": "account",
-      "p": "나로 쓴다",
-      "t": "person"
-    },
-    {
-      "s": "account",
-      "p": "연결한 폰",
-      "t": "device"
-    }
+    {"s": "person", "p": "연결된다", "t": "care_link"},
+    {"s": "care_link", "p": "보호자는", "t": "person"},
+    {"s": "invite", "p": "만든다", "t": "care_link"},
+    {"s": "consent", "p": "있어야 만든다", "t": "care_link"},
+    {"s": "person", "p": "쓴다", "t": "device"},
+    {"s": "person", "p": "가진다", "t": "room"},
+    {"s": "room", "p": "담는다", "t": "message"},
+    {"s": "person", "p": "먹는다", "t": "bundle"},
+    {"s": "bundle", "p": "안에 있다", "t": "med"},
+    {"s": "med", "p": "이름 맞춘다", "t": "dict"},
+    {"s": "life", "p": "때를 정한다", "t": "schedule"},
+    {"s": "bundle", "p": "가진다", "t": "schedule"},
+    {"s": "schedule", "p": "넣는다", "t": "med"},
+    {"s": "med", "p": "바뀐다", "t": "change"},
+    {"s": "med", "p": "필요할 때 규칙", "t": "prn"},
+    {"s": "schedule", "p": "만든다", "t": "occurrence"},
+    {"s": "occurrence", "p": "말한다", "t": "message"},
+    {"s": "pause", "p": "쉬게 한다", "t": "bundle"},
+    {"s": "alert_pref", "p": "받는다", "t": "occurrence"},
+    {"s": "setting", "p": "방식을 정한다", "t": "alert_pref"},
+    {"s": "person", "p": "적는다", "t": "symptom"},
+    {"s": "symptom", "p": "어디", "t": "place"},
+    {"s": "person", "p": "간다", "t": "visit"},
+    {"s": "visit", "p": "보여 준다", "t": "sheet"},
+    {"s": "sheet", "p": "넣는다", "t": "symptom"},
+    {"s": "sheet", "p": "넣는다", "t": "occurrence"},
+    {"s": "person", "p": "동의한다", "t": "consent"},
+    {"s": "account", "p": "나로 쓴다", "t": "person"},
+    {"s": "account", "p": "연결한 폰", "t": "device"}
   ],
   "lineage": {
     "_안내": "약 데이터 흐름(리니지). kind: 입력 · 처리 · 저장 · 출력. concept가 있으면 위 개념(표)이 그 단계의 결과.",
     "nodes": [
-      {
-        "id": "photo",
-        "ko": "처방전·약봉투 사진",
-        "kind": "입력",
-        "where": "폰",
-        "note": "표에 저장하지 않음"
-      },
-      {
-        "id": "ocr",
-        "ko": "글자 읽기(OCR)",
-        "kind": "처리",
-        "where": "폰(ML Kit·Nano)",
-        "note": "읽은 글 원문은 표에 저장하지 않음"
-      },
-      {
-        "id": "parse",
-        "ko": "처방 항목 나누기",
-        "kind": "처리",
-        "where": "폰 envelope.ts · photoRead.ts"
-      },
-      {
-        "id": "match",
-        "ko": "약 사전과 이름 맞추기",
-        "kind": "처리",
-        "where": "폰 drugDict.ts",
-        "concept": "dict"
-      },
-      {
-        "id": "confirm",
-        "ko": "사용자 확인(노랑)",
-        "kind": "처리",
-        "where": "폰 MedNew"
-      },
-      {
-        "id": "med",
-        "ko": "약·묶음",
-        "kind": "저장",
-        "concept": "med"
-      },
-      {
-        "id": "schedule",
-        "ko": "일정",
-        "kind": "저장",
-        "concept": "schedule"
-      },
-      {
-        "id": "occurrence",
-        "ko": "회차(일정+날짜)",
-        "kind": "저장",
-        "concept": "occurrence"
-      },
-      {
-        "id": "alarm",
-        "ko": "알림·전체 화면 알람",
-        "kind": "출력",
-        "where": "폰 네이티브"
-      },
-      {
-        "id": "answer",
-        "ko": "답(먹었어요 등)",
-        "kind": "입력",
-        "where": "폰",
-        "concept": "occurrence"
-      },
-      {
-        "id": "sync",
-        "ko": "동기화",
-        "kind": "처리",
-        "where": "폰↔서버 sync"
-      },
-      {
-        "id": "guardian",
-        "ko": "보호자 알림",
-        "kind": "출력",
-        "where": "서버 tick + 푸시",
-        "concept": "alert_pref"
-      },
-      {
-        "id": "today",
-        "ko": "오늘 n(먹었어요만)",
-        "kind": "출력",
-        "where": "폰 화면"
-      },
-      {
-        "id": "summary",
-        "ko": "진료 한 장",
-        "kind": "출력",
-        "where": "폰 화면",
-        "concept": "sheet"
-      }
+      {"id": "photo", "ko": "처방전·약봉투 사진", "kind": "입력", "where": "폰", "note": "표에 저장하지 않음"},
+      {"id": "ocr", "ko": "글자 읽기(OCR)", "kind": "처리", "where": "폰(ML Kit·Nano)", "note": "읽은 글 원문은 표에 저장하지 않음"},
+      {"id": "parse", "ko": "처방 항목 나누기", "kind": "처리", "where": "폰 envelope.ts · photoRead.ts"},
+      {"id": "match", "ko": "약 사전과 이름 맞추기", "kind": "처리", "where": "폰 drugDict.ts", "concept": "dict"},
+      {"id": "confirm", "ko": "사용자 확인(노랑)", "kind": "처리", "where": "폰 MedNew"},
+      {"id": "med", "ko": "약·묶음", "kind": "저장", "concept": "med"},
+      {"id": "schedule", "ko": "일정", "kind": "저장", "concept": "schedule"},
+      {"id": "occurrence", "ko": "회차(일정+날짜)", "kind": "저장", "concept": "occurrence"},
+      {"id": "alarm", "ko": "알림·전체 화면 알람", "kind": "출력", "where": "폰 네이티브"},
+      {"id": "answer", "ko": "답(먹었어요 등)", "kind": "입력", "where": "폰", "concept": "occurrence"},
+      {"id": "sync", "ko": "동기화", "kind": "처리", "where": "폰↔서버 sync"},
+      {"id": "guardian", "ko": "보호자 알림", "kind": "출력", "where": "서버 tick + 푸시", "concept": "alert_pref"},
+      {"id": "today", "ko": "오늘 n(먹었어요만)", "kind": "출력", "where": "폰 화면"},
+      {"id": "summary", "ko": "진료 한 장", "kind": "출력", "where": "폰 화면", "concept": "sheet"}
     ],
     "edges": [
-      [
-        "photo",
-        "ocr"
-      ],
-      [
-        "ocr",
-        "parse"
-      ],
-      [
-        "parse",
-        "match"
-      ],
-      [
-        "match",
-        "confirm"
-      ],
-      [
-        "confirm",
-        "med"
-      ],
-      [
-        "med",
-        "schedule"
-      ],
-      [
-        "schedule",
-        "occurrence"
-      ],
-      [
-        "occurrence",
-        "alarm"
-      ],
-      [
-        "alarm",
-        "answer"
-      ],
-      [
-        "answer",
-        "occurrence"
-      ],
-      [
-        "answer",
-        "sync"
-      ],
-      [
-        "sync",
-        "guardian"
-      ],
-      [
-        "occurrence",
-        "today"
-      ],
-      [
-        "occurrence",
-        "summary"
-      ],
-      [
-        "med",
-        "summary"
-      ]
+      ["photo", "ocr"], ["ocr", "parse"], ["parse", "match"], ["match", "confirm"], ["confirm", "med"],
+      ["med", "schedule"], ["schedule", "occurrence"], ["occurrence", "alarm"], ["alarm", "answer"],
+      ["answer", "occurrence"], ["answer", "sync"], ["sync", "guardian"], ["occurrence", "today"],
+      ["occurrence", "summary"], ["med", "summary"]
     ]
   },
   "dynamics": {
     "_안내": "동적인 것(v4.2, 희성님 12/25 10:35 '추천대로'): states = 개념이 가질 수 있는 상태와 바뀌는 조건, processes = 흐름의 단계(누가 · 화면 · 요청 · 바뀌는 개념). 범위는 먼저 회원 · 초대 · 폰 · 동의만(Google 가입 · 가족 연결 묶음 IDN). 써 보고 약 알림 쪽으로 넓힌다. 운영 숫자(오늘 몇 명)는 넣지 않는다.",
     "states": [
-      {
-        "concept": "account",
-        "ko": "회원",
-        "values": [
-          {
-            "id": "none",
-            "ko": "없음(혼자 씀)"
-          },
-          {
-            "id": "active",
-            "ko": "가입됨"
-          },
-          {
-            "id": "closed",
-            "ko": "끊음"
-          }
-        ],
-        "moves": [
-          {
-            "from": "none",
-            "to": "active",
-            "when": "Google로 가입(동의 뒤 ID 토큰 검증 성공)"
-          },
-          {
-            "from": "active",
-            "to": "closed",
-            "when": "연결 끊기(가족 연결 중이면 거절) · 모든 기록 지우기"
-          },
-          {
-            "from": "closed",
-            "to": "active",
-            "when": "같은 Google 계정으로 다시 가입(새 줄)"
-          }
-        ]
-      },
-      {
-        "concept": "invite",
-        "ko": "초대",
-        "values": [
-          {
-            "id": "open",
-            "ko": "보냄"
-          },
-          {
-            "id": "used",
-            "ko": "수락됨"
-          },
-          {
-            "id": "expired",
-            "ko": "기한 지남(7일)"
-          },
-          {
-            "id": "cancelled",
-            "ko": "취소"
-          }
-        ],
-        "moves": [
-          {
-            "from": "open",
-            "to": "used",
-            "when": "받은 사람이 가입한 Google 계정으로 수락하고 보낸 사람이 마지막 확인"
-          },
-          {
-            "from": "open",
-            "to": "expired",
-            "when": "7일 지남"
-          },
-          {
-            "from": "open",
-            "to": "cancelled",
-            "when": "보낸 사람이 취소"
-          }
-        ]
-      },
-      {
-        "concept": "device",
-        "ko": "폰",
-        "values": [
-          {
-            "id": "live",
-            "ko": "쓰는 중"
-          },
-          {
-            "id": "revoked",
-            "ko": "풀림"
-          }
-        ],
-        "moves": [
-          {
-            "from": "live",
-            "to": "revoked",
-            "when": "다른 폰에서 '이 폰에서 계속 쓰기'(이유 account) · 새 폰 옮기기 · 관리자 해제"
-          }
-        ]
-      },
-      {
-        "concept": "consent",
-        "ko": "동의",
-        "values": [
-          {
-            "id": "given",
-            "ko": "동의함"
-          },
-          {
-            "id": "withdrawn",
-            "ko": "거둠"
-          }
-        ],
-        "moves": [
-          {
-            "from": "given",
-            "to": "withdrawn",
-            "when": "더보기에서 동의 거둠(안내만, 기록은 폰에 남음)"
-          },
-          {
-            "from": "withdrawn",
-            "to": "given",
-            "when": "초대 · 새 문구 동의로 다시 동의"
-          }
-        ]
-      }
+      {"concept": "account", "ko": "회원", "values": [{"id": "none", "ko": "없음(혼자 씀)"}, {"id": "active", "ko": "가입됨"}, {"id": "closed", "ko": "끊음"}], "moves": [{"from": "none", "to": "active", "when": "Google로 가입(동의 뒤 ID 토큰 검증 성공)"}, {"from": "active", "to": "closed", "when": "연결 끊기(가족 연결 중이면 거절) · 모든 기록 지우기"}, {"from": "closed", "to": "active", "when": "같은 Google 계정으로 다시 가입(새 줄)"}]},
+      {"concept": "invite", "ko": "초대", "values": [{"id": "open", "ko": "보냄"}, {"id": "used", "ko": "수락됨"}, {"id": "expired", "ko": "기한 지남(7일)"}, {"id": "cancelled", "ko": "취소"}], "moves": [{"from": "open", "to": "used", "when": "받은 사람이 가입한 Google 계정으로 수락하고 보낸 사람이 마지막 확인"}, {"from": "open", "to": "expired", "when": "7일 지남"}, {"from": "open", "to": "cancelled", "when": "보낸 사람이 취소"}]},
+      {"concept": "device", "ko": "폰", "values": [{"id": "live", "ko": "쓰는 중"}, {"id": "revoked", "ko": "풀림"}], "moves": [{"from": "live", "to": "revoked", "when": "다른 폰에서 '이 폰에서 계속 쓰기'(이유 account) · 새 폰 옮기기 · 관리자 해제"}]},
+      {"concept": "consent", "ko": "동의", "values": [{"id": "given", "ko": "동의함"}, {"id": "withdrawn", "ko": "거둠"}], "moves": [{"from": "given", "to": "withdrawn", "when": "더보기에서 동의 거둠(안내만, 기록은 폰에 남음)"}, {"from": "withdrawn", "to": "given", "when": "초대 · 새 문구 동의로 다시 동의"}]}
     ],
     "processes": [
-      {
-        "id": "P-IDN-01",
-        "ko": "환자가 혼자 시작한 뒤 가입",
-        "steps": [
-          {
-            "n": 1,
-            "who": "환자",
-            "screen": "O03 · OP1~OP8",
-            "does": "가입 없이 이름 · 병 · 약 등록",
-            "touch": [
-              "person",
-              "device",
-              "med"
-            ]
-          },
-          {
-            "n": 2,
-            "who": "환자",
-            "screen": "OP5a",
-            "does": "동의하고 Google로 가입(또는 가입 없이 혼자)",
-            "api": "POST /v1/identity/google",
-            "touch": [
-              "consent",
-              "account"
-            ]
-          },
-          {
-            "n": 3,
-            "who": "서버",
-            "screen": "-",
-            "does": "계정에 기록 · 초대가 있는지 판단",
-            "touch": [
-              "account",
-              "invite"
-            ]
-          },
-          {
-            "n": 4,
-            "who": "환자",
-            "screen": "OP11",
-            "does": "가족 Google 주소로 초대(선택)",
-            "touch": [
-              "invite"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "P-IDN-02",
-        "ko": "보호자가 시작",
-        "steps": [
-          {
-            "n": 1,
-            "who": "보호자",
-            "screen": "OG1",
-            "does": "칸 고르기 + 동의 + Google로 가입",
-            "api": "POST /v1/identity/google",
-            "touch": [
-              "consent",
-              "account",
-              "device"
-            ]
-          },
-          {
-            "n": 2,
-            "who": "서버",
-            "screen": "-",
-            "does": "기록 있음 → 쓰던 화면 / 초대 있음 → OGA / 없음 → 고른 칸",
-            "touch": [
-              "account",
-              "invite"
-            ]
-          },
-          {
-            "n": 3,
-            "who": "보호자",
-            "screen": "OGW 또는 OGN",
-            "does": "환자에게 초대 부탁 또는 환자 먼저 등록(가상 환자)",
-            "touch": [
-              "person",
-              "room"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "P-IDN-03",
-        "ko": "가족 연결(Google 주소 초대)",
-        "steps": [
-          {
-            "n": 1,
-            "who": "보내는 사람",
-            "screen": "F2 · OP11",
-            "does": "상대 Google 주소 적고 초대",
-            "touch": [
-              "invite"
-            ]
-          },
-          {
-            "n": 2,
-            "who": "받는 사람",
-            "screen": "OGI · OGA",
-            "does": "Google로 가입 뒤 초대 수락",
-            "touch": [
-              "account",
-              "invite"
-            ]
-          },
-          {
-            "n": 3,
-            "who": "보내는 사람",
-            "screen": "ACK",
-            "does": "마지막 확인",
-            "touch": [
-              "invite",
-              "care_link",
-              "room"
-            ]
-          },
-          {
-            "n": 4,
-            "who": "연결하는 사람 → 상대",
-            "screen": "XM · XMC",
-            "does": "양쪽에 같은 환자 기록이 있으면 쓸 기록 고르기 · 상대 확인",
-            "touch": [
-              "person",
-              "med"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "P-IDN-04",
-        "ko": "쓰던 기록 불러오기(새 폰 · 다시 설치)",
-        "steps": [
-          {
-            "n": 1,
-            "who": "사용자",
-            "screen": "O03g",
-            "does": "Google로 로그인",
-            "api": "POST /v1/identity/restore/preview",
-            "touch": [
-              "account"
-            ]
-          },
-          {
-            "n": 2,
-            "who": "사용자",
-            "screen": "O03r(다른 폰일 때만)",
-            "does": "이 폰에서 계속 쓰기",
-            "api": "POST /v1/identity/restore",
-            "touch": [
-              "device"
-            ]
-          },
-          {
-            "n": 3,
-            "who": "서버 · 폰",
-            "screen": "-",
-            "does": "이전 폰 풀고 기록 내려받기 · 알람 다시 예약",
-            "touch": [
-              "device",
-              "schedule"
-            ]
-          }
-        ]
-      }
+      {"id": "P-IDN-01", "ko": "환자가 혼자 시작한 뒤 가입", "steps": [{"n": 1, "who": "환자", "screen": "O03 · OP1~OP8", "does": "가입 없이 이름 · 병 · 약 등록", "touch": ["person", "device", "med"]}, {"n": 2, "who": "환자", "screen": "OP5a", "does": "동의하고 Google로 가입(또는 가입 없이 혼자)", "api": "POST /v1/identity/google", "touch": ["consent", "account"]}, {"n": 3, "who": "서버", "screen": "-", "does": "계정에 기록 · 초대가 있는지 판단", "touch": ["account", "invite"]}, {"n": 4, "who": "환자", "screen": "OP11", "does": "가족 Google 주소로 초대(선택)", "touch": ["invite"]}]},
+      {"id": "P-IDN-02", "ko": "보호자가 시작", "steps": [{"n": 1, "who": "보호자", "screen": "OG1", "does": "칸 고르기 + 동의 + Google로 가입", "api": "POST /v1/identity/google", "touch": ["consent", "account", "device"]}, {"n": 2, "who": "서버", "screen": "-", "does": "기록 있음 → 쓰던 화면 / 초대 있음 → OGA / 없음 → 고른 칸", "touch": ["account", "invite"]}, {"n": 3, "who": "보호자", "screen": "OGW 또는 OGN", "does": "환자에게 초대 부탁 또는 환자 먼저 등록(가상 환자)", "touch": ["person", "room"]}]},
+      {"id": "P-IDN-03", "ko": "가족 연결(Google 주소 초대)", "steps": [{"n": 1, "who": "보내는 사람", "screen": "F2 · OP11", "does": "상대 Google 주소 적고 초대", "touch": ["invite"]}, {"n": 2, "who": "받는 사람", "screen": "OGI · OGA", "does": "Google로 가입 뒤 초대 수락", "touch": ["account", "invite"]}, {"n": 3, "who": "보내는 사람", "screen": "ACK", "does": "마지막 확인", "touch": ["invite", "care_link", "room"]}, {"n": 4, "who": "연결하는 사람 → 상대", "screen": "XM · XMC", "does": "양쪽에 같은 환자 기록이 있으면 쓸 기록 고르기 · 상대 확인", "touch": ["person", "med"]}]},
+      {"id": "P-IDN-04", "ko": "쓰던 기록 불러오기(새 폰 · 다시 설치)", "steps": [{"n": 1, "who": "사용자", "screen": "O03g", "does": "Google로 로그인", "api": "POST /v1/identity/restore/preview", "touch": ["account"]}, {"n": 2, "who": "사용자", "screen": "O03r(다른 폰일 때만)", "does": "이 폰에서 계속 쓰기", "api": "POST /v1/identity/restore", "touch": ["device"]}, {"n": 3, "who": "서버 · 폰", "screen": "-", "does": "이전 폰 풀고 기록 내려받기 · 알람 다시 예약", "touch": ["device", "schedule"]}]}
     ]
   }
 }

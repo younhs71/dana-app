@@ -165,17 +165,24 @@ describe('OCR 표시 이름·투약일수 확인', () => {
     expect(pending(d)).toEqual([{ text: 'A약 며칠분(206일)', medId: d.meds[0].id }])
     expect(d.meds[0].name).toBe('A약(성분)') // 저장 이름은 그대로
   })
-  it('용법 글 없이 하루 1 · 2회로만 정한 칸은 노랑 확인(D-1220-OCR1), 3회 · 용법 글 있는 약은 그대로', () => {
+  it('용법 글 없이 하루 1 · 2 · 4회로만 정한 칸은 노랑 확인(D-1220-OCR1 · 12/25 4회), 3회 · 용법 글 있는 약은 그대로', () => {
     const med = (name: string, times: number, when?: object) =>
       ({ name, amount: 1, unit: '정', times, days: 3, needsCheck: false, ...(when ? { when } : {}) }) as never
     const { draft: d } = fromRead(
       env,
-      [med('A약', 1), med('B약', 2), med('C약', 3), med('D약', 1, { slots: ['bedtime'], before: [], prn: false })],
+      [
+        med('A약', 1),
+        med('B약', 2),
+        med('C약', 3),
+        med('D약', 1, { slots: ['bedtime'], before: [], prn: false }),
+        med('E약', 4),
+      ],
       null,
       base,
     )
-    expect(d.meds.map((m) => Boolean(m.slotCheck))).toEqual([true, true, false, false])
+    expect(d.meds.map((m) => Boolean(m.slotCheck))).toEqual([true, true, false, false, true])
     expect(d.meds[1].lines.map((l) => l.slot)).toEqual(['morning', 'dinner'])
-    expect(pending(d).map((x) => x.text)).toEqual(['A약 먹는 때(추정)', 'B약 먹는 때(추정)'])
+    expect(d.meds[4].lines.map((l) => l.slot)).toEqual(['morning', 'lunch', 'dinner', 'bedtime'])
+    expect(pending(d).map((x) => x.text)).toEqual(['A약 먹는 때(추정)', 'B약 먹는 때(추정)', 'E약 먹는 때(추정)'])
   })
 })
