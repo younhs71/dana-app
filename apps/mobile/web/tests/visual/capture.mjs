@@ -870,7 +870,7 @@ await branch('SC15·SC04', async () => {
   await click('뒤로')
 })
 
-// ── 아픈 곳 사진 · 동영상(명세 v4.50 · B4 v4.54): 시험 폰(demoPhone)이 사진 한 장 · 동영상 0:32를 준다. 기록이 늘어 다른 화면 뒤에 둔다 ──
+// ── 아픈 곳 사진 · 동영상(명세 v4.51 · B4 v4.55): 시험 폰(demoPhone)이 사진 한 장 · 동영상 0:32를 준다. 기록이 늘어 다른 화면 뒤에 둔다 ──
 await branch('S1m·S1p·S1v·X7dv', async () => {
   await click('홈', true).catch(() => undefined)
   await click('대화', true)
