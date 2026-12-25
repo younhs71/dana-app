@@ -571,8 +571,8 @@ export function ChatRoom(props: {
         <>
           <div className="line sym" data-testid="C2-symptom-line">
             {symptomLine(r)}
-            <MediaLine recordId={r.id} person={String(r.person_id)} media={symptomMedia.get(r.id)} />
           </div>
+          <MediaLine recordId={r.id} person={String(r.person_id)} media={symptomMedia.get(r.id)} />
           {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
           {self && <Say>적어 뒀어요</Say>}
         </>

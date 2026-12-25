@@ -85,9 +85,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.line.sym .media-line {
+.line.sym + .media-line {
   justify-content: center;
-  margin-top: var(--s-1);
 }
 .media-photo {
   display: flex;
