@@ -180,7 +180,9 @@
 - [x] IDN-1 서버: 0057(account · account_identity · account_person · invite 칸 5개 · 값 더하기), /v1/identity(가입 · 끊기 · 불러오기 preview/restore · 상태), ID 토큰 검증(시험은 가짜 검증기), 설정 2개(account_nudge_days · family_requires_account 끔), 오류 IDN0001~0007 · FAM0012, 데이터 사전 v4.23
 - [ ] IDN-2 폰(APK, 코드 병합 끝 · 끝 기준은 실기기): Credential Manager 브리지(5판) · C1 토큰 분실 표시 · C6 안 보낸 기록 보관(PR #258은 12/19 먼저 병합됨). 남음: 실기기 S22 plus 확인(IDN-6)
 - [x] IDN-3 가입 · 불러오기 화면(OTA): OP5a 회원 가입 · OG1 · OGI · OGS · OGW · O03g · O03r · AC1 · AC2 · X7g · 스스로 알아채기 · 가입 동의 ⓪(12/25). 남음: 가입 동의 문구 법률 검토, O03r 이전 폰 이름, 새 폰 로그인 알림, [QR 찍기] 실기기 확인(IDN-6), 실기기(IDN-6)
-- [ ] IDN-4 Google 주소 초대 · 기록 고르기 · 스위치 켬(두 폰 시험 뒤)
+- [ ] IDN-4 Google 주소 초대 · 기록 고르기(서버 0058 · OTA, 12/26 개발 끝, 스위치는 꺼 둠). 남음: 두 폰 시험(IDN-6) 뒤 희성님 결정으로 스위치 켬
+- [ ] 화면 흐름 시험 scripts/journey.mjs가 main에서도 5/20만 통과(12/26 확인, CI에는 없음): 바뀐 화면에 맞춰 스크립트 고치기
+- [ ] 다음 APK 묶음: 자기 방 소식(받은 초대 OGA · 마지막 확인 ACK)을 폰 알림으로 띄우기. 지금은 NewsNotifier가 자기 방 소식을 알림으로 안 띄워 앱을 열거나 돌아올 때 뜸(시나리오 IT-AC-028N)
 - [x] FR-SYE-006 아픈 곳 사진 · 동영상(찍은 폰에만)(12/25, PR #352, 새 APK): S1m · S1p · S1v · X7dv. 남음: 실기기 카메라 · 720p 줄이기 · 갤러리 · 공유 창 확인, 진료 한 장(X9)에 사진 넣기는 하지 않음, 동의 문구 dana-1.2 법률 검토
 - [x] IDN-5 글 · 아이콘(53화면, PR #334)
 - [ ] IDN-6 통합 시험(실기기 2대)
