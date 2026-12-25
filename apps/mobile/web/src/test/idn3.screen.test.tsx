@@ -226,9 +226,16 @@ describe('보호자 가입(OG1 · OGW)', () => {
     await start(fake())
     await intro('O03-invited')
     expect(at()).toBe('OGI')
-    expect(off('OGI-google')).toBe(true)
-    await tap('OGI-agree')
+    expect(off('OGI-next')).toBe(true) // Google로 확인하려면 동의가 먼저
+    await tap('OGI-code') // 고르기만 하고, 넘어가는 것은 아래 [다음]. 코드 길은 가입 동의를 묻지 않는다
+    expect(at()).toBe('OGI')
+    expect(screen.queryByTestId('OGI-agree')).toBeNull()
+    await tap('OGI-next')
+    expect(at()).toBe('OGC')
+    await tap('OGC-back')
     await tap('OGI-google')
+    await tap('OGI-agree')
+    await tap('OGI-next')
     expect(at()).toBe('OGS')
     await tap('OGS-next')
     expect(at()).toBe('OGW')

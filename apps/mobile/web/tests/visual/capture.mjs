@@ -166,7 +166,7 @@ await branch('OGI·OGS·OGW', async () => {
   await click('초대를 받았어요')
   await page.getByTestId('OGI-agree').click()
   await shot('OGI')
-  await click('동의하고 Google로 초대 확인')
+  await click('다음')
   await shot('OGS')
   await click('다음')
   await shot('OGW')
