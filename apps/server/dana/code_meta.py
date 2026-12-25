@@ -11,12 +11,16 @@
 import re
 from collections.abc import Sequence
 
+from .code_meta_ops import OPS
 from .record_lines import AUDIENCE_KO, LINE_KINDS
 from .schema_spec import ENUMS
 
-# 표 칸이 없는 코드 그룹(값이 다른 칸에 담김).
+# 표 칸이 없는 코드 그룹(값이 다른 칸에 담기거나, DB ENUM이 아닌 운영 코드 code_meta_ops).
 # 기록 줄 종류는 chat_message.subject_key 'line:{종류}'로 저장(명세 v4.28 3절)
-VIRTUAL: dict[tuple[str, str], tuple[str, ...]] = {("chat_message", "line_kind"): tuple(LINE_KINDS)}
+VIRTUAL: dict[tuple[str, str], tuple[str, ...]] = {
+    ("chat_message", "line_kind"): tuple(LINE_KINDS),
+    **{(g.partition(".")[0], g.partition(".")[2]): tuple(r[0] for r in rows) for g, (_, _, rows) in OPS.items()},
+}
 
 # 표.칸 → (한글 이름, 쓰이는 곳)
 GROUP_META: dict[str, tuple[str, str]] = {
@@ -128,8 +132,8 @@ _put(
     "invite.status",
     [
         ("open", "열림"),
-        ("used", "씀"),
-        ("expired", "기한 지남"),
+        ("used", "사용됨"),
+        ("expired", "만료"),
         ("cancelled", "취소"),
         ("accepted", "수락함", "Google 주소 초대 · 보낸 쪽 마지막 확인 기다림(ACK)"),
         ("declined", "거절함", "Google 주소 초대를 받은 쪽이 거절"),
@@ -293,6 +297,10 @@ _put(
     "app_policy.web_mode",
     [("AUTO", "자동", "OTA 받고 안 되면 내장"), ("OTA", "OTA만"), ("BUILTIN", "내장만", "비상 스위치")],
 )
+
+for _group, (_name, _used, _rows) in OPS.items():
+    GROUP_META[_group] = (_name, _used)
+    _put(_group, _rows)
 
 CODE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
 

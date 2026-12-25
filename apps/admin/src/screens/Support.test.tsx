@@ -48,7 +48,7 @@ describe('문의 · FAQ 화면(A4)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '문의함' })).toBeTruthy()
     expect(await screen.findByText('R-1207-03')).toBeTruthy()
     expect(screen.getByText(/12\/7 10:05 · 바로 메일/)).toBeTruthy()
-    expect(screen.getByText('답이 왔어요')).toBeTruthy()
+    expect(screen.getByText('답이 왔어요(answered)')).toBeTruthy()
     expect(screen.getByRole('tab', { name: '문의함' }).getAttribute('aria-selected')).toBe('true')
   })
 

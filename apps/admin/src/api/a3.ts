@@ -10,7 +10,16 @@ export type HouseholdItem = {
   lagging: boolean
 }
 
-export type PersonRow = { person: string; role_word: string; relation: string; permission: string; consent: string; account: string | null }
+export type PersonRow = {
+  person: string
+  role_word: string
+  relation: string | null
+  relation_word: string
+  permission: string
+  consent: string
+  /** 가입한 Google 계정(가린 주소), 가입 전이면 null */
+  account: string | null
+}
 
 export type DeviceRow = {
   device_id: string
@@ -18,6 +27,7 @@ export type DeviceRow = {
   person: string
   role_word: string
   app_version: string | null
+  app_word: string | null
   last_seen_at: string | null
   last_pull_seq: number | null
   last_pull_at: string | null
@@ -26,6 +36,7 @@ export type DeviceRow = {
   revoked: boolean
   revoked_at: string | null
   revoke_reason: string | null
+  revoke_word: string | null
   lagging: boolean
 }
 

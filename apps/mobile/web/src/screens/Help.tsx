@@ -919,7 +919,8 @@ function SupportServerNote(props: { screen: string }) {
   if (!p.stopped) return null
   return (
     <p className="sub" data-testid={`${props.screen}-server`}>
-      동의를 거둔 상태여도 보내기를 누르면 적은 내용과 사진은 답을 드리려고 서버에 보관돼요
+      {p.withdrawn ? '동의를 거둔' : '동의하지 않은'} 상태여도 보내기를 누르면 적은 내용과 사진은 답을 드리려고 서버에
+      보관돼요
     </p>
   )
 }

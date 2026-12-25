@@ -41,6 +41,12 @@ export type TrailEntry = {
   to?: string | null
   via?: string | null
   web?: string | null
+  /** 서버가 붙인 한글: 화면 · 무엇 · 이전 → 새 값 · 누른 차례 */
+  screen_word: string
+  what_word: string
+  from_word: string | null
+  to_word: string | null
+  via_word: string | null
 }
 export type Ticket = TicketRow & {
   title: string

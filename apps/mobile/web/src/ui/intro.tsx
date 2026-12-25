@@ -79,7 +79,29 @@ export function CodeInput(props: { value: string; onChange: (v: string) => void;
   )
 }
 
+/**
+ * 'QR 찍기'에서 돌아왔을 때 안내가 필요한지(D-1226-04). 카메라 화면에서 '뒤로'를 눌러도 Google 스캐너가 취소가 아니라
+ * 실패로 돌려주는 폰이 있다(play-services-code-scanner 16.1.0). 카메라가 열렸으면(이 화면이 가려졌으면) 그냥 돌아온 것으로
+ * 보고, 카메라가 아예 안 열렸을 때만 알린다.
+ */
+async function scan(): Promise<{ text?: string; failed: boolean }> {
+  let opened = false
+  const look = () => {
+    if (document.visibilityState === 'hidden') opened = true
+  }
+  document.addEventListener('visibilitychange', look)
+  try {
+    const r = await DanaCore.scanQr()
+    return { text: r.text, failed: !r.text && !r.cancelled && !opened }
+  } catch {
+    return { failed: !opened }
+  } finally {
+    document.removeEventListener('visibilitychange', look)
+  }
+}
+
 /** 'QR 찍기'(APP-CMN-11): 폰 카메라로 읽는 APK에서만 보인다. 브라우저 · 옛 APK는 번호로 */
+/** onError: 못 열었을 때 안내 글, 새로 누르면 빈 글(앞 안내 지우기) */
 export function ScanButton(props: { onText: (text: string) => void; onError?: (msg: string) => void }) {
   const id = useTestId('scan')
   const [can, setCan] = useState(false)
@@ -95,9 +117,10 @@ export function ScanButton(props: { onText: (text: string) => void; onError?: (m
       className="btn scan"
       data-testid={id}
       onClick={async () => {
-        const r = await DanaCore.scanQr().catch(() => ({ error: 'fail' }) as { text?: string; error?: string })
+        props.onError?.('')
+        const r = await scan()
         if (r.text) props.onText(r.text)
-        else if ('error' in r && r.error) props.onError?.('QR을 읽지 못했어요. 번호를 넣어 주세요')
+        else if (r.failed) props.onError?.('QR을 읽지 못했어요. 번호를 넣어 주세요')
       }}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>

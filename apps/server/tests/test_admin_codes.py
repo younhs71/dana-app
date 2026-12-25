@@ -55,7 +55,7 @@ def test_system_code_meta_needs_confirm(admin):
     r = post(c, "/admin/api/config/codes/dose_occurrence.status/taken/hide", {"reason": "x"})
     assert r.status_code == 409 and r.json()["code"] == "ADM0085"
     a = get(c, "/admin/api/audit?action=code_meta_set", token()).json()["items"][0]
-    assert a["action_word"] == "코드 메타 고침" and a["target"] == "dose_occurrence.status:taken"
+    assert a["action_word"] == "코드 메타 고침(code_meta_set)" and a["target"] == "dose_occurrence.status:taken"
     # 그룹 메타는 확인 없이
     r = put(c, "/admin/api/config/codes/dose_occurrence.status", {"name_ko": "복용 상태", "reason": "짧게"})
     assert r.status_code == 200 and _group(c, "dose_occurrence.status")["name"] == "복용 상태"
@@ -81,7 +81,7 @@ def test_reserved_code_add_hide_show(admin):
     assert post(c, f"{base}/mood/show", {"reason": "다시"}).status_code == 200
     assert next(v for v in _group(c, "health_log.kind")["values"] if v["code"] == "mood")["state"] == "reserved"
     words = {i["action_word"] for i in get(c, "/admin/api/audit", token()).json()["items"]}
-    assert {"코드 예약 등록", "코드 숨김", "코드 다시 씀"} <= words
+    assert {"코드 예약 등록(code_add)", "코드 숨김(code_hide)", "코드 다시 씀(code_show)"} <= words
     # DB 제약은 그대로(ENUMS 안 바뀜)
     from dana.schema_spec import ENUMS
 

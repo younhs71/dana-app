@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from ... import crypto, errors, history, plan, push, rows
 from ...access import bypass
 from ...alerts import SLOT, _guardian_name, _name, _room, _zone, system_device
+from ...code_word import Words, scenario_title
 from ...db import get_db
 from ...models import Device, HouseholdAlias, Notice, NoticeRead, TestHousehold
 from ...schema import TABLES
@@ -64,7 +65,7 @@ META: dict[str, dict] = {
         grade="D",
         journey="매일 복약",
         where="server",
-        trigger="시간 · tick(20분마다)",
+        trigger="시간 · 20분마다 점검(tick)",
         conditions=["어제 · 그제 같은 일정 기록 없음", "보호자 쪽 방"],
         silence="열린 채 대기열로",
     ),
@@ -154,7 +155,7 @@ META: dict[str, dict] = {
         grade="D",
         journey="첫 7일 적응",
         where="server",
-        trigger="시간 · tick",
+        trigger="시간 · 20분마다 점검(tick)",
         conditions=["보낸 지 이틀", "초대 7일 안"],
         silence="열린 채 대기열로",
     ),
@@ -190,21 +191,30 @@ META: dict[str, dict] = {
 # 버튼 동작 이름(데이터 사전 v4.3 '동작 이름', F-02) → 관리자가 읽는 말 · 남는 기록
 ACTION_WORD: dict[str, tuple[str, str]] = {
     "close_no_record": ("기록 없이 닫기", "없음"),
-    "open_symptom": ("아픈 곳 적기(S1)", "symptom_record"),
-    "prn_recheck": ("필요할 때 약 다시 보기 답", "prn_dose.recheck_answer"),
-    "proxy_record": ("대신 적기(F3b)", "dose_occurrence · guardian"),
-    "change_time": ("알림 시각 고치기(MN52)", "dose_schedule"),
-    "pick_start_date": ("시작 날짜 고르기", "med_change"),
-    "add_to_sheet": ("진료 한 장에 넣기", "visit_sheet"),
+    "open_symptom": ("아픈 곳 적기(S1)", "아픈 곳 기록(symptom_record)"),
+    "prn_recheck": ("필요할 때 약 다시 보기 답", "필요할 때 약 · 다시 본 답(prn_dose.recheck_answer)"),
+    "proxy_record": ("대신 적기(F3b)", "보호자 복용 기록(dose_occurrence · guardian)"),
+    "change_time": ("알림 시각 고치기(MN52)", "복용 일정(dose_schedule)"),
+    "pick_start_date": ("시작 날짜 고르기", "약 바뀐 내용(med_change)"),
+    "add_to_sheet": ("진료 한 장에 넣기", "진료 한 장(visit_sheet)"),
     "open_records": ("지난 기록 보기", "없음"),
-    "open_night_close": ("밤 정리(S8)", "symptom_record · no_symptom_day"),
-    "pause_alarm": ("알림 쉬기(M10)", "med_pause"),
-    "add_med": ("약 추가(MN1)", "med_bundle"),
-    "stop_med": ("그만 먹기(M9)", "schedule_item.ends_date"),
+    "open_night_close": ("밤 정리(S8)", "아픈 곳 기록(symptom_record) · 괜찮은 날(no_symptom_day)"),
+    "pause_alarm": ("알림 쉬기(M10)", "약 알림 쉬기(med_pause)"),
+    "add_med": ("약 추가(MN1)", "약 묶음(med_bundle)"),
+    "stop_med": ("그만 먹기(M9)", "약마다 끝나는 날(schedule_item.ends_date)"),
     "open_sheet": ("한 장 보기(X9)", "없음"),
     "open_phone_settings": ("폰 알림 설정 열기", "없음"),
-    "resend_invite": ("초대 다시 보내기", "invite"),
+    "resend_invite": ("초대 다시 보내기", "가족 초대(invite)"),
     "open_visit": ("진료 보기(X2 · X8)", "없음"),
+}
+
+# 같은 동작에서 고른 값(0022 arg)
+ARG_WORD = {
+    "better": "나아졌어요",
+    "same": "그대로예요",
+    "tonight": "오늘 저녁부터",
+    "tomorrow": "내일 아침부터",
+    "code": "코드로 보기",
 }
 
 JOURNEYS = [
@@ -243,7 +253,14 @@ def _defs(db: Session) -> dict[str, dict]:
             b = b if isinstance(b, dict) else {"label": str(b), "action": "close_no_record"}
             word, rec = ACTION_WORD.get(str(b.get("action")), ("(모르는 동작)", "-"))
             buttons.append(
-                {"label": b.get("label"), "action": b.get("action"), "arg": b.get("arg"), "word": word, "record": rec}
+                {
+                    "label": b.get("label"),
+                    "action": b.get("action"),
+                    "arg": b.get("arg"),
+                    "arg_word": ARG_WORD.get(b.get("arg") or ""),
+                    "word": word,
+                    "record": rec,
+                }
             )
         out[r.code] = {
             "code": r.code,
@@ -280,7 +297,7 @@ def _one(code: str, d: dict, counts: dict) -> dict:
     m = META.get(code, {})
     return {
         **d,
-        "title": m.get("title", code),
+        "title": m.get("title") or f"이름 없는 시나리오({code})",
         "grade": m.get("grade", "C"),
         "grade_word": GRADE_WORD.get(m.get("grade", "C")),
         "journey": m.get("journey"),
@@ -341,7 +358,9 @@ def scenarios(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) 
     defs, counts = _defs(db), _week_counts(db, history.now())
     return {
         "scenarios": [_one(c, d, counts) for c, d in defs.items()],
-        "journeys": JOURNEYS,
+        "journeys": [
+            {**j, "names": {c: f"{scenario_title(c)}({c})" for c in j["codes"] if scenario_title(c)}} for j in JOURNEYS
+        ],
         "policy": POLICY,
         "grades": GRADE_WORD,
     }
@@ -409,15 +428,15 @@ def _item(m, lane: str, tz: ZoneInfo, titles: dict[str, str]) -> dict | None:
     if m.kind in ("memo", "cheer", "send_phrase"):
         return None  # 가족이 쓴 말은 지도에 넣지 않는다(내용 원칙)
     if code:
-        grade, title = META.get(code, {}).get("grade", "C"), f"{code} {titles.get(code, '')}".strip()
+        grade, title = META.get(code, {}).get("grade", "C"), f"{titles.get(code) or '이름 없는 시나리오'}({code})"
     elif m.kind == "recorded_line":
-        grade, title = "B", "SC10 대신 적어서 닫힘 한 줄"
+        grade, title = "B", "대신 적어서 닫힘 한 줄(SC10)"
     elif key.startswith("alert:no_record"):
-        grade, title = "B", "S7 약 기록이 아직 없어요"
+        grade, title = "B", "약 기록이 아직 없어요 알림(S7)"
     elif key.startswith("alert:risk"):
         grade, title = "A", "아파요 → 보호자 바로"
     elif key.startswith("news:taken"):
-        grade, title = "B", "N3 먹었대요"
+        grade, title = "B", "먹었어요 알림(N3)"
     elif key.startswith("dose:"):
         grade, title = "B", "약 물음(열린 물음)"
     elif m.kind == "news":
@@ -545,6 +564,7 @@ def _test_only(db: Session, key: str) -> tuple[HouseholdAlias, str]:
 def _signal(db: Session, people: list[str], event_id: str) -> list[dict]:
     """그 가구 폰들에 동기화 신호(내용 없음) → push_log · 사건 단계"""
     send = push.sender()
+    words = Words(db)
     out = []
     for dev in db.query(Device).filter(Device.person_id.in_(people), Device.revoked_at.is_(None)):
         ok, why = False, "no_fcm" if send is None else ("no_token" if not dev.push_token else None)
@@ -559,7 +579,8 @@ def _signal(db: Session, people: list[str], event_id: str) -> list[dict]:
         row = history.push_logged(db, str(dev.id), "studio", ok, why, event_id)
         step = "push_patient" if dev.role != "guardian_phone" else "push_guardian"
         history.trace(db, event_id, step, device_id=str(dev.id), ok=ok, ref=f"push_log {row.id[:8]}")
-        out.append({"device": history.short("D", dev.id, 2), "ok": ok, "reason": why})
+        said = words.reason("push_log.reason", why)
+        out.append({"device": history.short("D", dev.id, 2), "ok": ok, "reason": why, "reason_word": said})
     return out
 
 
@@ -711,6 +732,7 @@ def campaigns(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) 
             for k, n in db.execute(sa.select(NoticeRead.notice_id, sa.func.count()).group_by(NoticeRead.notice_id))
         }
         ns = list(db.scalars(sa.select(Notice).order_by(Notice.pinned.desc(), Notice.starts_at.desc()).limit(30)))
+    words = Words(db)
     items = []
     for n in ns:
         ends = history.aware(n.ends_at)
@@ -732,6 +754,7 @@ def campaigns(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) 
                 "important": bool(n.important),
                 "pinned": bool(n.pinned),
                 "link": n.link or "X17a",
+                "link_word": "다른 공지" if (n.link or "").startswith("notice:") else words.screen(n.link or "X17a"),
                 "starts_at": history.as_iso(n.starts_at),
                 "ends_at": history.as_iso(n.ends_at),
                 "reads": reads.get(str(n.id), 0),

@@ -1,5 +1,6 @@
 import type { ApiRequest, ApiResponse } from '../api/client'
 import { DanaCore, type AccountReason } from '../bridge/core'
+import { getFor, setFor } from '../app/personKeys'
 import { appFeatures } from './localPrefs'
 import { failOf, NeedNetwork } from './people'
 
@@ -48,6 +49,17 @@ export interface Account {
   preview(token: string, switchTo?: boolean): Promise<Found>
   restore(ticket: string): Promise<{ person_id: string; role: string }>
 }
+
+/**
+ * 이 폰의 사람이 가입했는지 마지막으로 안 것(D-1226-02). 앱을 막 켜 첫 받기가 도는 동안은 서버 답이 1분 넘게 늦을 수 있어
+ * 그동안 이것으로 보여 준다. 주소는 두지 않는다. 사람이 바뀌면(다른 id) 쓰지 않는다.
+ */
+const KNOWN = 'dana.account'
+export function knownAccount(me: string | null): AccountStatus | null {
+  const v = getFor(KNOWN, me)
+  return v ? { linked: v === '1' } : null
+}
+export const noteAccount = (me: string, linked: boolean) => setFor(KNOWN, me, linked ? '1' : '0')
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 

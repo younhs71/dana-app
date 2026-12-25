@@ -5,14 +5,6 @@ import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
 
-const ACTION_WORD: Record<string, string> = {
-  resync: '동기화 신호 다시 보내기',
-  scenario_reset: 'SC12 다시 허용',
-  improve_register: '개선 등록',
-  event_view: '사건 열람',
-  drugs_rerun: '약 배치 구간 다시',
-}
-
 function resultWord(a: AuditRow): string {
   if (a.action === 'event_view') return '기록 내용 열람 없음'
   if (a.action === 'improve_register') return '등록 요청됨'
@@ -38,9 +30,9 @@ export function DeviceAction({ id, eventId, go }: { id: string; eventId: string 
 
   useEffect(() => {
     if (!eventId) return
-    // 사건 가명(dose:O-xxxx)만 보이게 — 열람 기록이 한 줄 더 남는다(실행 이력에서 온 것)
+    // 사건 가명(약 물음 O-xxxx)만 보이게 — 열람 기록이 한 줄 더 남는다(실행 이력에서 온 것)
     getEvent(eventId, 'history')
-      .then((e) => setEventAlias(e.alias))
+      .then((e) => setEventAlias(e.alias_word ?? e.alias))
       .catch(() => setEventAlias(null))
   }, [eventId])
 
@@ -75,16 +67,16 @@ export function DeviceAction({ id, eventId, go }: { id: string; eventId: string 
       <section className="a-panel a-panel-8" aria-label="감사 이력">
         <div className="a-panel-head is-base">
           <h2 className="a-h2">감사 이력 · 이 기기</h2>
-          <span className="a-note">admin_audit · 지우거나 고칠 수 없어요</span>
+          <span className="a-note">감사 이력(admin_audit) · 지우거나 고칠 수 없어요</span>
         </div>
         <SortTable
           rows={dev.audit}
           cols={[
             { label: '시각', by: (a) => time(a.at) },
             { label: '누가 (권한)', by: (a) => a.who },
-            { label: '무엇', by: (a) => ACTION_WORD[a.action] ?? a.action },
-            { label: '대상', by: (a) => a.target },
-            { label: '이유', by: (a) => a.reason },
+            { label: '무엇', by: (a) => a.action_word },
+            { label: '대상', by: (a) => a.target_word },
+            { label: '이유', by: (a) => a.reason_word },
             { label: '결과', by: (a) => resultWord(a) },
           ]}
           status={(a) => resultWord(a)}
@@ -97,9 +89,9 @@ export function DeviceAction({ id, eventId, go }: { id: string; eventId: string 
               <td>
                 {a.who} ({a.role_word})
               </td>
-              <td>{ACTION_WORD[a.action] ?? a.action}</td>
-              <td>{a.target}</td>
-              <td>{a.reason}</td>
+              <td>{a.action_word}</td>
+              <td>{a.target_word}</td>
+              <td>{a.reason_word}</td>
               <td
                 className={
                   a.action === 'resync' && a.result === 'ok'
@@ -145,7 +137,7 @@ function Resync({
     resync(dev.device_id, reason.trim(), eventId)
       .then(async (r) => {
         if (!r.ok) {
-          setOut({ ok: false, text: `보내지 못했어요 (${r.reason}) · 감사 이력에 남았어요` })
+          setOut({ ok: false, text: `보내지 못했어요 (${r.reason_word}) · 감사 이력에 남았어요` })
           return
         }
         const before = r.last_pull_seq ?? 0
@@ -157,7 +149,7 @@ function Resync({
           if (p && (p.last_pull_seq ?? 0) > before) {
             setOut({
               ok: true,
-              text: `${hm(r.at)} 접수 → ${hm(p.last_pull_at)} ${dev.device}가 seq ${p.last_pull_seq}까지 받아 감`,
+              text: `${hm(r.at)} 접수 → ${hm(p.last_pull_at)} ${dev.device}가 순번(seq) ${p.last_pull_seq}까지 받아 감`,
             })
             return
           }
@@ -174,7 +166,7 @@ function Resync({
     <section className="a-act is-on">
       <span className="a-act-kicker is-acc">조치 1 · 바로</span>
       <h2 className="a-h2">동기화 신호 다시 보내기</h2>
-      <p className="a-act-desc">이 기기에만 FCM 신호를 한 번 더 보내요. 기록 내용은 오가지 않아요.</p>
+      <p className="a-act-desc">이 기기에만 푸시(FCM) 신호를 한 번 더 보내요. 기록 내용은 오가지 않아요.</p>
       <Reason value={reason} set={setReason} chips={['닫힌 물음 미반영', '폰이 오래 받아 가지 않음']} />
       <button type="button" className="a-btn-primary" disabled={!reason.trim() || busy || dev.revoked} onClick={send}>
         신호 보내기
@@ -208,17 +200,17 @@ function Reset({ dev, done }: { dev: DeviceView; done: () => void }) {
       <span className="a-act-kicker">조치 2 · 가족에게 안내</span>
       <h2 className="a-h2">배터리 제한 안내 다시 띄우기</h2>
       <p className="a-act-desc">
-        이 사람의 SC12 &apos;같은 일 한 번만&apos; 표시를 풀어, 다음 앱 실행 때 &apos;알림이 늦게 올 수 있어요&apos;
-        카드가 다시 떠요.
+        이 사람의 배터리 안내(SC12) &apos;같은 일 한 번만&apos; 표시를 풀어, 다음 앱 실행 때 &apos;알림이 늦게 올 수
+        있어요&apos; 카드가 다시 떠요.
       </p>
-      <Reason value={reason} set={setReason} chips={['FCM 접수 후에도 폰이 깨지 않음', '배터리 제한 의심']} />
+      <Reason value={reason} set={setReason} chips={['푸시(FCM) 접수 후에도 폰이 깨지 않음', '배터리 제한 의심']} />
       <button
         type="button"
         className="a-btn-outline"
         disabled={!reason.trim() || busy || !dev.person_id}
         onClick={send}
       >
-        SC12 다시 허용
+        배터리 안내(SC12) 다시 허용
       </button>
       {out && (
         <div role="status" className="a-done">
@@ -259,7 +251,7 @@ function Improve({
     <section className="a-act">
       <span className="a-act-kicker">조치 3 · 개발에 넘김</span>
       <h2 className="a-h2">개선 등록 (결함·개선 대장)</h2>
-      <p className="a-act-desc">예약 알람이 울리기 직전에 짧게 받아 오기(pull). 서버에서 닫힌 물음이면 울리지 않게.</p>
+      <p className="a-act-desc">예약 알람이 울리기 직전에 짧게 받아 오기. 서버에서 닫힌 물음이면 울리지 않게.</p>
       <div className="a-act-facts">
         <span>
           구분: <b>개선</b> · 발견: 운영(실행 이력)

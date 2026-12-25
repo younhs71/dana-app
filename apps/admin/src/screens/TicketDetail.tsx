@@ -13,6 +13,7 @@ import {
 } from '../api/support'
 import { alias } from '../data/alias'
 import { CAT_WORD, HIT_WORD, KIND_WORD, STAGE_WORD, STEPS, TRIAGE, statusWord, when } from '../data/support'
+import { verWord, wordOf } from '../data/format'
 
 const TARGET = { this: '이 폰', child: '아이 폰' } as Record<string, string>
 
@@ -92,14 +93,14 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
       setT(fresh)
       setAnswer('')
       setHits(null)
-      apply(row, '답을 보냈어요. 1분 안에 앱 X12b에 보여요.')
+      apply(row, '답을 보냈어요. 1분 안에 앱 문의 보기(X12b)에 보여요.')
     })
 
   return (
     <div className="a-detail" aria-label={`${t.ref_no} 상세`}>
       <div className="a-title-row">
         <h2 className="a-h2-lg">
-          {t.ref_no} · {KIND_WORD[t.kind]} · {CAT_WORD[t.category] ?? t.category}
+          {t.ref_no} · {KIND_WORD[t.kind]} · {wordOf(CAT_WORD, t.category)}
           {t.target_device && TARGET[t.target_device] ? ` · ${TARGET[t.target_device]}` : ''}
         </h2>
         <span className="a-app-state">앱: {statusWord(t.status, t.kind)}</span>
@@ -135,7 +136,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
           <section className="a-panel" aria-label="대화">
             <div className="a-panel-head">
               <h3 className="a-h2">대화</h3>
-              <span className="a-note">이 문의 안에서만 보여요 · 암호화 · 본문·사진 1년 보관(AQ-08)</span>
+              <span className="a-note">이 문의 안에서만 보여요 · 암호화 · 본문·사진 1년 보관</span>
             </div>
             {t.messages.map((m) => (
               <div key={m.id} className="a-msg" data-author={m.author}>
@@ -156,7 +157,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
             )}
             {t.kind === 'bug' && (
               <p className="a-note">
-                폰이 읽은 글 · 사전 맞추기 대조 표는 읽은 값 붙이기(파일럿 전, AQ-08) 때 열려요. 지금은 X13 사진만
+                폰이 읽은 글 · 사전 맞추기 대조 표는 읽은 값 붙이기(파일럿 전) 때 열려요. 지금은 오류 신고(X13) 사진만
                 있어요.
               </p>
             )}
@@ -165,7 +166,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
             <h3 className="a-h2">{t.ref_no} · 답 쓰기</h3>
             {first && <p className="a-quote-sm">“{first.body.split('\n')[0]}”</p>}
             <label className="a-field">
-              답 (1분 안에 앱 X12b에 보여요 · 실명·병명·약 이름 없이, 몸이나 약 판단은 '의료진과 상담'으로)
+              답 (1분 안에 앱 문의 보기(X12b)에 보여요 · 실명·병명·약 이름 없이, 몸이나 약 판단은 '의료진과 상담'으로)
               <textarea
                 className="a-textarea"
                 value={answer}
@@ -223,7 +224,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
             {t.device_info && (
               <>
                 <span>
-                  앱 {t.device_info.app_ver ?? '—'} · 화면 {t.device_info.web_ver ?? '—'}
+                  앱 {verWord(t.device_info.app_ver)} · 화면 {verWord(t.device_info.web_ver)}
                 </span>
                 <span>
                   기기 {t.device_info.model ?? '—'} · {t.device_info.os ?? '—'}
@@ -242,7 +243,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               </span>
             ))}
             <span className="a-note">
-              사진은 X13에서 사용자가 붙인 것(최대 3장)만 서버에 있어요. 열어 본 것도 감사에 남아요.
+              사진은 오류 신고(X13)에서 사용자가 붙인 것(최대 3장)만 서버에 있어요. 열어 본 것도 감사에 남아요.
             </span>
           </section>
           {t.device_info?.trail && t.device_info.trail.length > 0 && (
@@ -251,9 +252,9 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               <ol className="a-trail">
                 {[...t.device_info.trail].reverse().map((e, i) => (
                   <li key={i}>
-                    <b>{when(e.at)}</b> · {e.screen} · {e.what}
-                    {e.row ? ` (${e.row})` : ''}: {e.from ?? '없음'} → {e.to ?? '없음'}
-                    {e.via && <small>입력 {e.via}</small>}
+                    <b>{when(e.at)}</b> · {e.screen_word} · {e.what_word}
+                    {e.row ? ` (줄 ${e.row})` : ''}: {e.from_word ?? '없음'} → {e.to_word ?? '없음'}
+                    {e.via_word && <small>입력 {e.via_word}</small>}
                   </li>
                 ))}
               </ol>
@@ -321,7 +322,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               </tbody>
             </table>
             <span className="a-note">
-              상태가 바뀔 때마다 앱 알림(확인 중 포함, F-04) · 약 알림·기록은 바로 메일, 그 밖은 하루 한 번
+              상태가 바뀔 때마다 앱 알림(확인 중 포함) · 약 알림·기록은 바로 메일, 그 밖은 하루 한 번
             </span>
           </section>
         </aside>

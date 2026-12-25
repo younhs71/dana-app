@@ -41,7 +41,7 @@ import type { Ended, Incoming } from '../data/addressInvites'
 import { SHARE_CONSENT_KINDS } from '../data/consentState'
 import { AddressField, callOf, ConfirmAddress, whyOff } from '../ui/AddressForm'
 import { endText, Received, WaitConfirm } from './Invited'
-import { emailOf, isOff, SIGN_IN_MESSAGE, type Found, type FoundRecord } from '../data/account'
+import { AccountError, emailOf, isOff, SIGN_IN_MESSAGE, type Found, type FoundRecord } from '../data/account'
 import { shareText } from '../data/shareText'
 import { accountMessage, KeepHere, takeOver } from './Account'
 
@@ -100,6 +100,9 @@ type Step =
 
 /** 준비 완료(O10)에서 '고치기 ›'로 열 화면 */
 export type AfterIntro = 'info' | 'add' | 'alarm' | 'familyList' | 'invite'
+
+/** 전에 허락한 계정의 기록 찾기: 서버에 못 닿으면 다시 묻기까지 기다리는 시간 */
+const LOOK_AGAIN_MS = [0, 3_000, 10_000]
 
 const THIS_YEAR = nowDate().getFullYear()
 
@@ -392,7 +395,18 @@ export function Onboarding(props: {
       if (!(await app.account.available())) return
       const t = await app.account.silent()
       if (!t || !early()) return
-      const f = await lookUp(t)
+      // 잠든 서버 · 끊긴 인터넷이면 몇 번 더 묻는다(D-1226-03: 한 번 못 닿으면 이 실행에서는 불러오기가 안 떴다)
+      let f: Found | null = null
+      for (const wait of LOOK_AGAIN_MS) {
+        await new Promise((r) => setTimeout(r, wait))
+        if (!early()) return
+        try {
+          f = await lookUp(t)
+          break
+        } catch (e) {
+          if (e instanceof AccountError) return // 서버가 답했다(토큰 거절 등): 다시 물어도 같음
+        }
+      }
       if (f?.found !== 'record' || !early()) return
       token.current = t
       await pickUp(f)

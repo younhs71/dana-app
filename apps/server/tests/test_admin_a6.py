@@ -62,7 +62,7 @@ def test_credit_input_goes_to_status_and_audit(admin, monkeypatch):
     st = get(c, "/admin/api/status", token()).json()
     assert st["cost"]["credit"]["amount"] == 79.5 and st["cost"]["credit"]["on"] == "2026-12-10"
     a = get(c, "/admin/api/audit?action=credit_set", token()).json()
-    assert a["items"][0]["action_word"] == "크레딧 잔액 입력" and a["items"][0]["reason"] == "포털 12/10 값"
+    assert a["items"][0]["action_word"] == "크레딧 잔액 입력(credit_set)" and a["items"][0]["reason"] == "포털 12/10 값"
     assert a["items"][0]["admin"] == "운영자 A" and a["items"][0]["target"] == "79.5@2026-12-10"
     config.settings.cache_clear()
 
@@ -73,7 +73,7 @@ def test_audit_list_and_access_log(admin):
     assert get(c, "/admin/api/me", token()).status_code == 200
     post(c, "/admin/api/config/credit", {"amount": 50, "on": _today(), "reason": "시험"})
     j = get(c, "/admin/api/audit", token()).json()
-    assert j["days"] == 7 and j["items"] and j["access"][0]["action_word"] == "관리자 웹 들어옴"
+    assert j["days"] == 7 and j["items"] and j["access"][0]["action_word"] == "관리자 웹 들어옴(admin_web_open)"
     assert "운영자 A" in j["filters"]["admins"] and "device_revoke" in j["filters"]["actions"]
     assert get(c, "/admin/api/audit?action=device_revoke", token()).json()["items"] == []
     assert get(c, "/admin/api/audit?admin=운영자 Z", token()).json()["items"] == []

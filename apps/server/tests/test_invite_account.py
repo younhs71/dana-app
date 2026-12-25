@@ -483,6 +483,6 @@ def test_admin_household_shows_masked_account_and_invite(idn, admin):  # noqa: A
         return r.json()
 
     inv = seen()["invites"][0]
-    assert (inv["method"], inv["status_word"]) == ("Google 주소 (7일 · 1회)", "수락함 · 확인 기다림")
+    assert (inv["method"], inv["status_word"]) == ("Google 주소 (7일 · 1회)", "수락함(accepted)")
     _confirm(pat, iid)
     assert {p["account"] for p in seen()["people"]} == {"ha***@example.com", "se***@example.com"}

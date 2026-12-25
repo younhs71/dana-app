@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { checkTicket, getTransfers, manualStep1, transferAct, type TransferList, type TransferRow } from '../api/a3'
 import { AdminApiError } from '../api/client'
-import { hm, mdhm } from '../data/format'
+import { hm, mdhm, wordOf } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
@@ -39,7 +39,7 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
         </Link>
         <div className="a-title-row">
           <h1 className="a-h1">옮기기 이력 · 수동 옮기기</h1>
-          <span className="a-sub">6번 가족·기기 · P0 (AQ-06) · 가명</span>
+          <span className="a-sub">6번 가족·기기 · P0 · 가명</span>
         </div>
         {failed && <span className="a-sub">가구를 찾지 못했어요</span>}
       </header>
@@ -54,7 +54,7 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
             { label: '새 기기', by: (t) => t.to_device },
             { label: '결과', by: (t) => t.result },
           ]}
-          status={(t) => TRANSFER_WORD[t.status]}
+          status={(t) => wordOf(TRANSFER_WORD, t.status)}
           empty="옮긴 적이 없어요"
         >
           {(t, _i, no) => (

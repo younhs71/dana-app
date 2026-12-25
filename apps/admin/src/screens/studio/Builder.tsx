@@ -23,7 +23,7 @@ function List({ go }: { go: (to: string) => void }) {
     <>
       <StudioHead
         title="대화 스튜디오 · 시나리오 빌더"
-        sub="지금 SC01~SC16을 트리거 · 조건 · 턴 · 답 틀로 봐요 · 버튼은 글자가 아니라 동작 이름으로 화면을 잇습니다(F-02) · 편집 · 발행은 파일럿 전"
+        sub="지금 SC01~SC16을 트리거 · 조건 · 턴 · 답 틀로 봐요 · 버튼은 글자가 아니라 동작 이름으로 화면을 잇습니다 · 편집 · 발행은 파일럿 전"
         go={go}
       />
       <StudioTabs on="builder" go={go} />
@@ -37,7 +37,7 @@ function List({ go }: { go: (to: string) => void }) {
               <th>이름</th>
               <th>대상</th>
               <th>계산</th>
-              <th>버튼 → 동작 이름</th>
+              <th>버튼 → 하는 일</th>
               <th>7일 보냄</th>
               <th>답률</th>
               <th>켜짐</th>
@@ -61,7 +61,7 @@ function List({ go }: { go: (to: string) => void }) {
                   {s.buttons.length ? (
                     s.buttons.map((b) => (
                       <div key={b.label}>
-                        {b.label} → <span className="s-code">{b.action}</span>
+                        {b.label} → {b.word}
                       </div>
                     ))
                   ) : (
@@ -91,7 +91,7 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
   if (!s)
     return (
       <>
-        <StudioHead back={{ label: '시나리오 빌더', path: '/studio/scenarios' }} title={code} go={go} />
+        <StudioHead back={{ label: '시나리오 빌더', path: '/studio/scenarios' }} title={`시나리오(${code})`} go={go} />
         {err && <p className="a-error">없는 시나리오예요</p>}
       </>
     )
@@ -103,7 +103,7 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
             ‹ 시나리오 빌더
           </Link>
           <h1 className="a-h1">
-            {s.code} {s.title}
+            {s.title}({s.code})
           </h1>
           <G g={s.grade} />
           <span className="a-sub">
@@ -127,7 +127,7 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
                 {c}
               </span>
             ))}
-            <span className="s-later">파일럿 전 · P1 규칙 엔진(AQ-12)에서 사실 목록으로 조합</span>
+            <span className="s-later">파일럿 전 · P1 규칙 엔진에서 사실 목록으로 조합</span>
           </section>
           <section className="a-panel a-panel-8">
             <h2 className="a-h2-sm">③ 등급과 노출</h2>
@@ -155,11 +155,8 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
               <div key={b.label} className={`s-answer${i === 0 ? ' is-first' : ''}`}>
                 <span className="s-answer-title">{b.label}</span>
                 <span>
-                  <strong>동작</strong> <span className="s-code">{b.action}</span>
-                  {b.arg ? <span className="s-code"> ({b.arg})</span> : null}
-                </span>
-                <span>
-                  <strong>뜻</strong> {b.word}
+                  <strong>동작</strong> {b.word}
+                  {b.arg_word ? ` · ${b.arg_word}` : ''} <span className="s-code">({b.action})</span>
                 </span>
                 <span>
                   <strong>기록</strong> {b.record}
@@ -199,7 +196,7 @@ function Sheet({ code, go }: { code: string; go: (to: string) => void }) {
           <section className="a-panel a-panel-8">
             <h2 className="a-h2-sm">지금 판</h2>
             <span className="a-p">문구 판 {s.text_version} · 발행됨</span>
-            <span className="a-note">데이터 칸만 바꿀 수 있어요 · 코드 배포 없음 · 알림 등급은 승인 필요(AW-17)</span>
+            <span className="a-note">데이터 칸만 바꿀 수 있어요 · 코드 배포 없음 · 알림 등급은 승인 필요</span>
           </section>
           <section className="a-panel a-panel-8">
             <div className="a-panel-head">

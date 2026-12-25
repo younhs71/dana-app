@@ -3,7 +3,7 @@
     "docs": [
       {
         "kind": "privacy",
-        "kind_word": "개인정보 처리방침",
+        "kind_word": "개인정보 처리방침(privacy)",
         "version": "1.2",
         "effective": "2026-12-01",
         "state": "published",
@@ -12,7 +12,7 @@
       },
       {
         "kind": "privacy",
-        "kind_word": "개인정보 처리방침",
+        "kind_word": "개인정보 처리방침(privacy)",
         "version": "1.3",
         "effective": "2027-01-01",
         "state": "draft",
@@ -21,7 +21,7 @@
       },
       {
         "kind": "terms",
-        "kind_word": "이용약관",
+        "kind_word": "이용약관(terms)",
         "version": "1.0",
         "effective": "2026-12-01",
         "state": "published",
@@ -43,63 +43,71 @@
         "at": "2026-12-07T02:55:00Z",
         "admin": "운영자 A",
         "action": "credit_set",
-        "action_word": "크레딧 잔액 입력",
+        "action_word": "크레딧 잔액 입력(credit_set)",
         "target": "87@2026-12-01",
         "link": null,
         "reason": "포털 12/1 값",
-        "result": "ok"
+        "result": "ok",
+        "target_word": "87달러 · 2026-12-01 기준",
+        "reason_word": "포털 12/1 값"
       },
       {
         "at": "2026-12-07T01:20:00Z",
         "admin": "운영자 A",
         "action": "device_revoke",
-        "action_word": "기기 해제",
+        "action_word": "기기 해제(device_revoke)",
         "target": "D-7KQ2",
         "link": "/audit/devices/D-7KQ2",
         "reason": "분실 신고 R-1207-03",
-        "result": "ok"
+        "result": "ok",
+        "target_word": "D-7KQ2",
+        "reason_word": "분실 신고 R-1207-03"
       },
       {
         "at": "2026-12-06T23:41:00Z",
         "admin": "운영자 A",
         "action": "resync",
-        "action_word": "동기화 신호 다시 보내기",
+        "action_word": "동기화 신호 다시 보내기(resync)",
         "target": "D-3MP8",
         "link": "/audit/devices/D-3MP8",
         "reason": "dose:O-5521 아이 폰 물음 남음",
-        "result": "fail"
+        "result": "fail",
+        "target_word": "D-3MP8",
+        "reason_word": "약 물음(dose) O-5521 아이 폰 물음 남음"
       },
       {
         "at": "2026-12-06T08:02:00Z",
         "admin": "운영자 A",
         "action": "notice_create",
-        "action_word": "공지 씀",
+        "action_word": "공지 씀(notice_create)",
         "target": "공지 9b1e04c2",
         "link": null,
         "reason": "12월 20일 새벽 점검 안내 (고정 · 중요 · 게시)",
-        "result": "ok"
+        "result": "ok",
+        "target_word": "공지 9b1e04c2",
+        "reason_word": "12월 20일 새벽 점검 안내 (고정 · 중요 · 게시)"
       }
     ],
     "access": [
       {
         "at": "2026-12-07T03:09:00Z",
         "action": "admin_web_open",
-        "action_word": "관리자 웹 들어옴",
+        "action_word": "관리자 웹 들어옴(admin_web_open)",
         "target": "운영자 A"
       },
       {
         "at": "2026-12-07T01:18:00Z",
         "action": "ticket_view",
-        "action_word": "문의 열람",
+        "action_word": "문의 열람(ticket_view)",
         "target": "R-1207-03 운영자 A"
       }
     ],
     "filters": {
       "actions": {
-        "device_revoke": "기기 해제",
-        "resync": "동기화 신호 다시 보내기",
-        "credit_set": "크레딧 잔액 입력",
-        "notice_create": "공지 씀"
+        "device_revoke": "기기 해제(device_revoke)",
+        "resync": "동기화 신호 다시 보내기(resync)",
+        "credit_set": "크레딧 잔액 입력(credit_set)",
+        "notice_create": "공지 씀(notice_create)"
       },
       "admins": ["운영자 A"]
     }

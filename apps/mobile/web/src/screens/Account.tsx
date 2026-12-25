@@ -5,7 +5,15 @@ import { join } from '../app/join'
 import { lastSynced } from '../app/lastSync'
 import { dayTime, localDay, monthDay } from '../app/time'
 import { useApp, useRows, type App } from '../app/context'
-import { AccountError, ACCOUNT_ERRORS, SIGN_IN_MESSAGE, type AccountStatus, type FoundRecord } from '../data/account'
+import {
+  AccountError,
+  ACCOUNT_ERRORS,
+  knownAccount,
+  noteAccount,
+  SIGN_IN_MESSAGE,
+  type AccountStatus,
+  type FoundRecord,
+} from '../data/account'
 import { consentPause } from '../data/consentState'
 import { failMessage, NeedNetwork } from '../data/people'
 import { Ask } from '../ui/intro'
@@ -29,6 +37,7 @@ export async function takeOver(app: App, rec: FoundRecord, again?: () => Promise
     if (!fresh) throw e
     out = await app.account.restore(fresh.ticket)
   }
+  noteAccount(out.person_id, true)
   await arrive(app, out.person_id)
 }
 
@@ -215,32 +224,51 @@ export function AccountSheet(props: {
   )
 }
 
-/** 이 폰의 계정 상태. can이 거짓이면(옛 APK · 브라우저) 계정 줄을 두지 않는다. 받기 전에는 status가 null */
-export function useAccountStatus(tick = 0): { can: boolean; status: AccountStatus | null } {
+/** 상태를 못 읽었을 때 다시 묻는 간격(화면이 열려 있는 동안) */
+const STATUS_RETRY_MS = [3_000, 10_000, 30_000]
+
+/**
+ * 이 폰의 계정 상태. can이 거짓이면(옛 APK · 브라우저) 계정 줄을 두지 않는다.
+ * status: 서버가 답한 값(받기 전 null) · known: 답이 오기 전 마지막으로 안 값 · failed: 서버에 닿지 못함(저절로 다시 묻는다)
+ */
+export function useAccountStatus(tick = 0) {
   const { account, me } = useApp()
   const [can, setCan] = useState(false)
   const [status, setStatus] = useState<AccountStatus | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ask = (n: number) =>
+      account
+        .status()
+        .then((s) => {
+          if (!live) return
+          noteAccount(me!, s.linked)
+          setStatus(s)
+          setFailed(false)
+        })
+        .catch(() => {
+          if (!live) return
+          setFailed(true)
+          timer = setTimeout(() => void ask(n + 1), STATUS_RETRY_MS[Math.min(n, STATUS_RETRY_MS.length - 1)])
+        })
     void account.available().then((ok) => {
       if (!live) return
       setCan(ok)
-      if (ok && me)
-        account
-          .status()
-          .then((s) => live && setStatus(s))
-          .catch(() => undefined)
+      if (ok && me) void ask(0)
     })
     return () => {
       live = false
+      clearTimeout(timer)
     }
   }, [account, me, tick])
-  return { can, status }
+  return { can, status, known: status ?? knownAccount(me), failed }
 }
 
-/** X7p '계정' 줄 작은 글 */
-export function accountLine(s: AccountStatus | null): string {
-  if (!s) return '지금은 확인할 수 없어요'
+/** X7p '계정' 줄 작은 글. s: 아는 상태(없으면 null) */
+export function accountLine(s: AccountStatus | null, failed = false): string {
+  if (!s) return failed ? '지금은 확인할 수 없어요' : '확인하는 중…'
   if (!s.linked) return '가입해 두면 폰을 바꿔도 기록이 남아요'
   const last = lastSynced()
   return last ? `Google 연결됨 · 마지막 저장 ${dayTime(last)}` : 'Google 연결됨'
@@ -294,6 +322,7 @@ export function AccountScreen(props: { onBack: () => void }) {
             setErr('')
             try {
               await app.account.unlink()
+              noteAccount(app.me!, false)
               await app.account.forget()
               await app.people.consent(app.me!, app.me!, ['account'], false)
               app.bump()

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getStatus, rerunDrugs, type DrugRun, type Status as S } from '../api/a1'
 import { AdminApiError } from '../api/client'
-import { circled, dayOnly, headDate, hm, hoursSince, mdhm, money, num } from '../data/format'
+import { circled, dayOnly, headDate, hm, hoursSince, mdhm, money, num, wordOf } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
@@ -130,15 +130,19 @@ function Cards({ d, go }: { d: S; go: (to: string) => void }) {
         label="서버 dana"
         value={d.server.ok ? '정상' : '응답 없음'}
         tone={d.server.ok ? 'ok' : 'bad'}
-        sub={`최근 24시간 오류 ${d.server.errors_24h}건 (5xx)${d.er14_24h ? ` · ER-14 ${d.er14_24h}건` : ''} ›`}
+        sub={`최근 24시간 오류 ${d.server.errors_24h}건 (5xx)${d.er14_24h ? ` · 약 검색 오류(ER-14) ${d.er14_24h}건` : ''} ›`}
         to="/history#errors"
         go={go}
       />
       <Stat
-        label="tick (20분마다)"
-        value={d.tick ? `${hm(d.tick.at)} ${RESULT_WORD[d.tick.result] ?? d.tick.result}` : '기록 없음'}
+        label="정기 점검(tick) · 20분마다"
+        value={d.tick ? `${hm(d.tick.at)} ${wordOf(RESULT_WORD, d.tick.result)}` : '기록 없음'}
         tone={d.tick && d.tick.result !== 'ok' ? 'bad' : undefined}
-        sub={d.tick ? `보호자 알림 ${d.tick.no_record} · SC03 ${d.tick.sc03} · SC13 ${d.tick.sc13} ›` : '—'}
+        sub={
+          d.tick
+            ? `보호자 알림 ${d.tick.no_record} · 이틀째 기록 없음(SC03) ${d.tick.sc03} · 초대 안 열림(SC13) ${d.tick.sc13} ›`
+            : '—'
+        }
         to="/history#jobs"
         go={go}
       />
@@ -157,7 +161,7 @@ function Cards({ d, go }: { d: S; go: (to: string) => void }) {
       <Stat
         label="푸시 실패 (24시간)"
         value={`${d.push.failed} / ${d.push.total}`}
-        sub="FCM 접수 기준 ›"
+        sub="구글 푸시(FCM) 접수 기준 ›"
         to="/history#push"
         go={go}
       />
@@ -268,7 +272,7 @@ function DrugRuns({ runs, reload }: { runs: DrugRun[]; reload: () => void }) {
     <section className="a-panel" id="drug-runs" aria-label="약 데이터 배치 실행 이력">
       <div className="a-panel-head">
         <h2 className="a-h2">약 데이터 배치 · 최근 실행</h2>
-        <span className="a-note">새 데이터 job_run · 실패 구간과 영향 범위를 본 뒤 그 구간만 다시 돌려요</span>
+        <span className="a-note">작업 실행(job_run) · 실패 구간과 영향 범위를 본 뒤 그 구간만 다시 돌려요</span>
       </div>
       <SortTable
         rows={runs}
@@ -277,20 +281,20 @@ function DrugRuns({ runs, reload }: { runs: DrugRun[]; reload: () => void }) {
           { label: '원천', by: (r) => r.source_word },
           { label: '처리 범위', by: (r) => r.range_from },
           { label: '반영 건수', by: (r) => r.rows },
-          { label: '결과', by: (r) => RESULT_WORD[r.result] ?? r.result },
-          { label: '영향', by: (r) => r.error },
+          { label: '결과', by: (r) => wordOf(RESULT_WORD, r.result) },
+          { label: '영향', by: (r) => r.error_word },
           { label: <span className="a-sr">조치</span> },
         ]}
-        status={(r) => RESULT_WORD[r.result] ?? r.result}
+        status={(r) => wordOf(RESULT_WORD, r.result)}
         empty="아직 실행 기록이 없어요"
       >
         {(r, _i, no) => {
           const span = r.stopped_at ? `${r.stopped_at}~${r.last ?? ''}쪽` : ''
           const effect =
             r.result === 'partial' || r.result === 'fail'
-              ? `${span}이 하루 전 값 그대로${r.error ? ` · ${r.error}` : ''}`
+              ? `${span}이 하루 전 값 그대로${r.error ? ` · ${r.error_word}` : ''}`
               : r.result === 'skipped'
-                ? (r.error ?? '—')
+                ? (r.error_word ?? '—')
                 : r.run_by === 'admin'
                   ? '관리자가 다시 돌림'
                   : '—'
@@ -301,7 +305,7 @@ function DrugRuns({ runs, reload }: { runs: DrugRun[]; reload: () => void }) {
               <td>{r.source_word}</td>
               <td>{r.range_from !== null ? `${r.range_from}~${r.range_to ?? r.range_from}쪽` : '—'}</td>
               <td>{num(r.rows)}</td>
-              <td className={`a-res is-${r.result}`}>{RESULT_WORD[r.result] ?? r.result}</td>
+              <td className={`a-res is-${r.result}`}>{wordOf(RESULT_WORD, r.result)}</td>
               <td>{effect}</td>
               <td>
                 {r.can_rerun && (

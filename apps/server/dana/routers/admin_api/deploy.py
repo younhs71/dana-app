@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ... import appver, drugs, errors, history, ocrfix, releases, support
+from ...code_word import Words
 from ...db import get_db
 from ...models import AppRelease, Device, WebBundle
 from ..app_version import WEB_MODES, load_policy
@@ -71,7 +72,12 @@ def state(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> d
     live = ocrfix.by_status(db, "live")
     test = ocrfix.by_status(db, "test")
     return {
-        "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": support.switches(db)},
+        "policy": {
+            "min_native": policy.min_native,
+            "web_mode": policy.web_mode,
+            "web_mode_word": Words(db).web_mode(policy.web_mode),
+            "switches": support.switches(db),
+        },
         "serving": serving.version if serving else None,
         "bundles": bundles,
         "devices": {
@@ -130,7 +136,7 @@ def change(body: PolicyIn, admin: Admin = Depends(current_admin), db: Session = 
     """정책 바꾸기(이유 필수 · 감사). 기능 스위치는 아는 이름(support)만"""
     policy = load_policy(db)
     db.add(policy)
-    changes: list[str] = []
+    changes: list[str] = []  # 감사에는 코드로 짧게, 보여 줄 때 한글을 붙인다(code_word)
     if body.min_native is not None:
         if body.min_native < 1:
             raise errors.fail(errors.ADMIN_POLICY_BAD)
@@ -152,10 +158,11 @@ def change(body: PolicyIn, admin: Admin = Depends(current_admin), db: Session = 
             support.set_switches(db, diff)
             changes += [f"{k} {'켬' if v else '끔'}" for k, v in diff.items()]
     if changes:
-        record(db, admin, action="policy_change", target=", ".join(changes)[:40], reason=body.reason, ok=True)
+        record(db, admin, action="policy_change", target=", ".join(changes)[:60], reason=body.reason, ok=True)
     db.commit()
-    sw = support.switches(db)
-    return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw, "changed": changes}
+    sw, words = support.switches(db), Words(db)
+    said = [words.audit_target("policy_change", c) for c in changes]
+    return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw, "changed": said}
 
 
 def _bundle(db: Session, version: int) -> WebBundle:

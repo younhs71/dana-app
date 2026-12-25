@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ... import appver, cost, drugs, errors, history, support
 from ...access import bypass
+from ...code_word import Words
 from ...db import get_db, ping
 from ...models import AppPolicy, Device, JobRun, PushLog, SupportAttachment, SupportTicket
 from ...schema import SYNC_TABLES, TABLES
@@ -23,7 +24,6 @@ router = APIRouter()
 SEOUL = ZoneInfo("Asia/Seoul")
 LAG = timedelta(hours=2)  # 동기화 지연: 2시간 넘게 새 줄을 받아 가지 않은 폰
 CLOSE_LAG = timedelta(minutes=30)  # 정합성 점검: 닫힌 물음이 30분 넘게 상대 폰에 안 감
-SOURCE_WORD = {"item": "허가 목록", "pill": "낱알식별", "easy": "e약은요", "usage": "허가 상세(용법)"}
 ROLE_WORD = {"patient_phone": "환자 폰", "guardian_phone": "보호자 폰"}
 OPEN = ("received", "checking")
 
@@ -131,6 +131,7 @@ def _tick(db: Session) -> dict | None:
 def drug_runs(db: Session, at: datetime, limit: int = 3) -> list[dict]:
     """약 배치 최근 실행(원천마다 한 줄). 멈춘 구간이 있으면 '그 구간만 다시'"""
     out = []
+    words = Words(db)
     today = at.astimezone(SEOUL).date().isoformat()
     for run in db.scalars(
         sa.select(JobRun).where(JobRun.job == "drugs").order_by(JobRun.started_at.desc()).limit(limit)
@@ -144,12 +145,13 @@ def drug_runs(db: Session, at: datetime, limit: int = 3) -> list[dict]:
                 "id": run.id,
                 "started_at": _iso(run.started_at),
                 "source": run.source,
-                "source_word": SOURCE_WORD.get(run.source or "", run.source),
+                "source_word": words.word("job_run.source", run.source),
                 "range_from": run.range_from,
                 "range_to": run.range_to,
                 "rows": run.rows_done,
                 "result": run.result,
                 "error": run.error_code,
+                "error_word": words.reason("job_run.error_code", run.error_code),
                 "last": s.get("last"),
                 "stopped_at": stopped,
                 "run_by": run.run_by,
@@ -199,7 +201,7 @@ def _tickets(db: Session) -> dict:
         first = {
             "ref_no": t.ref_no,
             "kind": t.kind,
-            "category_word": support.CAT_WORD.get(t.category, t.category),
+            "category_word": Words(db).word("support_ticket.category", t.category),
             "photos": int(photos),
             "urgent": support.urgent(t.kind, t.category),
         }
@@ -251,7 +253,7 @@ def rerun(body: RerunIn, admin: Admin = Depends(current_admin), db: Session = De
         raise errors.fail(errors.ADMIN_TARGET_NOT_FOUND)
     stopped = runs[0]["stopped_at"]
     key = f"drugs:{body.source}:{stopped}:{at.astimezone(SEOUL).date().isoformat()}"
-    target = f"{SOURCE_WORD[body.source]} {stopped}쪽~"
+    target = f"{Words(db).word('job_run.source', body.source)} {stopped}쪽~"
     if db.scalar(sa.select(JobRun.id).where(JobRun.dedupe_key == key)) is not None:
         record(db, admin, action="drugs_rerun", target=target, reason=body.reason, ok=False)
         db.commit()

@@ -59,12 +59,12 @@ export function EventTrace({
           </Link>
         )}
         <div className="a-title-row">
-          <h1 className="a-h1">사건 {ev.alias}</h1>
+          <h1 className="a-h1">사건 {ev.alias_word ?? ev.alias}</h1>
           <span className="a-sub">
             {[
-              `${ev.date} ${ev.slot_word ? `${ev.slot_word} ` : ''}약 회차`,
+              `${ev.date} ${ev.slot_word ? `${ev.slot_word} 약 회차` : (ev.kind_word ?? '')}`,
               ev.person ? `환자 ${ev.person}` : '',
-              ev.scenario ? `시나리오 ${ev.scenario}` : '',
+              ev.scenario ? `시나리오 ${ev.scenario_word ?? ev.scenario}` : '',
             ]
               .filter(Boolean)
               .join(' · ')}
