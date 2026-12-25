@@ -86,9 +86,22 @@ def subject_hash(sub: str) -> str:
     return hmac.new(_pepper(), f"{PROVIDER}:{sub}".encode(), hashlib.sha256).hexdigest()
 
 
+def norm_email(email: str) -> str:
+    """같은 Google 주소를 같은 값으로(설계 4.4): 소문자 · 공백 제거. gmail은 점과 '+' 뒤를 보지 않는다"""
+    local, _, domain = "".join(email.split()).lower().partition("@")
+    if domain in ("gmail.com", "googlemail.com"):
+        local, domain = local.partition("+")[0].replace(".", ""), "gmail.com"
+    return f"{local}@{domain}"
+
+
 def email_hash(email: str) -> str:
-    """Google 주소 초대(invite.target_hash, IDN-4)와 같은 규칙: 소문자 · 앞뒤 공백 뺀 주소의 HMAC"""
-    return hmac.new(_pepper(), f"email:{email.strip().lower()}".encode(), hashlib.sha256).hexdigest()
+    """주소 맞춤 값(invite.target_hash · account_identity.email_hash): 정리한 주소의 HMAC. 원문은 두지 않는다"""
+    return hmac.new(_pepper(), f"email:{norm_email(email)}".encode(), hashlib.sha256).hexdigest()
+
+
+def claimed_hash(claims: Claims) -> str | None:
+    """Google이 확인한 주소만 초대와 맞춘다(email_verified)"""
+    return email_hash(claims.email) if claims.email and claims.email_verified else None
 
 
 def mask_email(email: str | None) -> str | None:
@@ -118,6 +131,16 @@ def _live_identity(db: Session, shash: str) -> AccountIdentity | None:
             AccountIdentity.subject_hash == shash,
             AccountIdentity.revoked_at.is_(None),
         )
+    )
+
+
+def _live_by_email(db: Session, ehash: str) -> AccountIdentity | None:
+    """이 주소로 가입한 사람(주소 초대의 소식을 보낼 때만). 보낸 쪽 답에는 쓰지 않는다"""
+    return db.scalar(
+        sa.select(AccountIdentity)
+        .where(AccountIdentity.email_hash == ehash, AccountIdentity.revoked_at.is_(None))
+        .order_by(AccountIdentity.linked_at.desc())
+        .limit(1)
     )
 
 
@@ -239,6 +262,13 @@ def status(db: Session, actor: Actor) -> dict:
     }
 
 
+def hint_of(db: Session, person_id: str) -> str | None:
+    """관리자 가구 화면: 이 사람이 가입한 Google 계정의 가린 주소. 가입 전이면 None"""
+    ap = _live_link_of_person(db, person_id)
+    ident = _identity_of_account(db, ap.account_id) if ap else None
+    return (_open_hint(db, person_id, ident) or "가입함") if ident else None
+
+
 def _open_hint(db: Session, person_id: str, ident: AccountIdentity) -> str | None:
     if not ident.email_hint:
         return None
@@ -268,6 +298,7 @@ def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
         ap = _live_link_of_account(db, ident.account_id)
         if ap is not None and str(ap.person_id) == me:
             ident.last_auth_at = now
+            ident.email_hash = claimed_hash(claims) or ident.email_hash
             history.trace(db, f"identity:{ident.account_id}", "identity_link", device_id=actor.device_id, ref="again")
             return {**status(db, actor), "created": False}
         other = str(ap.person_id) if ap is not None else None
@@ -277,6 +308,13 @@ def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
     if _live_link_of_person(db, me) is not None:
         raise errors.fail(errors.IDN_PERSON_HAS)
 
+    open_account(db, me, shash, claimed_hash(claims), mask_email(claims.email), actor.device_id)
+    return {**status(db, actor), "created": True}
+
+
+def open_account(db: Session, person_id: str, shash: str, ehash: str | None, hint: str | None, device_id: str) -> None:
+    """회원 줄 3개(회원 · 인증수단 · 회원-사람 연결)를 만든다. 가입(link)과 Google 주소 초대 연결(IDN-4)이 같이 쓴다"""
+    now = rows.now()
     acc = Account(status="active")
     db.add(acc)
     db.flush()
@@ -284,19 +322,19 @@ def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
         account_id=acc.id,
         provider=PROVIDER,
         subject_hash=shash,
-        linked_device_id=actor.device_id,
+        email_hash=ehash,
+        linked_device_id=device_id,
         linked_at=now,
         last_auth_at=now,
     )
     db.add(ident)
     db.flush()
-    hint = mask_email(claims.email)
     if hint:
-        ident.email_hint = crypto.encrypt(crypto.keys_for(db, me), "account_identity", "email_hint", ident.id, hint)
-    db.add(AccountPerson(account_id=acc.id, person_id=me))
+        keys = crypto.keys_for(db, person_id)
+        ident.email_hint = crypto.encrypt(keys, "account_identity", "email_hint", ident.id, hint)
+    db.add(AccountPerson(account_id=acc.id, person_id=person_id))
     db.flush()
-    history.trace(db, f"identity:{acc.id}", "identity_link", device_id=actor.device_id)
-    return {**status(db, actor), "created": True}
+    history.trace(db, f"identity:{acc.id}", "identity_link", device_id=device_id)
 
 
 def _can_switch(db: Session, me: str, other: str) -> bool:
@@ -336,6 +374,7 @@ def close(db: Session, person_id: str, *, reason: str, device_id: str | None = N
     ):
         ident.revoked_at = now
         ident.revoke_reason = reason
+        ident.email_hash = None  # 끊은 계정은 주소 초대와 맞추지 않는다
     acc = db.get(Account, ap.account_id)
     if acc is not None and acc.status == "active":
         acc.status = "closed"
@@ -347,14 +386,14 @@ def close(db: Session, person_id: str, *, reason: str, device_id: str | None = N
 # ── 쓰던 기록 불러오기 (새 폰) ────────────────────────────────────────────────
 
 
-def _invite_waiting(db: Session, email: str | None, verified: bool) -> bool:
-    """이 Google 주소로 온 열린 초대가 있나(Google 주소 초대는 IDN-4에서 만든다 — 지금은 늘 없음)"""
-    if not email or not verified:
+def _invite_waiting(db: Session, ehash: str | None) -> bool:
+    """이 Google 주소로 온 열린 초대가 있나"""
+    if ehash is None:
         return False
     inv = TABLES["invite"]
     with bypass(db):
         q = sa.select(inv.c.id).where(
-            inv.c.target_hash == email_hash(email),
+            inv.c.target_hash == ehash,
             inv.c.status == "open",
             inv.c.deleted_at.is_(None),
             inv.c.link_expires_at > rows.now(),
@@ -378,9 +417,10 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
     ap = _live_link_of_account(db, ident.account_id) if ident is not None else None
     pid = str(ap.person_id) if ap is not None else None
     if pid is None or not _alive(db, pid):
-        found = "invite" if _invite_waiting(db, claims.email, claims.email_verified) else "none"
+        found = "invite" if _invite_waiting(db, claimed_hash(claims)) else "none"
         return {"found": found, "email_hint": mask_email(claims.email)}
     assert ident is not None  # noqa: S101 — pid가 있으면 ident도 있다
+    ident.email_hash = claimed_hash(claims) or ident.email_hash
     if me and not _can_switch(db, me, pid):
         raise errors.fail(errors.IDN_TAKEN, can_return=False)
     role = role_of(db, pid)

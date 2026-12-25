@@ -3,21 +3,188 @@ import { FailNote } from './Help'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { InviteError, type Invite, type InvitePreview } from '../data/invites'
-import { Chips, Choice, Next, Question, Screen } from '../ui/kit'
+import { Chips, Choice, Field, Next, Question, Screen } from '../ui/kit'
 import { josa } from '../app/josa'
 import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
 import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
-import { useFill } from '../data/settings'
+import { setting, useFill } from '../data/settings'
+import type { AlertMode } from '../data/addressInvites'
+import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
+import { AccountSheet } from './Account'
 import { usePause } from '../ui/ConsentPaused'
 import { pausedNames } from '../data/consentState'
 import { LineIcon } from '../ui/icons'
 
+/** F2 관계 칩. '직접 적기'를 고르면 칸이 열린다 */
+const F2_RELS = ['엄마', '아빠', '배우자', '형제', '직접 적기']
+
+/**
+ * F2 가족 초대(B4 v4.58, 묶음 IDN-4). 가족 연결에 가입이 필수가 되면(family_requires_account 1) 상대의 Google 주소로 부르고,
+ * 그 전에는 지금처럼 링크 · 6자리 코드. 'Google 계정이 없으면'으로 언제든 링크 · 코드 · QR 길을 연다.
+ */
+export function FamilyInvite(props: { onBack: () => void; onSent?: () => void }) {
+  const [byLink, setByLink] = useState(setting('family_requires_account') !== 1)
+  return byLink ? (
+    <LinkInvite onBack={props.onBack} />
+  ) : (
+    <AddressInvite onBack={props.onBack} onSent={props.onSent ?? props.onBack} byLink={() => setByLink(true)} />
+  )
+}
+
+function AddressInvite(props: { onBack: () => void; onSent: () => void; byLink: () => void }) {
+  const app = useApp()
+  const subject = app.persons.find((p) => p.id === app.person)
+  const name = nameOf(app.persons, app.person)
+  // 보호자가 등록한 어른 · 청소년 환자는 본인 폰도 주소로 부른다(아이 폰은 가입 없이 링크 · QR)
+  const canPhone = Boolean(subject && subject.id !== app.me)
+  const child = subject?.phone_kind === 'child'
+  const [role, setRole] = useState<'guardian_phone' | 'patient_phone'>('guardian_phone')
+  const [chip, setChip] = useState<string | null>('엄마')
+  const [own, setOwn] = useState('')
+  const [email, setEmail] = useState('')
+  const [agree, setAgree] = useState(false)
+  const [alert, setAlert] = useState<AlertMode>('missed')
+  const [check, setCheck] = useState(false)
+  const [join, setJoin] = useState(false)
+  const pause = usePause(app.person)
+  const family = role === 'guardian_phone'
+  const rel = chip === '직접 적기' ? own.trim() : chip
+  const who = family ? rel || '가족' : name
+  const why = whyOff({ needRel: family, rel, email, needAgree: family, agree })
+  const onlyAgree = why === '④에 동의해 주세요'
+  return (
+    <>
+      <Screen
+        id="F2"
+        title="가족 초대"
+        onBack={props.onBack}
+        footer={
+          <>
+            <Next
+              label={onlyAgree ? '초대하기 · ④에 동의하면 켜져요' : '초대하기'}
+              disabled={Boolean(why)}
+              why={why && !onlyAgree ? why : undefined}
+              focus={!rel ? 'f2-rel' : 'F2-email'}
+              onClick={() => setCheck(true)}
+            />
+            <button className="link small" data-testid="F2-link" onClick={props.byLink}>
+              Google 계정이 없으면 · 카톡 링크 · QR
+            </button>
+          </>
+        }
+      >
+        {canPhone && (
+          <>
+            <Choice
+              on={family}
+              testid="family"
+              title="가족 폰"
+              sub="엄마·아빠·형제 등 · 기록을 같이 봐요"
+              onClick={() => setRole('guardian_phone')}
+            />
+            <Choice
+              on={!family}
+              testid="patient"
+              title={`${name} 폰`}
+              sub={child ? '아이 폰은 링크 · QR로 연결해요' : `${name} 폰이 이 기록과 연결돼요`}
+              onClick={() => (child ? props.byLink() : setRole('patient_phone'))}
+            />
+          </>
+        )}
+        {family && (
+          <>
+            <p className="label">{canPhone ? `${josa(name, '와')}의 관계` : '나와의 관계'}</p>
+            <Chips
+              id="f2-rel"
+              name="rel"
+              options={F2_RELS.map((v) => ({ value: v, label: v }))}
+              value={chip}
+              onChange={setChip}
+            />
+            {chip === '직접 적기' && (
+              <Field
+                aria-label="관계 직접 적기"
+                data-testid="F2-rel-own"
+                placeholder="예: 이모"
+                maxLength={20}
+                value={own}
+                onChange={(e) => setOwn(e.target.value)}
+              />
+            )}
+          </>
+        )}
+        <AddressField
+          id="F2-email"
+          who={who}
+          value={email}
+          onChange={setEmail}
+          hint={`${josa(who, '가')} 다나를 열면 초대가 보여요 · 메일은 가지 않아요`}
+        />
+        {family && (
+          <>
+            <ShareConsent who={who} perm="manage" on={agree} onToggle={() => setAgree((v) => !v)} />
+            {pause.stopped && pause.mine && (
+              <p className="notice" data-testid="F2-revive">
+                거둔 동의({pausedNames(pause.kinds)})가 있어요 · ④에 체크하면 이 동의도 다시 해요
+              </p>
+            )}
+            <p className="label">약 알림</p>
+            <Chips
+              name="alert"
+              className="grid3"
+              options={[
+                { value: 'off' as AlertMode, label: '받지 않음' },
+                { value: 'missed' as AlertMode, label: '기록이 없을 때만' },
+                { value: 'every' as AlertMode, label: '매번' },
+              ]}
+              value={alert}
+              onChange={setAlert}
+            />
+            <p className="field-hint">
+              <LineIcon name="bell" />
+              많이 아플 때는 늘 알려요
+            </p>
+          </>
+        )}
+      </Screen>
+      {check && (
+        <ConfirmAddress
+          id="F2c"
+          email={email}
+          person={app.person!}
+          givenBy={app.me!}
+          role={role}
+          relation={family ? rel || undefined : undefined}
+          alert={family ? alert : undefined}
+          onClose={() => setCheck(false)}
+          onSent={props.onSent}
+          onNeedAccount={() => {
+            setCheck(false)
+            setJoin(true)
+          }}
+        />
+      )}
+      {join && (
+        <AccountSheet
+          why="family"
+          onClose={() => setJoin(false)}
+          onJoined={() => {
+            setJoin(false)
+            setCheck(true)
+          }}
+          onSwitched={props.onBack}
+        />
+      )}
+    </>
+  )
+}
+
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
  */
-export function FamilyInvite(props: { onBack: () => void }) {
+function LinkInvite(props: { onBack: () => void }) {
   const app = useApp()
   const person = app.persons.find((p) => p.id === app.person)
   const name = nameOf(app.persons, app.person)

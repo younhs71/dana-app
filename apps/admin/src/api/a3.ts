@@ -10,7 +10,7 @@ export type HouseholdItem = {
   lagging: boolean
 }
 
-export type PersonRow = { person: string; role_word: string; relation: string; permission: string; consent: string }
+export type PersonRow = { person: string; role_word: string; relation: string; permission: string; consent: string; account: string | null }
 
 export type DeviceRow = {
   device_id: string

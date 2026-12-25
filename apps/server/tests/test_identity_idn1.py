@@ -357,6 +357,6 @@ def test_migration_0057_downgrade_guard(idn):  # noqa: ANN001
     command.upgrade(cfg, "head")
     pat, _ = _patient(idn)
     link(pat, "sub-haneul")
-    with pytest.raises(RuntimeError, match="0057"):
+    with pytest.raises(RuntimeError, match="005[78]"):
         command.downgrade(cfg, "0056")
     assert _sql("SELECT count(*) FROM account")[0][0] == 1

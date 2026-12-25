@@ -33,6 +33,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "invite.status": ("초대 · 상태", "초대 목록 · 관리자 가구"),
     "invite.kind": ("초대 · 종류", "가족초대 · 앱 추천 X15"),
     "invite.via": ("초대 · 보낸 길", "가족 초대 F2 · OP11(Google 주소 초대 IDN-4)"),
+    "invite.alert_mode": ("초대 · 보호자 약 알림 처음 값", "가족 초대 F2 약 알림"),
     "consent.kind": ("동의 · 종류", "동의 화면 O08~O10"),
     "life_time.slot": ("생활 시간 · 칸", "생활 시간 OP · X5"),
     "busy_window.kind": ("바쁜 시간 · 종류", "생활 시간(학교 · 일)"),
@@ -159,6 +160,10 @@ _put(
         ("account", "Google 주소로 초대", "주 연결 방법(설계 4.4)"),
         ("request", "초대 부탁", "기록 없는 쪽이 요청"),
     ],
+)
+_put(
+    "invite.alert_mode",
+    [("missed", "기록이 없을 때만", "기본값"), ("every", "매번"), ("off", "받지 않음")],
 )
 _put("life_time.slot", _SLOT)
 _put("busy_window.kind", [("work", "일"), ("school", "학교")])

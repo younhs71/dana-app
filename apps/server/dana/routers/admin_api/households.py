@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ... import errors, history, knobs, rows
+from ... import errors, history, identity, knobs, rows
 from ...access import bypass
 from ...db import get_db
 from ...models import Device, HouseholdAlias, PushLog, SupportTicket
@@ -32,7 +32,14 @@ CONSENT_WORD = {
     "share_guardian": "보호자 열람 ④",
 }
 INVITE_ROLE = {"patient_phone": "환자 폰", "guardian_phone": "보호자 폰"}
-INVITE_STATUS = {"open": "열림", "used": "사용됨", "expired": "만료", "cancelled": "취소"}
+INVITE_STATUS = {
+    "open": "열림",
+    "accepted": "수락함 · 확인 기다림",
+    "used": "사용됨",
+    "declined": "거절",
+    "expired": "만료",
+    "cancelled": "취소",
+}
 
 
 def _hex(v: object) -> str:
@@ -109,6 +116,7 @@ def _people(db: Session, people: list[str], root: str) -> list[dict]:
                 "relation": RELATION.get(row.relation, "") if row else "",
                 "permission": PERMISSION_WORD.get(perm or "", "—") if cared is None and pid != root else "—",
                 "consent": _consents(db, pid),
+                "account": identity.hint_of(db, pid),  # ADM-IDN-02: 가린 주소만, 가입 전이면 null
             }
         )
     return out
@@ -169,13 +177,18 @@ def _invites(db: Session, people: list[str], now: datetime) -> list[dict]:
         .limit(10)
     ):
         status = r.status
-        if status == "open" and r.link_expires_at is not None and rows._aware(r.link_expires_at) <= now:
+        if status in ("open", "accepted") and r.link_expires_at is not None and rows._aware(r.link_expires_at) <= now:
             status = "expired"
         out.append(
             {
                 "created_at": history.as_iso(r.created_at),
                 "role_word": INVITE_ROLE.get(r.role, r.role),
-                "method": knobs.fill(db, "링크 ({invite_days}일 · 1회) · 6자리 코드 ({code_minutes}분)"),
+                "method": knobs.fill(
+                    db,
+                    "Google 주소 ({invite_days}일 · 1회)"
+                    if r.via == "account"
+                    else "링크 ({invite_days}일 · 1회) · 6자리 코드 ({code_minutes}분)",
+                ),
                 "status": status,
                 "status_word": INVITE_STATUS.get(status, status),
                 "used_at": history.as_iso(r.used_at),

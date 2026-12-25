@@ -42,6 +42,7 @@ export const SETTING_DEFAULTS = {
   // IDN(Google 가입 · 가족 연결, 데이터 사전 v4.23). 화면이 쓰는 것은 IDN-3 · 4
   account_nudge_days: 7,
   family_requires_account: 0,
+  account_invite_daily: 5,
 } as const
 
 type Defaults = typeof SETTING_DEFAULTS
@@ -56,6 +57,7 @@ export const PLACEHOLDERS: Record<string, NumKey> = {
   invite_days: 'invite_link_days',
   code_minutes: 'invite_code_minutes',
   code_tries: 'code_tries',
+  invite_daily: 'account_invite_daily',
   transfer_hours: 'transfer_hours',
   family_minutes: 'family_transfer_minutes',
   late_min: 'late_notice_min',
