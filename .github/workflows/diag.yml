@@ -1,0 +1,43 @@
+# 진단 조회(희성님 12/25 16:49 요청 · 승인): 오류 원인을 볼 때 운영자 화면을 열지 않고 정해진 조회만 읽는다.
+# - 부르는 쪽은 scripts/diag.py 하나(repository_dispatch, 저장소에 쓰기 권한이 있어야 부를 수 있다).
+# - 서버 /internal/diag가 읽기 전용 트랜잭션에서 정해진 조회만 돌리고, 이름 · 글 · 해시 칸은 내보내지 않는다.
+# - 저장소가 공개라 이 로그도 누구나 본다 → 결과는 부른 쪽이 그때 만든 공개키로 암호화한 글자만 찍는다(여는 열쇠는 부른 쪽에만).
+#   대상(문의번호 · 번호 앞자리)도 env로 넘기지 않고 이벤트 파일에서 읽는다(env는 로그에 보인다).
+name: diag
+run-name: diag ${{ github.event.client_payload.rid }}
+
+on:
+  repository_dispatch:
+    types: [diag]
+
+permissions: {}
+
+jobs:
+  read:
+    if: vars.DANA_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 읽고 암호화하기
+        env:
+          URL: ${{ vars.DANA_SERVER_URL }}
+          SECRET: ${{ secrets.DANA_INTERNAL_SECRET }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          jq -r '.client_payload.cert' "$GITHUB_EVENT_PATH" > cert.pem
+          openssl x509 -in cert.pem -noout 2>/dev/null || { echo "공개키가 없거나 잘못됨"; exit 1; }
+          jq -c '.client_payload | {query, reason, target: (.target // ""), days: ((.days // 7) | tonumber)}' "$GITHUB_EVENT_PATH" > body.json
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 90 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+            URL=https://dana-api.yoonmaru.com
+          fi
+          CODE=$(curl -sS -m 90 -o out.json -w '%{http_code}' -X POST "$URL/internal/diag" \
+            -H "X-Dana-Internal: $SECRET" -H 'Content-Type: application/json' --data @body.json)
+          echo "HTTP $CODE"
+          gzip -9 -c out.json | openssl cms -encrypt -binary -aes-256-gcm -outform DER -recip cert.pem \
+            -keyopt rsa_padding_mode:oaep -out out.cms
+          echo "-----DIAG BEGIN-----"
+          base64 -w 1000 out.cms
+          echo "-----DIAG END-----"
+          rm -f out.json body.json
+          [ "$CODE" = 200 ]
