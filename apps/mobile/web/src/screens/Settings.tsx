@@ -955,7 +955,7 @@ export function FamilyList(props: {
                   <strong>{sentName(x)}</strong>
                   <br />
                   <small className="sub">
-                    {x.state === 'confirm' ? '수락했어요 · 확인하면 연결돼요' : '수락 기다리는 중'}
+                    {x.state === 'confirm' ? '초대에 응했어요 · 확인하면 연결돼요' : '수락 기다리는 중'}
                   </small>
                 </span>
                 {x.state === 'confirm' ? (

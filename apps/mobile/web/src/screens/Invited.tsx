@@ -438,7 +438,7 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
   return (
     <TestScope id="ACK">
       <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={props.onClose}>
-        <Ask kicker="가족 초대" q={`${who} 님이 수락했어요. 맞나요?`} />
+        <Ask kicker="가족 초대" q={`${who} 님이 초대에 응했어요. 맞나요?`} />
         <div className="group">
           {sent.accepted_name && (
             <div className="kv wide">

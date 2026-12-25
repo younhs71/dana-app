@@ -475,7 +475,7 @@ describe('이미 쓰는 폰', () => {
     const f = fakes({}, box({ sent: [SENT] }))
     const { me } = await open(f)
     f.address.confirm.mockResolvedValue({ state: 'linked', person_id: me, me, person_name: '하늘이' })
-    await soon('엄마(서연) 님이 수락했어요. 맞나요?')
+    await soon('엄마(서연) 님이 초대에 응했어요. 맞나요?')
     expect(has('부르는 이름서연') && has('Google 주소se***@example.com') && has('관계엄마')).toBe(true)
     f.address.inbox.mockResolvedValue(box())
     await tap('ACK-ok')
@@ -485,7 +485,7 @@ describe('이미 쓰는 폰', () => {
   it('UT-ACK-G02: 아니에요 → 초대 취소. 이름을 모르는 새 폰이면 관계와 주소만', async () => {
     const f = fakes({}, box({ sent: [{ ...SENT, accepted_name: '' }] }))
     await open(f)
-    await soon('엄마 님이 수락했어요. 맞나요?')
+    await soon('엄마 님이 초대에 응했어요. 맞나요?')
     expect(has('부르는 이름')).toBe(false)
     await tap('ACK-no')
     expect(f.address.cancel).toHaveBeenCalledWith('s1')
