@@ -257,10 +257,15 @@ export function ChatRoom(props: {
   // C11 남은 준비(O10 준비 완료·OG8~OG10 알림 허락을 대신해 대화방에서 하나씩): 알림 · 가족 · 병 이름
   // F13 실제 허락 상태로: 알림이 꺼졌는지, 정확한 알람만 꺼졌는지
   const [alarmOff, setAlarmOff] = useState<'' | 'notifications' | 'exact'>('')
+  // D-758-03: 둘 다 켜진 것을 확인하면 '알림이 늦게 올 수 있어요'(SC12) 카드를 치운다
+  const [alarmOk, setAlarmOk] = useState(false)
   useEffect(() => {
     app.store
       .alarmStatus()
-      .then((st) => setAlarmOff(!st.notifications ? 'notifications' : !st.exactAlarm ? 'exact' : ''))
+      .then((st) => {
+        setAlarmOff(!st.notifications ? 'notifications' : !st.exactAlarm ? 'exact' : '')
+        setAlarmOk(st.notifications && st.exactAlarm)
+      })
       .catch(() => undefined)
   }, [app.store, app.tick])
   const subject = app.persons.find((p) => p.id === app.person)
@@ -530,6 +535,7 @@ export function ChatRoom(props: {
   }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
     ...msgs
+      .filter((m) => !(self && alarmOk && m.scenario_code === 'SC12' && m.state === 'open'))
       .filter((m) => shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person))
       .map((m) => ({
         at: Date.parse(String(m.created_at ?? '')) || 0,

@@ -27,6 +27,7 @@ describe('C1 답 안 한 물음 · 카드', () => {
   it('UT-C1-23: SC12 "정확한 알람 켜기" → 권한 설정을 열고 카드가 닫힘', async () => {
     const { ctx, me } = await selfCtx()
     const id = await ask(ctx, me, 'SC12', '알림이 늦게 올 수 있어요', 'SC12:2026-12')
+    ctx.store.alarmStatus = async () => ({ notifications: true, exactAlarm: false })
     const spy = vi.spyOn(ctx.store, 'requestPermission').mockResolvedValue(true as never)
     renderWith(room(), ctx, me, me)
     await settle()
@@ -34,6 +35,20 @@ describe('C1 답 안 한 물음 · 카드', () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith('exactAlarm'))
     await waitFor(async () => expect((await ctx.store.select('chat_message', { id }))[0].state).toBe('answered'))
     expect(screen.queryByRole('button', { name: '정확한 알람 켜기' })).toBeNull()
+  })
+  it('D-758-03: 알림과 정확한 알람이 켜져 있으면 SC12 카드가 안 보임(꺼져 있으면 보임)', async () => {
+    const { ctx, me } = await selfCtx()
+    await ask(ctx, me, 'SC12', '알림이 늦게 올 수 있어요', 'SC12:2026-12')
+    let exactAlarm = false
+    ctx.store.alarmStatus = async () => ({ notifications: true, exactAlarm })
+    renderWith(room(), ctx, me, me)
+    await settle()
+    expect(await screen.findByRole('button', { name: '정확한 알람 켜기' })).toBeTruthy()
+    cleanup()
+    exactAlarm = true // 폰 설정에서 켜고 돌아옴
+    renderWith(room(), ctx, me, me)
+    await settle()
+    await waitFor(() => expect(screen.queryByRole('button', { name: '정확한 알람 켜기' })).toBeNull())
   })
   it('UT-C1-24: 위험 소식(alert:risk) 카드에 "아플 때 카드" 버튼이 보임', async () => {
     const { ctx, me } = await selfCtx()

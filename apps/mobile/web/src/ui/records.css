@@ -3,17 +3,21 @@
  * dana-b4.css 토큰만 쓴다. 같은 선택자를 dana-b4.css · theme.css와 두 번 정하지 않는다.
  */
 
-/* 칩 줄 한 칸씩 같은 너비(X8 알림 · R3 얼마나 오래) */
+/* 칩 줄 한 칸씩 같은 너비(X8 알림) */
 .chips.fill > .chip {
   flex: 1;
   justify-content: center;
   padding: 0 var(--s-2);
 }
 
-/* R3 얼마나 오래: 글자 '아주 크게'에서도 '더 길게'가 한 줄(D-R16-02) */
-.chips.fill.dur > .chip {
-  padding: 0 var(--s-1);
+/* R3 얼마나 오래: S1과 같은 칩 다섯(B4 v4.49) */
+.chips.dur > .chip {
+  padding: 0 12px;
   white-space: nowrap;
+  font-size: calc(13px * var(--fs));
+}
+.chip:disabled {
+  opacity: 0.4;
 }
 
 /* X8 진료 일정 */

@@ -1,8 +1,9 @@
 import { RoleGuide } from './RoleGuide'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { now as nowMs, nowDate } from '../app/clock'
 import { josa } from '../app/josa'
+import { markRead } from '../data/reads'
 import { roomName } from '../app/rooms'
 import { addDays, hhmm, localDay, localToDate } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
@@ -48,6 +49,12 @@ export function KidRoom(props: {
   const doses = useDoses()
   const occ = useRows('dose_occurrence', { person_id: kid })
   const msgs = [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse()
+  // D-1225-03: 이 방을 열면 읽음(목록 동그라미 · 폰 알림이 남지 않게) — 소식은 여남이 방에 쌓인다
+  const newsRoom = useRows('chat_room', { person_id: kid, kind: 'yeonami' })[0]
+  const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
+  useEffect(() => {
+    markRead(app.store, newsRoom, app.me).catch(() => undefined)
+  }, [app.store, app.me, newsRoom, lastMsg])
   const pains = useRows('symptom_record', { person_id: kid, local_date: todayIso() })
   // 다음 물음: 아직 오지 않은 회차(지난 회차는 대화에 이미 물음이 있음)
   const next = nextDose(doses.filter((d) => localToDate(d.movedAt ?? d.plannedAt).getTime() > nowMs()))

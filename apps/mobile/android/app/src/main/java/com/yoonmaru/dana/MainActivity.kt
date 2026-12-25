@@ -9,6 +9,8 @@ import com.yoonmaru.dana.bridge.DanaCorePlugin
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.push.NewsNotifier
+import com.yoonmaru.dana.push.OpenTarget
 import com.yoonmaru.dana.push.Push
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.UpdateFlag
@@ -26,6 +28,7 @@ class MainActivity : BridgeActivity() {
         applySecure()
         showOverLock(intent)
         DeepLink.take(intent)
+        takeOpen(intent)
         // 폰 뒤로 버튼: 화면(window.__danaBack)이 처리하면 끝, 아니면 앱을 뒤로 보낸다(끄지 않음 — 알람·동기화 유지)
         onBackPressedDispatcher.addCallback(
             this,
@@ -57,6 +60,7 @@ class MainActivity : BridgeActivity() {
         com.yoonmaru.dana.dose.DoseRinger.stop(applicationContext)
         // 열 때마다 보내기·받기 한 바퀴(뒤에서). 화면은 로컬 DB를 바로 읽으므로 기다리지 않는다
         val app = applicationContext
+        NewsNotifier.clearTest(app)
         thread(name = "dana-sync", isDaemon = true) {
             val ok = runCatching { SyncEngine(DanaDb.get(app), NativeHttp(app)).runOnce() }.getOrDefault(false)
             runCatching { AlarmScheduler.reschedule(app) }
@@ -68,6 +72,31 @@ class MainActivity : BridgeActivity() {
         super.onNewIntent(intent)
         showOverLock(intent)
         DeepLink.take(intent)
+        takeOpen(intent)
+    }
+
+    // D-1225-03: 누른 알림이 가리키는 곳. 화면이 받을 때까지(처음 켜는 중 · 잠금 풀기 전) 들고 있다가 한 번만 건넨다
+    private var openTarget: String? = null
+
+    private fun takeOpen(intent: Intent?) {
+        // 최근 앱 목록에서 다시 켜면 옛 알림의 인텐트가 그대로 온다 → 무시
+        if (((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        openTarget = OpenTarget.valid(intent?.getStringExtra(OpenTarget.EXTRA)) ?: return
+        // 화면을 돌려 다시 만들 때 같은 알림으로 또 열지 않게
+        intent?.removeExtra(OpenTarget.EXTRA)
+        giveOpen(OPEN_TRIES)
+    }
+
+    private fun giveOpen(left: Int) {
+        val target = openTarget ?: return
+        val web = bridge?.webView ?: return
+        web.evaluateJavascript("(window.__danaOpen ? window.__danaOpen('$target') : false) === true") { done ->
+            if (done == "true") {
+                if (openTarget == target) openTarget = null
+            } else if (left > 0) {
+                web.postDelayed({ giveOpen(left - 1) }, OPEN_WAIT_MS)
+            }
+        }
     }
 
     /** 아이 폰 잠금 화면 알람(K2L): 약 알림의 전체화면 열기로 왔을 때만 잠금 위에 화면을 켠다 */
@@ -92,6 +121,9 @@ class MainActivity : BridgeActivity() {
 
     override fun onStop() {
         super.onStop()
+        // 앱에서 이미 본 소식의 알림을 거둔다(아이콘 숫자가 읽은 뒤에도 남지 않게)
+        val app = applicationContext
+        thread(name = "dana-read", isDaemon = true) { runCatching { OpenTarget.clearRead(app) } }
         // 한 번 답하고 나가면 다시 평소처럼(잠금 위에 뜨지 않음)
         setShowWhenLocked(false)
         setTurnScreenOn(false)
@@ -99,6 +131,10 @@ class MainActivity : BridgeActivity() {
     }
 
     companion object {
+        // 화면이 뜰 때까지 0.5초마다 1분(콜드 스타트)
+        private const val OPEN_TRIES = 120
+        private const val OPEN_WAIT_MS = 500L
+
         const val EXTRA_LOCK = "dana.lock"
         const val EXTRA_OCC = "dana.occurrence"
 

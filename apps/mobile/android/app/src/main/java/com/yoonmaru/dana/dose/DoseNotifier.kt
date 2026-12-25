@@ -10,6 +10,7 @@ import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.R
+import com.yoonmaru.dana.push.OpenTarget
 
 /**
  * 약 알림. 제목은 '아침 약 먹을 시간이에요'처럼 때만, 약 이름은 넣지 않는다(R22).
@@ -108,12 +109,7 @@ object DoseNotifier {
     ) {
         channels(context)
         val id = occurrenceId.hashCode()
-        val open = PendingIntent.getActivity(
-            context,
-            id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = OpenTarget.open(context, id, OpenTarget.MY_ROOM)
         val ch = if (quiet) CH_QUIET else CH_RING
         val n = NotificationCompat.Builder(context, ch)
             .setSmallIcon(R.drawable.ic_stat_dana)
@@ -166,12 +162,7 @@ object DoseNotifier {
     fun pre(context: Context, occurrenceId: String, slot: String?) {
         channels(context)
         val id = occurrenceId.hashCode()
-        val open = PendingIntent.getActivity(
-            context,
-            id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = OpenTarget.open(context, id, OpenTarget.MY_ROOM)
         val n = NotificationCompat.Builder(context, CH_QUIET)
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle(DosePlanner.preTitle(slot))
@@ -185,12 +176,7 @@ object DoseNotifier {
     /** 아이 아픈 곳 다시 묻기 알림. 잠금 화면에 곳 이름 없음 */
     fun recheck(context: Context, id: Int) {
         channels(context)
-        val open = PendingIntent.getActivity(
-            context,
-            id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = OpenTarget.open(context, id, OpenTarget.MY_ROOM)
         val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle("아픈 곳은 지금 어때요?")
@@ -206,12 +192,7 @@ object DoseNotifier {
     /** S8a 밤 정리 알림: '오늘 정리할 시간이에요' · 기록이 없는 약 N개(약 이름 없음) */
     fun night(context: Context, openDoses: Int) {
         channels(context)
-        val open = PendingIntent.getActivity(
-            context,
-            NIGHT_ID,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = OpenTarget.open(context, NIGHT_ID, OpenTarget.MY_ROOM)
         val text = if (openDoses > 0) "약 기록이 없는 것 ${openDoses}개" else "오늘 몸 상태 아직 없음"
         val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)
@@ -220,19 +201,14 @@ object DoseNotifier {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
-        context.getSystemService(NotificationManager::class.java).notify(NIGHT_ID, n)
+        OpenTarget.mark(n, OpenTarget.MY_ROOM, System.currentTimeMillis())
+        context.getSystemService(NotificationManager::class.java).notify(NIGHT_ID, n.build())
     }
 
     /** K-03 진료 · 약 끝나기 전 알림(보통 채널, 버튼 없음, 병원 · 약 이름 없음 R22) */
     fun care(context: Context, id: Int, title: String, text: String) {
         channels(context)
-        val open = PendingIntent.getActivity(
-            context,
-            id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = OpenTarget.open(context, id, OpenTarget.MY_ROOM)
         val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)
             .setContentTitle(title)
@@ -241,8 +217,8 @@ object DoseNotifier {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
-        context.getSystemService(NotificationManager::class.java).notify(id, n)
+        OpenTarget.mark(n, OpenTarget.MY_ROOM, System.currentTimeMillis())
+        context.getSystemService(NotificationManager::class.java).notify(id, n.build())
     }
 
     private const val NIGHT_ID = 7_003
