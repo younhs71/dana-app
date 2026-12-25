@@ -1,5 +1,6 @@
 import { markMovePending } from '../data/transfers'
 import type { App } from './context'
+import { rememberMe } from './myself'
 
 /** 옮긴 뒤 기록 받기를 기다리는 시간. 넘으면 도착 화면으로 가고 '받아 오는 중' 줄 */
 const SYNC_WAIT_MS = 8000
@@ -9,6 +10,9 @@ const SYNC_WAIT_MS = 8000
  * 폰 허락 3종을 다시 묻고(거절해도 도착) → 기록 받기를 기다렸다가 → 이 폰의 사람을 바꾼다.
  */
 export async function arrive(app: App, personId: string): Promise<void> {
+  // D-1226-05: 서버는 이미 이 폰을 그 사람으로 이었다. 받기 전에 앱이 꺼져도 다시 켤 때 첫 화면에 갇히지 않게 먼저 적는다
+  rememberMe(personId)
+  markMovePending(true)
   for (const kind of ['notifications', 'exactAlarm', 'fullScreen'] as const)
     await app.store.requestPermission(kind).catch(() => undefined)
   const got = await Promise.race([

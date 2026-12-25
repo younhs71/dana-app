@@ -46,6 +46,11 @@ export async function startUp(o: {
   revoked?: () => void
   /** IDN-3: 기기 열쇠를 잃은 폰(받기가 멈춤, 사본은 그대로) → 쓰던 기록 불러오기(O03g) */
   lost?: () => boolean
+  /**
+   * D-1226-05: 이 폰을 이미 그 사람으로 이었는데(불러오기 · 옮기기) 기록을 아직 못 받은 폰이면 그 사람 id.
+   * 폰 DB에 사람 줄이 없어도 첫 화면(O00) 대신 대화 목록 '받아 오는 중'으로 열고 거기서 다시 받는다
+   */
+  moving?: () => string | null
   /** 받기 전에 서버를 깨우고 깨어날 때까지 기다린다(실패해도 받기는 한다) */
   wake?: () => Promise<unknown>
 }): Promise<void> {
@@ -57,9 +62,11 @@ export async function startUp(o: {
       await o.store.select('care_link').catch(() => []),
     )
   // 열쇠를 잃은 폰은 사본이 남아 있어도 이 폰의 사람이 아직 없다(불러오기부터)
-  const mine = o.lost?.() ? undefined : await read()
-  const link = !mine ? await o.pendingLink().catch(() => null) : null
-  o.show({ me: mine?.id ?? null, link })
+  const lost = o.lost?.()
+  const mine = lost ? undefined : await read()
+  const waiting = lost || mine ? null : (o.moving?.() ?? null)
+  const link = !mine && !waiting ? await o.pendingLink().catch(() => null) : null
+  o.show({ me: mine?.id ?? waiting, link })
   if (!o.native) return
   if (o.wake) await o.wake().catch(() => undefined)
   const ok = await o.store.sync().catch(() => false)
@@ -68,7 +75,8 @@ export async function startUp(o: {
     return
   }
   const now = await read()
-  if (mine && !now && o.revoked) return o.revoked()
+  // 받기가 됐는데도 사람이 없으면 서버가 이 폰을 푼 것(기다리던 폰도 같음)
+  if ((mine || waiting) && !now && o.revoked) return o.revoked()
   const after = mine ?? now
   o.synced(after?.id ?? null)
 }

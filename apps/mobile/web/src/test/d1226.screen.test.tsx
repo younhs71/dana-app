@@ -12,10 +12,15 @@ vi.mock('../bridge/core', async (orig) => ({
   DanaCore: { appInfo: async () => ({ scanQr: true }), scanQr: bridge.scanQr },
 }))
 
+import { arrive } from '../app/arrive'
+import type { App } from '../app/context'
+import { rememberedMe } from '../app/myself'
+import { startUp } from '../app/startup'
 import { knownAccount, noteAccount, offlineAccount, type Account, type Found } from '../data/account'
 import { offlineInvites } from '../data/invites'
 import { NeedNetwork } from '../data/people'
 import { newId, setHeld } from '../data/store'
+import { markMovePending, movePending } from '../data/transfers'
 import { InviteAccept } from '../screens/Family'
 import { Onboarding } from '../screens/Onboarding'
 import { Profile } from '../screens/Profile'
@@ -187,5 +192,62 @@ describe('D-1226-04 QR 찍기에서 뒤로', () => {
     bridge.scanQr.mockResolvedValueOnce({ error: 'unavailable' })
     await tap(scan)
     expect(screen.getByTestId('O03a-error')).toBeTruthy()
+  })
+})
+
+describe('D-1226-05 불러온 뒤 기록을 못 받은 폰', () => {
+  const opts = (ctx: ReturnType<typeof makeCtx>) => ({
+    store: ctx.store,
+    native: true,
+    pendingLink: vi.fn(async () => null),
+    show: vi.fn(),
+    synced: vi.fn(),
+    revoked: vi.fn(),
+    moving: () => (movePending() ? rememberedMe() : null),
+  })
+  afterEach(() => {
+    markMovePending(false)
+    localStorage.removeItem('dana.me')
+  })
+
+  it('받기가 끝나기 전에 꺼져도 표시가 남는다', async () => {
+    const ctx = makeCtx()
+    let during: [boolean, string | null] | null = null
+    ctx.store.requestPermission = async () => {
+      during ??= [movePending(), rememberedMe()]
+    }
+    ctx.store.sync = async () => true
+    const app = { store: ctx.store, setMe: vi.fn(), setPerson: vi.fn(), bump: vi.fn() } as unknown as App
+    await arrive(app, 'p1')
+    expect(during).toEqual([true, 'p1'])
+    expect(movePending()).toBe(false)
+  })
+  it('다시 켜면 첫 화면이 아니라 그 사람으로 열린다', async () => {
+    const ctx = makeCtx()
+    ctx.store.sync = async () => false
+    markMovePending(true)
+    localStorage.setItem('dana.me', 'p1')
+    const o = opts(ctx)
+    await startUp(o)
+    expect(o.show.mock.calls.map((c) => c[0].me)).toEqual(['p1'])
+    expect(o.revoked).not.toHaveBeenCalled()
+  })
+  it('서버가 그새 이 폰을 풀었으면 로그아웃 안내로', async () => {
+    const ctx = makeCtx()
+    ctx.store.sync = async () => true
+    markMovePending(true)
+    localStorage.setItem('dana.me', 'p1')
+    const o = opts(ctx)
+    await startUp(o)
+    expect(o.revoked).toHaveBeenCalled()
+  })
+  it('불러오는 중이 아닌 새 폰은 그대로 첫 화면', async () => {
+    const ctx = makeCtx()
+    ctx.store.sync = async () => true
+    localStorage.setItem('dana.me', 'old')
+    const o = opts(ctx)
+    await startUp(o)
+    expect(o.show.mock.calls.map((c) => c[0].me)).toEqual([null])
+    expect(o.revoked).not.toHaveBeenCalled()
   })
 })

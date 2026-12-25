@@ -108,7 +108,16 @@ def keys_for(db: Session, person_id: str, create: bool = True) -> PersonKeys:
     if hit and hit[0] > time.monotonic():
         return hit[1]
     t = TABLES["person_key"]
-    row = db.execute(select(t).where(t.c.person_id == person_id)).first()
+    q = select(t).where(t.c.person_id == person_id)
+    if create:
+        row = db.execute(q).first()
+    else:
+        # D-1226-05: 읽을 때의 키는 이미 볼 수 있는 줄(행 수준 보안 · _visible)을 푸는 데만 쓴다. 환자 폰은 이어진
+        # 보호자의 이름 줄을 볼 수 있지만 보호자의 키 줄은 가려져 있어, 캐시가 비면 받기 전체가 500이 났다
+        from .access import bypass
+
+        with bypass(db):
+            row = db.execute(q).first()
     p = provider()
     if row is None:
         if not create:
