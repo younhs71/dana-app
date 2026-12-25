@@ -6,7 +6,7 @@ import { DanaCore } from './bridge/core'
 import { demoInvites, offlineInvites, serverInvites } from './data/invites'
 import { demoAccount, offlineAccount, serverAccount } from './data/account'
 import { lostMe } from './data/lost'
-import { demoTransfers, offlineTransfers, serverTransfers } from './data/transfers'
+import { demoTransfers, markMovePending, movePending, offlineTransfers, serverTransfers } from './data/transfers'
 import { memoryPeople, serverPeople } from './data/people'
 import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
@@ -53,6 +53,7 @@ import { Display } from './screens/Display'
 import { FamilyMove, MoveOut } from './screens/Transfer'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
+import { rememberedMe } from './app/myself'
 import { startUp, wakeServer } from './app/startup'
 import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
 import { useBack } from './ui/back'
@@ -760,8 +761,10 @@ function Root() {
         if (me && !introDone.current) setReady((r) => (r && !r.me ? { me, link: null } : r))
       },
       lost: () => native && lostMe() !== null,
+      moving: () => (native && movePending() ? rememberedMe() : null),
       // F-03: 해제돼 폰 사본이 비었으면 첫 화면을 O00r로
       revoked: () => {
+        markMovePending(false)
         markRevoked()
         setRevoked(true)
         setReady({ me: null, link: null })
