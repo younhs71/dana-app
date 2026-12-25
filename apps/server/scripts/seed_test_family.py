@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from dana import crypto, db, rows
 from dana.access import Actor, bypass
 from dana.erase import _person_tables
-from dana.models import Device
+from dana.models import Device, SymptomPhoto
 from dana.people import attach_device, create_person
 from dana.schema import TABLES
 
@@ -44,6 +44,7 @@ PEOPLE = (KID, MOM)
 def wipe(s: Session) -> None:
     """앞서 넣은 시험 가구를 지운다(기록 줄 → 연결 → 폰 → 사람 → 키)."""
     p, ap, cl = TABLES["person"], TABLES["alert_pref"], TABLES["care_link"]
+    s.execute(sa.delete(SymptomPhoto).where(SymptomPhoto.person_id.in_(PEOPLE)))
     for t in _person_tables():
         s.execute(t.delete().where(t.c.person_id.in_(PEOPLE)))
     s.execute(ap.delete().where(ap.c.receiver_id.in_(PEOPLE)))

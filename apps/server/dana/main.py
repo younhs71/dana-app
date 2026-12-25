@@ -33,6 +33,7 @@ from .routers import (
     notices,
     people,
     support,
+    symptom_photos,
     sync,
     transfers,
 )
@@ -89,6 +90,7 @@ app.include_router(download.router)
 app.include_router(metrics.router)
 app.include_router(drugs.router)
 app.include_router(support.router)
+app.include_router(symptom_photos.router)
 app.include_router(auto.router)
 app.include_router(diag.router)
 app.include_router(legal.router)

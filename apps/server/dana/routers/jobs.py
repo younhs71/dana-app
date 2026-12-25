@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, autofix, cost, crypto, drugs, erase, history, push, support
+from .. import alerts, autofix, cost, crypto, drugs, erase, history, push, support, symptom_photos
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -25,6 +25,8 @@ def tick(db: Session = Depends(get_db)) -> dict:
             out["erased"] = erase.purge(db)
             # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
             out["support_purged"] = support.purge(db)
+            # 지운 아픈 곳 기록의 사진(Blob까지)
+            out["photos_purged"] = symptom_photos.purge(db)
             # 운영자 묶음 메일(하루 한 번, 9시 뒤)
             out["support_digest"] = support.digest(db)
             # 오류 신고 자동 처리용 메일(설계안 v4.0): 신고마다 한 통

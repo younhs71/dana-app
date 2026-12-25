@@ -35,6 +35,7 @@ import { setNoticesApi, type NoticeItem } from './data/notices'
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { noteSettings } from './data/settings'
+import { demoPhone, setSymptomMedia } from './data/symptomMedia'
 import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
 import { noteSwitches } from './app/switches'
 import { noteDictVersion } from './data/drugDictStore'
@@ -700,6 +701,8 @@ function Root() {
   }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
+  // 아픈 곳 사진 · 동영상: 앱 안이면 서버 + 새 APK 플러그인, 캡처(?demo)는 고정 그림
+  useMemo(() => setSymptomMedia(native ? api : null, demo ? demoPhone() : undefined), [native, api, demo])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
   useMemo(() => setDocsApi(native ? api : null), [native, api])
   // 공지 · 홈 배너(B6): 앱 안이면 서버, 브라우저(개발)면 빈 목록(?demo만 견본)

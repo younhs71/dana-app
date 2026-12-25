@@ -6,6 +6,7 @@ import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
 import com.yoonmaru.dana.bridge.DanaCorePlugin
+import com.yoonmaru.dana.bridge.DanaMediaPlugin
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.net.NativeHttp
@@ -20,6 +21,7 @@ import kotlin.concurrent.thread
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(DanaCorePlugin::class.java)
+        registerPlugin(DanaMediaPlugin::class.java)
         // Capacitor가 화면 경로를 읽기 전에 판 정리(새 APK면 APK 화면부터, 불량 묶음이면 되돌리기)
         WebUpdater.onLaunch(this)
         super.onCreate(savedInstanceState)

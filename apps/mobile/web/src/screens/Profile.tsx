@@ -7,6 +7,7 @@ import type { Row } from '../bridge/core'
 import type { PhoneInfo } from '../data/people'
 import { faceLabel, GuardianFace, myFace } from '../ui/faces'
 import { Screen, useTestId } from '../ui/kit'
+import { DeviceVideos } from './SymptomMedia'
 import { accountLine, AccountSheet, useAccountStatus } from './Account'
 
 /**
@@ -387,6 +388,7 @@ export function ThisPhone(props: {
           },
         ]}
       />
+      <DeviceVideos />
     </Screen>
   )
 }

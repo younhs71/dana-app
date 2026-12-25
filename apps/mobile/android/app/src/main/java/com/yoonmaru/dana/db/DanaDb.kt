@@ -175,7 +175,8 @@ class DanaDb private constructor(context: Context) {
             columns.keys.forEach { db.delete(it, "1 = 1", emptyArray()) }
             db.execSQL("UPDATE outbox SET next_try_at = ?", arrayOf<Any>(keptAt))
             db.delete("sync_cursor", "1 = 1", emptyArray())
-            db.delete("local_meta", "key <> ?", arrayOf(META_SCHEMA))
+            // 아직 안 올린 아픈 곳 사진과 이 폰 동영상이 어느 기록 것인지도 안 보낸 기록처럼 남긴다
+            db.delete("local_meta", "key <> ? AND substr(key, 1, 6) <> 'media.'", arrayOf(META_SCHEMA))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -185,6 +186,12 @@ class DanaDb private constructor(context: Context) {
     fun metaDelete(key: String) {
         db.delete("local_meta", "key = ?", arrayOf(key))
     }
+
+    /** 앞 글자가 같은 열쇠들(아픈 곳 사진 · 동영상 `media.`) */
+    fun metaKeys(prefix: String): List<String> =
+        db.query("SELECT key FROM local_meta WHERE substr(key, 1, ?) = ?", arrayOf<Any>(prefix.length, prefix)).use {
+            generateSequence { if (it.moveToNext()) it.getString(0) else null }.toList()
+        }
 
     fun metaGet(key: String): String? = metaGet(db, key)
 

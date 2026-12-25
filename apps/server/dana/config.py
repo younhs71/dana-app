@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # 로컬·시험은 폴더
     apk_dir: str = "./var/apk"
     apk_blob_container: str = "dana-apk"
+    # 아픈 곳 사진(NFR-STO-001). Blob 계정은 화면 묶음과 같고 컨테이너는 비공개 dana-photos(infra/main.bicep)
+    photo_dir: str = "./var/photos"
+    photo_blob_container: str = "dana-photos"
     # 다운로드 페이지 '문의' 줄에 보일 연락 주소(mailto: 또는 https). 없으면 문의 글만 보인다. 배포 설정으로만 넣는다
     download_contact: str | None = None
 

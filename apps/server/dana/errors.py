@@ -118,6 +118,11 @@ SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
 SUPPORT_PHOTO = (413, "SUP0003", "사진은 {photo_max}장까지, 한 장 {photo_mb}MB 이하(jpeg · png · webp)")
 SUPPORT_BODY = (422, "SUP0004", "글은 {body_max}자까지 쓸 수 있어요")
+# 아픈 곳 사진(FR-SYE-006). 동영상은 서버에 오지 않는다
+SYM_NO_RECORD = (409, "SYM0001", "아픈 곳 기록이 아직 서버에 없어요")
+SYM_PHOTO = (413, "SYM0002", "사진은 {sym_photo_max}장까지, 한 장 {sym_photo_mb}MB 이하(jpeg)")
+SYM_PHOTO_NOT_FOUND = (404, "SYM0003", "없는 사진입니다")
+SYM_CONSENT = (403, "SYM0004", "사진 보관이 든 새 동의 문구에 동의해야 서버에 둘 수 있어요")
 # 동기화
 SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 

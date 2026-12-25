@@ -54,6 +54,7 @@ COLS: dict[str, str] = {
     "chat_room": "id person_id kind created_at deleted_at",
     "chat_message": "id person_id room_id sender_kind sender_id kind scenario_code subject_key state answer_type "
     "expires_at sent_at created_at updated_at updated_device deleted_at",
+    "symptom_photo": "id person_id record_id size created_at",
     "support_ticket": "ref_no person_id kind category status stage triage target_device created_at updated_at "
     "answered_at resolved_by auto_mailed_at",
     "support_device_info": "app_ver web_ver model os sent_at trail",
