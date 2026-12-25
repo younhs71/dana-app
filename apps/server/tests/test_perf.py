@@ -4,6 +4,7 @@
 PostgreSQL에서만(CI). 시험 서버(TestClient)라 네트워크 시간은 빠진 값이다.
 """
 
+import gc
 import os
 import statistics
 import time
@@ -122,8 +123,20 @@ def seed(mom: Phone, kid: str) -> None:
         assert all(r["status"] == "ok" for r in res), [r for r in res if r["status"] != "ok"][:2]
 
 
+@pytest.fixture
+def quiet_heap():
+    """앞 시험 수백 개가 남긴 객체(약 100만 개)를 전체 메모리 청소(약 0.6초) 대상에서 뺀다.
+
+    청소가 재는 도중 한 번 끼면 서버 속도와 상관없이 기준을 넘었다(12/26 main). 기준값과 요청은 그대로다.
+    """
+    gc.collect()
+    gc.freeze()
+    yield
+    gc.unfreeze()
+
+
 @pytest.mark.scenario("UT-SV-20")
-def test_six_months_stays_fast(family):  # noqa: ANN001, F811
+def test_six_months_stays_fast(family, quiet_heap):  # noqa: ANN001, F811
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
 
