@@ -8,7 +8,7 @@ import { makeCtx, renderWith } from './render'
 
 /** 2차 G7 아픈 곳 기록 시트(다나_2차기준_G6G8G7 3장) */
 describe('G7 아픈 곳 기록 시트', () => {
-  it('아래 시트로 열리고 이름표(screen-S1 · S1-…)는 그대로 · 얼마나 오래는 한 줄에서 펼침', async () => {
+  it('아래 시트로 열리고 이름표(screen-S1 · S1-…)는 그대로 · 얼마나 오래 칩은 늘 펼침', async () => {
     const ctx = makeCtx()
     const people = memoryPeople(ctx.store, ctx.me)
     const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
@@ -30,10 +30,8 @@ describe('G7 아픈 곳 기록 시트', () => {
     fireEvent.click(screen.getByTestId('S1-photo'))
     expect(screen.getByTestId('S1-photo-hint').textContent).toContain('다음 업데이트')
     expect(screen.queryByText(/곳과 세기만 고르면/)).toBeNull()
-    expect(screen.queryByRole('button', { name: '30분쯤' })).toBeNull()
-    fireEvent.click(screen.getByTestId('S1-lasted'))
-    fireEvent.click(screen.getByRole('button', { name: '30분쯤' }))
-    expect(screen.getByTestId('S1-lasted').textContent).toContain('얼마나 오래: 30분쯤')
+    expect(screen.queryByText(/바꿀 때만 눌러요/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '30분간' }))
     fireEvent.click(await screen.findByRole('button', { name: '시험곳' }))
     fireEvent.click(document.querySelector('.scale button, .level5 button') as HTMLButtonElement)
     await act(async () => {

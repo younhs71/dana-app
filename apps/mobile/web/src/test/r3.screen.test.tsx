@@ -122,8 +122,8 @@ describe('R1 지난 기록', () => {
   })
 })
 
-describe('D-053 · I-020 S1 얼마나 오래', () => {
-  it('고르지 않으면 지속 시간 없음(모름) — 30분으로 채우지 않음', async () => {
+describe('D-1225-02 S1 얼마나 오래(D-053 대체)', () => {
+  it("손대지 않으면 '잠깐'(5분) — 곳 기본값 30분으로 채우지 않음", async () => {
     const { ctx, me } = await solo()
     await ctx.store.write('symptom_place', {
       id: newId(),
@@ -140,8 +140,8 @@ describe('D-053 · I-020 S1 얼마나 오래', () => {
       fireEvent.click(screen.getByRole('button', { name: '기록하기' }))
     })
     const rec = (await ctx.store.select('symptom_record', { person_id: me }))[0]
-    expect(rec.duration_min).toBeNull()
-    expect(rec.duration_unknown).toBe(true)
+    expect(rec.duration_min).toBe(5)
+    expect(rec.duration_unknown).toBe(false)
   })
 })
 

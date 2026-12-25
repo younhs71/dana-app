@@ -1,12 +1,10 @@
 package com.yoonmaru.dana.push
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
-import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.R
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.sync.LocalStore
@@ -24,20 +22,20 @@ object NewsNotifier {
     fun showNew(context: Context, d: DanaDb) {
         val me = d.metaGet(LocalStore.META_ME) ?: return
         val last = d.metaGet(META_LAST)?.toLongOrNull() ?: (System.currentTimeMillis() - 6 * 3_600_000L)
-        val items = mutableListOf<Pair<String, Long>>()
+        val items = mutableListOf<Triple<String, Long, String>>()
         d.db.query(
-            "SELECT body, created_at FROM chat_message WHERE kind = 'news' AND person_id != ? " +
+            "SELECT body, created_at, person_id FROM chat_message WHERE kind = 'news' AND person_id != ? " +
                 "AND created_at > ? AND deleted_at IS NULL ORDER BY created_at LIMIT 5",
             arrayOf<Any?>(me, last)
         ).use { c ->
-            while (c.moveToNext()) items += c.getString(0) to c.getLong(1)
+            while (c.moveToNext()) items += Triple(c.getString(0), c.getLong(1), c.getString(2))
         }
         if (items.isEmpty()) return
         channel(context)
         val nm = context.getSystemService(NotificationManager::class.java)
-        for ((body, at) in items) {
+        for ((body, at, person) in items) {
             val id = (body + at).hashCode()
-            nm.notify(id, build(context, id, body))
+            nm.notify(id, build(context, id, body, OpenTarget.room(person), at))
         }
         d.metaPut(META_LAST, items.maxOf { it.second }.toString())
     }
@@ -48,6 +46,11 @@ object NewsNotifier {
             .notify(TEST_ID, build(context, TEST_ID, "알림 시험이에요. 이 알림이 보이면 가족 소식이 이 폰에 와요"))
     }
 
+    /** 앱으로 돌아오면 시험 알림은 할 일을 다 했다(아이콘 숫자가 남지 않게) */
+    fun clearTest(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(TEST_ID)
+    }
+
     private const val TEST_ID = 7_010
     private const val SUPPORT_ID = 7_011
     private const val NOTICE_ID = 7_012
@@ -56,37 +59,45 @@ object NewsNotifier {
     fun notice(context: Context) {
         channel(context)
         context.getSystemService(NotificationManager::class.java)
-            .notify(NOTICE_ID, build(context, NOTICE_ID, "다나 공지가 올라왔어요. 다나 소식 방에서 볼 수 있어요"))
+            .notify(
+                NOTICE_ID,
+                build(context, NOTICE_ID, "다나 공지가 올라왔어요. 다나 소식 방에서 볼 수 있어요", OpenTarget.NEWS)
+            )
     }
 
     /** '문의에 답이 왔어요' — 잠금 화면에는 앱 이름만(공개판), 본문에도 문의 내용은 없다 */
     fun support(context: Context) {
         channel(context)
         context.getSystemService(NotificationManager::class.java)
-            .notify(SUPPORT_ID, build(context, SUPPORT_ID, "문의에 답이 왔어요. 더보기 › 도움·문의에서 볼 수 있어요"))
+            .notify(
+                SUPPORT_ID,
+                build(context, SUPPORT_ID, "문의에 답이 왔어요. 더보기 › 도움·문의에서 볼 수 있어요", OpenTarget.HELP)
+            )
     }
 
-    private fun build(context: Context, id: Int, body: String) = NotificationCompat.Builder(context, CH)
-        .setSmallIcon(R.drawable.ic_stat_dana)
-        .setContentTitle(body.substringBefore('\n'))
-        .setContentText(body.substringAfter('\n', "").ifBlank { null })
-        .setContentIntent(
-            PendingIntent.getActivity(
-                context,
-                id,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    private fun build(
+        context: Context,
+        id: Int,
+        body: String,
+        target: String? = null,
+        at: Long = System.currentTimeMillis()
+    ): Notification {
+        val b = NotificationCompat.Builder(context, CH)
+            .setSmallIcon(R.drawable.ic_stat_dana)
+            .setContentTitle(body.substringBefore('\n'))
+            .setContentText(body.substringAfter('\n', "").ifBlank { null })
+            .setContentIntent(OpenTarget.open(context, id, target ?: OpenTarget.MY_ROOM))
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CH)
+                    .setSmallIcon(R.drawable.ic_stat_dana)
+                    .setContentTitle("다나")
+                    .build()
             )
-        )
-        .setAutoCancel(true)
-        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        .setPublicVersion(
-            NotificationCompat.Builder(context, CH)
-                .setSmallIcon(R.drawable.ic_stat_dana)
-                .setContentTitle("다나")
-                .build()
-        )
-        .build()
+        if (target != null) OpenTarget.mark(b, target, at)
+        return b.build()
+    }
 
     private fun channel(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(

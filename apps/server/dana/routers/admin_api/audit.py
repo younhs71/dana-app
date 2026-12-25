@@ -58,6 +58,7 @@ ACTION_WORD = {
     "setting_set": "설정값 고침",
     "apk_publish": "APK 판 공개",
     "apk_withdraw": "APK 판 중지",
+    "diag_read": "진단 조회(읽기)",
 }
 CI_ALIAS = "CI 자동"  # 사람이 아닌 자동 조치(admin_id 비움)
 ACCESS_WORD = {

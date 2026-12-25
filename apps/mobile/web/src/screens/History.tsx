@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp, useRows } from '../app/context'
+import { lastedText } from '../data/lasted'
 import { addDays, hhmm, isWord3, monthDay, notYet, sayTime, sev, WORD3 } from '../app/time'
 import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
@@ -645,7 +646,7 @@ export function PeriodView(props: {
                 </b>
                 <small>
                   {sayTime(String(r.started_at))}
-                  {r.duration_min ? ` · ${String(r.duration_min)}분쯤` : ''}
+                  {r.duration_min ? ` · ${lastedText(r.duration_min)}` : ''}
                 </small>
               </button>
             ))}

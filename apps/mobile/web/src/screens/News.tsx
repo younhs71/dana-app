@@ -1,3 +1,4 @@
+import { useSeen } from '../app/openTarget'
 import { useEffect, useState } from 'react'
 import { useApp } from '../app/context'
 import { now as nowMs } from '../app/clock'
@@ -58,6 +59,7 @@ const isApp = (n: NoticeItem) => Boolean(n.link) && n.link !== 'X14c'
 // ── X17 공지
 export function NoticeList(props: { onBack: () => void; open: (n: NoticeItem) => void }) {
   const { items, ready } = useNotices()
+  useSeen('seen_news')
   return (
     <Screen id="X17" title="공지" onBack={props.onBack}>
       {ready && items.length === 0 && <p className="sub center">지금 올라온 공지가 없어요</p>}
@@ -90,6 +92,7 @@ export function NoticeList(props: { onBack: () => void; open: (n: NoticeItem) =>
 // ── X17a 공지 보기
 export function NoticeView(props: { id: string; onBack: () => void; news: () => void }) {
   const { items, ready } = useNotices()
+  useSeen('seen_news')
   const n = items.find((x) => x.id === props.id)
   useEffect(() => {
     if (n) void markNoticeRead(n.id)
@@ -127,6 +130,7 @@ export function NewsRoom(props: {
   go: (n: NoticeItem) => void
 }) {
   const { items } = useNotices()
+  useSeen('seen_news')
   // 오래된 소식이 위, 새 소식이 아래(대화처럼)
   const flow = [...items].sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))
   return (

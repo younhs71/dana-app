@@ -23,6 +23,20 @@ import { PersonChips } from './PersonChips'
 import { nowDate } from '../app/clock'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel, fromMin, toMin } from '../app/timePick'
+import {
+  clockOf,
+  DIRECT,
+  endAt,
+  endChip,
+  firstEnd,
+  LASTED,
+  lastedText,
+  minutesBetween,
+  SHORT_MIN,
+  spanText,
+  STARTED,
+  UNKNOWN,
+} from '../data/lasted'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -72,21 +86,24 @@ function useNow(ms = 1000) {
   return now
 }
 
-/** S1 얼마나 오래(B4): 분. -1 = 아직 아파요(모름) */
-const LASTED = [
-  { value: 5, label: '잠깐' },
-  { value: 30, label: '30분쯤' },
-  { value: 60, label: '1시간쯤' },
-  { value: 180, label: '몇 시간' },
-  { value: -1, label: '아직 아파요' },
-]
-
-const START = [
-  { value: 0, label: '지금' },
-  { value: 30, label: '30분 전' },
-  { value: 60, label: '1시간 전' },
-  { value: -1, label: '오늘 아침' },
-]
+/** S1 · R3 '얼마나 오래' → 직접 ›: 끝난 시각(TP1c, 시작보다 뒤 ~ 지금) */
+function EndSheet(props: { start: Date; end: Date | null; onPick: (end: Date) => void; onClose: () => void }) {
+  const now = nowDate()
+  return (
+    <TimeSheet
+      title="언제 나았어요?"
+      sub={`시작(${ampmLabel(clockOf(props.start))})보다 뒤, 지금까지만 골라요`}
+      value={(props.end && clockOf(props.end)) ?? firstEnd(props.start, now) ?? clockOf(now)}
+      allow={(t) => endAt(props.start, t, now) !== null}
+      onClose={props.onClose}
+      onPick={(t) => {
+        const end = endAt(props.start, t, now)
+        if (end) props.onPick(end)
+        else props.onClose()
+      }}
+    />
+  )
+}
 
 /**
  * S1 아픈 곳 기록: 곳 · 세기만 고르면 기록하기(3번 안). 중요 증상 곳이면 S3.
@@ -103,11 +120,13 @@ export function SymptomRecord(props: {
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
-  // '직접 ›'(-2) → TP1c 시각 고르기(오늘 · 지난 시각만)
+  // '직접 ›' → TP1c 시각 고르기(오늘 · 지난 시각만)
   const [at, setAt] = useState<string | null>(null)
   const [pickWhen, setPickWhen] = useState(false)
-  const [lasted, setLasted] = useState<number | null>(null)
-  const [long, setLong] = useState(false)
+  // 손대지 않으면 '잠깐'(희성님 12/25, D-053 '모름' 대체). 직접 고르면 끝난 때를 들고 있다가 끝 − 시작으로 저장
+  const [lasted, setLasted] = useState(SHORT_MIN)
+  const [end, setEnd] = useState<Date | null>(null)
+  const [pickEnd, setPickEnd] = useState(false)
   const [needSev, setNeedSev] = useState(false)
   const [photoHint, setPhotoHint] = useState(false)
   const { tryLeave, guard } = useLeaveGuard(Boolean(place || word))
@@ -121,14 +140,27 @@ export function SymptomRecord(props: {
   const showSev = !step || stage === 'sev'
   const showWhen = !step || stage === 'when'
 
+  const startOf = (a: number, t: string | null, now = nowDate()) => {
+    if (a !== DIRECT || !t) return new Date(now.getTime() - a * 60_000)
+    const d = new Date(now)
+    d.setHours(Math.floor(toMin(t) / 60), toMin(t) % 60, 0, 0)
+    return d
+  }
+  const start = startOf(ago, at)
+  /** 시작을 바꿔 끝이 시작보다 앞서면 '잠깐'으로 */
+  function changeStart(a: number, t = at) {
+    setAgo(a)
+    setAt(t)
+    if (end && minutesBetween(startOf(a, t), end) < 1) {
+      setEnd(null)
+      setLasted(SHORT_MIN)
+    }
+  }
+
   async function save(important: boolean) {
     const now = nowDate()
-    const started =
-      ago === -2 && at
-        ? new Date(nowDate().setHours(Math.floor(toMin(at) / 60), toMin(at) % 60, 0, 0))
-        : ago === -1
-          ? new Date(nowDate().setHours(8, 0, 0, 0))
-          : new Date(now.getTime() - ago * 60_000)
+    const started = startOf(ago, at, now)
+    const minutes = lasted === DIRECT && end ? Math.max(1, minutesBetween(started, end)) : lasted
     // 검수 t1808 ①: 중요 증상은 세기 없이 바로 S3 — 고르지 않았으면 세기 모름(null), S3 끝난 뒤 물음
     const w = words.find((x) => x.value === word)
     const id = newId()
@@ -141,9 +173,8 @@ export function SymptomRecord(props: {
       severity_word: w?.value ?? null,
       started_at: (started > now ? now : started).toISOString(),
       timer_started_at: important ? now.toISOString() : null,
-      // D-053 · I-020: 고르지 않으면 지속 시간 없음 → '얼마나 오래인지 모름'(곳 기본값으로 채우지 않음)
-      duration_min: !important && lasted && lasted > 0 ? lasted : null,
-      duration_unknown: !important && !(lasted && lasted > 0),
+      duration_min: important ? null : minutes,
+      duration_unknown: false,
       local_date: todayIso(now),
       entered_by: app.me,
       entered_via: who.via,
@@ -163,7 +194,6 @@ export function SymptomRecord(props: {
     else props.onBack()
   }
 
-  const lastedLabel = LASTED.find((x) => x.value === lasted)?.label
   return (
     <TestScope id="S1">
       <Sheet
@@ -248,9 +278,10 @@ export function SymptomRecord(props: {
           <div>
             <p className="sym-label">언제부터</p>
             <Chips
-              options={[...START, { value: -2, label: ago === -2 && at ? ampmLabel(at) : '직접 ›' }]}
+              name="from"
+              options={[...STARTED, { value: DIRECT, label: ago === DIRECT && at ? `${ampmLabel(at)} ›` : '직접 ›' }]}
               value={ago}
-              onChange={(v) => (v === -2 ? setPickWhen(true) : setAgo(v))}
+              onChange={(v) => (v === DIRECT ? setPickWhen(true) : changeStart(v))}
             />
             {pickWhen && (
               <TimeSheet
@@ -260,17 +291,50 @@ export function SymptomRecord(props: {
                 max={nowHm()}
                 onClose={() => setPickWhen(false)}
                 onPick={(t) => {
-                  setAt(t)
-                  setAgo(-2)
+                  changeStart(DIRECT, t)
                   setPickWhen(false)
                 }}
               />
             )}
-            {/* 얼마나 오래는 한 줄 — 누르면 칩이 펼쳐짐(질문 수 줄이기) */}
-            <button className="tl tl-btn" data-testid="S1-lasted" aria-expanded={long} onClick={() => setLong(!long)}>
-              얼마나 오래: {lastedLabel ?? '모름'} · 바꿀 때만 눌러요
-            </button>
-            {long && <Chips options={LASTED} value={lasted} onChange={(v) => setLasted(lasted === v ? null : v)} />}
+          </div>
+        )}
+        {showWhen && (
+          <div>
+            <p className="sym-label">얼마나 오래</p>
+            <Chips
+              name="lasted"
+              options={[
+                ...LASTED,
+                {
+                  value: DIRECT,
+                  label: lasted === DIRECT && end ? endChip(end) : '직접 ›',
+                  off: !firstEnd(start, nowDate()), // 방금 시작이면 끝을 고를 구간이 없음
+                },
+              ]}
+              value={lasted}
+              onChange={(v) => {
+                if (v === DIRECT) return setPickEnd(true)
+                setLasted(v)
+                setEnd(null)
+              }}
+            />
+            {lasted === DIRECT && end && (
+              <p className="sym-span" data-testid="S1-span">
+                {spanText(minutesBetween(start, end))} 동안
+              </p>
+            )}
+            {pickEnd && (
+              <EndSheet
+                start={start}
+                end={end}
+                onClose={() => setPickEnd(false)}
+                onPick={(d) => {
+                  setEnd(d)
+                  setLasted(DIRECT)
+                  setPickEnd(false)
+                }}
+              />
+            )}
           </div>
         )}
         {showWhen && (
@@ -1160,7 +1224,7 @@ export function DayRecords(props: {
               <p className="sub">
                 {
                   r.duration_min
-                    ? `${String(r.duration_min)}분쯤`
+                    ? lastedText(r.duration_min)
                     : '얼마나 오래인지 모름' /* I-020: 묻지 않은 기록(아이 폰)도 */
                 }{' '}
                 · {r.entered_by === who.person ? '직접 적음' : `${josa(writerName(String(r.entered_by)), '가')} 대신`}
@@ -1334,20 +1398,31 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
   const [word, setWord] = useState(String(r.severity_word))
   const [at, setAt] = useState(start)
   const firstDur =
-    r.duration_unknown || r.duration_min === null || r.duration_min === undefined ? -1 : Number(r.duration_min) // D-053: 없으면 30으로 채우지 않음
+    r.duration_unknown || r.duration_min === null || r.duration_min === undefined ? UNKNOWN : Number(r.duration_min) // D-053: 없으면 30으로 채우지 않음
   const [dur, setDur] = useState<number>(firstDur)
+  const [pickEnd, setPickEnd] = useState(false)
+  /** 다섯 칩에 없는 길이 = 끝난 시각을 직접 고른 것 */
+  const direct = dur > 0 && !LASTED.some((x) => x.value === dur)
+  const end = direct ? new Date(at.getTime() + dur * 60000) : null
   const [sure, setSure] = useState(false)
   const minute = (d: Date) => Math.floor(d.getTime() / 60000)
   // I-009: 바뀐 것이 없으면 저장하지 않는다('고침' 표시가 붙지 않게)
   const same = word === String(r.severity_word) && minute(at) === minute(start) && dur === firstDur
   const future = at > nowDate()
-  const shift = (min: number) => setAt(new Date(at.getTime() + min * 60000))
+  /** 시작 시각을 바꾸면 직접 고른 끝은 그대로 두고 길이를 다시 셈. 끝이 시작보다 앞서면 '잠깐' */
+  const moveStart = (d: Date) => {
+    setAt(d)
+    if (!end) return
+    const n = minutesBetween(d, end)
+    setDur(n < 1 ? SHORT_MIN : n)
+  }
+  const shift = (min: number) => moveStart(new Date(at.getTime() + min * 60000))
   const setClock = (v: string) => {
     if (!v) return
     const [h, m] = v.split(':').map(Number)
     const d = new Date(at)
     d.setHours(h, m, 0, 0)
-    setAt(d)
+    moveStart(d)
   }
   const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
   const today = todayIso()
@@ -1361,8 +1436,8 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
       severity_word: w.value,
       started_at: at.toISOString(),
       local_date: todayIso(at),
-      duration_min: dur === -1 ? null : dur,
-      duration_unknown: dur === -1,
+      duration_min: dur === UNKNOWN ? null : dur,
+      duration_unknown: dur === UNKNOWN,
       // D-121: 서버에 한 번도 올라가지 않은 줄(이 폰에서만 쓰는 '나' 등)은 서버가 판을 올려 주지 않으므로
       // 폰에서 판을 하나 올려 '고침'이 보이게 한다. 서버는 이 열을 받지 않는다(SERVER_COLUMNS)
       ...(Number(r.seq ?? 0) === 0 ? { version: Number(r.version ?? 1) + 1 } : {}),
@@ -1421,18 +1496,33 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
         />
       )}
       <span className="label">얼마나 오래</span>
-      {/* B4 v4.9 R3: 칩 4개뿐(D-R16-02 '모름' 칩 뺌). 모름으로 남긴 기록은 아무 칩도 안 고른 채로 열리고, 안 고르면 모름 그대로 */}
+      {/* 명세 v4.45: S1과 같은 다섯 칩. 모름으로 남긴 기록은 아무 칩도 안 고른 채로 열리고, 안 고르면 모름 그대로 */}
       <Chips
-        className="fill dur"
+        className="dur"
+        name="lasted"
         options={[
-          { value: 10, label: '10분' },
-          { value: 30, label: '30분' },
-          { value: 60, label: '1시간' },
-          { value: 120, label: '더 길게' },
+          ...LASTED,
+          { value: DIRECT, label: end ? endChip(end) : '직접 ›', off: !direct && !firstEnd(at, nowDate()) },
         ]}
-        value={dur}
-        onChange={setDur}
+        value={direct ? DIRECT : dur}
+        onChange={(v) => (v === DIRECT ? setPickEnd(true) : setDur(v))}
       />
+      {direct && (
+        <p className="sym-span" data-testid="R3-span">
+          {spanText(dur)} 동안
+        </p>
+      )}
+      {pickEnd && (
+        <EndSheet
+          start={at}
+          end={end}
+          onClose={() => setPickEnd(false)}
+          onPick={(d) => {
+            setDur(minutesBetween(at, d))
+            setPickEnd(false)
+          }}
+        />
+      )}
       <span className="label">얼마나 아팠는지</span>
       <Chips
         className="fill num"

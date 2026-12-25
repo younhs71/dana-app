@@ -1,3 +1,4 @@
+import { lastedText } from './lasted'
 import type { Row } from '../bridge/core'
 import type { Store } from './store'
 import { localDay, sev } from '../app/time'
@@ -94,7 +95,7 @@ export function toCsv(data: Record<string, Record<string, unknown>[]>): string {
       String(r.local_date),
       time(r.started_at),
       '아픈 곳',
-      `${String(r.place_name ?? '')} · 세기 ${sev(r).replace('세기 ', '')}${r.duration_min ? ` · ${String(r.duration_min)}분` : ''}${r.memo ? ` · ${String(r.memo)}` : ''}`,
+      `${String(r.place_name ?? '')} · 세기 ${sev(r).replace('세기 ', '')}${r.duration_min ? ` · ${lastedText(r.duration_min)}` : ''}${r.memo ? ` · ${String(r.memo)}` : ''}`,
       VIA[String(r.entered_via)] ?? '',
     ])
   for (const n of data.no_symptom_day ?? [])

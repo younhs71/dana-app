@@ -38,6 +38,7 @@ import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
 import { ChatRoom, type ScenarioGo } from './screens/ChatRoom'
+import { parseOpen, useOpenTarget } from './app/openTarget'
 import { KidRoom } from './screens/KidRoom'
 import { WhoRecord } from './screens/GuardianHome'
 import { ChatKeep } from './screens/ChatKeep'
@@ -273,6 +274,16 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
     else open({ name: 'notices' })
   }
   const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
+  // D-1225-03: 폰 알림을 누르면 그 대화방으로(뒤로 → 대화 목록). 아이 폰(K4)은 이 화면을 쓰지 않는다
+  useOpenTarget((target) => {
+    const to = parseOpen(target, app.me)
+    if (!to) return
+    if (to === 'news' || to === 'help') return setStack([{ tab: 'C7' }, { name: to }])
+    // 그새 연결이 끊긴 사람이면 대화 목록만
+    if (!app.persons.some((p) => p.id === to.room)) return setStack([{ tab: 'C7' }])
+    app.setPerson(to.room)
+    setStack([{ tab: 'C7' }, { name: 'room' }])
+  })
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
   useBack(() => {

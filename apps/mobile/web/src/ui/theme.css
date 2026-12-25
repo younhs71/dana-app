@@ -1481,12 +1481,11 @@ textarea.field {
   color: #fff;
   padding: 9px 12px;
 }
-.tl-btn {
-  display: block;
-  background: none;
-  border: 0;
-  padding: 8px 0 0;
-  text-align: left;
+.sym-span {
+  margin: 6px 0 0;
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  color: var(--text);
 }
 .sym-foot {
   gap: 8px;
