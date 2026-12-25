@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Row } from '../bridge/core'
 import type { Invites } from '../data/invites'
+import { offlineAccount, type Account } from '../data/account'
 import { offlineTransfers, type Transfers } from '../data/transfers'
 import type { People } from '../data/people'
 import type { Store } from '../data/store'
@@ -14,6 +15,8 @@ export interface App {
   invites: Invites
   /** B2 새 폰으로 옮기기(X7t · O03a) */
   transfers: Transfers
+  /** IDN-3 Google 가입 · 쓰던 기록 불러오기 */
+  account: Account
   me: string | null
   setMe: (id: string) => void
   person: string | null // 지금 보는 사람(보호자는 바꿀 수 있음)
@@ -43,6 +46,7 @@ export function AppProvider(props: {
   people: People
   invites: Invites
   transfers?: Transfers
+  account?: Account
   me: string | null
   /** 처음 고른 사람(시험용, 없으면 나) */
   person?: string | null
@@ -103,6 +107,7 @@ export function AppProvider(props: {
     people: props.people,
     invites: props.invites,
     transfers: props.transfers ?? offlineTransfers,
+    account: props.account ?? offlineAccount,
     me,
     setMe: (id) => {
       rememberMe(id) // D-695-02: 다시 켤 때 '나'를 짐작하지 않게

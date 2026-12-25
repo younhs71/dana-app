@@ -135,3 +135,22 @@
   min-height: var(--h-input);
   font-size: var(--t-body-lg);
 }
+
+/* X7g 계정 */
+.acc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.acc-row > span {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.acc-note {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  margin: 0;
+  padding: 13px 4px;
+}

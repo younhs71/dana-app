@@ -19,7 +19,7 @@ import { TimeSheet, YearSheet } from '../ui/TimeSheet'
 import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
-import { ConsentTable } from './Onboarding'
+import { ConsentTable } from '../ui/ConsentTable'
 import { SHARE_KINDS } from '../ui/ShareConsent'
 import { PersonChips } from './PersonChips'
 import { ringLabel, useRingPrefs } from './Ring'
@@ -323,6 +323,7 @@ const KIND: Record<string, string> = {
   sensitive: '① 건강 정보(민감 정보) 수집·이용',
   overseas: '② 기록 보관 서버(국외) 이전',
   legal_rep: '법정대리인 확인',
+  account: '회원 가입(Google 계정)',
   share_guardian: '④ 가족과 기록 나누기', // D-116
 }
 
@@ -576,7 +577,7 @@ export function MyInfo(props: {
       <p className="section">동의</p>
       <div className="group">
         {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
-        {latest.size === 0 && canAgreeFirst && (
+        {!SHARE_KINDS.some((k) => latest.has(k)) && canAgreeFirst && (
           <div className="pad">
             <button className="btn small primary" data-testid="X7-agree" onClick={() => setFirst(true)}>
               동의하기
@@ -602,7 +603,8 @@ export function MyInfo(props: {
                 새 문구 동의
               </button>
             )}
-            {canManage && (
+            {/* 가입 동의는 여기서 거두지 않고 프로필 › 계정 › 연결 끊기로(끊으면 거둔 줄이 남는다) */}
+            {canManage && c.kind !== 'account' && (
               <button className="btn small" onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}>
                 {c.granted ? '거두기' : '다시 동의'}
               </button>
@@ -970,7 +972,7 @@ export function FamilyList(props: {
         </p>
       )}
       {props.move && moveTargets.length > 0 && (
-        // 명세 v4.21 X3 · B4 v4.17: 예전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
+        // 명세 v4.21 X3 · B4 v4.17: 이전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
         <div className="card row" data-testid="X7L-move">
           <span className="grow">
             <strong>새 폰 연결해 주기</strong>

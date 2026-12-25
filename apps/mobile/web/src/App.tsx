@@ -4,6 +4,8 @@ import { defaultApi } from './api/client'
 import { AppProvider, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
 import { demoInvites, offlineInvites, serverInvites } from './data/invites'
+import { demoAccount, offlineAccount, serverAccount } from './data/account'
+import { lostMe } from './data/lost'
 import { demoTransfers, offlineTransfers, serverTransfers } from './data/transfers'
 import { memoryPeople, serverPeople } from './data/people'
 import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } from './data/support'
@@ -20,6 +22,7 @@ import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmFull } from './screens/AlarmFull'
 import { MedHistory, TimeEdit } from './screens/MedEdit'
 import { AlarmSettings, FamilyList, MyInfo, PersonAlarm } from './screens/Settings'
+import { AccountScreen } from './screens/Account'
 import { Profile, ThisPhone, type InfoFocus } from './screens/Profile'
 import { PeopleList } from './screens/People'
 import { usePersonLook } from './data/personLook'
@@ -98,6 +101,7 @@ type Route =
         | 'chatKeep'
         | 'profile'
         | 'thisPhone'
+        | 'account'
     }
   | { name: 'info'; who?: string; focus?: InfoFocus }
   | { name: 'legal'; kind: DocKind | 'licenses' }
@@ -379,8 +383,12 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
               phones={() => open({ name: 'phones' })}
               connections={() => open({ name: 'familyList' })}
               thisPhone={() => open({ name: 'thisPhone' })}
+              account={() => open({ name: 'account' })}
+              onSwitched={() => setStack([{ tab: 'C7' }])}
             />
           )
+        case 'account':
+          return <AccountScreen onBack={back} />
         case 'thisPhone':
           // X7d 이 폰: X7의 '폰과 앱' · '새 폰으로 옮기기'를 옮김
           return (
@@ -675,6 +683,16 @@ function Root() {
     () => (native ? serverTransfers(api) : demo ? demoTransfers : offlineTransfers),
     [native, api, demo],
   )
+  // IDN-3 Google 가입 · 불러오기: 앱 안이면 서버, 캡처(?demo)는 고정 답(&account=record|taken|off)
+  const account = useMemo(
+    () =>
+      native
+        ? serverAccount(api)
+        : demo
+          ? demoAccount(new URLSearchParams(window.location.search).get('account'))
+          : offlineAccount,
+    [native, api, demo],
+  )
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
   if (demo) {
     const w = window as unknown as { __danaDemo?: { store: Store } }
@@ -738,6 +756,7 @@ function Root() {
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
         if (me && !introDone.current) setReady((r) => (r && !r.me ? { me, link: null } : r))
       },
+      lost: () => native && lostMe() !== null,
       // F-03: 해제돼 폰 사본이 비었으면 첫 화면을 O00r로
       revoked: () => {
         markRevoked()
@@ -761,6 +780,7 @@ function Root() {
       people={people}
       invites={invites}
       transfers={transfers}
+      account={account}
       me={ready.me}
       synced={synced}
     >
@@ -771,6 +791,7 @@ function Root() {
         <Onboarding
           link={ready.link}
           revoked={revoked}
+          lost={native ? lostMe() : null}
           onRestart={() => {
             clearRevoked()
             setRevoked(false)

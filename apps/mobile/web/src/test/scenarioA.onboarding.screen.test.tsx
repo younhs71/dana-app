@@ -72,15 +72,17 @@ describe('보호자 · 시작(OG1)', () => {
     await tap('O03-next')
     expect(at()).toBe('OG1')
   }
-  it('UT-OG1-02: 가족을 새로 등록할게요 → 다음 → OGN(누구를 챙기나요)', async () => {
+  it('UT-OG1-02: 제가 먼저 시작할게요 → 동의하고 가입 → OGN(누구를 챙기나요)', async () => {
     await toOG1()
-    fireEvent.click(screen.getByText('가족을 새로 등록할게요'))
+    fireEvent.click(screen.getByText('제가 먼저 시작할게요'))
+    await tap('OG1-agree')
     await tap('OG1-next')
     expect(at()).toBe('OGN')
   })
-  it('UT-OG1-04: 6자리 코드로 연결할게요 → 다음 → OGC 코드 칸', async () => {
+  it('UT-OG1-04: 환자가 이미 다나를 써요 → 동의하고 가입 → OGC 코드 칸', async () => {
     await toOG1()
-    fireEvent.click(screen.getByText('6자리 코드로 연결할게요'))
+    fireEvent.click(screen.getByText('환자가 이미 다나를 써요'))
+    await tap('OG1-agree')
     await tap('OG1-next')
     expect(at()).toBe('OGC')
     expect(screen.getByTestId('OGC-code')).toBeTruthy()
@@ -155,11 +157,11 @@ describe('동의(OP5a, 명세 v4.21: OP5를 합쳐 늘 나옴)', () => {
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
   }
-  it('UT-OP5-04 · IT-V4-061N: OP5a 혼자만 볼게요 → 나누기 동의 거절로 저장 → O10(가족 초대 없음)', async () => {
+  it('UT-OP5-04 · IT-V4-061N: OP5a 가입 없이 혼자 쓸게요 → 나누기 동의 거절로 저장 → O10(가족 초대 없음)', async () => {
     await toOP5()
     await tap('OP7-unknown')
     await tap('MN1-later')
-    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '혼자만 볼게요'
+    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '가입 없이 혼자 쓸게요'
     await waitFor(() => expect(at()).toBe('OP5a'))
     await tap('OP5a-alone')
     await waitFor(() => expect(at()).toBe('O10'))
@@ -168,24 +170,16 @@ describe('동의(OP5a, 명세 v4.21: OP5를 합쳐 늘 나옴)', () => {
     await toOP5a()
     expect(off('OP5a-next')).toBe(true)
   })
-  it('UT-OP5a-03: ①만 체크 → 비활성', async () => {
+  it('UT-OP5a-03 · UT-OP5a-04 · UT-OP5a-05: 동의 한 줄(⓪ · ① · ②를 자세히에서 모두 읽음) → 체크, 버튼 활성', async () => {
     await toOP5a()
-    await tap('OP5a-agree-sensitive')
-    expect(off('OP5a-next')).toBe(true)
-  })
-  it('UT-OP5a-04: ②만 체크 → 비활성', async () => {
-    await toOP5a()
-    await tap('OP5a-agree-overseas')
-    expect(off('OP5a-next')).toBe(true)
-  })
-  it('UT-OP5a-05: 모두 동의해요 → ①② 둘 다 체크, 버튼 활성', async () => {
-    await toOP5a()
-    await tap('OP5a-agree-all')
-    expect(screen.getByTestId('OP5a-agree-sensitive').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByTestId('OP5a-agree-overseas').getAttribute('aria-pressed')).toBe('true')
+    await tap('OP5a-agree-more')
+    for (const v of [/가입한 사람을 알아보고/, /약을 제때 챙기고/, /기록 보관 서버는 일본에/])
+      expect(screen.getByText(v)).toBeTruthy()
+    await tap('OP5a-agree')
+    expect(screen.getByTestId('OP5a-agree').getAttribute('aria-pressed')).toBe('true')
     expect(off('OP5a-next')).toBe(false)
   })
-  it('UT-OP5a-09: 동의하고 연결하기 → 사람·동의 저장 → OP11', async () => {
+  it('UT-OP5a-09: 동의하고 Google로 가입하기 → 사람·동의 저장 → OP11', async () => {
     const ctx = makeCtx()
     renderWith(<Onboarding onDone={vi.fn()} />, ctx)
     await tap('O00-next')
@@ -200,7 +194,7 @@ describe('동의(OP5a, 명세 v4.21: OP5를 합쳐 늘 나옴)', () => {
     await tap('OP7-unknown')
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
-    await tap('OP5a-agree-all')
+    await tap('OP5a-agree')
     await tap('OP5a-next')
     await waitFor(() => expect(at()).toBe('OP11'))
     expect((await ctx.store.select('person', {})).length).toBe(1)
@@ -216,7 +210,7 @@ describe('초대 코드 연결(OGC)', () => {
     await tap('O02-next')
     await tap('O03-guardian')
     await tap('O03-next')
-    await tap('OG1-code')
+    await tap('OG1-agree')
     await tap('OG1-next')
     expect(at()).toBe('OGC')
     return onDone
@@ -248,16 +242,16 @@ describe('초대 코드 연결(OGC)', () => {
     // 정의 v4.2 1.1: 보호자 길 코드는 보호자 초대만
     expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'guardian_phone' })
   })
-  it('UT-OGC-09 · IT-V4-043E: 환자예요 › 가족이 먼저 나를 등록했어요 › 코드 → 폰 연결 초대만 받고 인트로 끝(아이 화면 K1 · 가상 환자 방)', async () => {
+  it('UT-OGC-09 · IT-V4-043E: 초대를 받았어요 › 코드 → 폰 연결 초대로 이어지고 인트로 끝(아이 화면 K1 · 가상 환자 방)', async () => {
     const accept = ok('patient_phone')
     const onDone = vi.fn()
     renderWith(<Onboarding onDone={onDone} />, makeCtx(invitesOf(accept)))
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-registered']) await tap(id)
-    expect(at()).toBe('OG2p')
-    await type('OG2p-code', '123456')
-    await tap('OG2p-next')
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-invited']) await tap(id)
+    expect(at()).toBe('OGC')
+    await type('OGC-code', '123456')
+    await tap('OGC-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
-    expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'patient_phone' })
+    expect(accept).toHaveBeenCalledWith({ code: '123456' })
   })
   it('UT-OGC-10: 틀린 코드 → 오류 문구, 칸 유지', async () => {
     await toOGC(vi.fn(async () => Promise.reject(new InviteError(INVITE_ERRORS.FAM0003))))
