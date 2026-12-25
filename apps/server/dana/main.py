@@ -7,6 +7,7 @@ import logging
 import time
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -59,16 +60,30 @@ async def add_server_timing(request: Request, call_next):  # noqa: ANN001, ANN20
     return response
 
 
+def _load_policy():  # noqa: ANN202
+    db = session_factory()()
+    try:
+        return app_version.load_policy(db)
+    finally:
+        db.close()
+
+
+def _tally(status: int | str, path: str) -> None:
+    db = session_factory()()
+    try:
+        history.tally(db, status, path)
+    except Exception:  # noqa: BLE001 — 세기가 실패해도 응답은 그대로
+        log.warning("error_tally 실패")
+    finally:
+        db.close()
+
+
 @app.middleware("http")
 async def enforce_min_version(request: Request, call_next):  # noqa: ANN001, ANN201
     """앱 판이 정책보다 낮으면 업무 요청에 426. 판 머리글이 없는 요청(보호자 웹·운영 도구)은 통과."""
     ver = appver.parse(request.headers.get(appver.HEADER))
     if ver is not None and request.url.path.startswith("/v1/"):
-        db = session_factory()()
-        try:
-            policy = app_version.load_policy(db)
-        finally:
-            db.close()
+        policy = await run_in_threadpool(_load_policy)  # DB가 늦어도 다른 요청(healthz 포함)이 멈추지 않게
         if appver.needs_update(request.url.path, ver, policy.min_native):
             status, code, message = errors.UPDATE_REQUIRED
             request.state.dana_code = code  # A6 ⑫ 7일 건수
@@ -130,13 +145,7 @@ async def count_server_errors(request: Request, call_next):  # noqa: ANN001, ANN
     code = getattr(request.state, "dana_code", None)
     code = code if code and not code.startswith("ADM") and response.status_code < 500 else None
     if response.status_code >= 500 or code:
-        db = session_factory()()
-        try:
-            history.tally(db, code or response.status_code, request.url.path)
-        except Exception:  # noqa: BLE001 — 세기가 실패해도 응답은 그대로
-            log.warning("error_tally 실패")
-        finally:
-            db.close()
+        await run_in_threadpool(_tally, code or response.status_code, request.url.path)
     return response
 
 
