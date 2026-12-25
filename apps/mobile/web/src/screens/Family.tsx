@@ -121,8 +121,8 @@ export function FamilyInvite(props: { onBack: () => void }) {
           />
           {pause.stopped && pause.mine && (
             <p className="notice" data-testid="X3i-revive">
-              거둔 동의({pausedNames(pause.kinds)})가 있어요 · ④에 체크하면 가족과 기록을 나누려고 이 동의도 다시
-              해요(기록이 서버에 올라가요)
+              {pause.withdrawn ? '거둔' : '아직 안 한'} 동의({pausedNames(pause.kinds)})가 있어요 · ④에 체크하면 가족과
+              기록을 나누려고 이 동의도 {pause.withdrawn ? '다시 ' : ''}해요(기록이 서버에 올라가요)
             </p>
           )}
         </>
@@ -265,11 +265,19 @@ export function InviteAccept(props: {
             q={<>6자리 코드를 넣어 주세요</>}
             why={fill('상대 폰 더보기 › 가족 초대에 보여요 · {code_minutes}분')}
           />
-          <CodeInput value={code} onChange={setCode} label="초대 코드" />
+          <CodeInput
+            value={code}
+            onChange={(v) => {
+              setCode(v)
+              setError('')
+            }}
+            label="초대 코드"
+          />
           <ScanButton
             onText={(text) => {
               const t = tokenOf(text)
               if (!t) return setError('다나 초대 QR이 아니에요. 코드를 넣어 주세요')
+              setError('')
               setLink(t)
             }}
             onError={setError}

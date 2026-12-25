@@ -20,6 +20,7 @@ export function usePause(person: string | null | undefined) {
 /**
  * 동의문구 v4.0 3장 H1 · GM2 · C7 안내 한 줄. 거둔 줄이 있거나 보관한 기록이 있을 때만 보인다.
  * - 이 폰에서 거둠: '새 기록은 이 폰에만 · n개 · 다시 동의하는 곳'
+ * - 동의한 적 없음(가입 없이 혼자): 같은 안내에서 '동의를 거둬' · '다시'만 뺌
  * - 환자가 거둠(보호자 폰): '○○ 님이 기록 나눔을 멈췄어요(날짜) · 새 기록 · 알림이 오지 않아요'
  */
 export function ConsentPaused(props: { person: string | null | undefined; testid: string }) {
@@ -35,10 +36,13 @@ export function ConsentPaused(props: { person: string | null | undefined; testid
       </p>
     )
   }
+  // 동의한 적 없는 폰(가입 없이 혼자)에는 '거둬' · '다시'를 쓰지 않는다(D-1226-01)
+  const why = s.withdrawn ? '동의를 거둬 ' : ''
   return (
     <p className="notice" role="status" data-testid={props.testid}>
-      {s.held > 0 ? `동의를 거둬 이 폰에만 있는 기록이 ${s.held}개 있어요` : '동의를 거둬 새 기록은 이 폰에만 남아요'} ·{' '}
-      {CONSENT_PATH}에서 다시 동의하면 서버에 올라가요
+      {why}
+      {s.held > 0 ? `이 폰에만 있는 기록이 ${s.held}개 있어요` : '새 기록은 이 폰에만 남아요'} · {CONSENT_PATH}에서{' '}
+      {s.withdrawn ? '다시 ' : ''}동의하면 서버에 올라가요
     </p>
   )
 }

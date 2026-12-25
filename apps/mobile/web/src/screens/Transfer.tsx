@@ -30,6 +30,10 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
   const [err, setErr] = useState('')
   const [lockedUntil, setLockedUntil] = useState(0)
   const locked = lockedUntil > Date.now()
+  const typed = (v: string) => {
+    setCode(v)
+    setErr('')
+  }
   useEffect(() => {
     if (!lockedUntil) return
     const t = setTimeout(() => setLockedUntil(0), Math.max(0, lockedUntil - Date.now()))
@@ -80,8 +84,8 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
         q={<>이전 폰의 번호를 넣거나 QR을 찍어 주세요</>}
         why="이전 폰 › 더보기 › 프로필 › 이 폰에 보여요. 아이 폰은 보호자 폰 › 연결 관리에서 받아요."
       />
-      <CodeInput value={code} onChange={setCode} label="옮기기 번호" />
-      <ScanButton onText={(text) => claim({ qr: text })} onError={() => setErr(CAMERA_DENIED)} />
+      <CodeInput value={code} onChange={typed} label="옮기기 번호" />
+      <ScanButton onText={(text) => claim({ qr: text })} onError={(m) => setErr(m && CAMERA_DENIED)} />
       <p className="notice-box">
         <LineIcon name="phone" />
         이전 폰은 로그아웃돼요
@@ -205,8 +209,13 @@ export function MoveOut(props: { onBack: () => void }) {
         <p className="notice-box">옮기면 이 폰은 로그아웃돼요. 약 알람도 새 폰에서 울려요.</p>
         {(pause.stopped || pause.held > 0) && (
           <p className="notice" role="alert" data-testid="X7t-held">
-            {pause.held > 0 ? `이 폰에만 있는 기록 ${pause.held}개는` : '동의를 거둔 동안 적은 기록은'} 서버에 없어 새
-            폰으로 옮겨지지 않아요 · 옮기기 전에 {CONSENT_PATH}에서 다시 동의하면 올라간 뒤 함께 옮겨져요
+            {pause.held > 0
+              ? `이 폰에만 있는 기록 ${pause.held}개는`
+              : pause.withdrawn
+                ? '동의를 거둔 동안 적은 기록은'
+                : '이 폰에 적은 기록은'}{' '}
+            서버에 없어 새 폰으로 옮겨지지 않아요 · 옮기기 전에 {CONSENT_PATH}에서 {pause.withdrawn ? '다시 ' : ''}
+            동의하면 올라간 뒤 함께 옮겨져요
           </p>
         )}
         {/* 명세 v4.21 X7t: 번호 아래 한 줄 경고(일반 글 색, 주황 상자 아님) */}

@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const bridge = vi.hoisted(() => ({ scanQr: vi.fn() }))
+vi.mock('@capacitor/core', async (orig) => {
+  const m = (await orig()) as Record<string, unknown>
+  return { ...m, Capacitor: { ...(m.Capacitor as object), isNativePlatform: () => true } }
+})
+vi.mock('../bridge/core', async (orig) => ({
+  ...((await orig()) as object),
+  DanaCore: { appInfo: async () => ({ scanQr: true }), scanQr: bridge.scanQr },
+}))
+
+import { knownAccount, noteAccount, offlineAccount, type Account, type Found } from '../data/account'
+import { offlineInvites } from '../data/invites'
+import { NeedNetwork } from '../data/people'
+import { newId, setHeld } from '../data/store'
+import { InviteAccept } from '../screens/Family'
+import { Onboarding } from '../screens/Onboarding'
+import { Profile } from '../screens/Profile'
+import { MyInfo } from '../screens/Settings'
+import { MoveIn } from '../screens/Transfer'
+import { ConsentPaused } from '../ui/ConsentPaused'
+import { makeCtx, renderWith, type Ctx } from './render'
+import { selfCtx, settle } from './scenarioKit'
+
+/** 실기기 결함 D-1226-01~04(IDN-6, S22 plus 12/25) */
+const flush = (ms = 80) => act(async () => void (await settle(ms)))
+const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
+const KINDS = ['share', 'sensitive', 'overseas']
+const consents = async (ctx: Ctx, person: string, by: string, granted: boolean, at: string) => {
+  for (const kind of KINDS)
+    await ctx.store.write('consent', { id: newId(), person_id: person, given_by: by, kind, granted, at })
+}
+beforeEach(() => localStorage.clear())
+afterEach(() => {
+  setHeld(0)
+  vi.useRealTimers()
+})
+
+describe('D-1226-01 동의한 적 없는 폰에 "거둬"라고 하지 않는다', () => {
+  const line = async (ctx: Ctx, me: string, person = me) => {
+    const r = renderWith(<ConsentPaused person={person} testid="p" />, ctx, me, person)
+    await flush()
+    const t = screen.queryByTestId('p')?.textContent ?? ''
+    r.unmount()
+    return t
+  }
+  it('환자 혼자(가입 없이): 이 폰에만 있다는 사실만 · "거둬" "다시" 없음 / 동의했다 거두면 예전 글 그대로', async () => {
+    const { ctx, me } = await selfCtx()
+    await consents(ctx, me, me, false, '2026-12-25T00:00:00Z')
+    expect(await line(ctx, me)).toBe(
+      '새 기록은 이 폰에만 남아요 · 더보기 › 내 정보 › 동의에서 동의하면 서버에 올라가요',
+    )
+    setHeld(3)
+    expect(await line(ctx, me)).toBe(
+      '이 폰에만 있는 기록이 3개 있어요 · 더보기 › 내 정보 › 동의에서 동의하면 서버에 올라가요',
+    )
+    await consents(ctx, me, me, true, '2026-12-25T01:00:00Z')
+    await consents(ctx, me, me, false, '2026-12-25T02:00:00Z')
+    const t = await line(ctx, me)
+    expect(t).toContain('동의를 거둬 이 폰에만 있는 기록이 3개 있어요')
+    expect(t).toContain('다시 동의하면')
+  })
+  it('보호자만(가상 환자 · 아이): 보호자가 동의한 적 없으면 "거둬" 없음', async () => {
+    const { ctx, me } = await selfCtx(1975, '엄마')
+    const kid = newId()
+    await ctx.store.write('person', { id: kid, display_name: '하늘이', birth_year: 2016, phone_kind: 'none' })
+    await ctx.store.write('care_link', { id: newId(), person_id: kid, guardian_id: me, permission: 'manage' })
+    await consents(ctx, kid, me, false, '2026-12-25T00:00:00Z')
+    expect(await line(ctx, me, kid)).toMatch(/^새 기록은 이 폰에만 남아요/)
+  })
+  it('기본 정보의 동의 줄: 동의한 적 없으면 "동의 안 함 · 동의하기", 거뒀으면 "거둠 · 다시 동의"', async () => {
+    const { ctx, me } = await selfCtx()
+    await consents(ctx, me, me, false, '2026-12-25T00:00:00Z')
+    const r = renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    await flush()
+    expect(document.body.textContent).toContain('동의 안 함')
+    expect(document.body.textContent).not.toMatch(/거둠|거둔|다시 동의/)
+    fireEvent.click(screen.getAllByText('동의하기')[0])
+    await flush()
+    expect(screen.getByText('동의할까요?')).toBeTruthy()
+    r.unmount()
+    await consents(ctx, me, me, true, '2026-12-25T01:00:00Z')
+    await consents(ctx, me, me, false, '2026-12-25T02:00:00Z')
+    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    await flush()
+    expect(document.body.textContent).toContain('거둠')
+    expect(screen.getAllByText('다시 동의').length).toBe(3)
+  })
+})
+
+describe('D-1226-02 프로필 계정 줄', () => {
+  const nop = { info: vi.fn(), face: vi.fn(), phones: vi.fn(), connections: vi.fn(), thisPhone: vi.fn() }
+  const show = async (status: Account['status']) => {
+    const ctx = makeCtx(offlineInvites, { ...offlineAccount, available: async () => true, status })
+    await ctx.store.write('person', { id: 'me', display_name: '하늘이', relation: 'self', phone_kind: 'own' })
+    renderWith(<Profile onBack={vi.fn()} {...nop} />, ctx, 'me')
+    await screen.findByTestId('X7p-account')
+  }
+  const text = () => screen.getByTestId('X7p-account').textContent
+  it('답을 기다리는 동안: 처음이면 "확인하는 중…", 가입한 것을 알면 바로 "Google 연결됨", 다른 사람 것은 안 씀', async () => {
+    const wait = () => new Promise<never>(() => undefined)
+    noteAccount('other', true)
+    await show(wait)
+    expect(text()).toContain('확인하는 중…')
+    document.body.innerHTML = ''
+    noteAccount('me', true)
+    await show(wait)
+    expect(text()).toContain('Google 연결됨')
+  })
+  it('서버에 못 닿으면 안내하고, 화면을 나가지 않아도 저절로 다시 물어 바뀐다', async () => {
+    const status = vi.fn<Account['status']>().mockRejectedValueOnce(new NeedNetwork('x'))
+    status.mockResolvedValue({ linked: true })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await show(status)
+    await waitFor(() => expect(text()).toContain('지금은 확인할 수 없어요'))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3_100)))
+    expect(text()).toContain('Google 연결됨')
+    expect(knownAccount('me')).toEqual({ linked: true })
+  })
+})
+
+describe('D-1226-03 다시 깐 첫 실행의 기록 찾기', () => {
+  it('서버에 한 번 못 닿아도 다시 물어 O03r을 띄운다', async () => {
+    const found: Found = {
+      found: 'record',
+      ticket: 't',
+      person_id: 'old',
+      name: '하늘이',
+      as: 'patient',
+      last_saved_at: null,
+      old_phone: { last_seen_at: null },
+    }
+    const preview = vi.fn<Account['preview']>().mockRejectedValueOnce(new NeedNetwork('x')).mockResolvedValue(found)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const account = { ...offlineAccount, available: async () => true, silent: async () => 'x.e30.y', preview }
+    renderWith(<Onboarding onDone={vi.fn()} />, makeCtx(offlineInvites, account))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)))
+    expect(at()).toBe('O00')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3_100)))
+    expect(at()).toBe('O03r')
+    expect(preview).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('D-1226-04 QR 찍기에서 뒤로', () => {
+  const FAIL = 'QR을 읽지 못했어요'
+  const hide = (v: string) => {
+    Object.defineProperty(document, 'visibilityState', { value: v, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  /** 카메라가 열렸다가(화면 가려짐) 결과 없이 '실패'로 돌아옴 — S22에서 뒤로를 눌렀을 때 */
+  const backFromCamera = async () => {
+    hide('hidden')
+    hide('visible')
+    return { error: 'Internal error' }
+  }
+  const tap = async (id: string) => {
+    fireEvent.click(await screen.findByTestId(id))
+    await flush()
+  }
+  it('초대 코드: 카메라가 열렸다 돌아오면 안내 없음 · 못 열면 안내 · 다시 찍거나 번호를 쓰면 지움', async () => {
+    renderWith(<InviteAccept link={null} onBack={vi.fn()} onDone={vi.fn()} />, makeCtx())
+    const scan = (await screen.findByText('QR 찍기')).getAttribute('data-testid')!
+    bridge.scanQr.mockImplementationOnce(backFromCamera)
+    await tap(scan)
+    expect(document.body.textContent).not.toContain(FAIL)
+    bridge.scanQr.mockResolvedValueOnce({ error: 'unavailable' })
+    await tap(scan)
+    expect(document.body.textContent).toContain(FAIL)
+    fireEvent.change(screen.getByLabelText('초대 코드'), { target: { value: '1' } })
+    expect(document.body.textContent).not.toContain(FAIL)
+    bridge.scanQr.mockResolvedValueOnce({ error: 'unavailable' })
+    await tap(scan)
+    bridge.scanQr.mockResolvedValueOnce({ cancelled: true })
+    await tap(scan)
+    expect(document.body.textContent).not.toContain(FAIL)
+  })
+  it('새 폰으로 옮겨오기(O03a)도 같다', async () => {
+    renderWith(<MoveIn onBack={vi.fn()} noOld={vi.fn()} onDone={vi.fn()} />, makeCtx())
+    const scan = (await screen.findByText('QR 찍기')).getAttribute('data-testid')!
+    bridge.scanQr.mockImplementationOnce(backFromCamera)
+    await tap(scan)
+    expect(screen.queryByTestId('O03a-error')).toBeNull()
+    bridge.scanQr.mockResolvedValueOnce({ error: 'unavailable' })
+    await tap(scan)
+    expect(screen.getByTestId('O03a-error')).toBeTruthy()
+  })
+})
