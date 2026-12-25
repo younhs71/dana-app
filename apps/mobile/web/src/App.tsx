@@ -470,7 +470,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
         case 'records':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
         case 'trend':
-          // H2 '이번 주 복용' → 지난 기록 · 약 · 7일(R4w), '최근 아픈 곳' → 아픈 곳 · 30일(R2m) — 명세 v4.35
+          // H2 '7일 복용' → 지난 기록 · 약 · 7일(R4w), '최근 아픈 곳' → 아픈 곳 · 30일(R2m) — 명세 v4.35
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="trend" />
         case 'pains':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="pain" />

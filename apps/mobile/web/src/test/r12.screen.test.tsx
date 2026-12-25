@@ -45,7 +45,7 @@ describe('R12 뒤', () => {
   it('D-090 세기 말: 아이 · 어르신 3단계는 말, 성인은 n/5, 모름', () => {
     expect(sev({ severity: 1, severity_word: 'c_little' })).toBe('조금')
     expect(sev({ severity: 3, severity_word: 'e_quite' })).toBe('꽤')
-    expect(sev({ severity: 4, severity_word: 'a4' })).toBe('4/5')
+    expect(sev({ severity: 4, severity_word: 'a4' })).toBe('매우 심함 4/5')
     expect(sev({ severity: null, severity_word: null })).toBe('세기 모름')
   })
   it('UT-C9-04 · IT-R-111E D-091 조금 뒤에 직접 칸: 빈칸 · 0이면 꺼지고 안내', async () => {

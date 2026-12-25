@@ -95,7 +95,7 @@ describe('IT-R 아픈 곳 · 지난 기록', () => {
     renderWith(<SymptomRecord onBack={vi.fn()} onImportant={vi.fn()} editList={editList} />, ctx, me, me)
     await flush()
     expect(screen.getByTestId('S1-no-place').textContent).toContain('보이는 아픈 곳이 없어요')
-    await click(screen.getByText('아픈 곳 목록 고치기'))
+    await click(screen.getByLabelText('아픈 곳 목록 고치기'))
     expect(editList).toHaveBeenCalled()
   })
   it('IT-R-114E: 먹을 약 없던 날은 안내, 오늘 뒤 날짜는 눌러지지 않고 다음 주 길도 없다', async () => {

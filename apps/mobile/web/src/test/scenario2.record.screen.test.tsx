@@ -38,12 +38,12 @@ async function s1(opts: { onBack?: () => void; onImportant?: () => void; editLis
 describe('S1 아픈 곳 기록 (2차)', () => {
   it('UT-S1-04 · IT-R-120E: 세기만 고름 → 기록하기 비활성', async () => {
     await s1()
-    await click(screen.getByText('보통'))
+    await click(screen.getByText('심함'))
     expect(recordBtn().disabled).toBe(true)
   })
-  it('UT-S1-06: 세기는 5단계(1 아주 약해요 ~ 5 아주 심해요)', async () => {
+  it('UT-S1-06: 세기는 5단계(1 약함 ~ 5 극심)', async () => {
     await s1()
-    for (const w of ['아주 약해요', '약해요', '보통', '심해요', '아주 심해요']) expect(screen.getByText(w)).toBeTruthy()
+    for (const w of ['약함', '중간', '심함', '매우 심함', '극심']) expect(screen.getByText(w)).toBeTruthy()
     expect(document.querySelectorAll('.level5 button')).toHaveLength(5)
   })
   it('UT-S1-07: 아이(어린이 세기) → 조금·많이·아주 많이(1·3·5)', async () => {
@@ -69,7 +69,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
   it('UT-S1-09: 언제부터 "30분 전" → 시작 시각 = 지금 − 30분', async () => {
     const { ctx, me } = await s1()
     await click(screen.getByText('머리'))
-    await click(screen.getByText('보통'))
+    await click(screen.getByText('심함'))
     await click(screen.getByText('30분 전'))
     const t0 = Date.now()
     await click(recordBtn())
@@ -80,7 +80,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
   it('UT-S1-10: 처음 고른 것은 지금 · 잠깐, "1시간" → 60분, "오늘 아침" · "아직 아파요"는 없음', async () => {
     const { ctx, me } = await s1()
     await click(screen.getByText('머리'))
-    await click(screen.getByText('보통'))
+    await click(screen.getByText('심함'))
     expect(screen.getByRole('button', { name: '지금' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: '잠깐' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByText('오늘 아침')).toBeNull()
@@ -127,7 +127,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
   it('UT-S1-17: 아픈 곳 목록 고치기 → S9로', async () => {
     const editList = vi.fn()
     await s1({ editList })
-    await click(screen.getByText('아픈 곳 목록 고치기'))
+    await click(screen.getByLabelText('아픈 곳 목록 고치기'))
     expect(editList).toHaveBeenCalled()
   })
 })

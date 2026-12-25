@@ -87,7 +87,7 @@ describe('H2 홈 아래', () => {
     renderWith(home(), ctx, mom, mom)
     await settle()
     expect(screen.getByTestId('H1-recent').textContent).toContain('최근 아픈 곳')
-    expect(screen.getByTestId('H1-recent').textContent).toContain(`${String(place.name)} · 3/5`)
+    expect(screen.getByTestId('H1-recent').textContent).toContain(`${String(place.name)} · 심함 3/5`)
     cleanup()
     const kid = await memoryPeople(ctx.store, ctx.me).createOther({
       display_name: '하늘',
@@ -126,7 +126,7 @@ describe('H2 홈 아래', () => {
     expect(go).not.toHaveBeenCalled()
     expect(await screen.findByTestId('screen-F4')).toBeTruthy()
   })
-  it('UT-H2-03: 홈 아래 "이번 주 복용 · n번 중 m번"(점 칸 없음), 약이 없으면 줄이 없음', async () => {
+  it('UT-H2-03: 홈 아래 "7일 복용 · n번 중 m번"(점 칸 없음), 약이 없으면 줄이 없음', async () => {
     const { ctx, mom } = await people(false)
     renderWith(home(), ctx, mom, mom)
     await settle()
@@ -135,10 +135,10 @@ describe('H2 홈 아래', () => {
     await kidMorningDose(ctx, mom)
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-week').textContent).toContain('이번 주 복용')
+    expect(screen.getByTestId('H1-week').textContent).toContain('7일 복용')
     expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
   })
-  it('D-1225-05 · R-1225-02: "이번 주 복용"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
+  it('D-1225-05 · R-1225-02: "7일 복용"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
     const { ctx, mom } = await people(false)
     await kidMorningDose(ctx, mom)
     const [s] = await ctx.store.select('dose_schedule', { person_id: mom })
@@ -147,7 +147,7 @@ describe('H2 홈 아래', () => {
     await settle()
     expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
   })
-  it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → 아픈 곳 · 30일(R2m), "이번 주 복용" → 약 · 7일(R4w)로 서로 다른 화면', async () => {
+  it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → 아픈 곳 · 30일(R2m), "7일 복용" → 약 · 7일(R4w)로 서로 다른 화면', async () => {
     const { ctx, mom } = await people(false)
     await hurt(ctx, mom, 3, '배')
     await kidMorningDose(ctx, mom)

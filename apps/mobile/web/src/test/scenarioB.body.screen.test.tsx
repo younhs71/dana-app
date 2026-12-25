@@ -37,7 +37,7 @@ describe('S1 아픈 곳 기록', () => {
   it('UT-S1-05: 머리 → 3 보통 → 기록하기(탭 3번) → 저장되고 뒤로', async () => {
     const { ctx, me, onBack } = await s1()
     await click(rec('머리'))
-    await click(rec('보통'))
+    await click(rec('심함'))
     expect(recordBtn().disabled).toBe(false)
     await click(recordBtn())
     await waitFor(() => expect(onBack).toHaveBeenCalled())
@@ -67,7 +67,7 @@ describe('S1 아픈 곳 기록', () => {
     const { ctx, me } = await s1()
     const sync = vi.spyOn(ctx.store, 'sync')
     await click(rec('배'))
-    await click(rec('약해요'))
+    await click(rec('중간'))
     await click(recordBtn())
     await waitFor(async () => expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1))
     expect(sync).not.toHaveBeenCalled()

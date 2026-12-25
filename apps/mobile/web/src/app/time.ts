@@ -97,11 +97,16 @@ export const WORD3: Record<string, string> = {
 /** D-086: 고른 말이 3단계 척도(아이 · 어르신)인지 */
 export const isWord3 = (w: unknown): boolean => typeof w === 'string' && w in WORD3
 
+/** 어른 5단계 말(VDS, 희성님 12/25). 칸에는 숫자와 말, 기록에는 '심함 3/5' */
+export const WORD5 = ['약함', '중간', '심함', '매우 심함', '극심']
+
+export const scored = (n: number) => `${WORD5[n - 1] ? `${WORD5[n - 1]} ` : ''}${n}/5`
+
 /**
- * 아픈 곳 세기 말: 성인 '3/5', 아이 · 어르신 3단계는 말('많이', D-090), 세기 없이 적은 것은 '세기 모름'(검수 t1808 ①)
+ * 아픈 곳 세기 말: 성인 '심함 3/5', 아이 · 어르신 3단계는 말('많이', D-090), 세기 없이 적은 것은 '세기 모름'(검수 t1808 ①)
  */
 export function sev(r: Record<string, unknown>): string {
   if (r.severity === null || r.severity === undefined) return '세기 모름'
   if (isWord3(r.severity_word)) return WORD3[String(r.severity_word)]
-  return `${String(r.severity)}/5`
+  return scored(Number(r.severity))
 }

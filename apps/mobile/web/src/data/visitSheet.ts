@@ -1,4 +1,4 @@
-import { notYet, WORD3 } from '../app/time'
+import { notYet, WORD3, scored } from '../app/time'
 import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
 
@@ -18,11 +18,11 @@ export interface PlaceLine {
 
 export { isWord3 } from '../app/time'
 
-/** 한 장 '가장 셀 때': 세기 모름만 있으면 '모름', 3단계 척도는 말, 그 밖은 n/5 */
+/** 한 장 '가장 셀 때': 세기 모름만 있으면 '모름', 3단계 척도는 말, 그 밖은 '심함 3/5' */
 export function topText(p: { top: number; topWord?: string }): string {
   if (!p.top) return '모름'
   if (p.topWord && WORD3[p.topWord]) return WORD3[p.topWord]
-  return `${p.top}/5`
+  return scored(p.top)
 }
 
 export interface MedLine {

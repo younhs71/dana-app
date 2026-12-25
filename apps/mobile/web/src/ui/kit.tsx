@@ -454,6 +454,8 @@ export function Sheet(props: {
   screenId?: string
   /** 제목 줄 오른쪽 × (와이어프레임 B4 시트) */
   closeX?: boolean
+  /** 제목 줄 오른쪽 작은 버튼(S1 연필 = 목록 고치기) */
+  action?: ReactNode
 }) {
   // 아래에서 올라온 창이 열려 있으면 폰 뒤로 버튼은 창부터 닫는다
   useBack(() => {
@@ -473,6 +475,7 @@ export function Sheet(props: {
       >
         <h2>
           {props.title}
+          {props.action}
           {props.closeX && (
             <button className="close" aria-label="닫기" onClick={props.onClose}>
               ×
