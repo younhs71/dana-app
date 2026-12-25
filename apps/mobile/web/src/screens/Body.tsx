@@ -214,8 +214,8 @@ export function SymptomRecord(props: {
         screenId="S1"
         onClose={() => tryLeave(props.onBack)}
         action={
-          <button className="sheet-edit" aria-label="아픈 곳 목록 고치기" onClick={() => tryLeave(props.editList)}>
-            {PEN}
+          <button className="sheet-edit" onClick={() => tryLeave(props.editList)}>
+            아픈 곳 목록 고치기
           </button>
         }
       >
@@ -239,7 +239,7 @@ export function SymptomRecord(props: {
         {/* 곳 칩 한 줄 4칸. 고른 것 진한 면 */}
         {places.length === 0 && (
           <p className="notice" role="status" data-testid="S1-no-place">
-            보이는 아픈 곳이 없어요 · 위 연필(목록 고치기)에서 보이기를 켜 주세요
+            보이는 아픈 곳이 없어요 · 위 '아픈 곳 목록 고치기'에서 보이기를 켜 주세요
           </p>
         )}
         {showPlace && (

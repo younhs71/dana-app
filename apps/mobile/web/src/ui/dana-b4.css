@@ -443,5 +443,4 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .pain-card img { align-self: flex-end; height: 92%; width: auto; }
 .pain-card span { flex: 1; text-align: left; }
 .pain-card i { font-style: normal; }
-.sheet h2 .sheet-edit { float: right; width: 44px; height: 44px; margin: -10px -8px -10px 0; display: inline-grid; place-items: center; border: 0; background: none; color: var(--accent); }
-.sheet-edit .pen { width: 20px; height: 20px; }
+.sheet h2 .sheet-edit { float: right; margin-left: auto; min-height: 44px; margin-top: -10px; margin-bottom: -10px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-cap); font-weight: var(--w-heavy); white-space: nowrap; color: var(--accent); }

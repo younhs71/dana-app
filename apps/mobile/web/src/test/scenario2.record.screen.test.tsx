@@ -127,7 +127,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
   it('UT-S1-17: 아픈 곳 목록 고치기 → S9로', async () => {
     const editList = vi.fn()
     await s1({ editList })
-    await click(screen.getByLabelText('아픈 곳 목록 고치기'))
+    await click(screen.getByText('아픈 곳 목록 고치기'))
     expect(editList).toHaveBeenCalled()
   })
 })
