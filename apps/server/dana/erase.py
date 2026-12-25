@@ -187,6 +187,10 @@ def erase(db: Session, actor: Actor, person_id: str) -> datetime:
             dev.revoked_at = now
             dev.revoke_reason = "erase"
             dev.push_token = None
+        # P-7g: 모든 기록 지우기는 Google 연결도 닫는다(같은 계정으로 지운 기록을 불러오지 못하게, 줄은 남김)
+        from . import identity
+
+        identity.close(db, person_id, reason="erase", device_id=actor.device_id)
     return now + timedelta(days=_erase_days(db)[0])
 
 

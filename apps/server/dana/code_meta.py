@@ -32,6 +32,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "invite.permission": ("초대 · 줄 권한", "가족초대 OP11"),
     "invite.status": ("초대 · 상태", "초대 목록 · 관리자 가구"),
     "invite.kind": ("초대 · 종류", "가족초대 · 앱 추천 X15"),
+    "invite.via": ("초대 · 보낸 길", "가족 초대 F2 · OP11(Google 주소 초대 IDN-4)"),
     "consent.kind": ("동의 · 종류", "동의 화면 O08~O10"),
     "life_time.slot": ("생활 시간 · 칸", "생활 시간 OP · X5"),
     "busy_window.kind": ("바쁜 시간 · 종류", "생활 시간(학교 · 일)"),
@@ -124,7 +125,14 @@ _put("invite.role", _PHONE_ROLE)
 _put("invite.permission", _PERMISSION)
 _put(
     "invite.status",
-    [("open", "열림"), ("used", "씀"), ("expired", "기한 지남"), ("cancelled", "취소")],
+    [
+        ("open", "열림"),
+        ("used", "씀"),
+        ("expired", "기한 지남"),
+        ("cancelled", "취소"),
+        ("accepted", "수락함", "Google 주소 초대 · 보낸 쪽 마지막 확인 기다림(ACK)"),
+        ("declined", "거절함", "Google 주소 초대를 받은 쪽이 거절"),
+    ],
 )
 _put(
     "invite.kind",
@@ -141,6 +149,15 @@ _put(
         ("overseas", "국외 이전"),
         ("legal_rep", "법정대리인", "14세 미만"),
         ("share_guardian", "보호자와 나누기", "초대마다"),
+        ("account", "회원 가입", "Google 계정 연결 동의 ⓪(OP5a)"),
+    ],
+)
+_put(
+    "invite.via",
+    [
+        ("link", "링크 · 코드 · QR"),
+        ("account", "Google 주소로 초대", "주 연결 방법(설계 4.4)"),
+        ("request", "초대 부탁", "기록 없는 쪽이 요청"),
     ],
 )
 _put("life_time.slot", _SLOT)

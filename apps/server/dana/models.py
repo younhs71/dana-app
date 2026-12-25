@@ -45,7 +45,8 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # F-03: 왜 풀렸나 admin(운영자) / transfer(새 폰으로 옮김) / erase(모두 지우기). 풀린 폰은 DEV0003을 받는다
+    # F-03: 왜 풀렸나 admin(운영자) / transfer(새 폰으로 옮김) / erase(모두 지우기) /
+    # account(Google 계정으로 새 폰이 이어받음, 0057). 풀린 폰은 DEV0003을 받는다
     revoke_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # 앱이 보내는 판 머리글(X-Dana-App) 그대로. 누가 어느 판을 쓰는지 운영 확인용
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -521,7 +522,8 @@ class Transfer(Base):
     person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), index=True)
     from_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
     to_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
-    # qr / code / manual(운영자 수동, 관리자 6번 — 관리자 웹 P0) / family(가족 도움 M2, 정의 v4.2)
+    # qr / code / manual(운영자 수동, 관리자 6번 — 관리자 웹 P0) / family(가족 도움 M2, 정의 v4.2) /
+    # account(Google 계정으로 쓰던 기록 불러오기, 0057 — 5분 표, to_device_id = 받을 폰)
     method: Mapped[str | None] = mapped_column(String(10), nullable=True)
     token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     code_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
@@ -823,6 +825,63 @@ class SettingMeta(Base):
     description: Mapped[str] = mapped_column(String(200), default="")
     used_in: Mapped[str] = mapped_column(String(200), default="")
     # 공통 4열
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+# ── 회원 · Google 계정(묶음 IDN-1, 0057 · 설계 v4.1 5.1 · 데이터 사전 v4.23). 서버에만 둔다(폰 사본 없음).
+# 회원 줄은 Google을 연결하는 순간에만 생긴다(기존 사람 줄에 채우는 이관 없음). 권한 · RLS · 암호 키는 계속 사람 단위
+
+
+class Account(Base):
+    """다나 회원(내부 번호, 화면에 안 보임). active / closed(연결 끊기 · 모든 기록 지우기)"""
+
+    __tablename__ = "account"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    status: Mapped[str] = mapped_column(String(10), default="active")
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class AccountIdentity(Base):
+    """인증수단 한 줄. Google sub는 HMAC-SHA256(IDENTITY_PEPPER)만, 이메일은 가린 값의 암호문만 둔다.
+    살아 있는 줄(revoked_at 없음)은 (provider, subject_hash)마다 하나 · 회원당 제공자별 하나"""
+
+    __tablename__ = "account_identity"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    account_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("account.id"))
+    provider: Mapped[str] = mapped_column(String(20), default="google")
+    subject_hash: Mapped[str] = mapped_column(String(64))
+    # 가린 이메일(yo***@gmail.com)을 연결한 사람의 키로 암호화(E). 원문 이메일 · 이름 · 사진은 두지 않는다
+    email_hint: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    linked_device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
+    linked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_auth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # user(본인이 끊음) / admin / erase(모든 기록 지우기)
+    revoke_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class AccountPerson(Base):
+    """회원-사람 연결. 살아 있는 줄(ended_at 없음)은 사람마다 하나 · MVP는 회원마다도 하나(회원 1 : 사람 1)"""
+
+    __tablename__ = "account_person"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    account_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("account.id"))
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()
