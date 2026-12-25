@@ -21,7 +21,7 @@ const lockMs = () => setting('invite_code_minutes') * 60 * 1000
  * (환자 · 보호자 = 대화 목록 C7/G5, 아이 폰 = 아이 화면). 알람 7일치는 받기 뒤 폰이 다시 예약한다.
  */
 
-/** O03a 새 폰: 이전 폰의 번호나 QR을 넣는다 */
+/** O03a 새 폰: 이전 폰의 번호를 넣거나 QR을 찍는다 */
 export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: () => void }) {
   const fill = useFill()
   const app = useApp()
@@ -77,7 +77,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
     >
       <Ask
         kicker="새 폰으로 옮겨오기"
-        q={<>이전 폰의 번호나 QR을 넣어 주세요</>}
+        q={<>이전 폰의 번호를 넣거나 QR을 찍어 주세요</>}
         why="이전 폰 › 더보기 › 프로필 › 이 폰에 보여요. 아이 폰은 보호자 폰 › 연결 관리에서 받아요."
       />
       <CodeInput value={code} onChange={setCode} label="옮기기 번호" />
