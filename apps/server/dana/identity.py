@@ -1,0 +1,464 @@
+"""Google 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기 (묶음 IDN-1, 설계 v4.1 2 · 5장 · 아키텍처 P-7).
+
+- 평소 세션은 지금처럼 기기 열쇠(Bearer). Google은 '사람을 다시 찾는 열쇠'로만 더한다(P-7a · P-7b).
+- 서버가 Google ID 토큰을 직접 검증한다: 구글 공개키 서명 · aud(다나 클라이언트 ID) · iss · 만료(Firebase Auth 안 씀).
+  토큰 · 이메일 원문은 저장하지 않고 로그 · 주소에도 남기지 않는다. sub는 HMAC-SHA256(IDENTITY_PEPPER)만 둔다.
+- 회원 줄(account · account_identity · account_person)은 연결하는 순간에만 생긴다.
+  기존 사람 · 폰 · 가족 줄은 안 건드린다.
+- 자동 병합 없음(P-7e): 이미 다른 사람에게 묶인 계정이면 멈춘다
+  (IDN0002, 같은 역할이면 '예전 기록으로 돌아가기' 가능 표시).
+- 불러오기(P-7f): 새 폰(사람 없음)이 ID 토큰으로 찾은 사람 요약 + 5분 표를 받고(preview), 표로 그 사람 · 역할에 잇는다.
+  같은 역할의 예전 폰은 풀린다(revoke_reason account). 서버에 올라간 기록까지만 돌아온다(마지막 저장 시각을 보여 줌).
+- 시험은 가짜 검증기(FakeVerifier)를 쓴다. 운영 코드는 GoogleVerifier만 쓴다.
+"""
+
+import hashlib
+import hmac
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Protocol
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from . import crypto, errors, history, people, rows
+from . import schema_spec as spec
+from .access import Actor, bypass, set_session
+from .config import settings
+from .models import Account, AccountIdentity, AccountPerson, Device, Transfer
+from .schema import TABLES
+
+PROVIDER = "google"
+TICKET_MINUTES = 5  # 불러오기 표: 보여 준 사람이 맞는지 확인하는 동안만(설계 5.3 '5분 표', 기술 상수)
+_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+
+
+@dataclass(frozen=True)
+class Claims:
+    sub: str
+    email: str | None
+    email_verified: bool
+
+
+class Verifier(Protocol):
+    def verify(self, id_token: str, audiences: list[str]) -> Claims: ...
+
+
+class GoogleVerifier:
+    """구글 공개키로 서명 · aud · iss · 만료를 확인한다(google-auth). 실패는 모두 ValueError"""
+
+    def verify(self, id_token: str, audiences: list[str]) -> Claims:
+        from google.auth.transport import requests as greq
+        from google.oauth2 import id_token as gid
+
+        info = gid.verify_oauth2_token(id_token, greq.Request(), audience=audiences, clock_skew_in_seconds=10)
+        if info.get("iss") not in _ISSUERS or not info.get("sub"):
+            raise ValueError("iss · sub")
+        return Claims(str(info["sub"]), info.get("email"), bool(info.get("email_verified")))
+
+
+class FakeVerifier:
+    """시험 전용: 'fake:<sub>:<email>' 형식만 받는다(나머지는 검증 실패). 운영에서는 쓰지 않는다"""
+
+    def verify(self, id_token: str, audiences: list[str]) -> Claims:
+        parts = id_token.split(":", 2)
+        if len(parts) != 3 or parts[0] != "fake" or not parts[1] or not audiences:
+            raise ValueError("가짜 토큰 형식")
+        return Claims(parts[1], parts[2] or None, True)
+
+
+VERIFIER: Verifier = GoogleVerifier()
+
+
+def _audiences() -> list[str]:
+    return [x.strip() for x in (settings().google_client_ids or "").split(",") if x.strip()]
+
+
+def _pepper() -> bytes:
+    if not settings().identity_on:
+        raise errors.fail(errors.IDN_OFF)
+    return (settings().identity_pepper or "").encode()
+
+
+def subject_hash(sub: str) -> str:
+    return hmac.new(_pepper(), f"{PROVIDER}:{sub}".encode(), hashlib.sha256).hexdigest()
+
+
+def email_hash(email: str) -> str:
+    """Google 주소 초대(invite.target_hash, IDN-4)와 같은 규칙: 소문자 · 앞뒤 공백 뺀 주소의 HMAC"""
+    return hmac.new(_pepper(), f"email:{email.strip().lower()}".encode(), hashlib.sha256).hexdigest()
+
+
+def mask_email(email: str | None) -> str | None:
+    """yo***@gmail.com. 화면 표시용(원문은 저장하지 않는다)"""
+    if not email or "@" not in email:
+        return None
+    local, _, domain = email.strip().lower().partition("@")
+    return f"{local[:2] if len(local) > 2 else local[:1]}***@{domain}"
+
+
+def check(id_token: str) -> Claims:
+    """ID 토큰 검증. 준비 전이면 IDN0005, 실패면 IDN0001(이유는 응답에 담지 않는다)"""
+    _pepper()
+    try:
+        return VERIFIER.verify(id_token, _audiences())
+    except Exception as e:  # noqa: BLE001 — 서명 · 만료 · 형식 · 네트워크 모두 같은 답
+        raise errors.fail(errors.IDN_TOKEN_BAD) from e
+
+
+# ── 조회 ─────────────────────────────────────────────────────────────────────
+
+
+def _live_identity(db: Session, shash: str) -> AccountIdentity | None:
+    return db.scalar(
+        sa.select(AccountIdentity).where(
+            AccountIdentity.provider == PROVIDER,
+            AccountIdentity.subject_hash == shash,
+            AccountIdentity.revoked_at.is_(None),
+        )
+    )
+
+
+def _live_link_of_account(db: Session, account_id: str) -> AccountPerson | None:
+    return db.scalar(
+        sa.select(AccountPerson).where(AccountPerson.account_id == account_id, AccountPerson.ended_at.is_(None))
+    )
+
+
+def _live_link_of_person(db: Session, person_id: str) -> AccountPerson | None:
+    return db.scalar(
+        sa.select(AccountPerson).where(AccountPerson.person_id == person_id, AccountPerson.ended_at.is_(None))
+    )
+
+
+def _identity_of_account(db: Session, account_id: str) -> AccountIdentity | None:
+    return db.scalar(
+        sa.select(AccountIdentity).where(
+            AccountIdentity.account_id == account_id,
+            AccountIdentity.provider == PROVIDER,
+            AccountIdentity.revoked_at.is_(None),
+        )
+    )
+
+
+def _alive(db: Session, person_id: str) -> bool:
+    p = TABLES["person"]
+    with bypass(db):
+        return db.execute(sa.select(p.c.id).where(p.c.id == person_id, p.c.deleted_at.is_(None))).first() is not None
+
+
+def _last_device(db: Session, person_id: str, *, live: bool) -> Device | None:
+    q = sa.select(Device).where(Device.person_id == person_id, Device.role.is_not(None))
+    q = q.where(~Device.token_hash.startswith("server-"))
+    if live:
+        q = q.where(Device.revoked_at.is_(None))
+    return db.scalar(q.order_by(Device.created_at.desc()).limit(1))
+
+
+def role_of(db: Session, person_id: str) -> str:
+    """새 폰이 붙을 폰 역할(device.role) = 그 사람이 마지막으로 쓰던 폰의 역할. 폰 줄이 없으면 guardian_phone"""
+    dev = _last_device(db, person_id, live=False)
+    return str(dev.role) if dev is not None and dev.role else "guardian_phone"
+
+
+def _cared(db: Session, person_id: str) -> str | None:
+    """이 사람이 챙기는 다른 사람(보호자면 그 환자 id)"""
+    cl = TABLES["care_link"]
+    with bypass(db):
+        other = db.execute(
+            sa.select(cl.c.person_id).where(
+                cl.c.guardian_id == person_id, cl.c.person_id != person_id, cl.c.deleted_at.is_(None)
+            )
+        ).scalar()
+    return str(other) if other else None
+
+
+def who(db: Session, person_id: str) -> str:
+    """화면에 말하는 역할: 다른 사람을 챙기면 guardian, 아니면 patient(방 구조 설계 R-01)"""
+    return "guardian" if _cared(db, person_id) else "patient"
+
+
+def _family_count(db: Session, person_id: str) -> int:
+    """이어진 가족 수(어느 쪽이 보호자든, 자기 자신 빼고)"""
+    cl = TABLES["care_link"]
+    with bypass(db):
+        rows_ = db.execute(
+            sa.select(cl.c.guardian_id, cl.c.person_id).where(
+                sa.or_(cl.c.guardian_id == person_id, cl.c.person_id == person_id), cl.c.deleted_at.is_(None)
+            )
+        ).all()
+    others = {str(g) if str(p) == person_id else str(p) for g, p in rows_} - {person_id}
+    return len(others)
+
+
+def _last_saved(db: Session, person_id: str) -> datetime | None:
+    """서버에 마지막으로 올라간 기록 시각(P-7f: 폰에만 있던 기록은 약속하지 않는다)"""
+    latest: datetime | None = None
+    with bypass(db):
+        for name in sorted(spec.HEALTH):
+            t = TABLES[name]
+            v = db.execute(sa.select(sa.func.max(t.c.updated_at)).where(t.c.person_id == person_id)).scalar()
+            v = rows._aware(v) if v is not None else None
+            if v is not None and (latest is None or v > latest):
+                latest = v
+    return latest
+
+
+def _room_name(db: Session, person_id: str) -> str:
+    """찾은 기록의 방 이름: 환자면 '○○ 방', 보호자면 챙기는 환자의 방"""
+    from . import alerts
+
+    target = _cared(db, person_id) or person_id
+    with bypass(db):
+        name = alerts._name(db, target)
+    return f"{name} 방" if name else ""
+
+
+def status(db: Session, actor: Actor) -> dict:
+    """X7g '계정': 이 폰의 사람이 Google에 연결돼 있나(가린 주소 · 연결한 때)"""
+    if not actor.person_id:
+        return {"linked": False}
+    ap = _live_link_of_person(db, actor.person_id)
+    ident = _identity_of_account(db, ap.account_id) if ap else None
+    if ident is None:
+        return {"linked": False}
+    return {
+        "linked": True,
+        "provider": PROVIDER,
+        "email_hint": _open_hint(db, actor.person_id, ident),
+        "linked_at": rows.to_json("timestamptz", ident.linked_at),
+    }
+
+
+def _open_hint(db: Session, person_id: str, ident: AccountIdentity) -> str | None:
+    if not ident.email_hint:
+        return None
+    try:
+        return crypto.decrypt(
+            crypto.keys_for(db, person_id, create=False), "account_identity", "email_hint", ident.id, ident.email_hint
+        )
+    except (KeyError, ValueError):
+        return None
+
+
+# ── 연결 (가입) ──────────────────────────────────────────────────────────────
+
+
+def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
+    """POST /v1/identity/google: 이 폰의 사람에 Google 계정을 잇는다. 같은 계정 다시 보내면 성공(멱등)"""
+    if not actor.person_id or not device.role:
+        raise errors.fail(errors.NO_PERSON)
+    if actor.is_child_phone:
+        raise errors.fail(errors.IDN_CHILD_PHONE)
+    me = actor.person_id
+    claims = check(id_token)
+    shash = subject_hash(claims.sub)
+    now = rows.now()
+    ident = _live_identity(db, shash)
+    if ident is not None:
+        ap = _live_link_of_account(db, ident.account_id)
+        if ap is not None and str(ap.person_id) == me:
+            ident.last_auth_at = now
+            history.trace(db, f"identity:{ident.account_id}", "identity_link", device_id=actor.device_id, ref="again")
+            return {**status(db, actor), "created": False}
+        other = str(ap.person_id) if ap is not None else None
+        same_role = bool(other and _alive(db, other) and who(db, other) == who(db, me))
+        history.trace(db, f"identity:{ident.account_id}", "identity_conflict", device_id=actor.device_id, ok=False)
+        raise errors.fail(errors.IDN_TAKEN, can_return=same_role)
+    if _live_link_of_person(db, me) is not None:
+        raise errors.fail(errors.IDN_PERSON_HAS)
+
+    acc = Account(status="active")
+    db.add(acc)
+    db.flush()
+    ident = AccountIdentity(
+        account_id=acc.id,
+        provider=PROVIDER,
+        subject_hash=shash,
+        linked_device_id=actor.device_id,
+        linked_at=now,
+        last_auth_at=now,
+    )
+    db.add(ident)
+    db.flush()
+    hint = mask_email(claims.email)
+    if hint:
+        ident.email_hint = crypto.encrypt(crypto.keys_for(db, me), "account_identity", "email_hint", ident.id, hint)
+    db.add(AccountPerson(account_id=acc.id, person_id=me))
+    db.flush()
+    history.trace(db, f"identity:{acc.id}", "identity_link", device_id=actor.device_id)
+    return {**status(db, actor), "created": True}
+
+
+def unlink(db: Session, actor: Actor) -> dict:
+    """DELETE /v1/identity/google: 연결 끊기(P-7g). 가족과 이어진 동안은 거절. 연결이 없으면 그대로 성공"""
+    me = people_required(actor)
+    ap = _live_link_of_person(db, me)
+    if ap is None:
+        return {"linked": False}
+    if _family_count(db, me) > 0:
+        raise errors.fail(errors.IDN_FAMILY_LINKED)
+    close(db, me, reason="user", device_id=actor.device_id)
+    return {"linked": False}
+
+
+def people_required(actor: Actor) -> str:
+    if not actor.person_id:
+        raise errors.fail(errors.NO_PERSON)
+    return actor.person_id
+
+
+def close(db: Session, person_id: str, *, reason: str, device_id: str | None = None) -> bool:
+    """사람의 회원 연결을 닫는다(끊기 user · 모든 기록 지우기 erase · 운영 admin). 줄은 지우지 않고 끝난 때만 적는다"""
+    ap = _live_link_of_person(db, person_id)
+    if ap is None:
+        return False
+    now = rows.now()
+    ap.ended_at = now
+    for ident in db.scalars(
+        sa.select(AccountIdentity).where(
+            AccountIdentity.account_id == ap.account_id, AccountIdentity.revoked_at.is_(None)
+        )
+    ):
+        ident.revoked_at = now
+        ident.revoke_reason = reason
+    acc = db.get(Account, ap.account_id)
+    if acc is not None and acc.status == "active":
+        acc.status = "closed"
+        acc.closed_at = now
+    history.trace(db, f"identity:{ap.account_id}", "identity_unlink", device_id=device_id, ref=reason)
+    return True
+
+
+# ── 쓰던 기록 불러오기 (새 폰) ────────────────────────────────────────────────
+
+
+def _invite_waiting(db: Session, email: str | None, verified: bool) -> bool:
+    """이 Google 주소로 온 열린 초대가 있나(Google 주소 초대는 IDN-4에서 만든다 — 지금은 늘 없음)"""
+    if not email or not verified:
+        return False
+    inv = TABLES["invite"]
+    with bypass(db):
+        q = sa.select(inv.c.id).where(
+            inv.c.target_hash == email_hash(email),
+            inv.c.status == "open",
+            inv.c.deleted_at.is_(None),
+            inv.c.link_expires_at > rows.now(),
+        )
+        return db.execute(q.limit(1)).first() is not None
+
+
+def preview(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
+    """POST /v1/identity/restore/preview: 사람 없는 폰이 Google로 로그인 → 서버가 가른다(전체 흐름 B4).
+
+    found = record(쓰던 기록 있음: 요약 + 5분 표) / invite(이 주소로 온 초대 있음) / none(처음)."""
+    if actor.person_id:
+        raise errors.fail(errors.PERSON_ALREADY)
+    claims = check(id_token)
+    ident = _live_identity(db, subject_hash(claims.sub))
+    ap = _live_link_of_account(db, ident.account_id) if ident is not None else None
+    pid = str(ap.person_id) if ap is not None else None
+    if pid is None or not _alive(db, pid):
+        found = "invite" if _invite_waiting(db, claims.email, claims.email_verified) else "none"
+        return {"found": found, "email_hint": mask_email(claims.email)}
+    assert ident is not None  # noqa: S101 — pid가 있으면 ident도 있다
+    role = role_of(db, pid)
+    as_ = who(db, pid)
+    old = _last_device(db, pid, live=True)
+    now = rows.now()
+    # 같은 폰이 다시 물으면 앞 표는 닫는다(표는 이 폰에서만 · 한 번 · 5분)
+    db.execute(
+        sa.update(Transfer)
+        .where(Transfer.to_device_id == str(device.id), Transfer.method == "account", Transfer.status == "open")
+        .values(status="cancelled")
+    )
+    ticket = secrets.token_urlsafe(32)
+    db.add(
+        Transfer(
+            person_id=pid,
+            from_device_id=str(old.id) if old is not None else None,
+            to_device_id=str(device.id),
+            method="account",
+            token_hash=hashlib.sha256(ticket.encode()).hexdigest(),
+            status="open",
+            expires_at=now + timedelta(minutes=TICKET_MINUTES),
+            note=f"account {ident.account_id}"[:80],
+        )
+    )
+    db.flush()
+    saved = _last_saved(db, pid)
+    return {
+        "found": "record",
+        "ticket": ticket,
+        "expires_at": rows.to_json("timestamptz", now + timedelta(minutes=TICKET_MINUTES)),
+        "role": role,
+        "as": as_,
+        "room_name": _room_name(db, pid),
+        "family_count": _family_count(db, pid),
+        "last_saved_at": rows.to_json("timestamptz", saved) if saved else None,
+        # O03r '이 폰에서 계속 쓸까요?': 예전 폰이 살아 있으면 마지막 사용 · 판(폰 이름은 서버에 없음)
+        "old_phone": (
+            {
+                "last_seen_at": rows.to_json("timestamptz", old.last_seen_at) if old.last_seen_at else None,
+                "app_version": old.app_version,
+            }
+            if old is not None
+            else None
+        ),
+        "email_hint": mask_email(claims.email),
+    }
+
+
+def restore(db: Session, actor: Actor, device: Device, ticket: str) -> dict:
+    """POST /v1/identity/restore: 표 확인 → 이 폰을 그 사람 · 역할로 잇고 같은 역할의 예전 폰은 푼다.
+    이후는 옮기기와 같다(폰이 pull · 허락 · 알람 다시 걸기)."""
+    if actor.person_id:
+        raise errors.fail(errors.PERSON_ALREADY)
+    now = rows.now()
+    t = db.scalar(
+        sa.select(Transfer).where(
+            Transfer.token_hash == hashlib.sha256(ticket.encode()).hexdigest(), Transfer.method == "account"
+        )
+    )
+    if (
+        t is None
+        or t.status != "open"
+        or str(t.to_device_id) != str(device.id)
+        or rows._aware(t.expires_at) <= now
+        or not _alive(db, str(t.person_id))
+    ):
+        raise errors.fail(errors.IDN_NO_RECORD)
+    pid = str(t.person_id)
+    ap = _live_link_of_person(db, pid)
+    if ap is None:  # 표를 받은 뒤 끊겼다
+        raise errors.fail(errors.IDN_NO_RECORD)
+    role = role_of(db, pid)
+    actor.person_id = pid
+    set_session(db, person_ids={pid}, me=pid, device=actor.device_id)
+    people.attach_device(db, device, pid, role)
+    from .transfers import _copy_setting
+
+    olds = db.scalars(
+        sa.select(Device).where(
+            Device.person_id == pid,
+            Device.role == role,
+            Device.revoked_at.is_(None),
+            Device.id != str(device.id),
+            ~Device.token_hash.startswith("server-"),
+        )
+    ).all()
+    src = db.get(Device, t.from_device_id) if t.from_device_id else (olds[0] if olds else None)
+    if src is not None:
+        _copy_setting(db, str(src.id), str(device.id), pid)
+    for old in olds:
+        old.revoked_at = now
+        old.revoke_reason = "account"
+        old.push_token = None
+    t.status = "used"
+    t.used_at = now
+    ident = _identity_of_account(db, ap.account_id)
+    if ident is not None:
+        ident.last_auth_at = now
+    history.trace(db, f"identity:{ap.account_id}", "identity_restore", device_id=actor.device_id, ref=f"{len(olds)}")
+    return {"person_id": pid, "role": role, "released": len(olds)}

@@ -37,6 +37,9 @@ export const SETTING_DEFAULTS = {
   invite_unopened_days: 2,
   late_record_hours: 2,
   early_record_hours: 1,
+  // IDN(Google 가입 · 가족 연결, 데이터 사전 v4.23). 화면이 쓰는 것은 IDN-3 · 4
+  account_nudge_days: 7,
+  family_requires_account: 0,
 } as const
 
 type Defaults = typeof SETTING_DEFAULTS

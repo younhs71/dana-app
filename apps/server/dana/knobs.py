@@ -77,6 +77,10 @@ KNOBS: dict[str, Knob] = {
         _k("invite_unopened_days", "초대 뒤 안 열면 보호자 알림", "일", 2, 1, 7),
         _k("late_record_hours", "'나중에 적음' 기준", "시간", 2, 1, 12),
         _k("early_record_hours", "약 시각 전 적기 가능", "시간", 1, 1, 3),
+        # IDN Google 가입 · 가족 연결(데이터 사전 v4.23).
+        # 희성님 12/25 계획서 8장 ④: 가족 연결 계정 필요는 두 폰 시험 통과 뒤 켬
+        _k("account_nudge_days", "Google 연결 다시 안내", "일", 7, 0, 30),
+        _k("family_requires_account", "가족 연결에 Google 계정 필요(0 끔 · 1 켬)", "끔/켬", 0, 0, 1),
         # S4 예약(다음 APK) — 폰은 계속 코드 값. 범위는 S4 때 사전에서 확정
         _k("late_window_min", "지난 약 알림 새로 걸지 않는 한계", "분", 30, 30, 30, reserved=True),
         _k("later_minutes", "알림 '나중에'", "분", 10, 10, 10, reserved=True),

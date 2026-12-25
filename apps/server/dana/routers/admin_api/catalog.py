@@ -140,6 +140,16 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("banner_hide_days", "consent_defer_days", "family_phone_max", "med_days_check_over"),
     ),
+    "account": (
+        "Google 계정 연결",
+        "혼자 쓰는 사람에게 Google 연결을 다시 안내하는 간격(0 = 다시 안내 안 함)과, 가족 연결(초대 만들기 · 받기)에 "
+        "Google 계정을 요구하는 스위치(두 폰 시험 통과 전에는 끔)",
+        "OP5a · X7g · F2 · OGI",
+        "no",
+        "security",
+        "server",
+        ("account_nudge_days", "family_requires_account"),
+    ),
     "tick": ("tick 주기", "서버 주기 작업(알림 · 밤 마감) 간격", "서버(조회만)", "no", "ops", "server", ()),
 }
 
@@ -176,6 +186,10 @@ def _setting_value(db: Session, key: str) -> str:
         "quiet": "22~07시 · 약 알림 빼고 3개",
         "chat_keep": "7일 (하루 · 3일 · 30일 · 90일)",
         "dict_refresh": f"{kv('drug_dict_refresh_days')}일 (앱 시작 때 판 비교는 F-06)",
+        "account": (
+            (f"다시 안내 {kv('account_nudge_days')}일" if kv("account_nudge_days") else "다시 안내 안 함")
+            + (" · 가족 연결에 계정 필요(켬)" if kv("family_requires_account") else " · 가족 연결에 계정 필요 없음(끔)")
+        ),
         "tick": "20분 · 24시간",
     }[key]
 

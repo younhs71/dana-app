@@ -78,12 +78,24 @@ class Settings(BaseSettings):
     # 학생 크레딧 잔액은 API로 읽히지 않아 손으로 넣는다: '금액@기준일'(예: 87@2026-12-01). 없으면 '수동 입력 전'
     cost_credit: str | None = None
 
+    # Google 가입 · 쓰던 기록 불러오기(묶음 IDN, 설계 v4.1 5장 · 아키텍처 P-7).
+    # google_client_ids: ID 토큰의 aud로 받을 OAuth 클라이언트 ID(쉼표로 여럿, 웹 클라이언트 먼저).
+    # 비밀이 아니지만 배포 설정으로 넣는다.
+    # identity_pepper: Google sub · 초대 주소를 HMAC할 서버 비밀 키(Key Vault · GitHub Secrets에만). 둘 중 하나라도 비면
+    # 계정 주소가 '준비 전'(IDN0005)으로 답하고, 기기 열쇠로 쓰는 기존 길은 그대로다
+    google_client_ids: str | None = None
+    identity_pepper: str | None = None
+
     # DEC-012 시험 서버 전용 오류 주입(/test/faults). SQLite 시험 서버에서만 켜진다(운영 DB에서는 무시)
     test_faults: bool = False
 
     @property
     def faults_on(self) -> bool:
         return self.test_faults and (self.database_url or "").startswith("sqlite")
+
+    @property
+    def identity_on(self) -> bool:
+        return bool(self.google_client_ids and self.identity_pepper)
 
     @property
     def admin_on(self) -> bool:
