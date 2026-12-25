@@ -102,6 +102,8 @@ export interface Draft {
   hospital: string | null
   received: string | null
   fromPhoto: boolean
+  /** MN31o: '이미 끝난 약일 수 있어요' 물음에 답했나(오늘부터 · 날짜 고름) */
+  startSure?: boolean
 }
 
 let seq = 0
@@ -289,9 +291,21 @@ export function undecided(d: Pick<Draft, 'meds'>): boolean {
   return d.meds.some((m) => m.unknown)
 }
 
-/** 노란 항목 수(VR-01 · MN31 '확인할 것 n') */
-export function pending(d: Draft): { text: string; medId: string }[] {
-  const out: { text: string; medId: string }[] = []
+/**
+ * MN31o 오래된 봉투(v4.52): 받은 날을 1일째로 세어 가장 긴 약의 며칠분이 어제까지 끝났으면 받은 날 · 며칠분.
+ * 직접 입력 · 받은 날이나 며칠분을 모름 · '필요할 때' 약만 있음 · 이미 답함이면 null(묻지 않음)
+ */
+export function oldEnvelope(d: Draft, today: string): { received: string; days: number } | null {
+  if (!d.fromPhoto || !d.received || d.startSure) return null
+  const days = Math.max(0, ...d.meds.filter((m) => !m.prn).map((m) => m.days ?? 0))
+  const last = endDate(d.received, days)
+  return last && last < today ? { received: d.received, days } : null
+}
+
+/** 노란 항목 수(VR-01 · MN31 '확인할 것 n'). today를 주면 오래된 봉투 물음(MN31o)도 센다 */
+export function pending(d: Draft, today?: string): { text: string; medId?: string }[] {
+  const out: { text: string; medId?: string }[] = []
+  if (today && oldEnvelope(d, today)) out.push({ text: '언제부터 먹는지' })
   for (const m of d.meds) {
     if (m.lines.some((l) => l.askTime)) out.push({ text: `${shortName(m.name)} 알림 시각`, medId: m.id })
     if (m.lines.some((l) => l.guess)) out.push({ text: `${shortName(m.name)} 1회 양(추정)`, medId: m.id })
