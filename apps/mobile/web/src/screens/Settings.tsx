@@ -20,6 +20,7 @@ import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
 import { ConsentTable } from '../ui/ConsentTable'
+import { SHARE_KINDS } from '../ui/ShareConsent'
 import { PersonChips } from './PersonChips'
 import { ringLabel, useRingPrefs } from './Ring'
 import { useLeaveGuard } from '../ui/leave'
@@ -372,6 +373,7 @@ export function MyInfo(props: {
   const denied = useWriteState(subjectId) === 'no'
   const [pickYear, setPickYear] = useState(false)
   const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
+  const [first, setFirst] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -434,6 +436,15 @@ export function MyInfo(props: {
     await app.store.sync().catch(() => false)
     app.bump()
     setAsk(null)
+  }
+  // R-1220-14: 동의 줄이 하나도 없는 사람(처음에 안 받음)도 여기서 동의한다. 14세 이하는 법정대리인 확인이 있어 뺌
+  const canAgreeFirst = canManage && !(Number(me.birth_year) && THIS_YEAR - Number(me.birth_year) <= 14)
+  async function agreeFirst() {
+    if (!app.me) return
+    await app.people.consent(me!.id, app.me, [...SHARE_KINDS], true)
+    await app.store.sync().catch(() => false)
+    app.bump()
+    setFirst(false)
   }
   async function eraseNow() {
     setBusy(true)
@@ -566,6 +577,13 @@ export function MyInfo(props: {
       <p className="section">동의</p>
       <div className="group">
         {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
+        {!SHARE_KINDS.some((k) => latest.has(k)) && canAgreeFirst && (
+          <div className="pad">
+            <button className="btn small primary" data-testid="X7-agree" onClick={() => setFirst(true)}>
+              동의하기
+            </button>
+          </div>
+        )}
         {[...latest.values()].map((c) => (
           <div key={c.id} className="row place-row">
             <span className="grow">
@@ -643,6 +661,31 @@ export function MyInfo(props: {
             {ask.granted ? '동의해요' : '거둘게요'}
           </button>
           <button className="btn text" onClick={() => setAsk(null)}>
+            그대로 둘게요
+          </button>
+        </Sheet>
+      )}
+      {first && (
+        <Sheet title="동의할까요?" onClose={() => setFirst(false)}>
+          {[
+            { kind: 'sensitive', text: SENSITIVE },
+            { kind: 'overseas', text: OVERSEAS },
+          ].map((c) => (
+            <div key={c.kind} className="consent-text">
+              <p>
+                <strong>{KIND[c.kind]}</strong>
+              </p>
+              <p className="sub">{c.text.lead}</p>
+              <ConsentTable rows={c.text.rows} />
+            </div>
+          ))}
+          <p className="sub">
+            동의하면 기록을 서버에 보관해요. 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.
+          </p>
+          <button className="btn primary" data-testid="X7-agree-yes" onClick={agreeFirst}>
+            동의해요
+          </button>
+          <button className="btn text" onClick={() => setFirst(false)}>
             그대로 둘게요
           </button>
         </Sheet>
@@ -1325,7 +1368,8 @@ function ExportRecords(props: { person: string }) {
     const day = todayIso().replace(/-/g, '')
     const text = kind === 'csv' ? toCsv(data) : toJson(data)
     const name = `dana_records_${day}.${kind}`
-    const mime = kind === 'csv' ? 'text/csv' : 'application/json'
+    // R-1220-10: 'text/…'로 보내면 카카오톡이 글 보내기로 받아 파일이 안 간다 → 표 파일 형식으로
+    const mime = kind === 'csv' ? 'application/vnd.ms-excel' : 'application/json'
     try {
       const info = Capacitor.isNativePlatform() ? await DanaCore.appInfo() : null
       if (info?.share) await DanaCore.shareFile({ text, name, mime })
