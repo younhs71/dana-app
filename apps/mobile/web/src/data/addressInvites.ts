@@ -126,6 +126,10 @@ export const offlineAddressInvites: AddressInvites = {
   state: noServer,
 }
 
+/** 캡처 중 보고 있는 사람(메모리 저장소라 열 때마다 번호가 다르다) */
+const demoPerson = () =>
+  (window as unknown as { __danaDemo?: { app?: { person: string | null } } }).__danaDemo?.app?.person ?? 'demo'
+
 /**
  * 화면 캡처 · 시험용(?demo): ?invite=in 받은 초대(OGA) · two 두 건 · choose 두 기록(XM) · wait 내가 보낸 초대(X7L)
  * · ack 마지막 확인(ACK) · pick 상대가 고른 기록(XMC). 없으면 빈 목록
@@ -154,7 +158,7 @@ export function demoAddressInvites(kind: string | null): AddressInvites {
     person_name: '하늘이',
     hint: 'se***@gmail.com',
     expires_at: until,
-    accepted_name: '서연',
+    ...(kind === 'wait' ? {} : { accepted_name: '서연' }),
     ...(kind === 'pick' ? { choice: { pick: 'mine', mine: theirs, theirs: mine, can_change: true } } : {}),
   }
   return {
@@ -167,7 +171,7 @@ export function demoAddressInvites(kind: string | null): AddressInvites {
             ? [from('demo', '하늘이')]
             : [],
       waiting: [],
-      sent: kind === 'wait' || kind === 'ack' || kind === 'pick' ? [sent] : [],
+      sent: kind === 'wait' || kind === 'ack' || kind === 'pick' ? [{ ...sent, person_id: demoPerson() }] : [],
       need_token: false,
     }),
     accept: async (_id, input) =>

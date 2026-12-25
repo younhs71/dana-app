@@ -8,7 +8,7 @@ import { josa } from '../app/josa'
 import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
-import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
+import { agreeToShare, ShareBox, ShareConsent } from '../ui/ShareConsent'
 import { setting, useFill } from '../data/settings'
 import type { AlertMode } from '../data/addressInvites'
 import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
@@ -124,7 +124,7 @@ function AddressInvite(props: { onBack: () => void; onSent: () => void; byLink: 
         />
         {family && (
           <>
-            <ShareConsent who={who} perm="manage" on={agree} onToggle={() => setAgree((v) => !v)} />
+            <ShareBox who={who} on={agree} onToggle={() => setAgree((v) => !v)} />
             {pause.stopped && pause.mine && (
               <p className="notice" data-testid="F2-revive">
                 거둔 동의({pausedNames(pause.kinds)})가 있어요 · ④에 체크하면 이 동의도 다시 해요
@@ -133,7 +133,7 @@ function AddressInvite(props: { onBack: () => void; onSent: () => void; byLink: 
             <p className="label">약 알림</p>
             <Chips
               name="alert"
-              className="grid3"
+              className="grid3 even"
               options={[
                 { value: 'off' as AlertMode, label: '받지 않음' },
                 { value: 'missed' as AlertMode, label: '기록이 없을 때만' },

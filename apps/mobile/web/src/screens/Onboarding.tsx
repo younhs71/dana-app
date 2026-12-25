@@ -1,4 +1,4 @@
-import { ShareConsent } from '../ui/ShareConsent'
+import { ShareBox, ShareConsent } from '../ui/ShareConsent'
 import { saveLifeTimes, type LifeValue } from '../data/lifeTimes'
 import type { Slot } from '../data/planner'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -1622,12 +1622,7 @@ export function Onboarding(props: {
                   onChange={setMailDraft}
                   hint={`${josa(callOf(famRel), '가')} 다나를 열면 초대가 보여요`}
                 />
-                <ShareConsent
-                  who={callOf(famRel)}
-                  perm={famPerm}
-                  on={shareAgree}
-                  onToggle={() => setShareAgree((v) => !v)}
-                />
+                <ShareBox who={callOf(famRel)} on={shareAgree} onToggle={() => setShareAgree((v) => !v)} />
               </Screen>
               {checking && (
                 <ConfirmAddress

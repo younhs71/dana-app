@@ -366,6 +366,14 @@
   font-size: var(--t-sm);
 }
 
+/* F2 약 알림: 셋을 같은 칸으로, 긴 글도 한 줄 */
+.chips.grid3.even .chip {
+  justify-content: center;
+  padding: 10px 2px;
+  font-size: var(--t-cap);
+  white-space: nowrap;
+}
+
 /* OP11 묶음 칸: 할 수 있는 일 · 알림 */
 .kv {
   display: flex;

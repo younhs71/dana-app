@@ -9,7 +9,7 @@ import { Ask } from '../ui/intro'
 import { LineIcon } from '../ui/icons'
 import { JoinConsent } from '../ui/JoinConsent'
 import { Choice, Next, Screen, Sheet, TestScope } from '../ui/kit'
-import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
+import { agreeToShare, ShareBox } from '../ui/ShareConsent'
 
 /**
  * Google 주소 초대를 받은 쪽(OGA · XM · 기다림)과 보낸 쪽의 마지막 확인(ACK · XMC) — B4 v4.58, 묶음 IDN-4.
@@ -166,6 +166,7 @@ export function Received(props: {
         key={which}
         on={pick === which}
         testid={which}
+        line={(which === 'mine') === patient ? 'phone' : 'pencil'}
         title={title}
         sub={sumLine(s)}
         onClick={() => setPick(which)}
@@ -185,7 +186,7 @@ export function Received(props: {
                 label="이 기록으로 연결하기"
                 disabled={needShare && !share}
                 why="④에 동의해 주세요"
-                focus="xm-share"
+                focus="agree-share"
                 onClick={async () => {
                   setErr('')
                   if (needShare)
@@ -206,11 +207,7 @@ export function Received(props: {
           <Ask kicker="가족 연결" q="어느 기록으로 같이 쓸까요?" />
           {patient ? boxes.reverse() : boxes}
           <p className="field-hint">고르지 않은 기록도 지우지 않고 보관해요</p>
-          {needShare && (
-            <div id="xm-share">
-              <ShareConsent who="가족" perm="manage" on={share} onToggle={() => setShare((v) => !v)} />
-            </div>
-          )}
+          {needShare && <ShareBox who="가족" on={share} onToggle={() => setShare((v) => !v)} />}
           <Fail text={err} />
         </Screen>
       </TestScope>
