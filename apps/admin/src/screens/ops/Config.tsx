@@ -17,6 +17,7 @@ import {
 import { AdminApiError } from '../../api/client'
 import { mdhm } from '../../data/format'
 import { Head } from '../Head'
+import { SortTable } from '../../shell/SortTable'
 
 const todaySeoul = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
 const errText = (e: unknown) => (e instanceof AdminApiError ? e.info.message : '서버에 닿지 않아요')
@@ -297,48 +298,47 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
         </button>
       </div>
       {fold && (
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>이름</th>
-              <th>지금 값</th>
-              <th>가족이 바꿈</th>
-              <th>등급</th>
-              <th>어디에</th>
-              <th>고치기</th>
+        <SortTable
+          rows={rows}
+          cols={[
+            { label: '이름', by: (s) => s.name },
+            { label: '지금 값', by: (s) => s.value },
+            { label: '가족이 바꿈', by: (s) => s.family },
+            { label: '등급', by: (s) => s.grade_word },
+            { label: '어디에', by: (s) => s.where },
+            { label: '고치기' },
+          ]}
+        >
+          {(s, _i, no) => (
+            <tr key={s.key} aria-selected={s.key === key}>
+              {no}
+              <td>
+                {s.name}
+                {s.description && <span className="a-cell-sub">{s.description}</span>}
+              </td>
+              <td>
+                {s.value}
+                <span className="a-cell-sub">
+                  {s.source === 'server'
+                    ? s.fields.length
+                      ? '서버 값 · 여기서 바꿈'
+                      : '서버 값 · 조회만'
+                    : s.fields.length
+                      ? '앱이 받아 씀 · 여기서 바꿈'
+                      : '앱 안 값 · 메타만'}
+                </span>
+              </td>
+              <td>{s.family}</td>
+              <td>{s.grade_word}</td>
+              <td>{s.where}</td>
+              <td className="a-cell-act">
+                <button type="button" className="a-btn-outline a-btn-sm" onClick={() => pick(s)}>
+                  고치기
+                </button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => (
-              <tr key={s.key} aria-selected={s.key === key}>
-                <td>
-                  {s.name}
-                  {s.description && <span className="a-cell-sub">{s.description}</span>}
-                </td>
-                <td>
-                  {s.value}
-                  <span className="a-cell-sub">
-                    {s.source === 'server'
-                      ? s.fields.length
-                        ? '서버 값 · 여기서 바꿈'
-                        : '서버 값 · 조회만'
-                      : s.fields.length
-                        ? '앱이 받아 씀 · 여기서 바꿈'
-                        : '앱 안 값 · 메타만'}
-                  </span>
-                </td>
-                <td>{s.family}</td>
-                <td>{s.grade_word}</td>
-                <td>{s.where}</td>
-                <td className="a-cell-act">
-                  <button type="button" className="a-btn-outline a-btn-sm" onClick={() => pick(s)}>
-                    고치기
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       )}
       {msg && (
         <p className="a-done" role="status">
@@ -690,42 +690,42 @@ function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => 
                   </button>
                 </div>
               </div>
-              <table className="a-table">
-                <thead>
-                  <tr>
-                    <th>값</th>
-                    <th>한글 이름</th>
-                    <th>설명</th>
-                    <th>상태</th>
-                    <th>고치기</th>
+              <SortTable
+                rows={cur.values}
+                cols={[
+                  { label: '값', by: (v) => v.code },
+                  { label: '한글 이름', by: (v) => v.name },
+                  { label: '설명', by: (v) => v.description },
+                  { label: '상태', by: (v) => STATE_WORD[v.state] },
+                  { label: '고치기' },
+                ]}
+                status={(v) => STATE_WORD[v.state]}
+              >
+                {(v, _i, no) => (
+                  <tr key={v.code} className={v.state === 'hidden' ? 'is-off-row' : undefined}>
+                    {no}
+                    <td className="a-mono">{v.code}</td>
+                    <td>{v.name}</td>
+                    <td>
+                      {v.description}
+                      {v.used_in && <span className="a-cell-sub">{v.used_in}</span>}
+                    </td>
+                    <td>
+                      <span className={v.state === 'system' ? 'a-app-state' : 'a-tag'}>{STATE_WORD[v.state]}</span>
+                    </td>
+                    <td className="a-cell-act">
+                      <button
+                        type="button"
+                        className="a-btn-outline a-btn-sm"
+                        aria-label={`${cur.g.group} ${v.code} 고치기`}
+                        onClick={() => open({ kind: 'value', group: cur.g, value: v })}
+                      >
+                        고치기
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {cur.values.map((v) => (
-                    <tr key={v.code} className={v.state === 'hidden' ? 'is-off-row' : undefined}>
-                      <td className="a-mono">{v.code}</td>
-                      <td>{v.name}</td>
-                      <td>
-                        {v.description}
-                        {v.used_in && <span className="a-cell-sub">{v.used_in}</span>}
-                      </td>
-                      <td>
-                        <span className={v.state === 'system' ? 'a-app-state' : 'a-tag'}>{STATE_WORD[v.state]}</span>
-                      </td>
-                      <td className="a-cell-act">
-                        <button
-                          type="button"
-                          className="a-btn-outline a-btn-sm"
-                          aria-label={`${cur.g.group} ${v.code} 고치기`}
-                          onClick={() => open({ kind: 'value', group: cur.g, value: v })}
-                        >
-                          고치기
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                )}
+              </SortTable>
             </>
           )}
         </div>

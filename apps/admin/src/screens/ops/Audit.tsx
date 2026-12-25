@@ -3,6 +3,7 @@ import { getAudit, type AuditList } from '../../api/a6'
 import { mdhm } from '../../data/format'
 import { Link } from '../../shell/Link'
 import { Head } from '../Head'
+import { SortTable, time } from '../../shell/SortTable'
 
 const DAYS = [1, 7, 30, 90]
 
@@ -70,66 +71,60 @@ export function Audit({ go }: { go: (to: string) => void }) {
       {failed && <p className="a-error">감사 이력을 받지 못했어요</p>}
       <section className="a-panel" aria-label="관리자 조치">
         <h2 className="a-h2">관리자 조치 · {data?.items.length ?? 0}건</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>때</th>
-              <th>관리자</th>
-              <th>조치</th>
-              <th>대상</th>
-              <th>이유</th>
-              <th>결과</th>
+        <SortTable
+          rows={data?.items}
+          cols={[
+            { label: '때', by: (a) => time(a.at) },
+            { label: '관리자', by: (a) => a.admin },
+            { label: '조치', by: (a) => a.action_word },
+            { label: '대상', by: (a) => a.target },
+            { label: '이유', by: (a) => a.reason },
+            { label: '결과', by: (a) => a.result },
+          ]}
+          status={(a) => (a.result === 'ok' ? '됨' : '실패')}
+          empty="이 기간에 조치가 없어요"
+          emptyClass="a-empty"
+        >
+          {(a, i, no) => (
+            <tr key={`${a.at}-${i}`} className={a.result === 'ok' ? undefined : 'is-bad-row'}>
+              {no}
+              <td>{mdhm(a.at)}</td>
+              <td>{a.admin}</td>
+              <td>{a.action_word}</td>
+              <td className="a-mono">
+                {a.link ? (
+                  <Link className="a-link" to={a.link} go={go}>
+                    {a.target}
+                  </Link>
+                ) : (
+                  (a.target ?? '—')
+                )}
+              </td>
+              <td>{a.reason}</td>
+              <td>{a.result === 'ok' ? '됨' : '실패'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {data && data.items.length === 0 && (
-              <tr>
-                <td colSpan={6} className="a-empty">
-                  이 기간에 조치가 없어요
-                </td>
-              </tr>
-            )}
-            {data?.items.map((a, i) => (
-              <tr key={`${a.at}-${i}`} className={a.result === 'ok' ? undefined : 'is-bad-row'}>
-                <td>{mdhm(a.at)}</td>
-                <td>{a.admin}</td>
-                <td>{a.action_word}</td>
-                <td className="a-mono">
-                  {a.link ? (
-                    <Link className="a-link" to={a.link} go={go}>
-                      {a.target}
-                    </Link>
-                  ) : (
-                    (a.target ?? '—')
-                  )}
-                </td>
-                <td>{a.reason}</td>
-                <td>{a.result === 'ok' ? '됨' : '실패'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       <section className="a-panel" aria-label="들어옴 기록">
         <h2 className="a-h2">들어옴 · 열람 기록 · 최근 50</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>때</th>
-              <th>무엇</th>
-              <th>누가 · 대상</th>
+        <SortTable
+          rows={data?.access}
+          cols={[
+            { label: '때', by: (a) => time(a.at) },
+            { label: '무엇', by: (a) => a.action_word },
+            { label: '누가 · 대상', by: (a) => a.target },
+          ]}
+        >
+          {(a, i, no) => (
+            <tr key={`${a.at}-${i}`}>
+              {no}
+              <td>{mdhm(a.at)}</td>
+              <td>{a.action_word}</td>
+              <td>{a.target ?? '—'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {data?.access.map((a, i) => (
-              <tr key={`${a.at}-${i}`}>
-                <td>{mdhm(a.at)}</td>
-                <td>{a.action_word}</td>
-                <td>{a.target ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
     </>
   )

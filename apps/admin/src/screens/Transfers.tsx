@@ -4,10 +4,19 @@ import { AdminApiError } from '../api/client'
 import { hm, mdhm } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
+import { SortTable, time } from '../shell/SortTable'
 
 const errWord = (e: unknown, fallback: string) => (e instanceof AdminApiError && e.info.message) || fallback
 
 /** ADM-N6 옮기기 이력 · 수동 옮기기(관리자 와이어프레임 v4.2 ⑥-2 · AQ-06 · D-A4) */
+const TRANSFER_WORD: Record<TransferRow['status'], string> = {
+  pending: '확인 대기',
+  open: '진행 중',
+  used: '옮김',
+  cancelled: '취소',
+  expired: '기한 지남',
+}
+
 export function Transfers({ alias, go }: { alias: string; go: (to: string) => void }) {
   const [data, setData] = useState<TransferList | null>(null)
   const [failed, setFailed] = useState(false)
@@ -36,36 +45,32 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
       </header>
       <section className="a-panel a-panel-8" aria-label="옮기기 이력">
         <h2 className="a-h2">옮기기 이력</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>때</th>
-              <th>방식</th>
-              <th>예전 기기</th>
-              <th>새 기기</th>
-              <th>결과</th>
+        <SortTable
+          rows={data?.items}
+          cols={[
+            { label: '때', by: (t) => time(t.at) },
+            { label: '방식', by: (t) => t.method_word },
+            { label: '예전 기기', by: (t) => t.from_device },
+            { label: '새 기기', by: (t) => t.to_device },
+            { label: '결과', by: (t) => t.result },
+          ]}
+          status={(t) => TRANSFER_WORD[t.status]}
+          empty="옮긴 적이 없어요"
+        >
+          {(t, _i, no) => (
+            <tr key={t.id}>
+              {no}
+              <td>{mdhm(t.at)}</td>
+              <td>{t.method_word}</td>
+              <td>{t.from_device ?? '—'}</td>
+              <td>{t.to_device ?? '—'}</td>
+              <td className={t.status === 'pending' || t.review_needed ? 'a-res is-partial' : undefined}>
+                {t.result}
+                {t.review_needed ? ' · 사후 검토 필요' : ''}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {data && data.items.length === 0 && (
-              <tr>
-                <td colSpan={5}>옮긴 적이 없어요</td>
-              </tr>
-            )}
-            {(data?.items ?? []).map((t) => (
-              <tr key={t.id}>
-                <td>{mdhm(t.at)}</td>
-                <td>{t.method_word}</td>
-                <td>{t.from_device ?? '—'}</td>
-                <td>{t.to_device ?? '—'}</td>
-                <td className={t.status === 'pending' || t.review_needed ? 'a-res is-partial' : undefined}>
-                  {t.result}
-                  {t.review_needed ? ' · 사후 검토 필요' : ''}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       {data && (
         <div className="a-cols">

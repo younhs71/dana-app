@@ -25,6 +25,7 @@ import { STAGE_WORD, STEPS } from '../data/support'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { useTicketRef } from './DrugMatch'
+import { SortTable, time } from '../shell/SortTable'
 
 const errWord = (e: unknown, fallback: string) => (e instanceof AdminApiError && e.info.message) || fallback
 
@@ -436,59 +437,53 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
           {d.devices.unknown ? ` · 판 모름 ${d.devices.unknown}대` : ''}
         </span>
       </div>
-      <table className="a-table">
-        <thead>
-          <tr>
-            <th>판</th>
-            <th>호환</th>
-            <th>낸 날</th>
-            <th>이 판 쓰는 폰</th>
-            <th>상태</th>
-            <th>
-              <span className="a-sr">조치</span>
-            </th>
+      <SortTable
+        rows={d.bundles}
+        cols={[
+          { label: '판', by: (b) => b.version },
+          { label: '호환', by: (b) => b.min_bridge },
+          { label: '낸 날', by: (b) => time(b.created_at) },
+          { label: '이 판 쓰는 폰', by: (b) => b.devices },
+          { label: '상태', by: (b) => (b.withdrawn_at ? 2 : b.version === d.serving ? 0 : 1) },
+          { label: <span className="a-sr">조치</span> },
+        ]}
+        status={(b) => (b.withdrawn_at ? '거둠' : b.version === d.serving ? '지금 주는 판' : '지난 판')}
+        empty="CI가 낸 화면 묶음이 없어요(APK 안 화면을 씀)"
+      >
+        {(b, _i, no) => (
+          <tr key={b.version} aria-selected={b.version === d.serving}>
+            {no}
+            <td>w{b.version}</td>
+            <td>브리지 {b.min_bridge} 이상</td>
+            <td>{md(b.created_at)}</td>
+            <td>{b.devices}대</td>
+            <td className={b.withdrawn_at ? 'a-res is-fail' : b.version === d.serving ? 'a-res is-ok' : undefined}>
+              {b.withdrawn_at ? `거둠 ${md(b.withdrawn_at)}` : b.version === d.serving ? '지금 주는 판' : '지난 판'}
+            </td>
+            <td>
+              {b.withdrawn_at ? (
+                <button
+                  type="button"
+                  className="a-btn a-btn-sm"
+                  disabled={!reason.trim()}
+                  onClick={() => act(restoreBundle(b.version, reason))}
+                >
+                  다시 주기
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="a-btn a-btn-sm"
+                  disabled={!reason.trim()}
+                  onClick={() => act(withdrawBundle(b.version, reason))}
+                >
+                  거둬들이기
+                </button>
+              )}
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {d.bundles.length === 0 && (
-            <tr>
-              <td colSpan={6}>CI가 낸 화면 묶음이 없어요(APK 안 화면을 씀)</td>
-            </tr>
-          )}
-          {d.bundles.map((b) => (
-            <tr key={b.version} aria-selected={b.version === d.serving}>
-              <td>w{b.version}</td>
-              <td>브리지 {b.min_bridge} 이상</td>
-              <td>{md(b.created_at)}</td>
-              <td>{b.devices}대</td>
-              <td className={b.withdrawn_at ? 'a-res is-fail' : b.version === d.serving ? 'a-res is-ok' : undefined}>
-                {b.withdrawn_at ? `거둠 ${md(b.withdrawn_at)}` : b.version === d.serving ? '지금 주는 판' : '지난 판'}
-              </td>
-              <td>
-                {b.withdrawn_at ? (
-                  <button
-                    type="button"
-                    className="a-btn a-btn-sm"
-                    disabled={!reason.trim()}
-                    onClick={() => act(restoreBundle(b.version, reason))}
-                  >
-                    다시 주기
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="a-btn a-btn-sm"
-                    disabled={!reason.trim()}
-                    onClick={() => act(withdrawBundle(b.version, reason))}
-                  >
-                    거둬들이기
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        )}
+      </SortTable>
       <Reason value={reason} set={setReason} row chips={['화면 깨짐', '고침 확인']} />
       <span className="a-note">
         거둔 판은 아직 안 받은 폰에 주지 않아요. 이미 받은 폰을 되돌리려면 비상 스위치(BUILTIN)나 CI 새 판을 써요. 폰이
@@ -535,71 +530,65 @@ function Releases() {
         </span>
       </div>
       {failed && <p className="a-error">APK 판을 읽지 못했어요</p>}
-      <table className="a-table">
-        <thead>
-          <tr>
-            <th>판</th>
-            <th>크기</th>
-            <th>커밋</th>
-            <th>상태</th>
-            <th>받은 수</th>
-            <th>올린 때</th>
-            <th>
-              <span className="a-sr">조치</span>
-            </th>
+      <SortTable
+        rows={s?.items}
+        cols={[
+          { label: '판', by: (r) => r.version_code },
+          { label: '크기', by: (r) => r.size },
+          { label: '커밋', by: (r) => r.git_sha },
+          { label: '상태', by: (r) => STATUS_WORD[r.status] },
+          { label: '받은 수', by: (r) => r.download_count },
+          { label: '올린 때', by: (r) => time(r.created_at) },
+          { label: <span className="a-sr">조치</span> },
+        ]}
+        status={(r) => STATUS_WORD[r.status]}
+        empty="CI가 올린 APK 판이 없어요"
+      >
+        {(r, _i, no) => (
+          <tr key={r.version_code} aria-selected={r.version_code === s?.serving}>
+            {no}
+            <td>
+              {r.version_name} (n{r.version_code})
+            </td>
+            <td>{mb(r.size)}</td>
+            <td>{r.git_sha}</td>
+            <td
+              className={r.status === 'live' ? 'a-res is-ok' : r.status === 'withdrawn' ? 'a-res is-fail' : undefined}
+            >
+              {STATUS_WORD[r.status]}
+              {r.version_code === s?.serving ? ' · 지금 주는 판' : ''}
+            </td>
+            <td>{r.download_count}</td>
+            <td>{md(r.created_at)}</td>
+            <td>
+              {r.status === 'live' ? (
+                <button
+                  type="button"
+                  className="a-btn a-btn-sm"
+                  disabled={!reason.trim()}
+                  onClick={() => act(withdrawRelease(r.version_code, reason), `${r.version_name}을 중지했어요.`)}
+                >
+                  중지
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="a-btn a-btn-sm"
+                  disabled={!reason.trim()}
+                  onClick={() =>
+                    act(
+                      publishRelease(r.version_code, reason, notes.trim() ? notes : undefined),
+                      `${r.version_name}을 공개했어요.`,
+                    )
+                  }
+                >
+                  공개
+                </button>
+              )}
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {s && s.items.length === 0 && (
-            <tr>
-              <td colSpan={7}>CI가 올린 APK 판이 없어요</td>
-            </tr>
-          )}
-          {s?.items.map((r) => (
-            <tr key={r.version_code} aria-selected={r.version_code === s.serving}>
-              <td>
-                {r.version_name} (n{r.version_code})
-              </td>
-              <td>{mb(r.size)}</td>
-              <td>{r.git_sha}</td>
-              <td
-                className={r.status === 'live' ? 'a-res is-ok' : r.status === 'withdrawn' ? 'a-res is-fail' : undefined}
-              >
-                {STATUS_WORD[r.status]}
-                {r.version_code === s.serving ? ' · 지금 주는 판' : ''}
-              </td>
-              <td>{r.download_count}</td>
-              <td>{md(r.created_at)}</td>
-              <td>
-                {r.status === 'live' ? (
-                  <button
-                    type="button"
-                    className="a-btn a-btn-sm"
-                    disabled={!reason.trim()}
-                    onClick={() => act(withdrawRelease(r.version_code, reason), `${r.version_name}을 중지했어요.`)}
-                  >
-                    중지
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="a-btn a-btn-sm"
-                    disabled={!reason.trim()}
-                    onClick={() =>
-                      act(
-                        publishRelease(r.version_code, reason, notes.trim() ? notes : undefined),
-                        `${r.version_name}을 공개했어요.`,
-                      )
-                    }
-                  >
-                    공개
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        )}
+      </SortTable>
       <label className="a-field">
         이번 판에서 바뀐 것(공개할 때, 3줄 이하 · 받는 곳에 그대로 보임)
         <textarea

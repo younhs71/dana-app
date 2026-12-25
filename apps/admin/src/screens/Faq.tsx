@@ -14,6 +14,7 @@ import {
 } from '../api/support'
 import { HIT_WORD } from '../data/support'
 import { Head, SUPPORT_TABS } from './Head'
+import { SortTable } from '../shell/SortTable'
 
 const EMPTY: FaqDraft = { id: '', category: 'start', order: 1, question: '', answer: '' }
 
@@ -178,42 +179,37 @@ export function Faq({ go }: { go: (path: string) => void }) {
             <input ref={file} type="file" accept="application/json,.json" hidden onChange={onImport} />
           </div>
         </div>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>순서</th>
-              <th>분류</th>
-              <th>질문</th>
-              <th>상태</th>
-              <th>도움이 됐어요</th>
+        <SortTable
+          rows={items}
+          cols={[
+            { label: '순서', by: (f) => f.order },
+            { label: '분류', by: (f) => cats[f.category] ?? f.category },
+            { label: '질문', by: (f) => f.draft_question ?? f.question },
+            { label: '상태', by: (f) => stateWord(f) },
+            { label: '도움이 됐어요', by: (f) => helpWord(f) },
+          ]}
+          status={(f) => stateWord(f)}
+          empty="아직 질문이 없어요. '새 질문'으로 더해 주세요."
+          emptyClass="a-empty"
+        >
+          {(f, _i, no) => (
+            <tr key={f.id} aria-selected={edit?.id === f.id && !isNew}>
+              {no}
+              <td>{f.order}</td>
+              <td>{cats[f.category] ?? f.category}</td>
+              <td>
+                <button type="button" className="a-link a-link-btn" onClick={() => pick(f)}>
+                  {f.draft_question ?? f.question}
+                </button>
+              </td>
+              <td>{stateWord(f)}</td>
+              <td className={f.warn ? 'a-warn-text' : undefined}>
+                {helpWord(f)}
+                {f.warn ? " · '안 됐어요' 30% 넘음" : ''}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {items?.map((f) => (
-              <tr key={f.id} aria-selected={edit?.id === f.id && !isNew}>
-                <td>{f.order}</td>
-                <td>{cats[f.category] ?? f.category}</td>
-                <td>
-                  <button type="button" className="a-link a-link-btn" onClick={() => pick(f)}>
-                    {f.draft_question ?? f.question}
-                  </button>
-                </td>
-                <td>{stateWord(f)}</td>
-                <td className={f.warn ? 'a-warn-text' : undefined}>
-                  {helpWord(f)}
-                  {f.warn ? " · '안 됐어요' 30% 넘음" : ''}
-                </td>
-              </tr>
-            ))}
-            {items && items.length === 0 && (
-              <tr>
-                <td colSpan={5} className="a-empty">
-                  아직 질문이 없어요. '새 질문'으로 더해 주세요.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       {msg && (
         <p className="a-done" role="status">

@@ -14,6 +14,7 @@ import { AdminApiError } from '../api/client'
 import { md, mdhm } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
+import { SortTable } from '../shell/SortTable'
 
 const errWord = (e: unknown, fallback: string) => (e instanceof AdminApiError && e.info.message) || fallback
 const KIND_WORD = { misread: '오인식 교정', check: '늘 확인' } as const
@@ -160,84 +161,78 @@ export function OcrFix({ go }: { go: (to: string) => void }) {
             </button>
           </div>
         </div>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>종류</th>
-              <th>읽은 글</th>
-              <th>이어 줄 품목</th>
-              <th>폰에서 하는 일</th>
-              <th>근거</th>
-              <th>
-                <span className="a-sr">빼기</span>
-              </th>
+        <SortTable
+          rows={rows}
+          cols={[
+            { label: '종류', by: (r) => KIND_WORD[r.kind] },
+            { label: '읽은 글', by: (r) => r.read_text },
+            { label: '이어 줄 품목', by: (r) => r.item_seq },
+            { label: '폰에서 하는 일', by: (r) => DOES[r.kind] },
+            { label: '근거', by: (r) => r.memo },
+            { label: <span className="a-sr">빼기</span> },
+          ]}
+          empty="항목이 없어요. 오인식 교정(읽은 글 → 품목)이나 늘 확인(품목)을 더해 주세요."
+          hold
+        >
+          {(r, i, no) => (
+            <tr key={i}>
+              {no}
+              <td>
+                <select
+                  className="a-select"
+                  aria-label="종류"
+                  value={r.kind}
+                  onChange={(e) => edit(i, { kind: e.target.value as Row['kind'] })}
+                >
+                  <option value="misread">{KIND_WORD.misread}</option>
+                  <option value="check">{KIND_WORD.check}</option>
+                </select>
+              </td>
+              <td>
+                {r.kind === 'misread' ? (
+                  <input
+                    className="a-input"
+                    aria-label="읽은 글"
+                    value={r.read_text}
+                    onChange={(e) => edit(i, { read_text: e.target.value })}
+                  />
+                ) : (
+                  <span className="a-sub">—</span>
+                )}
+              </td>
+              <td>
+                <input
+                  className="a-input a-input-code"
+                  aria-label="품목 번호"
+                  value={r.item_seq}
+                  onChange={(e) => edit(i, { item_seq: e.target.value.trim(), item_name: null })}
+                />
+                {r.item_name && <span className="a-cell-sub">{r.item_name}</span>}
+              </td>
+              <td>{DOES[r.kind]}</td>
+              <td>
+                <input
+                  className="a-input a-input-code"
+                  aria-label="근거"
+                  value={r.memo}
+                  onChange={(e) => edit(i, { memo: e.target.value })}
+                />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  className="a-btn a-btn-sm"
+                  onClick={() => {
+                    setRows((x) => x.filter((_, j) => j !== i))
+                    setDirty(true)
+                  }}
+                >
+                  빼기
+                </button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={6}>항목이 없어요. 오인식 교정(읽은 글 → 품목)이나 늘 확인(품목)을 더해 주세요.</td>
-              </tr>
-            )}
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td>
-                  <select
-                    className="a-select"
-                    aria-label="종류"
-                    value={r.kind}
-                    onChange={(e) => edit(i, { kind: e.target.value as Row['kind'] })}
-                  >
-                    <option value="misread">{KIND_WORD.misread}</option>
-                    <option value="check">{KIND_WORD.check}</option>
-                  </select>
-                </td>
-                <td>
-                  {r.kind === 'misread' ? (
-                    <input
-                      className="a-input"
-                      aria-label="읽은 글"
-                      value={r.read_text}
-                      onChange={(e) => edit(i, { read_text: e.target.value })}
-                    />
-                  ) : (
-                    <span className="a-sub">—</span>
-                  )}
-                </td>
-                <td>
-                  <input
-                    className="a-input a-input-code"
-                    aria-label="품목 번호"
-                    value={r.item_seq}
-                    onChange={(e) => edit(i, { item_seq: e.target.value.trim(), item_name: null })}
-                  />
-                  {r.item_name && <span className="a-cell-sub">{r.item_name}</span>}
-                </td>
-                <td>{DOES[r.kind]}</td>
-                <td>
-                  <input
-                    className="a-input a-input-code"
-                    aria-label="근거"
-                    value={r.memo}
-                    onChange={(e) => edit(i, { memo: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="a-btn a-btn-sm"
-                    onClick={() => {
-                      setRows((x) => x.filter((_, j) => j !== i))
-                      setDirty(true)
-                    }}
-                  >
-                    빼기
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
         <span className="a-sub">
           교정표는 데이터라 이 화면에서 발행해요. 폰은 약 사전과 함께 받고, 판이 바뀌면 7일을 기다리지 않고 바로 받아요.
           &apos;함량 주의&apos;는 ER-16(함량 형제 → MN32)이 모든 약에 이미 하고 있어요.

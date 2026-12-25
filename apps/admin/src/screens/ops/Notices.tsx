@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { listNotices, saveNotice, type Notice, type NoticeIn, type NoticeList } from '../../api/a6'
 import { AdminApiError } from '../../api/client'
 import { Head } from '../Head'
+import { SortTable } from '../../shell/SortTable'
 
 const todaySeoul = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
 const STATE_WORD: Record<Notice['state'], string> = {
@@ -130,50 +131,41 @@ export function Notices({ go }: { go: (to: string) => void }) {
             새 공지
           </button>
         </div>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>제목</th>
-              <th>기간</th>
-              <th>고정 · 중요</th>
-              <th>상태</th>
-              <th>읽음</th>
+        <SortTable
+          rows={data?.items}
+          cols={[
+            { label: '제목', by: (n) => n.title },
+            { label: '기간', by: (n) => n.starts },
+            { label: '고정 · 중요', by: (n) => Number(n.pinned) * 2 + Number(n.important) },
+            { label: '상태', by: (n) => STATE_WORD[n.state] },
+            { label: '읽음', by: (n) => n.reads },
+          ]}
+          status={(n) => STATE_WORD[n.state]}
+          empty="아직 공지가 없어요"
+          emptyClass="a-empty"
+        >
+          {(n, _i, no) => (
+            <tr key={n.id} aria-selected={n.id === editId} className={n.state === 'hidden' ? 'is-off-row' : undefined}>
+              {no}
+              <td>
+                <button type="button" className="a-link a-link-btn" onClick={() => pick(n)}>
+                  {n.title}
+                </button>
+              </td>
+              <td>
+                {short(n.starts)}~{short(n.ends)}
+              </td>
+              <td>{[n.pinned && '고정', n.important && '중요'].filter(Boolean).join(' · ') || '—'}</td>
+              <td>
+                {STATE_WORD[n.state]}
+                {n.link === 'X14c' ? ' · X14c 연결' : ''}
+              </td>
+              <td>
+                {n.reads} / {data?.audience}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {data && data.items.length === 0 && (
-              <tr>
-                <td colSpan={5} className="a-empty">
-                  아직 공지가 없어요
-                </td>
-              </tr>
-            )}
-            {data?.items.map((n) => (
-              <tr
-                key={n.id}
-                aria-selected={n.id === editId}
-                className={n.state === 'hidden' ? 'is-off-row' : undefined}
-              >
-                <td>
-                  <button type="button" className="a-link a-link-btn" onClick={() => pick(n)}>
-                    {n.title}
-                  </button>
-                </td>
-                <td>
-                  {short(n.starts)}~{short(n.ends)}
-                </td>
-                <td>{[n.pinned && '고정', n.important && '중요'].filter(Boolean).join(' · ') || '—'}</td>
-                <td>
-                  {STATE_WORD[n.state]}
-                  {n.link === 'X14c' ? ' · X14c 연결' : ''}
-                </td>
-                <td>
-                  {n.reads} / {data.audience}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       <div className="a-cols">
         <section className="a-panel a-col" aria-label="공지 쓰기">

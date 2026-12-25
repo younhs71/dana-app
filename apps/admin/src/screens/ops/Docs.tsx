@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getPolicyDocs, type PolicyDocs } from '../../api/a6'
 import { Link } from '../../shell/Link'
 import { Head } from '../Head'
+import { SortTable } from '../../shell/SortTable'
 
 const STATE_WORD = { published: '게시', draft: '초안', file: '게시(서버 첫 판)' } as const
 
@@ -32,48 +33,58 @@ export function Docs({ go }: { go: (to: string) => void }) {
       {failed && <p className="a-error">문서 판을 받지 못했어요</p>}
       <section className="a-panel" aria-label="문서 판">
         <h2 className="a-h2">문서 판 (조회)</h2>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>문서</th>
-              <th>판</th>
-              <th>시행일</th>
-              <th>상태</th>
-              <th>바뀐 부분 요약</th>
-              <th>다시 동의</th>
+        <SortTable
+          rows={
+            data && [
+              ...data.docs.map((d) => ({
+                key: `${d.kind}-${d.version}`,
+                kind: d.kind_word,
+                version: d.version,
+                effective: d.effective,
+                state: STATE_WORD[d.state],
+                changes: d.changes,
+                reconsent: d.reconsent_required,
+              })),
+              ...data.consent.map((c) => ({
+                key: `consent-${c.version}`,
+                kind: '동의 문구',
+                version: c.version,
+                effective: '',
+                state: `동의 ${c.people}명`,
+                changes: '민감정보 · 국외 이전 · 가족 나누기',
+                reconsent: false,
+              })),
+            ]
+          }
+          cols={[
+            { label: '문서', by: (r) => r.kind },
+            { label: '판', by: (r) => r.version },
+            { label: '시행일', by: (r) => r.effective },
+            { label: '상태', by: (r) => r.state },
+            { label: '바뀐 부분 요약', by: (r) => r.changes },
+            { label: '다시 동의', by: (r) => r.reconsent },
+          ]}
+        >
+          {(r, _i, no) => (
+            <tr key={r.key}>
+              {no}
+              <td>{r.kind}</td>
+              <td>{r.version}</td>
+              <td>{r.effective || '—'}</td>
+              <td>{r.state}</td>
+              <td>{r.changes || '—'}</td>
+              <td>
+                {r.reconsent ? (
+                  <>
+                    필요 <span className="s-tier">P1</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {data?.docs.map((d) => (
-              <tr key={`${d.kind}-${d.version}`}>
-                <td>{d.kind_word}</td>
-                <td>{d.version}</td>
-                <td>{d.effective || '—'}</td>
-                <td>{STATE_WORD[d.state]}</td>
-                <td>{d.changes || '—'}</td>
-                <td>
-                  {d.reconsent_required ? (
-                    <>
-                      필요 <span className="s-tier">P1</span>
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-              </tr>
-            ))}
-            {data?.consent.map((c) => (
-              <tr key={`consent-${c.version}`}>
-                <td>동의 문구</td>
-                <td>{c.version}</td>
-                <td>—</td>
-                <td>동의 {c.people}명</td>
-                <td>민감정보 · 국외 이전 · 가족 나누기</td>
-                <td>—</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
       </section>
       <p className="a-note">
         판 번호는 한 체계로(수정 리스트 F-07): consent.text_version이 이 판을 가리켜야 다시 동의 대상을 셀 수 있어요. 그

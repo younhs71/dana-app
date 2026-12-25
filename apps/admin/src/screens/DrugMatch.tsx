@@ -4,6 +4,7 @@ import { listTickets } from '../api/support'
 import { mdhm, md } from '../data/format'
 import { Matcher, type Trace } from '../data/drugMatch'
 import { Link } from '../shell/Link'
+import { SortTable, time } from '../shell/SortTable'
 
 export type DrugTab = 'sync' | 'match' | 'fix'
 
@@ -182,31 +183,27 @@ export function DrugMatch({ go }: { go: (to: string) => void }) {
           {trace && (
             <section className="a-panel" aria-label="함량 형제 품목">
               <h2 className="a-h2">같은 이름의 함량 형제 품목 (허가 목록)</h2>
-              <table className="a-table">
-                <thead>
-                  <tr>
-                    <th>품목</th>
-                    <th>이름</th>
-                    <th>함량</th>
-                    <th>상태</th>
+              <SortTable
+                rows={trace.siblings}
+                cols={[
+                  { label: '품목', by: (s) => s.seq },
+                  { label: '이름', by: (s) => s.name },
+                  { label: '함량', by: (s) => s.strength },
+                  { label: '상태', by: (s) => s.canceled },
+                ]}
+                status={(s) => (s.canceled ? '만료 · 취하' : '허가')}
+                empty="같은 이름(함량 뺀)의 품목이 없어요"
+              >
+                {(s, _i, no) => (
+                  <tr key={s.seq} aria-selected={s.seq === trace.hit?.itemSeq}>
+                    {no}
+                    <td>{s.seq}</td>
+                    <td>{s.name}</td>
+                    <td className="a-strong">{s.strength}</td>
+                    <td>{s.canceled ? '만료 · 취하' : '허가'}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {trace.siblings.length === 0 && (
-                    <tr>
-                      <td colSpan={4}>같은 이름(함량 뺀)의 품목이 없어요</td>
-                    </tr>
-                  )}
-                  {trace.siblings.map((s) => (
-                    <tr key={s.seq} aria-selected={s.seq === trace.hit?.itemSeq}>
-                      <td>{s.seq}</td>
-                      <td>{s.name}</td>
-                      <td className="a-strong">{s.strength}</td>
-                      <td>{s.canceled ? '만료 · 취하' : '허가'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                )}
+              </SortTable>
             </section>
           )}
         </div>
@@ -256,26 +253,26 @@ export function DrugSync({ go }: { go: (to: string) => void }) {
             배치 실행 기록 ›
           </Link>
         </div>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th>원천</th>
-              <th>마지막 바퀴 끝남</th>
-              <th>받은 줄</th>
-              <th>오류</th>
+        <SortTable
+          rows={o?.sources}
+          cols={[
+            { label: '원천', by: (s) => s.source_word },
+            { label: '마지막 바퀴 끝남', by: (s) => time(s.finished_at) },
+            { label: '받은 줄', by: (s) => s.rows },
+            { label: '오류', by: (s) => s.error },
+          ]}
+          status={(s) => (s.error ? '오류 있음' : '오류 없음')}
+        >
+          {(s, _i, no) => (
+            <tr key={s.source}>
+              {no}
+              <td>{s.source_word}</td>
+              <td>{mdhm(s.finished_at)}</td>
+              <td>{s.rows.toLocaleString('ko-KR')}</td>
+              <td className={s.error ? 'a-res is-fail' : 'a-res is-ok'}>{s.error ? '있음' : '없음'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {(o?.sources ?? []).map((s) => (
-              <tr key={s.source}>
-                <td>{s.source_word}</td>
-                <td>{mdhm(s.finished_at)}</td>
-                <td>{s.rows.toLocaleString('ko-KR')}</td>
-                <td className={s.error ? 'a-res is-fail' : 'a-res is-ok'}>{s.error ? '있음' : '없음'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          )}
+        </SortTable>
         {o && (
           <span className="a-sub">
             약 이름 사전 {o.dict.items.toLocaleString('ko-KR')}개(정상 {o.dict.live_items.toLocaleString('ko-KR')}) ·

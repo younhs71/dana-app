@@ -485,6 +485,46 @@ body {
   padding: 8px 6px;
   border-bottom: 1px solid var(--a-line-soft);
 }
+.a-th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.a-th-sort:hover {
+  color: var(--a-ink);
+}
+.a-th-mark {
+  font-size: var(--a-t-xs);
+  color: var(--a-mute);
+}
+.a-th-mark.is-on {
+  color: var(--a-acc);
+}
+.a-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--a-t-sm);
+  color: var(--a-sub);
+}
+.a-count b {
+  color: var(--a-ink);
+}
+.a-table th.a-seq,
+.a-table td.a-seq {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--a-sub);
+}
 .a-table td {
   padding: 8px 6px;
   border-bottom: 1px solid var(--a-bg-page);
