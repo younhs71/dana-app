@@ -46,6 +46,11 @@ on:
         type: boolean
         default: false
 
+# IDN Google 계정 연결: 웹 클라이언트 ID(공개 값 — APK 안에도 들어감, 비밀 아님). 저장소 변수 DANA_GOOGLE_CLIENT_IDS가 있으면 그것을 쓴다.
+# 서버는 이 값으로 ID 토큰의 aud를 확인하고, APK는 첫 값을 serverClientId로 쓴다. 서버 비밀 키는 Secret DANA_IDENTITY_PEPPER에만
+env:
+  GOOGLE_CLIENT_IDS: ${{ vars.DANA_GOOGLE_CLIENT_IDS || '121338204490-445f6t5rr6sbgk0r24vd0jatbf38tqov.apps.googleusercontent.com' }}
+
 # main의 배포 실행은 다음 병합이 와도 끊지 않는다(배포 도중 취소되면 서버·도메인이 반쯤 바뀐 채 남음). PR은 새 커밋이 오면 끊는다
 concurrency:
   # 병합 시험(push)과 배포(예약·수동)는 따로 줄을 세운다 — 대기 중인 배포 실행이 뒤따른 push 실행에 밀려 취소되지 않게
@@ -300,6 +305,7 @@ jobs:
           CF_TEAM: ${{ secrets.DANA_CF_ACCESS_TEAM }}
           CF_AUD: ${{ secrets.DANA_CF_ACCESS_AUD }}
           ADMIN_EMAILS: ${{ secrets.DANA_ADMIN_EMAILS }}
+          PEPPER: ${{ secrets.DANA_IDENTITY_PEPPER }}
         run: |
           # 비밀값(JSON)은 명령줄이 아니라 러너 임시 매개변수 파일로 넘긴다(끝나면 지움)
           PF="$RUNNER_TEMP/secret-params.json"
@@ -307,18 +313,20 @@ jobs:
           PFX=""; [ -f "$RUNNER_TEMP/adm.pfx" ] && PFX=$(base64 -w0 "$RUNNER_TEMP/adm.pfx")
           jq -n --arg i "$INTERNAL" --arg f "$FCM_SA" --arg d "$DATA_KEY" \
             --arg ah "${{ steps.dom.outputs.admin_host }}" --arg ap "$PFX" --arg aw "${ADMIN_PFX_PW:-}" \
-            --arg ct "$CF_TEAM" --arg ca "$CF_AUD" --arg ae "$ADMIN_EMAILS" \
+            --arg ct "$CF_TEAM" --arg ca "$CF_AUD" --arg ae "$ADMIN_EMAILS" --arg ip "$PEPPER" \
             '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#","contentVersion":"1.0.0.0",
               "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f},"dataGoKrKey":{"value":$d},
                 "adminHostname":{"value":$ah},"adminCertPfx":{"value":$ap},"adminCertPassword":{"value":$aw},
-                "cfAccessTeam":{"value":$ct},"cfAccessAud":{"value":$ca},"adminEmails":{"value":$ae}}}' > "$PF"
+                "cfAccessTeam":{"value":$ct},"cfAccessAud":{"value":$ca},"adminEmails":{"value":$ae},
+                "identityPepper":{"value":$ip}}}' > "$PF"
+          [ -n "$PEPPER" ] || echo "::warning::Secret DANA_IDENTITY_PEPPER가 없어 Google 계정 연결은 준비 전(IDN0005)으로 답합니다(기기 열쇠 길은 그대로)"
           deploy() { # $1 bindApi, $2 bindWeb
             az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
               -p @"$PF" \
               -p envName="${{ vars.DANA_ENV_NAME }}" postgresName="${{ vars.DANA_PG_NAME }}" \
                  storageName="${{ vars.DANA_STORAGE_NAME }}" registryName="${{ vars.ACR_NAME }}" \
                  apiImage="$IMG" apiTargetPort=8000 \
-                 androidCertSha256="${{ vars.DANA_ANDROID_CERT_SHA256 }}" \
+                 androidCertSha256="${{ vars.DANA_ANDROID_CERT_SHA256 }}" googleClientIds="$GOOGLE_CLIENT_IDS" \
                  apiHostname="${{ steps.dom.outputs.api_host }}" webHostname="${{ steps.dom.outputs.web_host }}" \
                  bindApi="$1" bindWeb="$2"
           }
@@ -507,7 +515,7 @@ jobs:
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_apk }}
         working-directory: .
         run: |
-          ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"
+          ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }} $GOOGLE_CLIENT_IDS"
           NOW=$({ git ls-tree -r HEAD apps/mobile/android apps/mobile/web/src/bridge; echo "$ENVKEY"; } | sha256sum | cut -c1-32)
           mkdir -p "$RUNNER_TEMP/apkbase"; echo "$NOW" > "$RUNNER_TEMP/apkbase/key"; echo "${GITHUB_SHA::7}" > "$RUNNER_TEMP/apkbase/sha"
           need=true
@@ -552,6 +560,7 @@ jobs:
           DANA_FCM_PROJECT_ID: ${{ vars.DANA_FCM_PROJECT_ID }}
           DANA_FCM_API_KEY: ${{ secrets.DANA_FCM_API_KEY }}
           DANA_FCM_SENDER_ID: ${{ vars.DANA_FCM_SENDER_ID }}
+          DANA_GOOGLE_CLIENT_IDS: ${{ env.GOOGLE_CLIENT_IDS }}
         # 배포본은 release 빌드(자체배포 설계서 v4.1 D-5 · DST-06, 디버그 빌드는 밖으로 내지 않음). 단위 시험은 debug 그대로
         run: |
           if [ "${{ steps.apkneed.outputs.need }}" = true ]; then
@@ -592,7 +601,7 @@ jobs:
           git cat-file -e "$BEFORE_SHA" 2>/dev/null || BEFORE_SHA=""
           # 앱 내용 열쇠: 안드로이드 코드 · 브리지 · 서버 주소 · 푸시 설정. 앞 커밋과 같으면 올리지도 메일하지도 않는다
           # (화면만 바뀐 병합은 OTA로 가므로 새 APK가 필요 없다. 수동 실행은 늘 올린다)
-          ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }}"
+          ENVKEY="$SERVER_URL ${{ vars.DANA_FCM_APP_ID }} ${{ vars.DANA_FCM_PROJECT_ID }} ${{ vars.DANA_WEB_PUBLIC_KEY }} $GOOGLE_CLIENT_IDS"
           key() { { git ls-tree -r "$1" apps/mobile/android apps/mobile/web/src/bridge; echo "$ENVKEY"; } | sha256sum | cut -c1-32; }
           if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ -n "$BEFORE_SHA" ] && [ "$(key HEAD)" = "$(key "$BEFORE_SHA")" ]; then
             echo "같은 앱 — APK 판 올리기 · 메일 건너뜀"; exit 0

@@ -64,6 +64,12 @@ param cfAccessAud string = ''
 @description('관리자 메일 명단(쉼표). GitHub Secret DANA_ADMIN_EMAILS. 서버는 해시만 남긴다')
 param adminEmails string = ''
 
+@description('IDN Google 계정 연결: Google ID 토큰을 받을 클라이언트 ID(공개 값, 쉼표로 여럿, 웹 클라이언트 ID 먼저). 비우면 계정 주소는 IDN0005(준비 전)')
+param googleClientIds string = ''
+@secure()
+@description('IDN Google sub · 초대 주소를 HMAC할 서버 비밀 키. GitHub Secret DANA_IDENTITY_PEPPER에서 넘긴다. 한번 정하면 바꾸지 않는다(바꾸면 가입한 사람을 못 찾음). 비우면 IDN0005')
+param identityPepper string = ''
+
 @description('앱 링크 확인용 APK 서명 인증서 SHA-256(공개값, 쉼표로 여럿). 비우면 assetlinks.json 없음')
 param androidCertSha256 string = ''
 @description('관리자 상태판 크레딧 잔액(수동, 형식 금액@YYYY-MM-DD). 비우면 상태판에 잔액 줄을 안 보인다')
@@ -196,6 +202,7 @@ var secretList = concat(
   empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ],
   empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ],
   empty(dataGoKrKey) ? [] : [ { name: 'data-go-kr-key', value: dataGoKrKey } ],
+  empty(identityPepper) ? [] : [ { name: 'identity-pepper', value: identityPepper } ],
   adminOn ? [ { name: 'cf-access-team', value: cfAccessTeam }, { name: 'cf-access-aud', value: cfAccessAud }, { name: 'admin-emails', value: adminEmails } ] : [])
 var serverEnv = concat([
   { name: 'DANA_DB_HOST', value: postgres.properties.fullyQualifiedDomainName }
@@ -213,6 +220,8 @@ var serverEnv = concat([
   empty(fcmServiceAccount) ? [] : [ { name: 'DANA_FCM_SERVICE_ACCOUNT', secretRef: 'fcm-sa' } ],
   empty(dataGoKrKey) ? [] : [ { name: 'DANA_DATA_GO_KR_KEY', secretRef: 'data-go-kr-key' } ],
   empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ],
+  empty(googleClientIds) ? [] : [ { name: 'DANA_GOOGLE_CLIENT_IDS', value: googleClientIds } ],
+  empty(identityPepper) ? [] : [ { name: 'DANA_IDENTITY_PEPPER', secretRef: 'identity-pepper' } ],
   empty(costCredit) ? [] : [ { name: 'DANA_COST_CREDIT', value: costCredit } ],
   adminOn ? [
     { name: 'DANA_ADMIN_HOST', value: adminHostname }

@@ -32,6 +32,7 @@ import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.DeepLink
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.MainActivity
+import com.yoonmaru.dana.account.GoogleAccount
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.dose.DoseActions
@@ -48,6 +49,10 @@ import com.yoonmaru.dana.update.WebUpdater
 import java.time.LocalDate
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -63,6 +68,9 @@ import org.json.JSONObject
 )
 class DanaCorePlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
+
+    /** IDN-2: 계정 고르기 창은 화면 스레드에서 연다(Credential Manager) */
+    private val ui = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val http by lazy { NativeHttp(context) }
     private val local by lazy { DanaDb.get(context) }
 
@@ -97,6 +105,11 @@ class DanaCorePlugin : Plugin() {
                 .put("readImage", true)
                 // B3 N2: 잠금 화면 위 약 알림 → 전체화면 알람 lockAlarm()
                 .put("lockAlarm", true)
+                // IDN-2(브리지 5판): Google 계정 고르기 accountSignIn · accountSilent · accountSignOut.
+                // account = 웹 클라이언트 ID가 들어 있어 실제로 쓸 수 있음(빈 APK면 false → 화면은 Google 버튼을 숨김)
+                .put("account", GoogleAccount.ready())
+                // IDN-2(C1 · C6): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않고 syncNow가 lost를 알려 줌
+                .put("lostGuard", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -338,6 +351,39 @@ class DanaCorePlugin : Plugin() {
         }
     }
 
+    /**
+     * IDN-2 계정 고르기(AND-IDN-01): 폰의 Google 계정 중 하나를 고르는 창 → Google ID 토큰.
+     * 돌려줌: { idToken } 또는 { reason: not_ready · cancel · none · error }. 토큰은 저장하지 않는다
+     */
+    @PluginMethod
+    fun accountSignIn(call: PluginCall) = account(call) { it.signIn(call.getString("nonce")) }
+
+    /** IDN-2 허락한 계정 조용히 확인(AND-IDN-02): 전에 허락한 계정이 하나면 묻지 않고 토큰, 없으면 reason none */
+    @PluginMethod
+    fun accountSilent(call: PluginCall) = account(call) { it.silent(call.getString("nonce")) }
+
+    /** IDN-2 연결 끊기(X7g) 뒤: 폰의 자동 선택 상태를 지운다 */
+    @PluginMethod
+    fun accountSignOut(call: PluginCall) {
+        val a = activity ?: return call.resolve()
+        ui.launch {
+            runCatching { GoogleAccount(a).signOut() }
+            call.resolve()
+        }
+    }
+
+    private fun account(call: PluginCall, pick: suspend (GoogleAccount) -> GoogleAccount.Result) {
+        val a = activity ?: return call.resolve(JSObject().put("reason", GoogleAccount.ERROR))
+        ui.launch {
+            val r = runCatching { pick(GoogleAccount(a)) }.getOrElse { GoogleAccount.Result(null, GoogleAccount.ERROR) }
+            call.resolve(
+                JSObject()
+                    .put("idToken", r.idToken ?: JSONObject.NULL)
+                    .put("reason", r.reason ?: JSONObject.NULL)
+            )
+        }
+    }
+
     /** 새 화면 묶음이 제대로 떴다는 신호. 안 오면 다음 실행 때 앞 화면으로 되돌린다 */
     @PluginMethod
     fun webReady(call: PluginCall) {
@@ -385,6 +431,10 @@ class DanaCorePlugin : Plugin() {
         JSObject().put("ok", ok).put("held", runCatching { engine.heldCount() }.getOrDefault(0))
             // D-695-02: 이 기기의 사람(서버 /v1/me). 화면이 폰 DB 사람 줄로 '나'를 짐작하지 않게(보호자 줄도 relation self)
             .put("me", local.metaGet(LocalStore.META_ME))
+            // IDN-2(C1): 토큰을 잃어 받기를 멈춘 폰이면 잃은 사람 id(화면은 첫 화면 대신 '쓰던 기록 불러오기')
+            .put("lost", engine.lostMe() ?: JSONObject.NULL)
+            // IDN-2(C6): 다른 사람이 되기 전 사람의 안 보낸 기록으로 보관한 줄 수(지우지 않음)
+            .put("kept", runCatching { engine.keptCount() }.getOrDefault(0))
     }
 
     /** 그날 회차(계산값)와 기록 상태. date 없으면 오늘 */
