@@ -86,6 +86,10 @@ class LocalStore(private val d: DanaDb) {
     companion object {
         const val META_ME = "me"
         const val META_DEVICE = "device"
+
+        /** IDN-2: 토큰을 잃어 새 기기가 되기 전 이 폰의 사람(분실 표시). 같은 사람으로 돌아오면 지운다 */
+        const val META_LOST = "lost_me"
+
         private val SERVER_COLUMNS =
             listOf(
                 "version",

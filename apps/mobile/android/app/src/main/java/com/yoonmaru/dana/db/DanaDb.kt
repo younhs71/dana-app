@@ -164,6 +164,28 @@ class DanaDb private constructor(context: Context) {
         }
     }
 
+    /**
+     * IDN-2(C6): 이 폰이 다른 사람이 됐을 때. 서버 사본 · 받기 위치는 비우되 안 보낸 기록(outbox)은 지우지 않고
+     * 보관 값(keptAt)으로 묶어 둔다 — 그 사람의 기기 토큰이 아니라 보내면 거절(지움)되므로 보내지 않는다.
+     * 분실 표시 · 이 폰 사람 표시도 지운다(다음 받기가 새 사람으로 채움).
+     */
+    fun wipeKeepOutbox(keptAt: Long) {
+        db.beginTransaction()
+        try {
+            columns.keys.forEach { db.delete(it, "1 = 1", emptyArray()) }
+            db.execSQL("UPDATE outbox SET next_try_at = ?", arrayOf<Any>(keptAt))
+            db.delete("sync_cursor", "1 = 1", emptyArray())
+            db.delete("local_meta", "key <> ?", arrayOf(META_SCHEMA))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun metaDelete(key: String) {
+        db.delete("local_meta", "key = ?", arrayOf(key))
+    }
+
     fun metaGet(key: String): String? = metaGet(db, key)
 
     fun metaPut(key: String, value: String) = metaPut(db, key, value)

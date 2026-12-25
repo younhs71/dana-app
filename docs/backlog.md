@@ -175,10 +175,10 @@
 - [x] 지난 약 알림이 앱 열 때마다 다시 울림 — #305
 - 문의함 '처리 완료' 자동 기록: #296 배포 범위가 auto-fixed에서 건너뛰어져(diverged) R-01~04 · 08은 이 문서 PR의 Fixes-Report로 기록
 
-## Google 가입 · 가족 연결 (묶음 IDN, 개발 계획서 v4.0)
-- [ ] IDN-0 준비: Google Cloud 콘솔 동의 화면 · 웹 · 안드로이드 클라이언트 ID(희성님), 서버 설정 DANA_GOOGLE_CLIENT_IDS · 비밀 DANA_IDENTITY_PEPPER 배포 연결(CI · Bicep 변경 = 희성님 승인)
+## Google 가입 · 가족 연결 (묶음 IDN, 개발 계획서 v4.1)
+- [x] IDN-0 준비: Google Cloud 콘솔 동의 화면 · 웹 · 안드로이드 클라이언트 ID(희성님 12/25), 서버 설정 DANA_GOOGLE_CLIENT_IDS · 비밀 DANA_IDENTITY_PEPPER 배포 연결(IDN-2, 12/25 승인). 남음: 희성님 GitHub Secret DANA_IDENTITY_PEPPER 등록
 - [x] IDN-1 서버: 0057(account · account_identity · account_person · invite 칸 5개 · 값 더하기), /v1/identity(가입 · 끊기 · 불러오기 preview/restore · 상태), ID 토큰 검증(시험은 가짜 검증기), 설정 2개(account_nudge_days · family_requires_account 끔), 오류 IDN0001~0007 · FAM0012, 데이터 사전 v4.23
-- [ ] IDN-2 폰(APK, PR #258과 같이): Credential Manager 브리지 · C1 · C6
+- [ ] IDN-2 폰(APK, 코드 병합 끝 · 끝 기준은 실기기): Credential Manager 브리지(5판) · C1 토큰 분실 표시 · C6 안 보낸 기록 보관(PR #258은 12/19 먼저 병합됨). 남음: 실기기 S22 plus 확인(IDN-6)
 - [ ] IDN-3 가입 · 불러오기 화면(OTA)
 - [ ] IDN-4 Google 주소 초대 · 기록 고르기 · 스위치 켬(두 폰 시험 뒤)
 - [ ] IDN-5 글 · 아이콘(53화면)
