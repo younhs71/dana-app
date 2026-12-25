@@ -138,6 +138,15 @@ describe('H2 홈 아래', () => {
     expect(screen.getByTestId('H1-week').textContent).toContain('이번 주 복용')
     expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
   })
+  it('D-1225-05 · R-1225-02: "이번 주 복용"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
+    const { ctx, mom } = await people(false)
+    await kidMorningDose(ctx, mom)
+    const [s] = await ctx.store.select('dose_schedule', { person_id: mom })
+    await ctx.store.write('dose_schedule', { ...s, id: newId(), slot: 'dinner', fixed_time: '20:00' })
+    renderWith(home(), ctx, mom, mom)
+    await settle()
+    expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
+  })
   it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → 아픈 곳 · 30일(R2m), "이번 주 복용" → 약 · 7일(R4w)로 서로 다른 화면', async () => {
     const { ctx, mom } = await people(false)
     await hurt(ctx, mom, 3, '배')

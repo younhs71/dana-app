@@ -104,7 +104,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     await click(screen.getByRole('button', { name: '표(CSV)' }))
     await waitFor(() => expect(shareFile).toHaveBeenCalled())
     const arg = shareFile.mock.calls[0][0] as { name: string; mime: string; text: string }
-    expect(arg.mime).toBe('text/csv')
+    expect(arg.mime).toBe('application/vnd.ms-excel') // R-1220-10
     expect(arg.name).toMatch(/^dana_records_\d{8}\.csv$/)
     expect(await screen.findByText('파일을 만들었어요. 받는 곳은 직접 골라 주세요')).toBeTruthy()
   })
