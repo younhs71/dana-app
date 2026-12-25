@@ -498,7 +498,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
   )
 }
 
-/** S9 아픈 곳 목록: 이름 · 중요 · 보이기 · 더하기. 기록이 있는 곳은 지우지 않고 숨김(R16) */
+/** S9 아픈 곳 목록: 이름 · 중요 · 보이기 · 더하기 · 지우기(이름을 눌러). 지워도 적은 기록은 곳 이름째 남는다(R15) */
 export function PlaceList(props: { onBack: () => void }) {
   const app = useApp()
   const who = useWho()
@@ -507,6 +507,7 @@ export function PlaceList(props: { onBack: () => void }) {
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order')
   const [name, setName] = useState('')
   const [edit, setEdit] = useState<Row | null>(null)
+  const [drop, setDrop] = useState<Row | null>(null)
   // D-088: 같은 이름(대소문자 · 앞뒤 칸 · 가운데 칸 무시)이 있으면 더하지 않음
   const key = (v: unknown) =>
     String(v ?? '')
@@ -529,7 +530,9 @@ export function PlaceList(props: { onBack: () => void }) {
         <div className="group">
           {places.map((p) => (
             <div key={p.id} className="row place-row">
-              <strong className="grow">{String(p.name)}</strong>
+              <button className="btn text grow place-name" data-testid="S0-name" onClick={() => setDrop(p)}>
+                <strong>{String(p.name)}</strong> ›
+              </button>
               <button
                 className={p.important ? 'chip on' : 'chip'}
                 aria-pressed={Boolean(p.important)}
@@ -568,7 +571,7 @@ export function PlaceList(props: { onBack: () => void }) {
                 id: newId(),
                 person_id: who.person,
                 name: name.trim(),
-                sort_order: places.length,
+                sort_order: Math.max(-1, ...places.map((p) => Number(p.sort_order ?? 0))) + 1,
                 visible: true,
                 important: false,
               })
@@ -585,6 +588,25 @@ export function PlaceList(props: { onBack: () => void }) {
         )}
         <p className="sub">'카드'에 병원에서 알려 준 안내를 적어 두면, 그 곳을 기록할 때 아플 때 카드가 보여요</p>
         {edit && <SickCardEdit place={edit} onClose={() => setEdit(null)} />}
+        {drop && (
+          <Sheet title={`${josa(drop.name, '를')} 지울까요?`} onClose={() => setDrop(null)}>
+            <p className="sub">목록에서 없어지고 되돌릴 수 없어요. 지금까지 적은 기록은 그대로 남아요.</p>
+            <button
+              className="btn warn"
+              data-testid="S0-delete"
+              onClick={async () => {
+                await app.store.write('symptom_place', { id: drop.id }, { delete: true })
+                app.bump()
+                setDrop(null)
+              }}
+            >
+              지울게요
+            </button>
+            <button className="btn text" onClick={() => setDrop(null)}>
+              그대로 둘게요
+            </button>
+          </Sheet>
+        )}
       </fieldset>
     </Screen>
   )

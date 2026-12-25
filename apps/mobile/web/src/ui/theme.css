@@ -500,6 +500,12 @@ textarea.field {
 .place-row strong {
   font-size: var(--t-body-lg);
 }
+.place-row .btn.place-name {
+  justify-content: flex-start;
+  padding: 0;
+  color: var(--text);
+  text-align: left;
+}
 .pad {
   padding: 12px 4px;
 }
