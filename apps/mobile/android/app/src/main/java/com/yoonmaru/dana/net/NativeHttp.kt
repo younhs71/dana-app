@@ -3,6 +3,9 @@ package com.yoonmaru.dana.net
 import android.content.Context
 import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.bridge.Bridge
+import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.sync.LocalStore
+import com.yoonmaru.dana.sync.TokenLoss
 import com.yoonmaru.dana.update.WebUpdater
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -11,7 +14,7 @@ import org.json.JSONObject
 
 /**
  * 네이티브가 직접 서버를 부르는 경우는 셋뿐이다(12/5 결정: 화면의 API 호출은 React fetch가 한다).
- * 1) 기기 등록·토큰 받기 2) 화면 묶음 확인(/v1/app/version) 3) 앱이 닫혀 있을 때의 동기화(/v1/sync, 뒤에 더함).
+ * 1) 기기 등록·토큰 받기(401이면 /v1/me로 까닭을 한 번 확인) 2) 화면 묶음 확인(/v1/app/version) 3) 앱이 닫혀 있을 때의 동기화(/v1/sync, 뒤에 더함).
  * 이 셋은 경로가 고정이라 API가 늘어나도 이 파일은 바뀌지 않는다.
  */
 class NativeHttp(private val context: Context) {
@@ -29,10 +32,39 @@ class NativeHttp(private val context: Context) {
     fun token(refresh: Boolean, stale: String? = null): String = synchronized(LOCK) {
         val now = tokens.get()
         if (now != null && (!refresh || (stale != null && now != stale))) return now
-        tokens.clear()
+        // IDN-2(C1): 401을 받은 토큰이면 왜 거절됐는지 먼저 본다. 아직 쓸 수 있으면(엇갈린 401) 그대로 쓰고,
+        // 서버가 이 폰을 풀었으면(DEV0003) 지금처럼 새로 시작한다. 그 밖(토큰 없음 · 모르는 기기)은 '분실'
+        var revoked = false
+        if (now != null) {
+            // 통신이 안 되면(probe 실패) 토큰을 버리지 않는다 — 여기서 예외가 나가 다음에 다시 본다
+            val probe = send("GET", "/v1/me", null, now)
+            if (probe.status != 401) return now
+            revoked = probe.body.contains(REVOKED)
+        }
         val r = send("POST", "/v1/devices", null, null)
         if (r.status != 201) throw IOException("기기 등록 실패 HTTP ${r.status}")
-        return JSONObject(r.body).getString("token").also { tokens.put(it) }
+        val fresh = JSONObject(r.body).getString("token")
+        // 새 토큰을 두기 전에 분실을 적는다(같은 잠금 안이라 받기는 새 토큰을 쓰기 전에 이 표시를 본다)
+        markLost(revoked)
+        tokens.put(fresh)
+        return fresh
+    }
+
+    /**
+     * IDN-2(C1): 새 기기를 받기 직전, 이 폰에 사람이 있었으면 그 사람을 '분실'로 적어 둔다(TokenLoss).
+     * 그러면 받기가 사본 · 안 보낸 기록을 지우지 않고 멈추고, 화면은 첫 화면 대신 '쓰던 기록 불러오기'로 간다.
+     * 폰 DB를 못 열면(처음 설치 등) 적을 사람도 없으므로 넘어간다.
+     */
+    private fun markLost(revoked: Boolean) {
+        runCatching {
+            val d = DanaDb.get(context)
+            val lost = TokenLoss.markLost(
+                d.metaGet(LocalStore.META_ME),
+                revoked,
+                d.metaGet(LocalStore.META_LOST)
+            )
+            if (lost != null) d.metaPut(LocalStore.META_LOST, lost)
+        }
     }
 
     /** 토큰 없이 부르는 공개 경로(판 확인) */
@@ -76,5 +108,8 @@ class NativeHttp(private val context: Context) {
     private companion object {
         /** 기기 등록은 앱 전체에서 한 번에 하나(D-695-02) */
         val LOCK = Any()
+
+        /** 서버가 푼 폰(새 폰으로 옮김 · 운영자 해제 · 모두 지우기) */
+        const val REVOKED = "DEV0003"
     }
 }
