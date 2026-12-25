@@ -19,7 +19,7 @@ import { startUp } from '../app/startup'
 import { knownAccount, noteAccount, offlineAccount, type Account, type Found } from '../data/account'
 import { offlineInvites } from '../data/invites'
 import { NeedNetwork } from '../data/people'
-import { newId, setHeld } from '../data/store'
+import { memoryStore, newId, setHeld } from '../data/store'
 import { markMovePending, movePending } from '../data/transfers'
 import { InviteAccept } from '../screens/Family'
 import { Onboarding } from '../screens/Onboarding'
@@ -249,5 +249,69 @@ describe('D-1226-05 불러온 뒤 기록을 못 받은 폰', () => {
     await startUp(o)
     expect(o.show.mock.calls.map((c) => c[0].me)).toEqual([null])
     expect(o.revoked).not.toHaveBeenCalled()
+  })
+})
+
+describe('D-1226-06 그만 먹은(보관한) 약의 이미 적은 기록', () => {
+  const now = () => new Date('2026-12-26T01:21:00')
+  const today = '2026-12-26'
+  const setup = async () => {
+    const st = memoryStore('me', now)
+    await st.write('med_bundle', { id: 'b', person_id: 'me', status: 'active' })
+    await st.write('dose_schedule', {
+      id: 's',
+      person_id: 'me',
+      bundle_id: 'b',
+      slot: null,
+      fixed_time: '01:15',
+      starts_date: '2026-12-24',
+      ends_date: null,
+      repeat_kind: 'daily',
+    })
+    return st
+  }
+  const stop = async (st: Awaited<ReturnType<typeof setup>>) => {
+    await st.write('dose_schedule', { id: 's', ends_date: '2026-12-25' })
+    await st.write('med_bundle', { id: 'b', status: 'ended' })
+  }
+
+  it('오늘 먹은 뒤 오늘부터 보관해도 오늘 1/1회로 남는다', async () => {
+    const st = await setup()
+    const d = (await st.doses(today, 'me'))[0]
+    await st.answer(d.id, 'taken', { personId: 'me' })
+    await stop(st)
+    expect((await st.doses(today, 'me')).map((x) => [x.id, x.status])).toEqual([[d.id, 'taken']])
+    expect(await st.doses('2026-12-27', 'me')).toEqual([])
+  })
+  it('답하지 않은 오늘 약은 더 묻지 않는다(D-062 그대로)', async () => {
+    const st = await setup()
+    const d = (await st.doses(today, 'me'))[0]
+    await st.write('dose_occurrence', {
+      id: d.id,
+      person_id: 'me',
+      schedule_id: 's',
+      bundle_id: 'b',
+      local_date: today,
+      planned_at: d.plannedAt,
+      status: 'postponed',
+    })
+    await stop(st)
+    expect(await st.doses(today, 'me')).toEqual([])
+  })
+  it('지난 날의 기록 없음도 남고, 지운 묶음의 기록은 되돌리지 않는다', async () => {
+    const st = await setup()
+    await st.write('dose_occurrence', {
+      id: 'o',
+      person_id: 'me',
+      schedule_id: 's',
+      bundle_id: 'b',
+      local_date: '2026-12-25',
+      planned_at: '2026-12-25T01:15:00',
+      status: 'no_record',
+    })
+    await stop(st)
+    expect((await st.doses('2026-12-25', 'me')).map((x) => x.status)).toEqual(['no_record'])
+    await st.write('med_bundle', { id: 'b' }, { delete: true })
+    expect(await st.doses('2026-12-25', 'me')).toEqual([])
   })
 })
