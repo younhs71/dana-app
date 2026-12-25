@@ -1,4 +1,5 @@
 // 문의 · FAQ 글자(서버 support.py와 같은 값). 앱 상태 · 내부 단계 대응은 관리자 와이어프레임 v4.2 N7-1 표 그대로.
+import { wordOf } from './format'
 
 export const CAT_WORD: Record<string, string> = {
   use: '쓰는 법',
@@ -17,11 +18,7 @@ export const KIND_WORD = { question: '묻고 답하기', bug: '오류 신고' } 
 /** 앱에 보이는 상태(X12 · X12b 글자) */
 export function statusWord(status: string, kind: string): string {
   if (status === 'received') return kind === 'bug' ? '신고 받음' : '문의 받음'
-  return (
-    ({ checking: '확인 중', answered: '답이 왔어요', fixed: '고침', resolved: '해결됐어요' } as Record<string, string>)[
-      status
-    ] ?? status
-  )
+  return wordOf({ checking: '확인 중', answered: '답이 왔어요', fixed: '고침', resolved: '해결됐어요' }, status)
 }
 
 export const STAGE_WORD: Record<string, string> = {

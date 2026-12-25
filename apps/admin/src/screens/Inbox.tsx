@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AdminApiError } from '../api/client'
 import { listTickets, type TicketRow } from '../api/support'
 import { CAT_WORD, STAGE_WORD, statusWord, when } from '../data/support'
+import { wordOf } from '../data/format'
 import { Head, SUPPORT_TABS } from './Head'
 import { TicketDetail } from './TicketDetail'
 import { SortTable, time } from '../shell/SortTable'
@@ -84,13 +85,13 @@ export function Inbox({ selected, go }: { selected: string | null; go: (path: st
           rows={rows}
           cols={[
             { label: '번호', by: (t) => t.ref_no },
-            { label: '분류', by: (t) => CAT_WORD[t.category] ?? t.category },
+            { label: '분류', by: (t) => wordOf(CAT_WORD, t.category) },
             { label: '받은 때', by: (t) => time(t.created_at) },
             { label: '앱에 보이는 상태', by: (t) => statusWord(t.status, t.kind) },
-            { label: '내부 단계', by: (t) => STAGE_WORD[t.stage] ?? t.stage },
+            { label: '내부 단계', by: (t) => wordOf(STAGE_WORD, t.stage) },
             { label: '담당', by: (t) => t.assignee },
           ]}
-          status={(t) => STAGE_WORD[t.stage] ?? t.stage}
+          status={(t) => wordOf(STAGE_WORD, t.stage)}
           empty="보여 줄 문의가 없어요"
           emptyClass="a-empty"
         >
@@ -106,12 +107,12 @@ export function Inbox({ selected, go }: { selected: string | null; go: (path: st
                   </a>
                 )}
               </td>
-              <td className={t.urgent ? 'a-urgent' : undefined}>{CAT_WORD[t.category] ?? t.category}</td>
+              <td className={t.urgent ? 'a-urgent' : undefined}>{wordOf(CAT_WORD, t.category)}</td>
               <td>
                 {when(t.created_at)} · {t.urgent ? '바로 메일' : '하루 묶음'}
               </td>
               <td>{statusWord(t.status, t.kind)}</td>
-              <td>{STAGE_WORD[t.stage] ?? t.stage}</td>
+              <td>{wordOf(STAGE_WORD, t.stage)}</td>
               <td>{t.assignee ?? '—'}</td>
             </tr>
           )}

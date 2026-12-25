@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ... import appver, drugs, errors, history, ocrfix, releases, support
+from ...code_word import Words
 from ...db import get_db
 from ...models import AppRelease, Device, WebBundle
 from ..app_version import WEB_MODES, load_policy
@@ -71,7 +72,12 @@ def state(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> d
     live = ocrfix.by_status(db, "live")
     test = ocrfix.by_status(db, "test")
     return {
-        "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": support.switches(db)},
+        "policy": {
+            "min_native": policy.min_native,
+            "web_mode": policy.web_mode,
+            "web_mode_word": Words(db).web_mode(policy.web_mode),
+            "switches": support.switches(db),
+        },
         "serving": serving.version if serving else None,
         "bundles": bundles,
         "devices": {
@@ -131,17 +137,18 @@ def change(body: PolicyIn, admin: Admin = Depends(current_admin), db: Session = 
     policy = load_policy(db)
     db.add(policy)
     changes: list[str] = []
+    words = Words(db)
     if body.min_native is not None:
         if body.min_native < 1:
             raise errors.fail(errors.ADMIN_POLICY_BAD)
         if body.min_native != policy.min_native:
-            changes.append(f"min_native {policy.min_native}→{body.min_native}")
+            changes.append(f"최소 지원 앱 판 {policy.min_native}→{body.min_native}")
             policy.min_native = body.min_native
     if body.web_mode is not None:
         if body.web_mode not in WEB_MODES:
             raise errors.fail(errors.ADMIN_POLICY_BAD)
         if body.web_mode != policy.web_mode:
-            changes.append(f"web_mode {policy.web_mode}→{body.web_mode}")
+            changes.append(f"비상 스위치 {words.web_mode(policy.web_mode)}→{words.web_mode(body.web_mode)}")
             policy.web_mode = body.web_mode
     if body.switches:
         if any(k not in support.DEFAULT_SWITCHES for k in body.switches):
@@ -150,9 +157,9 @@ def change(body: PolicyIn, admin: Admin = Depends(current_admin), db: Session = 
         diff = {k: v for k, v in body.switches.items() if cur.get(k) != v}
         if diff:
             support.set_switches(db, diff)
-            changes += [f"{k} {'켬' if v else '끔'}" for k, v in diff.items()]
+            changes += [f"{words.switch(k)} {'켬' if v else '끔'}" for k, v in diff.items()]
     if changes:
-        record(db, admin, action="policy_change", target=", ".join(changes)[:40], reason=body.reason, ok=True)
+        record(db, admin, action="policy_change", target=", ".join(changes)[:60], reason=body.reason, ok=True)
     db.commit()
     sw = support.switches(db)
     return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw, "changed": changes}

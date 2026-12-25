@@ -138,7 +138,7 @@ def test_day_map_and_sc10_retest(admin, family):
     assert dj["label"] == "T-01" and dj["household"] == alias
     lanes = {i["lane"] for i in dj["items"]}
     assert "patient" in lanes
-    assert any(i["title"] == "SC10 대신 적어서 닫힘 한 줄" for i in dj["items"])
+    assert any(i["title"] == "대신 적어서 닫힘 한 줄" for i in dj["items"])
     assert dj["checks"]["proxy_closed"] == 1
     for word in ("하늘이", "엄마", "약A", "소아과"):
         assert word not in d.text

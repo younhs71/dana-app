@@ -12,6 +12,7 @@ import {
   type FaqDraft,
   type Hit,
 } from '../api/support'
+import { wordOf } from '../data/format'
 import { HIT_WORD } from '../data/support'
 import { Head, SUPPORT_TABS } from './Head'
 import { SortTable } from '../shell/SortTable'
@@ -149,7 +150,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
       <Head
         back={{ label: '문의함', path: '/support' }}
         title="자주 묻는 질문"
-        note="7번 · 앱 X11 · X11a · 게시한 판만 앱에 가요"
+        note="7번 · 앱 자주 묻는 질문(X11 · X11a) · 게시한 판만 앱에 가요"
         go={go}
         tabs={SUPPORT_TABS('faq')}
       />
@@ -183,7 +184,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
           rows={items}
           cols={[
             { label: '순서', by: (f) => f.order },
-            { label: '분류', by: (f) => cats[f.category] ?? f.category },
+            { label: '분류', by: (f) => wordOf(cats, f.category) },
             { label: '질문', by: (f) => f.draft_question ?? f.question },
             { label: '상태', by: (f) => stateWord(f) },
             { label: '도움이 됐어요', by: (f) => helpWord(f) },
@@ -196,7 +197,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
             <tr key={f.id} aria-selected={edit?.id === f.id && !isNew}>
               {no}
               <td>{f.order}</td>
-              <td>{cats[f.category] ?? f.category}</td>
+              <td>{wordOf(cats, f.category)}</td>
               <td>
                 <button type="button" className="a-link a-link-btn" onClick={() => pick(f)}>
                   {f.draft_question ?? f.question}
@@ -322,7 +323,7 @@ export function Faq({ go }: { go: (path: string) => void }) {
           </p>
           {preview && edit && (
             <div className="a-preview" aria-label="앱 X11a 미리 보기">
-              <span className="a-preview-cat">{cats[edit.category] ?? edit.category}</span>
+              <span className="a-preview-cat">{wordOf(cats, edit.category)}</span>
               <span className="a-preview-q">{edit.question || '질문'}</span>
               <span className="a-preview-a">{edit.answer || '답'}</span>
               <span className="a-preview-foot">도움이 됐어요 · 안 됐어요</span>

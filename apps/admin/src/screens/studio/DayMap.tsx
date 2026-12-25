@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getDay, getHouseholds, getScenarios, type Day, type DayItem, type StudioList } from '../../api/studio'
 import { Link } from '../../shell/Link'
-import { G, GRADES, STATE_WORD, StudioHead, StudioTabs, today } from './StudioHead'
+import { G, GRADES, gradeWord, stateWord, StudioHead, StudioTabs, today } from './StudioHead'
 
 const LANES: { key: DayItem['lane']; name: string; sub: string }[] = [
   { key: 'patient', name: '환자 폰', sub: '본인 · 아이 방' },
@@ -98,7 +98,7 @@ export function DayMap({ go, household }: { go: (to: string) => void; household:
           <div className="s-legend" aria-label="등급">
             {GRADES.map((x) => (
               <span key={x.g}>
-                <G g={x.g} /> {x.word}
+                <G g={x.g} />
               </span>
             ))}
           </div>
@@ -148,10 +148,10 @@ export function DayMap({ go, household }: { go: (to: string) => void; household:
                         {i > 0 && ', '}
                         {byCode.has(c) ? (
                           <Link className="a-link" to={`/studio/scenarios/${c}`} go={go}>
-                            {c}
+                            {j.names[c] ?? c}
                           </Link>
                         ) : (
-                          c
+                          (j.names[c] ?? c)
                         )}
                       </span>
                     ))}
@@ -170,8 +170,7 @@ export function DayMap({ go, household }: { go: (to: string) => void; household:
             </span>
           ))}
           <span className="s-later">
-            나중(P2, AQ-09): 같은 사람 2시간 간격 · 열린 물음 하나 · 아침 묶음 07:00 · 등급 F·G · 배지 · 방 무음 · 그만
-            받기
+            나중(P2): 같은 사람 2시간 간격 · 열린 물음 하나 · 아침 묶음 07:00 · 등급 F·G · 배지 · 방 무음 · 그만 받기
           </span>
           <span className="a-note a-warn-text">값 바꾸기는 파일럿 전(승인 필요)</span>
         </section>
@@ -193,10 +192,10 @@ function Lane({ lane, items, go }: { lane: (typeof LANES)[number]; items: DayIte
           const body = (
             <>
               <span className="s-box-time">
-                {i.hm} {i.grade}
+                {i.hm} {gradeWord(i.grade)}
               </span>
               <span>{i.title}</span>
-              <span className="s-box-sub">{STATE_WORD[i.state] ?? i.state}</span>
+              <span className="s-box-sub">{stateWord(i.state)}</span>
             </>
           )
           return i.event_id ? (

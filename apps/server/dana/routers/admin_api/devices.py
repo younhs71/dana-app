@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ... import alerts, crypto, errors, history, mailer, push, rows
 from ...access import bypass
+from ...code_word import Words
 from ...db import get_db
 from ...models import AdminAudit, AdminUser, Device
 from ...schema import TABLES
@@ -58,14 +59,18 @@ def audit_rows(db: Session, targets: set[str], limit: int = 20) -> list[dict]:
         .order_by(AdminAudit.at.desc())
         .limit(limit)
     )
+    words = Words(db)
     return [
         {
             "at": history.as_iso(a.at),
             "who": alias,
-            "role_word": ROLE_WORD.get(role, role),
+            "role_word": ROLE_WORD.get(role, "관리자"),
             "action": a.action,
+            "action_word": words.audit_action(a.action),
             "target": a.target,
+            "target_word": words.audit_target(a.action, a.target),
             "reason": a.reason,
+            "reason_word": words.audit_reason(a.action, a.reason, a.target),
             "result": a.result,
         }
         for a, alias, role in db.execute(q)
@@ -127,8 +132,9 @@ def resync(device_id: str, body: ActIn, admin: Admin = Depends(current_admin), d
     if body.event_id:
         history.trace(db, body.event_id, "resync", device_id=str(dev.id), ok=ok, ref=f"push_log {log_row.id[:8]}")
     record(db, admin, action="resync", target=alias, reason=reason, ok=ok)
+    word = Words(db).reason("push_log.reason", why)
     db.commit()
-    return {"ok": ok, "reason": why, "at": history.as_iso(log_row.at), **_pull(dev)}
+    return {"ok": ok, "reason": why, "reason_word": word, "at": history.as_iso(log_row.at), **_pull(dev)}
 
 
 class ResetIn(ActIn):

@@ -62,14 +62,14 @@ export function Deploy({ go }: { go: (to: string) => void }) {
     <>
       <header className="a-head-col">
         <Link className="a-back" to="/drugs/fix" go={go}>
-          ‹ 교정표{target ? ` v${target.version}` : ''}
+          ‹ 교정표{target ? ` ${target.version}판` : ''}
         </Link>
         <h1 className="a-h1">배포 · 시험 가구 먼저</h1>
         {d && (
           <span className="a-sub">
-            지금 전체 판: 화면 묶음 w{d.serving ?? '—'} · 교정표 v{d.fix.live} · 최소 지원 앱 n{d.policy.min_native} ·
-            비상 스위치 {d.policy.web_mode} · 기능 스위치 support {sw ? '켬' : '끔'}(IX-13) · 최소 앱 판을 올릴 때는
-            &apos;이 판 아래 기기 n대 · 가구 n&apos;을 먼저 보고 이유를 적어요(IX-10)
+            지금 전체 판: 화면 묶음 {d.serving ?? '—'}판 · 교정표 {d.fix.live}판 · 최소 지원 앱 {d.policy.min_native}판
+            · 비상 스위치 {d.policy.web_mode_word} · 도움 · 문의 {sw ? '켬' : '끔'} · 최소 앱 판을 올릴 때는 &apos;이 판
+            아래 기기 n대 · 가구 n&apos;을 먼저 보고 이유를 적어요
           </span>
         )}
         {failed && <p className="a-error">배포 상태를 읽지 못했어요</p>}
@@ -90,7 +90,7 @@ export function Deploy({ go }: { go: (to: string) => void }) {
           <tbody>
             <tr>
               <td>화면 묶음 (OTA)</td>
-              <td>{serving ? `w${serving.version} · CI 서명` : '—'}</td>
+              <td>{serving ? `${serving.version}판 · CI 서명` : '—'}</td>
               <td>CI가 낸 가장 높은 판(거둔 판 빼고)</td>
               <td>{serving ? `브리지 ${serving.min_bridge} 이상 · APK 재배포 없음` : '—'}</td>
               <td>전체 (시험 가구 먼저는 P1)</td>
@@ -98,7 +98,7 @@ export function Deploy({ go }: { go: (to: string) => void }) {
             </tr>
             <tr>
               <td>교정표 (데이터)</td>
-              <td>v{test?.version ?? live?.version ?? 0}</td>
+              <td>{test?.version ?? live?.version ?? 0}판</td>
               <td>
                 {test
                   ? `항목 ${test.count}개 (오인식 ${test.misread} · 늘 확인 ${test.check})`
@@ -123,7 +123,7 @@ export function Deploy({ go }: { go: (to: string) => void }) {
             </span>
           ))}
           {homes.length === 0 && <span className="a-sub">없음(대화 스튜디오 시뮬레이터에서 지정)</span>}
-          <span className="a-note a-push-end">화면 묶음 대상 지정은 새 데이터 bundle_rollout · 파일럿 전</span>
+          <span className="a-note a-push-end">화면 묶음 대상 지정은 파일럿 전</span>
         </div>
       </section>
       <div className="a-cols">
@@ -150,7 +150,7 @@ function Retest({ f, done }: { f: FixState | null; done: () => void }) {
   const r = s?.retest
   return (
     <section className="a-panel" aria-label="재시험">
-      <h2 className="a-h2">재시험 · 같은 사진{s ? ` (교정표 v${s.version})` : ''}</h2>
+      <h2 className="a-h2">재시험 · 같은 사진{s ? ` (교정표 ${s.version}판)` : ''}</h2>
       {r ? (
         <ul className="a-checks">
           <li className={r.result === 'pass' ? 'is-ok' : 'is-bad'}>
@@ -239,7 +239,9 @@ function Next({
         type="button"
         className="a-btn-primary"
         disabled={!test || !reason.trim()}
-        onClick={() => test && act(makeLive(test.version, reason), `교정표 v${test.version}을 전체 가구에 적용했어요.`)}
+        onClick={() =>
+          test && act(makeLive(test.version, reason), `교정표 ${test.version}판을 전체 가구에 적용했어요.`)
+        }
       >
         전체 가구에 적용
       </button>
@@ -248,18 +250,18 @@ function Next({
           type="button"
           className="a-btn-plain"
           disabled={!reason.trim()}
-          onClick={() => act(cancelTest(reason), `시험 판 v${test.version}을 거둬 초안으로 돌렸어요.`)}
+          onClick={() => act(cancelTest(reason), `시험 판(${test.version}판)을 거둬 초안으로 돌렸어요.`)}
         >
-          시험 판 거두기 (시험 가구도 v{live?.version ?? 0}로)
+          시험 판 거두기 (시험 가구도 {live?.version ?? 0}판으로)
         </button>
       ) : (
         <button
           type="button"
           className="a-btn-plain"
           disabled={back === null || !reason.trim()}
-          onClick={() => back !== null && act(makeLive(back, reason), `교정표를 v${back}(으)로 복원했어요.`)}
+          onClick={() => back !== null && act(makeLive(back, reason), `교정표를 ${back}판으로 복원했어요.`)}
         >
-          이전 판으로 복원 (교정표 v{back ?? '—'})
+          이전 판으로 복원 (교정표 {back ?? '—'}판)
         </button>
       )}
       <button
@@ -311,7 +313,7 @@ function TicketStages({ id, go }: { id: string; go: (to: string) => void }) {
   )
 }
 
-/** 정책: 최소 지원 앱 판(미리 보기 · IX-10) · 비상 스위치 · 기능 스위치(IX-13). 바꾸기는 이유 필수 · 감사 */
+/** 정책: 최소 지원 앱 판(미리 보기 · IX-10) · 비상 스위치 · 기능 스위치. 바꾸기는 이유 필수 · 감사 */
 function Policy({ d, done }: { d: DeployState; done: () => void }) {
   const [min, setMin] = useState(d.policy.min_native)
   const [mode, setMode] = useState(d.policy.web_mode)
@@ -343,7 +345,7 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
       <h2 className="a-h2">정책 · 스위치</h2>
       <div className="a-btns">
         <label className="a-field a-field-row">
-          최소 지원 앱 판 n
+          최소 지원 앱 판
           <input
             className="a-input a-input-num"
             type="number"
@@ -355,30 +357,30 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
         <label className="a-field a-field-row">
           비상 스위치
           <select className="a-select" value={mode} onChange={(e) => setMode(e.target.value as 'AUTO' | 'BUILTIN')}>
-            <option value="AUTO">AUTO (받은 화면 묶음)</option>
-            <option value="BUILTIN">BUILTIN (APK 안 화면)</option>
+            <option value="AUTO">자동 (받은 화면 묶음)</option>
+            <option value="BUILTIN">내장만 (APK 안 화면)</option>
           </select>
         </label>
         <label className="a-field a-field-row">
           <input type="checkbox" checked={support} onChange={(e) => setSupport(e.target.checked)} />
-          도움·문의(support) 켬 — 끄면 앱 X10 줄을 숨김
+          도움·문의 켬 — 끄면 앱 도움 · 문의(X10) 줄을 숨김
         </label>
         <label className="a-field a-field-row">
           <input type="checkbox" checked={botTime} onChange={(e) => setBotTime(e.target.checked)} />
-          여남이 말풍선 시각(bot_time) 켬 — 끄면 대화방 여남이 말에 보낸 시각을 숨김
+          여남이 말풍선 시각 켬 — 끄면 대화방 여남이 말에 보낸 시각을 숨김
         </label>
       </div>
       {raising && (
         <p className="a-warnbox" role="status">
-          n{min}로 올리면 이 판 아래 기기 {preview?.devices ?? '…'}대 · 가구 {preview?.households ?? '…'}가 업데이트
+          {min}판으로 올리면 이 판 아래 기기 {preview?.devices ?? '…'}대 · 가구 {preview?.households ?? '…'}가 업데이트
           안내(X14a)를 받아요.
           {preview?.items.length
-            ? ` ${preview.items.map((x) => `${x.device}(${x.household ?? '—'} · n${x.native})`).join(', ')}`
+            ? ` ${preview.items.map((x) => `${x.device}(${x.household ?? '—'} · 앱 ${x.native}판)`).join(', ')}`
             : ''}
         </p>
       )}
       {mode === 'BUILTIN' && d.policy.web_mode !== 'BUILTIN' && (
-        <p className="a-warnbox">BUILTIN이면 모든 폰이 받은 화면 묶음 대신 APK 안 화면을 써요(비상용).</p>
+        <p className="a-warnbox">내장만으로 바꾸면 모든 폰이 받은 화면 묶음 대신 APK 안 화면을 써요(비상용).</p>
       )}
       <Reason value={reason} set={setReason} row chips={['브리지 판 올림', '화면 묶음 장애', '문의 몰림']} />
       <button
@@ -433,7 +435,7 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
         <h2 className="a-h2">화면 묶음 · 기기별 적용</h2>
         <span className="a-note">
           최근 {d.devices.active_days}일에 온 폰 {d.devices.active}대 · 앱 판:{' '}
-          {d.devices.by_native.map((x) => `n${x.version} ${x.devices}대`).join(' · ') || '—'}
+          {d.devices.by_native.map((x) => `${x.version}판 ${x.devices}대`).join(' · ') || '—'}
           {d.devices.unknown ? ` · 판 모름 ${d.devices.unknown}대` : ''}
         </span>
       </div>
@@ -453,7 +455,7 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
         {(b, _i, no) => (
           <tr key={b.version} aria-selected={b.version === d.serving}>
             {no}
-            <td>w{b.version}</td>
+            <td>{b.version}판</td>
             <td>브리지 {b.min_bridge} 이상</td>
             <td>{md(b.created_at)}</td>
             <td>{b.devices}대</td>
@@ -486,7 +488,7 @@ function Bundles({ d, done }: { d: DeployState; done: () => void }) {
       </SortTable>
       <Reason value={reason} set={setReason} row chips={['화면 깨짐', '고침 확인']} />
       <span className="a-note">
-        거둔 판은 아직 안 받은 폰에 주지 않아요. 이미 받은 폰을 되돌리려면 비상 스위치(BUILTIN)나 CI 새 판을 써요. 폰이
+        거둔 판은 아직 안 받은 폰에 주지 않아요. 이미 받은 폰을 되돌리려면 비상 스위치(내장만)나 CI 새 판을 써요. 폰이
         거둔 판을 보고 스스로 앞 판으로 가는 것은 다음 APK 때(개선).
       </span>
       {err && <p className="a-error">{err}</p>}
@@ -525,7 +527,7 @@ function Releases() {
       <div className="a-panel-head">
         <h2 className="a-h2">APK 판 · 앱 받는 곳(/download)</h2>
         <span className="a-note">
-          지금 받는 곳에 나오는 판: {s?.serving ? `n${s.serving}` : '없음(준비 중 화면)'} · 공개 · 중지는 이유 필수 ·
+          지금 받는 곳에 나오는 판: {s?.serving ? `${s.serving}판` : '없음(준비 중 화면)'} · 공개 · 중지는 이유 필수 ·
           감사
         </span>
       </div>
@@ -548,7 +550,7 @@ function Releases() {
           <tr key={r.version_code} aria-selected={r.version_code === s?.serving}>
             {no}
             <td>
-              {r.version_name} (n{r.version_code})
+              {r.version_name} ({r.version_code}판)
             </td>
             <td>{mb(r.size)}</td>
             <td>{r.git_sha}</td>
@@ -603,8 +605,8 @@ function Releases() {
       <Reason value={reason} set={setReason} row chips={['가족 공개', '설치 오류', '시험 통과']} />
       {s?.suggest_min_native && (
         <p className="a-warnbox" role="status">
-          공개 판 n{s.suggest_min_native}이 최소 지원 앱 판 n{s.min_native}보다 높아요. 옛 판 폰에 업데이트를 꼭 받게
-          하려면 위 &apos;정책 · 스위치&apos;에서 최소 지원 앱 판도 올릴까요? (자동으로 올리지 않아요)
+          공개 판({s.suggest_min_native}판)이 최소 지원 앱 판({s.min_native}판)보다 높아요. 옛 판 폰에 업데이트를 꼭
+          받게 하려면 위 &apos;정책 · 스위치&apos;에서 최소 지원 앱 판도 올릴까요? (자동으로 올리지 않아요)
         </p>
       )}
       {msg && (

@@ -112,7 +112,7 @@ export function Notices({ go }: { go: (to: string) => void }) {
       <Head
         back={{ label: '상태판', path: '/' }}
         title="공지사항"
-        note="13번 · P0 (AQ-04) · 앱 더보기 › 공지(X17 · X17a) · 중요 공지는 다나 소식 방(C12)"
+        note="13번 · P0 · 앱 더보기 › 공지(X17 · X17a) · 중요 공지는 다나 소식 방(C12)"
         go={go}
       />
       <section className="a-panel" aria-label="공지 목록">
@@ -158,7 +158,7 @@ export function Notices({ go }: { go: (to: string) => void }) {
               <td>{[n.pinned && '고정', n.important && '중요'].filter(Boolean).join(' · ') || '—'}</td>
               <td>
                 {STATE_WORD[n.state]}
-                {n.link === 'X14c' ? ' · X14c 연결' : ''}
+                {n.link === 'X14c' ? ' · 다시 동의(X14c) 연결' : ''}
               </td>
               <td>
                 {n.reads} / {data?.audience}
@@ -295,7 +295,7 @@ export function Notices({ go }: { go: (to: string) => void }) {
         <section className="a-panel a-side" aria-label="규칙">
           <h2 className="a-h2">규칙</h2>
           <p className="a-note a-lines">
-            · 다나 소식 방 글은 공지 포함 주 1회(이번 주 {data?.week_news ?? 0}/{data?.week_limit ?? 1}, B-11)
+            · 다나 소식 방 글은 공지 포함 주 1회(이번 주 {data?.week_news ?? 0}/{data?.week_limit ?? 1})
             <br />· 아이 폰에는 없음 · 성인 · 보호자만
             <br />· 대상 지정(역할 · 앱 판 · 가구 플래그) · 예약 게시는 <span className="s-tier">P1</span>
             <br />· 팝업 공지는 나중(P2)
@@ -306,7 +306,7 @@ export function Notices({ go }: { go: (to: string) => void }) {
               <span className="a-preview-cat">{edit.important ? '중요 공지' : '공지'}</span>
               <span className="a-preview-q">{edit.title || '제목'}</span>
               <span className="a-preview-a">{edit.body || '본문'}</span>
-              {edit.link && <span className="a-preview-foot">{data?.links[edit.link] ?? edit.link} ›</span>}
+              {edit.link && <span className="a-preview-foot">{data?.links[edit.link] ?? '앱 화면'} ›</span>}
             </div>
           )}
         </section>

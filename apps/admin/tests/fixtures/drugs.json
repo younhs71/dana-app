@@ -333,7 +333,8 @@
       "web_mode": "AUTO",
       "switches": {
         "support": true
-      }
+      },
+      "web_mode_word": "자동"
     },
     "serving": 42,
     "bundles": [

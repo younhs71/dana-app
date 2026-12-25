@@ -166,7 +166,7 @@ export function DrugMatch({ go }: { go: (to: string) => void }) {
             {file && (
               <span className="a-sub">
                 사전 {file.items.length.toLocaleString('ko-KR')}개 · {md(file.updated_at)} 바퀴 · 교정표{' '}
-                {file.fix ? `v${file.fix.v} (${file.fix.items.length}개)` : '없음'}
+                {file.fix ? `${file.fix.v}판 (${file.fix.items.length}개)` : '없음'}
               </span>
             )}
             <ol className="a-route" aria-label="맞추는 길">
@@ -222,7 +222,7 @@ export function DrugMatch({ go }: { go: (to: string) => void }) {
                 </dd>
               </dl>
               {(trace.fix.misread || trace.fix.mustCheck) && (
-                <p className="a-warnbox">교정표 v{file?.fix?.v} 항목이 걸렸어요.</p>
+                <p className="a-warnbox">교정표 {file?.fix?.v}판 항목이 걸렸어요.</p>
               )}
             </>
           )}
@@ -276,9 +276,9 @@ export function DrugSync({ go }: { go: (to: string) => void }) {
         {o && (
           <span className="a-sub">
             약 이름 사전 {o.dict.items.toLocaleString('ko-KR')}개(정상 {o.dict.live_items.toLocaleString('ko-KR')}) ·
-            지금 판 {o.dict.etag} · 교정표 지금 v{o.fix.live?.version ?? 0}
-            {o.fix.test ? ` · 시험 v${o.fix.test.version}` : ''}
-            {o.fix.draft ? ` · 초안 v${o.fix.draft.version}` : ''}
+            지금 판 {o.dict.etag} · 교정표 지금 {o.fix.live?.version ?? 0}판
+            {o.fix.test ? ` · 시험 ${o.fix.test.version}판` : ''}
+            {o.fix.draft ? ` · 초안 ${o.fix.draft.version}판` : ''}
           </span>
         )}
       </section>

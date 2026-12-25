@@ -11,6 +11,8 @@ export type DrugRun = {
   rows: number | null
   result: 'ok' | 'partial' | 'fail' | 'skipped' | 'running'
   error: string | null
+  /** 멈춘 이유 한글(코드는 괄호) */
+  error_word?: string | null
   last: number | null
   stopped_at: number | null
   run_by: 'schedule' | 'admin'
@@ -79,11 +81,15 @@ export type Step = {
 export type EventView = {
   event_id: string
   alias: string
+  /** '약 물음 O-5521' */
+  alias_word?: string
+  kind_word?: string
   household: string | null
   date: string
   slot_word: string
   person: string | null
   scenario: string | null
+  scenario_word?: string | null
   counts: { ok: number; break: number; unknown: number }
   steps: Step[]
   judgement: string
@@ -97,8 +103,11 @@ export type AuditRow = {
   who: string
   role_word: string
   action: string
+  action_word: string
   target: string | null
+  target_word: string | null
   reason: string
+  reason_word: string
   result: 'ok' | 'fail'
 }
 
@@ -133,9 +142,12 @@ export const getDevice = (id: string, event?: string | null) =>
   call<DeviceView>(`/devices/${encodeURIComponent(id)}${event ? `?event=${encodeURIComponent(event)}` : ''}`)
 export const getPull = (id: string) => call<Pull>(`/devices/${encodeURIComponent(id)}/pull`)
 export const resync = (id: string, reason: string, event_id?: string | null) =>
-  call<{ ok: boolean; reason: string; at: string } & Pull>(`/devices/${encodeURIComponent(id)}/resync`, {
-    init: json({ reason, event_id }),
-  })
+  call<{ ok: boolean; reason: string; reason_word: string | null; at: string } & Pull>(
+    `/devices/${encodeURIComponent(id)}/resync`,
+    {
+      init: json({ reason, event_id }),
+    },
+  )
 export const scenarioReset = (personId: string, reason: string) =>
   call<{ ok: boolean }>(`/people/${encodeURIComponent(personId)}/scenario-reset`, { init: json({ reason }) })
 export const improve = (id: string, reason: string, event_id?: string | null) =>
@@ -148,6 +160,7 @@ export type HistoryView = {
   events: {
     event_id: string
     alias: string
+    alias_word: string
     household: string | null
     first_at: string | null
     last_at: string | null
@@ -157,15 +170,33 @@ export type HistoryView = {
   jobs: {
     id: string
     job: 'tick' | 'drugs'
+    job_word: string
     source: string | null
+    source_word: string | null
     started_at: string | null
     result: string
     error: string | null
+    error_word: string | null
     run_by: string
     summary: Record<string, number>
   }[]
-  push_failures: { at: string | null; device: string; kind: string; reason: string | null; event: string | null }[]
-  errors: { hour: string | null; code: string; route: string; count: number }[]
+  push_failures: {
+    at: string | null
+    device: string
+    kind: string
+    kind_word: string
+    reason: string | null
+    reason_word: string | null
+    event: string | null
+  }[]
+  errors: {
+    hour: string | null
+    code: string
+    code_word: string
+    route: string
+    route_word: string
+    count: number
+  }[]
 }
 
 export const getHistory = () => call<HistoryView>('/history')

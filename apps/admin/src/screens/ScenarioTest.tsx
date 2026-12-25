@@ -76,10 +76,10 @@ export function ScenarioTest({ go }: { go: (to: string) => void }) {
             ‹ 실행 이력
           </Link>
           <div className="a-title-row">
-            <h1 className="a-h1">SC10 가족이 대신 적어서 닫힘</h1>
+            <h1 className="a-h1">가족이 대신 적어서 닫힘(SC10)</h1>
             <span className="a-chip">검증 중</span>
           </div>
-          <span className="a-sub">계산 위치 서버(after_write) · 문구 판 b5-1.0 · 조용한 시간 예외 아님</span>
+          <span className="a-sub">계산 위치 서버(기록 저장 뒤 바로) · 문구 판 b5-1.0 · 조용한 시간 예외 아님</span>
         </div>
         <span className="s-later">초안 만들기 · 파일럿 전</span>
       </header>
@@ -100,17 +100,17 @@ export function ScenarioTest({ go }: { go: (to: string) => void }) {
               <strong>물음 · 버튼</strong> 없음 · 한 줄 &quot;가족이 대신 적어서 닫혔어요&quot;
             </li>
             <li>
-              <strong>응답 → 기록</strong> dose_occurrence(entered_via=guardian)
+              <strong>응답 → 기록</strong> 복용 기록(보호자가 대신 적음)
             </li>
             <li>
-              <strong>상대 폰 변화</strong> 열린 물음 closed_silent, 예약 알람 취소, 다시 묻기 없음
+              <strong>상대 폰 변화</strong> 열린 물음 조용히 닫힘, 예약 알람 취소, 다시 묻기 없음
             </li>
             <li>
               <strong>끝남</strong> 환자 폰이 받아 가면 끝
             </li>
           </ol>
           <span className="a-note">
-            공통 규칙: 동시 응답이면 먼저 온 기록 유지 · 중복 방지 last_key · 하루 3개에 세지 않음
+            공통 규칙: 동시 응답이면 먼저 온 기록 유지 · 같은 일은 한 번만 · 하루 3개에 세지 않음
           </span>
           <span className="a-note">바꾸려면: 문구는 데이터 · 닫는 규칙은 서버 배포 · 알람 취소는 APK</span>
         </section>
@@ -140,7 +140,7 @@ export function ScenarioTest({ go }: { go: (to: string) => void }) {
                   {!houses.length && <option value="">없음 — 시뮬레이터에서 지정</option>}
                 </select>
               </label>
-              <Reason value={reason} set={setReason} row chips={['SC10 양쪽 화면 재시험', '결함 재시험']} />
+              <Reason value={reason} set={setReason} row chips={['대신 적기 닫힘 양쪽 화면 재시험', '결함 재시험']} />
               <button className="a-btn-primary a-cta" disabled={!label || !reason.trim() || busy} onClick={start}>
                 1 환자 폰에 시험 물음 열기
               </button>
@@ -171,8 +171,8 @@ export function ScenarioTest({ go }: { go: (to: string) => void }) {
           </div>
           {run && (
             <div className="a-grid2">
-              <Check ok={!!saved} text="대리 기록 저장 (seq 기록)" />
-              <Check ok={!!closed} text="환자 쪽 물음 closed_silent + SC10 한 줄" />
+              <Check ok={!!saved} text="대리 기록 저장 (순번 남음)" />
+              <Check ok={!!closed} text="환자 쪽 물음 조용히 닫힘 + 대신 적음 한 줄" />
               <Check ok={!!pulled} text="환자 폰 받아 감" />
               <span className="s-ok-line is-wait">○ 예약 알람 취소 (에뮬레이터 로그 · 폰 단계 수집은 P1)</span>
             </div>
@@ -180,8 +180,8 @@ export function ScenarioTest({ go }: { go: (to: string) => void }) {
           {run && (
             <div className="a-panel-head">
               <span className="a-sub">
-                {pulled ? '통과(서버 단계)' : '기다리는 중'} · 사건 {run.event_id.slice(0, 13)}… · 결과는 사건 이력(실행
-                이력)에 그대로 남아요
+                {pulled ? '통과(서버 단계)' : '기다리는 중'} · 사건 {ev?.alias_word ?? '여는 중'} · 결과는 사건
+                이력(실행 이력)에 그대로 남아요
               </span>
               <Link className="a-btn-primary a-cta" to={`/history/events/${encodeURIComponent(run.event_id)}`} go={go}>
                 사건 보기 ›

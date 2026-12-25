@@ -6,6 +6,7 @@
 열람은 감사에 남는다(무엇을 봤는지가 아니라 '사건 열람 · 기록 내용 열람 없음').
 """
 
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from ... import errors, history, rows
 from ...access import bypass
+from ...code_word import Words
 from ...db import get_db
 from ...models import Device, EventTrace, PushLog
 from ...schema import TABLES
@@ -66,6 +68,36 @@ def _is_uuid(v: str) -> bool:
     return True
 
 
+def _seq_word(seq: int | None) -> str:
+    return f" · 순번 {seq}" if seq is not None else ""
+
+
+def _saved_sub(words: Words, ref: str | None) -> str:
+    """'entered_via=guardian · seq 1207' → '서버 · 보호자가 적음 · 순번 1207'"""
+    m = re.search(r"entered_via=(\w+)", ref or "")
+    who = f"{words.word('dose_occurrence.entered_via', m.group(1))} 쪽에서 적음" if m else "저장"
+    return f"서버 · {who}{_seq_word(_seq_of(ref))}"
+
+
+def _studio_ref(words: Words, ref: str | None) -> str:
+    """'SC03 · T-01 · seq 812' → ' · 이틀째 … (SC03) · T-01 · 순번 812'"""
+    if not ref:
+        return ""
+    said = re.sub(
+        r"^SC\d{2}(?= · )", lambda m: words.scenario(m.group(0)), ref.replace("SC10 시험 물음", "대신 적기 시험")
+    )
+    return " · " + said.replace("seq ", "순번 ")
+
+
+# 사건 ID 'identity:…' 단계 → 제목(계정 주소 · 이름은 남기지 않음)
+IDENTITY_STEP = {
+    "identity_link": "Google 계정 연결",
+    "identity_conflict": "Google 계정이 다른 기록에 이미 연결돼 있음",
+    "identity_unlink": "Google 계정 연결 끊음",
+    "identity_restore": "Google 로그인으로 쓰던 기록 불러옴",
+}
+
+
 def build(db: Session, event_id: str, at: datetime) -> dict:
     kind, _, ident = event_id.partition(":")
     traces = list(db.scalars(sa.select(EventTrace).where(EventTrace.event_id == event_id).order_by(EventTrace.at)))
@@ -79,6 +111,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
     if person is None and not traces:
         raise errors.fail(errors.ADMIN_TARGET_NOT_FOUND)
 
+    words = Words(db)
     steps: list[dict] = []
     planned = history.aware(occ.planned_at) if occ is not None else None
     slot = None
@@ -89,7 +122,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             {
                 "at": planned,
                 "title": "회차 예정 생성",
-                "sub": f"서버 · dose_occurrence · 예정 {_hm(planned)}",
+                "sub": f"서버 · 복용 기록 · 예정 {_hm(planned)}",
                 "state": "ok",
                 "side": "server",
             }
@@ -98,7 +131,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             {
                 "at": planned,
                 "title": "환자 폰 잠금 화면 알람(K2L)",
-                "sub": "폰 · 알람 울림 보고 없음 (파일럿 전 event_trace)",
+                "sub": "폰 · 알람 울림 보고 없음 (파일럿 전에는 수집 안 함)",
                 "state": "unknown",
                 "side": "phone",
             }
@@ -114,14 +147,15 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
         dalias = history.short("D", t.device_id, 2) if t.device_id else ""
         if t.step == "guardian_alert":
             alerted = True
+            run = t.ref or ""
             late = t.late_min if t.late_min is not None else 0
-            title = f"tick: 기록 없음 → 보호자 알림 S7 · 예정보다 늦게 알림 {late}분"
+            title = f"정기 점검: 기록 없음 → 보호자 알림 · 예정보다 늦게 알림 {late}분"
             steps.append(
                 {
                     "at": t.at,
                     "title": title,
-                    "note": "D1: tick 20분마다, 최대 20분 늦을 수 있음",
-                    "sub": f"서버 · {t.ref or 'job_run'}",
+                    "note": "20분마다 점검해서 최대 20분 늦을 수 있음",
+                    "sub": "서버 · 정기 점검" + (f" 실행 {run[8:]}" if run.startswith("job_run ") else ""),
                     "state": "ok",
                     "side": "server",
                 }
@@ -130,16 +164,16 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             p = pushes.get((t.ref or "")[-8:])
             who = "보호자 폰" if t.step == "push_guardian" else "환자 폰"
             title = (
-                f"FCM 접수 → {who} {dalias}"
+                f"푸시 접수 → {who} {dalias}"
                 if t.step == "push_guardian"
-                else f"FCM {'재신호' if t.step == 'resync' else '동기화 신호'} → {dalias}"
+                else f"푸시 {'재신호' if t.step == 'resync' else '동기화 신호'} → {dalias}"
             )
             reason = (p.reason if p else None) or ("ok" if t.result == "ok" else "fail")
             steps.append(
                 {
                     "at": t.at,
                     "title": title,
-                    "sub": f"서버 · push_log {reason} (접수까지만 보임)",
+                    "sub": f"서버 · 푸시 {words.reason('push_log.reason', reason)} (접수까지만 보임)",
                     "state": "ok" if t.result == "ok" else "break",
                     "side": "server",
                 }
@@ -149,7 +183,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                 {
                     "at": t.at,
                     "title": "대화 스튜디오 시험 물음 보냄(운영자)",
-                    "sub": f"서버 · chat_message {t.ref or ''}",
+                    "sub": f"서버 · 대화방 물음{_studio_ref(words, t.ref)}",
                     "state": "ok",
                     "side": "server",
                 }
@@ -162,17 +196,36 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             if by_guardian:
                 word = {"먹었어요": "먹였어요"}.get(word, word)
             title = ("보호자 대신 적기 저장" if by_guardian else "기록 저장") + (f" ({word})" if word else "")
-            steps.append({"at": t.at, "title": title, "sub": f"서버 · {t.ref}", "state": "ok", "side": "server"})
+            steps.append({"at": t.at, "title": title, "sub": _saved_sub(words, t.ref), "state": "ok", "side": "server"})
         elif t.step == "question_closed":
             closed_seq, closed_at = _seq_of(t.ref), t.at
             silent = "closed_silent" in (t.ref or "")
-            title = "환자 쪽 열린 물음 조용히 닫음 + SC10 한 줄" if silent else "열린 물음 답으로 닫힘"
+            how = "물음 조용히 닫힘" if silent else "물음에 답함"
+            title = "환자 쪽 열린 물음 조용히 닫음 + 대신 적음 한 줄" if silent else "열린 물음 답으로 닫힘"
             steps.append(
                 {
                     "at": t.at,
                     "title": title,
-                    "sub": f"서버 · after_write · chat_message {t.ref}",
+                    "sub": f"서버 · 기록 저장 뒤 바로 · {how}{_seq_word(closed_seq)}",
                     "state": "ok",
+                    "side": "server",
+                }
+            )
+
+        elif t.step in IDENTITY_STEP:
+            why = ""
+            if t.step == "identity_unlink" and t.ref:
+                why = f" · {words.word('account_identity.revoke_reason', t.ref)}"
+            elif t.step == "identity_link" and t.ref == "again":
+                why = " · 이미 연결된 계정"
+            elif t.step == "identity_restore" and t.ref:
+                why = f" · 이전 폰 {t.ref}대 해제"
+            steps.append(
+                {
+                    "at": t.at,
+                    "title": IDENTITY_STEP[t.step],
+                    "sub": f"서버 · 회원 계정{why}",
+                    "state": "ok",  # 겹친 계정을 막은 것도 서버가 제대로 한 일(끊김 아님)
                     "side": "server",
                 }
             )
@@ -188,7 +241,7 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                     {
                         "at": history.aware(dev.last_pull_at),
                         "title": f"{role}({alias})이 마지막으로 받아 감",
-                        "sub": f"서버 · last_pull_seq {last}",
+                        "sub": f"서버 · 받아 간 마지막 순번 {last}",
                         "state": "ok",
                         "side": "server",
                     }
@@ -198,8 +251,8 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
             steps.append(
                 {
                     "at": history.aware(dev.last_pull_at),
-                    "title": f"{role}({alias})이 seq {closed_seq}을 받아 감",
-                    "sub": f"서버 · last_pull_seq {last}",
+                    "title": f"{role}({alias})이 순번 {closed_seq}까지 받아 감",
+                    "sub": f"서버 · 받아 간 마지막 순번 {last}",
                     "state": "ok",
                     "side": "server",
                 }
@@ -209,8 +262,8 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
                 {
                     "at": None,
                     "after": history.aware(closed_at),
-                    "title": f"{role}({alias})이 seq {closed_seq}을 받아 감",
-                    "sub": f"서버 · {_hm(at)} 현재 last_pull_seq {last if last is not None else '없음'}에 멈춤",
+                    "title": f"{role}({alias})이 순번 {closed_seq}까지 받아 감",
+                    "sub": f"서버 · {_hm(at)} 현재 받아 간 순번 {last if last is not None else '없음'}에서 멈춤",
                     "state": "break",
                     "side": "server",
                     "device_id": str(dev.id),
@@ -232,11 +285,14 @@ def build(db: Session, event_id: str, at: datetime) -> dict:
     return {
         "event_id": event_id,
         "alias": event_alias(event_id),
+        "alias_word": words.aliases(event_alias(event_id)),
         "household": history.household(db, person) if person else None,
         "date": f"{local.month}/{local.day}",
         "slot_word": SLOT_WORD.get(slot or "", ""),
         "person": history.short("P", person, 3) if person else None,
         "scenario": scenario or None,
+        "scenario_word": " → ".join(words.scenario(x) for x in scenario.split(" → ")) if scenario else None,
+        "kind_word": words.word("event_trace.kind", kind),
         "counts": counts,
         "steps": [
             {k: (history.as_iso(v) if k == "at" else v) for k, v in s.items() if k not in ("after", "device_id")}
@@ -254,7 +310,7 @@ def _judge(db: Session, person: str | None, steps: list[dict], broken: dict | No
         return "서버 처리에서 끊긴 곳이 없어요.", []
     n = steps.index(broken) + 1
     text = f"서버 처리(①~{_circled(n - 1)})는 정상이에요. {_circled(n)} {broken['title']}에서 끊겼어요."
-    causes = ["FCM은 접수됐지만 폰이 깨지 않음: 배터리 제한"]
+    causes = ["푸시는 접수됐지만 폰이 깨지 않음: 배터리 제한"]
     st = TABLES["scenario_state"]
     sc12 = (
         db.execute(sa.select(st.c.last_sent_at).where(st.c.person_id == person, st.c.scenario_code == "SC12")).scalar()
@@ -263,7 +319,7 @@ def _judge(db: Session, person: str | None, steps: list[dict], broken: dict | No
     )
     if sc12 is not None:
         d = (history.aware(sc12) or datetime.now(UTC)).astimezone(SEOUL)
-        causes[0] += f". 이 사람에게 SC12 카드가 {d.month}/{d.day}에 나갔어요"
+        causes[0] += f". 이 사람에게 배터리 안내 카드(SC12)가 {d.month}/{d.day}에 나갔어요"
     causes += ["폰 인터넷 끊김 (확인할 데이터 없음)", "설계 빈틈: 예약 알람이 울리기 전에 서버를 확인하지 않음"]
     return text, causes
 
@@ -281,6 +337,7 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
     at = datetime.now(UTC)
     week = at - timedelta(days=7)
     day = at - timedelta(hours=24)
+    words = Words(db)
     with bypass(db):
         broken = {c["event_id"] for c in unsynced_closes(db, at)}
         agg = db.execute(
@@ -296,6 +353,7 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
                 {
                     "event_id": eid,
                     "alias": event_alias(eid),
+                    "alias_word": words.aliases(event_alias(eid)),
                     "household": history.household(db, str(pid)) if pid else None,
                     "first_at": history.as_iso(first),
                     "last_at": history.as_iso(last),
@@ -309,10 +367,13 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
             {
                 "id": r.id,
                 "job": r.job,
+                "job_word": words.word("job_run.job", r.job),
                 "source": r.source,
+                "source_word": words.word("job_run.source", r.source) if r.source else None,
                 "started_at": history.as_iso(r.started_at),
                 "result": r.result,
                 "error": r.error_code,
+                "error_word": words.reason("job_run.error_code", r.error_code),
                 "run_by": r.run_by,
                 "summary": history.job_summary(r) if r.job == "tick" else {},
             }
@@ -325,7 +386,9 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
                 "at": history.as_iso(p.at),
                 "device": history.short("D", p.device_id, 2),
                 "kind": p.kind,
+                "kind_word": words.word("push_log.kind", p.kind),
                 "reason": p.reason,
+                "reason_word": words.reason("push_log.reason", p.reason),
                 "event": event_alias(p.event_id) if p.event_id else None,
             }
             for p in db.scalars(
@@ -333,7 +396,14 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
             )
         ]
         errs = [
-            {"hour": history.as_iso(e.hour), "code": e.code, "route": e.route, "count": e.count}
+            {
+                "hour": history.as_iso(e.hour),
+                "code": e.code,
+                "code_word": words.http(e.code),
+                "route": e.route,
+                "route_word": words.route(e.route),
+                "count": e.count,
+            }
             for e in db.scalars(
                 sa.select(ErrorTally)
                 .where(ErrorTally.hour >= day, ErrorTally.code.like("5%"))

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ... import history, legal
 from ...access import bypass
+from ...code_word import Words
 from ...db import get_db
 from ...models import AdminAccessLog, AdminAudit, AdminUser, PolicyDoc
 from ...schema import TABLES
@@ -22,51 +23,7 @@ from .auth import Admin, current_admin
 
 router = APIRouter(include_in_schema=False)
 
-# 조치 이름 → 화면 말(감사 이력 표). 모르는 이름은 그대로 보인다
-ACTION_WORD = {
-    "drugs_rerun": "약 배치 다시 돌리기",
-    "event_view": "사건 열람",
-    "resync": "동기화 신호 다시 보내기",
-    "scenario_reset": "질문 상태 초기화",
-    "improve_register": "개선 등록",
-    "device_revoke": "기기 해제",
-    "ticket_photo_view": "문의 사진 보기",
-    "ticket_reply": "문의 답 보냄",
-    "ticket_stage": "문의 단계 바꿈",
-    "ticket_meta": "문의 분류 · 담당",
-    "faq_save": "자주 묻는 질문 초안",
-    "faq_publish": "자주 묻는 질문 게시",
-    "faq_unpublish": "자주 묻는 질문 내림",
-    "faq_export": "자주 묻는 질문 내보내기",
-    "faq_import": "자주 묻는 질문 가져오기",
-    "test_household_mark": "시험 가구 지정",
-    "studio_test_run": "시나리오 시험 실행",
-    "studio_retest_sc10": "SC10 재시험",
-    "transfer_step1": "수동 옮기기 1단계",
-    "transfer_step2": "수동 옮기기 2단계",
-    "transfer_cancel": "수동 옮기기 취소",
-    "transfer_review": "수동 옮기기 사후 검토",
-    "notice_create": "공지 씀",
-    "notice_update": "공지 고침",
-    "banner_create": "배너 만듦",
-    "banner_update": "배너 고침",
-    "credit_set": "크레딧 잔액 입력",
-    "code_meta_set": "코드 메타 고침",
-    "code_add": "코드 예약 등록",
-    "code_hide": "코드 숨김",
-    "code_show": "코드 다시 씀",
-    "setting_set": "설정값 고침",
-    "apk_publish": "APK 판 공개",
-    "apk_withdraw": "APK 판 중지",
-    "diag_read": "진단 조회(읽기)",
-}
 CI_ALIAS = "CI 자동"  # 사람이 아닌 자동 조치(admin_id 비움)
-ACCESS_WORD = {
-    "admin_web_open": "관리자 웹 들어옴",
-    "ticket_list": "문의함 목록 봄",
-    "ticket_view": "문의 열람",
-    "faq_export": "자주 묻는 질문 내보냄",
-}
 DOC_WORD = {"privacy": "개인정보 처리방침", "terms": "이용약관"}
 
 
@@ -103,15 +60,18 @@ def audit_list(
         q = q.where(AdminAudit.action == action)
     if admin_alias:
         q = q.where(AdminUser.alias == admin_alias)
+    words = Words(db)
     items = [
         {
             "at": history.as_iso(a.at),
             "admin": alias or CI_ALIAS,
             "action": a.action,
-            "action_word": ACTION_WORD.get(a.action, a.action),
+            "action_word": words.audit_action(a.action),
             "target": a.target,
+            "target_word": words.audit_target(a.action, a.target),
             "link": _target_link(a.action, a.target),
             "reason": a.reason,
+            "reason_word": words.audit_reason(a.action, a.reason, a.target),
             "result": a.result,
         }
         for a, alias in db.execute(q)
@@ -120,7 +80,7 @@ def audit_list(
         {
             "at": history.as_iso(r.at),
             "action": r.action,
-            "action_word": ACCESS_WORD.get(r.action, r.action),
+            "action_word": words.word("admin_access_log.action", r.action),
             "target": r.target,
         }
         for r in db.scalars(
@@ -132,7 +92,7 @@ def audit_list(
         "days": days,
         "items": items,
         "access": access,
-        "filters": {"actions": ACTION_WORD, "admins": admins},
+        "filters": {"actions": words.all("admin_audit.action"), "admins": admins},
     }
 
 
@@ -146,7 +106,7 @@ def _policy_docs(db: Session) -> dict:
     docs = [
         {
             "kind": d.kind,
-            "kind_word": DOC_WORD.get(d.kind, d.kind),
+            "kind_word": DOC_WORD.get(d.kind, f"이름 없는 문서({d.kind})"),
             "version": d.version,
             "effective": d.effective,
             "state": "published" if d.published else "draft",

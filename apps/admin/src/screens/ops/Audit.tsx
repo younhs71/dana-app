@@ -77,8 +77,8 @@ export function Audit({ go }: { go: (to: string) => void }) {
             { label: '때', by: (a) => time(a.at) },
             { label: '관리자', by: (a) => a.admin },
             { label: '조치', by: (a) => a.action_word },
-            { label: '대상', by: (a) => a.target },
-            { label: '이유', by: (a) => a.reason },
+            { label: '대상', by: (a) => a.target_word },
+            { label: '이유', by: (a) => a.reason_word },
             { label: '결과', by: (a) => a.result },
           ]}
           status={(a) => (a.result === 'ok' ? '됨' : '실패')}
@@ -94,13 +94,13 @@ export function Audit({ go }: { go: (to: string) => void }) {
               <td className="a-mono">
                 {a.link ? (
                   <Link className="a-link" to={a.link} go={go}>
-                    {a.target}
+                    {a.target_word}
                   </Link>
                 ) : (
-                  (a.target ?? '—')
+                  (a.target_word ?? '—')
                 )}
               </td>
-              <td>{a.reason}</td>
+              <td>{a.reason_word}</td>
               <td>{a.result === 'ok' ? '됨' : '실패'}</td>
             </tr>
           )}

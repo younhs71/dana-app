@@ -20,7 +20,7 @@ const errWord = (e: unknown, fallback: string) => (e instanceof AdminApiError &&
 const KIND_WORD = { misread: '오인식 교정', check: '늘 확인' } as const
 const DOES = {
   misread: "'혹시 ○○?' 제안만 (이름 자동 변경 안 함)",
-  check: "맞아도 '확인 필요' → MN32에서 확인",
+  check: "맞아도 '확인 필요' → 읽은 결과 화면(MN32)에서 확인",
 } as const
 
 type Row = { kind: FixItem['kind']; read_text: string; item_seq: string; item_name?: string | null; memo: string }
@@ -92,12 +92,12 @@ export function OcrFix({ go }: { go: (to: string) => void }) {
         <FixHead
           go={go}
           title="교정표"
-          note={`지금 발행된 판 v${s.live_version}${live?.live_at ? ` (${md(live.live_at)})` : ''}`}
+          note={`지금 발행된 것 ${s.live_version}판${live?.live_at ? ` (${md(live.live_at)})` : ''}`}
         />
         <section className="a-panel" aria-label="새 초안">
           {s.test ? (
             <>
-              <h2 className="a-h2">v{s.test.version} 시험 가구에 발행됨</h2>
+              <h2 className="a-h2">{s.test.version}판 · 시험 가구에 발행됨</h2>
               <span className="a-sub">시험 가구 재시험 · 전체 적용 · 복원은 배포 화면에서 해요.</span>
               <Link className="a-btn-primary a-btn-block" to="/deploy" go={go}>
                 배포 · 시험 가구 먼저 ›
@@ -129,9 +129,9 @@ export function OcrFix({ go }: { go: (to: string) => void }) {
     <>
       <FixHead
         go={go}
-        title={draft ? `교정표 v${draft.version} 초안` : '교정표'}
+        title={draft ? `교정표 ${draft.version}판 초안` : '교정표'}
         tag={draft ? '초안 · 발행 전' : undefined}
-        note={s ? `지금 발행된 판 v${s.live_version}${live?.live_at ? ` (${md(live.live_at)})` : ''}` : undefined}
+        note={s ? `지금 발행된 것 ${s.live_version}판${live?.live_at ? ` (${md(live.live_at)})` : ''}` : undefined}
       />
       <section className="a-panel" aria-label="바뀐 항목">
         <div className="a-panel-head">
@@ -235,7 +235,7 @@ export function OcrFix({ go }: { go: (to: string) => void }) {
         </SortTable>
         <span className="a-sub">
           교정표는 데이터라 이 화면에서 발행해요. 폰은 약 사전과 함께 받고, 판이 바뀌면 7일을 기다리지 않고 바로 받아요.
-          &apos;함량 주의&apos;는 ER-16(함량 형제 → MN32)이 모든 약에 이미 하고 있어요.
+          &apos;함량 주의&apos;는 함량이 여러 가지인 약 확인(MN32 화면)이 모든 약에 이미 하고 있어요.
         </span>
       </section>
       <Compare s={s} cmp={cmp} draftVersion={draft?.version ?? 0} dirty={dirty} done={load} />
@@ -364,8 +364,8 @@ function Compare({
         <thead>
           <tr>
             <th>지표</th>
-            <th className="a-num">v{liveV} (지금)</th>
-            <th className="a-num">v{draftVersion} 초안</th>
+            <th className="a-num">{liveV}판 (지금)</th>
+            <th className="a-num">{draftVersion}판 초안</th>
             <th>판정</th>
           </tr>
         </thead>
@@ -411,8 +411,8 @@ function Compare({
           value={which}
           onChange={(e) => setWhich(e.target.value as 'base' | 'new')}
         >
-          <option value="new">초안 v{draftVersion} 결과</option>
-          <option value="base">지금 v{liveV} 결과</option>
+          <option value="new">초안 {draftVersion}판 결과</option>
+          <option value="base">지금 {liveV}판 결과</option>
         </select>
         <input
           className="a-input a-input-code"

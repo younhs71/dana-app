@@ -24,7 +24,7 @@ export function Docs({ go }: { go: (to: string) => void }) {
       <Head
         back={{ label: '상태판', path: '/' }}
         title="문서 판 · 다시 동의"
-        note="10번 감사·동의 · 문서 판 게시 P0 · 다시 동의 대상 P1 (AQ-11)"
+        note="10번 감사·동의 · 문서 판 게시 P0 · 다시 동의 대상 P1"
         go={go}
       />
       <Link className="a-link a-link-top" to="/audit/log" go={go}>
@@ -87,8 +87,8 @@ export function Docs({ go }: { go: (to: string) => void }) {
         </SortTable>
       </section>
       <p className="a-note">
-        판 번호는 한 체계로(수정 리스트 F-07): consent.text_version이 이 판을 가리켜야 다시 동의 대상을 셀 수 있어요. 그
-        전까지 이 화면은 조회만.
+        판 번호는 한 체계로: 동의 기록의 문구 판이 이 판을 가리켜야 다시 동의 대상을 셀 수 있어요. 그 전까지 이 화면은
+        조회만.
       </p>
       <section className="a-panel" aria-label="다시 동의 대상">
         <h2 className="a-h2">
@@ -107,7 +107,7 @@ export function Docs({ go }: { go: (to: string) => void }) {
               <td className="a-num">{data ? consented : '—'}</td>
             </tr>
             <tr>
-              <td>앱 X14c에서 동의함</td>
+              <td>앱 다시 동의(X14c)에서 동의함</td>
               <td className="a-num">—</td>
             </tr>
             <tr>

@@ -18,10 +18,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ... import drugs, errors, history, ocrfix
+from ...code_word import Words
 from ...db import get_db
 from ...models import Device, DrugItem, DrugSync, OcrEvalRun, OcrFixItem, OcrFixSet
 from .auth import Admin, current_admin, record
-from .status import SOURCE_WORD
 
 router = APIRouter(include_in_schema=False)
 
@@ -79,10 +79,11 @@ def overview(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -
     """②-2 머리: 사전 건수 · 원천별 마지막 바퀴 · 지금 사전 판 · 교정표 판들"""
     total = db.scalar(sa.select(sa.func.count()).select_from(DrugItem)) or 0
     live_items = db.scalar(sa.select(sa.func.count()).select_from(DrugItem).where(DrugItem.canceled.is_(False))) or 0
+    words = Words(db)
     sources = [
         {
             "source": s.source,
-            "source_word": SOURCE_WORD.get(s.source, s.source),
+            "source_word": words.word("job_run.source", s.source),
             "finished_at": history.as_iso(s.finished_at),
             "rows": s.rows,
             "error": bool(s.last_error),

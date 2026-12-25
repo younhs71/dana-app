@@ -39,7 +39,7 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
         </Link>
         <div className="a-title-row">
           <h1 className="a-h1">옮기기 이력 · 수동 옮기기</h1>
-          <span className="a-sub">6번 가족·기기 · P0 (AQ-06) · 가명</span>
+          <span className="a-sub">6번 가족·기기 · P0 · 가명</span>
         </div>
         {failed && <span className="a-sub">가구를 찾지 못했어요</span>}
       </header>
@@ -93,7 +93,7 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
               <li>새 폰은 &apos;새 폰으로 옮겨오기&apos;(앱 O03a) 번호 칸에 넣어요. 5번 틀리면 10분 잠금</li>
               <li>새 폰에 같은 사람을 잇고 서버 기록을 받아 가요 · 알람은 새 폰에서 다시 예약</li>
               <li>받으면 문의 답 &apos;옮겼어요&apos; + 앱 상태 &apos;해결됐어요&apos;</li>
-              <li>감사 이력: 누가 · 언제 · 왜 · 결과(admin_audit) · 옮기기 이력(transfer)</li>
+              <li>감사 이력: 누가 · 언제 · 왜 · 결과 · 옮기기 이력</li>
               <li>보호자가 없으면 운영 메일로 받은 뒤 같은 절차(앱 O03b)</li>
             </ul>
           </section>

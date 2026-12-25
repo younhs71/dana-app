@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from ... import errors, history, knobs, rows
 from ...access import bypass
+from ...code_word import Words
 from ...db import get_db
 from ...models import Device, HouseholdAlias, PushLog, SupportTicket
 from ...schema import TABLES
@@ -22,7 +23,6 @@ from .status import unsynced_closes
 
 router = APIRouter()
 
-RELATION = {"self": "self", "child": "child", "parent": "parent", "spouse": "spouse", "other": "other"}
 # 방 구조 · 보호자 역할 설계 v4.0 2장(ADM-HH-01): 옛 '관리 · 보기만' → '대신 적기 켬 · 끔'(코드값은 그대로)
 PERMISSION_WORD = {"manage": "대신 적기 켬", "view": "대신 적기 끔"}
 CONSENT_WORD = {
@@ -31,8 +31,6 @@ CONSENT_WORD = {
     "overseas": "국외 이전",
     "share_guardian": "보호자 열람 ④",
 }
-INVITE_ROLE = {"patient_phone": "환자 폰", "guardian_phone": "보호자 폰"}
-INVITE_STATUS = {"open": "열림", "used": "사용됨", "expired": "만료", "cancelled": "취소"}
 
 
 def _hex(v: object) -> str:
@@ -95,6 +93,7 @@ def _consents(db: Session, pid: str) -> str:
 def _people(db: Session, people: list[str], root: str) -> list[dict]:
     p, cl = TABLES["person"], TABLES["care_link"]
     alive = cl.c.deleted_at.is_(None)
+    words = Words(db)
     out = []
     for pid in people:
         row = db.execute(sa.select(p.c.relation, p.c.phone_kind).where(p.c.id == pid)).first()
@@ -106,7 +105,7 @@ def _people(db: Session, people: list[str], root: str) -> list[dict]:
             {
                 "person": history.short("P", pid, 3),
                 "role_word": "환자" if cared is not None else "보호자",
-                "relation": RELATION.get(row.relation, "") if row else "",
+                "relation": words.word("person.relation", row.relation) if row else "—",
                 "permission": PERMISSION_WORD.get(perm or "", "—") if cared is None and pid != root else "—",
                 "consent": _consents(db, pid),
             }
@@ -129,6 +128,7 @@ def _devices(db: Session, people: list[str], lag: dict | None) -> list[dict]:
         .where(Device.person_id.in_(people), ~Device.token_hash.startswith("server-"))
         .order_by(Device.created_at)
     )
+    words = Words(db)
     out = []
     for d in devs:
         role = DEVICE_ROLE.get(d.role or "", "폰")
@@ -141,6 +141,7 @@ def _devices(db: Session, people: list[str], lag: dict | None) -> list[dict]:
                 "person": history.short("P", d.person_id, 3),
                 "role_word": role,
                 "app_version": d.app_version,
+                "app_word": words.app_version(d.app_version),
                 "last_seen_at": history.as_iso(d.last_seen_at),
                 "last_pull_seq": d.last_pull_seq,
                 "last_pull_at": history.as_iso(d.last_pull_at),
@@ -149,6 +150,7 @@ def _devices(db: Session, people: list[str], lag: dict | None) -> list[dict]:
                 "revoked": d.revoked_at is not None,
                 "revoked_at": history.as_iso(d.revoked_at),
                 "revoke_reason": d.revoke_reason,
+                "revoke_word": words.word("device.revoke_reason", d.revoke_reason) if d.revoke_reason else None,
                 "lagging": bool(lag and lag["device_id"] == str(d.id)),
             }
         )
@@ -161,6 +163,7 @@ def _norm(v: object) -> str:
 
 def _invites(db: Session, people: list[str], now: datetime) -> list[dict]:
     inv = TABLES["invite"]
+    words = Words(db)
     out = []
     for r in db.execute(
         sa.select(inv)
@@ -174,10 +177,10 @@ def _invites(db: Session, people: list[str], now: datetime) -> list[dict]:
         out.append(
             {
                 "created_at": history.as_iso(r.created_at),
-                "role_word": INVITE_ROLE.get(r.role, r.role),
+                "role_word": words.word("invite.role", r.role),
                 "method": knobs.fill(db, "링크 ({invite_days}일 · 1회) · 6자리 코드 ({code_minutes}분)"),
                 "status": status,
-                "status_word": INVITE_STATUS.get(status, status),
+                "status_word": words.word("invite.status", status),
                 "used_at": history.as_iso(r.used_at),
                 "used_device": history.short("D", r.used_device, 2) if r.used_device else None,
             }

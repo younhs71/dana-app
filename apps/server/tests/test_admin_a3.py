@@ -136,7 +136,7 @@ def test_guardian_close_signals_patient_phone(admin, family, monkeypatch):
     assert res[0]["status"] == "ok", res
     assert sent == ["fcm-token-for-kid-phone"]  # 적은 엄마 폰에는 보내지 않음, 내용 없이 토큰만
     steps = [s["title"] for s in get(c, f"/admin/api/events/dose:{occ}", token()).json()["steps"]]
-    assert any(t.startswith("FCM 동기화 신호 → D-") for t in steps), steps
+    assert any(t.startswith("푸시 동기화 신호 → D-") for t in steps), steps
     n = sql("SELECT count(*) FROM event_trace WHERE step = 'push_patient'").scalar()
     assert n == 1
 

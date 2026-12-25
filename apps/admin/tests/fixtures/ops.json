@@ -47,7 +47,9 @@
         "target": "87@2026-12-01",
         "link": null,
         "reason": "포털 12/1 값",
-        "result": "ok"
+        "result": "ok",
+        "target_word": "87달러 · 2026-12-01 기준",
+        "reason_word": "포털 12/1 값"
       },
       {
         "at": "2026-12-07T01:20:00Z",
@@ -57,7 +59,9 @@
         "target": "D-7KQ2",
         "link": "/audit/devices/D-7KQ2",
         "reason": "분실 신고 R-1207-03",
-        "result": "ok"
+        "result": "ok",
+        "target_word": "D-7KQ2",
+        "reason_word": "분실 신고 R-1207-03"
       },
       {
         "at": "2026-12-06T23:41:00Z",
@@ -67,7 +71,9 @@
         "target": "D-3MP8",
         "link": "/audit/devices/D-3MP8",
         "reason": "dose:O-5521 아이 폰 물음 남음",
-        "result": "fail"
+        "result": "fail",
+        "target_word": "D-3MP8",
+        "reason_word": "약 물음 O-5521 아이 폰 물음 남음"
       },
       {
         "at": "2026-12-06T08:02:00Z",
@@ -77,7 +83,9 @@
         "target": "공지 9b1e04c2",
         "link": null,
         "reason": "12월 20일 새벽 점검 안내 (고정 · 중요 · 게시)",
-        "result": "ok"
+        "result": "ok",
+        "target_word": "공지 9b1e04c2",
+        "reason_word": "12월 20일 새벽 점검 안내 (고정 · 중요 · 게시)"
       }
     ],
     "access": [

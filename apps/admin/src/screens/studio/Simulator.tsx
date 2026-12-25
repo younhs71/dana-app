@@ -13,7 +13,7 @@ import {
 } from '../../api/studio'
 import { Link } from '../../shell/Link'
 import { Reason } from '../../shell/Reason'
-import { G, STATE_WORD, StudioHead, StudioTabs, today } from './StudioHead'
+import { G, StudioHead, StudioTabs, stateWord, today } from './StudioHead'
 
 /**
  * ADM-S3 시뮬레이터(결정 D-A3 '시험 가구 실제 실행만', 희성님 12/13): 시험 가구에 시나리오를 실제로 한 번 보내고
@@ -122,7 +122,7 @@ export function Simulator({ code, go }: { code: string | null; go: (to: string) 
           <p className="a-done">
             보냈어요 · 순번 {res.seq} · 폰 신호{' '}
             {res.pushes.length
-              ? res.pushes.map((p) => `${p.device} ${p.ok ? '접수' : (p.reason ?? '실패')}`).join(', ')
+              ? res.pushes.map((p) => `${p.device} ${p.ok ? '접수' : (p.reason_word ?? '실패')}`).join(', ')
               : '보낼 폰 없음'}{' '}
             ·{' '}
             <Link className="a-link" to={`/history/events/${encodeURIComponent(res.event_id)}`} go={go}>
@@ -139,7 +139,7 @@ export function Simulator({ code, go }: { code: string | null; go: (to: string) 
         <section className="a-panel a-col">
           <div className="a-panel-head is-base">
             <h2 className="a-h2-sm">처리 기록 · 오늘 전체</h2>
-            <span className="a-note">chat_message 상태: 열림 → 답 · 대신 닫힘 · 만료</span>
+            <span className="a-note">물음 상태: 열림 → 답 · 대신 닫힘 · 만료</span>
           </div>
           <div className="s-log">
             {items.map((i, n) => (
@@ -153,7 +153,7 @@ export function Simulator({ code, go }: { code: string | null; go: (to: string) 
                 조용한 시간 위반 {c.quiet_violations}
               </span>
               <span className={`s-check${c.daily_counted > c.daily_limit ? ' is-warn' : ''}`}>
-                하루 상한 C·D·E {c.daily_counted}/{c.daily_limit}
+                하루 상한(확인 · 안내 · 돌아보기) {c.daily_counted}/{c.daily_limit}
               </span>
               <span className="s-check is-warn">조용한 시간 쌓기 {c.quiet_held}</span>
               <span className="s-check">대리 기록 뒤 정상 종료 {c.proxy_closed}</span>
@@ -184,7 +184,7 @@ function Row({ i, go }: { i: Day['items'][number]; go: (to: string) => void }) {
         {i.lane === 'guardian' ? ' · 보호자' : ''}
       </span>
       <span className={i.state === 'closed_silent' || i.state.startsWith('taken') ? 's-ok-line' : 'a-mute-text'}>
-        {STATE_WORD[i.state] ?? i.state}
+        {stateWord(i.state)}
         {i.quiet ? ' (쌓기)' : ''}
       </span>
     </>
@@ -197,7 +197,7 @@ function Phone({ title, items, patient }: { title: string; items: Day['items']; 
       <span className="s-phone-head">{title}</span>
       {items.map((i, n) => (
         <span key={`${i.at}-${n}`} className={`s-bubble${i.state === 'closed_silent' ? ' is-closed' : ''}`}>
-          {i.hm} {i.title} · {STATE_WORD[i.state] ?? i.state}
+          {i.hm} {i.title} · {stateWord(i.state)}
         </span>
       ))}
       {!items.length && <span className="a-note">오늘 간 말 없음</span>}
