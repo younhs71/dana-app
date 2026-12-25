@@ -99,16 +99,3 @@
   width: 100%;
   border-radius: var(--r-md);
 }
-.media-consent {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-  padding: var(--s-3);
-  border-radius: var(--r-md);
-  background: var(--accent-soft);
-}
-.media-consent p {
-  margin: 0;
-  font-size: var(--t-cap);
-}

@@ -21,7 +21,7 @@
     {"id": "alert_pref", "ko": "알림 받기", "tables": ["alert_pref"], "desc": "보호자마다 매번·놓쳤을 때·안 받음, 푸시·알람."},
     {"id": "setting", "ko": "설정", "tables": ["person_setting", "device_setting"], "desc": "사람·폰별 알림·글자 크기 등."},
     {"id": "place", "ko": "아픈 곳", "tables": ["symptom_place"], "desc": "사용자가 만든 목록."},
-    {"id": "symptom", "ko": "몸 기록", "tables": ["symptom_record", "symptom_photo", "no_symptom_day", "health_log"], "desc": "세기·말·물·잠 같은 기록. 판단하지 않는다."},
+    {"id": "symptom", "ko": "몸 기록", "tables": ["symptom_record", "no_symptom_day", "health_log"], "desc": "세기·말·물·잠 같은 기록. 판단하지 않는다."},
     {"id": "visit", "ko": "진료", "tables": ["visit"], "desc": "진료 일정."},
     {"id": "sheet", "ko": "진료 한 장", "tables": ["visit_sheet"], "desc": "기간·넣은 아픈 곳을 골라 의사에게 보여 주는 요약."},
     {"id": "consent", "ko": "동의", "tables": ["consent", "policy_doc"], "desc": "가족과 나누기 동의는 한 줄(인트로 거절과 초대 ④가 같은 행, v4.1). 문서 판에 대한 동의(덧붙이기만)."},

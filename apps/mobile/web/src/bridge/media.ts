@@ -17,13 +17,17 @@ export type Captured = {
   cut?: boolean
 }
 
+export type AlbumStats = { photos: number; videos: number; bytes: number }
+
 export interface DanaMediaPlugin {
   capture(options: { source: CaptureSource; seconds: number }): Promise<Captured>
-  /** 아직 서버에 올리지 않은 사진(암호화된 폰 DB) */
-  photoKeep(options: { id: string; recordId: string; personId: string; jpeg: string }): Promise<unknown>
-  photosPending(): Promise<{ items: { id: string; recordId: string; personId: string }[] }>
+  /** 고른 사진을 갤러리 '다나' 앨범으로(서버에 올리지 않음) */
+  photoKeep(options: { id: string; recordId: string; jpeg: string }): Promise<unknown>
+  /** here: 갤러리에 아직 있음 */
+  photos(): Promise<{ items: { id: string; recordId: string; here: boolean }[] }>
   photoGet(options: { id: string }): Promise<{ jpeg?: string | null }>
-  photoDrop(options: { id: string }): Promise<unknown>
+  photoDelete(options: { id: string }): Promise<unknown>
+  photosShare(options: { recordId: string }): Promise<{ gone: boolean }>
   /** 고르는 중이던 영상을 갤러리 '다나' 앨범으로(서버에 올리지 않음) */
   videoKeep(options: { recordId: string }): Promise<unknown>
   videoDraftDrop(): Promise<unknown>
@@ -32,8 +36,9 @@ export interface DanaMediaPlugin {
   videoOpen(options: { recordId: string }): Promise<{ gone: boolean }>
   videoShare(options: { recordId: string }): Promise<{ gone: boolean }>
   videoDelete(options: { recordId: string }): Promise<unknown>
-  videoStats(): Promise<{ count: number; bytes: number }>
-  videosDeleteAll(): Promise<unknown>
+  /** 앨범에 앱이 넣은 것 모두 */
+  albumStats(): Promise<AlbumStats>
+  albumDeleteAll(): Promise<unknown>
 }
 
 export const DanaMedia = registerPlugin<DanaMediaPlugin>('DanaMedia')

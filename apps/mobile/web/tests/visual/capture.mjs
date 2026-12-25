@@ -904,7 +904,7 @@ await branch('S1m·S1p·S1v·X7dv', async () => {
   await tid('X1-profile')
   await tid('X7p-phone')
   await shot('X7d-media')
-  await tid('X7d-videos')
+  await tid('X7d-album')
   await page.waitForTimeout(300)
   await shot('X7dv')
   await closeSheet()

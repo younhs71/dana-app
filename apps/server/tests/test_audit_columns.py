@@ -56,8 +56,7 @@ def test_every_table_has_four_columns_or_log_pair(client):
     insp = sa.inspect(engine())
     names = set(insp.get_table_names()) - {"alembic_version"}
     # 0053 support_fix · auto_question · admin_push_sub · 0055 code_meta · setting_meta · 0056 · 0057 account 3개
-    # 0058 symptom_photo
-    assert len(names) == 76
+    assert len(names) == 75
     missing = {}
     for t in sorted(names):
         cols = {c["name"]: c for c in insp.get_columns(t)}

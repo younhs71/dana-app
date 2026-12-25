@@ -987,11 +987,3 @@ invite,target_hint,가린 상대 주소(보낸 쪽 화면용),bytea,N,null,,E,Go
 invite,via,보낸 길 link/account/request,text,Y,'link',CHECK 3값,-,Google 인증 설계 v4.0 4.4,"새(v4.22) · DB 0057(v4.23)",맞음
 invite,accepted_person,수락한 사람(마지막 확인 전),uuid,N,null,FK person.id,T,Google 인증 설계 v4.0 4.4 ACK,"새(v4.22) · DB 0057(v4.23)",맞음
 invite,confirmed_at,보낸 쪽 마지막 확인 때,timestamptz,N,null,,-,Google 인증 설계 v4.0 4.4 ACK,"새(v4.22) · DB 0057(v4.23)",_at
-symptom_photo,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,person_id,누구 기록,uuid,Y,,FK person.id; 인덱스,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,record_id,아픈 곳 기록,uuid,Y,,FK symptom_record.id; 인덱스,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,size,사진 크기(바이트),integer,Y,,CHECK > 0,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,created_at,만든 때,timestamptz,Y,now(),,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,created_by,만든 사람,uuid,N,null,,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,updated_at,고친 때,timestamptz,Y,now(),,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음
-symptom_photo,updated_by,고친 사람,uuid,N,null,,-,FR-SYE-006 · S1,"새(v4.24) · DB 0058",맞음

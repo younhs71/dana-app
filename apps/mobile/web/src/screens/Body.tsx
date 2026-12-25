@@ -21,7 +21,7 @@ import { josa } from '../app/josa'
 import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
 import { MediaLine, PickedRow, PickSheet, usePicked } from './SymptomMedia'
-import { canCapture, deleteVideo, dropPending, useSymptomMedia } from '../data/symptomMedia'
+import { canCapture, undoKeep, useSymptomMedia } from '../data/symptomMedia'
 import { nowDate } from '../app/clock'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel, fromMin, toMin } from '../app/timePick'
@@ -188,15 +188,14 @@ export function SymptomRecord(props: {
     // 사진 · 동영상을 먼저 폰에 둔다: 못 두면 기록하지 않고 알려 다시 고르거나 빼게(두 번 적히지 않게)
     setMediaFail(false)
     try {
-      await media.attach(id, who.person)
+      await media.attach(id)
     } catch {
       return setMediaFail(true)
     }
     try {
       await app.store.write('symptom_record', row)
     } catch (e) {
-      await dropPending(id)
-      if (media.picked.video) await deleteVideo(id)
+      if (media.any) await undoKeep(id)
       media.setPicked({ photos: [], video: null })
       // 세기 모름을 받지 못하는 옛 앱(폰 DB가 세기를 꼭 요구)이면 세기를 먼저 고르게 안내
       if (w) throw e
@@ -374,14 +373,7 @@ export function SymptomRecord(props: {
             사진 · 동영상은 앱을 업데이트하면 쓸 수 있어요
           </p>
         )}
-        {picking && (
-          <PickSheet
-            person={who.person}
-            picked={media.picked}
-            onChange={media.setPicked}
-            onClose={() => setPicking(false)}
-          />
-        )}
+        {picking && <PickSheet picked={media.picked} onChange={media.setPicked} onClose={() => setPicking(false)} />}
         {mediaFail && (
           <p className="notice" role="alert" data-testid="S1-media-fail">
             사진 · 동영상을 저장하지 못했어요 · 폰 저장 공간을 확인하거나 빼고 기록해 주세요
@@ -893,7 +885,6 @@ export function DayRecords(props: {
     String(a.started_at).localeCompare(String(b.started_at)),
   )
   const media = useSymptomMedia(
-    who.person,
     recs.map((r) => r.id),
     app.tick,
   )
@@ -1292,7 +1283,7 @@ export function DayRecords(props: {
                     : ' · 고침'
                   : ''}
               </p>
-              <MediaLine recordId={r.id} person={who.person} media={media.get(r.id)} />
+              <MediaLine recordId={r.id} media={media.get(r.id)} />
               <div className="r1-acts">
                 {props.visit && (
                   <button className="btn xs primary-soft" onClick={props.visit}>
@@ -1504,7 +1495,6 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
   }
   async function remove() {
     await app.store.write('symptom_record', { id: r.id }, { delete: true })
-    await dropPending(r.id)
     app.bump()
     props.onClose()
   }

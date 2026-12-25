@@ -19,7 +19,8 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.yoonmaru.dana.db.DanaDb
-import com.yoonmaru.dana.media.PendingPhotos
+import com.yoonmaru.dana.media.Album
+import com.yoonmaru.dana.media.SymptomPhotos
 import com.yoonmaru.dana.media.SymptomVideos
 import com.yoonmaru.dana.media.VideoRules
 import com.yoonmaru.dana.media.VideoShrinker
@@ -31,7 +32,7 @@ import org.json.JSONObject
 /**
  * 아픈 곳 사진 · 동영상(FR-SYE-006, S1). 화면 쪽: apps/mobile/web/src/bridge/media.ts
  * 화면은 이 플러그인이 있는 APK인지 보고 쓴다(브리지 판을 올리지 않는다 — 옛 APK도 화면 묶음을 계속 받는다).
- * 사진은 줄여서 화면에 넘기고(화면이 서버로), 동영상은 폰 밖으로 보내지 않는다(공유 창은 사람이 고른 앱으로만).
+ * 사진도 동영상도 이 폰의 '다나' 앨범에만 두고 폰 밖으로 보내지 않는다(공유 창은 사람이 고른 앱으로만).
  */
 @CapacitorPlugin(
     name = "DanaMedia",
@@ -125,7 +126,7 @@ class DanaMediaPlugin : Plugin() {
     }
 
     private fun photo(uri: Uri): JSObject = try {
-        JSObject().put("kind", "photo").put("jpeg", PendingPhotos.jpeg(context, uri))
+        JSObject().put("kind", "photo").put("jpeg", SymptomPhotos.jpeg(context, uri))
     } finally {
         shot().delete()
     }
@@ -157,25 +158,38 @@ class DanaMediaPlugin : Plugin() {
         }
     }
 
-    /** 아직 서버에 올리지 않은 사진을 폰 DB에 */
+    /** 기록하기를 누름: 고른 사진을 갤러리 '다나' 앨범으로 */
     @PluginMethod
     fun photoKeep(call: PluginCall) = background(call) {
-        PendingPhotos.keep(local, call.id("id"), call.id("recordId"), call.id("personId"), call.need("jpeg"))
+        SymptomPhotos.keep(context, local, call.id("id"), call.id("recordId"), call.need("jpeg"))
         JSObject().put("ok", true)
     }
 
     @PluginMethod
-    fun photosPending(call: PluginCall) = background(call) { items(PendingPhotos.list(local)) }
+    fun photos(call: PluginCall) = background(call) { items(SymptomPhotos.list(context, local)) }
 
     @PluginMethod
     fun photoGet(call: PluginCall) = background(call) {
-        JSObject().put("jpeg", PendingPhotos.get(local, call.id("id")))
+        JSObject().put("jpeg", SymptomPhotos.get(context, local, call.id("id")))
     }
 
     @PluginMethod
-    fun photoDrop(call: PluginCall) = background(call) {
-        PendingPhotos.drop(local, call.id("id"))
+    fun photoDelete(call: PluginCall) = background(call) {
+        SymptomPhotos.delete(context, local, call.id("id"))
         JSObject().put("ok", true)
+    }
+
+    /** 가족에게 보내기: 이 기록의 사진 모두를 폰 공유 창으로 */
+    @PluginMethod
+    fun photosShare(call: PluginCall) = background(call) {
+        val uris = SymptomPhotos.urisOf(context, local, call.id("recordId"))
+        if (uris.isEmpty()) return@background JSObject().put("gone", true)
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE)
+            .setType("image/jpeg")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.startActivity(Intent.createChooser(intent, null))
+        JSObject().put("gone", false)
     }
 
     /** 기록하기를 누름: 고르는 중이던 영상을 갤러리 '다나' 앨범으로 */
@@ -213,7 +227,7 @@ class DanaMediaPlugin : Plugin() {
     /** gone: 갤러리에서 이미 지워진 영상 */
     private fun send(call: PluginCall, make: (Uri) -> Intent) = background(call) {
         val uri = SymptomVideos.uriOf(local, call.id("recordId"))
-        if (uri == null || !SymptomVideos.here(context, uri)) return@background JSObject().put("gone", true)
+        if (uri == null || !Album.here(context, uri)) return@background JSObject().put("gone", true)
         activity.startActivity(make(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         JSObject().put("gone", false)
     }
@@ -224,12 +238,23 @@ class DanaMediaPlugin : Plugin() {
         JSObject().put("ok", true)
     }
 
+    /** X7d: '다나' 앨범에 앱이 넣은 사진 · 영상 */
     @PluginMethod
-    fun videoStats(call: PluginCall) = background(call) { JSObject(SymptomVideos.stats(context).toString()) }
+    fun albumStats(call: PluginCall) = background(call) {
+        val photos = Album.all(context, Album.IMAGES)
+        val videos = Album.all(context, Album.VIDEOS)
+        JSObject()
+            .put("photos", photos.size)
+            .put("videos", videos.size)
+            .put("bytes", (photos + videos).sumOf { it.second })
+    }
 
     @PluginMethod
-    fun videosDeleteAll(call: PluginCall) = background(call) {
-        SymptomVideos.deleteAll(context, local)
+    fun albumDeleteAll(call: PluginCall) = background(call) {
+        (Album.all(context, Album.IMAGES) + Album.all(context, Album.VIDEOS)).forEach {
+            Album.delete(context, it.first)
+        }
+        (local.metaKeys(SymptomPhotos.PREFIX) + local.metaKeys(SymptomVideos.PREFIX)).forEach { local.metaDelete(it) }
         JSObject().put("ok", true)
     }
 

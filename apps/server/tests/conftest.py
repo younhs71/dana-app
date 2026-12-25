@@ -29,20 +29,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DANA_DATABASE_URL", pg or f"sqlite:///{tmp_path / 'dana.db'}")
     monkeypatch.setenv("DANA_LOCAL_KEK", base64.b64encode(b"k" * 32).decode())
     monkeypatch.setenv("DANA_BUNDLE_DIR", str(tmp_path / "bundles"))
-    monkeypatch.setenv("DANA_PHOTO_DIR", str(tmp_path / "photos"))
     monkeypatch.setenv("DANA_APK_DIR", str(tmp_path / "apk"))
     monkeypatch.setenv("DANA_INTERNAL_SECRET", SECRET)
-    from dana import bundles, config, crypto, db, releases, symptom_photos
+    from dana import bundles, config, crypto, db, releases
 
-    for f in (
-        config.settings,
-        db.engine,
-        db.session_factory,
-        bundles.store,
-        releases.store,
-        symptom_photos.store,
-        crypto.provider,
-    ):
+    for f in (config.settings, db.engine, db.session_factory, bundles.store, releases.store, crypto.provider):
         f.cache_clear()
     crypto.clear_cache()
     command.upgrade(Config("alembic.ini"), "head")

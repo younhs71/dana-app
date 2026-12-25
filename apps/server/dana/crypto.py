@@ -145,18 +145,6 @@ def decrypt(keys: PersonKeys, table: str, column: str, row_id: str, blob: bytes)
     return keys.aes.decrypt(blob[1:13], blob[13:], _aad(table, column, row_id)).decode()
 
 
-def encrypt_bytes(keys: PersonKeys, table: str, column: str, row_id: str, value: bytes) -> bytes:
-    """글이 아닌 것(사진). 형식은 encrypt와 같다"""
-    nonce = os.urandom(12)
-    return FORMAT_V1 + nonce + keys.aes.encrypt(nonce, value, _aad(table, column, row_id))
-
-
-def decrypt_bytes(keys: PersonKeys, table: str, column: str, row_id: str, blob: bytes) -> bytes:
-    if blob[:1] != FORMAT_V1:
-        raise ValueError("모르는 암호문 판")
-    return keys.aes.decrypt(blob[1:13], blob[13:], _aad(table, column, row_id))
-
-
 def normalize(value: str) -> str:
     """같은 약을 같은 값으로: 유니코드 정규화, 공백 정리, 소문자."""
     return " ".join(unicodedata.normalize("NFKC", value).split()).casefold()

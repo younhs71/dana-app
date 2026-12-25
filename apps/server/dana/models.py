@@ -285,21 +285,6 @@ class SupportAttachment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SymptomPhoto(Base):
-    """아픈 곳 사진 자리(0058). 사진 바이트는 암호화해 비공개 Blob에, 동영상은 서버에 없다(폰에만)"""
-
-    __tablename__ = "symptom_photo"
-
-    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
-    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), index=True)
-    record_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("symptom_record.id"), index=True)
-    size: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = _created_at()
-    created_by: Mapped[str | None] = _created_by()
-    updated_at: Mapped[datetime] = _updated_at()
-    updated_by: Mapped[str | None] = _updated_by()
-
-
 class SupportDeviceInfo(Base):
     """오류 신고의 '함께 보낼 정보'. 사용자가 끈 칸은 비운다. 건강 기록 · 약 이름 · 병명 칸은 없다(만들지 않음)"""
 

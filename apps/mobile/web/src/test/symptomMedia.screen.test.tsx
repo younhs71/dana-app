@@ -1,44 +1,22 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ApiRequest } from '../api/client'
 import type { DanaMediaPlugin } from '../bridge/media'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { clock, memoryPhone, photoConsent, photoTextOk, sendPhotos, setSymptomMedia } from '../data/symptomMedia'
+import { clock, memoryPhone, setSymptomMedia } from '../data/symptomMedia'
 import { DayRecords, SymptomRecord } from '../screens/Body'
-import { DeviceVideos } from '../screens/SymptomMedia'
+import { DeviceAlbum } from '../screens/SymptomMedia'
 import { makeCtx, renderWith, type Ctx } from './render'
 
-/** FR-SYE-006 아픈 곳 사진(서버, 가족도 봄) · 동영상(찍은 폰에만) */
+/** FR-SYE-006 아픈 곳 사진 · 동영상(서버에 올리지 않고 찍은 폰에만) */
 const JPEG = 'QUJD'
 const phone = () =>
   memoryPhone((source) =>
     source === 'video' ? { kind: 'video', ms: 32_000, bytes: 9 * 1024 * 1024 } : { kind: 'photo', jpeg: JPEG },
   )
 
-function server() {
-  const photos: { id: string; record_id: string }[] = []
-  const calls: string[] = []
-  const state = { code: '' }
-  const api = vi.fn(async (req: ApiRequest) => {
-    calls.push(req.method)
-    if (req.method === 'POST') {
-      if (state.code) return { status: 403, data: { code: state.code } }
-      const b = req.body as { id: string; record_id: string }
-      photos.push({ id: b.id, record_id: b.record_id })
-      return { status: 201, data: {} }
-    }
-    if (req.method === 'DELETE') {
-      photos.splice(0, 1)
-      return { status: 204, data: null }
-    }
-    return { status: 200, data: req.path.includes('?') ? { items: [...photos] } : { data: JPEG } }
-  })
-  return { api: api as unknown as Parameters<typeof setSymptomMedia>[0], photos, calls, state }
-}
-
-async function solo(version = 'dana-1.2-2026-12-25', granted = true) {
+async function solo() {
   const ctx = makeCtx()
   const me = await memoryPeople(ctx.store, ctx.me).createMe({
     display_name: '하늘이',
@@ -47,20 +25,9 @@ async function solo(version = 'dana-1.2-2026-12-25', granted = true) {
     phone_kind: 'own',
   })
   ctx.me.id = me
-  await consent(ctx, me, version, granted)
   await ctx.store.write('symptom_place', { id: newId(), person_id: me, name: '시험곳', sort_order: 99 })
   return { ctx, me }
 }
-const consent = (ctx: Ctx, me: string, text_version: string, granted = true) =>
-  ctx.store.write('consent', {
-    id: newId(),
-    person_id: me,
-    given_by: me,
-    kind: 'sensitive',
-    granted,
-    text_version,
-    at: new Date(Date.now() + 1000).toISOString(),
-  })
 const press = async (el: HTMLElement) => {
   await act(async () => {
     fireEvent.click(el)
@@ -96,18 +63,18 @@ async function recorded(p: DanaMediaPlugin, ctx: Ctx, me: string, what: { photo?
     await p.capture({ source: 'video', seconds: 60 })
     await p.videoKeep({ recordId: id })
   }
-  if (what.photo) await p.photoKeep({ id: newId(), recordId: id, personId: me, jpeg: JPEG })
+  if (what.photo) await p.photoKeep({ id: newId(), recordId: id, jpeg: JPEG })
   return id
 }
 
 describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
   afterEach(() => {
     vi.useRealTimers()
-    setSymptomMedia(null, null)
+    setSymptomMedia(null)
   })
 
   it('옛 앱(플러그인 없음)이면 안내만, 기록은 그대로 된다', async () => {
-    setSymptomMedia(null, null)
+    setSymptomMedia(null)
     const { ctx, me } = await solo()
     const { onBack } = await openS1(ctx, me)
     await tap('S1-photo')
@@ -116,32 +83,31 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(onBack).toHaveBeenCalled()
   })
 
-  it('사진 · 동영상을 골라 기록 → 사진만 서버로, 동영상은 폰에만', async () => {
+  it('사진 · 동영상을 골라 기록하면 둘 다 이 폰의 앨범에만 간다', async () => {
     const p = phone()
-    const s = server()
-    setSymptomMedia(s.api, p)
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
     const { onBack } = await openS1(ctx, me)
     await tap('S1-photo')
     await tap('S1m-photo')
     await tap('S1m-video')
     expect(screen.getByTestId('S1-picked').textContent).toContain('동영상 0:32')
-    expect(screen.queryByTestId('S1m-consent')).toBeNull()
     await press(screen.getByRole('button', { name: '다 골랐어요' }))
     await save()
     expect(onBack).toHaveBeenCalled()
     const rec = (await ctx.store.select('symptom_record', { person_id: me }))[0]
-    await sendPhotos()
-    expect(s.photos.map((x) => x.record_id)).toEqual([rec.id])
-    expect((await p.photosPending()).items).toEqual([]) // 올린 뒤 폰에서 지움
+    expect((await p.photos()).items).toMatchObject([{ recordId: rec.id, here: true }])
     expect((await p.videos()).items[0]).toMatchObject({ recordId: rec.id, here: true })
-    expect(s.calls.filter((m) => m === 'POST')).toHaveLength(1) // 동영상은 보내지 않는다
+    // 서버로 가는 기록 줄에는 사진 · 동영상이 있다는 사실도 없다
+    expect(JSON.stringify(rec)).not.toMatch(/photo|video|media/)
+    expect(fetched).not.toHaveBeenCalled()
   })
 
   it('사진은 3장까지 · 고른 것 빼기 · 기록하지 않고 나가면 고르던 영상을 지운다', async () => {
     const p = phone()
     const drop = vi.spyOn(p, 'videoDraftDrop')
-    setSymptomMedia(null, p)
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
     const { unmount } = await openS1(ctx, me)
     await tap('S1-photo')
@@ -157,7 +123,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
   it('영상을 저장하지 못하면 기록하지 않고 알린다', async () => {
     const p = phone()
     vi.spyOn(p, 'videoKeep').mockRejectedValue(new Error('공간 없음'))
-    setSymptomMedia(null, p)
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
     const { onBack } = await openS1(ctx, me)
     await tap('S1-photo')
@@ -169,46 +135,71 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(0)
   })
 
-  it('예전 동의 문구면 사진은 이 폰에만, 새 문구에 동의하면 서버로', async () => {
+  it('기록을 적지 못하면 방금 앨범에 넣은 것도 되돌린다', async () => {
     const p = phone()
-    const s = server()
-    s.state.code = 'SYM0004'
-    setSymptomMedia(s.api, p)
-    const { ctx, me } = await solo('dana-1.1-2026-12-20')
-    await recorded(p, ctx, me, { photo: true })
-    renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
-    await waitFor(() => expect(screen.getByTestId('media-photos').textContent).toContain('이 폰에만 있어요'))
-    await sendPhotos()
-    expect((await p.photosPending()).items).toHaveLength(1)
-    await tap('media-photos')
-    s.state.code = ''
-    await press(await screen.findByRole('button', { name: '사진 보관에 동의' }))
-    const last = (await ctx.store.select('consent', { person_id: me }, 'at')).filter((c) => photoTextOk(c.text_version))
-    expect(last).toHaveLength(1)
-    await act(() => sendPhotos())
-    expect(s.photos).toHaveLength(1)
+    setSymptomMedia(p)
+    const { ctx, me } = await solo()
+    await openS1(ctx, me)
+    await tap('S1-photo')
+    await tap('S1m-photo')
+    await press(screen.getByRole('button', { name: '다 골랐어요' }))
+    const write = ctx.store.write.bind(ctx.store)
+    vi.spyOn(ctx.store, 'write').mockImplementation(async (table, ...rest) => {
+      if (table === 'symptom_record') throw new Error('폰 DB')
+      return write(table, ...rest)
+    })
+    const quiet = (e: PromiseRejectionEvent | Error) => ('preventDefault' in e ? e.preventDefault() : undefined)
+    process.on('unhandledRejection', quiet)
+    await save()
+    await waitFor(async () => expect((await p.photos()).items).toEqual([]))
+    process.off('unhandledRejection', quiet)
   })
 
-  it('보호자 · 다른 폰: 사진은 보이고 동영상 줄은 없다', async () => {
-    const s = server()
-    setSymptomMedia(s.api, null) // 옛 APK여도 보기는 된다
+  it('다른 폰(보호자)에는 사진 · 동영상 줄이 없다', async () => {
+    setSymptomMedia(phone())
     const { ctx, me } = await solo()
-    const id = await recorded(phone(), ctx, me, {})
-    s.photos.push({ id: newId(), record_id: id })
+    await recorded(phone(), ctx, me, { photo: true, video: true }) // 찍은 폰은 따로
     renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
+    await screen.findByText(/시험곳/)
+    expect(screen.queryByTestId('media-photos')).toBeNull()
+    expect(screen.queryByTestId('media-video')).toBeNull()
+  })
+
+  it('사진 줄: 보기 · 보내기, 사진만 지우면 기록은 남는다', async () => {
+    const p = phone()
+    const share = vi.spyOn(p, 'photosShare')
+    setSymptomMedia(p)
+    const { ctx, me } = await solo()
+    const id = await recorded(p, ctx, me, { photo: true })
+    renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
+    expect((await screen.findByTestId('media-photos')).textContent).toBe('사진 1장 · 이 폰에만 있어요')
     await tap('media-photos')
     expect(((await screen.findByAltText('아픈 곳 사진 1')) as HTMLImageElement).src).toContain(JPEG)
-    expect(screen.queryByTestId('media-video')).toBeNull()
+    await tap('S1p-share')
+    expect(share).toHaveBeenCalledWith({ recordId: id })
     await press(screen.getByRole('button', { name: '사진 1 지우기' }))
     await tap('media-sure')
-    expect(s.photos).toHaveLength(0)
+    await waitFor(() => expect(screen.queryByTestId('media-photos')).toBeNull())
+    expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1)
+  })
+
+  it("갤러리에서 사진을 지웠으면 '이 폰에 사진이 없어요'", async () => {
+    const p = phone()
+    setSymptomMedia(p)
+    const { ctx, me } = await solo()
+    await recorded(p, ctx, me, { photo: true })
+    ;(await p.photos()).items[0].here = false
+    renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
+    expect((await screen.findByTestId('media-photos')).textContent).toBe('이 폰에 사진이 없어요')
+    await tap('media-photos')
+    await tap('S1p-clear')
     await waitFor(() => expect(screen.queryByTestId('media-photos')).toBeNull())
   })
 
   it('동영상 줄: 보기 · 보내기, 영상만 지우면 기록은 남는다', async () => {
     const p = phone()
     const share = vi.spyOn(p, 'videoShare')
-    setSymptomMedia(null, p)
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
     const id = await recorded(p, ctx, me, { video: true })
     renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
@@ -224,7 +215,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
 
   it('길게 누르면 바로 영상만 지우기 물음', async () => {
     const p = phone()
-    setSymptomMedia(null, p)
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
     await recorded(p, ctx, me, { video: true })
     renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
@@ -241,7 +232,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
 
   it("갤러리에서 지웠으면 오류 없이 '이 폰에 영상이 없어요'", async () => {
     const p = phone()
-    setSymptomMedia(null, p)
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
     await recorded(p, ctx, me, { video: true })
     ;(await p.videos()).items[0].here = false
@@ -252,30 +243,19 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     await waitFor(() => expect(screen.queryByTestId('media-video')).toBeNull())
   })
 
-  it('X7d 다나 영상: 개수 · 용량 · 한꺼번에 지우기', async () => {
+  it('X7d 다나 사진 · 영상: 개수 · 용량 · 한꺼번에 지우기', async () => {
     const p = phone()
-    setSymptomMedia(null, p)
+    setSymptomMedia(p)
     const { ctx, me } = await solo()
-    await recorded(p, ctx, me, { video: true })
-    renderWith(<DeviceVideos />, ctx, me)
-    expect((await screen.findByTestId('X7d-videos')).textContent).toContain('1개 · 9MB')
-    await tap('X7d-videos')
+    await recorded(p, ctx, me, { photo: true, video: true })
+    renderWith(<DeviceAlbum />, ctx, me)
+    expect((await screen.findByTestId('X7d-album')).textContent).toContain('사진 1장 · 영상 1개 · 9MB')
+    await tap('X7d-album')
     await tap('media-sure')
-    await waitFor(() => expect(screen.getByTestId('X7d-videos').textContent).toContain('아직 없어요'))
+    await waitFor(() => expect(screen.getByTestId('X7d-album').textContent).toContain('아직 없어요'))
   })
 
-  it('동의 상태 · 시간 표시', () => {
-    const row = (granted: boolean, text_version: string, at: string) => ({
-      id: at,
-      kind: 'sensitive',
-      granted,
-      text_version,
-      at,
-    })
-    expect(photoConsent([], 'x')).toBe('ok')
-    expect(photoConsent([row(true, 'dana-1.1-2026-12-20', '1')], 'x')).toBe('old')
-    expect(photoConsent([row(true, 'dana-1.1', '1'), row(true, 'dana-1.2-2026-12-25-e60', '2')], 'x')).toBe('ok')
-    expect(photoConsent([row(true, 'dana-1.2', '1'), row(false, 'dana-1.2', '2')], 'x')).toBe('off')
+  it('시간 표시', () => {
     expect(clock(60_400)).toBe('1:00')
   })
 })
