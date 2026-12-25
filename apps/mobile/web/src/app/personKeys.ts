@@ -31,7 +31,11 @@ export function clearPersonKeys(): void {
     const keys: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k && (['dana.kidIntro', 'dana.cheerSeen', 'dana.guardianName'].includes(k) || k.startsWith('dana.myAnswer.')))
+      if (
+        k &&
+        (['dana.kidIntro', 'dana.cheerSeen', 'dana.guardianName', 'dana.account'].includes(k) ||
+          k.startsWith('dana.myAnswer.'))
+      )
         keys.push(k)
     }
     for (const k of keys) localStorage.removeItem(k)

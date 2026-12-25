@@ -1,4 +1,4 @@
-import { AccountError } from '../data/account'
+import { AccountError, noteAccount } from '../data/account'
 import { SHARE_CONSENT_KINDS } from '../data/consentState'
 import type { App } from './context'
 
@@ -16,5 +16,6 @@ export async function join(app: App, me: string, token: string, health = false):
     if (!again) throw e
     await app.account.link(again)
   }
+  noteAccount(me, true)
   await app.people.consent(me, me, ['account', ...(health ? SHARE_CONSENT_KINDS : [])], true)
 }

@@ -10,6 +10,8 @@ export const SHARE_CONSENT_KINDS = ['share', 'sensitive', 'overseas'] as const
 export type ConsentPause = {
   /** 거둔 줄이 하나라도 있으면 true → 새 건강 기록은 서버로 가지 않음 */
   stopped: boolean
+  /** 동의했다가 거둔 것(true)인지, 가입 없이 혼자 써서 동의한 적이 없는 것(false)인지 — 안내 말이 다르다(D-1226-01) */
+  withdrawn: boolean
   /** 거둔 동의 종류(share · sensitive · overseas) */
   kinds: string[]
   /** 가장 최근에 거둔 줄의 시각 · 거둔 사람 */
@@ -19,16 +21,20 @@ export type ConsentPause = {
 
 const yes = (v: unknown) => v === true || v === 1
 
+/** 이 종류에 한 번이라도 동의한 적이 있나 */
+export const everAgreed = (rows: Row[], kind: string) => rows.some((r) => r.kind === kind && yes(r.granted))
+
 /** 동의 줄(시간순 아무거나) → 거둠 상태. 같은 종류는 마지막 줄만 본다 */
 export function consentPause(rows: Row[]): ConsentPause {
   const sorted = [...rows].sort((a, b) => String(a.at ?? '').localeCompare(String(b.at ?? '')))
   const last = new Map<string, Row>()
   for (const r of sorted) last.set(String(r.kind), r)
   const off = SHARE_CONSENT_KINDS.map((k) => last.get(k)).filter((r): r is Row => !!r && !yes(r.granted))
-  if (!off.length) return { stopped: false, kinds: [] }
+  if (!off.length) return { stopped: false, withdrawn: false, kinds: [] }
   const latest = off.reduce((a, b) => (String(a.at ?? '') >= String(b.at ?? '') ? a : b))
   return {
     stopped: true,
+    withdrawn: off.some((r) => everAgreed(rows, String(r.kind))),
     kinds: off.map((r) => String(r.kind)),
     at: latest.at ? String(latest.at) : undefined,
     by: latest.given_by ? String(latest.given_by) : undefined,

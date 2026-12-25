@@ -247,8 +247,8 @@ export function Profile(props: {
       ? [
           {
             title: '계정',
-            sub: accountLine(acc.status),
-            go: () => (acc.status?.linked ? props.account?.() : acc.status && setAsking(true)),
+            sub: accountLine(acc.known, acc.failed),
+            go: () => (acc.known?.linked ? props.account?.() : acc.known && setAsking(true)),
             testid: 'account',
           },
         ]
