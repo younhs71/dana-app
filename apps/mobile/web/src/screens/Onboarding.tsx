@@ -192,6 +192,7 @@ export function Onboarding(props: {
   const [found, setFound] = useState<FoundRecord | null>(null)
   const [joinAgree, setJoinAgree] = useState(false)
   const [loadWay, setLoadWay] = useState<'google' | 'move'>('google') // O03g
+  const [inviteWay, setInviteWay] = useState<'google' | 'code'>('google') // OGI
   const [invited, setInvited] = useState<'join' | 'new'>('join') // OGS
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
@@ -815,26 +816,39 @@ export function Onboarding(props: {
           </Screen>
         )
       case 'OGI':
+        // 희성님 12/25 22:42: O03 · O03g처럼 위에서 고르고 아래 [다음]. 동의는 Google로 확인할 때만 받는다
         return (
           <Screen
             className="intro"
             title=""
             onBack={back}
             footer={
-              <>
-                <GoogleButton
-                  label="동의하고 Google로 초대 확인"
-                  agreed={joinAgree}
-                  onClick={() => withGoogle(() => go('OGS'))}
-                />
-                <button className="btn sub" data-testid="OGI-code" onClick={() => go('OGC')}>
-                  초대 코드로 연결하기
-                </button>
-              </>
+              <Next
+                disabled={inviteWay === 'google' && !joinAgree}
+                why="동의를 눌러 주세요"
+                focus="join-agree"
+                onClick={() => (inviteWay === 'code' ? go('OGC') : withGoogle(() => go('OGS')))}
+              />
             }
           >
-            <Ask kicker="가족 초대" q="초대를 받았어요" why="받은 초대를 Google 계정으로 확인해요." />
-            <JoinConsent on={joinAgree} onToggle={() => setJoinAgree((v) => !v)} />
+            <Ask kicker="가족 초대" q="초대를 받았어요" why="어떻게 연결할까요?" />
+            <Choice
+              on={inviteWay === 'google'}
+              pic={googleG}
+              title="Google로 초대 확인"
+              testid="google"
+              sub="받은 초대를 찾아 드려요"
+              onClick={() => setInviteWay('google')}
+            />
+            <Choice
+              on={inviteWay === 'code'}
+              icon={ICONS.link}
+              title="초대 코드로 연결하기"
+              testid="code"
+              sub="코드를 넣거나 QR을 찍어요"
+              onClick={() => setInviteWay('code')}
+            />
+            {inviteWay === 'google' && <JoinConsent on={joinAgree} onToggle={() => setJoinAgree((v) => !v)} />}
             {note()}
           </Screen>
         )
