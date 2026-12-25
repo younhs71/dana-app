@@ -360,3 +360,30 @@ def test_migration_0057_downgrade_guard(idn):  # noqa: ANN001
     with pytest.raises(RuntimeError, match="005[78]"):
         command.downgrade(cfg, "0056")
     assert _sql("SELECT count(*) FROM account")[0][0] == 1
+
+
+# ── 같은 계정으로 역할 바꿔 새로 시작(시험 기기에서 쓰는 길, 희성님 12/26) ──────────────────
+
+
+def test_same_account_restarts_in_other_role_after_erase(idn):  # noqa: ANN001
+    """모두 지우기 → 같은 Google 계정으로 바로 다른 역할을 새로 만들 수 있다(환자 → 보호자 → 환자)"""
+    pat, me = _patient(idn)
+    link(pat, "sub-tester")
+    assert call(pat, "POST", f"/v1/people/{me}/erase", {"confirm": True}).status_code == 200
+
+    # 환자 → 보호자
+    g = Phone(idn)
+    assert g.post("/v1/identity/restore/preview", {"id_token": tok("sub-tester")})["found"] == "none"
+    gid = g.post("/v1/me/person", {"display_name": "엄마"}, 201)["person_id"]
+    assert link(g, "sub-tester")["created"] is True
+    kid = g.post("/v1/people", {"display_name": "하늘이", "relation": "child", "guardian_name": "엄마"}, 201)[
+        "person_id"
+    ]
+
+    # 보호자 → 환자: 혼자 챙기는 환자를 먼저 지워야 한다(FAM0008)
+    r = call(g, "POST", f"/v1/people/{gid}/erase", {"confirm": True})
+    assert r.status_code == 409 and r.json()["code"] == "FAM0008"
+    assert call(g, "POST", f"/v1/people/{kid}/erase", {"confirm": True}).status_code == 200
+    assert call(g, "POST", f"/v1/people/{gid}/erase", {"confirm": True}).status_code == 200
+    p2, _ = _patient(idn)
+    assert link(p2, "sub-tester")["created"] is True
