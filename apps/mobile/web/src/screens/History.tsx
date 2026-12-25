@@ -121,7 +121,8 @@ export function DayBand(props: { pain: number; none: number; blank: number }) {
 export function GlanceAll(props: {
   dose: { taken: number; total: number; missing: number } | null
   count: number
-  prevCount: number | null
+  /** 앞 기간 글('3회' · 앞 기간에 적은 것이 없으면 '없음'). 견줄 기간이 없으면 null */
+  prev: string | null
   prevName: string
   split: { pain: number; none: number; blank: number }
 }) {
@@ -136,8 +137,8 @@ export function GlanceAll(props: {
           {props.dose && props.dose.missing > 0 && <small>안 적음 {props.dose.missing}회</small>}
         </div>
         <div>
-          <small>아픈 횟수{props.prevCount !== null ? ` · ${props.prevName}과 비교` : ''}</small>
-          <Versus big prev={props.prevCount !== null ? `${props.prevCount}회` : null} cur={`${props.count}회`} />
+          <small>아픈 횟수{props.prev !== null ? ` · ${props.prevName}과 비교` : ''}</small>
+          <Versus big prev={props.prev} cur={`${props.count}회`} />
         </div>
       </div>
       <DayBand {...props.split} />
@@ -415,6 +416,8 @@ export function PeriodView(props: {
     else props.pickRange({ from: b.from, to: b.to })
   }
   // 전체 탭: 이 기간과 앞 기간에 아픈 곳 기록이 하나도 없으면 빈 막대 줄을 그리지 않는다(약 줄만)
+  // 견줄 기간이 있으면 비교 자리는 늘 보인다. 앞 기간에 적은 것이 하나도 없으면 숫자 대신 '없음'(12/25 희성님)
+  const pv = (v: string) => (prevRange ? (hasPrev ? v : '없음') : null)
   const noPain = tab === 'all' && recs.length === 0 && !hasPrev
   const [sort, setSort] = useState<'sev' | 'date'>('sev')
   const [open, setOpen] = useState(false)
@@ -471,37 +474,28 @@ export function PeriodView(props: {
         )}
       </div>
       {tab === 'all' && (
-        <GlanceAll
-          dose={dose}
-          count={g.count}
-          prevCount={hasPrev ? pg.count : null}
-          prevName={props.prevName}
-          split={split}
-        />
+        <GlanceAll dose={dose} count={g.count} prev={pv(`${pg.count}회`)} prevName={props.prevName} split={split} />
       )}
       {tab === 'pain' && (
         <section className="card hx-glance" data-testid="HX-glance">
           <div className="hx-heroes one">
             <div>
-              <small>아픈 횟수{hasPrev ? ` · ${props.prevName}과 비교` : ''}</small>
-              <Versus big prev={hasPrev ? `${pg.count}회` : null} cur={`${g.count}회`} />
+              <small>아픈 횟수{prevRange ? ` · ${props.prevName}과 비교` : ''}</small>
+              <Versus big prev={pv(`${pg.count}회`)} cur={`${g.count}회`} />
             </div>
           </div>
           <div className="hx-cells">
             <div>
               <small>아픈 날</small>
-              <Versus prev={hasPrev ? String(pg.days) : null} cur={`${g.days}일`} />
+              <Versus prev={pv(String(pg.days))} cur={`${g.days}일`} />
             </div>
             <div>
               <small>{long && !word3 ? '세기 평균' : '가장 셀 때'}</small>
               {long && !word3 ? (
-                <Versus
-                  prev={hasPrev && pg.avg !== null ? sevText(pg.avg) : null}
-                  cur={g.count ? sevText(g.avg) : '–'}
-                />
+                <Versus prev={pv(pg.avg !== null ? sevText(pg.avg) : '–')} cur={g.count ? sevText(g.avg) : '–'} />
               ) : (
                 <Versus
-                  prev={hasPrev && pg.top ? topWord(pg.top) : null}
+                  prev={pv(pg.top ? topWord(pg.top) : '–')}
                   cur={g.top ? topWord(g.top) : g.count ? '모름' : '–'}
                 />
               )}
@@ -818,6 +812,11 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
   const prevRecs = prev ? recsIn(allRecs, prev) : []
   const bks = buckets(range, unit)
   const prevBks = prev ? buckets(prev, unit) : []
+  const hasPrev =
+    !!prev &&
+    (prevRecs.length > 0 ||
+      noSymptom.some((n) => !n.deleted_at && String(n.local_date) >= prev.from && String(n.local_date) <= prev.to))
+  const pv = (v: string) => (prev ? (hasPrev ? v : '없음') : null)
   const noted = new Set([
     ...recs.map((r) => String(r.local_date)),
     ...noSymptom.filter((n) => !n.deleted_at).map((n) => String(n.local_date)),
@@ -825,7 +824,7 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
   const cur: (PainCell | null)[] = painCells(recs, bks, unit).map((c, i) =>
     unit === 'day' && !noted.has(bks[i].from) ? null : c,
   )
-  const prevCells = prev
+  const prevCells = hasPrev
     ? bks.map((_, i) => painCells(prevRecs, prevBks.slice(i, i + 1), unit)[0] ?? { n: 0, sev: 0 })
     : null
   const g = glance(recs)
@@ -839,7 +838,7 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
       <GlanceAll
         dose={doses ? doseSum(doses, range) : null}
         count={g.count}
-        prevCount={prev ? pg.count : null}
+        prev={pv(`${pg.count}회`)}
         prevName={props.prevName}
         split={daySplit(recs, noSymptom, range)}
       />
@@ -847,17 +846,14 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
         <div className="hx-cells">
           <div>
             <small>아픈 날</small>
-            <Versus prev={prev ? String(pg.days) : null} cur={`${g.days}일`} />
+            <Versus prev={pv(String(pg.days))} cur={`${g.days}일`} />
           </div>
           <div>
             <small>{word3 ? '가장 셀 때' : '세기 평균(1~5)'}</small>
             {word3 ? (
-              <Versus
-                prev={prev && pg.top ? topWord(pg.top) : null}
-                cur={g.top ? topWord(g.top) : g.count ? '모름' : '–'}
-              />
+              <Versus prev={pv(pg.top ? topWord(pg.top) : '–')} cur={g.top ? topWord(g.top) : g.count ? '모름' : '–'} />
             ) : (
-              <Versus prev={prev && pg.avg !== null ? sevText(pg.avg) : null} cur={g.count ? sevText(g.avg) : '–'} />
+              <Versus prev={pv(pg.avg !== null ? sevText(pg.avg) : '–')} cur={g.count ? sevText(g.avg) : '–'} />
             )}
           </div>
         </div>

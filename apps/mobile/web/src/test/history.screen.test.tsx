@@ -83,19 +83,19 @@ describe('지난 기록 탭 · 기간', () => {
     await pain(ctx, me, 2, 2)
     await pain(ctx, me, 2, 4, '배')
     await open(ctx, me)
-    expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수3회/)
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/없음→3회/)
     await click(screen.getByTestId('HX-places').querySelectorAll('button')[0])
     expect(screen.getByTestId('HX-place').textContent).toContain('아픈 곳: 머리')
     expect(screen.queryByTestId('HX-places')).toBeNull()
-    expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수2회/)
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/없음→2회/)
     await click(screen.getByText('모든 곳 보기 ›'))
     expect(screen.getByTestId('HX-places')).toBeTruthy()
   })
-  it('UT-HX-15: 앞 기간과 비교 — 앞 기간 기록이 있으면 "앞 숫자 → 이번", 없으면 비교를 숨김. 약은 비교하지 않음', async () => {
+  it('UT-HX-15: 앞 기간과 비교 — 앞 기간 기록이 있으면 "앞 숫자 → 이번", 없으면 "없음 → 이번". 약은 비교하지 않음', async () => {
     const { ctx, me } = await selfCtx()
     await pain(ctx, me, 1, 3)
     await open(ctx, me)
-    expect(text()).not.toContain('비교')
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수 · 앞 30일과 비교없음→1회/)
     document.body.innerHTML = ''
     await pain(ctx, me, 40, 2)
     await open(ctx, me)
@@ -107,7 +107,7 @@ describe('지난 기록 탭 · 기간', () => {
   it('UT-HX-18: 아픈 곳 기록이 없으면 — 전체 탭은 빈 막대 줄 없이 약 줄만, 아픈 곳 탭 세기 칸은 "모름" 대신 "–"', async () => {
     const { ctx, me } = await selfCtx()
     await open(ctx, me)
-    expect(screen.getByTestId('HX-glance').textContent).toMatch(/세기 평균–/)
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/세기 평균없음→–/)
     expect(text()).not.toContain('모름')
     await click(screen.getByTestId('HX-tab-all'))
     const flow = screen.getByTestId('HX-flow').textContent ?? ''
@@ -148,11 +148,13 @@ describe('진료 한 장 X9', () => {
     await pain(ctx, me, 1, 3)
     renderWith(<VisitSheet visitId={null} onBack={vi.fn()} />, ctx, me, me)
     await act(async () => settle(80))
-    expect(screen.getByTestId('HX-glance').textContent).toMatch(/약 · 먹었어요\d+\/\d+회아픈 횟수1회/)
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(
+      /약 · 먹었어요\d+\/\d+회아픈 횟수 · 앞 30일과 비교없음→1회/,
+    )
     expect(screen.getByTestId('HX-band').textContent).toMatch(/아픈 날\s*1일/)
     expect(screen.getByTestId('HX-flow')).toBeTruthy()
     expect(text()).not.toMatch(/좋아졌|나빠졌|늘었|줄었/)
-    expect(text()).not.toContain('견줌:')
+    expect(screen.getByTestId('X9-range').textContent).toContain('이 기간에 적은 것이 없어요')
     expect(screen.getByTestId('X9-how').textContent).toContain('모든 숫자는 이 앱에 적은 기록만 센 것이에요')
   })
   it('UT-X9-HX2: 앞 기간에 적은 것이 있으면 견줄 기간을 밝히고 "앞 숫자 → 이번"(아픈 횟수 · 아픈 날 · 세기 평균 · 아픈 곳마다)', async () => {
