@@ -876,8 +876,12 @@ await branch('S1m·S1p·S1v·X7dv', async () => {
   await click('대화', true)
   await page.locator('.room-list button').first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
-  await tid('C1-plus')
-  await click('아픈 곳', true)
+  // 답을 기다리는 약 물음이 있으면 아래 줄 대신 머리의 '＋ 아픈 곳'
+  if (await page.getByTestId('C1-plus').count()) await tid('C1-plus')
+  await page
+    .getByRole('button', { name: /아픈 곳$/ })
+    .first()
+    .click({ timeout: 5000 })
   await page.waitForTimeout(300)
   await page.locator('.tiles .tile').first().click({ timeout: 3000 })
   await page.locator('.level5 button, .scale button').nth(1).click({ timeout: 3000 })
