@@ -278,7 +278,7 @@ _put(
     "alert_pref.kind",
     [
         ("on_time", "매번", "제시간 알림(MN8)"),
-        ("no_record", "놓쳤을 때만", "30분 안에 기록이 없을 때"),
+        ("no_record", "약을 안 먹었을 때만", "30분 안에 기록이 없을 때"),
         ("risk_card", "위험 카드"),
         ("daily_summary", "하루 요약"),
         ("visit", "진료 알림"),

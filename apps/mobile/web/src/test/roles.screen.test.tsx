@@ -38,7 +38,7 @@ describe('UT-RMN-01 방 이름 규칙', () => {
 })
 
 describe('UT-GRD-01 알림 받기 3수준 · 대신 적기 바꾸는 사람', () => {
-  it('on_time 켬 = 매번 · no_record만 = 놓쳤을 때만 · 둘 다 끔 = 안 받음', () => {
+  it('on_time 켬 = 매번 · no_record만 = 약을 안 먹었을 때만 · 둘 다 끔 = 안 받음', () => {
     expect(
       alertLevel([
         { id: 'x', kind: 'on_time', enabled: true },
@@ -134,18 +134,18 @@ describe('UT-GM8-05 · UT-X3-12 화면 용어', () => {
     })
     return { ctx, me, kid }
   }
-  it('GM8: 알림 받기(처음 놓쳤을 때만) · 매번으로 올리기 · 알림 방식 소리 알림', async () => {
+  it('GM8: 알림 받기(처음 약을 안 먹었을 때만) · 매번으로 올리기 · 알림 방식 소리 알림', async () => {
     const { ctx, me, kid } = await family()
     renderWith(<PersonAlarm onBack={vi.fn()} lifeTime={vi.fn()} />, ctx, me, kid)
     const level = await screen.findByTestId('GM8-level')
-    expect(level.textContent).toMatch(/놓쳤을 때만 · 약 시각 30분 뒤/)
+    expect(level.textContent).toMatch(/약을 안 먹었을 때만 · 약 시각 30분 뒤/)
     expect((await screen.findByTestId('GM8-style')).textContent).toMatch(/소리 알림 ›/)
     fireEvent.click(await screen.findByTestId('GM8-every'))
     await waitFor(async () =>
       expect(alertLevel(await ctx.store.select('alert_pref', { person_id: kid, receiver_id: me }))).toBe('every'),
     )
   })
-  it("X3: '대신 적기 켬 · 알림: 놓쳤을 때만', 아이는 대신 적기 켠 보호자가 바꿈", async () => {
+  it("X3: '대신 적기 켬 · 알림: 약을 안 먹었을 때만', 아이는 대신 적기 켠 보호자가 바꿈", async () => {
     const { ctx, me, kid } = await family()
     const dad = newId()
     await ctx.store.write('person', { id: dad, display_name: '아빠' })
@@ -157,7 +157,7 @@ describe('UT-GM8-05 · UT-X3-12 화면 용어', () => {
       permission: 'manage',
     })
     renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, kid)
-    expect(await screen.findAllByText(/대신 적기 켬 · 알림: 놓쳤을 때만/)).toHaveLength(1) // 나(엄마)
+    expect(await screen.findAllByText(/대신 적기 켬 · 알림: 약을 안 먹었을 때만/)).toHaveLength(1) // 나(엄마)
     expect(screen.getAllByText(/대신 적기 켬 · 알림: 안 받음/)).toHaveLength(1) // 아빠(알림 줄 없음)
     expect(screen.getAllByRole('button', { name: '바꾸기' }).length).toBeGreaterThan(0)
     expect(screen.queryByText(/보기와 같이 기록/)).toBeNull()

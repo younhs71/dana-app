@@ -309,7 +309,7 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     ]
     for (const [slot, at] of life) await store.write('life_time', { id: newId(), person_id: id, slot, at_time: at })
     for (const kind of ['yeonami', 'family']) await store.write('chat_room', { id: newId(), person_id: id, kind })
-    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 놓쳤을 때만 켬({late_min}분 = 설정값 late_notice_min) · 많이 아플 때 켬
+    // 보호자 알림 처음 값(서버 ALERT_DEFAULTS와 같게, 설계 v4.0 2.1): 매번 끔 · 약을 안 먹었을 때만 켬({late_min}분 = 설정값 late_notice_min) · 많이 아플 때 켬
     if (g !== id)
       for (const [kind, enabled] of [
         ['on_time', false],

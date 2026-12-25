@@ -178,7 +178,7 @@ export function KidPhoneSettings(props: {
         {seg(VOICE_ITEMS, voice, (v) => setVoice(v), 'F5-voice')}
       </div>
       <div className="f5-card">
-        {/* B4 v4.11 F5: '엄마에게 알릴 때'(15·30·60분) → '알림 받기'(매번 · 놓쳤을 때만(기본) · 안 받음). 방식은 GM8 */}
+        {/* B4 v4.11 F5: '엄마에게 알릴 때'(15·30·60분) → '알림 받기'(매번 · 약을 안 먹었을 때만(기본) · 안 받음). 방식은 GM8 */}
         <b>알림 받기</b>
         <small>{fill('기본은 약을 안 먹었을 때만(약 시각 {late_min}분 뒤) · 20분 안팎 늦을 수 있어요')}</small>
         {seg(

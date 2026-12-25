@@ -294,7 +294,7 @@ describe('인트로: 받은 초대', () => {
     await intro(...OG1, 'OG1-agree', 'OG1-next')
     await waitFor(() => expect(at()).toBe('OGA'))
     expect(screen.getByTestId('OGA-table').textContent).toBe(
-      '보낸 사람하늘이나를 부른 이름엄마할 수 있는 일같이 보기 · 대신 적기약 알림놓쳤을 때만',
+      '보낸 사람하늘이나를 부른 이름엄마할 수 있는 일같이 보기 · 대신 적기약 알림약을 안 먹었을 때만',
     )
     expect(has('하늘이 님이 한 번 더 확인하면 연결돼요')).toBe(true)
     await tap('OGA-accept')

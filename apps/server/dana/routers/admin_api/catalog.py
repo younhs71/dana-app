@@ -95,7 +95,7 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     ),
     "guardian_mode": (
         "보호자 알림 받는 방식",
-        "보호자마다 매번 · 놓쳤을 때만 · 안 받음",
+        "보호자마다 매번 · 약을 안 먹었을 때만 · 안 받음",
         "S7 (IX-16)",
         "new",
         "alarm",

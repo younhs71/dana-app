@@ -1266,7 +1266,7 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
   )
 }
 
-// GM8(B4 v4.11): 맨 위 '알림 받기'(놓쳤을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
+// GM8(B4 v4.11): 맨 위 '알림 받기'(약을 안 먹었을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
 const ALERT_KIND: [string, string, string][] = [
   ['risk_card', '많이 아플 때 · 중요 증상', '바로'],
   ['daily_summary', '하루 요약', '저녁 8시, 숫자만'],
