@@ -47,7 +47,7 @@ describe('초대 코드 새로 받기', () => {
     const onRenew = vi.fn()
     renderWith(
       <InviteCode inv={inv('2000-01-01T00:00:00Z')} who="코드" text="" onRenew={onRenew} />,
-      makeCtx(demoInvites),
+      makeCtx(demoInvites()),
     )
     await act(async () => {
       fireEvent.click(screen.getByText('새 코드 받기'))

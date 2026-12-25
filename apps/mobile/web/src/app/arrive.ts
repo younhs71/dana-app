@@ -15,12 +15,20 @@ export async function arrive(app: App, personId: string): Promise<void> {
   markMovePending(true)
   for (const kind of ['notifications', 'exactAlarm', 'fullScreen'] as const)
     await app.store.requestPermission(kind).catch(() => undefined)
+  await settle(app, personId, personId)
+}
+
+/** 서버가 이 폰의 사람 · 보는 환자를 정한 뒤: 받기를 기다렸다가(8초) 화면의 사람을 맞춘다. 늦으면 뒤에서 이어 받는다 */
+export async function settle(app: App, me: string, person: string): Promise<void> {
   const got = await Promise.race([
-    app.store.sync().catch(() => false),
+    app.store
+      .sync()
+      .catch(() => false)
+      .finally(() => app.bump()),
     new Promise<false>((r) => setTimeout(() => r(false), SYNC_WAIT_MS)),
   ])
   markMovePending(!got)
-  app.setMe(personId)
-  app.setPerson(personId)
+  app.setMe(me)
+  app.setPerson(person)
   app.bump()
 }

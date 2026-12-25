@@ -4,8 +4,8 @@ SRV-IDN-01,서버,/v1/identity/google,Google로 가입(연결) · 끊기,신규,
 SRV-IDN-02,서버,/v1/identity/restore(/preview),쓰던 기록 불러오기,신규,IDN-1,dana/routers/identity.py · transfers.py,FR-PLT-015,서버,이전 폰 풀기 method account
 SRV-IDN-03,서버,ID 토큰 검증,서명 · aud · iss · 만료 확인,신규,IDN-1,dana/identity.py · requirements.txt(google-auth),P-7,서버,시험용 가짜 검증기 포함
 SRV-IDN-04,서버,가입 뒤 판단,기록 있음 · 초대 있음 · 없음,신규,IDN-1,dana/identity.py,전체 흐름 B4,서버,
-SRV-IDN-05,서버,초대,Google 주소 초대 · 수락 · 마지막 확인,수정,IDN-4,dana/routers/links.py · guardian.py,FR-SHR-018 · 021,서버,스위치 family_requires_account
-SRV-IDN-06,서버,기록 고르기,양쪽 기록 중 하나 고르기 · 상대 확인,수정,IDN-4,dana/people.py · routers/people.py,FR-PLT-017,서버,고르지 않은 쪽 보관
+SRV-IDN-05,서버,초대,Google 주소 초대 · 수락 · 마지막 확인,수정,IDN-4,dana/invites_account.py · routers/people.py · guardian.py,FR-SHR-018 · 021,서버,스위치 family_requires_account
+SRV-IDN-06,서버,기록 고르기,양쪽 기록 중 하나 고르기 · 상대 확인,수정,IDN-4,dana/invites_account.py,FR-PLT-017,서버,고르지 않은 쪽 보관
 SRV-IDN-07,서버,knobs,account_nudge_days · family_requires_account,수정,IDN-1,dana/knobs.py · code_meta.py,NFR-CFG-001,서버,
 SRV-IDN-08,서버,오류 코드 · 감사,IDN0001~0004 · FAM00xx · identity_*,수정,IDN-1,dana/errors.py,설계 5.2,서버,
 SRV-IDN-09,서버,/v1/app/version,settings 블록에 새 키,수정,IDN-1,dana/appver.py,,서버,
@@ -18,7 +18,7 @@ APP-CMN-IDN-02,앱 공통,아이콘 부품,선 아이콘 8개 한 곳,신규,IDN
 APP-CMN-IDN-03,앱 공통,동의 문구,⓪ 가입 동의 · 판 올림,수정,IDN-3,web/src/data/consentText.ts · dana/legal,FR-PLT-019,OTA + 서버,
 APP-CMN-IDN-04,앱 공통,글 정리,53화면 60곳,수정,IDN-5,screens/* · words.test.ts,워딩 기준 11장,OTA,
 APP-CMN-IDN-05,앱 공통,브리지 타입,Account 브리지,신규,IDN-3,web/src/bridge,,OTA,
-APP-CMN-IDN-06,앱 공통,초대 길 검사,가입 안 했으면 AC1,신규,IDN-4,web/src/data/invites.ts,FR-SHR-018,OTA,
+APP-CMN-IDN-06,앱 공통,초대 길 검사,가입 안 했으면 AC1,신규,IDN-4,web/src/screens/Settings.tsx,FR-SHR-018,OTA,
 APP-CMN-IDN-07,앱 공통,시작 판단,스플래시 자동 알아채기,수정,IDN-3,web/src/app/startup.ts,,OTA,
 APP-O00,앱 화면,O00,스플래시,수정,IDN-3,Onboarding.tsx,,OTA,
 APP-O03,앱 화면,O03,누구로 시작할까요?,수정,IDN-3,Onboarding.tsx,,OTA,기존 사용자 칸 한 줄
@@ -32,14 +32,14 @@ APP-OG1,앱 화면,OG1,보호자 · 어떻게 시작할까요?,신규,IDN-3,Onbo
 APP-OGW,앱 화면,OGW,환자에게 초대를 부탁하세요,신규,IDN-3,Onboarding.tsx,,OTA,
 APP-OGN,앱 화면,OGN,환자 먼저 등록,신규,IDN-3,Onboarding.tsx,,OTA,
 APP-OGI,앱 화면,OGI,초대를 받았어요,신규,IDN-4,Onboarding.tsx,,OTA,
-APP-OGA,앱 화면,OGA,초대가 왔어요,신규,IDN-4,Family.tsx,,OTA,
-APP-ACK,앱 화면,ACK,마지막 확인(시트),신규,IDN-4,Family.tsx,,OTA,
+APP-OGA,앱 화면,OGA,초대가 왔어요,신규,IDN-4,Invited.tsx,,OTA,
+APP-ACK,앱 화면,ACK,마지막 확인(시트),신규,IDN-4,Invited.tsx,,OTA,
 APP-AC1,앱 화면,AC1,가입 안내(시트),신규,IDN-3,ui/AccountSheet.tsx(새),,OTA,
 APP-AC2,앱 화면,AC2,계정 충돌(시트),신규,IDN-3,ui/AccountSheet.tsx,,OTA,
-APP-XM,앱 화면,XM · XMC,기록 고르기 · 확인,신규,IDN-4,Family.tsx(또는 새 파일),,OTA,
+APP-XM,앱 화면,XM · XMC,기록 고르기 · 확인,신규,IDN-4,Invited.tsx,,OTA,
 APP-X7g,앱 화면,X7g,계정,신규,IDN-3,Profile.tsx,,OTA,
 APP-F2,앱 화면,F2,가족 초대,수정,IDN-4,Family.tsx,,OTA,
 APP-X7p-X7L,앱 화면,X7p · X7L,프로필 · 연결 관리,수정,IDN-3,Profile.tsx · Settings.tsx,,OTA,계정 줄
 APP-X1-X6,앱 화면,X1 · X6,더보기 줄 자리 · 지문으로 잠그기 이름,수정,IDN-5,More.tsx · Display.tsx,명세 v4.42 · v4.44,OTA,
 ADM-IDN-01,관리자 웹,⑪ 코드 · 설정값,설정 2줄,수정,IDN-1,apps/admin · dana/routers/admin_api,,서버,
-ADM-IDN-02,관리자 웹,가구 화면,가입 여부 한 칸(가린 주소),수정,IDN-4,apps/admin,,서버,
+ADM-IDN-02,관리자 웹,가구 화면,가입 여부 한 칸(가린 주소),수정,IDN-4,apps/admin,,서버,서버 값은 12/26 반영 · 화면 칸은 기준 그림 승인 뒤

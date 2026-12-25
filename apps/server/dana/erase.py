@@ -182,7 +182,15 @@ def erase(db: Session, actor: Actor, person_id: str) -> datetime:
         ):
             _soft_delete(db, "alert_pref", pref, actor)
         inv = TABLES["invite"]
-        db.execute(inv.update().where(inv.c.person_id == person_id, inv.c.status == "open").values(status="cancelled"))
+        # Google 주소 초대(IDN-4)는 수락 뒤 확인을 기다리는 것도 닫는다 — 보낸 쪽 · 받은 쪽 어느 사람이 지워도
+        db.execute(
+            inv.update()
+            .where(
+                sa.or_(inv.c.person_id == person_id, inv.c.accepted_person == person_id, inv.c.created_by == person_id),
+                inv.c.status.in_(("open", "accepted")),
+            )
+            .values(status="cancelled")
+        )
         for dev in db.scalars(sa.select(Device).where(Device.person_id == person_id)):
             dev.revoked_at = now
             dev.revoke_reason = "erase"

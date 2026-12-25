@@ -2,7 +2,26 @@ import { useState } from 'react'
 import type { App } from '../app/context'
 import { josa } from '../app/josa'
 import { guardianShare } from '../data/consentText'
+import { AgreeBox } from './AgreeBox'
+import { ConsentTable } from './ConsentTable'
 import { Check, useTestId } from './kit'
+
+/** Google 주소로 초대하는 자리(F2 · OP11 · XM)의 ④ 한 줄(B4 v4.58): 문구는 아래 ShareConsent와 같다 */
+export function ShareBox(props: { who: string; on: boolean; onToggle: () => void }) {
+  const text = guardianShare('manage')
+  return (
+    <AgreeBox
+      id="agree-share"
+      testid="agree-share"
+      title={`④ ${josa(props.who || '가족', '와')} 기록 나누기`}
+      on={props.on}
+      onToggle={props.onToggle}
+    >
+      <p>{text.lead}</p>
+      <ConsentTable rows={text.rows} />
+    </AgreeBox>
+  )
+}
 
 /** I-024 ④ 가족과 기록 나누기 — 보호자 폰 초대를 만들기 전에 체크(초대마다) */
 export function ShareConsent(props: { who: string; perm: 'manage' | 'view'; on: boolean; onToggle: () => void }) {

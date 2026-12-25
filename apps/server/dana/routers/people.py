@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import erase, errors, people, record_lines, rows
+from .. import alerts, erase, errors, invites_account, people, record_lines, rows
 from ..access import Actor, bypass, current_actor, require_person
 from ..alerts import _guardian_name
 from ..db import get_db
@@ -40,6 +40,10 @@ class InviteIn(BaseModel):
     permission: Literal["manage", "view"] | None = None
     # R-03: 초대에 담는 관계(엄마 · 아빠 …). 받은 폰 OGM의 처음 값
     relation: str | None = Field(default=None, max_length=20)
+    # IDN-4 Google 주소로 초대: 있으면 링크 · 코드를 만들지 않는다. 원문은 저장하지 않는다
+    target_email: str | None = Field(default=None, min_length=3, max_length=254)
+    # F2 약 알림: 기록이 없을 때만(기본) · 매번 · 받지 않음
+    alert_mode: Literal["missed", "every", "off"] | None = None
 
 
 class AcceptIn(BaseModel):
@@ -86,9 +90,97 @@ def create_other(body: PersonIn, actor: Actor = Depends(current_actor), db: Sess
 def create_invite(body: InviteIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
     """역할을 담은 초대(링크 7일·1회, 코드 10분). 토큰과 코드는 이 응답에서만 보인다."""
     require_person(actor)
+    if body.target_email is not None:
+        out = invites_account.create(
+            db, actor, body.person_id, body.role, body.target_email, body.relation, body.alert_mode
+        )
+        return _signal(db, actor, out)
     out = people.create_invite(db, actor, body.person_id, body.role, body.permission, body.relation)
     db.commit()
     return out
+
+
+def _signal(db: Session, actor: Actor, out: dict) -> dict:
+    """저장하고, 상대 폰에 '소식 있음' 신호(내용 없음)"""
+    db.commit()
+    if actor.notify:
+        alerts.ping(db, actor.notify)
+        db.commit()  # push_log
+    return out
+
+
+# ── Google 주소로 초대(IDN-4): 받은 초대 · 수락 · 마지막 확인. 토큰은 본문으로만 받는다 ─────────
+
+
+class ProofIn(BaseModel):
+    # 사람 없는 폰(처음 들어온 가족)이나 맞춤 값이 없는 옛 가입자만 준다
+    id_token: str | None = Field(default=None, min_length=10, max_length=4096)
+
+
+class AccountAcceptIn(ProofIn):
+    # 이미 등록해 둔 환자가 있는 보호자: 초대한 환자와 같은 사람인가
+    same_person: bool | None = None
+    # XM: 수락하는 쪽에서 본 내 기록(mine) · 상대 기록(theirs)
+    pick: Literal["mine", "theirs"] | None = None
+
+
+class ConfirmIn(BaseModel):
+    pick: Literal["mine", "theirs"] | None = None
+
+
+@router.post("/invites/inbox")
+def invite_inbox(body: ProofIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """앱을 열 때 · X7L: 내게 온 초대(OGA) · 확인을 기다리는 초대 · 내가 보낸 초대(ACK)"""
+    out = invites_account.inbox(db, actor, body.id_token)
+    db.commit()
+    return out
+
+
+@router.post("/invites/{invite_id}/accept")
+def accept_account_invite(
+    invite_id: uuid.UUID, body: AccountAcceptIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    """OGA [수락] · XM [이 기록으로 연결하기]. 보낸 쪽이 확인하기 전에는 아무 기록도 열리지 않는다"""
+    out = invites_account.accept(
+        db, actor, str(invite_id), id_token=body.id_token, same_person=body.same_person, pick=body.pick
+    )
+    return _signal(db, actor, out)
+
+
+@router.post("/invites/{invite_id}/decline", status_code=204)
+def decline_account_invite(
+    invite_id: uuid.UUID, body: ProofIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> None:
+    """OGA [모르는 사람이에요]"""
+    invites_account.decline(db, actor, str(invite_id), body.id_token)
+    db.commit()
+
+
+@router.post("/invites/{invite_id}/cancel", status_code=204)
+def cancel_account_invite(
+    invite_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> None:
+    """X7L [취소] · ACK [아니에요]"""
+    require_person(actor)
+    invites_account.cancel(db, actor, str(invite_id))
+    db.commit()
+
+
+@router.post("/invites/{invite_id}/confirm")
+def confirm_account_invite(
+    invite_id: uuid.UUID, body: ConfirmIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    """ACK [맞아요, 연결해요] · XMC [다른 기록으로 할게요]"""
+    require_person(actor)
+    return _signal(db, actor, invites_account.confirm(db, actor, str(invite_id), body.pick))
+
+
+@router.get("/invites/{invite_id}/state")
+def account_invite_state(
+    invite_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    """수락한 폰이 기다리는 동안: waiting / linked / cancelled / expired"""
+    return invites_account.state(db, actor, str(invite_id))
 
 
 @router.post("/invites/{invite_id}/code")

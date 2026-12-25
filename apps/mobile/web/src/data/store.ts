@@ -56,7 +56,8 @@ export const nativeStore: Store = {
     for (const b of new Set(all.filter((d) => d.status === null).map((d) => d.bundleId)))
       if ((await nativeStore.select('med_bundle', { id: b }, undefined, 1))[0]?.status === 'ended') ended.add(b)
     const live = all.filter((d) => d.status !== null || !ended.has(d.bundleId))
-    return fromStart(live, (id) => nativeStore.select('dose_schedule', { id }, undefined, 1))
+    const shown = await fromStart(live, (id) => nativeStore.select('dose_schedule', { id }, undefined, 1))
+    return personId ? withKept(shown, date ?? todayIso(), personId, nativeStore.select) : shown
   },
   async answer(occurrenceId, answer, opts) {
     await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })
@@ -71,6 +72,45 @@ export const nativeStore: Store = {
   },
   alarmStatus: () => DanaCore.alarmStatus(),
   requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),
+}
+
+/**
+ * D-1226-06: 그만 먹은(보관한) 약의 이미 적은 회차를 그날에 되돌린다 — 보관 창의 '지난 기록과 진료 한 장에는 그대로 남고'.
+ * 회차 계산은 지금 먹는 일정만 보므로, 그만 먹으면 그날(오늘부터면 오늘도) 적은 기록까지 0/0회가 됐다.
+ * - 먹음 · 안 먹음은 언제나. '기록 없음'은 보관한 묶음의 지난 날만(오늘 것은 더 묻지 않음, D-062).
+ * - 지운 묶음(줄이 없음)의 기록은 되돌리지 않는다.
+ */
+export async function withKept(
+  shown: Dose[],
+  date: string,
+  person: string,
+  select: Store['select'],
+  today = todayIso(),
+): Promise<Dose[]> {
+  const seen = new Set(shown.map((d) => d.id))
+  const left = (await select('dose_occurrence', { person_id: person, local_date: date })).filter(
+    (o) => !o.deleted_at && !seen.has(String(o.id)) && ['taken', 'not_taken', 'no_record'].includes(String(o.status)),
+  )
+  if (!left.length) return shown
+  const out = [...shown]
+  for (const o of left) {
+    const sch = (await select('dose_schedule', { id: o.schedule_id }, undefined, 1))[0]
+    const bundleId = String(o.bundle_id ?? sch?.bundle_id ?? '')
+    const bundle = bundleId ? (await select('med_bundle', { id: bundleId }, undefined, 1))[0] : undefined
+    if (!bundle) continue
+    if (o.status === 'no_record' && (bundle.status !== 'ended' || date >= today)) continue
+    out.push({
+      id: String(o.id),
+      scheduleId: String(o.schedule_id),
+      bundleId,
+      slot: (sch?.slot as Dose['slot']) ?? null,
+      plannedAt: String(o.planned_at),
+      quiet: false,
+      status: o.status as Dose['status'],
+      movedAt: (o.moved_at as string) ?? null,
+    })
+  }
+  return out.sort((a, b) => localToDate(a.plannedAt).getTime() - localToDate(b.plannedAt).getTime())
 }
 
 /**
@@ -167,9 +207,10 @@ export function memoryStore(
           movedAt: (occ?.moved_at as string) ?? null,
         }
       })
-      return fromStart(planned as Dose[], async (id) =>
+      const shown = await fromStart(planned as Dose[], async (id) =>
         t('dose_schedule').get(id) ? [t('dose_schedule').get(id)!] : [],
       )
+      return withKept(shown, date, personId, store.select, todayIso(now()))
     },
     async answer(
       occurrenceId: string,
