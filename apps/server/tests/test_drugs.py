@@ -220,6 +220,67 @@ def test_internal_batch_endpoint(client):  # noqa: ANN001
     assert all(set(s) == keys for s in r.json()["status"])
 
 
+@pytest.mark.parametrize(
+    ("mode", "name"),
+    [("close", "RemoteDisconnected"), ("reset", "ConnectionResetError"), ("short", "IncompleteRead")],
+)
+def test_http_fetch_disconnect_is_transient(monkeypatch, mode, name):  # noqa: ANN001
+    """12/14~12/25 밤 배치가 멈춘 원인: 응답을 기다리거나 읽다가 끊긴 연결도 '다시 받기'로 다룬다"""
+    import socket
+    import struct
+    import threading
+
+    from dana import drugs
+
+    srv = socket.create_server(("127.0.0.1", 0))
+
+    def serve() -> None:
+        c, _ = srv.accept()
+        c.recv(9999)
+        if mode == "short":
+            c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\n{"a"')
+        if mode == "reset":
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        c.close()
+
+    t = threading.Thread(target=serve, daemon=True)
+    t.start()
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setattr(drugs, "service_key", lambda: "k")
+    monkeypatch.setattr(drugs, "BASE", f"http://127.0.0.1:{srv.getsockname()[1]}")
+    try:
+        with pytest.raises(drugs.SyncError) as e:
+            drugs.http_fetch("p", 1)
+    finally:
+        t.join(5)
+        srv.close()
+    assert str(e.value) == name and drugs.transient(e.value)
+
+
+def test_unexpected_error_is_recorded(client, db, monkeypatch, capsys):  # noqa: ANN001
+    """뜻밖 오류로 멈춰도 원천 · 멈춘 쪽 · 오류 종류가 job_run에 남고 실행은 실패(종료 코드 1)로 끝난다"""
+    from dana import drugs, jobs
+    from dana.models import DrugSync, JobRun
+
+    many = [{"ITEM_SEQ": str(n), "ITEM_NAME": f"약{n}정"} for n in range(150)]
+
+    def fetch(path: str, page: int) -> dict:
+        if page == 2:
+            raise RuntimeError("secret-url")
+        return {"header": {"resultCode": "00"}, "body": {"items": many[:100], "totalCount": 150}}
+
+    monkeypatch.setattr(drugs, "service_key", lambda: "k")
+    monkeypatch.setattr(drugs, "http_fetch", fetch)
+    assert jobs.main(["drugs"]) == 1
+    assert "secret-url" not in capsys.readouterr().out
+    db.expire_all()
+    run = db.query(JobRun).filter_by(job="drugs").one()
+    assert (run.source, run.result, run.error_code) == ("item", "partial", "RuntimeError")
+    assert (run.range_from, run.range_to, run.rows_done) == (1, 1, 100)
+    st = db.get(DrugSync, "item")
+    assert st.page == 2 and st.last_error == "RuntimeError"
+
+
 def test_retry_then_give_up():
     from dana import drugs
 

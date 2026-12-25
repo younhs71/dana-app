@@ -6,7 +6,7 @@
 - drugs: 약 목록 이어 받기를 끝날 때까지(할 일이 없거나, 원천 오류이거나, 시간 한도) 되풀이.
   연결 끊김(step 값이 'retry: …')은 조금 쉬고 다시 — 한 실행에 30번까지(표본 2차: 731쪽에 21번).
 - 출력은 라우터 응답과 같은 요약(JSON 한 줄)뿐. 키·주소·약 이름·개인 정보는 찍지 않는다.
-- 종료 코드: 0 정상(건너뜀 포함), 1 실패 → Container Apps가 실행 실패로 기록(재시도 설정대로).
+- 종료 코드: 0 정상(건너뜀 포함), 1 실패(drugs의 뜻밖 오류 포함) → Container Apps가 실행 실패로 기록.
 """
 
 import json
@@ -97,7 +97,9 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"job": argv[0], "error": type(e).__name__}), flush=True)
         return 1
     print(json.dumps({"job": argv[0], **out}, ensure_ascii=False, default=str), flush=True)
-    return 0
+    step = out.get("step")
+    # 라우터는 배치 오류를 답에 담아 돌려준다 → 여기서 실패로 끝내야 실행 기록이 '성공'으로 남지 않는다
+    return 1 if isinstance(step, dict) and "error" in step else 0
 
 
 if __name__ == "__main__":
