@@ -22,7 +22,7 @@ describe('UT-COM-13 내 기록 내보내기(X7)', () => {
     const csv = toCsv(data)
     expect(csv.startsWith('﻿날,시각,종류,내용,누가')).toBe(true)
     expect(csv).toContain('물(잔),3')
-    expect(csv).toContain('"머리 · 세기 3/5 · =1+1, ""점심"""')
+    expect(csv).toContain('"머리 · 세기 심함 3/5 · =1+1, ""점심"""')
     expect(JSON.parse(toJson(data)).tables.symptom_record[0].id).toBe('r1')
   })
   it('수식으로 시작하는 칸은 앞에 따옴표', () => {

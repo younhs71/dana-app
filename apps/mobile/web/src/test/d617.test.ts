@@ -60,10 +60,10 @@ describe('D-617 대화방 오늘 요약 · 다음 · 지난 말', () => {
     expect(afterLines(list, early)[0].then?.id).toBe('b')
   })
 
-  it("D-617-09: 아픈 곳 기록 줄 '머리 · 보통 1:31 기록됨'(세기 모르면 곳만)", () => {
+  it("D-617-09: 아픈 곳 기록 줄 '머리 · 심함 3/5 1:31 기록됨'(세기 모르면 곳만)", () => {
     const at = new Date(`${day}T01:31:00`).toISOString()
     expect(symptomLine({ id: 'r', place_name: '머리', severity_word: 'a3', created_at: at })).toBe(
-      '머리 · 보통 1:31 기록됨',
+      '머리 · 심함 3/5 1:31 기록됨',
     )
     expect(symptomLine({ id: 'r', place_name: '배', severity_word: 'c_much', created_at: at })).toBe(
       '배 · 많이 1:31 기록됨',

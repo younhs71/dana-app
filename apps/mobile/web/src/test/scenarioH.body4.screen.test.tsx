@@ -26,7 +26,7 @@ describe('S1 기록하기 → 아플 때 카드', () => {
     renderWith(<SymptomRecord onBack={onBack} onImportant={vi.fn()} editList={vi.fn()} />, ctx, me, me)
     await flush()
     await click(screen.getByText(String(place.name)))
-    await click(screen.getByText('보통'))
+    await click(screen.getByText('심함'))
     await click(screen.getByText('기록하기'))
     await flush()
     return { onBack }
