@@ -804,7 +804,7 @@
   + :is(.field, .chips, .choice, .year-steps, .field-hint, .label, .agree-card, .cond-add, .notice-box) {
   margin-top: calc(-1 * var(--s-1));
 }
-.intro .choice:has(+ .agree-box) {
+.intro.stepped .choice:has(+ .agree-box) {
   margin-top: -6px;
 }
 .intro .code-field + :is(.scan, .notice-box),

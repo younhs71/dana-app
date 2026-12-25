@@ -32,6 +32,20 @@ const context = await browser.newContext({
 })
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date(FIXED_NOW))
+// MN31o(오래된 봉투): 폰 글자 읽기만 시험 값으로 답한다(받은 날 6일 전 · 3일분). 다른 폰 기능은 웹 그대로 없음
+await page.addInitScript(() => {
+  const lines = [
+    '조제일자 2026.12.01',
+    '약품명 1회 투약량 1일 횟수 총 투약일수',
+    'B약정 1 2 3 아침,저녁 식후',
+    'C약정 1 2 3 아침,저녁 식후',
+  ].map((text) => ({ text }))
+  window.Capacitor = {
+    ...window.Capacitor,
+    PluginHeaders: [{ name: 'DanaCore', methods: [{ name: 'readPhoto', rtype: 'promise' }] }],
+    nativePromise: async () => ({ cancelled: false, lines }),
+  }
+})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 await page.goto(URL)
@@ -152,7 +166,7 @@ await branch('OGI·OGS·OGW', async () => {
   await click('초대를 받았어요')
   await page.getByTestId('OGI-agree').click()
   await shot('OGI')
-  await click('동의하고 Google로 초대 확인')
+  await click('다음')
   await shot('OGS')
   await click('다음')
   await shot('OGW')
@@ -444,6 +458,19 @@ await branch('M7·M11·M10', async () => {
   await page.waitForTimeout(300)
   await shot('M10')
   await click('취소', true)
+  await click('더보기', true)
+})
+// 오래된 약봉투(명세 v4.52): 읽은 결과에 노란 물음. 저장하지 않고 나온다
+await branch('MN31o', async () => {
+  await click('내 약', true)
+  await tid('M6-add')
+  await tid('MN1-camera')
+  await page.locator('[data-testid="screen-MN31"], [data-testid="screen-MN32"]').first().waitFor({ timeout: 8000 })
+  if (process.env.VISUAL_DEBUG) await page.screenshot({ path: join(OUT, 'debug-MN31o.png') })
+  await page.getByTestId('MN31o-ask').waitFor({ timeout: 3000 })
+  await shot('MN31o')
+  await click('뒤로')
+  await click('뒤로')
   await click('더보기', true)
 })
 await branch('M8·M8c', async () => {
