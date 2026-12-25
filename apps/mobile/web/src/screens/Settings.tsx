@@ -872,13 +872,19 @@ export function FamilyList(props: {
       title="연결 관리"
       onBack={props.onBack}
       footer={
-        <button
-          className="btn primary"
-          data-testid="X7L-invite"
-          onClick={needJoin ? () => setJoinFirst(true) : props.invite}
-        >
-          ＋ 가족 초대
-        </button>
+        <>
+          <button
+            className="btn primary"
+            data-testid="X7L-invite"
+            onClick={needJoin ? () => setJoinFirst(true) : props.invite}
+          >
+            ＋ 가족 초대
+          </button>
+          {/* 명세 v4.53: 보기만 하고 나가는 길(희성님 12/26 05:02) */}
+          <button className="link" data-testid="X7L-close" onClick={props.onBack}>
+            닫기
+          </button>
+        </>
       }
     >
       {phone && (
@@ -955,7 +961,7 @@ export function FamilyList(props: {
                   <strong>{sentName(x)}</strong>
                   <br />
                   <small className="sub">
-                    {x.state === 'confirm' ? '수락했어요 · 확인하면 연결돼요' : '수락 기다리는 중'}
+                    {x.state === 'confirm' ? '초대를 수락했어요 · 확인하면 연결돼요' : '수락 기다리는 중'}
                   </small>
                 </span>
                 {x.state === 'confirm' ? (

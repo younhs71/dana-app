@@ -291,6 +291,7 @@ export const household = {
       relation_word: '아이(child)',
       permission: '—',
       consent: '같이 보기 · 민감정보 · 국외 이전 (법정대리인, 문구 dana-1.0)',
+      account: 'ha***@example.com',
     },
     {
       person: 'P-41B',
@@ -299,6 +300,7 @@ export const household = {
       relation_word: '부모(parent)',
       permission: '대신 적기 켬(manage)',
       consent: '보호자 열람 ④',
+      account: null,
     },
   ],
   devices: [

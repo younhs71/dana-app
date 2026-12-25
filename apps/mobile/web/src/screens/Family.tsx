@@ -136,7 +136,7 @@ function AddressInvite(props: { onBack: () => void; onSent: () => void; byLink: 
               className="grid3 even"
               options={[
                 { value: 'off' as AlertMode, label: '받지 않음' },
-                { value: 'missed' as AlertMode, label: '기록이 없을 때만' },
+                { value: 'missed' as AlertMode, label: '약을 안 먹었을 때만' },
                 { value: 'every' as AlertMode, label: '매번' },
               ]}
               value={alert}

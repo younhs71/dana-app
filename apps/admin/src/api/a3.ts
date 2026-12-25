@@ -17,6 +17,8 @@ export type PersonRow = {
   relation_word: string
   permission: string
   consent: string
+  /** 가입한 Google 계정(가린 주소), 가입 전이면 null */
+  account: string | null
 }
 
 export type DeviceRow = {
