@@ -39,6 +39,7 @@ import {
   type AlertStyle,
 } from '../app/guardianRoles'
 import { useFill } from '../data/settings'
+import { LineIcon } from '../ui/icons'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
 
@@ -528,7 +529,10 @@ export function MyInfo(props: {
           <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
         )}
         {saved && <p className="notice">{saved}</p>}
-        <p className="sub">실명은 받지 않아요. 전화번호는 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
+        <p className="sub">
+          <LineIcon name="lock" />
+          실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요
+        </p>
       </fieldset>
       {/* X7c 내 캐릭터(C-1 희성님 12/13 재결정): 내가 누군가를 챙길 때만 — 내 정보(본인)에서 */}
       {props.face && self && faceLinks.length > 0 && (
@@ -833,7 +837,7 @@ export function FamilyList(props: {
                   {l.guardian_id === app.me ? ' (나)' : ''}
                 </strong>
                 <small className="sub" style={{ display: 'block' }}>
-                  {writeLabel(l.permission)} · 알림 받기: {levelOf(l.guardian_id)}
+                  {writeLabel(l.permission)} · 알림: {levelOf(l.guardian_id)}
                   {l.guardian_id === app.me ? ` · ${STYLE_LABEL[cachedStyle(String(app.person))]}` : ''}
                 </small>
               </span>
@@ -1267,7 +1271,7 @@ function PersonAlerts(props: { person: string }) {
           <button className="choice with-icon" data-testid="GM8-style" onClick={() => setStyleOpen(true)}>
             <span className="grow">
               알림 방식
-              <small>푸시(소리 알림) · 알람(전체 화면 · 울림) 중 고름</small>
+              <small>소리 알림 · 알람(화면 가득) 중 고름</small>
             </span>
             <strong>{STYLE_LABEL[style]} ›</strong>
           </button>
@@ -1295,12 +1299,7 @@ function PersonAlerts(props: { person: string }) {
       </div>
       {styleOpen && (
         <Sheet title={`${name} 알림 방식`} onClose={() => setStyleOpen(false)}>
-          <Choice
-            on={style === 'push'}
-            title="푸시"
-            sub="소리 알림 · 알림 줄에 떠요"
-            onClick={() => void pickStyle('push')}
-          />
+          <Choice on={style === 'push'} title="소리 알림" sub="알림 줄에 떠요" onClick={() => void pickStyle('push')} />
           <Choice
             on={style === 'alarm'}
             title="알람"

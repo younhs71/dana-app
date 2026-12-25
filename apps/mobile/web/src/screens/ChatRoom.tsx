@@ -814,7 +814,7 @@ export function ChatRoom(props: {
                     <span className="chev">›</span>
                   </button>
                 ))}
-                <span className="sub">다 하면 이 띠는 사라져요 · 더보기에서도 할 수 있어요</span>
+                <span className="sub">더보기에서도 할 수 있어요</span>
               </div>
             ) : (
               // C1 접힌 띠: 할 일 N · 짧은 이름들 · 펼치기 ›
@@ -974,7 +974,7 @@ export function ChatRoom(props: {
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
           />
-          <p className="sub">여남이는 메모에 답하지 않아요. 지난 기록에서 다시 볼 수 있어요</p>
+          <p className="sub">지난 기록에서 다시 볼 수 있어요</p>
           <button className="btn primary" disabled={!memo.trim()} onClick={() => saveMemo()}>
             남기기
           </button>

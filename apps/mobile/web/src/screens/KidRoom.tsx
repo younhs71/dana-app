@@ -430,7 +430,7 @@ export function ProxySheet(props: {
               }}
             />
           )}
-          <p className="field-hint">&lsquo;{props.call}가 대신&rsquo;으로 남고, 아이 폰 물음은 조용히 닫혀요</p>
+          <p className="field-hint">&lsquo;{props.call}가 대신&rsquo;으로 남아요</p>
         </>
       ) : (
         <p className="sub">지금 답할 약 물음이 없어요</p>
@@ -503,7 +503,7 @@ export function CheerSheet(props: { kid: string; kidName: string; onClose: () =>
           보내기
         </button>
       </div>
-      <p className="field-hint">{props.kidName} 폰에 그림 말풍선으로 가요. 소리로도 들을 수 있어요</p>
+      <p className="field-hint">{props.kidName} 폰에 말풍선과 소리로 가요</p>
     </Sheet>
   )
 }

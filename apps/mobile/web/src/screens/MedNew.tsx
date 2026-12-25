@@ -54,6 +54,7 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { saveLifeTimes } from '../data/lifeTimes'
 import { Face, MoodPic } from '../ui/yeonami'
 import { useFill } from '../data/settings'
+import { LineIcon } from '../ui/icons'
 
 /**
  * 새 약 등록 MN 흐름(B3 · 화면명세 v4.7 MN0~MN9 · 와이어프레임 B4 v4.5 · 약 등록 프로세스 정의서 v0.1).
@@ -415,7 +416,10 @@ export function MedNew(props: {
                 넣을까요?
               </p>
             </div>
-            <p className="why">처방전이나 약봉투를 찍으면 약 이름 · 먹는 양 · 며칠분을 읽어서 채워 드려요.</p>
+            <p className="why">
+              <LineIcon name="camera" />
+              찍으면 약 이름과 먹는 양을 읽어 드려요
+            </p>
             <Choice
               lead
               chev
@@ -473,7 +477,7 @@ export function MedNew(props: {
           '약 등록',
           <>
             <p className="q">약봉투를 읽고 있어요</p>
-            <p className="why">{slow ? '조금 더 걸려요. ' : '10초쯤 걸려요. '}이 화면을 나가도 계속 읽어요.</p>
+            <p className="why">{slow ? '조금 더 걸려요' : '10초쯤 걸려요'}</p>
             <div className="mn-scan" aria-hidden>
               <div className="paper">
                 <i />
@@ -529,7 +533,7 @@ export function MedNew(props: {
                     ? '글자가 잘 안 보여요. 밝은 곳에서 다시 찍어 주세요'
                     : readErr === 'model'
                       ? '글자 읽기를 준비하고 있어요(처음 한 번). 1~2분 뒤 다시 하거나 직접 입력해 주세요.'
-                      : '사진은 그대로 두었어요. 잠시 뒤 다시 하거나 직접 입력해 주세요.'}
+                      : '다시 하거나 직접 입력해 주세요'}
               </p>
               <button className="btn l primary" data-testid="MN2e-retry" onClick={() => setStep('MN1')}>
                 {readErr === 'none' ? '다시 찍기' : '다시 시도'}
@@ -596,7 +600,7 @@ export function MedNew(props: {
           <HoldTitle text="읽은 결과" />,
           <>
             <p className="q">약 이름은 찾았어요 언제 먹는지 알려 주세요</p>
-            <p className="why">아는 약은 ✓ 표시했어요. 회색 약만 정하면 돼요.</p>
+            <p className="why">회색 약만 정하면 돼요.</p>
             {draft.meds.map((m) => (
               <div key={m.id} className={m.unknown ? 'card row mn-unknown' : 'card row'} data-testid="MN32-med">
                 <span className="grow">
@@ -733,10 +737,7 @@ export function MedNew(props: {
                     </button>
                   )}
                 </div>
-                <p className="why">
-                  {c.slot && c.slot !== 'before_breakfast' ? '식후 · ' : ''}시각은 약 먹는 시간에서 바꿔요. 모든{' '}
-                  {cellName(c).split(' · ')[0]} 약에 같이 적용돼요
-                </p>
+                <p className="why">시각을 바꾸면 모든 {cellName(c).split(' · ')[0]} 약에 적용돼요</p>
                 {c.items.map(({ med, line }) => (
                   <div key={med.id} className="card row" data-testid="MN52-med">
                     <span className="mn-grip" aria-hidden>
@@ -1251,7 +1252,10 @@ function Preview(props: { draft: Draft; cells: Cell[]; lifeAt: Partial<Record<Sl
   return (
     <>
       <p className="q">내일은 이렇게 알려 드려요</p>
-      <p className="why">같은 시각의 약은 한 번에 알려요 · 시각을 누르면 바꿀 수 있어요</p>
+      <p className="why">
+        <LineIcon name="bell" />
+        같은 시각의 약은 한 번에 알려요
+      </p>
       {[...byTime.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([t, v]) => (
@@ -1438,7 +1442,7 @@ export function LifeTimes(props: {
           아침 식전 약이 있으면 아침과 30분 넘게 띄워 주세요
         </div>
       )}
-      <p className="why">설정 › 생활 시간에서 언제든 바꿀 수 있고, 모든 약에 같이 적용돼요</p>
+      <p className="why">모든 약에 적용돼요 · 나중에 바꿀 수 있어요</p>
       {pick && (
         <TimeSheet
           title={`${pick === 'morning' ? '아침' : SLOT_NAME[pick]}은 몇 시에 먹나요?`}
@@ -1529,7 +1533,7 @@ function Camera(props: {
           <small>{n}장 읽기</small>
         </button>
       </div>
-      <p className="mn-foot">찍을 때마다 왼쪽에 쌓여요 · 같은 약은 하나로 합쳐요</p>
+      <p className="mn-foot">같은 약은 하나로 합쳐요</p>
     </div>
   )
 }
@@ -1634,7 +1638,7 @@ function MedSheet(props: {
           직접 · 특수 주기 ›
         </button>
       </div>
-      <p className="why">아침 · 점심 · 저녁은 식후 기본이에요. 정한 시각에 그대로 울려요</p>
+      <p className="why">아침 · 점심 · 저녁은 식후 기본이에요</p>
       <p className="label">1회 양</p>
       <div className={guess ? 'stepper check' : 'stepper'} data-testid="MN321-amount">
         <button aria-label="빼기" onClick={() => step(-0.5)}>

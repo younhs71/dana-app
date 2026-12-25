@@ -23,7 +23,7 @@ export function ChatKeep(props: { onBack: () => void }) {
   return (
     <Screen id="X16" title="대화" onBack={props.onBack}>
       <p className="q">대화를 얼마 동안 남겨 둘까요?</p>
-      <p className="why">대화방에서 위로 올리면 이 기간까지 지난 대화가 보여요. 지나면 대화창에서만 정리돼요.</p>
+      <p className="why">이 기간까지 지난 대화가 보여요</p>
       <div className="group pick-list" role="radiogroup" aria-label="대화 보관 기간">
         {KEEP_CHOICES.map((c) => (
           <button
@@ -53,9 +53,9 @@ export function ChatKeep(props: { onBack: () => void }) {
         </p>
       )}
       <div className="notice-box">
-        <b>기록은 지워지지 않아요</b>약 먹은 기록 · 아픈 곳 · 메모는 지난 기록과 진료 한 장에 그대로 남아요.
+        <b>기록은 지워지지 않아요</b>약 · 아픈 곳 · 메모 기록은 그대로 남아요
       </div>
-      <p className="sub">이 폰의 대화방 모두에 같이 적용돼요 · 가족 방은 각자 폰 설정을 따라요</p>
+      <p className="sub">이 폰의 모든 대화방에 적용돼요</p>
     </Screen>
   )
 }

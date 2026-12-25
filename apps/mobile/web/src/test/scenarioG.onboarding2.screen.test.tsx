@@ -100,7 +100,7 @@ describe('인트로(O00~O03)', () => {
   })
   it('UT-O02-07: 설명 문구 → 안내와 실제 고르는 수가 같음(곳 하나·정도 하나, 연습이라 기록 안 남김)', async () => {
     await toO02()
-    expect(text('불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요.')).toBeTruthy()
+    expect(text('아픈 곳과 정도를 골라 보세요 · 연습이에요')).toBeTruthy()
     fireEvent.click(screen.getByText('머리가 아파요'))
     fireEvent.click(screen.getByText('어지러워요'))
     const places = ['머리가 아파요', '어지러워요', '속이 메스꺼워요', '피곤해요']
@@ -129,16 +129,16 @@ describe('보호자 · 시작(OG1) · 누구를 챙기나요(OGN)', () => {
     expect(at()).toBe('OG1')
     expect(screen.queryByTestId('OG1-back')).toBeNull()
   })
-  it('UT-OGN-02: 아이 → 다음 → OP1 제목 "챙길 가족", 이름 칩 첫째·둘째·막내', async () => {
+  it('UT-OGN-02: 아이 → 다음 → OP1 제목 "환자를 뭐라고", 이름 칩 첫째·둘째·막내', async () => {
     await toOGN('아이')
     expect(at()).toBe('OP1')
-    expect(screen.getByText(/챙길 가족을/)).toBeTruthy()
+    expect(screen.getByText(/환자를 뭐라고 부를까요/)).toBeTruthy()
     for (const n of ['첫째', '둘째', '막내']) expect(screen.getByText(n)).toBeTruthy()
   })
   it('UT-OGN-03: 어르신 → 다음 → OP1(이름 칩은 챙길 가족 칩)', async () => {
     await toOGN('어르신')
     expect(at()).toBe('OP1')
-    expect(screen.getByText(/챙길 가족을/)).toBeTruthy()
+    expect(screen.getByText(/환자를 뭐라고 부를까요/)).toBeTruthy()
   })
   it('UT-OGN-04: 다른 가족 → 다음 → OP1로, 기본 태어난 해 30세', async () => {
     await toOGN('다른 가족')
@@ -165,7 +165,7 @@ describe('이름(OP1) · 태어난 해(OP2)', () => {
   })
   it('UT-OP1-09: 아래 안내 → 안내 표시', async () => {
     await toOP1s()
-    expect(text('별명도 좋아요. 잠금 화면 알림에는 이름이 나오지 않아요.')).toBeTruthy()
+    expect(text('잠금 화면 알림에는 이름이 안 나와요')).toBeTruthy()
   })
   it('UT-OP2-02: 열기(아이 폰 길) → 기본 아이 10세', async () => {
     await toOGN('아이')
@@ -272,7 +272,7 @@ describe('병(OP7·OP8) · OP5 삭제(명세 v4.21)', () => {
   })
   it('UT-OP7-09: 아래 안내 → 표시', async () => {
     await toOP7()
-    expect(screen.getByText('병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요')).toBeTruthy()
+    expect(screen.getByText('병 이름은 잠금 화면 알림에 안 나와요')).toBeTruthy()
   })
   it('UT-OP8-02·UT-OP8-04: 병 2개 → 병마다 한 번씩, 뒤로 → 첫째 병 화면으로', async () => {
     await toOP7()

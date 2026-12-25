@@ -29,6 +29,7 @@ import { Badge, ICONS, Next, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 import { recentChanges } from '../data/changeLog'
 import { usePause } from '../ui/ConsentPaused'
+import { LineIcon } from '../ui/icons'
 
 const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
 
@@ -152,7 +153,10 @@ export function HelpHome(props: {
           <Chev />
         </button>
       </div>
-      <p className="sub">보낸 문의·신고는 나만 봐요(가족도 못 봐요). 1년 뒤 지워져요.</p>
+      <p className="sub">
+        <LineIcon name="lock" />
+        나만 봐요 · 1년 뒤 지워져요
+      </p>
     </Screen>
   )
 }
@@ -337,7 +341,10 @@ export function AskList(props: {
           </button>
         ))}
       </div>
-      <p className="sub">답이 오면 알림으로 알려요. 잠금 화면에는 내용이 나오지 않아요.</p>
+      <p className="sub">
+        <LineIcon name="bell" />
+        답이 오면 알려요
+      </p>
       {kind === 'question' ? (
         <button className="btn primary" data-testid="X12-new" onClick={props.newAsk}>
           ＋ 새로 묻기

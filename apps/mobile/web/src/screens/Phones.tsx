@@ -4,6 +4,7 @@ import { familyOf, saveFamily, useLocalPref, type FamilyPhone } from '../data/lo
 import { telHref, telOnly, telShow } from '../data/tel'
 import { useSetting } from '../data/settings'
 import { Screen, Sheet } from '../ui/kit'
+import { LineIcon } from '../ui/icons'
 
 /**
  * FR-SHR-011 급할 때 걸 가족 번호(X7a): 3명까지(부르는 이름 + 번호) · 병원 번호.
@@ -171,8 +172,8 @@ export function EmergencyPhones(props: { onBack: () => void }) {
         </button>
       )}
       <p className="sub">
-        가족 번호는 이 폰에만 두고 서버로 보내지 않아요. 아플 때 카드 · 중요 증상에서 1명이면 바로, 여럿이면 골라서
-        걸어요
+        <LineIcon name="lock" />
+        번호는 이 폰에만 둬요
       </p>
       <p className="section">다니는 병원</p>
       <div className="card">

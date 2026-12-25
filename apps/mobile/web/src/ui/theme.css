@@ -1679,3 +1679,17 @@ ol.steps li.upcoming::before {
   gap: 12px;
   min-height: 0;
 }
+
+/* 화면 글 앞 선 아이콘(ui/icons.tsx, 워딩 기준 12장) */
+.line-ic {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.3em;
+  vertical-align: -0.16em;
+  flex: none;
+  fill: none;
+  stroke: var(--seal);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

@@ -588,7 +588,6 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 
   const self = who.via === 'self'
   const name = nameOf(app.persons, who.person)
-  const subject = app.persons.find((p) => p.id === who.person)
   const links = useRows('care_link', self ? null : { person_id: who.person })
   const call =
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
@@ -656,10 +655,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
               내일 아침에 할게요
             </button>
           ) : (
-            <p className="nc-note">
-              {josa(name, '가')} 이미 적은 건 그대로 둬요
-              {subject?.phone_kind === 'child' ? ` · ${name} 폰에는 밤 알람이 가지 않아요` : ''}
-            </p>
+            <p className="nc-note">{josa(name, '가')} 적은 건 그대로 둬요</p>
           )}
         </>
       }

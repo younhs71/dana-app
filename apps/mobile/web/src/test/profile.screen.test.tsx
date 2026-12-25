@@ -165,7 +165,7 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
     draw(ctx, me, me)
     const row = (await screen.findByText('엄마(서연)')).closest('.place-row') as HTMLElement
     expect(row.querySelector('.pf-letter')?.textContent).toBe('엄')
-    expect(row.textContent).toContain('대신 적기 끔 · 알림 받기: 안 받음')
+    expect(row.textContent).toContain('대신 적기 끔 · 알림: 안 받음')
     await click(within(row).getByRole('button', { name: '빼기' }))
     await click(screen.getAllByRole('button', { name: '빼기' }).at(-1)!)
     await waitFor(async () => {
@@ -249,5 +249,16 @@ describe('UT-X7PH 이 폰(X7d)', () => {
     expect(screen.getByTestId('X7d-app').textContent).toContain('방금')
     await click(screen.getByTestId('X7d-move'))
     expect(move).toHaveBeenCalled()
+  })
+})
+
+describe('UT-X1-V23 더보기 설정 묶음(명세 v4.44)', () => {
+  it("UT-X1-V23: '아픈 곳 목록 설정' 줄은 설정 묶음, 기록과 진료는 두 줄", async () => {
+    const { ctx, me } = await selfCtx(1990, '민지')
+    renderWith(more(), ctx, me, me)
+    await settle()
+    const group = (title: string) => screen.getByText(title, { selector: 'p.section' }).nextElementSibling!
+    expect(within(group('설정') as HTMLElement).getByText('아픈 곳 목록 설정')).toBeTruthy()
+    expect(group('기록과 진료').querySelectorAll('button')).toHaveLength(2)
   })
 })

@@ -339,11 +339,7 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
       <b className="f6-h">
         {cheer ? `${call} 응원 문구` : props.kind === 'reply' ? `${name} 답장 문구` : `${name} 보낼 말`}
       </b>
-      <small className="f6-sub">
-        {cheer
-          ? '응원 보내기에서 바로 누를 말이에요 · 끌어서 순서를 바꿔요'
-          : `${josa(name, '가')} 응원을 받으면 누를 말이에요 · 끌어서 순서를 바꿔요`}
-      </small>
+      <small className="f6-sub">끌어서 순서를 바꿔요</small>
       <div className="kid-list f6-list">
         {texts.map((t, i) => (
           <div key={`${i}${t}`} className="row">
@@ -376,9 +372,9 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
       </div>
       <small className="f6-sub">
         {cheer
-          ? `${name} 폰에는 여남이 말풍선으로 가요 · ${others || '다른 가족'} 폰의 문구는 따로예요`
+          ? `${others || '다른 가족'} 폰의 문구는 따로예요`
           : props.kind === 'reply'
-            ? `${name} 폰의 응원 아래 답 버튼으로 보여요 · ${GROUP_MAX}개까지`
+            ? `${GROUP_MAX}개까지 넣을 수 있어요`
             : `${name} 폰의 ＋에서 골라 보내요`}
       </small>
     </Screen>
