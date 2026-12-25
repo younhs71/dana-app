@@ -1,3 +1,5 @@
+import { nowDate } from './clock'
+
 /** 시각·날짜 말(B5 2.3): 목록은 '19:00', 문장은 '저녁 7시' */
 export function hhmm(iso: string | null | undefined): string {
   if (!iso) return ''
@@ -104,4 +106,13 @@ export function sev(r: Record<string, unknown>): string {
   if (r.severity === null || r.severity === undefined) return '세기 모름'
   if (isWord3(r.severity_word)) return WORD3[String(r.severity_word)]
   return `${String(r.severity)}/5`
+}
+
+/** '오늘 8:41' · '어제 21:10' · '12월 23일 21:10' — 서버와 마지막으로 맞춘 때처럼 날짜가 함께 필요한 시각 */
+export function dayTime(at: string | null | undefined, now: Date = nowDate()): string {
+  if (!at) return ''
+  const day = localDay(at)
+  const today = localDay(now.toISOString())
+  const label = day === today ? '오늘' : day === addDays(today, -1) ? '어제' : monthDay(day)
+  return `${label} ${hhmm(new Date(at).toISOString())}`
 }

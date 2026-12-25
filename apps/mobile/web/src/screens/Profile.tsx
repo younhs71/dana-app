@@ -7,6 +7,7 @@ import type { Row } from '../bridge/core'
 import type { PhoneInfo } from '../data/people'
 import { faceLabel, GuardianFace, myFace } from '../ui/faces'
 import { Screen, useTestId } from '../ui/kit'
+import { accountLine, AccountSheet, useAccountStatus } from './Account'
 
 /**
  * 프로필 · 연결 관리 · 이 폰(와이어프레임 B4 v4.19 X7p · X7L · X7d, 명세 v4.24, 개정안 다나_프로필_연결관리_개정안_v4.0).
@@ -190,9 +191,16 @@ export function Profile(props: {
   phones: () => void
   connections: () => void
   thisPhone: () => void
+  /** X7g 계정(가입한 폰) */
+  account?: () => void
+  /** AC2 '예전 기록으로 가기' 뒤: 이 폰의 사람이 바뀌어 첫 화면으로 */
+  onSwitched?: () => void
 }) {
   const app = useApp()
   const links = useRows('care_link', {})
+  const [asking, setAsking] = useState(false)
+  const [joined, setJoined] = useState(0)
+  const acc = useAccountStatus(joined)
   const f = useProfileFacts()
   if (!f || !app.me) return <Screen id="X7p" title="프로필" onBack={props.onBack} children={null} />
   const me = app.everybody.find((p) => p.id === app.me) ?? app.persons.find((p) => p.id === app.me)
@@ -203,6 +211,8 @@ export function Profile(props: {
     .join(' · ')
   // C-1(희성님 12/13): 내 캐릭터는 내가 누군가를 챙길 때만
   const caring = links.some((l) => l.guardian_id === app.me && l.person_id !== app.me && live(l))
+  const cared = links.filter((l) => l.guardian_id === app.me && l.person_id !== app.me && live(l))
+  const viewOnly = cared.length > 0 && cared.every((l) => l.permission === 'view')
   const last = lastSynced()
   const info: PfRow[] = [
     { title: '기본 정보', sub: basic || '부르는 이름 · 태어난 해', go: () => props.info(f.id), testid: 'basic' },
@@ -231,6 +241,17 @@ export function Profile(props: {
   ]
   const conn: PfRow[] = [
     { title: '연결 관리', sub: f.connection, go: props.connections, testid: 'connections' },
+    // IDN-3: 계정 줄은 Google을 쓸 수 있는 폰에서만. 대신 적기 꺼진(보기만) 가족은 없음. 가입 전이면 AC1 시트
+    ...(acc.can && !viewOnly
+      ? [
+          {
+            title: '계정',
+            sub: accountLine(acc.status),
+            go: () => (acc.status?.linked ? props.account?.() : acc.status && setAsking(true)),
+            testid: 'account',
+          },
+        ]
+      : []),
     {
       title: '이 폰',
       sub: `마지막 맞춤 ${agoLabel(last) ?? (last ? `${monthDay(localDay(last))} ${hhmm(last)}` : '아직 없어요')} · 새 폰으로 옮기기`,
@@ -258,6 +279,17 @@ export function Profile(props: {
       <Rows rows={conn} />
       <p className="section">기록과 동의</p>
       <Rows rows={rec} />
+      {asking && (
+        <AccountSheet
+          why="keep"
+          onClose={() => setAsking(false)}
+          onJoined={() => {
+            setAsking(false)
+            setJoined((n) => n + 1)
+          }}
+          onSwitched={() => props.onSwitched?.()}
+        />
+      )}
     </Screen>
   )
 }

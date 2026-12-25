@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../app/context'
 import { failMessage } from '../data/people'
-import { CAMERA_DENIED, isLocked, markMovePending, TransferError, type TransferTicket } from '../data/transfers'
+import { arrive } from '../app/arrive'
+import { CAMERA_DENIED, isLocked, TransferError, type TransferTicket } from '../data/transfers'
 import { Ask, CodeInput, QrBox, ScanButton } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
 import { setting, useFill } from '../data/settings'
+import { LineIcon } from '../ui/icons'
 import { CONSENT_PATH, usePause } from '../ui/ConsentPaused'
 
 /** 잠금(N번 틀림) 시간 — 서버와 같은 설정값(invite_code_minutes, 기본 10분). 잠금 중에는 [옮겨오기]를 끈다(QR은 횟수에 안 셈) */
 const lockMs = () => setting('invite_code_minutes') * 60 * 1000
-/** 옮긴 뒤 기록 받기를 기다리는 시간. 넘으면 도착 화면으로 가고 '받아 오는 중' 줄 */
-const SYNC_WAIT_MS = 8000
 
 /**
  * 새 폰으로 옮기기(B2 · 화면명세 v4.5 O03a · X7t, 아키텍처 v4.1 /v1/transfers).
  * 번호 · QR은 {transfer_hours}시간 · 한 번, 새 번호를 받으면 앞 번호는 못 쓴다. 번호를 {code_tries}번 틀리면 {code_minutes}분 잠금(설정값, 기본 24시간 · 5번 · 10분).
- * 옮기면 기록 · 약 · 가족 연결이 새 폰으로 오고, 예전 폰은 로그아웃(DEV0003 → O00r).
- * 명세 v4.21(정의 v4.2 2장): 번호는 예전 폰 X7t(M1, 24시간) 또는 가족 폰 X3 '새 폰 연결해 주기'(M2, 10분).
+ * 옮기면 기록 · 약 · 가족 연결이 새 폰으로 오고, 이전 폰은 로그아웃(DEV0003 → O00r).
+ * 명세 v4.21(정의 v4.2 2장): 번호는 이전 폰 X7t(M1, 24시간) 또는 가족 폰 X3 '새 폰 연결해 주기'(M2, 10분).
  * 옮긴 뒤 폰 허락 3종(알림 → 정확한 시간 → 전체 화면 알람)을 다시 묻고(거절해도 도착), 도착은 역할 화면
  * (환자 · 보호자 = 대화 목록 C7/G5, 아이 폰 = 아이 화면). 알람 7일치는 받기 뒤 폰이 다시 예약한다.
  */
 
-/** O03a 새 폰: 예전 폰의 번호나 QR을 넣는다 */
+/** O03a 새 폰: 이전 폰의 번호나 QR을 넣는다 */
 export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: () => void }) {
   const fill = useFill()
   const app = useApp()
@@ -40,17 +40,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
     setErr('')
     try {
       const out = await app.transfers.claim(input)
-      // 폰 허락 3종 다시(거절해도 도착 화면으로, X5에 안내 줄)
-      for (const kind of ['notifications', 'exactAlarm', 'fullScreen'] as const)
-        await app.store.requestPermission(kind).catch(() => undefined)
-      const got = await Promise.race([
-        app.store.sync().catch(() => false),
-        new Promise<false>((r) => setTimeout(() => r(false), SYNC_WAIT_MS)),
-      ])
-      markMovePending(!got)
-      app.setMe(out.person_id)
-      app.setPerson(out.person_id)
-      app.bump()
+      await arrive(app, out.person_id)
       props.onDone()
     } catch (e) {
       if (isLocked(e)) setLockedUntil(Date.now() + lockMs())
@@ -80,19 +70,22 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
             onClick={() => claim({ code })}
           />
           <button className="link small" data-testid="O03a-no-old" onClick={props.noOld}>
-            예전 폰이 없어요
+            이전 폰이 없어요
           </button>
         </>
       }
     >
       <Ask
         kicker="새 폰으로 옮겨오기"
-        q={<>예전 폰의 번호나 QR을 넣어 주세요</>}
-        why="예전 폰의 더보기 › 프로필 › 이 폰 › 새 폰으로 옮기기에 보여요. 예전 폰이 없으면 가족 폰의 더보기 › 프로필 › 연결 관리 › 새 폰 연결해 주기에서 받아요. 번호는 한 번만 쓸 수 있어요(예전 폰 24시간 · 가족 폰 10분)."
+        q={<>이전 폰의 번호나 QR을 넣어 주세요</>}
+        why="이전 폰 › 더보기 › 프로필 › 이 폰에 보여요. 아이 폰은 보호자 폰 › 연결 관리에서 받아요."
       />
       <CodeInput value={code} onChange={setCode} label="옮기기 번호" />
       <ScanButton onText={(text) => claim({ qr: text })} onError={() => setErr(CAMERA_DENIED)} />
-      <p className="notice-box">옮기면 기록 · 약 · 가족 연결이 이 폰으로 와요. 예전 폰은 로그아웃돼요.</p>
+      <p className="notice-box">
+        <LineIcon name="phone" />
+        이전 폰은 로그아웃돼요
+      </p>
       {err && (
         <p className="notice" data-testid="O03a-error">
           {err}
@@ -151,14 +144,14 @@ export function FamilyMove(props: { person: string; name: string; onBack: () => 
             </div>
           </>
         )}
-        <p className="notice-box">옮기면 {props.name}의 예전 폰은 로그아웃돼요. 약 알람도 새 폰에서 울려요.</p>
+        <p className="notice-box">옮기면 {props.name}의 이전 폰은 로그아웃돼요. 약 알람도 새 폰에서 울려요.</p>
         {err && <p className="notice">{err}</p>}
       </Screen>
     </TestScope>
   )
 }
 
-/** X7t 예전 폰: 옮기기 QR과 번호를 보여 준다(들어오면 바로 하나 받음) */
+/** X7t 이전 폰: 옮기기 QR과 번호를 보여 준다(들어오면 바로 하나 받음) */
 export function MoveOut(props: { onBack: () => void }) {
   const fill = useFill()
   const app = useApp()

@@ -49,13 +49,14 @@ async function toOP5a(ctx = makeCtx(), opts: { cond?: boolean; meds?: boolean } 
     await tap('MN1-later')
   }
   await waitFor(() => expect(at()).toBe('OP5a'))
-  await tap('OP5a-agree-all')
+  await tap('OP5a-agree')
 }
 /** 보호자 길: 새 가족(아이)을 등록해 OP5a까지 */
 async function toGuardOP5a(ctx = makeCtx()) {
   renderWith(<Onboarding onDone={vi.fn()} />, ctx)
   for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next']) await tap(id)
-  fireEvent.click(screen.getByText('가족을 새로 등록할게요'))
+  fireEvent.click(screen.getByText('제가 먼저 시작할게요'))
+  await tap('OG1-agree')
   await tap('OG1-next')
   fireEvent.click(screen.getByText('아이'))
   await tap('OGN-next')
@@ -210,7 +211,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await tap('OP2-next')
     await tap('OP7-unknown')
     await tap('MN1-later')
-    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '혼자만 볼게요'
+    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '가입 없이 혼자 쓸게요'
     await waitFor(() => expect(at()).toBe('OP5a'))
     await tap('OP5a-alone')
     await waitFor(() => expect(at()).toBe('O10'))
@@ -226,7 +227,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await tap('OP2-next')
     await tap('OP7-unknown')
     await tap('MN1-later')
-    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '혼자만 볼게요'
+    // 명세 v4.21: OP5 삭제 — '혼자만'은 OP5a의 '가입 없이 혼자 쓸게요'
     await waitFor(() => expect(at()).toBe('OP5a'))
     await tap('OP5a-alone')
     await waitFor(() => expect(at()).toBe('O10'))
@@ -240,7 +241,8 @@ describe('아이 폰 초대(OF1) · 보호자 알림(OG8·OG10)', () => {
     const ctx = makeCtx(invites)
     renderWith(<Onboarding onDone={vi.fn()} />, ctx)
     for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next']) await tap(id)
-    fireEvent.click(screen.getByText('가족을 새로 등록할게요'))
+    fireEvent.click(screen.getByText('제가 먼저 시작할게요'))
+    await tap('OG1-agree')
     await tap('OG1-next')
     fireEvent.click(screen.getByText('아이'))
     await tap('OGN-next')
@@ -295,7 +297,7 @@ describe('아이 폰 초대(OF1) · 보호자 알림(OG8·OG10)', () => {
 describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
   async function toOGC(accept: Invites['accept']) {
     renderWith(<Onboarding onDone={vi.fn()} />, makeCtx(withInv({ accept })))
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next', 'OG1-code', 'OG1-next'])
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next', 'OG1-agree', 'OG1-next'])
       await tap(id)
     expect(at()).toBe('OGC')
   }
@@ -376,7 +378,7 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
   it('UT-OG10-02: 시작하기 → 인트로를 끝내고 대화 목록으로(onDone 호출)', async () => {
     const onDone = vi.fn()
     renderWith(<Onboarding onDone={onDone} />, makeCtx(withInv({ accept: guardian })))
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next', 'OG1-code', 'OG1-next'])
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next', 'OG1-agree', 'OG1-next'])
       await tap(id)
     await type('OGC-code', '123456')
     await tap('OGC-next')

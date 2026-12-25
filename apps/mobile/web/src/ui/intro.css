@@ -329,6 +329,14 @@
   font-size: var(--t-body);
 }
 
+/* 이름이 긴 줄(OGW 내 Google 주소): 값은 오른쪽 */
+.kv.wide {
+  justify-content: space-between;
+}
+.kv.wide > span:first-child {
+  width: auto;
+}
+
 /* O10 · OG10 준비 완료 */
 .done-head {
   display: flex;
@@ -591,4 +599,60 @@
 .o02b-who .bubble {
   max-width: none;
   font-size: var(--t-body-lg);
+}
+
+/* IDN-3 Google 가입(B4 v4.49 OG1 · OP5a · O03g · AC1): 흰 바탕 · 먹색 테두리 · G 로고 20 */
+.btn.google {
+  width: 100%;
+  height: var(--h-btn-l);
+  gap: 10px;
+  border-color: var(--text);
+  border-radius: var(--r-btn);
+  font-size: var(--t-title);
+}
+.btn.google img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.btn.google[aria-disabled='true'],
+.btn.google:disabled {
+  border-color: var(--line);
+  color: var(--text-sub);
+}
+.google-g {
+  width: 24px;
+  height: 24px;
+}
+.agree-box.join .more {
+  color: var(--text-sub);
+  font-weight: var(--w-bold);
+  text-decoration: underline;
+}
+/* 아래 버튼 묶음의 보조 버튼(52) */
+.intro .next .btn.sub {
+  height: var(--h-btn-m);
+  border-radius: var(--radius);
+  font-size: var(--t-body-lg);
+}
+.tick.square {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-xs);
+}
+.why.once {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.join-good {
+  margin: 0;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: var(--w-bold);
+}
+.join-good:last-child {
+  border-bottom: 0;
+}
+.account-sheet {
+  gap: var(--s-3);
 }
