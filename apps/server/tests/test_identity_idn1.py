@@ -94,7 +94,7 @@ def test_mask_email():
 # ── 환자 혼자 ────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-AC-001")
+@pytest.mark.scenario("UT-SV-IDN-01")
 def test_patient_alone_link_is_idempotent_and_hides_email(idn):  # noqa: ANN001
     pat, me = _patient(idn)
     before = call(pat, "GET", "/v1/me").json()
@@ -112,7 +112,7 @@ def test_patient_alone_link_is_idempotent_and_hides_email(idn):  # noqa: ANN001
     assert [str(x[0]).replace("-", "") for x in ap] == [me.replace("-", "")]
 
 
-@pytest.mark.scenario("IT-AC-002")
+@pytest.mark.scenario("UT-SV-IDN-02")
 def test_patient_alone_restore_on_new_phone(idn):  # noqa: ANN001
     """다시 깔기 · 새 폰: Google로 같은 사람에 돌아오고 예전 폰은 풀린다. 약 · 방이 그대로"""
     pat, me = _patient(idn)
@@ -254,7 +254,7 @@ def test_unlink_then_relink_and_erase_closes(idn):  # noqa: ANN001
 # ── 환자 + 보호자 ─────────────────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-AC-004")
+@pytest.mark.scenario("UT-SV-IDN-04")
 def test_patient_and_guardian_each_link_and_restore_keeps_link(idn):  # noqa: ANN001
     pat, me = _patient(idn)
     add_med_and_schedule(pat, me)
@@ -278,7 +278,7 @@ def test_patient_and_guardian_each_link_and_restore_keeps_link(idn):  # noqa: AN
 # ── 보호자만(가상 환자) ───────────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-AC-003")
+@pytest.mark.scenario("UT-SV-IDN-03")
 def test_guardian_only_virtual_patient_restore(idn):  # noqa: ANN001
     mom = Phone(idn)
     gid = mom.post("/v1/me/person", {"display_name": "엄마"}, 201)["person_id"]
@@ -299,7 +299,7 @@ def test_guardian_only_virtual_patient_restore(idn):  # noqa: ANN001
 # ── 아이 폰 ──────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-AC-005")
+@pytest.mark.scenario("UT-SV-IDN-05")
 def test_child_phone_cannot_link(idn):  # noqa: ANN001
     """P-7d: 아이 폰은 계정 없이 보호자가 승인. 보호자는 연결할 수 있다"""
     mom = Phone(idn)
