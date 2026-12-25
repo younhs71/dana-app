@@ -47,13 +47,28 @@ def url() -> str:
     return f"postgresql+psycopg://{s.db_user}@{s.db_host}:5432/{s.db_name}?sslmode=require"
 
 
+# Azure 나가는 길은 4분 놀린 TCP 연결을 말없이 버릴 수 있다. 그 연결을 다시 쓰면 pool_pre_ping부터 답이 없어
+# 몇 분을 기다리고, 폰은 20초 뒤 '인터넷에 연결되면 다시 눌러 주세요'를 띄운다(D-1226-01).
+# 그래서 4분이 되기 전에 새 연결로 바꾸고, 끊긴 길은 운영체제가 빨리 알게 한다.
+POOL_RECYCLE_S = 180
+PG_CONNECT = {
+    "connect_timeout": 8,
+    "keepalives": 1,
+    "keepalives_idle": 30,
+    "keepalives_interval": 5,
+    "keepalives_count": 3,
+    "tcp_user_timeout": 10_000,  # ms. 보낸 것에 확인이 없으면 끊는다(폰이 기다리는 20초보다 짧게)
+}
+
+
 @lru_cache
 def engine() -> Engine:
     s = settings()
     u = url()
     kw: dict = {"pool_pre_ping": True}
     if not u.startswith("sqlite"):
-        kw.update(pool_size=2, max_overflow=2, pool_recycle=1800)
+        kw.update(pool_size=2, max_overflow=2, pool_recycle=POOL_RECYCLE_S)
+        kw["connect_args"] = dict(PG_CONNECT)
     eng = create_engine(u, **kw)
     if s.uses_managed_identity:
         from azure.identity import ManagedIdentityCredential
