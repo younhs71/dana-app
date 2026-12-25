@@ -42,4 +42,4 @@ APP-F2,앱 화면,F2,가족 초대,수정,IDN-4,Family.tsx,,OTA,
 APP-X7p-X7L,앱 화면,X7p · X7L,프로필 · 연결 관리,수정,IDN-3,Profile.tsx · Settings.tsx,,OTA,계정 줄
 APP-X1-X6,앱 화면,X1 · X6,더보기 줄 자리 · 지문으로 잠그기 이름,수정,IDN-5,More.tsx · Display.tsx,명세 v4.42 · v4.44,OTA,
 ADM-IDN-01,관리자 웹,⑪ 코드 · 설정값,설정 2줄,수정,IDN-1,apps/admin · dana/routers/admin_api,,서버,
-ADM-IDN-02,관리자 웹,가구 화면,가입 여부 한 칸(가린 주소),수정,IDN-4,apps/admin,,서버,
+ADM-IDN-02,관리자 웹,가구 화면,가입 여부 한 칸(가린 주소),수정,IDN-4,apps/admin,,서버,서버 값은 12/26 반영 · 화면 칸은 기준 그림 승인 뒤
