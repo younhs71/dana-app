@@ -203,6 +203,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("alert", "보호자 알림"),
             ("news", "소식"),
             ("line", "기록 줄"),
+            ("server", "서버 켜짐 · 멈춤"),
         ],
     ),
     "device.revoke_reason": (

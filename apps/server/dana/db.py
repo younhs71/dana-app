@@ -2,8 +2,10 @@
 
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Any
 
 from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy.engine import ExceptionContext
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -61,15 +63,16 @@ PG_CONNECT = {
 }
 
 
-@lru_cache
-def engine() -> Engine:
+def make_engine(**over: Any) -> Engine:
+    """연결 규칙(토큰 · 행위자 · RLS 정리)이 붙은 엔진. over로 풀 종류를 바꾼다(지켜보기 기록은 풀 없이)"""
     s = settings()
     u = url()
     kw: dict = {"pool_pre_ping": True}
     if not u.startswith("sqlite"):
-        kw.update(pool_size=2, max_overflow=2, pool_recycle=POOL_RECYCLE_S)
+        if not over:
+            kw.update(pool_size=2, max_overflow=2, pool_recycle=POOL_RECYCLE_S)
         kw["connect_args"] = dict(PG_CONNECT)
-    eng = create_engine(u, **kw)
+    eng = create_engine(u, **(kw | over))
     if s.uses_managed_identity:
         from azure.identity import ManagedIdentityCredential
 
@@ -100,6 +103,19 @@ def engine() -> Engine:
                 pass
 
     return eng
+
+
+@lru_cache
+def engine() -> Engine:
+    eng = make_engine()
+    event.listen(eng, "handle_error", _tell_watch)
+    return eng
+
+
+def _tell_watch(ctx: ExceptionContext) -> None:
+    from .watch import watch  # 서로 부르는 모듈이라 쓸 때 읽는다
+
+    watch.db_error(ctx)
 
 
 @lru_cache
