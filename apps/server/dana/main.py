@@ -5,6 +5,7 @@
 
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
@@ -38,10 +39,21 @@ from .routers import (
     transfers,
 )
 from .routers.admin_api import web as admin_web
+from .watch import WatchMiddleware, watch
 
 log = logging.getLogger("dana.api")
 
-app = FastAPI(title="dana-api", docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):  # noqa: ANN201
+    """서버 지켜보기 기록(watch.py). start.sh가 켠다"""
+    if settings().watch:
+        await watch.start()
+    yield
+    await watch.stop()
+
+
+app = FastAPI(title="dana-api", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 app.add_exception_handler(errors.DanaError, errors.dana_error_handler)
 app.add_exception_handler(StarletteHTTPException, errors.http_error_handler)
@@ -69,13 +81,11 @@ def _load_policy():  # noqa: ANN202
 
 
 def _tally(status: int | str, path: str) -> None:
-    db = session_factory()()
     try:
-        history.tally(db, status, path)
-    except Exception:  # noqa: BLE001 — 세기가 실패해도 응답은 그대로
+        with session_factory()() as db:
+            history.tally(db, status, path)
+    except Exception:  # noqa: BLE001 — 세기가 실패해도(DB가 끊겨도) 응답은 그대로
         log.warning("error_tally 실패")
-    finally:
-        db.close()
 
 
 @app.middleware("http")
@@ -148,6 +158,9 @@ async def count_server_errors(request: Request, call_next):  # noqa: ANN001, ANN
         await run_in_threadpool(_tally, code or response.status_code, request.url.path)
     return response
 
+
+# 지켜보기 기록(watch.py): CORS 바로 안쪽에서 요청 하나가 실제로 걸린 시간을 잰다. 답은 바꾸지 않는다
+app.add_middleware(WatchMiddleware)
 
 # 화면(WebView·보호자 웹)이 fetch로 바로 부른다. 쿠키는 쓰지 않는다(토큰은 Authorization 머리글).
 # CORS는 **맨 마지막에 더해 맨 바깥**에 둔다(D-006): 426(판 정책)·오류 주입·500처럼 다른 미들웨어가 바로 돌려주는

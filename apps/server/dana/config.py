@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     google_client_ids: str | None = None
     identity_pepper: str | None = None
 
+    # 서버 지켜보기 기록(watch.py): 켜짐 · 꺼짐 · 멈춤 · 느린 요청 · DB 끊김을 event_trace에. start.sh가 켠다
+    watch: bool = False
+
     # DEC-012 시험 서버 전용 오류 주입(/test/faults). SQLite 시험 서버에서만 켜진다(운영 DB에서는 무시)
     test_faults: bool = False
 

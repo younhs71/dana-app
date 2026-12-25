@@ -80,7 +80,7 @@ def download_web_bundle(version: int) -> Response:
 
 
 @router.post("/internal/app/web-bundles", status_code=201, dependencies=[Depends(require_internal)])
-async def register_web_bundle(
+def register_web_bundle(
     version: int = Form(...),
     min_bridge: int = Form(...),
     sha256: str = Form(...),
@@ -88,8 +88,10 @@ async def register_web_bundle(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> dict:
-    """CI(web 작업)가 서명한 묶음을 올린다. 서명 확인은 앱이 APK 안 공개키로 한다(서버를 믿지 않아도 되게)."""
-    data = await file.read(bundles.MAX_BYTES + 1)
+    """CI(web 작업)가 서명한 묶음을 올린다. 서명 확인은 앱이 APK 안 공개키로 한다(서버를 믿지 않아도 되게).
+
+    저장소 · DB를 기다리는 동안 서버 전체가 멈추지 않게 async로 두지 않는다."""
+    data = file.file.read(bundles.MAX_BYTES + 1)
     if len(data) > bundles.MAX_BYTES:
         raise errors.fail(errors.BUNDLE_TOO_LARGE)
     if bundles.sha256_hex(data) != sha256:
