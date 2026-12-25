@@ -28,7 +28,7 @@ describe('G7 아픈 곳 기록 시트', () => {
     expect(sheet.className).toContain('sym-sheet')
     expect(screen.getByTestId('S1-photo')).toBeTruthy()
     fireEvent.click(screen.getByTestId('S1-photo'))
-    expect(screen.getByTestId('S1-photo-hint').textContent).toContain('다음 업데이트')
+    expect(screen.getByTestId('S1-photo-hint').textContent).toContain('앱을 업데이트하면')
     expect(screen.queryByText(/곳과 세기만 고르면/)).toBeNull()
     expect(screen.queryByText(/바꿀 때만 눌러요/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '30분간' }))

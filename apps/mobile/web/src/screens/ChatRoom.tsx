@@ -38,6 +38,8 @@ import {
 } from './Dose'
 import { BODY } from './HomeFirst'
 import { symptomLine } from './Body'
+import { MediaLine } from './SymptomMedia'
+import { useSymptomMedia } from '../data/symptomMedia'
 import { now as nowMs, nowDate } from '../app/clock'
 import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
@@ -362,6 +364,10 @@ export function ChatRoom(props: {
   const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
   const symptomsToday = useSymptomsToday(app.person)
+  const symptomMedia = useSymptomMedia(
+    symptomsToday.map((r) => r.id),
+    app.tick,
+  )
   const painToday = symptomsToday.length
   // D-617-10: 답한 시각(먹은 시각 · 고친 시각) — 그때 이미 지난 약 시각을 '알려 드릴게요'로 말하지 않게
   const occToday = useRows('dose_occurrence', app.person ? { person_id: app.person, local_date: todayIso() } : null)
@@ -565,6 +571,7 @@ export function ChatRoom(props: {
           <div className="line sym" data-testid="C2-symptom-line">
             {symptomLine(r)}
           </div>
+          <MediaLine recordId={r.id} media={symptomMedia.get(r.id)} />
           {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
           {self && <Say>적어 뒀어요</Say>}
         </>

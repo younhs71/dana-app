@@ -20,6 +20,8 @@ import type { Range } from '../data/history'
 import { josa } from '../app/josa'
 import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
+import { MediaLine, PickedRow, PickSheet, usePicked } from './SymptomMedia'
+import { canCapture, undoKeep, useSymptomMedia } from '../data/symptomMedia'
 import { nowDate } from '../app/clock'
 import { TimeSheet } from '../ui/TimeSheet'
 import { SeverityHelp } from '../ui/SeverityHelp'
@@ -133,7 +135,10 @@ export function SymptomRecord(props: {
   const [pickEnd, setPickEnd] = useState(false)
   const [needSev, setNeedSev] = useState(false)
   const [photoHint, setPhotoHint] = useState(false)
-  const { tryLeave, guard } = useLeaveGuard(Boolean(place || word))
+  const media = usePicked()
+  const [picking, setPicking] = useState(false)
+  const [mediaFail, setMediaFail] = useState(false)
+  const { tryLeave, guard } = useLeaveGuard(Boolean(place || word || media.any))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
   const words = WORDS[who.scale] ?? WORDS.adult5
@@ -184,9 +189,18 @@ export function SymptomRecord(props: {
       entered_via: who.via,
       created_at: now.toISOString(),
     }
+    // 사진 · 동영상을 먼저 폰에 둔다: 못 두면 기록하지 않고 알려 다시 고르거나 빼게(두 번 적히지 않게)
+    setMediaFail(false)
+    try {
+      await media.attach(id)
+    } catch {
+      return setMediaFail(true)
+    }
     try {
       await app.store.write('symptom_record', row)
     } catch (e) {
+      if (media.any) await undoKeep(id)
+      media.setPicked({ photos: [], video: null })
       // 세기 모름을 받지 못하는 옛 앱(폰 DB가 세기를 꼭 요구)이면 세기를 먼저 고르게 안내
       if (w) throw e
       setNeedSev(true)
@@ -349,14 +363,15 @@ export function SymptomRecord(props: {
             )}
           </div>
         )}
+        {showWhen && !picking && <PickedRow picked={media.picked} onChange={media.setPicked} />}
         {showWhen && (
           <div className="row sym-foot">
-            {/* D-046 S1 사진 자리(0.81처럼 기록하기 옆 아이콘). 사진·영상은 1.5단계 */}
+            {/* D-046 S1 사진 자리(기록하기 옆 아이콘) → S1m 사진 · 동영상 더하기(FR-SYE-006). 옛 APK는 안내만 */}
             <button
               className="btn sq"
               data-testid="S1-photo"
-              aria-label="사진 더하기"
-              onClick={() => setPhotoHint(true)}
+              aria-label="사진 · 동영상 더하기"
+              onClick={() => (canCapture() ? setPicking(true) : setPhotoHint(true))}
             >
               <Badge d={ICONS.camera} small />
             </button>
@@ -367,7 +382,13 @@ export function SymptomRecord(props: {
         )}
         {photoHint && (
           <p className="notice" role="status" data-testid="S1-photo-hint">
-            사진은 다음 업데이트에서 쓸 수 있어요
+            사진 · 동영상은 앱을 업데이트하면 쓸 수 있어요
+          </p>
+        )}
+        {picking && <PickSheet picked={media.picked} onChange={media.setPicked} onClose={() => setPicking(false)} />}
+        {mediaFail && (
+          <p className="notice" role="alert" data-testid="S1-media-fail">
+            사진 · 동영상을 저장하지 못했어요 · 폰 저장 공간을 확인하거나 빼고 기록해 주세요
           </p>
         )}
         {card && <SickCard place={card} person={who.person} onClose={props.onBack} />}
@@ -866,6 +887,10 @@ export function DayRecords(props: {
   const recs = [...useRows('symptom_record', { person_id: who.person, local_date: date })].sort((a, b) =>
     String(a.started_at).localeCompare(String(b.started_at)),
   )
+  const media = useSymptomMedia(
+    recs.map((r) => r.id),
+    app.tick,
+  )
   const none = useRows('no_symptom_day', { person_id: who.person, local_date: date })
   const doses = useDoses(date)
   // C6 메모: 그날(폰 시각 기준) 남긴 메모
@@ -1255,6 +1280,7 @@ export function DayRecords(props: {
                     : ' · 고침'
                   : ''}
               </p>
+              <MediaLine recordId={r.id} media={media.get(r.id)} />
               <div className="r1-acts">
                 {props.visit && (
                   <button className="btn xs primary-soft" onClick={props.visit}>
