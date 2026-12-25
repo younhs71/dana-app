@@ -8,6 +8,7 @@ from tests.test_people_sync import (
     Phone,
     add_med_and_schedule,
     consent_all,
+    join,
     rows_of,
     share_ok,
     up,
@@ -22,7 +23,7 @@ def _dad(family, perm: str | None = None) -> tuple[Phone, str]:  # noqa: ANN001
     body = {"person_id": kid, "role": "guardian_phone"} | ({"permission": perm} if perm else {})
     inv = mom.post("/v1/invites", body, 201)
     dad = Phone(family["client"])
-    me = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})["me"]
+    me = join(dad, {"code": inv["code"], "name": "아빠"})["me"]
     return dad, me
 
 
@@ -71,10 +72,10 @@ def test_write_switch_changed_by_patient_or_guardian_of_phoneless(family):  # no
     share_ok(mom, me)
     inv = mom.post("/v1/invites", {"person_id": me, "role": "guardian_phone"}, 201)
     sis = Phone(family["client"])
-    sis_id = sis.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "동생"}})["me"]
+    sis_id = join(sis, {"code": inv["code"], "name": "동생"})["me"]
     inv2 = mom.post("/v1/invites", {"person_id": me, "role": "guardian_phone"}, 201)
     bro = Phone(family["client"])
-    bro.post("/v1/invites/accept", {"code": inv2["code"], "me": {"display_name": "형"}})
+    join(bro, {"code": inv2["code"], "name": "형"})
     r = bro.c.put(f"/v1/people/{me}/guardians/{sis_id}", json={"permission": "view"}, headers=bro.h)
     assert r.status_code == 403 and r.json()["code"] == "COM0002"
     r = mom.c.put(f"/v1/people/{me}/guardians/{sis_id}", json={"permission": "view"}, headers=mom.h)
@@ -87,7 +88,7 @@ def test_virtual_patient_joins_same_room(family):  # noqa: ANN001
     rooms = [r for r in rows_of(mom.pull_all(), "chat_room") if r["person_id"] == gran]
     inv = mom.post("/v1/invites", {"person_id": gran, "role": "patient_phone"}, 201)
     phone = Phone(family["client"])
-    out = phone.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    out = join(phone, {"link_token": inv["link_token"]})
     assert out["person_id"] == gran and out["me"] == gran
     got = phone.pull_all()
     person = next(p for p in rows_of(got, "person") if p["id"] == gran)

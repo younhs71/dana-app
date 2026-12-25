@@ -46,11 +46,11 @@ class InviteIn(BaseModel):
     alert_mode: Literal["missed", "every", "off"] | None = None
 
 
-class AcceptIn(BaseModel):
+class KeyIn(BaseModel):
+    """받은 초대를 여는 열쇠: 카카오톡 등으로 받은 링크 또는 6자리 코드"""
+
     link_token: str | None = None
     code: str | None = Field(default=None, pattern=r"^\d{6}$")
-    # 보호자 폰이 처음 들어올 때 자기 사람(부르는 이름)
-    me: PersonIn | None = None
     # 정의 v4.2 1.1: 들어온 길이 기대하는 초대 역할(환자 길 = patient_phone, 보호자 길 = guardian_phone). 없으면 둘 다
     expect: Literal["guardian_phone", "patient_phone"] | None = None
 
@@ -95,7 +95,7 @@ def create_invite(body: InviteIn, actor: Actor = Depends(current_actor), db: Ses
             db, actor, body.person_id, body.role, body.target_email, body.relation, body.alert_mode
         )
         return _signal(db, actor, out)
-    out = people.create_invite(db, actor, body.person_id, body.role, body.permission, body.relation)
+    out = people.create_invite(db, actor, body.person_id, body.role, body.permission, body.relation, body.alert_mode)
     db.commit()
     return out
 
@@ -122,6 +122,13 @@ class AccountAcceptIn(ProofIn):
     same_person: bool | None = None
     # XM: 수락하는 쪽에서 본 내 기록(mine) · 상대 기록(theirs)
     pick: Literal["mine", "theirs"] | None = None
+
+
+class AcceptIn(KeyIn, AccountAcceptIn):
+    # 보낸 사람에게 보일 내 이름(OGL). 이미 이름이 있는 폰은 비운다
+    name: str | None = Field(default=None, max_length=20)
+    # 보낸 쪽 마지막 확인을 아는 화면(명세 v4.54)이라는 표시. 옛 화면은 받자마자 이어진 줄 알기 때문에 받지 않는다
+    confirm_step: bool = False
 
 
 class ConfirmIn(BaseModel):
@@ -183,6 +190,17 @@ def account_invite_state(
     return invites_account.state(db, actor, str(invite_id))
 
 
+@router.post("/invites/{invite_id}/link")
+def renew_invite_link(
+    invite_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    """X7L [다시 보내기]: 같은 초대에 새 링크(기한도 새로). 앞에 보낸 링크 · 코드는 못 쓴다."""
+    require_person(actor)
+    out = people.renew_link(db, actor, str(invite_id))
+    db.commit()
+    return out
+
+
 @router.post("/invites/{invite_id}/code")
 def renew_invite_code(
     invite_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
@@ -194,14 +212,24 @@ def renew_invite_code(
     return out
 
 
-class PreviewIn(BaseModel):
-    link_token: str
+def _find(db: Session, device: Device, body: KeyIn) -> Any:
+    if not body.link_token and not body.code:
+        raise errors.fail(errors.INVALID_REQUEST)
+    return people.find_invite(db, device, link_token=body.link_token, code=body.code, expect=body.expect)
 
 
 @router.post("/invites/preview")
-def preview_invite(body: PreviewIn, device: Device = Depends(current_device), db: Session = Depends(get_db)) -> dict:
-    """OGL: 받아들이기 전 초대 내용 미리보기(읽기만). 링크가 열쇠라 기기만 확인한다."""
-    return people.preview_invite(db, body.link_token)
+def preview_invite(
+    body: KeyIn,
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> dict:
+    """OGL: 받아들이기 전 초대 내용 미리보기(읽기만). 이 폰이 이미 수락한 링크면 state = waiting(OGAw로)."""
+    waiting = invites_account.waiting_here(db, actor, body.link_token)
+    if waiting:
+        return waiting
+    return {**invites_account.preview(db, _find(db, device, body)), "state": "open"}
 
 
 @router.post("/invites/accept")
@@ -211,19 +239,33 @@ def accept_invite(
     actor: Actor = Depends(current_actor),
     db: Session = Depends(get_db),
 ) -> dict:
-    if not body.link_token and not body.code:
-        raise errors.fail(errors.INVALID_REQUEST)
-    out = people.accept_invite(
-        db,
-        actor,
-        device,
-        link_token=body.link_token,
-        code=body.code,
-        me=body.me.model_dump() if body.me else None,
-        expect=body.expect,
+    """OGL [수락]. 아이 폰만 바로 이어지고(person_id · me …), 나머지는 state = waiting / ask_same / choose"""
+    waiting = invites_account.waiting_here(db, actor, body.link_token)
+    if waiting:
+        return {"state": "waiting", "invite_id": waiting["invite_id"]}
+    row = _find(db, device, body)
+    if people.joins_at_once(db, row):
+        out = people.accept_child_phone(db, actor, device, row)
+        db.commit()
+        return out
+    if not body.confirm_step:
+        raise errors.fail(errors.INVITE_OLD_APP)
+    out = invites_account.accept_link(
+        db, actor, row, name=body.name, id_token=body.id_token, same_person=body.same_person, pick=body.pick
     )
+    return _signal(db, actor, out)
+
+
+@router.post("/invites/decline", status_code=204)
+def decline_invite(
+    body: KeyIn,
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> None:
+    """OGL [모르는 사람이에요]: 초대가 닫혀 같은 링크 · 코드로는 아무도 못 들어온다"""
+    invites_account.decline_link(db, actor, _find(db, device, body))
     db.commit()
-    return out
 
 
 # ── 가족 권한 바꾸기·빼기 · 모두 지우기(1.5) ──────────────────────────────────

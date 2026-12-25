@@ -5,6 +5,7 @@
 - 앱이 없으면 이 쪽이 열린다(G1): 설치 안내 + 6자리 코드(명세 v4.21). 설치를 거치며 링크가 사라지면
   첫 화면(O03)의 '초대를 받았어요'에 넣는다(보호자 · 환자 · 아이 폰 모두, B4 v4.49).
   토큰은 화면에 다시 쓰지 않는다.
+- 카카오톡이 링크 아래에 보여 주는 미리보기(og)에도 이름 · 병 · 약은 넣지 않는다(명세 v4.54).
 """
 
 import html
@@ -23,6 +24,8 @@ router = APIRouter(include_in_schema=False)
 PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>다나 가족 초대</title>
+<meta property="og:title" content="다나 가족 초대">
+<meta property="og:description" content="눌러서 초대를 확인해요">
 <body style="font-family:sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;line-height:1.6">
 <h1>다나 가족 초대</h1>
 {kakao}<p>다나 앱이 없다면 아래에서 가장 최신 판을 받아 설치한 뒤, 이 링크를 다시 눌러 주세요.</p>

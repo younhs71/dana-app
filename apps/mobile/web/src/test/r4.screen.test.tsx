@@ -100,7 +100,7 @@ describe('D-050(R4) 다른 보호자 답', () => {
 
 describe('D-054(R4) → 설계 v4.1 R-03 · 명세 2.6 연결 화면', () => {
   it('OG2: 이름 칸은 없고(OGM에서 받음) 6자리가 비면 이유 한 줄', async () => {
-    renderWith(<InviteAccept onBack={vi.fn()} onDone={vi.fn()} />)
+    renderWith(<InviteAccept onBack={vi.fn()} onDone={vi.fn()} onWaiting={vi.fn()} onNone={vi.fn()} />)
     expect(screen.queryByLabelText('부르는 말')).toBeNull()
     expect((await screen.findByText('6자리를 모두 넣어 주세요')).className).toContain('next-why')
   })

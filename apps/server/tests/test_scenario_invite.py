@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import sqlalchemy as sa
 
-from tests.test_people_sync import Phone, family  # noqa: F401
+from tests.test_people_sync import Phone, family, join  # noqa: F401
 
 
 def _parse(s: str) -> datetime:
@@ -21,7 +21,7 @@ def test_invite_code_six_digits_ten_minutes_link_seven_days(family):  # noqa: AN
     assert timedelta(days=6, hours=23) < _parse(inv["link_expires_at"]) - now <= timedelta(days=7, seconds=5)
     # 링크는 한 번만
     phone = Phone(family["client"])
-    phone.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    join(phone, {"link_token": inv["link_token"]})
     again = Phone(family["client"])
     r = again.c.post("/v1/invites/accept", json={"link_token": inv["link_token"]}, headers=again.h)
     assert r.status_code == 404 and r.json()["code"] == "FAM0003"
@@ -35,7 +35,7 @@ def test_invite_link_once_and_expired_codes(family):  # noqa: ANN001, F811
     mom, kid, c = family["mom"], family["kid"], family["client"]
     first = mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)
     ok = Phone(c)
-    ok.post("/v1/invites/accept", {"link_token": first["link_token"]})
+    join(ok, {"link_token": first["link_token"]})
     dup = Phone(c)
     r = dup.c.post("/v1/invites/accept", json={"link_token": first["link_token"]}, headers=dup.h)
     assert (r.status_code, r.json()["code"]) == (404, "FAM0003")

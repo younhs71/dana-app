@@ -992,4 +992,5 @@ invite,alert_mode,보호자 알림 처음 값 missed/every/off,text,N,null,CHECK
 invite,other_person,양쪽 기록일 때 초대 밖의 다른 기록,uuid,N,null,FK person.id,T,XM,"새(v4.25, 0058)",맞음
 invite,pick_person,수락한 쪽이 고른 기록,uuid,N,null,FK person.id,T,XM,"새(v4.25, 0058)",맞음
 invite,kept_person,연결 뒤 같이 쓰는 기록,uuid,N,null,FK person.id,T,XMC,"새(v4.25, 0058)",맞음
+invite,accepted_name,받은 사람이 적은 이름(마지막 확인 전까지만),bytea,N,null,,E,카톡 초대 명세 v4.54 OGL · ACK,"새(v4.26, 0059)",맞음
 account_identity,email_hash,확인된 Google 주소의 HMAC-SHA256(원문 없음 · 끊으면 비움),text(64),N,null,인덱스,H,Google 인증 설계 v4.1 4.4,"새(v4.25, 0058)",_hash

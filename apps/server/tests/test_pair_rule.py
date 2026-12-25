@@ -7,7 +7,18 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tests.test_people_sync import Phone, add_med_and_schedule, consent_all, iso, nid, rows_of, share_ok, up
+from tests.test_people_sync import (
+    NEW_SCREEN,
+    Phone,
+    add_med_and_schedule,
+    consent_all,
+    iso,
+    join,
+    nid,
+    rows_of,
+    share_ok,
+    up,
+)
 
 
 def _patient(client, *, agree: bool = True) -> tuple[Phone, str]:  # noqa: ANN001
@@ -51,14 +62,14 @@ def test_pg01_link_then_same_room_same_meds(client):  # noqa: ANN001
     add_med_and_schedule(pat, me)
     inv = _invite(pat, me)
     mom = Phone(client)
-    out = mom.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    out = join(mom, {"link_token": inv["link_token"]})
     assert out["role"] == "guardian_phone" and out["relation"] == "엄마"
     gid = out["me"]
-    # 이름은 이어진 뒤 OGM에서: 처음 이름은 초대의 관계
+    # 이름은 수락할 때 적은 것(OGL), 관계는 초대에 담긴 것
     got = mom.pull_all()
     meds = rows_of(got, "medication")
     assert [m["person_id"] for m in meds] == [me]
-    link = next(c for c in rows_of(got, "care_link") if c["guardian_id"] == gid)
+    link = next(c for c in rows_of(got, "care_link") if c["guardian_id"] == gid and c["person_id"] == me)
     assert link["guardian_name"] == "엄마"
     # OGM: 보호자가 자기 이름(사람 줄)과 관계(자기 챙김 관계)를 고친다
     mine = next(p for p in rows_of(got, "person") if p["id"] == gid)
@@ -79,17 +90,17 @@ def test_pg05_role_fixed_phones_are_not_linked(client):  # noqa: ANN001
     """R-02: 이어진 보호자 폰 · 환자 폰은 다른 초대로 잇지 않는다(안내만)"""
     pat, me = _patient(client)
     mom = Phone(client)
-    mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})
+    join(mom, {"link_token": _invite(pat, me)["link_token"]})
     other, other_me = _patient(client)
     inv2 = _invite(other, other_me)
-    r = mom.c.post("/v1/invites/accept", json={"link_token": inv2["link_token"]}, headers=mom.h)
+    r = mom.c.post("/v1/invites/accept", json=NEW_SCREEN | {"link_token": inv2["link_token"]}, headers=mom.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "보호자"
     # 환자 폰이 보호자 초대를 열어도 같다
-    r = pat.c.post("/v1/invites/accept", json={"link_token": inv2["link_token"]}, headers=pat.h)
+    r = pat.c.post("/v1/invites/accept", json=NEW_SCREEN | {"link_token": inv2["link_token"]}, headers=pat.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "환자"
     # 초대는 그대로 열려 있어 맞는 폰이 쓸 수 있다
     dad = Phone(client)
-    assert dad.post("/v1/invites/accept", {"link_token": inv2["link_token"]})["role"] == "guardian_phone"
+    assert join(dad, {"link_token": inv2["link_token"]})["role"] == "guardian_phone"
 
 
 @pytest.mark.scenario("PG-05")
@@ -97,16 +108,16 @@ def test_d695_01_same_patient_second_invite_keeps_relation(client):  # noqa: ANN
     """D-695-01 · R-02: 엄마로 이어진 보호자 폰이 같은 환자의 두 번째 초대(아빠)를 열면 안내만, 관계는 엄마 그대로"""
     pat, me = _patient(client)
     mom = Phone(client)
-    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me, "엄마")["link_token"]})["me"]
+    gid = join(mom, {"link_token": _invite(pat, me, "엄마")["link_token"]})["me"]
     inv2 = _invite(pat, me, "아빠")
     for body in ({"link_token": inv2["link_token"]}, {"code": inv2["code"]}):
-        r = mom.c.post("/v1/invites/accept", json=body, headers=mom.h)
+        r = mom.c.post("/v1/invites/accept", json=NEW_SCREEN | body, headers=mom.h)
         assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "보호자"
     link = next(c for c in rows_of(pat.pull_all(), "care_link") if c["guardian_id"] == gid)
     assert link["guardian_name"] == "엄마"
     # 두 번째 초대는 그대로 열려 있어 새 보호자 폰은 쓸 수 있다(보호자 1 : 환자 1, 환자는 보호자 여럿)
     dad = Phone(client)
-    assert dad.post("/v1/invites/accept", {"link_token": inv2["link_token"]})["relation"] == "아빠"
+    assert join(dad, {"link_token": inv2["link_token"]})["relation"] == "아빠"
 
 
 @pytest.mark.scenario("PG-03")
@@ -122,7 +133,7 @@ def test_pg03_patient_phone_joins_virtual_patient(client):  # noqa: ANN001
     rooms = {r["id"] for r in rows_of(mom.pull_all(), "chat_room") if r["person_id"] == pid}
     inv = mom.post("/v1/invites", {"person_id": pid, "role": "patient_phone"}, 201)
     phone = Phone(client)
-    out = phone.post("/v1/invites/accept", {"code": inv["code"]})
+    out = join(phone, {"code": inv["code"]})
     assert out["me"] == pid and out["role"] == "patient_phone"
     assert phone.c.get("/v1/me", headers=phone.h).json()["person_id"] == pid
     got = phone.pull_all()
@@ -152,7 +163,7 @@ def test_r01_guardian_own_records_rejected(client):  # noqa: ANN001
     """R-01: 보호자 폰에는 보호자 본인의 환자 자리가 없다 — 본인 약은 서버가 받지 않는다"""
     pat, me = _patient(client)
     mom = Phone(client)
-    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})["me"]
+    gid = join(mom, {"link_token": _invite(pat, me)["link_token"]})["me"]
     res = mom.push(up("med_bundle", {"id": nid(), "person_id": gid, "kind": "single", "name": "x"}))
     assert res[0]["status"] == "forbidden" and res[0]["message"] == "guardian_self"
     # 환자 약은 대신 적을 수 있다(대신 적기 켬)
@@ -174,7 +185,7 @@ def test_pg06_alone_then_invite_needs_one_consent(client):  # noqa: ANN001
     assert again[0]["status"] == "ok"
     inv = _invite(pat, me)
     mom = Phone(client)
-    mom.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    join(mom, {"link_token": inv["link_token"]})
     assert [x["id"] for x in rows_of(mom.pull_all(), "med_bundle")] == [b]
 
 
@@ -197,7 +208,7 @@ def test_r08_accept_needs_patient_consent(client):  # noqa: ANN001
     )
     assert pat.push(withdraw)[0]["status"] == "ok"
     mom = Phone(client)
-    r = mom.c.post("/v1/invites/accept", json={"link_token": inv["link_token"]}, headers=mom.h)
+    r = mom.c.post("/v1/invites/accept", json=NEW_SCREEN | {"link_token": inv["link_token"]}, headers=mom.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0010"
 
 
@@ -227,12 +238,12 @@ def test_c4_guardian_reconsent_then_relink(client):  # noqa: ANN001
     """원인표 C4: 새 문구에 동의한 보호자가 '그만 보기' 뒤 새 초대를 받아도 '환자' 폰으로 거절하지 않는다"""
     old, old_me = _patient(client)
     mom = Phone(client)
-    gid = mom.post("/v1/invites/accept", {"link_token": _invite(old, old_me)["link_token"]})["me"]
+    gid = join(mom, {"link_token": _invite(old, old_me)["link_token"]})["me"]
     _reconsent(mom, gid)
     r = mom.c.delete(f"/v1/people/{old_me}/guardians/{gid}", headers=mom.h)
     assert r.status_code == 204, r.text
     new, new_me = _patient(client)
-    out = mom.post("/v1/invites/accept", {"link_token": _invite(new, new_me)["link_token"]})
+    out = join(mom, {"link_token": _invite(new, new_me)["link_token"]})
     assert out["role"] == "guardian_phone" and out["me"] == gid
 
 
@@ -253,5 +264,5 @@ def test_c4_patient_stays_patient(client, agree):  # noqa: ANN001
     _reconsent(pat, me)
     other, other_me = _patient(client)
     inv = _invite(other, other_me)
-    r = pat.c.post("/v1/invites/accept", json={"link_token": inv["link_token"]}, headers=pat.h)
+    r = pat.c.post("/v1/invites/accept", json=NEW_SCREEN | {"link_token": inv["link_token"]}, headers=pat.h)
     assert r.status_code == 409 and r.json()["code"] == "FAM0011" and r.json()["role"] == "환자"

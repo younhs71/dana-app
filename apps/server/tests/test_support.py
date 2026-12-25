@@ -12,7 +12,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.conftest import SECRET
-from tests.test_people_sync import Phone, _child_phone, share_ok
+from tests.test_people_sync import Phone, _child_phone, join, share_ok
 
 
 def nid() -> str:
@@ -86,7 +86,7 @@ def test_ticket_flow_and_only_mine(family):  # noqa: ANN001
     share_ok(mom, family["kid"])
     inv = mom.post("/v1/invites", {"person_id": family["kid"], "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(client)
-    dad.post("/v1/invites/accept", {"link_token": inv["link_token"], "me": {"display_name": "아빠"}})
+    join(dad, {"link_token": inv["link_token"], "name": "아빠"})
     assert dad.c.get("/v1/support/tickets", headers=dad.h).json()["items"] == []
 
     # 자동 정보: 판 · 기종 · OS만. 건강 기록 · 약 이름 · 병명 칸이 없다

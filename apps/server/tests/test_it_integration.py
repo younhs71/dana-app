@@ -7,7 +7,7 @@ import sqlalchemy as sa
 
 from tests.test_admin_a0 import HOST, token
 from tests.test_family_erase import _call, _dad
-from tests.test_people_sync import Phone, consent_all, iso, nid, rows_of, up
+from tests.test_people_sync import Phone, consent_all, iso, join, nid, rows_of, up
 from tests.test_support import _ask, _bug, _session
 
 
@@ -63,7 +63,7 @@ def test_same_family_cannot_open_my_ticket(family):  # noqa: ANN001
     share_ok(mom, family["kid"])
     inv = mom.post("/v1/invites", {"person_id": family["kid"], "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
-    dad.post("/v1/invites/accept", {"link_token": inv["link_token"], "me": {"display_name": "아빠"}})
+    join(dad, {"link_token": inv["link_token"], "name": "아빠"})
     r = dad.c.get(f"/v1/support/tickets/{q['id']}", headers=dad.h)
     assert r.status_code == 404 and r.json()["code"] == "SUP0002"
     assert dad.c.get("/v1/support/tickets", headers=dad.h).json()["items"] == []
@@ -171,7 +171,7 @@ def test_child_phone_code_failures_then_locked(family):  # noqa: ANN001
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)
     used = mom.post("/v1/invites", {"person_id": family["gran"], "role": "patient_phone"}, 201)
     ok = Phone(c)
-    ok.post("/v1/invites/accept", {"code": used["code"]})  # 이미 쓴 코드
+    join(ok, {"code": used["code"]})  # 이미 쓴 코드
     from dana.access import bypass
 
     expired = mom.post("/v1/invites", {"person_id": family["gran"], "role": "patient_phone"}, 201)

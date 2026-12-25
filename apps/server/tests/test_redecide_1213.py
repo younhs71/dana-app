@@ -7,7 +7,7 @@
 
 from datetime import date
 
-from tests.test_people_sync import Phone, consent_all, nid, rows_of, share_ok, up
+from tests.test_people_sync import Phone, consent_all, join, nid, rows_of, share_ok, up
 
 
 def _link(phone: Phone, person: str, guardian: str) -> dict:
@@ -22,7 +22,7 @@ def _dad(family) -> tuple[Phone, str]:  # noqa: ANN001
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
-    out = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    out = join(dad, {"code": inv["code"], "name": "아빠"})
     return dad, out["me"]
 
 
@@ -60,7 +60,7 @@ def test_cheer_phrases_per_guardian(family):  # noqa: ANN001
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "manage"}, 201)
     dad = Phone(family["client"])
-    dad_id = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})["me"]
+    dad_id = join(dad, {"code": inv["code"], "name": "아빠"})["me"]
     r = dad.push(up("phrase", {"id": pid, "text": "아빠가 금방 갈게"}, got["version"]))[0]
     assert r["status"] == "forbidden"
     # 아빠 문구는 아빠 것

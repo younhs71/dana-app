@@ -4,7 +4,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.test_family_erase import _dad, nid
-from tests.test_people_sync import consent_all, rows_of, up
+from tests.test_people_sync import consent_all, join, rows_of, up
 
 
 def _db():  # noqa: ANN202
@@ -325,7 +325,7 @@ def test_child_accept_returns_guardian_name(family):  # noqa: ANN001
 
     inv = family["mom"].post("/v1/invites", {"person_id": family["kid"], "role": "patient_phone"}, 201)
     child = Phone(family["client"])
-    out = child.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    out = join(child, {"link_token": inv["link_token"]})
     assert out["role"] == "patient_phone" and out.get("guardian_name")
 
 

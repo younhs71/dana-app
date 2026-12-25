@@ -271,6 +271,8 @@ TABLES = [
             ("other_person", "양쪽 기록일 때 초대 밖의 다른 기록", "uuid", False, "null", "FK person.id", "T", "XM"),
             ("pick_person", "수락한 쪽이 고른 기록", "uuid", False, "null", "FK person.id", "T", "XM"),
             ("kept_person", "연결 뒤 같이 쓰는 기록", "uuid", False, "null", "FK person.id", "T", "XMC"),
+            # 카톡 링크 초대(0059): 받은 사람이 적은 이름. 확인 · 거절 · 취소하면 비운다
+            ("accepted_name", "수락한 사람이 적은 이름(마지막 확인 전)", "bytea", False, "null", "", "E", "OGL · ACK"),
         ],
     ),
     (

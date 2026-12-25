@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from dana import code_meta, record_lines
-from tests.test_people_sync import Phone, consent_all, rows_of, share_ok
+from tests.test_people_sync import Phone, consent_all, join, rows_of, share_ok
 
 APP = Path(__file__).resolve().parents[2] / "mobile/web/src/data/recordLines.ts"
 
@@ -17,7 +17,7 @@ def _dad(family, perm: str = "manage") -> tuple[Phone, str]:  # noqa: ANN001
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": perm}, 201)
     dad = Phone(family["client"])
-    me = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})["me"]
+    me = join(dad, {"code": inv["code"], "name": "아빠"})["me"]
     return dad, me
 
 
