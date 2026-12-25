@@ -21,6 +21,7 @@ from .routers import (
     app_version,
     auto,
     devices,
+    diag,
     download,
     drugs,
     health,
@@ -89,6 +90,7 @@ app.include_router(metrics.router)
 app.include_router(drugs.router)
 app.include_router(support.router)
 app.include_router(auto.router)
+app.include_router(diag.router)
 app.include_router(legal.router)
 app.include_router(notices.router)
 app.include_router(admin_api.router)
