@@ -70,6 +70,13 @@ param googleClientIds string = ''
 @description('IDN Google sub · 초대 주소를 HMAC할 서버 비밀 키. GitHub Secret DANA_IDENTITY_PEPPER에서 넘긴다. 한번 정하면 바꾸지 않는다(바꾸면 가입한 사람을 못 찾음). 비우면 IDN0005')
 param identityPepper string = ''
 
+@secure()
+@description('운영자 메일(신고 · 답 · 묶음)을 보내고 받는 Gmail 주소. GitHub Secret RELEASE_MAIL_USER. 신고 글이 담기므로 받는 사람도 이 주소 하나뿐이다(출시 메일 명단을 쓰지 않는다). 비우면 메일을 보내지 않는다')
+param mailUser string = ''
+@secure()
+@description('그 계정의 앱 비밀번호. GitHub Secret RELEASE_MAIL_APP_PASSWORD. 비우면 메일을 보내지 않는다')
+param mailAppPassword string = ''
+
 @description('앱 링크 확인용 APK 서명 인증서 SHA-256(공개값, 쉼표로 여럿). 비우면 assetlinks.json 없음')
 param androidCertSha256 string = ''
 @description('관리자 상태판 크레딧 잔액(수동, 형식 금액@YYYY-MM-DD). 비우면 상태판에 잔액 줄을 안 보인다')
@@ -198,11 +205,13 @@ resource kekRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 var useAcr = startsWith(apiImage, registry.properties.loginServer)
 // 관리자 웹은 이름 · 인증서 · 팀 · AUD · 명단이 모두 있을 때만 켠다(하나라도 없으면 꺼짐 — 흉내 내지 않음)
 var adminOn = !empty(adminHostname) && !empty(adminCertPfx) && !empty(cfAccessTeam) && !empty(cfAccessAud) && !empty(adminEmails)
+var mailOn = !empty(mailUser) && !empty(mailAppPassword)
 var secretList = concat(
   empty(internalSecret) ? [] : [ { name: 'internal-secret', value: internalSecret } ],
   empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ],
   empty(dataGoKrKey) ? [] : [ { name: 'data-go-kr-key', value: dataGoKrKey } ],
   empty(identityPepper) ? [] : [ { name: 'identity-pepper', value: identityPepper } ],
+  mailOn ? [ { name: 'mail-user', value: mailUser }, { name: 'mail-app-password', value: mailAppPassword } ] : [],
   adminOn ? [ { name: 'cf-access-team', value: cfAccessTeam }, { name: 'cf-access-aud', value: cfAccessAud }, { name: 'admin-emails', value: adminEmails } ] : [])
 var serverEnv = concat([
   { name: 'DANA_DB_HOST', value: postgres.properties.fullyQualifiedDomainName }
@@ -222,6 +231,11 @@ var serverEnv = concat([
   empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ],
   empty(googleClientIds) ? [] : [ { name: 'DANA_GOOGLE_CLIENT_IDS', value: googleClientIds } ],
   empty(identityPepper) ? [] : [ { name: 'DANA_IDENTITY_PEPPER', secretRef: 'identity-pepper' } ],
+  mailOn ? [
+    { name: 'DANA_MAIL_USER', secretRef: 'mail-user' }
+    { name: 'DANA_MAIL_TO', secretRef: 'mail-user' }
+    { name: 'DANA_MAIL_APP_PASSWORD', secretRef: 'mail-app-password' }
+  ] : [],
   empty(costCredit) ? [] : [ { name: 'DANA_COST_CREDIT', value: costCredit } ],
   adminOn ? [
     { name: 'DANA_ADMIN_HOST', value: adminHostname }

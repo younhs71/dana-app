@@ -306,6 +306,8 @@ jobs:
           CF_AUD: ${{ secrets.DANA_CF_ACCESS_AUD }}
           ADMIN_EMAILS: ${{ secrets.DANA_ADMIN_EMAILS }}
           PEPPER: ${{ secrets.DANA_IDENTITY_PEPPER }}
+          MAIL_USER: ${{ secrets.RELEASE_MAIL_USER }}
+          MAIL_PW: ${{ secrets.RELEASE_MAIL_APP_PASSWORD }}
         run: |
           # 비밀값(JSON)은 명령줄이 아니라 러너 임시 매개변수 파일로 넘긴다(끝나면 지움)
           PF="$RUNNER_TEMP/secret-params.json"
@@ -314,12 +316,14 @@ jobs:
           jq -n --arg i "$INTERNAL" --arg f "$FCM_SA" --arg d "$DATA_KEY" \
             --arg ah "${{ steps.dom.outputs.admin_host }}" --arg ap "$PFX" --arg aw "${ADMIN_PFX_PW:-}" \
             --arg ct "$CF_TEAM" --arg ca "$CF_AUD" --arg ae "$ADMIN_EMAILS" --arg ip "$PEPPER" \
+            --arg mu "$MAIL_USER" --arg mp "$MAIL_PW" \
             '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#","contentVersion":"1.0.0.0",
               "parameters":{"internalSecret":{"value":$i},"fcmServiceAccount":{"value":$f},"dataGoKrKey":{"value":$d},
                 "adminHostname":{"value":$ah},"adminCertPfx":{"value":$ap},"adminCertPassword":{"value":$aw},
                 "cfAccessTeam":{"value":$ct},"cfAccessAud":{"value":$ca},"adminEmails":{"value":$ae},
-                "identityPepper":{"value":$ip}}}' > "$PF"
+                "identityPepper":{"value":$ip},"mailUser":{"value":$mu},"mailAppPassword":{"value":$mp}}}' > "$PF"
           [ -n "$PEPPER" ] || echo "::warning::Secret DANA_IDENTITY_PEPPER가 없어 Google 계정 연결은 준비 전(IDN0005)으로 답합니다(기기 열쇠 길은 그대로)"
+          { [ -n "$MAIL_USER" ] && [ -n "$MAIL_PW" ]; } || echo "::warning::Secret RELEASE_MAIL_USER · RELEASE_MAIL_APP_PASSWORD가 없어 서버가 신고 · 답 메일을 보내지 않습니다"
           deploy() { # $1 bindApi, $2 bindWeb
             az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n dana-infra -f infra/main.bicep -o none \
               -p @"$PF" \
