@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { afterEach } from 'vitest'
 import { AppProvider } from '../app/context'
 import { offlineAccount, type Account } from '../data/account'
-import { offlineInvites, type Invites } from '../data/invites'
+import { offlineInvites, type InvitePreview, type Invites } from '../data/invites'
 import { memoryPeople } from '../data/people'
 import { memoryStore, type Store } from '../data/store'
 import { resetBackClock } from '../ui/back'
@@ -32,6 +32,20 @@ export function renderWith(
   )
   return { ...r, ...ctx }
 }
+
+/** OGL 초대 내용(서버 /v1/invites/preview 답): 하늘이가 엄마를 부른 링크 */
+export const PREVIEW: InvitePreview = {
+  invite_id: 'i1',
+  state: 'open',
+  role: 'guardian_phone',
+  from: '하늘이',
+  person_name: '하늘이',
+  relation: '엄마',
+  alert_mode: 'missed',
+  expires_at: '2099-01-01T00:00:00Z',
+}
+/** 아이 폰 연결 초대: 확인 없이 바로 이어진다 */
+export const KID_PREVIEW: InvitePreview = { ...PREVIEW, role: 'patient_phone', from: '엄마', at_once: true }
 
 /** 폰 뒤로 버튼(MainActivity가 부르는 것과 같음). 처리했으면 true */
 export function phoneBack(): boolean {

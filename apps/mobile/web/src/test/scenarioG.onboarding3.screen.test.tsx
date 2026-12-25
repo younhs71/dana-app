@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Onboarding } from '../screens/Onboarding'
 import { InviteError, INVITE_ERRORS, offlineInvites, type Invite, type Invites } from '../data/invites'
 import { NeedNetwork, ServerError } from '../data/people'
-import { makeCtx, renderWith } from './render'
+import { KID_PREVIEW, PREVIEW, makeCtx, renderWith } from './render'
 
 /** 시나리오 연결 3차(OP5a 저장 실패 · OP11 · OF1 · O10 · OG8 · OG10 · OGC): 시험 제목에 시나리오 ID를 둔다 */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -146,28 +146,56 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await tap('OP5a-next')
     await waitFor(() => expect(at()).toBe('OP11'))
   }
-  it('UT-OP11-02: 관계 안 고름 → "카카오톡 · QR로 초대" 비활성', async () => {
+  it('UT-OP11-02: 관계 안 고름 → "카카오톡으로 초대" 비활성', async () => {
     await toOP11()
-    expect(off('OP11-next')).toBe(true)
+    expect(off('OP11-kakao')).toBe(true)
+    expect(screen.getByText('관계를 골라 주세요')).toBeTruthy()
   })
-  it('UT-OP11-03: 배우자 → 동의 → 초대하기 → 같은 자리에 6자리 코드(3+3)·카카오톡 보내기, 권한은 묻지 않고 "대신 적기 켬"으로 만듦', async () => {
+  it('UT-OP11-03: 배우자 → 동의 → QR · 코드로 초대 → 같은 자리에 6자리 코드(3+3)·카카오톡 보내기, 권한은 묻지 않고 "대신 적기 켬"으로 만듦', async () => {
     const mk = vi.fn(async () => INV)
     await toOP11(withInv({ create: mk as never }))
     await tap('OP11-chip-배우자')
     await tap('OP11-agree-share')
-    await tap('OP11-next')
+    await tap('OP11-other')
     expect(await screen.findByText('같이 챙길 가족을 초대해 주세요')).toBeTruthy()
     expect(screen.getByText('482 915')).toBeTruthy()
     expect((mk.mock.calls as unknown as unknown[][]).some((c) => c[1] === 'guardian_phone' && c[2] === 'manage')).toBe(
       true,
     )
+    expect(document.body.textContent).toContain('받은 폰에 넣은 뒤, 내가 확인하면 연결돼요')
+  })
+  it('UT-OP11-K01(명세 v4.54): 카카오톡으로 초대 → 공유 창에 글과 링크(병 · 약 이름 없음) → 다음 화면, O10에 남음', async () => {
+    const share = vi.fn<(d: { text: string }) => Promise<void>>(async () => undefined)
+    ;(navigator as unknown as { share: unknown }).share = share
+    await toOP11()
+    await tap('OP11-chip-엄마')
+    expect(screen.getByTestId('OP11-kakao').textContent).toBe('카카오톡으로 초대 · ④에 동의하면 켜져요')
+    await tap('OP11-agree-share')
+    await tap('OP11-kakao')
+    await waitFor(() => expect(at()).toBe('O10'))
+    expect(share.mock.calls.map(([d]) => d.text)).toEqual([
+      '하늘이의 약을 같이 봐요. 아래를 눌러 주세요\nhttps://dana.yoonmaru.com/i/tok',
+    ])
+    expect(screen.getByText('엄마 초대함')).toBeTruthy()
+  })
+  it('UT-OP11-K02: 공유 창을 못 열면 화면에 남아 안내, 다시 눌러도 초대는 하나', async () => {
+    ;(navigator as unknown as { share: unknown }).share = vi.fn(() => Promise.reject(new Error('x')))
+    const mk = vi.fn(async () => INV)
+    await toOP11(withInv({ create: mk }))
+    await tap('OP11-chip-엄마')
+    await tap('OP11-agree-share')
+    await tap('OP11-kakao')
+    expect(await screen.findByText(/링크를 보내지 못했어요/)).toBeTruthy()
+    await tap('OP11-kakao')
+    expect(at()).toBe('OP11')
+    expect(mk).toHaveBeenCalledTimes(1)
   })
   it('UT-OP11-03b(D-758-07): 엄마를 고르면 초대 만들기에 관계 "엄마"를 보냄, 기타는 안 보냄', async () => {
     const mk = vi.fn(async () => INV)
     await toOP11(withInv({ create: mk as never }))
     await tap('OP11-chip-엄마')
     await tap('OP11-agree-share')
-    await tap('OP11-next')
+    await tap('OP11-other')
     await waitFor(() => expect(mk).toHaveBeenCalled())
     expect((mk.mock.calls as unknown as unknown[][])[0][3]).toBe('엄마')
   })
@@ -176,7 +204,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await toOP11(withInv({ create: mk as never }))
     await tap('OP11-chip-기타')
     await tap('OP11-agree-share')
-    await tap('OP11-next')
+    await tap('OP11-other')
     await waitFor(() => expect(mk).toHaveBeenCalled())
     expect((mk.mock.calls as unknown as unknown[][])[0][3]).toBeUndefined()
   })
@@ -184,7 +212,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await toOP11(withInv({ create: () => Promise.reject(new Error('x')) }))
     await tap('OP11-chip-배우자')
     await tap('OP11-agree-share')
-    await tap('OP11-next')
+    await tap('OP11-other')
     expect(await screen.findByText('초대를 만들지 못했어요. 다시 눌러 주세요')).toBeTruthy()
     expect(at()).toBe('OP11')
   })
@@ -285,7 +313,9 @@ describe('아이 폰 초대(OF1) · 보호자 알림(OG8·OG10)', () => {
     expect(share).not.toHaveBeenCalled()
   })
   it('UT-OF1-06: 공유 창 취소 → 오류 없이 화면 유지(catch)', async () => {
-    ;(navigator as unknown as { share: unknown }).share = vi.fn(() => Promise.reject(new Error('cancel')))
+    ;(navigator as unknown as { share: unknown }).share = vi.fn(() =>
+      Promise.reject(Object.assign(new Error('cancel'), { name: 'AbortError' })),
+    )
     await toOF1(withInv({ create: vi.fn(async () => INV) }))
     await tap('OF1-share')
     await waitFor(() => expect((navigator.share as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1))
@@ -295,47 +325,63 @@ describe('아이 폰 초대(OF1) · 보호자 알림(OG8·OG10)', () => {
 })
 
 describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
-  async function toOGC(accept: Invites['accept']) {
-    renderWith(<Onboarding onDone={vi.fn()} />, makeCtx(withInv({ accept })))
+  async function toOGC(accept: Invites['accept'], preview = KID_PREVIEW) {
+    const onDone = vi.fn()
+    const state = vi.fn(async () => ({
+      state: 'linked' as const,
+      role: 'guardian_phone' as const,
+      person_id: 'p1',
+      me: 'g1',
+      person_name: '민지',
+      relation: preview.relation,
+      my_name: '서연',
+    }))
+    const address = { ...offlineInvites.address, state }
+    renderWith(
+      <Onboarding onDone={onDone} />,
+      makeCtx(withInv({ accept, preview: async (k) => (k.code ? preview : PREVIEW), address })),
+    )
     for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next', 'OG1-agree', 'OG1-next'])
       await tap(id)
     expect(at()).toBe('OGC')
+    return { onDone, address }
   }
-  const guardian = vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone' }))
-  it('UT-OGL-02 · D-758-06: 초대 링크로 열면 "○○ 님이 보호자로 불렀어요"와 관계·할 수 있는 일·알림 표', async () => {
-    const preview = vi.fn(async () => ({
-      role: 'guardian_phone',
-      person_name: '민지',
-      relation: '엄마',
-      permission: 'manage',
-    }))
-    renderWith(<Onboarding onDone={vi.fn()} link="tok-1" />, makeCtx(withInv({ preview })))
-    expect(await screen.findByText('민지 님이 보호자로 불렀어요')).toBeTruthy()
-    expect(preview).toHaveBeenCalledWith('tok-1')
-    const table = screen.getByTestId('OGL-table').textContent ?? ''
-    expect(table).toContain('엄마')
-    expect(table).toContain('보기와 같이 기록')
-    expect(table).toContain('많이 아플 때, 약을 안 먹었을 때')
-  })
-  it('UT-OGL-03 · D-758-06: 보기만 초대는 "보기만"', async () => {
-    const preview = vi.fn(async () => ({
-      role: 'guardian_phone',
-      person_name: '민지',
-      relation: '아빠',
-      permission: 'view',
-    }))
-    renderWith(<Onboarding onDone={vi.fn()} link="tok-2" />, makeCtx(withInv({ preview })))
-    await screen.findByText('민지 님이 보호자로 불렀어요')
-    expect(screen.getByTestId('OGL-table').textContent).toContain('보기만')
-  })
-  it('UT-OGM-04 · D-758-02: 6자리 코드로 이어도 OGM에 환자 이름("민지 님")', async () => {
-    const accept = vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone', person_name: '민지' }))
-    await toOGC(accept)
+  /** 코드 → OGL에 이름 → 수락 → 보낸 쪽이 확인함 */
+  async function join(preview = MINJI) {
+    const r = await toOGC(
+      vi.fn(async () => ({ state: 'waiting' }) as const),
+      preview,
+    )
     await type('OGC-code', '123456')
     await tap('OGC-next')
+    await waitFor(() => expect(at()).toBe('OGL'))
+    await type('OGL-name', '서연')
+    await tap('OGL-accept')
+    return r
+  }
+  const MINJI = { ...PREVIEW, from: '민지', person_name: '민지' }
+  const guardian = vi.fn(async () => ({ state: 'waiting' }) as const)
+  it('UT-OGL-02 · D-758-06: 초대 링크로 열면 "○○ 님이 초대했어요"와 나를 부른 이름 · 할 수 있는 일 · 약 알림 표', async () => {
+    const preview = vi.fn(async () => MINJI)
+    renderWith(<Onboarding onDone={vi.fn()} link="tok-1" />, makeCtx(withInv({ preview })))
+    expect(await screen.findByText('민지 님이 초대했어요')).toBeTruthy()
+    expect(preview).toHaveBeenCalledWith({ link_token: 'tok-1' })
+    expect(screen.getByTestId('OGL-table').textContent).toBe(
+      '나를 부른 이름엄마할 수 있는 일같이 보기 · 대신 적기약 알림놓쳤을 때만',
+    )
+    expect(screen.getByText('민지 님에게 보일 내 이름')).toBeTruthy()
+  })
+  it('UT-OGL-03 · D-758-06: 보기만 초대는 "같이 보기"', async () => {
+    const preview = vi.fn(async () => ({ ...MINJI, permission: 'view' }))
+    renderWith(<Onboarding onDone={vi.fn()} link="tok-2" />, makeCtx(withInv({ preview })))
+    await screen.findByText('민지 님이 초대했어요')
+    expect(screen.getByTestId('OGL-table').textContent).not.toContain('대신 적기')
+  })
+  it('UT-OGM-04 · D-758-02: 관계가 없는 초대만 OGM에서 묻고, 적은 이름은 채워져 있다', async () => {
+    await join({ ...MINJI, relation: '' })
     await waitFor(() => expect(at()).toBe('OGM'))
     expect(document.body.textContent).toContain('민지 님에게 나는')
-    expect(document.body.textContent).not.toContain('가족 님')
+    expect((screen.getByTestId('OGM-name') as HTMLInputElement).value).toBe('서연')
   })
   it('UT-OGC-05: 7자리 입력 시도 → 6자리에서 멈춤', async () => {
     await toOGC(guardian)
@@ -360,31 +406,18 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
     await type('OGC-code', '123456')
     fireEvent.click(screen.getByTestId('OGC-next'))
     fireEvent.click(screen.getByTestId('OGC-next'))
-    expect(accept).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(accept).toHaveBeenCalledTimes(1))
     expect(screen.getByTestId('OGC-next').textContent).toMatch(/연결하는 중/)
   })
-  it('UT-OG8-02·UT-OG8-03: 알림 켜러 가기 → OG10 / 알림 없이 계속 → OG10(알림 꺼짐 표시)', async () => {
-    await toOGC(guardian)
-    await type('OGC-code', '123456')
-    await tap('OGC-next')
-    await waitFor(() => expect(at()).toBe('OGM'))
-    await type('OGM-name', '엄마')
-    await tap('OGM-next')
+  it('UT-OG8-02·UT-OG8-03: 이름을 적고 수락했으니 OGM 없이 알림으로 / 알림 없이 계속 → OG10(알림 꺼짐 표시)', async () => {
+    await join()
     await waitFor(() => expect(at()).toBe('OG8'))
     await tap('OG8-skip')
     expect(at()).toBe('OG10')
     expect(screen.getByText('알림 꺼짐 · 설정에서 켤 수 있어요')).toBeTruthy()
   })
   it('UT-OG10-02: 시작하기 → 인트로를 끝내고 대화 목록으로(onDone 호출)', async () => {
-    const onDone = vi.fn()
-    renderWith(<Onboarding onDone={onDone} />, makeCtx(withInv({ accept: guardian })))
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next', 'OG1-agree', 'OG1-next'])
-      await tap(id)
-    await type('OGC-code', '123456')
-    await tap('OGC-next')
-    await waitFor(() => expect(at()).toBe('OGM'))
-    await type('OGM-name', '엄마')
-    await tap('OGM-next')
+    const { onDone } = await join()
     await waitFor(() => expect(at()).toBe('OG8'))
     await tap('OG8-skip')
     await tap('OG10-next')

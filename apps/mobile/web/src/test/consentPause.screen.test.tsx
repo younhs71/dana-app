@@ -130,13 +130,13 @@ describe('서버가 필요한 곳의 안내', () => {
     const t = screen.getByTestId('X7t-held').textContent ?? ''
     expect(t).toContain('이 폰에만 있는 기록 2개는 서버에 없어 새 폰으로 옮겨지지 않아요')
   })
-  it('UT-OVW-09: X3i 초대 — 거둔 동의가 있으면 ④ 체크가 그 동의도 다시 한다고 보여 줌(조용히 되살리지 않음)', async () => {
+  it('UT-OVW-09: F2 초대 — 거둔 동의가 있으면 ④ 체크가 그 동의도 다시 한다고 보여 줌(조용히 되살리지 않음)', async () => {
     const { ctx, me } = await selfCtx()
     await agreeAll(ctx, me, me)
     await consent(ctx, me, me, 'overseas', false, '2026-12-20T01:00:00Z')
     renderWith(<FamilyInvite onBack={vi.fn()} />, ctx, me, me)
     await flush()
-    expect(screen.getByTestId('X3i-revive').textContent).toContain('거둔 동의(② 국외 이전)가 있어요')
+    expect(screen.getByTestId('F2-revive').textContent).toContain('거둔 동의(② 국외 이전)가 있어요')
   })
   it('UT-OVW-10: X12a 문의 — 거둔 상태면 문의는 서버에 보관된다는 한 줄, 동의 중이면 없음', async () => {
     const a = await selfCtx()

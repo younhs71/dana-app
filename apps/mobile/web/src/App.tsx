@@ -128,7 +128,7 @@ type Route =
   | { name: 'bugDone'; ticket: Ticket }
 
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
-export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
+export function Shell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
   const mine = app.everybody.find((p) => p.id === app.me)
   const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
@@ -142,7 +142,7 @@ export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
         <KidShell />
       </div>
     )
-  return <AdultShell firstTime={props.firstTime} after={props.after} />
+  return <AdultShell {...props} />
 }
 
 /**
@@ -169,12 +169,14 @@ function useScrollPerScreen(route: object, depth: number) {
   }, [route, depth])
 }
 
-function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
+function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
-  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을 대화 목록 위에 연다
-  const [stack, setStack] = useState<Route[]>(() =>
-    props.after ? [{ tab: 'C7' }, { name: props.after }] : [{ tab: 'C7' }],
-  )
+  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을, 초대 링크로 들어와 쓰던 기록을 불러왔으면 그 초대를 대화 목록 위에 연다
+  const [stack, setStack] = useState<Route[]>(() => [
+    { tab: 'C7' },
+    ...(props.after ? [{ name: props.after }] : []),
+    ...(props.link ? [{ name: 'joinInvite' as const, link: props.link }] : []),
+  ])
   const route = stack[stack.length - 1]
   const kidRoom =
     !!app.person && app.person !== app.me && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
@@ -509,7 +511,18 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           )
         case 'joinInvite':
           // D-100: 가입된 폰이 새 초대(링크 · 6자리 코드)를 받기. 원래 챙기던 사람은 그대로, 새 사람 방이 생김
-          return <InviteAccept link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
+          return (
+            <InviteAccept
+              link={route.link}
+              onBack={back}
+              onNone={back}
+              onDone={() => setStack([{ tab: 'C7' }])}
+              onWaiting={(inv) => {
+                setStack([{ tab: 'C7' }])
+                desk.accepted(inv)
+              }}
+            />
+          )
         case 'family':
           if (kidRoom)
             return (
@@ -751,6 +764,7 @@ function Root() {
   )
   const [onboarded, setOnboarded] = useState(false)
   const [after, setAfter] = useState<AfterIntro | undefined>()
+  const [laterLink, setLaterLink] = useState<string | undefined>() // 쓰던 기록을 불러온 뒤 이어서 열 초대
   // 뒤 받기가 끝난 횟수 — 화면을 한 번 다시 읽게 AppProvider에 넘긴다(F-01)
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
@@ -808,7 +822,7 @@ function Root() {
     >
       {native && <AppLock />}
       {(ready.me && !joining) || onboarded ? (
-        <Shell firstTime={onboarded} after={after} />
+        <Shell firstTime={onboarded} after={after} link={laterLink} />
       ) : (
         <Onboarding
           link={ready.link}
@@ -818,10 +832,11 @@ function Root() {
             clearRevoked()
             setRevoked(false)
           }}
-          onDone={(to) => {
+          onDone={(to, link) => {
             introDone.current = true
             if (waiting()?.intro) waitFor(null)
             setAfter(to)
+            if (link) setLaterLink(link)
             setOnboarded(true)
           }}
         />

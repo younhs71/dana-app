@@ -1,6 +1,7 @@
 import { settle } from '../app/arrive'
 import type { Sent } from '../data/addressInvites'
 import { InviteError } from '../data/invites'
+import { inviteText, sendInviteLink } from '../data/inviteShare'
 import { AckSheet, sentName, useInbox } from './Invited'
 import { AccountSheet, useAccountStatus } from './Account'
 import { writeLine } from '../data/recordLines'
@@ -858,6 +859,18 @@ export function FamilyList(props: {
   const sent = box.sent.filter((x) => x.person_id === app.person)
   const [ackOf, setAckOf] = useState<Sent | null>(null)
   const [inviteFail, setInviteFail] = useState('')
+  /** 새 링크를 만들어 공유 창으로. 앞에 보낸 링크는 못 쓴다 */
+  async function sendAgain(x: Sent) {
+    setInviteFail('')
+    try {
+      const { link_token } = await app.invites.renewLink(x.invite_id)
+      const childPhone = x.role === 'patient_phone' && subject?.phone_kind === 'child'
+      setInviteFail(await sendInviteLink(link_token, inviteText(x.person_name, childPhone)))
+    } catch (e) {
+      setInviteFail(e instanceof InviteError ? e.message : failMessage(e))
+    }
+    reload()
+  }
   const [joinFirst, setJoinFirst] = useState(false)
   const acct = useAccountStatus()
   // 아이 폰만 이을 사람은 가입이 필요 없다 → F2에서 가족을 부를 때 묻는다
@@ -956,12 +969,14 @@ export function FamilyList(props: {
           <p className="section">보낸 초대</p>
           <div className="group">
             {sent.map((x) => (
-              <div key={x.invite_id} className="row place-row" data-testid="X7L-sent">
+              <div key={x.invite_id} className="row place-row sent-row" data-testid="X7L-sent">
                 <span className="grow">
                   <strong>{sentName(x)}</strong>
                   <br />
                   <small className="sub">
-                    {x.state === 'confirm' ? '초대를 수락했어요 · 확인하면 연결돼요' : '수락 기다리는 중'}
+                    {x.state === 'confirm'
+                      ? '초대를 수락했어요 · 확인하면 연결돼요'
+                      : `수락 기다리는 중 · ${monthDay(localDay(x.expires_at))}까지`}
                   </small>
                 </span>
                 {x.state === 'confirm' ? (
@@ -969,19 +984,26 @@ export function FamilyList(props: {
                     확인하기
                   </button>
                 ) : (
-                  <button
-                    className="btn text"
-                    data-testid="X7L-cancel"
-                    onClick={() => {
-                      setInviteFail('')
-                      app.invites.address
-                        .cancel(x.invite_id)
-                        .catch((e) => setInviteFail(e instanceof InviteError ? '' : failMessage(e)))
-                        .finally(reload)
-                    }}
-                  >
-                    취소
-                  </button>
+                  <>
+                    {x.via === 'link' && (
+                      <button className="btn text" data-testid="X7L-again" onClick={() => void sendAgain(x)}>
+                        다시 보내기
+                      </button>
+                    )}
+                    <button
+                      className="btn text"
+                      data-testid="X7L-cancel"
+                      onClick={() => {
+                        setInviteFail('')
+                        app.invites.address
+                          .cancel(x.invite_id)
+                          .catch((e) => setInviteFail(e instanceof InviteError ? '' : failMessage(e)))
+                          .finally(reload)
+                      }}
+                    >
+                      취소
+                    </button>
+                  </>
                 )}
               </div>
             ))}

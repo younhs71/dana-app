@@ -16,7 +16,8 @@ OGI,초대를 받았어요,APP-OGI,신규,IDN-3,Onboarding.tsx,IT-AC-014E,1,0,0,
 OGS,아직 온 초대가 없어요,APP-OGS,신규,IDN-3,Onboarding.tsx,IT-AC-014E,1,0,0,,,,IDN-3(12/25): 신규
 OGW,환자에게 초대를 부탁하세요,APP-OGW,신규,IDN-3,Onboarding.tsx,UT-OGW-V01,1,0,0,,,,IDN-3(12/25): 신규
 OGA,초대가 왔어요,APP-OGA,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-OGA-G01 UT-OGA-G02 UT-OGA-G03 IT-AC-028N,3,1,0,,,,IDN-4(12/26): 신규
-ACK,마지막 확인 시트,APP-ACK,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-ACK-G01 UT-ACK-G02 IT-AC-004E IT-AC-029E,2,2,0,,,,IDN-4(12/26): 신규
+OGAw,보낸 쪽 확인 기다림,APP-OGA,신규,카톡 초대,Invited.tsx InviteDesk.tsx,UT-OGL-K01 UT-OGL-K07,2,0,0,,,,카톡 초대(12/26 v4.60): 그림에 더함(화면은 IDN-4)
+ACK,마지막 확인 시트,APP-ACK,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-ACK-G01 UT-ACK-G02 IT-AC-004E IT-AC-029E UT-ACK-K01,3,2,0,,,,IDN-4(12/26): 신규 / 카톡 초대(12/26 v4.60): 받은 사람이 적은 이름
 XM,어느 기록으로 같이 쓸까요,APP-XM,신규,IDN-4,Invited.tsx,UT-XM-G01 UT-XM-G02 IT-AC-012N IT-AC-024N,2,2,0,,,,IDN-4(12/26): 신규
 XMC,고른 기록 확인 시트,APP-XM,신규,IDN-4,Invited.tsx,UT-XMC-G01,1,0,0,,,,IDN-4(12/26): 신규
 AC1,회원 가입 시트,APP-AC1,신규,IDN-3,Account.tsx JoinConsent.tsx,UT-AC1-V01,1,0,0,,,,IDN-3(12/25): 신규
@@ -30,13 +31,14 @@ OP5,가족과 같이 보기,APP-OP5,삭제,B2,Onboarding.tsx schema_spec.py,UT-O
 OP7,병 이름,APP-OP7,수정,B2,Visit.tsx Onboarding.tsx Settings.tsx conditions.ts schema_spec.py,UT-OP7-01 UT-OP7-02 UT-OP7-03 UT-OP7-04 UT-OP7-05 UT-OP7-06 UT-OP7-07 UT-OP7-08 UT-OP7-09 UT-OP7-10 UT-OP7-V01,11,0,0,있음,,,
 OP8,처음 진단받은 해,APP-OP8,수정,B2,Visit.tsx Onboarding.tsx Settings.tsx schema_spec.py,UT-OP8-01 UT-OP8-02 UT-OP8-03 UT-OP8-04 UT-OP8-05 UT-OP8-V01,6,0,0,있음,,,
 OP5a,가족과 나누기 동의,APP-OP5a,수정,B2,Onboarding.tsx people.ts consentText.ts testFaults.ts schema_spec.py,UT-OP5a-01 UT-OP5a-02 UT-OP5a-03 UT-OP5a-04 UT-OP5a-05 UT-OP5a-06 UT-OP5a-07 UT-OP5a-08 UT-OP5a-09 UT-OP5a-10 UT-OP5a-11 UT-OP5a-12 UT-OP5a-13 UT-OP5a-14 UT-OP5a-15 UT-OP5a-16 UT-OP5a-17 UT-OP5a-18 UT-OP5a-19 UT-OP5a-20,20,0,0,있음,,,v4.21(12/20): 항상 나옴 · 제목 '가족과 같이 볼까요?' / IDN-3(12/25): 환자는 회원 가입 화면
-OP11,보호자 초대,APP-OP11,유지(디자인 재적용·회귀),B2,Family.tsx Onboarding.tsx people.py AddressForm.tsx,UT-OP11-01 UT-OP11-02 UT-OP11-03 UT-OP11-04 UT-OP11-05 UT-OP11-06 UT-OP11-G01,7,0,0,있음,,,IDN-4(12/26): Google 주소 초대(스위치가 켜졌을 때)
+OP11,보호자 초대,APP-OP11,유지(디자인 재적용·회귀),B2,Family.tsx Onboarding.tsx people.py AddressForm.tsx inviteShare.ts,UT-OP11-01 UT-OP11-02 UT-OP11-03 UT-OP11-04 UT-OP11-05 UT-OP11-06 UT-OP11-G01 UT-OP11-K01 UT-OP11-K02,9,0,0,있음,,,IDN-4(12/26): Google 주소 초대(스위치가 켜졌을 때) / 카톡 초대(12/26 v4.60): 큰 버튼 카카오톡
 OP11q,보호자 초대 · 코드,APP-OP11q,수정,B2,Onboarding.tsx,UT-OP11q-V01,1,0,0,,,,
 OF1,아이 폰 잇기,APP-OF1,수정,B2,Family.tsx Onboarding.tsx ChatRoom.tsx people.py schema_spec.py AddressForm.tsx,UT-OF1-01 UT-OF1-02 UT-OF1-03 UT-OF1-04 UT-OF1-05 UT-OF1-06 UT-OF1-G01,7,0,0,있음,,,IDN-4(12/26): Google 주소 초대(스위치가 켜졌을 때)
+OF1a,어른 · 청소년 폰 초대,APP-OF1a,신규,카톡 초대,Onboarding.tsx Family.tsx,UT-OF1-G01,1,0,0,,,,카톡 초대(12/26 v4.60): 신규
 O10,준비 완료,APP-O10,수정,B2,Onboarding.tsx ChatRoom.tsx App.tsx,UT-O10-01 UT-O10-02 UT-O10-03 UT-O10-04 UT-O10-05 UT-O10-06 UT-O10-07 UT-O10-V01,8,0,0,있음,,,
 OG1,보호자 · 어떻게 시작할까요,APP-OG1,유지(디자인 재적용·회귀),B2,Onboarding.tsx,UT-OG1-01 UT-OG1-02 UT-OG1-03 UT-OG1-04 UT-OG1-05,5,0,0,있음,,,v4.21(12/20): 정식 입구(링크 · 6자리 코드) / IDN-3(12/25): 칸 2개 · 동의 · Google로 가입하기
 OG2,6자리 코드,APP-OG2,수정,B2,Family.tsx Onboarding.tsx App.tsx people.py schema_spec.py,UT-OGC-01 UT-OGC-02 UT-OGC-03 UT-OGC-04 UT-OGC-05 UT-OGC-06 UT-OGC-07 UT-OGC-08 UT-OGC-09 UT-OGC-10 UT-OGC-11 UT-OGC-12 UT-OGC-13 UT-OGC-14 UT-OGC-15 UT-OGC-16,16,0,0,,,,
-OGL,초대 링크로 열림,APP-OGL,수정,B2,Onboarding.tsx invites.ts schema_spec.py,UT-OGL-V01,1,0,0,,,,v4.21(12/20): 구분자 family로 O03 없이 시작
+OGL,초대 링크로 열림,APP-OGL,수정,B2,Onboarding.tsx invites.ts schema_spec.py Family.tsx Invited.tsx,UT-OGL-V01 UT-OGL-02 UT-OGL-03 UT-OGL-K01 UT-OGL-K02 UT-OGL-K03 UT-OGL-K04 UT-OGL-K05 UT-OGL-K06 UT-OGL-K07 UT-OGL-K08 UT-OGL-K09,12,0,0,,,,v4.21(12/20): 구분자 family로 O03 없이 시작 / 카톡 초대(12/26 v4.60): 이름 적고 수락 → 보낸 쪽 확인
 OG8,보호자 알림 미리보기,APP-OG8,수정,B2,Onboarding.tsx ChatRoom.tsx,UT-OG8-01 UT-OG8-02 UT-OG8-03 UT-OG8-V01,4,0,0,,,,
 OG9,보호자 알림 허락,APP-OG9,수정,B2,Onboarding.tsx,UT-OG9-01 UT-OG9-02 UT-OG9-03,1,0,2,,,,
 OG10,보호자 준비 완료,APP-OG10,수정,B2,Onboarding.tsx ChatRoom.tsx,UT-OG10-01 UT-OG10-02,2,0,0,,,,
@@ -174,7 +176,7 @@ X1,더보기 (탭),APP-X1,수정,B6,Help.tsx More.tsx App.tsx models.py Profile.
 X2,진료,APP-X2,수정,B6,Visit.tsx App.tsx schema_spec.py,UT-X2-01 UT-X2-02 UT-X2-03 UT-X2-04,4,0,0,있음,,,
 X8,진료 일정,APP-X8,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py TimeSheet.tsx,UT-X8-01 UT-X8-02 UT-X8-03 UT-X8-04 UT-X8-05 UT-X8-06 UT-X8-07 UT-X8-08 UT-TP1-09,9,0,0,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts History.tsx history.ts schema_spec.py,UT-X9-01 UT-X9-02 UT-X9-03 UT-X9-04 UT-X9-05 UT-X9-06 UT-X9-07 UT-X9-08 UT-X9-HX UT-X9-HX2 UT-X9-HX3 UT-X9-MON UT-X9-MON2,10,0,1,,,,명세 v4.36: 지난 기록과 같은 한눈에 · 흐름 그림 · 견줄 기간 · 숫자 읽는 법
-X7L,연결 관리(X3 가족 합침),APP-X7L,수정,B6,Settings.tsx people.ts Profile.tsx InviteDesk.tsx,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03 UT-X7L-01 UT-X7L-02 UT-X7L-03 UT-X7L-04 IT-AC-009N,19,0,0,,,,v4.24(12/20): X3 가족을 X7L 연결 관리로 합침 · v4.21 '새 폰 이어 주기'(M2 코드) / IDN-4(12/26): 보낸 초대 묶음 · 초대 앞 AC1
+X7L,연결 관리(X3 가족 합침),APP-X7L,수정,B6,Settings.tsx people.ts Profile.tsx InviteDesk.tsx,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03 UT-X7L-01 UT-X7L-02 UT-X7L-03 UT-X7L-04 IT-AC-009N UT-X7L-K01,20,0,0,,,,v4.24(12/20): X3 가족을 X7L 연결 관리로 합침 · v4.21 '새 폰 이어 주기'(M2 코드) / IDN-4(12/26): 보낸 초대 묶음 · 초대 앞 AC1 / 카톡 초대(12/26 v4.60): 다시 보내기 · 기한
 X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt TimeSheet.tsx,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11 UT-TP1-09,20,0,3,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X6,화면,APP-X6,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,UT-X6-01 UT-X6-02 UT-X6-03 UT-X6-04 UT-X6-05 UT-X6-06 UT-X6-07 UT-X6-08 UT-X6-09 UT-X6-20 UT-X6-21 UT-X6-22,9,0,3,있음,,,
 X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p-02 UT-X7p-03 UT-X7p-05,4,0,0,,,,v4.24(12/20) 신규 / IDN-3(12/25): 계정 줄
@@ -184,7 +186,8 @@ X7,기본 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecord
 X7t,새 폰으로 옮기기,APP-X7t,신규,B2,,UT-X7t-V01 UT-X7t-V02 UT-X7t-V03 UT-X7t-V04,4,0,0,,,,v4.21(12/20): 번호 경고 한 줄
 X7c,내 캐릭터,APP-X7c,신규,B5,,UT-X7c-01 UT-X7c-02 UT-X7c-03 UT-X7c-04 UT-X7c-05 UT-X7c-06,6,0,0,,,,
 X16,대화 보관 기간,APP-X16,신규,B4,ChatKeep.tsx rooms.ts ChatRoom.tsx ChatList.tsx,UT-X16-V01,1,0,0,,,,
-F2,가족 초대 (프로필 › 연결 관리),APP-F2,유지(디자인 재적용·회귀),B2,Family.tsx josa.py AddressForm.tsx addressInvites.ts,UT-F2-01 UT-F2-02 UT-F2-03 UT-F2-04 UT-F2-05 UT-F2-06 UT-F2-G01 UT-F2-G02 UT-F2-G03 UT-F2-G04 UT-F2-G05 UT-F2-G06,12,0,0,,,,IDN-4(12/26): Google 주소 초대(스위치가 켜졌을 때)
+F2,가족 초대 (프로필 › 연결 관리),APP-F2,유지(디자인 재적용·회귀),B2,Family.tsx josa.py AddressForm.tsx addressInvites.ts inviteShare.ts,UT-F2-01 UT-F2-02 UT-F2-03 UT-F2-04 UT-F2-05 UT-F2-06 UT-F2-G01 UT-F2-G02 UT-F2-G03 UT-F2-G04 UT-F2-G05 UT-F2-G06 UT-F2-K01 UT-F2-K02,14,0,0,,,,IDN-4(12/26): Google 주소 초대(스위치가 켜졌을 때) / 카톡 초대(12/26 v4.60): 큰 버튼 카카오톡
+F2g,다른 방법으로 초대,APP-F2g,신규,카톡 초대,Family.tsx AddressForm.tsx,UT-F2-G01 UT-F2-G02 UT-F2-G06,3,0,0,,,,카톡 초대(12/26 v4.60): 신규(Google 주소 · QR · 코드)
 X10,도움·문의,APP-X10,수정,B6,Help.tsx More.tsx App.tsx support.ts support.py models.py,UT-X10-01 UT-X10-02 UT-X10-03 UT-X10-04,4,0,0,있음,,,
 X11,자주 묻는 질문,APP-X11,수정,B6,Help.tsx support.ts support.py,UT-X11-01 UT-X11-02 UT-X11-03,3,0,0,있음,,,
 X11a,질문 보기,APP-X11a,수정,B6,Help.tsx,UT-X11-04 UT-X11-05,2,0,0,있음,,,

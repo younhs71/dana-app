@@ -1,7 +1,9 @@
-"""Google 주소로 가족 초대(묶음 IDN-4, 설계 v4.1 4.4 · 전체 흐름 v4.1 B4 F3 · F4 · F7 · X5).
+"""가족 초대: 수락 → 보낸 쪽 마지막 확인 → 연결. Google 주소 초대(IDN-4, 설계 v4.1 4.4)와
+카카오톡 등으로 보낸 링크 · QR · 코드 초대(명세 v4.54)가 수락부터 같은 길을 쓴다.
 
 보낸 쪽이 상대의 Google 주소를 넣음(F2 · OP11 · OF1) → 상대가 다나에서 그 계정을 확인하고 수락(OGA)
 → 보낸 쪽이 마지막으로 확인(ACK) → 그때 처음으로 사람 · 회원 · 관계 줄이 생기고 이어진다.
+링크 초대는 링크가 열쇠다: 받은 사람이 이름을 적고 수락(OGL)하면 그 이름을 보낸 쪽이 보고 확인한다.
 
 - 보낸 쪽에는 상대의 가입 여부 · 이름을 알려 주지 않는다(있는 주소든 없는 주소든 같은 답).
 - 주소 원문은 DB · 로그에 두지 않는다: 맞춤 값(HMAC)과 가린 주소(암호문)만.
@@ -25,6 +27,7 @@ from .models import AccountPerson, Device
 from .schema import TABLES
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
+VIAS = ("account", "link")
 SYSTEM_NAME = "보호자"  # 보호자가 이름을 적기 전(OGM 앞)에 서버가 쓰는 이름
 
 
@@ -50,7 +53,7 @@ def _live(row: Any, now: datetime) -> bool:
 def _row(db: Session, invite_id: str) -> Any:
     inv = _inv()
     with bypass(db):
-        row = db.execute(sa.select(inv).where(inv.c.id == invite_id, inv.c.via == "account")).first()
+        row = db.execute(sa.select(inv).where(inv.c.id == invite_id, inv.c.via.in_(VIAS))).first()
     if row is None:
         raise errors.fail(errors.INVITE_NOT_FOUND)
     return row
@@ -162,19 +165,20 @@ def _tell_receiver(db: Session, actor: Actor, person_id: str, iid: str, target: 
 # ── 내게 온 초대 · 내가 보낸 초대 ─────────────────────────────────────────────
 
 
-def _prove(db: Session, actor: Actor, id_token: str | None) -> tuple[str | None, str | None]:
-    """(주소 맞춤 값, sub 맞춤 값). 토큰을 주면 Google로, 아니면 이 폰의 사람이 가입한 계정으로 확인한다"""
+def _prove(db: Session, actor: Actor, id_token: str | None) -> tuple[str | None, str | None, str | None]:
+    """(주소 맞춤 값, sub 맞춤 값, 토큰으로 확인한 가린 주소).
+    토큰을 주면 Google로, 아니면 이 폰의 사람이 가입한 계정으로 확인한다"""
     ident = None
     if actor.person_id:
         ap = identity._live_link_of_person(db, actor.person_id)
         ident = identity._identity_of_account(db, ap.account_id) if ap else None
     if not id_token:
-        return (ident.email_hash, ident.subject_hash) if ident else (None, None)
+        return (ident.email_hash, ident.subject_hash, None) if ident else (None, None, None)
     claims = identity.check(id_token)
     ehash, shash = identity.claimed_hash(claims), identity.subject_hash(claims.sub)
     if ident is not None and ident.subject_hash == shash:
         ident.email_hash = ehash or ident.email_hash  # 0057 때 가입한 줄은 이때 채워진다
-    return ehash, shash
+    return ehash, shash, identity.mask_email(claims.email)
 
 
 def inbox(db: Session, actor: Actor, id_token: str | None = None) -> dict:
@@ -183,13 +187,13 @@ def inbox(db: Session, actor: Actor, id_token: str | None = None) -> dict:
     need_token = 가입은 했지만 맞춤 값이 아직 없어 Google 확인을 한 번 더 해야 받은 초대를 찾을 수 있음"""
     inv = _inv()
     now = rows.now()
-    ehash, shash = _prove(db, actor, id_token)
-    alive = sa.and_(inv.c.via == "account", inv.c.deleted_at.is_(None), inv.c.link_expires_at > now)
+    ehash, shash, _ = _prove(db, actor, id_token)
+    alive = sa.and_(inv.c.via.in_(VIAS), inv.c.deleted_at.is_(None), inv.c.link_expires_at > now)
     with bypass(db):
         incoming = (
             db.execute(
                 sa.select(inv)
-                .where(alive, inv.c.target_hash == ehash, inv.c.status == "open")
+                .where(alive, inv.c.via == "account", inv.c.target_hash == ehash, inv.c.status == "open")
                 .order_by(inv.c.created_at.desc())
             ).all()
             if ehash
@@ -241,19 +245,21 @@ def _shown(db: Session, r: Any) -> dict:
 
 
 def _sent(db: Session, r: Any) -> dict:
-    """X7L 줄 · ACK · XMC(보낸 쪽). hint는 보낸 사람이 직접 넣은 주소를 가린 것"""
+    """X7L 줄 · ACK · XMC(보낸 쪽). hint는 보낸 사람이 직접 넣은 주소(링크 초대는 수락할 때 확인한 주소)를 가린 것"""
+    opened = rows.open_row(db, "invite", r)
     out: dict[str, Any] = {
         "invite_id": str(r.id),
+        "via": str(r.via),
         "person_id": str(r.person_id),
         "role": str(r.role),
         "state": "confirm" if r.status == "accepted" else "waiting",
         "relation": r.guardian_name or "",
         "person_name": alerts._name(db, str(r.person_id)),
-        "hint": rows.open_row(db, "invite", r).get("target_hint"),
+        "hint": opened.get("target_hint"),
         "expires_at": _iso(rows._aware(r.link_expires_at)),
     }
     if r.status == "accepted":
-        name = alerts._name(db, str(r.accepted_person)) if r.accepted_person else ""
+        name = opened.get("accepted_name") or (alerts._name(db, str(r.accepted_person)) if r.accepted_person else "")
         out["accepted_name"] = "" if name == SYSTEM_NAME else name
         theirs = summary(db, str(r.other_person)) if r.other_person else None
         if theirs and _has_record(theirs):
@@ -338,7 +344,7 @@ def _other_record(db: Session, actor: Actor, row: Any) -> tuple[str | None, bool
 
 def _to_me(db: Session, actor: Actor, invite_id: str, id_token: str | None) -> tuple[Any, str | None]:
     """내 주소로 온 초대인지 확인. 남의 초대 · 이미 쓴 초대 · 취소된 초대는 모두 '없는 초대'"""
-    ehash, shash = _prove(db, actor, id_token)
+    ehash, shash, _ = _prove(db, actor, id_token)
     row = _row(db, invite_id)
     if ehash is None or row.target_hash != ehash or row.status != "open" or row.deleted_at is not None:
         raise errors.fail(errors.INVITE_NOT_FOUND)
@@ -359,6 +365,49 @@ def accept(
     """수락하면 '보낸 쪽 확인 기다림'이 될 뿐, 아직 아무 기록도 열리지 않는다.
     답 state: waiting / ask_same(등록해 둔 환자와 같은 사람인지) / choose(XM: 두 기록 중 고르기)"""
     row, shash = _to_me(db, actor, invite_id, id_token)
+    return _accept(db, actor, row, shash, same_person=same_person, pick=pick)
+
+
+def accept_link(
+    db: Session,
+    actor: Actor,
+    row: Any,
+    *,
+    name: str | None,
+    id_token: str | None = None,
+    same_person: bool | None = None,
+    pick: str | None = None,
+) -> dict:
+    """OGL [수락]: 카카오톡 링크 · QR · 코드로 받은 초대. row는 people.find_invite가 찾은 열린 초대.
+    답은 accept와 같고, 기다리는 화면(OGAw)이 쓸 invite_id를 더한다"""
+    if row.role == "guardian_phone":
+        # R-08: 환자의 가족과 나누기 동의가 살아 있을 때만(동의 없이 연결만 되는 길 없음)
+        with bypass(db):
+            shared = people._patient_consent_ok(db, str(row.person_id))
+        if not shared:
+            raise errors.fail(errors.NEED_SHARE_CONSENT)
+    ehash, shash, hint = _prove(db, actor, id_token)
+    # 아이 폰은 가입을 묻지 않고 아래에서 막는다
+    if shash is None and not actor.is_child_phone and knobs.value(db, "family_requires_account") == 1:
+        raise errors.fail(errors.NEED_ACCOUNT)
+    typed = (name or "").strip()
+    if not actor.person_id and not typed:
+        raise errors.fail(errors.INVALID_REQUEST)
+    proof = {"target_hash": ehash, "target_hint": hint} if id_token else {}
+    out = _accept(db, actor, row, shash, same_person=same_person, pick=pick, accepted_name=typed or None, **proof)
+    return {**out, "invite_id": str(row.id)}
+
+
+def _accept(
+    db: Session,
+    actor: Actor,
+    row: Any,
+    shash: str | None,
+    *,
+    same_person: bool | None,
+    pick: str | None,
+    **more: Any,
+) -> dict:
     # 이 계정이 이미 다른 기록의 것이면 그 기록으로 들어가야 한다(사람 없는 폰 · 다른 계정으로 확인한 폰)
     ident = identity._live_identity(db, shash or "")
     owner = identity._live_link_of_account(db, ident.account_id) if ident else None
@@ -392,6 +441,7 @@ def accept(
         other_person=other,
         pick_person=picked,
         opened_at=rows.now(),
+        **more,
     )
     history.trace(db, f"invite:{row.id}", "invite_accept", device_id=actor.device_id)
     with bypass(db):
@@ -406,6 +456,32 @@ def decline(db: Session, actor: Actor, invite_id: str, id_token: str | None = No
     """'모르는 사람이에요': 초대가 닫히고 다시 뜨지 않는다. 보낸 쪽 목록에서도 사라진다"""
     row, _ = _to_me(db, actor, invite_id, id_token)
     _set(db, row, actor, status="declined")
+
+
+def decline_link(db: Session, actor: Actor, row: Any) -> None:
+    """OGL [모르는 사람이에요]"""
+    _set(db, row, actor, status="declined")
+
+
+def preview(db: Session, row: Any) -> dict:
+    """OGL: 받아들이기 전 초대 내용(읽기만). 링크 · 코드를 가진 사람만 본다"""
+    at_once = people.joins_at_once(db, row)
+    with bypass(db):
+        return {**_shown(db, row), "permission": row.permission or "", "at_once": at_once}
+
+
+def waiting_here(db: Session, actor: Actor, link_token: str | None) -> dict | None:
+    """이 폰이 이미 수락하고 확인을 기다리는 링크를 다시 열었거나 [수락]을 두 번 눌렀다 → 기다리는 화면 그대로"""
+    if not link_token:
+        return None
+    inv = _inv()
+    with bypass(db):
+        row = db.execute(
+            sa.select(inv).where(inv.c.link_hash == people._h(link_token), inv.c.status == "accepted", _by_me(actor))
+        ).first()
+        if row is None or not _live(row, rows.now()):
+            return None
+        return {**_shown(db, row), "state": "waiting"}
 
 
 # ── 보낸 쪽: 취소 · 마지막 확인 (X7L · ACK · XMC) ─────────────────────────────
@@ -423,7 +499,7 @@ def cancel(db: Session, actor: Actor, invite_id: str) -> None:
     row = _mine(db, actor, invite_id)
     if row.status not in ("open", "accepted"):
         raise errors.fail(errors.INVITE_NOT_FOUND)
-    _set(db, row, actor, status="cancelled")
+    _set(db, row, actor, status="cancelled", accepted_name=None)
 
 
 def confirm(db: Session, actor: Actor, invite_id: str, pick: str | None = None) -> dict:
@@ -446,14 +522,18 @@ def confirm(db: Session, actor: Actor, invite_id: str, pick: str | None = None) 
         dev = db.get(Device, row.used_device)
         guest = _guest(db, row, dev)
         if guest is None or dev is None:
-            _set(db, row, actor, status="cancelled")
+            _set(db, row, actor, status="cancelled", accepted_name=None)
             db.commit()
             raise errors.fail(errors.INVITE_NOT_FOUND)
-        if not people._patient_consent_ok(db, kept):
+        # 환자 본인 폰을 등록해 둔 기록에 잇는 것은 나누기가 아니다(예전 코드 · 링크 연결과 같게)
+        shares = row.role == "guardian_phone" or other is not None
+        if shares and not people._patient_consent_ok(db, kept):
             raise errors.fail(errors.NEED_SHARE_CONSENT)
         guardian: str | None
         if row.role == "guardian_phone":
-            guardian = guest.person_id or people.new_guardian(db, guest, dev, None, row.guardian_name)
+            typed = rows.open_row(db, "invite", row).get("accepted_name")
+            me_ = {"display_name": typed} if typed else None
+            guardian = guest.person_id or people.new_guardian(db, guest, dev, me_, row.guardian_name)
             if kept == target or other is None:
                 people.link_guardian(db, guest, target, row.permission or "manage", row.guardian_name)
                 _alert_mode(db, guest, target, guardian, row.alert_mode)
@@ -465,7 +545,7 @@ def confirm(db: Session, actor: Actor, invite_id: str, pick: str | None = None) 
             _keep_one(db, actor, kept, drop, patient=target if row.role == "guardian_phone" else str(other))
         owner = guardian if row.role == "guardian_phone" else kept
         _own_account(db, row, str(owner), str(dev.id))
-        _set(db, row, actor, status="used", used_at=now, confirmed_at=now, kept_person=kept)
+        _set(db, row, actor, status="used", used_at=now, confirmed_at=now, kept_person=kept, accepted_name=None)
         history.trace(db, f"invite:{row.id}", "invite_confirm", device_id=actor.device_id)
         actor.notify.update({p for p in (guest.person_id, guardian, kept) if p and p != actor.person_id})
         me = db.scalar(sa.select(Device.person_id).where(Device.id == actor.device_id))
@@ -606,7 +686,7 @@ def state(db: Session, actor: Actor, invite_id: str) -> dict:
     """수락한 폰이 보낸 쪽 확인을 기다리며 묻는다: waiting / linked / cancelled / expired"""
     inv = _inv()
     with bypass(db):
-        row = db.execute(sa.select(inv).where(inv.c.id == invite_id, inv.c.via == "account", _by_me(actor))).first()
+        row = db.execute(sa.select(inv).where(inv.c.id == invite_id, inv.c.via.in_(VIAS), _by_me(actor))).first()
         if row is None:
             raise errors.fail(errors.INVITE_NOT_FOUND)
         if row.status == "accepted":
@@ -614,6 +694,7 @@ def state(db: Session, actor: Actor, invite_id: str) -> dict:
         if row.status != "used":
             return {"state": "cancelled"}
         kept = str(row.kept_person)
+        mine = alerts._name(db, str(actor.person_id))
         return {
             "state": "linked",
             "role": str(row.role),
@@ -621,6 +702,8 @@ def state(db: Session, actor: Actor, invite_id: str) -> dict:
             "me": actor.person_id,
             "person_name": alerts._name(db, kept),
             "relation": row.guardian_name or "",
+            # 수락할 때 이름을 적었으면 OGM(이름 적기)을 건너뛴다
+            "my_name": "" if mine == SYSTEM_NAME or (row.via == "account" and mine == row.guardian_name) else mine,
             # 내가 고른 기록과 다르게 환자가 정했다 → '하늘이 님이 ○○ 기록으로 정했어요' [확인]
             "changed": bool(row.pick_person) and str(row.pick_person) != kept,
             "kept": None if not row.other_person else ("mine" if str(row.other_person) == kept else "theirs"),

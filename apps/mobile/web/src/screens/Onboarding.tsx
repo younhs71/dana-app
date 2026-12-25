@@ -1,4 +1,3 @@
-import { ShareBox, ShareConsent } from '../ui/ShareConsent'
 import { saveLifeTimes, type LifeValue } from '../data/lifeTimes'
 import type { Slot } from '../data/planner'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -18,7 +17,8 @@ import { SeverityHelp } from '../ui/SeverityHelp'
 import { ampmLabel } from '../app/timePick'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
-import { inviteUrl, type Invite } from '../data/invites'
+import type { Invite } from '../data/invites'
+import { inviteText, sendInviteLink } from '../data/inviteShare'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { toRows } from '../data/medDraft'
 import { MedNew, type IntroMeds } from './MedNew'
@@ -26,7 +26,7 @@ import { Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from 
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { useBack } from '../ui/back'
-import { InviteAccept } from './Family'
+import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
@@ -39,7 +39,8 @@ import { settle } from '../app/arrive'
 import { waitFor, waiting } from '../app/inviteWait'
 import type { Ended, Incoming } from '../data/addressInvites'
 import { SHARE_CONSENT_KINDS } from '../data/consentState'
-import { AddressField, callOf, ConfirmAddress, whyOff } from '../ui/AddressForm'
+import { callOf } from '../ui/AddressForm'
+import { agreeToShare, ShareBox } from '../ui/ShareConsent'
 import { endText, Received, WaitConfirm } from './Invited'
 import { AccountError, emailOf, isOff, SIGN_IN_MESSAGE, type Found, type FoundRecord } from '../data/account'
 import { shareText } from '../data/shareText'
@@ -139,7 +140,8 @@ function Dots(props: { n: number }) {
 }
 
 export function Onboarding(props: {
-  onDone: (to?: AfterIntro) => void
+  /** link: 쓰던 기록을 불러온 뒤 이어서 열 초대 링크 */
+  onDone: (to?: AfterIntro, link?: string) => void
   link?: string | null
   /** F-03: 관리자가 해제한 폰이면 O00r(주황 안내 한 줄) */
   revoked?: boolean
@@ -182,12 +184,15 @@ export function Onboarding(props: {
   const go = (s: Step) => {
     setTrail((t) => [...t, step])
     setStepRaw(s)
+    setWay('kakao')
   }
-  const back = () =>
+  const back = () => {
+    setWay('kakao')
     setTrail((t) => {
       if (t.length) setStepRaw(t[t.length - 1])
       return t.slice(0, -1)
     })
+  }
   // 폰 뒤로 버튼(BACK-02·07·09): 화면에 '‹'가 없는 단계도 한 단계씩. 사람을 만든 뒤(초대·요약·알림 허락)에는
   // 만들기 전 단계로 돌아가지 않는다(다시 저장되지 않게). 첫 화면(O00)에서만 앱을 뒤로 보낸다
   useBack(() => {
@@ -213,9 +218,8 @@ export function Onboarding(props: {
   // Google 확인에서 받은 ID 토큰: 사람을 만든 뒤 가입(연결)할 때까지 이 화면 메모리에만 둔다
   const token = useRef<string | null>(null)
   const [mail, setMail] = useState('')
-  const [mailDraft, setMailDraft] = useState('') // OP11 · OF1 가족의 Google 주소
-  const [checking, setChecking] = useState(false) // '(주소)으로 초대할까요?'
-  const [byLink, setByLink] = useState(false) // OP11q
+  // OP11 · OF1a에서 카카오톡 말고 고른 길: 다른 방법(F2g) · 코드 화면(OP11q)
+  const [way, setWay] = useState<'kakao' | 'other' | 'code'>('kakao')
   // Google 주소로 보낸 초대(O10 '가족' 줄)
   const [sentTo, setSentTo] = useState<{ family?: boolean; patient?: boolean }>({})
   const [offers, setOffers] = useState<Incoming[]>([])
@@ -308,7 +312,25 @@ export function Onboarding(props: {
       const f = token.current ? await lookUp(token.current) : null
       return f?.found === 'record' ? f : null
     })
-    props.onDone()
+    props.onDone(undefined, keepLink.current ?? undefined)
+  }
+  /** 받은 링크로 들어와 수락하며 가입하려는데 그 계정에 쓰던 기록이 있음: 불러온 뒤 이 초대를 다시 연다 */
+  const keepLink = useRef<string | null>(null)
+  /** OGL [동의하고 Google로 가입하기] */
+  async function googleToAccept(): Promise<{ token?: string; error?: string } | null> {
+    const s = await app.account.signIn()
+    if (s.token === null) return s.reason === 'not_ready' ? {} : { error: SIGN_IN_MESSAGE[s.reason] }
+    try {
+      const f = await lookUp(s.token)
+      if (!f) return {}
+      token.current = s.token
+      if (f.found !== 'record') return { token: s.token }
+      keepLink.current = via === 'link' ? (props.link ?? null) : null
+      await pickUp(f)
+      return null
+    } catch (e) {
+      return { error: accountMessage(e) }
+    }
   }
   /**
    * Google 확인 → 어느 길이든 같은 판단(흐름 v4.1 한 가지 규칙): 쓰던 기록이 있으면 불러오기, 없으면 next(들어온 길의 다음).
@@ -350,6 +372,16 @@ export function Onboarding(props: {
   function passOffers() {
     void Promise.resolve(afterOffer.current()).then(() => setTrail((t) => t.filter((x) => x !== 'OGA')))
   }
+  /** 수락함(OGA · OGL): 보낸 쪽 확인을 기다린다 */
+  function accepted(inv: Incoming) {
+    const intro = !app.me
+    waitFor({ id: inv.invite_id, intro })
+    // 이미 적던 기록이 있으면(OP5a) 기다리지 않고 이어 간다 — 확인되면 앱이 알려 준다
+    if (!intro) return go('O10')
+    setWaitId({ id: inv.invite_id, from: inv.from })
+    setTrail([])
+    setStepRaw('OGAw')
+  }
   /** 보낸 쪽이 마지막으로 확인함: 서버가 이 폰의 사람 · 관계 · 계정을 만들어 두었다 */
   async function linked(p: Ended) {
     if (p.state !== 'linked') {
@@ -373,8 +405,10 @@ export function Onboarding(props: {
       setOgmRel(OGM_RELS.includes(p.relation) ? p.relation : p.relation === '형제' ? '형제자매' : '그 밖에')
       setOgmFromInvite(true)
     }
+    if (p.my_name) setOgmName(p.my_name)
     setTrail([])
-    setStepRaw('OGM')
+    // OGL에서 이름을 적고 수락했고 관계도 초대에 있으면 다시 묻지 않는다
+    setStepRaw(p.my_name && p.relation ? 'OG8' : 'OGM')
   }
   /** 쓰던 폰이 따로 있으면 O03r 확인, 없거나 열쇠를 잃은 바로 그 사람이면 묻지 않고 */
   async function pickUp(f: FoundRecord, sure = false) {
@@ -417,6 +451,7 @@ export function Onboarding(props: {
   /** O03r 취소: 이전 폰은 그대로. 확인만 한 계정은 잊는다 */
   function dropFound() {
     token.current = null
+    keepLink.current = null
     back()
   }
   /** 가입: 사람이 생긴 뒤 계정을 잇는다. 이미 이었거나 Google 확인을 안 한 길이면 할 일 없음 */
@@ -539,12 +574,14 @@ export function Onboarding(props: {
 
   async function makeInvite(kind: 'family' | 'kid'): Promise<Invite | null> {
     setError('')
+    const made = kind === 'family' ? famInv : kidInv
+    if (made) return made
     const target = created.current.target ?? created.current.me
     if (!target) return null
     try {
       if (kind === 'family') {
         // I-024 ④: 초대를 만들 때마다 따로 받아 서버에 먼저 올린다(서버가 30분 안 동의를 확인)
-        await app.people.consent(target, created.current.me ?? target, ['share_guardian'], true)
+        await agreeToShare(app, target, created.current.me ?? target)
         await app.store.sync().catch(() => false)
         const inv = await app.invites.create(
           target,
@@ -562,6 +599,15 @@ export function Onboarding(props: {
       setError(failMessage(e, '초대를 만들지 못했어요. 다시 눌러 주세요'))
       return null
     }
+  }
+
+  /** [카카오톡으로 초대]: 초대를 만들고(이미 있으면 그것) 공유 창을 연다. 열렸으면 true */
+  async function byKakao(kind: 'family' | 'kid'): Promise<boolean> {
+    const inv = await makeInvite(kind)
+    if (!inv) return false
+    const fail = await sendInviteLink(inv.link_token, inviteText(name, kind === 'kid' && kidPhone))
+    setError(fail)
+    return !fail
   }
 
   const progress = (n: number): [number, number] => [n, total]
@@ -1039,7 +1085,7 @@ export function Onboarding(props: {
           </Screen>
         )
       case 'OGC':
-        // OGL(받은 링크) · OG2(6자리 코드): 이어지면 보호자는 OGM → OG8 → OG10, 아이·환자 폰은 바로 시작
+        // OG2(6자리 코드 · QR) · OGL(받은 링크): 수락 → OGAw(보낸 쪽 확인 기다림). 아이 폰만 바로 연결하고 시작
         return (
           <InviteAccept
             link={via === 'link' ? props.link : null}
@@ -1047,18 +1093,14 @@ export function Onboarding(props: {
             expect={via === 'any' ? undefined : 'guardian_phone'}
             // 링크로 바로 열었으면(앞 화면 없음) ‹ → OG1(명세 OGL ‹ → OG1)
             onBack={trail.length ? back : () => setStepRaw('OG1')}
-            onDone={(me, r, relation, personName) => {
-              // 가입은 이어진 뒤 뒤에서: 안 되면 더보기 › 프로필 › 계정에서 다시 할 수 있다(초대는 한 번뿐이라 막지 않는다)
-              void joinNow(me).catch(() => undefined)
-              if (r !== 'guardian_phone') return void askAlarmThenDone()
-              // D-758-02: 코드로 이어도 받자마자 환자 이름을 OGM에 쓴다(받기가 늦어도 '가족 님'으로 안 나오게)
-              if (personName) setOgmSubject(personName)
-              // 설계 v4.1 R-03: 이어진 뒤 OGM(보호자 이름 · 관계) → OG8
-              if (relation) {
-                setOgmRel(OGM_RELS.includes(relation) ? relation : '그 밖에')
-                setOgmFromInvite(true)
-              }
-              go('OGM')
+            google={googleToAccept}
+            token={app.me ? null : token.current}
+            agreed={joinAgree}
+            onDone={() => void askAlarmThenDone()}
+            onWaiting={accepted}
+            onNone={() => {
+              setTrail([])
+              setStepRaw('O03')
             }}
           />
         )
@@ -1070,15 +1112,7 @@ export function Onboarding(props: {
             agreed={joinAgree || Boolean(created.current.me)}
             onBack={() => (created.current.me ? passOffers() : back())}
             onNone={passOffers}
-            onAccepted={(inv) => {
-              const intro = !app.me
-              waitFor({ id: inv.invite_id, intro })
-              // 이미 적던 기록이 있으면(OP5a) 기다리지 않고 이어 간다 — 확인되면 앱이 알려 준다
-              if (!intro) return go('O10')
-              setWaitId({ id: inv.invite_id, from: inv.from })
-              setTrail([])
-              setStepRaw('OGAw')
-            }}
+            onAccepted={accepted}
           />
         )
       case 'OGAw':
@@ -1561,210 +1595,135 @@ export function Onboarding(props: {
         )
       }
       case 'OP11': {
-        // 주소로 부를 수 있으면 보호자가 등록한 어른 · 청소년 본인도 OF1에서 부른다(B4 v4.58)
-        const nextAfter: Step = isOther && (byAddress || (kidPhone && under14)) ? 'OF1' : 'O10'
-        // OP11q 보호자 초대 · 코드: 초대를 만들면 같은 자리에서 코드 화면으로
-        if (famInv)
+        // 보호자가 등록한 환자 본인 폰은 OF1(아이) · OF1a(어른 · 청소년)에서 부른다
+        const nextAfter: Step = isOther ? 'OF1' : 'O10'
+        const call = callOf(famRel)
+        const relation = famRel && famRel !== '기타' ? famRel : undefined
+        const ready = notReady(famRel, shareAgree)
+        if (way === 'code' && famInv)
+          return codeScreen('OP11q', famInv, setFamInv, `${call}에게 알려 줄 코드`, () => go(nextAfter))
+        if (way === 'other')
           return (
-            <TestScope id="OP11q">
-              <Screen
-                className="intro"
-                title=""
-                progress={progress(4)}
-                fill={90}
-                steps={isOther ? undefined : SELF_STEPS}
-                footer={<Next label="다음" onClick={() => go(nextAfter)} />}
-              >
-                <Ask
-                  q={<>같이 챙길 가족을 초대해 주세요</>}
-                  why={
-                    <>
-                      코드를 넣거나 <LineIcon name="chat" />
-                      카톡 링크를 누르면 연결돼요
-                    </>
-                  }
-                />
-                <InviteCode
-                  inv={famInv}
-                  who={`${famRel && famRel !== '기타' ? famRel : '가족'}에게 알려 줄 코드`}
-                  text={`${name}의 기록을 같이 봐요`}
-                  onRenew={(c) => setFamInv({ ...famInv, ...c })}
-                />
-              </Screen>
-            </TestScope>
+            <OtherInvite
+              who={call}
+              role="guardian_phone"
+              person={created.current.target ?? created.current.me ?? app.me!}
+              givenBy={created.current.me ?? app.me!}
+              relation={relation}
+              error={error}
+              onBack={() => setWay('kakao')}
+              onSent={() => {
+                setSentTo((v) => ({ ...v, family: true }))
+                go(nextAfter)
+              }}
+              onCode={async () => (await makeInvite('family')) && setWay('code')}
+            />
           )
-        if (byAddress && !byLink) {
-          const why = whyOff({ needRel: true, rel: famRel, email: mailDraft, needAgree: true, agree: shareAgree })
-          const onlyAgree = why === '④에 동의해 주세요'
-          return (
-            <>
-              <Screen
-                className="intro"
-                title=""
-                progress={progress(4)}
-                fill={90}
-                steps={isOther ? undefined : SELF_STEPS}
-                footer={
-                  <>
-                    <Next
-                      label={onlyAgree ? '초대하기 · ④에 동의하면 켜져요' : '초대하기'}
-                      disabled={Boolean(why)}
-                      why={why && !onlyAgree ? why : undefined}
-                      focus={famRel ? 'OP11-email' : 'op11-rel'}
-                      onClick={() => setChecking(true)}
-                    />
-                    <button className="link small" data-testid="OP11-link" onClick={() => setByLink(true)}>
-                      Google 계정이 없으면 · 카톡 링크 · QR
-                    </button>
-                    <button data-testid="OP11-later" className="link small" onClick={() => go(nextAfter)}>
-                      나중에 할게요
-                    </button>
-                  </>
-                }
-              >
-                <Ask q="가족을 초대해요" />
-                <Chips
-                  id="op11-rel"
-                  options={['엄마', '아빠', '배우자', '형제', '자녀', '기타'].map((v) => ({ value: v, label: v }))}
-                  value={famRel}
-                  onChange={setFamRel}
-                />
-                <AddressField
-                  id="OP11-email"
-                  who={callOf(famRel)}
-                  value={mailDraft}
-                  onChange={setMailDraft}
-                  hint={`${josa(callOf(famRel), '가')} 다나를 열면 초대가 보여요`}
-                />
-                <ShareBox who={callOf(famRel)} on={shareAgree} onToggle={() => setShareAgree((v) => !v)} />
-              </Screen>
-              {checking && (
-                <ConfirmAddress
-                  id="OP11c"
-                  email={mailDraft}
-                  person={created.current.target ?? created.current.me ?? app.me!}
-                  givenBy={created.current.me ?? app.me!}
-                  role="guardian_phone"
-                  relation={famRel && famRel !== '기타' ? famRel : undefined}
-                  onClose={() => setChecking(false)}
-                  onSent={() => {
-                    setChecking(false)
-                    setMailDraft('')
-                    setSentTo((v) => ({ ...v, family: true }))
-                    go(nextAfter)
-                  }}
-                />
-              )}
-            </>
-          )
-        }
         return (
           <Screen
             className="intro"
             title=""
-            onBack={byLink ? () => setByLink(false) : undefined}
             progress={progress(4)}
             fill={90}
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
-                <Next
-                  label={famRel && !shareAgree ? '초대하기 · ④에 동의하면 켜져요' : '카카오톡 · QR로 초대'}
-                  disabled={!famRel || !shareAgree}
-                  why={famRel ? undefined : '관계를 골라 주세요'}
-                  focus="op11-rel"
-                  onClick={() => makeInvite('family')}
+                <KakaoNext
+                  why={ready}
+                  focus={famRel ? 'agree-share' : 'op11-rel'}
+                  onClick={async () => (await byKakao('family')) && go(nextAfter)}
                 />
-                <button data-testid={`${step}-later`} className="link small" onClick={() => go(nextAfter)}>
+                <button
+                  className="link small"
+                  data-testid="OP11-other"
+                  onClick={async () => {
+                    if (ready) return setError(ready)
+                    if (byAddress) return setWay('other')
+                    if (await makeInvite('family')) setWay('code')
+                  }}
+                >
+                  {byAddress ? 'Google 주소로 초대 · QR' : 'QR · 코드로 초대'}
+                </button>
+                <button data-testid="OP11-later" className="link small" onClick={() => go(nextAfter)}>
                   나중에 할게요
                 </button>
               </>
             }
           >
-            <Ask
-              q={<>같이 챙길 가족을 초대해 주세요</>}
-              why={
-                <>
-                  코드를 넣거나 <LineIcon name="chat" />
-                  카톡 링크를 누르면 연결돼요
-                </>
-              }
-            />
+            <Ask q="가족을 초대해요" />
             <Chips
               id="op11-rel"
               options={['엄마', '아빠', '배우자', '형제', '자녀', '기타'].map((v) => ({ value: v, label: v }))}
               value={famRel}
-              onChange={setFamRel}
+              onChange={(v) => {
+                setFamRel(v)
+                setFamInv(null) // 관계는 초대에 담기므로 새로 만든다
+              }}
             />
-            <div className="group">
-              <div className="kv">
-                <span>알림</span>
-                <b>{fill('기록이 없을 때 · {late_min}분 뒤')}</b>
-              </div>
-            </div>
-            <div className="card">
-              <ShareConsent
-                who={famRel && famRel !== '기타' ? famRel : ''}
-                perm={famPerm}
-                on={shareAgree}
-                onToggle={() => setShareAgree((v) => !v)}
-              />
-            </div>
-            {error && <p className="notice">{error}</p>}
+            <ShareBox who={call} on={shareAgree} onToggle={() => setShareAgree((v) => !v)} />
+            {note()}
           </Screen>
         )
       }
       case 'OF1':
-        // 어른 · 청소년 본인은 Google 주소로, 아이는 지금처럼 링크 · QR(가입 없이)
-        if (byAddress && !(kidPhone && under14)) {
-          const why = whyOff({ needRel: false, email: mailDraft, needAgree: false, agree: false })
+        // OF1a 어른 · 청소년 본인 폰: 카카오톡 링크로(수락 뒤 내가 확인). 14세 미만 아이 폰은 아래 OF1
+        if (!(kidPhone && under14)) {
+          if (way === 'code' && kidInv)
+            return codeScreen('OF1a', kidInv, setKidInv, `${name} 폰에 넣을 코드`, () => {
+              setSentTo((v) => ({ ...v, patient: true }))
+              go('O10')
+            })
+          if (way === 'other')
+            return (
+              <OtherInvite
+                who={name}
+                role="patient_phone"
+                person={created.current.target!}
+                givenBy={created.current.me!}
+                error={error}
+                onBack={() => setWay('kakao')}
+                onSent={() => {
+                  setSentTo((v) => ({ ...v, patient: true }))
+                  go('O10')
+                }}
+                onCode={async () => (await makeInvite('kid')) && setWay('code')}
+              />
+            )
           return (
-            <>
+            <TestScope id="OF1a">
               <Screen
                 className="intro"
                 title=""
                 progress={progress(4)}
-                steps={isOther ? undefined : SELF_STEPS}
                 footer={
                   <>
-                    <Next
-                      label="초대하기"
-                      disabled={Boolean(why)}
-                      why={why}
-                      focus="OF1-email"
-                      onClick={() => setChecking(true)}
+                    <KakaoNext
+                      onClick={async () => {
+                        if (!(await byKakao('kid'))) return
+                        setSentTo((v) => ({ ...v, patient: true }))
+                        go('O10')
+                      }}
                     />
-                    <button className="link small" data-testid="OF1-none" onClick={() => go('O10')}>
+                    <button
+                      className="link small"
+                      data-testid="OF1a-other"
+                      onClick={async () => {
+                        if (byAddress) return setWay('other')
+                        if (await makeInvite('kid')) setWay('code')
+                      }}
+                    >
+                      {byAddress ? 'Google 주소로 초대 · QR' : 'QR · 코드로 초대'}
+                    </button>
+                    <button className="link small" data-testid="OF1a-none" onClick={() => go('O10')}>
                       {josa(name, '는')} 폰이 없어요 · 나중에
                     </button>
                   </>
                 }
               >
                 <Ask q={`${josa(name, '를')} 초대할까요?`} why="초대하면 같이 챙길 수 있어요" />
-                <AddressField
-                  id="OF1-email"
-                  who={name}
-                  value={mailDraft}
-                  onChange={setMailDraft}
-                  hint={`${josa(name, '가')} 다나를 열면 초대가 보여요`}
-                />
+                {note()}
               </Screen>
-              {checking && (
-                <ConfirmAddress
-                  id="OF1c"
-                  email={mailDraft}
-                  person={created.current.target!}
-                  givenBy={created.current.me!}
-                  role="patient_phone"
-                  onClose={() => setChecking(false)}
-                  onSent={() => {
-                    setChecking(false)
-                    setSentTo((v) => ({ ...v, patient: true }))
-                    go('O10')
-                  }}
-                />
-              )}
-            </>
+            </TestScope>
           )
         }
         return (
@@ -1791,15 +1750,7 @@ export function Onboarding(props: {
               sub={`${name} 폰에서 링크를 눌러요`}
               onClick={async () => {
                 setKidWay('link')
-                const inv = kidInv ?? (await makeInvite('kid'))
-                if (inv)
-                  await navigator
-                    .share?.({
-                      title: '다나 초대',
-                      text: `${name} 폰에서 이 링크를 눌러요`,
-                      url: inviteUrl(inv.link_token),
-                    })
-                    .catch(() => undefined)
+                await byKakao('kid')
               }}
             />
             <Choice
@@ -1817,7 +1768,7 @@ export function Onboarding(props: {
               <InviteCode
                 inv={kidInv}
                 who={`${name} 폰에 넣을 코드`}
-                text={`${name} 폰에서 이 링크를 눌러요`}
+                text={inviteText(name, true)}
                 qrFirst
                 onRenew={(c) => setKidInv({ ...kidInv, ...c })}
               />
@@ -2037,6 +1988,29 @@ export function Onboarding(props: {
           </Screen>
         )
     }
+  }
+
+  /** OP11q 초대 코드 · QR(보호자를 부를 때) · 어른 환자 폰에 넣을 코드 */
+  function codeScreen(id: string, inv: Invite, set: (v: Invite) => void, who: string, next: () => void) {
+    return (
+      <TestScope id={id}>
+        <Screen
+          className="intro"
+          title=""
+          onBack={() => setWay(byAddress ? 'other' : 'kakao')}
+          progress={progress(4)}
+          fill={90}
+          steps={isOther ? undefined : SELF_STEPS}
+          footer={<Next label="다음" onClick={next} />}
+        >
+          <Ask
+            q={id === 'OP11q' ? '같이 챙길 가족을 초대해 주세요' : `${josa(name, '를')} 초대해 주세요`}
+            why="받은 폰에 넣은 뒤, 내가 확인하면 연결돼요"
+          />
+          <InviteCode inv={inv} who={who} text={inviteText(name)} onRenew={(c) => set({ ...inv, ...c })} />
+        </Screen>
+      </TestScope>
+    )
   }
 
   /** 설계 v4.1 R-03 OGM: 내 이름(person.display_name)과 관계(내 챙김 관계 guardian_name)를 쓰고 서버에 올린다 */

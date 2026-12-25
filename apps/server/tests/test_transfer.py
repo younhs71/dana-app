@@ -7,7 +7,7 @@ import sqlalchemy as sa
 
 from dana import rows
 from tests.test_admin_a0 import HOST, admin, token  # noqa: F401
-from tests.test_people_sync import Phone
+from tests.test_people_sync import Phone, join
 
 
 def _code(c, h):  # noqa: ANN001, ANN202
@@ -138,7 +138,7 @@ def test_invite_new_code_keeps_link(family):  # noqa: ANN001
     if new["code"] != inv["code"]:  # 앞 코드는 더 못 씀
         r = c.post("/v1/invites/accept", json={"code": inv["code"]}, headers=kidphone.h)
         assert r.status_code == 404
-    assert kidphone.post("/v1/invites/accept", {"code": new["code"]})["person_id"] == kid
+    assert join(kidphone, {"code": new["code"]})["person_id"] == kid
     # 쓴 초대는 새 코드를 받지 않는다 · 남의 초대도
     r = c.post(f"/v1/invites/{inv['invite_id']}/code", headers=mom.h)
     assert r.status_code == 404

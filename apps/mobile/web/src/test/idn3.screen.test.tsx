@@ -18,7 +18,7 @@ import { noteSettings } from '../data/settings'
 import { AccountScreen, AccountSheet } from '../screens/Account'
 import { Onboarding } from '../screens/Onboarding'
 import { Profile } from '../screens/Profile'
-import { makeCtx, renderWith, type Ctx } from './render'
+import { KID_PREVIEW, PREVIEW, makeCtx, renderWith, type Ctx } from './render'
 
 /** 묶음 IDN-3 Google 가입 · 쓰던 기록 불러오기(B4 v4.49 · 시나리오 IDN 새 행). 서버와 Google 창은 가짜 Account */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -206,10 +206,11 @@ describe('보호자 가입(OG1 · OGW)', () => {
     expect(a.restore).toHaveBeenCalledWith('t1')
     expect(a.link).not.toHaveBeenCalled()
   })
-  it('IT-AC-014E: 스위치가 꺼져 있으면 옛 초대 길 그대로 — OG1은 코드, 초대를 받았어요는 바로 코드 · QR. 이어진 뒤 가입', async () => {
+  it('IT-AC-014E: 스위치가 꺼져 있으면 옛 초대 길 그대로 — OG1은 코드, 초대를 받았어요는 바로 코드 · QR. 확인해 둔 계정으로 수락', async () => {
     const a = fake()
-    const accept = vi.fn(async () => ({ person_id: 'p1', me: 'g1', role: 'guardian_phone' }))
-    const ctx = makeCtx({ ...offlineInvites, accept }, a)
+    const accept = vi.fn(async () => ({ state: 'waiting' }) as const)
+    const preview = vi.fn(async () => PREVIEW)
+    const ctx = makeCtx({ ...offlineInvites, accept, preview }, a)
     renderWith(<Onboarding onDone={vi.fn()} />, ctx)
     await toOG1()
     await tap('OG1-agree')
@@ -217,9 +218,15 @@ describe('보호자 가입(OG1 · OGW)', () => {
     expect(at()).toBe('OGC')
     await type('OGC-code', '123456')
     await tap('OGC-next')
-    await waitFor(() => expect(at()).toBe('OGM'))
-    await waitFor(() => expect(a.link).toHaveBeenCalledWith(jwt))
-    expect((await ctx.store.select('consent', { person_id: 'g1' })).map((c) => c.kind)).toEqual(['account'])
+    await waitFor(() => expect(at()).toBe('OGL'))
+    // OG1에서 Google 확인과 개인정보 동의를 마쳤으니 이름만 적고 수락. 계정은 보낸 쪽이 확인할 때 서버가 잇는다
+    expect(screen.queryByTestId('OGL-agree')).toBeNull()
+    expect(screen.getByTestId('OGL-accept').textContent).toBe('수락')
+    await type('OGL-name', '서연')
+    await tap('OGL-accept')
+    await waitFor(() => expect(at()).toBe('OGAw'))
+    expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'guardian_phone', name: '서연', id_token: jwt })
+    expect(await ctx.store.select('person', {})).toEqual([])
   })
   it('초대를 받았어요(OGI): 스위치를 켜면 Google 먼저, 초대가 없으면 OGS → OGW / 약 등록부터', async () => {
     noteSettings({ family_requires_account: 1 })
@@ -280,7 +287,10 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     const a = fake()
     const accept = vi.fn(async () => ({ person_id: 'p1', role: 'patient_phone' }))
     const onDone = vi.fn()
-    renderWith(<Onboarding onDone={onDone} />, makeCtx({ ...offlineInvites, accept }, a))
+    renderWith(
+      <Onboarding onDone={onDone} />,
+      makeCtx({ ...offlineInvites, accept, preview: async () => KID_PREVIEW }, a),
+    )
     await toO03g()
     await tap('O03g-next')
     await tap('O03g-back')

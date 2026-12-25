@@ -189,7 +189,7 @@ def erase(db: Session, actor: Actor, person_id: str) -> datetime:
                 sa.or_(inv.c.person_id == person_id, inv.c.accepted_person == person_id, inv.c.created_by == person_id),
                 inv.c.status.in_(("open", "accepted")),
             )
-            .values(status="cancelled")
+            .values(status="cancelled", accepted_name=None)
         )
         for dev in db.scalars(sa.select(Device).where(Device.person_id == person_id)):
             dev.revoked_at = now

@@ -167,7 +167,10 @@ describe('D-1226-04 QR 찍기에서 뒤로', () => {
     await flush()
   }
   it('초대 코드: 카메라가 열렸다 돌아오면 안내 없음 · 못 열면 안내 · 다시 찍거나 번호를 쓰면 지움', async () => {
-    renderWith(<InviteAccept link={null} onBack={vi.fn()} onDone={vi.fn()} />, makeCtx())
+    renderWith(
+      <InviteAccept link={null} onBack={vi.fn()} onDone={vi.fn()} onWaiting={vi.fn()} onNone={vi.fn()} />,
+      makeCtx(),
+    )
     const scan = (await screen.findByText('QR 찍기')).getAttribute('data-testid')!
     bridge.scanQr.mockImplementationOnce(backFromCamera)
     await tap(scan)

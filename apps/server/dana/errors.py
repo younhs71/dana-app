@@ -70,6 +70,8 @@ NEED_ACCOUNT = (409, "FAM0012", "가족과 연결하려면 Google 계정 연결�
 INVITE_DAILY = (429, "FAM0013", "오늘 보낼 수 있는 Google 주소 초대를 모두 보냈습니다")
 INVITE_SELF = (422, "FAM0014", "내 Google 주소로는 초대할 수 없습니다")
 INVITE_ADDRESS = (422, "FAM0015", "Google 주소 형식이 아닙니다")
+# 카톡 링크 초대(명세 v4.54): 보낸 쪽 확인 단계를 모르는 옛 화면의 수락. 연결하지 않고 초대도 쓰지 않는다
+INVITE_OLD_APP = (409, "FAM0016", "앱 화면이 옛 판입니다(앱을 껐다 켠 뒤 다시)")
 # Google 가입 · 쓰던 기록 불러오기(묶음 IDN-1, 설계 v4.1 5.2 · 데이터 사전 v4.23)
 IDN_TOKEN_BAD = (401, "IDN0001", "Google 계정 확인에 실패했습니다(토큰 검증 실패)")
 IDN_TAKEN = (409, "IDN0002", "이 Google 계정은 이미 다른 기록에 연결돼 있습니다")

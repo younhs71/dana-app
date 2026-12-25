@@ -11,7 +11,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.test_pair_rule import _invite, _patient
-from tests.test_people_sync import Phone, add_med_and_schedule, consent_all, rows_of
+from tests.test_people_sync import Phone, add_med_and_schedule, consent_all, join, rows_of
 
 
 @pytest.fixture()
@@ -222,7 +222,7 @@ def test_switch_refused_for_family_or_other_role(idn):  # noqa: ANN001
     link(old, "sub-haneul")
     pat, me = _patient(idn)
     mom = Phone(idn)
-    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})["me"]
+    gid = join(mom, {"link_token": _invite(pat, me)["link_token"]})["me"]
     for phone, who in ((pat, me), (mom, gid)):
         r = call(phone, "POST", "/v1/identity/google", {"id_token": tok("sub-haneul")})
         assert r.status_code == 409 and r.json()["code"] == "IDN0002" and r.json()["can_return"] is False
@@ -259,7 +259,7 @@ def test_patient_and_guardian_each_link_and_restore_keeps_link(idn):  # noqa: AN
     pat, me = _patient(idn)
     add_med_and_schedule(pat, me)
     mom = Phone(idn)
-    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})["me"]
+    gid = join(mom, {"link_token": _invite(pat, me)["link_token"]})["me"]
     link(pat, "sub-haneul")
     link(mom, "sub-mom")
     # 가족과 이어진 동안은 끊을 수 없다(P-7g: 가족 연결 해제와 계정 끊기는 다른 동작)
@@ -318,7 +318,7 @@ def test_child_phone_cannot_link(idn):  # noqa: ANN001
     consent_all(mom, kid, child=True)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)
     child = Phone(idn)
-    child.post("/v1/invites/accept", {"code": inv["code"]})
+    join(child, {"code": inv["code"]})
     r = call(child, "POST", "/v1/identity/google", {"id_token": tok("sub-kid")})
     assert r.status_code == 403 and r.json()["code"] == "IDN0007"
     assert link(mom, "sub-mom")["linked"] is True

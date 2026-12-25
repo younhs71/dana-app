@@ -4,7 +4,7 @@
 - text_size는 small · normal · large만. 세 칸 모두 비면(null) 그 폰의 X5 · X6 값을 따른다.
 """
 
-from tests.test_people_sync import Phone, _child_phone, consent_all, rows_of, share_ok, up
+from tests.test_people_sync import Phone, _child_phone, consent_all, join, rows_of, share_ok, up
 
 
 def _ps(phone: Phone, pid: str) -> dict:
@@ -37,7 +37,7 @@ def test_view_guardian_and_child_phone_cannot(family):  # noqa: ANN001
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
-    dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    join(dad, {"code": inv["code"], "name": "아빠"})
     ps = _ps(dad, kid)
     assert dad.push(up("person_setting", {**ps, "fullscreen_alarm": True}, ps["version"]))[0]["status"] == "forbidden"
     child = _child_phone(family)

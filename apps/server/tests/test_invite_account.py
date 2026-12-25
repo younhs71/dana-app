@@ -5,14 +5,14 @@
 """
 
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
 from tests.test_admin_a0 import get, token
 from tests.test_identity_idn1 import call, idn, link, tok  # noqa: F401
 from tests.test_pair_rule import _patient
-from tests.test_people_sync import Phone, add_med_and_schedule, consent_all, rows_of, share_ok
+from tests.test_people_sync import Phone, add_med_and_schedule, consent_all, join, rows_of, share_ok
 
 MOM = "seoyeon@example.com"
 
@@ -50,7 +50,8 @@ def _guardian(c, sub: str, *, virtual: bool = True, kind: str = "none") -> tuple
     me = p.post("/v1/me/person", {"display_name": "서연"}, 201)["person_id"]
     kid = None
     if virtual:
-        body = {"display_name": "하늘이", "birth_year": 1990, "guardian_name": "엄마", "phone_kind": kind}
+        born = date.today().year - 10 if kind == "child" else 1990
+        body = {"display_name": "하늘이", "birth_year": born, "guardian_name": "엄마", "phone_kind": kind}
         kid = p.post("/v1/people", body, 201)["person_id"]
         share_ok(p, kid)
         consent_all(p, kid)
@@ -262,7 +263,7 @@ def test_switch_only_asks_when_making_a_new_invite(idn):  # noqa: ANN001, F811
     share_ok(pat, me)
     inv = pat.post("/v1/invites", {"person_id": me, "role": "guardian_phone", "relation": "엄마"}, 201)
     mom = Phone(idn)
-    mom.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    join(mom, {"link_token": inv["link_token"]})
     _set_knob("family_requires_account", 1)
     assert call(mom, "GET", f"/v1/people/{me}/phones").status_code == 200
     share_ok(pat, me)
@@ -283,7 +284,7 @@ def test_child_phone_needs_no_account_even_with_the_switch(idn):  # noqa: ANN001
     ]
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)
     phone = Phone(idn)
-    assert phone.post("/v1/invites/accept", {"code": inv["code"]})["person_id"] == kid
+    assert join(phone, {"code": inv["code"]})["person_id"] == kid
     assert _inbox(phone) == {"incoming": [], "waiting": [], "sent": [], "need_token": False}
     body = {"person_id": kid, "role": "guardian_phone", "target_email": MOM}
     phone.post("/v1/invites", body, 403)
@@ -440,7 +441,7 @@ def test_patient_accepts_and_chooses(idn, pick):  # noqa: ANN001, F811
     dad = Phone(idn)  # 환자와 먼저 이어져 있던 다른 보호자
     share_ok(pat, me)
     inv = pat.post("/v1/invites", {"person_id": me, "role": "guardian_phone", "relation": "아빠"}, 201)
-    dad.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    join(dad, {"link_token": inv["link_token"]})
     iid = _invite(mom, virtual, "haneul@example.com", role="patient_phone")["invite_id"]
     assert _accept(pat, iid)["state"] == "choose"
     if pick == "mine":

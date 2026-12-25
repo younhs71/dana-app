@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from tests.test_pair_rule import _invite, _patient
-from tests.test_people_sync import Phone, add_med_and_schedule, iso, nid, rows_of, up
+from tests.test_people_sync import Phone, add_med_and_schedule, iso, join, nid, rows_of, up
 
 SEOUL = ZoneInfo("Asia/Seoul")
 
@@ -28,7 +28,7 @@ def test_visit_eve_and_end_soon_reach_guardian(client, monkeypatch):  # noqa: AN
     pat, me = _patient(client)
     add_med_and_schedule(pat, me)  # 오늘부터 7일분 → 끝나는 날 = 오늘 + 6
     mom = Phone(client)
-    mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})
+    join(mom, {"link_token": _invite(pat, me)["link_token"]})
     today = date.today()
     visit_at = datetime.combine(today + timedelta(days=1), datetime.min.time().replace(hour=10, minute=30), SEOUL)
     res = pat.push(

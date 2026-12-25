@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 from dana import rows
 from tests.test_pair_rule import _invite, _patient
-from tests.test_people_sync import Phone, add_med_and_schedule, rows_of
+from tests.test_people_sync import Phone, add_med_and_schedule, join, rows_of
 
 
 def _pair(client):  # noqa: ANN001, ANN202
@@ -19,7 +19,7 @@ def _pair(client):  # noqa: ANN001, ANN202
     add_med_and_schedule(pat, me)
     inv = _invite(pat, me)
     mom = Phone(client)
-    gid = mom.post("/v1/invites/accept", {"link_token": inv["link_token"]})["me"]
+    gid = join(mom, {"link_token": inv["link_token"]})["me"]
     return pat, me, mom, gid
 
 
@@ -61,7 +61,7 @@ def test_invite_is_family_and_link_page_shows_code(client):  # noqa: ANN001
     shown = re.search(r"(\d{3}) (\d{3})</p>", page)
     assert shown
     mom = Phone(client)
-    out = mom.post("/v1/invites/accept", {"code": shown.group(1) + shown.group(2), "expect": "guardian_phone"})
+    out = join(mom, {"code": shown.group(1) + shown.group(2), "expect": "guardian_phone"})
     assert out["role"] == "guardian_phone"
     # 쓴 초대 페이지는 코드를 보이지 않는다
     assert "이미 썼거나" in client.get(f"/i/{inv['link_token']}").text
@@ -74,9 +74,11 @@ def test_invite_preview_and_accept_name(client):  # noqa: ANN001
     inv = _invite(pat, me)
     mom = Phone(client)
     pv = mom.post("/v1/invites/preview", {"link_token": inv["link_token"]})
-    assert pv == {"role": "guardian_phone", "person_name": "하늘이", "relation": "엄마", "permission": "manage"}
+    assert pv["state"] == "open" and not pv["at_once"]
+    assert (pv["role"], pv["person_name"], pv["from"]) == ("guardian_phone", "하늘이", "하늘이")
+    assert (pv["relation"], pv["permission"], pv["alert_mode"]) == ("엄마", "manage", "missed")
     # 미리보기는 초대를 쓰지 않는다 — 코드로 받아도 환자 이름이 같이 온다
-    out = mom.post("/v1/invites/accept", {"code": inv["code"], "expect": "guardian_phone"})
+    out = join(mom, {"code": inv["code"], "expect": "guardian_phone"})
     assert out["person_name"] == "하늘이"
     # 쓴 초대 · 없는 링크는 미리보기도 막힌다
     assert mom.c.post("/v1/invites/preview", json={"link_token": inv["link_token"]}, headers=mom.h).status_code >= 400
@@ -92,9 +94,7 @@ def test_code_only_in_its_role_path(client):  # noqa: ANN001
     r = client.post("/v1/invites/accept", json={"code": inv["code"], "expect": "patient_phone"}, headers=other.h)
     assert r.status_code == 404 and r.json()["code"] == "FAM0003"
     assert _invite_row(inv["link_token"]).status == "open"
-    assert (
-        other.post("/v1/invites/accept", {"code": inv["code"], "expect": "guardian_phone"})["role"] == "guardian_phone"
-    )
+    assert join(other, {"code": inv["code"], "expect": "guardian_phone"})["role"] == "guardian_phone"
 
 
 @pytest.mark.scenario("IT-V4-043E")
@@ -105,7 +105,7 @@ def test_patient_path_code_joins_virtual_patient(client):  # noqa: ANN001
     kid = mom.post("/v1/people", {"display_name": "하늘이", "birth_year": 1990, "relation": "child"}, 201)["person_id"]
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)
     pat = Phone(client)
-    out = pat.post("/v1/invites/accept", {"code": inv["code"], "expect": "patient_phone"})
+    out = join(pat, {"code": inv["code"], "expect": "patient_phone"})
     assert out["person_id"] == kid and out["role"] == "patient_phone"
     people = {p["id"] for p in rows_of(pat.pull_all(), "person")}
     assert kid in people and gid in people

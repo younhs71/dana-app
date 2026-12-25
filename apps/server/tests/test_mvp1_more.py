@@ -6,7 +6,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.test_family_erase import _dad
-from tests.test_people_sync import Phone, rows_of, up
+from tests.test_people_sync import Phone, join, rows_of, up
 
 
 def _db():  # noqa: ANN202
@@ -70,6 +70,6 @@ def test_move_to_new_phone(client):  # noqa: ANN001
     me = old.post("/v1/me/person", {"display_name": "민지", "birth_year": 1995, "relation": "self"}, 201)["person_id"]
     inv = old.post("/v1/invites", {"person_id": me, "role": "patient_phone"}, 201)
     new = Phone(client)
-    out = new.post("/v1/invites/accept", {"code": inv["code"]})
+    out = join(new, {"code": inv["code"]})
     assert out["person_id"] == me and out["me"] == me
     assert me in {p["id"] for p in rows_of(new.pull_all(), "person")}

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Onboarding } from '../screens/Onboarding'
 import { InviteError, INVITE_ERRORS, offlineInvites, type Invites } from '../data/invites'
 import { NeedNetwork } from '../data/people'
-import { makeCtx, renderWith } from './render'
+import { KID_PREVIEW, PREVIEW, makeCtx, renderWith } from './render'
 
 /** 시나리오 단위 자동 시험(인트로 · 보호자 길 · 초대 코드): 시험 제목에 시나리오 ID를 둔다 */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -202,9 +202,14 @@ describe('동의(OP5a, 명세 v4.21: OP5를 합쳐 늘 나옴)', () => {
 })
 
 describe('초대 코드 연결(OGC)', () => {
-  const invitesOf = (accept: Invites['accept']): Invites => ({ ...offlineInvites, accept })
-  async function toOGC(accept: Invites['accept'], onDone = vi.fn()) {
-    renderWith(<Onboarding onDone={onDone} />, makeCtx(invitesOf(accept)))
+  const invitesOf = (accept: Invites['accept'], preview = KID_PREVIEW): Invites => ({
+    ...offlineInvites,
+    accept,
+    preview: async () => preview,
+  })
+  async function toOGC(accept: Invites['accept'], preview = KID_PREVIEW) {
+    const onDone = vi.fn()
+    renderWith(<Onboarding onDone={onDone} />, makeCtx(invitesOf(accept, preview)))
     await tap('O00-next')
     await tap('O01-next')
     await tap('O02-next')
@@ -233,14 +238,18 @@ describe('초대 코드 연결(OGC)', () => {
     await act(async () => release({ person_id: 'p1', role: 'patient_phone' }))
     expect(accept).toHaveBeenCalledTimes(1)
   })
-  it('UT-OGC-08: 연결하기 → 보호자 폰으로 연결 → OGM(보호자 이름, 설계 v4.1 R-03)', async () => {
-    const accept = ok('guardian_phone')
-    await toOGC(accept)
+  it('UT-OGC-08: 코드 → OGL(누가 불렀는지 · 내 이름) → 수락 → 보낸 쪽 확인을 기다림(명세 v4.54)', async () => {
+    const accept = vi.fn(async () => ({ state: 'waiting' }) as const)
+    await toOGC(accept, PREVIEW)
     await type('OGC-code', '123456')
     await tap('OGC-next')
-    await waitFor(() => expect(at()).toBe('OGM'))
+    await waitFor(() => expect(at()).toBe('OGL'))
+    expect(accept).not.toHaveBeenCalled()
+    await type('OGL-name', '서연')
+    await tap('OGL-accept')
+    await waitFor(() => expect(at()).toBe('OGAw'))
     // 정의 v4.2 1.1: 보호자 길 코드는 보호자 초대만
-    expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'guardian_phone' })
+    expect(accept).toHaveBeenCalledWith({ code: '123456', expect: 'guardian_phone', name: '서연' })
   })
   it('UT-OGC-09 · IT-V4-043E: 초대를 받았어요 › 코드 → 폰 연결 초대로 이어지고 인트로 끝(아이 화면 K1 · 가상 환자 방)', async () => {
     const accept = ok('patient_phone')

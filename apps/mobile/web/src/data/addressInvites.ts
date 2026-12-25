@@ -20,6 +20,8 @@ export interface Incoming {
   person_name: string
   relation: string
   alert_mode: AlertMode
+  /** 링크 초대: 처음 값은 대신 적기(manage) */
+  permission?: string
   expires_at: string
 }
 
@@ -36,6 +38,8 @@ export interface Sent {
   person_id: string
   role: PhoneRole
   state: 'waiting' | 'confirm'
+  /** 보낸 길: 링크 · QR · 코드(link)는 X7L에서 다시 보낼 수 있다 */
+  via?: 'link' | 'account'
   relation: string
   person_name: string
   hint: string | null
@@ -68,6 +72,8 @@ export interface Linked {
   person_name: string
   role?: PhoneRole
   relation?: string
+  /** 수락할 때 적은 내 이름(있으면 OGM을 건너뛴다) */
+  my_name?: string
   /** 내가 고른 것과 다르게 환자가 정함 */
   changed?: boolean
   kept?: 'mine' | 'theirs' | null
@@ -156,7 +162,8 @@ export function demoAddressInvites(kind: string | null): AddressInvites {
     state: kind === 'wait' ? 'waiting' : 'confirm',
     relation: '엄마',
     person_name: '하늘이',
-    hint: 'se***@gmail.com',
+    via: 'link',
+    hint: kind === 'wait' ? null : 'se***@gmail.com',
     expires_at: until,
     ...(kind === 'wait' ? {} : { accepted_name: '서연' }),
     ...(kind === 'pick' ? { choice: { pick: 'mine', mine: theirs, theirs: mine, can_change: true } } : {}),

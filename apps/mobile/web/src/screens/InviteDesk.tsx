@@ -10,7 +10,12 @@ import { AckSheet, endText, InviteNotice, Received, useInbox, WaitConfirm } from
  * 이미 다나를 쓰는 폰의 초대(묶음 IDN-4): 앱을 열거나 돌아올 때 받은 초대가 있으면 OGA, 내가 보낸 초대를 상대가 수락했으면
  * ACK를 한 번 띄운다. 닫으면 이번에 켠 동안은 다시 띄우지 않는다(연결 관리 X7L에는 남아 있다).
  */
-export function useInviteDesk(active: boolean): { page: ReactNode; sheet: ReactNode } {
+export function useInviteDesk(active: boolean): {
+  page: ReactNode
+  sheet: ReactNode
+  /** 링크 · 코드로 받은 초대(OGL)를 수락함 → 기다리는 화면 */
+  accepted: (inv: Incoming) => void
+} {
   const app = useApp()
   const { box, reload } = useInbox()
   const [closed, setClosed] = useState<string[]>([])
@@ -54,6 +59,10 @@ export function useInviteDesk(active: boolean): { page: ReactNode; sheet: ReactN
     }
   }, [box, wait, address])
 
+  const accepted = (inv: Incoming) => {
+    waitFor({ id: inv.invite_id, intro: false })
+    setWait(inv)
+  }
   const done = () => {
     close(...(offers ?? []).map((x) => x.invite_id))
     setOffers(null)
@@ -69,8 +78,7 @@ export function useInviteDesk(active: boolean): { page: ReactNode; sheet: ReactN
         onNone={done}
         onAccepted={(inv) => {
           done()
-          waitFor({ id: inv.invite_id, intro: false })
-          setWait(inv)
+          accepted(inv)
         }}
       />
     )
@@ -92,5 +100,5 @@ export function useInviteDesk(active: boolean): { page: ReactNode; sheet: ReactN
       />
     )
   )
-  return { page, sheet }
+  return { page, sheet, accepted }
 }
