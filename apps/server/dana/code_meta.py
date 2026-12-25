@@ -167,7 +167,11 @@ _put(
 )
 _put(
     "invite.alert_mode",
-    [("missed", "약을 안 먹었을 때만", "기본값 · 약 시각이 지나도 기록이 없을 때"), ("every", "매번"), ("off", "받지 않음")],
+    [
+        ("missed", "약을 안 먹었을 때만", "기본값 · 약 시각이 지나도 기록이 없을 때"),
+        ("every", "매번"),
+        ("off", "받지 않음"),
+    ],
 )
 _put("life_time.slot", _SLOT)
 _put("busy_window.kind", [("work", "일"), ("school", "학교")])
