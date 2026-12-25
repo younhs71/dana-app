@@ -127,6 +127,7 @@ MN1c,카메라 (화면 가득 · 더 찍기),APP-MN1c,신규,B3,,UT-MN1c-V01 UT-
 MN2,#2 읽는 중 (스캔 · 글자 읽기),APP-MN2,신규,B3,,UT-MN2-V01 UT-MN2-V02 UT-MN2-V03 UT-MN2-V04,4,0,0,,,,
 MN2e,읽지 못했을 때 (ER-01·02·14),APP-MN2e,신규,B3,,UT-MN2e-V01 UT-MN2e-V02 UT-MN2e-V03,3,0,0,,,,
 MN31,#3-1 읽은 결과 (명확),APP-MN31,신규,B3,MedNew.tsx medDraft.ts,UT-MN31-V01 UT-MN31-V02 UT-MN31-V03 UT-MN31-V04 UT-MN31-V05 UT-MN31-V06,6,0,0,,,,"D-B3-05(12/18): 같은 약 여러 줄 → 약 하나·줄별 며칠분(data/medDraft.ts mergeSame·lineDays, envelope.ts readUsage, sameDrugLines.test.ts)"
+MN31o,읽은 결과 · 오래된 봉투,APP-MN31,신규,오래된 봉투,MedNew.tsx medDraft.ts(oldEnvelope),UT-MN31o-V01 UT-MN31o-V02 UT-MN31o-V03 UT-MN31o-V04 UT-MN31o-V05 IT-R-022E,6,0,0,,,,B4 v4.58 · 명세 v4.52(12/25) 신규 · MN31의 상태 · 시험 mn31o.screen.test.tsx
 MN32,#3-2 읽은 결과 (불명확),APP-MN32,신규,B3,MedNew.tsx medDraft.ts,UT-MN32-V01 UT-MN32-V02 UT-MN32-V03,3,0,0,,,,D-B3-05(12/18): ER-16 코드·함량 맞으면 안 묻기·읽은 함량 칩 먼저(data/drugDict.ts siblings·strengthSure)
 MN321,#3-2-1 약 추가 · 설정 (공통 시트),APP-MN321,신규,B3,MedNew.tsx med.css,UT-MN321-V01 UT-MN321-V02 UT-MN321-V03,3,0,0,,,,"D-B3-05(12/18): 제목·이름 칩 짧은 이름, 며칠분 고치면 줄별 값 지움"
 MN321a,#3-2-1a 직접 입력 · 특수 주기,APP-MN321a,신규,B3,MedNew.tsx TimeSheet.tsx,UT-MN321a-V01 UT-MN321a-V02 UT-TP1-11 UT-TP1-09,4,0,0,,,,"G-C2 시각 고르기 → TP1 시트(＋ 시각)(B4 v4.8, 명세 v4.11)"
