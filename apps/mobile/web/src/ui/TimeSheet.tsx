@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fromWheel, hourPm, later, shiftTime, start5, toMin, wheelOf } from '../app/timePick'
+import { fromMin, fromWheel, hourPm, later, shiftTime, start5, toMin, wheelOf } from '../app/timePick'
 import { Sheet } from './kit'
 import { logChange, noteStep, startSteps, takeSteps } from '../data/changeLog'
 
@@ -102,6 +102,8 @@ export type TimeSheetProps = {
   value: string
   /** TP1c 지난 시각만: 이 시각('HH:MM')보다 뒤는 회색 · 안 눌림 · 숫자로 적어도 안 넘어감 */
   max?: string | null
+  /** TP1c 끝난 시각(S1 · R3 '언제 나았어요?'): 고를 수 있는 시각만 true. 나머지는 회색 · 안 눌림 */
+  allow?: (t: string) => boolean
   /** 화면 이름표(TP1 · TP1b · TP1c) */
   screenId?: string
   onPick: (t: string) => void
@@ -111,8 +113,8 @@ export type TimeSheetProps = {
 export function TimeSheet(props: TimeSheetProps) {
   const [value, setValue] = useState(() => start5(props.value, props.max))
   const w = wheelOf(value)
-  const tooLate = (t: string) => later(t, props.max)
-  const id = props.screenId ?? (props.max ? 'TP1c' : 'TP1')
+  const tooLate = (t: string) => later(t, props.max) || (props.allow ? !props.allow(t) : false)
+  const id = props.screenId ?? (props.max || props.allow ? 'TP1c' : 'TP1')
   // 진단 기록(R-1220-04): 연 값 → 휠 · ±분으로 바뀐 차례 → 정하기를 남긴다(약 이름 · 제목 글은 넣지 않음)
   useEffect(() => startSteps(id, value), []) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (t: string, how: string) => {
@@ -120,24 +122,33 @@ export function TimeSheet(props: TimeSheetProps) {
     noteStep(`${how} ${t}`)
     setValue(t)
   }
-  const maxMin = props.max ? toMin(props.max) : Infinity
   const hour24 = (pm: boolean, h12: number) => (h12 % 12) + (pm ? 12 : 0)
+  // 한 시간 · 반나절 안의 5분 칸 가운데 고를 수 있는 것
+  const open = (from: number, to: number) =>
+    Array.from({ length: (to - from) / 5 }, (_, i) => fromMin(from + i * 5)).filter((t) => !tooLate(t))
+  const hourOpen = (h: number) => open(h * 60, h * 60 + 60)
+  /** 시 · 오전/오후를 바꾼 자리가 막혔으면 그 안에서 고를 수 있는 가장 가까운 칸으로(끝난 시각에서만) */
+  const near = (t: string, from: number, to: number) => {
+    if (!props.allow || !tooLate(t)) return t
+    const gap = (x: string) => Math.abs(toMin(x) - toMin(t))
+    return open(from, to).sort((a, b) => gap(a) - gap(b))[0] ?? t
+  }
 
   const ampmItems: Item[] = [
-    { key: 'am', label: '오전', value: 0, off: false },
-    { key: 'pm', label: '오후', value: 1, off: 12 * 60 > maxMin },
+    { key: 'am', label: '오전', value: 0, off: open(0, 720).length === 0 },
+    { key: 'pm', label: '오후', value: 1, off: open(720, 1440).length === 0 },
   ]
   const hourItems: Item[] = Array.from({ length: 12 }, (_, i) => i + 1).map((h) => ({
     key: String(h),
     label: `${h}시`,
     value: h,
-    off: hour24(w.pm, h) * 60 > maxMin,
+    off: hourOpen(hour24(w.pm, h)).length === 0,
   }))
   const minItems: Item[] = Array.from({ length: 12 }, (_, i) => i * 5).map((m) => ({
     key: String(m),
     label: `${m}분`,
     value: m,
-    off: hour24(w.pm, w.h12) * 60 + m > maxMin,
+    off: tooLate(fromMin(hour24(w.pm, w.h12) * 60 + m)),
   }))
   const curMin = Number(value.slice(3, 5))
 
@@ -152,7 +163,12 @@ export function TimeSheet(props: TimeSheetProps) {
           items={ampmItems}
           sel={w.pm ? 1 : 0}
           cyclic={false}
-          onPick={(v) => pick(fromWheel({ pm: v === 1, h12: w.h12, m: curMin }), `ampm ${v === 1 ? 'pm' : 'am'}`)}
+          onPick={(v) =>
+            pick(
+              near(fromWheel({ pm: v === 1, h12: w.h12, m: curMin }), v * 720, v * 720 + 720),
+              `ampm ${v === 1 ? 'pm' : 'am'}`,
+            )
+          }
         />
         <WheelCol
           id={id}
@@ -160,13 +176,12 @@ export function TimeSheet(props: TimeSheetProps) {
           items={hourItems}
           sel={w.h12}
           cyclic
-          onPick={(v, how) =>
+          onPick={(v, how) => {
             // 굴려서 11시 ↔ 12시를 넘으면 오전/오후도 같이(R-1220-04). 행을 눌러 고르면 누른 그대로
-            pick(
-              fromWheel({ pm: how === 'scroll' ? hourPm(w.pm, w.h12, v) : w.pm, h12: v, m: curMin }),
-              `hour ${v} ${how}`,
-            )
-          }
+            const pm = how === 'scroll' ? hourPm(w.pm, w.h12, v) : w.pm
+            const from = hour24(pm, v) * 60
+            pick(near(fromWheel({ pm, h12: v, m: curMin }), from, from + 60), `hour ${v} ${how}`)
+          }}
         />
         <WheelCol
           id={id}

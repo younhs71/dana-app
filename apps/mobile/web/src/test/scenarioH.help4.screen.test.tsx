@@ -99,6 +99,7 @@ describe('공통 "문제 알리기 ›"', () => {
     const { selfCtx } = await import('./scenarioKit')
     const { ctx, me } = await selfCtx()
     await ask(ctx, me, 'SC12', '알림이 늦게 올 수 있어요', 'SC12:2026-12')
+    ctx.store.alarmStatus = async () => ({ notifications: true, exactAlarm: false })
     const l = listen()
     renderWith(room(), ctx, me, me)
     await flush()

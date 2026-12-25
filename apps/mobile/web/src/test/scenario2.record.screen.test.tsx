@@ -77,17 +77,20 @@ describe('S1 아픈 곳 기록 (2차)', () => {
     const at = Date.parse(String((await ctx.store.select('symptom_record', { person_id: me }))[0].started_at))
     expect(Math.abs(t0 - at - 30 * 60_000)).toBeLessThan(5_000)
   })
-  it('UT-S1-10: 얼마나 오래 "아직 아파요" → 길이 모름(duration_unknown)으로 저장', async () => {
+  it('UT-S1-10: 처음 고른 것은 지금 · 잠깐, "1시간" → 60분, "오늘 아침" · "아직 아파요"는 없음', async () => {
     const { ctx, me } = await s1()
     await click(screen.getByText('머리'))
     await click(screen.getByText('보통'))
-    await click(screen.getByTestId('S1-lasted'))
-    await click(screen.getByText('아직 아파요'))
+    expect(screen.getByRole('button', { name: '지금' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '잠깐' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('오늘 아침')).toBeNull()
+    expect(screen.queryByText('아직 아파요')).toBeNull()
+    await click(screen.getByRole('button', { name: '1시간' }))
     await click(recordBtn())
     await waitFor(async () => expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1))
     const r = (await ctx.store.select('symptom_record', { person_id: me }))[0]
-    expect(r.duration_unknown).toBe(true)
-    expect(r.duration_min ?? null).toBeNull()
+    expect(r.duration_min).toBe(60)
+    expect(r.duration_unknown).toBe(false)
   })
   it('UT-S1-11: 보호자 폰에서 저장 → 대신 적은 기록(entered_via=guardian)', async () => {
     const { ctx, me } = await selfCtx()

@@ -66,7 +66,7 @@ describe('R1 지난 기록 · 하루', () => {
     await click(screen.getByRole('button', { name: '다음 주 ›' }))
     expect(text()).toContain(`${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일`) // 오늘을 넘지 않고 돌아옴
   })
-  it('UT-R1-06: 증상 줄 = 곳 · 시각 · 세기 · "n분쯤"/"얼마나 오래인지 모름" · 직접 적음/대신 · 고침', async () => {
+  it('UT-R1-06: 증상 줄 = 곳 · 시각 · 세기 · "n분간"/"얼마나 오래인지 모름" · 직접 적음/대신 · 고침', async () => {
     const { ctx, me } = await selfCtx()
     await record(ctx, me, { place_name: '머리', duration_min: 20 })
     await record(ctx, me, { place_name: '배', duration_min: null, duration_unknown: true })
@@ -76,7 +76,7 @@ describe('R1 지난 기록 · 하루', () => {
     const rows = Array.from(document.querySelectorAll('.r1-sick')).map((r) => r.textContent ?? '')
     const head = rows.find((r) => r.includes('머리'))!
     expect(head).toMatch(/머리 · .+/)
-    expect(head).toContain('20분쯤')
+    expect(head).toContain('20분간')
     expect(head).toContain('직접 적음')
     expect(rows.find((r) => r.includes('배'))!).toContain('얼마나 오래인지 모름')
     const proxy = rows.find((r) => r.includes('목'))!

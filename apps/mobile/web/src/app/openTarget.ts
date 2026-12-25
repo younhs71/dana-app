@@ -1,0 +1,43 @@
+import { useEffect } from 'react'
+import { localSet } from '../data/localPrefs'
+import { nowDate } from './clock'
+
+/**
+ * D-1225-03 폰 알림을 눌러 열었을 때 갈 곳(명세: 그 대화방). 네이티브 MainActivity가 window.__danaOpen으로 건넨다.
+ * room:{사람 id} · room:me · news(다나 소식 C12) · help(도움·문의 X10). 모르는 글이면 null
+ */
+export type OpenTo = { room: string } | 'news' | 'help'
+
+export function parseOpen(target: string, me: string | null): OpenTo | null {
+  if (target === 'news' || target === 'help') return target
+  if (!target.startsWith('room:')) return null
+  const id = target.slice(5)
+  const room = id === 'me' ? me : id
+  return room ? { room } : null
+}
+
+declare global {
+  interface Window {
+    __danaOpen?: (target: string) => boolean
+  }
+}
+
+/** 화면이 떠 있는 동안만 받는다. true = 받았음(폰은 받을 때까지 다시 건넨다) */
+export function useOpenTarget(go: (target: string) => void) {
+  useEffect(() => {
+    window.__danaOpen = (target) => {
+      go(target)
+      return true
+    }
+    return () => {
+      delete window.__danaOpen
+    }
+  })
+}
+
+/** 다나 소식 · 도움·문의를 본 때를 폰에 적는다 → 앱을 나갈 때 읽은 알림을 거둔다(옛 APK는 모르는 열쇠라 지나감) */
+export function useSeen(key: 'seen_news' | 'seen_help') {
+  useEffect(() => {
+    localSet(key, String(nowDate().getTime())).catch(() => undefined)
+  }, [key])
+}

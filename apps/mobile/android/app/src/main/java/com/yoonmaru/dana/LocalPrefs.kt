@@ -8,10 +8,11 @@ import com.yoonmaru.dana.db.DanaDb
  * - capture_block: 화면 캡처 막기(FR-PLT-004). 없으면 빌드 설정 CAPTURE_BLOCK_DEFAULT
  * - ring: 울리는 방식 sv(소리+진동) · v(진동만) · s(소리만) (FR-NTF-014)
  * - pre_min · again_min: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤 (FR-NTF-015)
+ * - seen_news · seen_help: 다나 소식 · 도움·문의를 마지막으로 본 때(epoch ms) — 읽은 알림 거두기(OpenTarget)
  * - family_phones: 급할 때 걸 가족 번호 3명까지(JSON, FR-SHR-011)
  */
 object LocalPrefs {
-    val KEYS = setOf("capture_block", "ring", "pre_min", "again_min", "family_phones")
+    val KEYS = setOf("capture_block", "ring", "pre_min", "again_min", "family_phones", "seen_news", "seen_help")
     val ALARM_KEYS = setOf("ring", "pre_min", "again_min")
     val RINGS = setOf("sv", "v", "s")
     val PRE_MINS = setOf(5, 10, 15, 30)

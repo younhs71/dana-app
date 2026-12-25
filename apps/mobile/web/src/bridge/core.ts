@@ -19,7 +19,7 @@ export interface Dose {
   movedAt: string | null
 }
 
-export type LocalKey = 'capture_block' | 'ring' | 'pre_min' | 'again_min' | 'family_phones'
+export type LocalKey = 'capture_block' | 'ring' | 'pre_min' | 'again_min' | 'family_phones' | 'seen_news' | 'seen_help'
 
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
