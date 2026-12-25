@@ -104,6 +104,17 @@ describe('지난 기록 탭 · 기간', () => {
     expect(text()).not.toContain('비교')
     expect(text()).not.toContain('→')
   })
+  it('UT-HX-18: 아픈 곳 기록이 없으면 — 전체 탭은 빈 막대 줄 없이 약 줄만, 아픈 곳 탭 세기 칸은 "모름" 대신 "–"', async () => {
+    const { ctx, me } = await selfCtx()
+    await open(ctx, me)
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/세기 평균–/)
+    expect(text()).not.toContain('모름')
+    await click(screen.getByTestId('HX-tab-all'))
+    const flow = screen.getByTestId('HX-flow').textContent ?? ''
+    expect(flow).toContain('약 안 적음')
+    expect(flow).not.toContain('아픈 횟수')
+    expect(flow).not.toContain('세기')
+  })
   it('UT-HX-16: 기록 목록 — 3건 + 더 보기, 센 순 | 일자 순', async () => {
     const { ctx, me } = await selfCtx()
     for (const [d, s] of [

@@ -241,7 +241,7 @@ export function FlowChart(props: {
   )
 }
 
-/** 달력(한 번에 한 달): 전체 = 아픈 날 점 + 약 빠진 날 테두리 · 아픈 곳 = 짙을수록 센 날 · 약 = 빠진 날 테두리(먹은 수/먹을 수) */
+/** 달력(한 번에 한 달): 전체 = 아픈 날 점 + 약 빠진 날 주황 테두리 · 아픈 곳 = 짙을수록 센 날 · 약 = 빠진 날 주황 테두리(먹은 수/먹을 수) */
 function MonthCal(props: { mode: Tab; range: Range; recs: Row[]; doses: DayDose[]; pickDay: (d: string) => void }) {
   const today = todayIso()
   const [month, setMonth] = useState(props.range.to.slice(0, 7))
@@ -323,12 +323,12 @@ function MonthCal(props: { mode: Tab; range: Range; recs: Row[]; doses: DayDose[
       <p className="hx-note">
         {props.mode === 'all' ? (
           <>
-            <i className="dot" /> 아픈 곳 · 테두리 = 약 빠진 날
+            <i className="dot" /> 아픈 곳 · 주황 테두리 = 약 안 적은 날
           </>
         ) : props.mode === 'pain' ? (
           '짙을수록 센 날'
         ) : (
-          '테두리 = 빠진 날(먹은 수/먹을 수)'
+          '주황 테두리 = 안 적은 날(먹은 수/먹을 수)'
         )}
       </p>
     </section>
@@ -414,6 +414,8 @@ export function PeriodView(props: {
       props.pickRange({ from: b.from, to: addDays(b.from, 6) > today ? today : addDays(b.from, 6) })
     else props.pickRange({ from: b.from, to: b.to })
   }
+  // 전체 탭: 이 기간과 앞 기간에 아픈 곳 기록이 하나도 없으면 빈 막대 줄을 그리지 않는다(약 줄만)
+  const noPain = tab === 'all' && recs.length === 0 && !hasPrev
   const [sort, setSort] = useState<'sev' | 'date'>('sev')
   const [open, setOpen] = useState(false)
   const [pickPlace, setPickPlace] = useState(false)
@@ -493,9 +495,15 @@ export function PeriodView(props: {
             <div>
               <small>{long && !word3 ? '세기 평균' : '가장 셀 때'}</small>
               {long && !word3 ? (
-                <Versus prev={hasPrev && pg.avg !== null ? sevText(pg.avg) : null} cur={sevText(g.avg)} />
+                <Versus
+                  prev={hasPrev && pg.avg !== null ? sevText(pg.avg) : null}
+                  cur={g.count ? sevText(g.avg) : '–'}
+                />
               ) : (
-                <Versus prev={hasPrev && pg.top ? topWord(pg.top) : null} cur={g.top ? topWord(g.top) : '모름'} />
+                <Versus
+                  prev={hasPrev && pg.top ? topWord(pg.top) : null}
+                  cur={g.top ? topWord(g.top) : g.count ? '모름' : '–'}
+                />
               )}
             </div>
           </div>
@@ -534,8 +542,8 @@ export function PeriodView(props: {
       ) : (
         <FlowChart
           bks={bks}
-          cur={tab === 'med' ? null : cur}
-          prev={tab === 'med' ? null : prevCells}
+          cur={tab === 'med' || noPain ? null : cur}
+          prev={tab === 'med' || noPain ? null : prevCells}
           miss={tab === 'pain' ? null : (miss ?? bks.map(() => 0))}
           prevName={props.prevName}
           day={unit === 'day'}
@@ -844,9 +852,12 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
           <div>
             <small>{word3 ? '가장 셀 때' : '세기 평균(1~5)'}</small>
             {word3 ? (
-              <Versus prev={prev && pg.top ? topWord(pg.top) : null} cur={g.top ? topWord(g.top) : '모름'} />
+              <Versus
+                prev={prev && pg.top ? topWord(pg.top) : null}
+                cur={g.top ? topWord(g.top) : g.count ? '모름' : '–'}
+              />
             ) : (
-              <Versus prev={prev && pg.avg !== null ? sevText(pg.avg) : null} cur={sevText(g.avg)} />
+              <Versus prev={prev && pg.avg !== null ? sevText(pg.avg) : null} cur={g.count ? sevText(g.avg) : '–'} />
             )}
           </div>
         </div>

@@ -744,9 +744,11 @@
 .hx-col .miss b {
   min-width: 26px;
   padding: 2px var(--s-1);
-  border: 1.5px solid var(--text);
+  border: 1.5px solid var(--accent);
   border-radius: var(--r-xs);
+  background: var(--surface);
   font-size: var(--t-xs);
+  color: var(--accent);
 }
 .hx-col .miss i {
   width: 5px;
@@ -878,9 +880,10 @@
   background: var(--paper-3);
 }
 .hx-cal-grid .day.missed {
-  border-color: var(--text);
+  border-color: var(--accent);
   background: var(--surface);
   font-weight: var(--w-heavy);
+  color: var(--accent);
 }
 .hx-cal-grid .day.lv0 {
   background: var(--surface);
