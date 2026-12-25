@@ -1,0 +1,22 @@
+import { markMovePending } from '../data/transfers'
+import type { App } from './context'
+
+/** 옮긴 뒤 기록 받기를 기다리는 시간. 넘으면 도착 화면으로 가고 '받아 오는 중' 줄 */
+const SYNC_WAIT_MS = 8000
+
+/**
+ * 이 폰이 서버의 다른 사람 자리로 이어진 직후(번호 옮기기 O03a · Google로 불러오기 O03r · AC2 예전 기록으로 가기):
+ * 폰 허락 3종을 다시 묻고(거절해도 도착) → 기록 받기를 기다렸다가 → 이 폰의 사람을 바꾼다.
+ */
+export async function arrive(app: App, personId: string): Promise<void> {
+  for (const kind of ['notifications', 'exactAlarm', 'fullScreen'] as const)
+    await app.store.requestPermission(kind).catch(() => undefined)
+  const got = await Promise.race([
+    app.store.sync().catch(() => false),
+    new Promise<false>((r) => setTimeout(() => r(false), SYNC_WAIT_MS)),
+  ])
+  markMovePending(!got)
+  app.setMe(personId)
+  app.setPerson(personId)
+  app.bump()
+}

@@ -43,7 +43,7 @@ def test_invite_is_family_and_link_page_shows_code(client):  # noqa: ANN001
     assert row.kind == "family" and row.code is not None and bytes(row.code) != inv["code"].encode()
     r = client.get(f"/i/{inv['link_token']}")
     assert r.status_code == 200 and inv["link_token"] not in r.text
-    assert f"{inv['code'][:3]} {inv['code'][3:]}" in r.text and "보호자예요" in r.text
+    assert f"{inv['code'][:3]} {inv['code'][3:]}" in r.text and "초대를 받았어요" in r.text
     # 코드가 지났으면 페이지가 같은 초대에 새 코드를 만들고, 그 코드로 이어진다
     from dana.access import bypass
     from dana.db import session_factory
@@ -99,7 +99,7 @@ def test_code_only_in_its_role_path(client):  # noqa: ANN001
 
 @pytest.mark.scenario("IT-V4-043E")
 def test_patient_path_code_joins_virtual_patient(client):  # noqa: ANN001
-    """경우 ②: 보호자만 가입(가상 환자) → 환자 폰이 '가족이 먼저 나를 등록했어요' 코드로 같은 사람에 붙음"""
+    """경우 ②: 보호자만 가입(가상 환자) → 환자 폰이 '초대를 받았어요' 코드로 같은 사람에 붙음"""
     mom = Phone(client)
     gid = mom.post("/v1/me/person", {"display_name": "엄마"}, 201)["person_id"]
     kid = mom.post("/v1/people", {"display_name": "하늘이", "birth_year": 1990, "relation": "child"}, 201)["person_id"]

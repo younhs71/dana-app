@@ -31,6 +31,7 @@ from .schema import TABLES
 
 PROVIDER = "google"
 TICKET_MINUTES = 5  # 불러오기 표: 보여 준 사람이 맞는지 확인하는 동안만(설계 5.3 '5분 표', 기술 상수)
+SWITCH_NOTE = "account_switch"  # transfer.note 머리말: 사람 있는 폰이 예전 기록으로 바꾸는 표(AC2)
 _ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 
 
@@ -215,6 +216,13 @@ def _room_name(db: Session, person_id: str) -> str:
     return f"{name} 방" if name else ""
 
 
+def _name_of(db: Session, person_id: str) -> str:
+    from . import alerts
+
+    with bypass(db):
+        return alerts._name(db, person_id) or ""
+
+
 def status(db: Session, actor: Actor) -> dict:
     """X7g '계정': 이 폰의 사람이 Google에 연결돼 있나(가린 주소 · 연결한 때)"""
     if not actor.person_id:
@@ -263,9 +271,9 @@ def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
             history.trace(db, f"identity:{ident.account_id}", "identity_link", device_id=actor.device_id, ref="again")
             return {**status(db, actor), "created": False}
         other = str(ap.person_id) if ap is not None else None
-        same_role = bool(other and _alive(db, other) and who(db, other) == who(db, me))
+        can = bool(other and _alive(db, other) and _can_switch(db, me, other))
         history.trace(db, f"identity:{ident.account_id}", "identity_conflict", device_id=actor.device_id, ok=False)
-        raise errors.fail(errors.IDN_TAKEN, can_return=same_role)
+        raise errors.fail(errors.IDN_TAKEN, can_return=can)
     if _live_link_of_person(db, me) is not None:
         raise errors.fail(errors.IDN_PERSON_HAS)
 
@@ -289,6 +297,11 @@ def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
     db.flush()
     history.trace(db, f"identity:{acc.id}", "identity_link", device_id=actor.device_id)
     return {**status(db, actor), "created": True}
+
+
+def _can_switch(db: Session, me: str, other: str) -> bool:
+    """AC2 '예전 기록으로 가기'(P-7e): 같은 역할이고, 이 폰의 기록이 가족과 이어져 있지 않을 때만"""
+    return me != other and who(db, me) == who(db, other) and _family_count(db, me) == 0
 
 
 def unlink(db: Session, actor: Actor) -> dict:
@@ -349,12 +362,17 @@ def _invite_waiting(db: Session, email: str | None, verified: bool) -> bool:
         return db.execute(q.limit(1)).first() is not None
 
 
-def preview(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
+def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch: bool = False) -> dict:
     """POST /v1/identity/restore/preview: 사람 없는 폰이 Google로 로그인 → 서버가 가른다(전체 흐름 B4).
 
-    found = record(쓰던 기록 있음: 요약 + 5분 표) / invite(이 주소로 온 초대 있음) / none(처음)."""
-    if actor.person_id:
+    found = record(쓰던 기록 있음: 요약 + 5분 표) / invite(이 주소로 온 초대 있음) / none(처음).
+    switch(IDN-3, AC2 '예전 기록으로 가기'): 이미 사람이 있는 폰이 같은 역할의 예전 기록으로 바꾼다.
+    두 기록은 합치지 않고, 이 폰에서 쓰던 기록도 서버에 그대로 남는다."""
+    me = actor.person_id
+    if me and not switch:
         raise errors.fail(errors.PERSON_ALREADY)
+    if me and actor.is_child_phone:
+        raise errors.fail(errors.IDN_CHILD_PHONE)
     claims = check(id_token)
     ident = _live_identity(db, subject_hash(claims.sub))
     ap = _live_link_of_account(db, ident.account_id) if ident is not None else None
@@ -363,6 +381,8 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
         found = "invite" if _invite_waiting(db, claims.email, claims.email_verified) else "none"
         return {"found": found, "email_hint": mask_email(claims.email)}
     assert ident is not None  # noqa: S101 — pid가 있으면 ident도 있다
+    if me and not _can_switch(db, me, pid):
+        raise errors.fail(errors.IDN_TAKEN, can_return=False)
     role = role_of(db, pid)
     as_ = who(db, pid)
     old = _last_device(db, pid, live=True)
@@ -383,7 +403,7 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
             token_hash=hashlib.sha256(ticket.encode()).hexdigest(),
             status="open",
             expires_at=now + timedelta(minutes=TICKET_MINUTES),
-            note=f"account {ident.account_id}"[:80],
+            note=f"{SWITCH_NOTE if me else 'account'} {ident.account_id}"[:80],
         )
     )
     db.flush()
@@ -391,9 +411,12 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
     return {
         "found": "record",
         "ticket": ticket,
+        # 폰이 기기 열쇠를 잃었던 그 사람인지 견주는 값(같으면 O03r 확인 없이 바로, 설계 6.5)
+        "person_id": pid,
         "expires_at": rows.to_json("timestamptz", now + timedelta(minutes=TICKET_MINUTES)),
         "role": role,
         "as": as_,
+        "name": _name_of(db, pid),  # O03r '○○ 님, 이 폰에서 계속 쓸까요?'
         "room_name": _room_name(db, pid),
         "family_count": _family_count(db, pid),
         "last_saved_at": rows.to_json("timestamptz", saved) if saved else None,
@@ -413,14 +436,16 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
 def restore(db: Session, actor: Actor, device: Device, ticket: str) -> dict:
     """POST /v1/identity/restore: 표 확인 → 이 폰을 그 사람 · 역할로 잇고 같은 역할의 예전 폰은 푼다.
     이후는 옮기기와 같다(폰이 pull · 허락 · 알람 다시 걸기)."""
-    if actor.person_id:
-        raise errors.fail(errors.PERSON_ALREADY)
     now = rows.now()
     t = db.scalar(
         sa.select(Transfer).where(
             Transfer.token_hash == hashlib.sha256(ticket.encode()).hexdigest(), Transfer.method == "account"
         )
     )
+    me = actor.person_id
+    # 사람이 있는 폰은 '예전 기록으로 가기'로 받은 표로만(그 사이 역할 · 가족이 바뀌었으면 멈춘다)
+    if me and not (t is not None and (t.note or "").startswith(SWITCH_NOTE)):
+        raise errors.fail(errors.PERSON_ALREADY)
     if (
         t is None
         or t.status != "open"
@@ -430,6 +455,8 @@ def restore(db: Session, actor: Actor, device: Device, ticket: str) -> dict:
     ):
         raise errors.fail(errors.IDN_NO_RECORD)
     pid = str(t.person_id)
+    if me and not _can_switch(db, me, pid):
+        raise errors.fail(errors.IDN_TAKEN, can_return=False)
     ap = _live_link_of_person(db, pid)
     if ap is None:  # 표를 받은 뒤 끊겼다
         raise errors.fail(errors.IDN_NO_RECORD)

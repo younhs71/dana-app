@@ -120,6 +120,7 @@ def test_patient_alone_restore_on_new_phone(idn):  # noqa: ANN001
     link(pat, "sub-haneul")
     new, pre, out = restore_on_new_phone(idn, "sub-haneul")
     assert pre["as"] == "patient" and pre["room_name"] == "하늘이 방" and pre["family_count"] == 0
+    assert pre["person_id"] == me and pre["name"] == "하늘이"
     assert pre["last_saved_at"] and pre["old_phone"] is not None
     assert out == {"person_id": me, "role": pre["role"], "released": 1}
     assert call(new, "GET", "/v1/me").json()["role"] == pre["role"]
@@ -186,6 +187,43 @@ def test_conflicts_no_auto_merge(idn):  # noqa: ANN001
     assert r.status_code == 409 and r.json()["code"] == "IDN0003"
     assert _sql("SELECT count(*) FROM account")[0][0] == 1
     assert any(x.step == "identity_conflict" for x in _sql("SELECT step FROM event_trace"))
+
+
+@pytest.mark.scenario("IT-AC-008E")
+def test_switch_back_to_old_record_keeps_both(idn):  # noqa: ANN001
+    """AC2 '예전 기록으로 가기'(IDN-3): 합치지 않고, 이 폰에서 쓰던 기록은 서버에 그대로 남는다"""
+    first, old_id = _patient(idn)
+    add_med_and_schedule(first, old_id)
+    link(first, "sub-haneul")
+    second, new_id = _patient(idn)
+    add_med_and_schedule(second, new_id)
+    body = {"id_token": tok("sub-haneul")}
+    # switch를 말하지 않으면 지금처럼 거절
+    r = call(second, "POST", "/v1/identity/restore/preview", body)
+    assert r.status_code == 409 and r.json()["code"] == "FAM0002"
+    pre = second.post("/v1/identity/restore/preview", {**body, "switch": True})
+    assert pre["found"] == "record" and pre["person_id"] == old_id
+    out = second.post("/v1/identity/restore", {"ticket": pre["ticket"]})
+    assert out["person_id"] == old_id and out["released"] == 1
+    assert [m["person_id"] for m in rows_of(second.pull_all(), "medication")] == [old_id]
+    # 이 폰에서 쓰던 기록은 지우지 않는다
+    left = {str(x[0]).replace("-", "") for x in _sql("SELECT person_id FROM medication WHERE deleted_at IS NULL")}
+    assert left == {old_id.replace("-", ""), new_id.replace("-", "")}
+
+
+def test_switch_refused_for_family_or_other_role(idn):  # noqa: ANN001
+    """가족과 이어진 폰 · 역할이 다른 기록은 바꾸지 않는다(can_return 거짓, 폰은 그대로)"""
+    old, _ = _patient(idn)
+    link(old, "sub-haneul")
+    pat, me = _patient(idn)
+    mom = Phone(idn)
+    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})["me"]
+    for phone, who in ((pat, me), (mom, gid)):
+        r = call(phone, "POST", "/v1/identity/google", {"id_token": tok("sub-haneul")})
+        assert r.status_code == 409 and r.json()["code"] == "IDN0002" and r.json()["can_return"] is False
+        r = call(phone, "POST", "/v1/identity/restore/preview", {"id_token": tok("sub-haneul"), "switch": True})
+        assert r.status_code == 409 and r.json()["code"] == "IDN0002"
+        assert call(phone, "GET", "/v1/me").json()["person_id"] == who
 
 
 def test_unlink_then_relink_and_erase_closes(idn):  # noqa: ANN001

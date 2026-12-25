@@ -65,12 +65,11 @@ describe('인트로 첫 화면들', () => {
     expect(at()).toBe('OP1s')
   })
 
-  it('UT-O03-04: (명세 v4.21) 초대를 받았어요 칸 없음 — 보호자 코드는 보호자예요 › OG1 › 6자리 코드로', async () => {
+  it('UT-O03-04: 보호자예요 › OG1 환자가 이미 다나를 써요 → 코드(가입 필수 스위치가 꺼진 동안 옛 초대 길 그대로)', async () => {
     await toO03()
-    expect(screen.queryByTestId('O03-invited')).toBeNull()
     await tap('O03-guardian')
     await tap('O03-next')
-    await tap('OG1-code')
+    await tap('OG1-agree')
     await tap('OG1-next')
     expect(at()).toBe('OGC')
   })
@@ -185,12 +184,9 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByText('[병 이름 9]')).toBeTruthy()
   })
 
-  it('UT-OP1s-V01: (명세 v4.21) OP1s 아래 "가족이 먼저 나를 등록했어요" → 환자용 6자리 코드(OG2p)', async () => {
+  it('UT-OP1s-V01: (B4 v4.33) OP1s 아래 작은 글 없음 — 초대받은 사람은 O03 "초대를 받았어요"로', async () => {
     await toOP1()
-    expect(screen.getByTestId('OP1s-registered').textContent).toBe('가족이 먼저 나를 등록했어요')
-    await tap('OP1s-registered')
-    expect(at()).toBe('OG2p')
-    expect(screen.getByTestId('OG2p-code')).toBeTruthy()
+    expect(screen.queryByText('가족이 먼저 나를 등록했어요')).toBeNull()
   })
 })
 
@@ -199,7 +195,7 @@ describe('초대 코드(OGC)', () => {
     await toO03()
     await tap('O03-guardian')
     await tap('O03-next')
-    await tap('OG1-code')
+    await tap('OG1-agree')
     await tap('OG1-next')
   }
 
@@ -219,10 +215,12 @@ describe('초대 코드(OGC)', () => {
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('UT-O03a-V05: O03 "기존 사용자이신가요?" → O03a, "예전 폰이 없어요" → O03b', async () => {
+  it('UT-O03a-V05: O03 "기존 사용자이신가요?" → O03g → "이전 폰에서 옮기기" O03a, "이전 폰이 없어요" → O03b', async () => {
     await toO03()
     await tap('O03-move')
     await tap('O03-next')
+    expect(at()).toBe('O03g')
+    await tap('O03g-move')
     expect(at()).toBe('O03a')
     expect((screen.getByTestId('O03a-next') as HTMLButtonElement).matches(OFF)).toBe(true)
     await type('O03a-code', '73a1-204')
@@ -236,7 +234,7 @@ describe('초대 코드(OGC)', () => {
     const restart = vi.fn()
     renderWith(<Onboarding onDone={vi.fn()} revoked onRestart={restart} />)
     expect(at()).toBe('O00r')
-    expect(screen.getByTestId('O00r-note').textContent).toMatch(/연결이 풀렸어요/)
+    expect(screen.getByTestId('O00r-note').textContent).toMatch(/로그아웃됐어요/)
     await tap('O00r-next')
     expect(restart).toHaveBeenCalled()
     expect(at()).toBe('O01')
