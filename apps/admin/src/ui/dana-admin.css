@@ -1124,6 +1124,7 @@ body {
 /* ── 등급 7색(대화창 설계서 v4.0 메시지 등급) ── */
 .s-g {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   min-width: 22px;
@@ -1453,7 +1454,7 @@ body {
 /* ── 처리 기록(S3): 시각 · 등급 · 무엇 · 결과 ── */
 .s-log {
   display: grid;
-  grid-template-columns: 52px 36px minmax(0, 1fr) 120px;
+  grid-template-columns: 52px 76px minmax(0, 1fr) 120px;
   gap: 6px 8px;
   align-items: center;
   font-size: var(--a-t-md);

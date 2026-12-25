@@ -66,7 +66,9 @@ export function Banners({ go }: { go: (to: string) => void }) {
   const set = (patch: Partial<BannerIn>) => setEdit((e) => ({ ...e, ...patch }))
   const where = (link: string) =>
     data?.links[link] ??
-    (link.startsWith('notice:') ? `공지 X17a · ${data?.notices.find((n) => n.link === link)?.title ?? ''}` : link)
+    (link.startsWith('notice:')
+      ? `공지 · ${data?.notices.find((n) => n.link === link)?.title ?? ''}`
+      : `이름 없는 화면(${link})`)
 
   const save = async () => {
     setBusy(true)
@@ -92,7 +94,7 @@ export function Banners({ go }: { go: (to: string) => void }) {
       <Head
         back={{ label: '상태판', path: '/' }}
         title="홈 · 배너"
-        note="14번 · 서비스 배너 P0 (AQ-05) · 앱 H1 오늘 약 아래 칸 1곳"
+        note="14번 · 서비스 배너 P0 · 앱 H1 오늘 약 아래 칸 1곳"
         go={go}
       />
       <section className="a-panel" aria-label="배너 목록">
@@ -189,7 +191,7 @@ export function Banners({ go }: { go: (to: string) => void }) {
               ))}
               {data?.notices.map((n) => (
                 <option key={n.link} value={n.link}>
-                  공지 X17a · {n.title}
+                  공지 · {n.title}
                 </option>
               ))}
             </select>

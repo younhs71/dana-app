@@ -28,7 +28,7 @@ export function Campaign({ go }: { go: (to: string) => void }) {
       <StudioHead
         back={{ label: '대화 지도', path: '/studio' }}
         title="캠페인 · 다나 소식 방으로 가는 말"
-        sub="돌봄 대화방(하늘이 방 등)에는 들어가지 않아요 · 다나 소식 방 글은 공지 포함 주 1회(등급 이름 없이 · B-11) · 광고는 나중"
+        sub="돌봄 대화방(하늘이 방 등)에는 들어가지 않아요 · 다나 소식 방 글은 공지 포함 주 1회(등급 이름 없이) · 광고는 나중"
         go={go}
       />
       <StudioTabs on="campaign" go={go} />
@@ -49,7 +49,7 @@ export function Campaign({ go }: { go: (to: string) => void }) {
               >
                 <span className="s-pick-title">{x.title}</span>
                 <span className="a-note">
-                  F · {x.state} · 읽음 {x.reads}
+                  F 소식 · {x.state} · 읽음 {x.reads}
                   {x.important ? ' · 중요' : ''}
                 </span>
               </button>
@@ -57,11 +57,11 @@ export function Campaign({ go }: { go: (to: string) => void }) {
             {items?.length === 0 && <span className="a-empty">공지가 아직 없어요</span>}
             <span className="s-pick-item is-off">
               <span className="s-pick-title">파일럿 한 주 후기 설문</span>
-              <span className="a-note">F · 파일럿 전 · 동적 대상</span>
+              <span className="a-note">F 소식 · 파일럿 전 · 동적 대상</span>
             </span>
             <span className="s-pick-item is-off">
               <span className="s-pick-title">제휴 혜택</span>
-              <span className="a-note">G · 잠김 (무료 · 광고 없음 기간)</span>
+              <span className="a-note">G 광고 · 잠김 (무료 · 광고 없음 기간)</span>
             </span>
           </div>
         </section>
@@ -87,7 +87,7 @@ export function Campaign({ go }: { go: (to: string) => void }) {
                 <span className="s-kv-k">내용</span>
                 <span className="s-say">{c.body}</span>
                 <span className="s-kv-k">누르면</span>
-                <span>앱 화면 {c.link}</span>
+                <span>앱 화면 {c.link_word}</span>
                 <span className="s-kv-k">목표</span>
                 <span>
                   읽음 {c.reads}명{c.important ? ' · 중요(소식 방 한 줄 + 알림)' : ''}

@@ -8,7 +8,14 @@ const json = (body: unknown): RequestInit => ({
 })
 
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'
-export type Btn = { label: string; action: string; arg?: string | null; word: string; record: string }
+export type Btn = {
+  label: string
+  action: string
+  arg?: string | null
+  arg_word?: string | null
+  word: string
+  record: string
+}
 export type Week = { sent: number; answered: number; closed_silent: number; expired: number; open: number }
 export type Scenario = {
   code: string
@@ -33,7 +40,7 @@ export type ScenarioSheet = Scenario & {
   quiet_word: string
   counted: boolean
 }
-export type Journey = { name: string; enter: string; goal: string; codes: string[] }
+export type Journey = { name: string; enter: string; goal: string; codes: string[]; names: Record<string, string> }
 export type StudioList = { scenarios: Scenario[]; journeys: Journey[]; policy: string[]; grades: Record<Grade, string> }
 
 export type DayItem = {
@@ -60,7 +67,7 @@ export type Day = {
   }
 }
 export type TestHousehold = { label: string; household: string }
-export type Push = { device: string; ok: boolean; reason: string | null }
+export type Push = { device: string; ok: boolean; reason: string | null; reason_word: string | null }
 export type RunResult = { event_id: string; label: string; household: string; seq: number; pushes: Push[] }
 export type Retest = RunResult & { slot_word: string; planned: string }
 export type Campaign = {
@@ -72,6 +79,7 @@ export type Campaign = {
   important: boolean
   pinned: boolean
   link: string
+  link_word: string
   starts_at: string | null
   ends_at: string | null
   reads: number

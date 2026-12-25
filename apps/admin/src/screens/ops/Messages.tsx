@@ -28,7 +28,7 @@ export function Messages({ go }: { go: (to: string) => void }) {
       <Head
         back={{ label: '상태판', path: '/' }}
         title="오류 · 안내 메시지"
-        note="12번 · 조회 P0 · 편집 P1 · 영역 COM · DEV · APP · FAM · SYN · SUP (IX-13)"
+        note="12번 · 조회 P0 · 편집 P1 · 영역마다 코드 앞 세 글자가 달라요"
         go={go}
       />
       {failed && <p className="a-error">메시지 사전을 받지 못했어요</p>}
@@ -41,7 +41,7 @@ export function Messages({ go }: { go: (to: string) => void }) {
               <option value="">모두</option>
               {Object.entries(areas).map(([k, w]) => (
                 <option key={k} value={k}>
-                  {k} {w}
+                  {w}({k})
                 </option>
               ))}
             </select>

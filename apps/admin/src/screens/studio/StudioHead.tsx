@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Grade } from '../../api/studio'
+import { wordOf } from '../../data/format'
 import { Link } from '../../shell/Link'
 
 export type StudioTab = 'map' | 'builder' | 'campaign' | 'sim'
@@ -84,11 +85,18 @@ export const GRADES: { g: Grade; word: string }[] = [
   { g: 'G', word: '광고' },
 ]
 
+export const gradeWord = (g: Grade) => GRADES.find((x) => x.g === g)?.word ?? '등급 모름'
+
+/** 등급 이름표: 글자 하나(A~G)만 보이지 않게 한글 이름을 같이 */
 export function G({ g }: { g: Grade }) {
-  return <span className={`s-g s-g-${g}`}>{g}</span>
+  return (
+    <span className={`s-g s-g-${g}`}>
+      {g} {gradeWord(g)}
+    </span>
+  )
 }
 
-export const STATE_WORD: Record<string, string> = {
+const STATE_WORD: Record<string, string> = {
   open: '답 기다림',
   answered: '답함',
   closed_silent: '대신 적어서 닫힘',
@@ -97,11 +105,16 @@ export const STATE_WORD: Record<string, string> = {
   closed: '닫힘',
   waiting: '아직',
   taken: '먹었어요',
-  'taken · 대신': '먹였어요(대신)',
   not_taken: '안 먹었어요',
-  'not_taken · 대신': '안 먹었어요(대신)',
   postponed: '조금 뒤에',
   no_record: '기록 없음',
+}
+
+/** 말풍선 · 약 물음 상태 → 한글. '… · 대신' = 보호자가 대신 적음 */
+export function stateWord(state: string): string {
+  const [code, by] = state.split(' · ')
+  if (!by) return wordOf(STATE_WORD, code)
+  return `대신 ${wordOf({ ...STATE_WORD, taken: '먹였어요' }, code)}`
 }
 
 export const today = () =>

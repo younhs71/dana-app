@@ -31,21 +31,21 @@
     "sources": [
       {
         "source": "easy",
-        "source_word": "e약은요",
+        "source_word": "e약은요(easy)",
         "finished_at": "2026-12-06T16:40:00Z",
         "rows": 4720,
         "error": true
       },
       {
         "source": "item",
-        "source_word": "허가 목록",
+        "source_word": "허가 목록(item)",
         "finished_at": "2026-12-06T15:00:00Z",
         "rows": 42695,
         "error": false
       },
       {
         "source": "pill",
-        "source_word": "낱알식별",
+        "source_word": "낱알식별(pill)",
         "finished_at": "2026-12-06T15:30:00Z",
         "rows": 25103,
         "error": false
@@ -333,7 +333,8 @@
       "web_mode": "AUTO",
       "switches": {
         "support": true
-      }
+      },
+      "web_mode_word": "자동(AUTO)"
     },
     "serving": 42,
     "bundles": [

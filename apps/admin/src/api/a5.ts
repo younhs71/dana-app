@@ -82,7 +82,7 @@ export const uploadEval = (fix_version: number, dataset: string, summary: unknow
   call<EvalRun>('/ocr-eval', { init: send('POST', { fix_version, dataset, summary }) })
 
 export type DeployState = {
-  policy: { min_native: number; web_mode: 'AUTO' | 'BUILTIN'; switches: Record<string, boolean> }
+  policy: { min_native: number; web_mode: 'AUTO' | 'BUILTIN'; web_mode_word: string; switches: Record<string, boolean> }
   serving: number | null
   bundles: {
     version: number
@@ -118,7 +118,9 @@ export type PolicyChange = {
 export const getDeploy = () => call<DeployState>('/deploy')
 export const getPreview = (minNative: number) => call<Preview>(`/deploy/preview?min_native=${minNative}`)
 export const changePolicy = (c: PolicyChange) =>
-  call<DeployState['policy'] & { changed: string[] }>('/deploy/policy', { init: send('PATCH', c) })
+  call<Omit<DeployState['policy'], 'web_mode_word'> & { changed: string[] }>('/deploy/policy', {
+    init: send('PATCH', c),
+  })
 export const withdrawBundle = (version: number, reason: string) =>
   call<{ serving: number | null }>(`/deploy/bundles/${version}/withdraw`, { init: send('POST', { reason }) })
 export const restoreBundle = (version: number, reason: string) =>

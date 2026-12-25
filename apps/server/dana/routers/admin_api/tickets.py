@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from ... import autofix, errors, support
 from ...access import bypass
+from ...code_word import Words
 from ...db import get_db
 from ...models import AdminAccessLog, SupportAttachment, SupportTicket
 from ...rows import to_json
@@ -50,6 +51,14 @@ def _get(db: Session, tid: str) -> SupportTicket:
     if t is None:
         raise errors.fail(errors.SUPPORT_NOT_FOUND)
     return t
+
+
+def _info(db: Session, info: dict | None) -> dict | None:
+    """진단 기록(trail)의 화면 번호 · 표.칸 · 누른 차례에 한글 이름을 붙인다"""
+    if not info or not info.get("trail"):
+        return info
+    words = Words(db)
+    return {**info, "trail": [words.trail(e) for e in info["trail"]]}
 
 
 def _seen(db: Session, admin: Admin, action: str, target: str) -> None:
@@ -101,7 +110,7 @@ def ticket(tid: str, admin: Admin = Depends(current_admin), db: Session = Depend
             "target_device": d["target_device"],
             "messages": d["messages"],
             "photos": photos,
-            "device_info": d["device_info"],
+            "device_info": _info(db, d["device_info"]),
             "fixes": autofix.fixes_of(db, str(t.id)),
         }
     _seen(db, admin, "ticket_view", t.ref_no)

@@ -85,7 +85,11 @@ def record(db: Session, admin: Admin, *, action: str, target: str | None, reason
     if not reason or not reason.strip():
         raise errors.fail(errors.ADMIN_NEED_REASON)
     row = AdminAudit(
-        admin_id=admin.id, action=action, target=target, reason=reason.strip()[:500], result="ok" if ok else "fail"
+        admin_id=admin.id,
+        action=action,
+        target=target and target[:60],
+        reason=reason.strip()[:500],
+        result="ok" if ok else "fail",
     )
     db.add(row)
     db.flush()

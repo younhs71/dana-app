@@ -95,7 +95,7 @@ describe('A6 감사 · 공지 · 설정 · 배너 화면', () => {
     expect(await screen.findByText(/한글 이름 '먹었어요' → '먹음'/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: '숨기기(사용 안 함)' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '확인하고 저장' }))
-    expect(await screen.findByText('taken 한글 메타를 고쳤어요.')).toBeTruthy()
+    expect(await screen.findByText('먹었어요(taken) 한글 메타를 고쳤어요.')).toBeTruthy()
     expect(n).toBe(2)
     expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).toMatchObject({ name_ko: '먹음', confirm: true })
   })

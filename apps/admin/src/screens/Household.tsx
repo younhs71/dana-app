@@ -8,17 +8,10 @@ import {
   type HouseholdView,
 } from '../api/a3'
 import { AdminApiError } from '../api/client'
-import { hm, mdhm } from '../data/format'
+import { hm, mdhm, nameOf } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
-
-const ACTION_WORD: Record<string, string> = {
-  device_revoke: '접근 해제',
-  resync: '동기화 신호 다시 보내기',
-  scenario_reset: 'SC12 다시 허용',
-  improve_register: '개선 등록',
-}
 
 /** 찾기 칸(가구 ID · 기기 ID · 문의번호). 엔터로 찾고, 하나면 바로 그 가구로 간다 */
 function Search({ initial, go }: { initial: string; go: (to: string) => void }) {
@@ -166,7 +159,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
             <b className="a-alert-strong">
               {b.role_word} {b.device}가 {hm(b.pulled_at)} 뒤로 서버 변경을 받아 가지 않았어요.
             </b>{' '}
-            그 사이 보호자가 {hm(b.closed_at)}에 대신 적어 닫힌 물음{b.seq ? `(seq ${b.seq})` : ''}이 아직 이 폰에
+            그 사이 보호자가 {hm(b.closed_at)}에 대신 적어 닫힌 물음{b.seq ? `(순번 seq ${b.seq})` : ''}이 아직 이 폰에
             없어요.
           </span>
           <Link className="a-btn-outline a-alert-btn" to={`/family/${h.household}/transfers`} go={go}>
@@ -195,8 +188,9 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
           cols={[
             { label: '사람 ID', by: (p) => p.person },
             { label: '역할', by: (p) => p.role_word },
-            { label: '관계', by: (p) => p.relation },
-            { label: '권한(care_link)', by: (p) => p.permission },
+            { label: '관계 코드', by: (p) => p.relation },
+            { label: '관계', by: (p) => nameOf(p.relation_word, p.relation) },
+            { label: '대신 적기 권한(care_link)', by: (p) => p.permission },
             { label: '공유 동의', by: (p) => p.consent },
           ]}
           status={(p) => p.consent}
@@ -206,7 +200,8 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
               {no}
               <td className="a-mono">{p.person}</td>
               <td>{p.role_word}</td>
-              <td>{p.relation}</td>
+              <td className="a-mono">{p.relation ?? '—'}</td>
+              <td>{nameOf(p.relation_word, p.relation)}</td>
               <td>{p.permission}</td>
               <td>{p.consent}</td>
             </tr>
@@ -223,7 +218,8 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
           cols={[
             { label: '기기', by: (d) => d.device },
             { label: '역할', by: (d) => d.role_word },
-            { label: '앱 / 화면 묶음', by: (d) => d.app_version },
+            { label: '판 코드', by: (d) => d.app_version },
+            { label: '앱 · 화면 판', by: (d) => nameOf(d.app_word, d.app_version) },
             { label: '마지막 요청', by: (d) => time(d.last_seen_at) },
             { label: '마지막으로 받아 감', by: (d) => time(d.last_pull_at) },
             { label: '폰 대기열', by: (d) => (d.revoked ? null : d.queue) },
@@ -237,10 +233,11 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
               {no}
               <td className="a-mono">{d.device}</td>
               <td>{d.role_word}</td>
-              <td>{d.app_version ?? '—'}</td>
+              <td className="a-mono">{d.app_version ?? '—'}</td>
+              <td>{nameOf(d.app_word, d.app_version)}</td>
               <td className={d.lagging ? 'a-res is-fail' : undefined}>{hm(d.last_seen_at)}</td>
               <td className={d.lagging ? 'a-res is-fail' : undefined}>
-                {d.last_pull_at ? `${hm(d.last_pull_at)} · seq ${d.last_pull_seq ?? '—'}` : '—'}
+                {d.last_pull_at ? `${hm(d.last_pull_at)} · 순번(seq) ${d.last_pull_seq ?? '—'}` : '—'}
               </td>
               <td className="a-mute-cell">{d.revoked ? '—' : d.queue}</td>
               <td>{pushWord(d)}</td>
@@ -248,7 +245,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
                 {d.revoked ? (
                   <span className="a-mute-cell">
                     해제됨 {mdhm(d.revoked_at)}
-                    {d.revoke_reason === 'transfer' ? ' · 옮김' : ''}
+                    {d.revoke_word ? ` · ${d.revoke_word}` : ''}
                   </span>
                 ) : d.lagging ? (
                   <Link className="a-btn a-btn-link" to={`/audit/devices/${d.device_id}`} go={go}>
@@ -309,16 +306,16 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
         <section className="a-panel a-panel-8" aria-label="감사 이력">
           <div className="a-panel-head is-base">
             <h2 className="a-h2">감사 이력 · 이 가구</h2>
-            <span className="a-note">admin_audit · 지우거나 고칠 수 없어요</span>
+            <span className="a-note">감사 이력(admin_audit) · 지우거나 고칠 수 없어요</span>
           </div>
           <SortTable
             rows={h.audit}
             cols={[
               { label: '시각', by: (a) => time(a.at) },
               { label: '누가 (권한)', by: (a) => a.who },
-              { label: '무엇', by: (a) => ACTION_WORD[a.action] ?? a.action },
-              { label: '대상', by: (a) => a.target },
-              { label: '이유', by: (a) => a.reason },
+              { label: '무엇', by: (a) => a.action_word },
+              { label: '대상', by: (a) => a.target_word },
+              { label: '이유', by: (a) => a.reason_word },
             ]}
           >
             {(a, i, no) => (
@@ -328,9 +325,9 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
                 <td>
                   {a.who} ({a.role_word})
                 </td>
-                <td>{ACTION_WORD[a.action] ?? a.action}</td>
-                <td>{a.target}</td>
-                <td>{a.reason}</td>
+                <td>{a.action_word}</td>
+                <td>{a.target_word}</td>
+                <td>{a.reason_word}</td>
               </tr>
             )}
           </SortTable>

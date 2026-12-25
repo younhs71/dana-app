@@ -15,13 +15,15 @@
             "label": "괜찮아요",
             "action": "close_no_record",
             "word": "기록 없이 닫기",
-            "record": "없음"
+            "record": "없음",
+            "arg_word": null
           },
           {
             "label": "불편해요",
             "action": "open_symptom",
             "word": "아픈 곳 적기(S1)",
-            "record": "symptom_record"
+            "record": "아픈 곳 기록(symptom_record)",
+            "arg_word": null
           }
         ],
         "grade": "C",
@@ -50,13 +52,15 @@
             "label": "나아졌어요",
             "action": "prn_recheck",
             "word": "필요할 때 약 다시 보기 답",
-            "record": "prn_dose.recheck_answer"
+            "record": "필요할 때 약 · 다시 본 답(prn_dose.recheck_answer)",
+            "arg_word": null
           },
           {
             "label": "더 아파요",
             "action": "open_symptom",
             "word": "아픈 곳 적기(S1)",
-            "record": "symptom_record"
+            "record": "아픈 곳 기록(symptom_record)",
+            "arg_word": null
           }
         ],
         "grade": "C",
@@ -85,19 +89,22 @@
             "label": "시간 바꾸기",
             "action": "change_time",
             "word": "알림 시각 고치기(MN52)",
-            "record": "dose_schedule"
+            "record": "복용 일정(dose_schedule)",
+            "arg_word": null
           },
           {
             "label": "대신 적기",
             "action": "proxy_record",
             "word": "대신 적기(F3b)",
-            "record": "dose_occurrence · guardian"
+            "record": "보호자 복용 기록(dose_occurrence · guardian)",
+            "arg_word": null
           },
           {
             "label": "그대로 둘게요",
             "action": "close_no_record",
             "word": "기록 없이 닫기",
-            "record": "없음"
+            "record": "없음",
+            "arg_word": null
           }
         ],
         "grade": "D",
@@ -148,13 +155,15 @@
             "label": "고치기",
             "action": "open_phone_settings",
             "word": "폰 알림 설정 열기",
-            "record": "없음"
+            "record": "없음",
+            "arg_word": null
           },
           {
             "label": "나중에",
             "action": "close_no_record",
             "word": "기록 없이 닫기",
-            "record": "없음"
+            "record": "없음",
+            "arg_word": null
           }
         ],
         "grade": "D",
@@ -183,13 +192,15 @@
             "label": "볼게요",
             "action": "open_visit",
             "word": "진료 보기(X2 · X8)",
-            "record": "없음"
+            "record": "없음",
+            "arg_word": null
           },
           {
             "label": "나중에",
             "action": "close_no_record",
             "word": "기록 없이 닫기",
-            "record": "없음"
+            "record": "없음",
+            "arg_word": null
           }
         ],
         "grade": "D",
@@ -210,25 +221,46 @@
         "name": "첫 7일 적응",
         "enter": "가입",
         "goal": "첫 약 답 · 가족 연결 / 7일",
-        "codes": ["C11", "SC12", "SC13"]
+        "codes": ["C11", "SC12", "SC13"],
+        "names": {
+          "C11": "남은 준비 안내(C11)",
+          "SC12": "알림이 늦게 올 수 있어요(SC12)",
+          "SC13": "초대를 아직 안 열었어요(SC13)"
+        }
       },
       {
         "name": "매일 복약",
         "enter": "약 등록",
         "goal": "— / 약 모두 끝남",
-        "codes": ["약 물음", "S7", "SC03", "SC10"]
+        "codes": ["약 물음", "S7", "SC03", "SC10"],
+        "names": {
+          "S7": "약 기록 없음 알림(S7)",
+          "SC03": "이틀째 같은 때 기록 없음(SC03)",
+          "SC10": "가족이 대신 적어서 닫힘(SC10)"
+        }
       },
       {
         "name": "변화 감지",
         "enter": "같은 곳 자주 · 새 약",
         "goal": "진료 한 장에 넣음 / 14일",
-        "codes": ["SC01", "SC04", "SC05", "SC16"]
+        "codes": ["SC01", "SC04", "SC05", "SC16"],
+        "names": {
+          "SC01": "새 약 몸 묻기(SC01)",
+          "SC04": "새 약 언제부터(SC04)",
+          "SC05": "같은 곳이 자주(SC05)",
+          "SC16": "필요할 때 약 돌아보기(SC16)"
+        }
       },
       {
         "name": "진료 전",
         "enter": "진료 7일 전",
         "goal": "한 장 열기 / 진료 다음 날",
-        "codes": ["SC14", "SC08", "SC09"]
+        "codes": ["SC14", "SC08", "SC09"],
+        "names": {
+          "SC14": "진료 일주일 전(SC14)",
+          "SC08": "진료 다녀옴 · 약 바뀜(SC08)",
+          "SC09": "4주 기록 한 장(SC09)"
+        }
       }
     ],
     "policy": [
@@ -261,19 +293,22 @@
         "label": "시간 바꾸기",
         "action": "change_time",
         "word": "알림 시각 고치기(MN52)",
-        "record": "dose_schedule"
+        "record": "복용 일정(dose_schedule)",
+        "arg_word": null
       },
       {
         "label": "대신 적기",
         "action": "proxy_record",
         "word": "대신 적기(F3b)",
-        "record": "dose_occurrence · guardian"
+        "record": "보호자 복용 기록(dose_occurrence · guardian)",
+        "arg_word": null
       },
       {
         "label": "그대로 둘게요",
         "action": "close_no_record",
         "word": "기록 없이 닫기",
-        "record": "없음"
+        "record": "없음",
+        "arg_word": null
       }
     ],
     "grade": "D",
@@ -287,7 +322,7 @@
       "expired": 0,
       "open": 1
     },
-    "trigger": "시간 · tick(20분마다)",
+    "trigger": "시간 · 20분마다 점검(tick)",
     "conditions": ["어제 · 그제 같은 일정 기록 없음", "보호자 쪽 방"],
     "silence": "열린 채 대기열로",
     "quiet_word": "조용한 시간엔 쌓기만",
@@ -331,7 +366,7 @@
         "hm": "08:30",
         "lane": "guardian",
         "grade": "B",
-        "title": "S7 약 기록이 아직 없어요",
+        "title": "약 기록이 아직 없어요 알림(S7)",
         "state": "shown",
         "quiet": false,
         "event_id": null
@@ -341,7 +376,7 @@
         "hm": "08:41",
         "lane": "patient",
         "grade": "B",
-        "title": "SC10 대신 적어서 닫힘 한 줄",
+        "title": "대신 적어서 닫힘 한 줄(SC10)",
         "state": "closed",
         "quiet": false,
         "event_id": null
@@ -361,7 +396,7 @@
         "hm": "10:30",
         "lane": "patient",
         "grade": "C",
-        "title": "SC01 새 약 몸 묻기",
+        "title": "새 약 몸 묻기(SC01)",
         "state": "answered",
         "quiet": false,
         "event_id": null
@@ -391,7 +426,7 @@
         "hm": "22:00",
         "lane": "guardian",
         "grade": "D",
-        "title": "SC03 이틀째 같은 때 기록 없음",
+        "title": "이틀째 같은 때 기록 없음(SC03)",
         "state": "open",
         "quiet": true,
         "event_id": null
@@ -419,7 +454,8 @@
         "starts_at": "2026-12-05T00:00:00+00:00",
         "ends_at": "2026-12-10T18:00:00+00:00",
         "reads": 2,
-        "words": []
+        "words": [],
+        "link_word": "공지 보기(X17a)"
       },
       {
         "id": "n2",
@@ -433,7 +469,8 @@
         "starts_at": "2026-12-08T00:00:00+00:00",
         "ends_at": null,
         "reads": 0,
-        "words": []
+        "words": [],
+        "link_word": "아픈 곳 기록(S1)"
       }
     ],
     "week_sent": 1,
@@ -448,7 +485,8 @@
       {
         "device": "D-4F",
         "ok": true,
-        "reason": "ok"
+        "reason": "ok",
+        "reason_word": "접수됨(ok)"
       }
     ],
     "slot_word": "점심",
@@ -471,28 +509,28 @@
       {
         "at": "2026-12-07T03:05:00+00:00",
         "title": "대화 스튜디오 시험 물음 보냄(운영자)",
-        "sub": "서버 · chat_message SC10 시험 물음 · T-01 · seq 812",
+        "sub": "서버 · 대화방 물음(chat_message) · 가족이 대신 적어서 닫힘(SC10) · T-01 · 순번(seq) 812",
         "state": "ok",
         "side": "server"
       },
       {
         "at": "2026-12-07T03:06:10+00:00",
         "title": "보호자 대신 적기 저장 (먹였어요)",
-        "sub": "서버 · entered_via=guardian · seq 815",
+        "sub": "서버 · 보호자(guardian) 쪽에서 적음 · 순번(seq) 815",
         "state": "ok",
         "side": "server"
       },
       {
         "at": "2026-12-07T03:06:10+00:00",
-        "title": "환자 쪽 열린 물음 조용히 닫음 + SC10 한 줄",
-        "sub": "서버 · after_write · chat_message closed_silent · seq 816",
+        "title": "환자 쪽 열린 물음 조용히 닫음 + 대신 적음 한 줄(SC10)",
+        "sub": "서버 · 기록 저장 뒤 바로(after_write) · 물음 조용히 닫힘(closed_silent) · 순번(seq) 816",
         "state": "ok",
         "side": "server"
       },
       {
         "at": "2026-12-07T03:06:22+00:00",
-        "title": "환자 폰(D-4F)이 seq 816을 받아 감",
-        "sub": "서버 · last_pull_seq 817",
+        "title": "환자 폰(D-4F)이 순번 816까지 받아 감",
+        "sub": "서버 · 받아 간 마지막 순번(last_pull_seq) 817",
         "state": "ok",
         "side": "server"
       }
@@ -500,6 +538,9 @@
     "judgement": "서버 처리에서 끊긴 곳이 없어요.",
     "causes": [],
     "device_id": "d1",
-    "device": "D-4F"
+    "device": "D-4F",
+    "alias_word": "약 물음(dose) O-6F1C",
+    "kind_word": "약 물음(dose)",
+    "scenario_word": "가족이 대신 적어서 닫힘(SC10)"
   }
 }

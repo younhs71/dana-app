@@ -13,8 +13,10 @@ export type AuditRow = {
   action: string
   action_word: string
   target: string | null
+  target_word: string | null
   link: string | null
   reason: string
+  reason_word: string
   result: string
 }
 export type AccessRow = { at: string; action: string; action_word: string; target: string | null }

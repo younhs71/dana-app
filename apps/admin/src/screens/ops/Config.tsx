@@ -348,7 +348,7 @@ function Settings({ rows, set }: { rows: SettingRow[]; set: (r: SettingRow[]) =>
       {row && (
         <div className="a-act is-on" aria-label={`${row.name} 고치기`}>
           <span className="a-act-kicker is-acc">
-            설정 고치기 · {row.key} · {row.grade_word}
+            설정 고치기 · {row.name} · {row.grade_word}
           </span>
           <MetaFields meta={meta} set={(m) => setMeta((x) => ({ ...x, ...m }))} />
           {row.fields.map((f) => (
@@ -514,7 +514,10 @@ function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => 
     const body = { ...meta, sort_no: sortNo.trim() ? Number(sortNo) : null, confirm: ok }
     if (edit.kind === 'group') run(() => setGroupMeta(edit.group.group, body), '그룹 한글 메타를 고쳤어요.')
     else if (edit.kind === 'value')
-      run(() => setCodeMeta(edit.group.group, edit.value.code, body), `${edit.value.code} 한글 메타를 고쳤어요.`)
+      run(
+        () => setCodeMeta(edit.group.group, edit.value.code, body),
+        `${edit.value.name}(${edit.value.code}) 한글 메타를 고쳤어요.`,
+      )
     else
       run(
         () => addCode(edit.group.group, { ...body, code: code.trim() }),
@@ -538,10 +541,10 @@ function Codes({ groups, set }: { groups: CodeGroup[]; set: (g: CodeGroup[]) => 
         <div className="a-act is-on" aria-label="코드 고치기">
           <span className="a-act-kicker is-acc">
             {edit.kind === 'group'
-              ? `그룹 고치기 · ${edit.group.group}`
+              ? `그룹 고치기 · ${edit.group.name}(${edit.group.group})`
               : edit.kind === 'value'
-                ? `값 고치기 · ${edit.group.group} · ${edit.value.code} · ${STATE_WORD[edit.value.state]}`
-                : `새 값 등록(예약) · ${edit.group.group}`}
+                ? `값 고치기 · ${edit.group.name} · ${edit.value.name}(${edit.value.code}) · ${STATE_WORD[edit.value.state]}`
+                : `새 값 등록(예약) · ${edit.group.name}(${edit.group.group})`}
           </span>
           {edit.kind === 'new' && (
             <>
