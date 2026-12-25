@@ -24,6 +24,7 @@ import { MediaLine, PickedRow, PickSheet, usePicked } from './SymptomMedia'
 import { canCapture, undoKeep, useSymptomMedia } from '../data/symptomMedia'
 import { nowDate } from '../app/clock'
 import { TimeSheet } from '../ui/TimeSheet'
+import { SeverityHelp } from '../ui/SeverityHelp'
 import { ampmLabel, fromMin, toMin } from '../app/timePick'
 import {
   clockOf,
@@ -43,11 +44,11 @@ import {
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
   adult5: [
-    { value: 'a1', label: '1 아주 약해요', n: 1 },
-    { value: 'a2', label: '2 약해요', n: 2 },
-    { value: 'a3', label: '3 보통', n: 3 },
-    { value: 'a4', label: '4 심해요', n: 4 },
-    { value: 'a5', label: '5 아주 심해요', n: 5 },
+    { value: 'a1', label: '1 약함', n: 1 },
+    { value: 'a2', label: '2 중간', n: 2 },
+    { value: 'a3', label: '3 심함', n: 3 },
+    { value: 'a4', label: '4 매우 심함', n: 4 },
+    { value: 'a5', label: '5 극심', n: 5 },
   ],
   child3: [
     { value: 'c_little', label: '조금', n: 1 },
@@ -61,10 +62,13 @@ export const WORDS: Record<string, { value: string; label: string; n: number }[]
   ],
 }
 
-/** D-617-09: 대화방 기록 줄 '머리 · 보통 1:31 기록됨'(세기를 안 골랐으면 곳만) */
+/** D-617-09: 대화방 기록 줄 '머리 · 심함 3/5 1:31 기록됨'(세기를 안 골랐으면 곳만) */
 export function symptomLine(r: Row): string {
-  const all = Object.values(WORDS).flat()
-  const w = all.find((x) => x.value === r.severity_word)?.label.replace(/^\d\s*/, '')
+  const found = Object.values(WORDS)
+    .flat()
+    .find((x) => x.value === r.severity_word)
+  const n = r.severity ?? found?.n
+  const w = n === undefined ? '' : sev({ ...r, severity: n })
   const t = r.created_at ? hhmm(String(r.created_at)) : ''
   return `${[String(r.place_name ?? '아픈 곳'), w].filter(Boolean).join(' · ')}${t ? ` ${t}` : ''} 기록됨`
 }
@@ -223,6 +227,11 @@ export function SymptomRecord(props: {
         className={step ? 'sym-sheet step' : 'sym-sheet'}
         screenId="S1"
         onClose={() => tryLeave(props.onBack)}
+        action={
+          <button className="sheet-edit" onClick={() => tryLeave(props.editList)}>
+            아픈 곳 목록 고치기
+          </button>
+        }
       >
         {step && (
           <p className="sub" data-testid="S1-step">
@@ -244,7 +253,7 @@ export function SymptomRecord(props: {
         {/* 곳 칩 한 줄 4칸. 고른 것 진한 면 */}
         {places.length === 0 && (
           <p className="notice" role="status" data-testid="S1-no-place">
-            보이는 아픈 곳이 없어요 · 아래 '아픈 곳 목록 고치기'에서 보이기를 켜 주세요
+            보이는 아픈 곳이 없어요 · 위 '아픈 곳 목록 고치기'에서 보이기를 켜 주세요
           </p>
         )}
         {showPlace && (
@@ -270,7 +279,10 @@ export function SymptomRecord(props: {
         {needSev && !word && <p className="notice">이 앱 판에서는 세기를 먼저 골라 주세요</p>}
         {showSev && (
           <div>
-            <p className="sym-label">얼마나</p>
+            <div className="sev-head">
+              <p className="sym-label">얼마나</p>
+              {words.length === 5 && <SeverityHelp />}
+            </div>
             <div className={words.length === 5 ? 'level5' : 'scale'}>
               {words.map((w) => (
                 <button
@@ -379,9 +391,6 @@ export function SymptomRecord(props: {
             사진 · 동영상을 저장하지 못했어요 · 폰 저장 공간을 확인하거나 빼고 기록해 주세요
           </p>
         )}
-        <button className="sym-link" onClick={() => tryLeave(props.editList)}>
-          아픈 곳 목록 고치기
-        </button>
         {card && <SickCard place={card} person={who.person} onClose={props.onBack} />}
         {guard}
       </Sheet>
@@ -705,12 +714,6 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
     const t = occ.find((o) => o.id === id)?.taken_at
     return t ? `${hhmm(String(t))} ` : ''
   }
-  const wordOf = (r: Row) =>
-    r.severity === null || r.severity === undefined
-      ? '세기 모름'
-      : (words.find((w) => w.value === r.severity_word)?.label ??
-        words.find((w) => w.n === Number(r.severity))?.label ??
-        '')
   const painPick = (
     <>
       <Chips options={places.map((p) => ({ value: p.id, label: String(p.name) }))} value={place} onChange={setPlace} />
@@ -832,7 +835,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
           </div>
           {records.map((r) => (
             <p key={String(r.id)} className="nc-day">
-              낮에 적은 것: {hhmm(String(r.started_at))} {String(r.place_name)} · {wordOf(r)} (그대로 두고 더 적어요)
+              낮에 적은 것: {hhmm(String(r.started_at))} {String(r.place_name)} · {sev(r)} (그대로 두고 더 적어요)
               <button className="nc-fix" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
                 고치기
               </button>
@@ -845,7 +848,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
             <button key={String(r.id)} className="nc-row rec" data-testid="S8-fix-record" onClick={() => setEditRec(r)}>
               <span className="sub">{hhmm(String(r.started_at))}</span>
               <b className="grow">
-                {String(r.place_name)} · {wordOf(r)}
+                {String(r.place_name)} · {sev(r)}
               </b>
               <small className="sub">
                 {r.entered_by === who.person ? `${name} 적음` : `${writerName(String(r.entered_by))} 적음`}
@@ -870,7 +873,7 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 type Mode = 'day' | '7' | '30' | 'custom' | 'visit'
 /**
  * 지난 기록(R1 하루 + 기간 화면): 위 탭 전체 · 아픈 곳 · 약, 기간 하루 · 7일 · 30일 · 기간 입력 · 지난 진료 뒤(화면명세 v4.35).
- * initial: 'trend' = 약 · 7일(홈 '이번 주 복용') · 'pain' = 아픈 곳 · 30일(홈 '최근 아픈 곳') · 'cal' = 달력
+ * initial: 'trend' = 약 · 7일(홈 '7일 복용') · 'pain' = 아픈 곳 · 30일(홈 '최근 아픈 곳') · 'cal' = 달력
  */
 export function DayRecords(props: {
   onBack: () => void
@@ -1001,12 +1004,6 @@ export function DayRecords(props: {
   const goWeek = (n: number) => {
     const to = addDays(date, 7 * n)
     setDate(to > today ? today : to)
-  }
-  const sevText = (r: Row) => {
-    const w = words.find((x) => x.value === r.severity_word)
-    const n = r.severity !== null && r.severity !== undefined ? Number(r.severity) : null
-    if (!w) return sev(r)
-    return n !== null && /^\d /.test(w.label) ? `${n}/5 ${w.label.slice(2)}` : w.label
   }
   return (
     <Screen
@@ -1266,7 +1263,7 @@ export function DayRecords(props: {
                 <strong className="grow">
                   {String(r.place_name)} · {sayTime(String(r.started_at))}
                 </strong>
-                <span className="r1-sev">{sevText(r)}</span>
+                <span className="r1-sev">{sev(r)}</span>
               </div>
               <p className="sub">
                 {
@@ -1571,7 +1568,10 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
           }}
         />
       )}
-      <span className="label">얼마나 아팠는지</span>
+      <div className="sev-head">
+        <span className="label">얼마나 아팠는지</span>
+        {props.words.length === 5 && <SeverityHelp />}
+      </div>
       <Chips
         className="fill num"
         options={props.words.map((w) => ({

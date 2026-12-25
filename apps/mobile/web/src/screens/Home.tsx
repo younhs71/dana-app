@@ -122,7 +122,7 @@ export function Home(props: {
   )
 }
 
-/** H1 중요 증상 줄 + H2 홈 아래: 최근 아픈 곳 · 이번 주 복용 · 약 남은 양 · 다음 진료 · 가족 응원(B5 H1·H2) */
+/** H1 중요 증상 줄 + H2 홈 아래: 최근 아픈 곳 · 7일 복용 · 약 남은 양 · 다음 진료 · 가족 응원(B5 H1·H2) */
 function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
   const app = useApp()
   const where = app.person ? { person_id: app.person } : null
@@ -193,7 +193,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
       )}
       {week && week.total > 0 && (
         <button className="list-row card home-line" data-testid="H1-week" onClick={() => props.go('trend')}>
-          <strong className="grow">이번 주 복용</strong>
+          <strong className="grow">7일 복용</strong>
           <small>
             {week.total}번 중 {week.taken}번
           </small>

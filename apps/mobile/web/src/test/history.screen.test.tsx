@@ -36,7 +36,7 @@ const open = async (ctx: Ctx, me: string, initial: 'pain' | 'trend' | 'day' = 'p
 const last = (days: number) => rangeText({ from: addDays(todayIso(), -days + 1), to: todayIso() })
 
 describe('지난 기록 탭 · 기간', () => {
-  it('UT-HX-11: 들어오는 곳 — 지난 기록 = 전체·하루, 최근 아픈 곳 = 아픈 곳·30일, 이번 주 복용 = 약·7일', async () => {
+  it('UT-HX-11: 들어오는 곳 — 지난 기록 = 전체·하루, 최근 아픈 곳 = 아픈 곳·30일, 7일 복용 = 약·7일', async () => {
     const { ctx, me } = await selfCtx()
     const a = renderWith(<DayRecords onBack={vi.fn()} />, ctx, me, me)
     await act(async () => settle(60))
@@ -167,7 +167,7 @@ describe('진료 한 장 X9', () => {
     )
     expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수 · 앞 30일과 비교1회→2회/)
     expect(screen.getByTestId('X9-cells').textContent).toMatch(/아픈 날1→2일세기 평균\(1~5\)2→3/)
-    expect(text()).toContain('2일 · 2번 · 가장 셀 때 4/5 · 앞 30일 1번')
+    expect(text()).toContain('2일 · 2번 · 가장 셀 때 매우 심함 4/5 · 앞 30일 1번')
     expect(screen.getByTestId('X9-how').textContent).toContain('앞 숫자 → 이번 숫자')
   })
   it('UT-X9-HX3: 약 묶음 줄도 지난 기록과 같은 계산 — 기록 줄이 없는 지난 회차까지 "시각이 지난 m회 중 … 기록 없음 n"', async () => {

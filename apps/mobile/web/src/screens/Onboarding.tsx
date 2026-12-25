@@ -12,7 +12,8 @@ import symMed from '../assets/intro/O01_sym_med@2x.png'
 import symFamily from '../assets/intro/O01_sym_family@2x.png'
 import symRecord from '../assets/intro/O01_sym_record@2x.png'
 import { useApp } from '../app/context'
-import { hhmm } from '../app/time'
+import { hhmm, WORD5 } from '../app/time'
+import { SeverityHelp } from '../ui/SeverityHelp'
 import { ampmLabel } from '../app/timePick'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
@@ -96,7 +97,6 @@ const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OGM', 'OG8', 'OG10'])
 
 /** O02 연습 칩 · 아픈 정도 5칸(B4 v4.3 O02) */
 const PRACTICE = ['머리가 아파요', '어지러워요', '속이 메스꺼워요', '피곤해요']
-const LEVEL_WORD = ['아주 약해요', '약해요', '보통', '심해요', '아주 심해요']
 /** 보호자 연결 진행 막대 2칸 이름(B4 v4.3 OG1 · OGN · OG8) */
 const GUARD_STEPS = ['연결', '알림']
 /** 설계 v4.1 R-03 OGM 관계 칩(B4 v4.16). '그 밖에'는 관계 '가족'으로 남긴다 */
@@ -569,9 +569,12 @@ export function Onboarding(props: {
                 value={practice.place}
                 onChange={(place) => setPractice({ ...practice, place })}
               />
-              <p className="label">얼마나 아파요?</p>
+              <div className="sev-head">
+                <p className="label">얼마나 아파요?</p>
+                <SeverityHelp />
+              </div>
               <div className="scale5" data-testid="O02-scale">
-                {LEVEL_WORD.map((w, i) => (
+                {WORD5.map((w, i) => (
                   <button
                     key={w}
                     data-testid={`O02-chip-${i + 1}`}
@@ -615,7 +618,7 @@ export function Onboarding(props: {
               </span>
               <span className="grow">
                 <b>
-                  {practice.place} · {practice.level} {LEVEL_WORD[practice.level - 1]}
+                  {practice.place} · {practice.level} {WORD5[practice.level - 1]}
                 </b>
                 <small>{ampmLabel(hhmmNow())} · 연습이라 기록에는 남지 않아요</small>
               </span>

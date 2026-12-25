@@ -32,7 +32,7 @@ describe('B2 인트로', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('저장하기'))
     })
-    expect(screen.getByText(/어지러워요 · 3 보통/)).toBeTruthy()
+    expect(screen.getByText(/어지러워요 · 3 심함/)).toBeTruthy()
   })
 })
 

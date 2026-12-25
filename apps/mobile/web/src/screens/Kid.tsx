@@ -20,6 +20,7 @@ import napPic from '../assets/yeonami/nap.webp'
 import standPic from '../assets/yeonami/stand.webp'
 import thumbsPic from '../assets/yeonami/thumbs.webp'
 import { WORDS } from './Body'
+import { PAIN_FACES, SeverityHelp } from '../ui/SeverityHelp'
 import { slotName, useDoses } from './Dose'
 import {
   freeTextOn,
@@ -625,17 +626,21 @@ export function KidShell() {
       return (
         <KidScreen id="K6">
           <KidHead pic="stand" size="short" face="k150" say={howMuch(String(p?.name ?? ''))} />
-          <div className="kid-pick">
-            {WORDS.child3.map((w) => (
+          <div className="kid-pick pain">
+            <SeverityHelp kid />
+            {WORDS.child3.map((w, i) => (
               <button
                 data-testid={`K6-level-${w.value}`}
                 key={w.value}
                 aria-pressed={level === w.value}
-                className={level === w.value ? 'btn l on' : w.n >= 5 ? 'btn l very' : 'btn l'}
+                className={`pain-card p${i + 1}${level === w.value ? ' on' : ''}`}
                 onClick={() => setLevel(w.value)}
               >
-                {level === w.value && '✓ '}
-                {w.label}
+                <img src={PAIN_FACES[i]} alt="" />
+                <span>
+                  {i + 1} {w.label}
+                </span>
+                {level === w.value && <i aria-hidden>✓</i>}
               </button>
             ))}
             <p className="why">고르고 확인을 누르면 {guardian}에게 바로 알려요</p>
