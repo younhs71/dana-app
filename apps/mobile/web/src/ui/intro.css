@@ -366,10 +366,13 @@
   font-size: var(--t-sm);
 }
 
-/* F2 약 알림: 셋을 같은 칸으로, 긴 글도 한 줄 */
+/* F2 약 알림: 한 줄에 셋. 가운데 긴 글은 제 너비, 나머지 둘은 같은 너비(좁은 폰에서도 안 넘침) */
+.chips.grid3.even {
+  grid-template-columns: 1fr max-content 1fr;
+}
 .chips.grid3.even .chip {
   justify-content: center;
-  padding: 10px 2px;
+  padding: 10px 8px;
   font-size: var(--t-cap);
   white-space: nowrap;
 }

@@ -8,7 +8,7 @@ import { inviteError } from './inviteErrors'
  * 상대가 다나에 가입했는지는 어디에도 나오지 않는다(있는 주소든 없는 주소든 같은 답).
  */
 export type PhoneRole = 'guardian_phone' | 'patient_phone'
-/** F2 '약 알림' 처음 값: 기록이 없을 때만(기본) · 매번 · 받지 않음 */
+/** F2 '약 알림' 처음 값: 약을 안 먹었을 때만(기본) · 매번 · 받지 않음 */
 export type AlertMode = 'missed' | 'every' | 'off'
 
 /** 내게 온 초대(OGA) · 내가 수락하고 기다리는 초대. 연결 전이라 이름과 할 수 있는 일뿐 */
