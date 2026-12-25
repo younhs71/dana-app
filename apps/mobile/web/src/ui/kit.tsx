@@ -242,6 +242,9 @@ export function Next(props: {
   why?: string
   /** 2.6 꺼진 버튼을 누르면 보이게 하고 포커스할 칸의 id */
   focus?: string
+  /** 먹색 대신 쓰는 모양(예: 'btn google') · 글 앞 그림 */
+  className?: string
+  icon?: ReactNode
 }) {
   const scoped = useTestId(props.testid ?? 'next')
   const id = props.rawTestid ?? scoped
@@ -272,7 +275,7 @@ export function Next(props: {
     <>
       {guide.note}
       <button
-        className={busy === 'slow' ? 'btn primary is-busy' : 'btn primary'}
+        className={`${props.className ?? 'btn primary'}${busy === 'slow' ? ' is-busy' : ''}`}
         data-testid={id}
         {...guide.button}
         aria-busy={busy !== 'no' || undefined}
@@ -284,7 +287,10 @@ export function Next(props: {
             잠깐만요…
           </>
         ) : (
-          (props.label ?? '다음')
+          <>
+            {props.icon}
+            {props.label ?? '다음'}
+          </>
         )}
       </button>
     </>
@@ -446,7 +452,9 @@ export function Chips<T extends string | number>(props: {
 }
 
 export function Sheet(props: {
+  /** 비우면 제목 줄 없이(머리를 안에서 그리는 시트) — 그때는 label로 읽는 이름을 준다 */
   title: string
+  label?: string
   onClose: () => void
   children: ReactNode
   /** 2차 G7: 화면 대신 시트로 여는 것(S1)은 그 화면 이름표를 그대로 */
@@ -469,19 +477,21 @@ export function Sheet(props: {
       <div
         className={props.className ? `sheet ${props.className}` : 'sheet'}
         role="dialog"
-        aria-label={props.title}
+        aria-label={props.label ?? props.title}
         data-testid={props.screenId ? `screen-${props.screenId}` : sheet}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>
-          {props.title}
-          {props.action}
-          {props.closeX && (
-            <button className="close" aria-label="닫기" onClick={props.onClose}>
-              ×
-            </button>
-          )}
-        </h2>
+        {props.title && (
+          <h2>
+            {props.title}
+            {props.action}
+            {props.closeX && (
+              <button className="close" aria-label="닫기" onClick={props.onClose}>
+                ×
+              </button>
+            )}
+          </h2>
+        )}
         {props.children}
       </div>
     </div>

@@ -7,22 +7,30 @@ O00r,스플래시 · 연결이 풀린 폰,APP-O00r,신규,B2,,UT-O00r-V01 UT-O00
 O01,다나가 하는 일,APP-O01,수정,B2,Onboarding.tsx,UT-O01-01 UT-O01-02 UT-O01-03 UT-O01-04,4,0,0,있음,,,
 O02,직접 해보기,APP-O02,수정,B2,Onboarding.tsx,UT-O02-01 UT-O02-02 UT-O02-03 UT-O02-04 UT-O02-05 UT-O02-06 UT-O02-07,7,0,0,있음,,,
 O02b,직접 해보기 · 저장 뒤,APP-O02b,유지(디자인 재적용·회귀),B2,Onboarding.tsx,UT-O02b-V01,1,0,0,,,,
-O03,누구로 시작,APP-O03,수정,B2,Onboarding.tsx,UT-O03-01 UT-O03-02 UT-O03-03 UT-O03-04 UT-O03-05 UT-O03-06 UT-O03-V01,7,0,0,있음,,,v4.21(12/20): '초대를 받았어요' 삭제 · 칸 3개 · 기존 사용자이신가요?
-O03a,새 폰으로 옮겨오기,APP-O03a,신규,B2,,UT-O03a-V01 UT-O03a-V02 UT-O03a-V03 UT-O03a-V04 UT-O03a-V05 UT-O03a-V06,6,0,0,,,,v4.21(12/20): 예전 폰 있음/없음 고르기(M1 · M2) · 도착 C7/G5 · 오류 문구 · 허락 3종 · 기록 받기 실패 줄
-O03b,예전 폰이 없어요,APP-O03b,신규,B2,,UT-O03b-V01 UT-O03b-V02 UT-O03b-V03 UT-O03b-V04,4,0,0,,,,v4.21(12/20): 가족 없으면 운영자 되묻기 수동 옮기기(앱 변경 없음)
+O03,누구로 시작,APP-O03,수정,B2,Onboarding.tsx,UT-O03-01 UT-O03-02 UT-O03-03 UT-O03-04 UT-O03-05 UT-O03-06 UT-O03-V01,7,0,0,있음,,,v4.21(12/20): '초대를 받았어요' 삭제 · 칸 3개 · 기존 사용자이신가요? / IDN-3(12/25): 초대를 받았어요 작은 글(가족 초대)
+O03a,새 폰으로 옮겨오기,APP-O03a,신규,B2,Transfer.tsx,UT-O03a-V01 UT-O03a-V02 UT-O03a-V03 UT-O03a-V04 UT-O03a-V05 UT-O03a-V06,6,0,0,,,,v4.21(12/20): 예전 폰 있음/없음 고르기(M1 · M2) · 도착 C7/G5 · 오류 문구 · 허락 3종 · 기록 받기 실패 줄 / IDN-3(12/25): 이전 폰 문구
+O03b,예전 폰이 없어요,APP-O03b,신규,B2,Transfer.tsx,UT-O03b-V01 UT-O03b-V02 UT-O03b-V03 UT-O03b-V04,4,0,0,,,,v4.21(12/20): 가족 없으면 운영자 되묻기 수동 옮기기(앱 변경 없음) / IDN-3(12/25): 운영팀 약속 없음 · 처음부터 시작하기
+O03g,쓰던 기록 불러오기,APP-O03g,신규,IDN-3,Onboarding.tsx,UT-O03g-V01 IT-AC-007E,2,0,0,,,,IDN-3(12/25): 신규
+O03r,이 폰에서 계속 쓸까요,APP-O03r,신규,IDN-3,Account.tsx Onboarding.tsx,UT-O03r-V01 IT-AC-011N,2,0,0,,,,IDN-3(12/25): 신규
+OGI,초대를 받았어요,APP-OGI,신규,IDN-3,Onboarding.tsx,IT-AC-014E,1,0,0,,,,IDN-3(12/25): 신규
+OGS,아직 온 초대가 없어요,APP-OGS,신규,IDN-3,Onboarding.tsx,IT-AC-014E,1,0,0,,,,IDN-3(12/25): 신규
+OGW,환자에게 초대를 부탁하세요,APP-OGW,신규,IDN-3,Onboarding.tsx,UT-OGW-V01,1,0,0,,,,IDN-3(12/25): 신규
+AC1,회원 가입 시트,APP-AC1,신규,IDN-3,Account.tsx JoinConsent.tsx,UT-AC1-V01,1,0,0,,,,IDN-3(12/25): 신규
+AC2,계정 확인 시트,APP-AC2,신규,IDN-3,Account.tsx,IT-AC-008E,1,0,0,,,,IDN-3(12/25): 신규
+X7g,계정,APP-X7g,신규,IDN-3,Account.tsx,UT-X7g-V01,1,0,0,,,,IDN-3(12/25): 신규
 OP1,부르는 이름,APP-OP1,수정,B2,Onboarding.tsx people.ts schema_spec.py,UT-OP1-01 UT-OP1-02 UT-OP1-03 UT-OP1-04 UT-OP1-05 UT-OP1-06 UT-OP1-07 UT-OP1-08 UT-OP1-09 UT-OP1-10,10,0,0,있음,,,
-OP1s,부르는 이름 · 본인,APP-OP1s,신규,B2,,UT-OP1s-V01,1,0,0,,,,v4.21(12/20): 아래 작은 글 '가족이 먼저 나를 등록했어요' → 환자용 코드 칸
+OP1s,부르는 이름 · 본인,APP-OP1s,신규,B2,Onboarding.tsx,UT-OP1s-V01,1,0,0,,,,v4.21(12/20): 아래 작은 글 '가족이 먼저 나를 등록했어요' → 환자용 코드 칸 / IDN-3(12/25): 작은 글 뺌(OG2p 없음)
 OP2,태어난 해,APP-OP2,수정,B2,Onboarding.tsx schema_spec.py,UT-OP2-01 UT-OP2-02 UT-OP2-03 UT-OP2-04 UT-OP2-05 UT-OP2-06 UT-OP2-07 UT-OP2-08 UT-OP2-09 UT-OP2-10 UT-OP2-11 UT-OP2-12 UT-OP2-13 UT-OP2-14 UT-OP2-15 UT-OP2-V01,16,0,0,있음,,,
 OP4,보호자 확인,APP-OP4,수정,B2,Onboarding.tsx schema_spec.py,UT-OP4-01 UT-OP4-02 UT-OP4-03 UT-OP4-04 UT-OP4-05 UT-OP4-06 UT-OP4-07 UT-OP4-08,8,0,0,있음,,,
 OP5,가족과 같이 보기,APP-OP5,삭제,B2,Onboarding.tsx schema_spec.py,UT-OP5-01 UT-OP5-02 UT-OP5-03 UT-OP5-04 UT-OP5-05 UT-OP5-06,6,0,0,있음,,,v4.21(12/20): 삭제(OP5a에 합침) — 개발 전 OP5 선택값 사용처 확인
 OP7,병 이름,APP-OP7,수정,B2,Visit.tsx Onboarding.tsx Settings.tsx conditions.ts schema_spec.py,UT-OP7-01 UT-OP7-02 UT-OP7-03 UT-OP7-04 UT-OP7-05 UT-OP7-06 UT-OP7-07 UT-OP7-08 UT-OP7-09 UT-OP7-10 UT-OP7-V01,11,0,0,있음,,,
 OP8,처음 진단받은 해,APP-OP8,수정,B2,Visit.tsx Onboarding.tsx Settings.tsx schema_spec.py,UT-OP8-01 UT-OP8-02 UT-OP8-03 UT-OP8-04 UT-OP8-05 UT-OP8-V01,6,0,0,있음,,,
-OP5a,가족과 나누기 동의,APP-OP5a,수정,B2,Onboarding.tsx people.ts consentText.ts testFaults.ts schema_spec.py,UT-OP5a-01 UT-OP5a-02 UT-OP5a-03 UT-OP5a-04 UT-OP5a-05 UT-OP5a-06 UT-OP5a-07 UT-OP5a-08 UT-OP5a-09 UT-OP5a-10 UT-OP5a-11 UT-OP5a-12 UT-OP5a-13 UT-OP5a-14 UT-OP5a-15 UT-OP5a-16 UT-OP5a-17 UT-OP5a-18 UT-OP5a-19 UT-OP5a-20,20,0,0,있음,,,v4.21(12/20): 항상 나옴 · 제목 '가족과 같이 볼까요?'
+OP5a,가족과 나누기 동의,APP-OP5a,수정,B2,Onboarding.tsx people.ts consentText.ts testFaults.ts schema_spec.py,UT-OP5a-01 UT-OP5a-02 UT-OP5a-03 UT-OP5a-04 UT-OP5a-05 UT-OP5a-06 UT-OP5a-07 UT-OP5a-08 UT-OP5a-09 UT-OP5a-10 UT-OP5a-11 UT-OP5a-12 UT-OP5a-13 UT-OP5a-14 UT-OP5a-15 UT-OP5a-16 UT-OP5a-17 UT-OP5a-18 UT-OP5a-19 UT-OP5a-20,20,0,0,있음,,,v4.21(12/20): 항상 나옴 · 제목 '가족과 같이 볼까요?' / IDN-3(12/25): 환자는 회원 가입 화면
 OP11,보호자 초대,APP-OP11,유지(디자인 재적용·회귀),B2,Family.tsx Onboarding.tsx people.py,UT-OP11-01 UT-OP11-02 UT-OP11-03 UT-OP11-04 UT-OP11-05 UT-OP11-06,6,0,0,있음,,,
 OP11q,보호자 초대 · 코드,APP-OP11q,수정,B2,Onboarding.tsx,UT-OP11q-V01,1,0,0,,,,
 OF1,아이 폰 잇기,APP-OF1,수정,B2,Family.tsx Onboarding.tsx ChatRoom.tsx people.py schema_spec.py,UT-OF1-01 UT-OF1-02 UT-OF1-03 UT-OF1-04 UT-OF1-05 UT-OF1-06,6,0,0,있음,,,
 O10,준비 완료,APP-O10,수정,B2,Onboarding.tsx ChatRoom.tsx App.tsx,UT-O10-01 UT-O10-02 UT-O10-03 UT-O10-04 UT-O10-05 UT-O10-06 UT-O10-07 UT-O10-V01,8,0,0,있음,,,
-OG1,보호자 · 어떻게 시작할까요,APP-OG1,유지(디자인 재적용·회귀),B2,Onboarding.tsx,UT-OG1-01 UT-OG1-02 UT-OG1-03 UT-OG1-04 UT-OG1-05,5,0,0,있음,,,v4.21(12/20): 정식 입구(링크 · 6자리 코드)
+OG1,보호자 · 어떻게 시작할까요,APP-OG1,유지(디자인 재적용·회귀),B2,Onboarding.tsx,UT-OG1-01 UT-OG1-02 UT-OG1-03 UT-OG1-04 UT-OG1-05,5,0,0,있음,,,v4.21(12/20): 정식 입구(링크 · 6자리 코드) / IDN-3(12/25): 칸 2개 · 동의 · Google로 가입하기
 OG2,6자리 코드,APP-OG2,수정,B2,Family.tsx Onboarding.tsx App.tsx people.py schema_spec.py,UT-OGC-01 UT-OGC-02 UT-OGC-03 UT-OGC-04 UT-OGC-05 UT-OGC-06 UT-OGC-07 UT-OGC-08 UT-OGC-09 UT-OGC-10 UT-OGC-11 UT-OGC-12 UT-OGC-13 UT-OGC-14 UT-OGC-15 UT-OGC-16,16,0,0,,,,
 OGL,초대 링크로 열림,APP-OGL,수정,B2,Onboarding.tsx invites.ts schema_spec.py,UT-OGL-V01,1,0,0,,,,v4.21(12/20): 구분자 family로 O03 없이 시작
 OG8,보호자 알림 미리보기,APP-OG8,수정,B2,Onboarding.tsx ChatRoom.tsx,UT-OG8-01 UT-OG8-02 UT-OG8-03 UT-OG8-V01,4,0,0,,,,
@@ -161,7 +169,7 @@ X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx vi
 X7L,연결 관리(X3 가족 합침),APP-X7L,수정,B6,Settings.tsx people.ts Profile.tsx,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03 UT-X7L-01 UT-X7L-02 UT-X7L-03 UT-X7L-04,18,0,0,,,,v4.24(12/20): X3 가족을 X7L 연결 관리로 합침 · v4.21 '새 폰 이어 주기'(M2 코드)
 X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt TimeSheet.tsx,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11 UT-TP1-09,20,0,3,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X6,화면,APP-X6,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,UT-X6-01 UT-X6-02 UT-X6-03 UT-X6-04 UT-X6-05 UT-X6-06 UT-X6-07 UT-X6-08 UT-X6-09 UT-X6-20 UT-X6-21 UT-X6-22,9,0,3,있음,,,
-X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p-02 UT-X7p-03 UT-X7p-05,4,0,0,,,,v4.24(12/20) 신규
+X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p-02 UT-X7p-03 UT-X7p-05,4,0,0,,,,v4.24(12/20) 신규 / IDN-3(12/25): 계정 줄
 X7d,이 폰,APP-X7d,신규,PC,Profile.tsx lastSync.ts context.tsx,UT-X7PH-01 UT-X7PH-02,2,0,0,,,,v4.24(12/20) 신규
 X7,기본 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,UT-X7-01 UT-X7-02 UT-X7-03 UT-X7-04 UT-X7-05 UT-X7-06 UT-X7-07 UT-X7-08 UT-X7-09 UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-04 UT-X7e-05 UT-X7e-06 UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7m-01 UT-X7m-02 UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-V01 UT-X7-21 UT-X7-22,27,0,2,있음,,,v4.24(12/20): 제목 기본 정보 · 연도 고르기 창(TPY) · 폰과 앱 · 새 폰 옮기기는 X7d로
 X7t,새 폰으로 옮기기,APP-X7t,신규,B2,,UT-X7t-V01 UT-X7t-V02 UT-X7t-V03 UT-X7t-V04,4,0,0,,,,v4.21(12/20): 번호 경고 한 줄

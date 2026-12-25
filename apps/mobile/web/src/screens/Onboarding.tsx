@@ -16,7 +16,7 @@ import { hhmm, WORD5 } from '../app/time'
 import { SeverityHelp } from '../ui/SeverityHelp'
 import { ampmLabel } from '../app/timePick'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
-import { OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
+import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { inviteUrl, type Invite } from '../data/invites'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { toRows } from '../data/medDraft'
@@ -29,19 +29,29 @@ import { InviteAccept } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
-import { useFill } from '../data/settings'
+import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
+import { ConsentTable } from '../ui/ConsentTable'
+import { GoogleButton, JoinConsent, OnceNote } from '../ui/JoinConsent'
+import { join } from '../app/join'
+import { emailOf, isOff, SIGN_IN_MESSAGE, type Found, type FoundRecord } from '../data/account'
+import { shareText } from '../data/shareText'
+import { accountMessage, KeepHere, takeOver } from './Account'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
  * 공통: O00 → O01 → O02 → O03
- * 환자 본인: OP1s → OP2 (→ OP4) → OP7 → OP8 → MN → OP5a(가족과 같이 볼까요? + 동의) → OP11 → O10
- *   (명세 v4.21: OP5 삭제 — OP5a가 항상 나오고 '혼자만 볼게요'면 O10)
- *   OP1s 아래 '가족이 먼저 나를 등록했어요' → OG2p(환자용 6자리 코드, 폰 연결 초대만) → 바로 시작
+ * 환자 본인: OP1s → OP2 (→ OP4) → OP7 → OP8 → MN → OP5a(회원 가입할까요? + 동의 + Google) → OP11 → O10
+ *   ('가입 없이 혼자 쓸게요'면 O10)
+ * 초대받은 사람: O03 '초대를 받았어요' → OGI(Google로 초대 확인 · 코드 · QR) → OGS(초대 없음). 초대에 가입이 필수가 되기
+ *   전(family_requires_account 0)에는 바로 코드 · QR(OGC)
+ * 보호자: OG1에서 Google로 가입 → 환자가 이미 쓰면 OGW(초대 부탁, 스위치 0이면 코드 · 링크 OGC) · 먼저 시작하면 OGN
+ * Google 확인이 끝나면 어느 길이든 서버가 가른다(전체 흐름 '한 가지 규칙'): 쓰던 기록 있음 → O03r(이전 폰이 있을 때 확인) 또는
+ *   바로 불러오기 / 없음 → 들어온 길의 다음 화면
  * 보호자가 가족을 새로: OG1 → OGN → OP1 … OP5a → 나를 부르는 말 → OP11 → OF1(14세 미만 아이) → O10
  * 초대받은 보호자: OG1 → OGL(받은 링크) · OG2(6자리 코드) → OGM(이름) → OG8(알림, OG9 합침) → OG10
  * 가족초대 링크(`/i/`, 구분자 family)로 열면 O03 · 역할 선택 · 동의 없이 OGL부터(정의 v4.2 1장)
- * 새 폰으로: O03 '기존 사용자이신가요?' → O03a(번호 · QR) · O03b(예전 폰이 없어요)
+ * 새 폰으로: O03 '기존 사용자이신가요?' → O03g(Google로 로그인) · O03a(번호 · QR) · O03b(둘 다 없어요)
  * 저장 순서: 사람·동의는 OP5a(또는 혼자만) 때 서버에 만들고, 그 전에 고른 병 이름·약·보는 방식은 그 뒤 한 번에 쓴다
  * (동의 전에는 서버가 건강 기록을 받지 않으므로). '나중에'로 넘긴 것은 O10과 대화방 C11에 남는다.
  */
@@ -54,6 +64,8 @@ type Step =
   | 'O03'
   | 'O03a'
   | 'O03b'
+  | 'O03g'
+  | 'O03r'
   | 'OG1'
   | 'OGN'
   | 'OP1'
@@ -67,8 +79,10 @@ type Step =
   | 'OP11'
   | 'OF1'
   | 'O10'
+  | 'OGI'
+  | 'OGS'
+  | 'OGW'
   | 'OGC'
-  | 'OG2p'
   | 'OG8'
   | 'OGM'
   | 'OG10'
@@ -115,6 +129,8 @@ export function Onboarding(props: {
   link?: string | null
   /** F-03: 관리자가 해제한 폰이면 O00r(주황 안내 한 줄) */
   revoked?: boolean
+  /** IDN-2: 기기 열쇠를 잃은 폰의 사람 id(사본은 남아 있음) → 첫 화면 대신 쓰던 기록 불러오기(O03g) */
+  lost?: string | null
   /** O00r에서 '시작하기' — 해제 표시를 지운다 */
   onRestart?: () => void
   /**
@@ -133,8 +149,10 @@ export function Onboarding(props: {
     target: null,
   })
   // 정의 v4.2 1장: 가족초대 링크(구분자 family)로 열면 O03 · 역할 선택 · 동의를 건너뛰고 OGL(OGC)부터
-  const [step, setStepRaw] = useState<Step>(adding ? 'OGN' : props.link ? 'OGC' : props.revoked ? 'O00r' : 'O00')
-  const [trail, setTrail] = useState<Step[]>([])
+  const [step, setStepRaw] = useState<Step>(
+    adding ? 'OGN' : props.link ? 'OGC' : props.lost ? 'O03g' : props.revoked ? 'O00r' : 'O00',
+  )
+  const [trail, setTrail] = useState<Step[]>(!adding && !props.link && props.lost ? ['O03'] : [])
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const go = (s: Step) => {
     setTrail((t) => [...t, step])
@@ -164,7 +182,15 @@ export function Onboarding(props: {
 
   // 명세 v4.21 O03: 환자예요 · 보호자예요 · 기존 사용자이신가요?(새 폰으로 옮기기)
   const [role, setRole] = useState<'patient' | 'guardian' | 'move'>(adding ? 'guardian' : 'patient')
-  const [start, setStart] = useState<'new' | 'link' | 'code'>(props.link ? 'link' : 'new')
+  const [start, setStart] = useState<'join' | 'new'>('join')
+  // OGC로 들어온 길: 받은 링크 · 보호자(OG1) · 초대를 받았어요(누구든)
+  const [via, setVia] = useState<'link' | 'guardian' | 'any'>(props.link ? 'link' : 'any')
+  // Google 확인에서 받은 ID 토큰: 사람을 만든 뒤 가입(연결)할 때까지 이 화면 메모리에만 둔다
+  const token = useRef<string | null>(null)
+  const [mail, setMail] = useState('')
+  const [found, setFound] = useState<FoundRecord | null>(null)
+  const [joinAgree, setJoinAgree] = useState(false)
+  const [invited, setInvited] = useState<'join' | 'new'>('join') // OGS
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
   const [name, setName] = useState('')
   // 더하기(GM4)로 열면 OG1을 거치지 않으므로 아이(첫 칸)에 맞춘 태어난 해로 시작
@@ -227,6 +253,99 @@ export function Onboarding(props: {
     await app.store.requestPermission('notifications').catch(() => undefined)
     await app.store.requestPermission('exactAlarm').catch(() => undefined)
     props.onDone()
+  }
+
+  /** 서버 판단. 가입을 아직 안 켠 서버(IDN0005)는 null */
+  async function lookUp(t: string): Promise<Found | null> {
+    try {
+      return await app.account.preview(t)
+    } catch (e) {
+      if (isOff(e)) return null
+      throw e
+    }
+  }
+  async function loadRecord(rec: FoundRecord) {
+    await takeOver(app, rec, async () => {
+      const f = token.current ? await lookUp(token.current) : null
+      return f?.found === 'record' ? f : null
+    })
+    props.onDone()
+  }
+  /**
+   * Google 확인 → 어느 길이든 같은 판단(흐름 v4.1 한 가지 규칙): 쓰던 기록이 있으면 불러오기, 없으면 next(들어온 길의 다음).
+   * sure: 방금 적은 것이 있는 자리(OP5a)라 이전 폰이 없어도 한 번 확인한다.
+   * Google을 아직 못 쓰는 앱 · 서버면 가입 없이 next(예전 길 그대로).
+   */
+  async function withGoogle(next: () => unknown, sure = false) {
+    setError('')
+    const s = await app.account.signIn()
+    if (s.token === null) {
+      if (s.reason === 'not_ready') return void (await next())
+      return setError(SIGN_IN_MESSAGE[s.reason])
+    }
+    try {
+      const f = await lookUp(s.token)
+      token.current = f ? s.token : null
+      setMail(emailOf(s.token) || f?.email_hint || '')
+      if (f?.found === 'record') return await pickUp(f, sure)
+      // 'invite'(이 주소로 온 초대)는 Google 주소 초대가 생기는 IDN-4에서 OGA로. 그 전에는 서버가 답하지 않는다
+      await next()
+    } catch (e) {
+      setError(accountMessage(e))
+    }
+  }
+  /** 쓰던 폰이 따로 있으면 O03r 확인, 없거나 열쇠를 잃은 바로 그 사람이면 묻지 않고 */
+  async function pickUp(f: FoundRecord, sure = false) {
+    if ((f.old_phone || sure) && f.person_id !== props.lost) {
+      setFound(f)
+      return go('O03r')
+    }
+    await loadRecord(f)
+  }
+  // 기존 사용자 자동 알아채기(희성님 12/25 07:26): 전에 허락한 Google 계정이 있으면 묻지 않고 확인한다.
+  // 답이 늦어 이미 무언가 고르기 시작했으면(O03 다음) 아무것도 하지 않는다
+  const now = useRef(step)
+  now.current = step
+  useEffect(() => {
+    if (adding || props.link || props.revoked) return
+    const early = () => ['O00', 'O01', 'O02', 'O02b', 'O03', 'O03g'].includes(now.current)
+    void (async () => {
+      if (!(await app.account.available())) return
+      const t = await app.account.silent()
+      if (!t || !early()) return
+      const f = await lookUp(t)
+      if (f?.found !== 'record' || !early()) return
+      token.current = t
+      await pickUp(f)
+    })().catch(() => undefined)
+    // 앱을 열 때 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  /** O03r 취소: 이전 폰은 그대로. 확인만 한 계정은 잊는다 */
+  function dropFound() {
+    token.current = null
+    back()
+  }
+  /** 가입: 사람이 생긴 뒤 계정을 잇는다. 이미 이었거나 Google 확인을 안 한 길이면 할 일 없음 */
+  async function joinNow(me: string) {
+    if (!token.current) return
+    await join(app, me, token.current)
+    token.current = null
+  }
+  /** OP5a: 사람 · 동의를 만들고 가입까지. 가입이 안 되면 화면에 남아 다시 누를 수 있다 */
+  async function finishAndJoin(guardianName?: string): Promise<boolean> {
+    if (!(await finish(true, guardianName))) return false
+    setBusy(true)
+    try {
+      await joinNow(created.current.me!)
+      return true
+    } catch (e) {
+      if (isOff(e)) return true
+      setError(accountMessage(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
 
   const isOther = role === 'guardian'
@@ -352,6 +471,19 @@ export function Onboarding(props: {
   }
 
   const progress = (n: number): [number, number] => [n, total]
+  /** 가족 초대에 가입이 필수인가(서버 설정 family_requires_account, IDN-4 두 폰 시험 뒤 켬) */
+  const accountFirst = setting('family_requires_account') === 1
+  function startPatient() {
+    // 화면명세 v4.6 OP1s: 처음 열면 첫 칩('하늘이')이 골라진 상태
+    setName((n) => n || '하늘이')
+    go('OP1s')
+  }
+  const note = () =>
+    error && (
+      <p className="notice" role="alert">
+        {error}
+      </p>
+    )
 
   return <TestScope id={step}>{body()}</TestScope>
 
@@ -384,7 +516,7 @@ export function Onboarding(props: {
               <p className="line3">가입 없이 바로 시작해요</p>
               {step === 'O00r' && (
                 <p className="notice-box" data-testid="O00r-note">
-                  이 폰은 연결이 풀렸어요. 다시 쓰려면 처음부터 시작하거나 새 폰으로 옮겨 오세요
+                  이 폰은 로그아웃됐어요. 쓰던 기록을 불러오거나 처음부터 시작해요
                 </p>
               )}
             </div>
@@ -507,36 +639,39 @@ export function Onboarding(props: {
         return (
           <Screen
             className="intro"
-            onBack={back}
+            onBack={trail.length ? back : undefined}
             title=""
             footer={
               <>
                 <Next
                   onClick={() => {
-                    // 화면명세 v4.6 OP1s: 처음 열면 첫 칩('하늘이')이 골라진 상태
-                    if (role === 'patient') {
-                      setName((n) => n || '하늘이')
-                      return go('OP1s')
-                    }
-                    // 명세 v4.21: 기존 사용자이신가요? → 새 폰으로 옮겨오기(O03a)
-                    if (role === 'move') return go('O03a')
+                    if (role === 'patient') return startPatient()
+                    // 기존 사용자이신가요? → 쓰던 기록 불러오기(Google 먼저, 번호 · QR은 보조)
+                    if (role === 'move') return go('O03g')
                     go('OG1')
                   }}
                 />
+                <button
+                  className="link"
+                  data-testid="O03-invited"
+                  onClick={() => {
+                    setVia('any')
+                    // 초대에 가입이 필수가 되기 전에는 지금처럼 바로 코드 · QR(IT-AC-014E)
+                    go(accountFirst ? 'OGI' : 'OGC')
+                  }}
+                >
+                  초대를 받았어요
+                </button>
               </>
             }
           >
-            <Ask
-              kicker="시작하기"
-              q="누구로 시작할까요?"
-              why="보호자를 선택하면 환자의 상황을 같이 보고 도와줄 수 있어요"
-            />
+            <Ask kicker="시작하기" q="누구로 시작할까요?" />
             <Choice
               on={role === 'patient'}
               icon={ICONS.person}
               title="환자예요"
               testid="patient"
-              sub="내 약과 몸 상태를 이 폰에 적어요"
+              sub="내 약과 몸 상태를 적어요"
               onClick={() => setRole('patient')}
             />
             <Choice
@@ -544,7 +679,7 @@ export function Onboarding(props: {
               icon={ICONS.family}
               title="보호자예요"
               testid="guardian"
-              sub="가족의 기록을 같이 보고 챙겨요"
+              sub="가족의 기록을 같이 봐요"
               onClick={() => setRole('guardian')}
             />
             <Choice
@@ -552,11 +687,44 @@ export function Onboarding(props: {
               icon={ICONS.link}
               title="기존 사용자이신가요?"
               testid="move"
-              sub="이미 쓰고 있다면 새 폰으로 옮겨요"
+              sub="쓰던 기록을 불러와요"
               onClick={() => setRole('move')}
             />
           </Screen>
         )
+      case 'O03g':
+        return (
+          <Screen
+            className="intro"
+            onBack={back}
+            title=""
+            footer={
+              <>
+                <GoogleButton
+                  label="Google로 로그인"
+                  onClick={() =>
+                    withGoogle(() => {
+                      token.current = null // 로그인만 해 본 것 — 가입 동의를 받지 않았으니 나중에 잇지 않는다
+                      setError('이 계정에 다나 기록이 없어요')
+                    })
+                  }
+                />
+                <button className="btn sub" data-testid="O03g-move" onClick={() => go('O03a')}>
+                  <LineIcon name="phone" />
+                  이전 폰에서 옮기기
+                </button>
+                <button className="link" data-testid="O03g-none" onClick={() => go('O03b')}>
+                  둘 다 없어요
+                </button>
+              </>
+            }
+          >
+            <Ask kicker="기존 사용자" q="쓰던 기록 불러오기" why="어떻게 불러올까요?" />
+            {note()}
+          </Screen>
+        )
+      case 'O03r':
+        return found && <KeepHere rec={found} onKeep={() => loadRecord(found)} onCancel={dropFound} />
       case 'O03a':
         return <MoveIn onBack={back} noOld={() => go('O03b')} onDone={() => props.onDone()} />
       case 'O03b':
@@ -565,25 +733,21 @@ export function Onboarding(props: {
             className="intro"
             onBack={back}
             title=""
-            footer={<Next label="처음 화면으로" onClick={() => go('O03')} />}
+            footer={<Next label="처음부터 시작하기" onClick={() => go('O03')} />}
           >
-            <Ask
-              kicker="새 폰으로 옮겨오기"
-              q="예전 폰이 없나요?"
-              why="운영팀이 확인한 뒤 옮겨 드릴 수 있어요. 아래처럼 알려 주세요."
-            />
+            <Ask kicker="쓰던 기록 불러오기" q="이전 폰도 계정도 없나요?" />
             <div className="card">
-              <p className="title">같이 보는 가족이 있으면</p>
-              <p className="meta">
-                가족 폰의 더보기 › 도움 · 문의 › 묻고 답하기에서 '가족 연결'을 골라 알려 주세요. 가족 확인이 한 번에
-                돼요.
-              </p>
+              <p className="title">아이 폰이면</p>
+              <p className="meta">보호자 폰 › 연결 관리 › 새 폰 연결해 주기</p>
             </div>
             <div className="card">
-              <p className="title">같이 보는 가족이 없으면</p>
-              <p className="meta">운영팀 메일 [운영 메일 주소]로 쓰던 이름과 바꾼 날을 알려 주세요.</p>
+              <p className="title">그 밖에는</p>
+              <p className="meta">기록을 찾을 수 없어요. 처음부터 시작해 주세요.</p>
             </div>
-            <p className="notice-box">새로 시작하면 예전 기록은 이 폰에 오지 않아요. 옮긴 뒤에는 그대로 연결돼요.</p>
+            <p className="notice-box">
+              <LineIcon name="cloud" />
+              다음에는 Google로 가입해 두세요
+            </p>
           </Screen>
         )
       case 'OG1':
@@ -596,57 +760,169 @@ export function Onboarding(props: {
             fill={33}
             steps={GUARD_STEPS}
             footer={
+              <GoogleButton
+                label="동의하고 Google로 가입하기"
+                agreed={joinAgree}
+                testid="next"
+                onClick={() =>
+                  withGoogle(() => {
+                    if (start === 'new') {
+                      setRole('guardian')
+                      pick(who)
+                      return go('OGN')
+                    }
+                    setVia('guardian')
+                    go(accountFirst ? 'OGW' : 'OGC')
+                  })
+                }
+              />
+            }
+          >
+            <Ask kicker="보호자 · 시작" q="어떻게 시작할까요?" />
+            <Choice
+              on={start === 'join'}
+              testid="join"
+              title="환자가 이미 다나를 써요"
+              sub="초대를 받아 연결해요"
+              onClick={() => setStart('join')}
+            />
+            <Choice
+              on={start === 'new'}
+              testid="new"
+              title="제가 먼저 시작할게요"
+              sub="환자를 등록하고 나중에 초대해요"
+              onClick={() => setStart('new')}
+            />
+            <JoinConsent on={joinAgree} onToggle={() => setJoinAgree((v) => !v)} />
+            <OnceNote />
+            {note()}
+          </Screen>
+        )
+      case 'OGI':
+        return (
+          <Screen
+            className="intro"
+            title=""
+            onBack={back}
+            footer={
+              <>
+                <GoogleButton
+                  label="동의하고 Google로 초대 확인"
+                  agreed={joinAgree}
+                  onClick={() => withGoogle(() => go('OGS'))}
+                />
+                <button className="btn sub" data-testid="OGI-code" onClick={() => go('OGC')}>
+                  아이 폰 · 코드 · QR 넣기
+                </button>
+              </>
+            }
+          >
+            <Ask
+              kicker="가족 초대"
+              q="초대를 받았어요"
+              why="어른 · 청소년은 Google로, 아이 폰은 코드 · QR로 연결해요."
+            />
+            <JoinConsent on={joinAgree} onToggle={() => setJoinAgree((v) => !v)} />
+            {note()}
+          </Screen>
+        )
+      case 'OGS':
+        return (
+          <Screen
+            className="intro"
+            title=""
+            onBack={back}
+            footer={
               <Next
                 onClick={() => {
-                  if (start === 'new') {
-                    setRole('guardian')
-                    pick(who)
-                    return go('OGN')
-                  }
-                  go('OGC')
+                  if (invited === 'join') return go('OGW')
+                  setRole('patient')
+                  startPatient()
                 }}
               />
             }
           >
+            <Ask kicker="가족 초대" q="아직 온 초대가 없어요" />
+            <Choice
+              on={invited === 'join'}
+              testid="join"
+              title="가족이 이미 다나를 써요"
+              sub="초대를 부탁해요"
+              onClick={() => setInvited('join')}
+            />
+            <Choice
+              on={invited === 'new'}
+              testid="new"
+              title="제가 먼저 시작할게요"
+              sub="약을 등록한 뒤 가족을 초대해요"
+              onClick={() => setInvited('new')}
+            />
+          </Screen>
+        )
+      case 'OGW':
+        return (
+          <Screen
+            className="intro"
+            title=""
+            onBack={back}
+            footer={
+              <>
+                <Next
+                  label="초대 확인하기"
+                  onClick={async () => {
+                    setError('')
+                    try {
+                      const f = token.current ? await lookUp(token.current) : null
+                      if (f?.found === 'record') return await pickUp(f)
+                      setError('아직 온 초대가 없어요')
+                    } catch (e) {
+                      setError(accountMessage(e))
+                    }
+                  }}
+                />
+                <button
+                  className="btn sub"
+                  data-testid="OGW-share"
+                  onClick={() =>
+                    void shareText(`다나 › 더보기 › 가족 초대에서 이 Google 주소로 저를 초대해 주세요\n${mail}`)
+                  }
+                >
+                  <LineIcon name="chat" />
+                  카톡으로 부탁하기
+                </button>
+              </>
+            }
+          >
             <Ask
-              kicker="보호자 · 시작"
-              q="어떻게 시작할까요?"
-              why="챙길 가족이 아직 다나를 안 쓰면, 이 폰에서 먼저 등록하고 그 가족 폰을 불러요."
+              kicker="보호자 · 연결"
+              q="환자에게 초대를 부탁하세요"
+              why="환자 폰에서 이 주소로 초대하면 바로 보여요."
             />
-            <Choice
-              on={start === 'new'}
-              icon={ICONS.personAdd}
-              title="가족을 새로 등록할게요"
-              tag="많이 써요"
-              sub="아이·어르신의 약과 병을 제가 적어요"
-              onClick={() => setStart('new')}
-            />
-            <Choice
-              on={start === 'link'}
-              icon={ICONS.link}
-              title="받은 링크가 있어요"
-              sub="카톡·문자의 링크를 다시 눌러 주세요"
-              onClick={() => setStart('link')}
-            />
-            <Choice
-              on={start === 'code'}
-              icon={ICONS.keypad}
-              testid="code"
-              title="6자리 코드로 연결할게요"
-              sub="상대 폰의 더보기 › 프로필 › 연결 관리에 코드가 있어요"
-              onClick={() => setStart('code')}
-            />
+            <div className="group">
+              <div className="kv wide">
+                <span>내 Google 주소</span>
+                <b data-testid="OGW-mail">{mail}</b>
+              </div>
+              <div className="kv wide">
+                <span>환자 폰에서</span>
+                <b>더보기 › 가족 초대</b>
+              </div>
+            </div>
+            {note()}
           </Screen>
         )
       case 'OGC':
         // OGL(받은 링크) · OG2(6자리 코드): 이어지면 보호자는 OGM → OG8 → OG10, 아이·환자 폰은 바로 시작
         return (
           <InviteAccept
-            link={start === 'link' ? props.link : null}
-            expect="guardian_phone"
+            link={via === 'link' ? props.link : null}
+            // 보호자 길(OG1)만 보호자 초대로 좁힌다. '초대를 받았어요'는 환자 · 아이 폰 연결 초대도 받는다
+            expect={via === 'any' ? undefined : 'guardian_phone'}
             // 링크로 바로 열었으면(앞 화면 없음) ‹ → OG1(명세 OGL ‹ → OG1)
             onBack={trail.length ? back : () => setStepRaw('OG1')}
-            onDone={(_me, r, relation, personName) => {
+            onDone={(me, r, relation, personName) => {
+              // 가입은 이어진 뒤 뒤에서: 안 되면 더보기 › 프로필 › 계정에서 다시 할 수 있다(초대는 한 번뿐이라 막지 않는다)
+              void joinNow(me).catch(() => undefined)
               if (r !== 'guardian_phone') return void askAlarmThenDone()
               // D-758-02: 코드로 이어도 받자마자 환자 이름을 OGM에 쓴다(받기가 늦어도 '가족 님'으로 안 나오게)
               if (personName) setOgmSubject(personName)
@@ -657,18 +933,6 @@ export function Onboarding(props: {
               }
               go('OGM')
             }}
-          />
-        )
-      case 'OG2p':
-        // 명세 v4.21 OP1s: '가족이 먼저 나를 등록했어요' → 환자용 6자리 코드(OG2 변형, QR 포함). 폰 연결 초대만 받는다.
-        // 붙으면 보호자가 만든 사람(가상 환자 · 아이)에 이 폰이 이어지고 인트로는 여기서 끝(이름은 보호자가 적어 둔 그대로)
-        return (
-          <InviteAccept
-            link={null}
-            expect="patient_phone"
-            patient
-            onBack={back}
-            onDone={() => void askAlarmThenDone()}
           />
         )
       case 'OGN':
@@ -689,15 +953,11 @@ export function Onboarding(props: {
                     go('OP1')
                   }}
                 />
-                <p className="foot-note">등록한 가족 폰은 마지막에 링크로 불러요 · 폰이 없어도 돼요</p>
+                <p className="foot-note">환자 폰은 마지막에 링크로 불러요 · 폰이 없어도 돼요</p>
               </>
             }
           >
-            <Ask
-              kicker="보호자 · 가족 등록"
-              q="누구를 챙기나요?"
-              why="고른 분에 맞춰 화면과 말투를 정해 드려요. 약과 병은 보호자가 대신 적어요."
-            />
+            <Ask kicker="보호자 · 환자 등록" q="누구를 챙기나요?" why="고른 분에 맞춰 화면과 말투를 정해 드려요." />
             <Choice
               on={who === 'child'}
               icon={ICONS.child}
@@ -734,11 +994,6 @@ export function Onboarding(props: {
             footer={
               <>
                 <Next disabled={!name.trim()} why="이름을 적어 주세요" focus="op1-name" onClick={() => go('OP2')} />
-                {step === 'OP1s' && (
-                  <button className="link small" data-testid="OP1s-registered" onClick={() => go('OG2p')}>
-                    가족이 먼저 나를 등록했어요
-                  </button>
-                )}
               </>
             }
           >
@@ -1011,6 +1266,55 @@ export function Onboarding(props: {
         )
       case 'OP5a': {
         const all = agree.sensitive && agree.overseas
+        // 환자: 회원 가입(희성님 12/25 10:04 확정). 가입하면 가족 초대(OP11)로, 가입 없이면 혼자 쓰기로 준비 완료(O10)
+        if (!isOther)
+          return (
+            <Screen
+              className="intro"
+              title=""
+              onBack={back}
+              footer={
+                <>
+                  <GoogleButton
+                    label="동의하고 Google로 가입하기"
+                    agreed={all}
+                    testid="next"
+                    onClick={() =>
+                      withGoogle(async () => {
+                        if (await finishAndJoin()) go('OP11')
+                      }, true)
+                    }
+                  />
+                  <button
+                    className="link"
+                    data-testid="OP5a-alone"
+                    disabled={busy}
+                    onClick={async () => {
+                      token.current = null
+                      if (await finish(false)) go('O10')
+                    }}
+                  >
+                    가입 없이 혼자 쓸게요
+                  </button>
+                </>
+              }
+            >
+              <Ask kicker="마지막" q="회원 가입할까요?" />
+              <div className="group">
+                <p className="join-good">
+                  <LineIcon name="family" />
+                  가족과 같이 볼 수 있어요
+                </p>
+                <p className="join-good">
+                  <LineIcon name="phone" />
+                  폰을 바꿔도 기록이 남아요
+                </p>
+              </div>
+              <JoinConsent health on={all} onToggle={() => setAgree({ sensitive: !all, overseas: !all })} />
+              <OnceNote />
+              {note()}
+            </Screen>
+          )
         return (
           <Screen
             className="intro"
@@ -1018,11 +1322,10 @@ export function Onboarding(props: {
             onBack={back}
             progress={progress(4)}
             fill={75}
-            steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
                 <Next
-                  label={isOther ? '동의하고 다음' : busy ? '저장 중…' : '동의하고 연결하기'}
+                  label={busy ? '저장 중…' : '동의하고 다음'}
                   disabled={!all || busy}
                   why={
                     all
@@ -1034,36 +1337,19 @@ export function Onboarding(props: {
                   focus="op5-all"
                   onClick={async () => {
                     // 설계 v4.1 R-03: 보호자 이름 · 관계는 준비 완료 뒤 OGM에서 받는다(그때까지 '보호자'로 만들어 둠)
-                    if (isOther) {
-                      if (await finish(true, GUARD_NAME_LATER)) go('OP11')
-                      return
-                    }
-                    if (await finish(true)) go('OP11')
+                    if (await finishAndJoin(GUARD_NAME_LATER)) go('OP11')
                   }}
                 />
-                {!isOther ? (
-                  <button
-                    className="link small"
-                    data-testid={`${step}-alone`}
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await finish(false)) go('O10')
-                    }}
-                  >
-                    혼자만 볼게요
-                  </button>
-                ) : (
-                  // 보호자 길(B5 OP5a): 동의는 같고, 다른 가족 초대(OP11)만 건너뛴다
-                  <button
-                    className="link small"
-                    disabled={!all || busy}
-                    onClick={async () => {
-                      if (await finish(true, GUARD_NAME_LATER)) go(kidPhone && under14 ? 'OF1' : 'O10')
-                    }}
-                  >
-                    동의하고 혼자만 볼게요
-                  </button>
-                )}
+                {/* 보호자 길(B5 OP5a): 동의는 같고, 다른 가족 초대(OP11)만 건너뛴다 */}
+                <button
+                  className="link small"
+                  disabled={!all || busy}
+                  onClick={async () => {
+                    if (await finishAndJoin(GUARD_NAME_LATER)) go(kidPhone && under14 ? 'OF1' : 'O10')
+                  }}
+                >
+                  동의하고 혼자만 볼게요
+                </button>
                 <p className="foot-note">동의는 더보기 › 프로필에서 언제든 거둘 수 있어요</p>
               </>
             }
@@ -1569,19 +1855,5 @@ function AgreeItem(props: {
       </div>
       {open && <div className="consent-text">{props.children}</div>}
     </div>
-  )
-}
-
-export function ConsentTable(props: { rows: ConsentRow[] }) {
-  const fill = useFill()
-  return (
-    <dl>
-      {props.rows.map((r) => (
-        <div key={r.k}>
-          <dt>{r.k}</dt>
-          <dd>{fill(r.v)}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }

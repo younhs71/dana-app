@@ -48,7 +48,7 @@ describe('IT-J 첫날 흐름', () => {
     await tap('OP8-next')
     await tap('MN1-later')
     await waitFor(() => expect(at()).toBe('OP5a'))
-    await tap('OP5a-agree-all')
+    await tap('OP5a-agree')
     // 1) 인터넷 없음
     await tap('OP5a-next')
     expect(await screen.findByText('인터넷에 연결되면 다시 눌러 주세요')).toBeTruthy()

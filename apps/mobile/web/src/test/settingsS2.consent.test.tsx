@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { SENSITIVE } from '../data/consentText'
 import { CONSENT_TEXT_VERSION, consentTextVersion } from '../data/people'
 import { noteSettings, resetSettings, fillText } from '../data/settings'
-import { ConsentTable } from '../screens/Onboarding'
+import { ConsentTable } from '../ui/ConsentTable'
 
 /** 설정값 전환 S2(희성님 12/20): 동의서 속 기간 숫자가 바뀔 때만 동의 문구 판이 올라가 다시 동의를 받는다 */
 afterEach(() => {

@@ -3,7 +3,7 @@
 - `/i/` 주소 자체가 가족초대 구분자(family)다. 일반초대(앱 추천)는 `/download?k=g`(정의 v4.2 1장).
 - 앱이 있으면 안드로이드가 앱으로 바로 연다(앱 링크, assetlinks.json으로 확인).
 - 앱이 없으면 이 쪽이 열린다(G1): 설치 안내 + 6자리 코드(명세 v4.21). 설치를 거치며 링크가 사라지면
-  보호자는 '보호자예요 › 6자리 코드로 연결할게요', 환자 · 아이 폰은 '환자예요 › 가족이 먼저 나를 등록했어요'에 넣는다.
+  첫 화면(O03)의 '초대를 받았어요'에 넣는다(보호자 · 환자 · 아이 폰 모두, B4 v4.49).
   토큰은 화면에 다시 쓰지 않는다.
 """
 
@@ -36,10 +36,7 @@ CODE = """<p>링크가 열리지 않으면 앱에서 <b>{where}</b>를 누르고
 <p style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center">{code}</p>
 <p>{code_minutes}분 동안 쓸 수 있어요. 지나면 이 페이지를 다시 열어 주세요.</p>"""
 
-WHERE = {
-    "guardian_phone": "보호자예요 › 6자리 코드로 연결할게요",
-    "patient_phone": "환자예요 › 가족이 먼저 나를 등록했어요",
-}
+WHERE = "초대를 받았어요"
 
 GONE = "<p>이 초대는 이미 썼거나 기한({invite_days}일)이 지났어요. 가족에게 새 초대를 부탁해 주세요.</p>"
 
@@ -71,9 +68,7 @@ def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> 
         body = knobs.fill(db, GONE)
     else:
         role, code = found
-        body = knobs.fill(db, CODE).format(
-            where=WHERE.get(role, WHERE["guardian_phone"]), code=html.escape(f"{code[:3]} {code[3:]}")
-        )
+        body = knobs.fill(db, CODE).format(where=WHERE, code=html.escape(f"{code[:3]} {code[3:]}"))
     kakao = (
         kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"')
         if in_kakao(request.headers.get("user-agent", ""))

@@ -44,6 +44,8 @@ export async function startUp(o: {
   synced: (me: string | null) => void
   /** F-03: 사람이 있던 폰인데 받기 뒤 사람이 없어짐(해제돼 네이티브가 사본을 비움) → O00r */
   revoked?: () => void
+  /** IDN-3: 기기 열쇠를 잃은 폰(받기가 멈춤, 사본은 그대로) → 쓰던 기록 불러오기(O03g) */
+  lost?: () => boolean
   /** 받기 전에 서버를 깨우고 깨어날 때까지 기다린다(실패해도 받기는 한다) */
   wake?: () => Promise<unknown>
 }): Promise<void> {
@@ -54,13 +56,17 @@ export async function startUp(o: {
       rememberedMe(),
       await o.store.select('care_link').catch(() => []),
     )
-  const mine = await read()
+  // 열쇠를 잃은 폰은 사본이 남아 있어도 이 폰의 사람이 아직 없다(불러오기부터)
+  const mine = o.lost?.() ? undefined : await read()
   const link = !mine ? await o.pendingLink().catch(() => null) : null
   o.show({ me: mine?.id ?? null, link })
   if (!o.native) return
   if (o.wake) await o.wake().catch(() => undefined)
   const ok = await o.store.sync().catch(() => false)
-  if (!ok) return
+  if (!ok) {
+    if (mine && o.lost?.()) o.show({ me: null, link: null })
+    return
+  }
   const now = await read()
   if (mine && !now && o.revoked) return o.revoked()
   const after = mine ?? now
