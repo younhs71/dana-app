@@ -1323,7 +1323,8 @@ function ExportRecords(props: { person: string }) {
     const day = todayIso().replace(/-/g, '')
     const text = kind === 'csv' ? toCsv(data) : toJson(data)
     const name = `dana_records_${day}.${kind}`
-    const mime = kind === 'csv' ? 'text/csv' : 'application/json'
+    // R-1220-10: 'text/…'로 보내면 카카오톡이 글 보내기로 받아 파일이 안 간다 → 표 파일 형식으로
+    const mime = kind === 'csv' ? 'application/vnd.ms-excel' : 'application/json'
     try {
       const info = Capacitor.isNativePlatform() ? await DanaCore.appInfo() : null
       if (info?.share) await DanaCore.shareFile({ text, name, mime })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
-import { addDays, localDay, monthDay, sev } from '../app/time'
+import { addDays, localDay, monthDay, sev, notYet } from '../app/time'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
@@ -141,8 +141,11 @@ function HomeMore(props: { go: (to: ScenarioGo) => void; visit: () => void }) {
     if (!app.person) return
     let live = true
     const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6))
-    Promise.all(days.map((d) => app.store.doses(d, app.person!))).then((all) => {
+    Promise.all(days.map((d) => app.store.doses(d, app.person!))).then((got) => {
       if (!live) return
+      // D-1225-05: 지난 기록 · 약(D-034)과 같은 수 — 아직 시각이 안 된 회차는 세지 않는다
+      const at = nowMs()
+      const all = got.map((ds) => ds.filter((d) => !notYet(d, at)))
       const flat = all.flat()
       setWeek({
         taken: flat.filter((d) => d.status === 'taken').length,
