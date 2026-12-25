@@ -88,7 +88,7 @@ describe('B5 보호자 · 아이 방', () => {
     expect(document.querySelector('.foot-note')?.textContent).toMatch(/엄마가 대신.으로 남아요/)
   })
 
-  it('F3b: 먹였어요 → 보호자 입력(guardian)으로 기록되고 대화에 ✓ 먹였어요', async () => {
+  it('UT-F3b-01N: F3b: 먹였어요 → 보호자 입력(guardian)으로 기록되고 대화에 ✓ 먹였어요', async () => {
     const { ctx, kid } = await guardianRoom({ dose: true })
     await tap('F3-record')
     expect(screen.getByTestId('screen-F3b')).toBeTruthy()

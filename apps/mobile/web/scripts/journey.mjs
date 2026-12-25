@@ -85,8 +85,6 @@ await step('환자 본인 인트로 O00→O10→C7', async () => {
   await page.getByTestId('OP5a-alone').click()
   await see('준비')
   await click('시작하기')
-  await page.waitForTimeout(400)
-  await click('알았어요').catch(() => undefined) // C7a
   await see('대화')
 })
 await step('대화방: 약 물음 답하기(C1→C2)', async () => {
@@ -291,8 +289,6 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
   await click('알림 없이 계속')
   await see('준비 완료')
   await click('시작하기') // 준비 완료 화면
-  await page.waitForTimeout(400)
-  await click('알았어요').catch(() => undefined)
   await see('대화')
 })
 // 방 구조(12/19): 보호자만 가입하면 가상 환자 방 + 알림 방뿐이다(내 방 '나의 약과 몸' 없음).

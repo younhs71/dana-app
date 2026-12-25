@@ -105,7 +105,7 @@ describe('UT-SC17-01 알림 받기 안내 SC17 · SC18', () => {
     ]
     expect(pickGuide({ ...base, me: 'me', person: 'kid', links, done, prefs })?.code).toBe('SC17-c')
   })
-  it('환자 본인 폰은 보호자마다 SC18 한 번 · 아이 폰 · 조용한 시간 · 걱정 소식 뒤에는 없음', () => {
+  it('UT-SC18-01N: 환자 본인 폰은 보호자마다 SC18 한 번 · 아이 폰 · 조용한 시간 · 걱정 소식 뒤에는 없음', () => {
     const links = [link('me', 'dad')]
     expect(pickGuide({ ...base, me: 'me', person: 'me', links })?.code).toBe('SC18')
     expect(pickGuide({ ...base, me: 'me', person: 'me', links, done: ['SC18:me:dad'] })).toBeNull()
