@@ -33,11 +33,11 @@ async function step(name, fn) {
 async function fresh() {
   page = await browser.newPage({ viewport: { width: 390, height: 844 }, acceptDownloads: true })
   page.on('pageerror', (e) => errors.push(String(e)))
-  // 언제 돌려도 같게: 화면 시계를 오늘 오전 9:30으로 맞춘다(아침 약 8:00은 지남, 점심은 아직)
+  // 언제 돌려도 같게: 화면 시계를 오늘 오전 7:30으로 맞춘다(아침 약 8:00이 아직 남아 대화방에 물음이 뜬다)
   await page.addInitScript(() => {
     const real = Date
     const t = new real()
-    t.setHours(9, 30, 0, 0)
+    t.setHours(7, 30, 0, 0)
     const shift = t.getTime() - real.now()
     class Fake extends real {
       constructor(...a) {
@@ -130,7 +130,7 @@ await step('S1 아픈 곳 기록', async () => {
   await click('더 하기')
   await click('아픈 곳', true)
   await page.locator('.tiles button').first().click()
-  await page.locator('.scale button').nth(2).click()
+  await page.locator('.level5 button, .scale button').nth(2).click()
   // 2차 G7: S1은 대화방 위 시트 — 뒤 화면의 '아픈 곳 기록하기'와 헷갈리지 않게 정확히
   await click('기록하기', true)
   await page.waitForTimeout(300)
@@ -238,7 +238,7 @@ await step('S9·S10 아플 때 카드 적기 → 기록하면 카드', async () 
   await click('더 하기')
   await click('아픈 곳', true)
   await page.locator('.tiles button').first().click()
-  await page.locator('.scale button').nth(3).click()
+  await page.locator('.level5 button, .scale button').nth(3).click()
   await click('기록하기', true)
   await see('열이 38도 넘으면 소아과로')
   await click('닫기')
@@ -263,6 +263,7 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
   await click('다음')
   await page.getByLabel('부르는 이름').fill('하늘이')
   await click('다음')
+  await click('여자', true) // 성별 필수(12/19)
   for (let i = 0; i < 5; i++) await click('+10', true)
   for (let i = 0; i < 7; i++) await click('−1', true)
   await click('다음')
@@ -280,12 +281,12 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
   await page.getByTestId('MN8-skip').click()
   await click('모두 동의해요')
   await click('동의하고 다음')
-  await page.getByLabel('부르는 말').fill('엄마')
-  await click('다음')
   await page.waitForTimeout(400)
   await click('나중에 할게요')
   await click('폰이 없어요')
   await click('시작하기')
+  await page.getByLabel(/내 이름/).fill('서연') // OGM 내 이름
+  await click('다음')
   // 보호자 길은 시작 뒤에 알림 미리보기(2/2)가 한 번 더 있다: 허락 창 없이 계속
   await click('알림 없이 계속')
   await see('준비 완료')
@@ -294,35 +295,23 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
   await click('알았어요').catch(() => undefined)
   await see('대화')
 })
-// B5: 아이 방(하늘이 · 엄마 방)은 KidRoom이라 '남은 준비'가 없다. C11은 내 방(나의 약과 몸)의 '할 일' 줄에서 연다
-await step('C11 남은 준비: 병 이름 적기 안내', async () => {
+// 방 구조(12/19): 보호자만 가입하면 가상 환자 방 + 알림 방뿐이다(내 방 '나의 약과 몸' 없음).
+// 사람이 2명일 때의 전체 탭(GM1 · GM6)은 화면 시험(b6 · scenario)이 맡는다
+await step('보호자만 가입: 방 목록(하늘이 · 엄마 방 + 다나 소식, 내 방 없음) → 방 열기', async () => {
+  await see('하늘이 · 엄마 방')
+  await see('다나 소식')
+  if (await page.getByRole('button', { name: /나의 약과 몸/ }).count()) throw new Error('보호자만인데 내 방이 있음')
   await page
-    .getByRole('button', { name: /나의 약과 몸/ })
+    .getByRole('button', { name: /하늘이 · 엄마 방/ })
     .first()
     .click()
-  await click('펼치기')
-  await see('병 이름 적기')
+  await see('오늘')
   await click('뒤로')
 })
-await step('GM1 홈 · 전체 탭(2명)', async () => {
-  await click('홈', true)
-  await page.getByRole('tab', { name: '전체' }).click()
-  await see('우리 가족')
-  await page.locator('.everyone').first().waitFor()
-  if ((await page.locator('.everyone').count()) < 2) throw new Error('사람 카드가 2장이 아님')
-  await page.locator('.everyone').first().click()
-  await see('홈')
-})
-await step('GM6 내 약 · 전체 탭', async () => {
-  await click('내 약', true)
-  await page.getByRole('tab', { name: '전체' }).click()
-  await see('내 약 · 전체')
-})
-await step('W5 다른 사람 제목: 진료 · 하늘이', async () => {
-  await page.getByRole('tab', { name: '하늘이' }).first().click()
+await step('보호자 폰 더보기 → 진료', async () => {
   await click('더보기', true)
   await click('진료')
-  await see('진료 · 하늘이')
+  await see('진료')
 })
 
 await browser.close()
