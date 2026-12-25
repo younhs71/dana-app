@@ -202,4 +202,39 @@ describe('진료 한 장 X9', () => {
     expect(total).toBe(3)
     expect(lines.join(' ')).toContain('기록 없음 3')
   })
+  it('UT-X9-MON: 이번 달 복용 — 그 달 1일부터 오늘까지만 따로 센 n/m회(지난 달 회차는 빠짐), 약이 없으면 없음', async () => {
+    const { ctx, me } = await selfCtx()
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '아침 약', status: 'active' })
+    const med = newId()
+    await ctx.store.write('medication', { id: med, person_id: me, bundle_id: b, name: 'A약', amount: 1, unit: '정' })
+    const sch = newId()
+    await ctx.store.write('dose_schedule', {
+      id: sch,
+      person_id: me,
+      bundle_id: b,
+      fixed_time: '00:00',
+      starts_date: addDays(todayIso(), -45),
+      ends_date: null,
+    })
+    await ctx.store.write('schedule_item', {
+      id: newId(),
+      person_id: me,
+      schedule_id: sch,
+      medication_id: med,
+      amount: 1,
+    })
+    renderWith(<VisitSheet visitId={null} onBack={vi.fn()} />, ctx, me, me)
+    await act(async () => settle(300))
+    const day = Number(todayIso().slice(8))
+    expect(screen.getByTestId('X9-month').textContent).toContain('이번 달 복용')
+    expect(screen.getByTestId('X9-month').textContent).toContain(`0/${day}회안 적음 ${day}회`)
+    expect(screen.getByTestId('X9-how').textContent).toContain('따로 센 것이에요')
+  })
+  it('UT-X9-MON2: 약이 없으면 이번 달 복용 칸이 없음', async () => {
+    const { ctx, me } = await selfCtx()
+    renderWith(<VisitSheet visitId={null} onBack={vi.fn()} />, ctx, me, me)
+    await act(async () => settle(80))
+    expect(screen.queryByTestId('X9-month')).toBeNull()
+  })
 })
