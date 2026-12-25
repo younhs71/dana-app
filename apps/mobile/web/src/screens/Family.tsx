@@ -12,6 +12,7 @@ import { agreeToShare, ShareConsent } from '../ui/ShareConsent'
 import { useFill } from '../data/settings'
 import { usePause } from '../ui/ConsentPaused'
 import { pausedNames } from '../data/consentState'
+import { LineIcon } from '../ui/icons'
 
 /**
  * F2 · OP11 · OF1 가족 초대: 역할을 담은 초대(보호자 폰 / 아이·환자 폰). 코드와 링크는 이 화면에서만 보인다.
@@ -235,7 +236,12 @@ export function InviteAccept(props: {
                 ? `${pv.person_name} 님이 ${pv.role === 'patient_phone' ? '폰을 이어 달라고' : '보호자로'} 불렀어요`
                 : '가족이 보낸 초대예요'
             }
-            why="연결하면 기록을 같이 보고, 많이 아플 때나 약을 안 먹었을 때 알림을 받아요."
+            why={
+              <>
+                기록을 같이 보고 <LineIcon name="bell" />
+                알림을 받아요
+              </>
+            }
           />
           {pv && pv.role === 'guardian_phone' && (
             <div className="group" data-testid="OGL-table">
@@ -259,9 +265,7 @@ export function InviteAccept(props: {
           <Ask
             kicker={props.patient ? '가족이 먼저 나를 등록했어요' : '연결 · 코드'}
             q={<>6자리 코드를 넣어 주세요</>}
-            why={fill(
-              '상대 폰의 더보기 › 프로필 › 연결 관리 › 가족 초대에 보여요. {code_minutes}분 동안 쓸 수 있어요.',
-            )}
+            why={fill('상대 폰 더보기 › 가족 초대에 보여요 · {code_minutes}분')}
           />
           <CodeInput value={code} onChange={setCode} label="초대 코드" />
           <ScanButton

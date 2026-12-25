@@ -46,13 +46,13 @@ describe('C6 메모 쓰기', () => {
     )
     expect(said).toHaveLength(0)
   })
-  it('UT-C6-03 · UT-C6-04: 메모 시트는 빈칸이면 남기기가 꺼져 있고 "여남이는 메모에 답하지 않아요" 안내가 보임', async () => {
+  it('UT-C6-03 · UT-C6-04: 메모 시트는 빈칸이면 남기기가 꺼져 있고 "지난 기록에서 다시 볼 수 있어요" 안내가 보임', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await settle()
     await openPlus('메모 쓰기')
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByText('여남이는 메모에 답하지 않아요. 지난 기록에서 다시 볼 수 있어요')).toBeTruthy()
+    expect(within(sheet).getByText('지난 기록에서 다시 볼 수 있어요')).toBeTruthy()
     const save = within(sheet).getByRole('button', { name: '남기기' }) as HTMLButtonElement
     expect(save.disabled).toBe(true)
     await type(within(sheet).getByLabelText('메모'), '진료 때 물어볼 것')

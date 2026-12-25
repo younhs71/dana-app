@@ -15,6 +15,7 @@ import { ampmLabel } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 import { shareText } from '../data/shareText'
+import { LineIcon } from '../ui/icons'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -259,7 +260,10 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
           className="fill"
         />
         {rr.includes('week') && (
-          <small className="field-hint">일주일 전에 여남이가 '한 장을 미리 볼까요?' 카드를 보내요</small>
+          <small className="field-hint">
+            <LineIcon name="bell" />
+            일주일 전에 미리 알려 드려요
+          </small>
         )}
       </div>
       <div className="x8-group">

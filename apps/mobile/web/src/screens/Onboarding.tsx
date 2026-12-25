@@ -29,6 +29,7 @@ import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
 import { useFill } from '../data/settings'
+import { LineIcon } from '../ui/icons'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
@@ -380,7 +381,7 @@ export function Onboarding(props: {
                 <br />몸 상태는 바로바로.
               </p>
               <p className="line2">매일 곁에서, 늘 함께</p>
-              <p className="line3">가입 없이 시작해요 · 가족과 나눌지는 직접 정해요</p>
+              <p className="line3">가입 없이 바로 시작해요</p>
               {step === 'O00r' && (
                 <p className="notice-box" data-testid="O00r-note">
                   이 폰은 연결이 풀렸어요. 다시 쓰려면 처음부터 시작하거나 새 폰으로 옮겨 오세요
@@ -428,7 +429,7 @@ export function Onboarding(props: {
           <Screen className="intro dotted" head={<Dots n={2} />} footer={<Next onClick={() => go('O03')} />}>
             <p className="kicker-line">02 · 직접 해보기</p>
             <p className="q big">누르기만 하면 기록이 끝나요</p>
-            <p className="why lead">불편한 곳 하나, 아픈 정도 하나만 골라 보세요. 연습이라 기록에는 남기지 않아요.</p>
+            <p className="why lead">아픈 곳과 정도를 골라 보세요 · 연습이에요</p>
             <div className="practice">
               <p className="label">지금 기록하기 · 연습</p>
               <Chips
@@ -473,9 +474,7 @@ export function Onboarding(props: {
             <div className="chat">
               <div className="who o02b-who">
                 <img className="face" src={doneEmblem} alt="" aria-hidden />
-                <p className="bubble yo">
-                  기록했어요. 실제로 쓸 때는 대화방에 이렇게 한 줄로 남고, 가족과 나누면 가족 폰에도 보여요.
-                </p>
+                <p className="bubble yo">이렇게 한 줄로 남아요 · 가족 폰에도 보여요</p>
               </div>
             </div>
             <div className="practice-line">
@@ -740,10 +739,7 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask
-              q={isOther ? '챙길 가족을(아픈 환자) 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'}
-              why="부르는 이름으로 호칭이나 애칭을 써 주세요."
-            />
+            <Ask q={isOther ? '환자를 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'} why="호칭이나 별명도 좋아요" />
             <Field
               id="op1-name"
               cap="부르는 이름 · 눌러서 쓰기"
@@ -763,7 +759,10 @@ export function Onboarding(props: {
               value={name}
               onChange={setName}
             />
-            <p className="field-hint">별명도 좋아요. 잠금 화면 알림에는 이름이 나오지 않아요.</p>
+            <p className="field-hint">
+              <LineIcon name="lock" />
+              잠금 화면 알림에는 이름이 안 나와요
+            </p>
           </Screen>
         )
       case 'OP2':
@@ -790,9 +789,9 @@ export function Onboarding(props: {
               />
             }
           >
-            <Ask q={<>{subj} 언제 태어났어요?</>} why="나이에 맞춰 글씨와 화면을 맞춰 드려요. 태어난 해만 받아요." />
+            <Ask q={<>{subj} 언제 태어났어요?</>} why="나이에 맞춰 화면을 맞춰요 · 해만 받아요" />
             <YearPicker value={year} steps={[-10, -1, 1, 10]} onChange={setYear} label={`${age}세`} />
-            <p className="field-hint">칸을 눌러 바로 써도 되고, 버튼으로 바꿔도 돼요</p>
+            <p className="field-hint">칸을 눌러 써도 돼요</p>
             <p className="label">성별</p>
             <Chips
               id="op2-sex"
@@ -804,7 +803,7 @@ export function Onboarding(props: {
             {!isOther && (age <= 13 || age >= 65) && (
               <p className="notice-box">
                 <b>한 단계씩 천천히 보여 드릴게요</b>
-                {age <= 13 ? '13세 이하라서' : '65세 이상이라서'} 골라 둔 거예요 · 더보기 › 화면에서 바꿀 수 있어요
+                {age <= 13 ? '13세 이하라' : '65세 이상이라'} 골라 뒀어요 · 나중에 바꿀 수 있어요
               </p>
             )}
           </Screen>
@@ -897,10 +896,7 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask
-              q={`${josa(name, '는')} 어디가 아파요?`}
-              why="병원에서 들은 병 이름을 골라 주세요. 여러 개 골라도 돼요."
-            />
+            <Ask q={`${josa(name, '는')} 어디가 아파요?`} why="여러 개 골라도 돼요" />
             <Chips
               id="op7-conds"
               className="grid3"
@@ -942,7 +938,9 @@ export function Onboarding(props: {
                 ＋
               </button>
             </div>
-            <p className="field-hint">병 이름은 암호화해 보관하고 잠금 화면 알림에는 나오지 않아요</p>
+            <p className="field-hint">
+              <LineIcon name="lock" />병 이름은 잠금 화면 알림에 안 나와요
+            </p>
           </Screen>
         )
       }
@@ -977,17 +975,14 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask
-              q={`${josa(c.name, '는')} 언제 진단받았어요?`}
-              why="진단받은 해를 알려주세요. 모르면 건너뛰어도 돼요."
-            />
+            <Ask q={`${josa(c.name, '는')} 언제 진단받았어요?`} why="모르면 건너뛰어도 돼요" />
             <YearPicker
               value={c.year ?? THIS_YEAR}
               steps={[-5, -1, 1, 5]}
               onChange={setYearOf}
               label={`${Math.max(0, THIS_YEAR - (c.year ?? THIS_YEAR))}년 됐어요`}
             />
-            <p className="field-hint">연도를 바로 써도 되고 버튼으로 눌러도 돼요.</p>
+            <p className="field-hint">칸을 눌러 써도 돼요</p>
           </Screen>
         )
       }
@@ -1125,7 +1120,12 @@ export function Onboarding(props: {
               >
                 <Ask
                   q={<>같이 챙길 가족을 초대해 주세요</>}
-                  why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 연결돼요."
+                  why={
+                    <>
+                      코드를 넣거나 <LineIcon name="chat" />
+                      카톡 링크를 누르면 연결돼요
+                    </>
+                  }
                 />
                 <InviteCode
                   inv={famInv}
@@ -1160,7 +1160,12 @@ export function Onboarding(props: {
           >
             <Ask
               q={<>같이 챙길 가족을 초대해 주세요</>}
-              why="받은 분이 코드를 넣거나 카카오톡 링크를 누르면 바로 연결돼요."
+              why={
+                <>
+                  코드를 넣거나 <LineIcon name="chat" />
+                  카톡 링크를 누르면 연결돼요
+                </>
+              }
             />
             <Chips
               id="op11-rel"
@@ -1337,7 +1342,7 @@ export function Onboarding(props: {
           >
             <Ask kicker="연결 · 내 이름" q="보호자님 이름을 알려 주세요" />
             <p className="why">
-              {subject} 님 폰의 가족 목록에 '{rel}(이름)'으로 보여요. 방 이름과 알림에는 관계({rel})가 쓰여요.
+              {subject} 님 폰에 '{rel}(이름)'으로 보여요
             </p>
             <Field
               id="ogm-name"
@@ -1351,7 +1356,7 @@ export function Onboarding(props: {
             />
             <p className="label">{subject} 님에게 나는</p>
             <Chips options={OGM_RELS.map((v) => ({ value: v, label: v }))} value={ogmRel} onChange={setOgmRel} />
-            {ogmFromInvite && <p className="field-hint">초대에 담긴 관계({rel})가 골라져 있어요. 바꿀 수 있어요.</p>}
+            {ogmFromInvite && <p className="field-hint">바꿀 수 있어요</p>}
             {error && <p className="notice">{error}</p>}
           </Screen>
         )

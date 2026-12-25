@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { DanaCore } from '../bridge/core'
 import { appFeatures, useLocalPref } from '../data/localPrefs'
 import { Chips, Screen, Sheet } from '../ui/kit'
@@ -9,6 +9,7 @@ import { Face } from '../ui/yeonami'
 import { nameOf, useApp, useCanWrite, useRows } from '../app/context'
 import { newId } from '../data/store'
 import { rememberPersonLook } from '../data/personLook'
+import { LineIcon } from '../ui/icons'
 
 /**
  * X6 화면(이 폰에만): 색 6종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 글자 크기 · 하단 탭 5칸 · 앱 잠금.
@@ -95,7 +96,7 @@ function MyDisplay(props: { onBack: () => void }) {
       )
   }
 
-  const Switch = (p: { on: boolean; title: string; sub: string; onClick: () => void }) => (
+  const Switch = (p: { on: boolean; title: string; sub: ReactNode; onClick: () => void }) => (
     <button className="choice with-icon" role="switch" aria-checked={p.on} onClick={p.onClick}>
       <span className="grow">
         {p.title}
@@ -199,7 +200,7 @@ function MyDisplay(props: { onBack: () => void }) {
         <Switch
           on={look.large}
           title="크게 보기"
-          sub="글자 20 · 버튼을 더 크게. 켜면 위 글자 크기보다 앞서요"
+          sub="글자와 버튼을 더 크게"
           onClick={() => {
             setLook({ large: !look.large })
             void mirror({ large: !look.large })
@@ -213,8 +214,12 @@ function MyDisplay(props: { onBack: () => void }) {
           <div className="group">
             <Switch
               on={look.lock}
-              title="앱을 열 때 잠금"
-              sub="지문, 안 되면 폰 화면 잠금(패턴·PIN)으로 열어요. 약 알림은 잠겨 있어도 와요"
+              title="지문으로 잠그기"
+              sub={
+                <>
+                  앱을 열 때 지문을 확인해요 · <LineIcon name="bell" />약 알림은 잠겨도 와요
+                </>
+              }
               onClick={toggleLock}
             />
           </div>
@@ -315,7 +320,7 @@ function PersonDisplay(props: { person: string; onBack: () => void }) {
         >
           <span className="grow">
             크게 보기
-            <small>글자 20 · 버튼을 더 크게. 켜면 위 글자 크기보다 앞서요</small>
+            <small>글자와 버튼을 더 크게</small>
           </span>
           <span className={large ? 'switch on' : 'switch'} aria-hidden />
         </button>

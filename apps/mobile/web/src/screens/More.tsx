@@ -70,16 +70,6 @@ export function More(props: {
             ›
           </span>
         </button>
-        <button className="list-row" onClick={props.places}>
-          <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
-          <span className="grow">
-            <strong>아픈 곳 목록 설정</strong>
-            <small>중요 증상 · 보이기</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
       </div>
       <p className="section">가족과 생활</p>
       <div className="group">
@@ -137,7 +127,18 @@ export function More(props: {
           <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
           <span className="grow">
             <strong>화면</strong>
-            <small>글자 크기 · 색 · 보는 방식 · 앱 잠금 · 화면 캡처</small>
+            <small>글자 크기 · 색 · 보는 방식 · 지문 잠금</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+        {/* 명세 v4.44: 설정하는 화면이라 '설정' 묶음(화면 아래) */}
+        <button className="list-row" onClick={props.places}>
+          <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+          <span className="grow">
+            <strong>아픈 곳 목록 설정</strong>
+            <small>중요 증상 · 보이기</small>
           </span>
           <span className="chev" aria-hidden>
             ›

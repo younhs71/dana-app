@@ -144,7 +144,7 @@ export function NewsRoom(props: {
       onBack={props.onBack}
       bottom={
         <div className="room-foot news-foot" data-testid="C12-foot">
-          <span className="grow">이 방은 소식만 와요 · 답장할 수 없어요</span>
+          <span className="grow">소식만 오는 방이에요</span>
           <button className="btn text" data-testid="C12-list" onClick={props.list}>
             지난 공지 ›
           </button>

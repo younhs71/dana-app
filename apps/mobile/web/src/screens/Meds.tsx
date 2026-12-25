@@ -122,7 +122,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
           </span>
         </div>
       </div>
-      <p className="card m8-note">먹은 뒤 1시간쯤 지나 여남이가 '좀 나아졌어요?' 물어요</p>
+      <p className="card m8-note">1시간 뒤 '좀 나아졌어요?' 물어요</p>
       {done && (
         <p className="notice" role="status">
           {done}
