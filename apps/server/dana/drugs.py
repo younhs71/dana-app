@@ -10,14 +10,16 @@
 배치(step): Azure 예약 작업 dana-job-drugs(한국 23:00 · 01:00, python -m dana.jobs drugs)가 시간 예산 안에서 몇 쪽씩
 이어 받는다. 한 바퀴 끝나면 그 바퀴에 안 보인 줄을 지우고(허가 취소·사라진 품목), 20시간 뒤 다시 돈다.
 연결 끊김(표본 2차: 731쪽에 21번)은 그 원천만 이번 step을 쉬고 다음 원천으로 넘어간다(retry).
-원천 오류 코드는 멈춘다(error).
+원천 오류 코드는 멈춘다(error). 그 밖의 뜻밖 오류도 멈추되, 원천 · 쪽 · 오류 종류를 남긴 뒤 올려 보낸다(12/25).
 받은 데까지는 쪽마다 커밋해 두므로 다음 step·다음 실행이 같은 쪽부터 잇는다.
 인증키는 설정(DANA_DATA_GO_KR_KEY)에만. 오류 기록·응답·로그에 주소(키 포함)를 넣지 않는다.
 찾기 요청의 검색어도 로그에 남기지 않는다.
 """
 
+import contextlib
 import gzip
 import html
+import http.client
 import json
 import math
 import re
@@ -67,10 +69,27 @@ class SyncError(Exception):
     """원천 오류. 메시지에 주소·키를 넣지 않는다"""
 
 
+# 연결이 끊긴 것(보내기 전 URLError, 응답을 기다리거나 읽다가 끊긴 나머지)
+DISCONNECTS = frozenset(
+    (
+        "URLError",
+        "TimeoutError",
+        "RemoteDisconnected",
+        "ConnectionResetError",
+        "ConnectionAbortedError",
+        "BrokenPipeError",
+        "IncompleteRead",
+        "BadStatusLine",
+        "SSLError",
+        "SSLEOFError",
+    )
+)
+
+
 def transient(e: SyncError) -> bool:
     """잠깐 뒤 다시 하면 될 오류: 연결 끊김 · 시간 초과 · HTTP 5xx · 429. 원천 오류 코드·키 없음·다른 4xx는 아님"""
     m = str(e)
-    if m in ("URLError", "TimeoutError", "RemoteDisconnected", "ConnectionResetError"):
+    if m in DISCONNECTS:
         return True
     return m.startswith("HTTP 5") or m == "HTTP 429"
 
@@ -98,7 +117,9 @@ def http_fetch(path: str, page: int) -> dict:
             raw = r.read()
     except urllib.error.HTTPError as e:
         raise SyncError(f"HTTP {e.code}") from None
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (OSError, http.client.HTTPException) as e:
+        # urllib은 보낼 때 난 오류만 URLError로 감싼다. 응답을 기다리거나 읽다가 끊기면 RemoteDisconnected ·
+        # ConnectionResetError · IncompleteRead가 그대로 올라온다(12/14~12/25 밤 배치가 여기서 끝났음)
         raise SyncError(type(e).__name__) from None
     try:
         return json.loads(raw)
@@ -332,8 +353,22 @@ def step(
         while time.monotonic() - t0 < budget:
             if st.page == 1:
                 st.started_at, st.rows = now, 0
+            page = st.page
             try:
-                items, total = page_items(_retry(fetch, src.path, st.page))
+                items, total = page_items(_retry(fetch, src.path, page))
+                conv = [c for c in (CONVERT[src.name](r) for r in items) if c]
+                added = _upsert(db, src, conv, st.run, now)
+                st.rows += added
+                st.total = total
+                last = max(1, math.ceil(total / ROWS))
+                done = page >= last or not items
+                if done:
+                    _finish(db, src, st, now)
+                else:
+                    st.page += 1
+                db.commit()  # 쪽마다 남겨 두어 끊겨도 이어 받는다
+                pages += 1
+                span.update(to=page, added=span["added"] + added, last=last, done=done)
             except SyncError as e:
                 st.last_error, st.last_error_at = str(e), now
                 db.commit()
@@ -345,20 +380,17 @@ def step(
                     break
                 out[src.name] = f"error: {e}"
                 return out  # 원천 오류 코드: 이번 실행은 여기까지(다음 실행에 같은 쪽부터)
-            conv = [c for c in (CONVERT[src.name](r) for r in items) if c]
-            added = _upsert(db, src, conv, st.run, now)
-            st.rows += added
-            st.total = total
-            pages += 1
-            last = max(1, math.ceil(total / ROWS))
-            span.update(to=st.page, added=span["added"] + added, last=last)
-            if st.page >= last or not items:
-                _finish(db, src, st, now)
-                db.commit()
-                span["done"] = True
+            except Exception as e:  # 뜻밖 오류: 조용히 끝나지 않게 원천 · 쪽 · 오류 종류를 남기고 올려 보낸다
+                db.rollback()
+                span.update(error=type(e).__name__[:40], stopped_at=page)
+                _note(src.name, span)
+                with contextlib.suppress(Exception):  # DB가 끊긴 때는 이 기록도 못 남긴다(실행은 실패로 끝남)
+                    st = _state(db, src.name)
+                    st.last_error, st.last_error_at = type(e).__name__, now
+                    db.commit()
+                raise
+            if done:
                 break
-            st.page += 1
-            db.commit()  # 쪽마다 남겨 두어 끊겨도 이어 받는다
         if pages:
             _note(src.name, span)
         if pages and src.name not in out:
