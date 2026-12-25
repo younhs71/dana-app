@@ -81,13 +81,11 @@ def _load_policy():  # noqa: ANN202
 
 
 def _tally(status: int | str, path: str) -> None:
-    db = session_factory()()
     try:
-        history.tally(db, status, path)
-    except Exception:  # noqa: BLE001 — 세기가 실패해도 응답은 그대로
+        with session_factory()() as db:
+            history.tally(db, status, path)
+    except Exception:  # noqa: BLE001 — 세기가 실패해도(DB가 끊겨도) 응답은 그대로
         log.warning("error_tally 실패")
-    finally:
-        db.close()
 
 
 @app.middleware("http")
