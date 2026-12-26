@@ -123,7 +123,8 @@ describe('C-2 응원 문구는 보호자마다', () => {
     await settle()
     expect(screen.queryByText('아빠 문구')).toBeNull()
     expect(screen.getByText('엄마가 금방 갈게')).toBeTruthy()
-    expect(screen.getByText(/아빠 폰의 문구는 따로예요/)).toBeTruthy()
+    // 아래 '○○ 폰의 문구는 따로예요' 줄은 뺌(희성님 12/26 F6 '문구 삭제')
+    expect(screen.queryByText(/폰의 문구는 따로예요/)).toBeNull()
     // 엄마가 더한 문구는 엄마 것(guardian_id)
     await act(async () => {
       fireEvent.change(screen.getByLabelText('더할 말'), { target: { value: '엄마 새 문구' } })
