@@ -18,6 +18,15 @@ export function appFeatures(): Promise<Info | null> {
   return infoP
 }
 
+/**
+ * 판을 새로 묻는다(X14 앱 정보). 새 화면으로 처음 켜면 화면 판이 확정(webReady)되기 전에 물은 값이
+ * 남아 앞 판 숫자가 보이므로, 판을 보여 주는 화면은 이것을 쓴다(D-1226-27)
+ */
+export function freshFeatures(): Promise<Info | null> {
+  infoP = null
+  return appFeatures()
+}
+
 /** 시험용: 기능 표시를 다시 묻게 */
 export function resetAppFeatures() {
   infoP = null

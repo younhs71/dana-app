@@ -8,7 +8,7 @@ import { TimeEdit } from '../screens/MedEdit'
 import { renderWith, type Ctx } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
-/** 실기기 결함 D-1226-21 · 22(12/26 밤 시험). 23 openTarget.test · 24 history · 26 idn3 */
+/** 실기기 결함 D-1226-21 · 22(12/26 밤 시험). 23 openTarget.test · 24 history · 26 idn3 · 27 appInfoVersion */
 const clock = (h: number, m = 0) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 26, h, m) })
 const flush = (ms = 60) => act(async () => void (await settle(ms)))
 const tap = async (id: string) => {
