@@ -143,7 +143,7 @@ describe('UT-C2-RL-04 보호자 · 아이(보호자 폰에서 대신)', () => {
     await setAlertLevel(ctx.store, await prefs(), { person: kid, receiver: mom }, 'every', mom)
     const got = await lines(ctx.store, kid)
     expect(got).toHaveLength(1)
-    expect(String(got[0].body)).toMatch(/알림: 놓쳤을 때만 → 매번$/)
+    expect(String(got[0].body)).toMatch(/알림: 약을 안 먹었을 때만 → 매번$/)
     expect(got[0].subject_key).toBe(`line:role:${mom}`)
   })
 })

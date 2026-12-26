@@ -26,7 +26,7 @@ LIFE_TIME_DEFAULTS = {
     "bedtime": time(22, 0),
 }
 # 방 구조 · 보호자 역할 설계 v4.0 2.1(희성님 12/19 01:36): 보호자 처음 값은 모든 환자 유형이 같다 —
-# 대신 적기 켬(manage) · 알림 받기 '놓쳤을 때만'(no_record 30분, on_time 끔) · 알림 방식 푸시(alert_pref.style 기본)
+# 대신 적기 켬(manage) · 알림 받기 '약을 안 먹었을 때만'(no_record 30분, on_time 끔) · 방식 푸시(alert_pref.style 기본)
 ALERT_DEFAULTS = (
     ("on_time", False),
     ("no_record", True),
