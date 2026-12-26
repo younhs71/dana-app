@@ -287,7 +287,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     expect(clock(60_400)).toBe('1:00')
   })
 
-  it('UT-S1p-04N: 가족 폰에는 「○○ 폰에 있어요」 줄, 찍은 폰에는 보내기 버튼, 지우면 말도 없어진다', async () => {
+  it('UT-S1p-04N·UT-S1f-01N: 가족 폰에는 「○○ 폰에 있어요」 줄, 찍은 폰에는 보내기 버튼, 지우면 말도 없어진다', async () => {
     const p = phone()
     const share = vi.spyOn(p, 'photosShare')
     setSymptomMedia(p)
