@@ -55,7 +55,9 @@ describe('남은 약 · 다음 진료(A1-6)', () => {
     const { ctx, me } = await withSupply()
     renderWith(<MyMeds tab={vi.fn()} addMed={vi.fn()} open={vi.fn()} editTime={vi.fn()} prn={vi.fn()} />, ctx, me)
     await settle()
-    expect(screen.getByRole('status').textContent).toMatch(/약 3일치 남음 · 다음 진료 D-7/)
+    expect(screen.getByRole('status').textContent).toMatch(
+      /약A 3일치 남았어요 · \d+\/\d+쯤 떨어져요 · 미리 받아 두세요/,
+    )
   })
 
   it('C11 대화방', async () => {

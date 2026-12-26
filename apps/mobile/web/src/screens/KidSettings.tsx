@@ -316,12 +316,6 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
     String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') ||
     nameOf(app.everybody, app.me)
   const cheer = props.kind === 'cheer'
-  // C-2(희성님 12/13 재결정) F6 안내: 응원 문구는 보호자마다 따로 — 다른 보호자의 부르는 말(아빠 등)
-  const others = links
-    .filter((l) => l.guardian_id !== app.me && l.guardian_id !== props.person && !l.deleted_at)
-    .map((l) => String(l.guardian_name ?? ''))
-    .filter(Boolean)
-    .join(' · ')
   // F6b: 답장 문구는 아이 폰 응원 아래 버튼이라 4개까지
   const full = props.kind === 'reply' && editing === null && texts.length >= GROUP_MAX
   return (
@@ -370,13 +364,11 @@ export function PhraseEdit(props: { kind: PhraseKind; person: string; onDone: ()
           {editing !== null ? '고치기' : '더하기'}
         </button>
       </div>
-      <small className="f6-sub">
-        {cheer
-          ? `${others || '다른 가족'} 폰의 문구는 따로예요`
-          : props.kind === 'reply'
-            ? `${GROUP_MAX}개까지 넣을 수 있어요`
-            : `${name} 폰의 ＋에서 골라 보내요`}
-      </small>
+      {!cheer && (
+        <small className="f6-sub">
+          {props.kind === 'reply' ? `${GROUP_MAX}개까지 넣을 수 있어요` : `${name} 폰의 ＋에서 골라 보내요`}
+        </small>
+      )}
     </Screen>
   )
 }
