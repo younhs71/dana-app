@@ -1,4 +1,5 @@
 import type { Row } from '../bridge/core'
+import { addDays } from '../app/time'
 
 /**
  * A-2(희성님 12/13 결정 '나' · 방식 1): 약마다 기간을 일정 줄(schedule_item)에 따로 둔다.
@@ -63,25 +64,33 @@ export async function stopMed(
     if (str(i.ends_date) && String(i.ends_date) <= last) continue
     await store.write('schedule_item', { id: i.id, ends_date: last })
   }
-  const next = (d: string) => {
-    const x = new Date(`${d}T12:00:00Z`)
-    x.setUTCDate(x.getUTCDate() + 1)
-    return x.toISOString().slice(0, 10)
-  }
-  const after = next(last)
-  for (const sid of new Set(mine.map((i) => String(i.schedule_id)))) {
-    const s = schedules.find((x) => x.id === sid)
-    if (!s || (str(s.ends_date) && String(s.ends_date) <= last)) continue
-    const others = items.filter((i) => i.schedule_id === sid && i.medication_id !== medId)
-    const alive = others.some((i) =>
+  for (const sid of new Set(mine.map((i) => String(i.schedule_id))))
+    await endIfEmpty(store, sid, medId, last, items, schedules, meds)
+}
+
+/** 그 약(medId)을 뺀 뒤 last 다음 날부터 먹을 약이 없는 일정은 last까지로 끝낸다(빈 알림이 오지 않게) */
+export async function endIfEmpty(
+  store: Writer,
+  sid: string,
+  medId: string,
+  last: string,
+  items: Row[],
+  schedules: Row[],
+  meds: Row[],
+): Promise<void> {
+  const s = schedules.find((x) => x.id === sid)
+  if (!s || (str(s.ends_date) && String(s.ends_date) <= last)) return
+  const after = addDays(last, 1)
+  const alive = items
+    .filter((i) => i.schedule_id === sid && i.medication_id !== medId)
+    .some((i) =>
       itemLiveOrLater(
         i,
         meds.find((m) => m.id === i.medication_id),
         after,
       ),
     )
-    if (!alive) await store.write('dose_schedule', { id: sid, ends_date: last })
-  }
+  if (!alive) await store.write('dose_schedule', { id: sid, ends_date: last })
 }
 
 /** date 이후 하루라도 회차에 들 수 있는가 */

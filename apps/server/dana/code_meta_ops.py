@@ -334,6 +334,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("schedule_item", "일정에 든 약"),
             ("med_bundle", "약 묶음"),
             ("med_pause", "약 알림 쉬기"),
+            ("med_pause_time", "시간 묶음 알림 쉬기"),
             ("time", "시각 고르기"),
             ("slot", "시간 칸"),
             ("fixed_time", "정한 시각"),

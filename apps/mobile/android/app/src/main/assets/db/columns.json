@@ -260,6 +260,22 @@
   "updated_device": "uuid",
   "version": "integer"
  },
+ "med_pause_time": {
+  "created_at": "timestamptz",
+  "deleted_at": "timestamptz",
+  "ends_date": "date",
+  "fixed_time": "time",
+  "id": "uuid",
+  "person_id": "uuid",
+  "reason": "bytea",
+  "seq": "bigint",
+  "slot": "text",
+  "starts_date": "date",
+  "updated_at": "timestamptz",
+  "updated_by": "uuid",
+  "updated_device": "uuid",
+  "version": "integer"
+ },
  "medication": {
   "amount": "numeric(6,2)",
   "bundle_id": "uuid",

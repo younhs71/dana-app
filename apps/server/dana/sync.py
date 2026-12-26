@@ -101,6 +101,8 @@ def validate(db: Session, table: str, v: dict, pid: str) -> None:
             raise Reject("invalid", f"{table}.{c} 미래 날짜")
     if table == "dose_schedule" and "slot" in v and (v.get("slot") is None) == (v.get("fixed_time") is None):
         raise Reject("invalid", "dose_schedule: slot과 fixed_time 중 하나만")
+    if table == "med_pause_time" and "slot" in v and (v.get("slot") is None) == (v.get("fixed_time") is None):
+        raise Reject("invalid", "med_pause_time: slot과 fixed_time 중 하나만")
     if table == "dose_occurrence" and v.get("status") == "taken" and v.get("taken_at") is None:
         raise Reject("invalid", "dose_occurrence.taken_at 필요")
     if table == "symptom_record" and ("severity" in v or "severity_word" in v):
