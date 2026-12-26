@@ -167,7 +167,8 @@ object DosePlanner {
     /** 서버 plan.py · 화면 planner.ts와 같은 규칙. 둘 다 빈 줄은 아무것도 쉬지 않는다(알람이 울리는 쪽) */
     fun paused(p: TimePause, s: Schedule, date: LocalDate): Boolean {
         if (date.isBefore(p.startsOn) || date.isAfter(p.endsOn)) return false
-        return if (s.slot != null) p.slot == s.slot else p.slot == null && p.fixedTime != null && p.fixedTime == s.fixedTime
+        if (s.slot != null) return p.slot == s.slot
+        return p.slot == null && p.fixedTime != null && p.fixedTime == s.fixedTime
     }
 
     fun inBusy(b: Busy, day: DayOfWeek, at: LocalTime): Boolean {

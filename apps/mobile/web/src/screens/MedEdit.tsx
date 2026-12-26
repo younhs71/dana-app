@@ -6,7 +6,7 @@ import { addDays, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { liveItems } from '../data/medDraft'
 import { canMove, moveFrom, moveMed } from '../data/medMove'
-import { itemPeriodFrom, stopMed } from '../data/medPeriod'
+import { currentItems, itemPeriodFrom, stopMed } from '../data/medPeriod'
 import { cellKey, cellName, cellOf, cellWord, liveCells, movePauses, type Cell } from '../data/pauses'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -68,11 +68,11 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   // 아직 시작 전인 카드(M6 '내일부터' · CR-09 첫날 지난 칸은 다음 날부터)는 그 시작일의 약을 보인다
   const starts = schedules.map((s) => String(s.starts_date ?? '')).filter((d) => d > today)
   const seenOn = schedules.length > 0 && starts.length === schedules.length ? starts.sort()[0] : today
-  const inCell = liveItems(
-    items.filter((i) => props.scheduleIds.includes(String(i.schedule_id)) && !i.deleted_at),
-    meds,
-    seenOn,
+  // 내일부터 이 묶음으로 옮겨 온 약도 보인다(옮겨 간 약은 빠짐)
+  const nowItems = currentItems(items, today).filter(
+    (i) => liveItems([i], meds, String(i.starts_date ?? '') > seenOn ? String(i.starts_date) : seenOn).length > 0,
   )
+  const inCell = nowItems.filter((i) => props.scheduleIds.includes(String(i.schedule_id)))
   const cellMeds = meds.filter((m) => inCell.some((i) => i.medication_id === m.id) && !m.deleted_at)
   // ≡ 끌어서 다른 묶음으로(B4 M7). [저장]을 눌러야 옮겨진다
   const [moves, setMoves] = useState<Record<string, Cell>>({})
@@ -90,7 +90,7 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   const noMove = (m: Row, c: Cell): string => {
     const own = inCell.filter((i) => i.medication_id === m.id).map((i) => all.find((s) => s.id === i.schedule_id))
     if (own.some((s) => s && !canMove(s))) return '쉬는 날이 있는 약이라 옮길 수 없어요'
-    const has = liveItems(items, meds, seenOn).some(
+    const has = nowItems.some(
       (i) =>
         i.medication_id === m.id &&
         all.some(
@@ -455,6 +455,9 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   )
 }
 
+/** 끄는 줄을 손가락 위로 띄우는 높이(px) — 놓을 묶음 이름이 손가락과 줄에 가리지 않게 */
+const LIFT = 56
+
 /**
  * ≡ 손잡이 끌기: 손가락을 따라 줄이 움직이고, 놓은 자리(data-cell)의 묶음을 알려 준다.
  * 조금만 움직였으면(8px 아래) 누른 것으로 보고 묶음 고르기 창을 연다(끌기 어려운 손 · 화면 낭독기용).
@@ -493,7 +496,7 @@ function useRowDrag(drop: (id: string, cell: string) => void) {
         if (!moved.current && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 8) return
         if (!moved.current) setId(f.id)
         moved.current = true
-        row.current?.style.setProperty('transform', `translateY(${e.clientY - f.y}px)`)
+        row.current?.style.setProperty('transform', `translateY(${e.clientY - f.y - LIFT}px)`)
         setOver(cellAt(e))
       },
       onPointerUp: (e: DragEvent<HTMLElement>) => {

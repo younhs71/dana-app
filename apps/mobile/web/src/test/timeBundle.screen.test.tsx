@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
+import { currentItems } from '../data/medPeriod'
 import { newId, todayIso } from '../data/store'
 import { SelfFirstCard } from '../screens/HomeFirst'
 import { TimeEdit } from '../screens/MedEdit'
@@ -200,6 +201,20 @@ describe('M7 끌어서 다른 묶음으로', () => {
     })
     expect((await w.ctx.store.doses(today(), w.me)).find((x) => x.id === d.id)!.status).toBe('taken')
     expect(await onDay(w, addDays(today(), 1))).toEqual(['morning', 'dinner', 'dinner'])
+    // 옮긴 약은 내일부터라도 새 묶음에만 보이고, 옛 묶음 화면에는 없다
+    const items = currentItems(await w.ctx.store.select('schedule_item', { person_id: w.me }), today())
+    expect(items.filter((i) => i.schedule_id === w.am2)).toHaveLength(0)
+    cleanup()
+    await open(w, [w.pm, String(rows.find((s) => s.id !== w.am2)!.id)])
+    expect(screen.getAllByTestId('M7-med').map((x) => x.textContent)).toEqual([
+      expect.stringContaining('C약'),
+      expect.stringContaining('B약'),
+    ])
+    // 되돌려 아침으로: 내일부터 다시 아침 하나뿐
+    await press(screen.getByLabelText('B약 다른 묶음으로 옮기기'))
+    await press(screen.getByTestId('M7-move-to'))
+    await press(screen.getByTestId('M7-save'))
+    expect(await onDay(w, addDays(today(), 1))).toEqual(['morning', 'morning', 'dinner'])
   })
   it('UT-M7-30: 끌어서 놓으면 그 묶음으로, 빈 곳에 놓으면 그대로 · 되돌리기', async () => {
     const w = await world()

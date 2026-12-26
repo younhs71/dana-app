@@ -20,6 +20,18 @@ export function itemLiveOn(item: Row, med: Row | undefined, date: string): boole
   return (!from || date >= from) && (!to || date <= to) && (!out || date <= out)
 }
 
+/**
+ * 약 카드(M6 · M7)에 보일 줄: 끝난 줄과, 내일부터 다른 묶음으로 옮겨 간 줄(끝난 다음 날 같은 약의 새 줄이 시작)은 빼고,
+ * 아직 시작 전인 새 줄은 넣는다 — 옮긴 약이 두 묶음에 함께 보이지 않게(D-058의 '이후 모두'와 같은 규칙).
+ */
+export function currentItems<T extends Row>(items: T[], today: string): T[] {
+  const starts = new Set(items.filter((i) => !i.deleted_at).map((i) => `${i.medication_id}|${str(i.starts_date)}`))
+  return items.filter((i) => {
+    const to = str(i.ends_date)
+    return !i.deleted_at && (!to || (to >= today && !starts.has(`${i.medication_id}|${addDays(to, 1)}`)))
+  })
+}
+
 /** 그만 먹은 약: 일정 줄이 하나 이상 있고 모두 그만 먹은 날(ends_date)이 오늘 전 */
 export function stoppedMedIds(items: Row[], today: string): Set<string> {
   const by = new Map<string, Row[]>()

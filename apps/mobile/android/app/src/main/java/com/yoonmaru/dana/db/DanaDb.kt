@@ -40,7 +40,8 @@ class DanaDb private constructor(context: Context) {
         db.execSQL("CREATE TABLE IF NOT EXISTS local_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         val have = metaGet(db, META_SCHEMA)
         if (have == want) return
-        val stored = db.query("SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL")
+        val made = "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL"
+        val stored = db.query(made)
             .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toMap() }
         db.beginTransaction()
         try {
