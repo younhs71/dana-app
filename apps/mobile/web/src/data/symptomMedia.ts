@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { DanaMedia, hasDanaMedia, type Captured, type CaptureSource, type DanaMediaPlugin } from '../bridge/media'
-import { newId } from './store'
+import type { Row } from '../bridge/core'
+import { nowDate } from '../app/clock'
+import { newId, type Store } from './store'
 
 /**
  * 아픈 곳 사진 · 동영상(FR-SYE-006, 희성님 12/25): 서버에 올리지 않고 찍은 폰의 갤러리 '다나' 앨범에만 둔다.
- * 이 파일은 서버를 부르지 않는다. 가족에게는 폰 공유 창으로 사람이 직접 보낸다.
+ * 파일은 서버로 가지 않는다. 가족에게는 폰 공유 창으로 사람이 직접 보낸다.
+ * 가족 폰에는 '몇 장 있다'는 말 한 줄만 동기화한다(mediaNote, 희성님 12/26 14:17).
  */
 export type Photo = { id: string; recordId: string; /** 갤러리에 아직 있음 */ here: boolean }
 export type Video = { recordId: string; ms: number; bytes: number; here: boolean }
@@ -13,6 +16,65 @@ export type Media = { photos: Photo[]; video?: Video }
 let phone: DanaMediaPlugin | null = null
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((f) => f())
+/** 갤러리에서 지운 것을 알게 됐을 때 줄을 다시 읽기 */
+export const refreshMedia = changed
+
+const NOTE = 'media:'
+/** 가족 폰용 '사진 · 영상이 있어요' 말(파일 없음): chat_message recorded_line, subject_key media:{기록 id} */
+export const isMediaNote = (m: Row) => m.kind === 'recorded_line' && String(m.subject_key ?? '').startsWith(NOTE)
+export const mediaNoteRecord = (m: Row) => String(m.subject_key).slice(NOTE.length)
+
+async function noteText(recordId: string): Promise<string> {
+  const photos = (await phone?.photos())?.items.filter((p) => p.recordId === recordId && p.here).length ?? 0
+  const videos = (await phone?.videos())?.items.filter((v) => v.recordId === recordId && v.here).length ?? 0
+  return [photos && `사진 ${photos}장`, videos && `동영상 ${videos}개`].filter(Boolean).join(' · ')
+}
+
+/** 기록한 뒤: 말 한 줄을 남긴다. 덤이라 실패해도 기록은 그대로 */
+export async function writeMediaNote(store: Store, o: { person: string; me: string; recordId: string }) {
+  try {
+    const body = await noteText(o.recordId)
+    const room = (await store.select('chat_room', { person_id: o.person, kind: 'yeonami' }))[0]
+    if (!body || !room) return
+    await store.write('chat_message', {
+      id: newId(),
+      person_id: o.person,
+      room_id: room.id,
+      sender_kind: 'system',
+      sender_id: o.me,
+      kind: 'recorded_line',
+      subject_key: `${NOTE}${o.recordId}`,
+      body,
+      quiet: true,
+      created_at: nowDate().toISOString(),
+    })
+  } catch {
+    // 덤
+  }
+}
+
+/** 지운 뒤: 남은 수로 고치고, 하나도 없으면 말을 지운다 */
+export async function syncMediaNote(store: Store, recordId: string) {
+  try {
+    const body = await noteText(recordId)
+    for (const m of await store.select('chat_message', { subject_key: `${NOTE}${recordId}` })) {
+      if (!body) await store.write('chat_message', { id: m.id }, { delete: true })
+      else if (m.body !== body) await store.write('chat_message', { ...m, body })
+    }
+  } catch {
+    // 덤
+  }
+}
+
+/** '모두 지우기' 뒤: 내가 남긴 말을 모두 지운다 */
+export async function dropMediaNotes(store: Store, me: string) {
+  try {
+    for (const m of await store.select('chat_message', { kind: 'recorded_line', sender_id: me }))
+      if (isMediaNote(m)) await store.write('chat_message', { id: m.id }, { delete: true })
+  } catch {
+    // 덤
+  }
+}
 
 /** 앱이면 플러그인(새 APK만), 시험 · 캡처는 흉내 낸 것을 넣는다 */
 export function setSymptomMedia(to: DanaMediaPlugin | null = hasDanaMedia() ? DanaMedia : null) {

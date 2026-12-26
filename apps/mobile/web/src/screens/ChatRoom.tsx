@@ -38,8 +38,8 @@ import {
 } from './Dose'
 import { BODY } from './HomeFirst'
 import { symptomLine } from './Body'
-import { MediaLine } from './SymptomMedia'
-import { useSymptomMedia } from '../data/symptomMedia'
+import { FamilyMediaLine, MediaLine } from './SymptomMedia'
+import { isMediaNote, mediaNoteRecord, useSymptomMedia } from '../data/symptomMedia'
 import { now as nowMs, nowDate } from '../app/clock'
 import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
@@ -546,7 +546,7 @@ export function ChatRoom(props: {
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
     ...msgs
       .filter((m) => !(self && alarmOk && m.scenario_code === 'SC12' && m.state === 'open'))
-      .filter((m) => shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person))
+      .filter((m) => !isMediaNote(m) && shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person))
       .map((m) => ({
         at: Date.parse(String(m.created_at ?? '')) || 0,
         day: localDay(m.created_at),
@@ -565,7 +565,9 @@ export function ChatRoom(props: {
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
   // D-617-09 · CT-12-01: 아픈 곳을 적으면 대화에 '머리 · 보통 1:31 기록됨' 한 줄(적은 시각 자리)
-  for (const r of symptomsToday)
+  for (const r of symptomsToday) {
+    // 사진 · 영상이 이 폰에 없고 다른 사람이 남긴 말이 있으면 '○○ 폰에 있어요'
+    const note = allMsgs.find((m) => isMediaNote(m) && mediaNoteRecord(m) === r.id && m.sender_id !== app.me)
     items.push({
       at: Date.parse(String(r.created_at ?? '')) || 0,
       day: todayIso(),
@@ -576,11 +578,15 @@ export function ChatRoom(props: {
             {symptomLine(r)}
           </div>
           <MediaLine recordId={r.id} media={symptomMedia.get(r.id)} />
+          {note && !symptomMedia.get(r.id) && (
+            <FamilyMediaLine text={String(note.body)} name={writerName(String(note.sender_id))} />
+          )}
           {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
           {self && <Say>적어 뒀어요</Say>}
         </>
       ),
     })
+  }
   // G-05(추천안): 앞 약이 답 없이 지났는데 뒤 약 물음이 오면, 뒤 약 카드 바로 위에 한 줄(권유 없이 사실만)
   const missed = earlierMissed(doses, now)
   if (self && missed)

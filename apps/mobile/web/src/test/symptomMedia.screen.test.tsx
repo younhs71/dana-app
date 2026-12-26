@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DanaMediaPlugin } from '../bridge/media'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { clock, memoryPhone, setSymptomMedia } from '../data/symptomMedia'
+import { clock, memoryPhone, setSymptomMedia, syncMediaNote, writeMediaNote } from '../data/symptomMedia'
+import { ChatRoom } from '../screens/ChatRoom'
 import { DayRecords, SymptomRecord } from '../screens/Body'
 import { DeviceAlbum } from '../screens/SymptomMedia'
 import { makeCtx, renderWith, type Ctx } from './render'
@@ -172,7 +173,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     const { ctx, me } = await solo()
     const id = await recorded(p, ctx, me, { photo: true })
     renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
-    expect((await screen.findByTestId('media-photos')).textContent).toBe('사진 1장 · 이 폰에만 있어요')
+    expect((await screen.findByTestId('media-photos')).textContent).toBe('사진 1장 · 이 폰에만')
     await tap('media-photos')
     expect(((await screen.findByAltText('아픈 곳 사진 1')) as HTMLImageElement).src).toContain(JPEG)
     await tap('S1p-share')
@@ -181,6 +182,31 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     await tap('media-sure')
     await waitFor(() => expect(screen.queryByTestId('media-photos')).toBeNull())
     expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1)
+  })
+
+  it('UT-S1p-03N: 사진이 두 장이면 한 장씩: ‹ › · 밀기로 넘기고, 보이는 사진만 지운다', async () => {
+    const p = phone()
+    setSymptomMedia(p)
+    const { ctx, me } = await solo()
+    const id = await recorded(p, ctx, me, { photo: true })
+    await p.photoKeep({ id: 'second', recordId: id, jpeg: JPEG })
+    renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
+    await tap('media-photos')
+    expect(screen.getByTestId('S1p-count').textContent).toBe('1 / 2')
+    expect(screen.getAllByRole('img', { name: /아픈 곳 사진/ })).toHaveLength(1)
+    await press(screen.getByRole('button', { name: '다음 사진' }))
+    expect(screen.getByTestId('S1p-count').textContent).toBe('2 / 2')
+    const figure = screen.getByTestId('S1p-photo')
+    fireEvent.pointerDown(figure, { clientX: 100 })
+    fireEvent.pointerUp(figure, { clientX: 200 })
+    expect(screen.getByTestId('S1p-count').textContent).toBe('1 / 2')
+    fireEvent.pointerDown(figure, { clientX: 200 })
+    fireEvent.pointerUp(figure, { clientX: 100 })
+    await press(screen.getByRole('button', { name: '사진 2 지우기' }))
+    await tap('media-sure')
+    await waitFor(() => expect(screen.queryByTestId('S1p-count')).toBeNull())
+    expect((await p.photos()).items.map((x) => x.id)).not.toContain('second')
+    expect(screen.getByRole('button', { name: '사진 1 지우기' })).toBeTruthy()
   })
 
   it("UT-S1p-02E: 갤러리에서 사진을 지웠으면 '이 폰에 사진이 없어요'", async () => {
@@ -203,7 +229,7 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     const { ctx, me } = await solo()
     const id = await recorded(p, ctx, me, { video: true })
     renderWith(<DayRecords onBack={vi.fn()} />, ctx, me)
-    expect((await screen.findByTestId('media-video')).textContent).toBe('동영상 0:32 · 이 폰에만 있어요')
+    expect((await screen.findByTestId('media-video')).textContent).toBe('동영상 0:32 · 이 폰에만')
     await tap('media-video')
     await tap('S1v-share')
     expect(share).toHaveBeenCalledWith({ recordId: id })
@@ -257,5 +283,36 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
 
   it('시간 표시', () => {
     expect(clock(60_400)).toBe('1:00')
+  })
+
+  it('UT-S1p-04N: 가족 폰에는 「○○ 폰에 있어요」 줄, 찍은 폰에는 보내기 버튼, 지우면 말도 없어진다', async () => {
+    const p = phone()
+    const share = vi.spyOn(p, 'photosShare')
+    setSymptomMedia(p)
+    const { ctx, me } = await solo()
+    const id = await recorded(p, ctx, me, { photo: true })
+    await writeMediaNote(ctx.store, { person: me, me, recordId: id })
+    const note = async () => (await ctx.store.select('chat_message', { subject_key: `media:${id}` }))[0]
+    expect((await note()).body).toBe('사진 1장')
+
+    const mine = renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} />, ctx, me)
+    await screen.findByText(/아픈 곳 기록 · 시험곳/)
+    await tap('media-photos-send')
+    expect(share).toHaveBeenCalledWith({ recordId: id })
+    expect(screen.queryByTestId('media-family')).toBeNull()
+    expect(screen.queryByText('사진 1장')).toBeNull()
+    mine.unmount()
+
+    setSymptomMedia(phone()) // 가족 폰: 파일이 없다
+    renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} />, ctx, 'guardian', me)
+    expect((await screen.findByTestId('media-family')).textContent).toBe('사진 1장 · 하늘이 폰에 있어요')
+    expect(screen.queryByTestId('media-photos-send')).toBeNull()
+    await tap('media-family')
+    expect(screen.getByText(/폰에만 있어요/)).toBeTruthy()
+
+    setSymptomMedia(p)
+    await p.photoDelete({ id: (await p.photos()).items[0].id })
+    await syncMediaNote(ctx.store, id)
+    expect(await note()).toBeUndefined()
   })
 })

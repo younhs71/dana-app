@@ -63,12 +63,14 @@ describe('D-617 대화방 오늘 요약 · 다음 · 지난 말', () => {
   it("D-617-09: 아픈 곳 기록 줄 '머리 · 심함 3/5 1:31 기록됨'(세기 모르면 곳만)", () => {
     const at = new Date(`${day}T01:31:00`).toISOString()
     expect(symptomLine({ id: 'r', place_name: '머리', severity_word: 'a3', created_at: at })).toBe(
-      '머리 · 심함 3/5 1:31 기록됨',
+      '아픈 곳 기록 · 머리 · 심함 3/5 1:31 기록됨',
     )
     expect(symptomLine({ id: 'r', place_name: '배', severity_word: 'c_much', created_at: at })).toBe(
-      '배 · 많이 1:31 기록됨',
+      '아픈 곳 기록 · 배 · 많이 1:31 기록됨',
     )
-    expect(symptomLine({ id: 'r', place_name: '머리', severity_word: null, created_at: at })).toBe('머리 1:31 기록됨')
+    expect(symptomLine({ id: 'r', place_name: '머리', severity_word: null, created_at: at })).toBe(
+      '아픈 곳 기록 · 머리 1:31 기록됨',
+    )
   })
 
   it("G-05: 앞 약(1:40)이 답 없이 지났고 뒤 약(1:50)도 시각이 되면 '앞 약 기록이 아직 없어요' 한 줄 대상", () => {

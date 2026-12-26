@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AlbumStats, CaptureSource } from '../bridge/media'
+import { useApp } from '../app/context'
 import { setting } from '../data/settings'
 import {
   canCapture,
@@ -7,6 +8,9 @@ import {
   deleteAlbum,
   deletePhotos,
   deleteVideo,
+  dropMediaNotes,
+  syncMediaNote,
+  refreshMedia,
   keepPhotos,
   loadPhoto,
   megabytes,
@@ -25,6 +29,8 @@ export type Picked = { photos: string[]; video: { ms: number; bytes: number; cut
 const NOTHING: Picked = { photos: [], video: null }
 
 const LONG_PRESS_MS = 600
+/** 이만큼 옆으로 밀면 다음 사진 */
+const SWIPE_PX = 40
 
 /** S1 '기록하기' 옆 사진 · 동영상: 고르기 시트와 골라 둔 것 */
 export function usePicked() {
@@ -168,34 +174,54 @@ export function MediaLine(props: { recordId: string; media?: Media }) {
   const stopPress = () => clearTimeout(timer.current)
   if (!photos.length && !video && !open) return null
   const seen = photos.filter((p) => p.here).length
+  // '가족에게 보내기'는 줄 옆에서 바로(희성님 12/26 14:17). 갤러리에서 지워졌으면 줄을 다시 읽는다
+  const send = (how: 'photosShare' | 'videoShare') =>
+    phoneMedia()
+      ?.[how]({ recordId: props.recordId })
+      .then((r) => r.gone && refreshMedia())
+      .catch(() => setOpen(how === 'photosShare' ? 'photo' : 'video'))
   return (
     <span className="media-line">
       {photos.length > 0 && (
-        <button className="media-chip" data-testid="media-photos" onClick={() => setOpen('photo')}>
-          <MediaIcon d={ICONS.image} />
-          {seen ? `사진 ${seen}장 · 이 폰에만 있어요` : '이 폰에 사진이 없어요'}
-        </button>
+        <span className="media-pair">
+          <button className="media-chip" data-testid="media-photos" onClick={() => setOpen('photo')}>
+            <MediaIcon d={ICONS.image} />
+            {seen ? `사진 ${seen}장 · 이 폰에만` : '이 폰에 사진이 없어요'}
+          </button>
+          {seen > 0 && (
+            <button className="btn xs" data-testid="media-photos-send" onClick={() => send('photosShare')}>
+              가족에게 보내기
+            </button>
+          )}
+        </span>
       )}
       {video && (
-        <button
-          className="media-chip"
-          data-testid="media-video"
-          onPointerDown={() => {
-            held.current = false
-            timer.current = setTimeout(() => {
-              held.current = true
-              setOpen('delete')
-            }, LONG_PRESS_MS)
-          }}
-          onPointerUp={stopPress}
-          onPointerLeave={stopPress}
-          onPointerCancel={stopPress}
-          onContextMenu={(e) => e.preventDefault()}
-          onClick={() => !held.current && setOpen('video')}
-        >
-          <MediaIcon d={ICONS.video} />
-          {video.here ? `동영상 ${clock(video.ms)} · 이 폰에만 있어요` : '이 폰에 영상이 없어요'}
-        </button>
+        <span className="media-pair">
+          <button
+            className="media-chip"
+            data-testid="media-video"
+            onPointerDown={() => {
+              held.current = false
+              timer.current = setTimeout(() => {
+                held.current = true
+                setOpen('delete')
+              }, LONG_PRESS_MS)
+            }}
+            onPointerUp={stopPress}
+            onPointerLeave={stopPress}
+            onPointerCancel={stopPress}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={() => !held.current && setOpen('video')}
+          >
+            <MediaIcon d={ICONS.video} />
+            {video.here ? `동영상 ${clock(video.ms)} · 이 폰에만` : '이 폰에 영상이 없어요'}
+          </button>
+          {video.here && (
+            <button className="btn xs" data-testid="media-video-send" onClick={() => send('videoShare')}>
+              가족에게 보내기
+            </button>
+          )}
+        </span>
       )}
       {open === 'photo' && <PhotoSheet recordId={props.recordId} photos={photos} onClose={() => setOpen(null)} />}
       {(open === 'video' || open === 'delete') && (
@@ -248,16 +274,24 @@ function useWork() {
   return { busy, run, alert }
 }
 
-/** S1p 아픈 곳 사진: 보기 · 가족에게 보내기 · 한 장씩 지우기 */
+/** S1p 아픈 곳 사진: 한 장씩 넘겨 보기 · 가족에게 보내기(모두) · 보이는 사진 지우기 */
 function PhotoSheet(props: { recordId: string; photos: Photo[]; onClose: () => void }) {
   const [ask, setAsk] = useState<Photo | null>(null)
   const [shared, setShared] = useState(true)
+  const [at, setAt] = useState(0)
+  const startX = useRef<number | null>(null)
   const { busy, run, alert } = useWork()
+  const { store } = useApp()
   const photos = props.photos.filter((p) => p.here)
+  // 마지막 장을 지웠으면 그 앞 장을 보인다
+  const n = Math.min(at, Math.max(0, photos.length - 1))
+  const now = photos[n]
+  const go = (step: number) => setAt(Math.max(0, Math.min(photos.length - 1, n + step)))
   const gone = !photos.length || !shared
   const remove = (ids: string[], last: boolean) =>
     run(async () => {
       await deletePhotos(ids)
+      await syncMediaNote(store, props.recordId)
       setAsk(null)
       if (last) props.onClose()
     })
@@ -298,14 +332,45 @@ function PhotoSheet(props: { recordId: string; photos: Photo[]; onClose: () => v
       ) : (
         <>
           <p className="sub">이 사진은 이 폰에만 있어요(갤러리 '다나' 앨범). 서버와 가족 폰에는 없어요.</p>
-          {photos.map((p, i) => (
-            <figure key={p.id} className="media-photo">
-              <PhotoImage id={p.id} n={i + 1} />
-              <button className="btn xs" aria-label={`사진 ${i + 1} 지우기`} onClick={() => setAsk(p)}>
-                지우기
+          {/* 한 장씩: 옆으로 밀거나 ‹ ›로 넘긴다(희성님 12/26 14:15 '1번으로') */}
+          <figure
+            className="media-photo"
+            data-testid="S1p-photo"
+            onPointerDown={(e) => {
+              startX.current = e.clientX
+            }}
+            onPointerUp={(e) => {
+              const moved = startX.current === null ? 0 : e.clientX - startX.current
+              startX.current = null
+              if (Math.abs(moved) >= SWIPE_PX) go(moved < 0 ? 1 : -1)
+            }}
+            onPointerCancel={() => {
+              startX.current = null
+            }}
+          >
+            <PhotoImage key={now.id} id={now.id} n={n + 1} />
+          </figure>
+          {photos.length > 1 && (
+            <div className="media-pager">
+              <button className="btn sq" aria-label="이전 사진" disabled={n === 0} onClick={() => go(-1)}>
+                ‹
               </button>
-            </figure>
-          ))}
+              <span role="status" data-testid="S1p-count">
+                {n + 1} / {photos.length}
+              </span>
+              <button
+                className="btn sq"
+                aria-label="다음 사진"
+                disabled={n === photos.length - 1}
+                onClick={() => go(1)}
+              >
+                ›
+              </button>
+            </div>
+          )}
+          <button className="btn xs media-del" aria-label={`사진 ${n + 1} 지우기`} onClick={() => setAsk(now)}>
+            지우기
+          </button>
           <button
             className="btn"
             data-testid="S1p-share"
@@ -335,7 +400,7 @@ function PhotoImage(props: { id: string; n: number }) {
       live = false
     }
   }, [id])
-  if (src) return <img src={src} alt={`아픈 곳 사진 ${props.n}`} />
+  if (src) return <img src={src} alt={`아픈 곳 사진 ${props.n}`} draggable={false} />
   return (
     <p className="sub" role="status">
       {src === undefined ? '사진을 여는 중이에요' : '이 폰에 사진이 없어요'}
@@ -348,12 +413,14 @@ function VideoSheet(props: { recordId: string; here: boolean; asking: boolean; o
   const [asking, setAsking] = useState(props.asking)
   const [gone, setGone] = useState(!props.here)
   const { busy, run, alert } = useWork()
+  const { store } = useApp()
   const recordId = props.recordId
   const send = (how: 'videoOpen' | 'videoShare') =>
     run(async () => setGone((await phoneMedia()![how]({ recordId })).gone))
   const remove = () =>
     run(async () => {
       await deleteVideo(recordId)
+      await syncMediaNote(store, recordId)
       props.onClose()
     })
   return (
@@ -396,6 +463,7 @@ function VideoSheet(props: { recordId: string; here: boolean; asking: boolean; o
 
 /** X7d '이 폰' › 다나 사진 · 영상: 개수 · 용량, 한꺼번에 지우기 */
 export function DeviceAlbum() {
+  const { store, me } = useApp()
   const [stats, setStats] = useState<AlbumStats | null>(null)
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -448,6 +516,7 @@ export function DeviceAlbum() {
                 () => true,
                 () => false,
               )
+              if (ok && me) await dropMediaNotes(store, me)
               await read()
               setBusy(false)
               setAsk(false)
@@ -459,5 +528,26 @@ export function DeviceAlbum() {
         </Sheet>
       )}
     </>
+  )
+}
+
+/** 찍은 폰이 아닌 곳(가족 폰)의 '있어요' 줄: 누르면 보내 달라고 하라는 안내만 */
+export function FamilyMediaLine(props: { text: string; name: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className="media-line">
+      <button className="media-chip" data-testid="media-family" onClick={() => setOpen(true)}>
+        <MediaIcon d={ICONS.image} />
+        {props.text} · {props.name} 폰에 있어요
+      </button>
+      {open && (
+        <Sheet title="아픈 곳 사진 · 영상" screenId="S1f" closeX className="media-sheet" onClose={() => setOpen(false)}>
+          <p className="sub">
+            {props.name} 폰에만 있어요. 서버에는 올리지 않아요. 보고 싶으면 {props.name} 폰에서 '가족에게 보내기'를 눌러
+            달라고 해 주세요.
+          </p>
+        </Sheet>
+      )}
+    </span>
   )
 }
