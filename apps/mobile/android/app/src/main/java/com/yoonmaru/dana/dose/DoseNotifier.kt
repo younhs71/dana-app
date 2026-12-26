@@ -32,6 +32,7 @@ object DoseNotifier {
 
     /**
      * R-1220-05 2차(12/20): 약 알람의 소리 · 진동은 DoseRinger가 직접 울린다. 채널은 소리 · 진동 없이 띄우기만(겹쳐 울리지 않게)
+     * D-1226-09: 울릴 소리는 폰 설정에서 고른 ringChannel()의 소리를 DoseRinger가 읽어 쓴다
      */
     const val CH_RING = "dose_ring"
 

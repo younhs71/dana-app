@@ -1,6 +1,7 @@
 package com.yoonmaru.dana.dose
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -51,25 +53,34 @@ class DoseRinger : Service() {
         return START_NOT_STICKY
     }
 
+    /** 폰 설정에서 고른 알람 소리로 울린다(D-1226-09). 그 소리를 못 열면 폰 기본 알람 소리로 */
     private fun playSound() {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: return
-        runCatching {
-            player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(this@DoseRinger, uri)
-                isLooping = false
-                setOnCompletionListener { finish() }
-                prepare()
-                start()
-            }
-        }.onFailure { Log.w(TAG, "알람 소리 재생 실패", it) }
+        val channel = getSystemService(NotificationManager::class.java)
+            .getNotificationChannel(DoseNotifier.ringChannel(this))
+        RingRules.sounds(channel != null, channel?.sound, fallback).any { play(it) }
+    }
+
+    private fun play(uri: Uri): Boolean {
+        val p = MediaPlayer()
+        return runCatching {
+            p.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            p.setDataSource(this, uri)
+            p.isLooping = false
+            p.setOnCompletionListener { finish() }
+            p.prepare()
+            p.start()
+            player = p
+        }.onFailure {
+            Log.w(TAG, "알람 소리 재생 실패", it)
+            p.release()
+        }.isSuccess
     }
 
     private fun vibrate() {
@@ -157,4 +168,11 @@ object RingRules {
     fun sound(mode: String): Boolean = mode != "v"
 
     fun vibrate(mode: String): Boolean = mode != "s"
+
+    /**
+     * 울릴 소리 후보(앞에서부터 열리는 것). 폰 설정에서 고른 소리([picked]) 다음 폰 기본([fallback]).
+     * 채널이 있는데 소리가 없으면 사람이 '무음'을 고른 것이라 울리지 않는다(진동은 울리는 방식대로)
+     */
+    fun <T : Any> sounds(hasChannel: Boolean, picked: T?, fallback: T?): List<T> =
+        if (hasChannel && picked == null) emptyList() else listOfNotNull(picked, fallback).distinct()
 }

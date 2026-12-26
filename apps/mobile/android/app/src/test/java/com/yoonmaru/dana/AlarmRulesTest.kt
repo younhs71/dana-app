@@ -120,4 +120,12 @@ class AlarmRulesTest {
         assertTrue(!RingRules.stopOnOpen(5_000, 5_000 + RingRules.MAX_MS))
         assertTrue(RingRules.stopOnOpen(5_000, 5_001 + RingRules.MAX_MS))
     }
+
+    @Test
+    fun `D-1226-09 폰 설정에서 고른 소리로 울리고 못 열면 기본, 무음을 고르면 소리 없음`() {
+        assertEquals(listOf("고른 소리", "기본"), RingRules.sounds(true, "고른 소리", "기본"))
+        assertEquals(listOf("기본"), RingRules.sounds(true, "기본", "기본"))
+        assertEquals(emptyList<String>(), RingRules.sounds(true, null, "기본"))
+        assertEquals(listOf("기본"), RingRules.sounds(false, null, "기본"))
+    }
 }
