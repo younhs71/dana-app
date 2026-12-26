@@ -253,6 +253,7 @@ describe('이미 쓰는 폰', () => {
     expect(has('받은 사람이 적은 이름서연') && has('모르는 이름이면')).toBe(true)
     expect(screen.queryByTestId('ACK-hint')).toBeNull()
     await settled(() => tap('ACK-no'))
+    await tap('ACKc-yes')
     expect(f.address.cancel).toHaveBeenCalledWith('s1')
   })
   it('UT-X7L-K01: 연결 관리: 다시 보내기는 새 링크를 만들어 공유 창으로', async () => {

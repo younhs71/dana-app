@@ -521,6 +521,14 @@ describe('이미 쓰는 폰', () => {
     await soon('엄마 님이 초대를 수락했어요. 맞나요?')
     expect(has('받은 사람이 적은 이름')).toBe(false)
     await settled(() => tap('ACK-no'))
+    // 한 번 더 묻는다: 그대로 두면 마지막 확인으로 돌아온다
+    await soon('초대를 취소할까요?')
+    expect(has('취소하면 엄마 님과 연결되지 않아요')).toBe(true)
+    await tap('ACKc-back')
+    expect(f.address.cancel).not.toHaveBeenCalled()
+    expect(screen.getByTestId('screen-ACK')).toBeTruthy()
+    await settled(() => tap('ACK-no'))
+    await tap('ACKc-yes')
     expect(f.address.cancel).toHaveBeenCalledWith('s1')
     expect(f.address.confirm).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByTestId('screen-ACK')).toBeNull())
@@ -551,10 +559,39 @@ describe('이미 쓰는 폰', () => {
         // 닫으면 대화방이 남고, 알림을 다시 누르면 다시 뜬다
         await settled(async () => void fireEvent.click(screen.getByTestId('screen-ACK').parentElement!))
         await waitFor(() => expect(screen.queryByTestId('screen-ACK')).toBeNull())
+        expect(screen.getByTestId('screen-C1')).toBeTruthy()
       }
       expect(f.address.cancel).not.toHaveBeenCalled()
     },
   )
+  it("대화방 '초대를 수락했어요' 줄: 확인 전인 초대만 [확인하기] → 마지막 확인", async () => {
+    const f = fakes({}, box({ sent: [SENT] }))
+    const ctx = makeCtx(f.invites, google())
+    ctx.store.sync = async () => true
+    const me = await patientPhone(ctx)
+    const room = (await ctx.store.select('chat_room', { person_id: me }))[0]
+    for (const id of ['s0', 's1'])
+      await ctx.store.write('chat_message', {
+        id: crypto.randomUUID(),
+        person_id: me,
+        room_id: room?.id ?? 'r',
+        sender_kind: 'system',
+        kind: 'news',
+        subject_key: `invite:ack:${id}`,
+        body: '엄마 님이 초대를 수락했어요\n확인하면 연결돼요',
+        quiet: false,
+        created_at: new Date().toISOString(),
+      })
+    renderWith(<Shell firstTime={false} />, ctx, me, me)
+    await soon('나의 약과 몸')
+    await act(async () => void window.__danaOpen!(`room:${me}`))
+    await soon('엄마(서연) 님이 초대를 수락했어요. 맞나요?')
+    const close = () => settled(async () => void fireEvent.click(screen.getByTestId('screen-ACK').parentElement!))
+    await close()
+    await waitFor(() => expect(screen.getAllByTestId('C1-invite-ack')).toHaveLength(1))
+    await tap('C1-invite-ack')
+    await soon('엄마(서연) 님이 초대를 수락했어요. 맞나요?')
+  })
   it.each(['ok', 'other'])('UT-XMC-G01: 환자 폰에서 %s', async (btn) => {
     const mine = { meds: 3, days: 92, last: null }
     const theirs = { meds: 2, days: 14, last: null }
@@ -577,7 +614,10 @@ describe('이미 쓰는 폰', () => {
     await open(f, google(), 'guardian')
     await soon("하늘이 님이 '하늘이 폰의 약 목록'을 골랐어요")
     expect(screen.queryByTestId('XMC-other')).toBeNull()
-    expect(screen.getByTestId('XMC-no')).toBeTruthy()
+    await settled(() => tap('XMC-no'))
+    expect(f.address.cancel).not.toHaveBeenCalled()
+    await tap('ACKc-yes')
+    expect(f.address.cancel).toHaveBeenCalledWith('s1')
   })
   it('UT-XM-G01 · G02: 같은 사람인지 묻고 → 두 기록 → 취소하면 아무것도 안 바뀜 → 다시 열면 고르기부터', async () => {
     const f = fakes(

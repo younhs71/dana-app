@@ -463,9 +463,9 @@ export function AckSheet(props: {
   }
   const { sent } = props
   const [err, setErr] = useState('')
+  const [asking, setAsking] = useState(false)
   const who = sentName(sent)
   async function run(work: () => Promise<Linked | null>) {
-    if (early()) return
     setErr('')
     try {
       props.onDone(await work())
@@ -473,13 +473,43 @@ export function AckSheet(props: {
       setErr(inviteMessage(e))
     }
   }
-  const link = (pick?: 'mine' | 'theirs') =>
-    run(async () => {
+  const link = async (pick?: 'mine' | 'theirs') => {
+    if (early()) return
+    await run(async () => {
       // 이 폰에만 있는 기록부터 서버로(두 기록 가운데 하나를 고를 때)
       if (sent.choice && !(await app.store.sync().catch(() => false))) throw new NeedNetwork('안 보낸 기록')
       return app.invites.address.confirm(sent.invite_id, pick)
     })
-  const no = () => run(() => app.invites.address.cancel(sent.invite_id).then(() => null))
+  }
+  // 되돌릴 수 없으니 '아니에요' 뒤에 한 번 더 묻는다(D-1226-20)
+  const no = () => {
+    if (!early()) setAsking(true)
+  }
+  if (asking)
+    return (
+      <TestScope id="ACKc">
+        <Sheet title="초대를 취소할까요?" className="account-sheet" screenId="ACKc" onClose={() => setAsking(false)}>
+          <p className="why">취소하면 {who} 님과 연결되지 않아요. 다시 부르려면 초대를 새로 보내요.</p>
+          <Fail text={err} />
+          <Next
+            label="초대 취소하기"
+            testid="yes"
+            className="btn primary l"
+            onClick={() => run(() => app.invites.address.cancel(sent.invite_id).then(() => null))}
+          />
+          <button
+            className="link"
+            data-testid="ACKc-back"
+            onClick={() => {
+              setErr('')
+              setAsking(false)
+            }}
+          >
+            그대로 둘게요
+          </button>
+        </Sheet>
+      </TestScope>
+    )
   const ok = <Next label="맞아요, 연결해요" testid="ok" className="btn primary l" onClick={() => link()} />
   const c = sent.choice
   if (c) {
@@ -559,7 +589,7 @@ export function AckSheet(props: {
         <p className="why">모르는 이름이면 &lsquo;아니에요&rsquo;를 눌러 주세요</p>
         <Fail text={err} />
         {ok}
-        <button className="link" data-testid="ACK-no" onClick={() => void no()}>
+        <button className="link" data-testid="ACK-no" onClick={no}>
           아니에요
         </button>
       </Sheet>

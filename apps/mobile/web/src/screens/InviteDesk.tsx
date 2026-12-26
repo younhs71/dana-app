@@ -18,6 +18,8 @@ export function useInviteDesk(at: 'tab' | 'room' | null): {
   accepted: (inv: Incoming) => void
   /** 폰 알림을 눌러 들어옴: 답할 초대가 있으면 대화방 위에도 띄운다(닫아 둔 것도 다시, D-1226-18) */
   look: () => void
+  /** 내 마지막 확인을 기다리는 초대들(대화방 소식 줄의 '확인하기') */
+  confirms: string[]
 } {
   const app = useApp()
   const { box, reload } = useInbox()
@@ -115,5 +117,6 @@ export function useInviteDesk(at: 'tab' | 'room' | null): {
       />
     )
   )
-  return { page, sheet, accepted, look }
+  const confirms = box.sent.filter((x) => x.state === 'confirm').map((x) => x.invite_id)
+  return { page, sheet, accepted, look, confirms }
 }

@@ -471,6 +471,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               openTime={(ids) => open({ name: 'timeEdit', ids })}
               openSheet={(visit) => open({ name: 'visitSheet', visit })}
               phrases={() => open({ name: 'phrases', kind: 'cheer' })}
+              confirms={desk.confirms}
+              openConfirm={desk.look}
             />
           )
         case 'add':
