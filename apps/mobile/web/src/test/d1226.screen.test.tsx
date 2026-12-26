@@ -65,7 +65,8 @@ describe('D-1226-01 동의한 적 없는 폰에 "거둬"라고 하지 않는다'
     await consents(ctx, me, me, true, '2026-12-25T01:00:00Z')
     await consents(ctx, me, me, false, '2026-12-25T02:00:00Z')
     const t = await line(ctx, me)
-    expect(t).toContain('동의를 거둬 이 폰에만 있는 기록이 3개 있어요')
+    expect(t.startsWith('이 폰에만 있는 기록이 3개 있어요')).toBe(true)
+    expect(t).not.toContain('거둬')
     expect(t).toContain('다시 동의하면')
   })
   it('보호자만(가상 환자 · 아이): 보호자가 동의한 적 없으면 "거둬" 없음', async () => {
