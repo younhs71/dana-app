@@ -240,24 +240,30 @@ describe('UT-X7 기본 정보(명세 v4.24)', () => {
   })
 })
 
-describe('UT-X7PH 이 폰(X7d)', () => {
-  it('UT-X7PH-01 환자+보호자: 연결된 폰 엄마 폰 · 연결됨, 마지막 맞춤 방금', async () => {
+describe('UT-X7PH 폰 바꾸기 · 동기화(X7d)', () => {
+  it('UT-X7PH-01 환자+보호자: 마지막 동기화 방금, 앱 정보 · 연결된 폰 줄 없음', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     markSynced()
-    renderWith(<ThisPhone onBack={noop} appInfo={noop} connections={noop} move={noop} />, ctx, me, me)
-    await waitFor(() => expect(screen.getByTestId('X7d-linked').textContent).toContain('엄마 폰 · 연결됨'))
-    expect(screen.getByTestId('X7d-app').textContent).toContain('마지막 맞춘 시각 방금')
+    renderWith(<ThisPhone onBack={noop} move={noop} />, ctx, me, me)
+    expect(screen.getByRole('heading', { name: '폰 바꾸기 · 동기화' })).toBeTruthy()
+    const last = screen.getByTestId('X7d-last')
+    expect(last.textContent).toContain('내 폰과 서버의 정보를 동기화해요')
+    expect(last.textContent).toContain('마지막 동기화 방금')
+    // 순서: 옮기기 → 동기화 (희성님 12/26)
+    const move = screen.getByTestId('X7d-move')
+    expect(move.compareDocumentPosition(screen.getByTestId('X7d-sync')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId('X7d-app')).toBeNull()
+    expect(screen.queryByTestId('X7d-linked')).toBeNull()
   })
-  it('UT-X7PH-02 지금 맞추기 → 맞췄어요 · 보호자만이면 연결된 폰 = 하늘이 · 폰 없이', async () => {
+  it('UT-X7PH-02 서버 동기화하기 → 동기화했어요 · 새 폰으로 옮기기', async () => {
     const { ctx, me, kid } = await guardianOnly()
     const move = vi.fn()
-    renderWith(<ThisPhone onBack={noop} appInfo={noop} connections={noop} move={move} />, ctx, me, kid)
-    await waitFor(() => expect(screen.getByTestId('X7d-linked').textContent).toContain('하늘이 · 폰 없이 대신 적어요'))
-    expect(screen.getByTestId('X7d-app').textContent).toContain('아직 없어요')
+    renderWith(<ThisPhone onBack={noop} move={move} />, ctx, me, kid)
+    expect(screen.getByTestId('X7d-last').textContent).toContain('아직 없어요')
     await click(screen.getByTestId('X7d-sync'))
-    expect(await screen.findByText('맞췄어요')).toBeTruthy()
-    expect(screen.getByTestId('X7d-app').textContent).toContain('방금')
+    expect(await screen.findByText('동기화했어요')).toBeTruthy()
+    expect(screen.getByTestId('X7d-last').textContent).toContain('마지막 동기화 방금')
     await click(screen.getByTestId('X7d-move'))
     expect(move).toHaveBeenCalled()
   })

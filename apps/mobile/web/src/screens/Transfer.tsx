@@ -82,7 +82,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
       <Ask
         kicker="새 폰으로 옮겨오기"
         q={<>이전 폰의 번호를 넣거나 QR을 찍어 주세요</>}
-        why="이전 폰 › 더보기 › 프로필 › 이 폰에 보여요. 아이 폰은 보호자 폰 › 연결 관리에서 받아요."
+        why="이전 폰 › 더보기 › 프로필 › 폰 바꾸기 · 동기화에 보여요. 아이 폰은 보호자 폰 › 연결 관리에서 받아요."
       />
       <CodeInput value={code} onChange={typed} label="옮기기 번호" />
       <ScanButton onText={(text) => claim({ qr: text })} onError={(m) => setErr(m && CAMERA_DENIED)} />
