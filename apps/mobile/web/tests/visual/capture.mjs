@@ -203,8 +203,7 @@ await branch('OP11g', async () => {
 await branch('F2·F2g·F2c', async () => {
   await toList()
   await click('더보기', true)
-  await click('내 정보')
-  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('F2-agree-share').click()
   await shot('F2')
@@ -234,16 +233,14 @@ await branch('OF1a', async () => {
 await branch('X7Lw', async () => {
   await toList('&invite=wait')
   await click('더보기', true)
-  await click('내 정보')
-  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.getByTestId('X7L-cancel').waitFor()
   await shot('X7Lw')
 })
 await branch('AC1f', async () => {
   await toList('&account=off')
   await click('더보기', true)
-  await click('내 정보')
-  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.waitForTimeout(200)
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('AC1-agree').click()
@@ -665,7 +662,8 @@ await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
   // C-1 재결정(12/13): 내 캐릭터는 남을 챙길 때만 — 있으면 찍는다
   if (await page.getByTestId('X7p-face').count()) {
     await tid('X7p-face')
-    await shot('X7c')
+    // 챙기는 사람이 없으면 사진만 고르는 X7cs(B4 v4.69)
+    await shot((await page.getByTestId('X7cs-save').count()) ? 'X7cs' : 'X7c')
     await click('뒤로')
   }
   await tid('X7p-phones')
@@ -696,8 +694,8 @@ await branch('X15', async () => {
 })
 await branch('X7L·X3m', async () => {
   // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 연결해 주기'(M2) — 가족 폰이 만드는 10분 번호
-  await tid('X1-profile')
-  await tid('X7p-connections')
+  // B4 v4.72: 연결 관리는 더보기 '가족 · 연결 관리'에서 연다
+  await tid('X1-family')
   await page.waitForTimeout(300)
   await shot('X7L')
   if (await page.getByTestId('X7L-move-make').count()) {
@@ -706,7 +704,6 @@ await branch('X7L·X3m', async () => {
     await shot('X3m')
     await click('뒤로')
   }
-  await click('뒤로')
   await click('뒤로')
 })
 await branch('X2·X8', async () => {

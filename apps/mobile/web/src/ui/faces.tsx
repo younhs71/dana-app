@@ -1,4 +1,5 @@
 import type { Row } from '../bridge/core'
+import { usePhoto } from '../data/photos'
 
 /**
  * X7c 보호자 캐릭터(희성님 12/13 재결정 C-1, 와이어프레임 B4 v4.5 X7c). 그림 6종은 디자인 확정 전 자리표시 —
@@ -57,5 +58,26 @@ export function GuardianFace(props: { face: string; size?: 'sm' | 'md' | 'lg' })
       <circle className="eye" cx="24.5" cy="21" r="1.8" />
       <path className="mouth" d="M16.5 26.5q3.5 3 7 0" />
     </svg>
+  )
+}
+
+/**
+ * 사람 얼굴(B4 v4.69): 그 사람이 올린 프로필 사진이 있으면 사진(동그랗게), 없으면 캐릭터(face) · 이름 첫 글자 순.
+ * size: 'sm' 대화 줄 · 'md' 미리보기 · 'row' 연결 관리 줄(44) · 'lg' 머리 카드 · 고르기(56)
+ */
+export function PersonFace(props: {
+  person: string | null | undefined
+  face?: string | null
+  name?: string
+  size?: 'sm' | 'md' | 'row' | 'lg'
+}) {
+  const photo = usePhoto(props.person)
+  const size = props.size ?? 'sm'
+  if (photo) return <img className={`pf-photo ${size}`} src={photo} alt="" data-testid="person-photo" />
+  if (props.face) return <GuardianFace face={props.face} size={size === 'row' ? 'md' : size} />
+  return (
+    <span className={`pf-letter ${size}`} aria-hidden>
+      {(props.name ?? '').slice(0, 1) || '나'}
+    </span>
   )
 }

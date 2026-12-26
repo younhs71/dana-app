@@ -4,7 +4,9 @@ import { roomName } from '../app/rooms'
 import { agoLabel, lastSynced, markSynced } from '../app/lastSync'
 import { localDay, monthDay, hhmm } from '../app/time'
 import type { Row } from '../bridge/core'
-import { faceLabel, GuardianFace, myFace } from '../ui/faces'
+import { faceLabel, myFace, PersonFace } from '../ui/faces'
+import { usePhoto } from '../data/photos'
+import { ICONS } from '../ui/kit'
 import { Screen, useTestId } from '../ui/kit'
 import { DeviceAlbum } from './SymptomMedia'
 import { accountLine, AccountSheet, useAccountStatus } from './Account'
@@ -94,23 +96,31 @@ export function useProfileFacts(kid?: string): ProfileFacts | null {
   })
 }
 
-/** 캐릭터 얼굴 또는 이름 첫 글자 동그라미 */
-export function ProfileFace(props: { face: string | null; name: string; size: 'md' | 'lg' }) {
-  if (props.face) return <GuardianFace face={props.face} size={props.size} />
-  return (
-    <span className={`pf-letter ${props.size}`} aria-hidden>
-      {props.name.slice(0, 1) || '나'}
-    </span>
-  )
+/** 프로필 사진(B4 v4.69) → 캐릭터 → 이름 첫 글자 동그라미 */
+export function ProfileFace(props: { id: string; face: string | null; name: string; size: 'md' | 'lg' }) {
+  return <PersonFace person={props.id} face={props.face} name={props.name} size={props.size} />
 }
 
 /** X7p 머리 카드(F5 아이 폰 설정에도 읽기 전용으로) */
-export function ProfileHead(props: { facts: ProfileFacts }) {
+export function ProfileHead(props: { facts: ProfileFacts; onFace?: () => void }) {
   const id = useTestId('head')
   const f = props.facts
+  const face = <ProfileFace id={f.id} face={f.face} name={f.name} size="lg" />
   return (
     <div className="card pf-head" data-testid={id}>
-      <ProfileFace face={f.face} name={f.name} size="lg" />
+      {props.onFace ? (
+        // B4 v4.69: 얼굴(작은 사진기 표시)을 누르면 X7c · X7cs
+        <button className="pf-face-btn" aria-label="내 사진 바꾸기" data-testid={`${id}-face`} onClick={props.onFace}>
+          {face}
+          <span className="pf-cam" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round">
+              <path d={ICONS.camera} />
+            </svg>
+          </span>
+        </button>
+      ) : (
+        face
+      )}
       <div className="grow">
         <div className="pf-name">{f.name}</div>
         <div className="pf-tags">
@@ -202,6 +212,7 @@ export function Profile(props: {
   const [joined, setJoined] = useState(0)
   const acc = useAccountStatus(joined)
   const f = useProfileFacts()
+  const photo = usePhoto(app.me)
   if (!f || !app.me) return <Screen id="X7p" title="프로필" onBack={props.onBack} children={null} />
   const me = app.everybody.find((p) => p.id === app.me) ?? app.persons.find((p) => p.id === app.me)
   const decade = me?.birth_year ? `${Math.floor(Number(me.birth_year) / 10) * 10}년대` : ''
@@ -227,20 +238,17 @@ export function Profile(props: {
           },
         ]
       : []),
-    ...(caring
-      ? [
-          {
-            title: '내 캐릭터',
-            sub: `가족 대화에서 내 말 옆에 보여요 · ${faceLabel(myFace(links, app.me))}`,
-            go: props.face,
-            testid: 'face',
-          },
-        ]
-      : []),
+    // B4 v4.69: 사진은 누구나(환자도), 캐릭터는 C-1대로 남을 챙길 때만(X7c · 환자는 X7cs)
+    {
+      title: '내 사진 · 캐릭터',
+      sub: `가족 폰에도 보여요 · ${photo ? '내 사진' : caring ? faceLabel(myFace(links, app.me)) : '아직 없어요'}`,
+      go: props.face,
+      testid: 'face',
+    },
     { title: '급할 때 걸 번호', sub: '가족 3명까지 · 병원', go: props.phones, testid: 'phones' },
   ]
+  // B4 v4.69(희성님 12/26 14:27): 연결 관리는 더보기 '가족' 묶음으로 옮김(여기서는 뺌). 남은 묶음 이름은 '계정'(희성님 12/26 15:49)
   const conn: PfRow[] = [
-    { title: '연결 관리', sub: f.connection, go: props.connections, testid: 'connections' },
     // IDN-3: 계정 줄은 Google을 쓸 수 있는 폰에서만. 대신 적기 꺼진(보기만) 가족은 없음. 가입 전이면 AC1 시트
     ...(acc.can && !viewOnly
       ? [
@@ -272,10 +280,10 @@ export function Profile(props: {
   ]
   return (
     <Screen id="X7p" title="프로필" onBack={props.onBack}>
-      <ProfileHead facts={f} />
+      <ProfileHead facts={f} onFace={props.face} />
       <p className="section">내 정보</p>
       <Rows rows={info} />
-      <p className="section">연결</p>
+      <p className="section">계정</p>
       <Rows rows={conn} />
       <p className="section">기록과 동의</p>
       <Rows rows={rec} />
