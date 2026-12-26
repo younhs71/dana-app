@@ -52,7 +52,7 @@ describe('C-1 X7c 내 캐릭터', () => {
     const { ctx, mom, kid } = await family()
     renderWith(<MyFace onBack={() => undefined} />, ctx, mom, mom)
     await settle()
-    expect(screen.getByText(/엄마가 대신.{1,2}적은 기록 옆에/)).toBeTruthy()
+    expect(screen.getByText(/엄마가 대신.{1,2}적은 기록 옆/)).toBeTruthy()
     for (const f of FACES) expect(screen.getByTestId(`X7c-${f.id}`)).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByTestId('X7c-cat'))

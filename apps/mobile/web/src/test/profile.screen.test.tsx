@@ -38,6 +38,13 @@ const more = () => (
 const profile = (info = vi.fn()) => (
   <Profile onBack={noop} info={info} face={noop} phones={noop} connections={noop} thisPhone={noop} />
 )
+/** B4 v4.69: 연결 관리는 더보기 '가족' 묶음(X1-family). 프로필과 같이 그려 확인 */
+const profileAndMore = () => (
+  <>
+    {profile()}
+    {more()}
+  </>
+)
 
 /** 환자+보호자: 환자 폰(나)에 엄마가 이어짐 */
 async function withMom(ctx: Ctx, me: string, permission = 'manage') {
@@ -69,30 +76,31 @@ async function guardianOnly() {
 describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
   it('UT-X7p-01 환자 혼자: 환자 · 나의 약과 몸 · 같이 보는 가족 없음', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
-    renderWith(profile(), ctx, me, me)
+    renderWith(profileAndMore(), ctx, me, me)
     await settle()
     expect(screen.getByTestId('X7p-head-role').textContent).toBe('환자')
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('나의 약과 몸')
-    expect(within(screen.getByTestId('X7p-connections')).getByText('같이 보는 가족 없음 · 가족 초대')).toBeTruthy()
-    // 캐릭터가 없으면 이름 첫 글자, 내 캐릭터 줄은 남을 챙길 때만(C-1)
+    expect(within(screen.getByTestId('X1-family')).getByText('같이 보는 가족 없음 · 가족 초대')).toBeTruthy()
+    // 캐릭터가 없으면 이름 첫 글자. B4 v4.69: 환자도 '내 사진 · 캐릭터' 줄(사진만 올림, 캐릭터는 C-1대로)
     expect(screen.getByTestId('X7p-head').textContent).toContain('민')
-    expect(screen.queryByTestId('X7p-face')).toBeNull()
+    expect(screen.getByTestId('X7p-face').textContent).toContain('가족 폰에도 보여요 · 아직 없어요')
+    expect(screen.queryByTestId('X7p-connections')).toBeNull()
     expect(screen.getByTestId('X7p-basic').textContent).toContain('민지 · 1990년대')
     expect(screen.getByTestId('X7p-cond')).toBeTruthy()
   })
   it('UT-X7p-02 환자+보호자: 나 · 엄마 방 · 같이 보는 가족 1명 · 엄마(서연)', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
-    renderWith(profile(), ctx, me, me)
+    renderWith(profileAndMore(), ctx, me, me)
     await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('나 · 엄마 방'))
-    expect(within(screen.getByTestId('X7p-connections')).getByText('같이 보는 가족 1명 · 엄마(서연)')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('같이 보는 가족 1명 · 엄마(서연)')).toBeTruthy()
   })
   it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 챙기는 사람 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {
     const { ctx, me, kid } = await guardianOnly()
-    renderWith(profile(), ctx, me, kid)
+    renderWith(profileAndMore(), ctx, me, kid)
     await waitFor(() => expect(screen.getByTestId('X7p-head-role').textContent).toBe('보호자'))
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('하늘이 방')
-    expect(within(screen.getByTestId('X7p-connections')).getByText('챙기는 사람 1명 · 하늘이')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('챙기는 사람 1명 · 하늘이')).toBeTruthy()
     expect(screen.queryByTestId('X7p-cond')).toBeNull()
     expect(screen.getByTestId('X7p-face')).toBeTruthy()
   })

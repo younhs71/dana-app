@@ -7,6 +7,7 @@ import type { People } from '../data/people'
 import type { Store } from '../data/store'
 import { rememberMe } from './myself'
 import { markSynced } from './lastSync'
+import { syncPhotos } from '../data/photos'
 
 /** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
 export interface App {
@@ -69,6 +70,8 @@ export function AppProvider(props: {
     last.current = Date.now()
     const ok = await store.sync().catch(() => false)
     if (ok) markSynced() // X7d 마지막 맞춘 시각
+    // 프로필 사진(B4 v4.69): 가족 사진은 바뀐 사람만(1분에 한 번까지)
+    if (ok) void syncPhotos().catch(() => undefined)
     bump()
     return ok
   }, [store, bump])

@@ -13,7 +13,7 @@ import { earlyMs, snoozeDefault } from '../data/settings'
 import { useBack } from '../ui/back'
 import { Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
-import { faceOf, GuardianFace } from '../ui/faces'
+import { faceOf, PersonFace } from '../ui/faces'
 import facePic from '../assets/yeonami/face.webp'
 import helloPic from '../assets/yeonami/hello.webp'
 import napPic from '../assets/yeonami/nap.webp'
@@ -777,7 +777,7 @@ export function KidShell() {
         key: `a-${d.id}`,
         node: (
           <div className="kid-msg" data-testid="K4-proxy">
-            <GuardianFace face={faceOf(links, me, by)} size="md" />
+            <PersonFace person={by} face={faceOf(links, me, by)} size="md" />
             <div className="kid-say">{d.status === 'taken' ? '먹였어요' : '안 먹어요'}</div>
             <span className="stamp">
               {josa(byName, '가')} 대신 · {hhmm(when)}
