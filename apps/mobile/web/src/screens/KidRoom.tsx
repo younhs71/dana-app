@@ -5,7 +5,7 @@ import { now as nowMs, nowDate } from '../app/clock'
 import { josa } from '../app/josa'
 import { markRead } from '../data/reads'
 import { roomName } from '../app/rooms'
-import { addDays, hhmm, localDay, localToDate } from '../app/time'
+import { addDays, hhmm, localDay, localToDate, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { telHref } from '../data/tel'
 import { newId, todayIso } from '../data/store'
@@ -235,7 +235,7 @@ export function KidRoom(props: {
       data-testid={night ? 'screen-S6' : 'screen-S5'}
     >
       <b>
-        {night
+        {night && riskWord !== IMPORTANT
           ? `${josa(kidName, '가')} ${riskPlace ? `${josa(String(riskPlace.name), '가')} ` : ''}${riskWord ?? ''} 아프대요`
           : [kidName, riskPlace?.name, riskWord].filter(Boolean).join(' · ')}
       </b>
@@ -515,6 +515,12 @@ export function CheerSheet(props: { kid: string; kidName: string; onClose: () =>
   )
 }
 
+const IMPORTANT = '중요 증상'
+/** 위험 카드에 쓰는 말: 아이 '아주 많이' · 어르신 '많이' · 어른 '극심 5/5'. 세기 없이 시작한 중요 증상은 '중요 증상' */
+export const painWord = (r: Row): string =>
+  WORDS.child3.find((w) => w.value === r.severity_word)?.label ??
+  (r.severity === null || r.severity === undefined ? (r.timer_started_at ? IMPORTANT : '') : sev(r))
+
 /** S5 · S6 · GM2: 아직 확인하지 않은 '아주 많이' 소식(하루 안)과 그 기록 · 곳 · 조금 전 같은 곳 기록 */
 export function useRisk(msgs: Row[], pains: Row[]) {
   const risk = [...msgs]
@@ -528,7 +534,7 @@ export function useRisk(msgs: Row[], pains: Row[]) {
   const riskRec = useRows('symptom_record', risk ? { id: String(risk.subject_key).split(':')[2] } : null)[0] as
     Row | undefined
   const riskPlace = useRows('symptom_place', riskRec ? { id: riskRec.place_id } : null)[0] as Row | undefined
-  const riskWord = riskRec ? WORDS.child3.find((w) => w.value === riskRec.severity_word)?.label : ''
+  const riskWord = riskRec ? painWord(riskRec) : ''
   // 같은 곳을 조금 전에도 적었으면 함께 보여 준다(와이어프레임 '10분 전에도 배 · 많이')
   const at = (r: Row) => Date.parse(String(r.started_at))
   const prev = riskRec
@@ -536,7 +542,7 @@ export function useRisk(msgs: Row[], pains: Row[]) {
         .filter((p) => p.id !== riskRec.id && p.place_id === riskRec.place_id && at(p) < at(riskRec))
         .sort((a, b) => at(b) - at(a))[0]
     : undefined
-  const prevWord = prev ? WORDS.child3.find((w) => w.value === prev.severity_word)?.label : ''
+  const prevWord = prev ? painWord(prev) : ''
   const before =
     prev && riskRec
       ? ` · ${Math.max(1, Math.round((at(riskRec) - at(prev)) / 60_000))}분 전에도 ${String(riskRec.place_name)} · ${prevWord ?? ''}`

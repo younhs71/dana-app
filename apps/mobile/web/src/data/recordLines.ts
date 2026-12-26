@@ -134,6 +134,8 @@ export function lineVisible(m: Row, viewer: string | null | undefined, person: s
 export function lineBy(m: Row, person: string | null | undefined, nameOf: (id: string) => string): string {
   const writer = String(m.sender_id ?? '')
   if (!writer || !person || writer === person || lineKindOf(m)?.startsWith('link_')) return ''
+  // 가족이 자기 알림 받기를 바꾼 줄은 대신 적은 것이 아니다(D-1226-13)
+  if (lineKindOf(m) === 'role' && String(m.subject_key).split(':')[2] === writer) return ''
   const n = nameOf(writer)
   return n ? ` · ${josa(n, '가')} 대신 적음` : ''
 }

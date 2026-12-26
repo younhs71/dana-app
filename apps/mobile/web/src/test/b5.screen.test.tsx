@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { callTo } from '../app/josa'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
-import { KidRoom } from '../screens/KidRoom'
+import { KidRoom, painWord } from '../screens/KidRoom'
 import { Home } from '../screens/Home'
 import { WhoRecord } from '../screens/GuardianHome'
 import { cheerDefaults, KidPhoneSettings, PhraseEdit } from '../screens/KidSettings'
@@ -222,5 +222,15 @@ describe('B5 보호자 · 아이 방', () => {
     expect(screen.getByTestId('screen-F3b')).toBeTruthy()
     await tap('F3b-pain')
     expect(pain).toBe(1)
+  })
+})
+
+describe('D-1226-11 위험 카드의 말', () => {
+  it('아이 · 어르신 · 어른 · 세기 없는 중요 증상', () => {
+    const w = (r: object) => painWord({ id: 'r', ...r })
+    expect(w({ severity: 5, severity_word: 'c_very' })).toBe('아주 많이')
+    expect(w({ severity: 5, severity_word: 'e_much' })).toBe('많이')
+    expect(w({ severity: 5, severity_word: 'a5' })).toBe('극심 5/5')
+    expect(w({ severity: null, severity_word: null, timer_started_at: '2026-12-26T01:19:00Z' })).toBe('중요 증상')
   })
 })
