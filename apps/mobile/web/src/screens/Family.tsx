@@ -494,8 +494,12 @@ export function InviteAccept(props: {
           <Ask
             kicker="연결 · 코드"
             q={<>6자리 코드를 넣어 주세요</>}
-            why={fill('상대 폰 더보기 › 가족 초대에 보여요 · {code_minutes}분')}
+            why={fill('초대 링크 페이지나 상대 폰에 보여요 · {code_minutes}분')}
           />
+          <div className="notice-box" data-testid="OGC-link">
+            <b>카톡으로 초대받았다면</b>
+            카톡에서 초대 링크를 다시 눌러 주세요. 코드 없이 이어져요
+          </div>
           <CodeInput
             value={code}
             onChange={(v) => {

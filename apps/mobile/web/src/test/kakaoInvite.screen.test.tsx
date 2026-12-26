@@ -305,6 +305,7 @@ describe('인트로를 켜 둔 채 카톡 초대 링크를 누름(D-1226-14, 희
         fireEvent.click(screen.getByRole('button', { name: label }))
       })
     expect(at()).toBe('OGC')
+    expect(has('카톡에서 초대 링크를 다시 눌러 주세요')).toBe(true)
     await comeBack()
     await waitFor(() => expect(at()).toBe('OGL'))
     expect(inv.preview).toHaveBeenCalledWith({ link_token: 'tok3' })
