@@ -25,6 +25,11 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // 카카오 로그인 SDK(카카오 것만 여기서 받는다)
+        maven {
+            url 'https://devrepo.kakao.com/nexus/content/groups/public/'
+            content { includeGroup 'com.kakao.sdk' }
+        }
     }
 }
 

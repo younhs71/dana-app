@@ -1,17 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { DanaCore } from '../bridge/core'
-import {
-  AGAIN_MINS,
-  againOf,
-  appFeatures,
-  PRE_MINS,
-  preOf,
-  ringOf,
-  RINGS,
-  useLocalPref,
-  type Ring,
-} from '../data/localPrefs'
+import { againOf, appFeatures, preOf, ringOf, RINGS, useLocalPref, type Ring } from '../data/localPrefs'
+import { useSetting } from '../data/settings'
 import { newId } from '../data/store'
 import { Screen } from '../ui/kit'
 
@@ -42,6 +33,8 @@ export function RingSettings(props: { onBack: () => void }) {
   const ds = useRows('device_setting', {})[0]
   const flag = (v: unknown, dflt: boolean) => (v === undefined || v === null ? dflt : v !== false && v !== 0)
   const preOn = flag(ds?.pre_alarm, false)
+  const preMins = useSetting('pre_mins_choices')
+  const againMins = useSetting('again_mins_choices')
   const [channel, setChannel] = useState(false)
   const [note, setNote] = useState('')
   useEffect(() => {
@@ -99,7 +92,7 @@ export function RingSettings(props: { onBack: () => void }) {
 
       <p className="section">미리 알림</p>
       <div className="chips" role="radiogroup" aria-label="미리 알림">
-        {[0, ...PRE_MINS].map((n) => {
+        {[0, ...preMins].map((n) => {
           const on = n === 0 ? !preOn : preOn && p.pre === n
           return (
             <button
@@ -118,7 +111,7 @@ export function RingSettings(props: { onBack: () => void }) {
 
       <p className="section">먹었는지 다시 묻기</p>
       <div className="chips" role="radiogroup" aria-label="다시 묻기">
-        {AGAIN_MINS.map((n) => (
+        {againMins.map((n) => (
           <button
             key={n}
             role="radio"

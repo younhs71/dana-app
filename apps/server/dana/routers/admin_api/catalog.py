@@ -84,6 +84,35 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "app",
         ("snooze_choices",),
     ),
+    "phone_alarm": (
+        "폰 약 알람 간격",
+        "폰이 꺼져 있던 동안 지난 약을 늦게라도 울리는 한계, 알림 '나중에' 간격, 미리 알림 · 다시 알림에서 고를 수 "
+        "있는 분. 새 앱을 깐 폰만 따르므로 모든 폰이 새 앱이 된 뒤에 바꾼다",
+        "S2 · 알림 설정",
+        "no",
+        "alarm",
+        "app",
+        ("late_window_min", "later_minutes", "pre_mins_choices", "again_mins_choices"),
+    ),
+    "care_notice": (
+        "진료 · 약 끝나기 전 알림",
+        "진료 전날 알림과 하루 요약을 보내는 저녁 시각, 약 끝나기 며칠 전에 알릴지, 폰이 며칠 앞까지 미리 걸어 둘지. "
+        "새 앱을 깐 폰만 따르므로 모든 폰이 새 앱이 된 뒤에 바꾼다",
+        "SC14 · SC15 · GM8",
+        "no",
+        "alarm",
+        "server",
+        ("evening_hour", "med_end_days_before", "care_horizon_days"),
+    ),
+    "phone_keep": (
+        "폰 기록 보관",
+        "폰 안 사본을 며칠치 두는지(서버 원본은 그대로)",
+        "기록 화면",
+        "no",
+        "normal",
+        "app",
+        ("phone_keep_days",),
+    ),
     "guardian_after": (
         "엄마에게 알릴 때",
         "환자 기록이 없을 때 보호자에게 알리기까지",
@@ -150,9 +179,10 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         ("banner_hide_days", "consent_defer_days", "family_phone_max", "med_days_check_over"),
     ),
     "account": (
-        "Google 계정 연결",
-        "혼자 쓰는 사람에게 Google 연결을 다시 안내하는 간격(0 = 다시 안내 안 함)과, 가족 연결(초대 만들기 · 받기)에 "
-        "Google 계정을 요구하는 스위치(두 폰 시험 통과 전에는 끔), 한 사람이 하루에 보낼 수 있는 Google 주소 초대 수",
+        "계정 연결(Google · 카카오)",
+        "혼자 쓰는 사람에게 계정 연결을 다시 안내하는 간격(0 = 다시 안내 안 함)과, 가족 연결(초대 만들기 · 받기)에 "
+        "계정(Google · 카카오)을 요구하는 스위치(두 폰 시험 통과 전에는 끔), "
+        "한 사람이 하루에 보낼 수 있는 Google 주소 초대 수",
         "OP5a · X7g · F2 · OGI",
         "no",
         "security",
@@ -184,6 +214,16 @@ def _setting_value(db: Session, key: str) -> str:
             f" · 투약일수 {kv('med_days_check_over')}일 초과 확인"
         ),
         "reask": f"새 가족 처음 값 {knobs.snooze_default(sc)}분 ({' · '.join(str(m) for m in sc)})",
+        "phone_alarm": (
+            f"늦은 알림 {kv('late_window_min')}분까지 · 나중에 {kv('later_minutes')}분"
+            f" · 미리 {'/'.join(map(str, knobs.choices(db, 'pre_mins_choices')))}분"
+            f" · 다시 {'/'.join(map(str, knobs.choices(db, 'again_mins_choices')))}분"
+        ),
+        "care_notice": (
+            f"저녁 {kv('evening_hour')}시 · 약 끝나기 {kv('med_end_days_before')}일 전"
+            f" · {kv('care_horizon_days')}일 앞까지 걸어 둠"
+        ),
+        "phone_keep": f"{kv('phone_keep_days')}일",
         "alert_timing": (
             f"약 시각부터 {kv('on_time_window_min')}분 안 · {kv('alert_lookback_hours')}시간 지난 약은 안 알림"
             f" · 어른은 세기 {kv('risk_adult_from')}부터"

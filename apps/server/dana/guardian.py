@@ -20,8 +20,6 @@ from .alerts import FROM, SLOT, _already, _name, _room, hm, receivers
 from .josa import josa
 from .schema import TABLES
 
-DAILY_AT = 20  # 하루 요약 시각(B5-7)
-
 
 def _card(
     db: Session,
@@ -128,13 +126,15 @@ def two_days_missing(db: Session, now: datetime, device: str) -> int:
 
 
 def daily_summary(db: Session, now: datetime, device: str) -> set[str]:
-    """SC06: 켠 보호자가 있는 사람만, 그 사람 시간 20시 이후 하루 한 번. 약 횟수·아픈 곳 횟수만."""
+    """SC06: 켠 보호자가 있는 사람만, 그 사람 시간 저녁(설정 evening_hour, 20시) 이후 하루 한 번.
+    약 횟수·아픈 곳 횟수만."""
     notify: set[str] = set()
+    evening = knobs.value(db, "evening_hour")
     sr, nd = TABLES["symptom_record"], TABLES["no_symptom_day"]
     for pid in _watched(db, "daily_summary"):
         tz = _tz(db, pid)
         local = now.astimezone(tz)
-        if local.hour < DAILY_AT:
+        if local.hour < evening:
             continue
         today: date = local.date()
         occs = plan.plan(db, pid, today, tz)

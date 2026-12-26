@@ -75,12 +75,12 @@ def test_bad_token_is_idn0001(idn):  # noqa: ANN001
     assert "not-a-google-token" not in r.text
 
 
-def test_real_verifier_rejects_wrong_audience(monkeypatch):
-    """GoogleVerifier: 서명 · aud 확인은 google-auth가 한다 — 형식이 틀린 토큰은 ValueError"""
+def test_real_verifier_rejects_wrong_audience(idn):  # noqa: ANN001
+    """verify_google: 서명 · aud 확인은 google-auth가 한다 — 형식이 틀린 토큰은 ValueError"""
     from dana import identity
 
     with pytest.raises(Exception):  # noqa: B017 — 라이브러리 예외 종류는 판마다 다르다
-        identity.GoogleVerifier().verify("abc.def.ghi", ["x"])
+        identity.verify_google("abc.def.ghi")
 
 
 def test_mask_email():

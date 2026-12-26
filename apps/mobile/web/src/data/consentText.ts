@@ -14,7 +14,7 @@
 export type ConsentRow = { k: string; v: string }
 
 /**
- * ⓪ 회원 가입(Google 계정) 정보 수집 · 이용 · 국외 보관(동의문구 v4.2 ⓪, 안 — 파일럿 전 법률 검토). OG1 · OGI · AC1의
+ * ⓪ 회원 가입(카카오 · Google 계정) 정보 수집 · 이용 · 국외 보관(동의문구 v4.4 ⓪, 안 — 파일럿 전 법률 검토). OG1 · OGI · AC1의
  * '개인정보 수집 · 서버 보관 동의' 자세히. OP5a에서는 ① · ②와 한 줄로 받는다. 새로 더해진 줄이라 ① · ②의 판은 올리지 않는다.
  */
 export const ACCOUNT: { lead: string; rows: ConsentRow[] } = {
@@ -22,11 +22,11 @@ export const ACCOUNT: { lead: string; rows: ConsentRow[] } = {
   rows: [
     {
       k: '저장하는 것',
-      v: 'Google 계정 주소(이메일), Google이 알려 주는 계정 식별 값, 부르는 이름, 기기 식별 값',
+      v: '카카오로 가입하면 카카오가 알려 주는 회원 번호, Google로 가입하면 Google 계정 주소(이메일)와 계정 식별 값. 부르는 이름, 기기 식별 값',
     },
     {
       k: '받지 않는 것',
-      v: 'Google 비밀번호, Google 프로필 사진, 연락처·메일 내용. 실명·전화번호·주소·주민등록번호',
+      v: '카카오·Google 비밀번호와 프로필 사진, 카카오톡 친구 목록·대화, 연락처·메일 내용. 실명·전화번호·주소·주민등록번호',
     },
     {
       k: '쓰는 곳',
@@ -34,7 +34,7 @@ export const ACCOUNT: { lead: string; rows: ConsentRow[] } = {
     },
     {
       k: '받는 곳(국외)',
-      v: '서버: Microsoft Corporation(Microsoft Azure, 일본 동부). 계정 확인은 Google LLC가 해요',
+      v: '서버: Microsoft Corporation(Microsoft Azure, 일본 동부). 계정 확인은 주식회사 카카오(한국) 또는 Google LLC가 해요',
     },
     { k: '보관 기간', v: '가입해 있는 동안. 계정 연결을 끊거나 지워 달라고 하면 {erase_days}일 안에 지워요' },
     {

@@ -449,7 +449,7 @@ describe('계정(X7p · X7g · AC1 · AC2)', () => {
     await sheet(no, 'keep')
     await tap('AC1-agree')
     await tap('AC1-google')
-    expect(screen.getByText('이 Google 계정에 다른 다나 기록이 있어요')).toBeTruthy()
+    expect(screen.getByText('이 계정에 다른 다나 기록이 있어요')).toBeTruthy()
     expect(screen.queryByTestId('AC2-return')).toBeNull()
     document.body.innerHTML = ''
     const a = fake(REC, taken(true))

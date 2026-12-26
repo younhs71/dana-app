@@ -16,7 +16,7 @@
 import re
 import secrets
 from datetime import UTC, datetime, time, timedelta
-from typing import Any, NoReturn
+from typing import Any, NamedTuple, NoReturn
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -165,20 +165,28 @@ def _tell_receiver(db: Session, actor: Actor, person_id: str, iid: str, target: 
 # ── 내게 온 초대 · 내가 보낸 초대 ─────────────────────────────────────────────
 
 
-def _prove(db: Session, actor: Actor, id_token: str | None) -> tuple[str | None, str | None, str | None]:
-    """(주소 맞춤 값, sub 맞춤 값, 토큰으로 확인한 가린 주소).
-    토큰을 주면 Google로, 아니면 이 폰의 사람이 가입한 계정으로 확인한다"""
+class Proof(NamedTuple):
+    """초대를 받는 쪽이 누구인지 확인한 결과. 카카오는 주소가 없어 ehash · hint가 비어 있다"""
+
+    ehash: str | None = None  # 주소 맞춤 값
+    shash: str | None = None  # sub 맞춤 값
+    hint: str | None = None  # 토큰으로 확인한 가린 주소
+    provider: str | None = None
+
+
+def _prove(db: Session, actor: Actor, id_token: str | None) -> Proof:
+    """토큰을 주면 그 계정으로, 아니면 이 폰의 사람이 가입한 계정으로 확인한다"""
     ident = None
     if actor.person_id:
         ap = identity._live_link_of_person(db, actor.person_id)
         ident = identity._identity_of_account(db, ap.account_id) if ap else None
     if not id_token:
-        return (ident.email_hash, ident.subject_hash, None) if ident else (None, None, None)
+        return Proof(ident.email_hash, ident.subject_hash, None, ident.provider) if ident else Proof()
     claims = identity.check(id_token)
-    ehash, shash = identity.claimed_hash(claims), identity.subject_hash(claims.sub)
+    ehash, shash = identity.claimed_hash(claims), identity.subject_hash(claims)
     if ident is not None and ident.subject_hash == shash:
         ident.email_hash = ehash or ident.email_hash  # 0057 때 가입한 줄은 이때 채워진다
-    return ehash, shash, identity.mask_email(claims.email)
+    return Proof(ehash, shash, identity.mask_email(claims.email), claims.provider)
 
 
 def inbox(db: Session, actor: Actor, id_token: str | None = None) -> dict:
@@ -187,7 +195,8 @@ def inbox(db: Session, actor: Actor, id_token: str | None = None) -> dict:
     need_token = 가입은 했지만 맞춤 값이 아직 없어 Google 확인을 한 번 더 해야 받은 초대를 찾을 수 있음"""
     inv = _inv()
     now = rows.now()
-    ehash, shash, _ = _prove(db, actor, id_token)
+    who = _prove(db, actor, id_token)
+    ehash = who.ehash
     alive = sa.and_(inv.c.via.in_(VIAS), inv.c.deleted_at.is_(None), inv.c.link_expires_at > now)
     with bypass(db):
         incoming = (
@@ -212,7 +221,7 @@ def inbox(db: Session, actor: Actor, id_token: str | None = None) -> dict:
             "incoming": [_shown(db, r) for r in incoming],
             "waiting": [_shown(db, r) for r in waiting],
             "sent": [_sent(db, r) for r in sent],
-            "need_token": bool(shash and not ehash),
+            "need_token": who.provider == identity.GOOGLE and not ehash,
         }
 
 
@@ -260,6 +269,7 @@ def _sent(db: Session, r: Any) -> dict:
     }
     if r.status == "accepted":
         name = opened.get("accepted_name") or (alerts._name(db, str(r.accepted_person)) if r.accepted_person else "")
+        out["provider"] = r.accepted_provider
         out["accepted_name"] = "" if name == SYSTEM_NAME else name
         theirs = summary(db, str(r.other_person)) if r.other_person else None
         if theirs and _has_record(theirs):
@@ -342,15 +352,15 @@ def _other_record(db: Session, actor: Actor, row: Any) -> tuple[str | None, bool
 # ── 수락 (OGA · XM) ───────────────────────────────────────────────────────────
 
 
-def _to_me(db: Session, actor: Actor, invite_id: str, id_token: str | None) -> tuple[Any, str | None]:
+def _to_me(db: Session, actor: Actor, invite_id: str, id_token: str | None) -> tuple[Any, Proof]:
     """내 주소로 온 초대인지 확인. 남의 초대 · 이미 쓴 초대 · 취소된 초대는 모두 '없는 초대'"""
-    ehash, shash, _ = _prove(db, actor, id_token)
+    who = _prove(db, actor, id_token)
     row = _row(db, invite_id)
-    if ehash is None or row.target_hash != ehash or row.status != "open" or row.deleted_at is not None:
+    if who.ehash is None or row.target_hash != who.ehash or row.status != "open" or row.deleted_at is not None:
         raise errors.fail(errors.INVITE_NOT_FOUND)
     if rows._aware(row.link_expires_at) <= rows.now():
         raise errors.fail(errors.INVITE_EXPIRED)
-    return row, shash
+    return row, who
 
 
 def accept(
@@ -364,8 +374,8 @@ def accept(
 ) -> dict:
     """수락하면 '보낸 쪽 확인 기다림'이 될 뿐, 아직 아무 기록도 열리지 않는다.
     답 state: waiting / ask_same(등록해 둔 환자와 같은 사람인지) / choose(XM: 두 기록 중 고르기)"""
-    row, shash = _to_me(db, actor, invite_id, id_token)
-    return _accept(db, actor, row, shash, same_person=same_person, pick=pick)
+    row, who = _to_me(db, actor, invite_id, id_token)
+    return _accept(db, actor, row, who, same_person=same_person, pick=pick)
 
 
 def accept_link(
@@ -386,15 +396,15 @@ def accept_link(
             shared = people._patient_consent_ok(db, str(row.person_id))
         if not shared:
             raise errors.fail(errors.NEED_SHARE_CONSENT)
-    ehash, shash, hint = _prove(db, actor, id_token)
+    who = _prove(db, actor, id_token)
     # 아이 폰은 가입을 묻지 않고 아래에서 막는다
-    if shash is None and not actor.is_child_phone and knobs.value(db, "family_requires_account") == 1:
+    if who.shash is None and not actor.is_child_phone and knobs.value(db, "family_requires_account") == 1:
         raise errors.fail(errors.NEED_ACCOUNT)
     typed = (name or "").strip()
     if not actor.person_id and not typed:
         raise errors.fail(errors.INVALID_REQUEST)
-    proof = {"target_hash": ehash, "target_hint": hint} if id_token else {}
-    out = _accept(db, actor, row, shash, same_person=same_person, pick=pick, accepted_name=typed or None, **proof)
+    proof = {"target_hash": who.ehash, "target_hint": who.hint} if id_token else {}
+    out = _accept(db, actor, row, who, same_person=same_person, pick=pick, accepted_name=typed or None, **proof)
     return {**out, "invite_id": str(row.id)}
 
 
@@ -402,14 +412,14 @@ def _accept(
     db: Session,
     actor: Actor,
     row: Any,
-    shash: str | None,
+    proof: Proof,
     *,
     same_person: bool | None,
     pick: str | None,
     **more: Any,
 ) -> dict:
     # 이 계정이 이미 다른 기록의 것이면 그 기록으로 들어가야 한다(사람 없는 폰 · 다른 계정으로 확인한 폰)
-    ident = identity._live_identity(db, shash or "")
+    ident = identity._live_identity(db, proof.shash or "")
     owner = identity._live_link_of_account(db, ident.account_id) if ident else None
     if owner is not None and str(owner.person_id) != actor.person_id:
         raise errors.fail(errors.IDN_TAKEN, can_return=False)
@@ -437,7 +447,8 @@ def _accept(
         status="accepted",
         used_device=actor.device_id,
         accepted_person=actor.person_id,
-        accepted_subject=shash,
+        accepted_subject=proof.shash,
+        accepted_provider=proof.provider,
         other_person=other,
         pick_person=picked,
         opened_at=rows.now(),
@@ -602,13 +613,14 @@ def _touch(db: Session, table: str, r: Any, by: Actor, **changes: Any) -> None:
 
 
 def _own_account(db: Session, row: Any, person_id: str, device_id: str) -> None:
-    """수락할 때 확인한 Google 계정을 이은 사람의 것으로. 이미 이어져 있으면 그대로"""
+    """수락할 때 확인한 계정을 이은 사람의 것으로. 이미 이어져 있으면 그대로"""
     if identity._live_link_of_person(db, person_id) is not None or not row.accepted_subject:
         return
     if identity._live_identity(db, row.accepted_subject) is not None:
         return
     hint = rows.open_row(db, "invite", row).get("target_hint")
-    identity.open_account(db, person_id, row.accepted_subject, row.target_hash, hint, device_id)
+    provider = row.accepted_provider or identity.GOOGLE
+    identity.open_account(db, person_id, row.accepted_subject, row.target_hash, hint, device_id, provider=provider)
 
 
 def _keep_one(db: Session, actor: Actor, kept: str, drop: str, *, patient: str) -> None:
@@ -652,7 +664,7 @@ def _keep_one(db: Session, actor: Actor, kept: str, drop: str, *, patient: str) 
         if person is not None and person.phone_kind == "none":
             _touch_person(db, person, actor)
         link_ = identity._live_link_of_person(db, drop)
-        if link_ is not None:  # 환자의 Google 계정은 살아 있는 기록을 따라간다
+        if link_ is not None:  # 환자의 계정은 살아 있는 기록을 따라간다
             ident = identity._identity_of_account(db, link_.account_id)
             hint = identity._open_hint(db, drop, ident) if ident else None
             link_.ended_at = now

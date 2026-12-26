@@ -246,10 +246,13 @@ export function Next(props: {
   /** 먹색 대신 쓰는 모양(예: 'btn google') · 글 앞 그림 */
   className?: string
   icon?: ReactNode
+  /** 버튼 여러 개가 꺼진 이유 한 줄을 함께 쓸 때(부르는 쪽이 note를 한 번만 그린다) */
+  guide?: ReturnType<typeof useGuide>
 }) {
   const scoped = useTestId(props.testid ?? 'next')
   const id = props.rawTestid ?? scoped
-  const guide = useGuide(props.disabled, props.why, props.focus)
+  const own = useGuide(props.disabled, props.why, props.focus)
+  const guide = props.guide ? { ...props.guide, note: null } : own
   const [busy, setBusy] = useState<'no' | 'now' | 'slow'>('no')
   const live = useRef(true)
   useEffect(
@@ -363,6 +366,8 @@ export function Choice(props: {
   icon?: string
   /** 선 아이콘 대신 넣는 그림(예: Google G 로고 — 색을 바꾸지 않는다) */
   pic?: string
+  /** 그림 칸 바탕(카카오 말풍선만) */
+  picTone?: 'kakao'
   /** 제목 글 앞 선 아이콘(XM 기록 고르기) */
   line?: LineIconName
   chev?: boolean
@@ -391,7 +396,7 @@ export function Choice(props: {
   return (
     <button className={cls} data-testid={id} aria-pressed={props.chev ? undefined : props.on} onClick={props.onClick}>
       {props.pic && (
-        <span className="icon pic" aria-hidden>
+        <span className={`icon pic${props.picTone ? ` ${props.picTone}` : ''}`} aria-hidden>
           <img src={props.pic} alt="" />
         </span>
       )}

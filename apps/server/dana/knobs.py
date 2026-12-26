@@ -6,8 +6,9 @@
 - 정수 키: value(db, key) → int
 - 목록 키(`_choices`): choices(db, key) → list[int]. 값 글자는 쉼표로 이은 정수('10,20,30,60'),
   항목 수(n_lo~n_hi) · 항목 범위(lo~hi)를 벗어나거나 겹치면 기본값
-- 예약 키(reserved, S4 폰 Kotlin이 같은 값을 따로 가진 것): 자리만 있고 앱에 보내지 않으며 관리자도 못 바꾼다
-  (한쪽만 바꾸면 알림이 두 번 오거나 안 오므로 다음 APK 때 한 번에 연다)
+- S4 키(약 알람 · 진료와 약 끝 알림 · 폰 기록 보관)는 폰 Kotlin도 같은 값을 읽는다
+  (android Knobs.kt가 기본값 · 범위를 한 번 더 지킨다).
+  이 키를 모르는 옛 APK는 기본값으로 울리므로, 기본값과 다르게 바꾸는 것은 모든 폰이 새 APK가 된 뒤에 한다
 
 앱은 GET /v1/app/version의 `settings`(settings(db))로 받아 저장해 둔다. 관리자 ⑪에서 바꿀 수 있는 키는
 catalog.SETTING_ROWS가 고른다 — 앱 문구가 그 값을 따라가게 고친 뒤(S1~S3)에만 연다.
@@ -30,21 +31,18 @@ class Knob:
     # 목록 키만: 항목 수 범위
     n_lo: int = 0
     n_hi: int = 0
-    reserved: bool = False
 
     @property
     def is_list(self) -> bool:
         return isinstance(self.default, tuple)
 
 
-def _k(key: str, label: str, unit: str, default: int, lo: int, hi: int, reserved: bool = False) -> Knob:
-    return Knob(key, label, unit, default, lo, hi, reserved=reserved)
+def _k(key: str, label: str, unit: str, default: int, lo: int, hi: int) -> Knob:
+    return Knob(key, label, unit, default, lo, hi)
 
 
-def _list(
-    key: str, label: str, default: tuple[int, ...], lo: int, hi: int, n_lo: int, n_hi: int, reserved: bool = False
-) -> Knob:
-    return Knob(key, label, "분 목록", default, lo, hi, n_lo, n_hi, reserved)
+def _list(key: str, label: str, default: tuple[int, ...], lo: int, hi: int, n_lo: int, n_hi: int) -> Knob:
+    return Knob(key, label, "분 목록", default, lo, hi, n_lo, n_hi)
 
 
 # 순서 · 값은 데이터 사전 v4.20 표 그대로(tests/test_settings_s0.py가 사전 표와 대조)
@@ -82,24 +80,24 @@ KNOBS: dict[str, Knob] = {
         _k("early_record_hours", "약 시각 전 적기 가능", "시간", 1, 1, 3),
         # IDN Google 가입 · 가족 연결(데이터 사전 v4.23).
         # 희성님 12/25 계획서 8장 ④: 가족 연결 계정 필요는 두 폰 시험 통과 뒤 켬
-        _k("account_nudge_days", "Google 연결 다시 안내", "일", 7, 0, 30),
-        _k("family_requires_account", "가족 연결에 Google 계정 필요(0 끔 · 1 켬)", "끔/켬", 0, 0, 1),
+        _k("account_nudge_days", "계정 연결 다시 안내", "일", 7, 0, 30),
+        _k("family_requires_account", "가족 연결에 계정 필요(0 끔 · 1 켬)", "끔/켬", 0, 0, 1),
         _k("account_invite_daily", "Google 주소 초대 하루 한도", "건", 5, 1, 20),
-        # S4 예약(다음 APK) — 폰은 계속 코드 값. 범위는 S4 때 사전에서 확정
-        _k("late_window_min", "지난 약 알림 새로 걸지 않는 한계", "분", 30, 30, 30, reserved=True),
-        _k("later_minutes", "알림 '나중에'", "분", 10, 10, 10, reserved=True),
-        _list("pre_mins_choices", "약 시각 전 알림 선택지", (5, 10, 15, 30), 5, 30, 4, 4, reserved=True),
-        _list("again_mins_choices", "다시 알림 선택지", (15, 30, 60), 15, 60, 3, 3, reserved=True),
-        _k("evening_hour", "진료 전날 · 하루 요약 시각", "시", 20, 20, 20, reserved=True),
-        _k("care_horizon_days", "진료 · 약 끝 알림 미리 거는 날", "일", 8, 8, 8, reserved=True),
-        _k("med_end_days_before", "약 끝 알림 며칠 전", "일", 3, 3, 3, reserved=True),
-        _k("phone_keep_days", "폰 기록 보관", "일", 90, 90, 90, reserved=True),
+        # S4 폰 값(데이터 사전 v4.27). 약 알람이 빠지지 않게 하한을 둔다
+        _k("late_window_min", "지난 약 알림 새로 걸지 않는 한계", "분", 30, 30, 120),
+        _k("later_minutes", "알림 '나중에'", "분", 10, 5, 30),
+        _list("pre_mins_choices", "약 시각 전 알림 선택지", (5, 10, 15, 30), 5, 60, 2, 6),
+        _list("again_mins_choices", "다시 알림 선택지", (15, 30, 60), 10, 120, 2, 4),
+        _k("evening_hour", "진료 전날 · 하루 요약 시각", "시", 20, 18, 21),
+        _k("care_horizon_days", "진료 · 약 끝 알림 미리 거는 날", "일", 8, 8, 14),
+        _k("med_end_days_before", "약 끝 알림 며칠 전", "일", 3, 2, 7),
+        _k("phone_keep_days", "폰 기록 보관", "일", 90, 90, 365),
     )
 }
 
 
 def _raw(db: Session | None, key: str) -> str | None:
-    if db is None or KNOBS[key].reserved:
+    if db is None:
         return None
     from .models import AdminSetting
 
@@ -163,12 +161,12 @@ def current(db: Session | None, key: str) -> int | list[int]:
 
 
 def settings(db: Session | None) -> dict[str, int | list[int]]:
-    """앱에 보내는 settings 블록: 예약 키를 뺀 모든 키의 지금 값(줄이 없으면 기본값)"""
+    """앱에 보내는 settings 블록: 모든 키의 지금 값(줄이 없으면 기본값)"""
     if db is None:
-        return {k.key: current(None, k.key) for k in KNOBS.values() if not k.reserved}
+        return {key: current(None, key) for key in KNOBS}
     from .models import AdminSetting
 
-    keys = [k.key for k in KNOBS.values() if not k.reserved]
+    keys = list(KNOBS)
     rows = {r.key: r.value for r in db.query(AdminSetting).filter(AdminSetting.key.in_(keys)).all()}
     out: dict[str, int | list[int]] = {}
     for key in keys:

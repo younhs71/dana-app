@@ -266,13 +266,24 @@ TABLES = [
             ),
             ("confirmed_at", "보낸 쪽 마지막 확인 때", "timestamptz", False, "null", "", "-", "설계 4.4 ACK"),
             # IDN-4(0058): 마지막 확인 전에는 사람 · 회원 · 관계 줄을 만들지 않으므로 그때 쓸 값을 초대에 둔다
-            ("accepted_subject", "수락한 Google 계정의 sub HMAC(원문 없음)", "text", False, "null", "", "H", "OGA"),
+            ("accepted_subject", "수락한 계정의 sub HMAC(원문 없음)", "text", False, "null", "", "H", "OGA"),
             ("alert_mode", "보호자 알림 처음 값 missed/every/off", "text", False, "null", "CHECK", "-", "F2 약 알림"),
             ("other_person", "양쪽 기록일 때 초대 밖의 다른 기록", "uuid", False, "null", "FK person.id", "T", "XM"),
             ("pick_person", "수락한 쪽이 고른 기록", "uuid", False, "null", "FK person.id", "T", "XM"),
             ("kept_person", "연결 뒤 같이 쓰는 기록", "uuid", False, "null", "FK person.id", "T", "XMC"),
             # 카톡 링크 초대(0059): 받은 사람이 적은 이름. 확인 · 거절 · 취소하면 비운다
             ("accepted_name", "수락한 사람이 적은 이름(마지막 확인 전)", "bytea", False, "null", "", "E", "OGL · ACK"),
+            # 카카오 가입(0060): 마지막 확인 때 어느 제공자의 회원 줄을 만들지. 비면 google
+            (
+                "accepted_provider",
+                "수락한 계정 제공자 google/kakao",
+                "text",
+                False,
+                "null",
+                "CHECK",
+                "-",
+                "OGL · ACK",
+            ),
         ],
     ),
     (
@@ -1011,6 +1022,7 @@ ENUMS = {
     ("invite", "kind"): ("family", "general"),
     ("invite", "alert_mode"): ("missed", "every", "off"),
     ("invite", "via"): ("link", "account", "request"),
+    ("invite", "accepted_provider"): ("google", "kakao"),
     ("consent", "kind"): ("share", "sensitive", "overseas", "legal_rep", "share_guardian", "account"),
     ("life_time", "slot"): ("before_breakfast", "morning", "lunch", "dinner", "bedtime"),
     ("busy_window", "kind"): ("work", "school"),

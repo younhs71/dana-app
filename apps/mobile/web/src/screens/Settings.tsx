@@ -330,7 +330,7 @@ const KIND: Record<string, string> = {
   sensitive: '① 건강 정보(민감 정보) 수집·이용',
   overseas: '② 기록 보관 서버(국외) 이전',
   legal_rep: '법정대리인 확인',
-  account: '회원 가입(Google 계정)',
+  account: '회원 가입',
   share_guardian: '④ 가족과 기록 나누기', // D-116
 }
 
@@ -1289,9 +1289,9 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
 // GM8(B4 v4.11): 맨 위 '알림 받기'(약을 안 먹었을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
 const ALERT_KIND: [string, string, string][] = [
   ['risk_card', '많이 아플 때 · 중요 증상', '바로'],
-  ['daily_summary', '하루 요약', '저녁 8시, 숫자만'],
+  ['daily_summary', '하루 요약', '저녁 {evening}시, 숫자만'],
   ['visit', '진료 전날 · 다녀온 뒤', '대화방에서 알려요'],
-  ['end_soon', '약 끝나기 전', '3일 전 · 하루 전'],
+  ['end_soon', '약 끝나기 전', '{end_days}일 전 · 하루 전'],
 ]
 
 /**
@@ -1476,7 +1476,7 @@ function PersonAlerts(props: { person: string }) {
             >
               <span className="grow">
                 {title}
-                <small>{sub}</small>
+                <small>{fill(sub, { evening: setting('evening_hour') - 12 })}</small>
               </span>
               <span className={on ? 'switch on' : 'switch'} aria-hidden />
             </button>

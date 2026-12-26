@@ -1,3 +1,5 @@
+import { setting } from './settings'
+
 /**
  * 대화방 시나리오 엔진(B5 2.4 · 데이터모델 D4: 문구·켜짐·순위는 scenario_def 데이터, 조건은 이 코드).
  * 규칙: 약 알림 빼고 사람마다 하루 3개까지(넘치면 다음 날), 조용한 시간 22~07시는 쌓기만(예외 bypass_quiet),
@@ -116,11 +118,12 @@ export function candidates(f: Facts): Candidate[] {
     // SC08 진료 다음 날·모레에 한 번(진료마다)
     if (d === -1 || d === -2) out.push({ code: 'SC08', key: `SC08:${v.id}`, subject: `visit:${v.id}` })
   }
-  // SC15 약 끝나는 날 3일 전 · 하루 전 · 당일(묶음·날마다 한 번)
+  // SC15 약 끝나는 날 며칠 전(설정 med_end_days_before, 폰 · 서버와 같은 값) · 하루 전 · 당일(묶음·날마다 한 번)
+  const endBefore = setting('med_end_days_before')
   for (const e of f.endings ?? []) {
     const d = daysBetween(today, e.endsOn)
-    if (d === 3 || d === 1 || d === 0) {
-      const when = d === 0 ? '오늘' : d === 1 ? '내일' : '3일 뒤'
+    if (d === endBefore || d === 1 || d === 0) {
+      const when = d === 0 ? '오늘' : d === 1 ? '내일' : `${d}일 뒤`
       out.push({
         code: 'SC15',
         key: `SC15:${e.bundleId}:${e.endsOn}:${d}`,
