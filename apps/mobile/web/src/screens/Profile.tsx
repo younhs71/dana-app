@@ -329,16 +329,16 @@ export function ThisPhone(props: { onBack: () => void; move: () => void }) {
           },
         ]}
       />
-      <button className="btn" data-testid="X7d-sync" onClick={() => void syncNow()}>
-        서버 동기화하기
+      <button className="btn pf-sync" data-testid="X7d-sync" onClick={() => void syncNow()}>
+        <strong>서버 동기화하기</strong>
+        <small data-testid="X7d-last">
+          내 폰과 서버의 정보를 동기화해요
+          <br />
+          평소엔 저절로 돼요. 안 맞아 보이면 눌러요
+          <br />
+          마지막 동기화 {syncedLabel(last)}
+        </small>
       </button>
-      <p className="pf-hint" data-testid="X7d-last">
-        내 폰과 서버의 정보를 동기화해요
-        <br />
-        평소엔 저절로 돼요. 안 맞아 보이면 눌러요
-        <br />
-        마지막 동기화 {syncedLabel(last)}
-      </p>
       {msg && (
         <p className="notice" role="status">
           {msg}
