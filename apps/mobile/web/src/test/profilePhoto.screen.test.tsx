@@ -56,7 +56,7 @@ describe('UT-PHO 프로필 사진', () => {
     cleanup()
     await photos.uploadPhoto(me, 'QUJD')
     renderWith(
-      <Profile onBack={noop} info={noop} face={noop} phones={noop} connections={noop} thisPhone={noop} />,
+      <Profile onBack={noop} info={noop} face={noop} phones={noop} connections={noop} thisPhone={noop} reset={noop} />,
       ctx,
       me,
       me,

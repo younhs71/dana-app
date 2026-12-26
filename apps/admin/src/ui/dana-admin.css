@@ -1845,6 +1845,10 @@ a.a-btn-plain {
 .a-link-top {
   align-self: flex-start;
 }
+.a-link-row {
+  display: flex;
+  gap: 16px;
+}
 .a-table th.a-num,
 .a-table td.a-num {
   text-align: right;

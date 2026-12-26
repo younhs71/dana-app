@@ -5,12 +5,14 @@ import {
   amountText,
   draftEnd,
   firstSlotAfter,
+  firstStart,
   fromRead,
   linesFor,
   liveItems,
   overlaps,
   pending,
   shortName,
+  shownFirstSlot,
   slotsForTimes,
   toRows,
   totalCount,
@@ -41,7 +43,26 @@ describe('B3 새 약 등록 계산(medDraft)', () => {
   it('CR-08 첫 복용 칸: 오후 4시 등록이면 저녁', () => {
     expect(firstSlotAfter('2026-12-07T16:00')).toBe('dinner')
     expect(firstSlotAfter('2026-12-07T06:00')).toBe('morning')
-    expect(firstSlotAfter('2026-12-07T23:30')).toBe('bedtime')
+    expect(firstSlotAfter('2026-12-07T23:30')).toBeNull()
+  })
+
+  it('UT-MN31-CR08 D-1226-21 자기 전까지 지난 뒤 등록하면 다음 날부터 총 횟수 모두', () => {
+    const m = med('a', 'A약', 3, ['bedtime'])
+    const at = (now: string) => ({ ...draft([m]), ...firstStart(now) })
+    const late = at('2026-12-26T22:05')
+    expect(late).toMatchObject({ startDate: '2026-12-27', firstSlot: 'morning' })
+    expect(shownFirstSlot(late, '2026-12-26')).toBe('bedtime')
+    expect(draftEnd(late).date).toBe('2026-12-29')
+    expect(toRows(late, 'p1').schedules[0]).toMatchObject({ starts_date: '2026-12-27', ends_date: '2026-12-29' })
+    // 자기 전이 아직이면 오늘부터 그대로
+    expect(at('2026-12-26T19:30')).toMatchObject({ startDate: '2026-12-26', firstSlot: 'bedtime' })
+    // 네 번 먹는 약도 다음 날 아침부터(하루 더 밀리지 않음)
+    const all = {
+      ...draft([med('b', 'B약', 2, ['morning', 'lunch', 'dinner', 'bedtime'])]),
+      ...firstStart('2026-12-26T23:50'),
+    }
+    expect(toRows(all, 'p1').schedules.every((x) => x.starts_date === '2026-12-27')).toBe(true)
+    expect(shownFirstSlot(all, '2026-12-26')).toBe('morning')
   })
 
   it('CR-03 하루 횟수 → 기본 칸', () => {
@@ -67,7 +88,7 @@ describe('B3 새 약 등록 계산(medDraft)', () => {
 
   it('UT-MN31-CR09 D-B4-07 아침 지난 뒤 등록한 아침 약 3일분은 다음 날부터 3번(끝나는 날 +1)', () => {
     const m = med('a', 'A약', 3, ['morning'])
-    const d = { ...draft([m]), startDate: '2026-12-18', firstSlot: firstSlotAfter('2026-12-18T10:00') }
+    const d = { ...draft([m]), startDate: '2026-12-18', firstSlot: firstSlotAfter('2026-12-18T10:00')! }
     expect(d.firstSlot).toBe('lunch')
     expect(draftEnd(d)).toEqual({ date: '2026-12-21', by: 'A약' })
     const r = toRows(d, 'p1')

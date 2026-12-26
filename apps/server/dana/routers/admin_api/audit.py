@@ -2,6 +2,7 @@
 
 - 감사 이력(admin_audit): 관리자 조치 한 줄(누가 · 무엇 · 대상 · 이유 · 결과). 조치 · 관리자 · 기간(일)으로 거른다.
 - 접근 기록(admin_access_log): 관리자 웹 들어옴 · 문의 열람. 화면은 감사 이력 아래 한 표.
+- 지운 사람(명세 v4.81): 지운 때 · 지운 폰 · 방법 · 완전히 지울 때만. 기록 내용 · 되살리기는 없다.
 - 문서 판: policy_doc(없으면 서버 legal/*.md 첫 판) + 지금 사람들이 동의한 문구 판별 사람 수(consent.text_version 묶음).
   문서 판 게시는 판 체계를 하나로 정할 때까지(F-07) 조회만. 다시 동의 대상 지정은 P1.
 응답에 이름 · 병 · 약 칸은 없다(관리자 별명 · 가명 · 코드만).
@@ -17,7 +18,7 @@ from ... import history, legal
 from ...access import bypass
 from ...code_word import Words
 from ...db import get_db
-from ...models import AdminAccessLog, AdminAudit, AdminUser, PolicyDoc
+from ...models import AdminAccessLog, AdminAudit, AdminUser, PersonErase, PolicyDoc
 from ...schema import TABLES
 from .auth import Admin, current_admin
 
@@ -147,3 +148,28 @@ def _policy_docs(db: Session) -> dict:
     )
     consent = [{"version": v or "—", "people": int(n)} for v, n in rows]
     return {"docs": docs, "consent": consent}
+
+
+@router.get("/erased")
+def erased_list(
+    method: str = Query(default="", max_length=20), _: Admin = Depends(current_admin), db: Session = Depends(get_db)
+) -> dict:
+    """지운 사람 목록(최근 200). 문의가 왔을 때 언제 · 어느 폰에서 · 어떻게 지웠는지만 확인한다"""
+    q = sa.select(PersonErase).order_by(PersonErase.erased_at.desc()).limit(200)
+    if method:
+        q = q.where(PersonErase.method == method)
+    words = Words(db)
+    return {
+        "items": [
+            {
+                "person": history.short("P", str(r.person_id), 3),
+                "device": history.short("D", str(r.device_id), 2) if r.device_id else None,
+                "method": r.method,
+                "method_word": words.word("person_erase.method", r.method),
+                "erased_at": history.as_iso(r.erased_at),
+                "purge_after": history.as_iso(r.purge_after),
+                "purged_at": history.as_iso(r.purged_at),
+            }
+            for r in db.scalars(q)
+        ]
+    }

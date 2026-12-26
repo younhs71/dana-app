@@ -12,6 +12,7 @@ import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
+import { NoPatient } from './NoPatient'
 import { useNotices } from './News'
 import { newsTitle } from '../data/newsLines'
 import { markMovePending, movePending } from '../data/transfers'
@@ -24,6 +25,8 @@ export function ChatList(props: {
   tab: (t: Tab) => void
   open: (person: string) => void
   family: () => void
+  /** G5e [가족 등록하기] → OGN */
+  register?: () => void
   /** 톱니 → X16 대화 설정 */
   settings?: () => void
   /** 맨 아래 '다나 소식' 줄 → C12 */
@@ -89,30 +92,34 @@ export function ChatList(props: {
       title="대화"
       tabs
       right={
-        <>
-          <button className="btn text" onClick={() => setEdit((v) => !v)}>
-            {edit ? '다 됐어요' : '편집'}
-          </button>
-          {props.settings && (
-            <button className="icon-btn" aria-label="대화 설정" data-testid="C7-settings" onClick={props.settings}>
-              <svg
-                aria-hidden
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d={ICONS.gear} />
-              </svg>
+        app.left ? undefined : (
+          <>
+            <button className="btn text" onClick={() => setEdit((v) => !v)}>
+              {edit ? '다 됐어요' : '편집'}
             </button>
-          )}
-        </>
+            {props.settings && (
+              <button className="icon-btn" aria-label="대화 설정" data-testid="C7-settings" onClick={props.settings}>
+                <svg
+                  aria-hidden
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d={ICONS.gear} />
+                </svg>
+              </button>
+            )}
+          </>
+        )
       }
     >
+      <UpdateLine />
+      {app.left && props.register && <NoPatient news register={props.register} />}
       {/* B4 v4.5 C7: 위 '↓' 줄은 지움. 목록을 아래로 당기면 새로 받기(F6), 받는 중에만 한 줄 */}
       {pull.busy && <p className="sub center">새로 받는 중…</p>}
       {moving && (
@@ -120,7 +127,6 @@ export function ChatList(props: {
           기록을 받아 오는 중이에요 · 인터넷이 이어지면 채워져요
         </p>
       )}
-      <UpdateLine />
       {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 · 폰에만 있는 기록 안내 — 혼자 쓰는 폰도 보임(옛 C7-held는 가족과 연결된 폰만) */}
       <ConsentPaused person={app.person} testid="C7-held" open={props.consent} />
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>

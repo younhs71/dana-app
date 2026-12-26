@@ -29,7 +29,8 @@ export type Found =
       name: string
       as: 'patient' | 'guardian'
       last_saved_at: string | null
-      old_phone: { last_seen_at: string | null } | null
+      /** name: 폰 기종('Galaxy S22'). 서버가 모르면 없음(D-1226-26) */
+      old_phone: { name?: string | null; last_seen_at: string | null } | null
       email_hint?: string | null
       /** 확인에 쓴 계정(화면이 붙임) */
       provider?: Provider
@@ -216,7 +217,7 @@ export function demoAccount(query: string | null): Account {
             name: '하늘이',
             as: 'patient',
             last_saved_at: new Date(Date.now() - 2 * DAY).toISOString(),
-            old_phone: { last_seen_at: new Date(Date.now() - DAY).toISOString() },
+            old_phone: { name: 'Galaxy S22', last_seen_at: new Date(Date.now() - DAY).toISOString() },
           }
         : { found: 'none', email_hint: 'mi***@gmail.com' },
   }

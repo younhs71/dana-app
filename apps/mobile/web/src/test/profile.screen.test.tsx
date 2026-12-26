@@ -36,7 +36,7 @@ const more = () => (
   />
 )
 const profile = (info = vi.fn()) => (
-  <Profile onBack={noop} info={info} face={noop} phones={noop} connections={noop} thisPhone={noop} />
+  <Profile onBack={noop} info={info} face={noop} phones={noop} connections={noop} thisPhone={noop} reset={noop} />
 )
 /** B4 v4.69: 연결 관리는 더보기 '가족' 묶음(X1-family). 프로필과 같이 그려 확인 */
 const profileAndMore = () => (
@@ -118,7 +118,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     expect(within(screen.getByTestId('F5-head')).queryAllByRole('button')).toHaveLength(0)
     expect(screen.getByTestId('F5-head').textContent).toContain('하늘이')
   })
-  it('UT-X7p-05 줄 → X7(기본 정보 · 병 · 동의 · 내보내기 · 지우기 칸으로)', async () => {
+  it('UT-X7p-05 줄 → X7(기본 정보 · 병 · 동의 · 내보내기 칸으로)', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     const info = vi.fn()
     renderWith(profile(info), ctx, me, me)
@@ -127,8 +127,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     await click(screen.getByTestId('X7p-cond'))
     await click(screen.getByTestId('X7p-consent'))
     await click(screen.getByTestId('X7p-export'))
-    await click(screen.getByTestId('X7p-erase'))
-    expect(info.mock.calls).toEqual([[me], [me, 'cond'], [me, 'consent'], [me, 'export'], [me, 'erase']])
+    expect(info.mock.calls).toEqual([[me], [me, 'cond'], [me, 'consent'], [me, 'export']])
   })
   it('profileFacts: 더보기 프로필 줄 작은 글 = 이름 · 역할 · 가족 N명', () => {
     const everybody = [

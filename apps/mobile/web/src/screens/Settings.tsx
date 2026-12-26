@@ -5,8 +5,6 @@ import { inviteText, sendInviteLink } from '../data/inviteShare'
 import { AckSheet, sentName, useInbox } from './Invited'
 import { AccountSheet, useAccountStatus } from './Account'
 import { writeLine } from '../data/recordLines'
-import { clearPersonKeys } from '../app/personKeys'
-import { clearSupportLocal } from '../data/support'
 import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
@@ -480,18 +478,6 @@ export function MyInfo(props: {
     setFail('')
     try {
       const after = await app.people.erase(me!.id)
-      if (self) {
-        // 새 앱은 동기화가 폰 사본을 비운다. 옛 앱이면 앱을 지웠다 다시 깔도록 안내
-        const info = Capacitor.isNativePlatform() ? await DanaCore.appInfo().catch(() => null) : null
-        if (info && !info.wipe) {
-          setDone('지웠어요. 이 폰에 남은 사본은 다나 앱을 지웠다가 다시 설치하면 없어져요')
-          return
-        }
-        clearPersonKeys() // 새로 이을 때 옛 K1 · 부르는 말이 남지 않게
-        clearSupportLocal() // 보내지 못한 문의 · 받아 둔 자주 묻는 질문도
-        window.location.reload()
-        return
-      }
       setDone(`지웠어요. ${monthDay(localDay(after))}에 서버에서도 완전히 지워져요`)
       if (app.person === me!.id) app.setPerson(app.me!)
       app.bump()
@@ -616,7 +602,13 @@ export function MyInfo(props: {
             <Choice chev icon={ICONS.pen} title="동의 다시 보기" testid="consent" onClick={() => go('consent')} />
             <Choice chev icon={ICONS.pen} title="내 기록 내보내기" testid="export" onClick={() => go('export')} />
             {canErase && (
-              <Choice chev icon={ICONS.pen} title="기록 모두 지우기" testid="erase" onClick={() => go('erase')} />
+              <Choice
+                chev
+                icon={ICONS.pen}
+                title={self ? '앱/프로필 초기화' : '기록 모두 지우기'}
+                testid="erase"
+                onClick={() => go('erase')}
+              />
             )}
           </div>
         </>
@@ -710,7 +702,7 @@ export function MyInfo(props: {
         </>
       )}
       {props.focus === 'export' && subjectId && <ExportRecords person={subjectId} />}
-      {props.focus === 'erase' && canErase && (
+      {props.focus === 'erase' && canErase && !self && (
         <>
           <div className="card">
             <p className="sub">
@@ -743,7 +735,9 @@ export function MyInfo(props: {
               ? agreedOnce(ask.kind)
                 ? '동의하면 기록을 다시 서버에 보관해요. 거둔 동안 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
                 : '동의하면 기록을 서버에 보관해요. 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
-              : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 "기록 모두 지우기"에서 지워 주세요.'}
+              : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 ' +
+                (self ? '더보기 › 프로필 › 앱/프로필 초기화' : '"기록 모두 지우기"') +
+                '에서 지워 주세요.'}
           </p>
           <button className="btn primary" onClick={answer}>
             {ask.granted ? '동의해요' : '거둘게요'}
@@ -756,7 +750,7 @@ export function MyInfo(props: {
       {erasing && (
         <Sheet title="기록을 모두 지울까요?" onClose={() => setErasing(false)}>
           <p className="sub">
-            지우면 바로 {self ? '이 폰과 가족 폰에서' : '가족 폰에서'} 보이지 않아요. 30일 뒤(
+            지우면 바로 가족 폰에서 보이지 않아요. 30일 뒤(
             {monthDay(addDays(todayIso(), 30))})에는 서버에서도 완전히 지워져 누구도 되살릴 수 없어요.
           </p>
           <button

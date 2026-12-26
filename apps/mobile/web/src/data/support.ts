@@ -211,15 +211,6 @@ function pendingOf(t: NewTicket, now: string): Ticket {
   }
 }
 
-export function clearSupportLocal(): void {
-  try {
-    localStorage.removeItem(QUEUE)
-    localStorage.removeItem('dana.faq')
-  } catch {
-    /* 없음 */
-  }
-}
-
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
 /** 앱 안: 서버 */

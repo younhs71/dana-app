@@ -307,10 +307,17 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     expect(at()).toBe('O03r')
     expect(screen.getByText('하늘이 님, 이 폰에서 계속 쓸까요?')).toBeTruthy()
     expect(screen.getByTestId('O03r-last').textContent).toMatch(/^어제 \d+:\d\d$/)
+    expect(screen.queryByTestId('O03r-phone')).toBeNull() // 기종을 모르는 폰은 줄 숨김(D-1226-26)
     expect(screen.getByText('이전 폰은 로그아웃돼요')).toBeTruthy()
     expect(screen.getByTestId('O03r-stale').textContent).toMatch(/뒤 이전 폰에만 적은 기록은 안 와요$/)
     await tap('O03r-cancel')
     expect(at()).toBe('O03g')
+  })
+  it('UT-O03r-V01 · D-1226-26: 서버가 기종을 알면 "이전 폰 · Galaxy S22" 줄', async () => {
+    await start(fake({ ...REC, old_phone: { name: 'Galaxy S22', last_seen_at: hoursAgo(20) } }))
+    await toO03g()
+    await tap('O03g-next')
+    expect(screen.getByTestId('O03r-phone').textContent).toBe('Galaxy S22')
   })
   it('마지막 저장이 하루 안이면 노랑 안내 없음 · 표가 지났으면(IDN0004) 새로 받아 이어 간다', async () => {
     const a = fake({ ...REC, last_saved_at: hoursAgo(1) })
@@ -396,7 +403,14 @@ describe('계정(X7p · X7g · AC1 · AC2)', () => {
       await ctx.store.write('consent', { id: 'c0', person_id: 'me', kind: 'sensitive', granted: false, at: '1' })
     return ctx
   }
-  const nop = { info: vi.fn(), face: vi.fn(), phones: vi.fn(), connections: vi.fn(), thisPhone: vi.fn() }
+  const nop = {
+    info: vi.fn(),
+    face: vi.fn(),
+    phones: vi.fn(),
+    connections: vi.fn(),
+    thisPhone: vi.fn(),
+    reset: vi.fn(),
+  }
   it('X7p 계정 줄: 못 쓰는 앱에는 없음 · 가입 전이면 AC1 · 가입했으면 X7g', async () => {
     const r = renderWith(<Profile onBack={vi.fn()} {...nop} />, await ctxWith(offlineAccount), 'me')
     await act(async () => undefined)

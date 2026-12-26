@@ -167,8 +167,49 @@ describe('진료 한 장 X9', () => {
     )
     expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수 · 앞 30일과 비교1회→2회/)
     expect(screen.getByTestId('X9-cells').textContent).toMatch(/아픈 날1→2일세기 평균\(1~5\)2→3/)
-    expect(text()).toContain('2일 · 2번 · 가장 셀 때 매우 심함 4/5 · 앞 30일 1번')
+    expect(text()).toContain('2일 · 2번 · 세기 평균 3/5 · 가장 셀 때 매우 심함 4/5')
+    expect(screen.getByTestId('X9-place').textContent).toContain('앞 30일 1번')
     expect(screen.getByTestId('X9-how').textContent).toContain('앞 숫자 → 이번 숫자')
+  })
+  it('UT-X9-05 · D-1226-24: 와이어프레임 순서(누구 → 한눈에 → ① → ② → 적은 이)와 ▼ 약 바뀐 날 앞뒤 숫자 · 필요할 때 약', async () => {
+    const { ctx, me } = await selfCtx()
+    await pain(ctx, me, 1, 4)
+    await pain(ctx, me, 6, 2)
+    await pain(ctx, me, 8, 2)
+    const med = newId()
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '아침 약', status: 'active' })
+    await ctx.store.write('medication', { id: med, person_id: me, bundle_id: b, name: 'B약', amount: 1, unit: '정' })
+    const on = addDays(todayIso(), -5)
+    await ctx.store.write('med_change', {
+      id: newId(),
+      person_id: me,
+      bundle_id: b,
+      medication_id: med,
+      on_date: on,
+      kind: 'dose',
+    })
+    await ctx.store.write('prn_dose', {
+      id: newId(),
+      person_id: me,
+      medication_id: med,
+      taken_at: `${on}T10:00:00+09:00`,
+      entered_by: me,
+    })
+    renderWith(<VisitSheet visitId={null} onBack={vi.fn()} />, ctx, me, me)
+    await act(async () => settle(80))
+    const t = text()
+    const at = ['X9-range', 'HX-glance', 'X9-place', 'HX-flow', 'X9-mark', 'X9-prn', 'X9-writers', 'X9-how'].map((id) =>
+      screen.getByTestId(id),
+    )
+    for (let i = 1; i < at.length; i++)
+      expect(at[i - 1].compareDocumentPosition(at[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(t).toMatch(/① 아픈 곳.*② 약/s)
+    expect(screen.getByTestId('X9-mark').textContent).toMatch(
+      /^▼ \d+\/\d+ 아침 약 양 바뀜 · 바꾸기 전 24일 .+ 2회 · 바꾼 뒤 6일 1회$/,
+    )
+    expect(screen.getByTestId('X9-prn').textContent).toMatch(/^필요할 때 약 B약 1번\(\d+\/\d+\)$/)
+    expect(document.querySelectorAll('.hx-col .mark')).not.toHaveLength(0)
   })
   it('UT-X9-HX3: 약 묶음 줄도 지난 기록과 같은 계산 — 기록 줄이 없는 지난 회차까지 "시각이 지난 m회 중 … 기록 없음 n"', async () => {
     const { ctx, me } = await selfCtx()

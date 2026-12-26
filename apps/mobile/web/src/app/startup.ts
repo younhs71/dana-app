@@ -46,6 +46,8 @@ export async function startUp(o: {
   revoked?: () => void
   /** IDN-3: 기기 열쇠를 잃은 폰(받기가 멈춤, 사본은 그대로) → 쓰던 기록 불러오기(O03g) */
   lost?: () => boolean
+  /** 앱/프로필 초기화 뒤 폰 사본을 아직 못 비운 폰: 남은 사본의 사람을 보여 주지 않는다(받기가 비움) */
+  reset?: () => boolean
   /**
    * D-1226-05: 이 폰을 이미 그 사람으로 이었는데(불러오기 · 옮기기) 기록을 아직 못 받은 폰이면 그 사람 id.
    * 폰 DB에 사람 줄이 없어도 첫 화면(O00) 대신 대화 목록 '받아 오는 중'으로 열고 거기서 다시 받는다
@@ -62,7 +64,7 @@ export async function startUp(o: {
       await o.store.select('care_link').catch(() => []),
     )
   // 열쇠를 잃은 폰은 사본이 남아 있어도 이 폰의 사람이 아직 없다(불러오기부터)
-  const lost = o.lost?.()
+  const lost = o.lost?.() || o.reset?.()
   const mine = lost ? undefined : await read()
   const waiting = lost || mine ? null : (o.moving?.() ?? null)
   const link = !mine && !waiting ? await o.pendingLink().catch(() => null) : null

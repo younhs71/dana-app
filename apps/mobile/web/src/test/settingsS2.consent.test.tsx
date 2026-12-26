@@ -17,16 +17,16 @@ afterEach(() => {
 describe('S2 동의 문구', () => {
   it('기본값이면 지금과 같은 문구 · 같은 판', () => {
     render(<ConsentTable rows={SENSITIVE.rows} />)
-    expect(screen.getByText(/끊거나 지워 달라고 하면 30일 안에 지워요/)).toBeTruthy()
+    expect(screen.getByText(/30일 동안 가려 두었다가 완전히 지워요\. 1년 동안 쓰지 않으면/)).toBeTruthy()
     expect(consentTextVersion()).toBe(CONSENT_TEXT_VERSION)
     expect(fillText('{push_min}분')).toBe('60분')
   })
 
   it('숫자가 바뀌면 문구가 따라가고 판 꼬리표가 붙는다(서버 knobs.consent_suffix와 같은 규칙)', () => {
-    noteSettings({ erase_days: 14, push_ttl_min: 30 })
+    noteSettings({ erase_days: 14, push_ttl_min: 30, idle_days: 400 })
     render(<ConsentTable rows={SENSITIVE.rows} />)
-    expect(screen.getByText(/14일 안에 지워요/)).toBeTruthy()
-    expect(consentTextVersion()).toBe(`${CONSENT_TEXT_VERSION}-e14-p30`)
+    expect(screen.getByText(/14일 동안 가려 두었다가 완전히 지워요\. 400일 동안 쓰지 않으면/)).toBeTruthy()
+    expect(consentTextVersion()).toBe(`${CONSENT_TEXT_VERSION}-e14-p30-i400`)
   })
 
   it('동의서에 없는 값(문의 보관 등)이 바뀌어도 판은 그대로', () => {

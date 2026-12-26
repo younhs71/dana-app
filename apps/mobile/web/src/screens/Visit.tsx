@@ -1,14 +1,25 @@
 import { useState } from 'react'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, useApp, useRows, useWriterName } from '../app/context'
+import { josa } from '../app/josa'
 import { addDays, hhmm, monthDay } from '../app/time'
 import { shortDay, writeLine } from '../data/recordLines'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
-import { partialText, sheetText, summarize, topText } from '../data/visitSheet'
+import { isWord3, partialText, sheetText, summarize, topText } from '../data/visitSheet'
 import { useDoses } from './Dose'
 import { SheetGlance, useDayDoses } from './History'
-import { before as rangeBefore, bundleSum, daysIn, doseSum, recsIn } from '../data/history'
+import {
+  before as rangeBefore,
+  bundleSum,
+  daysIn,
+  doseSum,
+  glance,
+  recsIn,
+  sevText,
+  WHEN,
+  whenOf,
+} from '../data/history'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -304,7 +315,11 @@ const CHANGE_WORD: Record<string, string> = {
   time: '시각 바뀜',
 }
 
-/** X9 보여 줄 한 장: 지난 진료 다음 날 ~ 이번 진료(또는 오늘). 아픈 곳 먼저 · 약 · 적은 이 */
+/**
+ * X9 보여 줄 한 장(B4 v4.91 · 명세 v4.35/v4.36, D-1226-24): 지난 진료 다음 날 ~ 이번 진료(또는 오늘).
+ * 누구 · 기간 → 한눈에 → ① 아픈 곳 → ② 약 → 적은 이 → 숫자 읽는 법 → 전체 화면 · PDF → 도움 됐나요.
+ * ③ 눈여겨볼 기록 · ④ 물어볼 것은 넣은 것을 저장할 자리가 아직 없어 뺌(희성님 결정 대기)
+ */
 export function VisitSheet(props: { visitId: string | null; onBack: () => void }) {
   const app = useApp()
   const person = app.person!
@@ -327,6 +342,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const bundles = useRows('med_bundle', { person_id: person })
   const exceptions = useRows('dose_exception', { person_id: person }, undefined, 1000)
   const medications = useRows('medication', { person_id: person })
+  const prnDoses = useRows('prn_dose', { person_id: person }, 'taken_at', 1000)
+  const writerName = useWriterName(person)
   // M10 알림 쉰 기간(기간과 겹치는 것만)
   const pauses = useRows('med_pause', { person_id: person }).filter(
     (p) => !p.deleted_at && String(p.starts_date) <= to && String(p.ends_date) >= from,
@@ -371,7 +388,13 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       : null
   const cmpName = prev2 ? '지난번 진료 사이' : `앞 ${daysIn(range)}일`
   // 약 묶음 줄: 지난 기록과 같은 계산(시각이 지난 회차 전부가 분모, 12/20 결정) — 기록 줄이 없는 지난 회차도 '기록 없음'
-  const planned = bundleSum(useDayDoses(person, range) ?? [], range)
+  const dayDoses = useDayDoses(person, range)
+  const planned = bundleSum(dayDoses ?? [], range)
+  const sum = dayDoses && doseSum(dayDoses, range)
+  // 기록 없는 회차를 때마다('점심 3 · 저녁 1')
+  const missAt = new Map<string, number>()
+  for (const x of (dayDoses ?? []).flatMap((d) => d.missing)) missAt.set(x.name, (missAt.get(x.name) ?? 0) + 1)
+  const missText = [...missAt].map(([n, c]) => `${n} ${c}`).join(' · ')
   const noneOf = (m: { bundleId: string; none: number }) => Math.max(m.none, planned[m.bundleId]?.none ?? 0)
   // 이번 달 복용(12/25 결정): 이번 기간과 따로, 그 달 1일부터 한 장의 끝 날까지. 계산은 한눈에와 같음
   const month = { from: `${to.slice(0, 7)}-01`, to }
@@ -388,8 +411,61 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   // 기록 줄이 하나도 없는 묶음(전부 기록 없음)
   const extra = Object.entries(planned).filter(([id, v]) => v.none > 0 && !s.meds.some((m) => m.bundleId === id))
   // OP7·OP8 병 이름 · 진단받은 해(진료 한 장 맨 위)
-  const who = person === app.me ? '' : ` · ${nameOf(app.persons, person)}`
   const conds = conditionsOf(app.persons.find((p) => p.id === person)?.conditions)
+  // 기록한 날: 아픈 곳 · '아픈 곳 없었어요' · 약 가운데 하나라도 적은 날
+  const inRange = (d: unknown) => String(d) >= from && String(d) <= to
+  const noted = new Set(
+    [
+      ...recsIn(records, range),
+      ...noSymptom.filter((n) => !n.deleted_at),
+      ...occurrences.filter((o) => !o.deleted_at && o.entered_by),
+    ]
+      .map((r) => String(r.local_date))
+      .filter(inRange),
+  ).size
+  // ① 곳마다 한 줄: 일 · 번 · 세기 평균 · 가장 셀 때(그날) · 주로 언제 · 견줄 기간. 3단계(아이 · 어르신)는 평균 없이 말로
+  const placeText = (id: string, days: number, times: number) => {
+    const rs = recsIn(records, range).filter((r) => String(r.place_id) === id)
+    const g = glance(rs)
+    const p = s.places.find((x) => x.placeId === id)!
+    const when = whenOf(rs)
+    const most = Math.max(...when)
+    // 두 때가 같으면 '주로'라고 하지 않는다
+    const mostly = times > 1 && when.filter((n) => n === most).length === 1 ? WHEN[when.indexOf(most)] : null
+    return [
+      `${days}일 · ${times}번`,
+      g.avg !== null && !isWord3(p.topWord) && `세기 평균 ${sevText(g.avg)}/5`,
+      `가장 셀 때 ${topText(p)}${g.top ? ` (${shortDay(String(g.top.local_date))})` : ''}`,
+      mostly && `주로 ${mostly}`,
+      cmp && `${cmpName} ${cmpRecs.filter((r) => String(r.place_id) === id).length}번`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  // ▼ 약 바뀐 날: 같은 날 바뀐 것은 한 줄, 가장 자주 아픈 곳의 앞뒤 숫자(판단 말 없음)
+  const changeDays = [...new Set(changeLines.map((c) => c.on))].map((on) => {
+    const rs = recsIn(records, range).filter((r) => String(r.place_id) === s.places[0]?.placeId)
+    return {
+      on,
+      what: changeLines
+        .filter((c) => c.on === on)
+        .map((c) => `${c.name} ${CHANGE_WORD[c.kind] ?? '바뀜'}`)
+        .join(' · '),
+      before: rs.filter((r) => String(r.local_date) < on).length,
+      after: rs.filter((r) => String(r.local_date) >= on).length,
+    }
+  })
+  // 필요할 때 약: 'B약 2번(11/20 · 12/3)'. 날이 많으면 횟수만
+  const prnDays = new Map<string, string[]>()
+  for (const p of prnDoses.filter((x) => !x.deleted_at && inRange(localDate(String(x.taken_at))))) {
+    const name = String(medications.find((m) => m.id === p.medication_id)?.name ?? '약')
+    prnDays.set(name, [...(prnDays.get(name) ?? []), shortDay(localDate(String(p.taken_at)))])
+  }
+  const prnText = [...prnDays]
+    .map(([n, d]) => `${n} ${d.length}번${d.length <= 5 ? `(${d.join(' · ')})` : ''}`)
+    .join(' · ')
+  const others = s.writers.others
+  const helper = others.length === 1 ? josa(writerName(others[0]), '가') : '보호자가'
   const answered = helpful ?? (saved?.helpful as boolean | null | undefined) ?? null
 
   async function rate(yes: boolean) {
@@ -423,20 +499,31 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     await shareText(text)
   }
 
+  const place0 = s.places[0]
   const body = (
-    <div className={full ? 'sheet-full' : ''} style={full ? { fontSize: '1.25em' } : undefined}>
-      <p className="sub" data-testid="X9-range">
-        이번: {monthDay(from)} ~ {monthDay(to)} · {daysIn(range)}일
-        {prev ? ' (지난 진료 다음 날부터)' : ' (지난 진료가 없어 최근 30일)'}
-        {cmp && (
-          <>
-            <br />
-            견줌: {monthDay(cmp.from)} ~ {monthDay(cmp.to)} · {daysIn(cmp)}일 ({cmpName}
-            {daysIn(cmp) !== daysIn(range) ? ' · 기간 길이가 달라요' : ''})
-          </>
-        )}
-      </p>
-      {conds.length > 0 && <p>{conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')}</p>}
+    <div className={full ? 'x9 sheet-full' : 'x9'} style={full ? { fontSize: '1.25em' } : undefined}>
+      <section className="card x9-who">
+        <div className="x9-line">
+          <b>
+            {[nameOf(app.persons, person), [visit?.hospital, visit?.dept].filter(Boolean).join(' ')]
+              .filter(Boolean)
+              .join(' · ')}
+          </b>
+          <small>기록한 날 {noted}일</small>
+        </div>
+        <p data-testid="X9-range">
+          이번: {monthDay(from)} ~ {monthDay(to)} · {daysIn(range)}일
+          {prev ? ' (지난 진료 다음 날부터)' : ' (지난 진료가 없어 최근 30일)'}
+          {cmp && (
+            <>
+              <br />
+              견줌: {monthDay(cmp.from)} ~ {monthDay(cmp.to)} · {daysIn(cmp)}일 ({cmpName}
+              {daysIn(cmp) !== daysIn(range) ? ' · 기간 길이가 달라요' : ''})
+            </>
+          )}
+        </p>
+        {conds.length > 0 && <p>{conds.map((c) => `${c.name}${c.year ? `(${c.year}년 진단)` : ''}`).join(' · ')}</p>}
+      </section>
       {prevMemo && (
         // D-092(FR-VIS-006): 지난 진료 때 들은 말을 다음 진료 한 장에. 긴 메모도 줄을 바꿔 가로로 넘치지 않게
         <div className="card" data-testid="X9-prev-memo">
@@ -444,20 +531,35 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '6px 0 0' }}>{prevMemo}</p>
         </div>
       )}
-      <SheetGlance person={person} range={range} prev={cmp} prevName={cmpName} />
-      <h3>아픈 곳</h3>
-      {s.places.length === 0 && <p className="sub">기록이 없어요</p>}
-      {s.places.map((p) => (
-        <div key={p.placeId} className="card" data-testid="X9-place">
-          <strong className="one-line">{p.name}</strong>
-          <div className="sub">
-            {p.days}일 · {p.times}번 · 가장 셀 때 {topText(p)}
-            {cmp && ` · ${cmpName} ${cmpRecs.filter((r) => String(r.place_id) === p.placeId).length}번`}
-          </div>
-        </div>
-      ))}
-      {s.noSymptomDays > 0 && <p className="sub">아픈 곳 없었던 날 {s.noSymptomDays}일</p>}
-      <h3>약</h3>
+      <SheetGlance
+        person={person}
+        range={range}
+        prev={cmp}
+        prevName={cmpName}
+        marks={changeDays.map((c) => c.on)}
+        lines={
+          s.places.length === 0 ? (
+            <p>기록이 없어요</p>
+          ) : (
+            s.places.map((p) => (
+              <p key={p.placeId} data-testid="X9-place">
+                <b>{p.name}</b> {placeText(p.placeId, p.days, p.times)}
+              </p>
+            ))
+          )
+        }
+        notes={changeDays.map((c) => (
+          <p key={c.on} className="x9-mark" data-testid="X9-mark">
+            ▼ {shortDay(c.on)} {c.what}
+            {place0 &&
+              c.on > from &&
+              ` · 바꾸기 전 ${daysIn({ from, to: addDays(c.on, -1) })}일 ${place0.name} ${c.before}회 · 바꾼 뒤 ${daysIn({ from: c.on, to })}일 ${c.after}회`}
+          </p>
+        ))}
+      />
+      <div className="hx-sec">
+        <b>② 약</b>
+      </div>
       {!!monthDose?.total && (
         <section className="card hx-glance" data-testid="X9-month">
           <div className="hx-heroes">
@@ -473,46 +575,62 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
           </div>
         </section>
       )}
-      {s.meds.length === 0 && extra.length === 0 && <p className="sub">기록이 없어요</p>}
-      {s.meds.map((m) => (
-        // 갭분석 t1528: 묶음 이름은 한 줄(넘치면 …), 숫자는 아래 줄 — '오늘 남음'이 붙어도 이름이 세로로 꺾이지 않게
-        <div key={m.bundleId} className="card" data-testid="X9-med">
-          <strong className="one-line" title={m.name}>
-            {m.name}
-          </strong>
-          <div className="sub">
-            {planned[m.bundleId] ? `시각이 지난 ${planned[m.bundleId].total}회 중 ` : ''}먹음 {m.taken}
-            {partialText(m)} · 안 먹음 {m.notTaken} · 기록 없음 {noneOf(m)}
-            {m.later > 0 && ` · 오늘 남음 ${m.later}`}
+      <section className="card x9-lines">
+        {!!sum?.total && (
+          <p data-testid="X9-doses">
+            약 기록{' '}
+            <b>
+              {sum.taken}/{sum.total}회
+            </b>
+            {sum.missing > 0 && ` · 기록 없는 회차 ${sum.missing}(${missText})`}
+          </p>
+        )}
+        {prnText && <p data-testid="X9-prn">필요할 때 약 {prnText}</p>}
+        {s.meds.length === 0 && extra.length === 0 && !prnText && <p>기록이 없어요</p>}
+        {s.meds.map((m) => (
+          // 갭분석 t1528: 묶음 이름은 한 줄(넘치면 …), 숫자는 아래 줄 — '오늘 남음'이 붙어도 이름이 세로로 꺾이지 않게
+          <div key={m.bundleId} className="x9-med" data-testid="X9-med">
+            <strong className="one-line" title={m.name}>
+              {m.name}
+            </strong>
+            <div className="sub">
+              {planned[m.bundleId] ? `시각이 지난 ${planned[m.bundleId].total}회 중 ` : ''}먹음 {m.taken}
+              {partialText(m)} · 안 먹음 {m.notTaken} · 기록 없음 {noneOf(m)}
+              {m.later > 0 && ` · 오늘 남음 ${m.later}`}
+            </div>
           </div>
-        </div>
-      ))}
-      {extra.map(([id, v]) => (
-        <div key={id} className="card" data-testid="X9-med">
-          <strong className="one-line">{String(bundles.find((b) => b.id === id)?.name ?? '약')}</strong>
-          <div className="sub">
-            시각이 지난 {v.total}회 중 먹음 0 · 안 먹음 0 · 기록 없음 {v.none}
+        ))}
+        {extra.map(([id, v]) => (
+          <div key={id} className="x9-med" data-testid="X9-med">
+            <strong className="one-line">{String(bundles.find((b) => b.id === id)?.name ?? '약')}</strong>
+            <div className="sub">
+              시각이 지난 {v.total}회 중 먹음 0 · 안 먹음 0 · 기록 없음 {v.none}
+            </div>
           </div>
-        </div>
-      ))}
-      {changeLines.map((c) => (
-        // I-033: 약이 바뀐 날(시작 · 끝 · 양 · 시각)도 한 장에. I-041: 같은 묶음 · 같은 날 · 같은 일은 한 줄(n가지)
-        <p key={c.key} className="sub" data-testid="X9-change">
-          약 바뀜: {c.name} · {monthDay(c.on)} {CHANGE_WORD[c.kind] ?? '바뀜'}
-          {c.n > 1 ? ` · ${c.n}가지` : ''}
-        </p>
-      ))}
-      {pauses.map((p) => (
-        <p key={p.id} className="sub">
-          알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
-          {monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
-          {p.reason ? ` · ${String(p.reason)}` : ''}
-        </p>
-      ))}
-      <p className="sub">
-        적은 이: 직접 {s.writers.self} · 보호자 {s.writers.guardian}
+        ))}
+        {changeLines.map((c) => (
+          // I-033: 약이 바뀐 날(시작 · 끝 · 양 · 시각)도 한 장에. I-041: 같은 묶음 · 같은 날 · 같은 일은 한 줄(n가지)
+          <p key={c.key} className="sub" data-testid="X9-change">
+            약 바뀜: {c.name} · {monthDay(c.on)} {CHANGE_WORD[c.kind] ?? '바뀜'}
+            {c.n > 1 ? ` · ${c.n}가지` : ''}
+          </p>
+        ))}
+        {pauses.map((p) => (
+          <p key={p.id} className="sub">
+            알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
+            {monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
+            {p.reason ? ` · ${String(p.reason)}` : ''}
+          </p>
+        ))}
+      </section>
+      <p className="x9-writers" data-testid="X9-writers">
+        적은 이 · 본인 {s.writers.self}
+        {s.writers.guardian > 0 && ` · ${helper} 대신 ${s.writers.guardian}`}
+        {s.writers.late > 0 && ` · 나중에 적음 ${s.writers.late}`}
       </p>
-      <h3>숫자 읽는 법</h3>
+      <div className="hx-sec">
+        <b>숫자 읽는 법</b>
+      </div>
       <div className="card x9-how" data-testid="X9-how">
         <p>모든 숫자는 이 앱에 적은 기록만 센 것이에요. 적지 않은 일은 들어 있지 않아요.</p>
         <p>
@@ -545,31 +663,33 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     </div>
   )
 
+  const title = `보여 줄 한 장 · ${shortDay(from)}~${shortDay(to)}`
+  const since = prev ? <span className="tl">지난 진료 뒤</span> : undefined
   if (full)
     return (
-      <Screen id="X9" title={`보여 줄 한 장${who}`} onBack={() => setFull(false)}>
+      <Screen id="X9" title={title} right={since} onBack={() => setFull(false)}>
         {body}
       </Screen>
     )
   return (
-    <Screen id="X9" title={`보여 줄 한 장${who}`} onBack={props.onBack}>
+    <Screen id="X9" title={title} right={since} onBack={props.onBack}>
       {body}
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <button className="btn grow" onClick={() => setFull(true)}>
+      <div className="btn-row">
+        <button className="btn s primary" onClick={() => setFull(true)}>
           전체 화면으로
         </button>
-        <button className="btn grow" onClick={share}>
+        <button className="btn s" onClick={share}>
           PDF · 공유
         </button>
       </div>
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         {answered === null ? (
-          <div className="row" style={{ gap: 8 }}>
-            <span className="grow">진료 때 도움 됐나요?</span>
-            <button className="btn small" onClick={() => rate(true)}>
+          <div className="x9-helped">
+            <span className="grow">이 한 장이 진료에 도움이 됐나요?</span>
+            <button className="btn xs" onClick={() => rate(true)}>
               네
             </button>
-            <button className="btn small" onClick={() => rate(false)}>
+            <button className="btn xs" onClick={() => rate(false)}>
               아니요
             </button>
           </div>

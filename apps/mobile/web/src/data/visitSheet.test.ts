@@ -38,7 +38,7 @@ describe('UT-COM-06 보여 줄 한 장', () => {
     ])
     expect(s.meds).toEqual([{ bundleId: 'm', name: '약A', taken: 1, notTaken: 1, none: 1, later: 0 }])
     expect(s.noSymptomDays).toBe(1)
-    expect(s.writers).toEqual({ self: 4, guardian: 2 })
+    expect(s.writers).toMatchObject({ self: 4, guardian: 2, late: 0 })
   })
 
   it('고른 곳만 넣을 수 있다', () => {

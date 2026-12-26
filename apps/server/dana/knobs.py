@@ -58,6 +58,8 @@ KNOBS: dict[str, Knob] = {
         _k("late_notice_min", "보호자 '놓쳤을 때' 알림 처음 값", "분", 30, 10, 120),
         # S2 동의서 · 보관 · 한도
         _k("erase_days", "탈퇴 뒤 지우기까지", "일", 30, 7, 90),
+        _k("idle_days", "오래 안 쓴 기록 기준", "일", 365, 180, 1095),
+        _k("idle_notice_days", "오래 안 쓴 기록 지우기 전 알림", "일", 30, 14, 90),
         _k("push_ttl_min", "알림 내용 서버 보관", "분", 60, 10, 180),
         _k("support_keep_days", "문의 보관", "일", 365, 90, 1095),
         _k("banner_hide_days", "배너 '안 보기' 기간", "일", 7, 1, 30),
@@ -190,6 +192,8 @@ PLACEHOLDERS: dict[str, str] = {
     "family_minutes": "family_transfer_minutes",
     "late_min": "late_notice_min",
     "erase_days": "erase_days",
+    "idle_days": "idle_days",
+    "idle_notice": "idle_notice_days",
     "push_min": "push_ttl_min",
     "support_days": "support_keep_days",
     "hide_days": "banner_hide_days",
@@ -212,6 +216,9 @@ def fill(db: Session | None, text: str) -> str:
     db가 없으면 기본값으로 채운다."""
 
     def one(m: re.Match[str]) -> str:
+        if m.group(1) == "idle_span":  # 동의 문구 '1년 동안 쓰지 않으면'. 앱 fillText와 같은 규칙
+            days = int(value(db, "idle_days"))
+            return f"{days // 365}년" if days % 365 == 0 else f"{days}일"
         key = PLACEHOLDERS.get(m.group(1))
         return m.group(0) if key is None else str(value(db, key))
 
@@ -219,14 +226,14 @@ def fill(db: Session | None, text: str) -> str:
 
 
 # 동의서(소프트 ① · ②)와 처리방침에 숫자로 적힌 설정 키. 이 값이 기본값에서 달라지면 약관 판이 올라간다(희성님 12/20)
-CONSENT_KEYS = ("erase_days", "push_ttl_min")
+CONSENT_KEYS = ("erase_days", "push_ttl_min", "idle_days")
 
 
 def consent_suffix(db: Session | None) -> str:
     """동의 문구 판 꼬리표. 동의서 속 기간 숫자가 모두 기본값이면 ''(지금 판 그대로, 다시 묻지 않음),
     하나라도 바뀌었으면 '-e60-p30'처럼 바뀐 값을 담아 판이 올라가게 한다. 앱 consentTextVersion()과 같은 규칙."""
     parts = []
-    for key, tag in (("erase_days", "e"), ("push_ttl_min", "p")):
+    for key, tag in (("erase_days", "e"), ("push_ttl_min", "p"), ("idle_days", "i")):
         v, d = value(db, key), KNOBS[key].default
         if v != d:
             parts.append(f"-{tag}{v}")
