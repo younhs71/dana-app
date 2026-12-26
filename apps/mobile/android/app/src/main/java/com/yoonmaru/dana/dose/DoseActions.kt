@@ -35,10 +35,14 @@ object DoseActions {
         val at = System.currentTimeMillis() + minutes * 60_000
         write(context, occurrenceId, person) { it.put("status", "postponed").put("moved_at", Convert.millisToIso(at)) }
         if (person != null && person != DoseRepo(DanaDb.get(context)).me) return // 남의 회차는 이 폰에서 울리지 않는다
+        // D-1226-22: 미리 알림 · 다시 묻기 알람도 바로 미룬 시각에 맞춘다(방금 울린 다른 회차를 또 울리지 않게 lateOk=false)
+        runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
+        // 자정을 넘긴 어제 회차는 다시 걸기 범위(오늘부터) 밖이라 이 회차의 본 알람은 늘 직접 건다
         val am = context.getSystemService(AlarmManager::class.java)
         val repo = DoseRepo(DanaDb.get(context))
         val quiet = repo.me?.let { find(repo, it, occurrenceId)?.quiet } ?: false
-        AlarmScheduler.set(context, am, at, occurrenceId, occurrenceId.hashCode() and 0x7fffffff, quiet)
+        val due = repo.state(occurrenceId)?.second ?: at
+        AlarmScheduler.set(context, am, at, occurrenceId, occurrenceId.hashCode() and 0x7fffffff, quiet, due)
     }
 
     /** person이 이 폰의 사람이 아니면 보호자가 대신 적는 것(entered_via=guardian, '엄마가 대신') */

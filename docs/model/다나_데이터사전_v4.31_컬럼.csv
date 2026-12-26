@@ -33,6 +33,7 @@ device,token_hash,기기 토큰 SHA-256 16진(원문 저장 안 함),varchar(64)
 device,person_id,이 폰을 쓰는 사람(초대 전 null),uuid,,null,FK person.id,T,OF1,있음,맞음
 device,role,guardian_phone/patient_phone,varchar(20),,null,CHECK,-,FR-SHR-008,있음,맞음
 device,app_version,X-Dana-App 마지막 값,varchar(40),,null,,-,PR #1,있음,맞음
+device,phone_model,"폰 기종 코드(User-Agent, 예 SM-S901N)",varchar(40),,null,,-,"O03r, 0062",있음,맞음
 device,push_token,FCM 푸시 토큰,bytea,,null,,E,GM8,있음,맞음
 device,last_seen_at,마지막 접속(10분 단위),timestamptz,,null,,-,PR #1,있음,맞음
 device,revoked_at,토큰 폐기 시각,timestamptz,,null,,-,PR #1,있음,맞음

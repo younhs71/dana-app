@@ -50,6 +50,8 @@ class Device(Base):
     revoke_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # 앱이 보내는 판 머리글(X-Dana-App) 그대로. 누가 어느 판을 쓰는지 운영 확인용
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # O03r '이전 폰' 이름의 바탕: User-Agent의 기종 코드(0062, 사람이 지은 이름 아님)
+    phone_model: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # 이 폰을 쓰는 사람과 역할. 초대를 받기 전에는 비어 있다(데이터모델 D1: 사람과 폰은 다르다)
     person_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), nullable=True)
     role: Mapped[str | None] = mapped_column(String(20), nullable=True)

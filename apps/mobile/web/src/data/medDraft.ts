@@ -109,12 +109,31 @@ export interface Draft {
 let seq = 0
 export const lineId = () => `l${Date.now().toString(36)}${(seq++).toString(36)}`
 
-/** CR-08 첫 복용 칸: 등록 시각 뒤 가장 가까운 칸(지금 오후 4시면 저녁) */
-export function firstSlotAfter(now: string, life: Partial<Record<Slot, string>> = {}): Slot {
+const DAY_SLOTS: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
+
+/** CR-08 첫 복용 칸: 등록 시각 뒤 가장 가까운 칸(지금 오후 4시면 저녁). 자기 전도 지났으면 null(오늘 남은 칸 없음) */
+export function firstSlotAfter(now: string, life: Partial<Record<Slot, string>> = {}): Slot | null {
   const t = now.slice(11, 16)
-  for (const s of ['morning', 'lunch', 'dinner', 'bedtime'] as Slot[])
-    if ((life[s] ?? DEFAULT_LIFE_TIME[s]) > t) return s
-  return 'bedtime'
+  return DAY_SLOTS.find((s) => (life[s] ?? DEFAULT_LIFE_TIME[s]) > t) ?? null
+}
+
+/** CR-07 · CR-08 시작일과 첫 복용 칸 기본값. 오늘 자기 전까지 모두 지났으면 다음 날 아침부터(D-1226-21, 총 횟수 모두) */
+export function firstStart(
+  now: string,
+  life: Partial<Record<Slot, string>> = {},
+): Pick<Draft, 'startDate' | 'firstSlot'> {
+  const today = now.slice(0, 10)
+  const slot = firstSlotAfter(now, life)
+  return slot ? { startDate: today, firstSlot: slot } : { startDate: addDays(today, 1), firstSlot: 'morning' }
+}
+
+/** 요약에 보일 첫 복용 칸: 다음 날부터면 그날 실제로 처음 먹는 칸(자기 전 약만 있으면 '자기 전부터') */
+export function shownFirstSlot(d: Pick<Draft, 'startDate' | 'firstSlot' | 'meds'>, today: string): Slot {
+  if (d.startDate <= today) return d.firstSlot
+  const has = (s: Slot) => d.meds.some((m) => !m.prn && !m.unknown && m.lines.some((l) => l.slot === s))
+  // 직접 정한 시각이 있으면 어느 칸이 먼저인지 몰라 고른 칸 그대로
+  if (d.meds.some((m) => !m.prn && m.lines.some((l) => !l.slot))) return d.firstSlot
+  return DAY_SLOTS.slice(DAY_SLOTS.indexOf(d.firstSlot)).find(has) ?? d.firstSlot
 }
 
 /** 하루 줄 수(필요할 때 약은 0) */
@@ -156,8 +175,7 @@ export function lineStart(
 ): string {
   if (start !== d.startDate || m.repeat.kind !== 'daily') return start
   // 첫 복용 칸 바로 앞 칸의 시각까지는 지났다고 본다(CR-08: 첫 칸 = 등록 시각 뒤 가장 가까운 칸)
-  const order: Slot[] = ['morning', 'lunch', 'dinner', 'bedtime']
-  const prev = order[order.indexOf(d.firstSlot) - 1]
+  const prev = DAY_SLOTS[DAY_SLOTS.indexOf(d.firstSlot) - 1]
   if (!prev) return start
   return cellTime(l, life) <= cellTime({ slot: prev, time: null }, life) ? addDays(start, 1) : start
 }

@@ -15,6 +15,7 @@ class OpenTargetTest {
         assertEquals(room, OpenTarget.valid(room))
         assertEquals("room:me", OpenTarget.valid(OpenTarget.MY_ROOM))
         assertEquals("news", OpenTarget.valid(OpenTarget.NEWS))
+        assertEquals("night", OpenTarget.valid(OpenTarget.NIGHT))
         assertNull(OpenTarget.valid(null))
         assertNull(OpenTarget.valid("room:x');alert(1)//"))
         assertNull(OpenTarget.valid("https://example.com"))

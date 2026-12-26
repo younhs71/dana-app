@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { ro } from '../app/josa'
@@ -12,6 +12,10 @@ import { shortDay, writeLine } from '../data/recordLines'
 import { Chips, Field, Next, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
+
+/** 지금부터 그날 그 시각까지 몇 분(지났으면 0 이하) */
+const minutesTo = (day: string, time: string) =>
+  Math.round((new Date(`${day}T${time}:00`).getTime() - nowMs()) / 60_000)
 
 /**
  * B3 M7 묶음 고치기(와이어프레임 B4 v4.5): M6 시각 카드 하나(같은 시각 · 식전/식후의 일정들)를 고친다.
@@ -35,6 +39,26 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   const [pick, setPick] = useState(false)
   const time = at ?? base
   const [when, setWhen] = useState<'once' | 'all'>('all')
+  // D-1226-22(희성님 12/26 카드): 옮길 회차가 없으면 '이번만'을 끄고 이유를 보인다. null = 아직 확인 중
+  const [openToday, setOpenToday] = useState<boolean | null>(null)
+  const ids = props.scheduleIds.join()
+  useEffect(() => {
+    let live = true
+    app.store
+      .doses(today, app.person!)
+      .then((ds) => live && setOpenToday(ds.some((d) => !d.status && ids.split(',').includes(d.scheduleId))))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.store, app.person, app.tick, today, ids])
+  const past = Boolean(time && time !== base && minutesTo(today, time) < 1)
+  const noOnce =
+    openToday === false
+      ? '오늘 남은 약이 없어 이번만은 바꿀 수 없어요'
+      : past
+        ? '이미 지난 시각이라 이번만은 바꿀 수 없어요'
+        : ''
   const [memo, setMemo] = useState<Record<string, string>>({})
   const [amountOf, setAmountOf] = useState<Row | null>(null)
   const [stopOf, setStopOf] = useState<Row | null>(null)
@@ -59,7 +83,7 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
 
   async function moveOnce(s: Row) {
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === s.id && !x.status)
-    const min = Math.round((new Date(`${today}T${time}:00`).getTime() - nowMs()) / 60_000)
+    const min = minutesTo(today, time)
     if (d && min >= 1) await app.store.answer(d.id, 'later', { minutes: min, personId: app.person! })
   }
   /** D-056 '이후 모두': 오늘 이 때를 이미 적었거나 지났으면 오늘까지 + 내일부터 새 일정으로 나눈다 */
@@ -136,7 +160,12 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
       onBack={props.onBack}
       footer={
         can ? (
-          <button className="btn primary" data-testid="M7-save" onClick={() => void save()}>
+          <button
+            className="btn primary"
+            data-testid="M7-save"
+            disabled={when === 'once' && Boolean(noOnce)}
+            onClick={() => void save()}
+          >
             저장
           </button>
         ) : undefined
@@ -182,13 +211,23 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
       )}
       <p className="label">바꾼 시각을 언제부터</p>
       <div className="btn-row">
-        <button className={when === 'once' ? 'btn s primary' : 'btn s'} onClick={() => setWhen('once')}>
+        <button
+          className={when === 'once' ? 'btn s primary off-why' : 'btn s off-why'}
+          data-testid="M7-once"
+          disabled={Boolean(noOnce)}
+          onClick={() => setWhen('once')}
+        >
           이번만
         </button>
         <button className={when === 'all' ? 'btn s primary' : 'btn s'} onClick={() => setWhen('all')}>
           이후 모두
         </button>
       </div>
+      {noOnce && (
+        <p className="meta" role="status" data-testid="M7-no-once">
+          {noOnce}
+        </p>
+      )}
       <p className="label">묶음 안의 약</p>
       <div className="card m6-card">
         {cellMeds.map((m) => {

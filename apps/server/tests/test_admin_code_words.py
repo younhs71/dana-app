@@ -63,7 +63,9 @@ def test_groups_match_server_constants():
     for g in code_meta.groups():
         assert HANGUL.search(code_meta.default_group(g)[0]), g
         for v in vals[g]:
-            assert HANGUL.search(code_meta.default_value(g, v)[0]) or g == "job_run.source", (g, v)
+            # 원천 이름 · 폰 기종(Galaxy S22)은 고유 이름이라 한글이 아니어도 된다
+            named = g in ("job_run.source", "device.phone_model")
+            assert HANGUL.search(code_meta.default_value(g, v)[0]) or named, (g, v)
 
 
 def test_reasons_and_unknown_codes(words):

@@ -154,6 +154,7 @@ TABLES = [
             ("person_id", "이 폰을 쓰는 사람(초대 전 null)", "uuid", False, "null", "FK person.id", "T", "OF1"),
             ("role", "guardian_phone/patient_phone", "text", False, "null", "CHECK", "-", "FR-SHR-008"),
             ("app_version", "X-Dana-App 마지막 값", "text", False, "null", "", "-", "PR #1"),
+            ("phone_model", "폰 기종 코드(User-Agent, 예 SM-S901N)", "text", False, "null", "", "-", "O03r, 0062"),
             ("push_token", "FCM 푸시 토큰", "bytea", False, "null", "", "E", "GM8"),
             ("last_seen_at", "마지막 접속(10분 단위)", "timestamptz", False, "null", "", "-", "PR #1"),
             ("revoked_at", "토큰 폐기 시각", "timestamptz", False, "null", "", "-", "PR #1"),
