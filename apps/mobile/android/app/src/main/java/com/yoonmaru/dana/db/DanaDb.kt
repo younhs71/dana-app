@@ -11,7 +11,7 @@ import org.json.JSONObject
 
 /**
  * 폰 DB: SQLite + SQLCipher(파일 전체 암호화). 표는 assets/db/schema.sql(서버 spec에서 만든 것).
- * 서버 사본 표는 스키마 해시가 바뀌면 비우고 다시 받는다. 폰 전용 표(outbox 등)는 남긴다.
+ * 스키마 해시가 바뀌면 모양이 달라진 사본 표만 비우고 모두 처음부터 다시 받는다. 폰 전용 표(outbox 등)는 남긴다.
  */
 class DanaDb private constructor(context: Context) {
     private val app = context.applicationContext
@@ -42,9 +42,13 @@ class DanaDb private constructor(context: Context) {
         if (have == want) return
         db.beginTransaction()
         try {
-            // 서버 사본만 비운다. 보낼 줄(outbox)은 남겨 다시 보낸다
-            columns.keys.forEach { db.execSQL("DROP TABLE IF EXISTS $it") }
-            Convert.statements(schemaSql).forEach { db.execSQL(it) }
+            // 모양이 달라진 서버 사본만 비운다. 보낼 줄(outbox)은 남겨 다시 보낸다
+            val statements = Convert.statements(schemaSql)
+            Convert.tablesToRebuild(columns.keys, statements, madeTables(db)).forEach {
+                db.execSQL("DROP TABLE IF EXISTS $it")
+            }
+            statements.forEach { db.execSQL(it) }
+            // 새로 생긴 표의 줄은 예전 받기에서 건너뛰었으므로 처음부터 다시 받는다(있던 줄은 덮어쓴다)
             db.execSQL("DELETE FROM sync_cursor")
             metaPut(db, META_SCHEMA, want)
             db.setTransactionSuccessful()
@@ -52,6 +56,12 @@ class DanaDb private constructor(context: Context) {
             db.endTransaction()
         }
     }
+
+    /** 지금 폰 DB에 있는 표 → 만든 문장 */
+    private fun madeTables(db: SupportSQLiteDatabase): Map<String, String> =
+        db.query("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL").use { c ->
+            generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toMap()
+        }
 
     /** 서버 JSON 한 줄 → 로컬에 덮어쓰기. 지운 줄(deleted_at)은 로컬에서 지운다(사본이라 남길 필요 없음) */
     fun putServerRow(table: String, row: JSONObject) {

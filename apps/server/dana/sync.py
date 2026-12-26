@@ -31,7 +31,13 @@ _NS = uuid.UUID(spec.DOSE_NAMESPACE)
 # 폰이 sync로 만들 수 없는 표(전용 API가 있거나 서버만 씀)
 NO_CLIENT_INSERT = {"person", "care_link", "scenario_def"}
 NO_CLIENT_UPDATE = {"care_link", "scenario_def", "med_change", *spec.INSERT_ONLY}
-FUTURE_COLUMNS = {("dose_occurrence", "taken_at"), ("prn_dose", "taken_at"), ("symptom_record", "started_at")}
+FUTURE_COLUMNS = {
+    ("dose_occurrence", "taken_at"),
+    ("prn_dose", "taken_at"),
+    ("symptom_record", "started_at"),
+    ("visit_sheet_record", "added_at"),
+    ("visit_sheet_question", "added_at"),
+}
 PAST_DATES = {("med_bundle", "received_date"), ("medication", "prescribed_date")}
 
 
@@ -109,6 +115,13 @@ def validate(db: Session, table: str, v: dict, pid: str) -> None:
         both_none = v.get("severity_word") is None and v.get("severity") is None  # 세기 모름(중요 증상 바로 S3)
         if not both_none and words.get(v.get("severity_word") or "") != v.get("severity"):
             raise Reject("invalid", "symptom_record: 세기와 고른 말이 척도에 맞지 않음")
+    if table == "visit_sheet_record" and v.get("record_id"):
+        # X9 ③: 다른 사람의 몸 기록을 이 사람 한 장에 넣지 못한다
+        rec = rows.get(db, "symptom_record", v["record_id"])
+        if rec is None or str(rec.person_id) != pid:
+            raise Reject("invalid", "visit_sheet_record.record_id")
+    if table == "visit_sheet_question" and "body" in v and not (v["body"] or b""):
+        raise Reject("invalid", "visit_sheet_question.body 빈 글")
 
 
 def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict:

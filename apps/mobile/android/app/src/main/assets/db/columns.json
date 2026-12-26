@@ -527,5 +527,31 @@
   "updated_device": "uuid",
   "version": "integer",
   "visit_id": "uuid"
+ },
+ "visit_sheet_question": {
+  "added_at": "timestamptz",
+  "body": "bytea",
+  "created_at": "timestamptz",
+  "deleted_at": "timestamptz",
+  "id": "uuid",
+  "person_id": "uuid",
+  "seq": "bigint",
+  "updated_at": "timestamptz",
+  "updated_by": "uuid",
+  "updated_device": "uuid",
+  "version": "integer"
+ },
+ "visit_sheet_record": {
+  "added_at": "timestamptz",
+  "created_at": "timestamptz",
+  "deleted_at": "timestamptz",
+  "id": "uuid",
+  "person_id": "uuid",
+  "record_id": "uuid",
+  "seq": "bigint",
+  "updated_at": "timestamptz",
+  "updated_by": "uuid",
+  "updated_device": "uuid",
+  "version": "integer"
  }
 }

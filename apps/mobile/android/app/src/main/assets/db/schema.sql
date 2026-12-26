@@ -1,4 +1,4 @@
--- schema-hash: 72da0a0daea7
+-- schema-hash: 8bedc4d32f1d
 -- 다나 폰 DB 스키마. apps/server/scripts/gen_phone_schema.py가 만든다. 손으로 고치지 않는다.
 -- 원본: apps/server/dana/schema_spec.py (테이블정의서 '폰_컬럼정의' 시트와 같다)
 
@@ -593,6 +593,36 @@ CREATE TABLE IF NOT EXISTS visit_sheet (
   helpful INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_visit_sheet_person ON visit_sheet (person_id);
+
+CREATE TABLE IF NOT EXISTS visit_sheet_record (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL,
+  updated_device TEXT NOT NULL,
+  deleted_at INTEGER,
+  record_id TEXT NOT NULL,
+  added_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_visit_sheet_record_person ON visit_sheet_record (person_id);
+
+CREATE TABLE IF NOT EXISTS visit_sheet_question (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL,
+  updated_device TEXT NOT NULL,
+  deleted_at INTEGER,
+  body TEXT NOT NULL,
+  added_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_visit_sheet_question_person ON visit_sheet_question (person_id);
 
 CREATE TABLE IF NOT EXISTS outbox (
   id TEXT PRIMARY KEY,

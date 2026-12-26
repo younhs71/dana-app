@@ -58,6 +58,20 @@ object Convert {
         .map { it.trim() }
         .filter { it.isNotEmpty() }
 
-    /** schema.sql 첫 줄의 해시. 바뀌면 사본 표를 다시 받는다 */
+    /**
+     * 새 APK에서 스키마가 바뀌었을 때 비우고 다시 만들 사본 표: 지금 폰에 있는 표의 모양(CREATE 문)이 새 스키마와 다른 것만.
+     * 모양이 그대로인 표는 남긴다 — 동의 전이라 이 폰에만 있는 기록이나 아직 못 올린 기록이 화면에서 사라지지 않게(실사용 데이터 보호).
+     * have: sqlite_master의 표 이름 → CREATE 문(SQLite는 'IF NOT EXISTS'를 빼고 저장한다)
+     */
+    fun tablesToRebuild(tables: Collection<String>, statements: List<String>, have: Map<String, String>): List<String> {
+        fun shape(sql: String) = sql.replace("IF NOT EXISTS ", "").replace(Regex("\\s+"), " ").trim()
+        return tables.filter { t ->
+            val now = have[t] ?: return@filter false
+            val want = statements.firstOrNull { it.startsWith("CREATE TABLE IF NOT EXISTS $t (") }
+            want == null || shape(want) != shape(now)
+        }
+    }
+
+    /** schema.sql 첫 줄의 해시. 바뀌면 사본을 처음부터 다시 받는다 */
     fun schemaHash(sql: String): String = sql.lineSequence().first().substringAfter("schema-hash:").trim()
 }

@@ -857,6 +857,30 @@ TABLES = [
         ],
     ),
     (
+        "visit_sheet_record",
+        "한 장에 넣은 기록",
+        "G 진료",
+        "보여 줄 한 장 ③ 눈여겨볼 기록. 어느 진료의 한 장인지는 넣은 때로 정한다(진료 사이)",
+        "full",
+        "Y",
+        [
+            ("record_id", "넣은 몸 기록", "uuid", True, "", "FK symptom_record.id", "T", "X9, R1"),
+            ("added_at", "넣은 때", "timestamptz", True, "", "CHECK ≤ now()+1분", "T", "X9"),
+        ],
+    ),
+    (
+        "visit_sheet_question",
+        "의사에게 물어볼 것",
+        "G 진료",
+        "보여 줄 한 장 ④. 한 줄에 하나, 어느 진료의 한 장인지는 적은 때로 정한다(진료 사이)",
+        "full",
+        "Y",
+        [
+            ("body", "물어볼 글", "bytea", True, "", "", "E", "X9q"),
+            ("added_at", "적은 때", "timestamptz", True, "", "CHECK ≤ now()+1분", "T", "X9"),
+        ],
+    ),
+    (
         "person_key",
         "사람별 데이터 키",
         "시스템",
@@ -1109,6 +1133,8 @@ HEALTH = {
     "chat_message",
     "visit",
     "visit_sheet",
+    "visit_sheet_record",
+    "visit_sheet_question",
 }
 # 아이 폰(phone_kind=child)이 자기 사람에게 쓸 수 있는 표
 CHILD_WRITABLE = {

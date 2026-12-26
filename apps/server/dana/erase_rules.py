@@ -44,6 +44,8 @@ RULES: dict[str, str] = {
     "health_log": DELETE,
     "visit": DELETE,
     "visit_sheet": DELETE,
+    "visit_sheet_record": DELETE,
+    "visit_sheet_question": DELETE,
     # E 대화 · F 알림 · 설정
     "room_read": DELETE,
     "chat_room": DELETE,

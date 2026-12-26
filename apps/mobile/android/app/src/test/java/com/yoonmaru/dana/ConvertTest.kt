@@ -36,4 +36,22 @@ class ConvertTest {
         assertEquals("abc", Convert.schemaHash(sql))
         assertEquals(listOf("CREATE TABLE a (id TEXT)", "CREATE INDEX i ON a (id)"), Convert.statements(sql))
     }
+
+    /** 새 표만 생긴 스키마(진료 한 장 ③ · ④)에서는 있던 사본을 비우지 않는다. 칸이 바뀐 표만 다시 만든다 */
+    @Test
+    fun rebuildOnlyChangedTables() {
+        val want = Convert.statements(
+            "CREATE TABLE IF NOT EXISTS visit (\n  id TEXT PRIMARY KEY,\n  hospital TEXT\n);\n" +
+                "CREATE TABLE IF NOT EXISTS visit_sheet (\n  id TEXT PRIMARY KEY,\n  helpful INTEGER\n);\n" +
+                "CREATE TABLE IF NOT EXISTS visit_sheet_record (\n  id TEXT PRIMARY KEY\n);\n"
+        )
+        val tables = listOf("visit", "visit_sheet", "visit_sheet_record")
+        val have = mapOf(
+            "visit" to "CREATE TABLE visit (\n  id TEXT PRIMARY KEY,\n  hospital TEXT\n)",
+            "visit_sheet" to "CREATE TABLE visit_sheet (\n  id TEXT PRIMARY KEY\n)",
+            "outbox" to "CREATE TABLE outbox (id TEXT)"
+        )
+        assertEquals(listOf("visit_sheet"), Convert.tablesToRebuild(tables, want, have))
+        assertEquals(emptyList<String>(), Convert.tablesToRebuild(tables, want, emptyMap()))
+    }
 }

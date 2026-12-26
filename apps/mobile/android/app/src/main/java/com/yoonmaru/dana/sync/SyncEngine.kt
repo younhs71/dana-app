@@ -304,7 +304,9 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                 "health_log",
                 "chat_message",
                 "visit",
-                "visit_sheet"
+                "visit_sheet",
+                "visit_sheet_record",
+                "visit_sheet_question"
             )
     }
 }
