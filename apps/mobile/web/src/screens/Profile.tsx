@@ -248,7 +248,7 @@ export function Profile(props: {
     },
     { title: '급할 때 걸 번호', sub: '가족 3명까지 · 병원', go: props.phones, testid: 'phones' },
   ]
-  // B4 v4.69(희성님 12/26 14:27): 연결 관리는 더보기 '가족' 묶음으로 옮김(여기서는 뺌)
+  // B4 v4.69(희성님 12/26 14:27): 연결 관리는 더보기 '가족' 묶음으로 옮김(여기서는 뺌). 남은 묶음 이름은 '계정'(희성님 12/26 15:49)
   const conn: PfRow[] = [
     // IDN-3: 계정 줄은 Google을 쓸 수 있는 폰에서만. 대신 적기 꺼진(보기만) 가족은 없음. 가입 전이면 AC1 시트
     ...(acc.can && !viewOnly
@@ -284,7 +284,7 @@ export function Profile(props: {
       <ProfileHead facts={f} onFace={props.face} />
       <p className="section">내 정보</p>
       <Rows rows={info} />
-      <p className="section">연결</p>
+      <p className="section">계정</p>
       <Rows rows={conn} />
       <p className="section">기록과 동의</p>
       <Rows rows={rec} />
