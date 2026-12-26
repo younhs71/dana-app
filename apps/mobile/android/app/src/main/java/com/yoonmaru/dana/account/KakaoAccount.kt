@@ -1,0 +1,68 @@
+package com.yoonmaru.dana.account
+
+import android.app.Activity
+import com.kakao.sdk.auth.model.OAuthToken
+import com.kakao.sdk.common.KakaoSdk
+import com.kakao.sdk.common.model.AuthError
+import com.kakao.sdk.common.model.AuthErrorCause
+import com.kakao.sdk.common.model.ClientError
+import com.kakao.sdk.common.model.ClientErrorCause
+import com.kakao.sdk.user.UserApiClient
+import com.yoonmaru.dana.BuildConfig
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+/**
+ * 카카오 로그인(요구사항 FR-PLT-020 · 명세 v4.56). 카카오톡이 있으면 카카오톡에서, 없으면 카카오계정 화면에서 확인하고
+ * ID 토큰만 화면에 넘긴다. 화면은 그 토큰을 본문으로 서버(/v1/identity/…)에 보내고, 서버가 직접 검증한다.
+ * 별명 · 사진 · 이메일 · 친구 목록은 요청하지 않는다(카카오 콘솔의 동의항목도 모두 꺼 둠).
+ * 카카오 SDK가 자기 저장소(암호화)에 두는 토큰은 연결을 끊을 때(unlink)만 쓴다.
+ *
+ * 앱 키는 빌드 때 CI Secret에서 온다. 비어 있으면 'not_ready'이고 화면은 카카오 버튼을 숨긴다.
+ */
+class KakaoAccount(private val activity: Activity) {
+    private val api by lazy {
+        KakaoSdk.init(activity.applicationContext, BuildConfig.KAKAO_NATIVE_KEY)
+        UserApiClient.instance
+    }
+
+    suspend fun signIn(nonce: String?): GoogleAccount.Result {
+        if (!ready()) return GoogleAccount.Result(null, GoogleAccount.NOT_READY)
+        if (api.isKakaoTalkLoginAvailable(activity)) {
+            val (token, error) = ask { api.loginWithKakaoTalk(activity, nonce = nonce, callback = it) }
+            // 카카오톡에 로그인하지 않은 폰처럼 닫은 것이 아닌 실패는 카카오계정 화면으로 한 번 더
+            if (token != null || closed(error)) return result(token, error)
+        }
+        val (token, error) = ask { api.loginWithKakaoAccount(activity, nonce = nonce, callback = it) }
+        return result(token, error)
+    }
+
+    /** 연결 끊기(X7gk): 카카오 쪽 연결도 끊는다. 토큰이 지나 못 끊어도 다나 쪽은 이미 끊겼으므로 그대로 끝낸다 */
+    suspend fun unlink() {
+        if (!ready()) return
+        suspendCancellableCoroutine { c -> api.unlink { if (c.isActive) c.resume(Unit) } }
+    }
+
+    private suspend fun ask(open: ((OAuthToken?, Throwable?) -> Unit) -> Unit): Pair<OAuthToken?, Throwable?> =
+        suspendCancellableCoroutine { c ->
+            open { token, error -> if (c.isActive) c.resume(token to error) }
+        }
+
+    private fun result(token: OAuthToken?, error: Throwable?): GoogleAccount.Result {
+        val id = token?.idToken
+        return when {
+            id != null -> GoogleAccount.Result(id, null)
+            closed(error) -> GoogleAccount.Result(null, GoogleAccount.CANCEL)
+            else -> GoogleAccount.Result(null, GoogleAccount.ERROR)
+        }
+    }
+
+    /** 사람이 창을 닫았거나(SDK) 동의 화면에서 취소했다(카카오 서버) */
+    private fun closed(error: Throwable?): Boolean =
+        (error is ClientError && error.reason == ClientErrorCause.Cancelled) ||
+            (error is AuthError && error.reason == AuthErrorCause.AccessDenied)
+
+    companion object {
+        fun ready(): Boolean = BuildConfig.KAKAO_NATIVE_KEY.isNotBlank()
+    }
+}

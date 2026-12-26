@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
+import com.yoonmaru.dana.Knobs
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
 import java.time.LocalDate
@@ -61,15 +62,17 @@ object AlarmScheduler {
         clearAll(context, d, am)
         val now = System.currentTimeMillis()
         val today = LocalDate.now(repo.zone(me))
+        val knobs = Knobs.load(d)
+        val lateMs = knobs.lateWindowMin * 60_000L
         // 곁 알림(밤 정리 · 진료 · 아픈 곳 다시 묻기) 하나가 실패해도 약 알람은 걸리게 따로 감싼다
         side("night") { scheduleNight(context, d, am, repo.zone(me)) }
         // K-03 진료 · 약 끝나기 전(아이 폰은 보호자 폰이 챙긴다)
-        if (repo.via(me) != "child_phone") side("care") { scheduleCare(context, d, am, repo, me, today, now) }
-        if (repo.via(me) == "child_phone") side("recheck") { scheduleRechecks(context, d, am, repo, me, now) }
+        if (repo.via(me) != "child_phone") side("care") { scheduleCare(context, d, am, repo, me, today, now, knobs) }
+        if (repo.via(me) == "child_phone") side("recheck") { scheduleRechecks(context, d, am, repo, me, now, lateMs) }
         val prefs = repo.alarmPrefs()
         // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 15)
-        val preMs = LocalPrefs.preMinutes(context) * 60_000L
-        val againMs = LocalPrefs.againMinutes(context) * 60_000L
+        val preMs = LocalPrefs.preMinutes(context, knobs) * 60_000L
+        val againMs = LocalPrefs.againMinutes(context, knobs) * 60_000L
         val made = repo.madeAt(me)
         val rung = rang(d).toSet()
         for (i in 0..DAYS) {
@@ -82,7 +85,7 @@ object AlarmScheduler {
                 // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
                 val at = AlarmRules.mainAt(planned, st?.second, prefs.onTime, preMs)
                 val wasRung = AlarmRules.rangKey(o.id, at) in rung
-                val ring = AlarmRules.scheduleMain(at, now) && (lateOk || at > now)
+                val ring = AlarmRules.scheduleMain(at, now, lateMs) && (lateOk || at > now)
                 if (ring && AlarmRules.lateRing(at, now, wasRung)) {
                     val code = (o.id.hashCode() and 0x7fffffff)
                     set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet, at)
@@ -142,9 +145,17 @@ object AlarmScheduler {
     }
 
     /** 아이 아픈 곳 다시 묻기(K7 뒤). 울릴 때 이미 답했으면 조용히 지나간다 */
-    private fun scheduleRechecks(context: Context, d: DanaDb, am: AlarmManager, repo: DoseRepo, me: String, now: Long) {
+    private fun scheduleRechecks(
+        context: Context,
+        d: DanaDb,
+        am: AlarmManager,
+        repo: DoseRepo,
+        me: String,
+        now: Long,
+        lateMs: Long
+    ) {
         for ((record, k, at) in repo.rechecks(me, now)) {
-            if (at < now - LATE_WINDOW) continue
+            if (at < now - lateMs) continue
             val key = "$record:$k"
             val code = (("r$key").hashCode() and 0x7fffffff)
             val pi = PendingIntent.getBroadcast(
@@ -262,7 +273,7 @@ object AlarmScheduler {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
     }
 
-    /** K-03 진료 일주일 전 · 전날 · 당일 아침, 약 끝나기 3일 전 · 전날 · 당일 폰 알림(CareRules) */
+    /** K-03 진료 일주일 전 · 전날 · 당일 아침, 약 끝나기 며칠 전 · 전날 · 당일 폰 알림(CareRules) */
     private fun scheduleCare(
         context: Context,
         d: DanaDb,
@@ -270,9 +281,10 @@ object AlarmScheduler {
         repo: DoseRepo,
         me: String,
         today: LocalDate,
-        now: Long
+        now: Long,
+        knobs: Knobs
     ) {
-        for (n in CareRules.plan(repo.visits(me, now), repo.endings(me, today), repo.zone(me), now)) {
+        for (n in CareRules.plan(repo.visits(me, now), repo.endings(me, today), repo.zone(me), now, knobs)) {
             val code = (("c" + n.key).hashCode() and 0x7fffffff)
             val pi = PendingIntent.getBroadcast(
                 context,
@@ -288,7 +300,4 @@ object AlarmScheduler {
             slot(d, n.key, me, n.at, "care", false, code)
         }
     }
-
-    /** 폰이 꺼져 있다 켜졌을 때 30분 안에 지난 회차는 바로 한 번 알린다 */
-    private const val LATE_WINDOW = AlarmRules.LATE_WINDOW_MS
 }

@@ -745,6 +745,45 @@
   border-color: var(--line);
   color: var(--text-sub);
 }
+/* 카카오 로그인(B4 v4.62): 카카오 디자인 가이드의 바탕 · 검정 말풍선 · 모서리 12 */
+.btn.kakao {
+  width: 100%;
+  height: var(--h-btn-l);
+  gap: 10px;
+  border-color: transparent;
+  border-radius: var(--r-sm);
+  background: var(--kakao);
+  color: var(--kakao-text);
+  font-size: var(--t-head);
+}
+.btn.kakao img {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.btn.kakao[aria-disabled='true'],
+.btn.kakao:disabled {
+  background: var(--disabled-bg);
+  color: var(--text-disabled);
+}
+.btn.kakao[aria-disabled='true'] img,
+.btn.kakao:disabled img {
+  opacity: 0.35;
+}
+.kakao-mark {
+  background: var(--kakao);
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.kakao-mark img {
+  width: 18px;
+  height: 18px;
+}
 .google-g {
   width: 24px;
   height: 24px;
@@ -848,6 +887,11 @@
   background: var(--surface);
   border: 1.5px solid var(--line);
 }
+.choice .icon.pic.kakao,
+.choice.on .icon.pic.kakao {
+  background: var(--kakao);
+  border-color: transparent;
+}
 .choice .icon.pic img {
   width: 24px;
   height: 24px;
@@ -929,7 +973,7 @@
 .account-sheet .btn + :is(.btn, .link) {
   margin-top: calc(-1 * var(--s-1));
 }
-.account-sheet :is(.btn.google, .btn.primary) {
+.account-sheet :is(.btn.kakao, .btn.google, .btn.primary) {
   margin-top: var(--s-1);
 }
 .account-sheet .why.once {

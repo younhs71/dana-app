@@ -23,6 +23,10 @@ android {
         // IDN-2 Google 계정 고르기: 웹 클라이언트 ID(공개 값, 서버 DANA_GOOGLE_CLIENT_IDS의 첫 값과 같음).
         // 비어 있으면 Google 버튼이 숨고(appInfo.account=false) 기기 열쇠 길만 쓴다
         buildConfigField "String", "GOOGLE_CLIENT_ID", "\"" + ((System.getenv("DANA_GOOGLE_CLIENT_IDS") ?: "").split(",")[0].trim()).replaceAll("[^A-Za-z0-9._-]", "") + "\""
+        // 카카오 로그인: 네이티브 앱 키(GitHub Secret). 비어 있으면 카카오 버튼이 숨는다(appInfo.kakao=false)
+        def kakaoKey = (System.getenv("DANA_KAKAO_NATIVE_KEY") ?: "").replaceAll("[^A-Za-z0-9]", "")
+        buildConfigField "String", "KAKAO_NATIVE_KEY", "\"" + kakaoKey + "\""
+        manifestPlaceholders = [kakaoScheme: "kakao" + (kakaoKey ?: "-none")]
         // FR-PLT-004 화면 캡처 막기 처음 값(Q-45): 가족용 · 파일럿 빌드는 허용(false), 정식 출시판(release)은 막음(true)
         buildConfigField "boolean", "CAPTURE_BLOCK_DEFAULT", (System.getenv("DANA_CAPTURE_BLOCK") == "1" ? "true" : "false")
         // FR-PLT-009 앱 추천하기 링크(공개 값). 없으면 다나 받는 곳(/download, 자체배포 DST-11)
@@ -117,11 +121,15 @@ dependencies {
     implementation "androidx.credentials:credentials:1.5.0"
     implementation "androidx.credentials:credentials-play-services-auth:1.5.0"
     implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
+    // 카카오 로그인(FR-PLT-020). ID 토큰만 받고 검증은 서버가 직접
+    implementation "com.kakao.sdk:v2-user:2.26.0"
     // 아픈 곳 동영상(S1, FR-SYE-006): 폰 안에서 720p로 줄이기. 영상은 서버에 올리지 않는다
     implementation "androidx.media3:media3-transformer:1.8.0"
     implementation "androidx.media3:media3-effect:1.8.0"
     implementation "androidx.media3:media3-common:1.8.0"
     testImplementation "junit:junit:$junitVersion"
+    // JVM 단위 시험에서 org.json을 진짜로(안드로이드 뼈대에는 속이 없다)
+    testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')

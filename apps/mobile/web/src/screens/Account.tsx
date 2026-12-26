@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import googleG from '../assets/google_g.svg'
+import kakaoTalk from '../assets/kakao_talk.svg'
 import { arrive } from '../app/arrive'
 import { join } from '../app/join'
 import { lastSynced } from '../app/lastSync'
@@ -10,18 +11,20 @@ import {
   ACCOUNT_ERRORS,
   knownAccount,
   noteAccount,
+  providerOf,
   SIGN_IN_MESSAGE,
   type AccountStatus,
   type FoundRecord,
+  type Provider,
 } from '../data/account'
 import { consentPause } from '../data/consentState'
 import { failMessage, NeedNetwork } from '../data/people'
 import { Ask } from '../ui/intro'
 import { LineIcon } from '../ui/icons'
-import { GoogleButton, JoinConsent, OnceNote } from '../ui/JoinConsent'
+import { JoinConsent, OnceNote, SignUpButtons } from '../ui/JoinConsent'
 import { Next, Screen, Sheet, TestScope } from '../ui/kit'
 
-/** 회원(Google 계정) 화면: O03r 이 폰에서 계속 쓸까요 · AC1 가입 시트 · AC2 계정 확인 시트 · X7g 계정(B4 v4.49, 묶음 IDN-3) */
+/** 회원(카카오 · Google 계정) 화면: O03r 이 폰에서 계속 쓸까요 · AC1 가입 시트 · AC2 계정 확인 시트 · X7g 계정(B4 v4.49, 묶음 IDN-3) */
 
 export const accountMessage = (e: unknown) => (e instanceof AccountError ? e.message : failMessage(e))
 
@@ -37,7 +40,7 @@ export async function takeOver(app: App, rec: FoundRecord, again?: () => Promise
     if (!fresh) throw e
     out = await app.account.restore(fresh.ticket)
   }
-  noteAccount(out.person_id, true)
+  noteAccount(out.person_id, true, rec.provider)
   await arrive(app, out.person_id)
 }
 
@@ -135,9 +138,9 @@ export function AccountSheet(props: {
   const [agree, setAgree] = useState(false)
   const [err, setErr] = useState('')
   const [taken, setTaken] = useState<{ token: string; canReturn: boolean; records: number } | null>(null)
-  async function signUp() {
+  async function signUp(provider: Provider) {
     setErr('')
-    const s = await app.account.signIn()
+    const s = await app.account.signIn(provider)
     if (s.token === null) return setErr(SIGN_IN_MESSAGE[s.reason])
     try {
       await join(app, app.me!, s.token, health)
@@ -193,8 +196,10 @@ export function AccountSheet(props: {
             data-testid="AC2-other"
             onClick={async () => {
               setTaken(null)
+              // 카카오는 다시 물어도 같은 카카오톡 계정이라, 두 버튼이 있는 앞 화면에서 고르게 한다
+              if (providerOf(taken.token) === 'kakao') return
               await app.account.forget()
-              await signUp()
+              if (!(await app.account.kakao())) await signUp('google')
             }}
           >
             다른 계정 고르기
@@ -215,7 +220,7 @@ export function AccountSheet(props: {
         <JoinConsent on={agree} onToggle={() => setAgree((v) => !v)} health={health} />
         <OnceNote text={props.why === 'family' ? '한 번만 확인해요 · 아이 폰은 필요 없어요' : '한 번만 확인해요'} />
         {note}
-        <GoogleButton label="동의하고 Google로 가입하기" agreed={agree} onClick={signUp} />
+        <SignUpButtons agreed={agree} onPick={signUp} />
         <button className="link" data-testid="AC1-cancel" onClick={props.onClose}>
           {props.why === 'family' ? '취소' : '나중에 할게요'}
         </button>
@@ -244,7 +249,7 @@ export function useAccountStatus(tick = 0) {
         .status()
         .then((s) => {
           if (!live) return
-          noteAccount(me!, s.linked)
+          noteAccount(me!, s.linked, s.provider)
           setStatus(s)
           setFailed(false)
         })
@@ -271,10 +276,11 @@ export function accountLine(s: AccountStatus | null, failed = false): string {
   if (!s) return failed ? '지금은 확인할 수 없어요' : '확인하는 중…'
   if (!s.linked) return '가입해 두면 폰을 바꿔도 기록이 남아요'
   const last = lastSynced()
-  return last ? `Google 연결됨 · 마지막 저장 ${dayTime(last)}` : 'Google 연결됨'
+  const on = `${s.provider === 'kakao' ? '카카오' : 'Google'} 연결됨`
+  return last ? `${on} · 마지막 저장 ${dayTime(last)}` : on
 }
 
-/** X7g 계정: 연결된 주소(가림) · 마지막 저장 · 연결 끊기(가족 연결 중에는 꺼짐) */
+/** X7g · X7gk 계정: 연결된 주소(가림, 카카오는 없음) · 마지막 저장 · 연결 끊기(가족 연결 중에는 꺼짐) */
 export function AccountScreen(props: { onBack: () => void }) {
   const app = useApp()
   const links = useRows('care_link', {})
@@ -285,17 +291,25 @@ export function AccountScreen(props: { onBack: () => void }) {
   )
   const last = lastSynced()
   const off = family || !status?.linked
+  const kakao = status?.provider === 'kakao'
+  const by = kakao ? '카카오' : 'Google'
   return (
     <Screen id="X7g" title="계정" onBack={props.onBack}>
       <div className="card row">
-        <img className="google-g" src={googleG} alt="" aria-hidden />
+        {kakao ? (
+          <span className="kakao-mark" aria-hidden>
+            <img src={kakaoTalk} alt="" />
+          </span>
+        ) : (
+          <img className="google-g" src={googleG} alt="" aria-hidden />
+        )}
         <div className="grow">
           <div className="title">
-            {status ? (status.linked ? 'Google 계정 연결됨' : 'Google 계정 연결 안 됨') : '확인하는 중…'}
+            {status ? (status.linked ? `${by} 계정 연결됨` : '계정 연결 안 됨') : '확인하는 중…'}
           </div>
           {status?.linked && (
             <div className="meta" data-testid="X7g-who">
-              {[status.email_hint, status.linked_at && `${monthDay(localDay(status.linked_at))} 연결`]
+              {[!kakao && status.email_hint, status.linked_at && `${monthDay(localDay(status.linked_at))} 연결`]
                 .filter(Boolean)
                 .join(' · ')}
             </div>
@@ -309,7 +323,7 @@ export function AccountScreen(props: { onBack: () => void }) {
         </div>
         <p className="acc-note">
           <LineIcon name="cloud" />
-          폰을 바꿔도 Google로 로그인하면 기록을 불러와요
+          폰을 바꿔도 {by}로 로그인하면 기록을 불러와요
         </p>
       </div>
       <p className="section">연결 끊기</p>
@@ -321,7 +335,7 @@ export function AccountScreen(props: { onBack: () => void }) {
           onClick={async () => {
             setErr('')
             try {
-              await app.account.unlink()
+              await app.account.unlink(status?.provider ?? 'google')
               noteAccount(app.me!, false)
               await app.account.forget()
               await app.people.consent(app.me!, app.me!, ['account'], false)

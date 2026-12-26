@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.push.NewsNotifier
 import com.yoonmaru.dana.update.UpdateFlag
 import org.json.JSONArray
 import org.json.JSONObject
@@ -119,7 +120,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
 
     /**
      * R-08 다시 올리기: ① 보관한 줄을 다시 보낼 줄로 ② 서버에 한 번도 닿지 않은 기록(seq 0)을 보낼 줄에 다시 넣는다 —
-     * 옛 앱이 '동의 없음' 거절 줄을 지운 폰(12/19 단이 폰)도 폰에 남은 약 · 기록이 올라간다. 순서는 표 순서(묶음 → 약 → 일정 …).
+     * 옛 앱이 '동의 없음' 거절 줄을 지운 폰(12/19 하늘이 폰)도 폰에 남은 약 · 기록이 올라간다. 순서는 표 순서(묶음 → 약 → 일정 …).
      */
     private fun resendHeld() {
         d.db.execSQL(
@@ -192,7 +193,13 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                         if (pid != me) gone += pid
                     } else {
                         gone -= pid
-                        if (pid !in known) newPeople += pid
+                        if (pid !in known) {
+                            newPeople += pid
+                            // D-1226-12: 이어진 때(서버 시각). 이보다 앞선 소식은 알림으로 띄우지 않는다.
+                            // created_at은 다시 이은 가족이면 옛 값이라 updated_at을 쓴다
+                            runCatching { Convert.isoToMillis(row.getString("updated_at")) }
+                                .onSuccess { d.metaPut(NewsNotifier.linkedKey(pid), it.toString()) }
+                        }
                     }
                 }
             }

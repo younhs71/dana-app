@@ -14,7 +14,7 @@ import { setting, useFill } from '../data/settings'
 import type { AlertMode, Incoming, PhoneRole } from '../data/addressInvites'
 import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
 import { AccountSheet } from './Account'
-import { Received, type GoogleAsk } from './Invited'
+import { Received, type AccountAsk } from './Invited'
 import { usePause } from '../ui/ConsentPaused'
 import { pausedNames } from '../data/consentState'
 import { LineIcon } from '../ui/icons'
@@ -369,8 +369,8 @@ export function InviteAccept(props: {
   link?: string | null
   /** 정의 v4.2 1.1: 들어온 길이 받을 초대 역할(보호자 길 OG1 = guardian_phone). 없으면 누구 초대든('초대를 받았어요') */
   expect?: PhoneRole
-  /** 처음 쓰는 폰: 수락하며 Google로 가입 · 이미 확인한 토큰 · 이미 받은 개인정보 동의 */
-  google?: GoogleAsk
+  /** 처음 쓰는 폰: 수락하며 가입(카카오 · Google) · 이미 확인한 토큰 · 이미 받은 개인정보 동의 */
+  signUp?: AccountAsk
   token?: string | null
   agreed?: boolean
 }) {
@@ -450,7 +450,7 @@ export function InviteAccept(props: {
       <Received
         invites={[open.inv]}
         open={open.key}
-        google={props.google}
+        signUp={props.signUp}
         token={props.token}
         agreed={props.agreed}
         onBack={() => (link ? props.onBack() : setOpen(null))}

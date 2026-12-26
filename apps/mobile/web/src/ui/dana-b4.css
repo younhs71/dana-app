@@ -25,6 +25,8 @@
   --pain-2: #fda956;
   --pain-3: #f17762;
   --pain-ink: #2b241f;
+  --kakao: #fee500;          /* 카카오 로그인 버튼 · 말풍선 칸만(카카오 디자인 가이드, 색 규칙 예외) */
+  --kakao-text: rgba(0, 0, 0, 0.85);
   --paper-2: #f3ebe3;        /* 가라앉은 면 · 꺼진 칸 바탕 */
   --paper-3: #e9e0d6;        /* 꺼진 버튼 면 */
   --surface-raw: #ffffff;

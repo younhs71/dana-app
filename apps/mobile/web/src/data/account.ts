@@ -5,11 +5,16 @@ import { appFeatures } from './localPrefs'
 import { failOf, NeedNetwork } from './people'
 
 /**
- * Google 계정(묶음 IDN-3 · 설계 v4.1 5장, /v1/identity). 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기.
+ * 회원 계정(Google · 카카오, 설계 v4.1 5장 · 9.5절, /v1/identity). 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기.
+ * 한 사람은 둘 가운데 하나로 가입한다. 카카오에서 받는 것은 고유 번호뿐이라 주소가 없다.
  * ID 토큰은 화면 메모리에만 두고 본문으로만 보낸다 — 폰 저장소 · 주소 · 로그에 남기지 않는다.
  */
+export type Provider = 'google' | 'kakao'
+
 export interface AccountStatus {
   linked: boolean
+  /** 없으면 google(카카오를 모르는 서버) */
+  provider?: Provider | null
   /** 가린 주소(mi***@gmail.com) */
   email_hint?: string | null
   linked_at?: string | null
@@ -26,6 +31,8 @@ export type Found =
       last_saved_at: string | null
       old_phone: { last_seen_at: string | null } | null
       email_hint?: string | null
+      /** 확인에 쓴 계정(화면이 붙임) */
+      provider?: Provider
     }
   | { found: 'invite' | 'none'; email_hint?: string | null }
 
@@ -34,17 +41,21 @@ export type FoundRecord = Extract<Found, { found: 'record' }>
 export type SignIn = { token: string; reason: null } | { token: null; reason: AccountReason }
 
 export interface Account {
-  /** 이 폰에서 Google 계정을 쓸 수 있나(클라이언트 ID가 든 APK) */
+  /** 이 폰에서 가입할 수 있나(Google 클라이언트 ID 또는 카카오 앱 키가 든 APK) */
   available(): Promise<boolean>
-  /** 계정 고르는 창 */
-  signIn(): Promise<SignIn>
-  /** 전에 허락한 계정이 있으면 묻지 않고(없으면 null) */
+  /** 카카오 로그인을 쓸 수 있나(앱 키가 든 APK). 아니면 화면은 카카오를 보이지 않는다 */
+  kakao(): Promise<boolean>
+  /** Google 계정 고르는 창 · 카카오톡(없으면 카카오계정 화면) */
+  signIn(provider?: Provider): Promise<SignIn>
+  /** Google만: 전에 허락한 계정이 있으면 묻지 않고(없으면 null) */
   silent(): Promise<string | null>
-  /** 폰의 자동 선택 지우기(연결 끊기 · 다른 계정 고르기) */
+  /** 폰의 Google 자동 선택 지우기(연결 끊기 · 다른 계정 고르기) */
   forget(): Promise<void>
   status(): Promise<AccountStatus>
+  /** 토큰을 준 쪽(providerOf)으로 잇는다 */
   link(token: string): Promise<AccountStatus>
-  unlink(): Promise<void>
+  /** 카카오면 카카오 쪽 연결도 함께 끊는다 */
+  unlink(provider?: Provider): Promise<void>
   /** switchTo: 이미 사람이 있는 폰에서 '예전 기록으로 가기'(AC2) */
   preview(token: string, switchTo?: boolean): Promise<Found>
   restore(ticket: string): Promise<{ person_id: string; role: string }>
@@ -57,18 +68,20 @@ export interface Account {
 const KNOWN = 'dana.account'
 export function knownAccount(me: string | null): AccountStatus | null {
   const v = getFor(KNOWN, me)
-  return v ? { linked: v === '1' } : null
+  if (!v) return null
+  return v === 'kakao' ? { linked: true, provider: 'kakao' } : { linked: v === '1' }
 }
-export const noteAccount = (me: string, linked: boolean) => setFor(KNOWN, me, linked ? '1' : '0')
+export const noteAccount = (me: string, linked: boolean, provider?: Provider | null) =>
+  setFor(KNOWN, me, !linked ? '0' : provider === 'kakao' ? 'kakao' : '1')
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
 export const ACCOUNT_ERRORS: Record<string, string> = {
-  IDN0001: 'Google 확인이 안 됐어요. 다시 눌러 주세요',
-  IDN0002: '이 Google 계정에 다른 다나 기록이 있어요',
-  IDN0003: '이 기록은 다른 Google 계정으로 가입돼 있어요',
+  IDN0001: '계정 확인이 안 됐어요. 다시 눌러 주세요',
+  IDN0002: '이 계정에 다른 다나 기록이 있어요',
+  IDN0003: '이미 가입돼 있어요',
   IDN0004: '확인 시간이 지났어요. 다시 눌러 주세요',
-  IDN0005: '아직 Google 가입을 준비하고 있어요',
+  IDN0005: '아직 가입을 준비하고 있어요',
   IDN0006: '가족 연결 중에는 끊을 수 없어요',
   IDN0007: '아이 폰은 가입하지 않아도 돼요',
 }
@@ -90,18 +103,23 @@ export class AccountError extends Error {
   }
 }
 
-/** ID 토큰 안의 주소(OGW '내 Google 주소' 표시용, 저장하지 않음). 읽을 수 없으면 빈 글 */
-export function emailOf(token: string): string {
+/** ID 토큰 안의 글 한 칸(저장하지 않음, 믿을지는 서버가 정한다). 읽을 수 없으면 빈 글 */
+function claimOf(token: string, key: 'email' | 'iss'): string {
   try {
     const body = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    const email = (JSON.parse(atob(body)) as { email?: unknown }).email
-    return typeof email === 'string' ? email : ''
+    const v = (JSON.parse(atob(body)) as Record<string, unknown>)[key]
+    return typeof v === 'string' ? v : ''
   } catch {
     return ''
   }
 }
+/** OGW '내 Google 주소' 표시용 */
+export const emailOf = (token: string) => claimOf(token, 'email')
+/** 토큰을 준 쪽: 카카오 발급이면 kakao, 나머지는 google */
+export const providerOf = (token: string): Provider =>
+  claimOf(token, 'iss') === 'https://kauth.kakao.com' ? 'kakao' : 'google'
 
-/** 서버가 아직 Google 가입을 안 켬(IDN0005) — 가입을 건너뛰고 예전 길로 */
+/** 서버가 아직 가입을 안 켬(IDN0005) — 가입을 건너뛰고 예전 길로 */
 export const isOff = (e: unknown) => e instanceof AccountError && e.code === 'IDN0005'
 
 export function serverAccount(call: Call): Account {
@@ -113,18 +131,32 @@ export function serverAccount(call: Call): Account {
     return r.data
   }
   return {
-    available: async () => Boolean((await appFeatures())?.account),
-    async signIn() {
-      const r = await DanaCore.accountSignIn().catch(() => ({ idToken: null, reason: 'error' as const }))
+    async available() {
+      const f = await appFeatures()
+      return Boolean(f?.account || f?.kakao)
+    },
+    kakao: async () => Boolean((await appFeatures())?.kakao),
+    async signIn(provider = 'google') {
+      const open = provider === 'kakao' ? DanaCore.kakaoSignIn() : DanaCore.accountSignIn()
+      const r = await open.catch(() => ({ idToken: null, reason: 'error' as const }))
       return r.idToken ? { token: r.idToken, reason: null } : { token: null, reason: r.reason ?? 'error' }
     },
     silent: async () => (await DanaCore.accountSilent().catch(() => null))?.idToken ?? null,
     forget: () => DanaCore.accountSignOut().catch(() => undefined),
     status: () => send('GET', '/v1/identity'),
-    link: (id_token) => send('POST', '/v1/identity/google', { id_token }),
-    unlink: () => send<AccountStatus>('DELETE', '/v1/identity/google').then(() => undefined),
-    preview: (id_token, switchTo) =>
-      send('POST', '/v1/identity/restore/preview', { id_token, ...(switchTo ? { switch: true } : {}) }),
+    link: (id_token) => send('POST', `/v1/identity/${providerOf(id_token)}`, { id_token }),
+    async unlink(provider = 'google') {
+      await send<AccountStatus>('DELETE', `/v1/identity/${provider}`)
+      // 카카오 쪽은 못 끊어도(인터넷 · 지난 로그인) 다나에서는 이미 끊겼다
+      if (provider === 'kakao') await DanaCore.kakaoUnlink().catch(() => undefined)
+    },
+    async preview(id_token, switchTo) {
+      const f = await send<Found>('POST', '/v1/identity/restore/preview', {
+        id_token,
+        ...(switchTo ? { switch: true } : {}),
+      })
+      return f.found === 'record' ? { ...f, provider: providerOf(id_token) } : f
+    },
     restore: (ticket) => send('POST', '/v1/identity/restore', { ticket }),
   }
 }
@@ -134,6 +166,7 @@ const noServer = () => Promise.reject(new NeedNetwork('서버 없음'))
 /** 브라우저(서버 없음): Google 창이 없는 폰과 같다 */
 export const offlineAccount: Account = {
   available: async () => false,
+  kakao: async () => false,
   signIn: async () => ({ token: null, reason: 'not_ready' }),
   silent: async () => null,
   forget: async () => undefined,
@@ -144,21 +177,30 @@ export const offlineAccount: Account = {
   restore: noServer,
 }
 
+/** 서명이 없는 견본(발급한 곳만 적음) */
+const DEMO_TOKEN: Record<Provider, string> = {
+  google: 'demo',
+  kakao: `demo.${btoa('{"iss":"https://kauth.kakao.com"}')}.demo`,
+}
+
 /**
  * 화면 캡처 · 시험용(?demo): 서버에 아무것도 만들지 않는 고정 답.
- * ?account=record 쓰던 기록 있음(O03r) · taken 다른 기록에 묶인 계정(AC2) · off 가입 전(X7p 계정 줄 → AC1)
+ * ?account=record 쓰던 기록 있음(O03r) · taken 다른 기록에 묶인 계정(AC2) · off 가입 전(X7p 계정 줄 → AC1) ·
+ * kakao 카카오로 가입한 사람(X7gk). 뒤에 -google을 붙이면 카카오가 없는 APK(예: off-google)
  */
-export function demoAccount(kind: string | null): Account {
+export function demoAccount(query: string | null): Account {
   const DAY = 24 * 60 * 60 * 1000
+  const [kind, only] = (query ?? '').split('-')
   const status: AccountStatus = {
     linked: kind !== 'off' && kind !== 'taken',
-    email_hint: 'mi***@gmail.com',
+    ...(kind === 'kakao' ? { provider: 'kakao' as const } : { email_hint: 'mi***@gmail.com' }),
     linked_at: '2026-12-25T03:00:00Z',
   }
   return {
     ...offlineAccount,
     available: async () => true,
-    signIn: async () => ({ token: 'demo', reason: null }),
+    kakao: async () => only !== 'google',
+    signIn: async (provider = 'google') => ({ token: DEMO_TOKEN[provider], reason: null }),
     status: async () => status,
     link: async () => {
       if (kind === 'taken') throw new AccountError('IDN0002', true)

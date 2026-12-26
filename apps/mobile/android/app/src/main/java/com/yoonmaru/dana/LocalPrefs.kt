@@ -15,8 +15,6 @@ object LocalPrefs {
     val KEYS = setOf("capture_block", "ring", "pre_min", "again_min", "family_phones", "seen_news", "seen_help")
     val ALARM_KEYS = setOf("ring", "pre_min", "again_min")
     val RINGS = setOf("sv", "v", "s")
-    val PRE_MINS = setOf(5, 10, 15, 30)
-    val AGAIN_MINS = setOf(15, 30, 60)
 
     fun get(context: Context, key: String): String? =
         runCatching { DanaDb.get(context).metaGet("local.$key") }.getOrNull()
@@ -31,8 +29,10 @@ object LocalPrefs {
 
     fun ring(context: Context): String = get(context, "ring")?.takeIf { it in RINGS } ?: "sv"
 
-    fun preMinutes(context: Context): Int = get(context, "pre_min")?.toIntOrNull()?.takeIf { it in PRE_MINS } ?: 10
+    /** 미리 · 다시 알림에서 고를 수 있는 분은 운영 설정값(Knobs) */
+    fun preMinutes(context: Context, knobs: Knobs): Int =
+        Knobs.pick(get(context, "pre_min")?.toIntOrNull(), knobs.preMins, 10)
 
-    fun againMinutes(context: Context): Int =
-        get(context, "again_min")?.toIntOrNull()?.takeIf { it in AGAIN_MINS } ?: 15
+    fun againMinutes(context: Context, knobs: Knobs): Int =
+        Knobs.pick(get(context, "again_min")?.toIntOrNull(), knobs.againMins, 15)
 }
