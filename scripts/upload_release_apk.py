@@ -21,6 +21,9 @@ import urllib.error
 import urllib.request
 import uuid
 
+# 서버 응답의 status → 배포 기록에 남길 말
+STATUS_WORD = {"live": "올리고 바로 공개함", "pending": "대기로 올림"}
+
 
 def apksigner() -> str:
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
@@ -97,7 +100,8 @@ def main() -> int:
     )
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
-            print(f"APK 판 {code} 대기로 올림({r.status}) · 크기 {len(data) / 1_000_000:.1f}MB", file=sys.stderr)
+            done = STATUS_WORD.get(json.loads(r.read()).get("status", ""), "올림(상태 모름)")
+            print(f"APK 판 {code} {done}({r.status}) · 크기 {len(data) / 1_000_000:.1f}MB", file=sys.stderr)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
         code_ = (json.loads(body) if body.startswith("{") else {}).get("code", "")

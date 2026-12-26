@@ -199,7 +199,7 @@ ACTION_WORD: dict[str, tuple[str, str]] = {
     "add_to_sheet": ("진료 한 장에 넣기", "진료 한 장(visit_sheet)"),
     "open_records": ("지난 기록 보기", "없음"),
     "open_night_close": ("밤 정리(S8)", "아픈 곳 기록(symptom_record) · 괜찮은 날(no_symptom_day)"),
-    "pause_alarm": ("알림 쉬기(M10)", "약 알림 쉬기(med_pause)"),
+    "pause_alarm": ("알림 쉬기(M10)", "약 알림 쉬기(med_pause · med_pause_time)"),
     "add_med": ("약 추가(MN1)", "약 묶음(med_bundle)"),
     "stop_med": ("그만 먹기(M9)", "약마다 끝나는 날(schedule_item.ends_date)"),
     "open_sheet": ("한 장 보기(X9)", "없음"),

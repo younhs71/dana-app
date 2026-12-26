@@ -58,20 +58,24 @@ object Convert {
         .map { it.trim() }
         .filter { it.isNotEmpty() }
 
+    private val CREATED = Regex("""^CREATE (?:UNIQUE )?(TABLE|INDEX) (\w+)(?: ON (\w+))?""")
+
+    /** 만든 글을 견줄 수 있게: SQLite는 IF NOT EXISTS를 떼고 저장한다 */
+    private fun plain(sql: String) = sql.replace("IF NOT EXISTS ", "").replace(Regex("""\s+"""), " ").trim()
+
     /**
-     * 새 APK에서 스키마가 바뀌었을 때 비우고 다시 만들 사본 표: 지금 폰에 있는 표의 모양(CREATE 문)이 새 스키마와 다른 것만.
-     * 모양이 그대로인 표는 남긴다 — 동의 전이라 이 폰에만 있는 기록이나 아직 못 올린 기록이 화면에서 사라지지 않게(실사용 데이터 보호).
-     * have: sqlite_master의 표 이름 → CREATE 문(SQLite는 'IF NOT EXISTS'를 빼고 저장한다)
+     * 폰에 있는 사본 표(stored: 이름 → 만든 글)와 새 schema.sql의 차이가 '새 표가 더해진 것'뿐인가.
+     * 표나 색인 하나라도 글이 달라졌으면(칸 · 조건 바뀜) false — 예전처럼 비우고 다시 받는다.
      */
-    fun tablesToRebuild(tables: Collection<String>, statements: List<String>, have: Map<String, String>): List<String> {
-        fun shape(sql: String) = sql.replace("IF NOT EXISTS ", "").replace(Regex("\\s+"), " ").trim()
-        return tables.filter { t ->
-            val now = have[t] ?: return@filter false
-            val want = statements.firstOrNull { it.startsWith("CREATE TABLE IF NOT EXISTS $t (") }
-            want == null || shape(want) != shape(now)
+    fun onlyAdds(stored: Map<String, String>, statements: List<String>, copies: Set<String>): Boolean {
+        val had = copies.filter { it in stored }.toSet()
+        if (had.isEmpty()) return false
+        val want = statements.map(::plain).mapNotNull { s ->
+            CREATED.find(s)?.let { m -> Triple(m.groupValues[2], m.groupValues[3].ifEmpty { m.groupValues[2] }, s) }
         }
+        return want.filter { it.second in had }.all { (name, _, s) -> stored[name]?.let(::plain) == s }
     }
 
-    /** schema.sql 첫 줄의 해시. 바뀌면 사본을 처음부터 다시 받는다 */
+    /** schema.sql 첫 줄의 해시. 바뀌면 사본 표를 다시 받는다 */
     fun schemaHash(sql: String): String = sql.lineSequence().first().substringAfter("schema-hash:").trim()
 }

@@ -58,6 +58,35 @@ class DosePlannerTest {
         assertEquals(1, DosePlanner.plan(sat, seoul, listOf(morning), emptyMap(), emptyList(), listOf(all)).size)
     }
 
+    /** M10 시간 묶음 쉬기: 같은 때 약은 처방 묶음을 넘어 모두 쉬고, 다른 때는 그대로 울린다 */
+    @Test
+    fun pausedTimeCell_acrossBundles() {
+        val other = morning.copy(id = "s3", bundleId = "b9")
+        val dinner = morning.copy(id = "s4", slot = "dinner")
+        val list = listOf(morning, other, dinner, fixed)
+        fun left(p: DosePlanner.TimePause, day: LocalDate = fri) =
+            DosePlanner.plan(day, seoul, list, emptyMap(), emptyList(), emptyList(), listOf(p)).map { it.scheduleId }
+        assertEquals(listOf("s2", "s4"), left(DosePlanner.TimePause("morning", null, fri, fri)))
+        assertEquals(4, left(DosePlanner.TimePause("morning", null, fri, fri), sat).size)
+        assertEquals(listOf("s1", "s3", "s4"), left(DosePlanner.TimePause(null, LocalTime.of(14, 0), fri, sat)))
+        // 칸이 빈 줄은 아무것도 끄지 않는다
+        assertEquals(4, left(DosePlanner.TimePause(null, null, fri, sat)).size)
+    }
+
+    /** 폰 DB: 새 표만 더해지면 사본을 비우지 않고, 칸이 바뀌면 예전처럼 비운다 */
+    @Test
+    fun schema_onlyAdds() {
+        val a = "CREATE TABLE IF NOT EXISTS a (\n  id TEXT PRIMARY KEY\n)"
+        val ix = "CREATE INDEX IF NOT EXISTS ix_a ON a (id)"
+        val b = "CREATE TABLE IF NOT EXISTS b (id TEXT PRIMARY KEY)"
+        val stored = mapOf("a" to a.replace("IF NOT EXISTS ", ""), "ix_a" to ix.replace("IF NOT EXISTS ", ""))
+        val copies = setOf("a", "b")
+        assertTrue(Convert.onlyAdds(stored, listOf(a, ix, b), copies))
+        assertFalse(Convert.onlyAdds(stored, listOf(a.replace("KEY", "KEY,\n  x TEXT"), ix, b), copies))
+        assertFalse(Convert.onlyAdds(stored, listOf(a, ix.replace("(id)", "(x)"), b), copies))
+        assertFalse(Convert.onlyAdds(emptyMap(), listOf(a, ix, b), copies)) // 처음 깔았을 때
+    }
+
     @Test
     fun titleHasNoMedicineName() {
         assertEquals("여남이: 아침 약 시간이에요", DosePlanner.title("morning"))

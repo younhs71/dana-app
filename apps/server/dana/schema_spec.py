@@ -642,6 +642,21 @@ TABLES = [
         ],
     ),
     (
+        "med_pause_time",
+        "시간 묶음 알림 쉬기",
+        "C 약",
+        "아침 · 저녁 같은 시간 묶음의 알림을 정한 기간 쉼(처방 묶음을 넘어 같은 때 약 모두). 모든 약 쉬기는 med_pause",
+        "full",
+        "Y",
+        [
+            ("slot", "쉬는 시간 칸(직접 시각이면 비움)", "text", False, "null", "CHECK", "T", "M10"),
+            ("fixed_time", "쉬는 직접 시각(시간 칸이면 비움)", "time", False, "null", "slot과 하나만", "T", "M10"),
+            ("starts_date", "쉬기 시작", "date", True, "", "", "T", "M10"),
+            ("ends_date", "쉬기 끝(그날까지)", "date", True, "", "", "T", "M10"),
+            ("reason", "왜", "bytea", False, "null", "", "E", "M10"),
+        ],
+    ),
+    (
         "room_read",
         "대화방 읽음",
         "E 대화",
@@ -1055,6 +1070,7 @@ ENUMS = {
     ("med_bundle", "status"): ("active", "ended"),
     ("medication", "source"): ("photo", "registry", "manual"),
     ("dose_schedule", "slot"): ("before_breakfast", "morning", "lunch", "dinner", "bedtime"),
+    ("med_pause_time", "slot"): ("before_breakfast", "morning", "lunch", "dinner", "bedtime"),
     ("dose_schedule", "meal"): ("before", "after", "between", "any"),
     ("dose_schedule", "repeat_kind"): (
         "daily",
@@ -1130,6 +1146,7 @@ HEALTH = {
     "no_symptom_day",
     "health_log",
     "med_pause",
+    "med_pause_time",
     "chat_message",
     "visit",
     "visit_sheet",

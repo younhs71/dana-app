@@ -1,4 +1,4 @@
-"""진료 한 장 ③ 눈여겨볼 기록 · ④ 의사에게 물어볼 것(명세 v4.88 · 요구사항 FR-VIS-007 · 데이터 사전 v4.34).
+"""진료 한 장 ③ 눈여겨볼 기록 · ④ 의사에게 물어볼 것(명세 v4.88 · 요구사항 FR-VIS-007 · 데이터 사전 v4.36).
 
 더하기만(실사용 중 — 기존 표 · 줄 · 칸 값은 바꾸지 않는다, 이관 없음):
 - 새 표 visit_sheet_record: 한 장에 넣은 몸 기록(기록은 그대로, 가리키기만)
@@ -7,15 +7,15 @@
 
 내리기(downgrade)는 새 표가 비어 있을 때만 한다(실사용 데이터 보호).
 
-Revision ID: 0065
-Revises: 0063
+Revision ID: 0066
+Revises: 0065
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0065"
-down_revision = "0063"
+revision = "0066"
+down_revision = "0065"
 branch_labels = None
 depends_on = None
 
@@ -64,6 +64,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     for name in _NEW:
         if op.get_bind().execute(sa.select(sa.literal(1)).select_from(sa.table(name)).limit(1)).first() is not None:
-            raise RuntimeError(f"0065 내리기 멈춤: 이미 쓰인 줄이 있음 ({name})")
+            raise RuntimeError(f"0066 내리기 멈춤: 이미 쓰인 줄이 있음 ({name})")
     for name in reversed(_NEW):
         op.drop_table(name)

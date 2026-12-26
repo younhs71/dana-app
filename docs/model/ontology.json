@@ -17,7 +17,7 @@
     {"id": "change", "ko": "약 바뀐 날", "tables": ["med_change"], "desc": "용량·시각 바뀐 이력(서버가 남김)."},
     {"id": "prn", "ko": "필요할 때 약", "tables": ["prn_rule", "prn_dose"], "desc": "안내용 규칙과 먹은 기록(회차 없음)."},
     {"id": "occurrence", "ko": "회차", "tables": ["dose_occurrence", "dose_exception"], "desc": "일정+날짜로 정해지는 한 번의 복용과 결과."},
-    {"id": "pause", "ko": "알림 쉬기", "tables": ["med_pause"], "desc": "정한 기간 알림을 쉼."},
+    {"id": "pause", "ko": "알림 쉬기", "tables": ["med_pause", "med_pause_time"], "desc": "정한 기간 알림을 쉼(모든 약 · 처방 묶음 · 아침/저녁 같은 시간 묶음)."},
     {"id": "alert_pref", "ko": "알림 받기", "tables": ["alert_pref"], "desc": "보호자마다 매번·놓쳤을 때·안 받음, 푸시·알람."},
     {"id": "setting", "ko": "설정", "tables": ["person_setting", "device_setting"], "desc": "사람·폰별 알림·글자 크기 등."},
     {"id": "place", "ko": "아픈 곳", "tables": ["symptom_place"], "desc": "사용자가 만든 목록."},

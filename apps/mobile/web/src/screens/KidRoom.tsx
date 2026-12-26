@@ -2,7 +2,16 @@ import { isPainCheck } from '../data/painCheck'
 import { isMediaNote } from '../data/symptomMedia'
 import { RoleGuide } from './RoleGuide'
 import { useEffect, useState, type ReactNode } from 'react'
-import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
+import {
+  nameOf,
+  RECENT,
+  useApp,
+  useCanWrite,
+  useRelationName,
+  useRows,
+  useWriteState,
+  useWriterName,
+} from '../app/context'
 import { now as nowMs, nowDate } from '../app/clock'
 import { josa } from '../app/josa'
 import { markRead, oneAlertEach } from '../data/reads'
@@ -41,6 +50,7 @@ export function KidRoom(props: {
   const kid = app.person!
   const kidName = nameOf(app.persons, kid)
   const writerName = useWriterName(kid)
+  const relationName = useRelationName(kid)
   const me = nameOf(app.everybody, app.me) || '보호자'
   const links = useRows('care_link', { person_id: kid })
   const call = String(links.find((l) => l.guardian_id === app.me && !l.deleted_at)?.guardian_name ?? '') || me
@@ -64,6 +74,8 @@ export function KidRoom(props: {
   // 다음 물음: 아직 오지 않은 회차(지난 회차는 대화에 이미 물음이 있음)
   const next = nextDose(doses.filter((d) => localToDate(d.movedAt ?? d.plannedAt).getTime() > nowMs()))
   const [sheet, setSheet] = useState<'F3b' | 'F4' | null>(null)
+  // 명세 F3: 대신 적기(상태기록)는 '대신 적기'가 켜진 보호자에게만(D-1226-28). 응원은 누구나
+  const can = useCanWrite(kid)
   // S10g: 위험 카드의 '아플 때 카드' → 보호자 폰 아플 때 카드
   const [sick, setSick] = useState(false)
   const night = nowDate().getHours() >= 21 || nowDate().getHours() < 6
@@ -188,7 +200,7 @@ export function KidRoom(props: {
         m.sender_kind === 'system' ? (
           <p className="pill-note">
             {newsTitle(m.body)}
-            {lineBy(m, kid, writerName)}
+            {lineBy(m, kid, relationName)}
           </p>
         ) : mine || m.sender_kind === 'guardian' ? (
           <div className="kid-answer mine">
@@ -266,19 +278,25 @@ export function KidRoom(props: {
       <button className="btn l primary" data-testid="F3-ack" onClick={ackRisk}>
         확인했어요
       </button>
-      <p className="foot-note mid">누르면 위 카드가 접히고 대신 적기 · 응원 보내기가 다시 보여요</p>
+      <p className="foot-note mid">
+        {can
+          ? '누르면 위 카드가 접히고 대신 적기 · 응원 보내기가 다시 보여요'
+          : '누르면 위 카드가 접히고 응원 보내기가 다시 보여요'}
+      </p>
     </div>
   ) : (
     <div className="room-foot">
       <div className="btn-row">
-        <button className="btn l primary" data-testid="F3-record" onClick={() => setSheet('F3b')}>
-          {kidName} 상태기록
-        </button>
-        <button className="btn l" data-testid="F3-talk" onClick={() => setSheet('F4')}>
+        {can && (
+          <button className="btn l primary" data-testid="F3-record" onClick={() => setSheet('F3b')}>
+            {kidName} 상태기록
+          </button>
+        )}
+        <button className={can ? 'btn l' : 'btn l primary'} data-testid="F3-talk" onClick={() => setSheet('F4')}>
           대화하기
         </button>
       </div>
-      <p className="foot-note">상태기록은 &lsquo;{call}가 대신&rsquo;으로 남아요</p>
+      {can && <p className="foot-note">상태기록은 &lsquo;{call}가 대신&rsquo;으로 남아요</p>}
     </div>
   )
 
@@ -463,6 +481,7 @@ export function ProxySheet(props: {
 export function CheerSheet(props: { kid: string; kidName: string; onClose: () => void; edit: () => void }) {
   const app = useApp()
   const cheers = usePhrases(props.kid, 'cheer').texts
+  const denied = useWriteState(props.kid) === 'no'
   const room = useRows('chat_room', { person_id: props.kid, kind: 'family' })[0]
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
@@ -485,9 +504,11 @@ export function CheerSheet(props: { kid: string; kidName: string; onClose: () =>
   }
   return (
     <Sheet title={`${props.kidName}에게 응원`} onClose={props.onClose} screenId="F4" className="cheer-sheet">
-      <button className="cheer-edit" onClick={props.edit}>
-        응원 문구 고치기 ›
-      </button>
+      {!denied && (
+        <button className="cheer-edit" onClick={props.edit}>
+          응원 문구 고치기 ›
+        </button>
+      )}
       <div className="chips">
         {cheers.map((t, i) => (
           <button

@@ -335,3 +335,42 @@ def test_d112_partial_edit_of_unknown_row_keeps_phone_row(family):  # noqa: ANN0
     res = mom.push(up("symptom_record", {"id": nid(), "duration_min": 30, "duration_unknown": False}, 1))
     assert res[0]["status"] == "forbidden"
     assert res[0].get("message") == "not_on_server" and "missing" not in res[0]
+
+
+def test_time_cell_pause_across_bundles(family):  # noqa: ANN001
+    """M10 '아침 묶음' 쉬기: 처방 묶음이 달라도 같은 때 약은 모두 쉬고, 저녁은 그대로. 칸이 둘 다/하나도 없으면 거절"""
+    from datetime import date, timedelta
+    from zoneinfo import ZoneInfo
+
+    from dana.access import bypass
+    from dana.plan import plan
+
+    today, day = date.today(), date.today().isoformat()
+    mom, kid = family["mom"], family["kid"]
+    consent_all(mom, kid, child=True)
+    for slot, fixed in (("morning", None), ("morning", None), ("dinner", None), (None, "13:30")):
+        b = nid()
+        mom.push(up("med_bundle", {"id": b, "person_id": kid, "kind": "bundle", "name": "묶음", "status": "active"}))
+        row = {"id": nid(), "person_id": kid, "bundle_id": b, "slot": slot, "fixed_time": fixed, "meal": "any"}
+        res = mom.push(up("dose_schedule", {**row, "alert_mode": "sound", "starts_date": day}))
+        assert res[0]["status"] == "ok", res
+
+    def left(on: date) -> list[str]:
+        with _db() as s, bypass(s):
+            return [p.slot or "13:30" for p in plan(s, kid, on, ZoneInfo("Asia/Seoul"))]
+
+    assert left(today) == ["morning", "morning", "13:30", "dinner"]
+    base = {"person_id": kid, "starts_date": day, "ends_date": day, "reason": "검사 전 금식"}
+    pause = {"id": nid(), **base, "slot": "morning", "fixed_time": None}
+    assert mom.push(up("med_pause_time", pause))[0]["status"] == "ok"
+    assert left(today) == ["13:30", "dinner"]
+    assert left(today + timedelta(days=1)) == ["morning", "morning", "13:30", "dinner"]
+    at = {"id": nid(), **base, "slot": None, "fixed_time": "13:30"}
+    assert mom.push(up("med_pause_time", at))[0]["status"] == "ok"
+    assert left(today) == ["dinner"]
+    got = next(r for r in rows_of(mom.pull_all(), "med_pause_time") if r["id"] == at["id"])
+    assert got["fixed_time"] == "13:30" and got["reason"] == "검사 전 금식"
+    for bad in ({"slot": None, "fixed_time": None}, {"slot": "dinner", "fixed_time": "13:30"}):
+        assert mom.push(up("med_pause_time", {"id": nid(), **base, **bad}))[0]["status"] == "invalid"
+    dad, _ = _dad(family, "view")
+    assert dad.push(up("med_pause_time", {**pause, "id": nid()}))[0]["status"] == "forbidden"
