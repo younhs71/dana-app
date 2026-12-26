@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReportLink } from './Help'
-import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, RECENT, useApp, useRows, useWriterName, useCanWrite } from '../app/context'
 import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
@@ -45,6 +45,7 @@ import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
 import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
+import { putRecords, recordsOfQuestion } from '../data/sheetItems'
 import { bodyAskOf } from '../data/scenarioRun'
 import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, painCheckOf } from '../data/painCheck'
 
@@ -113,7 +114,7 @@ export function ChatRoom(props: {
   /** SC03 시간 바꾸기 → M7(그 일정의 시각 카드) */
   openTime?: (scheduleIds: string[]) => void
   /** C11 '내일 진료' · SC14 → X9 보여 줄 한 장 */
-  openSheet?: (visitId: string) => void
+  openSheet?: (visitId?: string) => void
   /** F4 응원 문구 고치기 › → F6 */
   phrases?: () => void
   /** '초대를 수락했어요' 소식: 아직 확인 전인 초대면 [확인하기] → 마지막 확인(ACK) */
@@ -158,6 +159,7 @@ export function ChatRoom(props: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.store, app.person])
+  const canWrite = useCanWrite()
   const buttonsOf = (m: Row): ScenarioButton[] =>
     scenarioButtons(String(m.scenario_code ?? ''), scenarioDefs.find((d) => d.code === m.scenario_code)?.buttons)
   async function answer(m: Row, b: ScenarioButton) {
@@ -199,6 +201,12 @@ export function ChatRoom(props: {
     // SC14 볼게요 · SC09 한 장 보기 → 다음 진료의 보여 줄 한 장(X9). 진료가 없으면 진료(X2)
     if ((b.action === 'open_visit' || b.action === 'open_sheet') && nextVisit && props.openSheet)
       return props.openSheet(String(nextVisit.id))
+    // SC05 넣어 둘게요 · SC16 진료 한 장에 넣기 → 그 물음이 말한 기록을 다음 한 장에 넣고 한 장(X9)을 연다
+    if (b.action === 'add_to_sheet' && app.person) {
+      // 보기만 하는 보호자는 넣지 않고 한 장만 연다
+      if (canWrite && (await putRecords(app.store, app.person, await recordsOfQuestion(app.store, m)))) app.bump()
+      if (props.openSheet) return props.openSheet()
+    }
     const to = ACTION_GO[b.action]
     if (to) props.go(to)
   }

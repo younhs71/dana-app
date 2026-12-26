@@ -1,6 +1,7 @@
 import { lastedText } from './lasted'
 import type { Row } from '../bridge/core'
 import type { Store } from './store'
+import { hasSheetItems, SHEET_QUESTION, SHEET_RECORD } from './sheetItems'
 import { localDay, sev } from '../app/time'
 import { nowDate } from '../app/clock'
 
@@ -26,6 +27,8 @@ export const EXPORT_TABLES = [
   'health_log',
   'visit',
   'visit_sheet',
+  'visit_sheet_record',
+  'visit_sheet_question',
 ] as const
 
 const DROP = new Set(['seq', 'version', 'updated_device', 'deleted_at', 'name_idx', 'registry_idx', 'photo_key'])
@@ -36,7 +39,10 @@ function clean(r: Row): Record<string, unknown> {
 
 export async function collect(store: Store, person: string): Promise<Record<string, Record<string, unknown>[]>> {
   const out: Record<string, Record<string, unknown>[]> = {}
+  const items = await hasSheetItems(store)
   for (const t of EXPORT_TABLES) {
+    // 옛 APK에는 진료 한 장 표 두 개가 없다 → 나머지만 내보낸다
+    if (!items && (t === SHEET_RECORD || t === SHEET_QUESTION)) continue
     const where = t === 'person' ? { id: person } : { person_id: person }
     out[t] = (await store.select(t, where, undefined, 100000)).filter((r) => !r.deleted_at).map(clean)
   }
@@ -116,6 +122,8 @@ export function toCsv(data: Record<string, Record<string, unknown>[]>): string {
       [v.hospital, v.dept, v.memo].filter(Boolean).map(String).join(' · '),
       '',
     ])
+  for (const q of data.visit_sheet_question ?? [])
+    lines.push([localDay(q.added_at), time(q.added_at), '의사에게 물어볼 것', String(q.body ?? ''), ''])
   lines.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]))
   // 엑셀이 한글을 깨뜨리지 않게 BOM
   return '﻿' + [['날', '시각', '종류', '내용', '누가'], ...lines].map((l) => l.map(cell).join(',')).join('\r\n')

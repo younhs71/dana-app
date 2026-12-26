@@ -965,9 +965,44 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
   await page.getByTestId('HX-tab-pain').click()
   await click('30일', true)
   await click('진료 한 장에 넣기')
-  await click('보여 줄 한 장 지금 보기')
   await long('X9')
-  await click('뒤로')
+  // X9 ③ 눈여겨볼 기록 · ④ 의사에게 물어볼 것(명세 v4.88): 넣은 것이 있을 때 · X9q 적기 · X9r 빼기
+  await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const person_id = d.app.me
+    const recs = await d.store.select('symptom_record', { person_id })
+    const pick = async (day, memo, extra) => {
+      const r = recs.find((x) => x.local_date === day)
+      await d.store.write('symptom_record', { id: r.id, memo, ...extra })
+      await d.store.write('visit_sheet_record', {
+        id: crypto.randomUUID(),
+        person_id,
+        record_id: r.id,
+        added_at: new Date().toISOString(),
+      })
+    }
+    await pick('2026-11-28', '자다가 깼어요', { duration_min: 120 })
+    await pick('2026-12-03', '점심 늦게 먹음')
+    await d.store.write('visit_sheet_question', {
+      id: crypto.randomUUID(),
+      person_id,
+      body: '약을 늘린 뒤 낮에 졸려요',
+      added_at: new Date().toISOString(),
+    })
+    d.app.bump()
+  })
+  await page.getByTestId('X9-picks').waitFor({ timeout: 3000 })
+  await page.getByTestId('X9-picks').scrollIntoViewIfNeeded()
+  await long('X9i')
+  await click('＋ 적기')
+  await shot('X9q')
+  await page.keyboard.press('Escape')
+  await page.mouse.click(195, 60)
+  await page.waitForTimeout(200)
+  await page.getByTestId('X9-pick').first().click()
+  await page.waitForTimeout(200)
+  await shot('X9r')
+  await click('그대로 둘게요')
   await click('뒤로')
   await click('뒤로').catch(() => undefined)
   await click('홈', true).catch(() => undefined)

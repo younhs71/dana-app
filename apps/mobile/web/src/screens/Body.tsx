@@ -12,6 +12,7 @@ import { useBack } from '../ui/back'
 import { useLeaveGuard } from '../ui/leave'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet, TestScope } from '../ui/kit'
 import { FamilyCallButton, useFamilyPhones } from './Phones'
+import { PutOnSheet } from './SheetItems'
 import { SickCard, SickCardEdit } from './SickCard'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar } from './Records'
@@ -1285,11 +1286,7 @@ export function DayRecords(props: {
               </p>
               <MediaLine recordId={r.id} media={media.get(r.id)} />
               <div className="r1-acts">
-                {props.visit && (
-                  <button className="btn xs primary-soft" onClick={props.visit}>
-                    진료 한 장에 넣기
-                  </button>
-                )}
+                {props.visit && <PutOnSheet record={r} open={props.visit} />}
                 <button className="btn xs" onClick={() => setEditRec(r)}>
                   고치기
                 </button>
