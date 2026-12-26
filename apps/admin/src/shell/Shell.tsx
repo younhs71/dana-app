@@ -20,6 +20,7 @@ import { Audit } from '../screens/ops/Audit'
 import { Banners } from '../screens/ops/Banners'
 import { Config } from '../screens/ops/Config'
 import { Docs } from '../screens/ops/Docs'
+import { Erased } from '../screens/ops/Erased'
 import { Messages } from '../screens/ops/Messages'
 import { Notices } from '../screens/ops/Notices'
 import { Graph } from '../screens/ops/Graph'
@@ -42,6 +43,7 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   // A6 감사 · 동의(⑩ 문서 판 · 감사 이력) · 코드 · 설정값(⑪) · 메시지(⑫) · 공지(⑬) · 배너(⑭)
   if (parts[0] === 'audit' && parts.length === 1) return <Docs go={go} />
   if (parts[0] === 'audit' && parts[1] === 'log') return <Audit go={go} />
+  if (parts[0] === 'audit' && parts[1] === 'erased') return <Erased go={go} />
   if (parts[0] === 'config') return <Config go={go} />
   if (parts[0] === 'messages') return <Messages go={go} />
   if (parts[0] === 'notices') return <Notices go={go} />

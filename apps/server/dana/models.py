@@ -64,6 +64,8 @@ class Device(Base):
     # A5: 이 폰이 마지막으로 받아 간 약 사전 판(교정표 판 포함 ETag)과 때(기기별 적용 결과)
     dict_etag: Mapped[str | None] = mapped_column(String(40), nullable=True)
     dict_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0062: 사람이 앱을 연 때(알림에서 '먹었어요'를 누른 때도). last_seen_at은 푸시로 저절로 깨어나도 바뀐다
+    last_open_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 0048 공통 4열
     updated_at: Mapped[datetime] = _updated_at()
     created_by: Mapped[str | None] = _created_by()
@@ -905,6 +907,49 @@ class PersonPhoto(Base):
     image: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     bytes_len: Mapped[int] = mapped_column(Integer, default=0)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class PersonErase(Base):
+    """지운 사람 목록(0062, FR-PLT-023): 언제 · 어느 폰 · 방법 · 완전히 지울 때. 이름과 기록 내용은 두지 않는다.
+    운영 화면은 이 줄만 보여 준다. 사람 줄처럼 남는다"""
+
+    __tablename__ = "person_erase"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), unique=True)
+    # 지운 폰(오래 안 써서 서버가 지웠으면 비움)
+    device_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("device.id"), nullable=True)
+    # self(스스로) / guardian(챙기던 가족이) / idle(오래 안 씀)
+    method: Mapped[str] = mapped_column(String(20))
+    erased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # 지울 때 화면에 보여 준 '완전히 지워지는 날'. 실제로 지운 때는 purged_at
+    purge_after: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class PersonIdle(Base):
+    """오래 안 써서 알리는 중인 환자(0062, N4i · dana/idle.py). 누가 다나를 열면 줄을 지워 처음부터 다시 센다.
+    *_seq는 알림 글의 순번 — 폰이 그 순번까지 받아 갔으면(last_pull_seq) 알림이 닿은 것"""
+
+    __tablename__ = "person_idle"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), unique=True)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    first_seq: Mapped[int] = mapped_column(BigInteger)
+    first_reached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    second_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    second_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    second_reached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ping_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

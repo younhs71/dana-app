@@ -30,6 +30,9 @@ export function Docs({ go }: { go: (to: string) => void }) {
       <Link className="a-link a-link-top" to="/audit/log" go={go}>
         감사 이력 ›
       </Link>
+      <Link className="a-link a-link-top" to="/audit/erased" go={go}>
+        지운 사람 ›
+      </Link>
       {failed && <p className="a-error">문서 판을 받지 못했어요</p>}
       <section className="a-panel" aria-label="문서 판">
         <h2 className="a-h2">문서 판 (조회)</h2>

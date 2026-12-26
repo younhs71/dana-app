@@ -74,6 +74,8 @@ class Actor:
     notify: set[str] = field(default_factory=set)
     # ⑧(A3): 보호자가 대신 적어 닫은 물음 — 그 사람 id → 사건 키. 요청 끝에 그 사람 폰에 동기화 신호
     closed: dict[str, list[str]] = field(default_factory=dict)
+    # 챙기던 환자가 없어진 보호자인가(was_guardian을 요청마다 한 번만, sync가 채움)
+    left: bool | None = None
 
     @property
     def is_child_phone(self) -> bool:
@@ -97,6 +99,18 @@ class Actor:
         """새로 만든 사람을 이번 요청에서 바로 쓸 수 있게(RLS 세션 값도 갱신)."""
         self.allowed[person_id] = perm
         set_session(db, person_ids=set(self.allowed), me=self.person_id, device=self.device_id)
+
+
+def was_guardian(db: Session, person_id: str) -> bool:
+    """다른 사람을 챙기던 보호자였나(끊긴 챙김 관계만 남음). 자기 기록으로 시작한 환자는 아니다.
+    환자가 없어져도 보호자 폰은 보호자 폰이다(설계 v4.3 0장 R-01, G5e)"""
+    from .people import is_patient
+
+    cl = TABLES["care_link"]
+    q = sa.select(cl.c.id).where(cl.c.guardian_id == person_id, cl.c.person_id != person_id).limit(1)
+    with bypass(db):
+        was = db.execute(q).first() is not None
+    return was and not is_patient(db, person_id)
 
 
 def load_actor(db: Session, device: Device) -> Actor:

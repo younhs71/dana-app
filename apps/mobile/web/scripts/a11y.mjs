@@ -190,6 +190,11 @@ for (const [row, id] of [
   if (!(await page.locator(`[data-testid$="X7p-${row}"]`).count())) continue // 보호자 폰엔 병 줄 없음
   await tid(`X7p-${row}`)
   await scan(id)
+  if (id === 'X7e') {
+    await click('다음')
+    await scan('X7e2')
+    await click('그대로 둘게요')
+  }
   await click('뒤로')
 }
 await tid('X7p-phones')

@@ -35,6 +35,17 @@ export const getAudit = (q: { days?: number; action?: string; admin?: string }) 
   return call<AuditList>(`/audit${s ? `?${s}` : ''}`)
 }
 
+export type ErasedRow = {
+  person: string
+  device: string | null
+  method: string
+  method_word: string
+  erased_at: string
+  purge_after: string
+  purged_at: string | null
+}
+export const getErased = () => call<{ items: ErasedRow[] }>('/erased')
+
 export type PolicyDoc = {
   kind: string
   kind_word: string

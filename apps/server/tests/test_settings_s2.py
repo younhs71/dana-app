@@ -14,7 +14,7 @@ from .test_settings_s0 import _put
 
 def test_privacy_doc_default_unchanged(client):
     d = client.get("/v1/docs/privacy").json()
-    assert "30일 안에 서버에서 지워요" in d["body"]
+    assert "30일 동안 가려 두었다가" in d["body"] and "1년" in d["body"]
     assert d["version"] == "0.1-draft" and d["reconsent_required"] is False
     assert knobs.consent_suffix(None) == ""
 
@@ -22,7 +22,7 @@ def test_privacy_doc_default_unchanged(client):
 def test_changed_period_raises_doc_version(client):
     _put(client, "erase_days", "14")
     d = client.get("/v1/docs/privacy").json()
-    assert "14일 안에 서버에서 지워요" in d["body"] and "{" not in d["body"]
+    assert "14일 동안 가려 두었다가" in d["body"] and "{" not in d["body"]
     assert d["version"] == "0.1-draft-e14" and d["reconsent_required"] is True
     assert client.get("/v1/docs/terms").json()["version"] == "0.1-draft"  # 약관(이용)은 숫자가 없어 그대로
     _put(client, "push_ttl_min", "30")

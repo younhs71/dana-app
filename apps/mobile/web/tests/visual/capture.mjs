@@ -103,6 +103,13 @@ await branch('O00r', async () => {
   await shot('O00r')
   await page.evaluate(() => localStorage.removeItem('dana.revoked'))
 })
+// 명세 v4.81: 앱/프로필 초기화를 끝낸 폰의 첫 화면
+await branch('O00e', async () => {
+  await page.evaluate(() => localStorage.setItem('dana.reset', '{"state":"done","at":0,"wiped":true}'))
+  await fresh()
+  await shot('O00e')
+  await page.evaluate(() => localStorage.removeItem('dana.reset'))
+})
 await branch('OP1s', async () => {
   await fresh()
   await toO03()
@@ -663,6 +670,12 @@ await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
   ]) {
     await tid(`X7p-${row}`)
     await shot(id)
+    if (id === 'X7e') {
+      await click('다음')
+      await tid('X7e-sure')
+      await shot('X7e2')
+      await click('그대로 둘게요')
+    }
     await click('뒤로')
   }
   // C-1 재결정(12/13): 내 캐릭터는 남을 챙길 때만 — 있으면 찍는다
@@ -1116,6 +1129,30 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   })
   await page.waitForTimeout(600)
   await shot('K2L')
+})
+
+// G5e: 챙기던 가족이 기록을 모두 지운 보호자 폰(명세 v4.81). 하늘이와의 연결 줄이 사라진 것처럼 읽게 한다
+await branch('G5e', async () => {
+  await page.evaluate(() => {
+    const d = window.__danaDemo
+    localStorage.removeItem('dana.demoLock')
+    const mom = d.app.everybody.find((p) => p.display_name !== '하늘이' && p.relation === 'self')
+    const { select } = d.store
+    const left = d.app.people.left
+    d.store.select = async (t, ...a) => (t === 'care_link' ? [] : select(t, ...a))
+    d.app.people.left = async () => ({ guardian: true, name: '하늘이' })
+    d.back = () => Object.assign(d.store, { select }) && Object.assign(d.app.people, { left })
+    d.app.setMe(mom.id)
+    d.app.bump()
+  })
+  await page.waitForTimeout(500)
+  await shot('G5e')
+  await page.evaluate(() => {
+    const d = window.__danaDemo
+    d.back()
+    localStorage.removeItem('dana.left')
+    d.app.bump()
+  })
 })
 
 // ── S6 많이 아플 때 · 밤(맨 끝: 시각을 밤으로 옮기면 지난 약이 지나간 것으로 바뀌므로) ──
