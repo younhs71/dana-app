@@ -80,7 +80,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     await settle()
     expect(screen.getByTestId('X7p-head-role').textContent).toBe('환자')
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('나의 약과 몸')
-    expect(within(screen.getByTestId('X1-family')).getByText('같이 보는 가족 없음 · 가족 초대')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('초대하기')).toBeTruthy()
     // 캐릭터가 없으면 이름 첫 글자. B4 v4.69: 환자도 '내 사진 · 캐릭터' 줄(사진만 올림, 캐릭터는 C-1대로)
     expect(screen.getByTestId('X7p-head').textContent).toContain('민')
     expect(screen.getByTestId('X7p-face').textContent).toContain('가족 폰에도 보여요 · 아직 없어요')
@@ -93,14 +93,14 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     await withMom(ctx, me)
     renderWith(profileAndMore(), ctx, me, me)
     await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('나 · 엄마 방'))
-    expect(within(screen.getByTestId('X1-family')).getByText('같이 보는 가족 1명 · 엄마(서연)')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('1명')).toBeTruthy()
   })
   it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 챙기는 사람 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {
     const { ctx, me, kid } = await guardianOnly()
     renderWith(profileAndMore(), ctx, me, kid)
     await waitFor(() => expect(screen.getByTestId('X7p-head-role').textContent).toBe('보호자'))
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('하늘이 방')
-    expect(within(screen.getByTestId('X1-family')).getByText('챙기는 사람 1명 · 하늘이')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('1명')).toBeTruthy()
     expect(screen.queryByTestId('X7p-cond')).toBeNull()
     expect(screen.getByTestId('X7p-face')).toBeTruthy()
   })
@@ -142,16 +142,16 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
   })
 })
 
-describe('UT-X1 더보기 머리 줄 \u2018내 정보\u2019 알약(와이어프레임 B4 v4.26 · 명세 v4.24)', () => {
-  it('UT-X1-22: 머리 줄 오른쪽 끝 \u2018내 정보\u2019 알약이 있고 맨 위 프로필 줄은 없고 \u2018가족\u2019 · \u2018내 정보\u2019 줄은 없음', async () => {
+describe('UT-X1 더보기 프로필 줄(와이어프레임 B4 v4.75)', () => {
+  it('UT-X1-22: 맨 위 \u2018연결\u2019 묶음에 프로필 줄(이름 · 역할 · 가족 N명)이 있고 머리 줄 알약은 없음', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     renderWith(more(), ctx, me, me)
-    await waitFor(() => expect(screen.getByTestId('X1-profile').textContent).toContain('내 정보'))
-    expect(screen.getByTestId('X1-profile').closest('header')).not.toBeNull()
-    expect(screen.queryByText('가족', { selector: 'strong' })).toBeNull()
-    expect(screen.queryByText('내 정보', { selector: 'strong' })).toBeNull()
-    expect(screen.queryByText('기본 정보', { selector: 'strong' })).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('X1-profile').textContent).toContain('민지 · 환자 · 가족 1명'))
+    expect(screen.getByTestId('X1-profile').closest('header')).toBeNull()
+    const top = screen.getByText('연결', { selector: 'p.section' }).nextElementSibling as HTMLElement
+    expect(within(top).getByText('프로필')).toBeTruthy()
+    expect(within(top).getByText('가족 · 연결 관리')).toBeTruthy()
   })
 })
 
@@ -269,13 +269,13 @@ describe('UT-X7PH 폰 바꾸기 · 동기화(X7d)', () => {
   })
 })
 
-describe('UT-X1-V23 더보기 설정 묶음(명세 v4.44)', () => {
-  it("UT-X1-V23: '아픈 곳 목록 설정' 줄은 설정 묶음, 기록과 진료는 두 줄", async () => {
+describe('UT-X1-V23 더보기 묶음(B4 v4.75)', () => {
+  it("UT-X1-V23: '아픈 곳 목록 설정' 줄은 생활과 알림 묶음, 기록과 진료는 두 줄", async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     renderWith(more(), ctx, me, me)
     await settle()
     const group = (title: string) => screen.getByText(title, { selector: 'p.section' }).nextElementSibling!
-    expect(within(group('설정') as HTMLElement).getByText('아픈 곳 목록 설정')).toBeTruthy()
+    expect(within(group('생활과 알림') as HTMLElement).getByText('아픈 곳 목록 설정')).toBeTruthy()
     expect(group('기록과 진료').querySelectorAll('button')).toHaveLength(2)
   })
 })
