@@ -94,7 +94,14 @@ describe('D-1226-01 동의한 적 없는 폰에 "거둬"라고 하지 않는다'
 })
 
 describe('D-1226-02 프로필 계정 줄', () => {
-  const nop = { info: vi.fn(), face: vi.fn(), phones: vi.fn(), connections: vi.fn(), thisPhone: vi.fn() }
+  const nop = {
+    info: vi.fn(),
+    face: vi.fn(),
+    phones: vi.fn(),
+    connections: vi.fn(),
+    thisPhone: vi.fn(),
+    reset: vi.fn(),
+  }
   const show = async (status: Account['status']) => {
     const ctx = makeCtx(offlineInvites, { ...offlineAccount, available: async () => true, status })
     await ctx.store.write('person', { id: 'me', display_name: '하늘이', relation: 'self', phone_kind: 'own' })

@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import errors, history, sync
+from .. import errors, history, idle, sync
 from ..access import Actor, current_actor, require_person
 from ..db import get_db
+from ..deps import current_device
+from ..models import Device
 
 router = APIRouter(prefix="/v1/sync", tags=["sync"])
 
@@ -22,9 +24,20 @@ class PushIn(BaseModel):
     changes: list[Change]
 
 
+# 사람이 눌러야만 생기는 복용 답(알림의 '먹었어요' 등). 앱 화면을 열지 않아도 다나를 쓴 것이다
+_ANSWERS = ("taken", "not_taken", "postponed")
+
+
 @router.post("/push")
-def push(body: PushIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+def push(
+    body: PushIn,
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> dict:
     require_person(actor)
+    if any(c.table == "dose_occurrence" and c.row.get("status") in _ANSWERS for c in body.changes):
+        idle.opened(db, device)
     if len(body.changes) > sync.MAX_PUSH:
         raise errors.fail(errors.SYNC_TOO_MANY)
     return {"results": sync.push(db, actor, [c.model_dump() for c in body.changes])}

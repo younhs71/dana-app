@@ -8,6 +8,8 @@ import type { Store } from '../data/store'
 import { rememberMe } from './myself'
 import { markSynced } from './lastSync'
 import { syncPhotos } from '../data/photos'
+import { getFor, setFor } from './personKeys'
+import { todayIso } from '../data/store'
 
 /** 화면이 함께 쓰는 것: 저장소, 사람, 지금 보는 사람, 다시 읽기 신호 */
 export interface App {
@@ -34,6 +36,11 @@ export interface App {
   everybody: Row[]
   /** 보호자 폰(다른 사람을 챙기는 폰) */
   guardianPhone: boolean
+  /**
+   * G5e: 챙기던 가족이 없어진 보호자 폰(명세 v4.81). persons는 비고 person은 null이다. name: 기록을 모두 지운 가족 이름
+   * (연결만 끊겼으면 빈 글). 새 가족과 이어지면 저절로 null
+   */
+  left: { name: string } | null
   tick: number
   bump: () => void
   /** 서버에서 새로 받아 오고 화면을 다시 읽는다(F6: 앱으로 돌아올 때·방을 열 때·당겨서). 5초 안에 또 부르면 한 번만 */
@@ -60,6 +67,7 @@ export function AppProvider(props: {
   const [everyone, setEveryone] = useState(false)
   const [everybody, setEverybody] = useState<Row[]>([])
   const [links, setLinks] = useState<Row[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [tick, setTick] = useState(0)
   const bump = useCallback(() => setTick((t) => t + 1), [])
   const last = useRef(0)
@@ -99,12 +107,16 @@ export function AppProvider(props: {
       if (!live) return
       setEverybody(p)
       setLinks(l)
+      setLoaded(true)
     })
     return () => {
       live = false
     }
   }, [props.store, tick])
-  const { persons, guardianPhone } = subjects(everybody, links, me)
+  const seen = subjects(everybody, links, me)
+  const left = useLeft(props.people, me, loaded && !seen.guardianPhone, tick)
+  const { persons, guardianPhone } = left ? { persons: [], guardianPhone: true } : seen
+  useOpened(props.people, me)
   const value: App = {
     store: props.store,
     people: props.people,
@@ -118,7 +130,7 @@ export function AppProvider(props: {
       setPerson((p) => p ?? id)
     },
     // 보호자 폰은 처음부터 이어진 환자를 본다(보호자 본인 자리 없음, R-01)
-    person: guardianPhone && (person ?? me) === me && persons[0] ? String(persons[0].id) : (person ?? me),
+    person: left ? null : guardianPhone && (person ?? me) === me && persons[0] ? String(persons[0].id) : (person ?? me),
     setPerson: (id) => {
       setEveryone(false)
       setPerson(id)
@@ -128,6 +140,7 @@ export function AppProvider(props: {
     persons,
     everybody,
     guardianPhone,
+    left,
     tick,
     bump,
     refresh,
@@ -142,6 +155,61 @@ export function useApp(): App {
   const v = useContext(Ctx)
   if (!v) throw new Error('AppProvider 밖')
   return v
+}
+
+/**
+ * 챙기는 환자가 없는 폰(alone)이 보호자였는지는 폰 사본만으로 알 수 없다(끊긴 연결 줄은 폰에 오지 않는다) → 서버에 한 번 묻고
+ * 이 폰에 적어 둔다(인터넷이 없어도 환자 폰처럼 열리지 않게). 못 물었으면 다음에 다시 읽을 때 묻는다.
+ */
+function useLeft(people: People, me: string | null, alone: boolean, tick: number): { name: string } | null {
+  const [left, setLeft] = useState<{ me: string; name: string } | null>(() => {
+    const v = getFor('dana.left', me)
+    return me && v ? { me, name: v.slice(1) } : null
+  })
+  const asked = useRef('')
+  useEffect(() => {
+    if (!me || !alone) {
+      asked.current = ''
+      return
+    }
+    if (asked.current === me) return
+    asked.current = me
+    let live = true
+    people
+      .left()
+      .then((r) => {
+        if (!r) asked.current = ''
+        if (!r || !live) return
+        // 이름이 없을 수 있어 앞에 표시 한 글자를 둔다
+        setFor('dana.left', me, r.guardian ? `!${r.name ?? ''}` : '')
+        setLeft(r.guardian ? { me, name: r.name ?? '' } : null)
+      })
+      .catch(() => {
+        asked.current = ''
+      })
+    return () => {
+      live = false
+    }
+  }, [people, me, alone, tick])
+  return alone && left?.me === me ? left : null
+}
+
+/** 사람이 앱을 연 날을 서버에 하루 한 번 알린다(오래 안 쓴 기록 규칙). 뒤에서 저절로 깨어난 것은 세지 않는다 */
+function useOpened(people: People, me: string | null): void {
+  useEffect(() => {
+    if (!me) return
+    const tell = () => {
+      const day = todayIso()
+      if (document.visibilityState !== 'visible' || getFor('dana.opened', me) === day) return
+      people
+        .opened()
+        .then(() => setFor('dana.opened', me, day))
+        .catch(() => undefined)
+    }
+    tell()
+    document.addEventListener('visibilitychange', tell)
+    return () => document.removeEventListener('visibilitychange', tell)
+  }, [people, me])
 }
 
 /** 저장소에서 읽고, 쓰고 난 뒤(bump) 다시 읽는다 */

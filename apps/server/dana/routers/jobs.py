@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, autofix, cost, crypto, drugs, erase, history, push, support
+from .. import alerts, autofix, cost, crypto, drugs, erase, history, idle, push, support
 from ..access import Actor, bypass, current_actor, require_person
 from ..db import get_db
 from ..deps import current_device, require_internal
@@ -23,6 +23,9 @@ def tick(db: Session = Depends(get_db)) -> dict:
         out = alerts.tick(db)
         with bypass(db):  # 지운 지 30일 지난 사람의 기록·키 파기(보안설계서 10장)
             out["erased"] = erase.purge(db)
+            # 오래 안 쓴 기록(FR-PLT-022): 알림 두 번이 닿은 뒤에만 지운다
+            idled, phones = idle.tick(db)
+            out.update(idled)
             # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
             out["support_purged"] = support.purge(db)
             # 운영자 묶음 메일(하루 한 번, 9시 뒤)
@@ -32,6 +35,10 @@ def tick(db: Session = Depends(get_db)) -> dict:
             # A1: 90일 지난 운영 이력(job_run · push_log · event_trace · error_tally)
             out["history_purged"] = history.purge(db)
         db.commit()
+        if phones:
+            with bypass(db):
+                alerts.signal(db, phones)
+            db.commit()  # push_log
     except Exception as e:
         db.rollback()
         failed = db.get(JobRun, run_id)

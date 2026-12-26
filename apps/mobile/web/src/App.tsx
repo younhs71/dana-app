@@ -59,6 +59,10 @@ import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { rememberedMe } from './app/myself'
 import { startUp, wakeServer } from './app/startup'
 import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
+import { resetFresh, resetHolding, resetStarted, resetTried, resetWiped } from './data/resetMark'
+import { finishReset } from './app/resetPhone'
+import { Reset } from './screens/Reset'
+import { noPatientPage } from './screens/NoPatient'
 import { useBack } from './ui/back'
 import { markSynced } from './app/lastSync'
 import { setPersonMotion } from './ui/look'
@@ -108,6 +112,7 @@ type Route =
         | 'profile'
         | 'thisPhone'
         | 'account'
+        | 'reset'
     }
   | { name: 'info'; who?: string; focus?: InfoFocus; fromProfile?: boolean }
   | { name: 'legal'; kind: DocKind | 'licenses' }
@@ -213,6 +218,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   const tab = (t: Tab) => {
     // ＋기록: 탭 화면을 바꾸지 않고 아픈 곳 빠른 기록(S1)을 연다. 보호자 GR1 · 어르신 E3는 B5·MVP2
     if (t === 'PLUS') {
+      // G5e: 챙기는 가족이 없으면 적을 사람이 없다
+      if (app.left) return open({ name: 'records' })
       // GR1: 여러 사람을 챙기면 누구 기록인지 먼저 고른다
       if (app.persons.length > 1) setWho(true)
       else setSymptom(true)
@@ -348,6 +355,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     </>
   )
   function renderRoute() {
+    const register = () => open({ name: 'addPerson' })
+    const none = app.left && noPatientPage(route, { tab, back, register })
+    if (none) return none
     if ('name' in route) {
       switch (route.name) {
         case 'alarm':
@@ -388,7 +398,12 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               onBack={back}
               who={route.who}
               focus={route.focus}
-              openPart={route.fromProfile ? undefined : (who, focus) => open({ name: 'info', who, focus })}
+              openPart={
+                route.fromProfile
+                  ? undefined
+                  : (who, focus) =>
+                      open(focus === 'erase' && who === app.me ? { name: 'reset' } : { name: 'info', who, focus })
+              }
               phones={() => open({ name: 'phones' })}
               face={() => open({ name: 'myFace' })}
             />
@@ -404,11 +419,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               connections={() => open({ name: 'familyList' })}
               thisPhone={() => open({ name: 'thisPhone' })}
               account={() => open({ name: 'account' })}
+              reset={() => open({ name: 'reset' })}
               onSwitched={() => setStack([{ tab: 'C7' }])}
             />
           )
         case 'account':
           return <AccountScreen onBack={back} />
+        case 'reset':
+          return <Reset onBack={back} />
         case 'thisPhone':
           // X7d 폰 바꾸기 · 동기화
           return <ThisPhone onBack={back} move={() => open({ name: 'move' })} />
@@ -636,6 +654,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             tab={tab}
             open={() => open({ name: 'room' })}
             family={() => open({ name: 'family' })}
+            register={register}
             settings={() => open({ name: 'chatKeep' })}
             news={() => open({ name: 'news' })}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
@@ -784,6 +803,7 @@ function Root() {
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
   const [revoked, setRevoked] = useState(isRevoked)
+  const [fresh, setFresh] = useState(resetFresh) // 앱/프로필 초기화를 끝낸 폰 → O00e
   useEffect(() => {
     if (native) DanaCore.webReady().catch(() => undefined)
     // F-01 첫 화면 먼저: 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록, 없으면 첫 실행. 서버 받기는 뒤에서
@@ -798,15 +818,20 @@ function Root() {
       wake: () => wakeServer(API_BASE),
       synced: (me) => {
         markSynced() // X7d 마지막 맞춘 시각
+        if (!me) resetWiped()
         setSynced((n) => n + 1)
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
         // 초대를 수락하고 기다리던 폰이면 인트로에 머문다(이름 · 알림을 받아야 함, IDN-4)
         if (me && !introDone.current && !waiting()?.intro) setReady((r) => (r && !r.me ? { me, link: null } : r))
       },
       lost: () => native && lostMe() !== null,
+      reset: resetHolding,
       moving: () => (native && movePending() ? rememberedMe() : null),
       // F-03: 해제돼 폰 사본이 비었으면 첫 화면을 O00r로
       revoked: () => {
+        // 초기화를 보냈는데 답을 못 받았던 폰: 서버에서는 지워졌다 → 이 폰을 마저 비우고 O00e
+        const tried = resetTried()
+        if (tried) return void finishReset(store, tried.album)
         markMovePending(false)
         markRevoked()
         setRevoked(true)
@@ -815,6 +840,8 @@ function Root() {
     })
     // 쓰는 중에 DEV0003을 받으면: 받기로 사본을 비우고(네이티브) 처음부터 다시 연다 → O00r
     return onRevoked(() => {
+      const tried = resetTried()
+      if (tried) return void finishReset(store, tried.album)
       void store
         .sync()
         .catch(() => false)
@@ -843,10 +870,13 @@ function Root() {
           link={ready.link}
           pendingLink={native ? nextLink : undefined}
           revoked={revoked}
+          fresh={fresh}
           lost={native ? lostMe() : null}
           onRestart={() => {
             clearRevoked()
             setRevoked(false)
+            resetStarted()
+            setFresh(false)
           }}
           onDone={(to, link) => {
             introDone.current = true

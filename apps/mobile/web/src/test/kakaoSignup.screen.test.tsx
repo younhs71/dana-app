@@ -217,7 +217,14 @@ describe('계정(X7p · X7gk · AC2)', () => {
       }),
     })
     const ctx = await ctxWith(a)
-    const nop = { info: vi.fn(), face: vi.fn(), phones: vi.fn(), connections: vi.fn(), thisPhone: vi.fn() }
+    const nop = {
+      info: vi.fn(),
+      face: vi.fn(),
+      phones: vi.fn(),
+      connections: vi.fn(),
+      thisPhone: vi.fn(),
+      reset: vi.fn(),
+    }
     const r = renderWith(<Profile onBack={vi.fn()} {...nop} />, ctx, 'me')
     await waitFor(() => expect(text('X7p-account')).toContain('카카오 연결됨'))
     r.unmount()

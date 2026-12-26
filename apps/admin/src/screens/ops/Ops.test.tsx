@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // AT-ADM-N10 · N11 · N12 · N13 · N14 · AUDIT(화면 쪽): 문서 판 · 크레딧 입력 · 메시지 · 중요 공지 확인 · 배너 저장
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import fx from '../../../tests/fixtures/ops.json'
 import { Shell } from '../../shell/Shell'
@@ -47,6 +47,44 @@ describe('A6 감사 · 공지 · 설정 · 배너 화면', () => {
     fireEvent.click(screen.getByText('감사 이력 ›'))
     expect(await screen.findByText('관리자 조치 · 4건')).toBeTruthy()
     expect(screen.getByText('D-7KQ2').getAttribute('href')).toBe('/audit/devices/D-7KQ2')
+  })
+
+  it('지운 사람: 때 · 폰 · 방법만, 되살리기 없음', async () => {
+    server((c) =>
+      c.url === '/admin/api/erased'
+        ? reply({
+            items: [
+              {
+                person: 'P-7KQ',
+                device: 'D-3MP8',
+                method: 'self',
+                method_word: '스스로',
+                erased_at: '2026-12-27T01:00:00Z',
+                purge_after: '2027-01-26T01:00:00Z',
+                purged_at: null,
+              },
+              {
+                person: 'P-2AB',
+                device: null,
+                method: 'idle',
+                method_word: '오래 안 씀',
+                erased_at: '2026-11-01T01:00:00Z',
+                purge_after: '2026-12-01T01:00:00Z',
+                purged_at: '2026-12-01T01:05:00Z',
+              },
+            ],
+          })
+        : undefined,
+    )
+    at('/audit')
+    render(<Shell />)
+    fireEvent.click(await screen.findByText('지운 사람 ›'))
+    expect(await screen.findByText('지운 사람 · 2명')).toBeTruthy()
+    const panel = within(screen.getByRole('region', { name: '지운 사람' }))
+    expect(panel.getByText('스스로')).toBeTruthy()
+    expect(panel.getByText('D-3MP8')).toBeTruthy()
+    expect(panel.getByText('오래 안 씀')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /되살/ })).toBeNull()
   })
 
   it('감사 이력: 조치 거르기는 서버에 묻는다', async () => {

@@ -8,7 +8,6 @@ import { DEFAULT_LOOK, getLook, setLook } from '../ui/look'
 import { getTextSize, setTextSize } from '../ui/textSize'
 import { renderWith } from './render'
 import { selfCtx, settle } from './scenarioKit'
-import { OFF } from './render'
 
 /** 시나리오 단위 자동 시험(화면 X6 · 내 정보 X7 · 동의 거두기 · 기록 모두 지우기) */
 const click = async (el: HTMLElement) => {
@@ -83,17 +82,6 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
     expect(screen.getByText(/거둔 동안 이 폰에만 있던 기록도 함께 올라가/)).toBeTruthy()
     await click(screen.getByText('동의해요'))
     await waitFor(() => expect(screen.queryByText(/거둔 동의가 있어/)).toBeNull())
-  })
-  it('UT-X7e-02: 확인 체크 없이 → 모두 지우기 비활성', async () => {
-    const { ctx, me } = await granted()
-    renderWith(<MyInfo focus="erase" onBack={vi.fn()} />, ctx, me, me)
-    await act(async () => {
-      await settle()
-    })
-    await click(screen.getByText('내 기록 모두 지우기'))
-    expect((screen.getByText('모두 지우기') as HTMLButtonElement).matches(OFF)).toBe(true)
-    await click(screen.getByText('되살릴 수 없다는 것을 알아요'))
-    expect((screen.getByText('모두 지우기') as HTMLButtonElement).disabled).toBe(false)
   })
   it('UT-X7e-03: 아이 기록 모두 지우기 → "지웠어요. m월 d일에 서버에서도 완전히 지워져요"', async () => {
     const { ctx, me } = await granted()

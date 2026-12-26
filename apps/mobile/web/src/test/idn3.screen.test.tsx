@@ -403,7 +403,14 @@ describe('계정(X7p · X7g · AC1 · AC2)', () => {
       await ctx.store.write('consent', { id: 'c0', person_id: 'me', kind: 'sensitive', granted: false, at: '1' })
     return ctx
   }
-  const nop = { info: vi.fn(), face: vi.fn(), phones: vi.fn(), connections: vi.fn(), thisPhone: vi.fn() }
+  const nop = {
+    info: vi.fn(),
+    face: vi.fn(),
+    phones: vi.fn(),
+    connections: vi.fn(),
+    thisPhone: vi.fn(),
+    reset: vi.fn(),
+  }
   it('X7p 계정 줄: 못 쓰는 앱에는 없음 · 가입 전이면 AC1 · 가입했으면 X7g', async () => {
     const r = renderWith(<Profile onBack={vi.fn()} {...nop} />, await ctxWith(offlineAccount), 'me')
     await act(async () => undefined)

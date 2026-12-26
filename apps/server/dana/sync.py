@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import alerts, guardian, history, knobs, rows
+from . import access, alerts, guardian, history, knobs, rows
 from . import schema_spec as spec
 from .access import CHILD_IF_SHOWN, Actor
 from .schema import INFO, SYNC_COUNTER, SYNC_TABLES, TABLES
@@ -403,6 +403,13 @@ def _restore(db: Session, actor: Actor, change: dict) -> dict:
     return {}
 
 
+def _left_guardian(db: Session, actor: Actor) -> bool:
+    """챙기던 환자가 없어진 보호자 폰인가(G5e). 요청 안에서 한 번만 본다"""
+    if actor.left is None:
+        actor.left = access.PAIR_RULE and actor.person_id is not None and access.was_guardian(db, actor.person_id)
+    return actor.left
+
+
 def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool]) -> dict:
     table, op, raw = change.get("table"), change.get("op", "upsert"), change.get("row") or {}
     if table not in SYNC_TABLES:
@@ -430,7 +437,7 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         pass  # X7c: 내 캐릭터(관계 줄의 face만)
     elif not actor.can_write(pid, table):
         raise Reject("forbidden")
-    if table in spec.HEALTH and pid == actor.person_id and actor.is_guardian:
+    if table in spec.HEALTH and pid == actor.person_id and (actor.is_guardian or _left_guardian(db, actor)):
         # 설계 v4.1 R-01: 보호자 폰에는 보호자 본인의 환자 자리가 없다 — 본인 약 · 기록을 받지 않는다
         raise Reject("forbidden", "guardian_self")
     if table == "phrase" and current is not None and current.kind == "cheer":

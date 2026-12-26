@@ -111,7 +111,6 @@ describe('X7 내 정보', () => {
       ['cond', '병 이름', '병 이름 더하기'],
       ['consent', '동의 다시 보기', '거두기'],
       ['export', '내 기록 내보내기', '표(CSV)'],
-      ['erase', '기록 모두 지우기', '내 기록 모두 지우기'],
     ] as const) {
       cleanup()
       renderWith(<MyInfo focus={focus} onBack={vi.fn()} />, ctx, me)

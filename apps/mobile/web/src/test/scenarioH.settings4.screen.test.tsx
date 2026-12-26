@@ -210,30 +210,6 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     // 국외 이전 줄이 아예 없는 옛 가입자는 서버가 막지 않으므로 '서버로 가지 않아요'를 띄우지 않는다
     expect(text()).not.toContain('서버로 가지 않아요')
   })
-  it('UT-X7e-05: 지우기가 서버 문제로 안 되면 실패 문구', async () => {
-    const { ctx } = await open('erase')
-    vi.spyOn(ctx.store, 'write').mockRejectedValue(new Error('서버 꺼짐'))
-    await click(screen.getByRole('button', { name: /기록 모두 지우기/ }))
-    await click(document.getElementById('erase-sure') as HTMLElement)
-    await click(screen.getByTestId('erase-now'))
-    expect(await screen.findByText('바꾸지 못했어요. 다시 눌러 주세요')).toBeTruthy()
-  })
-  it('UT-X7e-06: 지우는 동안 연타해도 한 번만 · 버튼은 "지우는 중…"으로 꺼짐', async () => {
-    const { ctx } = await open('erase')
-    let calls = 0
-    vi.spyOn(ctx.store, 'write').mockImplementation(() => {
-      calls += 1
-      return new Promise(() => undefined)
-    })
-    await click(screen.getByRole('button', { name: /기록 모두 지우기/ }))
-    await click(document.getElementById('erase-sure') as HTMLElement)
-    await click(screen.getByTestId('erase-now'))
-    const busy = screen.getByRole('button', { name: '지우는 중…' }) as HTMLButtonElement
-    expect(busy.disabled || busy.getAttribute('aria-disabled') === 'true').toBe(true)
-    await click(busy)
-    await click(busy)
-    expect(calls).toBeLessThanOrEqual(1)
-  })
 })
 
 describe('X7t 새 폰으로 옮기기(예전 폰)', () => {

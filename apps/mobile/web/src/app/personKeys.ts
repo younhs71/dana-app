@@ -24,22 +24,3 @@ export function setFor(key: string, person: string | null | undefined, value: st
     // 저장 못 하면 다음에 한 번 더 보일 뿐
   }
 }
-
-/** 이 폰의 사람별 값을 모두 지움(기록 모두 지우기 뒤) */
-export function clearPersonKeys(): void {
-  try {
-    const keys: string[] = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)
-      if (
-        k &&
-        (['dana.kidIntro', 'dana.cheerSeen', 'dana.guardianName', 'dana.account'].includes(k) ||
-          k.startsWith('dana.myAnswer.'))
-      )
-        keys.push(k)
-    }
-    for (const k of keys) localStorage.removeItem(k)
-  } catch {
-    /* 없음 */
-  }
-}
