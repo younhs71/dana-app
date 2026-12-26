@@ -35,6 +35,33 @@ def upload(
     )
 
 
+def test_new_app_notice_in_version(client):
+    """UT-H1u-01: 공개된 더 높은 APK가 있을 때만 new_native.
+
+    앱을 막는 update_native는 켜지 않는다. 공개를 멈추면 사라짐"""
+    c = client
+    from dana.db import session_factory
+    from dana.models import AppRelease
+
+    def ver(native: int) -> dict:
+        return c.get("/v1/app/version", headers={"X-Dana-App": f"n{native}.w1.b5"}).json()
+
+    assert upload(c).status_code == 201
+    assert ver(100)["new_native"] is None  # 대기 판은 알리지 않음
+    with session_factory()() as db:
+        db.get(AppRelease, 101).status = "live"
+        db.commit()
+    v = ver(100)
+    assert v["new_native"] == {"version": 101, "name": "0.1.101"}
+    assert v["update_native"] is False
+    assert ver(101)["new_native"] is None and ver(102)["new_native"] is None
+    assert c.get("/v1/app/version").json()["new_native"] is None  # 판을 모르면 알리지 않음
+    with session_factory()() as db:
+        db.get(AppRelease, 101).status = "withdrawn"
+        db.commit()
+    assert ver(100)["new_native"] is None
+
+
 def test_root_redirects_and_preparing_page(client):
     """UT-DL-01: / → /download. 공개 판이 없으면 W-DL3 준비 중(버튼 없음)"""
     r = client.get("/", follow_redirects=False)

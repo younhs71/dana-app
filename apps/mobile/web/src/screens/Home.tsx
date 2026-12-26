@@ -16,6 +16,7 @@ import { Everyone } from './Everyone'
 import { GuardianHome } from './GuardianHome'
 import { CheerSheet } from './KidRoom'
 import { josa } from '../app/josa'
+import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 
 /** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
@@ -57,6 +58,7 @@ export function Home(props: {
     return (
       <Screen id="GM1" title={family} tabs>
         <PersonChips all />
+        <UpdateLine still />
         <Everyone kind="home" />
         <Tabs on="H1" go={props.tab} />
       </Screen>
@@ -66,6 +68,7 @@ export function Home(props: {
     return (
       <Screen id="GM2" title={family} tabs>
         <PersonChips all />
+        <UpdateLine still />
         <GuardianHome
           openRoom={props.openRoom}
           records={() => props.go('records')}
@@ -92,6 +95,7 @@ export function Home(props: {
       }
     >
       <PersonChips all />
+      <UpdateLine still />
       <div className="row hello-row">
         <Face />
         <div className="grow">

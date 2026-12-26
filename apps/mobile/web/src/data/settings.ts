@@ -23,6 +23,7 @@ export const SETTING_DEFAULTS = {
   push_ttl_min: 60,
   support_keep_days: 365,
   banner_hide_days: 7,
+  app_notice_hide_days: 3,
   consent_defer_days: 7,
   drug_dict_refresh_days: 7,
   support_body_max: 1000,
