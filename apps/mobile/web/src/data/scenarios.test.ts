@@ -85,6 +85,11 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(all).not.toContain('SC02')
   })
 
+  it('IT-R-127E: 일주일 전 알림이 잡힌 진료를 지우면 SC14가 오지 않는다', () => {
+    const has = (visits: { id: string; at: string }[]) => candidates(base({ visits })).some((x) => x.code === 'SC14')
+    expect(has([{ id: 'v1', at: '2026-12-12T10:00' }])).toBe(true)
+    expect(has([])).toBe(false)
+  })
   it('진료 일주일 전(SC14)·다음 날(SC08), 진료마다 한 번', () => {
     const soon = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }] })
     const c = candidates(soon).find((x) => x.code === 'SC14')

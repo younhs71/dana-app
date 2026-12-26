@@ -367,7 +367,7 @@ describe('스스로 알아채기 · 열쇠를 잃은 폰', () => {
     await tap('O03g-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
   })
-  it('startUp: 받기가 lost를 알리면 사본이 있어도 첫 실행으로(지우지 않음), 다시 켜도 같음', async () => {
+  it('IT-AC-022E: startUp: 받기가 lost를 알리면 사본이 있어도 첫 실행으로(지우지 않음), 다시 켜도 같음', async () => {
     const ctx = makeCtx()
     await ctx.store.write('person', { id: 'old', relation: 'self' })
     ctx.store.sync = async () => {

@@ -236,6 +236,7 @@ def _med(pid: str, name: str) -> dict:
     return up("med_bundle", {"id": nid(), "person_id": pid, "kind": "single", "name": name})
 
 
+@pytest.mark.scenario("IT-R-139E")
 def test_it_r_139e_overseas_withdraw_holds_records(family):  # noqa: ANN001
     """IT-R-139E: 국외 이전(②) 동의를 거두면 새 기록이 서버로 가지 않는다(폰 보관) · 다시 동의하면 받는다."""
     mom, kid = family["mom"], family["kid"]
