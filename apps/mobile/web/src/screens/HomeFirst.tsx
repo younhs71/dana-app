@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
@@ -25,7 +26,7 @@ function until(ms: number): string {
 }
 
 /** 본인 홈(H1) 첫 카드: 다음 약 시각 32px + 먹었어요 / 안 먹어요 */
-export function SelfFirstCard(props: { addMed: () => void }) {
+export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
   const app = useApp()
   const doses = useDoses()
   const tomorrow = useDoses(addDays(todayIso(), 1))
@@ -49,6 +50,7 @@ export function SelfFirstCard(props: { addMed: () => void }) {
   if (doses.length === 0 && pause)
     return (
       <div className="first-card" data-testid="H1-first">
+        {props.top}
         <div className="fc-top">알림 쉬는 중</div>
         <div className="fc-mid">{monthDay(String(pause.ends_date))}까지</div>
         <div className="fc-sub">쉬는 동안은 약 시간에 묻지 않아요</div>
@@ -62,6 +64,7 @@ export function SelfFirstCard(props: { addMed: () => void }) {
   if (doses.length === 0 && tomorrow.length === 0)
     return (
       <div className="first-card" data-testid="H1-first">
+        {props.top}
         <div className="fc-top">먹는 약을 적어 주세요</div>
         <div className="fc-sub">약을 적으면 먹을 시간에 알려 드려요</div>
         <div className="fc-btns">
@@ -75,6 +78,7 @@ export function SelfFirstCard(props: { addMed: () => void }) {
     const t = tomorrow[0]
     return (
       <div className="first-card" data-testid="H1-first">
+        {props.top}
         <div className="fc-top">오늘 약 다 했어요</div>
         <div className="fc-big">{t ? hhmm(t.plannedAt) : '—'}</div>
         <div className="fc-sub">{t ? `다음 약 · 내일 ${slotName(t)}` : '다음 약이 없어요'}</div>
@@ -84,14 +88,17 @@ export function SelfFirstCard(props: { addMed: () => void }) {
   const soon = at(next) - nowMs() <= earlyMs()
   return (
     <div className="first-card" data-testid="H1-first">
+      {props.top}
       <div className="fc-top row">
         <span className="grow">다음 약</span>
         <span>{until(at(next))}</span>
       </div>
-      <div className="fc-big">{hhmm(next.movedAt ?? next.plannedAt)}</div>
-      <div className="fc-sub">
-        {slotName(next)}
-        {line ? ` · ${line}` : ''}
+      <div className="fc-time">
+        <div className="fc-big">{hhmm(next.movedAt ?? next.plannedAt)}</div>
+        <div className="fc-sub">
+          {slotName(next)}
+          {line ? ` · ${line}` : ''}
+        </div>
       </div>
       {soon ? (
         <>
@@ -196,16 +203,5 @@ export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {
         </div>
       ))}
     </div>
-  )
-}
-
-/** 보호자 홈 아래 '응원 보내기' 카드(안내 면) */
-export function CheerCard(props: { onClick: () => void }) {
-  const app = useApp()
-  return (
-    <button className="card cheer-card" data-testid="H1-cheer" onClick={props.onClick}>
-      <strong>응원 보내기</strong>
-      <span className="sub">{nameOf(app.persons, app.person)} 님에게 한 줄 ›</span>
-    </button>
   )
 }

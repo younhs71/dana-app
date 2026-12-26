@@ -12,7 +12,7 @@ import { PauseBand, PauseSheet } from './Pause'
 import { PersonChips } from './PersonChips'
 import { Everyone } from './Everyone'
 
-/** M6 내 약: 때마다 묶음 카드, 남은 양 띠 */
+/** M6 약: 때마다 묶음 카드, 남은 양 띠 */
 export function MyMeds(props: {
   tab: (t: Tab) => void
   addMed: () => void
@@ -29,7 +29,7 @@ export function MyMeds(props: {
   return (
     <Screen
       id="M6"
-      title={one ? '내 약' : '내 약 · 전체'}
+      title={one ? '약' : '약 · 전체'}
       tabs
       right={
         one && can && !ended ? (

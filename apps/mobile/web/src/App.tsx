@@ -78,6 +78,7 @@ type Route =
         | 'places'
         | 'night'
         | 'records'
+        | 'week'
         | 'trend'
         | 'pains'
         | 'calendar'
@@ -481,6 +482,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           return <NightClose onBack={back} onDone={back} />
         case 'records':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
+        case 'week':
+          // H1 [지난 기록] → 전체 · 7일(명세 v4.68)
+          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="week" />
         case 'trend':
           // H2 '7일 복용' → 지난 기록 · 약 · 7일(R4w), '최근 아픈 곳' → 아픈 곳 · 30일(R2m) — 명세 v4.35
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="trend" />
@@ -634,6 +638,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             addMed={() => open({ name: 'add' })}
             openRoom={() => open({ name: 'room' })}
             go={go}
+            sheet={(visit) => open({ name: 'visitSheet', visit })}
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
             phrases={() => open({ name: 'phrases', kind: 'cheer' })}

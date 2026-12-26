@@ -133,7 +133,7 @@ describe('H2 홈 아래', () => {
     await settle()
     expect(document.body.textContent).toContain('약 남은 양 · 곧 떨어져요')
   })
-  it('UT-H2-05: 약 남은 양 8일 이상 → 연한 카드(곧 떨어져요 없음)', async () => {
+  it('UT-H2-05: 약 남은 양 8일 이상 → 홈에는 카드 없음(곧 떨어질 때만)', async () => {
     const { ctx, me } = await solo()
     await ctx.store.write('medication', {
       id: newId(),
@@ -144,9 +144,7 @@ describe('H2 홈 아래', () => {
     })
     renderWith(home(), ctx, me, me)
     await settle()
-    expect(document.body.textContent).toContain('약 남은 양')
-    expect(document.body.textContent).not.toContain('곧 떨어져요')
-    expect(document.querySelector('.card.soft')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('약 남은 양')
   })
   it('UT-H2-06·UT-H2-07: 진료 당일 → "오늘", 3일 전 → "D-3"', async () => {
     const { ctx, me } = await solo()
@@ -165,6 +163,8 @@ describe('H2 홈 아래', () => {
     })
     renderWith(home(), c2.ctx, c2.me, c2.me)
     await settle()
-    expect(document.body.textContent).toMatch(/다음 진료 · .*오늘/)
+    expect(document.body.textContent).toContain('오늘 진료가 있어요')
+    expect(document.body.textContent).toContain('오후 3:00 · 병원')
+    expect(document.body.textContent).toContain('오늘 진료 · 열기')
   })
 })

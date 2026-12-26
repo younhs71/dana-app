@@ -135,7 +135,7 @@ await step('S1 아픈 곳 기록', async () => {
 })
 await step('B3 MN 새 약 등록: M6 ＋ 새 약 추가 → 직접 입력 → 저장 → MN9 → 내 약', async () => {
   await click('뒤로').catch(() => undefined)
-  await click('내 약', true)
+  await click('약', true)
   await page.getByTestId('M6-add').click()
   await page.getByTestId('MN1-manual').click()
   await page.getByTestId('MNA1-name').fill('약B')
@@ -149,7 +149,7 @@ await step('B3 MN 새 약 등록: M6 ＋ 새 약 추가 → 직접 입력 → �
 })
 await step('M6 내 약 · M10 알림 쉬기 · 그만 쉬기', async () => {
   await click('뒤로').catch(() => undefined)
-  await click('내 약', true)
+  await click('약', true)
   await click('알림 쉬기')
   await click('외출·여행')
   await click('쉬기 시작')
