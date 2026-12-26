@@ -1,6 +1,7 @@
 package com.yoonmaru.dana.account
 
 import android.app.Activity
+import android.util.Log
 import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.KakaoSdk
 import com.kakao.sdk.common.model.AuthError
@@ -30,10 +31,12 @@ class KakaoAccount(private val activity: Activity) {
         if (!ready()) return GoogleAccount.Result(null, GoogleAccount.NOT_READY)
         if (api.isKakaoTalkLoginAvailable(activity)) {
             val (token, error) = ask { api.loginWithKakaoTalk(activity, nonce = nonce, callback = it) }
+            note("talk", token, error)
             // 카카오톡에 로그인하지 않은 폰처럼 닫은 것이 아닌 실패는 카카오계정 화면으로 한 번 더
             if (token != null || closed(error)) return result(token, error)
         }
         val (token, error) = ask { api.loginWithKakaoAccount(activity, nonce = nonce, callback = it) }
+        note("web", token, error)
         return result(token, error)
     }
 
@@ -55,6 +58,22 @@ class KakaoAccount(private val activity: Activity) {
             closed(error) -> GoogleAccount.Result(null, GoogleAccount.CANCEL)
             else -> GoogleAccount.Result(null, GoogleAccount.ERROR)
         }
+    }
+
+    /**
+     * 왜 안 됐는지 로그에 남긴다(D-1226-16). 토큰 · 계정 정보는 쓰지 않고, 카카오 글에 앱 키가 섞이면 가린다.
+     * 예: 키 해시가 카카오 콘솔과 다르면 AuthError Misconfigured, OpenID가 꺼져 있으면 no id token
+     */
+    private fun note(way: String, token: OAuthToken?, error: Throwable?) {
+        val why =
+            when {
+                error is AuthError -> "AuthError ${error.statusCode} ${error.reason} ${error.response.errorDescription}"
+                error is ClientError -> "ClientError ${error.reason}"
+                error != null -> error.javaClass.simpleName
+                token?.idToken == null -> "no id token"
+                else -> return
+            }
+        Log.w("DanaKakao", "$way: " + why.replace(BuildConfig.KAKAO_NATIVE_KEY, "***"))
     }
 
     /** 사람이 창을 닫았거나(SDK) 동의 화면에서 취소했다(카카오 서버) */
