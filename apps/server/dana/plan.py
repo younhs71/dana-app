@@ -83,9 +83,21 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
             )
         )
     }
+    # 시간 묶음 쉬기(아침 · 저녁 …): 시간 칸이 같거나 직접 시각이 같은 일정 모두(처방 묶음을 넘어)
+    mt = TABLES["med_pause_time"]
+    cells = {
+        (r.slot, r.fixed_time)
+        for r in db.execute(
+            sa.select(mt.c.slot, mt.c.fixed_time).where(
+                mt.c.person_id == person_id, mt.c.deleted_at.is_(None), mt.c.starts_date <= day, mt.c.ends_date >= day
+            )
+        )
+    }
     out = []
     for r in rows:
         if None in paused or str(r.bundle_id) in paused or not runs_on(r, day):
+            continue
+        if ((r.slot, None) if r.slot else (None, r.fixed_time)) in cells:
             continue
         at = r.fixed_time or (life.get(r.slot) or DEFAULT_LIFE_TIME.get(r.slot or ""))
         if at is None:

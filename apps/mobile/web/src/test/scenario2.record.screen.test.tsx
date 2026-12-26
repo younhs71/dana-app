@@ -101,6 +101,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
       phone_kind: 'child',
     })
     ctx.me.id = me
+    await ctx.store.write('care_link', { id: 'l1', person_id: kid, guardian_id: me, permission: 'manage' })
     renderWith(<SymptomRecord onBack={vi.fn()} onImportant={vi.fn()} editList={vi.fn()} />, ctx, me, kid)
     await flush()
     await click(screen.getAllByText('머리')[0])

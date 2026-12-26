@@ -52,6 +52,7 @@ export async function med(ctx: Ctx, person: string, hm = '00:00', extra: Record<
 export const BUTTONS: Record<string, string[]> = {
   SC01: ['괜찮아요', '불편해요'],
   SC02: ['나아졌어요', '그대로예요', '더 아파요'],
+  SC05: ['넣어 둘게요', '괜찮아요'],
   SC07: ['지금 적기', '당분간 알림 쉬기', '괜찮아요'],
   SC15: ['새 약 넣기', '그만 먹어요', '알았어요'],
   SC13: ['코드 보기', '알았어요'],

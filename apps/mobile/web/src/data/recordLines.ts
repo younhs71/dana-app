@@ -136,7 +136,14 @@ export function lineBy(m: Row, person: string | null | undefined, nameOf: (id: s
   if (!writer || !person || writer === person || lineKindOf(m)?.startsWith('link_')) return ''
   // 가족이 자기 알림 받기를 바꾼 줄은 대신 적은 것이 아니다(D-1226-13)
   if (lineKindOf(m) === 'role' && String(m.subject_key).split(':')[2] === writer) return ''
-  const n = nameOf(writer)
+  return byOther(writer, person, nameOf)
+}
+
+/** 적은 사람이 방 주인이 아니면 ' · 엄마가 대신 적음'(기록 줄 · 아픈 곳 줄 공통) */
+export function byOther(writer: unknown, person: string | null | undefined, nameOf: (id: string) => string): string {
+  const id = String(writer ?? '')
+  if (!id || !person || id === person) return ''
+  const n = nameOf(id)
   return n ? ` · ${josa(n, '가')} 대신 적음` : ''
 }
 

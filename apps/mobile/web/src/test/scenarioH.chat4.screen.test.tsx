@@ -273,11 +273,72 @@ describe('SC15 · SC16 카드 버튼 이동', () => {
   it('UT-SC16-V02: "진료 한 장에 넣기" → 진료 한 장(X9)으로', async () => {
     const { ctx, me } = await selfCtx()
     await ask(ctx, me, 'SC16', '필요할 때 약을 자주 드셨어요', 'SC16:x')
-    const go = vi.fn()
-    renderWith(room({ go }), ctx, me, me)
+    const openSheet = vi.fn()
+    renderWith(room({ openSheet }), ctx, me, me)
     await settle()
     await click(await screen.findByRole('button', { name: '진료 한 장에 넣기' }))
-    expect(go).toHaveBeenCalledWith('visit')
+    await waitFor(() => expect(openSheet).toHaveBeenCalledWith())
+  })
+  it('UT-SC16-V04: 진료 한 장에 넣기 → 필요할 때 약을 먹은 날의 아픈 곳 기록만 다음 한 장에 넣고 한 장(X9)을 엶', async () => {
+    const { ctx, me } = await selfCtx()
+    const rec = async (date: string) => {
+      const id = newId()
+      await ctx.store.write('symptom_record', {
+        id,
+        person_id: me,
+        place_id: 'p',
+        place_name: '머리',
+        severity: 3,
+        started_at: `${date}T10:00:00`,
+        local_date: date,
+      })
+      return id
+    }
+    const hit = await rec(addDays(todayIso(), -2))
+    await rec(addDays(todayIso(), -3)) // 약을 안 먹은 날
+    await rec(addDays(todayIso(), -20)) // 14일보다 앞
+    for (const d of [-2, -20])
+      await ctx.store.write('prn_dose', {
+        id: newId(),
+        person_id: me,
+        medication_id: 'm',
+        taken_at: `${addDays(todayIso(), d)}T11:00:00`,
+      })
+    await ask(ctx, me, 'SC16', '필요할 때 약을 자주 드셨어요', 'SC16:x')
+    const openSheet = vi.fn()
+    renderWith(room({ openSheet }), ctx, me, me)
+    await settle()
+    await click(await screen.findByRole('button', { name: '진료 한 장에 넣기' }))
+    await waitFor(() => expect(openSheet).toHaveBeenCalledWith())
+    expect((await ctx.store.select('visit_sheet_record', { person_id: me })).map((p) => p.record_id)).toEqual([hit])
+  })
+  it('UT-SC05-V04: 넣어 둘게요 → 그 곳의 최근 사흘 기록만 넣음', async () => {
+    const { ctx, me } = await selfCtx()
+    const rec = async (place: string, back: number) => {
+      const id = newId()
+      const date = addDays(todayIso(), -back)
+      await ctx.store.write('symptom_record', {
+        id,
+        person_id: me,
+        place_id: place,
+        place_name: place,
+        severity: 3,
+        started_at: `${date}T10:00:00`,
+        local_date: date,
+      })
+      return id
+    }
+    const want = [await rec('머리', 0), await rec('머리', 2)]
+    await rec('머리', 3)
+    await rec('배', 0)
+    await ask(ctx, me, 'SC05', '머리가 자주 아프네요', 'scenario:SC05:머리:2026-12-20')
+    const openSheet = vi.fn()
+    renderWith(room({ openSheet }), ctx, me, me)
+    await settle()
+    await click(await screen.findByRole('button', { name: '넣어 둘게요' }))
+    await waitFor(() => expect(openSheet).toHaveBeenCalled())
+    const got = (await ctx.store.select('visit_sheet_record', { person_id: me })).map((p) => String(p.record_id))
+    expect(got.sort()).toEqual(want.sort())
   })
   it('UT-SC16-V03: "괜찮아요" → 카드가 닫힘(C2)', async () => {
     const { ctx, me } = await selfCtx()

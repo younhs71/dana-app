@@ -1,9 +1,10 @@
 import { notYet, WORD3, scored } from '../app/time'
 import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
+import type { PickLine } from './sheetItems'
 
 /**
- * 진료 때 보여 줄 한 장(X9, FR-VIS-003·004). 순서: 아픈 곳 먼저 → 약 → 적은 이.
+ * 진료 때 보여 줄 한 장(X9, FR-VIS-003·004). 순서: 아픈 곳 먼저 → 약 → 눈여겨볼 기록 → 물어볼 것 → 적은 이.
  * Q-29 확인 전: 숫자를 나란히 두고 '좋아졌어요/나빠졌어요' 같은 판단 말은 쓰지 않는다.
  */
 export interface PlaceLine {
@@ -186,7 +187,12 @@ export function partialText(m: MedLine): string {
 }
 
 /** 공유용 글(PDF가 안 되는 곳에서). 이름·병원은 넣지 않는다 */
-export function sheetText(s: Sheet, md: (d: string) => string): string {
+export function sheetText(
+  s: Sheet,
+  md: (d: string) => string,
+  picks: PickLine[] = [],
+  questions: string[] = [],
+): string {
   const lines = [`${md(s.from)} ~ ${md(s.to)}`, '', '[아픈 곳]']
   if (!s.places.length) lines.push('기록 없음')
   for (const p of s.places) lines.push(`${p.name}: ${p.days}일 · ${p.times}번 · 가장 셀 때 ${topText(p)}`)
@@ -198,6 +204,10 @@ export function sheetText(s: Sheet, md: (d: string) => string): string {
       `${m.name}: 먹음 ${m.taken}${partialText(m)} · 안 먹음 ${m.notTaken} · 기록 없음 ${m.none}` +
         (m.later ? ` · 오늘 남음 ${m.later}` : ''),
     )
+  if (picks.length) lines.push('', '[눈여겨볼 기록]')
+  for (const p of picks)
+    lines.push([md(p.date), p.what, p.when, p.memo && `메모: ${p.memo}`].filter(Boolean).join(' · '))
+  if (questions.length) lines.push('', '[의사에게 물어볼 것]', ...questions.map((q) => `- ${q}`))
   lines.push('', `[적은 이] 직접 ${s.writers.self} · 보호자 ${s.writers.guardian}`)
   return lines.join('\n')
 }

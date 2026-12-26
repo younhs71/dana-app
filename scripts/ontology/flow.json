@@ -11,14 +11,14 @@
     {
       "id": "schedule", "name": "② 일정", "who": "폰 · 서버가 같은 규칙",
       "desc": "약마다 언제(생활 시간·직접 시각)·얼마나 자주(주기)·며칠 먹는지 정한다. 바뀐 날은 서버가 이력으로 남긴다.",
-      "tables": [["dose_schedule","W"],["schedule_item","W"],["life_time","R"],["busy_window","R"],["prn_rule","W"],["med_change","W"],["med_pause","R"]],
+      "tables": [["dose_schedule","W"],["schedule_item","W"],["life_time","R"],["busy_window","R"],["prn_rule","W"],["med_change","W"],["med_pause","R"],["med_pause_time","R"]],
       "programs": ["APP-M4","APP-M7","APP-M10","APP-M11","DB-05"],
       "files": ["apps/mobile/web/src/data/planner.ts","apps/mobile/web/src/data/medPeriod.ts","apps/mobile/web/src/screens/MedEdit.tsx","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/DosePlanner.kt","apps/server/dana/plan.py"]
     },
     {
       "id": "alarm", "name": "③ 알림", "who": "폰(네이티브)",
       "desc": "그날 회차를 계산해 알람을 걸고, 시간이 되면 알림·전체 화면 알람으로 울린다. 회차 id는 일정+날짜로 정해져 폰·서버가 같다.",
-      "tables": [["dose_occurrence","W"],["dose_schedule","R"],["person_setting","R"],["device_setting","R"],["med_pause","R"]],
+      "tables": [["dose_occurrence","W"],["dose_schedule","R"],["person_setting","R"],["device_setting","R"],["med_pause","R"],["med_pause_time","R"]],
       "programs": ["APP-N2","APP-X5","APP-X5a","AND-02"],
       "files": ["apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/AlarmScheduler.kt","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/DoseNotifier.kt","apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/Receivers.kt","apps/mobile/web/src/screens/Ring.tsx"]
     },
@@ -46,7 +46,7 @@
     {
       "id": "summary", "name": "⑦ 요약", "who": "폰 화면(진료 한 장)",
       "desc": "진료 때 보여 줄 한 장: 아픈 곳 먼저 → 약 → 적은 이. 판단 말 없이 숫자를 나란히 둔다. 쉰 기간·이유도 남는다.",
-      "tables": [["visit","R"],["visit_sheet","W"],["symptom_record","R"],["symptom_place","R"],["health_log","R"],["dose_occurrence","R"],["med_pause","R"],["med_change","R"]],
+      "tables": [["visit","R"],["visit_sheet","W"],["symptom_record","R"],["symptom_place","R"],["health_log","R"],["dose_occurrence","R"],["med_pause","R"],["med_pause_time","R"],["med_change","R"]],
       "programs": ["APP-X2","APP-X8","APP-X9","APP-R2"],
       "files": ["apps/mobile/web/src/data/visitSheet.ts","apps/mobile/web/src/screens/Visit.tsx","apps/mobile/web/src/screens/Records.tsx","apps/mobile/web/src/data/exportRecords.ts"]
     }

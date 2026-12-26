@@ -7,7 +7,7 @@ import { hhmm } from '../app/time'
 import { todayIso } from '../data/store'
 import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
-import { unreadIn } from '../data/reads'
+import { lastTalk, unreadIn, unreadOf } from '../data/reads'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
@@ -192,7 +192,7 @@ export function ChatList(props: {
                     <RoomSummary person={String(p.id)} />
                   </small>
                 </span>
-                <Unread rooms={[{ person: String(p.id), kind: 'yeonami' }]} />
+                <Unread rooms={[{ person: String(p.id) }]} />
               </button>
             ) : null
           if (!row) return null
@@ -225,18 +225,13 @@ export function ChatList(props: {
  * 오늘 아무 일이 없으면 오늘 약 수(W6), 약이 없으면 '오늘 먹을 약 없음'
  */
 function RoomSummary(props: { person: string }) {
-  const { store, tick } = useApp()
+  const { store, tick, me } = useApp()
   const [line, setLine] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     void (async () => {
       const doses = await store.doses(todayIso(), props.person)
-      const room = (await store.select('chat_room', { person_id: props.person, kind: 'yeonami' }))[0]
-      const msg = room
-        ? (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 20)).find(
-            (m) => m.kind !== 'recorded_line' && m.body,
-          )
-        : undefined
+      const msg = await lastTalk(store, props.person, me)
       const taken = (await store.select('dose_occurrence', { person_id: props.person }, 'taken_at desc', 5)).find(
         (o) => o.status === 'taken' && o.taken_at,
       )
@@ -254,7 +249,7 @@ function RoomSummary(props: { person: string }) {
     return () => {
       live = false
     }
-  }, [store, props.person, tick])
+  }, [store, props.person, me, tick])
   return <>{line ?? '대화방 열기'}</>
 }
 
@@ -308,8 +303,8 @@ function usePull(refresh: () => Promise<boolean>) {
   }
 }
 
-/** C7 안 읽은 수 동그라미(12/5 결정). 0이면 안 보임 */
-function Unread(props: { rooms: { person: string; kind: string }[] }) {
+/** C7 안 읽은 수 동그라미(12/5 결정). 0이면 안 보임. kind가 없으면 그 사람 대화방 전체(응원 포함) */
+function Unread(props: { rooms: { person: string; kind?: string }[] }) {
   const { store, tick, me } = useApp()
   const [n, setN] = useState(0)
   const key = JSON.stringify(props.rooms)
@@ -317,6 +312,7 @@ function Unread(props: { rooms: { person: string; kind: string }[] }) {
     let live = true
     Promise.all(
       props.rooms.map(async (r) => {
+        if (!r.kind) return unreadOf(store, r.person, me)
         const room = (await store.select('chat_room', { person_id: r.person, kind: r.kind }))[0]
         return unreadIn(store, room?.id, me)
       }),

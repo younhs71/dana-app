@@ -82,15 +82,29 @@ export interface PlannedDose {
   quiet: boolean
 }
 
-/** 알림 쉬기(M10): bundle_id가 null이면 모든 약. 그 기간(끝날 포함)에는 회차를 만들지 않는다 */
+/** 알림 쉬기(M10 · med_pause): bundle_id가 null이면 모든 약. 그 기간(끝날 포함)에는 회차를 만들지 않는다 */
 export interface PauseRow {
   bundle_id: string | null
   starts_date: string
   ends_date: string
 }
 
+/** 시간 묶음 쉬기(M10 · med_pause_time): 생활 시간 칸(slot)이나 직접 시각(fixed_time)이 같은 일정만. 둘 다 비면 아무것도 끄지 않는다 */
+export interface TimePauseRow {
+  slot: Slot | null
+  fixed_time: string | null
+  starts_date: string
+  ends_date: string
+}
+
 export function paused(p: PauseRow, bundleId: string, date: string): boolean {
   return (p.bundle_id === null || p.bundle_id === bundleId) && date >= p.starts_date && date <= p.ends_date
+}
+
+export function timePaused(p: TimePauseRow, s: ScheduleRow, date: string): boolean {
+  if (date < p.starts_date || date > p.ends_date) return false
+  if (p.slot) return s.slot === p.slot
+  return Boolean(p.fixed_time) && !s.slot && s.fixed_time?.slice(0, 5) === p.fixed_time?.slice(0, 5)
 }
 
 /** 월=1 … 일=64 비트. date는 YYYY-MM-DD */
@@ -106,10 +120,12 @@ export function plan(
   lifeTime: Partial<Record<Slot, string>>,
   busy: BusyRow[],
   pauses: PauseRow[] = [],
+  timePauses: TimePauseRow[] = [],
 ): PlannedDose[] {
   return schedules
     .filter((s) => date >= s.starts_date && (s.ends_date === null || date <= s.ends_date))
-    .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)) && runsOn(s, date))
+    .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)) && !timePauses.some((p) => timePaused(p, s, date)))
+    .filter((s) => runsOn(s, date))
     .flatMap((s) => {
       const time = s.fixed_time ?? (s.slot ? (lifeTime[s.slot] ?? DEFAULT_LIFE_TIME[s.slot]) : null)
       if (!time) return []

@@ -31,6 +31,9 @@ object DosePlanner {
     /** 알림 쉬기(M10): bundleId가 null이면 모든 약. starts~ends(그날 포함)에는 회차를 만들지 않는다 */
     data class Pause(val bundleId: String?, val startsOn: LocalDate, val endsOn: LocalDate)
 
+    /** 시간 묶음 쉬기(M10 '아침 묶음'): 시간 칸 또는 직접 시각 하나. 처방 묶음을 넘어 같은 때 약 모두 */
+    data class TimePause(val slot: String?, val fixedTime: LocalTime?, val startsOn: LocalDate, val endsOn: LocalDate)
+
     /** weekdays: 월=1 … 일=64 비트 */
     data class Busy(val weekdays: Int, val start: LocalTime, val end: LocalTime)
 
@@ -63,10 +66,12 @@ object DosePlanner {
         schedules: List<Schedule>,
         lifeTime: Map<String, LocalTime>,
         busy: List<Busy>,
-        pauses: List<Pause> = emptyList()
+        pauses: List<Pause> = emptyList(),
+        timePauses: List<TimePause> = emptyList()
     ): List<Occurrence> = schedules
         .filter { !date.isBefore(it.startsOn) && (it.endsOn == null || !date.isAfter(it.endsOn)) }
         .filter { s -> pauses.none { paused(it, s.bundleId, date) } && runsOn(s, date) }
+        .filter { s -> timePauses.none { paused(it, s, date) } }
         .mapNotNull { s ->
             val at = s.fixedTime ?: s.slot?.let { lifeTime[it] ?: DEFAULT_LIFE_TIME[it] } ?: return@mapNotNull null
             val forced = busy.any { inBusy(it, date.dayOfWeek, at) }
@@ -158,6 +163,13 @@ object DosePlanner {
 
     fun paused(p: Pause, bundleId: String, date: LocalDate): Boolean =
         (p.bundleId == null || p.bundleId == bundleId) && !date.isBefore(p.startsOn) && !date.isAfter(p.endsOn)
+
+    /** 서버 plan.py · 화면 planner.ts와 같은 규칙. 둘 다 빈 줄은 아무것도 쉬지 않는다(알람이 울리는 쪽) */
+    fun paused(p: TimePause, s: Schedule, date: LocalDate): Boolean {
+        if (date.isBefore(p.startsOn) || date.isAfter(p.endsOn)) return false
+        if (s.slot != null) return p.slot == s.slot
+        return p.slot == null && p.fixedTime != null && p.fixedTime == s.fixedTime
+    }
 
     fun inBusy(b: Busy, day: DayOfWeek, at: LocalTime): Boolean {
         val bit = 1 shl (day.value - 1)

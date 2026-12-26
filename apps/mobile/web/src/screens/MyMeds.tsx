@@ -3,7 +3,7 @@ import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
-import { stoppedMedIds } from '../data/medPeriod'
+import { currentItems, stoppedMedIds } from '../data/medPeriod'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
 import { Badge, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
@@ -103,11 +103,12 @@ function MyMedsOne(props: {
     string,
     { title: string; time: string; first: Row; ids: string[]; rows: { med: Row; amount: number }[] }
   >()
+  const nowItems = currentItems(items, today)
   const liveIds = new Set(liveMeds.map((m) => String(m.id)))
   for (const s of currentSchedules(schedules, today)) {
     const t = timeOf(s)
     const key = `${t}|${String(s.meal ?? '')}`
-    const its = items.filter((i) => i.schedule_id === s.id && liveIds.has(String(i.medication_id)))
+    const its = nowItems.filter((i) => i.schedule_id === s.id && liveIds.has(String(i.medication_id)))
     if (!its.length) continue
     let c = cards.get(key)
     if (!c) {

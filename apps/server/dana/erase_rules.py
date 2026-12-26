@@ -37,6 +37,7 @@ RULES: dict[str, str] = {
     "dose_exception": DELETE,
     "prn_dose": DELETE,
     "med_pause": DELETE,
+    "med_pause_time": DELETE,
     # D 몸 · G 진료
     "symptom_place": DELETE,
     "symptom_record": DELETE,
@@ -44,6 +45,8 @@ RULES: dict[str, str] = {
     "health_log": DELETE,
     "visit": DELETE,
     "visit_sheet": DELETE,
+    "visit_sheet_record": DELETE,
+    "visit_sheet_question": DELETE,
     # E 대화 · F 알림 · 설정
     "room_read": DELETE,
     "chat_room": DELETE,

@@ -2,7 +2,7 @@ import { writeLine } from '../data/recordLines'
 import { liveItems } from '../data/medDraft'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { nameOf, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
 import type { Dose, Row } from '../bridge/core'
@@ -255,10 +255,13 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
   const partial = partialLine(doseMeds, skipped)
   const occ = useRows('dose_occurrence', { id: dose.id })[0]
   const writerName = useWriterName(app.person)
+  const relationName = useRelationName(app.person)
   const line = useDoseLine(dose)
   const self = app.person === app.me
   const now = (props.now ?? (() => nowDate()))()
   const act = useDoseAnswer(dose, now)
+  // D-1226-28: 대신 적기가 꺼진 보호자에게는 답하기 · 고치기를 보이지 않는다
+  const denied = useWriteState() === 'no'
   const twin = useTwinName(dose, doseMeds)
   const title = twin ? `${slotName(dose)} · ${twin}` : slotName(dose)
 
@@ -295,7 +298,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
             {/* 설계 v4.0 2장: 보호자가 대신 적은 답은 '엄마가 대신 적음'(두 폰에 같게, 보호자 폰 자기 답은 '대신 적음') */}
             {byProxy ? (
               <span className="sub" data-testid="C2-proxy">
-                {who ? `${josa(who, '가')} 대신 적음` : '대신 적음'}
+                {who ? `${josa(relationName(writer), '가')} 대신 적음` : '대신 적음'}
               </span>
             ) : (
               who && <span className="sub">{josa(who, '가')} 답함</span>
@@ -317,7 +320,9 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
               </span>
             )}
           </div>
-          {dose.status === 'taken' ? (
+          {dose.status === 'taken' && denied ? (
+            <span className="stamp">{takenHm ? `${takenHm} · ` : ''}기록됨</span>
+          ) : dose.status === 'taken' ? (
             // I-054: 먹은 시각(고친 시각 포함) → C10 먹은 시각 고치기
             <button className="stamp link" data-testid="C2-taken-at" onClick={() => setSheet('time')}>
               {takenHm ? `${takenHm} · ` : ''}기록됨 · 시각 고치기
@@ -326,7 +331,7 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
             <span className="stamp">기록됨</span>
           )}
         </div>
-        {doseMeds.length > 1 && (
+        {doseMeds.length > 1 && !denied && (
           <button
             className={mine ? 'stamp link' : 'stamp link left'}
             data-testid="C2-part-fix"
@@ -371,16 +376,20 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
           // 미룬 회차: 약 시각은 지났으니 다시 울리기 전에도 바로 적을 수 있다
           <>
             <span className="sub">{hhmm(dose.movedAt)}에 다시 알려 드려요</span>
-            <button className="btn small" data-testid="C1-early" onClick={act.taken}>
-              {act.yes}
-            </button>
+            {!denied && (
+              <button className="btn small" data-testid="C1-early" onClick={act.taken}>
+                {act.yes}
+              </button>
+            )}
           </>
         ) : (
           <>
             <span className="sub">약 먹을 때가 되면 물어볼게요</span>
-            <button className="btn small" data-testid="C1-early" onClick={act.early}>
-              일찍 먹었어요
-            </button>
+            {!denied && (
+              <button className="btn small" data-testid="C1-early" onClick={act.early}>
+                일찍 먹었어요
+              </button>
+            )}
           </>
         )}
         {act.sheets}

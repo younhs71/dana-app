@@ -2,7 +2,7 @@ import { noteLost } from './lost'
 import { dayOff } from './holidays'
 import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
-import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
+import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
 import { localToDate } from '../app/time'
 import { rememberMe } from '../app/myself'
@@ -189,12 +189,16 @@ export function memoryStore(
       const pauses = (await store.select('med_pause', { person_id: personId })).filter(
         (p) => !p.deleted_at,
       ) as unknown as PauseRow[]
+      const timePauses = (await store.select('med_pause_time', { person_id: personId })).filter(
+        (p) => !p.deleted_at,
+      ) as unknown as TimePauseRow[]
       const planned = plan(
         date,
         schedules.filter((s) => active.has(s.bundle_id)),
         life,
         busy,
         pauses,
+        timePauses,
       ).map((d) => {
         const occ = t('dose_occurrence').get(d.id)
         return {

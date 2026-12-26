@@ -46,6 +46,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "med_bundle.status": ("약 묶음 · 상태", "약 목록 M6"),
     "medication.source": ("약 · 등록 경로", "약 등록 MN(사진 · 검색 · 직접)"),
     "dose_schedule.slot": ("복용 일정 · 시간 칸", "약 등록 MN8 · 오늘 H1"),
+    "med_pause_time.slot": ("시간 묶음 알림 쉬기 · 시간 칸", "알림 쉬기 M10"),
     "dose_schedule.meal": ("복용 일정 · 식사 기준", "약 등록 MN8"),
     "dose_schedule.repeat_kind": ("복용 일정 · 주기", "약 등록 MN8 특수 주기"),
     "dose_schedule.alert_mode": ("복용 일정 · 알림 방식", "약 알림 설정"),
@@ -184,6 +185,7 @@ _put(
     [("photo", "사진 읽기"), ("registry", "약 검색"), ("manual", "직접 적기")],
 )
 _put("dose_schedule.slot", _SLOT)
+_put("med_pause_time.slot", _SLOT)
 _put(
     "dose_schedule.meal",
     [("before", "식전"), ("after", "식후"), ("between", "식간"), ("any", "상관없음")],

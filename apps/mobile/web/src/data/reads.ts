@@ -2,6 +2,7 @@ import { isPainCheck } from './painCheck'
 import type { Row } from '../bridge/core'
 import { newId, type Store } from './store'
 import { nowDate } from '../app/clock'
+import { lineVisible } from './recordLines'
 
 /**
  * C7 안 읽은 수(12/5 팀장: room_read 새 칸). 방을 열면 '내가 읽은 때'를 적고,
@@ -29,6 +30,35 @@ export async function unreadIn(store: Store, roomId: unknown, me: string | null)
 }
 
 /**
+ * 대화방 하나(사람 하나)에서 안 읽은 말 수. 화면은 그 사람의 말을 모두 한 방에 보이는데
+ * 응원 · 고마움 · 보고 싶어요는 'family' 방 줄로 쌓여 여남이 방만 세면 빠졌다(D-1226-29).
+ * 읽은 때는 두 방 가운데 늦은 것 — 방을 열면 여남이 방에 적는다
+ */
+export async function unreadOf(store: Store, person: string, me: string | null): Promise<number> {
+  if (!me) return 0
+  const reads = await store.select('room_read', { person_id: person, reader_id: me })
+  const since = Math.max(0, ...reads.map((r) => Date.parse(String(r.read_at)) || 0))
+  return countUnread(await store.select('chat_message', { person_id: person }, 'created_at desc', 50), since, me)
+}
+
+/** C7 미리보기에 쓸 그 방의 마지막 말(응원 포함). 기록 줄 · 내 방에 안 보이는 줄은 뺀다 */
+export async function lastTalk(store: Store, person: string, me: string | null): Promise<Row | undefined> {
+  const msgs = await store.select('chat_message', { person_id: person }, 'created_at desc', 50)
+  return msgs.find((m) => m.kind !== 'recorded_line' && m.body && !hiddenIn(m, me))
+}
+
+/** 보호자에게만 보이는 여남이 카드 */
+const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
+/** 가족에게 간 소식(보호자 카드 · 내 '많이 아파요 · 중요 증상', D-1226-11) — 적은 본인 방에는 보이지 않는다 */
+export const forFamily = (m: Row): boolean =>
+  GUARDIAN_CARDS.has(String(m.scenario_code)) || (m.kind === 'news' && isRisk(m))
+const isRisk = (m: Row) => String(m.subject_key ?? '').startsWith('alert:risk:')
+
+/** 이 폰의 그 방에 보이지 않는 줄: 가족에게 간 내 소식 · '지금은 괜찮아요?' 답 · 나에게 안 보이는 기록 줄 */
+const hiddenIn = (m: Row, me: string | null): boolean =>
+  isPainCheck(m) || (m.person_id === me && (forFamily(m) || isRisk(m))) || !lineVisible(m, me, String(m.person_id))
+
+/**
  * 가족 알림 줄(alert:<종류>:<일>:<받을 보호자>)은 보호자마다 하나씩 온다 → 같은 일은 한 줄만(D-1226-15).
  * 내게 온 줄이 있으면 그것, 없으면(알림을 껐거나 환자 본인) 먼저 것 하나. 차례는 그대로
  */
@@ -49,12 +79,14 @@ export function oneAlertEach(msgs: Row[], me: string | null | undefined): Row[] 
   })
 }
 
+/** 나(보호자)에게 온 가족 알림 줄인가 — 보기만 보호자도 여기에는 '확인했어요'로 답한다(서버 _own_news와 같은 기준) */
+export function isMyAlert(m: Row, me: string | null | undefined): boolean {
+  const p = String(m.subject_key ?? '').split(':')
+  return Boolean(me) && p[0] === 'alert' && p.length >= 4 && p.at(-1) === me
+}
+
 export function countUnread(msgs: Row[], since: number, me: string): number {
-  // 가족에게 간 내 '많이 아파요 · 중요 증상' 소식은 내 방에 안 보이니 세지 않는다(D-1226-11)
-  // '지금은 괜찮아요?' 답은 보호자 방에 안 보인다
-  const hidden = (m: Row) =>
-    isPainCheck(m) || (m.person_id === me && String(m.subject_key ?? '').startsWith('alert:risk:'))
   return oneAlertEach(msgs, me).filter(
-    (m) => m.sender_id !== me && !hidden(m) && Date.parse(String(m.created_at)) > since,
+    (m) => m.sender_id !== me && !hiddenIn(m, me) && Date.parse(String(m.created_at)) > since,
   ).length
 }

@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
-import type { Dose, Row } from '../bridge/core'
+import type { Dose } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { earlyMs, fillText } from '../data/settings'
 import { now as nowMs } from '../app/clock'
 import { countDone, done, slotName, todayState, useDoseLine, useDoses } from './Dose'
+import { endPause, pauseName, type Pause } from '../data/pauses'
 import { useActivePauses } from './Pause'
 import { PartialButton } from './Partial'
 
@@ -33,11 +34,9 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
   const line = useDoseLine(next)
   const pauses = useActivePauses(app.person)
-  async function stopPause(p: Row) {
-    // M10과 같게: 오늘 시작한 쉬기는 지우고, 지난날부터 쉰 것은 어제로 끝냄
-    const today = todayIso()
-    if (String(p.starts_date) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
-    else await app.store.write('med_pause', { id: p.id, ends_date: addDays(today, -1) })
+  const bundles = useRows('med_bundle', app.person ? { person_id: app.person } : null)
+  async function stopPause(p: Pause) {
+    await endPause(app.store, p, todayIso())
     app.bump()
   }
   async function answer(a: 'taken' | 'not_taken') {
@@ -46,12 +45,15 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
     app.bump()
   }
   // D-071: 모든 약 알림 쉬는 중이면 약이 없는 사람처럼 보이지 않게
-  const pause = pauses.find((p) => !p.bundle_id && String(p.starts_date) <= todayIso())
+  // 묶음만 쉬어도 오늘 · 내일 회차가 하나도 없으면 같은 까닭으로 이 카드(이름을 붙여)
+  const resting = pauses.filter((p) => String(p.starts_date) <= todayIso())
+  const allPause = resting.find((p) => p.table === 'med_pause' && !p.bundle_id)
+  const pause = allPause ?? (tomorrow.length === 0 ? resting[0] : undefined)
   if (doses.length === 0 && pause)
     return (
       <div className="first-card" data-testid="H1-first">
         {props.top}
-        <div className="fc-top">알림 쉬는 중</div>
+        <div className="fc-top">{allPause ? '알림 쉬는 중' : `${pauseName(pause, bundles)} 알림 쉬는 중`}</div>
         <div className="fc-mid">{monthDay(String(pause.ends_date))}까지</div>
         <div className="fc-sub">쉬는 동안은 약 시간에 묻지 않아요</div>
         <div className="fc-btns">

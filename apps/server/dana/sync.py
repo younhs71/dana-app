@@ -31,7 +31,13 @@ _NS = uuid.UUID(spec.DOSE_NAMESPACE)
 # 폰이 sync로 만들 수 없는 표(전용 API가 있거나 서버만 씀)
 NO_CLIENT_INSERT = {"person", "care_link", "scenario_def"}
 NO_CLIENT_UPDATE = {"care_link", "scenario_def", "med_change", *spec.INSERT_ONLY}
-FUTURE_COLUMNS = {("dose_occurrence", "taken_at"), ("prn_dose", "taken_at"), ("symptom_record", "started_at")}
+FUTURE_COLUMNS = {
+    ("dose_occurrence", "taken_at"),
+    ("prn_dose", "taken_at"),
+    ("symptom_record", "started_at"),
+    ("visit_sheet_record", "added_at"),
+    ("visit_sheet_question", "added_at"),
+}
 PAST_DATES = {("med_bundle", "received_date"), ("medication", "prescribed_date")}
 
 
@@ -101,6 +107,8 @@ def validate(db: Session, table: str, v: dict, pid: str) -> None:
             raise Reject("invalid", f"{table}.{c} 미래 날짜")
     if table == "dose_schedule" and "slot" in v and (v.get("slot") is None) == (v.get("fixed_time") is None):
         raise Reject("invalid", "dose_schedule: slot과 fixed_time 중 하나만")
+    if table == "med_pause_time" and "slot" in v and (v.get("slot") is None) == (v.get("fixed_time") is None):
+        raise Reject("invalid", "med_pause_time: slot과 fixed_time 중 하나만")
     if table == "dose_occurrence" and v.get("status") == "taken" and v.get("taken_at") is None:
         raise Reject("invalid", "dose_occurrence.taken_at 필요")
     if table == "symptom_record" and ("severity" in v or "severity_word" in v):
@@ -109,6 +117,13 @@ def validate(db: Session, table: str, v: dict, pid: str) -> None:
         both_none = v.get("severity_word") is None and v.get("severity") is None  # 세기 모름(중요 증상 바로 S3)
         if not both_none and words.get(v.get("severity_word") or "") != v.get("severity"):
             raise Reject("invalid", "symptom_record: 세기와 고른 말이 척도에 맞지 않음")
+    if table == "visit_sheet_record" and v.get("record_id"):
+        # X9 ③: 다른 사람의 몸 기록을 이 사람 한 장에 넣지 못한다
+        rec = rows.get(db, "symptom_record", v["record_id"])
+        if rec is None or str(rec.person_id) != pid:
+            raise Reject("invalid", "visit_sheet_record.record_id")
+    if table == "visit_sheet_question" and "body" in v and not (v["body"] or b""):
+        raise Reject("invalid", "visit_sheet_question.body 빈 글")
 
 
 def derive(db: Session, table: str, v: dict, actor: Actor, *, new: bool) -> dict:
@@ -356,6 +371,20 @@ def _own_read(actor: Actor, v: dict, current: Any, pid: str | None) -> bool:
     return reader == actor.person_id and keeps and bool(pid) and actor.can_read(str(pid))
 
 
+def _own_talk(actor: Actor, v: dict, current: Any, op: str, pid: str | None) -> bool:
+    """대신 적기가 꺼진 보호자(보기만)도 하는 대화(설계 v4.3 역할 표: 응원 · 알림 받기, D-1226-28).
+
+    새 줄은 내가 보내는 응원만, 있던 줄은 나에게 온 가족 알림(alert:…:<나>)을 '확인했어요'로 닫는 것만.
+    """
+    if op == "delete" or not pid or not actor.can_read(pid):
+        return False
+    if current is None:
+        return (v.get("kind"), v.get("sender_kind"), v.get("sender_id")) == ("cheer", "guardian", actor.person_id)
+    key = str(current.subject_key or "").split(":")
+    mine = len(key) >= 4 and key[0] == "alert" and key[-1] == actor.person_id
+    return mine and set(v) - {"id"} <= {"state"} and v.get("state") == "answered"
+
+
 # 아이 폰이 고치지 못하는 사람 설정 칸(보호자 F5에서만)
 GUARDIAN_ONLY_SETTINGS = (
     "recheck_interval_min",
@@ -435,6 +464,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         pass  # 방 읽음(C7 안 읽은 수): 보기만 가족도 '내가 읽은 줄'은 쓴다
     elif table == "care_link" and _own_face(actor, v, current, op):
         pass  # X7c: 내 캐릭터(관계 줄의 face만)
+    elif table == "chat_message" and _own_talk(actor, v, current, op, pid):
+        pass  # F4 응원 · 나에게 온 소식 확인: 보기만 가족도 한다
     elif not actor.can_write(pid, table):
         raise Reject("forbidden")
     if table in spec.HEALTH and pid == actor.person_id and (actor.is_guardian or _left_guardian(db, actor)):

@@ -220,3 +220,25 @@ def test_download_css_tokens_only_and_b4_copy_in_sync():
         assert (here / "dana-b4.css").read_bytes() == app.read_bytes(), (
             "apps/server/dana/download_static/dana-b4.css를 앱 원본으로 다시 복사"
         )
+
+
+def test_reduced_chrome_ua_is_not_an_old_phone(admin):
+    """UT-DL-32(D-1226-32): Chrome이 UA를 'Android 10; K'로 줄여 보내도 받기 버튼. 진짜 판은 머리글로만 가린다"""
+    c, _ = admin
+    assert upload(c, 101).status_code == 201
+    post(c, "/admin/api/deploy/releases/101/publish", {"reason": "공개"})
+    chrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36"
+    real_10 = "Mozilla/5.0 (Linux; Android 10; SM-G970N) AppleWebKit/537.36 Chrome/100.0 Mobile Safari/537.36"
+    hint = "Sec-CH-UA-Platform-Version"
+
+    def blocked(ua: str, **more: str) -> bool:
+        return "이 폰에서는 아직" in c.get("/download", headers={"user-agent": ua, **more}).text
+
+    r = c.get("/download", headers={"user-agent": chrome})
+    assert "이 폰에서는 아직" not in r.text and "다나 앱 받기" in r.text
+    assert r.headers["accept-ch"] == r.headers["critical-ch"] == hint
+    assert not blocked(chrome, **{hint: '"14.0.0"'}) and not blocked(chrome, **{hint: '"16"'})
+    assert blocked(chrome, **{hint: '"13.0.0"'})
+    assert not blocked(chrome, **{hint: '""'})  # 판을 알려 주지 않으면 막지 않음
+    assert blocked(real_10)
+    assert blocked(UA_IPHONE, **{hint: '"18.0"'})

@@ -122,7 +122,7 @@ type Route =
   | { name: 'kidSettings' }
   | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
-  | { name: 'visitSheet'; visit: string | null }
+  | { name: 'visitSheet'; visit?: string | null }
   | { name: 'help' | 'notices' | 'news' | 'reconsent' }
   | { name: 'notice'; id: string }
   | { name: 'faq'; query?: string }
@@ -510,18 +510,18 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
         case 'night':
           return <NightClose onBack={back} onDone={back} />
         case 'records':
-          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
+          return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} />
         case 'week':
           // H1 [지난 기록] → 전체 · 7일(명세 v4.68)
-          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="week" />
+          return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} initial="week" />
         case 'trend':
           // H2 '7일 복용' → 지난 기록 · 약 · 7일(R4w), '최근 아픈 곳' → 아픈 곳 · 30일(R2m) — 명세 v4.35
-          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="trend" />
+          return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} initial="trend" />
         case 'pains':
-          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="pain" />
+          return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} initial="pain" />
         case 'calendar':
           // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
-          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="cal" />
+          return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} initial="cal" />
         case 'invite':
           return (
             <FamilyInvite

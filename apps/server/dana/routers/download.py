@@ -37,12 +37,22 @@ PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
 }
 _ANDROID = re.compile(r"Android\s+(\d+)", re.I)
+# Chrome 계열은 어떤 폰이든 UA를 'Android 10; K'로 줄여 보낸다(D-1226-32) → 이 글자는 판을 모른다는 뜻
+_REDUCED = re.compile(r"Android 10; K[;)]")
+# 진짜 판은 이 머리글로만 온다. Critical-CH를 받은 Chrome은 첫 방문에도 머리글을 붙여 곧바로 다시 묻는다
+_VERSION_HINT = "Sec-CH-UA-Platform-Version"
+HINT_HEADERS = {"Accept-CH": _VERSION_HINT, "Critical-CH": _VERSION_HINT}
 
 
-def phone_kind(ua: str) -> str:
+def phone_kind(ua: str, version_hint: str = "") -> str:
     """ok(Android 14 이상) · old(Android 14 미만 또는 Android가 아님). 판단을 못 하면 ok(막지 않음)."""
     m = _ANDROID.search(ua or "")
     if m:
+        told = re.match(r'"?(\d+)', version_hint or "")
+        if told:
+            return "ok" if int(told.group(1)) >= MIN_ANDROID else "old"
+        if _REDUCED.search(ua):
+            return "ok"
         return "ok" if int(m.group(1)) >= MIN_ANDROID else "old"
     if re.search(r"iPhone|iPad|Windows NT|Macintosh", ua or ""):
         return "old"
@@ -113,7 +123,7 @@ HOW = """<section class="card"><h2>설치하는 방법</h2><ol>
 설정을 끄지 말고 다나를 알려 준 분께 연락해 주세요.</p></section>"""
 
 
-def render(rel: AppRelease | None, ua: str) -> str:
+def render(rel: AppRelease | None, ua: str, version_hint: str = "") -> str:
     """W-DL1 다운로드 · W-DL2 지원 안 되는 폰 · W-DL3 준비 중"""
     e = html.escape
     if rel is None:  # W-DL3
@@ -121,7 +131,7 @@ def render(rel: AppRelease | None, ua: str) -> str:
         return _page("다나 · 준비 중", main + _foot(None))
     kakao = kakao_notice("/download") if in_kakao(ua) else ""
     meta = f"판 {e(rel.version_name)} · 약 {_mb(rel.size)} MB · Android {MIN_ANDROID} 이상"
-    if phone_kind(ua) == "old":  # W-DL2
+    if phone_kind(ua, version_hint) == "old":  # W-DL2
         get = f"""<section class="dl-get"><div class="notice-box"><b>이 폰에서는 아직 다나를 쓸 수 없어요</b>
 Android {MIN_ANDROID} 이상에서 쓸 수 있어요. 아이폰은 준비 중이에요.</div>
 <a class="link small" href="/download/apk">그래도 받기</a><p class="dl-meta">{meta}</p></section>"""
@@ -148,7 +158,8 @@ def root() -> RedirectResponse:
 @router.get("/download", response_class=HTMLResponse)
 def download_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     rel = releases.latest_live(db)
-    return HTMLResponse(render(rel, request.headers.get("user-agent", "")), headers=PAGE_HEADERS)
+    page = render(rel, request.headers.get("user-agent", ""), request.headers.get(_VERSION_HINT, ""))
+    return HTMLResponse(page, headers=PAGE_HEADERS | HINT_HEADERS)
 
 
 @router.get("/download/apk")

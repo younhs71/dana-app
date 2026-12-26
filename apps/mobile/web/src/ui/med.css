@@ -59,6 +59,77 @@
 .mn-grip {
   color: var(--text-placeholder);
 }
+/* M7 ≡ 손잡이: 끌면 아래에 옮길 묶음이 뜬다. 글자 모양은 그림 그대로, 누르는 자리만 넓힌다 */
+button.mn-grip {
+  border: 0;
+  background: none;
+  font: inherit;
+  padding: var(--s-3);
+  margin: calc(-1 * var(--s-3));
+  margin-right: calc(-1 * var(--s-2));
+  touch-action: none;
+  user-select: none;
+}
+.m6-row.dragging {
+  position: relative;
+  z-index: 31;
+  background: var(--surface);
+  border-radius: var(--radius);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.m7-to {
+  display: block;
+}
+.m7-to .mn-more {
+  margin-left: var(--s-2);
+}
+.m7-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: var(--s-3) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.m7-dock > p {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+.m7-zones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.m7-zone {
+  flex: 1 1 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--h-btn-l);
+  padding: var(--s-2);
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.m7-zone small {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.m7-zone.on {
+  border: 1.5px solid var(--accent-line);
+  background: var(--accent-soft);
+}
+.m7-zone.off {
+  opacity: 0.5;
+}
 .mn-add {
   min-height: var(--h-btn-m);
   border: 1.5px dashed var(--line);

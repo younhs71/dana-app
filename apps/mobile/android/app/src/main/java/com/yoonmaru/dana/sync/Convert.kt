@@ -58,6 +58,24 @@ object Convert {
         .map { it.trim() }
         .filter { it.isNotEmpty() }
 
+    private val CREATED = Regex("""^CREATE (?:UNIQUE )?(TABLE|INDEX) (\w+)(?: ON (\w+))?""")
+
+    /** 만든 글을 견줄 수 있게: SQLite는 IF NOT EXISTS를 떼고 저장한다 */
+    private fun plain(sql: String) = sql.replace("IF NOT EXISTS ", "").replace(Regex("""\s+"""), " ").trim()
+
+    /**
+     * 폰에 있는 사본 표(stored: 이름 → 만든 글)와 새 schema.sql의 차이가 '새 표가 더해진 것'뿐인가.
+     * 표나 색인 하나라도 글이 달라졌으면(칸 · 조건 바뀜) false — 예전처럼 비우고 다시 받는다.
+     */
+    fun onlyAdds(stored: Map<String, String>, statements: List<String>, copies: Set<String>): Boolean {
+        val had = copies.filter { it in stored }.toSet()
+        if (had.isEmpty()) return false
+        val want = statements.map(::plain).mapNotNull { s ->
+            CREATED.find(s)?.let { m -> Triple(m.groupValues[2], m.groupValues[3].ifEmpty { m.groupValues[2] }, s) }
+        }
+        return want.filter { it.second in had }.all { (name, _, s) -> stored[name]?.let(::plain) == s }
+    }
+
     /** schema.sql 첫 줄의 해시. 바뀌면 사본 표를 다시 받는다 */
     fun schemaHash(sql: String): String = sql.lineSequence().first().substringAfter("schema-hash:").trim()
 }

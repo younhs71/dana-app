@@ -147,3 +147,32 @@ def test_ack_news_is_for_the_inviter_not_the_accepter(client):  # noqa: ANN001
 
     assert acks(pat) == 1
     assert acks(mom) == 0
+
+
+def test_view_only_guardian_cheers_and_confirms_but_not_records(client, sent):  # noqa: ANN001
+    """D-1226-28: 대신 적기를 끈 보호자 — 응원과 '나에게 온 소식' 확인은 되고, 메모 · 기록 · 남의 소식은 거절"""
+    pat, me, mom, gid = _pair(client)
+    r = client.put(f"/v1/people/{me}/guardians/{gid}", json={"permission": "view"}, headers=pat.h)
+    assert r.status_code == 204, r.text
+    _say(mom, me, gid, "cheer", "guardian")
+    room = next(r for r in rows_of(mom.pull_all(), "chat_room") if r["person_id"] == me and r["kind"] == "yeonami")
+
+    def say(**kw) -> str:  # noqa: ANN003
+        row = {"id": nid(), "person_id": me, "room_id": room["id"], "sender_kind": "guardian", "sender_id": gid}
+        return mom.push(up("chat_message", {**row, "body": "글", "quiet": False, **kw}))[0]["status"]
+
+    assert say(kind="memo") == "forbidden"
+    assert say(kind="cheer", sender_id=me) == "forbidden"  # 남의 이름으로는 못 보낸다
+    assert say(kind="cheer", sender_kind="person") == "forbidden"
+
+    _pain(pat, me, 5)
+    news = [m for m in rows_of(mom.pull_all(), "chat_message") if str(m["subject_key"]).startswith("alert:risk:")]
+    assert news and news[0]["subject_key"].endswith(gid)
+    m = news[0]
+    fix = mom.push(up("chat_message", {"id": m["id"], "state": "answered", "body": "바꿈"}, m["version"]))
+    assert fix[0]["status"] == "forbidden"
+    assert mom.push(up("chat_message", {"id": m["id"], "state": "answered"}, m["version"]))[0]["status"] == "ok"
+    mine = next(x for x in rows_of(pat.pull_all(), "chat_message") if x["kind"] == "cheer")
+    assert mom.push(up("chat_message", {"id": mine["id"], "state": "answered"}, mine["version"]))[0]["status"] == (
+        "forbidden"
+    )

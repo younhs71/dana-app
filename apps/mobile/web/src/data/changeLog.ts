@@ -136,6 +136,7 @@ const WATCH: Record<string, string[]> = {
   schedule_item: ['schedule_id', 'starts_date', 'ends_date', 'deleted_at'],
   med_bundle: ['status', 'starts_date', 'deleted_at'],
   med_pause: ['starts_date', 'ends_date', 'deleted_at'],
+  med_pause_time: ['slot', 'fixed_time', 'starts_date', 'ends_date', 'deleted_at'],
 }
 
 type Writer = {
