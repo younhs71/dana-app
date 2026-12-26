@@ -46,7 +46,7 @@ OG8,보호자 알림 미리보기,APP-OG8,수정,B2,Onboarding.tsx ChatRoom.tsx,
 OG9,보호자 알림 허락,APP-OG9,수정,B2,Onboarding.tsx,UT-OG9-01 UT-OG9-02 UT-OG9-03,1,0,2,,,,
 OG10,보호자 준비 완료,APP-OG10,수정,B2,Onboarding.tsx ChatRoom.tsx,UT-OG10-01 UT-OG10-02,2,0,0,,,,
 OGN,누구를 챙기나요,APP-OGN,수정,B2,Onboarding.tsx people.ts people.py schema_spec.py SyncEngine.kt,UT-OGN-01 UT-OGN-02 UT-OGN-03 UT-OGN-04 UT-OGN-V01,5,0,0,있음,,,
-F3,보호자 · 아이 방,APP-F3,수정,B5,Kid.tsx ChatRoom.tsx people.ts schema_spec.py,,0,0,0,,,,
+F3,보호자 · 아이 방,APP-F3,수정,B5,Kid.tsx ChatRoom.tsx people.ts schema_spec.py ProxyOff.tsx,UT-F3-28,1,0,0,,,,
 N3,보호자 알림 · 먹었대요,APP-N3,유지(디자인 재적용·회귀),B5,guardian.py ChatRoom.tsx,UT-N3-V01,0,0,1,,,,
 F4,응원 보내기,APP-F4,수정,B5,Kid.tsx schema_spec.py alerts.py,UT-F4-V01,1,0,0,,,,
 S7,보호자 알림 · 30분 지났어요,APP-S7,수정,B5,plan.py schema_spec.py alerts.py NewsNotifier.kt,UT-S7-V01,0,0,1,,,,
@@ -75,12 +75,12 @@ XA,A · 약을 먹었을 때,APP-XA,흐름(통합 시험),B5,,,0,0,0,,,,
 XB,B · 답하지 않을 때,APP-XB,흐름(통합 시험),B5,,,0,0,0,,,,
 XC,C · 많이 아플 때,APP-XC,흐름(통합 시험),B5,,,0,0,0,,,,
 C1,대화방 · 답할 물음,APP-C1,수정,B4,Dose.tsx ChatRoom.tsx chat.css schema_spec.py,UT-C1-01 UT-C1-02 UT-C1-03 UT-C1-04 UT-C1-05 UT-C1-06 UT-C1-07 UT-C1-08 UT-C1-09 UT-C1-10 UT-C1-11 UT-C1-12 UT-C1-13 UT-C1-14 UT-C1-15 UT-C1-16 UT-C1-17 UT-C1-18 UT-C1-19 UT-C1-20 UT-C1-21 UT-C1-22 UT-C1-23 UT-C1-24 UT-C1-25 UT-C1-26 UT-C1-27 UT-C1-28 UT-C1-29 UT-C1-30 UT-C1-31 UT-C1-32 UT-C1-33 UT-C1-34 UT-C1-35 UT-C1-36 UT-C1-37 UT-C1-37,35,2,1,,,,
-C2,대화방 · 답한 뒤,APP-C2,수정,B4,Dose.tsx Partial.tsx ChatRoom.tsx painCheck.ts,UT-C2-V01 UT-C2-PAIN-01N~04E,5,0,0,,,,
+C2,대화방 · 답한 뒤,APP-C2,수정,B4,Dose.tsx Partial.tsx ChatRoom.tsx painCheck.ts,UT-C2-V01 UT-C2-PAIN-01N~04E UT-C2-30,6,0,0,,,,
 C3,일부만 고르기,APP-C3,수정,B4,Partial.tsx,UT-C3-V01,1,0,0,,,,
 C4,이어서 답하기,APP-C4,수정,B4,ChatRoom.tsx schema_spec.py,UT-C4-V01,1,0,0,,,,
 C5,＋ 기능 판,APP-C5,수정,B4,ChatRoom.tsx health.ts schema_spec.py,UT-C5-01 UT-C5-02 UT-C5-03 UT-C5-04 UT-C5-05 UT-C5-06 UT-C5-07 UT-C5-08 UT-C5-09 UT-C5-V01,10,0,0,,,,
 C6,메모 쓰기,APP-C6,수정,B4,Body.tsx,UT-C6-01 UT-C6-02 UT-C6-03 UT-C6-04,4,0,0,,,,
-C7,대화 상대 목록,APP-C7,수정,B4,ChatList.tsx rooms.ts App.tsx reads.ts sync.py schema_spec.py,UT-C7-01 UT-C7-02 UT-C7-03 UT-C7-04 UT-C7-05 UT-C7-06 UT-C7-07 UT-C7-08 UT-C7-09 UT-C7-10 UT-C7-11 UT-C7-12 UT-C7-13 UT-C7-V01 UT-RMN-01 AT-RMN-01,16,0,0,있음,,,
+C7,대화 상대 목록,APP-C7,수정,B4,ChatList.tsx rooms.ts App.tsx reads.ts sync.py schema_spec.py,UT-C7-01 UT-C7-02 UT-C7-03 UT-C7-04 UT-C7-05 UT-C7-06 UT-C7-07 UT-C7-08 UT-C7-09 UT-C7-10 UT-C7-11 UT-C7-12 UT-C7-13 UT-C7-V01 UT-C7-29 UT-RMN-01 AT-RMN-01,17,0,0,있음,,,
 C7u,대화 목록 · 새 앱 안내,APP-C7u,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-H1u-03,1,0,0,,,,B4 v4.92
 C7a,대화 목록 · 처음 열었을 때,APP-C7a,삭제,B4,ChatList.tsx App.tsx,UT-C7a-V01,1,0,0,있음,,,12/19 화면 삭제(B4 v4.14 · 명세 v4.17) — 시험 UT-C7a-V01 대상 없음
 C8,우리 가족 방,APP-C8,수정,B4,Kid.tsx ChatList.tsx,UT-C8-01 UT-C8-02 UT-C8-03 UT-C8-04 UT-C8-05,5,0,0,있음,,,C7 목록에서 숨김(희성님 12/19 · 화면·코드 유지)
@@ -162,11 +162,12 @@ M3,묶음 제안,APP-M3,삭제(참고용·개발 제외),B3,MyMeds.tsx,UT-M3-V01
 M4,알림 시각과 저장,APP-M4,삭제(참고용·개발 제외),B3,MyMeds.tsx,UT-M4-V01,1,0,0,,,,
 M5,직접 적기,APP-M5,삭제(참고용·개발 제외),B3,HomeFirst.tsx MyMeds.tsx,UT-M5-V01,1,0,0,,,,
 M6,내 약,APP-M6,수정,B3,HomeFirst.tsx MyMeds.tsx App.tsx supply.ts,UT-M6-01 UT-M6-02 UT-M6-03 UT-M6-04 UT-M6-05 UT-M6-06 UT-M6-V01,7,0,0,있음,,,
-M7,묶음 · 약 고치기,APP-M7,수정,B3,Meds.tsx MedEdit.tsx TimeSheet.tsx,UT-M7-01 UT-M7-02 UT-M7-03 UT-M7-04 UT-M7-05 UT-M7-06 UT-M7-07 UT-M7-08 UT-M7-09 UT-TP1-09,10,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
+M7,묶음 · 약 고치기,APP-M7,수정,B3,Meds.tsx MedEdit.tsx TimeSheet.tsx medMove.ts pauses.ts,UT-M7-01 UT-M7-02 UT-M7-03 UT-M7-04 UT-M7-05 UT-M7-06 UT-M7-07 UT-M7-08 UT-M7-09 UT-TP1-09 UT-M7-28 UT-M7-29 UT-M7-31 UT-M7-32 UT-M7-33,15,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
+M7d,묶음 고치기 · 약을 끄는 중,APP-M7d,신규,B3,MedEdit.tsx medMove.ts,UT-M7-30,1,0,0,,,,B4 v4.94
 M8,필요할 때 약,APP-M8,수정,B3,HomeFirst.tsx Meds.tsx MyMeds.tsx,UT-M8-01 UT-M8-02 UT-M8-03 UT-M8-04 UT-M8-05 UT-M8-06 UT-M8-07 UT-M8-08 UT-M8-09,9,0,0,,,,
 M8c,필요할 때 약 · 한 번 더 볼게요,APP-M8c,신규,B3,Meds.tsx TimeSheet.tsx,UT-M8c-V01 UT-TP1-09,2,0,0,,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 M9,그만 먹기 · 보관,APP-M9,유지(디자인 재적용·회귀),B3,Meds.tsx MyMeds.tsx,UT-M9-01 UT-M9-02 UT-M9-03 UT-M9-04,4,0,0,,,,
-M10,알림 쉬기,APP-M10,유지(디자인 재적용·회귀),B3,Visit.tsx HomeFirst.tsx Pause.tsx planner.ts plan.py schema_spec.py DosePlanner.kt,UT-M10-01 UT-M10-02 UT-M10-03 UT-M10-04 UT-M10-05 UT-M10-06 UT-M10-07 UT-M10-08,8,0,0,,,,
+M10,알림 쉬기,APP-M10,수정,B3,Visit.tsx HomeFirst.tsx Pause.tsx pauses.ts planner.ts plan.py schema_spec.py DosePlanner.kt,UT-M10-01 UT-M10-02 UT-M10-03 UT-M10-04 UT-M10-05 UT-M10-06 UT-M10-07 UT-M10-08 UT-M10-28 UT-M10-29 UT-M10-30 UT-M10-31,12,0,0,,,,
 M11,용량 · 시각 바뀐 이력,APP-M11,유지(디자인 재적용·회귀),B3,Meds.tsx,UT-M11-V01,1,0,0,,,,
 N2,전체화면 알람,APP-N2,수정,B3,Ring.tsx DoseNotifier.kt,UT-N2-V01,1,0,0,,,,
 C9,조금 있다가,APP-C9,수정,B3,Dose.tsx schema_spec.py,UT-C9-01 UT-C9-02 UT-C9-03 UT-C9-04 UT-C9-05,5,0,0,,,,
@@ -185,7 +186,7 @@ S8a,밤 정리 알람 · 잠금 화면,APP-S8a,수정,B4,schema_spec.py DoseNoti
 X1,더보기 (탭),APP-X1,수정,B6,Help.tsx More.tsx App.tsx models.py Profile.tsx,UT-X1-01 UT-X1-02 UT-X1-20 UT-X1-21 UT-X1-22 UT-X1-V01,6,0,0,있음,,,v4.24(12/20): 맨 위 프로필 줄 · 가족 · 내 정보 줄 삭제
 X2,진료,APP-X2,수정,B6,Visit.tsx App.tsx schema_spec.py,UT-X2-01 UT-X2-02 UT-X2-03 UT-X2-04,4,0,0,있음,,,
 X8,진료 일정,APP-X8,수정,B6,Visit.tsx Body.tsx scenarios.ts schema_spec.py TimeSheet.tsx,UT-X8-01 UT-X8-02 UT-X8-03 UT-X8-04 UT-X8-05 UT-X8-06 UT-X8-07 UT-X8-08 UT-TP1-09,9,0,0,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
-X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx visitSheet.ts History.tsx history.ts schema_spec.py,UT-X9-01 UT-X9-02 UT-X9-03 UT-X9-04 UT-X9-05 UT-X9-06 UT-X9-07 UT-X9-08 UT-X9-HX UT-X9-HX2 UT-X9-HX3 UT-X9-MON UT-X9-MON2,10,0,1,,,,명세 v4.36: 지난 기록과 같은 한눈에 · 흐름 그림 · 견줄 기간 · 숫자 읽는 법
+X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx SheetItems.tsx sheetItems.ts visitSheet.ts History.tsx history.ts schema_spec.py,UT-X9-01 UT-X9-02 UT-X9-03 UT-X9-04 UT-X9-05 UT-X9-06 UT-X9-07 UT-X9-08 UT-X9-HX UT-X9-HX2 UT-X9-HX3 UT-X9-MON UT-X9-MON2 UT-X9-20 UT-X9-21 UT-X9-22 UT-X9-23 UT-X9-24 UT-X9-25 UT-X9-26 UT-X9-27 UT-X9-28 UT-X9-29 UT-R1-11 UT-SC05-V04 UT-SC16-V04 IT-X9-S01 IT-X9-S02 IT-X9-S03 IT-X9-S04 IT-X9-S05,28,0,1,,,,명세 v4.36: 지난 기록과 같은 한눈에 · 흐름 그림 · 견줄 기간 · 숫자 읽는 법. 명세 v4.88: ③ 눈여겨볼 기록 · ④ 의사에게 물어볼 것(X9q · X9r)
 X7L,연결 관리(X3 가족 합침),APP-X7L,수정,B6,Settings.tsx people.ts Profile.tsx InviteDesk.tsx,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03 UT-X7L-01 UT-X7L-02 UT-X7L-03 UT-X7L-04 IT-AC-009N UT-X7L-K01,20,0,0,,,,v4.24(12/20): X3 가족을 X7L 연결 관리로 합침 · v4.21 '새 폰 이어 주기'(M2 코드) / IDN-4(12/26): 보낸 초대 묶음 · 초대 앞 AC1 / 카톡 초대(12/26 v4.60): 다시 보내기 · 기한
 X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt TimeSheet.tsx,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11 UT-TP1-09,20,0,3,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X6,화면,APP-X6,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,UT-X6-01 UT-X6-02 UT-X6-03 UT-X6-04 UT-X6-05 UT-X6-06 UT-X6-07 UT-X6-08 UT-X6-09 UT-X6-20 UT-X6-21 UT-X6-22,9,0,3,있음,,,

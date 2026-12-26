@@ -169,6 +169,20 @@ class DoseRepo(private val d: DanaDb) {
         }.toList()
     }
 
+    fun timePauses(person: String): List<DosePlanner.TimePause> = d.db.query(
+        "SELECT slot, fixed_time, starts_date, ends_date FROM med_pause_time WHERE person_id = ? AND deleted_at IS NULL",
+        arrayOf(person)
+    ).use { c ->
+        generateSequence { if (c.moveToNext()) c else null }.map {
+            DosePlanner.TimePause(
+                slot = it.getString(0),
+                fixedTime = it.getString(1)?.let(LocalTime::parse),
+                startsOn = LocalDate.parse(it.getString(2)),
+                endsOn = LocalDate.parse(it.getString(3))
+            )
+        }.toList()
+    }
+
     /** 회차의 상태와 미룬 시각(없으면 null) */
     fun state(occurrenceId: String): Pair<String, Long?>? = d.db.query(
         "SELECT status, moved_at FROM dose_occurrence WHERE id = ?",
@@ -234,8 +248,15 @@ class DoseRepo(private val d: DanaDb) {
         return out.map { (b, e) -> CareRules.Ending(b, e) }
     }
 
-    fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> =
-        DosePlanner.plan(date, zone(person), schedules(person), lifeTime(person, date), busy(person), pauses(person))
+    fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> = DosePlanner.plan(
+        date,
+        zone(person),
+        schedules(person),
+        lifeTime(person, date),
+        busy(person),
+        pauses(person),
+        timePauses(person)
+    )
 
     companion object {
         val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")

@@ -1051,6 +1051,62 @@
   padding-top: 6px;
   border-top: 1px solid var(--line-soft);
 }
+.x9-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: var(--s-1) 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.x9-pick .when {
+  min-width: 48px;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.x9-pick .at {
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.x9-pick small {
+  display: block;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.x9-pick .dot {
+  flex: none;
+  width: var(--s-2);
+  height: var(--s-2);
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.x9-ask {
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: var(--s-1) 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.x9-add {
+  align-self: flex-start;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
 .x9-mark {
   font-size: var(--t-xs);
   font-weight: var(--w-bold);

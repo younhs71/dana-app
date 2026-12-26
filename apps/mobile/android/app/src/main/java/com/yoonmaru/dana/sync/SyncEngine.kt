@@ -294,6 +294,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                 "schedule_item",
                 "prn_rule",
                 "med_pause",
+                "med_pause_time",
                 "med_change",
                 "dose_occurrence",
                 "dose_exception",
@@ -304,7 +305,9 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                 "health_log",
                 "chat_message",
                 "visit",
-                "visit_sheet"
+                "visit_sheet",
+                "visit_sheet_record",
+                "visit_sheet_question"
             )
     }
 }

@@ -7,7 +7,9 @@ import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { isWord3, partialText, sheetText, summarize, topText } from '../data/visitSheet'
+import { pauseName } from '../data/pauses'
 import { useDoses } from './Dose'
+import { usePauses } from './Pause'
 import { SheetGlance, useDayDoses } from './History'
 import {
   before as rangeBefore,
@@ -21,6 +23,7 @@ import {
   whenOf,
 } from '../data/history'
 import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
+import { SheetItemCards, useSheetParts } from './SheetItems'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
@@ -316,15 +319,17 @@ const CHANGE_WORD: Record<string, string> = {
 }
 
 /**
- * X9 보여 줄 한 장(B4 v4.91 · 명세 v4.35/v4.36, D-1226-24): 지난 진료 다음 날 ~ 이번 진료(또는 오늘).
- * 누구 · 기간 → 한눈에 → ① 아픈 곳 → ② 약 → 적은 이 → 숫자 읽는 법 → 전체 화면 · PDF → 도움 됐나요.
- * ③ 눈여겨볼 기록 · ④ 물어볼 것은 넣은 것을 저장할 자리가 아직 없어 뺌(희성님 결정 대기)
+ * X9 보여 줄 한 장(B4 v4.93 · 명세 v4.88): 지난 진료 다음 날 ~ 이번 진료(또는 오늘).
+ * 누구 · 기간 → 한눈에 → ① 아픈 곳 → ② 약 → ③ 눈여겨볼 기록 → ④ 의사에게 물어볼 것 → 적은 이 → 숫자 읽는 법
+ * → 전체 화면 · PDF → 도움 됐나요.
+ * visitId: 없으면(undefined) 다음 진료의 한 장(지난 기록 · 대화방에서 열 때), null이면 진료 없이 지금까지
  */
-export function VisitSheet(props: { visitId: string | null; onBack: () => void }) {
+export function VisitSheet(props: { visitId?: string | null; onBack: () => void }) {
   const app = useApp()
   const person = app.person!
-  const { all } = useVisits()
-  const visit = all.find((v) => v.id === props.visitId)
+  const { all, next } = useVisits()
+  const visitId = props.visitId === undefined ? (next?.id ?? null) : props.visitId
+  const visit = all.find((v) => v.id === visitId)
   const before = all.filter((v) => !visit || String(v.starts_at) < String(visit.starts_at))
   const prev = visit ? before[before.length - 1] : all.filter((v) => new Date(String(v.starts_at)) < nowDate()).pop()
   // 견줄 '지난번 진료 사이': 지난 진료의 앞 진료가 있을 때만
@@ -345,7 +350,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const prnDoses = useRows('prn_dose', { person_id: person }, 'taken_at', 1000)
   const writerName = useWriterName(person)
   // M10 알림 쉰 기간(기간과 겹치는 것만)
-  const pauses = useRows('med_pause', { person_id: person }).filter(
+  const pauses = usePauses(person).filter(
     (p) => !p.deleted_at && String(p.starts_date) <= to && String(p.ends_date) >= from,
   )
   const changes = useRows('med_change', { person_id: person }, 'on_date', 200).filter(
@@ -401,7 +406,8 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const monthDays = useDayDoses(person, month)
   const monthDose = monthDays ? doseSum(monthDays, month) : null
   const monthName = to.slice(0, 7) === todayIso().slice(0, 7) ? '이번 달' : `${Number(to.slice(5, 7))}월`
-  const saved = useRows('visit_sheet', props.visitId ? { visit_id: props.visitId } : null)[0]
+  const saved = useRows('visit_sheet', visitId ? { visit_id: visitId } : null)[0]
+  const parts = useSheetParts(person, all, visit, records)
   const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
   // D-034: 오늘이 기간 안이면 오늘 회차(아직 기록 줄이 없는 저녁 약 등)도 '오늘 남음'으로
@@ -473,7 +479,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
     await app.store.write('visit_sheet', {
       ...(saved
         ? { id: saved.id, version: saved.version }
-        : { id: newId(), person_id: person, visit_id: props.visitId, place_ids: '[]' }),
+        : { id: newId(), person_id: person, visit_id: visitId, place_ids: '[]' }),
       from_date: from,
       to_date: to,
       helpful: yes,
@@ -495,7 +501,18 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
       ? `\n\n[${monthName} 복용] ${monthDay(month.from)} ~ ${monthDay(month.to)}: 시각이 지난 ${monthDose.total}회 중 먹음 ${monthDose.taken}회`
       : ''
     const how = '\n\n숫자는 이 앱에 적은 기록만 센 것이에요. 기록 없음은 적지 않아 알 수 없는 회차예요.'
-    const text = (head ? `${head}\n` : '') + memo + glance + sheetText(s, monthDay) + monthLine + how
+    const text =
+      (head ? `${head}\n` : '') +
+      memo +
+      glance +
+      sheetText(
+        s,
+        monthDay,
+        parts.lines,
+        parts.questions.map((q) => String(q.body)),
+      ) +
+      monthLine +
+      how
     await shareText(text)
   }
 
@@ -617,12 +634,12 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
         ))}
         {pauses.map((p) => (
           <p key={p.id} className="sub">
-            알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
-            {monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
+            알림 쉼: {pauseName(p, bundles)} ·{monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
             {p.reason ? ` · ${String(p.reason)}` : ''}
           </p>
         ))}
       </section>
+      <SheetItemCards person={person} parts={parts} full={full} />
       <p className="x9-writers" data-testid="X9-writers">
         적은 이 · 본인 {s.writers.self}
         {s.writers.guardian > 0 && ` · ${helper} 대신 ${s.writers.guardian}`}

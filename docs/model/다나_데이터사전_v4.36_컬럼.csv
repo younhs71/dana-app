@@ -373,6 +373,21 @@ med_pause,starts_date,쉬기 시작,date,Y,,,T,M10,있음,맞음(0019)
 med_pause,ends_date,쉬기 끝(그날까지),date,Y,,,T,M10,있음,맞음(0019)
 med_pause,reason,왜,bytea,,null,,E,M10,있음,맞음
 med_pause,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+med_pause_time,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,"새(v4.35, 0065)",맞음
+med_pause_time,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),"새(v4.35, 0065)",맞음
+med_pause_time,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,"새(v4.35, 0065)",맞음
+med_pause_time,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,"새(v4.35, 0065)",맞음
+med_pause_time,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,"새(v4.35, 0065)",맞음
+med_pause_time,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,"새(v4.35, 0065)",맞음
+med_pause_time,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,"새(v4.35, 0065)",맞음
+med_pause_time,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,"새(v4.35, 0065)",맞음
+med_pause_time,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,"새(v4.35, 0065)",맞음
+med_pause_time,slot,쉬는 시간 칸(직접 시각이면 비움),text,,null,CHECK(slot · fixed_time 중 하나만),T,M10,"새(v4.35, 0065)",맞음
+med_pause_time,fixed_time,쉬는 직접 시각(시간 칸이면 비움),time,,null,CHECK(slot · fixed_time 중 하나만),T,M10,"새(v4.35, 0065)",맞음
+med_pause_time,starts_date,쉬기 시작,date,Y,,,T,M10,"새(v4.35, 0065)",맞음
+med_pause_time,ends_date,쉬기 끝(그날까지),date,Y,,,T,M10,"새(v4.35, 0065)",맞음
+med_pause_time,reason,왜,bytea,,null,,E,M10,"새(v4.35, 0065)",맞음
+med_pause_time,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.35, 0065)",맞음
 room_read,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
 room_read,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
 room_read,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
@@ -552,6 +567,30 @@ visit_sheet,to_date,기간 끝,date,Y,,CHECK ≥ from_date,T,X9,있음,맞음
 visit_sheet,place_ids,넣은 아픈 곳(UUID 배열),jsonb,Y,'[]',,T,X9,있음,맞음
 visit_sheet,helpful,도움 됐나요,boolean,,null,,-,FR-PLT-003,있음,맞음
 visit_sheet,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+visit_sheet_record,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_record,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),"새(v4.36, 0066)",맞음
+visit_sheet_record,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,"새(v4.36, 0066)",맞음
+visit_sheet_record,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,"새(v4.36, 0066)",맞음
+visit_sheet_record,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_record,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_record,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,"새(v4.36, 0066)",맞음
+visit_sheet_record,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,"새(v4.36, 0066)",맞음
+visit_sheet_record,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_record,record_id,넣은 몸 기록,uuid,Y,,FK symptom_record.id,T,"X9, R1","새(v4.36, 0066)",맞음
+visit_sheet_record,added_at,넣은 때,timestamptz,Y,,CHECK ≤ now()+1분,T,X9,"새(v4.36, 0066)",맞음
+visit_sheet_record,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.36, 0066)",맞음
+visit_sheet_question,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_question,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),"새(v4.36, 0066)",맞음
+visit_sheet_question,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,"새(v4.36, 0066)",맞음
+visit_sheet_question,seq,서버 전역 증가 번호(내려받기 기준),bigint,Y,nextval('sync_seq'),"UNIQUE, 인덱스",-,아키텍처 6장,"새(v4.36, 0066)",맞음
+visit_sheet_question,created_at,만든 시각(UTC),timestamptz,Y,now(),,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_question,updated_at,고친 시각(UTC),timestamptz,Y,now(),,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_question,updated_by,마지막으로 고친 사람,uuid,Y,,FK person.id,T,메모 5장,"새(v4.36, 0066)",맞음
+visit_sheet_question,updated_device,마지막으로 고친 폰,uuid,Y,,FK device.id,T,메모 5장,"새(v4.36, 0066)",맞음
+visit_sheet_question,deleted_at,소프트 삭제,timestamptz,,null,,-,표준 7장,"새(v4.36, 0066)",맞음
+visit_sheet_question,body,물어볼 글,bytea,Y,,,E,X9q,"새(v4.36, 0066)",맞음
+visit_sheet_question,added_at,적은 때,timestamptz,Y,,CHECK ≤ now()+1분,T,X9,"새(v4.36, 0066)",맞음
+visit_sheet_question,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.36, 0066)",맞음
 person_key,person_id,"사람(FK 없음: 사람 줄보다 키가 먼저 생기고, 파기 순서가 자유롭게)",uuid,Y,,PK,-,보안설계서 4장,있음,맞음
 person_key,wrapped_dek,Key Vault KEK로 감싼 데이터 키,bytea,Y,,,H,보안설계서 4장,있음,맞음
 person_key,hmac_key_wrapped,블라인드 인덱스용 키(감싼 것),bytea,Y,,,H,보안설계서 4장,있음,맞음
