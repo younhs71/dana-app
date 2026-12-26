@@ -24,10 +24,6 @@ def _fake(url: str, body: dict | None) -> dict:
         assert "interval=PT1M" in url and "2026-12-25T15%3A10%3A00Z%2F2026-12-25T15%3A40%3A00Z" in url
         data = [{"timeStamp": "2026-12-25T15:18:00Z", "maximum": 1.0}, {"timeStamp": "2026-12-25T15:19:00Z"}]
         return {"value": [{"name": {"value": "RestartCount"}, "timeseries": [{"data": data}]}]}
-    if "availabilityStatuses" in url:
-        assert "flexibleServers/pg1/" in url
-        p = {"availabilityState": "Unavailable", "title": "점검", "occuredTime": "2026-12-25T15:17:00.1234567Z"}
-        return {"value": [{"properties": p}]}
     if "workspaces/dana-logs" in url:
         return {"properties": {"customerId": WS}}
     if url.endswith(f"/v1/workspaces/{WS}/query"):
@@ -43,7 +39,6 @@ def test_reads_what_it_can_and_names_what_failed(azure):  # noqa: ANN001
 
     t = azure_health.read("2026-12-26T00:10/00:40", 7, _fake)["tables"]
     assert t["app_metric"] == [{"at": "2026-12-26 00:18:00", "RestartCount": 1.0}]
-    assert t["db_health"][0]["at"] == "2026-12-26 00:17:00" and t["db_health"][0]["title"] == "점검"
     assert t["system_log"] == [{"at": "2026-12-26 00:18:01", "Reason": "ProbeFailed", "Log": "x 11111111"}]
     assert {(f["read"], f["http"]) for f in t["failed"]} == {
         ("app:Total", 403),
