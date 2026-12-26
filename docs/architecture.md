@@ -90,7 +90,7 @@ docs/  docs/arch/         설계 문서 · 아키텍처 별첨
 - 병합 방법(12/20): main은 병합 대기열(merge queue)을 쓴다. 스레드는 CI가 초록이면 `gh pr merge <번호> --squash --auto`(또는 `gh api repos/{owner}/{repo}/pulls/{n}/ccr/auto_merge -X PUT -f merge_method=squash`)로 대기열에 넣는다 — 대기열이 최신 main 위에서 다시 시험(merge_group 실행, 배포 없음)한 뒤 한 줄로 하나씩 병합하므로 소스가 겹치지 않는다. 대기열에서 빠지면(시험 실패·충돌) 브랜치를 고쳐 다시 넣는다.
 - 환경: 로컬 · CI · 가족용(Azure 일본 동부). 파일럿 환경은 [미확정](Q-27).
 - 백업: PostgreSQL 자동 7일, Key Vault 소프트 삭제 90일. 별첨 F.
-- 로그: Azure 시스템 로그(재시작 · 점검 실패 이유)만 보관소 `dana-logs`에 30일, 하루 0.1GB 한도(12/26 결정, 월 무료 5GB 안). 앱이 찍는 글은 보관하지 않는다. 확인은 `/healthz`·`/readyz`·Server-Timing, `scripts/diag.py server`(서버 지켜보기)·`azure`(지표 · 상태 이력 · 재시작 이유).
+- 로그: Azure 시스템 로그(재시작 · 점검 실패 이유)만 보관소 `dana-logs`에 30일, 하루 0.1GB 한도(12/26 결정, 월 무료 5GB 안). 앱이 찍는 글은 보관하지 않는다. 확인은 `/healthz`·`/readyz`·Server-Timing, `scripts/diag.py server`(서버 지켜보기)·`azure`(지표 · 재시작 이유).
 
 ## 7. v4.0에서 바뀐 것 (요약)
 

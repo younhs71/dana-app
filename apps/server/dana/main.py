@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import appver, errors, history
 from .config import settings
+from .crowd import CrowdMiddleware
 from .db import session_factory
 from .routers import (
     admin_api,
@@ -158,6 +159,9 @@ async def count_server_errors(request: Request, call_next):  # noqa: ANN001, ANN
         await run_in_threadpool(_tally, code or response.status_code, request.url.path)
     return response
 
+
+# 몰린 요청은 줄을 세운다(crowd.py). 지켜보기 기록 안쪽이라 줄 서서 기다린 시간도 느린 요청으로 남는다
+app.add_middleware(CrowdMiddleware)
 
 # 지켜보기 기록(watch.py): CORS 바로 안쪽에서 요청 하나가 실제로 걸린 시간을 잰다. 답은 바꾸지 않는다
 app.add_middleware(WatchMiddleware)
