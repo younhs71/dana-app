@@ -681,6 +681,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   }
 }
 
+const nextLink = async () => (await DanaCore.pendingLink())?.token ?? null
+
 function Gate() {
   return <Root />
 }
@@ -778,7 +780,7 @@ function Root() {
       native,
       // 초대 링크로 처음 열었으면 코드 없이 바로 잇기(OG2)
       // 캡처(?demo&link=…)는 주소의 링크를 받은 초대로 본다(OGL)
-      pendingLink: async () => (demo ? query('link') : ((await DanaCore.pendingLink())?.token ?? null)),
+      pendingLink: async () => (demo ? query('link') : nextLink()),
       show: setReady,
       // 받기 전에 서버를 깨워 둔다(잠든 서버를 받기가 기다리면 폰 DB 읽기가 그 뒤에 줄 섬)
       wake: () => wakeServer(API_BASE),
@@ -827,6 +829,7 @@ function Root() {
       ) : (
         <Onboarding
           link={ready.link}
+          pendingLink={native ? nextLink : undefined}
           revoked={revoked}
           lost={native ? lostMe() : null}
           onRestart={() => {
