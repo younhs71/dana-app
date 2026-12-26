@@ -189,6 +189,9 @@ def test_invite_page_links_latest_apk(client):  # noqa: ANN001
     inv = _invite(pat, me)
     page = client.get(f"/i/{inv['link_token']}").text
     assert 'href="/download/apk"' in page and "카카오톡 안에서는" not in page
+    # 앱을 콕 집어 여는 버튼이 앱 받기 · 코드보다 먼저(희성님 실사용 12/26), 토큰은 폰에서 붙인다
+    assert page.index("다나 앱에서 초대 열기") < page.index("다나 앱 받기") < page.index("초대를 받았어요")
+    assert "package=com.yoonmaru.dana;S.browser_fallback_url=https%3A%2F%2Fdana.yoonmaru.com%2Fdownload;end" in page
     ua = {"user-agent": "Mozilla/5.0 (Linux; Android 14) KAKAOTALK 10.0"}
     kk = client.get(f"/i/{inv['link_token']}", headers=ua).text
     assert (
