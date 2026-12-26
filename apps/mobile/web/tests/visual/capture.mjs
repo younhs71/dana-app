@@ -203,8 +203,7 @@ await branch('OP11g', async () => {
 await branch('F2·F2g·F2c', async () => {
   await toList()
   await click('더보기', true)
-  await click('내 정보')
-  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('F2-agree-share').click()
   await shot('F2')
@@ -234,16 +233,14 @@ await branch('OF1a', async () => {
 await branch('X7Lw', async () => {
   await toList('&invite=wait')
   await click('더보기', true)
-  await click('내 정보')
-  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.getByTestId('X7L-cancel').waitFor()
   await shot('X7Lw')
 })
 await branch('AC1f', async () => {
   await toList('&account=off')
   await click('더보기', true)
-  await click('내 정보')
-  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.waitForTimeout(200)
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('AC1-agree').click()
@@ -538,7 +535,7 @@ await branch('C1·C5·C6·S4·S1', async () => {
 // ── 탭 ─────────────────────────────────────────────────────
 for (const [tab, id] of [
   ['홈', 'H1'],
-  ['내 약', 'M6'],
+  ['약', 'M6'],
   ['더보기', 'X1'],
 ]) {
   await branch(id, async () => {
@@ -546,8 +543,17 @@ for (const [tab, id] of [
     await shot(id)
   })
 }
+// H1 맨 끝 줄 → F4t 고마움 보내기(B4 v4.82)
+await branch('F4t', async () => {
+  await click('홈', true)
+  await tid('H1-thanks')
+  await page.getByTestId('F4t-thanks-0').click()
+  await shot('F4t')
+  await click('취소', true)
+  await click('더보기', true)
+})
 await branch('M7·M11·M10', async () => {
-  await click('내 약', true)
+  await click('약', true)
   await tid('M6-edit')
   await page.waitForTimeout(300)
   await shot('M7')
@@ -564,7 +570,7 @@ await branch('M7·M11·M10', async () => {
 })
 // 오래된 약봉투(명세 v4.52): 읽은 결과에 노란 물음. 저장하지 않고 나온다
 await branch('MN31o', async () => {
-  await click('내 약', true)
+  await click('약', true)
   await tid('M6-add')
   await tid('MN1-camera')
   await page.locator('[data-testid="screen-MN31"], [data-testid="screen-MN32"]').first().waitFor({ timeout: 8000 })
@@ -576,7 +582,7 @@ await branch('MN31o', async () => {
   await click('더보기', true)
 })
 await branch('M8·M8c', async () => {
-  await click('내 약', true)
+  await click('약', true)
   await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click({ timeout: 3000 })
   await page.waitForTimeout(300)
   await tid('M8-take')
@@ -656,7 +662,8 @@ await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
   // C-1 재결정(12/13): 내 캐릭터는 남을 챙길 때만 — 있으면 찍는다
   if (await page.getByTestId('X7p-face').count()) {
     await tid('X7p-face')
-    await shot('X7c')
+    // 챙기는 사람이 없으면 사진만 고르는 X7cs(B4 v4.69)
+    await shot((await page.getByTestId('X7cs-save').count()) ? 'X7cs' : 'X7c')
     await click('뒤로')
   }
   await tid('X7p-phones')
@@ -687,8 +694,8 @@ await branch('X15', async () => {
 })
 await branch('X7L·X3m', async () => {
   // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 연결해 주기'(M2) — 가족 폰이 만드는 10분 번호
-  await tid('X1-profile')
-  await tid('X7p-connections')
+  // B4 v4.72: 연결 관리는 더보기 '가족 · 연결 관리'에서 연다
+  await tid('X1-family')
   await page.waitForTimeout(300)
   await shot('X7L')
   if (await page.getByTestId('X7L-move-make').count()) {
@@ -697,7 +704,6 @@ await branch('X7L·X3m', async () => {
     await shot('X3m')
     await click('뒤로')
   }
-  await click('뒤로')
   await click('뒤로')
 })
 await branch('X2·X8', async () => {

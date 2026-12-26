@@ -4,7 +4,7 @@ import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
-import { ProfileMoreButton } from './Profile'
+import { ProfileMoreButton, useProfileFacts } from './Profile'
 
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
@@ -35,6 +35,7 @@ export function More(props: {
   const app = useApp()
   const support = useSupportState()
   const news = useNotices()
+  const facts = useProfileFacts()
   if (app.persons.length >= 2 && props.people && props.personAlarm)
     return (
       <MoreMulti
@@ -71,14 +72,14 @@ export function More(props: {
           </span>
         </button>
       </div>
-      <p className="section">가족과 생활</p>
+      {/* B4 v4.69(희성님 12/26 14:27 · 14:33): '가족과 생활' → '가족'. 연결 관리를 프로필에서 옮겨 맨 위, 그 아래 앱 추천하기 */}
+      <p className="section">가족</p>
       <div className="group">
-        {/* 명세 v4.24: '가족' 줄 삭제 — 프로필 › 연결 관리(X7L) */}
-        <button className="list-row" onClick={props.lifeTime}>
-          <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2" />
+        <button className="list-row" data-testid="X1-family" onClick={props.invite}>
+          <MoreIcon d={D.people} />
           <span className="grow">
-            <strong>생활 시간</strong>
-            <small>아침 식전 · 아침 · 점심 · 저녁 · 자기 전</small>
+            <strong>가족 · 연결 관리</strong>
+            <small>{facts?.connection ?? '같이 보는 가족 · 가족 초대'}</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -100,11 +101,32 @@ export function More(props: {
       </div>
       <p className="section">설정</p>
       <div className="group">
+        {/* B4 v4.69: 생활 시간은 설정 맨 위 */}
+        <button className="list-row" onClick={props.lifeTime}>
+          <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2" />
+          <span className="grow">
+            <strong>생활 시간</strong>
+            <small>아침 식전 · 아침 · 점심 · 저녁 · 자기 전</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
         <button className="list-row" onClick={props.alarm}>
           <MoreIcon d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
           <span className="grow">
             <strong>알림</strong>
             <small>울리는 방식 · 미리 알림 · 폰 허락 · 밤 정리</small>
+          </span>
+          <span className="chev" aria-hidden>
+            ›
+          </span>
+        </button>
+        <button className="list-row" onClick={props.display}>
+          <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
+          <span className="grow">
+            <strong>화면</strong>
+            <small>글자 크기 · 색 · 보는 방식 · 지문 잠금</small>
           </span>
           <span className="chev" aria-hidden>
             ›
@@ -123,16 +145,6 @@ export function More(props: {
             </span>
           </button>
         )}
-        <button className="list-row" onClick={props.display}>
-          <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
-          <span className="grow">
-            <strong>화면</strong>
-            <small>글자 크기 · 색 · 보는 방식 · 지문 잠금</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
         {/* 명세 v4.44: 설정하는 화면이라 '설정' 묶음(화면 아래) */}
         <button className="list-row" onClick={props.places}>
           <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
@@ -145,6 +157,10 @@ export function More(props: {
           </span>
         </button>
         {/* 명세 v4.24: '내 정보' 줄 삭제 — 맨 위 프로필로 합침 */}
+      </div>
+      {/* B4 v4.69(희성님 12/26 14:35 '둘로 나누기'): 읽고 묻는 곳은 '도움과 정보' 묶음 */}
+      <p className="section">도움과 정보</p>
+      <div className="group">
         {/* X17 공지(B6): 점검 · 새 판 · 약관 바뀜. 안 읽은 수 알약 */}
         {props.notices && (
           <button className="list-row" data-testid="X1-notices" onClick={props.notices}>

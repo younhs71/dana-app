@@ -183,6 +183,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("metrics", "지표"),
             ("notices", "공지"),
             ("people", "사람"),
+            ("photos", "프로필 사진"),
             ("support", "도움 · 문의"),
             ("sync", "동기화"),
             ("transfers", "새 폰으로 옮기기"),

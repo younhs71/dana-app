@@ -48,6 +48,59 @@
   width: var(--face);
   height: var(--face);
 }
+.pf-letter.sm {
+  width: var(--face-chat);
+  height: var(--face-chat);
+  font-size: var(--t-xs);
+}
+/* 프로필 사진(B4 v4.69): 256×256으로 줄여 둔 사진을 동그랗게. 크기는 캐릭터 · 첫 글자와 같은 단계 */
+.pf-photo {
+  flex: none;
+  display: block;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+  width: var(--face-chat);
+  height: var(--face-chat);
+}
+.pf-photo.md {
+  width: var(--face);
+  height: var(--face);
+}
+.pf-photo.row {
+  width: 44px;
+  height: 44px;
+}
+.pf-photo.lg {
+  width: 56px;
+  height: 56px;
+}
+/* X7p 머리 카드 얼굴: 누르면 X7c. 오른쪽 아래 작은 사진기 표시 */
+.pf-face-btn {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+}
+.pf-cam {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--text);
+  color: var(--surface);
+  border: 2px solid var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pf-cam svg {
+  width: 13px;
+  height: 13px;
+}
 /* 프로필 · 이 폰의 줄 묶음: 흰 카드 안 제목 + 작은 글 + › */
 .pf-rows {
   padding: 4px 12px;

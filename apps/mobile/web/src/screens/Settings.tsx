@@ -25,7 +25,8 @@ import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet } from '../ui/kit'
 import { TimeSheet, YearSheet } from '../ui/TimeSheet'
 import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
-import { faceLabel, myFace } from '../ui/faces'
+import { faceLabel, myFace, PersonFace } from '../ui/faces'
+import { usePhoto } from '../data/photos'
 import { AgreeBox } from '../ui/AgreeBox'
 import { ConsentTable } from '../ui/ConsentTable'
 import { SHARE_KINDS } from '../ui/ShareConsent'
@@ -969,9 +970,12 @@ export function FamilyList(props: {
           {shown.length === 0 && <p className="sub pad">아직 같이 보는 가족이 없어요</p>}
           {shown.map((l) => (
             <div key={l.id} className="row place-row" data-testid="X7L-family">
-              <span className="pf-letter" aria-hidden>
-                {(String(l.guardian_name ?? '') || name(l.guardian_id)).slice(0, 1)}
-              </span>
+              {/* B4 v4.69: 그 가족이 올린 사진, 없으면 이름 첫 글자 */}
+              <PersonFace
+                person={String(l.guardian_id)}
+                name={String(l.guardian_name ?? '') || name(l.guardian_id)}
+                size="row"
+              />
               <span className="grow">
                 <strong>
                   {/* 설계 v4.1 R-03: '엄마(서연)' */}
@@ -1088,7 +1092,7 @@ export function FamilyList(props: {
               .filter((l) => l.person_id !== app.me)
               .map((l) => (
                 <div key={l.id} className="row place-row" data-testid="X7L-cared">
-                  <Badge d={ICONS.child} small />
+                  <CaredFace person={String(l.person_id)} />
                   <strong className="grow">{nameOf(app.persons, String(l.person_id))}</strong>
                   <span className="pill">{writeLabel(l.permission)}</span>
                   <button
@@ -1643,4 +1647,10 @@ function Switch(props: { on: boolean; title: string; sub: string; disabled?: boo
       <span className={props.on ? 'switch on' : 'switch'} aria-hidden />
     </button>
   )
+}
+
+/** X7L '내가 챙기는 사람' 줄 얼굴(B4 v4.69): 그 사람이 올린 사진, 없으면 원래 아이콘 */
+function CaredFace(props: { person: string }) {
+  const photo = usePhoto(props.person)
+  return photo ? <PersonFace person={props.person} size="row" /> : <Badge d={ICONS.child} small />
 }

@@ -68,6 +68,7 @@ export type ScenarioGo =
   | 'symptom'
   | 'night'
   | 'records'
+  | 'week'
   | 'trend'
   | 'pains'
   | 'alarm'

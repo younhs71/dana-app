@@ -29,6 +29,7 @@ import { usePersonLook } from './data/personLook'
 import { RingSettings } from './screens/Ring'
 import { EmergencyPhones } from './screens/Phones'
 import { MyFace } from './screens/MyFace'
+import { setPhotosApi } from './data/photos'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
 import { ConsentFlow, NewsRoom, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
 import { setNoticesApi, type NoticeItem } from './data/notices'
@@ -78,6 +79,7 @@ type Route =
         | 'places'
         | 'night'
         | 'records'
+        | 'week'
         | 'trend'
         | 'pains'
         | 'calendar'
@@ -481,6 +483,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           return <NightClose onBack={back} onDone={back} />
         case 'records':
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} />
+        case 'week':
+          // H1 [지난 기록] → 전체 · 7일(명세 v4.68)
+          return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="week" />
         case 'trend':
           // H2 '7일 복용' → 지난 기록 · 약 · 7일(R4w), '최근 아픈 곳' → 아픈 곳 · 30일(R2m) — 명세 v4.35
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="trend" />
@@ -634,6 +639,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             addMed={() => open({ name: 'add' })}
             openRoom={() => open({ name: 'room' })}
             go={go}
+            sheet={(visit) => open({ name: 'visitSheet', visit })}
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
             phrases={() => open({ name: 'phrases', kind: 'cheer' })}
@@ -735,6 +741,8 @@ function Root() {
   useMemo(() => setDocsApi(native ? api : null), [native, api])
   // 공지 · 홈 배너(B6): 앱 안이면 서버, 브라우저(개발)면 빈 목록(?demo만 견본)
   useMemo(() => setNoticesApi(native ? api : null), [native, api])
+  // 프로필 사진(B4 v4.69): 앱 안이면 서버(본인 올리기 · 가족 사진 받기), 브라우저(개발)면 이 폰에만
+  useMemo(() => setPhotosApi(native ? api : null), [native, api])
   // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)
   useMemo(
     () =>

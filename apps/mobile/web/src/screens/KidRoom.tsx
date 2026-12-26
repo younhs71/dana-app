@@ -13,7 +13,7 @@ import { newId, todayIso } from '../data/store'
 import { Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { fromMin, toMin } from '../app/timePick'
-import { faceOf, GuardianFace } from '../ui/faces'
+import { faceOf, PersonFace } from '../ui/faces'
 import { Face } from '../ui/yeonami'
 import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
@@ -122,7 +122,10 @@ export function KidRoom(props: {
                 <span className="face name">{kidName.slice(0, 2)}</span>
               ) : (
                 // X7c(C-1 희성님 12/13 재결정): '엄마가 대신' 기록 옆에는 적은 보호자의 캐릭터 얼굴
-                <GuardianFace face={faceOf(links, kid, String(o?.entered_by ?? app.me))} />
+                <PersonFace
+                  person={String(o?.entered_by ?? app.me)}
+                  face={faceOf(links, kid, String(o?.entered_by ?? app.me))}
+                />
               )}
               <div className="bubble done">
                 {d.status === 'taken' ? (byKid ? '✓ 먹었어요' : '✓ 먹였어요') : '안 먹어요'}

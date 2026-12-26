@@ -132,14 +132,14 @@ await click('뒤로')
 await click('뒤로')
 for (const [tab, screen] of [
   ['홈', 'H1'],
-  ['내 약', 'M6'],
+  ['약', 'M6'],
   ['더보기', 'X1'],
 ]) {
   await click(tab, true)
   await scan(screen)
 }
 // B3 M8 · M8c 필요할 때 약
-await click('내 약', true)
+await click('약', true)
 await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click()
 await scan('M8')
 for (let i = 0; i < 3; i++) await tid('M8-take')
@@ -195,9 +195,6 @@ for (const [row, id] of [
 await tid('X7p-phones')
 await scan('X7a')
 await click('뒤로')
-await tid('X7p-connections')
-await scan('X7L')
-await click('뒤로')
 await tid('X7p-phone')
 await scan('X7d')
 await tid('X7d-move')
@@ -210,6 +207,10 @@ await scan('X14')
 await click('개인정보 처리방침')
 await scan('X14b')
 await click('뒤로')
+await click('뒤로')
+// 연결 관리는 더보기 '가족 · 연결 관리'에서(B4 v4.72)
+await tid('X1-family')
+await scan('X7L')
 await click('뒤로')
 await click('앱 추천하기')
 await scan('X15')

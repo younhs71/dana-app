@@ -874,12 +874,12 @@ export function NightClose(props: { onBack: () => void; onDone: () => void }) {
 type Mode = 'day' | '7' | '30' | 'custom' | 'visit'
 /**
  * 지난 기록(R1 하루 + 기간 화면): 위 탭 전체 · 아픈 곳 · 약, 기간 하루 · 7일 · 30일 · 기간 입력 · 지난 진료 뒤(화면명세 v4.35).
- * initial: 'trend' = 약 · 7일(홈 '7일 복용') · 'pain' = 아픈 곳 · 30일(홈 '최근 아픈 곳') · 'cal' = 달력
+ * initial: 'week' = 전체 · 7일(홈 [지난 기록]) · 'trend' = 약 · 7일(대화방 '7일 복용') · 'pain' = 아픈 곳 · 30일(홈 '최근 아픈 곳') · 'cal' = 달력
  */
 export function DayRecords(props: {
   onBack: () => void
   visit?: () => void
-  initial?: 'day' | 'trend' | 'cal' | 'pain'
+  initial?: 'day' | 'week' | 'trend' | 'cal' | 'pain'
 }) {
   const app = useApp()
   const who = useWho()
@@ -902,7 +902,9 @@ export function DayRecords(props: {
   const writerName = useWriterName(who.person)
   const [view, setView] = useState<'day' | 'cal'>(props.initial === 'cal' ? 'cal' : 'day')
   const [tab, setTab] = useState<Tab>(props.initial === 'trend' ? 'med' : props.initial === 'pain' ? 'pain' : 'all')
-  const [mode, setMode] = useState<Mode>(props.initial === 'trend' ? '7' : props.initial === 'pain' ? '30' : 'day')
+  const [mode, setMode] = useState<Mode>(
+    props.initial === 'trend' || props.initial === 'week' ? '7' : props.initial === 'pain' ? '30' : 'day',
+  )
   const [end, setEnd] = useState(todayIso())
   const [custom, setCustom] = useState<Range | null>(null)
   const [rangeOpen, setRangeOpen] = useState(false)

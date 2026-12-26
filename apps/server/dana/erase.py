@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from . import crypto, errors, knobs, record_lines, rows, support
 from .access import Actor, bypass
 from .alerts import _guardian_name
-from .models import Device
+from .models import Device, PersonPhoto
 from .schema import TABLES
 
 ERASE_DAYS = 30  # 기본값(설정 erase_days) — 동의 문구 ① '30일 안에 지워요'와 같은 값
@@ -199,6 +199,12 @@ def erase(db: Session, actor: Actor, person_id: str) -> datetime:
         from . import identity
 
         identity.close(db, person_id, reason="erase", device_id=actor.device_id)
+        # 프로필 사진(0061): 지우는 순간 가족 폰에서도 안 보이게 사진 칸을 비운다(줄은 purge가 지움)
+        db.execute(
+            sa.update(PersonPhoto)
+            .where(PersonPhoto.person_id == person_id)
+            .values(image=None, bytes_len=0, removed_at=now, updated_at=now)
+        )
     return now + timedelta(days=_erase_days(db)[0])
 
 
@@ -231,6 +237,7 @@ def purge(db: Session, now: datetime | None = None) -> int:
     ap, cl = TABLES["alert_pref"], TABLES["care_link"]
     for pid in due:
         support.purge_person(db, pid)
+        db.execute(sa.delete(PersonPhoto).where(PersonPhoto.person_id == pid))
         for t in _person_tables():
             db.execute(t.delete().where(t.c.person_id == pid))
         db.execute(ap.delete().where(ap.c.receiver_id == pid))

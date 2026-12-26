@@ -888,3 +888,24 @@ class AccountPerson(Base):
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()
     updated_by: Mapped[str | None] = _updated_by()
+
+
+class PersonPhoto(Base):
+    """프로필 사진(B4 v4.69 X7c · 명세 v4.63 · 데이터 사전 v4.28, 희성님 12/26 14:22).
+
+    서버 전용 표(폰 DB 사본 없음 → APK 영향 없음). 사람마다 줄 하나. 사진은 폰에서 256×256 · 30KB 이하 JPEG로 줄여
+    올리고, 그 사람의 봉투 키로 암호화(E)해 둔다. 빼면 사진 칸을 비우고 removed_at만 남긴다(다시 올리면 같은 줄).
+    읽는 사람 = 본인 · 챙기는 사람 · 같은 사람을 챙기는 가족(routers/photos.py)."""
+
+    __tablename__ = "person_photo"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), unique=True)
+    # base64 JPEG를 암호화한 값. 뺐으면 비움
+    image: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    bytes_len: Mapped[int] = mapped_column(Integer, default=0)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()

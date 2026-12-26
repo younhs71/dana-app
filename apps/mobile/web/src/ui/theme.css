@@ -1378,11 +1378,104 @@ textarea.field {
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
-.cheer-card {
-  background: var(--accent-soft);
-  border: 0;
+/* B4 v4.82 H1: 진료 당일 줄 · 시각 옆 작은 글 · 두 칸 · 얇은 한 줄 */
+.first-card .fc-visit {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+  padding-bottom: var(--s-2);
+  margin-bottom: var(--s-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--on-primary) 20%, transparent);
+}
+.first-card .fc-time {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.first-card .fc-time .fc-sub {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-sm);
+}
+.home-cards {
+  display: flex;
+  gap: var(--s-2);
+}
+.home-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--s-3);
+  color: var(--text);
+  font: inherit;
   text-align: left;
-  box-shadow: none;
+}
+.home-card.today {
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+}
+.home-card .hc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.home-card .hc-head strong {
+  flex: 1;
+  font-size: var(--t-body);
+  white-space: nowrap;
+}
+.home-card .chev {
+  color: var(--text-sub);
+}
+.home-card small {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.home-card.today small {
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+.home-ico {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+.home-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--h-tap);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 0 var(--s-3);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.home-row.accent {
+  border-color: var(--accent-line);
+}
+.home-row strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-row .hr-right {
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
 }
 
 /* ── 2차 G8 대화방(B4 v0.81 C1): 위 요약 흰 카드 한 줄 · 약 카드 · 아래 고정 답 줄 ── */
@@ -1578,26 +1671,6 @@ fieldset.plain {
   box-sizing: border-box;
   align-self: center;
 }
-/* 검수 t1808 3장: 홈 카드 한 줄(왼쪽 제목 · 오른쪽 ›). 전역 .one-line(block)과 겹치지 않게 이름을 따로(t2045 ②) */
-.list-row.home-line {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  min-height: 52px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  gap: 8px;
-}
-.list-row.home-line small {
-  color: var(--text-sub);
-  white-space: nowrap;
-}
-
-.list-row.home-line strong {
-  font-size: calc(15px * var(--fs));
-  font-weight: 800;
-}
-
 /* 도움·문의 X13a 상태 3단계(받음 → 확인 중 → 고침 또는 답함) */
 ol.steps {
   list-style: none;
