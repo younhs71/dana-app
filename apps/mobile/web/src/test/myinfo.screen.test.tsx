@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { CONSENT_TEXT_VERSION, memoryPeople } from '../data/people'
 import { newId } from '../data/store'
@@ -81,17 +81,57 @@ describe('X7 내 정보', () => {
     const { ctx, me } = await myInfo('dana-0.9-2026-12-05')
     expect((screen.getByLabelText('내 전화번호') as HTMLInputElement).disabled).toBe(true)
     expect(document.getElementById('consent-renew')).toBeTruthy()
+    // 명세 v4.57: 동의는 따로 화면(X7s), 동의하고 돌아오면 번호 칸이 풀린다
+    cleanup()
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me)
+    await act(() => new Promise((r) => setTimeout(r, 30)))
     await act(async () => {
       fireEvent.click(screen.getByText('새 문구 동의'))
     })
     // 창에 새 문구가 보이고, 동의하면 새 판으로 기록
-    expect(screen.getByTestId('X7-sheet').textContent).toContain('전화번호')
+    expect(screen.getByTestId('X7s-sheet').textContent).toContain('전화번호')
     await act(async () => {
       fireEvent.click(screen.getByText('동의해요'))
       await new Promise((r) => setTimeout(r, 30))
     })
     const rows = await ctx.store.select('consent', { person_id: me }, 'at desc')
     expect(rows.some((r) => r.text_version === CONSENT_TEXT_VERSION && r.granted)).toBe(true)
-    expect((screen.getByLabelText('내 전화번호') as HTMLInputElement).disabled).toBe(false)
+    cleanup()
+    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me)
+    await waitFor(() => expect((screen.getByLabelText('내 전화번호') as HTMLInputElement).disabled).toBe(false))
+  })
+
+  it('UT-X7-23: 프로필에서 연 화면은 그 항목만 있다', async () => {
+    const { ctx, me } = await myInfo(CONSENT_TEXT_VERSION)
+    const sections = () => [...document.querySelectorAll('.section')].map((n) => n.textContent)
+    expect(screen.queryByText('표(CSV)')).toBeNull()
+    expect(screen.queryByText('내 기록 모두 지우기')).toBeNull()
+    expect(sections()).not.toContain('다른 항목')
+    for (const [focus, title, has] of [
+      ['cond', '병 이름', '병 이름 더하기'],
+      ['consent', '동의 다시 보기', '거두기'],
+      ['export', '내 기록 내보내기', '표(CSV)'],
+      ['erase', '기록 모두 지우기', '내 기록 모두 지우기'],
+    ] as const) {
+      cleanup()
+      renderWith(<MyInfo focus={focus} onBack={vi.fn()} />, ctx, me)
+      await act(() => new Promise((r) => setTimeout(r, 30)))
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+      expect(screen.getAllByText(has).length).toBeGreaterThan(0)
+      expect(screen.queryByText('고친 대로 저장')).toBeNull()
+      expect(screen.queryByLabelText('부르는 이름')).toBeNull()
+    }
+  })
+
+  it('UT-X7-24: 프로필을 거치지 않으면 항목 줄로 각 화면에 간다', async () => {
+    const { ctx, me } = await myInfo(CONSENT_TEXT_VERSION)
+    cleanup()
+    const openPart = vi.fn()
+    renderWith(<MyInfo onBack={vi.fn()} openPart={openPart} />, ctx, me)
+    await act(() => new Promise((r) => setTimeout(r, 30)))
+    for (const f of ['cond', 'consent', 'export', 'erase']) {
+      fireEvent.click(screen.getByTestId(`X7-${f}`))
+      expect(openPart).toHaveBeenLastCalledWith(me, f)
+    }
   })
 })
