@@ -22,7 +22,7 @@ const type = async (el: HTMLElement, value: string) => {
 }
 const open = async () => {
   const { ctx, me } = await selfCtx()
-  renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+  renderWith(<MyInfo focus="cond" onBack={vi.fn()} />, ctx, me, me)
   await settle()
   return { ctx, me }
 }
@@ -62,7 +62,7 @@ describe('X7d 병 이름', () => {
     await settle()
     expect(first.container.textContent).toContain('[병 이름 1](2020년 진단)')
     cleanup()
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    renderWith(<MyInfo focus="cond" onBack={vi.fn()} />, ctx, me, me)
     await settle()
     await click(screen.getByRole('button', { name: '빼기' }))
     await waitFor(() => expect(screen.queryByText('[병 이름 1]')).toBeNull())

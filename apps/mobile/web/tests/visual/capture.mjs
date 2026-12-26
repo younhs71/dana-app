@@ -626,6 +626,17 @@ await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
   await shot('TPY')
   await tid('TPY-close')
   await click('뒤로')
+  // 명세 v4.57: 프로필 항목마다 따로 화면
+  for (const [row, id] of [
+    ['cond', 'X7h'],
+    ['consent', 'X7s'],
+    ['export', 'X7x'],
+    ['erase', 'X7e'],
+  ]) {
+    await tid(`X7p-${row}`)
+    await shot(id)
+    await click('뒤로')
+  }
   // C-1 재결정(12/13): 내 캐릭터는 남을 챙길 때만 — 있으면 찍는다
   if (await page.getByTestId('X7p-face').count()) {
     await tid('X7p-face')

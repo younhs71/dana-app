@@ -183,6 +183,10 @@ X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p
 X7d,이 폰,APP-X7d,신규,PC,Profile.tsx lastSync.ts context.tsx,UT-X7PH-01 UT-X7PH-02,2,0,0,,,,v4.24(12/20) 신규
 X7dv,다나 사진 · 영상 모두 지우기,APP-X7dv,신규,사진·동영상,SymptomMedia.tsx symptomMedia.ts media.ts DanaMediaPlugin.kt,symptomMedia.screen.test.tsx,0,0,0,,,,B4 v4.55(12/25) 신규 · 실기기 확인 필요
 X7,기본 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,UT-X7-01 UT-X7-02 UT-X7-03 UT-X7-04 UT-X7-05 UT-X7-06 UT-X7-07 UT-X7-08 UT-X7-09 UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-04 UT-X7e-05 UT-X7e-06 UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7m-01 UT-X7m-02 UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-V01 UT-X7-21 UT-X7-22,27,0,2,있음,,,v4.24(12/20): 제목 기본 정보 · 연도 고르기 창(TPY) · 폰과 앱 · 새 폰 옮기기는 X7d로
+X7h,병 이름,APP-X7h,신규,PC,Settings.tsx Profile.tsx App.tsx,UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-23,6,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
+X7s,동의 다시 보기,APP-X7s,신규,PC,Settings.tsx Profile.tsx App.tsx,UT-X7c-01 UT-X7c-02 UT-X7c-05 UT-X7-23,4,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
+X7x,내 기록 내보내기,APP-X7x,신규,PC,Settings.tsx exportRecords.ts,UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7-23,5,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
+X7e,기록 모두 지우기,APP-X7e,신규,PC,Settings.tsx people.ts,UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-05 UT-X7e-06 UT-X7-24,6,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
 X7t,새 폰으로 옮기기,APP-X7t,신규,B2,,UT-X7t-V01 UT-X7t-V02 UT-X7t-V03 UT-X7t-V04,4,0,0,,,,v4.21(12/20): 번호 경고 한 줄
 X7c,내 캐릭터,APP-X7c,신규,B5,,UT-X7c-01 UT-X7c-02 UT-X7c-03 UT-X7c-04 UT-X7c-05 UT-X7c-06,6,0,0,,,,
 X16,대화 보관 기간,APP-X16,신규,B4,ChatKeep.tsx rooms.ts ChatRoom.tsx ChatList.tsx,UT-X16-V01,1,0,0,,,,
