@@ -119,6 +119,13 @@ class AlarmRulesTest {
         assertTrue(!RingRules.stopOnOpen(5_000, 5_000))
         assertTrue(!RingRules.stopOnOpen(5_000, 5_000 + RingRules.MAX_MS))
         assertTrue(RingRules.stopOnOpen(5_000, 5_001 + RingRules.MAX_MS))
+        // 앱이 뒤에 켜져 있을 때(재시험 12/26 15:30): 울리기 시작한 바로 뒤의 신호는 2초 자리 잡은 뒤에 정한다
+        assertEquals(RingRules.SETTLE_MS, RingRules.settleLeft(5_000, 5_000))
+        assertEquals(RingRules.SETTLE_MS - 362, RingRules.settleLeft(5_000, 5_362))
+        assertEquals(0L, RingRules.settleLeft(5_000, 5_000 + RingRules.SETTLE_MS))
+        // 울린 적이 없거나 오래됐으면 기다리지 않는다(사람이 열면 바로 멈춤)
+        assertEquals(0L, RingRules.settleLeft(null, 5_000))
+        assertEquals(0L, RingRules.settleLeft(5_000, 4_000))
     }
 
     @Test

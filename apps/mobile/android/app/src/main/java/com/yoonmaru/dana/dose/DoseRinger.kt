@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -130,8 +131,14 @@ class DoseRinger : Service() {
         private const val EXTRA_MODE = "mode"
         const val ACTION_STOP = "com.yoonmaru.dana.RING_STOP"
 
+        /** 마지막으로 울리기 시작한 때(켠 뒤 흐른 시간). 앱 화면이 멈출지 정할 때 본다 */
+        @Volatile
+        var startedAt: Long? = null
+            private set
+
         /** 약 알림을 띄우면서 울린다. 서비스를 못 띄우면(정확한 알람 허락이 없어 뒤에서 시작 막힘 등) 알림만 남는다 */
         fun start(context: Context, id: Int, notification: Notification, mode: String) {
+            startedAt = SystemClock.elapsedRealtime()
             runCatching {
                 context.startForegroundService(
                     Intent(context, DoseRinger::class.java)
@@ -163,6 +170,15 @@ object RingRules {
      * (D-1226-07: 띄우자마자 1초 안에 소리가 꺼졌다). 사람이 연 것(null)이면 멈춘다
      */
     fun stopOnOpen(alarmAt: Long?, now: Long): Boolean = alarmAt == null || now - alarmAt !in 0..MAX_MS
+
+    /** 전체화면 알람이 화면을 켜고 자리 잡는 동안. 이 사이의 화면 신호는 순서가 뒤섞일 수 있다 */
+    const val SETTLE_MS = 2_000L
+
+    /** [since]에서 자리 잡기까지 남은 시간(지났거나 없으면 0) */
+    fun settleLeft(since: Long?, now: Long): Long {
+        val age = now - (since ?: return 0L)
+        return if (age in 0 until SETTLE_MS) SETTLE_MS - age else 0L
+    }
 
     /** FR-NTF-014: sv 소리+진동 · v 진동만 · s 소리만 */
     fun sound(mode: String): Boolean = mode != "v"

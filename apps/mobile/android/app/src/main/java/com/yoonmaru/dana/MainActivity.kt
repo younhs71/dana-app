@@ -2,6 +2,8 @@ package com.yoonmaru.dana
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
@@ -63,8 +65,11 @@ class MainActivity : BridgeActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 약 알람이 울리는 중에 사람이 앱을 열면 울림을 멈춘다(알림은 남김). 알람이 스스로 띄운 화면이면 그대로 울린다(D-1226-07)
-        if (RingRules.stopOnOpen(alarmOpenedAt, SystemClock.elapsedRealtime())) DoseRinger.stop(applicationContext)
+        // 약 알람이 울리는 중에 사람이 앱을 열면 울림을 멈춘다(알림은 남김). 알람이 스스로 띄운 화면이면 그대로 울린다(D-1226-07).
+        // 앱이 뒤에 켜져 있으면 onResume이 알람 인텐트보다 먼저 올 수 있어, 막 울리기 시작했으면 조금 뒤에 정한다
+        ringHandler.removeCallbacks(ringCheck)
+        val wait = RingRules.settleLeft(DoseRinger.startedAt, SystemClock.elapsedRealtime())
+        if (wait > 0) ringHandler.postDelayed(ringCheck, wait) else ringCheck.run()
         // 열 때마다 보내기·받기 한 바퀴(뒤에서). 화면은 로컬 DB를 바로 읽으므로 기다리지 않는다
         val app = applicationContext
         NewsNotifier.clearTest(app)
@@ -75,6 +80,17 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // 앞에서 물러나면 미룬 판단도 거둔다(다시 앞에 오면 onResume이 새로 정한다)
+        ringHandler.removeCallbacks(ringCheck)
+    }
+
+    private val ringHandler = Handler(Looper.getMainLooper())
+    private val ringCheck = Runnable {
+        if (RingRules.stopOnOpen(alarmOpenedAt, SystemClock.elapsedRealtime())) DoseRinger.stop(applicationContext)
+    }
+
     /**
      * 전체화면 알람이 이 화면을 띄운 때(켠 뒤 흐른 시간). 화면이 켜지며 onResume · onStop이 여러 번 올 수 있어 때로 센다.
      * 사람이 아이콘 · 알림을 누르거나(새 인텐트) 홈으로 나가면 비운다 → 다음에 열 때는 멈춘다
@@ -83,7 +99,8 @@ class MainActivity : BridgeActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        alarmOpenedAt = null
+        // 꺼진 화면이 켜지며 잠깐 물러나는 것도 여기로 온다 → 알람이 막 띄운 때는 사람이 나간 것으로 보지 않는다
+        if (RingRules.settleLeft(alarmOpenedAt, SystemClock.elapsedRealtime()) == 0L) alarmOpenedAt = null
     }
 
     override fun onNewIntent(intent: Intent) {
