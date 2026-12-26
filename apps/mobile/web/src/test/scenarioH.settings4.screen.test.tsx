@@ -129,9 +129,10 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     await open('export')
     expect(screen.getByText('파일에는 건강 기록이 들어 있어요. 믿을 수 있는 곳에만 보내 주세요')).toBeTruthy()
   })
-  it('UT-X7c-01: 받은 동의가 없으면(혼자만 쓰는 중) 안내', async () => {
+  it('UT-X7c-01: 받은 동의가 없으면(혼자만 쓰는 중) 안내 — 가입 화면과 같은 동의 한 줄', async () => {
     await open('consent')
-    expect(screen.getByText('받은 동의가 없어요(이 폰에서만 쓰는 중)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /건강 정보 수집 · 서버 보관 동의/ })).toBeTruthy()
+    expect(screen.getByText('동의하면 이 폰에 적은 기록도 서버에 올라가요')).toBeTruthy()
   })
   const withConsent = async (version = CONSENT_TEXT_VERSION, granted = true) => {
     const { ctx, me } = await selfCtx(1985, '하늘이')

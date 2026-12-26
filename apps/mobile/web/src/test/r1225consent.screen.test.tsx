@@ -2,6 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
+import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { newId } from '../data/store'
 import { PlaceList } from '../screens/Body'
 import { MyInfo } from '../screens/Settings'
@@ -37,12 +38,20 @@ describe('R-1220-13 · 14', () => {
     expect(screen.queryByText('무릎')).toBeNull()
     expect(await ctx.store.select('symptom_record', { place_id: place })).toHaveLength(1)
   })
-  it('동의 줄이 없으면 동의하기 → 두 문구를 읽고 동의하면 남는다', async () => {
+  it('동의 줄이 없으면 가입 화면과 같은 한 줄: 체크해야 동의하기가 되고, 셋이 한 번에 남는다', async () => {
     const { ctx, id } = await setup()
     renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, id, id)
     await settle()
+    // 체크 전에는 저장되지 않는다
     fireEvent.click(screen.getByTestId('X7-agree'))
-    fireEvent.click(screen.getByTestId('X7-agree-yes'))
+    await settle()
+    expect(await ctx.store.select('consent', { person_id: id })).toHaveLength(0)
+    const box = screen.getByRole('button', { name: /건강 정보 수집 · 서버 보관 동의/ })
+    fireEvent.click(screen.getByText('자세히'))
+    expect(screen.getByText(SENSITIVE.lead)).toBeTruthy()
+    expect(screen.getByText(OVERSEAS.lead)).toBeTruthy()
+    fireEvent.click(box)
+    fireEvent.click(screen.getByTestId('X7-agree'))
     await settle()
     const rows = await ctx.store.select('consent', { person_id: id })
     expect(rows.map((r) => r.kind).sort()).toEqual(['overseas', 'sensitive', 'share'])

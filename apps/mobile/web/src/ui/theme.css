@@ -119,6 +119,13 @@ html.kb .dialog-bg {
   font-size: var(--t-body);
   color: var(--accent);
 }
+/* X7s 처음 동의: 가입 화면과 같은 동의 한 줄 · 안심 글 · 버튼 하나(희성님 12/26) */
+.first-agree {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
 /* 누르면 그 일을 하는 화면으로 가는 안내 줄(동의 안내, R-1226-01) */
 .notice-go {
   display: flex;
