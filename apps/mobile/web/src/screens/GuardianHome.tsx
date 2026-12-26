@@ -3,7 +3,8 @@ import { isMediaNote } from '../data/symptomMedia'
 import { useState } from 'react'
 import { oneAlertEach } from '../data/reads'
 import { Sheet } from '../ui/kit'
-import { nameOf, RECENT, useApp, useRows } from '../app/context'
+import { ProxyOff } from '../ui/ProxyOff'
+import { nameOf, RECENT, useApp, useCanWrite, useRows, useWriteState } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { josa } from '../app/josa'
 import { hhmm, localToDate } from '../app/time'
@@ -45,6 +46,8 @@ export function GuardianHome(props: {
   const kidItems = useRows('schedule_item', { person_id: kid })
   const { left } = supply(meds, visits, todayIso(), undefined, bundles, kidItems)
   const [proxy, setProxy] = useState<string | null>(null)
+  // 명세 C1: 대신 적기 버튼은 '대신 적기'가 켜진 보호자에게만(D-1226-28)
+  const can = useCanWrite(kid)
 
   const line = (id: string) => {
     const o = occ.find((x) => x.id === id)
@@ -79,7 +82,7 @@ export function GuardianHome(props: {
               <span className="grow">
                 {done(d) ? line(d.id) : past ? `${hhmm(d.plannedAt)} · 기록이 아직 없어요` : hhmm(d.plannedAt)}
               </span>
-              {!done(d) && past && (
+              {!done(d) && past && can && (
                 <button className="nc-fix" data-testid="GM2-proxy" onClick={() => setProxy(d.id)}>
                   대신 적기
                 </button>
@@ -167,6 +170,7 @@ function ProxyFor(props: { call: string; onClose: () => void; onPain: () => void
   const app = useApp()
   const doses = useDoses()
   const kid = app.person!
+  if (useWriteState(kid) === 'no') return <ProxyOff onClose={props.onClose} />
   return (
     <ProxySheet
       kid={kid}

@@ -1,4 +1,5 @@
 import { writeLine } from '../data/recordLines'
+import { ProxyOff } from '../ui/ProxyOff'
 import { useLook } from '../ui/look'
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useWriteState, useRows, useWriterName } from '../app/context'
@@ -115,11 +116,18 @@ function EndSheet(props: { start: Date; end: Date | null; onPick: (end: Date) =>
  * S1 아픈 곳 기록: 곳 · 세기만 고르면 기록하기(3번 안). 중요 증상 곳이면 S3.
  * 2차 G7(B4 v0.81 S1): 전체 화면 대신 지금 화면(대화방·홈) 위 아래 시트. 화면 이름표(S1-…)는 그대로
  */
-export function SymptomRecord(props: {
+export function SymptomRecord(props: SymptomProps) {
+  // D-1226-28: 대신 적기가 꺼진 보호자는 적기 전에 이유를 알려 준다(적어도 저장되지 않던 것)
+  return useWriteState() === 'no' ? <ProxyOff onClose={props.onBack} /> : <SymptomForm {...props} />
+}
+
+interface SymptomProps {
   onBack: () => void
   onImportant: (recordId: string) => void
   editList: () => void
-}) {
+}
+
+function SymptomForm(props: SymptomProps) {
   const app = useApp()
   const who = useWho()
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
@@ -645,6 +653,10 @@ export function PlaceList(props: { onBack: () => void }) {
 
 /** S8 밤 정리: 기록 없는 약만 + 오늘 몸. 낮 기록은 그대로(R13) */
 export function NightClose(props: { onBack: () => void; onDone: () => void }) {
+  return useWriteState() === 'no' ? <ProxyOff onClose={props.onBack} /> : <NightForm {...props} />
+}
+
+function NightForm(props: { onBack: () => void; onDone: () => void }) {
   const app = useApp()
   const who = useWho()
   const doses = useDoses()
@@ -942,6 +954,8 @@ export function DayRecords(props: {
   const prn = useRows('prn_dose', { person_id: who.person }, 'taken_at desc', 200).filter(
     (x) => !x.deleted_at && todayIso(new Date(String(x.taken_at))) === date,
   )
+  // D-1226-28: 대신 적기가 꺼진 보호자는 보기만(고치기 길 없음)
+  const denied = useWriteState(who.person) === 'no'
   const [editRec, setEditRec] = useState<Row | null>(null)
   const [fixDose, setFixDose] = useState<Dose | null>(null)
   const [pickTime, setPickTime] = useState<Dose | null>(null)
@@ -1290,9 +1304,11 @@ export function DayRecords(props: {
                     진료 한 장에 넣기
                   </button>
                 )}
-                <button className="btn xs" onClick={() => setEditRec(r)}>
-                  고치기
-                </button>
+                {!denied && (
+                  <button className="btn xs" onClick={() => setEditRec(r)}>
+                    고치기
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -1311,7 +1327,7 @@ export function DayRecords(props: {
                   <button
                     key={d.id}
                     className="r1-dose"
-                    disabled={notCome(d, nowDate().getTime())}
+                    disabled={denied || notCome(d, nowDate().getTime())}
                     onClick={() => setFixDose(d)}
                   >
                     <span className="when">{hhmm(d.plannedAt)}</span>
@@ -1333,7 +1349,7 @@ export function DayRecords(props: {
                     </span>
                   </button>
                 ))}
-              {open && doses.length > 0 && (
+              {open && doses.length > 0 && !denied && (
                 <button
                   className="r1-more"
                   onClick={() =>

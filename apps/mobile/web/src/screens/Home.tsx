@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { nameOf, useApp, useRows } from '../app/context'
+import { nameOf, useApp, useRows, useWriteState } from '../app/context'
 import { monthDay } from '../app/time'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
@@ -137,7 +137,9 @@ function HomeMore(props: { go: (to: ScenarioGo) => void }) {
   const app = useApp()
   const where = app.person ? { person_id: app.person } : null
   const today = todayIso()
-  const places = useRows('symptom_place', where).filter((p) => p.important)
+  // D-1226-28: 대신 적기가 꺼진 보호자에게는 적는 줄을 보이지 않는다
+  const denied = useWriteState() === 'no'
+  const places = useRows('symptom_place', where).filter((p) => p.important && !denied)
   const homeBundles = useRows('med_bundle', where)
   const meds = useRows('medication', where).filter((m) => m.ends_date && String(m.ends_date) >= today)
   const homeItems = useRows('schedule_item', where)

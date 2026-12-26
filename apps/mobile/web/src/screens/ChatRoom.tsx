@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReportLink } from './Help'
-import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, RECENT, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
 import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
-import { markRead, oneAlertEach } from '../data/reads'
+import { forFamily, isMyAlert, markRead, oneAlertEach } from '../data/reads'
 import { supply } from '../data/supply'
 import { sc15Line } from '../data/scenarioLines'
 import { startBundleOn } from '../data/bundleStart'
@@ -43,12 +43,11 @@ import { isMediaNote, mediaNoteRecord, useSymptomMedia } from '../data/symptomMe
 import { now as nowMs, nowDate } from '../app/clock'
 import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
-import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
+import { byOther, lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
 import { bodyAskOf } from '../data/scenarioRun'
 import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, painCheckOf } from '../data/painCheck'
 
-const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 type Pending = { at: number; dose?: Dose; msg?: Row }
 /** 위험 소식이 가리키는 기록의 아픈 곳 이름(폰 사본에서만 읽음) */
 function RiskWhere(props: { recordId: string }) {
@@ -122,6 +121,7 @@ export function ChatRoom(props: {
 }) {
   const app = useApp()
   const writerName = useWriterName(app.person)
+  const relationName = useRelationName(app.person)
   const doses = useDoses()
   const where = app.person ? { person_id: app.person } : null
   const meds = useRows('medication', where)
@@ -135,6 +135,8 @@ export function ChatRoom(props: {
   const title = roomName({ person: app.person, me: app.me, persons: app.persons, links, header: true })
   const next = nextDose(doses)
   const manages = links.some((l) => l.guardian_id === app.me && l.permission === 'manage' && !l.deleted_at)
+  // D-1226-28 · 명세 C1: 대신 적기가 꺼진 보호자(보기만)에게는 적는 길을 보이지 않는다. 응원 · 보기는 그대로
+  const denied = useWriteState() === 'no'
   const subjectKind = app.persons.find((p) => p.id === app.person)?.phone_kind
   useEffect(() => {
     // 내 방을 열 때 한 번: 엔진이 보낼 말을 고른다(하루 3개·조용한 시간·한 번만)
@@ -158,8 +160,15 @@ export function ChatRoom(props: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.store, app.person])
-  const buttonsOf = (m: Row): ScenarioButton[] =>
-    scenarioButtons(String(m.scenario_code ?? ''), scenarioDefs.find((d) => d.code === m.scenario_code)?.buttons)
+  const buttonsOf = (m: Row): ScenarioButton[] => {
+    const all = scenarioButtons(
+      String(m.scenario_code ?? ''),
+      scenarioDefs.find((d) => d.code === m.scenario_code)?.buttons,
+    )
+    if (!denied) return all
+    // 보기만 보호자는 나에게 온 소식에만 답한다(확인 · 전화하기)
+    return isMyAlert(m, app.me) ? all.filter((b) => b.action !== 'proxy_record') : []
+  }
   async function answer(m: Row, b: ScenarioButton) {
     await app.store.write('chat_message', { id: m.id, state: 'answered' })
     if (m.scenario_code)
@@ -202,16 +211,13 @@ export function ChatRoom(props: {
     const to = ACTION_GO[b.action]
     if (to) props.go(to)
   }
-  const asks = doses.some((d) => answerable(d, nowMs()))
+  const asks = !denied && doses.some((d) => answerable(d, nowMs()))
   const allDone = doses.length > 0 && doses.every((d) => d.status === 'taken' || d.status === 'not_taken')
   // C4 답 안 한 물음: 시각이 지난 기록 없는 약 + 열린 여남이 물음. 최근 것부터
   const now = nowMs()
   // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
   const self = app.person === app.me
   // 가족에게 간 '많이 아파요 · 중요 증상' 소식(D-1226-11)은 적은 본인 방에 되풀이하지 않는다(아이 폰 K4와 같게)
-  const forFamily = (m: Row) =>
-    GUARDIAN_CARDS.has(String(m.scenario_code)) ||
-    (m.kind === 'news' && String(m.subject_key ?? '').startsWith('alert:risk:'))
   const shown = (m: Row) => !(self && forFamily(m))
   const pending: Pending[] = [
     ...doses
@@ -297,7 +303,7 @@ export function ChatRoom(props: {
   // 인트로에서 이름만 넣은 약: 기간(며칠분)이 비어 있으면 채우기(Q-40)
   const bare = meds.find((m) => !m.is_prn && !m.days_supply && !m.ends_date)
   // D-096: 머리글 숫자 = 실제로 보이는 줄 수(줄 목록 하나로 세고 그림)
-  const prep: Prep[] = [
+  const prepAll: Prep[] = [
     ...(meds.length === 0
       ? [{ key: 'med', short: '먹는 약', label: '먹는 약 적기', hint: '약이 없으면 알림이 안 와요', run: props.addMed }]
       : []),
@@ -359,6 +365,8 @@ export function ChatRoom(props: {
         ]
       : []),
   ]
+  // 보기만 보호자는 이 폰의 알림 허락만 할 수 있다
+  const prep = denied ? prepAll.filter((p) => p.key === 'alarm' || p.key === 'exact') : prepAll
   const [prepOpen, setPrepOpen] = useState(false)
   const [todayOpen, setTodayOpen] = useState(false)
   const [riskPlace, setRiskPlace] = useState<Row | null>(null)
@@ -497,10 +505,12 @@ export function ChatRoom(props: {
     foot = (
       <div className="room-foot">
         <div className="btn-row">
-          <button className="btn pri" data-testid="C1-record" onClick={() => setProxy(true)}>
-            대신 적기
-          </button>
-          <button className="btn" data-testid="C1-cheer" onClick={() => setCheerOpen(true)}>
+          {!denied && (
+            <button className="btn pri" data-testid="C1-record" onClick={() => setProxy(true)}>
+              대신 적기
+            </button>
+          )}
+          <button className={denied ? 'btn pri' : 'btn'} data-testid="C1-cheer" onClick={() => setCheerOpen(true)}>
             응원 보내기
           </button>
           {plusBtn}
@@ -572,7 +582,7 @@ export function ChatRoom(props: {
         at: localToDate(d.plannedAt).getTime(),
         day: todayIso(),
         key: `dose-${d.id}`,
-        node: <DoseCard key={d.id} dose={d} bar onPick={() => setPick(d.id)} />,
+        node: <DoseCard key={d.id} dose={d} bar onPick={denied ? undefined : () => setPick(d.id)} />,
       })),
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
@@ -588,6 +598,7 @@ export function ChatRoom(props: {
         <>
           <div className="line sym" data-testid="C2-symptom-line">
             {symptomLine(r)}
+            {byOther(r.entered_by, app.person, relationName)}
           </div>
           <MediaLine recordId={r.id} media={symptomMedia.get(r.id)} />
           {note && !symptomMedia.get(r.id) && (
@@ -704,7 +715,7 @@ export function ChatRoom(props: {
       return (
         <p className="pill-note" data-testid="C2-record-line">
           {String(m.body ?? '')}
-          {lineBy(m, app.person, writerName)}
+          {lineBy(m, app.person, relationName)}
         </p>
       )
     if (m.kind === 'recorded_line')
@@ -830,7 +841,7 @@ export function ChatRoom(props: {
                 '오늘 약 끝'
               )}
             </span>
-            {pending.length > 0 && !catchUp && (
+            {pending.length > 0 && !catchUp && !denied && (
               <button className="rs-pill" onClick={() => setCatchUp(true)}>
                 답 안 한 물음 {pending.length}
               </button>
@@ -897,15 +908,15 @@ export function ChatRoom(props: {
           <Say>
             <b>지금 챙길 것</b>
             {soonLeft !== null && (
-              <button className="now-row" onClick={props.addMed}>
+              <button className="now-row" disabled={denied} onClick={props.addMed}>
                 <span className="now-ico">
                   <Icon d={ICONS.pill} />
                 </span>
                 <span className="grow">
                   <b>약이 {soonLeft}일치 남았어요</b>
-                  <span className="sub">새로 받은 약을 넣어요</span>
+                  {!denied && <span className="sub">새로 받은 약을 넣어요</span>}
                 </span>
-                <span className="chev">›</span>
+                {!denied && <span className="chev">›</span>}
               </button>
             )}
             {tomorrowVisit && (
@@ -968,21 +979,23 @@ export function ChatRoom(props: {
                   ? ([['가족에게 보내기', ICONS.family, () => props.go('family')]] as const)
                   : []),
               ] as (readonly [string, string, () => void])[]
-            ).map(([label, icon, run]) => (
-              <button
-                key={label}
-                className="tile plus-item"
-                onClick={() => {
-                  setPlus(false)
-                  run()
-                }}
-              >
-                <span className="tile-ico">
-                  <Icon d={icon} />
-                </span>
-                <span className="grow">{label}</span>
-              </button>
-            ))}
+            )
+              .filter(([label]) => !denied || READ_TILES.has(label))
+              .map(([label, icon, run]) => (
+                <button
+                  key={label}
+                  className="tile plus-item"
+                  onClick={() => {
+                    setPlus(false)
+                    run()
+                  }}
+                >
+                  <span className="tile-ico">
+                    <Icon d={icon} />
+                  </span>
+                  <span className="grow">{label}</span>
+                </button>
+              ))}
           </div>
           {self && family.length > 0 && (
             <>
@@ -1127,6 +1140,8 @@ function Icon(props: { d: string; small?: boolean }) {
   )
 }
 const PLUS = 'M12 5v14M5 12h14'
+/** C5에서 보기만 보호자도 쓰는 칸 */
+const READ_TILES = new Set(['진료 한 장', '달력'])
 
 /** '지금은 괜찮아요?' 물음과 답(답하면 내 말풍선) */
 function PainCheck(props: { record: Row; answer: string | null; onAnswer: (a: string) => Promise<void> }) {

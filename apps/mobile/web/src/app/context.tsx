@@ -198,6 +198,19 @@ export function useWriterName(person: string | null): (id: string) => string {
     '가족'
 }
 
+/**
+ * D-1226-30: '○○가 대신 적음'에 쓰는 부르는 말 — 보호자는 관계(care_link.guardian_name)만 쓰고 이름은 쓰지 않는다(R-03).
+ * 관계가 비었으면 어느 폰에서나 '가족'(예전엔 보호자 폰은 이름, 환자 폰은 '가족'으로 달랐음)
+ */
+export function useRelationName(person: string | null): (id: string) => string {
+  const links = useRows('care_link', person ? { person_id: person } : null)
+  const { persons } = useApp()
+  return (id: string) =>
+    String(links.find((l) => l.guardian_id === id && !l.deleted_at && l.guardian_name)?.guardian_name ?? '') ||
+    (id === person ? nameOf(persons, id) : '') ||
+    '가족'
+}
+
 /** 대화방에 보이는 최근 말 수(오래 써도 화면이 무거워지지 않게) */
 export const RECENT = 100
 
