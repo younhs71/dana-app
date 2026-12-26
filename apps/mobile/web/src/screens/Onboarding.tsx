@@ -161,6 +161,8 @@ export function Onboarding(props: {
   /** link: 쓰던 기록을 불러온 뒤 이어서 열 초대 링크 */
   onDone: (to?: AfterIntro, link?: string) => void
   link?: string | null
+  /** 이 화면이 켜져 있는 동안 누른 초대 링크(폰이 한 번만 준다). 앱으로 돌아올 때마다 묻는다 */
+  pendingLink?: () => Promise<string | null>
   /** F-03: 관리자가 해제한 폰이면 O00r(주황 안내 한 줄) */
   revoked?: boolean
   /** IDN-2: 기기 열쇠를 잃은 폰의 사람 id(사본은 남아 있음) → 첫 화면 대신 쓰던 기록 불러오기(O03g) */
@@ -232,6 +234,7 @@ export function Onboarding(props: {
   const [role, setRole] = useState<'patient' | 'guardian' | 'move'>(adding ? 'guardian' : 'patient')
   const [start, setStart] = useState<'join' | 'new'>('join')
   // OGC로 들어온 길: 받은 링크 · 보호자(OG1) · 초대를 받았어요(누구든)
+  const [link, setLink] = useState(props.link ?? null)
   const [via, setVia] = useState<'link' | 'guardian' | 'any'>(props.link ? 'link' : 'any')
   // 계정 확인(카카오 · Google)에서 받은 ID 토큰: 사람을 만든 뒤 가입(연결)할 때까지 이 화면 메모리에만 둔다
   const token = useRef<string | null>(null)
@@ -344,7 +347,7 @@ export function Onboarding(props: {
       if (!f) return {}
       token.current = s.token
       if (f.found !== 'record') return { token: s.token }
-      keepLink.current = via === 'link' ? (props.link ?? null) : null
+      keepLink.current = via === 'link' ? link : null
       await pickUp(f)
       return null
     } catch (e) {
@@ -628,6 +631,28 @@ export function Onboarding(props: {
     setError(fail)
     return !fail
   }
+
+  // 인트로를 켜 둔 채 카톡 초대 링크를 누르면 앱이 앞으로 나올 때 바로 OGL로(희성님 실사용 12/26).
+  // 사람을 만들었거나 수락하고 기다리는 중이면 꺼내지 않는다 → 인트로 뒤 대화 화면(App Shell)이 이어서 연다
+  const { pendingLink } = props
+  const holdLink = adding || AFTER_SAVE.has(step) || step === 'OGAw'
+  useEffect(() => {
+    if (!pendingLink || holdLink) return
+    const take = () => {
+      if (document.visibilityState === 'hidden' || created.current.me) return
+      pendingLink()
+        .then((t) => {
+          if (!t) return
+          setLink(t)
+          setVia('link')
+          setTrail([])
+          setStepRaw('OGC')
+        })
+        .catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', take)
+    return () => document.removeEventListener('visibilitychange', take)
+  }, [pendingLink, holdLink])
 
   const progress = (n: number): [number, number] => [n, total]
   /** 가족 초대에 가입이 필수인가(서버 설정 family_requires_account, IDN-4 두 폰 시험 뒤 켬) */
@@ -1165,7 +1190,8 @@ export function Onboarding(props: {
         // OG2(6자리 코드 · QR) · OGL(받은 링크): 수락 → OGAw(보낸 쪽 확인 기다림). 아이 폰만 바로 연결하고 시작
         return (
           <InviteAccept
-            link={via === 'link' ? props.link : null}
+            key={via === 'link' ? link : 'code'}
+            link={via === 'link' ? link : null}
             // 보호자 길(OG1)만 보호자 초대로 좁힌다. '초대를 받았어요'는 환자 · 아이 폰 연결 초대도 받는다
             expect={via === 'any' ? undefined : 'guardian_phone'}
             // 링크로 바로 열었으면(앞 화면 없음) ‹ → OG1(명세 OGL ‹ → OG1)
