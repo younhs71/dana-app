@@ -75,9 +75,17 @@
   color: var(--text-sub);
   font-size: var(--t-sm);
   margin-top: 2px;
+  white-space: pre-line;
 }
 .pf-rows .list-row.danger strong {
   color: var(--danger);
+}
+/* X7d '서버 동기화하기' 아래 설명 */
+.pf-hint {
+  margin: var(--s-2) 0 0;
+  text-align: center;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
 }
 /* 더보기 머리 줄 오른쪽 끝 '내 정보' 알약(B4 v4.26 X1-B) */
 .pf-pill {

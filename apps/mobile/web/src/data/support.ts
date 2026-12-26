@@ -377,7 +377,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       id: 'new-phone',
       category: 'start',
       question: '폰을 바꾸면 기록은 어떻게 되나요?',
-      answer: '더보기 › 프로필 › 이 폰 › 새 폰으로 옮기기에서 링크나 QR로 옮겨요.',
+      answer: '더보기 › 프로필 › 폰 바꾸기 · 동기화 › 새 폰으로 옮기기에서 링크나 QR로 옮겨요.',
       order: 1,
     },
     {

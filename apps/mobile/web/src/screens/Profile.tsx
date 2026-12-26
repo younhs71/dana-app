@@ -1,17 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { guardianLabel, nameOf, useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
 import { agoLabel, lastSynced, markSynced } from '../app/lastSync'
 import { localDay, monthDay, hhmm } from '../app/time'
 import type { Row } from '../bridge/core'
-import type { PhoneInfo } from '../data/people'
 import { faceLabel, GuardianFace, myFace } from '../ui/faces'
 import { Screen, useTestId } from '../ui/kit'
 import { DeviceAlbum } from './SymptomMedia'
 import { accountLine, AccountSheet, useAccountStatus } from './Account'
 
 /**
- * 프로필 · 연결 관리 · 이 폰(와이어프레임 B4 v4.19 X7p · X7L · X7d, 명세 v4.24, 개정안 다나_프로필_연결관리_개정안_v4.0).
+ * 프로필 · 연결 관리 · 폰 바꾸기 · 동기화(와이어프레임 B4 v4.19 X7p · X7L · X7d, 명세 v4.24, 개정안 다나_프로필_연결관리_개정안_v4.0).
  * 데이터 · 서버 변경 없음: 사람 줄 · 챙김 관계(care_link)를 읽기만 하고, 고치기는 원래 화면(X7 · X7a · X7c · X7t · X7L)으로.
  */
 
@@ -254,8 +253,8 @@ export function Profile(props: {
         ]
       : []),
     {
-      title: '이 폰',
-      sub: `마지막 맞춤 ${agoLabel(last) ?? (last ? `${monthDay(localDay(last))} ${hhmm(last)}` : '아직 없어요')} · 새 폰으로 옮기기`,
+      title: '폰 바꾸기 · 동기화',
+      sub: `새 폰으로 옮기기 · 마지막 동기화 ${syncedLabel(last)}`,
       go: props.thisPhone,
       testid: 'phone',
     },
@@ -295,54 +294,11 @@ export function Profile(props: {
   )
 }
 
-/** X7d 이 폰(명세 v4.24): 이 폰 · 연결된 폰 · 지금 맞추기 · 새 폰으로 옮기기 */
-export function ThisPhone(props: {
-  onBack: () => void
-  appInfo: () => void
-  connections: () => void
-  move: () => void
-}) {
+/** X7d 폰 바꾸기 · 동기화: 새 폰으로 옮기기 · 서버 동기화하기 · 사진 · 영상 삭제 순(희성님 12/26) */
+export function ThisPhone(props: { onBack: () => void; move: () => void }) {
   const app = useApp()
-  const links = useRows('care_link', {})
   const [last, setLast] = useState(lastSynced)
   const [msg, setMsg] = useState('')
-  const [kidPhone, setKidPhone] = useState<PhoneInfo | null>(null)
-  // 연결된 폰: 환자 폰이면 보호자 폰들, 보호자 폰이면 챙기는 환자 · 아이 폰
-  const phones: { id: string; label: string; state: string }[] = app.guardianPhone
-    ? links
-        .filter((l) => l.guardian_id === app.me && l.person_id !== app.me && live(l))
-        .map((l) => {
-          const p = app.persons.find((x) => x.id === l.person_id)
-          const n = nameOf(app.persons, String(l.person_id)) || nameOf(app.everybody, String(l.person_id))
-          if (p?.phone_kind === 'none') return { id: String(l.person_id), label: n, state: '폰 없이 대신 적어요' }
-          if (p?.phone_kind === 'child')
-            return {
-              id: String(l.person_id),
-              label: `${n} 폰`,
-              state: kidPhone && !kidPhone.linked ? '아직 연결되지 않았어요' : '연결됨',
-            }
-          return { id: String(l.person_id), label: `${n} 폰`, state: '연결됨' }
-        })
-    : app.me
-      ? watchersOf(links, app.me).map((l) => ({
-          id: String(l.guardian_id),
-          label: `${String(l.guardian_name ?? '') || guardianLabel(l, app.everybody)} 폰`,
-          state: '연결됨',
-        }))
-      : []
-  const kid = app.guardianPhone ? app.persons.find((p) => p.phone_kind === 'child') : undefined
-  useEffect(() => {
-    if (!kid) return
-    let on = true
-    app.people
-      .phoneInfo(String(kid.id))
-      .then((p) => on && setKidPhone(p))
-      .catch(() => undefined)
-    return () => {
-      on = false
-    }
-  }, [app.people, kid])
-  const shown = agoLabel(last) ?? (last ? `${monthDay(localDay(last))} ${hhmm(last)}` : '아직 없어요')
   async function syncNow() {
     setMsg('')
     const ok = await app.store.sync().catch(() => false)
@@ -350,45 +306,41 @@ export function ThisPhone(props: {
     if (ok) {
       markSynced()
       setLast(lastSynced())
-      setMsg('맞췄어요')
+      setMsg('동기화했어요')
     } else setMsg('지금은 서버에 닿지 않아요. 잠시 뒤 다시 눌러 주세요')
   }
-  const rows: PfRow[] = [
-    {
-      title: '이 폰',
-      sub: `이 폰 · 마지막 맞춘 시각 ${shown} · 앱 판은 앱 정보에서`,
-      go: props.appInfo,
-      testid: 'app',
-    },
-    {
-      title: '연결된 폰',
-      sub: phones.length ? phones.map((p) => `${p.label} · ${p.state}`).join(', ') : '아직 없어요',
-      go: props.connections,
-      testid: 'linked',
-    },
-  ]
   return (
-    <Screen id="X7d" title="이 폰" onBack={props.onBack}>
-      <Rows rows={rows} />
-      <button className="btn" data-testid="X7d-sync" onClick={() => void syncNow()}>
-        지금 맞추기
-      </button>
-      {msg && (
-        <p className="notice" role="status">
-          {msg}
-        </p>
-      )}
+    <Screen id="X7d" title="폰 바꾸기 · 동기화" onBack={props.onBack}>
       <Rows
         rows={[
           {
             title: '새 폰으로 옮기기',
-            sub: 'QR이나 번호로 새 폰에 그대로 옮겨요',
+            sub: '폰을 바꿀 때 QR이나 번호로 옮겨요\n약 · 기록 · 가족 연결은 그대로예요\n사진 · 영상은 옮겨지지 않아요',
             go: props.move,
             testid: 'move',
           },
         ]}
       />
+      <button className="btn" data-testid="X7d-sync" onClick={() => void syncNow()}>
+        서버 동기화하기
+      </button>
+      <p className="pf-hint" data-testid="X7d-last">
+        내 폰과 서버의 정보를 동기화해요
+        <br />
+        평소엔 저절로 돼요. 안 맞아 보이면 눌러요
+        <br />
+        마지막 동기화 {syncedLabel(last)}
+      </p>
+      {msg && (
+        <p className="notice" role="status">
+          {msg}
+        </p>
+      )}
       <DeviceAlbum />
     </Screen>
   )
+}
+
+function syncedLabel(last: string | null): string {
+  return agoLabel(last) ?? (last ? `${monthDay(localDay(last))} ${hhmm(last)}` : '아직 없어요')
 }

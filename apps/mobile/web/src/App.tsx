@@ -401,15 +401,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
         case 'account':
           return <AccountScreen onBack={back} />
         case 'thisPhone':
-          // X7d 이 폰: X7의 '폰과 앱' · '새 폰으로 옮기기'를 옮김
-          return (
-            <ThisPhone
-              onBack={back}
-              appInfo={() => open({ name: 'appInfo' })}
-              connections={() => open({ name: 'familyList' })}
-              move={() => open({ name: 'move' })}
-            />
-          )
+          // X7d 폰 바꾸기 · 동기화
+          return <ThisPhone onBack={back} move={() => open({ name: 'move' })} />
         case 'myFace':
           return <MyFace onBack={back} />
         case 'move':

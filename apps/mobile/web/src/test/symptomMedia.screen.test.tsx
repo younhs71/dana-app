@@ -269,13 +269,15 @@ describe('FR-SYE-006 아픈 곳 사진 · 동영상', () => {
     await waitFor(() => expect(screen.queryByTestId('media-video')).toBeNull())
   })
 
-  it('UT-X7dv-01N: X7d 다나 사진 · 영상: 개수 · 용량 · 한꺼번에 지우기', async () => {
+  it('UT-X7dv-01N: X7d 사진 · 영상 삭제: 설명 두 줄 · 한꺼번에 지우기', async () => {
     const p = phone()
     setSymptomMedia(p)
     const { ctx, me } = await solo()
     await recorded(p, ctx, me, { photo: true, video: true })
     renderWith(<DeviceAlbum />, ctx, me)
-    expect((await screen.findByTestId('X7d-album')).textContent).toContain('사진 1장 · 영상 1개 · 9MB')
+    expect((await screen.findByTestId('X7d-album')).textContent).toContain(
+      '다나 앱에서 저장된 사진 · 영상을 모두 삭제합니다사진 · 영상 위치 : 갤러리 > 다나지우면 못 되살려요. 기록은 남아요',
+    )
     await tap('X7d-album')
     await tap('media-sure')
     await waitFor(() => expect(screen.getByTestId('X7d-album').textContent).toContain('아직 없어요'))
