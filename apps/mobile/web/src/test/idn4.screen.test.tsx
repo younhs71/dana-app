@@ -592,7 +592,7 @@ describe('이미 쓰는 폰', () => {
       expect(f.address.cancel).not.toHaveBeenCalled()
     },
   )
-  it("대화방 '초대를 수락했어요' 줄: 확인 전인 초대만 [확인하기] → 마지막 확인", async () => {
+  it("UT-C1v-01: 대화방 '초대를 수락했어요' 줄: 확인 전인 초대만 [확인하기] → 마지막 확인", async () => {
     const f = fakes({}, box({ sent: [SENT] }))
     const ctx = makeCtx(f.invites, google())
     ctx.store.sync = async () => true
@@ -631,7 +631,7 @@ describe('이미 쓰는 폰', () => {
     await settled(() => tap(`XMC-${btn}`))
     expect(f.address.confirm).toHaveBeenCalledWith('s1', btn === 'ok' ? undefined : 'theirs')
   })
-  it('XMC 보호자 폰: 환자가 고른 것을 바꿀 수 없다', async () => {
+  it('UT-ACKc-01: XMC 보호자 폰: 환자가 고른 것을 바꿀 수 없다', async () => {
     const s = { meds: 1, days: 1, last: null }
     const f = fakes(
       {},
