@@ -44,6 +44,7 @@ import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.ocr.EnvelopeReader
 import com.yoonmaru.dana.ocr.NanoReader
+import com.yoonmaru.dana.push.Push
 import com.yoonmaru.dana.sync.Convert
 import com.yoonmaru.dana.sync.LocalStore
 import com.yoonmaru.dana.sync.SyncEngine
@@ -469,6 +470,8 @@ class DanaCorePlugin : Plugin() {
         val engine = SyncEngine(local, http)
         val ok = engine.runOnce()
         runCatching { AlarmScheduler.reschedule(context) }
+        // D-1226-17: 막 연결 · 가입한 폰은 앱을 다시 열기 전에도 소식 신호를 받게
+        if (ok) runCatching { Push.registerIfChanged(context, local.metaGet(LocalStore.META_ME)) }
         // 설계 v4.1 R-08: 동의 없음으로 보관한 줄 수(화면 한 줄 알림). 옛 화면은 이 칸을 읽지 않는다
         JSObject().put("ok", ok).put("held", runCatching { engine.heldCount() }.getOrDefault(0))
             // D-695-02: 이 기기의 사람(서버 /v1/me). 화면이 폰 DB 사람 줄로 '나'를 짐작하지 않게(보호자 줄도 relation self)

@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -28,13 +29,13 @@ import android.util.Log
 class DoseRinger : Service() {
     private var player: MediaPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val stopper = Runnable { finish() }
+    private val stopper = Runnable { finish("limit") }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            finish()
+            finish(intent.getStringExtra(EXTRA_WHY) ?: "stop")
             return START_NOT_STICKY
         }
         val id = intent?.getIntExtra(EXTRA_ID, 0) ?: 0
@@ -73,7 +74,7 @@ class DoseRinger : Service() {
             )
             p.setDataSource(this, uri)
             p.isLooping = false
-            p.setOnCompletionListener { finish() }
+            p.setOnCompletionListener { finish("sound-end") }
             p.prepare()
             p.start()
             player = p
@@ -101,7 +102,9 @@ class DoseRinger : Service() {
         player = null
     }
 
-    private fun finish() {
+    /** [why] 멈춘 까닭(폰 로그용): open 앱을 엶 · answer 답함 · swipe 알림 지움 · sound-end 소리 끝 · limit 30초 · timeout */
+    private fun finish(why: String) {
+        Log.i(TAG, "멈춤 $why (울린 지 ${startedAt?.let { SystemClock.elapsedRealtime() - it }}ms)")
         handler.removeCallbacks(stopper)
         stopSound()
         runCatching { getSystemService(VibratorManager::class.java).defaultVibrator.cancel() }
@@ -111,11 +114,11 @@ class DoseRinger : Service() {
     }
 
     /** shortService 3분 한도에 닿으면 바로 멈춘다(넘기면 앱이 멈춤 처리됨) */
-    override fun onTimeout(startId: Int, fgsType: Int) = finish()
+    override fun onTimeout(startId: Int, fgsType: Int) = finish("timeout")
 
     /** Android 14(API 34)는 이쪽을 부른다 */
     @Deprecated("API 35부터 onTimeout(startId, fgsType)")
-    override fun onTimeout(startId: Int) = finish()
+    override fun onTimeout(startId: Int) = finish("timeout")
 
     override fun onDestroy() {
         handler.removeCallbacks(stopper)
@@ -124,14 +127,37 @@ class DoseRinger : Service() {
     }
 
     companion object {
-        private const val TAG = "DoseRinger"
+        const val TAG = "DoseRinger"
         private const val EXTRA_ID = "id"
         private const val EXTRA_NOTIFICATION = "notification"
         private const val EXTRA_MODE = "mode"
+        const val EXTRA_WHY = "why"
         const val ACTION_STOP = "com.yoonmaru.dana.RING_STOP"
 
-        /** 약 알림을 띄우면서 울린다. 서비스를 못 띄우면(정확한 알람 허락이 없어 뒤에서 시작 막힘 등) 알림만 남는다 */
-        fun start(context: Context, id: Int, notification: Notification, mode: String) {
+        /** 마지막으로 울리기 시작한 때(켠 뒤 흐른 시간). 앱 화면이 멈출지 정할 때 본다 */
+        @Volatile
+        var startedAt: Long? = null
+            private set
+
+        /**
+         * 전체화면 알람이 앱 화면을 띄운 때(켠 뒤 흐른 시간). null이면 앱을 여는 것은 사람이다.
+         * 화면이 꺼졌거나 잠긴 채 울리면 알림이 곧 화면을 띄우므로 울릴 때 바로 적는다 — 화면 쪽 신호(새 인텐트 · 물러남)는
+         * 순서가 뒤섞이고 빠질 수 있어 기대지 않는다(D-1226-07 0.1.1049 재시험)
+         */
+        @Volatile
+        var openedAt: Long? = null
+
+        /** 사람이 아이콘 · 알림을 누르거나 홈으로 나감 → 다음에 앱을 열면 멈춘다. 알람이 막 띄운 때의 신호는 무시한다 */
+        fun personMoved() {
+            if (RingRules.settleLeft(openedAt, SystemClock.elapsedRealtime()) == 0L) openedAt = null
+        }
+
+        /** 약 알림을 띄우면서 울린다([opens] 전체화면 알람이 앱 화면을 스스로 띄우는지). 서비스를 못 띄우면(정확한 알람 허락이 없어 뒤에서 시작 막힘 등) 알림만 남는다 */
+        fun start(context: Context, id: Int, notification: Notification, mode: String, opens: Boolean) {
+            val now = SystemClock.elapsedRealtime()
+            startedAt = now
+            openedAt = if (opens) now else null
+            Log.i(TAG, "울림 시작 전체화면=$opens")
             runCatching {
                 context.startForegroundService(
                     Intent(context, DoseRinger::class.java)
@@ -142,9 +168,11 @@ class DoseRinger : Service() {
             }.onFailure { Log.w(TAG, "울림 서비스 시작 실패", it) }
         }
 
-        fun stop(context: Context) {
+        fun stop(context: Context, why: String) {
             runCatching {
-                context.startService(Intent(context, DoseRinger::class.java).setAction(ACTION_STOP))
+                context.startService(
+                    Intent(context, DoseRinger::class.java).setAction(ACTION_STOP).putExtra(EXTRA_WHY, why)
+                )
             }
         }
     }
@@ -163,6 +191,18 @@ object RingRules {
      * (D-1226-07: 띄우자마자 1초 안에 소리가 꺼졌다). 사람이 연 것(null)이면 멈춘다
      */
     fun stopOnOpen(alarmAt: Long?, now: Long): Boolean = alarmAt == null || now - alarmAt !in 0..MAX_MS
+
+    /** 전체화면 알람이 앱 화면을 스스로 띄우는 때: 화면이 꺼졌거나 잠김. 쓰는 중이면 위쪽 알림으로만 뜬다 */
+    fun opensItself(screenOn: Boolean, locked: Boolean): Boolean = !screenOn || locked
+
+    /** 전체화면 알람이 화면을 켜고 자리 잡는 동안. 이 사이의 화면 신호는 순서가 뒤섞일 수 있다 */
+    const val SETTLE_MS = 2_000L
+
+    /** [since]에서 자리 잡기까지 남은 시간(지났거나 없으면 0) */
+    fun settleLeft(since: Long?, now: Long): Long {
+        val age = now - (since ?: return 0L)
+        return if (age in 0 until SETTLE_MS) SETTLE_MS - age else 0L
+    }
 
     /** FR-NTF-014: sv 소리+진동 · v 진동만 · s 소리만 */
     fun sound(mode: String): Boolean = mode != "v"

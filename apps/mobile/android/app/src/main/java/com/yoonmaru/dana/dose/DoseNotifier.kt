@@ -1,5 +1,6 @@
 package com.yoonmaru.dana.dose
 
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.R
@@ -133,7 +135,12 @@ object DoseNotifier {
             .setDeleteIntent(stopRing(context, id))
         // K-04: 전체 화면 허락이 꺼져 있으면 보통 알림으로(설정 화면에 '허락 필요' 줄이 보인다)
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (fullScreen && nm.canUseFullScreenIntent()) {
+        val full = fullScreen && nm.canUseFullScreenIntent()
+        // 화면이 꺼졌거나 잠겨 있으면 폰이 전체화면 알람으로 앱 화면을 스스로 띄운다(알림을 띄우면 화면이 켜지므로 먼저 본다)
+        val screenOn = context.getSystemService(PowerManager::class.java).isInteractive
+        val locked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val opens = full && RingRules.opensItself(screenOn, locked)
+        if (full) {
             val lock = PendingIntent.getActivity(
                 context,
                 id xor LOCK_BIT,
@@ -148,14 +155,16 @@ object DoseNotifier {
         val built = n.build()
         nm.notify(id, built)
         // 조용한 알림은 울리지 않는다. 울리는 알림은 앱이 알람 소리 · 진동을 직접(무음 · 진동 모드에서도)
-        if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context))
+        if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context), opens)
     }
 
     /** 알림을 밀어 지우면 울림도 멈춘다 */
     private fun stopRing(context: Context, id: Int): PendingIntent = PendingIntent.getService(
         context,
         id xor STOP_BIT,
-        Intent(context, DoseRinger::class.java).setAction(DoseRinger.ACTION_STOP),
+        Intent(context, DoseRinger::class.java)
+            .setAction(DoseRinger.ACTION_STOP)
+            .putExtra(DoseRinger.EXTRA_WHY, "swipe"),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -232,7 +241,7 @@ object DoseNotifier {
     fun body(child: Boolean): String = if (child) "눌러서 답해요" else "눌러서 대화방에서 확인해요"
 
     fun cancel(context: Context, occurrenceId: String) {
-        DoseRinger.stop(context)
+        DoseRinger.stop(context, "answer")
         context.getSystemService(NotificationManager::class.java).cancel(occurrenceId.hashCode())
     }
 
