@@ -370,7 +370,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       id: 'show-doctor',
       category: 'record',
       question: '기록을 의사에게 보여 주려면?',
-      answer: '더보기 › 진료 › 보여 줄 한 장을 열어 진료 때 보여 주세요.',
+      answer: '더보기 › 진료 관리 › 보여 줄 한 장을 열어 진료 때 보여 주세요.',
       order: 2,
     },
     {

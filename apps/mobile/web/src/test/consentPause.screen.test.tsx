@@ -73,7 +73,7 @@ describe('H1 · C7 · GM2 안내 한 줄(페르소나별)', () => {
     await flush()
     const t = screen.getByTestId('H1-paused').textContent ?? ''
     expect(t).toContain('동의를 거둬 새 기록은 이 폰에만 남아요')
-    expect(t).toContain('더보기 › 내 정보 › 동의')
+    expect(t).toContain('더보기 › 프로필 › 동의')
   })
   it("UT-OVW-04: '혼자만 볼게요'(거절 줄)에 보관한 줄이 있으면 개수", async () => {
     const { ctx, me } = await selfCtx()

@@ -127,7 +127,8 @@ const toMine = async (q) => {
   await click('시작하기')
   await page.waitForTimeout(400)
   await click('더보기', true)
-  await click('내 정보')
+  await page.getByTestId('X1-profile').click()
+  await page.waitForTimeout(200)
 }
 await branch('OP5a', async () => {
   await toOP5a()

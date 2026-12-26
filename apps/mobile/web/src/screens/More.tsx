@@ -1,15 +1,15 @@
 import { useSupportState } from './Help'
 import { nameOf, useApp, useRows } from '../app/context'
-import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
+import { Badge, Screen, Tabs, useTestId, type Tab } from '../ui/kit'
 import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
-import { ProfileMoreButton, useProfileFacts } from './Profile'
+import { ProfileFace, ProfileMoreButton, useProfileFacts, type ProfileFacts } from './Profile'
 
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
 }
-/** X1 더보기(명세 v4.24: 머리 줄 오른쪽 끝 '내 정보' 알약 → X7p, '가족' · '내 정보' 줄은 프로필 안으로) */
+/** X1 더보기(B4 v4.75: 연결 · 기록과 진료 · 생활과 알림 · 앱 설정 · 도움과 정보). '내 정보'는 맨 위 프로필 줄 → X7p */
 export function More(props: {
   tab: (t: Tab) => void
   /** X7p 프로필(명세 v4.24) */
@@ -47,178 +47,119 @@ export function More(props: {
       />
     )
   return (
-    <Screen id="X1" title="더보기" tabs right={props.profile && <ProfileMoreButton onClick={props.profile} />}>
+    <Screen id="X1" title="더보기" tabs>
       <PersonChips />
+      {/* B4 v4.75(희성님 12/26 15:08 GPT 묶음) · '연결'(15:49): 줄 하나 = 이름 + 오른쪽 지금 값 */}
+      <p className="section">연결</p>
+      <div className="group x1">
+        {props.profile && facts && <ProfileRow facts={facts} onClick={props.profile} />}
+        <Line
+          icon={D.people}
+          title="가족 · 연결 관리"
+          value={facts ? (facts.count ? `${facts.count}명` : '초대하기') : ''}
+          testid="X1-family"
+          go={props.invite}
+        />
+      </div>
       <p className="section">기록과 진료</p>
-      <div className="group">
-        <button className="list-row" onClick={props.visit}>
-          <MoreIcon d="M5 5h14v14H5zM9 9h6M9 13h6M9 17h3" />
-          <span className="grow">
-            <strong>진료</strong>
-            <small>다음 진료 · 보여 줄 한 장 · 지난 한 장</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
-        <button className="list-row" onClick={props.records}>
-          <MoreIcon d="M5 5h14v14H5zM5 9h14M9 3v4M15 3v4" />
-          <span className="grow">
-            <strong>지난 기록</strong>
-            <small>하루 · 아픈 곳 · 약</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
+      <div className="group x1">
+        <Line icon={D.calendar} title="지난 기록" value="하루 · 기간별" go={props.records} />
+        <Line icon={D.paper} title="진료 관리" value="일정 · 진료 카드" go={props.visit} />
       </div>
-      {/* B4 v4.69(희성님 12/26 14:27 · 14:33): '가족과 생활' → '가족'. 연결 관리를 프로필에서 옮겨 맨 위, 그 아래 앱 추천하기 */}
-      <p className="section">가족</p>
-      <div className="group">
-        <button className="list-row" data-testid="X1-family" onClick={props.invite}>
-          <MoreIcon d={D.people} />
-          <span className="grow">
-            <strong>가족 · 연결 관리</strong>
-            <small>{facts?.connection ?? '같이 보는 가족 · 가족 초대'}</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
-        {/* FR-PLT-009 앱 추천하기(X15): 정해진 소개 글 + 공유, 개인 정보 없음 */}
-        {props.recommend && (
-          <button className="list-row" data-testid="X1-recommend" onClick={props.recommend}>
-            <MoreIcon d="M18 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM18 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 11l8-4M8 13l8 4" />
-            <span className="grow">
-              <strong>앱 추천하기</strong>
-              <small>다나를 아는 분께 소개 글 보내기</small>
-            </span>
-            <span className="chev" aria-hidden>
-              ›
-            </span>
-          </button>
-        )}
+      <p className="section">생활과 알림</p>
+      <div className="group x1">
+        <Line icon={D.bell} title="알림" go={props.alarm} />
+        <Line icon={D.clock} title="생활 시간" go={props.lifeTime} />
+        <Line icon={D.person} title="아픈 곳 목록 설정" go={props.places} />
       </div>
-      <p className="section">설정</p>
-      <div className="group">
-        {/* B4 v4.69: 생활 시간은 설정 맨 위 */}
-        <button className="list-row" onClick={props.lifeTime}>
-          <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2" />
-          <span className="grow">
-            <strong>생활 시간</strong>
-            <small>아침 식전 · 아침 · 점심 · 저녁 · 자기 전</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
-        <button className="list-row" onClick={props.alarm}>
-          <MoreIcon d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
-          <span className="grow">
-            <strong>알림</strong>
-            <small>울리는 방식 · 미리 알림 · 폰 허락 · 밤 정리</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
-        <button className="list-row" onClick={props.display}>
-          <MoreIcon d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4" />
-          <span className="grow">
-            <strong>화면</strong>
-            <small>글자 크기 · 색 · 보는 방식 · 지문 잠금</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
+      <p className="section">앱 설정</p>
+      <div className="group x1">
+        <Line icon={D.text} title="화면과 잠금" go={props.display} />
+        {/* X16 대화 보관 기간(B4) */}
         {props.chat && (
-          // X16 대화 보관 기간(B4)
-          <button className="list-row" data-testid="X1-chat" onClick={props.chat}>
-            <MoreIcon d="M5 5h14v10H9l-4 4z" />
-            <span className="grow">
-              <strong>대화</strong>
-              <small>대화 보관 기간 · {keepLabel()}</small>
-            </span>
-            <span className="chev" aria-hidden>
-              ›
-            </span>
-          </button>
+          <Line icon={D.chat} title="대화 보관 기간" value={keepLabel()} testid="X1-chat" go={props.chat} />
         )}
-        {/* 명세 v4.44: 설정하는 화면이라 '설정' 묶음(화면 아래) */}
-        <button className="list-row" onClick={props.places}>
-          <MoreIcon d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
-          <span className="grow">
-            <strong>아픈 곳 목록 설정</strong>
-            <small>중요 증상 · 보이기</small>
-          </span>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </button>
-        {/* 명세 v4.24: '내 정보' 줄 삭제 — 맨 위 프로필로 합침 */}
       </div>
-      {/* B4 v4.69(희성님 12/26 14:35 '둘로 나누기'): 읽고 묻는 곳은 '도움과 정보' 묶음 */}
       <p className="section">도움과 정보</p>
-      <div className="group">
-        {/* X17 공지(B6): 점검 · 새 판 · 약관 바뀜. 안 읽은 수 알약 */}
+      <div className="group x1">
+        {/* X17 공지(B6): 안 읽은 수 알약 */}
         {props.notices && (
-          <button className="list-row" data-testid="X1-notices" onClick={props.notices}>
-            <MoreIcon d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6" />
-            <span className="grow">
-              <strong>
-                공지
-                {news.unread > 0 && (
-                  <span className="pill on" data-testid="X1-notices-new">
-                    {' '}
-                    새 글 {news.unread}
-                  </span>
-                )}
-              </strong>
-              <small>점검 · 새 판 · 약관 바뀜</small>
-            </span>
-            <span className="chev" aria-hidden>
-              ›
-            </span>
-          </button>
+          <Line
+            icon={D.horn}
+            title="공지"
+            tag={news.unread > 0 ? `새 글 ${news.unread}` : undefined}
+            tagId="X1-notices-new"
+            testid="X1-notices"
+            go={props.notices}
+          />
         )}
-        {/* 도움·문의(v0.82 X10): 원격 스위치 support가 켜졌을 때만(파일럿 끔) */}
+        {/* 도움·문의(v0.82 X10): 원격 스위치 support가 켜졌을 때만 */}
         {support.on && props.help && (
-          <button className="list-row" data-testid="X1-help" onClick={props.help}>
-            <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />
-            <span className="grow">
-              <strong>
-                도움·문의
-                {support.newAnswers > 0 && (
-                  <span className="pill on" data-testid="X1-help-new">
-                    {' '}
-                    답 {support.newAnswers}
-                  </span>
-                )}
-              </strong>
-              <small>자주 묻는 질문 · 묻고 답하기 · 오류 신고</small>
-            </span>
-            <span className="chev" aria-hidden>
-              ›
-            </span>
-          </button>
+          <Line
+            icon={D.ask}
+            title="도움·문의"
+            tag={support.newAnswers > 0 ? `답 ${support.newAnswers}` : undefined}
+            tagId="X1-help-new"
+            testid="X1-help"
+            go={props.help}
+          />
         )}
-        {/* FR-PLT-005 앱 정보(X14): support 스위치와 상관없이 늘 보임(파일럿에도) */}
-        {props.appInfo && (
-          <button className="list-row" data-testid="X1-appinfo" onClick={props.appInfo}>
-            <MoreIcon d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7.5v.5" />
-            <span className="grow">
-              <strong>앱 정보</strong>
-              <small>판 · 업데이트 확인 · 처리방침 · 약관</small>
-            </span>
-            <span className="chev" aria-hidden>
-              ›
-            </span>
-          </button>
-        )}
+        {/* FR-PLT-009 앱 추천하기(X15) */}
+        {props.recommend && <Line icon={D.share} title="앱 추천하기" testid="X1-recommend" go={props.recommend} />}
+        {/* FR-PLT-005 앱 정보(X14): 늘 보임 */}
+        {props.appInfo && <Line icon={D.pin} title="앱 정보" testid="X1-appinfo" go={props.appInfo} />}
       </div>
       <Tabs on="X1" go={props.tab} />
     </Screen>
+  )
+}
+
+function ProfileRow(props: { facts: ProfileFacts; onClick: () => void }) {
+  const id = useTestId('profile')
+  const f = props.facts
+  return (
+    <button className="list-row" data-testid={id} onClick={props.onClick}>
+      <ProfileFace id={f.id} face={f.face} name={f.name} size="md" />
+      <span className="grow">
+        <strong>프로필</strong>
+        <small>{f.summary}</small>
+      </span>
+      <span className="chev" aria-hidden>
+        ›
+      </span>
+    </button>
+  )
+}
+
+/** X1 한 줄: 아이콘 · 이름(안 읽은 알약) · 오른쪽 지금 값 · › */
+function Line(props: {
+  icon: string
+  title: string
+  value?: string
+  tag?: string
+  tagId?: string
+  testid?: string
+  go: () => void
+}) {
+  return (
+    <button className="list-row" data-testid={props.testid} onClick={props.go}>
+      <MoreIcon d={props.icon} />
+      <span className="grow">
+        <strong>
+          {props.title}
+          {props.tag && (
+            <span className="pill on" data-testid={props.tagId}>
+              {' '}
+              {props.tag}
+            </span>
+          )}
+        </strong>
+      </span>
+      {props.value && <span className="sub">{props.value}</span>}
+      <span className="chev" aria-hidden>
+        ›
+      </span>
+    </button>
   )
 }
 
@@ -247,6 +188,14 @@ function Rows(props: { rows: Row3[] }) {
 }
 
 const D = {
+  calendar: 'M5 5h14v14H5zM5 9h14M9 3v4M15 3v4',
+  clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2',
+  text: 'M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4',
+  chat: 'M5 5h14v10H9l-4 4z',
+  horn: 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6',
+  ask: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01',
+  share:
+    'M18 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM18 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 11l8-4M8 13l8 4',
   paper: 'M5 5h14v14H5zM9 9h6M9 13h6M9 17h3',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
   gear: 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',

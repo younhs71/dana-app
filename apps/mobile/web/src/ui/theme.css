@@ -1813,3 +1813,14 @@ ol.steps li.upcoming::before {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* B4 v4.75 X1: 한 줄짜리 낮은 줄(아이콘 칸 34) */
+.group.x1 .list-row {
+  min-height: var(--h-tap);
+  padding-top: var(--s-1);
+  padding-bottom: var(--s-1);
+}
+.group.x1 .badge {
+  width: 34px;
+  height: 34px;
+}
