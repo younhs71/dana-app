@@ -5,6 +5,7 @@ import { useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
 import { hhmm } from '../app/time'
 import { todayIso } from '../data/store'
+import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 import { unreadIn } from '../data/reads'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
@@ -119,6 +120,7 @@ export function ChatList(props: {
           기록을 받아 오는 중이에요 · 인터넷이 이어지면 채워져요
         </p>
       )}
+      <UpdateLine />
       {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 · 폰에만 있는 기록 안내 — 혼자 쓰는 폰도 보임(옛 C7-held는 가족과 연결된 폰만) */}
       <ConsentPaused person={app.person} testid="C7-held" open={props.consent} />
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>

@@ -69,6 +69,7 @@ K7,알렸어,APP-K7,수정,B5,Kid.tsx schema_spec.py DoseRepo.kt AlarmScheduler.
 K8,아이 응원 받기,APP-K8,수정,B5,Kid.tsx,UT-K8-01 UT-K8-02 UT-K8-03 UT-K8-04,4,0,0,,,,
 K2L,아이 폰 잠금 화면 알람,APP-K2L,수정,B5,schema_spec.py MainActivity.kt DoseNotifier.kt DoseRepo.kt Receivers.kt,UT-K2L-V01,0,0,1,,,,
 K10,아이 폰 설정,APP-K10,수정,B5,Kid.tsx sync.py access.py schema_spec.py,UT-K10-01 UT-K10-02,2,0,0,,,,
+K10u,아이 폰 설정 · 새 앱 안내,APP-K10u,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-K10u-01,1,0,0,,,,B4 v4.92
 K4p,보낼 말 고르기,APP-K4p,수정,B5,Kid.tsx schema_spec.py,UT-K4p-01 UT-K4p-02,2,0,0,,,,
 XA,A · 약을 먹었을 때,APP-XA,흐름(통합 시험),B5,,,0,0,0,,,,
 XB,B · 답하지 않을 때,APP-XB,흐름(통합 시험),B5,,,0,0,0,,,,
@@ -80,12 +81,15 @@ C4,이어서 답하기,APP-C4,수정,B4,ChatRoom.tsx schema_spec.py,UT-C4-V01,1,
 C5,＋ 기능 판,APP-C5,수정,B4,ChatRoom.tsx health.ts schema_spec.py,UT-C5-01 UT-C5-02 UT-C5-03 UT-C5-04 UT-C5-05 UT-C5-06 UT-C5-07 UT-C5-08 UT-C5-09 UT-C5-V01,10,0,0,,,,
 C6,메모 쓰기,APP-C6,수정,B4,Body.tsx,UT-C6-01 UT-C6-02 UT-C6-03 UT-C6-04,4,0,0,,,,
 C7,대화 상대 목록,APP-C7,수정,B4,ChatList.tsx rooms.ts App.tsx reads.ts sync.py schema_spec.py,UT-C7-01 UT-C7-02 UT-C7-03 UT-C7-04 UT-C7-05 UT-C7-06 UT-C7-07 UT-C7-08 UT-C7-09 UT-C7-10 UT-C7-11 UT-C7-12 UT-C7-13 UT-C7-V01 UT-RMN-01 AT-RMN-01,16,0,0,있음,,,
+C7u,대화 목록 · 새 앱 안내,APP-C7u,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-H1u-03,1,0,0,,,,B4 v4.92
 C7a,대화 목록 · 처음 열었을 때,APP-C7a,삭제,B4,ChatList.tsx App.tsx,UT-C7a-V01,1,0,0,있음,,,12/19 화면 삭제(B4 v4.14 · 명세 v4.17) — 시험 UT-C7a-V01 대상 없음
 C8,우리 가족 방,APP-C8,수정,B4,Kid.tsx ChatList.tsx,UT-C8-01 UT-C8-02 UT-C8-03 UT-C8-04 UT-C8-05,5,0,0,있음,,,C7 목록에서 숨김(희성님 12/19 · 화면·코드 유지)
 C12,다나 소식 방,APP-C12,신규,B6,,UT-C12-V01 UT-C12-V02 UT-C12-V03 UT-C12-V04 UT-C12-V05,5,0,0,,,,
 N1,잠금 화면 알림,APP-N1,유지(디자인 재적용·회귀),B4,DosePlanner.kt,UT-N1-V01,0,0,1,,,,
 C11,대화방 · 남은 준비 안내,APP-C11,수정,B4,Onboarding.tsx ChatRoom.tsx people.ts supply.ts scenarios.ts,UT-C11-V01,1,0,0,,,,
 H1,홈 · 첫 화면,APP-H1,수정,B6,Body.tsx HomeFirst.tsx Home.tsx Everyone.tsx App.tsx supply.ts,UT-H1-01 UT-H1-02 UT-H1-03 UT-H1-04 UT-H1-05 UT-H1-06 UT-H1-07 UT-H1-08 UT-H1-09 UT-H1-10 UT-H1-11 UT-H1-12 UT-H1-V01,13,0,0,있음,,,
+H1u,홈 · 새 앱 안내,APP-H1u,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-H1u-01 UT-H1u-02 UT-H1u-03 UT-H1u-04 UT-H1u-05 AT-H1u-01,5,0,1,,,,B4 v4.92
+H1w,홈 · 새 화면 안내,APP-H1w,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-H1w-01 AT-H1w-01,1,0,1,,,,B4 v4.92
 H2,홈 · 아래로,APP-H2,수정,B6,Home.tsx supply.ts,UT-H2-01 UT-H2-02 UT-H2-03 UT-H2-04 UT-H2-05 UT-H2-06 UT-H2-07 UT-H2-08,8,0,0,,,,
 H3,홈 · 할 일 없음,APP-H3,수정,B6,Home.tsx,UT-H3-01,1,0,0,,,,
 H5,달력,APP-H5,수정,B6,Records.tsx,UT-H5-01 UT-H5-02 UT-H5-03 UT-H5-04 UT-H5-05,5,0,0,,,,
@@ -114,7 +118,9 @@ SC16,필요할 때 약 2주 돌아보기,APP-SC16,수정(기능 있음·새 화�
 G1,초대 메시지 받음,APP-G1,수정,B5,Help.tsx,UT-G1-V01,1,0,0,,,,
 G3,민지 방,APP-G3,유지(디자인 재적용·회귀),B5,ChatRoom.tsx,UT-G3-V01,1,0,0,,,,
 G4,보호자 홈,APP-G4,수정,B5,HomeFirst.tsx Home.tsx,UT-G4-01 UT-G4-02 UT-G4-V01,3,0,0,,,,
+G4u,보호자 홈 · 새 앱 안내,APP-G4u,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-G4u-01,1,0,0,,,,B4 v4.92
 G5,보호자 대화 목록,APP-G5,수정,B5,ChatList.tsx,UT-G5-V01,1,0,0,,,,
+G5u,보호자 대화 목록 · 새 앱 안내,APP-G5u,신규,B6,UpdateLine.tsx updateNotice.ts app_version.py,UT-G4u-01,1,0,0,,,,B4 v4.92
 GM1,보호자 홈 · 여러 명 · 전체,APP-GM1,수정,B5,Everyone.tsx Home.tsx schema_spec.py,UT-GM1-01 UT-GM1-02 UT-GM1-03 UT-GM1-04 UT-GM1-05,5,0,0,,,,
 GM2,보호자 홈 · 하늘이 탭,APP-GM2,수정,B5,Home.tsx,UT-GM2-V01,1,0,0,,,,
 GM3,지난 기록 · 사람 탭,APP-GM3,수정,B5,MyMeds.tsx,UT-GM3-V01,1,0,0,,,,
@@ -210,6 +216,7 @@ X5a,알림 간격 · 울리는 방식,APP-X5a,수정,B6,Ring.tsx Settings.tsx,UT
 X7a,급할 때 걸 번호,APP-X7a,수정,B6,Settings.tsx Phones.tsx SickCard.tsx,UT-X7a-01 UT-X7a-V01,2,0,0,있음,,,
 X7b,누구에게 걸까요 (가족 부르기),APP-X7b,신규,B4,Phones.tsx ChatRoom.tsx,UT-X7b-V01 UT-X7b-V02 UT-X7b-V03 UT-X7b-V04,4,0,0,,,,
 X14,앱 정보,APP-X14,수정,B6,AppInfo.tsx Settings.tsx More.tsx WebUpdater.kt,UT-X14-01,1,0,0,있음,,,
+X14u,앱 정보 · 새 앱이 있을 때,APP-X14u,신규,B6,AppInfo.tsx updateNotice.ts app_version.py,UT-X14u-01,1,0,0,,,,B4 v4.92
 X14a,업데이트가 필요해요,APP-X14a,수정,B6,AppInfo.tsx App.tsx support.ts update.ts UpdateFlag.kt SyncEngine.kt DanaCorePlugin.kt,UT-X14a-V01,1,0,0,,,,
 X14b,문서 보기,APP-X14b,수정,B6,AppInfo.tsx,UT-X14b-01,0,0,1,있음,,,
 X14c,바뀐 약관 다시 동의,APP-X14c,신규,B6,,UT-X14c-V01 UT-X14c-V02 UT-X14c-V03 UT-X14c-V04,4,0,0,,,,

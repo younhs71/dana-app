@@ -10,6 +10,7 @@ import type { ChangeEntry } from './changeLog'
 import type { ApiRequest, ApiResponse } from '../api/client'
 import { noteSettings } from './settings'
 import { markUpdateRequired } from './update'
+import { noteNewNative } from './updateNotice'
 
 export type TicketKind = 'question' | 'bug'
 export type TicketStatus = 'received' | 'checking' | 'answered' | 'fixed' | 'resolved'
@@ -226,12 +227,18 @@ export function serverSupport(call: Call): Support {
   const send = (t: NewTicket) => call<Ticket>({ method: 'POST', path: '/v1/support/tickets', body: t })
   const self: Support = {
     async enabled() {
-      const r = await call<{ switches?: Record<string, boolean>; update_native?: boolean; settings?: unknown }>({
+      const r = await call<{
+        switches?: Record<string, boolean>
+        update_native?: boolean
+        new_native?: unknown
+        settings?: unknown
+      }>({
         method: 'GET',
         path: '/v1/app/version',
       }).catch(() => null)
       // P-6 설정 키: 켤 때 받은 값을 저장해 둔다(없으면 마지막 값 · 기본값 그대로)
       if (r?.status === 200) noteSettings(r.data?.settings)
+      if (r?.status === 200) noteNewNative(r.data?.new_native)
       // FR-PLT-005: 이 앱 판이 최소 판보다 낮으면 X14a
       if (r?.status === 200 && r.data?.update_native) markUpdateRequired()
       if (r?.status === 200 && r.data?.switches) {

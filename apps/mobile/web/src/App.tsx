@@ -37,6 +37,7 @@ import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { noteSettings } from './data/settings'
 import { demoPhone, setSymptomMedia } from './data/symptomMedia'
+import { demoUpdateNotice, noteNewNative } from './data/updateNotice'
 import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
 import { noteSwitches } from './app/switches'
 import { noteDictVersion } from './data/drugDictStore'
@@ -734,8 +735,8 @@ function Root() {
   )
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
   if (demo) {
-    const w = window as unknown as { __danaDemo?: { store: Store } }
-    w.__danaDemo = { ...w.__danaDemo, store }
+    const w = window as unknown as { __danaDemo?: { store: Store; update: typeof demoUpdateNotice } }
+    w.__danaDemo = { ...w.__danaDemo, store, update: demoUpdateNotice }
   }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
@@ -755,6 +756,7 @@ function Root() {
           ? async () => {
               const r = await api<{
                 update_native?: boolean
+                new_native?: unknown
                 drug_dict?: string
                 switches?: Record<string, boolean>
                 settings?: unknown
@@ -766,6 +768,7 @@ function Root() {
               noteDictVersion(r.data?.drug_dict)
               noteSwitches(r.data?.switches)
               if (r.status === 200) noteSettings(r.data?.settings)
+              if (r.status === 200) noteNewNative(r.data?.new_native)
               return r.status
             }
           : null,

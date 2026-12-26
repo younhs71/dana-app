@@ -89,6 +89,15 @@ const shot = async (id) => {
   await page.screenshot({ path: join(OUT, `${id}.png`), caret: 'hide', animations: 'disabled' })
   shots.push(id)
 }
+/** 새 앱 · 새 화면 안내(명세 v4.87)를 켠 채 한 장 찍고 끈다. which: 'app' | 'web' */
+const withUpdate = async (which, id, before) => {
+  const set = (w) => page.evaluate((x) => window.__danaDemo.update(x), w)
+  await set(which)
+  if (before) await before()
+  await page.waitForTimeout(150)
+  await shot(id)
+  await set(null)
+}
 /** 한 갈래가 실패해도 다음 갈래는 찍는다(실패한 화면 ID는 끝에 알림) */
 const branch = async (ids, fn) => {
   try {
@@ -451,6 +460,11 @@ await click('시작하기')
 await page.waitForTimeout(400)
 // C7a 처음 안내 팝업은 12/19 희성님 결정으로 뺌
 await shot('C7')
+await branch('G5u·G4u', async () => {
+  await withUpdate('app', 'G5u')
+  await withUpdate('app', 'G4u', () => click('홈', true))
+  await click('대화', true)
+})
 
 // ── 가족 · 아이 폰 설정 ─────────────────────────────────────
 // 방 구조 · 보호자 역할 설계 v4.0: C8 우리 가족 줄은 MVP 목록에서 숨김 → 아이 방(F3) 위 톱니로 F5
@@ -561,6 +575,15 @@ for (const [tab, id] of [
     await shot(id)
   })
 }
+// 새 앱 · 새 화면 안내 줄(B4 v4.92): 홈은 열 때 판단하므로 안내를 켠 뒤 탭을 다시 연다
+await branch('C7u·H1u·H1w', async () => {
+  await click('대화', true)
+  await withUpdate('app', 'C7u')
+  await withUpdate('app', 'H1u', () => click('홈', true))
+  await click('대화', true)
+  await withUpdate('web', 'H1w', () => click('홈', true))
+  await click('더보기', true)
+})
 // H1 맨 끝 줄 → F4t 고마움 보내기(B4 v4.82)
 await branch('F4t', async () => {
   await click('홈', true)
@@ -700,6 +723,7 @@ await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
 await branch('X14·X14b', async () => {
   await click('앱 정보')
   await shot('X14')
+  await withUpdate('app', 'X14u', () => tid('X14-check'))
   await click('개인정보 처리방침')
   await shot('X14b')
   await click('뒤로')
@@ -1117,6 +1141,7 @@ await branch('K1·K2·K3·K8·K4·K4p·K5·K6·K7·K10·K2L', async () => {
   await tid('K7-ok')
   await tid('K4-settings')
   await shot('K10')
+  await withUpdate('app', 'K10u')
   // K2L: 잠금 화면 알람(캡처용 표시로 다음 회차를 띄움)
   await page.evaluate(() => {
     const d = window.__danaDemo

@@ -162,3 +162,44 @@ def test_support_resolved_by_and_status_push(family, admin, monkeypatch):  # noq
         r = client.post(f"/admin/api/support/tickets/{q3['id']}/stage", json={"stage": st}, headers=h)
         assert r.status_code == 200, r.text
     assert len(pushed) == 2  # 확인 중(바뀜) · 답함(바뀜). 같은 상태 반복은 알리지 않음
+
+
+def test_old_app_gets_new_app_news(family):  # noqa: ANN001
+    """UT-C12-U01: 최신 화면 묶음을 못 받는 옛 앱 폰에만 '새 앱이 나왔어요' 소식.
+
+    읽으면 읽음으로 남고 다른 폰 목록은 그대로"""
+    from dana.models import AppRelease, WebBundle
+
+    mom = family["mom"]
+    _seed()
+
+    def got(app: str) -> dict:
+        return mom.c.get("/v1/notices", headers={**mom.h, "X-Dana-App": app}).json()
+
+    base = len(got("n813.w878.b4")["items"])
+    with _session() as s:
+        s.add(WebBundle(version=1085, sha256="0" * 64, min_bridge=5, signature="x", size=1))
+        s.add(
+            AppRelease(
+                version_code=1072,
+                version_name="0.1.1072",
+                sha256="0" * 64,
+                size=1,
+                cert_sha256="AB",
+                git_sha="abcdef1",
+                status="live",
+                published_at=datetime.now(UTC),
+            )
+        )
+        s.commit()
+    old = got("n813.w878.b4")
+    assert len(old["items"]) == base + 1
+    top = old["items"][0]
+    assert top["title"] == "새 앱이 나왔어요" and "dana.yoonmaru.com/download" in top["body"] and not top["read"]
+    # 새 화면을 받을 수 있는 폰은 홈 · 대화 목록의 안내 줄로 알린다
+    assert len(got("n904.w943.b5")["items"]) == base
+    for _ in range(2):
+        assert mom.c.post(f"/v1/notices/{top['id']}/read", headers=mom.h).status_code == 204
+    again = got("n813.w878.b4")
+    assert again["items"][0]["read"] is True and again["unread"] == old["unread"] - 1
+    assert len(got("n904.w943.b5")["items"]) == base
