@@ -535,7 +535,7 @@ await branch('C1·C5·C6·S4·S1', async () => {
 // ── 탭 ─────────────────────────────────────────────────────
 for (const [tab, id] of [
   ['홈', 'H1'],
-  ['내 약', 'M6'],
+  ['약', 'M6'],
   ['더보기', 'X1'],
 ]) {
   await branch(id, async () => {
@@ -543,8 +543,17 @@ for (const [tab, id] of [
     await shot(id)
   })
 }
+// H1 맨 끝 줄 → F4t 고마움 보내기(B4 v4.82)
+await branch('F4t', async () => {
+  await click('홈', true)
+  await tid('H1-thanks')
+  await page.getByTestId('F4t-thanks-0').click()
+  await shot('F4t')
+  await click('취소', true)
+  await click('더보기', true)
+})
 await branch('M7·M11·M10', async () => {
-  await click('내 약', true)
+  await click('약', true)
   await tid('M6-edit')
   await page.waitForTimeout(300)
   await shot('M7')
@@ -561,7 +570,7 @@ await branch('M7·M11·M10', async () => {
 })
 // 오래된 약봉투(명세 v4.52): 읽은 결과에 노란 물음. 저장하지 않고 나온다
 await branch('MN31o', async () => {
-  await click('내 약', true)
+  await click('약', true)
   await tid('M6-add')
   await tid('MN1-camera')
   await page.locator('[data-testid="screen-MN31"], [data-testid="screen-MN32"]').first().waitFor({ timeout: 8000 })
@@ -573,7 +582,7 @@ await branch('MN31o', async () => {
   await click('더보기', true)
 })
 await branch('M8·M8c', async () => {
-  await click('내 약', true)
+  await click('약', true)
   await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click({ timeout: 3000 })
   await page.waitForTimeout(300)
   await tid('M8-take')
