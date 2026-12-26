@@ -4,7 +4,7 @@ import { consentPause } from '../data/consentState'
 import { syncHeld } from '../data/store'
 
 /** 동의를 다시 하는 곳(X7 기본 정보의 '동의') */
-export const CONSENT_PATH = '더보기 › 내 정보 › 동의'
+export const CONSENT_PATH = '더보기 › 프로필 › 동의'
 
 /** 지금 고른 사람(app.person)의 동의 거둠 상태 + 이 폰에 보관한 줄 수 */
 export function usePause(person: string | null | undefined) {
