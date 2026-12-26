@@ -17,6 +17,7 @@ export const EXPORT_TABLES = [
   'prn_rule',
   'med_change',
   'med_pause',
+  'med_pause_time',
   'dose_occurrence',
   'dose_exception',
   'prn_dose',

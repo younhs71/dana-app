@@ -37,6 +37,7 @@ RULES: dict[str, str] = {
     "dose_exception": DELETE,
     "prn_dose": DELETE,
     "med_pause": DELETE,
+    "med_pause_time": DELETE,
     # D 몸 · G 진료
     "symptom_place": DELETE,
     "symptom_record": DELETE,

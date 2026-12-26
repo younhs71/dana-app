@@ -40,10 +40,17 @@ class DanaDb private constructor(context: Context) {
         db.execSQL("CREATE TABLE IF NOT EXISTS local_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         val have = metaGet(db, META_SCHEMA)
         if (have == want) return
+        val made = "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL"
+        val stored = db.query(made)
+            .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toMap() }
         db.beginTransaction()
         try {
-            // 서버 사본만 비운다. 보낼 줄(outbox)은 남겨 다시 보낸다
-            columns.keys.forEach { db.execSQL("DROP TABLE IF EXISTS $it") }
+            // 새 표만 더해졌으면 사본을 비우지 않는다: 동의 전이라 이 폰에만 있는 기록이 화면에서 사라지지 않게.
+            // 받기 위치만 되돌려, 옛 앱이 건너뛴 새 표의 줄을 처음부터 다시 받는다
+            if (!Convert.onlyAdds(stored, Convert.statements(schemaSql), columns.keys)) {
+                // 서버 사본만 비운다. 보낼 줄(outbox)은 남겨 다시 보낸다
+                columns.keys.forEach { db.execSQL("DROP TABLE IF EXISTS $it") }
+            }
             Convert.statements(schemaSql).forEach { db.execSQL(it) }
             db.execSQL("DELETE FROM sync_cursor")
             metaPut(db, META_SCHEMA, want)

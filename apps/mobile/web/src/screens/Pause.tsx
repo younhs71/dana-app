@@ -1,8 +1,10 @@
 import { shortDay, writeLine } from '../data/recordLines'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
-import { addDays, monthDay } from '../app/time'
+import { addDays, localToDate, monthDay } from '../app/time'
+import { now as nowMs } from '../app/clock'
+import { cellKey, cellName, endPause, liveCells, pauseName, type Cell, type Pause } from '../data/pauses'
 import { newId, todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
 
@@ -10,11 +12,44 @@ import { Sheet } from '../ui/kit'
 const REASONS = ['검사 전 금식', '의료진이 멈추라고 함', '외출·여행'] // 와이어프레임 B4 v4.5 M10
 const LENGTHS: [string, number][] = [['내일 아침까지', 0]]
 
+/**
+ * 시간 묶음 쉬기 줄. 화면은 먼저 새로워지고 앱(APK)은 나중일 수 있다 — 이 표를 모르는 옛 앱이면 null
+ * (그때 M10은 예전처럼 처방 묶음으로 고른다. 저장해도 옛 앱의 알람은 시간 묶음을 몰라 그대로 울리기 때문)
+ */
+export function useTimePauses(person: string | null): Row[] | null {
+  const { store, tick } = useApp()
+  const [rows, setRows] = useState<Row[] | null>([])
+  useEffect(() => {
+    if (!person) return
+    let live = true
+    store
+      .select('med_pause_time', { person_id: person })
+      .then((r) => live && setRows(r))
+      .catch(() => live && setRows(null))
+    return () => {
+      live = false
+    }
+  }, [store, person, tick])
+  return rows
+}
+
+/** 쉬기 줄 전부(모든 약 · 처방 묶음 · 시간 묶음) */
+export function usePauses(person: string | null): Pause[] {
+  const byBundle = useRows('med_pause', person ? { person_id: person } : null)
+  const byTime = useTimePauses(person)
+  return useMemo(
+    () => [
+      ...byBundle.map((r) => ({ ...r, table: 'med_pause' as const })),
+      ...(byTime ?? []).map((r) => ({ ...r, table: 'med_pause_time' as const })),
+    ],
+    [byBundle, byTime],
+  )
+}
+
 /** 지금 쉬는 중이거나 앞으로 쉴 줄(끝난 것 빼고) */
-export function useActivePauses(person: string | null) {
-  const rows = useRows('med_pause', person ? { person_id: person } : null)
+export function useActivePauses(person: string | null): Pause[] {
   const today = todayIso()
-  return rows.filter((r) => !r.deleted_at && String(r.ends_date) >= today)
+  return usePauses(person).filter((r) => !r.deleted_at && String(r.ends_date) >= today)
 }
 
 /**
@@ -43,28 +78,45 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
   const app = useApp()
   const bundles = useRows('med_bundle', { person_id: props.person }).filter((b) => b.status === 'active')
   const labels = bundleLabels(bundles, useRows('medication', { person_id: props.person }))
+  const byTime = useTimePauses(props.person) !== null
+  const life = useRows('life_time', { person_id: props.person })
+  const cells = liveCells(
+    useRows('dose_schedule', { person_id: props.person }),
+    new Set(bundles.map((b) => String(b.id))),
+    todayIso(),
+    life,
+  )
   const [bundle, setBundle] = useState<string | null>(null)
+  const [cell, setCell] = useState<Cell | null>(null)
   const [reason, setReason] = useState('')
   const [days, setDays] = useState<number | null>(0)
   const [own, setOwn] = useState(false)
   const [pick, setPick] = useState(false)
   const today = todayIso()
+  // '내일 아침까지': 오늘 시각이 지난 아침 묶음을 고르면 쉴 것은 내일 아침 회차다(검사 전 금식).
+  // 이미 지난 낮 · 저녁 묶음이면 내일 아침까지 쉴 회차가 없으니 날짜를 고르게 한다.
+  const cellAt = cell && (cell.fixed_time ?? String(life.find((l) => l.slot === cell.slot)?.at_time ?? '').slice(0, 5))
+  const gone = Boolean(cellAt) && localToDate(`${today}T${cellAt}:00`).getTime() <= nowMs()
+  const untilMorning = !pick && days === 0
+  const nothing = untilMorning && gone && String(cellAt) >= '12:00'
+  const last = days === null ? null : addDays(today, untilMorning && gone && !nothing ? 1 : days)
   async function start() {
-    if (days === null) return
-    await app.store.write('med_pause', {
+    if (last === null || nothing) return
+    const row = {
       id: newId(),
       person_id: props.person,
-      bundle_id: bundle,
       starts_date: today,
-      ends_date: addDays(today, days),
+      ends_date: last,
       reason: reason.trim() || null,
-    })
+    }
+    if (cell) await app.store.write('med_pause_time', { ...row, ...cell })
+    else await app.store.write('med_pause', { ...row, bundle_id: bundle })
     // 명세 v4.28 #8: 'A약 12/20부터 쉬어요'
     await writeLine(app.store, {
       person: props.person,
       me: app.me,
       kind: 'med_pause',
-      vals: { what: bundle ? (labels.get(bundle) ?? '약') : '모든 약', after: shortDay(today) },
+      vals: { what: cell ? cellName(cell) : bundle ? (labels.get(bundle) ?? '약') : '모든 약', after: shortDay(today) },
     })
     app.bump()
     props.onClose()
@@ -74,22 +126,40 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
       <p className="label">어떤 약</p>
       <div className="chips fill">
         <button
-          className={bundle === null ? 'chip on' : 'chip'}
-          aria-pressed={bundle === null}
-          onClick={() => setBundle(null)}
+          className={bundle === null && !cell ? 'chip on' : 'chip'}
+          aria-pressed={bundle === null && !cell}
+          onClick={() => {
+            setBundle(null)
+            setCell(null)
+          }}
         >
           모든 약
         </button>
-        {bundles.map((b) => (
-          <button
-            key={b.id}
-            className={bundle === b.id ? 'chip on' : 'chip'}
-            aria-pressed={bundle === b.id}
-            onClick={() => setBundle(String(b.id))}
-          >
-            {labels.get(String(b.id))}
-          </button>
-        ))}
+        {byTime
+          ? cells.map((c) => {
+              const on = cell !== null && cellKey(cell) === cellKey(c)
+              return (
+                <button
+                  key={cellKey(c)}
+                  className={on ? 'chip on' : 'chip'}
+                  aria-pressed={on}
+                  data-testid="M10-cell"
+                  onClick={() => setCell(c)}
+                >
+                  {cellName(c)}
+                </button>
+              )
+            })
+          : bundles.map((b) => (
+              <button
+                key={b.id}
+                className={bundle === b.id ? 'chip on' : 'chip'}
+                aria-pressed={bundle === b.id}
+                onClick={() => setBundle(String(b.id))}
+              >
+                {labels.get(String(b.id))}
+              </button>
+            ))}
       </div>
       <p className="label">
         왜 <small>(진료 한 장에 함께 남아요)</small>
@@ -151,14 +221,18 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
           />
         </label>
       </div>
-      {days !== null && (
-        <p className="sub">{monthDay(addDays(today, days))}까지 알림이 오지 않아요. 기록은 그대로 적을 수 있어요</p>
+      {nothing ? (
+        <p className="sub" role="status" data-testid="M10-nothing">
+          오늘 {cellName(cell!)} 시간은 지났어요. 언제까지 쉴지 날짜를 골라 주세요
+        </p>
+      ) : (
+        last !== null && <p className="sub">{monthDay(last)}까지 알림이 오지 않아요. 기록은 그대로 적을 수 있어요</p>
       )}
       <div className="btn-row">
         <button className="btn l" onClick={props.onClose}>
           취소
         </button>
-        <button className="btn l primary" disabled={days === null} onClick={start}>
+        <button className="btn l primary" disabled={last === null || nothing} onClick={start}>
           쉬기 시작
         </button>
       </div>
@@ -176,7 +250,7 @@ export function PauseBand(props: { person: string | null }) {
   return (
     <>
       {pauses.map((p) => {
-        const name = p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'
+        const name = pauseName(p, bundles)
         const future = String(p.starts_date) > today
         return (
           <div key={p.id} className="notice row">
@@ -188,9 +262,7 @@ export function PauseBand(props: { person: string | null }) {
             <button
               className="btn text"
               onClick={async () => {
-                // 오늘 시작한 쉬기는 지우고, 지난날부터 쉰 것은 어제로 끝냄(쉰 기록은 진료 한 장에 남음)
-                if (String(p.starts_date) >= today) await app.store.write('med_pause', { id: p.id }, { delete: true })
-                else await app.store.write('med_pause', { id: p.id, ends_date: addDays(today, -1) })
+                await endPause(app.store, p, today)
                 await writeLine(app.store, {
                   person: props.person,
                   me: app.me,

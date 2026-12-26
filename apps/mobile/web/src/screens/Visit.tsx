@@ -7,7 +7,9 @@ import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
 import { isWord3, partialText, sheetText, summarize, topText } from '../data/visitSheet'
+import { pauseName } from '../data/pauses'
 import { useDoses } from './Dose'
+import { usePauses } from './Pause'
 import { SheetGlance, useDayDoses } from './History'
 import {
   before as rangeBefore,
@@ -345,7 +347,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
   const prnDoses = useRows('prn_dose', { person_id: person }, 'taken_at', 1000)
   const writerName = useWriterName(person)
   // M10 알림 쉰 기간(기간과 겹치는 것만)
-  const pauses = useRows('med_pause', { person_id: person }).filter(
+  const pauses = usePauses(person).filter(
     (p) => !p.deleted_at && String(p.starts_date) <= to && String(p.ends_date) >= from,
   )
   const changes = useRows('med_change', { person_id: person }, 'on_date', 200).filter(
@@ -617,8 +619,7 @@ export function VisitSheet(props: { visitId: string | null; onBack: () => void }
         ))}
         {pauses.map((p) => (
           <p key={p.id} className="sub">
-            알림 쉼: {p.bundle_id ? String(bundles.find((b) => b.id === p.bundle_id)?.name ?? '약') : '모든 약'} ·{' '}
-            {monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
+            알림 쉼: {pauseName(p, bundles)} ·{monthDay(String(p.starts_date))}~{monthDay(String(p.ends_date))}
             {p.reason ? ` · ${String(p.reason)}` : ''}
           </p>
         ))}

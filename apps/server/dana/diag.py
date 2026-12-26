@@ -45,6 +45,7 @@ COLS: dict[str, str] = {
     "repeat_n repeat_weekdays repeat_day_from repeat_day_to created_at updated_at deleted_at",
     "life_time": "person_id slot at_time weekend_time updated_at updated_device deleted_at",
     "med_pause": "person_id bundle_id starts_date ends_date created_at deleted_at",
+    "med_pause_time": "person_id slot fixed_time starts_date ends_date created_at deleted_at",
     "dose_occurrence": "id person_id schedule_id local_date planned_at moved_at status taken_at late_entry "
     "entered_by entered_via created_at updated_at updated_device deleted_at",
     "alert_pref": "person_id receiver_id kind enabled delay_min at_time style updated_at deleted_at",
@@ -224,6 +225,7 @@ def q_dose(c: Ctx) -> dict:
         "dose_schedule": c.of_people("dose_schedule", order="updated_at"),
         "life_time": c.of_people("life_time"),
         "med_pause": c.of_people("med_pause"),
+        "med_pause_time": c.of_people("med_pause_time"),
         "dose_occurrence": c.of_people(
             "dose_occurrence", occ.c.local_date >= c.since.astimezone(KST).date(), order="planned_at"
         ),
