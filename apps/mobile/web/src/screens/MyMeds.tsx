@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
-import { monthDay } from '../app/time'
+import { addDays, monthDay } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { stoppedMedIds } from '../data/medPeriod'
@@ -78,7 +78,7 @@ function MyMedsOne(props: {
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const visits = useRows('visit', where)
   const prnRules = useRows('prn_rule', where)
-  const supplyLine = supply(meds, visits, todayIso(), undefined, bundles, items).line
+  const { soon, left: supplyLeft } = supply(meds, visits, todayIso(), undefined, bundles, items)
   // D-045 M9: 정한 날까지만 먹는 묶음은 그날이 지나면 '끝난 약'에
   const today = todayIso()
   const overByDate = (b: (typeof bundles)[number]) => {
@@ -131,6 +131,15 @@ function MyMedsOne(props: {
     const n = Math.round((Date.parse(String(m.ends_date)) - Date.parse(today)) / 86_400_000) + 1
     return n > 0 && n <= 7 ? ` · ${n}일치 남음` : ''
   }
+  // B4 M6 안내: "아침 약 5일치 남았어요 · 12/9쯤 떨어져요 · 미리 받아 두세요"(희성님 12/26 '와이어 프레임대로')
+  const soonSlot = soon
+    ? schedules.find((x) => x.slot && items.some((i) => i.schedule_id === x.id && i.medication_id === soon.id))?.slot
+    : null
+  const supplyLine =
+    soon && supplyLeft !== null
+      ? `${soonSlot ? `${SLOT_LABEL[soonSlot as Slot]} 약` : String(soon.name)} ${supplyLeft}일치 남았어요`
+      : ''
+  const shortDate = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
   return (
     <>
       <PauseBand person={app.person} />
@@ -249,7 +258,8 @@ function MyMedsOne(props: {
           ))}
       {supplyLine && !ended && (
         <p className="m6-supply" role="status">
-          {supplyLine}
+          <b>{supplyLine}</b>
+          {` · ${shortDate(addDays(today, supplyLeft!))}쯤 떨어져요 · 미리 받아 두세요`}
         </p>
       )}
       {pause && app.person && <PauseSheet person={app.person} onClose={() => setPause(false)} />}

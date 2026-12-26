@@ -15,8 +15,6 @@ import type { AlertMode, Incoming, PhoneRole } from '../data/addressInvites'
 import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
 import { AccountSheet } from './Account'
 import { Received, type AccountAsk } from './Invited'
-import { usePause } from '../ui/ConsentPaused'
-import { pausedNames } from '../data/consentState'
 import { LineIcon } from '../ui/icons'
 
 /** F2 관계 칩. '직접 적기'를 고르면 칸이 열린다 */
@@ -73,7 +71,6 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   // 가입이 먼저라 멈춘 일(가입하면 이어서)
   const [after, setAfter] = useState<(() => void) | null>(null)
   // 동의문구 v4.0 3장(G-4): 거둔 동의가 있으면 ④ 체크가 그 동의도 다시 한다는 것을 보여 준다(R-08 '동의는 하나')
-  const pause = usePause(app.person)
   const family = role === 'guardian_phone'
   const rel = chip === '직접 적기' ? own.trim() : chip
   const who = family ? rel || '가족' : name
@@ -242,12 +239,6 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
               />
             )}
             <ShareBox who={who} on={agree} onToggle={() => setAgree((v) => !v)} />
-            {pause.stopped && pause.mine && (
-              <p className="notice" data-testid="F2-revive">
-                {pause.withdrawn ? '거둔' : '아직 안 한'} 동의({pausedNames(pause.kinds)})가 있어요 · ④에 체크하면
-                가족과 기록을 나누려고 이 동의도 {pause.withdrawn ? '다시 ' : ''}해요(기록이 서버에 올라가요)
-              </p>
-            )}
             <p className="label">약 알림</p>
             <Chips
               name="alert"

@@ -74,6 +74,18 @@ const shot = async (id) => {
     })
     overflowed.push(`${id}(+${over}px ${who})`)
   }
+  // OP7 병 이름 칩은 기준 그림에 실제 병명이 남지 않게 [병 이름 n]으로 바꿔 찍는다(문서 · 화면 예시 규칙)
+  if (id === 'OP7')
+    await page.evaluate(() => {
+      let n = 0
+      for (const b of document.querySelectorAll('button'))
+        if (
+          b.closest('[class*=grid], [class*=chip], [class*=Chip]') ||
+          /질환|당뇨|비염|천식|뇌전|고혈|결핍|아토피|ADHD/.test(b.textContent)
+        )
+          if (/[가-힣A-Z]/.test(b.textContent)) b.textContent = `[병 이름 ${++n}]`
+      for (const i of document.querySelectorAll('input')) if (i.value) i.value = '[병 이름 1]'
+    })
   await page.screenshot({ path: join(OUT, `${id}.png`), caret: 'hide', animations: 'disabled' })
   shots.push(id)
 }
