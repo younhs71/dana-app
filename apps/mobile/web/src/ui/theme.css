@@ -119,6 +119,18 @@ html.kb .dialog-bg {
   font-size: var(--t-body);
   color: var(--accent);
 }
+/* 누르면 그 일을 하는 화면으로 가는 안내 줄(동의 안내, R-1226-01) */
+.notice-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--h-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
 .big-time {
   font-size: 40px;
   font-weight: 800;

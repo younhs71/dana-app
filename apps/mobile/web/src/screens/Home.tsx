@@ -29,6 +29,8 @@ export function Home(props: {
   openLink?: (link: string) => void
   /** F4 응원 문구 고치기 › → F6 */
   phrases?: () => void
+  /** 동의 안내 줄 → X7s 동의 다시 보기(그 사람) */
+  consent?: (who: string) => void
 }) {
   const app = useApp()
   const [cheerOpen, setCheerOpen] = useState(false)
@@ -100,7 +102,7 @@ export function Home(props: {
       {props.openTimer && <TimingBand open={props.openTimer} />}
       {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} />}
       {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 안내(환자 · 혼자 폰 = 이 폰에만 / 보호자 폰 = 나눔 멈춤) */}
-      <ConsentPaused person={app.person} testid="H1-paused" />
+      <ConsentPaused person={app.person} testid="H1-paused" open={props.consent} />
       <TodayCard guardian={guardian} openRoom={props.openRoom} />
       {!guardian && props.openLink && <HomeBanner open={props.openLink} />}
       <HomeMore go={props.go} visit={() => props.go('visit')} />

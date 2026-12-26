@@ -631,6 +631,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             family={() => open({ name: 'family' })}
             settings={() => open({ name: 'chatKeep' })}
             news={() => open({ name: 'news' })}
+            consent={(who) => open({ name: 'info', who, focus: 'consent' })}
           />
         )
       case 'H1':
@@ -643,6 +644,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
             phrases={() => open({ name: 'phrases', kind: 'cheer' })}
+            consent={(who) => open({ name: 'info', who, focus: 'consent' })}
           />
         )
       case 'M6':
