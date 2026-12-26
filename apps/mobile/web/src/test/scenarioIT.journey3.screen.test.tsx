@@ -115,7 +115,7 @@ describe('IT-R 지난 기록 고치기(R3)', () => {
 })
 
 describe('IT-R 대신 적기 표시', () => {
-  it('IT-R-076N: 보호자가 아이 대신 기록 → 지난 기록 줄 "엄마가 대신", 진료 한 장에 "적은 이: 직접 n · 보호자 n"', async () => {
+  it('IT-R-076N: 보호자가 아이 대신 기록 → 지난 기록 줄 "엄마가 대신", 진료 한 장에 "적은 이 · 본인 n · 엄마가 대신 n"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     const kid = await memoryPeople(ctx.store, ctx.me).createOther({
       display_name: '하늘',
@@ -161,6 +161,6 @@ describe('IT-R 대신 적기 표시', () => {
     const id = await visitAt(ctx, kid, addDays(todayIso(), 3))
     renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, kid)
     await settle()
-    expect(document.body.textContent).toContain('적은 이: 직접 0 · 보호자 2')
+    expect(document.body.textContent).toContain('적은 이 · 본인 0 · 엄마가 대신 2')
   })
 })

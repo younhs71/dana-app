@@ -3,7 +3,7 @@ import { hhmm } from '../app/time'
 import { nowDate } from '../app/clock'
 import { DanaCore } from '../bridge/core'
 import { DOC_TITLE, loadDoc, type DocKind, type LegalDoc } from '../data/legal'
-import { appFeatures } from '../data/localPrefs'
+import { appFeatures, freshFeatures } from '../data/localPrefs'
 import { markUpdateRequired, openDownload, shareLink, versionNeedsUpdate } from '../data/update'
 import licenses from '../data/licenses.json'
 import { useBack } from '../ui/back'
@@ -31,7 +31,7 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
     | { k: 'fail' }
   >({ k: 'idle' })
   useEffect(() => {
-    appFeatures().then(setInfo)
+    freshFeatures().then(setInfo)
   }, [])
   async function check() {
     setState({ k: 'busy' })

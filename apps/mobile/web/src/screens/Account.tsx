@@ -46,7 +46,7 @@ export async function takeOver(app: App, rec: FoundRecord, again?: () => Promise
 
 /**
  * O03r: 찾은 기록을 쓰던 폰이 따로 있을 때 한 번 확인한다(희성님 12/25 07:18). 계속하면 이전 폰은 서버가 푼다.
- * 이전 폰 이름은 서버에 없어 마지막 사용만 보여 준다.
+ * 이전 폰 이름(기종)은 서버가 알 때만 보여 준다(D-1226-26).
  */
 export function KeepHere(props: { rec: FoundRecord; onKeep: () => Promise<void>; onCancel: () => void }) {
   const [err, setErr] = useState('')
@@ -85,6 +85,12 @@ export function KeepHere(props: { rec: FoundRecord; onKeep: () => Promise<void>;
       <Ask kicker="폰이 바뀌었어요" q={`${rec.name ? `${rec.name} 님, ` : ''}이 폰에서 계속 쓸까요?`} />
       {(seen || saved) && (
         <div className="group">
+          {rec.old_phone?.name && (
+            <div className="kv wide">
+              <span>이전 폰</span>
+              <b data-testid="O03r-phone">{rec.old_phone.name}</b>
+            </div>
+          )}
           <div className="kv wide">
             <span>{seen ? '마지막 사용' : '마지막 저장'}</span>
             <b data-testid="O03r-last">{dayTime(seen ?? saved)}</b>
@@ -329,7 +335,7 @@ export function AccountScreen(props: { onBack: () => void }) {
       <p className="section">연결 끊기</p>
       <div className="card">
         <button
-          className="btn s"
+          className="btn s off-why"
           data-testid="X7g-unlink"
           disabled={off}
           onClick={async () => {

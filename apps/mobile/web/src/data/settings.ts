@@ -53,7 +53,7 @@ export const SETTING_DEFAULTS = {
   care_horizon_days: 8,
   med_end_days_before: 3,
   phone_keep_days: 90,
-  // 앱/프로필 초기화(데이터 사전 v4.31): 오래 안 쓴 기록 지우기. 지우는 일은 서버만 하고 앱은 동의 문구에만 쓴다
+  // 앱/프로필 초기화(데이터 사전 v4.32): 오래 안 쓴 기록 지우기. 지우는 일은 서버만 하고 앱은 동의 문구에만 쓴다
   idle_days: 365,
   idle_notice_days: 30,
 } as const

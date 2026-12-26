@@ -17,12 +17,14 @@ import {
   draftEnd,
   endDate,
   firstSlotAfter,
+  firstStart,
   fromRead,
   lineId,
   linesFor,
   overlaps,
   oldEnvelope,
   pending,
+  shownFirstSlot,
   perDay,
   repeatText,
   shortName,
@@ -165,8 +167,7 @@ export function MedNew(props: {
 
   const blank = (): Draft => ({
     meds: [],
-    startDate: todayIso(),
-    firstSlot: firstSlotAfter(nowLocal, lifeAt),
+    ...firstStart(nowLocal, lifeAt),
     dept: '',
     hospital: null,
     received: null,
@@ -213,8 +214,7 @@ export function MedNew(props: {
         return setStep('MN2e')
       }
       const { draft: d0, clear } = fromRead(out.env, out.meds, dict, {
-        startDate: todayIso(),
-        firstSlot: firstSlotAfter(nowLocal, lifeAt),
+        ...firstStart(nowLocal, lifeAt),
       })
       // 하루 1회 약은 서버 약품 DB 허가 용법(취침 · 아침 · 점심 · 저녁)으로 칸 보강, 노랑 확인은 그대로(12/25)
       const { draft: d } = await enrichUsage(d0, app.people.drugUsage?.bind(app.people))
@@ -559,7 +559,7 @@ export function MedNew(props: {
                 left={left.length}
                 end={end.date}
                 old={oldEnvelope(draft, todayIso())}
-                onStartToday={() => setDraft((d) => ({ ...d, startDate: todayIso(), startSure: true }))}
+                onStartToday={() => setDraft((d) => ({ ...d, ...firstStart(nowLocal, lifeAt), startSure: true }))}
                 onStartPick={() => setSumEdit('start')}
                 onSummary={() => setSumEdit('all')}
                 onEdit={(c) => {
@@ -978,8 +978,7 @@ export function MedNew(props: {
         return setStep('MN2e')
       }
       const { draft: d0, clear } = fromRead(r.envelope, r.meds, dict, {
-        startDate: todayIso(),
-        firstSlot: firstSlotAfter(nowLocal, lifeAt),
+        ...firstStart(nowLocal, lifeAt),
       })
       const { draft: d } = await enrichUsage(d0, app.people.drugUsage?.bind(app.people))
       if (my !== turn.current) return
@@ -1151,7 +1150,8 @@ function Result(props: {
             요약{d.dept ? ` · ${d.dept}` : ''} · 약 {d.meds.length}개
           </span>
           <span className="meta">
-            {monthDay(d.startDate)} {SLOT_NAME[d.firstSlot]}부터{props.end ? ` · ${monthDay(props.end)}까지` : ''}
+            {monthDay(d.startDate)} {SLOT_NAME[shownFirstSlot(d, todayIso())]}부터
+            {props.end ? ` · ${monthDay(props.end)}까지` : ''}
           </span>
         </span>
         <button className="btn xs" data-testid="MN31-sum-edit" onClick={props.onSummary}>
@@ -1964,7 +1964,7 @@ function SummarySheet(props: {
           </button>
         ))}
       </div>
-      {d.startDate === props.now.slice(0, 10) && d.firstSlot === firstSlotAfter(props.now) && (
+      {d.startDate === props.now.slice(0, 10) && d.firstSlot === firstSlotAfter(props.now, props.life) && (
         <p className="why">
           지금 {ampm(props.now.slice(11, 16)).replace(/:00$/, '시')}라 {SLOT_NAME[d.firstSlot]}부터로 정했어요
         </p>

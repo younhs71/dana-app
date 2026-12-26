@@ -7,15 +7,15 @@
 
 내리기(downgrade)는 새 표 · 새 칸이 비어 있을 때만 한다(실사용 데이터 보호).
 
-Revision ID: 0062
-Revises: 0061
+Revision ID: 0063
+Revises: 0062
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0062"
-down_revision = "0061"
+revision = "0063"
+down_revision = "0062"
 branch_labels = None
 depends_on = None
 
@@ -76,7 +76,7 @@ def downgrade() -> None:
         "SELECT 1 FROM device WHERE last_open_at IS NOT NULL LIMIT 1",
     ):
         if op.get_bind().execute(sa.text(sql)).first() is not None:
-            raise RuntimeError(f"0062 내리기 멈춤: 이미 쓰인 줄이 있음 ({sql})")
+            raise RuntimeError(f"0063 내리기 멈춤: 이미 쓰인 줄이 있음 ({sql})")
     op.drop_column("device", "last_open_at")
     op.drop_table("person_idle")
     op.drop_index("ix_person_erase_erased_at", table_name="person_erase")

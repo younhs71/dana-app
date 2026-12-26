@@ -43,7 +43,8 @@ export interface Sheet {
   places: PlaceLine[]
   meds: MedLine[]
   noSymptomDays: number
-  writers: { self: number; guardian: number }
+  /** others: 대신 적은 사람 id · late: 나중에 적은 약 회차 */
+  writers: { self: number; guardian: number; others: string[]; late: number }
 }
 
 const inRange = (d: unknown, from: string, to: string) => typeof d === 'string' && d >= from && d <= to
@@ -151,10 +152,15 @@ export function summarize(
 
   let self = 0
   let guardian = 0
+  const others = new Set<string>()
   for (const r of [...recs, ...input.occurrences.filter((o) => inRange(o.local_date, from, to) && o.entered_by)]) {
     if (r.entered_by === input.person) self += 1
-    else guardian += 1
+    else {
+      guardian += 1
+      others.add(String(r.entered_by))
+    }
   }
+  const late = input.occurrences.filter((o) => !o.deleted_at && o.late_entry && inRange(o.local_date, from, to)).length
   return {
     from,
     to,
@@ -166,7 +172,7 @@ export function summarize(
         .filter((n) => inRange(n.local_date, from, to) && !recs.some((r) => r.local_date === n.local_date))
         .map((n) => n.local_date),
     ).size,
-    writers: { self, guardian },
+    writers: { self, guardian, others: [...others], late },
   }
 }
 

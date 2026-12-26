@@ -448,7 +448,7 @@ def purge(db: Session, now: datetime | None = None) -> int:
             .where(PersonErase.person_id == pid, PersonErase.purged_at.is_(None))
             .values(purged_at=now, updated_at=now)
         )
-    # 이 규칙(0062)이 생기기 전에 이미 완전히 지운 사람에게 남은 값도 비운다
+    # 이 규칙(0063)이 생기기 전에 이미 완전히 지운 사람에게 남은 값도 비운다
     for (pid_,) in db.execute(
         sa.select(p.c.id).where(
             p.c.deleted_at.is_not(None),
@@ -481,7 +481,7 @@ def _blank(db: Session, pid: str) -> None:
     db.execute(p.update().where(p.c.id == pid).values(birth_year=None, sex=None, relation="other"))
     mine = sa.select(Device.id).where(Device.person_id == pid)
     db.execute(ds.delete().where(ds.c.device_id.in_(mine)))
-    db.execute(sa.update(Device).where(Device.person_id == pid).values(push_token=None))
+    db.execute(sa.update(Device).where(Device.person_id == pid).values(push_token=None, phone_model=None))
     db.execute(sa.delete(PersonIdle).where(PersonIdle.person_id == pid))
     accounts = sa.select(AccountPerson.account_id).where(AccountPerson.person_id == pid)
     for ident in db.scalars(

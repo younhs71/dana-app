@@ -322,6 +322,7 @@ def test_purge_leaves_only_what_the_rules_keep(client):  # noqa: ANN001
     p, ds = TABLES["person"], TABLES["device_setting"]
     with _db() as s, bypass(s):
         s.execute(p.update().where(p.c.id == me).values(sex="female"))
+        s.get(Device, pat.device_id).phone_model = "SM-S901N"
         acc = Account(status="active")
         s.add(acc)
         s.flush()
@@ -348,7 +349,7 @@ def test_purge_leaves_only_what_the_rules_keep(client):  # noqa: ANN001
         left = s.get(AccountIdentity, iid)
         assert left.subject_hash == f"erased:{iid}" and left.email_hint is None and left.revoked_at is not None
         dev = s.get(Device, pat.device_id)
-        assert dev.push_token is None and dev.revoke_reason == "erase"
+        assert dev.push_token is None and dev.phone_model is None and dev.revoke_reason == "erase"
         assert s.execute(sa.select(ds.c.id).where(ds.c.device_id == pat.device_id)).first() is None
     assert _erased(me).purged_at is not None
 

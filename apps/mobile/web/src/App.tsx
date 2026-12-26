@@ -301,6 +301,11 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     const to = parseOpen(target, app.me)
     if (!to) return
     if (to === 'news' || to === 'help') return setStack([{ tab: 'C7' }, { name: to }])
+    // D-1226-23: 밤 정리 알림 → 이 폰 사람의 밤 정리(뒤로 → 내 방 → 대화 목록)
+    if (to === 'night') {
+      if (app.me) app.setPerson(app.me)
+      return setStack([{ tab: 'C7' }, { name: 'room' }, { name: 'night' }])
+    }
     // 그새 연결이 끊긴 사람이면 대화 목록만
     if (!app.persons.some((p) => p.id === to.room)) return setStack([{ tab: 'C7' }])
     app.setPerson(to.room)

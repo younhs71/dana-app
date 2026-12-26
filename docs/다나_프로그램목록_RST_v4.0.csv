@@ -1,6 +1,6 @@
 ﻿프로그램ID,종류,화면·대상,이름,구분,묶음,현재 파일·위치(착수 때 확정),근거,배포,비고
-DB-RST-01,DB,person_erase(새 표),지운 기록 줄: 언제 · 어느 폰 · 방법 · 완전히 지울 날,신규,RST-1,alembic/versions/0062_*.py · models.py,FR-PLT-023,서버,더하기만. 폰 DB 영향 없음
-DB-RST-02,DB,device.last_open_at(새 칸),사람이 앱을 연 때(뒤에서 받은 것과 구분),신규,RST-1,0062_*.py · models.py,FR-PLT-022,서버,지금 last_seen_at은 푸시로 깨어나도 바뀜
+DB-RST-01,DB,person_erase(새 표),지운 기록 줄: 언제 · 어느 폰 · 방법 · 완전히 지울 날,신규,RST-1,alembic/versions/0063_*.py · models.py,FR-PLT-023,서버,더하기만. 폰 DB 영향 없음
+DB-RST-02,DB,device.last_open_at(새 칸),사람이 앱을 연 때(뒤에서 받은 것과 구분),신규,RST-1,0063_*.py · models.py,FR-PLT-022,서버,지금 last_seen_at은 푸시로 깨어나도 바뀜
 SRV-RST-01,서버,지울 때 처리 목록,표마다 지울 때 처리를 적은 한 곳,신규,RST-1,dana/erase_rules.py,FR-PLT-023,서버,데이터 사전과 같은지 시험이 대조
 SRV-RST-02,서버,GET /v1/me/reset,지우기 전 미리 보기(개수 · 같이 지워질 사람 · 날짜),신규,RST-1,dana/routers/people.py · erase.py,FR-PLT-021,서버,X7e가 씀
 SRV-RST-03,서버,POST /v1/me/reset,앱/프로필 초기화,신규,RST-1,dana/routers/people.py · erase.py,FR-PLT-021,서버,화면에서 본 '같이 지워질 사람'과 다르면 거절

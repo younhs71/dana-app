@@ -387,3 +387,26 @@ def test_same_account_restarts_in_other_role_after_erase(idn):  # noqa: ANN001
     assert call(g, "POST", f"/v1/people/{gid}/erase", {"confirm": True}).status_code == 200
     p2, _ = _patient(idn)
     assert link(p2, "sub-tester")["created"] is True
+
+
+@pytest.mark.scenario("UT-O03r-V01")
+def test_old_phone_name_from_user_agent(idn):  # noqa: ANN001
+    """D-1226-26: 이전 폰 기종 이름 — 이름표에 있으면 이름, 없으면 코드 그대로, 접속한 적 없으면 비움"""
+    from dana import phone_model
+
+    dalvik = "Dalvik/2.1.0 (Linux; U; Android 14; {} Build/UP1A.231005.007)"
+    assert phone_model.from_ua(dalvik.format("SM-S901N")) == "SM-S901N"
+    assert phone_model.from_ua("Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36") is None
+    assert phone_model.from_ua("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36") is None  # 가려진 기종
+    assert phone_model.from_ua(None) is None
+
+    pat, _ = _patient(idn)
+    link(pat, "sub-haneul")
+    preview = lambda: Phone(idn).post("/v1/identity/restore/preview", {"id_token": tok("sub-haneul")})["old_phone"]  # noqa: E731
+    assert preview()["name"] is None  # 기종을 보낸 적 없는 폰(지금까지의 줄)
+    for ua, name in (("SM-S901N", "Galaxy S22"), ("SM-S901B", "Galaxy S22"), ("SM-X999N", "SM-X999N")):
+        assert idn.get("/v1/me", headers={**pat.h, "User-Agent": dalvik.format(ua)}).status_code == 200
+        assert preview()["name"] == name
+    # 다른 도구가 부르면(기종 없음) 알던 값을 지우지 않는다
+    call(pat, "GET", "/v1/me")
+    assert preview()["name"] == "SM-X999N"
