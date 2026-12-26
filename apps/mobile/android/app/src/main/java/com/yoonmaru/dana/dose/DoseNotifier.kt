@@ -137,10 +137,9 @@ object DoseNotifier {
         val nm = context.getSystemService(NotificationManager::class.java)
         val full = fullScreen && nm.canUseFullScreenIntent()
         // 화면이 꺼졌거나 잠겨 있으면 폰이 전체화면 알람으로 앱 화면을 스스로 띄운다(알림을 띄우면 화면이 켜지므로 먼저 본다)
-        val opens = full && RingRules.opensItself(
-            context.getSystemService(PowerManager::class.java).isInteractive,
-            context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        )
+        val screenOn = context.getSystemService(PowerManager::class.java).isInteractive
+        val locked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val opens = full && RingRules.opensItself(screenOn, locked)
         if (full) {
             val lock = PendingIntent.getActivity(
                 context,
