@@ -70,8 +70,7 @@ object Push {
     private var sentFor: String? = null
     private var triedAt: Long? = null
 
-    private fun who(context: Context, me: String?): String? =
-        me?.let { "$it|${TokenStore(context).get()?.hashCode()}" }
+    private fun who(context: Context, me: String?): String? = me?.let { "$it|${TokenStore(context).get()?.hashCode()}" }
 }
 
 /** 푸시 등록 판단(순수, JVM 시험 대상) */
