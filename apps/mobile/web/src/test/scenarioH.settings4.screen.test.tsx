@@ -167,6 +167,33 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0].granted).toBe(true)
   })
+  it('X7s: 동의한 날짜와 상관없이 건강 정보 → 서버 → 가족 순서로 세 줄, 초대마다 받은 ④는 따로 보이지 않고 셋 다 [문구]가 있음', async () => {
+    const { ctx, me } = await selfCtx(1985, '하늘이')
+    for (const [i, kind] of ['overseas', 'sensitive', 'share', 'share_guardian'].entries())
+      await ctx.store.write('consent', {
+        id: newId(),
+        person_id: me,
+        kind,
+        granted: true,
+        at: new Date(Date.UTC(2026, 11, 26, 1, i)).toISOString(),
+        given_by: me,
+        text_version: CONSENT_TEXT_VERSION,
+      })
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
+    await flush(100)
+    const rows = [...document.querySelectorAll('.place-row')]
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual([
+      '건강 정보 수집·이용',
+      '기록 보관 서버(국외)',
+      '가족과 같이 보기',
+    ])
+    const texts = screen.getAllByRole('button', { name: '문구' })
+    expect(texts).toHaveLength(3)
+    await click(texts[2])
+    // 누른 줄 바로 아래에서 펼쳐진다
+    expect(rows[2].nextElementSibling?.className).toBe('consent-text')
+    expect(rows[2].nextElementSibling?.textContent).toContain('나누는 것')
+  })
   it('UT-X7e-05: 지우기가 서버 문제로 안 되면 실패 문구', async () => {
     const { ctx } = await open('erase')
     vi.spyOn(ctx.store, 'write').mockRejectedValue(new Error('서버 꺼짐'))

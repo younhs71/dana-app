@@ -605,6 +605,10 @@ textarea.field {
   flex-direction: column;
   gap: 8px;
 }
+.place-row + .consent-text {
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
 .consent-text dl {
   margin: 0;
   display: flex;
