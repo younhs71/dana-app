@@ -126,7 +126,7 @@ const toMine = async (q) => {
   await page.getByTestId('OP5a-alone').click()
   await click('시작하기')
   await page.waitForTimeout(400)
-  await click('더보기')
+  await click('더보기', true)
   await click('내 정보')
 }
 await branch('OP5a', async () => {
@@ -202,7 +202,7 @@ await branch('OP11g', async () => {
 })
 await branch('F2·F2g·F2c', async () => {
   await toList()
-  await click('더보기')
+  await click('더보기', true)
   await click('내 정보')
   await page.getByText('연결 관리').first().click()
   await page.getByTestId('X7L-invite').click()
@@ -233,7 +233,7 @@ await branch('OF1a', async () => {
 })
 await branch('X7Lw', async () => {
   await toList('&invite=wait')
-  await click('더보기')
+  await click('더보기', true)
   await click('내 정보')
   await page.getByText('연결 관리').first().click()
   await page.getByTestId('X7L-cancel').waitFor()
@@ -241,7 +241,7 @@ await branch('X7Lw', async () => {
 })
 await branch('AC1f', async () => {
   await toList('&account=off')
-  await click('더보기')
+  await click('더보기', true)
   await click('내 정보')
   await page.getByText('연결 관리').first().click()
   await page.waitForTimeout(200)
