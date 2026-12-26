@@ -47,6 +47,8 @@ import { KidRoom } from './screens/KidRoom'
 import { WhoRecord } from './screens/GuardianHome'
 import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
+import { useInviteDesk } from './screens/InviteDesk'
+import { waitFor, waiting } from './app/inviteWait'
 import { More } from './screens/More'
 import { MyMeds } from './screens/MyMeds'
 import { Display } from './screens/Display'
@@ -105,7 +107,7 @@ type Route =
         | 'thisPhone'
         | 'account'
     }
-  | { name: 'info'; who?: string; focus?: InfoFocus }
+  | { name: 'info'; who?: string; focus?: InfoFocus; fromProfile?: boolean }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
@@ -126,7 +128,7 @@ type Route =
   | { name: 'bugDone'; ticket: Ticket }
 
 /** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
-export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
+export function Shell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
   const mine = app.everybody.find((p) => p.id === app.me)
   const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
@@ -140,7 +142,7 @@ export function Shell(props: { firstTime: boolean; after?: AfterIntro }) {
         <KidShell />
       </div>
     )
-  return <AdultShell firstTime={props.firstTime} after={props.after} />
+  return <AdultShell {...props} />
 }
 
 /**
@@ -167,12 +169,14 @@ function useScrollPerScreen(route: object, depth: number) {
   }, [route, depth])
 }
 
-function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
+function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
-  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을 대화 목록 위에 연다
-  const [stack, setStack] = useState<Route[]>(() =>
-    props.after ? [{ tab: 'C7' }, { name: props.after }] : [{ tab: 'C7' }],
-  )
+  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을, 초대 링크로 들어와 쓰던 기록을 불러왔으면 그 초대를 대화 목록 위에 연다
+  const [stack, setStack] = useState<Route[]>(() => [
+    { tab: 'C7' },
+    ...(props.after ? [{ name: props.after }] : []),
+    ...(props.link ? [{ name: 'joinInvite' as const, link: props.link }] : []),
+  ])
   const route = stack[stack.length - 1]
   const kidRoom =
     !!app.person && app.person !== app.me && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
@@ -310,13 +314,17 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
       }}
     />
   )
+  // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만 연다
+  const desk = useInviteDesk('tab' in route && !symptom && !who && !lockOcc)
   // FR-PLT-005: 서버 426 · 최소 판 미만이면 어느 화면에서든 X14a(뒤로 없음)
   if (needUpdate) return <UpdateRequired />
   // X14c 바뀐 약관 다시 동의: 다시 동의가 필요한 판이 게시되면 다음 실행 때 한 번(멈춤 규칙은 파일럿 전, 화면 · API만)
   if (pending && 'tab' in route) return <ConsentFlow doc={pending} onDone={donePending} />
+  if (desk.page) return desk.page
   return (
     <>
       {renderRoute()}
+      {desk.sheet}
       {sheet}
       {who && !symptom && (
         <WhoRecord
@@ -371,6 +379,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
               onBack={back}
               who={route.who}
               focus={route.focus}
+              openPart={route.fromProfile ? undefined : (who, focus) => open({ name: 'info', who, focus })}
               phones={() => open({ name: 'phones' })}
               face={() => open({ name: 'myFace' })}
             />
@@ -380,7 +389,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           return (
             <Profile
               onBack={back}
-              info={(who, focus) => open({ name: 'info', who, focus })}
+              info={(who, focus) => open({ name: 'info', who, focus, fromProfile: true })}
               face={() => open({ name: 'myFace' })}
               phones={() => open({ name: 'phones' })}
               connections={() => open({ name: 'familyList' })}
@@ -488,10 +497,33 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro }) {
           // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
           return <DayRecords onBack={back} visit={() => open({ name: 'visit' })} initial="cal" />
         case 'invite':
-          return <FamilyInvite onBack={back} />
+          return (
+            <FamilyInvite
+              onBack={back}
+              // 보낸 초대는 연결 관리(X7L)의 '수락 기다리는 중' 줄에서 본다
+              onSent={() =>
+                setStack((s) => {
+                  const below = s.slice(0, -1)
+                  const top = below[below.length - 1]
+                  return top && 'name' in top && top.name === 'familyList' ? below : [...below, { name: 'familyList' }]
+                })
+              }
+            />
+          )
         case 'joinInvite':
           // D-100: 가입된 폰이 새 초대(링크 · 6자리 코드)를 받기. 원래 챙기던 사람은 그대로, 새 사람 방이 생김
-          return <InviteAccept link={route.link} onBack={back} onDone={() => setStack([{ tab: 'C7' }])} />
+          return (
+            <InviteAccept
+              link={route.link}
+              onBack={back}
+              onNone={back}
+              onDone={() => setStack([{ tab: 'C7' }])}
+              onWaiting={(inv) => {
+                setStack([{ tab: 'C7' }])
+                desk.accepted(inv)
+              }}
+            />
+          )
         case 'family':
           if (kidRoom)
             return (
@@ -653,6 +685,9 @@ function Gate() {
   return <Root />
 }
 
+/** 캡처(?demo) 주소에 붙인 값 */
+const query = (name: string) => new URLSearchParams(window.location.search).get(name)
+
 /** 앱 안: 폰 DB + 서버. 브라우저(개발): 메모리 저장소 */
 function Root() {
   const native = Capacitor.isNativePlatform()
@@ -678,7 +713,7 @@ function Root() {
   // 화면 캡처 · 시험(브라우저 주소 ?demo): 초대 코드 · 옮기기 번호를 고정값으로 그린다(서버 없음)
   const demo = !native && /[?&]demo\b/.test(window.location.search)
   const invites = useMemo(
-    () => (native ? serverInvites(api) : demo ? demoInvites : offlineInvites),
+    () => (native ? serverInvites(api) : demo ? demoInvites(query('invite')) : offlineInvites),
     [native, api, demo],
   )
   const transfers = useMemo(
@@ -687,12 +722,7 @@ function Root() {
   )
   // IDN-3 Google 가입 · 불러오기: 앱 안이면 서버, 캡처(?demo)는 고정 답(&account=record|taken|off)
   const account = useMemo(
-    () =>
-      native
-        ? serverAccount(api)
-        : demo
-          ? demoAccount(new URLSearchParams(window.location.search).get('account'))
-          : offlineAccount,
+    () => (native ? serverAccount(api) : demo ? demoAccount(query('account')) : offlineAccount),
     [native, api, demo],
   )
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
@@ -735,6 +765,7 @@ function Root() {
   )
   const [onboarded, setOnboarded] = useState(false)
   const [after, setAfter] = useState<AfterIntro | undefined>()
+  const [laterLink, setLaterLink] = useState<string | undefined>() // 쓰던 기록을 불러온 뒤 이어서 열 초대
   // 뒤 받기가 끝난 횟수 — 화면을 한 번 다시 읽게 AppProvider에 넘긴다(F-01)
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
@@ -747,10 +778,7 @@ function Root() {
       native,
       // 초대 링크로 처음 열었으면 코드 없이 바로 잇기(OG2)
       // 캡처(?demo&link=…)는 주소의 링크를 받은 초대로 본다(OGL)
-      pendingLink: async () =>
-        demo
-          ? new URLSearchParams(window.location.search).get('link')
-          : ((await DanaCore.pendingLink())?.token ?? null),
+      pendingLink: async () => (demo ? query('link') : ((await DanaCore.pendingLink())?.token ?? null)),
       show: setReady,
       // 받기 전에 서버를 깨워 둔다(잠든 서버를 받기가 기다리면 폰 DB 읽기가 그 뒤에 줄 섬)
       wake: () => wakeServer(API_BASE),
@@ -758,7 +786,8 @@ function Root() {
         markSynced() // X7d 마지막 맞춘 시각
         setSynced((n) => n + 1)
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
-        if (me && !introDone.current) setReady((r) => (r && !r.me ? { me, link: null } : r))
+        // 초대를 수락하고 기다리던 폰이면 인트로에 머문다(이름 · 알림을 받아야 함, IDN-4)
+        if (me && !introDone.current && !waiting()?.intro) setReady((r) => (r && !r.me ? { me, link: null } : r))
       },
       lost: () => native && lostMe() !== null,
       moving: () => (native && movePending() ? rememberedMe() : null),
@@ -779,6 +808,8 @@ function Root() {
     })
   }, [native, store, demo])
   if (!ready) return null
+  // 초대를 수락한 새 폰: 확인되는 새 서버가 사람을 이어 줬어도 인트로(기다림 → OGM · OG8)를 마친 뒤에 연다
+  const joining = !onboarded && Boolean(waiting()?.intro)
   return (
     <AppProvider
       key={ready.me ?? 'new'}
@@ -791,8 +822,8 @@ function Root() {
       synced={synced}
     >
       {native && <AppLock />}
-      {ready.me || onboarded ? (
-        <Shell firstTime={onboarded} after={after} />
+      {(ready.me && !joining) || onboarded ? (
+        <Shell firstTime={onboarded} after={after} link={laterLink} />
       ) : (
         <Onboarding
           link={ready.link}
@@ -802,9 +833,11 @@ function Root() {
             clearRevoked()
             setRevoked(false)
           }}
-          onDone={(to) => {
+          onDone={(to, link) => {
             introDone.current = true
+            if (waiting()?.intro) waitFor(null)
             setAfter(to)
+            if (link) setLaterLink(link)
             setOnboarded(true)
           }}
         />

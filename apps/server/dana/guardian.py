@@ -85,7 +85,7 @@ def _status(db: Session, occurrence_id: str) -> str | None:
 def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[str]:
     """N3: 환자(아이 폰 · 본인 폰)가 먹었어요 → '알림 받기'가 매번(on_time)인 보호자에게 '먹었대요'(약 이름 없이 때만).
 
-    방 구조 · 보호자 역할 설계 v4.0 2장: '놓쳤을 때만'(기본)이면 먹었을 때는 오지 않는다(와이어프레임 B4 v4.11 N3)."""
+    방 구조 · 보호자 역할 설계 v4.0 2장: '약을 안 먹었을 때만'(기본)이면 먹었을 때는 오지 않는다(B4 v4.11 N3)."""
     if record.get("status") != "taken" or record.get("entered_via") not in ("child_phone", "self"):
         return set()
     recv = [g for g, _ in receivers(db, person_id, "on_time")]
@@ -162,6 +162,7 @@ def invite_unopened(db: Session, now: datetime, device: str) -> int:
     for r in db.execute(
         sa.select(inv).where(
             inv.c.status == "open",
+            inv.c.via == "link",  # Google 주소 초대는 링크가 없고 연결 관리에 '수락 기다리는 중'으로 보인다
             inv.c.opened_at.is_(None),
             inv.c.created_at <= now - timedelta(days=knobs.value(db, "invite_unopened_days")),
             inv.c.link_expires_at > now,

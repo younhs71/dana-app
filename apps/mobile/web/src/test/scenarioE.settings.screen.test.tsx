@@ -58,7 +58,7 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
   }
   it('UT-X7c-03: 동의 거두기 → 거둘게요 → 거둔 동의 경고 띠', async () => {
     const { ctx, me } = await granted()
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
     await act(async () => {
       await settle()
     })
@@ -69,7 +69,7 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
   })
   it('UT-X7c-04: 거둔 동의 다시 동의 → 동의해요 → 경고 띠가 사라진다', async () => {
     const { ctx, me } = await granted()
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
     await act(async () => {
       await settle()
     })
@@ -86,7 +86,7 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
   })
   it('UT-X7e-02: 확인 체크 없이 → 모두 지우기 비활성', async () => {
     const { ctx, me } = await granted()
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    renderWith(<MyInfo focus="erase" onBack={vi.fn()} />, ctx, me, me)
     await act(async () => {
       await settle()
     })
@@ -104,7 +104,7 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
       relation: 'child',
       phone_kind: 'child',
     })
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, kid)
+    renderWith(<MyInfo focus="erase" onBack={vi.fn()} />, ctx, me, kid)
     await act(async () => {
       await settle()
     })

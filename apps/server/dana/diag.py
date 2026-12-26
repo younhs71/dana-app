@@ -34,7 +34,8 @@ COLS: dict[str, str] = {
     "device": "id person_id role app_version last_seen_at last_pull_seq last_pull_at code_fail_count "
     "created_at revoked_at revoke_reason",
     "invite": "id person_id kind role permission via status link_expires_at code_expires_at opened_at used_at "
-    "used_device accepted_person confirmed_at created_by created_at deleted_at",
+    "used_device accepted_person confirmed_at alert_mode other_person pick_person kept_person "
+    "created_by created_at deleted_at",
     "transfer": "id person_id from_device_id to_device_id method status expires_at used_at created_at",
     "consent": "person_id given_by kind granted method text_version at",
     "account": "id status created_at closed_at",
@@ -264,8 +265,12 @@ def q_ticket(c: Ctx) -> dict:
 
 def q_server(c: Ctx) -> dict:
     """서버 오류 건수 · 주기 작업 · 화면과 앱 판(대상 없음)"""
-    err, job = table("error_tally"), table("job_run")
+    err, job, ev = table("error_tally"), table("job_run"), table("event_trace")
+    mine = (ev.c.event_id.like("server:%"), ev.c.at >= c.since)
     return {
+        # 지켜보기 기록(watch.py). 5분마다 오는 server_alive가 멈춤 줄을 밀어내지 않게 나눈다
+        "server_event": _rows(c.db, "event_trace", *mine, ev.c.step != "server_alive", order="at"),
+        "server_alive": _rows(c.db, "event_trace", *mine, ev.c.step == "server_alive", order="at"),
         "error_tally": _rows(c.db, "error_tally", err.c.hour >= c.since, order="hour"),
         "job_run": _rows(c.db, "job_run", job.c.started_at >= c.since, order="started_at"),
         "drug_sync": _rows(c.db, "drug_sync"),

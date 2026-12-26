@@ -366,6 +366,17 @@
   font-size: var(--t-sm);
 }
 
+/* F2 약 알림: 한 줄에 셋. 가운데 긴 글은 제 너비, 나머지 둘은 같은 너비(좁은 폰에서도 안 넘침) */
+.chips.grid3.even {
+  grid-template-columns: 1fr max-content 1fr;
+}
+.chips.grid3.even .chip {
+  justify-content: center;
+  padding: 10px 8px;
+  font-size: var(--t-cap);
+  white-space: nowrap;
+}
+
 /* OP11 묶음 칸: 할 수 있는 일 · 알림 */
 .kv {
   display: flex;
@@ -393,6 +404,7 @@
   justify-content: space-between;
   padding: 12px 0;
   font-size: var(--t-body-lg);
+  line-height: 1.5;
 }
 .kv.wide > span:first-child {
   width: auto;
@@ -906,6 +918,13 @@
 }
 .account-sheet::before {
   margin-bottom: var(--s-1);
+}
+.account-sheet h2 {
+  line-height: 1.4;
+}
+/* 표 칸 안쪽 여백(와이어프레임 ACK · XMC: 4 16) */
+.account-sheet .group:has(.kv.wide) {
+  padding: var(--s-1) var(--s-4);
 }
 .account-sheet .btn + :is(.btn, .link) {
   margin-top: calc(-1 * var(--s-1));

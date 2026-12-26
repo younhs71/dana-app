@@ -1,3 +1,9 @@
+import { settle } from '../app/arrive'
+import type { Sent } from '../data/addressInvites'
+import { InviteError } from '../data/invites'
+import { inviteText, sendInviteLink } from '../data/inviteShare'
+import { AckSheet, sentName, useInbox } from './Invited'
+import { AccountSheet, useAccountStatus } from './Account'
 import { writeLine } from '../data/recordLines'
 import { clearPersonKeys } from '../app/personKeys'
 import { clearSupportLocal } from '../data/support'
@@ -40,7 +46,7 @@ import {
   type AlertLevel,
   type AlertStyle,
 } from '../app/guardianRoles'
-import { useFill } from '../data/settings'
+import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
@@ -337,18 +343,19 @@ function failText(e: unknown): string {
 /** 본인이거나 그 사람을 '같이 기록'으로 챙기면 동의·가족·지우기를 바꿀 수 있다(useCanWrite와 같은 기준) */
 const useCanManage = (person?: string | null) => useCanWrite(person)
 
-/** X7p 프로필 줄에서 X7로 올 때 내려가 열 칸(명세 v4.24) — 칸 제목 글 */
-const FOCUS_SECTION: Record<InfoFocus, string> = {
-  cond: '병 이름 · 처음 진단받은 해',
-  consent: '동의',
-  export: '내 기록 내보내기',
-  erase: '기록 모두 지우기',
+/** 프로필에서 고른 항목의 화면(명세 v4.56): 화면 ID · 제목(X7p 줄 이름과 같게, 지우기는 X7e 시트 · X7L 안내 말) */
+const PART: Record<InfoFocus, { id: string; title: string }> = {
+  cond: { id: 'X7h', title: '병 이름' },
+  consent: { id: 'X7s', title: '동의 다시 보기' },
+  export: { id: 'X7x', title: '내 기록 내보내기' },
+  erase: { id: 'X7e', title: '기록 모두 지우기' },
 }
 
 /**
- * X7 기본 정보(명세 v4.24, 전 '내 정보'): 부르는 이름·태어난 해(연도 고르기 창)·성별·전화 · 병 · 동의 다시 보기·거두기 ·
- * 내 기록 내보내기 · 기록 모두 지우기(1.5). '폰과 앱' · '새 폰으로 옮기기'는 X7d 이 폰으로 옮김.
+ * X7 기본 정보(명세 v4.56): 부르는 이름·태어난 해(연도 고르기 창)·성별·전화. 병 · 동의 · 내보내기 · 지우기는
+ * 항목마다 따로 화면(focus: X7h · X7s · X7x · X7e, 희성님 12/26). '폰과 앱' · '새 폰으로 옮기기'는 X7d 이 폰.
  * who: 이 사람(X7p = 나, 보호자 폰 X7L 챙기는 사람 줄 = 그 사람). 없으면 지금 보는 사람.
+ * openPart: 프로필을 거치지 않고 들어온 길(X7L · GM7 · S3)에서만 — 기본 정보 아래에 항목 줄을 보임.
  */
 export function MyInfo(props: {
   onBack: () => void
@@ -356,6 +363,7 @@ export function MyInfo(props: {
   face?: () => void
   who?: string
   focus?: InfoFocus
+  openPart?: (who: string, focus: InfoFocus) => void
 }) {
   const app = useApp()
   const subjectId = props.who ?? app.person
@@ -396,15 +404,9 @@ export function MyInfo(props: {
   const changedCount = [nameChg, yearChg, sexChg, phoneChg].filter(Boolean).length
   const dirty = changedCount > 0
   const { tryLeave, guard } = useLeaveGuard(dirty)
-  // X7p에서 고른 칸(병 · 동의 · 내보내기 · 지우기)으로 한 번 내려간다
-  useEffect(() => {
-    if (!props.focus || !me) return
-    const want = FOCUS_SECTION[props.focus]
-    const at = [...document.querySelectorAll('.section')].find((n) => n.textContent?.trim() === want)
-    at?.scrollIntoView?.({ block: 'start' })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.focus, !!me])
-  if (!me) return <Screen id="X7" title="기본 정보" onBack={props.onBack} children={null} />
+  const part = props.focus ? PART[props.focus] : null
+  if (!me)
+    return <Screen id={part?.id ?? 'X7'} title={part?.title ?? '기본 정보'} onBack={props.onBack} children={null} />
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
     const want = { display_name: name.trim(), birth_year: year || null, sex: sex || null }
@@ -476,164 +478,188 @@ export function MyInfo(props: {
       setBusy(false)
     }
   }
+  const basic = !props.focus
+  // 병은 환자 것 — 보호자 본인에게는 없음(챙기는 사람 정보에서)
+  const hasCond = !(self && app.guardianPhone)
+  const showFace = !!props.face && self && faceLinks.length > 0
+  const go = (focus: InfoFocus) => tryLeave(() => props.openPart!(me.id, focus))
   return (
     <Screen
-      id="X7"
-      title={self ? '기본 정보' : `${subjectName} 정보`}
+      id={part?.id ?? 'X7'}
+      title={part?.title ?? (self ? '기본 정보' : `${subjectName} 정보`)}
       onBack={() => tryLeave(props.onBack)}
       footer={
-        <button className="btn primary l answer" disabled={!canWrite || !name.trim()} onClick={save}>
-          고친 대로 저장
-        </button>
+        basic ? (
+          <button className="btn primary l answer" disabled={!canWrite || !name.trim()} onClick={save}>
+            고친 대로 저장
+          </button>
+        ) : undefined
       }
     >
       {guard}
-      <p className="section">부르는 이름 · 태어난 해</p>
-      {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
-      {denied && (
-        <p className="notice" data-testid="X7-readonly">
-          보기만이라 바꿀 수 없어요
-        </p>
-      )}
-      {/* 와이어프레임 B4 v4.26 X7-A(희성님 12/20): 한 장에서 바로 고치기 — 이름표가 칸 안 위쪽 · 바꾼 칸은 노랑 · 아래 고정 저장 */}
-      <fieldset className="info-form" disabled={!canWrite}>
-        <label className={nameChg ? 'field in-label changed' : 'field in-label'}>
-          <span className="cap">부르는 이름</span>
-          <span className="row">
-            <input aria-label="부르는 이름" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
-            <PenIcon />
-          </span>
-        </label>
-        {/* 명세 v4.24 X7: 태어난 해 → 연도 고르기 창(공통 시각창 방식) */}
-        <button
-          type="button"
-          className={yearChg ? 'field in-label year-field changed' : 'field in-label year-field'}
-          data-testid="X7-year"
-          aria-label="태어난 해"
-          onClick={() => setPickYear(true)}
-        >
-          <span className="cap">태어난 해</span>
-          <span className="row">
-            <span className="val grow">{year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}</span>
-            <span className="pf-act">고르기</span>
-          </span>
-        </button>
-        <p className="sub">성별</p>
-        {/* 성별은 꼭 고름(희성님 12/19): '말하지 않을래요' 없음 · 다시 눌러도 안 풀림, OP2와 같게 */}
-        <Chips
-          className="sex-chips"
-          options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
-          value={sex}
-          onChange={setSex}
-        />
-        {oldText && (
-          <p className="notice" id="consent-renew">
-            동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). 아래 동의에서 새 문구를 읽고 다시 동의하면
-            번호를 고칠 수 있어요
-          </p>
-        )}
-        <TelField
-          label={self ? '내 전화번호' : '이 사람 전화번호'}
-          cap="전화번호 (적고 싶을 때만)"
-          value={phone}
-          onChange={setPhone}
-          disabled={oldText}
-          changed={phoneChg}
-        />
-        {changedCount > 0 && (
-          <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
-        )}
-        {saved && <p className="notice">{saved}</p>}
-        <p className="sub">
-          <LineIcon name="lock" />
-          실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요
-        </p>
-      </fieldset>
-      {/* X7c 내 캐릭터(C-1 희성님 12/13 재결정): 내가 누군가를 챙길 때만 — 내 정보(본인)에서 */}
-      {props.face && self && faceLinks.length > 0 && (
-        <div className="group">
-          <Choice
-            chev
-            icon={ICONS.family}
-            title="내 캐릭터"
-            sub={`가족 대화에서 내 말 옆에 보여요 · ${faceLabel(myFace(allLinks, app.me))}`}
-            testid="face"
-            onClick={props.face}
-          />
-        </div>
-      )}
-      {/* FR-SHR-011: 급할 때 걸 번호 — 가족 3명(이 폰에만) · 병원 번호는 X7a에서 */}
-      {props.phones && (
-        <div className="group">
-          <Choice
-            chev
-            icon={ICONS.family}
-            title="급할 때 걸 번호"
-            sub="가족 3명까지 · 병원 번호. 가족 번호는 이 폰에만 둬요"
-            testid="phones"
-            onClick={props.phones}
-          />
-        </div>
-      )}
-      {/* 병은 환자 것 — 보호자 본인 기본 정보에는 없음(챙기는 사람 정보에서) */}
-      {!(self && app.guardianPhone) && <Conditions person={me} canEdit={canManage} />}
-      <p className="section">동의</p>
-      <div className="group">
-        {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
-        {!SHARE_KINDS.some((k) => latest.has(k)) && canAgreeFirst && (
-          <div className="pad">
-            <button className="btn small primary" data-testid="X7-agree" onClick={() => setFirst(true)}>
-              동의하기
-            </button>
-          </div>
-        )}
-        {[...latest.values()].map((c) => (
-          <div key={c.id} className="row place-row">
-            <span className="grow">
-              <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
-              <small className="sub" style={{ display: 'block' }}>
-                {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'} · {monthDay(localDay(c.at))} ·{' '}
-                {nameOf(app.persons, String(c.given_by))}
-                {String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
-              </small>
-            </span>
-            {(c.kind === 'sensitive' || c.kind === 'overseas') && (
-              <button className="btn text" onClick={() => setRead(read === c.kind ? null : (c.kind as 'sensitive'))}>
-                {read === c.kind ? '접기' : '문구'}
-              </button>
-            )}
-            {canManage && !!c.granted && String(c.text_version) !== consentTextVersion() && (
-              <button className="btn small primary" onClick={() => setAsk({ kind: String(c.kind), granted: true })}>
-                새 문구 동의
-              </button>
-            )}
-            {/* 가입 동의는 여기서 거두지 않고 프로필 › 계정 › 연결 끊기로(끊으면 거둔 줄이 남는다) */}
-            {canManage && c.kind !== 'account' && (
-              <button className="btn small" onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}>
-                {c.granted ? '거두기' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      {read && (
-        <div className="card consent-text" style={{ paddingLeft: 16 }}>
-          <p>{read === 'sensitive' ? SENSITIVE.lead : OVERSEAS.lead}</p>
-          <ConsentTable rows={read === 'sensitive' ? SENSITIVE.rows : OVERSEAS.rows} />
-        </div>
-      )}
-      {[...latest.values()].some((c) => !c.granted) && (
-        <p className="notice">
-          {/* D-1221-04(동의문구 3장 1): 다시 동의하면 보관한 기록도 올라간다 */}
-          {[...latest.values()].some((c) => !c.granted && agreedOnce(c.kind))
-            ? '거둔 동의가 있어 새 기록이 서버로 가지 않아요 · 다시 동의하면 거둔 동안 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'
-            : '동의하지 않아 새 기록이 서버로 가지 않아요 · 동의하면 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'}
-        </p>
-      )}
-      {subjectId && <ExportRecords person={subjectId} />}
-      {canErase && (
+      {basic && (
         <>
-          <p className="section">기록 모두 지우기</p>
+          <p className="section">부르는 이름 · 태어난 해</p>
+          {/* D-115: 보기만 가족은 칸을 모두 끄고 까닭(D-072 · D-076과 같게) */}
+          {denied && (
+            <p className="notice" data-testid="X7-readonly">
+              보기만이라 바꿀 수 없어요
+            </p>
+          )}
+          {/* 와이어프레임 B4 v4.26 X7-A(희성님 12/20): 한 장에서 바로 고치기 — 이름표가 칸 안 위쪽 · 바꾼 칸은 노랑 · 아래 고정 저장 */}
+          <fieldset className="info-form" disabled={!canWrite}>
+            <label className={nameChg ? 'field in-label changed' : 'field in-label'}>
+              <span className="cap">부르는 이름</span>
+              <span className="row">
+                <input aria-label="부르는 이름" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+                <PenIcon />
+              </span>
+            </label>
+            {/* 명세 v4.24 X7: 태어난 해 → 연도 고르기 창(공통 시각창 방식) */}
+            <button
+              type="button"
+              className={yearChg ? 'field in-label year-field changed' : 'field in-label year-field'}
+              data-testid="X7-year"
+              aria-label="태어난 해"
+              onClick={() => setPickYear(true)}
+            >
+              <span className="cap">태어난 해</span>
+              <span className="row">
+                <span className="val grow">{year ? `${year}년 · ${THIS_YEAR - year}세` : '태어난 해 고르기'}</span>
+                <span className="pf-act">고르기</span>
+              </span>
+            </button>
+            <p className="sub">성별</p>
+            {/* 성별은 꼭 고름(희성님 12/19): '말하지 않을래요' 없음 · 다시 눌러도 안 풀림, OP2와 같게 */}
+            <Chips
+              className="sex-chips"
+              options={SEX_OPTIONS.filter((x) => x.value !== 'none')}
+              value={sex}
+              onChange={setSex}
+            />
+            {oldText && (
+              <p className="notice" id="consent-renew">
+                동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). &lsquo;동의 다시 보기&rsquo;에서 새 문구를
+                읽고 다시 동의하면 번호를 고칠 수 있어요
+              </p>
+            )}
+            <TelField
+              label={self ? '내 전화번호' : '이 사람 전화번호'}
+              cap="전화번호 (적고 싶을 때만)"
+              value={phone}
+              onChange={setPhone}
+              disabled={oldText}
+              changed={phoneChg}
+            />
+            {changedCount > 0 && (
+              <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
+            )}
+            {saved && <p className="notice">{saved}</p>}
+            <p className="sub">
+              <LineIcon name="lock" />
+              실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요
+            </p>
+          </fieldset>
+        </>
+      )}
+      {/* 프로필을 거치지 않은 길: 항목 줄에서 각 화면으로(명세 v4.56) */}
+      {basic && props.openPart && (
+        <>
+          <p className="section">다른 항목</p>
+          <div className="group">
+            {hasCond && <Choice chev icon={ICONS.pen} title="병 이름" testid="cond" onClick={() => go('cond')} />}
+            {showFace && (
+              <Choice
+                chev
+                icon={ICONS.family}
+                title="내 캐릭터"
+                sub={`가족 대화에서 내 말 옆에 보여요 · ${faceLabel(myFace(allLinks, app.me))}`}
+                testid="face"
+                onClick={() => tryLeave(props.face!)}
+              />
+            )}
+            {/* FR-SHR-011: 급할 때 걸 번호 — 가족 3명(이 폰에만) · 병원 번호는 X7a에서 */}
+            {props.phones && (
+              <Choice
+                chev
+                icon={ICONS.family}
+                title="급할 때 걸 번호"
+                sub="가족 3명까지 · 병원"
+                testid="phones"
+                onClick={() => tryLeave(props.phones!)}
+              />
+            )}
+            <Choice chev icon={ICONS.pen} title="동의 다시 보기" testid="consent" onClick={() => go('consent')} />
+            <Choice chev icon={ICONS.pen} title="내 기록 내보내기" testid="export" onClick={() => go('export')} />
+            {canErase && (
+              <Choice chev icon={ICONS.pen} title="기록 모두 지우기" testid="erase" onClick={() => go('erase')} />
+            )}
+          </div>
+        </>
+      )}
+      {props.focus === 'cond' && <Conditions person={me} canEdit={canManage} />}
+      {props.focus === 'consent' && (
+        <>
+          <div className="group">
+            {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
+            {!SHARE_KINDS.some((k) => latest.has(k)) && canAgreeFirst && (
+              <div className="pad">
+                <button className="btn small primary" data-testid="X7-agree" onClick={() => setFirst(true)}>
+                  동의하기
+                </button>
+              </div>
+            )}
+            {[...latest.values()].map((c) => (
+              <div key={c.id} className="row place-row">
+                <span className="grow">
+                  <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
+                  <small className="sub" style={{ display: 'block' }}>
+                    {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'} · {monthDay(localDay(c.at))} ·{' '}
+                    {nameOf(app.persons, String(c.given_by))}
+                    {String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
+                  </small>
+                </span>
+                {(c.kind === 'sensitive' || c.kind === 'overseas') && (
+                  <button
+                    className="btn text"
+                    onClick={() => setRead(read === c.kind ? null : (c.kind as 'sensitive'))}
+                  >
+                    {read === c.kind ? '접기' : '문구'}
+                  </button>
+                )}
+                {canManage && !!c.granted && String(c.text_version) !== consentTextVersion() && (
+                  <button className="btn small primary" onClick={() => setAsk({ kind: String(c.kind), granted: true })}>
+                    새 문구 동의
+                  </button>
+                )}
+                {/* 가입 동의는 여기서 거두지 않고 프로필 › 계정 › 연결 끊기로(끊으면 거둔 줄이 남는다) */}
+                {canManage && c.kind !== 'account' && (
+                  <button className="btn small" onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}>
+                    {c.granted ? '거두기' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {read && (
+            <div className="card consent-text" style={{ paddingLeft: 16 }}>
+              <p>{read === 'sensitive' ? SENSITIVE.lead : OVERSEAS.lead}</p>
+              <ConsentTable rows={read === 'sensitive' ? SENSITIVE.rows : OVERSEAS.rows} />
+            </div>
+          )}
+          {[...latest.values()].some((c) => !c.granted) && (
+            <p className="notice">
+              {/* D-1221-04(동의문구 3장 1): 다시 동의하면 보관한 기록도 올라간다 */}
+              {[...latest.values()].some((c) => !c.granted && agreedOnce(c.kind))
+                ? '거둔 동의가 있어 새 기록이 서버로 가지 않아요 · 다시 동의하면 거둔 동안 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'
+                : '동의하지 않아 새 기록이 서버로 가지 않아요 · 동의하면 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'}
+            </p>
+          )}
+        </>
+      )}
+      {props.focus === 'export' && subjectId && <ExportRecords person={subjectId} />}
+      {props.focus === 'erase' && canErase && (
+        <>
           <div className="card">
             <p className="sub">
               {who} 약·몸 기록과 대화가 모두 지워지고, 같이 보던 가족도 더는 볼 수 없어요. 30일이 지나면 서버에서도
@@ -665,7 +691,7 @@ export function MyInfo(props: {
               ? agreedOnce(ask.kind)
                 ? '동의하면 기록을 다시 서버에 보관해요. 거둔 동안 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
                 : '동의하면 기록을 서버에 보관해요. 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
-              : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 아래 "기록 모두 지우기"를 눌러 주세요.'}
+              : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 "기록 모두 지우기"에서 지워 주세요.'}
           </p>
           <button className="btn primary" onClick={answer}>
             {ask.granted ? '동의해요' : '거둘게요'}
@@ -848,15 +874,50 @@ export function FamilyList(props: {
   // X3의 줄을 그대로(나도 '(나)'로 보여 대신 적기 · 알림 받기를 본다)
   const shown = others
   const selfView = app.person === app.me
+  // IDN-4: 내가 보낸 Google 주소 초대(수락 기다리는 중 · 확인할 것) + 초대 앞의 가입(AC1)
+  const { box, reload } = useInbox()
+  const sent = box.sent.filter((x) => x.person_id === app.person)
+  const [ackOf, setAckOf] = useState<Sent | null>(null)
+  const [inviteFail, setInviteFail] = useState('')
+  /** 새 링크를 만들어 공유 창으로. 앞에 보낸 링크는 못 쓴다 */
+  async function sendAgain(x: Sent) {
+    setInviteFail('')
+    try {
+      const { link_token } = await app.invites.renewLink(x.invite_id)
+      const childPhone = x.role === 'patient_phone' && subject?.phone_kind === 'child'
+      setInviteFail(await sendInviteLink(link_token, inviteText(x.person_name, childPhone)))
+    } catch (e) {
+      setInviteFail(e instanceof InviteError ? e.message : failMessage(e))
+    }
+    reload()
+  }
+  const [joinFirst, setJoinFirst] = useState(false)
+  const acct = useAccountStatus()
+  // 아이 폰만 이을 사람은 가입이 필요 없다 → F2에서 가족을 부를 때 묻는다
+  const needJoin =
+    setting('family_requires_account') === 1 &&
+    acct.can &&
+    acct.status?.linked === false &&
+    subject?.phone_kind !== 'child'
   return (
     <Screen
       id="X7L"
       title="연결 관리"
       onBack={props.onBack}
       footer={
-        <button className="btn primary" data-testid="X7L-invite" onClick={props.invite}>
-          ＋ 가족 초대
-        </button>
+        <>
+          <button
+            className="btn primary"
+            data-testid="X7L-invite"
+            onClick={needJoin ? () => setJoinFirst(true) : props.invite}
+          >
+            ＋ 가족 초대
+          </button>
+          {/* 명세 v4.53: 보기만 하고 나가는 길(희성님 12/26 05:02) */}
+          <button className="link" data-testid="X7L-close" onClick={props.onBack}>
+            닫기
+          </button>
+        </>
       }
     >
       {phone && (
@@ -922,6 +983,76 @@ export function FamilyList(props: {
             </div>
           ))}
         </div>
+      )}
+      {sent.length > 0 && (
+        <>
+          <p className="section">보낸 초대</p>
+          <div className="group">
+            {sent.map((x) => (
+              <div key={x.invite_id} className="row place-row sent-row" data-testid="X7L-sent">
+                <span className="grow">
+                  <strong>{sentName(x)}</strong>
+                  <br />
+                  <small className="sub">
+                    {x.state === 'confirm'
+                      ? '초대를 수락했어요 · 확인하면 연결돼요'
+                      : `수락 기다리는 중 · ${monthDay(localDay(x.expires_at))}까지`}
+                  </small>
+                </span>
+                {x.state === 'confirm' ? (
+                  <button className="btn text" data-testid="X7L-ack" onClick={() => setAckOf(x)}>
+                    확인하기
+                  </button>
+                ) : (
+                  <>
+                    {x.via === 'link' && (
+                      <button className="btn text" data-testid="X7L-again" onClick={() => void sendAgain(x)}>
+                        다시 보내기
+                      </button>
+                    )}
+                    <button
+                      className="btn text"
+                      data-testid="X7L-cancel"
+                      onClick={() => {
+                        setInviteFail('')
+                        app.invites.address
+                          .cancel(x.invite_id)
+                          .catch((e) => setInviteFail(e instanceof InviteError ? '' : failMessage(e)))
+                          .finally(reload)
+                      }}
+                    >
+                      취소
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+          {inviteFail && (
+            <p className="notice" role="alert">
+              {inviteFail}
+            </p>
+          )}
+        </>
+      )}
+      {ackOf && (
+        <AckSheet
+          sent={ackOf}
+          onClose={() => setAckOf(null)}
+          onDone={(r) => {
+            setAckOf(null)
+            reload()
+            if (r) void settle(app, r.me, r.person_id)
+          }}
+        />
+      )}
+      {joinFirst && (
+        <AccountSheet
+          why="family"
+          onClose={() => setJoinFirst(false)}
+          onJoined={props.invite}
+          onSwitched={props.onBack}
+        />
       )}
       {mine.filter((l) => l.person_id !== app.me).length > 0 && (
         <>
@@ -1155,7 +1286,7 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
   )
 }
 
-// GM8(B4 v4.11): 맨 위 '알림 받기'(놓쳤을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
+// GM8(B4 v4.11): 맨 위 '알림 받기'(약을 안 먹었을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
 const ALERT_KIND: [string, string, string][] = [
   ['risk_card', '많이 아플 때 · 중요 증상', '바로'],
   ['daily_summary', '하루 요약', '저녁 8시, 숫자만'],
@@ -1299,7 +1430,7 @@ function PersonAlerts(props: { person: string }) {
                   {level === 'every'
                     ? '매번 · 약 시간마다 · 먹었을 때도'
                     : level === 'missed'
-                      ? fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')
+                      ? fill('약을 안 먹었을 때만 · 약 시각 {late_min}분 뒤')
                       : '안 받음 · 많이 아플 때는 아래에서'}
                 </small>
               </span>
@@ -1398,7 +1529,6 @@ function ExportRecords(props: { person: string }) {
   }
   return (
     <>
-      <p className="section">내 기록 내보내기</p>
       <div className="card">
         <p className="sub">
           약·아픈 곳·몸 기록을 파일로 만들어요. 표(CSV)는 엑셀에서, 전체(JSON)는 다른 앱으로 옮길 때 써요

@@ -25,6 +25,8 @@ def iso(dt: datetime) -> str:
 
 
 class Phone:
+    sent: dict[str, "Phone"] = {}  # 초대 id → 보낸 폰(join이 마지막 확인을 누를 폰)
+
     def __init__(self, client) -> None:  # noqa: ANN001
         self.c = client
         r = client.post("/v1/devices")
@@ -36,7 +38,10 @@ class Phone:
     def post(self, path: str, body: dict, status: int = 200) -> dict:
         r = self.c.post(path, json=body, headers=self.h)
         assert r.status_code == status, r.text
-        return r.json() if r.content else {}
+        out = r.json() if r.content else {}
+        if path == "/v1/invites" and status == 201:
+            Phone.sent[out["invite_id"]] = self
+        return out
 
     def push(self, *changes: dict) -> list[dict]:
         return self.post("/v1/sync/push", {"changes": list(changes)})["results"]
@@ -52,6 +57,22 @@ class Phone:
             nxt = j["next"]
             if not j["more"]:
                 return out
+
+
+# 보낸 쪽 확인 단계를 아는 화면의 수락(명세 v4.54). 이름은 받은 사람이 OGL에 적은 것
+NEW_SCREEN = {"name": "서연", "confirm_step": True}
+
+
+def join(phone: Phone, key: dict) -> dict:
+    """링크 · 코드 초대로 끝까지 잇는다: 수락(OGL) → 보낸 폰의 마지막 확인(ACK). 아이 폰은 수락만으로 이어진다"""
+    out = phone.post("/v1/invites/accept", NEW_SCREEN | key)
+    if "state" not in out:
+        return out
+    assert out["state"] == "waiting", out
+    Phone.sent[out["invite_id"]].post(f"/v1/invites/{out['invite_id']}/confirm", {})
+    r = phone.c.get(f"/v1/invites/{out['invite_id']}/state", headers=phone.h)
+    assert r.json()["state"] == "linked", r.text
+    return r.json()
 
 
 def rows_of(changes: list[dict], table: str) -> list[dict]:
@@ -249,7 +270,7 @@ def test_two_guardians_one_child(family):  # noqa: ANN001
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
-    out = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    out = join(dad, {"code": inv["code"], "name": "아빠"})
     assert out["role"] == "guardian_phone" and out["person_id"] == kid
     got = dad.pull_all()
     names = {p["display_name"] for p in rows_of(got, "person")}
@@ -261,7 +282,7 @@ def test_two_guardians_one_child(family):  # noqa: ANN001
     assert res[0]["status"] == "forbidden"
     # 같은 코드는 다시 못 쓴다
     again = Phone(family["client"])
-    r = again.c.post("/v1/invites/accept", json={"code": inv["code"], "me": {"display_name": "누구"}}, headers=again.h)
+    r = again.c.post("/v1/invites/accept", json={"code": inv["code"], "name": "누구"}, headers=again.h)
     assert r.status_code == 404 and r.json()["code"] == "FAM0003"
 
 
@@ -282,7 +303,7 @@ def test_invite_code_lockout(family):  # noqa: ANN001
 def _child_phone(family) -> Phone:  # noqa: ANN001
     inv = family["mom"].post("/v1/invites", {"person_id": family["kid"], "role": "patient_phone"}, 201)
     child = Phone(family["client"])
-    out = child.post("/v1/invites/accept", {"link_token": inv["link_token"]})
+    out = join(child, {"link_token": inv["link_token"]})
     assert out["role"] == "patient_phone"
     return child
 
@@ -628,6 +649,7 @@ def test_invite_link_page_and_assetlinks(client, monkeypatch):  # noqa: ANN001
 
     r = client.get("/i/abcdefghijklmnopqrstuvwxyz012345")
     assert r.status_code == 200 and "abcdefghijklmnop" not in r.text and "다나 가족 초대" in r.text
+    assert '<meta property="og:description" content="눌러서 초대를 확인해요">' in r.text  # 카카오톡 미리보기
     assert client.get("/.well-known/assetlinks.json").status_code == 404
     monkeypatch.setattr(config.settings(), "android_cert_sha256", "AA:BB")
     j = client.get("/.well-known/assetlinks.json").json()
@@ -677,7 +699,7 @@ def test_invited_guardian_gets_alerts(family, monkeypatch):  # noqa: ANN001
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
     dad = Phone(family["client"])
-    dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    join(dad, {"code": inv["code"], "name": "아빠"})
     dad.post("/v1/devices/push", {"token": "fcm-token-for-dad-phone"}, 204)
     prefs = [p for p in rows_of(dad.pull_all(), "alert_pref") if p["person_id"] == kid]
     assert {p["kind"] for p in prefs if p["enabled"]} >= {"no_record", "risk_card"}

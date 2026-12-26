@@ -192,6 +192,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
             { label: '관계', by: (p) => nameOf(p.relation_word, p.relation) },
             { label: '대신 적기 권한(care_link)', by: (p) => p.permission },
             { label: '공유 동의', by: (p) => p.consent },
+            { label: 'Google 가입', by: (p) => p.account },
           ]}
           status={(p) => p.consent}
         >
@@ -204,6 +205,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
               <td>{nameOf(p.relation_word, p.relation)}</td>
               <td>{p.permission}</td>
               <td>{p.consent}</td>
+              <td>{p.account ?? '가입 전'}</td>
             </tr>
           )}
         </SortTable>

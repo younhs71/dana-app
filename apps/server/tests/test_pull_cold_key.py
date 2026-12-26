@@ -8,14 +8,14 @@ import pytest
 
 from dana import crypto
 from tests.test_pair_rule import _invite, _patient
-from tests.test_people_sync import Phone, rows_of
+from tests.test_people_sync import Phone, join, rows_of
 
 
 @pytest.mark.scenario("IT-AC-017N")
 def test_patient_full_pull_opens_guardian_name_without_cached_key(client):  # noqa: ANN001
     pat, me = _patient(client)
     mom = Phone(client)
-    gid = mom.post("/v1/invites/accept", {"link_token": _invite(pat, me)["link_token"]})["me"]
+    gid = join(mom, {"link_token": _invite(pat, me)["link_token"]})["me"]
     crypto.clear_cache()
     people = {p["id"]: p["display_name"] for p in rows_of(pat.pull_all(), "person")}
     assert people[me] == "하늘이"

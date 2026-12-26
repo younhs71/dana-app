@@ -14,6 +14,7 @@ from tests.test_people_sync import (
     add_med_and_schedule,
     consent_all,
     iso,
+    join,
     nid,
     rows_of,
     share_ok,
@@ -27,7 +28,7 @@ def _dad(fam: dict, permission: str = "view") -> tuple[Phone, str]:
         "/v1/invites", {"person_id": fam["kid"], "role": "guardian_phone", "permission": permission}, 201
     )
     dad = Phone(fam["client"])
-    out = dad.post("/v1/invites/accept", {"code": inv["code"], "me": {"display_name": "아빠"}})
+    out = join(dad, {"code": inv["code"], "name": "아빠"})
     return dad, out["me"]
 
 
@@ -109,7 +110,7 @@ def test_remove_guardian_and_leave(family):  # noqa: ANN001
     # 다시 초대하면 다시 이어지고 알림 설정도 새로 생긴다
     share_ok(mom, kid)
     inv = mom.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "view"}, 201)
-    dad.post("/v1/invites/accept", {"code": inv["code"]})
+    join(dad, {"code": inv["code"]})
     assert kid in {p["id"] for p in rows_of(dad.pull_all(), "person")}
 
 

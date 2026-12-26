@@ -225,7 +225,7 @@ TABLES = [
             ("link_expires_at", "링크 만료(7일)", "timestamptz", True, "now()+7d", "", "-", "OGL"),
             ("code_hash", "6자리 코드 SHA-256(10분 만료·시도 제한)", "bytea", False, "null", "인덱스", "H", "OG2"),
             ("code_expires_at", "코드 만료(10분)", "timestamptz", False, "null", "", "-", "OG2"),
-            ("status", "open/used/expired/cancelled", "text", True, "'open'", "CHECK", "-", "SC13"),
+            ("status", "open/used/expired/cancelled/accepted/declined", "text", True, "'open'", "CHECK", "-", "SC13"),
             ("used_device", "받은 폰", "uuid", False, "null", "FK device.id", "T", "K1"),
             ("used_at", "받은 시각", "timestamptz", False, "null", "", "-", "K1"),
             ("opened_at", "처음 연 때", "timestamptz", False, "null", "", "-", "메모 6장"),
@@ -265,6 +265,14 @@ TABLES = [
                 "설계 4.4 ACK",
             ),
             ("confirmed_at", "보낸 쪽 마지막 확인 때", "timestamptz", False, "null", "", "-", "설계 4.4 ACK"),
+            # IDN-4(0058): 마지막 확인 전에는 사람 · 회원 · 관계 줄을 만들지 않으므로 그때 쓸 값을 초대에 둔다
+            ("accepted_subject", "수락한 Google 계정의 sub HMAC(원문 없음)", "text", False, "null", "", "H", "OGA"),
+            ("alert_mode", "보호자 알림 처음 값 missed/every/off", "text", False, "null", "CHECK", "-", "F2 약 알림"),
+            ("other_person", "양쪽 기록일 때 초대 밖의 다른 기록", "uuid", False, "null", "FK person.id", "T", "XM"),
+            ("pick_person", "수락한 쪽이 고른 기록", "uuid", False, "null", "FK person.id", "T", "XM"),
+            ("kept_person", "연결 뒤 같이 쓰는 기록", "uuid", False, "null", "FK person.id", "T", "XMC"),
+            # 카톡 링크 초대(0059): 받은 사람이 적은 이름. 확인 · 거절 · 취소하면 비운다
+            ("accepted_name", "수락한 사람이 적은 이름(마지막 확인 전)", "bytea", False, "null", "", "E", "OGL · ACK"),
         ],
     ),
     (
@@ -1001,6 +1009,7 @@ ENUMS = {
     ("invite", "permission"): ("manage", "view"),
     ("invite", "status"): ("open", "used", "expired", "cancelled", "accepted", "declined"),
     ("invite", "kind"): ("family", "general"),
+    ("invite", "alert_mode"): ("missed", "every", "off"),
     ("invite", "via"): ("link", "account", "request"),
     ("consent", "kind"): ("share", "sensitive", "overseas", "legal_rep", "share_guardian", "account"),
     ("life_time", "slot"): ("before_breakfast", "morning", "lunch", "dinner", "bedtime"),

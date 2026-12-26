@@ -475,7 +475,7 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
                 rows.insert(db, table, v, actor_person=actor.person_id, actor_device=actor.device_id)
         except IntegrityError:
             if table == "life_time":
-                # 생활 시간이 기본값으로 돌아감(12/20 단이 폰): 서버가 사람을 만들 때 5칸을 먼저 만드는데, 폰이 그 줄을
+                # 생활 시간이 기본값으로 돌아감(12/20 하늘이 폰): 서버가 사람을 만들 때 5칸을 만드는데, 폰이 그 줄을
                 # 받기 전에 새 id로 저장하면 UNIQUE(person_id, slot)에 걸려 거절됐다 → 폰에만 남고 서버는 기본값 그대로,
                 # 폰 사본을 비우는 새 APK에서 기본값으로 돌아감. 같은 칸 줄이 있으면 폰 값으로 그 줄을 고치고 돌려준다
                 same = _life_time_same_slot(db, actor, v)

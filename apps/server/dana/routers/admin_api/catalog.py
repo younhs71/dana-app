@@ -95,7 +95,7 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     ),
     "guardian_mode": (
         "보호자 알림 받는 방식",
-        "보호자마다 매번 · 놓쳤을 때만 · 안 받음",
+        "보호자마다 매번 · 약을 안 먹었을 때만 · 안 받음",
         "S7 (IX-16)",
         "new",
         "alarm",
@@ -152,12 +152,12 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     "account": (
         "Google 계정 연결",
         "혼자 쓰는 사람에게 Google 연결을 다시 안내하는 간격(0 = 다시 안내 안 함)과, 가족 연결(초대 만들기 · 받기)에 "
-        "Google 계정을 요구하는 스위치(두 폰 시험 통과 전에는 끔)",
+        "Google 계정을 요구하는 스위치(두 폰 시험 통과 전에는 끔), 한 사람이 하루에 보낼 수 있는 Google 주소 초대 수",
         "OP5a · X7g · F2 · OGI",
         "no",
         "security",
         "server",
-        ("account_nudge_days", "family_requires_account"),
+        ("account_nudge_days", "family_requires_account", "account_invite_daily"),
     ),
     "tick": ("tick 주기", "서버 주기 작업(알림 · 밤 마감) 간격", "서버(조회만)", "no", "ops", "server", ()),
 }
@@ -199,6 +199,7 @@ def _setting_value(db: Session, key: str) -> str:
         "account": (
             (f"다시 안내 {kv('account_nudge_days')}일" if kv("account_nudge_days") else "다시 안내 안 함")
             + (" · 가족 연결에 계정 필요(켬)" if kv("family_requires_account") else " · 가족 연결에 계정 필요 없음(끔)")
+            + f" · 주소 초대 하루 {kv('account_invite_daily')}건"
         ),
         "tick": "20분 · 24시간",
     }[key]

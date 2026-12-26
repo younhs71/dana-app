@@ -180,6 +180,18 @@ await scan('X7p')
 await tid('X7p-basic')
 await scan('X7')
 await click('뒤로')
+// 명세 v4.57: 프로필 항목마다 따로 화면
+for (const [row, id] of [
+  ['cond', 'X7h'],
+  ['consent', 'X7s'],
+  ['export', 'X7x'],
+  ['erase', 'X7e'],
+]) {
+  if (!(await page.locator(`[data-testid$="X7p-${row}"]`).count())) continue // 보호자 폰엔 병 줄 없음
+  await tid(`X7p-${row}`)
+  await scan(id)
+  await click('뒤로')
+}
 await tid('X7p-phones')
 await scan('X7a')
 await click('뒤로')

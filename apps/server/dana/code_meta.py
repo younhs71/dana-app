@@ -37,6 +37,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "invite.status": ("초대 · 상태", "초대 목록 · 관리자 가구"),
     "invite.kind": ("초대 · 종류", "가족초대 · 앱 추천 X15"),
     "invite.via": ("초대 · 보낸 길", "가족 초대 F2 · OP11(Google 주소 초대 IDN-4)"),
+    "invite.alert_mode": ("초대 · 보호자 약 알림 처음 값", "가족 초대 F2 약 알림"),
     "consent.kind": ("동의 · 종류", "동의 화면 O08~O10"),
     "life_time.slot": ("생활 시간 · 칸", "생활 시간 OP · X5"),
     "busy_window.kind": ("바쁜 시간 · 종류", "생활 시간(학교 · 일)"),
@@ -164,6 +165,14 @@ _put(
         ("request", "초대 부탁", "기록 없는 쪽이 요청"),
     ],
 )
+_put(
+    "invite.alert_mode",
+    [
+        ("missed", "약을 안 먹었을 때만", "기본값 · 약 시각이 지나도 기록이 없을 때"),
+        ("every", "매번"),
+        ("off", "받지 않음"),
+    ],
+)
 _put("life_time.slot", _SLOT)
 _put("busy_window.kind", [("work", "일"), ("school", "학교")])
 _put("med_bundle.kind", [("bundle", "봉투 묶음"), ("single", "낱알 약")])
@@ -269,7 +278,7 @@ _put(
     "alert_pref.kind",
     [
         ("on_time", "매번", "제시간 알림(MN8)"),
-        ("no_record", "놓쳤을 때만", "30분 안에 기록이 없을 때"),
+        ("no_record", "약을 안 먹었을 때만", "30분 안에 기록이 없을 때"),
         ("risk_card", "위험 카드"),
         ("daily_summary", "하루 요약"),
         ("visit", "진료 알림"),

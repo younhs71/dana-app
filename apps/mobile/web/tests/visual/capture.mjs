@@ -171,6 +171,91 @@ await branch('OGI·OGS·OGW', async () => {
   await click('다음')
   await shot('OGW')
 })
+// IDN-4(B4 v4.58): Google 주소로 가족 초대. &invite=… 는 고정 답(data/addressInvites.ts demoAddressInvites)
+const toList = async (q) => {
+  await toOP5a(q)
+  await page.getByTestId('OP5a-alone').click()
+  await click('시작하기')
+  await page.waitForTimeout(400)
+}
+// 카카오톡으로 가족 초대(B4 v4.60): 큰 버튼은 카톡, 작은 글은 다른 방법(F2g Google 주소 · QR)
+await branch('OP11g', async () => {
+  await toOP5a()
+  await page.getByTestId('OP5a-agree').click()
+  await page.getByTestId('OP5a-next').click()
+  await page.getByTestId('OP11-chip-엄마').click()
+  await shot('OP11g')
+})
+await branch('F2·F2g·F2c', async () => {
+  await toList()
+  await click('더보기')
+  await click('내 정보')
+  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X7L-invite').click()
+  await page.getByTestId('F2-agree-share').click()
+  await shot('F2')
+  await page.getByTestId('F2-other').click()
+  await page.getByTestId('F2g-email').fill('seoyeon@gmail.com')
+  await shot('F2g')
+  await page.getByTestId('F2g-next').click()
+  await shot('F2c')
+})
+await branch('OF1a', async () => {
+  // 보호자가 등록한 어른의 본인 폰
+  await fresh()
+  await toO03()
+  await click('보호자예요')
+  await click('다음')
+  await page.getByTestId('OG1-agree').click()
+  await click('제가 먼저 시작할게요')
+  await page.getByTestId('OG1-next').click()
+  await click('다른 가족')
+  for (const id of ['OGN-next', 'OP1-next', 'OP2-chip-female', 'OP2-next', 'OP7-unknown', 'MN1-later'])
+    await page.getByTestId(id).click()
+  await click('모두 동의해요')
+  await page.getByTestId('OP5a-next').click()
+  await page.getByTestId('OP11-later').click()
+  await shot('OF1a')
+})
+await branch('X7Lw', async () => {
+  await toList('&invite=wait')
+  await click('더보기')
+  await click('내 정보')
+  await page.getByText('연결 관리').first().click()
+  await page.getByTestId('X7L-cancel').waitFor()
+  await shot('X7Lw')
+})
+await branch('AC1f', async () => {
+  await toList('&account=off')
+  await click('더보기')
+  await click('내 정보')
+  await page.getByText('연결 관리').first().click()
+  await page.waitForTimeout(200)
+  await page.getByTestId('X7L-invite').click()
+  await page.getByTestId('AC1-agree').click()
+  await shot('AC1f')
+})
+await branch('ACK', async () => {
+  await toList('&invite=ack')
+  await shot('ACK')
+})
+await branch('XMC', async () => {
+  await toList('&invite=pick')
+  await shot('XMC')
+})
+await branch('OGA·OGAw', async () => {
+  await toList('&invite=in')
+  await shot('OGA')
+  await page.getByTestId('OGA-accept').click()
+  await page.getByText('확인하면 연결돼요').first().waitFor()
+  await shot('OGAw')
+})
+await branch('XM', async () => {
+  await toList('&invite=choose')
+  await page.getByTestId('OGA-accept').click()
+  await page.getByTestId('XM-next').waitFor()
+  await shot('XM')
+})
 await page.evaluate(() => localStorage.removeItem('dana.settings'))
 await branch('O03a·O03b', async () => {
   await fresh()
@@ -195,6 +280,7 @@ await branch('OG2', async () => {
 await branch('OGL', async () => {
   // 명세 v4.21: 가족초대 링크로 열면 O03 · OG1 없이 OGL부터
   await fresh('&link=demo-link')
+  await page.getByTestId('OGL-name').fill('서연')
   await shot('OGL')
 })
 
@@ -305,7 +391,7 @@ await click('엄마', true)
 await page.getByTestId('OP11-agree-share').click()
 await shot('OP11')
 await branch('OP11q', async () => {
-  await click('카카오톡 · QR로 초대')
+  await page.getByTestId('OP11-other').click()
   await page.waitForTimeout(400)
   await shot('OP11q')
   await click('다음')
@@ -540,6 +626,17 @@ await branch('X7p·X7·X7c·X7a·X7d·X7t', async () => {
   await shot('TPY')
   await tid('TPY-close')
   await click('뒤로')
+  // 명세 v4.57: 프로필 항목마다 따로 화면
+  for (const [row, id] of [
+    ['cond', 'X7h'],
+    ['consent', 'X7s'],
+    ['export', 'X7x'],
+    ['erase', 'X7e'],
+  ]) {
+    await tid(`X7p-${row}`)
+    await shot(id)
+    await click('뒤로')
+  }
   // C-1 재결정(12/13): 내 캐릭터는 남을 챙길 때만 — 있으면 찍는다
   if (await page.getByTestId('X7p-face').count()) {
     await tid('X7p-face')

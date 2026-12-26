@@ -7,6 +7,7 @@ import hashlib
 import secrets
 import uuid
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, object_session
@@ -25,7 +26,7 @@ LIFE_TIME_DEFAULTS = {
     "bedtime": time(22, 0),
 }
 # 방 구조 · 보호자 역할 설계 v4.0 2.1(희성님 12/19 01:36): 보호자 처음 값은 모든 환자 유형이 같다 —
-# 대신 적기 켬(manage) · 알림 받기 '놓쳤을 때만'(no_record 30분, on_time 끔) · 알림 방식 푸시(alert_pref.style 기본)
+# 대신 적기 켬(manage) · 알림 받기 '약을 안 먹었을 때만'(no_record 30분, on_time 끔) · 방식 푸시(alert_pref.style 기본)
 ALERT_DEFAULTS = (
     ("on_time", False),
     ("no_record", True),
@@ -261,18 +262,39 @@ def role_fixed(db: Session, actor: Actor, target: str | None = None) -> str | No
     return None
 
 
+def need_account(db: Session, actor: Actor) -> None:
+    """설계 v4.1 P-7: 스위치 family_requires_account가 켜지면 가족(보호자)을 부르는 사람도 가입돼 있어야 한다.
+    새 초대를 만들 때만 본다 — 이미 이어진 가족과 아이 폰 연결(QR · 코드)은 그대로(IT-AC-030E)"""
+    if knobs.value(db, "family_requires_account") != 1:
+        return
+    from . import identity
+
+    if not identity.status(db, actor)["linked"]:
+        raise errors.fail(errors.NEED_ACCOUNT)
+
+
+def need_share(db: Session, person_id: str, now: datetime) -> None:
+    """보호자 폰 초대 앞의 동의: ④(초대마다, 30분 안) + 가족과 나누기 동의(share · sensitive …, 설계 v4.1 R-08).
+    (인트로 '혼자만 볼게요'인 채 초대하면 연결은 되고 기록은 못 올라가던 결함, 12/19 원인 분석)"""
+    if not _share_consent_fresh(db, person_id, now) or not _patient_consent_ok(db, person_id):
+        raise errors.fail(errors.NEED_SHARE_CONSENT)
+
+
 def create_invite(
-    db: Session, actor: Actor, person_id: str, role: str, permission: str | None, relation: str | None = None
+    db: Session,
+    actor: Actor,
+    person_id: str,
+    role: str,
+    permission: str | None,
+    relation: str | None = None,
+    alert_mode: str | None = None,
 ) -> dict:
     if not actor.can_write(person_id, "invite"):
         raise errors.fail(errors.FORBIDDEN)
     now = rows.now()
-    if role == "guardian_phone" and not _share_consent_fresh(db, person_id, now):
-        raise errors.fail(errors.NEED_SHARE_CONSENT)
-    # 설계 v4.1 R-08: 가족과 나누기 동의(share · sensitive …)가 '동의함'이어야 보호자 폰 초대를 만든다
-    # (인트로 '혼자만 볼게요'인 채 초대하면 연결은 되고 기록은 못 올라가던 결함, 12/19 원인 분석)
-    if role == "guardian_phone" and not _patient_consent_ok(db, person_id):
-        raise errors.fail(errors.NEED_SHARE_CONSENT)
+    if role == "guardian_phone":
+        need_account(db, actor)
+        need_share(db, person_id, now)
     link = secrets.token_urlsafe(32)
     code = _free_code(db, now)
     iid = _new_id()
@@ -293,6 +315,8 @@ def create_invite(
         "kind": "family",
         # G1 웹 페이지가 코드를 같이 보여 준다(E: 봉투 키 암호문, 10분)
         "code": code,
+        # F2 약 알림: 마지막 확인 때 처음 값으로 쓴다
+        "alert_mode": (alert_mode or "missed") if role == "guardian_phone" else None,
     }
     rows.check_enums("invite", values)
     rows.insert(db, "invite", values, actor_person=actor.person_id, actor_device=actor.device_id)
@@ -331,6 +355,30 @@ def renew_code(db: Session, actor: Actor, invite_id: str) -> dict:
     return {"invite_id": str(row.id), "code": code, "code_expires_at": rows.to_json("timestamptz", exp)}
 
 
+def renew_link(db: Session, actor: Actor, invite_id: str) -> dict:
+    """X7L [다시 보내기]: 같은 초대에 새 링크, 기한도 새로 센다. 앞에 보낸 링크와 코드는 못 쓴다
+    (서버에는 링크의 해시만 있어 같은 링크를 다시 줄 수 없고, 잘못 보낸 링크를 막는 길이기도 하다)"""
+    inv = TABLES["invite"]
+    row = db.execute(sa.select(inv).where(inv.c.id == invite_id, inv.c.via == "link")).first()
+    if row is None or row.status != "open" or not actor.can_write(str(row.person_id), "invite"):
+        raise errors.fail(errors.INVITE_NOT_FOUND)
+    if row.role == "guardian_phone" and not _patient_consent_ok(db, str(row.person_id)):
+        raise errors.fail(errors.NEED_SHARE_CONSENT)
+    link = secrets.token_urlsafe(32)
+    exp = rows.now() + timedelta(days=link_days(db))
+    rows.update(
+        db,
+        "invite",
+        str(row.id),
+        {"link_hash": _h(link), "link_expires_at": exp, "code_hash": None, "code_expires_at": None, "code": None},
+        version=row.version,
+        actor_person=actor.person_id,
+        actor_device=actor.device_id,
+        person_id=str(row.person_id),
+    )
+    return {"invite_id": str(row.id), "link_token": link, "link_expires_at": rows.to_json("timestamptz", exp)}
+
+
 def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
     """G1 웹 페이지(`/i/{토큰}`, 명세 v4.21 · 정의 v4.2 1장): 살아 있는 초대면 (역할, 6자리 코드).
     코드가 지났으면 같은 초대에 새 코드(10분)를 만든다. 링크가 지났거나 쓴 초대면 None.
@@ -358,25 +406,6 @@ def page_code(db: Session, link_token: str) -> tuple[str, str] | None:
         return str(row.role), code
 
 
-def preview_invite(db: Session, link_token: str) -> dict:
-    """OGL(받은 링크): 받아들이기 전에 '○○ 님이 보호자로 불렀어요' · 관계 · 할 수 있는 일을 보여 주려고 읽기만 한다.
-    초대는 쓰지 않고 틀린 횟수도 세지 않는다. 링크를 가진 사람만 본다(링크가 곧 열쇠). 없거나 지났으면 INVITE_*."""
-    inv = TABLES["invite"]
-    now = rows.now()
-    with bypass(db):
-        row = db.execute(sa.select(inv).where(inv.c.link_hash == _h(link_token))).first()
-        if row is None or row.status != "open":
-            raise errors.fail(errors.INVITE_NOT_FOUND)
-        if rows._aware(row.link_expires_at) <= now:
-            raise errors.fail(errors.INVITE_EXPIRED)
-        return {
-            "role": str(row.role),
-            "person_name": _name(db, str(row.person_id)),
-            "relation": getattr(row, "guardian_name", None) or "",
-            "permission": row.permission or "",
-        }
-
-
 # 기기별 코드 실패(D-070): 기기 줄에 둔다. 5번 틀리면 6번째부터 10분 잠금(UT-OGC-12)
 def _fail_window(device: Device, now: datetime) -> int:
     since = device.code_fail_since
@@ -398,16 +427,99 @@ def _count_fail(db: Session, device: Device, now: datetime) -> None:
     db.commit()  # 아래에서 오류로 끝나도 셈은 남게
 
 
-def accept_invite(
-    db: Session,
-    actor: Actor,
-    device: Device,
-    *,
-    link_token: str | None,
-    code: str | None,
-    me: dict | None,
-    expect: str | None = None,
-) -> dict:
+def join_patient(db: Session, actor: Actor, device: Device, target: str) -> None:
+    """사람 없는 폰을 환자(target) 본인 폰으로 잇는다. 코드 · 링크 초대와 Google 주소 초대가 같이 쓴다"""
+    actor.grant(db, target, "self")
+    actor.person_id = target
+    # R6 확인(K1 '가족이'): 보호자가 아이를 만든 뒤에 자기 이름을 적었으면 관계의 부르는 말이 비어 있다 → 지금 채움
+    with bypass(db):
+        backfill_guardian_names(db, actor.device_id, target)
+    set_session(db, person_ids=set(actor.allowed), me=target, device=actor.device_id)
+    attach_device(db, device, target, "patient_phone")
+    # 설계 v4.0 1.1 ④: 보호자만 가입해 만든 '가상 환자'(폰 없음)에 본인 폰이 붙으면 같은 사람 · 같은 방이 이어지고
+    # 그때부터 본인 폰(own)이다(새 사람을 만들지 않음). 아이 폰(child)은 그대로
+    p = TABLES["person"]
+    with bypass(db):
+        cur = db.execute(sa.select(p).where(p.c.id == target)).first()
+        if cur is not None and cur.phone_kind == "none":
+            rows.update(
+                db,
+                "person",
+                target,
+                {"phone_kind": "own"},
+                version=cur.version,
+                actor_person=target,
+                actor_device=actor.device_id,
+                person_id=target,
+            )
+
+
+def new_guardian(db: Session, actor: Actor, device: Device, me: dict | None, relation: str | None) -> str:
+    """초대로 처음 들어온 보호자 폰의 '나'. R-03: 이름은 이어진 뒤 OGM에서 — 그때까지 초대의 관계(없으면 '보호자')"""
+    me = {**(me or {}), "display_name": (me or {}).get("display_name") or relation or "보호자"}
+    mid = me.get("id") or _new_id()
+    mine = create_person(db, actor, {**me, "id": mid, "relation": "self", "phone_kind": "own"}, guardian_id=mid)
+    attach_device(db, device, mine, "guardian_phone")
+    return mine
+
+
+def link_guardian(db: Session, actor: Actor, target: str, permission: str, relation: str | None) -> None:
+    """actor(보호자)를 target(환자)에 잇는다: 챙김 관계 · 알림 기본값 · 환자 방 '엄마가 함께해요' 한 줄"""
+    cl = TABLES["care_link"]
+    actor.grant(db, target, permission)
+    with bypass(db):
+        old = db.execute(sa.select(cl).where(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)).first()
+    if old is None:
+        _sub(
+            db,
+            actor,
+            "care_link",
+            {
+                "person_id": target,
+                "guardian_id": actor.person_id,
+                "permission": permission,
+                "guardian_name": relation or _name(db, str(actor.person_id)),
+            },
+        )
+    else:
+        rows.update(
+            db,
+            "care_link",
+            str(old.id),
+            {
+                "permission": permission,
+                "deleted_at": None,
+                "guardian_name": relation or _name(db, str(actor.person_id)),
+            },
+            version=old.version,
+            actor_person=actor.person_id,
+            actor_device=actor.device_id,
+            person_id=target,
+        )
+    # 초대로 들어온 보호자도 알림을 받는다(전에는 직접 등록한 보호자만 기본값이 있어 푸시가 가지 않았다)
+    alert_defaults(db, actor, target, str(actor.person_id))
+    # 명세 v4.28 #11: 환자 방에 '엄마가 함께해요'(새로 이어졌거나 빠졌다 다시 이어질 때만)
+    if old is None or old.deleted_at is not None:
+        from . import record_lines
+        from .josa import josa
+
+        call = relation or _name(db, str(actor.person_id)) or "가족"
+        with bypass(db):
+            record_lines.post(
+                db,
+                target,
+                "link_on",
+                actor_person=actor.person_id,
+                actor_device=actor.device_id,
+                what=josa(call, "가"),
+            )
+
+
+def find_invite(
+    db: Session, device: Device, *, link_token: str | None, code: str | None, expect: str | None = None
+) -> Any:
+    """링크나 6자리 코드로 열린 초대를 찾는다(OGL · OG2). 링크가 곧 열쇠이고, 코드는 틀린 횟수를 센다.
+    없거나 쓴 초대는 INVITE_NOT_FOUND, 기한이 지났으면 INVITE_EXPIRED."""
     inv = TABLES["invite"]
     now = rows.now()
     if code is not None:
@@ -429,110 +541,31 @@ def accept_invite(
         raise errors.fail(errors.INVITE_NOT_FOUND)
     if expired:
         raise errors.fail(errors.INVITE_EXPIRED)
+    return row
+
+
+CHILD_AGE = 14  # 만 14세 미만(법정대리인 동의 기준, DEC-019)과 같은 나이
+
+
+def joins_at_once(db: Session, row: Any) -> bool:
+    """14세 미만 아이 폰 연결만 보낸 쪽 확인 없이 바로 잇는다(명세 v4.54). 나머지는 invites_account.accept_link"""
+    if row.role != "patient_phone":
+        return False
+    p = TABLES["person"]
+    with bypass(db):
+        kid = rows.open_row(db, "person", db.execute(sa.select(p).where(p.c.id == row.person_id)).one())
+    if kid["phone_kind"] != "child":
+        return False
+    return kid["birth_year"] is None or rows.now().year - kid["birth_year"] < CHILD_AGE
+
+
+def accept_child_phone(db: Session, actor: Actor, device: Device, row: Any) -> dict:
+    """아이 폰: 보호자가 옆에서 QR · 코드로 잇는다. 초대를 쓰고 바로 연결"""
+    if actor.person_id:
+        raise errors.fail(errors.PERSON_ALREADY)
+    now = rows.now()
     target = str(row.person_id)
-
-    if row.role == "patient_phone":
-        if actor.person_id:
-            raise errors.fail(errors.PERSON_ALREADY)
-        actor.grant(db, target, "self")
-        actor.person_id = target
-        # R6 확인(K1 '가족이'): 보호자가 아이를 만든 뒤에 자기 이름을 적었으면 관계의 부르는 말이 비어 있다 → 지금 채움
-        with bypass(db):
-            backfill_guardian_names(db, actor.device_id, target)
-        set_session(db, person_ids=set(actor.allowed), me=target, device=actor.device_id)
-        attach_device(db, device, target, "patient_phone")
-        # 설계 v4.0 1.1 ④: 보호자만 가입해 만든 '가상 환자'(폰 없음)에 본인 폰이 붙으면 같은 사람 · 같은 방이 이어지고
-        # 그때부터 본인 폰(own)이다(새 사람을 만들지 않음). 아이 폰(child)은 그대로
-        p = TABLES["person"]
-        with bypass(db):
-            cur = db.execute(sa.select(p).where(p.c.id == target)).first()
-            if cur is not None and cur.phone_kind == "none":
-                rows.update(
-                    db,
-                    "person",
-                    target,
-                    {"phone_kind": "own"},
-                    version=cur.version,
-                    actor_person=target,
-                    actor_device=actor.device_id,
-                    person_id=target,
-                )
-    else:
-        # R-02: 이어진 보호자 폰(다른 환자) · 환자 폰은 보호자로 잇지 않는다
-        fixed = role_fixed(db, actor, target)
-        if fixed:
-            raise errors.fail(errors.ROLE_FIXED, role=fixed)
-        # R-08: 환자의 가족과 나누기 동의가 살아 있을 때만 잇는다(동의 없이 연결만 되는 길 없음)
-        with bypass(db):
-            shared = _patient_consent_ok(db, target)
-        if not shared:
-            raise errors.fail(errors.NEED_SHARE_CONSENT)
-        relation = getattr(row, "guardian_name", None)
-        cl = TABLES["care_link"]
-        if actor.person_id:
-            from . import access
-
-            with bypass(db):
-                pair = sa.and_(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)
-                old = db.execute(sa.select(cl).where(pair)).first()
-            # D-695-01 · R-02: 이미 이 환자와 이어진 보호자 폰이 같은 환자의 두 번째 초대(다른 관계)를 열면
-            # 관계를 덮지 않고 안내만 한다(초대는 쓰지 않은 채로 둔다)
-            if old is not None and old.deleted_at is None and access.PAIR_RULE and str(target) != actor.person_id:
-                raise errors.fail(errors.ROLE_FIXED, role="보호자")
-        if not actor.person_id:
-            # R-03: 이름은 이어진 뒤 OGM에서 받는다 — 그때까지 초대의 관계(없으면 '보호자')로
-            me = {**(me or {}), "display_name": (me or {}).get("display_name") or relation or "보호자"}
-            mid = me.get("id") or _new_id()
-            mine = create_person(db, actor, {**me, "id": mid, "relation": "self", "phone_kind": "own"}, guardian_id=mid)
-            attach_device(db, device, mine, "guardian_phone")
-        actor.grant(db, target, row.permission or "manage")
-        with bypass(db):
-            old = db.execute(sa.select(cl).where(cl.c.guardian_id == actor.person_id, cl.c.person_id == target)).first()
-        if old is None:
-            _sub(
-                db,
-                actor,
-                "care_link",
-                {
-                    "person_id": target,
-                    "guardian_id": actor.person_id,
-                    "permission": row.permission or "manage",
-                    "guardian_name": relation or _name(db, str(actor.person_id)),
-                },
-            )
-        else:
-            rows.update(
-                db,
-                "care_link",
-                str(old.id),
-                {
-                    "permission": row.permission or "manage",
-                    "deleted_at": None,
-                    "guardian_name": relation or _name(db, str(actor.person_id)),
-                },
-                version=old.version,
-                actor_person=actor.person_id,
-                actor_device=actor.device_id,
-                person_id=target,
-            )
-        # 초대로 들어온 보호자도 알림을 받는다(전에는 직접 등록한 보호자만 기본값이 있어 푸시가 가지 않았다)
-        alert_defaults(db, actor, target, str(actor.person_id))
-        # 명세 v4.28 #11: 환자 방에 '엄마가 함께해요'(새로 이어졌거나 빠졌다 다시 이어질 때만)
-        if old is None or old.deleted_at is not None:
-            from . import record_lines
-            from .josa import josa
-
-            call = relation or _name(db, str(actor.person_id)) or "가족"
-            with bypass(db):
-                record_lines.post(
-                    db,
-                    target,
-                    "link_on",
-                    actor_person=actor.person_id,
-                    actor_device=actor.device_id,
-                    what=josa(call, "가"),
-                )
-
+    join_patient(db, actor, device, target)
     with bypass(db):
         rows.update(
             db,
@@ -548,17 +581,13 @@ def accept_invite(
     # D-758-02: 코드로 이을 때도 받자마자 환자 이름을 알게(받기가 끝나기 전에도 OGM '○○ 님' 자리)
     with bypass(db):
         out["person_name"] = _name(db, target)
-    if row.role == "guardian_phone":
-        out["relation"] = getattr(row, "guardian_name", None) or ""
-    if row.role == "patient_phone":
         # I-047: 아이 폰이 K1을 그리기 전에 보호자 부르는 말을 바로 알게(받기가 끝나기 전에도 "엄마가")
         cl = TABLES["care_link"]
-        with bypass(db):
-            for r in db.execute(
-                sa.select(cl).where(cl.c.person_id == target, cl.c.deleted_at.is_(None)).order_by(cl.c.created_at)
-            ).all():
-                name = rows.open_row(db, "care_link", r).get("guardian_name")
-                if name:
-                    out["guardian_name"] = name
-                    break
+        for r in db.execute(
+            sa.select(cl).where(cl.c.person_id == target, cl.c.deleted_at.is_(None)).order_by(cl.c.created_at)
+        ).all():
+            name = rows.open_row(db, "care_link", r).get("guardian_name")
+            if name:
+                out["guardian_name"] = name
+                break
     return out

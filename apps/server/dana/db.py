@@ -2,8 +2,10 @@
 
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Any
 
 from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy.engine import ExceptionContext
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -48,7 +50,7 @@ def url() -> str:
 
 
 # Azure 나가는 길은 4분 놀린 TCP 연결을 말없이 버릴 수 있다. 그 연결을 다시 쓰면 pool_pre_ping부터 답이 없어
-# 몇 분을 기다리고, 폰은 20초 뒤 '인터넷에 연결되면 다시 눌러 주세요'를 띄운다(D-1226-01).
+# 몇 분을 기다릴 수 있다(예방. 12/26 밤 멈춤의 원인은 이것이 아니라 몰린 요청의 서로 막힘이었다 → crowd.py).
 # 그래서 4분이 되기 전에 새 연결로 바꾸고, 끊긴 길은 운영체제가 빨리 알게 한다.
 POOL_RECYCLE_S = 180
 PG_CONNECT = {
@@ -61,15 +63,16 @@ PG_CONNECT = {
 }
 
 
-@lru_cache
-def engine() -> Engine:
+def make_engine(**over: Any) -> Engine:
+    """연결 규칙(토큰 · 행위자 · RLS 정리)이 붙은 엔진. over로 풀 종류를 바꾼다(지켜보기 기록은 풀 없이)"""
     s = settings()
     u = url()
     kw: dict = {"pool_pre_ping": True}
     if not u.startswith("sqlite"):
-        kw.update(pool_size=2, max_overflow=2, pool_recycle=POOL_RECYCLE_S)
+        if not over:
+            kw.update(pool_size=2, max_overflow=2, pool_recycle=POOL_RECYCLE_S)
         kw["connect_args"] = dict(PG_CONNECT)
-    eng = create_engine(u, **kw)
+    eng = create_engine(u, **(kw | over))
     if s.uses_managed_identity:
         from azure.identity import ManagedIdentityCredential
 
@@ -100,6 +103,19 @@ def engine() -> Engine:
                 pass
 
     return eng
+
+
+@lru_cache
+def engine() -> Engine:
+    eng = make_engine()
+    event.listen(eng, "handle_error", _tell_watch)
+    return eng
+
+
+def _tell_watch(ctx: ExceptionContext) -> None:
+    from .watch import watch  # 서로 부르는 모듈이라 쓸 때 읽는다
+
+    watch.db_error(ctx)
 
 
 @lru_cache
