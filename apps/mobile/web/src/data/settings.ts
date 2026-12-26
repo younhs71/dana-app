@@ -53,6 +53,9 @@ export const SETTING_DEFAULTS = {
   care_horizon_days: 8,
   med_end_days_before: 3,
   phone_keep_days: 90,
+  // 앱/프로필 초기화(데이터 사전 v4.32): 오래 안 쓴 기록 지우기. 지우는 일은 서버만 하고 앱은 동의 문구에만 쓴다
+  idle_days: 365,
+  idle_notice_days: 30,
 } as const
 
 type Defaults = typeof SETTING_DEFAULTS
@@ -86,6 +89,8 @@ export const PLACEHOLDERS: Record<string, NumKey> = {
   late_hours: 'late_record_hours',
   early_hours: 'early_record_hours',
   end_days: 'med_end_days_before',
+  idle_days: 'idle_days',
+  idle_notice: 'idle_notice_days',
 }
 
 const SAVED = 'dana.settings'
@@ -169,6 +174,11 @@ export function useSetting<K extends SettingKey>(k: K): SettingValue<K> {
 export function fillText(template: string, extra: Record<string, string | number> = {}): string {
   return template.replace(/\{([a-z_]+)\}/g, (all, name: string) => {
     if (name in extra) return String(extra[name])
+    if (name === 'idle_span') {
+      // 동의 문구 '1년 동안 쓰지 않으면'(서버 knobs.fill과 같은 규칙)
+      const days = current().idle_days
+      return days % 365 === 0 ? `${days / 365}년` : `${days}일`
+    }
     const key = PLACEHOLDERS[name]
     return key ? String(current()[key]) : all
   })

@@ -8,14 +8,14 @@
 내리기(downgrade)는 새 표가 비어 있을 때만 한다(실사용 데이터 보호).
 
 Revision ID: 0065
-Revises: 0062
+Revises: 0063
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0065"
-down_revision = "0062"
+down_revision = "0063"
 branch_labels = None
 depends_on = None
 

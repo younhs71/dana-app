@@ -383,6 +383,36 @@ def ping(db: Session, guardians: set[str]) -> int:
     return sent
 
 
+def phones_of(db: Session, people: set[str], skip_device: str | None = None) -> list[tuple[str, str]]:
+    """이 사람들 폰의 (기기, 푸시 주소). 지우기는 폰을 먼저 풀고 주소를 비우므로 그 전에 모아 둔다"""
+    out = []
+    for dev in db.query(Device).filter(
+        Device.person_id.in_(people), Device.push_token.is_not(None), Device.revoked_at.is_(None)
+    ):
+        if str(dev.id) == skip_device:
+            continue
+        try:
+            keys = crypto.keys_for(db, str(dev.person_id), create=False)
+            token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
+        except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
+            continue
+        out.append((str(dev.id), token))
+    return out
+
+
+def signal(db: Session, phones: list[tuple[str, str]]) -> int:
+    """모아 둔 폰들에 '받아 가라' 신호(내용 없음). 지운 뒤 커밋하고 부른다"""
+    send = push.sender()
+    if not send:
+        return 0
+    sent = 0
+    for device_id, token in phones:
+        ok = bool(send(token))
+        sent += 1 if ok else 0
+        history.push_logged(db, device_id, "sync", ok, push.reason_of(send) or ("ok" if ok else "fail"))
+    return sent
+
+
 def ping_closed(db: Session, closed: dict[str, list[str]], skip_device: str) -> int:
     """⑧(A3, 와이어프레임 F1-2): 보호자가 대신 적어 닫은 물음 · 보낸 응원(D-1226-10)을 그 사람 폰에 바로 알린다.
 

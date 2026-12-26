@@ -76,6 +76,7 @@ import { accountMessage, KeepHere, takeOver } from './Account'
  */
 type Step =
   | 'O00'
+  | 'O00e'
   | 'O00r'
   | 'O01'
   | 'O02'
@@ -165,9 +166,11 @@ export function Onboarding(props: {
   pendingLink?: () => Promise<string | null>
   /** F-03: 관리자가 해제한 폰이면 O00r(주황 안내 한 줄) */
   revoked?: boolean
+  /** 앱/프로필 초기화를 끝낸 폰이면 O00e(명세 v4.81) */
+  fresh?: boolean
   /** IDN-2: 기기 열쇠를 잃은 폰의 사람 id(사본은 남아 있음) → 첫 화면 대신 쓰던 기록 불러오기(O03g) */
   lost?: string | null
-  /** O00r에서 '시작하기' — 해제 표시를 지운다 */
+  /** O00r · O00e에서 '시작하기' — 표시를 지운다 */
   onRestart?: () => void
   /**
    * D-B6-06 GM4 '＋ 챙길 사람 더하기': 가입된 보호자 폰에서 OGN부터 사람 하나를 더 등록한다.
@@ -195,9 +198,11 @@ export function Onboarding(props: {
           ? 'OGC'
           : props.lost
             ? 'O03g'
-            : props.revoked
-              ? 'O00r'
-              : 'O00',
+            : props.fresh
+              ? 'O00e'
+              : props.revoked
+                ? 'O00r'
+                : 'O00',
   )
   const [trail, setTrail] = useState<Step[]>(!adding && !props.link && props.lost ? ['O03'] : [])
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
@@ -445,7 +450,7 @@ export function Onboarding(props: {
   const now = useRef(step)
   now.current = step
   useEffect(() => {
-    if (adding || props.link || props.revoked) return
+    if (adding || props.link || props.revoked || props.fresh) return
     const early = () => ['O00', 'O01', 'O02', 'O02b', 'O03', 'O03g'].includes(now.current)
     void (async () => {
       if (!(await app.account.available())) return
@@ -676,6 +681,7 @@ export function Onboarding(props: {
   function body() {
     switch (step) {
       case 'O00':
+      case 'O00e':
       case 'O00r':
         // O00r(F-03): 해제된 폰 — 주황 안내 한 줄만(빨강 아님), 버튼은 O00과 같다
         return (
@@ -695,10 +701,16 @@ export function Onboarding(props: {
               <img className="wordmark-pic" src={wordmarkPic} alt="다나 DANA" />
               <img className="emblem-pic" src={emblemPic} alt="" aria-hidden />
               <p className="line1">
-                약은 꼬박꼬박,
-                <br />몸 상태는 바로바로.
+                {step === 'O00e' ? (
+                  '모두 지웠어요'
+                ) : (
+                  <>
+                    약은 꼬박꼬박,
+                    <br />몸 상태는 바로바로.
+                  </>
+                )}
               </p>
-              <p className="line2">매일 곁에서, 늘 함께</p>
+              <p className="line2">{step === 'O00e' ? '처음부터 다시 시작해요' : '매일 곁에서, 늘 함께'}</p>
               {/* 로그아웃된 폰에는 맞지 않는 말이라 뺌(희성님 12/25 22:15) */}
               {step === 'O00' && <p className="line3">가입 없이 바로 시작해요</p>}
               {step === 'O00r' && (

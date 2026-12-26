@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, erase, errors, invites_account, people, record_lines, rows
+from .. import alerts, erase, errors, idle, invites_account, people, record_lines, rows
 from ..access import Actor, bypass, current_actor, require_person
 from ..alerts import _guardian_name
 from ..db import get_db
@@ -388,9 +388,49 @@ def erase_person(
 ) -> dict:
     """X7 기록 모두 지우기: 바로 아무도 못 보고, 30일 뒤 실제로 지운다(보안설계서 10장)."""
     require_person(actor)
+    with bypass(db):
+        near = alerts.phones_of(db, erase._around(db, [str(person_id)]), actor.device_id)
     after = erase.erase(db, actor, str(person_id))
     db.commit()
+    alerts.signal(db, near)
+    db.commit()  # push_log
     return {"erase_after": rows.to_json("timestamptz", after)}
+
+
+class ResetIn(BaseModel):
+    # X7e2에서 '되살릴 수 없다는 것을 알아요'를 체크하고 눌렀다는 표시
+    confirm: Literal[True]
+    # X7e에서 본 '같이 지워져요' 사람들. 지금과 다르면 지우지 않고 FAM0017
+    together: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+
+
+@router.get("/me/reset")
+def reset_preview(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """X7e 앱/프로필 초기화 첫 확인에 보일 실제 값(읽기만)"""
+    return erase.reset_preview(db, actor)
+
+
+@router.post("/me/reset")
+def reset_me(body: ResetIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """X7e2 [모두 지우고 다시 시작]: 나와, 나 혼자 챙기던 폰 없는 환자 · 아이를 지운다. 되살리는 길은 없다"""
+    after, phones = erase.reset(db, actor, [str(x) for x in body.together])
+    db.commit()
+    alerts.signal(db, phones)
+    db.commit()  # push_log
+    return {"erase_after": rows.to_json("timestamptz", after)}
+
+
+@router.get("/me/left")
+def left_by(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """G5e: 챙기던 가족이 없어진 보호자 폰인가 · 기록을 지운 가족 이름"""
+    return erase.left_by(db, actor)
+
+
+@router.post("/me/opened", status_code=204)
+def opened(device: Device = Depends(current_device), db: Session = Depends(get_db)) -> None:
+    """앱 화면을 열었다(FR-PLT-022). 푸시로 저절로 깨어난 것은 부르지 않는다"""
+    idle.opened(db, device)
+    db.commit()
 
 
 @router.get("/people/{person_id}/phones")

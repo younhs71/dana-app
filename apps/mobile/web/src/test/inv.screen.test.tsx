@@ -63,7 +63,9 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
 
   it('UT-O03a-V08: 오류 문구 — 틀림 · 지남 · 이미 씀은 한 문구, 이미 쓰는 폰, 5번 틀림이면 버튼 꺼짐', async () => {
     expect(TRANSFER_ERRORS.DEV0004).toBe('번호가 맞지 않거나 시간이 지났어요')
-    expect(TRANSFER_ERRORS.FAM0002).toBe('이 폰은 이미 쓰고 있어요. 더보기 › 처음부터 다시 한 뒤 옮겨 주세요')
+    expect(TRANSFER_ERRORS.FAM0002).toBe(
+      '이 폰은 이미 쓰고 있어요. 더보기 › 프로필 › 앱/프로필 초기화를 한 뒤 옮겨 주세요',
+    )
     const claim = vi
       .fn()
       .mockRejectedValueOnce(new TransferError(TRANSFER_ERRORS.DEV0004, 'DEV0004'))

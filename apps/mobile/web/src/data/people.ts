@@ -50,17 +50,35 @@ export interface People {
   phoneInfo(personId: string): Promise<PhoneInfo | null>
   /** X7 기록 모두 지우기. 바로 아무도 못 보고, 돌려준 시각(30일 뒤)에 서버가 실제로 지운다 */
   erase(personId: string): Promise<string>
+  /** X7e 앱/프로필 초기화: 지워질 것의 실제 값(읽기만) */
+  resetPreview(): Promise<ResetPreview>
+  /** X7e2 모두 지우고 다시 시작. together: 화면에서 본 '같이 지워지는 사람' — 그새 달라졌으면 ResetChanged */
+  reset(together: string[]): Promise<string>
+  /** G5e: 챙기던 가족이 없어진 보호자 폰인가 · 기록을 지운 가족 이름(없으면 null). 서버에 닿지 않으면 null */
+  left(): Promise<{ guardian: boolean; name: string | null } | null>
+  /** 사람이 앱을 열었다(오래 안 쓴 기록 규칙, FR-PLT-022) */
+  opened(): Promise<void>
+}
+
+export interface ResetPreview {
+  meds: number
+  family: string[]
+  together: { person_id: string; name: string; phone: boolean }[]
+  erase_after: string
 }
 
 /** 가족 권한·지우기 실패를 화면 문구로(서버 코드 → 말) */
 export const FAMILY_ERRORS: Record<string, string> = {
   FAM0007: '같이 기록하는 가족이 한 명은 있어야 해요. 다른 가족을 먼저 같이 기록으로 바꿔 주세요',
   FAM0008: '혼자 챙기는 사람이 있어요. 그 사람을 먼저 지우거나 다른 가족이 같이 기록하게 해 주세요',
+  FAM0017: '그새 같이 지워질 가족이 바뀌었어요. 지워질 것을 다시 확인해 주세요',
   FAM0009: '이미 빠진 가족이에요',
   COM0002: '이 일은 본인이나 같이 기록하는 가족만 할 수 있어요',
 }
 
 export class FamilyError extends Error {}
+/** 앱/프로필 초기화: 확인 화면을 본 뒤 같이 지워질 사람이 바뀜(FAM0017) */
+export class ResetChanged extends FamilyError {}
 
 export interface PushTest {
   ok: boolean
@@ -132,6 +150,31 @@ export function serverPeople(call: Call, store: Store): People {
     },
     async removeGuardian(personId, guardianId) {
       await family(call, store, 'DELETE', `/v1/people/${personId}/guardians/${guardianId}`)
+    },
+    async resetPreview() {
+      const r = await call<ResetPreview>({ method: 'GET', path: '/v1/me/reset' }).catch(() => null)
+      if (r?.status !== 200 || !r.data) throw failOf(r)
+      return r.data
+    },
+    async reset(together) {
+      const r = await call<{ erase_after?: string; code?: string }>({
+        method: 'POST',
+        path: '/v1/me/reset',
+        body: { confirm: true, together },
+      }).catch(() => null)
+      if (r?.data?.code === 'FAM0017') throw new ResetChanged(FAMILY_ERRORS.FAM0017)
+      if (r?.status !== 200) throw failOf(r)
+      return String(r.data?.erase_after ?? '')
+    },
+    async left() {
+      const r = await call<{ guardian: boolean; name: string | null }>({ method: 'GET', path: '/v1/me/left' }).catch(
+        () => null,
+      )
+      return r?.status === 200 ? r.data : null
+    },
+    async opened() {
+      const r = await call({ method: 'POST', path: '/v1/me/opened' }).catch(() => null)
+      if (r?.status !== 204) throw failOf(r)
     },
     async alertStyle(personId) {
       const r = await call<{ style?: string }>({ method: 'GET', path: `/v1/people/${personId}/alert-style` }).catch(
@@ -245,21 +288,22 @@ async function syncStep(store: Store) {
 }
 
 /** 동의 문구 판(data/consentText.ts). 문구가 바뀌면 올린다 */
-export const CONSENT_TEXT_VERSION = 'dana-1.3-2026-12-26'
+export const CONSENT_TEXT_VERSION = 'dana-1.4-2026-12-26'
 
-/** D-029: 전화번호가 들어간 첫 문구 판(dana-1.0) 이후 판이면 번호를 적을 수 있다(1.1은 '안 해도 돼요'만 바뀜, 1.2는 사진 · 동영상을 받지 않는다는 줄만, 1.3은 프로필 사진 한 줄만 더함) */
+/** D-029: 전화번호가 들어간 첫 문구 판(dana-1.0) 이후 판이면 번호를 적을 수 있다(1.1은 '안 해도 돼요'만 바뀜, 1.2는 사진 · 동영상을 받지 않는다는 줄만, 1.3은 프로필 사진 한 줄만 더함, 1.4는 보관 기간 설명만 바뀜) */
 export function phoneTextOk(textVersion: unknown): boolean {
   return /^dana-1\./.test(String(textVersion ?? ''))
 }
 
 /**
- * 지금 동의 문구 판. 문구 속 기간 숫자(지우기 erase_days · 알림 보관 push_ttl_min)가 기본값이면 위 판 그대로(이미 동의한 사람은
+ * 지금 동의 문구 판. 문구 속 기간 숫자(지우기 erase_days · 알림 보관 push_ttl_min · 오래 안 쓴 기록 idle_days)가 기본값이면 위 판 그대로(이미 동의한 사람은
  * 다시 묻지 않는다), 하나라도 바뀌면 '-e60-p30'처럼 꼬리표가 붙어 판이 올라가고 다시 동의를 받는다. 서버 knobs.consent_suffix와 같은 규칙.
  */
 export function consentTextVersion(): string {
   let tail = ''
   if (setting('erase_days') !== SETTING_DEFAULTS.erase_days) tail += `-e${setting('erase_days')}`
   if (setting('push_ttl_min') !== SETTING_DEFAULTS.push_ttl_min) tail += `-p${setting('push_ttl_min')}`
+  if (setting('idle_days') !== SETTING_DEFAULTS.idle_days) tail += `-i${setting('idle_days')}`
   return CONSENT_TEXT_VERSION + tail
 }
 
@@ -351,6 +395,39 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
     return id
   }
   return {
+    async resetPreview() {
+      const mine = me.id ?? ''
+      const links = (await store.select('care_link', {})).filter((l) => !l.deleted_at && l.person_id !== l.guardian_id)
+      const people = await store.select('person', {})
+      const nameOf = (id: unknown) => String(people.find((p) => p.id === id)?.display_name ?? '')
+      const cared = links.filter((l) => l.guardian_id === mine).map((l) => String(l.person_id))
+      // 서버 reset_plan과 같은 규칙: 나 혼자 챙기는 폰 없는 환자 · 아이는 같이
+      const alone = cared.filter(
+        (id) =>
+          people.find((p) => p.id === id)?.phone_kind !== 'own' &&
+          !links.some((l) => l.person_id === id && l.guardian_id !== mine),
+      )
+      const gone = [mine, ...alone]
+      const meds = (await store.select('medication', {})).filter(
+        (m) => !m.deleted_at && gone.includes(String(m.person_id)),
+      )
+      return {
+        meds: meds.length,
+        family: [
+          ...links.filter((l) => l.person_id === mine).map((l) => String(l.guardian_name || nameOf(l.guardian_id))),
+          ...cared.filter((id) => !alone.includes(id)).map(nameOf),
+        ],
+        together: alone.map((id) => ({
+          person_id: id,
+          name: nameOf(id),
+          phone: people.find((p) => p.id === id)?.phone_kind === 'child',
+        })),
+        erase_after: new Date(now() + setting('erase_days') * 86_400_000).toISOString(),
+      }
+    },
+    reset: async () => new Date(now() + setting('erase_days') * 86_400_000).toISOString(),
+    left: async () => null,
+    opened: async () => undefined,
     async createMe(p) {
       me.id = await make(p, null)
       return me.id

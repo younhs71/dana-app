@@ -50,12 +50,12 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     ),
     "erase": (
         "탈퇴 뒤 지우기",
-        "'기록 모두 지우기' 뒤 서버에서 실제로 지우기까지(동의서 ① 속 숫자 — 바꾸면 약관 판이 올라가 다시 동의)",
-        "OP5a · 처리방침",
+        "초기화 뒤 서버에서 실제로 지우기까지 · 오래 안 쓴 기록(동의서 속 숫자 — 바꾸면 약관 판이 올라가 다시 동의)",
+        "OP5a · 처리방침 · 오래 안 쓴 기록 알림",
         "no",
         "security",
         "server",
-        ("erase_days", "push_ttl_min"),
+        ("erase_days", "push_ttl_min", "idle_days", "idle_notice_days"),
     ),
     "support_limits": (
         "문의 한도",
@@ -202,7 +202,10 @@ def _setting_value(db: Session, key: str) -> str:
             f"{kv('transfer_hours')}시간 · 1회 · {kv('code_tries')}번 틀리면 {kv('invite_code_minutes')}분 잠금"
             f" · 가족 도움 번호 {kv('family_transfer_minutes')}분"
         ),
-        "erase": f"{kv('erase_days')}일 뒤 지움 · 못 전한 알림 {kv('push_ttl_min')}분 뒤 버림",
+        "erase": (
+            f"{kv('erase_days')}일 뒤 지움 · 못 전한 알림 {kv('push_ttl_min')}분 뒤 버림"
+            f" · {kv('idle_days')}일 안 쓰면 {kv('idle_notice_days')}일 전 알리고 지움"
+        ),
         "support_limits": (
             f"보관 {kv('support_keep_days')}일 · 본문 {kv('support_body_max')}자 · 사진 {kv('support_photo_max')}장"
             f" · {kv('support_photo_mb')}MB"

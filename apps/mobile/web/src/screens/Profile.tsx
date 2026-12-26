@@ -199,7 +199,7 @@ const SEX: Record<string, string> = { male: '남자', female: '여자', m: '남�
 /** X7p 프로필(명세 v4.24): 머리 카드 / 내 정보 / 연결 / 기록과 동의 */
 export function Profile(props: {
   onBack: () => void
-  /** X7 기본 정보(이 사람). focus면 그 항목만 있는 화면(X7h · X7s · X7x · X7e) */
+  /** X7 기본 정보(이 사람). focus면 그 항목만 있는 화면(X7h · X7s · X7x) */
   info: (who: string, focus?: InfoFocus) => void
   face: () => void
   phones: () => void
@@ -207,6 +207,8 @@ export function Profile(props: {
   thisPhone: () => void
   /** X7g 계정(가입한 폰) */
   account?: () => void
+  /** X7e 앱/프로필 초기화 */
+  reset: () => void
   /** AC2 '예전 기록으로 가기' 뒤: 이 폰의 사람이 바뀌어 첫 화면으로 */
   onSwitched?: () => void
 }) {
@@ -275,9 +277,9 @@ export function Profile(props: {
     { title: '동의 다시 보기', sub: '개인정보 · 건강 정보', go: () => props.info(f.id, 'consent'), testid: 'consent' },
     { title: '내 기록 내보내기', sub: 'CSV · JSON', go: () => props.info(f.id, 'export'), testid: 'export' },
     {
-      title: '모든 기록 지우기',
-      sub: '확인을 두 번 받아요',
-      go: () => props.info(f.id, 'erase'),
+      title: '앱/프로필 초기화',
+      sub: '모든 데이터를 지우고 새로 가입해요',
+      go: props.reset,
       testid: 'erase',
       danger: true,
     },
