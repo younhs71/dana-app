@@ -25,14 +25,17 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.DeepLink
+import com.yoonmaru.dana.Knobs
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.account.GoogleAccount
+import com.yoonmaru.dana.account.KakaoAccount
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
 import com.yoonmaru.dana.dose.DoseActions
@@ -68,6 +71,9 @@ import org.json.JSONObject
 )
 class DanaCorePlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
+
+    /** 토큰은 따로: 동기화 · 사진 읽기가 오래 걸려도 화면의 서버 요청(계정 확인 등)이 줄 서지 않게 */
+    private val auth = Executors.newSingleThreadExecutor()
 
     /** IDN-2: 계정 고르기 창은 화면 스레드에서 연다(Credential Manager) */
     private val ui = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -108,6 +114,8 @@ class DanaCorePlugin : Plugin() {
                 // IDN-2(브리지 5판): Google 계정 고르기 accountSignIn · accountSilent · accountSignOut.
                 // account = 웹 클라이언트 ID가 들어 있어 실제로 쓸 수 있음(빈 APK면 false → 화면은 Google 버튼을 숨김)
                 .put("account", GoogleAccount.ready())
+                // 카카오 로그인 kakaoSignIn · kakaoUnlink(앱 키가 든 APK만 true → 아니면 화면은 카카오 버튼을 숨김)
+                .put("kakao", KakaoAccount.ready())
                 // IDN-2(C1 · C6): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않고 syncNow가 lost를 알려 줌
                 .put("lostGuard", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
@@ -168,13 +176,22 @@ class DanaCorePlugin : Plugin() {
         }
     }
 
-    /** FR-PLT-009 앱 추천하기: 정해진 글을 폰 공유 창으로(받는 앱은 사람이 고름) */
+    /** 정해진 글을 폰 공유 창으로(받는 앱은 사람이 고름). 가족 초대(FR-SHR-022)는 카카오톡을 바로 연다 */
     @PluginMethod
     fun shareText(call: PluginCall) {
         val text = call.getString("text")?.take(1_000) ?: return call.reject("text 필요")
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
+        }
+        // to=kakaotalk: 카카오톡이 바로 열려 받을 사람을 고른다. 없으면 아래 공유 창으로
+        if (call.getString("to") == "kakaotalk") {
+            try {
+                activity.startActivity(Intent(send).setPackage(KAKAOTALK))
+                return call.resolve()
+            } catch (e: ActivityNotFoundException) {
+                // 카카오톡이 없는 폰
+            }
         }
         try {
             activity.startActivity(Intent.createChooser(send, null))
@@ -195,6 +212,7 @@ class DanaCorePlugin : Plugin() {
         // D-107: 426은 연결 문제가 아니라 업데이트가 필요하다는 뜻 — 화면이 X14a로
         if (r.status == 426) return@background JSObject().put("updateRequired", true)
         require(r.status == 200) { "연결 안 됨" }
+        runCatching { if (Knobs.note(context, r.status, r.body)) AlarmScheduler.reschedule(context) }
         WebUpdater.check(context, r.body)
         val info = JSONObject(r.body)
         val min = info.optJSONObject("policy")?.optInt("min_native", 0) ?: 0
@@ -335,7 +353,17 @@ class DanaCorePlugin : Plugin() {
         GmsBarcodeScanning.getClient(act, opts).startScan()
             .addOnSuccessListener { call.resolve(JSObject().put("text", it.rawValue ?: "")) }
             .addOnCanceledListener { call.resolve(JSObject().put("cancelled", true)) }
-            .addOnFailureListener { call.resolve(JSObject().put("error", it.message ?: "scan")) }
+            .addOnFailureListener {
+                // 뒤로 가기로 닫은 것도 여기로 온다(취소 코드) → 실패 안내를 띄우지 않게 취소로
+                val code = (it as? MlKitException)?.errorCode
+                val out = JSObject().put("errorCode", code)
+                if (code == MlKitException.CODE_SCANNER_CANCELLED) {
+                    out.put("cancelled", true)
+                } else {
+                    out.put("error", it.message ?: "scan")
+                }
+                call.resolve(out)
+            }
     }
 
     /** 기기 토큰(Keystore 보관). 화면은 메모리에만 두고 fetch에 붙인다 */
@@ -344,7 +372,7 @@ class DanaCorePlugin : Plugin() {
         val refresh = call.getBoolean("refresh", false) ?: false
         // D-695-02: 화면이 401을 받은 토큰. 그새 다른 쪽이 새로 받았으면 그 토큰을 준다(기기를 또 등록하지 않음)
         val stale = call.getString("stale")
-        io.execute {
+        auth.execute {
             runCatching { http.token(refresh, stale) }
                 .onSuccess { call.resolve(JSObject().put("token", it)) }
                 .onFailure { call.resolve(JSObject().put("token", null as String?)) }
@@ -356,11 +384,11 @@ class DanaCorePlugin : Plugin() {
      * 돌려줌: { idToken } 또는 { reason: not_ready · cancel · none · error }. 토큰은 저장하지 않는다
      */
     @PluginMethod
-    fun accountSignIn(call: PluginCall) = account(call) { it.signIn(call.getString("nonce")) }
+    fun accountSignIn(call: PluginCall) = account(call) { GoogleAccount(it).signIn(call.getString("nonce")) }
 
     /** IDN-2 허락한 계정 조용히 확인(AND-IDN-02): 전에 허락한 계정이 하나면 묻지 않고 토큰, 없으면 reason none */
     @PluginMethod
-    fun accountSilent(call: PluginCall) = account(call) { it.silent(call.getString("nonce")) }
+    fun accountSilent(call: PluginCall) = account(call) { GoogleAccount(it).silent(call.getString("nonce")) }
 
     /** IDN-2 연결 끊기(X7g) 뒤: 폰의 자동 선택 상태를 지운다 */
     @PluginMethod
@@ -372,10 +400,24 @@ class DanaCorePlugin : Plugin() {
         }
     }
 
-    private fun account(call: PluginCall, pick: suspend (GoogleAccount) -> GoogleAccount.Result) {
+    /** 카카오 로그인(FR-PLT-020). 돌려주는 모양은 accountSignIn과 같다. 조용히 확인하는 길은 없다(늘 사람이 누를 때만) */
+    @PluginMethod
+    fun kakaoSignIn(call: PluginCall) = account(call) { KakaoAccount(it).signIn(call.getString("nonce")) }
+
+    /** 카카오 연결 끊기(X7gk) 뒤: 카카오 쪽 연결도 끊는다 */
+    @PluginMethod
+    fun kakaoUnlink(call: PluginCall) {
+        val a = activity ?: return call.resolve()
+        ui.launch {
+            runCatching { KakaoAccount(a).unlink() }
+            call.resolve()
+        }
+    }
+
+    private fun account(call: PluginCall, pick: suspend (Activity) -> GoogleAccount.Result) {
         val a = activity ?: return call.resolve(JSObject().put("reason", GoogleAccount.ERROR))
         ui.launch {
-            val r = runCatching { pick(GoogleAccount(a)) }.getOrElse { GoogleAccount.Result(null, GoogleAccount.ERROR) }
+            val r = runCatching { pick(a) }.getOrElse { GoogleAccount.Result(null, GoogleAccount.ERROR) }
             call.resolve(
                 JSObject()
                     .put("idToken", r.idToken ?: JSONObject.NULL)
@@ -475,7 +517,10 @@ class DanaCorePlugin : Plugin() {
                 person
             )
             "not_taken" -> DoseActions.notTaken(context, occ, person)
-            "later" -> DoseActions.postpone(context, occ, (call.getInt("minutes", 10) ?: 10).toLong(), person)
+            "later" -> {
+                val minutes = call.getInt("minutes") ?: Knobs.load(context).laterMinutes
+                DoseActions.postpone(context, occ, minutes.toLong(), person)
+            }
             else -> error("answer")
         }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
@@ -675,6 +720,8 @@ class DanaCorePlugin : Plugin() {
     }
 
     private companion object {
+        const val KAKAOTALK = "com.kakao.talk"
+
         val ALARM_TABLES = setOf(
             "dose_schedule",
             "schedule_item",

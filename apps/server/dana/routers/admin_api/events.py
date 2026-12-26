@@ -91,10 +91,10 @@ def _studio_ref(words: Words, ref: str | None) -> str:
 
 # 사건 ID 'identity:…' 단계 → 제목(계정 주소 · 이름은 남기지 않음)
 IDENTITY_STEP = {
-    "identity_link": "Google 계정 연결",
-    "identity_conflict": "Google 계정이 다른 기록에 이미 연결돼 있음",
-    "identity_unlink": "Google 계정 연결 끊음",
-    "identity_restore": "Google 로그인으로 쓰던 기록 불러옴",
+    "identity_link": "계정 연결(Google · 카카오)",
+    "identity_conflict": "계정이 다른 기록에 이미 연결돼 있음",
+    "identity_unlink": "계정 연결 끊음",
+    "identity_restore": "로그인으로 쓰던 기록 불러옴",
 }
 
 

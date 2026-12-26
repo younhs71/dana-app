@@ -54,7 +54,7 @@ import { useToTop } from '../ui/scroll'
 import { TimeSheet } from '../ui/TimeSheet'
 import { saveLifeTimes } from '../data/lifeTimes'
 import { Face, MoodPic } from '../ui/yeonami'
-import { useFill } from '../data/settings'
+import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 
 /**
@@ -917,7 +917,8 @@ export function MedNew(props: {
               <span className="title">{notify ? `${startText()} 알려 드려요` : '알림 없이 기록만 해요'}</span>
               {end.date && (
                 <span className="meta">
-                  끝나는 날 {end.date.slice(0, 4)}년 {monthDay(end.date)} · 떨어지기 3일 전에 알려요
+                  끝나는 날 {end.date.slice(0, 4)}년 {monthDay(end.date)} · 떨어지기 {setting('med_end_days_before')}일
+                  전에 알려요
                 </span>
               )}
             </div>
@@ -1349,14 +1350,14 @@ function Alerts(props: {
       <p className="why">연결된 폰만 보여요 · 혼자 쓰면 '내 폰'만</p>
       <div className="card row">
         <span className="grow">
-          <span className="title">약 떨어지기 3일 전 알림</span>
-          <span className="meta">남은 양이 3일분이 되는 날 한 번</span>
+          <span className="title">{fill('약 떨어지기 {end_days}일 전 알림')}</span>
+          <span className="meta">{fill('남은 양이 {end_days}일분이 되는 날 한 번')}</span>
         </span>
         <button
           className={v.endSoon ? 'switch on' : 'switch'}
           role="switch"
           aria-checked={v.endSoon}
-          aria-label="약 떨어지기 3일 전 알림"
+          aria-label={fill('약 떨어지기 {end_days}일 전 알림')}
           data-testid="MN8-end"
           onClick={() => props.onChange({ ...v, endSoon: !v.endSoon })}
         />

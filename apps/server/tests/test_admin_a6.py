@@ -48,7 +48,8 @@ def test_credit_input_goes_to_status_and_audit(admin, monkeypatch):
     assert j["credit"] == {"amount": 87.0, "on": "2026-12-01", "source": "env"}
     names = [s["name"] for s in j["settings"]]
     # S1·S2 3줄 + S3(12/20) 알림 시점 · 초대 안 열림 · 기록 시각 3줄 → 15줄 + IDN-1 Google 계정 연결 → 16줄
-    assert names[0] == "초대 링크 · 코드" and "tick 주기" in names and len(names) == 17
+    # + S4(12/26) 폰 알람 · 저녁과 약 끝 알림 · 폰 기록 보관 3줄
+    assert names[0] == "초대 링크 · 코드" and "tick 주기" in names and len(names) == 20
     assert "링크 7일" in j["settings"][0]["value"] and j["settings"][0]["grade_word"] == "보안"
     perm = next(g for g in j["codes"] if g["group"] == "care_link.permission")
     assert [v["code"] for v in perm["values"]] == ["manage", "view"] and perm["values"][0]["state"] == "system"

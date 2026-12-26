@@ -141,6 +141,15 @@ IDN-5는 앞 묶음과 파일이 덜 겹쳐 IDN-1 · 2와 나란히 갈 수 있�
 - 다시 보내기(X7L): 같은 초대에 새 링크를 만들고 기한도 새로 7일. 앞에 보낸 링크와 코드는 못 쓴다.
 - 남은 것: 실기기 두 폰 시험(IT-KKO-001N~004E), 새로 설치한 폰은 APK 안의 화면이 먼저 열리므로 새 화면을 담은 APK, 카카오로 가입(2단계).
 
+### 9.5 카카오로 가입 · 불러오기 구현 메모 (12/26, 카톡 초대 2단계)
+
+- 서버 0060(더하기만): `account_identity.provider`에 kakao, `invite.accepted_provider`. `dana/kakao_oidc.py`가 카카오 공개 키(하루 보관, 모르는 kid는 60초에 한 번)로 ID 토큰을 검증한다. iss `https://kauth.kakao.com`, aud = 네이티브 앱 키(`DANA_KAKAO_APP_KEYS`). 비어 있으면 IDN0005.
+- 주소: `/v1/identity/kakao`(POST 잇기 · DELETE 끊기). 불러오기(preview · restore)와 초대 수락은 토큰의 iss로 Google · 카카오를 가린다.
+- 카카오에는 이메일이 없다 → Google 주소 초대(OGA)로는 찾지 못하고, 카톡 링크 · QR · 코드로만 부른다. ACK는 '가입 · 카카오'.
+- 폰: 카카오 SDK v2-user, `KakaoAccount.kt`. 앱 키는 빌드 환경 `DANA_KAKAO_NATIVE_KEY`, 없으면 appInfo().kakao = false라 화면이 카카오를 보이지 않는다. 브리지 판은 5 그대로. 연결 끊기는 서버를 먼저 끊고 카카오 쪽(unlink)은 되는 대로.
+- 화면: `SignUpButtons`(OP5a · OG1 · AC1 · OGL) 하나로 모음. OGWk는 가입 필수 스위치가 켜졌을 때만(꺼져 있으면 코드 화면 OGC).
+- 같은 APK에 담은 것: 초대 소식 폰 알림(`InviteNews.kt`), 설정값 S4 8개(`Knobs.kt`), getToken 실행기 분리, scanQr errorCode, D-1226-07, D-1226-09, D-1226-10 · 12의 폰 알림(`NewsRules.kt`).
+
 ## 10. 같이 고치는 문서
 
 | 문서 | 무엇 | 상태 |

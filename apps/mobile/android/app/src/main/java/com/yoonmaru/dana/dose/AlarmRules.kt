@@ -12,9 +12,6 @@ object AlarmRules {
     /** 더 답할 것이 없는 회차 상태 */
     val FINAL: Set<String> = setOf("taken", "not_taken", "no_record")
 
-    /** 놓친 지 이 시간 안이면 늦게라도 한 번 울린다 */
-    const val LATE_WINDOW_MS = 30 * 60 * 1000L
-
     /** 예약 대상인가: 끝난 회차는 제외 */
     fun isOpen(status: String?): Boolean = status == null || status !in FINAL
 
@@ -28,8 +25,8 @@ object AlarmRules {
     fun mainAt(planned: Long, postponedAt: Long?, onTime: Boolean, preMs: Long): Long =
         if (!onTime && postponedAt == null) planned - preMs else planned
 
-    /** 본 알람을 걸 것인가 */
-    fun scheduleMain(at: Long, now: Long): Boolean = at >= now - LATE_WINDOW_MS
+    /** 본 알람을 걸 것인가: 놓친 지 lateMs(설정 late_window_min) 안이면 늦게라도 한 번 울린다 */
+    fun scheduleMain(at: Long, now: Long, lateMs: Long): Boolean = at >= now - lateMs
 
     /**
      * 4회차 시험(12/20): 지난 회차를 늦게 울리는 것은 그 시각에 한 번도 안 울렸을 때만(폰이 꺼져 있었음 등).

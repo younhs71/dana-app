@@ -70,6 +70,9 @@ param googleClientIds string = ''
 @secure()
 @description('IDN Google sub · 초대 주소를 HMAC할 서버 비밀 키. GitHub Secret DANA_IDENTITY_PEPPER에서 넘긴다. 한번 정하면 바꾸지 않는다(바꾸면 가입한 사람을 못 찾음). 비우면 IDN0005')
 param identityPepper string = ''
+@secure()
+@description('카카오 로그인: 카카오 ID 토큰을 받을 네이티브 앱 키(쉼표로 여럿). GitHub Secret DANA_KAKAO_NATIVE_KEY에서 넘긴다. 비우면 카카오 가입은 IDN0005(준비 전)')
+param kakaoAppKeys string = ''
 
 @secure()
 @description('운영자 메일(신고 · 답 · 묶음)을 보내고 받는 Gmail 주소. GitHub Secret RELEASE_MAIL_USER. 신고 글이 담기므로 받는 사람도 이 주소 하나뿐이다(출시 메일 명단을 쓰지 않는다). 비우면 메일을 보내지 않는다')
@@ -234,6 +237,7 @@ var secretList = concat(
   empty(fcmServiceAccount) ? [] : [ { name: 'fcm-sa', value: fcmServiceAccount } ],
   empty(dataGoKrKey) ? [] : [ { name: 'data-go-kr-key', value: dataGoKrKey } ],
   empty(identityPepper) ? [] : [ { name: 'identity-pepper', value: identityPepper } ],
+  empty(kakaoAppKeys) ? [] : [ { name: 'kakao-app-keys', value: kakaoAppKeys } ],
   mailOn ? [ { name: 'mail-user', value: mailUser }, { name: 'mail-app-password', value: mailAppPassword } ] : [],
   adminOn ? [ { name: 'cf-access-team', value: cfAccessTeam }, { name: 'cf-access-aud', value: cfAccessAud }, { name: 'admin-emails', value: adminEmails } ] : [])
 var serverEnv = concat([
@@ -254,6 +258,7 @@ var serverEnv = concat([
   empty(androidCertSha256) ? [] : [ { name: 'DANA_ANDROID_CERT_SHA256', value: androidCertSha256 } ],
   empty(googleClientIds) ? [] : [ { name: 'DANA_GOOGLE_CLIENT_IDS', value: googleClientIds } ],
   empty(identityPepper) ? [] : [ { name: 'DANA_IDENTITY_PEPPER', secretRef: 'identity-pepper' } ],
+  empty(kakaoAppKeys) ? [] : [ { name: 'DANA_KAKAO_APP_KEYS', secretRef: 'kakao-app-keys' } ],
   mailOn ? [
     { name: 'DANA_MAIL_USER', secretRef: 'mail-user' }
     { name: 'DANA_MAIL_TO', secretRef: 'mail-user' }

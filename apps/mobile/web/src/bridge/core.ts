@@ -56,6 +56,8 @@ export interface DanaCorePlugin {
     lockAlarm?: boolean
     /** IDN-2(5판): 웹 클라이언트 ID가 든 APK라 Google 계정 고르기(accountSignIn)를 쓸 수 있음 */
     account?: boolean
+    /** 카카오 앱 키가 든 APK라 kakaoSignIn · kakaoUnlink를 쓸 수 있음(shareText의 to도 이 APK부터) */
+    kakao?: boolean
     /** IDN-2(5판): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않음(syncNow().lost) */
     lostGuard?: boolean
   }>
@@ -67,8 +69,11 @@ export interface DanaCorePlugin {
   localSet(options: { key: LocalKey; value: string }): Promise<{ ok: boolean }>
   /** FR-NTF-014 지금 울리는 방식 채널의 폰 설정 화면(appInfo().ring일 때만) */
   openChannelSettings(): Promise<void>
-  /** FR-PLT-009 글을 폰 공유 창으로(appInfo().shareText일 때만) */
-  shareText(options: { text: string }): Promise<void>
+  /**
+   * FR-PLT-009 글을 폰 공유 창으로(appInfo().shareText일 때만).
+   * to: 'kakaotalk'이면 카카오톡이 바로 열린다. 카카오톡이 없거나 옛 APK면 공유 창 그대로
+   */
+  shareText(options: { text: string; to?: 'kakaotalk' }): Promise<void>
   /** FR-PLT-005 업데이트 확인(appInfo().update일 때만): 새 화면 묶음이 있으면 받아 둠 */
   checkUpdate(): Promise<{
     web: number
@@ -139,8 +144,8 @@ export interface DanaCorePlugin {
   askNano(): Promise<{ unavailable: boolean; text?: string | null }>
   /** 사진 읽기가 끝났으면 사진을 지운다 */
   dropPhoto(): Promise<void>
-  /** B2 QR 찍기(appInfo().scanQr가 있는 APK만). 글만 돌려준다 */
-  scanQr(): Promise<{ text?: string; cancelled?: boolean; error?: string }>
+  /** B2 QR 찍기(appInfo().scanQr가 있는 APK만). 글만 돌려준다. errorCode: 스캐너 오류 번호(새 APK부터) */
+  scanQr(): Promise<{ text?: string; cancelled?: boolean; error?: string; errorCode?: number }>
   // ── 5판(IDN-2) ──
   /**
    * Google 계정 고르기(appInfo().account일 때만): 폰의 Google 계정 중 하나를 고르는 창 → Google ID 토큰.
@@ -150,6 +155,10 @@ export interface DanaCorePlugin {
   accountSignIn(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
   /** 전에 허락한 계정이 하나면 묻지 않고 토큰(스플래시 자동 알아채기). 없으면 reason none */
   accountSilent(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
+  /** 카카오 로그인(appInfo().kakao일 때만): 카카오톡, 없으면 카카오계정 화면 → 카카오 ID 토큰. 까닭은 accountSignIn과 같음 */
+  kakaoSignIn(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
+  /** 카카오 쪽 연결 끊기(카카오톡 '연결된 서비스'에서 사라짐) */
+  kakaoUnlink(): Promise<void>
   /** 연결 끊기(X7g) 뒤 폰의 자동 선택 상태 지우기 */
   accountSignOut(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */

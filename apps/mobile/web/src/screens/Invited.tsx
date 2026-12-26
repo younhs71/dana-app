@@ -3,12 +3,13 @@ import { josa } from '../app/josa'
 import { dayWord } from '../app/time'
 import { useApp, type App } from '../app/context'
 import type { AlertMode, Ended, Inbox, Incoming, Linked, Progress, RecordSum, Sent } from '../data/addressInvites'
+import type { Provider } from '../data/account'
 import { InviteError, type InviteKey } from '../data/invites'
 import { failMessage, NeedNetwork } from '../data/people'
 import { Ask } from '../ui/intro'
 import { LineIcon } from '../ui/icons'
 import { setting } from '../data/settings'
-import { JoinConsent } from '../ui/JoinConsent'
+import { JoinConsent, SignUpButtons, useKakao } from '../ui/JoinConsent'
 import { AccountSheet } from './Account'
 import { Choice, Field, Next, Screen, Sheet, TestScope } from '../ui/kit'
 import { agreeToShare, ShareBox } from '../ui/ShareConsent'
@@ -43,8 +44,8 @@ function Fail(props: { text: string }) {
 
 type Step = { at: 'card' } | { at: 'same'; name: string } | { at: 'pick'; mine: RecordSum; theirs: RecordSum }
 
-/** Google 확인 결과: 토큰, 없으면 가입 없이(아직 못 쓰는 앱 · 서버). null이면 다른 화면으로 갔다(쓰던 기록 불러오기) */
-export type GoogleAsk = () => Promise<{ token?: string; error?: string } | null>
+/** 계정 확인(카카오 · Google) 결과: 토큰, 없으면 가입 없이(아직 못 쓰는 앱 · 서버). null이면 다른 화면으로 갔다(쓰던 기록 불러오기) */
+export type AccountAsk = (provider: Provider) => Promise<{ token?: string; error?: string } | null>
 
 /** OGA · OGL 받은 초대 → (등록해 둔 환자와 같은 사람인지) → XM 기록 고르기 → 수락 */
 export function Received(props: {
@@ -52,8 +53,8 @@ export function Received(props: {
   /** OGL: 링크 · 코드로 연 초대(invites는 그 하나). 없으면 내 Google 주소로 온 초대(OGA) */
   open?: InviteKey
   /** OGL: 처음 쓰는 폰이 수락하며 가입한다 */
-  google?: GoogleAsk
-  /** 사람 없는 폰(인트로): Google 확인으로 받은 토큰 */
+  signUp?: AccountAsk
+  /** 사람 없는 폰(인트로): 계정 확인으로 받은 토큰 */
   token?: string | null
   /** 인트로: 개인정보 동의를 이미 받았는지. 환자 본인 폰은 건강 정보 동의까지 여기서 받는다 */
   agreed?: boolean
@@ -63,6 +64,7 @@ export function Received(props: {
   onNone: () => void
 }) {
   const app = useApp()
+  const kakao = useKakao()
   const [list, setList] = useState(props.invites)
   const [inv, setInv] = useState<Incoming | null>(list.length === 1 ? list[0] : null)
   const [step, setStep] = useState<Step>({ at: 'card' })
@@ -79,7 +81,7 @@ export function Received(props: {
   const id = props.open ? 'OGL' : 'OGA'
   // 링크 초대에는 상대를 알아볼 주소가 없으니, 처음 쓰는 폰은 보낸 사람이 볼 이름을 적는다
   const naming = Boolean(props.open) && fresh
-  const signUp = naming && !token.current ? props.google : undefined
+  const signUp = naming && !token.current ? props.signUp : undefined
   const ask = fresh && (patient || !props.agreed)
 
   async function accept(input: { same_person?: boolean; pick?: 'mine' | 'theirs' } = {}) {
@@ -105,10 +107,10 @@ export function Received(props: {
       setErr(props.open && e instanceof InviteError ? e.message : inviteMessage(e))
     }
   }
-  /** [동의하고 Google로 가입하기] = 가입 확인 + 수락 */
-  async function withGoogle() {
+  /** [카카오 로그인] · [Google로 가입하기] = 가입 확인 + 수락 */
+  async function joinAndAccept(provider: Provider) {
     setErr('')
-    const g = await props.google!()
+    const g = await props.signUp!(provider)
     if (!g) return
     if (g.error !== undefined) return setErr(g.error) // 창을 닫은 것은 글 없이 멈춘다(가입 없이 수락으로 넘어가지 않게)
     token.current = g.token
@@ -254,17 +256,27 @@ export function Received(props: {
         {...(props.open ? { progress: [1, 2] as [number, number], fill: 66, steps: ['연결', '알림'] } : {})}
         footer={
           <>
-            <Next
-              label={signUp ? '동의하고 Google로 가입하기' : '수락'}
-              testid="accept"
-              disabled={Boolean(why)}
-              why={why}
-              focus={noName ? 'ogl-name' : 'join-agree'}
-              onClick={() => (signUp ? withGoogle() : accept())}
-            />
+            {signUp ? (
+              <SignUpButtons
+                testid="accept"
+                agreed={!why}
+                why={why}
+                focus={noName ? 'ogl-name' : 'join-agree'}
+                onPick={joinAndAccept}
+              />
+            ) : (
+              <Next
+                label="수락"
+                testid="accept"
+                disabled={Boolean(why)}
+                why={why}
+                focus={noName ? 'ogl-name' : 'join-agree'}
+                onClick={() => accept()}
+              />
+            )}
             {signUp && setting('family_requires_account') !== 1 && (
               <button className="link" data-testid="OGL-no-account" onClick={() => (why ? setErr(why) : void accept())}>
-                Google 계정이 없어요 · 가입 없이 수락
+                {kakao ? '가입 없이 수락' : 'Google 계정이 없어요 · 가입 없이 수락'}
               </button>
             )}
             <button className="link" data-testid={`${id}-unknown`} onClick={() => void decline()}>
@@ -511,7 +523,13 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
               <b>{sent.accepted_name}</b>
             </div>
           )}
-          {sent.hint && (
+          {sent.provider === 'kakao' && (
+            <div className="kv wide">
+              <span>가입</span>
+              <b data-testid="ACK-kakao">카카오</b>
+            </div>
+          )}
+          {sent.hint && sent.provider !== 'kakao' && (
             <div className="kv wide">
               <span>Google 주소</span>
               <b data-testid="ACK-hint">{sent.hint}</b>

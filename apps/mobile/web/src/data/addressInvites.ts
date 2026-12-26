@@ -45,6 +45,8 @@ export interface Sent {
   hint: string | null
   expires_at: string
   accepted_name?: string
+  /** 받은 쪽이 가입한 계정(가입 없이 수락했으면 없음) */
+  provider?: 'google' | 'kakao' | null
   /** XMC: 상대가 고른 기록(mine = 내가 초대한 쪽의 기록) */
   choice?: { pick: 'mine' | 'theirs'; mine: RecordSum; theirs: RecordSum; can_change: boolean }
 }
@@ -138,7 +140,7 @@ const demoPerson = () =>
 
 /**
  * 화면 캡처 · 시험용(?demo): ?invite=in 받은 초대(OGA) · two 두 건 · choose 두 기록(XM) · wait 내가 보낸 초대(X7L)
- * · ack 마지막 확인(ACK) · pick 상대가 고른 기록(XMC). 없으면 빈 목록
+ * · ack 마지막 확인(ACK) · ackk 카카오로 가입한 가족의 확인 · pick 상대가 고른 기록(XMC). 없으면 빈 목록
  */
 export function demoAddressInvites(kind: string | null): AddressInvites {
   const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -166,6 +168,7 @@ export function demoAddressInvites(kind: string | null): AddressInvites {
     hint: kind === 'wait' ? null : 'se***@gmail.com',
     expires_at: until,
     ...(kind === 'wait' ? {} : { accepted_name: '서연' }),
+    ...(kind === 'ackk' ? { provider: 'kakao' as const, hint: '카카오' } : {}),
     ...(kind === 'pick' ? { choice: { pick: 'mine', mine: theirs, theirs: mine, can_change: true } } : {}),
   }
   return {
@@ -178,7 +181,7 @@ export function demoAddressInvites(kind: string | null): AddressInvites {
             ? [from('demo', '하늘이')]
             : [],
       waiting: [],
-      sent: kind === 'wait' || kind === 'ack' || kind === 'pick' ? [{ ...sent, person_id: demoPerson() }] : [],
+      sent: kind === 'wait' || kind === 'pick' || kind?.startsWith('ack') ? [{ ...sent, person_id: demoPerson() }] : [],
       need_token: false,
     }),
     accept: async (_id, input) =>

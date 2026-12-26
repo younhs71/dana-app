@@ -3,6 +3,7 @@ package com.yoonmaru.dana.dose
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.yoonmaru.dana.Knobs
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.sync.SyncEngine
@@ -144,7 +145,7 @@ class DoseActionReceiver : BroadcastReceiver() {
                 if (!AlarmRules.buttonMayAnswer(st)) return@thread
                 when (what) {
                     TAKEN -> DoseActions.taken(context, occ, System.currentTimeMillis())
-                    LATER -> DoseActions.postpone(context, occ, LATER_MINUTES)
+                    LATER -> DoseActions.postpone(context, occ, Knobs.load(context).laterMinutes.toLong())
                 }
                 runCatching { SyncEngine(DanaDb.get(context), NativeHttp(context)).runOnce() }
             } finally {
@@ -156,7 +157,6 @@ class DoseActionReceiver : BroadcastReceiver() {
     companion object {
         const val TAKEN = "com.yoonmaru.dana.DOSE_TAKEN"
         const val LATER = "com.yoonmaru.dana.DOSE_LATER"
-        const val LATER_MINUTES = 10L
     }
 }
 

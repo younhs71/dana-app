@@ -40,6 +40,18 @@
 
         </activity>
 
+        <!-- 카카오 로그인에서 돌아오는 자리(앱 키가 없는 빌드는 아무도 부르지 않는 이름) -->
+        <activity
+            android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${kakaoScheme}" android:host="oauth" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -81,6 +93,11 @@
             </intent-filter>
         </service>
     </application>
+
+    <!-- 가족 초대: 카카오톡을 바로 열기(shareText to=kakaotalk) -->
+    <queries>
+        <package android:name="com.kakao.talk" />
+    </queries>
 
     <!-- Permissions -->
 
