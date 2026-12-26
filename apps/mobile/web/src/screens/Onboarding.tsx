@@ -2052,12 +2052,12 @@ export function Onboarding(props: {
                 <Tick on />
                 <span className="grow">
                   <b>알림</b>
-                  {/* B4 v4.11 OG10: 처음 값 '놓쳤을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람).
+                  {/* B4 v4.11 OG10: 처음 값 '약을 안 먹었을 때만'(인트로에서 묻지 않음, 바꾸는 곳은 설정 › 함께하는 사람).
                       v4.16: 폰 알림을 거절했으면 '알림 꺼짐' */}
                   <small>
                     {guardNotif === false
                       ? '알림 꺼짐 · 설정에서 켤 수 있어요'
-                      : fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')}
+                      : fill('약을 안 먹었을 때만 · 약 시각 {late_min}분 뒤')}
                   </small>
                 </span>
               </div>

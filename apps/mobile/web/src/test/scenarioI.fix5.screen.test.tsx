@@ -141,13 +141,13 @@ describe('아이 폰 ♪ · 내 설정 · 부모 폰 F5 알림 받기', () => {
     expect(screen.getByText('엄마에게 보낼 말')).toBeTruthy()
     expect(screen.getByTestId('K10-list')).toBeTruthy()
   })
-  it('UT-F5-03: 알림 받기 = 매번 · 놓쳤을 때만 · 안 받음(기록 없을 때 15분 뒤 알림은 없어짐)', async () => {
+  it('UT-F5-03: 알림 받기 = 매번 · 약을 안 먹었을 때만 · 안 받음(기록 없을 때 15분 뒤 알림은 없어짐)', async () => {
     const { ctx, mom, kid } = await kidPhone()
     renderWith(<KidPhoneSettings onBack={() => undefined} phrases={() => undefined} />, ctx, mom, kid)
     await flush()
     expect(screen.getByText('알림 받기')).toBeTruthy()
-    expect(screen.getByText(/기본은 놓쳤을 때만\(약 시각 30분 뒤\)/)).toBeTruthy()
-    for (const l of ['매번', '놓쳤을 때만', '안 받음']) expect(screen.getByText(l)).toBeTruthy()
+    expect(screen.getByText(/기본은 약을 안 먹었을 때만\(약 시각 30분 뒤\)/)).toBeTruthy()
+    for (const l of ['매번', '약을 안 먹었을 때만', '안 받음']) expect(screen.getByText(l)).toBeTruthy()
     expect(screen.queryByText(/15분/)).toBeNull()
     await tap('F5-norecord-off')
     await waitFor(async () => {

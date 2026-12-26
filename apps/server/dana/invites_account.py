@@ -587,7 +587,7 @@ def _guest(db: Session, row: Any, dev: Device | None) -> Actor | None:
 
 
 def _alert_mode(db: Session, guest: Actor, target: str, guardian: str, mode: str | None) -> None:
-    """F2 '약 알림'에서 고른 처음 값. '놓쳤을 때만'은 기본값 그대로"""
+    """F2 '약 알림'에서 고른 처음 값. '약을 안 먹었을 때만'은 기본값 그대로"""
     want = {"every": {"on_time": True}, "off": {"on_time": False, "no_record": False}}.get(mode or "", {})
     ap = TABLES["alert_pref"]
     for kind, on in want.items():

@@ -367,7 +367,7 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
     expect(await screen.findByText('민지 님이 초대했어요')).toBeTruthy()
     expect(preview).toHaveBeenCalledWith({ link_token: 'tok-1' })
     expect(screen.getByTestId('OGL-table').textContent).toBe(
-      '나를 부른 이름엄마할 수 있는 일같이 보기 · 대신 적기약 알림놓쳤을 때만',
+      '나를 부른 이름엄마할 수 있는 일같이 보기 · 대신 적기약 알림약을 안 먹었을 때만',
     )
     expect(screen.getByText('민지 님에게 보일 내 이름')).toBeTruthy()
   })

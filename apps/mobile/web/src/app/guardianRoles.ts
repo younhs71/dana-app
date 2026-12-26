@@ -6,7 +6,7 @@ import { writeLine } from '../data/recordLines'
  * 보호자 역할 용어 3개(방 구조 · 보호자 역할 설계 v4.0 2장, 희성님 12/19 확정).
  * - 보기: 늘 켜짐.
  * - 대신 적기: 켬 = care_link.permission 'manage', 끔 = 'view'(값은 그대로, 이름만 바뀜).
- * - 알림 받기: 놓쳤을 때만(기본, alert_pref no_record 30분) · 매번(on_time + no_record, 환자와 같게) · 안 받음(둘 다 끔).
+ * - 알림 받기: 약을 안 먹었을 때만(기본, alert_pref no_record 30분) · 매번(on_time + no_record, 환자와 같게) · 안 받음(둘 다 끔).
  * - 알림 방식: 푸시(기본) · 알람(전체 화면 · 울림). 서버에만 둔다(/v1/people/{id}/alert-style) — 알람으로 울리는 것은 새 APK.
  */
 export type AlertLevel = 'every' | 'missed' | 'off'
@@ -14,10 +14,10 @@ export type AlertStyle = 'push' | 'alarm'
 
 export const LEVELS: { value: AlertLevel; label: string }[] = [
   { value: 'every', label: '매번' },
-  { value: 'missed', label: '놓쳤을 때만' },
+  { value: 'missed', label: '약을 안 먹었을 때만' },
   { value: 'off', label: '안 받음' },
 ]
-export const LEVEL_LABEL: Record<AlertLevel, string> = { every: '매번', missed: '놓쳤을 때만', off: '안 받음' }
+export const LEVEL_LABEL: Record<AlertLevel, string> = { every: '매번', missed: '약을 안 먹었을 때만', off: '안 받음' }
 export const STYLE_LABEL: Record<AlertStyle, string> = { push: '소리 알림', alarm: '알람' }
 
 const on = (r: Row | undefined) => Boolean(r && !r.deleted_at && r.enabled !== false && r.enabled !== 0)
@@ -35,7 +35,7 @@ export async function setAlertLevel(
   prefs: Row[],
   who: { person: string; receiver: string },
   v: AlertLevel,
-  /** 바꾼 사람(이 폰 주인). 있으면 대화방 기록 줄 '엄마 알림: 놓쳤을 때만 → 매번'(명세 v4.28 #12, 환자와 그 보호자만) */
+  /** 바꾼 사람(이 폰 주인). 있으면 대화방 기록 줄 '엄마 알림: 약을 안 먹었을 때만 → 매번'(명세 v4.28 #12, 환자와 그 보호자만) */
   me?: string | null,
 ) {
   const before = prefs.length ? alertLevel(prefs) : null

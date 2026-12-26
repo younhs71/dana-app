@@ -1266,7 +1266,7 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
   )
 }
 
-// GM8(B4 v4.11): 맨 위 '알림 받기'(놓쳤을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
+// GM8(B4 v4.11): 맨 위 '알림 받기'(약을 안 먹었을 때만 · 매번 · 안 받음) · '알림 방식'(푸시 · 알람), 그 아래 켜고 끄는 줄
 const ALERT_KIND: [string, string, string][] = [
   ['risk_card', '많이 아플 때 · 중요 증상', '바로'],
   ['daily_summary', '하루 요약', '저녁 {evening}시, 숫자만'],
@@ -1410,7 +1410,7 @@ function PersonAlerts(props: { person: string }) {
                   {level === 'every'
                     ? '매번 · 약 시간마다 · 먹었을 때도'
                     : level === 'missed'
-                      ? fill('놓쳤을 때만 · 약 시각 {late_min}분 뒤')
+                      ? fill('약을 안 먹었을 때만 · 약 시각 {late_min}분 뒤')
                       : '안 받음 · 많이 아플 때는 아래에서'}
                 </small>
               </span>
