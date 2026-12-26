@@ -186,7 +186,7 @@ const SEX: Record<string, string> = { male: '남자', female: '여자', m: '남�
 /** X7p 프로필(명세 v4.24): 머리 카드 / 내 정보 / 연결 / 기록과 동의 */
 export function Profile(props: {
   onBack: () => void
-  /** X7 기본 정보(이 사람). focus면 그 칸으로 내려가 연다 */
+  /** X7 기본 정보(이 사람). focus면 그 항목만 있는 화면(X7h · X7s · X7x · X7e) */
   info: (who: string, focus?: InfoFocus) => void
   face: () => void
   phones: () => void

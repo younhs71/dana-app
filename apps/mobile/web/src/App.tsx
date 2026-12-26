@@ -107,7 +107,7 @@ type Route =
         | 'thisPhone'
         | 'account'
     }
-  | { name: 'info'; who?: string; focus?: InfoFocus }
+  | { name: 'info'; who?: string; focus?: InfoFocus; fromProfile?: boolean }
   | { name: 'legal'; kind: DocKind | 'licenses' }
   | { name: 'timer'; record: string }
   | { name: 'visit' }
@@ -379,6 +379,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               onBack={back}
               who={route.who}
               focus={route.focus}
+              openPart={route.fromProfile ? undefined : (who, focus) => open({ name: 'info', who, focus })}
               phones={() => open({ name: 'phones' })}
               face={() => open({ name: 'myFace' })}
             />
@@ -388,7 +389,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           return (
             <Profile
               onBack={back}
-              info={(who, focus) => open({ name: 'info', who, focus })}
+              info={(who, focus) => open({ name: 'info', who, focus, fromProfile: true })}
               face={() => open({ name: 'myFace' })}
               phones={() => open({ name: 'phones' })}
               connections={() => open({ name: 'familyList' })}

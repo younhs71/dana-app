@@ -6,6 +6,7 @@ import { newId } from '../data/store'
 import { AppProvider } from '../app/context'
 import { offlineInvites } from '../data/invites'
 import type { Transfers } from '../data/transfers'
+import type { InfoFocus } from '../screens/Profile'
 import { FamilyList, MyInfo } from '../screens/Settings'
 import { MoveOut } from '../screens/Transfer'
 import { renderWith, type Ctx } from './render'
@@ -85,11 +86,10 @@ describe('X3 가족 · 권한 바꾸기 실패·연타', () => {
 })
 
 describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
-  const open = async () => {
+  const open = async (focus: InfoFocus) => {
     const { ctx, me } = await selfCtx(1985, '하늘이')
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    renderWith(<MyInfo focus={focus} onBack={vi.fn()} />, ctx, me, me)
     await flush(100)
-    await waitFor(() => expect((screen.getByLabelText('부르는 이름') as HTMLInputElement).value).toBe('하늘이'))
     return { ctx, me }
   }
   const nativeShare = (share: boolean) => {
@@ -100,7 +100,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
   }
   it('UT-X7x-01: 표(CSV) → 파일을 만들고 폰 공유 창으로 넘김', async () => {
     const { shareFile } = nativeShare(true)
-    await open()
+    await open('export')
     await click(screen.getByRole('button', { name: '표(CSV)' }))
     await waitFor(() => expect(shareFile).toHaveBeenCalled())
     const arg = shareFile.mock.calls[0][0] as { name: string; mime: string; text: string }
@@ -110,7 +110,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
   })
   it('UT-X7x-02: 전체(JSON) → application/json 파일', async () => {
     const { shareFile } = nativeShare(true)
-    await open()
+    await open('export')
     await click(screen.getByRole('button', { name: '전체(JSON)' }))
     await waitFor(() => expect(shareFile).toHaveBeenCalled())
     const arg = shareFile.mock.calls[0][0] as { name: string; mime: string; text: string }
@@ -121,16 +121,16 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
   it('UT-X7x-03: 옛 앱(공유 기능 없음)이면 "이 앱 판에서는 아직 내보낼 수 없어요" 안내', async () => {
     const { shareFile } = nativeShare(true)
     shareFile.mockRejectedValue(new Error('not implemented'))
-    await open()
+    await open('export')
     await click(screen.getByRole('button', { name: '표(CSV)' }))
     expect(await screen.findByText('이 앱 판에서는 아직 내보낼 수 없어요. 앱을 새로 받으면 돼요')).toBeTruthy()
   })
   it('UT-X7x-04: 아래에 "파일에는 건강 기록이 들어 있어요…" 안내', async () => {
-    await open()
+    await open('export')
     expect(screen.getByText('파일에는 건강 기록이 들어 있어요. 믿을 수 있는 곳에만 보내 주세요')).toBeTruthy()
   })
   it('UT-X7c-01: 받은 동의가 없으면(혼자만 쓰는 중) 안내', async () => {
-    await open()
+    await open('consent')
     expect(screen.getByText('받은 동의가 없어요(이 폰에서만 쓰는 중)')).toBeTruthy()
   })
   const withConsent = async (version = CONSENT_TEXT_VERSION, granted = true) => {
@@ -144,7 +144,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
       given_by: me,
       text_version: version,
     })
-    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, me)
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
     await flush(100)
     return { ctx, me }
   }
@@ -167,7 +167,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     expect(rows[0].granted).toBe(true)
   })
   it('UT-X7e-05: 지우기가 서버 문제로 안 되면 실패 문구', async () => {
-    const { ctx } = await open()
+    const { ctx } = await open('erase')
     vi.spyOn(ctx.store, 'write').mockRejectedValue(new Error('서버 꺼짐'))
     await click(screen.getByRole('button', { name: /기록 모두 지우기/ }))
     await click(document.getElementById('erase-sure') as HTMLElement)
@@ -175,7 +175,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     expect(await screen.findByText('바꾸지 못했어요. 다시 눌러 주세요')).toBeTruthy()
   })
   it('UT-X7e-06: 지우는 동안 연타해도 한 번만 · 버튼은 "지우는 중…"으로 꺼짐', async () => {
-    const { ctx } = await open()
+    const { ctx } = await open('erase')
     let calls = 0
     vi.spyOn(ctx.store, 'write').mockImplementation(() => {
       calls += 1
