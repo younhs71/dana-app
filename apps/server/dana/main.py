@@ -35,6 +35,7 @@ from .routers import (
     metrics,
     notices,
     people,
+    photos,
     support,
     sync,
     transfers,
@@ -106,6 +107,7 @@ app.include_router(health.router)
 app.include_router(devices.router)
 app.include_router(app_version.router)
 app.include_router(people.router)
+app.include_router(photos.router)
 app.include_router(transfers.router)
 app.include_router(identity.router)
 app.include_router(sync.router)
