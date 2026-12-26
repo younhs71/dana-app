@@ -8,7 +8,7 @@ from fastapi import Depends, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import appver, errors
+from . import appver, errors, phone_model
 from .config import settings
 from .db import get_db
 from .models import Device
@@ -24,6 +24,7 @@ def token_hash(token: str) -> str:
 def current_device(
     authorization: str | None = Header(default=None),
     x_dana_app: str | None = Header(default=None),
+    user_agent: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> Device:
     if not authorization or not authorization.startswith("Bearer "):
@@ -44,6 +45,10 @@ def current_device(
         changed = True
     if appver.parse(x_dana_app) and x_dana_app != device.app_version:
         device.app_version = x_dana_app
+        changed = True
+    model = phone_model.from_ua(user_agent)
+    if model and model != device.phone_model:
+        device.phone_model = model
         changed = True
     if changed:
         db.commit()

@@ -109,7 +109,9 @@ describe('X9 보여 줄 한 장', () => {
     expect(full.style.fontSize).toBe('1.25em')
     await click(screen.getByLabelText('뒤로'))
     expect(document.querySelector('.sheet-full')).toBeNull()
-    expect(screen.getByRole('button', { name: '전체 화면으로' })).toBeTruthy()
+    // D-1226-24: 전체 화면으로는 진한 주 단추, PDF · 공유는 흰 단추
+    expect(screen.getByRole('button', { name: '전체 화면으로' }).className).toContain('primary')
+    expect(screen.getByRole('button', { name: 'PDF · 공유' }).className).not.toContain('primary')
   })
   it('UT-X9-06: "도움 됐나요" 네 → "알려 주셔서 고마워요", 답이 저장됨', async () => {
     const { ctx, me } = await selfCtx()
@@ -133,7 +135,7 @@ describe('X9 보여 줄 한 장', () => {
     await settle()
     expect(screen.getByText(/알림 쉼: 모든 약 ·/)).toBeTruthy()
   })
-  it('UT-X9-08: 보호자가 적은 기록은 "적은 이: 직접 n · 보호자 m"에 따로 셈', async () => {
+  it('UT-X9-08: 보호자가 적은 기록은 "적은 이 · 본인 n · 보호자가 대신 m"에 따로 셈', async () => {
     const { ctx, me } = await selfCtx()
     const id = await visitAt(ctx, me, addDays(todayIso(), 3))
     const place = newId()
@@ -150,7 +152,7 @@ describe('X9 보여 줄 한 장', () => {
     await ctx.store.write('symptom_record', rec('guardian-x'))
     renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, me)
     await settle()
-    expect(screen.getByText('적은 이: 직접 1 · 보호자 1')).toBeTruthy()
+    expect(screen.getByTestId('X9-writers').textContent).toMatch(/^적은 이 · 본인 1 · .+ 대신 1$/)
   })
 })
 

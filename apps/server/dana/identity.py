@@ -24,7 +24,7 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, history, kakao_oidc, people, rows
+from . import crypto, errors, history, kakao_oidc, people, phone_model, rows
 from . import schema_spec as spec
 from .access import Actor, bypass, set_session
 from .config import settings
@@ -496,9 +496,10 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
         "room_name": _room_name(db, pid),
         "family_count": _family_count(db, pid),
         "last_saved_at": rows.to_json("timestamptz", saved) if saved else None,
-        # O03r '이 폰에서 계속 쓸까요?': 예전 폰이 살아 있으면 마지막 사용 · 판(폰 이름은 서버에 없음)
+        # O03r '이 폰에서 계속 쓸까요?': 예전 폰이 살아 있으면 이름(기종) · 마지막 사용 · 판. 기종을 모르면 name은 None
         "old_phone": (
             {
+                "name": phone_model.name_of(db, old.phone_model),
                 "last_seen_at": rows.to_json("timestamptz", old.last_seen_at) if old.last_seen_at else None,
                 "app_version": old.app_version,
             }

@@ -199,10 +199,10 @@ object DoseNotifier {
         context.getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
-    /** S8a 밤 정리 알림: '오늘 정리할 시간이에요' · 기록이 없는 약 N개(약 이름 없음) */
+    /** S8a 밤 정리 알림: '오늘 정리할 시간이에요' · 기록이 없는 약 N개(약 이름 없음). 누르면 밤 정리(D-1226-23), 내 방을 보면 거둔다 */
     fun night(context: Context, openDoses: Int) {
         channels(context)
-        val open = OpenTarget.open(context, NIGHT_ID, OpenTarget.MY_ROOM)
+        val open = OpenTarget.open(context, NIGHT_ID, OpenTarget.NIGHT)
         val text = if (openDoses > 0) "약 기록이 없는 것 ${openDoses}개" else "오늘 몸 상태 아직 없음"
         val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)

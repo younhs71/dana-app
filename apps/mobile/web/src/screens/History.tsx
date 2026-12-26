@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp, useRows } from '../app/context'
 import { lastedText } from '../data/lasted'
 import { addDays, hhmm, isWord3, monthDay, notYet, sayTime, sev, WORD3 } from '../app/time'
@@ -125,6 +125,8 @@ export function GlanceAll(props: {
   prevCount: number | null
   prevName: string
   split: { pain: number; none: number; blank: number }
+  /** X9: 띠 아래 칸(아픈 날 · 세기) */
+  children?: ReactNode
 }) {
   return (
     <section className="card hx-glance" data-testid="HX-glance">
@@ -142,6 +144,7 @@ export function GlanceAll(props: {
         </div>
       </div>
       <DayBand {...props.split} />
+      {props.children}
     </section>
   )
 }
@@ -156,6 +159,10 @@ export function FlowChart(props: {
   day?: boolean
   selected?: number
   onPick?: (i: number) => void
+  /** X9: 카드 안에 그린다(카드 겹침 없이) */
+  inside?: boolean
+  /** X9: ▼ 약 바뀐 날(YYYY-MM-DD) */
+  marks?: string[]
 }) {
   const [metric, setMetric] = useState<'n' | 'sev'>('n')
   const val = (c: PainCell | null | undefined) => (c ? (metric === 'n' ? c.n : c.sev) : 0)
@@ -163,7 +170,7 @@ export function FlowChart(props: {
   const h = (v: number) => (v <= 0 ? 1 : Math.max(2, Math.round((v / max) * 50)))
   const show = (v: number) => (metric === 'n' ? String(v) : v ? sevText(Math.round(v * 10) / 10) : '0')
   return (
-    <section className="card hx-flow" data-testid="HX-flow">
+    <section className={props.inside ? 'hx-flow inside' : 'card hx-flow'} data-testid="HX-flow">
       {props.cur && (
         <div className="hx-flow-top">
           <span className="keys">
@@ -186,6 +193,7 @@ export function FlowChart(props: {
       )}
       <div className={props.day ? 'hx-cols daily' : 'hx-cols'}>
         <div className="hx-col head" aria-hidden>
+          {!!props.marks?.length && <span className="mark" />}
           {props.cur && <span className="bars">{metric === 'n' ? '아픈 횟수' : '세기'}</span>}
           {props.miss && <span className="miss">약 안 적음</span>}
           <span className="lab" />
@@ -202,6 +210,11 @@ export function FlowChart(props: {
               aria-label={`${b.label}${props.cur ? ` 아픈 횟수 ${c ? c.n : '안 적음'}` : ''}${props.miss ? ` 약 안 적음 ${m}` : ''}`}
               onClick={() => props.onPick?.(i)}
             >
+              {!!props.marks?.length && (
+                <span className="mark" aria-hidden>
+                  {props.marks.some((d) => d >= b.from && d <= b.to) ? '▼' : ''}
+                </span>
+              )}
               {props.cur && (
                 <span className="bars">
                   {props.prev && (
@@ -806,10 +819,20 @@ export function RangeSheet(props: { initial: Range; onClose: () => void; onPick:
 export { rangeText }
 
 /**
- * 진료 한 장(X9) 위쪽: 지난 기록과 같은 숫자 · 그림(한눈에 → 흐름 그림 → 주로 언제). 누르는 곳은 없다.
+ * 진료 한 장(X9) 위쪽: 지난 기록과 같은 숫자 · 그림(한눈에 → ① 아픈 곳: 곳마다 줄 · 흐름 그림 · 약 바뀐 날 → 주로 언제). 누르는 곳은 없다.
  * prev = 견줄 기간(지난번 진료 사이, 없으면 같은 길이의 앞 기간). 그 기간에 적은 것이 하나도 없으면 비교를 숨긴다.
  */
-export function SheetGlance(props: { person: string; range: Range; prev: Range | null; prevName: string }) {
+export function SheetGlance(props: {
+  person: string
+  range: Range
+  prev: Range | null
+  prevName: string
+  /** ① 카드 위: 곳마다 한 줄 */
+  lines: ReactNode
+  /** 그림 위 ▼ 표시할 날(약 바뀐 날)과 그림 아래 줄 */
+  marks: string[]
+  notes: ReactNode
+}) {
   const { range, prev } = props
   const unit = unitOf(range)
   const allRecs = useRows('symptom_record', { person_id: props.person }, 'local_date desc', 1000)
@@ -835,6 +858,7 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
   const topWord = (r: Row) => (isWord3(r.severity_word) ? WORD3[String(r.severity_word)] : String(Number(r.severity)))
   const when = whenOf(recs)
   const whenMax = Math.max(1, ...when)
+  const split = daySplit(recs, noSymptom, range)
   return (
     <>
       <GlanceAll
@@ -842,10 +866,9 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
         count={g.count}
         prevCount={prev ? pg.count : null}
         prevName={props.prevName}
-        split={daySplit(recs, noSymptom, range)}
-      />
-      <section className="card hx-glance" data-testid="X9-cells">
-        <div className="hx-cells">
+        split={split}
+      >
+        <div className="hx-cells" data-testid="X9-cells">
           <div>
             <small>아픈 날</small>
             <Versus prev={prev ? String(pg.days) : null} cur={`${g.days}일`} />
@@ -862,15 +885,27 @@ export function SheetGlance(props: { person: string; range: Range; prev: Range |
             )}
           </div>
         </div>
+      </GlanceAll>
+      <div className="hx-sec">
+        <b>① 아픈 곳</b>
+      </div>
+      <section className="card x9-lines">
+        {props.lines}
+        <p className="x9-days">
+          아픈 곳 없었어요 {split.none}일 · 안 적은 날 {split.blank}일
+        </p>
+        <FlowChart
+          inside
+          bks={bks}
+          cur={cur}
+          prev={prevCells}
+          miss={doses ? missCells(doses, bks) : bks.map(() => 0)}
+          prevName={props.prevName}
+          day={unit === 'day'}
+          marks={props.marks}
+        />
+        {props.notes}
       </section>
-      <FlowChart
-        bks={bks}
-        cur={cur}
-        prev={prevCells}
-        miss={doses ? missCells(doses, bks) : bks.map(() => 0)}
-        prevName={props.prevName}
-        day={unit === 'day'}
-      />
       {recs.length > 0 && (
         <>
           <div className="hx-sec">
