@@ -9,7 +9,6 @@ import {
   deleteVideo,
   keepPhotos,
   loadPhoto,
-  megabytes,
   phoneMedia,
   type Media,
   type Photo,
@@ -394,7 +393,7 @@ function VideoSheet(props: { recordId: string; here: boolean; asking: boolean; o
   )
 }
 
-/** X7d '이 폰' › 다나 사진 · 영상: 개수 · 용량, 한꺼번에 지우기 */
+/** X7d '폰 바꾸기 · 동기화' › 사진 · 영상 삭제: 갤러리 '다나' 앨범을 한꺼번에 지우기 */
 export function DeviceAlbum() {
   const [stats, setStats] = useState<AlbumStats | null>(null)
   const [ask, setAsk] = useState(false)
@@ -417,12 +416,10 @@ export function DeviceAlbum() {
       <div className="card pf-rows">
         <button className="list-row" data-testid="X7d-album" disabled={!count} onClick={() => setAsk(true)}>
           <span className="grow">
-            <strong>다나 사진 · 영상</strong>
-            <small>
-              {count
-                ? `${count} · ${megabytes(stats.bytes)} · 이 폰에만 있어요 · 누르면 한꺼번에 지우기`
-                : '아직 없어요 · 아픈 곳 사진 · 동영상은 이 폰에만 저장돼요'}
-            </small>
+            <strong>사진 · 영상 삭제</strong>
+            <small>{count ? '다나 앱에서 저장된 사진 · 영상을 모두 삭제합니다' : '아직 없어요'}</small>
+            <small>사진 · 영상 위치 : 갤러리 &gt; 다나</small>
+            <small>지우면 못 되살려요. 기록은 남아요</small>
           </span>
           {count && (
             <span className="chev" aria-hidden>
