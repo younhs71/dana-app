@@ -25,6 +25,8 @@ export function ChatList(props: {
   settings?: () => void
   /** 맨 아래 '다나 소식' 줄 → C12 */
   news?: () => void
+  /** 동의 안내 줄 → X7s 동의 다시 보기(그 사람) */
+  consent?: (who: string) => void
 }) {
   const app = useApp()
   const [edit, setEdit] = useState(false)
@@ -116,7 +118,7 @@ export function ChatList(props: {
         </p>
       )}
       {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 · 폰에만 있는 기록 안내 — 혼자 쓰는 폰도 보임(옛 C7-held는 가족과 연결된 폰만) */}
-      <ConsentPaused person={app.person} testid="C7-held" />
+      <ConsentPaused person={app.person} testid="C7-held" open={props.consent} />
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)

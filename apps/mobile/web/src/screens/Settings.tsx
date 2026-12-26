@@ -26,6 +26,7 @@ import { TimeSheet, YearSheet } from '../ui/TimeSheet'
 import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
 import { faceLabel, myFace } from '../ui/faces'
+import { AgreeBox } from '../ui/AgreeBox'
 import { ConsentTable } from '../ui/ConsentTable'
 import { SHARE_KINDS } from '../ui/ShareConsent'
 import { PersonChips } from './PersonChips'
@@ -382,7 +383,7 @@ export function MyInfo(props: {
   const denied = useWriteState(subjectId) === 'no'
   const [pickYear, setPickYear] = useState(false)
   const [ask, setAsk] = useState<{ kind: string; granted: boolean } | null>(null)
-  const [first, setFirst] = useState(false)
+  const [agree, setAgree] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -449,8 +450,11 @@ export function MyInfo(props: {
     await app.people.consent(me!.id, app.me, [...SHARE_KINDS], true)
     await app.store.sync().catch(() => false)
     app.bump()
-    setFirst(false)
+    setAgree(false)
   }
+  // 나누기 동의를 한 번도 한 적 없는 사람: 가입 화면(OP5a · AC1)과 같은 동의 한 줄 + 버튼 하나(희성님 12/26 12:50)
+  const firstTime = canAgreeFirst && !SHARE_KINDS.some((k) => agreedOnce(k))
+  const listed = [...latest.values()].filter((c) => !firstTime || !SHARE_KINDS.some((k) => k === c.kind))
   async function eraseNow() {
     setBusy(true)
     setFail('')
@@ -600,16 +604,38 @@ export function MyInfo(props: {
       {props.focus === 'cond' && <Conditions person={me} canEdit={canManage} />}
       {props.focus === 'consent' && (
         <>
-          <div className="group">
-            {latest.size === 0 && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
-            {!SHARE_KINDS.some((k) => latest.has(k)) && canAgreeFirst && (
-              <div className="pad">
-                <button className="btn small primary" data-testid="X7-agree" onClick={() => setFirst(true)}>
-                  동의하기
-                </button>
-              </div>
-            )}
-            {[...latest.values()].map((c) => (
+          {firstTime && (
+            <div className="account-sheet first-agree">
+              <AgreeBox
+                id="X7-agree-box"
+                testid="agree"
+                title="건강 정보 수집 · 서버 보관 동의"
+                on={agree}
+                onToggle={() => setAgree((v) => !v)}
+              >
+                <p>{SENSITIVE.lead}</p>
+                <ConsentTable rows={SENSITIVE.rows} />
+                <p>{SENSITIVE.note}</p>
+                <p>{OVERSEAS.lead}</p>
+                <ConsentTable rows={OVERSEAS.rows} />
+              </AgreeBox>
+              <p className="why once">
+                <LineIcon name="lock" />
+                동의하면 이 폰에 적은 기록도 서버에 올라가요
+              </p>
+              <Next
+                label="동의하기"
+                rawTestid="X7-agree"
+                disabled={!agree}
+                why={agree ? undefined : '위 동의를 눌러 주세요'}
+                focus="X7-agree-box"
+                onClick={agreeFirst}
+              />
+            </div>
+          )}
+          <div className="group" hidden={firstTime && !listed.length}>
+            {latest.size === 0 && !firstTime && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
+            {listed.map((c) => (
               <div key={c.id} className="row place-row">
                 <span className="grow">
                   <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
@@ -647,7 +673,7 @@ export function MyInfo(props: {
               <ConsentTable rows={read === 'sensitive' ? SENSITIVE.rows : OVERSEAS.rows} />
             </div>
           )}
-          {[...latest.values()].some((c) => !c.granted) && (
+          {listed.some((c) => !c.granted) && (
             <p className="notice">
               {/* D-1221-04(동의문구 3장 1): 다시 동의하면 보관한 기록도 올라간다 */}
               {[...latest.values()].some((c) => !c.granted && agreedOnce(c.kind))
@@ -697,31 +723,6 @@ export function MyInfo(props: {
             {ask.granted ? '동의해요' : '거둘게요'}
           </button>
           <button className="btn text" onClick={() => setAsk(null)}>
-            그대로 둘게요
-          </button>
-        </Sheet>
-      )}
-      {first && (
-        <Sheet title="동의할까요?" onClose={() => setFirst(false)}>
-          {[
-            { kind: 'sensitive', text: SENSITIVE },
-            { kind: 'overseas', text: OVERSEAS },
-          ].map((c) => (
-            <div key={c.kind} className="consent-text">
-              <p>
-                <strong>{KIND[c.kind]}</strong>
-              </p>
-              <p className="sub">{c.text.lead}</p>
-              <ConsentTable rows={c.text.rows} />
-            </div>
-          ))}
-          <p className="sub">
-            동의하면 기록을 서버에 보관해요. 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.
-          </p>
-          <button className="btn primary" data-testid="X7-agree-yes" onClick={agreeFirst}>
-            동의해요
-          </button>
-          <button className="btn text" onClick={() => setFirst(false)}>
             그대로 둘게요
           </button>
         </Sheet>

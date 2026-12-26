@@ -277,3 +277,42 @@ describe('이미 쓰는 폰', () => {
     expect(f.address.state).not.toHaveBeenCalled()
   })
 })
+
+describe('인트로를 켜 둔 채 카톡 초대 링크를 누름(D-1226-14, 희성님 실사용 12/26)', () => {
+  const comeBack = async () => {
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+  const start = (next: string | null) => {
+    const inv = fakes()
+    const pendingLink = vi.fn(async () => next)
+    renderWith(<Onboarding onDone={vi.fn()} pendingLink={pendingLink} />, makeCtx(inv))
+    return { inv, pendingLink }
+  }
+  it('첫 화면에서 링크를 누르고 돌아오면 바로 OGL', async () => {
+    const { inv } = start('tok2')
+    expect(at()).toBe('O00')
+    await comeBack()
+    await soon('초대')
+    expect(inv.preview).toHaveBeenCalledWith({ link_token: 'tok2' })
+    expect(at()).toBe('OGL')
+  })
+  it('6자리 코드 화면에서 눌러도 코드 없이 OGL', async () => {
+    const { inv } = start('tok3')
+    for (const label of ['시작하기', '다음', '다음', '초대를 받았어요'])
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: label }))
+      })
+    expect(at()).toBe('OGC')
+    await comeBack()
+    await waitFor(() => expect(at()).toBe('OGL'))
+    expect(inv.preview).toHaveBeenCalledWith({ link_token: 'tok3' })
+  })
+  it('누른 링크가 없으면 그 화면 그대로', async () => {
+    const { pendingLink } = start(null)
+    await comeBack()
+    expect(pendingLink).toHaveBeenCalled()
+    expect(at()).toBe('O00')
+  })
+})
