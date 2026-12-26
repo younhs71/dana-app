@@ -27,12 +27,14 @@ export function Docs({ go }: { go: (to: string) => void }) {
         note="10번 감사·동의 · 문서 판 게시 P0 · 다시 동의 대상 P1"
         go={go}
       />
-      <Link className="a-link a-link-top" to="/audit/log" go={go}>
-        감사 이력 ›
-      </Link>
-      <Link className="a-link a-link-top" to="/audit/erased" go={go}>
-        지운 사람 ›
-      </Link>
+      <div className="a-link-top a-link-row">
+        <Link className="a-link" to="/audit/log" go={go}>
+          감사 이력 ›
+        </Link>
+        <Link className="a-link" to="/audit/erased" go={go}>
+          지운 사람 ›
+        </Link>
+      </div>
       {failed && <p className="a-error">문서 판을 받지 못했어요</p>}
       <section className="a-panel" aria-label="문서 판">
         <h2 className="a-h2">문서 판 (조회)</h2>
