@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.push.NewsNotifier
 import com.yoonmaru.dana.update.UpdateFlag
 import org.json.JSONArray
 import org.json.JSONObject
@@ -192,7 +193,13 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                         if (pid != me) gone += pid
                     } else {
                         gone -= pid
-                        if (pid !in known) newPeople += pid
+                        if (pid !in known) {
+                            newPeople += pid
+                            // D-1226-12: 이어진 때(서버 시각). 이보다 앞선 소식은 알림으로 띄우지 않는다.
+                            // created_at은 다시 이은 가족이면 옛 값이라 updated_at을 쓴다
+                            runCatching { Convert.isoToMillis(row.getString("updated_at")) }
+                                .onSuccess { d.metaPut(NewsNotifier.linkedKey(pid), it.toString()) }
+                        }
                     }
                 }
             }

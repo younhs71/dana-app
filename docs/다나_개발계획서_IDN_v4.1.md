@@ -148,7 +148,7 @@ IDN-5는 앞 묶음과 파일이 덜 겹쳐 IDN-1 · 2와 나란히 갈 수 있�
 - 카카오에는 이메일이 없다 → Google 주소 초대(OGA)로는 찾지 못하고, 카톡 링크 · QR · 코드로만 부른다. ACK는 '가입 · 카카오'.
 - 폰: 카카오 SDK v2-user, `KakaoAccount.kt`. 앱 키는 빌드 환경 `DANA_KAKAO_NATIVE_KEY`, 없으면 appInfo().kakao = false라 화면이 카카오를 보이지 않는다. 브리지 판은 5 그대로. 연결 끊기는 서버를 먼저 끊고 카카오 쪽(unlink)은 되는 대로.
 - 화면: `SignUpButtons`(OP5a · OG1 · AC1 · OGL) 하나로 모음. OGWk는 가입 필수 스위치가 켜졌을 때만(꺼져 있으면 코드 화면 OGC).
-- 같은 APK에 담은 것: 초대 소식 폰 알림(`InviteNews.kt`), 설정값 S4 8개(`Knobs.kt`), getToken 실행기 분리, scanQr errorCode, D-1226-07, D-1226-09.
+- 같은 APK에 담은 것: 초대 소식 폰 알림(`InviteNews.kt`), 설정값 S4 8개(`Knobs.kt`), getToken 실행기 분리, scanQr errorCode, D-1226-07, D-1226-09, D-1226-10 · 12의 폰 알림(`NewsRules.kt`).
 
 ## 10. 같이 고치는 문서
 

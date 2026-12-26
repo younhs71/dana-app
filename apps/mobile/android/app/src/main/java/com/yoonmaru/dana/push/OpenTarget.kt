@@ -62,7 +62,7 @@ object OpenTarget {
         }
     }
 
-    private fun seenAt(context: Context, d: DanaDb, target: String): Long? {
+    fun seenAt(context: Context, d: DanaDb, target: String): Long? {
         if (target == NEWS) return LocalPrefs.get(context, "seen_news")?.toLongOrNull()
         if (target == HELP) return LocalPrefs.get(context, "seen_help")?.toLongOrNull()
         val me = d.metaGet(LocalStore.META_ME) ?: return null
