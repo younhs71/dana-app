@@ -7,14 +7,14 @@
 
 내리기(downgrade)는 새 표가 비어 있을 때만 한다(실사용 데이터 보호).
 
-Revision ID: 0066
+Revision ID: 0065
 Revises: 0062
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0066"
+revision = "0065"
 down_revision = "0062"
 branch_labels = None
 depends_on = None
@@ -58,5 +58,5 @@ def downgrade() -> None:
         op.execute("SELECT set_config('dana.bypass', 'on', true)")
     sql = "SELECT 1 FROM med_pause_time LIMIT 1"
     if op.get_bind().execute(sa.text(sql)).first() is not None:
-        raise RuntimeError(f"0066 내리기 멈춤: 이미 쓰인 줄이 있음 ({sql})")
+        raise RuntimeError(f"0065 내리기 멈춤: 이미 쓰인 줄이 있음 ({sql})")
     op.drop_table("med_pause_time")
