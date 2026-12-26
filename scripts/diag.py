@@ -3,6 +3,7 @@
 
   python3 scripts/diag.py link R-1220-04 --reason 'R-1220-04 원인'
   python3 scripts/diag.py server --days 2 --reason '오류 건수'
+  python3 scripts/diag.py azure 2026-12-26T00:10/00:40 --reason '서버 멈춤 원인'   (한국 시각, 비우면 --days)
 
 여는 열쇠는 임시 폴더에 만들고 끝나면 지운다. 결과는 화면에만 낸다 — 저장소 · PR · 이슈 · 메모리에 옮기지 않는다.
 """
@@ -20,7 +21,7 @@ import time
 from pathlib import Path
 
 REPO = "younhs71/dana-app"
-QUERIES = ("families", "link", "sync", "dose", "notify", "chat", "ticket", "server")
+QUERIES = ("families", "link", "sync", "dose", "notify", "chat", "ticket", "server", "azure")
 
 
 def sh(*cmd: str, stdin: bytes | None = None) -> bytes:
@@ -68,7 +69,7 @@ def show(out: dict) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("query", choices=QUERIES)
-    p.add_argument("target", nargs="?", default="", help="문의번호 R-/Q- · 가구 H- · 사람/기기 번호 앞 8자")
+    p.add_argument("target", nargs="?", default="", help="문의번호 R-/Q- · 가구 H- · 사람/기기 번호 앞 8자 · azure는 때")
     p.add_argument("--days", type=int, default=7)
     p.add_argument("--reason", required=True, help="감사 이력에 남는 이유(이름 · 약 이름 없이)")
     p.add_argument("--wait", type=int, default=240)

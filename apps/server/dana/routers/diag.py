@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import diag
+from .. import azure_health, diag
 from ..access import bypass
 from ..db import get_db
 from ..deps import require_internal
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/internal/diag", include_in_schema=False, dependencie
 
 
 class DiagIn(BaseModel):
-    query: Literal["families", "link", "sync", "dose", "notify", "chat", "ticket", "server"]
+    query: Literal["families", "link", "sync", "dose", "notify", "chat", "ticket", "server", "azure"]
     target: str = Field(default="", max_length=40)
     days: int = Field(default=7, ge=1, le=90)
     reason: str = Field(min_length=2, max_length=100)
@@ -32,6 +32,8 @@ def read(body: DiagIn, db: Session = Depends(get_db)) -> dict:
     target = f"{body.query} {body.target}".strip()
     db.add(AdminAudit(action="diag_read", target=target, reason=body.reason, result="ok"))
     db.commit()
+    if body.query == "azure":  # DB가 아니라 Azure가 모은 숫자 · 상태 · 재시작 이유
+        return azure_health.read(body.target, body.days)
     diag.read_only(db)
     try:
         with bypass(db):
