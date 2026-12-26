@@ -4,7 +4,8 @@
 받을 보호자 폰에는 '소식 있음' 신호만 푸시한다. 폰이 받아 와서 이름을 앞에 붙인 문구로 알린다.
 - S7 기록이 아직 없어요: 예정(미뤘으면 미룬 시각) + 보호자가 정한 간격(기본 30분)이 지나도 결과가 없을 때.
   그 사이 기록이 생기면 만들지 않는다(= 알림 취소, R19). 같은 회차·같은 보호자에게 한 번만.
-- S5n 많이 아파요: 아이·어르신 척도에서 '많이' 이상(세기 3 이상)을 고르면 바로.
+- S5n 많이 아파요: 아이·어르신 척도는 '많이' 이상(세기 3 이상), 어른은 설정 키 risk_adult_from 이상(기본 4)이면 바로.
+  중요 증상은 시간을 재기 시작하면 척도 · 세기와 관계없이 바로(FR-SYE-007, D-1226-11).
 문구에는 약 이름·아픈 곳 이름을 넣지 않는다(R22). 사람 이름은 넣는다(B5 2.2 '보호자에게는 이름을 앞에').
 문구는 와이어프레임 B4 v4.5 S7 · S5n · N3 알림 두 줄: '큰 글\n작은 줄(시각 · 어디서)'.
 폰은 첫 줄을 제목, 둘째 줄을 본문으로 쓴다.
@@ -29,10 +30,9 @@ WORD = {
     "c_very": "아주 많이",
     "e_quite": "꽤",
     "e_much": "많이",
-    "a3": "보통",
-    "a4": "심해요",
-    "a5": "아주 심해요",
 }
+# 어른 5단계 말(희성님 12/25 결정, 앱 time.ts WORD5와 같은 말)
+ADULT_WORD = {3: "심함", 4: "매우 심함", 5: "극심"}
 FROM = {"child_phone": "아이 폰에서"}  # 알림 둘째 줄 '어디서'(보호자가 대신 적은 것은 첫 줄에 이미 누가 있음)
 
 
@@ -324,18 +324,27 @@ def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, g
 
 
 def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[str]:
-    """S5n. 말로 고르는 척도(아이·어르신)에서 '많이' 이상이면 바로. 아픈 곳 이름은 넣지 않는다."""
+    """S5n. 많이 아프거나 중요 증상을 재기 시작하면 바로. 아픈 곳 이름은 넣지 않는다."""
     word = record.get("severity_word") or ""
-    if not (word.startswith(("c_", "e_")) and int(record.get("severity") or 0) >= 3):
+    level = int(record.get("severity") or 0)
+    by_word = word.startswith(("c_", "e_"))
+    important = bool(record.get("timer_started_at"))  # S1 '중요 증상으로 기록하기'만 이 값을 넣는다
+    if not important and level < (3 if by_word else knobs.value(db, "risk_adult_from")):
         return set()
+    if important:
+        said, did = "중요 증상", "을 기록했어요"
+    elif by_word:
+        said, did = f"'{WORD.get(word, '')} 아파요'", "를 눌렀어요"
+    else:
+        said, did = f"아픈 정도 '{ADULT_WORD[level]} {level}/5'", "를 기록했어요"
     notify = set()
     name = _name(db, person_id)
     by = str(record.get("entered_by") or "")
     if record.get("entered_via") == "guardian" and by and by != person_id:
         # D-032: 보호자가 대신 적은 기록 — 아이가 누른 것처럼 쓰지 않는다
-        body = f"{josa(_guardian_name(db, person_id, by), '가')} {name} 대신 적었어요 · '{WORD.get(word, '')} 아파요'"
+        body = f"{josa(_guardian_name(db, person_id, by), '가')} {name} 대신 적었어요 · {said}"
     else:
-        body = f"{josa(name, '가')} '{WORD.get(word, '')} 아파요'를 눌렀어요"
+        body = f"{josa(name, '가')} {said}{did}"
     # S5n(B4 v4.5) 둘째 줄: '14:20 · 아이 폰에서'
     when = hm(record.get("started_at") or record.get("created_at"), _zone(db, person_id))
     where = FROM.get(str(record.get("entered_via") or ""))
@@ -369,7 +378,7 @@ def ping(db: Session, guardians: set[str]) -> int:
 
 
 def ping_closed(db: Session, closed: dict[str, list[str]], skip_device: str) -> int:
-    """⑧(A3, 와이어프레임 F1-2): 보호자가 대신 적어 닫은 물음을 그 사람 폰에 바로 알린다.
+    """⑧(A3, 와이어프레임 F1-2): 보호자가 대신 적어 닫은 물음 · 보낸 응원(D-1226-10)을 그 사람 폰에 바로 알린다.
 
     신호에는 내용이 없고(토큰만) 폰은 받으면 동기화한다. 결과는 push_log(kind=sync)와 사건 단계 'push_patient'.
     """

@@ -36,6 +36,7 @@ export const SETTING_DEFAULTS = {
   snooze_choices: [10, 20, 30, 60],
   on_time_window_min: 40,
   alert_lookback_hours: 6,
+  risk_adult_from: 4,
   invite_unopened_days: 2,
   late_record_hours: 2,
   early_record_hours: 1,

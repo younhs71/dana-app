@@ -75,6 +75,9 @@ describe('UT-C2-RL-02 보호자 폰 노출 · 누가', () => {
     expect(lineBy(row('visit', 'kid'), 'kid', name)).toBe('')
     expect(lineBy(row('visit', 'mom'), 'kid', name)).toBe(' · 엄마가 대신 적음')
     expect(lineBy(row('link_on', 'mom'), 'kid', name)).toBe('')
+    // D-1226-13: 가족이 자기 알림을 바꾼 것은 대신이 아님 · 남의 알림을 바꾸면 그대로 붙음
+    expect(lineBy(row('role', 'mom', 'mom'), 'kid', name)).toBe('')
+    expect(lineBy(row('role', 'mom', 'dad'), 'kid', name)).toBe(' · 엄마가 대신 적음')
   })
 })
 
