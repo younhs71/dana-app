@@ -21,7 +21,7 @@ describe('약 이름 사전 보관', () => {
     expect(await loadDict()).toBeNull()
   })
 
-  it('UT-CMN09-01 서버 사전 판이 그대로면 7일 안에는 다시 받지 않고, 판이 바뀌면 바로 받는다(F-06)', async () => {
+  it('UT-CMN09-01 · IT-V4-013N 서버 사전 판이 그대로면 7일 안에는 다시 받지 않고, 판이 바뀌면 바로 받는다(F-06)', async () => {
     const mem = new Map<string, unknown>()
     const req = <T>(v: T) => {
       const r: { result: T; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void } = { result: v }

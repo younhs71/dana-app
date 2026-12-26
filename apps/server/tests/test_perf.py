@@ -136,6 +136,7 @@ def quiet_heap():
 
 
 @pytest.mark.scenario("UT-SV-20")
+@pytest.mark.scenario("UT-SV-20")
 def test_six_months_stays_fast(family, quiet_heap):  # noqa: ANN001, F811
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)

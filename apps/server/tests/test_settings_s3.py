@@ -10,6 +10,8 @@
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from dana import knobs
 from tests.test_admin_codes import put
 from tests.test_people_sync import add_med_and_schedule, consent_all, rows_of, up
@@ -95,6 +97,7 @@ def test_lookback_follows_hours(family, monkeypatch):  # noqa: ANN001
         s.commit()
 
 
+@pytest.mark.scenario("UT-C10-06")
 def test_late_entry_follows_hours(client):  # noqa: ANN001
     """AT-CFG-S3-04: 예정과 3시간 차이 — 기본 2시간이면 '나중에 적음', 4시간으로 늘리면 아님"""
     from dana import sync
