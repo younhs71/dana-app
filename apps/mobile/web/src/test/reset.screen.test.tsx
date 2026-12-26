@@ -86,7 +86,7 @@ afterEach(() => {
 })
 
 describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
-  it('X7p 맨 아래 줄 → X7e', async () => {
+  it('UT-X7p-R01: X7p 맨 아래 줄 → X7e', async () => {
     const p = await patient()
     const reset = vi.fn()
     const noop = () => undefined
@@ -101,7 +101,7 @@ describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
     expect(reset).toHaveBeenCalledOnce()
   })
 
-  it('환자 혼자: 약 개수 · 해당 없는 줄(가족 · 급할 때 번호 · 갤러리)은 뺀다', async () => {
+  it('UT-X7e-R01: 환자 혼자: 약 개수 · 해당 없는 줄(가족 · 급할 때 번호 · 갤러리)은 뺀다', async () => {
     const p = await patient()
     await p.ctx.store.write('medication', { person_id: p.me, name: 'A약' })
     draw(<Reset onBack={vi.fn()} />, p)
@@ -113,7 +113,7 @@ describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
     expect(sheet.textContent).toMatch(/서버에서는 \d+월 \d+일에 완전히 지워져요/)
   })
 
-  it('환자 + 가족 + 가입 + 급할 때 번호 + 앨범: 실제 이름과 개수', async () => {
+  it('UT-X7e-R02: 환자 + 가족 + 가입 + 급할 때 번호 + 앨범: 실제 이름과 개수', async () => {
     const p = await patient()
     localStorage.setItem('dana.local.family_phones', JSON.stringify({ [p.me]: [{ name: '엄마', tel: '000' }] }))
     const look = await p.people.resetPreview()
@@ -140,7 +140,7 @@ describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
     expect(finish).toHaveBeenCalledWith(p.ctx.store, true)
   })
 
-  it('보호자 혼자 챙기는 폰 없는 환자: 같이 지워진다는 줄 · 서버에 그 사람을 알림', async () => {
+  it('UT-X7e-R03: 보호자 혼자 챙기는 폰 없는 환자: 같이 지워진다는 줄 · 서버에 그 사람을 알림', async () => {
     const g = await guardian('none')
     const reset = vi.spyOn(g.people, 'reset')
     draw(<Reset onBack={vi.fn()} />, g)
@@ -152,7 +152,7 @@ describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
     expect(reset).toHaveBeenCalledWith([g.pid])
   })
 
-  it('보호자 + 자기 폰 쓰는 환자: 환자 기록은 그대로라 기록 줄이 없고 연결만', async () => {
+  it('UT-X7e-R04: 보호자 + 자기 폰 쓰는 환자: 환자 기록은 그대로라 기록 줄이 없고 연결만', async () => {
     const g = await guardian('own')
     draw(<Reset onBack={vi.fn()} />, g)
     await screen.findByTestId('X7e-list')
@@ -160,7 +160,7 @@ describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
     expect((await toSheet()).textContent).toContain('이 폰에서 사라지고')
   })
 
-  it('인터넷이 없으면 시작하지 않는다 → 다시 확인하기', async () => {
+  it('UT-X7e-R05: 인터넷이 없으면 시작하지 않는다 → 다시 확인하기', async () => {
     const p = await patient()
     const preview = p.people.resetPreview
     p.people.resetPreview = vi.fn().mockRejectedValueOnce(new NeedNetwork()).mockImplementation(preview)
@@ -216,7 +216,7 @@ describe('X7e2 두 번째 확인', () => {
     expect(go().matches(OFF)).toBe(true)
   })
 
-  it('그새 같이 지워질 사람이 바뀌면 지우지 않고 다시 보여 준다', async () => {
+  it('UT-X7e2-R01: 그새 같이 지워질 사람이 바뀌면 지우지 않고 다시 보여 준다', async () => {
     const g = await guardian('none')
     vi.spyOn(g.people, 'reset').mockRejectedValueOnce(new ResetChanged('그새 바뀌었어요'))
     const look = vi.spyOn(g.people, 'resetPreview')
@@ -232,7 +232,7 @@ describe('X7e2 두 번째 확인', () => {
 })
 
 describe('이 폰 비우기 · O00e', () => {
-  it('화면 저장소를 모두 지우고 표시만 남긴다 · 골랐을 때만 앨범 삭제', async () => {
+  it('UT-O00e-R01: 화면 저장소를 모두 지우고 표시만 남긴다 · 골랐을 때만 앨범 삭제', async () => {
     const phone = memoryPhone(() => ({}))
     const album = vi.spyOn(phone, 'albumDeleteAll')
     setSymptomMedia(phone)
@@ -249,7 +249,7 @@ describe('이 폰 비우기 · O00e', () => {
     expect(album).toHaveBeenCalledOnce()
   })
 
-  it('O00e: 모두 지웠어요 → 시작하기 → O01', async () => {
+  it('UT-O00e-R02: O00e: 모두 지웠어요 → 시작하기 → O01', async () => {
     const p = await patient()
     const restart = vi.fn()
     draw(<Onboarding fresh onDone={vi.fn()} onRestart={restart} />, { ...p, me: '' })
@@ -261,7 +261,7 @@ describe('이 폰 비우기 · O00e', () => {
     expect(screen.getByText('다나가 곁에서 이렇게 도와요')).toBeTruthy()
   })
 
-  it('표시: 비우는 중에는 O00r로 가지 않고, 다 비우고 시작하면 사라진다', () => {
+  it('UT-O00e-R03: 표시: 비우는 중에는 O00r로 가지 않고, 다 비우고 시작하면 사라진다', () => {
     resetTry(true)
     expect(resetTried()).toEqual({ album: true })
     resetDone()
@@ -276,7 +276,7 @@ describe('이 폰 비우기 · O00e', () => {
     expect(localStorage.getItem('dana.reset')).toBeNull()
   })
 
-  it('폰 사본을 아직 못 비웠으면 다시 켜도 지운 사람을 보여 주지 않는다', async () => {
+  it('UT-O00e-R04: 폰 사본을 아직 못 비웠으면 다시 켜도 지운 사람을 보여 주지 않는다', async () => {
     const p = await patient()
     resetDone()
     const show = vi.fn()
@@ -300,7 +300,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     return { ...p, ask }
   }
 
-  it('대화: 누가 지웠는지 + 카드 + 다나 소식 방 · 홈 · 약 · 기록에도 같은 카드', async () => {
+  it('UT-G5e-R01: 대화: 누가 지웠는지 + 카드 + 다나 소식 방 · 홈 · 약 · 기록에도 같은 카드', async () => {
     const a = await alone('민지')
     draw(<Shell firstTime={false} />, a)
     expect(await screen.findByText('민지 님이 기록을 모두 지웠어요')).toBeTruthy()
@@ -323,7 +323,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     expect(document.querySelector('[data-testid="screen-OGN"]')).toBeTruthy()
   })
 
-  it('연결만 끊겼으면 카드만 · 인터넷 없이 다시 켜도 그대로', async () => {
+  it('UT-G5e-R02: 연결만 끊겼으면 카드만 · 인터넷 없이 다시 켜도 그대로', async () => {
     const a = await alone(null)
     draw(<Shell firstTime={false} />, a)
     expect(await screen.findByText('챙기는 가족이 없어요')).toBeTruthy()
@@ -334,7 +334,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     expect(await screen.findByText('챙기는 가족이 없어요')).toBeTruthy()
   })
 
-  it('환자 혼자 쓰는 폰은 그대로(보호자였던 적 없음)', async () => {
+  it('UT-G5e-R03: 환자 혼자 쓰는 폰은 그대로(보호자였던 적 없음)', async () => {
     const a = await alone(null, false)
     draw(<Shell firstTime={false} />, a)
     await flush(80)
@@ -342,7 +342,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     expect(document.querySelectorAll('.room-list .list-row')).toHaveLength(2) // 내 방 + 다나 소식
   })
 
-  it('새 가족과 이어지면 저절로 돌아온다', async () => {
+  it('UT-G5e-R04: 새 가족과 이어지면 저절로 돌아온다', async () => {
     const a = await alone('민지')
     let bump = () => undefined as void
     const Grab = () => {
@@ -366,7 +366,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
 })
 
 describe('앱을 연 날 알리기(오래 안 쓴 기록)', () => {
-  it('하루 한 번 · 못 알렸으면 다음에 다시', async () => {
+  it('UT-N4i-R01: 하루 한 번 · 못 알렸으면 다음에 다시', async () => {
     const p = await patient()
     const opened = vi.spyOn(p.people, 'opened').mockRejectedValueOnce(new NeedNetwork())
     draw(<p />, p)

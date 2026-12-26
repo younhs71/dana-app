@@ -89,6 +89,7 @@ def _erased(pid: str):  # noqa: ANN202
 # ── 페르소나마다 ─────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.scenario("IT-RST-01")
 def test_patient_alone(client):  # noqa: ANN001
     """환자 혼자: 내 기록 · 폰이 바로 닫히고, 지운 사람 목록에 남고, 새로 가입하면 새 사람이다"""
     pat, me = _patient(client)
@@ -107,6 +108,7 @@ def test_patient_alone(client):  # noqa: ANN001
     assert not rows_of(again.pull_all(), "medication")
 
 
+@pytest.mark.scenario("IT-RST-07")
 def test_confirm_flag_and_child_phone(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
@@ -117,6 +119,7 @@ def test_confirm_flag_and_child_phone(family):  # noqa: ANN001
     assert not _dead(mom) and not _dead(child)
 
 
+@pytest.mark.scenario("IT-RST-02")
 def test_patient_with_family(client, pushes):  # noqa: ANN001
     """환자 + 가족: 가족 폰은 바로 신호를 받고, 연결이 끊기고, G5e에 보일 이름을 받는다. 가족의 가입은 그대로"""
     pat, me = _patient(client)
@@ -147,6 +150,7 @@ def test_patient_with_family(client, pushes):  # noqa: ANN001
     assert gid
 
 
+@pytest.mark.scenario("IT-RST-09")
 def test_guardian_left_cannot_write_own_records(client):  # noqa: ANN001
     """FR-SHR-015: 환자가 없어져도 보호자 폰이다 — 본인 약을 받지 않는다. 환자는 자기 약을 그대로 쓴다"""
     pat, me = _patient(client)
@@ -159,6 +163,7 @@ def test_guardian_left_cannot_write_own_records(client):  # noqa: ANN001
     assert (res[0]["status"], res[0]["message"]) == ("forbidden", "guardian_self")
 
 
+@pytest.mark.scenario("IT-RST-03")
 def test_guardian_of_own_phone_patient(client, pushes):  # noqa: ANN001
     """보호자 + 자기 폰 쓰는 환자: 내 것만 지우고 환자 기록은 그대로. 환자 방에 '엄마 연결이 끊겼어요'"""
     pat, me = _patient(client)
@@ -177,6 +182,7 @@ def test_guardian_of_own_phone_patient(client, pushes):  # noqa: ANN001
     assert _erased(gid).method == "self" and _erased(me) is None
 
 
+@pytest.mark.scenario("IT-RST-04")
 def test_sole_guardian_takes_phoneless_patient_along(client):  # noqa: ANN001
     """보호자 + 폰 없는 환자, 나 혼자: 화면에서 본 사람과 같을 때만 함께 지운다"""
     mom, me, gran = _guardian(client)
@@ -191,6 +197,7 @@ def test_sole_guardian_takes_phoneless_patient_along(client):  # noqa: ANN001
     assert (_erased(me).method, _erased(gran).method) == ("self", "guardian")
 
 
+@pytest.mark.scenario("IT-RST-05")
 def test_sole_guardian_takes_child_phone_along(client, pushes):  # noqa: ANN001
     """보호자 + 아이 폰, 나 혼자: 아이 폰도 첫 화면으로(신호를 받고 401)"""
     mom, _, kid = _guardian(client, "child", "하늘이")
@@ -208,6 +215,7 @@ def test_registered_as_own_phone_but_never_joined(client):  # noqa: ANN001
     assert [x["person_id"] for x in _call(mom, "GET", "/v1/me/reset").json()["together"]] == [pid]
 
 
+@pytest.mark.scenario("IT-RST-06")
 def test_hand_over_to_first_family(client):  # noqa: ANN001
     """보호자 + 폰 없는 환자, 다른 보호자 있음: 기록은 남고 '대신 적기'가 가장 먼저 이어진 가족에게 넘어간다"""
     mom, me, gran = _guardian(client)
@@ -228,6 +236,7 @@ def test_hand_over_to_first_family(client):  # noqa: ANN001
     assert not _dead(aunt)
 
 
+@pytest.mark.scenario("IT-RST-08")
 def test_reset_is_all_or_nothing(client, monkeypatch):  # noqa: ANN001
     """가운데서 실패하면 아무것도 바뀌지 않는다"""
     from dana import identity
@@ -283,6 +292,7 @@ def _kind(text: str) -> str:
     return "blank" if "30일 뒤" in text else "keep"
 
 
+@pytest.mark.scenario("IT-RST-10")
 def test_every_table_has_an_erase_rule(client):  # noqa: ANN001
     """새 표를 만들고 '지울 때 처리'를 안 적으면 여기서 실패한다(코드 · 데이터 사전 둘 다)"""
     from dana.db import engine
@@ -297,6 +307,7 @@ def test_every_table_has_an_erase_rule(client):  # noqa: ANN001
     assert {t: _kind(words[t]) for t in sorted(real)} == {t: RULES[t] for t in sorted(real)}
 
 
+@pytest.mark.scenario("IT-RST-11")
 def test_purge_leaves_only_what_the_rules_keep(client):  # noqa: ANN001
     """30일 뒤: '지움' 표에는 그 사람 줄이 하나도 없고, 남는 줄에는 사람을 알 수 있는 값이 없다"""
     from dana import erase
@@ -382,6 +393,7 @@ def _got(*phones: Phone) -> None:
             since, more = r["next"], r["more"]
 
 
+@pytest.mark.scenario("IT-IDLE-01")
 def test_idle_two_notices_then_erased(client):  # noqa: ANN001
     """1년: 30일 전 · 7일 전 두 번 알리고 지운다. 문구에 병 · 약 이름 없음"""
     pat, me = _patient(client)
@@ -408,6 +420,7 @@ def test_idle_two_notices_then_erased(client):  # noqa: ANN001
     assert (row.method, row.device_id) == ("idle", None)
 
 
+@pytest.mark.scenario("IT-IDLE-02")
 def test_idle_not_erased_until_notice_arrives(client):  # noqa: ANN001
     """폰이 앱을 재워 알림을 못 받으면 지우지 않는다. 하루 한 번 다시 보내고, 닿은 날부터 30일을 센다"""
     pat, me = _patient(client)
@@ -430,6 +443,7 @@ def test_idle_not_erased_until_notice_arrives(client):  # noqa: ANN001
     assert _tick(747.1)[0]["idle_erased"] == 1
 
 
+@pytest.mark.scenario("IT-IDLE-03")
 def test_idle_open_on_any_family_phone_starts_over(client):  # noqa: ANN001
     """가족 폰 하나라도 열면 처음부터. 남긴 알림 글도 거둔다. 푸시로 깨어난 것은 연 것이 아니다"""
     pat, me = _patient(client)
@@ -479,6 +493,7 @@ def test_idle_answer_on_notification_counts_as_use(client):  # noqa: ANN001
     assert _tick(0)[0]["idle_noticed"] == 0
 
 
+@pytest.mark.scenario("IT-IDLE-04")
 def test_idle_family_goes_together(client):  # noqa: ANN001
     """보호자 + 폰 없는 환자: 보호자 폰으로 알리고 둘 다 지운다. 환자 없이 남은 보호자도 같은 규칙(Q-52)"""
     mom, me, gran = _guardian(client)
@@ -501,6 +516,7 @@ def test_idle_family_goes_together(client):  # noqa: ANN001
     assert len(_news(alone, aid)) == 1
 
 
+@pytest.mark.scenario("IT-IDLE-05")
 def test_idle_days_follow_settings(client):  # noqa: ANN001
     from tests.test_settings_s0 import _put
 
@@ -525,6 +541,7 @@ def test_tick_job_reports_idle_numbers(client):  # noqa: ANN001
     }
 
 
+@pytest.mark.scenario("IT-RST-13")
 def test_admin_sees_only_when_phone_and_method(admin):  # noqa: ANN001, F811
     """운영 화면 '지운 사람': 지운 때 · 폰 · 방법 · 완전히 지울 때만. 이름 · 기록 · 되살리기 없음"""
     from tests.test_admin_a0 import get, token
@@ -544,6 +561,7 @@ def test_admin_sees_only_when_phone_and_method(admin):  # noqa: ANN001, F811
     assert get(c, "/admin/api/erased?method=idle", token()).json()["items"] == []
 
 
+@pytest.mark.scenario("IT-RST-12")
 def test_unlinked_account_value_goes_after_30_days(idn):  # noqa: ANN001, F811
     """가입 연결만 끊은 사람(X7g): 기록은 그대로, 30일 뒤 가입 수단 값만 비운다(동의 문구 v4.8 ⓪)"""
     from dana.erase import purge

@@ -183,14 +183,18 @@ X9,보여 줄 한 장,APP-X9,유지(디자인 재적용·회귀),B6,Visit.tsx vi
 X7L,연결 관리(X3 가족 합침),APP-X7L,수정,B6,Settings.tsx people.ts Profile.tsx InviteDesk.tsx,UT-X3-01 UT-X3-02 UT-X3-03 UT-X3-04 UT-X3-05 UT-X3-06 UT-X3-07 UT-X3-08 UT-X3-09 UT-X3-10 UT-X3-11 UT-X3-12 UT-GRD-01 AT-GRD-03 UT-X7L-01 UT-X7L-02 UT-X7L-03 UT-X7L-04 IT-AC-009N UT-X7L-K01,20,0,0,,,,v4.24(12/20): X3 가족을 X7L 연결 관리로 합침 · v4.21 '새 폰 이어 주기'(M2 코드) / IDN-4(12/26): 보낸 초대 묶음 · 초대 앞 AC1 / 카톡 초대(12/26 v4.60): 다시 보내기 · 기한
 X5,알림,APP-X5,수정,B6,Ring.tsx Settings.tsx scenarios.ts schema_spec.py DoseNotifier.kt DoseRepo.kt DosePlanner.kt AlarmScheduler.kt Receivers.kt DanaCorePlugin.kt TimeSheet.tsx,UT-X5-01 UT-X5-02 UT-X5-03 UT-X5-04 UT-X5-05 UT-X5-06 UT-X5-07 UT-X5-08 UT-X5-09 UT-X5-10 UT-X5-11 UT-X5-12 UT-X5p-01 UT-X5p-02 UT-X5p-03 UT-X5p-04 UT-X5p-05 UT-X5p-06 UT-X5-V11 UT-TP1-09,20,0,3,있음,,,"G-C2 시각 고르기 → TP1 시트(B4 v4.8, 명세 v4.11)"
 X6,화면,APP-X6,수정,B6,Display.tsx Onboarding.tsx schema_spec.py,UT-X6-01 UT-X6-02 UT-X6-03 UT-X6-04 UT-X6-05 UT-X6-06 UT-X6-07 UT-X6-08 UT-X6-09 UT-X6-20 UT-X6-21 UT-X6-22,9,0,3,있음,,,
-X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p-02 UT-X7p-03 UT-X7p-05,4,0,0,,,,v4.24(12/20) 신규 / IDN-3(12/25): 계정 줄
+X7p,프로필,APP-X7p,신규,PC,Profile.tsx App.tsx lastSync.ts,UT-X7p-01 UT-X7p-02 UT-X7p-03 UT-X7p-05 UT-X7p-R01,5,0,0,,,,v4.24(12/20) 신규 / IDN-3(12/25): 계정 줄
 X7d,폰 바꾸기 · 동기화,APP-X7d,신규,PC,Profile.tsx lastSync.ts context.tsx,UT-X7PH-01 UT-X7PH-02,2,0,0,,,,v4.24(12/20) 신규
 X7dv,다나 사진 · 영상 모두 지우기,APP-X7dv,신규,사진·동영상,SymptomMedia.tsx symptomMedia.ts media.ts DanaMediaPlugin.kt,symptomMedia.screen.test.tsx,0,0,0,,,,B4 v4.55(12/25) 신규 · 실기기 확인 필요
 X7,기본 정보,APP-X7,수정,B6,Settings.tsx Phones.tsx people.ts exportRecords.ts schema_spec.py DanaCorePlugin.kt,UT-X7-01 UT-X7-02 UT-X7-03 UT-X7-04 UT-X7-05 UT-X7-06 UT-X7-07 UT-X7-08 UT-X7-09 UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-04 UT-X7e-05 UT-X7e-06 UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7m-01 UT-X7m-02 UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-V01 UT-X7-21 UT-X7-22,27,0,2,있음,,,v4.24(12/20): 제목 기본 정보 · 연도 고르기 창(TPY) · 폰과 앱 · 새 폰 옮기기는 X7d로
 X7h,병 이름,APP-X7h,신규,PC,Settings.tsx Profile.tsx App.tsx,UT-X7d-01 UT-X7d-02 UT-X7d-03 UT-X7d-04 UT-X7d-05 UT-X7-23,6,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
 X7s,동의 다시 보기,APP-X7s,신규,PC,Settings.tsx Profile.tsx App.tsx,UT-X7c-01 UT-X7c-02 UT-X7c-05 UT-X7-23,4,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
 X7x,내 기록 내보내기,APP-X7x,신규,PC,Settings.tsx exportRecords.ts,UT-X7x-01 UT-X7x-02 UT-X7x-03 UT-X7x-04 UT-X7-23,5,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
-X7e,기록 모두 지우기,APP-X7e,신규,PC,Settings.tsx people.ts,UT-X7e-01 UT-X7e-02 UT-X7e-03 UT-X7e-05 UT-X7e-06 UT-X7-24,6,0,0,,,,B4 v4.63(12/26): X7에서 항목별 화면으로 나눔
+X7e,앱/프로필 초기화,APP-X7e,수정,RST-2,Reset.tsx Settings.tsx people.ts,UT-X7e-02 UT-X7e-05 UT-X7e-06 UT-X7e-R01 UT-X7e-R02 UT-X7e-R03 UT-X7e-R04 UT-X7e-R05,8,0,0,,,,명세 v4.82(12/26): '기록 모두 지우기'에서 바뀜. 보호자가 하늘이 기록만 지우는 길은 Settings.tsx
+X7e2,앱/프로필 초기화 · 마지막 확인,APP-X7e2,신규,RST-2,Reset.tsx,UT-X7e2-R01,1,0,0,,,,명세 v4.82(12/26): 신규
+O00e,모두 지운 뒤 첫 화면,APP-O00e,신규,RST-2,Onboarding.tsx resetPhone.ts resetMark.ts,UT-O00e-R01 UT-O00e-R02 UT-O00e-R03 UT-O00e-R04,4,0,0,,,,명세 v4.82(12/26): 신규
+G5e,챙기는 가족이 없어요,APP-G5e,신규,RST-2,NoPatient.tsx ChatList.tsx App.tsx,UT-G5e-R01 UT-G5e-R02 UT-G5e-R03 UT-G5e-R04,4,0,0,,,,명세 v4.82(12/26): 신규
+N4i,오래 안 쓴 기록 알림,APP-N4i,신규,RST-1,(서버) idle.py,UT-N4i-R01 IT-IDLE-01 IT-IDLE-02 IT-IDLE-03 IT-IDLE-04 IT-IDLE-05,6,0,0,,,,명세 v4.82(12/26): 신규
 X7t,새 폰으로 옮기기,APP-X7t,신규,B2,,UT-X7t-V01 UT-X7t-V02 UT-X7t-V03 UT-X7t-V04,4,0,0,,,,v4.21(12/20): 번호 경고 한 줄
 X7c,내 캐릭터,APP-X7c,신규,B5,,UT-X7c-01 UT-X7c-02 UT-X7c-03 UT-X7c-04 UT-X7c-05 UT-X7c-06,6,0,0,,,,
 X16,대화 보관 기간,APP-X16,신규,B4,ChatKeep.tsx rooms.ts ChatRoom.tsx ChatList.tsx,UT-X16-V01,1,0,0,,,,
