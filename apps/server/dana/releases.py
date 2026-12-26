@@ -121,6 +121,12 @@ def store() -> Store:
     return LocalStore(s.apk_dir)
 
 
+def newer_for(db: Session, native: int | None) -> AppRelease | None:
+    """이 폰의 앱 판보다 높은 공개 판(FR-PLT-005 새 앱 안내, 앱을 막지 않음). 없거나 판을 모르면 None"""
+    rel = latest_live(db) if native is not None else None
+    return rel if rel is not None and native is not None and rel.version_code > native else None
+
+
 def latest_live(db: Session) -> AppRelease | None:
     """다운로드 페이지가 주는 판: 공개(live) 중 가장 높은 판. 중지하면 바로 앞 공개 판이 나온다(DST-07)."""
     return db.scalar(

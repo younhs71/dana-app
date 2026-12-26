@@ -5,6 +5,7 @@ import { useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
 import { hhmm } from '../app/time'
 import { todayIso } from '../data/store'
+import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 import { unreadIn } from '../data/reads'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
@@ -117,6 +118,7 @@ export function ChatList(props: {
         )
       }
     >
+      <UpdateLine />
       {app.left && props.register && <NoPatient news register={props.register} />}
       {/* B4 v4.5 C7: 위 '↓' 줄은 지움. 목록을 아래로 당기면 새로 받기(F6), 받는 중에만 한 줄 */}
       {pull.busy && <p className="sub center">새로 받는 중…</p>}

@@ -1478,6 +1478,75 @@ textarea.field {
   color: var(--accent);
 }
 
+/* ── 새 앱 · 새 화면 안내 한 줄(B4 v4.92 H1u · H1w · C7u · K10u) ── */
+.update-line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--h-tap);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: var(--r-md);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.update-line .ul-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: var(--h-tap);
+  padding: 0 var(--s-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.update-line strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-sm);
+}
+.update-line .ul-right {
+  flex: none;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.update-line .ul-x {
+  flex: none;
+  width: var(--h-tap);
+  min-height: var(--h-tap);
+  margin-left: calc(-1 * var(--s-2));
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font-size: var(--t-head);
+}
+.update-line.kid {
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+}
+.update-line.kid .ul-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.update-line.kid strong {
+  font-size: var(--t-lead);
+}
+.update-line.kid small {
+  font-size: var(--t-sm);
+  color: var(--text-sub);
+}
+.update-line.kid .ul-right {
+  font-size: var(--t-body-lg);
+}
+
 /* ── 2차 G8 대화방(B4 v0.81 C1): 위 요약 흰 카드 한 줄 · 약 카드 · 아래 고정 답 줄 ── */
 .room-sum {
   display: flex;
