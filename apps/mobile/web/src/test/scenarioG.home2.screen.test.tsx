@@ -146,7 +146,7 @@ describe('H2 홈 아래', () => {
     await settle()
     expect(document.body.textContent).not.toContain('약 남은 양')
   })
-  it('UT-H2-06·UT-H2-07: 진료 당일 → "오늘", 3일 전 → "D-3"', async () => {
+  it('UT-H2-06·UT-H2-07·UT-H1v-01: 진료 당일 → "오늘", 3일 전 → "D-3"', async () => {
     const { ctx, me } = await solo()
     await ctx.store.write('visit', { id: newId(), person_id: me, starts_at: '2026-12-10T10:00:00', hospital: '병원' })
     renderWith(home(), ctx, me, me)
