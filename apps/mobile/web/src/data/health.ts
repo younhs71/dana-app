@@ -1,3 +1,4 @@
+import { hhmm } from '../app/time'
 import type { Row } from '../bridge/core'
 import type { Store } from './store'
 import { newId, todayIso } from './store'
@@ -15,6 +16,18 @@ export function healthLine(kind: HealthKind, value: string): string {
   const h = Math.floor(min / 60)
   const m = min % 60
   return `잠 ${h}시간${m ? ` ${m}분` : ''}`
+}
+
+const HEALTH_LINE = /^(물 \d+잔|잠 \d+시간( \d+분)?|오늘 몸 · .+)$/
+
+/**
+ * 대화방의 물 · 잠 · 몸 상태 줄이면 화면에 보일 글 '물 1잔 등록 · 7:20'(D-1226-36, 희성님 12/27), 아니면 null.
+ * 저장한 글(body)은 그대로 두고 그릴 때 적은 시각을 붙인다 → 이미 저장된 줄도 같은 모양(데이터 변경 없음)
+ */
+export function healthNote(m: Row): string | null {
+  if (m.kind !== 'recorded_line' || m.subject_key) return null
+  const body = String(m.body ?? '')
+  return HEALTH_LINE.test(body) ? `${body} 등록 · ${hhmm(String(m.created_at ?? ''))}` : null
 }
 
 /** 한 줄 적기. 같은 날 물은 잔 수를 더한 새 값으로 고친다(줄 하나) */

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReportLink } from './Help'
 import { nameOf, RECENT, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
 import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
-import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
+import { BODY_WORDS, healthLine, healthNote, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
 import { forFamily, isMyAlert, markRead, oneAlertEach } from '../data/reads'
@@ -718,10 +718,11 @@ export function ChatRoom(props: {
         </div>
       )
     // 명세 v4.28 2절 · B4 v4.24 C2: 사용자 입력 기록 줄은 가운데 알약 줄(다른 사람이 적었으면 '엄마가 대신 적음')
-    if (lineKindOf(m))
+    const health = healthNote(m)
+    if (lineKindOf(m) || health)
       return (
         <p className="pill-note" data-testid="C2-record-line">
-          {String(m.body ?? '')}
+          {health ?? String(m.body ?? '')}
           {lineBy(m, app.person, relationName)}
         </p>
       )

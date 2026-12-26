@@ -147,6 +147,7 @@ function SymptomForm(props: SymptomProps) {
   const media = usePicked()
   const [picking, setPicking] = useState(false)
   const [mediaFail, setMediaFail] = useState(false)
+  const [saveFail, setSaveFail] = useState(false)
   const { tryLeave, guard } = useLeaveGuard(Boolean(place || word || media.any))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
@@ -200,6 +201,7 @@ function SymptomForm(props: SymptomProps) {
     }
     // 사진 · 동영상을 먼저 폰에 둔다: 못 두면 기록하지 않고 알려 다시 고르거나 빼게(두 번 적히지 않게)
     setMediaFail(false)
+    setSaveFail(false)
     try {
       await media.attach(id)
     } catch {
@@ -207,11 +209,11 @@ function SymptomForm(props: SymptomProps) {
     }
     try {
       await app.store.write('symptom_record', row)
-    } catch (e) {
+    } catch {
       if (media.any) await undoKeep(id)
       media.setPicked({ photos: [], video: null })
-      // 세기 모름을 받지 못하는 옛 앱(폰 DB가 세기를 꼭 요구)이면 세기를 먼저 고르게 안내
-      if (w) throw e
+      // D-1226-33: 폰에 못 적으면(저장 공간 가득 등) 알린다. 세기를 고른 기록의 실패는 모두 이 경우
+      if (w) return setSaveFail(true)
       setNeedSev(true)
       return
     }
@@ -396,6 +398,11 @@ function SymptomForm(props: SymptomProps) {
           </p>
         )}
         {picking && <PickSheet picked={media.picked} onChange={media.setPicked} onClose={() => setPicking(false)} />}
+        {saveFail && (
+          <p className="notice" role="alert" data-testid="S1-save-fail">
+            저장하지 못했어요 · 폰 저장 공간을 확인하고 다시 눌러 주세요
+          </p>
+        )}
         {mediaFail && (
           <p className="notice" role="alert" data-testid="S1-media-fail">
             사진 · 동영상을 저장하지 못했어요 · 폰 저장 공간을 확인하거나 빼고 기록해 주세요
