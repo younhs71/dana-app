@@ -95,7 +95,8 @@ export interface AddressInvites {
   inbox(token?: string | null): Promise<Inbox>
   accept(id: string, input: { id_token?: string; same_person?: boolean; pick?: 'mine' | 'theirs' }): Promise<Accepted>
   decline(id: string, token?: string | null): Promise<void>
-  cancel(id: string): Promise<void>
+  /** unaccepted: 아직 수락 전일 때만(연결 관리 '취소'). 그새 수락됐으면 서버가 거절한다 */
+  cancel(id: string, unaccepted?: boolean): Promise<void>
   confirm(id: string, pick?: 'mine' | 'theirs'): Promise<Linked>
   state(id: string): Promise<Progress>
 }
@@ -116,7 +117,7 @@ export function serverAddressInvites(call: Call): AddressInvites {
     inbox: (token) => send('POST', '/inbox', proof(token)),
     accept: (id, input) => send('POST', `/${id}/accept`, input),
     decline: (id, token) => send('POST', `/${id}/decline`, proof(token)).then(() => undefined),
-    cancel: (id) => send('POST', `/${id}/cancel`, {}).then(() => undefined),
+    cancel: (id, unaccepted) => send('POST', `/${id}/cancel`, unaccepted ? { unaccepted } : {}).then(() => undefined),
     confirm: (id, pick) => send('POST', `/${id}/confirm`, pick ? { pick } : {}),
     state: (id) => send('GET', `/${id}/state`),
   }

@@ -60,6 +60,18 @@ def test_wrong_person_is_refused_and_leaves_nothing(client):  # noqa: ANN001
     _accept(stranger, inv, 404)
 
 
+def test_stale_list_cannot_cancel_an_accepted_invite(client):  # noqa: ANN001
+    """D-1226-20: 연결 관리의 낡은 목록에서 누른 '취소'는 그새 수락된 초대를 지우지 않는다. 취소는 자리와 함께 남는다"""
+    pat, _, inv = _patient_and_link(client)
+    mom, iid = Phone(client), inv["invite_id"]
+    _accept(mom, inv)
+    assert pat.post(f"/v1/invites/{iid}/cancel", {"unaccepted": True}, 404)["code"] == "FAM0003"
+    assert _state(mom, iid) == {"state": "waiting"}
+    pat.post(f"/v1/invites/{iid}/cancel", {}, 204)
+    assert _state(mom, iid) == {"state": "cancelled"}
+    assert _sql("SELECT ref FROM event_trace WHERE step = 'invite_cancel'") == [("ack",)]
+
+
 def test_twice_tapped_and_reopened_link(client):  # noqa: ANN001
     """두 번 눌러도 · 링크를 다시 열어도 기다리는 화면. 같은 링크를 연 다른 폰은 못 쓴다"""
     pat, _, inv = _patient_and_link(client)

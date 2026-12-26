@@ -67,6 +67,9 @@ export function quietNow(now: Date, start = 22, end = 7): boolean {
 }
 
 /** 조건 계산(코드) */
+/** 문장 틀이 '{name} 약이'라 이름 끝의 '약'은 뺀다: '12/26 받은 약' → '12/26 받은 약이'(D-1226-19) */
+const bareName = (name: string) => name.replace(/\s*약$/, '') || name
+
 export function candidates(f: Facts): Candidate[] {
   const today = iso(f.now)
   const out: Candidate[] = []
@@ -127,7 +130,7 @@ export function candidates(f: Facts): Candidate[] {
       out.push({
         code: 'SC15',
         key: `SC15:${e.bundleId}:${e.endsOn}:${d}`,
-        vars: { name: e.name, when },
+        vars: { name: bareName(e.name), when },
         subject: `bundle:${e.bundleId}`,
       })
     }

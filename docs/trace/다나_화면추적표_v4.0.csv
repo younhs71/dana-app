@@ -19,6 +19,7 @@ OGWk,환자에게 초대를 부탁하세요(카카오),APP-OGWk,신규,IDN-카�
 OGA,초대가 왔어요,APP-OGA,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-OGA-G01 UT-OGA-G02 UT-OGA-G03 IT-AC-028N,3,1,0,,,,IDN-4(12/26): 신규
 OGAw,보낸 쪽 확인 기다림,APP-OGA,신규,카톡 초대,Invited.tsx InviteDesk.tsx,UT-OGL-K01 UT-OGL-K07,2,0,0,,,,카톡 초대(12/26 v4.60): 그림에 더함(화면은 IDN-4)
 ACK,마지막 확인 시트,APP-ACK,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-ACK-G01 UT-ACK-G02 IT-AC-004E IT-AC-029E UT-ACK-K01,3,2,0,,,,IDN-4(12/26): 신규 / 카톡 초대(12/26 v4.60): 받은 사람이 적은 이름
+ACKc,초대 취소 되묻기 시트,APP-ACK,신규,IDN-4,Invited.tsx,UT-ACK-G02 UT-ACK-K01,2,2,0,,,,D-1226-20(12/26 B4 v4.90): 아니에요 뒤 한 번 더 물음
 XM,어느 기록으로 같이 쓸까요,APP-XM,신규,IDN-4,Invited.tsx,UT-XM-G01 UT-XM-G02 IT-AC-012N IT-AC-024N,2,2,0,,,,IDN-4(12/26): 신규
 XMC,고른 기록 확인 시트,APP-XM,신규,IDN-4,Invited.tsx,UT-XMC-G01,1,0,0,,,,IDN-4(12/26): 신규
 AC1,회원 가입 시트,APP-AC1,신규,IDN-3,Account.tsx JoinConsent.tsx,UT-AC1-V01,1,0,0,,,,IDN-3(12/25): 신규

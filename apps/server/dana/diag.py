@@ -35,7 +35,7 @@ COLS: dict[str, str] = {
     "created_at revoked_at revoke_reason",
     "invite": "id person_id kind role permission via status link_expires_at code_expires_at opened_at used_at "
     "used_device accepted_person accepted_provider confirmed_at alert_mode other_person pick_person kept_person "
-    "created_by created_at deleted_at",
+    "created_by created_at updated_at updated_device deleted_at",
     "transfer": "id person_id from_device_id to_device_id method status expires_at used_at created_at",
     "consent": "person_id given_by kind granted method text_version at",
     "account": "id status created_at closed_at",
@@ -173,11 +173,20 @@ def q_link(c: Ctx) -> dict:
     """가구 하나의 사람 · 관계 · 폰 · 초대 · 옮기기 · 동의 · Google 연결"""
     ap = table("account_person")
     accounts = sa.select(ap.c.account_id).where(ap.c.person_id.in_(c.people))
+    inv = table("invite")
+    invites = c.db.execute(sa.select(inv.c.id).where(inv.c.person_id.in_(c.people))).scalars()
     return {
         "person": _rows(c.db, "person", table("person").c.id.in_(c.people), order="created_at"),
         "care_link": c.of_people("care_link", order="created_at"),
         "device": c.of_people("device", order="created_at"),
         "invite": c.of_people("invite", order="created_at"),
+        # 초대가 언제 · 어디서 수락 · 취소 · 확인됐는지
+        "invite_event": _rows(
+            c.db,
+            "event_trace",
+            table("event_trace").c.event_id.in_([f"invite:{i}" for i in invites]),
+            order="at",
+        ),
         "transfer": c.of_people("transfer", order="created_at"),
         "consent": c.of_people("consent", order="at"),
         "account": _rows(c.db, "account", table("account").c.id.in_(accounts)),

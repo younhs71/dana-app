@@ -116,6 +116,9 @@ export function ChatRoom(props: {
   openSheet?: (visitId: string) => void
   /** F4 응원 문구 고치기 › → F6 */
   phrases?: () => void
+  /** '초대를 수락했어요' 소식: 아직 확인 전인 초대면 [확인하기] → 마지막 확인(ACK) */
+  confirms?: string[]
+  openConfirm?: () => void
 }) {
   const app = useApp()
   const writerName = useWriterName(app.person)
@@ -738,6 +741,11 @@ export function ChatRoom(props: {
         {risk && (
           <button className="btn small" onClick={() => openRiskCard(String(m.subject_key).split(':')[2])}>
             아플 때 카드
+          </button>
+        )}
+        {props.confirms?.some((id) => m.subject_key === `invite:ack:${id}`) && (
+          <button className="btn small" data-testid="C1-invite-ack" onClick={props.openConfirm}>
+            확인하기
           </button>
         )}
         {open ? (

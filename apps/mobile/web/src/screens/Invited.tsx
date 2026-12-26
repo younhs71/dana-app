@@ -445,11 +445,25 @@ export function sentName(s: Sent): string {
   return s.accepted_name && s.accepted_name !== rel ? `${rel}(${s.accepted_name})` : rel
 }
 
-/** 보낸 쪽 마지막 확인: ACK, 두 기록이 있으면 XMC */
-export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: Linked | null) => void }) {
+/** 저절로 올라온 창이 이만큼은 눌림을 받지 않는다: 아래 탭을 누르려던 손이 버튼에 닿지 않게(D-1226-20) */
+const SETTLE_MS = 1000
+
+/** 보낸 쪽 마지막 확인: ACK, 두 기록이 있으면 XMC. popped = 누르지 않았는데 저절로 뜬 창 */
+export function AckSheet(props: {
+  sent: Sent
+  popped?: boolean
+  onClose: () => void
+  onDone: (r: Linked | null) => void
+}) {
   const app = useApp()
+  const shown = useRef(Date.now())
+  const early = () => Boolean(props.popped) && Date.now() - shown.current < SETTLE_MS
+  const close = () => {
+    if (!early()) props.onClose()
+  }
   const { sent } = props
   const [err, setErr] = useState('')
+  const [asking, setAsking] = useState(false)
   const who = sentName(sent)
   async function run(work: () => Promise<Linked | null>) {
     setErr('')
@@ -459,13 +473,43 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
       setErr(inviteMessage(e))
     }
   }
-  const link = (pick?: 'mine' | 'theirs') =>
-    run(async () => {
+  const link = async (pick?: 'mine' | 'theirs') => {
+    if (early()) return
+    await run(async () => {
       // 이 폰에만 있는 기록부터 서버로(두 기록 가운데 하나를 고를 때)
       if (sent.choice && !(await app.store.sync().catch(() => false))) throw new NeedNetwork('안 보낸 기록')
       return app.invites.address.confirm(sent.invite_id, pick)
     })
-  const no = () => run(() => app.invites.address.cancel(sent.invite_id).then(() => null))
+  }
+  // 되돌릴 수 없으니 '아니에요' 뒤에 한 번 더 묻는다(D-1226-20)
+  const no = () => {
+    if (!early()) setAsking(true)
+  }
+  if (asking)
+    return (
+      <TestScope id="ACKc">
+        <Sheet title="초대를 취소할까요?" className="account-sheet" screenId="ACKc" onClose={() => setAsking(false)}>
+          <p className="why">취소하면 {who} 님과 연결되지 않아요. 다시 부르려면 초대를 새로 보내요.</p>
+          <Fail text={err} />
+          <Next
+            label="초대 취소하기"
+            testid="yes"
+            className="btn primary l"
+            onClick={() => run(() => app.invites.address.cancel(sent.invite_id).then(() => null))}
+          />
+          <button
+            className="link"
+            data-testid="ACKc-back"
+            onClick={() => {
+              setErr('')
+              setAsking(false)
+            }}
+          >
+            그대로 둘게요
+          </button>
+        </Sheet>
+      </TestScope>
+    )
   const ok = <Next label="맞아요, 연결해요" testid="ok" className="btn primary l" onClick={() => link()} />
   const c = sent.choice
   if (c) {
@@ -485,7 +529,7 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
           title={`${who} 님이 '${name[c.pick].long}'을 골랐어요`}
           className="account-sheet"
           screenId="XMC"
-          onClose={props.onClose}
+          onClose={close}
         >
           <div className="group">
             <div className="kv wide">
@@ -514,7 +558,7 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
   }
   return (
     <TestScope id="ACK">
-      <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={props.onClose}>
+      <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={close}>
         <Ask kicker="가족 초대" q={`${who} 님이 초대를 수락했어요. 맞나요?`} />
         <div className="group">
           {sent.accepted_name && (
@@ -545,7 +589,7 @@ export function AckSheet(props: { sent: Sent; onClose: () => void; onDone: (r: L
         <p className="why">모르는 이름이면 &lsquo;아니에요&rsquo;를 눌러 주세요</p>
         <Fail text={err} />
         {ok}
-        <button className="link" data-testid="ACK-no" onClick={() => void no()}>
+        <button className="link" data-testid="ACK-no" onClick={no}>
           아니에요
         </button>
       </Sheet>
@@ -587,7 +631,7 @@ async function ask(app: App): Promise<Inbox> {
 }
 
 /** 받은 초대 · 보낸 초대. 앱을 열 때 · 돌아올 때 · 받기가 끝날 때 다시 묻는다. 못 받으면 마지막 것 그대로 */
-export function useInbox(): { box: Inbox; reload: () => void } {
+export function useInbox(): { box: Inbox; reload: () => Promise<Inbox | null> } {
   const app = useApp()
   const [box, setBox] = useState(EMPTY)
   const last = useRef(0)
@@ -596,13 +640,16 @@ export function useInbox(): { box: Inbox; reload: () => void } {
   now.current = app
   const reload = useCallback(() => {
     last.current = Date.now()
-    ask(now.current)
-      .then((b) => live.current && setBox(b))
-      .catch(() => undefined)
+    return ask(now.current)
+      .then((b) => {
+        if (live.current) setBox(b)
+        return b
+      })
+      .catch(() => null)
   }, [])
   useEffect(() => {
     live.current = true
-    const onShow = () => document.visibilityState === 'visible' && reload()
+    const onShow = () => document.visibilityState === 'visible' && void reload()
     document.addEventListener('visibilitychange', onShow)
     return () => {
       live.current = false
@@ -611,7 +658,7 @@ export function useInbox(): { box: Inbox; reload: () => void } {
   }, [reload])
   const { me, tick } = app
   useEffect(() => {
-    if (me && Date.now() - last.current > ASK_MS) reload()
+    if (me && Date.now() - last.current > ASK_MS) void reload()
   }, [me, tick, reload])
   return { box, reload }
 }

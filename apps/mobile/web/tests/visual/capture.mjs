@@ -250,6 +250,11 @@ await branch('AC1f', async () => {
 await branch('ACK', async () => {
   await toList('&invite=ack')
   await shot('ACK')
+  // 저절로 뜬 창은 1초 동안 눌림을 받지 않는다(시계가 멈춰 있어 1초 뒤로 옮긴다)
+  await page.clock.setFixedTime(new Date(Date.parse(FIXED_NOW) + 2000))
+  await page.getByTestId('ACK-no').click()
+  await shot('ACKc')
+  await page.clock.setFixedTime(new Date(FIXED_NOW))
   await toList('&invite=ackk')
   await shot('ACKk')
 })

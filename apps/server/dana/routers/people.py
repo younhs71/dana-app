@@ -131,6 +131,10 @@ class AcceptIn(KeyIn, AccountAcceptIn):
     confirm_step: bool = False
 
 
+class CancelIn(BaseModel):
+    unaccepted: bool = False  # 연결 관리 '취소': 그새 수락된 초대면 취소하지 않는다
+
+
 class ConfirmIn(BaseModel):
     pick: Literal["mine", "theirs"] | None = None
 
@@ -165,11 +169,11 @@ def decline_account_invite(
 
 @router.post("/invites/{invite_id}/cancel", status_code=204)
 def cancel_account_invite(
-    invite_id: uuid.UUID, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+    invite_id: uuid.UUID, body: CancelIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
 ) -> None:
     """X7L [취소] · ACK [아니에요]"""
     require_person(actor)
-    invites_account.cancel(db, actor, str(invite_id))
+    invites_account.cancel(db, actor, str(invite_id), unaccepted=body.unaccepted)
     db.commit()
 
 

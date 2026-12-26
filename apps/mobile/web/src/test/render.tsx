@@ -1,6 +1,6 @@
 import { cleanup, render, type RenderResult } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { AppProvider } from '../app/context'
 import { offlineAccount, type Account } from '../data/account'
 import { offlineInvites, type InvitePreview, type Invites } from '../data/invites'
@@ -63,3 +63,14 @@ afterEach(() => {
 
 /** 명세 2.6: 꺼진 진행 버튼(disabled 또는 이유 글이 있는 aria-disabled) */
 export const OFF = ':disabled, [aria-disabled="true"]'
+
+/** 저절로 뜬 창(AckSheet popped)이 눌림을 받기 시작한 뒤에 누른다: 그 한 번만 시계를 1초 넘게 앞으로 */
+export async function settled(work: () => Promise<unknown>) {
+  const at = Date.now() + 1100
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(at)
+  try {
+    await work()
+  } finally {
+    clock.mockRestore()
+  }
+}

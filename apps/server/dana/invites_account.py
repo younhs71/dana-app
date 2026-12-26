@@ -505,12 +505,19 @@ def _mine(db: Session, actor: Actor, invite_id: str) -> Any:
     return row
 
 
-def cancel(db: Session, actor: Actor, invite_id: str) -> None:
-    """X7L [취소] · ACK [아니에요]. 이미 끝난 초대면 '없는 초대'"""
+def cancel(db: Session, actor: Actor, invite_id: str, *, unaccepted: bool = False) -> None:
+    """X7L [취소] · ACK [아니에요]. 이미 끝난 초대면 '없는 초대'.
+    unaccepted = X7L [취소]: 화면 목록이 낡아 그새 수락된 초대면 지우지 않는다(마지막 확인에서 고른다, D-1226-20)"""
     row = _mine(db, actor, invite_id)
-    if row.status not in ("open", "accepted"):
+    if row.status not in (("open",) if unaccepted else ("open", "accepted")):
         raise errors.fail(errors.INVITE_NOT_FOUND)
     _set(db, row, actor, status="cancelled", accepted_name=None)
+    _trace_cancel(db, row, actor, "list" if unaccepted else "ack" if row.status == "accepted" else "open")
+
+
+def _trace_cancel(db: Session, row: Any, actor: Actor, where: str) -> None:
+    """언제 · 어디서 취소됐는지(list = 연결 관리, ack = 마지막 확인, gone = 수락한 폰이 없어짐)"""
+    history.trace(db, f"invite:{row.id}", "invite_cancel", device_id=actor.device_id, ref=where)
 
 
 def confirm(db: Session, actor: Actor, invite_id: str, pick: str | None = None) -> dict:
@@ -534,6 +541,7 @@ def confirm(db: Session, actor: Actor, invite_id: str, pick: str | None = None) 
         guest = _guest(db, row, dev)
         if guest is None or dev is None:
             _set(db, row, actor, status="cancelled", accepted_name=None)
+            _trace_cancel(db, row, actor, "gone")
             db.commit()
             raise errors.fail(errors.INVITE_NOT_FOUND)
         # 환자 본인 폰을 등록해 둔 기록에 잇는 것은 나누기가 아니다(예전 코드 · 링크 연결과 같게)
