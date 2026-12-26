@@ -9,6 +9,7 @@
 """
 
 import html
+import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -17,9 +18,11 @@ from sqlalchemy.orm import Session
 from .. import knobs, people
 from ..config import settings
 from ..db import get_db
-from .download import in_kakao, kakao_notice
+from .download import BASE, in_kakao, kakao_notice
 
 router = APIRouter(include_in_schema=False)
+
+PACKAGE = "com.yoonmaru.dana"
 
 PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -28,14 +31,34 @@ PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta property="og:description" content="눌러서 초대를 확인해요">
 <body style="font-family:sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;line-height:1.6">
 <h1>다나 가족 초대</h1>
-{kakao}<p>다나 앱이 없다면 아래에서 가장 최신 판을 받아 설치한 뒤, 이 링크를 다시 눌러 주세요.</p>
-<p style="text-align:center"><a href="/download/apk"
- style="display:inline-block;padding:.9rem 1.6rem;border-radius:.7rem;background:#222;color:#fff;
-font-weight:700;text-decoration:none">다나 앱 받기</a></p>
-{code}
+{body}
 </body></html>"""
 
-CODE = """<p>링크가 열리지 않으면 앱에서 <b>{where}</b>를 누르고 아래 코드를 넣어 주세요.</p>
+# 살아 있는 초대: 앱 열기 → 앱 받기 → 코드(마지막 방법). 카카오톡 · 브라우저는 링크를 눌러도 앱을 바로 열지 않고
+# 이 쪽을 보여 줄 때가 있어, 누르면 앱이 열리는 버튼을 맨 위에 둔다(희성님 실사용 12/26)
+OPEN = """<p>다나 앱이 있으면 바로 눌러 주세요.</p>
+<p style="text-align:center"><a href="/download" id="open-app" style="{main}">다나 앱에서 초대 열기</a></p>
+<script>document.getElementById("open-app").href="intent://"+location.host+location.pathname+"{app}"</script>
+{kakao}<h2 style="font-size:1.1rem;margin-top:2rem">앱이 아직 없어요</h2>
+<p>앱을 받아 설치한 뒤, 이 페이지로 돌아와 위의 <b>다나 앱에서 초대 열기</b>를 눌러 주세요.</p>
+<p style="text-align:center"><a href="/download/apk" style="{sub}">다나 앱 받기</a></p>
+{code}"""
+
+MAIN = (
+    "display:block;padding:.9rem 1.6rem;border-radius:.7rem;background:#222;color:#fff;"
+    "border:2px solid #222;font-weight:700;text-decoration:none"
+)
+# 다나 앱을 콕 집어 여는 주소의 뒷부분(크롬 · 삼성 인터넷 · 카카오톡). 앞부분(토큰이 있는 주소)은 폰에서 붙인다.
+# 앱이 없으면 앱 받는 쪽으로
+APP_INTENT = (
+    f"#Intent;scheme=https;package={PACKAGE};"
+    f"S.browser_fallback_url={urllib.parse.quote(BASE + '/download', safe='')};end"
+)
+SUB = MAIN.replace("background:#222;color:#fff", "background:#fff;color:#222")
+
+
+CODE = """<h2 style="font-size:1.1rem;margin-top:2rem">그래도 앱이 안 열려요</h2>
+<p>다나 앱 첫 화면에서 <b>{where}</b>를 누르고 아래 코드를 넣어 주세요.</p>
 <p style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center">{code}</p>
 <p>{code_minutes}분 동안 쓸 수 있어요. 지나면 이 페이지를 다시 열어 주세요.</p>"""
 
@@ -55,7 +78,7 @@ def assetlinks() -> JSONResponse:
                 "relation": ["delegate_permission/common.handle_all_urls"],
                 "target": {
                     "namespace": "android_app",
-                    "package_name": "com.yoonmaru.dana",
+                    "package_name": PACKAGE,
                     "sha256_cert_fingerprints": [f.strip() for f in fp.split(",") if f.strip()],
                 },
             }
@@ -70,12 +93,14 @@ def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> 
     if found is None:
         body = knobs.fill(db, GONE)
     else:
-        role, code = found
-        body = knobs.fill(db, CODE).format(where=WHERE, code=html.escape(f"{code[:3]} {code[3:]}"))
-    kakao = (
-        kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"')
-        if in_kakao(request.headers.get("user-agent", ""))
-        else ""
-    )
+        code = found[1]
+        in_talk = in_kakao(request.headers.get("user-agent", ""))
+        body = OPEN.format(
+            app=APP_INTENT,
+            main=MAIN,
+            sub=SUB,
+            kakao=kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"') if in_talk else "",
+            code=knobs.fill(db, CODE).format(where=WHERE, code=html.escape(f"{code[:3]} {code[3:]}")),
+        )
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-    return HTMLResponse(PAGE.format(code=body, kakao=kakao), headers=headers)
+    return HTMLResponse(PAGE.format(body=body), headers=headers)
