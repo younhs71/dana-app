@@ -10,11 +10,15 @@ from datetime import datetime
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import knobs, legal, rows
-from .models import Banner, Notice, NoticeRead, PolicyDoc
+from . import appver, knobs, legal, releases, rows
+from .models import Banner, Notice, NoticeRead, PolicyDoc, WebBundle
 from .schema import TABLES
 
 MAX_BANNERS = 3
+DOWNLOAD_URL = "https://dana.yoonmaru.com/download"
+# 새 화면을 받지 못하는 옛 앱에만 끼워 주는 소식(명세 v4.87). 번호는 늘 하나라 읽음도 한 번이면 된다
+OLD_APP_NOTICE = "0b9f6f0e-6d0a-4b52-9a63-0d1f5b1c0a01"
+OLD_APP_TITLE = "새 앱이 나왔어요"
 
 
 def _iso(v: datetime | None) -> str | None:
@@ -27,10 +31,40 @@ def _live(n: Notice | Banner, now: datetime) -> bool:
     return rows._aware(n.starts_at) <= now
 
 
+def old_app_notice(db: Session, pid: str | None, ver: appver.AppVer | None) -> dict | None:
+    """폰의 브리지가 낮아 최신 화면 묶음을 못 받고, 더 높은 공개 APK가 있을 때만.
+    그 밖의 폰은 홈 · 대화 목록의 안내 줄을 본다"""
+    if ver is None:
+        return None
+    need = db.scalar(
+        sa.select(WebBundle.min_bridge)
+        .where(WebBundle.withdrawn_at.is_(None))
+        .order_by(WebBundle.version.desc())
+        .limit(1)
+    )
+    rel = releases.newer_for(db, ver.native)
+    if need is None or need <= ver.bridge or rel is None:
+        return None
+    at = _iso(rel.published_at or rel.created_at)
+    return {
+        "id": OLD_APP_NOTICE,
+        "title": OLD_APP_TITLE,
+        "body": f"폰 인터넷에서 {DOWNLOAD_URL} 주소를 열어 받아 주세요.\n"
+        "지금 앱을 지우지 말고 그대로 설치하면 기록이 남아요.",
+        "important": True,
+        "pinned": True,
+        "link": "",
+        "starts_at": at,
+        "published": True,
+        "read": bool(pid and db.get(NoticeRead, (pid, OLD_APP_NOTICE))),
+        "updated_at": at,
+    }
+
+
 def notices_since(db: Session, pid: str | None, since: datetime | None, now: datetime | None = None) -> list[dict]:
     """since가 있으면 숨기거나 끝난 것도 보낸다(폰이 지우게: published=false). 처음 받을 때는 보이는 것만"""
     now = now or rows.now()
-    q = sa.select(Notice)
+    q = sa.select(Notice).where(Notice.id != OLD_APP_NOTICE)
     if since is not None:
         q = q.where(Notice.updated_at > since)
     read = set()
@@ -59,6 +93,10 @@ def notices_since(db: Session, pid: str | None, since: datetime | None, now: dat
 
 
 def mark_read(db: Session, pid: str, notice_id: str) -> None:
+    if notice_id == OLD_APP_NOTICE and db.get(Notice, notice_id) is None:
+        # 읽음 줄이 가리킬 공지 한 줄(숨김). 목록에는 old_app_notice만 나온다
+        db.add(Notice(id=notice_id, title=OLD_APP_TITLE, body="옛 앱 폰에만 보이는 안내", link="", published=False))
+        db.flush()
     if db.get(Notice, notice_id) is None:
         from . import errors
 

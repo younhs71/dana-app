@@ -2,10 +2,10 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 
-from .. import notices
+from .. import appver, notices
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..rows import now, to_json
@@ -15,10 +15,16 @@ router = APIRouter(prefix="/v1", tags=["notices"])
 
 @router.get("/notices")
 def list_notices(
-    since: datetime | None = None, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+    since: datetime | None = None,
+    x_dana_app: str | None = Header(default=None),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
 ) -> dict:
     """공지 목록. 폰이 받아 두고 연결이 없어도 본다. since 뒤에 바뀐 것만(숨긴 것은 published=false)"""
     items = notices.notices_since(db, actor.person_id, since)
+    old = notices.old_app_notice(db, actor.person_id, appver.parse(x_dana_app))
+    if old:
+        items.insert(0, old)
     unread = sum(1 for x in items if x["published"] and not x["read"])
     return {"items": items, "unread": unread, "server_time": to_json("timestamptz", now())}
 

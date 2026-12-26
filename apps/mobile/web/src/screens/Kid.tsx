@@ -1,3 +1,4 @@
+import { KidUpdateLine } from '../ui/UpdateLine'
 import { liveItems } from '../data/medDraft'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -1048,6 +1049,7 @@ function KidSettingsScreen(props: { me: string; guardian: string; setting?: Row;
   return (
     <Screen id="K10" title="내 설정" onBack={props.onBack}>
       <div className="kid-set">
+        <KidUpdateLine guardian={guardian} />
         <div className="box">
           <b>여남이 목소리</b>
           <div className="kid-seg" role="radiogroup" aria-label="여남이 목소리">

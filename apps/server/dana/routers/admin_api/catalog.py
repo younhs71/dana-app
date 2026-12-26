@@ -171,12 +171,12 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     ),
     "app_limits": (
         "앱 안 기간 · 한도",
-        "배너 안 보기 · 다시 동의 미루기 기간, 가족 폰 번호 칸 수, 투약일수 확인(노랑) 기준",
-        "H1 · X14c · X3 · MN2",
+        "배너 안 보기 · 새 앱 안내 숨김 · 다시 동의 미루기 기간, 가족 폰 번호 칸 수, 투약일수 확인(노랑) 기준",
+        "H1 · C7 · X14c · X3 · MN2",
         "no",
         "normal",
         "server",
-        ("banner_hide_days", "consent_defer_days", "family_phone_max", "med_days_check_over"),
+        ("banner_hide_days", "app_notice_hide_days", "consent_defer_days", "family_phone_max", "med_days_check_over"),
     ),
     "account": (
         "계정 연결(Google · 카카오)",
@@ -212,7 +212,8 @@ def _setting_value(db: Session, key: str) -> str:
         ),
         "symptom_media": f"사진 {kv('symptom_photo_max')}장 · 동영상 {kv('symptom_video_seconds')}초",
         "app_limits": (
-            f"배너 {kv('banner_hide_days')}일 · 미루기 {kv('consent_defer_days')}일"
+            f"배너 {kv('banner_hide_days')}일 · 새 앱 안내 {kv('app_notice_hide_days')}일"
+            f" · 미루기 {kv('consent_defer_days')}일"
             f" · 가족 폰 {kv('family_phone_max')}개"
             f" · 투약일수 {kv('med_days_check_over')}일 초과 확인"
         ),

@@ -5,6 +5,7 @@ import { DanaCore } from '../bridge/core'
 import { DOC_TITLE, loadDoc, type DocKind, type LegalDoc } from '../data/legal'
 import { appFeatures, freshFeatures } from '../data/localPrefs'
 import { markUpdateRequired, openDownload, shareLink, versionNeedsUpdate } from '../data/update'
+import { useNewNative, newNative } from '../data/updateNotice'
 import licenses from '../data/licenses.json'
 import { useBack } from '../ui/back'
 import { Choice, ICONS, Next, Screen } from '../ui/kit'
@@ -18,6 +19,7 @@ type Info = Awaited<ReturnType<typeof appFeatures>>
 
 /**
  * X14 앱 정보(FR-PLT-005): 앱 판 · 화면 판 · 연결 판, 업데이트 확인, 처리방침 · 약관 · 라이선스(X14b).
+ * 더 새 APK가 공개돼 있으면 '새 앱이 나왔어요 · 받기'(명세 v4.87). 안내 줄을 ×로 닫았어도 여기서는 보인다.
  * 새 화면 판 → 받아 두고 '다시 열기' / 새 앱 판 → 설치 안내 / 최신 → '최신이에요 · 확인 시각'.
  */
 export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'licenses') => void }) {
@@ -28,8 +30,10 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
     | { k: 'latest'; at: string }
     | { k: 'web'; v: number }
     | { k: 'native' }
+    | { k: 'app' }
     | { k: 'fail' }
   >({ k: 'idle' })
+  const fresh = useNewNative()
   useEffect(() => {
     freshFeatures().then(setInfo)
   }, [])
@@ -37,14 +41,17 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
     setState({ k: 'busy' })
     if (!info?.update) {
       // 브라우저(개발) · 옛 APK: 화면 묶음은 앱을 켤 때 받아요
-      setState({ k: 'latest', at: hhmm(nowDate().toISOString()) })
+      setState(newNative() ? { k: 'app' } : { k: 'latest', at: hhmm(nowDate().toISOString()) })
       return
     }
     try {
       const r = await DanaCore.checkUpdate()
       // D-107: 426은 연결 문제가 아니라 업데이트 필요 — X14a
       if (r.updateRequired) return markUpdateRequired()
-      if (r.updateNative) setState({ k: 'native' })
+      if (r.updateNative) return setState({ k: 'native' })
+      // 공개된 새 APK가 있는지는 화면 쪽 판 확인이 알려 준다
+      await versionNeedsUpdate()
+      if (newNative()) setState({ k: 'app' })
       else if (r.pending > r.web) setState({ k: 'web', v: r.pending })
       else setState({ k: 'latest', at: hhmm(nowDate().toISOString()) })
     } catch {
@@ -87,6 +94,19 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
           <span className="sub">다시 열면 바로 바뀌어요. 기록은 그대로예요</span>
           <button className="btn primary" data-testid="X14-restart" onClick={() => void DanaCore.restart()}>
             다시 열기
+          </button>
+        </div>
+      )}
+      {state.k === 'app' && fresh && (
+        <div className="notice-band prep" role="status" data-testid="X14-newapp">
+          <strong>새 앱이 나왔어요</strong>
+          <span className="sub">
+            새 앱 판 {fresh.name}
+            {info ? ` · 지금 0.1.${info.native}` : ''}
+          </span>
+          <span className="sub">지금 앱을 지우지 말고 그대로 설치하면 기록이 남아요</span>
+          <button className="btn primary" data-testid="X14-download" onClick={() => openDownload()}>
+            받기
           </button>
         </div>
       )}

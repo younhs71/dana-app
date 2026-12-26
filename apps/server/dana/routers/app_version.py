@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import appver, bundles, drugs, errors, knobs, ocrfix, support
+from .. import appver, bundles, drugs, errors, knobs, ocrfix, releases, support
 from ..db import get_db
 from ..deps import require_internal, token_hash
 from ..models import AppPolicy, Device, WebBundle
@@ -51,6 +51,7 @@ def read_app_version(
             "min_bridge": latest.min_bridge,
             "signature": latest.signature,
         }
+    newer = releases.newer_for(db, ver.native if ver else None)
     return {
         "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode},
         # 원격 스위치(기능 켜고 끄기). 앱은 받은 값을 저장해 두고 다음 실행까지 쓴다
@@ -60,6 +61,8 @@ def read_app_version(
         # 예약(S4) 키는 빠진다. 옛 앱은 모르는 칸이라 무시
         "settings": knobs.settings(db),
         "update_native": bool(ver and ver.native < policy.min_native),
+        # 막지 않는 '새 앱이 나왔어요' 안내(명세 v4.87): 이 폰보다 높은 공개 APK가 있을 때만. 공개를 멈추면 같이 사라짐
+        "new_native": {"version": newer.version_code, "name": newer.version_name} if newer else None,
         "web": web,
         # F-06 약 사전 판(GET /v1/drugs/dict의 ETag). 폰에 받아 둔 판과 다르면 7일을 기다리지 않고 바로 받는다
         # A5: 토큰을 실어 부르면(앱 화면) 시험 가구 폰은 교정표 시험 판이 붙은 판을 받는다.
