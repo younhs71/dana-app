@@ -21,7 +21,7 @@ import { josa } from '../app/josa'
 import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
 import { MediaLine, PickedRow, PickSheet, usePicked } from './SymptomMedia'
-import { canCapture, undoKeep, useSymptomMedia } from '../data/symptomMedia'
+import { canCapture, undoKeep, useSymptomMedia, writeMediaNote } from '../data/symptomMedia'
 import { nowDate } from '../app/clock'
 import { TimeSheet } from '../ui/TimeSheet'
 import { SeverityHelp } from '../ui/SeverityHelp'
@@ -62,7 +62,7 @@ export const WORDS: Record<string, { value: string; label: string; n: number }[]
   ],
 }
 
-/** D-617-09: 대화방 기록 줄 '머리 · 심함 3/5 1:31 기록됨'(세기를 안 골랐으면 곳만) */
+/** D-617-09: 대화방 기록 줄 '아픈 곳 기록 · 머리 · 심함 3/5 1:31 기록됨'(세기를 안 골랐으면 곳만) */
 export function symptomLine(r: Row): string {
   const found = Object.values(WORDS)
     .flat()
@@ -70,7 +70,7 @@ export function symptomLine(r: Row): string {
   const n = r.severity ?? found?.n
   const w = n === undefined ? '' : sev({ ...r, severity: n })
   const t = r.created_at ? hhmm(String(r.created_at)) : ''
-  return `${[String(r.place_name ?? '아픈 곳'), w].filter(Boolean).join(' · ')}${t ? ` ${t}` : ''} 기록됨`
+  return `아픈 곳 기록 · ${[String(r.place_name ?? '아픈 곳'), w].filter(Boolean).join(' · ')}${t ? ` ${t}` : ''} 기록됨`
 }
 
 function useWho() {
@@ -206,6 +206,7 @@ export function SymptomRecord(props: {
       setNeedSev(true)
       return
     }
+    if (media.any && app.me) await writeMediaNote(app.store, { person: who.person!, me: app.me, recordId: id })
     app.bump()
     if (important) props.onImportant(id)
     else if (p!.sick_card || p!.guide) setCard(p!)

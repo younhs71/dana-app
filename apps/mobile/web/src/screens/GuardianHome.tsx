@@ -1,3 +1,4 @@
+import { isMediaNote } from '../data/symptomMedia'
 import { useState } from 'react'
 import { oneAlertEach } from '../data/reads'
 import { Sheet } from '../ui/kit'
@@ -34,7 +35,7 @@ export function GuardianHome(props: {
   const msgs = oneAlertEach(
     [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(),
     app.me,
-  )
+  ).filter((m) => !isMediaNote(m))
   const pains = useRows('symptom_record', { person_id: kid, local_date: todayIso() })
   const { risk, riskPlace, riskWord, before } = useRisk(msgs, pains)
   const meds = useRows('medication', { person_id: kid })

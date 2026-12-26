@@ -1,3 +1,4 @@
+import { isMediaNote } from '../data/symptomMedia'
 import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
@@ -260,7 +261,9 @@ function LastLine(props: { rooms: string[]; kind: string; fallback: string }) {
       for (const person of props.rooms) {
         const room = (await store.select('chat_room', { person_id: person, kind: props.kind }))[0]
         if (!room) continue
-        const m = (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 1))[0]
+        const m = (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 5)).find(
+          (x) => !isMediaNote(x),
+        )
         if (m?.body && (!best || String(m.created_at) > best.at))
           best = { at: String(m.created_at), body: newsTitle(m.body) }
       }
