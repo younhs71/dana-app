@@ -105,7 +105,10 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
 
 function Step1({ alias, data, done }: { alias: string; data: TransferList; done: () => void }) {
   const [ref, setRef] = useState('')
-  const [person, setPerson] = useState(data.people.find((p) => p.role_word === '환자 폰')?.person_id ?? '')
+  // D-1226-31: 고르기 칸에 보이는 사람이 곧 고른 값(환자 폰이 없으면 첫 사람)
+  const first = data.people.find((p) => p.role_word === '환자 폰') ?? data.people[0]
+  const [picked, setPerson] = useState('')
+  const person = data.people.some((p) => p.person_id === picked) ? picked : (first?.person_id ?? '')
   const [reason, setReason] = useState('')
   const [chk, setChk] = useState<{ household_ok: boolean; permission_ok: boolean; sender: string | null } | null>(null)
   const [busy, setBusy] = useState(false)

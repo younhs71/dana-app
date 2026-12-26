@@ -31,6 +31,7 @@ import { countDone, nextDose, slotName, useDoses } from './Dose'
 import { usePhrases } from './KidSettings'
 import { SickCardScreen } from './SickCard'
 import { newsTitle } from '../data/newsLines'
+import { healthNote } from '../data/health'
 import { lineBy, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
 
@@ -199,7 +200,7 @@ export function KidRoom(props: {
       node:
         m.sender_kind === 'system' ? (
           <p className="pill-note">
-            {newsTitle(m.body)}
+            {healthNote(m) ?? newsTitle(m.body)}
             {lineBy(m, kid, relationName)}
           </p>
         ) : mine || m.sender_kind === 'guardian' ? (

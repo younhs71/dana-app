@@ -141,9 +141,9 @@ describe('MN31o 오래된 봉투', () => {
     expect(ask()).toBeNull()
   })
 
-  it('UT-MN31o-V03: 답하지 않고 저장 → 확인할 것 1 · MNV가 한 번 더 묻고, 그대로 저장은 오늘부터', async () => {
+  it('UT-MN31o-V03: 답하지 않고 저장 → 확인할 것 · MNV가 한 번 더 묻고, 그대로 저장은 오늘부터', async () => {
     const { store } = await open(env(ago(7)), [med('A약', 7)])
-    expect(count()).toBe('확인할 것 1')
+    expect(count()).toBe('확인할 것')
     await tap('MN31-save')
     const mnv = screen.getByTestId('screen-MNV')
     expect(mnv.textContent).toContain('확인 안 한 항목이 1개 있어요')

@@ -46,6 +46,28 @@ describe('S1 아픈 곳 기록', () => {
     expect(rows[0].place_name).toBe('머리')
     expect(rows[0].severity).toBe(3)
   })
+  it('D-1226-33: 폰에 못 적으면(저장 공간 가득) 안내하고 시트에 남음, 다시 누르면 저장', async () => {
+    const onBack = vi.fn()
+    const { ctx, me } = await s1(onBack)
+    const write = ctx.store.write.bind(ctx.store)
+    const spy = vi.spyOn(ctx.store, 'write').mockRejectedValueOnce(new Error('database or disk is full'))
+    await click(rec('머리'))
+    await click(rec('심함'))
+    await act(async () => {
+      fireEvent.click(recordBtn())
+      await settle()
+    })
+    expect(screen.getByTestId('S1-save-fail').textContent).toContain('저장하지 못했어요')
+    expect(onBack).not.toHaveBeenCalled()
+    spy.mockImplementation(write)
+    await act(async () => {
+      fireEvent.click(recordBtn())
+      await settle()
+    })
+    expect(onBack).toHaveBeenCalled()
+    expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1)
+  })
+
   it('UT-S1-12: 중요 곳을 고르면 "…는 중요 증상이에요" 버튼이 나오고, 누르면 시간 재기(S3)로', async () => {
     const { ctx, me } = await selfCtx()
     const place = (await ctx.store.select('symptom_place', { person_id: me })).find((p) => p.name === '머리')!

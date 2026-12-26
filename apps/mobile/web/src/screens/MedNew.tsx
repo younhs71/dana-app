@@ -1092,10 +1092,32 @@ function scanPct(s: { step: ScanStep; i: number }, n: number): number {
 }
 
 /** 1회 양(추정이면 노란 '추정') */
-function Amount(props: { line: DoseLine; unit: string }) {
+function Amount(props: { line: DoseLine; unit: string; onSure?: () => void }) {
   const t = amountText(props.line.amount, props.unit)
-  return props.line.guess ? <span className="guess">{t} 추정</span> : <>{t}</>
+  if (!props.line.guess) return <>{t}</>
+  return props.onSure ? (
+    <Sure label={`1회 양 ${t}이 맞아요`} onSure={props.onSure}>
+      {t} 추정
+    </Sure>
+  ) : (
+    <span className="guess">{t} 추정</span>
+  )
 }
+
+/** MN31 글 안의 노란 확인 거리: 누르면 확인한 것으로 보고 노랑을 지운다(VR-02) */
+function Sure(props: { label: string; onSure: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="guess mn-sure" aria-label={props.label} onClick={props.onSure}>
+      {props.children}
+    </button>
+  )
+}
+
+/** 1회 양 추정 확인: 같은 값의 추정 줄은 한 번에(아침 · 저녁에 같이 보임) */
+const sureAmount = (m: DraftMed, amount: number): DraftMed => ({
+  ...m,
+  lines: m.lines.map((l) => (l.guess && l.amount === amount ? { ...l, guess: undefined } : l)),
+})
 
 /**
  * 카드 한 줄 요약: 시간 · 1회 양 · 며칠분. 같은 약 여러 줄(D-828-02)은 줄을 모두 보이고, 1회 양이나 며칠분이 줄마다
@@ -1142,7 +1164,7 @@ function Result(props: {
     <>
       <div className="mn-head">
         <p className="q">이렇게 먹는 거 맞나요?</p>
-        {props.left > 0 && <span className="confirm-tag">확인할 것 {props.left}</span>}
+        {props.left > 0 && <span className="confirm-tag">확인할 것</span>}
       </div>
       <div className="card row mn-sum" data-testid="MN31-summary">
         <span className="grow">
@@ -1211,29 +1233,77 @@ function Result(props: {
                   // D-828-04: 사진에서 읽은 날짜 범위(매달 N~M일만)는 노랑으로 확인받는다
                   <>
                     {cellName({ ...c, repeat: DAILY })}
-                    <span className="guess"> · {repeatText(c.repeat)}</span>
+                    <Sure
+                      label="먹는 날이 맞아요"
+                      onSure={() =>
+                        c.items.forEach((x) => props.setMed(x.med.id, (m) => ({ ...m, rangeCheck: undefined })))
+                      }
+                    >
+                      {' '}
+                      · {repeatText(c.repeat)}
+                    </Sure>
                   </>
                 ) : (
                   cellName(c)
                 )}
               </span>
               <span className="meta">
-                {c.items.map(({ med, line }, i) => (
-                  <span key={med.id}>
-                    {i > 0 && ' · '}
-                    {shortName(med.name)}{' '}
-                    {c.prn ? (
-                      `${amountText(med.lines[0]?.amount ?? 1, med.unit)} · 하루 최대 ${med.prn?.maxPerDay ?? '-'}번`
-                    ) : line ? (
-                      <>
-                        <Amount line={line} unit={med.unit} />
-                        {!line.guess && lineDays(med, line) ? (
-                          <span className={med.daysCheck ? 'guess' : undefined}> ({lineDays(med, line)}일)</span>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </span>
-                ))}
+                {c.items.map(({ med, line }, i) => {
+                  const use = line ?? med.lines[0]
+                  const days = use ? lineDays(med, use) : med.days
+                  const amount = use && (
+                    <Amount
+                      line={use}
+                      unit={med.unit}
+                      onSure={() => props.setMed(med.id, (m) => sureAmount(m, use.amount))}
+                    />
+                  )
+                  const daysSure = () => props.setMed(med.id, (m) => ({ ...m, daysCheck: undefined }))
+                  return (
+                    <span key={med.id}>
+                      {i > 0 && ' · '}
+                      {shortName(med.name)}{' '}
+                      {med.slotCheck && (
+                        // D-1226-35: 하루 횟수만으로 정한 칸은 약 이름 옆 노란 '추정' — 누르면 확인(VR-02)
+                        <>
+                          <Sure
+                            label={`${shortName(med.name)} 먹는 때가 맞아요`}
+                            onSure={() => props.setMed(med.id, (m) => ({ ...m, slotCheck: undefined }))}
+                          >
+                            추정
+                          </Sure>{' '}
+                        </>
+                      )}
+                      {c.prn ? (
+                        <>
+                          {amount ?? amountText(1, med.unit)} · 하루 최대 {med.prn?.maxPerDay ?? '-'}번
+                          {med.daysCheck && (
+                            <>
+                              {' '}
+                              <Sure label="며칠분이 맞아요" onSure={daysSure}>
+                                ({med.days}일)
+                              </Sure>
+                            </>
+                          )}
+                        </>
+                      ) : line ? (
+                        <>
+                          {amount}
+                          {med.daysCheck ? (
+                            <>
+                              {' '}
+                              <Sure label="며칠분이 맞아요" onSure={daysSure}>
+                                ({days}일)
+                              </Sure>
+                            </>
+                          ) : !line.guess && days ? (
+                            <span> ({days}일)</span>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </span>
+                  )
+                })}
               </span>
             </span>
             <button className="btn xs" onClick={() => props.onEdit(c)}>

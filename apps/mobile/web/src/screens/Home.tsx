@@ -19,6 +19,8 @@ import { josa } from '../app/josa'
 import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
+
 /** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
 export function Home(props: {
   tab: (t: Tab) => void
@@ -39,7 +41,15 @@ export function Home(props: {
   const app = useApp()
   const [cheerOpen, setCheerOpen] = useState(false)
   const hour = nowDate().getHours()
-  const hello = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '편안한 저녁이에요'
+  // D-1226-34: 밤(22~5시)에는 '좋은 아침'이라고 하지 않는다
+  const hello =
+    hour < 5 || hour >= 22
+      ? '편안한 밤이에요'
+      : hour < 11
+        ? '좋은 아침이에요'
+        : hour < 17
+          ? '좋은 오후예요'
+          : '편안한 저녁이에요'
   const name = nameOf(app.everybody, app.me)
   const guardian = app.person !== app.me
   const hasMeds = useHasMeds()
@@ -103,7 +113,9 @@ export function Home(props: {
             {name ? `${name}님, ` : ''}
             {hello}
           </strong>
-          <div className="hello-sub">{monthDay(todayIso())}</div>
+          <div className="hello-sub">
+            {monthDay(todayIso())} {WEEKDAY[nowDate().getDay()]}요일
+          </div>
         </div>
       </div>
       {/* 명세 v4.73 · v4.75(B4 v4.82): 첫 카드 → 두 칸 → 오늘 약 → 중요 증상 → (약 남은 양) → 맨 끝 한 줄 */}

@@ -48,6 +48,7 @@ describe('H1 인사 · 다음 약 카드', () => {
     ['UT-H1-02', 9, '좋은 아침이에요'],
     ['UT-H1-03', 14, '좋은 오후예요'],
     ['UT-H1-04', 20, '편안한 저녁이에요'],
+    ['UT-OVW-03', 0, '편안한 밤이에요'],
   ])('%s: %i시 → 인사 "%s"', async (_id, h, word) => {
     at(h as number)
     const { ctx, me } = await solo()

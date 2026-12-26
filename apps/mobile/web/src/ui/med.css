@@ -235,6 +235,19 @@ button.mn-grip {
   font-size: var(--t-cap);
   color: var(--confirm-ink);
 }
+/* MN31 글 안의 노란 확인 거리(누르면 지워짐). 모양은 .guess, 누르는 곳만 위아래로 넓힘 */
+.mn-sure {
+  position: relative;
+  border: 0;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.mn-sure::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--s-2) * -1) calc(var(--s-1) * -1);
+}
 .mn-cands {
   align-items: center;
 }
