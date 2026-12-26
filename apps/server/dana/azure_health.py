@@ -1,7 +1,6 @@
 """Azure가 모은 기록 읽기(희성님 12/26 08:23 결정: 숫자 읽기와 로그 보관소). 서버 멈춤 · DB 끊김의 이유를 볼 때 쓴다.
 
 - 숫자(지표, 무료): 다나 앱(재시작 · 응답 시간 · 요청 · 메모리)과 PostgreSQL(살아 있음 · 연결 수 · 실패한 연결)
-- 상태 이력(Resource Health): Azure가 DB를 멈추거나 옮긴 적이 있는지
 - 글(로그 보관소 dana-logs): Container Apps가 남긴 재시작 · 점검 실패 이유. 앱이 찍은 글은 보관하지 않는다
 읽기만 한다. 서버 관리 ID에 세 자원의 Monitoring Reader만 준다(infra/main.bicep). 하나를 못 읽어도 나머지는 보여 준다.
 """
@@ -24,6 +23,7 @@ from .config import settings
 KST = ZoneInfo("Asia/Seoul")
 ARM = "https://management.azure.com"
 LOGS = "https://api.loganalytics.azure.com"
+LOGS_AUDIENCE = "https://api.loganalytics.io"  # 관리 ID는 새 주소로는 토큰을 못 받는다(12/26 확인)
 # infra/main.bicep의 자원 이름과 같다
 APP_NAME, LOGS_NAME = "dana", "dana-logs"
 TIMEOUT_S = 15
@@ -50,7 +50,7 @@ def _call() -> Call:
     cred = ManagedIdentityCredential(client_id=settings().azure_client_id)
 
     def call(url: str, body: dict | None = None) -> dict:
-        base = LOGS if url.startswith(LOGS) else ARM
+        base = LOGS_AUDIENCE if url.startswith(LOGS) else ARM
         req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None)  # noqa: S310 (고정 https 주소)
         req.add_header("Authorization", f"Bearer {cred.get_token(f'{base}/.default').token}")
         req.add_header("Content-Type", "application/json")
@@ -113,19 +113,6 @@ def _metrics(call: Call, rid: str, agg: str, names: str, a: datetime, b: datetim
     return out
 
 
-def _health(call: Call, rid: str) -> list[dict]:
-    got = call(
-        f"{ARM}{rid}/providers/Microsoft.ResourceHealth/availabilityStatuses?api-version=2023-07-01-preview", None
-    )
-    keys = ("availabilityState", "title", "summary", "reasonType", "reasonChronicity")
-    out = []
-    for row in got.get("value") or []:
-        p = row.get("properties") or {}
-        at = p.get("occuredTime") or p.get("occurredTime")
-        out.append({"at": _when(at) if at else None} | {k: diag.cell(p.get(k)) for k in keys})
-    return out[: diag.LIMIT]
-
-
 def _logs(call: Call, rid: str, a: datetime, b: datetime) -> list[dict]:
     ws = call(f"{ARM}{rid}?api-version=2023-09-01", None)["properties"]["customerId"]
     got = call(f"{LOGS}/v1/workspaces/{ws}/query", {"query": SYSTEM_LOG, "timespan": f"{_z(a)}/{_z(b)}"})
@@ -156,7 +143,6 @@ def read(target: str, days: int, call: Call | None = None) -> dict:
     jobs: dict[str, Callable[[], Any]] = {
         f"{kind}:{agg}": partial(_metrics, call, rid[kind], agg, names, a, b) for kind, agg, names in METRICS
     }
-    jobs["db_health"] = partial(_health, call, rid["db"])
     jobs["system_log"] = partial(_logs, call, rid["logs"], a, b)
     got: dict[str, Any] = {}
     failed: list[dict] = []
@@ -175,7 +161,7 @@ def read(target: str, days: int, call: Call | None = None) -> dict:
                 for at, v in got.get(f"{k}:{_agg}", {}).items():
                     rows.setdefault(at, {}).update(v)
         tables[f"{kind}_metric"] = [{"at": at} | rows[at] for at in sorted(rows)]
-    tables |= {k: got.get(k, []) for k in ("db_health", "system_log")} | {"failed": failed}
+    tables |= {k: got.get(k, []) for k in ("system_log",)} | {"failed": failed}
     cut = sorted(k for k, v in tables.items() if len(v) >= diag.LIMIT)
     span = f"{diag.cell(a)} ~ {diag.cell(b)} {grain(b - a)}"
     return {"query": "azure", "person": None, "days": days, "window": span, "cut_at_limit": cut, "tables": tables}
