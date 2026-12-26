@@ -88,7 +88,7 @@ describe('공지 데이터', () => {
     call.mockRejectedValueOnce(new Error('offline'))
     expect((await loadNotices()).items[0].read).toBe(true)
   })
-  it('배너: 못 받으면 칸째 숨김 · 닫으면 오늘 · 7일 동안 안 보임 · 최대 3장 · 지표는 배너 id뿐', async () => {
+  it('IT-V4-005N: 배너: 못 받으면 칸째 숨김 · 닫으면 오늘 · 7일 동안 안 보임 · 최대 3장 · 지표는 배너 id뿐', async () => {
     const call = vi.fn().mockRejectedValue(new Error('offline'))
     setNoticesApi(call as never)
     expect(await loadBanners(nowMs())).toEqual([])
@@ -110,7 +110,7 @@ describe('공지 데이터', () => {
 })
 
 describe('공지 화면', () => {
-  it('X17: 고정 · 중요 꼬리표 · 안 읽음 · 줄을 누르면 열기', async () => {
+  it('IT-V4-004N: X17: 고정 · 중요 꼬리표 · 안 읽음 · 줄을 누르면 열기', async () => {
     const open = vi.fn()
     renderWith(<NoticeList onBack={vi.fn()} open={open} />)
     await settle()
@@ -121,7 +121,7 @@ describe('공지 화면', () => {
     fireEvent.click(byId('X17-demo-maint')!)
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'demo-maint' }))
   })
-  it('X17a: 열면 읽음 · 다나 소식 방 보기', async () => {
+  it('IT-V4-004N: X17a: 열면 읽음 · 다나 소식 방 보기', async () => {
     const news = vi.fn()
     renderWith(<NoticeView id="demo-maint" onBack={vi.fn()} news={news} />)
     await settle()
@@ -130,7 +130,7 @@ describe('공지 화면', () => {
     fireEvent.click(byId('X17a-news')!)
     expect(news).toHaveBeenCalled()
   })
-  it('C12: 오래된 소식이 위 · 답장 칸 없음 · 지난 공지 · 앱 화면 링크는 해 볼게요', async () => {
+  it('IT-V4-004N: C12: 오래된 소식이 위 · 답장 칸 없음 · 지난 공지 · 앱 화면 링크는 해 볼게요', async () => {
     const go = vi.fn()
     const list = vi.fn()
     renderWith(<NewsRoom onBack={vi.fn()} notice={vi.fn()} list={list} go={go} />)
@@ -179,7 +179,7 @@ describe('H1 배너 칸', () => {
   const home = (extra = {}) => (
     <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} openLink={vi.fn()} {...extra} />
   )
-  it('빠른 버튼 4개는 없고, 다음 약이 1시간 넘게 남으면 배너 칸이 보임 · 누르면 정해진 화면', async () => {
+  it('IT-V4-005N: 빠른 버튼 4개는 없고, 다음 약이 1시간 넘게 남으면 배너 칸이 보임 · 누르면 정해진 화면', async () => {
     const { ctx, me } = await mom()
     await med(ctx, me, '23:59')
     const open = vi.fn()
@@ -190,7 +190,7 @@ describe('H1 배너 칸', () => {
     fireEvent.click(byId('H1-banner-demo-b1')!)
     expect(open).toHaveBeenCalledWith('MN1')
   })
-  it('× → 닫기 / 7일 동안 보지 않기 고르기, 닫으면 그 배너는 빠짐', async () => {
+  it('IT-V4-005N: × → 닫기 / 7일 동안 보지 않기 고르기, 닫으면 그 배너는 빠짐', async () => {
     const { ctx, me } = await mom()
     await med(ctx, me, '23:59')
     renderWith(home(), ctx, me, me)

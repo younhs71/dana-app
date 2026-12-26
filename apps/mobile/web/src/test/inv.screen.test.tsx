@@ -84,7 +84,7 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
     expect(screen.getByTestId('O03a-next').matches(OFF)).toBe(true)
   })
 
-  it('UT-O03a-V09 · IT-V4-056E: 옮긴 뒤 허락 3종을 다시 묻고, 기록 받기 실패면 도착 화면에 "받아 오는 중" 줄', async () => {
+  it('UT-O03a-V04 · UT-O03a-V09 · IT-V4-056E: 옮긴 뒤 허락 3종을 다시 묻고, 기록 받기 실패면 도착 화면에 "받아 오는 중" 줄', async () => {
     const ctx = makeCtx()
     const asked: string[] = []
     ctx.store.requestPermission = async (k) => {

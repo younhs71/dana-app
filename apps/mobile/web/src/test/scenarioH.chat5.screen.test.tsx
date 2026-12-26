@@ -77,7 +77,7 @@ describe('C5 ＋ 기능 판 · 물 · 잠 · 몸 상태', () => {
     await waitFor(async () => expect(Number((await healthRows(ctx, me, 'water'))[0]?.value)).toBe(3))
     expect((await healthRows(ctx, me, 'water')).length).toBe(1) // 한 줄에 더함
   })
-  it('UT-C5-04 · UT-C5-05: 잠 시간 안 고르면 적기 비활성, 7시간 → 420분, 다시 적으면 고침', async () => {
+  it('UT-C5-04 · UT-C5-05 · IT-R-064E: 잠 시간 안 고르면 적기 비활성, 7시간 → 420분, 다시 적으면 고침', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await settle()
@@ -96,7 +96,7 @@ describe('C5 ＋ 기능 판 · 물 · 잠 · 몸 상태', () => {
     await waitFor(async () => expect(Number((await healthRows(ctx, me, 'sleep'))[0]?.value)).toBe(480))
     expect((await healthRows(ctx, me, 'sleep')).length).toBe(1)
   })
-  it('UT-C5-06: 몸 상태 고르기 → 하루 한 줄, 다시 고르면 고침', async () => {
+  it('UT-C5-06 · IT-R-126E: 몸 상태 고르기 → 하루 한 줄, 다시 고르면 고침', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await settle()
