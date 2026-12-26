@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { now as nowMs, nowDate } from '../app/clock'
 import { josa } from '../app/josa'
-import { markRead } from '../data/reads'
+import { markRead, oneAlertEach } from '../data/reads'
 import { roomName } from '../app/rooms'
 import { addDays, hhmm, localDay, localToDate, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
@@ -48,7 +48,10 @@ export function KidRoom(props: {
   const title = roomName({ person: kid, me: app.me, persons: app.persons, links, header: true })
   const doses = useDoses()
   const occ = useRows('dose_occurrence', { person_id: kid })
-  const msgs = [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse()
+  const msgs = oneAlertEach(
+    [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(),
+    app.me,
+  )
   // D-1225-03: 이 방을 열면 읽음(목록 동그라미 · 폰 알림이 남지 않게) — 소식은 여남이 방에 쌓인다
   const newsRoom = useRows('chat_room', { person_id: kid, kind: 'yeonami' })[0]
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''

@@ -5,7 +5,7 @@ import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
-import { markRead } from '../data/reads'
+import { markRead, oneAlertEach } from '../data/reads'
 import { supply } from '../data/supply'
 import { sc15Line } from '../data/scenarioLines'
 import { startBundleOn } from '../data/bundleStart'
@@ -119,7 +119,7 @@ export function ChatRoom(props: {
   const doses = useDoses()
   const where = app.person ? { person_id: app.person } : null
   const meds = useRows('medication', where)
-  const allMsgs = [...useRows('chat_message', where, 'created_at desc', RECENT)].reverse()
+  const allMsgs = oneAlertEach([...useRows('chat_message', where, 'created_at desc', RECENT)].reverse(), app.me)
   const scenarioDefs = useRows('scenario_def', {})
   const links = useRows('care_link', where)
   const keepDays = useChatKeepDays()
