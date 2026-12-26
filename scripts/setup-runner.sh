@@ -54,7 +54,8 @@ fi
 getent group docker >/dev/null || sudo groupadd docker
 sudo usermod -aG docker "$USER"
 # server.yml 배포 작업을 자체 러너에서 돌릴 때 필요한 Azure CLI (로그인은 워크플로가 OIDC로 한다)
-bash "$(dirname "$0")/install-azure-cli.sh"
+# 다나 배포 작업은 GitHub 러너에서 돌아 Azure CLI가 꼭 필요하지는 않다. 스크립트가 있고 az가 없을 때만 설치
+if ! command -v az >/dev/null && [ -f "$(dirname "$0")/install-azure-cli.sh" ]; then bash "$(dirname "$0")/install-azure-cli.sh"; fi
 
 say "2/4 KVM 권한 (에뮬레이터)"
 if [ -e /dev/kvm ]; then
