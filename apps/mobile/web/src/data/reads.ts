@@ -27,8 +27,31 @@ export async function unreadIn(store: Store, roomId: unknown, me: string | null)
   return countUnread(msgs, since, me)
 }
 
+/**
+ * 가족 알림 줄(alert:<종류>:<일>:<받을 보호자>)은 보호자마다 하나씩 온다 → 같은 일은 한 줄만(D-1226-15).
+ * 내게 온 줄이 있으면 그것, 없으면(알림을 껐거나 환자 본인) 먼저 것 하나. 차례는 그대로
+ */
+export function oneAlertEach(msgs: Row[], me: string | null | undefined): Row[] {
+  const parts = (m: Row) => String(m.subject_key ?? '').split(':')
+  const event = (m: Row) => {
+    const p = parts(m)
+    return p[0] === 'alert' && p.length >= 4 ? p.slice(0, -1).join(':') : null
+  }
+  const pick = new Map<string, Row>()
+  for (const m of msgs) {
+    const e = event(m)
+    if (e && (!pick.has(e) || parts(m).at(-1) === me)) pick.set(e, m)
+  }
+  return msgs.filter((m) => {
+    const e = event(m)
+    return !e || pick.get(e) === m
+  })
+}
+
 export function countUnread(msgs: Row[], since: number, me: string): number {
   // 가족에게 간 내 '많이 아파요 · 중요 증상' 소식은 내 방에 안 보이니 세지 않는다(D-1226-11)
   const hidden = (m: Row) => m.person_id === me && String(m.subject_key ?? '').startsWith('alert:risk:')
-  return msgs.filter((m) => m.sender_id !== me && !hidden(m) && Date.parse(String(m.created_at)) > since).length
+  return oneAlertEach(msgs, me).filter(
+    (m) => m.sender_id !== me && !hidden(m) && Date.parse(String(m.created_at)) > since,
+  ).length
 }
