@@ -10,7 +10,7 @@ import { InviteError, offlineInvites, type InvitePreview, type Invites } from '.
 import { memoryPeople } from '../data/people'
 import { noteSettings } from '../data/settings'
 import { Onboarding } from '../screens/Onboarding'
-import { KID_PREVIEW, makeCtx, PREVIEW, renderWith, type Ctx } from './render'
+import { KID_PREVIEW, makeCtx, PREVIEW, renderWith, settled, type Ctx } from './render'
 
 /** 카카오톡으로 가족 초대 1단계(B4 v4.60 · 명세 v4.54): 링크를 받은 쪽(OGL)과 보낸 쪽 마지막 확인 */
 const at = () => {
@@ -252,7 +252,7 @@ describe('이미 쓰는 폰', () => {
     await soon('엄마(서연) 님이 초대를 수락했어요. 맞나요?')
     expect(has('받은 사람이 적은 이름서연') && has('모르는 이름이면')).toBe(true)
     expect(screen.queryByTestId('ACK-hint')).toBeNull()
-    await tap('ACK-no')
+    await settled(() => tap('ACK-no'))
     expect(f.address.cancel).toHaveBeenCalledWith('s1')
   })
   it('UT-X7L-K01: 연결 관리: 다시 보내기는 새 링크를 만들어 공유 창으로', async () => {

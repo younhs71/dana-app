@@ -120,6 +120,18 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(pick(defs, f).send.map((c) => c.code)).not.toContain('SC15')
   })
 
+  it('D-1226-19: 묶음 이름이 약으로 끝나면 문장에서 약이 겹치지 않는다', () => {
+    const name = (n: string) =>
+      candidates(base({ endings: [{ bundleId: 'b1', name: n, endsOn: '2026-12-08' }] })).find((c) => c.code === 'SC15')
+        ?.vars?.name
+    expect([name('12/05 받은 약'), name('감기약'), name('A 처방'), name('약')]).toEqual([
+      '12/05 받은',
+      '감기',
+      'A 처방',
+      '약',
+    ])
+  })
+
   it('필요할 때 약 돌아보기(SC16): 먹은 날 3일+ · 같은 날 아픈 곳 2일+, 2주에 한 번', () => {
     const c = (days: number, withSymptom: number) =>
       candidates(base({ prnOverlap: { days, withSymptom } })).find((x) => x.code === 'SC16')

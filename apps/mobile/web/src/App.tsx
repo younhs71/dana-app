@@ -286,6 +286,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     else open({ name: 'notices' })
   }
   const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
+  // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만, 알림을 눌러 온 대화방에서는 한 번
+  const free = !symptom && !who && !lockOcc
+  const desk = useInviteDesk(!free ? null : 'tab' in route ? 'tab' : route.name === 'room' ? 'room' : null)
   // D-1225-03: 폰 알림을 누르면 그 대화방으로(뒤로 → 대화 목록). 아이 폰(K4)은 이 화면을 쓰지 않는다
   useOpenTarget((target) => {
     const to = parseOpen(target, app.me)
@@ -295,6 +298,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     if (!app.persons.some((p) => p.id === to.room)) return setStack([{ tab: 'C7' }])
     app.setPerson(to.room)
     setStack([{ tab: 'C7' }, { name: 'room' }])
+    desk.look()
   })
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
   // 화면에 '‹'가 없을 때(탭 화면·시간 재기) 폰 뒤로 버튼
@@ -316,8 +320,6 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
       }}
     />
   )
-  // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만 연다
-  const desk = useInviteDesk('tab' in route && !symptom && !who && !lockOcc)
   // FR-PLT-005: 서버 426 · 최소 판 미만이면 어느 화면에서든 X14a(뒤로 없음)
   if (needUpdate) return <UpdateRequired />
   // X14c 바뀐 약관 다시 동의: 다시 동의가 필요한 판이 게시되면 다음 실행 때 한 번(멈춤 규칙은 파일럿 전, 화면 · API만)

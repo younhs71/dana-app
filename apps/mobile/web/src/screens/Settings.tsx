@@ -1046,7 +1046,7 @@ export function FamilyList(props: {
                       onClick={() => {
                         setInviteFail('')
                         app.invites.address
-                          .cancel(x.invite_id)
+                          .cancel(x.invite_id, true)
                           .catch((e) => setInviteFail(e instanceof InviteError ? '' : failMessage(e)))
                           .finally(reload)
                       }}
