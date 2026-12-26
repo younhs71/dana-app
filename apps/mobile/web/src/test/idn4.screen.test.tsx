@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { ServerError } from '../data/people'
+import { inviteText } from '../data/inviteShare'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { Shell } from '../App'
@@ -141,6 +143,32 @@ describe('F2 가족 초대', () => {
     await tap('F2-other')
     expect(at()).toBe('F2g')
   }
+  it('UT-F2-03: 하늘 폰을 고르고 초대 만들기 → 아이 폰용 초대(역할 patient_phone)', async () => {
+    noteSettings({ family_requires_account: 0 })
+    const f = fakes()
+    const ctx = makeCtx(f.invites, google())
+    const { kid } = await guardianPhone(ctx, 'child')
+    renderWith(<FamilyInvite onBack={() => undefined} />, ctx, ctx.me.id, kid)
+    await waitFor(() => expect(at()).toBe('F2'))
+    if (screen.queryByTestId('F2-patient')) await tap('F2-patient')
+    await tap('F2-other')
+    await soon('482 915')
+    expect((f.invites.create as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][1]).toBe('patient_phone')
+  })
+  it('UT-F2-04: 서버 오류로 초대를 못 만들면 공통 오류 문구, 화면 유지', async () => {
+    noteSettings({ family_requires_account: 0 })
+    const f = fakes()
+    f.invites.create = vi.fn(async () => Promise.reject(new ServerError('x')))
+    await open(f)
+    await tap('F2-agree-share')
+    await tap('F2-other')
+    await soon('잠시 뒤 다시 해 주세요 · 계속되면 알려 주세요')
+    expect(at()).toBe('F2')
+  })
+  it('UT-F2-05: 보내는 글이 가족 폰과 아이 폰에서 다르다', () => {
+    expect(inviteText('하늘', false)).toBe('하늘의 약을 같이 봐요. 아래를 눌러 주세요')
+    expect(inviteText('하늘', true)).toBe('하늘 폰에서 이 링크를 눌러요')
+  })
   it('UT-F2-G01: 관계 · ④가 비면 카톡 버튼 꺼짐. 다른 방법(F2g)에서는 주소가 비거나 틀리면 꺼짐 + 까닭 한 줄', async () => {
     await open()
     expect(off('F2-kakao')).toBe(true)

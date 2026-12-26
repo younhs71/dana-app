@@ -73,7 +73,7 @@ describe('C10 먹은 시각', () => {
     )
     expect((screen.getByRole('button', { name: /^예정 시각/ }) as HTMLButtonElement).disabled).toBe(true)
   })
-  it('UT-C10-04: 지금보다 뒤 시각은 기록 못 한다(이 시각으로 기록 비활성)', async () => {
+  it('UT-C10-04 · IT-R-044E: 지금보다 뒤 시각은 기록 못 한다(이 시각으로 기록 비활성)', async () => {
     const { ctx, me } = await selfCtx()
     const now = new Date(`${todayIso()}T08:00:00`)
     const onPick = vi.fn()

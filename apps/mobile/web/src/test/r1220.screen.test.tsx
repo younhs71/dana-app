@@ -104,7 +104,7 @@ describe('R-1220-01 · 02 새 약 직접 입력(MNA1)', () => {
     fireEvent.change(screen.getByTestId('MNA1-days'), { target: { value: '14' } })
     expect((screen.getByTestId('MNA1-days') as HTMLInputElement).value).toBe('14')
   })
-  it('UT-MNA1-06 꺼진 다음 약 더하기 · 입력 끝: 이유 한 줄 + 누르면 그 칸에 포커스', async () => {
+  it('UT-MNA1-06 · IT-R-012E 꺼진 다음 약 더하기 · 입력 끝: 이유 한 줄 + 누르면 그 칸에 포커스', async () => {
     renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} />, makeCtx(), 'p1', 'p1')
     await tap('MN1-manual')
     expect(screen.getByText('약 이름을 적어 주세요')).toBeTruthy()
