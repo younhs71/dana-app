@@ -1,3 +1,4 @@
+import { isPainCheck } from './painCheck'
 import type { Row } from '../bridge/core'
 import { newId, type Store } from './store'
 import { nowDate } from '../app/clock'
@@ -50,7 +51,9 @@ export function oneAlertEach(msgs: Row[], me: string | null | undefined): Row[] 
 
 export function countUnread(msgs: Row[], since: number, me: string): number {
   // 가족에게 간 내 '많이 아파요 · 중요 증상' 소식은 내 방에 안 보이니 세지 않는다(D-1226-11)
-  const hidden = (m: Row) => m.person_id === me && String(m.subject_key ?? '').startsWith('alert:risk:')
+  // '지금은 괜찮아요?' 답은 보호자 방에 안 보인다
+  const hidden = (m: Row) =>
+    isPainCheck(m) || (m.person_id === me && String(m.subject_key ?? '').startsWith('alert:risk:'))
   return oneAlertEach(msgs, me).filter(
     (m) => m.sender_id !== me && !hidden(m) && Date.parse(String(m.created_at)) > since,
   ).length
