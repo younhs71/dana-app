@@ -109,6 +109,46 @@ describe('H1 · C7 · GM2 안내 한 줄(페르소나별)', () => {
   })
 })
 
+describe('R-1226-01: 안내 줄을 누르면 그 사람의 동의 다시 보기로(페르소나별)', () => {
+  const draw = async (ctx: Ctx, me: string, person: string) => {
+    const open = vi.fn()
+    renderWith(<ConsentPaused person={person} testid="C7-held" open={open} />, ctx, me, person)
+    await flush()
+    return open
+  }
+  it('환자 혼자(동의한 적 없음 · 거둠): 줄 전체가 버튼 → 내 동의', async () => {
+    const { ctx, me } = await selfCtx()
+    for (const k of ['share', 'sensitive', 'overseas']) await consent(ctx, me, me, k, false, '2026-12-20T00:00:00Z')
+    const open = await draw(ctx, me, me)
+    fireEvent.click(screen.getByRole('button', { name: /새 기록은 이 폰에만 남아요.*동의하면 서버에 올라가요/ }))
+    expect(open).toHaveBeenCalledWith(me)
+  })
+  it('보호자만(가상 환자) · 아이: 보호자가 거뒀으면 그 사람의 동의로', async () => {
+    const { ctx, me, kid } = await guardianCtx('guardian')
+    await consent(ctx, kid, me, 'sensitive', false, '2026-12-20T03:00:00Z')
+    const open = await draw(ctx, me, kid)
+    fireEvent.click(screen.getByRole('button', { name: /이 폰에만 남아요/ }))
+    expect(open).toHaveBeenCalledWith(kid)
+  })
+  it("환자가 직접 거둔 보호자 폰: '멈췄어요' 줄은 누르지 않는 글", async () => {
+    const { ctx, me, kid } = await guardianCtx('patient')
+    await consent(ctx, kid, kid, 'overseas', false, '2026-12-20T03:00:00Z')
+    await draw(ctx, me, kid)
+    expect(screen.getByTestId('C7-held').textContent).toContain('멈췄어요')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+  it('동의를 바꿀 수 없는 보호자(보기만): 글만', async () => {
+    const { ctx, me } = await selfCtx(1975, '엄마')
+    const kid = newId()
+    await ctx.store.write('person', { id: kid, display_name: '하늘이', birth_year: 1990, phone_kind: 'own' })
+    await ctx.store.write('care_link', { id: newId(), person_id: kid, guardian_id: me, permission: 'view' })
+    await consent(ctx, kid, me, 'sensitive', false, '2026-12-20T03:00:00Z')
+    await draw(ctx, me, kid)
+    expect(screen.getByTestId('C7-held').textContent).toContain('이 폰에만 남아요')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
 describe('서버가 필요한 곳의 안내', () => {
   const draw = async (ctx: Ctx, me: string) => {
     ctx.store.sync = async () => true
