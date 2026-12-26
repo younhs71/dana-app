@@ -55,12 +55,10 @@ describe('D-1226-01 동의한 적 없는 폰에 "거둬"라고 하지 않는다'
   it('환자 혼자(가입 없이): 이 폰에만 있다는 사실만 · "거둬" "다시" 없음 / 동의했다 거두면 예전 글 그대로', async () => {
     const { ctx, me } = await selfCtx()
     await consents(ctx, me, me, false, '2026-12-25T00:00:00Z')
-    expect(await line(ctx, me)).toBe(
-      '새 기록은 이 폰에만 남아요 · 더보기 › 내 정보 › 동의에서 동의하면 서버에 올라가요',
-    )
+    expect(await line(ctx, me)).toBe('새 기록은 이 폰에만 남아요 · 더보기 › 프로필 › 동의에서 동의하면 서버에 올라가요')
     setHeld(3)
     expect(await line(ctx, me)).toBe(
-      '이 폰에만 있는 기록이 3개 있어요 · 더보기 › 내 정보 › 동의에서 동의하면 서버에 올라가요',
+      '이 폰에만 있는 기록이 3개 있어요 · 더보기 › 프로필 › 동의에서 동의하면 서버에 올라가요',
     )
     await consents(ctx, me, me, true, '2026-12-25T01:00:00Z')
     await consents(ctx, me, me, false, '2026-12-25T02:00:00Z')

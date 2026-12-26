@@ -133,12 +133,20 @@
 .pf-rows .list-row.danger strong {
   color: var(--danger);
 }
-/* X7d '서버 동기화하기' 아래 설명 */
-.pf-hint {
-  margin: var(--s-2) 0 0;
+/* X7d '서버 동기화하기': 버튼과 설명이 흰 상자 하나 */
+.btn.pf-sync {
+  flex: none;
+  flex-direction: column;
+  height: auto;
+  gap: var(--s-2);
+  padding: var(--s-4);
   text-align: center;
+}
+.pf-sync small {
   color: var(--text-sub);
   font-size: var(--t-sm);
+  font-weight: var(--w-reg);
+  line-height: 1.5;
 }
 /* 더보기 머리 줄 오른쪽 끝 '내 정보' 알약(B4 v4.26 X1-B) */
 .pf-pill {

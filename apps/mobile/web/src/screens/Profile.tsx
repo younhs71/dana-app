@@ -30,6 +30,8 @@ export type ProfileFacts = {
   connection: string
   /** 더보기 프로필 줄 '이름 · 역할 · 가족 N명' */
   summary: string
+  /** 연결된 사람 수(더보기 '가족 · 연결 관리' 오른쪽 값) */
+  count: number
 }
 
 const live = (l: Row) => !l.deleted_at
@@ -62,6 +64,7 @@ export function profileFacts(o: {
       role: '보호자',
       room: first ? roomName({ person: first, me: o.me, persons: o.persons, links: o.links }) : '',
       face: faces,
+      count: cared.length,
       connection: cared.length ? `챙기는 사람 ${cared.length}명 · ${firstName}` : '아직 없어요 · 가족 초대',
       summary: [name, '보호자', `챙기는 사람 ${cared.length}명`].filter(Boolean).join(' · '),
     }
@@ -75,6 +78,7 @@ export function profileFacts(o: {
     role: kid ? '아이' : '환자',
     room: roomName({ person: who, me: kid ? o.me : who, persons: kid ? o.persons : o.everybody, links: o.links }),
     face: null,
+    count: w.length,
     connection: w.length
       ? `같이 보는 가족 ${w.length}명 · ${guardianLabel(first, o.everybody)}`
       : '같이 보는 가족 없음 · 가족 초대',
@@ -164,14 +168,14 @@ function Rows(props: { rows: PfRow[] }) {
   )
 }
 
-/** 더보기(X1 · GM7) 머리 줄 오른쪽 끝 '내 정보' 알약 → X7p (와이어프레임 B4 v4.26 X1-B · 희성님 12/20) */
+/** 더보기(GM7) 머리 줄 오른쪽 끝 '프로필' 알약 → X7p (와이어프레임 B4 v4.26 X1-B · 희성님 12/20) */
 export function ProfileMoreButton(props: { onClick: () => void }) {
   const f = useProfileFacts()
   const id = useTestId('profile')
   if (!f) return null
   return (
-    <button className="pf-pill" data-testid={id} aria-label="내 정보 · 프로필" onClick={props.onClick}>
-      내 정보
+    <button className="pf-pill" data-testid={id} aria-label="프로필" onClick={props.onClick}>
+      프로필
     </button>
   )
 }
@@ -329,16 +333,16 @@ export function ThisPhone(props: { onBack: () => void; move: () => void }) {
           },
         ]}
       />
-      <button className="btn" data-testid="X7d-sync" onClick={() => void syncNow()}>
-        서버 동기화하기
+      <button className="btn pf-sync" data-testid="X7d-sync" onClick={() => void syncNow()}>
+        <strong>서버 동기화하기</strong>
+        <small data-testid="X7d-last">
+          내 폰과 서버의 정보를 동기화해요
+          <br />
+          평소엔 저절로 돼요. 안 맞아 보이면 눌러요
+          <br />
+          마지막 동기화 {syncedLabel(last)}
+        </small>
       </button>
-      <p className="pf-hint" data-testid="X7d-last">
-        내 폰과 서버의 정보를 동기화해요
-        <br />
-        평소엔 저절로 돼요. 안 맞아 보이면 눌러요
-        <br />
-        마지막 동기화 {syncedLabel(last)}
-      </p>
       {msg && (
         <p className="notice" role="status">
           {msg}

@@ -1,3 +1,4 @@
+import { isPainCheck } from '../data/painCheck'
 import { isMediaNote } from '../data/symptomMedia'
 import { RoleGuide } from './RoleGuide'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -52,7 +53,7 @@ export function KidRoom(props: {
   const msgs = oneAlertEach(
     [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(),
     app.me,
-  ).filter((m) => !isMediaNote(m))
+  ).filter((m) => !isMediaNote(m) && !isPainCheck(m))
   // D-1225-03: 이 방을 열면 읽음(목록 동그라미 · 폰 알림이 남지 않게) — 소식은 여남이 방에 쌓인다
   const newsRoom = useRows('chat_room', { person_id: kid, kind: 'yeonami' })[0]
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
