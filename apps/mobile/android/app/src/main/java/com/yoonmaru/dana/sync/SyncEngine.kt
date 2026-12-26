@@ -120,7 +120,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
 
     /**
      * R-08 다시 올리기: ① 보관한 줄을 다시 보낼 줄로 ② 서버에 한 번도 닿지 않은 기록(seq 0)을 보낼 줄에 다시 넣는다 —
-     * 옛 앱이 '동의 없음' 거절 줄을 지운 폰(12/19 단이 폰)도 폰에 남은 약 · 기록이 올라간다. 순서는 표 순서(묶음 → 약 → 일정 …).
+     * 옛 앱이 '동의 없음' 거절 줄을 지운 폰(12/19 하늘이 폰)도 폰에 남은 약 · 기록이 올라간다. 순서는 표 순서(묶음 → 약 → 일정 …).
      */
     private fun resendHeld() {
         d.db.execSQL(

@@ -28,5 +28,7 @@ export async function unreadIn(store: Store, roomId: unknown, me: string | null)
 }
 
 export function countUnread(msgs: Row[], since: number, me: string): number {
-  return msgs.filter((m) => m.sender_id !== me && Date.parse(String(m.created_at)) > since).length
+  // 가족에게 간 내 '많이 아파요 · 중요 증상' 소식은 내 방에 안 보이니 세지 않는다(D-1226-11)
+  const hidden = (m: Row) => m.person_id === me && String(m.subject_key ?? '').startsWith('alert:risk:')
+  return msgs.filter((m) => m.sender_id !== me && !hidden(m) && Date.parse(String(m.created_at)) > since).length
 }

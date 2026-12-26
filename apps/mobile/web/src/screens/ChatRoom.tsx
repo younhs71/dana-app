@@ -202,7 +202,11 @@ export function ChatRoom(props: {
   const now = nowMs()
   // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
   const self = app.person === app.me
-  const shown = (m: Row) => !(self && GUARDIAN_CARDS.has(String(m.scenario_code)))
+  // 가족에게 간 '많이 아파요 · 중요 증상' 소식(D-1226-11)은 적은 본인 방에 되풀이하지 않는다(아이 폰 K4와 같게)
+  const forFamily = (m: Row) =>
+    GUARDIAN_CARDS.has(String(m.scenario_code)) ||
+    (m.kind === 'news' && String(m.subject_key ?? '').startsWith('alert:risk:'))
+  const shown = (m: Row) => !(self && forFamily(m))
   const pending: Pending[] = [
     ...doses
       .filter((d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() <= now)

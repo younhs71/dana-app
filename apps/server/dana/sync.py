@@ -496,6 +496,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             actor.notify |= alerts.risk(db, pid or "", v, actor.device_id)
         if table == "dose_occurrence":
             actor.notify |= guardian.taken_news(db, pid or "", v, actor.device_id)
+        if table == "chat_message" and v.get("kind") == "cheer" and pid and pid != actor.person_id:
+            actor.closed.setdefault(pid, [])  # F4 '폰에 말풍선과 소리로 가요'(D-1226-10): 닫힌 환자 폰도 바로 받아 오게
         return {"status": "ok", "version": 1}
 
     base = change.get("base_version")
@@ -642,6 +644,10 @@ def _visible(table: str, actor: Actor) -> sa.ColumnElement[bool]:
         return t.c.device_id == actor.device_id
     if table == "scenario_def":
         return sa.true()
+    if table == "chat_message":
+        # '확인하면 연결돼요'(invite:ack)는 초대한 쪽이 볼 말 — 수락한 그 폰에는 내리지 않는다(D-1226-12)
+        own_ack = sa.and_(t.c.subject_key.like("invite:ack:%"), t.c.updated_device == actor.device_id)
+        return sa.and_(t.c.person_id.in_(ids), sa.not_(sa.func.coalesce(own_ack, sa.false())))
     return t.c.person_id.in_(ids)
 
 

@@ -133,12 +133,12 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
     ),
     "alert_timing": (
         "보호자 알림 시점",
-        "'매번' 알림을 약 시각부터 보낼 수 있는 폭과, 지난 약을 거슬러 알리지 않는 한계",
-        "S7 · 매번 알림",
+        "'매번' 알림을 약 시각부터 보낼 수 있는 폭, 지난 약을 거슬러 알리지 않는 한계, 어른이 많이 아플 때 알리는 세기",
+        "S7 · S5n · 매번 알림",
         "no",
         "alarm",
         "server",
-        ("on_time_window_min", "alert_lookback_hours"),
+        ("on_time_window_min", "alert_lookback_hours", "risk_adult_from"),
     ),
     "invite_nudge": (
         "초대 안 열림 알림",
@@ -226,6 +226,7 @@ def _setting_value(db: Session, key: str) -> str:
         "phone_keep": f"{kv('phone_keep_days')}일",
         "alert_timing": (
             f"약 시각부터 {kv('on_time_window_min')}분 안 · {kv('alert_lookback_hours')}시간 지난 약은 안 알림"
+            f" · 어른은 세기 {kv('risk_adult_from')}부터"
         ),
         "invite_nudge": f"보낸 지 {kv('invite_unopened_days')}일 · 링크가 살아 있을 때 한 번",
         "record_window": (
