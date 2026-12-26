@@ -153,7 +153,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     await withConsent('v0-old')
     expect(text()).toMatch(/동의함 · \d+월 \d+일/)
     expect(text()).toContain('예전 문구')
-    await click(screen.getByRole('button', { name: '문구' }))
+    await click(screen.getAllByRole('button', { name: '문구' })[0])
     expect(document.querySelector('.consent-text')).toBeTruthy()
     expect(screen.getByRole('button', { name: '접기' })).toBeTruthy()
   })
@@ -166,6 +166,49 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     const rows = await ctx.store.select('consent', { person_id: me })
     expect(rows).toHaveLength(1)
     expect(rows[0].granted).toBe(true)
+  })
+  it('X7s: 동의한 날짜와 상관없이 건강 정보 → 서버 → 가족 순서로 세 줄, 초대마다 받은 ④는 따로 보이지 않고 셋 다 [문구]가 있음', async () => {
+    const { ctx, me } = await selfCtx(1985, '하늘이')
+    for (const [i, kind] of ['overseas', 'sensitive', 'share', 'share_guardian'].entries())
+      await ctx.store.write('consent', {
+        id: newId(),
+        person_id: me,
+        kind,
+        granted: true,
+        at: new Date(Date.UTC(2026, 11, 26, 1, i)).toISOString(),
+        given_by: me,
+        text_version: CONSENT_TEXT_VERSION,
+      })
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
+    await flush(100)
+    const rows = [...document.querySelectorAll('.place-row')]
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual([
+      '건강 정보 수집·이용',
+      '기록 보관 서버(국외)',
+      '가족과 같이 보기',
+    ])
+    const texts = screen.getAllByRole('button', { name: '문구' })
+    expect(texts).toHaveLength(3)
+    await click(texts[2])
+    // 누른 줄 바로 아래에서 펼쳐진다
+    expect(rows[2].nextElementSibling?.className).toBe('consent-text')
+    expect(rows[2].nextElementSibling?.textContent).toContain('나누는 것')
+  })
+  it('X7s: 일부만 동의했으면 빠진 동의도 "동의 안 함 · 동의하기"로 보이고, 거기서 동의하면 저장된다', async () => {
+    const { ctx, me } = await withConsent()
+    const rows = () => [...document.querySelectorAll('.consent-row')].map((r) => r.textContent)
+    expect(rows()).toHaveLength(3)
+    expect(rows()[0]).toMatch(/^건강 정보 수집·이용동의함/)
+    expect(rows()[1]).toBe('기록 보관 서버(국외)동의 안 함문구동의하기')
+    expect(rows()[2]).toBe('가족과 같이 보기동의 안 함문구동의하기')
+    expect(text()).toContain('동의하지 않아 새 기록이 서버로 가지 않아요')
+    await click(screen.getAllByRole('button', { name: '동의하기' })[1])
+    await click(screen.getByRole('button', { name: '동의해요' }))
+    await flush(100)
+    expect((await ctx.store.select('consent', { person_id: me, kind: 'share' }))[0].granted).toBe(true)
+    expect(rows()[2]).toMatch(/^가족과 같이 보기동의함/)
+    // 국외 이전 줄이 아예 없는 옛 가입자는 서버가 막지 않으므로 '서버로 가지 않아요'를 띄우지 않는다
+    expect(text()).not.toContain('서버로 가지 않아요')
   })
   it('UT-X7e-05: 지우기가 서버 문제로 안 되면 실패 문구', async () => {
     const { ctx } = await open('erase')

@@ -80,6 +80,30 @@ describe('C1 답 안 한 물음 · 카드', () => {
     await settle()
     expect(document.body.textContent).toContain(line)
   })
+  it('D-1226-15: 보호자 4명에게 간 같은 위험 소식 · 기록 없음은 가족 방에 한 줄씩만', async () => {
+    const { ctx, me } = await selfCtx()
+    const r = (await ctx.store.select('chat_room', { person_id: me, kind: 'yeonami' }))[0]
+    for (const g of ['g1', 'g2', 'mom', 'g4'])
+      for (const [key, body] of [
+        ['alert:risk:rec1', '하늘이가 중요 증상을 기록했어요'],
+        ['alert:no_record:occ1', '하늘이의 아침 약 기록이 아직 없어요'],
+      ])
+        await ctx.store.write('chat_message', {
+          id: newId(),
+          person_id: me,
+          room_id: r.id,
+          sender_kind: 'system',
+          kind: 'news',
+          subject_key: `${key}:${g}`,
+          body,
+          quiet: false,
+          created_at: new Date().toISOString(),
+        })
+    renderWith(room(), ctx, 'mom', me)
+    await settle()
+    expect(screen.getAllByText('하늘이가 중요 증상을 기록했어요')).toHaveLength(1)
+    expect(screen.getAllByText('하늘이의 아침 약 기록이 아직 없어요')).toHaveLength(1)
+  })
   it('UT-C1-25: 보호자 카드(SC03·SC06)는 본인 방에 안 보임', async () => {
     const { ctx, me } = await selfCtx()
     await ask(ctx, me, 'SC03', '가족 약이 늦었어요', 'SC03:x')
