@@ -14,7 +14,7 @@ import { at } from './HomeFirst'
  * H3(할 일 없음)에도 같은 칸을 보인다(D-3 희성님 12/13 재결정).
  * 아이 화면 · 어르신 화면에는 두지 않는다(이 화면은 본인 · 보호자 홈).
  */
-export function HomeBanner(props: { open: (link: string) => void }) {
+export function HomeBanner(props: { open: (link: string) => void; skip?: string }) {
   const fill = useFill()
   const app = useApp()
   const doses = useDoses()
@@ -35,7 +35,7 @@ export function HomeBanner(props: { open: (link: string) => void }) {
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
   // 다음 약이 1시간 안이면 · 열린 물음이 있으면 접는다. 다음 약이 없어도(H3 할 일 없음) 보인다(D-3 희성님 12/13 재결정)
   const fold = (next !== undefined && at(next) - nowMs() <= earlyMs()) || asks.some((m) => m.kind === 'question')
-  const shown = fold ? [] : items
+  const shown = fold ? [] : items.filter((b) => b.link !== props.skip)
   // 보였다는 지표: 한 장이 처음 보일 때만(배너 id뿐)
   const seen = useRef(new Set<string>())
   const cur = shown[Math.min(idx, shown.length - 1)]

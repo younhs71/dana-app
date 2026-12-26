@@ -132,14 +132,14 @@ await click('뒤로')
 await click('뒤로')
 for (const [tab, screen] of [
   ['홈', 'H1'],
-  ['내 약', 'M6'],
+  ['약', 'M6'],
   ['더보기', 'X1'],
 ]) {
   await click(tab, true)
   await scan(screen)
 }
 // B3 M8 · M8c 필요할 때 약
-await click('내 약', true)
+await click('약', true)
 await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click()
 await scan('M8')
 for (let i = 0; i < 3; i++) await tid('M8-take')

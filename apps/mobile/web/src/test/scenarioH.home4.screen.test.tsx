@@ -66,7 +66,7 @@ async function hurt(ctx: Ctx, kid: string, severity: number, place = '배') {
 
 describe('H2 홈 아래', () => {
   const home = () => <Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={vi.fn()} />
-  it('UT-H2-01: 중요 증상 곳이 있으면 "중요 증상 · 곳"과 "오늘 기록 있음 · 이번 주 n번"', async () => {
+  it('UT-H2-01: 중요 증상 곳이 있으면 얇은 한 줄 "중요 증상 · 곳 … 기록 ›" → 아픈 곳 기록(B4 v4.82)', async () => {
     const { ctx, mom } = await people(false)
     const place = (await ctx.store.select('symptom_place', { person_id: mom }, 'sort_order'))[0]
     await ctx.store.write('symptom_place', { id: place.id, important: true })
@@ -76,40 +76,18 @@ describe('H2 홈 아래', () => {
     renderWith(home(), ctx, mom, mom)
     await settle()
     expect(text()).toContain(`중요 증상 · ${String(place.name)}`)
-    expect(text()).toContain('오늘 기록 있음 · 이번 주 1번')
+    expect(screen.getByTestId('H1-important').textContent).toContain('기록 ›')
   })
-  it('UT-H2-02: 홈 아래 "최근 아픈 곳" 한 줄 = 곳 · 세기(어른은 n/5, 아이는 말)', async () => {
+  it('UT-H2-02: [지난 기록] 칸 작은 글 = 7일 아픈 곳 횟수, 기록이 없으면 "아직 기록 없음"', async () => {
     const { ctx, mom } = await people(false)
-    const place = (await ctx.store.select('symptom_place', { person_id: mom }, 'sort_order'))[0]
-    await hurt(ctx, mom, 3, String(place.name))
-    const rec = (await ctx.store.select('symptom_record', { person_id: mom }))[0]
-    await ctx.store.write('symptom_record', { id: rec.id, place_id: place.id })
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-recent').textContent).toContain('최근 아픈 곳')
-    expect(screen.getByTestId('H1-recent').textContent).toContain(`${String(place.name)} · 심함 3/5`)
+    expect(screen.getByTestId('H1-records').textContent).toContain('아직 기록 없음')
     cleanup()
-    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
-      display_name: '하늘',
-      birth_year: 2016,
-      relation: 'child',
-      phone_kind: 'child',
-    })
-    await ctx.store.write('symptom_record', {
-      id: newId(),
-      person_id: kid,
-      place_id: newId(),
-      place_name: '배',
-      severity: 3,
-      severity_word: 'c_much',
-      started_at: new Date().toISOString(),
-      local_date: todayIso(),
-      entered_by: kid,
-      entered_via: 'child_phone',
-    })
-    renderWith(home(), ctx, mom, kid)
+    await hurt(ctx, mom, 3)
+    renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-recent').textContent).toContain('배 · 많이')
+    expect(screen.getByTestId('H1-records').textContent).toContain('아픈 곳 1번')
   })
   it('UT-H1-CHEER · D-758-05: 홈 "응원 보내기" 카드 → 전체 화면 이동 없이 F4 아래 시트', async () => {
     const { ctx, mom } = await people(false)
@@ -126,40 +104,35 @@ describe('H2 홈 아래', () => {
     expect(go).not.toHaveBeenCalled()
     expect(await screen.findByTestId('screen-F4')).toBeTruthy()
   })
-  it('UT-H2-03: 홈 아래 "7일 복용 · n번 중 m번"(점 칸 없음), 약이 없으면 줄이 없음', async () => {
+  it('UT-H2-03: [지난 기록] 칸 작은 글 "7일 약 n/m"', async () => {
     const { ctx, mom } = await people(false)
-    renderWith(home(), ctx, mom, mom)
-    await settle()
-    expect(screen.queryByTestId('H1-week')).toBeNull()
-    cleanup()
     await kidMorningDose(ctx, mom)
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-week').textContent).toContain('7일 복용')
-    expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
+    expect(screen.getByTestId('H1-records').textContent).toContain('7일 약 0/1')
   })
-  it('D-1225-05 · R-1225-02: "7일 복용"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
+  it('D-1225-05 · R-1225-02: "7일 약"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
     const { ctx, mom } = await people(false)
     await kidMorningDose(ctx, mom)
     const [s] = await ctx.store.select('dose_schedule', { person_id: mom })
     await ctx.store.write('dose_schedule', { ...s, id: newId(), slot: 'dinner', fixed_time: '20:00' })
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-week').textContent).toContain('1번 중 0번')
+    expect(screen.getByTestId('H1-records').textContent).toContain('7일 약 0/1')
   })
-  it('UT-H2-02·03 · D-1224-01: 홈 아래 "최근 아픈 곳" → 아픈 곳 · 30일(R2m), "7일 복용" → 약 · 7일(R4w)로 서로 다른 화면', async () => {
+  it('UT-H1-CARDS: [지난 기록] → 전체 · 7일, [진료 카드] → X9 보여 줄 한 장(일정이 없어도 보임)', async () => {
     const { ctx, mom } = await people(false)
-    await hurt(ctx, mom, 3, '배')
-    await kidMorningDose(ctx, mom)
     const go = vi.fn()
-    renderWith(<Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={go} />, ctx, mom, mom)
+    const sheet = vi.fn()
+    renderWith(<Home tab={vi.fn()} addMed={vi.fn()} openRoom={vi.fn()} go={go} sheet={sheet} />, ctx, mom, mom)
     await settle()
-    fireEvent.click(screen.getByTestId('H1-recent'))
-    expect(go).toHaveBeenLastCalledWith('pains')
-    fireEvent.click(screen.getByTestId('H1-week'))
-    expect(go).toHaveBeenLastCalledWith('trend')
+    fireEvent.click(screen.getByTestId('H1-records'))
+    expect(go).toHaveBeenLastCalledWith('week')
+    expect(screen.getByTestId('H1-visit-card').textContent).toContain('보여 줄 한 장')
+    fireEvent.click(screen.getByTestId('H1-visit-card'))
+    expect(sheet).toHaveBeenLastCalledWith(null)
   })
-  it('UT-H2-08: 가족이 응원을 보내면 홈 아래 "엄마의 응원" 카드', async () => {
+  it('UT-H2-08 · UT-H1-THANKS: 가족이 응원을 보내면 맨 끝 줄에 "이름: 말", 누르면 F4t에서 고마움을 가족 방에 보냄', async () => {
     const { ctx, mom, kid } = await people()
     const room = (await ctx.store.select('chat_room', { person_id: kid!, kind: 'family' }))[0]
     await ctx.store.write('chat_message', {
@@ -171,12 +144,28 @@ describe('H2 홈 아래', () => {
       kind: 'cheer',
       body: '잘했어요!',
       quiet: false,
-      created_at: new Date().toISOString(),
+      created_at: '2026-01-01T00:00:00.000Z',
     })
-    renderWith(home(), ctx, mom, kid)
+    renderWith(home(), ctx, kid!, kid)
     await settle()
-    expect(text()).toContain('엄마의 응원')
-    expect(text()).toContain('잘했어요!')
+    expect(screen.getByTestId('H1-thanks').textContent).toContain('잘했어요!')
+    expect(screen.getByTestId('H1-thanks').textContent).toContain('고마움 보내기')
+    fireEvent.click(screen.getByTestId('H1-thanks'))
+    expect(await screen.findByTestId('screen-F4t')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('F4t-thanks-0'))
+    fireEvent.click(screen.getByTestId('F4t-send'))
+    await settle()
+    const sent = (await ctx.store.select('chat_message', { person_id: kid!, kind: 'cheer' })).find(
+      (m) => m.sender_id === kid,
+    )
+    expect(sent?.body).toBe('고마워요')
+    expect(sent?.sender_kind).toBe('person')
+  })
+  it('UT-H1-THANKS-02: 가족이 연결돼 있지 않으면 고마움 줄이 없음', async () => {
+    const { ctx, mom } = await people(false)
+    renderWith(home(), ctx, mom, mom)
+    await settle()
+    expect(screen.queryByTestId('H1-thanks')).toBeNull()
   })
 })
 
