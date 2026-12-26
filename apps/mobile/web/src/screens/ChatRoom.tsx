@@ -45,6 +45,8 @@ import { botTimeOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
 import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
+import { bodyAskOf } from '../data/scenarioRun'
+import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, painCheckOf } from '../data/painCheck'
 
 const GUARDIAN_CARDS = new Set(['SC03', 'SC06'])
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -374,6 +376,9 @@ export function ChatRoom(props: {
     app.tick,
   )
   const painToday = symptomsToday.length
+  // X5 '몸 상태 묻기'를 끄면 '지금은 괜찮아요?'도 묻지 않는다
+  const myPs = useRows('person_setting', app.person ? { person_id: app.person } : null)[0]
+  const myDs = useRows('device_setting', {})[0]
   // D-617-10: 답한 시각(먹은 시각 · 고친 시각) — 그때 이미 지난 약 시각을 '알려 드릴게요'로 말하지 않게
   const occToday = useRows('dose_occurrence', app.person ? { person_id: app.person, local_date: todayIso() } : null)
   const schedRows = useRows('dose_schedule', app.person ? { person_id: app.person } : null)
@@ -547,7 +552,10 @@ export function ChatRoom(props: {
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
     ...msgs
       .filter((m) => !(self && alarmOk && m.scenario_code === 'SC12' && m.state === 'open'))
-      .filter((m) => !isMediaNote(m) && shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person))
+      .filter(
+        (m) =>
+          !isMediaNote(m) && !isPainCheck(m) && shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person),
+      )
       .map((m) => ({
         at: Date.parse(String(m.created_at ?? '')) || 0,
         day: localDay(m.created_at),
@@ -582,11 +590,32 @@ export function ChatRoom(props: {
           {note && !symptomMedia.get(r.id) && (
             <FamilyMediaLine text={String(note.body)} name={writerName(String(note.sender_id))} />
           )}
-          {/* G-18(추천안): 짧은 한 마디만 — 위로·진단·약과 잇는 말 없이 */}
-          {self && <Say>적어 뒀어요</Say>}
         </>
       ),
     })
+  }
+  // 30분쯤 뒤 '지금은 괜찮아요?'(내 방만). 답 안 한 것은 가장 최근 기록 하나만 물어 쌓이지 않게
+  if (self && bodyAskOf(myPs?.body_ask ?? myDs?.body_ask)) {
+    let asked = false
+    const latest = [...symptomsToday].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    for (const r of latest) {
+      const answer = painCheckOf(allMsgs, r.id)
+      const open = !answer && !asked && askable(r, now)
+      if (!answer && !open) continue
+      if (open) asked = true
+      items.push({
+        at: answer ? Date.parse(String(answer.created_at)) || 0 : Date.parse(String(r.created_at)) + ASK_AFTER_MS,
+        day: todayIso(),
+        key: `pain-${r.id}`,
+        node: (
+          <PainCheck
+            record={r}
+            answer={answer ? String(answer.body) : null}
+            onAnswer={(a) => answerPain(app.store, { record: r, me: app.me!, answer: a }).then(() => app.bump())}
+          />
+        ),
+      })
+    }
   }
   // G-05(추천안): 앞 약이 답 없이 지났는데 뒤 약 물음이 오면, 뒤 약 카드 바로 위에 한 줄(권유 없이 사실만)
   const missed = earlierMissed(doses, now)
@@ -1090,6 +1119,39 @@ function Icon(props: { d: string; small?: boolean }) {
   )
 }
 const PLUS = 'M12 5v14M5 12h14'
+
+/** '지금은 괜찮아요?' 물음과 답(답하면 내 말풍선) */
+function PainCheck(props: { record: Row; answer: string | null; onAnswer: (a: string) => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const answer = (a: string) => {
+    setBusy(true)
+    props.onAnswer(a).finally(() => setBusy(false))
+  }
+  return (
+    <>
+      <Say>
+        <strong className="sc-q">지금은 괜찮아요?</strong>
+        <span className="sub">
+          {String(props.record.place_name)} · {hhmm(String(props.record.created_at))} 기록
+        </span>
+        {props.answer === null && (
+          <div className="sc-btns">
+            {[BETTER, STILL].map((a) => (
+              <button key={a} className="btn s" disabled={busy} onClick={() => answer(a)}>
+                {a}
+              </button>
+            ))}
+          </div>
+        )}
+      </Say>
+      {props.answer !== null && (
+        <div className="bubble me" data-testid="pain-answer">
+          {props.answer}
+        </div>
+      )}
+    </>
+  )
+}
 
 /** S4 몸 상태 하루 한 번 · C5 물·잠 기록. 기본 선택 없음, 다시 적으면 그날 줄을 고침(물은 더함) */
 function HealthSheet(props: {
