@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
@@ -69,6 +70,7 @@ class MainActivity : BridgeActivity() {
         // 앱이 뒤에 켜져 있으면 onResume이 알람 인텐트보다 먼저 올 수 있어, 막 울리기 시작했으면 조금 뒤에 정한다
         ringHandler.removeCallbacks(ringCheck)
         val wait = RingRules.settleLeft(DoseRinger.startedAt, SystemClock.elapsedRealtime())
+        ringNote("앞에 옴, ${wait}ms 뒤 판단")
         if (wait > 0) ringHandler.postDelayed(ringCheck, wait) else ringCheck.run()
         // 열 때마다 보내기·받기 한 바퀴(뒤에서). 화면은 로컬 DB를 바로 읽으므로 기다리지 않는다
         val app = applicationContext
@@ -88,24 +90,30 @@ class MainActivity : BridgeActivity() {
 
     private val ringHandler = Handler(Looper.getMainLooper())
     private val ringCheck = Runnable {
-        if (RingRules.stopOnOpen(alarmOpenedAt, SystemClock.elapsedRealtime())) DoseRinger.stop(applicationContext)
+        val stop = RingRules.stopOnOpen(DoseRinger.openedAt, SystemClock.elapsedRealtime())
+        ringNote("판단: ${if (stop) "사람이 엶, 멈춤" else "알람이 띄움, 계속"}")
+        if (stop) DoseRinger.stop(applicationContext, "open")
     }
 
-    /**
-     * 전체화면 알람이 이 화면을 띄운 때(켠 뒤 흐른 시간). 화면이 켜지며 onResume · onStop이 여러 번 올 수 있어 때로 센다.
-     * 사람이 아이콘 · 알림을 누르거나(새 인텐트) 홈으로 나가면 비운다 → 다음에 열 때는 멈춘다
-     */
-    private var alarmOpenedAt: Long? = null
+    /** 울리는 중의 화면 신호 순서를 폰 로그에 남긴다(D-1226-07 조사용, 약 · 사람 정보 없음) */
+    private fun ringNote(what: String) {
+        val now = SystemClock.elapsedRealtime()
+        val since = now - (DoseRinger.startedAt ?: return)
+        if (since !in 0..RingRules.MAX_MS) return
+        Log.i(DoseRinger.TAG, "$what (울린 지 ${since}ms, 알람이 띄운 지 ${DoseRinger.openedAt?.let { now - it }}ms)")
+    }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // 꺼진 화면이 켜지며 잠깐 물러나는 것도 여기로 온다 → 알람이 막 띄운 때는 사람이 나간 것으로 보지 않는다
-        if (RingRules.settleLeft(alarmOpenedAt, SystemClock.elapsedRealtime()) == 0L) alarmOpenedAt = null
+        ringNote("물러남")
+        DoseRinger.personMoved()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        alarmOpenedAt = null
+        ringNote("새 인텐트 알람=${intent.getBooleanExtra(EXTRA_LOCK, false)} 표시=${Integer.toHexString(intent.flags)}")
+        DoseRinger.personMoved()
         showOverLock(intent)
         DeepLink.take(intent)
         takeOpen(intent)
@@ -142,7 +150,7 @@ class MainActivity : BridgeActivity() {
         lockOccurrence = intent.getStringExtra(EXTRA_OCC)
         // 최근 앱 목록에서 다시 켜면 옛 알람 인텐트가 그대로 온다 → 사람이 연 것
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
-            alarmOpenedAt = SystemClock.elapsedRealtime()
+            DoseRinger.openedAt = SystemClock.elapsedRealtime()
         }
         setShowWhenLocked(true)
         setTurnScreenOn(true)

@@ -126,6 +126,11 @@ class AlarmRulesTest {
         // 울린 적이 없거나 오래됐으면 기다리지 않는다(사람이 열면 바로 멈춤)
         assertEquals(0L, RingRules.settleLeft(null, 5_000))
         assertEquals(0L, RingRules.settleLeft(5_000, 4_000))
+        // 화면이 꺼졌거나 잠긴 채 울리면 알람이 화면을 스스로 띄운다. 폰을 쓰는 중이면 여는 것은 사람이다
+        assertTrue(RingRules.opensItself(screenOn = false, locked = true))
+        assertTrue(RingRules.opensItself(screenOn = false, locked = false))
+        assertTrue(RingRules.opensItself(screenOn = true, locked = true))
+        assertTrue(!RingRules.opensItself(screenOn = true, locked = false))
     }
 
     @Test
