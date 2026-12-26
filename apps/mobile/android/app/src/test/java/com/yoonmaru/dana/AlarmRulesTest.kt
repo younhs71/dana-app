@@ -48,8 +48,8 @@ class AlarmRulesTest {
 
     @Test
     fun lateWindowIs30Minutes() {
-        assertTrue(AlarmRules.scheduleMain(now - 30 * min, now))
-        assertFalse(AlarmRules.scheduleMain(now - 31 * min, now))
+        assertTrue(AlarmRules.scheduleMain(now - 30 * min, now, 30 * min))
+        assertFalse(AlarmRules.scheduleMain(now - 31 * min, now, 30 * min))
         assertEquals(now + 1_000, AlarmRules.fireAt(now - 5 * min, now))
         assertEquals(now + 5 * min, AlarmRules.fireAt(now + 5 * min, now))
     }
@@ -111,5 +111,13 @@ class AlarmRulesTest {
         assertTrue(!RingRules.sound("v") && RingRules.vibrate("v"))
         assertTrue(RingRules.sound("s") && !RingRules.vibrate("s"))
         assertTrue(RingRules.MAX_MS <= 3 * 60_000L) // shortService 3분 한도 안
+    }
+
+    @Test
+    fun `D-1226-07 전체화면 알람이 띄운 화면은 울림을 멈추지 않고 사람이 열면 멈춘다`() {
+        assertTrue(RingRules.stopOnOpen(null, 5_000))
+        assertTrue(!RingRules.stopOnOpen(5_000, 5_000))
+        assertTrue(!RingRules.stopOnOpen(5_000, 5_000 + RingRules.MAX_MS))
+        assertTrue(RingRules.stopOnOpen(5_000, 5_001 + RingRules.MAX_MS))
     }
 }

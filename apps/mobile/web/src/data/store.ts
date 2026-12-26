@@ -1,5 +1,6 @@
 import { noteLost } from './lost'
 import { dayOff } from './holidays'
+import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot } from './planner'
 import { nowDate } from '../app/clock'
@@ -240,7 +241,7 @@ export function memoryStore(
         })
       if (answer === 'not_taken') await store.write('dose_occurrence', { ...base, status: 'not_taken', taken_at: null })
       if (answer === 'later') {
-        const at = new Date(now().getTime() + (opts?.minutes ?? 10) * 60_000).toISOString()
+        const at = new Date(now().getTime() + (opts?.minutes ?? setting('later_minutes')) * 60_000).toISOString()
         await store.write('dose_occurrence', { ...base, status: 'postponed', moved_at: at })
       }
     },

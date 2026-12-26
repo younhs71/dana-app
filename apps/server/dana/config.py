@@ -83,7 +83,9 @@ class Settings(BaseSettings):
     # 비밀이 아니지만 배포 설정으로 넣는다.
     # identity_pepper: Google sub · 초대 주소를 HMAC할 서버 비밀 키(Key Vault · GitHub Secrets에만). 둘 중 하나라도 비면
     # 계정 주소가 '준비 전'(IDN0005)으로 답하고, 기기 열쇠로 쓰는 기존 길은 그대로다
+    # kakao_app_keys: 카카오 ID 토큰의 aud로 받을 앱 키(네이티브 앱 키, 쉼표로 여럿). 비면 카카오 계정만 '준비 전'
     google_client_ids: str | None = None
+    kakao_app_keys: str | None = None
     identity_pepper: str | None = None
 
     # 서버 지켜보기 기록(watch.py): 켜짐 · 꺼짐 · 멈춤 · 느린 요청 · DB 끊김을 event_trace에. start.sh가 켠다
@@ -98,7 +100,7 @@ class Settings(BaseSettings):
 
     @property
     def identity_on(self) -> bool:
-        return bool(self.google_client_ids and self.identity_pepper)
+        return bool((self.google_client_ids or self.kakao_app_keys) and self.identity_pepper)
 
     @property
     def admin_on(self) -> bool:

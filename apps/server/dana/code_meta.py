@@ -37,6 +37,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "invite.status": ("초대 · 상태", "초대 목록 · 관리자 가구"),
     "invite.kind": ("초대 · 종류", "가족초대 · 앱 추천 X15"),
     "invite.via": ("초대 · 보낸 길", "가족 초대 F2 · OP11(Google 주소 초대 IDN-4)"),
+    "invite.accepted_provider": ("초대 · 받은 쪽이 가입한 계정", "초대 마지막 확인 ACK"),
     "invite.alert_mode": ("초대 · 보호자 약 알림 처음 값", "가족 초대 F2 약 알림"),
     "consent.kind": ("동의 · 종류", "동의 화면 O08~O10"),
     "life_time.slot": ("생활 시간 · 칸", "생활 시간 OP · X5"),
@@ -135,8 +136,8 @@ _put(
         ("used", "사용됨"),
         ("expired", "만료"),
         ("cancelled", "취소"),
-        ("accepted", "수락함", "Google 주소 초대 · 보낸 쪽 마지막 확인 기다림(ACK)"),
-        ("declined", "거절함", "Google 주소 초대를 받은 쪽이 거절"),
+        ("accepted", "수락함", "가족 초대 · 보낸 쪽 마지막 확인 기다림(ACK)"),
+        ("declined", "거절함", "초대를 받은 쪽이 거절"),
     ],
 )
 _put(
@@ -154,7 +155,7 @@ _put(
         ("overseas", "국외 이전"),
         ("legal_rep", "법정대리인", "14세 미만"),
         ("share_guardian", "보호자와 나누기", "초대마다"),
-        ("account", "회원 가입", "Google 계정 연결 동의 ⓪(OP5a)"),
+        ("account", "회원 가입", "Google · 카카오 계정 연결 동의 ⓪(OP5a)"),
     ],
 )
 _put(
@@ -165,6 +166,7 @@ _put(
         ("request", "초대 부탁", "기록 없는 쪽이 요청"),
     ],
 )
+_put("invite.accepted_provider", [("google", "Google 계정"), ("kakao", "카카오", "받는 것은 회원 번호뿐(주소 없음)")])
 _put(
     "invite.alert_mode",
     [

@@ -206,8 +206,7 @@ def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
     return notify
 
 
-VISIT_EVE = (20, 0)  # 진료 전날 20:00부터(폰 로컬 알림 CareRules와 같은 시각)
-END_AT = (9, 0)  # 약 끝나기 3일 전 · 전날 · 당일 09:00부터
+END_AT = (9, 0)  # 약 끝나기 며칠 전(설정 med_end_days_before) · 전날 · 당일 09:00부터
 
 
 def _people_with(db: Session, kind: str) -> set[str]:
@@ -221,18 +220,20 @@ def _people_with(db: Session, kind: str) -> set[str]:
 
 
 def visit_eve(db: Session, now: datetime, system_device: str) -> set[str]:
-    """K-03(알림 비교검토 v4.0): 보호자 GM8 '진료 전날'. 전날 20시가 지나면 한 번(진료마다 · 보호자마다).
+    """K-03(알림 비교검토 v4.0): 보호자 GM8 '진료 전날'. 전날 저녁(설정 evening_hour, 폰 CareRules와 같은 값)이
+    되면 한 번(진료마다 · 보호자마다).
     문구에 병원 · 과 이름 없음(R22)."""
     from .sync import consent_ok
 
     v = TABLES["visit"]
+    evening = knobs.value(db, "evening_hour")
     notify: set[str] = set()
     for pid in _people_with(db, "visit"):
         if not consent_ok(db, pid):
             continue
         tz = _zone(db, pid)
         local = now.astimezone(tz)
-        if (local.hour, local.minute) < VISIT_EVE:
+        if local.hour < evening:
             continue
         tomorrow = local.date() + timedelta(days=1)
         start = datetime.combine(tomorrow, datetime.min.time(), tz)
@@ -288,13 +289,18 @@ def endings(db: Session, pid: str, today: date) -> dict[str, date]:
     return out
 
 
-END_WHEN = {3: "3일 뒤", 1: "내일", 0: "오늘"}
+def end_when(db: Session) -> dict[int, str]:
+    """약 끝나기 전 알리는 날: 며칠 전(설정 med_end_days_before, 폰 CareRules와 같은 값) · 전날 · 당일"""
+    before = knobs.value(db, "med_end_days_before")
+    return {before: f"{before}일 뒤", 1: "내일", 0: "오늘"}
 
 
 def end_soon(db: Session, now: datetime, system_device: str) -> set[str]:
-    """K-03: 보호자 GM8 '약 끝나기 전'. 끝나는 날 3일 전 · 전날 · 당일 9시가 지나면 한 번씩(묶음마다). 약 이름 없음."""
+    """K-03: 보호자 GM8 '약 끝나기 전'. 끝나는 날 며칠 전(end_when) · 전날 · 당일 9시가 지나면
+    한 번씩(묶음마다). 약 이름 없음."""
     from .sync import consent_ok
 
+    when = end_when(db)
     notify: set[str] = set()
     for pid in _people_with(db, "end_soon"):
         if not consent_ok(db, pid):
@@ -306,9 +312,9 @@ def end_soon(db: Session, now: datetime, system_device: str) -> set[str]:
         today = local.date()
         for bundle, ends in endings(db, pid, today).items():
             left = (ends - today).days
-            if left not in END_WHEN:
+            if left not in when:
                 continue
-            body = f"{_name(db, pid)}의 약이 {END_WHEN[left]} 떨어져요\n약을 더 받을지 확인해요"
+            body = f"{_name(db, pid)}의 약이 {when[left]} 떨어져요\n약을 더 받을지 확인해요"
             for guardian, _ in receivers(db, pid, "end_soon"):
                 if _post(db, pid, f"alert:end_soon:{bundle}:{ends}:{left}:{guardian}", body, system_device):
                     notify.add(guardian)

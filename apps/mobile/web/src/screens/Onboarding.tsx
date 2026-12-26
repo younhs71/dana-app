@@ -7,6 +7,7 @@ import { MoveIn } from './Transfer'
 import wordmarkPic from '../assets/intro/O00_wordmark@2x.png'
 import emblemPic from '../assets/intro/O00_emblem@2x.png'
 import googleG from '../assets/google_g.svg'
+import kakaoTalk from '../assets/kakao_talk.svg'
 import doneEmblem from '../assets/intro/O10_emblem@2x.png'
 import symMed from '../assets/intro/O01_sym_med@2x.png'
 import symFamily from '../assets/intro/O01_sym_family@2x.png'
@@ -33,7 +34,7 @@ import { nowDate } from '../app/clock'
 import { setting, useFill } from '../data/settings'
 import { LineIcon, PATHS } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
-import { GoogleButton, JoinConsent, OnceNote } from '../ui/JoinConsent'
+import { JoinConsent, OnceNote, SignUpButtons, useKakao } from '../ui/JoinConsent'
 import { join } from '../app/join'
 import { settle } from '../app/arrive'
 import { waitFor, waiting } from '../app/inviteWait'
@@ -42,18 +43,26 @@ import { SHARE_CONSENT_KINDS } from '../data/consentState'
 import { callOf } from '../ui/AddressForm'
 import { agreeToShare, ShareBox } from '../ui/ShareConsent'
 import { endText, Received, WaitConfirm } from './Invited'
-import { AccountError, emailOf, isOff, SIGN_IN_MESSAGE, type Found, type FoundRecord } from '../data/account'
+import {
+  AccountError,
+  emailOf,
+  isOff,
+  SIGN_IN_MESSAGE,
+  type Found,
+  type FoundRecord,
+  type Provider,
+} from '../data/account'
 import { shareText } from '../data/shareText'
 import { accountMessage, KeepHere, takeOver } from './Account'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
  * 공통: O00 → O01 → O02 → O03
- * 환자 본인: OP1s → OP2 (→ OP4) → OP7 → OP8 → MN → OP5a(회원 가입할까요? + 동의 + Google) → OP11 → O10
+ * 환자 본인: OP1s → OP2 (→ OP4) → OP7 → OP8 → MN → OP5a(회원 가입할까요? + 동의 + 카카오 · Google) → OP11 → O10
  *   ('가입 없이 혼자 쓸게요'면 O10)
  * 초대받은 사람: O03 '초대를 받았어요' → OGI(Google로 초대 확인 · 코드 · QR) → OGS(초대 없음). 초대에 가입이 필수가 되기
  *   전(family_requires_account 0)에는 바로 코드 · QR(OGC)
- * 보호자: OG1에서 Google로 가입 → 환자가 이미 쓰면 OGW(초대 부탁, 스위치 0이면 코드 · 링크 OGC) · 먼저 시작하면 OGN
+ * 보호자: OG1에서 카카오 · Google로 가입 → 환자가 이미 쓰면 OGW(초대 부탁, 스위치 0이면 코드 · 링크 OGC) · 먼저 시작하면 OGN
  * Google 확인이 끝나면 어느 길이든 서버가 가른다(전체 흐름 '한 가지 규칙'): 쓰던 기록 있음 → O03r(이전 폰이 있을 때 확인) 또는
  *   바로 불러오기 / 없음 → 들어온 길의 다음 화면
  * 보호자가 가족을 새로: OG1 → OGN → OP1 … OP5a → 나를 부르는 말 → OP11 → OF1(14세 미만 아이) → O10
@@ -61,7 +70,7 @@ import { accountMessage, KeepHere, takeOver } from './Account'
  * 가족초대 링크(`/i/`, 구분자 family)로 열면 O03 · 역할 선택 · 동의 없이 OGL부터(정의 v4.2 1장)
  * Google 주소로 온 초대(IDN-4): Google 확인 뒤 초대가 있으면 고른 길과 상관없이 OGA(받은 초대) → 수락 → OGAw(보낸 쪽 확인 기다림) →
  *   보호자 OGM → OG8 → OG10 / 환자 본인 폰은 알림 허락 뒤 바로 시작. 기다리는 동안 앱을 껐다 켜도 OGAw부터
- * 새 폰으로: O03 '기존 사용자이신가요?' → O03g(Google로 로그인) · O03a(번호 · QR) · O03b(둘 다 없어요)
+ * 새 폰으로: O03 '기존 사용자이신가요?' → O03g(카카오 · Google로 로그인) · O03a(번호 · QR) · O03b(둘 다 없어요)
  * 저장 순서: 사람·동의는 OP5a(또는 혼자만) 때 서버에 만들고, 그 전에 고른 병 이름·약·보는 방식은 그 뒤 한 번에 쓴다
  * (동의 전에는 서버가 건강 기록을 받지 않으므로). '나중에'로 넘긴 것은 O10과 대화방 C11에 남는다.
  */
@@ -92,6 +101,7 @@ type Step =
   | 'OGI'
   | 'OGS'
   | 'OGW'
+  | 'OGWk'
   | 'OGC'
   | 'OGA'
   | 'OGAw'
@@ -101,6 +111,14 @@ type Step =
 
 /** 준비 완료(O10)에서 '고치기 ›'로 열 화면 */
 export type AfterIntro = 'info' | 'add' | 'alarm' | 'familyList' | 'invite'
+
+/** O03g: 로그인했는데 그 계정에 쓰던 기록이 없음 */
+function noRecord(by: Provider, kakao: boolean): string {
+  if (!kakao) return '이 계정에 다나 기록이 없어요'
+  return by === 'kakao'
+    ? '카카오로 가입한 기록이 없어요. Google도 확인해 보세요'
+    : 'Google로 가입한 기록이 없어요. 카카오도 확인해 보세요'
+}
 
 /** 전에 허락한 계정의 기록 찾기: 서버에 못 닿으면 다시 묻기까지 기다리는 시간 */
 const LOOK_AGAIN_MS = [0, 3_000, 10_000]
@@ -215,7 +233,7 @@ export function Onboarding(props: {
   const [start, setStart] = useState<'join' | 'new'>('join')
   // OGC로 들어온 길: 받은 링크 · 보호자(OG1) · 초대를 받았어요(누구든)
   const [via, setVia] = useState<'link' | 'guardian' | 'any'>(props.link ? 'link' : 'any')
-  // Google 확인에서 받은 ID 토큰: 사람을 만든 뒤 가입(연결)할 때까지 이 화면 메모리에만 둔다
+  // 계정 확인(카카오 · Google)에서 받은 ID 토큰: 사람을 만든 뒤 가입(연결)할 때까지 이 화면 메모리에만 둔다
   const token = useRef<string | null>(null)
   const [mail, setMail] = useState('')
   // OP11 · OF1a에서 카카오톡 말고 고른 길: 다른 방법(F2g) · 코드 화면(OP11q)
@@ -229,7 +247,8 @@ export function Onboarding(props: {
   const [found, setFound] = useState<FoundRecord | null>(null)
   const joined = useRef(false) // 이 화면에서 가입(계정 연결)을 마쳤는지
   const [joinAgree, setJoinAgree] = useState(false)
-  const [loadWay, setLoadWay] = useState<'google' | 'move'>('google') // O03g
+  const [loadWay, setLoadWay] = useState<Provider | 'move' | null>(null) // O03g(고르기 전: 카카오가 되면 카카오)
+  const kakao = useKakao()
   const [inviteWay, setInviteWay] = useState<'google' | 'code'>('google') // OGI
   const [invited, setInvited] = useState<'join' | 'new'>('join') // OGS
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
@@ -316,9 +335,9 @@ export function Onboarding(props: {
   }
   /** 받은 링크로 들어와 수락하며 가입하려는데 그 계정에 쓰던 기록이 있음: 불러온 뒤 이 초대를 다시 연다 */
   const keepLink = useRef<string | null>(null)
-  /** OGL [동의하고 Google로 가입하기] */
-  async function googleToAccept(): Promise<{ token?: string; error?: string } | null> {
-    const s = await app.account.signIn()
+  /** OGL [카카오 로그인] · [Google로 가입하기] */
+  async function signUpToAccept(provider: Provider): Promise<{ token?: string; error?: string } | null> {
+    const s = await app.account.signIn(provider)
     if (s.token === null) return s.reason === 'not_ready' ? {} : { error: SIGN_IN_MESSAGE[s.reason] }
     try {
       const f = await lookUp(s.token)
@@ -333,14 +352,14 @@ export function Onboarding(props: {
     }
   }
   /**
-   * Google 확인 → 어느 길이든 같은 판단(흐름 v4.1 한 가지 규칙): 쓰던 기록이 있으면 불러오기, 없으면 next(들어온 길의 다음).
+   * 계정 확인(카카오 · Google) → 어느 길이든 같은 판단(흐름 v4.1 한 가지 규칙): 쓰던 기록이 있으면 불러오기, 없으면 next(들어온 길의 다음).
    * sure: 방금 적은 것이 있는 자리(OP5a)라 이전 폰이 없어도 한 번 확인한다.
    * offered: 초대가 있을 때 OGA보다 먼저 할 일(OP5a: 적던 기록으로 가입부터 — 그래야 XM에서 두 기록 중 고를 수 있다).
-   * Google을 아직 못 쓰는 앱 · 서버면 가입 없이 next(예전 길 그대로).
+   * 계정을 아직 못 쓰는 앱 · 서버면 가입 없이 next(예전 길 그대로).
    */
-  async function withGoogle(next: () => unknown, sure = false, offered?: () => Promise<boolean>) {
+  async function withAccount(provider: Provider, next: () => unknown, sure = false, offered?: () => Promise<boolean>) {
     setError('')
-    const s = await app.account.signIn()
+    const s = await app.account.signIn(provider)
     if (s.token === null) {
       if (s.reason === 'not_ready') return void (await next())
       return setError(SIGN_IN_MESSAGE[s.reason])
@@ -454,7 +473,7 @@ export function Onboarding(props: {
     keepLink.current = null
     back()
   }
-  /** 가입: 사람이 생긴 뒤 계정을 잇는다. 이미 이었거나 Google 확인을 안 한 길이면 할 일 없음 */
+  /** 가입: 사람이 생긴 뒤 계정을 잇는다. 이미 이었거나 계정 확인을 안 한 길이면 할 일 없음 */
   async function joinNow(me: string) {
     if (!token.current) return
     await join(app, me, token.current)
@@ -790,7 +809,7 @@ export function Onboarding(props: {
                   onClick={() => {
                     setLater('')
                     if (role === 'patient') return startPatient()
-                    // 기존 사용자이신가요? → 쓰던 기록 불러오기(Google 먼저, 번호 · QR은 보조)
+                    // 기존 사용자이신가요? → 쓰던 기록 불러오기(계정 먼저, 번호 · QR은 보조)
                     if (role === 'move') return go('O03g')
                     go('OG1')
                   }}
@@ -841,8 +860,9 @@ export function Onboarding(props: {
             )}
           </Screen>
         )
-      case 'O03g':
+      case 'O03g': {
         // 희성님 12/25 22:10: O03처럼 위에서 고르고 아래 [다음]
+        const load = loadWay ?? (kakao ? 'kakao' : 'google')
         return (
           <Screen
             className="intro pick"
@@ -852,23 +872,34 @@ export function Onboarding(props: {
               <>
                 <Next
                   onClick={() => {
-                    if (loadWay === 'move') return go('O03a')
-                    return withGoogle(() => {
+                    if (load === 'move') return go('O03a')
+                    return withAccount(load, () => {
                       token.current = null // 로그인만 해 본 것 — 가입 동의를 받지 않았으니 나중에 잇지 않는다
                       if (now.current === 'OGA') return back()
-                      setError('이 계정에 다나 기록이 없어요')
+                      setError(noRecord(load, kakao))
                     })
                   }}
                 />
                 <button className="link" data-testid="O03g-none" onClick={() => go('O03b')}>
-                  둘 다 없어요
+                  {kakao ? '모두 없어요' : '둘 다 없어요'}
                 </button>
               </>
             }
           >
             <Ask kicker="기존 사용자" q="쓰던 기록 불러오기" why="어떻게 불러올까요?" />
+            {kakao && (
+              <Choice
+                on={load === 'kakao'}
+                pic={kakaoTalk}
+                picTone="kakao"
+                title="카카오로 로그인"
+                testid="kakao"
+                sub="가입한 계정으로 불러와요"
+                onClick={() => setLoadWay('kakao')}
+              />
+            )}
             <Choice
-              on={loadWay === 'google'}
+              on={load === 'google'}
               pic={googleG}
               title="Google로 로그인"
               testid="google"
@@ -876,7 +907,7 @@ export function Onboarding(props: {
               onClick={() => setLoadWay('google')}
             />
             <Choice
-              on={loadWay === 'move'}
+              on={load === 'move'}
               icon={PATHS.phone}
               title="이전 폰에서 옮기기"
               testid="move"
@@ -886,6 +917,7 @@ export function Onboarding(props: {
             {note()}
           </Screen>
         )
+      }
       case 'O03r':
         return found && <KeepHere rec={found} onKeep={() => loadRecord(found)} onCancel={dropFound} />
       case 'O03a':
@@ -909,7 +941,7 @@ export function Onboarding(props: {
             </div>
             <p className="notice-box">
               <LineIcon name="cloud" />
-              다음에는 Google로 가입해 두세요
+              다음에는 {kakao ? '카카오나 Google' : 'Google'}로 가입해 두세요
             </p>
           </Screen>
         )
@@ -923,19 +955,20 @@ export function Onboarding(props: {
             fill={33}
             steps={GUARD_STEPS}
             footer={
-              <GoogleButton
-                label="동의하고 Google로 가입하기"
+              <SignUpButtons
                 agreed={joinAgree}
                 testid="next"
-                onClick={() =>
-                  withGoogle(() => {
+                onPick={(provider) =>
+                  withAccount(provider, () => {
                     if (start === 'new') {
                       setRole('guardian')
                       pick(who)
                       return go('OGN')
                     }
                     setVia('guardian')
-                    go(accountFirst ? 'OGW' : 'OGC')
+                    if (!accountFirst) return go('OGC')
+                    // 카카오로 가입하면 주소가 없어 환자가 찾아 부를 수 없다 → 카톡 링크를 부탁한다
+                    go(provider === 'kakao' ? 'OGWk' : 'OGW')
                   })
                 }
               />
@@ -973,7 +1006,7 @@ export function Onboarding(props: {
                 disabled={inviteWay === 'google' && !joinAgree}
                 why="동의를 눌러 주세요"
                 focus="join-agree"
-                onClick={() => (inviteWay === 'code' ? go('OGC') : withGoogle(() => go('OGS')))}
+                onClick={() => (inviteWay === 'code' ? go('OGC') : withAccount('google', () => go('OGS')))}
               />
             }
           >
@@ -1084,6 +1117,50 @@ export function Onboarding(props: {
             {note()}
           </Screen>
         )
+      case 'OGWk':
+        return (
+          <Screen
+            className="intro"
+            title=""
+            onBack={back}
+            footer={
+              <>
+                <Next
+                  label="카톡으로 부탁하기"
+                  testid="share"
+                  icon={<LineIcon name="chat" />}
+                  onClick={() =>
+                    shareText('다나에서 저를 초대해 주세요. 더보기 › 연결 관리 › 가족 초대', 'kakaotalk').then((r) =>
+                      setError(
+                        r === 'failed'
+                          ? '보내지 못했어요. 다시 눌러 주세요'
+                          : r === 'copied'
+                            ? '글을 복사했어요. 보낼 곳에 붙여 넣어 주세요'
+                            : '',
+                      ),
+                    )
+                  }
+                />
+                <button className="link" data-testid="OGWk-code" onClick={() => go('OGC')}>
+                  초대 코드로 연결하기
+                </button>
+              </>
+            }
+          >
+            <Ask
+              kicker="보호자 · 연결"
+              q="환자에게 초대를 부탁하세요"
+              why="받은 카톡 링크를 누르면 연결할 수 있어요."
+            />
+            <div className="group">
+              <div className="kv wide">
+                <span>환자 폰에서</span>
+                <b>더보기 › 연결 관리 › 가족 초대</b>
+              </div>
+            </div>
+            {note()}
+          </Screen>
+        )
       case 'OGC':
         // OG2(6자리 코드 · QR) · OGL(받은 링크): 수락 → OGAw(보낸 쪽 확인 기다림). 아이 폰만 바로 연결하고 시작
         return (
@@ -1093,7 +1170,7 @@ export function Onboarding(props: {
             expect={via === 'any' ? undefined : 'guardian_phone'}
             // 링크로 바로 열었으면(앞 화면 없음) ‹ → OG1(명세 OGL ‹ → OG1)
             onBack={trail.length ? back : () => setStepRaw('OG1')}
-            google={googleToAccept}
+            signUp={signUpToAccept}
             token={app.me ? null : token.current}
             agreed={joinAgree}
             onDone={() => void askAlarmThenDone()}
@@ -1471,12 +1548,12 @@ export function Onboarding(props: {
               onBack={back}
               footer={
                 <>
-                  <GoogleButton
-                    label="동의하고 Google로 가입하기"
+                  <SignUpButtons
                     agreed={all}
                     testid="next"
-                    onClick={() =>
-                      withGoogle(
+                    onPick={(provider) =>
+                      withAccount(
+                        provider,
                         async () => {
                           if (joined.current) return go('OP11') // 초대를 보느라 이미 가입함
                           if (await finishAndJoin()) go('OP11')

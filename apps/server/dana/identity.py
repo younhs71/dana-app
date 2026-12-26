@@ -1,4 +1,4 @@
-"""Google 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기 (묶음 IDN-1, 설계 v4.1 2 · 5장 · 아키텍처 P-7).
+"""Google · 카카오 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기 (묶음 IDN-1, 설계 v4.1 2 · 5장 · 아키텍처 P-7).
 
 - 평소 세션은 지금처럼 기기 열쇠(Bearer). Google은 '사람을 다시 찾는 열쇠'로만 더한다(P-7a · P-7b).
 - 서버가 Google ID 토큰을 직접 검증한다: 구글 공개키 서명 · aud(다나 클라이언트 ID) · iss · 만료(Firebase Auth 안 씀).
@@ -9,7 +9,9 @@
   (IDN0002, 같은 역할이면 '예전 기록으로 돌아가기' 가능 표시).
 - 불러오기(P-7f): 새 폰(사람 없음)이 ID 토큰으로 찾은 사람 요약 + 5분 표를 받고(preview), 표로 그 사람 · 역할에 잇는다.
   같은 역할의 예전 폰은 풀린다(revoke_reason account). 서버에 올라간 기록까지만 돌아온다(마지막 저장 시각을 보여 줌).
-- 시험은 가짜 검증기(FakeVerifier)를 쓴다. 운영 코드는 GoogleVerifier만 쓴다.
+- 카카오(명세 v4.56, 0060)도 같은 길이다. 어느 쪽 토큰인지는 토큰의 iss로 고르고, 고른 검증기가 서명부터 다시 확인한다.
+  한 사람은 둘 중 하나로만 가입한다. 카카오에서는 고유 번호만 받으므로 이메일 · 주소 초대(맞춤 값)가 없다.
+- 시험은 가짜 검증기(FakeVerifier)를 쓴다. 운영 코드는 IssuerVerifier만 쓴다.
 """
 
 import hashlib
@@ -22,14 +24,14 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, history, people, rows
+from . import crypto, errors, history, kakao_oidc, people, rows
 from . import schema_spec as spec
 from .access import Actor, bypass, set_session
 from .config import settings
 from .models import Account, AccountIdentity, AccountPerson, Device, Transfer
 from .schema import TABLES
 
-PROVIDER = "google"
+GOOGLE, KAKAO = "google", "kakao"
 TICKET_MINUTES = 5  # 불러오기 표: 보여 준 사람이 맞는지 확인하는 동안만(설계 5.3 '5분 표', 기술 상수)
 SWITCH_NOTE = "account_switch"  # transfer.note 머리말: 사람 있는 폰이 예전 기록으로 바꾸는 표(AC2)
 _ISSUERS = ("accounts.google.com", "https://accounts.google.com")
@@ -40,40 +42,65 @@ class Claims:
     sub: str
     email: str | None
     email_verified: bool
+    provider: str = GOOGLE
 
 
 class Verifier(Protocol):
-    def verify(self, id_token: str, audiences: list[str]) -> Claims: ...
+    def verify(self, id_token: str) -> Claims: ...
 
 
-class GoogleVerifier:
+class NotReadyError(ValueError):
+    """이 서버에 그 제공자의 앱 키가 없다(준비 전)"""
+
+
+def _audiences(provider: str) -> list[str]:
+    raw = settings().kakao_app_keys if provider == KAKAO else settings().google_client_ids
+    out = [x.strip() for x in (raw or "").split(",") if x.strip()]
+    if not out:
+        raise NotReadyError(provider)
+    return out
+
+
+def verify_google(id_token: str) -> Claims:
     """구글 공개키로 서명 · aud · iss · 만료를 확인한다(google-auth). 실패는 모두 ValueError"""
+    from google.auth.transport import requests as greq
+    from google.oauth2 import id_token as gid
 
-    def verify(self, id_token: str, audiences: list[str]) -> Claims:
-        from google.auth.transport import requests as greq
-        from google.oauth2 import id_token as gid
+    info = gid.verify_oauth2_token(id_token, greq.Request(), audience=_audiences(GOOGLE), clock_skew_in_seconds=10)
+    if info.get("iss") not in _ISSUERS or not info.get("sub"):
+        raise ValueError("iss · sub")
+    return Claims(str(info["sub"]), info.get("email"), bool(info.get("email_verified")))
 
-        info = gid.verify_oauth2_token(id_token, greq.Request(), audience=audiences, clock_skew_in_seconds=10)
-        if info.get("iss") not in _ISSUERS or not info.get("sub"):
-            raise ValueError("iss · sub")
-        return Claims(str(info["sub"]), info.get("email"), bool(info.get("email_verified")))
+
+def verify_kakao(id_token: str) -> Claims:
+    return Claims(kakao_oidc.verify(id_token, _audiences(KAKAO)), None, False, KAKAO)
+
+
+class IssuerVerifier:
+    """토큰의 iss로 검증기만 고른다. iss를 지어내도 그 제공자의 서명 확인에서 떨어진다"""
+
+    def verify(self, id_token: str) -> Claims:
+        from google.auth import jwt
+
+        info = jwt.decode(id_token, verify=False)
+        return verify_kakao(id_token) if info.get("iss") == kakao_oidc.ISSUER else verify_google(id_token)
 
 
 class FakeVerifier:
-    """시험 전용: 'fake:<sub>:<email>' 형식만 받는다(나머지는 검증 실패). 운영에서는 쓰지 않는다"""
+    """시험 전용: 'fake:<sub>:<email>'(Google) · 'fake-kakao:<sub>:'만 받는다. 운영에서는 쓰지 않는다"""
 
-    def verify(self, id_token: str, audiences: list[str]) -> Claims:
+    def verify(self, id_token: str) -> Claims:
         parts = id_token.split(":", 2)
-        if len(parts) != 3 or parts[0] != "fake" or not parts[1] or not audiences:
+        if len(parts) != 3 or parts[0] not in ("fake", "fake-kakao") or not parts[1]:
             raise ValueError("가짜 토큰 형식")
+        if parts[0] == "fake-kakao":
+            _audiences(KAKAO)
+            return Claims(parts[1], None, False, KAKAO)
+        _audiences(GOOGLE)
         return Claims(parts[1], parts[2] or None, True)
 
 
-VERIFIER: Verifier = GoogleVerifier()
-
-
-def _audiences() -> list[str]:
-    return [x.strip() for x in (settings().google_client_ids or "").split(",") if x.strip()]
+VERIFIER: Verifier = IssuerVerifier()
 
 
 def _pepper() -> bytes:
@@ -82,8 +109,9 @@ def _pepper() -> bytes:
     return (settings().identity_pepper or "").encode()
 
 
-def subject_hash(sub: str) -> str:
-    return hmac.new(_pepper(), f"{PROVIDER}:{sub}".encode(), hashlib.sha256).hexdigest()
+def subject_hash(claims: Claims) -> str:
+    """제공자가 다르면 같은 번호라도 다른 값이다"""
+    return hmac.new(_pepper(), f"{claims.provider}:{claims.sub}".encode(), hashlib.sha256).hexdigest()
 
 
 def norm_email(email: str) -> str:
@@ -116,7 +144,9 @@ def check(id_token: str) -> Claims:
     """ID 토큰 검증. 준비 전이면 IDN0005, 실패면 IDN0001(이유는 응답에 담지 않는다)"""
     _pepper()
     try:
-        return VERIFIER.verify(id_token, _audiences())
+        return VERIFIER.verify(id_token)
+    except NotReadyError as e:
+        raise errors.fail(errors.IDN_OFF) from e
     except Exception as e:  # noqa: BLE001 — 서명 · 만료 · 형식 · 네트워크 모두 같은 답
         raise errors.fail(errors.IDN_TOKEN_BAD) from e
 
@@ -127,7 +157,6 @@ def check(id_token: str) -> Claims:
 def _live_identity(db: Session, shash: str) -> AccountIdentity | None:
     return db.scalar(
         sa.select(AccountIdentity).where(
-            AccountIdentity.provider == PROVIDER,
             AccountIdentity.subject_hash == shash,
             AccountIdentity.revoked_at.is_(None),
         )
@@ -160,7 +189,6 @@ def _identity_of_account(db: Session, account_id: str) -> AccountIdentity | None
     return db.scalar(
         sa.select(AccountIdentity).where(
             AccountIdentity.account_id == account_id,
-            AccountIdentity.provider == PROVIDER,
             AccountIdentity.revoked_at.is_(None),
         )
     )
@@ -247,7 +275,7 @@ def _name_of(db: Session, person_id: str) -> str:
 
 
 def status(db: Session, actor: Actor) -> dict:
-    """X7g '계정': 이 폰의 사람이 Google에 연결돼 있나(가린 주소 · 연결한 때)"""
+    """X7g '계정': 이 폰의 사람이 Google · 카카오에 연결돼 있나(가린 주소는 Google만 · 연결한 때)"""
     if not actor.person_id:
         return {"linked": False}
     ap = _live_link_of_person(db, actor.person_id)
@@ -256,17 +284,19 @@ def status(db: Session, actor: Actor) -> dict:
         return {"linked": False}
     return {
         "linked": True,
-        "provider": PROVIDER,
+        "provider": ident.provider,
         "email_hint": _open_hint(db, actor.person_id, ident),
         "linked_at": rows.to_json("timestamptz", ident.linked_at),
     }
 
 
 def hint_of(db: Session, person_id: str) -> str | None:
-    """관리자 가구 화면: 이 사람이 가입한 Google 계정의 가린 주소. 가입 전이면 None"""
+    """관리자 가구 화면: 이 사람이 가입한 Google 계정의 가린 주소(카카오는 '카카오'). 가입 전이면 None"""
     ap = _live_link_of_person(db, person_id)
     ident = _identity_of_account(db, ap.account_id) if ap else None
-    return (_open_hint(db, person_id, ident) or "가입함") if ident else None
+    if ident is None:
+        return None
+    return "카카오" if ident.provider == KAKAO else (_open_hint(db, person_id, ident) or "가입함")
 
 
 def _open_hint(db: Session, person_id: str, ident: AccountIdentity) -> str | None:
@@ -283,15 +313,17 @@ def _open_hint(db: Session, person_id: str, ident: AccountIdentity) -> str | Non
 # ── 연결 (가입) ──────────────────────────────────────────────────────────────
 
 
-def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
-    """POST /v1/identity/google: 이 폰의 사람에 Google 계정을 잇는다. 같은 계정 다시 보내면 성공(멱등)"""
+def link(db: Session, actor: Actor, device: Device, id_token: str, provider: str = GOOGLE) -> dict:
+    """POST /v1/identity/google · /kakao: 이 폰의 사람에 계정을 잇는다. 같은 계정 다시 보내면 성공(멱등)"""
     if not actor.person_id or not device.role:
         raise errors.fail(errors.NO_PERSON)
     if actor.is_child_phone:
         raise errors.fail(errors.IDN_CHILD_PHONE)
     me = actor.person_id
     claims = check(id_token)
-    shash = subject_hash(claims.sub)
+    if claims.provider != provider:
+        raise errors.fail(errors.IDN_TOKEN_BAD)
+    shash = subject_hash(claims)
     now = rows.now()
     ident = _live_identity(db, shash)
     if ident is not None:
@@ -308,19 +340,23 @@ def link(db: Session, actor: Actor, device: Device, id_token: str) -> dict:
     if _live_link_of_person(db, me) is not None:
         raise errors.fail(errors.IDN_PERSON_HAS)
 
-    open_account(db, me, shash, claimed_hash(claims), mask_email(claims.email), actor.device_id)
+    open_account(
+        db, me, shash, claimed_hash(claims), mask_email(claims.email), actor.device_id, provider=claims.provider
+    )
     return {**status(db, actor), "created": True}
 
 
-def open_account(db: Session, person_id: str, shash: str, ehash: str | None, hint: str | None, device_id: str) -> None:
-    """회원 줄 3개(회원 · 인증수단 · 회원-사람 연결)를 만든다. 가입(link)과 Google 주소 초대 연결(IDN-4)이 같이 쓴다"""
+def open_account(
+    db: Session, person_id: str, shash: str, ehash: str | None, hint: str | None, device_id: str, *, provider: str
+) -> None:
+    """회원 줄 3개(회원 · 인증수단 · 회원-사람 연결)를 만든다. 가입(link)과 가족 초대 연결(IDN-4)이 같이 쓴다"""
     now = rows.now()
     acc = Account(status="active")
     db.add(acc)
     db.flush()
     ident = AccountIdentity(
         account_id=acc.id,
-        provider=PROVIDER,
+        provider=provider,
         subject_hash=shash,
         email_hash=ehash,
         linked_device_id=device_id,
@@ -343,7 +379,7 @@ def _can_switch(db: Session, me: str, other: str) -> bool:
 
 
 def unlink(db: Session, actor: Actor) -> dict:
-    """DELETE /v1/identity/google: 연결 끊기(P-7g). 가족과 이어진 동안은 거절. 연결이 없으면 그대로 성공"""
+    """DELETE /v1/identity/google · /kakao: 연결 끊기(P-7g). 가족과 이어진 동안은 거절. 연결이 없으면 그대로 성공"""
     me = people_required(actor)
     ap = _live_link_of_person(db, me)
     if ap is None:
@@ -402,7 +438,7 @@ def _invite_waiting(db: Session, ehash: str | None) -> bool:
 
 
 def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch: bool = False) -> dict:
-    """POST /v1/identity/restore/preview: 사람 없는 폰이 Google로 로그인 → 서버가 가른다(전체 흐름 B4).
+    """POST /v1/identity/restore/preview: 사람 없는 폰이 Google · 카카오로 로그인 → 서버가 가른다(전체 흐름 B4).
 
     found = record(쓰던 기록 있음: 요약 + 5분 표) / invite(이 주소로 온 초대 있음) / none(처음).
     switch(IDN-3, AC2 '예전 기록으로 가기'): 이미 사람이 있는 폰이 같은 역할의 예전 기록으로 바꾼다.
@@ -413,7 +449,7 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
     if me and actor.is_child_phone:
         raise errors.fail(errors.IDN_CHILD_PHONE)
     claims = check(id_token)
-    ident = _live_identity(db, subject_hash(claims.sub))
+    ident = _live_identity(db, subject_hash(claims))
     ap = _live_link_of_account(db, ident.account_id) if ident is not None else None
     pid = str(ap.person_id) if ap is not None else None
     if pid is None or not _alive(db, pid):

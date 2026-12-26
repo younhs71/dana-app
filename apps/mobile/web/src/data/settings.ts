@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react'
  *
  * 범위(최소 · 최대)는 서버 레지스트리(apps/server/dana/knobs.py) 한 곳에만 있다 — 서버가 범위 밖 값을 기본값으로
  * 돌려 보내므로 앱은 모양(양의 정수 · 정수 목록)만 본다. 기본값이 서버와 같은지는 서버 시험(test_settings_s0)이 본다.
- * S4 예약 키(폰 Kotlin이 같은 값을 가진 것)는 여기 없다.
+ * S4 키는 폰 Kotlin(Knobs.kt)도 같은 값을 읽는다.
  */
 export const SETTING_DEFAULTS = {
   // S1
@@ -43,6 +43,15 @@ export const SETTING_DEFAULTS = {
   account_nudge_days: 7,
   family_requires_account: 0,
   account_invite_daily: 5,
+  // S4(폰 알람 · 진료와 약 끝 알림 · 폰 기록 보관)
+  late_window_min: 30,
+  later_minutes: 10,
+  pre_mins_choices: [5, 10, 15, 30],
+  again_mins_choices: [15, 30, 60],
+  evening_hour: 20,
+  care_horizon_days: 8,
+  med_end_days_before: 3,
+  phone_keep_days: 90,
 } as const
 
 type Defaults = typeof SETTING_DEFAULTS
@@ -75,6 +84,7 @@ export const PLACEHOLDERS: Record<string, NumKey> = {
   days_over: 'med_days_check_over',
   late_hours: 'late_record_hours',
   early_hours: 'early_record_hours',
+  end_days: 'med_end_days_before',
 }
 
 const SAVED = 'dana.settings'

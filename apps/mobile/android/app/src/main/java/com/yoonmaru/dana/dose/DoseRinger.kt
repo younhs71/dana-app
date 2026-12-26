@@ -21,7 +21,7 @@ import android.util.Log
  * 채널 소리 · 진동이 재생되지 않았다 → 알림 채널에 기대지 않고 앱이 알람 소리(MediaPlayer, USAGE_ALARM = 알람 음량)와
  * 진동(VibrationAttributes USAGE_ALARM)을 직접 한 번 울린다(시계 앱 알람과 같은 길). 무음 · 진동 모드 · 방해 금지 '알람 허용'에서도 울린다.
  * 짧은 포그라운드 서비스(shortService, 3분 한도)로 돌리고, 알림은 약 알림 그 자체(같은 id)를 쓴다 — 알림이 하나 더 생기지 않는다.
- * 멈춤: 소리가 한 번 끝나면 · 30초 · 알림 버튼(먹었어요 · 조금 있다가) · 알림을 밀어 지움 · 앱을 열면.
+ * 멈춤: 소리가 한 번 끝나면 · 30초 · 알림 버튼(먹었어요 · 조금 있다가) · 알림을 밀어 지움 · 사람이 앱을 열면(전체화면 알람이 띄운 화면은 아님).
  */
 class DoseRinger : Service() {
     private var player: MediaPlayer? = null
@@ -146,6 +146,12 @@ object RingRules {
 
     /** 진동 모양(쉼 · 울림 반복) */
     val VIBRATE = longArrayOf(0, 600, 400, 600, 400, 600)
+
+    /**
+     * 앱 화면이 앞에 올 때 울림을 멈출지. 전체화면 알람이 스스로 띄운 화면([alarmAt])이면 한 번 울리는 동안은 멈추지 않는다
+     * (D-1226-07: 띄우자마자 1초 안에 소리가 꺼졌다). 사람이 연 것(null)이면 멈춘다
+     */
+    fun stopOnOpen(alarmAt: Long?, now: Long): Boolean = alarmAt == null || now - alarmAt !in 0..MAX_MS
 
     /** FR-NTF-014: sv 소리+진동 · v 진동만 · s 소리만 */
     fun sound(mode: String): Boolean = mode != "v"

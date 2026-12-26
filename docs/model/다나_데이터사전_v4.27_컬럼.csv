@@ -970,7 +970,7 @@ account,status,상태 active/closed,text,Y,'active',CHECK 2값,-,Google 인증 �
 account,closed_at,닫은 때,timestamptz,N,null,,-,P-7g,"새(v4.22) · DB 0057(v4.23)",_at
 account_identity,id,행 UUID,uuid,Y,,PK,-,Google 인증 설계 v4.0 5.1,"새(v4.22) · DB 0057(v4.23)",맞음
 account_identity,account_id,회원,uuid,Y,,FK account.id,-,Google 인증 설계 v4.0 5.1,"새(v4.22) · DB 0057(v4.23)",_id
-account_identity,provider,로그인 제공자 google,text,Y,'google',CHECK 1값(확장 예약),-,P-7b,"새(v4.22) · DB 0057(v4.23)",맞음
+account_identity,provider,로그인 제공자 google · kakao,text,Y,'google',CHECK 2값,-,P-7b · FR-PLT-020,"새(v4.22) · DB 0057(v4.23) · 0060(v4.27)",맞음
 account_identity,subject_hash,제공자 사용자 ID(sub)의 HMAC-SHA256,text(64),Y,,UNIQUE(provider; subject_hash) WHERE revoked_at IS NULL,-,P-7b · IDENTITY_PEPPER,"새(v4.22) · DB 0057(v4.23)",_hash
 account_identity,email_hint,가린 이메일(화면 표시용),bytea,N,null,,E,X7g,"새(v4.22) · DB 0057(v4.23)",맞음
 account_identity,linked_device_id,연결한 폰,uuid,N,null,FK device.id,-,Google 인증 설계 v4.0 5.1,"새(v4.22) · DB 0057(v4.23)",_id
@@ -993,4 +993,5 @@ invite,other_person,양쪽 기록일 때 초대 밖의 다른 기록,uuid,N,null
 invite,pick_person,수락한 쪽이 고른 기록,uuid,N,null,FK person.id,T,XM,"새(v4.25, 0058)",맞음
 invite,kept_person,연결 뒤 같이 쓰는 기록,uuid,N,null,FK person.id,T,XMC,"새(v4.25, 0058)",맞음
 invite,accepted_name,받은 사람이 적은 이름(마지막 확인 전까지만),bytea,N,null,,E,카톡 초대 명세 v4.54 OGL · ACK,"새(v4.26, 0059)",맞음
+invite,accepted_provider,수락한 계정의 제공자 google · kakao(비면 google),text,N,null,CHECK 2값,-,카카오 가입 명세 v4.56 OGL · ACK,"새(v4.27, 0060)",맞음
 account_identity,email_hash,확인된 Google 주소의 HMAC-SHA256(원문 없음 · 끊으면 비움),text(64),N,null,인덱스,H,Google 인증 설계 v4.1 4.4,"새(v4.25, 0058)",_hash

@@ -1,8 +1,7 @@
 """설정값 서버 전환 S0(아키텍처 P-6, 데이터 사전 v4.20 '설정 키 레지스트리', 희성님 12/20).
 
 - GET /v1/app/version의 settings 블록: 줄이 없으면 기본값(= 지금까지 박혀 있던 값), 바꾸면 그 값, 범위 밖이면 기본값
-- 예약(S4) 키는 보내지 않고 admin_setting에 줄이 있어도 무시
-- 레지스트리(knobs.py) ↔ 데이터 사전 표 ↔ 앱 기본값(settings.ts)이 같은 키 · 기본값을 가진다
+- 레지스트리(knobs.py) ↔ 데이터 사전 표 ↔ 앱 기본값(settings.ts) ↔ 폰 Knobs.kt(S4)가 같은 키 · 기본값을 가진다
 """
 
 import re
@@ -33,9 +32,8 @@ def test_settings_block_defaults(client):
     assert s["code_tries"] == 5
     assert s["transfer_hours"] == 24
     assert s["snooze_choices"] == [10, 20, 30, 60]
-    # 예약(S4) 키는 앱에 가지 않는다
-    for k in knobs.KNOBS.values():
-        assert (k.key in s) is (not k.reserved)
+    assert (s["evening_hour"], s["pre_mins_choices"], s["phone_keep_days"]) == (20, [5, 10, 15, 30], 90)
+    assert set(s) == set(knobs.KNOBS)
 
 
 def test_settings_follow_admin_value_and_fall_back(client):
@@ -56,14 +54,30 @@ def test_settings_follow_admin_value_and_fall_back(client):
     assert client.get("/v1/app/version").json()["settings"]["snooze_choices"] == [10, 20, 30, 60]
 
 
-def test_reserved_key_ignored_even_if_row_exists(client):
-    _put(client, "evening_hour", "21")
-    assert "evening_hour" not in client.get("/v1/app/version").json()["settings"]
-    assert knobs.value(None, "evening_hour") == 20
-    from dana.db import session_factory
+def test_phone_alarm_values_keep_a_safe_floor(client):
+    """S4: 폰도 읽는 값. 약 알람이 빠질 만큼 줄이거나 저녁을 벗어나면 기본값"""
+    for key, ok, bad in (("late_window_min", "60", "5"), ("evening_hour", "21", "9"), ("care_horizon_days", "10", "3")):
+        default = knobs.value(None, key)
+        _put(client, key, ok)
+        assert client.get("/v1/app/version").json()["settings"][key] == int(ok)
+        _put(client, key, bad)
+        assert client.get("/v1/app/version").json()["settings"][key] == default
 
-    with session_factory()() as db:
-        assert knobs.value(db, "evening_hour") == 20
+
+def test_phone_values_match_registry():
+    """폰 Knobs.kt의 기본값 · 범위가 레지스트리와 같다"""
+    kt = ROOT / "apps/mobile/android/app/src/main/java/com/yoonmaru/dana/Knobs.kt"
+    text = kt.read_text(encoding="utf-8")
+    num = {m[1]: tuple(map(int, m.groups()[1:])) for m in re.finditer(r'Num\("(\w+)", (\d+), (\d+)\.\.(\d+)\)', text)}
+    pat = r'Choice\("(\w+)", listOf\(([\d, ]+)\), (\d+)\.\.(\d+), (\d+)\.\.(\d+)\)'
+    lists = {m[1]: (tuple(map(int, m[2].split(", "))), *map(int, m.groups()[2:])) for m in re.finditer(pat, text)}
+    assert len(num) == 6 and len(lists) == 2
+    for key, got in num.items():
+        k = knobs.KNOBS[key]
+        assert got == (k.default, k.lo, k.hi), key
+    for key, items in lists.items():
+        k = knobs.KNOBS[key]
+        assert items == (k.default, k.lo, k.hi, k.n_lo, k.n_hi), key
 
 
 def test_server_reads_same_value_as_block(client):
@@ -104,7 +118,7 @@ def _dict_rows() -> dict[str, tuple[str, str]]:
 
 def test_registry_matches_data_dictionary():
     rows = _dict_rows()
-    live = {k.key: k for k in knobs.KNOBS.values() if not k.reserved}
+    live = knobs.KNOBS
     assert set(rows) == set(live)
     for key, (default, rng) in rows.items():
         k = live[key]
@@ -124,7 +138,7 @@ def test_app_defaults_match_registry():
     app: dict[str, str] = {}
     for m in re.finditer(r"^\s*([a-z_]+):\s*(\[[\d,\s]+\]|\d+)", block, re.M):
         app[m.group(1)] = re.sub(r"[\[\]\s]", "", m.group(2))
-    live = {k.key: k for k in knobs.KNOBS.values() if not k.reserved}
+    live = knobs.KNOBS
     assert set(app) == set(live)
     for key, k in live.items():
         want = ",".join(map(str, k.default)) if isinstance(k.default, tuple) else str(k.default)

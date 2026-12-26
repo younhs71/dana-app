@@ -34,7 +34,7 @@ COLS: dict[str, str] = {
     "device": "id person_id role app_version last_seen_at last_pull_seq last_pull_at code_fail_count "
     "created_at revoked_at revoke_reason",
     "invite": "id person_id kind role permission via status link_expires_at code_expires_at opened_at used_at "
-    "used_device accepted_person confirmed_at alert_mode other_person pick_person kept_person "
+    "used_device accepted_person accepted_provider confirmed_at alert_mode other_person pick_person kept_person "
     "created_by created_at deleted_at",
     "transfer": "id person_id from_device_id to_device_id method status expires_at used_at created_at",
     "consent": "person_id given_by kind granted method text_version at",

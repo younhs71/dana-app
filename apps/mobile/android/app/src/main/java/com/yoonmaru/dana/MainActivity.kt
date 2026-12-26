@@ -2,6 +2,7 @@ package com.yoonmaru.dana
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
@@ -9,6 +10,8 @@ import com.yoonmaru.dana.bridge.DanaCorePlugin
 import com.yoonmaru.dana.bridge.DanaMediaPlugin
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
+import com.yoonmaru.dana.dose.DoseRinger
+import com.yoonmaru.dana.dose.RingRules
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.push.NewsNotifier
 import com.yoonmaru.dana.push.OpenTarget
@@ -51,6 +54,8 @@ class MainActivity : BridgeActivity() {
             runCatching { NativeHttp(app).getPublic("/v1/app/version") }
                 .onSuccess {
                     UpdateFlag.fromVersion(it.status, it.body)
+                    // 알람 관련 설정값이 바뀌었으면 앞으로의 알람을 다시 건다
+                    runCatching { if (Knobs.note(app, it.status, it.body)) AlarmScheduler.reschedule(app) }
                     if (it.status == 200) WebUpdater.check(app, it.body)
                 }
         }
@@ -58,8 +63,8 @@ class MainActivity : BridgeActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 약 알람이 울리는 중에 앱을 열면 울림을 멈춘다(알림은 남김)
-        com.yoonmaru.dana.dose.DoseRinger.stop(applicationContext)
+        // 약 알람이 울리는 중에 사람이 앱을 열면 울림을 멈춘다(알림은 남김). 알람이 스스로 띄운 화면이면 그대로 울린다(D-1226-07)
+        if (RingRules.stopOnOpen(alarmOpenedAt, SystemClock.elapsedRealtime())) DoseRinger.stop(applicationContext)
         // 열 때마다 보내기·받기 한 바퀴(뒤에서). 화면은 로컬 DB를 바로 읽으므로 기다리지 않는다
         val app = applicationContext
         NewsNotifier.clearTest(app)
@@ -70,8 +75,20 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    /**
+     * 전체화면 알람이 이 화면을 띄운 때(켠 뒤 흐른 시간). 화면이 켜지며 onResume · onStop이 여러 번 올 수 있어 때로 센다.
+     * 사람이 아이콘 · 알림을 누르거나(새 인텐트) 홈으로 나가면 비운다 → 다음에 열 때는 멈춘다
+     */
+    private var alarmOpenedAt: Long? = null
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        alarmOpenedAt = null
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        alarmOpenedAt = null
         showOverLock(intent)
         DeepLink.take(intent)
         takeOpen(intent)
@@ -106,6 +123,10 @@ class MainActivity : BridgeActivity() {
         if (intent?.getBooleanExtra(EXTRA_LOCK, false) != true) return
         // B3 N2: 화면이 lockAlarm()으로 그 회차를 받아 전체화면 알람을 띄운다(한 번만)
         lockOccurrence = intent.getStringExtra(EXTRA_OCC)
+        // 최근 앱 목록에서 다시 켜면 옛 알람 인텐트가 그대로 온다 → 사람이 연 것
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            alarmOpenedAt = SystemClock.elapsedRealtime()
+        }
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         // FR-PLT-004: 잠금 화면 위 약 알람 화면은 설정과 상관없이 늘 캡처를 막는다

@@ -25,7 +25,7 @@
     {"id": "visit", "ko": "진료", "tables": ["visit"], "desc": "진료 일정."},
     {"id": "sheet", "ko": "진료 한 장", "tables": ["visit_sheet"], "desc": "기간·넣은 아픈 곳을 골라 의사에게 보여 주는 요약."},
     {"id": "consent", "ko": "동의", "tables": ["consent", "policy_doc"], "desc": "가족과 나누기 동의는 한 줄(인트로 거절과 초대 ④가 같은 행, v4.1). 문서 판에 대한 동의(덧붙이기만)."},
-    {"id": "account", "ko": "회원", "tables": ["account", "account_identity", "account_person"], "desc": "Google 계정을 연결한 사람에게만 생기는 회원 줄(v4.2, 서버 전용 · 개발 묶음 IDN에서 만듦). 사람을 다시 찾는 길에만 쓰고 권한은 그대로 사람 단위."}
+    {"id": "account", "ko": "회원", "tables": ["account", "account_identity", "account_person"], "desc": "Google 또는 카카오 계정을 연결한 사람에게만 생기는 회원 줄(v4.2, 서버 전용 · 개발 묶음 IDN에서 만듦). 사람을 다시 찾는 길에만 쓰고 권한은 그대로 사람 단위."}
   ],
   "relations": [
     {"s": "person", "p": "연결된다", "t": "care_link"},

@@ -15,6 +15,7 @@ O03r,이 폰에서 계속 쓸까요,APP-O03r,신규,IDN-3,Account.tsx Onboarding
 OGI,초대를 받았어요,APP-OGI,신규,IDN-3,Onboarding.tsx,IT-AC-014E,1,0,0,,,,IDN-3(12/25): 신규
 OGS,아직 온 초대가 없어요,APP-OGS,신규,IDN-3,Onboarding.tsx,IT-AC-014E,1,0,0,,,,IDN-3(12/25): 신규
 OGW,환자에게 초대를 부탁하세요,APP-OGW,신규,IDN-3,Onboarding.tsx,UT-OGW-V01,1,0,0,,,,IDN-3(12/25): 신규
+OGWk,환자에게 초대를 부탁하세요(카카오),APP-OGWk,신규,IDN-카카오,Onboarding.tsx,UT-OGWk-K01,1,0,0,,,,카카오 가입(12/26): 신규
 OGA,초대가 왔어요,APP-OGA,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-OGA-G01 UT-OGA-G02 UT-OGA-G03 IT-AC-028N,3,1,0,,,,IDN-4(12/26): 신규
 OGAw,보낸 쪽 확인 기다림,APP-OGA,신규,카톡 초대,Invited.tsx InviteDesk.tsx,UT-OGL-K01 UT-OGL-K07,2,0,0,,,,카톡 초대(12/26 v4.60): 그림에 더함(화면은 IDN-4)
 ACK,마지막 확인 시트,APP-ACK,신규,IDN-4,Invited.tsx InviteDesk.tsx,UT-ACK-G01 UT-ACK-G02 IT-AC-004E IT-AC-029E UT-ACK-K01,3,2,0,,,,IDN-4(12/26): 신규 / 카톡 초대(12/26 v4.60): 받은 사람이 적은 이름
@@ -23,6 +24,7 @@ XMC,고른 기록 확인 시트,APP-XM,신규,IDN-4,Invited.tsx,UT-XMC-G01,1,0,0
 AC1,회원 가입 시트,APP-AC1,신규,IDN-3,Account.tsx JoinConsent.tsx,UT-AC1-V01,1,0,0,,,,IDN-3(12/25): 신규
 AC2,계정 확인 시트,APP-AC2,신규,IDN-3,Account.tsx,IT-AC-008E,1,0,0,,,,IDN-3(12/25): 신규
 X7g,계정,APP-X7g,신규,IDN-3,Account.tsx,UT-X7g-V01,1,0,0,,,,IDN-3(12/25): 신규
+X7gk,계정(카카오),APP-X7gk,신규,IDN-카카오,Account.tsx,UT-X7gk-K01,1,0,0,,,,카카오 가입(12/26): 신규
 OP1,부르는 이름,APP-OP1,수정,B2,Onboarding.tsx people.ts schema_spec.py,UT-OP1-01 UT-OP1-02 UT-OP1-03 UT-OP1-04 UT-OP1-05 UT-OP1-06 UT-OP1-07 UT-OP1-08 UT-OP1-09 UT-OP1-10,10,0,0,있음,,,
 OP1s,부르는 이름 · 본인,APP-OP1s,신규,B2,Onboarding.tsx,UT-OP1s-V01,1,0,0,,,,v4.21(12/20): 아래 작은 글 '가족이 먼저 나를 등록했어요' → 환자용 코드 칸 / IDN-3(12/25): 작은 글 뺌(OG2p 없음)
 OP2,태어난 해,APP-OP2,수정,B2,Onboarding.tsx schema_spec.py,UT-OP2-01 UT-OP2-02 UT-OP2-03 UT-OP2-04 UT-OP2-05 UT-OP2-06 UT-OP2-07 UT-OP2-08 UT-OP2-09 UT-OP2-10 UT-OP2-11 UT-OP2-12 UT-OP2-13 UT-OP2-14 UT-OP2-15 UT-OP2-V01,16,0,0,있음,,,
