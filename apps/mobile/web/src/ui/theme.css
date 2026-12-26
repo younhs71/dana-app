@@ -605,6 +605,10 @@ textarea.field {
   flex-direction: column;
   gap: 8px;
 }
+/* X7s: 거두기 · 다시 동의 · 동의하기의 너비를 같게(줄마다 [문구] 자리가 밀리지 않게) */
+.consent-row .btn.small {
+  min-width: 92px;
+}
 .place-row + .consent-text {
   padding: 12px 4px;
   border-bottom: 1px solid var(--line-soft);

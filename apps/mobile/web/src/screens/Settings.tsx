@@ -463,9 +463,17 @@ export function MyInfo(props: {
   }
   // 나누기 동의를 한 번도 한 적 없는 사람: 가입 화면(OP5a · AC1)과 같은 동의 한 줄 + 버튼 하나(희성님 12/26 12:50)
   const firstTime = canAgreeFirst && !SHARE_KINDS.some((k) => agreedOnce(k))
-  const listed = KIND_ORDER.flatMap((k) => latest.get(k) ?? []).filter(
-    (c) => !firstTime || !SHARE_KINDS.some((k) => k === c.kind),
-  )
+  // 일부만 동의한 사람은 줄이 없는 동의도 '동의 안 함'으로 보여 준다(어느 것이 빠졌는지 알고 여기서 동의하게)
+  const some = SHARE_KINDS.some((k) => agreedOnce(k))
+  const listed = KIND_ORDER.flatMap((kind): Row[] => {
+    const share = SHARE_KINDS.some((k) => k === kind)
+    if (firstTime && share) return []
+    const row = latest.get(kind)
+    if (row) return [row]
+    return share && some && canManage ? [{ id: kind, kind, granted: false }] : []
+  })
+  // 서버가 새 기록을 받지 않는 까닭(sync.consent_ok와 같게): 거둔 줄이 있거나 가족 · 건강 정보 동의가 없음. 국외 이전 줄이 아예 없는 옛 가입자는 막지 않는다
+  const held = listed.filter((c) => !c.granted && (c.at || c.kind !== 'overseas'))
   async function eraseNow() {
     setBusy(true)
     setFail('')
@@ -648,13 +656,14 @@ export function MyInfo(props: {
             {latest.size === 0 && !firstTime && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
             {listed.map((c) => (
               <Fragment key={c.id}>
-                <div className="row place-row">
+                <div className="row place-row consent-row">
                   <span className="grow">
                     <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
                     <small className="sub" style={{ display: 'block' }}>
-                      {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'} · {monthDay(localDay(c.at))} ·{' '}
-                      {nameOf(app.persons, String(c.given_by))}
-                      {String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
+                      {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'}
+                      {agreedOnce(c.kind) &&
+                        ` · ${monthDay(localDay(c.at))} · ${nameOf(app.persons, String(c.given_by))}`}
+                      {!!c.granted && String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
                     </small>
                   </span>
                   {KIND_TEXT[String(c.kind)] && (
@@ -672,7 +681,10 @@ export function MyInfo(props: {
                   )}
                   {/* 가입 동의는 여기서 거두지 않고 프로필 › 계정 › 연결 끊기로(끊으면 거둔 줄이 남는다) */}
                   {canManage && c.kind !== 'account' && (
-                    <button className="btn small" onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}>
+                    <button
+                      className={c.granted ? 'btn small' : 'btn small primary'}
+                      onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}
+                    >
                       {c.granted ? '거두기' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
                     </button>
                   )}
@@ -686,10 +698,10 @@ export function MyInfo(props: {
               </Fragment>
             ))}
           </div>
-          {listed.some((c) => !c.granted) && (
+          {held.length > 0 && (
             <p className="notice">
               {/* D-1221-04(동의문구 3장 1): 다시 동의하면 보관한 기록도 올라간다 */}
-              {listed.some((c) => !c.granted && agreedOnce(c.kind))
+              {held.some((c) => agreedOnce(c.kind))
                 ? '거둔 동의가 있어 새 기록이 서버로 가지 않아요 · 다시 동의하면 거둔 동안 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'
                 : '동의하지 않아 새 기록이 서버로 가지 않아요 · 동의하면 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'}
             </p>
