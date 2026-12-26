@@ -69,7 +69,8 @@ def render() -> str:
         parts += client_sql(name, cols) + [""]
     body = "\n".join(parts)
     digest = hashlib.sha256(body.encode()).hexdigest()[:12]
-    # 폰은 이 해시가 바뀌면 모양이 달라진 사본 표만 비우고 서버에서 처음부터 다시 받는다(outbox는 남긴다, DanaDb.ensureSchema)
+    # 폰은 이 해시가 바뀌면 모양이 달라진 사본 표만 비우고 서버에서 처음부터 다시 받는다
+    # (outbox는 남긴다, DanaDb.ensureSchema)
     return f"-- schema-hash: {digest}\n{body}"
 
 

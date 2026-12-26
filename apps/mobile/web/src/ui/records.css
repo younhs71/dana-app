@@ -1065,7 +1065,7 @@
   overflow-wrap: anywhere;
 }
 .x9-pick .when {
-  min-width: 42px;
+  min-width: 48px;
   font-size: var(--t-xs);
   color: var(--text-sub);
 }
