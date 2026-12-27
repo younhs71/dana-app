@@ -26,6 +26,8 @@ const BY: Record<string, string> = {
 }
 const show = (k: Knob, v: number) => (k.switch ? (v ? '켬' : '끔') : `${v}${k.unit}`)
 
+const source = (k: Knob) => (k.fixed ? '따로 고침' : k.staged ? '단계가 정함' : '처음 값')
+
 /** 값 하나 고치기: 바뀌는 내용과 까닭을 보고 저장. 스위치를 켤 때는 법률 검토 확인까지 */
 function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; close: () => void }) {
   const [value, setValue] = useState(k.switch ? 1 - k.value : k.value)
@@ -34,7 +36,8 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
   const box = useRef<HTMLElement>(null)
   // 아래 표에서 골라도 고치는 칸이 보이게
   useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), [])
-  const turningOn = k.switch && value === 1
+  // 스위치를 켜거나 단계를 올리는 것은 법률 검토를 마친 뒤에만
+  const turningOn = (k.switch && value === 1) || (k.key === 'cm_stage' && value > k.value)
   const ok = value !== k.value && value >= k.lo && value <= k.hi && reason.trim() !== '' && (!turningOn || legal)
   return (
     <section ref={box} className="a-panel" aria-label={`${k.label} 고치기`}>
@@ -58,12 +61,15 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
       )}
       {turningOn && (
         <div className="a-warnbox">
-          켜면 실제 사용자에게 바로 보여요. 끈 동안에는 시험 가구만 써요.
+          {k.switch
+            ? '켜면 실제 사용자에게 바로 보여요. 끈 동안에는 시험 가구만 써요.'
+            : '단계를 올리면 규칙이 한꺼번에 바뀌고, 따로 고친 값은 지워져요.'}
           <label className="a-field a-field-row">
             <input type="checkbox" checked={legal} onChange={(e) => setLegal(e.target.checked)} /> 법률 검토를 마쳤어요
           </label>
         </div>
       )}
+      {k.staged && <p className="a-note">여기서 고치면 다음에 단계를 바꿀 때까지 이 값을 써요.</p>}
       <Reason value={reason} set={setReason} />
       <div className="a-btns">
         <button
@@ -131,6 +137,7 @@ export function Words({ go }: { go: (to: string) => void }) {
               <div key={k.key} className="a-stat">
                 <span className="a-stat-label">{k.label}</span>
                 <span className="a-stat-num">{show(k, k.value)}</span>
+                <span className="a-stat-label">{k.value ? '누구나' : '시험 가구만'}</span>
                 <button type="button" className="a-btn-outline a-btn-sm" onClick={() => edit(k)}>
                   {k.value ? '끄기' : '켜기'}
                 </button>
@@ -244,6 +251,7 @@ export function Words({ go }: { go: (to: string) => void }) {
           cols={[
             { label: '이름', by: (k) => k.label },
             { label: '지금 값', by: (k) => k.value },
+            { label: '누가 정했나', by: source },
             { label: '처음 값', by: (k) => k.default },
             { label: '고를 수 있는 값', by: (k) => k.hi },
           ]}
@@ -257,6 +265,7 @@ export function Words({ go }: { go: (to: string) => void }) {
                 </button>
               </td>
               <td>{show(k, k.value)}</td>
+              <td>{source(k)}</td>
               <td>{show(k, k.default)}</td>
               <td>
                 {k.lo}~{k.hi}

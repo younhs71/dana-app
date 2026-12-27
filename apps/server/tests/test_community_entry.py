@@ -81,6 +81,7 @@ def test_admin_stage_up_needs_legal_and_clears_overrides(admin):  # noqa: ANN001
     _ok(_adm(c, "PUT", "/settings/cm_stage", {"value": 1, "reason": "되돌림", "confirm": True}))  # 내릴 때는 확인만
 
 
+@pytest.mark.scenario("IT-COM-26")
 def test_no_limit_in_stage_one(idn):  # noqa: ANN001, F811
     """한도 0 = 제한 없음: 1단계에는 아무도 기다리지 않는다"""
     gid = _groups()["patient"]
@@ -124,7 +125,7 @@ def test_guardian_enters_everyone_and_family_only(family):  # noqa: ANN001, F811
 # ── 또래 ────────────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-COM-25")
+@pytest.mark.scenario("IT-COM-25", "UT-C7c-06")
 def test_teen_and_adult_never_mix(idn):  # noqa: ANN001, F811
     adult_groups = _groups()
     peer = _peer()
@@ -171,7 +172,6 @@ def test_teen_entry_and_guardian_link_from_stage_three(idn):  # noqa: ANN001, F8
 # ── 알림 받기 ───────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-COM-26")
 def test_want_a_group_not_open_yet(idn):  # noqa: ANN001, F811
     from dana.models import CmGroup, CmRequest
 

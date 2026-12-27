@@ -91,7 +91,10 @@ describe('모임 화면(COM-1)', () => {
     fireEvent.click(screen.getByText('시범 모임'))
     fireEvent.click(screen.getByText('환우 모임 · 환우 가족 모임 열기'))
     await screen.findByText('두 모임을 열었어요.')
-    expect(last(calls)).toMatchObject({ url: '/community/boards/b2/open', body: { reason: '시범 모임' } })
+    expect(last(calls)).toMatchObject({
+      url: '/community/boards/b2/open',
+      body: { reason: '시범 모임', kinds: ['patient', 'family'] },
+    })
   })
 
   it('csv는 무엇이 더해지는지 먼저 보여 준다', async () => {
@@ -188,6 +191,25 @@ describe('모임 화면(COM-1)', () => {
     fireEvent.click(on)
     await waitFor(() => expect(last(calls).url).toBe('/community/settings/cm_open'))
     expect(last(calls).body).toEqual({ value: 1, reason: '시범', confirm: true, legal: true })
+  })
+
+  it('UT-CMA8-03 단계가 정한 값과 따로 고친 값을 나눠 보이고, 단계를 올릴 때는 법률 검토 확인이 있어야 한다', async () => {
+    const calls = server()
+    at('/community/guard')
+    render(<Shell />)
+    const box = await screen.findByLabelText('모임 설정값')
+    await within(box).findByText('따로 고침')
+    expect(within(box).getAllByText('단계가 정함').length).toBeGreaterThan(1)
+    fireEvent.click(within(box).getByRole('button', { name: '지금 단계' }))
+    const edit = screen.getByLabelText('지금 단계 고치기')
+    fireEvent.change(within(edit).getByRole('spinbutton'), { target: { value: '2' } })
+    fireEvent.change(within(edit).getByLabelText('이유 (필수)'), { target: { value: '열린 시범' } })
+    const save = within(edit).getByRole('button', { name: '저장' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.click(within(edit).getByRole('checkbox'))
+    fireEvent.click(save)
+    await waitFor(() => expect(last(calls).url).toBe('/community/settings/cm_stage'))
+    expect(last(calls).body).toEqual({ value: 2, reason: '열린 시범', confirm: true, legal: true })
   })
 
   it('UT-CMA8-02 시험해 보기는 걸린 까닭만 보여 준다', async () => {

@@ -4,6 +4,7 @@
 """
 
 import re
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -129,11 +130,12 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
     assert len([1 for r in (*router.routes, *talk.routes) for _ in r.methods]) == 32  # type: ignore[attr-defined]
 
 
+@pytest.mark.scenario("IT-COM-02")
 def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
     from dana import history
     from dana.models import HouseholdAlias, TestHousehold
 
-    _groups()
+    gid = _groups()["patient"]
     p, me = _adult(idn, "a")
 
     def mark(s) -> None:  # noqa: ANN001
@@ -146,10 +148,15 @@ def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
     # 모두의 방은 모두에게 켜기 전에 시험 가구에서 먼저 보인다
     kinds = [g["kind"] for g in call(p, "GET", f"{CM}/groups").json()["groups"]]
     assert kinds == ["all", "patient", "family"] or kinds == ["all", "family", "patient"]
+    assert _profile(p, "하늘이").status_code == 200
+    assert _enter(p, gid).status_code == 200
+    said = call(p, "POST", f"{CM}/groups/{gid}/messages", {"id": str(uuid.uuid4()), "text": "안녕하세요"})
+    assert said.status_code == 200
     other, _ = _adult(idn, "b")
     _code(call(other, "GET", f"{CM}/groups"), 404, "CMU0001")
 
 
+@pytest.mark.scenario("UT-C7c-05")
 def test_child_phone_never_sees_groups(family):  # noqa: ANN001, F811
     from tests.test_admin_a2 import _child_phone
 
@@ -191,6 +198,7 @@ def _born(pid: str, year: int) -> None:
     _run(lambda s: s.execute(p.update().where(p.c.id == pid).values(birth_year=year)))
 
 
+@pytest.mark.scenario("UT-CM2x-02", "UT-CM2x-03")
 def test_conditions_account_adult_and_days(idn):  # noqa: ANN001, F811
     gid = _groups()["patient"]
     _put(idn, "cm_open", "1")
