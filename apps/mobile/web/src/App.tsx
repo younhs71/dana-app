@@ -236,7 +236,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     }
   }, [])
   const open = (r: Route) => setStack((s) => [...s, r])
-  const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
+  // 어르신 화면은 방이 하나라 대화 목록을 거치지 않는다(E1 '대화 → E2' · E2 '‹ → E1'). 새 폰으로 기록을 받는 중이면 받기 줄이 있는 목록
+  const skipList = () => elder && !movePending()
+  const back = () =>
+    setStack((s) => {
+      const below = s.length > 1 ? s.slice(0, -1) : s
+      const top = below[below.length - 1]
+      return skipList() && below.length > 1 && 'tab' in top && top.tab === 'C7' ? below.slice(0, -1) : below
+    })
   // 여러 사람을 챙기는 보호자는 첫 화면이 '우리 가족'(GM1)
   const pickedAll = useRef(false)
   useEffect(() => {
@@ -259,6 +266,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     if (firstTab.current) {
       firstTab.current = false
       app.people.metric('first_list_opened', { tab: t })
+    }
+    if (t === 'C7' && skipList()) {
+      if (app.me) app.setPerson(app.me)
+      return setStack([...HOME, { name: 'room' }])
     }
     setStack(t === 'H1' ? HOME : [...HOME, { tab: t }])
   }

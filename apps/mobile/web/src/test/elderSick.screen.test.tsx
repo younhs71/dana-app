@@ -8,7 +8,9 @@ import { howMuch, saysPain } from '../app/placeWords'
 import { noteSwitches } from '../app/switches'
 import { familyOf, localGet, ownPhoneOf, saveFamily } from '../data/localPrefs'
 import { memoryPeople } from '../data/people'
+import { writeLine } from '../data/recordLines'
 import { newId, todayIso } from '../data/store'
+import { markMovePending } from '../data/transfers'
 import { AlarmFull } from '../screens/AlarmFull'
 import { ChatRoom } from '../screens/ChatRoom'
 import { ElderPainAlarm } from '../screens/ElderAlarm'
@@ -290,6 +292,41 @@ describe('E5 · E5m · E7', () => {
 })
 
 describe('E2 · E2b 어르신 대화방', () => {
+  it('D-1226-65: 대화 탭은 목록 없이 바로 내 방, ‹는 홈으로', async () => {
+    await shell(ctx, me)
+    await tap('tab-C7')
+    await flush(150)
+    expect(id('screen-E2b')).toBeTruthy()
+    none('screen-C7')
+    await tap(screen.getByLabelText('뒤로'))
+    expect(id('screen-E1')).toBeTruthy()
+  })
+
+  it('D-1226-65: 보통 화면의 대화 탭은 지금처럼 목록', async () => {
+    setLook({ ...DEFAULT_LOOK })
+    await shell(ctx, me)
+    await tap('tab-C7')
+    expect(id('screen-C7')).toBeTruthy()
+  })
+
+  it('D-1226-65: 새 폰으로 기록을 받는 중이면 받기 줄이 있는 목록', async () => {
+    markMovePending(true)
+    await shell(ctx, me)
+    await tap('tab-C7')
+    expect(id('C7-moving')).toBeTruthy()
+    markMovePending(false)
+  })
+
+  it('D-1226-66: 말풍선 옆 시각과 기록 줄의 시각에 오전 · 오후를 붙인다', async () => {
+    await med(ctx, me, '12:30')
+    await writeLine(ctx.store, { person: me, me, kind: 'med_add', vals: { what: '약 2개', at: '18:51' } })
+    await room(ctx, me)
+    const text = id('screen-E2').textContent!
+    expect(text).toContain('오후\u00a012:30')
+    expect(text).toContain('오후 6:51')
+    expect(text).not.toContain('18:51')
+  })
+
   it('UT-ELD-E2-02 · 03: 응원과 약 물음이 같은 방에, 먹었어요를 누르면 평소 방', async () => {
     await daughter(ctx, me)
     await med(ctx, me, '12:30', ['A약', 'B약'])
@@ -539,7 +576,6 @@ describe('E2r · E2rL 다시 여쭤보기', () => {
     at(14, 36)
     await shell(ctx, me)
     await tap('tab-C7')
-    await act(async () => void fireEvent.click(document.querySelector('.room-list button')!))
     await flush(150)
     await tap('E2r-still')
     expect(id('screen-E4').textContent).toContain('머리가 얼마나 아프세요?')
