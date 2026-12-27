@@ -69,7 +69,14 @@ export type Profile = {
   intro: string
   shown: Partial<Record<ShownKey, string>>
 }
-export type MyProfile = { role: CmRole; band: 'adult' | 'teen' | null; need: 1 | 2 | 3; profile: Profile | null }
+export type MyProfile = {
+  role: CmRole
+  band: 'adult' | 'teen' | null
+  need: 1 | 2 | 3
+  /** 또래 모임에서 이름 옆에 보이는 나이 */
+  age: number | null
+  profile: Profile | null
+}
 
 export type GroupRequest = {
   id: string

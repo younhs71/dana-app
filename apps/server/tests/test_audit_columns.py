@@ -61,7 +61,7 @@ def test_every_table_has_four_columns_or_log_pair(client):
     # 0069 cm_* 13개(같은 병 모임)
     # 0071 ref_disease · ref_rare_disease · cm_condition_code · cm_name_ask
     # 0072 cm_stage_value
-    assert len(names) == 99
+    assert len(names) == 109
     missing = {}
     for t in sorted(names):
         cols = {c["name"]: c for c in insp.get_columns(t)}

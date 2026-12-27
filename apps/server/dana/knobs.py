@@ -160,6 +160,9 @@ KNOBS: dict[str, Knob] = {
             3,
         ),
         _cm("cm_peer_linked", "또래 모임은 보호자와 이어진 사람만", "끔/켬", 0, 0, 1),
+        _cm("cm_light_show_max", "불빛 수를 보이기 시작하는 사람 수", "명", 5, 2, 50),
+        _cm("cm_lived_gap_days", "같은 사람에게 다시 부탁하는 간격", "일", 7, 1, 60),
+        _cm("cm_lived_daily_max", "겪은 분께 하루에 묻는 수", "번", 1, 1, 5),
         _cm("cm_picked_max", "고른 글 수", "개", 3, 1, 10),
         _cm("cm_recheck_days", "자료를 다시 확인하는 날", "일", 180, 30, 365),
     )

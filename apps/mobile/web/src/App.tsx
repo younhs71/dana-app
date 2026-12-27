@@ -43,9 +43,13 @@ import { noteSettings } from './data/settings'
 import { demoPhone, setSymptomMedia } from './data/symptomMedia'
 import { demoUpdateNotice, noteNewNative } from './data/updateNotice'
 import { markUpdateRequired, setVersionCall, useUpdateRequired, versionNeedsUpdate } from './data/update'
-import { noteSwitches } from './app/switches'
+import { communityOn, noteSwitches } from './app/switches'
 import { conditionDemo } from './data/conditionDemo'
 import { setConditionApi } from './data/conditionList'
+import { setCommunityApi } from './data/community/api'
+import { communityDemo } from './data/community/demo'
+import { CommunityPage } from './screens/community/CommunityPage'
+import type { CmPage } from './screens/community/pages'
 import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
@@ -105,6 +109,7 @@ type Route =
     }
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
+  | { name: 'cm'; page: CmPage }
   | { name: 'medHistory'; id: string }
   | {
       name:
@@ -554,6 +559,16 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           return <FamilyMove person={route.person} name={route.who} onBack={back} />
         case 'prn':
           return <PrnTake onBack={back} addPrn={() => open({ name: 'add' })} />
+        case 'cm':
+          return (
+            <CommunityPage
+              page={route.page}
+              onBack={back}
+              open={(page) => open({ name: 'cm', page })}
+              swap={(page) => setStack((s) => [...s.slice(0, -1), { name: 'cm', page }])}
+              toList={() => setStack(CHAT)}
+            />
+          )
         case 'bundle':
           return <BundleEdit bundleId={route.id} onBack={back} />
         case 'timeEdit':
@@ -744,6 +759,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             register={register}
             settings={() => open({ name: 'chatKeep' })}
             news={() => open({ name: 'news' })}
+            community={communityOn() ? (page) => open({ name: 'cm', page }) : undefined}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
           />
         )
@@ -859,6 +875,8 @@ function Root() {
   useMemo(() => setNoticesApi(native ? api : null), [native, api])
   // 병 이름 목록(명세 v4.109): 앱 안이면 서버, 캡처(?demo)는 고정 목록
   useMemo(() => setConditionApi(native ? api : null, demo ? conditionDemo() : undefined), [native, api, demo])
+  // 같은 병 모임: 앱 안이면 서버, 캡처(?demo)는 메모리 서버
+  useMemo(() => setCommunityApi(native ? api : demo ? communityDemo(query('cm')) : null), [native, api, demo])
   // 프로필 사진(B4 v4.69): 앱 안이면 서버(본인 올리기 · 가족 사진 받기), 브라우저(개발)면 이 폰에만
   useMemo(() => setPhotosApi(native ? api : null), [native, api])
   // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)

@@ -27,6 +27,20 @@ _EXCEPTIONS: Rows = [
 ]
 
 OPS: dict[str, tuple[str, str, Rows]] = {
+    "cm_message.starter": (
+        "모임 · 시작 문장",
+        "모임 대화방 ＋ › 시작 문장(CM5t). 한글 이름을 고치면 앱에 바로 나와요",
+        [
+            ("hello", "처음 왔어요. 인사드려요"),
+            ("visited", "오늘 진료 다녀왔어요"),
+            ("how", "이럴 때 어떻게 하셨어요?"),
+            ("been", "먼저 겪은 분 계신가요?"),
+            ("hard", "오늘은 조금 힘든 날이에요"),
+            ("good", "좋은 소식이 있어요"),
+            ("prepare", "내일 검사가 있어요"),
+            ("thanks", "이야기 들려주셔서 고마워요"),
+        ],
+    ),
     "admin_audit.action": (
         "감사 · 관리자 조치",
         "감사 이력 AUDIT · 기기 조치 F1-3 · 가구 F1-1",

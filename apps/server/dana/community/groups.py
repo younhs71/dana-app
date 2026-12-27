@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .. import crypto, errors, knobs, rows
 from ..models import CmBoard, CmBoardCondition, CmCondition, CmGroup, CmMember, CmRequest
-from . import entry, filter, profile, seats, stage
+from . import entry, filter, profile, seats, stage, talk
 from .people import Who
 
 
@@ -28,23 +28,29 @@ def listing(db: Session, w: Who) -> dict:
         "rec_max": knobs.value(db, "cm_rec_max"),
         "groups": [],
     }
+    mine = {m.group_id: m for m in db.scalars(sa.select(CmMember).where(CmMember.person_id == w.person_id))}
+    # 스무 살이 되어도 들어가 있던 또래 모임은 나갈 때까지 남는다(읽기만, CMT2)
+    kept = [gid for gid, m in mine.items() if m.status in entry.MEMBER]
     # 맞는 나이대가 아니면 모임이 있다는 것도 보이지 않는다
     kinds = [k for k in entry.kinds(db, w) if k != "patient" or w.role == "patient"]
-    if not kinds:
+    if not kinds and not kept:
         return out
     groups = db.execute(
         sa.select(CmGroup, CmBoard.ord)
         .join(CmBoard, CmBoard.id == CmGroup.board_id)
-        .where(CmGroup.status.in_(("open", "ready")), CmGroup.age_band == w.sees, CmGroup.kind.in_(kinds))
+        .where(
+            CmGroup.status.in_(("open", "ready")),
+            sa.or_(sa.and_(CmGroup.age_band == w.sees, CmGroup.kind.in_(kinds)), CmGroup.id.in_(kept)),
+        )
         .order_by(sa.case((CmGroup.kind == "all", 0), else_=1), CmBoard.ord, CmGroup.name)
     ).all()
     scope: dict[str, list[dict]] = {}
     for b in db.scalars(sa.select(CmBoardCondition)):
         scope.setdefault(b.board_id, []).append({"condition_id": b.condition_id, "care": b.care})
     sizes = seats.sizes(db)
+    unread = talk.unread(db, w)
     wants = _wants(db)
     my_wants = {r.group_id for r in _my_wants(db, w.person_id)}
-    mine = {m.group_id: m for m in db.scalars(sa.select(CmMember).where(CmMember.person_id == w.person_id))}
     for g, order in groups:
         m = mine.get(g.id)
         is_open = g.status == "open"
@@ -68,6 +74,8 @@ def listing(db: Session, w: Who) -> dict:
                 else {
                     "status": m.status,
                     "seated": m.room_id is not None,
+                    "unread": unread.get(g.id, 0),
+                    "read_only": talk.aged_out(g, w),
                     "return_date": m.return_date.isoformat() if m.return_date is not None else None,
                 },
             }

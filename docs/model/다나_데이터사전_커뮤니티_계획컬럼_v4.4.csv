@@ -6,64 +6,6 @@ cm_stage_change,reason,까닭,text,-,COM-5,계획(v4.43)
 cm_stage_change,apply_at,바뀌는 때(올릴 때는 7일 뒤),timestamptz,-,COM-5,계획(v4.43)
 cm_stage_change,applied_at,비움 = 아직,timestamptz,-,COM-5,계획(v4.43)
 cm_stage_change,cancelled_at,비움 가능,timestamptz,-,COM-5,계획(v4.43)
-cm_message,id,PK,uuid,-,COM-3,계획
-cm_message,room_id,FK cm_room.id,uuid,-,COM-3,계획
-cm_message,person_id,FK person.id 비움 = 운영팀 · 안내,uuid,T,COM-3,계획
-cm_message,kind,text/sticker/system/operator/lived,text,-,COM-3,계획(v4.43)
-cm_message,body,쓴 사람 열쇠,bytea,E,COM-3,계획
-cm_message,open_body,운영팀 말 · 들어왔어요 줄만,text,-,COM-3,계획
-cm_message,sticker_id,비움 가능,uuid,-,COM-3,계획
-cm_message,reply_to_id,비움 가능,uuid,-,COM-3,계획
-cm_message,notice_code,상담 안내 비움 가능,text,-,COM-3,계획
-cm_message,seq,,bigint,-,COM-3,계획
-cm_message,sent_at,,timestamptz,-,COM-3,계획
-cm_message,edited_at,,timestamptz,-,COM-3,계획
-cm_message,deleted_at,,timestamptz,-,COM-3,계획
-cm_message,folded_at,,timestamptz,-,COM-3,계획
-cm_message,expires_at,,timestamptz,-,COM-3,계획
-cm_message,lived_code,겪어 본 일(kind lived일 때) 비움 가능,text,-,COM-3,계획(v4.43)
-cm_message,question_id,오늘의 질문에 단 답. FK cm_question.id 비움 가능,uuid,-,COM-3,계획(v4.43)
-cm_reaction,id,PK,uuid,-,COM-3,계획
-cm_reaction,person_id,FK person.id,uuid,T,COM-3,계획
-cm_reaction,target_kind,message/comment,text,-,COM-3,계획(v4.43)
-cm_reaction,target_id,,uuid,-,COM-3,계획
-cm_reaction,code,feel/pat/sad/thanks/cheer,text,-,COM-3,계획(v4.43)
-cm_save,id,PK,uuid,-,COM-3,계획
-cm_save,person_id,FK person.id,uuid,T,COM-3,계획
-cm_save,target_kind,message/post,text,-,COM-3,계획
-cm_save,target_id,,uuid,-,COM-3,계획
-cm_hide,id,PK,uuid,-,COM-3,계획
-cm_hide,person_id,FK person.id,uuid,T,COM-3,계획
-cm_hide,hidden_id,FK person.id,uuid,T,COM-3,계획
-cm_ask_post,id,PK,uuid,-,COM-3,계획
-cm_ask_post,message_id,FK cm_message.id,uuid,-,COM-3,계획
-cm_ask_post,asked_by,FK person.id,uuid,T,COM-3,계획
-cm_ask_post,status,asked/posted/declined,text,-,COM-3,계획
-cm_sticker_pack,id,PK,uuid,-,COM-3,계획
-cm_sticker_pack,name,,text,-,COM-3,계획
-cm_sticker_pack,ord,,smallint,-,COM-3,계획
-cm_sticker_pack,published,,boolean,-,COM-3,계획
-cm_sticker,id,PK,uuid,-,COM-3,계획
-cm_sticker,pack_id,FK cm_sticker_pack.id,uuid,-,COM-3,계획
-cm_sticker,name,,text,-,COM-3,계획
-cm_sticker,image,,bytea,-,COM-3,계획
-cm_sticker,mime,,text,-,COM-3,계획
-cm_sticker,ord,,smallint,-,COM-3,계획
-cm_sticker,published,,boolean,-,COM-3,계획
-cm_light,person_id,PK(세 칸) · FK person.id,uuid,T,COM-3,계획(v4.43)
-cm_light,room_id,PK(세 칸) · FK cm_room.id,uuid,-,COM-3,계획(v4.43)
-cm_light,local_date,PK(세 칸). 한국 날짜. 다음 날 0시에 줄을 지움,date,-,COM-3,계획(v4.43)
-cm_question,id,PK,uuid,-,COM-3,계획(v4.43)
-cm_question,body,질문 글(운영팀이 씀),text,-,COM-3,계획(v4.43)
-cm_question,age_band,adult/teen,text,-,COM-3,계획(v4.43)
-cm_question,ord,올라가는 차례,smallint,-,COM-3,계획(v4.43)
-cm_question,asked_date,올라간 날. 비움 = 아직 · 나이대마다 하루 하나,date,-,COM-3,계획(v4.43)
-cm_question,published,,boolean,-,COM-3,계획(v4.43)
-cm_lived_ask,id,PK,uuid,-,COM-3,계획(v4.43)
-cm_lived_ask,message_id,FK cm_message.id,uuid,-,COM-3,계획(v4.43)
-cm_lived_ask,person_id,부탁을 받은 사람. FK person.id,uuid,T,COM-3,계획(v4.43)
-cm_lived_ask,sent_at,,timestamptz,-,COM-3,계획(v4.43)
-cm_lived_ask,status,sent/answered/skipped. 물은 사람에게 알리지 않음,text,-,COM-3,계획(v4.43)
 cm_post,id,PK,uuid,-,COM-4,계획
 cm_post,board_id,큰 묶음 꼬리표. FK cm_board.id,uuid,-,COM-4,계획(v4.43)
 cm_post,group_id,쓴 모임. 또래 글인지는 이 모임의 age_band로,uuid,-,COM-4,계획(v4.43)
@@ -154,5 +96,3 @@ cm_check,summary,이름 · 원문 없이,text,-,COM-6,계획
 cm_check,worry,말 번호와 까닭만,jsonb,-,COM-6,계획
 cm_check,handled_at,,timestamptz,-,COM-6,계획
 support_ticket,cm_group_id,어느 모임에서 온 물음인지. FK cm_group.id 비움 가능,uuid,-,COM-4,계획(기존 표에 더함)
-cm_profile,lived,겪어 본 일 코드 목록. '보여요'일 때만,bytea,E,COM-3,계획(기존 표에 더함 · v4.43)
-cm_profile,lived_ask,부탁을 받을지 처음 값 거짓,boolean,-,COM-3,계획(기존 표에 더함 · v4.43)

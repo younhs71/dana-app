@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useTestId } from '../kit'
 import { Avatar, type AvatarValue } from './Avatar'
 import { CmIcon, type CmIconName } from './icons'
-import { roleLabel, type CmPerson } from './parts'
+import { personTag, type CmPerson } from './parts'
 
 /** 대화방 부품(와이어프레임 B4 v4.103 CM4 · CM5 · CM5e · CM9). 받은 값만 그린다. */
 
@@ -85,7 +85,7 @@ export function Bubble(props: {
       <div className="cm-talk-main">
         {from && (
           <span className="cm-name">
-            <b>{from.nickname}</b> · {roleLabel(from.role)}
+            <b>{from.nickname}</b> · {personTag(from)}
           </span>
         )}
         <div className={from ? 'bubble yo' : 'bubble me'} {...hold}>
@@ -133,7 +133,7 @@ export function JoinCard(props: { person: CmPerson; intro: string }) {
     <div className="cm-join">
       <Avatar value={props.person.avatar} size={36} />
       <span className="cm-grow">
-        <b>{props.person.nickname}</b> · {roleLabel(props.person.role)} 님이 들어왔어요
+        <b>{props.person.nickname}</b> · {personTag(props.person)} 님이 들어왔어요
         <small>{props.intro}</small>
       </span>
     </div>

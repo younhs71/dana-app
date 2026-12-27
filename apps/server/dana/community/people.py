@@ -45,6 +45,11 @@ class Who:
         return self.band if self.birth_year is not None else ADULT
 
     @property
+    def age(self) -> int | None:
+        """이름 옆에 보이는 나이(또래 모임만). 올해 − 태어난 해"""
+        return None if self.birth_year is None else today().year - self.birth_year
+
+    @property
     def new(self) -> bool:
         return self.from_day is not None and today() < self.from_day
 

@@ -1,7 +1,7 @@
 """모임 자료의 지울 때 처리(SRV-COM-15, FR-COM-026). dana/erase.py가 부른다(행 보안 bypass 안).
 
 초기화한 순간 남들 화면에서 사라지고(회원 = 나감, 기다리던 요청 = 거둠) 30일 뒤 줄을 지운다.
-묶음마다 그 묶음의 표를 여기에 더한다.
+묶음마다 그 묶음의 표를 여기에 더한다. 불빛과 공감은 이름이 남지 않게 초기화한 순간 지운다.
 """
 
 from datetime import datetime
@@ -9,8 +9,20 @@ from datetime import datetime
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from ..models import CmConsent, CmMember, CmProfile, CmRequest
-from . import seats
+from ..models import (
+    CmAskPost,
+    CmConsent,
+    CmHide,
+    CmLight,
+    CmLivedAsk,
+    CmMember,
+    CmMessage,
+    CmProfile,
+    CmReaction,
+    CmRequest,
+    CmSave,
+)
+from . import seats, talk
 
 
 def hide(db: Session, person_id: str, now: datetime) -> None:
@@ -31,10 +43,21 @@ def hide(db: Session, person_id: str, now: datetime) -> None:
         .where(CmRequest.person_id == person_id, CmRequest.status == "waiting")
         .values(status="withdrawn", updated_at=now)
     )
+    db.execute(
+        sa.update(CmMessage)
+        .where(CmMessage.person_id == person_id, CmMessage.deleted_at.is_(None))
+        .values(deleted_at=now, updated_at=now)
+    )
+    for model in (CmLight, CmReaction):
+        db.execute(sa.delete(model).where(model.person_id == person_id))
+    db.execute(sa.delete(CmAskPost).where(CmAskPost.asked_by == person_id, CmAskPost.status == "asked"))
     for group_id in sorted(left):  # 비운 자리에 기다리던 사람을 앉힌다
         seats.fill(db, group_id)
 
 
 def purge(db: Session, person_id: str) -> None:
-    for model in (CmMember, CmRequest, CmConsent, CmProfile):
+    talk.drop(db, list(db.scalars(sa.select(CmMessage.id).where(CmMessage.person_id == person_id))))
+    db.execute(sa.delete(CmAskPost).where(CmAskPost.asked_by == person_id))
+    db.execute(sa.delete(CmHide).where(CmHide.hidden_id == person_id))
+    for model in (CmHide, CmSave, CmLivedAsk, CmMember, CmRequest, CmConsent, CmProfile):
         db.execute(sa.delete(model).where(model.person_id == person_id))

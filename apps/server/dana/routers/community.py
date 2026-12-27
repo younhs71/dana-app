@@ -5,14 +5,14 @@
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from ..access import Actor, bypass
-from ..community import conditions, entry, groups, names, people, profile, stage
+from ..community import conditions, entry, groups, lived, names, people, profile, stage
 from ..community.gate import community_actor
 from ..db import get_db
 from ..deps import current_device
@@ -108,6 +108,8 @@ def read_profile(actor: Actor = Depends(community_actor), db: Session = Depends(
         "role": w.role,
         "band": w.sees,
         "need": stage.value(db, "cm_profile_need"),
+        "age": w.age if w.sees == people.TEEN else None,
+        "lived_on": stage.now(db) >= lived.FROM_STAGE,
         "profile": profile.view(db, p) if p is not None else None,
     }
 
@@ -124,6 +126,8 @@ class ProfileIn(BaseModel):
     stage: Shown | None = None
     since: Shown | None = None
     age: Shown | None = None
+    # 겪어 본 일(2단계부터). 비우면 부탁도 받지 않는다
+    lived: list[Literal["admit", "switch", "back", "special"]] = Field(default_factory=list, max_length=4)
 
 
 @router.put("/profile")
@@ -132,7 +136,15 @@ def save_profile(body: ProfileIn, actor: Actor = Depends(community_actor), db: S
     people.require_ready(w)
     shown = {k: v for k in profile.SHOWN if (v := getattr(body, k)) is not None}
     with bypass(db):  # 이름 겹침은 다른 사람 줄과 견준다
-        p = profile.save(db, w.person_id, name=body.nickname, avatar=body.avatar, intro=body.intro, shown=shown)
+        p = profile.save(
+            db,
+            w.person_id,
+            name=body.nickname,
+            avatar=body.avatar,
+            intro=body.intro,
+            shown=shown,
+            lived_codes=list(body.lived),
+        )
         out = {"role": w.role, "profile": profile.view(db, p)}
     db.commit()
     return out

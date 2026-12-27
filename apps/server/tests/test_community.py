@@ -99,14 +99,34 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
         ("GET", "/requests", None),
         ("POST", "/requests", {"typed_name": "[병 9]", "nickname": "하늘이"}),
         ("DELETE", f"/requests/{rid}", None),
+        ("GET", "/stickers", None),
+        ("GET", f"/groups/{gid}/room", None),
+        ("GET", f"/groups/{gid}/messages?before=9", None),
+        ("POST", f"/groups/{gid}/messages", {"id": rid, "text": "안녕"}),
+        ("PATCH", f"/groups/{gid}/messages/{rid}", {"text": "안녕"}),
+        ("DELETE", f"/groups/{gid}/messages/{rid}", None),
+        ("GET", f"/groups/{gid}/messages/{rid}/around", None),
+        ("PUT", f"/groups/{gid}/messages/{rid}/reaction", {"code": "feel"}),
+        ("GET", f"/groups/{gid}/messages/{rid}/reactions", None),
+        ("PUT", f"/groups/{gid}/messages/{rid}/save", {"on": True}),
+        ("GET", f"/groups/{gid}/saved", None),
+        ("POST", f"/groups/{gid}/search", {"word": "안녕"}),
+        ("POST", f"/groups/{gid}/messages/{rid}/ask", None),
+        ("POST", f"/groups/{gid}/messages/{rid}/ask/decline", None),
+        ("GET", f"/groups/{gid}/people", None),
+        ("GET", f"/groups/{gid}/people/{rid}", None),
+        ("PUT", f"/groups/{gid}/people/{rid}/hide", {"on": True}),
+        ("PUT", f"/groups/{gid}/notify", {"on": True}),
+        ("PUT", f"/groups/{gid}/light", {"on": True}),
     ):
         _code(call(p, method, CM + path, body), 404, "CMU0001")
     assert call(p, "GET", f"{CM}/conditions").status_code == 200
     # 주소를 더하면 위 목록에도 더해야 한다
     from dana.routers.community import router
+    from dana.routers.community_talk import router as talk
 
     # 병 목록과 이름 보내기(/names, test_community_names.py)는 닫혀 있어도 된다
-    assert len([1 for r in router.routes for _ in r.methods]) == 13  # type: ignore[attr-defined]
+    assert len([1 for r in (*router.routes, *talk.routes) for _ in r.methods]) == 32  # type: ignore[attr-defined]
 
 
 def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
@@ -217,6 +237,8 @@ def test_join_consent_twice_and_leave(idn):  # noqa: ANN001, F811
         "status": "active",
         "seated": True,
         "return_date": None,
+        "unread": 0,
+        "read_only": False,
     }
     assert call(p, "POST", f"{CM}/groups/{gid}/leave").status_code == 204
     _code(call(p, "POST", f"{CM}/groups/{gid}/leave"), 403, "CMU0006")
@@ -362,7 +384,13 @@ def test_profile_names_and_shown_cells(idn):  # noqa: ANN001, F811
     (a, _), (b, _) = _adult(idn, "a"), _adult(idn, "b")
     assert call(a, "GET", f"{CM}/profile").json()["profile"] is None
     got = _profile(a, " 하늘 이 ", stage="치료 중", age="").json()["profile"]
-    assert got == {"nickname": "하늘 이", "avatar": BEAR, "intro": "반가워요", "shown": {"stage": "치료 중"}}
+    assert got == {
+        "nickname": "하늘 이",
+        "avatar": BEAR,
+        "intro": "반가워요",
+        "shown": {"stage": "치료 중"},
+        "lived": [],
+    }
     _code(_profile(b, "하늘이"), 409, "CMU0009")  # 띄어쓰기만 다른 이름도 같은 이름
     for bad in ("하", "열한글자가넘는이름이에요", "다나 운영팀", "의사선생님", "!!"):
         _code(_profile(b, bad), 422, "CMU0010")

@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .. import knobs, rows
-from ..models import CmGroup, CmMember, CmRoom
+from ..models import CmGroup, CmMember, CmMessage, CmRoom
 from . import stage
 
 SEATED = ("active", "muted")
@@ -82,6 +82,21 @@ def _sit(db: Session, member: CmMember, room: CmRoom) -> None:
     member.room_id = room.id
     member.wait_at = None
     db.flush()
+    _tell(db, member, room)
+
+
+def _tell(db: Session, member: CmMember, room: CmRoom) -> None:
+    """처음 앉을 때 '들어왔어요' 한 줄. 오래 쉬었다 다시 앉은 사람은 또 알리지 않는다"""
+    from . import talk
+
+    told = sa.select(CmMessage.id).where(
+        CmMessage.room_id == room.id,
+        CmMessage.person_id == member.person_id,
+        CmMessage.kind == "system",
+        CmMessage.sent_at >= member.joined_at,
+    )
+    if db.scalar(told.limit(1)) is None:
+        talk.add(db, room, person_id=member.person_id, kind="system", open_text="join")
 
 
 def take(db: Session, member: CmMember) -> None:

@@ -65,7 +65,7 @@ def agreed(db: Session, group_id: str, person_id: str) -> bool:
     return last is not None and last.action == "agree" and last.text_version == CONSENT_VERSION
 
 
-def _require_not_removed(m: CmMember | None) -> None:
+def require_not_removed(m: CmMember | None) -> None:
     if m is None:
         return
     if m.status == "banned":
@@ -124,7 +124,7 @@ def join(db: Session, group: CmGroup, w: Who, consent_version: str) -> dict:
     m = member_of(db, group.id, w.person_id)
     if m is None or m.status not in MEMBER:  # 단계가 올라 조건이 늘어도 이미 들어온 사람은 막지 않는다
         require_ready(w)
-    _require_not_removed(m)
+    require_not_removed(m)
     if consent_version != CONSENT_VERSION:
         raise errors.fail(errors.CM_CONSENT_NEEDED, version=CONSENT_VERSION)
     if not profile.complete(profile.of(db, w.person_id)):
