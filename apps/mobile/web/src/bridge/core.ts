@@ -19,7 +19,8 @@ export interface Dose {
   movedAt: string | null
 }
 
-export type LocalKey = 'capture_block' | 'ring' | 'pre_min' | 'again_min' | 'family_phones' | 'seen_news' | 'seen_help'
+export type LocalKey =
+  'capture_block' | 'ring' | 'pre_min' | 'again_min' | 'family_phones' | 'seen_news' | 'seen_help' | 'elder'
 
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
@@ -67,7 +68,10 @@ export interface DanaCorePlugin {
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
   /** 이 폰에만 두는 설정(appInfo().local일 때만, 서버로 보내지 않음): capture_block · ring · pre_min · again_min · family_phones */
   localGet(options: { key: LocalKey }): Promise<{ value: string | null }>
-  /** 알람 설정(ring · pre_min · again_min)을 쓰면 폰이 앞으로의 알람을 다시 건다 */
+  /**
+   * 알람 설정(ring · pre_min · again_min · elder)을 쓰면 폰이 앞으로의 알람을 다시 건다.
+   * elder: 이 폰이 어르신 화면인지(1 · 0) — 알람이 단추와 다시 여쭤보기를 맞추는 데만 쓴다
+   */
   localSet(options: { key: LocalKey; value: string }): Promise<{ ok: boolean }>
   /** FR-NTF-014 지금 울리는 방식 채널의 폰 설정 화면(appInfo().ring일 때만) */
   openChannelSettings(): Promise<void>
@@ -130,6 +134,7 @@ export interface DanaCorePlugin {
   /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
   pendingLink(): Promise<{ token: string | null }>
   /** B3 N2: 잠금 화면 위 약 알림으로 열렸으면 그 회차 id(한 번만) */
+  /** 회차 id, 다시 여쭤보기(E2rL)면 'recheck:{기록}:{차례}' */
   lockAlarm(): Promise<{ occurrenceId: string | null }>
   /**
    * L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음).

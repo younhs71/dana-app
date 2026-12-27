@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { useRows } from '../app/context'
+import { useElder } from '../app/useElder'
 import { nowDate } from '../app/clock'
 import { hhmm } from '../app/time'
 import type { Dose } from '../bridge/core'
 import { MoodPic } from '../ui/yeonami'
+import { ElderAlarm } from './ElderAlarm'
 import { slotName, useDoseAnswer, useDoseLine, useDoses } from './Dose'
 
 /**
@@ -13,11 +15,12 @@ import { slotName, useDoseAnswer, useDoseLine, useDoses } from './Dose'
 export function AlarmFull(props: { occurrenceId: string; onClose: () => void }) {
   const doses = useDoses()
   const dose = doses.find((d) => d.id === props.occurrenceId)
+  const { elder } = useElder()
   if (!dose) return null
-  return <AlarmFor dose={dose} onClose={props.onClose} />
+  return <AlarmFor elder={elder} dose={dose} onClose={props.onClose} />
 }
 
-function AlarmFor(props: { dose: Dose; onClose: () => void }) {
+function AlarmFor(props: { dose: Dose; elder: boolean; onClose: () => void }) {
   const { dose } = props
   const now = nowDate()
   const act = useDoseAnswer(dose, now)
@@ -30,6 +33,7 @@ function AlarmFor(props: { dose: Dose; onClose: () => void }) {
     if (answered) onClose()
   }, [answered, onClose])
   if (answered) return null
+  if (props.elder) return <ElderAlarm dose={dose} onClose={onClose} />
   return (
     <div className="screen no-tabs n2-screen" data-testid="screen-N2" role="dialog" aria-label="약 시간 알람">
       <main className="body n2-body">

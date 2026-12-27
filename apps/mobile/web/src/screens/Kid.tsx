@@ -17,6 +17,7 @@ import { Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import { faceOf, PersonFace } from '../ui/faces'
 import facePic from '../assets/yeonami/face.webp'
+import { useSpeak } from '../ui/Listen'
 import helloPic from '../assets/yeonami/hello.webp'
 import napPic from '../assets/yeonami/nap.webp'
 import standPic from '../assets/yeonami/stand.webp'
@@ -180,18 +181,7 @@ export function KidShell() {
 
   // ♪ 여남이 목소리(F5 · K10): 소리 없이면 ♪를 숨긴다. 폰 음성 기능이 없는 APK는 웹 음성으로 읽는다
   const voice = String(setting?.child_voice ?? 'sound')
-  const [tts, setTts] = useState(false)
-  useEffect(() => {
-    if (Capacitor.isNativePlatform())
-      DanaCore.appInfo()
-        .then((i) => setTts(Boolean((i as { tts?: boolean }).tts)))
-        .catch(() => undefined)
-  }, [])
-  const speak = (text: string) => {
-    if (tts) return void DanaCore.speak({ text }).catch(() => setTts(false))
-    const syn = typeof window !== 'undefined' ? window.speechSynthesis : undefined
-    if (syn && typeof SpeechSynthesisUtterance !== 'undefined') syn.speak(new SpeechSynthesisUtterance(text))
-  }
+  const speak = useSpeak()
   const Sound = (p: { text: string; className?: string }) =>
     voice === 'off' ? null : (
       <button className={p.className ?? 'sound'} aria-label="소리로 듣기" onClick={() => speak(p.text)}>

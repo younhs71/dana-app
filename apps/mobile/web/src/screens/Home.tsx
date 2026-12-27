@@ -18,10 +18,11 @@ import { GuardianHome } from './GuardianHome'
 import { CheerSheet } from './KidRoom'
 import { josa } from '../app/josa'
 import { UpdateLine } from '../ui/UpdateLine'
+import { useElder } from '../app/useElder'
+import { ElderHome } from './ElderHome'
 import { ConsentPaused } from '../ui/ConsentPaused'
 
-/** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
-export function Home(props: {
+export interface HomeProps {
   tab: (t: Tab) => void
   addMed: () => void
   openRoom: () => void
@@ -38,7 +39,16 @@ export function Home(props: {
   sheet?: (visitId: string | null) => void
   /** 동의 안내 줄 → X7s 동의 다시 보기(그 사람) */
   consent?: (who: string) => void
-}) {
+}
+
+/** 홈: 어르신 화면이면 E1, 아니면 H1 */
+export function Home(props: HomeProps) {
+  const { elder } = useElder()
+  return elder ? <ElderHome {...props} /> : <UsualHome {...props} />
+}
+
+/** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
+function UsualHome(props: HomeProps) {
   const app = useApp()
   const [cheerOpen, setCheerOpen] = useState(false)
   const [offset, goDay] = useDayOffset()

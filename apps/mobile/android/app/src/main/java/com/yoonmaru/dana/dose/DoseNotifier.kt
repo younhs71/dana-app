@@ -10,6 +10,8 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import com.yoonmaru.dana.Knobs
+import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.R
 import com.yoonmaru.dana.push.OpenTarget
@@ -112,6 +114,8 @@ object DoseNotifier {
     ) {
         channels(context)
         val id = occurrenceId.hashCode()
+        val elder = !child && LocalPrefs.elder(context)
+        val later = if (elder) AlarmRules.laterText(laterMinutes(context)) else laterLabel(child)
         val open = OpenTarget.open(context, id, OpenTarget.MY_ROOM)
         val ch = if (quiet) CH_QUIET else CH_RING
         val n = NotificationCompat.Builder(context, ch)
@@ -131,7 +135,7 @@ object DoseNotifier {
                     .build()
             )
             .addAction(0, "먹었어요", action(context, occurrenceId, DoseActionReceiver.TAKEN))
-            .addAction(0, laterLabel(child), action(context, occurrenceId, DoseActionReceiver.LATER))
+            .addAction(0, later, action(context, occurrenceId, DoseActionReceiver.LATER))
             .setDeleteIntent(stopRing(context, id))
         // K-04: 전체 화면 허락이 꺼져 있으면 보통 알림으로(설정 화면에 '허락 필요' 줄이 보인다)
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -141,22 +145,53 @@ object DoseNotifier {
         val locked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val opens = full && RingRules.opensItself(screenOn, locked)
         if (full) {
-            val lock = PendingIntent.getActivity(
-                context,
-                id xor LOCK_BIT,
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.EXTRA_LOCK, true)
-                    .putExtra(MainActivity.EXTRA_OCC, occurrenceId),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            n.setFullScreenIntent(lock, true).setCategory(NotificationCompat.CATEGORY_ALARM)
+            n.setFullScreenIntent(overLock(context, occurrenceId), true).setCategory(NotificationCompat.CATEGORY_ALARM)
         }
         val built = n.build()
         nm.notify(id, built)
         // 조용한 알림은 울리지 않는다. 울리는 알림은 앱이 알람 소리 · 진동을 직접(무음 · 진동 모드에서도)
         if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context), opens)
     }
+
+    /** 잠금 화면 위로 앱을 띄우는 인텐트. [what]은 화면이 lockAlarm()으로 받아 가는 것(회차 id · 'recheck:{기록}:{차례}') */
+    private fun overLock(context: Context, what: String): PendingIntent = PendingIntent.getActivity(
+        context,
+        what.hashCode() xor LOCK_BIT,
+        Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(MainActivity.EXTRA_LOCK, true)
+            .putExtra(MainActivity.EXTRA_OCC, what),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /**
+     * E2rL 다시 여쭤보기(어르신 화면). 잠금 화면 알림에 곳 이름 없음. 전체 화면 허락이 없으면 보통 알림으로.
+     * [key] 'recheck:{기록}:{차례}'. 같은 기록의 두 번째는 첫 번째 알림 자리를 덮는다
+     */
+    fun elderAsk(context: Context, key: String, fullScreen: Boolean) {
+        channels(context)
+        val id = elderId(key)
+        val n = NotificationCompat.Builder(context, ringChannel(context))
+            .setSmallIcon(R.drawable.ic_stat_dana)
+            .setContentTitle("지금은 좀 어떠세요?")
+            .setContentText("눌러서 알려 주세요")
+            .setContentIntent(OpenTarget.open(context, id, OpenTarget.MY_ROOM))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (fullScreen && nm.canUseFullScreenIntent()) {
+            n.setFullScreenIntent(overLock(context, key), true).setCategory(NotificationCompat.CATEGORY_ALARM)
+        }
+        OpenTarget.mark(n, OpenTarget.MY_ROOM, System.currentTimeMillis())
+        nm.notify(id, n.build())
+    }
+
+    /** 전체 화면으로 여쭤봤으면 같은 물음의 알림은 거둔다 */
+    fun cancelElderAsk(context: Context, key: String) =
+        context.getSystemService(NotificationManager::class.java).cancel(elderId(key))
+
+    private fun elderId(key: String): Int = key.substringBeforeLast(':').hashCode()
 
     /** 알림을 밀어 지우면 울림도 멈춘다 */
     private fun stopRing(context: Context, id: Int): PendingIntent = PendingIntent.getService(
@@ -234,6 +269,12 @@ object DoseNotifier {
     private const val NIGHT_ID = 7_003
     private const val LOCK_BIT = 0x40000000
     private const val STOP_BIT = 0x20000000
+
+    /** 알림의 '나중에'가 미루는 분: 어르신 화면은 화면 단추와 같은 다시 알림 간격, 그 밖은 later_minutes */
+    fun laterMinutes(context: Context): Int {
+        val knobs = Knobs.load(context)
+        return if (LocalPrefs.elder(context)) LocalPrefs.againMinutes(context, knobs) else knobs.laterMinutes
+    }
 
     fun laterLabel(child: Boolean): String = if (child) "조금 뒤에" else "조금 있다가"
 

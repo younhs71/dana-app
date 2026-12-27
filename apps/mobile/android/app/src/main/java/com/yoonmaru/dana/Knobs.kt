@@ -19,7 +19,9 @@ data class Knobs(
     val eveningHour: Int,
     val careHorizonDays: Int,
     val medEndDaysBefore: Int,
-    val phoneKeepDays: Int
+    val phoneKeepDays: Int,
+    val riskFrom: Int = 4,
+    val elderAskMins: List<Int> = listOf(30, 60)
 ) {
     private data class Num(val key: String, val default: Int, val range: IntRange) {
         fun of(o: JSONObject): Int = (o.opt(key) as? Int)?.takeIf { it in range } ?: default
@@ -45,6 +47,9 @@ data class Knobs(
         private val MED_END = Num("med_end_days_before", 3, 2..7)
         private val KEEP = Num("phone_keep_days", 90, 90..365)
 
+        private val RISK = Num("risk_adult_from", 4, 3..5)
+        private val ELDER_ASK = Choice("elder_recheck_choices", listOf(30, 60), 10..180, 1..2)
+
         fun parse(settings: String?): Knobs {
             val o = runCatching { JSONObject(settings.orEmpty()) }.getOrDefault(JSONObject())
             return Knobs(
@@ -55,7 +60,9 @@ data class Knobs(
                 EVENING.of(o),
                 HORIZON.of(o),
                 MED_END.of(o),
-                KEEP.of(o)
+                KEEP.of(o),
+                RISK.of(o),
+                ELDER_ASK.of(o)
             )
         }
 
