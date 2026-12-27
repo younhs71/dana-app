@@ -203,8 +203,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   // 12/19 희성님: 처음 안내 팝업(C7a)은 뺌. 처음 연 뒤 처음 누른 탭은 그대로 셈(지표 first_list_opened, 한 번만)
   const firstTab = useRef(props.firstTime)
   const needUpdate = useUpdateRequired()
-  const { elder } = useElder()
-  useElderRoot(elder)
+  const elderNow = useElder()
+  const { elder } = elderNow
+  useElderRoot(elderNow)
   const askSize = useElderAsk(props.firstTime)
   const setLarge = useSetLarge()
   // FR-PLT-005: 켤 때 판 정보를 한 번 받아(원격 스위치 · update_native) 최소 판 미만이면 X14a
