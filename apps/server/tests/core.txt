@@ -1,0 +1,25 @@
+# 배포 전에 도는 핵심 시험 파일(희성님 승인 12/27). PR · 밤 점검은 tests/ 전체를 돈다.
+# 깨지면 실사용자가 바로 다치는 흐름만 둔다: 약 기록 · 동기화 · 가족에게 보임 · 가입 · 초대 · 진료 한 장 · 초기화 · 권한(RLS)
+# DB 마이그레이션은 모든 시험이 빈 DB에 처음부터 올리므로 따로 적지 않는다.
+tests/test_people_sync.py
+tests/test_family_erase.py
+tests/test_reset.py
+tests/test_identity_idn1.py
+tests/test_identity_kakao.py
+tests/test_invite_account.py
+tests/test_invite_link_ack.py
+tests/test_invite_transfer_v421.py
+tests/test_scenario_invite.py
+tests/test_transfer.py
+tests/test_guardian.py
+tests/test_room_guardian_roles.py
+tests/test_pair_rule.py
+tests/test_visit_sheet_items.py
+tests/test_min_deploy.py
+tests/test_it_integration.py
+tests/test_care_alerts.py
+tests/test_family_alerts_d1226.py
+tests/test_record_lines.py
+tests/test_mvp15.py
+tests/test_mvp1_more.py
+tests/test_audit_columns.py
