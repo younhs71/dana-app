@@ -286,17 +286,30 @@ object AlarmScheduler {
     private fun clearAll(context: Context, d: DanaDb, am: AlarmManager) {
         d.db.query("SELECT occurrence_id, os_request_code FROM alarm_slot").use { c ->
             while (c.moveToNext()) {
-                val pi = PendingIntent.getBroadcast(
-                    context,
-                    c.getInt(1),
-                    Intent(context, AlarmReceiver::class.java),
-                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-                )
-                if (pi != null) am.cancel(pi)
+                cancel(context, am, c.getInt(1))
             }
         }
         // SQLCipher는 whereArgs가 null이면 실패한다(Attempt to get length of null array) → 빈 배열
         d.db.delete("alarm_slot", "1 = 1", emptyArray())
+    }
+
+    /** 이전 폰 비우기(WDR-1): 걸어 둔 약 알람 · 곁 알림 · 밤 정리를 모두 거둔다 */
+    @Synchronized
+    fun stopAll(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        cancel(context, am, NIGHT_CODE)
+        cancel(context, am, KEEP_CODE)
+        clearAll(context, DanaDb.get(context), am)
+    }
+
+    private fun cancel(context: Context, am: AlarmManager, code: Int) {
+        val pi = PendingIntent.getBroadcast(
+            context,
+            code,
+            Intent(context, AlarmReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pi != null) am.cancel(pi)
     }
 
     private const val NIGHT_CODE = 7_002

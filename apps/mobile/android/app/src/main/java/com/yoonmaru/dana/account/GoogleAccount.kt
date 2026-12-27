@@ -1,6 +1,7 @@
 package com.yoonmaru.dana.account
 
 import android.app.Activity
+import android.content.Context
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -49,9 +50,7 @@ class GoogleAccount(private val activity: Activity) {
     }
 
     /** 연결 끊기(X7g) 뒤: 다음 '조용히 확인'이 저절로 같은 계정을 고르지 않게 */
-    suspend fun signOut() {
-        manager.clearCredentialState(ClearCredentialStateRequest())
-    }
+    suspend fun signOut() = forget(activity)
 
     private suspend fun get(request: GetCredentialRequest): Result = try {
         val c = manager.getCredential(activity, request).credential
@@ -78,5 +77,10 @@ class GoogleAccount(private val activity: Activity) {
         const val ERROR = "error"
 
         fun ready(): Boolean = BuildConfig.GOOGLE_CLIENT_ID.isNotBlank()
+
+        /** 화면 없이도 부른다(이전 폰 비우기) */
+        suspend fun forget(context: Context) {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        }
     }
 }

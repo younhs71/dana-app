@@ -18,7 +18,13 @@ import org.json.JSONObject
 class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
     @Synchronized
     fun runOnce(): Boolean {
-        val me = http.authed("GET", "/v1/me", null)
+        // 풀린 폰이면 이 물음에서 까닭이 적힌다. 인터넷이 끊겨도 비우다 만 것은 이어서 비운다
+        val me = try {
+            http.authed("GET", "/v1/me", null)
+        } finally {
+            PhoneWipe.run(http.context)
+        }
+        PhoneWipe.finish(http.context) { handover(it) }
         if (me.status != 200) return false
         val meJson = JSONObject(me.body)
         val serverMe = if (meJson.isNull("person_id")) null else meJson.getString("person_id")
@@ -26,10 +32,10 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         when (TokenLoss.afterMe(serverMe, d.metaGet(LocalStore.META_ME), d.metaGet(LocalStore.META_LOST))) {
             // 아직 사람이 없다(첫 화면 OGN 전)
             TokenLoss.Action.IDLE -> return true
-            // 전에 사람이 있었고 서버가 이 폰에서 그 사람을 거뒀다(기록 모두 지우기 · 해제 · 새 폰으로 옮김):
-            // 서버가 더 이상 이 폰에 주지 않는 사본을 비운다 → 화면은 O00r
+            // 전에 사람이 있었는데 까닭 없이 사람만 없어졌다(까닭을 받은 폰은 위에서 이미 비움): 똑같이 비운다 → 화면은 O00r
             TokenLoss.Action.WIPE -> {
-                d.wipe()
+                PhoneWipe.mark(http.context, "")
+                PhoneWipe.run(http.context)
                 return true
             }
             // 분실 중: 사본 · 안 보낸 기록 · 알람은 그대로 두고 보내기 · 받기를 멈춘다(보내면 '사람 없음'으로 거절돼 지워짐)
@@ -37,7 +43,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
             // 같은 사람으로 돌아옴(Google로 불러오기 · 옮기기): 분실 표시를 지우고 아래에서 안 보낸 기록을 올린다
             TokenLoss.Action.RESUME -> d.metaDelete(LocalStore.META_LOST)
             // 다른 사람이 됨: 사본은 비우되 예전 사람의 안 보낸 기록은 보관(보내지 않음, 지우지 않음)
-            TokenLoss.Action.SWITCH -> d.wipeKeepOutbox(KEPT)
+            TokenLoss.Action.SWITCH -> d.wipeKeepOutbox()
             TokenLoss.Action.RUN -> Unit
         }
         d.metaPut(LocalStore.META_ME, serverMe!!)
@@ -52,34 +58,9 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
 
     private fun push(): Boolean {
         while (true) {
-            val batch = d.db.query(
-                "SELECT id, table_name, row_id, op, base_version, payload FROM outbox " +
-                    "WHERE next_try_at <= ? ORDER BY created_at LIMIT $BATCH",
-                arrayOf<Any>(System.currentTimeMillis())
-            ).use { c ->
-                generateSequence { if (c.moveToNext()) c else null }.map {
-                    Pending(
-                        it.getString(0),
-                        it.getString(1),
-                        it.getString(2),
-                        it.getString(3),
-                        if (it.isNull(4)) null else it.getInt(4),
-                        it.getString(5)
-                    )
-                }.toList()
-            }
+            val batch = pending("next_try_at <= ?", System.currentTimeMillis())
             if (batch.isEmpty()) return true
-            val changes = JSONArray()
-            batch.forEach { p ->
-                changes.put(
-                    JSONObject()
-                        .put("table", p.table)
-                        .put("op", p.op)
-                        .put("row", JSONObject(p.payload).put("id", p.rowId))
-                        .put("base_version", p.base ?: JSONObject.NULL)
-                )
-            }
-            val body = JSONObject().put("changes", changes).toString()
+            val body = JSONObject().put("changes", changes(batch)).toString()
             val r = runCatching { http.authed("POST", "/v1/sync/push", body) }.getOrNull()
             if (r?.status == 426) UpdateFlag.required = true // D-107: 화면이 X14a로
             if (r == null || r.status != 200) {
@@ -104,16 +85,64 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         }
     }
 
+    private fun pending(where: String, value: Long): List<Pending> = d.db.query(
+        "SELECT id, table_name, row_id, op, base_version, payload FROM outbox " +
+            "WHERE $where ORDER BY created_at LIMIT $BATCH",
+        arrayOf<Any>(value)
+    ).use { c ->
+        generateSequence { if (c.moveToNext()) c else null }.map {
+            Pending(
+                it.getString(0),
+                it.getString(1),
+                it.getString(2),
+                it.getString(3),
+                if (it.isNull(4)) null else it.getInt(4),
+                it.getString(5)
+            )
+        }.toList()
+    }
+
+    private fun changes(batch: List<Pending>): JSONArray {
+        val out = JSONArray()
+        batch.forEach { p ->
+            out.put(
+                JSONObject()
+                    .put("table", p.table)
+                    .put("op", p.op)
+                    .put("row", JSONObject(p.payload).put("id", p.rowId))
+                    .put("base_version", p.base ?: JSONObject.NULL)
+            )
+        }
+        return out
+    }
+
+    /**
+     * WDR-1 마지막 올리기: 풀리기 전에 못 보낸 기록을 옛 열쇠로. 받기는 없고, 서버가 거절한 줄도 되돌릴 사본이 없어 지운다.
+     * 올릴 것이 없어도 한 번 보내 서버에 '남은 기록 없음'을 알린다(관리자 웹 '남은 기록 올림').
+     */
+    private fun handover(oldToken: String): ReleaseRules.Sent {
+        while (true) {
+            val batch = pending("next_try_at = ?", DanaDb.HANDOVER)
+            val last = d.handoverCount() <= batch.size
+            val body = JSONObject().put("changes", changes(batch)).put("done", last).toString()
+            val status = runCatching { http.handover(oldToken, body).status }.getOrNull()
+            val sent = ReleaseRules.afterSend(status, last)
+            if (status == 200) batch.forEach { d.db.delete("outbox", "id = ?", arrayOf(it.id)) }
+            if (sent != ReleaseRules.Sent.MORE) return sent
+        }
+    }
+
     /** 동의 없음으로 보관한 줄 수(화면 한 줄 알림용) */
     fun heldCount(): Int = d.db.query(
         "SELECT COUNT(*) FROM outbox WHERE next_try_at >= ? AND next_try_at < ?",
-        arrayOf<Any>(PARKED, KEPT)
+        arrayOf<Any>(PARKED, DanaDb.KEPT)
     ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
     /** IDN-2: 다른 사람이 되기 전 사람의 안 보낸 기록으로 보관한 줄 수(지우지 않음) */
-    fun keptCount(): Int = d.db.query("SELECT COUNT(*) FROM outbox WHERE next_try_at >= ?", arrayOf<Any>(KEPT)).use {
-        if (it.moveToFirst()) it.getInt(0) else 0
-    }
+    fun keptCount(): Int = d.db.query(
+        "SELECT COUNT(*) FROM outbox WHERE next_try_at = ?",
+        arrayOf<Any>(DanaDb.KEPT)
+    ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
     /** IDN-2: 분실 중인지(잃은 사람 id). 화면이 '쓰던 기록 불러오기'를 띄우는 데 쓴다 */
     fun lostMe(): String? = d.metaGet(LocalStore.META_LOST)
@@ -125,7 +154,7 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
     private fun resendHeld() {
         d.db.execSQL(
             "UPDATE outbox SET next_try_at = 0, tries = 0 WHERE next_try_at >= ? AND next_try_at < ?",
-            arrayOf<Any>(PARKED, KEPT)
+            arrayOf<Any>(PARKED, DanaDb.KEPT)
         )
         val waiting = pendingRowIds()
         val store = LocalStore(d)
@@ -281,8 +310,6 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         /** 보관한 줄의 다음 시도 시각(사실상 '다시 올리기 전까지 안 보냄') */
         const val PARKED = Long.MAX_VALUE / 4
 
-        /** IDN-2: 다른 사람이 되기 전 사람의 안 보낸 기록(보내지 않고 지우지 않음). PARKED보다 커서 다시 올리기에 섞이지 않는다 */
-        const val KEPT = Long.MAX_VALUE / 2
         val HOLD = setOf("consent_required", "not_on_server")
 
         /** 다시 올리는 표 순서(서버 FK 순서: 묶음 → 약 → 일정 → 회차 → 몸 → 대화 · 진료) */

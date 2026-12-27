@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Base64
 import com.yoonmaru.dana.db.DanaDb
 import java.io.ByteArrayOutputStream
+import java.io.File
 import org.json.JSONObject
 
 /**
@@ -17,6 +18,9 @@ object SymptomPhotos {
     const val PREFIX = "media.p."
     private const val LONG_SIDE = 1600
     private const val QUALITY = 85
+
+    /** 폰 카메라가 찍어 두는 임시 자리 */
+    fun shot(context: Context) = File(context.cacheDir, "symptom_photo.jpg")
 
     /** 돌림을 바로잡고 긴 변 1600 JPEG로. 다시 그리므로 찍은 곳 같은 사진 속 정보는 남지 않는다 */
     fun jpeg(context: Context, uri: Uri): String {
