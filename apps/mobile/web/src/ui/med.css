@@ -329,6 +329,25 @@ button.mn-grip {
 .mn-camera .top h1 {
   font-size: var(--t-head);
 }
+/* D-1226-52: 어두운 머리에서 뒤로 표시가 안 보였음 */
+.mn-camera .top .back {
+  color: var(--on-primary);
+}
+.mn-gallery {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-height: var(--h-tap);
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--on-primary);
+  color: var(--text);
+  font-size: var(--t-lead);
+  font-weight: var(--w-heavy);
+  white-space: nowrap;
+}
 .mn-flash {
   margin-left: auto;
   font-size: var(--t-cap);

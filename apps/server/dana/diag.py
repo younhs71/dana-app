@@ -291,6 +291,53 @@ def q_server(c: Ctx) -> dict:
     }
 
 
+def q_shared(c: Ctx) -> dict:
+    """D-1226-54: 일정 하나에 다른 묶음의 약이 든 수(건수만, 대상 없음). cut = 일정이 그 약보다 일찍 끝남,
+    silent = 일정의 묶음이 그만둠 · 지움인데 그 약의 묶음은 먹는 중"""
+    s, i, md, b = (table(n) for n in ("dose_schedule", "schedule_item", "medication", "med_bundle"))
+    own, other = b.alias("own"), b.alias("other")
+    today = datetime.now(KST).date()
+    q = (
+        sa.select(
+            s.c.id,
+            s.c.person_id,
+            s.c.ends_date,
+            md.c.ends_date.label("med_ends"),
+            own.c.status,
+            own.c.deleted_at,
+            other.c.status.label("other_status"),
+            other.c.deleted_at.label("other_deleted"),
+        )
+        .join(i, i.c.schedule_id == s.c.id)
+        .join(md, md.c.id == i.c.medication_id)
+        .join(own, own.c.id == s.c.bundle_id)
+        .join(other, other.c.id == md.c.bundle_id)
+        .where(
+            s.c.deleted_at.is_(None),
+            i.c.deleted_at.is_(None),
+            i.c.ends_date.is_(None),
+            md.c.deleted_at.is_(None),
+            md.c.bundle_id != s.c.bundle_id,
+        )
+    )
+    mixed, cut, silent = set(), set(), set()
+    for r in c.db.execute(q):
+        key = (str(r.id), str(r.person_id))
+        mixed.add(key)
+        med_open = r.med_ends is None or r.med_ends >= today
+        if not med_open or r.other_status != "active" or r.other_deleted is not None:
+            continue
+        if r.ends_date is not None and (r.med_ends is None or r.med_ends > r.ends_date):
+            cut.add(key)
+        if r.status != "active" or r.deleted_at is not None:
+            silent.add(key)
+    row = {}
+    for name, found in (("mixed", mixed), ("cut", cut), ("silent", silent)):
+        row[f"{name}_schedules"] = len(found)
+        row[f"{name}_persons"] = len({p for _, p in found})
+    return {"shared_schedule": [row]}
+
+
 # 이름 → (조회, 대상이 꼭 있어야 하나)
 QUERIES: dict[str, tuple[Callable[[Ctx], dict], bool]] = {
     "families": (q_families, False),
@@ -301,6 +348,7 @@ QUERIES: dict[str, tuple[Callable[[Ctx], dict], bool]] = {
     "chat": (q_chat, True),
     "ticket": (q_ticket, False),
     "server": (q_server, False),
+    "shared": (q_shared, False),
 }
 
 

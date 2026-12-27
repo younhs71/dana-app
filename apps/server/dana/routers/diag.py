@@ -20,7 +20,7 @@ router = APIRouter(prefix="/internal/diag", include_in_schema=False, dependencie
 
 
 class DiagIn(BaseModel):
-    query: Literal["families", "link", "sync", "dose", "notify", "chat", "ticket", "server", "azure"]
+    query: Literal["families", "link", "sync", "dose", "notify", "chat", "ticket", "server", "shared", "azure"]
     target: str = Field(default="", max_length=40)
     days: int = Field(default=7, ge=1, le=90)
     reason: str = Field(min_length=2, max_length=100)

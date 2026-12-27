@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 REPO = "younhs71/dana-app"
-QUERIES = ("families", "link", "sync", "dose", "notify", "chat", "ticket", "server", "azure")
+QUERIES = ("families", "link", "sync", "dose", "notify", "chat", "ticket", "server", "shared", "azure")
 
 
 def sh(*cmd: str, stdin: bytes | None = None) -> bytes:
