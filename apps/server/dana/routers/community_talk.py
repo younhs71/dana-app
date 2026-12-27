@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
-from .. import errors
+from .. import errors, knobs
 from ..access import Actor, bypass
 from ..community import daily_card, people, signals, stickers, talk
 from ..community.gate import community_actor
@@ -52,7 +52,8 @@ def tools(_: Open, db: Db, version: str = Query(default="", max_length=16)) -> d
 
 @router.get("/groups/{gid}/room")
 def room(gid: uuid.UUID, actor: Open, db: Db, since: datetime | None = None) -> dict:
-    return _do(actor, db, lambda w: talk.room_view(db, str(gid), w, since))
+    with knobs.held(db):  # 5초마다 불리는 주소
+        return _do(actor, db, lambda w: talk.room_view(db, str(gid), w, since))
 
 
 @router.get("/groups/{gid}/messages")

@@ -15,8 +15,11 @@ catalog.SETTING_ROWS가 고른다 — 앱 문구가 그 값을 따라가게 고�
 """
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 
@@ -194,8 +197,30 @@ def _raw(db: Session | None, key: str) -> str | None:
         return None
     from .models import AdminSetting
 
+    held = db.info.get(_HELD)
+    if held is not None:
+        return held.get(key)
     row = db.get(AdminSetting, key)
     return None if row is None else row.value
+
+
+_HELD = "knobs_held"
+
+
+@contextmanager
+def held(db: Session) -> Iterator[None]:
+    """설정값을 한 번에 읽어 이 블록 안에서만 쓴다. 자주 불리는 읽기(모임의 새 말 받기)가 키마다 묻지 않게"""
+    from .models import AdminSetting
+
+    before = db.info.get(_HELD)
+    db.info[_HELD] = {k: v for k, v in db.execute(sa.select(AdminSetting.key, AdminSetting.value)).tuples()}
+    try:
+        yield
+    finally:
+        if before is None:
+            db.info.pop(_HELD, None)
+        else:
+            db.info[_HELD] = before
 
 
 def parse_int(k: Knob, raw: str | None) -> int | None:
