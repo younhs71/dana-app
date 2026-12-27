@@ -1,6 +1,5 @@
 import type { Row } from '../bridge/core'
-import { addDays } from '../app/time'
-import { todayIso } from './store'
+import { addDays, todayIso } from '../app/time'
 
 /**
  * A-2(희성님 12/13 결정 '나' · 방식 1): 약마다 기간을 일정 줄(schedule_item)에 따로 둔다.
