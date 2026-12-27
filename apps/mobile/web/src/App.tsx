@@ -14,6 +14,7 @@ import { memoryStore, nativeStore, type Store } from './data/store'
 import { withChangeLog } from './data/changeLog'
 import { isReload, startOtaLive } from './app/otaLive'
 import { useLeaveLock } from './app/useLeaveLock'
+import { takeLockAlarm } from './app/phoneOpen'
 import { LockWait } from './ui/LockWait'
 import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
@@ -294,9 +295,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     }
     const take = () => {
       if (document.visibilityState === 'hidden') return
-      DanaCore.lockAlarm()
-        .then((r) => r?.occurrenceId && setLockOcc(r.occurrenceId))
-        .catch(() => undefined)
+      void takeLockAlarm().then((id) => id && setLockOcc(id))
     }
     take()
     document.addEventListener('visibilitychange', take)

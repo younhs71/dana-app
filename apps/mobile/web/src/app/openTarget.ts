@@ -1,3 +1,4 @@
+import { notePhoneOpen } from './phoneOpen'
 import { useEffect } from 'react'
 import { localSet } from '../data/localPrefs'
 import { nowDate } from './clock'
@@ -26,6 +27,7 @@ declare global {
 export function useOpenTarget(go: (target: string) => void) {
   useEffect(() => {
     window.__danaOpen = (target) => {
+      notePhoneOpen()
       go(target)
       return true
     }
