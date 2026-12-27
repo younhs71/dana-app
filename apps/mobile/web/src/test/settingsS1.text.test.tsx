@@ -28,7 +28,7 @@ describe('S1 문구 속 숫자', () => {
     expect(await screen.findByText('코드는 10분 · 링크는 7일 동안 한 번 쓸 수 있어요')).toBeTruthy()
     expect(new InviteError('{code_minutes}분 뒤에').message).toBe('10분 뒤에')
     expect(new TransferError('{code_minutes}분 뒤에', 'DEV0005').message).toBe('10분 뒤에')
-    expect(fillText('{family_minutes}분 · {transfer_hours}시간 · {late_min}분')).toBe('10분 · 24시간 · 30분')
+    expect(fillText('{family_minutes}분 · {transfer_hours}시간 · {late_min}분')).toBe('10분 · 1시간 · 30분')
   })
 
   it('서버 값이 바뀌면 화면 문구도 바뀐다', async () => {

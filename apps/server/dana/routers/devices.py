@@ -2,11 +2,11 @@
 
 import secrets
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import appver, errors, phone_model, rows, sync
+from .. import appver, errors, newcomers, phone_model, rows, sync
 from ..access import load_actor
 from ..db import get_db
 from ..deps import current_device, released_device, token_hash
@@ -30,11 +30,14 @@ class Me(BaseModel):
 
 @router.post("/devices", status_code=201, response_model=DeviceCreated)
 def register_device(
+    request: Request,
     x_dana_app: str | None = Header(default=None),
     user_agent: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> DeviceCreated:
     """새 기기에 토큰을 준다. 토큰은 이 응답에서 한 번만 보이고 서버에는 해시만 남는다."""
+    if newcomers.too_many(db, request.headers.get("x-forwarded-for")):
+        raise errors.fail(errors.DEVICE_TOO_MANY)
     token = secrets.token_urlsafe(32)
     device = Device(
         token_hash=token_hash(token),

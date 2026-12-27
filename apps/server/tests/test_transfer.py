@@ -48,7 +48,7 @@ def test_transfer_by_qr_and_new_number_cancels_old(family):  # noqa: ANN001
 
 
 @pytest.mark.scenario("IT-V4-002E")
-def test_transfer_expires_after_24_hours(family):  # noqa: ANN001
+def test_transfer_expires(family):  # noqa: ANN001
     mom, c = family["mom"], family["client"]
     t = _code(c, mom.h)
     from dana.db import session_factory
@@ -147,3 +147,73 @@ def test_invite_new_code_keeps_link(family):  # noqa: ANN001
     inv2 = mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201)
     r = c.post(f"/v1/invites/{inv2['invite_id']}/code", headers=stranger.h)
     assert r.status_code == 404
+
+
+def _set(key: str, value: str) -> None:
+    from dana.db import session_factory
+    from dana.models import AdminSetting
+
+    with session_factory()() as db:
+        db.merge(AdminSetting(key=key, value=value))
+        db.commit()
+
+
+def test_transfer_code_lives_one_hour(family):  # noqa: ANN001
+    from datetime import datetime
+
+    t = _code(family["client"], family["mom"].h)
+    left = datetime.fromisoformat(t["expires_at"].replace("Z", "+00:00")) - rows.now()
+    assert timedelta(minutes=59) < left <= timedelta(hours=1)
+
+
+def test_wrong_codes_are_counted_over_all_phones(family):  # noqa: ANN001
+    """틀린 수를 모든 폰을 합쳐서도 센다. 옮기기 번호 · 초대 코드가 같은 셈을 쓰고, QR은 그대로 된다"""
+    mom, c = family["mom"], family["client"]
+    _set("code_tries_all", "10")
+    t = _code(c, mom.h)
+    wrong = f"{(int(t['code']) + 1) % 10**6:06d}"
+    for _ in range(5):
+        p = Phone(c)
+        for _ in range(2):
+            assert c.post("/v1/transfers/claim", json={"code": wrong}, headers=p.h).status_code == 410
+    new = Phone(c)
+    r = c.post("/v1/transfers/claim", json={"code": t["code"]}, headers=new.h)
+    assert r.status_code == 429 and r.json()["code"] == "DEV0005"
+    r = c.post("/v1/invites/accept", json={"code": wrong}, headers=new.h)
+    assert r.status_code == 429 and r.json()["code"] == "FAM0005"
+    assert new.post("/v1/transfers/claim", {"qr": t["qr"]})["person_id"] == family["me"]
+
+
+def test_wrong_codes_forgotten_after_window(family):  # noqa: ANN001
+    from dana.db import session_factory
+    from dana.models import Device
+
+    mom, c = family["mom"], family["client"]
+    _set("code_tries_all", "10")
+    t = _code(c, mom.h)
+    with session_factory()() as db:
+        old = db.get(Device, Phone(c).device_id)
+        old.code_fail_count, old.code_fail_since = 50, rows.now() - timedelta(minutes=11)
+        db.commit()
+    assert Phone(c).post("/v1/transfers/claim", {"code": t["code"]})["person_id"] == family["me"]
+
+
+def test_new_phones_from_one_place_are_limited(client, monkeypatch):  # noqa: ANN001
+    from dana import newcomers
+
+    monkeypatch.setattr(newcomers, "_seen", {})
+    _set("device_new_max", "5")
+
+    def reg(where: str) -> int:
+        return client.post("/v1/devices", headers={"X-Forwarded-For": where}).status_code
+
+    # 앞쪽 값을 바꿔 보내도 맨 끝(입구가 붙인 값)으로 센다
+    assert [reg(f"198.51.100.{i}, 203.0.113.7") for i in range(6)] == [201] * 5 + [429]
+    assert reg("203.0.113.8") == 201
+    # IPv6는 앞 64비트로 묶는다
+    assert [reg(f"2001:db8:1:2::{i:x}") for i in range(1, 7)] == [201] * 5 + [429]
+    # 10분이 지나면 다시
+    for times in newcomers._seen.values():
+        for i in range(len(times)):
+            times[i] -= newcomers.WINDOW_S
+    assert reg("203.0.113.7") == 201

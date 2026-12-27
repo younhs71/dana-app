@@ -108,7 +108,7 @@ def test_server_setting_change_needs_confirm_and_applies(admin):
     from dana import db, people, transfers
 
     with db.session_factory()() as s:
-        assert people.link_days(s) == 3 and people.code_minutes(s) == 10 and transfers.hours(s) == 24
+        assert people.link_days(s) == 3 and people.code_minutes(s) == 10 and transfers.hours(s) == 1
     a = get(c, "/admin/api/audit?action=setting_set", token()).json()["items"][0]
     assert a["target"] == "invite 초대 링크 유효 7→3일"
     # 메타만 바꾸면 확인 없이(숫자 그대로)
