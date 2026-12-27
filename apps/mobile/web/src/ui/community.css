@@ -1101,8 +1101,7 @@ button.cm-search {
   color: var(--text-sub);
   font-size: var(--t-xs);
 }
-.cm-field input,
-.cm-field textarea,
+.cm-field :is(input, textarea),
 .cm-show input {
   width: 100%;
   min-height: var(--h-tap);
@@ -1231,8 +1230,8 @@ button.cm-search {
   gap: 2px;
 }
 .cm-look-row button {
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 2px solid transparent;
   border-radius: 50%;
@@ -1245,8 +1244,8 @@ button.cm-search {
   border-color: var(--primary);
 }
 .cm-look-row i {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: 1px solid var(--line);
   border-radius: 50%;
 }
@@ -1355,8 +1354,7 @@ button.cm-search {
   color: var(--text-sub);
   font-size: var(--t-xs);
 }
-.cm-unsent button,
-.cm-older {
+.cm-unsent button {
   min-height: var(--h-tap);
   padding: 0 var(--s-1);
   border: 0;
@@ -1372,6 +1370,13 @@ button.cm-search {
   align-items: center;
   gap: 6px;
   min-height: 34px;
+  padding: 0 var(--s-1);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-xs);
+  font-weight: var(--w-bold);
 }
 .cm-question {
   align-self: center;
@@ -1493,7 +1498,7 @@ button.cm-search {
   text-overflow: ellipsis;
 }
 .cm-panel {
-  height: 300px;
+  height: 250px;
   overflow-y: auto;
   border-top: 1px solid var(--line);
 }
@@ -1641,8 +1646,7 @@ button.cm-search {
 }
 
 /* 적는 칸(CM4n · CMG4q · CMG5) */
-.cm-text,
-.cm-textarea {
+.cm-text {
   width: 100%;
   min-height: var(--h-input);
   padding: 10px 14px;
@@ -1657,10 +1661,9 @@ button.cm-search {
   flex: none;
   resize: none;
   field-sizing: content;
-  min-height: 84px;
+  min-height: 88px;
 }
-.cm-text:focus,
-.cm-textarea:focus {
+.cm-text:focus {
   outline: 0;
   border-color: var(--text);
 }
@@ -1670,7 +1673,7 @@ button.cm-search {
   gap: var(--s-2);
 }
 .cm-radio-card {
-  min-height: 50px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   gap: var(--s-3);

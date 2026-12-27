@@ -60,7 +60,7 @@ export function AskVisit(props: { seen: string; onBack: () => void; done: () => 
       <h2 className="cm-sub-head">이렇게 물어볼까요?</h2>
       <textarea
         id="cm-ask-body"
-        className="cm-textarea"
+        className="cm-text cm-textarea"
         aria-label="의사에게 물어볼 것"
         data-testid="CMG4q-body"
         rows={3}

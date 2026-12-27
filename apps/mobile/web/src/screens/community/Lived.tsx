@@ -59,7 +59,7 @@ export function LivedScreen(props: { onBack: () => void; send: (code: LivedCode,
       <h2 className="cm-sub-head">궁금한 것</h2>
       <textarea
         id="cm-lived-text"
-        className="cm-textarea"
+        className="cm-text cm-textarea"
         aria-label="궁금한 것"
         data-testid="CMG5-text"
         rows={3}
