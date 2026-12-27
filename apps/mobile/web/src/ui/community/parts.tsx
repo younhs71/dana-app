@@ -9,8 +9,16 @@ import { CmIcon, type CmIconName } from './icons'
  */
 
 /** 모임에서 보이는 사람. nickname은 모임에서만 쓰는 이름이다(진짜 이름이 아니다) */
-export type CmPerson = { nickname: string; role: 'patient' | 'family'; avatar: AvatarValue }
+export type CmPerson = {
+  nickname: string
+  role: 'patient' | 'family'
+  avatar: AvatarValue
+  /** 또래 모임에서만: 환자 · 가족 대신 나이를 보인다 */
+  age?: number | null
+}
 export const roleLabel = (role: CmPerson['role']) => (role === 'patient' ? '환자' : '가족')
+/** 이름 옆에 붙는 말: 환자 / 가족, 또래 모임이면 '15살' */
+export const personTag = (p: Pick<CmPerson, 'role' | 'age'>) => (p.age ? `${p.age}살` : roleLabel(p.role))
 
 /** 머리: ‹ · 제목과 작은 줄 · 오른쪽. Screen의 head 자리에 둔다 */
 export function CmHead(props: { title: string; sub?: string; onBack: () => void; right?: ReactNode }) {
@@ -65,11 +73,10 @@ export function RoomHead(props: {
   )
 }
 
-export type CmTab = 'talk' | 'posts' | 'notice'
+export type CmTab = 'talk' | 'posts'
 const TABS: [CmTab, string][] = [
   ['talk', '대화'],
   ['posts', '경험 나눔'],
-  ['notice', '운영팀 안내'],
 ]
 export function GroupTabs(props: { on: CmTab; go: (tab: CmTab) => void }) {
   const id = useTestId('tab')
@@ -110,25 +117,34 @@ export function SectionLabel(props: { children: ReactNode; right?: ReactNode }) 
 }
 
 /**
- * 모임 한 줄(C7c · CM1). state: join 들어가기 / joined 들어감 / full 꽉 참 / open 들어가서 볼 수 있는 모임(›).
- * unread가 있으면 안 읽은 수를 먼저 보인다.
+ * 모임 한 줄(C7c · CM1). state: join 들어가기 / joined 들어감 / full 꽉 참 / open 들어가서 볼 수 있는 모임(›) /
+ * want 알림 받기 / wanted 알림을 켜 둠. unread가 있으면 안 읽은 수를 먼저 보인다.
  */
 export function GroupRow(props: {
   name: string
   sub: string
-  state: 'join' | 'joined' | 'full' | 'open'
+  /** 왜 보여 드리는지 한 줄 */
+  why?: string
+  state: 'join' | 'joined' | 'full' | 'open' | 'want' | 'wanted'
+  icon?: CmIconName
   unread?: number
   onClick: () => void
 }) {
   const id = useTestId('group')
   return (
-    <button className="cm-row" data-testid={id} onClick={props.onClick}>
-      <span className="cm-mark">
-        <CmIcon name="people" size={26} />
+    <button
+      className="cm-row"
+      data-testid={id}
+      onClick={props.onClick}
+      aria-pressed={props.state === 'wanted' ? true : props.state === 'want' ? false : undefined}
+    >
+      <span className={props.icon ? 'cm-mark dashed' : 'cm-mark'}>
+        <CmIcon name={props.icon ?? 'people'} size={26} />
       </span>
       <span className="cm-grow">
         <b>{props.name}</b>
         <small>{props.sub}</small>
+        {props.why && <small className="cm-why">{props.why}</small>}
       </span>
       {props.unread ? (
         <span className="cm-count" aria-label={`안 읽은 이야기 ${props.unread}개`}>
@@ -136,6 +152,10 @@ export function GroupRow(props: {
         </span>
       ) : props.state === 'join' ? (
         <span className="cm-go">들어가기 ›</span>
+      ) : props.state === 'want' ? (
+        <span className="cm-go plain">알림 받기 ›</span>
+      ) : props.state === 'wanted' ? (
+        <span className="tag ok">알림 켬</span>
       ) : props.state === 'joined' ? (
         <span className="tag ok">들어감</span>
       ) : props.state === 'full' ? (
@@ -172,7 +192,7 @@ export function PersonRow(props: {
       <Avatar value={props.person.avatar} size={props.intro ? 44 : 38} />
       <span className="cm-grow">
         <span className="cm-name">
-          <b>{props.person.nickname}</b> · {roleLabel(props.person.role)}
+          <b>{props.person.nickname}</b> · {personTag(props.person)}
           {props.me && <i className="cm-me">나</i>}
         </span>
         {props.intro && <small>{props.intro}</small>}
@@ -197,8 +217,8 @@ export function ProfileCard(props: { person: CmPerson; intro: string; facts?: [s
     <div className="cm-profile">
       <Avatar value={props.person.avatar} size={72} />
       <b>{props.person.nickname}</b>
-      <small>{roleLabel(props.person.role)}</small>
-      <p>{props.intro}</p>
+      <small>{personTag(props.person)}</small>
+      {props.intro && <p>{props.intro}</p>}
       {!!props.facts?.length && (
         <dl>
           {props.facts.map(([k, v]) => (
@@ -334,7 +354,6 @@ export function Tag(props: { children: string }) {
 }
 
 export type CmPost = {
-  kind: 'ask' | 'story'
   title: string
   preview?: string
   author: string
@@ -342,8 +361,8 @@ export type CmPost = {
   tags: string[]
   /** 글 줄 오른쪽 아래(도움됐어요 8 · 댓글 3) */
   meta: string
-  /** 운영팀이 고름 / 물음이 풀림 / 환자끼리만 */
-  mark?: 'picked' | 'solved' | 'patients'
+  /** 운영팀이 고름 / 환자끼리만 */
+  mark?: 'picked' | 'patients'
 }
 /** 경험 나눔 글 카드(CM6) */
 export function PostCard(props: { post: CmPost; onClick: () => void }) {
@@ -352,12 +371,10 @@ export function PostCard(props: { post: CmPost; onClick: () => void }) {
   return (
     <button className="cm-post" data-testid={id} onClick={props.onClick}>
       <span className="cm-line">
-        <span className="cm-kind">{post.kind === 'ask' ? '질문' : '경험'}</span>
         <span className="cm-grow">
           {post.author} · {roleLabel(post.role)}
         </span>
         {post.mark === 'picked' && <b className="cm-picked">운영팀이 고름</b>}
-        {post.mark === 'solved' && <span className="tag ok">풀렸어요</span>}
         {post.mark === 'patients' && (
           <span className="cm-kind">
             <CmIcon name="lock" size={12} />

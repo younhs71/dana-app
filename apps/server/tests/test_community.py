@@ -4,6 +4,7 @@
 """
 
 import re
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -94,24 +95,47 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
         ("POST", f"/groups/{gid}/leave", None),
         ("GET", "/profile", None),
         ("PUT", "/profile", {"nickname": "하늘이", "avatar": BEAR, "intro": "안녕"}),
+        ("POST", f"/groups/{gid}/want", None),
+        ("DELETE", f"/groups/{gid}/want", None),
         ("GET", "/requests", None),
         ("POST", "/requests", {"typed_name": "[병 9]", "nickname": "하늘이"}),
         ("DELETE", f"/requests/{rid}", None),
+        ("GET", "/stickers", None),
+        ("GET", f"/groups/{gid}/room", None),
+        ("GET", f"/groups/{gid}/messages?before=9", None),
+        ("POST", f"/groups/{gid}/messages", {"id": rid, "text": "안녕"}),
+        ("PATCH", f"/groups/{gid}/messages/{rid}", {"text": "안녕"}),
+        ("DELETE", f"/groups/{gid}/messages/{rid}", None),
+        ("GET", f"/groups/{gid}/messages/{rid}/around", None),
+        ("PUT", f"/groups/{gid}/messages/{rid}/reaction", {"code": "feel"}),
+        ("GET", f"/groups/{gid}/messages/{rid}/reactions", None),
+        ("PUT", f"/groups/{gid}/messages/{rid}/save", {"on": True}),
+        ("GET", f"/groups/{gid}/saved", None),
+        ("POST", f"/groups/{gid}/search", {"word": "안녕"}),
+        ("POST", f"/groups/{gid}/messages/{rid}/ask", None),
+        ("POST", f"/groups/{gid}/messages/{rid}/ask/decline", None),
+        ("GET", f"/groups/{gid}/people", None),
+        ("GET", f"/groups/{gid}/people/{rid}", None),
+        ("PUT", f"/groups/{gid}/people/{rid}/hide", {"on": True}),
+        ("PUT", f"/groups/{gid}/notify", {"on": True}),
+        ("PUT", f"/groups/{gid}/light", {"on": True}),
     ):
         _code(call(p, method, CM + path, body), 404, "CMU0001")
     assert call(p, "GET", f"{CM}/conditions").status_code == 200
     # 주소를 더하면 위 목록에도 더해야 한다
     from dana.routers.community import router
+    from dana.routers.community_talk import router as talk
 
     # 병 목록과 이름 보내기(/names, test_community_names.py)는 닫혀 있어도 된다
-    assert len([1 for r in router.routes for _ in r.methods]) == 11  # type: ignore[attr-defined]
+    assert len([1 for r in (*router.routes, *talk.routes) for _ in r.methods]) == 32  # type: ignore[attr-defined]
 
 
+@pytest.mark.scenario("IT-COM-02")
 def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
     from dana import history
     from dana.models import HouseholdAlias, TestHousehold
 
-    _groups()
+    gid = _groups()["patient"]
     p, me = _adult(idn, "a")
 
     def mark(s) -> None:  # noqa: ANN001
@@ -121,11 +145,18 @@ def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
         s.add(TestHousehold(label="T-01", household_id=h.id))
 
     _run(mark)
-    assert len(call(p, "GET", f"{CM}/groups").json()["groups"]) == 2
+    # 모두의 방은 모두에게 켜기 전에 시험 가구에서 먼저 보인다
+    kinds = [g["kind"] for g in call(p, "GET", f"{CM}/groups").json()["groups"]]
+    assert kinds == ["all", "patient", "family"] or kinds == ["all", "family", "patient"]
+    assert _profile(p, "하늘이").status_code == 200
+    assert _enter(p, gid).status_code == 200
+    said = call(p, "POST", f"{CM}/groups/{gid}/messages", {"id": str(uuid.uuid4()), "text": "안녕하세요"})
+    assert said.status_code == 200
     other, _ = _adult(idn, "b")
     _code(call(other, "GET", f"{CM}/groups"), 404, "CMU0001")
 
 
+@pytest.mark.scenario("UT-C7c-05")
 def test_child_phone_never_sees_groups(family):  # noqa: ANN001, F811
     from tests.test_admin_a2 import _child_phone
 
@@ -167,6 +198,7 @@ def _born(pid: str, year: int) -> None:
     _run(lambda s: s.execute(p.update().where(p.c.id == pid).values(birth_year=year)))
 
 
+@pytest.mark.scenario("UT-CM2x-02", "UT-CM2x-03")
 def test_conditions_account_adult_and_days(idn):  # noqa: ANN001, F811
     gid = _groups()["patient"]
     _put(idn, "cm_open", "1")
@@ -176,7 +208,7 @@ def test_conditions_account_adult_and_days(idn):  # noqa: ANN001, F811
     year = datetime.now(UTC).astimezone().year
     _born(me, year - 19)
     assert call(p, "GET", f"{CM}/groups").json()["groups"] == []  # 어른이 아니면 모임이 안 보임
-    _code(_enter(p, gid), 403, "CMU0003")
+    _code(_enter(p, gid), 404, "CMU0001")
     _born(me, year - 20)
     # 며칠 조건은 처음에 꺼져 있어 줄도 없다(희성님 12/27 14:26). 켜면 가입한 때부터 센다
     assert [c["key"] for c in call(p, "GET", f"{CM}/groups/{gid}/entry").json()["checks"]] == ["account", "adult"]
@@ -213,6 +245,8 @@ def test_join_consent_twice_and_leave(idn):  # noqa: ANN001, F811
         "status": "active",
         "seated": True,
         "return_date": None,
+        "unread": 0,
+        "read_only": False,
     }
     assert call(p, "POST", f"{CM}/groups/{gid}/leave").status_code == 204
     _code(call(p, "POST", f"{CM}/groups/{gid}/leave"), 403, "CMU0006")
@@ -288,6 +322,7 @@ def _crowd(gid: str, n: int, *, spoke_days: float = 1, joined_days: float = 40) 
 def test_last_seat_taken_by_two_at_once(idn):  # noqa: ANN001, F811
     gid = _groups()["patient"]
     _put(idn, "cm_open", "1")
+    _put(idn, "cm_room_active_max", "30")
     two = [_adult(idn, s)[0] for s in ("a", "b")]
     for i, p in enumerate(two):
         assert _profile(p, f"하늘이{i}").status_code == 200
@@ -355,9 +390,15 @@ def test_profile_names_and_shown_cells(idn):  # noqa: ANN001, F811
 
     _put(idn, "cm_open", "1")
     (a, _), (b, _) = _adult(idn, "a"), _adult(idn, "b")
-    assert call(a, "GET", f"{CM}/profile").json() == {"role": "patient", "profile": None}
+    assert call(a, "GET", f"{CM}/profile").json()["profile"] is None
     got = _profile(a, " 하늘 이 ", stage="치료 중", age="").json()["profile"]
-    assert got == {"nickname": "하늘 이", "avatar": BEAR, "intro": "반가워요", "shown": {"stage": "치료 중"}}
+    assert got == {
+        "nickname": "하늘 이",
+        "avatar": BEAR,
+        "intro": "반가워요",
+        "shown": {"stage": "치료 중"},
+        "lived": [],
+    }
     _code(_profile(b, "하늘이"), 409, "CMU0009")  # 띄어쓰기만 다른 이름도 같은 이름
     for bad in ("하", "열한글자가넘는이름이에요", "다나 운영팀", "의사선생님", "!!"):
         _code(_profile(b, bad), 422, "CMU0010")
@@ -637,7 +678,7 @@ def test_admin_condition_list(admin):  # noqa: ANN001, F811
 
 
 def test_admin_opens_two_groups(admin):  # noqa: ANN001, F811
-    from dana.models import CmRoom
+    from dana.models import CmGroup, CmRoom
 
     c, _ = admin
     cid = _ok(_adm(c, "POST", "/conditions", {"name": "[병 1]"}))["conditions"][0]["id"]
@@ -650,7 +691,8 @@ def test_admin_opens_two_groups(admin):  # noqa: ANN001, F811
         ("[큰 묶음 1] 환우 가족 모임", "open"),
     ]
     _ok(_adm(c, "POST", f"/boards/{bid}/open", {"reason": "다시 눌러도"}))
-    assert _run(lambda s: s.scalar(sa.select(sa.func.count()).select_from(CmRoom))) == 2
+    n = sa.select(sa.func.count()).select_from(CmRoom).join(CmGroup).where(CmGroup.board_id == bid)
+    assert _run(lambda s: s.scalar(n)) == 2
 
 
 @pytest.mark.scenario("UT-CMA8-01")

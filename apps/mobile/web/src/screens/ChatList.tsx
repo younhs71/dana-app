@@ -14,6 +14,8 @@ import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
 import { NoPatient } from './NoPatient'
+import { ChatGroups } from './community/ChatGroups'
+import type { CmPage } from './community/pages'
 import { useNotices } from './News'
 import { newsTitle } from '../data/newsLines'
 import { markMovePending, movePending } from '../data/transfers'
@@ -32,6 +34,8 @@ export function ChatList(props: {
   settings?: () => void
   /** 맨 아래 '다나 소식' 줄 → C12 */
   news?: () => void
+  /** 같은 병 모임 화면 열기. 모임이 닫혀 있으면 주지 않고, 줄도 없다 */
+  community?: (page: CmPage) => void
   /** 동의 안내 줄 → X7s 동의 다시 보기(그 사람) */
   consent?: (who: string) => void
 }) {
@@ -218,6 +222,7 @@ export function ChatList(props: {
           )
         })}
       </div>
+      {props.community && !edit && !app.left && <ChatGroups open={props.community} />}
       {edit && <p className="sub">순서와 숨기기는 이 폰에만 적용돼요. 숨긴 방에도 알림은 와요</p>}
       <Tabs on="C7" go={props.tab} />
     </Screen>

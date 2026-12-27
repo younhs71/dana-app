@@ -124,15 +124,18 @@
             "id": "m1",
             "kind": "patient",
             "name": "[큰 묶음 1] 환우 모임",
-            "status": "open"
+            "status": "open",
+            "want": 0
           },
           {
             "id": "m2",
             "kind": "family",
             "name": "[큰 묶음 1] 환우 가족 모임",
-            "status": "open"
+            "status": "open",
+            "want": 0
           }
-        ]
+        ],
+        "order": 0
       },
       {
         "id": "b2",
@@ -143,7 +146,23 @@
             "care": "after"
           }
         ],
-        "groups": []
+        "groups": [
+          {
+            "id": "m3",
+            "kind": "patient",
+            "name": "[큰 묶음 2] 환우 모임",
+            "status": "ready",
+            "want": 7
+          },
+          {
+            "id": "m4",
+            "kind": "family",
+            "name": "[큰 묶음 2] 환우 가족 모임",
+            "status": "ready",
+            "want": 4
+          }
+        ],
+        "order": 1
       }
     ],
     "refs": {
@@ -184,7 +203,9 @@
         "default": 0,
         "lo": 0,
         "hi": 1,
-        "switch": true
+        "switch": true,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_autocheck",
@@ -194,7 +215,9 @@
         "default": 0,
         "lo": 0,
         "hi": 1,
-        "switch": true
+        "switch": true,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_peer",
@@ -204,7 +227,9 @@
         "default": 0,
         "lo": 0,
         "hi": 1,
-        "switch": true
+        "switch": true,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_join_days",
@@ -214,7 +239,9 @@
         "default": 0,
         "lo": 0,
         "hi": 30,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_adult_age",
@@ -224,7 +251,9 @@
         "default": 20,
         "lo": 19,
         "hi": 20,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_room_active_max",
@@ -234,7 +263,9 @@
         "default": 30,
         "lo": 5,
         "hi": 100,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_active_days",
@@ -244,7 +275,9 @@
         "default": 7,
         "lo": 1,
         "hi": 30,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_room_total_max",
@@ -254,7 +287,9 @@
         "default": 100,
         "lo": 10,
         "hi": 300,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_wait_open_max",
@@ -264,7 +299,9 @@
         "default": 10,
         "lo": 2,
         "hi": 50,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_seat_idle_days",
@@ -274,7 +311,9 @@
         "default": 30,
         "lo": 7,
         "hi": 90,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_show_days",
@@ -284,7 +323,9 @@
         "default": 7,
         "lo": 1,
         "hi": 30,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_keep_days",
@@ -294,7 +335,9 @@
         "default": 90,
         "lo": 30,
         "hi": 180,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_new_days",
@@ -304,7 +347,9 @@
         "default": 0,
         "lo": 0,
         "hi": 14,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_new_msgs_max",
@@ -314,7 +359,9 @@
         "default": 20,
         "lo": 5,
         "hi": 200,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_report_fold_max",
@@ -324,7 +371,9 @@
         "default": 3,
         "lo": 2,
         "hi": 10,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_kick_votes_max",
@@ -334,7 +383,9 @@
         "default": 5,
         "lo": 3,
         "hi": 10,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_vote_member_days",
@@ -344,7 +395,9 @@
         "default": 7,
         "lo": 0,
         "hi": 60,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_vote_daily_max",
@@ -354,7 +407,9 @@
         "default": 3,
         "lo": 1,
         "hi": 10,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_vote_ban_days",
@@ -364,7 +419,9 @@
         "default": 30,
         "lo": 1,
         "hi": 180,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_return_days",
@@ -374,7 +431,9 @@
         "default": 30,
         "lo": 1,
         "hi": 180,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_ban_keep_days",
@@ -384,7 +443,9 @@
         "default": 1095,
         "lo": 180,
         "hi": 1825,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_remind_hours",
@@ -394,7 +455,9 @@
         "default": 24,
         "lo": 6,
         "hi": 72,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_name_days",
@@ -404,7 +467,9 @@
         "default": 30,
         "lo": 1,
         "hi": 180,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_edit_min",
@@ -414,7 +479,9 @@
         "default": 10,
         "lo": 0,
         "hi": 60,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_poll_sec",
@@ -424,7 +491,9 @@
         "default": 5,
         "lo": 3,
         "hi": 60,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_online_min",
@@ -434,7 +503,9 @@
         "default": 5,
         "lo": 1,
         "hi": 30,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_repeat_max",
@@ -444,7 +515,9 @@
         "default": 3,
         "lo": 2,
         "hi": 10,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_burst_max",
@@ -454,7 +527,9 @@
         "default": 15,
         "lo": 5,
         "hi": 60,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_picked_max",
@@ -464,7 +539,9 @@
         "default": 3,
         "lo": 1,
         "hi": 10,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_recheck_days",
@@ -474,7 +551,9 @@
         "default": 180,
         "lo": 30,
         "hi": 365,
-        "switch": false
+        "switch": false,
+        "staged": false,
+        "fixed": false
       }
     ]
   },

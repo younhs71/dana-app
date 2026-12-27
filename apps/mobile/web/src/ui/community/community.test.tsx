@@ -58,12 +58,12 @@ describe('모임 부품 (UT-C7c-01 · UT-CM9-01)', () => {
     for (const name of ['뒤로', '찾기', '저장함', '방 서랍']) fireEvent.click(screen.getByRole('button', { name }))
     for (const f of Object.values(go)) expect(f).toHaveBeenCalledTimes(1)
   })
-  it('세 탭은 지금 탭 하나만 표시한다', () => {
+  it('두 탭은 지금 탭 하나만 표시한다', () => {
     const go = vi.fn()
     const { container } = render(<GroupTabs on="posts" go={go} />)
     expect([...container.querySelectorAll('[aria-current]')].map((e) => e.textContent)).toEqual(['경험 나눔'])
-    fireEvent.click(screen.getByText('운영팀 안내'))
-    expect(go).toHaveBeenCalledWith('notice')
+    fireEvent.click(screen.getByText('대화'))
+    expect(go).toHaveBeenCalledWith('talk')
   })
   it('모임 줄은 상태 하나만 보이고, 안 읽은 수가 먼저다', () => {
     const row = (p: Partial<Parameters<typeof GroupRow>[0]>) => {
@@ -93,17 +93,16 @@ describe('모임 부품 (UT-C7c-01 · UT-CM9-01)', () => {
     render(<ActionRow name="alarm" title="알림" checked={false} onClick={noop} />)
     expect(screen.getByRole('switch', { name: '알림' }).getAttribute('aria-checked')).toBe('false')
   })
-  it('글 카드는 종류 · 글쓴이 · 태그 · 표시를 보인다', () => {
+  it('글 카드는 글쓴이 · 태그 · 표시를 보인다', () => {
     const post = {
-      kind: 'ask' as const,
       title: '제목',
       author: '봄날',
       role: 'family' as const,
       tags: ['서류'],
       meta: '댓글 5',
     }
-    render(<PostCard post={{ ...post, mark: 'solved' }} onClick={noop} />)
-    for (const t of ['질문', '봄날 · 가족', '#서류', '댓글 5', '풀렸어요']) expect(screen.getByText(t)).toBeTruthy()
+    render(<PostCard post={{ ...post, mark: 'picked' }} onClick={noop} />)
+    for (const t of ['봄날 · 가족', '#서류', '댓글 5', '운영팀이 고름']) expect(screen.getByText(t)).toBeTruthy()
   })
   it('보낼 수 없는 말 안내는 바로 읽어 준다', () => {
     render(<NoticeCard alert>보낼 수 없어요</NoticeCard>)

@@ -15,9 +15,12 @@ from sqlalchemy.orm import Session
 
 from .. import crypto, errors, knobs, rows
 from ..models import CmProfile
-from . import filter
-from .people import SEOUL
+from ..schema import TABLES
+from . import filter, lived, stage
+from .people import SEOUL, today
 
+# 단계마다 꼭 쓰는 칸(cm_profile_need): 1 이름 / 2 + 환자인지 가족인지(폰이 정함) / 3 + 캐릭터와 한 줄 소개
+NEED_INTRO = 3
 SHOWN = ("condition", "stage", "since", "age")
 RESERVED = ("운영팀", "운영자", "다나", "관리자", "의사", "약사")
 NAME_MIN, NAME_MAX = 2, 10
@@ -99,7 +102,6 @@ def set_name(db: Session, person_id: str, name: str) -> CmProfile:
             nickname=crypto.encrypt(keys, "cm_profile", "nickname", pid, name),
             nickname_hash=hashed,
             avatar={},
-            intro=crypto.encrypt(keys, "cm_profile", "intro", pid, ""),
         )
         db.add(p)
     elif name != read(db, p, "nickname"):
@@ -109,10 +111,28 @@ def set_name(db: Session, person_id: str, name: str) -> CmProfile:
                 if rows.now() < free:
                     raise errors.fail(errors.CM_NAME_WAIT, date=free.astimezone(SEOUL).date().isoformat())
             p.renamed_at = rows.now()
+            _tell_rename(db, person_id, read(db, p, "nickname"))
         p.nickname = crypto.encrypt(keys, "cm_profile", "nickname", p.id, name)
         p.nickname_hash = hashed
     _flush(db)
     return p
+
+
+def _tell_rename(db: Session, person_id: str, old: str) -> None:
+    """이름을 바꾸면 앉아 있는 대화방마다 한 줄. 옛 이름은 그 사람 열쇠로 암호화해 둔다"""
+    from ..models import CmMember, CmRoom
+    from . import talk
+
+    q = sa.select(CmRoom).join(CmMember, CmMember.room_id == CmRoom.id).where(CmMember.person_id == person_id)
+    for room in list(db.scalars(q)):
+        talk.add(db, room, person_id=person_id, kind="system", text=old, open_text="rename")
+
+
+def ages(db: Session, person_ids: set[str]) -> dict[str, int]:
+    """이름 옆에 보이는 나이(또래 모임만)"""
+    p = TABLES["person"]
+    q = sa.select(p.c.id, p.c.birth_year).where(p.c.id.in_(person_ids), p.c.birth_year.is_not(None))
+    return {pid: today().year - born for pid, born in db.execute(q)}
 
 
 def read(db: Session, p: CmProfile, column: str) -> str:
@@ -123,20 +143,30 @@ def read(db: Session, p: CmProfile, column: str) -> str:
 
 
 def save(
-    db: Session, person_id: str, *, name: str, avatar: dict[str, str], intro: str, shown: dict[str, str]
+    db: Session,
+    person_id: str,
+    *,
+    name: str,
+    avatar: dict[str, str],
+    intro: str,
+    shown: dict[str, str],
+    lived_codes: list[str] | None = None,
 ) -> CmProfile:
     avatar = clean_avatar(avatar)
     intro = clean(intro)
     texts = {k: clean(v) for k, v in shown.items() if clean(v)}
     for text in (intro, *texts.values()):
         require_clean(db, text)
+    if not intro and stage.value(db, "cm_profile_need") >= NEED_INTRO:
+        raise errors.fail(errors.INVALID_REQUEST, need="intro")
     p = set_name(db, person_id, name)
     keys = crypto.keys_for(db, person_id)
     p.avatar = avatar
-    p.intro = crypto.encrypt(keys, "cm_profile", "intro", p.id, intro)
+    p.intro = crypto.encrypt(keys, "cm_profile", "intro", p.id, intro) if intro else None
     for k in SHOWN:
         col = f"shown_{k}"
         setattr(p, col, crypto.encrypt(keys, "cm_profile", col, p.id, texts[k]) if k in texts else None)
+    lived.set_codes(db, p, lived_codes or [])
     db.flush()
     return p
 
@@ -147,4 +177,5 @@ def view(db: Session, p: CmProfile) -> dict:
         "avatar": p.avatar or None,
         "intro": read(db, p, "intro"),
         "shown": {k: read(db, p, f"shown_{k}") for k in SHOWN if getattr(p, f"shown_{k}") is not None},
+        "lived": lived.codes_of(db, p),
     }

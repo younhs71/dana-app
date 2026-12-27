@@ -1,0 +1,383 @@
+// @vitest-environment jsdom
+import { fireEvent, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setCommunityApi } from '../data/community/api'
+import { noteSwitches } from '../app/switches'
+import { setConditionApi } from '../data/conditionList'
+import { all, at, click, flush, has, id, row, start, tap, type } from './community.kit'
+import { phoneBack } from './render'
+
+/** 모임 대화방(COM-3, 명세 v4.109 CM4 · CMG2 · CMT2와 그 위에 열리는 것) */
+const room = (how = '', gid = 'f-0', more: Parameters<typeof start>[0] = {}) =>
+  start({ how: `joined,${how}`, from: [{ at: 'room', id: gid }], ...more })
+const said = (text: string) => [...document.querySelectorAll('.cm-said')].find((e) => e.textContent?.includes(text))!
+const hold = (text: string) => click(said(text).querySelector('.cm-hidden')!)
+const write = async (text: string, scope = 'CM4') => {
+  await type(`${scope}-composer-text`, text)
+  await tap(`${scope}-composer-send`)
+  await flush()
+}
+const gone = (call: { method: string; path: string }, method: string, end: string) =>
+  call.method === method && call.path.endsWith(end)
+
+afterEach(() => {
+  setCommunityApi(null)
+  setConditionApi(null)
+  noteSwitches({})
+  vi.useRealTimers()
+})
+
+describe('모임 대화방', () => {
+  it('UT-CM4-01: 보내면 바로 보이고 말은 하나다. 다른 사람의 새 말은 몇 초 안에 받는다', async () => {
+    const { api } = await room()
+    await write('안녕하세요')
+    expect(document.querySelectorAll('.cm-talk.mine')).toHaveLength(2)
+    expect(id('CM4-composer-text')).toHaveProperty('value', '')
+    const r = api.room('f-0')!
+    r.view.poll_sec = 0.03
+    r.messages.push({ ...r.messages[1], id: 'new', seq: 99, text: '반가워요' })
+    await click(document.querySelector('[data-testid="CM4-room-menu"]')!)
+    phoneBack()
+    expect(api.calls.filter((c) => gone(c, 'POST', '/messages'))).toHaveLength(1)
+    fireEvent(document, new Event('visibilitychange'))
+    await flush(80)
+    expect(has('반가워요')).toBe(true)
+  })
+  it('UT-CM4-03: 연결이 끊기면 다시 보내기가 붙고, 같은 번호로 다시 보낸다', async () => {
+    const { api } = await room()
+    api.fail = 'offline'
+    await write('지금 가는 중이에요')
+    expect(has('못 보냈어요')).toBe(true)
+    await tap('CM4-again')
+    await flush()
+    expect(has('못 보냈어요')).toBe(false)
+    const sent = api.calls.filter((c) => gone(c, 'POST', '/messages')).map((c) => (c.body as { id: string }).id)
+    expect(sent).toHaveLength(2)
+    expect(new Set(sent).size).toBe(1)
+    expect(api.room('f-0')!.messages.filter((m) => m.text === '지금 가는 중이에요')).toHaveLength(1)
+  })
+  it('UT-CM4-04: 상담 안내 한 줄. 스스로를 해치려는 말에는 쓴 사람에게만 전화 한 줄', async () => {
+    const { api } = await room()
+    expect(said('저희는 약').textContent).toContain('의사 · 약사와 상의해요')
+    const r = api.room('f-0')!
+    r.messages.push({ ...r.messages[2], id: 'h', seq: 50, text: '힘들어요', help: true })
+    fireEvent(document, new Event('visibilitychange'))
+    await flush()
+    expect(screen.getByText('자살예방 상담전화 109').getAttribute('href')).toBe('tel:109')
+  })
+  it('UT-CM4-05: 자리를 기다리는 사람은 몇 번째인지만 보고 말은 못 쓴다', async () => {
+    await room('waiting')
+    expect(id('CM4-waiting').textContent).toContain('대화방을 기다리고 있어요 · 3번째')
+    expect(all('CM4-composer-text')).toHaveLength(0)
+  })
+  it('글쓰기가 멈췄거나 · 방이 멈췄거나 · 나이가 지났으면 읽기만 한다', async () => {
+    for (const [how, words] of [
+      ['muted', /글쓰기가 잠깐 멈췄어요/],
+      ['paused', /운영팀이 대화방을 잠깐 멈췄어요/],
+      ['aged', /읽기만 할 수 있어요/],
+    ] as const) {
+      document.body.innerHTML = ''
+      await room(how)
+      expect(id('CM4-closed').textContent).toMatch(words)
+      expect(all('CM4-composer-text')).toHaveLength(0)
+      expect(has('첫 입원 때 뭘 챙기셨어요?')).toBe(true)
+    }
+  })
+  it('약속 문구가 바뀌면 다시 읽고 이어 쓴다', async () => {
+    await room('again')
+    await tap('CM4-agree-again')
+    await flush()
+    expect(at()).toBe('CM2')
+  })
+  it('UT-CM4x-01: 보낼 수 없는 말은 한 줄로 알리고 쓰던 글이 남는다', async () => {
+    const { api } = await room()
+    await write('제 번호는 [전화번호]예요')
+    expect(has('모임 약속에 맞지 않는 말이 있어 보낼 수 없어요.')).toBe(true)
+    expect(id('CM4-composer-text')).toHaveProperty('value', '제 번호는 [전화번호]예요')
+    expect(api.room('f-0')!.messages).toHaveLength(4)
+    expect(has('못 보냈어요')).toBe(false)
+  })
+  it('UT-CMT2-01: 또래 방은 나이를 보이고 만남과 연락처를 먼저 말한다', async () => {
+    await start({ how: 'teen,joined', from: [{ at: 'room', id: 'teen' }] })
+    expect(at()).toBe('CMT2')
+    expect(has('따로 만나자거나 연락처를 묻는 사람은 바로 신고해 주세요')).toBe(true)
+    expect(said('첫 입원 때').textContent).toContain('17살')
+    expect(document.body.textContent).not.toMatch(/· (환자|가족)/)
+  })
+})
+
+describe('길게 누르기', () => {
+  it('UT-CM9-01: 공감은 한 가지만, 답글은 원래 말을 달고, 저장하면 저장함에 모인다', async () => {
+    const { api } = await room()
+    await hold('첫 입원 때')
+    await tap('CM9-react-feel')
+    await flush()
+    await hold('첫 입원 때')
+    await tap('CM9-react-cheer')
+    await flush()
+    const m = () => api.room('f-0')!.messages[1]
+    expect(m().mine).toBe('cheer')
+    expect(Object.values(m().reactions).reduce((a, b) => a! + b!, 0)).toBe(1)
+    await hold('첫 입원 때')
+    await tap('CM9-action-reply')
+    await write('저도 궁금해요')
+    expect(said('저도 궁금해요').textContent).toContain('도토리 · 첫 입원 때 뭘 챙기셨어요?')
+    await hold('첫 입원 때')
+    await tap('CM9-action-save')
+    await flush()
+    await tap('CM4-room-saved')
+    await flush()
+    expect(row('CM4b-line', '첫 입원 때')).toBeTruthy()
+  })
+  it('UT-CM9-02: 가린 사람의 말은 나에게만 안 보이고, 사람들에서 다시 본다', async () => {
+    await room()
+    await hold('저희는 약')
+    await tap('CM9-action-hide')
+    await flush()
+    expect(has(/저희는 약/)).toBe(false)
+    await tap('CM4-room-menu')
+    await tap('CM4d-people')
+    await flush()
+    await tap('CM4m-unhide')
+    await flush()
+    await tap('CM4m-back')
+    expect(has(/저희는 약/)).toBe(true)
+  })
+  it('UT-CM9me-01 · 02: 고치기는 10분 안에만. 지우기는 한 번 묻고 자리는 남는다', async () => {
+    const { api } = await room()
+    api.room('f-0')!.messages[2].at = new Date(Date.now() - 11 * 60_000).toISOString()
+    fireEvent(document, new Event('visibilitychange'))
+    await flush()
+    await hold('저는 서류')
+    expect(all('CM9me-action-edit')).toHaveLength(0)
+    phoneBack()
+    await flush()
+    await write('고칠 말')
+    await hold('고칠 말')
+    await tap('CM9me-action-edit')
+    await write('고친 말')
+    expect(said('고친 말').textContent).toContain('고침')
+    expect(all('CM4-aim-off')).toHaveLength(0)
+    await hold('고친 말')
+    await tap('CM9me-action-remove')
+    expect(has('고친 말')).toBe(true)
+    await tap('CM9me-next')
+    await flush()
+    expect(has('지운 말이에요')).toBe(true)
+  })
+  it('UT-CM9r-01: 공감한 사람을 종류마다 본다', async () => {
+    await room()
+    await click(screen.getByLabelText('공감해요 3명'))
+    await flush()
+    expect(has('공감한 사람 4명')).toBe(true)
+    await tap('CM9r-chip-thanks')
+    expect(all('CM9r-person')).toHaveLength(1)
+  })
+  it('UT-CM4c-01: 사람 소개에는 그 사람이 켠 칸만', async () => {
+    await room()
+    await click(screen.getByLabelText('도토리 소개 보기'))
+    await flush()
+    const card = document.querySelector('.cm-profile')!
+    expect([...card.querySelectorAll('dt')].map((e) => e.textContent)).toEqual(['진단 받은 지'])
+  })
+  it('UT-CMG4q-01: 누구의 진료인지 고르고 내가 쓴 물음만 담는다', async () => {
+    const { ctx, cared, api } = await room('', 'f-0', { kids: 2 })
+    await hold('저희는 약')
+    await tap('CM9-action-visit')
+    expect(at()).toBe('CMG4q')
+    const before = api.calls.length
+    await type('CMG4q-body', '약 먹는 때를 바꿔도 되나요?')
+    await tap('CMG4q-next')
+    expect(at()).toBe('CMG4q') // 아직 누구인지 안 골랐다
+    await tap(`CMG4q-chip-${cared[1]}`)
+    await tap('CMG4q-next')
+    await flush()
+    const saved = (await ctx.store.select('visit_sheet_question', {})) as Record<string, unknown>[]
+    expect(saved.map((q) => [q.person_id, q.body])).toEqual([[cared[1], '약 먹는 때를 바꿔도 되나요?']])
+    expect(JSON.stringify(saved)).not.toMatch(/저희는|봄날/)
+    expect(api.calls.slice(before).some((c) => c.method !== 'GET')).toBe(false)
+    expect(has('의사에게 물어볼 것에 담았어요')).toBe(true)
+  })
+})
+
+describe('＋ · 이모티콘 · 오늘의 질문 · 불빛', () => {
+  it('UT-CM5-01: 먼저 겪은 분께 묻기는 2단계부터. 나중 셋은 안 눌린다', async () => {
+    await room()
+    await tap('CM4-composer-plus')
+    expect(all('CM5-lived')).toHaveLength(0)
+    for (const k of ['photo', 'file', 'vote']) expect(id(`CM5-${k}`)).toHaveProperty('disabled', true)
+    document.body.innerHTML = ''
+    await room('two')
+    await tap('CM4-composer-plus')
+    expect(id('CM5-lived')).toHaveProperty('disabled', false)
+  })
+  it('UT-CM5t-01: 시작 문장은 입력창에만 들어간다', async () => {
+    const { api } = await room()
+    await tap('CM4-composer-plus')
+    await tap('CM5-starters')
+    await click(row('CM5t-line', '오늘 진료 다녀왔어요'))
+    expect(id('CM4-composer-text')).toHaveProperty('value', '오늘 진료 다녀왔어요')
+    expect(api.room('f-0')!.messages).toHaveLength(4)
+  })
+  it('UT-CM5e-01: 이모티콘은 바로 보내지고, 자주 쓰는 칸은 이 폰에서 센다', async () => {
+    const { api } = await room()
+    await tap('CM4-composer-emoticon')
+    await flush()
+    await tap('CM5e-emoticon-s-2')
+    await flush()
+    expect(api.room('f-0')!.messages[4]).toMatchObject({ kind: 'sticker', sticker_id: 's-2' })
+    expect(screen.getByLabelText('이모티콘 고마워요')).toBeTruthy()
+    await tap('CM4-composer-emoticon')
+    await tap('CM4-composer-emoticon')
+    await tap('CM5e-chip-often')
+    expect(all('CM5e-emoticon-s-2')).toHaveLength(1)
+    expect(api.calls.some((c) => /often|used/.test(JSON.stringify(c)))).toBe(false)
+  })
+  it('UT-CMG5-01: 앞둔 일과 궁금한 것을 적어 올린다. 하루 한 번을 넘으면 그 자리에서 알린다', async () => {
+    const { api } = await room('two')
+    const open = async () => {
+      await tap('CM4-composer-plus')
+      await tap('CM5-lived')
+    }
+    await open()
+    await tap('CMG5-next')
+    expect(at()).toBe('CMG5')
+    await tap('CMG5-pick-admit')
+    await type('CMG5-text', '무엇을 챙겨 가면 좋을까요?')
+    await tap('CMG5-next')
+    await flush()
+    expect(api.calls.filter((c) => gone(c, 'POST', '/messages'))[0].body).toMatchObject({ lived: 'admit' })
+    expect(has('무엇을 챙겨 가면 좋을까요?')).toBe(true)
+    await open()
+    await tap('CMG5-back')
+    await flush()
+    await open()
+    await tap('CMG5-pick-admit')
+    await type('CMG5-text', '하나 더요')
+    api.fail = { status: 429, data: { code: 'CMU0013' } }
+    await tap('CMG5-next')
+    await flush()
+    expect(has('조금 쉬었다가 보내 주세요')).toBe(true)
+    expect(id('CMG5-text')).toHaveProperty('value', '하나 더요')
+  })
+  it('UT-CMG2a-01: 오늘의 질문에 답하면 질문에 붙고 답한 수가 는다. 질문이 없으면 카드가 없다', async () => {
+    const { api } = await room('', 'all')
+    expect(id('CMG2a-question').textContent).toContain('4명이 답했어요')
+    await tap('CMG2a-answer')
+    await write('알람을 두 번 맞춰요', 'CMG2')
+    await flush()
+    expect(api.room('all')!.messages[4].question_id).toBe('q-1')
+    expect(id('CMG2a-question').textContent).toContain('5명이 답했어요')
+    document.body.innerHTML = ''
+    await room('quiet', 'all')
+    expect(all('CMG2a-question')).toHaveLength(0)
+  })
+  it('UT-CMG3s-01: 불빛은 누를 때만 켜지고 약 기록을 보내지 않는다. 줄은 이 폰에서만 숨긴다', async () => {
+    const { api } = await room('', 'all')
+    expect(all('CMG3-card')).toHaveLength(0)
+    await tap('CMG2a-light')
+    expect(at()).toBe('CMG3s')
+    expect(has('오늘 24명이 같이 챙겼어요')).toBe(true)
+    await tap('CMG3s-next')
+    await flush()
+    expect(id('CMG3-card').textContent).toContain('오늘 24명이')
+    expect(api.calls.find((c) => gone(c, 'PUT', '/light'))!.body).toEqual({ on: true })
+    await tap('CMG3-off')
+    await flush()
+    await tap('CMG2a-light')
+    await tap('CMG3s-hide')
+    expect(all('CMG2a-light')).toHaveLength(0)
+    const n = api.calls.length
+    await tap('CMG2-room-menu')
+    await tap('CM4d-action-light')
+    phoneBack()
+    await flush()
+    expect(all('CMG2a-light')).toHaveLength(1)
+    expect(api.calls.slice(n).every((c) => c.method === 'GET')).toBe(true)
+  })
+  it('UT-CMG3-01: 사람이 적으면 수도 불빛 개수도 안 보인다', async () => {
+    await room('few,lit', 'all')
+    expect(id('CMG3-card').textContent).toContain('같이 챙기고 있어요')
+    expect(id('CMG3-card').textContent).not.toMatch(/\d/)
+    expect(document.querySelectorAll('.cm-lights i')).toHaveLength(1)
+  })
+})
+
+describe('방 서랍 · 찾기 · 저장함', () => {
+  it('UT-CM4d-01: 줄마다 적힌 곳으로 가고, 알림은 이 모임만 바뀐다', async () => {
+    const { api } = await room()
+    await tap('CM4-room-menu')
+    await flush()
+    await tap('CM4d-action-notify')
+    await flush()
+    expect(api.room('f-0')!.view.notify).toBe(false)
+    expect(id('CM4d-action-notify').getAttribute('aria-checked')).toBe('false')
+    await tap('CM4d-action-promise')
+    expect(has('약을 바꾸거나 끊으라고 권하지 않아요')).toBe(true)
+    phoneBack()
+    await flush()
+    await tap('CM4-room-menu')
+    await tap('CM4d-action-intro')
+    await flush()
+    expect(at()).toBe('CM3')
+    expect(id('CM3-name')).toHaveProperty('value', '햇살')
+  })
+  it('UT-CM4n-01: 내 폰에서 보이는 이름은 방 머리와 목록에만, 서버로 안 간다', async () => {
+    const { api } = await room()
+    const n = api.calls.length
+    await tap('CM4-room-menu')
+    await tap('CM4d-action-name')
+    await type('CM4n-name', '우리 모임')
+    await tap('CM4n-next')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('우리 모임')
+    expect(JSON.stringify(api.calls.slice(n))).not.toContain('우리 모임')
+    await tap('CM4-back')
+    await flush(40)
+    expect(has('우리 모임')).toBe(true)
+  })
+  it('UT-CM4o-01: 나가기는 한 번 묻고, 다시 들어오려면 조건부터', async () => {
+    const { api } = await room()
+    await tap('CM4-room-menu')
+    await tap('CM4d-action-leave')
+    expect(has(/90일 뒤에 지워져요/)).toBe(true)
+    await tap('CM4o-side')
+    expect(api.groups[1].mine).not.toBeNull()
+    await tap('CM4-room-menu')
+    await tap('CM4d-action-leave')
+    await tap('CM4o-next')
+    await flush(40)
+    expect(api.groups[1].mine).toBeNull()
+    expect(api.profile).not.toBeNull()
+  })
+  it('UT-CM4s-01: 두 글자부터 찾고, 찾은 말의 앞뒤로 간다', async () => {
+    const { api } = await room()
+    await tap('CM4-room-search')
+    await type('CM4s-search', '입')
+    await flush(500)
+    expect(api.calls.some((c) => c.path.endsWith('/search'))).toBe(false)
+    await type('CM4s-search', '입원 준비')
+    await flush(500)
+    expect(all('CM4s-hit')).toHaveLength(3)
+    expect(has('여기부터 7일이 지난 대화예요')).toBe(true)
+    expect([...document.querySelectorAll('mark')].map((e) => e.textContent)).toContain('입원 준비')
+    await tap('CM4s-chip-week')
+    await flush(500)
+    expect(all('CM4s-hit')).toHaveLength(1)
+    // 찾는 말은 주소가 아니라 본문으로만 간다(서버 기록에 안 남게)
+    expect(api.calls.some((c) => c.path.includes('입원') || c.path.includes('%'))).toBe(false)
+    await click(all('CM4s-hit')[0])
+    await flush()
+    expect(at()).toBe('CM4a')
+    await tap('CM4a-now')
+    expect(at()).toBe('CM4')
+  })
+  it('UT-CM4b-01: 저장함에서 하나를 뺀다', async () => {
+    await room()
+    await tap('CM4-room-saved')
+    await flush()
+    const n = all('CM4b-line').length
+    await click(all('CM4b-out')[0])
+    await flush()
+    expect(all('CM4b-line')).toHaveLength(n - 1)
+  })
+})

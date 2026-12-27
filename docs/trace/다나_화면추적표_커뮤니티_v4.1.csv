@@ -1,7 +1,7 @@
 ﻿화면ID,제목,프로그램ID,구분,묶음,구현 파일(착수 때 확정),시험 시나리오,자동,에뮬레이터,실기기,그림,기준 그림 승인일,비고
-C7n,대화 목록 · 병을 아직 안 골랐을 때,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7n-01,1,0,0,B4 v4.110,,
-C7c,대화 목록 · 내 병 모임,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7c-01 · UT-C7c-02 · UT-C7c-03 · UT-C7c-04 · UT-C7c-05 · UT-C7c-06 · UT-C7c-07,7,0,0,B4 v4.110,,
-C7ct,대화 목록 · 14~19살,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7ct-01,1,0,0,B4 v4.110,,
+C7n,대화 목록 · 병을 아직 안 골랐을 때,APP-C7,신규,COM-2,src/screens/community/ChatGroups.tsx,UT-C7n-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+C7c,대화 목록 · 내 병 모임,APP-C7,신규,COM-2,src/screens/community/ChatGroups.tsx,UT-C7c-01 · UT-C7c-02 · UT-C7c-03 · UT-C7c-04 · UT-C7c-05 · UT-C7c-06 · UT-C7c-07,7,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+C7ct,대화 목록 · 14~19살,APP-C7,신규,COM-2,src/screens/community/ChatGroups.tsx,UT-C7ct-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
 OP7,병 이름 (처음 시작),APP-OP7,수정,COM-2,src/screens/Onboarding.tsx(newOP7) · community/ConditionPick.tsx,UT-OP7-01 · UT-OP7-02 · UT-OP7-03 · UT-OP7-04 · UT-OP7-05 · US-COM-01,5,0,1,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
 OP7k,병 이름 · 아이 · 청소년 나이대,APP-OP7,신규,COM-2,src/screens/Onboarding.tsx,UT-OP7k-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
 OP7s,병 이름 찾기 · 찾은 결과,APP-OP7s,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7s-01 · UT-OP7s-02 · UT-OP7s-03 · UT-OP7s-04 · US-COM-07,4,0,1,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
@@ -10,41 +10,41 @@ OP7q,지금 어떤 때인가요 · 치료 상황,APP-OP7q,신규,COM-2,src/scree
 X7h,병 이름 (내 정보),APP-X7h,수정,COM-2,src/screens/community/MyConditions.tsx,UT-X7h-01 · UT-X7h-02,2,0,0,B4 v4.99,,"12/28 만듦(PR 451, 꺼 둠)"
 CMD1,병 고르기 · 큰 묶음,APP-CMD1,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD1-01 · UT-CMD1-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
 CMD2,병 고르기 · 병 이름,APP-CMD2,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD2-01 · UT-CMD2-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
-CM1,모임 찾기,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1-01,1,0,0,B4 v4.110,,
-CM1f,모임 찾기 · 대화방이 꽉 찼을 때,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1f-01,1,0,0,B4 v4.110,,
-CM1r,모임 요청하기,APP-CM1r,신규,COM-2,src/screens/community/Request.tsx,UT-CM1r-01,1,0,0,B4 v4.99,,
-CM1w,모임 요청 · 보낸 뒤,APP-CM1r,신규,COM-2,src/screens/community/Request.tsx,UT-CM1w-01,1,0,0,B4 v4.99,,
-CM2,들어가기 전에 · 조건이 맞을 때,APP-CM2,신규,COM-2,src/screens/community/Entry.tsx,UT-CM2-01 · US-COM-02,1,0,1,B4 v4.110,,
-CM2x,들어가기 전에 · 조건이 안 맞을 때,APP-CM2,신규,COM-2,src/screens/community/Entry.tsx,UT-CM2x-01 · UT-CM2x-02 · UT-CM2x-03,3,0,0,B4 v4.110,,
-CM2b,들어가기 전에 · 태어난 해가 없을 때,APP-CM2,신규,COM-2,src/screens/community/Entry.tsx,UT-CM2b-01,1,0,0,B4 v4.110,,
-CMG1,모두의 방 들어가기,APP-CMG1,신규,COM-2,src/screens/community/Entry.tsx,UT-CMG1-01,1,0,0,B4 v4.110,,
-CMT1,또래 방 들어가기,APP-CMG1,신규,COM-2,src/screens/community/Entry.tsx,UT-CMT1-01,1,0,0,B4 v4.110,,
-CM3,내 소개,APP-CM3,신규,COM-2,src/screens/community/Intro.tsx,UT-CM3-01 · UT-CM3-02 · UT-CM3-03 · UT-CM3-04,4,0,0,B4 v4.110,,
-CM3c,캐릭터 꾸미기,APP-CM3,신규,COM-2,src/screens/community/Intro.tsx,UT-CM3c-01,1,0,0,B4 v4.99,,
-CM3p,이렇게 소개돼요,APP-CM3,신규,COM-2,src/screens/community/Intro.tsx,UT-CM3p-01,1,0,0,B4 v4.99,,
-CM4,모임 대화방,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4-01 · UT-CM4-02 · UT-CM4-03 · UT-CM4-04 · UT-CM4-05 · US-COM-03,5,0,1,B4 v4.110,,
-CMG2,다나 모두의 방,APP-CMG2,신규,COM-3,src/screens/community/Room.tsx · DailyCard.tsx,UT-CMG2-01,1,0,0,B4 v4.110,,
-CMG2a,모두의 방 · 오늘의 질문,APP-CMG2,신규,COM-3,src/screens/community/Room.tsx · DailyCard.tsx,UT-CMG2a-01,1,0,0,B4 v4.110,,
-CMG3s,같이 챙기기 · 켜기 전,APP-CMG3,신규,COM-3,src/screens/community/Lights.tsx,UT-CMG3s-01,1,0,0,B4 v4.110,,
-CMG3,같이 챙기는 방,APP-CMG3,신규,COM-3,src/screens/community/Lights.tsx,UT-CMG3-01 · UT-CMG3-02,2,0,0,B4 v4.110,,
-CMT2,다나 또래 방,APP-CMG2,신규,COM-3,src/screens/community/Room.tsx · DailyCard.tsx,UT-CMT2-01,1,0,0,B4 v4.110,,
-CM9,남의 말 길게 누르기,APP-CM9,신규,COM-3,src/screens/community/MessageSheet.tsx,UT-CM9-01 · UT-CM9-02,2,0,0,B4 v4.110,,
-CM9me,내 말 길게 누르기,APP-CM9,신규,COM-3,src/screens/community/MessageSheet.tsx,UT-CM9me-01 · UT-CM9me-02,2,0,0,B4 v4.110,,
-CM9r,공감한 사람 보기,APP-CM9,신규,COM-3,src/screens/community/MessageSheet.tsx,UT-CM9r-01,1,0,0,B4 v4.110,,
-CMG4q,진료 때 물어보기,APP-CMG4q,신규,COM-3,src/screens/community/AskVisit.tsx,UT-CMG4q-01,1,0,0,B4 v4.110,,
-CM5,＋ 버튼,APP-CM5,신규,COM-3,src/screens/community/RoomTools.tsx,UT-CM5-01,1,0,0,B4 v4.110,,
-CM5t,시작 문장,APP-CM5,신규,COM-3,src/screens/community/RoomTools.tsx,UT-CM5t-01,1,0,0,B4 v4.110,,
-CM5e,이모티콘,APP-CM5,신규,COM-3,src/screens/community/RoomTools.tsx,UT-CM5e-01,1,0,0,B4 v4.110,,
-CMG5,먼저 겪은 분께 묻기 · 2단계부터,APP-CMG5,신규,COM-3,src/screens/community/Lived.tsx,UT-CMG5-01,1,0,0,B4 v4.110,,
+CM1,모임 찾기,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM1f,모임 찾기 · 대화방이 꽉 찼을 때,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1f-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM1r,모임 요청하기,APP-CM1r,신규,COM-2,src/screens/community/Request.tsx,UT-CM1r-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM1w,모임 요청 · 보낸 뒤,APP-CM1r,신규,COM-2,src/screens/community/Request.tsx,UT-CM1w-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM2,들어가기 전에 · 조건이 맞을 때,APP-CM2,신규,COM-2,src/screens/community/Entry.tsx,UT-CM2-01 · US-COM-02,1,0,1,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM2x,들어가기 전에 · 조건이 안 맞을 때,APP-CM2,신규,COM-2,src/screens/community/Entry.tsx,UT-CM2x-01 · UT-CM2x-02 · UT-CM2x-03,3,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM2b,들어가기 전에 · 태어난 해가 없을 때,APP-CM2,신규,COM-2,src/screens/community/Entry.tsx,UT-CM2b-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG1,모두의 방 들어가기,APP-CMG1,신규,COM-2,src/screens/community/Entry.tsx,UT-CMG1-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMT1,또래 방 들어가기,APP-CMG1,신규,COM-2,src/screens/community/Entry.tsx,UT-CMT1-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM3,내 소개,APP-CM3,신규,COM-2,src/screens/community/Intro.tsx,UT-CM3-01 · UT-CM3-02 · UT-CM3-03 · UT-CM3-04,4,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM3c,캐릭터 꾸미기,APP-CM3,신규,COM-2,src/screens/community/Intro.tsx,UT-CM3c-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM3p,이렇게 소개돼요,APP-CM3,신규,COM-2,src/screens/community/Intro.tsx,UT-CM3p-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4,모임 대화방,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4-01 · UT-CM4-02 · UT-CM4-03 · UT-CM4-04 · UT-CM4-05 · US-COM-03,5,0,1,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG2,다나 모두의 방,APP-CMG2,신규,COM-3,src/screens/community/Room.tsx · DailyCard.tsx,UT-CMG2-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG2a,모두의 방 · 오늘의 질문,APP-CMG2,신규,COM-3,src/screens/community/Room.tsx · DailyCard.tsx,UT-CMG2a-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG3s,같이 챙기기 · 켜기 전,APP-CMG3,신규,COM-3,src/screens/community/Lights.tsx,UT-CMG3s-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG3,같이 챙기는 방,APP-CMG3,신규,COM-3,src/screens/community/Lights.tsx,UT-CMG3-01 · UT-CMG3-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMT2,다나 또래 방,APP-CMG2,신규,COM-3,src/screens/community/Room.tsx · DailyCard.tsx,UT-CMT2-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM9,남의 말 길게 누르기,APP-CM9,신규,COM-3,src/screens/community/MessageSheet.tsx,UT-CM9-01 · UT-CM9-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM9me,내 말 길게 누르기,APP-CM9,신규,COM-3,src/screens/community/MessageSheet.tsx,UT-CM9me-01 · UT-CM9me-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM9r,공감한 사람 보기,APP-CM9,신규,COM-3,src/screens/community/MessageSheet.tsx,UT-CM9r-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG4q,진료 때 물어보기,APP-CMG4q,신규,COM-3,src/screens/community/AskVisit.tsx,UT-CMG4q-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM5,＋ 버튼,APP-CM5,신규,COM-3,src/screens/community/RoomTools.tsx,UT-CM5-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM5t,시작 문장,APP-CM5,신규,COM-3,src/screens/community/RoomTools.tsx,UT-CM5t-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM5e,이모티콘,APP-CM5,신규,COM-3,src/screens/community/RoomTools.tsx,UT-CM5e-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CMG5,먼저 겪은 분께 묻기 · 2단계부터,APP-CMG5,신규,COM-3,src/screens/community/Lived.tsx,UT-CMG5-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
 CMG5a,부탁을 받은 사람 · 2단계부터,APP-CMG5a,신규,COM-6,src/screens/community/Lived.tsx,UT-CMG5a-01,1,0,0,B4 v4.110,,
-CM4d,방 서랍,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4d-01 · US-COM-04,1,0,1,B4 v4.110,,
-CM4m,사람들,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4m-01,1,0,0,B4 v4.99,,
-CM4c,사람 소개,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4c-01,1,0,0,B4 v4.110,,
-CM4n,내 폰에서 보이는 이름,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4n-01,1,0,0,B4 v4.110,,
-CM4o,모임에서 나가기,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4o-01,1,0,0,B4 v4.110,,
-CM4s,대화 찾기,APP-CM4s,신규,COM-3,src/screens/community/Search.tsx,UT-CM4s-01,1,0,0,B4 v4.99,,
-CM4b,내 저장함,APP-CM4s,신규,COM-3,src/screens/community/Search.tsx,UT-CM4b-01,1,0,0,B4 v4.99,,
-CM4x,보낼 수 없는 말,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4x-01 · UT-CM4x-02 · UT-CM4x-03 · UT-CM4x-04,4,0,0,B4 v4.110,,
+CM4d,방 서랍,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4d-01 · US-COM-04,1,0,1,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4m,사람들,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4m-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4c,사람 소개,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4c-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4n,내 폰에서 보이는 이름,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4n-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4o,모임에서 나가기,APP-CM4d,신규,COM-3,src/screens/community/Drawer.tsx,UT-CM4o-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4s,대화 찾기,APP-CM4s,신규,COM-3,src/screens/community/Search.tsx,UT-CM4s-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4b,내 저장함,APP-CM4s,신규,COM-3,src/screens/community/Search.tsx,UT-CM4b-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
+CM4x,보낼 수 없는 말,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4x-01 · UT-CM4x-02 · UT-CM4x-03 · UT-CM4x-04,4,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
 CM4r,'글로 남겨 주세요' 부탁을 받았을 때,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4r-01,1,0,0,B4 v4.110,,
 CM6,경험 나눔,APP-CM6,신규,COM-4,src/screens/community/Posts.tsx,UT-CM6-01 · UT-CM6-02 · UT-CM6-03,3,0,0,B4 v4.110,,
 CM12w,겪은 이야기 쓰기,APP-CM12,신규,COM-4,src/screens/community/Write.tsx,UT-CM12w-01 · UT-CM12w-02 · UT-CM12w-03,3,0,0,B4 v4.110,,
