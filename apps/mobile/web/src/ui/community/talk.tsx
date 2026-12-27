@@ -23,7 +23,7 @@ const HOLD_MS = 450
 const MOVE_PX = 10
 
 /** 길게 누르기. 안드로이드의 길게 누르기(contextmenu)와 겹쳐도 한 번만 부른다 */
-function useHold(onHold?: () => void) {
+export function useHold(onHold?: () => void) {
   const timer = useRef<number | undefined>(undefined)
   const from = useRef<[number, number]>([0, 0])
   const fired = useRef(false)
@@ -62,10 +62,12 @@ function useHold(onHold?: () => void) {
  * 길게 누르면 onHold — 길게 누를 수 없는 사람(화면 읽기 · 자판)을 위해 같은 일을 하는 숨은 버튼을 함께 둔다.
  */
 export function Bubble(props: {
-  from?: CmPerson
+  from?: CmPerson | 'team'
+  /** 이모티콘처럼 말풍선 면 없이 */
+  bare?: boolean
   time: string
   /** 답글이면 위에 붙는 원래 말. 누르면 원래 말로 */
-  quote?: { nickname: string; text: string; onClick: () => void }
+  quote?: { nickname: string; text: string; onClick?: () => void }
   reactions?: { id: ReactionId; count: number; mine?: boolean }[]
   onReactions?: () => void
   onPerson?: () => void
@@ -77,7 +79,12 @@ export function Bubble(props: {
   const { from, quote } = props
   return (
     <div className={from ? 'cm-talk' : 'cm-talk mine'} data-testid={id}>
-      {from && (
+      {from === 'team' && (
+        <span className="cm-mark small">
+          <CmIcon name="megaphone" size={18} />
+        </span>
+      )}
+      {from && from !== 'team' && (
         <button className="cm-face" aria-label={`${from.nickname} 소개 보기`} onClick={props.onPerson}>
           <Avatar value={from.avatar} />
         </button>
@@ -85,13 +92,19 @@ export function Bubble(props: {
       <div className="cm-talk-main">
         {from && (
           <span className="cm-name">
-            <b>{from.nickname}</b> · {personTag(from)}
+            {from === 'team' ? (
+              <b>다나 운영팀</b>
+            ) : (
+              <>
+                <b>{from.nickname}</b> · {personTag(from)}
+              </>
+            )}
           </span>
         )}
-        <div className={from ? 'bubble yo' : 'bubble me'} {...hold}>
+        <div className={props.bare ? 'cm-bare' : from ? 'bubble yo' : 'bubble me'} {...hold}>
           {quote && (
-            <button className="cm-quote" onClick={quote.onClick}>
-              {quote.nickname} · {quote.text}
+            <button className="cm-quote" disabled={!quote.onClick} onClick={quote.onClick}>
+              {quote.nickname ? `${quote.nickname} · ${quote.text}` : quote.text}
             </button>
           )}
           {props.children}
@@ -134,7 +147,7 @@ export function JoinCard(props: { person: CmPerson; intro: string }) {
       <Avatar value={props.person.avatar} size={36} />
       <span className="cm-grow">
         <b>{props.person.nickname}</b> · {personTag(props.person)} 님이 들어왔어요
-        <small>{props.intro}</small>
+        {props.intro && <small>{props.intro}</small>}
       </span>
     </div>
   )
@@ -167,6 +180,8 @@ export function Composer(props: {
   value: string
   onChange: (v: string) => void
   onSend: () => void
+  /** 다른 곳에서 글 칸으로 보낼 때 쓰는 id */
+  id?: string
   placeholder?: string
   /** 보내는 중이거나 쓰기가 멈춤 */
   busy?: boolean
@@ -199,6 +214,7 @@ export function Composer(props: {
           placeholder={label}
           maxLength={props.maxLength}
           value={props.value}
+          id={props.id}
           data-testid={`${id}-text`}
           onChange={(e) => props.onChange(e.target.value)}
         />
@@ -228,7 +244,13 @@ export function Composer(props: {
   )
 }
 
-export type Emoticon = { id: string; label: string; avatar: AvatarValue }
+/** 처음 이모티콘은 캐릭터 코드(avatar), 나중에 올린 것은 그림(image) */
+export type Emoticon = { id: string; label: string; avatar?: AvatarValue; image?: string }
+export function EmoticonFace(props: { item: Emoticon; size: number }) {
+  const { avatar, image, label } = props.item
+  if (image) return <img src={image} width={props.size} height={props.size} alt={label} />
+  return avatar ? <Avatar value={avatar} size={props.size} /> : null
+}
 /** 이모티콘 고르는 칸(CM5e) */
 export function EmoticonGrid(props: { items: Emoticon[]; onPick: (e: Emoticon) => void }) {
   const id = useTestId('emoticon')
@@ -236,7 +258,7 @@ export function EmoticonGrid(props: { items: Emoticon[]; onPick: (e: Emoticon) =
     <div className="cm-emoticons">
       {props.items.map((e) => (
         <button key={e.id} data-testid={`${id}-${e.id}`} onClick={() => props.onPick(e)}>
-          <Avatar value={e.avatar} size={54} />
+          <EmoticonFace item={e} size={54} />
           {e.label}
         </button>
       ))}

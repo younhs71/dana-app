@@ -3,6 +3,7 @@ import { useApp } from '../../app/context'
 import { bandOf, useConditionList } from '../conditionList'
 import { parseConds, readNotes } from '../personConditions'
 import type { MyConds } from './groupPick'
+import { noteUnread } from './unread'
 import { loadGroups, type GroupList } from './groups'
 
 /** 이 폰이 고른 병: 환자 폰은 내 병, 보호자 폰은 챙기는 환자의 병 */
@@ -32,7 +33,9 @@ export function useGroups(on = true): {
   const [failed, setFailed] = useState<unknown>(null)
   const reload = useCallback(async () => {
     try {
-      set(await loadGroups())
+      const got = await loadGroups()
+      set(got)
+      noteUnread(got)
       setFailed(null)
     } catch (e) {
       setFailed(e)

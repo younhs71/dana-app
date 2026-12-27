@@ -11,11 +11,16 @@ import { ConditionAdd } from './ConditionPick'
 const diagnosed = (year: number) => `${year}년 진단 · ${Math.max(0, nowDate().getFullYear() - year)}년 됐어요`
 
 /** X7h 병 이름 · 처음 진단받은 해(서버에 암호화해 저장, 12/5 팀장). 진료 한 장에 함께 적힌다. 더하기는 CMD1에서 고른다 */
-export function MyConditions(props: { person: Row; canEdit: boolean; onBack: () => void }) {
+export function MyConditions(props: {
+  person: Row
+  canEdit: boolean
+  onBack: () => void
+  /** 바로 고르기부터(C7n 병 고르기). 고르면 온 곳으로 */ pick?: boolean
+}) {
   const app = useApp()
   const who = String(props.person.id)
   const list = parseConds(props.person.conditions)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(Boolean(props.pick))
   const [yearOf, setYearOf] = useState<number | null>(null)
   const THIS_YEAR = nowDate().getFullYear()
   async function save(next: Cond[], notes = readNotes(who)) {
@@ -29,10 +34,11 @@ export function MyConditions(props: { person: Row; canEdit: boolean; onBack: () 
         birthYear={Number(props.person.birth_year) || null}
         conds={list}
         notes={readNotes(who)}
-        onClose={() => setAdding(false)}
+        onClose={props.pick ? props.onBack : () => setAdding(false)}
         onDone={async (next) => {
           await save(next.conds, next.notes)
-          setAdding(false)
+          if (props.pick) props.onBack()
+          else setAdding(false)
         }}
       />
     )

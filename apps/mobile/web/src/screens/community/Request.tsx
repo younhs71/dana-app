@@ -29,7 +29,12 @@ export function RequestGroup(props: CmNav & { toList: () => void }) {
       .catch((e) => setWhy(errorText(e)))
   }, [])
   const needName = list !== null && !list.profile
-  const lack = name.length < 2 ? '병 이름을 적어 주세요' : needName && nickname.trim().length < 2 ? '모임에서 쓸 이름을 적어 주세요' : ''
+  const lack =
+    name.length < 2
+      ? '병 이름을 적어 주세요'
+      : needName && nickname.trim().length < 2
+        ? '모임에서 쓸 이름을 적어 주세요'
+        : ''
   const near = list && boardGroupFor(list, mine, name)
 
   async function send() {

@@ -1,11 +1,23 @@
 import type { ApiRequest, ApiResponse } from '../../api/client'
 import type { Call } from './api'
-import type { CmGroup, CmRole, Entry, EntryCheck, GroupKind, GroupList, GroupRequest, MyProfile, Profile } from './groups'
+import { demoRoom, roomRoutes, type DemoRoom } from './demoRoom'
+import type {
+  CmGroup,
+  CmRole,
+  Entry,
+  EntryCheck,
+  GroupKind,
+  GroupList,
+  GroupRequest,
+  MyProfile,
+  Profile,
+} from './groups'
 
 /**
  * 캡처(?demo)와 시험에 쓰는 모임 서버. 서버와 같은 모양으로 답하고 메모리에만 둔다(앱 안에서는 쓰지 않는다).
  * 이름 · 병은 와이어프레임 B4 v4.110처럼 [ ] 표기만 쓴다.
  * how: patient 환자 폰 / teen 14~19살 / empty 아직 소개 없음 / new 가입 전 / year 태어난 해를 안 적음 / joined 이미 들어감
+ * / two 2단계, 대화방은 demoRoom의 낱말
  */
 type Answer = { status: number; data: unknown }
 const ok = (data: unknown): Answer => ({ status: 200, data })
@@ -21,6 +33,8 @@ const NAMES: [string, [number, number], [number, number]][] = [
 const RULES = { wait_open_max: 10, keep_days: 90, kick_votes: 5 }
 
 export type Demo = Call & {
+  /** 들어간 모임의 대화방 */
+  room: (id: string) => DemoRoom | null
   /** 시험이 들여다보는 값 */
   groups: CmGroup[]
   calls: ApiRequest[]
@@ -57,7 +71,14 @@ export function communityDemo(how: string | null = null): Demo {
   const groups: CmGroup[] = teen
     ? [
         group('teen', 'b-teen', 'all', '다나 또래 방', [14, 3], []),
-        group('peer-0', 'b-t0', 'peer', '소아암 · 혈액 또래 모임', [6, 1], Array.from({ length: 60 }, (_, i) => `demo-${i + 60}`)),
+        group(
+          'peer-0',
+          'b-t0',
+          'peer',
+          '소아암 · 혈액 또래 모임',
+          [6, 1],
+          Array.from({ length: 60 }, (_, i) => `demo-${i + 60}`),
+        ),
       ]
     : [
         group('all', 'b-all', 'all', '다나 모두의 방', [132, 9], []),
@@ -67,8 +88,12 @@ export function communityDemo(how: string | null = null): Demo {
         ]),
       ]
   groups.forEach((g, i) => (g.order = i))
-  const me: Profile | null = is('named') || joined ? { nickname: '햇살', avatar: null, intro: '첫 입원을 준비하고 있어요', shown: {} } : null
-  const sit = (g: CmGroup) => (g.mine = { status: 'active', seated: !g.full, return_date: null })
+  const me: Profile | null =
+    is('named') || joined
+      ? { nickname: '햇살', avatar: null, intro: '첫 입원을 준비하고 있어요', shown: {}, lived: [] }
+      : null
+  const sit = (g: CmGroup) =>
+    (g.mine = { status: 'active', seated: !g.full, return_date: null, unread: 0, read_only: false })
   if (joined) groups.slice(0, 2).forEach(sit)
 
   const checks = (): EntryCheck[] => [
@@ -80,11 +105,19 @@ export function communityDemo(how: string | null = null): Demo {
   ]
   const profile = (): MyProfile => ({
     role,
+    lived_on: is('two'),
     band: teen ? 'teen' : 'adult',
     need: 1,
     age: teen ? 15 : null,
     profile: self.profile,
   })
+  const rooms = new Map<string, DemoRoom>()
+  const room = (id: string) => {
+    const g = find(id)
+    if (!g?.mine) return null
+    if (!rooms.has(id)) rooms.set(id, demoRoom(g, is))
+    return rooms.get(id)!
+  }
   const routes: [string, RegExp, (m: string[], body: Record<string, unknown>) => Answer][] = [
     [
       'GET',
@@ -94,7 +127,7 @@ export function communityDemo(how: string | null = null): Demo {
           role,
           band: teen ? 'teen' : 'adult',
           profile: Boolean(self.profile),
-          stage: 1,
+          stage: is('two') ? 2 : 1,
           profile_need: 1,
           rec_max: 3,
           wait_open_max: RULES.wait_open_max,
@@ -136,14 +169,27 @@ export function communityDemo(how: string | null = null): Demo {
         return ok({ status: 'active', room_id: g.full ? null : `r-${id}`, waiting: g.full })
       },
     ],
+    [
+      'POST',
+      /^\/groups\/([^/]+)\/leave$/,
+      ([, id]) => {
+        const g = find(id)
+        if (g) g.mine = null
+        return ok(null)
+      },
+    ],
+    ...roomRoutes(room),
     ['GET', /^\/profile$/, () => ok(profile())],
     [
       'PUT',
       /^\/profile$/,
       (_, b) => {
-        const { nickname, avatar, intro, ...shown } = b as { nickname: string; avatar: Profile['avatar']; intro: string }
+        const { nickname, avatar, intro, lived, ...shown } = b as Pick<
+          Profile,
+          'nickname' | 'avatar' | 'intro' | 'lived'
+        >
         if (nickname === '봄날') return no('CMU0009')
-        self.profile = { nickname, avatar, intro, shown }
+        self.profile = { nickname, avatar, intro, lived, shown }
         return ok(profile())
       },
     ],
@@ -194,6 +240,13 @@ export function communityDemo(how: string | null = null): Demo {
     }
     return no('CMU0001') as ApiResponse<unknown>
   }
-  const self = Object.assign(call, { groups, calls: [], profile: me, requests: [], fail: null }) as unknown as Demo
+  const self = Object.assign(call, {
+    groups,
+    room,
+    calls: [],
+    profile: me,
+    requests: [],
+    fail: null,
+  }) as unknown as Demo
   return self
 }

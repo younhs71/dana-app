@@ -69,7 +69,11 @@ export function EntryScreen(props: { id: string; onBack: () => void; joined: () 
       head={
         <CmHead
           title={entry?.group.name ?? '모임'}
-          sub={entry ? `${entry.group.band === 'teen' ? '14~19살 · ' : ''}${countLine(entry.members, entry.now)}` : undefined}
+          sub={
+            entry
+              ? `${entry.group.band === 'teen' ? '14~19살 · ' : ''}${countLine(entry.members, entry.now)}`
+              : undefined
+          }
           onBack={props.onBack}
         />
       }
@@ -183,7 +187,7 @@ export function EntryScreen(props: { id: string; onBack: () => void; joined: () 
           onClose={() => setFix(null)}
           onPick={async (year) => {
             setFix(null)
-            await app.store.write('person', { id: app.me, birth_year: year })
+            await app.store.write('person', { id: app.me!, birth_year: year })
             await app.store.sync().catch(() => false) // 조건은 서버가 보므로 올린 뒤에 다시 받는다
             app.bump()
             await load()

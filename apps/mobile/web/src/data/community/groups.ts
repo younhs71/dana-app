@@ -23,6 +23,9 @@ export type CmGroup = {
     status: 'active' | 'muted' | 'removed' | 'banned'
     seated: boolean
     return_date: string | null
+    unread: number
+    /** 스무 살이 되어 더 맞지 않는 또래 모임: 읽기만 */
+    read_only: boolean
   }
 }
 export type GroupList = {
@@ -61,6 +64,15 @@ export type Entry = {
 }
 export type Seat = { status: string; room_id: string | null; waiting: boolean }
 
+/** 겪어 본 일 · 앞둔 일(CM3 · CMG5). 순서 = 화면 순서 */
+export const LIVED = [
+  ['admit', '첫 입원'],
+  ['switch', '치료를 바꾸는 때'],
+  ['back', '학교나 직장으로 돌아가기'],
+  ['special', '산정특례 신청'],
+] as const
+export type LivedCode = (typeof LIVED)[number][0]
+
 export const SHOWN = ['condition', 'stage', 'since', 'age'] as const
 export type ShownKey = (typeof SHOWN)[number]
 export type Profile = {
@@ -68,8 +80,12 @@ export type Profile = {
   avatar: AvatarValue | null
   intro: string
   shown: Partial<Record<ShownKey, string>>
+  /** 겪어 본 일(2단계부터) */
+  lived: LivedCode[]
 }
 export type MyProfile = {
+  /** '겪어 본 일' 칸을 보이나 */
+  lived_on: boolean
   role: CmRole
   band: 'adult' | 'teen' | null
   need: 1 | 2 | 3
@@ -94,10 +110,17 @@ export const setWant = (id: string, on: boolean) =>
 export const loadEntry = (id: string) => cmGet<Entry>(`/groups/${id}/entry`)
 export const joinGroup = (id: string, version: string) =>
   cmPost<Seat>(`/groups/${id}/join`, { consent_version: version })
+export const leaveGroup = (id: string) => cmPost(`/groups/${id}/leave`)
 export const loadProfile = () => cmGet<MyProfile>('/profile')
 /** '보여요'로 켠 칸만 보낸다. 빠진 칸은 서버가 값을 지운다 */
 export const saveProfile = (p: Profile) =>
-  cmPut<MyProfile>('/profile', { nickname: p.nickname, avatar: p.avatar, intro: p.intro, ...p.shown })
+  cmPut<MyProfile>('/profile', {
+    nickname: p.nickname,
+    avatar: p.avatar,
+    intro: p.intro,
+    lived: p.lived,
+    ...p.shown,
+  })
 export const loadRequests = () => cmGet<{ requests: GroupRequest[] }>('/requests')
 export const sendRequest = (body: { condition_id?: string; typed_name?: string; nickname?: string }) =>
   cmPost<{ requests: GroupRequest[] }>('/requests', body)

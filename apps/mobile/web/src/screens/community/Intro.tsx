@@ -3,6 +3,7 @@ import { nowDate } from '../../app/clock'
 import { CmError, errorText } from '../../data/community/api'
 import {
   joinGroup,
+  LIVED,
   saveProfile,
   SHOWN,
   type Entry,
@@ -26,7 +27,7 @@ import {
 import { CmIcon } from '../../ui/community/icons'
 import { CmHead, FootButtons, Note, NoticeCard, ProfileCard, type CmPerson } from '../../ui/community/parts'
 import { DayLine, JoinCard } from '../../ui/community/talk'
-import { Screen } from '../../ui/kit'
+import { Chips, Screen } from '../../ui/kit'
 import { PickFoot } from './ConditionPick'
 
 export const SHOWN_LABEL: Record<ShownKey, string> = {
@@ -46,8 +47,8 @@ const NAME_MAX = 10
 const INTRO_MAX = 40
 
 /** 켰지만 비워 둔 칸은 안 보내는 것과 같다 */
-export function factsOf(p: Profile): [string, string][] {
-  return SHOWN.flatMap((k) => (p.shown[k]?.trim() ? [[SHOWN_LABEL[k], p.shown[k].trim()] as [string, string]] : []))
+export function factsOf(p: Pick<Profile, 'shown'>): [string, string][] {
+  return SHOWN.flatMap((k) => (p.shown[k]?.trim() ? [[SHOWN_LABEL[k], p.shown[k]!.trim()] as [string, string]] : []))
 }
 
 /**
@@ -72,12 +73,14 @@ export function Intro(props: {
     avatar: mine.profile?.avatar ? readAvatar(mine.profile.avatar) : DEFAULT_AVATAR,
     intro: mine.profile?.intro ?? '',
     shown: mine.profile?.shown ?? {},
+    lived: mine.profile?.lived ?? [],
   }))
   const [why, setWhy] = useState<{ at: 'name' | 'all'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const name = draft.nickname.trim()
   const needIntro = mine.need >= 3 && !draft.intro.trim()
-  const lack = name.length < NAME_MIN ? '모임에서 쓸 이름을 두 글자부터 적어 주세요' : needIntro ? '한 줄 소개를 적어 주세요' : ''
+  const lack =
+    name.length < NAME_MIN ? '모임에서 쓸 이름을 두 글자부터 적어 주세요' : needIntro ? '한 줄 소개를 적어 주세요' : ''
   const avatar = readAvatar(draft.avatar)
   const person: CmPerson = { nickname: name, role: mine.role, avatar, age: teen ? mine.age : null }
   const put = (next: Partial<Profile>) => {
@@ -108,7 +111,9 @@ export function Intro(props: {
   }
 
   if (step === 'look')
-    return <Look value={avatar} onBack={() => setStep('write')} onDone={(v) => (put({ avatar: v }), setStep('write'))} />
+    return (
+      <Look value={avatar} onBack={() => setStep('write')} onDone={(v) => (put({ avatar: v }), setStep('write'))} />
+    )
   if (step === 'preview') {
     const hidden = SHOWN.filter((k) => !draft.shown[k]?.trim() && !(teen && k === 'age')).map((k) => SHOWN_LABEL[k])
     const day = nowDate()
@@ -152,7 +157,9 @@ export function Intro(props: {
   return (
     <Screen
       id="CM3"
-      head={<CmHead title="내 소개" sub={entry ? '처음 한 번 · 나중에 고칠 수 있어요' : undefined} onBack={props.onBack} />}
+      head={
+        <CmHead title="내 소개" sub={entry ? '처음 한 번 · 나중에 고칠 수 있어요' : undefined} onBack={props.onBack} />
+      }
       bottom={
         <PickFoot
           label="미리 보기"
@@ -167,7 +174,12 @@ export function Intro(props: {
       <Head title="꼭 쓰는 칸" sub="들어갈 때 모두에게 보여요" />
       <section className="cm-card">
         <div className="cm-me-row">
-          <button className="cm-face-edit" aria-label="캐릭터 꾸미기" data-testid="CM3-face" onClick={() => setStep('look')}>
+          <button
+            className="cm-face-edit"
+            aria-label="캐릭터 꾸미기"
+            data-testid="CM3-face"
+            onClick={() => setStep('look')}
+          >
             <Avatar value={avatar} size={60} />
             <i>
               <CmIcon name="pencil" size={14} />
@@ -267,6 +279,21 @@ export function Intro(props: {
             </div>
           )
         })}
+        {mine.lived_on && (
+          <div className="cm-lived">
+            <small>겪어 본 일 · 여러 개 골라도 돼요</small>
+            <Chips
+              className="cm-chips"
+              name="lived"
+              options={LIVED.map(([value, label]) => ({ value, label }))}
+              value={draft.lived}
+              onChange={(v) =>
+                put({ lived: draft.lived.includes(v) ? draft.lived.filter((x) => x !== v) : [...draft.lived, v] })
+              }
+            />
+            <small>고르면 먼저 겪은 분을 찾는 부탁이 가끔 와요</small>
+          </div>
+        )}
       </section>
       <Note icon="lock">
         약 · 기록 · 진짜 이름 · 사진은 보이지 않아요
@@ -334,7 +361,8 @@ function Look(props: { value: AvatarValue; onBack: () => void; onDone: (v: Avata
           ['표정', 'mood', MOODS, 'face'],
           ['바탕색', 'ground', GROUNDS, 'color'],
         ]
-  const kind = (k: 'animal' | 'person') => () => k !== v.kind && setV(readAvatar({ kind: k, mood: v.mood, ground: v.ground }))
+  const kind = (k: 'animal' | 'person') => () =>
+    k !== v.kind && setV(readAvatar({ kind: k, mood: v.mood, ground: v.ground }))
   return (
     <Screen
       id="CM3c"

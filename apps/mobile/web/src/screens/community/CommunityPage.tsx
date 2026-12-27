@@ -13,7 +13,7 @@ export function CommunityPage(props: CmNav & { page: CmPage; toList: () => void 
   switch (page.at) {
     case 'conds': {
       const who = app.persons[0]
-      return who ? <MyConditions person={who} canEdit onBack={onBack} /> : null
+      return who ? <MyConditions person={who} canEdit pick onBack={onBack} /> : null
     }
     case 'find':
       return <FindGroups onBack={onBack} open={open} />

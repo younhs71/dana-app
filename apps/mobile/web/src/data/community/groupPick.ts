@@ -99,4 +99,3 @@ export function boardGroupFor(list: GroupList, mine: MyConds, name: string): CmG
   const only = { ...mine, conds: mine.conds.filter((c) => c.name === name) }
   return linked(list, only).find((l) => l.group.status === 'open')?.group
 }
-

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { errorText } from '../../data/community/api'
 import { chatGroups } from '../../data/community/groupPick'
 import { setWant, type CmGroup } from '../../data/community/groups'
+import { roomName } from '../../data/community/local'
 import { useGroups, useMyConds } from '../../data/community/useGroups'
 import { countLine, GroupRow, NoticeCard } from '../../ui/community/parts'
 import { TestScope } from '../../ui/kit'
@@ -68,10 +69,15 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
       </h2>
       {everyone && (
         <GroupRow
-          name={everyone.name}
+          name={roomName(everyone)}
+          unread={everyone.mine?.unread}
           sub={stateLine(everyone) ?? `${teen ? '14~19살 · ' : ''}${countLine(everyone.members, everyone.now)}`}
           why={
-            everyone.mine ? undefined : teen ? '또래끼리만 이야기해요 · 어른은 없어요' : '누구나 이야기해요 · 병을 안 골라도 돼요'
+            everyone.mine
+              ? undefined
+              : teen
+                ? '또래끼리만 이야기해요 · 어른은 없어요'
+                : '누구나 이야기해요 · 병을 안 골라도 돼요'
           }
           state={everyone.mine ? 'open' : 'join'}
           onClick={() => props.open(pageOf(everyone))}
@@ -80,7 +86,8 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
       {joined.map((g) => (
         <GroupRow
           key={g.id}
-          name={g.name}
+          name={roomName(g)}
+          unread={g.mine?.unread}
           sub={stateLine(g) ?? countLine(g.members, g.now)}
           state="open"
           onClick={() => props.open(pageOf(g))}
