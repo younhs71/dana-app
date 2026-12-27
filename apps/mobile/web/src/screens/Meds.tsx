@@ -549,6 +549,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
             <Next
               rawTestid="M9-stop"
               label={stopWhen === 'today' ? '지금 보관하기' : '그날부터 그만 먹기'}
+              ask
               disabled={stopWhen === 'pick' && !(stopDay > todayIso())}
               why="내일이나 그 뒤 날을 골라 주세요"
               focus="m9-date"

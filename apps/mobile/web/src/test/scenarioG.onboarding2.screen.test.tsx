@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { Onboarding } from '../screens/Onboarding'
-import { makeCtx, renderWith } from './render'
+import { makeCtx, renderWith, OFF } from './render'
 
 /** 시나리오 연결 2차(인트로·보호자 길·나이·병·동의): 시험 제목에 시나리오 ID를 둔다 */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -18,7 +18,7 @@ const type = async (id: string, value: string) => {
 }
 const off = (id: string) => {
   const b = screen.getByTestId(id) as HTMLButtonElement
-  return b.disabled || b.getAttribute('aria-disabled') === 'true'
+  return b.matches(OFF)
 }
 const THIS_YEAR = new Date().getFullYear()
 const text = (re: RegExp | string) => screen.getByText(re)

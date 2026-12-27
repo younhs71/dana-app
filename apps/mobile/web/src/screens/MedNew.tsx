@@ -1813,6 +1813,7 @@ function MedSheet(props: {
       <Next
         label="저장"
         testid="MN321-save"
+        ask
         disabled={!m.name.trim() || (!m.prn && perDay(m) === 0)}
         why={!m.name.trim() ? '약 이름을 적어 주세요' : '언제 먹는지 골라 주세요'}
         focus={!m.name.trim() ? 'mn321-name' : 'mn321-slots'}

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { addDays, monthDay } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { VisitEdit, VisitSheet } from '../screens/Visit'
-import { renderWith, type Ctx } from './render'
+import { renderWith, type Ctx, OFF } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 시나리오 연결 3차(진료 일정 X8 · 보여 줄 한 장 X9): 시험 제목에 시나리오 ID를 둔다 */
@@ -66,7 +66,7 @@ describe('X8 진료 일정', () => {
     renderWith(<VisitEdit visitId={null} onDone={vi.fn()} />, ctx, me, me)
     await settle()
     await type(screen.getByLabelText('날짜'), '')
-    expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).matches(OFF)).toBe(true)
     expect(screen.getByText('날짜와 시각을 골라 주세요')).toBeTruthy()
   })
   it('UT-X8-08: 날짜 칸을 지우고 저장하려 해도 저장되지 않고 안내(예외 없음)', async () => {

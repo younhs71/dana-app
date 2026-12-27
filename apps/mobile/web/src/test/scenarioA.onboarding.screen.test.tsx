@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Onboarding } from '../screens/Onboarding'
 import { InviteError, INVITE_ERRORS, offlineInvites, type Invites } from '../data/invites'
 import { NeedNetwork } from '../data/people'
-import { KID_PREVIEW, PREVIEW, makeCtx, renderWith } from './render'
+import { KID_PREVIEW, PREVIEW, makeCtx, renderWith, OFF } from './render'
 
 /** 시나리오 단위 자동 시험(인트로 · 보호자 길 · 초대 코드): 시험 제목에 시나리오 ID를 둔다 */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -21,7 +21,7 @@ const type = async (id: string, value: string) => {
 /** 꺼진 버튼: disabled, 또는 이유 글이 있는 꺼짐(aria-disabled — 명세 2.6 눌림은 받고 빠진 칸으로) */
 const off = (id: string) => {
   const b = screen.getByTestId(id) as HTMLButtonElement
-  return b.disabled || b.getAttribute('aria-disabled') === 'true'
+  return b.matches(OFF)
 }
 const THIS_YEAR = new Date().getFullYear()
 

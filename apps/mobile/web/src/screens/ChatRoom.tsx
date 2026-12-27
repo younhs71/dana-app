@@ -1392,6 +1392,7 @@ function HealthSheet(props: {
           <Next
             label={sleepNow !== null ? '고쳐 적기' : '적기'}
             rawTestid="C5-sleep-save"
+            ask
             disabled={sleepPick === null || (sleep === null && sleepNow !== null)}
             why={sleepPick === null ? '몇 시간 잤는지 골라 주세요' : undefined}
             focus="c5-sleep"

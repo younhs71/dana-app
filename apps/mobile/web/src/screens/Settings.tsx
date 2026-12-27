@@ -19,7 +19,7 @@ import { consentTextVersion, failMessage, FamilyError, phoneTextOk, type PhoneIn
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
-import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet, useGuide } from '../ui/kit'
 import { TimeSheet, YearSheet } from '../ui/TimeSheet'
 import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
@@ -415,10 +415,12 @@ export function MyInfo(props: {
   const dirty = changedCount > 0
   const { tryLeave, guard } = useLeaveGuard(dirty)
   const part = props.focus ? PART[props.focus] : null
+  const nameGuide = useGuide(!name.trim(), '부르는 이름을 적어 주세요', 'X7-name', true)
   if (!me)
     return <Screen id={part?.id ?? 'X7'} title={part?.title ?? '기본 정보'} onBack={props.onBack} children={null} />
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
+    if (nameGuide.blocked()) return
     const want = { display_name: name.trim(), birth_year: year || null, sex: sex || null }
     await app.store.write('person', { id: me!.id, ...want, ...(self ? {} : { phone: telOnly(phone) || null }) })
     app.bump()
@@ -501,9 +503,12 @@ export function MyInfo(props: {
       onBack={() => tryLeave(props.onBack)}
       footer={
         basic ? (
-          <button className="btn primary l answer" disabled={!canWrite || !name.trim()} onClick={save}>
-            고친 대로 저장
-          </button>
+          <>
+            {nameGuide.note}
+            <button className="btn primary l answer" {...nameGuide.button} disabled={!canWrite} onClick={save}>
+              고친 대로 저장
+            </button>
+          </>
         ) : undefined
       }
     >
@@ -522,7 +527,13 @@ export function MyInfo(props: {
             <label className={nameChg ? 'field in-label changed' : 'field in-label'}>
               <span className="cap">부르는 이름</span>
               <span className="row">
-                <input aria-label="부르는 이름" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+                <input
+                  id="X7-name"
+                  aria-label="부르는 이름"
+                  value={name}
+                  maxLength={20}
+                  onChange={(e) => setName(e.target.value)}
+                />
                 <PenIcon />
               </span>
             </label>
@@ -1252,6 +1263,12 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
   const [name, setName] = useState('')
   const [year, setYear] = useState<number | ''>('')
   const THIS_YEAR = nowDate().getFullYear()
+  const addGuide = useGuide(
+    !name.trim() || (year !== '' && year < 1900),
+    !name.trim() ? '병 이름을 적어 주세요' : '진단받은 해를 네 자리로 적어 주세요',
+    !name.trim() ? 'cond-name' : 'cond-year',
+    true,
+  )
   async function save(next: Cond[]) {
     await app.store.write('person', { id: props.person.id, conditions: JSON.stringify(next) })
     app.bump()
@@ -1280,6 +1297,7 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
       {props.canEdit && (
         <div className="card">
           <input
+            id="cond-name"
             className="field"
             aria-label="병 이름"
             placeholder="병원에서 들은 병 이름"
@@ -1288,6 +1306,7 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
             onChange={(e) => setName(e.target.value)}
           />
           <input
+            id="cond-year"
             className="field"
             aria-label="처음 진단받은 해"
             inputMode="numeric"
@@ -1298,10 +1317,12 @@ function Conditions(props: { person: Row; canEdit: boolean }) {
               setYear(n ? Math.min(n, THIS_YEAR) : '')
             }}
           />
+          {addGuide.note}
           <button
             className="btn answer"
-            disabled={!name.trim() || (year !== '' && year < 1900)}
+            {...addGuide.button}
             onClick={async () => {
+              if (addGuide.blocked()) return
               await save([...list, { name: name.trim(), year: year === '' ? null : year }])
               setName('')
               setYear('')

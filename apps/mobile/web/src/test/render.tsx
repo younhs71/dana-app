@@ -62,7 +62,8 @@ afterEach(() => {
 })
 
 /** 명세 2.6: 꺼진 진행 버튼(disabled 또는 이유 글이 있는 aria-disabled) */
-export const OFF = ':disabled, [aria-disabled="true"]'
+// data-off: 켜 보이지만 눌러도 안 넘어가는 입력 화면 버튼(희성님 12/27)
+export const OFF = ':disabled, [aria-disabled="true"], [data-off="true"]'
 
 /** 저절로 뜬 창(AckSheet popped)이 눌림을 받기 시작한 뒤에 누른다: 그 한 번만 시계를 1초 넘게 앞으로 */
 export async function settled(work: () => Promise<unknown>) {

@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { newId, todayIso } from '../data/store'
 import { ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from '../screens/Body'
-import { renderWith } from './render'
+import { renderWith, OFF } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 시나리오 단위 자동 시험(아픈 곳 기록 S1 · 중요 증상 S3 · 아픈 곳 목록 S9 · 밤 정리 S8) */
@@ -27,12 +27,12 @@ async function s1(onBack = vi.fn(), onImportant = vi.fn()) {
 describe('S1 아픈 곳 기록', () => {
   it('UT-S1-02: 아무것도 안 고름 → 기록하기 비활성', async () => {
     await s1()
-    expect(recordBtn().disabled).toBe(true)
+    expect(recordBtn().matches(OFF)).toBe(true)
   })
   it('UT-S1-03 · IT-R-120E: 곳만 고름 → 비활성', async () => {
     await s1()
     await click(rec('머리'))
-    expect(recordBtn().disabled).toBe(true)
+    expect(recordBtn().matches(OFF)).toBe(true)
   })
   it('UT-S1-05: 머리 → 3 보통 → 기록하기(탭 3번) → 저장되고 뒤로', async () => {
     const { ctx, me, onBack } = await s1()

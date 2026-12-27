@@ -11,7 +11,7 @@ import { newId, todayIso } from '../data/store'
 import { fillText } from '../data/settings'
 import { useBack } from '../ui/back'
 import { useLeaveGuard } from '../ui/leave'
-import { Badge, Chips, ICONS, PEN, Screen, Sheet, TestScope } from '../ui/kit'
+import { Badge, Chips, ICONS, PEN, Screen, Sheet, TestScope, useGuide } from '../ui/kit'
 import { FamilyCallButton, useFamilyPhones } from './Phones'
 import { PutOnSheet } from './SheetItems'
 import { SickCard, SickCardEdit } from './SickCard'
@@ -189,6 +189,13 @@ function SymptomForm(props: SymptomProps) {
     }
   }
 
+  const needAt = Boolean(past && !at)
+  const recordGuide = useGuide(
+    !p || !word || needAt,
+    !p ? '어디가 아픈지 골라 주세요' : !word ? '얼마나 아픈지 골라 주세요' : '언제 아팠는지 골라 주세요',
+    undefined,
+    true,
+  )
   async function save(important: boolean) {
     const now = nowDate()
     const started = startOf(ago, at, now)
@@ -414,6 +421,7 @@ function SymptomForm(props: SymptomProps) {
           </div>
         )}
         {showWhen && !picking && <PickedRow picked={media.picked} onChange={media.setPicked} />}
+        {showWhen && recordGuide.note}
         {showWhen && (
           <div className="row sym-foot">
             {/* D-046 S1 사진 자리(기록하기 옆 아이콘) → S1m 사진 · 동영상 더하기(FR-SYE-006). 옛 APK는 안내만 */}
@@ -425,7 +433,13 @@ function SymptomForm(props: SymptomProps) {
             >
               <Badge d={ICONS.camera} small />
             </button>
-            <button className="btn pri grow" disabled={!p || !word || Boolean(past && !at)} onClick={() => save(false)}>
+            <button
+              className="btn pri grow"
+              {...recordGuide.button}
+              onClick={() => {
+                if (!recordGuide.blocked()) void save(false)
+              }}
+            >
               {past ? '어제 기록으로 남기기' : '기록하기'}
             </button>
           </div>

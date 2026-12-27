@@ -670,6 +670,7 @@ export function MedHistory(props: { medId: string; onBack: () => void }) {
           <Next
             label="저장"
             rawTestid="M11-save"
+            ask
             disabled={!note.trim()}
             why="무엇이 바뀌었는지 적어 주세요"
             focus="m11-note"

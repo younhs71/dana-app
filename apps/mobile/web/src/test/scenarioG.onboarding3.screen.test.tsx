@@ -5,7 +5,7 @@ import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { Onboarding } from '../screens/Onboarding'
 import { InviteError, INVITE_ERRORS, offlineInvites, type Invite, type Invites } from '../data/invites'
 import { NeedNetwork, ServerError } from '../data/people'
-import { KID_PREVIEW, PREVIEW, makeCtx, renderWith } from './render'
+import { KID_PREVIEW, PREVIEW, makeCtx, renderWith, OFF } from './render'
 
 /** 시나리오 연결 3차(OP5a 저장 실패 · OP11 · OF1 · O10 · OG8 · OG10 · OGC): 시험 제목에 시나리오 ID를 둔다 */
 const at = () => document.querySelector('[data-testid^="screen-"]')?.getAttribute('data-testid')?.slice(7)
@@ -21,7 +21,7 @@ const type = async (id: string, value: string) => {
 }
 const off = (id: string) => {
   const b = screen.getByTestId(id) as HTMLButtonElement
-  return b.disabled || b.getAttribute('aria-disabled') === 'true'
+  return b.matches(OFF)
 }
 const Y = new Date().getFullYear()
 const INV: Invite = {
@@ -211,6 +211,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
   it('UT-OP11-02: 관계 안 고름 → "카카오톡으로 초대" 비활성', async () => {
     await toOP11()
     expect(off('OP11-kakao')).toBe(true)
+    await tap('OP11-kakao')
     expect(screen.getByText('관계를 골라 주세요')).toBeTruthy()
   })
   it('UT-OP11-03: 배우자 → 동의 → QR · 코드로 초대 → 같은 자리에 6자리 코드(3+3)·카카오톡 보내기, 권한은 묻지 않고 "대신 적기 켬"으로 만듦', async () => {
@@ -448,6 +449,7 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
     for (const w of ['엄마', '아빠', '배우자', '자녀', '형제자매', '그 밖에']) expect(t()).toContain(w)
     await type('OGM-name', '')
     expect(off('OGM-next')).toBe(true)
+    await tap('OGM-next')
     expect(t()).toContain('이름을 적어 주세요')
     fireEvent.click(screen.getByText('엄마'))
     await type('OGM-name', '서연')

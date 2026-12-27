@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { todayIso } from '../data/store'
-import { renderWith } from './render'
+import { renderWith, OFF } from './render'
 import { selfCtx, settle } from './scenarioKit'
 import { click, room } from './scenarioH.kit'
 import { fireEvent } from '@testing-library/react'
@@ -84,7 +84,7 @@ describe('C5 ＋ 기능 판 · 물 · 잠 · 몸 상태', () => {
     await openPlus('물 · 잠 기록')
     await click(await screen.findByRole('tab', { name: '잠' }))
     const save = await screen.findByTestId('C5-sleep-save')
-    expect(save.getAttribute('aria-disabled') === 'true' || (save as HTMLButtonElement).disabled).toBe(true)
+    expect(save.getAttribute('aria-disabled') === 'true' || (save as HTMLButtonElement).matches(OFF)).toBe(true)
     await click(screen.getByRole('button', { name: '7시간' }))
     await click(screen.getByTestId('C5-sleep-save'))
     await waitFor(async () => expect(Number((await healthRows(ctx, me, 'sleep'))[0]?.value)).toBe(420))

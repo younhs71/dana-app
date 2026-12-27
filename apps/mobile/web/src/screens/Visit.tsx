@@ -218,7 +218,8 @@ export function VisitEdit(props: { visitId: string | null; memo?: boolean; onDon
               지우기
             </button>
           )}
-          <button className="btn l primary" disabled={bad} onClick={save}>
+          {/* 버튼은 켜 둔다(희성님 12/27) — 빈칸 이유는 칸 아래 안내 글이 늘 말해 줌 */}
+          <button className="btn l primary" data-off={bad || undefined} onClick={save}>
             저장
           </button>
         </div>

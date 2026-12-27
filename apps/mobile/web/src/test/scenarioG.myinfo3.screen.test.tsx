@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { nowDate } from '../app/clock'
 import { memoryPeople } from '../data/people'
 import { MyInfo } from '../screens/Settings'
-import { renderWith } from './render'
+import { renderWith, OFF } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 시나리오 연결 3차(내 정보 X7): 시험 제목에 시나리오 ID를 둔다 */
@@ -31,7 +31,7 @@ describe('X7 내 정보', () => {
   it('UT-X7-02: 이름을 지우면 "고친 대로 저장"이 꺼짐', async () => {
     await open()
     await type(screen.getByLabelText('부르는 이름'), '')
-    await waitFor(() => expect((screen.getByText('고친 대로 저장') as HTMLButtonElement).disabled).toBe(true))
+    await waitFor(() => expect((screen.getByText('고친 대로 저장') as HTMLButtonElement).matches(OFF)).toBe(true))
   })
   it('UT-X7-03: 이름 고침 → 저장 → "고쳤어요", 사람 표에도 바뀜', async () => {
     const { ctx, me } = await open()

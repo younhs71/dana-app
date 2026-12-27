@@ -7,7 +7,7 @@ import { PlaceList, SymptomRecord } from '../screens/Body'
 import { PrnTake } from '../screens/Meds'
 import { PauseBand, PauseSheet } from '../screens/Pause'
 import { memoryPeople } from '../data/people'
-import { renderWith } from './render'
+import { renderWith, OFF } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 시나리오 단위 자동 시험 2차(아픈 곳 기록 S1 · 아픈 곳 목록 S9 · 필요할 때 약 M8 · 알림 쉬기 M10) */
@@ -39,7 +39,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
   it('UT-S1-04 · IT-R-120E: 세기만 고름 → 기록하기 비활성', async () => {
     await s1()
     await click(screen.getByText('심함'))
-    expect(recordBtn().disabled).toBe(true)
+    expect(recordBtn().matches(OFF)).toBe(true)
   })
   it('UT-S1-06: 세기는 5단계(1 약함 ~ 5 극심)', async () => {
     await s1()
