@@ -135,3 +135,9 @@ export function dayWord(day: string, now: Date = nowDate()): string {
   const today = localDay(now.toISOString())
   return day === today ? '오늘' : day === addDays(today, -1) ? '어제' : monthDay(day)
 }
+
+/** 오늘 날짜(이 폰의 시각대) */
+export function todayIso(now = nowDate()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+}
