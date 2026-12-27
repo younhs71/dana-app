@@ -6,7 +6,7 @@
   padding: 0 var(--s-3);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  background: var(--accent-soft);
+  background: var(--bg);
   font-size: var(--t-cap);
   line-height: 1.45;
 }
@@ -27,6 +27,9 @@
 }
 .pl-wait {
   min-height: calc(var(--h-tap) * 2);
+}
+.pl-lab button {
+  font-weight: var(--w-heavy);
 }
 /* 시트 */
 .sheet.pl-sheet {
@@ -53,7 +56,7 @@
   margin: 0;
   padding: var(--s-3) 14px;
   border-radius: var(--r-md);
-  background: var(--accent-soft);
+  background: var(--bg);
   font-size: var(--t-body);
   line-height: 1.55;
 }
