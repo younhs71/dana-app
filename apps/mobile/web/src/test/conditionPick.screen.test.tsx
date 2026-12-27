@@ -176,7 +176,13 @@ describe('병 이름 찾기 OP7s · OP7n', () => {
     await click(row('OP7s-hit', '12]'))
     await tap('OP7s-next')
     expect(at()).toBe('OP7q')
-    await tap('OP7q-stage-treating')
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      '입원 치료 중이에요',
+      '통원 치료 중이에요한 달에 한 번 이상',
+      '통원 치료 중이에요한 달에 한 번보다 뜸하게',
+      '치료를 마쳤어요',
+    ])
+    await tap('OP7q-stage-monthly')
     await tap('OP7q-next')
     expect(id('OP7-picked').textContent).toBe('[병 이름 12] ×')
     expect(sent).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }))
