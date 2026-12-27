@@ -43,6 +43,7 @@ describe('UT-OTA-01 쓰는 중 OTA 확인·적용', () => {
 
   it('입력 화면은 쉬는 화면이 아니다', () => {
     expect(restScreen('C7')).toBe(true)
+    expect(restScreen('E1')).toBe(true) // D-1226-64 어르신 홈
     expect(restScreen('MNA1')).toBe(false)
     expect(restScreen('TP1')).toBe(false)
   })

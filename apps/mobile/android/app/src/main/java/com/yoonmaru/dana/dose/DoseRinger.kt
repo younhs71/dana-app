@@ -31,11 +31,15 @@ class DoseRinger : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val stopper = Runnable { finish("limit") }
 
+    /** 지금 울림에 붙어 있는 알림 id(포그라운드 서비스 알림은 cancel이 안 먹는다) */
+    private var ringing: Int? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            finish(intent.getStringExtra(EXTRA_WHY) ?: "stop")
+            val drop = if (intent.hasExtra(EXTRA_DROP)) intent.getIntExtra(EXTRA_DROP, 0) else null
+            finish(intent.getStringExtra(EXTRA_WHY) ?: "stop", drop)
             return START_NOT_STICKY
         }
         val id = intent?.getIntExtra(EXTRA_ID, 0) ?: 0
@@ -45,6 +49,7 @@ class DoseRinger : Service() {
             return START_NOT_STICKY
         }
         startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
+        ringing = id
         stopSound()
         val mode = intent.getStringExtra(EXTRA_MODE) ?: "sv"
         if (RingRules.sound(mode)) playSound()
@@ -103,13 +108,15 @@ class DoseRinger : Service() {
     }
 
     /** [why] 멈춘 까닭(폰 로그용): open 앱을 엶 · answer 답함 · swipe 알림 지움 · sound-end 소리 끝 · limit 30초 · timeout */
-    private fun finish(why: String) {
+    private fun finish(why: String, drop: Int? = null) {
         Log.i(TAG, "멈춤 $why (울린 지 ${startedAt?.let { SystemClock.elapsedRealtime() - it }}ms)")
         handler.removeCallbacks(stopper)
         stopSound()
         runCatching { getSystemService(VibratorManager::class.java).defaultVibrator.cancel() }
-        // 알림은 남긴다(버튼으로 답할 수 있게). 이미 지운 알림이면 그대로 없음
-        stopForeground(STOP_FOREGROUND_DETACH)
+        // 알림은 남긴다(버튼으로 답할 수 있게). 이미 지운 알림이면 그대로 없음.
+        // 단, 울리는 중에 답한 회차의 알림은 여기서 지운다 — 남으면 다시 울릴 때 전체 화면이 안 뜬다(D-1226-63)
+        stopForeground(if (drop != null && drop == ringing) STOP_FOREGROUND_REMOVE else STOP_FOREGROUND_DETACH)
+        ringing = null
         stopSelf()
     }
 
@@ -132,6 +139,7 @@ class DoseRinger : Service() {
         private const val EXTRA_NOTIFICATION = "notification"
         private const val EXTRA_MODE = "mode"
         const val EXTRA_WHY = "why"
+        private const val EXTRA_DROP = "drop"
         const val ACTION_STOP = "com.yoonmaru.dana.RING_STOP"
 
         /** 마지막으로 울리기 시작한 때(켠 뒤 흐른 시간). 앱 화면이 멈출지 정할 때 본다 */
@@ -168,12 +176,11 @@ class DoseRinger : Service() {
             }.onFailure { Log.w(TAG, "울림 서비스 시작 실패", it) }
         }
 
-        fun stop(context: Context, why: String) {
-            runCatching {
-                context.startService(
-                    Intent(context, DoseRinger::class.java).setAction(ACTION_STOP).putExtra(EXTRA_WHY, why)
-                )
-            }
+        /** [drop] 이 알림 id가 지금 울림의 것이면 알림까지 지운다 */
+        fun stop(context: Context, why: String, drop: Int? = null) {
+            val intent = Intent(context, DoseRinger::class.java).setAction(ACTION_STOP).putExtra(EXTRA_WHY, why)
+            if (drop != null) intent.putExtra(EXTRA_DROP, drop)
+            runCatching { context.startService(intent) }
         }
     }
 }
