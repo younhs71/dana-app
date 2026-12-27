@@ -1361,7 +1361,8 @@ export function Onboarding(props: {
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <Next
-                // 성별은 꼭 골라야 다음(희성님 12/19 · 명세 OP2 개정)
+                // 성별은 꼭 골라야 다음(희성님 12/19). 버튼은 켜 두고 누르면 알려 준다(희성님 12/27)
+                ask
                 disabled={!sex}
                 why="성별을 골라 주세요"
                 focus="op2-sex"

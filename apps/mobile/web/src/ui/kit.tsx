@@ -201,12 +201,12 @@ const FOCUSABLE = 'input, textarea, select, button'
  * 2.6 꺼진 버튼 안내(Next와 버튼 두 개 줄이 함께 씀): 꺼진 이유 한 줄(note)과, 꺼진 버튼을 눌렀을 때
  * 이유 강조 · 칸으로 스크롤 · 포커스(blocked). why가 없으면 안내 없이 그냥 꺼짐.
  */
-export function useGuide(disabled: boolean | undefined, why?: string, focus?: string) {
+export function useGuide(disabled: boolean | undefined, why?: string, focus?: string, ask?: boolean) {
   const whyId = useId()
   const [flash, setFlash] = useState(0)
   const guided = Boolean(disabled && why)
   const note =
-    disabled && why ? (
+    disabled && why && (!ask || flash) ? (
       <p key={flash} id={whyId} className={flash ? 'foot-note next-why flash' : 'foot-note next-why'} role="status">
         {why}
       </p>
@@ -227,8 +227,8 @@ export function useGuide(disabled: boolean | undefined, why?: string, focus?: st
   }
   const button = {
     disabled: disabled && !guided,
-    'aria-disabled': guided || undefined,
-    'aria-describedby': disabled && why ? whyId : undefined,
+    'aria-disabled': (guided && !ask) || undefined,
+    'aria-describedby': note ? whyId : undefined,
   }
   return { note, blocked, button }
 }
@@ -244,6 +244,8 @@ export function Next(props: {
   why?: string
   /** 2.6 꺼진 버튼을 누르면 보이게 하고 포커스할 칸의 id */
   focus?: string
+  /** 꺼진 모양 없이 켜 두고, 눌렀을 때에야 이유 글을 보인다(희성님 12/27 — OP2 성별) */
+  ask?: boolean
   /** 먹색 대신 쓰는 모양(예: 'btn google') · 글 앞 그림 */
   className?: string
   icon?: ReactNode
@@ -252,7 +254,7 @@ export function Next(props: {
 }) {
   const scoped = useTestId(props.testid ?? 'next')
   const id = props.rawTestid ?? scoped
-  const own = useGuide(props.disabled, props.why, props.focus)
+  const own = useGuide(props.disabled, props.why, props.focus, props.ask)
   const guide = props.guide ? { ...props.guide, note: null } : own
   const [busy, setBusy] = useState<'no' | 'now' | 'slow'>('no')
   const live = useRef(true)
