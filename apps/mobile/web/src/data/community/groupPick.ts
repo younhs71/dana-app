@@ -9,7 +9,8 @@ import type { CmGroup, GroupList } from './groups'
 export type MyConds = { list: ConditionList; band: Band; conds: Cond[]; notes: CondNotes }
 export type Linked = { group: CmGroup; why: string; care: 0 | 1; grade: number }
 
-const CARE: Record<Stage, 'active' | 'after'> = { treating: 'active', watching: 'active', done: 'after' }
+/** 모임 범위는 치료 중 · 마침 둘만 가른다. 전에 저장된 답(treating · watching)도 치료 중으로 읽는다 */
+const careOf = (stage: Stage) => (stage === 'done' ? 'after' : 'active')
 
 /** 이 모임과 이어진 내 병 하나. 직접 적은 병은 고른 큰 묶음(OP7n)으로 잇는다 */
 function link(group: CmGroup, mine: MyConds): Linked | null {
@@ -22,7 +23,7 @@ function link(group: CmGroup, mine: MyConds): Linked | null {
     const hit = id ? scope.has(id) : (inGroup?.conditions.some((x) => scope.has(x)) ?? false)
     if (!hit) continue
     const care = id ? scope.get(id) : 'any'
-    const fits = Boolean(note.stage && care !== 'any' && care === CARE[note.stage])
+    const fits = Boolean(note.stage && care !== 'any' && care === careOf(note.stage))
     // 다른 때를 위한 모임(치료 중 · 마침)은 뒤로만 보내고 숨기지 않는다
     const at: Linked = {
       group,

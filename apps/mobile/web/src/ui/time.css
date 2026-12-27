@@ -27,6 +27,16 @@
 .ts-foot > .btn.primary {
   flex: 2;
 }
+/* 글자 150%(D-1226-72): 좁은 폰에서 오른쪽이 잘리지 않게 옮기기 단추는 두 줄, 아래 단추는 모자라면 줄을 나눔 */
+.ts-foot {
+  flex-wrap: wrap;
+}
+:root[data-size='xxlarge'] .step-row {
+  flex-wrap: wrap;
+}
+:root[data-size='xxlarge'] .step-row > button {
+  flex: 1 0 40%;
+}
 .time-sheet > * {
   flex-shrink: 0;
 }

@@ -7,8 +7,8 @@
 
 downgrade는 새 표에 아무 줄도 없을 때만 지운다.
 
-Revision ID: 0077
-Revises: 0076
+Revision ID: 0078
+Revises: 0077
 """
 
 from collections.abc import Sequence
@@ -16,8 +16,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0077"
-down_revision: str | None = "0076"
+revision: str = "0078"
+down_revision: str | None = "0077"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -83,6 +83,6 @@ def downgrade() -> None:
     bind = op.get_bind()
     for name in _NEW:
         if bind.execute(sa.select(sa.literal(1)).select_from(sa.table(name)).limit(1)).first() is not None:
-            raise RuntimeError(f"0077 내리기 멈춤: 이미 쓰인 줄이 있음 ({name})")
+            raise RuntimeError(f"0078 내리기 멈춤: 이미 쓰인 줄이 있음 ({name})")
     for name in reversed(_NEW):
         op.drop_table(name)

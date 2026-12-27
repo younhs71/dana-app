@@ -1741,7 +1741,7 @@ class CmSignal(Base):
     updated_by: Mapped[str | None] = _updated_by()
 
 
-# ── 모임 알림 · 자동 점검(0077, COM-6) ──
+# ── 모임 알림 · 자동 점검(0078, COM-6) ──
 
 
 class CmPush(Base):

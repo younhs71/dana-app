@@ -21,7 +21,7 @@ export const isSame = (list: ConditionList, c: Cond, item: Pick<CondItem, 'id' |
   (c.id !== undefined && (list.merged[c.id] ?? c.id) === item.id) || findKey(c.name) === findKey(item.name)
 
 /** 치료 상황(OP7q)과 직접 적은 병의 큰 묶음(OP7n). 추천에만 쓰고 이 폰에만 둔다 */
-export type Stage = 'treating' | 'done' | 'watching'
+export type Stage = 'inpatient' | 'monthly' | 'seldom' | 'done'
 export type CondNote = { stage?: Stage; group?: string }
 export type CondNotes = Record<string, CondNote>
 export const noteKey = (c: Cond) => c.id ?? findKey(c.name)

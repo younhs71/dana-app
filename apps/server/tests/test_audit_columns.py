@@ -64,7 +64,7 @@ def test_every_table_has_four_columns_or_log_pair(client):
     # 0073 cm_stage_value
     # 0074 대화(cm_message 등 10개)
     # 0075 경험 나눔(cm_post 등 6개)
-    # 0077 cm_push · cm_check
+    # 0078 cm_push · cm_check
     assert len(names) == 125
     missing = {}
     for t in sorted(names):

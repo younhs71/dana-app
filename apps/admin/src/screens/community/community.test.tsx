@@ -98,7 +98,7 @@ describe('모임 화면(COM-1)', () => {
   })
 
   it('csv는 무엇이 더해지는지 먼저 보여 준다', async () => {
-    const result = { rows: 3, groups: 1, conditions: 2, links: 3, aliases: 4 }
+    const result = { rows: 3, groups: 1, conditions: 2, links: 3, aliases: 4, boards: 1 }
     const calls = server((c) => (c.url.endsWith('/import') ? { result, ...fx.lists } : undefined))
     at('/community')
     render(<Shell />)

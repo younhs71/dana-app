@@ -345,6 +345,7 @@ def test_question_of_the_day(idn, monkeypatch):  # noqa: ANN001, F811
 
     a, b = _in(idn, "햇살", "도토리")
     assert _room(a)["question"] is None
+    _run(lambda s: s.execute(sa.delete(CmQuestion)))  # 처음 목록(0077)은 빼고 본다
     _run(lambda s: s.add_all([CmQuestion(body="질문 하나"), CmQuestion(body="또래 질문", age_band="teen")]))
     monkeypatch.setattr(daily_card, "ASK_HOUR", 0)
     assert [_run(daily_card.ask_today) for _ in range(2)] == [2, 0]
@@ -449,10 +450,10 @@ def test_erase_hides_words_and_lights(idn):  # noqa: ANN001, F811
     assert _run(lambda s: list(s.scalars(sa.select(CmMessage).where(CmMessage.person_id == a.me)))) == []
 
 
-def test_seed_questions_twice(idn):  # noqa: ANN001, F811
-    from scripts.seed_cm_questions import load
+def test_first_questions_come_with_migration(idn):  # noqa: ANN001, F811
+    from dana.community.first_questions import QUESTIONS, load
+    from dana.models import CmQuestion
 
     with _db() as s:
-        assert load(s) > 10
-        s.commit()
+        assert s.scalar(sa.select(sa.func.count()).select_from(CmQuestion)) == sum(map(len, QUESTIONS.values()))
         assert load(s) == 0
