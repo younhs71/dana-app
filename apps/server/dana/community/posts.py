@@ -288,6 +288,8 @@ def _view(db: Session, s: talk.Seat, w: Who, p: CmPost) -> dict:
         "who": who.get(p.person_id),
         "thread": out,
         "can_write": s.member.status == "active" and not talk.read_only(s.group, w),
+        # 신고 안내의 수. 내보내진 사람은 읽기만 하므로 비운다
+        "report_fold": knobs.value(db, "cm_report_fold_max") if s.member.status in entry.MEMBER else None,
         "band": s.group.age_band,
     }
 

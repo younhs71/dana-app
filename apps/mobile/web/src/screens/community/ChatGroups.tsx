@@ -20,7 +20,7 @@ export const stateLine = (g: CmGroup) =>
 
 /** 모임 줄을 누르면 가는 곳 */
 export function pageOf(g: CmGroup): CmPage {
-  if (g.mine) return { at: 'room', id: g.id }
+  if (g.mine) return { at: g.mine.status === 'active' ? 'room' : 'held', id: g.id }
   return { at: 'entry', id: g.id }
 }
 

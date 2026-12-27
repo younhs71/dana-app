@@ -50,6 +50,8 @@ export type RoomView = {
   stage: 1 | 2 | 3
   status: 'active' | 'muted'
   read_only: boolean
+  /** 운영팀이 닫은 모임: 읽기만 */
+  closed: boolean
   agreed: boolean
   notify: boolean
   paused: boolean
@@ -60,6 +62,8 @@ export type RoomView = {
   show_days: number
   keep_days: number
   kick_votes: number
+  /** 이 수만큼 신고되면 접는다 */
+  report_fold: number
   since: string
   question: null | { id: string; text: string; answers: number; mine: boolean }
   light: null | { mine: boolean; count: number | null }

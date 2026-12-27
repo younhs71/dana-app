@@ -305,6 +305,7 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
         "show_days": knobs.value(db, "cm_show_days"),
         "keep_days": knobs.value(db, "cm_keep_days"),
         "kick_votes": knobs.value(db, "cm_kick_votes_max"),
+        "report_fold": knobs.value(db, "cm_report_fold_max"),
         "since": rows.to_json("timestamptz", now - OVERLAP),
         "notice": notices.room(db, g),
         "rule": notices.rule(db, g),

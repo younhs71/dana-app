@@ -264,10 +264,13 @@ def mine(db: Session, group_id: str, w: Who) -> dict:
     """CM11 · CM11b에 보일 것. 누가 신고 · 추천했는지는 없다"""
     g = db.get(CmGroup, group_id)
     m = entry.member_of(db, group_id, w.person_id)
-    if g is None or m is None or m.status not in ("muted", "removed", "banned"):
+    status = m.status if m is not None else ""
+    if status != "muted" and banned(db, w.person_id):  # 들어온 적 없는 모임도 같은 안내를 본다
+        status = "banned"
+    if g is None or status not in ("muted", "removed", "banned"):
         raise errors.fail(errors.CM_NOT_MEMBER)
-    out: dict = {"group": {"id": g.id, "name": g.name}, "status": m.status, "reason": None, "told": False, "date": None}
-    if m.status == "muted":
+    out: dict = {"group": {"id": g.id, "name": g.name}, "status": status, "reason": None, "told": False, "date": None}
+    if status == "muted":
         c = open_case(db, group_id, w.person_id)
         if c is not None:
             out |= {"reason": top_reason(db, c), "told": c.told_at is not None}
@@ -279,7 +282,7 @@ def mine(db: Session, group_id: str, w: Who) -> dict:
         .limit(1)
     )
     out["reason"] = last.result_reason if last is not None else None
-    if m.status == "removed" and m.return_date is not None:
+    if m is not None and status == "removed" and m.return_date is not None:
         out["date"] = m.return_date.isoformat()
     return out
 

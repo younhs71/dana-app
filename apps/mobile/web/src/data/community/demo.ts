@@ -96,6 +96,9 @@ export function communityDemo(how: string | null = null): Demo {
   const sit = (g: CmGroup) =>
     (g.mine = { status: 'active', seated: !g.full, return_date: null, unread: 0, read_only: false })
   if (joined) groups.slice(0, 2).forEach(sit)
+  for (const status of ['muted', 'removed', 'banned'] as const)
+    if (is(status) && groups[1].mine)
+      groups[1].mine = { ...groups[1].mine, status, return_date: status === 'removed' ? '2027-01-25' : null }
 
   const checks = (): EntryCheck[] => [
     { key: 'account', ok: !is('new') },
@@ -182,7 +185,7 @@ export function communityDemo(how: string | null = null): Demo {
         return ok(null)
       },
     ],
-    ...roomRoutes(room),
+    ...roomRoutes(room, is),
     ...postRoutes(room, (how ?? '').split(',')),
     ['GET', /^\/profile$/, () => ok(profile())],
     [

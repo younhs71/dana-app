@@ -49,6 +49,9 @@ export function MessageSheet(props: {
   /** 내 말을 경험글로 옮긴다 */
   write: () => void
   asked: () => void
+  report: () => void
+  /** 내보내기 추천 */
+  vote: () => void
 }) {
   const { m, who, state, onClose, canWrite } = props
   const { run, note } = useDo(onClose)
@@ -153,16 +156,20 @@ export function MessageSheet(props: {
             />
           )}
           {who && (
-            <ActionRow
-              icon="hide"
-              name="hide"
-              title="이 사람 가리기"
-              sub="나에게만 안 보여요"
-              onClick={run(async () => {
-                await hidePerson(props.groupId, who.id, true)
-                await state.reload()
-              })}
-            />
+            <>
+              <ActionRow icon="flag" name="report" title="신고하기" sub="운영팀만 봐요" onClick={props.report} />
+              <ActionRow
+                icon="hide"
+                name="hide"
+                title="이 사람 가리기"
+                sub="나에게만 안 보여요"
+                onClick={run(async () => {
+                  await hidePerson(props.groupId, who.id, true)
+                  await state.reload()
+                })}
+              />
+              {canWrite && <ActionRow icon="out" name="vote" title="내보내기 추천" onClick={props.vote} />}
+            </>
           )}
         </div>
       </Sheet>
@@ -234,6 +241,11 @@ export function PersonSheet(props: {
   /** 가리기를 바꾼 뒤 */
   changed: () => Promise<void>
   editMine: () => void
+  /** 글쓰기를 멈추는 추천 수 */
+  votes: number
+  report: () => void
+  /** 추천할 수 있을 때만 */
+  vote?: (p: RoomPerson) => void
 }) {
   const [p, setP] = useState<RoomPerson | null>(null)
   const [failed, setFailed] = useState('')
@@ -253,15 +265,26 @@ export function PersonSheet(props: {
               {p.me ? (
                 <ActionRow name="edit" title="내 이름과 소개 고치기" chevron onClick={props.editMine} />
               ) : (
-                <ActionRow
-                  name="hide"
-                  title={p.hidden ? '다시 보기' : '이 사람 가리기'}
-                  sub={p.hidden ? '이 사람의 말이 다시 보여요' : '나에게만 안 보여요. 다시 누르면 보여요'}
-                  onClick={run(async () => {
-                    await hidePerson(props.groupId, p.id, !p.hidden)
-                    await props.changed()
-                  })}
-                />
+                <>
+                  <ActionRow name="report" title="신고하기" sub="운영팀만 봐요" onClick={props.report} />
+                  <ActionRow
+                    name="hide"
+                    title={p.hidden ? '다시 보기' : '이 사람 가리기'}
+                    sub={p.hidden ? '이 사람의 말이 다시 보여요' : '나에게만 안 보여요. 다시 누르면 보여요'}
+                    onClick={run(async () => {
+                      await hidePerson(props.groupId, p.id, !p.hidden)
+                      await props.changed()
+                    })}
+                  />
+                  {props.vote && (
+                    <ActionRow
+                      name="vote"
+                      title="내보내기 추천"
+                      sub={`${props.votes}명이 추천하면 글쓰기가 멈춰요`}
+                      onClick={() => props.vote!(p)}
+                    />
+                  )}
+                </>
               )}
             </div>
           </>

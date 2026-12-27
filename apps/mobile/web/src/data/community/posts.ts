@@ -66,6 +66,8 @@ export type PostFull = PostLine &
     who: RoomPerson | null
     thread: Comment[]
     can_write: boolean
+    /** 접는 신고 수. 비면 신고할 수 없다(내보내진 사람) */
+    report_fold: number | null
     band: 'adult' | 'teen'
     /** 쓴 사람에게만: 도움받을 곳 */
     help?: boolean
