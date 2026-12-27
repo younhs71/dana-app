@@ -241,7 +241,7 @@ describe('C1 보호자 방 · 읽음', () => {
 describe('SC15 · SC16 카드 버튼 이동', () => {
   const closed = async (ctx: Awaited<ReturnType<typeof selfCtx>>['ctx'], id: string) =>
     waitFor(async () => expect((await ctx.store.select('chat_message', { id }))[0].state).toBe('answered'))
-  it('UT-SC15-V02: "새 약 넣기" → 약 추가(MN1)로', async () => {
+  it('UT-SC15-V02 · IT-R-015N: "새 약 넣기" → 약 추가(MN1)로', async () => {
     const { ctx, me } = await selfCtx()
     await ask(ctx, me, 'SC15', '약이 곧 끝나요', 'bundle:b1')
     const go = vi.fn()
