@@ -4,8 +4,8 @@ import { askedItems } from '../data/medPeriod'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLeaveLock } from '../app/useLeaveLock'
+import { takeLockAlarm } from '../app/phoneOpen'
 import { LockWait } from '../ui/LockWait'
-import { DanaCore } from '../bridge/core'
 import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localDay, localToDate } from '../app/time'
@@ -199,9 +199,7 @@ export function KidShell() {
     if (!Capacitor.isNativePlatform()) return
     const take = () => {
       if (document.visibilityState === 'hidden') return
-      DanaCore.lockAlarm()
-        .then((r) => r?.occurrenceId && setLockOcc(r.occurrenceId))
-        .catch(() => undefined)
+      void takeLockAlarm().then((id) => id && setLockOcc(id))
     }
     take()
     document.addEventListener('visibilitychange', take)
