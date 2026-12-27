@@ -305,7 +305,7 @@ def test_ask_the_team(idn, admin):  # noqa: ANN001, F811
     assert r.status_code == 201, r.text
     assert call(a, "GET", "/v1/support/tickets").json()["items"][0]["category"] == "cm_wrong"
     line = _tickets(admin[0])
-    assert line["group"] == "다나 모두의 방"
+    assert line["group"] == "다나 모두의 방 · 햇살"
     # 들어가 본 적 없는 모임 · 모임이 아닌 물음의 분류는 거절
     _code(call(a, "POST", "/v1/support/tickets", {**body, "id": str(uuid.uuid4()), "cm_group_id": gid}), 403, "CMU0006")
     plain = {**body, "id": str(uuid.uuid4()), "cm_group_id": None}
@@ -357,6 +357,7 @@ def test_leave_with_posts_and_erase(idn):  # noqa: ANN001, F811
     for p, text in ((a, "내 댓글"), (b, "답")):
         body = {"id": str(uuid.uuid4()), "text": text}
         assert call(p, "POST", f"{CM}/groups/{ALL}/posts/{mine}/comments", body).status_code == 200
+    assert call(a, "GET", f"{CM}/groups/{gid}/room").json()["my_posts"] == 1
     assert call(a, "POST", f"{CM}/groups/{gid}/leave", {"posts": True}).status_code == 204
     assert _titles(_list(c, topic="visit")) == ["남의 글", "모두의 방 글"]
     _run(lambda s: erasing.hide(s, a.me, datetime.now(UTC)))
