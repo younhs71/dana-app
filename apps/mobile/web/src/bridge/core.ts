@@ -39,8 +39,6 @@ export interface DanaCorePlugin {
     local?: boolean
     ring?: boolean
     shareText?: boolean
-    /** pdfFile()이 있는 APK */
-    pdf?: boolean
     update?: boolean
     /** D-107: updateState()가 있는 APK */
     updateState?: boolean
@@ -95,8 +93,6 @@ export interface DanaCorePlugin {
   unlock(): Promise<{ ok: boolean; reason?: string }>
   /** 글을 파일로 폰 공유 창에(appInfo().share일 때만) */
   shareFile(options: { text: string; name: string; mime: string }): Promise<void>
-  /** 진료 한 장 PDF(appInfo().pdf일 때만): save = 폰 '다운로드'에, share = 파일로 공유 창에 */
-  pdfFile(options: { data: string; name: string; action: 'save' | 'share' }): Promise<void>
   /** ♪ 여남이 목소리: 폰 안 음성 엔진으로 읽기(appInfo().tts일 때만) */
   speak(options: { text: string }): Promise<void>
   /** 기기 토큰(Keystore 보관). 없거나 refresh면 기기 등록 후 새로 받는다. 화면은 메모리에만 둔다 */

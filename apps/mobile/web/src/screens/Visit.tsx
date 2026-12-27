@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { josa } from '../app/josa'
 import { addDays, hhmm, monthDay } from '../app/time'
@@ -29,9 +29,6 @@ import { ampmLabel } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 import { shareText } from '../data/shareText'
-import { elementPdf, toBase64 } from '../data/pdf'
-import { appFeatures } from '../data/localPrefs'
-import { DanaCore } from '../bridge/core'
 import { LineIcon } from '../ui/icons'
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
@@ -411,30 +408,7 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
   const monthName = to.slice(0, 7) === todayIso().slice(0, 7) ? '이번 달' : `${Number(to.slice(5, 7))}월`
   const saved = useRows('visit_sheet', visitId ? { visit_id: visitId } : null)[0]
   const parts = useSheetParts(person, all, visit, records)
-  // PDF로 만들 때만 화면 밖에 '누르는 것 없는 한 장'을 한 번 더 그린다
-  const [making, setMaking] = useState<'save' | 'share' | null>(null)
-  const [done, setDone] = useState('')
-  const [pdf, setPdf] = useState(false)
-  useEffect(() => {
-    appFeatures().then((i) => setPdf(!!i?.pdf))
-  }, [])
-  const stage = useRef<HTMLDivElement>(null)
-  const fileName = useRef('')
-  useEffect(() => {
-    if (!making) return
-    // 두 번째 그림의 기록 읽기가 끝날 틈을 둔다
-    const t = setTimeout(async () => {
-      try {
-        const data = toBase64(await elementPdf(stage.current!))
-        await DanaCore.pdfFile({ data, name: fileName.current, action: making })
-        setDone(making === 'save' ? '폰의 ‘다운로드’에 저장했어요' : '')
-      } catch {
-        setDone('PDF를 만들지 못했어요 · 다시 눌러 주세요')
-      }
-      setMaking(null)
-    }, 600)
-    return () => clearTimeout(t)
-  }, [making])
+  const [full, setFull] = useState(false)
   const [helpful, setHelpful] = useState<boolean | null>(null)
   // D-034: 오늘이 기간 안이면 오늘 회차(아직 기록 줄이 없는 저녁 약 등)도 '오늘 남음'으로
   const todayDoses = useDoses()
@@ -542,14 +516,9 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
     await shareText(text)
   }
 
-  function start(action: 'save' | 'share') {
-    setDone('')
-    fileName.current = `다나_진료한장_${to}.pdf`
-    setMaking(action)
-  }
   const place0 = s.places[0]
-  const body = (full: boolean) => (
-    <div className="x9">
+  const body = (
+    <div className={full ? 'x9 sheet-full' : 'x9'} style={full ? { fontSize: '1.25em' } : undefined}>
       <section className="card x9-who">
         <div className="x9-line">
           <b>
@@ -713,35 +682,23 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
 
   const title = `보여 줄 한 장 · ${shortDay(from)}~${shortDay(to)}`
   const since = prev ? <span className="tl">지난 진료 뒤</span> : undefined
+  if (full)
+    return (
+      <Screen id="X9" title={title} right={since} onBack={() => setFull(false)}>
+        {body}
+      </Screen>
+    )
   return (
     <Screen id="X9" title={title} right={since} onBack={props.onBack}>
-      {body(false)}
-      {pdf ? (
-        <div className="btn-row">
-          <button className="btn s" disabled={!!making} onClick={() => start('save')}>
-            PDF 저장
-          </button>
-          <button className="btn s primary" disabled={!!making} onClick={() => start('share')}>
-            PDF 공유
-          </button>
-        </div>
-      ) : (
-        <>
-          <button className="btn s primary" onClick={share}>
-            글로 공유
-          </button>
-          <p className="sub">새 앱을 받으면 PDF로 저장 · 공유할 수 있어요</p>
-        </>
-      )}
-      <p className="sub" role="status">
-        {making ? 'PDF를 만드는 중…' : done}
-      </p>
-      {making && (
-        <div className="pdf-stage" ref={stage} aria-hidden>
-          <h2>{title}</h2>
-          {body(true)}
-        </div>
-      )}
+      {body}
+      <div className="btn-row">
+        <button className="btn s primary" onClick={() => setFull(true)}>
+          전체 화면으로
+        </button>
+        <button className="btn s" onClick={share}>
+          PDF · 공유
+        </button>
+      </div>
       <div className="card">
         {answered === null ? (
           <div className="x9-helped">

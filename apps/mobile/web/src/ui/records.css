@@ -1020,19 +1020,6 @@
 .x9 p {
   margin: 0;
 }
-/* PDF로 옮길 한 장: 화면 밖에 390 너비로 그린다 */
-.pdf-stage {
-  position: fixed;
-  top: 0;
-  left: -200vw;
-  width: 390px;
-  padding: var(--s-3);
-  box-sizing: border-box;
-  background: var(--bg);
-}
-.pdf-stage.pdf-paper {
-  position: static;
-}
 .x9-line {
   display: flex;
   align-items: center;

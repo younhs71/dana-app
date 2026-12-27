@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { collect, toCsv } from '../data/exportRecords'
@@ -147,19 +147,23 @@ describe('X9 ④ 의사에게 물어볼 것', () => {
     await click(screen.getByRole('button', { name: '지우기' }))
     await waitFor(() => expect(screen.queryByTestId('X9-question')).toBeNull())
   })
-  it('UT-X9-25: 공유 글에도 두 칸이 들어감', async () => {
+  it('UT-X9-25: 전체 화면과 공유 글에도 두 칸이 들어가고, 전체 화면에는 누르는 것이 없음', async () => {
     const { ctx, me } = await selfCtx()
     await pick(ctx, me, await record(ctx, me))
     await question(ctx, me, '운동해도 되나요')
     const share = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     await show(ctx, me)
-    await click(screen.getByRole('button', { name: '글로 공유' }))
+    await click(screen.getByRole('button', { name: 'PDF · 공유' }))
     await waitFor(() => expect(share).toHaveBeenCalled())
     const sent = JSON.stringify(share.mock.calls[0])
     expect(sent).toMatch(
       /\[눈여겨볼 기록\].*머리 · 매우 심함 4\/5.*메모: 자다가 깼어요.*\[의사에게 물어볼 것\].*운동해도 되나요.*\[적은 이\]/,
     )
+    await click(screen.getByRole('button', { name: '전체 화면으로' }))
+    expect(within(screen.getByTestId('X9-picks')).queryAllByRole('button')).toHaveLength(0)
+    expect(within(screen.getByTestId('X9-questions')).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.getByTestId('X9-question').textContent).toContain('운동해도 되나요')
   })
 })
 

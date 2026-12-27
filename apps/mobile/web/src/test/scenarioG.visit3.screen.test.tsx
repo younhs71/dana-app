@@ -99,14 +99,19 @@ describe('X9 보여 줄 한 장', () => {
       `이번: ${monthDay(addDays(prev, 1))} ~ ${monthDay(todayIso())} · 10일 (지난 진료 다음 날부터)`,
     )
   })
-  it('UT-X9-04: 옛 앱(PDF 없음)은 [글로 공유] 하나와 새 앱 안내, 전체 화면 단추는 없음', async () => {
+  it('UT-X9-04: 전체 화면으로 → 글자 1.25배, 뒤로 → 일반 화면', async () => {
     const { ctx, me } = await selfCtx()
     const id = await visitAt(ctx, me, addDays(todayIso(), 3))
     renderWith(<VisitSheet visitId={id} onBack={vi.fn()} />, ctx, me, me)
     await settle()
-    expect(screen.queryByRole('button', { name: '전체 화면으로' })).toBeNull()
-    expect(screen.getByRole('button', { name: '글로 공유' }).className).toContain('primary')
-    expect(screen.getByText('새 앱을 받으면 PDF로 저장 · 공유할 수 있어요')).toBeTruthy()
+    await click(screen.getByRole('button', { name: '전체 화면으로' }))
+    const full = document.querySelector('.sheet-full') as HTMLElement
+    expect(full.style.fontSize).toBe('1.25em')
+    await click(screen.getByLabelText('뒤로'))
+    expect(document.querySelector('.sheet-full')).toBeNull()
+    // D-1226-24: 전체 화면으로는 진한 주 단추, PDF · 공유는 흰 단추
+    expect(screen.getByRole('button', { name: '전체 화면으로' }).className).toContain('primary')
+    expect(screen.getByRole('button', { name: 'PDF · 공유' }).className).not.toContain('primary')
   })
   it('UT-X9-06: "도움 됐나요" 네 → "알려 주셔서 고마워요", 답이 저장됨', async () => {
     const { ctx, me } = await selfCtx()
