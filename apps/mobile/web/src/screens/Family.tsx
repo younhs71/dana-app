@@ -34,6 +34,7 @@ export function KakaoNext(props: {
       className={onlyAgree ? 'btn primary why-in' : undefined}
       icon={<LineIcon name="chat" />}
       label={onlyAgree ? '카카오톡으로 초대 · ④에 동의하면 켜져요' : '카카오톡으로 초대'}
+      ask={!onlyAgree && !props.why?.includes('동의')}
       disabled={Boolean(props.why)}
       why={onlyAgree ? undefined : props.why}
       focus={props.focus}
@@ -309,7 +310,14 @@ export function OtherInvite(props: {
         onBack={props.onBack}
         footer={
           <>
-            <Next label="초대하기" disabled={Boolean(why)} why={why} focus="F2g-email" onClick={() => setCheck(true)} />
+            <Next
+              ask
+              label="초대하기"
+              disabled={Boolean(why)}
+              why={why}
+              focus="F2g-email"
+              onClick={() => setCheck(true)}
+            />
             <button
               className="link small"
               data-testid="F2g-code"
@@ -479,6 +487,7 @@ export function InviteAccept(props: {
       footer={
         <Next
           label={busy ? '연결하는 중…' : link && !open ? '초대 다시 열기' : '연결하기'}
+          ask
           disabled={(!link && code.length !== 6) || busy}
           why={!link && code.length !== 6 ? '6자리를 모두 넣어 주세요' : undefined}
           focus="code-input"

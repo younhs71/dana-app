@@ -148,6 +148,8 @@ object DoseNotifier {
             n.setFullScreenIntent(overLock(context, occurrenceId), true).setCategory(NotificationCompat.CATEGORY_ALARM)
         }
         val built = n.build()
+        // 앞 알림이 남은 채 갱신만 하면 전체 화면 알람이 다시 뜨지 않는다 → 지우고 새로 올린다(D-1226-63)
+        if (!quiet) nm.cancel(id)
         nm.notify(id, built)
         // 조용한 알림은 울리지 않는다. 울리는 알림은 앱이 알람 소리 · 진동을 직접(무음 · 진동 모드에서도)
         if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context), opens)
@@ -184,6 +186,7 @@ object DoseNotifier {
             n.setFullScreenIntent(overLock(context, key), true).setCategory(NotificationCompat.CATEGORY_ALARM)
         }
         OpenTarget.mark(n, OpenTarget.MY_ROOM, System.currentTimeMillis())
+        nm.cancel(id) // 첫 번째 물음이 남아 있어도 두 번째가 전체 화면으로 뜨게(D-1226-63)
         nm.notify(id, n.build())
     }
 
@@ -282,7 +285,7 @@ object DoseNotifier {
     fun body(child: Boolean): String = if (child) "눌러서 답해요" else "눌러서 대화방에서 확인해요"
 
     fun cancel(context: Context, occurrenceId: String) {
-        DoseRinger.stop(context, "answer")
+        DoseRinger.stop(context, "answer", occurrenceId.hashCode())
         context.getSystemService(NotificationManager::class.java).cancel(occurrenceId.hashCode())
     }
 

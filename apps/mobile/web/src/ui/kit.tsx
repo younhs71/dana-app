@@ -228,6 +228,8 @@ export function useGuide(disabled: boolean | undefined, why?: string, focus?: st
   const button = {
     disabled: disabled && !guided,
     'aria-disabled': (guided && !ask) || undefined,
+    // 켜 보이지만 눌러도 안 넘어가는 상태(ask) — 시험에서 구분
+    'data-off': (guided && ask) || undefined,
     'aria-describedby': note ? whyId : undefined,
   }
   return { note, blocked, button }

@@ -488,6 +488,7 @@ export function AskNew(props: { onBack: () => void; sent: (t: Ticket) => void })
         <Next
           label="보내기"
           testid="send"
+          ask
           disabled={!ok || busy}
           why={ok ? undefined : !cat ? '분류를 골라 주세요' : '내용을 적어 주세요'}
           focus={!cat ? 'X12a-cat' : 'X12a-body'}
@@ -724,6 +725,7 @@ export function BugReport(props: { onBack: () => void; category?: string; note?:
         <Next
           label="신고 보내기"
           testid="send"
+          ask
           disabled={!ok || busy}
           why={ok ? undefined : !cat ? '분류를 골라 주세요' : '내용을 적어 주세요'}
           focus={!cat ? 'X13-cat' : 'X13-body'}

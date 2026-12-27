@@ -1320,7 +1320,7 @@ export function Onboarding(props: {
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
-                <Next disabled={!name.trim()} why="이름을 적어 주세요" focus="op1-name" onClick={() => go('OP2')} />
+                <Next ask disabled={!name.trim()} why="이름을 적어 주세요" focus="op1-name" onClick={() => go('OP2')} />
               </>
             }
           >
@@ -1421,6 +1421,7 @@ export function Onboarding(props: {
             footer={
               <Next
                 label="확인했어요"
+                ask={legal}
                 disabled={!legal || !relation}
                 why={!legal ? '법정대리인 확인을 눌러 주세요' : '관계를 골라 주세요'}
                 focus={!legal ? 'op4-legal' : 'op4-rel'}
@@ -1473,6 +1474,7 @@ export function Onboarding(props: {
               <>
                 <Next
                   label={count ? `${count}개 골랐어요 · 다음` : '다음'}
+                  ask
                   disabled={count === 0}
                   why="병을 하나 골라 주세요"
                   focus="op7-conds"
@@ -2007,6 +2009,7 @@ export function Onboarding(props: {
             steps={GUARD_STEPS}
             footer={
               <Next
+                ask
                 disabled={!ogmName.trim() || busy}
                 why={ogmName.trim() ? undefined : '이름을 적어 주세요'}
                 focus="ogm-name"

@@ -6,7 +6,7 @@ import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { MyInfo } from '../screens/Settings'
 import { VisitHome, VisitSheet } from '../screens/Visit'
-import { renderWith } from './render'
+import { renderWith, OFF } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 시나리오 연결 3차(병 이름 X7d · 진료 목록 X2): 시험 제목에 시나리오 ID를 둔다 */
@@ -35,13 +35,13 @@ describe('X7d 병 이름', () => {
   })
   it('UT-X7d-02: 이름이 비면 "병 이름 더하기" 꺼짐', async () => {
     await open()
-    expect(add().disabled).toBe(true)
+    expect(add().matches(OFF)).toBe(true)
   })
   it('UT-X7d-03: 진단 해 1899면 더하기 꺼짐', async () => {
     await open()
     await type(screen.getByLabelText('병 이름'), '[병 이름 1]')
     await type(screen.getByLabelText('처음 진단받은 해'), '1899')
-    expect(add().disabled).toBe(true)
+    expect(add().matches(OFF)).toBe(true)
   })
   it('UT-X7d-04: 진단 해를 비우면 켜지고 "진단받은 해 모름"으로 적힘', async () => {
     await open()

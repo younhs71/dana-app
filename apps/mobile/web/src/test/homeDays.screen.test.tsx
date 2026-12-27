@@ -5,7 +5,7 @@ import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { Home } from '../screens/Home'
-import { makeCtx, renderWith, type Ctx } from './render'
+import { makeCtx, renderWith, type Ctx, OFF } from './render'
 
 /** 홈 어제 · 내일(명세 v4.91 H1y · H1t): 시계는 12/27 낮 12시 */
 const NOW = new Date(2026, 11, 27, 12, 0)
@@ -122,7 +122,7 @@ describe('H1 어제 · 내일', () => {
     expect(text()).toContain('어제 어디가 아팠어요?')
     await press('시험곳')
     await click(document.querySelectorAll<HTMLElement>('.level5 button')[2])
-    expect((screen.getByRole('button', { name: '어제 기록으로 남기기' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '어제 기록으로 남기기' }) as HTMLButtonElement).matches(OFF)).toBe(true)
     await click(screen.getByTestId('S1-past-time'))
     await click(screen.getByTestId('TP1-ok'))
     await press('어제 기록으로 남기기')

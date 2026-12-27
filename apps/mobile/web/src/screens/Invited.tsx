@@ -277,6 +277,7 @@ export function Received(props: {
               <Next
                 label="수락"
                 testid="accept"
+                ask={noName}
                 disabled={Boolean(why)}
                 why={why}
                 focus={noName ? 'ogl-name' : 'join-agree'}
