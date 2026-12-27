@@ -1,0 +1,39 @@
+﻿프로그램ID,종류,화면·대상,이름,구분,묶음,현재 파일·위치(착수 때 확정),근거,배포,비고
+DB-ELD-01,DB,person_setting.text_size,글자 크기 값에 150%(xxlarge) 더하기,수정,ELD-1,alembic/versions(번호는 병합 순서대로) · schema_spec.py,X6f · NFR-ACC-002,서버,허용 값만 넓힘. 있는 줄은 바꾸지 않음. 폰 DB 구조는 그대로
+SRV-ELD-01,서버,사람 만들기,"65세 이상 3칸 없애기, 새로 만드는 사람은 어른 5단계",수정,ELD-1,dana/people.py(severity_scale),명세 v4.84 ②,서버,움직임을 차분하게 하는 나이는 나이 설정값을 따름
+SRV-ELD-02,서버,기록 받기,예전에 3칸으로 정해진 사람도 5단계 말을 받기,수정,ELD-1,dana/sync.py(validate) · schema_spec.py,명세 v4.84 ②,서버,옛 앱이 보내는 조금 · 꽤 · 많이도 계속 받음. 기존 줄은 고치지 않음
+SRV-ELD-03,서버,보호자 알림 판단,"어르신 기준 3 → 4, 어르신 화면에서 적은 중요 증상은 세기와 상관없이",수정,ELD-1,dana/alerts.py(risk),명세 v4.84 ③ · 정할 것 2,서버,아이 기준 3은 그대로
+SRV-ELD-04,서버,확인 신호,보호자가 '확인했어요'를 누르면 어르신 폰에 바로 받아 가라는 신호,수정,ELD-1,dana/sync.py · alerts.py(ping_closed),E5m · S5e,서버,확인 상태는 지금 있는 알림 줄(chat_message.state)을 씀. 새 표 없음
+SRV-ELD-05,서버,설정값,추천 나이 75 · 다시 여쭤보기 30분/60분,신규,ELD-1,dana/knobs.py · code_meta.py,NFR-CFG-001,서버,관리자 웹 코드 · 설정값에서 바꿈. 알림 기준 4는 있는 값 risk_adult_from을 씀
+SRV-ELD-06,서버,원격 스위치 elder_ui,어르신 화면 전체를 켜고 끄기. 처음은 끔,신규,ELD-1,dana/support.py(DEFAULT_SWITCHES) · code_meta_ops.py,NFR-ACC-002(파일럿 플래그),서버,
+ADM-ELD-01,관리자 웹,배포 정책,elder_ui 스위치 한 줄,수정,ELD-1,apps/admin/src/screens/Deploy.tsx,SRV-ELD-06,서버,
+APP-CMN-ELD1,앱 공통,어르신 화면 판단,스위치 · 크게 보기 · 환자 본인 폰인지를 보고 어르신 화면을 쓸지 한 곳에서 정하기,신규,ELD-1,web/src/app/elder.ts(새) · switches.ts · ui/look.ts · data/personLook.ts,명세 v4.77 · v4.84,OTA,다른 화면은 이 판단만 씀
+APP-CMN-ELD2,앱 공통,아픈 정도 척도,65세 이상도 5단계. 예전 3칸 사람도 5단계로 보이기,수정,ELD-1,web/src/data/people.ts(scale) · screens/Body.tsx · HomeDays.tsx,명세 v4.84 ②,OTA,전에 적은 조금 · 꽤 · 많이 기록은 그 말 그대로 보임
+APP-CMN-ELD3,앱 공통,추천 나이,어르신 추천 나이 설정값(75)을 쓰기,수정,ELD-1,web/src/data/settings.ts · screens/Onboarding.tsx(OP2),명세 v4.84 ⑥,OTA,'한 단계씩' 미리 고르기도 65 → 75
+APP-CMN-ELD4,앱 공통,모양,진한 테두리 토큰 --line-strong · 어르신 버튼 · 탭 · 글자 단계,신규,ELD-2,web/src/ui/dana-b4.css · ui/elder.css(새),가이드 v1.9,OTA,어르신 화면에서만. 색 직접 값 없음
+APP-CMN-ELD5,앱 공통,듣기,화면 위 [듣기]를 누르면 물음을 읽어 주기,신규,ELD-2,web/src/ui/Listen.tsx(새) · Kid.tsx의 읽기 기능 옮김,E1 명세 v4.84,OTA,폰 읽기 기능은 지금 앱에 있음. 저절로 읽지 않음
+APP-E0,앱 화면,E0,화면 크기 고르기,신규,ELD-2,screens/ElderStart.tsx(새) · Onboarding.tsx · App.tsx,명세 E0,OTA,가입 중 75세 이상 · 75세 이상으로 등록돼 초대받은 폰 · 이미 크게 보기를 켠 폰(한 번)
+APP-E1,앱 화면,E1,어르신 홈 · 평소,신규,ELD-2,screens/ElderHome.tsx(새) · Home.tsx에서 갈라짐,명세 E1,OTA,
+APP-E1a,앱 화면,E1a,어르신 홈 · 약 시간,신규,ELD-2,screens/ElderHome.tsx,명세 E1a,OTA,답 저장은 지금 Dose.tsx를 그대로 씀
+APP-E1b,앱 화면,E1b,어르신 홈 · 먹었어요를 누른 뒤,신규,ELD-2,screens/ElderHome.tsx,명세 E1b,OTA,
+APP-E1n,앱 화면,E1n,어르신 홈 · 안 먹어요를 누른 뒤,신규,ELD-2,screens/ElderHome.tsx,명세 E1n,OTA,
+APP-E9,앱 화면,E9,약 기록 고치기 창,신규,ELD-2,screens/ElderHome.tsx · Body.tsx(DoseFix 저장 부분),명세 E9,OTA,
+APP-X6f,앱 화면,X6f,글자 크기 고르기(보통 · 115 · 130 · 150%),신규,ELD-2,screens/Display.tsx · ui/textSize.ts,명세 X6f,OTA,보통 화면의 X6 글자 칩은 그대로
+APP-CMN-ELD6,앱 공통,크게 보기 켜기,"켜면 전체 화면 알람도 켜고, 끄면 보통 화면으로",수정,ELD-2,screens/Display.tsx(내 폰 · 가족 폰) · data/personLook.ts,명세 v4.84 ⑦,OTA,X5에서 따로 끌 수 있음
+APP-E2,앱 화면,E2,어르신 대화방 · 약 물음,신규,ELD-3,screens/ElderRoom.tsx(새) · App.tsx,명세 E2,OTA,
+APP-E2b,앱 화면,E2b,어르신 대화방 · 평소,신규,ELD-3,screens/ElderRoom.tsx · HomeCards.tsx(F4t),명세 E2b,OTA,
+APP-E3,앱 화면,E3,어디가 불편하세요,신규,ELD-3,screens/ElderSick.tsx(새) · App.tsx(＋기록),명세 E3,OTA,그 사람의 아픈 곳 목록을 그대로 씀
+APP-E3w,앱 화면,E3w,어디가 불편하세요 · 글자 150%,신규,ELD-3,screens/ElderSick.tsx · ui/elder.css,명세 E3w,OTA,두 칸을 한 줄 목록으로
+APP-E4,앱 화면,E4,얼마나 아프세요 · 5단계,신규,ELD-3,screens/ElderSick.tsx,명세 E4,OTA,
+APP-E5,앱 화면,E5,기록했어요 · 1~3단계,신규,ELD-3,screens/ElderSick.tsx,명세 E5,OTA,
+APP-E5m,앱 화면,E5m,기록했어요 · 4~5단계,신규,ELD-3,screens/ElderSick.tsx · Phones.tsx(전화),명세 E5m,OTA,
+APP-E7,앱 화면,E7,알림을 보내지 못했을 때,신규,ELD-3,screens/ElderSick.tsx · data/store.ts,명세 E7,OTA,다시 보내기는 지금 동기화가 맡음
+APP-S5e,앱 화면,S5e,보호자 폰 · 많이 아플 때 알림 카드,수정,ELD-3,screens/ChatRoom.tsx · KidRoom.tsx의 위험 카드를 공통으로,명세 S5e,OTA,지금 어른 환자 방에는 '확인했어요'가 없음
+APP-CMN-ELD7,앱 공통,아픈 곳 그림,기본 여덟 칸 그림. 직접 더한 곳은 '그 밖' 그림,신규,ELD-3,web/src/ui/elderIcons.tsx(새),설계 v4.1 6장,OTA,최종 모양은 아이콘 작업에서 바꿔 끼움
+APP-E2r,앱 화면,E2r,다시 여쭤보기 · 대화방,신규,ELD-4,screens/ElderRoom.tsx · data/painCheck.ts,명세 E2r,OTA,어르신 화면에서는 지금 30분 물음 대신 이 물음만
+APP-E2L,앱 화면,E2L,어르신 약 알람 · 잠금 화면 위,수정,ELD-4,screens/AlarmFull.tsx,명세 E2L,OTA,지금 전체 화면 알람(N2)에서 갈라짐
+APP-E2rL,앱 화면,E2rL,다시 여쭤보기 · 잠금 화면 위,신규,ELD-4,screens/AlarmFull.tsx · App.tsx,명세 E2rL,OTA + APK,
+AND-ELD-01,안드로이드,다시 여쭤보기 예약,4단계 이상 기록 뒤 30분 · 60분 알람. 답하면 남은 것 취소,수정,ELD-4,dose/DoseRepo.kt(rechecks) · AlarmScheduler.kt · AlarmRules.kt · Receivers.kt,E2rL,APK,지금은 아이 폰만 예약함
+AND-ELD-02,안드로이드,다시 여쭤보기 전체 화면,잠금 화면 위에 띄우기 · 어느 기록인지 화면에 넘기기,수정,ELD-4,dose/DoseNotifier.kt · MainActivity.kt · bridge/DanaCorePlugin.kt(lockAlarm),E2rL,APK,전체 화면 허락이 없으면 보통 알림
+AND-ELD-03,안드로이드,폰 안 표시,이 폰이 어르신 화면인지 · 추천 분 값을 알람이 읽게,수정,ELD-4,LocalPrefs.kt · Knobs.kt,SRV-ELD-05,APK,서버로 보내지 않음
+AND-ELD-04,안드로이드,약 알림 버튼,알림의 '나중에'를 화면과 같은 '15분 뒤에'로 맞추기,수정,ELD-4,dose/DoseNotifier.kt · Receivers.kt,E2L,APK,"어르신 화면일 때만. 지금 알림 버튼은 10분, 다시 알림 간격은 기본 15분"
