@@ -28,7 +28,7 @@ AND-COM-01,안드로이드,모임 알림 받기,"새 종류 받기, 병 이름 �
 APP-CMN-COM-1,앱 공통,모임 통신,불러오기 · 5초 받기 · 다시 보내기 · 오류 글. 폰에 저장 안 함,신규,COM-2,src/api/community.ts · src/data/community.ts,FR-COM-026,OTA,
 APP-CMN-COM-2,앱 공통,병 목록,서버 목록 받기 · 마지막 목록 · 찾는 말 맞추기 · 옛 12개 잇기,신규,COM-2,src/data/conditionList.ts (conditions.ts 대신),FR-COM-011,OTA,새 목록이 비면 지금 12개로 보임
 APP-CMN-COM-3,앱 공통,캐릭터 그림,고른 값으로 그리는 부품(동물 · 사람),신규,COM-1,src/ui/community/Avatar.tsx,FR-COM-014,OTA,공통 부품 먼저(희성님 12/27 16:32)
-APP-CMN-COM-7,앱 공통,모임 화면 부품,모임 줄 · 방 머리와 세 탭 · 말풍선과 공감 · 입력창 · 사람 줄 · 메뉴 줄 · 글 카드 · 안내 줄,신규,COM-1,src/ui/community/parts.tsx · talk.tsx · community.css,FR-COM-001 · 015 · 017,OTA,화면에는 COM-2부터 붙임
+APP-CMN-COM-7,앱 공통,모임 화면 부품,모임 줄 · 방 머리와 세 탭 · 말풍선과 공감 · 입력창 · 사람 줄 · 메뉴 줄 · 글 카드 · 안내 줄,신규,COM-1,src/ui/community/parts.tsx · talk.tsx · src/ui/community.css,FR-COM-001 · 015 · 017,OTA,화면에는 COM-2부터 붙임
 APP-CMN-COM-4,앱 공통,바로 가기,알림을 누르면 그 대화방,수정,COM-6,src/App.tsx · bridge,FR-COM-023,OTA + APK,
 APP-CMN-COM-5,앱 공통,동의 문구,모임 동의 글과 판,수정,COM-2,src/data/consentText.ts,FR-COM-013,OTA,지금 있는 동의의 판은 안 올림
 APP-CMN-COM-6,앱 공통,대화 탭 숫자,모임의 안 읽은 수를 더함,수정,COM-3,src/ui 아래 탭 · src/data,FR-COM-023,OTA,모임이 닫혀 있으면 지금과 같음
