@@ -194,12 +194,30 @@ describe('모임 화면(COM-1)', () => {
   })
 
   it('UT-CMA8-03 단계가 정한 값과 따로 고친 값을 나눠 보이고, 단계를 올릴 때는 법률 검토 확인이 있어야 한다', async () => {
-    const calls = server()
+    const stage = {
+      key: 'cm_stage',
+      label: '지금 단계',
+      unit: '단계',
+      value: 1,
+      default: 1,
+      lo: 1,
+      hi: 3,
+      switch: false,
+    }
+    const settings = [
+      { ...stage, staged: false, fixed: false },
+      ...fx.guard.settings.map((k) => ({
+        ...k,
+        staged: /cm_room_/.test(k.key),
+        fixed: k.key === 'cm_room_active_max',
+      })),
+    ]
+    const calls = server((c) => (/guard|settings/.test(c.url) ? { ...fx.guard, settings } : undefined))
     at('/community/guard')
     render(<Shell />)
     const box = await screen.findByLabelText('모임 설정값')
-    await within(box).findByText('따로 고침')
-    expect(within(box).getAllByText('단계가 정함').length).toBeGreaterThan(1)
+    await within(box).findByText(/따로 고침/)
+    expect(within(box).getAllByText(/단계가 정함/)).toHaveLength(1)
     fireEvent.click(within(box).getByRole('button', { name: '지금 단계' }))
     const edit = screen.getByLabelText('지금 단계 고치기')
     fireEvent.change(within(edit).getByRole('spinbutton'), { target: { value: '2' } })

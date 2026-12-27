@@ -26,8 +26,6 @@ const BY: Record<string, string> = {
 }
 const show = (k: Knob, v: number) => (k.switch ? (v ? '켬' : '끔') : `${v}${k.unit}`)
 
-const source = (k: Knob) => (k.fixed ? '따로 고침' : k.staged ? '단계가 정함' : '처음 값')
-
 /** 값 하나 고치기: 바뀌는 내용과 까닭을 보고 저장. 스위치를 켤 때는 법률 검토 확인까지 */
 function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; close: () => void }) {
   const [value, setValue] = useState(k.switch ? 1 - k.value : k.value)
@@ -137,7 +135,6 @@ export function Words({ go }: { go: (to: string) => void }) {
               <div key={k.key} className="a-stat">
                 <span className="a-stat-label">{k.label}</span>
                 <span className="a-stat-num">{show(k, k.value)}</span>
-                <span className="a-stat-label">{k.value ? '누구나' : '시험 가구만'}</span>
                 <button type="button" className="a-btn-outline a-btn-sm" onClick={() => edit(k)}>
                   {k.value ? '끄기' : '켜기'}
                 </button>
@@ -251,7 +248,6 @@ export function Words({ go }: { go: (to: string) => void }) {
           cols={[
             { label: '이름', by: (k) => k.label },
             { label: '지금 값', by: (k) => k.value },
-            { label: '누가 정했나', by: source },
             { label: '처음 값', by: (k) => k.default },
             { label: '고를 수 있는 값', by: (k) => k.hi },
           ]}
@@ -264,8 +260,10 @@ export function Words({ go }: { go: (to: string) => void }) {
                   {k.label}
                 </button>
               </td>
-              <td>{show(k, k.value)}</td>
-              <td>{source(k)}</td>
+              <td>
+                {show(k, k.value)}
+                {k.staged && <span className="a-note"> · {k.fixed ? '따로 고침' : '단계가 정함'}</span>}
+              </td>
               <td>{show(k, k.default)}</td>
               <td>
                 {k.lo}~{k.hi}

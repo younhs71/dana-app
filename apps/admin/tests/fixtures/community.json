@@ -240,7 +240,7 @@
         "lo": 0,
         "hi": 30,
         "switch": false,
-        "staged": true,
+        "staged": false,
         "fixed": false
       },
       {
@@ -264,8 +264,8 @@
         "lo": 5,
         "hi": 100,
         "switch": false,
-        "staged": true,
-        "fixed": true
+        "staged": false,
+        "fixed": false
       },
       {
         "key": "cm_active_days",
@@ -288,7 +288,7 @@
         "lo": 10,
         "hi": 300,
         "switch": false,
-        "staged": true,
+        "staged": false,
         "fixed": false
       },
       {
@@ -348,7 +348,7 @@
         "lo": 0,
         "hi": 14,
         "switch": false,
-        "staged": true,
+        "staged": false,
         "fixed": false
       },
       {
@@ -396,7 +396,7 @@
         "lo": 0,
         "hi": 60,
         "switch": false,
-        "staged": true,
+        "staged": false,
         "fixed": false
       },
       {
@@ -408,7 +408,7 @@
         "lo": 1,
         "hi": 10,
         "switch": false,
-        "staged": true,
+        "staged": false,
         "fixed": false
       },
       {
@@ -516,7 +516,7 @@
         "lo": 2,
         "hi": 10,
         "switch": false,
-        "staged": true,
+        "staged": false,
         "fixed": false
       },
       {
@@ -551,18 +551,6 @@
         "default": 180,
         "lo": 30,
         "hi": 365,
-        "switch": false,
-        "staged": false,
-        "fixed": false
-      },
-      {
-        "key": "cm_stage",
-        "label": "지금 단계",
-        "unit": "단계",
-        "value": 1,
-        "default": 1,
-        "lo": 1,
-        "hi": 3,
         "switch": false,
         "staged": false,
         "fixed": false
