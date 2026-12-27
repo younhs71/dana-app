@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
+from .. import errors
 from ..access import Actor, bypass
-from ..community import daily_card, people, stickers, talk
+from ..community import daily_card, people, signals, stickers, talk
 from ..community.gate import community_actor
 from ..db import get_db
 
@@ -23,13 +24,23 @@ Db = Annotated[Session, Depends(get_db)]
 Text = Annotated[str, StringConstraints(max_length=talk.TEXT_MAX * 2)]
 
 
-def _do[T](actor: Actor, db: Session, fn: Callable[[people.Who], T]) -> T:
-    """답을 만든 뒤 저장한다(저장하면 행 보안 값이 지워진다)"""
+def _do[T](actor: Actor, db: Session, fn: Callable[[people.Who], T], gid: uuid.UUID | None = None) -> T:
+    """답을 만든 뒤 저장한다(저장하면 행 보안 값이 지워진다). 걸린 말은 되돌리고, gid가 있으면 몇 번인지만 센다"""
     w = people.who(db, actor)
-    with bypass(db):
-        out = fn(w)
-        db.flush()
-    db.commit()
+    try:
+        with bypass(db):
+            out = fn(w)
+            db.flush()
+        db.commit()
+    except errors.DanaError as e:
+        db.rollback()
+        signals.drop_alerts(db)
+        if e.cm_signal is not None and gid is not None:
+            with bypass(db):
+                signals.hit_in(db, e.cm_signal, w.person_id, str(gid))
+            db.commit()
+        raise
+    signals.flush_alerts(db)
     return out
 
 
@@ -78,6 +89,7 @@ def say(gid: uuid.UUID, body: SayIn, actor: Open, db: Db) -> dict:
             question_id=str(body.question_id) if body.question_id else None,
             lived_code=body.lived,
         ),
+        gid,
     )
 
 
@@ -87,7 +99,7 @@ class EditIn(BaseModel):
 
 @router.patch("/groups/{gid}/messages/{mid}")
 def edit(gid: uuid.UUID, mid: uuid.UUID, body: EditIn, actor: Open, db: Db) -> dict:
-    return _do(actor, db, lambda w: talk.edit(db, str(gid), w, str(mid), body.text))
+    return _do(actor, db, lambda w: talk.edit(db, str(gid), w, str(mid), body.text), gid)
 
 
 @router.delete("/groups/{gid}/messages/{mid}")

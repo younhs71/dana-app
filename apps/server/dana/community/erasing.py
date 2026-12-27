@@ -24,8 +24,9 @@ from ..models import (
     CmReaction,
     CmRequest,
     CmSave,
+    CmSignal,
 )
-from . import posts, seats, talk
+from . import guard, posts, seats, talk
 
 
 def hide(db: Session, person_id: str, now: datetime) -> None:
@@ -60,10 +61,11 @@ def hide(db: Session, person_id: str, now: datetime) -> None:
 
 
 def purge(db: Session, person_id: str) -> None:
+    guard.drop(db, person_id)
     talk.drop(db, list(db.scalars(sa.select(CmMessage.id).where(CmMessage.person_id == person_id))))
     db.execute(sa.delete(CmAskPost).where(CmAskPost.asked_by == person_id))
     db.execute(sa.delete(CmHide).where(CmHide.hidden_id == person_id))
     posts.drop(db, list(db.scalars(sa.select(CmPost.id).where(CmPost.person_id == person_id))))
     posts.drop_comments(db, list(db.scalars(sa.select(CmComment.id).where(CmComment.person_id == person_id))))
-    for model in (CmPostMark, CmHide, CmSave, CmLivedAsk, CmMember, CmRequest, CmConsent, CmProfile):
+    for model in (CmPostMark, CmHide, CmSave, CmSignal, CmLivedAsk, CmMember, CmRequest, CmConsent, CmProfile):
         db.execute(sa.delete(model).where(model.person_id == person_id))

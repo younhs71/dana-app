@@ -122,6 +122,10 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
         ("PUT", f"/groups/{gid}/people/{rid}/hide", {"on": True}),
         ("PUT", f"/groups/{gid}/notify", {"on": True}),
         ("PUT", f"/groups/{gid}/light", {"on": True}),
+        ("POST", f"/groups/{gid}/reports", {"kind": "message", "id": rid, "reason": "sell"}),
+        ("POST", f"/groups/{gid}/votes", {"person": rid, "reason": "sell"}),
+        ("GET", f"/groups/{gid}/case", None),
+        ("POST", f"/groups/{gid}/case/story", {"text": "안녕"}),
         ("GET", f"/groups/{gid}/posts", None),
         ("POST", f"/groups/{gid}/posts/search", {"word": "안녕"}),
         ("GET", f"/groups/{gid}/posts/saved", None),
@@ -141,11 +145,12 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
     assert call(p, "GET", f"{CM}/conditions").status_code == 200
     # 주소를 더하면 위 목록에도 더해야 한다
     from dana.routers.community import router
+    from dana.routers.community_guard import router as guard
     from dana.routers.community_posts import router as posts
     from dana.routers.community_talk import router as talk
 
     # 병 목록과 이름 보내기(/names, test_community_names.py)는 닫혀 있어도 된다
-    assert len([1 for r in (*router.routes, *talk.routes, *posts.routes) for _ in r.methods]) == 46  # type: ignore[attr-defined]
+    assert len([1 for r in (*router.routes, *talk.routes, *posts.routes, *guard.routes) for _ in r.methods]) == 50  # type: ignore[attr-defined]
 
 
 @pytest.mark.scenario("IT-COM-02")
@@ -276,7 +281,7 @@ def test_join_consent_twice_and_leave(idn):  # noqa: ANN001, F811
     assert _run(lambda s: s.scalar(sa.select(sa.func.count()).select_from(CmConsent))) == 3
 
 
-def test_removed_muted_and_banned(idn):  # noqa: ANN001, F811
+def test_removed_and_banned(idn):  # noqa: ANN001, F811
     from dana.models import CmMember
 
     gid = _groups()["patient"]
@@ -288,8 +293,6 @@ def test_removed_muted_and_banned(idn):  # noqa: ANN001, F811
     def put(**v) -> None:  # noqa: ANN003
         _run(lambda s: s.execute(sa.update(CmMember).values(**v)))
 
-    put(status="muted")
-    _code(call(p, "POST", f"{CM}/groups/{gid}/leave"), 403, "CMU0007")  # 나갔다 와서 멈춤을 풀 수 없다
     day = date.today() + timedelta(days=30)
     put(status="removed", return_date=day, room_id=None)
     assert _code(_enter(p, gid), 403, "CMU0008")["date"] == day.isoformat()

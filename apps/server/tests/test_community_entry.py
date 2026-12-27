@@ -3,7 +3,7 @@
 페르소나: 환자 혼자 · 보호자 · 14~19살 환자 · 14살 미만.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -75,10 +75,22 @@ def test_admin_stage_up_needs_legal_and_clears_overrides(admin):  # noqa: ANN001
     _code(_adm(c, "PUT", "/settings/cm_stage", up), 409, "ADM0091")
     got = _ok(_adm(c, "PUT", "/settings/cm_stage", up | {"legal": True}))
     by = {x["key"]: x for x in got["settings"]}
+    assert (by["cm_stage"]["value"], by["cm_join_days"]["value"]) == (1, 5)  # 이레 뒤로 예약
+    _week_later()
+    by = {x["key"]: x for x in _ok(_adm(c, "GET", "/guard"))["settings"]}
     assert (by["cm_stage"]["value"], by["cm_join_days"]["value"], by["cm_join_days"]["fixed"]) == (2, 0, False)
     assert by["cm_join_days"]["staged"] and not by["cm_show_days"]["staged"]
     assert got["stages"]["cm_room_active_max"] == [0, 30, 30]
     _ok(_adm(c, "PUT", "/settings/cm_stage", {"value": 1, "reason": "되돌림", "confirm": True}))  # 내릴 때는 확인만
+
+
+def _week_later() -> None:
+    """예약한 단계 바꾸기의 날이 되어 정기 작업이 돈다"""
+    from dana.community import stage
+    from dana.models import CmStageChange
+
+    past = datetime.now(UTC) - timedelta(minutes=1)
+    _run(lambda s: (s.execute(sa.update(CmStageChange).values(apply_at=past)), stage.tick(s)))
 
 
 @pytest.mark.scenario("IT-COM-26")

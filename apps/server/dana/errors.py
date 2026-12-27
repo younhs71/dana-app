@@ -21,6 +21,8 @@ class DanaError(Exception):
         self.code = code
         self.message = message
         self.extra = extra
+        # 모임: 되돌린 뒤 세어 둘 신호(community/signals.py). 답에는 나가지 않는다
+        self.cm_signal: str | None = None
 
 
 # 공통

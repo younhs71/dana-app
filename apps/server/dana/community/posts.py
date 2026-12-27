@@ -11,7 +11,7 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from .. import crypto, errors, rows
+from .. import crypto, errors, knobs, rows
 from ..models import (
     CmBoard,
     CmComment,
@@ -33,7 +33,6 @@ TOPICS = ("med", "side", "visit", "life", "work", "care", "money", "mind")
 CELLS = ("situation", "tried", "outcome", "again")
 TITLE_MAX, CELL_MAX, COMMENT_MAX = 40, 1000, 500
 PAGE = 20
-PICKED = 3
 EXCERPT = 60
 SEARCHED = 1000  # 찾을 때 풀어 보는 글 수
 KEEP_DELETED = timedelta(days=30)
@@ -54,7 +53,7 @@ def seat(db: Session, group_id: str, w: Who) -> talk.Seat:
     """글을 읽을 수 있는 사람: 회원, 그리고 내보내진 사람(읽기만, CM11b). 다시 못 들어오게 된 사람은 못 읽는다"""
     m = entry.member_of(db, group_id, w.person_id)
     g = db.get(CmGroup, group_id)
-    if g is not None and g.status == "open" and m is not None and m.status == "removed":
+    if g is not None and g.status != "ready" and m is not None and m.status == "removed":
         return talk.Seat(g, m, None)
     return talk.seat(db, group_id, w)
 
@@ -198,7 +197,11 @@ def page(db: Session, group_id: str, w: Who, *, topic: str | None, item: str | N
     if item is None:
         # 운영팀이 고른 글은 셋까지 맨 위. 아래 목록에는 다시 나오지 않는다
         picked = q.order_by(None).where(CmPost.picked_ord.is_not(None))
-        first = list(db.scalars(picked.order_by(CmPost.picked_ord, CmPost.created_at.desc()).limit(PICKED)))
+        first = list(
+            db.scalars(
+                picked.order_by(CmPost.picked_ord, CmPost.created_at.desc()).limit(knobs.value(db, "cm_picked_max"))
+            )
+        )
         q = q.where(CmPost.id.not_in([p.id for p in first]))
     lines = list(db.scalars(q.order_by(CmPost.created_at.desc(), CmPost.id).offset(skip).limit(PAGE + 1)))
     board = db.get(CmBoard, s.group.board_id)
@@ -206,7 +209,7 @@ def page(db: Session, group_id: str, w: Who, *, topic: str | None, item: str | N
         "board": board.name if board is not None else "",
         "posts": _cards(db, s, w, [*([] if skip else first), *lines[:PAGE]]),
         "more": len(lines) > PAGE,
-        "can_write": s.member.status == "active" and not talk.aged_out(s.group, w),
+        "can_write": s.member.status == "active" and not talk.read_only(s.group, w),
         "write_days": _wait_days(db, s),
         "role": w.role,
         "band": s.group.age_band,
@@ -284,7 +287,7 @@ def _view(db: Session, s: talk.Seat, w: Who, p: CmPost) -> dict:
         **{c: text_of(db, p, c) for c in CELLS},
         "who": who.get(p.person_id),
         "thread": out,
-        "can_write": s.member.status == "active" and not talk.aged_out(s.group, w),
+        "can_write": s.member.status == "active" and not talk.read_only(s.group, w),
         "band": s.group.age_band,
     }
 
@@ -351,6 +354,7 @@ def write(db: Session, group_id: str, w: Who, *, post_id: str, draft: Draft, fro
             setattr(p, column, crypto.encrypt(keys, "cm_post", column, p.id, shown))
     db.add(p)
     db.flush()
+    talk.urgent(db, code, w.person_id, s.member.room_id)
     if from_message is not None:
         talk.answer_ask(db, w, from_message, "posted")
     return {**_view(db, s, w, p), "help": code == filter.URGENT}
@@ -363,6 +367,7 @@ def edit(db: Session, group_id: str, w: Who, post_id: str, draft: Draft) -> dict
     _fill(db, w, p, title, cells)
     p.topic, p.audience = draft.topic, draft.audience
     p.updated_at = rows.now()
+    talk.urgent(db, code, w.person_id, s.member.room_id)
     db.flush()
     return {**_view(db, s, w, p), "help": code == filter.URGENT}
 
@@ -449,6 +454,7 @@ def reply(db: Session, group_id: str, w: Who, post_id: str, *, comment_id: str, 
     c = CmComment(id=comment_id, post_id=p.id, parent_id=parent, person_id=w.person_id)
     c.body = crypto.encrypt(crypto.keys_for(db, w.person_id), "cm_comment", "body", c.id, text)
     db.add(c)
+    talk.urgent(db, code, w.person_id, s.member.room_id)
     db.flush()
     return {**_view(db, s, w, p), "help": code == filter.URGENT}
 

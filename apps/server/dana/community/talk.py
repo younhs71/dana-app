@@ -28,7 +28,7 @@ from ..models import (
     CmSave,
     CmSticker,
 )
-from . import daily_card, entry, filter, lived, notices, profile, seats, stage
+from . import daily_card, entry, filter, lived, notices, profile, seats, signals, stage
 from .people import TEEN, Who, today
 
 TEXT_MAX = 500
@@ -53,7 +53,7 @@ class Seat:
 def seat(db: Session, group_id: str, w: Who) -> Seat:
     """이 모임의 회원. 나이가 올라 더는 맞지 않는 모임도 읽을 수는 있다(CMT2)"""
     g = db.get(CmGroup, group_id)
-    if g is None or g.status != "open":
+    if g is None or g.status == "ready":
         raise errors.fail(errors.CM_CLOSED)
     m = entry.member_of(db, g.id, w.person_id)
     if m is None or m.status not in ("active", "muted", "removed", "banned"):
@@ -67,6 +67,11 @@ def seat(db: Session, group_id: str, w: Who) -> Seat:
 
 def aged_out(g: CmGroup, w: Who) -> bool:
     return g.age_band != w.sees
+
+
+def read_only(g: CmGroup, w: Who) -> bool:
+    """나이가 올랐거나 운영팀이 닫은 모임은 읽기만"""
+    return aged_out(g, w) or g.status == "closed"
 
 
 def reader(db: Session, group_id: str, w: Who) -> tuple[Seat, CmRoom]:
@@ -90,6 +95,8 @@ def require_write(db: Session, s: Seat, w: Who) -> None:
     """대화 · 글 · 댓글이 함께 쓰는 문"""
     if s.member.status == "muted":
         raise errors.fail(errors.CM_MUTED)
+    if s.group.status == "closed":
+        raise errors.fail(errors.CM_CLOSED)
     if aged_out(s.group, w):
         raise errors.fail(errors.CM_NOT_ADULT)
     if not entry.agreed(db, s.group.id, w.person_id):
@@ -287,7 +294,8 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
         "now": online,
         "stage": stage.now(db),
         "status": s.member.status,
-        "read_only": aged_out(g, w),
+        "read_only": read_only(g, w),
+        "closed": g.status == "closed",
         "agreed": entry.agreed(db, g.id, w.person_id),
         "notify": s.member.notify,
         "paused": room is not None and room.status == "paused",
@@ -308,6 +316,9 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
         "people": {},
         "more": False,
     }
+    if room is None and s.member.wait_at is None:  # 오래 안 와서 비운 자리: 다시 열면 앉는다
+        seats.take(db, s.member)
+        room = db.get(CmRoom, s.member.room_id) if s.member.room_id is not None else None
     if room is None:
         line = [m.id for m in seats.waiting(db, g.id)]
         out["place"] = line.index(s.member.id) + 1 if s.member.id in line else None
@@ -373,8 +384,15 @@ def notice(db: Session, text: str) -> str | None:
     """거르기 한 곳을 지난다. 막히면 저장하지 않고 끝낸다"""
     kinds = {h.kind for h in filter.check(db, text)}
     if filter.BLOCK in kinds:
-        raise errors.fail(errors.CM_BAD_TEXT)
+        raise signals.tag(errors.fail(errors.CM_BAD_TEXT), signals.BLOCKED)
     return next((k for k in (filter.URGENT, filter.CARE) if k in kinds), None)
+
+
+def urgent(db: Session, code: str | None, person_id: str, room_id: str | None) -> None:
+    """스스로를 해치려는 말: 막지 않고 보내되 운영팀에 바로 알린다(무슨 말인지는 알림에 없다)"""
+    if code == filter.URGENT:
+        signals.hit(db, signals.URGENT, person_id, room_id)
+        signals.alert(db)
 
 
 def require_pace(db: Session, model: type[CmMessage] | type[CmComment], *mine: sa.ColumnElement[bool]) -> None:
@@ -383,7 +401,7 @@ def require_pace(db: Session, model: type[CmMessage] | type[CmComment], *mine: s
     if (db.scalar(q.where(model.created_at > rows.now() - timedelta(minutes=1), *mine)) or 0) >= knobs.value(
         db, "cm_burst_max"
     ):
-        raise errors.fail(errors.CM_TOO_FAST)
+        raise signals.tag(errors.fail(errors.CM_TOO_FAST), signals.BURST)
 
 
 def _pace(db: Session, m: CmMember, text: str) -> None:
@@ -396,7 +414,7 @@ def _pace(db: Session, m: CmMember, text: str) -> None:
     if new_days and now < rows._aware(m.joined_at) + timedelta(days=new_days):
         day = daily_card.day_start(today())
         if (db.scalar(said.where(CmMessage.sent_at >= day)) or 0) >= knobs.value(db, "cm_new_msgs_max"):
-            raise errors.fail(errors.CM_TOO_FAST)
+            raise signals.tag(errors.fail(errors.CM_TOO_FAST), signals.BURST)
     limit = stage.value(db, "cm_repeat_max")
     if limit and text:
         q = sa.select(CmMessage).where(
@@ -407,7 +425,7 @@ def _pace(db: Session, m: CmMember, text: str) -> None:
         key = filter.key(text)
         last = db.scalars(q.order_by(CmMessage.sent_at.desc()).limit(FOUND_MAX))
         if sum(filter.key(text_of(db, x)) == key for x in last) >= limit:
-            raise errors.fail(errors.CM_TOO_FAST)
+            raise signals.tag(errors.fail(errors.CM_TOO_FAST), signals.REPEAT)
 
 
 def add(
@@ -494,6 +512,7 @@ def say(
     now = rows.now()
     s.member.last_spoke_at = s.member.last_seen_at = s.member.last_read_at = now
     db.flush()
+    urgent(db, code, w.person_id, room.id)
     if lived_code is not None:
         lived.invite(db, m, s.group.id, lived_code)
     return _views(db, s, w, [m])
@@ -512,6 +531,7 @@ def edit(db: Session, group_id: str, w: Who, message_id: str, text: str) -> dict
     m.body = crypto.encrypt(crypto.keys_for(db, w.person_id), "cm_message", "body", m.id, text)
     m.edited_at = rows.now()
     _touch(m)
+    urgent(db, m.notice_code, w.person_id, room.id)
     db.flush()
     return _views(db, s, w, [m])
 

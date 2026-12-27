@@ -15,7 +15,7 @@ FACE = "dana/face"  # 그림 파일이 아니라 폰이 그리는 캐릭터 코�
 STARTER = "cm_message.starter"
 
 
-def _picture(s: CmSticker) -> dict:
+def picture(s: CmSticker) -> dict:
     if s.mime == FACE:
         return {"face": json.loads(s.image)}
     return {"image": f"data:{s.mime};base64,{base64.b64encode(s.image).decode()}"}
@@ -28,7 +28,7 @@ def tools(db: Session) -> dict:
     ).all()
     by: dict[str, list[dict]] = {}
     for s in db.scalars(sa.select(CmSticker).where(CmSticker.published.is_(True)).order_by(CmSticker.ord)):
-        by.setdefault(s.pack_id, []).append({"id": s.id, "name": s.name, **_picture(s)})
+        by.setdefault(s.pack_id, []).append({"id": s.id, "name": s.name, **picture(s)})
     words = Words(db)
     out = {
         "packs": [{"id": p.id, "name": p.name, "stickers": by[p.id]} for p in packs if p.id in by],

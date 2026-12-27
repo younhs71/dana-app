@@ -87,6 +87,12 @@ RULES: dict[str, str] = {
     "cm_post_mark": DELETE,
     "cm_comment": DELETE,
     "cm_digest_post": DELETE,
+    "cm_report": DELETE,
+    "cm_vote": DELETE,
+    "cm_case": DELETE,
+    "cm_signal": DELETE,
+    # 다시 못 들어오게 된 계정의 되돌릴 수 없는 값. 초기화해도 남아야 한다
+    "cm_ban": KEEP,
     # 사람 정보가 아님
     "cm_cond_group": NONE,
     "cm_condition": NONE,
@@ -103,6 +109,7 @@ RULES: dict[str, str] = {
     "cm_question": NONE,
     "cm_notice": NONE,
     "cm_digest_item": NONE,
+    "cm_stage_change": NONE,
     "place_word": NONE,
     "place_word_condition": NONE,
     "ref_disease": NONE,
