@@ -62,7 +62,7 @@ export type Lists = { groups: CondGroup[]; conditions: Condition[]; boards: Boar
 
 export type RefCode = { source: RefSource; code: string; name: string; special: string; gone?: boolean }
 export type Codes = { linked: RefCode[]; candidates: RefCode[] }
-export type ImportResult = { rows: number; groups: number; conditions: number; links: number; aliases: number }
+export type ImportResult = { rows: number; groups: number; conditions: number; links: number; aliases: number; boards: number }
 
 export const getLists = () => call<Lists>('/community/conditions')
 export const saveCondGroup = (id: string | null, b: CondGroupIn) =>

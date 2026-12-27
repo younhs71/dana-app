@@ -468,8 +468,8 @@ function Import({ act, busy, close }: Pick<EditProps, 'act' | 'busy'> & { close:
     <section className="a-panel" aria-label="후보 csv 올리기">
       <h2 className="a-h2">후보 csv 올리기</h2>
       <p className="a-note">
-        머리글: 나이대, 묶음, 병 이름, 함께 묻는 것, 찾는 말, 넓은 말, 등급, 쓰임. 없는 것만 더하고, 있는 것은 고치거나
-        지우지 않아요.
+        머리글: 나이대, 묶음, 병 이름, 함께 묻는 것, 찾는 말, 넓은 말, 등급, 쓰임, 모임. 없는 것만 더하고, 있는 것은
+        고치거나 지우지 않아요.
       </p>
       <input
         ref={file}
@@ -481,7 +481,7 @@ function Import({ act, busy, close }: Pick<EditProps, 'act' | 'busy'> & { close:
       {plan && (
         <p className="a-warnbox">
           {plan.rows}줄을 읽었어요. 새 묶음 {plan.groups}개 · 새 병 {plan.conditions}개 · 묶음에 넣기 {plan.links}번 ·
-          찾는 말 {plan.aliases}개를 더해요.
+          찾는 말 {plan.aliases}개 · 새 모임 {plan.boards}개(열지는 않아요)를 더해요.
         </p>
       )}
       <Said msg="" error={look.error} />

@@ -37,8 +37,7 @@ from .auth import Admin, current_admin, record
 
 router = APIRouter(prefix="/community", include_in_schema=False)
 
-KIND_NAME = {"patient": "환우 모임", "family": "환우 가족 모임"}
-PEER, PEER_NAME = "peer", "또래 모임"
+KIND_NAME, PEER, PEER_NAME = conditions.KIND_NAME, conditions.PEER, conditions.PEER_NAME
 
 
 def _clean(text: str) -> str:
@@ -338,11 +337,12 @@ def import_conditions(body: ImportIn, admin: Admin = Depends(current_admin), db:
         "conditions": got.conditions,
         "links": got.links,
         "aliases": got.aliases,
+        "boards": got.boards,
     }
     if body.dry_run:
         db.rollback()
         return {"result": result}
-    said = f"{got.rows}줄 · 새 묶음 {got.groups} · 새 병 {got.conditions}"
+    said = f"{got.rows}줄 · 새 묶음 {got.groups} · 새 병 {got.conditions} · 새 모임 {got.boards}"
     return {"result": result, **_done(db, admin, "cm_condition_import", "csv", said)}
 
 
@@ -381,17 +381,8 @@ def _save_board(db: Session, body: BoardIn, b: CmBoard | None) -> CmBoard:
             now[cid].care = care
         else:
             db.add(CmBoardCondition(board_id=b.id, condition_id=cid, care=care))
-    # 모임 줄은 여기서 '준비'로 만든다 — 열기 전에도 사용자에게 보이고 알림 받기를 켤 수 있다. 이름은 범위를 따른다
-    now_groups = {g.kind: g for g in db.scalars(sa.select(CmGroup).where(CmGroup.board_id == b.id))}
-    for kind, word in KIND_NAME.items():
-        if kind not in now_groups and want:
-            now_groups[kind] = CmGroup(board_id=b.id, kind=kind, age_band="adult", name="")
-            db.add(now_groups[kind])
-        if kind in now_groups:
-            now_groups[kind].name = f"{name} {word}"
-    if PEER in now_groups:
-        now_groups[PEER].name = f"{name} {PEER_NAME}"
     db.flush()
+    conditions.ready_groups(db, b)
     return b
 
 

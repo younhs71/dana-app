@@ -29,7 +29,7 @@ SRV-COM-20,서버,규칙의 세 단계,"단계별 값 읽기(설정 아홉 개),
 SRV-COM-21,서버,기준 코드,"공공 파일 둘 싣는 스크립트, 코드 후보 · 잇기, 등급 자동",신규,COM-2,dana/community/codes.py · scripts/load_ref_disease.py,FR-COM-011 · 028,서버,파일은 저장소에 두지 않고 밖에서 읽음. 앱은 공공 주소를 부르지 않음
 SRV-COM-22,서버,알림 받기 · 이름 보내기,"POST · DELETE /groups/{id}/want, POST /names",신규,COM-2,dana/community/groups.py · names.py,FR-COM-012 · 028,서버,이름은 누가 보냈는지 남기지 않고 수만 셈. 로그에도 이름이 없음
 SRV-COM-23,서버,모두의 방 · 또래 모임,"모임 종류 '모두', 14~19살 통과(또래만), 어른과 또래가 서로 안 보임, 보호자 조건",수정,COM-2,dana/community/people.py · entry.py · groups.py · gate.py,FR-COM-025 · 027,서버,COM-1은 어른만 통과. cm_peer가 0이면 시험 가구만
-SRV-COM-24,서버,오늘의 질문 · 불빛,"하루 하나 질문, 불빛 켜고 끄기, 밤 12시 지우기",신규,COM-3,dana/community/daily_card.py · scripts/seed_cm_questions.py,FR-COM-030,서버,답에 사람 수와 '나'만. 5명보다 적으면 수도 안 보냄
+SRV-COM-24,서버,오늘의 질문 · 불빛,"하루 하나 질문, 불빛 켜고 끄기, 밤 12시 지우기",신규,COM-3,dana/community/daily_card.py · first_questions.py · 0077 · scripts/seed_cm_questions.py,FR-COM-030,서버,답에 사람 수와 '나'만. 5명보다 적으면 수도 안 보냄
 SRV-COM-25,서버,먼저 겪은 분께 묻기,"앞둔 일 넷, 받을 사람 고르기, 7일 간격",신규,COM-3,dana/community/lived.py,FR-COM-032,서버,2단계부터. 알림은 COM-6
 SRV-COM-26,서버,운영 한 장,오늘 볼 것 · 하루 요약(숫자만) · 열 때 된 모임 · 이름 후보 · 지표 셋 · 단계 예약과 취소,신규,COM-5,dana/community/board.py · stage.py,FR-COM-012 · 022 · 028 · 029,서버,말의 내용을 간추리지 않음
 AND-COM-01,안드로이드,모임 알림 받기,"새 종류 받기, 병 이름 없는 글, 내 폰에서 보이는 이름",수정,COM-6,PushService.kt · 알림 채널,FR-COM-023,APK,APK 1회. 약 알람 코드는 안 건드림
