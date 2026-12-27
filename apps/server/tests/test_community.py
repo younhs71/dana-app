@@ -617,7 +617,8 @@ def test_admin_condition_list(admin):  # noqa: ANN001, F811
     assert names() == ["[병 1]", "[병 2]", "[병 3]"]
     # 이름을 바꾸면 옛 이름이 찾는 말로 남는다
     got = _ok(_adm(c, "PUT", f"/conditions/{one}", {"name": "[새 병 1]", "group_ids": [gid], "aliases": ["별명1"]}))
-    assert next(x for x in got["conditions"] if x["id"] == one)["aliases"] == ["[병 1]", "별명1"]
+    # 순서는 DB의 글자 정렬 설정마다 다르다
+    assert set(next(x for x in got["conditions"] if x["id"] == one)["aliases"]) == {"[병 1]", "별명1"}
     # 합치기: 까닭이 있어야, 옛 번호는 새 번호로 이어진다
     assert _adm(c, "POST", f"/conditions/{two}/merge", {"into": one, "reason": " "}).status_code == 422
     _ok(_adm(c, "POST", f"/conditions/{two}/merge", {"into": one, "reason": "같은 병"}))
