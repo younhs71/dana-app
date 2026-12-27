@@ -9,6 +9,7 @@ import pytest
 import sqlalchemy as sa
 
 from dana import people, support
+from dana.access import bypass
 from dana.db import session_factory
 from dana.schema import TABLES
 from tests.test_family_alerts_d1226 import _pain, _pair, _risks, sent  # noqa: F401 — sent는 fixture
@@ -19,14 +20,14 @@ from tests.test_people_sync import TODAY, Phone, iso, nid, rows_of, up
 def _set_person(pid: str, **values) -> None:  # noqa: ANN003
     """시험 준비: 예전 서버가 만든 줄처럼 직접 바꾼다"""
     p = TABLES["person"]
-    with session_factory()() as db:
-        db.execute(sa.update(p).where(p.c.id == pid).values(**values))
+    with session_factory()() as db, bypass(db):  # PostgreSQL 행 보안(RLS)에 가려 0줄이 바뀌지 않게
+        assert db.execute(sa.update(p).where(p.c.id == pid).values(**values)).rowcount == 1
         db.commit()
 
 
 def _scale(pid: str) -> str:
     p = TABLES["person"]
-    with session_factory()() as db:
+    with session_factory()() as db, bypass(db):
         return str(db.execute(sa.select(p.c.severity_scale).where(p.c.id == pid)).scalar())
 
 
