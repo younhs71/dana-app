@@ -969,8 +969,9 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
       await d.store.write('no_symptom_day', { id: crypto.randomUUID(), person_id: me.id, local_date: day })
     d.app.bump()
   })
-  // 여러 명을 챙기면 지난 기록은 홈(나 탭)의 머리 달력으로 연다
-  await click('홈', true)
+  // 지난 기록은 더보기 줄로 들어가 달력 보기(홈 머리 달력 버튼은 v4.103에서 뺌)
+  await click('더보기', true)
+  await click('지난 기록')
   await click('달력')
   await click('오늘', true)
   await page.waitForTimeout(300)
