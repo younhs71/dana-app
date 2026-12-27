@@ -1,9 +1,24 @@
 """최소 배포 구조의 표(기기·화면 묶음·앱 정책). 업무 표는 schema.py가 schema_spec.py에서 만든다."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, Uuid
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    SmallInteger,
+    String,
+    Text,
+    Uuid,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base, actor_default
@@ -952,6 +967,240 @@ class PersonIdle(Base):
     second_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     second_reached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_ping_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+# ── 같은 병 모임(COM-1, 0069 · 데이터 사전 v4.40). 모두 서버 전용 표 ─────────────────────────
+
+
+class CmCondGroup(Base):
+    """병 고르기 묶음: 고르기 화면의 칸 하나. 나이대(band)마다 따로 둔다. 바꿔도 이미 고른 병과 모임은 그대로"""
+
+    __tablename__ = "cm_cond_group"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    # kid 아이 · 청소년 / adult 어른 / elder 어르신
+    band: Mapped[str] = mapped_column(String(10))
+    # care 치료 상황 / body 아픈 곳
+    section: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(40))
+    hint: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # 고른 뒤 함께 묻는 것: none / care 치료 중 · 마침 / late 지금도 챙기는 것
+    ask: Mapped[str] = mapped_column(String(10), default="none")
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmCondition(Base):
+    """병 이름 하나. 지우지 않고 숨긴다(이미 고른 사람이 끊기지 않게). 합치면 merged_into가 남은 병을 가리킨다"""
+
+    __tablename__ = "cm_condition"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    merged_into: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmConditionGroup(Base):
+    """한 병이 여러 묶음에 들어간다"""
+
+    __tablename__ = "cm_condition_group"
+
+    condition_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), primary_key=True)
+    cond_group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_cond_group.id"), primary_key=True)
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmConditionAlias(Base):
+    """찾는 말: 다른 이름 · 줄임말 · 옛 이름. alias_key = 띄어쓰기 · 대소문자 없앤 값"""
+
+    __tablename__ = "cm_condition_alias"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    condition_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"))
+    alias: Mapped[str] = mapped_column(String(60))
+    alias_key: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmBoard(Base):
+    """경험 나눔 게시판 = 모임의 범위. 환우 모임과 환우 가족 모임이 하나를 같이 쓴다"""
+
+    __tablename__ = "cm_board"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmBoardCondition(Base):
+    """이 게시판의 모임이 보일 병. 병 고르기 묶음과 따로라 묶음을 바꿔도 모임은 그대로"""
+
+    __tablename__ = "cm_board_condition"
+
+    board_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_board.id"), primary_key=True)
+    condition_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), primary_key=True)
+    # any / active 치료 중 / after 마침
+    care: Mapped[str] = mapped_column(String(10), default="any")
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmGroup(Base):
+    """모임. 지금은 나이대가 adult뿐(또래 모임은 자리만)"""
+
+    __tablename__ = "cm_group"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    board_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_board.id"))
+    kind: Mapped[str] = mapped_column(String(10))
+    age_band: Mapped[str] = mapped_column(String(10), default="adult")
+    name: Mapped[str] = mapped_column(String(80))
+    # ready 준비 / open 엶 / closed 닫음
+    status: Mapped[str] = mapped_column(String(10), default="ready")
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmRoom(Base):
+    """모임 안의 대화방. 한도가 비어 있으면 설정값(cm_room_active_max · cm_room_total_max)"""
+
+    __tablename__ = "cm_room"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    active_max: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    total_max: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmProfile(Base):
+    """모임 소개: 사람마다 하나, 모든 모임에서 같이 씀. 글은 그 사람 열쇠로 암호화(E).
+
+    shown_*는 스스로 보여 주기로 고른 칸만 있고, 끄면 비운다"""
+
+    __tablename__ = "cm_profile"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), unique=True)
+    nickname: Mapped[bytes] = mapped_column(LargeBinary)
+    nickname_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # 캐릭터에서 고른 값(코드)만. 그림은 폰이 그린다
+    avatar: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
+    intro: Mapped[bytes] = mapped_column(LargeBinary)
+    shown_condition: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    shown_stage: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    shown_since: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    shown_age: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    renamed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmMember(Base):
+    """모임 회원(사람 × 모임 한 줄). room_id가 비어 있으면 대화방 자리를 기다리는 중"""
+
+    __tablename__ = "cm_member"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    role: Mapped[str] = mapped_column(String(10))
+    # active / muted 멈춤 / removed 30일 / banned 다시 못 / left 나감
+    status: Mapped[str] = mapped_column(String(10), default="active")
+    room_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_room.id"), nullable=True)
+    wait_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_spoke_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    return_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notify: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmRequest(Base):
+    """모임 요청. 병 이름은 사용자가 스스로 보낸 것만(목록의 병이면 번호, 직접 적은 것은 암호)"""
+
+    __tablename__ = "cm_request"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    condition_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), nullable=True)
+    typed_name: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    role: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="waiting")
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmConsent(Base):
+    """모임 동의(모임마다 한 줄, 더하기만). 앱 전체 동의 표 consent와 섞지 않는다"""
+
+    __tablename__ = "cm_consent"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    text_version: Mapped[str] = mapped_column(String(20))
+    action: Mapped[str] = mapped_column(String(10))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmWord(Base):
+    """거를 낱말: block 막기 / care 상담 안내 / urgent 바로 알림"""
+
+    __tablename__ = "cm_word"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    kind: Mapped[str] = mapped_column(String(10))
+    word: Mapped[str] = mapped_column(String(40))
+    word_key: Mapped[str] = mapped_column(String(40), unique=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

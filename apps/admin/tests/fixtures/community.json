@@ -1,0 +1,441 @@
+{
+  "lists": {
+    "groups": [
+      {
+        "id": "g1",
+        "band": "adult",
+        "section": "care",
+        "name": "[큰 묶음 1]",
+        "hint": "",
+        "ask": "care",
+        "order": 0,
+        "published": true
+      },
+      {
+        "id": "g2",
+        "band": "elder",
+        "section": "care",
+        "name": "[큰 묶음 1]",
+        "hint": "",
+        "ask": "none",
+        "order": 0,
+        "published": true
+      },
+      {
+        "id": "g3",
+        "band": "adult",
+        "section": "body",
+        "name": "[큰 묶음 2]",
+        "hint": "",
+        "ask": "late",
+        "order": 1,
+        "published": true
+      }
+    ],
+    "conditions": [
+      {
+        "id": "c1",
+        "name": "[병 이름 1]",
+        "published": true,
+        "merged_into": null,
+        "group_ids": ["g1", "g2"],
+        "aliases": ["[별명 1]"],
+        "waiting": 0
+      },
+      {
+        "id": "c2",
+        "name": "[병 이름 2]",
+        "published": true,
+        "merged_into": null,
+        "group_ids": ["g1"],
+        "aliases": ["[별명 2]"],
+        "waiting": 4
+      },
+      {
+        "id": "c3",
+        "name": "[병 이름 3]",
+        "published": true,
+        "merged_into": null,
+        "group_ids": ["g3"],
+        "aliases": [],
+        "waiting": 0
+      },
+      {
+        "id": "c4",
+        "name": "[병 이름 4]",
+        "published": false,
+        "merged_into": null,
+        "group_ids": [],
+        "aliases": ["[줄임말 4]"],
+        "waiting": 0
+      },
+      {
+        "id": "c5",
+        "name": "[옛 병 이름]",
+        "published": false,
+        "merged_into": "c1",
+        "group_ids": [],
+        "aliases": [],
+        "waiting": 0
+      }
+    ],
+    "boards": [
+      {
+        "id": "b1",
+        "name": "[큰 묶음 1]",
+        "conditions": [
+          {
+            "condition_id": "c1",
+            "care": "any"
+          }
+        ],
+        "groups": [
+          {
+            "id": "m1",
+            "kind": "patient",
+            "name": "[큰 묶음 1] 환우 모임",
+            "status": "open"
+          },
+          {
+            "id": "m2",
+            "kind": "family",
+            "name": "[큰 묶음 1] 환우 가족 모임",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "b2",
+        "name": "[큰 묶음 2]",
+        "conditions": [
+          {
+            "condition_id": "c1",
+            "care": "after"
+          }
+        ],
+        "groups": []
+      }
+    ]
+  },
+  "guard": {
+    "words": [
+      {
+        "id": "w1",
+        "kind": "block",
+        "word": "[낱말 1]"
+      },
+      {
+        "id": "w2",
+        "kind": "care",
+        "word": "[낱말 2]"
+      },
+      {
+        "id": "w3",
+        "kind": "urgent",
+        "word": "[낱말 3]"
+      }
+    ],
+    "settings": [
+      {
+        "key": "cm_open",
+        "label": "모임 열기",
+        "unit": "끔/켬",
+        "value": 0,
+        "default": 0,
+        "lo": 0,
+        "hi": 1,
+        "switch": true
+      },
+      {
+        "key": "cm_autocheck",
+        "label": "자동 점검 열기",
+        "unit": "끔/켬",
+        "value": 0,
+        "default": 0,
+        "lo": 0,
+        "hi": 1,
+        "switch": true
+      },
+      {
+        "key": "cm_peer",
+        "label": "또래 모임 열기",
+        "unit": "끔/켬",
+        "value": 0,
+        "default": 0,
+        "lo": 0,
+        "hi": 1,
+        "switch": true
+      },
+      {
+        "key": "cm_join_days",
+        "label": "가입하고 들어올 수 있는 날",
+        "unit": "일",
+        "value": 0,
+        "default": 0,
+        "lo": 0,
+        "hi": 30,
+        "switch": false
+      },
+      {
+        "key": "cm_adult_age",
+        "label": "어른으로 보는 나이",
+        "unit": "살",
+        "value": 20,
+        "default": 20,
+        "lo": 19,
+        "hi": 20,
+        "switch": false
+      },
+      {
+        "key": "cm_room_active_max",
+        "label": "대화방 요즘 말하는 사람 한도",
+        "unit": "명",
+        "value": 30,
+        "default": 30,
+        "lo": 5,
+        "hi": 100,
+        "switch": false
+      },
+      {
+        "key": "cm_active_days",
+        "label": "'요즘'의 기준",
+        "unit": "일",
+        "value": 7,
+        "default": 7,
+        "lo": 1,
+        "hi": 30,
+        "switch": false
+      },
+      {
+        "key": "cm_room_total_max",
+        "label": "대화방 모두 한도",
+        "unit": "명",
+        "value": 100,
+        "default": 100,
+        "lo": 10,
+        "hi": 300,
+        "switch": false
+      },
+      {
+        "key": "cm_wait_open_max",
+        "label": "새 대화방을 여는 기다림 수",
+        "unit": "명",
+        "value": 10,
+        "default": 10,
+        "lo": 2,
+        "hi": 50,
+        "switch": false
+      },
+      {
+        "key": "cm_seat_idle_days",
+        "label": "안 온 사람 자리를 비우는 날",
+        "unit": "일",
+        "value": 30,
+        "default": 30,
+        "lo": 7,
+        "hi": 90,
+        "switch": false
+      },
+      {
+        "key": "cm_show_days",
+        "label": "대화가 보이는 날",
+        "unit": "일",
+        "value": 7,
+        "default": 7,
+        "lo": 1,
+        "hi": 30,
+        "switch": false
+      },
+      {
+        "key": "cm_keep_days",
+        "label": "대화를 보관하는 날",
+        "unit": "일",
+        "value": 90,
+        "default": 90,
+        "lo": 30,
+        "hi": 180,
+        "switch": false
+      },
+      {
+        "key": "cm_new_days",
+        "label": "새로 온 사람 기간",
+        "unit": "일",
+        "value": 0,
+        "default": 0,
+        "lo": 0,
+        "hi": 14,
+        "switch": false
+      },
+      {
+        "key": "cm_new_msgs_max",
+        "label": "새로 온 사람 하루 말 수",
+        "unit": "개",
+        "value": 20,
+        "default": 20,
+        "lo": 5,
+        "hi": 200,
+        "switch": false
+      },
+      {
+        "key": "cm_report_fold_max",
+        "label": "말을 접는 신고 수",
+        "unit": "명",
+        "value": 3,
+        "default": 3,
+        "lo": 2,
+        "hi": 10,
+        "switch": false
+      },
+      {
+        "key": "cm_kick_votes_max",
+        "label": "글쓰기를 멈추는 추천 수",
+        "unit": "명",
+        "value": 5,
+        "default": 5,
+        "lo": 3,
+        "hi": 10,
+        "switch": false
+      },
+      {
+        "key": "cm_vote_member_days",
+        "label": "추천할 수 있는 회원 기간",
+        "unit": "일",
+        "value": 7,
+        "default": 7,
+        "lo": 0,
+        "hi": 60,
+        "switch": false
+      },
+      {
+        "key": "cm_vote_daily_max",
+        "label": "하루 추천 수",
+        "unit": "번",
+        "value": 3,
+        "default": 3,
+        "lo": 1,
+        "hi": 10,
+        "switch": false
+      },
+      {
+        "key": "cm_vote_ban_days",
+        "label": "까닭 없는 추천 뒤 막는 날",
+        "unit": "일",
+        "value": 30,
+        "default": 30,
+        "lo": 1,
+        "hi": 180,
+        "switch": false
+      },
+      {
+        "key": "cm_return_days",
+        "label": "내보낸 뒤 돌아오는 날",
+        "unit": "일",
+        "value": 30,
+        "default": 30,
+        "lo": 1,
+        "hi": 180,
+        "switch": false
+      },
+      {
+        "key": "cm_ban_keep_days",
+        "label": "다시 못 들어오게 한 값 보관",
+        "unit": "일",
+        "value": 1095,
+        "default": 1095,
+        "lo": 180,
+        "hi": 1825,
+        "switch": false
+      },
+      {
+        "key": "cm_remind_hours",
+        "label": "멈춘 사람을 다시 알리는 간격",
+        "unit": "시간",
+        "value": 24,
+        "default": 24,
+        "lo": 6,
+        "hi": 72,
+        "switch": false
+      },
+      {
+        "key": "cm_name_days",
+        "label": "이름을 다시 바꿀 수 있는 날",
+        "unit": "일",
+        "value": 30,
+        "default": 30,
+        "lo": 1,
+        "hi": 180,
+        "switch": false
+      },
+      {
+        "key": "cm_edit_min",
+        "label": "말을 고칠 수 있는 시간",
+        "unit": "분",
+        "value": 10,
+        "default": 10,
+        "lo": 0,
+        "hi": 60,
+        "switch": false
+      },
+      {
+        "key": "cm_poll_sec",
+        "label": "새 말을 받는 간격",
+        "unit": "초",
+        "value": 5,
+        "default": 5,
+        "lo": 3,
+        "hi": 60,
+        "switch": false
+      },
+      {
+        "key": "cm_online_min",
+        "label": "'지금'의 기준",
+        "unit": "분",
+        "value": 5,
+        "default": 5,
+        "lo": 1,
+        "hi": 30,
+        "switch": false
+      },
+      {
+        "key": "cm_repeat_max",
+        "label": "같은 말 되풀이 한도",
+        "unit": "번",
+        "value": 3,
+        "default": 3,
+        "lo": 2,
+        "hi": 10,
+        "switch": false
+      },
+      {
+        "key": "cm_burst_max",
+        "label": "1분에 보낼 수 있는 말",
+        "unit": "개",
+        "value": 15,
+        "default": 15,
+        "lo": 5,
+        "hi": 60,
+        "switch": false
+      },
+      {
+        "key": "cm_picked_max",
+        "label": "고른 글 수",
+        "unit": "개",
+        "value": 3,
+        "default": 3,
+        "lo": 1,
+        "hi": 10,
+        "switch": false
+      },
+      {
+        "key": "cm_recheck_days",
+        "label": "자료를 다시 확인하는 날",
+        "unit": "일",
+        "value": 180,
+        "default": 180,
+        "lo": 30,
+        "hi": 365,
+        "switch": false
+      }
+    ]
+  }
+}

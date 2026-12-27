@@ -1976,3 +1976,23 @@ a.a-btn-plain {
   gap: 10px;
   min-width: 0;
 }
+
+/* 모임(COM-1, CMA3): 여러 개 고르기 칸 */
+.a-pick {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r);
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--a-t-md);
+}
+.a-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

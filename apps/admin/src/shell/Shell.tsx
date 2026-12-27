@@ -24,6 +24,8 @@ import { Erased } from '../screens/ops/Erased'
 import { Messages } from '../screens/ops/Messages'
 import { Notices } from '../screens/ops/Notices'
 import { Graph } from '../screens/ops/Graph'
+import { Conditions } from '../screens/community/Conditions'
+import { Words } from '../screens/community/Words'
 import { Nav } from './Nav'
 
 /** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문, A5: 약 · OCR · 배포, A6: 감사 · 문서 판 · 설정 · 메시지 · 공지 · 배너). 아직 없는 화면은 null(틀의 제목만) */
@@ -49,6 +51,8 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   if (parts[0] === 'notices') return <Notices go={go} />
   if (parts[0] === 'banners') return <Banners go={go} />
   if (parts[0] === 'graph') return <Graph go={go} />
+  // 모임(COM-1): CMA3 병 목록 · CMA8 금칙어 · 설정값
+  if (parts[0] === 'community') return parts[1] === 'guard' ? <Words go={go} /> : <Conditions go={go} />
   if (parts[0] === 'support') return <Support path={pathname} go={go} />
   // A2 대화 스튜디오: S1 지도 · S2 빌더(목록 · 한 장) · S3 시뮬레이터 · S4 캠페인 · ①-4 SC10 재시험
   if (parts[0] === 'studio') {

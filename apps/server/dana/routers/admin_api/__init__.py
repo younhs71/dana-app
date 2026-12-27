@@ -62,3 +62,8 @@ for _r in (audit.router, catalog.router, notices.router):
 from . import auto  # noqa: E402
 
 router.include_router(auto.router)
+
+# 모임(COM-1, ADM-CMA3 · CMA8): 병 목록 · 모임 범위 · 거를 낱말 · 설정값 · 스위치
+from . import community  # noqa: E402
+
+router.include_router(community.router)

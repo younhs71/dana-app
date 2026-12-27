@@ -31,6 +31,8 @@ class Knob:
     # 목록 키만: 항목 수 범위
     n_lo: int = 0
     n_hi: int = 0
+    # 앱에 보내는 키인가(GET /v1/app/version settings). 모임 값(cm_*)은 서버만 쓴다 — 닫힌 모임이 앱에 새지 않게
+    app: bool = True
 
     @property
     def is_list(self) -> bool:
@@ -39,6 +41,11 @@ class Knob:
 
 def _k(key: str, label: str, unit: str, default: int, lo: int, hi: int) -> Knob:
     return Knob(key, label, unit, default, lo, hi)
+
+
+def _cm(key: str, label: str, unit: str, default: int, lo: int, hi: int) -> Knob:
+    """같은 병 모임 값: 서버와 관리자 웹 '모임'에서만"""
+    return Knob(key, label, unit, default, lo, hi, app=False)
 
 
 def _list(key: str, label: str, default: tuple[int, ...], lo: int, hi: int, n_lo: int, n_hi: int) -> Knob:
@@ -98,6 +105,37 @@ KNOBS: dict[str, Knob] = {
         _k("care_horizon_days", "진료 · 약 끝 알림 미리 거는 날", "일", 8, 8, 14),
         _k("med_end_days_before", "약 끝 알림 며칠 전", "일", 3, 2, 7),
         _k("phone_keep_days", "폰 기록 보관", "일", 90, 90, 365),
+        # 같은 병 모임(COM-1, 데이터 사전 v4.40 · 요구사항 FR-COM-003). 스위치 셋은 처음에 모두 닫힘
+        _cm("cm_open", "모임 열기", "끔/켬", 0, 0, 1),
+        _cm("cm_autocheck", "자동 점검 열기", "끔/켬", 0, 0, 1),
+        _cm("cm_peer", "또래 모임 열기", "끔/켬", 0, 0, 1),
+        _cm("cm_join_days", "가입하고 들어올 수 있는 날", "일", 0, 0, 30),
+        _cm("cm_adult_age", "어른으로 보는 나이", "살", 20, 19, 20),
+        _cm("cm_room_active_max", "대화방 요즘 말하는 사람 한도", "명", 30, 5, 100),
+        _cm("cm_active_days", "'요즘'의 기준", "일", 7, 1, 30),
+        _cm("cm_room_total_max", "대화방 모두 한도", "명", 100, 10, 300),
+        _cm("cm_wait_open_max", "새 대화방을 여는 기다림 수", "명", 10, 2, 50),
+        _cm("cm_seat_idle_days", "안 온 사람 자리를 비우는 날", "일", 30, 7, 90),
+        _cm("cm_show_days", "대화가 보이는 날", "일", 7, 1, 30),
+        _cm("cm_keep_days", "대화를 보관하는 날", "일", 90, 30, 180),
+        _cm("cm_new_days", "새로 온 사람 기간", "일", 0, 0, 14),
+        _cm("cm_new_msgs_max", "새로 온 사람 하루 말 수", "개", 20, 5, 200),
+        _cm("cm_report_fold_max", "말을 접는 신고 수", "명", 3, 2, 10),
+        _cm("cm_kick_votes_max", "글쓰기를 멈추는 추천 수", "명", 5, 3, 10),
+        _cm("cm_vote_member_days", "추천할 수 있는 회원 기간", "일", 7, 0, 60),
+        _cm("cm_vote_daily_max", "하루 추천 수", "번", 3, 1, 10),
+        _cm("cm_vote_ban_days", "까닭 없는 추천 뒤 막는 날", "일", 30, 1, 180),
+        _cm("cm_return_days", "내보낸 뒤 돌아오는 날", "일", 30, 1, 180),
+        _cm("cm_ban_keep_days", "다시 못 들어오게 한 값 보관", "일", 1095, 180, 1825),
+        _cm("cm_remind_hours", "멈춘 사람을 다시 알리는 간격", "시간", 24, 6, 72),
+        _cm("cm_name_days", "이름을 다시 바꿀 수 있는 날", "일", 30, 1, 180),
+        _cm("cm_edit_min", "말을 고칠 수 있는 시간", "분", 10, 0, 60),
+        _cm("cm_poll_sec", "새 말을 받는 간격", "초", 5, 3, 60),
+        _cm("cm_online_min", "'지금'의 기준", "분", 5, 1, 30),
+        _cm("cm_repeat_max", "같은 말 되풀이 한도", "번", 3, 2, 10),
+        _cm("cm_burst_max", "1분에 보낼 수 있는 말", "개", 15, 5, 60),
+        _cm("cm_picked_max", "고른 글 수", "개", 3, 1, 10),
+        _cm("cm_recheck_days", "자료를 다시 확인하는 날", "일", 180, 30, 365),
     )
 }
 
@@ -167,12 +205,12 @@ def current(db: Session | None, key: str) -> int | list[int]:
 
 
 def settings(db: Session | None) -> dict[str, int | list[int]]:
-    """앱에 보내는 settings 블록: 모든 키의 지금 값(줄이 없으면 기본값)"""
+    """앱에 보내는 settings 블록: 앱이 쓰는 키(app)의 지금 값(줄이 없으면 기본값)"""
     if db is None:
-        return {key: current(None, key) for key in KNOBS}
+        return {key: current(None, key) for key, k in KNOBS.items() if k.app}
     from .models import AdminSetting
 
-    keys = list(KNOBS)
+    keys = [key for key, k in KNOBS.items() if k.app]
     rows = {r.key: r.value for r in db.query(AdminSetting).filter(AdminSetting.key.in_(keys)).all()}
     out: dict[str, int | list[int]] = {}
     for key in keys:

@@ -1,7 +1,7 @@
 """오류 코드와 응답 형식 (개발표준 3.6).
 
 - 코드: [영역 3자][일련번호 4자리]. 영역 COM(공통) · DEV(기기) · APP(앱 판·화면 묶음)
-  · IDN(회원 · Google · 카카오 계정, 0057 · 0060) · PHO(프로필 사진, 0061).
+  · IDN(회원 · Google · 카카오 계정, 0057 · 0060) · PHO(프로필 사진, 0061) · CMU(같은 병 모임, 0069).
   새 영역은 표준에 먼저 적는다.
 - 응답: {"code": "DEV0001", "message": "사람이 읽는 한국어"}. 화면은 code로 분기하고 message는 개발·운영 확인용이다
   (사용자에게 보이는 문구는 화면 묶음이 정한다).
@@ -124,6 +124,12 @@ ADMIN_CODE_EXISTS = (409, "ADM0084", "이미 있는 코드 값이에요")
 ADMIN_CODE_LOCKED = (409, "ADM0085", "앱이 쓰는 값은 숨길 수 없어요(개발 회차에서 빼야 해요)")
 ADMIN_SETTING_RANGE = (422, "ADM0086", "설정값이 정해진 범위를 벗어났어요")
 
+# 모임(ADM0091~, COM-1)
+ADMIN_CM_LEGAL = (409, "ADM0091", "모임 스위치는 법률 검토를 마쳤는지 확인해야 켤 수 있어요")
+ADMIN_CM_EXISTS = (409, "ADM0092", "이미 있는 이름이에요")
+ADMIN_CM_BAD = (422, "ADM0093", "모임 목록 값이 맞지 않아요")
+ADMIN_CM_NEED_CONFIRM = (409, "ADM0094", "바뀌는 내용을 확인한 뒤 다시 눌러 주세요")
+
 # 자체 배포 APK 판(ADM0071~)
 ADMIN_APK_STATE = (409, "ADM0071", "지금 APK 판 상태에서는 할 수 없어요(대기 · 중지 → 공개, 공개 → 중지)")
 
@@ -131,6 +137,29 @@ SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
 SUPPORT_PHOTO = (413, "SUP0003", "사진은 {photo_max}장까지, 한 장 {photo_mb}MB 이하(jpeg · png · webp)")
 SUPPORT_BODY = (422, "SUP0004", "글은 {body_max}자까지 쓸 수 있어요")
+# 같은 병 모임(COM-1, 명세 '오류 글'). 앞머리 COM은 공통이 쓰고 있어 CMU
+CM_CLOSED = (404, "CMU0001", "모임이 닫혀 있음")
+CM_NOT_JOINED = (403, "CMU0002", "가입하지 않음")
+CM_NOT_ADULT = (403, "CMU0003", "어른이 아니거나 태어난 해가 없음")
+CM_TOO_NEW = (403, "CMU0004", "가입한 지 며칠이 안 됨")
+CM_WRONG_ROLE = (403, "CMU0005", "역할에 맞지 않는 모임")
+CM_NOT_MEMBER = (403, "CMU0006", "회원이 아님")
+CM_MUTED = (403, "CMU0007", "글쓰기가 멈춤")
+CM_REMOVED = (403, "CMU0008", "내보내졌거나 다시 못 들어옴")
+CM_NAME_TAKEN = (409, "CMU0009", "이미 쓰는 이름")
+CM_NAME_BAD = (422, "CMU0010", "쓸 수 없는 이름")
+CM_NAME_WAIT = (409, "CMU0011", "이름을 바꾼 지 얼마 안 됨")
+CM_BAD_TEXT = (422, "CMU0012", "보낼 수 없는 말")
+CM_TOO_FAST = (429, "CMU0013", "너무 빨리 · 많이 보냄")
+CM_NEW_LIMIT = (403, "CMU0014", "새로 온 사람은 아직 글을 못 씀")
+CM_EDIT_LATE = (409, "CMU0015", "고칠 수 있는 시간이 지남")
+CM_ALREADY = (409, "CMU0016", "이미 신고 · 추천함")
+CM_VOTE_NO = (403, "CMU0017", "추천할 수 없음(기간 · 하루 한도 · 막힘)")
+CM_GONE = (404, "CMU0018", "지워졌거나 볼 수 없는 말 · 글")
+CM_ROOM_PAUSED = (409, "CMU0019", "대화방 잠깐 멈춤")
+CM_REQUEST_ALREADY = (409, "CMU0020", "이미 보낸 요청 · 내 이야기")
+CM_CONSENT_NEEDED = (422, "CMU0021", "동의하지 않았거나 옛 문구")
+CM_ROOM_WAIT = (403, "CMU0022", "대화방 자리를 기다리는 중")
 # 동기화
 SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 
