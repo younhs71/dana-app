@@ -207,7 +207,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .progress .seg i b { display: block; height: 100%; background: var(--accent); }
 .progress .seg span { font-size: var(--t-2xs); color: var(--text-sub); }
 .progress .seg.now span { color: var(--accent); font-weight: var(--w-heavy); }
-.progress-count { width: 30px; text-align: right; font-size: var(--t-cap); color: var(--text-sub); }
+.progress-count { flex: none; min-width: 30px; white-space: nowrap; text-align: right; font-size: var(--t-cap); color: var(--text-sub); }
 
 /* 약 등록 작은 막대(머리 오른쪽, 처음 5칸 · 두 번째부터 3칸) */
 .stepbar { display: flex; align-items: center; gap: 6px; }
