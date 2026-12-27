@@ -143,8 +143,8 @@
   --h-btn-elder: 68px;
   --h-btn-kid: 72px;
   --h-tab: 64px;
-  --h-wheel: 160px;          /* 시각 휠 높이(TP1) = 행 5칸 */
-  --h-wheel-row: 32px;       /* 시각 휠 한 행 · 가운데 노란 띠 높이 */
+  --h-wheel-row: max(32px, calc(var(--t-h2) * 1.4));   /* 시각 휠 한 행 · 가운데 띠 높이. 글자를 키우면 같이 커짐(기본 32) */
+  --h-wheel: max(160px, calc(var(--h-wheel-row) * 5));  /* 시각 휠 높이(TP1) = 행 5칸 */
   --h-step: 44px;            /* ±분 버튼(TP1) */
   --face: 40px;              /* 화면 머리 여남이 */
   --face-chat: 34px;         /* 대화 얼굴 */
