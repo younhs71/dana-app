@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .. import errors, knobs, rows
 from ..models import CmConsent, CmGroup, CmMember
-from . import profile, seats, stage
+from . import notify, profile, seats, stage
 from .people import ADULT, TEEN, Who, require_ready, today
 
 # 모임 동의 문구 판(동의 문구 v4.10 'CM2'). 건강 정보 동의 dana-1.x와 따로 센다
@@ -156,6 +156,7 @@ def join(db: Session, group: CmGroup, w: Who, consent_version: str) -> dict:
     m.status = "muted" if guard.held(db, group.id, w.person_id) else "active"
     db.flush()
     seats.take(db, m)
+    notify.peer_joined(db, group, w.person_id)
     return _seat_view(m)
 
 

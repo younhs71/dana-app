@@ -1741,6 +1741,48 @@ class CmSignal(Base):
     updated_by: Mapped[str | None] = _updated_by()
 
 
+# ── 모임 알림 · 자동 점검(0077, COM-6) ──
+
+
+class CmPush(Base):
+    """모임 알림 한 줄(보낼 것과 보낸 것). 종류와 가리키는 번호만 있고 말 · 이름은 없다.
+
+    kind: talk 새 이야기 / reply 답글 / comment 댓글 / open 모임 열림 / seat 자리 남 / held 멈춤 · 풀림 · 처분 /
+    lived 겪은 분께 부탁 / peer 보호자에게(ref_id = 또래 모임에 들어간 사람)"""
+
+    __tablename__ = "cm_push"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    kind: Mapped[str] = mapped_column(String(10))
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    ref_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), nullable=True)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmCheck(Base):
+    """자동 점검 보고(닫아 둠, cm_autocheck). 이름과 말 원문 없이 간추린 글과 살펴볼 말 번호 · 까닭만"""
+
+    __tablename__ = "cm_check"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    room_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_room.id"))
+    from_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    to_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    summary: Mapped[str] = mapped_column(Text)
+    worry: Mapped[list] = mapped_column(JSON, default=list)
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
 # ── 아픈 곳 고르기(명세 v4.110, 0072) ─────────────────────────────
 
 

@@ -81,6 +81,8 @@ export type Watch = {
   rooms: WatchRoom[]
   people: { nickname: string; alias: string | null; group: string | null; kinds: Record<string, number> }[]
   autocheck: boolean
+  /** 아직 안 본 자동 점검 보고(COM-6). 자동 점검을 꺼 두면 늘 비어 있다 */
+  checks: { id: string; room_id: string; from: string; to: string; summary: string; worry: number }[]
 }
 export type RoomWords = {
   room: { id: string; group: string; no: number; status: 'open' | 'paused' }
@@ -104,6 +106,7 @@ export const sayRoom = (id: string, text: string) => call<RoomWords>(at('rooms',
 export const pauseRoom = (id: string, on: boolean, reason: string) =>
   call<Watch>(at('rooms', id, '/pause'), send('POST', { on, reason }))
 export const okRoom = (id: string) => call<Watch>(at('rooms', id, '/ok'), send('POST'))
+export const seenCheck = (id: string) => call<Watch>(at('checks', id, '/seen'), send('POST'))
 export const passOn = (id: string, message_id: string, reason: string) =>
   call<{ case_id: string }>(at('rooms', id, '/case'), send('POST', { message_id, reason }))
 

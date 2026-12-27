@@ -359,6 +359,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
       if (app.me) app.setPerson(app.me)
       return setStack([...CHAT, { name: 'room' }, { name: 'night' }])
     }
+    // 모임 알림: 모임을 쓸 수 있을 때만. 닫혀 있으면 대화 목록
+    if ('club' in to)
+      return setStack(communityOn() ? [...CHAT, { name: 'cm', page: { at: 'push', id: to.club } }] : CHAT)
     // 그새 연결이 끊긴 사람이면 대화 목록만
     if (!app.persons.some((p) => p.id === to.room)) return setStack(CHAT)
     app.setPerson(to.room)

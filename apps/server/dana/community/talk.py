@@ -28,7 +28,7 @@ from ..models import (
     CmSave,
     CmSticker,
 )
-from . import daily_card, entry, filter, lived, notices, profile, seats, signals, stage
+from . import daily_card, entry, filter, lived, notices, notify, profile, seats, signals, stage
 from .people import TEEN, Who, today
 
 TEXT_MAX = 500
@@ -489,8 +489,7 @@ def say(
         st = db.get(CmSticker, sticker_id)
         if st is None or not st.published:
             raise errors.fail(errors.INVALID_REQUEST)
-    if reply_to is not None:
-        find(db, room, reply_to)
+    answered = find(db, room, reply_to) if reply_to is not None else None
     if question_id is not None:
         daily_card.require(db, question_id, s.group.age_band)
     _pace(db, s.member, text)
@@ -516,6 +515,8 @@ def say(
     urgent(db, code, w.person_id, room.id)
     if lived_code is not None:
         lived.invite(db, m, s.group.id, lived_code)
+    if answered is not None:
+        notify.replied(db, s.group.id, answered.person_id, w.person_id, m.id)
     return _views(db, s, w, [m])
 
 

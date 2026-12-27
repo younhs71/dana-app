@@ -59,11 +59,11 @@ class Fcm:
         ok, self.last_reason = self.try_send(device_token)
         return ok
 
-    def try_send(self, device_token: str, kind: str = "sync") -> tuple[bool, str]:
+    def try_send(self, device_token: str, kind: str = "sync", more: dict[str, str] | None = None) -> tuple[bool, str]:
         """보내고 (성공, 이유). 이유는 FCM 오류 이름(UNREGISTERED·SENDER_ID_MISMATCH 등)만 — 토큰·키는 넣지 않는다"""
         # 전하지 못한 알림은 push_ttl_min(기본 1시간) 뒤 버린다(동의 문구 ② 보관 기간과 같게)
         android = {"priority": "high", "ttl": f"{ttl_min() * 60}s"}
-        msg = {"message": {"token": device_token, "data": {"t": kind}, "android": android}}
+        msg = {"message": {"token": device_token, "data": {**(more or {}), "t": kind}, "android": android}}
         url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
         req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST")  # noqa: S310
         req.add_header("Authorization", f"Bearer {self._access_token()}")

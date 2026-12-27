@@ -180,6 +180,11 @@ KNOBS: dict[str, Knob] = {
         _cm("cm_want_open_max", "모임을 여는 알림 받기 수", "명", 10, 2, 100),
         _cm("cm_name_ask_max", "이름 후보로 올리는 수", "번", 5, 1, 50),
         _cm("cm_stage_notice_days", "단계를 올리기 전 알리는 날", "일", 7, 1, 30),
+        # 알림과 자동 점검(COM-6)
+        _cm("cm_push_gap_min", "새 이야기 알림 사이 간격", "분", 30, 5, 240),
+        _cm("cm_quiet_from", "모임 알림을 쉬기 시작하는 시각", "시", 22, 0, 23),
+        _cm("cm_quiet_to", "모임 알림을 다시 보내는 시각", "시", 7, 0, 23),
+        Knob("cm_check_choices", "자동 점검 시각", "시 목록", (9, 13, 18, 23), 0, 23, 1, 8, app=False),
     )
 }
 

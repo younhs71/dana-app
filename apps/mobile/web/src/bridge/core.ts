@@ -20,7 +20,15 @@ export interface Dose {
 }
 
 export type LocalKey =
-  'capture_block' | 'ring' | 'pre_min' | 'again_min' | 'family_phones' | 'seen_news' | 'seen_help' | 'elder'
+  | 'capture_block'
+  | 'ring'
+  | 'pre_min'
+  | 'again_min'
+  | 'family_phones'
+  | 'seen_news'
+  | 'seen_help'
+  | 'seen_club'
+  | 'elder'
 
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */

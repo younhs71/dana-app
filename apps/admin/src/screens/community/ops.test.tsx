@@ -8,11 +8,13 @@ import { Shell } from '../../shell/Shell'
 /** 모임 운영 화면(COM-5): CMAH · CMA5 · CMA2 · CMA1 · CMA4 · CMA6 · CMA7. 규칙은 서버 시험이 본다 */
 type Call = { url: string; method: string; body: Record<string, unknown> | null }
 let calls: Call[] = []
+let checks: Record<string, unknown>[] = []
 const answer = (url: string): unknown => {
   if (url === '/me') return { alias: '운영자 A', role: 'ops', role_word: '기술운영' }
   if (/\/messages|\/say/.test(url)) return fx.words
   if (/\/rooms\/[^/]+\/case$/.test(url)) return { case_id: 'k1' }
-  if (/\/rooms\/[^/]+\/(pause|ok)$|watch/.test(url)) return fx.watch
+  if (/\/checks\//.test(url)) return fx.watch
+  if (/\/rooms\/[^/]+\/(pause|ok)$|watch/.test(url)) return { ...fx.watch, checks }
   if (/\/cases\/[^/]+$/.test(url)) return fx.case
   if (/cases/.test(url)) return fx.cases
   if (/today|stage/.test(url)) return fx.today
@@ -25,6 +27,7 @@ const answer = (url: string): unknown => {
 }
 beforeEach(() => {
   calls = []
+  checks = []
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = String(input).replace('/admin/api', '')
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null })
@@ -79,6 +82,18 @@ describe('모임 운영', () => {
     press('이 말을 검토로', said)
     await screen.findByText(/신고된 말 1개 중/)
     expect(window.location.pathname).toBe('/community/cases/k1')
+  })
+
+  it('자동 점검을 켜면 안 본 보고가 보이고, 봤어요를 누르면 사라진다', async () => {
+    const at = '2026-12-27T09:00:00+09:00'
+    checks = [{ id: 'c1', room_id: 'r1', from: at, to: at, summary: '입원 준비 이야기가 많았어요', worry: 1 }]
+    open('/community/watch')
+    await screen.findByText('자동 점검 보고')
+    expect(document.body.textContent).toContain('입원 준비 이야기가 많았어요 · 걱정되는 말 1개')
+    press('봤어요')
+    await screen.findByText('본 것으로 했어요.')
+    expect(sent()?.url).toBe('/community/checks/c1/seen')
+    expect(screen.queryByText('자동 점검 보고')).toBeNull()
   })
 
   it('대화방을 멈추려면 이유가 있어야 한다', async () => {

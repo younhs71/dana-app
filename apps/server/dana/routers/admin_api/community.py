@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ... import errors, history, knobs
 from ...access import bypass
-from ...community import codes, conditions, filter, gate, stage
+from ...community import codes, conditions, filter, gate, notify, stage
 from ...community.people import SEOUL
 from ...db import get_db
 from ...models import (
@@ -429,7 +429,12 @@ def open_kinds(db: Session, b: CmBoard, kinds: list[str]) -> list[str]:
         if db.scalar(sa.select(CmRoom.id).where(CmRoom.group_id == g.id).limit(1)) is None:
             db.add(CmRoom(group_id=g.id, ord=0))
         opened.append(g.id)
-    with bypass(db):  # '알림 받기'를 켠 줄을 마친다(알림은 COM-6에서 이 줄로 보낸다)
+    with bypass(db):  # '알림 받기'를 켠 줄을 마치고 그 사람들에게 알린다
+        waiting = sa.select(CmRequest.group_id, CmRequest.person_id).where(
+            CmRequest.group_id.in_(opened), CmRequest.status == "waiting"
+        )
+        for gid, pid in list(db.execute(waiting)):
+            notify.opened(db, gid, [pid])
         db.execute(
             sa.update(CmRequest)
             .where(CmRequest.group_id.in_(opened), CmRequest.status == "waiting")
@@ -471,7 +476,7 @@ def _guard(db: Session) -> dict:
                 "switch": k.key in gate.SWITCHES,
             }
             for k in knobs.KNOBS.values()
-            if k.key.startswith("cm_")
+            if k.key.startswith("cm_") and not k.is_list
         ],
         "stages": stage.table(db),
     }
@@ -540,7 +545,7 @@ class KnobIn(BaseModel):
 @router.put("/settings/{key}")
 def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
     k = knobs.KNOBS.get(key)
-    if k is None or not key.startswith("cm_"):
+    if k is None or not key.startswith("cm_") or k.is_list:
         raise errors.fail(errors.NOT_FOUND)
     if not k.lo <= body.value <= k.hi:
         raise errors.fail(errors.ADMIN_SETTING_RANGE, key=key, lo=k.lo, hi=k.hi)

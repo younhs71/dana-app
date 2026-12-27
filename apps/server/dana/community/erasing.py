@@ -26,7 +26,7 @@ from ..models import (
     CmSave,
     CmSignal,
 )
-from . import guard, posts, seats, talk
+from . import guard, notify, posts, seats, talk
 
 
 def hide(db: Session, person_id: str, now: datetime) -> None:
@@ -62,6 +62,7 @@ def hide(db: Session, person_id: str, now: datetime) -> None:
 
 def purge(db: Session, person_id: str) -> None:
     guard.drop(db, person_id)
+    notify.drop(db, person_id)
     talk.drop(db, list(db.scalars(sa.select(CmMessage.id).where(CmMessage.person_id == person_id))))
     db.execute(sa.delete(CmAskPost).where(CmAskPost.asked_by == person_id))
     db.execute(sa.delete(CmHide).where(CmHide.hidden_id == person_id))
