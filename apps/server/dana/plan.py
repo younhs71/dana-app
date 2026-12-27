@@ -52,6 +52,7 @@ class Planned:
     bundle_id: str
     slot: str | None
     at: datetime  # 그 사람 시간대의 예정 시각(aware)
+    made: datetime | None = None  # 일정 줄을 만든 때(I-030: 이보다 앞선 그날 회차는 묻지 않는다)
 
 
 def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
@@ -109,6 +110,7 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
                 bundle_id=str(r.bundle_id),
                 slot=r.slot,
                 at=datetime.combine(day, at, tz),
+                made=r.created_at,
             )
         )
     return sorted(out, key=lambda p: p.at)

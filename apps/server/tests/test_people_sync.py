@@ -535,6 +535,25 @@ def test_defaults_places_and_scenarios(family):  # noqa: ANN001
 
 @pytest.mark.scenario("UT-SV-05")
 @pytest.mark.scenario("UT-SV-06")
+def backdate(days: int = 3) -> None:
+    """시험은 오늘의 지난 시각으로 tick을 돌린다 → 연결 · 약 넣은 때를 며칠 앞으로(D-1226-49 · I-030)"""
+    import sqlalchemy as sa
+
+    from dana import db as dbm
+    from dana.access import bypass
+    from dana.schema import TABLES
+
+    at = datetime.now(UTC) - timedelta(days=days)
+    s = dbm.session_factory()()
+    try:
+        with bypass(s):
+            s.execute(sa.update(TABLES["care_link"]).values(updated_at=at))
+            s.execute(sa.update(TABLES["dose_schedule"]).values(created_at=at))
+            s.commit()
+    finally:
+        s.close()
+
+
 def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN001
     """S7: 예정+30분 지나도 기록이 없으면 보호자 소식 한 번. S5n: 아이 '많이'면 바로. 약·곳 이름 없음"""
     from dana import alerts, push
@@ -546,6 +565,7 @@ def test_guardian_alerts_no_record_and_risk(family, monkeypatch):  # noqa: ANN00
     consent_all(mom, kid, child=True)
     _, _, sched = add_med_and_schedule(mom, kid)
     mom.post("/v1/devices/push", {"token": "fcm-token-for-mom-phone"}, 204)
+    backdate()
     s = dbm.session_factory()()
     try:
         from zoneinfo import ZoneInfo

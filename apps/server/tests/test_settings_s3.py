@@ -14,7 +14,7 @@ import pytest
 
 from dana import knobs
 from tests.test_admin_codes import put
-from tests.test_people_sync import add_med_and_schedule, consent_all, rows_of, up
+from tests.test_people_sync import add_med_and_schedule, backdate, consent_all, rows_of, up
 from tests.test_settings_s0 import _put
 
 SEOUL = ZoneInfo("Asia/Seoul")
@@ -61,6 +61,7 @@ def test_on_time_window_follows_minutes(family, monkeypatch):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     add_med_and_schedule(mom, kid)
+    backdate()
     every = next(p for p in rows_of(mom.pull_all(), "alert_pref") if p["person_id"] == kid and p["kind"] == "on_time")
     assert mom.push(up("alert_pref", {"id": every["id"], "enabled": True}, every["version"]))[0]["status"] == "ok"
     with _session() as s:
@@ -86,6 +87,7 @@ def test_lookback_follows_hours(family, monkeypatch):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     add_med_and_schedule(mom, kid)
+    backdate()
     at = _eight() + timedelta(hours=2)
     _put(None, "alert_lookback_hours", "1")
     with _session() as s, bypass(s):
