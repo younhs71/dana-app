@@ -300,8 +300,8 @@ class DanaCorePlugin : Plugin() {
             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
             put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: error("다운로드에 만들지 못함")
+        val downloads = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val uri = resolver.insert(downloads, values) ?: error("다운로드에 만들지 못함")
         try {
             resolver.openOutputStream(uri)!!.use { it.write(bytes) }
         } catch (e: Exception) {
@@ -319,7 +319,11 @@ class DanaCorePlugin : Plugin() {
             mkdirs()
         }
         val file = java.io.File(dir, name).apply { writeBytes(bytes) }
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(android.content.Intent.EXTRA_STREAM, uri)
