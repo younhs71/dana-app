@@ -109,6 +109,71 @@ describe('모임 화면(COM-1)', () => {
     expect(last(calls).body?.dry_run).toBe(false)
   })
 
+  it('UT-CMA3-02 쓰임 · 등급 · 넓은 말 · 공식 글 주소는 고칠 때만 보인다', async () => {
+    const calls = server()
+    at('/community')
+    render(<Shell />)
+    await screen.findByRole('button', { name: '[병 이름 1]' })
+    expect(screen.queryByLabelText(/넓은 말/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '[병 이름 1]' }))
+    fireEvent.change(screen.getByLabelText(/넓은 말/), { target: { value: '[넓은 말]' } })
+    fireEvent.change(screen.getByLabelText(/등급/), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText(/^쓰임/), { target: { value: 'search' } })
+    fireEvent.change(screen.getByLabelText(/공식 글 주소/), { target: { value: 'https://example.org' } })
+    fireEvent.click(screen.getByText('이대로 저장'))
+    await screen.findByText(/저장했어요/)
+    expect(last(calls).body).toMatchObject({
+      broad: ['[넓은 말]'],
+      grade: 2,
+      usage: 'search',
+      official_url: 'https://example.org',
+    })
+  })
+
+  it('찾기 전용 이름은 따로 골라서 본다', async () => {
+    const conditions = fx.lists.conditions.map((c) => (c.id === 'c2' ? { ...c, usage: 'search' } : c))
+    server((c) => (c.url === '/community/conditions' ? { ...fx.lists, conditions } : undefined))
+    at('/community')
+    render(<Shell />)
+    await screen.findByRole('button', { name: '[병 이름 1]' })
+    expect(screen.queryByRole('button', { name: '[병 이름 2]' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('쓰임'), { target: { value: 'search' } })
+    expect(screen.getByRole('button', { name: '[병 이름 2]' })).toBeTruthy()
+  })
+
+  it('UT-CMAC-01 비슷한 코드를 보고 사람이 잇고 뗀다', async () => {
+    const rare = { source: 'rare', code: 'H1', name: '[코드 이름 1]', special: '' }
+    const plain = { source: 'disease', code: 'Z00', name: '[코드 이름 2]', special: '' }
+    let linked = false
+    const calls = server((c) => {
+      if (!c.url.endsWith('/codes')) return undefined
+      if (c.method === 'PUT') linked = Boolean(c.body?.on)
+      const conditions = fx.lists.conditions.map((x) =>
+        x.id === 'c1' ? { ...x, codes: Number(linked), first_by_code: linked } : x,
+      )
+      return {
+        linked: linked ? [rare] : [],
+        candidates: linked ? [plain] : [rare, plain],
+        lists: { ...fx.lists, conditions },
+      }
+    })
+    at('/community')
+    render(<Shell />)
+    fireEvent.click(await screen.findByRole('button', { name: '[병 이름 1]' }))
+    fireEvent.click(screen.getByText('병 이름과 코드 잇기 ›'))
+    fireEvent.click(await screen.findByLabelText('[코드 이름 1] 잇기'))
+    await screen.findByText('이었어요.')
+    expect(last(calls)).toMatchObject({
+      url: '/community/conditions/c1/codes',
+      method: 'PUT',
+      body: { source: 'rare', code: 'H1', on: true },
+    })
+    expect(screen.getByText('등급 첫째 · 코드')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('[코드 이름 1] 떼기'))
+    await screen.findByText('뗐어요.')
+    expect(last(calls).body).toMatchObject({ on: false })
+  })
+
   it('UT-CMA8-01 스위치는 법률 검토 확인과 까닭이 있어야 켜진다', async () => {
     const calls = server()
     at('/community/guard')

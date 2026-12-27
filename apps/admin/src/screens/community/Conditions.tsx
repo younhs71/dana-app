@@ -15,8 +15,10 @@ import {
   type CondGroupIn,
   type Condition,
   type ConditionIn,
+  type Grade,
   type ImportResult,
   type Lists,
+  type Usage,
 } from '../../api/community'
 import { Reason } from '../../shell/Reason'
 import { SortTable } from '../../shell/SortTable'
@@ -28,6 +30,7 @@ const BAND: Record<Band, string> = { kid: '아이 · 청소년', adult: '어른'
 const SECTION = { care: '치료 상황', body: '아픈 곳' } as const
 const ASK = { none: '묻지 않음', care: '치료 중 · 마침', late: '지금도 챙기는 것' } as const
 const CARE: Record<Care, string> = { any: '모두', active: '치료 중', after: '치료 마침' }
+const USAGE: Record<Usage, string> = { pick: '고르는 이름', search: '찾기 전용' }
 const BANDS = Object.keys(BAND) as Band[]
 
 type View = 'condition' | 'group' | 'board'
@@ -43,10 +46,29 @@ const words = (text: string) =>
     .filter(Boolean)
 const isOpen = (b: Board) => b.groups.some((g) => g.status === 'open')
 
+const EMPTY: ConditionIn = {
+  name: '',
+  group_ids: [],
+  aliases: [],
+  broad: [],
+  usage: 'pick',
+  grade: null,
+  official_url: '',
+  published: true,
+}
+
 type EditProps = { lists: Lists; act: ReturnType<typeof useAct<Lists>>['act']; busy: boolean }
 
-function ConditionEdit({ lists, act, busy, now, done }: EditProps & { now: Condition | null; done: () => void }) {
-  const [edit, setEdit] = useState<ConditionIn>(() => now ?? { name: '', group_ids: [], aliases: [], published: true })
+function ConditionEdit({
+  lists,
+  act,
+  busy,
+  now,
+  done,
+  go,
+}: EditProps & { now: Condition | null; done: () => void; go: (to: string) => void }) {
+  const [edit, setEdit] = useState<ConditionIn>(() => now ?? EMPTY)
+  const [broad, setBroad] = useState(() => (now?.broad ?? []).join(', '))
   const [alias, setAlias] = useState(() => (now?.aliases ?? []).join(', '))
   const [into, setInto] = useState('')
   const [reason, setReason] = useState('')
@@ -56,7 +78,8 @@ function ConditionEdit({ lists, act, busy, now, done }: EditProps & { now: Condi
       group_ids: e.group_ids.includes(id) ? e.group_ids.filter((x) => x !== id) : [...e.group_ids, id],
     }))
   const save = async (published: boolean) => {
-    const body = { name: edit.name, group_ids: edit.group_ids, aliases: words(alias), published }
+    const { name, group_ids, usage, grade, official_url } = edit
+    const body = { name, group_ids, aliases: words(alias), broad: words(broad), usage, grade, official_url, published }
     const said = published ? '저장했어요. 폰이 다음에 목록을 받을 때 보여요.' : '숨겼어요. 이미 고른 사람은 그대로예요.'
     if (await act(() => saveCondition(now?.id ?? null, body), said)) done()
   }
@@ -136,6 +159,74 @@ function ConditionEdit({ lists, act, busy, now, done }: EditProps & { now: Condi
             </>
           )}
         </div>
+      )}
+      {now && (
+        <details>
+          <summary>등급 · 쓰임 · 넓은 말 · 코드</summary>
+          <label className="a-field">
+            넓은 말 (여러 병을 뜻해 후보로만 보임, 쉼표로 나눔)
+            <textarea className="a-textarea a-textarea-sm" value={broad} onChange={(e) => setBroad(e.target.value)} />
+          </label>
+          <label className="a-field">
+            쓰임
+            <select
+              className="a-select"
+              value={edit.usage}
+              onChange={(e) => setEdit({ ...edit, usage: e.target.value as Usage })}
+            >
+              {Object.entries(USAGE).map(([k, w]) => (
+                <option key={k} value={k}>
+                  {w}
+                </option>
+              ))}
+            </select>
+          </label>
+          {now.first_by_code ? (
+            <p className="a-note">등급 첫째 · 이어진 코드에서 저절로 정해졌어요</p>
+          ) : (
+            <label className="a-field">
+              등급 (이어진 코드가 없을 때)
+              <select
+                className="a-select"
+                value={edit.grade ?? ''}
+                onChange={(e) => setEdit({ ...edit, grade: (Number(e.target.value) || null) as Grade | null })}
+              >
+                <option value="">비움</option>
+                <option value="1">첫째</option>
+                <option value="2">둘째</option>
+                <option value="3">셋째</option>
+              </select>
+            </label>
+          )}
+          <label className="a-field">
+            공식 글 주소 (https://)
+            <input
+              className="a-input"
+              type="url"
+              maxLength={300}
+              value={edit.official_url}
+              onChange={(e) => setEdit({ ...edit, official_url: e.target.value })}
+            />
+          </label>
+          <p className="a-note">
+            이어진 코드 {now.codes}개 ·{' '}
+            <button
+              type="button"
+              className="a-link a-link-btn"
+              onClick={() => go(`/community/codes/${encodeURIComponent(now.id)}`)}
+            >
+              병 이름과 코드 잇기 ›
+            </button>
+          </p>
+          <button
+            type="button"
+            className="a-btn-outline a-btn-pad"
+            disabled={busy || !edit.name.trim()}
+            onClick={() => save(now.published)}
+          >
+            이대로 저장
+          </button>
+        </details>
       )}
     </>
   )
@@ -353,7 +444,8 @@ function Import({ act, busy, close }: Pick<EditProps, 'act' | 'busy'> & { close:
     <section className="a-panel" aria-label="후보 csv 올리기">
       <h2 className="a-h2">후보 csv 올리기</h2>
       <p className="a-note">
-        머리글: 나이대, 구분, 묶음, 병 이름, 함께 묻는 것, 찾는 말. 없는 것만 더하고, 있는 것은 고치거나 지우지 않아요.
+        머리글: 나이대, 묶음, 병 이름, 함께 묻는 것, 찾는 말, 넓은 말, 등급, 쓰임. 없는 것만 더하고, 있는 것은 고치거나
+        지우지 않아요.
       </p>
       <input
         ref={file}
@@ -400,6 +492,7 @@ export function Conditions({ go }: { go: (to: string) => void }) {
   const [turn, setTurn] = useState(0)
   const [band, setBand] = useState<Band | ''>('')
   const [find, setFind] = useState('')
+  const [usage, setUsage] = useState<Usage>('pick')
   const [upload, setUpload] = useState(false)
   const [failed, setFailed] = useState(false)
   const { busy, msg, error, act, clear } = useAct<Lists>(setLists)
@@ -425,10 +518,13 @@ export function Conditions({ go }: { go: (to: string) => void }) {
   const done = () => setTurn((n) => n + 1)
   const state = (c: Condition) => (c.merged_into ? '합침' : c.published ? '보임' : '숨김')
   const q = find.replace(/\s/g, '').toLowerCase()
+  // 찾기 전용 이름은 천 개가 넘는다 — 있을 때만 고르는 칸을 보이고, 처음에는 고르는 이름만 둔다
+  const hidden = lists?.conditions.some((c) => c.usage === 'search')
   const rows = lists?.conditions.filter(
     (c) =>
+      (!hidden || c.usage === usage) &&
       (!band || c.group_ids.some((g) => nameOf.get(g)?.band === band)) &&
-      (!q || [c.name, ...c.aliases].some((w) => w.replace(/\s/g, '').toLowerCase().includes(q))),
+      (!q || [c.name, ...c.aliases, ...c.broad].some((w) => w.replace(/\s/g, '').toLowerCase().includes(q))),
   )
   const props = lists && { lists, act, busy, done }
   return (
@@ -500,6 +596,20 @@ export function Conditions({ go }: { go: (to: string) => void }) {
                     </option>
                   ))}
                 </select>
+                {hidden && (
+                  <select
+                    className="a-select"
+                    aria-label="쓰임"
+                    value={usage}
+                    onChange={(e) => setUsage(e.target.value as Usage)}
+                  >
+                    {Object.entries(USAGE).map(([k, w]) => (
+                      <option key={k} value={k}>
+                        {w}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   className="a-input"
                   aria-label="병 이름 · 찾는 말로 찾기"
@@ -618,6 +728,7 @@ export function Conditions({ go }: { go: (to: string) => void }) {
               key={`${picked}-${turn}`}
               {...props}
               now={lists.conditions.find((c) => c.id === picked && !c.merged_into) ?? null}
+              go={go}
             />
           )}
           {props && view === 'group' && (

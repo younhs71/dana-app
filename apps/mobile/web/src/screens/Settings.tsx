@@ -34,6 +34,8 @@ import { useLeaveGuard } from '../ui/leave'
 import { hhmm } from '../app/time'
 import type { Row } from '../bridge/core'
 import { nowDate } from '../app/clock'
+import { conditionPickOn } from '../app/switches'
+import { MyConditions } from './community/MyConditions'
 import {
   alertLevel,
   cachedStyle,
@@ -418,6 +420,8 @@ export function MyInfo(props: {
   const nameGuide = useGuide(!name.trim(), '부르는 이름을 적어 주세요', 'X7-name', true)
   if (!me)
     return <Screen id={part?.id ?? 'X7'} title={part?.title ?? '기본 정보'} onBack={props.onBack} children={null} />
+  if (props.focus === 'cond' && conditionPickOn())
+    return <MyConditions person={me} canEdit={canManage} onBack={props.onBack} />
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
     if (nameGuide.blocked()) return
@@ -1256,7 +1260,7 @@ function parseConds(raw: unknown): Cond[] {
   }
 }
 
-/** OP7·OP8 병 이름 · 처음 진단받은 해(서버에 암호화해 저장, 12/5 팀장). 진료 한 장에 함께 적힌다 */
+/** 새 병 고르기를 켜기 전의 X7h(켠 뒤에는 community/MyConditions). OP7·OP8 병 이름 · 처음 진단받은 해(서버에 암호화해 저장, 12/5 팀장). 진료 한 장에 함께 적힌다 */
 function Conditions(props: { person: Row; canEdit: boolean }) {
   const app = useApp()
   const list = parseConds(props.person.conditions)
