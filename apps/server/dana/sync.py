@@ -385,6 +385,12 @@ def _own_talk(actor: Actor, v: dict, current: Any, op: str, pid: str | None) -> 
     return mine and set(v) - {"id"} <= {"state"} and v.get("state") == "answered"
 
 
+def _risk_seen(actor: Actor, row: dict, current: Any, pid: str | None) -> bool:
+    """가족이 '많이 아파요' 알림에 '확인했어요'를 누른 순간인가"""
+    asked = str(current.subject_key or "").startswith("alert:risk:")
+    return asked and pid != actor.person_id and row.get("state") == "answered" and current.state != "answered"
+
+
 # 아이 폰이 고치지 못하는 사람 설정 칸(보호자 F5에서만)
 GUARDIAN_ONLY_SETTINGS = (
     "recheck_interval_min",
@@ -598,6 +604,12 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         after_write(db, actor, table, merged_row, pid or "")
         if table == "dose_occurrence" and current.status != "taken":
             actor.notify |= guardian.taken_news(db, pid or "", merged_row, actor.device_id)
+        if (
+            table == "chat_message"
+            and _risk_seen(actor, merged_row, current, pid)
+            and alerts.elder_screen(db, pid or "")
+        ):
+            actor.closed.setdefault(pid or "", [])  # E5m '딸이 확인했어요'가 어르신 폰에 바로 보이게
     return {"status": "ok", "version": current.version + 1}
 
 

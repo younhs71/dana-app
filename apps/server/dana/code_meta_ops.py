@@ -280,7 +280,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
     "app_policy.switches": (
         "앱 정책 · 기능 스위치",
         "배포 F2-4 정책 · 감사 이력",
-        [("support", "도움 · 문의"), ("bot_time", "여남이 말풍선 시각")],
+        [("support", "도움 · 문의"), ("bot_time", "여남이 말풍선 시각"), ("elder_ui", "어르신 화면")],
     ),
     "support_ticket.category": (
         "문의 · 분류",

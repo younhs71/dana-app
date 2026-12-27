@@ -9,6 +9,7 @@ import { Face } from '../ui/yeonami'
 import { nameOf, useApp, useCanWrite, useRows } from '../app/context'
 import { newId } from '../data/store'
 import { rememberPersonLook } from '../data/personLook'
+import { useSetting } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 
 /**
@@ -42,6 +43,7 @@ function useMirrorMine() {
 }
 
 function MyDisplay(props: { onBack: () => void }) {
+  const elderFrom = useSetting('elder_from_age')
   const look = useLook()
   const mirror = useMirrorMine()
   const [size, setSize] = useState<TextSize>(getTextSize())
@@ -178,7 +180,9 @@ function MyDisplay(props: { onBack: () => void }) {
         value={look.motion ?? 'auto'}
         onChange={(m) => setLook({ motion: m === 'auto' ? null : m })}
       />
-      <p className="sub">13세 이하·65세 이상은 처음에 '차분하게'로 골라 둬요. 폰의 '동작 줄이기'를 켜면 멈춰요</p>
+      <p className="sub">
+        13세 이하·{elderFrom}세 이상은 처음에 '차분하게'로 골라 둬요. 폰의 '동작 줄이기'를 켜면 멈춰요
+      </p>
 
       {/* FR-PLT-007 보는 방식: 처음 시작(OP9)에서 고른 값이 기본, 바꾸면 바로 */}
       <p className="section">보는 방식</p>

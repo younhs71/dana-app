@@ -322,6 +322,7 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
   const [mode, setMode] = useState(d.policy.web_mode)
   const [support, setSupport] = useState(d.policy.switches.support !== false)
   const [botTime, setBotTime] = useState(d.policy.switches.bot_time !== false)
+  const [elder, setElder] = useState(d.policy.switches.elder_ui === true)
   const [pv, setPv] = useState<Preview | null>(null)
   const [reason, setReason] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
@@ -331,7 +332,8 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
     min !== d.policy.min_native ||
     mode !== d.policy.web_mode ||
     support !== (d.policy.switches.support !== false) ||
-    botTime !== (d.policy.switches.bot_time !== false)
+    botTime !== (d.policy.switches.bot_time !== false) ||
+    elder !== (d.policy.switches.elder_ui === true)
   useEffect(() => {
     if (!raising) return
     let live = true
@@ -372,6 +374,10 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
           <input type="checkbox" checked={botTime} onChange={(e) => setBotTime(e.target.checked)} />
           여남이 말풍선 시각(bot_time) 켬 — 끄면 대화방 여남이 말에 보낸 시각을 숨김
         </label>
+        <label className="a-field a-field-row">
+          <input type="checkbox" checked={elder} onChange={(e) => setElder(e.target.checked)} />
+          어르신 화면(elder_ui) 켬 — 크게 보기를 켠 환자 본인 폰이 어르신 화면으로 바뀜. 두 폰 시험이 끝난 뒤 켜기
+        </label>
       </div>
       {raising && (
         <p className="a-warnbox" role="status">
@@ -396,8 +402,10 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
           changePolicy({
             ...(min !== d.policy.min_native ? { min_native: min } : {}),
             ...(mode !== d.policy.web_mode ? { web_mode: mode } : {}),
-            ...(support !== (d.policy.switches.support !== false) || botTime !== (d.policy.switches.bot_time !== false)
-              ? { switches: { support, bot_time: botTime } }
+            ...(support !== (d.policy.switches.support !== false) ||
+            botTime !== (d.policy.switches.bot_time !== false) ||
+            elder !== (d.policy.switches.elder_ui === true)
+              ? { switches: { support, bot_time: botTime, elder_ui: elder } }
               : {}),
             reason,
           })
