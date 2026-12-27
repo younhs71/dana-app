@@ -972,9 +972,7 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
   await click('고치기', true)
   await page.waitForTimeout(300)
   await shot('R3')
-  await click('닫기', true).catch(() => page.keyboard.press('Escape'))
-  await page.mouse.click(195, 60)
-  await page.waitForTimeout(200)
+  await closeSheet() // 작은 폰(344×700)은 시트가 화면 위까지 차서 바깥 모서리를 눌러 닫는다
   const long = async (id) => {
     await page.waitForTimeout(400)
     await shot(id)
