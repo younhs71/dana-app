@@ -31,7 +31,7 @@ from .models import (
 )
 
 # bot_time: 대화방 여남이 말풍선에도 보낸 시각을 보임(12/20 당분간 켬, 시험하다 끌 수 있음)
-# elder_ui: 어르신 화면(MVP2) 전체. 두 폰 시험이 끝날 때까지 끔
+# elder_ui: 어르신 화면(MVP2) 전체. 두 폰 시험이 끝날 때까지 끔. 시험 가구는 꺼져 있어도 켜짐(switches_for)
 DEFAULT_SWITCHES: dict[str, bool] = {"support": True, "bot_time": True, "elder_ui": False}
 SEOUL = ZoneInfo("Asia/Seoul")
 
@@ -79,6 +79,16 @@ def switches(db: Session) -> dict[str, bool]:
     if policy is not None and policy.switches:
         with contextlib.suppress(ValueError, AttributeError):
             out.update({k: bool(v) for k, v in json.loads(policy.switches).items()})
+    return out
+
+
+def switches_for(db: Session, person_id: str | None) -> dict[str, bool]:
+    """이 사람의 폰이 받을 스위치: 어르신 화면은 모두에게 켜기 전에 시험 가구에서 먼저 써 본다"""
+    from .ocrfix import is_test_person
+
+    out = switches(db)
+    if not out["elder_ui"] and person_id and is_test_person(db, person_id):
+        out["elder_ui"] = True
     return out
 
 
