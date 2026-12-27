@@ -115,6 +115,15 @@ KNOBS: dict[str, Knob] = {
         _k("care_horizon_days", "진료 · 약 끝 알림 미리 거는 날", "일", 8, 8, 14),
         _k("med_end_days_before", "약 끝 알림 며칠 전", "일", 3, 2, 7),
         _k("phone_keep_days", "폰 기록 보관", "일", 90, 90, 365),
+        # 아픈 곳 고르기(명세 v4.110)
+        _k("place_from_disease_max", "처음 목록에 병에서 넣는 말", "개", 2, 0, 4),
+        _k("place_from_drug_max", "처음 목록에 약에서 넣는 말", "개", 2, 0, 4),
+        _k("place_ask_days", "등록을 권하기까지", "일", 7, 3, 30),
+        _k("place_ask_times_min", "자주로 치는 횟수(이 수부터)", "번", 2, 2, 10),
+        _k("place_ask_show_max", "한 번에 권하는 곳", "개", 3, 1, 5),
+        _k("place_ask_again_days", "나중에 뒤 다시 묻기까지", "일", 7, 3, 30),
+        _k("place_ask_again_max", "나중에 뒤 다시 묻는 횟수", "번", 1, 0, 3),
+        _k("place_new_med_max", "새 약 뒤 권하는 말", "개", 2, 0, 4),
         # 같은 병 모임(COM-1, 데이터 사전 v4.40 · 요구사항 FR-COM-003). 스위치 셋은 처음에 모두 닫힘
         _cm("cm_open", "모임 열기", "끔/켬", 0, 0, 1),
         _cm("cm_autocheck", "자동 점검 열기", "끔/켬", 0, 0, 1),

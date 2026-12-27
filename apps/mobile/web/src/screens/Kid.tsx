@@ -10,7 +10,11 @@ import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localDay, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
+import { ETC, inOrder } from '../data/places'
 import { shown } from '../data/rows'
+import { sore } from '../app/placeWords'
+import { placePickOn } from '../app/switches'
+import { usePlaceBook } from './Places'
 import { newId, todayIso } from '../data/store'
 import { markRead } from '../data/reads'
 import { earlyMs, snoozeDefault } from '../data/settings'
@@ -105,12 +109,15 @@ function dayLabel(day: string): string {
  * 아파요 → K5 곳 → K6 조금·많이·아주 많이 → K7 알렸어요. ＋ → K4p 보낼 말. 설정은 없음(보호자가 F5에서).
  */
 /** I-016: 곳에 맞는 물음(열은 '나요', 어지러움·피곤함은 그 느낌으로) */
-export function howMuch(place: string): string {
+export function howMuch(place: string, kid = place): string {
   const name = place.trim()
+  if (kid === '다른 곳') return '얼마나 아파요?'
   if (name === '열') return '열이 얼마나 나요?'
   if (name === '어지러움' || name === '어지러워요') return '얼마나 어지러워요?'
   if (name === '피곤함' || name === '피곤해요') return '얼마나 피곤해요?'
   if (name === '메스꺼움' || name === '속이 메스꺼워요') return '얼마나 메스꺼워요?'
+  // '속이 울렁거려요' → '얼마나 속이 울렁거려요?'
+  if (kid !== place && kid.endsWith('요')) return `얼마나 ${kid}?`
   return `${josa(name, '가')} 얼마나 아파요?`
 }
 
@@ -118,7 +125,13 @@ export function KidShell() {
   const app = useApp()
   const me = app.me!
   const doses = useDoses()
-  const places = useRows('symptom_place', { person_id: me }, 'sort_order').filter(shown)
+  const pickOn = placePickOn()
+  const allPlaces = useRows('symptom_place', { person_id: me }, 'sort_order')
+  const places = (pickOn ? inOrder(allPlaces) : allPlaces).filter(shown)
+  // 아픈 곳 고르기(명세 v4.110 K5): 아이 말로 보이고, 기록에는 어른 말이 남는다
+  const { book } = usePlaceBook(me)
+  const kidSay = (name: unknown) =>
+    !pickOn ? String(name) : name === ETC ? '다른 곳' : (book?.word(name)?.kid ?? String(name))
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
   const occ = useRows('dose_occurrence', { person_id: me })
@@ -300,8 +313,9 @@ export function KidShell() {
       created_at: nowDate().toISOString(),
     })
     app.bump()
+    const name = p.name === ETC ? kidSay(ETC) : String(p.name)
     // D-048 K7 보낸 줄(v0.85 문장): '배가 아주 많이 아팠어요' · '14:20 · 엄마에게 보냄'
-    setSent({ what: hurtLine(String(p.name), w.label), place: String(p.name), at: hhmm(nowDate().toISOString()) })
+    setSent({ what: hurtLine(name, w.label), place: name, at: hhmm(nowDate().toISOString()) })
     setLevel('c_little')
     setStep('K7')
   }
@@ -612,7 +626,7 @@ export function KidShell() {
                   setStep('K6')
                 }}
               >
-                {String(p.name)}
+                {kidSay(p.name)}
               </button>
             ))}
           </div>
@@ -627,7 +641,7 @@ export function KidShell() {
       const p = places.find((x) => x.id === place)
       return (
         <KidScreen id="K6">
-          <KidHead pic="stand" size="short" face="k150" say={howMuch(String(p?.name ?? ''))} />
+          <KidHead pic="stand" size="short" face="k150" say={howMuch(String(p?.name ?? ''), kidSay(p?.name ?? ''))} />
           <div className="kid-pick pain">
             <SeverityHelp kid />
             {WORDS.child3.map((w, i) => (
@@ -928,6 +942,7 @@ function KidScreen(props: { id: string; children: ReactNode }) {
 export function hurtLine(place: string, word: string): string {
   const name = place.trim()
   if (name === '열' || name === '열이 나요') return `열이 ${word} 났어요`
+  if (!sore(name)) return `${name} · ${word}`
   return `${josa(name, '가')} ${word} 아팠어요`
 }
 

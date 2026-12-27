@@ -5,6 +5,7 @@
 - pill: 의약품 낱알식별(MdcinGrnIdntfcInfoService03/getMdcinGrnIdntfcInfoList03) → MD1b 모양으로 찾기
 - easy: 의약품개요정보 e약은요(DrbEasyDrugInfoService/getDrbEasyDrugList) → 약 정보 보기 · MP2 안내
 - usage: 의약품 제품 허가 상세(DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08)의 용법용량
+  같은 응답의 주의사항 글에서는 아픈 곳 말만 뽑아 drug_item.place_words에 둔다(places.fill, 글은 두지 않음)
   → 처방 약 읽기에서 1일 1회 약 복용 시간(취침/아침/점심/저녁) 찾기(usage_candidates, 12/25)
 
 배치(step): Azure 예약 작업 dana-job-drugs(한국 23:00 · 01:00, python -m dana.jobs drugs)가 시간 예산 안에서 몇 쪽씩
@@ -18,7 +19,6 @@
 
 import contextlib
 import gzip
-import html
 import http.client
 import json
 import math
@@ -35,8 +35,10 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from . import places
 from .config import settings
 from .models import DrugEasy, DrugItem, DrugPill, DrugSync, DrugUsage
+from .place_text import doc_text, plain
 
 KST = timezone(timedelta(hours=9))
 
@@ -156,17 +158,6 @@ def pick(row: dict, *names: str) -> str | None:
     return None
 
 
-_TAG = re.compile(r"<[^>]+>")
-
-
-def plain(v: str | None) -> str | None:
-    if v is None:
-        return None
-    t = _TAG.sub("\n", v)
-    t = re.sub(r"\n\s*\n+", "\n", t).strip()
-    return t or None
-
-
 # ── 찾기 열쇠 ───────────────────────────────────────────
 
 _CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
@@ -255,21 +246,6 @@ def to_easy(r: dict) -> dict | None:
     }
 
 
-_CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.S)
-
-
-def doc_text(v: str | None) -> str | None:
-    """허가 문서 XML(<DOC><SECTION><ARTICLE><PARAGRAPH><![CDATA[..]]>)을 글만.
-    CDATA를 먼저 풀어야 글이 태그로 지워지지 않는다"""
-    if v is None:
-        return None
-    t = plain(_CDATA.sub(lambda m: m.group(1), v))
-    if t is None:
-        return None
-    t = plain(html.unescape(t))  # CDATA 안의 &lt;p&gt; 같은 HTML도 한 번 더
-    return t.replace("\xa0", " ") if t else None
-
-
 def to_usage(r: dict) -> dict | None:
     seq, name = pick(r, "ITEM_SEQ"), pick(r, "ITEM_NAME")
     if not seq or not name:
@@ -281,6 +257,11 @@ def to_usage(r: dict) -> dict | None:
         "ud_text": doc_text(pick(r, "UD_DOC_DATA")),
         "cancel_name": (pick(r, "CANCEL_NAME") or "")[:20] or None,
     }
+
+
+def cautions(items: list[dict]) -> dict[str, str | None]:
+    """허가 상세 한 쪽의 {품목기준코드: 주의사항 문서}. 말만 뽑고 버린다"""
+    return {seq: pick(r, "NB_DOC_DATA") for r in items if (seq := pick(r, "ITEM_SEQ"))}
 
 
 CONVERT = {"item": to_item, "pill": to_pill, "easy": to_easy, "usage": to_usage}
@@ -358,6 +339,8 @@ def step(
                 items, total = page_items(_retry(fetch, src.path, page))
                 conv = [c for c in (CONVERT[src.name](r) for r in items) if c]
                 added = _upsert(db, src, conv, st.run, now)
+                if src.name == "usage":
+                    places.fill(db, cautions(items))
                 st.rows += added
                 st.total = total
                 last = max(1, math.ceil(total / ROWS))
@@ -617,11 +600,12 @@ def usage_candidates(db: Session, base: str, limit: int = USAGE_LIMIT) -> list[d
 # ── 약 이름 사전(OCR 이름 맞추기, 폰이 주 1회 받음) ──────────────────
 
 _DICT: dict[str, bytes] = {}
-_DICT_KEEP = 3  # 전체 판 · 시험 가구 판 · 관리자 내려받기 판이 번갈아 와도 다시 만들지 않게
+_DICT_KEEP = 4  # 전체 판 · 시험 가구 판 · 관리자 내려받기 판이 번갈아 와도 다시 만들지 않게
 
 
-def dict_etag(db: Session, fix: dict | None = None) -> str:
-    """제품 허가 원천의 마지막 한 바퀴 끝난 시각(+ 교정표 판). 아직 한 바퀴도 안 돌았으면 'none'.
+def dict_etag(db: Session, fix: dict | None = None, place: str | None = None) -> str:
+    """place = 아픈 곳 말의 판(places.stamp). 스위치가 켜진 폰에만 붙는다.
+    제품 허가 원천의 마지막 한 바퀴 끝난 시각(+ 교정표 판). 아직 한 바퀴도 안 돌았으면 'none'.
     교정표가 없으면 예전 모양 그대로(받아 둔 폰이 다시 받지 않게), 있으면 '"시각.f판"'"""
     st = db.get(DrugSync, "item")
     fin = st.finished_at if st else None
@@ -630,24 +614,26 @@ def dict_etag(db: Session, fix: dict | None = None) -> str:
         if fin.tzinfo is None:
             fin = fin.replace(tzinfo=UTC)
         base = str(int(fin.timestamp()))
-    return f'"{base}.f{fix["v"]}"' if fix else f'"{base}"'
+    return '"' + base + (f".f{fix['v']}" if fix else "") + (f".p{place}" if place else "") + '"'
 
 
-def dict_gz(db: Session, etag: str, fix: dict | None = None) -> bytes:
+def dict_gz(db: Session, etag: str, fix: dict | None = None, *, place: bool = False) -> bytes:
     """drug_item 전부(만료·취하 포함)를 [item_seq, name_key, item_name, edi_code, canceled] 배열로, gzip.
     교정표(A5)가 있으면 fix 칸에 같이 싣는다(옛 폰은 모르는 칸이라 무시).
     같은 판(ETag)이면 한 번 만든 압축본을 다시 쓴다. 사진에서 읽은 글은 받지 않는다(서버는 사전만 줌)"""
     hit = _DICT.get(etag)
     if hit is not None:
         return hit
-    gz = gzip.compress(json.dumps(dict_body(db, fix), ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0)
+    gz = gzip.compress(
+        json.dumps(dict_body(db, fix, place=place), ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0
+    )
     while len(_DICT) >= _DICT_KEEP:
         _DICT.pop(next(iter(_DICT)))
     _DICT[etag] = gz
     return gz
 
 
-def dict_body(db: Session, fix: dict | None = None) -> dict:
+def dict_body(db: Session, fix: dict | None = None, *, place: bool = False) -> dict:
     cols = (DrugItem.item_seq, DrugItem.name_key, DrugItem.item_name, DrugItem.edi_code, DrugItem.canceled)
     rows = db.execute(sa.select(*cols).order_by(DrugItem.item_seq)).all()
     st = db.get(DrugSync, "item")
@@ -661,4 +647,6 @@ def dict_body(db: Session, fix: dict | None = None) -> dict:
     }
     if fix:
         body["fix"] = fix
+    if place:  # 아픈 곳 말 · 병에 이은 말 · 약의 말(옛 폰은 모르는 칸이라 무시)
+        body["places"] = places.payload(db, [r[0] for r in rows])
     return body

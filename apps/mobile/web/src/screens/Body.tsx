@@ -4,7 +4,9 @@ import { useLook } from '../ui/look'
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useWriteState, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
+import { addPlace, inOrder, placeKey, plainEtc } from '../data/places'
 import { shown } from '../data/rows'
+import { placePickOn } from '../app/switches'
 import { addDays, hhmm, monthDay, sayTime, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
@@ -15,6 +17,7 @@ import { Badge, Chips, ICONS, PEN, Screen, Sheet, TestScope, useGuide } from '..
 import { FamilyCallButton, useFamilyPhones } from './Phones'
 import { PutOnSheet } from './SheetItems'
 import { SickCard, SickCardEdit } from './SickCard'
+import { PlaceLists, PlaceSearch, useFitFirst, usePlaceBook, WhySheet } from './Places'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar } from './Records'
 import { PeriodView, RangeSheet, rangeText, type Tab } from './History'
@@ -140,7 +143,17 @@ interface SymptomProps {
 function SymptomForm(props: SymptomProps) {
   const app = useApp()
   const who = useWho()
-  const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
+  // 아픈 곳 고르기(명세 v4.110): 처음이면 병과 약에 맞추고, '그 밖 ›'은 적는 시트(S1o)로
+  const pickOn = placePickOn()
+  const fit = useFitFirst(who.person)
+  const { book, tips } = usePlaceBook(who.person)
+  const allPlaces = useRows('symptom_place', { person_id: who.person }, 'sort_order')
+  /** S1o에서 적은 곳. 목록에는 기록하기를 누를 때 더한다 */
+  const [wrote, setWrote] = useState<{ row: Row; keep: boolean } | null>(null)
+  const [finding, setFinding] = useState(false)
+  const [why, setWhy] = useState(false)
+  const listed = pickOn ? inOrder(allPlaces).filter((x) => shown(x) && !plainEtc(x)) : allPlaces.filter(shown)
+  const places = wrote && !listed.some((x) => x.id === wrote.row.id) ? [...listed, wrote.row] : listed
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
@@ -203,10 +216,19 @@ function SymptomForm(props: SymptomProps) {
     // 검수 t1808 ①: 중요 증상은 세기 없이 바로 S3 — 고르지 않았으면 세기 모름(null), S3 끝난 뒤 물음
     const w = words.find((x) => x.value === word)
     const id = newId()
+    let placeId = p!.id
+    if (wrote?.row.id === placeId) {
+      try {
+        const opts = { id: placeId, visible: wrote.keep }
+        placeId = (await addPlace(app.store, who.person, String(p!.name), opts)).id
+      } catch {
+        return setSaveFail(true)
+      }
+    }
     const row = {
       id,
       person_id: who.person,
-      place_id: p!.id,
+      place_id: placeId,
       place_name: String(p!.name),
       severity: w?.n ?? null,
       severity_word: w?.value ?? null,
@@ -288,12 +310,19 @@ function SymptomForm(props: SymptomProps) {
           </p>
         )}
         {/* 곳 칩 한 줄 4칸. 고른 것 진한 면 */}
-        {places.length === 0 && (
+        {!pickOn && places.length === 0 && (
           <p className="notice" role="status" data-testid="S1-no-place">
             보이는 아픈 곳이 없어요 · 위 '아픈 곳 목록 고치기'에서 보이기를 켜 주세요
           </p>
         )}
-        {showPlace && (
+        {showPlace && fit.fitted && (
+          <div className="pl-tip" data-testid="S1-tip">
+            <span>적어 주신 병과 약에 맞춰 골랐어요</span>
+            <button onClick={() => setWhy(true)}>왜 이 곳인가요? ›</button>
+          </div>
+        )}
+        {showPlace && !fit.ready && <div className="pl-wait" aria-busy="true" />}
+        {showPlace && fit.ready && (
           <div className="tiles" role="group" aria-label="어디">
             {places.map((x) => (
               <button
@@ -306,7 +335,29 @@ function SymptomForm(props: SymptomProps) {
                 {Boolean(x.important) && <small> · 중요</small>}
               </button>
             ))}
+            {pickOn && (
+              <button className="tile" data-testid="S1-etc" onClick={() => setFinding(true)}>
+                그 밖 ›
+              </button>
+            )}
           </div>
+        )}
+        {why && (
+          <WhySheet names={listed.map((x) => String(x.name))} book={book} tips={tips} onClose={() => setWhy(false)} />
+        )}
+        {finding && (
+          <PlaceSearch
+            person={who.person}
+            rows={allPlaces}
+            onClose={() => setFinding(false)}
+            onPick={(name, keep) => {
+              const have = allPlaces.find((x) => !x.deleted_at && placeKey(x.name) === placeKey(name))
+              const row = have ?? { id: newId(), name }
+              if (!have || !shown(have)) setWrote({ row, keep })
+              setPlace(row.id)
+              setFinding(false)
+            }}
+          />
         )}
         {Boolean(p?.important) && !past && (
           <button className="imp-note" data-testid="S1-important" onClick={() => save(true)}>
@@ -597,8 +648,12 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
   )
 }
 
-/** S9 아픈 곳 목록: 이름 · 중요 · 보이기 · 더하기 · 지우기(이름을 눌러). 지워도 적은 기록은 곳 이름째 남는다(R15) */
 export function PlaceList(props: { onBack: () => void }) {
+  return placePickOn() ? <PlaceLists {...props} /> : <OldPlaceList {...props} />
+}
+
+/** 스위치 place_pick이 꺼진 폰의 아픈 곳 목록: 이름 · 중요 · 보이기 · 더하기 · 지우기(이름을 눌러). 지워도 적은 기록은 곳 이름째 남는다(R15) */
+function OldPlaceList(props: { onBack: () => void }) {
   const app = useApp()
   const who = useWho()
   const can = useCanWrite(who.person)

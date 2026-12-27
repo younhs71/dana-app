@@ -86,6 +86,8 @@ RULES: dict[str, str] = {
     "cm_group": NONE,
     "cm_room": NONE,
     "cm_word": NONE,
+    "place_word": NONE,
+    "place_word_condition": NONE,
     "ref_disease": NONE,
     "ref_rare_disease": NONE,
     "cm_condition_code": NONE,

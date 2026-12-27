@@ -13,7 +13,7 @@ def test_buttons_have_actions(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     defs = {r["code"]: r for r in rows_of(mom.pull_all(), "scenario_def")}
-    assert len(defs) == 16
+    assert len(defs) == 18
     for code, d in defs.items():
         for b in d["buttons"]:
             assert set(b) <= {"label", "action", "arg"} and b["label"] and b["action"], code
