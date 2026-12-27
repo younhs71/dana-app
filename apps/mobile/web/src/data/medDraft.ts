@@ -1,5 +1,6 @@
 import type { Row } from '../bridge/core'
 import { addDays } from '../app/time'
+import { ampmLabel } from '../app/timePick'
 import type { Checked, DrugDict } from './drugDict'
 import type { Envelope } from './envelope'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from './planner'
@@ -289,16 +290,20 @@ export function repeatText(r: Repeat): string {
   }
 }
 
-/** 카드 이름(아침 식전 · 점심 식전 · 식간 14:30 · 자기 전 · 10~23일째만 · 필요할 때) */
+/** 이름에 시각이 이미 들어 있는 칸(직접 정한 시각 · 식간) */
+export const timeInName = (c: Cell): boolean => !c.prn && !c.slot && c.meal !== 'before'
+
+/** 카드 이름(아침 식전 · 점심 식전 · 식간 오후 2:30 · 오전 1:50 · 자기 전 · 10~23일째만 · 필요할 때) */
 export function cellName(c: Cell): string {
   if (c.prn) return '필요할 때'
+  const at = c.time ? ampmLabel(c.time) : ''
   let base = c.slot
     ? SLOT_NAME[c.slot]
     : c.meal === 'between'
-      ? `식간 ${c.time}`
+      ? `식간 ${at}`
       : c.meal === 'before'
         ? `${Number(c.time!.slice(0, 2)) < 15 ? '점심' : '저녁'} 식전`
-        : (c.time ?? '')
+        : at
   const rep = repeatText(c.repeat)
   if (rep) base += ` · ${rep}`
   return base

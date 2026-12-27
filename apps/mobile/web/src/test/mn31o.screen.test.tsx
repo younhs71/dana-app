@@ -217,3 +217,14 @@ describe('MN31o 오래된 봉투', () => {
     expect(done.mock.calls[0][0].draft.startDate).toBe(addDays(today(), 1))
   })
 })
+
+describe('MN8 알림 받을 폰(ER-13)', () => {
+  it('혼자 쓰면 이름 대신 내 폰 하나만(D-1226-75)', async () => {
+    await open(env(today()), [med('A약', 7)], { first: true } as never)
+    await tap('MN31-save')
+    await tap('MN7-next')
+    await tap('MN34-save')
+    expect(screen.getAllByTestId('MN8-on').map((b) => b.textContent)).toEqual(['내 폰'])
+    expect(screen.getAllByTestId('MN8-miss').map((b) => b.textContent)).toEqual(['내 폰'])
+  })
+})

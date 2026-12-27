@@ -3,6 +3,7 @@ import type { Slot } from './planner'
 import {
   DAILY,
   amountText,
+  cellName,
   draftEnd,
   firstSlotAfter,
   firstStart,
@@ -14,9 +15,11 @@ import {
   shortName,
   shownFirstSlot,
   slotsForTimes,
+  timeInName,
   toRows,
   totalCount,
   totalTimes,
+  type Cell,
   type Draft,
   type DraftMed,
 } from './medDraft'
@@ -205,5 +208,21 @@ describe('OCR 표시 이름·투약일수 확인', () => {
     expect(d.meds[1].lines.map((l) => l.slot)).toEqual(['morning', 'dinner'])
     expect(d.meds[4].lines.map((l) => l.slot)).toEqual(['morning', 'lunch', 'dinner', 'bedtime'])
     expect(pending(d).map((x) => x.text)).toEqual(['A약 먹는 때(추정)', 'B약 먹는 때(추정)', 'E약 먹는 때(추정)'])
+  })
+})
+
+describe('칸 이름의 시각 표기(D-1226-75)', () => {
+  const cell = (c: Partial<Cell>): Cell =>
+    ({ key: 'k', slot: null, time: null, meal: 'any', repeat: DAILY, prn: false, items: [], ...c }) as Cell
+  it('직접 정한 시각 · 식간은 오전 · 오후로, 칸 이름은 그대로', () => {
+    expect(cellName(cell({ time: '01:50' }))).toBe('오전 1:50')
+    expect(cellName(cell({ time: '14:30', meal: 'between' }))).toBe('식간 오후 2:30')
+    expect(cellName(cell({ time: '12:00', meal: 'before' }))).toBe('점심 식전')
+    expect(cellName(cell({ slot: 'morning' }))).toBe('아침')
+  })
+  it('이름에 시각이 든 칸만 가려낸다(시각을 두 번 적지 않게)', () => {
+    expect(timeInName(cell({ time: '01:50' }))).toBe(true)
+    expect(timeInName(cell({ time: '12:00', meal: 'before' }))).toBe(false)
+    expect(timeInName(cell({ slot: 'morning' }))).toBe(false)
   })
 })

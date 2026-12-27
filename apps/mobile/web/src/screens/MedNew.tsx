@@ -30,6 +30,7 @@ import {
   shortName,
   SLOT_NAME,
   SLOTS5,
+  timeInName,
   lineDays,
   totalCount,
   totalTimes,
@@ -348,8 +349,10 @@ export function MedNew(props: {
       const g = persons.find((x) => x.id === l.guardian_id)
       if (g) out.push({ id: String(g.id), label: `${String(l.guardian_name ?? g.display_name ?? '가족')} 폰` })
     }
+    // ER-13: 이 폰을 쓰는 사람 혼자면 이름 대신 '내 폰'
+    if (out.length === 1 && person === app.me) return [{ ...out[0], label: '내 폰' }]
     return out.length ? out : [{ id: 'me', label: '내 폰' }]
-  }, [person, links, persons, name])
+  }, [person, links, persons, name, app.me])
 
   // MN33 고른 것(약마다)
   const [decided, setDecided] = useState<Record<string, 'replace' | 'after' | 'both'>>({})
@@ -359,7 +362,7 @@ export function MedNew(props: {
     const c = todays[0]
     // D-617-07: 직접 정한 시각 칸은 이름이 곧 시각이라 '오전 12:40 00:40 약부터'처럼 겹치지 않게 시각만
     if (draft.startDate === todayIso() && c)
-      return `오늘 ${ampm(cellTime(c, lifeAt))} ${/^\d/.test(cellName(c)) ? '' : `${cellName(c)} `}약부터`
+      return `오늘 ${ampm(cellTime(c, lifeAt))} ${timeInName(c) ? '' : `${cellName(c)} `}약부터`
     const c0 = cellList.find((x) => !x.prn)
     return `${monthDay(draft.startDate)} ${c0 ? cellName(c0) : ''} 약부터`.replace('  ', ' ')
   }
@@ -746,7 +749,8 @@ export function MedNew(props: {
               <>
                 <div className="mn-cell-head">
                   <b className="q">
-                    {cellName(c).split(' · ')[0]} · {cellTime(c, lifeAt).replace(/^0/, '')}
+                    {cellName(c).split(' · ')[0]}
+                    {!timeInName(c) && ` · ${cellTime(c, lifeAt).replace(/^0/, '')}`}
                   </b>
                   {c.slot && (
                     <button className="mn-more" data-testid="MN52-time" onClick={() => go('MN7')}>
