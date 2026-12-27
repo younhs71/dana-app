@@ -409,7 +409,8 @@ export function MyInfo(props: {
   const nameChg = !!me && name.trim() !== String(me.display_name ?? '').trim()
   const yearChg = !!me && year !== Number(me.birth_year ?? 0)
   const sexChg = !!me && sex !== String(me.sex ?? '')
-  const phoneChg = !!me && telOnly(phone) !== telOnly(String(me.phone ?? ''))
+  // 내 전화번호 칸은 뺐다(희성님 12/27). 번호는 챙기는 사람 것만 고치고, 전에 적은 내 번호는 그대로 둔다
+  const phoneChg = !!me && subjectId !== app.me && telOnly(phone) !== telOnly(String(me.phone ?? ''))
   const changedCount = [nameChg, yearChg, sexChg, phoneChg].filter(Boolean).length
   const dirty = changedCount > 0
   const { tryLeave, guard } = useLeaveGuard(dirty)
@@ -419,7 +420,7 @@ export function MyInfo(props: {
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
     const want = { display_name: name.trim(), birth_year: year || null, sex: sex || null }
-    await app.store.write('person', { id: me!.id, ...want, phone: telOnly(phone) || null })
+    await app.store.write('person', { id: me!.id, ...want, ...(self ? {} : { phone: telOnly(phone) || null }) })
     app.bump()
     // D-115: 서버가 거절하면(폰이 서버 값으로 되돌림) '고쳤어요' 대신 거절 안내
     await app.store.sync().catch(() => false)
@@ -547,27 +548,29 @@ export function MyInfo(props: {
               value={sex}
               onChange={setSex}
             />
-            {oldText && (
+            {!self && oldText && (
               <p className="notice" id="consent-renew">
                 동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). &lsquo;동의 다시 보기&rsquo;에서 새 문구를
                 읽고 다시 동의하면 번호를 고칠 수 있어요
               </p>
             )}
-            <TelField
-              label={self ? '내 전화번호' : '이 사람 전화번호'}
-              cap="전화번호 (적고 싶을 때만)"
-              value={phone}
-              onChange={setPhone}
-              disabled={oldText}
-              changed={phoneChg}
-            />
+            {!self && (
+              <TelField
+                label="이 사람 전화번호"
+                cap="전화번호 (적고 싶을 때만)"
+                value={phone}
+                onChange={setPhone}
+                disabled={oldText}
+                changed={phoneChg}
+              />
+            )}
             {changedCount > 0 && (
               <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
             )}
             {saved && <p className="notice">{saved}</p>}
             <p className="sub">
               <LineIcon name="lock" />
-              실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요
+              {self ? '실명은 받지 않아요' : '실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요'}
             </p>
           </fieldset>
         </>

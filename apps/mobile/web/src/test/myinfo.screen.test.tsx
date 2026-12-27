@@ -6,16 +6,19 @@ import { newId } from '../data/store'
 import { MyInfo } from '../screens/Settings'
 import { makeCtx, phoneBack, renderWith } from './render'
 
-/** I-001: 내 정보(X7) — B-4 미저장 확인, D-029 새 동의 문구 */
-async function myInfo(consentVersion: string | null) {
+/** I-001: 내 정보(X7) — B-4 미저장 확인, D-029 새 동의 문구. other = 챙기는 사람 정보(번호 칸은 여기에만) */
+async function myInfo(consentVersion: string | null, other = false) {
   const ctx = makeCtx()
   const people = memoryPeople(ctx.store, ctx.me)
   const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
   ctx.me.id = me
+  const who = other
+    ? await people.createOther({ display_name: '하늘이', birth_year: 2016, relation: 'child', phone_kind: 'child' })
+    : me
   if (consentVersion)
     await ctx.store.write('consent', {
       id: newId(),
-      person_id: me,
+      person_id: who,
       given_by: me,
       kind: 'sensitive',
       granted: true,
@@ -24,11 +27,11 @@ async function myInfo(consentVersion: string | null) {
       at: new Date().toISOString(),
     })
   const onBack = vi.fn()
-  renderWith(<MyInfo onBack={onBack} />, ctx, me)
+  renderWith(<MyInfo onBack={onBack} />, ctx, me, who)
   await act(async () => {
     await new Promise((r) => setTimeout(r, 30))
   })
-  return { onBack, ctx, me }
+  return { onBack, ctx, me, who }
 }
 
 describe('X7 내 정보', () => {
@@ -72,18 +75,18 @@ describe('X7 내 정보', () => {
   })
 
   it('D-029: 새 문구에 동의했으면 전화번호를 적을 수 있다', async () => {
-    await myInfo(CONSENT_TEXT_VERSION)
-    expect((screen.getByLabelText('내 전화번호') as HTMLInputElement).disabled).toBe(false)
+    await myInfo(CONSENT_TEXT_VERSION, true)
+    expect((screen.getByLabelText('이 사람 전화번호') as HTMLInputElement).disabled).toBe(false)
     expect(document.getElementById('consent-renew')).toBeNull()
   })
 
   it('D-029: 예전 문구 동의면 번호 칸을 막고 새 문구 동의를 권한다', async () => {
-    const { ctx, me } = await myInfo('dana-0.9-2026-12-05')
-    expect((screen.getByLabelText('내 전화번호') as HTMLInputElement).disabled).toBe(true)
+    const { ctx, me, who } = await myInfo('dana-0.9-2026-12-05', true)
+    expect((screen.getByLabelText('이 사람 전화번호') as HTMLInputElement).disabled).toBe(true)
     expect(document.getElementById('consent-renew')).toBeTruthy()
     // 명세 v4.57: 동의는 따로 화면(X7s), 동의하고 돌아오면 번호 칸이 풀린다
     cleanup()
-    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me)
+    renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, who)
     await act(() => new Promise((r) => setTimeout(r, 30)))
     await act(async () => {
       fireEvent.click(screen.getByText('새 문구 동의'))
@@ -94,11 +97,30 @@ describe('X7 내 정보', () => {
       fireEvent.click(screen.getByText('동의해요'))
       await new Promise((r) => setTimeout(r, 30))
     })
-    const rows = await ctx.store.select('consent', { person_id: me }, 'at desc')
+    const rows = await ctx.store.select('consent', { person_id: who }, 'at desc')
     expect(rows.some((r) => r.text_version === CONSENT_TEXT_VERSION && r.granted)).toBe(true)
     cleanup()
+    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, who)
+    await waitFor(() => expect((screen.getByLabelText('이 사람 전화번호') as HTMLInputElement).disabled).toBe(false))
+  })
+
+  it('희성님 12/27: 내 정보에는 전화번호 칸이 없고, 전에 적은 번호는 저장해도 그대로 남는다', async () => {
+    const { ctx, me } = await myInfo(CONSENT_TEXT_VERSION)
+    cleanup()
+    await ctx.store.write('person', { id: me, phone: '01012345678' })
     renderWith(<MyInfo onBack={vi.fn()} />, ctx, me)
-    await waitFor(() => expect((screen.getByLabelText('내 전화번호') as HTMLInputElement).disabled).toBe(false))
+    await waitFor(() => expect((screen.getByLabelText('부르는 이름') as HTMLInputElement).value).toBe('엄마'))
+    expect(screen.queryByLabelText(/전화번호/)).toBeNull()
+    expect(document.body.textContent).not.toContain('전화번호는')
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('부르는 이름'), { target: { value: '엄마2' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByText('고친 대로 저장'))
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    const [row] = await ctx.store.select('person', { id: me })
+    expect([row.display_name, row.phone]).toEqual(['엄마2', '01012345678'])
   })
 
   it('UT-X7-23: 프로필에서 연 화면은 그 항목만 있다', async () => {
