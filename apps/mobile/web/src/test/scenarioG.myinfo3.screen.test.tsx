@@ -62,8 +62,16 @@ describe('X7 내 정보', () => {
     expect(screen.getByText('태어난 해 고르기')).toBeTruthy()
   })
   it('UT-X7-06: 전화번호에 글자를 넣으면 숫자·-만 들어감', async () => {
-    await open()
-    const tel = screen.getByLabelText('내 전화번호') as HTMLInputElement
+    const { ctx, me } = await selfCtx(1985, '엄마')
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '하늘',
+      birth_year: 2016,
+      relation: 'child',
+      phone_kind: 'child',
+    })
+    renderWith(<MyInfo onBack={vi.fn()} />, ctx, me, kid)
+    await settle()
+    const tel = screen.getByLabelText('이 사람 전화번호') as HTMLInputElement
     await type(tel, 'abc010-1234-5678가')
     expect(tel.value).toMatch(/^[0-9-]*$/)
     expect(tel.value.replace(/-/g, '')).toBe('01012345678')

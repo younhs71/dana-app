@@ -108,6 +108,43 @@ describe("D-1226-39 '이번만'으로 옮긴 회차는 옮긴 시각이 보인�
     expect(id('M7-time').textContent).toContain('7:30')
     expect((id('M7-once') as HTMLButtonElement).disabled).toBe(false)
   })
+  it('D-1226-51: 지금에 초가 남아 있어도 고른 시각 그대로, 다시 옮겨도 밀리지 않음', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 27, 12, 0, 40) })
+    const { ctx, me } = await selfCtx()
+    const b = newId()
+    const m = newId()
+    const s = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '저녁 약', status: 'active' })
+    await ctx.store.write('medication', { id: m, person_id: me, bundle_id: b, name: 'A약', amount: 1, unit: '정' })
+    await ctx.store.write('dose_schedule', {
+      id: s,
+      person_id: me,
+      bundle_id: b,
+      fixed_time: '19:00',
+      starts_date: addDays(todayIso(), -1),
+      ends_date: null,
+    })
+    await ctx.store.write('schedule_item', { id: newId(), person_id: me, schedule_id: s, medication_id: m, amount: 1 })
+    const open = () => renderWith(<TimeEdit scheduleIds={[s]} onBack={vi.fn()} history={vi.fn()} />, ctx, me, me)
+    open()
+    await flush()
+    await tap(id('M7-once'))
+    await tap(screen.getByLabelText('30분 뒤로'))
+    await tap(id('M7-save'))
+    await flush()
+    cleanup()
+    open()
+    await flush()
+    expect(id('M7-time').textContent).toContain('7:30')
+    await tap(id('M7-once'))
+    await tap(screen.getByLabelText('30분 앞으로'))
+    await tap(id('M7-save'))
+    await flush()
+    cleanup()
+    open()
+    await flush()
+    expect(id('M7-time').textContent).toContain('7:00')
+  })
 })
 
 describe('D-1226-40 카메라가 뜨기 전에는 영상 칸을 감춘다', () => {

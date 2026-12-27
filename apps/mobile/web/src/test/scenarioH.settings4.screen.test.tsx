@@ -159,10 +159,10 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
   })
   it('UT-X7c-05: 거두기 시트에서 "그대로 둘게요" → 변화 없음', async () => {
     const { ctx, me } = await withConsent()
-    await click(screen.getByRole('button', { name: '거두기' }))
-    expect(screen.getByText('동의를 거둘까요?')).toBeTruthy()
+    await click(screen.getByRole('button', { name: '동의 취소' }))
+    expect(screen.getByText('동의를 취소할까요?')).toBeTruthy()
     await click(screen.getByRole('button', { name: '그대로 둘게요' }))
-    expect(screen.queryByText('동의를 거둘까요?')).toBeNull()
+    expect(screen.queryByText('동의를 취소할까요?')).toBeNull()
     const rows = await ctx.store.select('consent', { person_id: me })
     expect(rows).toHaveLength(1)
     expect(rows[0].granted).toBe(true)

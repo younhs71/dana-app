@@ -1671,7 +1671,7 @@ export function Onboarding(props: {
                 >
                   동의하고 혼자만 볼게요
                 </button>
-                <p className="foot-note">동의는 더보기 › 프로필에서 언제든 거둘 수 있어요</p>
+                <p className="foot-note">동의는 더보기 › 프로필에서 언제든 취소할 수 있어요</p>
               </>
             }
           >

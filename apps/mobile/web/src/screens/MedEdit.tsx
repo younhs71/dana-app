@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as DragEvent } from 'rea
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { josa, ro } from '../app/josa'
-import { addDays, hhmm, localToDate, monthDay } from '../app/time'
+import { addDays, hhmm, localToDate, minutesUntil, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { canMove, moveFrom, moveMed } from '../data/medMove'
 import { currentItems, itemLiveOn, itemPeriodFrom, stopMed } from '../data/medPeriod'
@@ -15,8 +15,7 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 
 /** 지금부터 그날 그 시각까지 몇 분(지났으면 0 이하) */
-const minutesTo = (day: string, time: string) =>
-  Math.round((new Date(`${day}T${time}:00`).getTime() - nowMs()) / 60_000)
+const minutesTo = (day: string, time: string) => minutesUntil(new Date(`${day}T${time}:00`).getTime(), nowMs())
 
 /**
  * B3 M7 묶음 고치기(와이어프레임 B4 v4.5): M6 시각 카드 하나(같은 시각 · 식전/식후의 일정들)를 고친다.
