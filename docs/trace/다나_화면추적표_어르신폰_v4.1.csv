@@ -1,0 +1,20 @@
+﻿화면ID(B4 P4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
+E0,화면 크기 고르기,APP-E0,신규,ELD-2,screens/ElderStart.tsx(새) · Onboarding.tsx · App.tsx,UT-ELD-E0-01 · UT-ELD-E0-02 · UT-ELD-E0-03 · UT-ELD-E0-04 · UT-ELD-E0-05 · UT-ELD-E0-06 · UT-ELD-E0-07,,개발 전
+E1,어르신 홈 · 평소,APP-E1,신규,ELD-2,screens/ElderHome.tsx(새) · Home.tsx에서 갈라짐,UT-ELD-E1-01 · UT-ELD-E1-02 · UT-ELD-E1-03 · UT-ELD-E1-04 · UT-ELD-E1-05 · UT-ELD-E1-06 · UT-ELD-E1-07 · UT-ELD-E1-08 · UT-ELD-E1-09 · UT-ELD-E1-10,,개발 전
+E1a,어르신 홈 · 약 시간,APP-E1a,신규,ELD-2,screens/ElderHome.tsx,UT-ELD-E1a-01 · UT-ELD-E1a-02 · UT-ELD-E1a-03 · UT-ELD-E1a-04 · UT-ELD-E1a-05 · UT-ELD-E1a-06,,개발 전
+E1b,어르신 홈 · 먹었어요를 누른 뒤,APP-E1b,신규,ELD-2,screens/ElderHome.tsx,UT-ELD-E1b-01,,개발 전
+E1n,어르신 홈 · 안 먹어요를 누른 뒤,APP-E1n,신규,ELD-2,screens/ElderHome.tsx,UT-ELD-E1n-01 · UT-ELD-E1n-02,,개발 전
+E9,약 기록 고치기 창,APP-E9,신규,ELD-2,screens/ElderHome.tsx · Body.tsx(DoseFix 저장 부분),UT-ELD-E9-01 · UT-ELD-E9-02 · UT-ELD-E9-03 · UT-ELD-E9-04,,개발 전
+X6f,글자 크기 고르기(보통 · 115 · 130 · 150%),APP-X6f,신규,ELD-2,screens/Display.tsx · ui/textSize.ts,UT-ELD-X6f-01 · UT-ELD-X6f-02 · UT-ELD-X6f-03 · UT-ELD-X6f-04,,개발 전
+E2,어르신 대화방 · 약 물음,APP-E2,신규,ELD-3,screens/ElderRoom.tsx(새) · App.tsx,UT-ELD-E2-01 · UT-ELD-E2-02 · UT-ELD-E2-03,,개발 전
+E2b,어르신 대화방 · 평소,APP-E2b,신규,ELD-3,screens/ElderRoom.tsx · HomeCards.tsx(F4t),UT-ELD-E2b-01 · UT-ELD-E2b-02 · UT-ELD-E2b-03,,개발 전
+E3,어디가 불편하세요,APP-E3,신규,ELD-3,screens/ElderSick.tsx(새) · App.tsx(＋기록),UT-ELD-E3-01 · UT-ELD-E3-02 · UT-ELD-E3-03,,개발 전
+E3w,어디가 불편하세요 · 글자 150%,APP-E3w,신규,ELD-3,screens/ElderSick.tsx · ui/elder.css,UT-ELD-E3w-01,,개발 전
+E4,얼마나 아프세요 · 5단계,APP-E4,신규,ELD-3,screens/ElderSick.tsx,UT-ELD-E4-01 · UT-ELD-E4-02 · UT-ELD-E4-03,,개발 전
+E5,기록했어요 · 1~3단계,APP-E5,신규,ELD-3,screens/ElderSick.tsx,UT-ELD-E5-01 · UT-ELD-E5-02 · UT-ELD-E5-03 · UT-ELD-E5-04,,개발 전
+E5m,기록했어요 · 4~5단계,APP-E5m,신규,ELD-3,screens/ElderSick.tsx · Phones.tsx(전화),UT-ELD-E5m-01 · UT-ELD-E5m-02 · UT-ELD-E5m-04 · UT-ELD-E5m-05 · UT-ELD-E5m-06,UT-ELD-E5m-03(에뮬레이터),개발 전
+E7,알림을 보내지 못했을 때,APP-E7,신규,ELD-3,screens/ElderSick.tsx · data/store.ts,UT-ELD-E7-01 · UT-ELD-E7-02,UT-ELD-E7-03(에뮬레이터),개발 전
+S5e,보호자 폰 · 많이 아플 때 알림 카드,APP-S5e,수정,ELD-3,screens/ChatRoom.tsx · KidRoom.tsx의 위험 카드를 공통으로,UT-ELD-S5e-01 · UT-ELD-S5e-02 · UT-ELD-S5e-03 · UT-ELD-S5e-04 · UT-ELD-S5e-05 · UT-ELD-S5e-06 · UT-ELD-S5e-07 · UT-ELD-S5e-08 · UT-ELD-S5e-09,,개발 전
+E2r,다시 여쭤보기 · 대화방,APP-E2r,신규,ELD-4,screens/ElderRoom.tsx · data/painCheck.ts,UT-ELD-E2r-01 · UT-ELD-E2r-02 · UT-ELD-E2r-03 · UT-ELD-E2r-04,,개발 전
+E2L,어르신 약 알람 · 잠금 화면 위,APP-E2L,수정,ELD-4,screens/AlarmFull.tsx,UT-ELD-E2L-01,UT-ELD-E2L-02(실기기) · UT-ELD-E2L-03(실기기) · UT-ELD-E2L-04(실기기) · UT-ELD-E2L-05(실기기),개발 전
+E2rL,다시 여쭤보기 · 잠금 화면 위,APP-E2rL,신규,ELD-4,screens/AlarmFull.tsx · App.tsx,UT-ELD-E2rL-01 · UT-ELD-E2rL-07,UT-ELD-E2rL-02(실기기) · UT-ELD-E2rL-03(실기기) · UT-ELD-E2rL-04(실기기) · UT-ELD-E2rL-05(실기기) · UT-ELD-E2rL-06(에뮬레이터),개발 전

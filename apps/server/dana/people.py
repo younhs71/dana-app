@@ -65,15 +65,21 @@ def _new_id() -> str:
     return str(uuid.uuid4())
 
 
+def _age(birth_year: int, today: date | None = None) -> int:
+    return (today or date.today()).year - birth_year
+
+
 def severity_scale(birth_year: int | None, today: date | None = None) -> str:
+    """세기 말 세트. 어르신도 어른과 같은 5단계(명세 v4.84 ②) — elder3은 그 전에 만든 사람에게만 남아 있다"""
+    return "child3" if birth_year is not None and _age(birth_year, today) <= 13 else "adult5"
+
+
+def calm_motion(db: Session | None, birth_year: int | None, today: date | None = None) -> bool:
+    """움직임을 한 단계 적게 시작할 나이(B5 2.5): 13세 이하 · 어르신 추천 나이(설정 elder_from_age) 이상"""
     if birth_year is None:
-        return "adult5"
-    age = (today or date.today()).year - birth_year
-    if age <= 13:
-        return "child3"
-    if age >= 65:
-        return "elder3"
-    return "adult5"
+        return False
+    age = _age(birth_year, today)
+    return age <= 13 or age >= knobs.value(db, "elder_from_age")
 
 
 def _sub(db: Session, actor: Actor, table: str, values: dict) -> None:
@@ -97,7 +103,7 @@ def create_person(db: Session, actor: Actor, data: dict, *, guardian_id: str) ->
         "time_zone": data.get("time_zone", "Asia/Seoul"),
         "created_by": actor.person_id,
     }
-    if values["severity_scale"] != "adult5":  # 13세 이하·65세 이상은 움직임 한 단계 적게(B5 2.5)
+    if calm_motion(db, data.get("birth_year")):
         values["motion"] = "less"
     rows.check_enums("person", values)
     rows.insert(db, "person", values, actor_person=actor.person_id, actor_device=actor.device_id)

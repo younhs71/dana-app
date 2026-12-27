@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { ro } from '../app/josa'
-import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
+import { addDays, fromLabel, hhmm, localToDate, minutesUntil, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
-import { itemPeriodFrom, medLastDay } from '../data/medPeriod'
+import { bundleSchedules, itemPeriodFrom, medLastDay, stopMed } from '../data/medPeriod'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { shortDay, writeLine, type LineKind, type LineVals } from '../data/recordLines'
@@ -257,9 +257,11 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   const [amountOf, setAmountOf] = useState<Row | null>(null)
   const bundle = useRows('med_bundle', { id: props.bundleId })[0]
   const where = app.person ? { person_id: app.person } : null
-  const schedules = useRows('dose_schedule', { bundle_id: props.bundleId })
-  const meds = useRows('medication', where).filter((m) => m.bundle_id === props.bundleId)
+  const allMeds = useRows('medication', where)
+  const meds = allMeds.filter((m) => m.bundle_id === props.bundleId)
   const bItems = useRows('schedule_item', where)
+  // D-1226-54: 같은 때에 넣은 다른 묶음과 함께 쓰는 일정도 이 묶음 것
+  const schedules = bundleSchedules(props.bundleId, useRows('dose_schedule', where), bItems, allMeds)
   const life = useRows('life_time', where)
   // M11 용량·시각 바뀐 이력(서버가 쓰는 med_change: 시작·끝·양 바뀜·새 묶음·시각 바뀜)
   const changes = useRows('med_change', { bundle_id: props.bundleId }, 'on_date desc', 50)
@@ -283,7 +285,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     const today = todayIso()
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id && !x.status)
     const target = new Date(`${today}T${at}:00`).getTime()
-    const min = Math.round((target - nowMs()) / 60_000)
+    const min = minutesUntil(target, nowMs())
     if (!d) setSaved('오늘 이 때는 이미 답했거나 없어요')
     else if (min < 1) setSaved('지난 시각이에요 · 이후 모두로 바꾸거나 대화방에서 답해 주세요')
     else {
@@ -350,7 +352,13 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   // D-045 M9 언제부터: 내일·고른 날부터 그만 → 그 전날까지만 일정(ends_date). 그날이 지나면 '끝난 약'에 보임
   async function stopFrom(day: string) {
     const last = addDays(day, -1)
-    for (const sc of schedules) await app.store.write('dose_schedule', { id: sc.id, ends_date: last })
+    for (const sc of schedules) {
+      // D-1226-54: 함께 쓰는 일정은 이 묶음 약 줄만 끝낸다(남는 약이 없을 때만 일정도)
+      if (!sc.shared) await app.store.write('dose_schedule', { id: sc.id, ends_date: last })
+      else
+        for (const med of new Set(sc.own.map((i) => String(i.medication_id))))
+          await stopMed(app.store, med, last, bItems, [sc], allMeds)
+    }
     await line('med_stop', { what: String(bundle.name), after: shortDay(day) })
     app.bump()
     setStop(false)
@@ -368,7 +376,11 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
   async function restart() {
     await app.store.write('med_bundle', { id: props.bundleId, status: 'active' })
     // M9 날짜로 끝낸 일정도 다시 열어 둠
-    for (const sc of schedules) if (sc.ends_date) await app.store.write('dose_schedule', { id: sc.id, ends_date: null })
+    for (const sc of schedules) {
+      if (!sc.ends_date) continue
+      if (sc.shared) for (const i of sc.own) await app.store.write('schedule_item', { id: i.id, ends_date: null })
+      await app.store.write('dose_schedule', { id: sc.id, ends_date: null })
+    }
     await line('med_resume', { what: String(bundle.name) })
     app.bump()
     setSaved('다시 먹는 약으로 옮겼어요. 알림도 다시 와요')

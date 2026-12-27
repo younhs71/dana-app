@@ -628,6 +628,17 @@ export function toRows(
 }
 
 /**
+ * D-1226-53: 같은 날 같은 때에 약을 또 넣으면 일정 id가 같아 덮어쓴다 — 먼저 넣은 약의 끝날보다 짧아지지 않게
+ * (끝날 없음 = 계속). 약마다 끝은 medication.ends_date가 따로 정한다
+ */
+export function keepLonger<T extends Record<string, unknown>>(next: T, old: Record<string, unknown> | undefined): T {
+  if (!old || old.deleted_at) return next
+  const a = String(old.ends_date ?? '') || null
+  const b = String(next.ends_date ?? '') || null
+  return b !== null && (a === null || a > b) ? { ...next, ends_date: a } : next
+}
+
+/**
  * 그날 회차의 약 목록: 약마다 기간(A-2 schedule_item.starts_date·ends_date)과 약 떨어지는 날(medication.ends_date)
  * 안의 약만. 일정은 칸의 가장 늦은 약까지 이어진다
  */

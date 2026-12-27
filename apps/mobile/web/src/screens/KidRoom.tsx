@@ -16,7 +16,7 @@ import { now as nowMs, nowDate } from '../app/clock'
 import { josa } from '../app/josa'
 import { markRead, oneAlertEach } from '../data/reads'
 import { roomName } from '../app/rooms'
-import { addDays, hhmm, localDay, localToDate, sev } from '../app/time'
+import { addDays, hhmm, localDay, localToDate, minutesUntil, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { telHref } from '../data/tel'
 import { newId, todayIso } from '../data/store'
@@ -415,7 +415,7 @@ export function ProxySheet(props: {
     const t = nowDate()
     t.setHours(h, m, 0, 0)
     if (t.getTime() <= nowMs()) t.setDate(t.getDate() + 1)
-    return act('later', Math.max(1, Math.round((t.getTime() - nowMs()) / 60_000)))
+    return act('later', Math.max(1, minutesUntil(t.getTime(), nowMs())))
   }
   return (
     <Sheet title={`${props.kidName} 상태기록`} onClose={props.onClose} screenId="F3b">

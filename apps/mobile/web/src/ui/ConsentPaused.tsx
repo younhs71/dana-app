@@ -43,8 +43,8 @@ export function ConsentPaused(props: {
     )
   }
   // 동의한 적 없는 폰(가입 없이 혼자)에는 '거둬' · '다시'를 쓰지 않는다(D-1226-01)
-  // 보관한 기록 수를 말할 때는 '동의를 거둬'를 붙이지 않는다(희성님 12/26)
-  const why = s.withdrawn && s.held <= 0 ? '동의를 거둬 ' : ''
+  // 보관한 기록 수를 말할 때는 '동의를 거둬'를 붙이지 않는다(희성님 12/26). 화면에는 '거두다'를 쓰지 않는다(12/27)
+  const why = s.withdrawn && s.held <= 0 ? '동의를 취소해서 ' : ''
   const text = (
     <>
       {why}

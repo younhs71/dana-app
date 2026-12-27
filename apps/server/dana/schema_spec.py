@@ -837,7 +837,7 @@ TABLES = [
             ("child_voice", "여남이 목소리 sound/vibrate/off", "text", True, "'sound'", "CHECK", "-", "F5, K10"),
             ("fullscreen_alarm", "약 시간 전체 화면(비면 그 폰 X5)", "boolean", False, "null", "", "-", "GM8"),
             ("body_ask", "먹고 나서 몸 묻기(비면 그 폰 X5)", "boolean", False, "null", "", "-", "GM8"),
-            ("text_size", "글자 크기 small~xlarge(비면 폰 값)", "text", False, "null", "CHECK", "-", "GM7, X6"),
+            ("text_size", "글자 크기 small~xxlarge(비면 폰 값)", "text", False, "null", "CHECK", "-", "GM7, X6"),
         ],
     ),
     (
@@ -1100,7 +1100,7 @@ ENUMS = {
     ("phrase", "kind"): ("cheer", "send", "reply"),
     ("phrase", "grp"): ("heart", "now", "ask"),
     ("person_setting", "child_voice"): ("sound", "vibrate", "off"),
-    ("person_setting", "text_size"): ("small", "normal", "large", "xlarge"),
+    ("person_setting", "text_size"): ("small", "normal", "large", "xlarge", "xxlarge"),
     ("alert_pref", "kind"): ("on_time", "no_record", "risk_card", "daily_summary", "visit", "end_soon"),
     ("alert_pref", "style"): ("push", "alarm"),
     ("metric_event", "name"): (
@@ -1118,7 +1118,9 @@ ENUMS = {
 SEVERITY_WORDS = {
     "adult5": {"a1": 1, "a2": 2, "a3": 3, "a4": 4, "a5": 5},
     "child3": {"c_little": 1, "c_much": 3, "c_very": 5},
-    "elder3": {"e_little": 1, "e_quite": 3, "e_much": 5},
+    # 어르신 3단계는 없앴다(명세 v4.84 ②). 전에 elder3으로 만든 사람은 줄을 고치지 않고 두 말을 다 받는다:
+    # 옛 앱은 조금 · 꽤 · 많이, 새 앱은 어른 5단계를 보낸다
+    "elder3": {"a1": 1, "a2": 2, "a3": 3, "a4": 4, "a5": 5, "e_little": 1, "e_quite": 3, "e_much": 5},
 }
 
 # 블라인드 인덱스 열 → 원문 열

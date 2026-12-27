@@ -3,7 +3,7 @@ C7n,대화 목록 · 병을 아직 안 골랐을 때,APP-C7,신규,COM-2,src/scr
 C7c,대화 목록 · 내 병 모임,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7c-01 · UT-C7c-02 · UT-C7c-03 · UT-C7c-04 · UT-C7c-05 · UT-C7c-06 · UT-C7c-07,7,0,0,B4 v4.99,,
 OP7,병 이름 (처음 시작),APP-OP7,수정,COM-2,src/screens/Onboarding.tsx,UT-OP7-01 · UT-OP7-02 · UT-OP7-03 · US-COM-01,3,0,1,B4 v4.99,,
 X7h,병 이름 (내 정보),APP-X7h,수정,COM-2,src/screens/Settings.tsx,UT-X7h-01 · UT-X7h-02,2,0,0,B4 v4.99,,
-CMD1,병 고르기 · 큰 묶음,APP-CMD1,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD1-01,1,0,0,B4 v4.99,,
+CMD1,병 고르기 · 큰 묶음,APP-CMD1,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD1-01 · UT-CMD1-02,2,0,0,B4 v4.99,,
 CMD2,병 고르기 · 병 이름,APP-CMD2,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD2-01 · UT-CMD2-02 · UT-CMD2-03,3,0,0,B4 v4.99,,
 CM1,모임 찾기,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1-01,1,0,0,B4 v4.99,,
 CM1f,모임 찾기 · 대화방이 꽉 찼을 때,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1f-01,1,0,0,B4 v4.99,,

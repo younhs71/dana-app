@@ -276,7 +276,13 @@ _put("phrase.grp", [("heart", "마음"), ("now", "지금 나는"), ("ask", "엄�
 _put("person_setting.child_voice", [("sound", "소리"), ("vibrate", "진동"), ("off", "끔")])
 _put(
     "person_setting.text_size",
-    [("small", "작게"), ("normal", "보통"), ("large", "크게"), ("xlarge", "아주 크게", "130%")],
+    [
+        ("small", "작게"),
+        ("normal", "보통"),
+        ("large", "크게"),
+        ("xlarge", "아주 크게", "130%"),
+        ("xxlarge", "가장 크게", "150%"),
+    ],
 )
 _put(
     "alert_pref.kind",

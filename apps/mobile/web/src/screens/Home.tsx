@@ -98,10 +98,7 @@ export function Home(props: {
       tabs
       right={
         <>
-          <button className="icon-btn" aria-label="달력" data-testid="H1-calendar" onClick={() => props.go('calendar')}>
-            <HeadIcon d={ICONS.calendar} />
-          </button>
-          <button className="icon-btn" aria-label="화면 설정" data-testid="H1-gear" onClick={() => props.go('display')}>
+          <button className="icon-btn" aria-label="설정" data-testid="H1-gear" onClick={() => props.go('settings')}>
             <HeadIcon d={ICONS.gear} />
           </button>
         </>

@@ -533,7 +533,7 @@ person_setting,child_free_text,아이 폰 K4 '적고 보내기' 칸 보이기(�
 person_setting,child_voice,여남이 목소리 sound/vibrate/off,text,Y,'sound',CHECK,-,F5 · K10 (0023),있음(v4.3),맞음
 person_setting,fullscreen_alarm,그 사람 폰 약 시간 전체 화면 · 크게 읽어 주기. 비면 그 폰 X5(device_setting) 값,boolean,,null,,-,"GM8 (0025, D-B6-05)",있음(v4.3),맞음
 person_setting,body_ask,그 사람 폰 먹고 나서 몸 묻기(SC01 · SC02). 비면 그 폰 X5 값,boolean,,null,,-,"GM8 (0025, D-B6-05)",있음(v4.3),맞음
-person_setting,text_size,그 사람 폰 글자 크기 small/normal/large/xlarge. 비면 그 폰에 둔 값,text,,null,"CHECK text_size IN (small, normal, large, xlarge)",-,"GM7 · X6 (0025, D-B6-05 · 0028 xlarge)",있음(v4.3),맞음
+person_setting,text_size,그 사람 폰 글자 크기 small/normal/large/xlarge/xxlarge. 비면 그 폰에 둔 값,text,,null,"CHECK text_size IN (small, normal, large, xlarge, xxlarge)",-,"GM7 · X6 (0025, D-B6-05 · 0028 xlarge · 0067 xxlarge)",있음(v4.3),맞음
 person_setting,reconsent_deferred_at,다시 동의 미룬 때(7일 한 번),timestamptz,,null,,-,X14c,새(안),맞음
 person_setting,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 visit,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음

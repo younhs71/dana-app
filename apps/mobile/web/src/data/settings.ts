@@ -38,6 +38,9 @@ export const SETTING_DEFAULTS = {
   on_time_window_min: 40,
   alert_lookback_hours: 6,
   risk_adult_from: 4,
+  // 어르신 화면(MVP2, 데이터 사전 v4.38)
+  elder_from_age: 75,
+  elder_recheck_choices: [30, 60],
   invite_unopened_days: 2,
   late_record_hours: 2,
   early_record_hours: 1,

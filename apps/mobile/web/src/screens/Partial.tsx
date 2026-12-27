@@ -1,6 +1,7 @@
 import { writeLine } from '../data/recordLines'
 import { SLOT_LABEL } from '../data/planner'
 import { liveItems } from '../data/medDraft'
+import { askedItems } from '../data/medPeriod'
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import type { Dose } from '../bridge/core'
@@ -20,9 +21,13 @@ export function useDoseMeds(
   d: (Pick<Dose, 'scheduleId' | 'bundleId'> & { plannedAt?: string }) | undefined,
 ): DoseMed[] {
   const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
-  const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
+  // D-1226-53: 같은 때에 따로 넣은 약은 일정 하나에 모이고 묶음은 다를 수 있다 — 묶음으로 거르지 않는다
+  const meds = useRows('medication', d ? {} : null)
   // B3: 같은 칸이라도 그날 이미 끝난 약은 빼기(일정은 칸의 가장 늦은 약까지 이어짐)
-  const items = d?.plannedAt ? liveItems(all, meds, d.plannedAt.slice(0, 10)) : all
+  const bundles = useRows('med_bundle', d ? {} : null)
+  const pauses = useRows('med_pause', d ? {} : null)
+  const date = d?.plannedAt?.slice(0, 10)
+  const items = date ? askedItems(liveItems(all, meds, date), meds, bundles, pauses, date) : all
   return items
     .filter((i) => !i.deleted_at)
     .map((i) => ({

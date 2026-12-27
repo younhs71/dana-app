@@ -59,12 +59,19 @@ describe('S1 아픈 곳 기록 (2차)', () => {
     await waitFor(async () => expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1))
     expect((await ctx.store.select('symptom_record', { person_id: me }))[0].severity).toBe(5)
   })
-  it('UT-S1-08: 어르신 세기 → 조금·꽤·많이', async () => {
+  it('UT-S1-08 · UT-ELD-CMN-09: 전에 3칸으로 정해진 어르신도 5단계로 고른다(명세 v4.84 ②)', async () => {
     const { ctx, me } = await selfCtx()
     await ctx.store.write('person', { id: me, severity_scale: 'elder3' })
     renderWith(<SymptomRecord onBack={vi.fn()} onImportant={vi.fn()} editList={vi.fn()} />, ctx, me, me)
     await flush()
-    for (const w of ['조금', '꽤', '많이']) expect(screen.getByText(w)).toBeTruthy()
+    for (const w of ['약함', '중간', '심함', '매우 심함', '극심']) expect(screen.getByText(w)).toBeTruthy()
+    expect(screen.queryByText('꽤')).toBeNull()
+    await click(screen.getByText('머리'))
+    await click(screen.getByText('매우 심함'))
+    await click(recordBtn())
+    await waitFor(async () => expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1))
+    const saved = (await ctx.store.select('symptom_record', { person_id: me }))[0]
+    expect([saved.severity, saved.severity_word]).toEqual([4, 'a4'])
   })
   it('UT-S1-09: 언제부터 "3시간 전" → 시작 시각 = 지금 − 3시간', async () => {
     const { ctx, me } = await s1()

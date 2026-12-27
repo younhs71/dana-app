@@ -477,10 +477,9 @@ export function memoryPeople(store: Store, me: { id: string | null }): People {
   }
 }
 
-export function scale(birthYear: number | null, year = nowDate().getFullYear()): 'adult5' | 'child3' | 'elder3' {
-  if (birthYear === null) return 'adult5'
-  const age = year - birthYear
-  return age <= 13 ? 'child3' : age >= 65 ? 'elder3' : 'adult5'
+/** 세기 말 세트(서버 people.severity_scale과 같은 규칙). 어르신도 어른과 같은 5단계(명세 v4.84 ②) */
+export function scale(birthYear: number | null, year = nowDate().getFullYear()): 'adult5' | 'child3' {
+  return birthYear !== null && year - birthYear <= 13 ? 'child3' : 'adult5'
 }
 
 const SAMPLE_DRUGS: DrugHit[] = [

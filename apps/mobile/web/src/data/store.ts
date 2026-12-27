@@ -3,9 +3,9 @@ import { dayOff } from './holidays'
 import { occurrenceId } from './uuid5'
 import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
-import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
+import { ownersOn, plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
-import { addDays, localToDate } from '../app/time'
+import { addDays, localToDate, todayIso } from '../app/time'
 
 import { rememberMe } from '../app/myself'
 
@@ -171,10 +171,7 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
-export function todayIso(now = nowDate()): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
-}
+export { todayIso }
 
 /** 시험·브라우저용. 네이티브와 같은 규칙: 회차 계산, 4가지 결과, 누가(entered_by) */
 export function memoryStore(
@@ -231,7 +228,13 @@ export function memoryStore(
       ) as unknown as TimePauseRow[]
       const planned = plan(
         date,
-        schedules.filter((s) => active.has(s.bundle_id)),
+        ownersOn(
+          date,
+          schedules,
+          await store.select('schedule_item', { person_id: personId }),
+          await store.select('medication', { person_id: personId }),
+          active,
+        ),
         life,
         busy,
         pauses,

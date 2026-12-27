@@ -78,6 +78,9 @@ KNOBS: dict[str, Knob] = {
         _k("on_time_window_min", "정시 알림 허용 폭", "분", 40, 20, 90),
         _k("alert_lookback_hours", "지난 약 거슬러 알리지 않는 한계", "시간", 6, 1, 12),
         _k("risk_adult_from", "어른 '많이 아플 때' 보호자 알림 기준 세기", "단계", 4, 3, 5),
+        # 어르신 화면(MVP2, 요구사항 NFR-ACC-002)
+        _k("elder_from_age", "어르신 화면을 권하는 나이", "세", 75, 60, 90),
+        _list("elder_recheck_choices", "많이 아플 때 다시 여쭤보기(기록 뒤)", (30, 60), 10, 180, 1, 2),
         _k("invite_unopened_days", "초대 뒤 안 열면 보호자 알림", "일", 2, 1, 7),
         _k("late_record_hours", "'나중에 적음' 기준", "시간", 2, 1, 12),
         _k("early_record_hours", "약 시각 전 적기 가능", "시간", 1, 1, 3),

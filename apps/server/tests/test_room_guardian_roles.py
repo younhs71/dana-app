@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from tests.test_people_sync import (
     Phone,
     add_med_and_schedule,
+    backdate,
     consent_all,
     join,
     rows_of,
@@ -106,6 +107,7 @@ def test_every_time_alert_and_taken_news(family, monkeypatch):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     consent_all(mom, kid, child=True)
     add_med_and_schedule(mom, kid)
+    backdate()
     planned = datetime.combine(date.today(), datetime.min.time().replace(hour=8), SEOUL)
     s = dbm.session_factory()()
     try:

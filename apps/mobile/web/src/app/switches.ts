@@ -10,12 +10,16 @@ export function noteSwitches(sw: Record<string, boolean> | undefined): void {
   }
 }
 
-/** 여남이 말풍선에도 보낸 시각을 보일지(12/20 희성님: 당분간 켬). 받은 적이 없으면 켬 */
-export function botTimeOn(): boolean {
+function read(name: string): boolean | undefined {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>
-    return saved.bot_time !== false
+    return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)[name]
   } catch {
-    return true
+    return undefined
   }
 }
+
+/** 여남이 말풍선에도 보낸 시각을 보일지(12/20 희성님: 당분간 켬). 받은 적이 없으면 켬 */
+export const botTimeOn = (): boolean => read('bot_time') !== false
+
+/** 어르신 화면(MVP2)을 쓸지. 두 폰 시험이 끝나기 전에는 끔이라 받은 적이 없으면 끔 */
+export const elderUiOn = (): boolean => read('elder_ui') === true

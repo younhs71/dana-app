@@ -80,6 +80,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("push_subscribe", "관리자 알림 받기 켬"),
             ("auto_answer", "자동 처리 질문에 답함"),
             ("diag_read", "진단 조회(읽기)"),
+            ("data_fix", "자료 바로잡기"),
         ],
     ),
     "admin_access_log.action": (
@@ -280,7 +281,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
     "app_policy.switches": (
         "앱 정책 · 기능 스위치",
         "배포 F2-4 정책 · 감사 이력",
-        [("support", "도움 · 문의"), ("bot_time", "여남이 말풍선 시각")],
+        [("support", "도움 · 문의"), ("bot_time", "여남이 말풍선 시각"), ("elder_ui", "어르신 화면")],
     ),
     "support_ticket.category": (
         "문의 · 분류",
@@ -328,6 +329,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("chat", "대화방"),
             ("ticket", "문의"),
             ("server", "서버 상태"),
+            ("shared", "일정 겹침 건수"),
         ],
     ),
     "app.trail": (

@@ -18,7 +18,7 @@ export interface Look {
   motion: Motion | null
   large: boolean
   lock: boolean
-  /** OP9 보는 방식: 한 화면에 모두 / 한 단계씩(13세 이하·65세 이상 미리 고름) */
+  /** OP9 보는 방식: 한 화면에 모두 / 한 단계씩(13세 이하 · 설정 elder_from_age 이상 미리 고름) */
   view: 'all' | 'step'
 }
 

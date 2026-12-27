@@ -75,7 +75,7 @@ describe('D-1226-01 동의한 적 없는 폰에 "거둬"라고 하지 않는다'
     await consents(ctx, kid, me, false, '2026-12-25T00:00:00Z')
     expect(await line(ctx, me, kid)).toMatch(/^새 기록은 이 폰에만 남아요/)
   })
-  it('기본 정보의 동의 줄: 동의한 적 없으면 가입 화면과 같은 동의 한 줄, 거뒀으면 "거둠 · 다시 동의"', async () => {
+  it('기본 정보의 동의 줄: 동의한 적 없으면 가입 화면과 같은 동의 한 줄, 취소했으면 "동의 취소함 · 다시 동의"', async () => {
     const { ctx, me } = await selfCtx()
     await consents(ctx, me, me, false, '2026-12-25T00:00:00Z')
     const r = renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
@@ -88,7 +88,7 @@ describe('D-1226-01 동의한 적 없는 폰에 "거둬"라고 하지 않는다'
     await consents(ctx, me, me, false, '2026-12-25T02:00:00Z')
     renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
     await flush()
-    expect(document.body.textContent).toContain('거둠')
+    expect(document.body.textContent).toContain('동의 취소함')
     expect(screen.getAllByText('다시 동의').length).toBe(3)
   })
 })

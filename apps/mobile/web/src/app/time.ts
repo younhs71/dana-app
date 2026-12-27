@@ -81,6 +81,14 @@ export function notYet(
   return Number.isFinite(at) && at > nowMs
 }
 
+/**
+ * D-1226-51: 고른 시각까지 남은 분. 올림 — '지금'에는 초가 남아 있어 반올림하면 1분 이르게 저장되고, 옮길 때마다 밀렸다.
+ * 저장되는 시각(지금 + 이 분)은 고른 그 분 안이 된다
+ */
+export function minutesUntil(targetMs: number, nowAt: number): number {
+  return Math.ceil((targetMs - nowAt) / 60_000)
+}
+
 /** D-058: 시작 전 일정 이름표 — 내일이면 '내일부터', 아니면 'n월 n일부터' */
 export function fromLabel(day: string, today: string): string {
   return day === addDays(today, 1) ? '내일부터' : `${monthDay(day)}부터`
@@ -126,4 +134,10 @@ export function dayTime(at: string | null | undefined, now: Date = nowDate()): s
 export function dayWord(day: string, now: Date = nowDate()): string {
   const today = localDay(now.toISOString())
   return day === today ? '오늘' : day === addDays(today, -1) ? '어제' : monthDay(day)
+}
+
+/** 오늘 날짜(이 폰의 시각대) */
+export function todayIso(now = nowDate()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 }

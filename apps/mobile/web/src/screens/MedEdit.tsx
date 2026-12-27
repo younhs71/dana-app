@@ -2,11 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent as DragEvent } from 'rea
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
 import { josa, ro } from '../app/josa'
-import { addDays, hhmm, localToDate, monthDay } from '../app/time'
+import { addDays, hhmm, localToDate, minutesUntil, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
-import { liveItems } from '../data/medDraft'
 import { canMove, moveFrom, moveMed } from '../data/medMove'
-import { currentItems, itemPeriodFrom, stopMed } from '../data/medPeriod'
+import { currentItems, itemLiveOn, itemPeriodFrom, stopMed } from '../data/medPeriod'
 import { cellKey, cellName, cellOf, cellWord, liveCells, movePauses, type Cell } from '../data/pauses'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -16,8 +15,7 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 
 /** 지금부터 그날 그 시각까지 몇 분(지났으면 0 이하) */
-const minutesTo = (day: string, time: string) =>
-  Math.round((new Date(`${day}T${time}:00`).getTime() - nowMs()) / 60_000)
+const minutesTo = (day: string, time: string) => minutesUntil(new Date(`${day}T${time}:00`).getTime(), nowMs())
 
 /**
  * B3 M7 묶음 고치기(와이어프레임 B4 v4.5): M6 시각 카드 하나(같은 시각 · 식전/식후의 일정들)를 고친다.
@@ -78,9 +76,13 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   const starts = schedules.map((s) => String(s.starts_date ?? '')).filter((d) => d > today)
   const seenOn = schedules.length > 0 && starts.length === schedules.length ? starts.sort()[0] : today
   // 내일부터 이 묶음으로 옮겨 온 약도 보인다(옮겨 간 약은 빠짐)
-  const nowItems = currentItems(items, today).filter(
-    (i) => liveItems([i], meds, String(i.starts_date ?? '') > seenOn ? String(i.starts_date) : seenOn).length > 0,
-  )
+  // D-1226-48: 약 떨어지는 날은 '내 약' 카드(M6)와 같게 오늘(카드 시작일) 기준 — 오늘이 마지막 날인 약을 내일부터 옮겨도
+  // 목록에는 보이는데 [고치기]에는 없던 것. 일정 줄의 기간은 그 줄이 시작하는 날로 본다
+  const nowItems = currentItems(items, today).filter((i) => {
+    const med = meds.find((m) => m.id === i.medication_id)
+    const day = String(i.starts_date ?? '') > seenOn ? String(i.starts_date) : seenOn
+    return itemLiveOn(i, undefined, day) && (!med?.ends_date || String(med.ends_date) >= seenOn)
+  })
   const inCell = nowItems.filter((i) => props.scheduleIds.includes(String(i.schedule_id)))
   const cellMeds = meds.filter((m) => inCell.some((i) => i.medication_id === m.id) && !m.deleted_at)
   // ≡ 끌어서 다른 묶음으로(B4 M7). [저장]을 눌러야 옮겨진다

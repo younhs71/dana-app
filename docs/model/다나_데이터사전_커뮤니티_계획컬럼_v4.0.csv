@@ -1,23 +1,28 @@
 ﻿표,칸,뜻·제약,형식,보호,묶음,상태
 cm_cond_group,id,PK,uuid,-,COM-1,계획
+cm_cond_group,band,kid/adult/elder,text,-,COM-1,계획
+cm_cond_group,section,care/body(치료 상황 · 아픈 곳),text,-,COM-1,계획
 cm_cond_group,name,,text,-,COM-1,계획
-cm_cond_group,ord_kid,,smallint,-,COM-1,계획
-cm_cond_group,ord_adult,,smallint,-,COM-1,계획
-cm_cond_group,ord_elder,,smallint,-,COM-1,계획
+cm_cond_group,hint,비움 가능,text,-,COM-1,계획
+cm_cond_group,ask,none/care/late 함께 묻는 것,text,-,COM-1,계획
+cm_cond_group,ord,,smallint,-,COM-1,계획
 cm_cond_group,published,,boolean,-,COM-1,계획
 cm_condition,id,PK,uuid,-,COM-1,계획
-cm_condition,group_id,FK cm_cond_group.id,uuid,-,COM-1,계획
 cm_condition,name,유일,text,-,COM-1,계획
-cm_condition,ord,,smallint,-,COM-1,계획
 cm_condition,published,,boolean,-,COM-1,계획
 cm_condition,merged_into,FK cm_condition.id 비움 가능,uuid,-,COM-1,계획
+cm_condition_group,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
+cm_condition_group,cond_group_id,FK cm_cond_group.id,uuid,-,COM-1,계획
+cm_condition_group,ord,,smallint,-,COM-1,계획
 cm_condition_alias,id,PK,uuid,-,COM-1,계획
 cm_condition_alias,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
 cm_condition_alias,alias,,text,-,COM-1,계획
 cm_condition_alias,alias_key,띄어쓰기 · 대소문자 없앤 값,text,-,COM-1,계획
 cm_board,id,PK,uuid,-,COM-1,계획
-cm_board,cond_group_id,FK cm_cond_group.id 비움 가능,uuid,-,COM-1,계획
-cm_board,condition_id,FK cm_condition.id 비움 가능(둘 중 하나),uuid,-,COM-1,계획
+cm_board,name,,text,-,COM-1,계획
+cm_board_condition,board_id,FK cm_board.id,uuid,-,COM-1,계획
+cm_board_condition,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
+cm_board_condition,care,any/active/after 치료 중 · 마침,text,-,COM-1,계획
 cm_group,id,PK,uuid,-,COM-1,계획
 cm_group,board_id,FK cm_board.id,uuid,-,COM-1,계획
 cm_group,kind,patient/family/peer,text,-,COM-1,계획
@@ -133,7 +138,7 @@ cm_comment,body,E,bytea,E,COM-4,계획
 cm_comment,folded_at,,timestamptz,-,COM-4,계획
 cm_comment,deleted_at,,timestamptz,-,COM-4,계획
 cm_notice,id,PK,uuid,-,COM-4,계획
-cm_notice,scope,group/cond_group/all,text,-,COM-4,계획
+cm_notice,scope,group/board/all,text,-,COM-4,계획
 cm_notice,scope_id,비움 가능,uuid,-,COM-4,계획
 cm_notice,kind,notice/doc,text,-,COM-4,계획
 cm_notice,section,rule/notice/illness/life/support,text,-,COM-4,계획

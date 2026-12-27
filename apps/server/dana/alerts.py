@@ -4,7 +4,8 @@
 받을 보호자 폰에는 '소식 있음' 신호만 푸시한다. 폰이 받아 와서 이름을 앞에 붙인 문구로 알린다.
 - S7 기록이 아직 없어요: 예정(미뤘으면 미룬 시각) + 보호자가 정한 간격(기본 30분)이 지나도 결과가 없을 때.
   그 사이 기록이 생기면 만들지 않는다(= 알림 취소, R19). 같은 회차·같은 보호자에게 한 번만.
-- S5n 많이 아파요: 아이·어르신 척도는 '많이' 이상(세기 3 이상), 어른은 설정 키 risk_adult_from 이상(기본 4)이면 바로.
+- S5n 많이 아파요: 아이 척도는 '많이' 이상(세기 3 이상), 어른과 어르신은 설정 키 risk_adult_from 이상(기본 4)이면 바로.
+  어르신 화면에서 본인이 적으면 중요 증상으로 정한 곳은 세기와 상관없이 바로(어르신 화면에는 시간 재기 버튼이 없다).
   중요 증상은 시간을 재기 시작하면 척도 · 세기와 관계없이 바로(FR-SYE-007, D-1226-11).
 문구에는 약 이름·아픈 곳 이름을 넣지 않는다(R22). 사람 이름은 넣는다(B5 2.2 '보호자에게는 이름을 앞에').
 문구는 와이어프레임 B4 v4.5 S7 · S5n · N3 알림 두 줄: '큰 글\n작은 줄(시각 · 어디서)'.
@@ -127,6 +128,28 @@ def receivers(db: Session, person_id: str, kind: str) -> list[tuple[str, int | N
     ]
 
 
+def _linked_at(db: Session, person_id: str) -> dict[str, datetime]:
+    """D-1226-49: 보호자마다 이어진 때. 다시 이은 줄은 created_at이 옛 값이라 updated_at(폰과 같음)"""
+    cl = TABLES["care_link"]
+    return {
+        str(r.guardian_id): rows._aware(r.updated_at)
+        for r in db.execute(
+            sa.select(cl.c.guardian_id, cl.c.updated_at).where(cl.c.person_id == person_id, cl.c.deleted_at.is_(None))
+        )
+    }
+
+
+def _before_link(linked: dict[str, datetime], guardian: str, when: datetime) -> bool:
+    """알릴 때가 이어지기 전에 이미 지났으면 알리지 않는다(연결 뒤의 소식만, D-1226-12)"""
+    at = linked.get(guardian)
+    return at is not None and when <= at
+
+
+def _before_made(d: "plan.Planned") -> bool:
+    """I-030: 약을 넣기 전 시각의 회차는 폰 화면에도 없다"""
+    return d.made is not None and d.at < rows._aware(d.made)
+
+
 def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     """S7. 알림을 받을 보호자 id들을 돌려준다(푸시용)."""
     ap, occ = TABLES["alert_pref"], TABLES["dose_occurrence"]
@@ -148,16 +171,21 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
         tz = _zone(db, pid)
         local = now.astimezone(tz)
         recv = receivers(db, pid, "no_record")
+        linked = _linked_at(db, pid)
         for day in {local.date(), (local - lookback).date()}:
             for d in plan.plan(db, pid, day, tz):
                 st = db.execute(sa.select(occ.c.status, occ.c.moved_at).where(occ.c.id == d.id)).first()
                 if st and st.status in ("taken", "not_taken", "no_record"):
+                    continue
+                if not st and _before_made(d):
                     continue
                 due = rows._aware(st.moved_at) if st and st.status == "postponed" and st.moved_at else d.at
                 if due < now - lookback:
                     continue
                 for guardian, delay in recv:
                     if delay is None or now < due + timedelta(minutes=delay):
+                        continue
+                    if _before_link(linked, guardian, due + timedelta(minutes=delay)):
                         continue
                     # S7(B4 v4.5): '하늘이의 아침 약 기록이 아직 없어요' / '8:30 약 · 30분이 지났어요'
                     slot = SLOT.get(d.slot or "", "")
@@ -192,15 +220,18 @@ def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
             continue
         tz = _zone(db, pid)
         recv = [g for g, _ in receivers(db, pid, "on_time")]
+        linked = _linked_at(db, pid)
         for d in plan.plan(db, pid, now.astimezone(tz).date(), tz):
             if not (d.at <= now < d.at + window):
                 continue
             st = db.execute(sa.select(occ.c.status).where(occ.c.id == d.id)).scalar()
-            if st in ("taken", "not_taken", "no_record"):
+            if st in ("taken", "not_taken", "no_record") or (st is None and _before_made(d)):
                 continue
             slot = SLOT.get(d.slot or "", "")
             body = f"{_name(db, pid)}의 {slot} 약 시간이에요".replace("  ", " ") + f"\n{hm(d.at, tz)} 약"
             for guardian in recv:
+                if _before_link(linked, guardian, d.at):
+                    continue
                 if _post(db, pid, f"alert:on_time:{d.id}:{guardian}", body, system_device):
                     notify.add(guardian)
     return notify
@@ -329,13 +360,31 @@ def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, g
     history.pending_add(guardian, event_id)
 
 
+def elder_screen(db: Session, person_id: str) -> bool:
+    """이 사람 폰이 어르신 화면인가: 스위치 elder_ui가 켜져 있고, 폰을 스스로 쓰는 사람이 크게 보기를 켰을 때"""
+    from .support import switches
+
+    p = TABLES["person"]
+    row = db.execute(sa.select(p.c.large_text, p.c.phone_kind).where(p.c.id == person_id)).first()
+    return bool(row and row.large_text and row.phone_kind == "own" and switches(db).get("elder_ui"))
+
+
+def _elder_important(db: Session, person_id: str, record: dict) -> bool:
+    if record.get("entered_via") != "self" or not record.get("place_id"):
+        return False
+    sp = TABLES["symptom_place"]
+    place = sp.c.id == record["place_id"], sp.c.person_id == person_id
+    return bool(db.execute(sa.select(sp.c.important).where(*place)).scalar()) and elder_screen(db, person_id)
+
+
 def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[str]:
     """S5n. 많이 아프거나 중요 증상을 재기 시작하면 바로. 아픈 곳 이름은 넣지 않는다."""
     word = record.get("severity_word") or ""
     level = int(record.get("severity") or 0)
     by_word = word.startswith(("c_", "e_"))
-    important = bool(record.get("timer_started_at"))  # S1 '중요 증상으로 기록하기'만 이 값을 넣는다
-    if not important and level < (3 if by_word else knobs.value(db, "risk_adult_from")):
+    # S1 '중요 증상으로 기록하기'만 timer_started_at을 넣는다
+    important = bool(record.get("timer_started_at")) or _elder_important(db, person_id, record)
+    if not important and level < (3 if word.startswith("c_") else knobs.value(db, "risk_adult_from")):
         return set()
     if important:
         said, did = "중요 증상", "을 기록했어요"
