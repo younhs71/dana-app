@@ -216,7 +216,8 @@ export function useDoseAnswer(dose: Dose, now: Date) {
   const meds = useDoseMeds(dose)
   const self = app.person === app.me
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
-  const planned = localToDate(dose.plannedAt)
+  // D-1226-68: '이번만'으로 앞당긴 회차는 옮긴 시각이 기준(뒤로 미룬 회차는 전처럼 원래 시각)
+  const due = Math.min(localToDate(dose.plannedAt).getTime(), dueAt(dose))
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
     await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined, dose, me: app.me })
     // D-093: 묶음 통째로 다시 답하면 약별 예외(일부만)를 지움
@@ -229,7 +230,7 @@ export function useDoseAnswer(dose: Dose, now: Date) {
     yes: self ? '먹었어요' : child ? '먹였어요' : '대신 적기',
     laterLabel: child ? '조금 뒤에' : '조금 있다가',
     // 예정보다 1시간(early_record_hours) 넘게 이르면 한 번 더 묻는다(C1 예외)
-    taken: () => (planned.getTime() - now.getTime() > earlyMs() ? setSheet('early') : void answer('taken')),
+    taken: () => (due - now.getTime() > earlyMs() ? setSheet('early') : void answer('taken')),
     /** 약 시각 전 카드의 '일찍 먹었어요' — 한 번 더 묻고 적는다 */
     early: () => setSheet('early'),
     skip: () => void answer('not_taken'),
