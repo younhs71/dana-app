@@ -154,33 +154,49 @@ class DanaDb private constructor(context: Context) {
     }
 
     /**
-     * 이 폰의 사람이 서버에서 지워졌을 때(기록 모두 지우기): 서버 사본·보낼 줄·받기 위치를 모두 비운다.
-     * 알람 칸(alarm_slot)은 남긴다 — AlarmScheduler가 그것으로 걸린 알람을 취소한 뒤 비운다.
+     * 이전 폰 비우기(WDR-1): 서버 사본 · 보낼 줄 · 받기 위치 · 이 폰 설정을 모두 비운다.
+     * [keep]이면 아직 못 보낸 기록만 남겨 옛 열쇠로 올릴 줄(HANDOVER)로 묶는다. 더 앞 사람 것으로 보관하던 줄은
+     * 이 열쇠로 올릴 수 없어 함께 지운다. 끝나면 지운 줄이 파일에도 남지 않게 다시 쓴다(VACUUM).
      */
-    fun wipe() {
+    fun release(keep: Boolean) {
         db.beginTransaction()
         try {
             // SQLCipher는 whereArgs가 null이면 실패한다 → 빈 배열
             columns.keys.forEach { db.delete(it, "1 = 1", emptyArray()) }
-            db.delete("outbox", "1 = 1", emptyArray())
+            if (keep) {
+                db.delete("outbox", "next_try_at >= ?", arrayOf(KEPT))
+            } else {
+                db.delete("outbox", "1 = 1", emptyArray())
+            }
+            db.execSQL("UPDATE outbox SET next_try_at = ?", arrayOf<Any>(HANDOVER))
             db.delete("sync_cursor", "1 = 1", emptyArray())
             db.delete("local_meta", "key <> ?", arrayOf(META_SCHEMA))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+        runCatching { db.execSQL("VACUUM") }
+    }
+
+    fun handoverCount(): Int =
+        db.query("SELECT COUNT(*) FROM outbox WHERE next_try_at = ?", arrayOf<Any>(HANDOVER)).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+
+    fun dropHandover() {
+        db.delete("outbox", "next_try_at = ?", arrayOf(HANDOVER))
     }
 
     /**
      * IDN-2(C6): 이 폰이 다른 사람이 됐을 때. 서버 사본 · 받기 위치는 비우되 안 보낸 기록(outbox)은 지우지 않고
-     * 보관 값(keptAt)으로 묶어 둔다 — 그 사람의 기기 토큰이 아니라 보내면 거절(지움)되므로 보내지 않는다.
+     * 보관 값(KEPT)으로 묶어 둔다 — 그 사람의 기기 토큰이 아니라 보내면 거절(지움)되므로 보내지 않는다.
      * 분실 표시 · 이 폰 사람 표시도 지운다(다음 받기가 새 사람으로 채움).
      */
-    fun wipeKeepOutbox(keptAt: Long) {
+    fun wipeKeepOutbox() {
         db.beginTransaction()
         try {
             columns.keys.forEach { db.delete(it, "1 = 1", emptyArray()) }
-            db.execSQL("UPDATE outbox SET next_try_at = ?", arrayOf<Any>(keptAt))
+            db.execSQL("UPDATE outbox SET next_try_at = ? WHERE next_try_at <> ?", arrayOf<Any>(KEPT, HANDOVER))
             db.delete("sync_cursor", "1 = 1", emptyArray())
             // 이 폰 갤러리의 아픈 곳 사진 · 동영상이 어느 기록 것인지는 이 폰에만 있어 안 보낸 기록처럼 남긴다
             db.delete("local_meta", "key <> ? AND substr(key, 1, 6) <> 'media.'", arrayOf(META_SCHEMA))
@@ -206,6 +222,12 @@ class DanaDb private constructor(context: Context) {
 
     companion object {
         const val FILE = "dana.db"
+
+        /** IDN-2: 다른 사람이 되기 전 사람의 안 보낸 기록(보내지 않고 지우지 않음). PARKED보다 커서 다시 올리기에 섞이지 않는다 */
+        const val KEPT = Long.MAX_VALUE / 2
+
+        /** WDR-1: 풀린 폰이 옛 열쇠로 마지막으로 올릴 줄(평소 보내기에 섞이지 않는다) */
+        const val HANDOVER = KEPT + 1
         private const val META_SCHEMA = "schema_hash"
 
         @Volatile private var instance: DanaDb? = null

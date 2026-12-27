@@ -49,6 +49,7 @@ import com.yoonmaru.dana.ocr.NanoReader
 import com.yoonmaru.dana.push.Push
 import com.yoonmaru.dana.sync.Convert
 import com.yoonmaru.dana.sync.LocalStore
+import com.yoonmaru.dana.sync.PhoneWipe
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
@@ -122,6 +123,10 @@ class DanaCorePlugin : Plugin() {
                 .put("kakao", KakaoAccount.ready())
                 // IDN-2(C1 · C6): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않고 syncNow가 lost를 알려 줌
                 .put("lostGuard", true)
+                // WDR-1: 카카오 비밀번호 다시 확인 kakaoReauth · 풀린 까닭 released · releasedSeen · 앨범 보내기 albumShare
+                .put("kakaoReauth", KakaoAccount.ready())
+                .put("released", true)
+                .put("albumShare", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -440,7 +445,23 @@ class DanaCorePlugin : Plugin() {
             runCatching { http.token(refresh, stale) }
                 .onSuccess { call.resolve(JSObject().put("token", it)) }
                 .onFailure { call.resolve(JSObject().put("token", null as String?)) }
+            // 화면의 요청에서 풀린 것을 알았으면 다음 받기를 기다리지 않고 바로 알람을 끄고 비운다
+            if (PhoneWipe.wiping(context)) io.execute { runCatching { PhoneWipe.run(context) } }
         }
+    }
+
+    /**
+     * WDR-1 풀린 까닭(O00r): 화면을 켜기 전에 뒤에서 비워진 폰도 까닭 · 때 · 새 폰을 보이게.
+     * 돌려줌: { why: { reason, revoked_at, new_phone } } 또는 { why: null }
+     */
+    @PluginMethod
+    fun released(call: PluginCall) = call.resolve(JSObject().put("why", PhoneWipe.why(context) ?: JSONObject.NULL))
+
+    /** 까닭 화면에서 [확인]을 누름 */
+    @PluginMethod
+    fun releasedSeen(call: PluginCall) = background(call) {
+        PhoneWipe.seen(context)
+        JSObject().put("ok", true)
     }
 
     /**
@@ -466,7 +487,11 @@ class DanaCorePlugin : Plugin() {
 
     /** 카카오 로그인(FR-PLT-020). 돌려주는 모양은 accountSignIn과 같다. 조용히 확인하는 길은 없다(늘 사람이 누를 때만) */
     @PluginMethod
-    fun kakaoSignIn(call: PluginCall) = account(call) { KakaoAccount(it).reauth(call.getString("nonce")) }
+    fun kakaoSignIn(call: PluginCall) = account(call) { KakaoAccount(it).signIn(call.getString("nonce")) }
+
+    /** 다른 폰의 기록을 이어 쓰기 전에 카카오계정 창에서 비밀번호를 다시 확인(FR-PLT-020). 모양은 kakaoSignIn과 같다 */
+    @PluginMethod
+    fun kakaoReauth(call: PluginCall) = account(call) { KakaoAccount(it).reauth(call.getString("nonce")) }
 
     /** 카카오 연결 끊기(X7gk) 뒤: 카카오 쪽 연결도 끊는다 */
     @PluginMethod

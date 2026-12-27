@@ -14,7 +14,7 @@ class KnobsTest {
         assertEquals(default, Knobs.parse("망가진 글"))
         val bad = """{"late_window_min": 0, "later_minutes": "10분", "pre_mins_choices": [10, 10],
             "again_mins_choices": [15, 999], "evening_hour": 9, "care_horizon_days": 1, "phone_keep_days": 1,
-            "risk_adult_from": 9, "elder_recheck_choices": [5, 60]}"""
+            "risk_adult_from": 9, "elder_recheck_choices": [5, 60], "handover_retry_days": 0}"""
         assertEquals(default, Knobs.parse(bad))
     }
 
@@ -22,14 +22,15 @@ class KnobsTest {
     fun goodValuesAreUsed() {
         val got = Knobs.parse(
             """{"late_window_min": 60, "later_minutes": 5, "pre_mins_choices": [20, 5],
-            "risk_adult_from": 3, "elder_recheck_choices": [90]}"""
+            "risk_adult_from": 3, "elder_recheck_choices": [90], "handover_retry_days": 3}"""
         )
         val want = default.copy(
             lateWindowMin = 60,
             laterMinutes = 5,
             preMins = listOf(5, 20),
             riskFrom = 3,
-            elderAskMins = listOf(90)
+            elderAskMins = listOf(90),
+            handoverRetryDays = 3
         )
         assertEquals(want, got)
     }

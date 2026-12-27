@@ -1,6 +1,7 @@
 package com.yoonmaru.dana.account
 
 import android.app.Activity
+import android.content.Context
 import android.util.Base64
 import android.util.Log
 import com.kakao.sdk.auth.model.OAuthToken
@@ -107,5 +108,12 @@ class KakaoAccount(private val activity: Activity) {
 
     companion object {
         fun ready(): Boolean = BuildConfig.KAKAO_NATIVE_KEY.isNotBlank()
+
+        /** 이 폰의 로그인만 지운다(WDR-1). unlink와 달리 카카오 연결은 그대로라 새 폰의 가입이 끊기지 않는다 */
+        suspend fun logout(context: Context) {
+            if (!ready()) return
+            KakaoSdk.init(context.applicationContext, BuildConfig.KAKAO_NATIVE_KEY)
+            suspendCancellableCoroutine { c -> UserApiClient.instance.logout { if (c.isActive) c.resume(Unit) } }
+        }
     }
 }
