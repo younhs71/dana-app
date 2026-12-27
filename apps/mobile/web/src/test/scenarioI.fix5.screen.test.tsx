@@ -218,6 +218,6 @@ describe('X13a 접수 상태 · X3m 새 폰 연결해 주기 · X6 움직임', (
     await flush()
     expect(screen.getByTestId('X6-chip-motion-auto').getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId('X6-chip-motion-calm').getAttribute('aria-pressed')).toBe('false')
-    expect(screen.getByText(/13세 이하·65세 이상은 처음에 '차분하게'로 골라 둬요/)).toBeTruthy()
+    expect(screen.getByText(/13세 이하·75세 이상은 처음에 '차분하게'로 골라 둬요/)).toBeTruthy()
   })
 })

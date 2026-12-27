@@ -145,7 +145,7 @@ export function Shell(props: { firstTime: boolean; after?: AfterIntro; link?: st
   const app = useApp()
   const mine = app.everybody.find((p) => p.id === app.me)
   const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
-  // 움직임 기본값: 아이 폰은 신나게, 13세 이하·65세 이상은 차분하게(person.motion), 설정에서 바꾸면 그 값
+  // 움직임 기본값: 아이 폰은 신나게, 13세 이하 · 어르신(설정 elder_from_age)은 차분하게(person.motion), 설정에서 바꾸면 그 값
   useEffect(() => setPersonMotion(mine?.motion as string | undefined, kid), [mine?.motion, kid])
   usePersonLook() // D-B6-05: 보호자가 바꾼 글자 크기 · 크게 보기를 이 폰에
   // 아이 폰: 이 폰의 사람이 아이(아이 폰)면 아이 화면만(탭·설정 없음)

@@ -58,12 +58,16 @@ export const WORDS: Record<string, { value: string; label: string; n: number }[]
     { value: 'c_much', label: '많이', n: 3 },
     { value: 'c_very', label: '아주 많이', n: 5 },
   ],
+  // 전에 적은 기록을 읽는 데만 쓴다(새로 고르지 않음)
   elder3: [
     { value: 'e_little', label: '조금', n: 1 },
     { value: 'e_quite', label: '꽤', n: 3 },
     { value: 'e_much', label: '많이', n: 5 },
   ],
 }
+
+/** 새로 고를 때 보이는 말. 전에 어르신 3칸(elder3)으로 정해진 사람도 어른과 같은 5단계(명세 v4.84 ②) */
+export const wordsOf = (scale: unknown) => (scale === 'child3' ? WORDS.child3 : WORDS.adult5)
 
 /** D-617-09: 대화방 기록 줄 '아픈 곳 기록 · 머리 · 심함 3/5 1:31 기록됨'(세기를 안 골랐으면 곳만) */
 export function symptomLine(r: Row): string {
@@ -156,7 +160,7 @@ function SymptomForm(props: SymptomProps) {
   const { tryLeave, guard } = useLeaveGuard(Boolean(place || word || media.any))
   const [card, setCard] = useState<Row | null>(null)
   const p = places.find((x) => x.id === place)
-  const words = WORDS[who.scale] ?? WORDS.adult5
+  const words = wordsOf(who.scale)
   // D-106 · FR-PLT-007 '한 단계씩 천천히': 곳 → 얼마나 → 언제를 한 화면에 하나씩(큰 글자 · 큰 버튼)
   const past = props.day
   const look = useLook()
@@ -508,7 +512,7 @@ export function ImportantTimer(props: { recordId: string; onDone: () => void; op
   useBack(() => false)
   const [askSev, setAskSev] = useState(false)
   const scale = String(app.persons.find((p) => p.id === rec?.person_id)?.severity_scale ?? 'adult5')
-  const words = WORDS[scale] ?? WORDS.adult5
+  const words = wordsOf(scale)
   // 검수 t1808 ①: 세기 없이 시작했으면 끝난 뒤 한 번 묻는다('모름'이면 비워 둠). 걸린 시간과 한 번에 저장(D-065 고침 아님)
   async function end(w?: { n: number; value: string } | null) {
     if (w === undefined && rec && (rec.severity === null || rec.severity === undefined)) return setAskSev(true)
@@ -718,7 +722,7 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
   const [timeFor, setTimeFor] = useState<string | null>(null)
   const timeDose = doses.find((d) => d.id === timeFor) ?? null
   const [place, setPlace] = useState<string | null>(null)
-  const words = WORDS[who.scale] ?? WORDS.adult5
+  const words = wordsOf(who.scale)
   const yes = who.via === 'self' ? '먹었어요' : '먹였어요'
   // I-032: 적힌 줄은 적은 사람에 맞춰 — 본인(아이)이 직접 적었으면 '먹었어요 · ○○ 직접', 다른 가족이면 '○○가 적음'
   const occ = useRows('dose_occurrence', { person_id: who.person, local_date: today })
@@ -987,7 +991,7 @@ export function DayRecords(props: {
   const hospitals = [...new Set(pastVisits.map((v) => v.name))]
   const pickedHospital = hospital !== null && hospitals.includes(hospital) ? hospital : (hospitals[0] ?? null)
   const myVisits = pastVisits.filter((v) => v.name === pickedHospital)
-  const words = WORDS[who.scale] ?? WORDS.adult5
+  const words = wordsOf(who.scale)
   const taken = doses.filter((d) => d.status === 'taken').length
   // R1 약 줄마다 어떻게 적었는지(직접·실시간 / 누가 대신 / 나중에 적음)
   const occ = useRows('dose_occurrence', { person_id: who.person, local_date: date })
@@ -1610,11 +1614,11 @@ export function RecordEdit(props: {
   const [pickClock, setPickClock] = useState(false)
   const isToday = todayIso(at) === today
   async function save() {
-    const w = props.words.find((x) => x.value === word)!
+    // 고르지 않았으면 세기는 그대로 둔다(전에 조금 · 꽤 · 많이로 적은 기록의 시각만 고칠 때)
+    const w = props.words.find((x) => x.value === word)
     await app.store.write('symptom_record', {
       id: r.id,
-      severity: w.n,
-      severity_word: w.value,
+      ...(w ? { severity: w.n, severity_word: w.value } : {}),
       started_at: at.toISOString(),
       local_date: todayIso(at),
       duration_min: dur === UNKNOWN ? null : dur,

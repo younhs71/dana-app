@@ -4,7 +4,8 @@
 받을 보호자 폰에는 '소식 있음' 신호만 푸시한다. 폰이 받아 와서 이름을 앞에 붙인 문구로 알린다.
 - S7 기록이 아직 없어요: 예정(미뤘으면 미룬 시각) + 보호자가 정한 간격(기본 30분)이 지나도 결과가 없을 때.
   그 사이 기록이 생기면 만들지 않는다(= 알림 취소, R19). 같은 회차·같은 보호자에게 한 번만.
-- S5n 많이 아파요: 아이·어르신 척도는 '많이' 이상(세기 3 이상), 어른은 설정 키 risk_adult_from 이상(기본 4)이면 바로.
+- S5n 많이 아파요: 아이 척도는 '많이' 이상(세기 3 이상), 어른과 어르신은 설정 키 risk_adult_from 이상(기본 4)이면 바로.
+  어르신 화면에서 본인이 적으면 중요 증상으로 정한 곳은 세기와 상관없이 바로(어르신 화면에는 시간 재기 버튼이 없다).
   중요 증상은 시간을 재기 시작하면 척도 · 세기와 관계없이 바로(FR-SYE-007, D-1226-11).
 문구에는 약 이름·아픈 곳 이름을 넣지 않는다(R22). 사람 이름은 넣는다(B5 2.2 '보호자에게는 이름을 앞에').
 문구는 와이어프레임 B4 v4.5 S7 · S5n · N3 알림 두 줄: '큰 글\n작은 줄(시각 · 어디서)'.
@@ -359,13 +360,31 @@ def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, g
     history.pending_add(guardian, event_id)
 
 
+def elder_screen(db: Session, person_id: str) -> bool:
+    """이 사람 폰이 어르신 화면인가: 스위치 elder_ui가 켜져 있고, 폰을 스스로 쓰는 사람이 크게 보기를 켰을 때"""
+    from .support import switches
+
+    p = TABLES["person"]
+    row = db.execute(sa.select(p.c.large_text, p.c.phone_kind).where(p.c.id == person_id)).first()
+    return bool(row and row.large_text and row.phone_kind == "own" and switches(db).get("elder_ui"))
+
+
+def _elder_important(db: Session, person_id: str, record: dict) -> bool:
+    if record.get("entered_via") != "self" or not record.get("place_id"):
+        return False
+    sp = TABLES["symptom_place"]
+    place = sp.c.id == record["place_id"], sp.c.person_id == person_id
+    return bool(db.execute(sa.select(sp.c.important).where(*place)).scalar()) and elder_screen(db, person_id)
+
+
 def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[str]:
     """S5n. 많이 아프거나 중요 증상을 재기 시작하면 바로. 아픈 곳 이름은 넣지 않는다."""
     word = record.get("severity_word") or ""
     level = int(record.get("severity") or 0)
     by_word = word.startswith(("c_", "e_"))
-    important = bool(record.get("timer_started_at"))  # S1 '중요 증상으로 기록하기'만 이 값을 넣는다
-    if not important and level < (3 if by_word else knobs.value(db, "risk_adult_from")):
+    # S1 '중요 증상으로 기록하기'만 timer_started_at을 넣는다
+    important = bool(record.get("timer_started_at")) or _elder_important(db, person_id, record)
+    if not important and level < (3 if word.startswith("c_") else knobs.value(db, "risk_adult_from")):
         return set()
     if important:
         said, did = "중요 증상", "을 기록했어요"

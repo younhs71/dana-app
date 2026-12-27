@@ -510,6 +510,9 @@ export function Onboarding(props: {
   const linkedName =
     ogmSubject || (isOther ? name : String(app.persons.find((p) => p.id !== app.me)?.display_name ?? ''))
   const age = THIS_YEAR - year
+  const elderFrom = useSetting('elder_from_age')
+  /** '한 단계씩'을 미리 고르는 나이(명세 v4.84 ⑥ · 어르신은 설정값) */
+  const stepAge = age <= 13 || age >= elderFrom
   const under14 = age < 14
   // DEC-019 ①(I-038): 태어난 해만 받으므로 14세가 되는 해(생일 전이면 만 13세)도 법정대리인 확인(OP4)
   const needLegal = age <= 14
@@ -1356,7 +1359,7 @@ export function Onboarding(props: {
                 focus="op2-sex"
                 onClick={() => {
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
-                  setView(!isOther && (age <= 13 || age >= 65) ? 'step' : 'all')
+                  setView(!isOther && stepAge ? 'step' : 'all')
                   // 명세 v4.21: OP5 삭제 — 병 이름(OP7)으로 바로
                   go(needLegal ? 'OP4' : 'OP7')
                 }}
@@ -1374,10 +1377,10 @@ export function Onboarding(props: {
               onChange={(v) => setSex(v as typeof sex)}
             />
             {/* D-049 · I-005: 본인 길만 */}
-            {!isOther && (age <= 13 || age >= 65) && (
+            {!isOther && stepAge && (
               <p className="notice-box">
                 <b>한 단계씩 천천히 보여 드릴게요</b>
-                {age <= 13 ? '13세 이하라' : '65세 이상이라'} 골라 뒀어요 · 나중에 바꿀 수 있어요
+                {age <= 13 ? '13세 이하라' : `${elderFrom}세 이상이라`} 골라 뒀어요 · 나중에 바꿀 수 있어요
               </p>
             )}
           </Screen>

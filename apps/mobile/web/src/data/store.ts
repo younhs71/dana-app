@@ -5,7 +5,7 @@ import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { ownersOn, plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
-import { addDays, localToDate } from '../app/time'
+import { addDays, localToDate, todayIso } from '../app/time'
 
 import { rememberMe } from '../app/myself'
 
@@ -171,10 +171,7 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
-export function todayIso(now = nowDate()): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
-}
+export { todayIso }
 
 /** 시험·브라우저용. 네이티브와 같은 규칙: 회차 계산, 4가지 결과, 누가(entered_by) */
 export function memoryStore(

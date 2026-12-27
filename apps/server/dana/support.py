@@ -31,7 +31,8 @@ from .models import (
 )
 
 # bot_time: 대화방 여남이 말풍선에도 보낸 시각을 보임(12/20 당분간 켬, 시험하다 끌 수 있음)
-DEFAULT_SWITCHES: dict[str, bool] = {"support": True, "bot_time": True}
+# elder_ui: 어르신 화면(MVP2) 전체. 두 폰 시험이 끝날 때까지 끔
+DEFAULT_SWITCHES: dict[str, bool] = {"support": True, "bot_time": True, "elder_ui": False}
 SEOUL = ZoneInfo("Asia/Seoul")
 
 

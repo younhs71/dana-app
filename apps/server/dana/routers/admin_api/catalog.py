@@ -140,6 +140,15 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("on_time_window_min", "alert_lookback_hours", "risk_adult_from"),
     ),
+    "elder": (
+        "어르신 화면",
+        "크게 보기를 미리 권하는 나이와, 4단계 이상 아팠을 때 몇 분 뒤에 다시 여쭤볼지. 켜고 끄기는 배포 정책의 스위치",
+        "E0 · E2r · E2rL",
+        "no",
+        "normal",
+        "server",
+        ("elder_from_age", "elder_recheck_choices"),
+    ),
     "invite_nudge": (
         "초대 안 열림 알림",
         "보낸 초대를 며칠 동안 열지 않으면 만든 사람 방에 알리는지(SC13)",
@@ -231,6 +240,10 @@ def _setting_value(db: Session, key: str) -> str:
         "alert_timing": (
             f"약 시각부터 {kv('on_time_window_min')}분 안 · {kv('alert_lookback_hours')}시간 지난 약은 안 알림"
             f" · 어른은 세기 {kv('risk_adult_from')}부터"
+        ),
+        "elder": (
+            f"{kv('elder_from_age')}세부터 권함"
+            f" · 다시 여쭤보기 {'/'.join(map(str, knobs.choices(db, 'elder_recheck_choices')))}분"
         ),
         "invite_nudge": f"보낸 지 {kv('invite_unopened_days')}일 · 링크가 살아 있을 때 한 번",
         "record_window": (

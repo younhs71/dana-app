@@ -10,7 +10,7 @@ import type { Dose, Row } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { shortDay, writeLine } from '../data/recordLines'
 import { lastedText } from '../data/lasted'
-import { DoseFix, RecordEdit, SymptomRecord, WORDS } from './Body'
+import { DoseFix, RecordEdit, SymptomRecord, wordsOf } from './Body'
 import { slotName, useDoses } from './Dose'
 import { PartialNote, useDoseMeds } from './Partial'
 
@@ -206,7 +206,7 @@ export function YesterdayHome(props: { who?: string; records: () => void; places
       {edit && (
         <RecordEdit
           rec={edit}
-          words={WORDS[scale] ?? WORDS.adult5}
+          words={wordsOf(scale)}
           onSaved={(what) => void line(`${String(edit.place_name)} 아픈 기록 ${what}`)}
           onClose={() => setEdit(null)}
         />
