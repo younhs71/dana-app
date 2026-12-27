@@ -5,7 +5,7 @@ import { addDays } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { renderWith } from './render'
 import { selfCtx, settle } from './scenarioKit'
-import { ask, room } from './scenarioH.kit'
+import { ask, med, room } from './scenarioH.kit'
 
 afterEach(() => vi.useRealTimers())
 
@@ -43,5 +43,21 @@ describe('자정 넘김', () => {
     const today = await ctx.store.doses(todayIso(), me)
     expect(today).toHaveLength(1)
     expect(today[0].plannedAt.startsWith(todayIso())).toBe(true)
+  })
+})
+
+describe('알림 쉬는 중', () => {
+  it('IT-S-010E: 모든 약 알림을 쉬는 중에 새 약을 등록해도 쉬는 동안 회차(알림)가 없음', async () => {
+    const { ctx, me } = await selfCtx()
+    await ctx.store.write('med_pause', {
+      id: newId(),
+      person_id: me,
+      bundle_id: null,
+      starts_date: todayIso(),
+      ends_date: addDays(todayIso(), 2),
+    })
+    await med(ctx, me, '08:00')
+    for (const n of [0, 1, 2]) expect(await ctx.store.doses(addDays(todayIso(), n), me)).toHaveLength(0)
+    expect(await ctx.store.doses(addDays(todayIso(), 3), me)).toHaveLength(1)
   })
 })
