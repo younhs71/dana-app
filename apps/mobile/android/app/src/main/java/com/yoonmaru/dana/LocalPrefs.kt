@@ -10,10 +10,12 @@ import com.yoonmaru.dana.db.DanaDb
  * - pre_min · again_min: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤 (FR-NTF-015)
  * - seen_news · seen_help: 다나 소식 · 도움·문의를 마지막으로 본 때(epoch ms) — 읽은 알림 거두기(OpenTarget)
  * - family_phones: 급할 때 걸 가족 번호 3명까지(JSON, FR-SHR-011)
+ * - elder: 이 폰이 어르신 화면인지 1 · 0(화면이 적음) — 약 알림 버튼과 다시 여쭤보기 알람만 읽는다
  */
 object LocalPrefs {
-    val KEYS = setOf("capture_block", "ring", "pre_min", "again_min", "family_phones", "seen_news", "seen_help")
-    val ALARM_KEYS = setOf("ring", "pre_min", "again_min")
+    val KEYS =
+        setOf("capture_block", "ring", "pre_min", "again_min", "family_phones", "seen_news", "seen_help", "elder")
+    val ALARM_KEYS = setOf("ring", "pre_min", "again_min", "elder")
     val RINGS = setOf("sv", "v", "s")
 
     fun get(context: Context, key: String): String? =
@@ -28,6 +30,8 @@ object LocalPrefs {
         get(context, "capture_block")?.let { it == "1" } ?: BuildConfig.CAPTURE_BLOCK_DEFAULT
 
     fun ring(context: Context): String = get(context, "ring")?.takeIf { it in RINGS } ?: "sv"
+
+    fun elder(context: Context): Boolean = get(context, "elder") == "1"
 
     /** 미리 · 다시 알림에서 고를 수 있는 분은 운영 설정값(Knobs) */
     fun preMinutes(context: Context, knobs: Knobs): Int =

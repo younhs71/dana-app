@@ -3,11 +3,13 @@ import { useRelationName } from '../app/context'
 import { sev } from '../app/time'
 import { nowDate } from '../app/clock'
 import { josa } from '../app/josa'
+import { wasHurt } from '../app/placeWords'
 import type { Dose, Row } from '../bridge/core'
 import { againOf, useLocalPref } from '../data/localPrefs'
 import { byOther } from '../data/recordLines'
+import { asksAfter, BETTER, STILL, type ElderAsk } from '../data/elderCheck'
 import { riskSent, type Family } from '../data/riskNews'
-import { minutesLabel } from '../data/settings'
+import { minutesLabel, setting } from '../data/settings'
 import { ICONS } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 import { useDoseAnswer, useDoseMedText } from './Dose'
@@ -81,8 +83,65 @@ export function ElderDose(props: { dose: Dose; row: Row | undefined }) {
   )
 }
 
+/** 기록 뒤 여쭤볼 때: '30분 뒤와 1시간 뒤에 다시 여쭤볼게요', 이어 적은 기록이면 '오후 3:05에 한 번 더 여쭤볼게요' */
+export function againText(record: Row, me: string, records: Row[], msgs: Row[]): string {
+  const { times, first } = asksAfter(record, me, records, msgs)
+  if (!times.length) return ''
+  if (first)
+    return `${setting('elder_recheck_choices')
+      .map((m) => `${minutesLabel(m)} 뒤`)
+      .join('와 ')}에 다시 여쭤볼게요`
+  return `${sayClock(new Date(times[0]).toISOString())}에 한 번 더 여쭤볼게요`
+}
+
+/** E2r 물음 말: '아까 머리가 아프셨죠. 지금은 좀 어떠세요?' */
+export const painAskText = (record: Row) => `${wasHurt(String(record.place_name))} 지금은 좀 어떠세요?`
+
+const PainSay = (props: { record: Row; at: unknown }) => (
+  <Say stamp={<Stamp at={props.at} />}>
+    {wasHurt(String(props.record.place_name))}
+    <br />
+    지금은 좀 어떠세요?
+  </Say>
+)
+
+/** 답한 물음(물음과 답) */
+export function ElderPainAnswer(props: { record: Row; at: unknown; answer: string }) {
+  return (
+    <div className="chat-flow" data-testid="E2r-answered">
+      <PainSay record={props.record} at={props.at} />
+      <Mine at={props.at}>{props.answer}</Mine>
+    </div>
+  )
+}
+
+/** 답을 기다리는 물음. 단추는 아래 줄(ElderPainFoot) */
+export const ElderPainAsk = (props: { ask: ElderAsk }) => (
+  <PainSay record={props.ask.record} at={new Date(props.ask.at).toISOString()} />
+)
+
+/** E2r 아래 줄 */
+export function ElderPainFoot(props: { onAnswer: (better: boolean) => Promise<void> }) {
+  const busy = useRef(false)
+  const say = (better: boolean) => () => {
+    if (busy.current) return
+    busy.current = true
+    void props.onAnswer(better).finally(() => (busy.current = false))
+  }
+  return (
+    <div className="room-foot eld-foot" role="group" aria-label="지금 어떠신지 답하기">
+      <button className="btn eld-btn primary" data-testid="E2r-better" onClick={say(true)}>
+        {BETTER}
+      </button>
+      <button className="btn eld-btn" data-testid="E2r-still" onClick={say(false)}>
+        {STILL}
+      </button>
+    </div>
+  )
+}
+
 /** 내가 적은 아픈 곳과 여남이 답: 가족에게 알렸으면 확인했는지까지(S5e [확인했어요]가 여기에도 보인다) */
-export function ElderPain(props: { record: Row; family: Family; msgs: Row[] }) {
+export function ElderPain(props: { record: Row; family: Family; again: string; msgs: Row[] }) {
   const { record, family } = props
   const sent = riskSent(props.msgs, record.id)
   const news = sent.seen.length
@@ -96,7 +155,7 @@ export function ElderPain(props: { record: Row; family: Family; msgs: Row[] }) {
         {String(record.place_name)} · {sev(record)}
       </Mine>
       <Say stamp={<Stamp at={record.created_at} />}>
-        기록했어요
+        기록했어요{props.again && `. ${props.again}`}
         {news && <b>{news}</b>}
       </Say>
     </div>

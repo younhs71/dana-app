@@ -22,13 +22,23 @@ export const painCheckOf = (msgs: Row[], recordId: unknown) =>
  */
 export function askable(r: Row, now: number): boolean {
   const made = Date.parse(String(r.created_at ?? ''))
+  return Number.isFinite(made) && now - made >= ASK_AFTER_MS && isShort(r)
+}
+
+/** 길이를 손대지 않은 기록('잠깐' 그대로 · 모름, 시간 재기 아님) */
+export function isShort(r: Row): boolean {
   const min = r.duration_min
-  return (
-    Number.isFinite(made) &&
-    now - made >= ASK_AFTER_MS &&
-    !r.timer_started_at &&
-    (min === null || min === undefined || Number(min) === SHORT_MIN)
-  )
+  return !r.timer_started_at && (min === null || min === undefined || Number(min) === SHORT_MIN)
+}
+
+/** 끝난 때 = 지금(지속 시간을 채움) */
+export async function endNow(store: Store, record: Row) {
+  const started = new Date(String(record.started_at ?? record.created_at))
+  await store.write('symptom_record', {
+    id: record.id,
+    duration_min: Math.max(1, minutesBetween(started, nowDate())),
+    duration_unknown: false,
+  })
 }
 
 /** 답 남기기. '이제 괜찮아요'면 끝난 때 = 지금(지속 시간을 채움) */
@@ -36,14 +46,7 @@ export async function answerPain(store: Store, o: { record: Row; me: string; ans
   const person = String(o.record.person_id)
   const room = (await store.select('chat_room', { person_id: person, kind: 'yeonami' }))[0]
   if (!room) return
-  if (o.answer === BETTER) {
-    const started = new Date(String(o.record.started_at ?? o.record.created_at))
-    await store.write('symptom_record', {
-      id: o.record.id,
-      duration_min: Math.max(1, minutesBetween(started, nowDate())),
-      duration_unknown: false,
-    })
-  }
+  if (o.answer === BETTER) await endNow(store, o.record)
   await store.write('chat_message', {
     id: newId(),
     person_id: person,

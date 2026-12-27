@@ -1330,7 +1330,7 @@ await branch('E0·E1·E1a·E1b·E9·E1n·X6f', async () => {
 })
 
 // 어르신 대화방과 아픈 곳 기록(묶음 3). 가족에게 알리는 일은 서버 몫이라 여기서는 알림 줄을 넣어 준다
-await branch('E2·E2b·E3·E3w·E4·E5·E5m·E7·S5e', async () => {
+await branch('E2L·E2·E2b·E3·E3w·E4·E5·E5m·E7·E2rL·E2r·S5e', async () => {
   await page.evaluate(async () => {
     const { store, app } = window.__danaDemo
     const person_id = app.me
@@ -1361,6 +1361,19 @@ await branch('E2·E2b·E3·E3w·E4·E5·E5m·E7·S5e', async () => {
   })
   await tid('X6f-back')
   await tid('X6-back')
+  // 폰이 잠금 화면 위로 띄울 때 넘기는 것
+  const overLock = (what) =>
+    page.evaluate((detail) => window.dispatchEvent(new CustomEvent('dana:demoLock', { detail })), what)
+  await page.clock.setFixedTime(new Date('2026-12-04T12:30:00+09:00'))
+  await overLock(
+    await page.evaluate(async () => {
+      const { store, app } = window.__danaDemo
+      return (await store.doses('2026-12-04', app.me)).find((d) => d.plannedAt.includes('T12:30')).id
+    }),
+  )
+  await page.waitForTimeout(300)
+  await shot('E2L')
+  await overLock(null)
   await talk()
   await page.locator('.room-list button').first().click()
   await page.waitForTimeout(400)
@@ -1411,8 +1424,24 @@ await branch('E2·E2b·E3·E3w·E4·E5·E5m·E7·S5e', async () => {
   })
   await page.waitForTimeout(300)
   await shot('E5m')
-  // 딸 폰에서 본 같은 방
   await tid('E5-home')
+  // 30분 뒤 다시 여쭤보기
+  await page.clock.setFixedTime(new Date('2026-12-04T14:35:00+09:00'))
+  const painId = await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    return (await store.select('symptom_record', { person_id: app.me }))[0].id
+  })
+  await overLock(`recheck:${painId}:1`)
+  await page.waitForTimeout(300)
+  await shot('E2rL')
+  await overLock(null)
+  await talk()
+  await page.locator('.room-list button').first().click()
+  await page.waitForTimeout(400)
+  await shot('E2r')
+  await page.clock.setFixedTime(new Date('2026-12-04T14:05:00+09:00'))
+  await page.locator('.screen .back, [aria-label="뒤로"]').first().click()
+  // 딸 폰에서 본 같은 방
   await page.evaluate(async () => {
     const { store, app } = window.__danaDemo
     const mom = app.me

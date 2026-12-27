@@ -17,3 +17,9 @@ export function saysPain(who: string, place: string): string {
   if (!place || place === '그 밖') return `${josa(who, '가')} 몸이 불편하대요`
   return `${josa(who, '가')} ${josa(place, '가')} ${BODY.has(place) ? '아프대요' : '심하대요'}`
 }
+
+/** E2r 다시 여쭤보기 '아까 머리가 아프셨죠.' */
+export function wasHurt(place: string): string {
+  if (!place || place === '그 밖') return '아까 몸이 불편하셨죠.'
+  return `아까 ${josa(place, '가')} ${BODY.has(place) ? '아프셨죠' : '심하셨죠'}.`
+}

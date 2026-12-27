@@ -9,7 +9,7 @@ import type { Row } from '../bridge/core'
 import { SHORT_MIN } from '../data/lasted'
 import { isRisky, riskSent, useFamily, useSendRisk } from '../data/riskNews'
 import { shown } from '../data/rows'
-import { minutesLabel, setting } from '../data/settings'
+import { setting } from '../data/settings'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
 import { PlaceIcon } from '../ui/elderIcons'
@@ -17,6 +17,7 @@ import { ICONS, Screen } from '../ui/kit'
 import { Listen } from '../ui/Listen'
 import { WORDS } from './Body'
 import { CallFamily } from './ElderHome'
+import { againText } from './ElderRoom'
 import { LineSvg } from './HomeCards'
 import { SickCard } from './SickCard'
 
@@ -27,13 +28,19 @@ const TALK = 'M5 5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4 4v-4H5a2 2 0 0 1-2-2V7
 
 /**
  * 어르신 화면의 아픈 곳 기록(명세 E3 · E3w · E4 · E5 · E5m · E7): 어디 → 얼마나, 두 번 누르면 바로 저장된다.
+ * still: 다시 여쭤보기에 '아직 아파요'라고 한 처음 기록 — 그 곳의 E4부터 새 기록을 적는다.
  * 시작은 지금으로 적고, 저장 뒤 [고치기]는 같은 기록의 세기를 바꾼다
  */
-export function ElderSick(props: { onBack: () => void; onHome: () => void; phones: () => void }) {
+export function ElderSick(props: { still?: Row | null; onBack: () => void; onHome: () => void; phones: () => void }) {
   const app = useApp()
   const me = app.me!
-  const places = useRows('symptom_place', { person_id: me }, 'sort_order').filter(shown)
-  const [place, setPlace] = useState<Row | null>(null)
+  const all = useRows('symptom_place', { person_id: me }, 'sort_order')
+  const places = all.filter(shown)
+  const [picked, setPlace] = useState<Row | null>(null)
+  const { still } = props
+  const place =
+    picked ??
+    (still && (all.find((p) => p.id === still.place_id) ?? { id: String(still.place_id), name: still.place_name }))
   const [recordId, setRecordId] = useState<string | null>(null)
   const [fixing, setFixing] = useState(false)
   const [fail, setFail] = useState(false)
@@ -84,7 +91,7 @@ export function ElderSick(props: { onBack: () => void; onHome: () => void; phone
         place={place}
         fail={fail}
         onPick={pick}
-        onBack={() => (fixing ? setFixing(false) : setPlace(null))}
+        onBack={() => (fixing ? setFixing(false) : still ? props.onBack() : setPlace(null))}
         call={call()}
       />
     )
@@ -190,7 +197,9 @@ function Saved(props: {
   const app = useApp()
   const family = useFamily(app.me)
   const rec = useRows('symptom_record', { id: props.recordId })[0]
-  const sent = riskSent(useRows('chat_message', { person_id: app.me }, 'created_at desc', 50), props.recordId)
+  const msgs = useRows('chat_message', { person_id: app.me }, 'created_at desc', 50)
+  const recent = useRows('symptom_record', { person_id: app.me }, 'created_at desc', 20)
+  const sent = riskSent(msgs, props.recordId)
   const [card, setCard] = useState(false)
   const level = Number(rec?.severity ?? 0)
   // 알린 뒤 세기를 낮춰 고쳐도 가족은 이미 받았으므로 알린 화면 그대로
@@ -220,12 +229,7 @@ function Saved(props: {
           : null
   const head = failed ? '이 폰에 기록했어요' : '기록했어요'
   const what = `${String(rec.place_name)} · ${sev(rec)}`
-  const again =
-    level >= setting('risk_adult_from') && !failed
-      ? `${setting('elder_recheck_choices')
-          .map((m) => `${minutesLabel(m)} 뒤`)
-          .join('와 ')}에 다시 여쭤볼게요`
-      : ''
+  const again = failed ? '' : againText(rec, app.me!, recent, msgs)
   const home = (
     <button className={risky ? 'btn eld-btn' : 'btn eld-btn primary'} data-testid="E5-home" onClick={props.onHome}>
       홈으로

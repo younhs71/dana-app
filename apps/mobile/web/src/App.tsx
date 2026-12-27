@@ -20,6 +20,7 @@ import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmFull } from './screens/AlarmFull'
+import { ElderPainAlarm, isPainAlarm } from './screens/ElderAlarm'
 import { MedHistory, TimeEdit } from './screens/MedEdit'
 import { AlarmSettings, FamilyList, MyInfo, PersonAlarm } from './screens/Settings'
 import { AccountScreen } from './screens/Account'
@@ -71,6 +72,7 @@ import { useBack } from './ui/back'
 import { markSynced } from './app/lastSync'
 import { setPersonMotion } from './ui/look'
 import { AppLock } from './ui/lock'
+import type { Row } from './bridge/core'
 import type { Tab } from './ui/kit'
 
 const WEB_VERSION = Number(import.meta.env.VITE_WEB_VERSION || 0)
@@ -279,7 +281,13 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   // B3 N2: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
   const [lockOcc, setLockOcc] = useState<string | null>(null)
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
+    if (!Capacitor.isNativePlatform()) {
+      // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 폰이 넘길 것을 화면이 대신 받는다
+      if (!/[?&]demo\b/.test(window.location.search)) return
+      const show = (e: Event) => setLockOcc((e as CustomEvent<string>).detail)
+      window.addEventListener('dana:demoLock', show)
+      return () => window.removeEventListener('dana:demoLock', show)
+    }
     const take = () => {
       if (document.visibilityState === 'hidden') return
       DanaCore.lockAlarm()
@@ -301,6 +309,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   }, [])
   // 2차 G7: 아픈 곳 기록(S1)은 화면을 넘기지 않고 지금 화면 위 아래 시트로
   const [symptom, setSymptom] = useState(false)
+  // 어르신 화면의 '아직 아파요': 그 기록의 곳 그대로 정도만 다시 고른다(E4)
+  const [still, setStill] = useState<Row | null>(null)
   const [pending, donePending] = usePendingDoc(Boolean(app.me) && !props.firstTime)
   const [who, setWho] = useState(false)
   // 공지 줄: 글 안 링크가 정해진 앱 화면이면 그 화면으로(MN1 새 약 · X3 가족 · X14c 다시 동의), 아니면 공지 보기(X17a)
@@ -339,16 +349,26 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     back()
     return true
   }, 0)
+  const sickDone = () => {
+    setSymptom(false)
+    setStill(null)
+  }
+  const stillHurts = (record: Row) => {
+    setStill(record)
+    setSymptom(true)
+  }
   // 어르신 화면은 시트 대신 화면을 바꿔 두 단계로 적는다(E3)
   const elderSick = symptom && elder && (
     <ElderSick
-      onBack={() => setSymptom(false)}
+      key={still?.id}
+      still={still}
+      onBack={sickDone}
       onHome={() => {
-        setSymptom(false)
+        sickDone()
         setStack(HOME)
       }}
       phones={() => {
-        setSymptom(false)
+        sickDone()
         open({ name: 'phones' })
       }}
     />
@@ -387,7 +407,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           }}
         />
       )}
-      {lockOcc && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
+      {lockOcc && !isPainAlarm(lockOcc) && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
+      {lockOcc && isPainAlarm(lockOcc) && elder && (
+        <ElderPainAlarm key={lockOcc} id={lockOcc} onClose={() => setLockOcc(null)} onStill={stillHurts} />
+      )}
     </>
   )
   function renderRoute() {
@@ -521,6 +544,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               onBack={back}
               addMed={() => open({ name: 'add' })}
               go={go}
+              stillHurts={stillHurts}
               openBundle={(id) => open({ name: 'bundle', id })}
               openTime={(ids) => open({ name: 'timeEdit', ids })}
               openSheet={(visit) => open({ name: 'visitSheet', visit })}

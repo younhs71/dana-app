@@ -97,6 +97,34 @@ class DoseRepo(private val d: DanaDb) {
         }
     }
 
+    /**
+     * 어르신 화면의 다시 여쭤보기(E2rL): 본인이 적은 [from]단계 이상 기록 뒤 [mins]분. 규칙은 AlarmRules.elderAsks.
+     * 이어 적은 기록을 가려내려면 세기를 낮춰 고친 처음 기록도 봐야 해서 최근 기록을 모두 읽고 나중에 거른다
+     */
+    fun elderAsks(person: String, from: Int, mins: List<Int>): List<AlarmRules.PainAsk> {
+        val answers = d.db.query(
+            "SELECT subject_key, created_at FROM chat_message WHERE person_id = ? AND kind = 'recorded_line' " +
+                "AND subject_key LIKE 'recheck:%' AND deleted_at IS NULL",
+            arrayOf(person)
+        ).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) to c.getLong(1) else null }.toList() }
+        val strong = mutableSetOf<String>()
+        val records = d.db.query(
+            "SELECT id, place_id, created_at, severity FROM symptom_record WHERE person_id = ? AND entered_by = ? " +
+                "AND entered_via = 'self' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20",
+            arrayOf(person, person)
+        ).use { c ->
+            generateSequence {
+                if (!c.moveToNext()) {
+                    null
+                } else {
+                    if (!c.isNull(3) && c.getInt(3) >= from) strong += c.getString(0)
+                    AlarmRules.PainRecord(c.getString(0), c.getString(1), c.getLong(2))
+                }
+            }.toList()
+        }
+        return AlarmRules.elderAsks(records, answers, mins).filter { it.record in strong }
+    }
+
     fun recheckOpen(person: String, record: String, k: Int): Boolean = d.db.query(
         "SELECT count(*) FROM chat_message WHERE person_id = ? AND subject_key IN (?, ?) AND deleted_at IS NULL",
         arrayOf(person, "recheck:$record:$k", "recheck:$record:done")

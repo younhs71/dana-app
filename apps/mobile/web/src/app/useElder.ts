@@ -1,3 +1,4 @@
+import { localGet, localSet } from '../data/localPrefs'
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { saveMyLook } from '../data/personLook'
 import { setLook, useLook } from '../ui/look'
@@ -32,6 +33,13 @@ export function useElderRoot(elder: boolean): void {
     if (!elder) return
     document.documentElement.dataset.elder = ''
     return () => void delete document.documentElement.dataset.elder
+  }, [elder])
+  // 폰 알람이 읽는 표시. 바뀔 때만 적는다(적으면 폰이 알람을 다시 건다). 옛 APK는 이 열쇠를 몰라 그대로 지나간다
+  useEffect(() => {
+    void (async () => {
+      const v = elder ? '1' : '0'
+      if (((await localGet('elder')) ?? '0') !== v) await localSet('elder', v)
+    })().catch(() => undefined)
   }, [elder])
 }
 

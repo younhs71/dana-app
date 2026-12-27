@@ -55,6 +55,11 @@ import {
   ElderDose,
   ElderDoseFoot,
   ElderPain,
+  ElderPainAnswer,
+  ElderPainAsk,
+  ElderPainFoot,
+  againText,
+  painAskText,
   ElderQuietFoot,
   FamilySays,
   Mine,
@@ -62,6 +67,7 @@ import {
   Stamp,
 } from './ElderRoom'
 import { ElderRisk, elderRisk } from './ElderRisk'
+import { answerElder, elderAnswers, elderAsk, isElderCheck } from '../data/elderCheck'
 import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, painCheckOf } from '../data/painCheck'
 
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -124,6 +130,8 @@ export function ChatRoom(props: {
   onBack: () => void
   addMed: () => void
   go: (to: ScenarioGo) => void
+  /** 어르신 화면: 다시 여쭤보기에 '아직 아파요' → 그 곳의 정도를 다시 고르기 */
+  stillHurts?: (record: Row) => void
   openBundle?: (id: string) => void
   /** SC03 시간 바꾸기 → M7(그 일정의 시각 카드) */
   openTime?: (scheduleIds: string[]) => void
@@ -411,6 +419,8 @@ export function ChatRoom(props: {
     symptomsToday.map((r) => r.id),
     app.tick,
   )
+  // 다시 여쭤보기는 자정을 넘긴 기록에도 이어진다
+  const recentPain = useRows('symptom_record', { person_id: app.person }, 'created_at desc', 20)
   const painToday = symptomsToday.length
   // X5 '몸 상태 묻기'를 끄면 '지금은 괜찮아요?'도 묻지 않는다
   const myPs = useRows('person_setting', app.person ? { person_id: app.person } : null)[0]
@@ -476,9 +486,19 @@ export function ChatRoom(props: {
   // E2 · E2b 어르신 대화방: 가장 늦게 물은 약부터 답하고, 물음이 없으면 큰 단추 둘
   const due = elder ? byPlanned(doses).filter((d) => answerable(d, now)) : []
   const ask = due[due.length - 1]
+  // E2r 다시 여쭤보기: 약에 먼저 답하고 나서 단추가 나온다
+  const painAsk = elder ? elderAsk(app.me!, recentPain, rawMsgs, now) : null
   if (elder)
     foot = ask ? (
-      <ElderDoseFoot dose={ask} many={due.length > 1} />
+      <ElderDoseFoot dose={ask} many={due.length > 1 || Boolean(painAsk)} />
+    ) : painAsk ? (
+      <ElderPainFoot
+        onAnswer={async (better) => {
+          await answerElder(app.store, { ...painAsk, me: app.me!, better })
+          app.bump()
+          if (!better) props.stillHurts?.(painAsk.record)
+        }}
+      />
     ) : (
       <ElderQuietFoot sick={() => props.go('symptom')} />
     )
@@ -601,7 +621,12 @@ export function ChatRoom(props: {
       .filter((m) => !(self && alarmOk && m.scenario_code === 'SC12' && m.state === 'open'))
       .filter(
         (m) =>
-          !isMediaNote(m) && !isPainCheck(m) && shown(m) && !staleNoRecord(m) && lineVisible(m, app.me, app.person),
+          !isMediaNote(m) &&
+          !isPainCheck(m) &&
+          !(elder && isElderCheck(m)) &&
+          shown(m) &&
+          !staleNoRecord(m) &&
+          lineVisible(m, app.me, app.person),
       )
       .map((m) => ({
         at: Date.parse(String(m.created_at ?? '')) || 0,
@@ -636,7 +661,7 @@ export function ChatRoom(props: {
       node: (
         <>
           {elder && r.entered_by === app.me ? (
-            <ElderPain record={r} family={helpers} msgs={rawMsgs} />
+            <ElderPain record={r} family={helpers} again={againText(r, app.me!, recentPain, rawMsgs)} msgs={rawMsgs} />
           ) : (
             <div className="line sym" data-testid="C2-symptom-line">
               {symptomLine(r)}
@@ -651,8 +676,20 @@ export function ChatRoom(props: {
       ),
     })
   }
+  // E2r 어르신 화면은 4단계부터 30분 · 1시간 물음만(아래 '지금은 괜찮아요?'는 나오지 않는다)
+  if (elder) {
+    for (const r of recentPain)
+      for (const a of elderAnswers(r, rawMsgs))
+        items.push({
+          at: Date.parse(String(a.at)) || 0,
+          day: localDay(a.at),
+          key: `again-${a.id}`,
+          node: <ElderPainAnswer record={r} at={a.at} answer={a.answer} />,
+        })
+    if (painAsk) items.push({ at: painAsk.at, day: todayIso(), key: 'again-ask', node: <ElderPainAsk ask={painAsk} /> })
+  }
   // 30분쯤 뒤 '지금은 괜찮아요?'(내 방만). 답 안 한 것은 가장 최근 기록 하나만 물어 쌓이지 않게
-  if (self && bodyAskOf(myPs?.body_ask ?? myDs?.body_ask)) {
+  if (self && !elder && bodyAskOf(myPs?.body_ask ?? myDs?.body_ask)) {
     let asked = false
     const latest = [...symptomsToday].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
     for (const r of latest) {
@@ -870,13 +907,19 @@ export function ChatRoom(props: {
   if (elder)
     return (
       <Screen
-        id={ask ? 'E2' : 'E2b'}
+        id={ask ? 'E2' : painAsk ? 'E2r' : 'E2b'}
         className="chat-screen elder"
         lead={<Face />}
         title={title}
         right={
           <Listen
-            text={ask ? doseAsk(slotName(ask)) : (spoken ?? '몸이 불편하시면 아래 단추를 눌러 주세요')}
+            text={
+              ask
+                ? doseAsk(slotName(ask))
+                : painAsk
+                  ? painAskText(painAsk.record)
+                  : (spoken ?? '몸이 불편하시면 아래 단추를 눌러 주세요')
+            }
             testid="E2-listen"
           />
         }

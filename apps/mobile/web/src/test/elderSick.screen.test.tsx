@@ -9,7 +9,9 @@ import { noteSwitches } from '../app/switches'
 import { familyOf, localGet, ownPhoneOf, saveFamily } from '../data/localPrefs'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
+import { AlarmFull } from '../screens/AlarmFull'
 import { ChatRoom } from '../screens/ChatRoom'
+import { ElderPainAlarm } from '../screens/ElderAlarm'
 import { DEFAULT_LOOK, setLook } from '../ui/look'
 import { setTextSize } from '../ui/textSize'
 import { makeCtx, renderWith, type Ctx } from './render'
@@ -461,5 +463,165 @@ describe('S5e 보호자 폰', () => {
     expect(familyOf(await raw(), mom).map((f) => f.name)).toEqual(['아버지'])
     await saveFamily(mom, [])
     expect(ownPhoneOf(await raw(), mom)).toBe('01033334444')
+  })
+})
+
+describe('E2r · E2rL 다시 여쭤보기', () => {
+  const at = (h: number, m: number) => vi.setSystemTime(new Date(2026, 11, 4, h, m))
+  /** 14:05에 적은 머리 기록 */
+  const wrote = async (over: Record<string, unknown> = {}) => {
+    const head = (await ctx.store.select('symptom_place', { person_id: me })).find((p) => p.name === '머리')!
+    const rid = newId()
+    const iso = new Date(2026, 11, 4, 14, 5).toISOString()
+    await ctx.store.write('symptom_record', {
+      id: rid,
+      person_id: me,
+      place_id: head.id,
+      place_name: '머리',
+      severity: 4,
+      severity_word: 'a4',
+      started_at: iso,
+      created_at: iso,
+      duration_min: 5,
+      local_date: todayIso(),
+      entered_by: me,
+      entered_via: 'self',
+      ...over,
+    })
+    return rid
+  }
+  const answers = async () =>
+    (await ctx.store.select('chat_message', { person_id: me }))
+      .map((m) => String(m.subject_key ?? ''))
+      .filter((k) => k.startsWith('recheck:'))
+  const elderRoom = async (stillHurts = vi.fn()) => {
+    renderWith(<ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={vi.fn()} stillHurts={stillHurts} />, ctx, me, me)
+    await flush(150)
+    return stillHurts
+  }
+
+  it('UT-ELD-E2r-01 · 02: 30분 뒤 묻고, 나아졌어요면 끝난 시각이 남고 더 묻지 않는다', async () => {
+    const rid = await wrote()
+    at(14, 34)
+    await elderRoom()
+    expect(id('screen-E2b').textContent).toContain('30분 뒤와 1시간 뒤에 다시 여쭤볼게요')
+    cleanup()
+    at(14, 35)
+    await elderRoom()
+    expect(id('screen-E2r').textContent).toContain('아까 머리가 아프셨죠.지금은 좀 어떠세요?')
+    await tap('E2r-better')
+    expect(await answers()).toEqual([`recheck:${rid}:done`])
+    expect((await records(ctx, me))[0].duration_min).toBe(30)
+    expect(id('E2r-answered').textContent).toContain('나아졌어요')
+    cleanup()
+    at(15, 6)
+    await elderRoom()
+    expect(id('screen-E2b')).toBeTruthy()
+  })
+
+  it('답이 없으면 1시간에 한 번 더 묻고, 그 뒤에는 지나간다', async () => {
+    const rid = await wrote()
+    at(15, 6)
+    const still = await elderRoom()
+    await tap('E2r-still')
+    expect(await answers()).toEqual([`recheck:${rid}:2`])
+    expect(still.mock.calls[0][0].id).toBe(rid)
+    expect(id('screen-E2b')).toBeTruthy()
+    cleanup()
+    await ctx.store.write('chat_message', { id: (await ctx.store.select('chat_message', { subject_key: `recheck:${rid}:2` }))[0].id }, { delete: true }) // prettier-ignore
+    at(17, 10)
+    await elderRoom()
+    expect(id('screen-E2b')).toBeTruthy()
+  })
+
+  it('UT-ELD-E2rL-04: 아직 아파요면 그 곳의 E4부터, 이어 적은 기록은 처음 기록에서 1시간에 한 번만', async () => {
+    const rid = await wrote()
+    at(14, 36)
+    await shell(ctx, me)
+    await tap('tab-C7')
+    await act(async () => void fireEvent.click(document.querySelector('.room-list button')!))
+    await flush(150)
+    await tap('E2r-still')
+    expect(id('screen-E4').textContent).toContain('머리가 얼마나 아프세요?')
+    await tap('E4-5')
+    expect(await records(ctx, me)).toHaveLength(2)
+    expect(id('screen-E5m').textContent).toContain('오후\u00a03:05에 한 번 더 여쭤볼게요')
+    cleanup()
+    at(15, 6)
+    await elderRoom()
+    await tap('E2r-better')
+    expect(await answers()).toEqual([`recheck:${rid}:1`, `recheck:${rid}:done`])
+    expect(id('screen-E2b')).toBeTruthy()
+    cleanup()
+    at(15, 40)
+    await elderRoom()
+    expect(id('screen-E2b')).toBeTruthy()
+  })
+
+  it.each([
+    ['3단계', { severity: 3 }],
+    ['UT-ELD-E2rL-07 가족이 대신 적음', { entered_by: 'g1', entered_via: 'guardian' }],
+  ])('%s 기록에는 묻지 않는다', async (_, over) => {
+    await wrote(over)
+    at(14, 40)
+    await elderRoom()
+    expect(id('screen-E2b')).toBeTruthy()
+    expect(id('screen-E2b').textContent).not.toContain('다시 여쭤볼게요')
+    expect(screen.queryByText('지금은 괜찮아요?')).toBeNull()
+  })
+
+  it('UT-ELD-E2r-03: 보통 화면은 지금 물음 그대로', async () => {
+    await wrote()
+    setLook({ ...DEFAULT_LOOK })
+    saveElderAnswer('normal')
+    at(14, 40)
+    await elderRoom()
+    expect(screen.getByText('지금은 괜찮아요?')).toBeTruthy()
+    none('E2r-better')
+  })
+
+  const alarm = async (key: string, still = vi.fn()) => {
+    const close = vi.fn()
+    renderWith(<ElderPainAlarm id={key} onClose={close} onStill={still} />, ctx, me, me)
+    await flush(120)
+    return { close, still }
+  }
+  it('UT-ELD-E2rL-01 · 03: 잠금 화면 위 물음에 답하면 대화방 물음도 끝난다', async () => {
+    const rid = await wrote()
+    at(14, 35)
+    const { close, still } = await alarm(`recheck:${rid}:1`)
+    expect(id('screen-E2rL').textContent).toContain('2:35')
+    expect(id('screen-E2rL').textContent).toContain('12월 4일 금요일')
+    expect(id('screen-E2rL').textContent).toContain('오후 2:05 · 머리 · 매우 심함 4/5')
+    await tap('E2rL-better')
+    expect(close).toHaveBeenCalled()
+    expect(still).not.toHaveBeenCalled()
+    expect(await answers()).toEqual([`recheck:${rid}:done`])
+    cleanup()
+    // 이미 나아졌다고 했으면 늦게 온 물음은 바로 닫힌다
+    expect((await alarm(`recheck:${rid}:2`)).close).toHaveBeenCalled()
+  })
+
+  it('UT-ELD-E2L-01: 어르신 약 알람은 세 단추, 15분은 다시 알림 간격', async () => {
+    await med(ctx, me, '14:05', ['A약', 'B약'])
+    const [dose] = await ctx.store.doses(todayIso(), me)
+    renderWith(<AlarmFull occurrenceId={dose.id} onClose={vi.fn()} />, ctx, me, me)
+    await flush(120)
+    const text = id('screen-E2L').textContent
+    expect(text).toContain('약 드실 시간이에요')
+    expect(text).toContain('A약 1정 · B약 1정')
+    await tap('E2L-later')
+    const [o] = await ctx.store.select('dose_occurrence', { id: dose.id })
+    expect(o.status).toBe('postponed')
+    expect(Date.parse(String(o.moved_at))).toBe(new Date(2026, 11, 4, 14, 20).getTime())
+  })
+
+  it('UT-ELD-E2L-05: 보통 화면은 지금 알람 그대로', async () => {
+    await med(ctx, me, '14:05')
+    saveElderAnswer('normal')
+    const [dose] = await ctx.store.doses(todayIso(), me)
+    renderWith(<AlarmFull occurrenceId={dose.id} onClose={vi.fn()} />, ctx, me, me)
+    await flush(120)
+    expect(id('screen-N2')).toBeTruthy()
   })
 })

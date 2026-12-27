@@ -59,6 +59,45 @@ object AlarmRules {
     fun scheduleAgain(againOn: Boolean, planned: Long, againMs: Long, now: Long): Boolean =
         againOn && planned + againMs > now
 
+    /** 어르신 화면 약 알림의 단추 '15분 뒤에' · '1시간 뒤에' */
+    fun laterText(minutes: Int): String = if (minutes % 60 == 0) "${minutes / 60}시간 뒤에" else "${minutes}분 뒤에"
+
+    /** 어르신 화면에서 본인이 적은, 세기가 기준 이상인 아픈 곳 기록([at] 적은 때 ms) */
+    data class PainRecord(val id: String, val place: String, val at: Long)
+
+    /** 다시 여쭤보기 [k]번째([at] 울릴 때 ms) */
+    data class PainAsk(val record: String, val k: Int, val at: Long)
+
+    /** '아직 아파요' 뒤 이 안에 같은 곳을 다시 적으면 이어 적은 것 */
+    private const val FOLLOW_MS = 10 * 60_000L
+
+    /**
+     * E2rL 다시 여쭤보기: 처음 기록에서 [mins]분 뒤마다. 나아졌다고 했으면 없고, 답한 차례 뒤 것만 남는다.
+     * '아직 아파요' 뒤에 이어 적은 기록에서는 새로 시작하지 않는다.
+     * [answers]는 chat_message 열쇠('recheck:{기록}:{차례}' · 'recheck:{기록}:done')와 답한 때.
+     * 화면(web data/elderCheck.ts)과 같은 규칙이라 같이 고친다
+     */
+    fun elderAsks(records: List<PainRecord>, answers: List<Pair<String, Long>>, mins: List<Int>): List<PainAsk> {
+        val said = answers.mapNotNull { (key, at) ->
+            key.split(':').takeIf { it.size == 3 }?.let { Triple(it[1], it[2], at) }
+        }
+        return records.filterNot { r ->
+            records.any { first ->
+                first.id != r.id &&
+                    first.place == r.place &&
+                    said.any { (id, turn, at) -> id == first.id && turn != "done" && r.at - at in 0..FOLLOW_MS }
+            }
+        }.flatMap { r ->
+            val turns = said.filter { it.first == r.id }.map { it.second }
+            val last = turns.mapNotNull { it.toIntOrNull() }.maxOrNull() ?: 0
+            if ("done" in turns) {
+                emptyList()
+            } else {
+                mins.mapIndexed { i, m -> PainAsk(r.id, i + 1, r.at + m * 60_000L) }.filter { it.k > last }
+            }
+        }
+    }
+
     /** K-01 하루 한 번 다시 거는 시각 */
     private val KEEP_TIME: LocalTime = LocalTime.of(3, 10)
 
