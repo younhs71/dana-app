@@ -6,15 +6,16 @@ import { roleLabel, type CmPerson } from './parts'
 
 /** 대화방 부품(와이어프레임 B4 v4.103 CM4 · CM5 · CM5e · CM9). 받은 값만 그린다. */
 
-/** 공감 다섯 가지. 순서 = 고르는 줄의 순서 */
+/** 공감 다섯 가지. 순서 = 고르는 줄의 순서, id = 데이터 사전 cm_reaction.code */
 export const REACTIONS = [
-  { id: 'heart', label: '공감해요' },
-  { id: 'hug', label: '토닥토닥' },
-  { id: 'drop', label: '같이 슬퍼요' },
-  { id: 'leaf', label: '고마워요' },
-  { id: 'star', label: '응원해요' },
-] as const satisfies readonly { id: CmIconName; label: string }[]
+  { id: 'feel', icon: 'heart', label: '공감해요' },
+  { id: 'pat', icon: 'hug', label: '토닥토닥' },
+  { id: 'sad', icon: 'drop', label: '같이 슬퍼요' },
+  { id: 'thanks', icon: 'leaf', label: '고마워요' },
+  { id: 'cheer', icon: 'star', label: '응원해요' },
+] as const satisfies readonly { id: string; icon: CmIconName; label: string }[]
 export type ReactionId = (typeof REACTIONS)[number]['id']
+const reactionOf = (id: ReactionId) => REACTIONS.find((r) => r.id === id) ?? REACTIONS[0]
 
 /** 길게 누르는 시간 */
 const HOLD_MS = 450
@@ -106,10 +107,10 @@ export function Bubble(props: {
               <button
                 key={r.id}
                 className={r.mine ? 'on' : undefined}
-                aria-label={`${REACTIONS.find((x) => x.id === r.id)?.label} ${r.count}명`}
+                aria-label={`${reactionOf(r.id).label} ${r.count}명`}
                 onClick={props.onReactions}
               >
-                <CmIcon name={r.id} size={14} />
+                <CmIcon name={reactionOf(r.id).icon} size={14} />
                 {r.count}
               </button>
             ))}
@@ -152,7 +153,7 @@ export function ReactionPicker(props: { value: ReactionId | null; onPick: (v: Re
           onClick={() => props.onPick(props.value === r.id ? null : r.id)}
         >
           <i>
-            <CmIcon name={r.id} size={24} />
+            <CmIcon name={r.icon} size={24} />
           </i>
           {r.label}
         </button>

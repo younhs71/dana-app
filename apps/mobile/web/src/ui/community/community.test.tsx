@@ -146,7 +146,7 @@ describe('대화 부품 (UT-CM9-01 · UT-CM9r-01)', () => {
   it('내 말에는 이름과 얼굴이 없고, 답글은 원래 말로 간다', () => {
     const quote = { nickname: '도토리', text: '첫 입원 때', onClick: vi.fn() }
     const { container } = render(
-      <Bubble time="10:22" quote={quote} reactions={[{ id: 'heart', count: 3 }]}>
+      <Bubble time="10:22" quote={quote} reactions={[{ id: 'feel', count: 3 }]}>
         서류를 나눠 갔어요
       </Bubble>,
     )
@@ -157,11 +157,11 @@ describe('대화 부품 (UT-CM9-01 · UT-CM9r-01)', () => {
   })
   it('공감은 한 가지만, 고른 것을 다시 누르면 거둔다', () => {
     const pick = vi.fn()
-    render(<ReactionPicker value="heart" onPick={pick} />)
+    render(<ReactionPicker value="feel" onPick={pick} />)
     expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1)
     fireEvent.click(screen.getByText('응원해요'))
     fireEvent.click(screen.getByText('공감해요'))
-    expect(pick.mock.calls).toEqual([['star'], [null]])
+    expect(pick.mock.calls).toEqual([['cheer'], [null]])
   })
   it('빈 말이나 보내는 중에는 보내기가 꺼지고, 댓글 칸에는 ＋와 이모티콘이 없다', () => {
     const base = { onChange: noop, onSend: vi.fn() }
