@@ -285,6 +285,8 @@ class SupportTicket(Base):
     purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     # 0053 오류 신고 자동 처리: 자동 처리용 메일을 보낸 때(비면 아직, 주기 작업이 보낸다)
     auto_mailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0075: 모임에서 온 물음이면 그 모임
+    cm_group_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"), nullable=True)
     # 0048 공통 4열
     created_by: Mapped[str | None] = _created_by()
     updated_by: Mapped[str | None] = _updated_by()
@@ -1488,6 +1490,130 @@ class CmWord(Base):
     kind: Mapped[str] = mapped_column(String(10))
     word: Mapped[str] = mapped_column(String(40))
     word_key: Mapped[str] = mapped_column(String(40), unique=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+# ── 경험 나눔(0075, COM-4) ──
+
+
+class CmPost(Base):
+    """겪은 이야기. 글 칸은 쓴 사람 열쇠로 암호화(E)하고, 지우면 비운다.
+
+    꼬리표(큰 묶음 · 환자/가족 · 병 이름 · 치료 상황)는 올릴 때의 값이다"""
+
+    __tablename__ = "cm_post"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    board_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_board.id"))
+    # 쓴 모임. 또래 글인지는 이 모임의 나이대로
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    topic: Mapped[str] = mapped_column(String(10))
+    role: Mapped[str] = mapped_column(String(10))
+    # all / patient 환자끼리만
+    audience: Mapped[str] = mapped_column(String(10), default="all")
+    title: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    situation: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    tried: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    outcome: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    again: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # 내 소개에서 '보여요'로 켠 사람만
+    shown_condition: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    shown_stage: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # 운영팀이 고른 글의 차례(큰 묶음마다 셋까지)
+    picked_ord: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    folded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmPostMark(Base):
+    """글 평가: helped 도움이 됐어요 / tried 나도 해 봤어요. 사람마다 각각 하나"""
+
+    __tablename__ = "cm_post_mark"
+
+    post_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_post.id"), primary_key=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), primary_key=True)
+    code: Mapped[str] = mapped_column(String(10), primary_key=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmComment(Base):
+    """댓글과 한 단계 답글"""
+
+    __tablename__ = "cm_comment"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    post_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_post.id"))
+    parent_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_comment.id"), nullable=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    body: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    folded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmNotice(Base):
+    """운영팀 글. place: room 대화방 맨 위 / share 경험 나눔 맨 위 / digest 모아 보기 / guide 공식 글 / rule 모임 약속.
+
+    scope: group 모임 하나 / board 큰 묶음 / all 모든 모임"""
+
+    __tablename__ = "cm_notice"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    scope: Mapped[str] = mapped_column(String(10))
+    scope_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), nullable=True)
+    place: Mapped[str] = mapped_column(String(10))
+    topic: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    title: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    checked_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    link_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmDigestItem(Base):
+    """모아 보기 글 안의 요약 한 덩어리"""
+
+    __tablename__ = "cm_digest_item"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    notice_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_notice.id"))
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
+    title: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmDigestPost(Base):
+    """요약과 원래 글 잇기"""
+
+    __tablename__ = "cm_digest_post"
+
+    item_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_digest_item.id"), primary_key=True)
+    post_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_post.id"), primary_key=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from . import daily_card, talk
+from . import daily_card, posts, talk
 
 
 def tick(db: Session) -> dict:
@@ -10,4 +10,5 @@ def tick(db: Session) -> dict:
         "cm_asked": daily_card.ask_today(db),
         "cm_lights_purged": daily_card.purge(db),
         "cm_messages_purged": talk.purge(db),
+        "cm_posts_purged": posts.purge(db),
     }

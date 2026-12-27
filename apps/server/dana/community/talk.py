@@ -15,8 +15,20 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .. import crypto, errors, knobs, rows
-from ..models import CmAskPost, CmGroup, CmHide, CmMember, CmMessage, CmProfile, CmReaction, CmRoom, CmSave, CmSticker
-from . import daily_card, entry, filter, lived, profile, seats, stage
+from ..models import (
+    CmAskPost,
+    CmComment,
+    CmGroup,
+    CmHide,
+    CmMember,
+    CmMessage,
+    CmProfile,
+    CmReaction,
+    CmRoom,
+    CmSave,
+    CmSticker,
+)
+from . import daily_card, entry, filter, lived, notices, profile, seats, stage
 from .people import TEEN, Who, today
 
 TEXT_MAX = 500
@@ -284,6 +296,8 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
         "keep_days": knobs.value(db, "cm_keep_days"),
         "kick_votes": knobs.value(db, "cm_kick_votes_max"),
         "since": rows.to_json("timestamptz", now - OVERLAP),
+        "notice": notices.room(db, g),
+        "rule": notices.rule(db, g),
         "question": None,
         "light": None,
         "asks": [],
@@ -352,7 +366,7 @@ def _touch(m: CmMessage) -> None:
     m.updated_at = rows.now()
 
 
-def _notice(db: Session, text: str) -> str | None:
+def notice(db: Session, text: str) -> str | None:
     """거르기 한 곳을 지난다. 막히면 저장하지 않고 끝낸다"""
     kinds = {h.kind for h in filter.check(db, text)}
     if filter.BLOCK in kinds:
@@ -360,13 +374,21 @@ def _notice(db: Session, text: str) -> str | None:
     return next((k for k in (filter.URGENT, filter.CARE) if k in kinds), None)
 
 
+def require_pace(db: Session, model: type[CmMessage] | type[CmComment], *mine: sa.ColumnElement[bool]) -> None:
+    """1분에 보내는 수(cm_burst_max). 말과 댓글이 함께 쓴다"""
+    q = sa.select(sa.func.count()).select_from(model)
+    if (db.scalar(q.where(model.created_at > rows.now() - timedelta(minutes=1), *mine)) or 0) >= knobs.value(
+        db, "cm_burst_max"
+    ):
+        raise errors.fail(errors.CM_TOO_FAST)
+
+
 def _pace(db: Session, m: CmMember, text: str) -> None:
     """도배 · 되풀이 · 새로 온 사람 하루 말 수. 까닭은 구분해 알리지 않는다(CMU0013 한 줄)"""
     now = rows.now()
     mine = sa.select(sa.func.count()).select_from(CmMessage).where(CmMessage.person_id == m.person_id)
     said = mine.where(CmMessage.kind != "system")
-    if (db.scalar(said.where(CmMessage.sent_at > now - timedelta(minutes=1))) or 0) >= knobs.value(db, "cm_burst_max"):
-        raise errors.fail(errors.CM_TOO_FAST)
+    require_pace(db, CmMessage, CmMessage.person_id == m.person_id, CmMessage.kind != "system")
     new_days = stage.value(db, "cm_new_days")
     if new_days and now < rows._aware(m.joined_at) + timedelta(days=new_days):
         day = daily_card.day_start(today())
@@ -450,7 +472,7 @@ def say(
     if question_id is not None:
         daily_card.require(db, question_id, s.group.age_band)
     _pace(db, s.member, text)
-    code = _notice(db, text) if text else None
+    code = notice(db, text) if text else None
     if lived_code is not None:
         lived.require(db, w, lived_code)
     m = add(
@@ -483,7 +505,7 @@ def edit(db: Session, group_id: str, w: Who, message_id: str, text: str) -> dict
     minutes = knobs.value(db, "cm_edit_min")
     if rows.now() > rows._aware(m.sent_at) + timedelta(minutes=minutes):
         raise errors.fail(errors.CM_EDIT_LATE, minutes=minutes)
-    m.notice_code = _notice(db, text)
+    m.notice_code = notice(db, text)
     m.body = crypto.encrypt(crypto.keys_for(db, w.person_id), "cm_message", "body", m.id, text)
     m.edited_at = rows.now()
     _touch(m)

@@ -73,11 +73,20 @@ def join(gid: uuid.UUID, body: JoinIn, actor: Actor = Depends(community_actor), 
     return out
 
 
+class LeaveIn(BaseModel):
+    posts: bool = False  # 이 모임에서 쓴 경험글도 지우기
+
+
 @router.post("/groups/{gid}/leave", status_code=204)
-def leave(gid: uuid.UUID, actor: Actor = Depends(community_actor), db: Session = Depends(get_db)) -> None:
+def leave(
+    gid: uuid.UUID,
+    body: LeaveIn | None = None,
+    actor: Actor = Depends(community_actor),
+    db: Session = Depends(get_db),
+) -> None:
     w = people.who(db, actor)
     with bypass(db):
-        entry.leave(db, str(gid), w.person_id)
+        entry.leave(db, str(gid), w.person_id, posts_too=body is not None and body.posts)
         db.flush()
     db.commit()
 

@@ -151,7 +151,7 @@ def join(db: Session, group: CmGroup, w: Who, consent_version: str) -> dict:
     return _seat_view(m)
 
 
-def leave(db: Session, group_id: str, person_id: str) -> None:
+def leave(db: Session, group_id: str, person_id: str, *, posts_too: bool = False) -> None:
     """나가기(CM4o): 자리를 비우고 동의를 거둔 줄을 남긴다. 소개는 다른 모임에서도 쓰므로 그대로"""
     seats.lock(db, group_id)
     m = member_of(db, group_id, person_id)
@@ -160,6 +160,10 @@ def leave(db: Session, group_id: str, person_id: str) -> None:
     if m.status == "muted":  # 멈춘 채 나갔다 다시 들어와 멈춤을 푸는 길을 막는다
         raise errors.fail(errors.CM_MUTED)
     m.status, m.room_id, m.wait_at = "left", None, None
+    if posts_too:
+        from . import posts
+
+        posts.remove_mine(db, group_id, person_id)
     db.add(
         CmConsent(
             person_id=person_id, group_id=group_id, text_version=CONSENT_VERSION, action="withdraw", at=rows.now()

@@ -51,6 +51,8 @@ PHOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
 
 # B4 v0.82 X12a · X13 · X11 분류
 QUESTION_CATS = ("use", "alarm", "family", "child", "privacy", "other")
+# 모임에서 온 물음(CM8q): 올리기 어려운 이야기 / 자료가 틀렸어요 / 처분을 다시 봐 주세요 / 그 밖에
+COMMUNITY_CATS = ("cm_hard", "cm_wrong", "cm_review", "other")
 BUG_CATS = ("alarm", "record", "family", "screen", "other")
 FAQ_CATS = ("start", "alarm", "record", "family", "child", "privacy")
 # 운영자에게 바로 알리는 신고 분류(NFR-REL-003)
@@ -152,6 +154,16 @@ def check_body(db: Session, body: str) -> None:
         raise errors.fail(errors.SUPPORT_BODY, db=db)
 
 
+def _require_group(db: Session, pid: str, group_id: str) -> None:
+    """들어가 본 적 있는 모임만 붙일 수 있다(내보내진 사람도 물을 수 있게 상태는 안 본다)"""
+    from .models import CmMember
+
+    with bypass(db):
+        mine = db.scalar(sa.select(CmMember.id).where(CmMember.group_id == group_id, CmMember.person_id == pid))
+    if mine is None:
+        raise errors.fail(errors.CM_NOT_MEMBER)
+
+
 def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
     """새 문의 · 신고. 같은 id가 다시 오면(폰 보낼 줄 재시도) 있는 것을 돌려준다"""
     tid = data["id"]
@@ -164,7 +176,14 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
         return get_own(db, pid, tid)
     check_body(db, data["body"])
     kind, cat = data["kind"], data["category"]
-    if cat not in (BUG_CATS if kind == "bug" else QUESTION_CATS):
+    group_id = data.get("cm_group_id")
+    cats: tuple[str, ...]
+    if group_id is not None:
+        _require_group(db, pid, group_id)
+        cats = COMMUNITY_CATS if kind == "question" else ()
+    else:
+        cats = BUG_CATS if kind == "bug" else QUESTION_CATS
+    if cat not in cats:
         raise errors.fail(errors.INVALID_REQUEST)
     photos = data.get("attachments") or []
     if len(photos) > knobs.value(db, "support_photo_max"):
@@ -192,6 +211,7 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
         created_at=now,
         updated_at=now,
         purge_at=now + timedelta(days=knobs.value(db, "support_keep_days")),
+        cm_group_id=group_id,
     )
     title = (data.get("title") or "").strip()
     if title:
