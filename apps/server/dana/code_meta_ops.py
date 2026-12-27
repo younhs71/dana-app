@@ -328,6 +328,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("chat", "대화방"),
             ("ticket", "문의"),
             ("server", "서버 상태"),
+            ("shared", "일정 겹침 건수"),
         ],
     ),
     "app.trail": (
