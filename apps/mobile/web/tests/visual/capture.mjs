@@ -1259,6 +1259,76 @@ await branch('S6', async () => {
   await shot('S6')
 })
 
+// ── 어르신 화면(MVP2 묶음 2 · B4 v4.91): 스위치를 켠 새 폰(맨 끝: 새로 열어 앞의 기록이 사라짐) ──
+await branch('E0·E1·E1a·E1b·E9·E1n·X6f', async () => {
+  await page.clock.setFixedTime(new Date('2026-12-04T10:00:00+09:00'))
+  await page.evaluate(() => {
+    localStorage.clear()
+    localStorage.setItem('dana.switches', '{"elder_ui":true}')
+  })
+  await fresh()
+  for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tid(x)
+  await page.getByTestId('OP2-year').fill('1948')
+  await tid('OP2-chip-female')
+  await tid('OP2-next')
+  await shot('E0')
+  for (const x of ['E0-start', 'OP7-unknown', 'MN1-later', 'OP5a-alone', 'O10-next']) await tid(x)
+  await page.waitForTimeout(400)
+  await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    const me = app.me
+    const id = () => crypto.randomUUID()
+    const row = async (table, r) => {
+      const v = { id: id(), person_id: me, ...r }
+      await store.write(table, v)
+      return v.id
+    }
+    for (const [slot, fixed_time] of [
+      ['morning', '08:30'],
+      ['lunch', '12:30'],
+      ['dinner', '18:30'],
+    ]) {
+      const bundle_id = await row('med_bundle', { kind: 'bundle', name: '약', status: 'active' })
+      const schedule_id = await row('dose_schedule', {
+        bundle_id,
+        slot,
+        fixed_time,
+        starts_date: '2026-12-01',
+        ends_date: null,
+      })
+      for (const name of ['A약', 'B약']) {
+        const medication_id = await row('medication', { bundle_id, name, amount: 1, unit: '정' })
+        await row('schedule_item', { schedule_id, medication_id, amount: 1 })
+      }
+    }
+    await row('care_link', { guardian_id: id(), guardian_name: '딸', permission: 'manage' })
+    await row('visit', { starts_at: '2026-12-11T01:00:00.000Z' })
+    for (const c of await store.select('consent', {})) await store.write('consent', { id: c.id, granted: true })
+    const [d] = (await store.doses('2026-12-04', me)).sort((a, b) => a.plannedAt.localeCompare(b.plannedAt))
+    await store.answer(d.id, 'taken', { personId: me, dose: d, me, takenAt: '2026-12-03T23:41:00.000Z' })
+    app.bump()
+  })
+  await page.waitForTimeout(400)
+  await shot('E1')
+  await page.clock.setFixedTime(new Date('2026-12-04T12:36:00+09:00'))
+  await page.evaluate(() => window.__danaDemo.app.bump())
+  await page.waitForTimeout(300)
+  await shot('E1a')
+  await tid('E1a-taken')
+  await shot('E1b')
+  await page.getByTestId('E1-fix').nth(1).click()
+  await page.waitForTimeout(300)
+  await shot('E9')
+  await tid('E9-not')
+  await shot('E1n')
+  await tid('tab-X1')
+  await page.getByRole('button', { name: /^화면/ }).first().click()
+  await page.waitForTimeout(200)
+  await tid('X6-size')
+  await tid('X6f-plus')
+  await shot('X6f')
+})
+
 await browser.close()
 console.log(`캡처 ${shots.length}장 → ${OUT}`)
 if (missed.length) console.error('찍지 못한 화면:\n' + missed.join('\n'))

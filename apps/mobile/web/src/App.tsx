@@ -49,6 +49,8 @@ import { KidRoom } from './screens/KidRoom'
 import { WhoRecord } from './screens/GuardianHome'
 import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
+import { ElderStart } from './screens/ElderStart'
+import { useElder, useElderAsk, useElderRoot, useSetLarge } from './app/useElder'
 import { useInviteDesk } from './screens/InviteDesk'
 import { waitFor, waiting } from './app/inviteWait'
 import { More } from './screens/More'
@@ -197,6 +199,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   // 12/19 희성님: 처음 안내 팝업(C7a)은 뺌. 처음 연 뒤 처음 누른 탭은 그대로 셈(지표 first_list_opened, 한 번만)
   const firstTab = useRef(props.firstTime)
   const needUpdate = useUpdateRequired()
+  useElderRoot(useElder().elder)
+  const askSize = useElderAsk(props.firstTime)
+  const setLarge = useSetLarge()
   // FR-PLT-005: 켤 때 판 정보를 한 번 받아(원격 스위치 · update_native) 최소 판 미만이면 X14a
   useEffect(() => {
     void getSupport()
@@ -350,6 +355,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   // X14c 바뀐 약관 다시 동의: 다시 동의가 필요한 판이 게시되면 다음 실행 때 한 번(멈춤 규칙은 파일럿 전, 화면 · API만)
   if (pending && 'tab' in route) return <ConsentFlow doc={pending} onDone={donePending} />
   if (desk.page) return desk.page
+  // E0 화면 크기 물음은 탭 화면에서만, 약 알람이 울리면 알람이 먼저
+  if (askSize && 'tab' in route && !lockOcc) return <ElderStart onPick={(v) => void setLarge(v === 'large')} />
   return (
     <>
       {renderRoute()}

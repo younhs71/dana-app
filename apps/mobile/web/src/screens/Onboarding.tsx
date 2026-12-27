@@ -26,6 +26,10 @@ import { MedNew, type IntroMeds } from './MedNew'
 import { Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
+import { applyLarge, elderAge, type LargePatch } from '../app/elder'
+import { elderUiOn } from '../app/switches'
+import { saveMyLook } from '../data/personLook'
+import { ElderStart } from './ElderStart'
 import { useBack } from '../ui/back'
 import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
 import { josa } from '../app/josa'
@@ -91,6 +95,7 @@ type Step =
   | 'OP1'
   | 'OP1s'
   | 'OP2'
+  | 'E0'
   | 'OP4'
   | 'OP7'
   | 'OP8'
@@ -275,6 +280,8 @@ export function Onboarding(props: {
   useEffect(() => {
     if (!adding) setLook({ view })
   }, [view, adding])
+  /** E0에서 고른 화면 크기: 사람을 만든 뒤 사람 설정에도 쓴다 */
+  const large = useRef<LargePatch | null>(null)
   const [introMeds, setIntroMeds] = useState<IntroMeds | null>(null)
   // 설계 v4.1 R-04 OG8: 알림 허락 결과(거절이면 OG10 알림 줄 '알림 꺼짐')
   const [guardNotif, setGuardNotif] = useState<boolean | null>(null)
@@ -573,6 +580,7 @@ export function Onboarding(props: {
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
       if (meds?.draft.meds.length)
         await writeMeds(target, meds).catch((e) => Promise.reject(new StepError('약 저장', e)))
+      if (!isOther && large.current) await saveMyLook(app.store, me, large.current)
       if (!adding) setLook({ view })
       app.setPerson(target)
       app.bump()
@@ -1358,10 +1366,16 @@ export function Onboarding(props: {
                 why="성별을 골라 주세요"
                 focus="op2-sex"
                 onClick={() => {
+                  const elder = !isOther && !adding && elderUiOn() && elderAge(year)
+                  // 어르신으로 크게 골랐다가 태어난 해를 고치면 보통으로
+                  if (!elder && large.current) {
+                    applyLarge(false)
+                    large.current = null
+                  }
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
                   setView(!isOther && stepAge ? 'step' : 'all')
                   // 명세 v4.21: OP5 삭제 — 병 이름(OP7)으로 바로
-                  go(needLegal ? 'OP4' : 'OP7')
+                  go(elder ? 'E0' : needLegal ? 'OP4' : 'OP7')
                 }}
               />
             }
@@ -1384,6 +1398,16 @@ export function Onboarding(props: {
               </p>
             )}
           </Screen>
+        )
+      case 'E0':
+        return (
+          <ElderStart
+            onBack={back}
+            onPick={(v) => {
+              large.current = applyLarge(v === 'large')
+              go('OP7')
+            }}
+          />
         )
       case 'OP4':
         return (

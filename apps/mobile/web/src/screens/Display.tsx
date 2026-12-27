@@ -2,13 +2,15 @@ import { Capacitor } from '@capacitor/core'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DanaCore } from '../bridge/core'
 import { appFeatures, useLocalPref } from '../data/localPrefs'
-import { Chips, Screen, Sheet } from '../ui/kit'
+import { Chips, Choice, Screen, Sheet } from '../ui/kit'
 import { CHARS, DEFAULT_LOOK, PALS, setLook, useLook, type Motion, type Night } from '../ui/look'
-import { getTextSize, setTextSize, type TextSize } from '../ui/textSize'
+import { asTextSize, getTextSize, setTextSize, type TextSize } from '../ui/textSize'
 import { Face } from '../ui/yeonami'
 import { nameOf, useApp, useCanWrite, useRows } from '../app/context'
 import { newId } from '../data/store'
-import { rememberPersonLook } from '../data/personLook'
+import { saveMyLook } from '../data/personLook'
+import { elderUiOn } from '../app/switches'
+import { useElder, useSetLarge } from '../app/useElder'
 import { useSetting } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 
@@ -22,30 +24,77 @@ export function Display(props: { onBack: () => void }) {
   return <MyDisplay onBack={props.onBack} />
 }
 
-/** 이 폰(본인)이 바꾼 글자 크기 · 크게 보기를 사람 설정에도 써 둔다(보호자 GM7에서 같은 값이 보이게, D-B6-05) */
-function useMirrorMine() {
-  const app = useApp()
-  const ps = useRows('person_setting', app.me ? { person_id: app.me } : null)[0]
-  return async (patch: { size?: TextSize; large?: boolean }) => {
-    if (!app.me) return
-    rememberPersonLook(patch)
-    try {
-      if (patch.size)
-        await app.store.write(
-          'person_setting',
-          ps ? { id: ps.id, text_size: patch.size } : { id: newId(), person_id: app.me, text_size: patch.size },
-        )
-      if (patch.large !== undefined) await app.store.write('person', { id: app.me, large_text: patch.large })
-    } catch {
-      // 서버에 못 써도 이 폰에는 이미 적용됨
-    }
-  }
+/** 어르신 화면 X6f의 단계 */
+const STEPS: [TextSize, string][] = [
+  ['normal', '보통'],
+  ['large', '115%'],
+  ['xlarge', '130%'],
+  ['xxlarge', '150%'],
+]
+const stepOf = (size: TextSize) =>
+  Math.max(
+    0,
+    STEPS.findIndex(([v]) => v === size),
+  )
+
+/** X6f 글자 크기 고르기(어르신 화면): 미리 보기로 고르고 [이 크기로 보기]를 눌러야 바뀐다 */
+function TextSizePick(props: { size: TextSize; onPick: (v: TextSize) => void; onBack: () => void }) {
+  const [i, setI] = useState(stepOf(props.size))
+  const [size, label] = STEPS[i]
+  return (
+    <Screen
+      id="X6f"
+      className="elder"
+      title="글자 크기"
+      onBack={props.onBack}
+      footer={
+        <button className="btn primary" data-testid="X6f-ok" onClick={() => props.onPick(size)}>
+          이 크기로 보기
+        </button>
+      }
+    >
+      <h2 className="eld-q">
+        편하게 읽을 수 있는
+        <br />
+        크기를 골라 주세요
+      </h2>
+      <div className="eld-card eld-size" data-pv={size} data-testid="X6f-preview">
+        <small>미리 보기</small>
+        <b>
+          아침 약을
+          <br />
+          드셨어요?
+        </b>
+      </div>
+      <div className="eld-steps">
+        <button aria-label="작게" data-testid="X6f-minus" disabled={i === 0} onClick={() => setI(i - 1)}>
+          −
+        </button>
+        <p>
+          <b aria-live="polite" data-testid="X6f-now">
+            {label}
+          </b>
+          <small>보통 · 115 · 130 · 150</small>
+        </p>
+        <button aria-label="크게" data-testid="X6f-plus" disabled={i === STEPS.length - 1} onClick={() => setI(i + 1)}>
+          +
+        </button>
+      </div>
+      <button className="btn eld-btn" data-testid="X6f-first" onClick={() => setI(stepOf('xlarge'))}>
+        처음 크기로
+      </button>
+      <p className="eld-hint">이 폰에만 적용돼요</p>
+    </Screen>
+  )
 }
 
 function MyDisplay(props: { onBack: () => void }) {
   const elderFrom = useSetting('elder_from_age')
   const look = useLook()
-  const mirror = useMirrorMine()
+  const app = useApp()
+  const { elder } = useElder()
+  const setLarge = useSetLarge()
+  const [sizing, setSizing] = useState(false)
   const [size, setSize] = useState<TextSize>(getTextSize())
   const [lockable, setLockable] = useState(false)
   const [note, setNote] = useState('')
@@ -60,6 +109,11 @@ function MyDisplay(props: { onBack: () => void }) {
     if (info?.secure) await DanaCore.setSecure({ on }).catch(() => undefined)
     await setCapture(on ? '1' : '0')
   }
+  function pickSize(v: TextSize) {
+    setTextSize(v)
+    setSize(v)
+    if (app.me) void saveMyLook(app.store, app.me, { size: v })
+  }
   // FR-PLT-008 처음 모습으로: 글자 크기 · 색 · 캐릭터 · 움직임 · 밤 · 크게 보기만(잠금 · 캡처 · 기록 · 알림은 그대로)
   function resetLook() {
     setLook({
@@ -67,11 +121,8 @@ function MyDisplay(props: { onBack: () => void }) {
       char: DEFAULT_LOOK.char,
       night: DEFAULT_LOOK.night,
       motion: DEFAULT_LOOK.motion,
-      large: DEFAULT_LOOK.large,
     })
-    setTextSize('normal')
-    setSize('normal')
-    void mirror({ size: 'normal', large: DEFAULT_LOOK.large })
+    void setLarge(DEFAULT_LOOK.large).then(() => pickSize('normal'))
     setReset(false)
     setDone('처음 모습으로 되돌렸어요')
   }
@@ -108,24 +159,37 @@ function MyDisplay(props: { onBack: () => void }) {
     </button>
   )
 
+  if (sizing)
+    return (
+      <TextSizePick
+        size={size}
+        onBack={() => setSizing(false)}
+        onPick={(v) => {
+          pickSize(v)
+          setSizing(false)
+        }}
+      />
+    )
   return (
     <Screen id="X6" title="화면" onBack={props.onBack}>
       <p className="section">글자</p>
-      <Chips
-        name="size"
-        options={[
-          { value: 'small', label: '작게' },
-          { value: 'normal', label: '보통' },
-          { value: 'large', label: '크게' },
-          { value: 'xlarge', label: '아주 크게' },
-        ]}
-        value={size}
-        onChange={(v: TextSize) => {
-          setTextSize(v)
-          setSize(v)
-          void mirror({ size: v })
-        }}
-      />
+      {elder ? (
+        <div className="group">
+          <Choice chev title="글자 크기" sub={STEPS[stepOf(size)][1]} testid="size" onClick={() => setSizing(true)} />
+        </div>
+      ) : (
+        <Chips
+          name="size"
+          options={[
+            { value: 'small', label: '작게' },
+            { value: 'normal', label: '보통' },
+            { value: 'large', label: '크게' },
+            { value: 'xlarge', label: '아주 크게' },
+          ]}
+          value={size}
+          onChange={pickSize}
+        />
+      )}
       <p className="section">색</p>
       <div className="swatches" role="radiogroup" aria-label="색">
         {/* I-036: 색 6종 — 동그라미 아래에 이름도 보이게(고른 색만 글자로 보여 한 가지로 보였음) */}
@@ -206,8 +270,8 @@ function MyDisplay(props: { onBack: () => void }) {
           title="크게 보기"
           sub="글자와 버튼을 더 크게"
           onClick={() => {
-            setLook({ large: !look.large })
-            void mirror({ large: !look.large })
+            void setLarge(!look.large)
+            setSize(getTextSize())
           }}
         />
       </div>
@@ -285,8 +349,7 @@ function PersonDisplay(props: { person: string; onBack: () => void }) {
   const p = app.persons.find((x) => x.id === props.person)
   const ps = useRows('person_setting', { person_id: props.person })[0]
   const name = nameOf(app.persons, props.person)
-  const size: TextSize =
-    ps?.text_size === 'small' || ps?.text_size === 'large' || ps?.text_size === 'xlarge' ? ps.text_size : 'normal'
+  const size = asTextSize(ps?.text_size) ?? 'normal'
   const large = p?.large_text === true || p?.large_text === 1
   async function setSize(v: TextSize) {
     await app.store.write(
@@ -296,6 +359,16 @@ function PersonDisplay(props: { person: string; onBack: () => void }) {
     app.bump()
   }
   async function toggleLarge() {
+    // 어르신 화면을 쓰는 폰이면 그 폰에서 켤 때와 같게: 글자 130%에서 시작 · 전체 화면 알람 켬. 끄면 글자만 되돌림
+    if (elderUiOn() && p?.phone_kind === 'own') {
+      const patch = large
+        ? { text_size: 'normal' }
+        : { text_size: size === 'xxlarge' ? size : 'xlarge', fullscreen_alarm: true }
+      await app.store.write(
+        'person_setting',
+        ps ? { id: ps.id, ...patch } : { id: newId(), person_id: props.person, ...patch },
+      )
+    }
     await app.store.write('person', { id: props.person, large_text: !large })
     app.bump()
   }
@@ -309,6 +382,8 @@ function PersonDisplay(props: { person: string; onBack: () => void }) {
           { value: 'normal', label: '보통' },
           { value: 'large', label: '크게' },
           { value: 'xlarge', label: '아주 크게' },
+          // 그 폰의 X6f에서만 고르는 크기 — 골라 둔 값이면 보이게
+          ...(size === 'xxlarge' ? [{ value: size, label: '150%' }] : []),
         ]}
         value={size}
         onChange={(v: TextSize) => canWrite && void setSize(v)}
