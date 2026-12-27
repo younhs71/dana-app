@@ -107,8 +107,8 @@ export function ConsentList(props: { who: string; kinds: string[]; on: boolean; 
           동의가 필요해요 <span className="need">필수</span>
         </p>
         {items.map((it) => (
-          <div key={it.key} className={it.key === 'sensitive' ? 'consent-row sensitive' : 'consent-row'}>
-            <div className="consent-row-line" data-testid={`${rowId}-${it.key}`}>
+          <div key={it.key} className={it.key === 'sensitive' ? 'need-row sensitive' : 'need-row'}>
+            <div className="need-row-line" data-testid={`${rowId}-${it.key}`}>
               <span className={props.on ? 'tick square on' : 'tick square'} aria-hidden>
                 {props.on && '✓'}
               </span>

@@ -1003,15 +1003,15 @@
   font-size: var(--t-body);
   font-weight: var(--w-heavy);
 }
-.consent-row {
+.need-row {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   padding: 0 var(--s-3);
 }
-.consent-row.sensitive {
+.need-row.sensitive {
   background: var(--bg);
 }
-.consent-row-line {
+.need-row-line {
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -1022,7 +1022,7 @@
 .consent-list > .btn {
   border-color: var(--text);
 }
-.consent-row-line .more {
+.need-row-line .more {
   flex: none;
   min-height: var(--h-tap);
   border: 0;
