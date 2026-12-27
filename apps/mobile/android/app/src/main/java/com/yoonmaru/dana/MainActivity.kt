@@ -116,6 +116,8 @@ class MainActivity : BridgeActivity() {
         DoseRinger.personMoved()
         showOverLock(intent)
         DeepLink.take(intent)
+        // D-758-08: 앱이 앞에 있는 채 초대 링크를 열면 화면이 모른다 → 알려서 바로 가져가게
+        bridge?.triggerWindowJSEvent("danaLink")
         takeOpen(intent)
     }
 
