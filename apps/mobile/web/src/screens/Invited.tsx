@@ -12,7 +12,7 @@ import { setting } from '../data/settings'
 import { JoinConsent, SignUpButtons, useKakao } from '../ui/JoinConsent'
 import { AccountSheet } from './Account'
 import { Choice, Field, Next, Screen, Sheet, TestScope } from '../ui/kit'
-import { agreeToShare, ShareBox } from '../ui/ShareConsent'
+import { agreeToShare, ReviveBox, ShareBox, useRevoked } from '../ui/ShareConsent'
 
 /**
  * 초대를 받은 쪽(Google 주소 OGA · 카카오톡 링크 · QR · 코드 OGL · XM · 기다림)과 보낸 쪽의 마지막 확인(ACK · XMC) — B4 v4.60.
@@ -72,6 +72,9 @@ export function Received(props: {
   const [same, setSame] = useState(false)
   const [consent, setConsent] = useState(false)
   const [share, setShare] = useState(false)
+  const [revive, setRevive] = useState(false) // D-1220-OVW-G4
+  const revoked = useRevoked(app.me)
+  const needRevive = revoked.length > 0 && !revive
   const [err, setErr] = useState('')
   const [name, setName] = useState('')
   const [join, setJoin] = useState(false)
@@ -215,14 +218,14 @@ export function Received(props: {
             <>
               <Next
                 label="이 목록으로 연결하기"
-                disabled={needShare && !share}
-                why="④에 동의해 주세요"
-                focus="agree-share"
+                disabled={needShare && (!share || needRevive)}
+                why={share ? '거둔 동의에 체크해 주세요' : '④에 동의해 주세요'}
+                focus={share ? 'agree-revive' : 'agree-share'}
                 onClick={async () => {
                   setErr('')
                   if (needShare)
                     try {
-                      await agreeToShare(app, app.me!, app.me!)
+                      await agreeToShare(app, app.me!, app.me!, revive ? revoked : [])
                     } catch (e) {
                       return setErr(failMessage(e))
                     }
@@ -239,6 +242,7 @@ export function Received(props: {
           {patient ? boxes.reverse() : boxes}
           <p className="field-hint">고르지 않은 목록도 지우지 않고 보관해요</p>
           {needShare && <ShareBox who="가족" on={share} onToggle={() => setShare((v) => !v)} />}
+          {needShare && <ReviveBox kinds={revoked} on={revive} onToggle={() => setRevive((v) => !v)} />}
           <Fail text={err} />
         </Screen>
       </TestScope>

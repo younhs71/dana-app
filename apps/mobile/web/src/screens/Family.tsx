@@ -9,7 +9,7 @@ import { josa } from '../app/josa'
 import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
-import { agreeToShare, ShareBox } from '../ui/ShareConsent'
+import { agreeToShare, ShareBox, ReviveBox, useRevoked } from '../ui/ShareConsent'
 import { setting, useFill } from '../data/settings'
 import type { AlertMode, Incoming, PhoneRole } from '../data/addressInvites'
 import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
@@ -64,18 +64,21 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   const [chip, setChip] = useState<string | null>('엄마')
   const [own, setOwn] = useState('')
   const [agree, setAgree] = useState(false) // I-024 ④
+  const [revive, setRevive] = useState(false) // D-1220-OVW-G4 거둔 동의 다시 하기
+  const revoked = useRevoked(app.person)
   const [alert, setAlert] = useState<AlertMode>('missed')
   const [page, setPage] = useState<'form' | 'other' | 'code'>('form')
   const [inv, setInv] = useState<Invite | null>(null)
   const [err, setErr] = useState('')
   // 가입이 먼저라 멈춘 일(가입하면 이어서)
   const [after, setAfter] = useState<(() => void) | null>(null)
-  // 동의문구 v4.0 3장(G-4): 거둔 동의가 있으면 ④ 체크가 그 동의도 다시 한다는 것을 보여 준다(R-08 '동의는 하나')
   const family = role === 'guardian_phone'
   const rel = chip === '직접 적기' ? own.trim() : chip
   const who = family ? rel || '가족' : name
   const childPhone = !family && child
-  const why = family ? notReady(rel, agree) : undefined
+  const needRevive = revoked.length > 0 && !revive
+  const why = family ? (notReady(rel, agree) ?? (needRevive ? '거둔 동의에 체크하면 켜져요' : undefined)) : undefined
+  const revived = revive ? revoked : []
   const byAddress = setting('family_requires_account') === 1 && !childPhone
   const sent = props.onSent ?? props.onBack
   const text = inviteText(name, childPhone)
@@ -87,7 +90,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
     try {
       if (family) {
         // I-024 ④ · 설계 v4.1 R-08: ④ 체크가 곧 가족과 나누기 동의(인트로 '혼자만 볼게요'였어도) — 서버에 먼저 올린다
-        await agreeToShare(app, app.person!, app.me!)
+        await agreeToShare(app, app.person!, app.me!, revived)
         await app.store.sync().catch(() => false)
       }
       const made = await app.invites.create(
@@ -164,6 +167,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
           givenBy={app.me!}
           relation={family ? rel || undefined : undefined}
           alert={family ? alert : undefined}
+          revive={revived}
           error={err}
           onBack={() => {
             setErr('')
@@ -184,7 +188,11 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
         onBack={props.onBack}
         footer={
           <>
-            <KakaoNext why={why} focus={rel ? 'agree-share' : 'f2-rel'} onClick={kakao} />
+            <KakaoNext
+              why={why}
+              focus={!rel ? 'f2-rel' : agree && needRevive ? 'agree-revive' : 'agree-share'}
+              onClick={kakao}
+            />
             <button
               className="link small"
               data-testid="F2-other"
@@ -239,6 +247,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
               />
             )}
             <ShareBox who={who} on={agree} onToggle={() => setAgree((v) => !v)} />
+            <ReviveBox kinds={revoked} on={revive} onToggle={() => setRevive((v) => !v)} />
             <p className="label">약 알림</p>
             <Chips
               name="alert"
@@ -272,6 +281,8 @@ export function OtherInvite(props: {
   givenBy: string
   relation?: string
   alert?: AlertMode
+  /** 앞 화면에서 다시 동의한 거둔 동의 */
+  revive?: string[]
   error?: string
   onBack: () => void
   onSent: () => void
@@ -324,6 +335,7 @@ export function OtherInvite(props: {
           role={props.role}
           relation={props.relation}
           alert={props.alert}
+          revive={props.revive}
           onClose={() => setCheck(false)}
           onSent={props.onSent}
           onNeedAccount={
