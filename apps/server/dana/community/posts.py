@@ -201,7 +201,9 @@ def page(db: Session, group_id: str, w: Who, *, topic: str | None, item: str | N
         first = list(db.scalars(picked.order_by(CmPost.picked_ord, CmPost.created_at.desc()).limit(PICKED)))
         q = q.where(CmPost.id.not_in([p.id for p in first]))
     lines = list(db.scalars(q.order_by(CmPost.created_at.desc(), CmPost.id).offset(skip).limit(PAGE + 1)))
+    board = db.get(CmBoard, s.group.board_id)
     out: dict = {
+        "board": board.name if board is not None else "",
         "posts": _cards(db, s, w, [*([] if skip else first), *lines[:PAGE]]),
         "more": len(lines) > PAGE,
         "can_write": s.member.status == "active" and not talk.aged_out(s.group, w),
@@ -490,10 +492,29 @@ def hide_all(db: Session, person_id: str) -> None:
     db.execute(sa.delete(CmPostMark).where(CmPostMark.person_id == person_id))
 
 
+def count_mine(db: Session, group_id: str, person_id: str) -> int:
+    """이 모임에서 쓴 내 글 수(CM4o)"""
+    return db.scalar(sa.select(sa.func.count()).select_from(CmPost).where(*_mine_in(group_id, person_id))) or 0
+
+
+def _mine_in(group_id: str, person_id: str) -> list[sa.ColumnElement[bool]]:
+    return [CmPost.person_id == person_id, CmPost.group_id == group_id, CmPost.deleted_at.is_(None)]
+
+
 def remove_mine(db: Session, group_id: str, person_id: str) -> None:
-    """모임에서 나가며 '이 모임에서 쓴 경험글도 지우기'(CM4o)"""
-    q = sa.select(CmPost).where(CmPost.person_id == person_id, CmPost.group_id == group_id, CmPost.deleted_at.is_(None))
-    blank(db, list(db.scalars(q)))
+    """모임에서 나가며 '내가 쓴 경험글도 지우기'(CM4o): 이 모임에 쓴 글과, 이 모임 글에 단 내 댓글"""
+    blank(db, list(db.scalars(sa.select(CmPost).where(*_mine_in(group_id, person_id)))))
+    now = rows.now()
+    db.execute(
+        sa.update(CmComment)
+        .where(
+            CmComment.person_id == person_id,
+            CmComment.deleted_at.is_(None),
+            CmComment.post_id.in_(sa.select(CmPost.id).where(CmPost.group_id == group_id)),
+        )
+        .values(deleted_at=now, updated_at=now, body=None)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def drop(db: Session, ids: list[str]) -> None:

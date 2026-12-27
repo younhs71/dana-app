@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useApp } from '../../app/context'
 import { CmError, errorText } from '../../data/community/api'
 import { loadProfile, type LivedCode, type MyProfile } from '../../data/community/groups'
 import { countSticker, lightRowOn, roomName, showLightRow } from '../../data/community/local'
 import {
+  declineAsk,
   loadAround,
   setLight,
   setNotify,
@@ -13,11 +13,10 @@ import {
   type RoomPerson,
   type SayBody,
 } from '../../data/community/room'
-import { hasSheetItems } from '../../data/sheetItems'
 import { CmIcon } from '../../ui/community/icons'
-import { CmHead, Note, NoticeCard, RoomHead, SafeLine } from '../../ui/community/parts'
+import { ActionRow, CmHead, GroupTabs, Note, NoticeBar, NoticeCard, RoomHead, SafeLine } from '../../ui/community/parts'
 import { Composer, DayLine } from '../../ui/community/talk'
-import { Screen } from '../../ui/kit'
+import { Screen, Sheet, TestScope } from '../../ui/kit'
 import { AskVisit } from './AskVisit'
 import { DailyCard } from './DailyCard'
 import { Drawer, LeaveSheet, NameSheet, PeopleScreen, PromiseSheet } from './Drawer'
@@ -27,20 +26,25 @@ import { LightCard, LightsScreen } from './Lights'
 import { LivedScreen } from './Lived'
 import { MessageSheet, PersonSheet, ReactedSheet } from './MessageSheet'
 import type { CmNav } from './pages'
+import { Experience, type Step } from './Posts'
 import { RoomTools, type Panel } from './RoomTools'
 import { SavedScreen, SearchScreen } from './Search'
+import { useVisitAsk } from './useVisitAsk'
 
 const TEXT_MAX = 500
 const INPUT = 'cm-say'
+/** 글로 남길 말 고르기에 보이는 내 최근 말 수 */
+const MINE_MAX = 8
 
 /** 방 위에 겹쳐 열리는 화면 */
 type View =
   | { at: 'search' | 'saved' | 'people' | 'lights' | 'lived' }
   | { at: 'visit'; seen: string }
   | { at: 'intro'; mine: MyProfile }
+  | { at: 'posts'; start?: Step }
   | { at: 'around'; id: string; messages: RoomMessage[]; people: Record<string, RoomPerson> }
 type Over =
-  | { at: 'drawer' | 'promise' | 'name' | 'leave' }
+  | { at: 'drawer' | 'promise' | 'name' | 'leave' | 'mine' }
   | { at: 'message'; m: RoomMessage }
   | { at: 'reacted'; id: string }
   | { at: 'person'; ref: string }
@@ -49,23 +53,6 @@ type Aim =
   | { at: 'reply'; id: string; nickname: string; text: string }
   | { at: 'question'; id: string; text: string }
   | { at: 'edit'; id: string }
-
-/** 이 폰에서 '진료 때 물어보기'를 쓸 수 있나: 챙기는 환자가 있고 진료 한 장에 담는 칸이 있을 때 */
-function useVisitAsk(): boolean {
-  const { store, persons } = useApp()
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    let live = true
-    hasSheetItems(store).then(
-      (ok) => live && setOn(ok),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [store])
-  return on && persons.length > 0
-}
 
 /** 모임 대화방(APP-CM4 · CMG2 · CMT2). 세 방이 같은 틀이고 문구만 다르다 */
 export function Room(props: CmNav & { id: string }) {
@@ -187,6 +174,48 @@ export function Room(props: CmNav & { id: string }) {
       tell(e)
     }
   }
+  const write = (m?: { id: string; text: string }) => {
+    setOver(null)
+    setPanel(null)
+    setView({ at: 'posts', start: { at: 'write', writing: m ? { from: { id: m.id, text: m.text } } : {} } })
+  }
+  const openNotice = (n: { id: string }) => setView({ at: 'posts', start: { at: 'notice', id: n.id } })
+  /** 내 말에 온 부탁(CM4r). 말이 화면에 있으면 그 아래, 없으면 맨 아래 */
+  const askCard = (a: (typeof room.asks)[number], here: boolean) => (
+    <section key={a.message_id} className="cm-card cm-asked" data-testid="CM4r-card">
+      <div>
+        <p>
+          <b>{a.nickname}</b> 님의 부탁: {here ? '위의 말' : `‘${a.text}’`}을 <b>글로 남겨 주세요</b>
+        </p>
+        <p className="cm-plain">나에게만 보여요. 내가 직접 올려야 글이 돼요</p>
+      </div>
+      <div className="btn-row">
+        <button
+          className="btn"
+          data-testid="CM4r-no"
+          onClick={() =>
+            void declineAsk(id, a.message_id).then(
+              () => state.patch({ asks: room.asks.filter((x) => x.message_id !== a.message_id) }),
+              tell,
+            )
+          }
+        >
+          괜찮아요
+        </button>
+        <button
+          className="btn primary"
+          data-testid="CM4r-write"
+          onClick={() => write({ id: a.message_id, text: a.text })}
+        >
+          글로 남기기
+        </button>
+      </div>
+    </section>
+  )
+  const shown = new Set(lines.map((m) => m.id))
+  const mineSaid = lines.filter(
+    (m) => m.who && people[m.who]?.me && m.text && !m.gone && ['text', 'lived'].includes(m.kind),
+  )
   const editIntro = async () => {
     try {
       const mine = await loadProfile()
@@ -249,6 +278,18 @@ export function Room(props: CmNav & { id: string }) {
             send={(code: LivedCode, said: string) => {
               low.current = true
               return state.say({ text: said, lived: code })
+            }}
+          />
+        )
+      case 'posts':
+        return (
+          <Experience
+            group={{ id, name }}
+            start={view.start}
+            visitAsk={visitAsk}
+            onBack={() => {
+              back()
+              void state.poll() // 글로 남긴 말의 부탁 카드가 사라진다
             }}
           />
         )
@@ -380,6 +421,11 @@ export function Room(props: CmNav & { id: string }) {
                 setPanel(null)
                 setView({ at: 'lived' })
               }}
+              write={() => (mineSaid.length ? setOver({ at: 'mine' }) : write())}
+              askWrite={() => {
+                setPanel(null)
+                setNote({ text: '부탁할 말을 길게 눌러 주세요' })
+              }}
             />
           )}
         </>
@@ -396,6 +442,7 @@ export function Room(props: CmNav & { id: string }) {
           <>
             <RoomHead
               name={name}
+              lead={teen ? '14~19살' : undefined}
               total={room.members}
               now={room.now}
               onBack={props.onBack}
@@ -403,6 +450,10 @@ export function Room(props: CmNav & { id: string }) {
               onSaved={() => !waiting && setView({ at: 'saved' })}
               onMenu={() => setOver({ at: 'drawer' })}
             />
+            <GroupTabs on="talk" go={(tab) => tab === 'posts' && setView({ at: 'posts' })} />
+            {room.notice && (
+              <NoticeBar name={`${scope}-notice`} title={room.notice.title} onClick={() => openNotice(room.notice!)} />
+            )}
             {showLight && !waiting && room.light?.mine && (
               <LightCard light={room.light} off={() => void light(false)} />
             )}
@@ -418,7 +469,7 @@ export function Room(props: CmNav & { id: string }) {
         {waiting ? (
           <section className="cm-card" data-testid="CM4-waiting">
             <h2>대화방을 기다리고 있어요 · {room.place}번째</h2>
-            <p className="cm-plain">자리가 나면 먼저 기다린 분부터 들어가요</p>
+            <p className="cm-plain">자리가 나면 먼저 기다린 분부터 들어가요 · 경험 나눔은 지금도 볼 수 있어요</p>
           </section>
         ) : (
           <div className="cm-flow">
@@ -455,7 +506,9 @@ export function Room(props: CmNav & { id: string }) {
               onQuote={(m) => void goTo(m)}
               onAgain={(p) => void state.again(p).catch(tell)}
               onDrop={state.drop}
+              under={(m) => room.asks.filter((a) => a.message_id === m).map((a) => askCard(a, true))}
             />
+            {room.asks.filter((a) => !shown.has(a.message_id)).map((a) => askCard(a, false))}
             {(state.stale || Boolean(state.failed)) && (
               <Note>{state.failed ? errorText(state.failed) : '연결되면 새 이야기가 보여요'}</Note>
             )}
@@ -479,7 +532,13 @@ export function Room(props: CmNav & { id: string }) {
           }}
           go={(to) => {
             if (to === 'intro') void editIntro()
-            else if (to === 'people') {
+            else if (to === 'team') {
+              setOver(null)
+              setView({ at: 'posts', start: { at: 'team', cat: null } })
+            } else if (to === 'promise' && room.rule) {
+              setOver(null)
+              openNotice(room.rule)
+            } else if (to === 'people') {
               setOver(null)
               setView({ at: 'people' })
             } else setOver({ at: to })
@@ -488,6 +547,21 @@ export function Room(props: CmNav & { id: string }) {
       )}
       {over?.at === 'promise' && <PromiseSheet room={room} onClose={() => setOver(null)} />}
       {over?.at === 'name' && <NameSheet id={id} onClose={() => setOver(null)} />}
+      {over?.at === 'mine' && (
+        <TestScope id="CM5w">
+          <Sheet className="cm-sheet" title="어떤 말을 글로 남길까요?" onClose={() => setOver(null)}>
+            <div>
+              {mineSaid
+                .slice(-MINE_MAX)
+                .reverse()
+                .map((m) => (
+                  <ActionRow key={m.id} name="mine" title={m.text} onClick={() => write(m)} />
+                ))}
+              <ActionRow icon="pencil" name="new" title="새로 쓰기" onClick={() => write()} />
+            </div>
+          </Sheet>
+        </TestScope>
+      )}
       {over?.at === 'leave' && <LeaveSheet room={room} onClose={() => setOver(null)} left={props.onBack} />}
       {over?.at === 'reacted' && (
         <ReactedSheet
@@ -518,6 +592,8 @@ export function Room(props: CmNav & { id: string }) {
             toInput()
           }}
           reacted={() => setOver({ at: 'reacted', id: over.m.id })}
+          write={() => write(over.m)}
+          asked={() => setNote({ text: '부탁했어요' })}
           askVisit={
             visitAsk
               ? () => {

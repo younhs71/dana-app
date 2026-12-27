@@ -274,6 +274,8 @@ def around(db: Session, s: Seat, room: CmRoom, w: Who, message_id: str) -> dict:
 
 def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dict:
     """대화방 한 장(CM4 · CMG2 · CMT2). since가 있으면 그 뒤로 바뀐 것만. 열어 본 때도 여기서 적는다"""
+    from . import posts
+
     s = seat(db, group_id, w)
     now = rows.now()
     s.member.last_seen_at = now
@@ -298,6 +300,7 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
         "since": rows.to_json("timestamptz", now - OVERLAP),
         "notice": notices.room(db, g),
         "rule": notices.rule(db, g),
+        "my_posts": posts.count_mine(db, g.id, w.person_id),
         "question": None,
         "light": None,
         "asks": [],

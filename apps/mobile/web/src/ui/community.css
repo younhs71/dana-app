@@ -608,14 +608,6 @@ button.cm-search {
   background: var(--primary);
   color: var(--on-primary);
 }
-.cm-tag {
-  padding: 2px var(--s-2);
-  border-radius: var(--r-xs);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--t-xs);
-  font-weight: var(--w-heavy);
-}
 .cm-post {
   width: 100%;
   display: flex;
@@ -637,14 +629,27 @@ button.cm-search {
   color: var(--text-sub);
   font-size: var(--t-xs);
 }
-.cm-taglist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .cm-picked {
   color: var(--accent);
   font-size: var(--t-2xs);
+}
+.cm-post.strong {
+  border: 2px solid var(--primary);
+}
+.cm-post > small {
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+  font-weight: var(--w-bold);
+}
+.cm-tags {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
 }
 .cm-title {
   font-size: var(--t-body);
@@ -1773,4 +1778,193 @@ button.cm-search {
 }
 .cm-people .body > .cm-note {
   padding: var(--s-3) var(--gutter);
+}
+
+/* ---------- 경험 나눔의 글(CM6 · CM7 · CM12 · CME3)과 운영팀에 묻기(CM8q) ---------- */
+.cm-bar {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-bold);
+  text-align: left;
+}
+.cm-bar.boxed {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.cm-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+}
+.cm-cell .cm-text {
+  min-height: 44px;
+  font-size: var(--t-sm);
+  font-weight: var(--w-body);
+}
+.cm-text::placeholder,
+.cm-field textarea::placeholder {
+  color: var(--text-sub);
+  opacity: 1;
+}
+.cm-grows {
+  resize: none;
+  field-sizing: content;
+}
+.cm-post-title {
+  margin: 0;
+  font-size: var(--t-head);
+  font-weight: var(--w-heavy);
+}
+.cm-by {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.cm-by .cm-name {
+  font-size: var(--t-cap);
+}
+.cm-cells {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.cm-cells dt {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  font-weight: var(--w-bold);
+}
+.cm-cells dd,
+.cm-body {
+  margin: 0;
+  font-size: var(--t-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-one {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--r-xs);
+  background: var(--cm-soft);
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.cm-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.cm-marks .cm-choice {
+  gap: 6px;
+}
+.cm-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.cm-choice:disabled {
+  color: var(--text-sub);
+}
+.cm-thread {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-thread li {
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--line);
+}
+.cm-thread li.reply {
+  padding-left: 34px;
+}
+.cm-thread li p {
+  margin: 0;
+  font-size: var(--t-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-thread-do {
+  display: flex;
+  gap: var(--s-3);
+}
+.cm-thread-do button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: var(--t-xs);
+}
+.cm-thread-do button::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
+}
+.cm-thread-do [aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+.cm-stick {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.cm-card.tight {
+  gap: 3px;
+}
+.cm-link.small {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--t-xs);
+}
+.cm-link.small::after {
+  content: '';
+  position: absolute;
+  inset: -14px -6px;
+}
+.cm-topics {
+  flex: none;
+  flex-wrap: nowrap;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cm-topics .chip {
+  flex: none;
+}
+.cm-row.card-line {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.cm-asked {
+  align-self: center;
+  width: 93%;
+}
+.cm-asked p {
+  margin: 0;
+  font-size: var(--t-sm);
 }

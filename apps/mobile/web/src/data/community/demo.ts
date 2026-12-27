@@ -1,5 +1,6 @@
 import type { ApiRequest, ApiResponse } from '../../api/client'
 import type { Call } from './api'
+import { demoPosts, postRoutes, type DemoPosts } from './demoPosts'
 import { demoRoom, roomRoutes, type DemoRoom } from './demoRoom'
 import type {
   CmGroup,
@@ -34,7 +35,7 @@ const RULES = { wait_open_max: 10, keep_days: 90, kick_votes: 5 }
 
 export type Demo = Call & {
   /** 들어간 모임의 대화방 */
-  room: (id: string) => DemoRoom | null
+  room: (id: string) => (DemoRoom & { share: DemoPosts }) | null
   /** 시험이 들여다보는 값 */
   groups: CmGroup[]
   calls: ApiRequest[]
@@ -111,14 +112,17 @@ export function communityDemo(how: string | null = null): Demo {
     age: teen ? 15 : null,
     profile: self.profile,
   })
-  const rooms = new Map<string, DemoRoom>()
+  const rooms = new Map<string, DemoRoom & { share: DemoPosts }>()
   const room = (id: string) => {
     const g = find(id)
     if (!g?.mine) return null
-    if (!rooms.has(id)) rooms.set(id, demoRoom(g, is))
+    if (!rooms.has(id)) {
+      const r = demoRoom(g, is)
+      rooms.set(id, { ...r, share: demoPosts(r, is) })
+    }
     return rooms.get(id)!
   }
-  const routes: [string, RegExp, (m: string[], body: Record<string, unknown>) => Answer][] = [
+  const routes: [string, RegExp, (m: RegExpExecArray, body: Record<string, unknown>) => Answer][] = [
     [
       'GET',
       /^\/groups$/,
@@ -179,6 +183,7 @@ export function communityDemo(how: string | null = null): Demo {
       },
     ],
     ...roomRoutes(room),
+    ...postRoutes(room, (how ?? '').split(',')),
     ['GET', /^\/profile$/, () => ok(profile())],
     [
       'PUT',
@@ -235,6 +240,7 @@ export function communityDemo(how: string | null = null): Demo {
     const path = req.path.replace('/v1/community', '')
     for (const [method, re, answer] of routes) {
       const m = method === req.method && re.exec(path.split('?')[0])
+      if (m) m.input = path
       // 화면이 받은 값을 고쳐도 서버 값은 그대로이게 복사해서 준다
       if (m) return structuredClone(answer(m, (req.body ?? {}) as Record<string, unknown>)) as ApiResponse<unknown>
     }

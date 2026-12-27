@@ -75,6 +75,8 @@ export interface NewTicket {
   title?: string
   body: string
   target_device?: 'this' | 'child' | null
+  /** 모임에서 물을 때(CM8q) */
+  cm_group_id?: string
   attachments?: Photo[]
   device_info?: DeviceInfo | null
 }
@@ -122,6 +124,13 @@ export const QUESTION_CATS: { id: string; label: string }[] = [
   { id: 'privacy', label: '개인정보' },
   { id: 'other', label: '그 밖' },
 ]
+/** 모임에서 온 물음(CM8q) */
+export const CM_CATS = [
+  { id: 'cm_hard', label: '모임에 올리기 어려운 이야기' },
+  { id: 'cm_wrong', label: '자료가 틀렸어요' },
+  { id: 'cm_review', label: '처분을 다시 봐 주세요' },
+  { id: 'other', label: '그 밖에' },
+] as const
 export const BUG_CATS: { id: string; label: string }[] = [
   { id: 'alarm', label: '약 알림' },
   { id: 'record', label: '기록' },
@@ -131,7 +140,7 @@ export const BUG_CATS: { id: string; label: string }[] = [
 ]
 
 export function catLabel(kind: TicketKind | 'faq', id: string): string {
-  const list = kind === 'faq' ? FAQ_CATS : kind === 'bug' ? BUG_CATS : QUESTION_CATS
+  const list = kind === 'faq' ? FAQ_CATS : kind === 'bug' ? BUG_CATS : [...QUESTION_CATS, ...CM_CATS]
   return list.find((c) => c.id === id)?.label ?? '그 밖'
 }
 

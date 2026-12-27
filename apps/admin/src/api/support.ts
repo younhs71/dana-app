@@ -16,6 +16,8 @@ export type TicketRow = {
   status: string
   stage: string
   assignee: string | null
+  /** 모임에서 온 물음: 모임 이름 · 모임에서 쓰는 이름 */
+  group?: string | null
   triage: string | null
   resolved_by: string | null
   person_id: string

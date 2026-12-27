@@ -18,10 +18,16 @@ export function RoomTools(props: {
   starter: (text: string) => void
   sticker: (id: string) => void
   lived: () => void
+  /** 내가 쓴 말을 골라 글로 옮긴다 */
+  write: () => void
+  /** 부탁할 말을 길게 누르라고 알려 준다 */
+  askWrite: () => void
 }) {
   const { panel, tools } = props
   if (panel === 'plus') {
     const tiles: Tile[] = [
+      { key: 'write', icon: 'up', label: '경험글로\n남기기', go: props.write },
+      { key: 'ask', icon: 'chat', label: '글로 남겨\n달라고 하기', go: props.askWrite },
       { key: 'starters', icon: 'template', label: '시작 문장', go: () => props.open('starters') },
       ...(props.stage >= 2
         ? [{ key: 'lived', icon: 'people', label: '먼저 겪은\n분께 묻기', go: props.lived } as Tile]

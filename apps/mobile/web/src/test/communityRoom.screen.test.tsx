@@ -339,7 +339,7 @@ describe('방 서랍 · 찾기 · 저장함', () => {
     const { api } = await room()
     await tap('CM4-room-menu')
     await tap('CM4d-action-leave')
-    expect(has(/90일 뒤에 지워져요/)).toBe(true)
+    expect(has(/90일 뒤에, 경험글은/)).toBe(true)
     await tap('CM4o-side')
     expect(api.groups[1].mine).not.toBeNull()
     await tap('CM4-room-menu')

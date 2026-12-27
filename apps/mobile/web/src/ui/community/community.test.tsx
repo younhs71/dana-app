@@ -93,16 +93,9 @@ describe('모임 부품 (UT-C7c-01 · UT-CM9-01)', () => {
     render(<ActionRow name="alarm" title="알림" checked={false} onClick={noop} />)
     expect(screen.getByRole('switch', { name: '알림' }).getAttribute('aria-checked')).toBe('false')
   })
-  it('글 카드는 글쓴이 · 태그 · 표시를 보인다', () => {
-    const post = {
-      title: '제목',
-      author: '봄날',
-      role: 'family' as const,
-      tags: ['서류'],
-      meta: '댓글 5',
-    }
-    render(<PostCard post={{ ...post, mark: 'picked' }} onClick={noop} />)
-    for (const t of ['봄날 · 가족', '#서류', '댓글 5', '운영팀이 고름']) expect(screen.getByText(t)).toBeTruthy()
+  it('글 카드는 꼬리표 · 제목 · 수 · 표시를 보인다', () => {
+    render(<PostCard tags="학교와 직장 · 가족" title="제목" meta="댓글 5" mark="picked" onClick={noop} />)
+    for (const t of ['학교와 직장 · 가족', '제목', '댓글 5', '운영팀이 고름']) expect(screen.getByText(t)).toBeTruthy()
   })
   it('보낼 수 없는 말 안내는 바로 읽어 준다', () => {
     render(<NoticeCard alert>보낼 수 없어요</NoticeCard>)

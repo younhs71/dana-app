@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { now } from '../../app/clock'
 import { errorText } from '../../data/community/api'
 import {
+  askPost,
   hidePerson,
   loadPerson,
   loadReacted,
@@ -45,6 +46,9 @@ export function MessageSheet(props: {
   reacted: () => void
   /** 진료 때 물어보기를 쓸 수 있는 폰에서만 */
   askVisit?: () => void
+  /** 내 말을 경험글로 옮긴다 */
+  write: () => void
+  asked: () => void
 }) {
   const { m, who, state, onClose, canWrite } = props
   const { run, note } = useDo(onClose)
@@ -69,6 +73,15 @@ export function MessageSheet(props: {
           ) : (
             <div>
               {canWrite && <ActionRow icon="reply" name="reply" title="답글 달기" onClick={props.reply} />}
+              {canWrite && m.kind !== 'sticker' && (
+                <ActionRow
+                  icon="up"
+                  name="write"
+                  title="경험글로 남기기"
+                  sub="경험 나눔에 오래 남아요"
+                  onClick={props.write}
+                />
+              )}
               {total > 0 && (
                 <ActionRow
                   icon="heart"
@@ -108,6 +121,15 @@ export function MessageSheet(props: {
           {canWrite && (
             <ActionRow icon="reply" name="reply" title="답글 달기" sub="원래 말이 위에 붙어요" onClick={props.reply} />
           )}
+          {props.askVisit && m.kind !== 'sticker' && (
+            <ActionRow
+              icon="fileplus"
+              name="visit"
+              title="진료 때 물어보기"
+              sub="의사에게 물어볼 것에 담아요 · 모임에는 안 보여요"
+              onClick={props.askVisit}
+            />
+          )}
           <ActionRow
             icon="bookmark"
             name="save"
@@ -118,13 +140,16 @@ export function MessageSheet(props: {
               await state.reload()
             })}
           />
-          {props.askVisit && m.kind !== 'sticker' && (
+          {who && canWrite && m.kind !== 'sticker' && (
             <ActionRow
-              icon="template"
-              name="visit"
-              title="진료 때 물어보기"
-              sub="의사에게 물어볼 것에 담아요"
-              onClick={props.askVisit}
+              icon="up"
+              name="ask"
+              title="글로 남겨 주세요"
+              sub={`${who.nickname} 님에게 부탁해요`}
+              onClick={run(async () => {
+                await askPost(props.groupId, m.id)
+                props.asked()
+              })}
             />
           )}
           {who && (

@@ -42,6 +42,8 @@ export const countLine = (total: number, now: number) => `${total}명 · 지금 
 /** 모임 안 화면의 머리(CM4 · CM6 · CM8): 이름 · 인원 · 찾기 · 저장함 · 방 서랍 */
 export function RoomHead(props: {
   name: string
+  /** 인원 앞에 붙는 말(또래 모임의 '14~19살') */
+  lead?: string
   total: number
   now: number
   onBack: () => void
@@ -58,7 +60,7 @@ export function RoomHead(props: {
   return (
     <CmHead
       title={props.name}
-      sub={countLine(props.total, props.now)}
+      sub={[props.lead, countLine(props.total, props.now)].filter(Boolean).join(' · ')}
       onBack={props.onBack}
       right={
         <div className="cm-head-tools">
@@ -349,49 +351,45 @@ export function SearchBox(props: {
   )
 }
 
-export function Tag(props: { children: string }) {
-  return <span className="cm-tag">#{props.children}</span>
-}
-
-export type CmPost = {
+/** 경험 나눔 글 카드(CM6) */
+export function PostCard(props: {
+  /** 주제 · 환자인지 가족인지 · 켠 사람만 치료 상황 */
+  tags: string
   title: string
   preview?: string
-  author: string
-  role: CmPerson['role']
-  tags: string[]
-  /** 글 줄 오른쪽 아래(도움됐어요 8 · 댓글 3) */
+  /** 평가와 댓글 수 */
   meta: string
   /** 운영팀이 고름 / 환자끼리만 */
   mark?: 'picked' | 'patients'
-}
-/** 경험 나눔 글 카드(CM6) */
-export function PostCard(props: { post: CmPost; onClick: () => void }) {
+  onClick: () => void
+}) {
   const id = useTestId('post')
-  const { post } = props
   return (
     <button className="cm-post" data-testid={id} onClick={props.onClick}>
-      <span className="cm-line">
-        <span className="cm-grow">
-          {post.author} · {roleLabel(post.role)}
-        </span>
-        {post.mark === 'picked' && <b className="cm-picked">운영팀이 고름</b>}
-        {post.mark === 'patients' && (
+      <span className="cm-tags">
+        <span className="cm-grow">{props.tags}</span>
+        {props.mark === 'picked' && <span className="cm-kind strong">운영팀이 고름</span>}
+        {props.mark === 'patients' && (
           <span className="cm-kind">
             <CmIcon name="lock" size={12} />
             환자끼리
           </span>
         )}
       </span>
-      <b className="cm-title">{post.title}</b>
-      {post.preview && <span className="cm-preview">{post.preview}</span>}
-      <span className="cm-line">
-        <span className="cm-grow cm-taglist">
-          {post.tags.map((t) => (
-            <Tag key={t}>{t}</Tag>
-          ))}
-        </span>
-        {post.meta}
-      </span>
+      <b className="cm-title">{props.title}</b>
+      {props.preview && <span className="cm-preview">{props.preview}</span>}
+      <span className="cm-line">{props.meta}</span>
+    </button>
+  )
+}
+
+/** 운영팀 공지 한 줄(CM4 위 · CM6 맨 위). 누르면 CME3 틀 */
+export function NoticeBar(props: { title: string; name: string; boxed?: boolean; onClick: () => void }) {
+  return (
+    <button className={props.boxed ? 'cm-bar boxed' : 'cm-bar'} data-testid={props.name} onClick={props.onClick}>
+      <span className="cm-kind strong">공지</span>
+      <span className="cm-grow">다나 운영팀 · {props.title}</span>
+      <Chevron />
     </button>
   )
 }

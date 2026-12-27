@@ -65,6 +65,11 @@ export type RoomView = {
   light: null | { mine: boolean; count: number | null }
   asks: { message_id: string; nickname: string; text: string }[]
   more: boolean
+  /** 운영팀 공지 한 줄 · 운영팀이 올린 모임 약속(없으면 앱에 든 약속) */
+  notice: { id: string; title: string } | null
+  rule: { id: string; title: string } | null
+  /** 이 모임에 쓴 내 경험글 수 */
+  my_posts: number
 }
 export type SayBody = {
   text?: string
@@ -91,6 +96,9 @@ export const loadReacted = (id: string, mid: string) =>
     at(id, `messages/${mid}/reactions`),
   )
 export const saveMessage = (id: string, mid: string, on: boolean) => cmPut(at(id, `messages/${mid}/save`), { on })
+/** '글로 남겨 주세요' 부탁하기 · 받은 부탁 물리기(부탁한 사람에게 알리지 않는다) */
+export const askPost = (id: string, mid: string) => cmPost(at(id, `messages/${mid}/ask`))
+export const declineAsk = (id: string, mid: string) => cmPost(at(id, `messages/${mid}/ask/decline`))
 export const loadSaved = (id: string) => cmGet<Page>(at(id, 'saved'))
 export const searchTalk = (id: string, word: string, all: boolean) => cmPost<Page>(at(id, 'search'), { word, all })
 export const loadAround = (id: string, mid: string) => cmGet<Page>(at(id, `messages/${mid}/around`))

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from ... import autofix, errors, support
 from ...access import bypass
 from ...code_word import Words
+from ...community import profile
 from ...db import get_db
 from ...models import AdminAccessLog, CmGroup, SupportAttachment, SupportTicket
 from ...rows import to_json
@@ -40,7 +41,7 @@ def _row(t: SupportTicket, group: str | None = None) -> dict:
         "assignee": t.assignee,
         "triage": t.triage,
         "resolved_by": t.resolved_by,
-        "group": group,  # 모임에서 온 물음이면 모임 이름
+        "group": group,  # 모임에서 온 물음이면 모임 이름 · 모임에서 쓰는 이름
         "person_id": str(t.person_id),
         "created_at": to_json("timestamptz", t.created_at),
         "updated_at": to_json("timestamptz", t.updated_at),
@@ -48,7 +49,12 @@ def _row(t: SupportTicket, group: str | None = None) -> dict:
 
 
 def _group(db: Session, t: SupportTicket) -> str | None:
-    return db.scalar(sa.select(CmGroup.name).where(CmGroup.id == t.cm_group_id)) if t.cm_group_id else None
+    """모임 이름과 모임에서 쓰는 이름. 앱이 보내기 전에 둘 다 전해진다고 알려 준다(CM8q)"""
+    if t.cm_group_id is None:
+        return None
+    name = db.scalar(sa.select(CmGroup.name).where(CmGroup.id == t.cm_group_id))
+    me = profile.of(db, str(t.person_id))
+    return " · ".join(x for x in (name, profile.read(db, me, "nickname") if me is not None else "") if x)
 
 
 def _get(db: Session, tid: str) -> SupportTicket:
