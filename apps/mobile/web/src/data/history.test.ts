@@ -58,12 +58,12 @@ describe('지난 기록 계산 (UT-HX)', () => {
       '12월',
     ])
   })
-  it('UT-HX-04: 막대 값 — 횟수, 세기는 날 = 가장 센 값 · 주 = 평균(세기 모름 빼고)', () => {
+  it('UT-HX-04: 막대 값 — 횟수, 세기는 날 · 주 모두 평균(세기 모름 빼고, R-1227-03)', () => {
     const recs = [rec('2026-12-01', 2), rec('2026-12-01', 4, '머리', '20:00'), rec('2026-12-03', null)]
-    const day = painCells(recs, buckets(week), 'day')
-    expect(day[0]).toEqual({ n: 2, sev: 4 })
+    const day = painCells(recs, buckets(week))
+    expect(day[0]).toEqual({ n: 2, sev: 3 })
     expect(day[2]).toEqual({ n: 1, sev: 0 })
-    expect(painCells(recs, [{ ...week, label: '' }], 'week')[0]).toEqual({ n: 3, sev: 3 })
+    expect(painCells(recs, [{ ...week, label: '' }])[0]).toEqual({ n: 3, sev: 3 })
   })
   it('UT-HX-05: 한눈에 — 아픈 횟수 · 아픈 날 · 세기 평균 · 가장 센 기록, 지운 기록과 다른 곳은 빠짐', () => {
     const all = [

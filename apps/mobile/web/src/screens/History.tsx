@@ -427,11 +427,15 @@ export function PeriodView(props: {
     ...noSymptom.filter((n) => !n.deleted_at).map((n) => String(n.local_date)),
   ])
   const ahead = (i: number) => bks[i].from > range.to
-  const cur: (PainCell | null)[] = painCells(recs, bks, unit).map((c, i) =>
+  const cur: (PainCell | null)[] = painCells(recs, bks).map((c, i) =>
     ahead(i) || (unit === 'day' && !noted.has(bks[i].from)) ? null : c,
   )
   const prevCells = hasPrev
-    ? bks.map((_, i) => (ahead(i) ? null : painCells(prevRecs, prevBks[i] ? [prevBks[i]] : [], unit)[0]) ?? null)
+    ? bks.map((_, i) => {
+        // R-1227-02: 오늘을 아직 안 적었으면 견줌 막대도 없이 '–'만(연한 막대가 오늘 기록처럼 보였음)
+        if (ahead(i) || (unit === 'day' && bks[i].from === today && !noted.has(today))) return null
+        return painCells(prevRecs, prevBks[i] ? [prevBks[i]] : [])[0] ?? null
+      })
     : null
   const miss = doses ? missCells(doses, bks) : null
   const g = glance(recs)
@@ -870,11 +874,15 @@ export function SheetGlance(props: {
     ...recs.map((r) => String(r.local_date)),
     ...noSymptom.filter((n) => !n.deleted_at).map((n) => String(n.local_date)),
   ])
-  const cur: (PainCell | null)[] = painCells(recs, bks, unit).map((c, i) =>
+  const cur: (PainCell | null)[] = painCells(recs, bks).map((c, i) =>
     unit === 'day' && !noted.has(bks[i].from) ? null : c,
   )
   const prevCells = prev
-    ? bks.map((_, i) => painCells(prevRecs, prevBks.slice(i, i + 1), unit)[0] ?? { n: 0, sev: 0 })
+    ? bks.map((_, i) =>
+        unit === 'day' && bks[i].from === todayIso() && !noted.has(bks[i].from)
+          ? null
+          : (painCells(prevRecs, prevBks.slice(i, i + 1))[0] ?? { n: 0, sev: 0 }),
+      )
     : null
   const g = glance(recs)
   const pg = glance(prevRecs)
