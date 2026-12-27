@@ -46,7 +46,7 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "no",
         "security",
         "server",
-        ("transfer_hours", "code_tries", "family_transfer_minutes"),
+        ("transfer_hours", "code_tries", "code_tries_all", "family_transfer_minutes", "device_new_max"),
     ),
     "erase": (
         "탈퇴 뒤 지우기",
@@ -219,6 +219,7 @@ def _setting_value(db: Session, key: str) -> str:
         "invite": f"링크 {kv('invite_link_days')}일 · 1회 / 코드 {kv('invite_code_minutes')}분",
         "transfer": (
             f"{kv('transfer_hours')}시간 · 1회 · {kv('code_tries')}번 틀리면 {kv('invite_code_minutes')}분 잠금"
+            f" · 모든 폰을 합쳐 {kv('code_tries_all')}번 · 새 폰 등록 {kv('device_new_max')}대"
             f" · 가족 도움 번호 {kv('family_transfer_minutes')}분"
         ),
         "erase": (

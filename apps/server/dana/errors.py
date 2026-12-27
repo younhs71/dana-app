@@ -29,6 +29,9 @@ FORBIDDEN = (403, "COM0002", "권한 없음")
 NOT_FOUND = (404, "COM0003", "없는 주소")
 INVALID_REQUEST = (422, "COM0004", "요청 형식이 맞지 않음")
 SERVER_ERROR = (500, "COM0005", "서버 오류")
+BODY_TOO_LARGE = (413, "COM0006", "보낸 내용이 너무 큼")
+BODY_SLOW = (408, "COM0007", "보내는 데 너무 오래 걸림")
+BODY_BUSY = (503, "COM0008", "큰 요청이 몰림. 잠시 뒤에 다시")
 # 기기
 NO_TOKEN = (401, "DEV0001", "기기 토큰이 없습니다")
 UNKNOWN_DEVICE = (401, "DEV0002", "등록되지 않은 기기입니다")
@@ -37,6 +40,7 @@ REVOKED_DEVICE = (401, "DEV0003", "해제된 기기입니다")
 TRANSFER_NOT_FOUND = (410, "DEV0004", "옮기기 번호가 없거나 지났습니다({transfer_hours}시간 · 한 번)")
 TRANSFER_LOCKED = (429, "DEV0005", "옮기기 번호를 너무 많이 틀렸습니다. {code_minutes}분 뒤에 다시")
 # 정의 v4.2 2.1 M2(가족 도움): 이어 줄 가족에게 폰이 없음(가상 환자) — 환자 폰 잇기 초대를 쓴다
+DEVICE_TOO_MANY = (429, "DEV0007", "한 곳에서 새 폰을 너무 많이 등록했습니다. 잠시 뒤에 다시")
 TRANSFER_NO_PHONE = (409, "DEV0006", "이 가족은 연결된 폰이 없습니다(폰 연결 초대를 쓰세요)")
 # 앱 판 · 화면 묶음
 UPDATE_REQUIRED = (426, "APP0001", "앱을 업데이트해 주세요")

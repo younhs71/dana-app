@@ -151,12 +151,12 @@ def test_transfer_expired_second_and_old_code_say_the_same(family):  # noqa: ANN
     with _session() as s:
         s.execute(sa.update(Transfer).values(expires_at=rows.now() - timedelta(minutes=1)))
         s.commit()
-    out.append(_claim(c, Phone(c), code=second["code"]))  # 24시간 뒤
+    out.append(_claim(c, Phone(c), code=second["code"]))  # 기한이 지난 뒤
     used = _transfer(family)
     assert _claim(c, Phone(c), code=used["code"]).status_code == 200
     out.append(_claim(c, Phone(c), code=used["code"]))  # 이미 쓴 번호(두 번째 받기)
     assert {(r.status_code, r.json()["code"], r.json()["message"]) for r in out} == {
-        (410, "DEV0004", "옮기기 번호가 없거나 지났습니다(24시간 · 한 번)")
+        (410, "DEV0004", "옮기기 번호가 없거나 지났습니다(1시간 · 한 번)")
     }
 
 

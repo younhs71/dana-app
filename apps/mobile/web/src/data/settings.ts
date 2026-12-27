@@ -15,7 +15,7 @@ export const SETTING_DEFAULTS = {
   invite_link_days: 7,
   invite_code_minutes: 10,
   code_tries: 5,
-  transfer_hours: 24,
+  transfer_hours: 1,
   family_transfer_minutes: 10,
   late_notice_min: 30,
   // S2

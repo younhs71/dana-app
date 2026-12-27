@@ -30,7 +30,7 @@ def test_settings_block_defaults(client):
     assert s["invite_link_days"] == 7
     assert s["invite_code_minutes"] == 10
     assert s["code_tries"] == 5
-    assert s["transfer_hours"] == 24
+    assert s["transfer_hours"] == 1
     assert s["snooze_choices"] == [10, 20, 30, 60]
     assert (s["evening_hour"], s["pre_mins_choices"], s["phone_keep_days"]) == (20, [5, 10, 15, 30], 90)
     assert set(s) == {key for key, k in knobs.KNOBS.items() if k.app}

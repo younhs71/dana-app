@@ -24,7 +24,7 @@ def create_transfer(
     actor: Actor = Depends(current_actor),
     db: Session = Depends(get_db),
 ) -> dict:
-    """X7t 새 번호 받기: QR 내용과 6자리 번호(24시간 · 한 번). 둘 다 이 응답에서만 보인다."""
+    """X7t 새 번호 받기: QR 내용과 6자리 번호(기본 1시간 · 한 번). 둘 다 이 응답에서만 보인다."""
     out = transfers.create(db, actor, device)
     db.commit()
     return out

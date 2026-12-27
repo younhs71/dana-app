@@ -21,6 +21,10 @@ export function ampmLabel(t: string): string {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
 }
 
+/** 이미 적힌 글 속의 '18:51'을 '오후 6:51'로(어르신 방의 기록 줄). '오후 6:51'로 적힌 것은 그대로 */
+export const ampmIn = (text: string): string =>
+  text.replace(/(오[전후]\s)?\b(\d{1,2}:\d{2})\b/g, (all, part, t) => (part ? all : ampmLabel(t)))
+
 /** 지금 고른 시각에서 옮기기(−1시간 · −30분 · +30분 · +1시간) */
 export function shiftTime(t: string, min: number): string {
   return fromMin(toMin(t) + min)

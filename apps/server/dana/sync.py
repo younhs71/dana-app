@@ -31,6 +31,8 @@ _NS = uuid.UUID(spec.DOSE_NAMESPACE)
 # 폰이 sync로 만들 수 없는 표(전용 API가 있거나 서버만 씀)
 NO_CLIENT_INSERT = {"person", "care_link", "scenario_def"}
 NO_CLIENT_UPDATE = {"care_link", "scenario_def", "med_change", *spec.INSERT_ONLY}
+# 사람 줄에서 서버만 정하는 칸(사람 만들기 · 초대 받기 · 지우기 API). 폰이 보내면 그 칸만 버리고 나머지는 받는다
+SERVER_ONLY_PERSON = ("phone_kind", "deleted_at")
 FUTURE_COLUMNS = {
     ("dose_occurrence", "taken_at"),
     ("prn_dose", "taken_at"),
@@ -460,6 +462,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
     row_id = v.get("id")
     if not row_id:
         raise Reject("invalid", "id 필요")
+    if table == "person":
+        for k in SERVER_ONLY_PERSON:
+            v.pop(k, None)
     current = rows.get(db, table, row_id)
     pid = _person_for(db, table, v, current)
     # D-112: 서버에 없는 줄을 일부 칸만 고쳐 보낸 것(이 폰에서만 쓰는 사람 · 동의 전 기록) — 사람을 알 수 없다.
