@@ -14,6 +14,10 @@ import {
 } from '../app/context'
 import { now as nowMs, nowDate } from '../app/clock'
 import { josa } from '../app/josa'
+import { sore } from '../app/placeWords'
+import { isPlaceAsk } from '../data/places'
+import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
+import { useFitFirst } from './Places'
 import { markRead, oneAlertEach } from '../data/reads'
 import { roomName } from '../app/rooms'
 import { addDays, hhmm, localDay, localToDate, minutesUntil, sev } from '../app/time'
@@ -24,7 +28,7 @@ import { Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { fromMin, toMin } from '../app/timePick'
 import { faceOf, PersonFace } from '../ui/faces'
-import { Face } from '../ui/yeonami'
+import { Face, Say } from '../ui/yeonami'
 import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
 import { countDone, nextDose, slotName, useDoses } from './Dose'
@@ -32,7 +36,7 @@ import { usePhrases } from './KidSettings'
 import { SickCardScreen } from './SickCard'
 import { newsTitle } from '../data/newsLines'
 import { healthNote } from '../data/health'
-import { lineBy, lineVisible } from '../data/recordLines'
+import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
 
 /**
@@ -46,6 +50,8 @@ export function KidRoom(props: {
   phrases: () => void
   /** SC17 [알림 바꾸기] → GM8(이 아이 알림) */
   alerts?: () => void
+  /** 자주 아픈 곳 등록 줄의 [목록 고치기] → S9 */
+  places?: () => void
 }) {
   const app = useApp()
   const kid = app.person!
@@ -77,6 +83,9 @@ export function KidRoom(props: {
   const [sheet, setSheet] = useState<'F3b' | 'F4' | null>(null)
   // 명세 F3: 대신 적기(상태기록)는 '대신 적기'가 켜진 보호자에게만(D-1226-28). 응원은 누구나
   const can = useCanWrite(kid)
+  // 아이 폰은 목록을 고칠 수 없어 보호자 폰이 이 방을 열 때 맞추고, 권하는 말도 여기서 묻는다
+  useFitFirst(kid)
+  const placeAsk = usePlaceAsks(kid, can)
   // S10g: 위험 카드의 '아플 때 카드' → 보호자 폰 아플 때 카드
   const [sick, setSick] = useState(false)
   const night = nowDate().getHours() >= 21 || nowDate().getHours() < 6
@@ -165,7 +174,8 @@ export function KidRoom(props: {
       node: (
         <div className="kid-answer mine">
           <div className="bubble kid-pain">
-            {josa(String(r.place_name), '가')} 아파요{word ? ` · ${word}` : ''}
+            {sore(String(r.place_name)) ? `${josa(String(r.place_name), '가')} 아파요` : String(r.place_name)}
+            {word ? ` · ${word}` : ''}
           </div>
           <span className="stamp">
             {kidName} · {hhmm(String(r.started_at))} · 아이 폰
@@ -187,6 +197,19 @@ export function KidRoom(props: {
       })
   }
   for (const m of msgs) {
+    if (placeAsk && isPlaceAsk(m)) {
+      items.push({
+        at: Date.parse(String(m.created_at)) || 0,
+        day: localDay(m.created_at),
+        key: String(m.id),
+        node: (
+          <Say past={m.state !== 'open'} ask={m.state === 'open'}>
+            <PlaceAsk msg={m} canAnswer={can} />
+          </Say>
+        ),
+      })
+      continue
+    }
     if (m.kind === 'question' || String(m.subject_key ?? '').startsWith('alert:risk:')) continue
     if (!lineVisible(m, app.me, kid)) continue
     const mine = m.sender_id === app.me
@@ -198,7 +221,9 @@ export function KidRoom(props: {
       day: localDay(m.created_at),
       key: String(m.id),
       node:
-        m.sender_kind === 'system' ? (
+        placeAsk && lineKindOf(m) === 'place_set' ? (
+          <PlaceSet msg={m} edit={can ? props.places : undefined} />
+        ) : m.sender_kind === 'system' ? (
           <p className="pill-note">
             {healthNote(m) ?? newsTitle(m.body)}
             {lineBy(m, kid, relationName)}

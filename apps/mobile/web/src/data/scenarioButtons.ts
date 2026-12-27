@@ -23,6 +23,11 @@ export type ScenarioAction =
   | 'open_phone_settings'
   | 'resend_invite'
   | 'open_visit'
+  | 'register_places'
+  | 'pick_places'
+  | 'later'
+  | 'add_places'
+  | 'hide_places'
 
 export interface ScenarioButton {
   label: string

@@ -1,0 +1,22 @@
+﻿프로그램ID,종류,화면·대상,이름,구분,묶음,현재 파일·위치(착수 때 확정),근거,배포,비고
+DB-SYT-01,DB,place_word · place_link,"말 사전 · 병과 묶음에 이은 말(2표), 약 자료에 뽑은 말 칸",신규,SYT,alembic/versions/00NN_place_words.py · dana/models.py,FR-SYT-005 · 008,서버,더하기만. 증상 목록 표와 폰 DB는 그대로. 이름만 있는 자료라 사람 칸이 없음
+SRV-SYT-01,서버,약 문서 읽기,허가 주의사항과 e약은요 부작용 글에서 사전의 말만 뽑기,신규,SYT,apps/server/dana/place_text.py · place_first.py,FR-SYT-005,서버,글은 남기지 않고 말과 흔함 표시만 저장
+SRV-SYT-02,서버,밤 약 자료 작업,약마다 말 채우기 · 사전이 바뀌면 다시 읽기,수정,SYT,apps/server/dana/drugs.py · places.py,FR-SYT-005,서버,"지금 쓰는 공공 자료 열쇠 그대로, 돈 안 듦"
+SRV-SYT-03,서버,GET /v1/drugs/dict,약 이름 사전에 말 자료(places) 얹기,수정,SYT,apps/server/dana/places.py · routers,FR-SYT-005,서버,스위치가 켜진 폰(시험 가구 포함)에만. 꺼지면 응답이 전과 같음
+SRV-SYT-04,서버,place_pick · 숫자,스위치와 설정값(7일 · 두 번 · 자리 수 · 개수),신규,SYT,apps/server/dana/knobs.py · code_meta,FR-SYT-005 · 007 · 008,서버,처음 값 끔
+SRV-SYT-05,서버,scenario_def,SC19 · SC20 두 줄,신규,SYT,apps/server/dana/시나리오 처음 자료,FR-SYT-007 · 008 · FR-NTF-012,서버,폰 알림 없음. 스위치가 꺼지면 후보가 안 생김
+SRV-SYT-06,서버,/admin/api/places,말 · 이음 읽기와 고치기,신규,SYT,apps/server/dana/routers/admin_api/places.py,명세 뒤에서 하는 일,서버,"출처 주소 필수, 고친 일은 감사에 남음"
+BAT-SYT-01,배치,말 사전 처음 넣기,말 사전 넣기 · 병 이음 csv 싣기,신규,SYT,apps/server/scripts/seed_place_words.py,FR-SYT-005,수동,다시 돌려도 됨. 병 이음 csv는 저장소 밖에 둠
+APP-SYT-CMN,앱 공통,맞추기 · 세기 규칙,처음 목록 · 찾기 · 자주 적은 곳 · 새 약 뒤 말 계산,신규,SYT,apps/mobile/web/src/data/places.ts,FR-SYT-005~008,OTA,모두 폰 안에서 계산
+APP-S1,앱 화면,S1 · S1n · S1r,맞춘 처음 목록과 안내 줄 · 적은 곳이 골라진 모습 · 등록 뒤 차례,수정,SYT,apps/mobile/web/src/screens/Body.tsx · Places.tsx,FR-SYT-005 · 006 · 007,OTA,끄면 전과 같음
+APP-S9w,앱 화면,S9w,왜 이 곳인가요?,신규,SYT,apps/mobile/web/src/screens/Places.tsx,FR-SYT-005,OTA,어느 약인지는 안 적음
+APP-S1o,앱 화면,S1o,그 밖 적기,신규,SYT,apps/mobile/web/src/screens/Places.tsx,FR-SYT-006,OTA,
+APP-S9,앱 화면,S9,아픈 곳 목록 설정(세 묶음),수정,SYT,apps/mobile/web/src/screens/Places.tsx · Body.tsx,FR-SYT-001~004,OTA,끄면 옛 화면
+APP-S9e,앱 화면,S9e,한 곳을 눌렀을 때,신규,SYT,apps/mobile/web/src/screens/Places.tsx,FR-SYT-001 · 003 · 004,OTA,
+APP-C2w,앱 화면,C2w · C2d,자주 아픈 곳 등록 권하기 · 등록한 뒤,신규,SYT,apps/mobile/web/src/screens/PlaceAsk.tsx · ChatRoom.tsx · KidRoom.tsx,FR-SYT-007 · FR-NTF-012,OTA,시나리오 엔진 그대로 씀
+APP-S9r,앱 화면,S9r,골라서 등록,신규,SYT,apps/mobile/web/src/screens/PlaceAsk.tsx,FR-SYT-007,OTA,
+APP-C2m,앱 화면,C2m,새 약 뒤 적을 곳 더하기,신규,SYT,apps/mobile/web/src/screens/PlaceAsk.tsx,FR-SYT-008 · FR-NTF-012,OTA,
+APP-K5,앱 화면,K5,아이 말로 보이는 같은 목록,수정,SYT,apps/mobile/web/src/screens/Kid.tsx,FR-SYT-005 · FR-SHR-005,OTA,
+APP-E3,앱 화면,E3,어르신 폰의 맞춘 목록,수정,SYT,apps/mobile/web/src/screens/ElderSick.tsx,FR-SYT-005,OTA,화면 모양은 그대로
+ADM-N11-SYT,관리자 화면,N11,아픈 곳 말 칸,신규,SYT,apps/admin/src/screens/ops/PlaceWords.tsx,명세 뒤에서 하는 일,서버,그림 없음
+ADM-DEP-SYT,관리자 화면,배포,아픈 곳 고르기 스위치 줄,수정,SYT,apps/admin/src/screens/Deploy.tsx,FR-SYT-005,서버,

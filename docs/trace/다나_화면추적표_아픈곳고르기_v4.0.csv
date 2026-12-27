@@ -1,0 +1,14 @@
+﻿화면ID,제목,프로그램ID,구분,묶음,구현 파일(착수 때 확정),시험 시나리오,자동,에뮬레이터,실기기,그림,기준 그림 승인일,비고
+S1,아픈 곳 기록(맞춘 처음 목록),APP-S1,수정,SYT,src/screens/Body.tsx,UT-S1-SYT01 · UT-S1-SYT02 · UT-S1-SYT03 · UT-S1-SYT04 · UT-S1-SYT05 · UT-S1-SYT06 · UT-S1-SYT07 · IT-S1-SYT01 · IT-S1-SYT02 · US-S1-SYT01,8,0,2,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S9w,왜 이 곳인가요?,APP-S9w,신규,SYT,src/screens/Places.tsx,UT-S9w-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S1o,그 밖 적기,APP-S1o,신규,SYT,src/screens/Places.tsx,UT-S1o-SYT01 · UT-S1o-SYT02,2,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S1n,적은 곳이 골라진 모습,APP-S1,신규,SYT,src/screens/Body.tsx,UT-S1o-SYT01 · UT-S1o-SYT02,2,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S1r,등록한 뒤 기록할 때,APP-S1,신규,SYT,src/screens/Body.tsx,UT-C2d-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S9,아픈 곳 목록 설정,APP-S9,수정,SYT,src/screens/Places.tsx,UT-S9-SYT01 · UT-S9-SYT02 · US-S9-SYT01,2,0,1,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S9e,한 곳을 눌렀을 때,APP-S9e,신규,SYT,src/screens/Places.tsx,UT-S9e-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+C2w,자주 아픈 곳 등록 권하기,APP-C2w,신규,SYT,src/screens/PlaceAsk.tsx,UT-C2w-SYT01 · UT-C2w-SYT02 · IT-C2w-SYT01 · IT-C2w-SYT02,3,0,1,B4 v4.111,,기준 그림은 희성님 승인 뒤
+S9r,골라서 등록,APP-S9r,신규,SYT,src/screens/PlaceAsk.tsx,UT-S9r-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+C2d,등록한 뒤 대화방,APP-C2w,신규,SYT,src/screens/PlaceAsk.tsx,UT-C2d-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+C2m,새 약 뒤 적을 곳 더하기,APP-C2m,신규,SYT,src/screens/PlaceAsk.tsx,UT-C2m-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+K5,어디가 아파?(아이 폰),APP-K5,수정,SYT,src/screens/Kid.tsx,UT-K5-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤
+E3,어디가 불편하세요(어르신 폰),APP-E3,수정,SYT,src/screens/ElderSick.tsx,UT-E3-SYT01,1,0,0,B4 v4.111,,기준 그림은 희성님 승인 뒤

@@ -32,7 +32,8 @@ export function noteDictVersion(etag: string | null | undefined) {
   }
 }
 
-function latestVersion(): string | null {
+/** 서버가 알려 준 사전 판 */
+export function latestVersion(): string | null {
   try {
     return localStorage.getItem(LATEST)
   } catch {

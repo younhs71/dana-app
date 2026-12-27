@@ -42,13 +42,13 @@ def _marked(c, family) -> str:
 
 
 def test_scenarios_list_with_actions(admin, family):
-    """AT-ADM-S2-01: SC01~SC16 목록 · 버튼은 글자 + 동작 이름(F-02) · 등급 · 여정 · 7일 건수"""
+    """AT-ADM-S2-01: SC01~SC20 목록 · 버튼은 글자 + 동작 이름(F-02) · 등급 · 여정 · 7일 건수"""
     c, _ = admin
     r = get(c, "/admin/api/studio/scenarios", token())
     assert r.status_code == 200, r.text
     j = r.json()
     codes = [s["code"] for s in j["scenarios"]]
-    assert codes[0] == "SC01" and "SC16" in codes and len(codes) == 16
+    assert codes[0] == "SC01" and "SC20" in codes and len(codes) == 18
     sc03 = next(s for s in j["scenarios"] if s["code"] == "SC03")
     assert [b["action"] for b in sc03["buttons"]] == ["change_time", "proxy_record", "close_no_record"]
     assert sc03["buttons"][1]["word"].startswith("대신 적기") and sc03["where"] == "server"

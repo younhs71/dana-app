@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
-from .. import drugs, errors, ocrfix
+from .. import drugs, errors, ocrfix, places
 from ..db import get_db
 from ..deps import current_device
 from ..models import Device
@@ -51,7 +51,8 @@ def name_dict(request: Request, device: Device = Depends(current_device), db: Se
     gzip JSON · ETag(제품 허가 마지막 바퀴 끝난 시각 + 교정표 판) · 같으면 304. 본문은 로그에 남기지 않는다.
     A5: 교정표(fix 칸)는 시험 가구 폰이면 시험 판, 아니면 전체 판. 받아 간 판은 기기에 적는다(기기별 적용 결과)"""
     fix = ocrfix.payload(db, ocrfix.for_device(db, device))
-    etag = drugs.dict_etag(db, fix)
+    place = places.stamp_for(db, str(device.person_id) if device.person_id else None)
+    etag = drugs.dict_etag(db, fix, place)
     head = {"ETag": etag, "Cache-Control": "private, no-cache"}
     if device.dict_etag != etag:
         device.dict_etag = etag
@@ -60,7 +61,7 @@ def name_dict(request: Request, device: Device = Depends(current_device), db: Se
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=head)
     return Response(
-        content=drugs.dict_gz(db, etag, fix),
+        content=drugs.dict_gz(db, etag, fix, place=place is not None),
         media_type="application/json",
         headers={**head, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"},
     )

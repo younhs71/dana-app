@@ -18,6 +18,7 @@ import { AdminApiError } from '../../api/client'
 import { mdhm } from '../../data/format'
 import { Head } from '../Head'
 import { SortTable } from '../../shell/SortTable'
+import { PlaceWords } from './PlaceWords'
 
 const todaySeoul = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
 const errText = (e: unknown) => (e instanceof AdminApiError ? e.info.message : '서버에 닿지 않아요')
@@ -82,6 +83,7 @@ export function Config({ go }: { go: (to: string) => void }) {
       <Credit data={data} setData={setData} />
       <Settings rows={data?.settings ?? []} set={(settings) => setData((d) => (d ? { ...d, settings } : d))} />
       <Codes groups={data?.codes ?? []} set={(codes) => setData((d) => (d ? { ...d, codes } : d))} />
+      <PlaceWords />
     </>
   )
 }
