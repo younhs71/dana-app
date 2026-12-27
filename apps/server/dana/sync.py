@@ -391,6 +391,13 @@ def _risk_seen(actor: Actor, row: dict, current: Any, pid: str | None) -> bool:
     return asked and pid != actor.person_id and row.get("state") == "answered" and current.state != "answered"
 
 
+def _worse(db: Session, actor: Actor, row: dict, current: Any, pid: str | None) -> bool:
+    """본인이 오늘 적은 아픈 곳의 세기를 올렸는가(어르신 화면 E5 '고치기'). 이미 알린 기록은 다시 보내지 않는다"""
+    if pid != actor.person_id or guardian.past_day(db, pid or "", row.get("local_date"), row.get("started_at")):
+        return False
+    return int(row.get("severity") or 0) > int(current.severity or 0)
+
+
 # 아이 폰이 고치지 못하는 사람 설정 칸(보호자 F5에서만)
 GUARDIAN_ONLY_SETTINGS = (
     "recheck_interval_min",
@@ -604,6 +611,12 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         after_write(db, actor, table, merged_row, pid or "")
         if table == "dose_occurrence" and current.status != "taken":
             actor.notify |= guardian.taken_news(db, pid or "", merged_row, actor.device_id)
+        if (
+            table == "symptom_record"
+            and _worse(db, actor, merged_row, current, pid)
+            and alerts.elder_screen(db, pid or "")
+        ):
+            actor.notify |= alerts.risk(db, pid or "", merged_row, actor.device_id)
         if (
             table == "chat_message"
             and _risk_seen(actor, merged_row, current, pid)

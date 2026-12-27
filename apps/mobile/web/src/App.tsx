@@ -49,6 +49,7 @@ import { KidRoom } from './screens/KidRoom'
 import { WhoRecord } from './screens/GuardianHome'
 import { ChatKeep } from './screens/ChatKeep'
 import { Home } from './screens/Home'
+import { ElderSick } from './screens/ElderSick'
 import { ElderStart } from './screens/ElderStart'
 import { useElder, useElderAsk, useElderRoot, useSetLarge } from './app/useElder'
 import { useInviteDesk } from './screens/InviteDesk'
@@ -199,7 +200,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   // 12/19 희성님: 처음 안내 팝업(C7a)은 뺌. 처음 연 뒤 처음 누른 탭은 그대로 셈(지표 first_list_opened, 한 번만)
   const firstTab = useRef(props.firstTime)
   const needUpdate = useUpdateRequired()
-  useElderRoot(useElder().elder)
+  const { elder } = useElder()
+  useElderRoot(elder)
   const askSize = useElderAsk(props.firstTime)
   const setLarge = useSetLarge()
   // FR-PLT-005: 켤 때 판 정보를 한 번 받아(원격 스위치 · update_native) 최소 판 미만이면 X14a
@@ -337,7 +339,21 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     back()
     return true
   }, 0)
-  const sheet = symptom && (
+  // 어르신 화면은 시트 대신 화면을 바꿔 두 단계로 적는다(E3)
+  const elderSick = symptom && elder && (
+    <ElderSick
+      onBack={() => setSymptom(false)}
+      onHome={() => {
+        setSymptom(false)
+        setStack(HOME)
+      }}
+      phones={() => {
+        setSymptom(false)
+        open({ name: 'phones' })
+      }}
+    />
+  )
+  const sheet = symptom && !elder && (
     <SymptomRecord
       onBack={() => setSymptom(false)}
       onImportant={(record) => {
@@ -359,7 +375,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   if (askSize && 'tab' in route && !lockOcc) return <ElderStart onPick={(v) => void setLarge(v === 'large')} />
   return (
     <>
-      {renderRoute()}
+      {elderSick || renderRoute()}
       {desk.sheet}
       {sheet}
       {who && !symptom && (

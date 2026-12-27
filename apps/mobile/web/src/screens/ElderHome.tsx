@@ -35,10 +35,10 @@ import { useActivePauses } from './Pause'
 import { FamilyCallSheet, useFamilyPhones } from './Phones'
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토']
-const clock = (iso: string) => ampmLabel(hhmm(iso))
+export const clock = (iso: string) => ampmLabel(hhmm(iso))
 
 /** 30초마다 다시 그려 약 시각이 되면 그 줄이 물음으로 바뀌게 */
-function useNow(): number {
+export function useNow(): number {
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 30_000)
@@ -127,7 +127,7 @@ export function ElderHome(props: HomeProps) {
 const monthLong = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일`
 
 /** 줄 제목: 같은 때 약 묶음이 둘이면 이름을 붙여 가린다 */
-function useDoseTitle(dose: Dose): string {
+export function useDoseTitle(dose: Dose): string {
   const twin = useTwinName(dose, useDoseMeds(dose))
   return `${slotName(dose)}${twin ? ` · ${twin}` : ''}`
 }
@@ -239,7 +239,7 @@ function NoDoses(props: { addMed: () => void }) {
  * [딸에게 전화]: 급할 때 걸 번호(X7a). 하나면 바로, 둘부터는 고르는 창(X7b), 없으면 번호 적는 화면으로.
  * 연결된 가족도 번호도 없으면 보이지 않는다
  */
-export function CallFamily(props: { person: string; edit: () => void }) {
+export function CallFamily(props: { person: string; edit: () => void; testid?: string; primary?: boolean }) {
   const list = useFamilyPhones(props.person)
   const family = useRows('care_link', { person_id: props.person }).filter(
     (l) => l.guardian_id && l.guardian_id !== props.person && !l.deleted_at,
@@ -247,6 +247,8 @@ export function CallFamily(props: { person: string; edit: () => void }) {
   const [pick, setPick] = useState(false)
   if (!list || (!list.length && !family.length)) return null
   const who = list.length === 1 ? list[0].name : list.length === 0 && family.length === 1 ? family[0].guardian_name : ''
+  const testid = props.testid ?? 'E1-call'
+  const cls = props.primary ? 'btn eld-btn primary' : 'btn eld-btn'
   const label: ReactNode = (
     <>
       <LineSvg d={ICONS.call} />
@@ -255,13 +257,13 @@ export function CallFamily(props: { person: string; edit: () => void }) {
   )
   if (list.length === 1)
     return (
-      <a className="btn eld-btn" data-testid="E1-call" href={telHref(list[0].tel) ?? undefined}>
+      <a className={cls} data-testid={testid} href={telHref(list[0].tel) ?? undefined}>
         {label}
       </a>
     )
   return (
     <>
-      <button className="btn eld-btn" data-testid="E1-call" onClick={list.length ? () => setPick(true) : props.edit}>
+      <button className={cls} data-testid={testid} onClick={list.length ? () => setPick(true) : props.edit}>
         {label}
       </button>
       {pick && <FamilyCallSheet person={props.person} list={list} onClose={() => setPick(false)} edit={props.edit} />}

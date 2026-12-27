@@ -375,3 +375,280 @@
   font-size: var(--t-cap);
   color: var(--text-sub);
 }
+
+/* E3 어디가 · E4 얼마나 */
+.eld-step small {
+  display: block;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.eld-step h2 {
+  margin: 0;
+  font-size: var(--t-h2);
+  font-weight: var(--w-heavy);
+  line-height: var(--lh-tight);
+}
+.eld-places {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.eld-places button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 6px;
+  font: inherit;
+}
+.eld-places b {
+  font-size: var(--t-lead);
+  font-weight: var(--w-heavy);
+}
+.place-ico {
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+.eld-row .place-ico {
+  width: 48px;
+  height: 48px;
+}
+/* '머리 · 매우 심함 4/5'가 한 줄에 */
+.eld-rec {
+  gap: var(--s-2);
+  padding: 8px 10px;
+}
+.eld-rec b {
+  font-size: var(--t-body);
+}
+.eld-more {
+  display: none;
+  margin: 0;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+  text-align: center;
+}
+:root[data-size='xxlarge'] .eld-more {
+  display: block;
+}
+:root[data-size='xxlarge'] .eld-places {
+  grid-template-columns: 1fr;
+}
+:root[data-size='xxlarge'] .eld-places button {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 8px 16px;
+}
+:root[data-size='xxlarge'] .eld-places button::after {
+  content: '›';
+  margin-left: auto;
+  font-size: var(--t-lead);
+  color: var(--text-sub);
+}
+.eld-level {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 6px 18px;
+  font: inherit;
+  text-align: left;
+}
+.eld-level i {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  font-size: var(--t-head);
+  font-style: normal;
+  font-weight: var(--w-heavy);
+}
+.eld-level b {
+  font-size: var(--t-title);
+  font-weight: var(--w-heavy);
+}
+.eld-bars {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+}
+.eld-bars u {
+  width: 9px;
+  height: 30%;
+  border-radius: 3px;
+  background: var(--line);
+}
+.eld-bars u:nth-child(2) {
+  height: 47%;
+}
+.eld-bars u:nth-child(3) {
+  height: 65%;
+}
+.eld-bars u:nth-child(4) {
+  height: 82%;
+}
+.eld-bars u:nth-child(5) {
+  height: 100%;
+}
+.eld-bars .on {
+  background: var(--accent);
+}
+.eld-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-cap);
+  font-weight: var(--w-bold);
+}
+.eld-note .home-ico {
+  color: var(--accent);
+}
+
+/* E5 · E5m · E7 */
+.eld-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  margin: 4px 0;
+  font-size: var(--t-h2);
+  font-weight: var(--w-heavy);
+}
+.eld-warn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.eld-warn b,
+.eld-warn .home-ico {
+  color: var(--accent);
+}
+:root[data-elder] .eld-btn.primary {
+  border-color: var(--primary);
+}
+:root[data-elder] .eld-btn.eld-119 {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* E2 · E2b 대화방 */
+.elder .bubble {
+  font-size: var(--t-body);
+}
+.elder .bubble b {
+  display: block;
+}
+.elder .stamp {
+  font-size: var(--t-2xs);
+}
+.eld-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding-top: 12px;
+}
+.eld-foot:empty {
+  display: none;
+}
+.eld-who {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+}
+
+/* 아픈 곳 그림(elderIcons.tsx) */
+.pi-from {
+  stop-color: var(--accent-soft);
+}
+.pi-to {
+  stop-color: var(--accent-fill);
+}
+.pi-shine {
+  stop-color: var(--surface-raw);
+  stop-opacity: 0.7;
+}
+.pi-shine-end {
+  stop-color: var(--surface-raw);
+  stop-opacity: 0;
+}
+.pi-ink {
+  fill: var(--ink);
+}
+.pi-accent {
+  fill: var(--accent);
+}
+.pi-white {
+  fill: var(--surface-raw);
+}
+.pi-edge {
+  stroke: var(--surface-raw);
+  stroke-width: 1.5;
+}
+.pi-outline {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.pi-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.1;
+}
+.pi-line-accent {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+}
+
+/* S5e 보호자 폰의 몸 상태 알림(보통 크기 화면) */
+.elder-risk {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+}
+.elder-risk > b {
+  font-size: var(--t-h2);
+  font-weight: var(--w-heavy);
+  line-height: var(--lh-tight);
+}
+.elder-risk > b span {
+  display: block;
+}
+.elder-risk > small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.elder-risk > .btn {
+  width: 100%;
+}
+.er-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}

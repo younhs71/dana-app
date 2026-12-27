@@ -47,6 +47,21 @@ import { byOther, lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
 import { putRecords, recordsOfQuestion } from '../data/sheetItems'
 import { bodyAskOf } from '../data/scenarioRun'
+import { useElder } from '../app/useElder'
+import { useFamily } from '../data/riskNews'
+import { Listen } from '../ui/Listen'
+import {
+  doseAsk,
+  ElderDose,
+  ElderDoseFoot,
+  ElderPain,
+  ElderQuietFoot,
+  FamilySays,
+  Mine,
+  sayClock,
+  Stamp,
+} from './ElderRoom'
+import { ElderRisk, elderRisk } from './ElderRisk'
 import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, painCheckOf } from '../data/painCheck'
 
 type Pending = { at: number; dose?: Dose; msg?: Row }
@@ -126,7 +141,8 @@ export function ChatRoom(props: {
   const doses = useDoses()
   const where = app.person ? { person_id: app.person } : null
   const meds = useRows('medication', where)
-  const allMsgs = oneAlertEach([...useRows('chat_message', where, 'created_at desc', RECENT)].reverse(), app.me)
+  const rawMsgs = useRows('chat_message', where, 'created_at desc', RECENT)
+  const allMsgs = oneAlertEach([...rawMsgs].reverse(), app.me)
   const scenarioDefs = useRows('scenario_def', {})
   const links = useRows('care_link', where)
   const keepDays = useChatKeepDays()
@@ -225,6 +241,8 @@ export function ChatRoom(props: {
   // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
   const self = app.person === app.me
   // 가족에게 간 '많이 아파요 · 중요 증상' 소식(D-1226-11)은 적은 본인 방에 되풀이하지 않는다(아이 폰 K4와 같게)
+  const elder = useElder().elder && self
+  const helpers = useFamily(app.person)
   const shown = (m: Row) => !(self && forFamily(m))
   const pending: Pending[] = [
     ...doses
@@ -455,7 +473,16 @@ export function ChatRoom(props: {
   )
   const catchItem = catchUp ? pending[0] : undefined
   let foot: ReactNode
-  if (health === 'body')
+  // E2 · E2b 어르신 대화방: 가장 늦게 물은 약부터 답하고, 물음이 없으면 큰 단추 둘
+  const due = elder ? byPlanned(doses).filter((d) => answerable(d, now)) : []
+  const ask = due[due.length - 1]
+  if (elder)
+    foot = ask ? (
+      <ElderDoseFoot dose={ask} many={due.length > 1} />
+    ) : (
+      <ElderQuietFoot sick={() => props.go('symptom')} />
+    )
+  else if (health === 'body')
     foot = (
       <div className="room-foot" role="group" aria-label="몸 상태 답하기" data-testid="S4-bar">
         <div className="tl">↳ &lsquo;오늘 몸은 어땠어요?&rsquo;에 답하기</div>
@@ -584,12 +611,17 @@ export function ChatRoom(props: {
       })),
     ...doses
       // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 요약에
-      .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= earlyMs())
+      // 어르신 방은 시각이 된 물음만(일찍 답하는 단추가 없다)
+      .filter((d) => d.status || localToDate(d.movedAt ?? d.plannedAt).getTime() - nowMs() <= (elder ? 0 : earlyMs()))
       .map((d) => ({
         at: localToDate(d.plannedAt).getTime(),
         day: todayIso(),
         key: `dose-${d.id}`,
-        node: <DoseCard key={d.id} dose={d} bar onPick={denied ? undefined : () => setPick(d.id)} />,
+        node: elder ? (
+          <ElderDose dose={d} row={occToday.find((o) => o.id === d.id)} />
+        ) : (
+          <DoseCard key={d.id} dose={d} bar onPick={denied ? undefined : () => setPick(d.id)} />
+        ),
       })),
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
@@ -603,10 +635,14 @@ export function ChatRoom(props: {
       key: `sym-${r.id}`,
       node: (
         <>
-          <div className="line sym" data-testid="C2-symptom-line">
-            {symptomLine(r)}
-            {byOther(r.entered_by, app.person, relationName)}
-          </div>
+          {elder && r.entered_by === app.me ? (
+            <ElderPain record={r} family={helpers} msgs={rawMsgs} />
+          ) : (
+            <div className="line sym" data-testid="C2-symptom-line">
+              {symptomLine(r)}
+              {byOther(r.entered_by, app.person, relationName)}
+            </div>
+          )}
           <MediaLine recordId={r.id} media={symptomMedia.get(r.id)} />
           {note && !symptomMedia.get(r.id) && (
             <FamilyMediaLine text={String(note.body)} name={writerName(String(note.sender_id))} />
@@ -658,11 +694,14 @@ export function ChatRoom(props: {
         node: (
           <Say>
             {d.done.status === 'taken' ? '잘 챙기셨어요.' : '알았어요.'}
-            {d.then ? ` ${slotName(d.then)}은 ${hhmm(d.then.plannedAt)}에 알려 드릴게요` : ''}
+            {d.then ? ` ${slotName(d.then)}은 ${(elder ? sayClock : hhmm)(d.then.plannedAt)}에 알려 드릴게요` : ''}
           </Say>
         ),
       })
   items.sort((a, b) => a.at - b.at)
+  // 어르신 방 [듣기]: 물음이 없으면 가족 · 여남이가 마지막에 한 말
+  const lastSaid = [...msgs].reverse().find((m) => shown(m) && m.sender_id !== app.me && m.kind !== 'recorded_line')
+  const spoken = lastSaid?.body ? newsLines(lastSaid.body).filter(Boolean).join('. ') : null
   const chat: ReactNode[] = []
   let lastDay = ''
   for (const it of items) {
@@ -706,6 +745,16 @@ export function ChatRoom(props: {
     // D-030 내가 쓴 말만 오른쪽, 가족·아이가 쓴 말은 왼쪽에 누가 썼는지
     const mine = !m.sender_id || m.sender_id === app.me
     const who = mine ? '' : writerName(String(m.sender_id))
+    if (elder && (m.kind === 'memo' || m.kind === 'cheer')) {
+      const text = String(m.body)
+      return mine ? (
+        <Mine at={m.created_at}>{text}</Mine>
+      ) : (
+        <FamilySays who={who} at={m.created_at}>
+          {text}
+        </FamilySays>
+      )
+    }
     if (m.kind === 'memo')
       return (
         // B4 v4.14: 보낸 시각은 말풍선 옆 아래(내 말은 왼쪽, 가족 말은 오른쪽)
@@ -731,6 +780,14 @@ export function ChatRoom(props: {
         <div className="line">
           {!m.body || m.body === 'recorded_by_guardian' ? '대신 적어서 닫혔어요' : String(m.body)}
         </div>
+      )
+    if (!self && elderRisk(m, app.me, subject))
+      return (
+        <ElderRisk
+          news={m}
+          onCard={() => openRiskCard(String(m.subject_key).split(':')[2])}
+          onSeen={() => void app.store.write('chat_message', { id: m.id, state: 'answered' }).then(app.bump)}
+        />
       )
     const risk = String(m.subject_key ?? '').startsWith('alert:risk:')
     const open = m.state === 'open'
@@ -780,7 +837,11 @@ export function ChatRoom(props: {
         ) : null}
       </>
     )
-    const stamp = <span className="stamp">{hhmm(String(m.created_at ?? ''))}</span>
+    const stamp = elder ? (
+      <Stamp at={m.created_at} />
+    ) : (
+      <span className="stamp">{hhmm(String(m.created_at ?? ''))}</span>
+    )
     return m.sender_kind === 'yeonami' || m.sender_kind === 'system' ? (
       <>
         {/* B4 v4.14: 답한 말풍선은 시각을 오른쪽 옆에, 버튼이 있는 물음 카드는 카드 아래 그대로 */}
@@ -806,6 +867,29 @@ export function ChatRoom(props: {
     )
   }
 
+  if (elder)
+    return (
+      <Screen
+        id={ask ? 'E2' : 'E2b'}
+        className="chat-screen elder"
+        lead={<Face />}
+        title={title}
+        right={
+          <Listen
+            text={ask ? doseAsk(slotName(ask)) : (spoken ?? '몸이 불편하시면 아래 단추를 눌러 주세요')}
+            testid="E2-listen"
+          />
+        }
+        onBack={props.onBack}
+        bottom={foot}
+      >
+        <div className="chat-flow" data-testid="E2-chat">
+          {chat}
+          {allDone && <Say>오늘 약을 다 챙겼어요</Say>}
+          <div ref={chatEnd} />
+        </div>
+      </Screen>
+    )
   const sumNext = next ? `${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''
   return (
     <Screen
