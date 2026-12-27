@@ -40,6 +40,7 @@ import {
   type DraftMed,
   type Overlap,
   type Repeat,
+  keepLonger,
 } from '../data/medDraft'
 import { fileToDataUrl, readShots, type ScanStep } from '../data/photoShots'
 import { enrichUsage } from '../data/rxUsage'
@@ -296,7 +297,10 @@ export function MedNew(props: {
         await stopMed(s, String(o.old.id), addDays(todayIso(), -1), curItems, curSchedules, current)
       await s.write('med_bundle', rows.bundle)
       for (const m of rows.meds) await s.write('medication', m)
-      for (const x of rows.schedules) await s.write('dose_schedule', x)
+      for (const x of rows.schedules) {
+        const old = (await s.select('dose_schedule', { id: x.id }))[0]
+        await s.write('dose_schedule', keepLonger(x, old))
+      }
       for (const x of rows.items) await s.write('schedule_item', x)
       for (const x of rows.prn) await s.write('prn_rule', x)
       if (first) await saveLife(person)
