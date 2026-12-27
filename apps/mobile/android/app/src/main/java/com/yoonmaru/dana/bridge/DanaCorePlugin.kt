@@ -491,7 +491,7 @@ class DanaCorePlugin : Plugin() {
     /** 새 화면 묶음이 제대로 떴다는 신호. 안 오면 다음 실행 때 앞 화면으로 되돌린다 */
     @PluginMethod
     fun webReady(call: PluginCall) {
-        WebUpdater.markReady(context)
+        WebUpdater.markReady(context, bridge.serverBasePath)
         call.resolve()
     }
 
