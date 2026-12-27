@@ -47,6 +47,15 @@ def has_seat(db: Session, room: CmRoom, now: datetime) -> bool:
     return (not active_max or active < active_max) and (not total_max or total < total_max)
 
 
+def sizes(db: Session) -> dict[str, tuple[int, int]]:
+    """{모임 번호: (모두, 지금)}. 지금 = 최근 cm_online_min분 안에 연 사람"""
+    since = rows.now() - timedelta(minutes=knobs.value(db, "cm_online_min"))
+    q = sa.select(CmMember.group_id, sa.func.count(), sa.func.count().filter(CmMember.last_seen_at >= since))
+    return {
+        gid: (n, now) for gid, n, now in db.execute(q.where(CmMember.status.in_(SEATED)).group_by(CmMember.group_id))
+    }
+
+
 def rooms(db: Session, group_id: str) -> list[CmRoom]:
     return list(db.scalars(sa.select(CmRoom).where(CmRoom.group_id == group_id).order_by(CmRoom.ord)))
 

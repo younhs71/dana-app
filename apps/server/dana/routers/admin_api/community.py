@@ -532,7 +532,8 @@ def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: 
     if body.value == now:
         return _guard(db)
     switch = key in gate.SWITCHES
-    up = key == "cm_stage" and body.value > now
+    is_stage = key == "cm_stage"
+    up = is_stage and body.value > now
     if ((switch and body.value) or up) and not body.legal:
         raise errors.fail(errors.ADMIN_CM_LEGAL)
     if not body.confirm:
@@ -545,14 +546,14 @@ def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: 
     row.updated_by = admin.id
     row.updated_at = history.now()
     said = f"{k.label} {now}→{body.value}"
-    if key == "cm_stage":  # 단계를 바꾸면 따로 고쳐 둔 값은 지우고 그 단계의 값으로
+    if is_stage:  # 단계를 바꾸면 따로 고쳐 둔 값은 지우고 그 단계의 값으로
         db.execute(sa.delete(AdminSetting).where(AdminSetting.key.in_(stage.KEYS)))
     if (switch and body.value) or up:
         said += " · 법률 검토 확인"
     record(
         db,
         admin,
-        action="cm_switch" if switch or key == "cm_stage" else "cm_setting_set",
+        action="cm_switch" if switch else "cm_setting_set",
         target=said,
         reason=body.reason,
         ok=True,

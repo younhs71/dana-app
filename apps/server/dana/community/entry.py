@@ -93,6 +93,7 @@ def look(db: Session, group: CmGroup, w: Who) -> dict:
     """들어가기 전에(CM2). 부르는 쪽이 bypass 안에서 부른다"""
     m = member_of(db, group.id, w.person_id)
     checks = conditions(db, w)
+    members, now = seats.sizes(db).get(group.id, (0, 0))
     return {
         "group": {"id": group.id, "name": group.name, "kind": group.kind, "band": group.age_band},
         "role": w.role,
@@ -102,6 +103,8 @@ def look(db: Session, group: CmGroup, w: Who) -> dict:
         "profile": profile.complete(profile.of(db, w.person_id)),
         "status": m.status if m is not None else None,
         "return_date": m.return_date.isoformat() if m is not None and m.return_date is not None else None,
+        "members": members,
+        "now": now,
         "full": seats.is_full(db, group.id),
         "waiting": len(seats.waiting(db, group.id)),
         "wait_open_max": knobs.value(db, "cm_wait_open_max"),

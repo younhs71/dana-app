@@ -6,7 +6,6 @@
 """
 
 import uuid
-from datetime import timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -39,18 +38,10 @@ def listing(db: Session, w: Who) -> dict:
         .where(CmGroup.status.in_(("open", "ready")), CmGroup.age_band == w.sees, CmGroup.kind.in_(kinds))
         .order_by(sa.case((CmGroup.kind == "all", 0), else_=1), CmBoard.ord, CmGroup.name)
     ).all()
-    since = rows.now() - timedelta(minutes=knobs.value(db, "cm_online_min"))
     scope: dict[str, list[dict]] = {}
     for b in db.scalars(sa.select(CmBoardCondition)):
         scope.setdefault(b.board_id, []).append({"condition_id": b.condition_id, "care": b.care})
-    sizes = {
-        gid: (n, now)
-        for gid, n, now in db.execute(
-            sa.select(CmMember.group_id, sa.func.count(), sa.func.count().filter(CmMember.last_seen_at >= since))
-            .where(CmMember.status.in_(entry.MEMBER))
-            .group_by(CmMember.group_id)
-        )
-    }
+    sizes = seats.sizes(db)
     wants = _wants(db)
     my_wants = {r.group_id for r in _my_wants(db, w.person_id)}
     mine = {m.group_id: m for m in db.scalars(sa.select(CmMember).where(CmMember.person_id == w.person_id))}
