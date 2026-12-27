@@ -1,0 +1,63 @@
+﻿프로그램ID,종류,화면·대상,이름,구분,묶음,현재 파일·위치(착수 때 확정),근거,배포,비고
+DB-COM-01,DB,cm_* 1차,병 목록 4 · 게시판 2 · 모임 · 대화방 · 소개 · 회원 · 요청 · 동의 · 거를 낱말 (13표),신규,COM-1,alembic/versions/(착수 때 번호)_cm_base.py · models.py,FR-COM-011~014,서버,더하기만. 폰 DB 영향 없음
+DB-COM-02,DB,cm_* 2차,말 · 공감 · 저장 · 가리기 · 글 부탁 · 이모티콘 2 (7표),신규,COM-3,alembic/versions/…_cm_talk.py · models.py,FR-COM-015,서버,더하기만
+DB-COM-03,DB,cm_* 3차,경험글 · 태그 · 댓글 · 안내 (4표),신규,COM-4,alembic/versions/…_cm_post.py · models.py,FR-COM-017 · 019,서버,더하기만
+DB-COM-04,DB,support_ticket.cm_group_id,어느 모임에서 온 물음인지(비울 수 있는 칸 하나),신규,COM-4,…_cm_post.py · models.py,FR-COM-019,서버,지금 있는 줄은 비어 있음. 기존 표에서 바뀌는 단 한 곳
+DB-COM-05,DB,cm_* 4차,신고 · 추천 · 사건 · 다시 못 들어오게 · 신호 (5표),신규,COM-5,alembic/versions/…_cm_guard.py · models.py,FR-COM-020,서버,더하기만
+DB-COM-06,DB,cm_check,자동 점검 보고 (1표),신규,COM-6,alembic/versions/…_cm_check.py · models.py,FR-COM-022,서버,더하기만
+SRV-COM-01,서버,스위치 · 설정값,"설정 키 34개, 닫혀 있으면 시험 가구만 통과",신규,COM-1,dana/community/gate.py · knobs.py · code_meta_ops.py,FR-COM-003,서버,데이터 사전의 계획 키를 실제 표로 옮김
+SRV-COM-02,서버,병 목록,"GET /v1/community/conditions(판 번호로 바뀐 때만), 첫 목록 넣기 스크립트",신규,COM-1,dana/community/conditions.py · scripts/seed_cm_conditions.py,FR-COM-011,서버,언제든 다시 돌릴 수 있게. 병 이름은 저장소에 두지 않고 csv를 밖에서 읽음
+SRV-COM-03,서버,모임 · 요청,"GET /groups, POST · DELETE /requests",신규,COM-1,dana/community/groups.py,FR-COM-012,서버,모임 목록은 전체를 줌(무슨 병을 보는지 안 남김)
+SRV-COM-04,서버,조건 · 동의 · 들어가기 · 자리,"GET /groups/{id}/entry, POST /join · /leave, 자리 주기와 기다림",신규,COM-1,dana/community/entry.py · seats.py,FR-COM-013 · 016 · 025,서버,나이대는 자리만(어른만 통과). 자리는 대화방 줄을 잠그고 셈(동시에 들어와도 한도 안)
+SRV-COM-05,서버,소개,"GET · PUT /profile, 이름 겹침 · 금지 이름 · 30일",신규,COM-1,dana/community/profile.py,FR-COM-014,서버,보이는 칸만 받음
+SRV-COM-06,서버,거르기,낱말 · 모양 · 되풀이 · 도배 · 새로 온 사람 한 곳에서,신규,COM-1,dana/community/filter.py,FR-COM-021,서버,걸린 본문은 로그에도 안 남김
+SRV-COM-07,서버,대화,"GET /rooms/{id}/messages?after=, POST · PATCH · DELETE, 공감 · 저장 · 가리기 · 글 부탁 · 찾기",신규,COM-3,dana/community/talk.py,FR-COM-015 · 018,서버,같은 요청이 두 번 와도 말은 하나(폰이 만든 id)
+SRV-COM-08,서버,이모티콘 · 시작 문장,"GET /stickers, 그림 주기",신규,COM-3,dana/community/stickers.py,FR-COM-015,서버,문장은 지금 있는 code_word
+SRV-COM-09,서버,경험 나눔,글 · 댓글 · 태그 · 도움됐어요 · 풀렸어요 · 찾기,신규,COM-4,dana/community/posts.py,FR-COM-017 · 018,서버,'환자끼리만'은 조회 한 곳에서 거름
+SRV-COM-10,서버,운영팀 안내,GET /notices,신규,COM-4,dana/community/notices.py,FR-COM-019,서버,
+SRV-COM-11,서버,묻고 답하기에 모임 붙이기,"물음을 받을 때 모임 번호 저장, 관리자 문의함에 표시",수정,COM-4,dana/support.py · routers/support.py,FR-COM-019,서버,모임 번호가 없는 물음은 지금과 똑같이
+SRV-COM-12,서버,신고 · 추천 · 사건,"접기, 5명째에 멈춤, 내 이야기, 처분 넷, 돌아오는 날",신규,COM-5,dana/community/guard.py,FR-COM-020,서버,자동으로 내보내는 길을 만들지 않음
+SRV-COM-13,서버,신호,"신호 6가지 세기, 급한 낱말이면 관리자 폰에 바로",신규,COM-5,dana/community/signals.py · webpush.py,FR-COM-022,서버,보여 주기만
+SRV-COM-14,서버,정기 작업,90일 지난 말 지우기 · 30일 자리 비우기 · 돌아올 날 · 멈춤 다시 알림 · 자료 다시 확인,신규,COM-5,dana/community/daily.py · jobs.py · routers/jobs.py,FR-COM-015 · 016 · 020,서버,지금 있는 정기 작업에 붙임
+SRV-COM-15,서버,지울 때 처리,"초기화한 순간 가림, 30일 뒤 지움, 새 표 30개 규칙",수정,COM-1,dana/erase.py · erase_rules.py,FR-COM-026,서버,묶음마다 그 묶음의 표를 더함. 시험이 사전과 대조
+SRV-COM-16,서버,관리자 API,"/v1/admin/community/* 여덟 칸, 감사 · 접속 기록",신규,COM-1,dana/routers/admin_api/community.py,FR-COM-024,서버,묶음마다 칸을 더함
+SRV-COM-17,서버,모임 알림,새 이야기(30분에 한 번 · 밤에는 쉼) · 모임 열림 · 자리 · 처분,신규,COM-6,dana/community/notify.py · push.py,FR-COM-023,서버,옛 APK는 모르는 종류를 무시(코드 확인)
+SRV-COM-18,서버,자동 점검,방마다 지난 대화 내주기와 보고 받기(닫아 둠),신규,COM-6,dana/community/check.py · routers/auto.py,FR-COM-022,서버,cm_autocheck 0이면 404
+SRV-COM-19,서버,오류 코드,CMU0001~0022와 화면 글,수정,COM-1,dana/errors.py,FR-COM-002,서버,
+AND-COM-01,안드로이드,모임 알림 받기,"새 종류 받기, 병 이름 없는 글, 내 폰에서 보이는 이름",수정,COM-6,PushService.kt · 알림 채널,FR-COM-023,APK,APK 1회. 약 알람 코드는 안 건드림
+APP-CMN-COM-1,앱 공통,모임 통신,불러오기 · 5초 받기 · 다시 보내기 · 오류 글. 폰에 저장 안 함,신규,COM-2,src/api/community.ts · src/data/community.ts,FR-COM-026,OTA,
+APP-CMN-COM-2,앱 공통,병 목록,서버 목록 받기 · 마지막 목록 · 찾는 말 맞추기 · 옛 12개 잇기,신규,COM-2,src/data/conditionList.ts (conditions.ts 대신),FR-COM-011,OTA,새 목록이 비면 지금 12개로 보임
+APP-CMN-COM-3,앱 공통,캐릭터 그림,고른 값으로 그리는 부품(동물 · 사람),신규,COM-1,src/ui/community/Avatar.tsx,FR-COM-014,OTA,공통 부품 먼저(희성님 12/27 16:32)
+APP-CMN-COM-7,앱 공통,모임 화면 부품,모임 줄 · 방 머리와 세 탭 · 말풍선과 공감 · 입력창 · 사람 줄 · 메뉴 줄 · 글 카드 · 안내 줄,신규,COM-1,src/ui/community/parts.tsx · talk.tsx · community.css,FR-COM-001 · 015 · 017,OTA,화면에는 COM-2부터 붙임
+APP-CMN-COM-4,앱 공통,바로 가기,알림을 누르면 그 대화방,수정,COM-6,src/App.tsx · bridge,FR-COM-023,OTA + APK,
+APP-CMN-COM-5,앱 공통,동의 문구,모임 동의 글과 판,수정,COM-2,src/data/consentText.ts,FR-COM-013,OTA,지금 있는 동의의 판은 안 올림
+APP-CMN-COM-6,앱 공통,대화 탭 숫자,모임의 안 읽은 수를 더함,수정,COM-3,src/ui 아래 탭 · src/data,FR-COM-023,OTA,모임이 닫혀 있으면 지금과 같음
+APP-C7,화면,C7 · C7n · C7c,대화 목록에 '내 병 모임' 묶음,수정,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,FR-COM-001 · 003,OTA,
+APP-OP7,화면,OP7,병 칩 → 두 단계 목록,수정,COM-2,src/screens/Onboarding.tsx,FR-COM-011,OTA,
+APP-X7h,화면,X7h,직접 적는 칸 → 병 고르기,수정,COM-2,src/screens/Settings.tsx,FR-COM-011,OTA,
+APP-X7e,화면,X7e,초기화 안내에 모임 말 · 글 한 줄(모임에 들어간 사람만),수정,COM-5,src/screens/Reset.tsx,FR-COM-026,OTA,"그림은 그대로, 줄 하나"
+APP-CMD1,화면,CMD1,병 고르기 · 큰 묶음,신규,COM-2,src/screens/community/ConditionPick.tsx,FR-COM-011,OTA,
+APP-CMD2,화면,CMD2,병 고르기 · 병 이름,신규,COM-2,src/screens/community/ConditionPick.tsx,FR-COM-011,OTA,
+APP-CM1,화면,CM1 · CM1f,모임 찾기와 꽉 찼을 때,신규,COM-2,src/screens/community/Find.tsx,FR-COM-012 · 016,OTA,
+APP-CM1r,화면,CM1r · CM1w,모임 요청,신규,COM-2,src/screens/community/Request.tsx,FR-COM-012,OTA,
+APP-CM2,화면,CM2 · CM2x · CM2b,들어가기 전에,신규,COM-2,src/screens/community/Entry.tsx,FR-COM-013,OTA,
+APP-CM3,화면,CM3 · CM3c · CM3p,내 소개 · 캐릭터 · 미리 보기,신규,COM-2,src/screens/community/Intro.tsx,FR-COM-014,OTA,
+APP-CM4,화면,CM4 · CM4x · CM4r,모임 대화방,신규,COM-3,src/screens/community/Room.tsx,FR-COM-015 · 021,OTA,
+APP-CM5,화면,CM5 · CM5t · CM5e,＋ · 시작 문장 · 이모티콘,신규,COM-3,src/screens/community/RoomTools.tsx,FR-COM-015,OTA,
+APP-CM9,화면,CM9 · CM9me · CM9r,길게 누르기 · 공감한 사람,신규,COM-3,src/screens/community/MessageSheet.tsx,FR-COM-015 · 018,OTA,
+APP-CM4d,화면,CM4d · CM4m · CM4c · CM4n · CM4o,방 서랍 · 사람들 · 소개 · 이름 · 나가기,신규,COM-3,src/screens/community/Drawer.tsx,FR-COM-015,OTA,
+APP-CM4s,화면,CM4s · CM4b,찾기 · 내 저장함,신규,COM-3,src/screens/community/Search.tsx,FR-COM-015,OTA,
+APP-CM6,화면,CM6 · CM7,경험 나눔 목록 · 글과 댓글,신규,COM-4,src/screens/community/Posts.tsx,FR-COM-017,OTA,
+APP-CM12,화면,CM12 · CM12w,경험글로 남기기 · 글쓰기,신규,COM-4,src/screens/community/Write.tsx,FR-COM-017 · 018,OTA,
+APP-CM8,화면,CM8 · CM8q,운영팀 안내 · 묻기,신규,COM-4,src/screens/community/Notices.tsx,FR-COM-019,OTA,
+APP-CM10,화면,CM9p · CM10,신고 · 내보내기 추천,신규,COM-5,src/screens/community/Guard.tsx,FR-COM-020,OTA,
+APP-CM11,화면,CM11 · CM11b,멈춘 사람 · 내보내진 사람,신규,COM-5,src/screens/community/Guard.tsx,FR-COM-020,OTA,
+ADM-CMA3,관리자 웹,CMA3,병 목록,신규,COM-1,apps/admin/src/screens/community/Conditions.tsx · data/menu.ts,FR-COM-011,관리자 웹,메뉴 '모임'을 이때 더함
+ADM-CMA8,관리자 웹,CMA8,금칙어 · 설정값 · 스위치,신규,COM-1,…/community/Words.tsx,FR-COM-003 · 021,관리자 웹,
+ADM-CMA5,관리자 웹,CMA5,모임 · 열기 요청,신규,COM-5,…/community/Groups.tsx,FR-COM-012 · 016,관리자 웹,모임 열기 버튼은 CMA3에 COM-1부터
+ADM-CMA2,관리자 웹,CMA2,살펴보기 · 대화 보기,신규,COM-5,…/community/Watch.tsx,FR-COM-022,관리자 웹,
+ADM-CMA1,관리자 웹,CMA1,신고 · 추천 검토,신규,COM-5,…/community/Cases.tsx,FR-COM-020,관리자 웹,
+ADM-CMA4,관리자 웹,CMA4,안내 · 자료실,신규,COM-5,…/community/Notices.tsx,FR-COM-019,관리자 웹,
+ADM-CMA6,관리자 웹,CMA6,고른 글,신규,COM-5,…/community/Picked.tsx,FR-COM-017,관리자 웹,
+ADM-CMA7,관리자 웹,CMA7,이모티콘 · 찾는 말,신규,COM-5,…/community/Stickers.tsx,FR-COM-011 · 015,관리자 웹,
+DEL-COM-01,앱 공통,고정 병 목록 12개,새 목록이 자리 잡은 뒤 앱에 박힌 목록 지우기,삭제,COM-6,src/data/conditions.ts,FR-COM-011,OTA,목록을 한 번도 못 받은 폰이 없는지 확인한 뒤
