@@ -1,0 +1,67 @@
+﻿프로그램ID,종류,화면·대상,이름,구분,묶음,현재 파일·위치(착수 때 확정),근거,배포,비고
+DB-WDR-01,DB,device,이전 폰의 마지막 올리기가 끝난 때,수정,WDR-1,alembic/versions(번호는 병합 순서대로) · models.py · schema_spec.py · erase_rules.py,FR-PLT-027,서버,빈 칸을 하나 더함. 있는 줄은 바꾸지 않음
+DB-WDR-02,DB,event_trace,가입 · 불러오기 · 탈퇴 이력에 폰 기종,수정,WDR-1,alembic/versions · models.py,명세 '함께 지키는 규칙',서버,빈 칸을 하나 더함
+SRV-WDR-01,서버,찾은 기록 요약,"약 개수를 더하고, 이전 폰이 없어도 늘 요약을 돌려줌",수정,WDR-1,apps/server/dana/identity.py(preview),FR-PLT-026 · D-1226-57,서버,이름은 지금처럼 본인 계정을 확인한 뒤에만
+SRV-WDR-02,서버,이어받기,이전 폰에 신호를 보내고 가족 방에 '새 폰으로 바꿨어요' 한 줄,수정,WDR-1,apps/server/dana/identity.py(restore) · transfers.py · alerts.py · push.py,FR-PLT-015 · D-1226-58,서버,지금은 푸시 주소만 지우고 신호는 안 보냄
+SRV-WDR-03,서버,풀린 폰에 주는 답,까닭 · 때 · 새 폰 이름을 함께 답함,수정,WDR-1,apps/server/dana/deps.py(current_device) · errors.py,FR-PLT-013 · D-1226-58,서버,오류 번호 DEV0003은 그대로라 옛 앱도 지금처럼 움직임
+SRV-WDR-04,서버,마지막 올리기,이어받아 풀린 폰의 안 보낸 기록을 한 번 받음,신규,WDR-1,apps/server/dana/routers/devices.py · sync.py,FR-PLT-027,서버,까닭이 옮기기 · 계정 이어받기일 때만. 내려받기는 안 됨
+SRV-WDR-05,서버,다시 확인한 로그인인지 보기,카카오 ID 토큰의 인증 시각이 방금인지 확인,수정,WDR-1,apps/server/dana/kakao_oidc.py · identity.py,FR-PLT-020,서버,새 앱에서 온 요청에만 적용
+SRV-WDR-06,서버,설정값,마지막 올리기 재시도 7일 · 다시 확인 유효 5분,수정,WDR-1,apps/server/dana/knobs.py,설정값 하드코딩 금지,서버,관리자 웹 '코드 · 설정값'에서 바꿈
+APP-O03g,앱,O03g · O03gn · O03gk,쓰던 기록 불러오기와 다른 계정 안내,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx,FR-PLT-010 · 015 · 020,화면(OTA),백업 링크는 WDR-5까지 숨김
+APP-O03r,앱,O03r,쓰던 기록이 있으면 늘 먼저 묻기,수정,WDR-1,apps/mobile/web/src/screens/Account.tsx(KeepHere) · Onboarding.tsx,FR-PLT-026 · D-1226-57,화면(OTA),'묻지 않고 바로 불러오기' 갈래를 없앰
+APP-O03r2,앱,O03r2 · O03r2g,이어 쓰기 전 안내,신규,WDR-1,apps/mobile/web/src/screens/MoveNotice.tsx(새),FR-PLT-015 · 026,화면(OTA),
+APP-O03a,앱,O03a,"QR 먼저, [옮겨오기]는 늘 켜 두고 빠진 칸을 알림",수정,WDR-1,apps/mobile/web/src/screens/Transfer.tsx(MoveIn),FR-PLT-010,화면(OTA),결함 스레드가 만드는 [다음] 규칙과 같은 부품을 씀
+APP-O03b,앱,O03b,이전 폰도 계정도 없을 때 두 갈래,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx,FR-PLT-010,화면(OTA),
+APP-O00r,앱,O00r · O00rs,"까닭별 안내, 사진 보내기 · 지우기",수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx · data/revoked.ts · app/startup.ts,FR-PLT-013 · 032 · D-1226-58,화면(OTA) + APK,"안내 글은 화면만으로 먼저, 사진 보내기는 새 앱에서"
+AOS-WDR-01,안드로이드,이전 폰 판단,올리거나 받기 전에 아직 이 사람의 폰인지 묻고 답 네 가지로 갈라짐,수정,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/sync/SyncEngine.kt · net/NativeHttp.kt,FR-PLT-027 · D-1226-58,APK,지금은 안 보낸 기록까지 바로 지움
+AOS-WDR-02,안드로이드,옛 기기 열쇠 보관,비우기가 끝날 때까지 옛 열쇠를 덮어쓰지 않음,수정,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/net/TokenStore.kt · net/NativeHttp.kt · sync/TokenLoss.kt,FR-PLT-027,APK,없으면 마지막 올리기를 할 수 없음
+AOS-WDR-03,안드로이드,닿는 때 여섯 가지,알람 직전 · [먹었어요] · 새벽 다시 걸기에서도 비워졌으면 안내,수정,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/dose/Receivers.kt · push/PushService.kt,D-1226-58,APK,지금은 알람 직전에 비워지면 아무 표시 없이 안 울림
+AOS-WDR-04,안드로이드,N5i,약 알람이 꺼졌다는 알림 한 줄,신규,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/push/NewsNotifier.kt,N5i,APK,약 이름 · 가족 이름을 넣지 않음
+AOS-WDR-05,안드로이드,이전 폰 비우기,"알람부터 끄고 차례로 비우며, 꺼졌다 켜지면 이어서 비움",신규,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/sync/PhoneWipe.kt(새) · db/DanaDb.kt · dose/AlarmScheduler.kt · LocalPrefs.kt,FR-PLT-027,APK,카카오는 로그아웃만 하고 연결은 끊지 않음
+AOS-WDR-06,안드로이드,카카오 다시 확인 · 로그아웃,비밀번호를 다시 넣는 로그인과 이 폰만 로그아웃,수정,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/account/KakaoAccount.kt · bridge/DanaCorePlugin.kt,FR-PLT-020,APK,카카오톡 로그인 대신 카카오계정 로그인 창을 씀. 착수 때 실기기로 먼저 확인
+AOS-WDR-07,안드로이드,다나 앨범 보내기,앨범의 사진 · 동영상을 폰의 공유 창으로,수정,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/media/Album.kt · bridge/DanaMediaPlugin.kt,FR-PLT-032,APK,서버를 거치지 않음
+ADM-WDR-01,관리자 웹,⑥ 가족 · 기기,풀린 까닭 · 때 · 폰 기종,수정,WDR-1,apps/admin/src/screens/DeviceAction.tsx · Household.tsx · apps/server/dana/routers/admin_api/devices.py,FR-PLT-030 단말기 관리,서버,
+DB-WDR-03,DB,device,"옮기는 중 표시와 기한, 알림 상태 네 칸",수정,WDR-2,alembic/versions · models.py · erase_rules.py,FR-PLT-027 · 030,서버,모두 빈 칸으로 더함
+DB-WDR-04,DB,transfer,받은 때 · 견준 개수 · 멈춘 단계 · 실패 까닭,수정,WDR-2,alembic/versions · models.py,FR-PLT-010 · 030,서버,상태 값에 received · failed를 더함
+SRV-WDR-07,서버,가져오기,새 폰은 받기만 하는 '옮기는 중'으로 붙고 이전 폰은 그대로,수정,WDR-2,apps/server/dana/transfers.py(claim) · identity.py(restore) · access.py,FR-PLT-010 · 027,서버,옛 앱은 지금처럼 한 번에 끝남
+SRV-WDR-08,서버,마치기 · 그만두기,새 폰의 알림 예약을 확인한 뒤에만 이전 폰을 풂,신규,WDR-2,apps/server/dana/transfers.py · routers/transfers.py,FR-PLT-027,서버,같은 요청이 두 번 와도 결과가 같음
+SRV-WDR-09,서버,개수 견주기,약 · 복약 · 몸 상태 · 진료 · 보호자 개수,신규,WDR-2,apps/server/dana/transfers.py,O03v,서버,
+SRV-WDR-10,서버,24시간 정리,마치지 않은 옮기기를 닫고 새 폰을 풂,신규,WDR-2,apps/server/dana/jobs.py · transfers.py,명세 '옮기기의 순서' 4,서버,이전 폰과 서버의 기록은 건드리지 않음
+SRV-WDR-11,서버,옮기는 동안의 가족 알림,'안 먹었어요' 알림을 멈춤,수정,WDR-2,apps/server/dana/alerts.py(no_record),명세 '보호자 폰',서버,멈추는 시간에 상한을 둠(세부 규칙 3)
+AOS-WDR-08,안드로이드,옮기는 중 상태,새 폰은 마치기 전에 약 알람을 걸지 않음,신규,WDR-2,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/sync/SyncEngine.kt · dose/AlarmScheduler.kt,명세 '옮기기의 순서' 2,APK,앱을 껐다 켜도 O03v로 돌아옴
+AOS-WDR-09,안드로이드,약 알림 확인 값,알림 허락 · 정확한 시각 · 실제로 예약된 다음 알람,수정,WDR-2,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/bridge/DanaCorePlugin.kt(alarmStatus),O03v,APK,화면용 추정값이 아니라 폰에서 읽은 값
+APP-O03v,앱,O03v · O03vx,가져온 개수와 약 알림 확인,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),FR-PLT-027,화면(OTA),새 앱에서만 나옴
+APP-O00t,앱,O00t,옮기기가 끝난 이전 폰,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx,FR-PLT-010,화면(OTA),
+APP-X7t,앱,X7t · X7d,이전 폰의 QR · 번호 화면 글,수정,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(MoveOut) · Settings.tsx,FR-PLT-010,화면(OTA),백업 링크는 WDR-5까지 숨김
+APP-X3m,앱,가족 도움(아이 폰),보호자 폰에서 받은 번호도 O03v를 거침,수정,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(FamilyMove),FR-PLT-010,화면(OTA),
+ADM-WDR-02,관리자 웹,⑥ 가족 · 기기,옮기기 전체 목록 · 방법별 성공과 실패 · 멈춘 단계,수정,WDR-2,apps/admin/src/screens/Transfers.tsx · apps/server/dana/routers/admin_api/transfers.py,FR-PLT-030 데이터 이전 관리,서버,
+ADM-WDR-03,관리자 웹,⑥ 가족 · 기기,폰을 바꾼 뒤 알림 주소 · 허락 · 예약 상태,수정,WDR-2,apps/admin/src/screens/Household.tsx,FR-PLT-030 알림 관리,서버,
+DB-WDR-05,DB,account_identity,카카오 별명(암호로 잠금)과 끊은 까닭 '바꾸기',수정,WDR-3,alembic/versions · models.py · erase_rules.py,FR-PLT-014 · 020,서버,동의한 사람만 채움
+DB-WDR-06,DB,person_erase,파기 시도 횟수 · 마지막 시도 · 실패 까닭,수정,WDR-3,alembic/versions · models.py,FR-PLT-030,서버,
+SRV-WDR-12,서버,카카오 별명,동의한 사람의 별명만 받아 잠가 두고 본인에게만 보임,수정,WDR-3,apps/server/dana/kakao_oidc.py · identity.py · crypto.py,FR-PLT-014,서버,카카오 개발자 화면 설정이 먼저
+SRV-WDR-13,서버,다른 계정으로 바꾸기,새 계정 확인과 앞 계정 끊기를 한 번에,신규,WDR-3,apps/server/dana/identity.py,FR-PLT-014,서버,새 계정에 다른 기록이 있으면 바꾸지 않음
+SRV-WDR-14,서버,로그아웃,이 폰만 풀고 기록 · 가족 연결은 그대로,신규,WDR-3,apps/server/dana/identity.py · routers/devices.py,FR-PLT-024,서버,device.revoke_reason에 logout을 더함
+SRV-WDR-15,서버,약 알림이 꺼진 사람,미복용 알림 대신 '약 알림이 꺼져 있어요' 한 줄,수정,WDR-3,apps/server/dana/alerts.py,명세 '보호자 폰',서버,처음부터 폰이 없던 환자의 알림은 지금 그대로
+SRV-WDR-16,서버,회원탈퇴 범위,같은 계정에 남은 예전 기록까지 함께 지움,수정,WDR-3,apps/server/dana/erase.py(reset_plan · _close),FR-PLT-021,서버,지금 다른 계정으로 쓰는 기록은 지우지 않음(세부 규칙 5)
+SRV-WDR-17,서버,파기 결과 남기기,30일 뒤 지우기가 실패하면 남기고 다시 처리,수정,WDR-3,apps/server/dana/erase.py(purge),FR-PLT-023 · 030,서버,
+SRV-WDR-18,서버,주인 없는 기록,조건에 맞는 기록을 지울 차례에 올림,신규,WDR-3,apps/server/dana/idle.py · knobs.py,Q-58,서버,스위치를 꺼 둔 채 목록만 봄
+SRV-WDR-19,서버,동의 문구 · 처리방침 판,별명 · 백업 · 탈퇴 글이 든 새 판,수정,WDR-3,apps/server/dana/legal/ · legal.py,동의 문구 v4.11,서버,법률 검토 뒤 게시
+SRV-WDR-20,서버,AC2에서 이 폰의 기록 지우기,예전 기록으로 갈 때 이 폰의 기록을 탈퇴와 같은 방식으로 지움,수정,WDR-3,apps/server/dana/identity.py(_can_switch) · erase.py,Q-59,서버,문서의 화면 글을 먼저 고침
+AOS-WDR-10,안드로이드,로그아웃 비우기,안 보낸 기록을 다 올린 것을 확인하고 비움,수정,WDR-3,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/sync/PhoneWipe.kt · sync/SyncEngine.kt,FR-PLT-024,APK,
+APP-X7g,앱,X7g · X7gk,계정 화면. '연결 끊기'를 빼고 세 줄로,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountScreen),FR-PLT-014,화면(OTA),'연결 끊기' 버튼과 확인 없는 동작은 삭제
+APP-X7ga,앱,X7ga,다른 계정으로 바꾸기,신규,WDR-3,apps/mobile/web/src/screens/Account.tsx,FR-PLT-014,화면(OTA),
+APP-X7o,앱,X7o,로그아웃,신규,WDR-3,apps/mobile/web/src/screens/Logout.tsx(새),FR-PLT-024,화면(OTA),새 앱에서만 보임
+APP-X7p,앱,X7p,프로필의 계정 줄과 맨 아래 줄,수정,WDR-3,apps/mobile/web/src/screens/Profile.tsx,FR-PLT-021,화면(OTA),
+APP-X7e,앱,X7e · X7en · X7e2 · O00e,회원탈퇴 · 데이터 초기화와 두 번째 확인,수정,WDR-3,apps/mobile/web/src/screens/Reset.tsx · app/resetPhone.ts,FR-PLT-021,화면(OTA),백업 버튼은 WDR-5까지 숨김
+APP-X7ep,앱,X7ep,혼자 챙기던 환자마다 고르기,신규,WDR-3,apps/mobile/web/src/screens/Reset.tsx,FR-PLT-021,화면(OTA),"넘기기는 MVP2, 백업 전에는 '함께 지우기'만"
+APP-X7x,앱,X7 '다른 항목',환자 프로필 삭제: 다른 보호자가 있으면 내 연결만 없애는 길 먼저,수정,WDR-3,apps/mobile/web/src/screens/Settings.tsx(eraseNow),명세 '네 기능과 처리',화면(OTA),
+APP-AC2,앱,AC2,이 폰의 기록을 지운다고 알리고 한 번 확인,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountSheet),Q-59,화면(OTA),B4 · 명세를 먼저 고침
+ADM-WDR-04,관리자 웹,'지운 사람' 목록,요청 · 진행 · 삭제 결과와 실패 [다시 처리],수정,WDR-3,apps/admin/src/screens/ops/Erased.tsx · apps/server/dana/routers/admin_api/audit.py,FR-PLT-030 탈퇴 · 파기 관리,서버,되살리기 버튼은 만들지 않음
+ADM-WDR-05,관리자 웹,⑥ 가족 · 기기,보호자 연결과 해제가 일어난 때,수정,WDR-3,apps/admin/src/screens/Household.tsx · apps/server/dana/routers/admin_api/households.py,FR-PLT-030 보호자 연결 관리,서버,
+ADM-WDR-06,관리자 웹,⑩ 감사 이력,탈퇴 · 이전 · 권한 변경을 사람 번호로만,수정,WDR-3,apps/server/dana/routers/admin_api/audit.py,FR-PLT-030 감사 로그,서버,
+AOS-WDR-11,안드로이드,백업 파일 만들기,폰 안에서 기록을 모아 비밀번호로 잠금,신규,WDR-5,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/backup/BackupFile.kt(새) · bridge/DanaBackupPlugin.kt(새),FR-PLT-025,APK,비밀번호는 저장하지도 보내지도 않음
+AOS-WDR-12,안드로이드,백업 파일 되돌리기,모두 풀어 검사한 다음 한 번에 넣음,신규,WDR-5,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/backup/BackupRestore.kt(새),FR-PLT-025,APK,도중에 실패하면 폰은 그대로
+SRV-WDR-21,서버,백업 이력,저장 · 복원했다는 사실만 남김,신규,WDR-5,apps/server/dana/routers/devices.py · history.py,FR-PLT-030,서버,파일 · 비밀번호 · 저장한 곳은 받지 않음
+APP-X7k,앱,X7k,백업 파일로 저장하기,신규,WDR-5,apps/mobile/web/src/screens/Backup.tsx(새),FR-PLT-025,화면(OTA),
+APP-O03k,앱,O03k,백업 파일로 가져오기,신규,WDR-5,apps/mobile/web/src/screens/Backup.tsx(새),FR-PLT-025,화면(OTA),
+APP-BKL,앱,O03g · O03gn · O03gk · X7t · X7e · X7en · X7ep,숨겨 둔 백업 버튼과 링크를 보임,수정,WDR-5,apps/mobile/web/src/screens/Onboarding.tsx · Transfer.tsx · Reset.tsx,FR-PLT-025,화면(OTA),새 앱에서만 보임
