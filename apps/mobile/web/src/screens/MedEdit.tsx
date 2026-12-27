@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as DragEvent } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { now as nowMs } from '../app/clock'
-import { ro } from '../app/josa'
+import { josa, ro } from '../app/josa'
 import { addDays, hhmm, localToDate, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { liveItems } from '../data/medDraft'
@@ -533,7 +533,7 @@ function StopSheet(props: { med: Row; onClose: () => void; onStop: (from: string
   const [day, setDay] = useState('')
   const from = when === 'today' ? today : when === 'tomorrow' ? addDays(today, 1) : day
   return (
-    <Sheet title={`${String(props.med.name)}을 그만 먹을까요?`} onClose={props.onClose} screenId="M9">
+    <Sheet title={`${josa(props.med.name, '를')} 그만 먹을까요?`} onClose={props.onClose} screenId="M9">
       <div className="card">
         {taken && (
           <p>

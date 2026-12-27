@@ -197,6 +197,8 @@ describe('아이 폰', () => {
     expect(ps[0]?.child_voice).toBe('vibrate')
     const lines = await ctx.store.select('chat_message', { person_id: kid })
     expect(lines.some((m) => String(m.body).includes('여남이 목소리'))).toBe(true)
+    // D-1226-46: '진동만'로 → '진동만'으로
+    expect(lines.some((m) => String(m.body).includes("'진동만'으로 바꿨어요"))).toBe(true)
   })
 
   it('K10: 보낼 말은 묶음마다 4개까지 — 다 차면 말 더하기가 꺼진다', async () => {

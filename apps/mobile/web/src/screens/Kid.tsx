@@ -32,7 +32,7 @@ import {
   usePhrases,
   type SendGroup,
 } from './KidSettings'
-import { josa } from '../app/josa'
+import { josa, ro } from '../app/josa'
 import { now as nowMs, nowDate } from '../app/clock'
 
 const PICS = { hello: helloPic, stand: standPic, thumbs: thumbsPic }
@@ -1037,15 +1037,17 @@ function KidSettingsScreen(props: { me: string; guardian: string; setting?: Row;
       },
       `${josa(me1, '가')} 보낼 말 순서를 바꿨어요`,
     )
-  const setVoice = (v: string) =>
-    once(
+  const setVoice = (v: string) => {
+    const label = VOICES.find((x) => x.v === v)?.label ?? ''
+    return once(
       async () => {
         const ps = props.setting
         if (ps) await app.store.write('person_setting', { id: ps.id, child_voice: v })
         else await app.store.write('person_setting', { id: newId(), person_id: me, child_voice: v })
       },
-      `${josa(me1, '가')} 여남이 목소리를 '${VOICES.find((x) => x.v === v)?.label}'로 바꿨어요`,
+      `${josa(me1, '가')} 여남이 목소리를 '${label}'${ro(label).slice(label.length)} 바꿨어요`,
     )
+  }
   return (
     <Screen id="K10" title="내 설정" onBack={props.onBack}>
       <div className="kid-set">
@@ -1133,7 +1135,7 @@ function KidSettingsScreen(props: { me: string; guardian: string; setting?: Row;
             ＋ 말 더하기{' '}
             {full && (
               <small>
-                · {cur.name}은 {GROUP_MAX}개가 다 찼어요
+                · {josa(cur.name, '는')} {GROUP_MAX}개가 다 찼어요
               </small>
             )}
           </button>

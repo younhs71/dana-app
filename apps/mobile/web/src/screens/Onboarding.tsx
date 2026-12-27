@@ -31,7 +31,7 @@ import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
-import { setting, useFill } from '../data/settings'
+import { useFill, useSetting } from '../data/settings'
 import { LineIcon, PATHS } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
 import { JoinConsent, OnceNote, SignUpButtons, useKakao } from '../ui/JoinConsent'
@@ -661,7 +661,7 @@ export function Onboarding(props: {
 
   const progress = (n: number): [number, number] => [n, total]
   /** 가족 초대에 가입이 필수인가(서버 설정 family_requires_account, IDN-4 두 폰 시험 뒤 켬) */
-  const accountFirst = setting('family_requires_account') === 1
+  const accountFirst = useSetting('family_requires_account') === 1
   /** Google 주소로 부르기: 이 폰이 가입했을 때만. 아니면(Google 없는 폰) 지금 링크 · 코드 길 */
   const byAddress = accountFirst && joined.current
   function startPatient() {

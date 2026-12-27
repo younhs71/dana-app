@@ -38,7 +38,7 @@ import { withWriteFaults } from './data/testFaults'
 import { noteSettings } from './data/settings'
 import { demoPhone, setSymptomMedia } from './data/symptomMedia'
 import { demoUpdateNotice, noteNewNative } from './data/updateNotice'
-import { markUpdateRequired, setVersionCall, useUpdateRequired } from './data/update'
+import { markUpdateRequired, setVersionCall, useUpdateRequired, versionNeedsUpdate } from './data/update'
 import { noteSwitches } from './app/switches'
 import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
@@ -826,7 +826,11 @@ function Root() {
       pendingLink: async () => (demo ? query('link') : nextLink()),
       show: setReady,
       // 받기 전에 서버를 깨워 둔다(잠든 서버를 받기가 기다리면 폰 DB 읽기가 그 뒤에 줄 섬)
-      wake: () => wakeServer(API_BASE),
+      // D-1226-45: 깨어난 김에 서버 설정 · 스위치를 받는다 — 새로 깐 폰이 가입 중에도 새 값(가족 연결 가입 등)을 보게
+      wake: async () => {
+        await wakeServer(API_BASE)
+        void versionNeedsUpdate()
+      },
       synced: (me) => {
         markSynced() // X7d 마지막 맞춘 시각
         if (!me) resetWiped()

@@ -92,6 +92,8 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
     ctx.store.requestPermission = async (k) => {
       asked.push(k)
     }
+    // D-1226-47: 켜진 허락은 건너뛰고 꺼진 것만 묻는다
+    ctx.store.alarmStatus = async () => ({ notifications: false, exactAlarm: false, fullScreen: false })
     ctx.store.sync = async () => false
     const onDone = vi.fn()
     draw(
