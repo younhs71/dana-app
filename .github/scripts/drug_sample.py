@@ -1,4 +1,4 @@
-"""식약처 공공데이터 4종 표본 받기(서버 배치 전 확인용). 표준 라이브러리만.
+"""식약처 공공데이터 4종 표본 받기(서버 배치 전 확인용). 표준 라이브러리와 서버의 글 읽기 규칙(dana.place_text)만.
 
 받은 줄은 저장하지 않고 통계만 작업 요약에 적는다: 전체 건수 · 받은 쪽·줄 · 필드 이름 · 빈 칸 비율 · 모양·색 같은 값 분포.
 인증키는 환경변수(DANA_DATA_GO_KR_KEY, GitHub 비밀값)에서만 읽고 어디에도 찍지 않는다. 오류도 종류·코드만 적는다.
@@ -8,12 +8,15 @@
 import collections
 import json
 import os
-import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps/server"))
+from dana import place_first, place_text  # noqa: E402
 
 BASE = "https://apis.data.go.kr/1471000"
 SOURCES = [
@@ -25,24 +28,25 @@ SOURCES = [
 VALUE_FIELDS = {"DRUG_SHAPE", "COLOR_CLASS1", "COLOR_CLASS2", "FORM_CODE_NAME", "LINE_FRONT", "LINE_BACK", "CANCEL_NAME",
                 "ETC_OTC_CODE", "ETC_OTC_NAME", "SPCLTY_PBLC"}
 
-# 주의사항 글(NB_DOC_DATA)의 모양: 글이 있는 비율 · 이상반응 제목 · 흔함을 적는 말 · 느낄 수 있는 말(약 이름은 적지 않음)
+# 주의사항 글(NB_DOC_DATA): 서버 배치와 같은 규칙(dana.place_text)으로 말을 뽑아 본 결과만 센다(약 이름 · 글은 적지 않음)
 DOC_FIELD = "NB_DOC_DATA"
-OFTEN = re.compile(r"매우 흔하게|흔하게|흔히|때때로|드물게|매우 드물게|빈도 ?불명|자주|\d+ ?% ?(?:이상|미만)")
-FELT = ("두통", "복통", "발열", "어지러움", "피로", "구역", "구토", "설사", "변비", "소화불량", "식욕부진", "구내염",
-        "구갈", "불면", "졸음", "진전", "감각이상", "가려움", "발진", "부종", "근육통", "관절통", "심계항진")
+MATCH = place_text.build((w.code, w.doc) for w in place_first.FIRST_WORDS)
+NAMES = {w.code: w.name for w in place_first.FIRST_WORDS}
 
 
-def doc_stats(text: str, c: collections.Counter, titles: collections.Counter) -> None:
-    c["글 있음"] += 1
-    c["글자 수 합"] += len(text)
-    heads = [t.strip() for t in re.findall(r'title="([^"]*)"', text) if "이상반응" in t or "부작용" in t]
-    c["이상반응 제목 있음"] += bool(heads)
-    for t in {re.sub(r"^[\d.\s)(가-하]*(?=이상|부작용)", "", h)[:20] for h in heads}:
-        titles[t] += 1
-    for w in set(OFTEN.findall(text)):
-        c[f"흔함 말: {re.sub(r'[0-9]+', 'N', w)}"] += 1
-    for w in FELT:
-        c[f"느낄 수 있는 말: {w}"] += w in text
+def doc_stats(row: dict, c: collections.Counter, packs: collections.Counter) -> None:
+    kind = str(row.get("ETC_OTC_CODE") or "-")
+    part = place_text.side_effects(str(row[DOC_FIELD]))
+    c[f"{kind} 글 있음"] += 1
+    if part is None:
+        c[f"{kind} 이상반응 부분 못 찾음"] += 1
+        return
+    got = MATCH.read(part)
+    packs[json.dumps(got)] += 1
+    c[f"{kind} 말 {min(len(got), 30) // 5 * 5}개대"] += 1
+    for code, often in got:
+        c[f"말: {NAMES[code]}"] += 1
+        c[f"흔함: {NAMES[code]}"] += often
 
 
 def key() -> str:
@@ -94,7 +98,7 @@ def main() -> None:
         filled: collections.Counter = collections.Counter()
         values: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
         docs: collections.Counter = collections.Counter()
-        titles: collections.Counter = collections.Counter()
+        packs: collections.Counter = collections.Counter()
         t0 = time.monotonic()
         while time.monotonic() < until:
             try:
@@ -109,7 +113,7 @@ def main() -> None:
             for it in items:
                 rows += 1
                 if it.get(DOC_FIELD):
-                    doc_stats(str(it[DOC_FIELD]), docs, titles)
+                    doc_stats(it, docs, packs)
                 for f, v in it.items():
                     fields[f] += 1
                     if v not in (None, "", " "):
@@ -132,7 +136,7 @@ def main() -> None:
                 out.append(f"| `{f}` | {filled[f] / n:.0%} |")
         if docs:
             out.append(f"\n주의사항 글: {dict(docs.most_common())}")
-            out.append(f"\n이상반응 제목(많은 순 20): {dict(titles.most_common(20))}")
+            out.append(f"\n서로 다른 말 묶음: {len(packs):,}가지(가장 많은 것 {packs.most_common(1)[0][1]:,}번)")
         for f, c in sorted(values.items()):
             top = ", ".join(f"{v} {n}" for v, n in c.most_common(20))
             out.append(f"\n- `{f}` 값(많은 순 20): {top}")

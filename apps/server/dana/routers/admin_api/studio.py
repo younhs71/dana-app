@@ -1,7 +1,7 @@
 """대화 스튜디오(SRV-ADM-05 · 화면 S1~S4 · ①-4, 계획서 v4.0 · 결정 D-A3 '시험 가구 실제 실행만').
 
 P0는 조회와 시험 가구에서 실제로 돌려 보기까지다(편집 · 발행 · 규칙 엔진 · 가상 하루는 P1).
-- GET  /studio/scenarios            SC01~SC16 목록: 문구 판 · 버튼(글자 + 동작 이름 F-02) · 등급 · 여정 · 7일 건수
+- GET  /studio/scenarios            SC01~SC20 목록: 문구 판 · 버튼(글자 + 동작 이름 F-02) · 등급 · 여정 · 7일 건수
 - GET  /studio/scenarios/{code}     시나리오 한 장(S2): 트리거 · 조건 · 답마다 동작 · 무응답 · 폴백
 - GET  /studio/households           시험 가구 목록 · POST 지정(이유 필수 · 감사)
 - GET  /studio/day                  한 가구의 하루(S1 대화 지도 · S3 처리 기록): 시각 · 등급 · 코드 · 상태만
@@ -186,6 +186,24 @@ META: dict[str, dict] = {
         conditions=["지난 14일 먹은 날 3일 이상", "그중 아픈 곳 같은 날 2일 이상", "2주에 한 번"],
         silence="닫힘",
     ),
+    "SC19": dict(
+        title="자주 아픈 곳 등록 권하기",
+        grade="E",
+        journey="변화 감지",
+        where="phone",
+        trigger="대화방 열기 · 처음 적은 날부터 7일 뒤",
+        conditions=["최근 7일에 두 번 이상 적은 곳", "나중에 뒤 7일이 지나 한 번만 더", "아이 폰 · 어르신 화면 빼고"],
+        silence="열린 채 대기열로",
+    ),
+    "SC20": dict(
+        title="새 약 뒤 적을 곳 더하기",
+        grade="E",
+        journey="변화 감지",
+        where="phone",
+        trigger="대화방 열기 · 새 약을 넣은 뒤",
+        conditions=["새 약 문서의 말이 목록에 없음", "아픈 곳을 적은 적이 있음", "약 묶음마다 한 번"],
+        silence="열린 채 대기열로",
+    ),
 }
 
 # 버튼 동작 이름(데이터 사전 v4.3 '동작 이름', F-02) → 관리자가 읽는 말 · 남는 기록
@@ -203,6 +221,11 @@ ACTION_WORD: dict[str, tuple[str, str]] = {
     "add_med": ("약 추가(MN1)", "약 묶음(med_bundle)"),
     "stop_med": ("그만 먹기(M9)", "약마다 끝나는 날(schedule_item.ends_date)"),
     "open_sheet": ("한 장 보기(X9)", "없음"),
+    "register_places": ("자주 아픈 곳으로 등록", "아픈 곳 목록 차례(symptom_place) · 기록 줄"),
+    "pick_places": ("골라서 등록(S9r)", "아픈 곳 목록 차례(symptom_place) · 기록 줄"),
+    "later": ("나중에 할게요", "없음"),
+    "add_places": ("적을 곳 더하기", "아픈 곳 목록(symptom_place)"),
+    "hide_places": ("숨겨 둔 곳으로", "아픈 곳 목록(symptom_place)"),
     "open_phone_settings": ("폰 알림 설정 열기", "없음"),
     "resend_invite": ("초대 다시 보내기", "가족 초대(invite)"),
     "open_visit": ("진료 보기(X2 · X8)", "없음"),
@@ -224,7 +247,7 @@ JOURNEYS = [
         "name": "변화 감지",
         "enter": "같은 곳 자주 · 새 약",
         "goal": "진료 한 장에 넣음 / 14일",
-        "codes": ["SC01", "SC04", "SC05", "SC16"],
+        "codes": ["SC01", "SC04", "SC05", "SC16", "SC19", "SC20"],
     },
     {"name": "진료 전", "enter": "진료 7일 전", "goal": "한 장 열기 / 진료 다음 날", "codes": ["SC14", "SC08", "SC09"]},
 ]
@@ -237,7 +260,15 @@ POLICY = [
     "다나 소식 방 글은 공지 포함 주 1회",
 ]
 QUIET = (22, 7)
-TEST_VARS = {"slot": "아침", "place": "[아픈 곳]", "when": "내일", "days": "3", "hit": "2"}
+TEST_VARS = {
+    "slot": "아침",
+    "place": "[아픈 곳]",
+    "when": "내일",
+    "days": "3",
+    "hit": "2",
+    "places": "[아픈 곳] 3번",
+    "n": "2",
+}
 
 
 # ── 도움 ───────────────────────────────────────────────────────────────

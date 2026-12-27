@@ -62,6 +62,15 @@ export const SETTING_DEFAULTS = {
   // 앱/프로필 초기화(데이터 사전 v4.32): 오래 안 쓴 기록 지우기. 지우는 일은 서버만 하고 앱은 동의 문구에만 쓴다
   idle_days: 365,
   idle_notice_days: 30,
+  // 아픈 곳 고르기(명세 v4.110): 처음 목록 · 대화방에서 권하기
+  place_from_disease_max: 2,
+  place_from_drug_max: 2,
+  place_ask_days: 7,
+  place_ask_times_min: 2,
+  place_ask_show_max: 3,
+  place_ask_again_days: 7,
+  place_ask_again_max: 1,
+  place_new_med_max: 2,
 } as const
 
 type Defaults = typeof SETTING_DEFAULTS

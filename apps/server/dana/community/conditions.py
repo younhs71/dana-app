@@ -118,6 +118,7 @@ def _link(db: Session, condition_id: str, group_id: str) -> None:
 
 def merge(db: Session, source: CmCondition, into: CmCondition) -> None:
     """source를 into로 합친다: 이름 · 찾는 말 · 묶음 · 모임 범위가 into로 가고, source 줄은 숨긴 채 남는다"""
+    from .. import places
     from ..models import CmBoardCondition, CmRequest
 
     for word in [source.name, *(a.alias for a in aliases_of(db, source.id))]:
@@ -135,6 +136,7 @@ def merge(db: Session, source: CmCondition, into: CmCondition) -> None:
     db.execute(sa.update(CmRequest).where(CmRequest.condition_id == source.id).values(condition_id=into.id))
     # 전에 source로 합친 병도 한 번에 끝을 가리키게
     db.execute(sa.update(CmCondition).where(CmCondition.merged_into == source.id).values(merged_into=into.id))
+    places.move_links(db, source.id, into.id)  # 아픈 곳 말 이음도 남는 병으로
     source.merged_into = into.id
     source.published = False
     db.flush()

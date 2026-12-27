@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     LargeBinary,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -20,6 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import TypeEngine
 
 from .db import Base, actor_default
 
@@ -30,6 +32,11 @@ def _now() -> datetime:
 
 def _uuid() -> str:
     return str(uuid.uuid4())
+
+
+def _json() -> TypeEngine:
+    """PostgreSQL은 jsonb. 비움(None)은 JSON null이 아니라 SQL NULL로"""
+    return JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
 
 
 # 공통 4열(데이터 사전 v4.15 2.3절, 0048): 만든 때 · 만든 사람 ·고친 때 ·고친 사람.
@@ -149,6 +156,8 @@ class DrugItem(Base):
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 취소·취하 품목은 찾기에서 뺀다(MD-DATA-03)
     canceled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 아픈 곳 고르기: 허가 문서에 적힌 말 [[말 번호, 흔함 0/1] …]. 비움 = 아직 안 읽음, [] = 읽었지만 없음
+    place_words: Mapped[list | None] = mapped_column(_json(), nullable=True)
     seen_run: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # 0048 공통 4열
@@ -1205,6 +1214,57 @@ class CmWord(Base):
     kind: Mapped[str] = mapped_column(String(10))
     word: Mapped[str] = mapped_column(String(40))
     word_key: Mapped[str] = mapped_column(String(40), unique=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+# ── 아픈 곳 고르기(명세 v4.110, 0072) ─────────────────────────────
+
+
+class PlaceWord(Base):
+    """아픈 곳 말 사전: 다나 말 하나. symptom_place.name에는 name이 들어간다"""
+
+    __tablename__ = "place_word"
+
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name: Mapped[str] = mapped_column(String(20), unique=True)
+    # 아이 말. 비면 name 그대로
+    kid_name: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # 약 문서에 적힌 말 · 찾을 때 견주는 비슷한 말
+    doc_words: Mapped[list] = mapped_column(_json(), default=list)
+    find_words: Mapped[list] = mapped_column(_json(), default=list)
+    # 미리 고르지 않는 까닭: mind 마음 / urgent 급할 수 있음
+    hold_kind: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # 누구에게나 기본인 말의 차례 · 자리가 남을 때 채우는 차례
+    base_ord: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    fill_ord: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class PlaceWordCondition(Base):
+    """병 하나 또는 병 고르기 묶음 하나에 이은 말. 출처가 꼭 있다"""
+
+    __tablename__ = "place_word_condition"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    word_code: Mapped[str] = mapped_column(String(20), ForeignKey("place_word.code"))
+    condition_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), nullable=True)
+    cond_group_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("cm_cond_group.id"), nullable=True
+    )
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
+    # 많이 겪는다고 답한 비율(%). 차례를 정하는 데만 쓰고 화면에는 안 보인다
+    rate: Mapped[float | None] = mapped_column(Numeric(5, 2, asdecimal=False), nullable=True)
+    source_url: Mapped[str] = mapped_column(Text)
+    source_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    checked_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

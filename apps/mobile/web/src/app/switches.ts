@@ -23,3 +23,6 @@ export const botTimeOn = (): boolean => read('bot_time') !== false
 
 /** 어르신 화면(MVP2)을 쓸지. 두 폰 시험이 끝나기 전에는 끔이라 받은 적이 없으면 끔 */
 export const elderUiOn = (): boolean => read('elder_ui') === true
+
+/** 아픈 곳 고르기(명세 v4.110)를 쓸지. 희성님이 켜기 전에는 끔이라 받은 적이 없으면 끔 */
+export const placePickOn = (): boolean => read('place_pick') === true

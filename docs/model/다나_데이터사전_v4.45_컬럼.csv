@@ -1168,3 +1168,31 @@ cm_word,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 �
 cm_word,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
 cm_word,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
 cm_word,updated_by,고친 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
+place_word,code,PK. 말 번호로 쓰는 짧은 영문(head · belly …),text,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,name,유일. 다나 말. symptom_place.name에 이 글이 들어감,text,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,kid_name,아이 말 비움 가능(비면 name),text,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,doc_words,약 문서에 적힌 말 목록,jsonb,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,find_words,찾을 때 견주는 비슷한 말 목록,jsonb,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,hold_kind,미리 고르지 않는 까닭 mind/urgent 비움 가능,text,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,base_ord,누구에게나 기본인 말의 차례(머리 · 배 · 열) 비움 가능,smallint,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,fill_ord,자리가 남을 때 채우는 차례(어지러움 · 피곤함 · 목 · 팔·다리) 비움 가능,smallint,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,ord,사전의 차례,smallint,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,enabled,끄면 새로 권하지 않음. 쓰던 목록은 그대로,boolean,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word,updated_by,고친 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word_condition,id,PK,uuid,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,word_code,FK place_word.code,text,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,condition_id,FK cm_condition.id. cond_group_id와 둘 중 하나만,uuid,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,cond_group_id,FK cm_cond_group.id. condition_id와 둘 중 하나만,uuid,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,ord,그 병 · 묶음 안의 차례,smallint,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,rate,많이 겪는다고 답한 비율(%) 비움 가능. 화면에 안 보임,numeric,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,source_url,출처 주소(필수),text,Y,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,source_note,출처 설명(누구에게 물었나 · 약한 근거인가) 비움 가능,text,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,checked_date,의료 전문가가 확인한 날 비움 가능(Q-63),date,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음
+place_word_condition,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word_condition,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word_condition,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+place_word_condition,updated_by,고친 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.45, 0072)",맞음
+drug_item,place_words,"허가 문서에 적힌 말. [말 번호, 흔함 0/1] 목록 비움 가능",jsonb,N,,,-,명세 v4.110,"새(v4.45, 0072)",맞음

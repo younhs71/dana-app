@@ -75,6 +75,31 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "app",
         ("symptom_photo_max", "symptom_video_seconds"),
     ),
+    "place_first": (
+        "아픈 곳 처음 목록",
+        "처음 아픈 곳을 적을 때 병 · 약에서 가져와 목록에 넣는 말의 수",
+        "S1 · K5 · E3",
+        "new",
+        "normal",
+        "app",
+        ("place_from_disease_max", "place_from_drug_max"),
+    ),
+    "place_ask": (
+        "자주 아픈 곳 등록 권하기",
+        "대화방에서 권하는 때(처음 적은 날부터 며칠 · 몇 번부터) · 한 번에 보이는 수 · 나중에 뒤 다시 묻기",
+        "C2w (SC19) · C2m (SC20)",
+        "new",
+        "normal",
+        "app",
+        (
+            "place_ask_days",
+            "place_ask_times_min",
+            "place_ask_show_max",
+            "place_ask_again_days",
+            "place_ask_again_max",
+            "place_new_med_max",
+        ),
+    ),
     "reask": (
         "미루기 · 다시 묻는 간격 선택지",
         "약 물음 '조금 있다가'(C9)와 아이 폰 '조금 뒤에'(F5)에 보이는 분 선택지",
@@ -231,6 +256,13 @@ def _setting_value(db: Session, key: str) -> str:
             f" · {kv('support_photo_mb')}MB"
         ),
         "symptom_media": f"사진 {kv('symptom_photo_max')}장 · 동영상 {kv('symptom_video_seconds')}초",
+        "place_first": f"병에서 {kv('place_from_disease_max')}개 · 약에서 {kv('place_from_drug_max')}개까지",
+        "place_ask": (
+            f"처음 적고 {kv('place_ask_days')}일 뒤 · {kv('place_ask_times_min')}번부터"
+            f" · {kv('place_ask_show_max')}곳까지"
+            f" · 나중에 뒤 {kv('place_ask_again_days')}일마다 {kv('place_ask_again_max')}번 더"
+            f" · 새 약 뒤 {kv('place_new_med_max')}개까지"
+        ),
         "app_limits": (
             f"배너 {kv('banner_hide_days')}일 · 새 앱 안내 {kv('app_notice_hide_days')}일"
             f" · 미루기 {kv('consent_defer_days')}일"
