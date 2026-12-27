@@ -53,7 +53,8 @@ export function noPatientPage(
     if (!title) return null
     return (
       <Screen id={route.tab} title={title} tabs>
-        <NoPatient register={o.register} />
+        {/* 첫 화면이 홈(12/27) — 누가 지웠는지 안내는 홈에도 */}
+        <NoPatient news={route.tab === 'H1'} register={o.register} />
         <Tabs on={route.tab} go={o.tab} />
       </Screen>
     )

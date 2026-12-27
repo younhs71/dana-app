@@ -25,15 +25,37 @@ export const before = (r: Range): Range => ({ from: addDays(r.from, -daysIn(r)),
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`
 const WEEK = '일월화수목금토'
 
-export function buckets(r: Range, unit: Unit = unitOf(r)): Bucket[] {
+/** 그 날이 든 주의 일요일(한 주 = 일~토) */
+export const sunday = (d: string) => addDays(d, -new Date(`${d}T00:00`).getDay())
+
+/** '오늘' 칩: 오늘이 아니면 그 날짜('12/24') */
+export const dayChip = (d: string, today: string) => (d === today ? '오늘' : md(d))
+
+/**
+ * 주 막대 이름(v4.92): '12/13~19'(달이 바뀌면 '11/29~12/5'). today를 주면 가까운 두 주는 '지난주 20~26' · '이번 주 27~'.
+ * 두 줄로 그린다(막대 아래 폭이 좁음).
+ */
+export function weekLabel(from: string, to: string, today?: string): string {
+  const day = (d: string) => String(Number(d.slice(8)))
+  if (today && sunday(from) === sunday(today)) return `이번 주\n${day(from)}~`
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7)
+  if (today && sunday(from) === addDays(sunday(today), -7))
+    return `지난주\n${day(from)}~${sameMonth ? day(to) : md(to)}`
+  return `${md(from)}\n~${sameMonth ? day(to) : md(to)}`
+}
+
+export function buckets(r: Range, unit: Unit = unitOf(r), today?: string): Bucket[] {
   const out: Bucket[] = []
   if (unit === 'day') {
     for (let d = r.from; d <= r.to; d = addDays(d, 1))
       out.push({ from: d, to: d, label: `${WEEK[new Date(`${d}T00:00`).getDay()]} ${Number(d.slice(8))}` })
   } else if (unit === 'week') {
-    for (let d = r.from; d <= r.to; d = addDays(d, 7)) {
-      const end = addDays(d, 6)
-      out.push({ from: d, to: end > r.to ? r.to : end, label: md(d) })
+    // 달력의 주(일~토)로 나누고 기간 끝에서 자른다. '이번 주'는 이름에 끝 날이 없다
+    for (let d = r.from; d <= r.to;) {
+      const end = addDays(sunday(d), 6)
+      const to = end > r.to ? r.to : end
+      out.push({ from: d, to, label: weekLabel(d, to, today) })
+      d = addDays(end, 1)
     }
   } else {
     for (let d = r.from; d <= r.to;) {

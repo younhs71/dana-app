@@ -66,16 +66,16 @@ describe('S1 아픈 곳 기록 (2차)', () => {
     await flush()
     for (const w of ['조금', '꽤', '많이']) expect(screen.getByText(w)).toBeTruthy()
   })
-  it('UT-S1-09: 언제부터 "30분 전" → 시작 시각 = 지금 − 30분', async () => {
+  it('UT-S1-09: 언제부터 "3시간 전" → 시작 시각 = 지금 − 3시간', async () => {
     const { ctx, me } = await s1()
     await click(screen.getByText('머리'))
     await click(screen.getByText('심함'))
-    await click(screen.getByText('30분 전'))
+    await click(screen.getByText('3시간 전'))
     const t0 = Date.now()
     await click(recordBtn())
     await waitFor(async () => expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1))
     const at = Date.parse(String((await ctx.store.select('symptom_record', { person_id: me }))[0].started_at))
-    expect(Math.abs(t0 - at - 30 * 60_000)).toBeLessThan(5_000)
+    expect(Math.abs(t0 - at - 180 * 60_000)).toBeLessThan(5_000)
   })
   it('UT-S1-10: 처음 고른 것은 지금 · 잠깐, "1시간" → 60분, "오늘 아침" · "아직 아파요"는 없음', async () => {
     const { ctx, me } = await s1()
@@ -85,6 +85,7 @@ describe('S1 아픈 곳 기록 (2차)', () => {
     expect(screen.getByRole('button', { name: '잠깐' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByText('오늘 아침')).toBeNull()
     expect(screen.queryByText('아직 아파요')).toBeNull()
+    await click(screen.getByRole('button', { name: '1시간 전' })) // 시작부터 지금까지보다 긴 칸은 못 누름
     await click(screen.getByRole('button', { name: '1시간' }))
     await click(recordBtn())
     await waitFor(async () => expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1))

@@ -1606,7 +1606,8 @@ function Camera(props: {
         <span className="mn-flash">플래시 끔</span>
       </header>
       <div className="view">
-        <video ref={video} playsInline muted />
+        {/* D-1226-40: 영상이 없으면 안드로이드가 ▶ 그림을 그려 안내 글과 겹친다 — 카메라가 뜰 때까지 감춘다 */}
+        <video ref={video} className={ready ? undefined : 'off'} playsInline muted />
         <span className="mn-corner" aria-hidden />
         <p className="mn-hint">
           {denied ? '카메라를 쓸 수 없어요. 사진첩에서 골라 주세요' : '글자가 다 보이게 네모 안에 맞춰요'}
@@ -1825,6 +1826,11 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
     return n > 0 ? n : null
   }
   const days = ['월', '화', '수', '목', '금', '토', '일']
+  // D-1226-37: '매달'에 없는 날짜(113일 등)는 막는다
+  const noSuchDay =
+    (kind === 'month_days' || kind === 'cycle_days') &&
+    range === 'month_days' &&
+    [m.repeat.from, m.repeat.to].some((v) => v !== null && v !== undefined && (v < 1 || v > 31))
   return (
     <Sheet title={`${m.name || '약'} · 얼마나 자주 먹나요?`} onClose={props.onClose} closeX screenId="MN321a">
       <div className="chips">
@@ -1868,7 +1874,7 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
               매달
             </button>
           </div>
-          <div className="mn-range">
+          <div id="mn321a-range" className="mn-range" tabIndex={-1}>
             <MnField
               inputMode="numeric"
               value={m.repeat.from ? String(m.repeat.from) : ''}
@@ -1889,13 +1895,15 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
           </div>
           {/* D-828-04(희성님 12/20): 시작 · 끝을 넣는 뜻을 한 줄로 */}
           <p className="field-hint" data-testid="MN321a-range-hint">
-            {range === 'month_days'
-              ? m.repeat.from && m.repeat.to
-                ? `매달 ${m.repeat.from}일부터 ${m.repeat.to}일까지 먹어요`
-                : '매달 먹는 날짜를 적어 주세요(예: 1일 ~ 23일)'
-              : m.repeat.from && m.repeat.to
-                ? `먹기 시작한 날을 1일째로 세어 ${m.repeat.from}~${m.repeat.to}일째에 먹어요`
-                : '먹기 시작한 날을 1일째로 세어 적어 주세요(예: 1일째 ~ 21일째)'}
+            {noSuchDay
+              ? '달에 없는 날짜예요. 1일부터 31일 사이로 적어 주세요'
+              : range === 'month_days'
+                ? m.repeat.from && m.repeat.to
+                  ? `매달 ${m.repeat.from}일부터 ${m.repeat.to}일까지 먹어요`
+                  : '매달 먹는 날짜를 적어 주세요(예: 1일 ~ 23일)'
+                : m.repeat.from && m.repeat.to
+                  ? `먹기 시작한 날을 1일째로 세어 ${m.repeat.from}~${m.repeat.to}일째에 먹어요`
+                  : '먹기 시작한 날을 1일째로 세어 적어 주세요(예: 1일째 ~ 21일째)'}
           </p>
         </>
       )}
@@ -1967,7 +1975,14 @@ function SpecialSheet(props: { med: DraftMed; onClose: () => void; onSave: (m: D
           )}
         </>
       )}
-      <Next label="확인" testid="MN321a-ok" onClick={() => props.onSave(expandHours(m))} />
+      <Next
+        label="확인"
+        testid="MN321a-ok"
+        disabled={noSuchDay}
+        why={noSuchDay ? '달에 없는 날짜예요' : undefined}
+        focus="mn321a-range"
+        onClick={() => props.onSave(expandHours(m))}
+      />
     </Sheet>
   )
 }

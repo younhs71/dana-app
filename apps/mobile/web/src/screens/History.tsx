@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp, useRows } from '../app/context'
+import { josa } from '../app/josa'
 import { lastedText } from '../data/lasted'
 import { addDays, hhmm, isWord3, monthDay, notYet, sayTime, sev, WORD3 } from '../app/time'
 import { now as nowMs } from '../app/clock'
@@ -13,6 +14,7 @@ import {
   doseSum,
   glance,
   missCells,
+  sunday,
   painCells,
   placeTable,
   rangeText,
@@ -139,7 +141,7 @@ export function GlanceAll(props: {
           {props.dose && props.dose.missing > 0 && <small>안 적음 {props.dose.missing}회</small>}
         </div>
         <div>
-          <small>아픈 횟수{props.prevCount !== null ? ` · ${props.prevName}과 비교` : ''}</small>
+          <small>아픈 횟수{props.prevCount !== null ? ` · ${josa(props.prevName, '와')} 비교` : ''}</small>
           <Versus big prev={props.prevCount !== null ? `${props.prevCount}회` : null} cur={`${props.count}회`} />
         </div>
       </div>
@@ -153,7 +155,9 @@ export function GlanceAll(props: {
 export function FlowChart(props: {
   bks: Bucket[]
   cur: (PainCell | null)[] | null
-  prev: PainCell[] | null
+  prev: (PainCell | null)[] | null
+  /** 아직 안 온 날(누를 수 없음) */
+  off?: (i: number) => boolean
   miss: number[] | null
   prevName: string
   day?: boolean
@@ -202,12 +206,14 @@ export function FlowChart(props: {
           const c = props.cur?.[i]
           const p = props.prev?.[i]
           const m = props.miss?.[i] ?? 0
+          const off = props.off?.(i) ?? false
           return (
             <button
               key={b.from}
               className={props.selected === i ? 'hx-col on' : 'hx-col'}
               data-testid={`HX-col-${i}`}
-              aria-label={`${b.label}${props.cur ? ` 아픈 횟수 ${c ? c.n : '안 적음'}` : ''}${props.miss ? ` 약 안 적음 ${m}` : ''}`}
+              disabled={off}
+              aria-label={`${b.label.replace('\n', ' ')}${props.cur ? ` 아픈 횟수 ${c ? c.n : '안 적음'}` : ''}${props.miss ? ` 약 안 적음 ${m}` : ''}`}
               onClick={() => props.onPick?.(i)}
             >
               {!!props.marks?.length && (
@@ -217,7 +223,7 @@ export function FlowChart(props: {
               )}
               {props.cur && (
                 <span className="bars">
-                  {props.prev && (
+                  {props.prev && p && (
                     <span className="prev">
                       <small>{show(val(p))}</small>
                       <svg viewBox="0 0 10 50" preserveAspectRatio="none" aria-hidden>
@@ -245,7 +251,7 @@ export function FlowChart(props: {
                   </span>
                 </span>
               )}
-              {props.miss && <span className="miss">{m > 0 ? <b>{m}</b> : <i />}</span>}
+              {props.miss && <span className="miss">{off ? null : m > 0 ? <b>{m}</b> : <i />}</span>}
               <span className="lab">{b.label}</span>
             </button>
           )
@@ -371,6 +377,10 @@ export function PeriodView(props: {
   /** 견줄 앞 기간(지난 진료 뒤는 지난번 진료 사이). 없으면 같은 길이의 바로 앞 기간 */
   prev?: Range | null
   prevName: string
+  /** 한눈에 머리 줄에만 쓰는 긴 이름('지난주 같은 요일까지') */
+  prevHead?: string
+  /** 막대 칸을 그리는 기간(일별 = 그 주 일~토 전부). 아직 안 온 날 칸은 비워 둔다 */
+  frame?: Range
   place: string | null
   setPlace: (p: string | null) => void
   pickRange: (r: Range) => void
@@ -381,9 +391,11 @@ export function PeriodView(props: {
 }) {
   const { tab, range } = props
   const today = todayIso()
-  const unit = unitOf(range)
+  const frame = props.frame ?? range
+  const unit = unitOf(frame)
   const long = daysIn(range) > 7
   const prevRange = props.prev === undefined ? before(range) : props.prev
+  const prevHead = props.prevHead ?? props.prevName
   const allRecs = useRows('symptom_record', { person_id: props.person }, 'local_date desc', 1000)
   const noSymptom = useRows('no_symptom_day', { person_id: props.person }, 'local_date desc', 400)
   const prnMeds = useRows('medication', { person_id: props.person }).filter((m) => m.is_prn)
@@ -401,17 +413,25 @@ export function PeriodView(props: {
     !!prevRange &&
     (recsIn(allRecs, prevRange).length > 0 ||
       noSymptom.some((n) => String(n.local_date) >= prevRange.from && String(n.local_date) <= prevRange.to))
-  const bks = buckets(range, unit)
-  const prevBks = prevRange ? buckets(prevRange, unit) : []
+  const bks = buckets(frame, unit, today)
+  // 앞 기간 칸은 이번 칸을 같은 만큼 앞으로 민 것(끝은 앞 기간에서 잘림 = 같은 날 수끼리 견줌)
+  const back = prevRange ? daysIn({ from: prevRange.from, to: range.from }) - 1 : 0
+  const prevBks = bks.map((b, i) => {
+    if (!prevRange) return b
+    if (!props.frame) return buckets(prevRange, unit)[i]
+    const to = addDays(b.to, -back)
+    return { from: addDays(b.from, -back), to: to > prevRange.to ? prevRange.to : to, label: '' }
+  })
   const noted = new Set([
     ...everyRecs.map((r) => String(r.local_date)),
     ...noSymptom.filter((n) => !n.deleted_at).map((n) => String(n.local_date)),
   ])
+  const ahead = (i: number) => bks[i].from > range.to
   const cur: (PainCell | null)[] = painCells(recs, bks, unit).map((c, i) =>
-    unit === 'day' && !noted.has(bks[i].from) ? null : c,
+    ahead(i) || (unit === 'day' && !noted.has(bks[i].from)) ? null : c,
   )
   const prevCells = hasPrev
-    ? bks.map((_, i) => painCells(prevRecs, prevBks.slice(i, i + 1), unit)[0] ?? { n: 0, sev: 0 })
+    ? bks.map((_, i) => (ahead(i) ? null : painCells(prevRecs, prevBks[i] ? [prevBks[i]] : [], unit)[0]) ?? null)
     : null
   const miss = doses ? missCells(doses, bks) : null
   const g = glance(recs)
@@ -423,10 +443,13 @@ export function PeriodView(props: {
   const dose = doses ? doseSum(doses, range) : null
   const pick = (i: number) => {
     const b = bks[i]
+    if (ahead(i)) return
     if (unit === 'day') props.pickDay(b.from)
-    else if (unit === 'week')
-      props.pickRange({ from: b.from, to: addDays(b.from, 6) > today ? today : addDays(b.from, 6) })
-    else props.pickRange({ from: b.from, to: b.to })
+    else if (unit === 'week') {
+      // 주 막대 → 그 주의 일별
+      const from = sunday(b.from)
+      props.pickRange({ from, to: addDays(from, 6) > today ? today : addDays(from, 6) })
+    } else props.pickRange({ from: b.from, to: b.to })
   }
   // 전체 탭: 이 기간과 앞 기간에 아픈 곳 기록이 하나도 없으면 빈 막대 줄을 그리지 않는다(약 줄만)
   const noPain = tab === 'all' && recs.length === 0 && !hasPrev
@@ -489,7 +512,7 @@ export function PeriodView(props: {
           dose={dose}
           count={g.count}
           prevCount={hasPrev ? pg.count : null}
-          prevName={props.prevName}
+          prevName={prevHead}
           split={split}
         />
       )}
@@ -497,7 +520,7 @@ export function PeriodView(props: {
         <section className="card hx-glance" data-testid="HX-glance">
           <div className="hx-heroes one">
             <div>
-              <small>아픈 횟수{hasPrev ? ` · ${props.prevName}과 비교` : ''}</small>
+              <small>아픈 횟수{hasPrev ? ` · ${josa(prevHead, '와')} 비교` : ''}</small>
               <Versus big prev={hasPrev ? `${pg.count}회` : null} cur={`${g.count}회`} />
             </div>
           </div>
@@ -561,6 +584,7 @@ export function PeriodView(props: {
           miss={tab === 'pain' ? null : (miss ?? bks.map(() => 0))}
           prevName={props.prevName}
           day={unit === 'day'}
+          off={(i) => ahead(i)}
           onPick={pick}
         />
       )}

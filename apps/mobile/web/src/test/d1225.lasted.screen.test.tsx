@@ -48,7 +48,7 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
   it("S1: 시작 '지금'이면 끝 '직접 ›'은 흐리고 안 눌림", async () => {
     await openS1()
     expect((screen.getByTestId('S1-chip-lasted--2') as HTMLButtonElement).disabled).toBe(true)
-    await press(chip('30분 전'))
+    await press(chip('3시간 전'))
     expect((screen.getByTestId('S1-chip-lasted--2') as HTMLButtonElement).disabled).toBe(false)
   })
 
@@ -81,7 +81,7 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
     await press(screen.getByTestId('S1-chip-lasted--2'))
     await press(screen.getByTestId('TP1c-ok')) // 2:55
     expect(on('끝 오후 2:55 ›')).toBe(true)
-    await press(chip('10분 전'))
+    await press(chip('지금'))
     expect(on('잠깐')).toBe(true)
     expect(screen.queryByTestId('S1-span')).toBeNull()
   })
@@ -109,7 +109,7 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
 
   it('R3: 모름인 옛 기록은 아무 칩도 안 고른 채, 세기만 고치면 모름 그대로', async () => {
     const { ctx, me } = await openR3({ duration_min: null, duration_unknown: true })
-    for (const n of ['잠깐', '10분간', '30분간', '1시간']) expect(on(n)).toBe(false)
+    for (const n of ['잠깐', '1시간', '3시간', '6시간']) expect(on(n)).toBe(false)
     await press(chip('4'))
     await press(chip('고친 대로 저장'))
     expect(await saved(ctx, me)).toMatchObject({ duration_min: null, duration_unknown: true, severity: 4 })
@@ -123,5 +123,50 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
     expect(screen.getByTestId('R3-span').textContent).toBe('1시간 40분 동안')
     await press(chip('고친 대로 저장'))
     expect((await saved(ctx, me)).duration_min).toBe(100)
+  })
+
+  it("S1: 새벽 2시에 '6시간 전' → 시작은 어제 20:00, 적은 날은 오늘", async () => {
+    vi.setSystemTime(new Date(2026, 11, 26, 2, 0))
+    const { ctx, me } = await openS1()
+    await press(chip('6시간 전'))
+    await press(chip('6시간'))
+    await press(chip('기록하기'))
+    const r = (await ctx.store.select('symptom_record', { person_id: me }))[0]
+    expect(new Date(String(r.started_at))).toEqual(new Date(2026, 11, 25, 20, 0))
+    expect(r.local_date).toBe('2026-12-26')
+    expect(r.duration_min).toBe(360)
+  })
+
+  it('R3: 전에 적은 10분 · 30분 기록은 값 그대로, 직접 자리에 끝난 시각', async () => {
+    const { ctx, me } = await openR3({ duration_min: 30, duration_unknown: false })
+    expect(on('끝 오전 9:30 ›')).toBe(true)
+    for (const n of ['잠깐', '1시간', '3시간', '6시간']) expect(on(n)).toBe(false)
+    await press(chip('4'))
+    await press(chip('고친 대로 저장'))
+    expect((await saved(ctx, me)).duration_min).toBe(30)
+  })
+
+  const off = (n: string) => (screen.getByRole('button', { name: n }) as HTMLButtonElement).disabled
+
+  it("S1: 시작부터 지금까지보다 긴 칸은 못 누름 · '잠깐'은 늘, 시작을 당기면 '잠깐'으로", async () => {
+    const { ctx, me } = await openS1()
+    expect(['잠깐', '1시간', '3시간', '6시간'].map(off)).toEqual([false, true, true, true])
+    await press(chip('3시간 전'))
+    expect(['1시간', '3시간', '6시간'].map(off)).toEqual([false, false, true])
+    await press(chip('3시간'))
+    await press(chip('1시간 전'))
+    expect(on('잠깐')).toBe(true)
+    await press(chip('기록하기'))
+    expect((await ctx.store.select('symptom_record', { person_id: me }))[0].duration_min).toBe(5)
+  })
+
+  it("R3: 지금을 넘는 칸은 못 누르고, 날짜를 옮겨 넘치면 '잠깐'으로", async () => {
+    vi.setSystemTime(new Date(2026, 11, 25, 10, 30))
+    await openR3({ duration_min: 60, duration_unknown: false })
+    expect(['1시간', '3시간', '6시간'].map(off)).toEqual([false, true, true])
+    await press(chip('전날'))
+    await press(chip('6시간'))
+    await press(chip('다음날'))
+    expect(on('잠깐')).toBe(true)
   })
 })

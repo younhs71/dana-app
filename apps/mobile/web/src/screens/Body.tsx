@@ -18,7 +18,7 @@ import { SickCard, SickCardEdit } from './SickCard'
 import { notCome, slotName, takenAt, TakenTimeSheet, useDoses } from './Dose'
 import { Calendar } from './Records'
 import { PeriodView, RangeSheet, rangeText, type Tab } from './History'
-import type { Range } from '../data/history'
+import { dayChip, sunday, type Range } from '../data/history'
 import { josa } from '../app/josa'
 import { PartialButton, PartialNote } from './Partial'
 import { PersonChips } from './PersonChips'
@@ -40,6 +40,7 @@ import {
   SHORT_MIN,
   spanText,
   STARTED,
+  tooLong,
   UNKNOWN,
 } from '../data/lasted'
 
@@ -177,7 +178,8 @@ function SymptomForm(props: SymptomProps) {
   function changeStart(a: number, t = at) {
     setAgo(a)
     setAt(t)
-    if (end && minutesBetween(startOf(a, t), end) < 1) {
+    const next = startOf(a, t)
+    if ((end && minutesBetween(next, end) < 1) || tooLong(next, lasted, nowDate())) {
       setEnd(null)
       setLasted(SHORT_MIN)
     }
@@ -374,7 +376,7 @@ function SymptomForm(props: SymptomProps) {
             <Chips
               name="lasted"
               options={[
-                ...LASTED,
+                ...LASTED.map((x) => ({ ...x, off: tooLong(start, x.value, nowDate()) })),
                 {
                   value: DIRECT,
                   label: lasted === DIRECT && end ? endChip(end) : '직접 ›',
@@ -702,6 +704,14 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
   const doses = useDoses()
   const [editRec, setEditRec] = useState<Row | null>(null)
   const today = todayIso()
+  // D-1226-38: 머리글의 알람 시각은 이 폰의 밤 정리 설정(끄면 알람 말 없음)
+  const device = useRows('device_setting', {})[0]
+  const nightOn = device ? device.night_close_on !== false && device.night_close_on !== 0 : true
+  const nightAt = sayTime(`${today}T${String(device?.night_close_time ?? '22:00').slice(0, 5)}:00`).replace(
+    /:00$/,
+    '시',
+  )
+  const nightHead = nightOn ? `${nightAt} 알람 · ` : ''
   const records = useRows('symptom_record', { person_id: who.person, local_date: today })
   const places = useRows('symptom_place', { person_id: who.person }, 'sort_order').filter(shown)
   const noneDay = useRows('no_symptom_day', { person_id: who.person, local_date: today })
@@ -803,7 +813,7 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
         <span className="room-title">
           <b>{self ? '오늘 정리' : `${name} 오늘 정리`}</b>
           <small className="sub">
-            {self ? '밤 10시 알람 · 1분이면 끝나요' : `밤 10시 알람 · ${josa(call, '가')} 대신 적어요`}
+            {self ? `${nightHead}1분이면 끝나요` : `${nightHead}${josa(call, '가')} 대신 적어요`}
           </small>
         </span>
       }
@@ -855,7 +865,7 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
                 <button
                   className="btn"
                   onClick={async () => {
-                    await app.store.answer(d.id, 'not_taken', { personId: who.person })
+                    await app.store.answer(d.id, 'not_taken', { personId: who.person, dose: d, me: app.me })
                     app.bump()
                   }}
                 >
@@ -922,11 +932,15 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
   )
 }
 
+/** 일~토 한 주(이번 주는 오늘까지)면 '일별'로 본다 */
+const isWeek = (r: Range, today: string) =>
+  r.from === sunday(r.from) && r.to === (addDays(r.from, 6) > today ? today : addDays(r.from, 6))
+
 /** R1 지난 기록 · 하루: 아픈 곳 카드가 먼저, 약은 한 줄(누가·시각) */
-type Mode = 'day' | '7' | '30' | 'custom' | 'visit'
+type Mode = 'day' | 'daily' | 'weekly' | 'custom' | 'visit'
 /**
- * 지난 기록(R1 하루 + 기간 화면): 위 탭 전체 · 아픈 곳 · 약, 기간 하루 · 7일 · 30일 · 기간 입력 · 지난 진료 뒤(화면명세 v4.35).
- * initial: 'week' = 전체 · 7일(홈 [지난 기록]) · 'trend' = 약 · 7일(대화방 '7일 복용') · 'pain' = 아픈 곳 · 30일(홈 '최근 아픈 곳') · 'cal' = 달력
+ * 지난 기록(R1 하루 + 기간 화면): 위 탭 전체 · 아픈 곳 · 약, 기간 오늘 · 일별 · 주별 · 기간 입력 · 지난 진료 뒤(화면명세 v4.92).
+ * initial: 'week' = 전체 · 일별(홈 [지난 기록]) · 'trend' = 약 · 일별 · 'pain' = 아픈 곳 · 주별 · 'cal' = 달력
  */
 export function DayRecords(props: {
   onBack: () => void
@@ -955,7 +969,7 @@ export function DayRecords(props: {
   const [view, setView] = useState<'day' | 'cal'>(props.initial === 'cal' ? 'cal' : 'day')
   const [tab, setTab] = useState<Tab>(props.initial === 'trend' ? 'med' : props.initial === 'pain' ? 'pain' : 'all')
   const [mode, setMode] = useState<Mode>(
-    props.initial === 'trend' || props.initial === 'week' ? '7' : props.initial === 'pain' ? '30' : 'day',
+    props.initial === 'trend' || props.initial === 'week' ? 'daily' : props.initial === 'pain' ? 'weekly' : 'day',
   )
   const [end, setEnd] = useState(todayIso())
   const [custom, setCustom] = useState<Range | null>(null)
@@ -1003,7 +1017,6 @@ export function DayRecords(props: {
   const weekStart = addDays(date, -new Date(`${date}T00:00`).getDay())
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const today = todayIso()
-  const monWeek = Array.from({ length: 7 }, (_, i) => addDays(date, i - ((new Date(`${date}T00:00`).getDay() + 6) % 7)))
   const weekRecs = useRows('symptom_record', { person_id: who.person }, 'local_date desc', 1000)
   const [noMed, setNoMed] = useState<Set<string>>(new Set())
   useEffect(() => {
@@ -1025,26 +1038,51 @@ export function DayRecords(props: {
   const pain = new Set(weekRecs.map((r) => String(r.local_date)))
   const [y, mo] = date.split('-').map(Number)
   const swipe = useRef(0)
-  const span = mode === '30' ? 30 : 7
+  // 일별 = end가 든 한 주(일~토), 주별 = 그 주와 앞 3주. 아직 안 온 날은 세지 않는다
+  const weekly = mode === 'weekly'
+  const stepped = mode === 'daily' || weekly
+  const span = weekly ? 28 : 7
+  const lastSunday = sunday(end)
+  const frame: Range = { from: addDays(lastSunday, weekly ? -21 : 0), to: addDays(lastSunday, 6) }
+  const running = frame.to >= today
   const range: Range =
     mode === 'custom' && custom
       ? custom
       : mode === 'visit' && myVisits[0]
         ? { from: myVisits[0].on, to: today }
-        : { from: addDays(end, -span + 1), to: end }
+        : { from: frame.from, to: running ? today : frame.to }
+  // 다 안 지난 주는 앞 기간도 같은 날 수만 견준다(이번 주 일~수 ↔ 지난주 일~수)
   const prevRange: Range | null | undefined =
-    mode === 'visit' ? (myVisits[1] ? { from: myVisits[1].on, to: addDays(myVisits[0].on, -1) } : null) : undefined
-  const prevName = mode === 'visit' ? '지난번' : mode === 'custom' ? '앞 기간' : `앞 ${span}일`
+    mode === 'visit'
+      ? myVisits[1]
+        ? { from: myVisits[1].on, to: addDays(myVisits[0].on, -1) }
+        : null
+      : stepped
+        ? { from: addDays(range.from, -span), to: addDays(range.to, -span) }
+        : undefined
+  const prevName =
+    mode === 'visit'
+      ? '지난번'
+      : mode === 'custom'
+        ? '앞 기간'
+        : weekly
+          ? '앞 4주'
+          : lastSunday === sunday(today)
+            ? '지난주'
+            : '앞 주'
+  const prevHead = !stepped || !running ? prevName : weekly ? '앞 4주 같은 날수' : `${prevName} 같은 요일까지`
   const remember = () => setTrail((t) => [...t, { mode, end, custom, date }])
   const goMode = (m: Mode) => {
     if (m === 'custom') return setRangeOpen(true)
+    // 날짜가 보이는 칩('12/24')을 다시 누르면 오늘로
+    if (m === 'day' && mode === 'day' && view === 'day') setDate(today)
     setTrail([])
     setEnd(today)
     setMode(m)
     setView('day')
   }
   const shift = (n: number) => {
-    const to = addDays(end, span * n)
+    const to = addDays(lastSunday, span * n)
     setEnd(to > today ? today : to)
   }
   const back = () => {
@@ -1103,9 +1141,9 @@ export function DayRecords(props: {
         name="span"
         className="hx-spans"
         options={[
-          { value: 'day' as Mode, label: '하루' },
-          { value: '7' as Mode, label: '7일' },
-          { value: '30' as Mode, label: '30일' },
+          { value: 'day' as Mode, label: dayChip(date, today) },
+          { value: 'daily' as Mode, label: '일별' },
+          { value: 'weekly' as Mode, label: '주별' },
           { value: 'custom' as Mode, label: '기간 입력' },
           // 지난 진료가 없으면 버튼을 숨김(v4.35)
           ...(myVisits.length ? [{ value: 'visit' as Mode, label: '지난 진료 뒤' }] : []),
@@ -1130,7 +1168,8 @@ export function DayRecords(props: {
           onTouchEnd={(e) => {
             const dx = e.changedTouches[0].clientX - swipe.current
             const onCal = (e.target as HTMLElement).closest?.('.hx-cal-grid')
-            if (!onCal && (mode === '7' || mode === '30') && Math.abs(dx) > 80) shift(dx > 0 ? -1 : 1)
+            // 앞으로는 아직 안 지난 기간까지만
+            if (!onCal && stepped && Math.abs(dx) > 80 && (dx > 0 || !running)) shift(dx > 0 ? -1 : 1)
           }}
         >
           {mode === 'visit' && hospitals.length > 1 && (
@@ -1148,18 +1187,18 @@ export function DayRecords(props: {
               ))}
             </div>
           )}
-          {mode === '7' || mode === '30' ? (
+          {stepped ? (
             <div className="hx-pline">
-              <button aria-label={`이전 ${span}일`} data-testid="HX-prev" onClick={() => shift(-1)}>
+              <button aria-label={weekly ? '이전 4주' : '이전 주'} data-testid="HX-prev" onClick={() => shift(-1)}>
                 ‹
               </button>
               <button className="range" data-testid="HX-range" onClick={() => setRangeOpen(true)}>
                 {rangeText(range)} ▾
               </button>
               <button
-                aria-label={`다음 ${span}일`}
+                aria-label={weekly ? '다음 4주' : '다음 주'}
                 data-testid="HX-next"
-                disabled={end >= today}
+                disabled={running}
                 onClick={() => shift(1)}
               >
                 ›
@@ -1182,6 +1221,8 @@ export function DayRecords(props: {
             range={range}
             prev={prevRange}
             prevName={prevName}
+            prevHead={prevHead}
+            frame={stepped ? frame : undefined}
             place={place}
             setPlace={(p) => {
               setPlace(p)
@@ -1189,9 +1230,9 @@ export function DayRecords(props: {
             }}
             pickRange={(r) => {
               remember()
-              if (Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) === 6) {
+              if (isWeek(r, today)) {
                 setEnd(r.to)
-                setMode('7')
+                setMode('daily')
               } else {
                 setCustom(r)
                 setMode('custom')
@@ -1218,6 +1259,9 @@ export function DayRecords(props: {
             if (r.from === r.to) {
               setDate(r.from)
               setMode('day')
+            } else if (isWeek(r, today)) {
+              setEnd(r.to)
+              setMode('daily')
             } else {
               setCustom(r)
               setMode('custom')
@@ -1231,7 +1275,7 @@ export function DayRecords(props: {
             <div className="card r1-week" data-testid="GM3-week">
               <b>{nameOf(app.persons, who.person)} · 이번 주 아픈 정도</b>
               <div className="r2-bars" aria-label="이번 주 아픈 정도">
-                {monWeek.map((d) => {
+                {week.map((d) => {
                   const day = weekRecs.filter((r) => String(r.local_date) === d)
                   const n = day.length
                     ? Math.max(
@@ -1244,7 +1288,7 @@ export function DayRecords(props: {
                         className={`lv${n >= 4 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0}`}
                         style={{ height: `${n * 20}%` }}
                       />
-                      <small>{'월화수목금토일'[monWeek.indexOf(d)]}</small>
+                      <small>{'일월화수목금토'[week.indexOf(d)]}</small>
                     </div>
                   )
                 })}
@@ -1482,7 +1526,7 @@ export function DoseFix(props: {
       <button
         className="btn"
         onClick={async () => {
-          await app.store.answer(d.id, 'not_taken', { personId: props.person })
+          await app.store.answer(d.id, 'not_taken', { personId: props.person, dose: d, me: props.me })
           app.bump()
           props.onSaved?.('안 먹었어요')
           props.onClose()
@@ -1541,10 +1585,15 @@ export function RecordEdit(props: {
   // I-009: 바뀐 것이 없으면 저장하지 않는다('고침' 표시가 붙지 않게)
   const same = word === String(r.severity_word) && minute(at) === minute(start) && dur === firstDur
   const future = at > nowDate()
+  /** 날짜 · 시작을 옮긴 뒤 길이가 지금을 넘으면 '잠깐'(끝이 앞날로 저장되지 않게) */
+  const changeStart = (d: Date) => {
+    setAt(d)
+    if (tooLong(d, dur, nowDate())) setDur(SHORT_MIN)
+  }
   /** 시작 시각을 바꾸면 직접 고른 끝은 그대로 두고 길이를 다시 셈. 끝이 시작보다 앞서면 '잠깐' */
   const moveStart = (d: Date) => {
+    if (!end) return changeStart(d)
     setAt(d)
-    if (!end) return
     const n = minutesBetween(d, end)
     setDur(n < 1 ? SHORT_MIN : n)
   }
@@ -1588,7 +1637,7 @@ export function RecordEdit(props: {
     <Sheet title={`${String(r.place_name)} 기록 고치기`} onClose={props.onClose}>
       <span className="label">언제 (30분씩 · 지금보다 뒤로는 못 감)</span>
       <div className="stepper r3-date">
-        <button aria-label="전날" onClick={() => setAt(new Date(at.getTime() - 86400000))}>
+        <button aria-label="전날" onClick={() => changeStart(new Date(at.getTime() - 86400000))}>
           ‹
         </button>
         <output>
@@ -1597,7 +1646,7 @@ export function RecordEdit(props: {
         <button
           aria-label="다음날"
           disabled={todayIso(at) >= today}
-          onClick={() => setAt(new Date(at.getTime() + 86400000))}
+          onClick={() => changeStart(new Date(at.getTime() + 86400000))}
         >
           ›
         </button>
@@ -1635,7 +1684,7 @@ export function RecordEdit(props: {
         className="dur"
         name="lasted"
         options={[
-          ...LASTED,
+          ...LASTED.map((x) => ({ ...x, off: tooLong(at, x.value, nowDate()) })),
           { value: DIRECT, label: end ? endChip(end) : '직접 ›', off: !direct && !firstEnd(at, nowDate()) },
         ]}
         value={direct ? DIRECT : dur}
