@@ -84,6 +84,7 @@ export type ScenarioGo =
   | 'phones'
   | 'calendar'
   | 'display'
+  | 'settings'
   | 'chatKeep'
   | 'personAlarm'
   | 'people'

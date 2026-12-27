@@ -81,7 +81,8 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
     return (
       <div className="first-card" data-testid="H1-first">
         {props.top}
-        <div className="fc-top">오늘 약 다 했어요</div>
+        {/* D-1226-50: 오늘 먹을 약이 없는 날(0/0)은 다 한 것이 아니다 */}
+        <div className="fc-top">{doses.length ? '오늘 약 다 했어요' : '오늘 먹을 약이 없어요'}</div>
         <div className="fc-big">{t ? hhmm(t.plannedAt) : '—'}</div>
         <div className="fc-sub">{t ? `다음 약 · 내일 ${slotName(t)}` : '다음 약이 없어요'}</div>
       </div>

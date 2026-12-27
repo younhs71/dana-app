@@ -472,7 +472,15 @@ export function MedNew(props: {
           { className: 'mn1' },
         )
       case 'MN1c':
-        return <Camera shots={shots} setShots={setShots} onBack={back} onDone={() => void startRead(shots)} />
+        return (
+          <Camera
+            shots={shots}
+            setShots={setShots}
+            onBack={back}
+            onDone={() => void startRead(shots)}
+            onGallery={(files) => void pickGallery(files)}
+          />
+        )
       case 'MN2':
         return scr(
           'MN2',
@@ -1562,7 +1570,10 @@ function Camera(props: {
   setShots: (f: (s: string[]) => string[]) => void
   onBack: () => void
   onDone: () => void
+  /** D-1226-52: 카메라를 못 쓰면 이 화면에서 바로 사진첩 */
+  onGallery: (files: FileList | null) => void
 }) {
+  const gallery = useRef<HTMLInputElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [ready, setReady] = useState(false)
   const [denied, setDenied] = useState(false)
@@ -1612,6 +1623,22 @@ function Camera(props: {
         <p className="mn-hint">
           {denied ? '카메라를 쓸 수 없어요. 사진첩에서 골라 주세요' : '글자가 다 보이게 네모 안에 맞춰요'}
         </p>
+        {denied && (
+          <>
+            <button className="mn-gallery" data-testid="MN1c-gallery" onClick={() => gallery.current?.click()}>
+              사진첩에서 고르기
+            </button>
+            <input
+              ref={gallery}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              data-testid="MN1c-gallery-input"
+              onChange={(e) => props.onGallery(e.target.files)}
+            />
+          </>
+        )}
         {ready && <span className="mn-ok">✓ 글자가 잘 보여요</span>}
       </div>
       <div className="mn-shoot">
