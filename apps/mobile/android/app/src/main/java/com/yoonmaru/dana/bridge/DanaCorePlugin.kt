@@ -52,15 +52,15 @@ import com.yoonmaru.dana.sync.LocalStore
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
+import java.time.LocalDate
+import java.util.Locale
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDate
-import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * 폰 기능 플러그인. 화면 쪽: apps/mobile/web/src/bridge/core.ts
