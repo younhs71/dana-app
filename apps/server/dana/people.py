@@ -420,9 +420,19 @@ def _fail_window(device: Device, now: datetime) -> int:
     return int(device.code_fail_count or 0)
 
 
-def _check_tries(device: Device, now: datetime) -> None:
-    if _fail_window(device, now) >= code_tries(object_session(device)):
-        raise errors.fail(errors.INVITE_LOCKED, db=object_session(device))
+def tries_over(db: Session, device: Device, now: datetime) -> bool:
+    """6자리 번호를 더 넣을 수 없나: 이 폰이 틀린 수, 또는 요즘 모든 폰이 틀린 수를 합쳐서 본다.
+    링크 · QR은 긴 열쇠라 여기에 걸리지 않는다"""
+    if _fail_window(device, now) >= code_tries(db):
+        return True
+    recent = Device.code_fail_since > now - timedelta(minutes=code_minutes(db))
+    total = db.scalar(sa.select(sa.func.coalesce(sa.func.sum(Device.code_fail_count), 0)).where(recent))
+    return int(total or 0) >= knobs.value(db, "code_tries_all")
+
+
+def _check_tries(db: Session, device: Device, now: datetime) -> None:
+    if tries_over(db, device, now):
+        raise errors.fail(errors.INVITE_LOCKED, db=db)
 
 
 def _count_fail(db: Session, device: Device, now: datetime) -> None:
@@ -529,7 +539,7 @@ def find_invite(
     inv = TABLES["invite"]
     now = rows.now()
     if code is not None:
-        _check_tries(device, now)
+        _check_tries(db, device, now)
     with bypass(db):  # 아직 권한이 없는 사람의 초대를 찾는다
         if link_token:
             row = db.execute(sa.select(inv).where(inv.c.link_hash == _h(link_token))).first()

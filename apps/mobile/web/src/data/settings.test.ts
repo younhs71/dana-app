@@ -49,7 +49,7 @@ describe('설정 키(P-6) — 앱 판 확인의 settings를 받아 둠', () => {
       new_key_from_server: 3,
       erase_days: 45,
     })
-    expect(setting('transfer_hours')).toBe(24)
+    expect(setting('transfer_hours')).toBe(1)
     expect(setting('code_tries')).toBe(5)
     expect(setting('snooze_choices')).toEqual([10, 20, 30, 60])
     expect(setting('erase_days')).toBe(45)

@@ -48,6 +48,11 @@ def _cm(key: str, label: str, unit: str, default: int, lo: int, hi: int) -> Knob
     return Knob(key, label, unit, default, lo, hi, app=False)
 
 
+def _srv(key: str, label: str, unit: str, default: int, lo: int, hi: int) -> Knob:
+    """서버만 쓰는 운영 값(앱 문구에 나오지 않아 앱에 보내지 않는다)"""
+    return Knob(key, label, unit, default, lo, hi, app=False)
+
+
 def _list(key: str, label: str, default: tuple[int, ...], lo: int, hi: int, n_lo: int, n_hi: int) -> Knob:
     return Knob(key, label, "분 목록", default, lo, hi, n_lo, n_hi)
 
@@ -60,8 +65,10 @@ KNOBS: dict[str, Knob] = {
         _k("invite_link_days", "초대 링크 유효", "일", 7, 1, 30),
         _k("invite_code_minutes", "6자리 코드 유효 · 잠금", "분", 10, 5, 60),
         _k("code_tries", "코드 틀림 허용", "번", 5, 3, 10),
-        _k("transfer_hours", "새 폰 옮기기 번호 유효", "시간", 24, 1, 72),
+        _k("transfer_hours", "새 폰 옮기기 번호 유효", "시간", 1, 1, 72),
         _k("family_transfer_minutes", "가족 도움 옮기기 번호 유효", "분", 10, 5, 60),
+        _srv("code_tries_all", "코드 틀림 허용(모든 폰을 합쳐)", "번", 30, 10, 300),
+        _srv("device_new_max", "한 곳에서 새로 등록하는 폰 수(10분)", "대", 20, 5, 200),
         _k("late_notice_min", "보호자 '놓쳤을 때' 알림 처음 값", "분", 30, 10, 120),
         # S2 동의서 · 보관 · 한도
         _k("erase_days", "탈퇴 뒤 지우기까지", "일", 30, 7, 90),

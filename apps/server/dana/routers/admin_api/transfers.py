@@ -4,7 +4,7 @@
 - 1단계: 문의번호 · 옮길 사람 · 이유. 서버가 확인 ①문의가 이 가구 것 ②관리 권한 보호자가 보낸 '가족 연결' 문의.
 - 2단계(D-A4, 희성님 12/13 20:28): 관리자가 2명 이상이면 다른 관리자만. 1명이면 같은 사람이 10분 뒤 다시 확인하고
   '사후 검토 필요'가 남는다(검토하면 지워짐).
-- 2단계가 되면 예전 폰은 바로 풀리고(해제와 같음 → 앱 O00r), 6자리 옮기기 번호(24시간 · 1회)를 만들어
+- 2단계가 되면 예전 폰은 바로 풀리고(해제와 같음 → 앱 O00r), 6자리 옮기기 번호(transfer_hours · 1회)를 만들어
   보호자 문의 답으로 보낸다(희성님 12/13 20:29 카드: 앱 수정 없이 새 폰 O03a 번호 칸에 넣음).
 - 새 폰이 번호로 받으면(dana/transfers.claim) 문의에 '옮겼어요' 답 + 상태 '해결됐어요'.
 번호 원문은 문의 답(암호화)에만 있고 transfer에는 해시만 둔다. 관리자 화면에도 보이지 않는다.
@@ -28,7 +28,7 @@ from .households import _root_of_alias, members
 
 router = APIRouter()
 WAIT = timedelta(minutes=10)
-METHOD_WORD = {"qr": "QR(O03a) · 24시간 · 1회", "code": "번호(O03a) · 24시간 · 1회", "manual": "수동(운영자)"}
+METHOD_WORD = {"qr": "QR(O03a) · 1회", "code": "번호(O03a) · 1회", "manual": "수동(운영자)"}
 
 
 def _dev_word(db: Session, device_id: str | None) -> str | None:

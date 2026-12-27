@@ -37,6 +37,7 @@ REVOKED_DEVICE = (401, "DEV0003", "해제된 기기입니다")
 TRANSFER_NOT_FOUND = (410, "DEV0004", "옮기기 번호가 없거나 지났습니다({transfer_hours}시간 · 한 번)")
 TRANSFER_LOCKED = (429, "DEV0005", "옮기기 번호를 너무 많이 틀렸습니다. {code_minutes}분 뒤에 다시")
 # 정의 v4.2 2.1 M2(가족 도움): 이어 줄 가족에게 폰이 없음(가상 환자) — 환자 폰 잇기 초대를 쓴다
+DEVICE_TOO_MANY = (429, "DEV0007", "한 곳에서 새 폰을 너무 많이 등록했습니다. 잠시 뒤에 다시")
 TRANSFER_NO_PHONE = (409, "DEV0006", "이 가족은 연결된 폰이 없습니다(폰 연결 초대를 쓰세요)")
 # 앱 판 · 화면 묶음
 UPDATE_REQUIRED = (426, "APP0001", "앱을 업데이트해 주세요")

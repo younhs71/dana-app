@@ -1,6 +1,6 @@
 """설정값 전환 S1(아키텍처 P-6, 희성님 12/20): 문구 속 숫자는 설정값 자리표시자로 쓰고, 값을 바꾸면 문구가 따라간다.
 
-기본값일 때 문구는 지금까지와 같다(7일 · 10분 · 24시간 · 30분)."""
+기본값일 때 문구는 지금까지와 같다(7일 · 10분 · 1시간 · 30분)."""
 
 from dana import errors, knobs
 
@@ -16,7 +16,7 @@ def test_error_text_follows_value(client):
     from dana.db import session_factory
 
     assert errors.fail(errors.TRANSFER_LOCKED).message.endswith("10분 뒤에 다시")
-    assert "24시간" in errors.fail(errors.TRANSFER_NOT_FOUND).message
+    assert "1시간" in errors.fail(errors.TRANSFER_NOT_FOUND).message
     _put(client, "invite_code_minutes", "20")
     _put(client, "transfer_hours", "48")
     with session_factory()() as db:

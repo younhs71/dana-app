@@ -1,7 +1,8 @@
 """새 폰으로 옮기기(X7t · O03a, 아키텍처 v4.0 3.2 · AQ-06 · 데이터 사전 transfer).
 
-- 발급(예전 폰): QR 토큰(256비트) + 6자리 번호, 24시간 · 한 번. 새로 받으면 앞 번호는 바로 못 쓴다.
-- 받기(새 폰, 아직 사람 없음): QR 또는 번호. 번호를 5번 틀리면 10분 잠금(초대 코드와 같은 기기별 셈).
+- 발급(예전 폰): QR 토큰(256비트) + 6자리 번호, transfer_hours(기본 1시간) · 한 번. 새로 받으면 앞 번호는 바로 못 쓴다.
+- 받기(새 폰, 아직 사람 없음): QR 또는 번호. 번호를 5번 틀리면 10분 잠금
+  (초대 코드와 같은 셈: 폰마다, 그리고 모든 폰을 합쳐서).
   받으면 새 폰이 예전 폰의 사람 · 역할 · 폰 설정으로 이어지고, 예전 폰은 풀린다(DEV0003 → O00r).
 - 예전 폰이 없으면(O03b) 운영자 수동 옮기기(method = manual)는 관리자 웹 P0에서.
 - M2 가족 도움(정의 v4.2 2.1 · 명세 v4.21 X3 '새 폰 이어 주기', method = family): 이어진 가족 폰이 폰을 바꾸는
@@ -147,7 +148,7 @@ def claim(
     if actor.person_id:
         raise errors.fail(errors.PERSON_ALREADY)
     now = rows.now()
-    if code is not None and people._fail_window(device, now) >= people.code_tries(db):
+    if code is not None and people.tries_over(db, device, now):
         raise errors.fail(errors.TRANSFER_LOCKED, db=db)
     if qr is not None:
         token = qr.removeprefix("dana-transfer:")
