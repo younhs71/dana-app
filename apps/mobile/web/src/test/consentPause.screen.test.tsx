@@ -72,7 +72,7 @@ describe('H1 · C7 · GM2 안내 한 줄(페르소나별)', () => {
     renderWith(<ConsentPaused person={me} testid="H1-paused" />, ctx, me, me)
     await flush()
     const t = screen.getByTestId('H1-paused').textContent ?? ''
-    expect(t).toContain('동의를 거둬 새 기록은 이 폰에만 남아요')
+    expect(t).toContain('동의를 취소해서 새 기록은 이 폰에만 남아요')
     expect(t).toContain('더보기 › 프로필 › 동의')
   })
   it("UT-OVW-04: '혼자만 볼게요'(거절 줄)에 보관한 줄이 있으면 개수", async () => {
@@ -104,7 +104,7 @@ describe('H1 · C7 · GM2 안내 한 줄(페르소나별)', () => {
     renderWith(<ConsentPaused person={kid} testid="H1-paused" />, ctx, me, kid)
     await flush()
     const t = screen.getByTestId('H1-paused').textContent ?? ''
-    expect(t).toContain('동의를 거둬 새 기록은 이 폰에만 남아요')
+    expect(t).toContain('동의를 취소해서 새 기록은 이 폰에만 남아요')
     expect(t).not.toContain('멈췄어요')
   })
 })
@@ -170,33 +170,42 @@ describe('서버가 필요한 곳의 안내', () => {
     const t = screen.getByTestId('X7t-held').textContent ?? ''
     expect(t).toContain('이 폰에만 있는 기록 2개는 서버에 없어 새 폰으로 옮겨지지 않아요')
   })
-  it('UT-OVW-09: F2 — 거둔 동의가 있으면 초대 화면에 다시 동의 칸, 직접 체크해야 초대가 나감', async () => {
+  it('UT-OVW-09: F2 — 다시 필요한 동의는 ④와 함께 목록으로, [모두 동의]를 눌러야 초대가 나감', async () => {
     const { ctx, me } = await selfCtx()
     await agreeAll(ctx, me, me)
+    await consent(ctx, me, me, 'sensitive', false, '2026-12-20T01:00:00Z')
     await consent(ctx, me, me, 'overseas', false, '2026-12-20T01:00:00Z')
     renderWith(<FamilyInvite onBack={vi.fn()} />, ctx, me, me)
     await flush()
-    expect(screen.getByTestId('revive-hint').textContent).toContain('② 국외 이전')
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: '엄마' })))
-    await act(async () => void fireEvent.click(screen.getByTestId('F2-agree-share')))
+    // 목록: 필요한 항목 + '엄마와 기록 나누기', 따로 있던 ④ 칸은 없고 '거둔'이라는 말도 없다
+    expect(screen.getByTestId('F2-agree-row-sensitive').textContent).toContain('민감정보')
+    expect(screen.getByTestId('F2-agree-row-overseas').textContent).toContain('기록 보관 서버(국외)')
+    expect(screen.getByTestId('F2-agree-row-guardian').textContent).toContain('엄마와 기록 나누기')
+    expect(screen.queryByTestId('F2-agree-row-share')).toBeNull()
+    expect(screen.queryByTestId('F2-agree-share')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/거[두둔뒀둠]/)
+    expect(screen.getByTestId('F2-agree-all').getAttribute('aria-pressed')).toBe('false')
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '건강 정보 수집·이용 전문 보기' })))
+    expect(screen.getByRole('button', { name: '건강 정보 수집·이용 전문 보기' }).textContent).toBe('접기')
     const other = () => screen.getByTestId('F2-other')
     await act(async () => void fireEvent.click(other()))
     await flush()
-    // ④만으로는 초대도 동의도 일어나지 않는다
-    expect(screen.getAllByText('거둔 동의에 체크하면 켜져요', { exact: false }).length).toBeGreaterThan(0)
-    const last = async () => (await ctx.store.select('consent', { person_id: me, kind: 'overseas' }, 'at')).at(-1)!
-    expect(Boolean((await last()).granted)).toBe(false)
-    await act(async () => void fireEvent.click(screen.getByTestId('F2-agree-revive')))
+    expect(screen.getAllByText('모두 동의하면 켜져요', { exact: false }).length).toBeGreaterThan(0)
+    const last = async (kind: string) => (await ctx.store.select('consent', { person_id: me, kind }, 'at')).at(-1)
+    expect(Boolean((await last('overseas'))!.granted)).toBe(false)
+    await act(async () => void fireEvent.click(screen.getByTestId('F2-agree-all')))
     await act(async () => void fireEvent.click(other()))
     await flush()
-    expect(Boolean((await last()).granted)).toBe(true)
+    for (const k of ['sensitive', 'overseas', 'share_guardian']) expect(Boolean((await last(k))!.granted)).toBe(true)
   })
-  it('UT-OVW-09b: 거둔 적 없으면 다시 동의 칸이 없다', async () => {
+  it('UT-OVW-09b: 거둔 적 없으면 목록 없이 ④ 한 칸', async () => {
     const { ctx, me } = await selfCtx()
     await agreeAll(ctx, me, me)
     renderWith(<FamilyInvite onBack={vi.fn()} />, ctx, me, me)
     await flush()
-    expect(screen.queryByTestId('F2-agree-revive')).toBeNull()
+    expect(screen.queryByTestId('F2-agree-all')).toBeNull()
+    expect(screen.getByTestId('F2-agree-share')).toBeTruthy()
   })
   it('UT-OVW-10: X12a 문의 — 거둔 상태면 문의는 서버에 보관된다는 한 줄, 동의 중이면 없음', async () => {
     const a = await selfCtx()
@@ -212,7 +221,7 @@ describe('서버가 필요한 곳의 안내', () => {
     expect(screen.getByTestId('X12a-server')).toBeTruthy()
   })
   it("UT-OVW-11: 보호자 쪽 FAM0010 문구는 '④'가 아니라 기록 나눔 동의 + 다시 동의하는 곳", () => {
-    expect(INVITE_ERRORS.FAM0010).toContain('기록 나눔 동의를 거둔 상태')
+    expect(INVITE_ERRORS.FAM0010).toContain('환자 동의가 필요해서')
     expect(INVITE_ERRORS.FAM0010).not.toContain('④')
   })
 })

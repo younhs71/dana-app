@@ -222,10 +222,7 @@ export function Profile(props: {
   if (!f || !app.me) return <Screen id="X7p" title="프로필" onBack={props.onBack} children={null} />
   const me = app.everybody.find((p) => p.id === app.me) ?? app.persons.find((p) => p.id === app.me)
   const decade = me?.birth_year ? `${Math.floor(Number(me.birth_year) / 10) * 10}년대` : ''
-  const tel = String(me?.phone ?? '').replace(/\D/g, '')
-  const basic = [f.name, decade, SEX[String(me?.sex ?? '')] ?? '', tel ? `전화 ••••${tel.slice(-4)}` : '']
-    .filter(Boolean)
-    .join(' · ')
+  const basic = [f.name, decade, SEX[String(me?.sex ?? '')] ?? ''].filter(Boolean).join(' · ')
   // C-1(희성님 12/13): 내 캐릭터는 내가 누군가를 챙길 때만
   const caring = links.some((l) => l.guardian_id === app.me && l.person_id !== app.me && live(l))
   const cared = links.filter((l) => l.guardian_id === app.me && l.person_id !== app.me && live(l))

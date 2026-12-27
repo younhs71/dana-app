@@ -409,7 +409,8 @@ export function MyInfo(props: {
   const nameChg = !!me && name.trim() !== String(me.display_name ?? '').trim()
   const yearChg = !!me && year !== Number(me.birth_year ?? 0)
   const sexChg = !!me && sex !== String(me.sex ?? '')
-  const phoneChg = !!me && telOnly(phone) !== telOnly(String(me.phone ?? ''))
+  // 내 전화번호 칸은 뺐다(희성님 12/27). 번호는 챙기는 사람 것만 고치고, 전에 적은 내 번호는 그대로 둔다
+  const phoneChg = !!me && subjectId !== app.me && telOnly(phone) !== telOnly(String(me.phone ?? ''))
   const changedCount = [nameChg, yearChg, sexChg, phoneChg].filter(Boolean).length
   const dirty = changedCount > 0
   const { tryLeave, guard } = useLeaveGuard(dirty)
@@ -419,7 +420,7 @@ export function MyInfo(props: {
   const THIS_YEAR = nowDate().getFullYear()
   async function save() {
     const want = { display_name: name.trim(), birth_year: year || null, sex: sex || null }
-    await app.store.write('person', { id: me!.id, ...want, phone: telOnly(phone) || null })
+    await app.store.write('person', { id: me!.id, ...want, ...(self ? {} : { phone: telOnly(phone) || null }) })
     app.bump()
     // D-115: 서버가 거절하면(폰이 서버 값으로 되돌림) '고쳤어요' 대신 거절 안내
     await app.store.sync().catch(() => false)
@@ -547,27 +548,29 @@ export function MyInfo(props: {
               value={sex}
               onChange={setSex}
             />
-            {oldText && (
+            {!self && oldText && (
               <p className="notice" id="consent-renew">
                 동의 문구가 바뀌었어요(전화번호를 적은 경우 암호화해 보관). &lsquo;동의 다시 보기&rsquo;에서 새 문구를
                 읽고 다시 동의하면 번호를 고칠 수 있어요
               </p>
             )}
-            <TelField
-              label={self ? '내 전화번호' : '이 사람 전화번호'}
-              cap="전화번호 (적고 싶을 때만)"
-              value={phone}
-              onChange={setPhone}
-              disabled={oldText}
-              changed={phoneChg}
-            />
+            {!self && (
+              <TelField
+                label="이 사람 전화번호"
+                cap="전화번호 (적고 싶을 때만)"
+                value={phone}
+                onChange={setPhone}
+                disabled={oldText}
+                changed={phoneChg}
+              />
+            )}
             {changedCount > 0 && (
               <p className="field-hint changed-hint">노란 칸 = 바꾼 칸이에요. 아래 저장을 누르면 반영돼요</p>
             )}
             {saved && <p className="notice">{saved}</p>}
             <p className="sub">
               <LineIcon name="lock" />
-              실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요
+              {self ? '실명은 받지 않아요' : '실명은 받지 않아요 · 전화번호는 잠금 화면에 안 나와요'}
             </p>
           </fieldset>
         </>
@@ -660,7 +663,7 @@ export function MyInfo(props: {
                     )}
                   </div>
                   <small className="sub">
-                    {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'}
+                    {c.granted ? '동의함' : agreedOnce(c.kind) ? '동의 취소함' : '동의 안 함'}
                     {agreedOnce(c.kind) &&
                       ` · ${monthDay(localDay(c.at))} · ${nameOf(app.persons, String(c.given_by))}`}
                     {!!c.granted && String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
@@ -680,7 +683,7 @@ export function MyInfo(props: {
                         className={c.granted ? 'btn small' : 'btn small primary'}
                         onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}
                       >
-                        {c.granted ? '거두기' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
+                        {c.granted ? '동의 취소' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
                       </button>
                     )}
                   </div>
@@ -698,7 +701,7 @@ export function MyInfo(props: {
             <p className="notice">
               {/* D-1221-04(동의문구 3장 1): 다시 동의하면 보관한 기록도 올라간다 */}
               {held.some((c) => agreedOnce(c.kind))
-                ? '거둔 동의가 있어 새 기록이 서버로 가지 않아요 · 다시 동의하면 거둔 동안 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'
+                ? '동의하지 않은 항목이 있어 새 기록이 서버로 가지 않아요 · 동의하면 그동안 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'
                 : '동의하지 않아 새 기록이 서버로 가지 않아요 · 동의하면 이 폰에 적은 기록도 서버에 올라가 같이 보는 가족도 봐요'}
             </p>
           )}
@@ -721,7 +724,7 @@ export function MyInfo(props: {
       {done && <p className="notice">{done}</p>}
       {ask && (
         <Sheet
-          title={ask.granted ? (agreedOnce(ask.kind) ? '다시 동의할까요?' : '동의할까요?') : '동의를 거둘까요?'}
+          title={ask.granted ? (agreedOnce(ask.kind) ? '다시 동의할까요?' : '동의할까요?') : '동의를 취소할까요?'}
           onClose={() => setAsk(null)}
         >
           <p>
@@ -736,14 +739,14 @@ export function MyInfo(props: {
           <p className="sub">
             {ask.granted
               ? agreedOnce(ask.kind)
-                ? '동의하면 기록을 다시 서버에 보관해요. 거둔 동안 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
+                ? '동의하면 기록을 다시 서버에 보관해요. 그동안 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
                 : '동의하면 기록을 서버에 보관해요. 이 폰에만 있던 기록도 함께 올라가, 같이 보는 가족도 그 기록을 봐요.'
-              : '거두면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 ' +
+              : '동의를 취소하면 새로 적는 기록은 서버로 가지 않아 가족이 볼 수 없고, 보호자 알림도 멈춰요. 이미 보낸 기록은 남아요 — 지우려면 ' +
                 (self ? '더보기 › 프로필 › 앱/프로필 초기화' : '"기록 모두 지우기"') +
                 '에서 지워 주세요.'}
           </p>
           <button className="btn primary" onClick={answer}>
-            {ask.granted ? '동의해요' : '거둘게요'}
+            {ask.granted ? '동의해요' : '취소할게요'}
           </button>
           <button className="btn text" onClick={() => setAsk(null)}>
             그대로 둘게요

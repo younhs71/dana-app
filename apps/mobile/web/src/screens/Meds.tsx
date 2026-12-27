@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { ro } from '../app/josa'
-import { addDays, fromLabel, hhmm, localToDate, monthDay } from '../app/time'
+import { addDays, fromLabel, hhmm, localToDate, minutesUntil, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { itemPeriodFrom, medLastDay } from '../data/medPeriod'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
@@ -283,7 +283,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     const today = todayIso()
     const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id && !x.status)
     const target = new Date(`${today}T${at}:00`).getTime()
-    const min = Math.round((target - nowMs()) / 60_000)
+    const min = minutesUntil(target, nowMs())
     if (!d) setSaved('오늘 이 때는 이미 답했거나 없어요')
     else if (min < 1) setSaved('지난 시각이에요 · 이후 모두로 바꾸거나 대화방에서 답해 주세요')
     else {

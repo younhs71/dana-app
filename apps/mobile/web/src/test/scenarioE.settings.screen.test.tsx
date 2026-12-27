@@ -55,16 +55,16 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
     await people.consent(me, me, ['share', 'sensitive', 'overseas'], true)
     return { ctx, me }
   }
-  it('UT-X7c-03: 동의 거두기 → 거둘게요 → 거둔 동의 경고 띠', async () => {
+  it('UT-X7c-03: 동의 거두기 → 취소할게요 → 거둔 동의 경고 띠', async () => {
     const { ctx, me } = await granted()
     renderWith(<MyInfo focus="consent" onBack={vi.fn()} />, ctx, me, me)
     await act(async () => {
       await settle()
     })
-    expect(screen.queryByText(/거둔 동의가 있어/)).toBeNull()
-    await click(screen.getAllByText('거두기')[0])
-    await click(screen.getByText('거둘게요'))
-    await waitFor(() => expect(screen.getByText(/거둔 동의가 있어/)).toBeTruthy())
+    expect(screen.queryByText(/동의하지 않은 항목이 있어/)).toBeNull()
+    await click(screen.getAllByText('동의 취소')[0])
+    await click(screen.getByText('취소할게요'))
+    await waitFor(() => expect(screen.getByText(/동의하지 않은 항목이 있어/)).toBeTruthy())
   })
   it('UT-X7c-04: 거둔 동의 다시 동의 → 동의해요 → 경고 띠가 사라진다', async () => {
     const { ctx, me } = await granted()
@@ -72,16 +72,18 @@ describe('X7 내 정보 · 동의 · 지우기', () => {
     await act(async () => {
       await settle()
     })
-    await click(screen.getAllByText('거두기')[0])
-    await click(screen.getByText('거둘게요'))
-    await waitFor(() => expect(screen.getByText(/거둔 동의가 있어/)).toBeTruthy())
+    await click(screen.getAllByText('동의 취소')[0])
+    await click(screen.getByText('취소할게요'))
+    await waitFor(() => expect(screen.getByText(/동의하지 않은 항목이 있어/)).toBeTruthy())
     // D-1221-04: 다시 동의하면 거둔 동안 적은 기록도 올라간다 — '이 폰에만 남아요'라고 하지 않는다
-    expect(screen.getByText(/거둔 동의가 있어/).textContent).toContain('거둔 동안 이 폰에 적은 기록도 서버에 올라가')
-    expect(screen.getByText(/거둔 동의가 있어/).textContent).not.toContain('이 폰에만 남아요')
+    expect(screen.getByText(/동의하지 않은 항목이 있어/).textContent).toContain(
+      '그동안 이 폰에 적은 기록도 서버에 올라가',
+    )
+    expect(screen.getByText(/동의하지 않은 항목이 있어/).textContent).not.toContain('이 폰에만 남아요')
     await click(screen.getByText('다시 동의'))
-    expect(screen.getByText(/거둔 동안 이 폰에만 있던 기록도 함께 올라가/)).toBeTruthy()
+    expect(screen.getByText(/그동안 이 폰에만 있던 기록도 함께 올라가/)).toBeTruthy()
     await click(screen.getByText('동의해요'))
-    await waitFor(() => expect(screen.queryByText(/거둔 동의가 있어/)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/동의하지 않은 항목이 있어/)).toBeNull())
   })
   it('UT-X7e-03: 아이 기록 모두 지우기 → "지웠어요. m월 d일에 서버에서도 완전히 지워져요"', async () => {
     const { ctx, me } = await granted()

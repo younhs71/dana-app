@@ -81,6 +81,14 @@ export function notYet(
   return Number.isFinite(at) && at > nowMs
 }
 
+/**
+ * D-1226-51: 고른 시각까지 남은 분. 올림 — '지금'에는 초가 남아 있어 반올림하면 1분 이르게 저장되고, 옮길 때마다 밀렸다.
+ * 저장되는 시각(지금 + 이 분)은 고른 그 분 안이 된다
+ */
+export function minutesUntil(targetMs: number, nowAt: number): number {
+  return Math.ceil((targetMs - nowAt) / 60_000)
+}
+
 /** D-058: 시작 전 일정 이름표 — 내일이면 '내일부터', 아니면 'n월 n일부터' */
 export function fromLabel(day: string, today: string): string {
   return day === addDays(today, 1) ? '내일부터' : `${monthDay(day)}부터`

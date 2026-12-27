@@ -9,7 +9,7 @@ import { josa } from '../app/josa'
 import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
-import { agreeToShare, ShareBox, ReviveBox, useRevoked } from '../ui/ShareConsent'
+import { agreeToShare, ShareBox, ConsentList, useRevoked } from '../ui/ShareConsent'
 import { setting, useFill } from '../data/settings'
 import type { AlertMode, Incoming, PhoneRole } from '../data/addressInvites'
 import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
@@ -64,7 +64,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   const [chip, setChip] = useState<string | null>('엄마')
   const [own, setOwn] = useState('')
   const [agree, setAgree] = useState(false) // I-024 ④
-  const [revive, setRevive] = useState(false) // D-1220-OVW-G4 거둔 동의 다시 하기
+  const [allFor, setAllFor] = useState('') // D-1220-OVW-G4 [모두 동의]를 누른 때의 목록
   const revoked = useRevoked(app.person)
   const [alert, setAlert] = useState<AlertMode>('missed')
   const [page, setPage] = useState<'form' | 'other' | 'code'>('form')
@@ -76,9 +76,17 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   const rel = chip === '직접 적기' ? own.trim() : chip
   const who = family ? rel || '가족' : name
   const childPhone = !family && child
-  const needRevive = revoked.length > 0 && !revive
-  const why = family ? (notReady(rel, agree) ?? (needRevive ? '거둔 동의에 체크하면 켜져요' : undefined)) : undefined
-  const revived = revive ? revoked : []
+  // 다시 필요한 동의가 있으면 목록의 [모두 동의]가 ④까지 켠다. 목록이 바뀌면 다시 눌러야 한다
+  const listed = revoked.join()
+  const agreed = listed ? allFor === listed : agree
+  const why = family
+    ? !rel || !listed
+      ? notReady(rel, agreed)
+      : agreed
+        ? undefined
+        : '모두 동의하면 켜져요'
+    : undefined
+  const revived = listed && agreed ? revoked : []
   const byAddress = setting('family_requires_account') === 1 && !childPhone
   const sent = props.onSent ?? props.onBack
   const text = inviteText(name, childPhone)
@@ -188,11 +196,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
         onBack={props.onBack}
         footer={
           <>
-            <KakaoNext
-              why={why}
-              focus={!rel ? 'f2-rel' : agree && needRevive ? 'agree-revive' : 'agree-share'}
-              onClick={kakao}
-            />
+            <KakaoNext why={why} focus={!rel ? 'f2-rel' : listed ? 'agree-all' : 'agree-share'} onClick={kakao} />
             <button
               className="link small"
               data-testid="F2-other"
@@ -246,8 +250,11 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
                 onChange={(e) => change(setOwn)(e.target.value)}
               />
             )}
-            <ShareBox who={who} on={agree} onToggle={() => setAgree((v) => !v)} />
-            <ReviveBox kinds={revoked} on={revive} onToggle={() => setRevive((v) => !v)} />
+            {listed ? (
+              <ConsentList who={who} kinds={revoked} on={agreed} onToggle={() => setAllFor(agreed ? '' : listed)} />
+            ) : (
+              <ShareBox who={who} on={agree} onToggle={() => setAgree((v) => !v)} />
+            )}
             <p className="label">약 알림</p>
             <Chips
               name="alert"
