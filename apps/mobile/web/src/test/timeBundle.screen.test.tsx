@@ -304,3 +304,62 @@ describe('M7 끌어서 다른 묶음으로', () => {
     })
   })
 })
+
+describe("D-1226-48 옮긴 약은 '내 약' 카드와 [고치기]에 똑같이 보인다", () => {
+  it('오늘이 약 떨어지는 날인 약을 아침 약을 적은 뒤 자기 전으로 옮겨도 [고치기]에 있음', async () => {
+    vi.setSystemTime(new Date(2026, 11, 27, 11, 26))
+    const { ctx, me } = await selfCtx()
+    const bundle = newId()
+    await ctx.store.write('med_bundle', { id: bundle, person_id: me, kind: 'bundle', name: '처방', status: 'active' })
+    const sched = async (at: string) => {
+      const id = newId()
+      await ctx.store.write('dose_schedule', {
+        id,
+        person_id: me,
+        bundle_id: bundle,
+        fixed_time: at,
+        starts_date: addDays(today(), -10),
+        ends_date: null,
+      })
+      return id
+    }
+    const [am, night] = [await sched('08:00'), await sched('23:00')]
+    const med = async (name: string, schedule: string, extra = {}) => {
+      const id = newId()
+      await ctx.store.write('medication', {
+        id,
+        person_id: me,
+        bundle_id: bundle,
+        name,
+        amount: 1,
+        unit: '정',
+        ...extra,
+      })
+      await ctx.store.write('schedule_item', {
+        id: newId(),
+        person_id: me,
+        schedule_id: schedule,
+        medication_id: id,
+        amount: 1,
+      })
+    }
+    await med('A약', night)
+    await med('C약', am)
+    await med('B약', am, { ends_date: today() })
+    for (const d of await ctx.store.doses(today(), me))
+      if (d.scheduleId === am) await ctx.store.answer(d.id, 'taken', { personId: me })
+    const open = (id: string) =>
+      renderWith(<TimeEdit scheduleIds={[id]} onBack={vi.fn()} history={vi.fn()} />, ctx, me, me)
+    open(am)
+    await flush()
+    await act(async () => void fireEvent.click(screen.getByLabelText('B약 다른 묶음으로 옮기기')))
+    await act(async () => void fireEvent.click(screen.getByTestId('M7-move-to')))
+    await act(async () => void fireEvent.click(screen.getByTestId('M7-save')))
+    await flush()
+    cleanup()
+    open(night)
+    await flush()
+    const shown = screen.getAllByTestId('M7-med').map((x) => x.textContent ?? '')
+    expect(shown.some((t) => t.includes('B약'))).toBe(true)
+  })
+})
