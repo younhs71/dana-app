@@ -466,7 +466,7 @@ class DanaCorePlugin : Plugin() {
 
     /** 카카오 로그인(FR-PLT-020). 돌려주는 모양은 accountSignIn과 같다. 조용히 확인하는 길은 없다(늘 사람이 누를 때만) */
     @PluginMethod
-    fun kakaoSignIn(call: PluginCall) = account(call) { KakaoAccount(it).signIn(call.getString("nonce")) }
+    fun kakaoSignIn(call: PluginCall) = account(call) { KakaoAccount(it).reauth(call.getString("nonce")) }
 
     /** 카카오 연결 끊기(X7gk) 뒤: 카카오 쪽 연결도 끊는다 */
     @PluginMethod
