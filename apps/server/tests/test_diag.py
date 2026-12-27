@@ -12,6 +12,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.conftest import SECRET
+from tests.test_people_sync import consent_all, nid, up
 from tests.test_support import _bug
 
 I = {"X-Dana-Internal": SECRET}  # noqa: E741
@@ -102,3 +103,35 @@ def test_read_is_audited(client):  # noqa: ANN001
     with dbm.session_factory()() as db:
         a = db.scalars(sa.select(AdminAudit).where(AdminAudit.action == "diag_read")).one()
         assert (a.target, a.reason, a.admin_id) == ("server", "시험", None)
+
+
+def test_shared_schedule_counts_only(family):  # noqa: ANN001
+    """AT-DIAG-08 (D-1226-54): 일정 하나에 다른 묶음의 약 — 건수만 내고, 먼저 끝나는 일정 · 그만둔 묶음을 센다"""
+    mom, client, me = family["mom"], family["client"], family["me"]
+    consent_all(mom, me)
+    first, second, sched, med = nid(), nid(), nid(), nid()
+    res = mom.push(
+        up("med_bundle", {"id": first, "person_id": me, "kind": "bundle", "name": "가"}),
+        up("med_bundle", {"id": second, "person_id": me, "kind": "bundle", "name": "나"}),
+        up("medication", {"id": med, "person_id": me, "bundle_id": first, "name": "약A", "source": "manual"}),
+        up(
+            "dose_schedule",
+            {
+                "id": sched,
+                "person_id": me,
+                "bundle_id": second,
+                "slot": "lunch",
+                "starts_date": "2026-01-01",
+                "ends_date": "2026-01-03",
+            },
+        ),
+        up("schedule_item", {"id": nid(), "person_id": me, "schedule_id": sched, "medication_id": med}),
+    )
+    assert all(r["status"] == "ok" for r in res), res
+    row = _read(client, "shared")["tables"]["shared_schedule"][0]
+    assert row["mixed_schedules"] == 1 and row["cut_schedules"] == 1 and row["silent_schedules"] == 0
+    stop = {"id": second, "person_id": me, "kind": "bundle", "name": "나", "status": "ended"}
+    res = mom.push(up("med_bundle", stop, base=1))
+    assert res[0]["status"] == "ok", res
+    row = _read(client, "shared")["tables"]["shared_schedule"][0]
+    assert row["silent_schedules"] == 1 and row["silent_persons"] == 1
