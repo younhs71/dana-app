@@ -137,9 +137,10 @@ class DosePlannerTest {
     @Test
     fun sharedScheduleRingsWhileOneBundleIsNotPaused() {
         val shared = morning.copy(owners = listOf("b1", "b2"))
-        fun ring(vararg paused: String) = DosePlanner.plan(
-            fri, seoul, listOf(shared), emptyMap(), emptyList(), paused.map { DosePlanner.Pause(it, fri, fri) }
-        ).map { it.bundleId }
+        fun ring(vararg paused: String): List<String> {
+            val pauses = paused.map { DosePlanner.Pause(it, fri, fri) }
+            return DosePlanner.plan(fri, seoul, listOf(shared), emptyMap(), emptyList(), pauses).map { it.bundleId }
+        }
         assertEquals(listOf("b1"), ring())
         assertEquals(listOf("b2"), ring("b1"))
         assertEquals(listOf("b1"), ring("b2"))
