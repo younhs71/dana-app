@@ -36,6 +36,7 @@ import {
   slotName,
   todayState,
   useDoses,
+  dosesUnknown,
 } from './Dose'
 import { BODY } from './HomeFirst'
 import { symptomLine } from './Body'
@@ -991,12 +992,12 @@ export function ChatRoom(props: {
               aria-label={`오늘 약 ${countDone(doses)} · 아픈 곳 ${painToday}`}
               onClick={() => setTodayOpen((v) => !v)}
             >
-              오늘 {countDone(doses)} ▾
+              오늘 {!dosesUnknown(doses) && `${countDone(doses)} `}▾
             </button>
           </div>
           {todayOpen && (
             <div className="room-today" data-testid="C1-today">
-              {doses.length === 0 && <span className="sub">오늘 먹을 약이 없어요</span>}
+              {doses.length === 0 && !dosesUnknown(doses) && <span className="sub">오늘 먹을 약이 없어요</span>}
               {byPlanned(doses).map((d) => (
                 <span key={d.id} className="row">
                   <span className="grow">

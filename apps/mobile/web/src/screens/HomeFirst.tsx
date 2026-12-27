@@ -46,7 +46,7 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
   }
   // D-071: 모든 약 알림 쉬는 중이면 약이 없는 사람처럼 보이지 않게
   // 묶음만 쉬어도 오늘 · 내일 회차가 하나도 없으면 같은 까닭으로 이 카드(이름을 붙여)
-  const resting = pauses.filter((p) => String(p.starts_date) <= todayIso())
+  const resting = (pauses ?? []).filter((p) => String(p.starts_date) <= todayIso())
   const allPause = resting.find((p) => p.table === 'med_pause' && !p.bundle_id)
   const pause = allPause ?? (tomorrow.length === 0 ? resting[0] : undefined)
   if (doses.length === 0 && pause)
@@ -64,7 +64,7 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
       </div>
     )
   // 아직 못 읽었거나 이어 쓴 기록을 받는 중이면 약이 없는 것이 아니다
-  if (!next && (dosesUnknown(doses) || dosesUnknown(tomorrow))) return null
+  if (!next && (dosesUnknown(doses) || dosesUnknown(tomorrow) || !pauses)) return null
   if (doses.length === 0 && tomorrow.length === 0)
     return (
       <div className="first-card" data-testid="H1-first">

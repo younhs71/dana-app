@@ -216,7 +216,10 @@ function NoDoses(props: { addMed: () => void }) {
   const has = useHasMeds()
   const today = todayIso()
   const bundles = useRows('med_bundle', { person_id: app.me })
-  const pause = useActivePauses(app.me).find((p) => String(p.starts_date) <= today)
+  const pauses = useActivePauses(app.me)
+  // D-1226-70: 약 · 쉬기를 아직 못 읽었으면 '적은 약이 없어요 [약 추가]'라고 하지 않는다
+  if (has === null || !pauses) return null
+  const pause = pauses.find((p) => String(p.starts_date) <= today)
   const [text, label, run] = pause
     ? [
         `${pauseName(pause, bundles)} 알림을 ${monthDay(String(pause.ends_date))}까지 쉬어요`,

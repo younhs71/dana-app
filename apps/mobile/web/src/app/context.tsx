@@ -217,10 +217,14 @@ function useOpened(people: People, me: string | null): void {
   }, [people, me])
 }
 
+/** 아직 한 번도 못 읽은 줄. 앱을 막 켜면 폰 DB 읽기가 밀려 몇 초 걸릴 수 있어 '없음'과 가른다(D-1226-70) */
+const UNREAD_ROWS: Row[] = []
+export const rowsUnread = (rows: Row[]) => rows === UNREAD_ROWS
+
 /** 저장소에서 읽고, 쓰고 난 뒤(bump) 다시 읽는다 */
 export function useRows(table: string, where: Record<string, unknown> | null, orderBy?: string, limit?: number): Row[] {
   const { store, tick } = useApp()
-  const [rows, setRows] = useState<Row[]>([])
+  const [rows, setRows] = useState<Row[]>(UNREAD_ROWS)
   const key = JSON.stringify(where)
   useEffect(() => {
     if (where === null) return

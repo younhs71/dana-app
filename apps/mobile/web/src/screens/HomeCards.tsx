@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sunday } from '../data/history'
-import { nameOf, useApp, useRows, useWriterName } from '../app/context'
+import { nameOf, rowsUnread, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, notYet } from '../app/time'
 import { now as nowMs, nowDate } from '../app/clock'
 import { newId, todayIso } from '../data/store'
@@ -255,8 +255,10 @@ export function CheerRow(props: { onClick: () => void }) {
   )
 }
 
-/** 먹는(또는 먹었던) 약을 하나라도 적었는지: 약봉투 안내를 접는 기준 */
-export function useHasMeds() {
+/** 먹는(또는 먹었던) 약을 하나라도 적었는지: 약봉투 안내를 접는 기준. null이면 아직 못 읽음 */
+export function useHasMeds(): boolean | null {
   const app = useApp()
-  return useRows('medication', app.person ? { person_id: app.person } : null).some((m) => !m.deleted_at)
+  const meds = useRows('medication', app.person ? { person_id: app.person } : null)
+  if (app.person && rowsUnread(meds)) return null
+  return meds.some((m) => !m.deleted_at)
 }

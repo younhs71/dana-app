@@ -398,3 +398,47 @@ describe('X6 · X6f 크게 보기와 글자 크기', () => {
     expect(await setting(ctx, me)).toBeUndefined()
   })
 })
+
+describe('D-1226-70 앱을 막 켜 폰 DB 읽기가 늦을 때', () => {
+  /** 표 하나하나의 읽기를 열어 줄 때까지 붙잡는다 */
+  function hold(ctx: Ctx, late: (what: string) => boolean) {
+    let open = () => {}
+    const gate = new Promise<void>((r) => (open = r))
+    const { select, doses } = ctx.store
+    ctx.store.select = async (t, ...a) => (late(t) && (await gate), select.call(ctx.store, t, ...a))
+    ctx.store.doses = async (...a) => (late('doses') && (await gate), doses.apply(ctx.store, a))
+    return () => act(async () => void open())
+  }
+  const said = () => document.body.textContent ?? ''
+  const NO = /약이 없어요|약을 적어 주세요|0\/0/
+
+  for (const [name, big] of [
+    ['어르신 홈', true],
+    ['보통 홈', false],
+  ] as const)
+    it(`${name}: 약이 있으면 읽는 동안 "약이 없어요" · [약 추가]를 보이지 않는다`, async () => {
+      const { ctx, me } = await selfCtx()
+      if (big) large()
+      await med(ctx, me, '23:59')
+      const open = hold(ctx, (t) => t !== 'person' && t !== 'care_link')
+      await home(ctx, me)
+      expect(said()).not.toMatch(NO)
+      expect(screen.queryByText('약 추가')).toBeNull()
+      await open()
+      await flush(120)
+      expect(said()).not.toMatch(NO)
+      expect(said()).toContain('밤 약')
+    })
+
+  it('오늘 약은 없지만 적은 약이 있는 사람: 약 목록을 읽기 전에 [약 추가]를 권하지 않는다', async () => {
+    const { ctx, me } = await selfCtx()
+    large()
+    await ctx.store.write('medication', { id: newId(), person_id: me, name: 'A약', amount: 1, unit: '정' })
+    const open = hold(ctx, (t) => t === 'medication')
+    await home(ctx, me)
+    none('E1-empty')
+    await open()
+    await flush(120)
+    expect(id('E1-empty').textContent).toBe('오늘 먹을 약이 없어요')
+  })
+})

@@ -142,7 +142,7 @@ function UsualHome(props: HomeProps) {
             <TodayCard guardian={guardian} openRoom={props.openRoom} />
             <HomeMore go={props.go} />
             {/* 약봉투 안내는 약이 없을 때만. 그 밖의 관리자 배너는 있을 때만 맨 끝 */}
-            {!guardian && !hasMeds && props.openLink && <HomeBanner open={props.openLink} />}
+            {!guardian && hasMeds === false && props.openLink && <HomeBanner open={props.openLink} />}
             {!guardian && <ThanksRow />}
             {!guardian && hasMeds && props.openLink && <HomeBanner open={props.openLink} skip="MN1" />}
             {guardian && <CheerRow onClick={() => setCheerOpen(true)} />}

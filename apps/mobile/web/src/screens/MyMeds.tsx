@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
+import { rowsUnread, useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { addDays, monthDay } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
@@ -74,6 +74,7 @@ function MyMedsOne(props: {
   const schedules = useRows('dose_schedule', where)
   const items = useRows('schedule_item', where)
   const life = useRows('life_time', where)
+  const unread = !!where && [bundles, meds, schedules, items].some(rowsUnread)
   const timeOf = (s: (typeof schedules)[number]) =>
     String(s.fixed_time ?? life.find((l) => l.slot === s.slot)?.at_time ?? '')
   const visits = useRows('visit', where)
@@ -175,7 +176,7 @@ function MyMedsOne(props: {
           보기만이라 약을 더하거나 바꿀 수 없어요
         </p>
       )}
-      {!ended && timed.length === 0 && prnMeds.length === 0 && (
+      {!ended && !unread && timed.length === 0 && prnMeds.length === 0 && (
         <div className="empty">
           <Badge d={ICONS.pill} />
           <p className="sub">아직 적은 약이 없어요. 약봉투를 보고 넣어 보세요.</p>
