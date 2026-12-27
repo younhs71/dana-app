@@ -4,8 +4,44 @@ import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
-import { localToDate } from '../app/time'
+import { addDays, localToDate } from '../app/time'
+
 import { rememberMe } from '../app/myself'
+
+/** dose · me: 지난 기록에서 적을 때 그 회차와 '나'(그제 이전 회차는 폰이 못 찾아 화면이 직접 적는다) */
+export type AnswerOpts = { takenAt?: string; minutes?: number; personId?: string; dose?: Dose; me?: string | null }
+
+/**
+ * D-1226-41: 앱(DoseActions.find)은 어제~내일 회차만 찾는다. 그보다 앞 회차의 '먹었어요 · 안 먹었어요'는 말없이
+ * 버려졌다 → 화면이 같은 줄을 직접 적는다(앱이 적는 것과 같은 칸, 알림은 이미 지나간 때라 지울 것 없음)
+ */
+export async function writePastAnswer(
+  store: Pick<Store, 'select' | 'write'>,
+  answer: 'taken' | 'not_taken' | 'later',
+  { dose, me, personId, takenAt }: AnswerOpts,
+  today = todayIso(),
+): Promise<boolean> {
+  if (!dose || !me || answer === 'later') return false
+  const date = todayIso(localToDate(dose.plannedAt))
+  if (date >= addDays(today, -1)) return false
+  const who = personId ?? me
+  const phone = who === me ? (await store.select('person', { id: me }))[0]?.phone_kind : null
+  await store.write('dose_occurrence', {
+    id: dose.id,
+    person_id: who,
+    schedule_id: dose.scheduleId,
+    bundle_id: dose.bundleId,
+    local_date: date,
+    planned_at: dose.plannedAt,
+    entered_by: me,
+    entered_via: who !== me ? 'guardian' : phone === 'child' ? 'child_phone' : 'self',
+    quiet_forced: false,
+    late_entry: false,
+    status: answer,
+    taken_at: answer === 'taken' ? (takenAt ?? new Date().toISOString()) : null,
+  })
+  return true
+}
 
 /**
  * 화면이 기록을 읽고 쓰는 단 하나의 길(아키텍처 가-7: 화면은 서버를 기다리지 않는다).
@@ -17,11 +53,7 @@ export interface Store {
   select(table: string, where?: Record<string, unknown>, orderBy?: string, limit?: number): Promise<Row[]>
   write(table: string, row: Partial<Row>, opts?: { delete?: boolean }): Promise<string>
   doses(date?: string, personId?: string): Promise<Dose[]>
-  answer(
-    occurrenceId: string,
-    answer: 'taken' | 'not_taken' | 'later',
-    opts?: { takenAt?: string; minutes?: number; personId?: string },
-  ): Promise<void>
+  answer(occurrenceId: string, answer: 'taken' | 'not_taken' | 'later', opts?: AnswerOpts): Promise<void>
   sync(): Promise<boolean>
   /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
@@ -61,7 +93,9 @@ export const nativeStore: Store = {
     return personId ? withKept(shown, date ?? todayIso(), personId, nativeStore.select) : shown
   },
   async answer(occurrenceId, answer, opts) {
-    await DanaCore.doseAnswer({ occurrenceId, answer, ...opts })
+    if (await writePastAnswer(nativeStore, answer, opts ?? {})) return
+    const { takenAt, minutes, personId } = opts ?? {}
+    await DanaCore.doseAnswer({ occurrenceId, answer, takenAt, minutes, personId })
   },
   async sync() {
     const r = await DanaCore.syncNow()
@@ -217,11 +251,8 @@ export function memoryStore(
       )
       return withKept(shown, date, personId, store.select, todayIso(now()))
     },
-    async answer(
-      occurrenceId: string,
-      answer: 'taken' | 'not_taken' | 'later',
-      opts?: { takenAt?: string; minutes?: number; personId?: string },
-    ) {
+    async answer(occurrenceId: string, answer: 'taken' | 'not_taken' | 'later', opts?: AnswerOpts) {
+      if (await writePastAnswer(store, answer, opts ?? {}, todayIso(now()))) return
       const me = me0()
       const who = opts?.personId ?? me
       const all = await store.doses(undefined, who)

@@ -831,7 +831,7 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
                 <button
                   className="btn"
                   onClick={async () => {
-                    await app.store.answer(d.id, 'not_taken', { personId: who.person })
+                    await app.store.answer(d.id, 'not_taken', { personId: who.person, dose: d, me: app.me })
                     app.bump()
                   }}
                 >
@@ -1455,7 +1455,7 @@ export function DayRecords(props: {
           <button
             className="btn"
             onClick={async () => {
-              await app.store.answer(fixDose.id, 'not_taken', { personId: who.person })
+              await app.store.answer(fixDose.id, 'not_taken', { personId: who.person, dose: fixDose, me: app.me })
               app.bump()
               setFixDose(null)
             }}
