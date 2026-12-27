@@ -530,7 +530,8 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
             # D-056: '이후 모두'로 일정을 나누면(앞 일정은 어제·오늘까지, 새 일정은 다음 날부터) 바뀐 이력에 '시각 바뀜'
             med_change(db, actor, pid or "", "time", None, str(v.get("bundle_id")))
         after_write(db, actor, table, v, pid or "")
-        if table == "symptom_record":
+        # 지난 날 것을 나중에 적은 아픔은 '많이 아파요'를 보내지 않는다(v4.91)
+        if table == "symptom_record" and not guardian.past_day(db, pid or "", v.get("local_date"), v.get("started_at")):
             actor.notify |= alerts.risk(db, pid or "", v, actor.device_id)
         if table == "dose_occurrence":
             actor.notify |= guardian.taken_news(db, pid or "", v, actor.device_id)

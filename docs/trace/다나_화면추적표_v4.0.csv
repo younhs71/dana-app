@@ -259,3 +259,7 @@ O09,(지운 화면),APP-O09,삭제,B2,Onboarding.tsx,,0,0,0,있음,,,
 F3c,(지운 화면),APP-F3c,삭제(코드 없음),B5,,,0,0,0,,,,
 TP1,시각 고르기 (공통 시트),APP-TP1,신규,G-C2,TimeSheet.tsx timePick.ts time.css,UT-TP1-01 UT-TP1-02 UT-TP1-03 UT-TP1-04 UT-TP1-05 UT-TP1-06 UT-TP1-08,7,0,0,,,,12/17 신규 · 12/18 단순화(B4 v4.8: 휠+±분만) · 캡처 MN7 아침 칸
 TP1c,시각 고르기 · 지난 시각만(먹은 시각),APP-TP1c,신규,G-C2,TimeSheet.tsx Dose.tsx Meds.tsx Body.tsx,UT-TP1-07 UT-TP1-12,2,0,0,,,,12/17 신규 · 12/18 단순화(B4 v4.8) · 캡처 M8c 직접 ›
+H1y,홈 · 어제(고치기),APP-H1y,신규,B6,HomeDays.tsx Home.tsx Body.tsx guardian.py,UT-H1y-01 UT-H1y-02 UT-H1y-03 AT-H1y-01,3,0,1,,,,B4 v4.96
+H1yd,홈 · 어제 약 고치기 창,APP-H1yd,신규,B6,HomeDays.tsx Body.tsx,UT-H1y-01,1,0,0,,,,B4 v4.96
+S1y,어제 아픈 곳 더하기,APP-S1y,신규,B6,Body.tsx HomeDays.tsx,UT-H1y-02,1,0,0,,,,B4 v4.96
+H1t,홈 · 내일(보기),APP-H1t,신규,B6,HomeDays.tsx Home.tsx,UT-H1t-01,1,0,0,,,,B4 v4.96

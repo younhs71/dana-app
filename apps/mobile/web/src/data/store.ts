@@ -258,8 +258,9 @@ export function memoryStore(
       if (await writePastAnswer(store, answer, opts ?? {}, todayIso(now()))) return
       const me = me0()
       const who = opts?.personId ?? me
-      const all = await store.doses(undefined, who)
-      const d = all.find((x) => x.id === occurrenceId)
+      // 네이티브(DoseActions.find)와 같게 어제 ~ 내일 회차
+      const around = await Promise.all([0, -1, 1].map((n) => store.doses(addDays(todayIso(now()), n), who)))
+      const d = around.flat().find((x) => x.id === occurrenceId)
       if (!d) return
       const base = {
         id: d.id,

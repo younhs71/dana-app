@@ -28,6 +28,10 @@ export const LASTED = [
   { value: 360, label: '6시간' },
 ]
 
+/** 시작부터 지금까지보다 긴 칸은 못 고름(끝이 아직 안 온 시각이 됨). '잠깐'과 '직접'은 늘 고름 */
+export const tooLong = (start: Date, min: number, now: Date) =>
+  min > SHORT_MIN && start.getTime() + min * MIN > now.getTime()
+
 /** 25 → '25분', 60 → '1시간', 130 → '2시간 10분' */
 export function spanText(min: number): string {
   const h = Math.floor(min / 60)

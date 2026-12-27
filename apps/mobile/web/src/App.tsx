@@ -678,6 +678,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             sheet={(visit) => open({ name: 'visitSheet', visit })}
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
+            places={() => open({ name: 'places' })}
             phrases={() => open({ name: 'phrases', kind: 'cheer' })}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
           />

@@ -588,6 +588,17 @@ for (const [tab, id] of [
     await shot(id)
   })
 }
+// 홈 어제 · 내일(명세 v4.91 H1y · H1t)
+await branch('H1y·H1t', async () => {
+  await click('홈', true)
+  await tid('day-swipe')
+  await page.getByRole('button', { name: '어제', exact: true }).click()
+  await shot('H1y')
+  await tid('H1-to-today')
+  await page.getByRole('button', { name: '내일', exact: true }).click()
+  await shot('H1t')
+  await tid('H1-to-today')
+})
 // 새 앱 · 새 화면 안내 줄(B4 v4.92): 홈은 열 때 판단하므로 안내를 켠 뒤 탭을 다시 연다
 await branch('C7u·H1u·H1w', async () => {
   await talk()
