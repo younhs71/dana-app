@@ -4,7 +4,7 @@ import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
-import { localToDate } from '../app/time'
+import { addDays, localToDate } from '../app/time'
 import { rememberMe } from '../app/myself'
 
 /**
@@ -224,8 +224,9 @@ export function memoryStore(
     ) {
       const me = me0()
       const who = opts?.personId ?? me
-      const all = await store.doses(undefined, who)
-      const d = all.find((x) => x.id === occurrenceId)
+      // 네이티브(DoseActions.find)와 같게 어제 ~ 내일 회차
+      const around = await Promise.all([0, -1, 1].map((n) => store.doses(addDays(todayIso(now()), n), who)))
+      const d = around.flat().find((x) => x.id === occurrenceId)
       if (!d) return
       const base = {
         id: d.id,

@@ -9,7 +9,7 @@
 """
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
@@ -80,11 +80,28 @@ def _status(db: Session, occurrence_id: str) -> str | None:
 # ── 바로(동기화·버튼에서) ────────────────────────────────────────────────
 
 
+def past_day(db: Session, person_id: str, local_date: object, at: object = None) -> bool:
+    """지난 날 것을 나중에 적은 것인가(희성님 12/27: 어제 것을 적어도 가족 폰 알림은 안 울림).
+    자정을 막 넘겨 답한 것(예정 시각이 '나중에 적음' 기준 안)은 지금 일로 본다."""
+    if not local_date:
+        return False
+    now = datetime.now(UTC)
+    if str(local_date)[:10] >= now.astimezone(_tz(db, person_id)).date().isoformat():
+        return False
+    if at:
+        when = at if isinstance(at, datetime) else datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+        if now - rows._aware(when) <= timedelta(hours=knobs.value(db, "late_record_hours")):
+            return False
+    return True
+
+
 def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[str]:
     """N3: 환자(아이 폰 · 본인 폰)가 먹었어요 → '알림 받기'가 매번(on_time)인 보호자에게 '먹었대요'(약 이름 없이 때만).
 
     방 구조 · 보호자 역할 설계 v4.0 2장: '약을 안 먹었을 때만'(기본)이면 먹었을 때는 오지 않는다(B4 v4.11 N3)."""
     if record.get("status") != "taken" or record.get("entered_via") not in ("child_phone", "self"):
+        return set()
+    if past_day(db, person_id, record.get("local_date"), record.get("planned_at")):
         return set()
     recv = [g for g, _ in receivers(db, person_id, "on_time")]
     if not recv:

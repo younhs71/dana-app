@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DateBar, DaySwipe, TomorrowHome, useDayOffset, YesterdayHome } from './HomeDays'
 import { nameOf, useApp, useRows, useWriteState } from '../app/context'
 import { monthDay } from '../app/time'
 import { todayIso } from '../data/store'
@@ -19,8 +20,6 @@ import { josa } from '../app/josa'
 import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 
-const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
-
 /** H1 홈: 다음 약 카드 · 오늘 약 · 배너 · 중요 증상. 할 일이 없으면 H3(빠른 버튼 4개는 B6에서 뺌) */
 export function Home(props: {
   tab: (t: Tab) => void
@@ -31,6 +30,8 @@ export function Home(props: {
   openTimer?: (recordId: string) => void
   /** 배너 링크(정해진 앱 화면 ID · notice:<id>) */
   openLink?: (link: string) => void
+  /** H1y 어제 아픈 곳 더하기 창의 '아픈 곳 목록 고치기' */
+  places?: () => void
   /** F4 응원 문구 고치기 › → F6 */
   phrases?: () => void
   /** [진료 카드] → X9 보여 줄 한 장 */
@@ -40,6 +41,7 @@ export function Home(props: {
 }) {
   const app = useApp()
   const [cheerOpen, setCheerOpen] = useState(false)
+  const [offset, goDay] = useDayOffset()
   const hour = nowDate().getHours()
   // D-1226-34: 밤(22~5시)에는 '좋은 아침'이라고 하지 않는다
   const hello =
@@ -88,6 +90,7 @@ export function Home(props: {
         <Tabs on="H1" go={props.tab} />
       </Screen>
     )
+  const who = guardian ? nameOf(app.persons, app.person) : undefined
   return (
     <Screen
       id="H1"
@@ -104,45 +107,58 @@ export function Home(props: {
         </>
       }
     >
-      <PersonChips all />
-      <UpdateLine still />
-      <div className="row hello-row">
-        <Face />
-        <div className="grow">
-          <strong className="hello-title">
-            {name ? `${name}님, ` : ''}
-            {hello}
-          </strong>
-          <div className="hello-sub">
-            {monthDay(todayIso())} {WEEKDAY[nowDate().getDay()]}요일
-          </div>
-        </div>
-      </div>
-      {/* 명세 v4.73 · v4.75(B4 v4.82): 첫 카드 → 두 칸 → 오늘 약 → 중요 증상 → (약 남은 양) → 맨 끝 한 줄 */}
-      {props.openTimer && <TimingBand open={props.openTimer} />}
-      {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} top={<VisitToday />} />}
-      {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 안내(환자 · 혼자 폰 = 이 폰에만 / 보호자 폰 = 나눔 멈춤) */}
-      <ConsentPaused person={app.person} testid="H1-paused" open={props.consent} />
-      <HomeCards records={() => props.go('week')} sheet={(v) => props.sheet?.(v)} />
-      <TodayCard guardian={guardian} openRoom={props.openRoom} />
-      <HomeMore go={props.go} />
-      {/* 약봉투 안내는 약이 없을 때만. 그 밖의 관리자 배너는 있을 때만 맨 끝 */}
-      {!guardian && !hasMeds && props.openLink && <HomeBanner open={props.openLink} />}
-      {!guardian && <ThanksRow />}
-      {!guardian && hasMeds && props.openLink && <HomeBanner open={props.openLink} skip="MN1" />}
-      {guardian && <CheerRow onClick={() => setCheerOpen(true)} />}
-      {cheerOpen && app.person && (
-        // D-758-05 · B4 G4 '응원 보내기 → F4': 전체 화면이 아니라 아래 시트
-        <CheerSheet
-          kid={app.person}
-          kidName={nameOf(app.persons, app.person)}
-          onClose={() => setCheerOpen(false)}
-          edit={() => {
-            setCheerOpen(false)
-            props.phrases?.()
-          }}
-        />
-      )}
+      <DaySwipe offset={offset} go={goDay}>
+        <PersonChips all />
+        <UpdateLine still />
+        {offset === 0 ? (
+          <>
+            <div className="row hello-row">
+              <Face />
+              <div className="grow">
+                <strong className="hello-title">
+                  {name ? `${name}님, ` : ''}
+                  {hello}
+                </strong>
+              </div>
+            </div>
+            <DateBar offset={0} go={goDay} />
+            {/* 명세 v4.73 · v4.75(B4 v4.82): 첫 카드 → 두 칸 → 오늘 약 → 중요 증상 → (약 남은 양) → 맨 끝 한 줄 */}
+            {props.openTimer && <TimingBand open={props.openTimer} />}
+            {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} top={<VisitToday />} />}
+            {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 안내(환자 · 혼자 폰 = 이 폰에만 / 보호자 폰 = 나눔 멈춤) */}
+            <ConsentPaused person={app.person} testid="H1-paused" open={props.consent} />
+            <HomeCards records={() => props.go('week')} sheet={(v) => props.sheet?.(v)} />
+            <TodayCard guardian={guardian} openRoom={props.openRoom} />
+            <HomeMore go={props.go} />
+            {/* 약봉투 안내는 약이 없을 때만. 그 밖의 관리자 배너는 있을 때만 맨 끝 */}
+            {!guardian && !hasMeds && props.openLink && <HomeBanner open={props.openLink} />}
+            {!guardian && <ThanksRow />}
+            {!guardian && hasMeds && props.openLink && <HomeBanner open={props.openLink} skip="MN1" />}
+            {guardian && <CheerRow onClick={() => setCheerOpen(true)} />}
+            {cheerOpen && app.person && (
+              // D-758-05 · B4 G4 '응원 보내기 → F4': 전체 화면이 아니라 아래 시트
+              <CheerSheet
+                kid={app.person}
+                kidName={nameOf(app.persons, app.person)}
+                onClose={() => setCheerOpen(false)}
+                edit={() => {
+                  setCheerOpen(false)
+                  props.phrases?.()
+                }}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <DateBar offset={offset} go={goDay} />
+            {offset < 0 ? (
+              <YesterdayHome who={who} records={() => props.go('records')} places={() => props.places?.()} />
+            ) : (
+              <TomorrowHome who={who} />
+            )}
+          </>
+        )}
+      </DaySwipe>
       <Tabs on="H1" go={props.tab} />
     </Screen>
   )
