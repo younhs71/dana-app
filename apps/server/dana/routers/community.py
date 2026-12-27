@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from ..access import Actor, bypass
-from ..community import conditions, entry, groups, names, people, profile
+from ..community import conditions, entry, groups, names, people, profile, stage
 from ..community.gate import community_actor
 from ..db import get_db
 from ..deps import current_device
@@ -82,11 +82,34 @@ def leave(gid: uuid.UUID, actor: Actor = Depends(community_actor), db: Session =
     db.commit()
 
 
+def _want(gid: uuid.UUID, on: bool, actor: Actor, db: Session) -> dict:
+    w = people.who(db, actor)
+    with bypass(db):
+        out = groups.want(db, w, str(gid), on)
+    db.commit()
+    return out
+
+
+@router.post("/groups/{gid}/want")
+def want_group(gid: uuid.UUID, actor: Actor = Depends(community_actor), db: Session = Depends(get_db)) -> dict:
+    return _want(gid, True, actor, db)
+
+
+@router.delete("/groups/{gid}/want")
+def unwant_group(gid: uuid.UUID, actor: Actor = Depends(community_actor), db: Session = Depends(get_db)) -> dict:
+    return _want(gid, False, actor, db)
+
+
 @router.get("/profile")
 def read_profile(actor: Actor = Depends(community_actor), db: Session = Depends(get_db)) -> dict:
     w = people.who(db, actor)
     p = profile.of(db, w.person_id)
-    return {"role": w.role, "profile": profile.view(db, p) if p is not None else None}
+    return {
+        "role": w.role,
+        "band": w.sees,
+        "need": stage.value(db, "cm_profile_need"),
+        "profile": profile.view(db, p) if p is not None else None,
+    }
 
 
 Shown = Annotated[str, StringConstraints(max_length=40)]
@@ -95,7 +118,7 @@ Shown = Annotated[str, StringConstraints(max_length=40)]
 class ProfileIn(BaseModel):
     nickname: str = Field(max_length=40)
     avatar: dict[str, str]
-    intro: str = Field(min_length=1, max_length=40)
+    intro: str = Field(default="", max_length=40)
     # '보여요'로 켠 칸만. 빠진 칸은 서버 값을 비운다
     condition: Shown | None = None
     stage: Shown | None = None

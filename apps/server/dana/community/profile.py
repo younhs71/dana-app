@@ -15,9 +15,11 @@ from sqlalchemy.orm import Session
 
 from .. import crypto, errors, knobs, rows
 from ..models import CmProfile
-from . import filter
+from . import filter, stage
 from .people import SEOUL
 
+# 단계마다 꼭 쓰는 칸(cm_profile_need): 1 이름 / 2 + 환자인지 가족인지(폰이 정함) / 3 + 캐릭터와 한 줄 소개
+NEED_INTRO = 3
 SHOWN = ("condition", "stage", "since", "age")
 RESERVED = ("운영팀", "운영자", "다나", "관리자", "의사", "약사")
 NAME_MIN, NAME_MAX = 2, 10
@@ -99,7 +101,6 @@ def set_name(db: Session, person_id: str, name: str) -> CmProfile:
             nickname=crypto.encrypt(keys, "cm_profile", "nickname", pid, name),
             nickname_hash=hashed,
             avatar={},
-            intro=crypto.encrypt(keys, "cm_profile", "intro", pid, ""),
         )
         db.add(p)
     elif name != read(db, p, "nickname"):
@@ -130,10 +131,12 @@ def save(
     texts = {k: clean(v) for k, v in shown.items() if clean(v)}
     for text in (intro, *texts.values()):
         require_clean(db, text)
+    if not intro and stage.value(db, "cm_profile_need") >= NEED_INTRO:
+        raise errors.fail(errors.INVALID_REQUEST, need="intro")
     p = set_name(db, person_id, name)
     keys = crypto.keys_for(db, person_id)
     p.avatar = avatar
-    p.intro = crypto.encrypt(keys, "cm_profile", "intro", p.id, intro)
+    p.intro = crypto.encrypt(keys, "cm_profile", "intro", p.id, intro) if intro else None
     for k in SHOWN:
         col = f"shown_{k}"
         setattr(p, col, crypto.encrypt(keys, "cm_profile", col, p.id, texts[k]) if k in texts else None)

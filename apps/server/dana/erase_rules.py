@@ -81,6 +81,7 @@ RULES: dict[str, str] = {
     "cm_condition": NONE,
     "cm_condition_group": NONE,
     "cm_condition_alias": NONE,
+    "cm_stage_value": NONE,
     "cm_board": NONE,
     "cm_board_condition": NONE,
     "cm_group": NONE,

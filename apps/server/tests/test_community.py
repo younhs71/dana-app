@@ -94,6 +94,8 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
         ("POST", f"/groups/{gid}/leave", None),
         ("GET", "/profile", None),
         ("PUT", "/profile", {"nickname": "하늘이", "avatar": BEAR, "intro": "안녕"}),
+        ("POST", f"/groups/{gid}/want", None),
+        ("DELETE", f"/groups/{gid}/want", None),
         ("GET", "/requests", None),
         ("POST", "/requests", {"typed_name": "[병 9]", "nickname": "하늘이"}),
         ("DELETE", f"/requests/{rid}", None),
@@ -104,7 +106,7 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
     from dana.routers.community import router
 
     # 병 목록과 이름 보내기(/names, test_community_names.py)는 닫혀 있어도 된다
-    assert len([1 for r in router.routes for _ in r.methods]) == 11  # type: ignore[attr-defined]
+    assert len([1 for r in router.routes for _ in r.methods]) == 13  # type: ignore[attr-defined]
 
 
 def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
@@ -121,7 +123,9 @@ def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811
         s.add(TestHousehold(label="T-01", household_id=h.id))
 
     _run(mark)
-    assert len(call(p, "GET", f"{CM}/groups").json()["groups"]) == 2
+    # 모두의 방은 모두에게 켜기 전에 시험 가구에서 먼저 보인다
+    kinds = [g["kind"] for g in call(p, "GET", f"{CM}/groups").json()["groups"]]
+    assert kinds == ["all", "patient", "family"] or kinds == ["all", "family", "patient"]
     other, _ = _adult(idn, "b")
     _code(call(other, "GET", f"{CM}/groups"), 404, "CMU0001")
 
@@ -176,7 +180,7 @@ def test_conditions_account_adult_and_days(idn):  # noqa: ANN001, F811
     year = datetime.now(UTC).astimezone().year
     _born(me, year - 19)
     assert call(p, "GET", f"{CM}/groups").json()["groups"] == []  # 어른이 아니면 모임이 안 보임
-    _code(_enter(p, gid), 403, "CMU0003")
+    _code(_enter(p, gid), 404, "CMU0001")
     _born(me, year - 20)
     # 며칠 조건은 처음에 꺼져 있어 줄도 없다(희성님 12/27 14:26). 켜면 가입한 때부터 센다
     assert [c["key"] for c in call(p, "GET", f"{CM}/groups/{gid}/entry").json()["checks"]] == ["account", "adult"]
@@ -288,6 +292,7 @@ def _crowd(gid: str, n: int, *, spoke_days: float = 1, joined_days: float = 40) 
 def test_last_seat_taken_by_two_at_once(idn):  # noqa: ANN001, F811
     gid = _groups()["patient"]
     _put(idn, "cm_open", "1")
+    _put(idn, "cm_room_active_max", "30")
     two = [_adult(idn, s)[0] for s in ("a", "b")]
     for i, p in enumerate(two):
         assert _profile(p, f"하늘이{i}").status_code == 200
@@ -355,7 +360,7 @@ def test_profile_names_and_shown_cells(idn):  # noqa: ANN001, F811
 
     _put(idn, "cm_open", "1")
     (a, _), (b, _) = _adult(idn, "a"), _adult(idn, "b")
-    assert call(a, "GET", f"{CM}/profile").json() == {"role": "patient", "profile": None}
+    assert call(a, "GET", f"{CM}/profile").json()["profile"] is None
     got = _profile(a, " 하늘 이 ", stage="치료 중", age="").json()["profile"]
     assert got == {"nickname": "하늘 이", "avatar": BEAR, "intro": "반가워요", "shown": {"stage": "치료 중"}}
     _code(_profile(b, "하늘이"), 409, "CMU0009")  # 띄어쓰기만 다른 이름도 같은 이름
@@ -637,7 +642,7 @@ def test_admin_condition_list(admin):  # noqa: ANN001, F811
 
 
 def test_admin_opens_two_groups(admin):  # noqa: ANN001, F811
-    from dana.models import CmRoom
+    from dana.models import CmGroup, CmRoom
 
     c, _ = admin
     cid = _ok(_adm(c, "POST", "/conditions", {"name": "[병 1]"}))["conditions"][0]["id"]
@@ -650,7 +655,8 @@ def test_admin_opens_two_groups(admin):  # noqa: ANN001, F811
         ("[큰 묶음 1] 환우 가족 모임", "open"),
     ]
     _ok(_adm(c, "POST", f"/boards/{bid}/open", {"reason": "다시 눌러도"}))
-    assert _run(lambda s: s.scalar(sa.select(sa.func.count()).select_from(CmRoom))) == 2
+    n = sa.select(sa.func.count()).select_from(CmRoom).join(CmGroup).where(CmGroup.board_id == bid)
+    assert _run(lambda s: s.scalar(n)) == 2
 
 
 @pytest.mark.scenario("UT-CMA8-01")

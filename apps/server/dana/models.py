@@ -1120,13 +1120,30 @@ class CmNameAsk(Base):
     updated_by: Mapped[str | None] = _updated_by()
 
 
+class CmStageValue(Base):
+    """단계마다 다른 설정값(0072). 읽는 곳은 community/stage.py 하나"""
+
+    __tablename__ = "cm_stage_value"
+
+    stage: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
 class CmBoard(Base):
-    """경험 나눔 게시판 = 모임의 범위. 환우 모임과 환우 가족 모임이 하나를 같이 쓴다"""
+    """모임의 범위(큰 묶음)이자 경험 나눔의 꼬리표. 환우 모임과 환우 가족 모임이 하나를 같이 쓴다.
+    모두의 방 · 또래 방은 병을 하나도 잇지 않은 범위에 붙는다"""
 
     __tablename__ = "cm_board"
 
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(60), unique=True)
+    # 0072: 추천과 찾기의 순서(등급 순으로 운영팀이 정함)
+    ord: Mapped[int] = mapped_column(SmallInteger, default=0)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()
@@ -1149,7 +1166,7 @@ class CmBoardCondition(Base):
 
 
 class CmGroup(Base):
-    """모임. 지금은 나이대가 adult뿐(또래 모임은 자리만)"""
+    """모임. kind: patient 환우 / family 환우 가족 / peer 또래 병 모임(14~19살) / all 모두의 방 · 또래 방"""
 
     __tablename__ = "cm_group"
 
@@ -1198,7 +1215,8 @@ class CmProfile(Base):
     nickname_hash: Mapped[str] = mapped_column(String(64), unique=True)
     # 캐릭터에서 고른 값(코드)만. 그림은 폰이 그린다
     avatar: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
-    intro: Mapped[bytes] = mapped_column(LargeBinary)
+    # 0072: 3단계에서만 꼭 쓴다
+    intro: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     shown_condition: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     shown_stage: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     shown_since: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
@@ -1236,7 +1254,8 @@ class CmMember(Base):
 
 
 class CmRequest(Base):
-    """모임 요청. 병 이름은 사용자가 스스로 보낸 것만(목록의 병이면 번호, 직접 적은 것은 암호)"""
+    """모임 요청. 병 이름은 사용자가 스스로 보낸 것만(목록의 병이면 번호, 직접 적은 것은 암호).
+    group_id가 있으면 아직 안 열린 모임의 '알림 받기'"""
 
     __tablename__ = "cm_request"
 
@@ -1244,6 +1263,7 @@ class CmRequest(Base):
     person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
     condition_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), nullable=True)
     typed_name: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    group_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"), nullable=True)
     role: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(10), default="waiting")
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

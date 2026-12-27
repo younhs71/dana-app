@@ -4,6 +4,7 @@
   '요즘 사람' = 최근 cm_active_days일 안에 말했거나, 아직 말하지 않았지만 그 안에 들어온 사람
   (들어온 사람을 세지 않으면 한꺼번에 들어올 때 한도를 넘긴다).
 - 앉힐 방이 없으면 기다린다. 기다리는 사람이 cm_wait_open_max가 되면 새 방을 하나 열고 기다린 순서대로 앉힌다.
+- 한도 0은 제한 없음(1단계 · 모두의 방).
 - 이미 앉은 사람이 다시 말하기 시작해 한도를 넘는 것은 막지 않는다. 새로 앉히는 것만 멈춘다.
 - 모임 줄을 잠그고(FOR UPDATE) 세므로 마지막 자리에 둘이 동시에 와도 한도를 넘지 않는다.
 부르는 쪽이 bypass 안에서 부른다(다른 회원 줄을 센다).
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from .. import knobs, rows
 from ..models import CmGroup, CmMember, CmRoom
+from . import stage
 
 SEATED = ("active", "muted")
 
@@ -40,9 +42,9 @@ def has_seat(db: Session, room: CmRoom, now: datetime) -> bool:
     if room.status == "closed":
         return False
     active, total = counts(db, room.id, now)
-    active_max = room.active_max if room.active_max is not None else knobs.value(db, "cm_room_active_max")
-    total_max = room.total_max if room.total_max is not None else knobs.value(db, "cm_room_total_max")
-    return active < active_max and total < total_max
+    active_max = room.active_max if room.active_max is not None else stage.value(db, "cm_room_active_max")
+    total_max = room.total_max if room.total_max is not None else stage.value(db, "cm_room_total_max")
+    return (not active_max or active < active_max) and (not total_max or total < total_max)
 
 
 def rooms(db: Session, group_id: str) -> list[CmRoom]:
