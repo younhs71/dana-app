@@ -1,5 +1,5 @@
 ﻿프로그램ID,종류,화면·대상,이름,구분,묶음,현재 파일·위치(착수 때 확정),근거,배포,비고
-DB-COM-01,DB,cm_* 1차,병 목록 4 · 게시판 · 모임 · 대화방 · 소개 · 회원 · 요청 · 동의 · 거를 낱말 (12표),신규,COM-1,alembic/versions/(착수 때 번호)_cm_base.py · models.py,FR-COM-011~014,서버,더하기만. 폰 DB 영향 없음
+DB-COM-01,DB,cm_* 1차,병 목록 3 · 게시판 · 모임 · 대화방 · 소개 · 회원 · 요청 · 동의 · 거를 낱말 (11표),신규,COM-1,alembic/versions/(착수 때 번호)_cm_base.py · models.py,FR-COM-011~014,서버,더하기만. 폰 DB 영향 없음
 DB-COM-02,DB,cm_* 2차,말 · 공감 · 저장 · 가리기 · 글 부탁 · 이모티콘 2 (7표),신규,COM-3,alembic/versions/…_cm_talk.py · models.py,FR-COM-015,서버,더하기만
 DB-COM-03,DB,cm_* 3차,경험글 · 태그 · 댓글 · 안내 (4표),신규,COM-4,alembic/versions/…_cm_post.py · models.py,FR-COM-017 · 019,서버,더하기만
 DB-COM-04,DB,support_ticket.cm_group_id,어느 모임에서 온 물음인지(비울 수 있는 칸 하나),신규,COM-4,…_cm_post.py · models.py,FR-COM-019,서버,지금 있는 줄은 비어 있음. 기존 표에서 바뀌는 단 한 곳
@@ -19,7 +19,7 @@ SRV-COM-11,서버,묻고 답하기에 모임 붙이기,"물음을 받을 때 모
 SRV-COM-12,서버,신고 · 추천 · 사건,"접기, 5명째에 멈춤, 내 이야기, 처분 넷, 돌아오는 날",신규,COM-5,dana/community/guard.py,FR-COM-020,서버,자동으로 내보내는 길을 만들지 않음
 SRV-COM-13,서버,신호,"신호 6가지 세기, 급한 낱말이면 관리자 폰에 바로",신규,COM-5,dana/community/signals.py · webpush.py,FR-COM-022,서버,보여 주기만
 SRV-COM-14,서버,정기 작업,90일 지난 말 지우기 · 30일 자리 비우기 · 돌아올 날 · 멈춤 다시 알림 · 자료 다시 확인,신규,COM-5,dana/community/daily.py · jobs.py · routers/jobs.py,FR-COM-015 · 016 · 020,서버,지금 있는 정기 작업에 붙임
-SRV-COM-15,서버,지울 때 처리,"초기화한 순간 가림, 30일 뒤 지움, 새 표 29개 규칙",수정,COM-1,dana/erase.py · erase_rules.py,FR-COM-026,서버,묶음마다 그 묶음의 표를 더함. 시험이 사전과 대조
+SRV-COM-15,서버,지울 때 처리,"초기화한 순간 가림, 30일 뒤 지움, 새 표 28개 규칙",수정,COM-1,dana/erase.py · erase_rules.py,FR-COM-026,서버,묶음마다 그 묶음의 표를 더함. 시험이 사전과 대조
 SRV-COM-16,서버,관리자 API,"/v1/admin/community/* 여덟 칸, 감사 · 접속 기록",신규,COM-1,dana/routers/admin_api/community.py,FR-COM-024,서버,묶음마다 칸을 더함
 SRV-COM-17,서버,모임 알림,새 이야기(30분에 한 번 · 밤에는 쉼) · 모임 열림 · 자리 · 처분,신규,COM-6,dana/community/notify.py · push.py,FR-COM-023,서버,옛 APK는 모르는 종류를 무시(코드 확인)
 SRV-COM-18,서버,자동 점검,방마다 지난 대화 내주기와 보고 받기(닫아 둠),신규,COM-6,dana/community/check.py · routers/auto.py,FR-COM-022,서버,cm_autocheck 0이면 404

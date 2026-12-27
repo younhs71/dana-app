@@ -15,14 +15,12 @@ cm_condition_alias,id,PK,uuid,-,COM-1,계획
 cm_condition_alias,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
 cm_condition_alias,alias,,text,-,COM-1,계획
 cm_condition_alias,alias_key,띄어쓰기 · 대소문자 없앤 값,text,-,COM-1,계획
-cm_condition_near,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
-cm_condition_near,near_id,FK cm_condition.id,uuid,-,COM-1,계획
 cm_board,id,PK,uuid,-,COM-1,계획
-cm_board,condition_id,비움 가능,uuid,-,COM-1,계획
-cm_board,group_id,비움 가능(둘 중 하나),uuid,-,COM-1,계획
+cm_board,cond_group_id,FK cm_cond_group.id 비움 가능,uuid,-,COM-1,계획
+cm_board,condition_id,FK cm_condition.id 비움 가능(둘 중 하나),uuid,-,COM-1,계획
 cm_group,id,PK,uuid,-,COM-1,계획
 cm_group,board_id,FK cm_board.id,uuid,-,COM-1,계획
-cm_group,kind,patient/family/mixed/peer,text,-,COM-1,계획
+cm_group,kind,patient/family/peer,text,-,COM-1,계획
 cm_group,age_band,adult/teen/kid,text,-,COM-1,계획
 cm_group,name,,text,-,COM-1,계획
 cm_group,status,ready/open/closed,text,-,COM-1,계획
