@@ -80,7 +80,8 @@ export function createApi(base: string, auth: AuthSource, fetchImpl: FetchLike =
     let text = await res.text()
     if (res.status === 401) {
       // F-03: 해제된 기기(DEV0003)면 폰 사본을 비우고 O00r로(새 토큰으로 다시 부르는 것은 그대로)
-      if (codeOf(text) === 'DEV0003') markRevoked()
+      const why = bodyOf(text)
+      if (why?.code === 'DEV0003') markRevoked(why)
       res = await send(req, true)
       text = await res.text()
     }
@@ -93,11 +94,11 @@ export function createApi(base: string, auth: AuthSource, fetchImpl: FetchLike =
   }
 }
 
-function codeOf(text: string): string | undefined {
+function bodyOf(text: string): Record<string, unknown> | null {
   try {
-    return (JSON.parse(text) as { code?: string }).code
+    return JSON.parse(text) as Record<string, unknown> | null
   } catch {
-    return undefined
+    return null
   }
 }
 

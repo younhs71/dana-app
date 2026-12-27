@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { clearRevoked, isRevoked, markRevoked, releasedWhy, type Released } from '../data/revoked'
 import { Onboarding } from '../screens/Onboarding'
 import { SENSITIVE } from '../data/consentText'
 import { OFF, phoneBack, renderWith } from './render'
@@ -222,7 +223,7 @@ describe('초대 코드(OGC)', () => {
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('UT-O03a-V05: O03 "기존 사용자이신가요?" → O03g → "이전 폰에서 옮기기" O03a, "이전 폰이 없어요" → O03b', async () => {
+  it('UT-O03a-V05: O03 "기존 사용자이신가요?" → O03g → "이전 폰 연결하기" O03a, "이전 폰이 없어요" → O03b', async () => {
     await toO03()
     await tap('O03-move')
     await tap('O03-next')
@@ -230,7 +231,10 @@ describe('초대 코드(OGC)', () => {
     await tap('O03g-move')
     await tap('O03g-next')
     expect(at()).toBe('O03a')
-    expect((screen.getByTestId('O03a-next') as HTMLButtonElement).matches(OFF)).toBe(true)
+    expect((screen.getByTestId('O03a-next') as HTMLButtonElement).disabled).toBe(false) // 늘 켜 두고, 누르면 알려 준다
+    await tap('O03a-next')
+    expect(screen.getByTestId('O03a-short').textContent).toBe('6자리를 모두 넣어 주세요')
+    expect(document.activeElement).toBe(screen.getByTestId('O03a-code'))
     await type('O03a-code', '73a1-204')
     expect((screen.getByTestId('O03a-code') as HTMLInputElement).value).toBe('731204')
     expect((screen.getByTestId('O03a-next') as HTMLButtonElement).disabled).toBe(false)
@@ -238,15 +242,46 @@ describe('초대 코드(OGC)', () => {
     expect(at()).toBe('O03b')
   })
 
-  it('UT-O00r-V02 F-03 O00r: 해제된 폰은 첫 화면에 안내 한 줄, 시작하기를 누르면 해제 표시를 지운다', async () => {
+  it('UT-O00r-V02 F-03 O00r: 까닭을 모르는 풀린 폰은 로그아웃 안내, [확인]을 누르면 표시를 지우고 첫 화면', async () => {
     const restart = vi.fn()
     renderWith(<Onboarding onDone={vi.fn()} revoked onRestart={restart} />)
     expect(at()).toBe('O00r')
-    expect(screen.getByTestId('O00r-note').textContent).toMatch(/로그아웃됐어요/)
-    expect(screen.queryByText('가입 없이 바로 시작해요')).toBeNull()
+    expect(screen.getByText('이 폰은 로그아웃됐어요')).toBeTruthy()
+    expect(screen.getByTestId('O00r-note').textContent).toBe('약 알람도 꺼졌어요.')
+    expect(screen.queryByTestId('O00r-password')).toBeNull()
     await tap('O00r-next')
     expect(restart).toHaveBeenCalled()
-    expect(at()).toBe('O01')
+    expect(at()).toBe('O00')
+  })
+
+  it('UT-WDR-O00r-01 · IT-WDR-O00r-01: 까닭마다 글이 다르고, 계정으로 이어받았을 때만 비밀번호 줄', () => {
+    const show = (why: Released) => {
+      document.body.innerHTML = ''
+      renderWith(<Onboarding onDone={vi.fn()} revoked={why} />)
+      return document.body.textContent ?? ''
+    }
+    const at_ = '2026-12-01T09:30:00Z'
+    const moved = show({ reason: 'account', at: at_, new_phone: 'Galaxy S26 Ultra', provider: 'kakao' })
+    expect(moved).toContain('다른 폰에서 이어 쓰고 있어요')
+    expect(screen.getByTestId('O00r-when').textContent).toMatch(/· Galaxy S26 Ultra$/)
+    expect(screen.getByTestId('O00r-password').textContent).toBe('내가 한 일이 아니면 카카오 비밀번호를 바꿔 주세요.')
+    expect(show({ reason: 'transfer', at: at_ })).not.toContain('비밀번호')
+    expect(show({ reason: 'guardian', at: at_ })).toContain('보호자가 기록을 지웠어요')
+    expect(show({ reason: 'idle', at: at_ })).toContain('오랫동안 쓰지 않아 기록이 지워졌어요')
+    expect(show({ reason: 'admin', at: at_ })).toContain('운영팀이 이 폰의 연결을 풀었어요')
+    expect(show({ reason: 'erase', at: at_ })).toContain('모두 지웠어요')
+    expect(at()).toBe('O00e')
+  })
+
+  it('UT-WDR-O00r-02: 서버 답의 까닭을 적어 두고, 까닭 없는 답이 나중에 와도 지우지 않는다', () => {
+    localStorage.clear()
+    markRevoked({ code: 'DEV0003' })
+    expect([isRevoked(), releasedWhy().reason]).toEqual([true, undefined])
+    markRevoked({ code: 'DEV0003', reason: 'transfer', revoked_at: '2026-12-01T09:30:00Z', new_phone: 'Galaxy S22' })
+    markRevoked()
+    expect(releasedWhy()).toMatchObject({ reason: 'transfer', new_phone: 'Galaxy S22' })
+    clearRevoked()
+    expect(isRevoked()).toBe(false)
   })
 })
 

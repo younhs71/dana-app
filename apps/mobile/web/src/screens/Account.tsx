@@ -13,6 +13,7 @@ import {
   noteAccount,
   providerOf,
   SIGN_IN_MESSAGE,
+  SignInStopped,
   type AccountStatus,
   type FoundRecord,
   type Provider,
@@ -20,94 +21,72 @@ import {
 import { consentPause } from '../data/consentState'
 import { failMessage, NeedNetwork } from '../data/people'
 import { Ask } from '../ui/intro'
+import { OldRecord } from './MoveNotice'
 import { LineIcon } from '../ui/icons'
 import { JoinConsent, OnceNote, SignUpButtons } from '../ui/JoinConsent'
 import { Next, Screen, Sheet, TestScope } from '../ui/kit'
 
 /** 회원(카카오 · Google 계정) 화면: O03r 이 폰에서 계속 쓸까요 · AC1 가입 시트 · AC2 계정 확인 시트 · X7g 계정(B4 v4.49, 묶음 IDN-3) */
 
-export const accountMessage = (e: unknown) => (e instanceof AccountError ? e.message : failMessage(e))
+export const accountMessage = (e: unknown) =>
+  e instanceof AccountError || e instanceof SignInStopped ? e.message : failMessage(e)
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** 찾은 기록을 이 폰으로: 표로 잇고 → 폰 허락 · 기록 받기. 표(5분)가 지났으면 again으로 한 번 더 받는다 */
+/**
+ * 찾은 기록을 이 폰으로: 표로 잇고 → 폰 허락 · 기록 받기. 표(5분)가 지났으면 again으로 한 번 더 받는다.
+ * 카카오로 가입한 다른 폰의 기록이면 비밀번호부터 다시 확인한다(그 창을 열 수 있는 앱만, 서버가 정함)
+ */
 export async function takeOver(app: App, rec: FoundRecord, again?: () => Promise<FoundRecord | null>): Promise<void> {
+  let sure: string | undefined
+  if (rec.reauth) {
+    const s = await app.account.reauth()
+    if (s.token === null) throw new SignInStopped(s.reason)
+    sure = s.token
+  }
   let out
   try {
-    out = await app.account.restore(rec.ticket)
+    out = await app.account.restore(rec.ticket, sure)
   } catch (e) {
     const fresh = e instanceof AccountError && e.code === 'IDN0004' ? await again?.() : null
     if (!fresh) throw e
-    out = await app.account.restore(fresh.ticket)
+    out = await app.account.restore(fresh.ticket, sure)
   }
   noteAccount(out.person_id, true, rec.provider)
   await arrive(app, out.person_id)
 }
 
 /**
- * O03r: 찾은 기록을 쓰던 폰이 따로 있을 때 한 번 확인한다(희성님 12/25 07:18). 계속하면 이전 폰은 서버가 푼다.
- * 이전 폰 이름(기종)은 서버가 알 때만 보여 준다(D-1226-26).
+ * O03r: 가입하려는 계정에 쓰던 기록이 있을 때 늘 한 번 묻는다(명세 v4.106, D-1226-57). 여기서는 아무것도 붙이지도 지우지도 않는다.
+ * [이전 폰에서 이어 써요] → 안내(O03r2), 이전으로 돌아가기 → 적던 가입 화면 그대로.
  */
-export function KeepHere(props: { rec: FoundRecord; onKeep: () => Promise<void>; onCancel: () => void }) {
+export function KeepHere(props: { rec: FoundRecord; onKeep: () => unknown; onCancel: () => void }) {
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const { rec } = props
-  const seen = rec.old_phone?.last_seen_at
-  const saved = rec.last_saved_at
-  const stale = rec.old_phone && saved && Date.now() - new Date(saved).getTime() > DAY_MS
+  const by = props.rec.provider === 'kakao' ? '카카오' : 'Google'
   return (
     <Screen
       className="intro"
       title=""
-      onBack={busy ? undefined : props.onCancel}
       footer={
         <>
           <Next
-            label="이 폰에서 계속 쓰기"
+            label="이전 폰에서 이어 써요"
             onClick={async () => {
               setErr('')
-              setBusy(true)
               try {
                 await props.onKeep()
               } catch (e) {
                 setErr(accountMessage(e))
-              } finally {
-                setBusy(false)
               }
             }}
           />
-          <button className="link" data-testid="O03r-cancel" disabled={busy} onClick={props.onCancel}>
-            취소
+          <p className="foot-note">이 폰으로 기록을 모두 가져와요</p>
+          <button className="link" data-testid="O03r-cancel" onClick={props.onCancel}>
+            이전으로 돌아가기
           </button>
         </>
       }
     >
-      <Ask kicker="폰이 바뀌었어요" q={`${rec.name ? `${rec.name} 님, ` : ''}이 폰에서 계속 쓸까요?`} />
-      {(seen || saved) && (
-        <div className="group">
-          {rec.old_phone?.name && (
-            <div className="kv wide">
-              <span>이전 폰</span>
-              <b data-testid="O03r-phone">{rec.old_phone.name}</b>
-            </div>
-          )}
-          <div className="kv wide">
-            <span>{seen ? '마지막 사용' : '마지막 저장'}</span>
-            <b data-testid="O03r-last">{dayTime(seen ?? saved)}</b>
-          </div>
-        </div>
-      )}
-      {rec.old_phone && (
-        <p className="why once">
-          <LineIcon name="phone" />
-          이전 폰은 로그아웃돼요
-        </p>
-      )}
-      {stale && (
-        <p className="confirm-box" data-testid="O03r-stale">
-          {dayTime(saved)} 뒤 이전 폰에만 적은 기록은 안 와요
-        </p>
-      )}
+      <Ask q={`이 ${by} 계정으로 쓰던 기록이 있어요`} why="이 폰에서 이어서 쓸까요?" />
+      <OldRecord rec={props.rec} />
       {err && (
         <p className="notice" role="alert">
           {err}

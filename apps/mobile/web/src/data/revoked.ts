@@ -1,26 +1,57 @@
 /**
  * F-03 해제된 기기(B2): 서버가 DEV0003(운영자 해제 · 새 폰으로 옮김 · 모두 지우기)을 주면
- * 폰 사본을 지우고(네이티브 동기화가 비움) 첫 화면을 O00r(로그아웃 안내)로 연다.
- * 표시는 '시작하기'를 누를 때까지 남는다(앱을 다시 켜도 O00r).
+ * 폰 사본을 지우고(네이티브 동기화가 비움) 첫 화면을 O00r(까닭 · 때 · 새 폰)로 연다.
+ * 표시는 [확인]을 누를 때까지 남는다(앱을 다시 켜도 O00r). 까닭을 안 알려 준 답(옛 서버)이면 '1'만 적는다.
  */
+import { rememberedMe } from '../app/myself'
+import { knownAccount, type Provider } from './account'
 import { resetHolding } from './resetMark'
+
+export type Released = {
+  /** transfer 번호 · QR로 옮김 / account 계정으로 이어받음 / erase 탈퇴 / guardian · idle · admin / unknown */
+  reason?: string
+  at?: string | null
+  new_phone?: string | null
+  /** 이 폰의 사람이 가입한 쪽(비밀번호 안내 줄) */
+  provider?: Provider | null
+}
 
 const KEY = 'dana.revoked'
 const listeners = new Set<() => void>()
 
-export function isRevoked(): boolean {
+function raw(): string | null {
   try {
-    return localStorage.getItem(KEY) === '1'
+    return localStorage.getItem(KEY)
   } catch {
-    return false
+    return null
   }
 }
 
-export function markRevoked(): void {
+export const isRevoked = (): boolean => Boolean(raw())
+
+export function releasedWhy(): Released {
+  try {
+    const v = JSON.parse(raw() ?? '{}') as unknown
+    return v && typeof v === 'object' ? (v as Released) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** 서버 답(DEV0003)의 까닭을 함께 적는다. 이미 까닭을 적었으면 그대로 둔다 */
+export function markRevoked(answer?: Record<string, unknown> | null): void {
   if (resetHolding()) return // 스스로 초기화한 폰을 비우는 중(X7e2) — O00r가 아니라 O00e로 연다
   const was = isRevoked()
+  if (was && (releasedWhy().reason || !answer?.reason)) return
+  const text = (k: string) => (typeof answer?.[k] === 'string' ? (answer[k] as string) : null)
+  const why: Released = {
+    reason: text('reason') ?? undefined,
+    at: text('revoked_at'),
+    new_phone: text('new_phone'),
+    provider: knownAccount(rememberedMe())?.provider,
+  }
   try {
-    localStorage.setItem(KEY, '1')
+    localStorage.setItem(KEY, why.reason ? JSON.stringify(why) : '1')
   } catch {
     // 저장 못 해도 이번 실행에서는 알린다
   }

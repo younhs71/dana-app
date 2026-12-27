@@ -64,9 +64,9 @@ import { Display } from './screens/Display'
 import { FamilyMove, MoveOut } from './screens/Transfer'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
-import { rememberedMe } from './app/myself'
+import { forgetMe, rememberedMe } from './app/myself'
 import { startUp, wakeServer } from './app/startup'
-import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
+import { clearRevoked, isRevoked, markRevoked, onRevoked, releasedWhy } from './data/revoked'
 import { resetFresh, resetHolding, resetStarted, resetTried, resetWiped } from './data/resetMark'
 import { finishReset } from './app/resetPhone'
 import { Reset } from './screens/Reset'
@@ -895,6 +895,8 @@ function Root() {
       wake: async () => {
         await wakeServer(API_BASE)
         void versionNeedsUpdate()
+        // D-1226-58: 풀린 폰이면 폰이 사본을 비우기 전에 까닭 · 때 · 새 폰을 받아 적는다(새 토큰을 받은 뒤에는 알 수 없다)
+        if (rememberedMe()) await api({ method: 'GET', path: '/v1/me' }).catch(() => undefined)
       },
       synced: (me) => {
         markSynced() // X7d 마지막 맞춘 시각
@@ -927,7 +929,7 @@ function Root() {
         .catch(() => false)
         .finally(() => window.location.reload())
     })
-  }, [native, store, demo])
+  }, [native, store, demo, api])
   if (!ready) return null
   // 초대를 수락한 새 폰: 확인되는 새 서버가 사람을 이어 줬어도 인트로(기다림 → OGM · OG8)를 마친 뒤에 연다
   const joining = !onboarded && Boolean(waiting()?.intro)
@@ -949,10 +951,11 @@ function Root() {
         <Onboarding
           link={ready.link}
           pendingLink={native ? nextLink : undefined}
-          revoked={revoked}
+          revoked={revoked && releasedWhy()}
           fresh={fresh}
           lost={native ? lostMe() : null}
           onRestart={() => {
+            if (revoked) forgetMe()
             clearRevoked()
             setRevoked(false)
             resetStarted()

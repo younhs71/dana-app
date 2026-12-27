@@ -16,6 +16,15 @@ export function rememberMe(id: string | null | undefined): void {
   }
 }
 
+/** 이 폰에서 그 사람이 떠났다(풀린 폰의 까닭 화면에서 [확인]) */
+export function forgetMe(): void {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    /* 없음 */
+  }
+}
+
 export function rememberedMe(): string | null {
   try {
     return localStorage.getItem(KEY) || null

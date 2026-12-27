@@ -39,14 +39,14 @@ describe('O03a · O03b 이동', () => {
     await back()
     expect(at()).toBe('O03g')
   })
-  it('UT-O03b-V02 · UT-O03b-V03: ‹ 는 O03a로, "처음부터 시작하기"는 O03으로', async () => {
+  it('UT-O03b-V02 · UT-O03b-V03: ‹ 는 O03a로, "처음으로 돌아가기"는 O03으로', async () => {
     await toO03a()
     await tap('O03a-no-old')
     expect(at()).toBe('O03b')
     await back()
     expect(at()).toBe('O03a')
     await tap('O03a-no-old')
-    await press(screen.getByText('처음부터 시작하기'))
+    await press(screen.getByText('처음으로 돌아가기'))
     expect(at()).toBe('O03')
   })
 })

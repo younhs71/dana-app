@@ -170,6 +170,8 @@ export interface DanaCorePlugin {
   kakaoSignIn(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
   /** 카카오 쪽 연결 끊기(카카오톡 '연결된 서비스'에서 사라짐) */
   kakaoUnlink(): Promise<void>
+  /** 카카오계정 창에서 비밀번호를 다시 확인(브리지 6판부터). 돌려주는 모양은 kakaoSignIn과 같다 */
+  kakaoReauth(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
   /** 연결 끊기(X7g) 뒤 폰의 자동 선택 상태 지우기 */
   accountSignOut(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
