@@ -446,7 +446,7 @@ export function Choice(props: {
 
 export function Chips<T extends string | number>(props: {
   /** off: 지금은 고를 수 없는 칩(흐리게 · 안 눌림) */
-  options: { value: T; label: string; off?: boolean }[]
+  options: { value: T; label: ReactNode; off?: boolean }[]
   value: T | T[] | null
   onChange: (v: T) => void
   /** 0.81 탭 모양(하루·추이·달력 같은 보기 바꾸기) */

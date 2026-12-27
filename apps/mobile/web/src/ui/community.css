@@ -1,0 +1,782 @@
+/*
+ * 같은 병 모임 화면 부품(APP-CMN-COM-3 · 7, 와이어프레임 B4 v4.103 C7c · CM1~CM12). 토큰만 쓴다(값은 dana-b4.css).
+ * 이름은 모두 cm- 로 시작해 다른 화면과 섞이지 않는다. 모임 화면에는 노랑을 쓰지 않고 연한 살구로 알린다(희성님 12/26 21:13).
+ */
+:root {
+  --cm-soft: color-mix(in srgb, var(--accent-soft) 20%, var(--bg)); /* 살구 안내 면 */
+  --cm-soft-line: color-mix(in srgb, var(--accent-fill) 18%, var(--line));
+
+  /* 캐릭터 그림 색(CM3c). 사람마다 고른 그림이라 색 6종 · 야간에도 그대로다. 그림이 확정되면 여기만 고친다 */
+  --av-ink: #2b241f;
+  --av-white: #ffffff;
+  --av-bear: #c89b6d;
+  --av-rabbit: #ffffff;
+  --av-cat: #f2c27a;
+  --av-dog: #ead7bd;
+  --av-dog-ear: #b98a5c;
+  --av-fox: #e58a4a;
+  --av-panda: #ffffff;
+  --av-s1: #fbe3cf;
+  --av-s2: #f3d3b4;
+  --av-s3: #dfb08a;
+  --av-s4: #b9825a;
+  --av-s5: #8a5a3c;
+  --av-beanie: #a8420c;
+  --av-beanie-band: #ffd9b8;
+  --av-green: #7d9a6b;
+  --av-blue: #5d7fb8;
+  --av-orange: #e58a4a;
+  --av-mustard: #d8b84a;
+  --av-purple: #8c6bb0;
+  --av-brown: #5b4e44;
+  --av-peach: #ffe3cc;
+  --av-sky: #dfe9f5;
+  --av-sage: #e6efdc;
+  --av-cream: #fff3e2;
+  --av-lilac: #f1e0ee;
+}
+
+/* ---------- 바탕 부품 ---------- */
+.cm-ic {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cm-avatar {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+.cm-grow {
+  flex: 1;
+  min-width: 0;
+}
+.cm-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px; /* design-ok: 화면에 안 보이는 읽기 전용 버튼 */
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+.cm-hidden:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: var(--s-1) var(--s-2);
+  clip-path: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-xs);
+}
+/* 눈에 보이는 크기는 작아도 누르는 곳은 48 */
+.cm-tap {
+  flex: none;
+  min-width: var(--h-tap);
+  min-height: var(--h-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cm-name {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.cm-name b {
+  color: var(--text);
+}
+
+/* ---------- 머리 · 세 탭 · 안전 안내 ---------- */
+.cm-head {
+  flex: none;
+  min-height: var(--h-header);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s-1) 0 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.cm-head > .cm-tap {
+  font-size: var(--t-h2);
+}
+.cm-head h1 {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-head p {
+  margin: 0;
+  font-size: var(--t-2xs);
+  color: var(--text-sub);
+}
+.cm-head-tools {
+  flex: none;
+  display: flex;
+}
+.cm-head-tools .cm-tap {
+  min-width: 38px;
+}
+.cm-tabs {
+  flex: none;
+  display: flex;
+  padding: 0 var(--s-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.cm-tabs button {
+  flex: 1;
+  min-height: var(--h-tap);
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: var(--t-body);
+  font-weight: var(--w-bold);
+}
+.cm-tabs button[aria-current] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: var(--w-heavy);
+}
+.cm-safe {
+  flex: none;
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 6px 10px;
+  background: var(--cm-soft);
+  border-bottom: 1px solid var(--cm-soft-line);
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+  line-height: 1.45;
+}
+
+/* ---------- 모임 줄 · 사람 줄 · 메뉴 줄 ---------- */
+.cm-section {
+  display: flex;
+  align-items: center;
+  padding: 6px 2px 0;
+}
+.cm-section h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+  color: var(--text-sub);
+}
+.cm-rows {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.cm-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 14px var(--gutter);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.cm-rows > .cm-row {
+  padding: var(--s-3) 14px;
+}
+.cm-rows > .cm-row:last-child {
+  border-bottom: 0;
+}
+.cm-row b {
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.cm-row small,
+.cm-join small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-row.person {
+  padding: 10px 14px;
+}
+.cm-row.person b {
+  font-size: var(--t-body);
+}
+.cm-mark {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cm-count {
+  flex: none;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-xs);
+  background: var(--line-soft);
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+}
+.cm-go {
+  flex: none;
+  color: var(--accent);
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+}
+.cm-chevron {
+  flex: none;
+  color: var(--text-sub);
+}
+.cm-me {
+  margin-left: var(--s-1);
+  padding: 0 6px;
+  border-radius: var(--r-tail);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--t-2xs);
+  font-style: normal;
+  font-weight: var(--w-heavy);
+}
+.cm-action {
+  width: 100%;
+  min-height: var(--h-tap);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 11px var(--s-1);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.cm-action:last-child {
+  border-bottom: 0;
+}
+.cm-action b {
+  display: block;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+}
+.cm-action small,
+.cm-check small {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.cm-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.cm-profile > b {
+  font-size: var(--t-title);
+  font-weight: var(--w-heavy);
+}
+.cm-profile > small {
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+}
+.cm-profile p {
+  margin: 0;
+}
+.cm-profile dl {
+  align-self: stretch;
+  margin: 6px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--t-sm);
+}
+.cm-profile dl div {
+  display: flex;
+  gap: var(--s-2);
+  padding: 2px 0;
+}
+.cm-profile dt {
+  flex: 0 0 90px;
+  color: var(--text-sub);
+}
+.cm-profile dd {
+  margin: 0;
+  font-weight: var(--w-heavy);
+}
+
+/* ---------- 조건 · 안내 · 찾기 ---------- */
+.cm-checks {
+  margin: 0;
+  padding: 0;
+}
+.cm-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s-2) 0;
+  list-style: none;
+}
+.cm-check b {
+  font-size: var(--t-body);
+  font-weight: var(--w-bold);
+}
+.cm-dot {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--line-soft);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cm-dot.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.cm-pill {
+  position: relative;
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+}
+.cm-pill::after,
+.cm-plus::after,
+.cm-send::after,
+.cm-face::after,
+.cm-input .cm-tap::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.cm-note {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+  line-height: var(--lh);
+}
+.cm-notice {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  padding: 10px var(--s-3);
+  background: var(--cm-soft);
+  border: 1.5px solid var(--cm-soft-line);
+  border-radius: var(--r-md);
+  font-size: var(--t-sm);
+  line-height: var(--lh);
+}
+.cm-search {
+  flex: none;
+  min-height: var(--h-tap);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  color: var(--text-sub);
+}
+.cm-search:focus-within {
+  border-color: var(--text);
+}
+.cm-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-body);
+}
+.cm-search input::placeholder,
+.cm-input textarea::placeholder {
+  color: var(--text-sub);
+  opacity: 1;
+}
+/* 모임 화면의 칩은 알약 모양(kit Chips에 className="cm-chips") */
+.cm-chips .chip {
+  position: relative;
+  min-height: 34px;
+  padding: 0 var(--s-3);
+  gap: var(--s-1);
+  border-radius: var(--r-pill);
+  font-size: var(--t-cap);
+  font-weight: var(--w-bold);
+}
+.cm-chips .chip::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+/* ---------- 경험 나눔 ---------- */
+.cm-kind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: var(--r-tail);
+  background: var(--line-soft);
+  color: var(--text-sub);
+  font-size: var(--t-2xs);
+  font-weight: var(--w-heavy);
+}
+.cm-kind.strong {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.cm-tag {
+  padding: 2px var(--s-2);
+  border-radius: var(--r-xs);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+}
+.cm-post {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.cm-line {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.cm-taglist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cm-picked {
+  color: var(--accent);
+  font-size: var(--t-2xs);
+}
+.cm-title {
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+}
+.cm-preview {
+  align-self: stretch;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 대화 ---------- */
+.cm-flow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 10px var(--s-3) var(--s-2);
+}
+.cm-talk {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+.cm-talk.mine {
+  flex-direction: row-reverse;
+  gap: 6px;
+}
+.cm-talk-main {
+  position: relative;
+  max-width: 78%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.mine > .cm-talk-main {
+  align-items: flex-end;
+}
+.cm-talk .bubble {
+  max-width: 100%;
+  align-self: auto;
+  user-select: none;
+  touch-action: pan-y;
+}
+.cm-face {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.cm-quote {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 var(--s-1);
+  padding: 0 0 0 7px;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: var(--t-xs);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+.cm-reactions button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 2px var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-xs);
+  font-weight: var(--w-heavy);
+}
+.cm-reactions button.on {
+  border-color: var(--accent);
+}
+.cm-ic[data-icon='heart'],
+.cm-ic[data-icon='hug'],
+.cm-ic[data-icon='drop'],
+.cm-ic[data-icon='leaf'],
+.cm-ic[data-icon='star'] {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.cm-day {
+  align-self: center;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: var(--r-xs);
+  background: var(--line-soft);
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.cm-join {
+  align-self: center;
+  width: 88%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--t-cap);
+}
+.cm-flow > .cm-note {
+  align-self: center;
+  width: 88%;
+}
+.cm-picker {
+  display: flex;
+  justify-content: space-between;
+}
+.cm-picker button {
+  width: 62px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  font: inherit;
+  font-size: var(--t-2xs);
+  font-weight: var(--w-bold);
+  white-space: nowrap;
+}
+.cm-picker i {
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cm-picker [aria-pressed='true'] i {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.cm-composer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) 10px calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+/* ＋와 보내기: 동그란 버튼 */
+.cm-composer > button {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cm-plus {
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.cm-send {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.cm-send[aria-busy='true'] {
+  background: var(--disabled-bg);
+  color: var(--text-disabled);
+}
+.cm-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+  border: 1.5px solid var(--line);
+  border-radius: 22px;
+  background: var(--bg);
+  color: var(--text-sub);
+}
+.cm-input:focus-within {
+  border-color: var(--accent-line);
+}
+.cm-input textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 6em; /* 네 줄까지 늘고 그다음은 안에서 넘긴다 */
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  field-sizing: content;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-body);
+  line-height: 1.4;
+}
+.cm-reactions button::after {
+  content: '';
+  position: absolute;
+  inset: -10px -2px -14px;
+}
+.cm-input .cm-tap {
+  position: relative;
+  min-width: 34px;
+  min-height: 34px;
+}
+.cm-emoticons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-3) var(--s-1);
+  padding: var(--s-3) var(--s-2);
+}
+.cm-emoticons button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-2xs);
+  font-weight: var(--w-heavy);
+}
+
+/* ---------- 맨 아래 버튼 · 시트 ---------- */
+.cm-foot {
+  flex: none;
+  padding: 10px var(--gutter) calc(16px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.sheet.cm-sheet {
+  background: var(--surface);
+}
+.cm-sheet .cm-row {
+  padding-inline: 0;
+}
