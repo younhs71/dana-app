@@ -14,7 +14,14 @@ export const setCommunityApi = (call: Call | null) => {
 export class CmError extends Error {
   constructor(
     readonly code: string,
-    readonly detail: { date?: string | null; need?: string; days?: number; minutes?: number } = {},
+    readonly detail: {
+      date?: string | null
+      need?: string
+      days?: number
+      minutes?: number
+      why?: string
+      limit?: number
+    } = {},
   ) {
     super(code)
   }
@@ -75,6 +82,8 @@ export function errorText(e: unknown): string {
   if (e.code === 'CMU0008') return date ? `${monthDay(date)}부터 다시 들어올 수 있어요` : '이 모임에는 들어올 수 없어요'
   if (e.code === 'CMU0011' && date) return `${monthDay(date)}부터 바꿀 수 있어요`
   if (e.code === 'CMU0014') return `들어온 지 ${days}일이 지나면 쓸 수 있어요`
+  if (e.code === 'CMU0017' && e.detail.why === 'days') return `들어온 지 ${days}일이 지나면 추천할 수 있어요`
+  if (e.code === 'CMU0017' && e.detail.why === 'daily') return `추천은 하루 ${e.detail.limit}번까지 할 수 있어요`
   if (e.code === 'CMU0015') return `보낸 지 ${minutes}분이 지나 고칠 수 없어요`
   return TEXT[e.code] ?? '잠시 뒤에 다시 해 주세요'
 }

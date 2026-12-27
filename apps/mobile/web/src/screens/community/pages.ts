@@ -10,6 +10,8 @@ export type CmPage =
   | { at: 'entry'; id: string }
   /** 모임 안(CM4 · CMG2 · CMT2) */
   | { at: 'room'; id: string }
+  /** CM11 글쓰기가 멈춘 사람 · CM11b 내보내진 사람 */
+  | { at: 'held'; id: string }
 
 /** 화면을 하나 더 열거나(open) 지금 화면을 바꾼다(swap) */
 export type CmNav = { onBack: () => void; open: (page: CmPage) => void; swap: (page: CmPage) => void }

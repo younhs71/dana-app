@@ -9,8 +9,9 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .. import errors, rows
-from ..models import CmDigestItem, CmDigestPost, CmGroup, CmNotice
-from .people import Who
+from ..models import CmDigestItem, CmDigestPost, CmGroup, CmNotice, CmStageChange
+from . import stage
+from .people import SEOUL, Who
 
 if TYPE_CHECKING:
     from .talk import Seat
@@ -39,8 +40,27 @@ def _line(n: CmNotice | None) -> dict | None:
 
 
 def room(db: Session, g: CmGroup) -> dict | None:
-    """대화방 맨 위 공지 한 줄. 방마다 하나만"""
+    """대화방 맨 위 공지 한 줄. 방마다 하나만. 규칙이 곧 바뀌면 그 안내가 먼저다"""
+    c = stage.pending(db)
+    if c is not None:
+        return {"id": c.id, "title": _change_title(c)}
     return _line(_newest(db, _for(g, "room")))
+
+
+def _change_title(c: CmStageChange) -> str:
+    day = rows._aware(c.apply_at).astimezone(SEOUL)
+    return f"{day.month}월 {day.day}일부터 모임 규칙이 바뀌어요"
+
+
+def _change_view(db: Session, c: CmStageChange) -> dict:
+    lines = stage.said(db, c) or ["모임을 여는 폭이 넓어져요"]
+    body = "\n".join([*lines, "", "지금 쓰는 모임과 쓴 글은 그대로예요."])
+    empty = dict.fromkeys(("topic", "source", "checked", "link", "guide"))
+    at = rows.to_json("timestamptz", c.created_at)
+    return {"id": c.id, "place": "room", "title": _change_title(c), "body": body, "at": at, **empty} | {
+        "posts": 0,
+        "items": [],
+    }
 
 
 def share(db: Session, g: CmGroup) -> dict | None:
@@ -84,6 +104,9 @@ def _at(n: CmNotice) -> str | None:
 
 def view(db: Session, s: "Seat", w: Who, notice_id: str) -> dict:
     """운영팀 글 한 장(CME3)"""
+    c = stage.pending(db)
+    if c is not None and c.id == notice_id:
+        return _change_view(db, c)
     n = db.scalar(_for(s.group).where(CmNotice.id == notice_id))
     if n is None:
         raise errors.fail(errors.CM_GONE)

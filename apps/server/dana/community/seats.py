@@ -64,6 +64,19 @@ def _free(db: Session, group_id: str, now: datetime) -> CmRoom | None:
     return next((r for r in rooms(db, group_id) if has_seat(db, r, now)), None)
 
 
+def free_idle(db: Session) -> int:
+    """오래 안 온 사람의 자리만 비운다(cm_seat_idle_days). 회원과 글은 그대로이고 다시 열면 앉는다"""
+    old = rows.now() - timedelta(days=knobs.value(db, "cm_seat_idle_days"))
+    seen = sa.func.coalesce(CmMember.last_seen_at, CmMember.joined_at)
+    idle = list(db.scalars(sa.select(CmMember).where(CmMember.room_id.is_not(None), seen <= old).limit(500)))
+    for m in idle:
+        m.room_id = m.wait_at = None
+    db.flush()
+    for gid in sorted({m.group_id for m in idle}):
+        fill(db, gid)
+    return len(idle)
+
+
 def is_full(db: Session, group_id: str) -> bool:
     return _free(db, group_id, rows.now()) is None
 

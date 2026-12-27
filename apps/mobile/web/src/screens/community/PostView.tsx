@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { now } from '../../app/clock'
 import { localDay } from '../../app/time'
 import { errorText } from '../../data/community/api'
+import type { Target } from '../../data/community/guard'
 import {
   addComment,
   CELLS,
@@ -25,6 +26,7 @@ import { ActionRow, CmHead, FootButtons, NoticeCard, personTag } from '../../ui/
 import { Composer } from '../../ui/community/talk'
 import { Screen, Sheet, TestScope } from '../../ui/kit'
 import { dayWords, HelpLine } from './Flow'
+import { ReportSheet } from './Guard'
 
 const HOUR = 3_600_000
 const OLD_DAYS = 183
@@ -64,7 +66,8 @@ export function PostView(props: {
   const [text, setText] = useState('')
   const [to, setTo] = useState<Comment | null>(null)
   const [busy, setBusy] = useState(false)
-  const [sheet, setSheet] = useState<'menu' | 'remove' | null>(null)
+  const [sheet, setSheet] = useState<'menu' | 'remove' | Target | null>(null)
+  const [told, setTold] = useState('')
   useEffect(() => {
     let live = true
     loadPost(gid, id).then(
@@ -144,6 +147,11 @@ export function PostView(props: {
       }
     >
       {props.note}
+      {told && (
+        <NoticeCard icon="check">
+          <b>{told}</b>
+        </NoticeCard>
+      )}
       {why && <NoticeCard alert>{why}</NoticeCard>}
       {p && (
         <>
@@ -244,6 +252,14 @@ export function PostView(props: {
                             답글 달기
                           </button>
                         )}
+                        {!c.who.me && p.report_fold !== null && (
+                          <button
+                            data-testid="CM7-comment-report"
+                            onClick={() => setSheet({ kind: 'comment', id: c.id })}
+                          >
+                            신고하기
+                          </button>
+                        )}
                         {c.who.me && (
                           <button data-testid="CM7-drop" onClick={() => void run(() => removeComment(gid, id, c.id))}>
                             지우기
@@ -274,23 +290,49 @@ export function PostView(props: {
                   />
                 </>
               ) : (
-                <ActionRow
-                  icon="hide"
-                  name="hide"
-                  title="이 사람 가리기"
-                  sub="나에게만 안 보여요"
-                  onClick={() => {
-                    setSheet(null)
-                    void run(async () => {
-                      await hideWriter(gid, id, true)
-                      props.left('쓴 사람을 가렸어요', id)
-                    })
-                  }}
-                />
+                <>
+                  {p.report_fold !== null && (
+                    <ActionRow
+                      icon="flag"
+                      name="report"
+                      title="신고하기"
+                      sub="운영팀만 봐요"
+                      onClick={() => setSheet({ kind: 'post', id })}
+                    />
+                  )}
+                  <ActionRow
+                    icon="hide"
+                    name="hide"
+                    title="이 사람 가리기"
+                    sub="나에게만 안 보여요"
+                    onClick={() => {
+                      setSheet(null)
+                      void run(async () => {
+                        await hideWriter(gid, id, true)
+                        props.left('쓴 사람을 가렸어요', id)
+                      })
+                    }}
+                  />
+                </>
               )}
             </div>
           </Sheet>
         </TestScope>
+      )}
+      {p && sheet !== null && typeof sheet === 'object' && (
+        <ReportSheet
+          groupId={gid}
+          target={sheet}
+          fold={p.report_fold ?? 0}
+          onClose={() => setSheet(null)}
+          done={(words, folded) => {
+            const post = sheet.kind === 'post'
+            setSheet(null)
+            if (folded && post) return props.left(words)
+            setTold(words)
+            if (folded) void run(() => loadPost(gid, id))
+          }}
+        />
       )}
       {sheet === 'remove' && (
         <TestScope id="CM7x">

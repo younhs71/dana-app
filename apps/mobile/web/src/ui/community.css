@@ -1006,6 +1006,9 @@ button.cm-search {
 .cm-card.flat {
   background: none;
 }
+.cm-card.go {
+  padding: 0 10px;
+}
 .cm-card.dim {
   opacity: 0.45;
 }

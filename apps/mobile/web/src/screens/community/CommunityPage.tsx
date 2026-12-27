@@ -1,6 +1,7 @@
 import { useApp } from '../../app/context'
 import { EntryScreen } from './Entry'
 import { FindGroups } from './Find'
+import { Held } from './Guard'
 import { MyConditions } from './MyConditions'
 import type { CmNav, CmPage } from './pages'
 import { RequestGroup } from './Request'
@@ -23,5 +24,7 @@ export function CommunityPage(props: CmNav & { page: CmPage; toList: () => void 
       return <EntryScreen id={page.id} onBack={onBack} joined={() => swap({ at: 'room', id: page.id })} />
     case 'room':
       return <Room id={page.id} onBack={onBack} open={open} swap={swap} />
+    case 'held':
+      return <Held id={page.id} onBack={onBack} open={open} swap={swap} />
   }
 }

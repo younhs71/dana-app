@@ -43,7 +43,7 @@ export function Drawer(props: {
   name: string
   lightOn: boolean
   onClose: () => void
-  go: (to: 'team' | 'people' | 'promise' | 'intro' | 'name' | 'leave') => void
+  go: (to: 'team' | 'people' | 'promise' | 'intro' | 'name' | 'report' | 'leave') => void
   notify: (on: boolean) => Promise<void>
   showLight: (on: boolean) => void
 }) {
@@ -129,6 +129,7 @@ export function Drawer(props: {
             chevron
             onClick={() => go('name')}
           />
+          <ActionRow icon="flag" name="report" title="신고하기" sub="운영팀만 봐요" onClick={() => go('report')} />
           <div className="cm-drawer-end">
             <ActionRow icon="out" name="leave" title="모임에서 나가기" onClick={() => go('leave')} />
           </div>

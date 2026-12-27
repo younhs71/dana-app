@@ -1620,6 +1620,127 @@ class CmDigestPost(Base):
     updated_by: Mapped[str | None] = _updated_by()
 
 
+# ── 지키기(0076, COM-5) ──
+
+
+class CmStageChange(Base):
+    """운영 단계 바꾸기. 올리기는 며칠 뒤(apply_at)로 예약하고, 바뀌면 applied_at, 거두면 cancelled_at"""
+
+    __tablename__ = "cm_stage_change"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    from_stage: Mapped[int] = mapped_column(SmallInteger)
+    to_stage: Mapped[int] = mapped_column(SmallInteger)
+    reason: Mapped[str] = mapped_column(Text)
+    apply_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmCase(Base):
+    """검토 한 건: 한 모임의 한 사람에 대한 신고와 추천이 모인다. about_id가 비면 모임 자체에 대한 신고"""
+
+    __tablename__ = "cm_case"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    about_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), nullable=True)
+    # open / closed
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    muted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 멈춘 채 기다린다고 운영팀에 마지막으로 알린 때
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 내 이야기(한 번). 그 사람 열쇠로 암호화
+    own_story: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # none 잘못 없음 / hide 글만 가리기 / remove 며칠 내보내기 / ban 다시 못 들어오게
+    result: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # 본인에게 보이는 까닭(신고 까닭 코드). 운영팀이 적은 글은 감사 기록에만
+    result_reason: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), nullable=True)
+    # 신고된 말 · 글의 사본(JSON). 그 사람 열쇠로 암호화
+    snapshot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmReport(Base):
+    """신고. 한 사람이 같은 대상에 한 번. target_kind: message / post / comment / person / group"""
+
+    __tablename__ = "cm_report"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    target_kind: Mapped[str] = mapped_column(String(10))
+    target_id: Mapped[str] = mapped_column(Uuid(as_uuid=False))
+    about_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), nullable=True)
+    reason: Mapped[str] = mapped_column(String(10))
+    case_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_case.id"), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmVote(Base):
+    """내보내기 추천. 한 모임에서 한 사람이 한 사람에게 한 번"""
+
+    __tablename__ = "cm_vote"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_group.id"))
+    voter_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    about_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    reason: Mapped[str] = mapped_column(String(10))
+    case_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_case.id"), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmBan(Base):
+    """다시 못 들어오게 된 계정: 되돌릴 수 없는 값만. 초기화하고 다시 가입해도 남는다"""
+
+    __tablename__ = "cm_ban"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    account_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # sell 판매 / fraud 사기 / drug 약 거래 / child 아이에게 접근
+    case_reason: Mapped[str] = mapped_column(String(10))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmSignal(Base):
+    """살펴볼 신호: 사람 · 방 · 날마다 몇 번. 말 본문은 없다. 운영팀이 '문제 없음'을 누르면 seen_at"""
+
+    __tablename__ = "cm_signal"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), nullable=True)
+    room_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_room.id"), nullable=True)
+    local_date: Mapped[date] = mapped_column(Date)
+    # blocked 걸림 / repeat 되풀이 / burst 쏟아 냄 / reported 신고 받음 / voted_together 묶여 추천 / urgent 급한 낱말
+    kind: Mapped[str] = mapped_column(String(20))
+    hits: Mapped[int] = mapped_column(Integer, default=1)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
 # ── 아픈 곳 고르기(명세 v4.110, 0072) ─────────────────────────────
 
 

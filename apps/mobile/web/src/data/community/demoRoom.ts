@@ -115,6 +115,8 @@ export function demoRoom(g: CmGroup, is: (w: string) => boolean): DemoRoom {
     show_days: 7,
     keep_days: 90,
     kick_votes: 5,
+    report_fold: 3,
+    closed: is('closed'),
     since: at(0, 0),
     question: is('quiet') ? null : { id: 'q-1', text: '약 먹는 시간을 어떻게 기억하세요?', answers: 4, mine: false },
     light: { mine: is('lit'), count: is('few') ? null : 23 },
@@ -162,7 +164,21 @@ const older = (r: DemoRoom): RoomMessage[] => {
   ]
 }
 
-export function roomRoutes(room: (id: string) => DemoRoom | null): Route[] {
+export function roomRoutes(room: (id: string) => DemoRoom | null, is: (w: string) => boolean): Route[] {
+  // 신고 · 추천은 한 번씩. 멈춘 사람의 이야기도 한 번
+  const sent = new Set<string>()
+  const once = (key: string, data: unknown) => {
+    if (sent.has(key)) return no('CMU0016')
+    sent.add(key)
+    return ok(data)
+  }
+  const mine = (r: DemoRoom) => ({
+    group: { id: r.view.group.id, name: r.view.group.name },
+    status: is('banned') ? 'banned' : is('removed') ? 'removed' : 'muted',
+    reason: is('removed') || is('banned') ? 'abuse' : 'sell',
+    told: sent.has('story'),
+    date: is('removed') ? '2027-01-25' : null,
+  })
   const R = '^\\/groups\\/([^/]+)\\/'
   const re = (rest: string) => new RegExp(`${R}${rest}$`)
   const on = (
@@ -258,6 +274,21 @@ export function roomRoutes(room: (id: string) => DemoRoom | null): Route[] {
     on('people\\/([^/]+)\\/hide', 'PUT', (r, [, , id], b) => {
       r.people[id].hidden = Boolean(b.on)
       return ok(null)
+    }),
+    on('reports', 'POST', (r, _, b) => {
+      const folded =
+        ['sell', 'money', 'privacy'].includes(String(b.reason)) && !['person', 'group'].includes(String(b.kind))
+      const said = once(`${b.kind} ${b.id}`, { folded })
+      const m = r.messages.find((x) => x.id === b.id)
+      if (said.status === 200 && m && folded) Object.assign(m, { folded: true, text: '' })
+      return said
+    }),
+    on('votes', 'POST', (_, __, b) => once(`vote ${b.person}`, { ok: true })),
+    on('case', 'GET', (r) => ok(mine(r))),
+    on('case\\/story', 'POST', (r) => {
+      if (sent.has('story')) return no('CMU0020')
+      sent.add('story')
+      return ok(mine(r))
     }),
     on('notify', 'PUT', (r, _, b) => {
       r.view.notify = Boolean(b.on)

@@ -81,6 +81,7 @@ export function Reset(props: { onBack: () => void }) {
     if (together.length) list.push(`${names(together)} 기록도 같이 지워져요`)
     if (seen.family.length)
       list.push(`가족 연결(${[names(seen.family), `${seen.family.length}명`].filter(Boolean).join(' ')})`)
+    if (seen.community) list.push('모임에서 쓴 말과 글 · 모임 이름')
     const by = account.known?.linked ? PROVIDER[account.known.provider ?? 'google'] : null
     list.push(by ? `가입(${by} 계정 연결)과 내 이름` : '내 이름')
     list.push(numbers(phones) ? '이 폰의 알람 · 설정 · 급할 때 걸 번호' : '이 폰의 알람 · 설정')

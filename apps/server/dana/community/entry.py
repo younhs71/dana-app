@@ -91,6 +91,8 @@ def conditions(db: Session, w: Who) -> list[dict]:
 
 def look(db: Session, group: CmGroup, w: Who) -> dict:
     """들어가기 전에(CM2). 부르는 쪽이 bypass 안에서 부른다"""
+    from . import guard
+
     m = member_of(db, group.id, w.person_id)
     checks = conditions(db, w)
     members, now = seats.sizes(db).get(group.id, (0, 0))
@@ -101,7 +103,7 @@ def look(db: Session, group: CmGroup, w: Who) -> dict:
         "ready": all(c["ok"] for c in checks),
         "consent": {"version": CONSENT_VERSION, "agreed": agreed(db, group.id, w.person_id)},
         "profile": profile.complete(profile.of(db, w.person_id)),
-        "status": m.status if m is not None else None,
+        "status": "banned" if guard.banned(db, w.person_id) else m.status if m is not None else None,
         "return_date": m.return_date.isoformat() if m is not None and m.return_date is not None else None,
         "members": members,
         "now": now,
@@ -120,11 +122,15 @@ def _seat_view(m: CmMember) -> dict:
 
 def join(db: Session, group: CmGroup, w: Who, consent_version: str) -> dict:
     """이대로 들어가기(CM3p): 조건을 다시 확인하고 자리를 준다. 두 번 눌러도 같은 결과"""
+    from . import guard
+
     seats.lock(db, group.id)  # 같은 사람이 두 번 눌러도 회원 줄은 하나
     m = member_of(db, group.id, w.person_id)
     if m is None or m.status not in MEMBER:  # 단계가 올라 조건이 늘어도 이미 들어온 사람은 막지 않는다
         require_ready(w)
     require_not_removed(m)
+    if guard.banned(db, w.person_id):
+        raise errors.fail(errors.CM_REMOVED, date=None)
     if consent_version != CONSENT_VERSION:
         raise errors.fail(errors.CM_CONSENT_NEEDED, version=CONSENT_VERSION)
     if not profile.complete(profile.of(db, w.person_id)):
@@ -145,20 +151,21 @@ def join(db: Session, group: CmGroup, w: Who, consent_version: str) -> dict:
     if m is None:
         m = CmMember(group_id=group.id, person_id=w.person_id)
         db.add(m)
-    m.role, m.status, m.joined_at, m.last_seen_at, m.return_date = w.role, "active", now, now, None
+    m.role, m.joined_at, m.last_seen_at, m.return_date = w.role, now, now, None
+    # 멈춘 채 나갔다 온 사람은 검토가 끝날 때까지 그대로 멈춰 있다
+    m.status = "muted" if guard.held(db, group.id, w.person_id) else "active"
     db.flush()
     seats.take(db, m)
     return _seat_view(m)
 
 
 def leave(db: Session, group_id: str, person_id: str, *, posts_too: bool = False) -> None:
-    """나가기(CM4o): 자리를 비우고 동의를 거둔 줄을 남긴다. 소개는 다른 모임에서도 쓰므로 그대로"""
+    """나가기(CM4o): 자리를 비우고 동의를 거둔 줄을 남긴다. 소개는 다른 모임에서도 쓰므로 그대로.
+    멈춘 사람이 나가도 검토는 이어진다(join이 다시 멈춘 채로 받는다)"""
     seats.lock(db, group_id)
     m = member_of(db, group_id, person_id)
     if m is None or m.status not in MEMBER:
         raise errors.fail(errors.CM_NOT_MEMBER)
-    if m.status == "muted":  # 멈춘 채 나갔다 다시 들어와 멈춤을 푸는 길을 막는다
-        raise errors.fail(errors.CM_MUTED)
     m.status, m.room_id, m.wait_at = "left", None, None
     if posts_too:
         from . import posts

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CmError, errorText } from '../../data/community/api'
+import type { Target } from '../../data/community/guard'
 import { loadProfile, type LivedCode, type MyProfile } from '../../data/community/groups'
 import { countSticker, lightRowOn, roomName, showLightRow } from '../../data/community/local'
 import {
@@ -21,6 +22,7 @@ import { AskVisit } from './AskVisit'
 import { DailyCard } from './DailyCard'
 import { Drawer, LeaveSheet, NameSheet, PeopleScreen, PromiseSheet } from './Drawer'
 import { Flow, quoteText } from './Flow'
+import { ReportSheet, VoteSheet } from './Guard'
 import { Intro } from './Intro'
 import { LightCard, LightsScreen } from './Lights'
 import { LivedScreen } from './Lived'
@@ -48,6 +50,8 @@ type Over =
   | { at: 'message'; m: RoomMessage }
   | { at: 'reacted'; id: string }
   | { at: 'person'; ref: string }
+  | { at: 'report'; target: Target }
+  | { at: 'vote'; person: RoomPerson }
 /** 무엇에 붙여 보내나 */
 type Aim =
   | { at: 'reply'; id: string; nickname: string; text: string }
@@ -105,7 +109,8 @@ export function Room(props: CmNav & { id: string }) {
 
   const name = roomName(room.group)
   const waiting = room.place !== null
-  const canWrite = room.status === 'active' && !room.read_only && room.agreed && !room.paused && !waiting
+  const canWrite =
+    room.status === 'active' && !room.read_only && !room.closed && room.agreed && !room.paused && !waiting
   const toInput = () => window.setTimeout(() => document.getElementById(INPUT)?.focus(), 0)
   const tell = (e: unknown) => setNote({ text: errorText(e), alert: true })
   const back = () => setView(null)
@@ -226,15 +231,46 @@ export function Room(props: CmNav & { id: string }) {
       tell(e)
     }
   }
-  const personSheet = over?.at === 'person' && (
-    <PersonSheet
-      groupId={id}
-      personId={over.ref}
-      onClose={() => setOver(null)}
-      changed={state.reload}
-      editMine={() => void editIntro()}
-    />
-  )
+  const guardSheet =
+    over?.at === 'report' ? (
+      <ReportSheet
+        groupId={id}
+        target={over.target}
+        fold={room.report_fold}
+        onClose={() => setOver(null)}
+        done={(words) => {
+          setOver(null)
+          setNote({ text: words })
+          void state.reload()
+        }}
+      />
+    ) : over?.at === 'vote' ? (
+      <VoteSheet
+        groupId={id}
+        person={over.person}
+        votes={room.kick_votes}
+        onClose={() => setOver(null)}
+        done={(words) => {
+          setOver(null)
+          setNote({ text: words })
+        }}
+      />
+    ) : null
+  const personSheet =
+    over?.at === 'person' ? (
+      <PersonSheet
+        groupId={id}
+        personId={over.ref}
+        onClose={() => setOver(null)}
+        changed={state.reload}
+        editMine={() => void editIntro()}
+        votes={room.kick_votes}
+        report={() => setOver({ at: 'report', target: { kind: 'person', id: over.ref } })}
+        vote={canWrite ? (person) => setOver({ at: 'vote', person }) : undefined}
+      />
+    ) : (
+      guardSheet
+    )
 
   if (view)
     switch (view.at) {
@@ -336,9 +372,11 @@ export function Room(props: CmNav & { id: string }) {
       ? '글쓰기가 잠깐 멈췄어요. 읽을 수는 있어요'
       : room.read_only
         ? '스무 살이 되어 읽기만 할 수 있어요. 어른 모임에서 만나요'
-        : room.paused
-          ? '운영팀이 대화방을 잠깐 멈췄어요'
-          : null
+        : room.closed
+          ? '운영팀이 이 모임을 닫았어요. 읽을 수는 있어요'
+          : room.paused
+            ? '운영팀이 대화방을 잠깐 멈췄어요'
+            : null
   const bottom = waiting ? undefined : (
     <div className="cm-bottom">
       {note && (
@@ -541,7 +579,8 @@ export function Room(props: CmNav & { id: string }) {
             } else if (to === 'people') {
               setOver(null)
               setView({ at: 'people' })
-            } else setOver({ at: to })
+            } else if (to === 'report') setOver({ at: 'report', target: { kind: 'group', id } })
+            else setOver({ at: to })
           }}
         />
       )}
@@ -594,6 +633,8 @@ export function Room(props: CmNav & { id: string }) {
           reacted={() => setOver({ at: 'reacted', id: over.m.id })}
           write={() => write(over.m)}
           asked={() => setNote({ text: '부탁했어요' })}
+          report={() => setOver({ at: 'report', target: { kind: 'message', id: over.m.id } })}
+          vote={() => over.m.who && setOver({ at: 'vote', person: people[over.m.who] })}
           askVisit={
             visitAsk
               ? () => {

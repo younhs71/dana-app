@@ -64,9 +64,13 @@ from . import auto  # noqa: E402
 router.include_router(auto.router)
 
 # 모임(COM-1, ADM-CMA3 · CMA8): 병 목록 · 모임 범위 · 거를 낱말 · 설정값 · 스위치
-from . import community  # noqa: E402
+from . import community, community_ops, community_write  # noqa: E402
 
 router.include_router(community.router)
+# COM-5: 운영 한 장 · 모임 · 살펴보기 · 검토(CMAH · CMA5 · CMA2 · CMA1)
+router.include_router(community_ops.router)
+# 안내 · 오늘의 질문 · 고른 글 · 이모티콘 · 찾는 말(CMA4 · CMA6 · CMA7)
+router.include_router(community_write.router)
 
 # 아픈 곳 고르기(N11 '아픈 곳 말'): 말 사전 · 병에 이은 말
 from . import places as places_admin  # noqa: E402

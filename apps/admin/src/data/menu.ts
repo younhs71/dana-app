@@ -20,12 +20,12 @@ export const MENU: MenuItem[] = [
   { key: 'banners', label: '홈·배너', tier: 'P0·P1', path: '/banners', title: '홈 · 배너' },
   // 희성님 12/20: 온톨로지 '구조 그래프'(데이터 구조·약 흐름·개념·리니지·추적) — 와이어프레임에 없는 개선 메뉴
   { key: 'graph', label: '구조 그래프', tier: 'P0', path: '/graph', title: '구조 그래프' },
-  // 같은 병 모임(관리자 와이어프레임 v4.3 ⑯, COM-1): 병 목록 · 금칙어와 설정값부터. 와이어프레임처럼 맨 아래
-  { key: 'community', label: '모임', tier: 'P0', path: '/community', title: '모임' },
+  // 같은 병 모임(관리자 와이어프레임 v4.3 ⑯, COM-1): 와이어프레임처럼 맨 아래. 누르면 운영 한 장(CMAH)
+  { key: 'community', label: '모임', tier: 'P0', path: '/community/today', title: '모임' },
 ]
 
 /** 주소 → 지금 메뉴(첫 마디로 찾고, 모르는 주소는 상태판) */
 export function menuOf(pathname: string): MenuItem {
-  const first = '/' + (pathname.split('/')[1] ?? '')
-  return MENU.find((m) => m.path === first && m.tier !== 'P1') ?? MENU[0]
+  const first = pathname.split('/')[1] ?? ''
+  return MENU.find((m) => m.path.split('/')[1] === first && m.tier !== 'P1') ?? MENU[0]
 }

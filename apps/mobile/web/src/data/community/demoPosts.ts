@@ -79,6 +79,7 @@ export function demoPosts(r: DemoRoom, is: (w: string) => boolean): DemoPosts {
       who: p,
       thread: [],
       can_write: r.view.status === 'active' && !r.view.read_only,
+      report_fold: r.view.report_fold,
       band: r.view.group.band,
     }
   }

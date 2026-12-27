@@ -62,6 +62,7 @@ def write(gid: uuid.UUID, body: NewPostIn, actor: Open, db: Db) -> dict:
         actor,
         db,
         lambda w: posts.write(db, str(gid), w, post_id=str(body.id), draft=body.draft(), from_message=src),
+        gid,
     )
 
 
@@ -72,7 +73,7 @@ def one(gid: uuid.UUID, pid: uuid.UUID, actor: Open, db: Db) -> dict:
 
 @router.put("/posts/{pid}")
 def edit(gid: uuid.UUID, pid: uuid.UUID, body: PostIn, actor: Open, db: Db) -> dict:
-    return _do(actor, db, lambda w: posts.edit(db, str(gid), w, str(pid), body.draft()))
+    return _do(actor, db, lambda w: posts.edit(db, str(gid), w, str(pid), body.draft()), gid)
 
 
 @router.delete("/posts/{pid}", status_code=204)
@@ -108,6 +109,7 @@ def reply(gid: uuid.UUID, pid: uuid.UUID, body: CommentIn, actor: Open, db: Db) 
         actor,
         db,
         lambda w: posts.reply(db, str(gid), w, str(pid), comment_id=str(body.id), text=body.text, parent=up),
+        gid,
     )
 
 

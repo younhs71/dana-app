@@ -12,8 +12,10 @@ from sqlalchemy.orm import Session
 
 from .. import crypto, errors, knobs, rows
 from ..models import CmBoard, CmBoardCondition, CmCondition, CmGroup, CmMember, CmRequest
-from . import entry, filter, profile, seats, stage, talk
+from . import entry, filter, guard, profile, seats, stage, talk
 from .people import Who
+
+_SHUT = {"status": "banned", "seated": False, "unread": 0, "read_only": True, "return_date": None}
 
 
 def listing(db: Session, w: Who) -> dict:
@@ -39,8 +41,10 @@ def listing(db: Session, w: Who) -> dict:
         sa.select(CmGroup, CmBoard.ord)
         .join(CmBoard, CmBoard.id == CmGroup.board_id)
         .where(
-            CmGroup.status.in_(("open", "ready")),
-            sa.or_(sa.and_(CmGroup.age_band == w.sees, CmGroup.kind.in_(kinds)), CmGroup.id.in_(kept)),
+            sa.or_(
+                sa.and_(CmGroup.status != "closed", CmGroup.age_band == w.sees, CmGroup.kind.in_(kinds)),
+                CmGroup.id.in_(kept),  # 닫은 모임도 들어와 있던 사람은 읽을 수 있다
+            ),
         )
         .order_by(sa.case((CmGroup.kind == "all", 0), else_=1), CmBoard.ord, CmGroup.name)
     ).all()
@@ -51,6 +55,7 @@ def listing(db: Session, w: Who) -> dict:
     unread = talk.unread(db, w)
     wants = _wants(db)
     my_wants = {r.group_id for r in _my_wants(db, w.person_id)}
+    shut = guard.banned(db, w.person_id)  # 다시 못 들어오게 된 계정은 새로 가입해도
     for g, order in groups:
         m = mine.get(g.id)
         is_open = g.status == "open"
@@ -62,20 +67,20 @@ def listing(db: Session, w: Who) -> dict:
                 "kind": g.kind,
                 "name": g.name,
                 "conditions": scope.get(g.board_id, []),
-                "status": g.status,
+                "status": "open" if g.status == "closed" else g.status,
                 "order": order,
                 "want": {"count": wants.get(g.id, 0), "mine": g.id in my_wants},
                 "members": n,
                 "now": now,
                 "full": is_open and seats.is_full(db, g.id),
                 "waiting": len(seats.waiting(db, g.id)),
-                "mine": None
+                "mine": (_SHUT if shut else None)
                 if m is None or m.status == "left"
                 else {
                     "status": m.status,
                     "seated": m.room_id is not None,
                     "unread": unread.get(g.id, 0),
-                    "read_only": talk.aged_out(g, w),
+                    "read_only": talk.read_only(g, w),
                     "return_date": m.return_date.isoformat() if m.return_date is not None else None,
                 },
             }

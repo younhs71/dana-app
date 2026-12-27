@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from ... import errors, history, knobs
 from ...access import bypass
 from ...community import codes, conditions, filter, gate, stage
+from ...community.people import SEOUL
 from ...db import get_db
 from ...models import (
     AdminSetting,
@@ -412,14 +413,10 @@ class OpenIn(BaseModel):
     kinds: list[Literal["patient", "family", "peer"]] = Field(default=["patient", "family"], max_length=3)
 
 
-@router.post("/boards/{bid}/open")
-def open_groups(bid: str, body: OpenIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
-    """고른 모임을 연다(대화방 하나씩). 스위치 cm_open(또래는 cm_peer)이 꺼져 있으면 시험 가구에만 보인다"""
-    b = _get(db, CmBoard, bid)
-    if db.scalar(sa.select(CmBoardCondition.condition_id).where(CmBoardCondition.board_id == b.id).limit(1)) is None:
-        raise errors.fail(errors.ADMIN_CM_BAD)
+def open_kinds(db: Session, b: CmBoard, kinds: list[str]) -> list[str]:
+    """이 범위의 모임을 열고(대화방 하나씩) 기다리던 '알림 받기' 줄을 마친다. 연 모임 번호를 돌려준다"""
     opened: list[str] = []
-    for kind in dict.fromkeys(body.kinds):
+    for kind in dict.fromkeys(kinds):
         band = "teen" if kind == PEER else "adult"
         g = db.scalar(sa.select(CmGroup).where(CmGroup.board_id == b.id, CmGroup.kind == kind))
         if g is None:
@@ -439,6 +436,16 @@ def open_groups(bid: str, body: OpenIn, admin: Admin = Depends(current_admin), d
             .values(status="opened", answered_at=history.now())
         )
         db.flush()
+    return opened
+
+
+@router.post("/boards/{bid}/open")
+def open_groups(bid: str, body: OpenIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """고른 모임을 연다(대화방 하나씩). 스위치 cm_open(또래는 cm_peer)이 꺼져 있으면 시험 가구에만 보인다"""
+    b = _get(db, CmBoard, bid)
+    if db.scalar(sa.select(CmBoardCondition.condition_id).where(CmBoardCondition.board_id == b.id).limit(1)) is None:
+        raise errors.fail(errors.ADMIN_CM_BAD)
+    open_kinds(db, b, list(body.kinds))
     return _done(db, admin, "cm_group_open", b.name, body.reason)
 
 
@@ -513,6 +520,15 @@ def try_words(body: TryIn, _: Admin = Depends(current_admin), db: Session = Depe
     return {"hits": [{"kind": h.kind, "by": h.by, "word": h.word} for h in filter.check(db, body.text)]}
 
 
+def change_stage(db: Session, admin: Admin, to: int, reason: str) -> None:
+    here = stage.now(db)
+    c = stage.change(db, to, reason)
+    said = f"운영 단계 {here}→{to}"
+    if to > here:
+        said += f" · {c.apply_at.astimezone(SEOUL):%m/%d}부터 · 법률 검토 확인"
+    record(db, admin, action="cm_stage", target=said, reason=reason, ok=True)
+
+
 class KnobIn(BaseModel):
     value: int
     reason: str = Field(default="", max_length=500)
@@ -538,6 +554,10 @@ def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: 
         raise errors.fail(errors.ADMIN_CM_LEGAL)
     if not body.confirm:
         raise errors.fail(errors.ADMIN_CM_NEED_CONFIRM, before=now, after=body.value)
+    if is_stage:  # 운영 한 장의 '단계 올리기'와 같은 길: 올리기는 예약, 내리기는 바로
+        change_stage(db, admin, body.value, body.reason)
+        db.commit()
+        return _guard(db)
     row = db.get(AdminSetting, key)
     if row is None:
         row = AdminSetting(key=key, value=str(body.value))
@@ -546,9 +566,7 @@ def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: 
     row.updated_by = admin.id
     row.updated_at = history.now()
     said = f"{k.label} {now}→{body.value}"
-    if is_stage:  # 단계를 바꾸면 따로 고쳐 둔 값은 지우고 그 단계의 값으로
-        db.execute(sa.delete(AdminSetting).where(AdminSetting.key.in_(stage.KEYS)))
-    if (switch and body.value) or up:
+    if switch and body.value:
         said += " · 법률 검토 확인"
     record(
         db,
