@@ -123,7 +123,7 @@ const toO03 = async () => {
   await click('다음')
   await click('다음')
 }
-await branch('O00r', async () => {
+await branch('O00r · O00rs', async () => {
   // 까닭은 서버가 DEV0003과 함께 알려 준 것(WDR-1). 날짜는 고정
   await page.evaluate(() =>
     localStorage.setItem(
@@ -131,8 +131,10 @@ await branch('O00r', async () => {
       '{"reason":"account","at":"2026-12-01T09:30:00Z","new_phone":"Galaxy S26 Ultra","provider":"kakao"}',
     ),
   )
-  await fresh()
+  await fresh('&album=3')
   await shot('O00r')
+  await page.getByTestId('O00r-next').click()
+  await shot('O00rs')
   await page.evaluate(() => localStorage.removeItem('dana.revoked'))
 })
 // 명세 v4.81: 앱/프로필 초기화를 끝낸 폰의 첫 화면

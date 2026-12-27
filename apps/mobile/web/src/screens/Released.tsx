@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import emblem from '../assets/intro/O10_emblem@2x.png'
 import { dayTime } from '../app/time'
 import type { Released } from '../data/revoked'
 import { Next, Screen } from '../ui/kit'
+import { AlbumAsk, AlbumRows, useAlbumLeft } from './ReleasedAlbum'
 
 /** 까닭별 큰 글자 · 아래 글(명세 v4.106 '이전 폰이 서버에 닿을 때') */
 const OFF = '약 알람도 꺼졌어요.'
@@ -20,9 +22,17 @@ export function ReleasedPhone(props: { why: Released; onDone: () => void | Promi
   const { why } = props
   const [q, body] = WORDS[why.reason ?? ''] ?? UNKNOWN
   const moved = why.reason === 'account' || why.reason === 'transfer'
+  const { left, read } = useAlbumLeft()
+  const [ask, setAsk] = useState<'finish' | 'delete' | null>(null)
+  // [확인]: 새 폰으로 옮겼는데 앨범을 아직 안 보냈으면 한 번 알린다(O00rs)
+  const done = async () => {
+    const now = moved ? await read() : null
+    if (now && !now.sent) setAsk('finish')
+    else await props.onDone()
+  }
   const when = [why.at ? dayTime(why.at) : '', moved ? why.new_phone : ''].filter(Boolean).join(' · ')
   return (
-    <Screen className="intro" title="" footer={<Next label="확인" onClick={props.onDone} />}>
+    <Screen className="intro" title="" footer={<Next label="확인" onClick={done} />}>
       <div className="released-head">
         <img src={emblem} alt="" aria-hidden />
         <p className="q big">{q}</p>
@@ -35,6 +45,7 @@ export function ReleasedPhone(props: { why: Released; onDone: () => void | Promi
       <p className="why lead" data-testid="O00r-note">
         {body}
       </p>
+      {left && <AlbumRows count={left.count} moved={moved} onDelete={() => setAsk('delete')} />}
       <p className="notice-box">이 폰에서 더 쓰지 않으면 다나 앱을 삭제해 주세요.</p>
       {why.reason === 'account' && (
         <p className="notice-box" data-testid="O00r-password">
@@ -42,6 +53,22 @@ export function ReleasedPhone(props: { why: Released; onDone: () => void | Promi
           {why.provider === 'kakao' ? '카카오' : why.provider === 'google' ? 'Google' : '가입한 계정의'} 비밀번호를 바꿔
           주세요.
         </p>
+      )}
+      {ask && left && (
+        <AlbumAsk
+          why={ask}
+          left={left}
+          moved={moved}
+          onClose={() => {
+            setAsk(null)
+            void read()
+          }}
+          onFinish={() => void props.onDone()}
+          onDeleted={() => {
+            setAsk(null)
+            void read()
+          }}
+        />
       )}
     </Screen>
   )

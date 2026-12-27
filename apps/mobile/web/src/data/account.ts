@@ -174,6 +174,7 @@ export function serverAccount(call: Call): Account {
       const f = await send<Found>('POST', '/v1/identity/restore/preview', {
         id_token,
         ...(switchTo ? { switch: true } : {}),
+        ...((await appFeatures())?.kakaoReauth ? { can_reauth: true } : {}),
       })
       return f.found === 'record' ? { ...f, provider: providerOf(id_token) } : f
     },

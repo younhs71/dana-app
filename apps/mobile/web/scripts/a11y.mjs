@@ -251,7 +251,7 @@ await click('다음')
 await scan('O03a')
 await click('이전 폰이 없어요')
 await scan('O03b')
-await click('처음부터 시작하기')
+await page.getByTestId('O03b-first').click()
 await click('초대를 받았어요')
 await scan('OG2')
 

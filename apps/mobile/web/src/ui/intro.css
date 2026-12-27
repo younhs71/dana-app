@@ -965,6 +965,16 @@
 .released-head .q {
   margin: var(--s-3) 0 0;
 }
+.released-rows .title small {
+  font-size: var(--t-cap);
+  line-height: var(--lh);
+}
+.released-act {
+  flex: none;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+  font-weight: var(--w-bold);
+}
 /* 예전 기록 카드(O03r · O03r2g) · 이어 쓰기 전 주의(O03r2) */
 .old-record p {
   margin: 0;

@@ -63,6 +63,10 @@ export interface DanaCorePlugin {
     kakao?: boolean
     /** IDN-2(5판): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않음(syncNow().lost) */
     lostGuard?: boolean
+    /** 카카오계정 창에서 비밀번호를 다시 묻는 kakaoReauth가 있는 APK */
+    kakaoReauth?: boolean
+    /** 풀린 까닭 released() · releasedSeen()이 있는 APK */
+    released?: boolean
   }>
   /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
@@ -170,8 +174,12 @@ export interface DanaCorePlugin {
   kakaoSignIn(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
   /** 카카오 쪽 연결 끊기(카카오톡 '연결된 서비스'에서 사라짐) */
   kakaoUnlink(): Promise<void>
-  /** 카카오계정 창에서 비밀번호를 다시 확인(브리지 6판부터). 돌려주는 모양은 kakaoSignIn과 같다 */
+  /** 카카오계정 창에서 비밀번호를 다시 확인(appInfo().kakaoReauth일 때만). 돌려주는 모양은 kakaoSignIn과 같다 */
   kakaoReauth(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
+  /** 이 폰이 풀린 까닭 · 때 · 새 폰(appInfo().released일 때만). 화면이 꺼진 사이에 비워진 폰도 안다 */
+  released(): Promise<{ why: Record<string, unknown> | null }>
+  /** 까닭 화면에서 [확인]을 누름 */
+  releasedSeen(): Promise<unknown>
   /** 연결 끊기(X7g) 뒤 폰의 자동 선택 상태 지우기 */
   accountSignOut(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */

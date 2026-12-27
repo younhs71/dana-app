@@ -5,7 +5,7 @@
  */
 import { rememberedMe } from '../app/myself'
 import { knownAccount, type Provider } from './account'
-import { resetHolding } from './resetMark'
+import { clearPhoneKeys, resetHolding } from './resetMark'
 
 export type Released = {
   /** transfer 번호 · QR로 옮김 / account 계정으로 이어받음 / erase 탈퇴 / guardian · idle · admin / unknown */
@@ -56,6 +56,20 @@ export function markRevoked(answer?: Record<string, unknown> | null): void {
     // 저장 못 해도 이번 실행에서는 알린다
   }
   if (!was) listeners.forEach((f) => f())
+}
+
+/**
+ * 풀린 폰의 화면 저장소도 비운다(명세 '이전 폰에서 지우는 것'): 글자 크기 · 색, 프로필 사진, 못 보낸 문의, 이 폰의 나.
+ * 까닭만 남긴다
+ */
+export function sweepReleased(): void {
+  const why = raw()
+  clearPhoneKeys()
+  try {
+    if (why) localStorage.setItem(KEY, why)
+  } catch {
+    /* 없음 */
+  }
 }
 
 export function clearRevoked(): void {
