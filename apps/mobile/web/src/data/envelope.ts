@@ -483,8 +483,11 @@ const PREFIX = /(?:^|\s)[-|.·']?(?:[A-Z]?\d{6,}\s*)?\(\s*약\s*\)\s*|(?:^|\s)[A
 // 처방전은 '약이름 정 [함량]'처럼 제형 앞을 띄워 쓴다 → 붙여서 찾는다
 const SPACED_FORM = new RegExp(`([가-힣A-Za-z0-9])\\s(${FORMS.join('|')})(?=\\s*[\\[(\\d]|\\s*$)`, 'g')
 
+// D-1226-44 실기기 줄: 좁은 칸에서 단위 끝 글자가 다음 줄로 넘어가 '650밀리그'로 끝남 → 함량을 통째로 버렸다
+const CUT_UNIT = /(\d\s*)밀리그(?![램람])/g
+
 function cleanBody(text: string): string {
-  return text.replace(PREFIX, ' ').replace(SPACED_FORM, '$1$2')
+  return text.replace(PREFIX, ' ').replace(SPACED_FORM, '$1$2').replace(CUT_UNIT, '$1밀리그램')
 }
 
 // 설명 글에서 제형 끝말로 끝나 약 이름처럼 보이는 조각('필름코팅정' 오인식, '혈액')
