@@ -9,6 +9,7 @@ import { josa } from '../app/josa'
 import type { Dose, Row } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
 import { todayIso, type AnswerOpts } from '../data/store'
+import { movePending } from '../data/transfers'
 import { earlyMs, minutesLabel, snoozeDefault, useSetting } from '../data/settings'
 import { ICONS, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
@@ -17,10 +18,16 @@ import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
 import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Partial'
 
+/** 아직 한 번도 못 읽은 회차 목록. 폰 DB 읽기는 받기(서버)와 한 줄에 서므로 이어 쓴 직후에는 수십 초 걸릴 수 있다 */
+const UNREAD: Dose[] = []
+const NONE: Dose[] = []
+/** 약이 있는지 아직 모르는가: 못 읽었거나, 이어 쓴 기록을 받는 중이라 비어 있다. 이때 '약이 없어요' · 0/0으로 말하지 않는다 */
+export const dosesUnknown = (doses: Dose[]) => doses === UNREAD || (doses.length === 0 && movePending())
+
 /** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시 */
 export function useDoses(date?: string): Dose[] {
   const { store, person, tick } = useApp()
-  const [doses, setDoses] = useState<Dose[]>([])
+  const [doses, setDoses] = useState<Dose[]>(UNREAD)
   // D-101: 약 · 일정이 바뀌면(이 폰에서 넣었든 받아 왔든) 다시 센다
   const plan = useRows('dose_schedule', person ? { person_id: person } : null)
   const planKey = plan.map((r) => `${r.id}:${r.version ?? ''}:${r.deleted_at ?? ''}`).join(',')
@@ -60,7 +67,9 @@ export function useDoses(date?: string): Dose[] {
             timer = setTimeout(() => void load(fail, empty + 1), waits[empty + 1])
         })
         .catch(() => {
-          if (live && fail < waits.length) timer = setTimeout(() => void load(fail + 1, empty), waits[fail])
+          if (!live) return
+          if (fail < waits.length) timer = setTimeout(() => void load(fail + 1, empty), waits[fail])
+          else setDoses((d) => (d === UNREAD ? [] : d))
         })
     void load(0, 0)
     return () => {
@@ -68,7 +77,8 @@ export function useDoses(date?: string): Dose[] {
       if (timer) clearTimeout(timer)
     }
   }, [store, person, date, day, tick, planKey, again, livePlan])
-  return doses
+  // 볼 사람이 없으면 읽을 것도 없다(못 읽은 것이 아님)
+  return !person && doses === UNREAD ? NONE : doses
 }
 
 export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>>): string {
