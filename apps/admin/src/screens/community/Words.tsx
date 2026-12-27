@@ -61,7 +61,7 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
         <div className="a-warnbox">
           {k.switch
             ? '켜면 실제 사용자에게 바로 보여요. 끈 동안에는 시험 가구만 써요.'
-            : '단계를 올리면 규칙이 한꺼번에 바뀌고, 따로 고친 값은 지워져요.'}
+            : '저장하면 안내가 먼저 나가고, 정해 둔 날 뒤에 규칙이 한꺼번에 바뀌어요. 따로 고친 값은 그때 지워져요.'}
           <label className="a-field a-field-row">
             <input type="checkbox" checked={legal} onChange={(e) => setLegal(e.target.checked)} /> 법률 검토를 마쳤어요
           </label>

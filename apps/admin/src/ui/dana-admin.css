@@ -1579,7 +1579,7 @@ a.a-btn-plain {
   background: var(--a-bad-soft);
 }
 .a-table tr.is-off-row td {
-  color: var(--a-mute);
+  color: var(--a-sub);
 }
 .a-mute-cell {
   color: var(--a-sub);
@@ -1995,4 +1995,54 @@ a.a-btn-plain {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* ── 모임 운영(COM-5, ⑯) ── */
+.a-step-card {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-r);
+  font-size: var(--a-t-sm);
+}
+.a-step-card b {
+  font-size: var(--a-t-lg);
+}
+.a-step-card.is-on {
+  border-color: var(--a-ink);
+  background: var(--a-ink);
+  color: var(--a-on-acc);
+}
+.a-line-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.a-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--a-h-44);
+  border-top: 1px solid var(--a-line-soft);
+}
+.a-pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.a-sticker {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+}
+.a-table .a-chip {
+  white-space: nowrap;
+}
+.a-col-wide {
+  flex-grow: 2.2;
 }

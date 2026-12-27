@@ -17,9 +17,32 @@ async function openQuestions() {
   }
 }
 
+/** 모임에서 지금 봐야 할 것: 급한 낱말이나 글쓰기가 멈춘 사람. 말의 내용은 알림에 싣지 않는다 */
+async function communityCalls() {
+  try {
+    const r = await fetch('/admin/api/community/watch', { credentials: 'same-origin' })
+    if (!r.ok) return 0
+    const body = await r.json()
+    return (body.rooms || []).filter((x) => x.state === 'urgent').length
+  } catch {
+    return 0
+  }
+}
+
 self.addEventListener('push', (e) => {
   e.waitUntil(
-    openQuestions().then((open) => {
+    Promise.all([openQuestions(), communityCalls()]).then(async ([open, rooms]) => {
+      if (rooms) {
+        await self.registration.showNotification('모임을 살펴봐 주세요', {
+          body: `급한 신호가 있는 대화방 ${rooms}곳`,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: 'dana-community',
+          renotify: true,
+          data: { url: '/community/today' },
+        })
+        if (!open.length) return
+      }
       const first = open[0]
       const title = first ? `❓ 결정 필요: 오류 신고 ${first.ref_no || ''}`.trim() : '다나 운영 알림'
       const body = first
