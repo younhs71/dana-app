@@ -25,8 +25,16 @@ object DosePlanner {
         val repeatN: Int? = null,
         val repeatWeekdays: Int? = null,
         val repeatDayFrom: Int? = null,
-        val repeatDayTo: Int? = null
-    )
+        val repeatDayTo: Int? = null,
+        /** D-1226-54: 그날 든 약들의 묶음(먹는 중인 것만). 비면 일정의 묶음 */
+        val owners: List<String> = emptyList()
+    ) {
+        /** 쉬지 않는 약의 묶음. 일정의 묶음이 남아 있으면 그것 */
+        fun askBundle(pauses: List<Pause>, date: LocalDate): String? {
+            val ask = owners.ifEmpty { listOf(bundleId) }.filter { o -> pauses.none { paused(it, o, date) } }
+            return if (bundleId in ask) bundleId else ask.firstOrNull()
+        }
+    }
 
     /** 알림 쉬기(M10): bundleId가 null이면 모든 약. starts~ends(그날 포함)에는 회차를 만들지 않는다 */
     data class Pause(val bundleId: String?, val startsOn: LocalDate, val endsOn: LocalDate)
@@ -70,7 +78,7 @@ object DosePlanner {
         timePauses: List<TimePause> = emptyList()
     ): List<Occurrence> = schedules
         .filter { !date.isBefore(it.startsOn) && (it.endsOn == null || !date.isAfter(it.endsOn)) }
-        .filter { s -> pauses.none { paused(it, s.bundleId, date) } && runsOn(s, date) }
+        .filter { s -> s.askBundle(pauses, date) != null && runsOn(s, date) }
         .filter { s -> timePauses.none { paused(it, s, date) } }
         .mapNotNull { s ->
             val at = s.fixedTime ?: s.slot?.let { lifeTime[it] ?: DEFAULT_LIFE_TIME[it] } ?: return@mapNotNull null
@@ -78,7 +86,7 @@ object DosePlanner {
             Occurrence(
                 id = Convert.occurrenceId(s.id, date.toString()),
                 scheduleId = s.id,
-                bundleId = s.bundleId,
+                bundleId = s.askBundle(pauses, date) ?: s.bundleId,
                 localDate = date,
                 plannedAtMillis = date.atTime(at).atZone(zone).toInstant().toEpochMilli(),
                 slot = s.slot,

@@ -102,11 +102,37 @@ class DoseRepo(private val d: DanaDb) {
         arrayOf(person, "recheck:$record:$k", "recheck:$record:done")
     ).use { it.moveToFirst() && it.getInt(0) == 0 }
 
-    fun schedules(person: String): List<DosePlanner.Schedule> = d.db.query(
+    /** D-1226-54: 일정 → 그날 든 약들의 묶음(서버 plan._owners · 화면 ownersOn과 같은 규칙) */
+    private fun owners(person: String, date: LocalDate): Map<String, List<String>> = d.db.query(
+        "SELECT i.schedule_id, m.bundle_id FROM schedule_item i JOIN medication m ON m.id = i.medication_id " +
+            "WHERE i.person_id = ? AND i.deleted_at IS NULL AND m.deleted_at IS NULL " +
+            "AND (i.starts_date IS NULL OR i.starts_date <= ?) AND (i.ends_date IS NULL OR i.ends_date >= ?) " +
+            "AND (m.ends_date IS NULL OR m.ends_date >= ?) ORDER BY m.bundle_id",
+        arrayOf(person, date.toString(), date.toString(), date.toString())
+    ).use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }
+            .groupBy({ it.first }, { it.second })
+    }
+
+    private fun activeBundles(person: String): Set<String> = d.db.query(
+        "SELECT id FROM med_bundle WHERE person_id = ? AND deleted_at IS NULL AND status = 'active'",
+        arrayOf(person)
+    ).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
+
+    /** 그날 물을 수 있는 일정: 먹는 중인 묶음의 약이 하나라도 든 것 */
+    fun schedules(person: String, date: LocalDate): List<DosePlanner.Schedule> {
+        val owners = owners(person, date)
+        val active = activeBundles(person)
+        return allSchedules(person).mapNotNull { s ->
+            val mine = (owners[s.id] ?: listOf(s.bundleId)).distinct().filter { it in active }
+            if (mine.isEmpty()) null else s.copy(owners = mine)
+        }
+    }
+
+    private fun allSchedules(person: String): List<DosePlanner.Schedule> = d.db.query(
         "SELECT s.id, s.bundle_id, s.slot, s.fixed_time, s.alert_mode, s.starts_date, s.ends_date, " +
             "s.repeat_kind, s.repeat_n, s.repeat_weekdays, s.repeat_day_from, s.repeat_day_to FROM dose_schedule s " +
-            "JOIN med_bundle b ON b.id = s.bundle_id " +
-            "WHERE s.person_id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL AND b.status = 'active'",
+            "WHERE s.person_id = ? AND s.deleted_at IS NULL",
         arrayOf(person)
     ).use { c ->
         generateSequence { if (c.moveToNext()) c else null }.map {
@@ -251,7 +277,7 @@ class DoseRepo(private val d: DanaDb) {
     fun plan(person: String, date: LocalDate): List<DosePlanner.Occurrence> = DosePlanner.plan(
         date,
         zone(person),
-        schedules(person),
+        schedules(person, date),
         lifeTime(person, date),
         busy(person),
         pauses(person),

@@ -1,5 +1,6 @@
 import { writeLine } from '../data/recordLines'
 import { liveItems } from '../data/medDraft'
+import { askedItems } from '../data/medPeriod'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
@@ -102,7 +103,10 @@ export function useTwinName(dose: Dose, meds: { name: string }[]): string {
 export function useDoseLine(d: Dose | undefined, amount = true): string {
   const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
   const meds = useRows('medication', d ? {} : null) // D-1226-53: 묶음이 다른 약도 같은 일정에 있다
-  const items = d ? liveItems(all, meds, d.plannedAt.slice(0, 10)) : all
+  const bundles = useRows('med_bundle', d ? {} : null)
+  const pauses = useRows('med_pause', d ? {} : null)
+  const day = d?.plannedAt.slice(0, 10) ?? ''
+  const items = d ? askedItems(liveItems(all, meds, day), meds, bundles, pauses, day) : all
   if (!d || items.length === 0) return ''
   const amounts = items.map((i) => {
     const m = meds.find((x) => x.id === i.medication_id)
