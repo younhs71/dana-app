@@ -25,6 +25,7 @@ import { Messages } from '../screens/ops/Messages'
 import { Notices } from '../screens/ops/Notices'
 import { Graph } from '../screens/ops/Graph'
 import { Conditions } from '../screens/community/Conditions'
+import { Codes } from '../screens/community/Codes'
 import { Words } from '../screens/community/Words'
 import { Nav } from './Nav'
 
@@ -51,8 +52,12 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   if (parts[0] === 'notices') return <Notices go={go} />
   if (parts[0] === 'banners') return <Banners go={go} />
   if (parts[0] === 'graph') return <Graph go={go} />
-  // 모임(COM-1): CMA3 병 목록 · CMA8 금칙어 · 설정값
-  if (parts[0] === 'community') return parts[1] === 'guard' ? <Words go={go} /> : <Conditions go={go} />
+  // 모임: CMA3 병 목록 · CMAC 병 이름과 코드 잇기 · CMA8 금칙어 · 설정값
+  if (parts[0] === 'community') {
+    if (parts[1] === 'guard') return <Words go={go} />
+    if (parts[1] === 'codes') return <Codes id={parts[2] ?? null} go={go} />
+    return <Conditions go={go} />
+  }
   if (parts[0] === 'support') return <Support path={pathname} go={go} />
   // A2 대화 스튜디오: S1 지도 · S2 빌더(목록 · 한 장) · S3 시뮬레이터 · S4 캠페인 · ①-4 SC10 재시험
   if (parts[0] === 'studio') {

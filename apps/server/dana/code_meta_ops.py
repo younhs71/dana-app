@@ -84,6 +84,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("cm_condition_set", "모임 병 목록 고침"),
             ("cm_condition_merge", "모임 병 합침"),
             ("cm_condition_import", "모임 병 목록 올림"),
+            ("cm_condition_code", "모임 병 코드 이음 · 뗌"),
             ("cm_board_set", "모임이 보일 병 정함"),
             ("cm_group_open", "모임 엶"),
             ("cm_word_add", "모임 거를 낱말 더함"),

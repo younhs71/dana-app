@@ -24,8 +24,29 @@ export type CondGroupIn = {
 }
 export type CondGroup = CondGroupIn & { id: string }
 
-export type ConditionIn = { name: string; group_ids: string[]; aliases: string[]; published: boolean }
-export type Condition = ConditionIn & { id: string; merged_into: string | null; waiting: number }
+/** 고르는 이름 = 묶음 목록에 보임, 찾기 전용 = 이름으로 찾을 때만 나옴 */
+export type Usage = 'pick' | 'search'
+export type Grade = 1 | 2 | 3
+export type ConditionIn = {
+  name: string
+  group_ids: string[]
+  /** 같은 말(이 병 하나를 뜻함) */
+  aliases: string[]
+  /** 넓은 말(여러 병을 뜻해 후보로만 보임) */
+  broad: string[]
+  usage: Usage
+  /** 운영팀이 고른 등급. 이어진 코드가 있으면 코드가 먼저 */
+  grade: Grade | null
+  official_url: string
+  published: boolean
+}
+export type Condition = ConditionIn & {
+  id: string
+  merged_into: string | null
+  waiting: number
+  first_by_code: boolean
+  codes: number
+}
 
 export type BoardIn = { name: string; conditions: { condition_id: string; care: Care }[] }
 export type Board = BoardIn & {
@@ -33,7 +54,13 @@ export type Board = BoardIn & {
   groups: { id: string; kind: string; name: string; status: 'ready' | 'open' | 'closed' }[]
 }
 
-export type Lists = { groups: CondGroup[]; conditions: Condition[]; boards: Board[] }
+export type RefSource = 'disease' | 'rare'
+/** 기준 표를 실었는지: 줄 수와 파일 날짜 */
+export type Refs = Record<RefSource, { rows: number; date: string }>
+export type Lists = { groups: CondGroup[]; conditions: Condition[]; boards: Board[]; refs: Refs }
+
+export type RefCode = { source: RefSource; code: string; name: string; special: string; gone?: boolean }
+export type Codes = { linked: RefCode[]; candidates: RefCode[] }
 export type ImportResult = { rows: number; groups: number; conditions: number; links: number; aliases: number }
 
 export const getLists = () => call<Lists>('/community/conditions')
@@ -43,6 +70,9 @@ export const saveCondition = (id: string | null, b: ConditionIn) =>
   call<Lists>(id ? at('conditions', id) : '/community/conditions', send(id ? 'PUT' : 'POST', b))
 export const mergeCondition = (id: string, into: string, reason: string) =>
   call<Lists>(at('conditions', id, '/merge'), send('POST', { into, reason }))
+export const getCodes = (id: string) => call<Codes>(at('conditions', id, '/codes'))
+export const setCode = (id: string, c: { source: RefSource; code: string }, on: boolean) =>
+  call<Codes & { lists: Lists }>(at('conditions', id, '/codes'), send('PUT', { source: c.source, code: c.code, on }))
 export const importConditions = (csv: string, dry_run: boolean) =>
   call<{ result: ImportResult } & Partial<Lists>>('/community/conditions/import', send('POST', { csv, dry_run }))
 export const saveBoard = (id: string | null, b: BoardIn) =>

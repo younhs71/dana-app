@@ -440,6 +440,20 @@
   color: var(--text-sub);
   opacity: 1;
 }
+.cm-search .cm-tap {
+  margin-right: -14px;
+  font-size: var(--t-head);
+}
+.cm-search input::-webkit-search-cancel-button {
+  display: none;
+}
+/* 찾기 칸처럼 보이는 버튼(OP7 · CMD1 · CMD2) */
+button.cm-search {
+  width: 100%;
+  font: inherit;
+  font-size: var(--t-body);
+  text-align: left;
+}
 /* 모임 화면의 칩은 알약 모양(kit Chips에 className="cm-chips") */
 .cm-chips .chip {
   position: relative;
@@ -454,6 +468,127 @@
   content: '';
   position: absolute;
   inset: -7px 0;
+}
+
+.cm-chips.roomy .chip {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: var(--t-sm);
+}
+
+/* ---------- 병 고르기(OP7s · OP7n · OP7q · CMD1 · CMD2) ---------- */
+.cm-rows > .cm-row.slim {
+  gap: var(--s-3);
+  min-height: var(--h-tap);
+  padding: 11px 14px;
+}
+.cm-row.slim b {
+  font-size: var(--t-body);
+}
+.cm-row.slim small {
+  margin-top: 0;
+  font-size: var(--t-xs);
+}
+.cm-radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.cm-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line);
+  border-radius: var(--r-tail);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+[aria-checked='true'] > .cm-radio {
+  border-color: var(--text);
+  background: var(--text);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+[aria-checked='true'] > .cm-box {
+  border-color: var(--selected);
+  background: var(--selected);
+  color: var(--on-selected);
+}
+.cm-box .cm-ic {
+  stroke-width: 3;
+}
+.cm-pick {
+  width: 100%;
+  min-height: var(--h-tap);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s-1) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+}
+.cm-pick small {
+  display: block;
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.cm-link {
+  align-self: flex-start;
+  min-height: var(--h-tap);
+  margin: calc(var(--s-2) * -1) 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-bold);
+  text-decoration: underline;
+}
+.cm-ask {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+}
+.cm-ask.big {
+  font-size: var(--t-head);
+}
+.cm-stages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.cm-stage {
+  width: 100%;
+  min-height: var(--h-input);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+  text-align: left;
+}
+.cm-stage[aria-checked='true'] {
+  border: 2px solid var(--text);
+}
+.cm-notice p {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
 }
 
 /* ---------- 경험 나눔 ---------- */
@@ -773,10 +908,43 @@
   padding: 10px var(--gutter) calc(16px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--line);
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.cm-foot .foot-note {
+  margin: 0 0 var(--s-1);
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+  text-align: center;
 }
 .sheet.cm-sheet {
   background: var(--surface);
 }
 .cm-sheet .cm-row {
   padding-inline: 0;
+}
+
+/* 처음 시작의 병 이름(OP7) · 내 정보의 병 이름(X7h) */
+.cond-home .body {
+  gap: 9px;
+}
+.cond-home .cm-section {
+  padding: 0;
+}
+.cond-home .cm-row.slim {
+  padding-block: 14px;
+}
+.cond-home .cm-row.slim small {
+  margin-top: var(--s-1);
+}
+.card.cond-card {
+  flex-direction: row;
+  align-items: center;
+}
+.cond-card strong {
+  font-size: var(--t-body-lg);
+}
+.cond-card small {
+  display: block;
 }

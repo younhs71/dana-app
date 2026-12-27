@@ -17,6 +17,9 @@ import { hhmm, WORD5 } from '../app/time'
 import { SeverityHelp } from '../ui/SeverityHelp'
 import { ampmLabel } from '../app/timePick'
 import { COMMON_CONDITIONS, SEX_OPTIONS } from '../data/conditions'
+import { useConditionList } from '../data/conditionList'
+import { saveNotes, type Cond, type CondNotes } from '../data/personConditions'
+import { ConditionHome, ConditionSteps, type PickAt } from './community/ConditionPick'
 import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import type { Invite } from '../data/invites'
 import { inviteText, sendInviteLink } from '../data/inviteShare'
@@ -27,7 +30,7 @@ import { Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from 
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
 import { applyLarge, elderAge, type LargePatch } from '../app/elder'
-import { elderUiOn } from '../app/switches'
+import { conditionPickOn, elderUiOn } from '../app/switches'
 import { saveMyLook } from '../data/personLook'
 import { ElderStart } from './ElderStart'
 import { useBack } from '../ui/back'
@@ -281,7 +284,10 @@ export function Onboarding(props: {
   const [legal, setLegal] = useState(false)
   const [relation, setRelation] = useState<string | null>(null)
   const [shareAgree, setShareAgree] = useState(false) // I-024 ④
-  const [conds, setConds] = useState<{ name: string; year: number | null }[]>([])
+  const [conds, setConds] = useState<Cond[]>([])
+  const [condNotes, setCondNotes] = useState<CondNotes>({})
+  const [condAt, setCondAt] = useState<PickAt | null>(null)
+  const condList = useConditionList()
   const [condDraft, setCondDraft] = useState('')
   const [condIdx, setCondIdx] = useState(0)
   const [view, setView] = useState<'all' | 'step'>('all')
@@ -590,6 +596,7 @@ export function Onboarding(props: {
             ...(sex ? { sex } : {}),
           })
           .catch((e) => Promise.reject(new StepError('병 이름 저장', e)))
+      saveNotes(target, conds, condNotes)
       if (meds?.draft.meds.length)
         await writeMeds(target, meds).catch((e) => Promise.reject(new StepError('약 저장', e)))
       if (!isOther && large.current) await saveMyLook(app.store, me, large.current)
@@ -607,6 +614,75 @@ export function Onboarding(props: {
     } finally {
       setBusy(false)
     }
+  }
+
+  /** OP7 병 이름(와이어프레임 B4 v4.110 OP7 · OP7k): 찾거나 나이대별 큰 묶음에서 고른다 */
+  function newOP7() {
+    if (condAt)
+      return (
+        <ConditionSteps
+          list={condList.list}
+          birthYear={year}
+          at={condAt}
+          conds={conds}
+          notes={condNotes}
+          newYear={THIS_YEAR - 1}
+          onClose={() => setCondAt(null)}
+          onDone={(next) => {
+            setConds(next.conds)
+            setCondNotes(next.notes)
+            setCondAt(null)
+          }}
+        />
+      )
+    return (
+      <Screen
+        className="intro cond-home"
+        title=""
+        onBack={trail.length ? back : undefined}
+        progress={progress(3)}
+        fill={20}
+        steps={isOther ? undefined : SELF_STEPS}
+        footer={
+          <>
+            <Next
+              label={conds.length ? `${conds.length}개 골랐어요 · 다음` : '다음'}
+              ask
+              disabled={conds.length === 0}
+              why="병을 하나 골라 주세요"
+              onClick={() => {
+                setCondIdx(0)
+                go('OP8')
+              }}
+            />
+            <button
+              data-testid="OP7-unknown"
+              className="link small"
+              onClick={() => {
+                setConds([])
+                go('MN')
+              }}
+            >
+              아직 몰라요 · 나중에 적을게요
+            </button>
+          </>
+        }
+      >
+        <Ask
+          q={`${isOther ? `${josa(name, '는')} ` : ''}어떤 병으로 약을 먹나요?`}
+          why="이름으로 찾거나 묶음에서 골라요 · 여러 개 돼요"
+        />
+        <ConditionHome
+          list={condList.list}
+          ready={condList.ready}
+          birthYear={year}
+          picked={conds}
+          newYear={THIS_YEAR - 1}
+          onChange={setConds}
+          open={setCondAt}
+        />
+      </Screen>
+    )
   }
 
   /** MN 흐름에서 넣은 약 · 약 먹는 시간 · 알림 받기: 사람을 만든 뒤 한 번에(D-119: 다시 눌러도 같은 id — toRows가 uuid5) */
@@ -1548,6 +1624,7 @@ export function Onboarding(props: {
           </Screen>
         )
       case 'OP7': {
+        if (conditionPickOn()) return newOP7()
         const typed = condDraft.trim()
         const count = conds.length + (typed && !conds.some((c) => c.name === typed) ? 1 : 0)
         return (
