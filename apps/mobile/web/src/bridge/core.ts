@@ -136,6 +136,8 @@ export interface DanaCorePlugin {
   /** B3 N2: 잠금 화면 위 약 알림으로 열렸으면 그 회차 id(한 번만) */
   /** 회차 id, 다시 여쭤보기(E2rL)면 'recheck:{기록}:{차례}' */
   lockAlarm(): Promise<{ occurrenceId: string | null }>
+  /** 잠금 화면 위 알람이 닫힘 → 잠겨 있으면 앱을 뒤로(옛 APK엔 없음) */
+  leaveLock(): Promise<void>
   /**
    * L4: 약봉투 사진 → 글 줄(폰 안에서만 읽음).
    * 사진은 askNano·dropPhoto를 부를 때까지만 앱 안 캐시에 둔다

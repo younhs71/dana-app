@@ -9,6 +9,7 @@ import { againOf, useLocalPref } from '../data/localPrefs'
 import { minutesLabel } from '../data/settings'
 import { useBack } from '../ui/back'
 import { ICONS } from '../ui/kit'
+import { LockWait } from '../ui/LockWait'
 import { MoodPic } from '../ui/yeonami'
 import { useDoseAnswer, useDoseMedText } from './Dose'
 import { clock, useDoseTitle, useNow } from './ElderHome'
@@ -105,7 +106,8 @@ export function ElderPainAlarm(props: { id: string; onClose: () => void; onStill
   useEffect(() => {
     if (done) onClose()
   }, [done, onClose])
-  if (done || !record) return null
+  if (done) return null
+  if (!record) return <LockWait onClose={onClose} />
   const answer = async (better: boolean) => {
     await answerElder(app.store, { record, me: app.me!, k, better })
     app.bump()

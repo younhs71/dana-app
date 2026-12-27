@@ -151,12 +151,17 @@ describe('OP1 · OP2 나에 대해', () => {
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('UT-OP2-16 · UT-OP2-12: 성별을 고르기 전에는 다음이 꺼져 있다(희성님 12/19 필수)', async () => {
+  it('UT-OP2-16 · UT-OP2-12: 성별을 고르기 전에는 다음을 눌러도 넘어가지 않고 알려 준다(필수 12/19 · 버튼은 켬 12/27)', async () => {
     await toOP1()
     await type('OP1s-name', '하늘')
     await tap('OP1s-next')
-    expect((screen.getByTestId('OP2-next') as HTMLButtonElement).matches(OFF)).toBe(true)
+    expect((screen.getByTestId('OP2-next') as HTMLButtonElement).matches(OFF)).toBe(false)
+    expect(screen.queryByText('성별을 골라 주세요')).toBeNull()
+    await tap('OP2-next')
+    expect(at()).toBe('OP2')
+    expect(screen.getByText('성별을 골라 주세요')).toBeTruthy()
     await tap('OP2-chip-male')
+    expect(screen.queryByText('성별을 골라 주세요')).toBeNull()
     await tap('OP2-chip-male') // 다시 눌러도 풀리지 않음
     expect(screen.getByTestId('OP2-chip-male').getAttribute('aria-pressed')).toBe('true')
     expect((screen.getByTestId('OP2-next') as HTMLButtonElement).disabled).toBe(false)

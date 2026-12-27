@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRows } from '../app/context'
 import { useElder } from '../app/useElder'
 import { nowDate } from '../app/clock'
 import { hhmm } from '../app/time'
 import type { Dose } from '../bridge/core'
+import { LockWait } from '../ui/LockWait'
 import { MoodPic } from '../ui/yeonami'
 import { ElderAlarm } from './ElderAlarm'
 import { slotName, useDoseAnswer, useDoseLine, useDoses } from './Dose'
@@ -16,8 +17,8 @@ export function AlarmFull(props: { occurrenceId: string; onClose: () => void }) 
   const doses = useDoses()
   const dose = doses.find((d) => d.id === props.occurrenceId)
   const { elder } = useElder()
-  if (!dose) return null
-  return <AlarmFor elder={elder} dose={dose} onClose={props.onClose} />
+  if (!dose) return <LockWait onClose={props.onClose} />
+  return <AlarmFor key={dose.id} elder={elder} dose={dose} onClose={props.onClose} />
 }
 
 function AlarmFor(props: { dose: Dose; elder: boolean; onClose: () => void }) {
@@ -27,7 +28,11 @@ function AlarmFor(props: { dose: Dose; elder: boolean; onClose: () => void }) {
   const line = useDoseLine(dose)
   const sch = useRows('dose_schedule', { id: dose.scheduleId })[0]
   const meal = sch?.meal === 'after' ? '식후' : sch?.meal === 'before' ? '식전' : sch?.meal === 'between' ? '식간' : ''
-  const answered = dose.status === 'taken' || dose.status === 'not_taken' || dose.status === 'postponed'
+  // 미룬 약이 다시 울릴 때 상태는 아직 '미룸'이다 → 이 화면에서 새로 미룬 것만 답한 것으로 본다(D-1226-60)
+  const [movedAtOpen] = useState(dose.movedAt)
+  const putOff =
+    dose.status === 'postponed' && dose.movedAt !== movedAtOpen && Date.parse(dose.movedAt ?? '') > now.getTime()
+  const answered = dose.status === 'taken' || dose.status === 'not_taken' || putOff
   const { onClose } = props
   useEffect(() => {
     if (answered) onClose()

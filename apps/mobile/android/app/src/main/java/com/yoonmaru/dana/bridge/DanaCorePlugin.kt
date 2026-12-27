@@ -3,8 +3,10 @@ package com.yoonmaru.dana.bridge
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
@@ -598,6 +600,26 @@ class DanaCorePlugin : Plugin() {
         com.yoonmaru.dana.MainActivity.lockOccurrence = null
         if (occ?.startsWith("${AlarmScheduler.RECHECK}:") == true) DoseNotifier.cancelElderAsk(context, occ)
         call.resolve(JSObject().put("occurrenceId", occ))
+    }
+
+    /**
+     * 잠금 화면 위 알람 화면이 닫혔다(답함 · 끄기): 잠금 위 표시를 거두고, 잠겨 있으면 앱을 뒤로 보낸다.
+     * 안 거두면 잠금을 풀지 않은 채 앱 화면이 보인다(D-1226-60)
+     */
+    @PluginMethod
+    fun leaveLock(call: PluginCall) {
+        val host = activity
+        if (host == null) {
+            call.resolve()
+            return
+        }
+        host.runOnUiThread {
+            host.setShowWhenLocked(false)
+            host.setTurnScreenOn(false)
+            val guard = host.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            if (guard.isKeyguardLocked) host.moveTaskToBack(true)
+            call.resolve()
+        }
     }
 
     /** L3: 초대 링크로 열렸으면 그 토큰(한 번만) */

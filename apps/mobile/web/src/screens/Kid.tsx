@@ -3,6 +3,8 @@ import { liveItems } from '../data/medDraft'
 import { askedItems } from '../data/medPeriod'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLeaveLock } from '../app/useLeaveLock'
+import { LockWait } from '../ui/LockWait'
 import { DanaCore } from '../bridge/core'
 import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
@@ -341,6 +343,12 @@ export function KidShell() {
 
   const lockDose =
     lockOcc && !intro ? (lockOcc === 'next' ? (due ?? next) : doses.find((d) => d.id === lockOcc)) : undefined
+  // 다른 자리에서 이미 답한 회차면 닫는다. 닫히면 앱이 잠금 위에 남지 않게(D-1226-60)
+  const lockDone = lockDose?.status === 'taken' || lockDose?.status === 'not_taken'
+  useEffect(() => {
+    if (lockDone) setLockOcc(null)
+  }, [lockDone])
+  useLeaveLock(Boolean(lockOcc))
   async function took1(d: NonNullable<typeof due>) {
     await app.store.answer(d.id, 'taken', { personId: me })
     setTook({ slot: slotName(d), at: hhmm(nowDate().toISOString()) })
@@ -358,7 +366,8 @@ export function KidShell() {
   }
 
   // K2L 잠금 화면 알람(어두운 바탕, 잠금을 풀지 않고 답함)
-  if (lockDose && lockDose.status !== 'taken' && lockDose.status !== 'not_taken')
+  if (lockOcc && !intro && !lockDose) return <LockWait onClose={() => setLockOcc(null)} />
+  if (lockDose && !lockDone)
     return (
       <div className="kid-lock" data-testid="screen-K2L" role="dialog" aria-label="약 시간 알람">
         <p className="clock">{hhmm(nowDate().toISOString())}</p>
