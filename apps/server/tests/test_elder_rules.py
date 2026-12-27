@@ -8,9 +8,10 @@ from datetime import UTC, date, datetime
 import pytest
 import sqlalchemy as sa
 
-from dana import people, support
+from dana import history, people, support
 from dana.access import bypass
 from dana.db import session_factory
+from dana.models import HouseholdAlias, TestHousehold
 from dana.schema import TABLES
 from tests.test_family_alerts_d1226 import _pain, _pair, _risks, sent  # noqa: F401 — sent는 fixture
 from tests.test_invite_account import _set_knob
@@ -157,6 +158,26 @@ def test_seen_by_family_wakes_elder_phone(client, sent, switch):  # noqa: ANN001
 
 def test_switch_is_off_until_turned_on(client):  # noqa: ANN001
     assert client.get("/v1/app/version").json()["switches"]["elder_ui"] is False
+
+
+def test_test_household_gets_elder_screen_before_everyone(client, sent):  # noqa: ANN001, F811
+    """두 폰 시험: 스위치를 끈 채로도 시험 가구의 폰(환자 · 보호자)은 켜짐으로 받고, 서버 규칙도 같이 켜진다"""
+    pat, me, mom, _ = _pair(client)
+    other, _, _, _ = _pair(client)
+    with session_factory()() as db, bypass(db):
+        alias = history.household(db, me)
+        hid = db.scalar(sa.select(HouseholdAlias.id).where(HouseholdAlias.alias == alias))
+        db.add(TestHousehold(label="T-01", household_id=hid))
+        db.commit()
+
+    def elder(p: Phone) -> bool:
+        return client.get("/v1/app/version", headers=p.h).json()["switches"]["elder_ui"]
+
+    assert [elder(p) for p in (pat, mom, other)] == [True, True, False]
+    place = _mark_important(pat, me)
+    _set_person(me, large_text=True)
+    assert _record(pat, me, 2, "a2", place) == "ok"
+    assert _risks(mom) == ["하늘이가 중요 증상을 기록했어요"]
 
 
 @pytest.mark.scenario("UT-ELD-CMN-17")

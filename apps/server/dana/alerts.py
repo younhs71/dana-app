@@ -361,12 +361,12 @@ def _alert_traced(db: Session, event_id: str, now: datetime, should: datetime, g
 
 
 def elder_screen(db: Session, person_id: str) -> bool:
-    """이 사람 폰이 어르신 화면인가: 스위치 elder_ui가 켜져 있고, 폰을 스스로 쓰는 사람이 크게 보기를 켰을 때"""
-    from .support import switches
+    """이 사람 폰이 어르신 화면인가: 스위치 elder_ui가 켜졌고(시험 가구는 늘) 폰을 스스로 쓰는 사람이 크게 보기를 켬"""
+    from .support import switches_for
 
     p = TABLES["person"]
     row = db.execute(sa.select(p.c.large_text, p.c.phone_kind).where(p.c.id == person_id)).first()
-    return bool(row and row.large_text and row.phone_kind == "own" and switches(db).get("elder_ui"))
+    return bool(row and row.large_text and row.phone_kind == "own" and switches_for(db, person_id)["elder_ui"])
 
 
 def _elder_important(db: Session, person_id: str, record: dict) -> bool:

@@ -59,10 +59,13 @@ def payload(db: Session, s: OcrFixSet | None) -> dict | None:
 
 def is_test_device(db: Session, device: Device | None) -> bool:
     """이 폰이 시험 가구의 폰인가(가명 가구를 새로 만들지 않고 찾기만)"""
-    if device is None or not device.person_id:
-        return False
+    return bool(device is not None and device.person_id and is_test_person(db, str(device.person_id)))
+
+
+def is_test_person(db: Session, person_id: str) -> bool:
+    """이 사람이 시험 가구에 있는가"""
     with bypass(db):  # 가구의 기준 사람 찾기(care_link)만. 기록 내용은 읽지 않는다
-        root = history.anchor(db, str(device.person_id))
+        root = history.anchor(db, person_id)
     hid = db.scalar(sa.select(HouseholdAlias.id).where(HouseholdAlias.person_id == root))
     return bool(hid and db.scalar(sa.select(TestHousehold.id).where(TestHousehold.household_id == hid)))
 
