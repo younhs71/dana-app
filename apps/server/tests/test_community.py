@@ -624,7 +624,8 @@ def test_admin_condition_list(admin):  # noqa: ANN001, F811
     _ok(_adm(c, "POST", f"/conditions/{two}/merge", {"into": one, "reason": "같은 병"}))
     got = call(phone, "GET", f"{CM}/conditions").json()
     assert got["merged"] == {two: one} and len(got["conditions"]) == 2
-    assert set(got["conditions"][1]["aliases"]) == {"[병 1]", "[병 2]", "별명1", "별명2"}
+    kept = next(x for x in got["conditions"] if x["id"] == one)
+    assert set(kept["aliases"]) == {"[병 1]", "[병 2]", "별명1", "별명2"}
     assert _adm(c, "POST", f"/conditions/{one}/merge", {"into": two, "reason": "거꾸로"}).status_code == 422
     # csv: 먼저 세어 보기만
     r = _ok(_adm(c, "POST", "/conditions/import", {"csv": CSV}))
