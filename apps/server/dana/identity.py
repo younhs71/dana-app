@@ -24,7 +24,7 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import appver, crypto, errors, handover, history, kakao_oidc, knobs, people, phone_model, rows
+from . import crypto, errors, handover, history, kakao_oidc, knobs, people, phone_model, rows
 from . import schema_spec as spec
 from .access import Actor, bypass, set_session
 from .config import settings
@@ -33,7 +33,7 @@ from .schema import TABLES
 
 GOOGLE, KAKAO = "google", "kakao"
 TICKET_MINUTES = 5  # 불러오기 표: 보여 준 사람이 맞는지 확인하는 동안만(설계 5.3 '5분 표', 기술 상수)
-REAUTH_BRIDGE = 6  # 이 브리지 판부터 앱이 카카오 비밀번호를 다시 묻는다. 옛 앱의 요청은 지금처럼 받는다
+REAUTH_NOTE = "account_reauth"  # transfer.note 머리말: 카카오 비밀번호를 다시 확인해야 쓸 수 있는 표(FR-PLT-020)
 SWITCH_NOTE = "account_switch"  # transfer.note 머리말: 사람 있는 폰이 예전 기록으로 바꾸는 표(AC2)
 _ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 
@@ -244,11 +244,6 @@ def _phone(db: Session, dev: Device | None) -> dict | None:
         "last_seen_at": rows.to_json("timestamptz", dev.last_seen_at) if dev.last_seen_at else None,
         "app_version": dev.app_version,
     }
-
-
-def _needs_reauth(db: Session, device: Device, ident: AccountIdentity | None) -> bool:
-    ver = appver.parse(device.app_version)
-    return ident is not None and ident.provider == KAKAO and ver is not None and ver.bridge >= REAUTH_BRIDGE
 
 
 def _reauthed(db: Session, ident: AccountIdentity, id_token: str | None) -> bool:
@@ -484,12 +479,15 @@ def _invite_waiting(db: Session, ehash: str | None) -> bool:
         return db.execute(q.limit(1)).first() is not None
 
 
-def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch: bool = False) -> dict:
+def preview(
+    db: Session, actor: Actor, device: Device, id_token: str, *, switch: bool = False, can_reauth: bool = False
+) -> dict:
     """POST /v1/identity/restore/preview: 사람 없는 폰이 Google · 카카오로 로그인 → 서버가 가른다(전체 흐름 B4).
 
     found = record(쓰던 기록 있음: 요약 + 5분 표) / invite(이 주소로 온 초대 있음) / none(처음).
     switch(IDN-3, AC2 '예전 기록으로 가기'): 이미 사람이 있는 폰이 같은 역할의 예전 기록으로 바꾼다.
-    두 기록은 합치지 않고, 이 폰에서 쓰던 기록도 서버에 그대로 남는다."""
+    두 기록은 합치지 않고, 이 폰에서 쓰던 기록도 서버에 그대로 남는다.
+    can_reauth: 카카오 비밀번호를 다시 묻는 창을 열 수 있는 앱인가. 옛 앱의 요청은 지금처럼 받는다."""
     me = actor.person_id
     if me and not switch:
         raise errors.fail(errors.PERSON_ALREADY)
@@ -517,6 +515,9 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
         .where(Transfer.to_device_id == str(device.id), Transfer.method == "account", Transfer.status == "open")
         .values(status="cancelled")
     )
+    same = _same_phone(db, last, device)
+    # AC2(이미 쓰던 폰의 '예전 기록으로 가기')는 WDR-3에서 함께 바꾼다
+    ask = can_reauth and not me and not same and ident.provider == KAKAO
     ticket = secrets.token_urlsafe(32)
     db.add(
         Transfer(
@@ -527,7 +528,7 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
             token_hash=hashlib.sha256(ticket.encode()).hexdigest(),
             status="open",
             expires_at=now + timedelta(minutes=TICKET_MINUTES),
-            note=f"{SWITCH_NOTE if me else 'account'} {ident.account_id}"[:80],
+            note=f"{SWITCH_NOTE if me else REAUTH_NOTE if ask else 'account'} {ident.account_id}"[:80],
         )
     )
     db.flush()
@@ -549,8 +550,8 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
         # 이미 풀렸거나 앱을 지운 폰도 보여 준다: 이어 쓸지는 늘 묻는다(D-1226-57)
         "last_phone": _phone(db, last),
         "med_count": _med_count(db, pid),
-        "same_phone": _same_phone(db, last, device),
-        "reauth": not me and _needs_reauth(db, device, ident) and not _same_phone(db, last, device),
+        "same_phone": same,
+        "reauth": ask,
         "email_hint": mask_email(claims.email),
     }
 
@@ -560,7 +561,7 @@ def restore(
 ) -> tuple[dict, list[tuple[str, str]]]:
     """POST /v1/identity/restore: 표 확인 → 이 폰을 그 사람 · 역할로 잇고 같은 역할의 예전 폰은 푼다.
     이후는 옮기기와 같다(폰이 pull · 허락 · 알람 다시 걸기).
-    다른 폰의 기록이면 새 앱은 카카오를 다시 확인한 id_token을 함께 보낸다(FR-PLT-020, 아니면 IDN0008).
+    reauth로 받은 표면 카카오를 다시 확인한 id_token을 함께 보낸다(FR-PLT-020, 아니면 IDN0008).
     (답, 커밋 뒤 신호 보낼 이전 폰)을 돌려준다"""
     now = rows.now()
     t = db.scalar(
@@ -588,9 +589,7 @@ def restore(
         raise errors.fail(errors.IDN_NO_RECORD)
     ident = _identity_of_account(db, ap.account_id)
     same = _same_phone(db, _last_device(db, pid, live=True) or _last_device(db, pid, live=False), device)
-    # AC2(이미 쓰던 폰의 '예전 기록으로 가기')는 WDR-3에서 함께 바꾼다
-    ask = not me and not same and _needs_reauth(db, device, ident)
-    if ask and not (ident and _reauthed(db, ident, id_token)):
+    if (t.note or "").startswith(REAUTH_NOTE) and not (ident and _reauthed(db, ident, id_token)):
         raise errors.fail(errors.IDN_REAUTH)
     role = role_of(db, pid)
     actor.person_id = pid

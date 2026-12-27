@@ -24,11 +24,13 @@ class TokenIn(BaseModel):
 class PreviewIn(TokenIn):
     # AC2 '예전 기록으로 가기'(IDN-3): 이미 사람이 있는 폰이 같은 역할의 예전 기록으로 바꾼다
     switch: bool = False
+    # 이 앱이 카카오 비밀번호를 다시 묻는 창을 열 수 있나(appInfo().kakaoReauth). 옛 앱은 보내지 않는다
+    can_reauth: bool = False
 
 
 class TicketIn(BaseModel):
     ticket: str = Field(min_length=20, max_length=120)
-    # 다른 폰의 기록을 이어 쓸 때 카카오 비밀번호를 다시 확인한 토큰(브리지 6판부터)
+    # 다른 폰의 기록을 이어 쓸 때 카카오 비밀번호를 다시 확인한 토큰(답의 reauth가 참일 때)
     id_token: str | None = Field(default=None, min_length=10, max_length=4096)
 
 
@@ -92,7 +94,7 @@ def restore_preview(
 ) -> dict:
     """새 폰(사람 없음) Google · 카카오 로그인 뒤 서버 판단: found = record(요약 + 5분 표) / invite / none.
     switch = 사람 있는 폰이 같은 역할의 예전 기록으로 바꾸기(가족과 이어져 있거나 역할이 다르면 IDN0002)"""
-    out = identity.preview(db, actor, device, body.id_token, switch=body.switch)
+    out = identity.preview(db, actor, device, body.id_token, switch=body.switch, can_reauth=body.can_reauth)
     db.commit()
     return out
 

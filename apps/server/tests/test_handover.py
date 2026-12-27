@@ -14,12 +14,11 @@ from tests.test_pair_rule import _invite, _patient
 from tests.test_people_sync import Phone, add_med_and_schedule, join, rows_of
 
 UA = "Dalvik/2.1.0 (Linux; U; Android 14; {} Build/UP1A.231005.007)"
-NEW_APP = "n2000.w1200.b6"
 
 
-def _phone(c, model: str, app: str | None = None) -> Phone:  # noqa: ANN001
+def _phone(c, model: str) -> Phone:  # noqa: ANN001
     """기종을 아는 폰(등록 때부터 User-Agent를 보냄)"""
-    head = {"User-Agent": UA.format(model)} | ({"X-Dana-App": app} if app else {})
+    head = {"User-Agent": UA.format(model)}
     p = Phone(c)
     r = c.post("/v1/devices", headers=head).json()
     p.device_id = r["device_id"]
@@ -37,8 +36,8 @@ def _seen(p: Phone, model: str) -> None:
     assert p.c.get("/v1/me", headers={**p.h, "User-Agent": UA.format(model)}).status_code == 200
 
 
-def _preview(p: Phone, token: str) -> dict:
-    return p.post("/v1/identity/restore/preview", {"id_token": token})
+def _preview(p: Phone, token: str, **more) -> dict:  # noqa: ANN003
+    return p.post("/v1/identity/restore/preview", {"id_token": token} | more)
 
 
 def _dose(pid: str, at_: tuple[str, str], day: str, status: str = "taken") -> dict:
@@ -254,8 +253,8 @@ def _kakao_patient(c) -> Phone:  # noqa: ANN001
 
 def test_new_app_must_confirm_kakao_again(kko):  # noqa: ANN001, F811
     _kakao_patient(kko)
-    new = _phone(kko, "SM-S948N", NEW_APP)
-    pre = _preview(new, _ktok("7001", None))
+    new = _phone(kko, "SM-S948N")
+    pre = _preview(new, _ktok("7001", None), can_reauth=True)
     assert pre["reauth"] is True
     ask = lambda t: call(new, "POST", "/v1/identity/restore", {"ticket": pre["ticket"]} | t)  # noqa: E731
     # 안 보냄 · 오래된 확인 · 때를 모르는 확인 · 다른 계정은 안 된다. 표는 그대로 남아 다시 할 수 있다
@@ -268,11 +267,11 @@ def test_new_app_must_confirm_kakao_again(kko):  # noqa: ANN001, F811
 @pytest.mark.scenario("IT-WDR-SRV-02")
 def test_old_app_and_same_phone_are_not_asked(kko):  # noqa: ANN001, F811
     _kakao_patient(kko)
-    old_app = _phone(kko, "SM-S948N", "n1000.w1100.b5")
+    old_app = _phone(kko, "SM-S948N")
     pre = _preview(old_app, _ktok("7001", None))
     assert pre["reauth"] is False
     old_app.post("/v1/identity/restore", {"ticket": pre["ticket"]})
-    again = _phone(kko, "SM-S948N", NEW_APP)  # 같은 폰에 새 앱을 다시 깖
-    pre = _preview(again, _ktok("7001", None))
+    again = _phone(kko, "SM-S948N")  # 같은 폰에 새 앱을 다시 깖
+    pre = _preview(again, _ktok("7001", None), can_reauth=True)
     assert pre["same_phone"] is True and pre["reauth"] is False
     again.post("/v1/identity/restore", {"ticket": pre["ticket"]})
