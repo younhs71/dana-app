@@ -2,14 +2,14 @@
 C7n,대화 목록 · 병을 아직 안 골랐을 때,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7n-01,1,0,0,B4 v4.110,,
 C7c,대화 목록 · 내 병 모임,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7c-01 · UT-C7c-02 · UT-C7c-03 · UT-C7c-04 · UT-C7c-05 · UT-C7c-06 · UT-C7c-07,7,0,0,B4 v4.110,,
 C7ct,대화 목록 · 14~19살,APP-C7,신규,COM-2,src/screens/ChatList.tsx · community/GroupRows.tsx,UT-C7ct-01,1,0,0,B4 v4.110,,
-OP7,병 이름 (처음 시작),APP-OP7,수정,COM-2,src/screens/Onboarding.tsx,UT-OP7-01 · UT-OP7-02 · UT-OP7-03 · UT-OP7-04 · UT-OP7-05 · US-COM-01,5,0,1,B4 v4.110,,
-OP7k,병 이름 · 아이 · 청소년 나이대,APP-OP7,신규,COM-2,src/screens/Onboarding.tsx,UT-OP7k-01,1,0,0,B4 v4.110,,
-OP7s,병 이름 찾기 · 찾은 결과,APP-OP7s,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7s-01 · UT-OP7s-02 · UT-OP7s-03 · UT-OP7s-04 · US-COM-07,4,0,1,B4 v4.110,,
-OP7n,병 이름 찾기 · 목록에 없을 때,APP-OP7s,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7n-01 · UT-OP7n-02,2,0,0,B4 v4.110,,
-OP7q,지금 어떤 때인가요 · 치료 상황,APP-OP7q,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7q-01,1,0,0,B4 v4.110,,
-X7h,병 이름 (내 정보),APP-X7h,수정,COM-2,src/screens/Settings.tsx,UT-X7h-01 · UT-X7h-02,2,0,0,B4 v4.99,,
-CMD1,병 고르기 · 큰 묶음,APP-CMD1,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD1-01 · UT-CMD1-02,2,0,0,B4 v4.110,,
-CMD2,병 고르기 · 병 이름,APP-CMD2,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD2-01 · UT-CMD2-02,2,0,0,B4 v4.110,,
+OP7,병 이름 (처음 시작),APP-OP7,수정,COM-2,src/screens/Onboarding.tsx(newOP7) · community/ConditionPick.tsx,UT-OP7-01 · UT-OP7-02 · UT-OP7-03 · UT-OP7-04 · UT-OP7-05 · US-COM-01,5,0,1,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
+OP7k,병 이름 · 아이 · 청소년 나이대,APP-OP7,신규,COM-2,src/screens/Onboarding.tsx,UT-OP7k-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
+OP7s,병 이름 찾기 · 찾은 결과,APP-OP7s,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7s-01 · UT-OP7s-02 · UT-OP7s-03 · UT-OP7s-04 · US-COM-07,4,0,1,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
+OP7n,병 이름 찾기 · 목록에 없을 때,APP-OP7s,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7n-01 · UT-OP7n-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
+OP7q,지금 어떤 때인가요 · 치료 상황,APP-OP7q,신규,COM-2,src/screens/community/ConditionFind.tsx,UT-OP7q-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
+X7h,병 이름 (내 정보),APP-X7h,수정,COM-2,src/screens/community/MyConditions.tsx,UT-X7h-01 · UT-X7h-02,2,0,0,B4 v4.99,,"12/28 만듦(PR 451, 꺼 둠)"
+CMD1,병 고르기 · 큰 묶음,APP-CMD1,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD1-01 · UT-CMD1-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
+CMD2,병 고르기 · 병 이름,APP-CMD2,신규,COM-2,src/screens/community/ConditionPick.tsx,UT-CMD2-01 · UT-CMD2-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 451, 꺼 둠)"
 CM1,모임 찾기,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1-01,1,0,0,B4 v4.110,,
 CM1f,모임 찾기 · 대화방이 꽉 찼을 때,APP-CM1,신규,COM-2,src/screens/community/Find.tsx,UT-CM1f-01,1,0,0,B4 v4.110,,
 CM1r,모임 요청하기,APP-CM1r,신규,COM-2,src/screens/community/Request.tsx,UT-CM1r-01,1,0,0,B4 v4.99,,
@@ -63,8 +63,8 @@ CMAH,관리자 · 모임 운영 한 장,ADM-CMAH,신규,COM-5,…/community/Toda
 CMA5,관리자 · 모임 · 열기 요청 (그림 없음),ADM-CMA5,신규,COM-5,…/community/Groups.tsx,UT-CMA5-01,1,0,0,없음(명세 글),,
 CMA2,관리자 · 살펴보기,ADM-CMA2,신규,COM-5,…/community/Watch.tsx,UT-CMA2-01,1,0,0,관리자 v4.4,,
 CMA1,관리자 · 신고 · 추천 검토,ADM-CMA1,신규,COM-5,…/community/Cases.tsx,UT-CMA1-01 · US-COM-05,1,0,1,관리자 v4.4,,
-CMA3,관리자 · 병 목록,ADM-CMA3,신규,COM-1,apps/admin/src/screens/community/Conditions.tsx · data/menu.ts,UT-CMA3-01 · UT-CMA3-02,2,0,0,관리자 v4.4,2026-12-27,COM-1에서 만듦(PR 433). 등급 · 쓰임 · 찾는 말 종류는 COM-2(ADM-CMA3-2)
-CMAC,관리자 · 병 이름과 코드 잇기,ADM-CMAC,신규,COM-2,…/community/Codes.tsx,UT-CMAC-01,1,0,0,관리자 v4.4,,
+CMA3,관리자 · 병 목록,ADM-CMA3,신규,COM-1,apps/admin/src/screens/community/Conditions.tsx · data/menu.ts,UT-CMA3-01 · UT-CMA3-02,2,0,0,관리자 v4.4,2026-12-27,"COM-1에서 만듦(PR 433). 등급 · 쓰임 · 찾는 말 종류는 COM-2(ADM-CMA3-2) 12/28 만듦(PR 451, 꺼 둠)"
+CMAC,관리자 · 병 이름과 코드 잇기,ADM-CMAC,신규,COM-2,apps/admin/src/screens/community/Codes.tsx,UT-CMAC-01,1,0,0,관리자 v4.4,,"12/28 만듦(PR 451, 꺼 둠)"
 CMA4,관리자 · 안내 쓰기,ADM-CMA4,신규,COM-5,…/community/Notices.tsx,UT-CMA4-01 · UT-CMA4-02,2,0,0,관리자 v4.4,,
 CMA6,관리자 · 고른 글 (그림 없음),ADM-CMA6,신규,COM-5,…/community/Picked.tsx,UT-CMA6-01,1,0,0,없음(명세 글),,
 CMA7,관리자 · 이모티콘 · 찾는 말 (그림 없음),ADM-CMA7,신규,COM-5,…/community/Stickers.tsx,UT-CMA7-01,1,0,0,없음(명세 글),,
