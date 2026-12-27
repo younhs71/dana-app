@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { nowDate } from '../../app/clock'
 import { addDays, hhmm, localDay } from '../../app/time'
 import type { Pending, RoomMessage, RoomPerson, RoomState, Tools } from '../../data/community/room'
@@ -43,6 +43,17 @@ function Said(props: { text: string; sticker: string | null; tools: Tools | null
 /** 답글 위에 붙는 글. 이모티콘이면 글이 비어 있다 */
 export const quoteText = (text: string) => text || '이모티콘'
 
+/** 쓴 사람에게만 보이는 도움받을 곳 */
+export function HelpLine() {
+  return (
+    <Note icon="heart">
+      혼자 견디지 않아도 돼요. 지금 이야기 나눌 수 있어요
+      <br />
+      <a href="tel:109">자살예방 상담전화 109</a> · 24시간
+    </Note>
+  )
+}
+
 /** 대화 줄들(CM4). 가린 사람 · 접은 말은 서버가 걸러서 온다 */
 export function Flow(props: {
   state: Pick<RoomState, 'lines' | 'people' | 'pending'>
@@ -55,6 +66,8 @@ export function Flow(props: {
   onDrop?: (p: Pending) => void
   /** 도착하면 눈에 띄게 할 말(찾기 · 저장함에서 온 것) */
   mark?: string
+  /** 말 바로 아래에 붙는 것(글로 남겨 달라는 부탁) */
+  under?: (messageId: string) => ReactNode
 }) {
   const { lines, people, pending } = props.state
   const day = (i: number) => localDay(lines[i].at)
@@ -67,6 +80,7 @@ export function Flow(props: {
             {(i === 0 || day(i) !== day(i - 1)) && <DayLine>{dayTitle(day(i))}</DayLine>}
             <div className={m.id === props.mark ? 'cm-said mark' : 'cm-said'} id={`cm-${m.id}`}>
               <Line m={m} p={p} {...props} />
+              {props.under?.(m.id)}
             </div>
           </Fragment>
         )
@@ -94,7 +108,10 @@ export function Flow(props: {
 }
 
 function Line(
-  props: { m: RoomMessage; p?: RoomPerson } & Omit<Parameters<typeof Flow>[0], 'state' | 'mark' | 'onAgain' | 'onDrop'>,
+  props: { m: RoomMessage; p?: RoomPerson } & Omit<
+    Parameters<typeof Flow>[0],
+    'state' | 'mark' | 'under' | 'onAgain' | 'onDrop'
+  >,
 ) {
   const { m, p } = props
   if (m.kind === 'system') {
@@ -131,13 +148,7 @@ function Line(
         <Said text={m.text} sticker={m.sticker_id} tools={props.tools} />
       </Bubble>
       {m.care && <Note>약 먹는 때를 바꾸기 전에는 의사 · 약사와 상의해요</Note>}
-      {m.help && (
-        <Note icon="heart">
-          혼자 견디지 않아도 돼요. 지금 이야기 나눌 수 있어요
-          <br />
-          <a href="tel:109">자살예방 상담전화 109</a> · 24시간
-        </Note>
-      )}
+      {m.help && <HelpLine />}
     </>
   )
 }

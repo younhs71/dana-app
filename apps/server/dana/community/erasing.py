@@ -11,18 +11,21 @@ from sqlalchemy.orm import Session
 
 from ..models import (
     CmAskPost,
+    CmComment,
     CmConsent,
     CmHide,
     CmLight,
     CmLivedAsk,
     CmMember,
     CmMessage,
+    CmPost,
+    CmPostMark,
     CmProfile,
     CmReaction,
     CmRequest,
     CmSave,
 )
-from . import seats, talk
+from . import posts, seats, talk
 
 
 def hide(db: Session, person_id: str, now: datetime) -> None:
@@ -51,6 +54,7 @@ def hide(db: Session, person_id: str, now: datetime) -> None:
     for model in (CmLight, CmReaction):
         db.execute(sa.delete(model).where(model.person_id == person_id))
     db.execute(sa.delete(CmAskPost).where(CmAskPost.asked_by == person_id, CmAskPost.status == "asked"))
+    posts.hide_all(db, person_id)
     for group_id in sorted(left):  # 비운 자리에 기다리던 사람을 앉힌다
         seats.fill(db, group_id)
 
@@ -59,5 +63,7 @@ def purge(db: Session, person_id: str) -> None:
     talk.drop(db, list(db.scalars(sa.select(CmMessage.id).where(CmMessage.person_id == person_id))))
     db.execute(sa.delete(CmAskPost).where(CmAskPost.asked_by == person_id))
     db.execute(sa.delete(CmHide).where(CmHide.hidden_id == person_id))
-    for model in (CmHide, CmSave, CmLivedAsk, CmMember, CmRequest, CmConsent, CmProfile):
+    posts.drop(db, list(db.scalars(sa.select(CmPost.id).where(CmPost.person_id == person_id))))
+    posts.drop_comments(db, list(db.scalars(sa.select(CmComment.id).where(CmComment.person_id == person_id))))
+    for model in (CmPostMark, CmHide, CmSave, CmLivedAsk, CmMember, CmRequest, CmConsent, CmProfile):
         db.execute(sa.delete(model).where(model.person_id == person_id))

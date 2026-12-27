@@ -60,6 +60,7 @@ class TicketIn(BaseModel):
     category: str = Field(max_length=20)
     title: str | None = Field(default=None, max_length=support.MAX_TITLE)
     body: str = Field(min_length=1, max_length=knobs.KNOBS["support_body_max"].hi)
+    cm_group_id: str | None = Field(default=None, pattern=UUID)  # 모임에서 물을 때(CM8q)
     target_device: Literal["this", "child"] | None = None
     attachments: list[Photo] = Field(default_factory=list)
     device_info: DeviceInfo | None = None

@@ -43,7 +43,7 @@ export function Drawer(props: {
   name: string
   lightOn: boolean
   onClose: () => void
-  go: (to: 'people' | 'promise' | 'intro' | 'name' | 'leave') => void
+  go: (to: 'team' | 'people' | 'promise' | 'intro' | 'name' | 'leave') => void
   notify: (on: boolean) => Promise<void>
   showLight: (on: boolean) => void
 }) {
@@ -89,6 +89,13 @@ export function Drawer(props: {
                 </span>
               ))}
           </div>
+          <ActionRow
+            icon="megaphone"
+            name="team"
+            title="운영팀에 묻기"
+            sub="운영팀만 봐요"
+            onClick={() => go('team')}
+          />
           <ActionRow icon="book" name="promise" title="모임 약속" onClick={() => go('promise')} />
           <ActionRow
             icon="bell"
@@ -242,14 +249,22 @@ export function PromiseSheet(props: { room: RoomView; onClose: () => void }) {
 export function LeaveSheet(props: { room: RoomView; onClose: () => void; left: () => void }) {
   const [why, setWhy] = useState('')
   const [busy, setBusy] = useState(false)
+  const [posts, setPosts] = useState(false)
   return (
     <TestScope id="CM4o">
       <Sheet className="cm-sheet" title="이 모임에서 나갈까요?" onClose={props.onClose}>
         <p className="cm-plain">
           대화방 자리가 비워지고 새 이야기 알림이 오지 않아요
           <br />
-          내가 쓴 말은 {props.room.keep_days}일 뒤에 지워져요
+          내가 쓴 말은 {props.room.keep_days}일 뒤에, 경험글은 내가 지울 때까지 남아요
         </p>
+        <ActionRow
+          name="posts"
+          title="내가 쓴 경험글도 지우기"
+          sub={`켜면 이 모임에 쓴 글 ${props.room.my_posts}개와 댓글을 함께 지워요`}
+          checked={posts}
+          onClick={() => setPosts(!posts)}
+        />
         {why && <NoticeCard alert>{why}</NoticeCard>}
         <FootButtons
           plain
@@ -260,7 +275,7 @@ export function LeaveSheet(props: { room: RoomView; onClose: () => void; left: (
             onClick: async () => {
               setBusy(true)
               try {
-                await leaveGroup(props.room.group.id)
+                await leaveGroup(props.room.group.id, posts)
                 props.left()
               } catch (e) {
                 setWhy(errorText(e))

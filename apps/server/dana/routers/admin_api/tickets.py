@@ -17,8 +17,9 @@ from sqlalchemy.orm import Session
 from ... import autofix, errors, support
 from ...access import bypass
 from ...code_word import Words
+from ...community import profile
 from ...db import get_db
-from ...models import AdminAccessLog, SupportAttachment, SupportTicket
+from ...models import AdminAccessLog, CmGroup, SupportAttachment, SupportTicket
 from ...rows import to_json
 from .auth import Admin, current_admin, record
 
@@ -28,7 +29,7 @@ OPEN = ("received", "checking", "answered")
 LIMIT = 300
 
 
-def _row(t: SupportTicket) -> dict:
+def _row(t: SupportTicket, group: str | None = None) -> dict:
     return {
         "id": str(t.id),
         "ref_no": t.ref_no,
@@ -40,10 +41,20 @@ def _row(t: SupportTicket) -> dict:
         "assignee": t.assignee,
         "triage": t.triage,
         "resolved_by": t.resolved_by,
+        "group": group,  # 모임에서 온 물음이면 모임 이름 · 모임에서 쓰는 이름
         "person_id": str(t.person_id),
         "created_at": to_json("timestamptz", t.created_at),
         "updated_at": to_json("timestamptz", t.updated_at),
     }
+
+
+def _group(db: Session, t: SupportTicket) -> str | None:
+    """모임 이름과 모임에서 쓰는 이름. 앱이 보내기 전에 둘 다 전해진다고 알려 준다(CM8q)"""
+    if t.cm_group_id is None:
+        return None
+    name = db.scalar(sa.select(CmGroup.name).where(CmGroup.id == t.cm_group_id))
+    me = profile.of(db, str(t.person_id))
+    return " · ".join(x for x in (name, profile.read(db, me, "nickname") if me is not None else "") if x)
 
 
 def _get(db: Session, tid: str) -> SupportTicket:
@@ -85,7 +96,7 @@ def tickets(
     if q.strip():
         stmt = stmt.where(SupportTicket.ref_no.like(f"%{q.strip().upper()}%"))
     with bypass(db):
-        items = [_row(t) for t in db.scalars(stmt)]
+        items = [_row(t, _group(db, t)) for t in db.scalars(stmt)]
         waiting = db.scalar(sa.select(sa.func.count()).where(SupportTicket.status == "received")) or 0
     _seen(db, admin, "ticket_list", "")
     db.commit()
@@ -105,7 +116,7 @@ def ticket(tid: str, admin: Admin = Depends(current_admin), db: Session = Depend
                 .order_by(SupportAttachment.created_at)
             )
         ]
-        out = _row(t) | {
+        out = _row(t, _group(db, t)) | {
             "title": d["title"],
             "target_device": d["target_device"],
             "messages": d["messages"],
@@ -146,7 +157,7 @@ def reply(tid: str, body: ReplyIn, admin: Admin = Depends(current_admin), db: Se
         t = support.operator_reply(db, tid, text)
         db.flush()
         support.push_owner(db, str(t.person_id))
-        out = _row(t)
+        out = _row(t, _group(db, t))
     record(db, admin, action="ticket_reply", target=t.ref_no, reason=f"답 보냄 {t.ref_no}", ok=True)
     db.commit()
     return out
@@ -163,7 +174,7 @@ def stage(tid: str, body: StageIn, admin: Admin = Depends(current_admin), db: Se
         db.flush()
         if changed:  # F-04: 앱 상태가 바뀔 때마다(확인 중 포함) 주인 폰에 알림
             support.push_owner(db, str(t.person_id))
-        out = _row(t)
+        out = _row(t, _group(db, t))
     record(db, admin, action="ticket_stage", target=t.ref_no, reason=f"단계 {body.stage} {t.ref_no}", ok=True)
     db.commit()
     return out
@@ -192,7 +203,7 @@ def meta(tid: str, body: MetaIn, admin: Admin = Depends(current_admin), db: Sess
                 support.set_stage(db, tid, "closed")
         t.updated_at = support.rows.now()
         db.flush()
-        out = _row(t)
+        out = _row(t, _group(db, t))
     record(
         db,
         admin,

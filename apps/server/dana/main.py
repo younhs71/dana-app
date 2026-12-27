@@ -24,6 +24,7 @@ from .routers import (
     app_version,
     auto,
     community,
+    community_posts,
     community_talk,
     devices,
     diag,
@@ -125,6 +126,7 @@ app.include_router(legal.router)
 app.include_router(notices.router)
 app.include_router(community.router)
 app.include_router(community_talk.router)
+app.include_router(community_posts.router)
 app.include_router(admin_api.router)
 
 if settings().faults_on:  # DEC-012: SQLite 시험 서버를 DANA_TEST_FAULTS=1로 띄웠을 때만

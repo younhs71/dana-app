@@ -118,7 +118,12 @@ export function demoRoom(g: CmGroup, is: (w: string) => boolean): DemoRoom {
     since: at(0, 0),
     question: is('quiet') ? null : { id: 'q-1', text: '약 먹는 시간을 어떻게 기억하세요?', answers: 4, mine: false },
     light: { mine: is('lit'), count: is('few') ? null : 23 },
-    asks: [],
+    asks: is('asked')
+      ? [{ message_id: 'm-3', nickname: '도토리', text: '저는 서류를 날짜별로 나눠 투명 파일에 넣어 갔어요' }]
+      : [],
+    notice: is('notice') ? { id: 'n-room', title: '또래 방 약속을 읽어 주세요' } : null,
+    rule: is('rule') ? { id: 'n-rule', title: '모임 약속' } : null,
+    my_posts: 2,
     more: false,
   }
   return { view, messages: is('waiting') ? [] : messages, people, seq: messages.length }

@@ -1,0 +1,50 @@
+﻿표,칸,뜻·제약,형식,보호,묶음,상태
+cm_stage_change,id,PK,uuid,-,COM-5,계획(v4.43)
+cm_stage_change,from_stage,,smallint,-,COM-5,계획(v4.43)
+cm_stage_change,to_stage,,smallint,-,COM-5,계획(v4.43)
+cm_stage_change,reason,까닭,text,-,COM-5,계획(v4.43)
+cm_stage_change,apply_at,바뀌는 때(올릴 때는 7일 뒤),timestamptz,-,COM-5,계획(v4.43)
+cm_stage_change,applied_at,비움 = 아직,timestamptz,-,COM-5,계획(v4.43)
+cm_stage_change,cancelled_at,비움 가능,timestamptz,-,COM-5,계획(v4.43)
+cm_report,id,PK,uuid,-,COM-5,계획
+cm_report,person_id,FK person.id,uuid,T,COM-5,계획
+cm_report,target_kind,message/post/comment/person/group,text,-,COM-5,계획
+cm_report,target_id,,uuid,-,COM-5,계획
+cm_report,about_id,FK person.id 비움 가능,uuid,T,COM-5,계획
+cm_report,reason,,text,-,COM-5,계획
+cm_report,case_id,비움 가능,uuid,-,COM-5,계획
+cm_vote,id,PK,uuid,-,COM-5,계획
+cm_vote,group_id,FK cm_group.id,uuid,-,COM-5,계획
+cm_vote,voter_id,FK person.id,uuid,T,COM-5,계획
+cm_vote,about_id,FK person.id,uuid,T,COM-5,계획
+cm_vote,reason,,text,-,COM-5,계획
+cm_vote,case_id,비움 가능,uuid,-,COM-5,계획
+cm_case,id,PK,uuid,-,COM-5,계획
+cm_case,group_id,FK cm_group.id,uuid,-,COM-5,계획
+cm_case,about_id,FK person.id,uuid,T,COM-5,계획
+cm_case,status,open/closed,text,-,COM-5,계획
+cm_case,muted_at,,timestamptz,-,COM-5,계획
+cm_case,own_story,E,bytea,E,COM-5,계획
+cm_case,told_at,,timestamptz,-,COM-5,계획
+cm_case,result,none/hide/remove/ban,text,-,COM-5,계획
+cm_case,result_reason,,text,-,COM-5,계획
+cm_case,decided_at,,timestamptz,-,COM-5,계획
+cm_case,decided_by,,uuid,-,COM-5,계획
+cm_case,snapshot,문제가 된 말의 사본,bytea,E,COM-5,계획
+cm_ban,id,PK,uuid,-,COM-5,계획
+cm_ban,account_hash,유일,text,H,COM-5,계획
+cm_ban,case_reason,,text,-,COM-5,계획
+cm_ban,expires_at,,timestamptz,-,COM-5,계획
+cm_signal,id,PK,uuid,-,COM-5,계획
+cm_signal,person_id,FK person.id 비움 가능,uuid,T,COM-5,계획
+cm_signal,room_id,비움 가능,uuid,-,COM-5,계획
+cm_signal,local_date,,date,-,COM-5,계획
+cm_signal,kind,blocked/repeat/burst/reported/voted_together/urgent,text,-,COM-5,계획
+cm_signal,hits,,integer,-,COM-5,계획
+cm_check,id,PK,uuid,-,COM-6,계획
+cm_check,room_id,FK cm_room.id,uuid,-,COM-6,계획
+cm_check,from_at,,timestamptz,-,COM-6,계획
+cm_check,to_at,,timestamptz,-,COM-6,계획
+cm_check,summary,이름 · 원문 없이,text,-,COM-6,계획
+cm_check,worry,말 번호와 까닭만,jsonb,-,COM-6,계획
+cm_check,handled_at,,timestamptz,-,COM-6,계획

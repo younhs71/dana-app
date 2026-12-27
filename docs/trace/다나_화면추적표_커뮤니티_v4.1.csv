@@ -45,13 +45,13 @@ CM4o,모임에서 나가기,APP-CM4d,신규,COM-3,src/screens/community/Drawer.t
 CM4s,대화 찾기,APP-CM4s,신규,COM-3,src/screens/community/Search.tsx,UT-CM4s-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
 CM4b,내 저장함,APP-CM4s,신규,COM-3,src/screens/community/Search.tsx,UT-CM4b-01,1,0,0,B4 v4.99,,"12/28 만듦(PR 454, 꺼 둠)"
 CM4x,보낼 수 없는 말,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4x-01 · UT-CM4x-02 · UT-CM4x-03 · UT-CM4x-04,4,0,0,B4 v4.110,,"12/28 만듦(PR 454, 꺼 둠)"
-CM4r,'글로 남겨 주세요' 부탁을 받았을 때,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4r-01,1,0,0,B4 v4.110,,
-CM6,경험 나눔,APP-CM6,신규,COM-4,src/screens/community/Posts.tsx,UT-CM6-01 · UT-CM6-02 · UT-CM6-03,3,0,0,B4 v4.110,,
-CM12w,겪은 이야기 쓰기,APP-CM12,신규,COM-4,src/screens/community/Write.tsx,UT-CM12w-01 · UT-CM12w-02 · UT-CM12w-03,3,0,0,B4 v4.110,,
-CM12,경험글로 남기기,APP-CM12,신규,COM-4,src/screens/community/Write.tsx,UT-CM12-01,1,0,0,B4 v4.110,,
-CM7,글과 댓글,APP-CM6,신규,COM-4,src/screens/community/Posts.tsx,UT-CM7-01,1,0,0,B4 v4.110,,
-CME3,모아 보기 글 · 운영팀 글 보기,APP-CME3,신규,COM-4,src/screens/community/Digest.tsx,UT-CME3-01 · UT-CME3-02,2,0,0,B4 v4.110,,
-CM8q,운영팀에 묻기,APP-CM8q,신규,COM-4,src/screens/community/AskTeam.tsx,UT-CM8q-01 · UT-CM8q-02,2,0,0,B4 v4.110,,
+CM4r,'글로 남겨 주세요' 부탁을 받았을 때,APP-CM4,신규,COM-3,src/screens/community/Room.tsx,UT-CM4r-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
+CM6,경험 나눔,APP-CM6,신규,COM-4,src/screens/community/Posts.tsx,UT-CM6-01 · UT-CM6-02 · UT-CM6-03,3,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
+CM12w,겪은 이야기 쓰기,APP-CM12,신규,COM-4,src/screens/community/Write.tsx,UT-CM12w-01 · UT-CM12w-02 · UT-CM12w-03,3,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
+CM12,경험글로 남기기,APP-CM12,신규,COM-4,src/screens/community/Write.tsx,UT-CM12-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
+CM7,글과 댓글,APP-CM6,신규,COM-4,src/screens/community/PostView.tsx,UT-CM7-01,1,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
+CME3,모아 보기 글 · 운영팀 글 보기,APP-CME3,신규,COM-4,src/screens/community/Digest.tsx,UT-CME3-01 · UT-CME3-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
+CM8q,운영팀에 묻기,APP-CM8q,신규,COM-4,src/screens/community/AskTeam.tsx,UT-CM8q-01 · UT-CM8q-02,2,0,0,B4 v4.110,,"12/28 만듦(PR 455, 꺼 둠)"
 CM9p,신고하기 · 까닭 고르기,APP-CM10,신규,COM-5,src/screens/community/Guard.tsx,UT-CM9p-01,1,0,0,B4 v4.110,,
 CM10,내보내기 추천,APP-CM10,신규,COM-5,src/screens/community/Guard.tsx,UT-CM10-01,1,0,0,B4 v4.110,,
 CM11,글쓰기가 멈춘 사람,APP-CM11,신규,COM-5,src/screens/community/Guard.tsx,UT-CM11-01,1,0,0,B4 v4.99,,

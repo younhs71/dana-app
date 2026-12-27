@@ -328,6 +328,9 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("screen", "화면"),
             ("other", "그 밖"),
             ("start", "시작하기"),
+            ("cm_hard", "모임에 올리기 어려운 이야기"),
+            ("cm_wrong", "모임 자료가 틀림"),
+            ("cm_review", "모임 처분 다시 보기"),
         ],
     ),
     "support_ticket.stage": (

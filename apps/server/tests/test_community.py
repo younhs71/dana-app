@@ -83,6 +83,9 @@ def _code(r, status: int, code: str) -> dict:  # noqa: ANN001
 # ── 여닫기 ──────────────────────────────────────────────────────
 
 
+POST = {"title": "제목", "situation": "가", "tried": "나", "outcome": "다", "topic": "life"}
+
+
 @pytest.mark.scenario("IT-COM-01")
 def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F811
     gid = _groups()["patient"]
@@ -119,15 +122,30 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
         ("PUT", f"/groups/{gid}/people/{rid}/hide", {"on": True}),
         ("PUT", f"/groups/{gid}/notify", {"on": True}),
         ("PUT", f"/groups/{gid}/light", {"on": True}),
+        ("GET", f"/groups/{gid}/posts", None),
+        ("POST", f"/groups/{gid}/posts/search", {"word": "안녕"}),
+        ("GET", f"/groups/{gid}/posts/saved", None),
+        ("POST", f"/groups/{gid}/posts", {"id": rid, **POST}),
+        ("GET", f"/groups/{gid}/posts/{rid}", None),
+        ("PUT", f"/groups/{gid}/posts/{rid}", POST),
+        ("DELETE", f"/groups/{gid}/posts/{rid}", None),
+        ("PUT", f"/groups/{gid}/posts/{rid}/marks/helped", {"on": True}),
+        ("PUT", f"/groups/{gid}/posts/{rid}/save", {"on": True}),
+        ("PUT", f"/groups/{gid}/posts/{rid}/hide", {"on": True}),
+        ("POST", f"/groups/{gid}/posts/{rid}/comments", {"id": rid, "text": "안녕"}),
+        ("DELETE", f"/groups/{gid}/posts/{rid}/comments/{rid}", None),
+        ("PUT", f"/groups/{gid}/posts/{rid}/comments/{rid}/like", {"on": True}),
+        ("GET", f"/groups/{gid}/notices/{rid}", None),
     ):
         _code(call(p, method, CM + path, body), 404, "CMU0001")
     assert call(p, "GET", f"{CM}/conditions").status_code == 200
     # 주소를 더하면 위 목록에도 더해야 한다
     from dana.routers.community import router
+    from dana.routers.community_posts import router as posts
     from dana.routers.community_talk import router as talk
 
     # 병 목록과 이름 보내기(/names, test_community_names.py)는 닫혀 있어도 된다
-    assert len([1 for r in (*router.routes, *talk.routes) for _ in r.methods]) == 32  # type: ignore[attr-defined]
+    assert len([1 for r in (*router.routes, *talk.routes, *posts.routes) for _ in r.methods]) == 46  # type: ignore[attr-defined]
 
 
 @pytest.mark.scenario("IT-COM-02")

@@ -63,7 +63,8 @@ def test_every_table_has_four_columns_or_log_pair(client):
     # 0072 place_word · place_word_condition
     # 0073 cm_stage_value
     # 0074 대화(cm_message 등 10개)
-    assert len(names) == 111
+    # 0075 경험 나눔(cm_post 등 6개)
+    assert len(names) == 117
     missing = {}
     for t in sorted(names):
         cols = {c["name"]: c for c in insp.get_columns(t)}
