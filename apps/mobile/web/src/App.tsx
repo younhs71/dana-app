@@ -12,7 +12,7 @@ import { memorySupport, serverSupport, getSupport, setSupport, type Ticket } fro
 import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHome } from './screens/Help'
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { withChangeLog } from './data/changeLog'
-import { startOtaLive } from './app/otaLive'
+import { isReload, startOtaLive } from './app/otaLive'
 import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite, InviteAccept } from './screens/Family'
@@ -877,7 +877,7 @@ function Root() {
   const [revoked, setRevoked] = useState(isRevoked)
   const [fresh, setFresh] = useState(resetFresh) // 앱/프로필 초기화를 끝낸 폰 → O00e
   useEffect(() => {
-    if (native) DanaCore.webReady().catch(() => undefined)
+    if (native && !isReload()) DanaCore.webReady().catch(() => undefined)
     // F-01 첫 화면 먼저: 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록, 없으면 첫 실행. 서버 받기는 뒤에서
     void startUp({
       store,
