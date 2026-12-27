@@ -104,6 +104,7 @@ class DanaCorePlugin : Plugin() {
                 .put("local", true)
                 .put("ring", true)
                 .put("shareText", true)
+                .put("pdf", true)
                 .put("update", true)
                 .put("updateState", true)
                 // B2 QR 찍기(OG2 초대 · O03a 옮겨오기): scanQr()
@@ -273,6 +274,62 @@ class DanaCorePlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("공유하지 못했어요", e)
         }
+    }
+
+    /**
+     * 진료 한 장 PDF(화면이 만든 파일 내용, base64). save = 폰 '다운로드'에 저장, share = 파일로 공유 창에.
+     * 공유 파일은 글 공유처럼 cache/share 아래(다음 공유 때 지움)
+     */
+    @PluginMethod
+    fun pdfFile(call: PluginCall) {
+        val data = call.getString("data") ?: return call.reject("data 필요")
+        val name = (call.getString("name") ?: "dana.pdf").replace(Regex("[^A-Za-z0-9가-힣._-]"), "_")
+        try {
+            val bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT)
+            if (call.getString("action") == "save") saveDownload(name, bytes) else sharePdf(name, bytes)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("PDF를 만들지 못했어요", e)
+        }
+    }
+
+    private fun saveDownload(name: String, bytes: ByteArray) {
+        val resolver = context.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("다운로드에 만들지 못함")
+        try {
+            resolver.openOutputStream(uri)!!.use { it.write(bytes) }
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        values.clear()
+        values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+    }
+
+    private fun sharePdf(name: String, bytes: ByteArray) {
+        val dir = java.io.File(context.cacheDir, "share").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val file = java.io.File(dir, name).apply { writeBytes(bytes) }
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newRawUri(name, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = android.content.Intent.createChooser(send, null).apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
     }
 
     /** 여남이 목소리(♪): 글을 한국어로 읽는다. 폰 안 음성 엔진만, 글은 밖으로 보내지 않는다 */

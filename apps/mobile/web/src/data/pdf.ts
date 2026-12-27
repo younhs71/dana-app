@@ -66,18 +66,74 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
   return out
 }
 
-/** 쪽 나누기: 덩어리(카드 · 머리글)의 아래 끝에서 자른다. 한 덩어리가 한 쪽보다 길면 그 자리에서 자름 */
-export function cutPages(bottoms: number[], total: number, pageH: number): [number, number][] {
+/**
+ * 쪽 나누기: 글 · 그림이 잘리지 않는 곳(safe)에서만 자른다. 큰 덩어리 끝(best)이 쪽의 60%를 넘게 채우면 거기,
+ * 아니면 가장 아래 safe. 자를 곳이 없이 한 쪽보다 길면 그 자리에서 자름. total = 마지막 내용의 아래 끝
+ */
+export function cutPages(safe: number[], total: number, pageH: number, best: number[] = []): [number, number][] {
   const out: [number, number][] = []
   let from = 0
   while (from < total - 1) {
     const limit = from + pageH
-    let to = limit >= total ? total : Math.max(...bottoms.filter((b) => b > from && b <= limit), from)
+    const last = (list: number[], min: number) => Math.max(...list.filter((b) => b > min && b <= limit), from)
+    let to = limit >= total ? total : last(best, from + pageH * 0.6)
+    if (to <= from) to = last(safe, from)
     if (to <= from) to = Math.min(limit, total)
     out.push([from, to])
     from = to
   }
   return out
+}
+
+/** 그림의 한 가로줄: 0 = 글 · 그림이 있음, 1 = 빈 줄(카드 안), 2 = 카드 사이 바탕 */
+export type Row = 0 | 1 | 2
+
+/** 그림 점(RGBA)에서 줄마다 무엇인지. 카드 테두리(양옆 20px)는 글로 치지 않는다 */
+export function rowsOf(px: Uint8ClampedArray, w: number, h: number): Row[] {
+  const lum = (i: number) => (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10
+  return Array.from({ length: h }, (_, y): Row => {
+    let bg = true
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4
+      if (x >= 20 && x < w - 20 && lum(i) < 215) return 0
+      // 바탕색 = 그림 왼쪽 위 점
+      bg &&= Math.abs(px[i] - px[0]) + Math.abs(px[i + 1] - px[1]) + Math.abs(px[i + 2] - px[2]) < 4
+    }
+    return bg ? 2 : 1
+  })
+}
+
+/**
+ * 자를 수 있는 곳: 빈 줄이 이어진 곳의 가운데(safe), 카드 사이 바탕의 가운데(best).
+ * 소제목처럼 낮은 덩어리(30px 미만) 바로 아래는 뺀다(제목만 앞쪽에 남음). total = 마지막 내용의 아래 끝
+ */
+export function breaksOf(rows: Row[]): { safe: number[]; best: number[]; total: number } {
+  const runs = (test: (r: Row) => boolean) => {
+    const out: [number, number][] = []
+    for (let y = 0; y < rows.length; y++) {
+      if (!test(rows[y])) continue
+      const from = y
+      while (y + 1 < rows.length && test(rows[y + 1])) y++
+      out.push([from, y + 1])
+    }
+    return out
+  }
+  const mid = ([a, b]: [number, number]) => Math.floor((a + b) / 2)
+  const best: number[] = []
+  const heading: [number, number][] = []
+  let block = 0
+  for (const run of runs((r) => r === 2).filter(([a, b]) => b - a >= 4)) {
+    if (run[0] > block && run[0] - block < 30) heading.push(run)
+    else best.push(mid(run))
+    block = run[1]
+  }
+  const safe = runs((r) => r !== 0)
+    .filter(([a, b]) => b - a >= 4)
+    .map(mid)
+    .filter((y) => !heading.some(([a, b]) => y >= a - 4 && y < b + 4))
+  let last = rows.length - 1
+  while (last > 0 && rows[last] === 2) last--
+  return { safe, best, total: Math.min(rows.length, last + 9) }
 }
 
 export function toBase64(data: Uint8Array): string {
@@ -128,9 +184,6 @@ const load = (src: string) =>
 export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array> {
   const w = el.offsetWidth
   const h = el.offsetHeight
-  const top = el.getBoundingClientRect().top
-  const blocks = Array.from(el.querySelectorAll(':scope > *, :scope > .x9 > *'))
-  const bottoms = blocks.map((c) => Math.ceil(c.getBoundingClientRect().bottom - top))
   const clone = el.cloneNode(true) as HTMLElement
   for (const img of Array.from(clone.querySelectorAll('img'))) img.src = await dataUrl(img.src)
   clone.classList.add('pdf-paper')
@@ -156,7 +209,14 @@ export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array
   await img.decode().catch(() => undefined)
   await new Promise((ok) => setTimeout(ok, 100))
   const pageH = Math.floor((w * (A4.h - A4.margin * 2)) / (A4.w - A4.margin * 2))
-  const pages = cutPages(bottoms, h, pageH).map(([from, to]) => {
+  // 자를 곳은 옮긴 그림에서 찾는다(그림 안 배치는 화면과 조금 다를 수 있음)
+  const all = document.createElement('canvas')
+  all.width = w
+  all.height = h
+  const ag = all.getContext('2d')!
+  ag.drawImage(img, 0, 0, w, h)
+  const { safe, best, total } = breaksOf(rowsOf(ag.getImageData(0, 0, w, h).data, w, h))
+  const pages = cutPages(safe, total, pageH, best).map(([from, to]) => {
     const canvas = document.createElement('canvas')
     canvas.width = w * scale
     canvas.height = Math.ceil((to - from) * scale)

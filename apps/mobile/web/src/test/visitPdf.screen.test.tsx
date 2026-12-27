@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildPdf, cutPages, elementPdf } from '../data/pdf'
+import { breaksOf, buildPdf, cutPages, elementPdf, type Row } from '../data/pdf'
 import { VisitSheet } from '../screens/Visit'
 import { renderWith } from './render'
 import { selfCtx } from './scenarioKit'
@@ -67,6 +67,29 @@ describe('PDF 만들기', () => {
       [0, 400],
       [400, 800],
       [800, 900],
+    ])
+  })
+  it('카드 사이에서 자르고, 소제목만 앞쪽에 남기지 않는다', () => {
+    const run = (n: number, r: Row): Row[] => Array(n).fill(r)
+    // 바탕 10 · 카드 100(빈 줄 포함) · 바탕 10 · 소제목 16 · 바탕 10 · 카드 50 · 바탕 40
+    const rows = [
+      ...run(10, 2),
+      ...run(40, 0),
+      ...run(20, 1),
+      ...run(40, 0),
+      ...run(10, 2),
+      ...run(16, 0),
+      ...run(10, 2),
+      ...run(50, 0),
+      ...run(40, 2),
+    ]
+    const { safe, best, total } = breaksOf(rows)
+    expect(best).toEqual([5, 115, 216])
+    expect(safe).toEqual([5, 60, 115, 216])
+    expect(total).toBe(204)
+    expect(cutPages(safe, total, 160, best)).toEqual([
+      [0, 115],
+      [115, 204],
     ])
   })
 })
