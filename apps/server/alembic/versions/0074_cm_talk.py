@@ -1,4 +1,4 @@
-"""모임 대화(COM-3, 요구사항 v4.35 FR-COM-015 · 018 · 030 · 032, 데이터 사전 v4.47).
+"""모임 대화(COM-3, 요구사항 v4.35 FR-COM-015 · 018 · 030 · 032, 데이터 사전 v4.48).
 
 더하기만(실사용 중 — 기존 줄의 값은 바꾸지 않는다, 이관 없음). 모두 서버 전용이라 폰 DB · APK 영향 없음:
 - 새 표 10: 말 · 공감 · 저장 · 가리기 · 글 부탁 · 이모티콘 둘 · 그날의 불빛 · 오늘의 질문 · 겪은 분께 부탁
@@ -7,8 +7,8 @@
 
 내리기(downgrade)는 새 표에 사람이 쓴 줄이 없을 때만 한다(실사용 데이터 보호).
 
-Revision ID: 0073
-Revises: 0072
+Revision ID: 0074
+Revises: 0073
 """
 
 import json
@@ -18,8 +18,8 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0073"
-down_revision = "0072"
+revision = "0074"
+down_revision = "0073"
 branch_labels = None
 depends_on = None
 
@@ -265,7 +265,7 @@ def downgrade() -> None:
     bind = op.get_bind()
     for name in ("cm_question", *_PERSON):
         if bind.execute(sa.select(sa.literal(1)).select_from(sa.table(name)).limit(1)).first() is not None:
-            raise RuntimeError(f"0073 내리기 멈춤: 이미 쓰인 줄이 있음 ({name})")
+            raise RuntimeError(f"0074 내리기 멈춤: 이미 쓰인 줄이 있음 ({name})")
     op.drop_column("cm_profile", "lived_ask")
     op.drop_column("cm_profile", "lived")
     for name in reversed(_NEW):

@@ -32,6 +32,21 @@ export interface DictFile {
   items: DictRow[]
   /** 교정표(없으면 예전과 같음). 모르는 k는 무시한다 */
   fix?: { v: number; items: FixItem[] }
+  /** 아픈 곳 고르기(스위치 place_pick이 켜진 폰에만 온다). 읽는 곳은 places.ts */
+  places?: PlaceFile
+}
+
+/** 말 사전 · 병에 이은 말 · 약의 말(명세 v4.110). 누구에게나 같은 자료 */
+export interface PlaceFile {
+  v: number
+  /** [번호, 말, 아이 말, 미리 안 고르는 까닭, 기본 차례, 채우는 차례, 켜짐, 비슷한 말…] */
+  words: (string | number | null)[][]
+  /** [[병 번호…], [이름 열쇠…], [바로 이은 말…], [[나이대, 말…]…]] */
+  cond: [string[], string[], string[], string[][]][]
+  /** 말 묶음: 말 차례 × 2 + (흔하다고 적힘 1) */
+  sets: number[][]
+  /** items와 같은 차례의 묶음 번호(없으면 -1) */
+  of: number[]
 }
 
 export type MatchHow = 'code' | 'exact' | 'core' | 'prefix' | 'near' | 'fix'
@@ -162,9 +177,13 @@ export class DrugDict {
   readonly fixVersion: number
   private misreads = new Map<string, FixItem>()
   private alwaysCheck = new Set<string>()
+  /** 아픈 곳 말 사전(없는 판이면 null) */
+  readonly places: PlaceFile | null
+  private bySeq: Map<string, number> | null = null
 
   constructor(file: DictFile) {
     this.rows = file.items
+    this.places = file.places ?? null
     this.size = file.items.length
     this.fixVersion = file.fix?.v ?? 0
     for (const f of file.fix?.items ?? []) {
@@ -196,6 +215,15 @@ export class DrugDict {
   /** 교정표 '늘 확인' 품목인가 */
   mustCheck(itemSeq: string): boolean {
     return this.alwaysCheck.has(itemSeq)
+  }
+
+  /** 적어 둔 약의 자리(items 차례, 없으면 -1). 품목 번호가 먼저이고, 비슷하기만 한 이름은 다른 약일 수 있어 뺀다 */
+  rowOf(name: string, itemSeq: string | null): number {
+    this.bySeq ??= new Map(this.rows.map((r, i) => [r[0], i]))
+    const i = itemSeq ? this.bySeq.get(itemSeq) : undefined
+    if (i !== undefined) return i
+    const m = this.match(name)
+    return m && m.how !== 'near' ? (this.bySeq.get(m.itemSeq) ?? -1) : -1
   }
 
   /** 정상 품목을 만료·취하보다 앞에 */

@@ -18,6 +18,8 @@ import { FamilyCallSheet, useFamilyPhones } from './Phones'
 import { telHref } from '../data/tel'
 import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
+import { isPlaceAsk } from '../data/places'
+import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
 import { PauseSheet } from './Pause'
 import { CheerSheet } from './KidRoom'
 import { SickCard } from './SickCard'
@@ -42,7 +44,8 @@ import { symptomLine } from './Body'
 import { FamilyMediaLine, MediaLine } from './SymptomMedia'
 import { isMediaNote, mediaNoteRecord, useSymptomMedia } from '../data/symptomMedia'
 import { now as nowMs, nowDate } from '../app/clock'
-import { botTimeOn } from '../app/switches'
+import { truthy } from '../data/rows'
+import { botTimeOn, elderUiOn } from '../app/switches'
 import { newsLines, newsTitle } from '../data/newsLines'
 import { byOther, lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
@@ -90,6 +93,7 @@ function useSymptomsToday(person: string | null): Row[] {
 
 export type ScenarioGo =
   | 'symptom'
+  | 'places'
   | 'night'
   | 'records'
   | 'week'
@@ -187,6 +191,15 @@ export function ChatRoom(props: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.store, app.person])
+  // 자주 아픈 곳 · 새 약 뒤 적을 곳(SC19 · SC20): 본인 방이거나 스스로 답하지 않는 사람을 챙기는 보호자가 열 때.
+  // 어르신 화면에는 목록을 고치는 곳이 없어 보호자 방에서만 묻는다
+  const { elder: elderLook, known } = useElder()
+  const elder = elderLook && app.person === app.me
+  const elderPhone = elderUiOn() && truthy(app.persons.find((p) => p.id === app.person)?.large_text)
+  const placeAsk = usePlaceAsks(
+    app.person,
+    app.person === app.me ? known && !elder : manages && !denied && (subjectKind !== 'own' || elderPhone),
+  )
   const buttonsOf = (m: Row): ScenarioButton[] => {
     const all = scenarioButtons(
       String(m.scenario_code ?? ''),
@@ -251,11 +264,10 @@ export function ChatRoom(props: {
   // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
   const self = app.person === app.me
   // 가족에게 간 '많이 아파요 · 중요 증상' 소식(D-1226-11)은 적은 본인 방에 되풀이하지 않는다(아이 폰 K4와 같게)
-  const elder = useElder().elder && self
   // 어르신 방은 줄 안의 시각도 오전 · 오후로(D-1226-66)
   const at12 = (text: string) => (elder ? ampmIn(text) : text)
   const helpers = useFamily(app.person)
-  const shown = (m: Row) => !(self && forFamily(m))
+  const shown = (m: Row) => !(self && forFamily(m)) && !(isPlaceAsk(m) && (elder || !placeAsk))
   const pending: Pending[] = [
     ...doses
       .filter((d) => !done(d) && localToDate(d.movedAt ?? d.plannedAt).getTime() <= now)
@@ -808,6 +820,8 @@ export function ChatRoom(props: {
         </div>
       )
     // 명세 v4.28 2절 · B4 v4.24 C2: 사용자 입력 기록 줄은 가운데 알약 줄(다른 사람이 적었으면 '엄마가 대신 적음')
+    if (placeAsk && lineKindOf(m) === 'place_set')
+      return <PlaceSet msg={m} edit={denied || elder ? undefined : () => props.go('places')} />
     const health = healthNote(m)
     if (lineKindOf(m) || health)
       return (
@@ -833,7 +847,9 @@ export function ChatRoom(props: {
     const risk = String(m.subject_key ?? '').startsWith('alert:risk:')
     const open = m.state === 'open'
     const scenario = Boolean(m.scenario_code)
-    const body = (
+    const body = isPlaceAsk(m) ? (
+      <PlaceAsk msg={m} canAnswer={!denied} />
+    ) : (
       <>
         {scenario ? (
           <strong className="sc-q">{at12(String(m.body))}</strong>

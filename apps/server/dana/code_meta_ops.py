@@ -105,6 +105,8 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("cm_word_remove", "모임 거를 낱말 뺌"),
             ("cm_setting_set", "모임 설정값 고침"),
             ("cm_switch", "모임 스위치"),
+            ("place_word_set", "아픈 곳 말 고침"),
+            ("place_link_set", "병에 이은 말 고침"),
         ],
     ),
     "admin_access_log.action": (
@@ -306,7 +308,12 @@ OPS: dict[str, tuple[str, str, Rows]] = {
     "app_policy.switches": (
         "앱 정책 · 기능 스위치",
         "배포 F2-4 정책 · 감사 이력",
-        [("support", "도움 · 문의"), ("bot_time", "여남이 말풍선 시각"), ("elder_ui", "어르신 화면")],
+        [
+            ("support", "도움 · 문의"),
+            ("bot_time", "여남이 말풍선 시각"),
+            ("elder_ui", "어르신 화면"),
+            ("place_pick", "아픈 곳 고르기"),
+        ],
     ),
     "support_ticket.category": (
         "문의 · 분류",

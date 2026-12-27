@@ -1,4 +1,4 @@
-"""모임 들어가기(COM-2 나, 요구사항 v4.35 FR-COM-012 · 013 · 027 · 028 · 데이터 사전 v4.46).
+"""모임 들어가기(COM-2 나, 요구사항 v4.35 FR-COM-012 · 013 · 027 · 028 · 데이터 사전 v4.47).
 
 더하기만(실사용 중 — 기존 줄의 값은 바꾸지 않는다, 이관 없음). 모두 서버 전용이라 폰 DB · APK 영향 없음:
 - 새 표 cm_stage_value와 단계별 처음 값 27줄
@@ -8,8 +8,8 @@
 
 내리기(downgrade)는 이 판에서 새로 생긴 값을 아무도 안 썼을 때만 한다(실사용 데이터 보호).
 
-Revision ID: 0072
-Revises: 0071
+Revision ID: 0073
+Revises: 0072
 """
 
 from datetime import UTC, datetime
@@ -17,8 +17,8 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0072"
-down_revision = "0071"
+revision = "0073"
+down_revision = "0072"
 branch_labels = None
 depends_on = None
 
@@ -124,7 +124,7 @@ def downgrade() -> None:
         sa.text("SELECT 1 FROM cm_profile WHERE intro IS NULL LIMIT 1"),
     )
     if any(bind.execute(q).first() is not None for q in used):
-        raise RuntimeError("0072 내리기 멈춤: 이미 쓰인 줄이 있음")
+        raise RuntimeError("0073 내리기 멈춤: 이미 쓰인 줄이 있음")
     uid = sa.Uuid(as_uuid=False)
     for name, at in (("cm_room", 4), ("cm_group", 3), ("cm_board", 2)):
         t = sa.table(name, sa.column("id", uid))

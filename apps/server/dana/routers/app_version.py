@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import appver, bundles, drugs, errors, knobs, ocrfix, releases, support
+from .. import appver, bundles, drugs, errors, knobs, ocrfix, places, releases, support
 from ..db import get_db
 from ..deps import require_internal, token_hash
 from ..models import AppPolicy, Device, WebBundle
@@ -52,11 +52,13 @@ def read_app_version(
             "signature": latest.signature,
         }
     device = _device_or_none(db, authorization)
+    person = str(device.person_id) if device and device.person_id else None
+    switches = support.switches_for(db, person)
     newer = releases.newer_for(db, ver.native if ver else None)
     return {
         "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode},
         # 원격 스위치(기능 켜고 끄기). 앱은 받은 값을 저장해 두고 다음 실행까지 쓴다
-        "switches": support.switches_for(db, str(device.person_id) if device and device.person_id else None),
+        "switches": switches,
         # P-6 설정 키(데이터 사전 v4.20): 앱은 받은 값을 저장해 두고 문구 · 선택지에 쓴다
         # (못 받으면 마지막 값 → 코드 기본값).
         # 예약(S4) 키는 빠진다. 옛 앱은 모르는 칸이라 무시
@@ -68,7 +70,11 @@ def read_app_version(
         # F-06 약 사전 판(GET /v1/drugs/dict의 ETag). 폰에 받아 둔 판과 다르면 7일을 기다리지 않고 바로 받는다
         # A5: 토큰을 실어 부르면(앱 화면) 시험 가구 폰은 교정표 시험 판이 붙은 판을 받는다.
         # 토큰이 없거나 틀려도 막지 않음
-        "drug_dict": drugs.dict_etag(db, ocrfix.payload(db, ocrfix.for_device(db, device))),
+        "drug_dict": drugs.dict_etag(
+            db,
+            ocrfix.payload(db, ocrfix.for_device(db, device)),
+            places.stamp(db) if switches[places.SWITCH] else None,
+        ),
     }
 
 

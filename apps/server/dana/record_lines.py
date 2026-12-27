@@ -33,6 +33,7 @@ LINE_KINDS: dict[str, tuple[str, bool, str, str]] = {
     "role": ("보호자 역할 · 알림 바꿈", True, "pair", "{무엇}: {이전} → {이후}"),
     "alarm_set": ("알림 방식", True, "self", "알림 방식: {이후}"),
     "past_fix": ("홈에서 어제 것 고침", True, "all", "{무엇} · {시각} 기록됨"),
+    "place_set": ("자주 아픈 곳 등록", True, "all", "자주 아픈 곳 등록 · {무엇}"),
 }
 
 AUDIENCE_KO = {"all": "환자 · 보호자 폰 모두", "pair": "환자와 그 보호자만", "self": "적은 사람만"}

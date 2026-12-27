@@ -134,7 +134,8 @@ def test_fix_draft_gate_test_live_restore(admin, family):
     d = _dict_of(r)
     assert d["fix"]["v"] == v and {i["k"] for i in d["fix"]["items"]} == {"misread", "check"}
     etag = r.headers["etag"]
-    assert etag.endswith(f'.f{v}"')
+    # 시험 가구는 아픈 곳 말(place_pick)도 먼저 받아 판 뒤에 .p…이 붙는다
+    assert f".f{v}." in etag
     assert c.get("/v1/app/version", headers=mom.h).json()["drug_dict"] == etag
     assert c.get("/v1/app/version").json()["drug_dict"] != etag  # 토큰 없으면 전체 판(교정표 없음)
     assert c.get("/v1/drugs/dict", headers={**mom.h, "if-none-match": etag}).status_code == 304

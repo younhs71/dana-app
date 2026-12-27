@@ -32,7 +32,9 @@ from .models import (
 
 # bot_time: 대화방 여남이 말풍선에도 보낸 시각을 보임(12/20 당분간 켬, 시험하다 끌 수 있음)
 # elder_ui: 어르신 화면(MVP2) 전체. 두 폰 시험이 끝날 때까지 끔. 시험 가구는 꺼져 있어도 켜짐(switches_for)
-DEFAULT_SWITCHES: dict[str, bool] = {"support": True, "bot_time": True, "elder_ui": False}
+# place_pick: 아픈 곳 고르기(명세 v4.110). 희성님이 켤 때까지 끔. 시험 가구는 켜짐
+DEFAULT_SWITCHES: dict[str, bool] = {"support": True, "bot_time": True, "elder_ui": False, "place_pick": False}
+TEST_FIRST = ("elder_ui", "place_pick")
 SEOUL = ZoneInfo("Asia/Seoul")
 
 
@@ -83,13 +85,13 @@ def switches(db: Session) -> dict[str, bool]:
 
 
 def switches_for(db: Session, person_id: str | None) -> dict[str, bool]:
-    """이 사람의 폰이 받을 스위치: 어르신 화면 · 병 고르기 · 모임은 모두에게 켜기 전에 시험 가구에서 먼저 써 본다"""
+    """이 사람의 폰이 받을 스위치: 어르신 화면 · 아픈 곳 고르기 · 병 고르기 · 모임은 시험 가구에서 먼저 써 본다"""
     from . import knobs
     from .ocrfix import is_test_person
 
     test = person_id is not None and is_test_person(db, person_id)
     out = switches(db)
-    out["elder_ui"] = out["elder_ui"] or test
+    out.update({k: out[k] or test for k in TEST_FIRST})
     # 아래 둘은 앱 정책이 아니라 모임 설정(관리자 CMA8)에서 온다
     out["cond_pick"] = bool(knobs.value(db, "cm_pick_open")) or test
     out["community"] = bool(knobs.value(db, "cm_open")) or test

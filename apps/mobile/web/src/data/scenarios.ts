@@ -1,10 +1,11 @@
+import type { PlaceAsks } from './places'
 import { setting } from './settings'
 
 /**
  * 대화방 시나리오 엔진(B5 2.4 · 데이터모델 D4: 문구·켜짐·순위는 scenario_def 데이터, 조건은 이 코드).
  * 규칙: 약 알림 빼고 사람마다 하루 3개까지(넘치면 다음 날), 조용한 시간 22~07시는 쌓기만(예외 bypass_quiet),
  *       같은 일은 한 번만(scenario_state.last_key), 우선순위 낮은 숫자 먼저.
- * 이 폰에서 계산할 수 있는 것만 여기서: SC01 SC02 SC04 SC05 SC07 SC08 SC09 SC12 SC14 SC15 SC16. 보호자 쪽(SC03 SC06 SC10 SC11 SC13)은 서버.
+ * 이 폰에서 계산할 수 있는 것만 여기서: SC01 SC02 SC04 SC05 SC07 SC08 SC09 SC12 SC14 SC15 SC16 SC19 SC20. 보호자 쪽(SC03 SC06 SC10 SC11 SC13)은 서버.
  */
 
 export interface ScenarioDef {
@@ -42,6 +43,8 @@ export interface Facts {
   endings?: { bundleId: string; name: string; endsOn: string }[]
   /** 지난 14일 필요할 때 약 먹은 날 수와 그중 아픈 곳 기록이 같은 날 있는 날 수 — SC16(MP5) */
   prnOverlap?: { days: number; withSymptom: number }
+  /** 아픈 곳 고르기(SC19 · SC20, places.ts가 계산). 권할 것이 없으면 없음 */
+  placeAsks?: PlaceAsks
   /** 오늘 이미 보낸 시나리오 수(약 알림 제외) */
   sentToday: number
   /** 코드 → 마지막 key */
@@ -145,6 +148,21 @@ export function candidates(f: Facts): Candidate[] {
     })
   // SC09 기록 4주(칭찬·연속 일수 없음, 한 번만)
   if (f.firstRecordDate && daysBetween(f.firstRecordDate, today) >= 28) out.push({ code: 'SC09', key: 'SC09' })
+  // SC19 자주 아픈 곳 등록 권하기(미루면 한 번 더: 열쇠의 숫자가 몇 번째인지)
+  const { often, fresh: added } = f.placeAsks ?? {}
+  if (often)
+    out.push({
+      code: 'SC19',
+      key: `SC19:${often.turn}`,
+      vars: { places: often.places.map((p) => `${p.name} ${p.n}번`).join('\n') },
+    })
+  // SC20 새 약 뒤 적을 곳 더하기(묶음마다 한 번)
+  if (added)
+    out.push({
+      code: 'SC20',
+      key: `SC20:${added.bundle}`,
+      vars: { n: String(added.names.length), places: added.names.join(' · ') },
+    })
   // SC12 알림 꺼짐·정확한 알람 꺼짐(한 번만, 3일 뒤 C11에 남음)
   if (!f.alarmOk) out.push({ code: 'SC12', key: `SC12:${today.slice(0, 7)}` })
   return out

@@ -2,6 +2,7 @@ import { isPainCheck } from './painCheck'
 import type { Row } from '../bridge/core'
 import { newId, type Store } from './store'
 import { nowDate } from '../app/clock'
+import { isPlaceAsk } from './places'
 import { lineVisible } from './recordLines'
 
 /**
@@ -56,7 +57,9 @@ const isRisk = (m: Row) => String(m.subject_key ?? '').startsWith('alert:risk:')
 
 /** 이 폰의 그 방에 보이지 않는 줄: 가족에게 간 내 소식 · '지금은 괜찮아요?' 답 · 나에게 안 보이는 기록 줄 */
 const hiddenIn = (m: Row, me: string | null): boolean =>
-  isPainCheck(m) || (m.person_id === me && (forFamily(m) || isRisk(m))) || !lineVisible(m, me, String(m.person_id))
+  isPainCheck(m) ||
+  (m.person_id === me && (forFamily(m) || isRisk(m) || isPlaceAsk(m))) ||
+  !lineVisible(m, me, String(m.person_id))
 
 /**
  * 가족 알림 줄(alert:<종류>:<일>:<받을 보호자>)은 보호자마다 하나씩 온다 → 같은 일은 한 줄만(D-1226-15).

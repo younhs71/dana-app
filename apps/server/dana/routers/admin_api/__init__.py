@@ -67,3 +67,8 @@ router.include_router(auto.router)
 from . import community  # noqa: E402
 
 router.include_router(community.router)
+
+# 아픈 곳 고르기(N11 '아픈 곳 말'): 말 사전 · 병에 이은 말
+from . import places as places_admin  # noqa: E402
+
+router.include_router(places_admin.router)
