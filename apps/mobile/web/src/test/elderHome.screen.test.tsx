@@ -344,6 +344,19 @@ describe('E0 화면 크기 고르기', () => {
 })
 
 describe('X6 · X6f 크게 보기와 글자 크기', () => {
+  it('X6: 크기를 잇달아 눌러도 설정 줄은 하나이고 마지막에 고른 크기가 남는다', async () => {
+    const { ctx, me } = await selfCtx(1990)
+    renderWith(<Display onBack={vi.fn()} />, ctx)
+    await flush()
+    act(() => {
+      fireEvent.click(screen.getByText('아주 크게'))
+      fireEvent.click(screen.getAllByText('보통')[0])
+    })
+    await flush()
+    const rows = await ctx.store.select('person_setting', { person_id: me })
+    expect(rows.map((r) => r.text_size)).toEqual(['normal'])
+  })
+
   it('X6f: 150%까지 고르고 [이 크기로 보기]를 눌러야 바뀐다', async () => {
     large()
     setTextSize('xlarge')

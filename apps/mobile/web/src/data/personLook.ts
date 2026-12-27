@@ -45,9 +45,18 @@ export function rememberPersonLook(patch: Partial<Seen>) {
  * 이 폰(본인)이 바꾼 글자 크기 · 크게 보기를 사람 설정에도 써 둔다(보호자 GM7에서 같은 값이 보이게, D-B6-05).
  * 어르신 화면을 켤 때는 전체 화면 알람도 같은 줄에(X5에서 따로 끌 수 있음)
  */
-export async function saveMyLook(store: Store, me: string, patch: Partial<LargePatch>): Promise<void> {
-  const { size, large, fullscreen } = patch
+export function saveMyLook(store: Store, me: string, patch: Partial<LargePatch>): Promise<void> {
+  const { size, large } = patch
   rememberPersonLook({ ...(size ? { size } : {}), ...(large === undefined ? {} : { large }) })
+  // 차례대로 적는다: 잇달아 누르면 설정 줄이 둘 생겨 앞에 고른 크기로 되돌아갔다
+  saving = saving.then(() => writeMyLook(store, me, patch))
+  return saving
+}
+
+let saving: Promise<void> = Promise.resolve()
+
+async function writeMyLook(store: Store, me: string, patch: Partial<LargePatch>): Promise<void> {
+  const { size, large, fullscreen } = patch
   try {
     if (size || fullscreen) {
       const row = (await store.select('person_setting', { person_id: me }))[0]

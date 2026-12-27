@@ -872,6 +872,15 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
 // GM1 · GR1 · GM2 · GM3 · GM5 · GM6 · GM7 · GM8 여러 명 화면은 MVP에서 숨김(설계 v4.1 R-02, 확산 때 되살림)
 
 await asPatient()
+// 여기부터 S6까지의 승인된 기준 그림은 글자 '아주 크게'(130%)로 찍혔다: 전에는 X6에서 '보통'으로 되돌려도 '아주 크게'로 돌아가는 결함이 있었다.
+// 결함을 고친 뒤에도 승인된 그림과 같은 크기로 견주려고 크기를 직접 정한다(보통 크기로 다시 찍는 것은 희성님 승인 뒤)
+await page.evaluate(async () => {
+  const { store, app } = window.__danaDemo
+  const [row] = await store.select('person_setting', { person_id: app.me })
+  await store.write('person_setting', { id: row.id, text_size: 'xlarge' })
+  app.bump()
+})
+await page.waitForTimeout(300)
 // ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
 await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
