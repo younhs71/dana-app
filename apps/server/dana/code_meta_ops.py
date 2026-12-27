@@ -80,6 +80,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("push_subscribe", "관리자 알림 받기 켬"),
             ("auto_answer", "자동 처리 질문에 답함"),
             ("diag_read", "진단 조회(읽기)"),
+            ("data_fix", "자료 바로잡기"),
         ],
     ),
     "admin_access_log.action": (
