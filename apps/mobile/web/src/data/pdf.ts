@@ -183,7 +183,8 @@ const load = (src: string) =>
 /** el: 화면 밖에 그려 둔 한 장. 돌려줌: PDF 파일 내용 */
 export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array> {
   const w = el.offsetWidth
-  const h = el.offsetHeight
+  // 그림 안 배치가 화면보다 길어질 수 있어(폰 WebView) 넉넉히 잡는다. 남는 바탕은 total에서 잘린다(D-1226-56)
+  const h = Math.ceil(el.offsetHeight * 1.5)
   const clone = el.cloneNode(true) as HTMLElement
   for (const img of Array.from(clone.querySelectorAll('img'))) img.src = await dataUrl(img.src)
   clone.classList.add('pdf-paper')
@@ -214,6 +215,9 @@ export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array
   all.width = w
   all.height = h
   const ag = all.getContext('2d')!
+  const paper = cs.backgroundColor || 'white'
+  ag.fillStyle = paper
+  ag.fillRect(0, 0, w, h)
   ag.drawImage(img, 0, 0, w, h)
   const { safe, best, total } = breaksOf(rowsOf(ag.getImageData(0, 0, w, h).data, w, h))
   const pages = cutPages(safe, total, pageH, best).map(([from, to]) => {
@@ -221,7 +225,7 @@ export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array
     canvas.width = w * scale
     canvas.height = Math.ceil((to - from) * scale)
     const g = canvas.getContext('2d')!
-    g.fillStyle = getComputedStyle(document.body).backgroundColor || 'white'
+    g.fillStyle = paper
     g.fillRect(0, 0, canvas.width, canvas.height)
     g.drawImage(img, 0, from * scale, w * scale, (to - from) * scale, 0, 0, canvas.width, canvas.height)
     const b64 = canvas.toDataURL('image/jpeg', 0.9).split(',')[1]
