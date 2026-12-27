@@ -339,6 +339,9 @@ button.mn-grip {
   height: 100%;
   object-fit: cover;
 }
+.mn-camera .view video.off {
+  visibility: hidden;
+}
 .mn-corner {
   position: absolute;
   inset: 18px;

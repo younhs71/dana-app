@@ -74,12 +74,12 @@ async function guardianOnly() {
 }
 
 describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
-  it('UT-X7p-01 환자 혼자: 환자 · 나의 약과 몸 · 같이 보는 가족 없음', async () => {
+  it('UT-X7p-01 환자 혼자: 환자 · 민지 방 · 같이 보는 가족 없음', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     renderWith(profileAndMore(), ctx, me, me)
     await settle()
     expect(screen.getByTestId('X7p-head-role').textContent).toBe('환자')
-    expect(screen.getByTestId('X7p-head-room').textContent).toBe('나의 약과 몸')
+    expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 방')
     expect(within(screen.getByTestId('X1-family')).getByText('초대하기')).toBeTruthy()
     // 캐릭터가 없으면 이름 첫 글자. B4 v4.69: 환자도 '내 사진 · 캐릭터' 줄(사진만 올림, 캐릭터는 C-1대로)
     expect(screen.getByTestId('X7p-head').textContent).toContain('민')
@@ -88,11 +88,11 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     expect(screen.getByTestId('X7p-basic').textContent).toContain('민지 · 1990년대')
     expect(screen.getByTestId('X7p-cond')).toBeTruthy()
   })
-  it('UT-X7p-02 환자+보호자: 나 · 엄마 방 · 같이 보는 가족 1명 · 엄마(서연)', async () => {
+  it('UT-X7p-02 환자+보호자: 민지 · 엄마 방 · 같이 보는 가족 1명 · 엄마(서연)', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     renderWith(profileAndMore(), ctx, me, me)
-    await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('나 · 엄마 방'))
+    await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 · 엄마 방'))
     expect(within(screen.getByTestId('X1-family')).getByText('1명')).toBeTruthy()
   })
   it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 챙기는 사람 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {

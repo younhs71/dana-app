@@ -116,6 +116,7 @@ await scan('OG10')
 await click('시작하기')
 await page.waitForTimeout(400)
 // C7a 처음 안내 팝업은 12/19 희성님 결정으로 뺌
+await page.getByTestId('tab-C7').click() // 앱 첫 화면은 홈(12/27)
 await scan('C7')
 // C8 우리 가족 줄은 MVP 목록에서 숨김(설계 v4.0) → 아이 방(F3) 위 톱니로 F5
 await page

@@ -46,7 +46,10 @@ describe('지난 기록 계산 (UT-HX)', () => {
   it('UT-HX-03: 칸 나누기 — 날 7칸 · 주 5칸(끝 주는 기간 끝에서 자름) · 달은 달 이름', () => {
     expect(buckets(week).map((b) => b.label)).toEqual(['화 1', '수 2', '목 3', '금 4', '토 5', '일 6', '월 7'])
     const w = buckets(month)
-    expect(w.map((b) => b.label)).toEqual(['11/8', '11/15', '11/22', '11/29', '12/6'])
+    expect(w.map((b) => b.label)).toEqual(['11/8\n~14', '11/15\n~21', '11/22\n~28', '11/29\n~12/5', '12/6\n~7'])
+    // 오늘을 주면 가까운 두 주는 이름으로. 주는 달력의 일~토(기간 끝에서 자름)
+    const near = buckets({ from: '2026-12-09', to: '2026-12-22' }, 'week', '2026-12-22')
+    expect(near.map((b) => b.label)).toEqual(['12/9\n~12', '지난주\n13~19', '이번 주\n20~'])
     expect(w[4]).toMatchObject({ from: '2026-12-06', to: '2026-12-07' })
     expect(buckets({ from: '2026-09-09', to: '2026-12-07' }).map((b) => b.label)).toEqual([
       '9월',

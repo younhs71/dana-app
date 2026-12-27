@@ -611,7 +611,9 @@ describe('이미 쓰는 폰', () => {
         created_at: new Date().toISOString(),
       })
     renderWith(<Shell firstTime={false} />, ctx, me, me)
-    await soon('나의 약과 몸')
+    // 첫 화면은 홈 — 대화 목록에 방이 그려진 뒤(사람 읽기 끝) 알림을 누른다
+    await tap('tab-C7')
+    await waitFor(() => expect(document.querySelector('.room-list .list-row strong')?.textContent).toMatch(/ 방$/))
     await act(async () => void window.__danaOpen!(`room:${me}`))
     await soon('엄마(서연) 님이 초대를 수락했어요. 맞나요?')
     const close = () => settled(async () => void fireEvent.click(screen.getByTestId('screen-ACK').parentElement!))
@@ -740,7 +742,7 @@ describe('이미 쓰는 폰', () => {
   it('초대가 없거나 서버에 못 닿으면 지금 화면 그대로(페르소나: 환자 혼자)', async () => {
     const f = fakes({ inbox: vi.fn(() => Promise.reject(new NeedNetwork('x'))) })
     await open(f)
-    await waitFor(() => expect(at()).toBe('C7'))
+    await waitFor(() => expect(at()).toBe('H1'))
     expect(f.address.state).not.toHaveBeenCalled()
   })
 })

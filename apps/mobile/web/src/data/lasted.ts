@@ -1,5 +1,5 @@
 /**
- * 아픈 곳 기록의 '언제부터' · '얼마나 오래'(화면명세 v4.45 · 와이어프레임 B4 v4.49, D-1225-02).
+ * 아픈 곳 기록의 '언제부터' · '얼마나 오래'(화면명세 v4.93 · 와이어프레임 B4 v4.98, D-1225-02).
  * 저장은 duration_min(끝 − 시작, 분) 하나 — DB · 서버 변경 없음.
  */
 import { ampmLabel, fromMin } from '../app/timePick'
@@ -15,18 +15,22 @@ export const UNKNOWN = -1
 /** 언제부터: 몇 분 전 */
 export const STARTED = [
   { value: 0, label: '지금' },
-  { value: 10, label: '10분 전' },
-  { value: 30, label: '30분 전' },
   { value: 60, label: '1시간 전' },
+  { value: 180, label: '3시간 전' },
+  { value: 360, label: '6시간 전' },
 ]
 
 /** 얼마나 오래: 분 */
 export const LASTED = [
   { value: SHORT_MIN, label: '잠깐' },
-  { value: 10, label: '10분간' },
-  { value: 30, label: '30분간' },
   { value: 60, label: '1시간' },
+  { value: 180, label: '3시간' },
+  { value: 360, label: '6시간' },
 ]
+
+/** 시작부터 지금까지보다 긴 칸은 못 고름(끝이 아직 안 온 시각이 됨). '잠깐'과 '직접'은 늘 고름 */
+export const tooLong = (start: Date, min: number, now: Date) =>
+  min > SHORT_MIN && start.getTime() + min * MIN > now.getTime()
 
 /** 25 → '25분', 60 → '1시간', 130 → '2시간 10분' */
 export function spanText(min: number): string {

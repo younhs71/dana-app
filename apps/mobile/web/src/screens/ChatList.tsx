@@ -8,6 +8,7 @@ import { todayIso } from '../data/store'
 import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 import { lastTalk, unreadIn, unreadOf } from '../data/reads'
+import { FAMILY, listedRooms, NEWS, readRoomPrefs, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
@@ -51,8 +52,11 @@ export function ChatList(props: {
     writeRoomPrefs(next)
   }
   const notices = useNotices()
-  const ids = [...app.persons.map((p) => String(p.id)), ...(SHOW_FAMILY ? [FAMILY] : []), ...(props.news ? [NEWS] : [])]
-  const ordered = [...ids].sort((a, b) => rank(rooms, a, ids) - rank(rooms, b, ids))
+  const ordered = listedRooms(
+    app.persons.map((p) => String(p.id)),
+    Boolean(props.news),
+    rooms,
+  )
   const visible = ordered.filter((id) => edit || !rooms.hidden.includes(id))
   const move = (id: string, by: number) => {
     const order = [...ordered]
@@ -330,34 +334,4 @@ function Unread(props: { rooms: { person: string; kind?: string }[] }) {
       {n > 99 ? '99+' : n}
     </span>
   )
-}
-
-const FAMILY = 'family'
-/** C8 우리 가족 방: MVP 목록에서 숨김(희성님 12/19 결정, 설계 v4.0 1.2) */
-const SHOW_FAMILY = false
-const NEWS = 'news'
-const ROOM_KEY = 'dana.rooms'
-type RoomPrefs = { order: string[]; hidden: string[] }
-
-/** C7 편집: 방 순서·숨기기(이 폰의 보기 설정이라 폰에만 둔다) */
-function readRoomPrefs(): RoomPrefs {
-  try {
-    const v = JSON.parse(localStorage.getItem(ROOM_KEY) ?? '') as RoomPrefs
-    return { order: v.order ?? [], hidden: v.hidden ?? [] }
-  } catch {
-    return { order: [], hidden: [] }
-  }
-}
-
-function writeRoomPrefs(v: RoomPrefs) {
-  try {
-    localStorage.setItem(ROOM_KEY, JSON.stringify(v))
-  } catch {
-    // 저장이 안 되는 환경이면 이번 화면에서만
-  }
-}
-
-function rank(p: RoomPrefs, id: string, base: string[]): number {
-  const i = p.order.indexOf(id)
-  return i >= 0 ? i : p.order.length + base.indexOf(id)
 }

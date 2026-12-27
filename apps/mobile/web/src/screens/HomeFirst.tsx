@@ -32,7 +32,7 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
   const doses = useDoses()
   const tomorrow = useDoses(addDays(todayIso(), 1))
   const next = doses.filter((d) => !done(d)).sort((a, b) => at(a) - at(b))[0]
-  const line = useDoseLine(next)
+  const line = useDoseLine(next, false)
   const pauses = useActivePauses(app.person)
   const bundles = useRows('med_bundle', app.person ? { person_id: app.person } : null)
   async function stopPause(p: Pause) {

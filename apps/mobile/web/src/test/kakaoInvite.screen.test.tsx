@@ -273,7 +273,7 @@ describe('이미 쓰는 폰', () => {
     noteWait(null)
     const f = fakes()
     await shell(f)
-    await waitFor(() => expect(at()).toBe('C7'))
+    await waitFor(() => expect(at()).toBe('H1'))
     expect(f.preview).not.toHaveBeenCalled()
     expect(f.address.state).not.toHaveBeenCalled()
   })

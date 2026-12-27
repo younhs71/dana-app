@@ -151,6 +151,11 @@ export function AppProvider(props: {
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
 }
 
+/** 앱 밖에서도 그릴 수 있는 부품(아래 탭 배지)용 */
+export function useAppIfAny(): App | null {
+  return useContext(Ctx)
+}
+
 export function useApp(): App {
   const v = useContext(Ctx)
   if (!v) throw new Error('AppProvider 밖')

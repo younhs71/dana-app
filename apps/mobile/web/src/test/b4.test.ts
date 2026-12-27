@@ -32,7 +32,7 @@ describe('C7 방 이름', () => {
     { id: 'kid', display_name: '하늘이' },
   ]
   it('내 방 · 보호자 있는 방 · 없는 방', () => {
-    expect(roomName({ person: 'me', me: 'me', persons, links: [] })).toBe('나의 약과 몸')
+    expect(roomName({ person: 'me', me: 'me', persons, links: [] })).toBe('엄마 방')
     const links = [{ id: 'l1', person_id: 'kid', guardian_id: 'me', guardian_name: '엄마' }]
     expect(roomName({ person: 'kid', me: 'me', persons, links })).toBe('하늘이 · 엄마 방')
     expect(roomName({ person: 'kid', me: 'x', persons, links: [] })).toBe('하늘이 방')

@@ -195,7 +195,7 @@ export function TimeSheet(props: TimeSheetProps) {
       <div>
         <p className="ts-cap">지금 고른 시각에서 옮기기</p>
         <div className="step-row">
-          {[-30, -10, 10, 30].map((m) => (
+          {[-60, -30, 30, 60].map((m) => (
             <button
               key={m}
               type="button"
@@ -203,7 +203,7 @@ export function TimeSheet(props: TimeSheetProps) {
               disabled={tooLate(shiftTime(value, m))}
               onClick={() => pick(shiftTime(value, m), `step ${m > 0 ? '+' : ''}${m}`)}
             >
-              {m < 0 ? `−${-m}분` : `+${m}분`}
+              {`${m < 0 ? '−' : '+'}${Math.abs(m) === 60 ? '1시간' : `${Math.abs(m)}분`}`}
             </button>
           ))}
         </div>

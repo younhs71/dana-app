@@ -31,14 +31,15 @@ describe('G7 아픈 곳 기록 시트', () => {
     expect(screen.getByTestId('S1-photo-hint').textContent).toContain('앱을 업데이트하면')
     expect(screen.queryByText(/곳과 세기만 고르면/)).toBeNull()
     expect(screen.queryByText(/바꿀 때만 눌러요/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '30분간' }))
+    fireEvent.click(screen.getByRole('button', { name: '6시간 전' }))
+    fireEvent.click(screen.getByRole('button', { name: '3시간' }))
     fireEvent.click(await screen.findByRole('button', { name: '시험곳' }))
     fireEvent.click(document.querySelector('.scale button, .level5 button') as HTMLButtonElement)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '기록하기' }))
     })
     const rec = (await ctx.store.select('symptom_record', { person_id: me }))[0]
-    expect(rec.duration_min).toBe(30)
+    expect(rec.duration_min).toBe(180)
     expect(onBack).toHaveBeenCalled()
   })
 })

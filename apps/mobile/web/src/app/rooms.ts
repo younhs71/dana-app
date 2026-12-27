@@ -5,7 +5,7 @@ import { nameOf } from './context'
 
 /**
  * 대화방 이름 규칙(방 구조 · 보호자 역할 설계 v4.0 1.1 · v4.1 Q-1 · 와이어프레임 B4 v4.16 C7 · F3).
- * 방은 환자당 하나(+ 다나 소식). 내 방 = 혼자면 '나의 약과 몸', 보호자가 이어지면 '나 · 엄마 방'.
+ * 방은 환자당 하나(+ 다나 소식). 내 방 = 혼자면 '하늘이 방'(내 이름), 보호자가 이어지면 '하늘이 · 엄마 방'.
  * 챙기는 사람 방: 보호자 2명 이상 '하늘이 · 가족 방' · 보호자만 가입한 가상 환자(폰 없음) '하늘이 방' ·
  * 그 밖에는 보호자 부르는 이름을 붙여 '하늘이 · 엄마 방'(보호자 폰은 이 폰 사람을 먼저 본다).
  * header: 방 머리(보호자 폰 안)는 내가 챙기는 방이면 '하늘이 · 나 방'.
@@ -19,11 +19,12 @@ export function roomName(o: {
 }): string {
   if (!o.person) return ''
   if (o.person === o.me) {
-    // 설계 v4.1 Q-1(희성님 12/19 확정): 환자 폰 내 방은 보호자가 이어지면 '나 · 엄마 방'(2명 이상 '나 · 가족 방')
+    // 환자 폰 내 방도 환자 이름으로(희성님 12/27): 혼자 '하늘이 방' · 보호자 1명 '하늘이 · 엄마 방' · 2명 이상 '하늘이 · 가족 방'
+    const own = String(o.persons.find((p) => p.id === o.me)?.display_name ?? '').trim()
     const mine = o.links.filter((l) => l.person_id === o.me && l.guardian_id !== o.me && !l.deleted_at)
-    if (mine.length >= 2) return '나 · 가족 방'
-    if (mine.length === 1) return `나 · ${String(mine[0].guardian_name ?? '') || '가족'} 방`
-    return '나의 약과 몸'
+    if (!mine.length) return own ? `${own} 방` : '내 방'
+    const with_ = mine.length >= 2 ? '가족' : String(mine[0].guardian_name ?? '') || '가족'
+    return `${own || '나'} · ${with_} 방`
   }
   const name = nameOf(o.persons, o.person)
   const live = o.links.filter((l) => l.person_id === o.person && l.guardian_id !== o.person && !l.deleted_at)

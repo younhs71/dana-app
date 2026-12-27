@@ -42,18 +42,19 @@ export async function clearExceptions(store: Store, occurrenceId: string): Promi
 /** 일부만 적기: taken = 먹은 약 id들 */
 export async function writePartial(
   store: Store,
-  dose: Pick<Dose, 'id'>,
+  dose: Pick<Dose, 'id'> | Dose,
   meds: DoseMed[],
   taken: string[],
-  opts: { personId: string; takenAt?: string },
+  opts: { personId: string; takenAt?: string; me?: string | null },
 ): Promise<'taken' | 'not_taken' | 'partial'> {
   const ate = meds.filter((m) => taken.includes(m.id))
+  const past = { personId: opts.personId, me: opts.me, dose: 'plannedAt' in dose ? dose : undefined }
   if (ate.length === 0) {
-    await store.answer(dose.id, 'not_taken', { personId: opts.personId })
+    await store.answer(dose.id, 'not_taken', past)
     await clearExceptions(store, dose.id)
     return 'not_taken'
   }
-  await store.answer(dose.id, 'taken', { personId: opts.personId, takenAt: opts.takenAt })
+  await store.answer(dose.id, 'taken', { ...past, takenAt: opts.takenAt })
   if (ate.length === meds.length) {
     await clearExceptions(store, dose.id)
     return 'taken'
@@ -116,7 +117,7 @@ export function PartialSheet(props: { dose: Dose; personId: string; onDone: () =
         className="btn primary"
         data-testid="C2-part-save"
         onClick={async () => {
-          await writePartial(app.store, props.dose, meds, ate, { personId: props.personId })
+          await writePartial(app.store, props.dose, meds, ate, { personId: props.personId, me: app.me })
           // 명세 v4.28 #2: 이미 답한 회차의 먹은 약을 고치면 기록 줄 '아침 약 먹은 약 2가지 → 1가지 고침'
           const was = props.dose.status === 'not_taken' ? 0 : meds.length - skippedNow
           if (props.dose.status && was !== ate.length)
