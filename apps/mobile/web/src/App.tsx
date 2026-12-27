@@ -55,7 +55,7 @@ import { ElderStart } from './screens/ElderStart'
 import { useElder, useElderAsk, useElderRoot, useSetLarge } from './app/useElder'
 import { useInviteDesk } from './screens/InviteDesk'
 import { waitFor, waiting } from './app/inviteWait'
-import { More } from './screens/More'
+import { More, SettingsHub } from './screens/More'
 import { MyMeds } from './screens/MyMeds'
 import { Display } from './screens/Display'
 import { FamilyMove, MoveOut } from './screens/Transfer'
@@ -108,6 +108,7 @@ type Route =
         | 'addPerson'
         | 'familyList'
         | 'display'
+        | 'settings'
         | 'ring'
         | 'phones'
         | 'appInfo'
@@ -508,6 +509,19 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           return <Recommend onBack={back} />
         case 'display':
           return <Display onBack={back} />
+        case 'settings':
+          return (
+            <SettingsHub
+              onBack={back}
+              profile={() => open({ name: 'profile' })}
+              alarm={() => open({ name: 'alarm' })}
+              personAlarm={() => open({ name: 'personAlarm' })}
+              lifeTime={() => open({ name: 'life' })}
+              places={() => open({ name: 'places' })}
+              display={() => open({ name: 'display' })}
+              chat={() => open({ name: 'chatKeep' })}
+            />
+          )
         case 'familyList':
           return (
             <FamilyList

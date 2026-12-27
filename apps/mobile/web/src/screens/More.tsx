@@ -114,6 +114,49 @@ export function More(props: {
   )
 }
 
+/**
+ * X18 설정(B4 v4.103 · 명세 v4.98, 희성님 12/27): 홈 톱니바퀴. 줄마다 더보기의 같은 줄과 똑같이 움직인다.
+ * 챙기는 폰(2명 이상)에서 다른 사람 것을 보는 중이면 더보기(GM7)처럼 그 사람 알림, 아이 폰은 화면 줄 없음
+ */
+export function SettingsHub(props: {
+  onBack: () => void
+  profile: () => void
+  alarm: () => void
+  personAlarm: () => void
+  lifeTime: () => void
+  places: () => void
+  display: () => void
+  chat: () => void
+}) {
+  const app = useApp()
+  const facts = useProfileFacts()
+  const other = app.persons.length >= 2 && app.person !== app.me
+  const kid = other && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
+  return (
+    <Screen id="X18" title="설정" onBack={props.onBack}>
+      {facts && (
+        <>
+          <p className="section">나</p>
+          <div className="group x1">
+            <ProfileRow facts={facts} onClick={props.profile} />
+          </div>
+        </>
+      )}
+      <p className="section">생활과 알림</p>
+      <div className="group x1">
+        <Line icon={D.bell} title="알림" testid="X18-alarm" go={other ? props.personAlarm : props.alarm} />
+        <Line icon={D.clock} title="생활 시간" testid="X18-life" go={props.lifeTime} />
+        <Line icon={D.person} title="아픈 곳 목록 설정" testid="X18-places" go={props.places} />
+      </div>
+      <p className="section">앱 설정</p>
+      <div className="group x1">
+        {!kid && <Line icon={D.text} title="화면과 잠금" testid="X18-display" go={props.display} />}
+        <Line icon={D.chat} title="대화 보관 기간" value={keepLabel()} testid="X18-chat" go={props.chat} />
+      </div>
+    </Screen>
+  )
+}
+
 function ProfileRow(props: { facts: ProfileFacts; onClick: () => void }) {
   const id = useTestId('profile')
   const f = props.facts

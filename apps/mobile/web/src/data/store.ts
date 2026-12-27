@@ -3,7 +3,7 @@ import { dayOff } from './holidays'
 import { occurrenceId } from './uuid5'
 import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
-import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
+import { ownersOn, plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
 import { addDays, localToDate } from '../app/time'
 
@@ -231,7 +231,13 @@ export function memoryStore(
       ) as unknown as TimePauseRow[]
       const planned = plan(
         date,
-        schedules.filter((s) => active.has(s.bundle_id)),
+        ownersOn(
+          date,
+          schedules,
+          await store.select('schedule_item', { person_id: personId }),
+          await store.select('medication', { person_id: personId }),
+          active,
+        ),
         life,
         busy,
         pauses,
