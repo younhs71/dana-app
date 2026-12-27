@@ -31,8 +31,8 @@ describe('공통 메뉴 · 틀(AT-ADM-NAV)', () => {
       '오류·안내 메시지 P0·P1',
       '공지사항 P0',
       '홈·배너 P0·P1',
-      '모임 P0',
       '구조 그래프 P0',
+      '모임 P0',
     ])
     expect(menuOf('/notices/12').key).toBe('notices')
     expect(menuOf('/nope').key).toBe('status')
