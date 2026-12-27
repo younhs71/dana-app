@@ -59,11 +59,10 @@ class KakaoAccount(private val activity: Activity) {
     }
 
     /** 인증한 때부터 지금까지(초). 로그에는 이 숫자만 남긴다(토큰 · 계정 정보 없음) */
-    private fun ageOf(idToken: String): Long? =
-        runCatching {
-            val body = String(Base64.decode(idToken.split(".")[1], Base64.URL_SAFE))
-            System.currentTimeMillis() / 1000 - JSONObject(body).getLong("auth_time")
-        }.getOrNull()
+    private fun ageOf(idToken: String): Long? = runCatching {
+        val body = String(Base64.decode(idToken.split(".")[1], Base64.URL_SAFE))
+        System.currentTimeMillis() / 1000 - JSONObject(body).getLong("auth_time")
+    }.getOrNull()
 
     /** 연결 끊기(X7gk): 카카오 쪽 연결도 끊는다. 토큰이 지나 못 끊어도 다나 쪽은 이미 끊겼으므로 그대로 끝낸다 */
     suspend fun unlink() {
