@@ -7,6 +7,8 @@ import type { People } from '../data/people'
 import type { Store } from '../data/store'
 import { rememberMe } from './myself'
 import { markSynced } from './lastSync'
+import { placePickOn } from './switches'
+import { latestVersion, refreshDict } from '../data/drugDictStore'
 import { syncPhotos } from '../data/photos'
 import { getFor, setFor } from './personKeys'
 import { todayIso } from '../data/store'
@@ -117,6 +119,7 @@ export function AppProvider(props: {
   const left = useLeft(props.people, me, loaded && !seen.guardianPhone, tick)
   const { persons, guardianPhone } = left ? { persons: [], guardianPhone: true } : seen
   useOpened(props.people, me)
+  usePlaceDict(props.people, me, tick)
   const value: App = {
     store: props.store,
     people: props.people,
@@ -197,6 +200,19 @@ function useLeft(people: People, me: string | null, alone: boolean, tick: number
     }
   }, [people, me, alone, tick])
   return alone && left?.me === me ? left : null
+}
+
+/**
+ * 아픈 곳 고르기가 켜진 폰은 약 이름 사전(말 사전이 얹혀 옴)을 미리 받아 둔다. 처음 아픈 곳을 적기 전에 있어야 해서다.
+ * 사전 판이 바뀐 것을 알았을 때만 본다
+ */
+function usePlaceDict(people: People, me: string | null, tick: number): void {
+  const seen = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!me || !people.drugDict || !placePickOn() || seen.current === latestVersion()) return
+    seen.current = latestVersion()
+    void refreshDict(() => people.drugDict!())
+  }, [people, me, tick])
 }
 
 /** 사람이 앱을 연 날을 서버에 하루 한 번 알린다(오래 안 쓴 기록 규칙). 뒤에서 저절로 깨어난 것은 세지 않는다 */

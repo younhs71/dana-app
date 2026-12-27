@@ -2,12 +2,14 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useApp, useRows } from '../app/context'
 import { josa } from '../app/josa'
 import { howMuch } from '../app/placeWords'
+import { placePickOn } from '../app/switches'
 import { hhmm, sev } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import { nowDate } from '../app/clock'
 import type { Row } from '../bridge/core'
 import { SHORT_MIN } from '../data/lasted'
 import { isRisky, riskSent, useFamily, useSendRisk } from '../data/riskNews'
+import { inOrder } from '../data/places'
 import { shown } from '../data/rows'
 import { setting } from '../data/settings'
 import { newId, todayIso } from '../data/store'
@@ -19,6 +21,7 @@ import { WORDS } from './Body'
 import { CallFamily } from './ElderHome'
 import { againText } from './ElderRoom'
 import { LineSvg } from './HomeCards'
+import { useFitFirst } from './Places'
 import { SickCard } from './SickCard'
 
 const LEVELS = WORDS.adult5.map((w) => ({ ...w, label: w.label.replace(/^\d\s*/, '') }))
@@ -35,7 +38,8 @@ export function ElderSick(props: { still?: Row | null; onBack: () => void; onHom
   const app = useApp()
   const me = app.me!
   const all = useRows('symptom_place', { person_id: me }, 'sort_order')
-  const places = all.filter(shown)
+  const fit = useFitFirst(me)
+  const places = !fit.ready ? [] : (placePickOn() ? inOrder(all) : all).filter(shown)
   const [picked, setPlace] = useState<Row | null>(null)
   const { still } = props
   const place =

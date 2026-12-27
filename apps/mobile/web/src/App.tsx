@@ -556,6 +556,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
                 settings={() => open({ name: 'kidSettings' })}
                 phrases={() => open({ name: 'phrases', kind: 'cheer' })}
                 alerts={() => open({ name: 'personAlarm' })}
+                places={() => open({ name: 'places' })}
               />
             )
           return (
@@ -631,6 +632,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
                 settings={() => open({ name: 'kidSettings' })}
                 phrases={() => open({ name: 'phrases', kind: 'cheer' })}
                 alerts={() => open({ name: 'personAlarm' })}
+                places={() => open({ name: 'places' })}
               />
             )
           return <FamilyRoom onBack={back} settings={() => open({ name: 'kidSettings' })} />
