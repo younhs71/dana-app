@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { rangeText, sunday } from '../data/history'
@@ -165,6 +165,21 @@ describe('일별 · 주별(v4.92)', () => {
     const head = dow < 6 ? '지난주 같은 요일까지와' : '지난주와'
     const inWeek = dow >= 6 ? 0 : dow === 0 ? 0 : 1
     expect(screen.getByTestId('HX-glance').textContent).toContain(`아픈 횟수 · ${head} 비교1회→${1 + inWeek}회`)
+  })
+  it('UT-HX-24 (R-1227-02): 오늘을 안 적었으면 오늘 칸은 – 만, 적으면 견줌 막대가 같이 나옴', async () => {
+    const { ctx, me } = await selfCtx()
+    const dow = new Date(`${todayIso()}T00:00`).getDay()
+    await pain(ctx, me, 7, 2)
+    await open(ctx, me, 'trend')
+    await click(screen.getByTestId('HX-tab-pain'))
+    const today = () => screen.getByTestId(`HX-col-${dow}`)
+    expect(today().querySelector('.prev')).toBeNull()
+    expect(today().querySelector('.cur')?.textContent).toBe('–')
+    cleanup()
+    await pain(ctx, me, 0, 3)
+    await open(ctx, me, 'trend')
+    await click(screen.getByTestId('HX-tab-pain'))
+    expect(today().querySelector('.prev')).not.toBeNull()
   })
   it('UT-HX-22: 주별은 4주 막대, 가까운 두 주는 "지난주" · "이번 주"', async () => {
     const { ctx, me } = await selfCtx()

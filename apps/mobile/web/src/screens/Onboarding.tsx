@@ -1,6 +1,6 @@
 import { saveLifeTimes, type LifeValue } from '../data/lifeTimes'
 import type { Slot } from '../data/planner'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, useCallback } from 'react'
 import { Ask, Tick } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { MoveIn } from './Transfer'
@@ -31,7 +31,7 @@ import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
 import { josa } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
-import { setting, useFill } from '../data/settings'
+import { useFill, useSetting } from '../data/settings'
 import { LineIcon, PATHS } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
 import { JoinConsent, OnceNote, SignUpButtons, useKakao } from '../ui/JoinConsent'
@@ -641,27 +641,31 @@ export function Onboarding(props: {
   // 사람을 만들었거나 수락하고 기다리는 중이면 꺼내지 않는다 → 인트로 뒤 대화 화면(App Shell)이 이어서 연다
   const { pendingLink } = props
   const holdLink = adding || AFTER_SAVE.has(step) || step === 'OGAw'
-  useEffect(() => {
-    if (!pendingLink || holdLink) return
-    const take = () => {
-      if (document.visibilityState === 'hidden' || created.current.me) return
-      pendingLink()
-        .then((t) => {
-          if (!t) return
-          setLink(t)
-          setVia('link')
-          setTrail([])
-          setStepRaw('OGC')
-        })
-        .catch(() => undefined)
-    }
-    document.addEventListener('visibilitychange', take)
-    return () => document.removeEventListener('visibilitychange', take)
+  /** 그사이 받은 초대 링크가 있으면 연결 화면(OGL)으로. 열었으면 true */
+  const takeLink = useCallback(async () => {
+    if (!pendingLink || holdLink || created.current.me) return false
+    const t = await pendingLink().catch(() => null)
+    if (!t) return false
+    setLink(t)
+    setVia('link')
+    setTrail([])
+    setStepRaw('OGC')
+    return true
   }, [pendingLink, holdLink])
+  useEffect(() => {
+    const take = () => void (document.visibilityState !== 'hidden' && takeLink())
+    // D-758-08: 앱이 앞에 있는 채 링크를 열면 visibility가 안 바뀐다 → 새 APK는 'danaLink'로 알려 줌
+    document.addEventListener('visibilitychange', take)
+    window.addEventListener('danaLink', take)
+    return () => {
+      document.removeEventListener('visibilitychange', take)
+      window.removeEventListener('danaLink', take)
+    }
+  }, [takeLink])
 
   const progress = (n: number): [number, number] => [n, total]
   /** 가족 초대에 가입이 필수인가(서버 설정 family_requires_account, IDN-4 두 폰 시험 뒤 켬) */
-  const accountFirst = setting('family_requires_account') === 1
+  const accountFirst = useSetting('family_requires_account') === 1
   /** Google 주소로 부르기: 이 폰이 가입했을 때만. 아니면(Google 없는 폰) 지금 링크 · 코드 길 */
   const byAddress = accountFirst && joined.current
   function startPatient() {
@@ -690,9 +694,10 @@ export function Onboarding(props: {
             footer={
               <Next
                 label="시작하기"
-                onClick={() => {
+                onClick={async () => {
                   props.onRestart?.()
-                  go('O01')
+                  // D-758-08: 첫 화면에 있는 동안 연 초대 링크가 있으면 [시작하기]가 그 초대로 간다(옛 APK도)
+                  if (!(await takeLink())) go('O01')
                 }}
               />
             }

@@ -87,6 +87,7 @@ def test_two_days_missing_once(family):  # noqa: ANN001
 
 
 @pytest.mark.scenario("UT-SV-07")
+@pytest.mark.scenario("IT-R-037N")
 def test_daily_summary_only_when_on(family):  # noqa: ANN001
     from dana import alerts, guardian
     from dana.access import bypass
@@ -109,6 +110,7 @@ def test_daily_summary_only_when_on(family):  # noqa: ANN001
     assert card["body"].startswith("하늘이 오늘 · 약 1번 중 0번 기록")
 
 
+@pytest.mark.scenario("IT-R-037N")
 def test_invite_unopened(family):  # noqa: ANN001
     from dana import alerts, guardian
     from dana.access import bypass

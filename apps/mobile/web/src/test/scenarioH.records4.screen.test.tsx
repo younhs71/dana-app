@@ -96,7 +96,7 @@ describe('R1 지난 기록 · 하루', () => {
     const picks = await ctx.store.select('visit_sheet_record', { person_id: me })
     expect(picks.map((p) => p.record_id)).toEqual([id])
   })
-  it('UT-R1-08: 2시간 넘게 늦게 적은 약 줄에는 "나중에 적음"', async () => {
+  it('UT-R1-08 · IT-R-043N: 2시간 넘게 늦게 적은 약 줄에는 "나중에 적음"', async () => {
     const { ctx, me } = await selfCtx()
     const d = await dose(ctx, me)
     await ctx.store.write('dose_occurrence', {

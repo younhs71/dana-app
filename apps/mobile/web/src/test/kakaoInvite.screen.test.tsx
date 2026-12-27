@@ -287,7 +287,7 @@ describe('인트로를 켜 둔 채 카톡 초대 링크를 누름(D-1226-14, 희
   }
   const start = (next: string | null) => {
     const inv = fakes()
-    const pendingLink = vi.fn(async () => next)
+    const pendingLink = vi.fn(async (): Promise<string | null> => next)
     renderWith(<Onboarding onDone={vi.fn()} pendingLink={pendingLink} />, makeCtx(inv))
     return { inv, pendingLink }
   }
@@ -300,16 +300,29 @@ describe('인트로를 켜 둔 채 카톡 초대 링크를 누름(D-1226-14, 희
     expect(at()).toBe('OGL')
   })
   it('6자리 코드 화면에서 눌러도 코드 없이 OGL', async () => {
-    const { inv } = start('tok3')
+    const { inv, pendingLink } = start(null)
     for (const label of ['시작하기', '다음', '다음', '초대를 받았어요'])
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: label }))
       })
     expect(at()).toBe('OGC')
     expect(has('카톡에서 초대 링크를 다시 눌러 주세요')).toBe(true)
+    pendingLink.mockResolvedValue('tok3')
     await comeBack()
     await waitFor(() => expect(at()).toBe('OGL'))
     expect(inv.preview).toHaveBeenCalledWith({ link_token: 'tok3' })
+  })
+  it("D-758-08: 첫 화면에 있는 채 링크가 들어오면(visibility 그대로) 'danaLink'로 바로 OGL", async () => {
+    const { inv } = start('tok4')
+    await act(async () => void window.dispatchEvent(new Event('danaLink')))
+    await waitFor(() => expect(at()).toBe('OGL'))
+    expect(inv.preview).toHaveBeenCalledWith({ link_token: 'tok4' })
+  })
+  it('D-758-08: 알림을 못 받는 옛 앱도 [시작하기]가 그 초대로 간다(일반 가입 O01이 아님)', async () => {
+    const { inv } = start('tok5')
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '시작하기' })))
+    await waitFor(() => expect(at()).toBe('OGL'))
+    expect(inv.preview).toHaveBeenCalledWith({ link_token: 'tok5' })
   })
   it('누른 링크가 없으면 그 화면 그대로', async () => {
     const { pendingLink } = start(null)

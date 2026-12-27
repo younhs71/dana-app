@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { OVERSEAS, SENSITIVE } from '../data/consentText'
 import { Onboarding } from '../screens/Onboarding'
 import { InviteError, INVITE_ERRORS, offlineInvites, type Invite, type Invites } from '../data/invites'
 import { NeedNetwork, ServerError } from '../data/people'
@@ -136,6 +137,67 @@ describe('동의(OP5a) · 저장 실패와 다시 누름', () => {
       expect(at()).toBe('OP5a')
       document.body.innerHTML = ''
     }
+  })
+})
+
+describe('OP5a 동의 문구 · 단계 표시(7차)', () => {
+  const body = () => document.body.textContent ?? ''
+  const more = (i: number) =>
+    act(async () => void fireEvent.click(document.querySelectorAll('button.more')[i] as HTMLElement))
+  it('UT-OP5a-07: ① 자세히 → 동의 문구 전문(SENSITIVE) 펼침, 접기 → 접힘, 아래 버튼은 그대로', async () => {
+    await toGuardOP5a()
+    await more(0)
+    expect(body()).toContain(SENSITIVE.lead)
+    expect(body()).toContain(SENSITIVE.note)
+    expect(screen.getByTestId('OP5a-next')).toBeTruthy()
+    await more(0)
+    expect(body()).not.toContain(SENSITIVE.lead)
+  })
+  it('UT-OP5a-08 · IT-R-097N: ② 자세히 → 국외 이전 문구 전문, 동의하면 문구 판(text_version)이 기록됨', async () => {
+    const ctx = makeCtx()
+    await toGuardOP5a(ctx)
+    await more(1)
+    expect(body()).toContain(OVERSEAS.lead)
+    for (const row of OVERSEAS.rows)
+      for (const cell of Object.values(row))
+        for (const part of String(cell).split(/\{\w+\}/)) expect(body()).toContain(part)
+    await tap('OP5a-next')
+    await waitFor(() => expect(at()).not.toBe('OP5a'))
+    const consents = await ctx.store.select('consent', {})
+    const overseas = consents.find((c) => JSON.stringify(c).includes('overseas'))
+    expect(overseas?.text_version).toBeTruthy()
+  })
+  it('UT-OP1-02: 가족 새로 등록의 이름 화면 제목 "환자를 뭐라고 부를까요?"', async () => {
+    renderWith(<Onboarding onDone={vi.fn()} />)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-guardian', 'O03-next']) await tap(id)
+    fireEvent.click(screen.getByText('제가 먼저 시작할게요'))
+    await tap('OG1-agree')
+    await tap('OG1-next')
+    fireEvent.click(screen.getByText('아이'))
+    await tap('OGN-next')
+    expect(body()).toContain('환자를 뭐라고 부를까요?')
+    expect(screen.getByLabelText('부르는 이름')).toBeTruthy()
+  })
+  it('UT-OP5a-18: 동의하고 저장할 때 약 저장 단계만 실패 → "저장하지 못했어요. 다시 눌러 주세요 (약 저장)"', async () => {
+    const ctx = makeCtx()
+    const w = ctx.store.write.bind(ctx.store)
+    ctx.store.write = ((t: string, v: never) =>
+      t === 'medication' ? Promise.reject(new Error('x')) : w(t, v)) as typeof w
+    renderWith(<Onboarding onDone={vi.fn()} />, ctx)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    await type('OP2-year', String(Y - 40))
+    await tap('OP2-chip-female')
+    await tap('OP2-next')
+    await tap('OP7-unknown')
+    await tap('MN1-manual')
+    await type('MNA1-name', '약A')
+    await tap('MNA1-slot-morning')
+    for (const id of ['MNA1-done', 'MN31-save', 'MN7-next', 'MN34-save']) await tap(id)
+    if (at() === 'MN8') await tap('MN8-skip')
+    await waitFor(() => expect(at()).toBe('OP5a'))
+    await tap('OP5a-agree')
+    await tap('OP5a-next')
+    expect(await screen.findByText(/저장하지 못했어요\. 다시 눌러 주세요 \(약 저장/)).toBeTruthy()
   })
 })
 
@@ -376,6 +438,21 @@ describe('초대받은 보호자(OGC → OGM → OG8 → OG10)', () => {
     renderWith(<Onboarding onDone={vi.fn()} link="tok-2" />, makeCtx(withInv({ preview })))
     await screen.findByText('민지 님이 초대했어요')
     expect(screen.getByTestId('OGL-table').textContent).not.toContain('대신 적기')
+  })
+  it('UT-OGM-V01: OGM 내 이름(보호자) 그림의 글 · 필수 · 관계 칩, 이름이 비면 [다음]이 꺼지고 이유 글', async () => {
+    await join({ ...MINJI, relation: '' })
+    await waitFor(() => expect(at()).toBe('OGM'))
+    const t = () => document.body.textContent ?? ''
+    for (const w of ['보호자님 이름을 알려 주세요', '민지 님 폰에', '내 이름', '필수', '민지 님에게 나는', '그 밖에'])
+      expect(t()).toContain(w)
+    for (const w of ['엄마', '아빠', '배우자', '자녀', '형제자매', '그 밖에']) expect(t()).toContain(w)
+    await type('OGM-name', '')
+    expect(off('OGM-next')).toBe(true)
+    expect(t()).toContain('이름을 적어 주세요')
+    fireEvent.click(screen.getByText('엄마'))
+    await type('OGM-name', '서연')
+    await tap('OGM-next')
+    await waitFor(() => expect(at()).toBe('OG8'))
   })
   it('UT-OGM-04 · D-758-02: 관계가 없는 초대만 OGM에서 묻고, 적은 이름은 채워져 있다', async () => {
     await join({ ...MINJI, relation: '' })

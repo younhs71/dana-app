@@ -777,7 +777,7 @@ export function MedNew(props: {
                   <b>{amountText(askSame.from, askSame.med.unit)}</b> →{' '}
                   <b>{amountText(askSame.to, askSame.med.unit)}</b>으로 바꿨어요.
                   <br />
-                  {shortName(askSame.med.name)}은 <b>{otherNames(askSame.med, askSame.line)}</b>에도 먹어요.
+                  {josa(shortName(askSame.med.name), '는')} <b>{otherNames(askSame.med, askSame.line)}</b>에도 먹어요.
                 </p>
                 <div className="card">
                   {askSame.med.lines
@@ -1096,7 +1096,7 @@ function Amount(props: { line: DoseLine; unit: string; onSure?: () => void }) {
   const t = amountText(props.line.amount, props.unit)
   if (!props.line.guess) return <>{t}</>
   return props.onSure ? (
-    <Sure label={`1회 양 ${t}이 맞아요`} onSure={props.onSure}>
+    <Sure label={`1회 양 ${/mL$/i.test(t) ? `${t}가` : josa(t, '가')} 맞아요`} onSure={props.onSure}>
       {t} 추정
     </Sure>
   ) : (
@@ -1325,7 +1325,7 @@ function Preview(props: { draft: Draft; cells: Cell[]; lifeAt: Partial<Record<Sl
   const notes: string[] = []
   for (const c of props.cells) {
     if (c.prn) {
-      notes.push(`필요할 때 ${c.items.map((x) => shortName(x.med.name)).join(' · ')}은 알림 없음`)
+      notes.push(`필요할 때 ${josa(c.items.map((x) => shortName(x.med.name)).join(' · '), '는')} 알림 없음`)
       continue
     }
     if (c.repeat.kind !== 'daily') {
@@ -1334,7 +1334,7 @@ function Preview(props: { draft: Draft; cells: Cell[]; lifeAt: Partial<Record<Sl
           ? `${monthDay(endDate(props.draft.startDate, c.repeat.from ?? 1) ?? props.draft.startDate)}부터`
           : ''
       notes.unshift(
-        `${ampm(cellTime(c, props.lifeAt))} · ${c.items.map((x) => shortName(x.med.name)).join(' · ')}은 ${start}(${repeatText(c.repeat).replace(/만$/, '')})`,
+        `${ampm(cellTime(c, props.lifeAt))} · ${josa(c.items.map((x) => shortName(x.med.name)).join(' · '), '는')} ${start}(${repeatText(c.repeat).replace(/만$/, '')})`,
       )
       continue
     }
@@ -1497,7 +1497,7 @@ export function LifeTimes(props: {
       className="mn"
       footer={<Next label={props.busy ? '저장하는 중…' : props.label} disabled={props.busy} onClick={props.onNext} />}
     >
-      <p className="q">{props.name ? `${props.name}는 보통` : '보통'} 몇 시에 먹나요?</p>
+      <p className="q">{props.name ? `${josa(props.name, '는')} 보통` : '보통'} 몇 시에 먹나요?</p>
       <p className="mn-lead">적은 시각에 그대로 알림이 울려요</p>
       <div className="chips">
         <button

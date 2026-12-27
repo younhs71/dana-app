@@ -81,15 +81,12 @@ export interface PainCell {
   sev: number
 }
 
-export function painCells(recs: Row[], bks: Bucket[], unit: Unit): PainCell[] {
+/** 막대 세기는 날 · 주 · 달 모두 그 칸 기록의 평균(R-1227-03) */
+export function painCells(recs: Row[], bks: Bucket[]): PainCell[] {
   return bks.map((b) => {
     const rs = recs.filter((x) => inR(x.local_date, b))
     const known = rs.map(sevOf).filter((x): x is number => x !== null)
-    const sev = !known.length
-      ? 0
-      : unit === 'day'
-        ? Math.max(...known)
-        : known.reduce((a, c) => a + c, 0) / known.length
+    const sev = known.length ? known.reduce((a, c) => a + c, 0) / known.length : 0
     return { n: rs.length, sev }
   })
 }

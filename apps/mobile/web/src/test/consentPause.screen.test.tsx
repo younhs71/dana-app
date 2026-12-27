@@ -170,14 +170,33 @@ describe('서버가 필요한 곳의 안내', () => {
     const t = screen.getByTestId('X7t-held').textContent ?? ''
     expect(t).toContain('이 폰에만 있는 기록 2개는 서버에 없어 새 폰으로 옮겨지지 않아요')
   })
-  it('UT-OVW-09: F2 초대 — 거둔 동의가 있어도 안내 줄 없이 설계(B4) 그림대로(희성님 12/26 결정)', async () => {
+  it('UT-OVW-09: F2 — 거둔 동의가 있으면 초대 화면에 다시 동의 칸, 직접 체크해야 초대가 나감', async () => {
     const { ctx, me } = await selfCtx()
     await agreeAll(ctx, me, me)
     await consent(ctx, me, me, 'overseas', false, '2026-12-20T01:00:00Z')
     renderWith(<FamilyInvite onBack={vi.fn()} />, ctx, me, me)
     await flush()
-    expect(screen.getByTestId('F2-agree-share')).toBeTruthy()
-    expect(screen.queryByTestId('F2-revive')).toBeNull()
+    expect(screen.getByTestId('revive-hint').textContent).toContain('② 국외 이전')
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '엄마' })))
+    await act(async () => void fireEvent.click(screen.getByTestId('F2-agree-share')))
+    const other = () => screen.getByTestId('F2-other')
+    await act(async () => void fireEvent.click(other()))
+    await flush()
+    // ④만으로는 초대도 동의도 일어나지 않는다
+    expect(screen.getAllByText('거둔 동의에 체크하면 켜져요', { exact: false }).length).toBeGreaterThan(0)
+    const last = async () => (await ctx.store.select('consent', { person_id: me, kind: 'overseas' }, 'at')).at(-1)!
+    expect(Boolean((await last()).granted)).toBe(false)
+    await act(async () => void fireEvent.click(screen.getByTestId('F2-agree-revive')))
+    await act(async () => void fireEvent.click(other()))
+    await flush()
+    expect(Boolean((await last()).granted)).toBe(true)
+  })
+  it('UT-OVW-09b: 거둔 적 없으면 다시 동의 칸이 없다', async () => {
+    const { ctx, me } = await selfCtx()
+    await agreeAll(ctx, me, me)
+    renderWith(<FamilyInvite onBack={vi.fn()} />, ctx, me, me)
+    await flush()
+    expect(screen.queryByTestId('F2-agree-revive')).toBeNull()
   })
   it('UT-OVW-10: X12a 문의 — 거둔 상태면 문의는 서버에 보관된다는 한 줄, 동의 중이면 없음', async () => {
     const a = await selfCtx()

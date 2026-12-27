@@ -297,7 +297,7 @@ export function KidRoom(props: {
           대화하기
         </button>
       </div>
-      {can && <p className="foot-note">상태기록은 &lsquo;{call}가 대신&rsquo;으로 남아요</p>}
+      {can && <p className="foot-note">상태기록은 &lsquo;{josa(call, '가')} 대신&rsquo;으로 남아요</p>}
     </div>
   )
 
@@ -464,7 +464,7 @@ export function ProxySheet(props: {
               }}
             />
           )}
-          <p className="field-hint">&lsquo;{props.call}가 대신&rsquo;으로 남아요</p>
+          <p className="field-hint">&lsquo;{josa(props.call, '가')} 대신&rsquo;으로 남아요</p>
         </>
       ) : (
         <p className="sub">지금 답할 약 물음이 없어요</p>
