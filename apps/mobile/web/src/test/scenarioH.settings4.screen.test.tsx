@@ -118,7 +118,7 @@ describe('X7 내 정보 · 내보내기 · 동의 · 지우기', () => {
     expect(arg.name).toMatch(/\.json$/)
     expect(() => JSON.parse(arg.text)).not.toThrow()
   })
-  it('UT-X7x-03: 옛 앱(공유 기능 없음)이면 "이 앱 판에서는 아직 내보낼 수 없어요" 안내', async () => {
+  it('UT-X7x-03 · IT-R-068E: 옛 앱(공유 기능 없음)이면 "이 앱 판에서는 아직 내보낼 수 없어요" 안내', async () => {
     const { shareFile } = nativeShare(true)
     shareFile.mockRejectedValue(new Error('not implemented'))
     await open('export')

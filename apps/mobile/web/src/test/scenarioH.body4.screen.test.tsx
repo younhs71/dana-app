@@ -31,7 +31,7 @@ describe('S1 기록하기 → 아플 때 카드', () => {
     await flush()
     return { onBack }
   }
-  it('UT-S1-15: 아플 때 카드가 있는 곳을 기록하면 아플 때 카드(S10)가 열림', async () => {
+  it('UT-S1-15 · IT-R-060N: 아플 때 카드가 있는 곳을 기록하면 아플 때 카드(S10)가 열림', async () => {
     const { onBack } = await s1('열이 나면 해열제를 먹고 병원에 전화해요')
     expect(await screen.findByText(/아플 때 카드 ·/)).toBeTruthy()
     expect(text()).toContain('열이 나면 해열제를 먹고 병원에 전화해요')

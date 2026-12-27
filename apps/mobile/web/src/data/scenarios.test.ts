@@ -65,12 +65,12 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(held.length).toBeGreaterThan(0)
   })
 
-  it('같은 일은 한 번만', () => {
+  it('IT-R-038E: 같은 일은 한 번만', () => {
     const f = base({ alarmOk: false, lastKey: { SC12: 'SC12:2026-12' } })
     expect(pick(defs, f).send).toEqual([])
   })
 
-  it('조용한 시간 22~07시는 쌓기만', () => {
+  it('IT-R-038E: 조용한 시간 22~07시는 쌓기만', () => {
     expect(quietNow(new Date('2026-12-05T23:00:00'))).toBe(true)
     expect(quietNow(new Date('2026-12-05T07:00:00'))).toBe(false)
     const f = base({ now: new Date('2026-12-05T23:30:00'), alarmOk: false })
@@ -79,7 +79,7 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(r.held.map((c) => c.code)).toEqual(['SC12'])
   })
 
-  it('몸 상태 묻기를 끄면 SC01·SC02를 묻지 않는다(X5)', () => {
+  it('IT-R-116E: 몸 상태 묻기를 끄면 SC01·SC02를 묻지 않는다(X5)', () => {
     const all = candidates(base({ bodyAsk: false })).map((x) => x.code)
     expect(all).not.toContain('SC01')
     expect(all).not.toContain('SC02')
