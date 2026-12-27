@@ -10,13 +10,21 @@ import csv
 import hashlib
 import io
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .. import knobs
-from ..models import CmCondGroup, CmCondition, CmConditionAlias, CmConditionGroup
+from ..models import (
+    CmBoard,
+    CmBoardCondition,
+    CmCondGroup,
+    CmCondition,
+    CmConditionAlias,
+    CmConditionGroup,
+    CmGroup,
+)
 from . import codes
 from .filter import key
 
@@ -31,6 +39,11 @@ _BAND = {"아이": "kid", "어른": "adult", "어르신": "elder"}
 _SECTION = {"치료 상황": "care", "아픈 곳": "body"}
 _USAGE = {"고르는 이름": PICK, "찾기 전용": SEARCH}
 _ASK = {"치료 중": "care", "지금도 챙기는": "late"}
+# '모임' 칸(있을 때만): 이 병을 보일 모임 범위. '범위 이름(마침); 범위 이름'처럼 적고, 괄호가 없으면 누구나
+_CARE = {"누구나": "any", "치료 중": "active", "마침": "after"}
+
+KIND_NAME = {"patient": "환우 모임", "family": "환우 가족 모임"}
+PEER, PEER_NAME = "peer", "또래 모임"
 
 
 class BadCsvError(ValueError):
@@ -48,6 +61,7 @@ class Row:
     broad: list[str]
     grade: int | None
     usage: str
+    boards: dict[str, str] = field(default_factory=dict)  # 모임 범위 이름 → 치료 상황
 
 
 @dataclass
@@ -56,6 +70,7 @@ class Loaded:
     conditions: int = 0
     links: int = 0
     aliases: int = 0
+    boards: int = 0
     rows: int = 0
 
 
@@ -129,7 +144,7 @@ def _link(db: Session, condition_id: str, group_id: str) -> None:
 def merge(db: Session, source: CmCondition, into: CmCondition) -> None:
     """source를 into로 합친다: 이름 · 찾는 말 · 묶음 · 모임 범위가 into로 가고, source 줄은 숨긴 채 남는다"""
     from .. import places
-    from ..models import CmBoardCondition, CmRequest
+    from ..models import CmRequest
 
     add_alias(db, into, source.name)
     for a in aliases_of(db, source.id):
@@ -214,6 +229,19 @@ def _split(cell: str) -> list[str]:
     return [w for w in (x.strip() for x in cell.split(",")) if w]
 
 
+def _boards(cell: str) -> dict[str, str] | None:
+    """'모임' 칸 → {범위 이름: 치료 상황}. 맞지 않으면 None"""
+    out = {}
+    for word in (w.strip() for w in cell.split(";")):
+        name, _, care = word.removesuffix(")").partition("(")
+        if not word:
+            continue
+        if not name.strip() or len(name.strip()) > 60 or (care or "누구나") not in _CARE:
+            return None
+        out[name.strip()] = _CARE[care or "누구나"]
+    return out
+
+
 def read_csv(text: str) -> list[Row]:
     rows = []
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
@@ -228,15 +256,49 @@ def read_csv(text: str) -> list[Row]:
         name, group = cell["병 이름"], cell["묶음"]
         grade, usage = cell.get("등급", ""), _USAGE.get(cell.get("쓰임") or "고르는 이름", "")
         ok = band and section and group and name and usage and grade in ("", "1", "2", "3")
-        if not ok or len(name) > 60 or len(group) > 40:
+        boards = _boards(cell.get("모임", ""))
+        if not ok or boards is None or len(name) > 60 or len(group) > 40:
             raise BadCsvError(f"{n}번째 줄의 값이 맞지 않아요")
         same, broad = (_split(cell.get(h, "")) for h in ("찾는 말", "넓은 말"))
-        rows.append(Row(band, section, group, name, ask, same, broad, int(grade) if grade else None, usage))
+        rows.append(Row(band, section, group, name, ask, same, broad, int(grade) if grade else None, usage, boards))
     return rows
 
 
+def ready_groups(db: Session, b: CmBoard) -> None:
+    """환우 · 환우 가족 모임 줄을 '준비'로 만든다 — 열기 전에도 보이고 알림 받기를 켤 수 있다. 이름은 범위를 따른다"""
+    now = {g.kind: g for g in db.scalars(sa.select(CmGroup).where(CmGroup.board_id == b.id))}
+    has = sa.select(CmBoardCondition.condition_id).where(CmBoardCondition.board_id == b.id).limit(1)
+    scoped = db.scalar(has) is not None
+    for kind, word in KIND_NAME.items():
+        if kind not in now and scoped:
+            now[kind] = CmGroup(board_id=b.id, kind=kind, age_band="adult", name="")
+            db.add(now[kind])
+        if kind in now:
+            now[kind].name = f"{b.name} {word}"
+    if PEER in now:
+        now[PEER].name = f"{b.name} {PEER_NAME}"
+    db.flush()
+
+
+def _board(db: Session, c: CmCondition, name: str, care: str) -> bool:
+    """이 병을 모임 범위에 잇는다. 새 범위를 만들었으면 True. 열지는 않고, 이미 이은 것은 그대로"""
+    b = db.scalar(sa.select(CmBoard).where(CmBoard.name == name))
+    new = b is None
+    if b is None:
+        top = db.scalar(sa.select(sa.func.max(CmBoard.ord)))
+        b = CmBoard(name=name, ord=0 if top is None else top + 1)
+        db.add(b)
+        db.flush()
+    if db.get(CmBoardCondition, (b.id, c.id)) is None:
+        db.add(CmBoardCondition(board_id=b.id, condition_id=c.id, care=care))
+        db.flush()
+    if new:
+        ready_groups(db, b)
+    return new
+
+
 def load(db: Session, rows: list[Row]) -> Loaded:
-    """없는 것만 더한다. 있는 묶음 · 병 · 순서 · 숨김은 건드리지 않는다"""
+    """없는 것만 더한다. 있는 묶음 · 병 · 모임 범위 · 순서 · 숨김은 건드리지 않는다"""
     out = Loaded(rows=len(rows))
     for r in rows:
         where = (CmCondGroup.band == r.band, CmCondGroup.section == r.section, CmCondGroup.name == r.group)
@@ -260,4 +322,5 @@ def load(db: Session, rows: list[Row]) -> Loaded:
             out.links += 1
         out.aliases += sum(add_alias(db, c, w, BROAD) for w in r.broad)
         out.aliases += sum(add_alias(db, c, w) for w in r.aliases)
+        out.boards += sum(_board(db, c, name, care) for name, care in r.boards.items())
     return out

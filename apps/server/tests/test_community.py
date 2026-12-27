@@ -594,6 +594,38 @@ def test_seed_twice_changes_nothing(client):  # noqa: ANN001
     assert p.c.get(f"{CM}/conditions").status_code == 401
 
 
+def test_csv_makes_boards_but_opens_nothing(client):  # noqa: ANN001
+    """'모임' 칸: 범위와 준비 중인 모임 둘을 만들고, 다시 넣어도 그대로"""
+    from dana.community import conditions as cond
+    from dana.models import CmBoard, CmBoardCondition, CmGroup, CmRoom
+
+    head, *lines = CSV.strip().splitlines()
+    made = ["[모임 1]; [모임 2](마침)", "[모임 1]", ""]
+    text = "\n".join([f"{head},모임", *(f"{x},{m}" for x, m in zip(lines, made, strict=True))])
+    rows = cond.read_csv(text)
+    assert [r.boards for r in rows] == [{"[모임 1]": "any", "[모임 2]": "after"}, {"[모임 1]": "any"}, {}]
+    assert _run(lambda s: cond.load(s, rows)).boards == 2
+    assert _run(lambda s: cond.load(s, rows)).boards == 0
+    q = sa.select(CmBoard.name, CmBoardCondition.care).join(CmBoardCondition).order_by(CmBoard.ord)
+    assert _run(lambda s: [tuple(r) for r in s.execute(q)]) == [("[모임 1]", "any"), ("[모임 2]", "after")]
+    names = _run(lambda s: set(s.execute(sa.select(CmGroup.name, CmGroup.status)).tuples()))
+    assert names >= {("[모임 1] 환우 모임", "ready"), ("[모임 2] 환우 가족 모임", "ready")}
+    assert (
+        _run(
+            lambda s: s.scalar(
+                sa.select(sa.func.count())
+                .select_from(CmRoom)
+                .join(CmGroup, CmGroup.id == CmRoom.group_id)
+                .join(CmBoard, CmBoard.id == CmGroup.board_id)
+                .where(CmBoard.name.like("[모임%"))
+            )
+        )
+        == 0
+    )
+    with pytest.raises(cond.BadCsvError, match="2번째"):
+        cond.read_csv(f"{head},모임\n{lines[2]},[모임 1](모름)\n")
+
+
 # ── 지우기 · 옮기기 ─────────────────────────────────────────────
 
 
