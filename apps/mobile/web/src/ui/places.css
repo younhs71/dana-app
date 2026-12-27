@@ -26,7 +26,7 @@
   white-space: nowrap;
 }
 .pl-wait {
-  min-height: 84px;
+  min-height: calc(var(--h-tap) * 2);
 }
 /* 시트 */
 .sheet.pl-sheet {
@@ -177,7 +177,7 @@
   align-items: center;
   gap: var(--s-1);
   width: 100%;
-  min-height: 50px;
+  min-height: 52px;
   border: 0;
   border-top: 1px solid var(--line-soft);
   background: var(--surface);
@@ -231,7 +231,7 @@
   align-items: center;
   gap: var(--s-3);
   min-width: 0;
-  min-height: 50px;
+  min-height: 52px;
   padding: 4px 14px 4px 0;
   border: 0;
   background: none;
@@ -247,12 +247,9 @@
 /* 화면 읽기 · 자판에서만 쓰는 위로 · 아래로 */
 .pl-sr:not(:focus-visible) {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
+  inset: 0 auto auto 0;
   clip-path: inset(50%);
+  pointer-events: none;
   border: 0;
   white-space: nowrap;
 }
@@ -282,9 +279,8 @@ span.pl-chip {
   align-items: center;
 }
 /* S9r 고르기 */
-.pl-pick b {
+.pl-pick > b {
   flex: 1;
-  font-size: var(--t-lead);
 }
 .pl-pick small {
   font-size: var(--t-sm);

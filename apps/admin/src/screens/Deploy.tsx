@@ -323,6 +323,9 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
   const [support, setSupport] = useState(d.policy.switches.support !== false)
   const [botTime, setBotTime] = useState(d.policy.switches.bot_time !== false)
   const [elder, setElder] = useState(d.policy.switches.elder_ui === true)
+  // 서버가 이 스위치를 알 때만 줄을 보인다
+  const pickKnown = d.policy.switches.place_pick !== undefined
+  const [pick, setPick] = useState(d.policy.switches.place_pick === true)
   const [pv, setPv] = useState<Preview | null>(null)
   const [reason, setReason] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
@@ -333,7 +336,8 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
     mode !== d.policy.web_mode ||
     support !== (d.policy.switches.support !== false) ||
     botTime !== (d.policy.switches.bot_time !== false) ||
-    elder !== (d.policy.switches.elder_ui === true)
+    elder !== (d.policy.switches.elder_ui === true) ||
+    pick !== (d.policy.switches.place_pick === true)
   useEffect(() => {
     if (!raising) return
     let live = true
@@ -378,6 +382,13 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
           <input type="checkbox" checked={elder} onChange={(e) => setElder(e.target.checked)} />
           어르신 화면(elder_ui) 켬 — 크게 보기를 켠 환자 본인 폰이 어르신 화면으로 바뀜. 두 폰 시험이 끝난 뒤 켜기
         </label>
+        {pickKnown && (
+          <label className="a-field a-field-row">
+            <input type="checkbox" checked={pick} onChange={(e) => setPick(e.target.checked)} />
+            아픈 곳 고르기(place_pick) 켬 — 처음 적을 때 병과 약에 맞춘 목록을 보이고, 대화방에서 자주 아픈 곳 등록을
+            권함
+          </label>
+        )}
       </div>
       {raising && (
         <p className="a-warnbox" role="status">
@@ -404,8 +415,11 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
             ...(mode !== d.policy.web_mode ? { web_mode: mode } : {}),
             ...(support !== (d.policy.switches.support !== false) ||
             botTime !== (d.policy.switches.bot_time !== false) ||
-            elder !== (d.policy.switches.elder_ui === true)
-              ? { switches: { support, bot_time: botTime, elder_ui: elder } }
+            elder !== (d.policy.switches.elder_ui === true) ||
+            pick !== (d.policy.switches.place_pick === true)
+              ? {
+                  switches: { support, bot_time: botTime, elder_ui: elder, ...(pickKnown ? { place_pick: pick } : {}) },
+                }
               : {}),
             reason,
           })

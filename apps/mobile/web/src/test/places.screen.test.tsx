@@ -11,7 +11,7 @@ import { ElderSick } from '../screens/ElderSick'
 import { KidShell } from '../screens/Kid'
 import { KidRoom } from '../screens/KidRoom'
 import { PLACE_DICT } from './placeDict'
-import { makeCtx, OFF, renderWith, type Ctx } from './render'
+import { OFF, renderWith, type Ctx } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 아픈 곳 고르기(명세 v4.110): S1 · S1o · S9 · S9w · S9e · C2w · S9r · C2d · C2m · K5 · E3 */
