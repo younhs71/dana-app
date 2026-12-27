@@ -8,15 +8,15 @@
 import collections
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps/server"))
-from dana import place_first, place_text  # noqa: E402
+import place_first
+import place_text
 
 BASE = "https://apis.data.go.kr/1471000"
 SOURCES = [
