@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 /** UT-ICON-V01(워딩 기준 12장): 화면 글에 색 그림글자를 쓰지 않는다 — 선 아이콘(ui/icons.tsx)만. */
-const files = import.meta.glob(['../screens/*.tsx', '../ui/*.tsx', '../app/*.{ts,tsx}', '../data/*.ts'], {
+const files = import.meta.glob(['../screens/*.tsx', '../ui/**/*.tsx', '../app/*.{ts,tsx}', '../data/*.ts'], {
   query: '?raw',
   import: 'default',
   eager: true,
