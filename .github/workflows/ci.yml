@@ -12,6 +12,11 @@
 #   야간(20:00~익일 09:00 KST, 희성님 12/20 10:32)에는 정시를 기다리지 않고 main 병합(push)마다 바로 배포한다(수시 배포) — 같은 기준(태그 deployed) 대비라 놓친 병합도 다음 실행이 같이 낸다.
 # 수동 실행(workflow_dispatch)은 기본으로 '마지막 배포 완료 커밋(태그 deployed)' 이후 바뀐 곳만 낸다(희성님 승인 12/20 — 예약 실행이 GitHub 쪽에서 안 돌아 Claude 예약 작업이 낮 짝수 정시에 부른다). 전부 다시 내려면 입력 full(태그가 없을 때도 전체). 단 APK 배포 메일은 입력 send_apk_mail을 켰을 때만 간다.
 #   수동 실행도 직전에 올린 APK와 앱 내용(안드로이드 · 브리지 · 서버 주소 · 푸시 설정)이 같으면 APK 빌드 · 올리기 · 메일을 건너뛰고 OTA만 낸다(12/19 승인). 강제로 만들려면 입력 force_apk.
+# 점검 시간 줄이기(희성님 CI 변경 승인 12/27 'A안'):
+#   ① PR = 전체 점검(나란히): 서버 시험은 4개씩, 화면은 기본·360×780·344×700 세 작업으로 나눠 서버를 기다리지 않는다
+#   ② 배포 = 핵심만: 서버는 apps/server/tests/core.txt의 파일만, 화면은 단위 시험 · 흐름 시험(journey) · 크기 예산 · 브리지 판
+#   ③ 밤 전체(03:37 KST, 수동은 입력 full_test): 전부 + SQLite, 배포하지 않음. 실패하면 메일
+#   ④ 낮 main 병합(push)은 PR에서 이미 시험했으므로 다시 돌리지 않는다(온톨로지 · 인프라 검사만)
 # 경로 분리(희성님 승인 12/13): ① 서버 배포는 서버·DB 시험(필수)만 통과하면 열린다 — 관리자·앱 시험 실패가 막지 않는다
 #   (관리자 화면은 배포 때 타입·빌드가 한 번 더 통과해야 이미지에 실린다) ② APK 메일은 앱 코드(android·브리지) 변경 또는 수동 입력일 때만
 #   ③ ci-gate는 항상 도는 단일 확인 작업(경로 필터로 건너뛴 작업은 통과, 실패·취소만 실패). 브랜치 보호의 필수 검사는 ci-gate 하나로 건다.
@@ -31,8 +36,14 @@ on:
   # 낮 짝수 정시 KST 10·12·14·16·18·20시 = UTC 1·3·5·7·9·11시. 야간(20~09시)은 병합마다 바로 배포하므로 예약은 20시까지만(20시 예약이 낮에 모인 것을 마무리). 예약은 매시 정각(가장 붐비는 시각)을 피해 7분에 건다 — 정각 예약은 GitHub이 건너뛰는 일이 잦다(12/20 12시·14시 예약이 안 돌았음)
   schedule:
     - cron: '7 1,3,5,7,9,11 * * *'
+    # 밤 전체 점검 03:37 KST — 아래 changes · concurrency의 같은 문자열과 함께 고친다
+    - cron: '37 18 * * *'
   workflow_dispatch:
     inputs:
+      full_test:
+        description: '배포하지 않고 밤 전체 점검만 지금 돌린다(기본 끔)'
+        type: boolean
+        default: false
       send_apk_mail:
         description: 'APK를 드라이브에 올리고 배포 메일을 보낸다(기본 끔)'
         type: boolean
@@ -54,7 +65,7 @@ env:
 # main의 배포 실행은 다음 병합이 와도 끊지 않는다(배포 도중 취소되면 서버·도메인이 반쯤 바뀐 채 남음). PR은 새 커밋이 오면 끊는다
 concurrency:
   # 병합 시험(push)과 배포(예약·수동)는 따로 줄을 세운다 — 대기 중인 배포 실행이 뒤따른 push 실행에 밀려 취소되지 않게
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && 'test' || 'deploy' }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && 'test' || (github.event.schedule == '37 18 * * *' || inputs.full_test) && 'nightly' || 'deploy' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -72,6 +83,8 @@ jobs:
       admin: ${{ steps.o.outputs.admin }}
       base: ${{ steps.base.outputs.sha }}
       deploy: ${{ steps.t.outputs.deploy }}
+      full: ${{ steps.o.outputs.full }}
+      nightly: ${{ steps.t.outputs.nightly }}
     # 마지막으로 성공한 main 실행을 찾으려고 실행 목록을 읽는다
     permissions:
       contents: read
@@ -83,9 +96,13 @@ jobs:
           fetch-tags: true
       # 이 실행이 배포하는 실행인가: 예약 · 수동은 항상, main 병합(push)은 야간(20~09시 KST)일 때만
       - id: t
+        env:
+          NIGHTLY: ${{ github.event.schedule == '37 18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.full_test) }}
         run: |
           H=$(TZ=Asia/Seoul date +%H); H=$((10#$H)); D=false
           case "${{ github.event_name }}" in schedule|workflow_dispatch) D=true;; push) { [ "$H" -ge 20 ] || [ "$H" -lt 9 ]; } && D=true;; esac
+          [ "$NIGHTLY" = true ] && D=false
+          echo "nightly=$NIGHTLY" >> "$GITHUB_OUTPUT"
           echo "deploy=$D" >> "$GITHUB_OUTPUT"
           echo "배포 실행 여부: $D (KST ${H}시, ${{ github.event_name }})" >> "$GITHUB_STEP_SUMMARY"
       # 짝수 시간 모아 배포(12/20): 배포하는 실행(예약 · 야간 push)은 '마지막으로 배포가 끝난 커밋'(태그 deployed) 대비로 바뀐 곳을 본다.
@@ -139,12 +156,23 @@ jobs:
           F_APK: ${{ steps.f.outputs.apk }}
           F_INFRA: ${{ steps.f.outputs.infra }}
           F_ADMIN: ${{ steps.f.outputs.admin }}
+          DEPLOY: ${{ steps.t.outputs.deploy }}
+          NIGHTLY: ${{ steps.t.outputs.nightly }}
         run: |
           if [ "$EV" = workflow_dispatch ] && [ "$FULL" = true ]; then
             F_SERVER=true F_WEB=true F_ANDROID=true F_INFRA=true F_ADMIN=true
           elif [ "$EV" != pull_request ] && { [ "$F_ADMIN" = true ] || [ "$F_INFRA" = true ]; }; then
             F_SERVER=true
           fi
+          FULL_TEST=false
+          { [ "$EV" = pull_request ] || [ "$EV" = merge_group ] || [ "$NIGHTLY" = true ]; } && FULL_TEST=true
+          if [ "$NIGHTLY" = true ]; then
+            F_SERVER=true F_WEB=true F_ANDROID=true F_INFRA=true F_ADMIN=true
+          elif [ "$EV" = push ] && [ "$DEPLOY" != true ]; then
+            # 낮 병합: PR에서 전체를 이미 돌렸다. 배포 때 핵심, 밤에 전체가 다시 본다
+            F_SERVER=false F_WEB=false F_ANDROID=false F_ADMIN=false
+          fi
+          echo "full=$FULL_TEST" >> "$GITHUB_OUTPUT"
           for k in server web android infra admin; do v="F_${k^^}"; echo "$k=${!v:-false}" >> "$GITHUB_OUTPUT"; done
           echo "apk=${F_APK:-false}" >> "$GITHUB_OUTPUT"
 
@@ -173,6 +201,7 @@ jobs:
           cache-dependency-path: apps/server/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - name: 코드 표준 (ruff 린트·정렬, mypy 타입)
+        if: needs.changes.outputs.full == 'true'
         run: |
           ruff check .
           ruff format --check .
@@ -183,14 +212,27 @@ jobs:
         # 러너에 psql이 없어도 되게 서비스 컨테이너 안의 psql을 쓴다(데스크탑 러너·GitHub 러너 같게)
         run: |
           docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE ROLE dana LOGIN PASSWORD 'dana-ci' NOSUPERUSER NOBYPASSRLS"
-          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE DATABASE dana OWNER dana"
-      - name: 시험 (커버리지 70% 이상, PostgreSQL)
+          # 나란히 도는 시험(-n 4)은 작업자마다 제 DB를 쓴다(tests/conftest.py)
+          for d in dana dana_gw0 dana_gw1 dana_gw2 dana_gw3; do
+            docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE DATABASE $d OWNER dana"
+          done
+      - name: 시험 (전체, 커버리지 70% 이상, PostgreSQL)
+        if: needs.changes.outputs.full == 'true'
         env:
           DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
-        run: python -m pytest -q
-      - name: 시험 (SQLite, 로컬 개발 환경과 같게)
-        run: python -m pytest -q --no-cov
+        run: python -m pytest -q -n 4
+      - name: 시험 (배포 전 핵심만, PostgreSQL)
+        if: needs.changes.outputs.full != 'true'
+        env:
+          DANA_TEST_DATABASE_URL: postgresql+psycopg://dana:dana-ci@localhost:5432/dana
+        run: |
+          mapfile -t CORE < <(grep -vE '^\s*(#|$)' tests/core.txt)
+          python -m pytest -q -n 4 --no-cov "${CORE[@]}"
+      - name: 시험 (SQLite, 로컬 개발 환경과 같게 — 밤 전체 점검만)
+        if: needs.changes.outputs.nightly == 'true'
+        run: python -m pytest -q -n 4 --no-cov
       - name: 알려진 취약점 없는지(서버 의존성, 보안설계서 11장)
+        if: needs.changes.outputs.full == 'true'
         run: pip install -q pip-audit && pip-audit -r requirements.txt
 
   # CI-ADM-01 관리자 화면(관리자 개발 계획서 v4.0 8장, 희성님 CI 변경 승인 12/13): 앱 web과 같은 도구 · 같은 디자인 검사(①~③ vitest, ④ 1280×900)
@@ -375,10 +417,14 @@ jobs:
             echo "예산 알림: 만들지 못함 — 포털에서 수동 설정 필요" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # 화면 전체 점검(PR · 밤). 서버를 기다리지 않고 세 작업으로 나눠 돈다
   web:
-    # 서버 배포가 있으면 끝난 뒤에(화면 묶음을 새 서버에 등록). 서버 배포가 건너뛰어져도 돈다
-    needs: [changes, server-deploy]
-    if: always() && needs.server-deploy.result != 'failure' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.android == 'true')
+    needs: changes
+    if: needs.changes.outputs.full == 'true' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.android == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [base, 360x780, 344x700]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
@@ -404,17 +450,33 @@ jobs:
           echo "서버 주소: $U"
       - run: npm ci
       - name: 알려진 취약점 없는지(화면 의존성, 앱에 들어가는 것만)
+        if: matrix.part == 'base'
         run: npm audit --omit=dev --audit-level=high
       - name: 코드 표준 (eslint · prettier)
+        if: matrix.part == 'base'
         run: npm run lint
       - run: npx vitest run
+        if: matrix.part == 'base'
       - run: npx tsc -b
+        if: matrix.part == 'base'
+      # 흐름 시험은 서버 주소를 넣지 않은 빌드로(메모리 저장소) — 실제 서버에 시험 기록이 생기지 않게. 이 뒤에 배포용 빌드를 다시 한다
+      - name: 핵심 흐름 시험 (journey — 가입 · 약 등록 · 먹었어요 · 기록 · 보호자)
+        if: matrix.part == 'base'
+        run: |
+          npx vite build
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
+          (npx vite preview --port 4173 > /dev/null 2>&1 & echo $! > "$RUNNER_TEMP/preview.pid") && sleep 3
+          node scripts/journey.mjs
+          kill "$(cat "$RUNNER_TEMP/preview.pid")" || true
+          pkill -f 'vite preview --port 4173' || true
       - run: npx vite build
         env:
           VITE_API_BASE: ${{ env.SERVER_URL }}
           VITE_WEB_VERSION: ${{ github.run_number }}
           VITE_COMMIT: ${{ github.sha }} # I-042 폰과 앱에 화면 묶음 커밋7
       - name: 접근성(WCAG 2.2 AA, axe) — 주요 화면을 브라우저로 돈다
+        if: matrix.part == 'base'
         run: |
           # 데스크탑 러너는 sudo 암호가 없어 --with-deps(시스템 라이브러리 설치)를 빼고 브라우저만 받는다(구앱과 같음)
           if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
@@ -426,35 +488,95 @@ jobs:
       # CI-01 ④ · CI-02 디자인 화면 비교(B0, 희성님 승인 12/12): 390×844 · 시험 데이터 고정으로 화면 ID마다 찍어
       # 기준 그림(tests/visual/baseline, 희성님 승인분)과 비교 — 차이 0.5% 넘으면 실패. ①~③은 위 vitest(src/ui/design.test.ts)
       - name: 디자인 화면 비교(Playwright 390×844, 기준 그림 차이 0.5% 이하)
+        if: matrix.part == 'base'
         run: |
           curl -sf -o /dev/null http://localhost:4173/ || { (npx vite preview --port 4173 &) && sleep 3; }
           node tests/visual/capture.mjs
           node tests/visual/compare.mjs
       - name: 화면 캡처 올리기(기준 그림 승인 · 차이 확인용)
-        if: always()
+        if: always() && matrix.part == 'base'
         uses: actions/upload-artifact@v4
         with:
           name: visual-${{ github.run_number }}
           path: apps/mobile/web/tests/visual/out
           retention-days: 14
           if-no-files-found: ignore
-      # F-09 크기별 비교(희성님 12/16 승인): 같은 화면 길을 360×780 · 344×700 으로도 돌려 옆으로 넘침을 막고 캡처를 올린다
-      # 기준 그림(tests/visual/baseline-WxH)은 희성님이 승인해 넣기 전까지 '기준 없음'으로 알리기만 한다
-      - name: 크기별 화면 비교(360×780 · 344×700, 옆 넘침 없음)
+      - name: 크기별 화면 비교(옆 넘침 없음)
+        if: matrix.part != 'base'
         run: |
-          for size in 360x780 344x700; do
-            VISUAL_SIZE=$size VISUAL_OUT=tests/visual/out-$size node tests/visual/capture.mjs
-            VISUAL_SIZE=$size node tests/visual/compare.mjs tests/visual/out-$size
-          done
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
+          (npx vite preview --port 4173 &) && sleep 3
+          VISUAL_SIZE=${{ matrix.part }} VISUAL_OUT=tests/visual/out-${{ matrix.part }} node tests/visual/capture.mjs
+          VISUAL_SIZE=${{ matrix.part }} node tests/visual/compare.mjs tests/visual/out-${{ matrix.part }}
       - name: 크기별 캡처 올리기
-        if: always()
+        if: always() && matrix.part != 'base'
         uses: actions/upload-artifact@v4
         with:
-          name: visual-sizes-${{ github.run_number }}
-          path: |
-            apps/mobile/web/tests/visual/out-*
+          name: visual-sizes-${{ github.run_number }}-${{ matrix.part }}
+          path: apps/mobile/web/tests/visual/out-*
           retention-days: 14
           if-no-files-found: ignore
+      # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
+      - uses: actions/setup-python@v5
+        if: matrix.part == 'base'
+        with:
+          python-version: '3.12'
+      - name: 성능 예산 · 브리지 판 확인
+        if: matrix.part == 'base'
+        working-directory: .
+        run: |
+          pip install ruff==0.11.13
+          ruff check scripts && ruff format --check scripts
+          python3 scripts/check_bundle_size.py apps/mobile/web/dist
+          python3 scripts/check_bridge_level.py
+
+  # 배포 때(핵심만): 단위 · 흐름 시험 뒤 화면 묶음을 서명 · 등록한다
+  web-publish:
+    # 서버 배포가 있으면 끝난 뒤에(화면 묶음을 새 서버에 등록). 서버 배포가 건너뛰어져도 돈다
+    needs: [changes, server-deploy]
+    if: always() && needs.server-deploy.result != 'failure' && needs.changes.outputs.deploy == 'true' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.android == 'true')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    defaults:
+      run:
+        working-directory: apps/mobile/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/web/package-lock.json
+      - name: 서버 주소(사용자 도메인이 살아 있으면 그쪽, 아니면 기본 주소)
+        working-directory: .
+        run: |
+          # 사용자 도메인 → 이번에 배포한 서버 기본 주소 → 저장소 변수 순
+          U="${{ needs.server-deploy.outputs.url || vars.DANA_SERVER_URL }}"
+          for i in 1 2; do # 서버가 잠들어 있으면 첫 요청에 깨어난다
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://dana-api.yoonmaru.com/healthz || true)" = 200 ]; then
+              U=https://dana-api.yoonmaru.com; break
+            fi
+          done
+          echo "SERVER_URL=$U" >> "$GITHUB_ENV"
+          echo "서버 주소: $U"
+      - run: npm ci
+      - run: npx vitest run
+      - run: npx tsc -b
+      # 흐름 시험은 서버 주소를 넣지 않은 빌드로(메모리 저장소) — 실제 서버에 시험 기록이 생기지 않게. 이 뒤에 배포용 빌드를 다시 한다
+      - name: 핵심 흐름 시험 (journey — 가입 · 약 등록 · 먹었어요 · 기록 · 보호자)
+        run: |
+          npx vite build
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then npx playwright install --with-deps chromium-headless-shell
+          else npx playwright install chromium-headless-shell; fi
+          (npx vite preview --port 4173 > /dev/null 2>&1 & echo $! > "$RUNNER_TEMP/preview.pid") && sleep 3
+          node scripts/journey.mjs
+          kill "$(cat "$RUNNER_TEMP/preview.pid")" || true
+          pkill -f 'vite preview --port 4173' || true
+      - run: npx vite build
+        env:
+          VITE_API_BASE: ${{ env.SERVER_URL }}
+          VITE_WEB_VERSION: ${{ github.run_number }}
+          VITE_COMMIT: ${{ github.sha }} # I-042 폰과 앱에 화면 묶음 커밋7
       # 데스크탑 러너에는 전역 pip이 없어 파이썬을 따로 준비(GitHub 러너에서도 같게)
       - uses: actions/setup-python@v5
         with:
@@ -655,7 +777,7 @@ jobs:
 
   # 배포가 끝난 커밋을 태그 deployed로 남긴다 — 다음 배포 실행이 여기부터 바뀐 곳을 본다. 배포가 실패 · 취소됐거나 DANA_DEPLOY가 꺼져 있으면 옮기지 않는다
   mark-deployed:
-    needs: [changes, server-deploy, web, android]
+    needs: [changes, server-deploy, web-publish, android]
     if: always() && needs.changes.outputs.deploy == 'true' && github.ref == 'refs/heads/main' && vars.DANA_DEPLOY == 'on' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     permissions:
@@ -683,7 +805,7 @@ jobs:
   # (server-deploy 건너뜀·관리자 시험 실패가 배포를 막지 않는 것과 별개로, PR 병합 조건은 모든 시험이 초록이다)
   ci-gate:
     if: always()
-    needs: [changes, server, admin, server-deploy, web, android, infra, ontology]
+    needs: [changes, server, admin, server-deploy, web, web-publish, android, infra, ontology]
     runs-on: ubuntu-latest
     steps:
       - name: 필요한 작업이 모두 통과(또는 해당 없어 건너뜀)했는지
@@ -692,3 +814,34 @@ jobs:
         run: |
           echo "결과: $RESULTS"
           case " $RESULTS " in *" failure "*|*" cancelled "*) echo "::error::실패한 작업이 있다"; exit 1;; esac
+
+  # 밤 전체 점검이 실패하면 메일로 알린다(배포 메일과 같은 계정 · 받는 곳). 메일 값이 없으면 실행 화면의 빨간 표시만 남는다
+  nightly-alert:
+    needs: [changes, server, admin, web, android, infra, ontology]
+    if: always() && needs.changes.outputs.nightly == 'true' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 실패 메일
+        env:
+          MAIL_USER: ${{ secrets.RELEASE_MAIL_USER }}
+          MAIL_APP_PASSWORD: ${{ secrets.RELEASE_MAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ vars.RELEASE_MAIL_TO }}
+          RESULTS: ${{ toJSON(needs) }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, smtplib
+          from email.message import EmailMessage
+          user, pw = os.environ["MAIL_USER"].strip(), os.environ["MAIL_APP_PASSWORD"].strip()
+          to = [a.strip() for a in os.environ["MAIL_TO"].split(",") if a.strip()]
+          if not (user and pw and to):
+              print("::warning::메일 설정이 비어 있어 알림을 보내지 못함")
+              raise SystemExit(0)
+          bad = [k for k, v in json.loads(os.environ["RESULTS"]).items() if v["result"] == "failure"]
+          m = EmailMessage()
+          m["Subject"], m["From"], m["To"] = "[다나] 밤 전체 점검 실패: " + ", ".join(bad), user, ", ".join(to)
+          m.set_content("실패한 점검: " + ", ".join(bad) + "\n" + os.environ["URL"])
+          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as s:
+              s.login(user, pw)
+              s.send_message(m)
+          PY
