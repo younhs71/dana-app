@@ -16,13 +16,14 @@ const tap = async (id: string) => {
 }
 
 describe('B3 새 약 등록', () => {
-  it('MN1 → MNA1 직접 입력 → MN31 → MN7 → MN34 → MN8 → MN9, 표에 같은 칸 일정 하나', async () => {
+  it('IT-R-020E: MN1 → MNA1 직접 입력(약 찾기 결과 없음: 적은 이름 그대로) → MN31 → MN7 → MN34 → MN8 → MN9, 표에 같은 칸 일정 하나', async () => {
     const ctx = makeCtx()
     const done = vi.fn()
     renderWith(<MedNew onBack={vi.fn()} onDone={done} />, ctx, 'p1', 'p1')
     expect(screen.getByTestId('screen-MN1')).toBeTruthy()
     await tap('MN1-manual')
     fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'A약' } })
+    expect(screen.queryByText('약 목록에서 찾은 후보')).toBeNull()
     await tap('MNA1-slot-morning')
     await tap('MNA1-slot-dinner')
     await tap('MNA1-next-med')
