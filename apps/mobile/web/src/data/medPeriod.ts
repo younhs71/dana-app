@@ -1,5 +1,6 @@
 import type { Row } from '../bridge/core'
 import { addDays } from '../app/time'
+import { todayIso } from './store'
 
 /**
  * A-2(희성님 12/13 결정 '나' · 방식 1): 약마다 기간을 일정 줄(schedule_item)에 따로 둔다.
@@ -117,4 +118,40 @@ function itemLiveOrLater(item: Row, med: Row | undefined, date: string): boolean
 export function itemPeriodFrom(item: Row, from: string): { starts_date: string; ends_date: string | null } {
   const start = str(item.starts_date)
   return { starts_date: start && start > from ? start : from, ends_date: str(item.ends_date) }
+}
+
+/**
+ * D-1226-54: 일정 하나에 다른 묶음 약이 들 수 있다. 오늘부터의 약 목록에서는 그만 먹는 · 쉬는 묶음의 약을 뺀다
+ * (모두 빠지면 그대로 — 지난 기록이 비지 않게)
+ */
+export function askedItems<T extends Row>(items: T[], meds: Row[], bundles: Row[], pauses: Row[], date: string): T[] {
+  if (date < todayIso()) return items
+  const off = new Set(bundles.filter((b) => b.status && b.status !== 'active').map((b) => b.id))
+  for (const p of pauses)
+    if (!p.deleted_at && p.bundle_id && String(p.starts_date) <= date && date <= String(p.ends_date))
+      off.add(String(p.bundle_id))
+  const kept = items.filter((i) => !off.has(String(meds.find((m) => m.id === i.medication_id)?.bundle_id)))
+  return kept.length ? kept : items
+}
+
+export type BundleSchedule = Row & { shared: boolean; own: Row[] }
+
+/**
+ * D-1226-54: 이 묶음이 보는 일정 = 제 일정 + 제 약이 든 다른 묶음의 일정. 함께 쓰는 일정(shared)의 끝날은
+ * 제 약 줄이 모두 끝난 날(하나라도 안 끝났으면 일정의 끝날)
+ */
+export function bundleSchedules(bundleId: string, schedules: Row[], items: Row[], meds: Row[]): BundleSchedule[] {
+  const mine = new Set(meds.filter((m) => m.bundle_id === bundleId).map((m) => m.id))
+  const live = items.filter((i) => !i.deleted_at)
+  return schedules.flatMap<BundleSchedule>((s) => {
+    const here = live.filter((i) => i.schedule_id === s.id)
+    const own = here.filter((i) => mine.has(String(i.medication_id)))
+    if (s.bundle_id !== bundleId && !own.length) return []
+    const shared = here.some((i) => meds.some((m) => m.id === i.medication_id && m.bundle_id !== bundleId))
+    if (!shared) return [{ ...s, shared, own }]
+    const ends = own.map((i) => str(i.ends_date))
+    const last = ends.length && ends.every(Boolean) ? ends.sort().reverse()[0] : null
+    const whole = str(s.ends_date)
+    return [{ ...s, ends_date: last && (!whole || last < whole) ? last : (s.ends_date ?? null), shared, own }]
+  })
 }

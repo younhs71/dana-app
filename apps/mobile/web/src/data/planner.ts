@@ -1,4 +1,5 @@
 import type { Row } from '../bridge/core'
+import { itemLiveOn } from './medPeriod'
 import { occurrenceId } from './uuid5'
 
 /**
@@ -25,6 +26,8 @@ export interface ScheduleRow {
   repeat_weekdays?: number | null
   repeat_day_from?: number | null
   repeat_day_to?: number | null
+  /** D-1226-54: 그날 이 일정에 든 약들의 묶음(먹는 중인 것만). 없으면 일정의 묶음 */
+  owners?: string[]
 }
 
 const DAY = 86_400_000
@@ -124,9 +127,12 @@ export function plan(
 ): PlannedDose[] {
   return schedules
     .filter((s) => date >= s.starts_date && (s.ends_date === null || date <= s.ends_date))
-    .filter((s) => !pauses.some((p) => paused(p, s.bundle_id, date)) && !timePauses.some((p) => timePaused(p, s, date)))
+    .filter((s) => !timePauses.some((p) => timePaused(p, s, date)))
     .filter((s) => runsOn(s, date))
     .flatMap((s) => {
+      // 일정 하나에 다른 묶음 약이 들 수 있다 — 쉬지 않는 약이 하나라도 있으면 묻는다
+      const ask = (s.owners ?? [s.bundle_id]).filter((o) => !pauses.some((p) => paused(p, o, date)))
+      if (!ask.length) return []
       const time = s.fixed_time ?? (s.slot ? (lifeTime[s.slot] ?? DEFAULT_LIFE_TIME[s.slot]) : null)
       if (!time) return []
       const forced = busy.some((b) => inBusy(b, date, time))
@@ -134,7 +140,7 @@ export function plan(
         {
           id: occurrenceId(s.id, date),
           scheduleId: s.id,
-          bundleId: s.bundle_id,
+          bundleId: ask.includes(s.bundle_id) ? s.bundle_id : ask[0],
           slot: s.slot,
           time,
           quiet: forced || s.alert_mode === 'quiet',
@@ -174,4 +180,24 @@ export function currentSchedules(rows: Row[], today: string): (Row & { from: str
         ),
     )
     .map((s) => ({ ...s, from: String(s.starts_date ?? '') > today ? String(s.starts_date) : null }))
+}
+
+/**
+ * D-1226-54: 일정마다 그날 든 약들의 묶음 중 먹는 중(active)인 것. 약이 없는 일정은 일정의 묶음.
+ * 먹는 중인 묶음이 하나도 없는 일정은 뺀다(서버 plan._owners · 폰 DosePlanner와 같은 규칙)
+ */
+export function ownersOn(
+  date: string,
+  schedules: ScheduleRow[],
+  items: Row[],
+  meds: Row[],
+  active: Set<string>,
+): ScheduleRow[] {
+  const med = new Map(meds.map((m) => [m.id, m]))
+  return schedules.flatMap((s) => {
+    const live = items.filter((i) => i.schedule_id === s.id && itemLiveOn(i, med.get(String(i.medication_id)), date))
+    const all = live.flatMap((i) => med.get(String(i.medication_id))?.bundle_id ?? []).map(String)
+    const owners = [...new Set(all.length ? all : [s.bundle_id])].sort().filter((o) => active.has(o))
+    return owners.length ? [{ ...s, owners }] : []
+  })
 }

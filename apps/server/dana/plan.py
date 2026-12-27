@@ -55,6 +55,27 @@ class Planned:
     made: datetime | None = None  # 일정 줄을 만든 때(I-030: 이보다 앞선 그날 회차는 묻지 않는다)
 
 
+def _owners(db: Session, person_id: str, day: date) -> dict[str, list[str]]:
+    """일정 → 그날 든 약들의 묶음(화면 planner.ownersOn과 같은 규칙: 약마다 기간 · 약 떨어지는 날 안)"""
+    i, md = TABLES["schedule_item"], TABLES["medication"]
+    q = (
+        sa.select(i.c.schedule_id, md.c.bundle_id)
+        .join(md, md.c.id == i.c.medication_id)
+        .where(
+            i.c.person_id == person_id,
+            i.c.deleted_at.is_(None),
+            sa.or_(i.c.starts_date.is_(None), i.c.starts_date <= day),
+            sa.or_(i.c.ends_date.is_(None), i.c.ends_date >= day),
+            sa.or_(md.c.ends_date.is_(None), md.c.ends_date >= day),
+        )
+        .order_by(md.c.bundle_id)
+    )
+    out: dict[str, list[str]] = {}
+    for r in db.execute(q):
+        out.setdefault(str(r.schedule_id), []).append(str(r.bundle_id))
+    return out
+
+
 def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
     s, b, lt = TABLES["dose_schedule"], TABLES["med_bundle"], TABLES["life_time"]
     weekend = day_off(day)  # 토·일·공휴일은 주말 시각이 있으면 그것(MR1 · MN7 CR-13)
@@ -63,17 +84,20 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
         for r in db.execute(sa.select(lt).where(lt.c.person_id == person_id, lt.c.deleted_at.is_(None)))
     }
     rows = db.execute(
-        sa.select(s)
-        .join(b, b.c.id == s.c.bundle_id)
-        .where(
+        sa.select(s).where(
             s.c.person_id == person_id,
             s.c.deleted_at.is_(None),
-            b.c.deleted_at.is_(None),
-            b.c.status == "active",
             s.c.starts_date <= day,
             sa.or_(s.c.ends_date.is_(None), s.c.ends_date >= day),
         )
     ).all()
+    active = {
+        str(x)
+        for x in db.execute(
+            sa.select(b.c.id).where(b.c.person_id == person_id, b.c.deleted_at.is_(None), b.c.status == "active")
+        ).scalars()
+    }
+    owners = _owners(db, person_id, day)
     # 알림 쉬기(M10): 그날을 덮는 쉬기 줄. bundle_id가 없으면 모든 약
     mp = TABLES["med_pause"]
     paused = {
@@ -96,7 +120,10 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
     }
     out = []
     for r in rows:
-        if None in paused or str(r.bundle_id) in paused or not runs_on(r, day):
+        # D-1226-54: 일정 하나에 다른 묶음 약이 들 수 있다 — 먹는 중이고 쉬지 않는 약이 하나라도 있으면 묻는다
+        mine = str(r.bundle_id)
+        ask = [o for o in owners.get(str(r.id)) or [mine] if o in active and o not in paused]
+        if None in paused or not ask or not runs_on(r, day):
             continue
         if ((r.slot, None) if r.slot else (None, r.fixed_time)) in cells:
             continue
@@ -107,7 +134,7 @@ def plan(db: Session, person_id: str, day: date, tz: ZoneInfo) -> list[Planned]:
             Planned(
                 id=str(uuid.uuid5(_NS, f"{r.id}:{day.isoformat()}")),
                 schedule_id=str(r.id),
-                bundle_id=str(r.bundle_id),
+                bundle_id=mine if mine in ask else ask[0],
                 slot=r.slot,
                 at=datetime.combine(day, at, tz),
                 made=r.created_at,
