@@ -1,5 +1,6 @@
 import { KidUpdateLine } from '../ui/UpdateLine'
 import { liveItems } from '../data/medDraft'
+import { askedItems } from '../data/medPeriod'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DanaCore } from '../bridge/core'
@@ -318,8 +319,11 @@ export function KidShell() {
   // K2 약 정보 줄(B4): 무엇을 얼마나 · 언제, 어제 같은 때 기록
   const dueItems = useRows('schedule_item', due ? { schedule_id: due.scheduleId } : null)
   const myMeds = useRows('medication', { person_id: me })
+  const myBundles = useRows('med_bundle', { person_id: me })
+  const myPauses = useRows('med_pause', { person_id: me })
+  const dueDay = due?.plannedAt.slice(0, 10) ?? ''
   const dueMeds = due
-    ? liveItems(dueItems, myMeds, due.plannedAt.slice(0, 10))
+    ? askedItems(liveItems(dueItems, myMeds, dueDay), myMeds, myBundles, myPauses, dueDay)
         .map((i) => {
           const m = myMeds.find((x) => x.id === i.medication_id)
           return m ? `${String(m.shape || m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit ?? '')}` : ''

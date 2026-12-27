@@ -132,4 +132,18 @@ class DosePlannerTest {
         assertFalse(DosePlanner.beforeMade(o, mapOf("s1" to eight - 60_000)))
         assertFalse(DosePlanner.beforeMade(o, emptyMap()))
     }
+
+    /** D-1226-54: 일정(묶음 b1)에 b1 · b2 약이 함께 — 한 묶음을 쉬어도 남은 약이 있으면 묻는다 */
+    @Test
+    fun sharedScheduleRingsWhileOneBundleIsNotPaused() {
+        val shared = morning.copy(owners = listOf("b1", "b2"))
+        fun ring(vararg paused: String): List<String> {
+            val pauses = paused.map { DosePlanner.Pause(it, fri, fri) }
+            return DosePlanner.plan(fri, seoul, listOf(shared), emptyMap(), emptyList(), pauses).map { it.bundleId }
+        }
+        assertEquals(listOf("b1"), ring())
+        assertEquals(listOf("b2"), ring("b1"))
+        assertEquals(listOf("b1"), ring("b2"))
+        assertEquals(emptyList<String>(), ring("b1", "b2"))
+    }
 }
