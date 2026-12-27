@@ -3,7 +3,7 @@ import { useRows, type App } from '../app/context'
 import type { Row } from '../bridge/core'
 import { josa } from '../app/josa'
 import { FAMILY_SHARE, guardianShare, OVERSEAS, SENSITIVE, type ConsentRow } from '../data/consentText'
-import { everAgreed, pausedNames, SHARE_CONSENT_KINDS } from '../data/consentState'
+import { everAgreed, SHARE_CONSENT_KINDS } from '../data/consentState'
 import { AgreeBox } from './AgreeBox'
 import { ConsentTable } from './ConsentTable'
 import { Check, useTestId } from './kit'
@@ -76,29 +76,69 @@ function isRevoked(rows: Row[], kind: string): boolean {
   return Boolean(last) && !(last.granted === true || last.granted === 1) && everAgreed(mine, kind)
 }
 
-/** D-1220-OVW-G4(희성님 12/27 '초대 화면에서 동의'): 거둔 동의가 있을 때만 초대 화면에서 직접 다시 동의 받는 칸 */
-export function ReviveBox(props: { kinds: string[]; on: boolean; onToggle: () => void }) {
-  if (!props.kinds.length) return null
+const CONSENT_NAME: Record<string, string> = {
+  sensitive: '건강 정보 수집·이용',
+  overseas: '기록 보관 서버(국외)',
+  share: '가족과 같이 보기',
+}
+const LIST_ORDER = ['sensitive', 'overseas', 'share']
+
+/**
+ * 다시 필요한 동의가 있을 때의 목록(B4 v4.101, 희성님 12/27 '일괄 동의'): 필요한 항목과 '○○와 기록 나누기'를 모아
+ * [모두 동의] 한 번에 켠다. 줄은 하나씩 켜지 않고 '전문 보기'만 누른다. 미리 체크하지 않는다.
+ */
+export function ConsentList(props: { who: string; kinds: string[]; on: boolean; onToggle: () => void }) {
+  const [open, setOpen] = useState('')
+  const testId = useTestId('agree-all')
+  const rowId = useTestId('agree-row')
+  const share = guardianShare('manage')
+  const items = [
+    ...LIST_ORDER.filter((k) => props.kinds.includes(k)).map((k) => ({
+      key: k,
+      name: CONSENT_NAME[k],
+      text: REVOKE_TEXT[k],
+    })),
+    { key: 'guardian', name: `${josa(props.who || '가족', '와')} 기록 나누기`, text: share },
+  ]
   return (
     <>
-      <AgreeBox
-        id="agree-revive"
-        testid="agree-revive"
-        title="거둔 동의 다시 하기"
-        on={props.on}
-        onToggle={props.onToggle}
-      >
-        {props.kinds.map((k) => (
-          <div key={k}>
-            <p>
-              <b>{pausedNames([k])}</b> {REVOKE_TEXT[k].lead}
-            </p>
-            <ConsentTable rows={REVOKE_TEXT[k].rows} />
+      <div className="consent-list">
+        <p className="consent-list-title">
+          동의가 필요해요 <span className="need">필수</span>
+        </p>
+        {items.map((it) => (
+          <div key={it.key} className={it.key === 'sensitive' ? 'consent-row sensitive' : 'consent-row'}>
+            <div className="consent-row-line" data-testid={`${rowId}-${it.key}`}>
+              <span className={props.on ? 'tick square on' : 'tick square'} aria-hidden>
+                {props.on && '✓'}
+              </span>
+              <span className="grow">
+                {it.name}
+                {it.key === 'sensitive' && <span className="consent-tag">민감정보</span>}
+              </span>
+              <button
+                className="more"
+                aria-label={`${it.name} 전문 보기`}
+                aria-expanded={open === it.key}
+                onClick={() => setOpen((o) => (o === it.key ? '' : it.key))}
+              >
+                {open === it.key ? '접기' : '전문 보기'}
+              </button>
+            </div>
+            {open === it.key && (
+              <div className="consent-text">
+                <p>{it.text.lead}</p>
+                <ConsentTable rows={it.text.rows} />
+              </div>
+            )}
           </div>
         ))}
-      </AgreeBox>
-      <p className="field-hint" data-testid="revive-hint">
-        거둔 동의: {pausedNames(props.kinds)}. 다시 동의해야 초대할 수 있어요
+        <button id="agree-all" className="btn" data-testid={testId} aria-pressed={props.on} onClick={props.onToggle}>
+          모두 동의
+        </button>
+      </div>
+      <p className="field-hint" data-testid="consent-list-hint">
+        동의하지 않으면 초대할 수 없어요
       </p>
     </>
   )
@@ -123,7 +163,7 @@ export async function agreeToShare(
   for (const r of rows) latest[String(r.kind)] = r.granted === true || r.granted === 1
   const missing = SHARE_KINDS.filter((k) => !latest[k])
   // 거둔 동의는 그 화면에서 직접 다시 동의한 것만 되살린다(D-1220-OVW-G4)
-  if (missing.some((k) => isRevoked(rows, k) && !revive.includes(k))) throw new Error('거둔 동의를 다시 해 주세요')
+  if (missing.some((k) => isRevoked(rows, k) && !revive.includes(k))) throw new Error('동의가 필요해요')
   if (missing.length) await app.people.consent(person, givenBy, [...missing], true)
   await app.people.consent(person, givenBy, ['share_guardian'], true)
 }

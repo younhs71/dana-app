@@ -109,7 +109,7 @@ describe('X7 내 정보', () => {
     expect(sections()).not.toContain('다른 항목')
     for (const [focus, title, has] of [
       ['cond', '병 이름', '병 이름 더하기'],
-      ['consent', '동의 다시 보기', '거두기'],
+      ['consent', '동의 다시 보기', '동의 취소'],
       ['export', '내 기록 내보내기', '표(CSV)'],
     ] as const) {
       cleanup()

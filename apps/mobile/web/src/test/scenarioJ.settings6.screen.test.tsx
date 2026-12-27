@@ -198,6 +198,6 @@ describe('동의 · 권한', () => {
     const { MyInfo } = await import('../screens/Settings')
     renderWith(<MyInfo onBack={noop} focus="consent" />, ctx, me, kid)
     await flush()
-    expect(screen.queryByRole('button', { name: /거두기/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /동의 취소/ })).toBeNull()
   })
 })

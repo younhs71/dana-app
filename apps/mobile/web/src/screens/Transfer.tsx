@@ -212,7 +212,7 @@ export function MoveOut(props: { onBack: () => void }) {
             {pause.held > 0
               ? `이 폰에만 있는 기록 ${pause.held}개는`
               : pause.withdrawn
-                ? '동의를 거둔 동안 적은 기록은'
+                ? '동의를 취소한 동안 적은 기록은'
                 : '이 폰에 적은 기록은'}{' '}
             서버에 없어 새 폰으로 옮겨지지 않아요 · 옮기기 전에 {CONSENT_PATH}에서 {pause.withdrawn ? '다시 ' : ''}
             동의하면 올라간 뒤 함께 옮겨져요

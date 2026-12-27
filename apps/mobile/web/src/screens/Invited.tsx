@@ -12,7 +12,7 @@ import { setting } from '../data/settings'
 import { JoinConsent, SignUpButtons, useKakao } from '../ui/JoinConsent'
 import { AccountSheet } from './Account'
 import { Choice, Field, Next, Screen, Sheet, TestScope } from '../ui/kit'
-import { agreeToShare, ReviveBox, ShareBox, useRevoked } from '../ui/ShareConsent'
+import { agreeToShare, ConsentList, ShareBox, useRevoked } from '../ui/ShareConsent'
 
 /**
  * 초대를 받은 쪽(Google 주소 OGA · 카카오톡 링크 · QR · 코드 OGL · XM · 기다림)과 보낸 쪽의 마지막 확인(ACK · XMC) — B4 v4.60.
@@ -72,9 +72,10 @@ export function Received(props: {
   const [same, setSame] = useState(false)
   const [consent, setConsent] = useState(false)
   const [share, setShare] = useState(false)
-  const [revive, setRevive] = useState(false) // D-1220-OVW-G4
+  const [allFor, setAllFor] = useState('') // D-1220-OVW-G4 [모두 동의]를 누른 때의 목록
   const revoked = useRevoked(app.me)
-  const needRevive = revoked.length > 0 && !revive
+  const listed = revoked.join()
+  const agreed = listed ? allFor === listed : share
   const [err, setErr] = useState('')
   const [name, setName] = useState('')
   const [join, setJoin] = useState(false)
@@ -218,14 +219,14 @@ export function Received(props: {
             <>
               <Next
                 label="이 목록으로 연결하기"
-                disabled={needShare && (!share || needRevive)}
-                why={share ? '거둔 동의에 체크해 주세요' : '④에 동의해 주세요'}
-                focus={share ? 'agree-revive' : 'agree-share'}
+                disabled={needShare && !agreed}
+                why={listed ? '모두 동의하면 켜져요' : '④에 동의해 주세요'}
+                focus={listed ? 'agree-all' : 'agree-share'}
                 onClick={async () => {
                   setErr('')
                   if (needShare)
                     try {
-                      await agreeToShare(app, app.me!, app.me!, revive ? revoked : [])
+                      await agreeToShare(app, app.me!, app.me!, listed ? revoked : [])
                     } catch (e) {
                       return setErr(failMessage(e))
                     }
@@ -241,8 +242,12 @@ export function Received(props: {
           <Ask kicker="가족 연결" q="어느 약 목록을 같이 볼까요?" />
           {patient ? boxes.reverse() : boxes}
           <p className="field-hint">고르지 않은 목록도 지우지 않고 보관해요</p>
-          {needShare && <ShareBox who="가족" on={share} onToggle={() => setShare((v) => !v)} />}
-          {needShare && <ReviveBox kinds={revoked} on={revive} onToggle={() => setRevive((v) => !v)} />}
+          {needShare &&
+            (listed ? (
+              <ConsentList who="가족" kinds={revoked} on={agreed} onToggle={() => setAllFor(agreed ? '' : listed)} />
+            ) : (
+              <ShareBox who="가족" on={share} onToggle={() => setShare((v) => !v)} />
+            ))}
           <Fail text={err} />
         </Screen>
       </TestScope>

@@ -86,7 +86,7 @@ IDN_CHILD_PHONE = (403, "IDN0007", "아이 폰은 계정을 연결하지 않습�
 # 프로필 사진(B4 v4.69 X7c · 0061)
 PHOTO_BAD = (422, "PHO0001", "사진 형식이 맞지 않습니다(JPEG만)")
 PHOTO_TOO_LARGE = (413, "PHO0002", "사진이 너무 큽니다(40KB까지)")
-PHOTO_NO_CONSENT = (409, "PHO0003", "건강 정보 동의를 거둔 동안에는 사진을 올릴 수 없습니다")
+PHOTO_NO_CONSENT = (409, "PHO0003", "건강 정보에 동의해야 사진을 올릴 수 있어요")
 # 도움·문의(FR-COM-004~008)
 ADMIN_NO_LOGIN = (401, "ADM0001", "관리자 로그인이 필요합니다")
 ADMIN_NOT_LISTED = (403, "ADM0002", "관리자 명단에 없거나 꺼진 계정입니다")
