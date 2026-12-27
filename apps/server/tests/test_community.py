@@ -103,7 +103,8 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
     # 주소를 더하면 위 목록에도 더해야 한다
     from dana.routers.community import router
 
-    assert len([1 for r in router.routes for _ in r.methods]) == 10  # type: ignore[attr-defined]
+    # 병 목록과 이름 보내기(/names, test_community_names.py)는 닫혀 있어도 된다
+    assert len([1 for r in router.routes for _ in r.methods]) == 11  # type: ignore[attr-defined]
 
 
 def test_test_household_passes_while_closed(idn):  # noqa: ANN001, F811

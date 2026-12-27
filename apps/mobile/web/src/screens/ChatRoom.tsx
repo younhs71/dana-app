@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReportLink } from './Help'
 import { nameOf, RECENT, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
+import { ampmIn } from '../app/timePick'
 import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, healthNote, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
@@ -263,6 +264,8 @@ export function ChatRoom(props: {
   // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
   const self = app.person === app.me
   // 가족에게 간 '많이 아파요 · 중요 증상' 소식(D-1226-11)은 적은 본인 방에 되풀이하지 않는다(아이 폰 K4와 같게)
+  // 어르신 방은 줄 안의 시각도 오전 · 오후로(D-1226-66)
+  const at12 = (text: string) => (elder ? ampmIn(text) : text)
   const helpers = useFamily(app.person)
   const shown = (m: Row) => !(self && forFamily(m)) && !(isPlaceAsk(m) && (elder || !placeAsk))
   const pending: Pending[] = [
@@ -677,7 +680,7 @@ export function ChatRoom(props: {
             <ElderPain record={r} family={helpers} again={againText(r, app.me!, recentPain, rawMsgs)} msgs={rawMsgs} />
           ) : (
             <div className="line sym" data-testid="C2-symptom-line">
-              {symptomLine(r)}
+              {at12(symptomLine(r))}
               {byOther(r.entered_by, app.person, relationName)}
             </div>
           )}
@@ -823,14 +826,14 @@ export function ChatRoom(props: {
     if (lineKindOf(m) || health)
       return (
         <p className="pill-note" data-testid="C2-record-line">
-          {health ?? String(m.body ?? '')}
+          {at12(health ?? String(m.body ?? ''))}
           {lineBy(m, app.person, relationName)}
         </p>
       )
     if (m.kind === 'recorded_line')
       return (
         <div className="line">
-          {!m.body || m.body === 'recorded_by_guardian' ? '대신 적어서 닫혔어요' : String(m.body)}
+          {!m.body || m.body === 'recorded_by_guardian' ? '대신 적어서 닫혔어요' : at12(String(m.body))}
         </div>
       )
     if (!self && elderRisk(m, app.me, subject))
@@ -849,11 +852,11 @@ export function ChatRoom(props: {
     ) : (
       <>
         {scenario ? (
-          <strong className="sc-q">{String(m.body)}</strong>
+          <strong className="sc-q">{at12(String(m.body))}</strong>
         ) : m.kind === 'news' ? (
-          <NewsBody body={m.body} />
+          <NewsBody body={at12(String(m.body ?? ''))} />
         ) : (
-          <div>{String(m.body)}</div>
+          <div>{at12(String(m.body))}</div>
         )}
         {/* SC15(B4 v4.5): 카드 아래 '12월 7일까지 · 처방 14일분' */}
         {/* SC04(B4 v4.5): '12/5 소아과 약 · 약 3개' · '지난 약은 그 전날 끝나고, 바뀐 날로 남아요' */}

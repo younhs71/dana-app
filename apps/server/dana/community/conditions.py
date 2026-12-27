@@ -15,16 +15,21 @@ from dataclasses import dataclass
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from .. import knobs
 from ..models import CmCondGroup, CmCondition, CmConditionAlias, CmConditionGroup
+from . import codes
 from .filter import key
 
 BANDS = ("kid", "adult", "elder")
 SECTIONS = ("care", "body")
 ASKS = ("none", "care", "late")
+SAME, BROAD = "same", "broad"
+PICK, SEARCH = "pick", "search"
 
 # csv 머리글(후보 csv v4.2)과 값. 나이대는 '어른(20~64살)'처럼 앞부분만 본다
 _BAND = {"아이": "kid", "어른": "adult", "어르신": "elder"}
 _SECTION = {"치료 상황": "care", "아픈 곳": "body"}
+_USAGE = {"고르는 이름": PICK, "찾기 전용": SEARCH}
 _ASK = {"치료 중": "care", "지금도 챙기는": "late"}
 
 
@@ -40,6 +45,9 @@ class Row:
     name: str
     ask: str
     aliases: list[str]
+    broad: list[str]
+    grade: int | None
+    usage: str
 
 
 @dataclass
@@ -60,26 +68,28 @@ def aliases_of(db: Session, condition_id: str) -> list[CmConditionAlias]:
     return list(db.scalars(q.order_by(CmConditionAlias.alias)))
 
 
-def add_alias(db: Session, condition: CmCondition, alias: str) -> bool:
+def add_alias(db: Session, condition: CmCondition, alias: str, kind: str = SAME) -> bool:
     """찾는 말 더하기. 병 이름과 같거나 이미 있으면 그대로"""
     alias = " ".join(alias.split())[:60]
     k = key(alias)
     if not k or k == key(condition.name) or any(a.alias_key == k for a in aliases_of(db, condition.id)):
         return False
-    db.add(CmConditionAlias(condition_id=condition.id, alias=alias, alias_key=k))
+    db.add(CmConditionAlias(condition_id=condition.id, alias=alias, alias_key=k, kind=kind))
     db.flush()
     return True
 
 
-def set_aliases(db: Session, condition: CmCondition, words: list[str]) -> None:
-    """찾는 말을 이 목록으로 맞춘다"""
-    want = {key(w) for w in words}
+def set_aliases(db: Session, condition: CmCondition, words: list[str], broad: list[str]) -> None:
+    """찾는 말을 이 목록으로 맞춘다. 두 쪽에 다 있으면 넓은 말"""
+    want = {key(w): SAME for w in words} | {key(w): BROAD for w in broad}
     for a in aliases_of(db, condition.id):
-        if a.alias_key not in want:
+        if a.alias_key in want:
+            a.kind = want[a.alias_key]
+        else:
             db.delete(a)
     db.flush()
-    for w in words:
-        add_alias(db, condition, w)
+    for w in [*words, *broad]:
+        add_alias(db, condition, w, want[key(w)])
 
 
 def rename(db: Session, condition: CmCondition, name: str) -> None:
@@ -121,8 +131,10 @@ def merge(db: Session, source: CmCondition, into: CmCondition) -> None:
     from .. import places
     from ..models import CmBoardCondition, CmRequest
 
-    for word in [source.name, *(a.alias for a in aliases_of(db, source.id))]:
-        add_alias(db, into, word)
+    add_alias(db, into, source.name)
+    for a in aliases_of(db, source.id):
+        add_alias(db, into, a.alias, a.kind)
+    codes.move(db, source.id, into.id)
     mine = set(db.scalars(sa.select(CmConditionGroup.cond_group_id).where(CmConditionGroup.condition_id == into.id)))
     for row in db.scalars(sa.select(CmConditionGroup).where(CmConditionGroup.condition_id == source.id)).all():
         if row.cond_group_id not in mine:
@@ -148,16 +160,19 @@ def merge(db: Session, source: CmCondition, into: CmCondition) -> None:
 def phone_list(db: Session) -> dict:
     """{version, groups, conditions, merged}. 사람 정보가 없고 누가 받든 같다"""
     shown = list(db.scalars(sa.select(CmCondition).where(CmCondition.published.is_(True)).order_by(CmCondition.name)))
-    ids = {c.id for c in shown}
-    words: dict[str, list[str]] = {}
+    ids = {c.id for c in shown if c.usage == PICK}  # 찾기 전용은 묶음 화면에 없다
+    words: dict[tuple[str, str], list[str]] = {}
     for a in db.scalars(sa.select(CmConditionAlias).order_by(CmConditionAlias.alias)):
-        words.setdefault(a.condition_id, []).append(a.alias)
+        words.setdefault((a.condition_id, a.kind), []).append(a.alias)
+    first = codes.firsts(db)
     members: dict[str, list[str]] = {}
     for link in db.scalars(sa.select(CmConditionGroup).order_by(CmConditionGroup.ord)):
         if link.condition_id in ids:
             members.setdefault(link.cond_group_id, []).append(link.condition_id)
     order = sa.select(CmCondGroup).where(CmCondGroup.published.is_(True)).order_by(CmCondGroup.ord, CmCondGroup.name)
     body = {
+        # 나이대를 가르는 나이(이 나이부터 어른 · 어르신)
+        "ages": {"adult": knobs.value(db, "cm_adult_age"), "elder": knobs.value(db, "cm_elder_age")},
         "groups": [
             {
                 "id": g.id,
@@ -170,7 +185,16 @@ def phone_list(db: Session) -> dict:
             }
             for g in db.scalars(order)
         ],
-        "conditions": [{"id": c.id, "name": c.name, "aliases": words.get(c.id, [])} for c in shown],
+        "conditions": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "aliases": words.get((c.id, SAME), []),
+                "broad": words.get((c.id, BROAD), []),
+                "grade": codes.grade_of(c, first),
+            }
+            for c in shown
+        ],
         # 합친 병: 전에 고른 번호 → 지금 번호
         "merged": {
             old: new
@@ -186,22 +210,28 @@ def phone_list(db: Session) -> dict:
 # ── 첫 목록 넣기 ─────────────────────────────────────────────────
 
 
+def _split(cell: str) -> list[str]:
+    return [w for w in (x.strip() for x in cell.split(",")) if w]
+
+
 def read_csv(text: str) -> list[Row]:
     rows = []
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
-    need = {"나이대", "구분", "묶음", "병 이름"}
+    need = {"나이대", "묶음", "병 이름"}
     if not need <= set(reader.fieldnames or ()):
-        raise BadCsvError("머리글에 나이대 · 구분 · 묶음 · 병 이름이 있어야 해요")
+        raise BadCsvError("머리글에 나이대 · 묶음 · 병 이름이 있어야 해요")
     for n, r in enumerate(reader, start=2):
         cell = {k: " ".join((v or "").split()) for k, v in r.items() if isinstance(k, str) and not isinstance(v, list)}
         band = next((v for k, v in sorted(_BAND.items(), key=lambda x: -len(x[0])) if cell["나이대"].startswith(k)), "")
-        section = _SECTION.get(cell["구분"], "")
+        section = _SECTION.get(cell.get("구분") or "치료 상황", "")
         ask = next((v for k, v in _ASK.items() if cell.get("함께 묻는 것", "").startswith(k)), "none")
         name, group = cell["병 이름"], cell["묶음"]
-        if not band or not section or not group or not name or len(name) > 60 or len(group) > 40:
+        grade, usage = cell.get("등급", ""), _USAGE.get(cell.get("쓰임") or "고르는 이름", "")
+        ok = band and section and group and name and usage and grade in ("", "1", "2", "3")
+        if not ok or len(name) > 60 or len(group) > 40:
             raise BadCsvError(f"{n}번째 줄의 값이 맞지 않아요")
-        words = [w for w in (x.strip() for x in cell.get("찾는 말", "").split(",")) if w]
-        rows.append(Row(band, section, group, name, ask, words))
+        same, broad = (_split(cell.get(h, "")) for h in ("찾는 말", "넓은 말"))
+        rows.append(Row(band, section, group, name, ask, same, broad, int(grade) if grade else None, usage))
     return rows
 
 
@@ -219,7 +249,7 @@ def load(db: Session, rows: list[Row]) -> Loaded:
             out.groups += 1
         c = find(db, r.name)
         if c is None:
-            c = CmCondition(name=r.name)
+            c = CmCondition(name=r.name, grade=r.grade, usage=r.usage)
             db.add(c)
             db.flush()
             out.conditions += 1
@@ -228,5 +258,6 @@ def load(db: Session, rows: list[Row]) -> Loaded:
         if db.get(CmConditionGroup, (c.id, g.id)) is None:
             _link(db, c.id, g.id)
             out.links += 1
+        out.aliases += sum(add_alias(db, c, w, BROAD) for w in r.broad)
         out.aliases += sum(add_alias(db, c, w) for w in r.aliases)
     return out

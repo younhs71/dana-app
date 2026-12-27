@@ -1,3 +1,4 @@
+import { parseConds } from './personConditions'
 import type { Row } from '../bridge/core'
 import { nowDate } from '../app/clock'
 import { getFor, setFor } from '../app/personKeys'
@@ -152,15 +153,6 @@ export function bandOf(person: Row | undefined, now = nowDate()): Band | null {
   return age < 19 ? 'kid' : age >= 65 ? 'elder' : 'adult'
 }
 
-export function condsOf(raw: unknown): { name: string; id?: string }[] {
-  try {
-    const v: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw
-    return (Array.isArray(v) ? v : []).filter((c) => c && typeof c.name === 'string')
-  } catch {
-    return []
-  }
-}
-
 /** 처음 목록: 기본 3 + 병 + 약, 남는 자리는 채우는 말로. 병에서도 약에서도 온 말이 없으면 null(지금 목록 그대로) */
 export function firstNames(book: PlaceBook, conds: Tip[], drugs: Tip[]): string[] | null {
   if (!conds.length && !drugs.length) return null
@@ -255,7 +247,7 @@ export interface Tips {
 export async function tipsOf(store: Store, person: string, dict: DrugDict, book: PlaceBook): Promise<Tips> {
   const who = (await store.select('person', { id: person }))[0]
   return {
-    conds: book.fromConditions(condsOf(who?.conditions), bandOf(who)),
+    conds: book.fromConditions(parseConds(who?.conditions), bandOf(who)),
     drugs: book.fromDrugs(await drugRows(store, person, dict)),
   }
 }

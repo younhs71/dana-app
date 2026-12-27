@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ... import errors, history, knobs
 from ...access import bypass
-from ...community import conditions, filter, gate
+from ...community import codes, conditions, filter, gate
 from ...db import get_db
 from ...models import (
     AdminSetting,
@@ -25,6 +25,7 @@ from ...models import (
     CmCondGroup,
     CmCondition,
     CmConditionAlias,
+    CmConditionCode,
     CmConditionGroup,
     CmGroup,
     CmRequest,
@@ -61,7 +62,15 @@ def _pairs(db: Session, key: Any, value: Any, order: Any) -> dict[str, list]:
 
 def _all(db: Session) -> dict:
     in_groups = _pairs(db, CmConditionGroup.condition_id, CmConditionGroup.cond_group_id, CmConditionGroup.ord)
-    words = _pairs(db, CmConditionAlias.condition_id, CmConditionAlias.alias, CmConditionAlias.alias)
+    words: dict[tuple[str, str], list[str]] = {}
+    for a in db.scalars(sa.select(CmConditionAlias).order_by(CmConditionAlias.alias)):
+        words.setdefault((a.condition_id, a.kind), []).append(a.alias)
+    first = codes.firsts(db)
+    tied = dict(
+        db.execute(sa.select(CmConditionCode.condition_id, sa.func.count()).group_by(CmConditionCode.condition_id))
+        .tuples()
+        .all()
+    )
     with bypass(db):  # 요청 수만(누가 보냈는지는 읽지 않는다)
         waiting = dict(
             db.execute(
@@ -100,7 +109,13 @@ def _all(db: Session) -> dict:
                 "published": c.published,
                 "merged_into": c.merged_into,
                 "group_ids": in_groups.get(c.id, []),
-                "aliases": words.get(c.id, []),
+                "aliases": words.get((c.id, conditions.SAME), []),
+                "broad": words.get((c.id, conditions.BROAD), []),
+                "usage": c.usage,
+                "official_url": c.official_url or "",
+                "grade": c.grade,
+                "first_by_code": c.id in first,
+                "codes": tied.get(c.id, 0),
                 "waiting": waiting.get(c.id, 0),
             }
             for c in db.scalars(sa.select(CmCondition).order_by(CmCondition.name))
@@ -109,6 +124,7 @@ def _all(db: Session) -> dict:
             {"id": b.id, "name": b.name, "conditions": scope.get(b.id, []), "groups": groups.get(b.id, [])}
             for b in db.scalars(sa.select(CmBoard).order_by(CmBoard.name))
         ],
+        "refs": codes.about(db),
     }
 
 
@@ -183,16 +199,22 @@ class ConditionIn(BaseModel):
     name: str = Field(max_length=60)
     group_ids: list[str] = Field(default_factory=list, max_length=60)
     aliases: list[str] = Field(default_factory=list, max_length=60)
+    broad: list[str] = Field(default_factory=list, max_length=60)
+    usage: Literal["pick", "search"] = "pick"
+    grade: int | None = Field(default=None, ge=1, le=3)
+    official_url: str = Field(default="", max_length=300)
     published: bool = True
 
 
 def _apply(db: Session, c: CmCondition, body: ConditionIn) -> None:
     for gid in body.group_ids:
         _get(db, CmCondGroup, gid)
-    if any(len(a) > 60 for a in body.aliases):
+    url = body.official_url.strip()
+    if any(len(a) > 60 for a in [*body.aliases, *body.broad]) or (url and not url.startswith("https://")):
         raise errors.fail(errors.ADMIN_CM_BAD)
     conditions.set_groups(db, c.id, body.group_ids)
-    conditions.set_aliases(db, c, body.aliases)
+    conditions.set_aliases(db, c, body.aliases, body.broad)
+    c.usage, c.grade, c.official_url = body.usage, body.grade, url or None
     c.published = body.published
 
 
@@ -239,6 +261,40 @@ def merge_condition(
     with bypass(db):  # 이 병으로 보낸 요청도 남은 병으로 옮긴다
         conditions.merge(db, a, b)
     return _done(db, admin, "cm_condition_merge", f"{a.name} → {b.name}", body.reason)
+
+
+# ── CMAC 병 이름과 코드 잇기 ─────────────────────────────────────
+
+
+def _codes(db: Session, c: CmCondition) -> dict:
+    now = codes.linked(db, c.id)
+    words = [c.name, *(a.alias for a in conditions.aliases_of(db, c.id) if a.kind == conditions.SAME)]
+    return {"linked": now, "candidates": codes.candidates(db, words, {(x["source"], x["code"]) for x in now})}
+
+
+@router.get("/conditions/{cid}/codes")
+def read_codes(cid: str, _: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    return _codes(db, _get(db, CmCondition, cid))
+
+
+class CodeIn(BaseModel):
+    source: Literal["disease", "rare"]
+    code: str = Field(max_length=20)
+    on: bool
+
+
+@router.put("/conditions/{cid}/codes")
+def set_code(cid: str, body: CodeIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    c = _get(db, CmCondition, cid)
+    if c.merged_into is not None:
+        raise errors.fail(errors.ADMIN_CM_BAD)
+    if not body.on:
+        codes.unlink(db, c.id, body.source, body.code)
+    elif not codes.link(db, c.id, body.source, body.code):
+        raise errors.fail(errors.NOT_FOUND)
+    said = f"코드 {body.code} {'이음' if body.on else '뗌'}"
+    lists = _done(db, admin, "cm_condition_code", c.name, said)
+    return {**_codes(db, c), "lists": lists}
 
 
 class ImportIn(BaseModel):

@@ -8,7 +8,7 @@
 내리기(downgrade)는 병에 이은 말이 비어 있을 때만 한다(운영자가 넣은 자료 보호).
 
 Revision ID: 0072
-Revises: 0070
+Revises: 0071
 """
 
 import uuid
@@ -21,7 +21,7 @@ from sqlalchemy.dialects import postgresql
 from dana.places import FIRST_WORDS, first_row
 
 revision = "0072"
-down_revision = "0070"
+down_revision = "0071"
 branch_labels = None
 depends_on = None
 

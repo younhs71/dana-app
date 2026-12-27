@@ -18,9 +18,9 @@ import { LineSvg, ThanksSheet, useGuardians } from './HomeCards'
 
 /** 어르신 대화방(명세 E2 · E2b)의 부품. 대화 줄을 모으고 차례를 정하는 일은 ChatRoom이 함께 맡는다 */
 
-/** 말풍선 옆 시각: 그림처럼 '1:10'(오전 · 오후 없이) */
+/** 말풍선 옆 시각: '오후 1:10'(희성님 12/28, 오전 · 오후를 붙임) */
 export const Stamp = (props: { at: unknown }) => (
-  <span className="stamp">{props.at ? clock(String(props.at)).split(' ')[1] : ''}</span>
+  <span className="stamp">{props.at ? sayClock(String(props.at)) : ''}</span>
 )
 
 /** 말 속의 시각: '오후'와 '6:30'이 두 줄로 갈라지지 않게 */

@@ -1020,6 +1020,11 @@ class CmCondition(Base):
     name: Mapped[str] = mapped_column(String(60), unique=True)
     published: Mapped[bool] = mapped_column(Boolean, default=True)
     merged_into: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), nullable=True)
+    # 0071: 운영팀이 고른 등급(1~3). 이어진 코드가 희귀 · 산정특례면 이것과 상관없이 첫째(community/codes.py)
+    grade: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    # pick 고르는 이름(묶음 화면과 찾기) / search 찾기 전용
+    usage: Mapped[str] = mapped_column(String(10), default="pick")
+    official_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()
@@ -1049,6 +1054,75 @@ class CmConditionAlias(Base):
     condition_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"))
     alias: Mapped[str] = mapped_column(String(60))
     alias_key: Mapped[str] = mapped_column(String(60))
+    # same 같은 말 / broad 넓은 말(이어진 이름을 모두 보이고 하나로 정하지 않음)
+    kind: Mapped[str] = mapped_column(String(10), default="same")
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class RefDisease(Base):
+    """질병 코드 기준(공공 파일 그대로). 싣는 스크립트만 바꾼다"""
+
+    __tablename__ = "ref_disease"
+
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name: Mapped[str] = mapped_column(String(300))
+    special_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    source_date: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class RefRareDisease(Base):
+    """국가 희귀질환 목록(공공 파일 그대로)"""
+
+    __tablename__ = "ref_rare_disease"
+
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name: Mapped[str] = mapped_column(String(300))
+    name_en: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    disease_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    special_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    source_date: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmConditionCode(Base):
+    """병 이름과 기준 코드 잇기. 기준 표를 통째로 다시 실어도 남도록 코드에는 FK를 두지 않는다"""
+
+    __tablename__ = "cm_condition_code"
+
+    condition_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), primary_key=True)
+    # disease 질병 코드 / rare 희귀질환
+    source: Mapped[str] = mapped_column(String(10), primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class CmNameAsk(Base):
+    """목록에 넣어 달라고 보낸 병 이름과 보낸 수. 누가 보냈는지는 어디에도 남기지 않는다(공통 4열의 사람도 비움)"""
+
+    __tablename__ = "cm_name_ask"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(60))
+    name_key: Mapped[str] = mapped_column(String(60))
+    cond_group_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("cm_cond_group.id"), nullable=True
+    )
+    hits: Mapped[int] = mapped_column(Integer, default=1)
+    condition_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("cm_condition.id"), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

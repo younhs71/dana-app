@@ -174,6 +174,10 @@ def test_test_household_gets_elder_screen_before_everyone(client, sent):  # noqa
         return client.get("/v1/app/version", headers=p.h).json()["switches"]["elder_ui"]
 
     assert [elder(p) for p in (pat, mom, other)] == [True, True, False]
+    # 병 고르기 · 모임 스위치도 같은 길이다(COM-2)
+    for p, on in ((pat, True), (other, False)):
+        sw = client.get("/v1/app/version", headers=p.h).json()["switches"]
+        assert (sw["cond_pick"], sw["community"]) == (on, on)
     place = _mark_important(pat, me)
     _set_person(me, large_text=True)
     assert _record(pat, me, 2, "a2", place) == "ok"

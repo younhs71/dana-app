@@ -44,6 +44,8 @@ import { demoPhone, setSymptomMedia } from './data/symptomMedia'
 import { demoUpdateNotice, noteNewNative } from './data/updateNotice'
 import { markUpdateRequired, setVersionCall, useUpdateRequired, versionNeedsUpdate } from './data/update'
 import { noteSwitches } from './app/switches'
+import { conditionDemo } from './data/conditionDemo'
+import { setConditionApi } from './data/conditionList'
 import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
@@ -234,7 +236,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     }
   }, [])
   const open = (r: Route) => setStack((s) => [...s, r])
-  const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
+  // 어르신 화면은 방이 하나라 대화 목록을 거치지 않는다(E1 '대화 → E2' · E2 '‹ → E1'). 새 폰으로 기록을 받는 중이면 받기 줄이 있는 목록
+  const skipList = () => elder && !movePending()
+  const back = () =>
+    setStack((s) => {
+      const below = s.length > 1 ? s.slice(0, -1) : s
+      const top = below[below.length - 1]
+      return skipList() && below.length > 1 && 'tab' in top && top.tab === 'C7' ? below.slice(0, -1) : below
+    })
   // 여러 사람을 챙기는 보호자는 첫 화면이 '우리 가족'(GM1)
   const pickedAll = useRef(false)
   useEffect(() => {
@@ -257,6 +266,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     if (firstTab.current) {
       firstTab.current = false
       app.people.metric('first_list_opened', { tab: t })
+    }
+    if (t === 'C7' && skipList()) {
+      if (app.me) app.setPerson(app.me)
+      return setStack([...HOME, { name: 'room' }])
     }
     setStack(t === 'H1' ? HOME : [...HOME, { tab: t }])
   }
@@ -846,6 +859,8 @@ function Root() {
   useMemo(() => setDocsApi(native ? api : null), [native, api])
   // 공지 · 홈 배너(B6): 앱 안이면 서버, 브라우저(개발)면 빈 목록(?demo만 견본)
   useMemo(() => setNoticesApi(native ? api : null), [native, api])
+  // 병 이름 목록(명세 v4.109): 앱 안이면 서버, 캡처(?demo)는 고정 목록
+  useMemo(() => setConditionApi(native ? api : null, demo ? conditionDemo() : undefined), [native, api, demo])
   // 프로필 사진(B4 v4.69): 앱 안이면 서버(본인 올리기 · 가족 사진 받기), 브라우저(개발)면 이 폰에만
   useMemo(() => setPhotosApi(native ? api : null), [native, api])
   // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)

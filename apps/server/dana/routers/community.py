@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from ..access import Actor, bypass
-from ..community import conditions, entry, groups, people, profile
+from ..community import conditions, entry, groups, names, people, profile
 from ..community.gate import community_actor
 from ..db import get_db
 from ..deps import current_device
@@ -31,6 +31,18 @@ def condition_list(
     찾기는 폰 안에서 한다 — 누가 어떤 병을 찾았는지 서버에 오지 않는다"""
     out = conditions.phone_list(db)
     return {"version": out["version"], "same": True} if version == out["version"] else {**out, "same": False}
+
+
+class NameIn(BaseModel):
+    name: str = Field(max_length=60)
+    cond_group_id: uuid.UUID | None = None
+
+
+@router.post("/names", status_code=204)
+def ask_name(body: NameIn, device: Device = Depends(current_device), db: Session = Depends(get_db)) -> None:
+    """OP7n '이 이름을 목록에 넣어 달라고 보내기'. 모임이 닫혀 있어도 되고, 누가 보냈는지 남기지 않는다"""
+    names.ask(db, device.id, body.name, str(body.cond_group_id) if body.cond_group_id else None)
+    db.commit()
 
 
 @router.get("/groups")

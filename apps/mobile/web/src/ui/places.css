@@ -28,7 +28,7 @@
 .pl-wait {
   min-height: calc(var(--h-tap) * 2);
 }
-.pl-lab button {
+.pl-list .pl-lab button {
   font-weight: var(--w-heavy);
 }
 /* 시트 */
