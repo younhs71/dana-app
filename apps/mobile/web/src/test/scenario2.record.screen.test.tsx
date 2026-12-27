@@ -216,7 +216,7 @@ describe('M8 필요할 때 약 (2차)', () => {
     expect(addPrn).toHaveBeenCalled()
   })
   // 간격(6시간) 안에서 누르면 한 번 더 묻는 시트 — 한밤 시계 경계를 피하려고 5분 전 기록으로 둔다
-  it('UT-M8-05 · IT-R-014E: 간격 안에서 지금 먹었어요 → 한 번 더 묻는 시트에 간격 안내', async () => {
+  it('UT-M8-05 · UT-M8-08 · IT-R-014E: 간격 안에서 지금 먹었어요 → 한 번 더 묻는 시트에 간격 안내', async () => {
     const { ctx, me } = await prn(5)
     renderWith(<PrnTake onBack={vi.fn()} addPrn={vi.fn()} />, ctx, me, me)
     await click(await screen.findByTestId('M8-take'))

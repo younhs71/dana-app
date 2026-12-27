@@ -4,12 +4,15 @@ import asyncio
 import threading
 
 import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from dana import main
+from tests.test_people_sync import family  # noqa: F401
 
 
 def test_slow_db_does_not_freeze_other_requests(client, monkeypatch):  # noqa: ANN001, ARG001
     """앱 판 확인(DB)이 멈춰 있어도 DB를 안 쓰는 요청은 바로 답한다(전에는 서버 전체가 같이 멈춤)."""
-    from dana import main
-
     real, gate, entered = main._load_policy, threading.Event(), threading.Event()
 
     def stuck():  # noqa: ANN202
@@ -52,3 +55,29 @@ def test_pg_connections_do_not_outlive_azure_idle_cut(monkeypatch):  # noqa: ANN
     finally:
         config.settings.cache_clear()
         db.engine.cache_clear()
+
+
+@pytest.mark.scenario("IT-R-137E")
+def test_db_cut_gives_5xx_without_health_data_and_recovers(family, monkeypatch, caplog):  # noqa: ANN001, F811
+    """DB 연결이 끊기면 5xx(정해진 오류 JSON), 로그에 건강 정보가 없고, 다시 이어지면 정상."""
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    mom = family["mom"]
+    c = TestClient(main.app, raise_server_exceptions=False)
+    ok = c.get("/v1/support/tickets", headers=mom.h)
+    assert ok.status_code == 200
+
+    def cut(*_a, **_k):  # noqa: ANN002, ANN003, ANN202
+        raise OperationalError("select", {}, Exception("server closed the connection"))
+
+    with monkeypatch.context() as m:
+        m.setattr(Session, "execute", cut)
+        m.setattr(Session, "scalars", cut)
+        m.setattr(Session, "scalar", cut)
+        m.setattr(Session, "get", cut)
+        with caplog.at_level("DEBUG"):
+            r = c.get("/v1/support/tickets", headers=mom.h)
+    assert r.status_code >= 500 and r.json()["code"]
+    assert "하늘" not in caplog.text and "약A" not in caplog.text
+    assert c.get("/v1/support/tickets", headers=mom.h).status_code == 200

@@ -93,6 +93,7 @@ def test_banner_metrics_only_banner_id(family):  # noqa: ANN001
     assert all("name" not in p for p in got)
 
 
+@pytest.mark.scenario("IT-V4-006N")
 def test_docs_from_policy_doc_and_pending(family):  # noqa: ANN001
     mom, client = family["mom"], family["client"]
     # 첫 판은 파일에서(문서 판 줄이 없어도 읽힌다)
@@ -134,6 +135,10 @@ def test_docs_from_policy_doc_and_pending(family):  # noqa: ANN001
     assert mom.push(up("consent", row))[0]["status"] in ("ok", "conflict")
     items = mom.c.get("/v1/consents/pending", headers=mom.h).json()["items"]
     assert [x["version"] for x in items] == ["1.3"] and "1년" in items[0]["changes"]
+    # 새 판에 동의하면(text_version = 새 판) 다시 묻지 않는다
+    again = {**row, "id": nid(), "text_version": "1.3", "at": iso(datetime.now(UTC))}
+    assert mom.push(up("consent", again))[0]["status"] in ("ok", "conflict")
+    assert mom.c.get("/v1/consents/pending", headers=mom.h).json()["items"] == []
 
 
 @pytest.mark.scenario("IT-V4-014N")

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
@@ -180,6 +180,25 @@ describe('C1 남은 준비 띠', () => {
     renderWith(room(), ctx, me, me)
     await settle()
     expect(screen.queryByTestId('C1-prep')).toBeNull()
+  })
+  it('IT-R-039N: 남은 준비는 처리한 것만 사라지고, 다 하면 칸이 사라짐', async () => {
+    const { ctx, me } = await selfCtx()
+    const items = async () => {
+      cleanup()
+      renderWith(room({ addMed: vi.fn() }), ctx, me, me)
+      await settle()
+      const band = screen.queryByTestId('C1-prep')
+      if (!band) return []
+      await click(band)
+      return ['먹는 약 적기', '같이 볼 가족 부르기', '병 이름 적기'].filter((label) => screen.queryByText(label))
+    }
+    expect(await items()).toEqual(['먹는 약 적기', '같이 볼 가족 부르기', '병 이름 적기'])
+    await med(ctx, me, '23:59')
+    expect(await items()).toEqual(['같이 볼 가족 부르기', '병 이름 적기'])
+    await withFamily(ctx, me)
+    expect(await items()).toEqual(['병 이름 적기'])
+    await ctx.store.write('person', { id: me, conditions: '[병 이름 1]' })
+    expect(await items()).toEqual([])
   })
   it('남은 준비 띠 한 줄을 누르면 그 일로 간다(약 적기 → addMed)', async () => {
     const { ctx, me } = await selfCtx()

@@ -15,6 +15,7 @@ def _db():  # noqa: ANN202
     return session_factory()()
 
 
+@pytest.mark.scenario("IT-R-094N")
 def test_conditions_encrypted(family):  # noqa: ANN001
     mom, kid = family["mom"], family["kid"]
     person = next(p for p in rows_of(mom.pull_all(), "person") if p["id"] == kid)
