@@ -606,8 +606,29 @@ textarea.field {
   gap: 8px;
 }
 /* X7s: 거두기 · 다시 동의 · 동의하기의 너비를 같게(줄마다 [문구] 자리가 밀리지 않게) */
-.consent-row .btn.small {
-  min-width: 92px;
+.consent-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.consent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.consent-head .btn.text {
+  flex: none;
+}
+.consent-btns {
+  display: flex;
+  gap: var(--s-2);
+}
+.consent-btns:empty {
+  display: none;
+}
+.consent-btns > .btn.small {
+  flex: 1;
 }
 .place-row + .consent-text {
   padding: 12px 4px;
@@ -947,6 +968,23 @@ textarea.field {
   display: inline-grid;
   place-items: center;
   margin-right: 6px;
+}
+
+/* 아래 탭 '대화' 배지: 목록의 .unread 모양을 아이콘 오른쪽 위에 */
+:where(.tabs button) {
+  position: relative;
+}
+.unread.tab-badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 4px);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  font-size: 12px;
+  margin-right: 0;
+  pointer-events: none;
 }
 
 /* 인트로 공통 머리(B4): 엠블럼 · 단계 이름 · 큰 질문 27 */

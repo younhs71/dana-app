@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { sunday } from '../data/history'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, notYet } from '../app/time'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -62,7 +63,9 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
   useEffect(() => {
     if (!app.person) return
     let live = true
-    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6))
+    // 이번 주(일요일부터 오늘까지) — 지난 기록 '일별'과 같은 수
+    const days: string[] = []
+    for (let d = sunday(today); d <= today; d = addDays(d, 1)) days.push(d)
     Promise.all(days.map((d) => app.store.doses(d, app.person!))).then((got) => {
       if (!live) return
       // D-1225-05: 지난 기록 · 약(D-034)과 같은 수 — 아직 시각이 안 된 회차는 세지 않는다
@@ -74,8 +77,8 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
       live = false
     }
   }, [app.store, app.person, app.tick, today])
-  const pains = recs.filter((r) => String(r.local_date) >= addDays(today, -6)).length
-  const sub = [week.total > 0 ? `7일 약 ${week.taken}/${week.total}` : '', pains > 0 ? `아픈 곳 ${pains}번` : '']
+  const pains = recs.filter((r) => String(r.local_date) >= sunday(today) && String(r.local_date) <= today).length
+  const sub = [week.total > 0 ? `이번 주 약 ${week.taken}/${week.total}` : '', pains > 0 ? `아픈 곳 ${pains}번` : '']
     .filter(Boolean)
     .join(' · ')
   const visit = useNextVisit()

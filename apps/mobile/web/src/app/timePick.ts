@@ -21,7 +21,7 @@ export function ampmLabel(t: string): string {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
 }
 
-/** 지금 고른 시각에서 옮기기(−30 · −10 · +10 · +30분) */
+/** 지금 고른 시각에서 옮기기(−1시간 · −30분 · +30분 · +1시간) */
 export function shiftTime(t: string, min: number): string {
   return fromMin(toMin(t) + min)
 }

@@ -37,12 +37,12 @@ const open = async (ctx: Ctx, me: string, initial: 'pain' | 'trend' | 'day' = 'p
 }
 
 describe('R2 지난 기록 · 기간 보기(명세 v4.35)', () => {
-  it('UT-R2-01: 탭 전체·아픈 곳·약, 기간 하루·7일·30일·기간 입력, 한눈에 아픈 횟수·세기 평균, 약 n/m회가 보임', async () => {
+  it('UT-R2-01: 탭 전체·아픈 곳·약, 기간 오늘·일별·주별·기간 입력, 한눈에 아픈 횟수·세기 평균, 약 n/m회가 보임', async () => {
     const { ctx, me } = await selfCtx()
     await head(ctx, me, '머리', [2, 3])
     await open(ctx, me)
     for (const l of ['전체', '아픈 곳', '약']) expect(screen.getByRole('tab', { name: l })).toBeTruthy()
-    for (const l of ['하루', '7일', '30일', '기간 입력']) expect(screen.getByRole('button', { name: l })).toBeTruthy()
+    for (const l of ['오늘', '일별', '주별', '기간 입력']) expect(screen.getByRole('button', { name: l })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '90일' })).toBeNull()
     expect(text()).toContain('아픈 횟수')
     expect(text()).toContain('세기 평균')
@@ -83,7 +83,7 @@ describe('R2 지난 기록 · 기간 보기(명세 v4.35)', () => {
     await head(ctx, me, '머리', [4, 3, 2])
     await head(ctx, me, '머리', [5], 40)
     await open(ctx, me)
-    expect(text()).toContain('앞 30일과 비교')
+    expect(text()).toMatch(/앞 4주( 같은 날수)?와 비교/)
     expect(text()).not.toMatch(/좋아졌|나빠졌|좋아짐|나빠짐|때문에|원인|늘었|줄었/)
   })
 })

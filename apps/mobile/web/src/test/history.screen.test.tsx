@@ -2,7 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
-import { rangeText } from '../data/history'
+import { rangeText, sunday } from '../data/history'
 import { newId, todayIso } from '../data/store'
 import { DayRecords } from '../screens/Body'
 import { VisitSheet } from '../screens/Visit'
@@ -33,10 +33,15 @@ const open = async (ctx: Ctx, me: string, initial: 'pain' | 'trend' | 'day' = 'p
   await act(async () => settle(80))
   return onBack
 }
-const last = (days: number) => rangeText({ from: addDays(todayIso(), -days + 1), to: todayIso() })
+/** 주별 = 이번 주(일~토)와 앞 3주, 일별 = 이번 주. 아직 안 온 날은 뺌 */
+const weeks = (n: number, back = 0) =>
+  rangeText({
+    from: addDays(sunday(todayIso()), -7 * (n - 1) - back),
+    to: back ? addDays(todayIso(), -back) : todayIso(),
+  })
 
 describe('지난 기록 탭 · 기간', () => {
-  it('UT-HX-11: 들어오는 곳 — 지난 기록 = 전체·하루, 최근 아픈 곳 = 아픈 곳·30일, 7일 복용 = 약·7일', async () => {
+  it('UT-HX-11: 들어오는 곳 — 지난 기록 = 전체·오늘, 최근 아픈 곳 = 아픈 곳·주별, 7일 복용 = 약·일별', async () => {
     const { ctx, me } = await selfCtx()
     const a = renderWith(<DayRecords onBack={vi.fn()} />, ctx, me, me)
     await act(async () => settle(60))
@@ -46,27 +51,28 @@ describe('지난 기록 탭 · 기간', () => {
     const b = renderWith(<DayRecords onBack={vi.fn()} initial="pain" />, ctx, me, me)
     await act(async () => settle(60))
     expect(screen.getByTestId('HX-tab-pain').getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('HX-range').textContent).toContain(last(30))
+    expect(screen.getByTestId('HX-range').textContent).toContain(weeks(4))
     b.unmount()
     await open(ctx, me, 'trend')
     expect(screen.getByTestId('HX-tab-med').getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('HX-range').textContent).toContain(last(7))
+    expect(screen.getByTestId('HX-range').textContent).toContain(weeks(1))
   })
   it('UT-HX-12: 탭을 바꿔도 기간은 그대로, ‹ 는 앞 기간 · › 는 오늘 뒤로 가지 않음', async () => {
     const { ctx, me } = await selfCtx()
     await open(ctx, me)
     await click(screen.getByTestId('HX-tab-med'))
-    expect(screen.getByTestId('HX-range').textContent).toContain(last(30))
+    expect(screen.getByTestId('HX-range').textContent).toContain(weeks(4))
     expect((screen.getByTestId('HX-next') as HTMLButtonElement).disabled).toBe(true)
     await click(screen.getByTestId('HX-prev'))
     expect(screen.getByTestId('HX-range').textContent).toContain(
-      rangeText({ from: addDays(todayIso(), -59), to: addDays(todayIso(), -30) }),
+      // 앞 4주는 온전한 4주(토요일까지)
+      rangeText({ from: addDays(sunday(todayIso()), -49), to: addDays(sunday(todayIso()), -22) }),
     )
     expect((screen.getByTestId('HX-next') as HTMLButtonElement).disabled).toBe(false)
   })
   it('UT-HX-13: 주 막대를 누르면 그 주만(날마다 7칸), 뒤로는 앞 기간 화면', async () => {
     const { ctx, me } = await selfCtx()
-    await pain(ctx, me, 25, 3)
+    await pain(ctx, me, 15, 3)
     const onBack = await open(ctx, me)
     expect(text()).toContain('주마다 · 누르면 그 주')
     await click(screen.getByTestId('HX-col-0'))
@@ -75,7 +81,7 @@ describe('지난 기록 탭 · 기간', () => {
     await click(screen.getByLabelText('뒤로'))
     expect(onBack).not.toHaveBeenCalled()
     expect(text()).toContain('주마다 · 누르면 그 주')
-    expect(screen.getByTestId('HX-range').textContent).toContain(last(30))
+    expect(screen.getByTestId('HX-range').textContent).toContain(weeks(4))
   })
   it('UT-HX-14: 아픈 곳마다 표의 줄을 누르면 그곳만, "모든 곳 보기"로 돌아옴', async () => {
     const { ctx, me } = await selfCtx()
@@ -99,7 +105,7 @@ describe('지난 기록 탭 · 기간', () => {
     document.body.innerHTML = ''
     await pain(ctx, me, 40, 2)
     await open(ctx, me)
-    expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수 · 앞 30일과 비교1회→1회/)
+    expect(screen.getByTestId('HX-glance').textContent).toMatch(/아픈 횟수 · 앞 4주( 같은 날수)?와 비교1회→1회/)
     await click(screen.getByTestId('HX-tab-med'))
     expect(text()).not.toContain('비교')
     expect(text()).not.toContain('→')
@@ -139,6 +145,50 @@ describe('지난 기록 탭 · 기간', () => {
     await click(screen.getByRole('button', { name: '기간 입력' }))
     expect(screen.getByText('볼 기간 고르기')).toBeTruthy()
     expect((screen.getByRole('button', { name: '이 기간 보기' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('일별 · 주별(v4.92)', () => {
+  it('UT-HX-21: 일별은 일~토 7칸이고 아직 안 온 날은 누를 수 없음, 견줌은 지난주 같은 요일까지', async () => {
+    const { ctx, me } = await selfCtx()
+    const today = todayIso()
+    const dow = new Date(`${today}T00:00`).getDay()
+    await pain(ctx, me, 0, 3)
+    await pain(ctx, me, 7, 2)
+    // 지난주의 '아직 안 온 요일'은 세지 않는다
+    if (dow < 6) await pain(ctx, me, 6, 4)
+    await open(ctx, me, 'trend')
+    await click(screen.getByTestId('HX-tab-pain'))
+    const cols = [...document.querySelectorAll<HTMLButtonElement>('[data-testid^="HX-col-"]')]
+    expect(cols).toHaveLength(7)
+    expect(cols.map((c) => c.disabled)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => i > dow))
+    const head = dow < 6 ? '지난주 같은 요일까지와' : '지난주와'
+    const inWeek = dow >= 6 ? 0 : dow === 0 ? 0 : 1
+    expect(screen.getByTestId('HX-glance').textContent).toContain(`아픈 횟수 · ${head} 비교1회→${1 + inWeek}회`)
+  })
+  it('UT-HX-22: 주별은 4주 막대, 가까운 두 주는 "지난주" · "이번 주"', async () => {
+    const { ctx, me } = await selfCtx()
+    await pain(ctx, me, 1, 3)
+    await open(ctx, me)
+    const labels = [...document.querySelectorAll('[data-testid^="HX-col-"] .lab')].map((e) => e.textContent ?? '')
+    expect(labels).toHaveLength(4)
+    expect(labels[2]).toMatch(/^지난주\n\d+~/)
+    expect(labels[3]).toBe(`이번 주\n${Number(sunday(todayIso()).slice(8))}~`)
+    expect(labels[0]).toMatch(/^\d+\/\d+\n~/)
+  })
+  it('UT-HX-23: 다른 날을 고르면 "오늘" 칩이 그 날짜가 됨', async () => {
+    const { ctx, me } = await selfCtx()
+    await open(ctx, me)
+    expect(screen.getByRole('button', { name: '오늘' })).toBeTruthy()
+    await click(screen.getByTestId('HX-tab-med'))
+    await click(screen.getByTestId('HX-prev'))
+    await click(screen.getByTestId('HX-col-0'))
+    await click(screen.getByTestId('HX-col-0'))
+    const day = addDays(sunday(todayIso()), -49)
+    const chip = `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`
+    expect(screen.getByRole('button', { name: chip })).toBeTruthy()
+    await click(screen.getByRole('button', { name: chip }))
+    expect(screen.getByRole('button', { name: '오늘' })).toBeTruthy()
   })
 })
 

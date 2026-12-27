@@ -39,22 +39,31 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   const base = first ? timeOf(first) : ''
   const [at, setAt] = useState<string | null>(null)
   const [pick, setPick] = useState(false)
-  const time = at ?? base
   const [when, setWhen] = useState<'once' | 'all'>('all')
   // D-1226-22(희성님 12/26 카드): 옮길 회차가 없으면 '이번만'을 끄고 이유를 보인다. null = 아직 확인 중
   const [openToday, setOpenToday] = useState<boolean | null>(null)
+  // D-1226-39: '이번만'으로 옮긴 회차는 아직 남은 약이고, 옮긴 시각을 보인다(다시 옮길 수 있음)
+  const [movedTo, setMovedTo] = useState('')
+  const cur = movedTo || base
+  const time = at ?? cur
   const ids = props.scheduleIds.join()
   useEffect(() => {
     let live = true
     app.store
       .doses(today, app.person!)
-      .then((ds) => live && setOpenToday(ds.some((d) => !d.status && ids.split(',').includes(d.scheduleId))))
+      .then((ds) => {
+        if (!live) return
+        const open = ds.filter((d) => (!d.status || d.status === 'postponed') && ids.split(',').includes(d.scheduleId))
+        setOpenToday(open.length > 0)
+        const moved = open.find((d) => d.status === 'postponed' && d.movedAt)
+        setMovedTo(moved ? hhmm(String(moved.movedAt)) : '')
+      })
       .catch(() => undefined)
     return () => {
       live = false
     }
   }, [app.store, app.person, app.tick, today, ids])
-  const past = Boolean(time && time !== base && minutesTo(today, time) < 1)
+  const past = Boolean(time && time !== cur && minutesTo(today, time) < 1)
   const noOnce =
     openToday === false
       ? '오늘 남은 약이 없어 이번만은 바꿀 수 없어요'
@@ -122,7 +131,9 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
   }
 
   async function moveOnce(s: Row) {
-    const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === s.id && !x.status)
+    const d = (await app.store.doses(today, app.person!)).find(
+      (x) => x.scheduleId === s.id && (!x.status || x.status === 'postponed'),
+    )
     const min = minutesTo(today, time)
     if (d && min >= 1) await app.store.answer(d.id, 'later', { minutes: min, personId: app.person! })
   }
@@ -186,7 +197,8 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
     }
     // 약이 모두 옮겨 간 일정은 끝났으니 시각을 바꾸지 않는다(지난 기록의 시각이 바뀌지 않게)
     const stay = schedules.filter((s) => inCell.some((i) => i.schedule_id === s.id && !moves[String(i.medication_id)]))
-    if (time && time !== base) {
+    // '이번만'은 지금 보이는 시각에서, '이후 모두'는 원래 시각에서 달라졌을 때
+    if (time && time !== (when === 'once' ? cur : base)) {
       for (const s of stay) await (when === 'once' ? moveOnce(s) : moveAll(s))
       if (when === 'all') await movePauses(app.store, app.person!, stay.map(cellOf), time, today)
     }

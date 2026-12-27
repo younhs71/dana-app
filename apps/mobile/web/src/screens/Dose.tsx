@@ -7,7 +7,7 @@ import { hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
 import type { Dose, Row } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
-import { todayIso } from '../data/store'
+import { todayIso, type AnswerOpts } from '../data/store'
 import { earlyMs, minutesLabel, snoozeDefault, useSetting } from '../data/settings'
 import { ICONS, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
@@ -98,8 +98,8 @@ export function useTwinName(dose: Dose, meds: { name: string }[]): string {
   return String(bundle?.name || meds.map((m) => m.name).join(' · ') || '')
 }
 
-/** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩") */
-export function useDoseLine(d: Dose | undefined): string {
+/** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩"). amount=false면 약 수만(홈 '다음 약' 카드, 희성님 12/27) */
+export function useDoseLine(d: Dose | undefined, amount = true): string {
   const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
   const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
   const items = d ? liveItems(all, meds, d.plannedAt.slice(0, 10)) : all
@@ -109,7 +109,7 @@ export function useDoseLine(d: Dose | undefined): string {
     return `${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
   })
   const same = amounts.every((a) => a === amounts[0])
-  return `${items.length}가지${same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
+  return `${items.length}가지${amount && same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
 }
 
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
@@ -123,14 +123,14 @@ export async function takenAt(
   store: {
     select: (t: string, w?: Record<string, unknown>) => Promise<Row[]>
     write: (t: string, r: Record<string, unknown>) => Promise<unknown>
-    answer: (id: string, a: 'taken', o: { takenAt: string; personId?: string }) => Promise<void>
+    answer: (id: string, a: 'taken', o: AnswerOpts) => Promise<void>
   },
   dose: Dose,
   iso: string,
   personId?: string,
   me?: string | null,
 ) {
-  if (dose.status !== 'taken') return store.answer(dose.id, 'taken', { takenAt: iso, personId })
+  if (dose.status !== 'taken') return store.answer(dose.id, 'taken', { takenAt: iso, personId, dose, me })
   const old = (await store.select('dose_occurrence', { id: dose.id }))[0]
   await store.write('dose_occurrence', { id: dose.id, taken_at: iso })
   // 명세 v4.28 #2: 먹은 시각을 고치면 대화방 기록 줄 '아침 약 8:12 → 8:30 고침'
@@ -192,7 +192,7 @@ export function useDoseAnswer(dose: Dose, now: Date) {
   const child = app.persons.find((p) => p.id === app.person)?.relation === 'child'
   const planned = localToDate(dose.plannedAt)
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
-    await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined })
+    await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined, dose, me: app.me })
     // D-093: 묶음 통째로 다시 답하면 약별 예외(일부만)를 지움
     if (a !== 'later') await clearExceptions(app.store, dose.id)
     if (a !== 'later') myAnswer.set(dose.id, a === 'taken' ? 'taken' : 'not_taken')

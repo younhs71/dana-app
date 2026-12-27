@@ -62,16 +62,30 @@ gh workflow run two-phone.yml --ref main                    # 두 폰 자동 시
 ```
 qa/* 브랜치는 일반 fetch로 갱신되지 않은 적이 있다. `git fetch origin +refs/heads/<브랜치>:refs/remotes/origin/<브랜치>`로 받는다.
 
+## CI에서 언제 무엇을 도는가 (2026-12-27, 희성님 승인)
+
+| 때 | 서버 | 화면 | 그 밖 |
+|---|---|---|---|
+| PR(병합 전) | 전체(PostgreSQL, 4개씩 나란히) · 린트 · 타입 · 취약점 | 전체: 린트 · 단위 · **흐름 시험(journey)** · 접근성 · 화면 비교 390×844 · 360×780 · 344×700 · 크기 예산 (세 작업으로 나눔) | 바뀐 곳의 관리자 · 안드로이드 |
+| 배포 전(짝수 정시 · 야간 병합 · 긴급 수동) | **핵심만** `apps/server/tests/core.txt` | 단위 · 타입 · 흐름 시험(journey) · 크기 예산 · 브리지 판 | 앱 코드가 바뀌면 APK 단위 시험 |
+| 밤 전체(03:37 KST, 수동은 `full_test`) | 전체 + SQLite | PR과 같음 | 관리자 · 안드로이드까지. 배포 안 함, 실패하면 메일 |
+| 낮 main 병합(배포 없음) | 돌지 않음(PR에서 확인) | 돌지 않음 | 온톨로지 · 인프라 검사만 |
+
+- 핵심 시험: 약 기록 · 동기화 · 가족에게 보임 · 가입 · 초대 · 진료 한 장 · 초기화 · 권한(RLS). 새 시험 파일이 이 흐름이면 `core.txt`에 더한다.
+- DB 마이그레이션은 모든 서버 시험이 빈 DB에 처음부터 올리며 확인한다.
+- 알람이 실제로 울리는지는 자동 점검에 없다(실기기).
+- 로컬에서 `-n`으로 PostgreSQL 시험을 나눠 돌리려면 `dana_gw0`…`dana_gw3` DB를 먼저 만든다.
+
 ## 3. "작업 완료"로 인정하는 기준
 
 PR(코드 변경) — 모두 만족해야 병합한다. 병합은 팀장, CI가 모두 초록일 때만.
 - 린트·정렬 위반 0(ruff · eslint · prettier · ktlint), 타입 오류 0(mypy · tsc)
-- 시험 전부 통과: pytest(SQLite·PostgreSQL 둘 다) · vitest · JUnit
+- 시험 전부 통과: pytest(PostgreSQL. SQLite는 밤 전체 점검) · vitest · journey · JUnit
 - **서버 커버리지 70% 이상**(`--cov-fail-under=70`). 화면·Kotlin 커버리지 목표는 [미확정](개발표준 11.1 "화면 개발이 시작되면 정한다")
 - 접근성(axe) 통과, 화면 크기 예산·브리지 판 확인 통과, 폰 스키마 검사 통과
 - 디자인 4검사(B0 · CI-01, UT-ALL-DSN01): ① tsx 색 직접 값 0 · `style={{ }}` 84 이하 ② CSS 단계 ③ 중복 선택자 — `src/ui/design.test.ts`(vitest) ④ 390×844 화면 비교 차이 0.5% 이하 — `node tests/visual/capture.mjs && node tests/visual/compare.mjs`(빌드·preview 뒤). 기준 그림 `tests/visual/baseline/{화면ID}.png`은 희성님 승인분만, 바꾸는 PR 본문에 승인 날짜. CI가 캡처를 산출물(visual-실행번호)로 올린다
 - 알려진 취약점 없음: pip-audit, npm audit(high 이상)
-- journey.mjs는 CI에 없다. 화면 흐름을 바꾼 PR은 개발 세션이 로컬에서 돌려 결과를 PR·회신에 적는다(지금까지 관행 — 필수 여부 [미확정])
+- journey.mjs는 CI가 돈다(2026-12-27부터, PR과 배포 전).
 
 앱·동기화·서버가 바뀐 main 커밋
 - 두 폰 자동 시험 통과(CI 병합 조건은 아님). 실기기 배포 전에는 필수.

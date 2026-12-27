@@ -20,6 +20,9 @@ time.tzset()
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     pg = os.environ.get("DANA_TEST_DATABASE_URL")
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if pg and worker:  # 나란히 돌 때(-n)는 작업자마다 제 DB(dana_gw0 …) — 같은 스키마를 서로 지우지 않게
+        pg = f"{pg}_{worker}"
     if pg:  # CI·로컬 PostgreSQL: 매 시험 빈 스키마에서 시작(RLS까지 시험)
         eng = sa.create_engine(pg)
         with eng.begin() as c:

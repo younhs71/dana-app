@@ -78,13 +78,13 @@ describe('H2 홈 아래', () => {
     expect(text()).toContain(`중요 증상 · ${String(place.name)}`)
     expect(screen.getByTestId('H1-important').textContent).toContain('기록 ›')
   })
-  it('UT-H2-02: [지난 기록] 칸 작은 글 = 7일 아픈 곳 횟수, 기록이 없으면 "아직 기록 없음"', async () => {
+  it('UT-H2-02: [지난 기록] 칸 작은 글 = 이번 주 아픈 곳 횟수, 기록이 없으면 "아직 기록 없음"', async () => {
     const { ctx, mom } = await people(false)
     renderWith(home(), ctx, mom, mom)
     await settle()
     expect(screen.getByTestId('H1-records').textContent).toContain('아직 기록 없음')
     cleanup()
-    await hurt(ctx, mom, 3)
+    await hurt(ctx, mom, 0)
     renderWith(home(), ctx, mom, mom)
     await settle()
     expect(screen.getByTestId('H1-records').textContent).toContain('아픈 곳 1번')
@@ -104,23 +104,23 @@ describe('H2 홈 아래', () => {
     expect(go).not.toHaveBeenCalled()
     expect(await screen.findByTestId('screen-F4')).toBeTruthy()
   })
-  it('UT-H2-03: [지난 기록] 칸 작은 글 "7일 약 n/m"', async () => {
+  it('UT-H2-03: [지난 기록] 칸 작은 글 "이번 주 약 n/m"', async () => {
     const { ctx, mom } = await people(false)
     await kidMorningDose(ctx, mom)
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-records').textContent).toContain('7일 약 0/1')
+    expect(screen.getByTestId('H1-records').textContent).toContain('이번 주 약 0/1')
   })
-  it('D-1225-05 · R-1225-02: "7일 약"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
+  it('D-1225-05 · R-1225-02: "이번 주 약"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
     const { ctx, mom } = await people(false)
     await kidMorningDose(ctx, mom)
     const [s] = await ctx.store.select('dose_schedule', { person_id: mom })
     await ctx.store.write('dose_schedule', { ...s, id: newId(), slot: 'dinner', fixed_time: '20:00' })
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-records').textContent).toContain('7일 약 0/1')
+    expect(screen.getByTestId('H1-records').textContent).toContain('이번 주 약 0/1')
   })
-  it('UT-H1-CARDS: [지난 기록] → 전체 · 7일, [진료 카드] → X9 보여 줄 한 장(일정이 없어도 보임)', async () => {
+  it('UT-H1-CARDS: [지난 기록] → 전체 · 일별, [진료 카드] → X9 보여 줄 한 장(일정이 없어도 보임)', async () => {
     const { ctx, mom } = await people(false)
     const go = vi.fn()
     const sheet = vi.fn()

@@ -106,6 +106,11 @@ def test_me_ok_makes_admin_user_without_mail(admin):
         (token(email=None), 401),  # 메일 없음(서비스 토큰)
         (token("stranger@example.test"), 403),  # 명단 밖
     ],
+    # 토큰이 만들 때마다 달라 이름을 고정한다(나란히 돌 때 작업자끼리 시험 목록이 같아야 한다)
+    ids=[
+        *("none", "shape", "other-key", "unknown-kid", "other-app"),
+        *("other-issuer", "expired", "not-yet", "no-email", "stranger"),
+    ],
 )
 def test_me_rejects(admin, tok, status):
     """AT-ADM-CMN-02: JWT 없음 · 위조 · 다른 AUD · 지남 → 401, 명단 밖 → 403"""

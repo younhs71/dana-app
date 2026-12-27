@@ -135,7 +135,11 @@ type Route =
   | { name: 'familyMove'; person: string; who: string }
   | { name: 'bugDone'; ticket: Ticket }
 
-/** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 탭(대화) → 앱을 뒤로 */
+/** 화면 쌓기의 바닥: 홈. 대화 목록은 그 위(뒤로 → 홈) */
+const HOME: Route[] = [{ tab: 'H1' }]
+const CHAT: Route[] = [...HOME, { tab: 'C7' }]
+
+/** 화면 이동: 하단 탭 위에 화면이 쌓인다. 뒤로(‹·폰 버튼) = 하나 빼기 → 첫 화면(홈) → 앱을 뒤로 */
 export function Shell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
   const mine = app.everybody.find((p) => p.id === app.me)
@@ -179,9 +183,10 @@ function useScrollPerScreen(route: object, depth: number) {
 
 function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
-  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을, 초대 링크로 들어와 쓰던 기록을 불러왔으면 그 초대를 대화 목록 위에 연다
+  // 첫 화면은 홈(희성님 12/27). 새 폰으로 옮긴 뒤 기록을 받는 중이면 받기 줄이 있는 대화 목록.
+  // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을, 초대 링크로 들어와 쓰던 기록을 불러왔으면 그 초대를 위에 연다
   const [stack, setStack] = useState<Route[]>(() => [
-    { tab: 'C7' },
+    ...(movePending() ? CHAT : HOME),
     ...(props.after ? [{ name: props.after }] : []),
     ...(props.link ? [{ name: 'joinInvite' as const, link: props.link }] : []),
   ])
@@ -215,7 +220,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   }, [])
   const open = (r: Route) => setStack((s) => [...s, r])
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
-  // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 탭(대화)은 늘 맨 아래에 둔다
+  // 여러 사람을 챙기는 보호자는 첫 화면이 '우리 가족'(GM1)
+  const pickedAll = useRef(false)
+  useEffect(() => {
+    if (pickedAll.current || !app.guardianPhone || app.persons.length < 2) return
+    pickedAll.current = true
+    app.setEveryone(true)
+  }, [app.guardianPhone, app.persons.length, app])
+  // 탭을 누르면 쌓인 화면을 비우고 그 탭부터. 첫 화면(홈)은 늘 맨 아래에 둔다
   const tab = (t: Tab) => {
     // ＋기록: 탭 화면을 바꾸지 않고 아픈 곳 빠른 기록(S1)을 연다. 보호자 GR1 · 어르신 E3는 B5·MVP2
     if (t === 'PLUS') {
@@ -231,7 +243,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
       firstTab.current = false
       app.people.metric('first_list_opened', { tab: t })
     }
-    setStack(t === 'C7' ? [{ tab: 'C7' }] : [{ tab: 'C7' }, { tab: t }])
+    setStack(t === 'H1' ? HOME : [...HOME, { tab: t }])
   }
   // D-067: 중요 증상 시간을 재던 중 앱이 꺼졌다 다시 켜지면 S3로 돌아와 시작 시각부터 이어서 잰다(R12)
   useEffect(() => {
@@ -297,20 +309,20 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만, 알림을 눌러 온 대화방에서는 한 번
   const free = !symptom && !who && !lockOcc
   const desk = useInviteDesk(!free ? null : 'tab' in route ? 'tab' : route.name === 'room' ? 'room' : null)
-  // D-1225-03: 폰 알림을 누르면 그 대화방으로(뒤로 → 대화 목록). 아이 폰(K4)은 이 화면을 쓰지 않는다
+  // D-1225-03: 폰 알림을 누르면 그 대화방으로(뒤로 → 대화 목록 → 홈). 아이 폰(K4)은 이 화면을 쓰지 않는다
   useOpenTarget((target) => {
     const to = parseOpen(target, app.me)
     if (!to) return
-    if (to === 'news' || to === 'help') return setStack([{ tab: 'C7' }, { name: to }])
+    if (to === 'news' || to === 'help') return setStack([...CHAT, { name: to }])
     // D-1226-23: 밤 정리 알림 → 이 폰 사람의 밤 정리(뒤로 → 내 방 → 대화 목록)
     if (to === 'night') {
       if (app.me) app.setPerson(app.me)
-      return setStack([{ tab: 'C7' }, { name: 'room' }, { name: 'night' }])
+      return setStack([...CHAT, { name: 'room' }, { name: 'night' }])
     }
     // 그새 연결이 끊긴 사람이면 대화 목록만
-    if (!app.persons.some((p) => p.id === to.room)) return setStack([{ tab: 'C7' }])
+    if (!app.persons.some((p) => p.id === to.room)) return setStack(CHAT)
     app.setPerson(to.room)
-    setStack([{ tab: 'C7' }, { name: 'room' }])
+    setStack([...CHAT, { name: 'room' }])
     desk.look()
   })
   const go = (to: ScenarioGo) => (to === 'symptom' ? setSymptom(true) : open({ name: to }))
@@ -371,12 +383,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           )
         case 'addPerson':
           // D-B6-06 GM4 ＋ 챙길 사람 더하기 → OGN … OG10. 끝나면 그 사람 홈(G5 갈래)으로
-          return (
-            <Onboarding
-              add={{ onCancel: back }}
-              onDone={(to) => setStack(to ? [{ tab: 'C7' }, { name: to }] : [{ tab: 'C7' }, { tab: 'H1' }])}
-            />
-          )
+          return <Onboarding add={{ onCancel: back }} onDone={(to) => setStack(to ? [...HOME, { name: to }] : HOME)} />
         case 'people':
           return (
             <PeopleList
@@ -421,7 +428,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               thisPhone={() => open({ name: 'thisPhone' })}
               account={() => open({ name: 'account' })}
               reset={() => open({ name: 'reset' })}
-              onSwitched={() => setStack([{ tab: 'C7' }])}
+              onSwitched={() => setStack(HOME)}
             />
           )
         case 'account':
@@ -543,9 +550,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               link={route.link}
               onBack={back}
               onNone={back}
-              onDone={() => setStack([{ tab: 'C7' }])}
+              onDone={() => setStack(CHAT)}
               onWaiting={(inv) => {
-                setStack([{ tab: 'C7' }])
+                setStack(CHAT)
                 desk.accepted(inv)
               }}
             />
