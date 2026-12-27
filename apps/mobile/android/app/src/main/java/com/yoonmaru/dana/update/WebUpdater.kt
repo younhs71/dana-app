@@ -65,12 +65,15 @@ object WebUpdater {
         if (tries > MAX_TRIES) rollback(c, pending) else p.edit().putInt(KEY_ATTEMPTS, tries).apply()
     }
 
-    /** 새 화면이 떴다(화면의 webReady) */
+    /**
+     * 새 화면이 떴다(화면의 webReady). [served] = 지금 화면이 읽고 있는 경로. 받아 둔 묶음에서 뜬 것이 아니면
+     * 확정하지 않는다 — 확정하면서 다른 판 폴더를 지우므로, 보고 있는 화면의 그림이 사라진다(D-1226-59)
+     */
     @Synchronized
-    fun markReady(c: Context) {
+    fun markReady(c: Context, served: String?) {
         val p = prefs(c)
         val pending = p.getInt(KEY_PENDING, 0)
-        if (pending <= 0) return
+        if (pending <= 0 || served != File(root(c), pending.toString()).absolutePath) return
         p.edit().putInt(KEY_WEB, pending).remove(KEY_PENDING).putInt(KEY_ATTEMPTS, 0).apply()
         root(c).listFiles()?.filter { it.name != pending.toString() }?.forEach { it.deleteRecursively() }
     }

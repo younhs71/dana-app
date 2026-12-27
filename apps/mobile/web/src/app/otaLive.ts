@@ -19,6 +19,15 @@ const FIRST = 15 * 1000
 /** 바뀌어도 잃을 입력이 없는 화면 */
 export const REST_SCREENS = new Set(['C7', 'H1', 'M6', 'X1', 'G4', 'G5', 'K4', 'R1', 'R2', 'X5', 'X6'])
 
+/**
+ * 화면 안에서 다시 연 것인지(location.reload). 다시 열기는 지금 판 그대로라 '새 판이 떴다'(webReady)고 알리면 안 된다 —
+ * 받아 둔 묶음이 확정되면서 지금 보이는 판의 파일(그림)이 지워진다(D-1226-59)
+ */
+export function isReload(): boolean {
+  const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
+  return nav?.type === 'reload'
+}
+
 export function restScreen(id: string) {
   return REST_SCREENS.has(id)
 }
