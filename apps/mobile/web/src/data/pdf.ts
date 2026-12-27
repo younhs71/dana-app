@@ -136,15 +136,7 @@ export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array
   clone.classList.add('pdf-paper')
   // SVG 그림 안에는 body가 없어 body 글자 규칙(크기 · 줄 높이)이 빠진다. 지금 계산된 값을 그대로 물려준다
   const cs = getComputedStyle(el)
-  for (const k of [
-    'font-family',
-    'font-size',
-    'line-height',
-    'letter-spacing',
-    'word-break',
-    'color',
-    '-webkit-text-size-adjust',
-  ])
+  for (const k of ['font-family', 'font-size', 'line-height', 'letter-spacing', 'word-break', 'color', '-webkit-text-size-adjust'])
     clone.style.setProperty(k, cs.getPropertyValue(k))
   const xhtml = new XMLSerializer().serializeToString(clone)
   const css = (await pageCss()).replace(/&/g, '&amp;').replace(/</g, '&lt;')
