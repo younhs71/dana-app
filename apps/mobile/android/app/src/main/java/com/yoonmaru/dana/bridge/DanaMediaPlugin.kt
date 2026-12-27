@@ -2,7 +2,6 @@ package com.yoonmaru.dana.bridge
 
 import android.Manifest
 import android.app.Activity
-import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -21,12 +20,10 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.media.Album
-import com.yoonmaru.dana.media.AlbumSentReceiver
 import com.yoonmaru.dana.media.SymptomPhotos
 import com.yoonmaru.dana.media.SymptomVideos
 import com.yoonmaru.dana.media.VideoRules
 import com.yoonmaru.dana.media.VideoShrinker
-import com.yoonmaru.dana.sync.AlbumSent
 import java.io.File
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -47,7 +44,7 @@ class DanaMediaPlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
     private val local by lazy { DanaDb.get(context) }
 
-    private fun shot() = SymptomPhotos.shot(context)
+    private fun shot() = File(context.cacheDir, "symptom_photo.jpg")
 
     override fun load() {
         // 지난번에 고르다 만 것은 지운다
@@ -250,30 +247,6 @@ class DanaMediaPlugin : Plugin() {
             .put("photos", photos.size)
             .put("videos", videos.size)
             .put("bytes", (photos + videos).sumOf { it.second })
-            .put("sent", AlbumSent.get(context))
-    }
-
-    /**
-     * O00r · O00rs(FR-PLT-032): '다나' 앨범의 사진 · 동영상을 모두 담아 폰 공유 창(퀵 쉐어 등)으로. 서버를 거치지 않는다.
-     * 받을 곳을 고르면 AlbumSentReceiver가 적는다(새 폰이 다 받았는지는 알 수 없음)
-     */
-    @PluginMethod
-    fun albumShare(call: PluginCall) = background(call) {
-        val uris = (Album.all(context, Album.IMAGES) + Album.all(context, Album.VIDEOS)).map { it.first }
-        if (uris.isEmpty()) return@background JSObject().put("gone", true)
-        val intent = Intent(Intent.ACTION_SEND_MULTIPLE)
-            .setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
-            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val chosen = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, AlbumSentReceiver::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        activity.startActivity(Intent.createChooser(intent, null, chosen.intentSender))
-        JSObject().put("gone", false)
     }
 
     @PluginMethod

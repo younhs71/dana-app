@@ -53,7 +53,7 @@ beforeEach(() => {
 afterEach(() => setSymptomMedia(null))
 
 describe('폰이 적어 둔 까닭', () => {
-  it('UT-WDR-AOS-01: 새 앱이면 화면이 꺼진 사이의 까닭을 받아 적고, [확인] 뒤 폰 표시도 거둔다', async () => {
+  it('IT-WDR-O00r-01: 새 앱이면 화면이 꺼진 사이의 까닭을 받아 적고, [확인] 뒤 폰 표시도 거둔다', async () => {
     bridge.info = { released: true }
     bridge.released.mockResolvedValue({ why: { reason: 'transfer', new_phone: 'Galaxy S22' } })
     await askReleased()
@@ -62,7 +62,7 @@ describe('폰이 적어 둔 까닭', () => {
     expect(bridge.releasedSeen).toHaveBeenCalled()
   })
 
-  it('UT-WDR-AOS-02: 옛 앱에는 묻지 않고, 쓰던 폰(까닭 없음)은 그대로', async () => {
+  it('UT-WDR-O00r-03: 옛 앱에는 묻지 않고, 쓰던 폰(까닭 없음)은 그대로', async () => {
     await askReleased()
     expect(bridge.released).not.toHaveBeenCalled()
     resetAppFeatures()
@@ -72,7 +72,7 @@ describe('폰이 적어 둔 까닭', () => {
     expect(isRevoked()).toBe(false)
   })
 
-  it('UT-WDR-AOS-03: 화면 저장소는 까닭만 남기고 비운다', () => {
+  it('UT-WDR-O00r-04: 화면 저장소는 까닭만 남기고 비운다', () => {
     localStorage.setItem('dana.me', 'x')
     localStorage.setItem('dana.anything', '못 보낸 문의')
     markRevoked({ reason: 'account' })
@@ -81,7 +81,7 @@ describe('폰이 적어 둔 까닭', () => {
     clearRevoked()
   })
 
-  it('UT-WDR-SRV-03: 비밀번호를 다시 물을 수 있는 앱만 그렇다고 알린다', async () => {
+  it('UT-WDR-O03r2-04: 비밀번호를 다시 물을 수 있는 앱만 그렇다고 알린다', async () => {
     const sent: unknown[] = []
     const call = async (r: { body?: unknown }) => {
       sent.push(r.body)
@@ -97,7 +97,7 @@ describe('폰이 적어 둔 까닭', () => {
 })
 
 describe('O00r 다나 앨범 · O00rs', () => {
-  it('UT-WDR-O00rs-01: 안 보내고 [확인]이면 한 번 알리고, 그래도 마칠 수 있다', async () => {
+  it('IT-WDR-O00rs-01: 안 보내고 [확인]이면 한 번 알리고, 그래도 마칠 수 있다', async () => {
     const done = await open('account', memoryPhone(none, 3))
     expect(screen.getByTestId('O00r-send').textContent).toContain('3장이 있어요')
     await tap('O00r-next')

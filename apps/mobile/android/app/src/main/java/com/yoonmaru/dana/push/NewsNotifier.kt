@@ -10,7 +10,6 @@ import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.sync.LocalStore
-import com.yoonmaru.dana.sync.ReleaseRules
 import java.time.LocalTime
 
 /**
@@ -138,7 +137,6 @@ object NewsNotifier {
     private const val TEST_ID = 7_010
     private const val SUPPORT_ID = 7_011
     private const val NOTICE_ID = 7_012
-    private const val RELEASED_ID = 7_013
 
     /** 중요 공지가 올라왔어요(관리자 웹 ⑬) — 잠금 화면에는 앱 이름만, 공지 글은 알림에 넣지 않는다 */
     fun notice(context: Context) {
@@ -158,18 +156,6 @@ object NewsNotifier {
                 SUPPORT_ID,
                 build(context, SUPPORT_ID, "문의에 답이 왔어요. 더보기 › 도움·문의에서 볼 수 있어요", OpenTarget.HELP)
             )
-    }
-
-    /** N5i 이 폰의 약 알람이 꺼졌음(다른 폰으로 옮김 · 탈퇴 · 운영팀). 누르면 앱이 까닭 화면(O00r · O00e)으로 연다 */
-    fun released(context: Context, reason: String?) {
-        channel(context)
-        val (title, body) = ReleaseRules.notice(reason)
-        context.getSystemService(NotificationManager::class.java)
-            .notify(RELEASED_ID, build(context, RELEASED_ID, "$title\n$body"))
-    }
-
-    fun clearReleased(context: Context) {
-        context.getSystemService(NotificationManager::class.java).cancel(RELEASED_ID)
     }
 
     private fun build(

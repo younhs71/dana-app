@@ -5,7 +5,6 @@ import com.yoonmaru.dana.BuildConfig
 import com.yoonmaru.dana.bridge.Bridge
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.sync.LocalStore
-import com.yoonmaru.dana.sync.PhoneWipe
 import com.yoonmaru.dana.sync.TokenLoss
 import com.yoonmaru.dana.update.WebUpdater
 import java.io.IOException
@@ -16,9 +15,9 @@ import org.json.JSONObject
 /**
  * 네이티브가 직접 서버를 부르는 경우는 셋뿐이다(12/5 결정: 화면의 API 호출은 React fetch가 한다).
  * 1) 기기 등록·토큰 받기(401이면 /v1/me로 까닭을 한 번 확인) 2) 화면 묶음 확인(/v1/app/version) 3) 앱이 닫혀 있을 때의 동기화(/v1/sync, 뒤에 더함).
- * 여기에 풀린 폰의 마지막 올리기(/v1/devices/handover, WDR-1)가 하나 더 있다. 이들은 경로가 고정이라 API가 늘어나도 이 파일은 바뀌지 않는다.
+ * 이 셋은 경로가 고정이라 API가 늘어나도 이 파일은 바뀌지 않는다.
  */
-class NativeHttp(val context: Context) {
+class NativeHttp(private val context: Context) {
     data class Result(val status: Int, val body: String)
 
     private val tokens = TokenStore(context)
@@ -34,14 +33,13 @@ class NativeHttp(val context: Context) {
         val now = tokens.get()
         if (now != null && (!refresh || (stale != null && now != stale))) return now
         // IDN-2(C1): 401을 받은 토큰이면 왜 거절됐는지 먼저 본다. 아직 쓸 수 있으면(엇갈린 401) 그대로 쓰고,
-        // 서버가 이 폰을 풀었으면(DEV0003) 까닭과 옛 열쇠를 따로 적어 두고(PhoneWipe) 새로 시작한다. 그 밖(토큰 없음 · 모르는 기기)은 '분실'
+        // 서버가 이 폰을 풀었으면(DEV0003) 지금처럼 새로 시작한다. 그 밖(토큰 없음 · 모르는 기기)은 '분실'
         var revoked = false
         if (now != null) {
             // 통신이 안 되면(probe 실패) 토큰을 버리지 않는다 — 여기서 예외가 나가 다음에 다시 본다
             val probe = send("GET", "/v1/me", null, now)
             if (probe.status != 401) return now
             revoked = probe.body.contains(REVOKED)
-            if (revoked) PhoneWipe.mark(context, probe.body)
         }
         val r = send("POST", "/v1/devices", null, null)
         if (r.status != 201) throw IOException("기기 등록 실패 HTTP ${r.status}")
@@ -82,9 +80,6 @@ class NativeHttp(val context: Context) {
         val first = send(method, path, body, used)
         return if (first.status == 401) send(method, path, body, token(true, used)) else first
     }
-
-    /** 풀린 폰의 마지막 올리기: 새 열쇠가 아니라 옛 열쇠로. 401이어도 새 기기를 받지 않는다 */
-    fun handover(oldToken: String, body: String): Result = send("POST", "/v1/devices/handover", body, oldToken)
 
     private fun send(method: String, path: String, body: String?, token: String?): Result {
         val c = (URL(BuildConfig.SERVER_URL.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {

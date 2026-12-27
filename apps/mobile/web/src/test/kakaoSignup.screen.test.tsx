@@ -142,7 +142,7 @@ describe('보호자 초대 부탁(OGWk)', () => {
 })
 
 describe('쓰던 기록 불러오기(O03g)', () => {
-  it('UT-O03g-K01: 카카오가 처음 골라짐 · 기록이 없으면 만들지 않고 다른 쪽을 권함', async () => {
+  it('UT-O03g-K01 · UT-WDR-O03gn-02 · UT-WDR-O03gk-02: 카카오가 처음 골라짐 · 기록이 없으면 만들지 않고 다른 쪽을 권함', async () => {
     const a = fake()
     const { ctx } = await start(a)
     await intro('O03-move', 'O03-next')

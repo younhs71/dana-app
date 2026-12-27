@@ -140,7 +140,7 @@ describe('환자 회원 가입(OP5a)', () => {
     await waitFor(() => expect(at()).toBe('OP11'))
     expect((await ctx.store.select('person', {})).length).toBe(1)
   })
-  it('쓰던 기록이 있는 계정이면 이전 폰이 없어도 한 번 확인하고(O03r), 취소하면 적은 것이 그대로', async () => {
+  it('UT-WDR-O03r-04: 쓰던 기록이 있는 계정이면 이전 폰이 없어도 한 번 확인하고(O03r), 취소하면 적은 것이 그대로', async () => {
     const a = fake({ ...REC, old_phone: null })
     const { ctx } = await start(a)
     await toOP5a()
@@ -193,7 +193,7 @@ describe('보호자 가입(OG1 · OGW)', () => {
     expect(screen.getByRole('alert').textContent).toBe('아직 온 초대가 없어요')
     expect(at()).toBe('OGW')
   })
-  it('IT-AC-011N: 가입 뒤 판단 — 기록 있음은 고른 칸과 상관없이 O03r, 없음은 고른 길', async () => {
+  it('IT-AC-011N · UT-WDR-O03r-03: 가입 뒤 판단 — 기록 있음은 고른 칸과 상관없이 O03r, 없음은 고른 길', async () => {
     const a = fake(REC)
     const { onDone } = await start(a)
     await toOG1()
@@ -303,7 +303,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(a.link).not.toHaveBeenCalled()
   })
-  it('UT-WDR-O03r2-01: 로그인으로 온 사람은 찾은 기록과 주의 넷(O03r2g)을 보고, 누르기 전에는 아무것도 붙지 않는다', async () => {
+  it('UT-WDR-O03r2g-02: 로그인으로 온 사람은 찾은 기록과 주의 넷(O03r2g)을 보고, 누르기 전에는 아무것도 붙지 않는다', async () => {
     const a = fake({
       ...REC,
       med_count: 2,
@@ -324,7 +324,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await tap('O03r2g-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
   })
-  it('UT-WDR-O03r-01 · D-1226-26: 가입하다 찾으면 늘 묻는다(O03r). 기종 · 약 수를 모르는 서버면 그 말만 뺀다', async () => {
+  it('UT-WDR-O03r-02 · D-1226-26: 가입하다 찾으면 늘 묻는다(O03r). 기종 · 약 수를 모르는 서버면 그 말만 뺀다', async () => {
     await start(fake({ ...REC, old_phone: null, same_phone: true }))
     await toOG1Join()
     expect(at()).toBe('O03r')
@@ -344,7 +344,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(a.restore).toHaveBeenCalledTimes(2)
   })
-  it('같은 폰에 앱을 다시 깐 사람은 묻지 않고 바로 불러온다. 이전 폰을 모르면 한 번 묻는다', async () => {
+  it('UT-WDR-O03g-02: 같은 폰에 앱을 다시 깐 사람은 묻지 않고 바로 불러온다. 이전 폰을 모르면 한 번 묻는다', async () => {
     const { onDone } = await start(fake({ ...REC, old_phone: null, same_phone: true }))
     await toO03g()
     await tap('O03g-next')
@@ -355,7 +355,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await tap('O03g-next')
     expect(at()).toBe('O03r2g')
   })
-  it('UT-WDR-O03r2-02: 카카오 비밀번호를 다시 확인해야 하면 그 토큰과 함께 보내고, 창을 닫으면 그대로 남는다', async () => {
+  it('UT-WDR-O03r2-03: 카카오 비밀번호를 다시 확인해야 하면 그 토큰과 함께 보내고, 창을 닫으면 그대로 남는다', async () => {
     const reauth = vi.fn<Account['reauth']>().mockResolvedValueOnce({ token: null, reason: 'cancel' })
     reauth.mockResolvedValue({ token: 'again', reason: null })
     const a = fake({ ...REC, reauth: true }, { reauth })
@@ -383,7 +383,7 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await tap('O03-next')
     expect(at()).toBe('OP1s')
   })
-  it('UT-WDR-O03b-01: 새로 가입하기 → 환자는 약보다 가입이 먼저, 끝에서 다시 묻지 않고 사람도 하나뿐. 아이 폰은 O03a', async () => {
+  it('UT-WDR-O03b-02 · 03: 새로 가입하기 → 환자는 약보다 가입이 먼저, 끝에서 다시 묻지 않고 사람도 하나뿐. 아이 폰은 O03a', async () => {
     const a = fake()
     const { ctx } = await start(a)
     await toO03g()

@@ -223,7 +223,7 @@ describe('초대 코드(OGC)', () => {
     expect((screen.getByTestId('OGC-next') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('UT-O03a-V05: O03 "기존 사용자이신가요?" → O03g → "이전 폰 연결하기" O03a, "이전 폰이 없어요" → O03b', async () => {
+  it('UT-O03a-V05 · UT-WDR-O03a-02: O03 "기존 사용자이신가요?" → O03g → "이전 폰 연결하기" O03a, "이전 폰이 없어요" → O03b', async () => {
     await toO03()
     await tap('O03-move')
     await tap('O03-next')
@@ -254,7 +254,7 @@ describe('초대 코드(OGC)', () => {
     expect(at()).toBe('O00')
   })
 
-  it('UT-WDR-O00r-01 · IT-WDR-O00r-01: 까닭마다 글이 다르고, 계정으로 이어받았을 때만 비밀번호 줄', () => {
+  it('IT-WDR-O00r-02: 까닭마다 글이 다르고, 계정으로 이어받았을 때만 비밀번호 줄', () => {
     const show = (why: Released) => {
       document.body.innerHTML = ''
       renderWith(<Onboarding onDone={vi.fn()} revoked={why} />)
