@@ -33,7 +33,8 @@ def test_settings_block_defaults(client):
     assert s["transfer_hours"] == 24
     assert s["snooze_choices"] == [10, 20, 30, 60]
     assert (s["evening_hour"], s["pre_mins_choices"], s["phone_keep_days"]) == (20, [5, 10, 15, 30], 90)
-    assert set(s) == set(knobs.KNOBS)
+    assert set(s) == {key for key, k in knobs.KNOBS.items() if k.app}
+    assert not [key for key in s if key.startswith("cm_")]  # 닫힌 모임의 값은 앱에 보내지 않는다
 
 
 def test_settings_follow_admin_value_and_fall_back(client):
@@ -138,7 +139,7 @@ def test_app_defaults_match_registry():
     app: dict[str, str] = {}
     for m in re.finditer(r"^\s*([a-z_]+):\s*(\[[\d,\s]+\]|\d+)", block, re.M):
         app[m.group(1)] = re.sub(r"[\[\]\s]", "", m.group(2))
-    live = knobs.KNOBS
+    live = {key: k for key, k in knobs.KNOBS.items() if k.app}
     assert set(app) == set(live)
     for key, k in live.items():
         want = ",".join(map(str, k.default)) if isinstance(k.default, tuple) else str(k.default)

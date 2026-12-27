@@ -107,6 +107,11 @@ await context.route('**/admin/api/config', (r) => answer(r, ops.config))
 await context.route('**/admin/api/messages', (r) => answer(r, ops.messages))
 await context.route('**/admin/api/notices', (r) => answer(r, ops.notices))
 await context.route('**/admin/api/banners', (r) => answer(r, ops.banners))
+// COM-1 모임: 병 목록(CMA3) · 금칙어와 설정값(CMA8). 병 이름은 모두 자리 표시
+const com = JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/community.json'), 'utf8'))
+await context.route('**/admin/api/community/**', (r) =>
+  answer(r, r.request().url().endsWith('/conditions') ? com.lists : com.guard),
+)
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date(FIXED_NOW))
 const errors = []
@@ -222,6 +227,12 @@ await page.getByLabel('중요(소식 방 한 줄 + 알림)').check()
 await shot('N13')
 await open('/banners', '1 · 고치기')
 await shot('N14')
+await open('/community', '병 고르기 묶음')
+await page.getByRole('button', { name: '[병 이름 2]' }).click()
+await shot('CMA3')
+await open('/community/guard', '시험해 보기')
+await page.getByText('[낱말 1]').waitFor({ timeout: 5000 })
+await shot('CMA8')
 
 await browser.close()
 console.log(`관리자 캡처 ${shots.length}장: ${shots.join(' ')}`)

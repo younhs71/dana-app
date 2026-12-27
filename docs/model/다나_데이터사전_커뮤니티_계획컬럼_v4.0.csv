@@ -1,79 +1,4 @@
 ﻿표,칸,뜻·제약,형식,보호,묶음,상태
-cm_cond_group,id,PK,uuid,-,COM-1,계획
-cm_cond_group,band,kid/adult/elder,text,-,COM-1,계획
-cm_cond_group,section,care/body(치료 상황 · 아픈 곳),text,-,COM-1,계획
-cm_cond_group,name,,text,-,COM-1,계획
-cm_cond_group,hint,비움 가능,text,-,COM-1,계획
-cm_cond_group,ask,none/care/late 함께 묻는 것,text,-,COM-1,계획
-cm_cond_group,ord,,smallint,-,COM-1,계획
-cm_cond_group,published,,boolean,-,COM-1,계획
-cm_condition,id,PK,uuid,-,COM-1,계획
-cm_condition,name,유일,text,-,COM-1,계획
-cm_condition,published,,boolean,-,COM-1,계획
-cm_condition,merged_into,FK cm_condition.id 비움 가능,uuid,-,COM-1,계획
-cm_condition_group,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
-cm_condition_group,cond_group_id,FK cm_cond_group.id,uuid,-,COM-1,계획
-cm_condition_group,ord,,smallint,-,COM-1,계획
-cm_condition_alias,id,PK,uuid,-,COM-1,계획
-cm_condition_alias,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
-cm_condition_alias,alias,,text,-,COM-1,계획
-cm_condition_alias,alias_key,띄어쓰기 · 대소문자 없앤 값,text,-,COM-1,계획
-cm_board,id,PK,uuid,-,COM-1,계획
-cm_board,name,,text,-,COM-1,계획
-cm_board_condition,board_id,FK cm_board.id,uuid,-,COM-1,계획
-cm_board_condition,condition_id,FK cm_condition.id,uuid,-,COM-1,계획
-cm_board_condition,care,any/active/after 치료 중 · 마침,text,-,COM-1,계획
-cm_group,id,PK,uuid,-,COM-1,계획
-cm_group,board_id,FK cm_board.id,uuid,-,COM-1,계획
-cm_group,kind,patient/family/peer,text,-,COM-1,계획
-cm_group,age_band,adult/teen/kid,text,-,COM-1,계획
-cm_group,name,,text,-,COM-1,계획
-cm_group,status,ready/open/closed,text,-,COM-1,계획
-cm_group,opened_at,,timestamptz,-,COM-1,계획
-cm_room,id,PK,uuid,-,COM-1,계획
-cm_room,group_id,FK cm_group.id,uuid,-,COM-1,계획
-cm_room,ord,,smallint,-,COM-1,계획
-cm_room,status,open/paused/closed,text,-,COM-1,계획
-cm_room,active_max,비움 = 설정값,smallint,-,COM-1,계획
-cm_room,total_max,비움 = 설정값,smallint,-,COM-1,계획
-cm_room,paused_until,,timestamptz,-,COM-1,계획
-cm_profile,id,PK,uuid,-,COM-1,계획
-cm_profile,person_id,FK person.id 유일,uuid,T,COM-1,계획
-cm_profile,nickname,E,bytea,E,COM-1,계획
-cm_profile,nickname_hash,유일,text,H,COM-1,계획
-cm_profile,avatar,고른 값만,jsonb,-,COM-1,계획
-cm_profile,intro,E,bytea,E,COM-1,계획
-cm_profile,shown_condition,비움 가능,bytea,E,COM-1,계획
-cm_profile,shown_stage,비움 가능,bytea,E,COM-1,계획
-cm_profile,shown_since,비움 가능,bytea,E,COM-1,계획
-cm_profile,shown_age,비움 가능,bytea,E,COM-1,계획
-cm_profile,renamed_at,,timestamptz,-,COM-1,계획
-cm_member,id,PK,uuid,-,COM-1,계획
-cm_member,group_id,FK cm_group.id,uuid,-,COM-1,계획
-cm_member,person_id,FK person.id,uuid,T,COM-1,계획
-cm_member,role,patient/family,text,-,COM-1,계획
-cm_member,status,active/muted/removed/banned/left,text,-,COM-1,계획
-cm_member,room_id,FK cm_room.id 비움 = 기다림,uuid,-,COM-1,계획
-cm_member,wait_at,,timestamptz,-,COM-1,계획
-cm_member,joined_at,,timestamptz,-,COM-1,계획
-cm_member,last_seen_at,,timestamptz,-,COM-1,계획
-cm_member,last_spoke_at,,timestamptz,-,COM-1,계획
-cm_member,last_read_at,,timestamptz,-,COM-1,계획
-cm_member,return_date,,date,-,COM-1,계획
-cm_member,notify,,boolean,-,COM-1,계획
-cm_request,id,PK,uuid,-,COM-1,계획
-cm_request,person_id,FK person.id,uuid,T,COM-1,계획
-cm_request,condition_id,비움 가능,uuid,-,COM-1,계획
-cm_request,typed_name,비움 가능,bytea,E,COM-1,계획
-cm_request,role,patient/family,text,-,COM-1,계획
-cm_request,status,waiting/opened/withdrawn,text,-,COM-1,계획
-cm_request,answered_at,,timestamptz,-,COM-1,계획
-cm_consent,id,PK,uuid,-,COM-1,계획
-cm_consent,person_id,FK person.id,uuid,T,COM-1,계획
-cm_consent,group_id,FK cm_group.id,uuid,-,COM-1,계획
-cm_consent,text_version,,text,-,COM-1,계획
-cm_consent,action,agree/withdraw,text,-,COM-1,계획
-cm_consent,at,,timestamptz,-,COM-1,계획
 cm_message,id,PK,uuid,-,COM-3,계획
 cm_message,room_id,FK cm_room.id,uuid,-,COM-3,계획
 cm_message,person_id,FK person.id 비움 = 운영팀 · 안내,uuid,T,COM-3,계획
@@ -178,10 +103,6 @@ cm_ban,id,PK,uuid,-,COM-5,계획
 cm_ban,account_hash,유일,text,H,COM-5,계획
 cm_ban,case_reason,,text,-,COM-5,계획
 cm_ban,expires_at,,timestamptz,-,COM-5,계획
-cm_word,id,PK,uuid,-,COM-1,계획
-cm_word,kind,block/care/urgent,text,-,COM-1,계획
-cm_word,word,,text,-,COM-1,계획
-cm_word,word_key,,text,-,COM-1,계획
 cm_signal,id,PK,uuid,-,COM-5,계획
 cm_signal,person_id,FK person.id 비움 가능,uuid,T,COM-5,계획
 cm_signal,room_id,비움 가능,uuid,-,COM-5,계획

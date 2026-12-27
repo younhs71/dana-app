@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+// UT-CMA3-01 · UT-CMA8-01 · UT-CMA8-02(화면 쪽): 병 목록 고치기 · 합치기 · 모임 열기 · 스위치 · 시험해 보기
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import fx from '../../../tests/fixtures/community.json'
+import { Shell } from '../../shell/Shell'
+
+type Call = { url: string; method: string; body: Record<string, unknown> | null }
+
+function server(over: (c: Call) => unknown = () => undefined) {
+  const calls: Call[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const c = {
+      url: String(input).replace('/admin/api', ''),
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    }
+    calls.push(c)
+    const body =
+      over(c) ??
+      (c.url === '/me'
+        ? { alias: '운영자 A', role: 'ops', role_word: '기술운영' }
+        : /guard|words|settings/.test(c.url)
+          ? fx.guard
+          : fx.lists)
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
+  })
+  return calls
+}
+const at = (path: string) => window.history.replaceState(null, '', path)
+const last = (calls: Call[]) => calls[calls.length - 1]
+
+describe('모임 화면(COM-1)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('UT-CMA3-01 병 이름을 고치고 숨기고 합친다', async () => {
+    const calls = server()
+    at('/community')
+    render(<Shell />)
+    fireEvent.click(await screen.findByRole('button', { name: '[병 이름 1]' }))
+    const edit = screen.getByLabelText('고치기')
+    fireEvent.change(within(edit).getByLabelText('병 이름'), { target: { value: '[새 이름 1]' } })
+    fireEvent.change(within(edit).getByLabelText(/찾는 말/), { target: { value: '[별명 1], , [별명 9]' } })
+    fireEvent.click(within(edit).getByText('저장'))
+    await screen.findByText(/저장했어요/)
+    expect(last(calls)).toMatchObject({
+      url: '/community/conditions/c1',
+      method: 'PUT',
+      body: { name: '[새 이름 1]', aliases: ['[별명 1]', '[별명 9]'], group_ids: ['g1', 'g2'], published: true },
+    })
+    // 합치기는 까닭을 적어야 눌린다
+    fireEvent.change(within(edit).getByLabelText('다른 병 이름과 합치기'), { target: { value: 'c2' } })
+    const merge = within(edit).getByRole('button', { name: '합치기' }) as HTMLButtonElement
+    expect(merge.disabled).toBe(true)
+    fireEvent.click(within(edit).getByText('같은 병'))
+    fireEvent.click(merge)
+    await screen.findByText('합쳤어요.')
+    expect(last(calls)).toMatchObject({
+      url: '/community/conditions/c1/merge',
+      body: { into: 'c2', reason: '같은 병' },
+    })
+  })
+
+  it('찾기는 찾는 말로도 되고, 합친 병은 고칠 수 없다', async () => {
+    server()
+    at('/community')
+    render(<Shell />)
+    await screen.findByRole('button', { name: '[병 이름 1]' })
+    expect(screen.queryByRole('button', { name: '[옛 병 이름]' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('병 이름 · 찾는 말로 찾기'), { target: { value: '별명2' } })
+    expect(screen.queryByRole('button', { name: '[병 이름 1]' })).toBeNull()
+    expect(screen.getByRole('button', { name: '[병 이름 2]' })).toBeTruthy()
+  })
+
+  it('모임이 보일 병: 묶음을 한꺼번에 넣고 두 모임을 연다', async () => {
+    const calls = server()
+    at('/community')
+    render(<Shell />)
+    fireEvent.click(await screen.findByRole('button', { name: '모임이 보일 병' }))
+    fireEvent.click(screen.getByRole('button', { name: '[큰 묶음 2]' }))
+    fireEvent.change(screen.getByLabelText('묶음의 병을 한꺼번에 넣기'), { target: { value: 'g1' } })
+    expect(screen.getByText('보일 병 2개')).toBeTruthy()
+    // 저장하기 전에는 열 수 없다
+    expect(screen.queryByText('환우 모임 · 환우 가족 모임 열기')).toBeNull()
+    fireEvent.click(screen.getByText('저장'))
+    await screen.findByText('저장했어요.')
+    expect(last(calls).body?.conditions).toHaveLength(2)
+    fireEvent.click(screen.getByText('시범 모임'))
+    fireEvent.click(screen.getByText('환우 모임 · 환우 가족 모임 열기'))
+    await screen.findByText('두 모임을 열었어요.')
+    expect(last(calls)).toMatchObject({ url: '/community/boards/b2/open', body: { reason: '시범 모임' } })
+  })
+
+  it('csv는 무엇이 더해지는지 먼저 보여 준다', async () => {
+    const result = { rows: 3, groups: 1, conditions: 2, links: 3, aliases: 4 }
+    const calls = server((c) => (c.url.endsWith('/import') ? { result, ...fx.lists } : undefined))
+    at('/community')
+    render(<Shell />)
+    fireEvent.click(await screen.findByText('csv 올리기'))
+    const f = new File(['나이대,구분'], 'a.csv', { type: 'text/csv' })
+    fireEvent.change(screen.getByLabelText('csv 파일'), { target: { files: [f] } })
+    await screen.findByText(/3줄을 읽었어요. 새 묶음 1개/)
+    expect(last(calls).body).toEqual({ csv: '나이대,구분', dry_run: true })
+    fireEvent.click(screen.getByText('더하기'))
+    await screen.findByText('올렸어요.')
+    expect(last(calls).body?.dry_run).toBe(false)
+  })
+
+  it('UT-CMA8-01 스위치는 법률 검토 확인과 까닭이 있어야 켜진다', async () => {
+    const calls = server()
+    at('/community/guard')
+    render(<Shell />)
+    const box = await screen.findByLabelText('스위치')
+    fireEvent.click((await within(box).findAllByText('켜기'))[0])
+    const edit = screen.getByLabelText('모임 열기 고치기')
+    const on = within(edit).getByRole('button', { name: '켜기' }) as HTMLButtonElement
+    fireEvent.change(within(edit).getByLabelText('이유 (필수)'), { target: { value: '시범' } })
+    expect(on.disabled).toBe(true)
+    fireEvent.click(within(edit).getByRole('checkbox'))
+    fireEvent.click(on)
+    await waitFor(() => expect(last(calls).url).toBe('/community/settings/cm_open'))
+    expect(last(calls).body).toEqual({ value: 1, reason: '시범', confirm: true, legal: true })
+  })
+
+  it('UT-CMA8-02 시험해 보기는 걸린 까닭만 보여 준다', async () => {
+    const calls = server((c) =>
+      c.url === '/community/words/try' ? { hits: [{ kind: 'block', by: 'phone', word: '' }] } : undefined,
+    )
+    at('/community/guard')
+    render(<Shell />)
+    fireEvent.change(await screen.findByLabelText('시험할 글'), { target: { value: '아무 글' } })
+    fireEvent.click(screen.getByText('시험'))
+    expect(await screen.findByText('보낼 수 없는 글이에요')).toBeTruthy()
+    expect(screen.getByText('막기 · 전화번호 모양')).toBeTruthy()
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(1)
+  })
+})

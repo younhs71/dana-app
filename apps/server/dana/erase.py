@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from . import crypto, errors, knobs, record_lines, rows, support
 from .access import Actor, bypass, require_person, was_guardian
 from .alerts import _guardian_name, _name, phones_of
+from .community import erasing as cm_erasing
 from .erase_rules import DELETE, RULES
 from .models import AccountIdentity, AccountPerson, Device, PersonErase, PersonIdle, PersonPhoto
 from .schema import TABLES
@@ -198,6 +199,7 @@ def _close(db: Session, actor: Actor, person: Any, method: str, now: datetime) -
         .where(PersonPhoto.person_id == pid)
         .values(image=None, bytes_len=0, removed_at=now, updated_at=now)
     )
+    cm_erasing.hide(db, pid, now)
     after = now + timedelta(days=_erase_days(db)[0])
     db.add(
         PersonErase(
@@ -437,6 +439,7 @@ def purge(db: Session, now: datetime | None = None) -> int:
     for pid in due:
         support.purge_person(db, pid)
         db.execute(sa.delete(PersonPhoto).where(PersonPhoto.person_id == pid))
+        cm_erasing.purge(db, pid)
         for t in _person_tables():
             db.execute(t.delete().where(t.c.person_id == pid))
         db.execute(ap.delete().where(ap.c.receiver_id == pid))

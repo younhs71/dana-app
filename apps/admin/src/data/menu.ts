@@ -18,6 +18,8 @@ export const MENU: MenuItem[] = [
   { key: 'messages', label: '오류·안내 메시지', tier: 'P0·P1', path: '/messages', title: '오류 · 안내 메시지' },
   { key: 'notices', label: '공지사항', tier: 'P0', path: '/notices', title: '공지사항' },
   { key: 'banners', label: '홈·배너', tier: 'P0·P1', path: '/banners', title: '홈 · 배너' },
+  // 같은 병 모임(관리자 와이어프레임 v4.3 ⑯, COM-1): 병 목록 · 금칙어와 설정값부터
+  { key: 'community', label: '모임', tier: 'P0', path: '/community', title: '모임' },
   // 희성님 12/20: 온톨로지 '구조 그래프'(데이터 구조·약 흐름·개념·리니지·추적) — 와이어프레임에 없는 개선 메뉴
   { key: 'graph', label: '구조 그래프', tier: 'P0', path: '/graph', title: '구조 그래프' },
 ]
