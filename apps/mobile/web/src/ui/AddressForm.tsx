@@ -69,6 +69,8 @@ export function ConfirmAddress(props: {
   role: PhoneRole
   relation?: string
   alert?: AlertMode
+  /** 초대 화면에서 다시 동의한 거둔 동의(D-1220-OVW-G4) */
+  revive?: string[]
   onClose: () => void
   onSent: () => void
   /** 가입이 먼저일 때(FAM0012) */
@@ -81,7 +83,7 @@ export function ConfirmAddress(props: {
     setErr('')
     try {
       if (props.role === 'guardian_phone') {
-        await agreeToShare(app, props.person, props.givenBy)
+        await agreeToShare(app, props.person, props.givenBy, props.revive)
         await app.store.sync().catch(() => false)
       }
       await app.invites.address.create({

@@ -13,8 +13,10 @@ export async function arrive(app: App, personId: string): Promise<void> {
   // D-1226-05: 서버는 이미 이 폰을 그 사람으로 이었다. 받기 전에 앱이 꺼져도 다시 켤 때 첫 화면에 갇히지 않게 먼저 적는다
   rememberMe(personId)
   markMovePending(true)
+  // D-1226-47: 이미 켜진 허락은 건너뛴다(전체 화면 허락은 켜져 있어도 설정 화면이 열려 '잠깐만요…'에서 기다렸다)
+  const st = await app.store.alarmStatus().catch(() => null)
   for (const kind of ['notifications', 'exactAlarm', 'fullScreen'] as const)
-    await app.store.requestPermission(kind).catch(() => undefined)
+    if (st?.[kind] !== true) await app.store.requestPermission(kind).catch(() => undefined)
   await settle(app, personId, personId)
 }
 
