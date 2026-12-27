@@ -234,7 +234,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
             <tr key={d.device_id} className={d.lagging ? 'is-bad-row' : d.revoked ? 'is-off-row' : undefined}>
               {no}
               <td className="a-mono">{d.device}</td>
-              <td>{d.role_word}</td>
+              <td>{[d.role_word, d.model_name].filter(Boolean).join(' · ')}</td>
               <td className="a-mono">{d.app_version ?? '—'}</td>
               <td>{nameOf(d.app_word, d.app_version)}</td>
               <td className={d.lagging ? 'a-res is-fail' : undefined}>{hm(d.last_seen_at)}</td>
@@ -248,6 +248,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
                   <span className="a-mute-cell">
                     해제됨 {mdhm(d.revoked_at)}
                     {d.revoke_word ? ` · ${d.revoke_word}` : ''}
+                    {d.handover_done_at ? ` · 남은 기록 올림 ${mdhm(d.handover_done_at)}` : ''}
                   </span>
                 ) : d.lagging ? (
                   <Link className="a-btn a-btn-link" to={`/audit/devices/${d.device_id}`} go={go}>

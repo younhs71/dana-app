@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import errors, identity
+from .. import alerts, errors, identity
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..deps import current_device
@@ -28,6 +28,8 @@ class PreviewIn(TokenIn):
 
 class TicketIn(BaseModel):
     ticket: str = Field(min_length=20, max_length=120)
+    # 다른 폰의 기록을 이어 쓸 때 카카오 비밀번호를 다시 확인한 토큰(브리지 6판부터)
+    id_token: str | None = Field(default=None, min_length=10, max_length=4096)
 
 
 @router.get("")
@@ -103,6 +105,8 @@ def restore(
     db: Session = Depends(get_db),
 ) -> dict:
     """표 확인 → 이 폰이 그 사람 · 역할로 이어지고 같은 역할의 예전 폰은 풀린다(DEV0003)"""
-    out = identity.restore(db, actor, device, body.ticket)
+    out, phones = identity.restore(db, actor, device, body.ticket, body.id_token)
+    db.commit()
+    alerts.signal(db, phones)  # 이전 폰이 바로 알람을 끄고 까닭을 보이게(D-1226-58)
     db.commit()
     return out

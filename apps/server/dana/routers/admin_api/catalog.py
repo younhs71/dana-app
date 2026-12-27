@@ -198,6 +198,16 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("account_nudge_days", "family_requires_account", "account_invite_daily"),
     ),
+    "handover": (
+        "폰을 바꾼 뒤 이전 폰",
+        "이어받아 풀린 이전 폰이 안 보낸 기록을 다시 올려 보는 날 수(그 뒤에는 비움)와, 다른 폰의 기록을 이어 쓸 때 "
+        "카카오 비밀번호를 다시 확인한 것으로 보는 시간",
+        "O00r · O03r2",
+        "no",
+        "security",
+        "server",
+        ("handover_retry_days", "reauth_minutes"),
+    ),
     "tick": ("tick 주기", "서버 주기 작업(알림 · 밤 마감) 간격", "서버(조회만)", "no", "ops", "server", ()),
 }
 
@@ -236,6 +246,7 @@ def _setting_value(db: Session, key: str) -> str:
             f"저녁 {kv('evening_hour')}시 · 약 끝나기 {kv('med_end_days_before')}일 전"
             f" · {kv('care_horizon_days')}일 앞까지 걸어 둠"
         ),
+        "handover": f"{kv('handover_retry_days')}일 다시 올려 봄 · 다시 확인 {kv('reauth_minutes')}분",
         "phone_keep": f"{kv('phone_keep_days')}일",
         "alert_timing": (
             f"약 시각부터 {kv('on_time_window_min')}분 안 · {kv('alert_lookback_hours')}시간 지난 약은 안 알림"
@@ -616,7 +627,8 @@ APP_TEXT = {  # 앱 data/invites.ts · people.ts · transfers.ts · 화면 문�
     "FAM0008": "X3 '혼자 챙기는 사람이 있어요'",
     "FAM0009": "X3 '이미 빠진 가족이에요'",
     "DEV0002": "처음 화면으로",
-    "DEV0003": "O00r '이 폰은 로그아웃됐어요'",
+    "DEV0003": "O00r '이 폰은 로그아웃됐어요'(까닭 · 때 · 새 폰을 함께 답함)",
+    "IDN0008": "O03r2 카카오계정 창(비밀번호 다시 확인)",
     "DEV0004": "O03a '번호가 맞지 않거나 지났어요'",
     "DEV0005": "O03a '번호를 너무 많이 틀렸어요. {code_minutes}분 뒤에 다시 해 주세요'",
     "SUP0001": "X1 '도움 · 문의' 줄 숨김",

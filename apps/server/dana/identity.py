@@ -24,7 +24,7 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, history, kakao_oidc, people, phone_model, rows
+from . import appver, crypto, errors, handover, history, kakao_oidc, knobs, people, phone_model, rows
 from . import schema_spec as spec
 from .access import Actor, bypass, set_session
 from .config import settings
@@ -33,6 +33,7 @@ from .schema import TABLES
 
 GOOGLE, KAKAO = "google", "kakao"
 TICKET_MINUTES = 5  # 불러오기 표: 보여 준 사람이 맞는지 확인하는 동안만(설계 5.3 '5분 표', 기술 상수)
+REAUTH_BRIDGE = 6  # 이 브리지 판부터 앱이 카카오 비밀번호를 다시 묻는다. 옛 앱의 요청은 지금처럼 받는다
 SWITCH_NOTE = "account_switch"  # transfer.note 머리말: 사람 있는 폰이 예전 기록으로 바꾸는 표(AC2)
 _ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 
@@ -43,6 +44,7 @@ class Claims:
     email: str | None
     email_verified: bool
     provider: str = GOOGLE
+    auth_time: int | None = None  # 카카오: 인증을 마친 때(초)
 
 
 class Verifier(Protocol):
@@ -73,7 +75,8 @@ def verify_google(id_token: str) -> Claims:
 
 
 def verify_kakao(id_token: str) -> Claims:
-    return Claims(kakao_oidc.verify(id_token, _audiences(KAKAO)), None, False, KAKAO)
+    sub, at = kakao_oidc.verify(id_token, _audiences(KAKAO))
+    return Claims(sub, None, False, KAKAO, at)
 
 
 class IssuerVerifier:
@@ -87,7 +90,7 @@ class IssuerVerifier:
 
 
 class FakeVerifier:
-    """시험 전용: 'fake:<sub>:<email>'(Google) · 'fake-kakao:<sub>:'만 받는다. 운영에서는 쓰지 않는다"""
+    """시험 전용: 'fake:<sub>:<email>'(Google) · 'fake-kakao:<sub>:<인증한 때(초)>'만 받는다. 운영에서는 쓰지 않는다"""
 
     def verify(self, id_token: str) -> Claims:
         parts = id_token.split(":", 2)
@@ -95,7 +98,7 @@ class FakeVerifier:
             raise ValueError("가짜 토큰 형식")
         if parts[0] == "fake-kakao":
             _audiences(KAKAO)
-            return Claims(parts[1], None, False, KAKAO)
+            return Claims(parts[1], None, False, KAKAO, int(parts[2]) if parts[2] else None)
         _audiences(GOOGLE)
         return Claims(parts[1], parts[2] or None, True)
 
@@ -212,6 +215,50 @@ def role_of(db: Session, person_id: str) -> str:
     """새 폰이 붙을 폰 역할(device.role) = 그 사람이 마지막으로 쓰던 폰의 역할. 폰 줄이 없으면 guardian_phone"""
     dev = _last_device(db, person_id, live=False)
     return str(dev.role) if dev is not None and dev.role else "guardian_phone"
+
+
+def _med_count(db: Session, person_id: str) -> int:
+    """예전 기록의 약 수(보호자면 챙기는 환자의 약). X7e '지워질 약'과 같은 셈"""
+    m = TABLES["medication"]
+    with bypass(db):
+        target = _cared(db, person_id) or person_id
+        q = sa.select(sa.func.count()).select_from(m).where(m.c.person_id == target, m.c.deleted_at.is_(None))
+        return int(db.execute(q).scalar() or 0)
+
+
+def _same_phone(db: Session, last: Device | None, device: Device) -> bool:
+    """쓰던 폰에서 앱을 다시 깐 것으로 보는가: 기종이 같고, 이 폰이 새로 등록된 뒤로 앞 기기가 닿은 적이 없다.
+    모르면 False(한 번 더 묻는 쪽)"""
+    if last is None or not last.phone_model or not device.phone_model:
+        return False
+    seen = last.last_seen_at or last.created_at
+    names = phone_model.name_of(db, last.phone_model), phone_model.name_of(db, device.phone_model)
+    return names[0] == names[1] and rows._aware(seen) <= rows._aware(device.created_at)
+
+
+def _phone(db: Session, dev: Device | None) -> dict | None:
+    if dev is None:
+        return None
+    return {
+        "name": phone_model.name_of(db, dev.phone_model),
+        "last_seen_at": rows.to_json("timestamptz", dev.last_seen_at) if dev.last_seen_at else None,
+        "app_version": dev.app_version,
+    }
+
+
+def _needs_reauth(db: Session, device: Device, ident: AccountIdentity | None) -> bool:
+    ver = appver.parse(device.app_version)
+    return ident is not None and ident.provider == KAKAO and ver is not None and ver.bridge >= REAUTH_BRIDGE
+
+
+def _reauthed(db: Session, ident: AccountIdentity, id_token: str | None) -> bool:
+    """같은 카카오 계정으로 방금(reauth_minutes) 다시 확인한 토큰인가"""
+    if not id_token:
+        return False
+    claims = check(id_token)
+    if subject_hash(claims) != ident.subject_hash or claims.auth_time is None:
+        return False
+    return rows.now().timestamp() - claims.auth_time <= knobs.value(db, "reauth_minutes") * 60
 
 
 def _cared(db: Session, person_id: str) -> str | None:
@@ -462,6 +509,7 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
     role = role_of(db, pid)
     as_ = who(db, pid)
     old = _last_device(db, pid, live=True)
+    last = old or _last_device(db, pid, live=False)
     now = rows.now()
     # 같은 폰이 다시 물으면 앞 표는 닫는다(표는 이 폰에서만 · 한 번 · 5분)
     db.execute(
@@ -497,22 +545,23 @@ def preview(db: Session, actor: Actor, device: Device, id_token: str, *, switch:
         "family_count": _family_count(db, pid),
         "last_saved_at": rows.to_json("timestamptz", saved) if saved else None,
         # O03r '이 폰에서 계속 쓸까요?': 예전 폰이 살아 있으면 이름(기종) · 마지막 사용 · 판. 기종을 모르면 name은 None
-        "old_phone": (
-            {
-                "name": phone_model.name_of(db, old.phone_model),
-                "last_seen_at": rows.to_json("timestamptz", old.last_seen_at) if old.last_seen_at else None,
-                "app_version": old.app_version,
-            }
-            if old is not None
-            else None
-        ),
+        "old_phone": _phone(db, old),
+        # 이미 풀렸거나 앱을 지운 폰도 보여 준다: 이어 쓸지는 늘 묻는다(D-1226-57)
+        "last_phone": _phone(db, last),
+        "med_count": _med_count(db, pid),
+        "same_phone": _same_phone(db, last, device),
+        "reauth": not me and _needs_reauth(db, device, ident) and not _same_phone(db, last, device),
         "email_hint": mask_email(claims.email),
     }
 
 
-def restore(db: Session, actor: Actor, device: Device, ticket: str) -> dict:
+def restore(
+    db: Session, actor: Actor, device: Device, ticket: str, id_token: str | None = None
+) -> tuple[dict, list[tuple[str, str]]]:
     """POST /v1/identity/restore: 표 확인 → 이 폰을 그 사람 · 역할로 잇고 같은 역할의 예전 폰은 푼다.
-    이후는 옮기기와 같다(폰이 pull · 허락 · 알람 다시 걸기)."""
+    이후는 옮기기와 같다(폰이 pull · 허락 · 알람 다시 걸기).
+    다른 폰의 기록이면 새 앱은 카카오를 다시 확인한 id_token을 함께 보낸다(FR-PLT-020, 아니면 IDN0008).
+    (답, 커밋 뒤 신호 보낼 이전 폰)을 돌려준다"""
     now = rows.now()
     t = db.scalar(
         sa.select(Transfer).where(
@@ -537,6 +586,12 @@ def restore(db: Session, actor: Actor, device: Device, ticket: str) -> dict:
     ap = _live_link_of_person(db, pid)
     if ap is None:  # 표를 받은 뒤 끊겼다
         raise errors.fail(errors.IDN_NO_RECORD)
+    ident = _identity_of_account(db, ap.account_id)
+    same = _same_phone(db, _last_device(db, pid, live=True) or _last_device(db, pid, live=False), device)
+    # AC2(이미 쓰던 폰의 '예전 기록으로 가기')는 WDR-3에서 함께 바꾼다
+    ask = not me and not same and _needs_reauth(db, device, ident)
+    if ask and not (ident and _reauthed(db, ident, id_token)):
+        raise errors.fail(errors.IDN_REAUTH)
     role = role_of(db, pid)
     actor.person_id = pid
     set_session(db, person_ids={pid}, me=pid, device=actor.device_id)
@@ -555,14 +610,12 @@ def restore(db: Session, actor: Actor, device: Device, ticket: str) -> dict:
     src = db.get(Device, t.from_device_id) if t.from_device_id else (olds[0] if olds else None)
     if src is not None:
         _copy_setting(db, str(src.id), str(device.id), pid)
-    for old in olds:
-        old.revoked_at = now
-        old.revoke_reason = "account"
-        old.push_token = None
+    phones = handover.release(db, list(olds), "account", now)
     t.status = "used"
     t.used_at = now
-    ident = _identity_of_account(db, ap.account_id)
     if ident is not None:
         ident.last_auth_at = now
+    if not same:  # 앱을 다시 깐 같은 폰은 '새 폰'이 아니다
+        handover.family_line(db, pid, str(device.id), str(t.id))
     history.trace(db, f"identity:{ap.account_id}", "identity_restore", device_id=actor.device_id, ref=f"{len(olds)}")
-    return {"person_id": pid, "role": role, "released": len(olds)}
+    return {"person_id": pid, "role": role, "released": len(olds)}, phones

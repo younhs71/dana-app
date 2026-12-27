@@ -63,6 +63,8 @@ class Device(Base):
     # F-03: 왜 풀렸나 admin(운영자) / transfer(새 폰으로 옮김) / erase(모두 지우기) /
     # account(Google 계정으로 새 폰이 이어받음, 0057). 풀린 폰은 DEV0003을 받는다
     revoke_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # 0070: 이어받아 풀린 폰이 안 보낸 기록을 마지막으로 다 올린 때. 채워지면 더 받지 않는다(handover.py)
+    handover_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 앱이 보내는 판 머리글(X-Dana-App) 그대로. 누가 어느 판을 쓰는지 운영 확인용
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # O03r '이전 폰' 이름의 바탕: User-Agent의 기종 코드(0062, 사람이 지은 이름 아님)
@@ -483,6 +485,8 @@ class EventTrace(Base):
     ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # D1: 보호자 알림이 '예정 + 간격'보다 늦게 나간 분(tick 20분마다라 최대 20분 안팎)
     late_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 0070: 가입 · 불러오기 · 탈퇴 때의 폰 기종 코드(identity:… 사건만)
+    phone_model: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class HouseholdAlias(Base):

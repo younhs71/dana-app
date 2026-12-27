@@ -31,8 +31,8 @@ _UUID = re.compile(r"\b([0-9a-f]{8})-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-
 COLS: dict[str, str] = {
     "person": "id relation phone_kind time_zone created_at created_by updated_at deleted_at",
     "care_link": "id person_id guardian_id permission created_at updated_at updated_by deleted_at",
-    "device": "id person_id role app_version last_seen_at last_pull_seq last_pull_at code_fail_count "
-    "created_at revoked_at revoke_reason",
+    "device": "id person_id role app_version phone_model last_seen_at last_pull_seq last_pull_at code_fail_count "
+    "created_at revoked_at revoke_reason handover_done_at",
     "invite": "id person_id kind role permission via status link_expires_at code_expires_at opened_at used_at "
     "used_device accepted_person accepted_provider confirmed_at alert_mode other_person pick_person kept_person "
     "created_by created_at updated_at updated_device deleted_at",
@@ -52,7 +52,7 @@ COLS: dict[str, str] = {
     "device_setting": "device_id quiet_start quiet_end sound fullscreen_alarm night_close_on night_close_time "
     "pre_alarm on_time ask_again body_ask updated_at",
     "push_log": "at device_id kind ok reason event_id",
-    "event_trace": "at event_id step device_id result ref late_min",
+    "event_trace": "at event_id step device_id phone_model result ref late_min",
     "chat_room": "id person_id kind created_at deleted_at",
     "chat_message": "id person_id room_id sender_kind sender_id kind scenario_code subject_key state answer_type "
     "expires_at sent_at created_at updated_at updated_device deleted_at",

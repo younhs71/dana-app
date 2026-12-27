@@ -26,6 +26,8 @@ export type DeviceRow = {
   device: string
   person: string
   role_word: string
+  /** 폰 기종 이름(코드만 알면 코드, 모르면 빈 값) */
+  model_name?: string | null
   app_version: string | null
   app_word: string | null
   last_seen_at: string | null
@@ -37,6 +39,8 @@ export type DeviceRow = {
   revoked_at: string | null
   revoke_reason: string | null
   revoke_word: string | null
+  /** 이어받아 풀린 폰이 안 보낸 기록을 다 올린 때 */
+  handover_done_at?: string | null
   lagging: boolean
 }
 

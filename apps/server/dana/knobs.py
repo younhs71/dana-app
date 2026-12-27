@@ -96,6 +96,9 @@ KNOBS: dict[str, Knob] = {
         _k("account_nudge_days", "계정 연결 다시 안내", "일", 7, 0, 30),
         _k("family_requires_account", "가족 연결에 계정 필요(0 끔 · 1 켬)", "끔/켬", 0, 0, 1),
         _k("account_invite_daily", "Google 주소 초대 하루 한도", "건", 5, 1, 20),
+        # 탈퇴 · 폰 이전 WDR-1(데이터 사전 v4.41)
+        _k("handover_retry_days", "이전 폰의 안 보낸 기록 다시 올려 보기", "일", 7, 1, 30),
+        _k("reauth_minutes", "비밀번호를 다시 확인한 것으로 보는 시간", "분", 5, 1, 30),
         # S4 폰 값(데이터 사전 v4.27). 약 알람이 빠지지 않게 하한을 둔다
         _k("late_window_min", "지난 약 알림 새로 걸지 않는 한계", "분", 30, 30, 120),
         _k("later_minutes", "알림 '나중에'", "분", 10, 5, 30),

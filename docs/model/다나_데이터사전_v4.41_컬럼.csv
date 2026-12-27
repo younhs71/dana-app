@@ -46,6 +46,7 @@ device,code_fail_count,(사전 누락 보충 v4.15 — 실제 DB 대조),integer
 device,code_fail_since,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,N,,,-,alembic,있음(v4.15 보충),맞음
 device,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 device,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+device,handover_done_at,이어받아 풀린 폰이 안 보낸 기록을 마지막으로 다 올린 때(한 번 채워지면 더 받지 않음),timestamptz,N,null,,-,FR-PLT-027 · O00r,"새(v4.41, 0070)",맞음
 care_link,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
 care_link,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
 care_link,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
@@ -703,6 +704,7 @@ event_trace,at,단계 시각,timestamptz,Y,,,-,표준 7장,새,맞음
 event_trace,result,결과(ok · fail),varchar(10),Y,ok,CHECK,-,설계안 v4.2 ①-2,새,맞음
 event_trace,ref,근거(순번 · job_run · 입력 경로),varchar(80),N,,,-,설계안 v4.2 ①-2,새,맞음
 event_trace,late_min,늦은 분,integer,N,,,-,설계안 v4.2 ①-2,새,맞음
+event_trace,phone_model,가입 · 불러오기 · 탈퇴 때의 폰 기종 코드(User-Agent),varchar(40),N,null,,-,계획서 v4.1 WDR-1,"새(v4.41, 0070)",맞음
 household_alias,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-03,새,맞음
 household_alias,alias,가구 별명(H-xxx),varchar(10),Y,,UNIQUE,-,설계안 v4.2 가명 원칙,새,맞음
 household_alias,person_id,가구 기준 사람(챙김 받는 사람),uuid,Y,,"UNIQUE, FK person.id",-,설계안 v4.2 가명 원칙,새,맞음
