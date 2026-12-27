@@ -490,14 +490,41 @@ function cleanBody(text: string): string {
 // 설명 글에서 제형 끝말로 끝나 약 이름처럼 보이는 조각('필름코팅정' 오인식, '혈액')
 const JUNK = /^(필름|혈액|수급)/
 
-function findName(text: string): { name: string; end: number; start: number } | null {
-  const body = cleanBody(text)
+// D-1226-44: 긴 이름이 띄어 읽히거나 두 줄로 나뉘면 '알서방정' · '이알서방정'처럼 꼬리만 이름이 된다.
+// 앞 글자가 두 자 이하인 긴 제형 이름은 혼자서는 약 이름이 아니다
+const TAIL = /^[가-힣]{0,2}(?:서방정|장용정|연질캡슐|필름코팅정)$/
+const NAME_PART = /^(?=.*[가-힣])[가-힣A-Za-z0-9·\-+]+$/
+
+/** 꼬리 앞에 띄어 읽힌 이름 조각들을 붙인다 */
+function joinTail(text: string): string {
+  return text.replace(
+    /(^|\s)([가-힣]{0,2}(?:서방정|장용정|연질캡슐|필름코팅정))(?=[\s\d([/_]|$)/,
+    (all, lead, tail, at) => {
+      const before = text.slice(0, at).split(/\s+/).filter(Boolean)
+      const parts: string[] = []
+      while (before.length && NAME_PART.test(before[before.length - 1]) && !SKIP.test(before[before.length - 1]))
+        parts.unshift(before.pop()!)
+      return parts.length ? `${lead}\u0000${tail}` : all
+    },
+  )
+}
+
+function findName(text: string): { name: string; end: number; start: number; body: string } | null {
+  let body = cleanBody(text)
+  const marked = joinTail(body)
+  const cut = marked.indexOf('\u0000')
+  if (cut >= 0) {
+    const head = marked.slice(0, cut).trimEnd().split(/\s+/)
+    let k = head.length
+    while (k > 0 && NAME_PART.test(head[k - 1]) && !SKIP.test(head[k - 1])) k--
+    body = [...head.slice(0, k), head.slice(k).join('') + marked.slice(cut + 1)].join(' ').trim()
+  }
   for (const m of body.matchAll(NAME)) {
     const head = m[1]
     // 두 글자 이름('노액'·'나정')은 설명 글의 조각이 대부분이라 버린다
     if (SKIP.test(head) || head.length < 3 || FORMS.includes(head) || JUNK.test(head)) continue
     const start = m.index! + m[0].length - head.length
-    return { name: head.replace(/\s+/g, ' ').trim(), start, end: start + head.length }
+    return { name: head.replace(/\s+/g, ' ').trim(), start, end: start + head.length, body }
   }
   return null
 }
@@ -569,6 +596,16 @@ function inlineDose(s: string): Dose & { rest: string } {
   take(/(?:^|[\s/])(\d{1,3})\s*일(?![\s]*(?:\d|횟수|투여|분))/, (m) => {
     days = days ?? Number(m[1])
   })
+  // D-1226-43: '약 0.5정 1일 3회'처럼 '1회' · '씩' 없이 단위만 붙은 양. 읽지 않으면 1정으로 채워져
+  // 같은 약의 1정 줄과 값이 같아지고 0.5정 줄이 말없이 사라진다. 총량('206정')은 10을 넘어 걸리지 않는다
+  if (amount === null && (times !== null || days !== null)) {
+    const m = rest.match(/(?:^|\s)(½|1\/2|1\/4|\d(?:\.\d+)?)\s*(정|캡슐|포|알)(?![가-힣A-Za-z])/)
+    if (m && okAmount(num(m[1]))) {
+      amount = num(m[1])
+      unit = m[2]
+      rest = rest.replace(m[0], ' ')
+    }
+  }
   // 물약 'N mL'은 10을 넘기도 한다(시럽 15mL, D-1220-OCR3)
   if (amount !== null && !(okAmount(amount) || (/^(?:mL|ml|㎖)$/.test(unit) && amount <= 30))) amount = null
   if (times !== null && !okTimes(times)) times = null
@@ -642,7 +679,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   const found = findName(row.text)
   if (!found) return null
   const name = found.name
-  const body = cleanBody(row.text)
+  const body = found.body
   // 이름 뒤 함량(이름에 붙임). 물약의 'N mL'은 한 번 양
   const tail = body.slice(found.end)
   const strength = tail.match(STRENGTH)
@@ -696,6 +733,17 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     if (times === null && t !== undefined && okTimes(t)) times = t
     if (days === null && d !== undefined && okDays(d)) days = d
   }
+  // D-1226-43: 단위 없는 총량 칸('양 · 횟수 · 일수 · 총량'). 작은 숫자 '0.5'를 못 읽으면 1정으로 채워져 같은 약의
+  // 1정 줄과 값이 같아지고 말없이 합쳐졌다 → 일수 바로 뒤 수가 있으면 총량 ÷ (횟수 × 일수)로 1회 양을 채운다
+  let sum = total
+  if (sum === null && times !== null && days !== null && bare.length >= 3 && bare[bare.length - 2] === days) {
+    const t = bare[bare.length - 1]
+    const q = t / (times * days)
+    if (okAmount(q) && Number.isInteger(q * 4) && (amount === null || amount === q)) {
+      amount = q
+      sum = t
+    }
+  }
   // 며칠분 = 총량 ÷ (1회 양 × 하루 횟수): 며칠분을 못 읽었거나, 읽은 며칠분이 총량과 같은 수(총량을 며칠분으로 읽음)일 때
   if (total !== null && amount !== null && times !== null && amount * times !== 1) {
     const d = total / (amount * times)
@@ -713,7 +761,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     unit: unitOf(name, unit),
     times,
     days,
-    ...(total !== null ? { total } : {}),
+    ...(sum !== null ? { total: sum } : {}),
     ...(code ? { code } : {}),
     ...(when ? { when } : {}),
   }
@@ -814,6 +862,27 @@ function strengthKey(n: string): string {
 }
 
 /**
+ * D-1226-44: 이름 칸이 좁아 앞부분이 윗줄에 따로 찍힌 것. 윗줄이 이름 조각(+숫자)뿐이면 꼬리 줄에 붙인다.
+ * 숫자 칸은 두 이름 줄 가운데 높이라 숫자만 있는 줄이 사이에 끼기도 한다
+ */
+function joinWrappedNames(rows: Row[]): void {
+  const NUMS = /^(?:\s*(?:½|\d+(?:[./]\d+)?))*\s*$/
+  for (let i = 1; i < rows.length; i++) {
+    const found = findName(rows[i].text)
+    if (!found || !TAIL.test(found.name) || found.body.slice(0, found.start).trim()) continue
+    const k = i > 1 && NUMS.test(rows[i - 1].text) ? i - 2 : i - 1
+    const up = rows[k].text.match(/^([가-힣][가-힣A-Za-z0-9·\-+]{3,})((?:\s+(?:½|\d+(?:[./]\d+)?))*)$/)
+    if (!up || SKIP.test(up[1]) || findName(up[1])) continue
+    const between = k === i - 2 ? ` ${rows[i - 1].text.trim()}` : ''
+    rows[i] = {
+      text: `${up[1]}${found.body.slice(found.start)}${up[2]}${between}`,
+      pieces: rows.slice(k, i + 1).flatMap((r) => r.pieces),
+    }
+    for (let n = k; n < i; n++) rows[n] = { text: '', pieces: [] }
+  }
+}
+
+/**
  * fuzzy: 한 글자 차이까지 같은 약으로 볼까. 바로 이어 나온 약끼리는 보지 않는다
  * (안내 칸·영수증 표처럼 떨어진 곳에 다시 나온 것만 오인식으로 본다. 잇달아 적힌 '…모틴정'·'…모핀정'은 다른 약)
  */
@@ -909,6 +978,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   const rows = buildRows(lines)
     .map((r) => ({ ...r, text: r.text.replace(/\s+/g, ' ').trim() }))
     .filter((r) => r.text)
+  joinWrappedNames(rows)
   const header = findHeader(rows)
   attachNumberRows(rows, header)
   const table = findTable(rows)

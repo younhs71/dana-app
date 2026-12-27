@@ -137,7 +137,7 @@ describe('C7 대화 목록', () => {
     const p = props()
     renderWith(<ChatList {...p} />, ctx, me, me)
     await click(await screen.findByRole('button', { name: '편집' }))
-    const room = screen.getByText('나의 약과 몸').closest('button') as HTMLButtonElement
+    const room = screen.getByText('하늘이 방').closest('button') as HTMLButtonElement
     expect(room.disabled).toBe(true)
     await click(room)
     expect(p.open).not.toHaveBeenCalled()
@@ -153,7 +153,7 @@ describe('C7 대화 목록', () => {
     })
     // 받기가 끝나면 문구가 사라지므로, 받기 호출 쪽을 본다: 목록은 계속 그려져 있다
     await settle()
-    expect(screen.getByText('나의 약과 몸')).toBeTruthy()
+    expect(screen.getByText('하늘이 방')).toBeTruthy()
   })
   it('70px만 당기면 새로 받기를 하지 않음', async () => {
     const { ctx, me } = await selfCtx()

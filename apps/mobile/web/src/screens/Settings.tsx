@@ -649,38 +649,41 @@ export function MyInfo(props: {
             {latest.size === 0 && !firstTime && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
             {listed.map((c) => (
               <Fragment key={c.id}>
-                <div className="row place-row consent-row">
-                  <span className="grow">
+                {/* 윗줄 이름 + '문구 ›' · 상태 줄 · 같은 너비 버튼(12/27 D-1226-42: 옆으로 놓으면 이름이 세로로 눌림) */}
+                <div className="place-row consent-row">
+                  <div className="consent-head">
                     <strong>{KIND[String(c.kind)] ?? String(c.kind)}</strong>
-                    <small className="sub" style={{ display: 'block' }}>
-                      {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'}
-                      {agreedOnce(c.kind) &&
-                        ` · ${monthDay(localDay(c.at))} · ${nameOf(app.persons, String(c.given_by))}`}
-                      {!!c.granted && String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
-                    </small>
-                  </span>
-                  {KIND_TEXT[String(c.kind)] && (
-                    <button className="btn text" onClick={() => setRead(read === c.kind ? null : String(c.kind))}>
-                      {read === c.kind ? '접기' : '문구'}
-                    </button>
-                  )}
-                  {canManage && !!c.granted && String(c.text_version) !== consentTextVersion() && (
-                    <button
-                      className="btn small primary"
-                      onClick={() => setAsk({ kind: String(c.kind), granted: true })}
-                    >
-                      새 문구 동의
-                    </button>
-                  )}
-                  {/* 가입 동의는 여기서 거두지 않고 프로필 › 계정 › 연결 끊기로(끊으면 거둔 줄이 남는다) */}
-                  {canManage && c.kind !== 'account' && (
-                    <button
-                      className={c.granted ? 'btn small' : 'btn small primary'}
-                      onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}
-                    >
-                      {c.granted ? '거두기' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
-                    </button>
-                  )}
+                    {KIND_TEXT[String(c.kind)] && (
+                      <button className="btn text" onClick={() => setRead(read === c.kind ? null : String(c.kind))}>
+                        {read === c.kind ? '접기' : '문구 ›'}
+                      </button>
+                    )}
+                  </div>
+                  <small className="sub">
+                    {c.granted ? '동의함' : agreedOnce(c.kind) ? '거둠' : '동의 안 함'}
+                    {agreedOnce(c.kind) &&
+                      ` · ${monthDay(localDay(c.at))} · ${nameOf(app.persons, String(c.given_by))}`}
+                    {!!c.granted && String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
+                  </small>
+                  <div className="consent-btns">
+                    {canManage && !!c.granted && String(c.text_version) !== consentTextVersion() && (
+                      <button
+                        className="btn small primary"
+                        onClick={() => setAsk({ kind: String(c.kind), granted: true })}
+                      >
+                        새 문구 동의
+                      </button>
+                    )}
+                    {/* 가입 동의는 여기서 거두지 않고 프로필 › 계정 › 연결 끊기로(끊으면 거둔 줄이 남는다) */}
+                    {canManage && c.kind !== 'account' && (
+                      <button
+                        className={c.granted ? 'btn small' : 'btn small primary'}
+                        onClick={() => setAsk({ kind: String(c.kind), granted: !c.granted })}
+                      >
+                        {c.granted ? '거두기' : agreedOnce(c.kind) ? '다시 동의' : '동의하기'}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {read && read === c.kind && KIND_TEXT[read] && (
                   <div className="consent-text">

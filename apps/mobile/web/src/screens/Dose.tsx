@@ -98,8 +98,8 @@ export function useTwinName(dose: Dose, meds: { name: string }[]): string {
   return String(bundle?.name || meds.map((m) => m.name).join(' · ') || '')
 }
 
-/** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩") */
-export function useDoseLine(d: Dose | undefined): string {
+/** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩"). amount=false면 약 수만(홈 '다음 약' 카드, 희성님 12/27) */
+export function useDoseLine(d: Dose | undefined, amount = true): string {
   const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
   const meds = useRows('medication', d ? { bundle_id: d.bundleId } : null)
   const items = d ? liveItems(all, meds, d.plannedAt.slice(0, 10)) : all
@@ -109,7 +109,7 @@ export function useDoseLine(d: Dose | undefined): string {
     return `${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
   })
   const same = amounts.every((a) => a === amounts[0])
-  return `${items.length}가지${same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
+  return `${items.length}가지${amount && same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
 }
 
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'

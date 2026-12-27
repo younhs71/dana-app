@@ -19,11 +19,11 @@ const click = async (el: HTMLElement) => {
 const room = (go = vi.fn()) => <ChatRoom onBack={vi.fn()} addMed={vi.fn()} go={go} />
 
 describe('C1 대화방 제목', () => {
-  it('UT-C1-01: 본인 방 제목은 "나의 약과 몸", 위 띠(다음·오늘)와 오늘 날짜 줄, 아래 ＋', async () => {
+  it('UT-C1-01: 본인 방 제목은 "하늘이 방", 위 띠(다음·오늘)와 오늘 날짜 줄, 아래 ＋', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await settle()
-    expect(screen.getAllByText('나의 약과 몸').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('하늘이 방').length).toBeGreaterThan(0)
     expect(screen.getByTestId('C1-sum')).toBeTruthy()
     expect(document.querySelector('.day-line')?.textContent).toMatch(/^오늘 /)
     expect(screen.getByTestId('C1-plus')).toBeTruthy()
@@ -74,7 +74,7 @@ describe('R2 문구', () => {
     const { ctx, me } = await selfCtx()
     renderWith(<DayRecords onBack={vi.fn()} initial="pain" />, ctx, me, me)
     await settle(60)
-    expect(screen.getByRole('button', { name: '30일' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '주별' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '지난 진료 뒤' })).toBeNull()
   })
   it('UT-R2-06: 날짜 나눔 띠 "아픈 날 n일 · 없었어요 n일 · 안 적은 날 m일"', async () => {
@@ -82,7 +82,10 @@ describe('R2 문구', () => {
     await ctx.store.write('no_symptom_day', { id: newId(), person_id: me, local_date: addDays(todayIso(), -2) })
     renderWith(<DayRecords onBack={vi.fn()} initial="pain" />, ctx, me, me)
     await settle(60)
-    expect(screen.getByTestId('HX-band').textContent).toMatch(/아픈 날\s*0일\s*없었어요\s*1일\s*안 적은 날\s*29일/)
+    // 주별 = 앞 3주 + 이번 주 오늘까지
+    const days = 22 + new Date(`${todayIso()}T00:00`).getDay()
+    expect(screen.getByTestId('HX-band').textContent).toContain(`없었어요 1일`)
+    expect(screen.getByTestId('HX-band').textContent).toContain(`안 적은 날 ${days - 1}일`)
   })
 })
 

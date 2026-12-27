@@ -12,6 +12,7 @@ import { LineIcon, type LineIconName } from './icons'
 import { useBack } from './back'
 import { Face } from './yeonami'
 import { enterScreen } from '../data/changeLog'
+import { ChatBadge } from '../screens/ChatBadge'
 
 /**
  * I-003 자동 시험 이름표: 화면 ID(시나리오와 같은 이름, 예 OP7) 아래에서 공통 부품이
@@ -594,6 +595,7 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
               {ICON[t]}
             </svg>
             {label}
+            {t === 'C7' && <ChatBadge />}
           </button>
         ),
       )}

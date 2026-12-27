@@ -763,7 +763,8 @@
 .hx-col .lab {
   font-size: var(--t-2xs);
   color: var(--text-sub);
-  white-space: nowrap;
+  white-space: pre;
+  line-height: 1.25;
 }
 .hx-col.on .lab {
   font-weight: var(--w-heavy);

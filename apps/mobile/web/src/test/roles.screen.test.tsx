@@ -27,7 +27,7 @@ const link = (person: string, guardian: string, extra: Record<string, unknown> =
 
 describe('UT-RMN-01 방 이름 규칙', () => {
   it('내 방 · 보호자 1명 · 2명 이상 · 가상 환자 · 방 머리', () => {
-    expect(roomName({ person: 'me', me: 'me', persons, links: [] })).toBe('나의 약과 몸')
+    expect(roomName({ person: 'me', me: 'me', persons, links: [] })).toBe('엄마 방')
     const one = [link('kid', 'me')]
     expect(roomName({ person: 'kid', me: 'me', persons, links: one })).toBe('하늘이 · 엄마 방')
     expect(roomName({ person: 'kid', me: 'me', persons, links: one, header: true })).toBe('하늘이 · 나 방')

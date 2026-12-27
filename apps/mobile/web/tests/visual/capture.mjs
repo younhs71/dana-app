@@ -58,6 +58,11 @@ const click = async (name, exact = false) => {
   await page.waitForTimeout(200)
 }
 /** 화면 하나 캡처: 글꼴을 다 읽고, 깜빡이는 글자 커서를 숨기고 찍는다 */
+// 아래 '대화' 탭 — 안 읽은 배지가 붙으면 이름이 바뀌고, 더보기의 '대화 보관' 줄과 헷갈려 test id로 누른다
+const talk = async () => {
+  await page.getByTestId('tab-C7').click({ timeout: 5000 })
+  await page.waitForTimeout(150)
+}
 const shot = async (id) => {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(150)
@@ -466,11 +471,12 @@ await shot('OG10')
 await click('시작하기')
 await page.waitForTimeout(400)
 // C7a 처음 안내 팝업은 12/19 희성님 결정으로 뺌
+await talk() // 앱 첫 화면은 홈(12/27)
 await shot('C7')
 await branch('G5u·G4u', async () => {
   await withUpdate('app', 'G5u')
   await withUpdate('app', 'G4u', () => click('홈', true))
-  await click('대화', true)
+  await talk()
 })
 
 // ── 가족 · 아이 폰 설정 ─────────────────────────────────────
@@ -521,7 +527,7 @@ const asPatient = async () => {
     d.app.bump()
   })
   await page.waitForTimeout(500)
-  await click('대화', true).catch(() => undefined)
+  await talk().catch(() => undefined)
 }
 const asGuardian = async () => {
   await page.evaluate(async () => {
@@ -533,7 +539,7 @@ const asGuardian = async () => {
     d.app.bump()
   })
   await page.waitForTimeout(500)
-  await click('대화', true).catch(() => undefined)
+  await talk().catch(() => undefined)
 }
 await asPatient()
 await branch('C1·C5·C6·S4·S1', async () => {
@@ -584,10 +590,10 @@ for (const [tab, id] of [
 }
 // 새 앱 · 새 화면 안내 줄(B4 v4.92): 홈은 열 때 판단하므로 안내를 켠 뒤 탭을 다시 연다
 await branch('C7u·H1u·H1w', async () => {
-  await click('대화', true)
+  await talk()
   await withUpdate('app', 'C7u')
   await withUpdate('app', 'H1u', () => click('홈', true))
-  await click('대화', true)
+  await talk()
   await withUpdate('web', 'H1w', () => click('홈', true))
   await click('더보기', true)
 })
@@ -772,9 +778,8 @@ await branch('X2·X8', async () => {
 await asGuardian()
 await branch('F3·F3b·F4·S5·S10g', async () => {
   // 앞 갈래(진료 X8)에서 아래 탭이 보일 때까지 뒤로
-  for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
-    await click('뒤로')
-  await click('대화', true)
+  for (let i = 0; i < 4 && !(await page.getByTestId('tab-C7').count()); i++) await click('뒤로')
+  await talk()
   await page.evaluate(async () => {
     const d = window.__danaDemo
     const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
@@ -792,6 +797,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
         created_at: new Date().toISOString(),
       })
   })
+  await talk()
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('F3')
@@ -841,6 +847,7 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
     })
   })
   await click('뒤로')
+  await talk()
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('S5')
@@ -896,8 +903,7 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   await shot('X14c')
   // 정리(실패해도 찍은 화면은 그대로): 다시 동의 화면에서 나와 홈 · 전체 탭으로
   await click('나중에 할게요').catch(() => undefined)
-  for (let i = 0; i < 4 && !(await page.getByRole('button', { name: '대화', exact: true }).count()); i++)
-    await click('뒤로').catch(() => undefined)
+  for (let i = 0; i < 4 && !(await page.getByTestId('tab-C7').count()); i++) await click('뒤로').catch(() => undefined)
   await click('홈', true).catch(() => undefined)
   await chip('전체').catch(() => undefined)
 })
@@ -949,7 +955,7 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
   // 여러 명을 챙기면 지난 기록은 홈(나 탭)의 머리 달력으로 연다
   await click('홈', true)
   await click('달력')
-  await click('하루', true)
+  await click('오늘', true)
   await page.waitForTimeout(300)
   await shot('R1')
   await click('고치기', true)
@@ -969,16 +975,16 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
         animations: 'disabled',
       })
   }
-  await click('7일', true)
+  await click('일별', true)
   await long('R1w')
-  await click('30일', true)
+  await click('주별', true)
   await long('R1m')
   await page.getByTestId('HX-tab-pain').click()
   await long('R2m')
   await page.getByTestId('HX-places').getByRole('button').first().click()
   await long('R2h')
   await page.getByTestId('HX-tab-med').click()
-  await click('7일', true)
+  await click('일별', true)
   await long('R4w')
   await click('기간 입력', true)
   await page.waitForTimeout(300)
@@ -987,7 +993,7 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
   await page.waitForTimeout(200)
   // X9 진료 한 장: 지난 기록과 같은 한눈에 · 흐름 그림
   await page.getByTestId('HX-tab-pain').click()
-  await click('30일', true)
+  await click('주별', true)
   await click('진료 한 장에 넣기')
   await long('X9')
   // X9 ③ 눈여겨볼 기록 · ④ 의사에게 물어볼 것(명세 v4.88): 넣은 것이 있을 때 · X9q 적기 · X9r 빼기
@@ -1077,7 +1083,7 @@ await branch('SC15·SC04', async () => {
     d.app.bump()
   })
   await click('홈', true).catch(() => undefined)
-  await click('대화', true)
+  await talk()
   await page.locator('.room-list button').first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('SC15')
@@ -1110,7 +1116,7 @@ await branch('SC15·SC04', async () => {
 // ── 아픈 곳 사진 · 동영상(명세 v4.51 · B4 v4.55): 시험 폰(demoPhone)이 사진 한 장 · 동영상 0:32를 준다. 기록이 늘어 다른 화면 뒤에 둔다 ──
 await branch('S1m·S1p·S1v·X7dv', async () => {
   await click('홈', true).catch(() => undefined)
-  await click('대화', true)
+  await talk()
   await page.locator('.room-list button').first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   // 답을 기다리는 약 물음이 있으면 아래 줄 대신 머리의 '＋ 아픈 곳'
@@ -1238,6 +1244,7 @@ await branch('S6', async () => {
     d.app.setPerson(mom.id)
   })
   await page.waitForTimeout(500)
+  await talk()
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('S6')
