@@ -13,6 +13,8 @@ import { AskList, AskNew, AskView, BugDone, BugReport, FaqList, FaqView, HelpHom
 import { memoryStore, nativeStore, type Store } from './data/store'
 import { withChangeLog } from './data/changeLog'
 import { isReload, startOtaLive } from './app/otaLive'
+import { useLeaveLock } from './app/useLeaveLock'
+import { LockWait } from './ui/LockWait'
 import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
 import { FamilyInvite, InviteAccept } from './screens/Family'
@@ -325,6 +327,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   }
   const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
   // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만, 알림을 눌러 온 대화방에서는 한 번
+  useLeaveLock(Boolean(lockOcc) || Boolean(still))
   const free = !symptom && !who && !lockOcc
   const desk = useInviteDesk(!free ? null : 'tab' in route ? 'tab' : route.name === 'room' ? 'room' : null)
   // D-1225-03: 폰 알림을 누르면 그 대화방으로(뒤로 → 대화 목록 → 홈). 아이 폰(K4)은 이 화면을 쓰지 않는다
@@ -409,6 +412,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
         />
       )}
       {lockOcc && !isPainAlarm(lockOcc) && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
+      {lockOcc && isPainAlarm(lockOcc) && !elder && <LockWait onClose={() => setLockOcc(null)} />}
       {lockOcc && isPainAlarm(lockOcc) && elder && (
         <ElderPainAlarm key={lockOcc} id={lockOcc} onClose={() => setLockOcc(null)} onStill={stillHurts} />
       )}
