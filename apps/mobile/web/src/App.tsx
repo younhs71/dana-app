@@ -44,6 +44,8 @@ import { demoPhone, setSymptomMedia } from './data/symptomMedia'
 import { demoUpdateNotice, noteNewNative } from './data/updateNotice'
 import { markUpdateRequired, setVersionCall, useUpdateRequired, versionNeedsUpdate } from './data/update'
 import { noteSwitches } from './app/switches'
+import { conditionDemo } from './data/conditionDemo'
+import { setConditionApi } from './data/conditionList'
 import { noteDictVersion } from './data/drugDictStore'
 import { appFeatures } from './data/localPrefs'
 import { ChatList } from './screens/ChatList'
@@ -844,6 +846,8 @@ function Root() {
   useMemo(() => setDocsApi(native ? api : null), [native, api])
   // 공지 · 홈 배너(B6): 앱 안이면 서버, 브라우저(개발)면 빈 목록(?demo만 견본)
   useMemo(() => setNoticesApi(native ? api : null), [native, api])
+  // 병 이름 목록(명세 v4.109): 앱 안이면 서버, 캡처(?demo)는 고정 목록
+  useMemo(() => setConditionApi(native ? api : null, demo ? conditionDemo() : undefined), [native, api, demo])
   // 프로필 사진(B4 v4.69): 앱 안이면 서버(본인 올리기 · 가족 사진 받기), 브라우저(개발)면 이 폰에만
   useMemo(() => setPhotosApi(native ? api : null), [native, api])
   // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)

@@ -23,3 +23,9 @@ export const botTimeOn = (): boolean => read('bot_time') !== false
 
 /** 어르신 화면(MVP2)을 쓸지. 두 폰 시험이 끝나기 전에는 끔이라 받은 적이 없으면 끔 */
 export const elderUiOn = (): boolean => read('elder_ui') === true
+
+/** 새 병 고르기(OP7 · X7h, 명세 v4.109)를 쓸지. 화면 확인 전에는 끔 */
+export const conditionPickOn = (): boolean => read('cond_pick') === true
+
+/** 같은 병 모임이 이 폰에 열렸는지. 끔이면 모임이라는 말이 어디에도 안 보인다 */
+export const communityOn = (): boolean => read('community') === true

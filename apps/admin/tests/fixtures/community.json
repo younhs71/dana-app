@@ -40,7 +40,13 @@
         "merged_into": null,
         "group_ids": ["g1", "g2"],
         "aliases": ["[별명 1]"],
-        "waiting": 0
+        "waiting": 0,
+        "broad": [],
+        "usage": "pick",
+        "grade": null,
+        "official_url": "",
+        "first_by_code": false,
+        "codes": 0
       },
       {
         "id": "c2",
@@ -49,7 +55,13 @@
         "merged_into": null,
         "group_ids": ["g1"],
         "aliases": ["[별명 2]"],
-        "waiting": 4
+        "waiting": 4,
+        "broad": [],
+        "usage": "pick",
+        "grade": null,
+        "official_url": "",
+        "first_by_code": false,
+        "codes": 0
       },
       {
         "id": "c3",
@@ -58,7 +70,13 @@
         "merged_into": null,
         "group_ids": ["g3"],
         "aliases": [],
-        "waiting": 0
+        "waiting": 0,
+        "broad": [],
+        "usage": "pick",
+        "grade": null,
+        "official_url": "",
+        "first_by_code": false,
+        "codes": 0
       },
       {
         "id": "c4",
@@ -67,7 +85,13 @@
         "merged_into": null,
         "group_ids": [],
         "aliases": ["[줄임말 4]"],
-        "waiting": 0
+        "waiting": 0,
+        "broad": [],
+        "usage": "pick",
+        "grade": null,
+        "official_url": "",
+        "first_by_code": false,
+        "codes": 0
       },
       {
         "id": "c5",
@@ -76,7 +100,13 @@
         "merged_into": "c1",
         "group_ids": [],
         "aliases": [],
-        "waiting": 0
+        "waiting": 0,
+        "broad": [],
+        "usage": "pick",
+        "grade": null,
+        "official_url": "",
+        "first_by_code": false,
+        "codes": 0
       }
     ],
     "boards": [
@@ -115,7 +145,17 @@
         ],
         "groups": []
       }
-    ]
+    ],
+    "refs": {
+      "disease": {
+        "rows": 44846,
+        "date": "2026-03-31"
+      },
+      "rare": {
+        "rows": 1389,
+        "date": "2026-12-28"
+      }
+    }
   },
   "guard": {
     "words": [
@@ -435,6 +475,36 @@
         "lo": 30,
         "hi": 365,
         "switch": false
+      }
+    ]
+  },
+  "codes": {
+    "linked": [
+      {
+        "source": "rare",
+        "code": "H1",
+        "name": "[코드 이름 1]",
+        "special": ""
+      }
+    ],
+    "candidates": [
+      {
+        "source": "disease",
+        "code": "Z001",
+        "name": "[코드 이름 2]",
+        "special": ""
+      },
+      {
+        "source": "disease",
+        "code": "Z002",
+        "name": "[코드 이름 3]",
+        "special": ""
+      },
+      {
+        "source": "rare",
+        "code": "H2",
+        "name": "[코드 이름 4]",
+        "special": ""
       }
     ]
   }

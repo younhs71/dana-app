@@ -243,7 +243,15 @@ export function TimeSheet(props: TimeSheetProps) {
  * X7 태어난 해 고르기 창(명세 v4.24 · 공통 시각창 방식): 해 휠 + ±1 · 10년 + 닫기/정하기.
  * 1900년 ~ 올해. 고른 해(숫자)를 돌려받는다.
  */
-export function YearSheet(props: { value: number; max: number; onPick: (y: number) => void; onClose: () => void }) {
+export function YearSheet(props: {
+  value: number
+  max: number
+  onPick: (y: number) => void
+  onClose: () => void
+  /** 태어난 해가 아닐 때(X7h 처음 진단받은 해) */
+  title?: string
+  label?: (y: number) => string
+}) {
   const MIN = 1900
   const clamp = (y: number) => Math.min(props.max, Math.max(MIN, y))
   const [year, setYear] = useState(() => clamp(props.value))
@@ -254,10 +262,13 @@ export function YearSheet(props: { value: number; max: number; onPick: (y: numbe
     off: false,
   }))
   return createPortal(
-    <Sheet title="태어난 해를 골라 주세요" onClose={props.onClose} className="time-sheet" screenId="TPY">
-      <p className="sub">
-        {year}년 · {props.max - year}세
-      </p>
+    <Sheet
+      title={props.title ?? '태어난 해를 골라 주세요'}
+      onClose={props.onClose}
+      className="time-sheet"
+      screenId="TPY"
+    >
+      <p className="sub">{props.label?.(year) ?? `${year}년 · ${props.max - year}세`}</p>
       <div className="time-wheel" data-testid="TPY-wheel">
         <WheelCol id="TPY" name="해" items={items} sel={year} cyclic={false} onPick={(v) => setYear(clamp(v))} />
       </div>

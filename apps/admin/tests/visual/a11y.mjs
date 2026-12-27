@@ -17,7 +17,7 @@ await context.route('**/admin/api/me', (r) =>
 )
 const page = await context.newPage()
 let bad = 0
-for (const path of ['/', '/notices', '/community', '/community/guard']) {
+for (const path of ['/', '/notices', '/community', '/community/guard', '/community/codes/c1']) {
   await page.goto(new globalThis.URL(path, URL).href)
   await page.getByText('운영자 A · 기술운영 권한').waitFor({ timeout: 5000 })
   await page.addScriptTag({ content: axe })

@@ -293,13 +293,26 @@ export function NoticeCard(props: { icon?: CmIconName; alert?: boolean; children
 }
 
 /** 찾는 말 칸(CM1 · CM4s · CM6 · CMD1) */
-export function SearchBox(props: { label: string; value: string; onChange: (v: string) => void }) {
+export function SearchBox(props: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  id?: string
+  autoFocus?: boolean
+  max?: number
+  /** 적은 것이 있으면 오른쪽에 × */
+  clear?: boolean
+}) {
   const id = useTestId('search')
+  const clear = useTestId('clear')
   return (
     <label className="cm-search">
       <CmIcon name="search" />
       <input
+        id={props.id}
         type="search"
+        autoFocus={props.autoFocus}
+        maxLength={props.max}
         enterKeyHint="search"
         aria-label={props.label}
         placeholder={props.label}
@@ -307,6 +320,11 @@ export function SearchBox(props: { label: string; value: string; onChange: (v: s
         data-testid={id}
         onChange={(e) => props.onChange(e.target.value)}
       />
+      {props.clear && props.value && (
+        <button className="cm-tap" aria-label="지우기" data-testid={clear} onClick={() => props.onChange('')}>
+          ×
+        </button>
+      )}
     </label>
   )
 }
