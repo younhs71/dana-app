@@ -32,6 +32,7 @@ export type LineKind =
   | 'link_off'
   | 'role'
   | 'alarm_set'
+  | 'past_fix'
 
 /** all = 환자 · 보호자 폰 모두 · pair = 환자와 그 보호자만 · self = 적은 사람만 */
 export type LineAudience = 'all' | 'pair' | 'self'
@@ -59,6 +60,7 @@ const DEFAULTS: Record<LineKind, LineDef> = {
   link_off: { name: '보호자 빠짐', on: true, audience: 'all', tpl: '{무엇} 연결이 끊겼어요' },
   role: { name: '보호자 역할 · 알림 바꿈', on: true, audience: 'pair', tpl: '{무엇}: {이전} → {이후}' },
   alarm_set: { name: '알림 방식', on: true, audience: 'self', tpl: '알림 방식: {이후}' },
+  past_fix: { name: '홈에서 어제 것 고침', on: true, audience: 'all', tpl: '{무엇} · {시각} 기록됨' },
 }
 
 let defs: Record<LineKind, LineDef> = { ...DEFAULTS }

@@ -1893,3 +1893,90 @@ ol.steps li.upcoming::before {
   width: 34px;
   height: 34px;
 }
+
+/* 홈 어제 · 내일(명세 v4.91 H1y · H1t) */
+.day-swipe {
+  display: contents;
+}
+.day-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.day-bar p {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+.day-bar b {
+  font-size: 22px;
+}
+.day-bar.away b {
+  color: var(--accent);
+}
+.day-bar button {
+  min-width: 48px;
+  min-height: 48px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 24px;
+}
+.day-bar button:disabled {
+  color: var(--line);
+}
+.day-head {
+  margin: 0 0 4px;
+  color: var(--text-sub);
+  font-weight: 700;
+}
+.day-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.day-row.open {
+  padding: 8px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-md);
+}
+.day-row small {
+  display: block;
+  color: var(--text-sub);
+}
+.day-row .day-said {
+  color: var(--ink);
+  font-weight: 700;
+}
+.day-row.open .day-said {
+  color: var(--accent);
+}
+.day-when {
+  min-width: 42px;
+  color: var(--text-sub);
+}
+.day-add {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--accent);
+  font-weight: 800;
+}
+.day-older {
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 800;
+}
+.day-note {
+  margin: 0;
+  text-align: center;
+  color: var(--text-sub);
+}

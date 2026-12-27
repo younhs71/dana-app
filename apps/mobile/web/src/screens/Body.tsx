@@ -123,6 +123,10 @@ export function SymptomRecord(props: SymptomProps) {
 }
 
 interface SymptomProps {
+  /** 지난 날에 더하기(홈 어제): YYYY-MM-DD. 시각을 꼭 고르고, 중요 증상 시간은 재지 않는다 */
+  day?: string
+  /** 지난 날에 더한 뒤(기록 줄) */
+  onAdded?: (place: string, startedAt: string) => void
   onBack: () => void
   onImportant: (recordId: string) => void
   editList: () => void
@@ -153,15 +157,18 @@ function SymptomForm(props: SymptomProps) {
   const p = places.find((x) => x.id === place)
   const words = WORDS[who.scale] ?? WORDS.adult5
   // D-106 · FR-PLT-007 '한 단계씩 천천히': 곳 → 얼마나 → 언제를 한 화면에 하나씩(큰 글자 · 큰 버튼)
-  const step = useLook().view === 'step'
+  const past = props.day
+  const look = useLook()
+  const step = look.view === 'step' && !past
   const stage: 'place' | 'sev' | 'when' = !p ? 'place' : !word ? 'sev' : 'when'
   const showPlace = !step || stage === 'place'
   const showSev = !step || stage === 'sev'
   const showWhen = !step || stage === 'when'
 
   const startOf = (a: number, t: string | null, now = nowDate()) => {
-    if (a !== DIRECT || !t) return new Date(now.getTime() - a * 60_000)
-    const d = new Date(now)
+    if (!past && (a !== DIRECT || !t)) return new Date(now.getTime() - a * 60_000)
+    const d = past ? new Date(`${past}T00:00`) : new Date(now)
+    if (!t) return d
     d.setHours(Math.floor(toMin(t) / 60), toMin(t) % 60, 0, 0)
     return d
   }
@@ -194,7 +201,7 @@ function SymptomForm(props: SymptomProps) {
       timer_started_at: important ? now.toISOString() : null,
       duration_min: important ? null : minutes,
       duration_unknown: false,
-      local_date: todayIso(now),
+      local_date: past ?? todayIso(now),
       entered_by: app.me,
       entered_via: who.via,
       created_at: now.toISOString(),
@@ -219,7 +226,10 @@ function SymptomForm(props: SymptomProps) {
     }
     if (media.any && app.me) await writeMediaNote(app.store, { person: who.person!, me: app.me, recordId: id })
     app.bump()
-    if (important) props.onImportant(id)
+    if (past) {
+      props.onAdded?.(String(p!.name), row.started_at)
+      props.onBack()
+    } else if (important) props.onImportant(id)
     else if (p!.sick_card || p!.guide) setCard(p!)
     else props.onBack()
   }
@@ -228,13 +238,15 @@ function SymptomForm(props: SymptomProps) {
     <TestScope id="S1">
       <Sheet
         title={
-          step
-            ? stage === 'place'
-              ? '어디가 아파요?'
-              : stage === 'sev'
-                ? '얼마나 아파요?'
-                : '언제부터요?'
-            : '어디가 아파요?'
+          past
+            ? '어제 어디가 아팠어요?'
+            : step
+              ? stage === 'place'
+                ? '어디가 아파요?'
+                : stage === 'sev'
+                  ? '얼마나 아파요?'
+                  : '언제부터요?'
+              : '어디가 아파요?'
         }
         className={step ? 'sym-sheet step' : 'sym-sheet'}
         screenId="S1"
@@ -283,7 +295,7 @@ function SymptomForm(props: SymptomProps) {
             ))}
           </div>
         )}
-        {Boolean(p?.important) && (
+        {Boolean(p?.important) && !past && (
           <button className="imp-note" data-testid="S1-important" onClick={() => save(true)}>
             {josa(p?.name, '는')} 중요 증상이에요 → 중요 증상으로 기록하기 ›
           </button>
@@ -312,7 +324,27 @@ function SymptomForm(props: SymptomProps) {
             </div>
           </div>
         )}
-        {showWhen && (
+        {showWhen && past && (
+          <div>
+            <p className="sym-label">어제 몇 시부터?</p>
+            <button className="field filled pick" data-testid="S1-past-time" onClick={() => setPickWhen(true)}>
+              <span>{at ? ampmLabel(at) : '시각 고르기 ›'}</span>
+              {PEN}
+            </button>
+            {pickWhen && (
+              <TimeSheet
+                title="어제 몇 시부터 아팠어요?"
+                value={at ?? '12:00'}
+                onClose={() => setPickWhen(false)}
+                onPick={(t) => {
+                  changeStart(DIRECT, t)
+                  setPickWhen(false)
+                }}
+              />
+            )}
+          </div>
+        )}
+        {showWhen && !past && (
           <div>
             <p className="sym-label">언제부터</p>
             <Chips
@@ -346,7 +378,7 @@ function SymptomForm(props: SymptomProps) {
                 {
                   value: DIRECT,
                   label: lasted === DIRECT && end ? endChip(end) : '직접 ›',
-                  off: !firstEnd(start, nowDate()), // 방금 시작이면 끝을 고를 구간이 없음
+                  off: !firstEnd(start, nowDate()) || Boolean(past && !at), // 방금 시작이면 끝을 고를 구간이 없음
                 },
               ]}
               value={lasted}
@@ -387,8 +419,8 @@ function SymptomForm(props: SymptomProps) {
             >
               <Badge d={ICONS.camera} small />
             </button>
-            <button className="btn pri grow" disabled={!p || !word} onClick={() => save(false)}>
-              기록하기
+            <button className="btn pri grow" disabled={!p || !word || Boolean(past && !at)} onClick={() => save(false)}>
+              {past ? '어제 기록으로 남기기' : '기록하기'}
             </button>
           </div>
         )}
@@ -966,7 +998,6 @@ export function DayRecords(props: {
   const denied = useWriteState(who.person) === 'no'
   const [editRec, setEditRec] = useState<Row | null>(null)
   const [fixDose, setFixDose] = useState<Dose | null>(null)
-  const [pickTime, setPickTime] = useState<Dose | null>(null)
   const [open, setOpen] = useState(true)
   // R1 날짜 줄: 그 주(일~토). 점 = 아픈 곳 기록(주황) · 기록 없는 약이 있는 날(회색 작은 점)
   const weekStart = addDays(date, -new Date(`${date}T00:00`).getDay())
@@ -1400,50 +1431,78 @@ export function DayRecords(props: {
       )}
       {editRec && <RecordEdit rec={editRec} words={words} onClose={() => setEditRec(null)} />}
       {fixDose && (
-        <Sheet title={`${slotName(fixDose)} · ${hhmm(fixDose.plannedAt)}`} onClose={() => setFixDose(null)}>
-          <button
-            className="btn answer"
-            onClick={() => {
-              setPickTime(fixDose)
-              setFixDose(null)
-            }}
-          >
-            {who.via === 'self' ? '먹었어요' : '먹였어요'} · 시각 고르기
-          </button>
-          <button
-            className="btn"
-            onClick={async () => {
-              await app.store.answer(fixDose.id, 'not_taken', { personId: who.person })
-              app.bump()
-              setFixDose(null)
-            }}
-          >
-            안 먹었어요
-          </button>
-          <PartialButton
-            dose={fixDose}
-            personId={who.person}
-            label="일부만 먹었어요 · 약 고르기"
-            onDone={() => setFixDose(null)}
-          />
-          <p className="sub">
-            {fillText("고른 시각대로 남아요 · 예정과 {late_hours}시간 넘게 차이 나면 '나중에 적음'으로 표시돼요")}
-          </p>
-        </Sheet>
-      )}
-      {pickTime && (
-        <TakenTimeSheet
-          dose={pickTime}
-          current={takenOf(pickTime.id)}
-          onClose={() => setPickTime(null)}
-          onPick={async (iso) => {
-            await takenAt(app.store, pickTime, iso, who.person, app.me)
-            app.bump()
-            setPickTime(null)
-          }}
+        <DoseFix
+          dose={fixDose}
+          person={who.person}
+          via={who.via}
+          me={app.me}
+          takenAtNow={takenOf(fixDose.id)}
+          onClose={() => setFixDose(null)}
         />
       )}
     </Screen>
+  )
+}
+
+/**
+ * 약 한 회차 고치기 창(R1 · 홈 어제가 함께 씀): 먹었어요 · 시각 고르기 / 안 먹었어요 / 일부만.
+ * me를 주면 먹은 시각을 고칠 때 '고침' 줄을 남기고, onSaved를 주면 저장한 내용을 알려 준다
+ */
+export function DoseFix(props: {
+  dose: Dose
+  person: string
+  via: string
+  me?: string | null
+  takenAtNow: string | null
+  onSaved?: (said: string) => void
+  onClose: () => void
+}) {
+  const app = useApp()
+  const d = props.dose
+  const [pick, setPick] = useState(false)
+  if (pick)
+    return (
+      <TakenTimeSheet
+        dose={d}
+        current={props.takenAtNow}
+        onClose={props.onClose}
+        onPick={async (iso) => {
+          await takenAt(app.store, d, iso, props.person, props.me)
+          app.bump()
+          props.onSaved?.(`먹었어요 ${hhmm(iso)}`)
+          props.onClose()
+        }}
+      />
+    )
+  return (
+    <Sheet title={`${slotName(d)} · ${hhmm(d.plannedAt)}`} onClose={props.onClose}>
+      <button className="btn answer" onClick={() => setPick(true)}>
+        {props.via === 'self' ? '먹었어요' : '먹였어요'} · 시각 고르기
+      </button>
+      <button
+        className="btn"
+        onClick={async () => {
+          await app.store.answer(d.id, 'not_taken', { personId: props.person })
+          app.bump()
+          props.onSaved?.('안 먹었어요')
+          props.onClose()
+        }}
+      >
+        안 먹었어요
+      </button>
+      <PartialButton
+        dose={d}
+        personId={props.person}
+        label="일부만 먹었어요 · 약 고르기"
+        onDone={() => {
+          props.onSaved?.('일부만 먹었어요')
+          props.onClose()
+        }}
+      />
+      <p className="sub">
+        {fillText("고른 시각대로 남아요 · 예정과 {late_hours}시간 넘게 차이 나면 '나중에 적음'으로 표시돼요")}
+      </p>
+    </Sheet>
   )
 }
 
@@ -1459,7 +1518,12 @@ const ampm = (d: Date) =>
 const WEEK = '일월화수목금토'
 
 /** R3 몸 기록 고치기: 언제(날짜 ‹ › · 시각 −30분/+30분, 지금보다 뒤 불가) · 얼마나 오래 · 세기 · 지우기(두 번 확인) */
-function RecordEdit(props: { rec: Row; words: { value: string; label: string; n: number }[]; onClose: () => void }) {
+export function RecordEdit(props: {
+  rec: Row
+  words: { value: string; label: string; n: number }[]
+  onSaved?: (said: '고침' | '지움') => void
+  onClose: () => void
+}) {
   const app = useApp()
   const r = props.rec
   const start = new Date(String(r.started_at))
@@ -1511,11 +1575,13 @@ function RecordEdit(props: { rec: Row; words: { value: string; label: string; n:
       ...(Number(r.seq ?? 0) === 0 ? { version: Number(r.version ?? 1) + 1 } : {}),
     })
     app.bump()
+    props.onSaved?.('고침')
     props.onClose()
   }
   async function remove() {
     await app.store.write('symptom_record', { id: r.id }, { delete: true })
     app.bump()
+    props.onSaved?.('지움')
     props.onClose()
   }
   return (
