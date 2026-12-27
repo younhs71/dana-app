@@ -1,0 +1,25 @@
+﻿표,칸,뜻·제약,형식,보호,지울 때 처리,묶음,상태
+device,handover_done_at,이어받아 풀린 폰이 안 보낸 기록을 마지막으로 다 올린 때. 한 번 채워지면 더 받지 않음,timestamptz,-,줄과 함께 남김(번호 · 때뿐),WDR-1,계획
+event_trace,phone_model,가입 · 불러오기 · 탈퇴 · 로그아웃 때의 폰 기종 코드,varchar(40),-,남김(운영 기록),WDR-1,계획
+device,moving_until,옮기는 중인 새 폰의 기한(transfer_hours). 비어 있으면 평소 폰,timestamptz,-,비움,WDR-2,계획
+device,notify_ok,알림 허락이 켜져 있는지(폰이 알려 줌),boolean,-,비움,WDR-2,계획
+device,exact_ok,정확한 시각에 울리기가 켜져 있는지,boolean,-,비움,WDR-2,계획
+device,alarm_next_ok,다음 약 알람이 실제로 예약돼 있는지(약 이름 · 시각은 받지 않음),boolean,-,비움,WDR-2,계획
+device,alarm_checked_at,위 세 값을 확인한 때,timestamptz,-,비움,WDR-2,계획
+transfer,received_at,새 폰이 기록을 다 받은 때. 마친 때는 지금 있는 used_at,timestamptz,-,남김(때뿐),WDR-2,계획
+transfer,count_json,견준 개수(약 · 복약 · 몸 상태 · 진료 · 보호자). 이름과 내용 없음,jsonb,-,비움,WDR-2,계획
+transfer,fail_step,멈춘 단계 receive · count · alarm · finish. CHECK,varchar(10),-,남김,WDR-2,계획
+transfer,fail_code,실패 까닭 코드 expired · mismatch · network · cancelled. CHECK,varchar(20),-,남김,WDR-2,계획
+transfer,status,있는 칸. 허용 값에 received · failed를 더함,varchar(10),-,남김,WDR-2,계획(값 더하기)
+account_identity,nickname,카카오 별명. 새 동의 문구에 동의한 사람만. 본인에게만 보임,bytea,E,비움(계정을 끊거나 탈퇴할 때),WDR-3,계획
+account_identity,revoke_reason,있는 칸. 허용 값에 change(다른 계정으로 바꿈)를 더함,text(20),-,남김,WDR-3,계획(값 더하기)
+device,revoke_reason,있는 칸. 허용 값에 logout · expired(옮기기 기한 지남)를 더함,varchar(20),-,남김,WDR-2 · 3,계획(값 더하기)
+person_erase,method,있는 칸. 허용 값에 orphan(주인 없는 기록)을 더함,varchar(10),-,남김,WDR-3,계획(값 더하기)
+person_erase,try_count,완전히 지우기를 시도한 횟수,integer,-,남김,WDR-3,계획
+person_erase,tried_at,마지막으로 시도한 때,timestamptz,-,남김,WDR-3,계획
+person_erase,fail_code,실패 까닭 코드(건강기록 내용 없음),varchar(40),-,남김,WDR-3,계획
+admin_setting(설정 키),handover_retry_days,"이전 폰이 안 보낸 기록을 다시 올려 보는 기간(일). 처음 7, 1~30",integer,-,해당 없음,WDR-1,계획
+admin_setting(설정 키),reauth_minutes,"비밀번호를 다시 확인한 것으로 보는 시간(분). 처음 5, 1~30",integer,-,해당 없음,WDR-1,계획
+admin_setting(설정 키),moving_quiet_minutes,"옮기는 동안 가족의 '안 먹었어요' 알림을 멈추는 최대 시간(분). 처음 60, 10~240",integer,-,해당 없음,WDR-2,계획
+admin_setting(설정 키),orphan_days,"주인 없는 기록으로 보는 기간(일). 처음 365, 180~1095",integer,-,해당 없음,WDR-3,계획
+admin_setting(설정 키),orphan_erase_on,"주인 없는 기록 지우기 스위치(켬/끔). 처음 0, 0~1",integer,-,해당 없음,WDR-3,계획

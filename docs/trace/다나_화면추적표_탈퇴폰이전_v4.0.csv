@@ -1,0 +1,28 @@
+﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
+O03g,쓰던 기록 불러오기,APP-O03g,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx,UT-WDR-O03g-01 · UT-WDR-O03g-02,,개발 전
+O03gn,Google 계정에 기록이 없을 때,APP-O03g,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx,UT-WDR-O03gn-01 · UT-WDR-O03gn-02,,개발 전
+O03gk,카카오 계정에 기록이 없을 때,APP-O03g,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx,UT-WDR-O03gk-01 · UT-WDR-O03gk-02,,개발 전
+O03r,같은 계정에 쓰던 기록이 있을 때,APP-O03r,수정,WDR-1,apps/mobile/web/src/screens/Account.tsx(KeepHere) · Onboarding.tsx,UT-WDR-O03r-01 · UT-WDR-O03r-02 · UT-WDR-O03r-03 · UT-WDR-O03r-04,,개발 전
+O03r2,이어 쓰기 전 안내,APP-O03r2,신규,WDR-1,apps/mobile/web/src/screens/MoveNotice.tsx(새),UT-WDR-O03r2-01 · UT-WDR-O03r2-02,AT-WDR-O03r2-01,개발 전
+O03r2g,이어 쓰기 전 안내(찾은 기록),APP-O03r2,신규,WDR-1,apps/mobile/web/src/screens/MoveNotice.tsx(새),UT-WDR-O03r2g-01 · UT-WDR-O03r2g-02,,개발 전
+O03a,이전 폰의 QR이나 번호,APP-O03a,수정,WDR-1,apps/mobile/web/src/screens/Transfer.tsx(MoveIn),UT-WDR-O03a-01 · UT-WDR-O03a-02,,개발 전
+O03b,이전 폰도 계정도 없나요?,APP-O03b,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx,UT-WDR-O03b-01 · UT-WDR-O03b-02 · UT-WDR-O03b-03,,개발 전
+O00r,다른 폰에서 이어 쓸 때,APP-O00r,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx · data/revoked.ts · app/startup.ts,UT-WDR-O00r-01 · IT-WDR-O00r-01 · IT-WDR-O00r-02,AT-WDR-O00r-01,개발 전
+O00rs,사진을 아직 안 보냈을 때,APP-O00r,수정,WDR-1,apps/mobile/web/src/screens/Onboarding.tsx · data/revoked.ts · app/startup.ts,UT-WDR-O00rs-01 · IT-WDR-O00rs-01,,개발 전
+N5i,약 알람이 꺼졌을 때 알림,AOS-WDR-04,신규,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/push/NewsNotifier.kt,UT-WDR-N5i-01,IT-WDR-N5i-01 · IT-WDR-N5i-02 · IT-WDR-N5i-03,개발 전
+O03v,약 알림 확인,APP-O03v,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03v-01 · IT-WDR-O03v-01 · IT-WDR-O03v-02 · IT-WDR-O03v-03 · IT-WDR-O03v-04 · UT-WDR-O03v-02 · UT-WDR-O03v-03 · UT-WDR-O03v-04,IT-WDR-O03v-05 · AT-WDR-O03v-01,개발 전
+O03vx,약 알림 확인(꺼진 것이 있을 때),APP-O03v,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03vx-01 · UT-WDR-O03vx-02,AT-WDR-O03vx-01,개발 전
+O00t,옮기기가 끝난 이전 폰,APP-O00t,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx,UT-WDR-O00t-01 · UT-WDR-O00t-02,,개발 전
+X7t,새 폰으로 옮기기,APP-X7t,수정,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(MoveOut) · Settings.tsx,UT-WDR-X7t-01,,개발 전
+X7g,계정(Google),APP-X7g,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountScreen),UT-WDR-X7g-01,,개발 전
+X7gk,계정(카카오),APP-X7g,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountScreen),UT-WDR-X7gk-01 · UT-WDR-X7gk-02,,개발 전
+X7ga,다른 계정으로 바꾸기,APP-X7ga,신규,WDR-3,apps/mobile/web/src/screens/Account.tsx,UT-WDR-X7ga-01 · IT-WDR-X7ga-01 · IT-WDR-X7ga-02,,개발 전
+X7o,로그아웃,APP-X7o,신규,WDR-3,apps/mobile/web/src/screens/Logout.tsx(새),UT-WDR-X7o-01 · UT-WDR-X7o-02,IT-WDR-X7o-01,개발 전
+X7p,프로필,APP-X7p,수정,WDR-3,apps/mobile/web/src/screens/Profile.tsx,UT-WDR-X7p-01 · UT-WDR-X7p-02,,개발 전
+X7e,회원탈퇴,APP-X7e,수정,WDR-3,apps/mobile/web/src/screens/Reset.tsx · app/resetPhone.ts,UT-WDR-X7e-01 · UT-WDR-X7e-02 · IT-WDR-X7e-01,,개발 전
+X7en,데이터 초기화,APP-X7e,수정,WDR-3,apps/mobile/web/src/screens/Reset.tsx · app/resetPhone.ts,UT-WDR-X7en-01 · UT-WDR-X7en-02,,개발 전
+X7ep,혼자 챙기던 환자,APP-X7ep,신규,WDR-3,apps/mobile/web/src/screens/Reset.tsx,UT-WDR-X7ep-01 · UT-WDR-X7ep-02,,개발 전
+X7e2,두 번째 확인,APP-X7e,수정,WDR-3,apps/mobile/web/src/screens/Reset.tsx · app/resetPhone.ts,UT-WDR-X7e2-01 · IT-WDR-X7e2-01 · IT-WDR-X7e2-02 · IT-WDR-X7e2-03 · IT-WDR-X7e2-04,AT-WDR-X7e2-01,개발 전
+AC2,이 계정에 다른 기록이 있을 때,APP-AC2,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountSheet),UT-WDR-AC2-01 · UT-WDR-AC2-02,,개발 전
+X7k,백업 파일로 저장하기,APP-X7k,신규,WDR-5,apps/mobile/web/src/screens/Backup.tsx(새),UT-WDR-X7k-01 · UT-WDR-X7k-02,IT-WDR-X7k-01 · AT-WDR-X7k-01,개발 전
+O03k,백업 파일로 가져오기,APP-O03k,신규,WDR-5,apps/mobile/web/src/screens/Backup.tsx(새),UT-WDR-O03k-01 · IT-WDR-O03k-01 · IT-WDR-O03k-02,,개발 전
