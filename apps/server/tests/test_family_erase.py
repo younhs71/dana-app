@@ -215,12 +215,13 @@ def test_erase_rules(family, client):  # noqa: ANN001
 
 def test_phone_kind_and_deleted_stay_with_server(family):  # noqa: ANN001
     """폰 종류와 지운 때는 동기화로 바뀌지 않고, 같이 온 다른 칸은 그대로 저장된다"""
+    from dana.access import bypass
     from dana.schema import TABLES
 
     mom, gran = family["mom"], family["gran"]
     p = TABLES["person"]
-    with _db() as s:
-        s.execute(sa.update(p).where(p.c.id == gran).values(phone_kind="own"))
+    with _db() as s, bypass(s):
+        assert s.execute(sa.update(p).where(p.c.id == gran).values(phone_kind="own")).rowcount == 1
         s.commit()
     row = next(r for r in rows_of(mom.pull_all(), "person") if r["id"] == gran)
     change = {"id": gran, "phone_kind": "none", "deleted_at": iso(datetime.now(UTC)), "large_text": True}
