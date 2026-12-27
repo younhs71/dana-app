@@ -472,6 +472,7 @@ def test_medication_derived_values_and_change_log(family):  # noqa: ANN001
 
 
 @pytest.mark.scenario("UT-SV-14")
+@pytest.mark.scenario("IT-R-094N")
 def test_fields_are_encrypted_at_rest(family):  # noqa: ANN001
     from dana import db as dbm
     from dana.access import bypass

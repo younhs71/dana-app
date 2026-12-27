@@ -302,7 +302,7 @@ describe('인트로: 받은 초대', () => {
     await waitFor(() => expect(at()).toBe('OGA'))
     expect(f.address.inbox).toHaveBeenCalledWith(jwt)
   })
-  it('UT-OGI-G01 · G02: 초대를 받았어요 → Google 확인이면 OGA, 초대 코드면 Google을 묻지 않고 코드', async () => {
+  it('UT-OGI-G01 · UT-OGI-G02: 초대를 받았어요 → Google 확인이면 OGA, 초대 코드면 Google을 묻지 않고 코드', async () => {
     const a = google({ found: 'invite' })
     await start(fakes({}, box({ incoming: [IN] })), a)
     await intro('O03-invited', 'OGI-code', 'OGI-next')
@@ -312,7 +312,7 @@ describe('인트로: 받은 초대', () => {
     for (const id of ['OGI-google', 'OGI-agree', 'OGI-next']) await tap(id)
     await waitFor(() => expect(at()).toBe('OGA'))
   })
-  it('UT-OGA-G01 · IT-AC-025N: 네 줄 → 수락 → 기다림 → 확인되면 이름 · 알림 · 준비 완료', async () => {
+  it('UT-OGA-G01 · UT-OGM-V01 · IT-AC-025N: 네 줄 → 수락 → 기다림 → 확인되면 이름 · 알림 · 준비 완료', async () => {
     let linked = false
     const f = fakes(
       { state: vi.fn(async () => (linked ? LINKED : ({ state: 'waiting' } as const))) },
@@ -335,6 +335,7 @@ describe('인트로: 받은 초대', () => {
     await tap('OGAw-next')
     await waitFor(() => expect(at()).toBe('OGM'))
     expect(screen.getByTestId('OGM-chip-엄마').getAttribute('aria-pressed')).toBe('true')
+    expect(has('바꿀 수 있어요')).toBe(true)
     expect(await consents(ctx)).toEqual(['account'])
     await type('OGM-name', '서연')
     await tap('OGM-next')

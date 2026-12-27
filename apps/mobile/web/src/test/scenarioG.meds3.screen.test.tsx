@@ -96,7 +96,7 @@ describe('M7 약 고치기', () => {
   })
   afterEach(() => vi.useRealTimers())
   const edit = (b: string) => <BundleEdit bundleId={b} onBack={vi.fn()} />
-  it('UT-M7-04: 오늘 그 때에 이미 답했으면 "오늘 한 번만" → 안내', async () => {
+  it('UT-M7-04 · IT-R-006E: 오늘 그 때에 이미 답했으면 "오늘 한 번만" → 안내', async () => {
     const { ctx, me } = await selfCtx()
     const { b, sc } = await bundleOf(ctx, me, '12:10')
     const d = (await ctx.store.doses(todayIso(), me))[0]
@@ -107,8 +107,10 @@ describe('M7 약 고치기', () => {
     await click(screen.getByTestId('TP1-ok'))
     await click(screen.getByText('오늘 한 번만'))
     await waitFor(() => expect(screen.getByText('오늘 이 때는 이미 답했거나 없어요')).toBeTruthy())
+    // 일정은 그대로
+    expect((await ctx.store.select('dose_schedule', { id: sc }))[0].fixed_time).toBe('12:10')
   })
-  it('UT-M7-05: 고른 시각이 이미 지났으면 "오늘 한 번만" → 안내', async () => {
+  it('UT-M7-05 · IT-R-006E: 고른 시각이 이미 지났으면 "오늘 한 번만" → 안내', async () => {
     const { ctx, me } = await selfCtx()
     const { b, sc } = await bundleOf(ctx, me, '12:10')
     renderWith(edit(b), ctx, me, me)
@@ -117,6 +119,8 @@ describe('M7 약 고치기', () => {
     await click(screen.getByTestId('TP1-ok'))
     await click(screen.getByText('오늘 한 번만'))
     await waitFor(() => expect(screen.getByText(/지난 시각이에요/)).toBeTruthy())
+    // 일정은 그대로
+    expect((await ctx.store.select('dose_schedule', { id: sc }))[0].fixed_time).toBe('12:10')
   })
   it('UT-M7-06: 조용한 알림으로 → 안내, 저장됨', async () => {
     const { ctx, me } = await selfCtx()

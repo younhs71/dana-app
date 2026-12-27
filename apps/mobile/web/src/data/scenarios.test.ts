@@ -65,12 +65,12 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(held.length).toBeGreaterThan(0)
   })
 
-  it('같은 일은 한 번만', () => {
+  it('IT-R-038E: 같은 일은 한 번만', () => {
     const f = base({ alarmOk: false, lastKey: { SC12: 'SC12:2026-12' } })
     expect(pick(defs, f).send).toEqual([])
   })
 
-  it('조용한 시간 22~07시는 쌓기만', () => {
+  it('IT-R-038E: 조용한 시간 22~07시는 쌓기만', () => {
     expect(quietNow(new Date('2026-12-05T23:00:00'))).toBe(true)
     expect(quietNow(new Date('2026-12-05T07:00:00'))).toBe(false)
     const f = base({ now: new Date('2026-12-05T23:30:00'), alarmOk: false })
@@ -79,7 +79,7 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(r.held.map((c) => c.code)).toEqual(['SC12'])
   })
 
-  it('몸 상태 묻기를 끄면 SC01·SC02를 묻지 않는다(X5)', () => {
+  it('IT-R-116E: 몸 상태 묻기를 끄면 SC01·SC02를 묻지 않는다(X5)', () => {
     const all = candidates(base({ bodyAsk: false })).map((x) => x.code)
     expect(all).not.toContain('SC01')
     expect(all).not.toContain('SC02')
@@ -90,7 +90,7 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(has([{ id: 'v1', at: '2026-12-12T10:00' }])).toBe(true)
     expect(has([])).toBe(false)
   })
-  it('진료 일주일 전(SC14)·다음 날(SC08), 진료마다 한 번', () => {
+  it('IT-R-071N: 진료 일주일 전(SC14)·다음 날(SC08), 진료마다 한 번', () => {
     const soon = base({ visits: [{ id: 'v1', at: '2026-12-12T10:00' }] })
     const c = candidates(soon).find((x) => x.code === 'SC14')
     expect(c?.vars?.when).toBe('12월 12일')
@@ -112,7 +112,7 @@ describe('UT-COM-05 시나리오 엔진', () => {
     expect(pick(defs, sent).send.map((x) => x.code)).not.toContain('SC14')
   })
 
-  it('약 끝나는 날 3일 전·하루 전·당일(SC15), 묶음·날마다 한 번', () => {
+  it('IT-R-015N: 약 끝나는 날 3일 전·하루 전·당일(SC15), 묶음·날마다 한 번', () => {
     const at = (endsOn: string) => candidates(base({ endings: [{ bundleId: 'b1', name: '아침 약', endsOn }] }))
     expect(at('2026-12-08').find((c) => c.code === 'SC15')?.vars?.when).toBe('3일 뒤')
     expect(at('2026-12-06').find((c) => c.code === 'SC15')?.vars?.when).toBe('내일')
