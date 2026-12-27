@@ -104,6 +104,8 @@ export const againOf = (v: string | null) => nearest(v, setting('again_mins_choi
 export interface FamilyPhone {
   name: string
   tel: string
+  /** '이 사람 번호'(보호자 폰 S5e에서 적은 그 사람 번호). 급할 때 걸 가족이 아니라 목록 · 칸 수에서 빠진다 */
+  own?: true
 }
 // 가족 번호 칸 수는 설정 family_phone_max(기본 3). 줄여도 이미 적은 번호는 그대로 두고 새로 더하기만 화면(Phones)이 막는다
 
@@ -116,14 +118,27 @@ export function parseFamily(raw: string | null): Record<string, FamilyPhone[]> {
   }
 }
 
-export function familyOf(raw: string | null, person: string | null | undefined): FamilyPhone[] {
+function phonesOf(raw: string | null, person: string | null | undefined): FamilyPhone[] {
   if (!person) return []
   const list = parseFamily(raw)[person]
   return Array.isArray(list) ? list.filter((f) => f && typeof f.tel === 'string' && f.tel) : []
 }
 
+export const familyOf = (raw: string | null, person: string | null | undefined): FamilyPhone[] =>
+  phonesOf(raw, person).filter((f) => !f.own)
+
+/** 이 폰에 적어 둔 그 사람 번호 */
+export const ownPhoneOf = (raw: string | null, person: string | null | undefined): string | null =>
+  phonesOf(raw, person).find((f) => f.own)?.tel ?? null
+
 export async function saveFamily(person: string, list: FamilyPhone[]) {
-  const all = parseFamily(await localGet('family_phones'))
-  all[person] = list
-  await localSet('family_phones', JSON.stringify(all))
+  const raw = await localGet('family_phones')
+  const own = phonesOf(raw, person).filter((f) => f.own)
+  await localSet('family_phones', JSON.stringify({ ...parseFamily(raw), [person]: [...list, ...own] }))
+}
+
+export async function saveOwnPhone(person: string, name: string, tel: string) {
+  const raw = await localGet('family_phones')
+  const list: FamilyPhone[] = [...familyOf(raw, person), { name, tel, own: true }]
+  await localSet('family_phones', JSON.stringify({ ...parseFamily(raw), [person]: list }))
 }

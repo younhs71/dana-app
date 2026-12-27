@@ -140,4 +140,35 @@ class AlarmRulesTest {
         assertEquals(emptyList<String>(), RingRules.sounds(true, null, "기본"))
         assertEquals(listOf("기본"), RingRules.sounds(false, null, "기본"))
     }
+
+    private val asks = listOf(30, 60)
+    private fun pain(id: String, at: Long, place: String = "head") = AlarmRules.PainRecord(id, place, at * min)
+    private fun ask(id: String, k: Int, at: Long) = AlarmRules.PainAsk(id, k, at * min)
+
+    @Test
+    fun `E2rL 처음 기록에서 30분과 1시간, 답한 차례 뒤만 남고 나아졌으면 없다`() {
+        val r = listOf(pain("a", 0))
+        assertEquals(listOf(ask("a", 1, 30), ask("a", 2, 60)), AlarmRules.elderAsks(r, emptyList(), asks))
+        assertEquals(listOf(ask("a", 2, 60)), AlarmRules.elderAsks(r, listOf("recheck:a:1" to 31 * min), asks))
+        assertEquals(emptyList<Any>(), AlarmRules.elderAsks(r, listOf("recheck:a:2" to 61 * min), asks))
+        assertEquals(emptyList<Any>(), AlarmRules.elderAsks(r, listOf("recheck:a:done" to 31 * min), asks))
+        assertEquals(2, AlarmRules.elderAsks(r, listOf("recheck:b:done" to 31 * min, "recheck:x" to 0L), asks).size)
+    }
+
+    @Test
+    fun `E2rL 아직 아파요 뒤에 이어 적은 기록에서는 새로 시작하지 않는다`() {
+        val said = listOf("recheck:a:1" to 31 * min)
+        val left = listOf(ask("a", 2, 60))
+        assertEquals(left, AlarmRules.elderAsks(listOf(pain("b", 32), pain("a", 0)), said, asks))
+        // 다른 곳 · 10분이 지나 따로 적은 것 · 답하기 전에 적은 것은 새 기록
+        for (b in listOf(pain("b", 32, "leg"), pain("b", 42), pain("b", 30))) {
+            assertEquals(left.size + 2, AlarmRules.elderAsks(listOf(b, pain("a", 0)), said, asks).size)
+        }
+    }
+
+    @Test
+    fun `E2L 알림 단추의 분`() {
+        assertEquals("15분 뒤에", AlarmRules.laterText(15))
+        assertEquals("1시간 뒤에", AlarmRules.laterText(60))
+    }
 }

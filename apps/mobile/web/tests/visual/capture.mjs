@@ -872,6 +872,15 @@ await branch('F3·F3b·F4·S5·S10g', async () => {
 // GM1 · GR1 · GM2 · GM3 · GM5 · GM6 · GM7 · GM8 여러 명 화면은 MVP에서 숨김(설계 v4.1 R-02, 확산 때 되살림)
 
 await asPatient()
+// 여기부터 S6까지의 승인된 기준 그림은 글자 '아주 크게'(130%)로 찍혔다: 전에는 X6에서 '보통'으로 되돌려도 '아주 크게'로 돌아가는 결함이 있었다.
+// 결함을 고친 뒤에도 승인된 그림과 같은 크기로 견주려고 크기를 직접 정한다(보통 크기로 다시 찍는 것은 희성님 승인 뒤)
+await page.evaluate(async () => {
+  const { store, app } = window.__danaDemo
+  const [row] = await store.select('person_setting', { person_id: app.me })
+  await store.write('person_setting', { id: row.id, text_size: 'xlarge' })
+  app.bump()
+})
+await page.waitForTimeout(300)
 // ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
 await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
@@ -1264,6 +1273,209 @@ await branch('S6', async () => {
   await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
   await page.waitForTimeout(400)
   await shot('S6')
+})
+
+// ── 어르신 화면(MVP2 묶음 2 · B4 v4.91): 스위치를 켠 새 폰(맨 끝: 새로 열어 앞의 기록이 사라짐) ──
+await branch('E0·E1·E1a·E1b·E9·E1n·X6f', async () => {
+  await page.clock.setFixedTime(new Date('2026-12-04T10:00:00+09:00'))
+  await page.evaluate(() => {
+    localStorage.clear()
+    localStorage.setItem('dana.switches', '{"elder_ui":true}')
+  })
+  await fresh()
+  for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tid(x)
+  await page.getByTestId('OP2-year').fill('1948')
+  await tid('OP2-chip-female')
+  await tid('OP2-next')
+  await shot('E0')
+  for (const x of ['E0-start', 'OP7-unknown', 'MN1-later', 'OP5a-alone', 'O10-next']) await tid(x)
+  await page.waitForTimeout(400)
+  await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    const me = app.me
+    const id = () => crypto.randomUUID()
+    const row = async (table, r) => {
+      const v = { id: id(), person_id: me, ...r }
+      await store.write(table, v)
+      return v.id
+    }
+    for (const [slot, fixed_time] of [
+      ['morning', '08:30'],
+      ['lunch', '12:30'],
+      ['dinner', '18:30'],
+    ]) {
+      const bundle_id = await row('med_bundle', { kind: 'bundle', name: '약', status: 'active' })
+      const schedule_id = await row('dose_schedule', {
+        bundle_id,
+        slot,
+        fixed_time,
+        starts_date: '2026-12-01',
+        ends_date: null,
+      })
+      for (const name of ['A약', 'B약']) {
+        const medication_id = await row('medication', { bundle_id, name, amount: 1, unit: '정' })
+        await row('schedule_item', { schedule_id, medication_id, amount: 1 })
+      }
+    }
+    await row('care_link', { guardian_id: id(), guardian_name: '딸', permission: 'manage' })
+    await row('visit', { starts_at: '2026-12-11T01:00:00.000Z' })
+    for (const c of await store.select('consent', {})) await store.write('consent', { id: c.id, granted: true })
+    const [d] = (await store.doses('2026-12-04', me)).sort((a, b) => a.plannedAt.localeCompare(b.plannedAt))
+    await store.answer(d.id, 'taken', { personId: me, dose: d, me, takenAt: '2026-12-03T23:41:00.000Z' })
+    app.bump()
+  })
+  await page.waitForTimeout(400)
+  await shot('E1')
+  await page.clock.setFixedTime(new Date('2026-12-04T12:36:00+09:00'))
+  await page.evaluate(() => window.__danaDemo.app.bump())
+  await page.waitForTimeout(300)
+  await shot('E1a')
+  await tid('E1a-taken')
+  await shot('E1b')
+  await page.getByTestId('E1-fix').nth(1).click()
+  await page.waitForTimeout(300)
+  await shot('E9')
+  await tid('E9-not')
+  await shot('E1n')
+  await tid('tab-X1')
+  await page.getByRole('button', { name: /^화면/ }).first().click()
+  await page.waitForTimeout(200)
+  await tid('X6-size')
+  await tid('X6f-plus')
+  await shot('X6f')
+})
+
+// 어르신 대화방과 아픈 곳 기록(묶음 3). 가족에게 알리는 일은 서버 몫이라 여기서는 알림 줄을 넣어 준다
+await branch('E2L·E2·E2b·E3·E3w·E4·E5·E5m·E7·E2rL·E2r·S5e', async () => {
+  await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    const person_id = app.me
+    const [link] = await store.select('care_link', { person_id, guardian_name: '딸' })
+    const receiver_id = link.guardian_id
+    await store.write('alert_pref', {
+      id: crypto.randomUUID(),
+      person_id,
+      receiver_id,
+      kind: 'risk_card',
+      enabled: true,
+    })
+    const say = (body, created_at) =>
+      store.write('chat_message', {
+        id: crypto.randomUUID(),
+        person_id,
+        kind: 'cheer',
+        sender_kind: 'guardian',
+        sender_id: receiver_id,
+        body,
+        created_at,
+      })
+    await say('엄마, 아침 약 잘 드셨어요!', '2026-12-04T00:02:00.000Z')
+    const lunch = (await store.select('dose_occurrence', { person_id })).find((o) => o.status === 'not_taken')
+    if (lunch) await store.write('dose_occurrence', { id: lunch.id }, { delete: true })
+    window.__elderSay = say
+    app.bump()
+  })
+  await tid('X6f-back')
+  await tid('X6-back')
+  // 폰이 잠금 화면 위로 띄울 때 넘기는 것
+  const overLock = (what) =>
+    page.evaluate((detail) => window.dispatchEvent(new CustomEvent('dana:demoLock', { detail })), what)
+  await page.clock.setFixedTime(new Date('2026-12-04T12:30:00+09:00'))
+  await overLock(
+    await page.evaluate(async () => {
+      const { store, app } = window.__danaDemo
+      return (await store.doses('2026-12-04', app.me)).find((d) => d.plannedAt.includes('T12:30')).id
+    }),
+  )
+  await page.waitForTimeout(300)
+  await shot('E2L')
+  await overLock(null)
+  await talk()
+  await page.locator('.room-list button').first().click()
+  await page.waitForTimeout(400)
+  await shot('E2')
+  await tid('E2-taken')
+  await page.clock.setFixedTime(new Date('2026-12-04T13:12:00+09:00'))
+  await page.evaluate(() =>
+    window.__elderSay('엄마, 저녁에 전화드릴게요', '2026-12-04T04:10:00.000Z').then(window.__danaDemo.app.bump),
+  )
+  await page.waitForTimeout(400)
+  await shot('E2b')
+  await page.clock.setFixedTime(new Date('2026-12-04T14:05:00+09:00'))
+  await tid('E2b-sick')
+  await shot('E3')
+  await page.evaluate(() => (document.documentElement.dataset.size = 'xxlarge'))
+  await shot('E3w')
+  await page.evaluate(() => (document.documentElement.dataset.size = 'xlarge'))
+  await page.getByTestId('E3-place').first().click()
+  await page.waitForTimeout(200)
+  await shot('E4')
+  await tid('E4-3')
+  await shot('E5')
+  // 인터넷이 없는 폰
+  await page.evaluate(() => {
+    const { store } = window.__danaDemo
+    window.__sync = store.sync
+    store.sync = async () => false
+  })
+  await tid('E5-fix')
+  await tid('E4-4')
+  await page.waitForTimeout(300)
+  await shot('E7')
+  await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    store.sync = window.__sync
+    const [rec] = await store.select('symptom_record', { person_id: app.me })
+    const [link] = await store.select('care_link', { person_id: app.me, guardian_name: '딸' })
+    await store.write('chat_message', {
+      id: crypto.randomUUID(),
+      person_id: app.me,
+      kind: 'news',
+      sender_kind: 'system',
+      subject_key: `alert:risk:${rec.id}:${link.guardian_id}`,
+      body: '소식',
+      created_at: '2026-12-04T05:05:20.000Z',
+    })
+    app.bump()
+  })
+  await page.waitForTimeout(300)
+  await shot('E5m')
+  await tid('E5-home')
+  // 30분 뒤 다시 여쭤보기
+  await page.clock.setFixedTime(new Date('2026-12-04T14:35:00+09:00'))
+  const painId = await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    return (await store.select('symptom_record', { person_id: app.me }))[0].id
+  })
+  await overLock(`recheck:${painId}:1`)
+  await page.waitForTimeout(300)
+  await shot('E2rL')
+  await overLock(null)
+  await talk()
+  await page.locator('.room-list button').first().click()
+  await page.waitForTimeout(400)
+  await shot('E2r')
+  await page.clock.setFixedTime(new Date('2026-12-04T14:05:00+09:00'))
+  await page.locator('.screen .back, [aria-label="뒤로"]').first().click()
+  // 딸 폰에서 본 같은 방
+  await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    const mom = app.me
+    const [link] = await store.select('care_link', { person_id: mom, guardian_name: '딸' })
+    await store.write('person', { id: mom, display_name: '어머니', phone_kind: 'own', large_text: true })
+    await store.write('person', { id: link.guardian_id, display_name: '나', phone_kind: 'own', relation: 'self' })
+    localStorage.removeItem('dana.look')
+    delete document.documentElement.dataset.large
+    delete document.documentElement.dataset.size
+    app.setMe(link.guardian_id)
+    app.setPerson(mom)
+    app.bump()
+  })
+  await page.waitForTimeout(400)
+  await tid('tab-C7')
+  await page.locator('.room-list button').first().click()
+  await page.waitForTimeout(400)
+  await shot('S5e')
 })
 
 await browser.close()

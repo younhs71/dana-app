@@ -26,6 +26,7 @@ object AlarmScheduler {
     const val EXTRA_KIND = "kind"
     const val NIGHT = "night_close"
     const val RECHECK = "recheck"
+    const val ELDER = "elder"
     const val EXTRA_RECORD = "record"
     const val EXTRA_K = "k"
     const val PRE = "pre"
@@ -69,6 +70,9 @@ object AlarmScheduler {
         // K-03 진료 · 약 끝나기 전(아이 폰은 보호자 폰이 챙긴다)
         if (repo.via(me) != "child_phone") side("care") { scheduleCare(context, d, am, repo, me, today, now, knobs) }
         if (repo.via(me) == "child_phone") side("recheck") { scheduleRechecks(context, d, am, repo, me, now, lateMs) }
+        if (repo.via(me) != "child_phone" && LocalPrefs.elder(context)) {
+            side("elder") { scheduleElderAsks(context, d, am, repo, me, now, knobs, lateOk) }
+        }
         val prefs = repo.alarmPrefs()
         // FR-NTF-015: 미리 알림 몇 분 전 · 다시 묻기 몇 분 뒤(이 폰 설정, 기본 10 · 15)
         val preMs = LocalPrefs.preMinutes(context, knobs) * 60_000L
@@ -185,6 +189,48 @@ object AlarmScheduler {
                     put("os_request_code", code)
                 }
             )
+        }
+    }
+
+    /**
+     * 어르신 화면의 다시 여쭤보기(E2rL). 폰이 꺼져 있어 놓친 것만 늦은 알람 시간 안에서 한 번 울린다.
+     * 두 번째 때가 이미 지났으면 첫 번째는 울리지 않는다
+     */
+    private fun scheduleElderAsks(
+        context: Context,
+        d: DanaDb,
+        am: AlarmManager,
+        repo: DoseRepo,
+        me: String,
+        now: Long,
+        knobs: Knobs,
+        lateOk: Boolean
+    ) {
+        val rung = rang(d).toSet()
+        val asks = repo.elderAsks(me, knobs.riskFrom, knobs.elderAskMins)
+        for (a in asks) {
+            val key = "$RECHECK:${a.record}:${a.k}"
+            if (!AlarmRules.scheduleMain(a.at, now, knobs.lateWindowMin * 60_000L) || (a.at <= now && !lateOk)) continue
+            if (!AlarmRules.lateRing(a.at, now, AlarmRules.rangKey(key, a.at) in rung)) continue
+            if (asks.any { it.record == a.record && it.k > a.k && it.at <= now }) continue
+            val code = (key.hashCode() and 0x7fffffff)
+            val pi = PendingIntent.getBroadcast(
+                context,
+                code,
+                Intent(context, AlarmReceiver::class.java)
+                    .putExtra(EXTRA_KIND, ELDER)
+                    .putExtra(EXTRA_RECORD, a.record)
+                    .putExtra(EXTRA_K, a.k)
+                    .putExtra(EXTRA_AT, a.at),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val fire = AlarmRules.fireAt(a.at, now)
+            if (am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi)
+            }
+            slot(d, key, me, a.at, "recheck", false, code)
         }
     }
 

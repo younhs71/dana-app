@@ -530,11 +530,12 @@ class DanaCorePlugin : Plugin() {
         JSObject().put("ok", true)
     }
 
-    /** B3 N2: 잠금 화면 위 약 알림으로 열렸으면 그 회차 id(한 번만) */
+    /** B3 N2: 잠금 화면 위 약 알림으로 열렸으면 그 회차 id, 다시 여쭤보기면 'recheck:{기록}:{차례}'(한 번만) */
     @PluginMethod
     fun lockAlarm(call: PluginCall) {
         val occ = com.yoonmaru.dana.MainActivity.lockOccurrence
         com.yoonmaru.dana.MainActivity.lockOccurrence = null
+        if (occ?.startsWith("${AlarmScheduler.RECHECK}:") == true) DoseNotifier.cancelElderAsk(context, occ)
         call.resolve(JSObject().put("occurrenceId", occ))
     }
 

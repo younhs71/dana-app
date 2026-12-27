@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.yoonmaru.dana.Knobs
+import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.sync.SyncEngine
@@ -14,6 +15,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.RECHECK) return recheck(context, intent)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.ELDER) return elderAsk(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.PRE) return pre(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.KEEP) return keep(context)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.CARE) return care(context, intent)
@@ -107,6 +109,28 @@ private fun AlarmReceiver.recheck(context: Context, intent: Intent) {
     }
 }
 
+/** 어르신 화면의 다시 여쭤보기: 그새 나아졌다고 했거나 세기를 낮춰 고쳤으면 조용히 지나간다 */
+private fun AlarmReceiver.elderAsk(context: Context, intent: Intent) {
+    val record = intent.getStringExtra(AlarmScheduler.EXTRA_RECORD) ?: return
+    val k = intent.getIntExtra(AlarmScheduler.EXTRA_K, 1)
+    val done = goAsync()
+    thread(name = "dana-elder") {
+        try {
+            val d = DanaDb.get(context)
+            val key = "${AlarmScheduler.RECHECK}:$record:$k"
+            AlarmScheduler.markRang(d, key, intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L))
+            runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+            val repo = DoseRepo(d)
+            val me = repo.me ?: return@thread
+            val knobs = Knobs.load(d)
+            val open = repo.elderAsks(me, knobs.riskFrom, knobs.elderAskMins).any { it.record == record && it.k == k }
+            if (open && LocalPrefs.elder(context)) DoseNotifier.elderAsk(context, key, repo.fullscreenAlarm())
+        } finally {
+            done.finish()
+        }
+    }
+}
+
 /** 밤 정리: 오늘 기록 없는 약이 있거나 몸 기록이 없을 때만 알린다(다 적은 날은 울리지 않음). 다음 날 것을 다시 건다 */
 private fun AlarmReceiver.night(context: Context) {
     val done = goAsync()
@@ -145,7 +169,7 @@ class DoseActionReceiver : BroadcastReceiver() {
                 if (!AlarmRules.buttonMayAnswer(st)) return@thread
                 when (what) {
                     TAKEN -> DoseActions.taken(context, occ, System.currentTimeMillis())
-                    LATER -> DoseActions.postpone(context, occ, Knobs.load(context).laterMinutes.toLong())
+                    LATER -> DoseActions.postpone(context, occ, DoseNotifier.laterMinutes(context).toLong())
                 }
                 runCatching { SyncEngine(DanaDb.get(context), NativeHttp(context)).runOnce() }
             } finally {

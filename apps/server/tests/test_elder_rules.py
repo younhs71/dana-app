@@ -124,6 +124,23 @@ def test_important_place_tells_family_only_from_elder_screen(client, sent, switc
     assert _risks(mom) == ["하늘이가 중요 증상을 기록했어요"] * n
 
 
+@pytest.mark.parametrize(("switch", "n"), [(True, 1), (False, 0)])
+@pytest.mark.scenario("UT-ELD-E5-04")
+def test_raising_level_tells_family_once(client, sent, switch, n):  # noqa: ANN001, F811
+    """E5 고치기: 3을 4로 올리면 그때 알리고, 다시 5로 올려도 한 번만. 어르신 화면이 아니면 지금처럼 알리지 않는다"""
+    pat, me, mom, _ = _pair(client)
+    _set_person(me, large_text=True)
+    _switch(switch)
+    assert _record(pat, me, 3, "a3") == "ok"
+    assert _risks(mom) == []
+    rec = rows_of(pat.pull_all(), "symptom_record")[-1]
+    for i, (level, word) in enumerate([(4, "a4"), (5, "a5")]):
+        row = {"id": rec["id"], "person_id": me, "severity": level, "severity_word": word}
+        assert pat.push(up("symptom_record", row, rec["version"] + i))[0]["status"] == "ok"
+    assert len(_risks(mom)) == n
+    assert sent == ["fcm-token-mom-phone"] * n
+
+
 @pytest.mark.parametrize("switch", [True, False])
 def test_seen_by_family_wakes_elder_phone(client, sent, switch):  # noqa: ANN001, F811
     """E5m '딸이 확인했어요': 보호자가 누르면 어르신 폰에 바로 신호. 어르신 화면이 아니면 지금처럼 신호 없음"""

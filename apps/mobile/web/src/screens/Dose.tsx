@@ -116,6 +116,18 @@ export function useDoseLine(d: Dose | undefined, amount = true): string {
   return `${items.length}가지${amount && same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
 }
 
+/** 어르신 화면: 약 이름과 양을 그대로('A약 1정 · B약 1정') */
+export function useDoseMedText(d: Dose): string {
+  const all = useRows('schedule_item', { schedule_id: d.scheduleId })
+  const meds = useRows('medication', { bundle_id: d.bundleId })
+  return liveItems(all, meds, d.plannedAt.slice(0, 10))
+    .map((i) => {
+      const m = meds.find((x) => x.id === i.medication_id)
+      return `${String(m?.name ?? '약')} ${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
+    })
+    .join(' · ')
+}
+
 export const done = (d: Dose) => d.status === 'taken' || d.status === 'not_taken'
 
 /**
@@ -212,6 +224,8 @@ export function useDoseAnswer(dose: Dose, now: Date) {
     early: () => setSheet('early'),
     skip: () => void answer('not_taken'),
     later: () => setSheet('later'),
+    /** 어르신 화면: 시트 없이 정해진 분만큼 미룬다 */
+    laterBy: (minutes: number) => void answer('later', { minutes }),
     /** D-093 · DEC-024 ①: 약이 2가지 이상인 묶음만 '일부만'(아이 폰 K2는 쓰지 않음) */
     multi: meds.length > 1,
     partial: () => setSheet('partial'),

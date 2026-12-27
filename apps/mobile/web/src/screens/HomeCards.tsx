@@ -142,7 +142,7 @@ export function HomeRow(props: {
 }
 
 /** 챙기는 가족(연결된 보호자) */
-function useGuardians() {
+export function useGuardians() {
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   return links.filter((l) => !l.deleted_at && l.guardian_id && l.guardian_id !== app.me)
@@ -183,7 +183,7 @@ export function ThanksRow() {
 const THANKS = ['고마워요', '사랑해요', '보고 싶어요', '덕분에 힘나요']
 
 /** F4t 고마움 보내기: F4와 같은 시트, 환자 쪽. 가족 방에 말풍선(표 변경 없음) */
-function ThanksSheet(props: { name: string; onClose: () => void }) {
+export function ThanksSheet(props: { name: string; onClose: () => void }) {
   const app = useApp()
   const room = useRows('chat_room', app.person ? { person_id: app.person, kind: 'family' } : null)[0]
   const [text, setText] = useState('')
