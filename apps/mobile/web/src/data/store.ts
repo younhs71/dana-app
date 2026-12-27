@@ -1,5 +1,6 @@
 import { noteLost } from './lost'
 import { dayOff } from './holidays'
+import { occurrenceId } from './uuid5'
 import { setting } from './settings'
 import { DanaCore, type Dose, type Row } from '../bridge/core'
 import { plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
@@ -22,7 +23,9 @@ export async function writePastAnswer(
   today = todayIso(),
 ): Promise<boolean> {
   if (!dose || !me || answer === 'later') return false
-  const date = todayIso(localToDate(dose.plannedAt))
+  // 회차 id = uuid5(일정, 날). 늦은 밤 약이 자정을 넘겨 잡혔으면 일정의 날은 하루 앞이다(서버가 id를 맞춰 봄)
+  const day = todayIso(localToDate(dose.plannedAt))
+  const date = occurrenceId(dose.scheduleId, addDays(day, -1)) === dose.id ? addDays(day, -1) : day
   if (date >= addDays(today, -1)) return false
   const who = personId ?? me
   const phone = who === me ? (await store.select('person', { id: me }))[0]?.phone_kind : null

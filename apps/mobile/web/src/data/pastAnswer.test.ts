@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Dose, Row } from '../bridge/core'
 import { writePastAnswer } from './store'
+import { occurrenceId } from './uuid5'
 
 // D-1226-41: 그제 이전 회차는 앱이 못 찾아 말없이 버렸다 → 화면이 직접 적는다
 const dose = (date: string): Dose => ({
@@ -39,5 +40,11 @@ describe('D-1226-41 지난 회차 적기', () => {
     expect(await writePastAnswer(s, 'taken', { dose: dose('2026-12-26'), me: 'me' }, '2026-12-27')).toBe(false)
     expect(await writePastAnswer(s, 'later', { dose: dose('2026-12-01'), me: 'me' }, '2026-12-27')).toBe(false)
     expect(s.write).not.toHaveBeenCalled()
+  })
+  it('자정을 넘겨 잡힌 회차는 일정의 날로(서버가 id를 맞춰 봄)', async () => {
+    const s = store()
+    const late = { ...dose('2026-12-02'), id: occurrenceId('s1', '2026-12-01') }
+    await writePastAnswer(s, 'not_taken', { dose: late, me: 'me' }, '2026-12-27')
+    expect(s.write).toHaveBeenCalledWith('dose_occurrence', expect.objectContaining({ local_date: '2026-12-01' }))
   })
 })
