@@ -161,9 +161,11 @@ export function megabytes(bytes: number): string {
 }
 
 /** 시험 · 캡처(?demo)용 폰 흉내: 메모리에만 */
-export function memoryPhone(next: (source: CaptureSource) => Captured): DanaMediaPlugin {
+export function memoryPhone(next: (source: CaptureSource) => Captured, album = 0): DanaMediaPlugin {
   const photos = new Map<string, Photo & { jpeg: string }>()
   const videos = new Map<string, Video>()
+  for (let i = 0; i < album; i++) photos.set(`album-${i}`, { id: `album-${i}`, recordId: '', jpeg: '', here: true })
+  let sent = false
   let draft: { ms: number; bytes: number } | null = null
   const seen = async ({ recordId }: { recordId: string }) => ({ gone: !videos.get(recordId)?.here })
   return {
@@ -202,7 +204,11 @@ export function memoryPhone(next: (source: CaptureSource) => Captured): DanaMedi
     async albumStats() {
       const v = [...videos.values()].filter((x) => x.here)
       const p = [...photos.values()].filter((x) => x.here)
-      return { photos: p.length, videos: v.length, bytes: v.reduce((a, x) => a + x.bytes, 0) }
+      return { photos: p.length, videos: v.length, bytes: v.reduce((a, x) => a + x.bytes, 0), sent }
+    },
+    async albumShare() {
+      sent = true
+      return { gone: false }
     },
     async albumDeleteAll() {
       photos.clear()
@@ -212,7 +218,7 @@ export function memoryPhone(next: (source: CaptureSource) => Captured): DanaMedi
 }
 
 /** 캡처(?demo): 사진은 토큰 색 네모 한 장, 동영상은 32초 */
-export function demoPhone(): DanaMediaPlugin {
+export function demoPhone(album = 0): DanaMediaPlugin {
   return memoryPhone((source) => {
     if (source === 'video') return { kind: 'video', ms: 32_000, bytes: 9 * 1024 * 1024 }
     const c = document.createElement('canvas')
@@ -222,5 +228,5 @@ export function demoPhone(): DanaMediaPlugin {
     g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--line')
     g.fillRect(0, 0, c.width, c.height)
     return { kind: 'photo', jpeg: c.toDataURL('image/jpeg').split(',')[1] }
-  })
+  }, album)
 }

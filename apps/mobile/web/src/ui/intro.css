@@ -593,7 +593,7 @@
 
 /* QR 찍기 · 큰 번호(평문) · 연도 넣기 */
 .btn.scan {
-  height: 52px;
+  height: 72px;
   gap: var(--s-2);
   font-size: var(--t-body);
 }
@@ -858,8 +858,8 @@
 .intro.stepped .choice:has(+ .agree-box) {
   margin-top: -6px;
 }
-.intro .code-field + :is(.scan, .notice-box),
-.intro .scan + :is(.notice-box, .choice) {
+.intro .code-field + :is(.notice-box, .notice),
+.intro .scan + :is(.code-field, .notice-box, .choice) {
   margin-top: calc(-1 * var(--s-1));
 }
 .intro .year-steps + .field-hint {
@@ -953,6 +953,70 @@
 }
 .join-good:last-child {
   border-bottom: 0;
+}
+/* O00r 풀린 폰: 여남이가 위, 큰 글자가 아래 */
+.released-head {
+  margin-top: 72px;
+}
+.released-head img {
+  width: 52px;
+  height: 52px;
+}
+.released-head .q {
+  margin: var(--s-3) 0 0;
+}
+.released-rows .title small {
+  font-size: var(--t-cap);
+  line-height: var(--lh);
+}
+.released-act {
+  flex: none;
+  color: var(--text-sub);
+  font-size: var(--t-sm);
+  font-weight: var(--w-bold);
+}
+/* 예전 기록 카드(O03r · O03r2g) · 이어 쓰기 전 주의(O03r2) */
+.old-record p {
+  margin: 0;
+  padding: 12px 0;
+  line-height: var(--lh);
+  font-size: var(--t-body);
+}
+.old-record p + p {
+  border-top: 1px solid var(--line-soft);
+}
+.old-record :is(b, span) {
+  display: block;
+}
+.old-record b,
+.care-list {
+  font-size: var(--t-body-lg);
+}
+.old-record span {
+  margin-top: 2px;
+  color: var(--text-sub);
+}
+.intro .care-list {
+  margin: 0;
+  padding: 14px 16px;
+  line-height: 1.55;
+  list-style: none;
+}
+.care-list li {
+  position: relative;
+  padding-left: var(--s-3);
+}
+.care-list li::before {
+  content: '·';
+  position: absolute;
+  left: 0;
+  font-weight: var(--w-heavy);
+}
+.care-list li + li {
+  margin-top: var(--s-1);
+}
+.intro .next .notice-box {
+  margin: 0 0 6px;
 }
 /* AC1 · AC2 시트: 안쪽 10 · 20 · 20, 버튼 사이 8 */
 .sheet.account-sheet {

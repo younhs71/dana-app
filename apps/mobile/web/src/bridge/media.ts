@@ -17,7 +17,8 @@ export type Captured = {
   cut?: boolean
 }
 
-export type AlbumStats = { photos: number; videos: number; bytes: number }
+/** sent: 앨범을 공유 창에서 보낸 적이 있음(albumShare가 있는 앱만 준다) */
+export type AlbumStats = { photos: number; videos: number; bytes: number; sent?: boolean }
 
 export interface DanaMediaPlugin {
   capture(options: { source: CaptureSource; seconds: number }): Promise<Captured>
@@ -39,6 +40,8 @@ export interface DanaMediaPlugin {
   /** 앨범에 앱이 넣은 것 모두 */
   albumStats(): Promise<AlbumStats>
   albumDeleteAll(): Promise<unknown>
+  /** 앨범 모두를 폰 공유 창으로(albumStats().sent가 있는 앱만) */
+  albumShare?(): Promise<{ gone: boolean }>
 }
 
 export const DanaMedia = registerPlugin<DanaMediaPlugin>('DanaMedia')

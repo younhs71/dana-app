@@ -123,10 +123,18 @@ const toO03 = async () => {
   await click('다음')
   await click('다음')
 }
-await branch('O00r', async () => {
-  await page.evaluate(() => localStorage.setItem('dana.revoked', '1'))
-  await fresh()
+await branch('O00r · O00rs', async () => {
+  // 까닭은 서버가 DEV0003과 함께 알려 준 것(WDR-1). 날짜는 고정
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'dana.revoked',
+      '{"reason":"account","at":"2026-12-01T09:30:00Z","new_phone":"Galaxy S26 Ultra","provider":"kakao"}',
+    ),
+  )
+  await fresh('&album=3')
   await shot('O00r')
+  await page.getByTestId('O00r-next').click()
+  await shot('O00rs')
   await page.evaluate(() => localStorage.removeItem('dana.revoked'))
 })
 // 명세 v4.81: 앱/프로필 초기화를 끝낸 폰의 첫 화면
@@ -196,7 +204,28 @@ await branch('O03g·O03r', async () => {
   await click('다음')
   await shot('O03g')
   await page.getByTestId('O03g-next').click()
+  await shot('O03r2g')
+})
+await branch('O03gn·O03gk', async () => {
+  await fresh('&account=none')
+  await toO03()
+  await click('기존 사용자이신가요?')
+  await click('다음')
+  await page.getByTestId('O03g-next').click()
+  await shot('O03gk')
+  await page.getByTestId('O03g-next').click()
+  await shot('O03gn')
+})
+await branch('O03r·O03r2', async () => {
+  await fresh('&account=record')
+  await toO03()
+  await click('보호자예요')
+  await click('다음')
+  await page.getByTestId('OG1-agree').click()
+  await page.getByTestId('OG1-kakao').click()
   await shot('O03r')
+  await page.getByTestId('O03r-next').click()
+  await shot('O03r2')
 })
 await branch('OGI·OGS·OGW', async () => {
   // 가족 초대에 가입이 필수인 서버 설정(IDN-4 뒤 켬)일 때의 길
@@ -314,7 +343,7 @@ await branch('O03a·O03b', async () => {
   await toO03()
   await click('기존 사용자이신가요?')
   await click('다음')
-  await click('이전 폰에서 옮기기')
+  await click('이전 폰 연결하기')
   await click('다음')
   await page.getByLabel('옮기기 번호').fill('731204')
   await shot('O03a')

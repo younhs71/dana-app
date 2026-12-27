@@ -32,7 +32,7 @@ import { saveMyLook } from '../data/personLook'
 import { ElderStart } from './ElderStart'
 import { useBack } from '../ui/back'
 import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
-import { josa } from '../app/josa'
+import { josa, ro } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
 import { useFill, useSetting } from '../data/settings'
@@ -58,6 +58,9 @@ import {
 } from '../data/account'
 import { shareText } from '../data/shareText'
 import { accountMessage, KeepHere, takeOver } from './Account'
+import { MoveNotice } from './MoveNotice'
+import { ReleasedPhone } from './Released'
+import type { Released } from '../data/revoked'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
@@ -90,6 +93,8 @@ type Step =
   | 'O03b'
   | 'O03g'
   | 'O03r'
+  | 'O03r2'
+  | 'O03r2g'
   | 'OG1'
   | 'OGN'
   | 'OP1'
@@ -118,18 +123,15 @@ type Step =
 /** 준비 완료(O10)에서 '고치기 ›'로 열 화면 */
 export type AfterIntro = 'info' | 'add' | 'alarm' | 'familyList' | 'invite'
 
-/** O03g: 로그인했는데 그 계정에 쓰던 기록이 없음 */
-function noRecord(by: Provider, kakao: boolean): string {
-  if (!kakao) return '이 계정에 다나 기록이 없어요'
-  return by === 'kakao'
-    ? '카카오로 가입한 기록이 없어요. Google도 확인해 보세요'
-    : 'Google로 가입한 기록이 없어요. 카카오도 확인해 보세요'
-}
+const PROVIDER_WORD: Record<Provider, string> = { kakao: '카카오', google: 'Google' }
 
 /** 전에 허락한 계정의 기록 찾기: 서버에 못 닿으면 다시 묻기까지 기다리는 시간 */
 const LOOK_AGAIN_MS = [0, 3_000, 10_000]
 
 const THIS_YEAR = nowDate().getFullYear()
+
+/** 다른 폰에서 탈퇴해 풀린 폰: 까닭 화면 대신 '모두 지웠어요'(O00e) */
+const erased = (why?: boolean | Released) => typeof why === 'object' && why.reason === 'erase'
 
 /** 사람·동의를 서버에 만든 뒤의 단계: 뒤로 가도 만들기 전 화면으로 돌아가지 않는다 */
 const AFTER_SAVE = new Set<string>(['OP11', 'OF1', 'O10', 'OGM', 'OG8', 'OG10'])
@@ -169,8 +171,8 @@ export function Onboarding(props: {
   link?: string | null
   /** 이 화면이 켜져 있는 동안 누른 초대 링크(폰이 한 번만 준다). 앱으로 돌아올 때마다 묻는다 */
   pendingLink?: () => Promise<string | null>
-  /** F-03: 관리자가 해제한 폰이면 O00r(주황 안내 한 줄) */
-  revoked?: boolean
+  /** F-03: 서버가 푼 폰이면 O00r(까닭 · 때 · 새 폰). 까닭을 모르면 true */
+  revoked?: boolean | Released
   /** 앱/프로필 초기화를 끝낸 폰이면 O00e(명세 v4.81) */
   fresh?: boolean
   /** IDN-2: 기기 열쇠를 잃은 폰의 사람 id(사본은 남아 있음) → 첫 화면 대신 쓰던 기록 불러오기(O03g) */
@@ -203,13 +205,16 @@ export function Onboarding(props: {
           ? 'OGC'
           : props.lost
             ? 'O03g'
-            : props.fresh
+            : props.fresh || erased(props.revoked)
               ? 'O00e'
               : props.revoked
                 ? 'O00r'
                 : 'O00',
   )
   const [trail, setTrail] = useState<Step[]>(!adding && !props.link && props.lost ? ['O03'] : [])
+  // 첫 화면을 연 뒤에야 풀린 폰인 것을 알았으면(뒤에서 이미 비워진 폰) 아직 시작하지 않은 동안만 까닭 화면으로
+  const [told, setTold] = useState(false) // 까닭 화면에서 [확인]을 누름
+  if (props.revoked && !told && step === 'O00') setStepRaw(erased(props.revoked) ? 'O00e' : 'O00r')
   useToTop(step) // D-033 단계가 바뀌면 맨 위부터
   const go = (s: Step) => {
     setTrail((t) => [...t, step])
@@ -259,6 +264,10 @@ export function Onboarding(props: {
   const [waitId, setWaitId] = useState<{ id: string; from?: string } | null>(held.current?.intro ? held.current : null)
   const [found, setFound] = useState<FoundRecord | null>(null)
   const joined = useRef(false) // 이 화면에서 가입(계정 연결)을 마쳤는지
+  // O03b '새로 가입하기'로 온 환자: 약을 넣기 전에 가입부터(명세 v4.106)
+  const joinFirst = useRef(false)
+  const [fresh, setFresh] = useState<'join' | 'kid'>('join') // O03b
+  const [missing, setMissing] = useState<Provider | null>(null) // O03gn · O03gk: 로그인한 계정에 기록이 없음
   const [joinAgree, setJoinAgree] = useState(false)
   const [loadWay, setLoadWay] = useState<Provider | 'move' | null>(null) // O03g(고르기 전: 카카오가 되면 카카오)
   const kakao = useKakao()
@@ -368,11 +377,11 @@ export function Onboarding(props: {
   }
   /**
    * 계정 확인(카카오 · Google) → 어느 길이든 같은 판단(흐름 v4.1 한 가지 규칙): 쓰던 기록이 있으면 불러오기, 없으면 next(들어온 길의 다음).
-   * sure: 방금 적은 것이 있는 자리(OP5a)라 이전 폰이 없어도 한 번 확인한다.
+   * load: 쓰던 기록을 불러오려고 로그인한 자리(O03g). 나머지는 가입하는 자리라 기록이 있으면 늘 묻는다(O03r, D-1226-57).
    * offered: 초대가 있을 때 OGA보다 먼저 할 일(OP5a: 적던 기록으로 가입부터 — 그래야 XM에서 두 기록 중 고를 수 있다).
    * 계정을 아직 못 쓰는 앱 · 서버면 가입 없이 next(예전 길 그대로).
    */
-  async function withAccount(provider: Provider, next: () => unknown, sure = false, offered?: () => Promise<boolean>) {
+  async function withAccount(provider: Provider, next: () => unknown, offered?: () => Promise<boolean>, load = false) {
     setError('')
     const s = await app.account.signIn(provider)
     if (s.token === null) {
@@ -383,7 +392,7 @@ export function Onboarding(props: {
       const f = await lookUp(s.token)
       token.current = f ? s.token : null
       setMail(emailOf(s.token) || f?.email_hint || '')
-      if (f?.found === 'record') return await pickUp(f, sure)
+      if (f?.found === 'record') return await pickUp(f, load)
       if (f?.found === 'invite') {
         if (offered && !(await offered())) return
         if (await openOffers(next)) return
@@ -444,13 +453,14 @@ export function Onboarding(props: {
     // OGL에서 이름을 적고 수락했고 관계도 초대에 있으면 다시 묻지 않는다
     setStepRaw(p.my_name && p.relation ? 'OG8' : 'OGM')
   }
-  /** 쓰던 폰이 따로 있으면 O03r 확인, 없거나 열쇠를 잃은 바로 그 사람이면 묻지 않고 */
-  async function pickUp(f: FoundRecord, sure = false) {
-    if ((f.old_phone || sure) && f.person_id !== props.lost) {
-      setFound(f)
-      return go('O03r')
-    }
-    await loadRecord(f)
+  /**
+   * 찾은 기록: 가입하다 찾았으면 O03r로 묻고, 불러오려고 로그인했으면(load) 안내(O03r2g)로 바로 간다.
+   * 묻지 않고 바로 여는 것은 같은 폰에 앱을 다시 깐 경우와 열쇠를 잃은 바로 그 사람뿐이다.
+   */
+  async function pickUp(f: FoundRecord, load = false) {
+    if (f.person_id === props.lost || (load && f.same_phone)) return loadRecord(f)
+    setFound(f)
+    go(load ? 'O03r2g' : 'O03r')
   }
   // 기존 사용자 자동 알아채기(희성님 12/25 07:26): 전에 허락한 Google 계정이 있으면 묻지 않고 확인한다.
   // 답이 늦어 이미 무언가 고르기 시작했으면(O03 다음) 아무것도 하지 않는다
@@ -477,12 +487,12 @@ export function Onboarding(props: {
       }
       if (f?.found !== 'record' || !early()) return
       token.current = t
-      await pickUp(f)
+      await pickUp(f, true)
     })().catch(() => undefined)
     // 앱을 열 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  /** O03r 취소: 이전 폰은 그대로. 확인만 한 계정은 잊는다 */
+  /** O03r · O03r2g '이전으로 돌아가기': 이전 폰은 그대로. 확인만 한 계정은 잊는다 */
   function dropFound() {
     token.current = null
     keepLink.current = null
@@ -533,7 +543,7 @@ export function Onboarding(props: {
   const subj = isOther ? josa(name, '는') : `${name}님은`
 
   /** 사람·동의를 서버에 만들고, 앞에서 고른 병 이름·약·보는 방식을 쓴다. 다시 눌러도 같은 사람을 또 만들지 않는다 */
-  async function finish(consent: boolean, guardianName?: string, meds = introMeds): Promise<boolean> {
+  async function finish(consent: boolean | null, guardianName?: string, meds = introMeds): Promise<boolean> {
     setBusy(true)
     setError('')
     try {
@@ -567,9 +577,11 @@ export function Onboarding(props: {
         target = me
       }
       const kinds = ['share', 'sensitive', 'overseas', ...(needLegal ? ['legal_rep'] : [])]
-      await app.people.consent(target, me, kinds, consent).catch((e) => {
-        throw new StepError('동의 저장', e)
-      })
+      // null: 동의는 앞에서 이미 받음(먼저 가입한 환자)
+      if (consent !== null)
+        await app.people.consent(target, me, kinds, consent).catch((e) => {
+          throw new StepError('동의 저장', e)
+        })
       if (conds.length || sex)
         await app.store
           .write('person', {
@@ -684,6 +696,14 @@ export function Onboarding(props: {
     setName((n) => n || '하늘이')
     go('OP1s')
   }
+  /** 내 정보 다음: 병 이름(OP7). '새로 가입하기'로 온 환자는 가입(OP5a)부터 하고 이어 적는다 */
+  const afterMe = () => go(joinFirst.current && !isOther && !created.current.me ? 'OP5a' : 'OP7')
+  /** OP5a에서 사람을 만든 뒤: 먼저 가입한 사람은 병 이름 · 약으로 이어 가고, 만들기 전 화면으로는 돌아가지 않는다 */
+  function afterJoin(next: Step) {
+    if (!joinFirst.current) return go(next)
+    setTrail([])
+    setStepRaw('OP7')
+  }
   const note = () =>
     error && (
       <p className="notice" role="alert">
@@ -695,10 +715,19 @@ export function Onboarding(props: {
 
   function body() {
     switch (step) {
+      case 'O00r':
+        return (
+          <ReleasedPhone
+            why={typeof props.revoked === 'object' ? props.revoked : {}}
+            onDone={() => {
+              setTold(true)
+              props.onRestart?.()
+              setStepRaw('O00')
+            }}
+          />
+        )
       case 'O00':
       case 'O00e':
-      case 'O00r':
-        // O00r(F-03): 해제된 폰 — 주황 안내 한 줄만(빨강 아님), 버튼은 O00과 같다
         return (
           <Screen
             className="intro"
@@ -706,6 +735,7 @@ export function Onboarding(props: {
               <Next
                 label="시작하기"
                 onClick={async () => {
+                  setTold(true)
                   props.onRestart?.()
                   // D-758-08: 첫 화면에 있는 동안 연 초대 링크가 있으면 [시작하기]가 그 초대로 간다(옛 APK도)
                   if (!(await takeLink())) go('O01')
@@ -727,13 +757,7 @@ export function Onboarding(props: {
                 )}
               </p>
               <p className="line2">{step === 'O00e' ? '처음부터 다시 시작해요' : '매일 곁에서, 늘 함께'}</p>
-              {/* 로그아웃된 폰에는 맞지 않는 말이라 뺌(희성님 12/25 22:15) */}
               {step === 'O00' && <p className="line3">가입 없이 바로 시작해요</p>}
-              {step === 'O00r' && (
-                <p className="notice-box" data-testid="O00r-note">
-                  이 폰은 로그아웃됐어요. 쓰던 기록을 불러오거나 처음부터 시작해요
-                </p>
-              )}
             </div>
           </Screen>
         )
@@ -916,6 +940,7 @@ export function Onboarding(props: {
       case 'O03g': {
         // 희성님 12/25 22:10: O03처럼 위에서 고르고 아래 [다음]
         const load = loadWay ?? (kakao ? 'kakao' : 'google')
+        const other: Provider = missing === 'kakao' ? 'google' : 'kakao'
         return (
           <Screen
             className="intro pick"
@@ -923,23 +948,42 @@ export function Onboarding(props: {
             title=""
             footer={
               <>
+                {missing && (
+                  // O03gn(Google) · O03gk(카카오): 어느 계정으로 가입했는지는 알려 주지 않는다
+                  <p className="notice-box" role="alert" data-testid={missing === 'kakao' ? 'O03gk' : 'O03gn'}>
+                    <b>이 {PROVIDER_WORD[missing]} 계정에는 쓰던 기록이 없어요.</b>
+                    {kakao && `${ro(PROVIDER_WORD[other])} 가입하셨다면 ${ro(PROVIDER_WORD[other])} 로그인해 주세요.`}
+                  </p>
+                )}
                 <Next
                   onClick={() => {
                     if (load === 'move') return go('O03a')
-                    return withAccount(load, () => {
-                      token.current = null // 로그인만 해 본 것 — 가입 동의를 받지 않았으니 나중에 잇지 않는다
-                      if (now.current === 'OGA') return back()
-                      setError(noRecord(load, kakao))
-                    })
+                    setMissing(null)
+                    return withAccount(
+                      load,
+                      () => {
+                        token.current = null // 로그인만 해 본 것 — 가입 동의를 받지 않았으니 나중에 잇지 않는다
+                        if (now.current === 'OGA') return back()
+                        setMissing(load)
+                        // 다른 쪽 계정을 미리 골라 둔다. 새 기록은 만들지 않는다
+                        if (kakao) setLoadWay(load === 'kakao' ? 'google' : 'kakao')
+                      },
+                      undefined,
+                      true,
+                    )
                   }}
                 />
-                <button className="link" data-testid="O03g-none" onClick={() => go('O03b')}>
-                  {kakao ? '모두 없어요' : '둘 다 없어요'}
+                <button className="link" data-testid="O03g-prev" onClick={back}>
+                  이전으로
                 </button>
               </>
             }
           >
-            <Ask kicker="기존 사용자" q="쓰던 기록 불러오기" why="어떻게 불러올까요?" />
+            <Ask
+              kicker="기존 사용자"
+              q="쓰던 기록 불러오기"
+              why="가입할 때 쓴 계정으로 로그인해 주세요. 계정이 다르면 쓰던 기록을 불러올 수 없어요."
+            />
             {kakao && (
               <Choice
                 on={load === 'kakao'}
@@ -962,9 +1006,9 @@ export function Onboarding(props: {
             <Choice
               on={load === 'move'}
               icon={PATHS.phone}
-              title="이전 폰에서 옮기기"
+              title="이전 폰 연결하기"
               testid="move"
-              sub="번호를 넣거나 QR을 찍어요"
+              sub="QR로 연결하기"
               onClick={() => setLoadWay('move')}
             />
             {note()}
@@ -972,30 +1016,72 @@ export function Onboarding(props: {
         )
       }
       case 'O03r':
-        return found && <KeepHere rec={found} onKeep={() => loadRecord(found)} onCancel={dropFound} />
+        return (
+          found && (
+            <KeepHere
+              rec={found}
+              // 같은 폰에 다시 깐 것이면 이전 폰 안내(O03r2)가 필요 없다
+              onKeep={() => (found.same_phone ? loadRecord(found) : go('O03r2'))}
+              onCancel={dropFound}
+            />
+          )
+        )
+      case 'O03r2':
+        return found && <MoveNotice rec={found} onKeep={() => loadRecord(found)} onCancel={back} />
+      case 'O03r2g':
+        return found && <MoveNotice rec={found} card onKeep={() => loadRecord(found)} onCancel={dropFound} />
       case 'O03a':
         return <MoveIn onBack={back} noOld={() => go('O03b')} onDone={() => props.onDone()} />
       case 'O03b':
         return (
           <Screen
-            className="intro"
+            className="intro pick"
             onBack={back}
             title=""
-            footer={<Next label="처음부터 시작하기" onClick={() => go('O03')} />}
+            footer={
+              <>
+                <Next
+                  onClick={() => {
+                    if (fresh === 'kid') return go('O03a')
+                    joinFirst.current = true
+                    setRole('patient')
+                    go('O03')
+                  }}
+                />
+                <button
+                  className="link"
+                  data-testid="O03b-first"
+                  onClick={() => {
+                    joinFirst.current = false
+                    go('O03')
+                  }}
+                >
+                  처음으로 돌아가기
+                </button>
+              </>
+            }
           >
-            <Ask kicker="쓰던 기록 불러오기" q="이전 폰도 계정도 없나요?" />
-            <div className="card">
-              <p className="title">아이 폰이면</p>
-              <p className="meta">보호자 폰 › 연결 관리 › 새 폰 연결해 주기</p>
-            </div>
-            <div className="card">
-              <p className="title">그 밖에는</p>
-              <p className="meta">기록을 찾을 수 없어요. 처음부터 시작해 주세요.</p>
-            </div>
-            <p className="notice-box">
-              <LineIcon name="cloud" />
-              다음에는 {kakao ? '카카오나 Google' : 'Google'}로 가입해 두세요
-            </p>
+            <Ask
+              kicker="쓰던 기록 불러오기"
+              q="이전 폰도 계정도 없나요?"
+              why="쓰던 기록을 불러오려면 이전 폰이나 가입한 계정이 있어야 해요."
+            />
+            <Choice
+              on={fresh === 'join'}
+              icon={ICONS.plus}
+              title="새로 가입하기"
+              testid="join"
+              sub="다음에 폰을 바꿔도 기록이 남아요"
+              onClick={() => setFresh('join')}
+            />
+            <Choice
+              on={fresh === 'kid'}
+              icon={PATHS.phone}
+              title="아이 폰이에요"
+              testid="kid"
+              sub="보호자 폰에서 연결해 주세요"
+              onClick={() => setFresh('kid')}
+            />
           </Screen>
         )
       case 'OG1':
@@ -1376,7 +1462,9 @@ export function Onboarding(props: {
                   // I-005 보호자 폰은 보호자 기준(아이 나이로 고르지 않음)
                   setView(!isOther && stepAge ? 'step' : 'all')
                   // 명세 v4.21: OP5 삭제 — 병 이름(OP7)으로 바로
-                  go(elder ? 'E0' : needLegal ? 'OP4' : 'OP7')
+                  if (elder) return go('E0')
+                  if (needLegal) return go('OP4')
+                  afterMe()
                 }}
               />
             }
@@ -1406,7 +1494,7 @@ export function Onboarding(props: {
             onBack={back}
             onPick={(v) => {
               large.current = applyLarge(v === 'large')
-              go('OP7')
+              afterMe()
             }}
           />
         )
@@ -1425,7 +1513,7 @@ export function Onboarding(props: {
                 disabled={!legal || !relation}
                 why={!legal ? '법정대리인 확인을 눌러 주세요' : '관계를 골라 주세요'}
                 focus={!legal ? 'op4-legal' : 'op4-rel'}
-                onClick={() => go('OP7')}
+                onClick={afterMe}
               />
             }
           >
@@ -1466,7 +1554,7 @@ export function Onboarding(props: {
           <Screen
             className="intro"
             title=""
-            onBack={back}
+            onBack={trail.length ? back : undefined}
             progress={progress(3)}
             fill={20}
             steps={isOther ? undefined : SELF_STEPS}
@@ -1628,10 +1716,9 @@ export function Onboarding(props: {
                       withAccount(
                         provider,
                         async () => {
-                          if (joined.current) return go('OP11') // 초대를 보느라 이미 가입함
-                          if (await finishAndJoin()) go('OP11')
+                          // 초대를 보느라 이미 가입했으면 다시 만들지 않는다
+                          if (joined.current || (await finishAndJoin())) afterJoin('OP11')
                         },
-                        true,
                         finishAndJoin,
                       )
                     }
@@ -1642,7 +1729,7 @@ export function Onboarding(props: {
                     disabled={busy}
                     onClick={async () => {
                       token.current = null
-                      if (await finish(false)) go('O10')
+                      if (await finish(false)) afterJoin('O10')
                     }}
                   >
                     가입 없이 혼자 쓸게요
@@ -1650,7 +1737,7 @@ export function Onboarding(props: {
                 </>
               }
             >
-              <Ask kicker="마지막" q="회원 가입할까요?" />
+              <Ask kicker={joinFirst.current ? '시작하기' : '마지막'} q="회원 가입할까요?" />
               <div className="group">
                 <p className="join-good">
                   <LineIcon name="family" />
@@ -2191,6 +2278,11 @@ export function Onboarding(props: {
   /** 약 단계(MN8) 뒤: 명세 v4.21 — OP5를 지워 OP5a(가족과 같이 볼까요? + 동의)가 늘 나온다 */
   async function afterNotif(meds?: IntroMeds) {
     if (meds) setIntroMeds(meds)
+    // 먼저 가입한 환자(O03b)는 끝에서 다시 묻지 않고, 만들어 둔 사람에 병 이름 · 약만 더 쓴다
+    if (joinFirst.current && !isOther && created.current.me) {
+      if (await finish(null, undefined, meds ?? introMeds)) go(joined.current ? 'OP11' : 'O10')
+      return
+    }
     go('OP5a')
   }
 }

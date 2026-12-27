@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import errors, transfers
+from .. import alerts, errors, transfers
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..deps import current_device
@@ -57,6 +57,8 @@ def claim_transfer(
     """O03a 옮겨오기: 새 폰이 같은 사람으로 이어지고 예전 폰은 풀린다."""
     if bool(body.qr) == bool(body.code):
         raise errors.fail(errors.INVALID_REQUEST)
-    out = transfers.claim(db, actor, device, qr=body.qr, code=body.code)
+    out, phones = transfers.claim(db, actor, device, qr=body.qr, code=body.code)
+    db.commit()
+    alerts.signal(db, phones)  # 이전 폰이 바로 알람을 끄고 까닭을 보이게(D-1226-58)
     db.commit()
     return out

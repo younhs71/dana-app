@@ -64,9 +64,10 @@ import { Display } from './screens/Display'
 import { FamilyMove, MoveOut } from './screens/Transfer'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
-import { rememberedMe } from './app/myself'
+import { forgetMe, rememberedMe } from './app/myself'
+import { askReleased, releasedSeen } from './app/releasedPhone'
 import { startUp, wakeServer } from './app/startup'
-import { clearRevoked, isRevoked, markRevoked, onRevoked } from './data/revoked'
+import { clearRevoked, isRevoked, markRevoked, onRevoked, releasedWhy, sweepReleased } from './data/revoked'
 import { resetFresh, resetHolding, resetStarted, resetTried, resetWiped } from './data/resetMark'
 import { finishReset } from './app/resetPhone'
 import { Reset } from './screens/Reset'
@@ -838,7 +839,7 @@ function Root() {
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])
   // 아픈 곳 사진 · 동영상(이 폰에만): 앱 안이면 새 APK 플러그인, 캡처(?demo)는 고정 그림
-  useMemo(() => setSymptomMedia(demo ? demoPhone() : undefined), [demo])
+  useMemo(() => setSymptomMedia(demo ? demoPhone(Number(query('album'))) : undefined), [demo])
   // FR-PLT-006 처리방침 · 약관: 앱 안이면 서버 문서(폰에 둠), 브라우저(개발)면 안내 한 장
   useMemo(() => setDocsApi(native ? api : null), [native, api])
   // 공지 · 홈 배너(B6): 앱 안이면 서버, 브라우저(개발)면 빈 목록(?demo만 견본)
@@ -882,6 +883,8 @@ function Root() {
   const [fresh, setFresh] = useState(resetFresh) // 앱/프로필 초기화를 끝낸 폰 → O00e
   useEffect(() => {
     if (native && !isReload()) DanaCore.webReady().catch(() => undefined)
+    // 화면이 꺼진 사이에 폰이 스스로 비워졌으면 까닭을 폰에서 받는다(새 앱, D-1226-58)
+    if (native) void askReleased()
     // F-01 첫 화면 먼저: 폰 DB에 이 폰의 사람이 있으면 바로 대화 목록, 없으면 첫 실행. 서버 받기는 뒤에서
     void startUp({
       store,
@@ -895,6 +898,8 @@ function Root() {
       wake: async () => {
         await wakeServer(API_BASE)
         void versionNeedsUpdate()
+        // D-1226-58: 풀린 폰이면 폰이 사본을 비우기 전에 까닭 · 때 · 새 폰을 받아 적는다(새 토큰을 받은 뒤에는 알 수 없다)
+        if (rememberedMe()) await api({ method: 'GET', path: '/v1/me' }).catch(() => undefined)
       },
       synced: (me) => {
         markSynced() // X7d 마지막 맞춘 시각
@@ -914,6 +919,7 @@ function Root() {
         if (tried) return void finishReset(store, tried.album)
         markMovePending(false)
         markRevoked()
+        sweepReleased()
         setRevoked(true)
         setReady({ me: null, link: null })
       },
@@ -925,9 +931,12 @@ function Root() {
       void store
         .sync()
         .catch(() => false)
-        .finally(() => window.location.reload())
+        .finally(() => {
+          sweepReleased()
+          window.location.reload()
+        })
     })
-  }, [native, store, demo])
+  }, [native, store, demo, api])
   if (!ready) return null
   // 초대를 수락한 새 폰: 확인되는 새 서버가 사람을 이어 줬어도 인트로(기다림 → OGM · OG8)를 마친 뒤에 연다
   const joining = !onboarded && Boolean(waiting()?.intro)
@@ -949,11 +958,13 @@ function Root() {
         <Onboarding
           link={ready.link}
           pendingLink={native ? nextLink : undefined}
-          revoked={revoked}
+          revoked={revoked && releasedWhy()}
           fresh={fresh}
           lost={native ? lostMe() : null}
           onRestart={() => {
+            if (revoked) forgetMe()
             clearRevoked()
+            if (native && revoked) void releasedSeen()
             setRevoked(false)
             resetStarted()
             setFresh(false)

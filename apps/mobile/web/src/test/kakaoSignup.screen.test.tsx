@@ -111,8 +111,7 @@ describe('가입 버튼 두 개(OP5a · OG1 · AC1)', () => {
     await start(fake(undefined, { kakao: async () => false }))
     await intro('O03-move', 'O03-next')
     expect(screen.queryByTestId('O03g-kakao')).toBeNull()
-    expect(text('O03g-none')).toBe('둘 다 없어요')
-    await tap('O03g-back')
+    await tap('O03g-prev')
     await tap('O03-guardian')
     await tap('O03-next')
     expect(screen.queryByTestId('OG1-kakao')).toBeNull()
@@ -143,28 +142,30 @@ describe('보호자 초대 부탁(OGWk)', () => {
 })
 
 describe('쓰던 기록 불러오기(O03g)', () => {
-  it('UT-O03g-K01: 카카오가 처음 골라짐 · 기록이 없으면 만들지 않고 다른 쪽을 권함', async () => {
+  it('UT-O03g-K01 · UT-WDR-O03gn-02 · UT-WDR-O03gk-02: 카카오가 처음 골라짐 · 기록이 없으면 만들지 않고 다른 쪽을 권함', async () => {
     const a = fake()
     const { ctx } = await start(a)
     await intro('O03-move', 'O03-next')
     expect(screen.getByTestId('O03g-kakao').getAttribute('aria-pressed')).toBe('true')
-    expect(text('O03g-none')).toBe('모두 없어요')
     await tap('O03g-next')
-    expect(screen.getByRole('alert').textContent).toBe('카카오로 가입한 기록이 없어요. Google도 확인해 보세요')
-    await tap('O03g-google')
+    expect(screen.getByRole('alert').textContent).toBe(
+      '이 카카오 계정에는 쓰던 기록이 없어요.Google로 가입하셨다면 Google로 로그인해 주세요.',
+    )
+    // 다른 쪽 칸을 미리 골라 둔다(O03gk)
+    expect(screen.getByTestId('O03g-google').getAttribute('aria-pressed')).toBe('true')
     await tap('O03g-next')
-    expect(screen.getByRole('alert').textContent).toBe('Google로 가입한 기록이 없어요. 카카오도 확인해 보세요')
+    expect(screen.getByRole('alert').textContent).toBe(
+      '이 Google 계정에는 쓰던 기록이 없어요.카카오로 가입하셨다면 카카오로 로그인해 주세요.',
+    )
     expect(await ctx.store.select('person', {})).toEqual([])
     expect(a.link).not.toHaveBeenCalled()
-    await tap('O03g-none')
-    expect(document.body.textContent).toContain('다음에는 카카오나 Google로 가입해 두세요')
   })
-  it('기록이 있으면 그대로 불러온다', async () => {
+  it('기록이 있으면 안내(O03r2g)를 거쳐 불러온다', async () => {
     const a = fake(REC)
     const { onDone } = await start(a)
-    await intro('O03-move', 'O03-next', 'O03g-next')
+    await intro('O03-move', 'O03-next', 'O03g-next', 'O03r2g-next')
     await waitFor(() => expect(onDone).toHaveBeenCalled())
-    expect(a.restore).toHaveBeenCalledWith('t1')
+    expect(a.restore).toHaveBeenCalledWith('t1', undefined)
   })
 })
 

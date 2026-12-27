@@ -77,8 +77,9 @@ export async function startUp(o: {
     return
   }
   const now = await read()
-  // 받기가 됐는데도 사람이 없으면 서버가 이 폰을 푼 것(기다리던 폰도 같음)
-  if ((mine || waiting) && !now && o.revoked) return o.revoked()
+  // 받기가 됐는데도 사람이 없으면 서버가 이 폰을 푼 것(기다리던 폰도 같음).
+  // 화면을 켜기 전에 뒤에서 이미 비워진 폰(D-1226-58)은 기억해 둔 나만 남아 있다 → 첫 화면이 아니라 까닭 화면
+  if ((mine || waiting || (!lost && !link && rememberedMe())) && !now && o.revoked) return o.revoked()
   const after = mine ?? now
   o.synced(after?.id ?? null)
 }

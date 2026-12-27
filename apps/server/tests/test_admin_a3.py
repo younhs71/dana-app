@@ -6,6 +6,8 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from dana.sync import occurrence_id
 from tests.test_admin_a0 import get, token
 from tests.test_admin_a1 import _nodash, post, proxy_close, sql
@@ -61,6 +63,27 @@ def test_household_list_search_and_detail(admin, family):
     assert j["banner"]["device"] == child["device"] and j["banner"]["seq"]
     assert j["banner"]["event_id"] == f"dose:{s['occ']}"
     assert j["invites"][0]["status"] == "used" and j["invites"][0]["used_device"] == child["device"]
+
+
+@pytest.mark.scenario("IT-WDR-SRV-01")
+def test_released_phone_shows_why_when_and_model(admin, family):
+    """이어받아 풀린 폰은 까닭 · 때 · 기종만 보인다(이름 · 약 이름 없음)"""
+    c, _ = admin
+    dev = family["mom"].device_id
+    at = datetime.now(UTC)
+    sql(
+        "UPDATE device SET revoked_at = :t, revoke_reason = 'account', phone_model = 'SM-S901N', "
+        "handover_done_at = :t WHERE id = :d",
+        t=at,
+        d=dev,
+    )
+    r = get(c, f"/admin/api/households/{_hh(c)}", token())
+    row = next(d for d in r.json()["devices"] if d["device_id"] == dev)
+    assert row["model_name"] and row["revoked"] and row["revoke_word"] and row["revoked_at"] and row["handover_done_at"]
+    one = get(c, f"/admin/api/devices/{dev}", token())
+    assert one.json()["model_name"] == row["model_name"] and one.json()["revoke_word"] == row["revoke_word"]
+    for word in NAMES:
+        assert word not in r.text and word not in one.text
 
 
 def test_household_not_found_and_needs_admin(admin):

@@ -579,8 +579,9 @@ def test_migration_adds_only(client):  # noqa: ANN001
 
     before = shot()
     assert before["person"]
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0069")
     assert shot() == before
+    command.upgrade(cfg, "head")
     _run(lambda s: s.add(CmBoard(name="[큰 묶음 1]")))
     with pytest.raises(RuntimeError, match="cm_board"):
         command.downgrade(cfg, "0068")

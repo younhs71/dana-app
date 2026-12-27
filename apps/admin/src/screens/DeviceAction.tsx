@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getDevice, getEvent, getPull, improve, resync, scenarioReset, type AuditRow, type DeviceView } from '../api/a1'
-import { hm } from '../data/format'
+import { hm, mdhm } from '../data/format'
 import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
@@ -57,6 +57,13 @@ export function DeviceAction({ id, eventId, go }: { id: string; eventId: string 
         <h1 className="a-h1">
           조치 · {dev.role_word} {dev.device}
         </h1>
+        {(dev.model_name || dev.revoked) && (
+          <span className="a-sub">
+            {[dev.model_name, dev.revoked && `해제됨 ${mdhm(dev.revoked_at ?? null)}`, dev.revoked && dev.revoke_word]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
         <span className="a-sub">정해진 조치만 할 수 있어요. 이유를 적어야 눌리고, 결과까지 감사 이력에 남아요.</span>
       </header>
       <div className="a-grid3">

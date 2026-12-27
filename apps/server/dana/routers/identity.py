@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import errors, identity
+from .. import alerts, errors, identity
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..deps import current_device
@@ -24,10 +24,14 @@ class TokenIn(BaseModel):
 class PreviewIn(TokenIn):
     # AC2 '예전 기록으로 가기'(IDN-3): 이미 사람이 있는 폰이 같은 역할의 예전 기록으로 바꾼다
     switch: bool = False
+    # 이 앱이 카카오 비밀번호를 다시 묻는 창을 열 수 있나(appInfo().kakaoReauth). 옛 앱은 보내지 않는다
+    can_reauth: bool = False
 
 
 class TicketIn(BaseModel):
     ticket: str = Field(min_length=20, max_length=120)
+    # 다른 폰의 기록을 이어 쓸 때 카카오 비밀번호를 다시 확인한 토큰(답의 reauth가 참일 때)
+    id_token: str | None = Field(default=None, min_length=10, max_length=4096)
 
 
 @router.get("")
@@ -90,7 +94,7 @@ def restore_preview(
 ) -> dict:
     """새 폰(사람 없음) Google · 카카오 로그인 뒤 서버 판단: found = record(요약 + 5분 표) / invite / none.
     switch = 사람 있는 폰이 같은 역할의 예전 기록으로 바꾸기(가족과 이어져 있거나 역할이 다르면 IDN0002)"""
-    out = identity.preview(db, actor, device, body.id_token, switch=body.switch)
+    out = identity.preview(db, actor, device, body.id_token, switch=body.switch, can_reauth=body.can_reauth)
     db.commit()
     return out
 
@@ -103,6 +107,8 @@ def restore(
     db: Session = Depends(get_db),
 ) -> dict:
     """표 확인 → 이 폰이 그 사람 · 역할로 이어지고 같은 역할의 예전 폰은 풀린다(DEV0003)"""
-    out = identity.restore(db, actor, device, body.ticket)
+    out, phones = identity.restore(db, actor, device, body.ticket, body.id_token)
+    db.commit()
+    alerts.signal(db, phones)  # 이전 폰이 바로 알람을 끄고 까닭을 보이게(D-1226-58)
     db.commit()
     return out

@@ -132,7 +132,7 @@ describe('D-1226-02 프로필 계정 줄', () => {
 })
 
 describe('D-1226-03 다시 깐 첫 실행의 기록 찾기', () => {
-  it('서버에 한 번 못 닿아도 다시 물어 O03r을 띄운다', async () => {
+  it('서버에 한 번 못 닿아도 다시 물어 O03r2g를 띄운다', async () => {
     const found: Found = {
       found: 'record',
       ticket: 't',
@@ -149,7 +149,7 @@ describe('D-1226-03 다시 깐 첫 실행의 기록 찾기', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(500)))
     expect(at()).toBe('O00')
     await act(async () => void (await vi.advanceTimersByTimeAsync(3_100)))
-    expect(at()).toBe('O03r')
+    expect(at()).toBe('O03r2g')
     expect(preview).toHaveBeenCalledTimes(2)
   })
 })
@@ -251,11 +251,26 @@ describe('D-1226-05 불러온 뒤 기록을 못 받은 폰', () => {
   it('불러오는 중이 아닌 새 폰은 그대로 첫 화면', async () => {
     const ctx = makeCtx()
     ctx.store.sync = async () => true
-    localStorage.setItem('dana.me', 'old')
     const o = opts(ctx)
     await startUp(o)
     expect(o.show.mock.calls.map((c) => c[0].me)).toEqual([null])
     expect(o.revoked).not.toHaveBeenCalled()
+  })
+})
+
+describe('D-1226-58 화면을 켜기 전에 뒤에서 이미 비워진 폰', () => {
+  it('기억해 둔 나만 남아 있으면 첫 화면이 아니라 까닭 화면(O00r)으로. 서버에 못 닿으면 정하지 않는다', async () => {
+    localStorage.setItem('dana.me', 'old')
+    const ctx = makeCtx()
+    const o = { store: ctx.store, native: true, pendingLink: async () => null, show: vi.fn(), synced: vi.fn() }
+    const revoked = vi.fn()
+    ctx.store.sync = async () => false
+    await startUp({ ...o, revoked })
+    expect(revoked).not.toHaveBeenCalled()
+    ctx.store.sync = async () => true
+    await startUp({ ...o, revoked })
+    expect(revoked).toHaveBeenCalled()
+    localStorage.removeItem('dana.me')
   })
 })
 

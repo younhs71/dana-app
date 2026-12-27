@@ -48,6 +48,8 @@ export const SETTING_DEFAULTS = {
   account_nudge_days: 7,
   family_requires_account: 0,
   account_invite_daily: 5,
+  handover_retry_days: 7,
+  reauth_minutes: 5,
   // S4(폰 알람 · 진료와 약 끝 알림 · 폰 기록 보관)
   late_window_min: 30,
   later_minutes: 10,

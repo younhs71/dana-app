@@ -31,6 +31,14 @@ export type Found =
       last_saved_at: string | null
       /** name: 폰 기종('Galaxy S22'). 서버가 모르면 없음(D-1226-26) */
       old_phone: { name?: string | null; last_seen_at: string | null } | null
+      /** 마지막으로 쓴 폰(이미 풀렸어도). 아래 칸들은 WDR-1 서버부터 */
+      last_phone?: { name?: string | null; last_seen_at: string | null } | null
+      med_count?: number
+      family_count?: number
+      /** 쓰던 폰에서 앱을 다시 깐 것으로 보임 → 불러오기에서는 묻지 않는다 */
+      same_phone?: boolean
+      /** 이어 쓰기 전에 카카오 비밀번호를 다시 확인해야 함(그 창을 열 수 있는 앱에만 true) */
+      reauth?: boolean
       email_hint?: string | null
       /** 확인에 쓴 계정(화면이 붙임) */
       provider?: Provider
@@ -59,7 +67,10 @@ export interface Account {
   unlink(provider?: Provider): Promise<void>
   /** switchTo: 이미 사람이 있는 폰에서 '예전 기록으로 가기'(AC2) */
   preview(token: string, switchTo?: boolean): Promise<Found>
-  restore(ticket: string): Promise<{ person_id: string; role: string }>
+  /** 카카오계정 창에서 비밀번호를 다시 확인한다(reauth일 때만) */
+  reauth(): Promise<SignIn>
+  /** token: 다시 확인한 토큰(reauth) */
+  restore(ticket: string, token?: string): Promise<{ person_id: string; role: string }>
 }
 
 /**
@@ -85,6 +96,7 @@ export const ACCOUNT_ERRORS: Record<string, string> = {
   IDN0005: '아직 가입을 준비하고 있어요',
   IDN0006: '가족 연결 중에는 끊을 수 없어요',
   IDN0007: '아이 폰은 가입하지 않아도 돼요',
+  IDN0008: '카카오 비밀번호를 다시 확인해 주세요',
 }
 /** 계정 창에서 돌아온 까닭 → 안내 한 줄(닫음 cancel은 오류가 아니라 안내 없음, 흐름 X8) */
 export const SIGN_IN_MESSAGE: Record<AccountReason, string> = {
@@ -119,6 +131,13 @@ export const emailOf = (token: string) => claimOf(token, 'email')
 /** 토큰을 준 쪽: 카카오 발급이면 kakao, 나머지는 google */
 export const providerOf = (token: string): Provider =>
   claimOf(token, 'iss') === 'https://kauth.kakao.com' ? 'kakao' : 'google'
+
+/** 계정 창에서 끝내지 않고 돌아옴(닫음 · 실패). 안내 글은 SIGN_IN_MESSAGE와 같다 */
+export class SignInStopped extends Error {
+  constructor(reason: AccountReason) {
+    super(SIGN_IN_MESSAGE[reason])
+  }
+}
 
 /** 서버가 아직 가입을 안 켬(IDN0005) — 가입을 건너뛰고 예전 길로 */
 export const isOff = (e: unknown) => e instanceof AccountError && e.code === 'IDN0005'
@@ -155,10 +174,15 @@ export function serverAccount(call: Call): Account {
       const f = await send<Found>('POST', '/v1/identity/restore/preview', {
         id_token,
         ...(switchTo ? { switch: true } : {}),
+        ...((await appFeatures())?.kakaoReauth ? { can_reauth: true } : {}),
       })
       return f.found === 'record' ? { ...f, provider: providerOf(id_token) } : f
     },
-    restore: (ticket) => send('POST', '/v1/identity/restore', { ticket }),
+    async reauth() {
+      const r = await DanaCore.kakaoReauth().catch(() => ({ idToken: null, reason: 'error' as const }))
+      return r.idToken ? { token: r.idToken, reason: null } : { token: null, reason: r.reason ?? 'error' }
+    },
+    restore: (ticket, id_token) => send('POST', '/v1/identity/restore', { ticket, ...(id_token ? { id_token } : {}) }),
   }
 }
 
@@ -175,6 +199,7 @@ export const offlineAccount: Account = {
   link: noServer,
   unlink: noServer,
   preview: noServer,
+  reauth: async () => ({ token: null, reason: 'not_ready' }),
   restore: noServer,
 }
 
@@ -218,6 +243,8 @@ export function demoAccount(query: string | null): Account {
             as: 'patient',
             last_saved_at: new Date(Date.now() - 2 * DAY).toISOString(),
             old_phone: { name: 'Galaxy S22', last_seen_at: new Date(Date.now() - DAY).toISOString() },
+            med_count: 2,
+            family_count: 1,
           }
         : { found: 'none', email_hint: 'mi***@gmail.com' },
   }

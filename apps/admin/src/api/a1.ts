@@ -115,6 +115,9 @@ export type DeviceView = {
   device_id: string
   device: string
   role_word: string
+  model_name?: string | null
+  revoked_at?: string | null
+  revoke_word?: string | null
   person_id: string | null
   person: string | null
   household: string | null

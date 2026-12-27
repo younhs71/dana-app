@@ -15,6 +15,7 @@ const lockMs = () => setting('invite_code_minutes') * 60 * 1000
 /**
  * 새 폰으로 옮기기(B2 · 화면명세 v4.5 O03a · X7t, 아키텍처 v4.1 /v1/transfers).
  * 번호 · QR은 {transfer_hours}시간 · 한 번, 새 번호를 받으면 앞 번호는 못 쓴다. 번호를 {code_tries}번 틀리면 {code_minutes}분 잠금(설정값, 기본 24시간 · 5번 · 10분).
+ * 명세 v4.106 O03a: QR이 위, 번호가 아래(같은 크기). 옮기기를 두 단계로 나누는 WDR-2 전에는 누르면 바로 옮겨지고 이전 폰이 풀린다.
  * 옮기면 기록 · 약 · 가족 연결이 새 폰으로 오고, 이전 폰은 로그아웃(DEV0003 → O00r).
  * 명세 v4.21(정의 v4.2 2장): 번호는 이전 폰 X7t(M1, 24시간) 또는 가족 폰 X3 '새 폰 연결해 주기'(M2, 10분).
  * 옮긴 뒤 폰 허락 3종(알림 → 정확한 시간 → 전체 화면 알람)을 다시 묻고(거절해도 도착), 도착은 역할 화면
@@ -28,11 +29,13 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [short, setShort] = useState(false) // 번호가 모자란 채 [옮겨오기]를 누름
   const [lockedUntil, setLockedUntil] = useState(0)
   const locked = lockedUntil > Date.now()
   const typed = (v: string) => {
     setCode(v)
     setErr('')
+    setShort(false)
   }
   useEffect(() => {
     if (!lockedUntil) return
@@ -62,16 +65,14 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
         <>
           <Next
             label={busy ? '옮겨 오는 중…' : '옮겨오기'}
-            disabled={code.length !== 6 || busy || locked}
-            why={
-              locked
-                ? fill('{code_minutes}분 뒤에 다시 해 주세요')
-                : code.length === 6
-                  ? undefined
-                  : '6자리를 모두 넣어 주세요'
-            }
-            focus="code-input"
-            onClick={() => claim({ code })}
+            // 버튼은 늘 켜 두고, 누르면 빠진 칸을 알려 준다(희성님 12/27 21:27)
+            disabled={busy || locked}
+            why={locked ? fill('{code_minutes}분 뒤에 다시 해 주세요') : undefined}
+            onClick={() => {
+              if (code.length === 6) return claim({ code })
+              setShort(true)
+              document.getElementById('code-input')?.focus()
+            }}
           />
           <button className="link small" data-testid="O03a-no-old" onClick={props.noOld}>
             이전 폰이 없어요
@@ -81,11 +82,16 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
     >
       <Ask
         kicker="새 폰으로 옮겨오기"
-        q={<>이전 폰의 번호를 넣거나 QR을 찍어 주세요</>}
+        q="이전 폰의 QR을 찍거나 번호를 넣어 주세요"
         why="이전 폰 › 더보기 › 프로필 › 폰 바꾸기 · 동기화에 보여요. 아이 폰은 보호자 폰 › 연결 관리에서 받아요."
       />
-      <CodeInput value={code} onChange={typed} label="옮기기 번호" />
       <ScanButton onText={(text) => claim({ qr: text })} onError={(m) => setErr(m && CAMERA_DENIED)} />
+      <CodeInput value={code} onChange={typed} label="옮기기 번호" />
+      {short && (
+        <p className="notice" role="alert" data-testid="O03a-short">
+          6자리를 모두 넣어 주세요
+        </p>
+      )}
       <p className="notice-box">
         <LineIcon name="phone" />
         이전 폰은 로그아웃돼요

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import errors, knobs, people, rows
+from . import errors, handover, knobs, people, rows
 from .access import Actor, bypass, set_session
 from .models import Device, Transfer
 from .schema import TABLES
@@ -140,8 +140,10 @@ def create_for_family(db: Session, actor: Actor, device: Device, person_id: str)
     }
 
 
-def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: str | None) -> dict:
-    """새 폰(O03a)이 QR 또는 번호로 받는다."""
+def claim(
+    db: Session, actor: Actor, device: Device, *, qr: str | None, code: str | None
+) -> tuple[dict, list[tuple[str, str]]]:
+    """새 폰(O03a)이 QR 또는 번호로 받는다. (답, 커밋 뒤 신호 보낼 이전 폰)을 돌려준다"""
     if actor.person_id:
         raise errors.fail(errors.PERSON_ALREADY)
     now = rows.now()
@@ -170,11 +172,10 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
     device.code_fail_count = 0
     device.code_fail_since = None
     people.attach_device(db, device, pid, role)
+    phones: list[tuple[str, str]] = []
     if old is not None:
         _copy_setting(db, str(old.id), str(device.id), pid)
-        old.revoked_at = now
-        old.revoke_reason = "transfer"
-        old.push_token = None
+        phones = handover.release(db, [old], "transfer", now)
     t.status = "used"
     t.used_at = now
     t.to_device_id = str(device.id)
@@ -184,7 +185,8 @@ def claim(db: Session, actor: Actor, device: Device, *, qr: str | None, code: st
         _family_line(db, pid, str(device.id), str(t.id))
     else:
         t.method = "qr" if qr is not None else "code"
-    return {"person_id": pid, "role": role}
+        handover.family_line(db, pid, str(device.id), str(t.id))
+    return {"person_id": pid, "role": role}, phones
 
 
 def _family_line(db: Session, pid: str, device_id: str, tid: str) -> None:

@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ... import alerts, crypto, errors, history, mailer, push, rows
+from ... import alerts, crypto, errors, history, mailer, phone_model, push, rows
 from ...access import bypass
 from ...code_word import Words
 from ...db import get_db
@@ -98,7 +98,10 @@ def device(
         "person_id": str(dev.person_id) if dev.person_id else None,
         "person": person,
         "household": household,
+        "model_name": phone_model.name_of(db, dev.phone_model),
         "revoked": dev.revoked_at is not None,
+        "revoked_at": history.as_iso(dev.revoked_at),
+        "revoke_word": Words(db).word("device.revoke_reason", dev.revoke_reason) if dev.revoke_reason else None,
         "has_push": dev.push_token is not None,
         **_pull(dev),
         "audit": audit_rows(db, targets),

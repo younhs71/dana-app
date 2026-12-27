@@ -181,6 +181,8 @@ def trace(
     late_min: int | None = None,
     at: datetime | None = None,
 ) -> None:
+    # 가입 · 불러오기 · 탈퇴(identity:…)는 어느 기종에서 했는지도 남긴다(명세 v4.106 '함께 지키는 규칙')
+    dev = db.get(Device, device_id) if device_id and event_id.startswith("identity:") else None
     db.add(
         EventTrace(
             event_id=event_id[:80],
@@ -190,6 +192,7 @@ def trace(
             result="ok" if ok else "fail",
             ref=(ref or None) and ref[:80],
             late_min=late_min,
+            phone_model=dev.phone_model if dev is not None else None,
         )
     )
 

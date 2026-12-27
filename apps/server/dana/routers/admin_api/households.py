@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ... import errors, history, identity, knobs, rows
+from ... import errors, history, identity, knobs, phone_model, rows
 from ...access import bypass
 from ...code_word import Words
 from ...db import get_db
@@ -142,6 +142,7 @@ def _devices(db: Session, people: list[str], lag: dict | None) -> list[dict]:
                 "device": history.short("D", d.id, 2),
                 "person": history.short("P", d.person_id, 3),
                 "role_word": role,
+                "model_name": phone_model.name_of(db, d.phone_model),
                 "app_version": d.app_version,
                 "app_word": words.app_version(d.app_version),
                 "last_seen_at": history.as_iso(d.last_seen_at),
@@ -153,6 +154,7 @@ def _devices(db: Session, people: list[str], lag: dict | None) -> list[dict]:
                 "revoked_at": history.as_iso(d.revoked_at),
                 "revoke_reason": d.revoke_reason,
                 "revoke_word": words.word("device.revoke_reason", d.revoke_reason) if d.revoke_reason else None,
+                "handover_done_at": history.as_iso(d.handover_done_at),
                 "lagging": bool(lag and lag["device_id"] == str(d.id)),
             }
         )

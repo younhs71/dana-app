@@ -328,6 +328,8 @@ export function Badge(props: { d: string; small?: boolean }) {
 
 /** 자주 쓰는 아이콘 path */
 export const ICONS = {
+  /** O03b 새로 가입하기 */
+  plus: 'M12 5v14M5 12h14',
   /** H1 두 칸 · 맨 끝 줄(B4 v4.82) */
   trend: 'M4 17l5-6 4 3 7-8M9 11h.01M13 14h.01',
   clipboard: 'M7 4H5v17h14V4h-2M9 3h6v3H9zM12 10v6M9 13h6',

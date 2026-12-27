@@ -33,7 +33,9 @@ def current_device(
     if device is None:
         raise errors.fail(errors.UNKNOWN_DEVICE)
     if device.revoked_at is not None:
-        raise errors.fail(errors.REVOKED_DEVICE)
+        from . import handover
+
+        raise handover.refused(db, device)
 
     now = datetime.now(UTC)
     changed = False
@@ -52,6 +54,22 @@ def current_device(
         changed = True
     if changed:
         db.commit()
+    return device
+
+
+def released_device(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> Device:
+    """이어받아 풀린 폰의 마지막 올리기에서만. 아직 풀리지 않은 폰은 평소 길(sync/push)을 쓴다"""
+    from . import handover
+
+    if not authorization or not authorization.startswith("Bearer "):
+        raise errors.fail(errors.NO_TOKEN)
+    device = db.scalar(select(Device).where(Device.token_hash == token_hash(authorization[7:].strip())))
+    if device is None:
+        raise errors.fail(errors.UNKNOWN_DEVICE)
+    if device.revoked_at is None:
+        raise errors.fail(errors.FORBIDDEN)
+    if device.handover_done_at is None and not handover.can_upload(db, device):
+        raise handover.refused(db, device)
     return device
 
 
