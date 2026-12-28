@@ -20,6 +20,7 @@ import { saveElderAnswer } from '../app/elder'
 import { noteSwitches } from '../app/switches'
 import { setFor } from '../app/personKeys'
 import { memoryPeople } from '../data/people'
+import { addDays } from '../app/time'
 import { newId, todayIso } from '../data/store'
 import { AlarmFull } from '../screens/AlarmFull'
 import { KidShell } from '../screens/Kid'
@@ -30,7 +31,7 @@ import { settle } from './scenarioKit'
 const flush = () => act(async () => void (await settle(120)))
 
 /** 앞 약에 답하지 않은 채 다음 약이 울린다: C약 00:00 · D약 00:05 */
-async function twoDoses(ctx: Ctx, me: string) {
+async function twoDoses(ctx: Ctx, me: string, day = todayIso()) {
   for (const [name, fixed_time] of [
     ['C약', '00:00'],
     ['D약', '00:05'],
@@ -43,13 +44,14 @@ async function twoDoses(ctx: Ctx, me: string) {
       bundle_id,
       slot: null,
       fixed_time,
-      starts_date: todayIso(),
+      starts_date: day,
+      created_at: `${day}T00:00:00+09:00`,
       ends_date: null,
     })
     await ctx.store.write('medication', { id: medication_id, person_id: me, bundle_id, name, amount: 1, unit: '정' })
     await ctx.store.write('schedule_item', { id: newId(), person_id: me, schedule_id, medication_id, amount: 1 })
   }
-  const doses = await ctx.store.doses(todayIso(), me)
+  const doses = await ctx.store.doses(day, me)
   return [doses.find((d) => d.plannedAt.includes('T00:00'))!.id, doses.find((d) => d.plannedAt.includes('T00:05'))!.id]
 }
 
@@ -111,6 +113,39 @@ describe('D-1226-84 이어서: 알람 화면의 약은 울린 회차의 약이�
     await flush()
     await flush()
     expect(screen.getByTestId('screen-K2L').textContent).toContain('D약 1정')
+  })
+
+  // 23:50 약의 '다시 묻기'가 00:05에 울린 것처럼, 울린 회차가 어제 것
+  it.each(['self', 'child'] as const)('자정을 넘겨 울린 어제 약도 열리고 그 약에 적는다: %s', async (who) => {
+    const { ctx, me } = await person(who)
+    const [, d] = await twoDoses(ctx, me, addDays(todayIso(), -1))
+    const closed = vi.fn()
+    if (who === 'child') renderWith(<KidShell lock={{ ...NO_LOCK, lockOcc: d, closeLock: closed }} />, ctx, me, me)
+    else renderWith(<AlarmFull occurrenceId={d} onClose={closed} />, ctx, me, me)
+    await flush()
+    await flush()
+    await act(async () => void fireEvent.click(screen.getByTestId(who === 'child' ? 'K2L-took' : 'N2-taken')))
+    await flush()
+    await flush()
+    expect(await status(ctx, d)).toBe('taken')
+    expect(closed).toHaveBeenCalled()
+  })
+
+  it('울린 약을 끝내 못 찾으면 알람 화면에 갇히지 않고 스스로 닫힌다', async () => {
+    const { ctx, me } = await person('self')
+    await twoDoses(ctx, me)
+    const closed = vi.fn()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      renderWith(<AlarmFull occurrenceId="없는-회차" onClose={closed} />, ctx, me, me)
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
+      expect(screen.getByTestId('screen-lockWait')).toBeTruthy()
+      expect(closed).not.toHaveBeenCalled()
+      await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)))
+      expect(closed).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('어르신 화면(E2L): 앞 약이 남아 있어도 울린 약을 보이고, 그 약에만 적는다', async () => {

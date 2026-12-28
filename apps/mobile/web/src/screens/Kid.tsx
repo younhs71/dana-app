@@ -28,7 +28,7 @@ import standPic from '../assets/yeonami/stand.webp'
 import thumbsPic from '../assets/yeonami/thumbs.webp'
 import { WORDS } from './Body'
 import { PAIN_FACES, SeverityHelp } from '../ui/SeverityHelp'
-import { dosesUnknown, slotName, useDoses } from './Dose'
+import { dosesUnknown, slotName, useDoses, useRungDose } from './Dose'
 import { useAskedMeds } from './Partial'
 import {
   freeTextOn,
@@ -346,8 +346,8 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
     }
   }, [app.store, me, dueSlot])
 
-  const lockDose =
-    lockOcc && !intro ? (lockOcc === 'next' ? (due ?? next) : doses.find((d) => d.id === lockOcc)) : undefined
+  const rung = useRungDose(intro || lockOcc === 'next' ? null : lockOcc, doses)
+  const lockDose = lockOcc === 'next' && !intro ? (due ?? next) : rung.dose
   // K2 카드의 약(가장 앞의 답 없는 회차)이 아니라 지금 울린 회차의 약을 보인다
   const lockMeds = useKidMeds(lockDose)
   // 다른 자리에서 이미 답한 회차면 닫는다. 닫히면 앱이 잠금 위에 남지 않게(D-1226-60)
@@ -373,7 +373,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
   }
 
   // K2L 잠금 화면 알람(어두운 바탕, 잠금을 풀지 않고 답함)
-  if (lockOcc && !intro && !lockDose) return <LockWait onClose={closeLock} />
+  if (lockOcc && !intro && !lockDose) return <LockWait gone={rung.gone} onClose={closeLock} />
   if (lockDose && !lockDone)
     return (
       <div className="kid-lock" data-testid="screen-K2L" role="dialog" aria-label="약 시간 알람">

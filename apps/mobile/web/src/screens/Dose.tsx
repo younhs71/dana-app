@@ -4,7 +4,7 @@ import { askedItems } from '../data/medPeriod'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
-import { hhmm, localToDate } from '../app/time'
+import { addDays, hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
 import type { Dose, Row } from '../bridge/core'
 import { SLOT_LABEL } from '../data/planner'
@@ -79,6 +79,34 @@ export function useDoses(date?: string): Dose[] {
   }, [store, person, date, day, tick, planKey, again, livePlan])
   // 볼 사람이 없으면 읽을 것도 없다(못 읽은 것이 아님)
   return !person && doses === UNREAD ? NONE : doses
+}
+
+/**
+ * 약 알람이 울린 회차. 밤늦은 약을 미루거나 다시 물으면 자정을 넘겨 울리고, 자정 바로 뒤의 약은 미리 울릴 수 있다 →
+ * 오늘([today])에 없으면 어제와 내일에서 찾는다(폰의 DoseActions.find와 같은 범위). [gone] 모두 읽었는데 없다
+ */
+export function useRungDose(id: string | null, today: Dose[]): { dose: Dose | undefined; gone: boolean } {
+  const { store, person } = useApp()
+  const [beside, setBeside] = useState<Dose[] | null>(null)
+  const [fail, setFail] = useState(0)
+  const here = today.find((d) => d.id === id)
+  const look = Boolean(id && person && !here && today !== UNREAD)
+  useEffect(() => {
+    if (!look || !person) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    Promise.all([-1, 1].map((n) => store.doses(addDays(todayIso(), n), person)))
+      .then((r) => live && setBeside(r.flat()))
+      .catch(() => {
+        if (live && fail < 5) timer = setTimeout(() => setFail(fail + 1), 2000)
+      })
+    return () => {
+      live = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [look, store, person, id, today, fail])
+  const dose = here ?? beside?.find((d) => d.id === id)
+  return { dose, gone: look && beside !== null && !dose }
 }
 
 export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>>): string {

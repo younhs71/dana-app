@@ -8,22 +8,21 @@ import type { Dose } from '../bridge/core'
 import { LockWait } from '../ui/LockWait'
 import { MoodPic } from '../ui/yeonami'
 import { ElderAlarm } from './ElderAlarm'
-import { slotName, useDoseAnswer, useDoseLine, useDoses } from './Dose'
+import { slotName, useDoseAnswer, useDoseLine, useDoses, useRungDose } from './Dose'
 
 /**
  * N2 전체화면 알람(와이어프레임 B4 v4.5): 잠금 화면 위로 뜬 약 알림을 누르면 이 화면.
  * 먹었어요 · 안 먹어요 · 조금 있다가(C9) · 일부만 먹었어요(약 2가지 이상) · 끄기(대화방에서 답함).
  */
 export function AlarmFull(props: { occurrenceId: string; onClose: () => void }) {
-  const doses = useDoses()
-  const dose = doses.find((d) => d.id === props.occurrenceId)
+  const { dose, gone } = useRungDose(props.occurrenceId, useDoses())
   const { elder } = useElder()
   // 알람 화면이 떴으니 뒤 화면도 다시 읽게
   const shown = Boolean(dose)
   useEffect(() => {
     if (shown) releaseBehind()
   }, [shown, props.occurrenceId])
-  if (!dose) return <LockWait onClose={props.onClose} />
+  if (!dose) return <LockWait gone={gone} onClose={props.onClose} />
   return <AlarmFor key={dose.id} elder={elder} dose={dose} onClose={props.onClose} />
 }
 
