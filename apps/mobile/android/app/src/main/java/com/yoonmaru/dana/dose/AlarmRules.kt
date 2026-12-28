@@ -1,6 +1,7 @@
 package com.yoonmaru.dana.dose
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -41,6 +42,14 @@ object AlarmRules {
     const val MAX_ARMED = 400
 
     fun <T> nearest(all: List<T>, at: (T) -> Long): List<T> = all.sortedBy(at).take(MAX_ARMED)
+
+    private const val AHEAD = 7L
+
+    /**
+     * 알람을 걸 날들. 밤늦은 약의 다시 묻기 · 미룬 알람은 자정을 넘겨 울린다 → 어제 회차도 본다.
+     * 오늘부터만 보면 자정 뒤 첫 다시 걸기(앱 열기 · 받기)가 아직 안 울린 그 알람을 거둔다
+     */
+    fun days(today: LocalDate): List<LocalDate> = (-1L..AHEAD).map(today::plusDays)
 
     data class Stale(val cancel: List<Int>, val forget: List<Int>)
 

@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object AlarmScheduler {
     const val EXTRA_OCCURRENCE = "occurrence"
-    private const val DAYS = 7L
 
     const val EXTRA_KIND = "kind"
     const val NIGHT = "night_close"
@@ -106,8 +105,8 @@ object AlarmScheduler {
         // 걸 것을 모두 정한 뒤에 손댄다. 정하다가 끊기거나 실패하면 앞서 걸어 둔 알람은 그대로 남는다
         val wanted = mutableListOf<Arm>()
         val planned = runCatching {
-            for (i in 0..DAYS) {
-                for (o in repo.plan(me, today.plusDays(i))) {
+            for (day in AlarmRules.days(today)) {
+                for (o in repo.plan(me, day)) {
                     val st = states[o.id]
                     if (!AlarmRules.isOpen(st?.first)) continue
                     // D-634-02 · I-030: 약을 등록하기 전 시각의 회차는 오늘 목록에 없으니 알람도 걸지 않는다
@@ -416,8 +415,8 @@ object AlarmScheduler {
         val prefs = repo.alarmPrefs()
         val preMs = LocalPrefs.preMinutes(context, Knobs.load(d)) * 60_000L
         val today = LocalDate.now(repo.zone(me))
-        return (0..DAYS).firstNotNullOfOrNull { i ->
-            repo.plan(me, today.plusDays(i)).mapNotNull { o ->
+        return AlarmRules.days(today).drop(1).firstNotNullOfOrNull { day ->
+            repo.plan(me, day).mapNotNull { o ->
                 val st = repo.state(o.id)
                 AlarmRules.mainAt(st?.second ?: o.plannedAtMillis, st?.second, prefs.onTime, preMs)
                     .takeIf { it > now && AlarmRules.isOpen(st?.first) }
