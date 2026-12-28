@@ -16,13 +16,16 @@ export const isPainCheck = (m: Row) => m.kind === 'recorded_line' && String(m.su
 export const painCheckOf = (msgs: Row[], recordId: unknown) =>
   msgs.find((m) => isPainCheck(m) && String(m.subject_key).slice(PREFIX.length) === recordId)
 
+/** 적은 때(ms). 옛 앱의 사본 · 아직 안 올라간 줄에는 recorded_at이 없어 created_at을 본다 */
+export const madeAt = (r: Row): number => Date.parse(String(r.recorded_at ?? r.created_at ?? '')) || 0
+
 /**
  * 물어볼 기록인가: 30분이 지났고, 길이를 손대지 않았고('잠깐' 그대로 · 모름), 중요 증상(S3 시간 재기)이 아닌 것.
  * 길이를 직접 고른 기록은 끝난 때를 이미 적은 것이라 묻지 않는다(답이 덮어쓰지 않게).
  */
 export function askable(r: Row, now: number): boolean {
-  const made = Date.parse(String(r.created_at ?? ''))
-  return Number.isFinite(made) && now - made >= ASK_AFTER_MS && isShort(r)
+  const made = madeAt(r)
+  return made > 0 && now - made >= ASK_AFTER_MS && isShort(r)
 }
 
 /** 길이를 손대지 않은 기록('잠깐' 그대로 · 모름, 시간 재기 아님) */

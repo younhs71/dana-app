@@ -10,6 +10,7 @@ import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localDay, localToDate } from '../app/time'
 import type { Row } from '../bridge/core'
+import { madeAt } from '../data/painCheck'
 import { ETC, inOrder } from '../data/places'
 import { shown } from '../data/rows'
 import { sore } from '../app/placeWords'
@@ -243,7 +244,7 @@ export function KidShell() {
   const gap = Number(setting?.recheck_interval_min ?? snoozeDefault()) * 60_000
   const recheck = recent
     .flatMap((r) => {
-      const at = Date.parse(String(r.created_at))
+      const at = madeAt(r)
       if (!at || now.getTime() - at > 3 * 3_600_000 || answered.has(`recheck:${r.id}:done`)) return []
       // 늦게 답한 것은 그 앞 차례도 답한 셈(두 번째에 답하면 첫 번째는 다시 묻지 않음)
       const last = answered.has(`recheck:${r.id}:2`) ? 2 : answered.has(`recheck:${r.id}:1`) ? 1 : 0

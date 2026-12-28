@@ -77,8 +77,8 @@ class DoseRepo(private val d: DanaDb) {
             arrayOf(person)
         ).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
         return d.db.query(
-            "SELECT id, created_at FROM symptom_record WHERE person_id = ? AND entered_via = 'child_phone' " +
-                "AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 5",
+            "SELECT id, $MADE FROM symptom_record WHERE person_id = ? AND entered_via = 'child_phone' " +
+                "AND deleted_at IS NULL ORDER BY 2 DESC LIMIT 5",
             arrayOf(person)
         ).use { c ->
             // 폰 DB의 시각은 epoch ms(Convert)
@@ -109,8 +109,9 @@ class DoseRepo(private val d: DanaDb) {
         ).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) to c.getLong(1) else null }.toList() }
         val strong = mutableSetOf<String>()
         val records = d.db.query(
-            "SELECT id, place_id, created_at, severity FROM symptom_record WHERE person_id = ? AND entered_by = ? " +
-                "AND entered_via = 'self' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20",
+            "SELECT id, place_id, $MADE, severity, created_at FROM symptom_record " +
+                "WHERE person_id = ? AND entered_by = ? AND entered_via = 'self' " +
+                "AND deleted_at IS NULL ORDER BY 3 DESC LIMIT 20",
             arrayOf(person, person)
         ).use { c ->
             generateSequence {
@@ -118,7 +119,7 @@ class DoseRepo(private val d: DanaDb) {
                     null
                 } else {
                     if (!c.isNull(3) && c.getInt(3) >= from) strong += c.getString(0)
-                    AlarmRules.PainRecord(c.getString(0), c.getString(1), c.getLong(2))
+                    AlarmRules.PainRecord(c.getString(0), c.getString(1), c.getLong(2), c.getLong(4))
                 }
             }.toList()
         }
@@ -314,5 +315,8 @@ class DoseRepo(private val d: DanaDb) {
 
     companion object {
         val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
+
+        /** 아픈 곳을 적은 때(D-1226-73). 아직 안 올라간 줄은 폰이 적은 created_at이 곧 적은 때 */
+        private const val MADE = "coalesce(recorded_at, created_at)"
     }
 }

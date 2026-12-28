@@ -43,8 +43,8 @@ FUTURE_COLUMNS = {
 PAST_DATES = {("med_bundle", "received_date"), ("medication", "prescribed_date")}
 
 
-def sent_at(raw: dict) -> datetime:
-    """말풍선 보낸 때(0048): 폰이 보낸 created_at(폰 시계). 없거나 형식이 틀리거나 미래면 서버 시각."""
+def written_at(raw: dict) -> datetime:
+    """말풍선 보낸 때(0048) · 아픈 곳 적은 때(0079): 폰의 created_at. 없거나 틀리거나 미래면 서버 시각."""
     now = rows.now()
     try:
         at = rows.to_db("chat_message", "created_at", "timestamptz", raw.get("created_at"))
@@ -525,7 +525,9 @@ def apply(db: Session, actor: Actor, change: dict, consent_cache: dict[str, bool
         validate(db, table, v, pid or "")
         v = derive(db, table, v, actor, new=True)
         if table == "chat_message":
-            v["sent_at"] = sent_at(raw)
+            v["sent_at"] = written_at(raw)
+        if table == "symptom_record":
+            v["recorded_at"] = written_at(raw)
         try:
             with db.begin_nested():
                 rows.insert(db, table, v, actor_person=actor.person_id, actor_device=actor.device_id)

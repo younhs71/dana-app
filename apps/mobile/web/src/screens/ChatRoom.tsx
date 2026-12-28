@@ -73,7 +73,7 @@ import {
 } from './ElderRoom'
 import { ElderRisk, elderRisk } from './ElderRisk'
 import { answerElder, elderAnswers, elderAsk, isElderCheck } from '../data/elderCheck'
-import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, painCheckOf } from '../data/painCheck'
+import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, madeAt, painCheckOf } from '../data/painCheck'
 
 type Pending = { at: number; dose?: Dose; msg?: Row }
 /** 위험 소식이 가리키는 기록의 아픈 곳 이름(폰 사본에서만 읽음) */
@@ -708,14 +708,14 @@ export function ChatRoom(props: {
   // 30분쯤 뒤 '지금은 괜찮아요?'(내 방만). 답 안 한 것은 가장 최근 기록 하나만 물어 쌓이지 않게
   if (self && !elder && bodyAskOf(myPs?.body_ask ?? myDs?.body_ask)) {
     let asked = false
-    const latest = [...symptomsToday].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    const latest = [...symptomsToday].sort((a, b) => madeAt(b) - madeAt(a))
     for (const r of latest) {
       const answer = painCheckOf(allMsgs, r.id)
       const open = !answer && !asked && askable(r, now)
       if (!answer && !open) continue
       if (open) asked = true
       items.push({
-        at: answer ? Date.parse(String(answer.created_at)) || 0 : Date.parse(String(r.created_at)) + ASK_AFTER_MS,
+        at: answer ? Date.parse(String(answer.created_at)) || 0 : madeAt(r) + ASK_AFTER_MS,
         day: todayIso(),
         key: `pain-${r.id}`,
         node: (

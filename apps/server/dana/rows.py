@@ -106,7 +106,7 @@ def parse_client_row(table: str, raw: dict) -> dict:
         col = by_name.get(k)
         if col is None:
             raise InvalidValueError(f"{table}.{k} 없는 열")
-        if k in SERVER_COLUMNS or col.protect in ("B", "H"):
+        if k in SERVER_COLUMNS or col.protect in ("B", "H") or (table, k) == ("symptom_record", "recorded_at"):
             continue
         out[k] = to_db(table, k, col.pg, v)
     check_enums(table, out)
@@ -186,6 +186,8 @@ def insert(db: Session, table: str, values: dict, *, actor_person: str | None, a
         v.setdefault("created_by", actor_person)  # 0048: 만든 사람(person은 people.py가 넣은 값 그대로)
     if "sent_at" in names:
         v.setdefault("sent_at", ts)  # 0048: 말풍선 보낸 때(폰이 보낸 줄은 sync가 폰 시각으로 채움)
+    if "recorded_at" in names:
+        v.setdefault("recorded_at", ts)  # 0079: 아픈 곳 적은 때(위와 같음)
     if "updated_at" in names:
         v["updated_at"] = ts
     if "updated_by" in names:

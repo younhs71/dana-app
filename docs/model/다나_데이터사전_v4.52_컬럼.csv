@@ -330,6 +330,7 @@ symptom_record,local_date,그 사람의 날,date,Y,,"인덱스(person_id, local_
 symptom_record,memo,메모,bytea,,null,,E,K7,있음,맞음
 symptom_record,entered_by,누가,uuid,Y,,FK person.id,T,,있음,맞음
 symptom_record,entered_via,self/guardian/child_phone/night_close,text,Y,,CHECK,-,,있음,맞음
+symptom_record,recorded_at,적은 때(폰 시계 · 미래면 서버 시각). 서버가 채움. 비면 created_at,timestamptz,,null,,T,E2r · D-1226-73,"있음(v4.52, 0079)",맞음
 symptom_record,created_by,만든 사람(서버가 채움) — 공통 4열,uuid,N,null,FK person.id,T,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 no_symptom_day,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
 no_symptom_day,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음

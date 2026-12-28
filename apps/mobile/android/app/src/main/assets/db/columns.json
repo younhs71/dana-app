@@ -501,6 +501,7 @@
   "person_id": "uuid",
   "place_id": "uuid",
   "place_name": "bytea",
+  "recorded_at": "timestamptz",
   "seq": "bigint",
   "severity": "smallint",
   "severity_word": "text",

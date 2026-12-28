@@ -248,6 +248,8 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .btn-row { display: flex; gap: var(--s-2); }
 .btn-row > .btn { flex: 1; }
 .link { display: block; text-align: center; min-height: var(--h-tap); padding: 12px 8px; font-size: var(--t-body-lg); font-weight: var(--w-bold); color: var(--text-sub); text-decoration: underline; background: none; border: 0; }
+/* 큰 글자에서는 밑줄이 글자 아래를 파고들어 조금 내린다(D-1226-75). 보통 크기는 그대로 */
+:root[data-size='xlarge'] .link, :root[data-size='xxlarge'] .link { text-underline-offset: 3px; }
 .link.small { min-height: 40px; font-size: var(--t-sm); }
 .next { flex: none; position: sticky; bottom: 0; padding: 10px var(--gutter) calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--s-1);
   background: linear-gradient(180deg, rgb(255 247 238 / 0), var(--bg) 30%); }
