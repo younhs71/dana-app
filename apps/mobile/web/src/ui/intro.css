@@ -963,6 +963,7 @@
   height: 52px;
 }
 .released-head .q {
+  white-space: pre-line;
   margin: var(--s-3) 0 0;
 }
 .released-rows .title small {

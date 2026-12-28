@@ -34,7 +34,7 @@ export function MoveCheck() {
 
   const readAlarm = useCallback(async (): Promise<Alarm> => {
     const st = await store.alarmStatus()
-    const next = (await appFeatures())?.twoStep ? await DanaCore.nextAlarm().catch(() => null) : null
+    const next = (await store.nextAlarm?.().catch(() => null)) ?? null
     const now = { notify: st.notifications, exact: st.exactAlarm, next }
     setAlarm(now)
     return now

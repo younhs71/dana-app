@@ -280,7 +280,11 @@ function NoOldPhone(props: { onBack: () => void; onForce: () => Promise<void> })
           </>
         }
       >
-        <p className="q">이전 폰을 잃어버렸거나 고장 났나요?</p>
+        <p className="q">
+          이전 폰을
+          <br />
+          잃어버렸거나 고장 났나요?
+        </p>
         <p className="why lead">이전 폰의 허락 없이 새 폰으로 옮겨요.</p>
         <p className="notice-box">
           연결된 가족 모두에게 알려요. 이전 폰이 켜지면 옮기기를 마치기 전까지 멈출 수 있어요.

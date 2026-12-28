@@ -173,18 +173,19 @@ export const offlineTransfers: Transfers = {
   claim: noServer,
 }
 
-/** 화면 캡처 · 시험용(?demo): 고정 번호(서버에 아무것도 만들지 않음). 이전 폰이 받은 물음 · 답을 기다리는 모습도 고정 */
-export const demoTransfers: Transfers = {
+/**
+ * 화면 캡처 · 시험용(?demo): 고정 번호(서버에 아무것도 만들지 않음).
+ * ?move=wait 이전 폰의 답을 기다림(O03w · X3w) · ask 이전 폰이 물음을 받음(O00q) · same 받은 개수가 같음(O03v)
+ */
+export const demoTransfers = (move: string | null = null): Transfers => ({
   moves: {
     ...offlineMoves,
     wait: async () => 'waiting',
-    ask: async () => ({
-      id: 'demo-ask',
-      by: '엄마',
-      phone: '갤럭시 S26 Ultra',
-      at: new Date(todayIso() + 'T08:41:00').toISOString(),
-    }),
-    help: async () => ({ state: 'waiting', can_force: true }),
+    help: async () => ({ state: move === 'wait' ? 'waiting' : 'open', can_force: move === 'wait' }),
+    ask: async () =>
+      move === 'ask'
+        ? { id: 'demo', by: '엄마', phone: '갤럭시 S26 Ultra', at: new Date(`${todayIso()}T08:41:00`).toISOString() }
+        : null,
     check: async () => ({ same: true, from_old: true }),
   },
   create: async () => ({
@@ -199,8 +200,11 @@ export const demoTransfers: Transfers = {
     code: '508317',
     expires_at: '2026-12-08T00:10:00Z',
   }),
-  claim: () => Promise.reject(new TransferError(TRANSFER_ERRORS.DEV0004, 'DEV0004')),
-}
+  claim: () =>
+    move === 'wait'
+      ? Promise.resolve({ ask: 'demo' })
+      : Promise.reject(new TransferError(TRANSFER_ERRORS.DEV0004, 'DEV0004')),
+})
 
 /**
  * 명세 v4.21 O03a: 옮긴 뒤 기록 받기에 실패하면 도착 화면(C7 · G5) 위 '기록을 받아 오는 중이에요' 줄 + 자동 다시 받기.

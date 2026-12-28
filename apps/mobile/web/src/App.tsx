@@ -70,7 +70,7 @@ import { Display } from './screens/Display'
 import { FamilyMove, MoveOut } from './screens/Transfer'
 import { MoveCheck } from './screens/MoveCheck'
 import { MoveQuestion, useMoveAsk } from './screens/MoveAsk'
-import { useMoving } from './data/moving'
+import { setMoving, useMoving } from './data/moving'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { forgetMe, rememberedMe } from './app/myself'
@@ -865,7 +865,7 @@ function Root() {
     [native, api, demo],
   )
   const transfers = useMemo(
-    () => (native ? serverTransfers(api) : demo ? demoTransfers : offlineTransfers),
+    () => (native ? serverTransfers(api) : demo ? demoTransfers(query('move')) : offlineTransfers),
     [native, api, demo],
   )
   // IDN-3 Google 가입 · 불러오기: 앱 안이면 서버, 캡처(?demo)는 고정 답(&account=record|taken|off)
@@ -875,8 +875,10 @@ function Root() {
   )
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
   if (demo) {
-    const w = window as unknown as { __danaDemo?: { store: Store; update: typeof demoUpdateNotice } }
-    w.__danaDemo = { ...w.__danaDemo, store, update: demoUpdateNotice }
+    const w = window as unknown as {
+      __danaDemo?: { store: Store; update: typeof demoUpdateNotice; moving: typeof setMoving }
+    }
+    w.__danaDemo = { ...w.__danaDemo, store, update: demoUpdateNotice, moving: setMoving }
   }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])

@@ -90,7 +90,7 @@ export function MoveExpired(props: { onAgain: () => void; onStart: () => void })
           </>
         }
       >
-        <BigHead q="옮기기를 마치지 않아 이 폰의 기록을 지웠어요" />
+        <BigHead q={'옮기기를 마치지 않아\n이 폰의 기록을 지웠어요'} />
         <p className="why lead">이전 폰은 그대로예요. 약 알람도 이전 폰에서 울려요.</p>
       </Screen>
     </TestScope>

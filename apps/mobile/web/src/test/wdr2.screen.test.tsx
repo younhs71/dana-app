@@ -41,7 +41,6 @@ vi.mock('../data/localPrefs', async (load) => ({
 vi.mock('../bridge/core', async (load) => ({
   ...(await load<typeof import('../bridge/core')>()),
   DanaCore: {
-    nextAlarm: async () => ({ at: phone.at, scheduled: false }),
     moveArm: async ({ step }: { step: string }) => {
       phone.armed.push(step)
       return { at: phone.at, scheduled: step === 'arm' && phone.set }
@@ -83,6 +82,7 @@ function draw(
 /** 하늘이의 폰(약 2 · 복약 2 · 몸 상태 1). mom이면 보호자 1명과 이어짐 */
 async function patient(mom = false) {
   const ctx = makeCtx()
+  ctx.store.nextAlarm = async () => ({ at: phone.at, scheduled: false })
   const people = memoryPeople(ctx.store, ctx.me)
   const me = await people.createMe({ display_name: '하늘이', birth_year: 1990, relation: 'self', phone_kind: 'own' })
   ctx.me.id = me
@@ -374,7 +374,7 @@ describe('X3w · X3x 번호를 만든 가족', () => {
     force = true
     document.dispatchEvent(new Event('visibilitychange')) // 다시 물을 때
     fireEvent.click(await screen.findByTestId('X3w-lost'))
-    expect(screen.getByText('이전 폰을 잃어버렸거나 고장 났나요?')).toBeTruthy()
+    expect(screen.getByText(/잃어버렸거나 고장 났나요\?/)).toBeTruthy()
     fireEvent.click(screen.getByTestId('X3x-wait'))
     fireEvent.click(await screen.findByTestId('X3w-lost'))
     fireEvent.click(screen.getByText('허락 없이 옮기기'))

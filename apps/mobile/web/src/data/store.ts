@@ -1,9 +1,10 @@
 import { noteLost } from './lost'
+import { appFeatures } from './localPrefs'
 import { noteMoving } from './moving'
 import { dayOff } from './holidays'
 import { occurrenceId } from './uuid5'
 import { setting } from './settings'
-import { DanaCore, type Dose, type Row } from '../bridge/core'
+import { DanaCore, type Dose, type NextAlarm, type Row } from '../bridge/core'
 import { ownersOn, plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
 import { addDays, localToDate, todayIso } from '../app/time'
@@ -63,6 +64,8 @@ export interface Store {
   /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
   requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'): Promise<void>
+  /** 다음 약 알림의 때와 실제로 걸렸는지(O03v). 옛 앱 · 브라우저는 모름(null) */
+  nextAlarm?(): Promise<NextAlarm | null>
 }
 
 /**
@@ -113,6 +116,7 @@ export const nativeStore: Store = {
   },
   alarmStatus: () => DanaCore.alarmStatus(),
   requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),
+  nextAlarm: async () => ((await appFeatures())?.twoStep ? DanaCore.nextAlarm() : null),
 }
 
 /**

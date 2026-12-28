@@ -79,6 +79,7 @@ export function MoveWait(props: { id: string; onStop: (why: string) => void; onD
     <TestScope id="O03w">
       <Screen
         className="intro"
+        title=""
         footer={
           <button
             className="link"
@@ -92,7 +93,7 @@ export function MoveWait(props: { id: string; onStop: (why: string) => void; onD
           </button>
         }
       >
-        <BigHead q="이전 폰에서 [옮기기]를 눌러 주세요" />
+        <BigHead q={'이전 폰에서\n[옮기기]를 눌러 주세요'} />
         <p className="why lead">이전 폰의 다나에 물어봤어요. 누르면 바로 연결돼요.</p>
       </Screen>
     </TestScope>
@@ -139,6 +140,7 @@ export function MoveQuestion(props: { ask: MoveAsk; onDone: () => void }) {
     <TestScope id="O00q">
       <Screen
         className="intro"
+        title=""
         footer={
           <>
             <Next label="옮기기" onClick={() => answer(true)} />
