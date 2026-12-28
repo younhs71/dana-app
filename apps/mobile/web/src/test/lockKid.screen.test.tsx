@@ -2,12 +2,20 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const lock = vi.hoisted(() => ({ id: '' }))
-vi.mock('../app/useLockAlarm', async (orig) => ({
+const phone = vi.hoisted(() => ({ id: null as string | null }))
+vi.mock('../app/phoneOpen', async (orig) => ({
   ...((await orig()) as object),
-  useLockAlarm: () => ({ lockOcc: lock.id, addLock: () => undefined, closeLock: () => undefined }),
+  // 폰은 회차를 한 번만 건넨다
+  takeLockAlarm: async () => {
+    const { id } = phone
+    phone.id = null
+    return id
+  },
 }))
 
+import { Capacitor } from '@capacitor/core'
+import { Shell } from '../App'
+import { NO_LOCK } from '../app/useLockAlarm'
 import { saveElderAnswer } from '../app/elder'
 import { noteSwitches } from '../app/switches'
 import { setFor } from '../app/personKeys'
@@ -62,6 +70,7 @@ describe('D-1226-84 이어서: 알람 화면의 약은 울린 회차의 약이�
   beforeEach(() => void localStorage.clear())
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     noteSwitches({ elder_ui: false })
     setLook({ ...DEFAULT_LOOK })
   })
@@ -69,8 +78,7 @@ describe('D-1226-84 이어서: 알람 화면의 약은 울린 회차의 약이�
   it('아이 폰(K2L): 앞 약이 남아 있어도 울린 약을 보이고, 그 약에만 적는다', async () => {
     const { ctx, me } = await person('child')
     const [c, d] = await twoDoses(ctx, me)
-    lock.id = d
-    renderWith(<KidShell />, ctx, me, me)
+    renderWith(<KidShell lock={{ ...NO_LOCK, lockOcc: d }} />, ctx, me, me)
     await flush()
     const text = screen.getByTestId('screen-K2L').textContent
     expect(text).toContain('D약 1정')
@@ -79,6 +87,30 @@ describe('D-1226-84 이어서: 알람 화면의 약은 울린 회차의 약이�
     await flush()
     expect(await status(ctx, d)).toBe('taken')
     expect((await status(ctx, c)) ?? null).toBeNull()
+  })
+
+  it.each([
+    ['아이 화면을 연 적이 있는 폰', '1'],
+    ['아직 아이 폰인지 모르는 폰(사람을 늦게 읽음)', null],
+  ])('D-1226-87 앱이 꺼진 채 알람으로 켜져도 K2L이 뜬다: %s', async (_, known) => {
+    const { ctx, me } = await person('child')
+    const [, d] = await twoDoses(ctx, me)
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    phone.id = d
+    if (!known) setFor('dana.kidIntro', me, '')
+    const { select } = ctx.store
+    ctx.store.select = async (...a) => {
+      if (a[0] === 'person') {
+        await new Promise((r) => setTimeout(r, 40))
+        setFor('dana.kidIntro', me, '1')
+      }
+      return select(...a)
+    }
+    renderWith(<Shell firstTime={false} />, ctx, me, me)
+    expect(screen.queryByTestId('screen-H1') === null).toBe(Boolean(known))
+    await flush()
+    await flush()
+    expect(screen.getByTestId('screen-K2L').textContent).toContain('D약 1정')
   })
 
   it('어르신 화면(E2L): 앞 약이 남아 있어도 울린 약을 보이고, 그 약에만 적는다', async () => {

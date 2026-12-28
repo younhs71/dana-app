@@ -1,7 +1,7 @@
 import { KidUpdateLine } from '../ui/UpdateLine'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLeaveLock } from '../app/useLeaveLock'
-import { useLockAlarm } from '../app/useLockAlarm'
+import { NO_LOCK, type LockView } from '../app/useLockAlarm'
 import { LockWait } from '../ui/LockWait'
 import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
@@ -131,7 +131,7 @@ function useKidMeds(dose: Dose | undefined): string {
     .join(' · ')
 }
 
-export function KidShell() {
+export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
   const app = useApp()
   const me = app.me!
   const doses = useDoses()
@@ -214,10 +214,16 @@ export function KidShell() {
       </button>
     )
   // K2L 잠금 화면 알람: 잠금 화면 위 약 알림으로 열리면 그 회차를 크게(보호자가 F5에서 켬)
-  const { lockOcc, closeLock } = useLockAlarm(() =>
-    // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 첫 답 안 한 회차를 띄운다
+  // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 첫 답 안 한 회차를 띄운다
+  const [demoLock, setDemoLock] = useState(() =>
     /[?&]demo\b/.test(window.location.search) && localStorage.getItem('dana.demoLock') ? 'next' : null,
   )
+  const lockOcc = lock.lockOcc ?? demoLock
+  const closeAlarm = lock.closeLock
+  const closeLock = useCallback(() => {
+    setDemoLock(null)
+    closeAlarm()
+  }, [closeAlarm])
 
   // K1 처음 열 때 한 번
   const [intro, setIntro] = useState(() => !getFor('dana.kidIntro', me))
