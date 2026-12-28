@@ -692,7 +692,7 @@ job_run,dedupe_key,중복 막는 키(원천 · 멈춘 쪽 · 날짜),varchar(80)
 push_log,id,행 UUID,uuid,Y,,PK,-,관리자 계획서 v4.0 DB-ADM-03,새,맞음
 push_log,at,보낸 시각,timestamptz,Y,,인덱스,-,표준 7장,새,맞음
 push_log,device_id,받는 기기,uuid,N,,인덱스(FK 없음 · 기기 지워도 남음),-,설계안 v4.2 ①,새,맞음
-push_log,kind,무슨 푸시(ping · test · support · resync),varchar(20),Y,,,-,A1,새,맞음
+push_log,kind,무슨 푸시(ping · test · support · resync · club),varchar(20),Y,,,-,A1,새,맞음
 push_log,ok,FCM 접수됨,boolean,Y,,,-,설계안 v4.2 ①,새,맞음
 push_log,reason,실패 이유(no_token · UNREGISTERED 등),varchar(60),N,,,-,설계안 v4.2 ①,새,맞음
 push_log,event_id,이어진 사건,varchar(80),N,,인덱스,-,A1,새,맞음
@@ -1486,3 +1486,25 @@ cm_signal,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열
 cm_signal,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.50, 0076)",맞음
 cm_signal,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.50, 0076)",맞음
 cm_signal,updated_by,고친 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.50, 0076)",맞음
+cm_push,id,PK,uuid,Y,,PK,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,person_id,받는 사람,uuid,Y,,FK person.id,T,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,kind,talk/reply/comment/open/seat/held/lived/peer,text,Y,,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,group_id,FK cm_group.id,uuid,Y,,FK cm_group.id,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,ref_id,가리키는 말 · 글 · 부탁 · 청소년 번호. 비움 가능,uuid,N,null,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,due_at,보낼 때(밤이면 아침),timestamptz,Y,,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,sent_at,보낸 때. 비움 가능,timestamptz,N,null,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_push,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_push,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_push,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_push,updated_by,고친 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_check,id,PK,uuid,Y,,PK,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,room_id,FK cm_room.id,uuid,Y,,FK cm_room.id,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,from_at,from_at,timestamptz,Y,,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,to_at,to_at,timestamptz,Y,,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,summary,이름 · 말 원문 없이,text,Y,,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,worry,말 번호와 까닭만,jsonb,Y,,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,handled_at,비움 가능(운영팀이 본 때),timestamptz,N,null,,-,명세 v4.109,"새(v4.51, 0078)",맞음
+cm_check,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_check,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_check,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음
+cm_check,updated_by,고친 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.51, 0078)",맞음

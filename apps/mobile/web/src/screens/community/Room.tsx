@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useSeen } from '../../app/openTarget'
 import { CmError, errorText } from '../../data/community/api'
 import type { Target } from '../../data/community/guard'
 import { loadProfile, type LivedCode, type MyProfile } from '../../data/community/groups'
@@ -59,9 +60,10 @@ type Aim =
   | { at: 'edit'; id: string }
 
 /** 모임 대화방(APP-CM4 · CMG2 · CMT2). 세 방이 같은 틀이고 문구만 다르다 */
-export function Room(props: CmNav & { id: string }) {
-  const { id } = props
+export function Room(props: CmNav & { id: string; say?: string }) {
+  const { id, say } = props
   const state = useRoom(id)
+  useSeen('seen_club')
   const { room, lines, people, pending } = state
   const tools = useTools()
   const visitAsk = useVisitAsk()
@@ -90,6 +92,16 @@ export function Room(props: CmNav & { id: string }) {
     body.addEventListener('scroll', on, { passive: true })
     return () => body.removeEventListener('scroll', on)
   }, [talking])
+
+  // 알림이 가리킨 말로 한 번만 옮겨 간다. 너무 오래된 말이면 그냥 맨 아래에서 연다
+  const ready = room !== null
+  useEffect(() => {
+    if (!say || !ready) return
+    const line = document.getElementById(`cm-${say}`)
+    if (!line) return
+    low.current = false
+    line.scrollIntoView?.({ block: 'center' })
+  }, [say, ready])
 
   const teen = room?.group.band === 'teen'
   const scope = !room ? 'CM4' : teen ? 'CMT2' : room.group.kind === 'all' ? 'CMG2' : 'CM4'

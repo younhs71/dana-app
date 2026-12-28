@@ -1,6 +1,7 @@
 import type { ApiRequest, ApiResponse } from '../../api/client'
 import type { Call } from './api'
 import { demoPosts, postRoutes, type DemoPosts } from './demoPosts'
+import { pushRoutes } from './demoPush'
 import { demoRoom, roomRoutes, type DemoRoom } from './demoRoom'
 import type {
   CmGroup,
@@ -187,6 +188,7 @@ export function communityDemo(how: string | null = null): Demo {
     ],
     ...roomRoutes(room, is),
     ...postRoutes(room, (how ?? '').split(',')),
+    ...pushRoutes(room, (how ?? '').split(',')),
     ['GET', /^\/profile$/, () => ok(profile())],
     [
       'PUT',

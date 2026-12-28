@@ -12,6 +12,7 @@ describe('D-1225-03 폰 알림을 누르면 그 대화방', () => {
     expect(parseOpen('news', 'me1')).toBe('news')
     expect(parseOpen('help', 'me1')).toBe('help')
     expect(parseOpen('night', 'me1')).toBe('night') // D-1226-23 밤 정리
+    expect(parseOpen('club:p-1', null)).toEqual({ club: 'p-1' }) // 모임 알림(COM-6)
     expect(parseOpen('x', 'me1')).toBeNull()
   })
   it('화면이 떠 있을 때만 받는다(그 전에는 폰이 다시 건넴)', () => {

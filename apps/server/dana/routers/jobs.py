@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import alerts, autofix, cost, crypto, drugs, erase, history, idle, push, support
 from ..access import Actor, bypass, current_actor, require_person
-from ..community import daily, signals
+from ..community import daily, notify, signals
 from ..db import get_db
 from ..deps import current_device, require_internal
 from ..models import Device, JobRun
@@ -39,6 +39,9 @@ def tick(db: Session = Depends(get_db)) -> dict:
             out["history_purged"] = history.purge(db)
         db.commit()
         signals.flush_alerts(db)
+        with bypass(db):
+            notify.flush(db)
+        db.commit()  # push_log
         if phones:
             with bypass(db):
                 alerts.signal(db, phones)

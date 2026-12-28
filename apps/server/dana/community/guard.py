@@ -27,7 +27,7 @@ from ..models import (
     CmReport,
     CmVote,
 )
-from . import entry, posts, seats, signals, stage, talk
+from . import entry, notify, posts, seats, signals, stage, talk
 from .people import Who, today
 
 REASONS = ("sell", "stop_med", "force_cure", "privacy", "money", "abuse", "flood", "etc")
@@ -222,6 +222,7 @@ def vote(db: Session, group_id: str, w: Who, ref: str, reason: str) -> dict:
     if n >= knobs.value(db, "cm_kick_votes_max") and c.muted_at is None:
         m.status = "muted"
         c.muted_at = rows.now()
+        notify.judged(db, group_id, about)
         if together(db, c):
             signals.hit(db, signals.TOGETHER, about, m.room_id)
         signals.alert(db)
@@ -345,6 +346,10 @@ def decide(
         if result == NONE or x.folded_at is None:
             _fold(x, result != NONE)
     m = entry.member_of(db, c.group_id, c.about_id) if c.about_id is not None else None
+    if c.about_id is not None and (
+        result != NONE or c.muted_at is not None
+    ):  # 잘못 없는 신고는 있었다는 것도 알리지 않는다
+        notify.judged(db, c.group_id, c.about_id)
     if result in (NONE, HIDE):
         if m is not None and m.status == "muted":
             m.status = "active"

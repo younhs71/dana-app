@@ -155,11 +155,16 @@ def check_body(db: Session, body: str) -> None:
 
 
 def _require_group(db: Session, pid: str, group_id: str) -> None:
-    """들어가 본 적 있는 모임만 붙일 수 있다(내보내진 사람도 물을 수 있게 상태는 안 본다)"""
-    from .models import CmMember
+    """들어가 본 적 있는 모임만 붙일 수 있다(내보내진 사람도 물을 수 있게 상태는 안 본다).
+    또래 모임에 들어간 것을 알림으로 받은 보호자도 그 모임을 붙일 수 있다(CMT3)"""
+    from .models import CmMember, CmPush
 
     with bypass(db):
         mine = db.scalar(sa.select(CmMember.id).where(CmMember.group_id == group_id, CmMember.person_id == pid))
+        told = sa.select(CmPush.id).where(
+            CmPush.group_id == group_id, CmPush.person_id == pid, CmPush.kind == "peer", CmPush.sent_at.is_not(None)
+        )
+        mine = mine or db.scalar(told)
     if mine is None:
         raise errors.fail(errors.CM_NOT_MEMBER)
 

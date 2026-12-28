@@ -203,7 +203,8 @@
         }
       }
     ],
-    "autocheck": false
+    "autocheck": false,
+    "checks": []
   },
   "words": {
     "room": {

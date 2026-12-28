@@ -15,8 +15,11 @@ catalog.SETTING_ROWS가 고른다 — 앱 문구가 그 값을 따라가게 고�
 """
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 
@@ -180,6 +183,11 @@ KNOBS: dict[str, Knob] = {
         _cm("cm_want_open_max", "모임을 여는 알림 받기 수", "명", 10, 2, 100),
         _cm("cm_name_ask_max", "이름 후보로 올리는 수", "번", 5, 1, 50),
         _cm("cm_stage_notice_days", "단계를 올리기 전 알리는 날", "일", 7, 1, 30),
+        # 알림과 자동 점검(COM-6)
+        _cm("cm_push_gap_min", "새 이야기 알림 사이 간격", "분", 30, 5, 240),
+        _cm("cm_quiet_from", "모임 알림을 쉬기 시작하는 시각", "시", 22, 0, 23),
+        _cm("cm_quiet_to", "모임 알림을 다시 보내는 시각", "시", 7, 0, 23),
+        Knob("cm_check_choices", "자동 점검 시각", "시 목록", (9, 13, 18, 23), 0, 23, 1, 8, app=False),
     )
 }
 
@@ -189,8 +197,30 @@ def _raw(db: Session | None, key: str) -> str | None:
         return None
     from .models import AdminSetting
 
+    held = db.info.get(_HELD)
+    if held is not None:
+        return held.get(key)
     row = db.get(AdminSetting, key)
     return None if row is None else row.value
+
+
+_HELD = "knobs_held"
+
+
+@contextmanager
+def held(db: Session) -> Iterator[None]:
+    """설정값을 한 번에 읽어 이 블록 안에서만 쓴다. 자주 불리는 읽기(모임의 새 말 받기)가 키마다 묻지 않게"""
+    from .models import AdminSetting
+
+    before = db.info.get(_HELD)
+    db.info[_HELD] = {k: v for k, v in db.execute(sa.select(AdminSetting.key, AdminSetting.value)).tuples()}
+    try:
+        yield
+    finally:
+        if before is None:
+            db.info.pop(_HELD, None)
+        else:
+            db.info[_HELD] = before
 
 
 def parse_int(k: Knob, raw: str | None) -> int | None:

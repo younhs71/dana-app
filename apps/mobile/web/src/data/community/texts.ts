@@ -11,6 +11,9 @@ export const PROMISES = (e: Pick<Entry, 'kick_votes'>) => [
   '사람이 늘면 규칙이 더해져요',
 ]
 
+/** 보호자에게 보이는 또래 모임 약속(CMT3). 모임 밖이라 서버 숫자를 받지 않으므로 숫자가 드는 줄은 뺀다 */
+export const TEEN_PROMISES = PROMISES({ kick_votes: 0 }).filter((p) => !p.includes('추천하면'))
+
 export const CONSENT_LINES = (e: Pick<Entry, 'group' | 'keep_days'>) => [
   ...(e.group.band === 'teen'
     ? ['내 소개와 글을 또래 모임 사람들만 봐요', '보호자에게는 들어왔다는 것만 알려요 · 대화는 안 보여요']

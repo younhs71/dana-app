@@ -6,6 +6,7 @@ import {
   pauseRoom,
   readRoom,
   sayRoom,
+  seenCheck,
   type RoomWords,
   type Watch as All,
 } from '../../api/communityOps'
@@ -206,6 +207,33 @@ export function Watch({ room, go }: { room: string | null; go: (to: string) => v
               />
             ))}
           </ul>
+          {!!data?.checks.length && (
+            <>
+              <h2 className="a-h2">자동 점검 보고</h2>
+              <ul className="a-line-list">
+                {data.checks.map((c) => {
+                  const r = data.rooms.find((x) => x.id === c.room_id)
+                  return (
+                    <Line
+                      key={c.id}
+                      title={`${r ? `${r.group} ${r.no}` : '닫은 대화방'} · ${mdhm(c.from)}~${mdhm(c.to)}`}
+                      sub={`${c.summary} · ${c.worry ? `걱정되는 말 ${c.worry}개` : '걱정되는 말 없음'}`}
+                    >
+                      <button
+                        type="button"
+                        className="a-btn-outline a-btn-pad"
+                        disabled={busy}
+                        onClick={() => act(() => seenCheck(c.id), '본 것으로 했어요.')}
+                      >
+                        봤어요
+                      </button>
+                    </Line>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+          {!now && <Said msg={msg} error={error} />}
           {data && !data.autocheck && (
             <span className="a-note">자동 점검(하루 4번)은 꺼 두었어요. 숫자와 신호만 봐요</span>
           )}

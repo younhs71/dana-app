@@ -133,6 +133,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("faq_export", "자주 묻는 질문 내보냄"),
             ("cm_room_read", "모임 대화 봄"),
             ("cm_case_read", "모임 검토 건 봄"),
+            ("cm_check_seen", "모임 자동 점검 보고 봄"),
             ("cm_post_read", "모임 경험글 봄"),
         ],
     ),
@@ -169,6 +170,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("studio", "시나리오 시험"),
             ("notice", "공지 알림"),
             ("support", "문의 답 알림"),
+            ("club", "모임 알림"),
         ],
     ),
     "push_log.reason": (

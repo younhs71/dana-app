@@ -26,7 +26,7 @@ from ..models import (
     CmReaction,
     CmSave,
 )
-from . import entry, filter, notices, profile, stage, talk
+from . import entry, filter, notices, notify, profile, stage, talk
 from .people import TEEN, Who
 
 TOPICS = ("med", "side", "visit", "life", "work", "care", "money", "mind")
@@ -456,6 +456,7 @@ def reply(db: Session, group_id: str, w: Who, post_id: str, *, comment_id: str, 
     c = CmComment(id=comment_id, post_id=p.id, parent_id=parent, person_id=w.person_id)
     c.body = crypto.encrypt(crypto.keys_for(db, w.person_id), "cm_comment", "body", c.id, text)
     db.add(c)
+    notify.commented(db, p.group_id, p.person_id, w.person_id, p.id)
     talk.urgent(db, code, w.person_id, s.member.room_id)
     db.flush()
     return {**_view(db, s, w, p), "help": code == filter.URGENT}

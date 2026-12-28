@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from .. import knobs, rows
 from ..models import CmGroup, CmMember, CmMessage, CmRoom
-from . import stage
+from . import notify, stage
 
 SEATED = ("active", "muted")
 
@@ -118,11 +118,12 @@ def take(db: Session, member: CmMember) -> None:
     member.room_id = None
     member.wait_at = rows.now()
     db.flush()
-    fill(db, member.group_id)
+    fill(db, member.group_id, here=member.id)
 
 
-def fill(db: Session, group_id: str) -> list[CmMember]:
-    """빈 자리에 기다린 순서대로 앉힌다. 다 앉히지 못하고 기다림이 많으면 새 방을 연다. 새로 앉은 사람들을 돌려준다"""
+def fill(db: Session, group_id: str, here: str | None = None) -> list[CmMember]:
+    """빈 자리에 기다린 순서대로 앉힌다. 다 앉히지 못하고 기다림이 많으면 새 방을 연다. 새로 앉은 사람들을 돌려준다.
+    here = 지금 들어오고 있는 회원"""
     lock(db, group_id)
     now = rows.now()
     line = waiting(db, group_id)
@@ -139,4 +140,6 @@ def fill(db: Session, group_id: str) -> list[CmMember]:
         member = line.pop(0)
         _sit(db, member, room)
         seated.append(member)
+        if member.id != here:  # 지금 막 들어온 사람은 화면에서 바로 안다
+            notify.seated(db, member)
     return seated

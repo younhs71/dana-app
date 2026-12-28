@@ -15,13 +15,14 @@ from sqlalchemy.orm import Session
 
 from ... import errors, history, knobs, rows
 from ...access import bypass
-from ...community import board, filter, guard, seats, stage, talk
+from ...community import board, check, filter, guard, notify, seats, stage, talk
 from ...db import get_db
 from ...models import (
     AdminAccessLog,
     CmBoard,
     CmBoardCondition,
     CmCase,
+    CmCheck,
     CmCondition,
     CmGroup,
     CmMember,
@@ -191,8 +192,14 @@ def open_request(
     db.add(b)
     db.flush()
     db.add(CmBoardCondition(board_id=b.id, condition_id=c.id))
-    open_kinds(db, b, ["patient", "family"])
+    made = open_kinds(db, b, ["patient", "family"])
     with bypass(db):
+        kind_of = {g.kind: g.id for g in db.scalars(sa.select(CmGroup).where(CmGroup.id.in_(made)))}
+        asked = sa.select(CmRequest.role, CmRequest.person_id).where(
+            CmRequest.condition_id == c.id, CmRequest.group_id.is_(None), CmRequest.status == "waiting"
+        )
+        for role, pid in list(db.execute(asked)):
+            notify.opened(db, kind_of[role], [pid])
         db.execute(
             sa.update(CmRequest)
             .where(CmRequest.condition_id == c.id, CmRequest.group_id.is_(None), CmRequest.status == "waiting")
@@ -207,11 +214,27 @@ def open_request(
 # ── CMA2 살펴보기 ────────────────────────────────────────────────
 
 
+def _board(db: Session) -> dict:
+    return board.watch(db) | {"checks": check.latest(db)}
+
+
 @router.get("/watch")
 def watch(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
     with bypass(db):
-        out = board.watch(db)
+        out = _board(db)
     db.commit()  # 처음 보는 가명 가구 번호
+    return out
+
+
+@router.post("/checks/{cid}/seen")
+def check_seen(cid: str, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """자동 점검 보고를 봤음"""
+    c = _get(db, CmCheck, cid)
+    c.handled_at = history.now()
+    seen(db, admin, "cm_check_seen", cid)
+    with bypass(db):
+        out = _board(db)
+    db.commit()
     return out
 
 
@@ -289,7 +312,7 @@ def pause(rid: str, body: PauseIn, admin: Admin = Depends(current_admin), db: Se
     said = "대화방 잠깐 멈춤" if body.on else "대화방 다시 엶"
     record(db, admin, action="cm_room_set", target=said, reason=body.reason, ok=True)
     with bypass(db):
-        out = board.watch(db)
+        out = _board(db)
     db.commit()
     return out
 
@@ -303,7 +326,7 @@ def nothing_wrong(rid: str, admin: Admin = Depends(current_admin), db: Session =
         db.execute(
             sa.update(CmSignal).where(CmSignal.room_id == rid, CmSignal.seen_at.is_(None)).values(seen_at=rows.now())
         )
-        out = board.watch(db)
+        out = _board(db)
     db.commit()
     return out
 
