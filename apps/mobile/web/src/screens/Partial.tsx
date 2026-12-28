@@ -4,7 +4,7 @@ import { liveItems } from '../data/medDraft'
 import { askedItems } from '../data/medPeriod'
 import { useState } from 'react'
 import { useApp, useRows } from '../app/context'
-import type { Dose } from '../bridge/core'
+import type { Dose, Row } from '../bridge/core'
 import type { Store } from '../data/store'
 import { uuid5, DOSE_NAMESPACE } from '../data/uuid5'
 import { Check, Sheet } from '../ui/kit'
@@ -34,6 +34,24 @@ export function useDoseMeds(
       id: String(i.medication_id),
       name: String(meds.find((m) => m.id === i.medication_id)?.name ?? '약'),
     }))
+}
+
+/**
+ * 그 회차에 묻는 약 줄과 약. 회차가 바뀐 직후에는 앞 회차의 줄이 잠깐 남아 있을 수 있어 일정이 다른 줄은 뺀다
+ * (D-1226-84 이어서: 새 약 알람에 앞 약의 이름이 보이면 안 된다)
+ */
+export function useAskedMeds(d: Dose | undefined): { item: Row; med: Row | undefined }[] {
+  const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
+  const meds = useRows('medication', d ? {} : null) // D-1226-53: 묶음이 다른 약도 같은 일정에 있다
+  const bundles = useRows('med_bundle', d ? {} : null)
+  const pauses = useRows('med_pause', d ? {} : null)
+  if (!d) return []
+  const day = d.plannedAt.slice(0, 10)
+  const own = all.filter((i) => i.schedule_id === d.scheduleId)
+  return askedItems(liveItems(own, meds, day), meds, bundles, pauses, day).map((item) => ({
+    item,
+    med: meds.find((m) => m.id === item.medication_id),
+  }))
 }
 
 const exceptionId = (occurrenceId: string, medId: string) => uuid5(DOSE_NAMESPACE, `exception:${occurrenceId}:${medId}`)
