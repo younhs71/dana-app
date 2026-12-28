@@ -191,6 +191,19 @@ export function inOrder(rows: Row[]): Row[] {
     .sort((a, b) => Number(isEtc(a)) - Number(isEtc(b)) || Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
 }
 
+/** S1에서 '그 밖 ›'을 빼고 두 줄(네 칸씩)에 들어가는 곳 수 */
+export const TILE_MAX = 7
+
+/**
+ * 기록할 때 칸으로 보일 곳(희성님 12/28: 두 줄을 넘지 않게). 넘치면 방금 고른 곳 · 중요 증상을 먼저 남기고
+ * 나머지는 목록 차례대로 채운다. 못 들어간 곳(rest)은 '그 밖 ›'을 열면 보인다
+ */
+export function twoRows(places: Row[], found: string | null): { tiles: Row[]; rest: Row[] } {
+  const rank = (r: Row) => (r.id === found ? 0 : truthy(r.important) ? 1 : 2)
+  const keep = new Set([...places].sort((a, b) => rank(a) - rank(b)).slice(0, TILE_MAX))
+  return { tiles: places.filter((r) => keep.has(r)), rest: places.filter((r) => !keep.has(r)) }
+}
+
 const findRow = (rows: Row[], name: unknown) => rows.find((r) => placeKey(r.name) === placeKey(name))
 
 /** 손댄 적 없는 처음 목록인가: 이름 · 차례 · 보이기 · 중요 · 카드가 처음 그대로 */

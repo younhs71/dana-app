@@ -163,6 +163,34 @@ describe('S1 처음 적을 때', () => {
     expect((await ctx.store.select('symptom_record', {}))[0]).toMatchObject({ place_id: row.id, place_name: '손 저림' })
   })
 
+  it('곳이 많아도 두 줄(여덟 칸)까지만. 중요 증상은 남고, 나머지는 그 밖 ›에서 고르면 칸에 보인다(희성님 12/28)', async () => {
+    for (const [i, name] of ['무릎', '허리', '손목'].entries())
+      await ctx.store.write('symptom_place', {
+        id: newId(),
+        person_id: me,
+        name,
+        sort_order: 20 + i,
+        visible: true,
+        important: name === '손목',
+      })
+    await s1()
+    const first = ['머리', '배', '어지러움', '목', '피곤함', '열']
+    expect(texts(tiles())).toEqual([...first, '손목 · 중요', '그 밖 ›'])
+    await tap('S1-etc')
+    expect(texts(screen.getAllByTestId('S1o-result')).map((t) => t!.replace('지금 목록에 있어요', ''))).toEqual([
+      '팔·다리',
+      '무릎',
+      '허리',
+    ])
+    await tap(screen.getAllByTestId('S1o-result')[1])
+    await tap('S1o-ok')
+    expect(texts(tiles())).toEqual([...first.slice(0, 5), '무릎', '손목 · 중요', '그 밖 ›'])
+    expect(btn('무릎').getAttribute('aria-pressed')).toBe('true')
+    await tap(btn('머리'))
+    expect(texts(tiles())).toContain('무릎')
+    expect((await places(ctx, me)).filter((p) => p.visible !== false)).toHaveLength(11) // 목록은 그대로
+  })
+
   it('S1o: 다음에도 보이기를 끄면 이번 기록에만. 있는 이름은 새로 만들지 않는다', async () => {
     await s1()
     await tap('S1-etc')

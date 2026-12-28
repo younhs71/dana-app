@@ -4,7 +4,7 @@ import { useLook } from '../ui/look'
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useCanWrite, useWriteState, useRows, useWriterName } from '../app/context'
 import { healthOfDay } from '../data/health'
-import { addPlace, inOrder, placeKey, plainEtc } from '../data/places'
+import { addPlace, inOrder, placeKey, plainEtc, twoRows } from '../data/places'
 import { shown } from '../data/rows'
 import { placePickOn } from '../app/switches'
 import { addDays, hhmm, monthDay, sayTime, sev } from '../app/time'
@@ -38,6 +38,7 @@ import {
   endChip,
   firstEnd,
   LASTED,
+  lastedFor,
   lastedText,
   minutesBetween,
   SHORT_MIN,
@@ -150,10 +151,13 @@ function SymptomForm(props: SymptomProps) {
   const allPlaces = useRows('symptom_place', { person_id: who.person }, 'sort_order')
   /** S1o에서 적은 곳. 목록에는 기록하기를 누를 때 더한다 */
   const [wrote, setWrote] = useState<{ row: Row; keep: boolean } | null>(null)
+  /** '그 밖 ›'에서 고른 곳: 두 줄 안에 늘 보이게 */
+  const [found, setFound] = useState<string | null>(null)
   const [finding, setFinding] = useState(false)
   const [why, setWhy] = useState(false)
   const listed = pickOn ? inOrder(allPlaces).filter((x) => shown(x) && !plainEtc(x)) : allPlaces.filter(shown)
   const places = wrote && !listed.some((x) => x.id === wrote.row.id) ? [...listed, wrote.row] : listed
+  const { tiles, rest } = pickOn ? twoRows(places, found) : { tiles: places, rest: [] }
   const [place, setPlace] = useState<string | null>(null)
   const [word, setWord] = useState<string | null>(null)
   const [ago, setAgo] = useState(0)
@@ -163,6 +167,8 @@ function SymptomForm(props: SymptomProps) {
   // 손대지 않으면 '잠깐'(희성님 12/25, D-053 '모름' 대체). 직접 고르면 끝난 때를 들고 있다가 끝 − 시작으로 저장
   const [lasted, setLasted] = useState(SHORT_MIN)
   const [end, setEnd] = useState<Date | null>(null)
+  /** '얼마나 오래'를 직접 골랐는지. 골랐으면 시작을 바꿔도 그대로 둔다 */
+  const [ownLast, setOwnLast] = useState(false)
   const [pickEnd, setPickEnd] = useState(false)
   const [needSev, setNeedSev] = useState(false)
   const [photoHint, setPhotoHint] = useState(false)
@@ -191,15 +197,19 @@ function SymptomForm(props: SymptomProps) {
     return d
   }
   const start = startOf(ago, at)
-  /** 시작을 바꿔 끝이 시작보다 앞서면 '잠깐'으로 */
+  /** 시작을 바꾸면 '얼마나 오래'도 지금까지로 따라 옮긴다. 직접 골랐으면 그대로 두되, 끝이 시작보다 앞서거나 지금을 넘으면 옮긴다 */
   function changeStart(a: number, t = at) {
     setAgo(a)
     setAt(t)
     const next = startOf(a, t)
-    if ((end && minutesBetween(next, end) < 1) || tooLong(next, lasted, nowDate())) {
-      setEnd(null)
-      setLasted(SHORT_MIN)
-    }
+    const now = nowDate()
+    const bad = (end && minutesBetween(next, end) < 1) || tooLong(next, lasted, now)
+    if (ownLast && !bad) return
+    // 어제 기록은 지금까지 아팠다고 볼 수 없어 '잠깐'
+    const to = past ? { min: SHORT_MIN, end: null } : lastedFor(a, next, now)
+    setEnd(to.end)
+    setLasted(to.min)
+    setOwnLast(false)
   }
 
   const needAt = Boolean(past && !at)
@@ -324,7 +334,7 @@ function SymptomForm(props: SymptomProps) {
         {showPlace && !fit.ready && <div className="pl-wait" aria-busy="true" />}
         {showPlace && fit.ready && (
           <div className="tiles" role="group" aria-label="어디">
-            {places.map((x) => (
+            {tiles.map((x) => (
               <button
                 key={x.id}
                 className={place === x.id ? 'tile on' : 'tile'}
@@ -349,12 +359,14 @@ function SymptomForm(props: SymptomProps) {
           <PlaceSearch
             person={who.person}
             rows={allPlaces}
+            rest={rest}
             onClose={() => setFinding(false)}
             onPick={(name, keep) => {
               const have = allPlaces.find((x) => !x.deleted_at && placeKey(x.name) === placeKey(name))
               const row = have ?? { id: newId(), name }
               if (!have || !shown(have)) setWrote({ row, keep })
               setPlace(row.id)
+              setFound(row.id)
               setFinding(false)
             }}
           />
@@ -450,6 +462,7 @@ function SymptomForm(props: SymptomProps) {
                 if (v === DIRECT) return setPickEnd(true)
                 setLasted(v)
                 setEnd(null)
+                setOwnLast(true)
               }}
             />
             {lasted === DIRECT && end && (
@@ -465,6 +478,7 @@ function SymptomForm(props: SymptomProps) {
                 onPick={(d) => {
                   setEnd(d)
                   setLasted(DIRECT)
+                  setOwnLast(true)
                   setPickEnd(false)
                 }}
               />

@@ -63,6 +63,7 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
     await press(screen.getByTestId('S1-chip-lasted--2'))
     expect(screen.getByText('언제 나았어요?')).toBeTruthy()
     // 시작보다 앞은 회색 · 안 눌림
+    await press(wheel('오전 오후-am'))
     expect(wheel('시-7').className).toContain('off')
     await press(wheel('시-10'))
     await press(wheel('분-35'))
@@ -84,6 +85,38 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
     await press(chip('지금'))
     expect(on('잠깐')).toBe(true)
     expect(screen.queryByTestId('S1-span')).toBeNull()
+  })
+
+  it("S1: 언제부터를 누르면 얼마나 오래도 따라 옮겨지고, '지금'이면 잠깐(희성님 12/28)", async () => {
+    const { ctx, me } = await openS1()
+    for (const [from, last] of [
+      ['1시간 전', '1시간'],
+      ['3시간 전', '3시간'],
+      ['6시간 전', '6시간'],
+      ['지금', '잠깐'],
+      ['1시간 전', '1시간'],
+    ]) {
+      await press(chip(from))
+      expect(on(last)).toBe(true)
+    }
+    await press(chip('기록하기'))
+    expect((await ctx.store.select('symptom_record', { person_id: me }))[0].duration_min).toBe(60)
+  })
+
+  it('S1: 시작을 직접 고르면 지금까지로, 얼마나 오래를 직접 골랐으면 시작을 바꿔도 그대로', async () => {
+    await openS1()
+    await press(screen.getByTestId('S1-chip-from--2'))
+    await press(wheel('오전 오후-am'))
+    await press(wheel('시-8'))
+    await press(wheel('분-25'))
+    await press(screen.getByTestId('TP1c-ok'))
+    expect(on('끝 오후 3:25 ›')).toBe(true)
+    expect(screen.getByTestId('S1-span').textContent).toBe('7시간 동안')
+    await press(chip('1시간'))
+    await press(chip('6시간 전'))
+    expect(on('1시간')).toBe(true)
+    await press(chip('지금')) // 1시간이 지금을 넘음
+    expect(on('잠깐')).toBe(true)
   })
 
   async function openR3(rec: Record<string, unknown>) {
@@ -148,16 +181,16 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
 
   const off = (n: string) => (screen.getByRole('button', { name: n }) as HTMLButtonElement).disabled
 
-  it("S1: 시작부터 지금까지보다 긴 칸은 못 누름 · '잠깐'은 늘, 시작을 당기면 '잠깐'으로", async () => {
+  it("S1: 시작부터 지금까지보다 긴 칸은 못 누름 · '잠깐'은 늘, 직접 고른 길이가 넘치면 시작에 맞춰", async () => {
     const { ctx, me } = await openS1()
     expect(['잠깐', '1시간', '3시간', '6시간'].map(off)).toEqual([false, true, true, true])
     await press(chip('3시간 전'))
     expect(['1시간', '3시간', '6시간'].map(off)).toEqual([false, false, true])
     await press(chip('3시간'))
     await press(chip('1시간 전'))
-    expect(on('잠깐')).toBe(true)
+    expect(on('1시간')).toBe(true)
     await press(chip('기록하기'))
-    expect((await ctx.store.select('symptom_record', { person_id: me }))[0].duration_min).toBe(5)
+    expect((await ctx.store.select('symptom_record', { person_id: me }))[0].duration_min).toBe(60)
   })
 
   it("R3: 지금을 넘는 칸은 못 누르고, 날짜를 옮겨 넘치면 '잠깐'으로", async () => {
