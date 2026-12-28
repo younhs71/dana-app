@@ -529,7 +529,7 @@ class KnobIn(BaseModel):
     value: int
     reason: str = Field(default="", max_length=500)
     confirm: bool = False
-    # 스위치를 켤 때 '법률 검토를 마쳤나요?'
+    # 스위치를 켤 때의 확인: 법률 검토를 마쳤음, 또는(gate.BEFORE_LEGAL) 마치기 전일 수 있음을 앎
     legal: bool = False
 
 
@@ -563,7 +563,7 @@ def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: 
     row.updated_at = history.now()
     said = f"{k.label} {now}→{body.value}"
     if switch and body.value:
-        said += " · 법률 검토 확인"
+        said += " · 법률 검토 전일 수 있음 확인" if key in gate.BEFORE_LEGAL else " · 법률 검토 확인"
     record(
         db,
         admin,
