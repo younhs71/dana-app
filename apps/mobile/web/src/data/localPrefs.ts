@@ -11,10 +11,43 @@ import { setting } from './settings'
 type Info = Awaited<ReturnType<typeof DanaCore.appInfo>>
 let infoP: Promise<Info | null> | null = null
 
+const ASK_MS = 2_000
+const ASK_TIMES = 5
+
+/** 답이 안 오면 다시 묻는다. 이 답을 기다리는 곳(가입 · 설정)이 끝없이 멈추지 않게, 끝내 없으면 null(다음에 다시 물음) */
+function askInfo(): Promise<Info | null> {
+  return new Promise((resolve) => {
+    let left = ASK_TIMES
+    let timer: ReturnType<typeof setTimeout>
+    const done = (i: Info | null) => {
+      clearTimeout(timer)
+      resolve(i)
+    }
+    const ask = () => {
+      if (left-- <= 0) {
+        infoP = null
+        return done(null)
+      }
+      timer = setTimeout(ask, ASK_MS)
+      void (async () => DanaCore.appInfo())().then(done, () => done(null))
+    }
+    ask()
+  })
+}
+
+/**
+ * 화면을 다시 읽은 뒤(초기화 · 풀린 폰 · 새 화면 적용) 폰에 하는 첫 물음은 답을 잃을 수 있다: Capacitor는 물음을 먼저
+ * 넘기고 나서 답 보낼 곳을 새 화면으로 바꿔, 답이 더 빠르면 사라진 앞 화면으로 간다(8.6.2 MessageHandler).
+ * 그래서 버려도 되는 물음을 맨 먼저 하나 보낸다. 다른 물음보다 앞서야 한다(main.tsx).
+ */
+export function openBridge(): void {
+  if (Capacitor.isNativePlatform()) void DanaCore.appInfo().catch(() => undefined)
+}
+
 /** 이 APK의 판 · 덧붙인 기능(한 번만 묻는다) */
 export function appFeatures(): Promise<Info | null> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve(null)
-  infoP ??= DanaCore.appInfo().catch(() => null)
+  infoP ??= askInfo()
   return infoP
 }
 
