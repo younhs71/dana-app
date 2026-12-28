@@ -181,7 +181,7 @@ export function MoveCheck() {
                 else await turnOn('exactAlarm')
               }}
             />
-            <button className="btn l" data-testid="O03v-anyway" onClick={() => void finish(true)}>
+            <button className="btn" data-testid="O03v-anyway" onClick={() => void finish(true)}>
               그래도 마치기
             </button>
           </Sheet>
