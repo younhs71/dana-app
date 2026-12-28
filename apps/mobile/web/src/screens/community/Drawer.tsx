@@ -109,7 +109,7 @@ export function Drawer(props: {
             icon="light"
             name="light"
             title="같이 챙기기"
-            sub="방에 불빛 줄을 보여 줘요"
+            sub="오늘 켜진 불빛을 보여 줘요"
             checked={props.lightOn}
             onClick={() => props.showLight(!props.lightOn)}
           />
