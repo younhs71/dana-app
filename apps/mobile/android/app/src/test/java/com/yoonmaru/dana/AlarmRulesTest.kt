@@ -207,6 +207,13 @@ class AlarmRulesTest {
     }
 
     @Test
+    fun `D-1226-87 약이 아주 많아도 가까운 때부터 폰의 한도 안에서 건다`() {
+        val many = (1L..600L).shuffled()
+        assertEquals((1L..AlarmRules.MAX_ARMED).toList(), AlarmRules.nearest(many) { it })
+        assertEquals(listOf(1L, 2L), AlarmRules.nearest(listOf(2L, 1L)) { it })
+    }
+
+    @Test
     fun `E2L 알림 단추의 분`() {
         assertEquals("15분 뒤에", AlarmRules.laterText(15))
         assertEquals("1시간 뒤에", AlarmRules.laterText(60))

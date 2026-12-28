@@ -103,49 +103,57 @@ object AlarmScheduler {
         val rung = rang(d).toSet()
         val states = repo.states(me, today.minusDays(1))
         val exact = am.canScheduleExactAlarms()
-        // 약 알람을 가까운 날부터 먼저. 여기서 끊기거나 실패하면 앞서 걸어 둔 알람은 그대로 남는다
-        val failed = runCatching {
+        // 걸 것을 모두 정한 뒤에 손댄다. 정하다가 끊기거나 실패하면 앞서 걸어 둔 알람은 그대로 남는다
+        val wanted = mutableListOf<Arm>()
+        val planned = runCatching {
             for (i in 0..DAYS) {
-                val rows = mutableListOf<ContentValues>()
-                val todo = mutableListOf<() -> Unit>()
                 for (o in repo.plan(me, today.plusDays(i))) {
                     val st = states[o.id]
                     if (!AlarmRules.isOpen(st?.first)) continue
                     // D-634-02 · I-030: 약을 등록하기 전 시각의 회차는 오늘 목록에 없으니 알람도 걸지 않는다
                     if (st == null && DosePlanner.beforeMade(o, made)) continue
-                    val planned = st?.second ?: o.plannedAtMillis
+                    val due = st?.second ?: o.plannedAtMillis
                     // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
-                    val at = AlarmRules.mainAt(planned, st?.second, prefs.onTime, preMs)
+                    val at = AlarmRules.mainAt(due, st?.second, prefs.onTime, preMs)
                     // 다시 거는 동안 막 울린 것도 또 울리지 않게, 지난 때는 지금 적힌 것을 한 번 더 본다
                     val mark = AlarmRules.rangKey(o.id, at)
                     val wasRung = mark in rung || (at <= System.currentTimeMillis() && mark in rang(d))
                     val ring = AlarmRules.scheduleMain(at, now, lateMs) && (lateOk || at > now)
                     if (ring && AlarmRules.lateRing(at, now, wasRung)) {
                         val code = (o.id.hashCode() and 0x7fffffff)
-                        rows += row(o.id, me, at, "dose", o.quiet, code)
-                        todo += { set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet, at, exact) }
+                        wanted += Arm(at, row(o.id, me, at, "dose", o.quiet, code)) {
+                            set(context, am, AlarmRules.fireAt(at, now), o.id, code, o.quiet, at, exact)
+                        }
                     }
                     // X5 미리 알림(정각도 켰을 때만 따로, 조용히)
-                    if (AlarmRules.scheduleExtraPre(prefs.pre, prefs.onTime, st?.second, planned, preMs, now)) {
+                    if (AlarmRules.scheduleExtraPre(prefs.pre, prefs.onTime, st?.second, due, preMs, now)) {
                         val key = "pre:${o.id}"
                         val code = (key.hashCode() and 0x7fffffff)
-                        rows += row(key, me, planned - preMs, "pre", true, code)
-                        todo += { extra(context, am, planned - preMs, PRE, o.id, code, exact) }
+                        wanted += Arm(due - preMs, row(key, me, due - preMs, "pre", true, code)) {
+                            extra(context, am, due - preMs, PRE, o.id, code, exact)
+                        }
                     }
                     // X5 답이 없으면 정한 분 뒤 한 번 더(울릴 때 이미 답했으면 조용히)
-                    if (AlarmRules.scheduleAgain(prefs.again, planned, againMs, now)) {
+                    if (AlarmRules.scheduleAgain(prefs.again, due, againMs, now)) {
                         val key = "again:${o.id}"
                         val code = (key.hashCode() and 0x7fffffff)
-                        rows += row(key, me, planned + againMs, "again", o.quiet, code)
-                        todo += { extra(context, am, planned + againMs, AGAIN, o.id, code, exact) }
+                        wanted += Arm(due + againMs, row(key, me, due + againMs, "again", o.quiet, code)) {
+                            extra(context, am, due + againMs, AGAIN, o.id, code, exact)
+                        }
                     }
                 }
-                // 적고 나서 건다: 사이에 꺼져도 적힌 것은 다음에 거둘 수 있다
-                save(d, rows)
-                todo.forEach { it() }
             }
-        }.exceptionOrNull()
-        if (failed != null) Log.w("DanaAlarm", "약 알람 예약 실패: ${failed.javaClass.simpleName}")
+        }.onFailure { warn("약 알람", it) }.isSuccess
+        if (planned) {
+            side("dose") {
+                // 폰이 받아 주는 알람 수에 한도가 있다 → 가까운 때부터 그 안에서만. 먼 날은 날마다 다시 걸 때 들어온다
+                val near = AlarmRules.nearest(wanted) { it.at }
+                // 적고, 안 쓰는 것을 거둬 자리를 내고, 가까운 때부터 건다
+                save(d, near.map { it.row })
+                dropStale(context, d, am, now, DOSE_KINDS)
+                near.forEach { it.go() }
+            }
+        }
         // 곁 알림(밤 정리 · 진료 · 아픈 곳 다시 묻기) 하나가 실패해도 약 알람은 걸리게 따로 감싼다
         side("night") { scheduleNight(context, d, am, repo.zone(me)) }
         // K-03 진료 · 약 끝나기 전(아이 폰은 보호자 폰이 챙긴다)
@@ -154,20 +162,27 @@ object AlarmScheduler {
         if (repo.via(me) != "child_phone" && LocalPrefs.elder(context)) {
             side("elder") { scheduleElderAsks(context, d, am, repo, me, now, knobs, lateOk) }
         }
-        // 폰의 알람 수 한도(500개)에 닿은 것이면 지난 알람을 거둬야 다음에 자리가 난다. 다른 실패면 앞서 건 것을 남긴다
-        if (failed == null || failed is IllegalStateException) dropStale(context, d, am, now)
+        if (planned) dropStale(context, d, am, now)
     }
 
+    /** 걸 약 알람 하나: 울릴 때 · 적을 줄 · 거는 일 */
+    private class Arm(val at: Long, val row: ContentValues, val go: () -> Unit)
+
+    private val DOSE_KINDS = setOf("dose", "pre", "again")
+
     private fun side(what: String, block: () -> Unit) {
-        runCatching(block).onFailure { Log.w("DanaAlarm", "$what 예약 실패: ${it.javaClass.simpleName}") }
+        runCatching(block).onFailure { warn(what, it) }
+    }
+
+    private fun warn(what: String, e: Throwable) {
+        Log.w("DanaAlarm", "$what 예약 실패: ${e.javaClass.simpleName}")
     }
 
     /** 이번 다시 걸기에서 건 알람들(reschedule의 자물쇠 안에서만 쓴다) */
     private val kept = HashSet<Int>()
 
-    private fun row(key: String, me: String, at: Long, kind: String, quiet: Boolean, code: Int): ContentValues {
-        kept += code
-        return ContentValues().apply {
+    private fun row(key: String, me: String, at: Long, kind: String, quiet: Boolean, code: Int) =
+        ContentValues().apply {
             put("occurrence_id", key)
             put("person_id", me)
             put("fire_at", at)
@@ -175,11 +190,11 @@ object AlarmScheduler {
             put("quiet", if (quiet) 1 else 0)
             put("os_request_code", code)
         }
-    }
 
     /** 한 번에 적는다. 줄마다 따로 적으면 약이 많은 폰에서 다시 걸기가 1분을 넘긴다 */
     private fun save(d: DanaDb, rows: List<ContentValues>) {
         if (rows.isEmpty()) return
+        rows.forEach { kept += it.getAsInteger("os_request_code") }
         d.db.beginTransaction()
         try {
             rows.forEach { d.db.insert("alarm_slot", SQLiteDatabase.CONFLICT_REPLACE, it) }
@@ -189,10 +204,13 @@ object AlarmScheduler {
         }
     }
 
-    /** 이번에 걸지 않은 지난번 알람(답함 · 그만 먹음 · 시각 바뀜)을 거둔다 */
-    private fun dropStale(context: Context, d: DanaDb, am: AlarmManager, now: Long) {
-        val old = d.db.query("SELECT os_request_code, fire_at FROM alarm_slot").use { c ->
-            generateSequence { if (c.moveToNext()) c.getInt(0) to c.getLong(1) else null }.toList()
+    /** 이번에 걸지 않은 지난번 알람(답함 · 그만 먹음 · 시각 바뀜)을 거둔다. [kinds] 그 종류만(없으면 모두) */
+    private fun dropStale(context: Context, d: DanaDb, am: AlarmManager, now: Long, kinds: Set<String>? = null) {
+        val old = d.db.query("SELECT os_request_code, fire_at, kind FROM alarm_slot").use { c ->
+            generateSequence { if (c.moveToNext()) c else null }
+                .filter { kinds == null || it.getString(2) in kinds }
+                .map { it.getInt(0) to it.getLong(1) }
+                .toList()
         }
         val stale = AlarmRules.stale(old, kept, now)
         stale.cancel.forEach { cancel(context, am, it) }
