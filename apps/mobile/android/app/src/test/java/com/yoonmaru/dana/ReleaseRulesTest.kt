@@ -13,6 +13,16 @@ class ReleaseRulesTest {
         """{"code":"DEV0003","reason":"$reason","revoked_at":"2026-12-27T09:30:00Z","new_phone":null,"upload":$upload}"""
 
     @Test
+    fun refusesTapsOnlyAfterTheMovedPhoneIsEmptied() {
+        for (r in listOf("transfer", "account")) {
+            assertTrue(r, ReleaseRules.tooLate(true, r))
+            assertFalse(r, ReleaseRules.tooLate(false, r)) // 비우기 전에 누른 것은 적고 마지막으로 올린다
+        }
+        // 까닭 화면에서 [확인]을 누른 뒤(까닭 없음)와 스스로 초기화한 폰의 새 가입은 막지 않는다
+        for (r in listOf(null, "erase", "unknown", "expired")) assertFalse(ReleaseRules.tooLate(true, r))
+    }
+
+    @Test
     fun uploadsOnlyWhenMovedAndAllowed() {
         assertTrue(ReleaseRules.mayUpload(answer("account", true)))
         assertTrue(ReleaseRules.mayUpload(answer("transfer", true)))

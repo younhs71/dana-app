@@ -24,6 +24,7 @@ import com.yoonmaru.dana.sync.PhoneWipe
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
+import java.lang.ref.WeakReference
 import kotlin.concurrent.thread
 
 class MainActivity : BridgeActivity() {
@@ -35,6 +36,7 @@ class MainActivity : BridgeActivity() {
         // 비우다 꺼진 폰: 인터넷이 없어도 예전 기록을 보이기 전에 마저 비운다
         if (PhoneWipe.wiping(this)) runCatching { PhoneWipe.run(this) }
         super.onCreate(savedInstanceState)
+        shown = WeakReference(this)
         // 폰 설정의 글꼴 크기를 화면에 곱하지 않는다(크게 해 둔 폰에서 버튼·글이 넘침). 크기는 앱 더보기 › 글자 크기에서
         bridge?.webView?.settings?.textZoom = 100
         applySecure()
@@ -200,6 +202,13 @@ class MainActivity : BridgeActivity() {
         @Volatile
         var front = false
             private set
+
+        private var shown = WeakReference<MainActivity>(null)
+
+        /** 열려 있는 화면에 신호를 보낸다(없으면 그만) */
+        fun tell(event: String) {
+            shown.get()?.bridge?.triggerWindowJSEvent(event)
+        }
 
         /** 잠금 화면 위 약 알림으로 열린 회차(화면이 가져가면 비움) */
         @Volatile

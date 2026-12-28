@@ -548,7 +548,9 @@ class DanaCorePlugin : Plugin() {
         if (table == "device_setting" && !row.has("device_id")) {
             row.put("device_id", local.metaGet(LocalStore.META_DEVICE) ?: error("device"))
         }
-        LocalStore(local).write(table, row, call.getBoolean("delete", false) ?: false)
+        PhoneWipe.whileOurs(context) {
+            LocalStore(local).write(table, row, call.getBoolean("delete", false) ?: false)
+        }
         // 쓰기는 이미 끝났다. 알람 다시 걸기가 실패해도 쓰기를 실패로 돌려주지 않는다(다음 실행 때 다시 건다)
         if (table in ALARM_TABLES) runCatching { AlarmScheduler.reschedule(context) }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
@@ -608,19 +610,21 @@ class DanaCorePlugin : Plugin() {
     fun doseAnswer(call: PluginCall) = background(call) {
         val occ = call.getString("occurrenceId") ?: error("occurrenceId")
         val person = call.getString("personId")
-        when (call.getString("answer")) {
-            "taken" -> DoseActions.taken(
-                context,
-                occ,
-                call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis(),
-                person
-            )
-            "not_taken" -> DoseActions.notTaken(context, occ, person)
-            "later" -> {
-                val minutes = call.getInt("minutes") ?: Knobs.load(context).laterMinutes
-                DoseActions.postpone(context, occ, minutes.toLong(), person)
+        PhoneWipe.whileOurs(context) {
+            when (call.getString("answer")) {
+                "taken" -> DoseActions.taken(
+                    context,
+                    occ,
+                    call.getString("takenAt")?.let(Convert::isoToMillis) ?: System.currentTimeMillis(),
+                    person
+                )
+                "not_taken" -> DoseActions.notTaken(context, occ, person)
+                "later" -> {
+                    val minutes = call.getInt("minutes") ?: Knobs.load(context).laterMinutes
+                    DoseActions.postpone(context, occ, minutes.toLong(), person)
+                }
+                else -> error("answer")
             }
-            else -> error("answer")
         }
         io.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("ok", true)
@@ -830,7 +834,12 @@ class DanaCorePlugin : Plugin() {
                 return
             }
             "exactAlarm" ->
-                if (am.canScheduleExactAlarms()) null else Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                if (am.canScheduleExactAlarms()) {
+                    null
+                } else {
+                    // 앱을 적어 주지 않으면 전체 앱 목록이 열린다
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                }
             // 배터리 제한 목록 화면을 연다(사용자가 다나를 '제한 없음'으로). 바로 빼 달라는 권한은 쓰지 않는다
             "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             // K-04: 전체 화면 알람 허락 화면(이 앱 자리로 바로)

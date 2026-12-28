@@ -97,7 +97,20 @@ object PhoneWipe {
         write(app, state.put("phase", if (upload) UPLOAD else DONE))
         val reason = state.optJSONObject("why")?.optString("reason")
         if (!MainActivity.front && !ReleaseRules.neverRang(reason)) NewsNotifier.released(app, reason)
+        // 앱을 보고 있으면 화면이 바로 가리게(1분마다 받기를 기다리지 않음)
+        MainActivity.tell("danaReleased")
         Log.i("DanaRelease", "이 폰을 비움(올릴 기록 ${if (upload) d.handoverCount() else 0}줄)")
+    }
+
+    /**
+     * 사람이 누른 기록을 적는 동안 비우기가 끼어들지 않게 한다. 비우기 전에 적힌 것은 안 보낸 기록으로 남아 마지막으로 올라간다.
+     * 새 폰으로 옮겨 이미 비운 폰이면 적지 않고 실패로 돌려준다 — 말없이 버리거나 빈 폰에 앞 사람의 기록을 남기지 않는다.
+     */
+    @Synchronized
+    fun whileOurs(context: Context, work: () -> Unit) {
+        val gone = DanaDb.get(context).metaGet(LocalStore.META_ME) == null
+        check(!ReleaseRules.tooLate(gone, why(context)?.optString("reason"))) { "released" }
+        work()
     }
 
     /** 공유 · 사진 읽기에 쓰던 임시 파일. 갤러리의 다나 앨범은 사람이 까닭 화면에서 고른다 */

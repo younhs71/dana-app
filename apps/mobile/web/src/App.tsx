@@ -74,9 +74,9 @@ import { setMoving, useMoving } from './data/moving'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { forgetMe, rememberedMe } from './app/myself'
-import { askReleased, releasedSeen } from './app/releasedPhone'
+import { askMoved, askReleased, releasedSeen } from './app/releasedPhone'
 import { startUp, wakeServer } from './app/startup'
-import { clearRevoked, isRevoked, markRevoked, onRevoked, releasedWhy, sweepReleased } from './data/revoked'
+import { clearRevoked, isRevoked, markRevoked, movedAway, onRevoked, releasedWhy, sweepReleased } from './data/revoked'
 import { resetFresh, resetHolding, resetStarted, resetTried, resetWiped } from './data/resetMark'
 import { finishReset } from './app/resetPhone'
 import { Reset } from './screens/Reset'
@@ -933,6 +933,9 @@ function Root() {
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
   const [revoked, setRevoked] = useState(isRevoked)
+  // 옮긴 이전 폰: 까닭 화면으로 먼저 가려 두고 뒤에서 비우는 중. 그 사이 [확인]을 눌렀으면 다 비운 뒤 첫 화면으로
+  const clearing = useRef<Promise<void> | null>(null)
+  const confirmed = useRef(false)
   const [fresh, setFresh] = useState(resetFresh) // 앱/프로필 초기화를 끝낸 폰 → O00e
   useEffect(() => {
     if (native && !isReload()) DanaCore.webReady().catch(() => undefined)
@@ -971,6 +974,7 @@ function Root() {
       moving: () => (native && movePending() ? rememberedMe() : null),
       // F-03: 해제돼 폰 사본이 비었으면 첫 화면을 O00r로
       revoked: () => {
+        if (confirmed.current) return // 까닭을 이미 보고 [확인]을 눌렀다
         // 초기화를 보냈는데 답을 못 받았던 폰: 서버에서는 지워졌다 → 이 폰을 마저 비우고 O00e
         const tried = resetTried()
         if (tried) return void finishReset(store, tried.album)
@@ -982,17 +986,32 @@ function Root() {
       },
     })
     // 쓰는 중에 DEV0003을 받으면: 받기로 사본을 비우고(네이티브) 처음부터 다시 연다 → O00r
-    return onRevoked(() => {
+    const off = onRevoked(() => {
       const tried = resetTried()
       if (tried) return void finishReset(store, tried.album)
-      void store
+      // 새 폰으로 옮긴 폰은 비우기를 기다리지 않고 옛 화면부터 가린다(명세 '앱을 열 때': 풀린 폰이면 바로 가리고 까닭 화면)
+      if (movedAway(releasedWhy())) {
+        setRevoked(true)
+        setReady({ me: null, link: null })
+      }
+      clearing.current = store
         .sync()
         .catch(() => false)
-        .finally(() => {
+        .then(async () => {
+          if (confirmed.current) {
+            clearRevoked()
+            await releasedSeen()
+          }
           sweepReleased()
           window.location.reload()
         })
     })
+    const gone = () => void askMoved()
+    window.addEventListener('danaReleased', gone)
+    return () => {
+      off()
+      window.removeEventListener('danaReleased', gone)
+    }
   }, [native, store, demo, api])
   if (!ready) return null
   // 초대를 수락한 새 폰: 확인되는 새 서버가 사람을 이어 줬어도 인트로(기다림 → OGM · OG8)를 마친 뒤에 연다
@@ -1018,6 +1037,11 @@ function Root() {
           revoked={revoked && releasedWhy()}
           fresh={fresh}
           lost={native ? lostMe() : null}
+          onCleared={async () => {
+            if (!clearing.current) return
+            confirmed.current = true
+            await clearing.current
+          }}
           onRestart={() => {
             if (revoked) forgetMe()
             clearRevoked()

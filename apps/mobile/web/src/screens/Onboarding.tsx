@@ -182,6 +182,8 @@ export function Onboarding(props: {
   fresh?: boolean
   /** IDN-2: 기기 열쇠를 잃은 폰의 사람 id(사본은 남아 있음) → 첫 화면 대신 쓰던 기록 불러오기(O03g) */
   lost?: string | null
+  /** O00r [확인]: 뒤에서 아직 비우는 중이면 끝날 때까지 기다린다 */
+  onCleared?: () => Promise<void>
   /** O00r · O00e에서 '시작하기' — 표시를 지운다 */
   onRestart?: () => void
   /**
@@ -817,7 +819,15 @@ export function Onboarding(props: {
               }}
             />
           )
-        return <ReleasedPhone why={why} onDone={() => leave('O00')} />
+        return (
+          <ReleasedPhone
+            why={why}
+            onDone={async () => {
+              await props.onCleared?.()
+              leave('O00')
+            }}
+          />
+        )
       }
       case 'O00':
       case 'O00e':

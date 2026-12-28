@@ -9,7 +9,8 @@ import { ownersOn, plan, type BusyRow, type PauseRow, type ScheduleRow, type Slo
 import { nowDate } from '../app/clock'
 import { addDays, localToDate, todayIso } from '../app/time'
 
-import { rememberMe } from '../app/myself'
+import { rememberedMe, rememberMe } from '../app/myself'
+import { askMoved } from '../app/releasedPhone'
 
 /** dose · me: 지난 기록에서 적을 때 그 회차와 '나'(그제 이전 회차는 폰이 못 찾아 화면이 직접 적는다) */
 export type AnswerOpts = { takenAt?: string; minutes?: number; personId?: string; dose?: Dose; me?: string | null }
@@ -116,6 +117,8 @@ export const nativeStore: Store = {
     noteLost(r.lost) // IDN-2: 기기 열쇠를 잃어 받기가 멈춘 폰
     // D-695-02: 이 기기의 사람(서버가 정한 '나')을 기억해 둔다(옛 네이티브는 보내지 않음)
     if (r.me) rememberMe(r.me)
+    // 쓰던 폰인데 사람이 없어졌다: 뒤에서 이미 비워진 이전 폰이면 옛 화면을 가린다
+    else if (rememberedMe()) await askMoved()
     return r.ok
   },
   alarmStatus: () => DanaCore.alarmStatus(),
