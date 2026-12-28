@@ -310,10 +310,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   useEffect(() => {
     // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 폰이 넘길 것을 화면이 대신 받는다
     if (Capacitor.isNativePlatform() || !/[?&]demo\b/.test(window.location.search)) return
-    const show = (e: Event) => addLock((e as CustomEvent<string>).detail)
+    const show = (e: Event) => {
+      const id = (e as CustomEvent<string | null>).detail
+      if (id) addLock(id)
+      else closeLock()
+    }
     window.addEventListener('dana:demoLock', show)
     return () => window.removeEventListener('dana:demoLock', show)
-  }, [addLock])
+  }, [addLock, closeLock])
   // 도움·문의: 서버 오류 · 알림 막힘 안내의 '문제 알리기 ›' → X13(분류 미리 고름)
   useEffect(() => {
     const on = (e: Event) => {
