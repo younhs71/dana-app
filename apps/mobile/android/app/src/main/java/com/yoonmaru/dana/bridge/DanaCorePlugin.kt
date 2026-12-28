@@ -922,13 +922,18 @@ class DanaCorePlugin : Plugin() {
         val ALARM_TABLES = setOf(
             "dose_schedule",
             "schedule_item",
+            "medication",
             "med_bundle",
+            // 알림 쉬기 · 그만 쉬기: 빠지면 앱을 다시 열 때까지 쉬는 약이 울리거나 다시 먹는 약이 안 울린다
+            "med_pause",
+            "med_pause_time",
             "life_time",
             "busy_window",
             "person",
             "device_setting",
             "person_setting",
-            "symptom_record"
+            "symptom_record",
+            "visit"
         )
     }
 }
