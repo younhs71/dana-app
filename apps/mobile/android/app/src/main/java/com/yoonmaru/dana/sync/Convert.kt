@@ -61,19 +61,33 @@ object Convert {
     private val CREATED = Regex("""^CREATE (?:UNIQUE )?(TABLE|INDEX) (\w+)(?: ON (\w+))?""")
 
     /** 만든 글을 견줄 수 있게: SQLite는 IF NOT EXISTS를 떼고 저장한다 */
-    private fun plain(sql: String) = sql.replace("IF NOT EXISTS ", "").replace(Regex("""\s+"""), " ").trim()
+    private fun plain(sql: String) = sql.replace("IF NOT EXISTS ", "").replace(Regex("""\s+"""), " ")
+        .replace(Regex(""" ?([(),]) ?"""), "$1").trim()
+
+    /** 'CREATE TABLE 이름(칸, 칸)'의 칸들. 사본 표의 칸 글에는 쉼표 · 괄호가 없다(gen_phone_schema.py) */
+    private fun cols(table: String) = table.substringAfter('(').substringBeforeLast(')').split(',')
 
     /**
-     * 폰에 있는 사본 표(stored: 이름 → 만든 글)와 새 schema.sql의 차이가 '새 표가 더해진 것'뿐인가.
-     * 표나 색인 하나라도 글이 달라졌으면(칸 · 조건 바뀜) false — 예전처럼 비우고 다시 받는다.
+     * 폰에 있는 사본 표(stored: 이름 → 만든 글)를 비우지 않고 새 schema.sql로 맞추는 글(ALTER TABLE).
+     * 차이가 '새 표' · '표 끝에 더해진, 비어도 되는 칸'뿐일 때만. 그 밖의 바뀜(칸 · 조건 · 색인)이나 처음이면
+     * null — 예전처럼 비우고 다시 받는다.
      */
-    fun onlyAdds(stored: Map<String, String>, statements: List<String>, copies: Set<String>): Boolean {
+    fun additions(stored: Map<String, String>, statements: List<String>, copies: Set<String>): List<String>? {
         val had = copies.filter { it in stored }.toSet()
-        if (had.isEmpty()) return false
-        val want = statements.map(::plain).mapNotNull { s ->
-            CREATED.find(s)?.let { m -> Triple(m.groupValues[2], m.groupValues[3].ifEmpty { m.groupValues[2] }, s) }
+        if (had.isEmpty()) return null
+        val out = mutableListOf<String>()
+        for (s in statements.map(::plain)) {
+            val m = CREATED.find(s) ?: continue
+            val name = m.groupValues[2]
+            if (m.groupValues[3].ifEmpty { name } !in had) continue
+            val old = stored[name]?.let(::plain) ?: return null
+            if (old == s) continue
+            val (was, now) = cols(old) to cols(s)
+            val added = now.drop(was.size)
+            if (m.groupValues[1] != "TABLE" || now.take(was.size) != was || added.any { "NOT NULL" in it }) return null
+            added.forEach { out += "ALTER TABLE $name ADD COLUMN $it" }
         }
-        return want.filter { it.second in had }.all { (name, _, s) -> stored[name]?.let(::plain) == s }
+        return out
     }
 
     /** schema.sql 첫 줄의 해시. 바뀌면 사본 표를 다시 받는다 */

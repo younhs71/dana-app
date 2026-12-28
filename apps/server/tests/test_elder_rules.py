@@ -3,7 +3,7 @@
 페르소나: 어르신 환자 + 보호자(옛 3칸 · 새 5단계, 스위치 켬/끔) · 보통 어른. 예시 사람: 하늘이, 엄마(보호자).
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -193,3 +193,39 @@ def test_text_size_150_is_saved(client):  # noqa: ANN001
     assert pat.push(up("person_setting", row, ps["version"]))[0]["status"] == "ok"
     bad = {**row, "text_size": "huge"}
     assert pat.push(up("person_setting", bad, ps["version"] + 1))[0]["status"] != "ok"
+
+
+def test_symptom_recorded_at_is_phone_time(client):  # noqa: ANN001
+    """D-1226-73: 인터넷 없이 적은 기록도 적은 때(폰 시계)가 남아 다시 여쭤보기를 제때 센다. 미래면 서버 시각"""
+    pat, me, _, _ = _pair(client)
+    place = next(x for x in rows_of(pat.pull_all(), "symptom_place") if x["person_id"] == me)
+    wrote = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=50)
+    base = {
+        "person_id": me,
+        "place_id": place["id"],
+        "place_name": place["name"],
+        "severity": 4,
+        "severity_word": "a4",
+        "started_at": iso(wrote),
+        "local_date": TODAY,
+        "entered_via": "self",
+    }
+    a, b = nid(), nid()
+    ahead = datetime.now(UTC) + timedelta(hours=2)
+    res = pat.push(
+        up("symptom_record", {**base, "id": a, "created_at": iso(wrote), "recorded_at": iso(ahead)}),
+        up("symptom_record", {**base, "id": b, "created_at": iso(ahead)}),
+    )
+    assert [r["status"] for r in res] == ["ok", "ok"], res
+    got = {r["id"]: r for r in rows_of(pat.pull_all(), "symptom_record")}
+
+    def at(row: str, col: str) -> datetime:
+        return datetime.fromisoformat(got[row][col].replace("Z", "+00:00"))
+
+    assert at(a, "recorded_at") == wrote and at(a, "created_at") > wrote + timedelta(minutes=49)
+    assert at(b, "recorded_at") <= datetime.now(UTC) + timedelta(seconds=5)
+    # 고쳐도 적은 때는 그대로
+    fix = {"id": a, "severity": 3, "severity_word": "a3", "recorded_at": iso(ahead)}
+    assert pat.push(up("symptom_record", fix, 1))[0]["status"] == "ok"
+    got = {r["id"]: r for r in rows_of(pat.pull_all(), "symptom_record")}
+    assert at(a, "recorded_at") == wrote

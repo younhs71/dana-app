@@ -596,6 +596,8 @@ TABLES = [
             ("memo", "메모", "bytea", False, "null", "", "E", "K7"),
             ("entered_by", "누가", "uuid", True, "", "FK person.id", "T", ""),
             ("entered_via", "self/guardian/child_phone/night_close", "text", True, "", "CHECK", "-", ""),
+            # 폰 DB의 옛 줄 · 올리기 전 줄은 비어 있을 수 있다(비면 created_at)
+            ("recorded_at", "적은 때(폰 시계). 서버가 채움", "timestamptz", False, "null", "", "T", "E2r"),
         ],
     ),
     (

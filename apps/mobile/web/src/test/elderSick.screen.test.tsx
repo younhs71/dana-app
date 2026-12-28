@@ -638,6 +638,36 @@ describe('E2r · E2rL 다시 여쭤보기', () => {
     expect((await alarm(`recheck:${rid}:2`)).close).toHaveBeenCalled()
   })
 
+  it('D-1226-73: 인터넷 없이 적어 늦게 올라간 기록도 적은 때부터 센다', async () => {
+    const rid = await wrote({ created_at: new Date(2026, 11, 4, 14, 33).toISOString() })
+    await ctx.store.write('symptom_record', { id: rid, recorded_at: new Date(2026, 11, 4, 14, 5).toISOString() })
+    at(14, 35)
+    await elderRoom()
+    expect(id('E2r-better')).toBeTruthy()
+  })
+  it('D-1226-74: 떠 있는 옛 물음은 더 최근 기록의 물음이 오면 그 물음으로 바뀐다', async () => {
+    const old = await wrote()
+    const iso = new Date(2026, 11, 4, 14, 20).toISOString()
+    const next = await wrote({ place_id: 'p-배', place_name: '배', started_at: iso, created_at: iso })
+    at(14, 49)
+    await alarm(`recheck:${old}:1`)
+    expect(id('screen-E2rL').textContent).toContain('오후 2:05 · 머리')
+    cleanup()
+    at(14, 50)
+    await alarm(`recheck:${old}:1`)
+    expect(id('screen-E2rL').textContent).toContain('오후 2:20 · 배')
+    await tap('E2rL-better')
+    expect(await answers()).toEqual([`recheck:${next}:done`])
+  })
+  it('D-1226-74: 새 기록의 물음이 떠 있으면 옛 기록의 물음으로 돌아가지 않는다', async () => {
+    await wrote()
+    const iso = new Date(2026, 11, 4, 14, 20).toISOString()
+    const next = await wrote({ place_id: 'p-배', place_name: '배', started_at: iso, created_at: iso })
+    at(14, 50)
+    await alarm(`recheck:${next}:1`)
+    expect(id('screen-E2rL').textContent).toContain('오후 2:20 · 배')
+  })
+
   it('UT-ELD-E2L-01: 어르신 약 알람은 세 단추, 15분은 다시 알림 간격', async () => {
     await med(ctx, me, '14:05', ['A약', 'B약'])
     const [dose] = await ctx.store.doses(todayIso(), me)

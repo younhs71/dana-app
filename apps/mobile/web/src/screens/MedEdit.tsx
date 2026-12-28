@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as DragEvent } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
-import { now as nowMs } from '../app/clock'
 import { josa, ro } from '../app/josa'
-import { addDays, hhmm, localToDate, minutesUntil, monthDay } from '../app/time'
+import { addDays, hhmm, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
 import { canMove, moveFrom, moveMed } from '../data/medMove'
-import { currentItems, itemLiveOn, itemPeriodFrom, stopMed } from '../data/medPeriod'
+import { currentItems, itemLiveOn, stopMed } from '../data/medPeriod'
+import { minutesTo, moveFromNow } from '../data/moveTime'
 import { cellKey, cellName, cellOf, cellWord, liveCells, movePauses, type Cell } from '../data/pauses'
 import { SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
@@ -15,7 +15,6 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 
 /** 지금부터 그날 그 시각까지 몇 분(지났으면 0 이하) */
-const minutesTo = (day: string, time: string) => minutesUntil(new Date(`${day}T${time}:00`).getTime(), nowMs())
 
 /**
  * B3 M7 묶음 고치기(와이어프레임 B4 v4.5): M6 시각 카드 하나(같은 시각 · 식전/식후의 일정들)를 고친다.
@@ -139,44 +138,6 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
     const min = minutesTo(today, time)
     if (d && min >= 1) await app.store.answer(d.id, 'later', { minutes: min, personId: app.person! })
   }
-  /** D-056 '이후 모두': 오늘 이 때를 이미 적었거나 지났으면 오늘까지 + 내일부터 새 일정으로 나눈다 */
-  async function moveAll(s: Row) {
-    const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === s.id)
-    if (!d || (d.status === null && localToDate(d.plannedAt).getTime() > nowMs())) {
-      await app.store.write('dose_schedule', { id: s.id, slot: null, fixed_time: time })
-      return
-    }
-    const tomorrow = addDays(today, 1)
-    await app.store.write('dose_schedule', { id: s.id, ends_date: today })
-    const id = newId()
-    await app.store.write('dose_schedule', {
-      person_id: app.person!,
-      id,
-      bundle_id: s.bundle_id,
-      slot: null,
-      fixed_time: time,
-      meal: s.meal ?? 'any',
-      alert_mode: s.alert_mode ?? 'sound',
-      starts_date: tomorrow,
-      ends_date: s.ends_date && String(s.ends_date) >= tomorrow ? s.ends_date : null,
-      repeat_kind: s.repeat_kind ?? 'daily',
-      repeat_n: s.repeat_n ?? null,
-      repeat_weekdays: s.repeat_weekdays ?? null,
-      repeat_day_from: s.repeat_day_from ?? null,
-      repeat_day_to: s.repeat_day_to ?? null,
-    })
-    // 방금 다른 묶음으로 옮긴 약은 빼고(끝난 날이 들어감) — 저장소에서 다시 읽는다
-    for (const it of (await app.store.select('schedule_item', { schedule_id: s.id })).filter((i) => !i.deleted_at))
-      if (!it.ends_date || String(it.ends_date) >= tomorrow)
-        await app.store.write('schedule_item', {
-          person_id: app.person!,
-          id: newId(),
-          schedule_id: id,
-          medication_id: it.medication_id,
-          amount: it.amount ?? null,
-          ...itemPeriodFrom(it, tomorrow), // A-2: 약마다 기간은 새 일정에도 그대로
-        })
-  }
   async function save() {
     for (const m of cellMeds) {
       const to = moves[String(m.id)]
@@ -201,7 +162,7 @@ export function TimeEdit(props: { scheduleIds: string[]; onBack: () => void; his
     const stay = schedules.filter((s) => inCell.some((i) => i.schedule_id === s.id && !moves[String(i.medication_id)]))
     // '이번만'은 지금 보이는 시각에서, '이후 모두'는 원래 시각에서 달라졌을 때
     if (time && time !== (when === 'once' ? cur : base)) {
-      for (const s of stay) await (when === 'once' ? moveOnce(s) : moveAll(s))
+      for (const s of stay) await (when === 'once' ? moveOnce(s) : moveFromNow(app.store, app.person!, s, time))
       if (when === 'all') await movePauses(app.store, app.person!, stay.map(cellOf), time, today)
     }
     // 명세 v4.28 #7: '이후 모두'로 시각을 바꾸면 대화방 기록 줄(이번만은 미룸과 같아 줄 없음)

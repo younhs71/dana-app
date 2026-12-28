@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
 import { ro } from '../app/josa'
-import { addDays, fromLabel, hhmm, localToDate, minutesUntil, monthDay } from '../app/time'
+import { addDays, fromLabel, hhmm, minutesUntil, monthDay } from '../app/time'
 import type { Row } from '../bridge/core'
-import { bundleSchedules, itemPeriodFrom, medLastDay, stopMed } from '../data/medPeriod'
+import { bundleSchedules, medLastDay, stopMed } from '../data/medPeriod'
+import { moveFromNow } from '../data/moveTime'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { shortDay, writeLine, type LineKind, type LineVals } from '../data/recordLines'
@@ -295,47 +296,12 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
     }
     setMoving(null)
   }
-  /**
-   * '이후 모두'(D-056): 오늘 이 때를 이미 적었거나 시각이 지났으면 오늘 회차는 원래 시각 그대로 두고
-   * 일정을 나눈다 — 지금 일정은 오늘까지(ends_date), 바꾼 시각의 새 일정은 내일부터(서버가 '시각 바뀜'을 남김).
-   * 오늘 이 때가 아직이고 답도 없으면 지금처럼 그 일정의 시각만 바꾼다(오늘 알림도 옮겨 감).
-   */
+  /** D-056 · D-1226-71 '이후 모두': 오늘 것도 옮길 수 있으면 오늘부터, 아니면 내일부터(data/moveTime.ts) */
   async function fromNowOn(sch: Row, at: string) {
-    const today = todayIso()
-    const d = (await app.store.doses(today, app.person!)).find((x) => x.scheduleId === sch.id)
-    const msg = `${ro(hhmm(at))} 바꿨어요 · 다음 알림부터`
     await line('med_edit', { what: schedName(sch), before: hhmm(timeOf(sch)), after: hhmm(at) })
-    if (!d || (d.status === null && localToDate(d.plannedAt).getTime() > nowMs())) {
-      await write({ id: sch.id, slot: null, fixed_time: at }, msg)
-      return
-    }
-    const tomorrow = addDays(today, 1)
-    await app.store.write('dose_schedule', { id: sch.id, ends_date: today })
-    const items = await app.store.select('schedule_item', { schedule_id: sch.id })
-    const id = newId()
-    await app.store.write('dose_schedule', {
-      person_id: app.person!,
-      id,
-      bundle_id: sch.bundle_id,
-      slot: null,
-      fixed_time: at,
-      meal: sch.meal ?? 'any',
-      alert_mode: sch.alert_mode ?? 'sound',
-      starts_date: tomorrow,
-      ends_date: sch.ends_date && String(sch.ends_date) >= tomorrow ? sch.ends_date : null,
-    })
-    for (const it of items)
-      if (!it.deleted_at && (!it.ends_date || String(it.ends_date) >= tomorrow))
-        await app.store.write('schedule_item', {
-          person_id: app.person!,
-          id: newId(),
-          schedule_id: id,
-          medication_id: it.medication_id,
-          amount: it.amount ?? null,
-          ...itemPeriodFrom(it, tomorrow), // A-2: 약마다 기간은 새 일정에도 그대로
-        })
+    const from = await moveFromNow(app.store, app.person!, sch, at)
     app.bump()
-    setSaved(`${ro(hhmm(at))} 바꿨어요 · 오늘 적은 것은 그대로, 내일부터`)
+    setSaved(`${ro(hhmm(at))} 바꿨어요 · ${from === 'today' ? '다음 알림부터' : '오늘 것은 그대로, 내일부터'}`)
   }
   if (!bundle) return <Screen id="M7" title="약 고치기" onBack={props.onBack} children={null} />
   const ended =
