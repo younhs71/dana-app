@@ -4,7 +4,7 @@
 필요한 값은 GitHub 저장소 설정에서 팀장님이 등록한다. 코드·문서에는 값을 두지 않는다.
   Secrets   RELEASE_MAIL_USER          보내는 Gmail 주소
             RELEASE_MAIL_APP_PASSWORD  그 계정의 앱 비밀번호(2단계 인증 필요)
-  Variables RELEASE_MAIL_TO            받는 주소, 쉼표로 구분 (Secrets에 넣어도 읽는다)
+  Secrets   RELEASE_MAIL_TO            받는 주소, 쉼표로 구분 (Variables는 공개 기록에 찍히므로 쓰지 않는다)
 DOWNLOAD_LINK 환경 변수가 있으면 다나 받는 곳(/download, 자체배포 설계서 v4.1 D-7)으로 안내하고 첨부하지 않는다.
   이때 새 판은 서버에 '대기'로만 올라가 있어 관리자 웹 F2-4에서 공개해야 페이지에 나온다(메일이 그 알림을 겸함).
 DRIVE_LINK 환경 변수가 있으면 드라이브 다운로드 링크로 안내하고 첨부하지 않는다(옛 방식).
@@ -57,7 +57,7 @@ def main() -> int:
         for n, v in (
             ("RELEASE_MAIL_USER(Secret)", user),
             ("RELEASE_MAIL_APP_PASSWORD(Secret)", secret),
-            ("RELEASE_MAIL_TO(Variable)", to),
+            ("RELEASE_MAIL_TO(Secret)", to),
         )
         if not v
     ]
