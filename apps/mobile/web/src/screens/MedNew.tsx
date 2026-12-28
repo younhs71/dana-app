@@ -18,6 +18,7 @@ import {
   endDate,
   firstSlotAfter,
   firstStart,
+  retimeStart,
   fromRead,
   lineId,
   linesFor,
@@ -176,6 +177,15 @@ export function MedNew(props: {
     fromPhoto: false,
   })
   const [draft, setDraft] = useState<Draft>(blank)
+  // 생활 시간은 화면이 열린 뒤에 읽힌다. 기본 시각으로 정한 첫 복용 칸을 그대로 두면 첫날 약이 내일로 밀린다
+  const lifeBefore = useRef(lifeAt)
+  useEffect(() => {
+    const before = lifeBefore.current
+    if (before === lifeAt) return
+    lifeBefore.current = lifeAt
+    setDraft((d) => retimeStart(d, nowLocal, before, lifeAt))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lifeAt])
   const setMed = (id: string, f: (m: DraftMed) => DraftMed) =>
     setDraft((d) => ({ ...d, meds: d.meds.map((m) => (m.id === id ? f(m) : m)) }))
 

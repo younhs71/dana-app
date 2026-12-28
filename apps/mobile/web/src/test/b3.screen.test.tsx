@@ -51,6 +51,34 @@ describe('B3 새 약 등록', () => {
     expect(done).toHaveBeenCalled()
   })
 
+  it.each([
+    ['아침 = 점심 10:10, 점심 약', '10:10', 'lunch'],
+    ['아침 10:10 · 점심 10:20, 아침 약', '10:20', 'morning'],
+  ])('IT-MN9-CR08 생활 시간을 늦게 바꾼 사람도 첫날 약이 오늘부터: %s', async (_, lunch, slot) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 28, 10, 5) })
+    try {
+      const ctx = makeCtx()
+      await ctx.store.write('life_time', { id: 'l1', person_id: 'p1', slot: 'morning', at_time: '10:10' })
+      await ctx.store.write('life_time', { id: 'l2', person_id: 'p1', slot: 'lunch', at_time: lunch })
+      renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} />, ctx, 'p1', 'p1')
+      await act(async () => {})
+      await tap('MN1-manual')
+      fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'A약' } })
+      await tap(`MNA1-slot-${slot}`)
+      await tap('MNA1-done')
+      await tap('MN31-save')
+      if (screen.queryByTestId('MN7-next')) await tap('MN7-next')
+      await tap('MN34-save')
+      if (screen.queryByTestId('MN8-agree')) await tap('MN8-agree')
+      const done = await screen.findByTestId('screen-MN9')
+      expect(done.textContent).toContain('오늘 오전 10:10')
+      const [s] = await ctx.store.select('dose_schedule', { person_id: 'p1' })
+      expect(s.starts_date).toBe('2026-12-28')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('UT-MN31-B1 D-B3-09·11: 고친 뒤 뒤로 가면 확인 창 · 폰 뒤로는 창만 닫음 · 안 고치면 바로 나감', async () => {
     renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} />, makeCtx(), 'p1', 'p1')
     await tap('MN1-manual')
