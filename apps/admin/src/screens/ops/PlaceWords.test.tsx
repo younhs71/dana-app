@@ -98,8 +98,31 @@ describe('아픈 곳 말', () => {
     await within(box).findByText(/새로 잇기 2개 · 병 목록에 없어 건너뜀 1개/)
     expect(calls.at(-1)).toMatchObject({ url: '/places/links/import', body: { csv: '대상,이름', dry_run: true } })
     fireEvent.click(within(box).getByText('더하기'))
-    await screen.findByText('올렸어요.')
+    await within(box).findByText('올렸어요. 새로 이은 말 2개예요.')
     expect(calls.at(-1)!.body).toEqual({ csv: '대상,이름', dry_run: false })
+    expect(off('더하기', box)).toBe(true)
+  })
+
+  it('병 목록에 있는 줄이 하나도 없으면 까닭을 보이고 더하기를 막는다', async () => {
+    server({ ...DATA, result: { rows: 95, added: 0, skipped: 95 } })
+    await open()
+    fireEvent.click(screen.getByText('이음 csv 올리기'))
+    const box = screen.getByLabelText('이음 csv 올리기')
+    const f = new File(['대상,이름'], 'a.csv', { type: 'text/csv' })
+    fireEvent.change(within(box).getByLabelText('이음 csv 파일'), { target: { files: [f] } })
+    await within(box).findByText(/병 목록 csv를 먼저 올려 주세요/)
+    expect(off('더하기', box)).toBe(true)
+  })
+
+  it('이미 다 이은 파일은 비율과 출처를 맞출 수 있게 더하기가 열려 있다', async () => {
+    server({ ...DATA, result: { rows: 95, added: 0, skipped: 0 } })
+    await open()
+    fireEvent.click(screen.getByText('이음 csv 올리기'))
+    const box = screen.getByLabelText('이음 csv 올리기')
+    const f = new File(['대상,이름'], 'a.csv', { type: 'text/csv' })
+    fireEvent.change(within(box).getByLabelText('이음 csv 파일'), { target: { files: [f] } })
+    await within(box).findByText(/새로 잇기 0개/)
+    expect(off('더하기', box)).toBe(false)
   })
 
   it('이 자료를 모르는 서버면 칸이 없다', async () => {
