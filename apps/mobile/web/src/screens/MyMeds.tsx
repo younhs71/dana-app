@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp, useCanWrite, useWriteState, useRows } from '../app/context'
-import { addDays, monthDay } from '../app/time'
+import { addDays, fromLabel, monthDay } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { currentItems, stoppedMedIds } from '../data/medPeriod'
@@ -101,13 +101,15 @@ function MyMedsOne(props: {
   // B3 M6(와이어프레임 B4 v4.5): 같은 시각 · 식전/식후는 카드 하나(묶음을 넘어 합침), 필요할 때 약은 맨 아래 카드
   const cards = new Map<
     string,
-    { title: string; time: string; first: Row; ids: string[]; rows: { med: Row; amount: number }[] }
+    { title: string; time: string; from: string; first: Row; ids: string[]; rows: { med: Row; amount: number }[] }
   >()
   const nowItems = currentItems(items, today)
   const liveIds = new Set(liveMeds.map((m) => String(m.id)))
   for (const s of currentSchedules(schedules, today)) {
     const t = timeOf(s)
-    const key = `${t}|${String(s.meal ?? '')}`
+    // 내일부터 바뀌는 시각은 오늘 먹는 카드와 섞지 않는다(D-1226-71)
+    const from = s.from ? ` · ${fromLabel(s.from, today)}` : ''
+    const key = `${t}|${String(s.meal ?? '')}|${from}`
     const its = nowItems.filter((i) => i.schedule_id === s.id && liveIds.has(String(i.medication_id)))
     if (!its.length) continue
     let c = cards.get(key)
@@ -115,7 +117,7 @@ function MyMedsOne(props: {
       const meal =
         s.meal === 'after' ? ' · 식후' : s.meal === 'before' ? ' · 식전' : s.meal === 'between' ? ' · 식간' : ''
       const name = s.slot ? SLOT_LABEL[s.slot as Slot] : '직접'
-      c = { title: `${clock12(t)} ${name}${meal}`, time: t, first: s, ids: [], rows: [] }
+      c = { title: `${clock12(t)} ${name}${meal}`, time: t, from, first: s, ids: [], rows: [] }
       cards.set(key, c)
     }
     c.ids.push(String(s.id))
@@ -183,9 +185,12 @@ function MyMedsOne(props: {
       )}
       {!ended &&
         timed.map((c) => (
-          <div key={`${c.time}${c.title}`} className="card m6-card" data-testid="M6-card">
+          <div key={`${c.time}${c.title}${c.from}`} className="card m6-card" data-testid="M6-card">
             <div className="m6-head">
-              <b className="grow">{c.title}</b>
+              <b className="grow">
+                {c.title}
+                {c.from && <small className="sub">{c.from}</small>}
+              </b>
               {can && (
                 <button className="mn-more" data-testid="M6-edit" onClick={() => props.editTime(c.ids)}>
                   고치기 ›

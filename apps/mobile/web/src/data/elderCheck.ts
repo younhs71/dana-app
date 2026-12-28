@@ -21,6 +21,8 @@ export const STILL = '아직 아파요'
 
 export const isElderCheck = (m: Row) => m.kind === 'recorded_line' && String(m.subject_key ?? '').startsWith(PREFIX)
 const time = (v: unknown) => Date.parse(String(v ?? '')) || 0
+/** 기록을 적은 때(ms) */
+export const madeAt = (r: Row) => time(r.created_at)
 const ofRecord = (msgs: Row[], id: unknown) =>
   msgs.filter((m) => isElderCheck(m) && !m.deleted_at && String(m.subject_key).split(':')[1] === id)
 const turn = (m: Row) => String(m.subject_key).split(':')[2]
@@ -28,7 +30,7 @@ const minutes = () => setting('elder_recheck_choices')
 
 /** 이 기록이 '아직 아파요' 뒤에 이어 적은 것이면 처음 기록과 몇 번째 물음이었는지 */
 export function followUp(r: Row, records: Row[], msgs: Row[]): { first: Row; k: number } | null {
-  const made = time(r.created_at)
+  const made = madeAt(r)
   for (const first of records) {
     if (first.id === r.id || first.place_id !== r.place_id) continue
     const said = ofRecord(msgs, first.id).find((m) => {
@@ -58,9 +60,9 @@ export interface ElderAsk {
 /** 답을 기다리는 물음 하나(가장 최근 기록). 두 번째 때가 되면 첫 물음은 지나간 것으로 본다 */
 export function elderAsk(me: string, records: Row[], msgs: Row[], now: number): ElderAsk | null {
   const mins = minutes()
-  const newest = [...records].sort((a, b) => time(b.created_at) - time(a.created_at))
+  const newest = [...records].sort((a, b) => madeAt(b) - madeAt(a))
   for (const record of newest) {
-    const made = time(record.created_at)
+    const made = madeAt(record)
     if (!made || now - made > mins[mins.length - 1] * MIN + WAIT_MS || !asksFor(record, me, records, msgs)) continue
     const turns = ofRecord(msgs, record.id).map(turn)
     if (turns.includes('done')) continue
@@ -79,9 +81,9 @@ export const elderAnswers = (record: Row, msgs: Row[]) =>
 export function asksAfter(r: Row, me: string, records: Row[], msgs: Row[]): { times: number[]; first: boolean } {
   const follow = followUp(r, records, msgs)
   if (!follow && !asksFor(r, me, records, msgs)) return { times: [], first: true }
-  const from = time((follow?.first ?? r).created_at)
+  const from = madeAt(follow?.first ?? r)
   const times = minutes().map((m) => from + m * MIN)
-  return { times: times.filter((t, i) => i >= (follow?.k ?? 0) && t > time(r.created_at)), first: !follow }
+  return { times: times.filter((t, i) => i >= (follow?.k ?? 0) && t > madeAt(r)), first: !follow }
 }
 
 /** 답 남기기. '나아졌어요'면 끝난 때도 지금으로 채운다(길이를 직접 고르지 않은 기록만) */

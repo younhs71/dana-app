@@ -4,7 +4,7 @@ import { useApp, useRows } from '../app/context'
 import { wasHurt } from '../app/placeWords'
 import { sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
-import { BETTER, STILL, answerElder, elderAnswers } from '../data/elderCheck'
+import { BETTER, STILL, answerElder, elderAnswers, elderAsk, madeAt } from '../data/elderCheck'
 import { againOf, useLocalPref } from '../data/localPrefs'
 import { minutesLabel } from '../data/settings'
 import { useBack } from '../ui/back'
@@ -97,10 +97,17 @@ export const isPainAlarm = (id: string) => id.startsWith('recheck:')
 export function ElderPainAlarm(props: { id: string; onClose: () => void; onStill: (record: Row) => void }) {
   const app = useApp()
   const { onClose } = props
+  const now = useNow()
   const [, recordId, turn] = props.id.split(':')
-  const k = Number(turn)
-  const record = useRows('symptom_record', { id: recordId })[0]
+  const rung = useRows('symptom_record', { id: recordId })[0]
+  const recent = useRows('symptom_record', { person_id: app.me }, 'created_at desc', 20)
   const msgs = useRows('chat_message', { person_id: app.me }, 'created_at desc', 200)
+  // D-1226-74: 화면이 떠 있는 사이 더 새로운 물음이 오면 그 물음으로 바꾼다(대화방처럼 가장 최근 기록 하나만)
+  const ask = rung ? elderAsk(app.me!, recent, msgs, now) : null
+  const newer =
+    ask && (ask.record.id === recordId ? ask.k > Number(turn) : madeAt(ask.record) > madeAt(rung)) ? ask : null
+  const record = newer?.record ?? rung
+  const k = newer?.k ?? Number(turn)
   // 다른 자리(대화방)에서 이미 나아졌다고 했으면 묻지 않고 닫는다
   const done = Boolean(record) && elderAnswers(record, msgs).some((a) => a.answer === BETTER)
   useEffect(() => {
