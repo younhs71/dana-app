@@ -72,7 +72,7 @@ describe('지난 기록 탭 · 기간', () => {
   })
   it('UT-HX-13: 주 막대를 누르면 그 주만(날마다 7칸), 뒤로는 앞 기간 화면', async () => {
     const { ctx, me } = await selfCtx()
-    await pain(ctx, me, 15, 3)
+    await pain(ctx, me, 21, 3) // 3주 전 같은 요일 = 어느 요일에 돌려도 맨 앞 주
     const onBack = await open(ctx, me)
     expect(text()).toContain('주마다 · 누르면 그 주')
     await click(screen.getByTestId('HX-col-0'))
@@ -162,9 +162,7 @@ describe('일별 · 주별(v4.92)', () => {
     const cols = [...document.querySelectorAll<HTMLButtonElement>('[data-testid^="HX-col-"]')]
     expect(cols).toHaveLength(7)
     expect(cols.map((c) => c.disabled)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => i > dow))
-    const head = dow < 6 ? '지난주 같은 요일까지와' : '지난주와'
-    const inWeek = dow >= 6 ? 0 : dow === 0 ? 0 : 1
-    expect(screen.getByTestId('HX-glance').textContent).toContain(`아픈 횟수 · ${head} 비교1회→${1 + inWeek}회`)
+    expect(screen.getByTestId('HX-glance').textContent).toContain('아픈 횟수 · 지난주 같은 요일까지와 비교1회→1회')
   })
   it('UT-HX-24 (R-1227-02): 오늘을 안 적었으면 오늘 칸은 – 만, 적으면 견줌 막대가 같이 나옴', async () => {
     const { ctx, me } = await selfCtx()

@@ -1,8 +1,11 @@
 package com.yoonmaru.dana.account
 
 import android.app.Activity
+import android.content.Context
+import android.util.Base64
 import android.util.Log
 import com.kakao.sdk.auth.model.OAuthToken
+import com.kakao.sdk.auth.model.Prompt
 import com.kakao.sdk.common.KakaoSdk
 import com.kakao.sdk.common.model.AuthError
 import com.kakao.sdk.common.model.AuthErrorCause
@@ -12,6 +15,7 @@ import com.kakao.sdk.user.UserApiClient
 import com.yoonmaru.dana.BuildConfig
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
 
 /**
  * 카카오 로그인(요구사항 FR-PLT-020 · 명세 v4.56). 카카오톡이 있으면 카카오톡에서, 없으면 카카오계정 화면에서 확인하고
@@ -39,6 +43,27 @@ class KakaoAccount(private val activity: Activity) {
         note("web", token, error)
         return result(token, error)
     }
+
+    /**
+     * 다른 폰의 기록을 이어 쓰기 전에 비밀번호를 다시 확인(FR-PLT-020). 카카오톡 로그인은 다시 묻지 않으므로
+     * 늘 카카오계정 창에서, 이미 로그인돼 있어도 로그인 화면을 보이게 한다. 서버가 토큰의 인증한 때(auth_time)를 본다
+     */
+    suspend fun reauth(nonce: String?): GoogleAccount.Result {
+        if (!ready()) return GoogleAccount.Result(null, GoogleAccount.NOT_READY)
+        val (token, error) =
+            ask {
+                api.loginWithKakaoAccount(activity, prompts = listOf(Prompt.LOGIN), nonce = nonce, callback = it)
+            }
+        note("reauth", token, error)
+        token?.idToken?.let { Log.i("DanaKakao", "reauth: 인증한 지 ${ageOf(it)}초") }
+        return result(token, error)
+    }
+
+    /** 인증한 때부터 지금까지(초). 로그에는 이 숫자만 남긴다(토큰 · 계정 정보 없음) */
+    private fun ageOf(idToken: String): Long? = runCatching {
+        val body = String(Base64.decode(idToken.split(".")[1], Base64.URL_SAFE))
+        System.currentTimeMillis() / 1000 - JSONObject(body).getLong("auth_time")
+    }.getOrNull()
 
     /** 연결 끊기(X7gk): 카카오 쪽 연결도 끊는다. 토큰이 지나 못 끊어도 다나 쪽은 이미 끊겼으므로 그대로 끝낸다 */
     suspend fun unlink() {
@@ -83,5 +108,12 @@ class KakaoAccount(private val activity: Activity) {
 
     companion object {
         fun ready(): Boolean = BuildConfig.KAKAO_NATIVE_KEY.isNotBlank()
+
+        /** 이 폰의 로그인만 지운다(WDR-1). unlink와 달리 카카오 연결은 그대로라 새 폰의 가입이 끊기지 않는다 */
+        suspend fun logout(context: Context) {
+            if (!ready()) return
+            KakaoSdk.init(context.applicationContext, BuildConfig.KAKAO_NATIVE_KEY)
+            suspendCancellableCoroutine { c -> UserApiClient.instance.logout { if (c.isActive) c.resume(Unit) } }
+        }
     }
 }

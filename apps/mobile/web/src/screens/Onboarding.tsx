@@ -1096,8 +1096,8 @@ export function Onboarding(props: {
           found && (
             <KeepHere
               rec={found}
-              // 같은 폰에 다시 깐 것이면 이전 폰 안내(O03r2)가 필요 없다
-              onKeep={() => (found.same_phone ? loadRecord(found) : go('O03r2'))}
+              // 명세 v4.106: 가입하다 찾은 기록은 같은 기종이어도 늘 안내(O03r2)를 거친다(D-1226-57)
+              onKeep={() => go('O03r2')}
               onCancel={dropFound}
             />
           )

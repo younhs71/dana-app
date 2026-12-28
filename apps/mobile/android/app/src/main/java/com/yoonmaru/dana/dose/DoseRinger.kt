@@ -48,6 +48,8 @@ class DoseRinger : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // 같은 시각의 다른 묶음이 울리던 중이면 그 알림은 떼어 남긴다. 그냥 바꾸면 폰이 앞 알림을 지운다
+        if (ringing != null && ringing != id) stopForeground(STOP_FOREGROUND_DETACH)
         startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
         ringing = id
         stopSound()
@@ -164,8 +166,9 @@ class DoseRinger : Service() {
         fun start(context: Context, id: Int, notification: Notification, mode: String, opens: Boolean) {
             val now = SystemClock.elapsedRealtime()
             startedAt = now
-            openedAt = if (opens) now else null
-            Log.i(TAG, "울림 시작 전체화면=$opens")
+            val before = openedAt
+            openedAt = RingRules.openedOnStart(opens, before, now)
+            Log.i(TAG, "울림 시작 전체화면=$opens 앞 알람이 띄운 지=${before?.let { now - it }}ms")
             runCatching {
                 context.startForegroundService(
                     Intent(context, DoseRinger::class.java)
@@ -198,6 +201,14 @@ object RingRules {
      * (D-1226-07: 띄우자마자 1초 안에 소리가 꺼졌다). 사람이 연 것(null)이면 멈춘다
      */
     fun stopOnOpen(alarmAt: Long?, now: Long): Boolean = alarmAt == null || now - alarmAt !in 0..MAX_MS
+
+    /**
+     * 새로 울리기 시작할 때 적을 '알람이 화면을 띄운 때'. 같은 시각에 약 묶음이 둘이면 앞 알람이 화면을 이미 켜 두어
+     * 뒤 알람은 스스로 띄우지 않는다([opens]=false). 이때 비우면 앞 알람이 띄운 화면을 사람이 연 것으로 보고 2초 만에 멈춘다
+     * → 앞 알람이 띄운 화면이 아직 그대로면([before], 사람이 나가면 비워짐) 이어 간다
+     */
+    fun openedOnStart(opens: Boolean, before: Long?, now: Long): Long? =
+        if (opens || !stopOnOpen(before, now)) now else null
 
     /** 전체화면 알람이 앱 화면을 스스로 띄우는 때: 화면이 꺼졌거나 잠김. 쓰는 중이면 위쪽 알림으로만 뜬다 */
     fun opensItself(screenOn: Boolean, locked: Boolean): Boolean = !screenOn || locked

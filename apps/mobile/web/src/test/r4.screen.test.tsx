@@ -76,6 +76,15 @@ describe('D-060 · G-02(12/19 약 시각부터만 묻기, 옛 DEC-017 ① 대신
     fireEvent.click(await screen.findByRole('button', { name: '적을게요' }))
     await waitFor(async () => expect((await ctx.store.doses(todayIso(), me))[0].status).toBe('taken'))
   })
+  it("D-1226-68: '이번만'으로 앞당긴 시각이 지나면 '아직 시간 전이에요'를 묻지 않고 바로 적는다", async () => {
+    const { ctx, me } = await solo()
+    const d = await dose(ctx, me, '12:00')
+    const moved = { ...d, status: 'postponed' as const, movedAt: new Date(`${todayIso()}T07:00:00`).toISOString() }
+    renderWith(<DoseCard dose={moved} now={() => new Date(`${todayIso()}T07:01:00`)} />, ctx, me)
+    fireEvent.click(await screen.findByRole('button', { name: '먹었어요' }))
+    await waitFor(async () => expect((await ctx.store.doses(todayIso(), me))[0].status).toBe('taken'))
+    expect(screen.queryByText('아직 시간 전이에요')).toBeNull()
+  })
 })
 
 describe('D-050(R4) 다른 보호자 답', () => {

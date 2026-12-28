@@ -5,7 +5,7 @@ import type { Dose } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { earlyMs, fillText } from '../data/settings'
 import { now as nowMs } from '../app/clock'
-import { countDone, done, slotName, todayState, useDoseLine, useDoses } from './Dose'
+import { countDone, done, dosesUnknown, slotName, todayState, useDoseLine, useDoses } from './Dose'
 import { endPause, pauseName, type Pause } from '../data/pauses'
 import { useActivePauses } from './Pause'
 import { PartialButton } from './Partial'
@@ -46,7 +46,7 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
   }
   // D-071: 모든 약 알림 쉬는 중이면 약이 없는 사람처럼 보이지 않게
   // 묶음만 쉬어도 오늘 · 내일 회차가 하나도 없으면 같은 까닭으로 이 카드(이름을 붙여)
-  const resting = pauses.filter((p) => String(p.starts_date) <= todayIso())
+  const resting = (pauses ?? []).filter((p) => String(p.starts_date) <= todayIso())
   const allPause = resting.find((p) => p.table === 'med_pause' && !p.bundle_id)
   const pause = allPause ?? (tomorrow.length === 0 ? resting[0] : undefined)
   if (doses.length === 0 && pause)
@@ -63,6 +63,8 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
         </div>
       </div>
     )
+  // 아직 못 읽었거나 이어 쓴 기록을 받는 중이면 약이 없는 것이 아니다
+  if (!next && (dosesUnknown(doses) || dosesUnknown(tomorrow) || !pauses)) return null
   if (doses.length === 0 && tomorrow.length === 0)
     return (
       <div className="first-card" data-testid="H1-first">
@@ -137,7 +139,7 @@ export function GuardianFirstCard() {
     <div className="first-card" data-testid="H1-first">
       <div className="fc-top">{nameOf(app.persons, person)} · 오늘 상태 한 줄</div>
       <div className="fc-mid">
-        약 {countDone(doses)} · 아픈 곳 {recs.length}번
+        {!dosesUnknown(doses) && `약 ${countDone(doses)} · `}아픈 곳 {recs.length}번
       </div>
       <div className="fc-sub">
         {last
@@ -191,12 +193,12 @@ export function TodayCard(props: { guardian: boolean; openRoom: () => void }) {
   return (
     <div className="card today-card" data-testid="H1-today">
       <div className="row">
-        <span className="tc-head grow">오늘 약 {countDone(doses)}</span>
+        <span className="tc-head grow">오늘 약{!dosesUnknown(doses) && ` ${countDone(doses)}`}</span>
         <button className="tc-link" onClick={props.openRoom}>
           {props.guardian ? `${nameOf(app.persons, person)} 방 ›` : '대화로 보기 ›'}
         </button>
       </div>
-      {lines.length === 0 && <p className="sub">오늘 먹을 약이 없어요</p>}
+      {lines.length === 0 && !dosesUnknown(doses) && <p className="sub">오늘 먹을 약이 없어요</p>}
       {lines.map((l) => (
         <div key={l.key} className="tc-row">
           <span className="tc-time">{hhmm(l.t)}</span>
