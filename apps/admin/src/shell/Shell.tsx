@@ -27,6 +27,13 @@ import { Graph } from '../screens/ops/Graph'
 import { Conditions } from '../screens/community/Conditions'
 import { Codes } from '../screens/community/Codes'
 import { Words } from '../screens/community/Words'
+import { Today } from '../screens/community/Today'
+import { Groups } from '../screens/community/Groups'
+import { Watch } from '../screens/community/Watch'
+import { Cases } from '../screens/community/Cases'
+import { Guide } from '../screens/community/Guide'
+import { Picked } from '../screens/community/Picked'
+import { Stickers } from '../screens/community/Stickers'
 import { Nav } from './Nav'
 
 /** 주소 → 화면(A1: 상태판 · 실행 이력 · 사건 · 조치, A2: 대화 스튜디오, A3: 가족 · 기기 · 옮기기, A4: 문의함 · 자주 묻는 질문, A5: 약 · OCR · 배포, A6: 감사 · 문서 판 · 설정 · 메시지 · 공지 · 배너). 아직 없는 화면은 null(틀의 제목만) */
@@ -52,10 +59,17 @@ export function routeOf(path: string, go: (to: string) => void): ReactNode {
   if (parts[0] === 'notices') return <Notices go={go} />
   if (parts[0] === 'banners') return <Banners go={go} />
   if (parts[0] === 'graph') return <Graph go={go} />
-  // 모임: CMA3 병 목록 · CMAC 병 이름과 코드 잇기 · CMA8 금칙어 · 설정값
+  // 모임: CMAH 운영 한 장 · CMA5 모임 · CMA2 살펴보기 · CMA1 검토 · CMA4 안내 · CMA6 고른 글 · CMA7 이모티콘 · CMA3 병 목록 · CMAC 병 이름과 코드 잇기 · CMA8 금칙어 · 설정값
   if (parts[0] === 'community') {
     if (parts[1] === 'guard') return <Words go={go} />
     if (parts[1] === 'codes') return <Codes id={parts[2] ?? null} go={go} />
+    if (parts[1] === 'today') return <Today go={go} />
+    if (parts[1] === 'groups') return <Groups go={go} />
+    if (parts[1] === 'watch') return <Watch key={parts[2] ?? ''} room={parts[2] ?? null} go={go} />
+    if (parts[1] === 'cases') return <Cases id={parts[2] ?? null} go={go} />
+    if (parts[1] === 'notices') return <Guide go={go} />
+    if (parts[1] === 'picked') return <Picked go={go} />
+    if (parts[1] === 'stickers') return <Stickers go={go} />
     return <Conditions go={go} />
   }
   if (parts[0] === 'support') return <Support path={pathname} go={go} />

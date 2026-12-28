@@ -96,6 +96,7 @@ def test_patient_alone(client):  # noqa: ANN001
     add_med_and_schedule(pat, me)
     look = _call(pat, "GET", "/v1/me/reset").json()
     assert look["meds"] == 1 and look["family"] == [] and look["together"] == [] and look["other_phones"] == 0
+    assert look["community"] is False
     out = _reset(pat)
     after = datetime.fromisoformat(out["erase_after"].replace("Z", "+00:00"))
     assert timedelta(days=29) < after - datetime.now(UTC) <= timedelta(days=30)

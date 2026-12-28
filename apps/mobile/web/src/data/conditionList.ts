@@ -18,7 +18,8 @@ export type CondGroup = {
   /** '고르는 이름'만. 찾기 전용 이름은 여기에 없다 */
   conditions: string[]
 }
-export type CondItem = { id: string; name: string; aliases: string[]; broad: string[] }
+/** grade: 운영팀이 정한 차례(1~3). 추천 차례에만 쓰고 화면에 적지 않는다 */
+export type CondItem = { id: string; name: string; aliases: string[]; broad: string[]; grade?: number | null }
 export type ConditionList = {
   version: string
   /** 이 나이부터 어른 · 어르신 묶음 */

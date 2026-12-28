@@ -223,10 +223,11 @@ function NotListed(props: {
   )
 }
 
-const STAGES: [Stage, string][] = [
-  ['treating', '치료받고 있어요'],
+const STAGES: [Stage, string, string?][] = [
+  ['inpatient', '입원 치료 중이에요'],
+  ['monthly', '통원 치료 중이에요', '한 달에 한 번 이상'],
+  ['seldom', '통원 치료 중이에요', '한 달에 한 번보다 뜸하게'],
   ['done', '치료를 마쳤어요'],
-  ['watching', '지켜보는 중이에요'],
 ]
 
 /** 지금 어떤 때인가요(OP7q). 답은 이 폰에만 둔다 */
@@ -262,7 +263,7 @@ function StageBody(props: { stage: Stage | null; onStage: (s: Stage) => void; on
     <>
       <p className="cm-ask big">지금 어떤 때인가요?</p>
       <div className="cm-stages" id="cond-stage" role="radiogroup" aria-label="지금 어떤 때인가요?">
-        {STAGES.map(([code, label]) => (
+        {STAGES.map(([code, label, often]) => (
           <button
             key={code}
             className="cm-stage"
@@ -272,7 +273,10 @@ function StageBody(props: { stage: Stage | null; onStage: (s: Stage) => void; on
             onClick={() => props.onStage(code)}
           >
             <span className="cm-radio" aria-hidden />
-            {label}
+            <span className="cm-grow">
+              {label}
+              {often && <small>{often}</small>}
+            </span>
           </button>
         ))}
       </div>

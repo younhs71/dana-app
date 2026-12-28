@@ -423,3 +423,14 @@ export const transfersPending = {
   admins: 1,
 }
 export const ticketCheck = { household_ok: true, permission_ok: true, sender: 'P-41B' }
+
+/** 모임 화면(COM-1 · COM-5)의 답: 주소 끝말로 고른다. 이름은 모두 자리 표시 */
+export function communityAnswer(url, lists, ops) {
+  const path = new URL(url).pathname.split('/community/')[1] ?? ''
+  if (path.endsWith('/codes')) return lists.codes
+  if (path === 'conditions') return lists.lists
+  if (path === 'guard') return lists.guard
+  if (path.endsWith('/messages')) return ops.words
+  if (path.startsWith('cases/')) return ops.case
+  return ops[path] ?? {}
+}

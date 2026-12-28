@@ -15,8 +15,11 @@ catalog.SETTING_ROWS가 고른다 — 앱 문구가 그 값을 따라가게 고�
 """
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 
@@ -128,14 +131,17 @@ KNOBS: dict[str, Knob] = {
         _cm("cm_open", "모임 열기", "끔/켬", 0, 0, 1),
         _cm("cm_autocheck", "자동 점검 열기", "끔/켬", 0, 0, 1),
         _cm("cm_peer", "또래 모임 열기", "끔/켬", 0, 0, 1),
+        _cm("cm_all_open", "모두의 방 켜기", "끔/켬", 0, 0, 1),
+        # 단계마다 다른 값(community/stage.py KEYS)의 기본은 1단계 값, 한도 0은 제한 없음
+        _cm("cm_stage", "운영 단계(1 파일럿 · 2 열린 시범 · 3 정식)", "단계", 1, 1, 3),
         _cm("cm_pick_open", "새 병 고르기 화면 열기", "끔/켬", 0, 0, 1),
         _cm("cm_join_days", "가입하고 들어올 수 있는 날", "일", 0, 0, 30),
         _cm("cm_adult_age", "어른으로 보는 나이", "살", 20, 19, 20),
         _cm("cm_elder_age", "어르신으로 보는 나이(병 고르기 묶음)", "살", 65, 60, 80),
         _cm("cm_name_daily_max", "한 폰이 하루에 넣어 달라고 보내는 이름", "개", 20, 1, 100),
-        _cm("cm_room_active_max", "대화방 요즘 말하는 사람 한도", "명", 30, 5, 100),
+        _cm("cm_room_active_max", "대화방 요즘 말하는 사람 한도", "명", 0, 0, 100),
         _cm("cm_active_days", "'요즘'의 기준", "일", 7, 1, 30),
-        _cm("cm_room_total_max", "대화방 모두 한도", "명", 100, 10, 300),
+        _cm("cm_room_total_max", "대화방 모두 한도", "명", 0, 0, 300),
         _cm("cm_wait_open_max", "새 대화방을 여는 기다림 수", "명", 10, 2, 50),
         _cm("cm_seat_idle_days", "안 온 사람 자리를 비우는 날", "일", 30, 7, 90),
         _cm("cm_show_days", "대화가 보이는 날", "일", 7, 1, 30),
@@ -144,8 +150,8 @@ KNOBS: dict[str, Knob] = {
         _cm("cm_new_msgs_max", "새로 온 사람 하루 말 수", "개", 20, 5, 200),
         _cm("cm_report_fold_max", "말을 접는 신고 수", "명", 3, 2, 10),
         _cm("cm_kick_votes_max", "글쓰기를 멈추는 추천 수", "명", 5, 3, 10),
-        _cm("cm_vote_member_days", "추천할 수 있는 회원 기간", "일", 7, 0, 60),
-        _cm("cm_vote_daily_max", "하루 추천 수", "번", 3, 1, 10),
+        _cm("cm_vote_member_days", "추천할 수 있는 회원 기간", "일", 0, 0, 60),
+        _cm("cm_vote_daily_max", "하루 추천 수", "번", 0, 0, 10),
         _cm("cm_vote_ban_days", "까닭 없는 추천 뒤 막는 날", "일", 30, 1, 180),
         _cm("cm_return_days", "내보낸 뒤 돌아오는 날", "일", 30, 1, 180),
         _cm("cm_ban_keep_days", "다시 못 들어오게 한 값 보관", "일", 1095, 180, 1825),
@@ -154,10 +160,34 @@ KNOBS: dict[str, Knob] = {
         _cm("cm_edit_min", "말을 고칠 수 있는 시간", "분", 10, 0, 60),
         _cm("cm_poll_sec", "새 말을 받는 간격", "초", 5, 3, 60),
         _cm("cm_online_min", "'지금'의 기준", "분", 5, 1, 30),
-        _cm("cm_repeat_max", "같은 말 되풀이 한도", "번", 3, 2, 10),
+        _cm("cm_repeat_max", "같은 말 되풀이 한도", "번", 0, 0, 10),
         _cm("cm_burst_max", "1분에 보낼 수 있는 말", "개", 15, 5, 60),
+        _cm("cm_rec_max", "추천으로 보이는 모임 수", "개", 3, 1, 10),
+        _cm(
+            "cm_profile_need",
+            "내 소개에 꼭 쓰는 칸(1 이름 · 2 환자인지 가족인지 · 3 캐릭터와 한 줄 소개)",
+            "묶음",
+            1,
+            1,
+            3,
+        ),
+        _cm("cm_peer_linked", "또래 모임은 보호자와 이어진 사람만", "끔/켬", 0, 0, 1),
+        _cm("cm_light_show_max", "불빛 수를 보이기 시작하는 사람 수", "명", 5, 2, 50),
+        _cm("cm_lived_gap_days", "같은 사람에게 다시 부탁하는 간격", "일", 7, 1, 60),
+        _cm("cm_lived_daily_max", "겪은 분께 하루에 묻는 수", "번", 1, 1, 5),
         _cm("cm_picked_max", "고른 글 수", "개", 3, 1, 10),
         _cm("cm_recheck_days", "자료를 다시 확인하는 날", "일", 180, 30, 365),
+        # 지키기와 운영 한 장(COM-5)
+        _cm("cm_report_once", "판매 · 돈 부탁 · 개인정보 신고는 한 번에 접기", "끔/켬", 1, 0, 1),
+        _cm("cm_all_users_max", "모두의 방을 두는 가입자 수(넘으면 알림만)", "명", 10000, 100, 100000),
+        _cm("cm_want_open_max", "모임을 여는 알림 받기 수", "명", 10, 2, 100),
+        _cm("cm_name_ask_max", "이름 후보로 올리는 수", "번", 5, 1, 50),
+        _cm("cm_stage_notice_days", "단계를 올리기 전 알리는 날", "일", 7, 1, 30),
+        # 알림과 자동 점검(COM-6)
+        _cm("cm_push_gap_min", "새 이야기 알림 사이 간격", "분", 30, 5, 240),
+        _cm("cm_quiet_from", "모임 알림을 쉬기 시작하는 시각", "시", 22, 0, 23),
+        _cm("cm_quiet_to", "모임 알림을 다시 보내는 시각", "시", 7, 0, 23),
+        Knob("cm_check_choices", "자동 점검 시각", "시 목록", (9, 13, 18, 23), 0, 23, 1, 8, app=False),
     )
 }
 
@@ -167,8 +197,30 @@ def _raw(db: Session | None, key: str) -> str | None:
         return None
     from .models import AdminSetting
 
+    held = db.info.get(_HELD)
+    if held is not None:
+        return held.get(key)
     row = db.get(AdminSetting, key)
     return None if row is None else row.value
+
+
+_HELD = "knobs_held"
+
+
+@contextmanager
+def held(db: Session) -> Iterator[None]:
+    """설정값을 한 번에 읽어 이 블록 안에서만 쓴다. 자주 불리는 읽기(모임의 새 말 받기)가 키마다 묻지 않게"""
+    from .models import AdminSetting
+
+    before = db.info.get(_HELD)
+    db.info[_HELD] = {k: v for k, v in db.execute(sa.select(AdminSetting.key, AdminSetting.value)).tuples()}
+    try:
+        yield
+    finally:
+        if before is None:
+            db.info.pop(_HELD, None)
+        else:
+            db.info[_HELD] = before
 
 
 def parse_int(k: Knob, raw: str | None) -> int | None:

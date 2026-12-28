@@ -101,6 +101,7 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
       <div className="a-title-row">
         <h2 className="a-h2-lg">
           {t.ref_no} · {KIND_WORD[t.kind]} · {wordOf(CAT_WORD, t.category)}
+          {t.group ? ` · ${t.group}` : ''}
           {t.target_device && TARGET[t.target_device] ? ` · ${TARGET[t.target_device]}` : ''}
         </h2>
         <span className="a-app-state">앱: {statusWord(t.status, t.kind)}</span>

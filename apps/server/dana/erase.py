@@ -20,7 +20,7 @@ from .access import Actor, bypass, require_person, was_guardian
 from .alerts import _guardian_name, _name, phones_of
 from .community import erasing as cm_erasing
 from .erase_rules import DELETE, RULES
-from .models import AccountIdentity, AccountPerson, Device, PersonErase, PersonIdle, PersonPhoto
+from .models import AccountIdentity, AccountPerson, CmProfile, Device, PersonErase, PersonIdle, PersonPhoto
 from .schema import TABLES
 
 ERASE_DAYS = 30  # 기본값(설정 erase_days) — 동의 문구 ① '30일 안에 지워요'와 같은 값
@@ -305,6 +305,8 @@ def reset_preview(db: Session, actor: Actor) -> dict:
                 {"person_id": pid, "name": _name(db, pid), "phone": _has_phone(db, pid)} for pid in plan.together
             ],
             "other_phones": int(devices or 0),
+            "community": db.scalar(sa.select(CmProfile.person_id).where(CmProfile.person_id.in_(gone)).limit(1))
+            is not None,
             "erase_after": rows.to_json("timestamptz", rows.now() + timedelta(days=_erase_days(db)[0])),
         }
 

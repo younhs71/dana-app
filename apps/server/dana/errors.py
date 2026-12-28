@@ -21,6 +21,8 @@ class DanaError(Exception):
         self.code = code
         self.message = message
         self.extra = extra
+        # 모임: 되돌린 뒤 세어 둘 신호(community/signals.py). 답에는 나가지 않는다
+        self.cm_signal: str | None = None
 
 
 # 공통
@@ -165,6 +167,7 @@ CM_ROOM_PAUSED = (409, "CMU0019", "대화방 잠깐 멈춤")
 CM_REQUEST_ALREADY = (409, "CMU0020", "이미 보낸 요청 · 내 이야기")
 CM_CONSENT_NEEDED = (422, "CMU0021", "동의하지 않았거나 옛 문구")
 CM_ROOM_WAIT = (403, "CMU0022", "대화방 자리를 기다리는 중")
+CM_NOT_LINKED = (403, "CMU0023", "보호자와 이어져 있지 않음(또래 모임)")
 # 동기화
 SYNC_TOO_MANY = (413, "SYN0001", "한 번에 보낼 수 있는 줄은 500개까지")
 

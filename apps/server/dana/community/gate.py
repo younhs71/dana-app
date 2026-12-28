@@ -9,7 +9,7 @@ from ..db import get_db
 from ..models import Device
 
 # 켤 때 '법률 검토를 마쳤나요?' 확인과 까닭이 있어야 하는 스위치(관리자 CMA8)
-SWITCHES = ("cm_open", "cm_autocheck", "cm_peer")
+SWITCHES = ("cm_open", "cm_all_open", "cm_autocheck", "cm_peer")
 
 
 def is_open(db: Session, device_id: str) -> bool:

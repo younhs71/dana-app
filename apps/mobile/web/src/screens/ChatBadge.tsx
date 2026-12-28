@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppIfAny, type App } from '../app/context'
+import { useGroupUnread } from '../data/community/unread'
 import { unreadOf } from '../data/reads'
 import { FAMILY, listedRooms, NEWS, readRoomPrefs } from '../data/roomPrefs'
 import { useNotices } from './News'
@@ -8,7 +9,7 @@ import { useNotices } from './News'
 let last = 0
 
 /**
- * 아래 탭 '대화' 배지(C7 · 희성님 12/27): 대화 목록에 보이는 줄의 안 읽은 수를 모두 더한 값.
+ * 아래 탭 '대화' 배지(C7 · 희성님 12/27): 대화 목록에 보이는 줄의 안 읽은 수를 모두 더한 값(모임 포함).
  * 0이면 숨기고 99를 넘으면 '99+'. 숨긴 방은 목록 줄이 없으므로 세지 않는다
  */
 export function ChatBadge() {
@@ -19,6 +20,7 @@ export function ChatBadge() {
 function Badge({ app }: { app: App }) {
   const { store, tick, me } = app
   const notices = useNotices()
+  const groups = useGroupUnread(tick)
   const rooms = readRoomPrefs()
   const shown = listedRooms(
     app.persons.map((p) => String(p.id)),
@@ -40,7 +42,7 @@ function Badge({ app }: { app: App }) {
       live = false
     }
   }, [store, tick, me, key])
-  const n = talk + (shown.includes(NEWS) ? notices.unread : 0)
+  const n = talk + (shown.includes(NEWS) ? notices.unread : 0) + groups
   if (!n) return null
   return (
     <span className="unread tab-badge" data-testid="tab-unread" aria-label={`대화에 새 말 ${n}개`}>

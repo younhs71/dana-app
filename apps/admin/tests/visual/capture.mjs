@@ -108,11 +108,9 @@ await context.route('**/admin/api/messages', (r) => answer(r, ops.messages))
 await context.route('**/admin/api/notices', (r) => answer(r, ops.notices))
 await context.route('**/admin/api/banners', (r) => answer(r, ops.banners))
 // COM-1 모임: 병 목록(CMA3) · 금칙어와 설정값(CMA8). 병 이름은 모두 자리 표시
-const com = JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/community.json'), 'utf8'))
-await context.route('**/admin/api/community/**', (r) => {
-  const url = r.request().url()
-  return answer(r, url.endsWith('/codes') ? com.codes : url.endsWith('/conditions') ? com.lists : com.guard)
-})
+const read = (name) => JSON.parse(readFileSync(join(import.meta.dirname, `../fixtures/${name}.json`), 'utf8'))
+const [com, comOps] = [read('community'), read('community_ops')]
+await context.route('**/admin/api/community/**', (r) => answer(r, fx.communityAnswer(r.request().url(), com, comOps)))
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date(FIXED_NOW))
 const errors = []
@@ -236,6 +234,20 @@ await shot('CMAC')
 await open('/community/guard', '시험해 보기')
 await page.getByText('[낱말 1]').waitFor({ timeout: 5000 })
 await shot('CMA8')
+// COM-5 운영 화면 7장(희성님 12/28 07:46 승인)
+for (const [id, path, ready, press] of [
+  ['CMAH', 'today', '오늘 볼 것'],
+  ['CMA5', 'groups', '모임 열기 요청', '[큰 묶음 1] 환우 가족 모임'],
+  ['CMA2', 'watch', '살펴볼 사람', '[큰 묶음 1] 환우 가족 모임 · 1'],
+  ['CMA1', 'cases/k1', '들어온 지'],
+  ['CMA4', 'notices', '오늘의 질문', '약 먹는 시간, 다들 이렇게 챙겨요'],
+  ['CMA6', 'picked', '도움이 된 글', '입원 서류 정리하는 법'],
+  ['CMA7', 'stickers', '찾는 말로 잇기'],
+]) {
+  await open(`/community/${path}`, ready)
+  if (press) await page.getByRole('button', { name: press, exact: true }).click()
+  await shot(id)
+}
 
 await browser.close()
 console.log(`관리자 캡처 ${shots.length}장: ${shots.join(' ')}`)

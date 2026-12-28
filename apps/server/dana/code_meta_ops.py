@@ -27,6 +27,20 @@ _EXCEPTIONS: Rows = [
 ]
 
 OPS: dict[str, tuple[str, str, Rows]] = {
+    "cm_message.starter": (
+        "모임 · 시작 문장",
+        "모임 대화방 ＋ › 시작 문장(CM5t). 한글 이름을 고치면 앱에 바로 나와요",
+        [
+            ("hello", "처음 왔어요. 인사드려요"),
+            ("visited", "오늘 진료 다녀왔어요"),
+            ("how", "이럴 때 어떻게 하셨어요?"),
+            ("been", "먼저 겪은 분 계신가요?"),
+            ("hard", "오늘은 조금 힘든 날이에요"),
+            ("good", "좋은 소식이 있어요"),
+            ("prepare", "내일 검사가 있어요"),
+            ("thanks", "이야기 들려주셔서 고마워요"),
+        ],
+    ),
     "admin_audit.action": (
         "감사 · 관리자 조치",
         "감사 이력 AUDIT · 기기 조치 F1-3 · 가구 F1-1",
@@ -91,6 +105,20 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("cm_word_remove", "모임 거를 낱말 뺌"),
             ("cm_setting_set", "모임 설정값 고침"),
             ("cm_switch", "모임 스위치"),
+            ("cm_stage", "모임 운영 단계 바꿈"),
+            ("cm_stage_cancel", "모임 단계 올리기 거둠"),
+            ("cm_group_set", "모임 여닫음"),
+            ("cm_room_set", "모임 대화방 고침"),
+            ("cm_room_say", "모임에 운영팀 말 보냄"),
+            ("cm_room_ok", "모임 신호 문제 없음"),
+            ("cm_case_open", "모임 말을 검토로 넘김"),
+            ("cm_case_decide", "모임 신고 · 추천 처분"),
+            ("cm_notice_set", "모임 안내 고침"),
+            ("cm_question_set", "모임 오늘의 질문 고침"),
+            ("cm_post_pick", "모임 고른 글 정함"),
+            ("cm_post_fold", "모임 글 가림 · 보임"),
+            ("cm_sticker_set", "모임 이모티콘 고침"),
+            ("cm_name_tie", "보낸 병 이름 이음 · 닫음"),
             ("place_word_set", "아픈 곳 말 고침"),
             ("place_link_set", "병에 이은 말 고침"),
         ],
@@ -103,6 +131,10 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("ticket_list", "문의함 목록 봄"),
             ("ticket_view", "문의 열람"),
             ("faq_export", "자주 묻는 질문 내보냄"),
+            ("cm_room_read", "모임 대화 봄"),
+            ("cm_case_read", "모임 검토 건 봄"),
+            ("cm_check_seen", "모임 자동 점검 보고 봄"),
+            ("cm_post_read", "모임 경험글 봄"),
         ],
     ),
     "job_run.job": (
@@ -138,6 +170,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("studio", "시나리오 시험"),
             ("notice", "공지 알림"),
             ("support", "문의 답 알림"),
+            ("club", "모임 알림"),
         ],
     ),
     "push_log.reason": (
@@ -314,6 +347,9 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("screen", "화면"),
             ("other", "그 밖"),
             ("start", "시작하기"),
+            ("cm_hard", "모임에 올리기 어려운 이야기"),
+            ("cm_wrong", "모임 자료가 틀림"),
+            ("cm_review", "모임 처분 다시 보기"),
         ],
     ),
     "support_ticket.stage": (

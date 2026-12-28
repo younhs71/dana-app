@@ -16,6 +16,7 @@ import {
   type Condition,
   type ConditionIn,
   type Grade,
+  type GroupKind,
   type ImportResult,
   type Lists,
   type Usage,
@@ -44,6 +45,7 @@ const words = (text: string) =>
     .split(',')
     .map((w) => w.trim())
     .filter(Boolean)
+const wants = (b: Board) => b.groups.reduce((n, g) => n + g.want, 0)
 const isOpen = (b: Board) => b.groups.some((g) => g.status === 'open')
 
 const EMPTY: ConditionIn = {
@@ -322,9 +324,17 @@ function GroupEdit({ act, busy, now, done }: EditProps & { now: CondGroup | null
   )
 }
 
+const OPENS: { label: string; said: string; kinds: GroupKind[] }[] = [
+  { label: '환우 모임 · 환우 가족 모임 열기', said: '두 모임을 열었어요.', kinds: ['patient', 'family'] },
+  { label: '또래 모임(14~19살) 열기', said: '또래 모임을 열었어요.', kinds: ['peer'] },
+]
+
 function BoardEdit({ lists, act, busy, now, done }: EditProps & { now: Board | null; done: () => void }) {
-  const [edit, setEdit] = useState<BoardIn>(() => now ?? { name: '', conditions: [] })
+  const [edit, setEdit] = useState<BoardIn>(() => now ?? { name: '', order: lists.boards.length, conditions: [] })
   const [reason, setReason] = useState('')
+  const closed = OPENS.filter(
+    (o) => !o.kinds.every((k) => now?.groups.some((g) => g.kind === k && g.status === 'open')),
+  )
   // 고치던 것이 있으면 '모임 열기'를 감춘다(저장하지 않은 범위로 열리지 않게)
   const care = new Map(edit.conditions.map((c) => [c.condition_id, c.care]))
   const put = (id: string, value: Care | null) =>
@@ -353,6 +363,17 @@ function BoardEdit({ lists, act, busy, now, done }: EditProps & { now: Board | n
           maxLength={60}
           value={edit.name}
           onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+        />
+      </label>
+      <label className="a-field a-field-row">
+        순서 (작을수록 먼저 추천)
+        <input
+          className="a-input a-input-num"
+          type="number"
+          min={0}
+          max={999}
+          value={edit.order}
+          onChange={(e) => setEdit({ ...edit, order: Number(e.target.value) })}
         />
       </label>
       <label className="a-field">
@@ -402,26 +423,29 @@ function BoardEdit({ lists, act, busy, now, done }: EditProps & { now: Board | n
         className="a-btn-primary a-btn-pad"
         disabled={busy || !edit.name.trim()}
         onClick={async () => {
-          const body = { name: edit.name, conditions: edit.conditions }
+          const body = { name: edit.name, order: edit.order, conditions: edit.conditions }
           if (await act(() => saveBoard(now?.id ?? null, body), '저장했어요.')) done()
         }}
       >
         저장
       </button>
-      {now && !isOpen(now) && now.conditions.length > 0 && edit === now && (
+      {now && closed.length > 0 && now.conditions.length > 0 && edit === now && (
         <>
           <p className="a-warnbox">모임 스위치가 꺼져 있는 동안에는 시험 가구에만 보여요.</p>
           <Reason value={reason} set={setReason} chips={['시험 가구로 확인', '시범 모임']} />
-          <button
-            type="button"
-            className="a-btn-dark a-btn-pad"
-            disabled={busy || !reason.trim()}
-            onClick={async () => {
-              if (await act(() => openBoard(now.id, reason), '두 모임을 열었어요.')) done()
-            }}
-          >
-            환우 모임 · 환우 가족 모임 열기
-          </button>
+          {closed.map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              className="a-btn-dark a-btn-pad"
+              disabled={busy || !reason.trim()}
+              onClick={async () => {
+                if (await act(() => openBoard(now.id, reason, o.kinds), o.said)) done()
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
         </>
       )}
     </>
@@ -444,8 +468,8 @@ function Import({ act, busy, close }: Pick<EditProps, 'act' | 'busy'> & { close:
     <section className="a-panel" aria-label="후보 csv 올리기">
       <h2 className="a-h2">후보 csv 올리기</h2>
       <p className="a-note">
-        머리글: 나이대, 묶음, 병 이름, 함께 묻는 것, 찾는 말, 넓은 말, 등급, 쓰임. 없는 것만 더하고, 있는 것은 고치거나
-        지우지 않아요.
+        머리글: 나이대, 묶음, 병 이름, 함께 묻는 것, 찾는 말, 넓은 말, 등급, 쓰임, 모임. 없는 것만 더하고, 있는 것은
+        고치거나 지우지 않아요.
       </p>
       <input
         ref={file}
@@ -457,7 +481,7 @@ function Import({ act, busy, close }: Pick<EditProps, 'act' | 'busy'> & { close:
       {plan && (
         <p className="a-warnbox">
           {plan.rows}줄을 읽었어요. 새 묶음 {plan.groups}개 · 새 병 {plan.conditions}개 · 묶음에 넣기 {plan.links}번 ·
-          찾는 말 {plan.aliases}개를 더해요.
+          찾는 말 {plan.aliases}개 · 새 모임 {plan.boards}개(열지는 않아요)를 더해요.
         </p>
       )}
       <Said msg="" error={look.error} />
@@ -698,7 +722,9 @@ export function Conditions({ go }: { go: (to: string) => void }) {
               cols={[
                 { label: '큰 묶음', by: (b) => b.name },
                 { label: '보일 병', by: (b) => b.conditions.length },
+                { label: '알림 받기', by: wants },
                 { label: '모임', by: (b) => Number(isOpen(b)) },
+                { label: '순서', by: (b) => b.order },
               ]}
               status={(b) => (isOpen(b) ? '열림' : '준비')}
               empty="모임 범위가 없어요. 큰 묶음마다 하나씩 만들어 주세요"
@@ -713,7 +739,9 @@ export function Conditions({ go }: { go: (to: string) => void }) {
                     </button>
                   </td>
                   <td>{b.conditions.length}개</td>
-                  <td>{isOpen(b) ? <span className="a-chip is-ok">두 모임 열림</span> : '준비'}</td>
+                  <td>{wants(b) ? `${wants(b)}명` : '—'}</td>
+                  <td>{isOpen(b) ? <span className="a-chip is-ok">열림</span> : '준비'}</td>
+                  <td>{b.order}</td>
                 </tr>
               )}
             </SortTable>

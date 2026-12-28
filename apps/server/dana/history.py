@@ -103,8 +103,8 @@ def job_summary(run: JobRun | None) -> dict:
 
 
 def record_tick(db: Session, out: dict, started: JobRun) -> None:
-    """tick 결과 요약을 job_run에 — 숫자만"""
-    keep = {k: v for k, v in out.items() if isinstance(v, int | float)}
+    """tick 결과 요약을 job_run에 — 숫자만. 모임(cm_) 것은 일이 있던 것만 남겨 칸(400자)을 넘지 않게 한다"""
+    keep = {k: v for k, v in out.items() if isinstance(v, int | float) and (v or not k.startswith("cm_"))}
     job_end(db, started, "ok", summary=keep)
 
 

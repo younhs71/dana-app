@@ -34,7 +34,8 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
   const box = useRef<HTMLElement>(null)
   // 아래 표에서 골라도 고치는 칸이 보이게
   useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), [])
-  const turningOn = k.switch && value === 1
+  // 스위치를 켜거나 단계를 올리는 것은 법률 검토를 마친 뒤에만
+  const turningOn = (k.switch && value === 1) || (k.key === 'cm_stage' && value > k.value)
   const ok = value !== k.value && value >= k.lo && value <= k.hi && reason.trim() !== '' && (!turningOn || legal)
   return (
     <section ref={box} className="a-panel" aria-label={`${k.label} 고치기`}>
@@ -58,12 +59,15 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
       )}
       {turningOn && (
         <div className="a-warnbox">
-          켜면 실제 사용자에게 바로 보여요. 끈 동안에는 시험 가구만 써요.
+          {k.switch
+            ? '켜면 실제 사용자에게 바로 보여요. 끈 동안에는 시험 가구만 써요.'
+            : '저장하면 안내가 먼저 나가고, 정해 둔 날 뒤에 규칙이 한꺼번에 바뀌어요. 따로 고친 값은 그때 지워져요.'}
           <label className="a-field a-field-row">
             <input type="checkbox" checked={legal} onChange={(e) => setLegal(e.target.checked)} /> 법률 검토를 마쳤어요
           </label>
         </div>
       )}
+      {k.staged && <p className="a-note">여기서 고치면 다음에 단계를 바꿀 때까지 이 값을 써요.</p>}
       <Reason value={reason} set={setReason} />
       <div className="a-btns">
         <button
@@ -256,7 +260,10 @@ export function Words({ go }: { go: (to: string) => void }) {
                   {k.label}
                 </button>
               </td>
-              <td>{show(k, k.value)}</td>
+              <td>
+                {show(k, k.value)}
+                {k.staged && <span className="a-note"> · {k.fixed ? '따로 고침' : '단계가 정함'}</span>}
+              </td>
               <td>{show(k, k.default)}</td>
               <td>
                 {k.lo}~{k.hi}

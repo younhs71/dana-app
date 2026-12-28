@@ -1,6 +1,7 @@
 """모임 찾기와 요청(SRV-COM-03, FR-COM-012).
 
 - 목록은 열린 모임 전체를 준다. 내 병과 견주는 일은 폰에서 한다 — 누가 어떤 병을 보는지 서버에 남지 않는다.
+- 아직 안 연 모임(ready)도 준다. 숨기지 않고 몇 명이 기다리는지와 [알림 받기]를 보인다(C7c).
 - 요청에 적은 병 이름만은 사용자가 스스로 보낸 것이라 저장한다(직접 적은 이름은 그 사람 열쇠로 암호화).
 """
 
@@ -10,9 +11,11 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .. import crypto, errors, knobs, rows
-from ..models import CmBoardCondition, CmCondition, CmGroup, CmMember, CmRequest
-from . import entry, filter, profile, seats
+from ..models import CmBoard, CmBoardCondition, CmCondition, CmGroup, CmMember, CmRequest
+from . import entry, filter, guard, profile, seats, stage, talk
 from .people import Who
+
+_SHUT = {"status": "banned", "seated": False, "unread": 0, "read_only": True, "return_date": None}
 
 
 def listing(db: Session, w: Who) -> dict:
@@ -21,33 +24,42 @@ def listing(db: Session, w: Who) -> dict:
         "role": w.role,
         "profile": profile.complete(profile.of(db, w.person_id)),
         "wait_open_max": knobs.value(db, "cm_wait_open_max"),
+        "band": w.sees,
+        "stage": stage.now(db),
+        "profile_need": stage.value(db, "cm_profile_need"),
+        "rec_max": knobs.value(db, "cm_rec_max"),
         "groups": [],
     }
-    if w.too_young:  # 어른이 아니면 모임이 있다는 것도 보이지 않는다
+    mine = {m.group_id: m for m in db.scalars(sa.select(CmMember).where(CmMember.person_id == w.person_id))}
+    # 스무 살이 되어도 들어가 있던 또래 모임은 나갈 때까지 남는다(읽기만, CMT2)
+    kept = [gid for gid, m in mine.items() if m.status in entry.MEMBER]
+    # 맞는 나이대가 아니면 모임이 있다는 것도 보이지 않는다
+    kinds = [k for k in entry.kinds(db, w) if k != "patient" or w.role == "patient"]
+    if not kinds and not kept:
         return out
-    kinds = ("patient", "family") if w.role == "patient" else ("family",)
-    groups = list(
-        db.scalars(
-            sa.select(CmGroup)
-            .where(CmGroup.status == "open", CmGroup.age_band == "adult", CmGroup.kind.in_(kinds))
-            .order_by(CmGroup.name)
+    groups = db.execute(
+        sa.select(CmGroup, CmBoard.ord)
+        .join(CmBoard, CmBoard.id == CmGroup.board_id)
+        .where(
+            sa.or_(
+                sa.and_(CmGroup.status != "closed", CmGroup.age_band == w.sees, CmGroup.kind.in_(kinds)),
+                CmGroup.id.in_(kept),  # 닫은 모임도 들어와 있던 사람은 읽을 수 있다
+            ),
         )
-    )
+        .order_by(sa.case((CmGroup.kind == "all", 0), else_=1), CmBoard.ord, CmGroup.name)
+    ).all()
     scope: dict[str, list[dict]] = {}
     for b in db.scalars(sa.select(CmBoardCondition)):
         scope.setdefault(b.board_id, []).append({"condition_id": b.condition_id, "care": b.care})
-    sizes = dict(
-        db.execute(
-            sa.select(CmMember.group_id, sa.func.count())
-            .where(CmMember.status.in_(entry.MEMBER))
-            .group_by(CmMember.group_id)
-        )
-        .tuples()
-        .all()
-    )
-    mine = {m.group_id: m for m in db.scalars(sa.select(CmMember).where(CmMember.person_id == w.person_id))}
-    for g in groups:
+    sizes = seats.sizes(db)
+    unread = talk.unread(db, w)
+    wants = _wants(db)
+    my_wants = {r.group_id for r in _my_wants(db, w.person_id)}
+    shut = guard.banned(db, w.person_id)  # 다시 못 들어오게 된 계정은 새로 가입해도
+    for g, order in groups:
         m = mine.get(g.id)
+        is_open = g.status == "open"
+        n, now = sizes.get(g.id, (0, 0))
         out["groups"].append(
             {
                 "id": g.id,
@@ -55,19 +67,55 @@ def listing(db: Session, w: Who) -> dict:
                 "kind": g.kind,
                 "name": g.name,
                 "conditions": scope.get(g.board_id, []),
-                "members": sizes.get(g.id, 0),
-                "full": seats.is_full(db, g.id),
+                "status": "open" if g.status == "closed" else g.status,
+                "order": order,
+                "want": {"count": wants.get(g.id, 0), "mine": g.id in my_wants},
+                "members": n,
+                "now": now,
+                "full": is_open and seats.is_full(db, g.id),
                 "waiting": len(seats.waiting(db, g.id)),
-                "mine": None
+                "mine": (_SHUT if shut else None)
                 if m is None or m.status == "left"
                 else {
                     "status": m.status,
                     "seated": m.room_id is not None,
+                    "unread": unread.get(g.id, 0),
+                    "read_only": talk.read_only(g, w),
                     "return_date": m.return_date.isoformat() if m.return_date is not None else None,
                 },
             }
         )
     return out
+
+
+def _wants(db: Session) -> dict[str, int]:
+    q = sa.select(CmRequest.group_id, sa.func.count(sa.distinct(CmRequest.person_id))).where(
+        CmRequest.group_id.is_not(None), CmRequest.status == "waiting"
+    )
+    return {gid: n for gid, n in db.execute(q.group_by(CmRequest.group_id)) if gid is not None}
+
+
+def _my_wants(db: Session, person_id: str) -> list[CmRequest]:
+    q = sa.select(CmRequest).where(
+        CmRequest.person_id == person_id, CmRequest.group_id.is_not(None), CmRequest.status == "waiting"
+    )
+    return list(db.scalars(q))
+
+
+def want(db: Session, w: Who, group_id: str, on: bool) -> dict:
+    """안 열린 모임의 '알림 받기'를 켜고 끈다(C7c · CM1). 두 번 눌러도 한 줄"""
+    g = entry.visible(db, group_id, w)
+    if g.kind == "patient" and w.role != "patient":
+        raise errors.fail(errors.CM_WRONG_ROLE)
+    seats.lock(db, g.id)
+    mine = [r for r in _my_wants(db, w.person_id) if r.group_id == g.id]
+    if on and not mine and g.status == "ready":
+        db.add(CmRequest(person_id=w.person_id, group_id=g.id, role=w.role))
+    if not on:
+        for r in mine:
+            r.status = "withdrawn"
+    db.flush()
+    return {"count": _wants(db).get(g.id, 0), "mine": on and g.status == "ready"}
 
 
 def _typed(db: Session, r: CmRequest) -> str:
@@ -79,7 +127,10 @@ def _typed(db: Session, r: CmRequest) -> str:
 
 
 def _mine(db: Session, person_id: str) -> list[CmRequest]:
-    q = sa.select(CmRequest).where(CmRequest.person_id == person_id, CmRequest.status != "withdrawn")
+    """한 병만의 모임 요청(알림 받기는 빼고)"""
+    q = sa.select(CmRequest).where(
+        CmRequest.person_id == person_id, CmRequest.status != "withdrawn", CmRequest.group_id.is_(None)
+    )
     return list(db.scalars(q.order_by(CmRequest.created_at)))
 
 
@@ -114,7 +165,7 @@ def ask(db: Session, w: Who, *, condition_id: str | None, typed_name: str, nickn
     """모임 요청하기(CM1r). 같은 병은 한 번만"""
     if w.joined_at is None:
         raise errors.fail(errors.CM_NOT_JOINED)
-    if not w.adult:
+    if w.band is None:
         raise errors.fail(errors.CM_NOT_ADULT)
     typed_name = profile.clean(typed_name)
     if condition_id is not None:

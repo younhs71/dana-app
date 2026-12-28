@@ -48,10 +48,11 @@ export type Condition = ConditionIn & {
   codes: number
 }
 
-export type BoardIn = { name: string; conditions: { condition_id: string; care: Care }[] }
+export type GroupKind = 'patient' | 'family' | 'peer'
+export type BoardIn = { name: string; order: number; conditions: { condition_id: string; care: Care }[] }
 export type Board = BoardIn & {
   id: string
-  groups: { id: string; kind: string; name: string; status: 'ready' | 'open' | 'closed' }[]
+  groups: { id: string; kind: GroupKind; name: string; status: 'ready' | 'open' | 'closed'; want: number }[]
 }
 
 export type RefSource = 'disease' | 'rare'
@@ -61,7 +62,14 @@ export type Lists = { groups: CondGroup[]; conditions: Condition[]; boards: Boar
 
 export type RefCode = { source: RefSource; code: string; name: string; special: string; gone?: boolean }
 export type Codes = { linked: RefCode[]; candidates: RefCode[] }
-export type ImportResult = { rows: number; groups: number; conditions: number; links: number; aliases: number }
+export type ImportResult = {
+  rows: number
+  groups: number
+  conditions: number
+  links: number
+  aliases: number
+  boards: number
+}
 
 export const getLists = () => call<Lists>('/community/conditions')
 export const saveCondGroup = (id: string | null, b: CondGroupIn) =>
@@ -77,8 +85,8 @@ export const importConditions = (csv: string, dry_run: boolean) =>
   call<{ result: ImportResult } & Partial<Lists>>('/community/conditions/import', send('POST', { csv, dry_run }))
 export const saveBoard = (id: string | null, b: BoardIn) =>
   call<Lists>(id ? at('boards', id) : '/community/boards', send(id ? 'PUT' : 'POST', b))
-export const openBoard = (id: string, reason: string) =>
-  call<Lists>(at('boards', id, '/open'), send('POST', { reason }))
+export const openBoard = (id: string, reason: string, kinds: GroupKind[]) =>
+  call<Lists>(at('boards', id, '/open'), send('POST', { reason, kinds }))
 
 export type WordKind = 'block' | 'care' | 'urgent'
 export type Knob = {
@@ -90,6 +98,10 @@ export type Knob = {
   lo: number
   hi: number
   switch: boolean
+  /** 단계마다 다른 값 */
+  staged: boolean
+  /** 운영팀이 따로 고쳐 단계 값 대신 쓰는 중 */
+  fixed: boolean
 }
 export type Guard = { words: { id: string; kind: WordKind; word: string }[]; settings: Knob[] }
 export type Hit = { kind: WordKind; by: string; word: string }

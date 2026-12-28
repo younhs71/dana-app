@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 
 from ... import errors, history, knobs
 from ...access import bypass
-from ...community import codes, conditions, filter, gate
+from ...community import codes, conditions, filter, gate, notify, stage
+from ...community.people import SEOUL
 from ...db import get_db
 from ...models import (
     AdminSetting,
@@ -36,7 +37,7 @@ from .auth import Admin, current_admin, record
 
 router = APIRouter(prefix="/community", include_in_schema=False)
 
-KIND_NAME = {"patient": "환우 모임", "family": "환우 가족 모임"}
+KIND_NAME, PEER, PEER_NAME = conditions.KIND_NAME, conditions.PEER, conditions.PEER_NAME
 
 
 def _clean(text: str) -> str:
@@ -81,12 +82,25 @@ def _all(db: Session) -> dict:
             .tuples()
             .all()
         )
+        wants = dict(
+            db.execute(
+                sa.select(CmRequest.group_id, sa.func.count(sa.distinct(CmRequest.person_id)))
+                .where(CmRequest.status == "waiting", CmRequest.group_id.is_not(None))
+                .group_by(CmRequest.group_id)
+            )
+            .tuples()
+            .all()
+        )
     scope: dict[str, list[dict]] = {}
     for b in db.scalars(sa.select(CmBoardCondition)):
         scope.setdefault(b.board_id, []).append({"condition_id": b.condition_id, "care": b.care})
     groups: dict[str, list[dict]] = {}
+    everyone: set[str] = set()
     for m in db.scalars(sa.select(CmGroup).order_by(CmGroup.kind.desc())):
-        groups.setdefault(m.board_id, []).append({"id": m.id, "kind": m.kind, "name": m.name, "status": m.status})
+        line = {"id": m.id, "kind": m.kind, "name": m.name, "status": m.status, "want": wants.get(m.id, 0)}
+        groups.setdefault(m.board_id, []).append(line)
+        if m.kind == "all":  # 모두의 방 · 또래 방은 보일 병이 없어 이 화면에서 다루지 않는다
+            everyone.add(m.board_id)
     order = sa.select(CmCondGroup).order_by(CmCondGroup.band, CmCondGroup.ord, CmCondGroup.name)
     return {
         "groups": [
@@ -121,8 +135,15 @@ def _all(db: Session) -> dict:
             for c in db.scalars(sa.select(CmCondition).order_by(CmCondition.name))
         ],
         "boards": [
-            {"id": b.id, "name": b.name, "conditions": scope.get(b.id, []), "groups": groups.get(b.id, [])}
-            for b in db.scalars(sa.select(CmBoard).order_by(CmBoard.name))
+            {
+                "id": b.id,
+                "name": b.name,
+                "order": b.ord,
+                "conditions": scope.get(b.id, []),
+                "groups": groups.get(b.id, []),
+            }
+            for b in db.scalars(sa.select(CmBoard).order_by(CmBoard.ord, CmBoard.name))
+            if b.id not in everyone
         ],
         "refs": codes.about(db),
     }
@@ -316,11 +337,12 @@ def import_conditions(body: ImportIn, admin: Admin = Depends(current_admin), db:
         "conditions": got.conditions,
         "links": got.links,
         "aliases": got.aliases,
+        "boards": got.boards,
     }
     if body.dry_run:
         db.rollback()
         return {"result": result}
-    said = f"{got.rows}줄 · 새 묶음 {got.groups} · 새 병 {got.conditions}"
+    said = f"{got.rows}줄 · 새 묶음 {got.groups} · 새 병 {got.conditions} · 새 모임 {got.boards}"
     return {"result": result, **_done(db, admin, "cm_condition_import", "csv", said)}
 
 
@@ -331,6 +353,7 @@ class ScopeIn(BaseModel):
 
 class BoardIn(BaseModel):
     name: str = Field(max_length=60)
+    order: int | None = Field(default=None, ge=0, le=999)
     conditions: list[ScopeIn] = Field(default_factory=list, max_length=300)
 
 
@@ -344,6 +367,8 @@ def _save_board(db: Session, body: BoardIn, b: CmBoard | None) -> CmBoard:
         db.add(b)
         db.flush()
     b.name = name
+    if body.order is not None:
+        b.ord = body.order
     want = {x.condition_id: x.care for x in body.conditions}
     now = {x.condition_id: x for x in db.scalars(sa.select(CmBoardCondition).where(CmBoardCondition.board_id == b.id))}
     for cid, row in now.items():
@@ -356,10 +381,8 @@ def _save_board(db: Session, body: BoardIn, b: CmBoard | None) -> CmBoard:
             now[cid].care = care
         else:
             db.add(CmBoardCondition(board_id=b.id, condition_id=cid, care=care))
-    for g in db.scalars(sa.select(CmGroup).where(CmGroup.board_id == b.id)):  # 모임 이름은 범위 이름을 따른다
-        if g.kind in KIND_NAME:
-            g.name = f"{name} {KIND_NAME[g.kind]}"
     db.flush()
+    conditions.ready_groups(db, b)
     return b
 
 
@@ -377,26 +400,48 @@ def set_board(bid: str, body: BoardIn, admin: Admin = Depends(current_admin), db
 
 class OpenIn(BaseModel):
     reason: str = Field(max_length=500)
+    # 비우면 환우 모임 · 환우 가족 모임 둘. 또래 모임은 따로 연다
+    kinds: list[Literal["patient", "family", "peer"]] = Field(default=["patient", "family"], max_length=3)
 
 
-@router.post("/boards/{bid}/open")
-def open_groups(bid: str, body: OpenIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
-    """환우 모임 · 환우 가족 모임 둘을 연다(대화방 하나씩). 스위치 cm_open이 꺼져 있으면 시험 가구에만 보인다"""
-    b = _get(db, CmBoard, bid)
-    if db.scalar(sa.select(CmBoardCondition.condition_id).where(CmBoardCondition.board_id == b.id).limit(1)) is None:
-        raise errors.fail(errors.ADMIN_CM_BAD)
-    for kind, word in KIND_NAME.items():
-        g = db.scalar(
-            sa.select(CmGroup).where(CmGroup.board_id == b.id, CmGroup.kind == kind, CmGroup.age_band == "adult")
-        )
+def open_kinds(db: Session, b: CmBoard, kinds: list[str]) -> list[str]:
+    """이 범위의 모임을 열고(대화방 하나씩) 기다리던 '알림 받기' 줄을 마친다. 연 모임 번호를 돌려준다"""
+    opened: list[str] = []
+    for kind in dict.fromkeys(kinds):
+        band = "teen" if kind == PEER else "adult"
+        g = db.scalar(sa.select(CmGroup).where(CmGroup.board_id == b.id, CmGroup.kind == kind))
         if g is None:
-            g = CmGroup(board_id=b.id, kind=kind, age_band="adult", name=f"{b.name} {word}")
+            word = PEER_NAME if kind == PEER else KIND_NAME[kind]
+            g = CmGroup(board_id=b.id, kind=kind, age_band=band, name=f"{b.name} {word}")
             db.add(g)
         if g.status != "open":
             g.status, g.opened_at = "open", history.now()
         db.flush()
         if db.scalar(sa.select(CmRoom.id).where(CmRoom.group_id == g.id).limit(1)) is None:
             db.add(CmRoom(group_id=g.id, ord=0))
+        opened.append(g.id)
+    with bypass(db):  # '알림 받기'를 켠 줄을 마치고 그 사람들에게 알린다
+        waiting = sa.select(CmRequest.group_id, CmRequest.person_id).where(
+            CmRequest.group_id.in_(opened), CmRequest.status == "waiting"
+        )
+        for gid, pid in list(db.execute(waiting)):
+            notify.opened(db, gid, [pid])
+        db.execute(
+            sa.update(CmRequest)
+            .where(CmRequest.group_id.in_(opened), CmRequest.status == "waiting")
+            .values(status="opened", answered_at=history.now())
+        )
+        db.flush()
+    return opened
+
+
+@router.post("/boards/{bid}/open")
+def open_groups(bid: str, body: OpenIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """고른 모임을 연다(대화방 하나씩). 스위치 cm_open(또래는 cm_peer)이 꺼져 있으면 시험 가구에만 보인다"""
+    b = _get(db, CmBoard, bid)
+    if db.scalar(sa.select(CmBoardCondition.condition_id).where(CmBoardCondition.board_id == b.id).limit(1)) is None:
+        raise errors.fail(errors.ADMIN_CM_BAD)
+    open_kinds(db, b, list(body.kinds))
     return _done(db, admin, "cm_group_open", b.name, body.reason)
 
 
@@ -412,15 +457,19 @@ def _guard(db: Session) -> dict:
                 "key": k.key,
                 "label": k.label,
                 "unit": k.unit,
-                "value": knobs.value(db, k.key),
+                "value": stage.value(db, k.key),
+                # 단계마다 다른 값인가, 운영팀이 따로 고쳐 단계 값 대신 쓰는가
+                "staged": k.key in stage.KEYS,
+                "fixed": knobs.is_set(db, k.key),
                 "default": k.default,
                 "lo": k.lo,
                 "hi": k.hi,
                 "switch": k.key in gate.SWITCHES,
             }
             for k in knobs.KNOBS.values()
-            if k.key.startswith("cm_")
+            if k.key.startswith("cm_") and not k.is_list
         ],
+        "stages": stage.table(db),
     }
 
 
@@ -467,6 +516,15 @@ def try_words(body: TryIn, _: Admin = Depends(current_admin), db: Session = Depe
     return {"hits": [{"kind": h.kind, "by": h.by, "word": h.word} for h in filter.check(db, body.text)]}
 
 
+def change_stage(db: Session, admin: Admin, to: int, reason: str) -> None:
+    here = stage.now(db)
+    c = stage.change(db, to, reason)
+    said = f"운영 단계 {here}→{to}"
+    if to > here:
+        said += f" · {c.apply_at.astimezone(SEOUL):%m/%d}부터 · 법률 검토 확인"
+    record(db, admin, action="cm_stage", target=said, reason=reason, ok=True)
+
+
 class KnobIn(BaseModel):
     value: int
     reason: str = Field(default="", max_length=500)
@@ -478,18 +536,24 @@ class KnobIn(BaseModel):
 @router.put("/settings/{key}")
 def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
     k = knobs.KNOBS.get(key)
-    if k is None or not key.startswith("cm_"):
+    if k is None or not key.startswith("cm_") or k.is_list:
         raise errors.fail(errors.NOT_FOUND)
     if not k.lo <= body.value <= k.hi:
         raise errors.fail(errors.ADMIN_SETTING_RANGE, key=key, lo=k.lo, hi=k.hi)
-    now = knobs.value(db, key)
+    now = stage.value(db, key)
     if body.value == now:
         return _guard(db)
     switch = key in gate.SWITCHES
-    if switch and body.value and not body.legal:
+    is_stage = key == "cm_stage"
+    up = is_stage and body.value > now
+    if ((switch and body.value) or up) and not body.legal:
         raise errors.fail(errors.ADMIN_CM_LEGAL)
     if not body.confirm:
         raise errors.fail(errors.ADMIN_CM_NEED_CONFIRM, before=now, after=body.value)
+    if is_stage:  # 운영 한 장의 '단계 올리기'와 같은 길: 올리기는 예약, 내리기는 바로
+        change_stage(db, admin, body.value, body.reason)
+        db.commit()
+        return _guard(db)
     row = db.get(AdminSetting, key)
     if row is None:
         row = AdminSetting(key=key, value=str(body.value))
@@ -500,6 +564,13 @@ def set_knob(key: str, body: KnobIn, admin: Admin = Depends(current_admin), db: 
     said = f"{k.label} {now}→{body.value}"
     if switch and body.value:
         said += " · 법률 검토 확인"
-    record(db, admin, action="cm_switch" if switch else "cm_setting_set", target=said, reason=body.reason, ok=True)
+    record(
+        db,
+        admin,
+        action="cm_switch" if switch else "cm_setting_set",
+        target=said,
+        reason=body.reason,
+        ok=True,
+    )
     db.commit()
     return _guard(db)
