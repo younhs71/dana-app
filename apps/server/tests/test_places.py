@@ -219,6 +219,23 @@ def test_admin_words_and_links(admin):  # noqa: ANN001, F811
     assert _call(c, "DELETE", f"/links/{lid}").status_code == 404
 
 
+def test_admin_uploads_links(admin):  # noqa: ANN001, F811
+    from dana.models import CmCondition
+
+    c, _ = admin
+    _run(lambda s: s.add(CmCondition(name="[병 1]")))
+    head = "대상,나이대,이름,말,비율,출처,출처 설명\n"
+    csv = head + "병,,[병 1],가려움,51,https://example.org/a,연구\n병,,[없는 병],가려움,,https://example.org/a,\n"
+    want = {"rows": 2, "added": 1, "skipped": 1}
+    assert _call(c, "POST", "/links/import", {"csv": csv}).json() == {"result": want}
+    assert _call(c, "GET", "").json()["links"] == []  # 미리 보기는 남기지 않는다
+    done = _call(c, "POST", "/links/import", {"csv": csv, "dry_run": False}).json()
+    assert done["result"] == want and done["links"][0]["target"] == "[병 1]"
+    assert _call(c, "POST", "/links/import", {"csv": csv, "dry_run": False}).json()["result"]["added"] == 0
+    bad = _call(c, "POST", "/links/import", {"csv": head + "병,,[병 1],가려움,,책,\n"})
+    assert bad.status_code >= 400 and "2번째 줄" in bad.text
+
+
 def test_test_household_gets_it_first(client, monkeypatch):  # noqa: ANN001
     from dana import ocrfix, support
 

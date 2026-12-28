@@ -49,4 +49,7 @@ const at = (x: string | null) => (x ? `/${encodeURIComponent(x)}` : '')
 export const getPlaces = () => call<PlaceData>('/places')
 export const saveWord = (code: string | null, b: WordBody) => send(code ? 'PUT' : 'POST', `/words${at(code)}`, b)
 export const saveLink = (id: string | null, b: LinkBody) => send(id ? 'PUT' : 'POST', `/links${at(id)}`, b)
+export type LinkImport = { rows: number; added: number; skipped: number }
+export const importLinks = (csv: string, dry_run: boolean) =>
+  send('POST', '/links/import', { csv, dry_run }) as Promise<PlaceData & { result: LinkImport }>
 export const dropLink = (id: string) => send('DELETE', `/links${at(id)}`)

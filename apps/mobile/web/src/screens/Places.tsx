@@ -27,8 +27,8 @@ import { SickCardEdit } from './SickCard'
 const SEARCH = 'M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M20 20l-4.2-4.2'
 /** 처음 맞출 때 사전 열기를 기다리는 가장 긴 시간. 넘으면 지금 목록 그대로 보인다 */
 const WAIT_MS = 1500
-/** S9 '더해 볼 만한 곳' 칩 수 */
-const MORE_MAX = 8
+/** S9 '더해 볼 만한 곳' 칩 수: 두 줄 안쪽(희성님 12/28) */
+const MORE_MAX = 6
 
 /**
  * 아픈 곳을 고르는 화면을 처음 여는 순간 목록을 병과 약에 맞춘다(명세 v4.110).
@@ -135,12 +135,13 @@ export function WhySheet(props: { names: string[]; book: PlaceBook | null; tips:
 
 /**
  * S1o 그 밖 적기. 말 사전에서 찾거나 적은 대로 쓴다. 여기서는 고르기만 하고 저장은 부른 화면이 한다
- * inList: S9에서 연 것('목록에 더하기')
+ * inList: S9에서 연 것('목록에 더하기') · rest: 칸에 못 들어간 내 목록의 곳. 적기 전에 먼저 보여 준다
  */
 export function PlaceSearch(props: {
   person: string
   rows: Row[]
   inList?: boolean
+  rest?: Row[]
   onPick: (name: string, keep: boolean) => void
   onClose: () => void
 }) {
@@ -164,7 +165,11 @@ export function PlaceSearch(props: {
     return [like && `비슷한 말 · ${like}`, where].filter(Boolean).join(' · ')
   }
   const label = props.inList ? '목록에 더하기' : '이 곳으로 적기'
-  const guide = useGuide(!picked, k ? '아래에서 한 곳을 골라 주세요' : '어디가 불편한지 적어 주세요', 'place-q')
+  const guide = useGuide(
+    !picked,
+    k || props.rest?.length ? '아래에서 한 곳을 골라 주세요' : '어디가 불편한지 적어 주세요',
+    'place-q',
+  )
   const choice = (name: string, title: string, sub: string) => (
     <button
       key={title}
@@ -204,6 +209,11 @@ export function PlaceSearch(props: {
             </button>
           )}
         </div>
+        {!k && Boolean(props.rest?.length) && (
+          <div className="pl-results" role="radiogroup" aria-label="내 목록의 다른 곳">
+            {props.rest!.map((r) => choice(String(r.name), String(r.name), '지금 목록에 있어요'))}
+          </div>
+        )}
         {k && (
           <div className="pl-results" role="radiogroup" aria-label="찾은 곳">
             {hits.map((h) => choice(h.name, h.name, say(h.name, h.like)))}

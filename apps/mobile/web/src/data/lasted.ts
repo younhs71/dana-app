@@ -32,6 +32,16 @@ export const LASTED = [
 export const tooLong = (start: Date, min: number, now: Date) =>
   min > SHORT_MIN && start.getTime() + min * MIN > now.getTime()
 
+/**
+ * 언제부터를 고르면 따라 옮겨지는 얼마나 오래(희성님 12/28): 1시간 전 → 1시간처럼 그때부터 지금까지.
+ * 지금이면 '잠깐', 직접 고른 시각이면 지금(5분 칸)까지를 끝난 시각으로
+ */
+export function lastedFor(ago: number, start: Date, now: Date): { min: number; end: Date | null } {
+  if (ago !== DIRECT) return { min: LASTED.find((x) => x.value === ago)?.value ?? SHORT_MIN, end: null }
+  const end = new Date(Math.floor(now.getTime() / (5 * MIN)) * 5 * MIN)
+  return minutesBetween(start, end) < 1 ? { min: SHORT_MIN, end: null } : { min: DIRECT, end }
+}
+
 /** 25 → '25분', 60 → '1시간', 130 → '2시간 10분' */
 export function spanText(min: number): string {
   const h = Math.floor(min / 60)

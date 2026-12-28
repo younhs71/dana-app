@@ -2,10 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   dropLink,
   getPlaces,
+  importLinks,
   saveLink,
   saveWord,
   type Hold,
   type LinkBody,
+  type LinkImport,
   type PlaceData,
   type PlaceLink,
   type PlaceWord,
@@ -33,6 +35,7 @@ export function PlaceWords() {
   const [fold, setFold] = useState(false)
   const [word, setWord] = useState<PlaceWord | 'new' | null>(null)
   const [link, setLink] = useState<PlaceLink | 'new' | null>(null)
+  const [upload, setUpload] = useState(false)
   const { busy, msg, error, act, clear } = useAct<PlaceData>(setData)
   useEffect(() => {
     getPlaces()
@@ -151,7 +154,11 @@ export function PlaceWords() {
             <button type="button" className="a-btn-outline a-btn-pad" onClick={pick(() => setLink('new'))}>
               병에 잇기
             </button>
+            <button type="button" className="a-btn-outline a-btn-pad" onClick={pick(() => setUpload(true))}>
+              이음 csv 올리기
+            </button>
           </div>
+          {upload && <Upload act={act} busy={busy} close={() => setUpload(false)} />}
           {link && (
             <LinkEdit
               key={link === 'new' ? 'new' : link.id}
@@ -164,6 +171,56 @@ export function PlaceWords() {
           )}
         </>
       )}
+    </section>
+  )
+}
+
+/** 이은 말 csv: 고르면 무엇이 더해지는지 먼저 보이고, 더하기를 눌러야 저장된다 */
+function Upload({ act, busy, close }: { act: Act; busy: boolean; close: () => void }) {
+  const [csv, setCsv] = useState('')
+  const [plan, setPlan] = useState<LinkImport | null>(null)
+  const look = useAct<{ result: LinkImport }>((r) => setPlan(r.result))
+  const read = async (f: File | undefined) => {
+    setPlan(null)
+    if (!f) return
+    const text = await f.text()
+    setCsv(text)
+    await look.act(() => importLinks(text, true), '')
+  }
+  return (
+    <section className="a-panel" aria-label="이음 csv 올리기">
+      <h2 className="a-h2">이음 csv 올리기</h2>
+      <p className="a-note">
+        머리글: 대상, 나이대, 이름, 말, 비율, 출처, 출처 설명. 병 목록에 없는 줄은 건너뛰어요. 이미 이은 말은 비율과
+        출처만 맞춰요.
+      </p>
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        aria-label="이음 csv 파일"
+        onChange={(e) => read(e.target.files?.[0])}
+      />
+      {plan && (
+        <p className="a-warnbox">
+          {plan.rows}줄을 읽었어요. 새로 잇기 {plan.added}개 · 병 목록에 없어 건너뜀 {plan.skipped}개예요.
+        </p>
+      )}
+      <Said msg="" error={look.error} />
+      <div className="a-btns">
+        <button
+          type="button"
+          className="a-btn-primary a-btn-pad"
+          disabled={busy || look.busy || !plan}
+          onClick={async () => {
+            if (await act(() => importLinks(csv, false), '올렸어요.')) close()
+          }}
+        >
+          더하기
+        </button>
+        <button type="button" className="a-btn-outline a-btn-pad" onClick={close}>
+          그만두기
+        </button>
+      </div>
     </section>
   )
 }
