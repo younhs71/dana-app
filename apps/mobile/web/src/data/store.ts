@@ -63,7 +63,11 @@ export interface Store {
   sync(full?: boolean): Promise<boolean>
   /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
-  requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'): Promise<void>
+  /** settings: [켜기]처럼 켜려고 누른 자리. 알림 물음이 더는 안 뜨면 폰 설정을 연다 */
+  requestPermission(
+    kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen',
+    opts?: { settings?: boolean },
+  ): Promise<void>
   /** 다음 약 알림의 때와 실제로 걸렸는지(O03v). 옛 앱 · 브라우저는 모름(null) */
   nextAlarm?(): Promise<NextAlarm | null>
 }
@@ -115,7 +119,7 @@ export const nativeStore: Store = {
     return r.ok
   },
   alarmStatus: () => DanaCore.alarmStatus(),
-  requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),
+  requestPermission: (kind, opts) => DanaCore.requestAlarmPermission({ kind, ...opts }),
   nextAlarm: async () => ((await appFeatures())?.twoStep ? DanaCore.nextAlarm() : null),
 }
 

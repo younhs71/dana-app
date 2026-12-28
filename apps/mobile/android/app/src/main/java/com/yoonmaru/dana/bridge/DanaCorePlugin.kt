@@ -1,6 +1,5 @@
 package com.yoonmaru.dana.bridge
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.KeyguardManager
@@ -73,7 +72,7 @@ import org.json.JSONObject
 @CapacitorPlugin(
     name = "DanaCore",
     // D-695-03: 알림 허락 창의 답을 기다리려고(Capacitor 권한 콜백)
-    permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])]
+    permissions = [Permission(alias = "notifications", strings = [PermissionRules.NOTIFY])]
 )
 class DanaCorePlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
@@ -814,6 +813,7 @@ class DanaCorePlugin : Plugin() {
      * 권한 요청: notifications(시스템 물음) / exactAlarm(설정 화면 열기, SC12) / battery / fullScreen.
      * D-695-03: 답을 기다렸다가 끝낸다 — 전에는 바로 끝내서 화면이 이어서 정확한 시간 설정 화면을 알림 허락 창보다 먼저 열고,
      * 답하기 전의 상태('꺼짐')를 읽었다. 이미 켜져 있으면 창을 열지 않고 바로 끝낸다.
+     * settings = true([켜기]를 누른 자리): 두 번 거절해 허락 창이 더는 뜨지 않으면 폰 설정의 다나 알림 화면을 연다(AT-WDR-O03vx-01).
      */
     @PluginMethod
     fun requestAlarmPermission(call: PluginCall) {
@@ -824,6 +824,7 @@ class DanaCorePlugin : Plugin() {
                 if (nm.areNotificationsEnabled()) {
                     call.resolve()
                 } else {
+                    call.data.put(COULD_ASK, activity.shouldShowRequestPermissionRationale(PermissionRules.NOTIFY))
                     requestPermissionForAlias("notifications", call, "permissionDone")
                 }
                 return
@@ -838,6 +839,10 @@ class DanaCorePlugin : Plugin() {
             else -> null
         }
         if (intent == null) return call.resolve()
+        openSettings(call, intent)
+    }
+
+    private fun openSettings(call: PluginCall, intent: Intent) {
         try {
             // 설정 화면에서 돌아오면 끝낸다(화면이 그 뒤 상태를 읽는다)
             startActivityForResult(call, intent, "settingsDone")
@@ -847,7 +852,19 @@ class DanaCorePlugin : Plugin() {
     }
 
     @PermissionCallback
-    private fun permissionDone(call: PluginCall) = call.resolve()
+    private fun permissionDone(call: PluginCall) {
+        val blocked = PermissionRules.blocked(
+            on = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
+            before = call.data.optBoolean(COULD_ASK),
+            after = activity.shouldShowRequestPermissionRationale(PermissionRules.NOTIFY)
+        )
+        if (!blocked || call.getBoolean("settings") != true) return call.resolve()
+        openSettings(
+            call,
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        )
+    }
 
     @ActivityCallback
     private fun settingsDone(call: PluginCall?, result: ActivityResult) {
@@ -870,6 +887,9 @@ class DanaCorePlugin : Plugin() {
 
     private companion object {
         const val KAKAOTALK = "com.kakao.talk"
+
+        /** 허락 창을 부르기 직전의 '다시 물어도 되는지'(permissionDone이 견준다) */
+        const val COULD_ASK = "couldAsk"
 
         val ALARM_TABLES = setOf(
             "dose_schedule",

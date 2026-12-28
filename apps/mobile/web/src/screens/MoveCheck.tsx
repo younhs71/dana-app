@@ -72,7 +72,7 @@ export function MoveCheck() {
   }, [readAlarm])
 
   const turnOn = async (kind: 'notifications' | 'exactAlarm') => {
-    await store.requestPermission(kind).catch(() => undefined)
+    await store.requestPermission(kind, { settings: true }).catch(() => undefined)
     await readAlarm()
   }
   const off = (a: Alarm) => !a.notify || (!guardian && !a.exact)

@@ -146,7 +146,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
               label="알림"
               sub="약 먹을 시간에 알려 드려요"
               on={st.notifications}
-              fix={() => app.store.requestPermission('notifications')}
+              fix={() => app.store.requestPermission('notifications', { settings: true })}
             />
             <StatusRow
               label="정확한 시간에 울리기"
