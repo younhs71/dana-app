@@ -155,7 +155,9 @@ object DoseNotifier {
         // → 앞 알람 화면이 떠 있으면 바꾸게 늘 알려 준다. 앱도 띄우면 같은 회차라 한 번만 뜬다(D-1226-84)
         if (full && !quiet) MainActivity.tellRing(occurrenceId)
         // 조용한 알림은 울리지 않는다. 울리는 알림은 앱이 알람 소리 · 진동을 직접(무음 · 진동 모드에서도)
-        if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context), opens)
+        if (quiet || DoseRinger.start(context, id, built, LocalPrefs.ring(context), opens)) return
+        // 폰이 울림 서비스를 막았으면 소리 없는 알림만 남는다 → 소리 · 진동이 있는 채널로 바꿔 알림이라도 울리게(D-1226-87)
+        nm.notify(id, n.setChannelId(ringChannel(context)).build())
     }
 
     /** 잠금 화면 위로 앱을 띄우는 인텐트. [what]은 화면이 lockAlarm()으로 받아 가는 것(회차 id · 'recheck:{기록}:{차례}') */

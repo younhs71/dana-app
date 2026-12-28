@@ -162,21 +162,24 @@ class DoseRinger : Service() {
             if (RingRules.settleLeft(openedAt, SystemClock.elapsedRealtime()) == 0L) openedAt = null
         }
 
-        /** 약 알림을 띄우면서 울린다([opens] 전체화면 알람이 앱 화면을 스스로 띄우는지). 서비스를 못 띄우면(정확한 알람 허락이 없어 뒤에서 시작 막힘 등) 알림만 남는다 */
-        fun start(context: Context, id: Int, notification: Notification, mode: String, opens: Boolean) {
+        /**
+         * 약 알림을 띄우면서 울린다([opens] 전체화면 알람이 앱 화면을 스스로 띄우는지).
+         * 서비스를 못 띄우면(정확한 알람 허락이 없거나 알람이 온 지 오래돼 뒤에서 시작이 막힘 등) false
+         */
+        fun start(context: Context, id: Int, notification: Notification, mode: String, opens: Boolean): Boolean {
             val now = SystemClock.elapsedRealtime()
             startedAt = now
             val before = openedAt
             openedAt = RingRules.openedOnStart(opens, before, now)
             Log.i(TAG, "울림 시작 전체화면=$opens 앞 알람이 띄운 지=${before?.let { now - it }}ms")
-            runCatching {
+            return runCatching {
                 context.startForegroundService(
                     Intent(context, DoseRinger::class.java)
                         .putExtra(EXTRA_ID, id)
                         .putExtra(EXTRA_NOTIFICATION, notification)
                         .putExtra(EXTRA_MODE, mode)
                 )
-            }.onFailure { Log.w(TAG, "울림 서비스 시작 실패", it) }
+            }.onFailure { Log.w(TAG, "울림 서비스 시작 실패", it) }.isSuccess
         }
 
         /** [drop] 이 알림 id가 지금 울림의 것이면 알림까지 지운다 */

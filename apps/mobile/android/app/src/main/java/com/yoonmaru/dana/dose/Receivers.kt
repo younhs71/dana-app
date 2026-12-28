@@ -54,8 +54,9 @@ class AlarmReceiver : BroadcastReceiver() {
 }
 
 /**
- * 알림을 띄우기 직전의 받기. 서버에 못 붙으면 시간 초과까지 수십 초가 걸려 약 알람이 그만큼 늦게 울린다
- * → [ALARM_SYNC_MS]만 기다리고 폰 기록으로 정한다(받기는 뒤에서 마저 한다)
+ * 알림을 띄우기 직전의 받기. 서버에 못 붙으면 시간 초과까지 수십 초가 걸려 약 알람이 그만큼 늦게 울리고,
+ * 폰은 알람이 온 뒤 10초쯤까지만 뒤에서 울림 서비스를 띄우게 해 주어 소리가 아예 안 난다(D-1226-87)
+ * → [ALARM_SYNC_MS]만 기다리고 폰 기록으로 정한다(받기는 뒤에서 마저 한다). 앱이 켜지는 시간까지 10초 안이어야 한다
  */
 private fun syncBriefly(context: Context, d: DanaDb) {
     val app = context.applicationContext
@@ -64,7 +65,7 @@ private fun syncBriefly(context: Context, d: DanaDb) {
     }.join(ALARM_SYNC_MS)
 }
 
-private const val ALARM_SYNC_MS = 5_000L
+private const val ALARM_SYNC_MS = 3_000L
 
 /**
  * K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게).
