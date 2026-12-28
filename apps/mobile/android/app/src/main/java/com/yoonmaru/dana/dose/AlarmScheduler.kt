@@ -12,6 +12,8 @@ import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.sync.MoveState
 import java.time.LocalDate
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 앞으로 7일치 약 알람을 건다(서버·네트워크가 없어도 울리게, 테스트계획 1.1-1).
@@ -45,10 +47,30 @@ object AlarmScheduler {
         ?.filter { it.isNotBlank() }
         ?: emptyList()
 
-    @Synchronized
-    fun markRang(d: DanaDb, occurrenceId: String, at: Long) {
+    private val rangLock = Any()
+
+    /**
+     * 울리는 알람이 맨 먼저 부른다. 7일치 다시 걸기(reschedule)와 같은 자물쇠를 쓰면 그것이 끝날 때까지 울리지 못한다 —
+     * 약을 저장하는 동안에는 다시 걸기가 줄지어 있다(D-1226-87). 그래서 자물쇠를 따로 둔다
+     */
+    fun markRang(d: DanaDb, occurrenceId: String, at: Long) = synchronized(rangLock) {
         val next = AlarmRules.addRang(rang(d), AlarmRules.rangKey(occurrenceId, at))
         runCatching { d.metaPut(META_RANG, next.joinToString("\n")) }
+        Unit
+    }
+
+    /** 다시 걸기를 뒤에서 하는 줄. 부른 쪽(약 저장 · 알람 화면의 읽기)이 기다리지 않게 */
+    private val arm = Executors.newSingleThreadExecutor()
+    private val armWaiting = AtomicBoolean(false)
+
+    /** 뒤에서 다시 건다. 아직 시작하지 않은 것이 있으면 그것이 이번 바뀜까지 읽으므로 또 넣지 않는다 */
+    fun rescheduleSoon(context: Context) {
+        val app = context.applicationContext
+        if (!armWaiting.compareAndSet(false, true)) return
+        arm.execute {
+            armWaiting.set(false)
+            runCatching { reschedule(app) }
+        }
     }
 
     /** lateOk=false: 하루 한 번 다시 걸 때는 방금 울린 회차를 늦은 알람으로 또 울리지 않는다 */
@@ -95,7 +117,9 @@ object AlarmScheduler {
                 val planned = st?.second ?: o.plannedAtMillis
                 // X5: 정각을 끄면 미리 알림 시각이 본 알람(미룬 회차는 미룬 시각 그대로)
                 val at = AlarmRules.mainAt(planned, st?.second, prefs.onTime, preMs)
-                val wasRung = AlarmRules.rangKey(o.id, at) in rung
+                // 다시 거는 동안 막 울린 것도 또 울리지 않게, 지난 때는 지금 적힌 것을 한 번 더 본다
+                val mark = AlarmRules.rangKey(o.id, at)
+                val wasRung = mark in rung || (at <= System.currentTimeMillis() && mark in rang(d))
                 val ring = AlarmRules.scheduleMain(at, now, lateMs) && (lateOk || at > now)
                 if (ring && AlarmRules.lateRing(at, now, wasRung)) {
                     val code = (o.id.hashCode() and 0x7fffffff)

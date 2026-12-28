@@ -556,8 +556,8 @@ class DanaCorePlugin : Plugin() {
         PhoneWipe.whileOurs(context) {
             LocalStore(local).write(table, row, call.getBoolean("delete", false) ?: false)
         }
-        // 쓰기는 이미 끝났다. 알람 다시 걸기가 실패해도 쓰기를 실패로 돌려주지 않는다(다음 실행 때 다시 건다)
-        if (table in ALARM_TABLES) runCatching { AlarmScheduler.reschedule(context) }
+        // 쓰기는 이미 끝났다. 다시 걸기는 뒤에서 — 약 하나를 저장하면 줄마다 와서, 여기서 기다리면 저장도 알람 화면도 늦다
+        if (table in ALARM_TABLES) AlarmScheduler.rescheduleSoon(context)
         net.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("id", row.optString("id"))
     }

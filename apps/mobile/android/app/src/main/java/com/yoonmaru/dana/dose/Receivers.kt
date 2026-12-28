@@ -3,6 +3,8 @@ package com.yoonmaru.dana.dose
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
 import com.yoonmaru.dana.Knobs
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
@@ -25,6 +27,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val again = intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.AGAIN
         val quiet = intent.getBooleanExtra("quiet", false)
         val done = goAsync()
+        val came = SystemClock.elapsedRealtime()
         thread(name = "dana-alarm") {
             try {
                 val d = DanaDb.get(context)
@@ -32,7 +35,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 val due = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L)
                 if (!again && due > 0L) AlarmScheduler.markRang(d, occ, due)
                 // 울리기 직전에 서버 기록을 한 번 받아 본다(네트워크 없으면 그냥 지나감)
+                val marked = SystemClock.elapsedRealtime()
                 syncBriefly(context, d)
+                val synced = SystemClock.elapsedRealtime()
                 val repo = DoseRepo(d)
                 val me = repo.me ?: return@thread
                 val st = repo.state(occ)?.first
@@ -44,6 +49,12 @@ class AlarmReceiver : BroadcastReceiver() {
                     val child = repo.via(me) == "child_phone"
                     // 잠금 화면 위로 띄우기: 아이 폰은 보호자가 켠 잠금 화면 알람(K2L), 어른은 X5 전체화면 알람(N2)
                     val full = !q && if (child) repo.childLockAlarm(me) else repo.fullscreenAlarm()
+                    // 늦게 울리면 어디서 기다렸는지 폰 로그로 가린다(약 · 사람 정보 없음)
+                    val read = SystemClock.elapsedRealtime()
+                    Log.i(
+                        DoseRinger.TAG,
+                        "알람 옴: 적기 ${marked - came}ms · 받기 ${synced - marked}ms · 읽기 ${read - synced}ms"
+                    )
                     DoseNotifier.show(context, occ, slot, q, child, full)
                 }
             } finally {
