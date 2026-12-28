@@ -171,6 +171,26 @@ def add_link(body: LinkIn, admin: Admin = Depends(current_admin), db: Session = 
     return _done(db, admin, "place_link_set", said, "이음 더함")
 
 
+class LinksIn(BaseModel):
+    csv: str = Field(max_length=200_000)
+    dry_run: bool = True
+
+
+@router.post("/links/import")
+def import_links(body: LinksIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """이은 말 csv 올리기. dry_run이면 무엇이 더해질지 세어만 보고 되돌린다. 병 목록에 없는 줄은 건너뛴다"""
+    try:
+        result = places.load_links(db, body.csv)
+    except places.BadLinksError as e:
+        db.rollback()
+        raise errors.fail(errors.ADMIN_CM_BAD, detail=str(e)) from None
+    if body.dry_run:
+        db.rollback()
+        return {"result": result}
+    said = f"{result['rows']}줄 · 새 이음 {result['added']} · 건너뜀 {result['skipped']}"
+    return {"result": result, **_done(db, admin, "place_link_set", "csv", said)}
+
+
 @router.put("/links/{lid}")
 def set_link(lid: str, body: LinkIn, admin: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
     x = _get(db, PlaceWordCondition, lid)
