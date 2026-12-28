@@ -110,7 +110,8 @@ class DoseRepo(private val d: DanaDb) {
         val strong = mutableSetOf<String>()
         val records = d.db.query(
             "SELECT id, place_id, $MADE, severity, created_at FROM symptom_record " +
-                "WHERE person_id = ? AND entered_by = ? AND entered_via = 'self' AND deleted_at IS NULL ORDER BY 3 DESC LIMIT 20",
+                "WHERE person_id = ? AND entered_by = ? AND entered_via = 'self' " +
+                "AND deleted_at IS NULL ORDER BY 3 DESC LIMIT 20",
             arrayOf(person, person)
         ).use { c ->
             generateSequence {
