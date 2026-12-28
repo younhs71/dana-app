@@ -154,6 +154,12 @@ export function AppProvider(props: {
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
 }
 
+/** 잠금 화면 위 약 알람: 안의 화면은 뒤 화면의 읽기를 기다리지 않고 먼저 읽는다(D-1226-87) */
+export function ReadFirst(props: { children: ReactNode }) {
+  const app = useApp()
+  return <Ctx.Provider value={{ ...app, store: app.store.first ?? app.store }}>{props.children}</Ctx.Provider>
+}
+
 /** 앱 밖에서도 그릴 수 있는 부품(아래 탭 배지)용 */
 export function useAppIfAny(): App | null {
   return useContext(Ctx)

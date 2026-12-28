@@ -198,6 +198,22 @@ class AlarmRulesTest {
     }
 
     @Test
+    fun `D-1226-87 다시 걸기 뒤에는 이번에 안 건 것만 거두고, 막 지난 것은 취소하지 않는다`() {
+        val old = listOf(1 to 500L, 2 to 2_000L, 3 to 3_000L)
+        val got = AlarmRules.stale(old, setOf(3), now = 1_000L)
+        assertEquals(listOf(2), got.cancel)
+        assertEquals(listOf(1, 2), got.forget)
+        assertEquals(emptyList<Int>(), AlarmRules.stale(old, setOf(1, 2, 3), now = 1_000L).forget)
+    }
+
+    @Test
+    fun `D-1226-87 약이 아주 많아도 가까운 때부터 폰의 한도 안에서 건다`() {
+        val many = (1L..600L).shuffled()
+        assertEquals((1L..AlarmRules.MAX_ARMED).toList(), AlarmRules.nearest(many) { it })
+        assertEquals(listOf(1L, 2L), AlarmRules.nearest(listOf(2L, 1L)) { it })
+    }
+
+    @Test
     fun `E2L 알림 단추의 분`() {
         assertEquals("15분 뒤에", AlarmRules.laterText(15))
         assertEquals("1시간 뒤에", AlarmRules.laterText(60))

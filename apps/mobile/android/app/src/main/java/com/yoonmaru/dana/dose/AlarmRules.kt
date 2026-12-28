@@ -34,6 +34,25 @@ object AlarmRules {
      */
     fun lateRing(at: Long, now: Long, rang: Boolean): Boolean = at > now || !rang
 
+    /**
+     * 한 번에 걸어 두는 약 알람 수. 안드로이드는 앱마다 500개까지만 받고 넘으면 거절한다 →
+     * 밤 정리 · 진료 · 다시 여쭤보기의 자리를 남기고 가까운 때부터 이만큼만 건다
+     */
+    const val MAX_ARMED = 400
+
+    fun <T> nearest(all: List<T>, at: (T) -> Long): List<T> = all.sortedBy(at).take(MAX_ARMED)
+
+    data class Stale(val cancel: List<Int>, val forget: List<Int>)
+
+    /**
+     * 다시 걸기 뒤 거둘 지난번 알람. [old] = (알람 번호, 울릴 때), [kept] = 이번에 건 번호.
+     * 때가 막 지난 것은 취소하지 않고 줄만 지운다 — 폰이 지금 건네주는 중일 수 있다(울릴 때 답이 있는지 다시 본다)
+     */
+    fun stale(old: List<Pair<Int, Long>>, kept: Set<Int>, now: Long): Stale {
+        val gone = old.filter { it.first !in kept }
+        return Stale(gone.filter { it.second > now }.map { it.first }, gone.map { it.first })
+    }
+
     /** 울린 기록 열쇠(미룬 회차는 미룬 시각마다 따로) */
     fun rangKey(occurrenceId: String, at: Long): String = "$occurrenceId@$at"
 

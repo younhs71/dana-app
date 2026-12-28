@@ -71,6 +71,8 @@ export interface Store {
   ): Promise<void>
   /** 다음 약 알림의 때와 실제로 걸렸는지(O03v). 옛 앱 · 브라우저는 모름(null) */
   nextAlarm?(): Promise<NextAlarm | null>
+  /** 약 알람 화면이 먼저 읽고 답하는 길(앱 안에서만) */
+  first?: Store
 }
 
 /**
@@ -83,35 +85,68 @@ export function setHeld(n: number) {
   heldRows = n
 }
 
-export const nativeStore: Store = {
+/** 읽는 중인 그날 회차(같은 날 · 같은 사람). 쓰기 · 답 · 받기가 끝나면 비운다 */
+const reading = new Map<string, Promise<Dose[]>>()
+const lane = (first: boolean) => (first ? { first } : {})
+
+async function readDoses(date: string | undefined, personId: string | undefined, first: boolean): Promise<Dose[]> {
+  const { select } = first ? alarmStore : nativeStore
+  // 네이티브는 답하지 않은 약의 status·movedAt을 빼고 보낸다 → 화면은 늘 null로 받는다
+  const all = (await DanaCore.doses({ date, personId, ...lane(first) })).doses.map((d) => ({
+    ...d,
+    status: d.status ?? null,
+    movedAt: d.movedAt ?? null,
+  }))
+  const open = all.filter((d) => d.status === null)
+  // D-062: 그만 먹은(보관한) 묶음의 답 없는 회차는 빼기(폰 계산이 묶음 상태를 보지 않는 경우 대비)
+  const bundles = await rowsById(select, 'med_bundle', new Set(open.map((d) => d.bundleId)), personId)
+  const live = all.filter((d) => d.status !== null || bundles.get(d.bundleId)?.status !== 'ended')
+  const waiting = new Set(live.filter((d) => d.status === null).map((d) => d.scheduleId))
+  const schedules = await rowsById(select, 'dose_schedule', waiting, personId)
+  const shown = await fromStart(live, async (id) => [schedules.get(id)].filter((r) => r !== undefined))
+  return personId ? withKept(shown, date ?? todayIso(), personId, select) : shown
+}
+
+/** 줄마다 따로 읽으면 약이 많은 폰에서 읽을 때마다 줄을 다시 선다 → 셋 이상이면 그 사람 것을 한 번에 */
+async function rowsById(select: Store['select'], table: string, ids: Set<string>, person?: string) {
+  const all = person && ids.size > 2 ? await select(table, { person_id: person }, undefined, 1000) : []
+  const out = new Map(all.map((r) => [String(r.id), r]))
+  for (const id of ids) {
+    const row = out.get(id) ?? (await select(table, { id }, undefined, 1))[0]
+    if (row) out.set(id, row)
+  }
+  return out
+}
+
+const native = (first: boolean): Store => ({
   async select(table, where, orderBy, limit) {
-    return (await DanaCore.dbSelect({ table, where, orderBy, limit })).rows
+    return (await DanaCore.dbSelect({ table, where, orderBy, limit, ...lane(first) })).rows
   },
   async write(table, row, opts) {
-    return (await DanaCore.dbWrite({ table, row, delete: opts?.delete })).id
+    reading.clear() // 쓰기 앞에서 읽기 시작한 것은 옛 값일 수 있다(시작 · 끝 모두)
+    const { id } = await DanaCore.dbWrite({ table, row, delete: opts?.delete })
+    reading.clear()
+    return id
   },
-  async doses(date, personId) {
-    // 네이티브는 답하지 않은 약의 status·movedAt을 빼고 보낸다 → 화면은 늘 null로 받는다
-    const all = (await DanaCore.doses({ date, personId })).doses.map((d) => ({
-      ...d,
-      status: d.status ?? null,
-      movedAt: d.movedAt ?? null,
-    }))
-    // D-062: 그만 먹은(보관한) 묶음의 답 없는 회차는 빼기(폰 계산이 묶음 상태를 보지 않는 경우 대비)
-    const ended = new Set<string>()
-    for (const b of new Set(all.filter((d) => d.status === null).map((d) => d.bundleId)))
-      if ((await nativeStore.select('med_bundle', { id: b }, undefined, 1))[0]?.status === 'ended') ended.add(b)
-    const live = all.filter((d) => d.status !== null || !ended.has(d.bundleId))
-    const shown = await fromStart(live, (id) => nativeStore.select('dose_schedule', { id }, undefined, 1))
-    return personId ? withKept(shown, date ?? todayIso(), personId, nativeStore.select) : shown
+  doses(date, personId) {
+    // 앱으로 돌아오면 카드마다 같은 날을 한꺼번에 묻는다 → 아직 읽는 중인 같은 물음은 함께 쓴다(D-1226-87)
+    const key = `${first}|${date ?? todayIso()}|${personId ?? ''}`
+    const now = reading.get(key)
+    if (now) return now
+    const got = readDoses(date, personId, first).finally(() => reading.get(key) === got && reading.delete(key))
+    reading.set(key, got)
+    return got
   },
   async answer(occurrenceId, answer, opts) {
     if (await writePastAnswer(nativeStore, answer, opts ?? {})) return
     const { takenAt, minutes, personId } = opts ?? {}
-    await DanaCore.doseAnswer({ occurrenceId, answer, takenAt, minutes, personId })
+    reading.clear()
+    await DanaCore.doseAnswer({ occurrenceId, answer, takenAt, minutes, personId, ...lane(first) })
+    reading.clear()
   },
   async sync(full) {
     const r = await DanaCore.syncNow(full ? { full } : undefined)
+    reading.clear() // 받은 것이 바로 보이게
     setHeld(r.held ?? 0)
     noteMoving(r)
     noteLost(r.lost) // IDN-2: 기기 열쇠를 잃어 받기가 멈춘 폰
@@ -124,7 +159,12 @@ export const nativeStore: Store = {
   alarmStatus: () => DanaCore.alarmStatus(),
   requestPermission: (kind, opts) => DanaCore.requestAlarmPermission({ kind, ...opts }),
   nextAlarm: async () => ((await appFeatures())?.twoStep ? DanaCore.nextAlarm() : null),
-}
+})
+
+export const nativeStore: Store = native(false)
+/** 약 알람 화면이 쓰는 길: 뒤 화면이 부른 읽기 뒤에 서지 않는다(D-1226-87) */
+const alarmStore: Store = native(true)
+nativeStore.first = alarmStore
 
 /**
  * D-1226-06: 그만 먹은(보관한) 약의 이미 적은 회차를 그날에 되돌린다 — 보관 창의 '지난 기록과 진료 한 장에는 그대로 남고'.

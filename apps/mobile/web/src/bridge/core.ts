@@ -124,7 +124,14 @@ export interface DanaCorePlugin {
 
   // ── 2판 ──
   /** 폰 DB 읽기(표·열은 정해진 것만). where는 같음 조건, orderBy는 "열" 또는 "열 desc" */
-  dbSelect(options: { table: string; where?: Record<string, unknown>; orderBy?: string; limit?: number }): Promise<{
+  /** first(dbSelect · doses · doseAnswer): 약 알람 화면. 뒤 화면의 읽기를 기다리지 않는 다른 줄에서 한다(옛 APK는 무시) */
+  dbSelect(options: {
+    table: string
+    where?: Record<string, unknown>
+    orderBy?: string
+    limit?: number
+    first?: boolean
+  }): Promise<{
     rows: Row[]
   }>
   /** 폰 DB 쓰기: 바로 저장하고 서버로 보낼 줄에 넣는다(화면은 서버를 기다리지 않는다) */
@@ -143,7 +150,7 @@ export interface DanaCorePlugin {
     moveAsk?: string | null
   }>
   /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
-  doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
+  doses(options?: { date?: string; personId?: string; first?: boolean }): Promise<{ doses: Dose[] }>
   /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */
   doseAnswer(options: {
     occurrenceId: string
@@ -152,6 +159,7 @@ export interface DanaCorePlugin {
     minutes?: number
     /** 이 폰의 사람이 아니면 보호자가 대신 적기(entered_via=guardian) */
     personId?: string
+    first?: boolean
   }): Promise<{ ok: boolean }>
   /** 알림·정확한 알람 권한 상태 */
   /** L3: 초대 링크(https://dana.yoonmaru.com/i/…)로 열렸으면 그 토큰. 한 번 읽으면 비움 */
