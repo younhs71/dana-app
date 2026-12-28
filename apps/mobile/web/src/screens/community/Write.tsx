@@ -47,7 +47,7 @@ export function WritePost(props: { gid: string; writing: Writing; onBack: () => 
   const [busy, setBusy] = useState(false)
   // 알림은 긴 화면의 맨 아래에 있어 보이는 곳까지 데려간다
   const told = useRef<HTMLDivElement>(null)
-  useEffect(() => told.current?.scrollIntoView?.({ block: 'center' }), [asked, why])
+  useEffect(() => void told.current?.scrollIntoView?.({ block: 'center' }), [asked, why])
   // '누가 볼까요'는 환자에게만 보이는 칸
   const [patient, setPatient] = useState(edit?.role === 'patient')
   useEffect(() => {

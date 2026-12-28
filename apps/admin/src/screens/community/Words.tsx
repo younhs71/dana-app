@@ -36,7 +36,7 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
   const [legal, setLegal] = useState(false)
   const box = useRef<HTMLElement>(null)
   // 아래 표에서 골라도 고치는 칸이 보이게
-  useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), [])
+  useEffect(() => void box.current?.scrollIntoView?.({ block: 'nearest' }), [])
   // 스위치를 켜거나 단계를 올릴 때는 확인 칸에 표시해야 한다
   const turningOn = (k.switch && value === 1) || (k.key === 'cm_stage' && value > k.value)
   const ok = value !== k.value && value >= k.lo && value <= k.hi && reason.trim() !== '' && (!turningOn || legal)
