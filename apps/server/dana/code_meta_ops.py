@@ -234,6 +234,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("community", "같은 병 모임"),
             ("sync", "동기화"),
             ("transfers", "새 폰으로 옮기기"),
+            ("moves", "새 폰으로 옮기기 · 허락과 마치기"),
             ("version", "서버 판 확인"),
             ("api", "관리자 웹"),
         ],
