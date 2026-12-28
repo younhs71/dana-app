@@ -27,7 +27,7 @@ from .models import (
     PlaceWord,
     PlaceWordCondition,
 )
-from .place_first import FIRST_WORDS, First
+from .place_first import FIRST_WORDS, SAID, First
 from .place_text import Matcher, build, side_effects
 
 HOLDS = ("mind", "urgent")
@@ -195,7 +195,7 @@ def first_row(w: First, i: int) -> dict:
         "name": w.name,
         "kid_name": w.kid if w.kid != w.name else None,
         "doc_words": list(w.doc),
-        "find_words": list(w.find),
+        "find_words": [*w.find, *SAID.get(w.code, ())],
         "hold_kind": w.hold,
         "base_ord": w.base,
         "fill_ord": w.fill,
