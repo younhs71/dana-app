@@ -26,6 +26,7 @@ import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
 import java.lang.ref.WeakReference
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -208,6 +209,12 @@ class MainActivity : BridgeActivity() {
         /** 열려 있는 화면에 신호를 보낸다(없으면 그만) */
         fun tell(event: String) {
             shown.get()?.bridge?.triggerWindowJSEvent(event)
+        }
+
+        /** 약 알람이 앱을 띄우지 않고 울렸다. 앞 알람 화면이 남아 있으면 화면이 이 회차로 바꾼다(D-1226-84) */
+        fun tellRing(occurrenceId: String) {
+            val data = JSONObject().put("occurrenceId", occurrenceId).toString()
+            shown.get()?.bridge?.triggerWindowJSEvent("danaRing", data)
         }
 
         /** 잠금 화면 위 약 알림으로 열린 회차(화면이 가져가면 비움) */
