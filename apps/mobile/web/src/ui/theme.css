@@ -1390,7 +1390,9 @@ textarea.field {
   font-size: calc(14px * var(--fs));
 }
 .today-card .tc-time {
-  width: 42px;
+  flex: none; /* 오른쪽 글이 길어도 시각은 줄지 않고 한 줄(D-1226-78) */
+  width: calc(42px * var(--fs));
+  white-space: nowrap;
   font-size: calc(12px * var(--fs));
   color: var(--text-sub);
 }
