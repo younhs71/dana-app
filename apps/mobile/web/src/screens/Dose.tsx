@@ -18,7 +18,7 @@ import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
 import { clearExceptions, partialLine, PartialSheet, useAskedMeds, useDoseMeds } from './Partial'
 
-/** 아직 한 번도 못 읽은 회차 목록. 폰 DB 읽기는 받기(서버)와 한 줄에 서므로 이어 쓴 직후에는 수십 초 걸릴 수 있다 */
+/** 아직 한 번도 못 읽은 회차 목록. 이어 쓴 직후(옛 앱은 받는 동안 늘) 폰 DB 읽기는 받기(서버) 뒤에 서므로 수십 초 걸릴 수 있다 */
 const UNREAD: Dose[] = []
 const NONE: Dose[] = []
 /** 약이 있는지 아직 모르는가: 못 읽었거나, 이어 쓴 기록을 받는 중이라 비어 있다. 이때 '약이 없어요' · 0/0으로 말하지 않는다 */

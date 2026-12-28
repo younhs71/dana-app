@@ -175,13 +175,21 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
         }
     }
 
+    /** 서버 답 한 줄. 보내는 동안 같은 줄을 또 고쳤으면(사람이 그새 답을 바꿈) 그 고침은 남겨 이어서 보낸다 */
     private fun apply(p: Pending, res: JSONObject) {
+        var base = p.base
         when (res.optString("status")) {
             "ok" -> if (res.has("version")) {
                 val cv = ContentValues().apply { put("version", res.getInt("version")) }
                 d.db.update(p.table, SQLiteDatabase.CONFLICT_NONE, cv, "id = ?", arrayOf(p.rowId))
+                base = res.getInt("version")
             }
-            "conflict" -> res.optJSONObject("row")?.let { d.putServerRow(p.table, it) } // 먼저 온 서버 줄이 맞다
+            "conflict" -> res.optJSONObject("row")?.let {
+                d.putServerRow(p.table, it) // 먼저 온 서버 줄이 맞다
+                // 다른 줄로 합쳐졌으면(생활 시간) 이 줄에 이어 보낼 것이 없다
+                if (it.optString("id") != p.rowId) return drop(p)
+                base = it.optInt("version")
+            }
             else -> {
                 d.metaPut(META_REJECTED, ((d.metaGet(META_REJECTED)?.toIntOrNull() ?: 0) + 1).toString())
                 // 설계 v4.1 R-08: '동의 없음'(과 그 기록을 고친 '서버에 없음')은 버리지 않고 보관한다 → 동의가 생기면 다시 올림
@@ -199,9 +207,41 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
                         d.db.delete(p.table, "id = ?", arrayOf(p.rowId))
                     }
                 }
+                return drop(p)
             }
         }
+        val now = queued(p.id) ?: return
+        val more = SendRules.later(p.op, p.payload, now.first, now.second) ?: return drop(p)
+        keepLater(p, now.first, more, base)
+    }
+
+    private fun drop(p: Pending) {
         d.db.delete("outbox", "id = ?", arrayOf(p.id))
+    }
+
+    /** 보낼 줄의 지금 모습(op, payload). 다른 쪽이 이미 보내고 지웠으면 null */
+    private fun queued(id: String): Pair<String, String>? =
+        d.db.query("SELECT op, payload FROM outbox WHERE id = ?", arrayOf(id)).use { c ->
+            if (c.moveToFirst()) c.getString(0) to c.getString(1) else null
+        }
+
+    /** 그새 고친 칸만 [more], 서버가 방금 알려 준 판([base]) 위에 다시 보낸다. 서버 줄로 덮였으면 폰 줄에도 다시 적는다 */
+    private fun keepLater(p: Pending, op: String, more: JSONObject, base: Int?) {
+        if (op == "delete") {
+            d.db.delete(p.table, "id = ?", arrayOf(p.rowId))
+        } else {
+            d.rowJson(p.table, p.rowId)?.let { row ->
+                more.keys().forEach { row.put(it, more.get(it)) }
+                d.putServerRow(p.table, row)
+            }
+        }
+        val cv = ContentValues().apply {
+            put("payload", more.toString())
+            if (base != null) put("base_version", base) else putNull("base_version")
+            put("tries", 0)
+            put("next_try_at", 0L)
+        }
+        d.db.update("outbox", SQLiteDatabase.CONFLICT_NONE, cv, "id = ?", arrayOf(p.id))
     }
 
     private fun backoff(batch: List<Pending>) {
@@ -266,9 +306,10 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
 
     private fun applyPage(page: JSONObject, seen: (String, JSONObject) -> Unit) {
         val changes = page.getJSONArray("changes")
-        val pendingIds = pendingRowIds()
         d.db.beginTransaction()
         try {
+            // 쓰기를 막은 뒤에 읽는다: 그 사이 폰에서 적은 줄을 서버의 옛 값으로 덮지 않게
+            val pendingIds = pendingRowIds()
             for (i in 0 until changes.length()) {
                 val ch = changes.getJSONObject(i)
                 val table = ch.getString("table")

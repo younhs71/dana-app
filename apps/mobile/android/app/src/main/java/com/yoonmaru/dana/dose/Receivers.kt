@@ -32,7 +32,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val due = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L)
                 if (!again && due > 0L) AlarmScheduler.markRang(d, occ, due)
                 // 울리기 직전에 서버 기록을 한 번 받아 본다(네트워크 없으면 그냥 지나감)
-                runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+                syncBriefly(context, d)
                 val repo = DoseRepo(d)
                 val me = repo.me ?: return@thread
                 val st = repo.state(occ)?.first
@@ -52,6 +52,19 @@ class AlarmReceiver : BroadcastReceiver() {
         }
     }
 }
+
+/**
+ * 알림을 띄우기 직전의 받기. 서버에 못 붙으면 시간 초과까지 수십 초가 걸려 약 알람이 그만큼 늦게 울린다
+ * → [ALARM_SYNC_MS]만 기다리고 폰 기록으로 정한다(받기는 뒤에서 마저 한다)
+ */
+private fun syncBriefly(context: Context, d: DanaDb) {
+    val app = context.applicationContext
+    thread(name = "dana-alarm-sync", isDaemon = true) {
+        runCatching { SyncEngine(d, NativeHttp(app)).runOnce() }
+    }.join(ALARM_SYNC_MS)
+}
+
+private const val ALARM_SYNC_MS = 5_000L
 
 /**
  * K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게).
@@ -108,7 +121,7 @@ private fun AlarmReceiver.recheck(context: Context, intent: Intent) {
     thread(name = "dana-recheck") {
         try {
             val d = DanaDb.get(context)
-            runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+            syncBriefly(context, d)
             val repo = DoseRepo(d)
             val me = repo.me ?: return@thread
             if (repo.recheckOpen(me, record, k)) DoseNotifier.recheck(context, record.hashCode())
@@ -128,7 +141,7 @@ private fun AlarmReceiver.elderAsk(context: Context, intent: Intent) {
             val d = DanaDb.get(context)
             val key = "${AlarmScheduler.RECHECK}:$record:$k"
             AlarmScheduler.markRang(d, key, intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L))
-            runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+            syncBriefly(context, d)
             val repo = DoseRepo(d)
             val me = repo.me ?: return@thread
             val knobs = Knobs.load(d)
@@ -146,7 +159,7 @@ private fun AlarmReceiver.night(context: Context) {
     thread(name = "dana-night") {
         try {
             val d = DanaDb.get(context)
-            runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }
+            syncBriefly(context, d)
             val repo = DoseRepo(d)
             val me = repo.me ?: return@thread
             val today = java.time.LocalDate.now(repo.zone(me))

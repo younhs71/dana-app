@@ -56,6 +56,7 @@ import com.yoonmaru.dana.update.UpdateFlag
 import com.yoonmaru.dana.update.WebUpdater
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,11 @@ import org.json.JSONObject
     permissions = [Permission(alias = "notifications", strings = [PermissionRules.NOTIFY])]
 )
 class DanaCorePlugin : Plugin() {
+    /** 폰 DB 읽기 · 쓰기. 서버를 기다리는 일은 여기 넣지 않는다(약 알람 화면이 약을 못 읽고 기다린다) */
     private val io = Executors.newSingleThreadExecutor()
+
+    /** 서버와 주고받기(보내기 · 받기 · 새 판 확인). 하나씩 */
+    private val net = Executors.newSingleThreadExecutor()
 
     /** 토큰은 따로: 동기화 · 사진 읽기가 오래 걸려도 화면의 서버 요청(계정 확인 등)이 줄 서지 않게 */
     private val auth = Executors.newSingleThreadExecutor()
@@ -218,7 +223,7 @@ class DanaCorePlugin : Plugin() {
      * 돌려줌: web(지금 화면 판) · pending(받아 둔 화면 판, 0이면 없음) · latestWeb · minNative · native · updateNative
      */
     @PluginMethod
-    fun checkUpdate(call: PluginCall) = background(call) {
+    fun checkUpdate(call: PluginCall) = background(call, net) {
         val r = http.getPublic("/v1/app/version")
         UpdateFlag.fromVersion(r.status, r.body)
         // D-107: 426은 연결 문제가 아니라 업데이트가 필요하다는 뜻 — 화면이 X14a로
@@ -527,7 +532,7 @@ class DanaCorePlugin : Plugin() {
 
     /** 폰 DB 읽기. 표·열은 정해진 것만, SQL은 받지 않는다 */
     @PluginMethod
-    fun dbSelect(call: PluginCall) = background(call) {
+    fun dbSelect(call: PluginCall) = onPhone(call) {
         val where = call.getObject("where", JSObject())!!
         val map = where.keys().asSequence().associateWith { if (where.isNull(it)) null else where.get(it) }
         val rows = local.select(
@@ -541,7 +546,7 @@ class DanaCorePlugin : Plugin() {
 
     /** 폰 DB 쓰기: 로컬에 바로 쓰고 보낼 줄에 넣는다. 일정에 닿는 표면 알람을 다시 건다 */
     @PluginMethod
-    fun dbWrite(call: PluginCall) = background(call) {
+    fun dbWrite(call: PluginCall) = onPhone(call) {
         val table = call.getString("table") ?: error("table")
         val row = JSONObject((call.getObject("row") ?: error("row")).toString())
         // 폰 설정은 이 폰 것만: 화면은 폰 번호를 모르므로 여기서 채운다
@@ -553,13 +558,13 @@ class DanaCorePlugin : Plugin() {
         }
         // 쓰기는 이미 끝났다. 알람 다시 걸기가 실패해도 쓰기를 실패로 돌려주지 않는다(다음 실행 때 다시 건다)
         if (table in ALARM_TABLES) runCatching { AlarmScheduler.reschedule(context) }
-        io.execute { runCatching { SyncEngine(local, http).runOnce() } }
+        net.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("id", row.optString("id"))
     }
 
     /** 보내기·받기 한 바퀴. 받은 것에 일정이 있으면 알람도 다시 */
     @PluginMethod
-    fun syncNow(call: PluginCall) = background(call) {
+    fun syncNow(call: PluginCall) = background(call, net) {
         val engine = SyncEngine(local, http)
         if (call.getBoolean("full", false) == true && MoveState.moving(local)) engine.fromStart()
         val ok = engine.runOnce()
@@ -582,9 +587,9 @@ class DanaCorePlugin : Plugin() {
 
     /** 그날 회차(계산값)와 기록 상태. date 없으면 오늘 */
     @PluginMethod
-    fun doses(call: PluginCall) = background(call) {
+    fun doses(call: PluginCall) = onPhone(call) {
         val repo = DoseRepo(local)
-        val me = repo.me ?: return@background JSObject().put("doses", JSArray())
+        val me = repo.me ?: return@onPhone JSObject().put("doses", JSArray())
         val person = call.getString("personId") ?: me
         val date = call.getString("date")?.let(LocalDate::parse) ?: LocalDate.now(repo.zone(person))
         val out = JSArray()
@@ -607,7 +612,7 @@ class DanaCorePlugin : Plugin() {
 
     /** 복용 결과: taken(먹은 시각 takenAt, 없으면 지금) / not_taken / later(minutes) */
     @PluginMethod
-    fun doseAnswer(call: PluginCall) = background(call) {
+    fun doseAnswer(call: PluginCall) = onPhone(call) {
         val occ = call.getString("occurrenceId") ?: error("occurrenceId")
         val person = call.getString("personId")
         PhoneWipe.whileOurs(context) {
@@ -626,7 +631,7 @@ class DanaCorePlugin : Plugin() {
                 else -> error("answer")
             }
         }
-        io.execute { runCatching { SyncEngine(local, http).runOnce() } }
+        net.execute { runCatching { SyncEngine(local, http).runOnce() } }
         JSObject().put("ok", true)
     }
 
@@ -880,8 +885,17 @@ class DanaCorePlugin : Plugin() {
         call?.resolve()
     }
 
-    private fun background(call: PluginCall, work: () -> JSObject) {
-        io.execute {
+    /**
+     * 폰 DB 읽기 · 쓰기. 이 폰의 사람을 아직 모르면(가입 · 옮기기 직후) 걸어 둔 받기가 끝난 뒤에 한다 —
+     * 받기 전에는 읽을 것이 없고, 쓰는 줄에 사람 · 폰 번호를 채울 수 없다
+     */
+    private fun onPhone(call: PluginCall, work: () -> JSObject) = background(call) {
+        if (local.metaGet(LocalStore.META_ME) == null) net.submit(Runnable {}).get()
+        work()
+    }
+
+    private fun background(call: PluginCall, on: Executor = io, work: () -> JSObject) {
+        on.execute {
             runCatching(work)
                 .onSuccess { call.resolve(it) }
                 .onFailure {
