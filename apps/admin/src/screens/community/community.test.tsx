@@ -239,6 +239,36 @@ describe('모임 화면(COM-1)', () => {
     expect(last(calls).body).toEqual({ value: 2, reason: '열린 시범', confirm: true, legal: true })
   })
 
+  it('UT-CMA8-04 설정값 표의 켜고 끄는 값은 숫자가 아니라 켬 · 끔으로 보이고 단추로 바꾼다', async () => {
+    const pick = {
+      key: 'cm_pick_open',
+      label: '새 병 고르기 화면 열기',
+      unit: '끔/켬',
+      value: 0,
+      default: 0,
+      lo: 0,
+      hi: 1,
+      switch: false,
+      staged: false,
+      fixed: false,
+    }
+    const calls = server((c) =>
+      /guard|settings/.test(c.url) ? { ...fx.guard, settings: [...fx.guard.settings, pick] } : undefined,
+    )
+    at('/community/guard')
+    render(<Shell />)
+    const box = await screen.findByLabelText('모임 설정값')
+    const name = await within(box).findByRole('button', { name: pick.label })
+    expect([...name.closest('tr')!.cells].slice(2).map((x) => x.textContent)).toEqual(['끔', '끔', '끔 · 켬'])
+    fireEvent.click(name)
+    const edit = screen.getByLabelText(`${pick.label} 고치기`)
+    expect(within(edit).queryByRole('spinbutton')).toBeNull()
+    fireEvent.change(within(edit).getByLabelText('이유 (필수)'), { target: { value: '모두에게' } })
+    fireEvent.click(within(edit).getByRole('button', { name: '켜기' }))
+    await waitFor(() => expect(last(calls).url).toBe('/community/settings/cm_pick_open'))
+    expect(last(calls).body).toMatchObject({ value: 1, reason: '모두에게' })
+  })
+
   it('UT-CMA8-02 시험해 보기는 걸린 까닭만 보여 준다', async () => {
     const calls = server((c) =>
       c.url === '/community/words/try' ? { hits: [{ kind: 'block', by: 'phone', word: '' }] } : undefined,

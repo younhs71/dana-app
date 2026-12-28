@@ -24,14 +24,16 @@ const BY: Record<string, string> = {
   link: '인터넷 주소 모양',
   address: '집 주소 모양',
 }
-const show = (k: Knob, v: number) => (k.switch ? (v ? '켬' : '끔') : `${v}${k.unit}`)
+/** 켜고 끄는 값인가. '스위치' 칸에 없는 것(새 병 고르기 화면 열기 등)도 숫자로 적게 하지 않는다 */
+const onOff = (k: Knob) => k.switch || k.unit === '끔/켬'
+const show = (k: Knob, v: number) => (onOff(k) ? (v ? '켬' : '끔') : `${v}${k.unit}`)
 
 /** 법률 검토를 마치기 전에도 켤 수 있는 스위치(서버 gate.BEFORE_LEGAL). 확인 글을 사실대로 적는다 */
 const BEFORE_LEGAL = ['cm_open', 'cm_all_open']
 
 /** 값 하나 고치기: 바뀌는 내용과 까닭을 보고 저장. 스위치를 켤 때는 법률 검토 확인까지 */
 function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; close: () => void }) {
-  const [value, setValue] = useState(k.switch ? 1 - k.value : k.value)
+  const [value, setValue] = useState(onOff(k) ? 1 - k.value : k.value)
   const [reason, setReason] = useState('')
   const [legal, setLegal] = useState(false)
   const box = useRef<HTMLElement>(null)
@@ -44,9 +46,9 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
     <section ref={box} className="a-panel" aria-label={`${k.label} 고치기`}>
       <h2 className="a-h2">
         {k.label}: {show(k, k.value)}
-        {k.switch && ` → ${show(k, value)}`}
+        {onOff(k) && ` → ${show(k, value)}`}
       </h2>
-      {!k.switch && (
+      {!onOff(k) && (
         <label className="a-field a-field-row">
           새 값 ({k.lo}~{k.hi}
           {k.unit}, 처음 값 {k.default})
@@ -85,7 +87,7 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
             if (await act(() => setKnob(k.key, body), `${k.label} ${show(k, k.value)} → ${show(k, value)}`)) close()
           }}
         >
-          {k.switch ? (value ? '켜기' : '끄기') : '저장'}
+          {onOff(k) ? (value ? '켜기' : '끄기') : '저장'}
         </button>
         <button type="button" className="a-btn-outline a-btn-pad" onClick={close}>
           그만두기
@@ -271,10 +273,7 @@ export function Words({ go }: { go: (to: string) => void }) {
                 {k.staged && <span className="a-note"> · {k.fixed ? '따로 고침' : '단계가 정함'}</span>}
               </td>
               <td>{show(k, k.default)}</td>
-              <td>
-                {k.lo}~{k.hi}
-                {k.unit}
-              </td>
+              <td>{onOff(k) ? '끔 · 켬' : `${k.lo}~${k.hi}${k.unit}`}</td>
             </tr>
           )}
         </SortTable>
