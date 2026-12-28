@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // UT-CMA3-01 · UT-CMA8-01 · UT-CMA8-02(화면 쪽): 병 목록 고치기 · 합치기 · 모임 열기 · 스위치 · 시험해 보기
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fx from '../../../tests/fixtures/community.json'
 import { Shell } from '../../shell/Shell'
 
@@ -31,6 +31,10 @@ const at = (path: string) => window.history.replaceState(null, '', path)
 const last = (calls: Call[]) => calls[calls.length - 1]
 
 describe('모임 화면(COM-1)', () => {
+  // 새 크롬은 scrollIntoView가 Promise를 돌려준다. 이것이 effect의 치우기로 넘어가면 화면이 하얘진다
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = (() => Promise.resolve()) as never
+  })
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
@@ -193,6 +197,9 @@ describe('모임 화면(COM-1)', () => {
     fireEvent.click(on)
     await waitFor(() => expect(last(calls).url).toBe('/community/settings/cm_open'))
     expect(last(calls).body).toEqual({ value: 1, reason: '시범', confirm: true, legal: true })
+    // 저장 뒤 고치는 칸만 닫히고 화면은 그대로
+    await waitFor(() => expect(screen.queryByLabelText('모임 열기 고치기')).toBeNull())
+    expect(screen.getByLabelText('스위치')).toBeTruthy()
   })
 
   it('UT-CMA8-03 단계가 정한 값과 따로 고친 값을 나눠 보이고, 단계를 올릴 때는 법률 검토 확인이 있어야 한다', async () => {

@@ -57,6 +57,8 @@ function Stack(props: { from: CmPage[] }) {
 type Who = { how?: string; from?: CmPage[]; conds?: [string, string][]; kids?: number; born?: number }
 export async function start(w: Who = {}): Promise<{ api: Demo; ctx: Ctx; me: string; cared: string[] }> {
   noteSwitches({ cond_pick: true, community: true })
+  // 새 웹뷰는 scrollIntoView가 Promise를 돌려준다. 이것이 effect의 치우기로 넘어가면 화면이 하얘진다
+  Element.prototype.scrollIntoView = (() => Promise.resolve()) as never
   resetUnread()
   localStorage.removeItem('dana.cmNames')
   localStorage.removeItem('dana.cmLightOff')

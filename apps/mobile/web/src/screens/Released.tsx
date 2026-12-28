@@ -100,6 +100,6 @@ export function MoveExpired(props: { onAgain: () => void; onStart: () => void })
 /** 옮기는 중에 이전 폰에서 '아니요'를 눌러 멈춘 새 폰: 따로 화면을 두지 않고 번호 넣는 화면(O03a)으로 보낸다 */
 export function MoveRefused({ onSeen }: { onSeen: () => void }) {
   const go = useRef(onSeen)
-  useEffect(() => go.current(), [])
+  useEffect(() => void go.current(), [])
   return null
 }
