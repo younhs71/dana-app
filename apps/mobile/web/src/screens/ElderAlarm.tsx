@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { nowDate } from '../app/clock'
+import { releaseBehind } from '../app/alarmGate'
 import { useApp, useRows } from '../app/context'
 import { wasHurt } from '../app/placeWords'
 import { sev } from '../app/time'
@@ -111,6 +112,10 @@ export function ElderPainAlarm(props: { id: string; onClose: () => void; onStill
   useEffect(() => {
     if (done) onClose()
   }, [done, onClose])
+  const shown = Boolean(record)
+  useEffect(() => {
+    if (shown) releaseBehind()
+  }, [shown])
   if (done) return null
   if (!record) return <LockWait onClose={onClose} />
   const answer = async (better: boolean) => {

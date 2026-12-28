@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
+import { releaseBehind } from './app/alarmGate'
 import { AppProvider, ReadFirst, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
 import { demoInvites, offlineInvites, serverInvites } from './data/invites'
@@ -14,7 +15,7 @@ import { memoryStore, nativeStore, type Store } from './data/store'
 import { withChangeLog } from './data/changeLog'
 import { isReload, startOtaLive } from './app/otaLive'
 import { useLeaveLock } from './app/useLeaveLock'
-import { isPainAlarm, useLockAlarm } from './app/useLockAlarm'
+import { isPainAlarm, useLockAlarm, type LockView } from './app/useLockAlarm'
 import { LockWait } from './ui/LockWait'
 import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
@@ -74,6 +75,7 @@ import { setMoving, useMoving } from './data/moving'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { forgetMe, rememberedMe } from './app/myself'
+import { getFor } from './app/personKeys'
 import { askMoved, askReleased, releasedSeen } from './app/releasedPhone'
 import { startUp, wakeServer } from './app/startup'
 import { clearRevoked, isRevoked, markRevoked, movedAway, onRevoked, releasedWhy, sweepReleased } from './data/revoked'
@@ -163,18 +165,23 @@ const CHAT: Route[] = [...HOME, { tab: 'C7' }]
 export function Shell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
   const app = useApp()
   const mine = app.everybody.find((p) => p.id === app.me)
-  const kid = Boolean(mine && mine.relation === 'child' && mine.phone_kind === 'child')
+  // 사람 줄을 아직 못 읽었으면(막 켠 때) 아이 화면을 연 적이 있는 폰인지로 본다 → 큰 화면이 먼저 비치지 않게
+  const kid = mine
+    ? mine.relation === 'child' && mine.phone_kind === 'child'
+    : Boolean(app.me && getFor('dana.kidIntro', app.me))
+  // B3 N2 · K2L: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
+  const lock = useLockAlarm(!kid)
   // 움직임 기본값: 아이 폰은 신나게, 13세 이하 · 어르신(설정 elder_from_age)은 차분하게(person.motion), 설정에서 바꾸면 그 값
   useEffect(() => setPersonMotion(mine?.motion as string | undefined, kid), [mine?.motion, kid])
   usePersonLook() // D-B6-05: 보호자가 바꾼 글자 크기 · 크게 보기를 이 폰에
   // 아이 폰: 이 폰의 사람이 아이(아이 폰)면 아이 화면만(탭·설정 없음)
-  if (mine && mine.relation === 'child' && mine.phone_kind === 'child')
+  if (kid)
     return (
       <div className="kid">
-        <KidShell />
+        <KidShell lock={lock} />
       </div>
     )
-  return <AdultShell {...props} />
+  return <AdultShell {...props} lock={lock} />
 }
 
 /**
@@ -201,7 +208,7 @@ function useScrollPerScreen(route: object, depth: number) {
   }, [route, depth])
 }
 
-function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: string }) {
+function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: string; lock: LockView }) {
   const app = useApp()
   // 첫 화면은 홈(희성님 12/27). 새 폰으로 옮긴 뒤 기록을 받는 중이면 받기 줄이 있는 대화 목록.
   // 준비 완료(O10)의 '고치기 ›'로 시작하면 그 화면을, 초대 링크로 들어와 쓰던 기록을 불러왔으면 그 초대를 위에 연다
@@ -305,8 +312,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     document.addEventListener('visibilitychange', take)
     return () => document.removeEventListener('visibilitychange', take)
   }, [])
-  // B3 N2: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
-  const { lockOcc, addLock, closeLock } = useLockAlarm()
+  const { lockOcc, addLock, closeLock } = props.lock
+  // 알람 화면을 닫으면(뜨기 전에 껐어도) 뒤 화면이 다시 읽는다
+  useEffect(() => (lockOcc ? releaseBehind : undefined), [lockOcc])
   useEffect(() => {
     // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 폰이 넘길 것을 화면이 대신 받는다
     if (Capacitor.isNativePlatform() || !/[?&]demo\b/.test(window.location.search)) return

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useState } from 'react'
+import { holdBehind } from './alarmGate'
 import { now } from './clock'
 import { takeLockAlarm } from './phoneOpen'
 
@@ -8,6 +9,15 @@ export interface LockAlarm {
   id: string
   at: number
 }
+
+/** 지금 띄울 알람과 닫기 */
+export interface LockView {
+  lockOcc: string | null
+  addLock: (id: string) => void
+  closeLock: () => void
+}
+
+export const NO_LOCK: LockView = { lockOcc: null, addLock: () => undefined, closeLock: () => undefined }
 
 /** 약 알람이 막 뜬 동안은 화면을 바꾸지 않는다(누르려던 단추가 다른 알람의 단추가 되지 않게) */
 export const HOLD_MS = 60_000
@@ -30,12 +40,11 @@ export function addAlarm(list: LockAlarm[], id: string, at: number): LockAlarm[]
  * 폰이 새 인텐트 때마다 보내는 'danaLink'에서도 가져온다(옛 APK는 이 신호가 없어 전처럼)
  * 폰이 앱을 다시 띄우지 않고 위쪽 알림만 내는 때가 있어, 울릴 때마다 'danaRing'도 보낸다 →
  * 알람 화면이 떠 있을 때만 받는다(앱을 쓰는 중이면 위쪽 알림으로만)
+ * 폰은 회차를 한 번만 건넨다 → 아이 화면 · 큰 화면이 바뀌어도 잃지 않게 그 바깥(Shell) 한 곳에서만 부른다
+ * [alone] 알람 화면이 뜰 때까지 뒤 화면의 읽기를 세운다(알람 화면이 다른 줄로 읽는 큰 화면에서만)
  */
-export function useLockAlarm(first: () => string | null = () => null) {
-  const [list, setList] = useState<LockAlarm[]>(() => {
-    const id = first()
-    return id ? [{ id, at: now() }] : []
-  })
+export function useLockAlarm(alone = false): LockView {
+  const [list, setList] = useState<LockAlarm[]>([])
   const add = useCallback((id: string) => setList((l) => addAlarm(l, id, now())), [])
   const lockOcc = list[0]?.id ?? null
   // 닫기는 두 번 불릴 수 있다(누름 · 답함 확인) → 그 화면의 알람일 때만 넘긴다
@@ -43,7 +52,11 @@ export function useLockAlarm(first: () => string | null = () => null) {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     // 새 인텐트는 화면이 '보임'이 되기 전에 올 수 있다 → 이 신호에서는 보이는지 따지지 않는다
-    const take = () => void takeLockAlarm().then((id) => id && add(id))
+    const take = () => {
+      const asked = takeLockAlarm()
+      if (alone) holdBehind(asked)
+      void asked.then((id) => id && add(id))
+    }
     const back = () => {
       if (document.visibilityState !== 'hidden') take()
     }
@@ -60,6 +73,6 @@ export function useLockAlarm(first: () => string | null = () => null) {
       window.removeEventListener('danaLink', take)
       window.removeEventListener('danaRing', ring)
     }
-  }, [add])
+  }, [add, alone])
   return { lockOcc, addLock: add, closeLock }
 }

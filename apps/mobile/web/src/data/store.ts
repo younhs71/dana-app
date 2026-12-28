@@ -1,5 +1,6 @@
 import { noteLost } from './lost'
 import { appFeatures } from './localPrefs'
+import { alarmGate } from '../app/alarmGate'
 import { noteMoving } from './moving'
 import { dayOff } from './holidays'
 import { occurrenceId } from './uuid5'
@@ -90,29 +91,43 @@ const reading = new Map<string, Promise<Dose[]>>()
 const lane = (first: boolean) => (first ? { first } : {})
 
 async function readDoses(date: string | undefined, personId: string | undefined, first: boolean): Promise<Dose[]> {
-  const { select } = first ? alarmStore : nativeStore
+  if (!first) await alarmGate()
+  const plan = DanaCore.doses({ date, personId, ...lane(first) })
+  const store = first ? alarmStore : nativeStore
+  // 넷을 한꺼번에 묻는다: 하나씩 기다리면 화면이 바쁜 폰에서 답을 받을 때마다 몇 초씩 늦는다(D-1226-87)
+  const mine = { person_id: personId }
+  const asked = personId
+    ? {
+        med_bundle: store.select('med_bundle', mine, undefined, 1000),
+        dose_schedule: store.select('dose_schedule', mine, undefined, 1000),
+        dose_occurrence: store.select('dose_occurrence', { ...mine, local_date: date ?? todayIso() }),
+      }
+    : null
+  await Promise.all([plan, ...Object.values(asked ?? {})])
   // 네이티브는 답하지 않은 약의 status·movedAt을 빼고 보낸다 → 화면은 늘 null로 받는다
-  const all = (await DanaCore.doses({ date, personId, ...lane(first) })).doses.map((d) => ({
+  const all = (await plan).doses.map((d) => ({
     ...d,
     status: d.status ?? null,
     movedAt: d.movedAt ?? null,
   }))
   const open = all.filter((d) => d.status === null)
   // D-062: 그만 먹은(보관한) 묶음의 답 없는 회차는 빼기(폰 계산이 묶음 상태를 보지 않는 경우 대비)
-  const bundles = await rowsById(select, 'med_bundle', new Set(open.map((d) => d.bundleId)), personId)
+  const bundles = await rowsById(store, 'med_bundle', new Set(open.map((d) => d.bundleId)), asked?.med_bundle)
   const live = all.filter((d) => d.status !== null || bundles.get(d.bundleId)?.status !== 'ended')
   const waiting = new Set(live.filter((d) => d.status === null).map((d) => d.scheduleId))
-  const schedules = await rowsById(select, 'dose_schedule', waiting, personId)
+  const schedules = await rowsById(store, 'dose_schedule', waiting, asked?.dose_schedule)
   const shown = await fromStart(live, async (id) => [schedules.get(id)].filter((r) => r !== undefined))
-  return personId ? withKept(shown, date ?? todayIso(), personId, select) : shown
+  if (!asked || !personId) return shown
+  const kept: Store['select'] = (table, ...rest) =>
+    table === 'dose_occurrence' ? asked.dose_occurrence : store.select(table, ...rest)
+  return withKept(shown, date ?? todayIso(), personId, kept)
 }
 
-/** 줄마다 따로 읽으면 약이 많은 폰에서 읽을 때마다 줄을 다시 선다 → 셋 이상이면 그 사람 것을 한 번에 */
-async function rowsById(select: Store['select'], table: string, ids: Set<string>, person?: string) {
-  const all = person && ids.size > 2 ? await select(table, { person_id: person }, undefined, 1000) : []
-  const out = new Map(all.map((r) => [String(r.id), r]))
+/** 그 사람 것을 한 번에 읽은 것(asked)에서 찾고, 없을 때만 한 줄씩 */
+async function rowsById(store: Store, table: string, ids: Set<string>, asked?: Promise<Row[]>) {
+  const out = new Map(((await asked) ?? []).map((r) => [String(r.id), r]))
   for (const id of ids) {
-    const row = out.get(id) ?? (await select(table, { id }, undefined, 1))[0]
+    const row = out.get(id) ?? (await store.select(table, { id }, undefined, 1))[0]
     if (row) out.set(id, row)
   }
   return out
@@ -120,6 +135,7 @@ async function rowsById(select: Store['select'], table: string, ids: Set<string>
 
 const native = (first: boolean): Store => ({
   async select(table, where, orderBy, limit) {
+    if (!first) await alarmGate()
     return (await DanaCore.dbSelect({ table, where, orderBy, limit, ...lane(first) })).rows
   },
   async write(table, row, opts) {
