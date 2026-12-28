@@ -102,4 +102,22 @@ describe('D-1226-84: 앞 알람이 화면에 남은 채 다음 알람이 온다'
     })
     expect(r.current.lockOcc).toBe('dose-1')
   })
+
+  it('잠기지 않은 폰: 알람 화면이 떠 있으면 새 약 알람으로 바뀌고, 앱을 쓰는 중이면 뜨지 않는다', async () => {
+    const r = await open('dose-1')
+    // Capacitor는 넘긴 값을 이벤트에 그대로 붙인다
+    const headsUp = (occurrenceId: string) =>
+      act(() => void window.dispatchEvent(Object.assign(new Event('danaRing'), { occurrenceId })))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(HOLD_MS)))
+    headsUp('dose-2')
+    expect(r.current.lockOcc).toBe('dose-2')
+    // 1분 안에 겹치면 앞 화면을 두고 답한 뒤 이어서
+    headsUp('dose-3')
+    expect(r.current.lockOcc).toBe('dose-2')
+    act(() => r.current.closeLock())
+    expect(r.current.lockOcc).toBe('dose-3')
+    act(() => r.current.closeLock())
+    headsUp('dose-4')
+    expect(r.current.lockOcc).toBeNull()
+  })
 })
