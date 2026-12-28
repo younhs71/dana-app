@@ -164,8 +164,10 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
 
     # 오래된 회차는 거슬러 알리지 않는다(설정 키 alert_lookback_hours, 기본 6시간 · S3)
     lookback = timedelta(hours=knobs.value(db, "alert_lookback_hours"))
+    from . import moves
 
-    for pid in people:
+    # 폰을 옮기는 동안은 미룬다(최대 moving_quiet_minutes). 지나도 기록이 없으면 그때 알린다
+    for pid in people - moves.quiet_people(db, now):
         if not consent_ok(db, pid):  # 동의를 거둔 사람: 기록이 오지 않으니 '기록 없음'도 보내지 않는다
             continue
         tz = _zone(db, pid)

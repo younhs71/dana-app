@@ -5,7 +5,7 @@ import { AppProvider } from '../app/context'
 import { offlineInvites } from '../data/invites'
 import { memoryPeople } from '../data/people'
 import { newId } from '../data/store'
-import { movePending, TRANSFER_ERRORS, TransferError, type Transfers } from '../data/transfers'
+import { movePending, offlineMoves, TRANSFER_ERRORS, TransferError, type Transfers } from '../data/transfers'
 import { ChatList } from '../screens/ChatList'
 import { FamilyList } from '../screens/Settings'
 import { FamilyMove, MoveIn, MoveOut } from '../screens/Transfer'
@@ -19,6 +19,7 @@ import { makeCtx, OFF } from './render'
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const TICKET = { transfer_id: 't', qr: 'dana-transfer:x', code: '508317', expires_at: '2026-12-20T00:10:00Z' }
 const base: Transfers = {
+  moves: offlineMoves,
   create: vi.fn(async () => TICKET),
   forFamily: vi.fn(async () => TICKET),
   claim: vi.fn(async () => ({ person_id: 'p1', role: 'guardian_phone' })),
@@ -54,7 +55,7 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
       { claim },
     )
     expect(screen.getByText(/아이 폰은 보호자 폰 › 연결 관리에서 받아요/)).toBeTruthy()
-    expect(screen.getByText('이전 폰은 로그아웃돼요')).toBeTruthy()
+    expect(screen.getByText('옮기기를 마칠 때까지 이전 폰은 그대로예요')).toBeTruthy()
     code('508317')
     fireEvent.click(screen.getByTestId('O03a-next'))
     await waitFor(() => expect(onDone).toHaveBeenCalled())

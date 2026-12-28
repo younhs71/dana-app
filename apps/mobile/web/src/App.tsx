@@ -68,6 +68,9 @@ import { More, SettingsHub } from './screens/More'
 import { MyMeds } from './screens/MyMeds'
 import { Display } from './screens/Display'
 import { FamilyMove, MoveOut } from './screens/Transfer'
+import { MoveCheck } from './screens/MoveCheck'
+import { MoveQuestion, useMoveAsk } from './screens/MoveAsk'
+import { useMoving } from './data/moving'
 import { Onboarding, type AfterIntro } from './screens/Onboarding'
 import { VisitEdit, VisitHome, VisitSheet } from './screens/Visit'
 import { forgetMe, rememberedMe } from './app/myself'
@@ -347,12 +350,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
   // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만, 알림을 눌러 온 대화방에서는 한 번
   useLeaveLock(Boolean(lockOcc) || Boolean(still))
+  const [moveAsk, closeMoveAsk] = useMoveAsk()
   const free = !symptom && !who && !lockOcc
   const desk = useInviteDesk(!free ? null : 'tab' in route ? 'tab' : route.name === 'room' ? 'room' : null)
   // D-1225-03: 폰 알림을 누르면 그 대화방으로(뒤로 → 대화 목록 → 홈). 아이 폰(K4)은 이 화면을 쓰지 않는다
   useOpenTarget((target) => {
     const to = parseOpen(target, app.me)
     if (!to) return
+    // N5j 새 폰으로 옮길까요 → 첫 화면 위에 O00q가 뜬다
+    if (to === 'move') return setStack(HOME)
     if (to === 'news' || to === 'help') return setStack([...CHAT, { name: to }])
     // D-1226-23: 밤 정리 알림 → 이 폰 사람의 밤 정리(뒤로 → 내 방 → 대화 목록)
     if (to === 'night') {
@@ -416,6 +422,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   if (needUpdate) return <UpdateRequired />
   // X14c 바뀐 약관 다시 동의: 다시 동의가 필요한 판이 게시되면 다음 실행 때 한 번(멈춤 규칙은 파일럿 전, 화면 · API만)
   if (pending && 'tab' in route) return <ConsentFlow doc={pending} onDone={donePending} />
+  // O00q 가족이 새 폰을 연결하고 있다: 적던 것을 덮지 않게 탭 화면에서만, 약 알람이 울리면 알람이 먼저
+  if (moveAsk && 'tab' in route && !lockOcc) return <MoveQuestion ask={moveAsk} onDone={closeMoveAsk} />
   if (desk.page) return desk.page
   // E0 화면 크기 물음은 탭 화면에서만, 약 알람이 울리면 알람이 먼저
   if (askSize && 'tab' in route && !lockOcc) return <ElderStart onPick={(v) => void setLarge(v === 'large')} />
@@ -918,6 +926,7 @@ function Root() {
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
   const [revoked, setRevoked] = useState(isRevoked)
+  const moving = useMoving() // 받았지만 아직 마치지 않은 새 폰 → O03v부터
   const [fresh, setFresh] = useState(resetFresh) // 앱/프로필 초기화를 끝낸 폰 → O00e
   useEffect(() => {
     if (native && !isReload()) DanaCore.webReady().catch(() => undefined)
@@ -978,6 +987,7 @@ function Root() {
   if (!ready) return null
   // 초대를 수락한 새 폰: 확인되는 새 서버가 사람을 이어 줬어도 인트로(기다림 → OGM · OG8)를 마친 뒤에 연다
   const joining = !onboarded && Boolean(waiting()?.intro)
+  const shell = moving ? <MoveCheck /> : <Shell firstTime={onboarded} after={after} link={laterLink} />
   return (
     <AppProvider
       key={ready.me ?? 'new'}
@@ -991,7 +1001,7 @@ function Root() {
     >
       {native && <AppLock />}
       {(ready.me && !joining) || onboarded ? (
-        <Shell firstTime={onboarded} after={after} link={laterLink} />
+        shell
       ) : (
         <Onboarding
           link={ready.link}

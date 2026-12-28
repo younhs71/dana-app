@@ -3,6 +3,7 @@ import { DanaCore, type AccountReason } from '../bridge/core'
 import { getFor, setFor } from '../app/personKeys'
 import { appFeatures } from './localPrefs'
 import { failOf, NeedNetwork } from './people'
+import { twoStep, type Taken } from './transfers'
 
 /**
  * 회원 계정(Google · 카카오, 설계 v4.1 5장 · 9.5절, /v1/identity). 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기.
@@ -70,7 +71,7 @@ export interface Account {
   /** 카카오계정 창에서 비밀번호를 다시 확인한다(reauth일 때만) */
   reauth(): Promise<SignIn>
   /** token: 다시 확인한 토큰(reauth) */
-  restore(ticket: string, token?: string): Promise<{ person_id: string; role: string }>
+  restore(ticket: string, token?: string): Promise<Taken>
 }
 
 /**
@@ -182,7 +183,12 @@ export function serverAccount(call: Call): Account {
       const r = await DanaCore.kakaoReauth().catch(() => ({ idToken: null, reason: 'error' as const }))
       return r.idToken ? { token: r.idToken, reason: null } : { token: null, reason: r.reason ?? 'error' }
     },
-    restore: (ticket, id_token) => send('POST', '/v1/identity/restore', { ticket, ...(id_token ? { id_token } : {}) }),
+    restore: async (ticket, id_token) =>
+      send('POST', '/v1/identity/restore', {
+        ticket,
+        ...(id_token ? { id_token } : {}),
+        ...((await twoStep()) ? { two_step: true } : {}),
+      }),
   }
 }
 

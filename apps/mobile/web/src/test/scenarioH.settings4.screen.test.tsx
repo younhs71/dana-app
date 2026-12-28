@@ -5,7 +5,7 @@ import { CONSENT_TEXT_VERSION, memoryPeople } from '../data/people'
 import { newId } from '../data/store'
 import { AppProvider } from '../app/context'
 import { offlineInvites } from '../data/invites'
-import type { Transfers } from '../data/transfers'
+import { offlineTransfers, type Transfers } from '../data/transfers'
 import type { InfoFocus } from '../screens/Profile'
 import { FamilyList, MyInfo } from '../screens/Settings'
 import { MoveOut } from '../screens/Transfer'
@@ -219,7 +219,7 @@ describe('X7t 새 폰으로 옮기기(예전 폰)', () => {
         store={ctx.store}
         people={memoryPeople(ctx.store, ctx.me)}
         invites={offlineInvites}
-        transfers={{ create, forFamily: create, claim: vi.fn() } as unknown as Transfers}
+        transfers={{ ...offlineTransfers, create, forFamily: create, claim: vi.fn() } as unknown as Transfers}
         me={me}
         person={me}
       >

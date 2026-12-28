@@ -233,6 +233,16 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("handover_retry_days", "reauth_minutes"),
     ),
+    "moves": (
+        "새 폰으로 옮기는 동안",
+        "새 폰에서 마치는 기한(지나면 새 폰에 받은 것을 지움), 가족이 연결할 때 이전 폰의 허락을 기다리는 시간, "
+        "이전 폰을 쓸 수 없다고 할 수 있을 때까지, 옮기는 동안 '기록 없음' 알림을 미루는 시간",
+        "O03v · O03w · X3w",
+        "no",
+        "security",
+        "server",
+        ("move_finish_hours", "move_ask_minutes", "move_ask_wait_minutes", "moving_quiet_minutes"),
+    ),
     "tick": ("tick 주기", "서버 주기 작업(알림 · 밤 마감) 간격", "서버(조회만)", "no", "ops", "server", ()),
 }
 
@@ -280,6 +290,10 @@ def _setting_value(db: Session, key: str) -> str:
             f" · {kv('care_horizon_days')}일 앞까지 걸어 둠"
         ),
         "handover": f"{kv('handover_retry_days')}일 다시 올려 봄 · 다시 확인 {kv('reauth_minutes')}분",
+        "moves": (
+            f"{kv('move_finish_hours')}시간 안에 마침 · 허락 {kv('move_ask_minutes')}분"
+            f"({kv('move_ask_wait_minutes')}분 뒤 가족이 이어 줌) · 가족 알림 {kv('moving_quiet_minutes')}분 미룸"
+        ),
         "phone_keep": f"{kv('phone_keep_days')}일",
         "alert_timing": (
             f"약 시각부터 {kv('on_time_window_min')}분 안 · {kv('alert_lookback_hours')}시간 지난 약은 안 알림"

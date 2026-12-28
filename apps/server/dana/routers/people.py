@@ -440,7 +440,12 @@ def person_phones(person_id: uuid.UUID, actor: Actor = Depends(current_actor), d
         raise errors.fail(errors.FORBIDDEN)
     dev = (
         db.query(Device)
-        .filter(Device.person_id == str(person_id), Device.role == "patient_phone", Device.revoked_at.is_(None))
+        .filter(
+            Device.person_id == str(person_id),
+            Device.role == "patient_phone",
+            Device.revoked_at.is_(None),
+            Device.moving_until.is_(None),
+        )
         .order_by(Device.created_at.desc())
         .first()
     )

@@ -68,10 +68,18 @@ class Device(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # F-03: 왜 풀렸나 admin(운영자) / transfer(새 폰으로 옮김) / erase(모두 지우기) /
-    # account(Google 계정으로 새 폰이 이어받음, 0057). 풀린 폰은 DEV0003을 받는다
+    # account(Google 계정으로 새 폰이 이어받음, 0057) /
+    # expired(옮기기를 마치지 않은 새 폰, 0080). 풀린 폰은 DEV0003을 받는다
     revoke_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # 0070: 이어받아 풀린 폰이 안 보낸 기록을 마지막으로 다 올린 때. 채워지면 더 받지 않는다(handover.py)
     handover_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0080: 옮기는 중인 새 폰(받기만 됨)의 마칠 기한. 마치면 비운다. 기한이 지나 풀린 폰은 값이 남는다(moves.py)
+    moving_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0080: 폰이 알려 준 약 알람 상태. 알림 허락 · 정확한 시각 · 다음 알림이 걸렸나(걸 약이 없으면 비움) · 본 때
+    notify_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    exact_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    alarm_next_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    alarm_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 앱이 보내는 판 머리글(X-Dana-App) 그대로. 누가 어느 판을 쓰는지 운영 확인용
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # O03r '이전 폰' 이름의 바탕: User-Agent의 기종 코드(0062, 사람이 지은 이름 아님)
@@ -561,7 +569,7 @@ class Transfer(Base):
     method: Mapped[str | None] = mapped_column(String(10), nullable=True)
     token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     code_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
-    # open / used / cancelled(새 번호를 받으면 앞 번호) / expired
+    # open / received(새 폰이 받음, 마치기 전) / used / cancelled(새 번호를 받으면 앞 번호) / failed / expired
     status: Mapped[str] = mapped_column(String(10), default="open")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -577,6 +585,16 @@ class Transfer(Base):
     review_needed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     reviewed_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("admin_user.id"), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0080 두 단계 옮기기(moves.py): 새 폰이 받은 때 · 이전 폰이 번호를 만들 때 센 개수 · 멈춘 단계와 까닭
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    count_json: Mapped[dict[str, int] | None] = mapped_column(_json(), nullable=True)
+    # receive / count / alarm / finish · expired / mismatch / network / cancelled
+    fail_step: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    fail_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # 0080 이전 폰의 허락(가족이 어른의 새 폰을 연결할 때): 물은 때 · 허락한 때 · old_phone / family(허락 없이)
+    asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    allowed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    allowed_how: Mapped[str | None] = mapped_column(String(10), nullable=True)
     # 0048 공통 4열
     updated_at: Mapped[datetime] = _updated_at()
     created_by: Mapped[str | None] = _created_by()

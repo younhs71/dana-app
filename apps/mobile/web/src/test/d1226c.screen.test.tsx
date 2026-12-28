@@ -182,7 +182,7 @@ describe('D-1226-47 새 폰 옮긴 뒤 이미 켜진 허락은 다시 묻지 않
     ctx.store.alarmStatus = async () => ({ notifications: true, exactAlarm: true, fullScreen: false })
     ctx.store.requestPermission = async (k) => void asked.push(k)
     const app = { store: ctx.store, bump: () => undefined, setMe: () => undefined, setPerson: () => undefined }
-    await arrive(app as never, me)
+    await arrive(app as never, { person_id: me, role: 'patient_phone' })
     expect(asked).toEqual(['fullScreen'])
   })
 })

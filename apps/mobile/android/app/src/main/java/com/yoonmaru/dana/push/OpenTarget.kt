@@ -16,7 +16,7 @@ import com.yoonmaru.dana.sync.LocalStore
  * - 누르면: MainActivity가 화면(window.__danaOpen)에 갈 곳을 건넨다
  * - 앱에서 이미 읽었으면: 앱을 나갈 때 그 알림을 거둔다(폰 아이콘 숫자 = 남은 알림 수)
  * 갈 곳: room:{사람 id} · room:me(이 폰 사람) · night(밤 정리 S8, D-1226-23) · news(다나 소식) · help(도움·문의)
- * · club:{알림 번호}(같은 병 모임, COM-6)
+ * · club:{알림 번호}(같은 병 모임, COM-6) · move(새 폰으로 옮길까요, WDR-2)
  */
 object OpenTarget {
     const val EXTRA = "dana.open"
@@ -25,7 +25,10 @@ object OpenTarget {
     const val NEWS = "news"
     const val HELP = "help"
     const val NIGHT = "night"
-    private val SHAPE = Regex("^(room:[A-Za-z0-9-]{2,64}|club:[0-9a-f-]{36}|night|news|help)$")
+
+    /** 새 폰으로 옮길까요(O00q) */
+    const val MOVE = "move"
+    private val SHAPE = Regex("^(room:[A-Za-z0-9-]{2,64}|club:[0-9a-f-]{36}|night|news|help|move)$")
 
     fun room(person: String) = "room:$person"
 

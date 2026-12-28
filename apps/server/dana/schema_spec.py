@@ -160,7 +160,7 @@ TABLES = [
             ("revoked_at", "토큰 폐기 시각", "timestamptz", False, "null", "", "-", "PR #1"),
             (
                 "revoke_reason",
-                "해제 이유 admin/transfer/erase/account",
+                "해제 이유 admin/transfer/erase/account/expired",
                 "text",
                 False,
                 "null",

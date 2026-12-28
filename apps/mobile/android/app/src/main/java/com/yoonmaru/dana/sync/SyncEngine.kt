@@ -46,11 +46,19 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
             TokenLoss.Action.SWITCH -> d.wipeKeepOutbox()
             TokenLoss.Action.RUN -> Unit
         }
+        // WDR-2: 옮기는 중인 새 폰인가. 사람을 적기 전에 적어야 그 사이 알람이 걸리지 않는다
+        val moving = meJson.optBoolean("moving")
+        MoveState.note(d, moving)
         d.metaPut(LocalStore.META_ME, serverMe!!)
         d.metaPut(LocalStore.META_DEVICE, meJson.getString("device_id"))
         // D-073: 보내기가 실패해도(서버 오류 · 기다리는 줄) 받기는 한다 — 가족 · 권한 바뀜이 늦지 않게
-        val pushed = push()
+        // 옮기는 중이면 받기만 한다(보내면 서버가 거절한다)
+        val pushed = moving || push()
         val pulled = pull()
+        // N5j: 가족이 새 폰을 연결하고 있다고 이전 폰에 묻는다
+        val ask = if (meJson.isNull("move_ask")) null else meJson.optString("move_ask")
+        MoveState.noteAsk(d, ask)
+        runCatching { NewsNotifier.moveAsk(http.context, d, ask) }
         val ok = pushed && pulled
         if (ok) runCatching { Retention.pruneDaily(d) }
         return ok
@@ -280,6 +288,11 @@ class SyncEngine(private val d: DanaDb, private val http: NativeHttp) {
 
     private fun knownPeople(): Set<String> = d.db.query("SELECT id FROM person").use { c ->
         generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet()
+    }
+
+    /** O03v [다시 가져오기]: 개수가 서버와 다르면 처음부터 다시 받는다(받은 줄은 같은 id로 덮는다) */
+    fun fromStart() {
+        d.db.delete("sync_cursor", null, null)
     }
 
     private fun cursor(): Long = d.db.query("SELECT last_seq FROM sync_cursor WHERE scope = 'all'").use { c ->

@@ -95,7 +95,8 @@ object PhoneWipe {
         runCatching { dropFiles(app) }
         if (upload) AlarmScheduler.armKeep(app)
         write(app, state.put("phase", if (upload) UPLOAD else DONE))
-        if (!MainActivity.front) NewsNotifier.released(app, state.optJSONObject("why")?.optString("reason"))
+        val reason = state.optJSONObject("why")?.optString("reason")
+        if (!MainActivity.front && !ReleaseRules.neverRang(reason)) NewsNotifier.released(app, reason)
         Log.i("DanaRelease", "이 폰을 비움(올릴 기록 ${if (upload) d.handoverCount() else 0}줄)")
     }
 

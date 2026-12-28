@@ -26,6 +26,16 @@ export function Ask(props: { kicker?: string; q: ReactNode; why?: ReactNode }) {
   )
 }
 
+/** 여남이가 위, 큰 글자가 아래(O00r · O00t · O00x · O03w · O00q) */
+export function BigHead(props: { q: ReactNode }) {
+  return (
+    <div className="released-head">
+      <img src={emblem} alt="" aria-hidden />
+      <p className="q big">{props.q}</p>
+    </div>
+  )
+}
+
 /** QR 보이기(APP-CMN-11, AQ-06): JS로 만든 SVG. 모서리 3(토큰) */
 export function QrBox(props: { text: string }) {
   const id = useTestId('qr')

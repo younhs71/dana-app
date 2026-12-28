@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { checkTicket, getTransfers, manualStep1, transferAct, type TransferList, type TransferRow } from '../api/a3'
+import {
+  checkTicket,
+  getTransfers,
+  getTransferSummary,
+  manualStep1,
+  transferAct,
+  type TransferList,
+  type TransferRow,
+  type TransferSummary,
+} from '../api/a3'
 import { AdminApiError } from '../api/client'
 import { hm, mdhm, wordOf } from '../data/format'
 import { Link } from '../shell/Link'
@@ -12,8 +21,10 @@ const errWord = (e: unknown, fallback: string) => (e instanceof AdminApiError &&
 const TRANSFER_WORD: Record<TransferRow['status'], string> = {
   pending: '확인 대기',
   open: '진행 중',
+  received: '마치기 전',
   used: '옮김',
   cancelled: '취소',
+  failed: '실패',
   expired: '기한 지남',
 }
 
@@ -101,6 +112,77 @@ export function Transfers({ alias, go }: { alias: string; go: (to: string) => vo
           </section>
         </div>
       )}
+      <Summary go={go} />
+    </>
+  )
+}
+
+/** 모든 가구: 방법마다 몇 번 옮겼고 어디서 멈췄나(FR-PLT-030) */
+function Summary({ go }: { go: (to: string) => void }) {
+  const [sum, setSum] = useState<TransferSummary | null>(null)
+  useEffect(() => {
+    getTransferSummary()
+      .then(setSum)
+      .catch(() => setSum(null))
+  }, [])
+  if (!sum) return null
+  return (
+    <>
+      <section className="a-panel a-panel-8" aria-label="방법별 옮기기">
+        <h2 className="a-h2">모든 가구 · 최근 {sum.days}일 · 방법별</h2>
+        <SortTable
+          rows={sum.methods}
+          cols={[
+            { label: '방식', by: (m) => m.method_word },
+            { label: '옮김', by: (m) => m.done },
+            { label: '마치기 전', by: (m) => m.moving },
+            { label: '실패', by: (m) => m.failed },
+          ]}
+          empty="옮긴 적이 없어요"
+        >
+          {(m, _i, no) => (
+            <tr key={m.method}>
+              {no}
+              <td>{m.method_word}</td>
+              <td>{m.done}</td>
+              <td>{m.moving}</td>
+              <td className={m.failed ? 'a-res is-fail' : undefined}>{m.failed}</td>
+            </tr>
+          )}
+        </SortTable>
+      </section>
+      <section className="a-panel a-panel-8" aria-label="끝까지 가지 못한 옮기기">
+        <h2 className="a-h2">모든 가구 · 끝까지 가지 못한 옮기기</h2>
+        <SortTable
+          rows={sum.stuck}
+          cols={[
+            { label: '때', by: (t) => time(t.at) },
+            { label: '가구', by: (t) => t.household },
+            { label: '방식', by: (t) => t.method_word },
+            { label: '멈춘 단계', by: (t) => t.result },
+          ]}
+          status={(t) => wordOf(TRANSFER_WORD, t.status)}
+          empty="멈춘 것이 없어요"
+        >
+          {(t, _i, no) => (
+            <tr key={t.id}>
+              {no}
+              <td>{mdhm(t.at)}</td>
+              <td className="a-mono">
+                {t.household ? (
+                  <Link className="a-btn-link" to={`/family/${t.household}`} go={go}>
+                    {t.household}
+                  </Link>
+                ) : (
+                  '—'
+                )}
+              </td>
+              <td>{t.method_word}</td>
+              <td className={t.status === 'failed' ? 'a-res is-fail' : 'a-res is-partial'}>{t.result}</td>
+            </tr>
+          )}
+        </SortTable>
+      </section>
     </>
   )
 }

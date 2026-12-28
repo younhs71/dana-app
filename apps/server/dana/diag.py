@@ -32,11 +32,13 @@ COLS: dict[str, str] = {
     "person": "id relation phone_kind time_zone created_at created_by updated_at deleted_at",
     "care_link": "id person_id guardian_id permission created_at updated_at updated_by deleted_at",
     "device": "id person_id role app_version phone_model last_seen_at last_pull_seq last_pull_at code_fail_count "
-    "created_at revoked_at revoke_reason handover_done_at",
+    "created_at revoked_at revoke_reason handover_done_at moving_until notify_ok exact_ok alarm_next_ok "
+    "alarm_checked_at",
     "invite": "id person_id kind role permission via status link_expires_at code_expires_at opened_at used_at "
     "used_device accepted_person accepted_provider confirmed_at alert_mode other_person pick_person kept_person "
     "created_by created_at updated_at updated_device deleted_at",
-    "transfer": "id person_id from_device_id to_device_id method status expires_at used_at created_at",
+    "transfer": "id person_id from_device_id to_device_id method status expires_at used_at received_at fail_step "
+    "fail_code asked_at allowed_at allowed_how created_at",
     "consent": "person_id given_by kind granted method text_version at",
     "account": "id status created_at closed_at",
     "account_identity": "id account_id provider linked_device_id linked_at last_auth_at revoked_at revoke_reason",

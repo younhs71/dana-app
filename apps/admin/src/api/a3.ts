@@ -41,6 +41,10 @@ export type DeviceRow = {
   revoke_word: string | null
   /** 이어받아 풀린 폰이 안 보낸 기록을 다 올린 때 */
   handover_done_at?: string | null
+  /** 옮기는 중인 새 폰이 마칠 기한 */
+  moving_until?: string | null
+  /** 폰이 알려 준 약 알림 상태. null = 아직 알려 주지 않음(옛 앱) · next null = 걸 약이 없음 */
+  alarm?: { push: boolean; notify: boolean | null; exact: boolean | null; next: boolean | null; at: string | null }
   lagging: boolean
 }
 
@@ -78,12 +82,12 @@ export type Step = { by: string | null; at: string | null }
 export type TransferRow = {
   id: string
   at: string | null
-  method: 'qr' | 'code' | 'manual'
+  method: 'qr' | 'code' | 'manual' | 'family' | 'account'
   method_word: string
   person: string
   from_device: string | null
   to_device: string | null
-  status: 'pending' | 'open' | 'used' | 'cancelled' | 'expired'
+  status: 'pending' | 'open' | 'received' | 'used' | 'cancelled' | 'failed' | 'expired'
   result: string
   ref_ticket: string | null
   step1: Step | null
@@ -111,6 +115,13 @@ export const revokeDevice = (deviceId: string, reason: string) =>
   post<{ device_id: string; revoked: boolean }>(`/devices/${enc(deviceId)}/revoke`, { reason })
 
 export const getTransfers = (alias: string) => call<TransferList>(`/households/${enc(alias)}/transfers`)
+/** 모든 가구, 최근 며칠: 방법마다 옮김 · 옮기는 중 · 실패와 끝까지 가지 못한 것 */
+export type TransferSummary = {
+  days: number
+  methods: { method: string; method_word: string; done: number; moving: number; failed: number }[]
+  stuck: (TransferRow & { household: string | null })[]
+}
+export const getTransferSummary = () => call<TransferSummary>('/transfers/summary')
 export const checkTicket = (alias: string, ref_ticket: string, person_id: string) =>
   post<{ household_ok: boolean; permission_ok: boolean; sender: string | null }>(
     `/households/${enc(alias)}/transfers/check`,

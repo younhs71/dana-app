@@ -1108,3 +1108,32 @@
   color: var(--accent);
   white-space: nowrap;
 }
+/* O03v 옮긴 뒤 확인(명세 v4.106): 가져온 개수 · 알림 확인 줄 */
+.intro .move-got {
+  margin: 0;
+  padding: 14px 16px;
+  list-style: none;
+}
+.move-got li {
+  display: flex;
+  gap: var(--s-2);
+  line-height: var(--lh);
+}
+.move-got li + li {
+  margin-top: 6px;
+}
+.move-got li::before {
+  content: '✓';
+  color: var(--ok);
+  font-weight: var(--w-heavy);
+}
+.move-ok {
+  color: var(--ok);
+  font-weight: var(--w-heavy);
+}
+.move-sec {
+  margin: 0 var(--s-1);
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+}

@@ -51,7 +51,7 @@ export async function takeOver(app: App, rec: FoundRecord, again?: () => Promise
     out = await app.account.restore(fresh.ticket, sure)
   }
   noteAccount(out.person_id, true, rec.provider)
-  await arrive(app, out.person_id)
+  await arrive(app, out)
 }
 
 /**

@@ -24,7 +24,7 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, handover, history, kakao_oidc, knobs, people, phone_model, rows
+from . import crypto, errors, handover, history, kakao_oidc, knobs, moves, people, phone_model, rows
 from . import schema_spec as spec
 from .access import Actor, bypass, set_session
 from .config import settings
@@ -205,7 +205,8 @@ def _alive(db: Session, person_id: str) -> bool:
 
 def _last_device(db: Session, person_id: str, *, live: bool) -> Device | None:
     q = sa.select(Device).where(Device.person_id == person_id, Device.role.is_not(None))
-    q = q.where(~Device.token_hash.startswith("server-"))
+    # 옮기는 중이거나 마치지 않고 접은 새 폰은 '쓰던 폰'이 아니다
+    q = q.where(~Device.token_hash.startswith("server-"), Device.moving_until.is_(None))
     if live:
         q = q.where(Device.revoked_at.is_(None))
     return db.scalar(q.order_by(Device.created_at.desc()).limit(1))
@@ -557,11 +558,12 @@ def preview(
 
 
 def restore(
-    db: Session, actor: Actor, device: Device, ticket: str, id_token: str | None = None
+    db: Session, actor: Actor, device: Device, ticket: str, id_token: str | None = None, *, two_step: bool = False
 ) -> tuple[dict, list[tuple[str, str]]]:
     """POST /v1/identity/restore: 표 확인 → 이 폰을 그 사람 · 역할로 잇고 같은 역할의 예전 폰은 푼다.
     이후는 옮기기와 같다(폰이 pull · 허락 · 알람 다시 걸기).
     reauth로 받은 표면 카카오를 다시 확인한 id_token을 함께 보낸다(FR-PLT-020, 아니면 IDN0008).
+    two_step(WDR-2): 다른 폰이면 받기만 하고 [옮기기 마치기]까지 이전 폰을 그대로 둔다. 같은 폰을 다시 깐 것이면 바로.
     (답, 커밋 뒤 신호 보낼 이전 폰)을 돌려준다"""
     now = rows.now()
     t = db.scalar(
@@ -602,6 +604,7 @@ def restore(
             Device.person_id == pid,
             Device.role == role,
             Device.revoked_at.is_(None),
+            Device.moving_until.is_(None),
             Device.id != str(device.id),
             ~Device.token_hash.startswith("server-"),
         )
@@ -609,11 +612,16 @@ def restore(
     src = db.get(Device, t.from_device_id) if t.from_device_id else (olds[0] if olds else None)
     if src is not None:
         _copy_setting(db, str(src.id), str(device.id), pid)
+    if ident is not None:
+        ident.last_auth_at = now
+    if two_step and not same and not me:
+        phones = moves.begin(db, device, t, now)
+        history.trace(db, f"identity:{ap.account_id}", "identity_restore", device_id=actor.device_id, ref="0")
+        return {"person_id": pid, "role": role, "released": 0, "moving": True}, phones
+    moves.fold_others(db, device, pid, now)
     phones = handover.release(db, list(olds), "account", now)
     t.status = "used"
     t.used_at = now
-    if ident is not None:
-        ident.last_auth_at = now
     if not same:  # 앱을 다시 깐 같은 폰은 '새 폰'이 아니다
         handover.family_line(db, pid, str(device.id), str(t.id))
     history.trace(db, f"identity:{ap.account_id}", "identity_restore", device_id=actor.device_id, ref=f"{len(olds)}")

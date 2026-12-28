@@ -8,8 +8,13 @@ import { knownAccount, type Provider } from './account'
 import { clearPhoneKeys, resetHolding } from './resetMark'
 
 export type Released = {
-  /** transfer 번호 · QR로 옮김 / account 계정으로 이어받음 / erase 탈퇴 / guardian · idle · admin / unknown */
+  /**
+   * transfer 번호 · QR로 옮김 / account 계정으로 이어받음 / erase 탈퇴 / guardian · idle · admin / unknown /
+   * 마치지 않은 새 폰(WDR-2): expired 기한이 지남 · refused 이전 폰에서 멈춤
+   */
   reason?: string
+  /** 옮기기 화면(X7t)을 켜 둔 채 끝났다 → O00t */
+  watching?: boolean
   at?: string | null
   new_phone?: string | null
   /** 이 폰의 사람이 가입한 쪽(비밀번호 안내 줄) */
@@ -38,6 +43,12 @@ export function releasedWhy(): Released {
   }
 }
 
+let watching = false
+/** X7t를 보고 있는 동안 켠다 */
+export function watchMove(on: boolean): void {
+  watching = on
+}
+
 /** 서버 답(DEV0003)의 까닭을 함께 적는다. 이미 까닭을 적었으면 그대로 둔다 */
 export function markRevoked(answer?: Record<string, unknown> | null): void {
   if (resetHolding()) return // 스스로 초기화한 폰을 비우는 중(X7e2) — O00r가 아니라 O00e로 연다
@@ -49,6 +60,7 @@ export function markRevoked(answer?: Record<string, unknown> | null): void {
     at: text('revoked_at'),
     new_phone: text('new_phone'),
     provider: knownAccount(rememberedMe())?.provider,
+    ...(watching ? { watching } : {}),
   }
   try {
     localStorage.setItem(KEY, why.reason ? JSON.stringify(why) : '1')

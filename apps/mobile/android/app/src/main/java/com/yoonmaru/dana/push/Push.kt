@@ -10,6 +10,7 @@ import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.net.TokenStore
 import com.yoonmaru.dana.sync.LocalStore
+import com.yoonmaru.dana.sync.MoveState
 import org.json.JSONObject
 
 /**
@@ -58,6 +59,8 @@ object Push {
 
     fun send(context: Context, token: String) {
         runCatching {
+            // 옮기는 중인 새 폰은 아직 이 사람의 폰이 아니다. 마친 뒤 동기화가 다시 부른다
+            if (MoveState.moving(DanaDb.get(context))) return
             val who = who(context, DanaDb.get(context).metaGet(LocalStore.META_ME))
             val r = NativeHttp(context).authed("POST", "/v1/devices/push", JSONObject().put("token", token).toString())
             // 보내는 사이 사람이 바뀌었으면 앞사람 이름으로 남아 다음 동기화 때 다시 보낸다

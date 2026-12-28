@@ -62,7 +62,9 @@ import {
 import { shareText } from '../data/shareText'
 import { accountMessage, KeepHere, takeOver } from './Account'
 import { MoveNotice } from './MoveNotice'
-import { ReleasedPhone } from './Released'
+import { MoveExpired, MoveRefused, ReleasedPhone } from './Released'
+import { moveWait } from '../data/moving'
+import { MOVE_REFUSED } from '../data/transfers'
 import type { Released } from '../data/revoked'
 
 /**
@@ -212,9 +214,14 @@ export function Onboarding(props: {
               ? 'O00e'
               : props.revoked
                 ? 'O00r'
-                : 'O00',
+                : moveWait()
+                  ? 'O03a' // 이전 폰의 허락을 기다리던 폰(O03w)
+                  : 'O00',
   )
-  const [trail, setTrail] = useState<Step[]>(!adding && !props.link && props.lost ? ['O03'] : [])
+  const [trail, setTrail] = useState<Step[]>(
+    adding || props.link ? [] : props.lost ? ['O03'] : step === 'O03a' ? ['O03', 'O03g'] : [],
+  )
+  const [moveNote, setMoveNote] = useState('') // 이전 폰에서 멈춰 돌아온 새 폰(O03a의 한 줄)
   // 첫 화면을 연 뒤에야 풀린 폰인 것을 알았으면(뒤에서 이미 비워진 폰) 아직 시작하지 않은 동안만 까닭 화면으로
   const [told, setTold] = useState(false) // 까닭 화면에서 [확인]을 누름
   if (props.revoked && !told && step === 'O00') setStepRaw(erased(props.revoked) ? 'O00e' : 'O00r')
@@ -791,17 +798,27 @@ export function Onboarding(props: {
 
   function body() {
     switch (step) {
-      case 'O00r':
-        return (
-          <ReleasedPhone
-            why={typeof props.revoked === 'object' ? props.revoked : {}}
-            onDone={() => {
-              setTold(true)
-              props.onRestart?.()
-              setStepRaw('O00')
-            }}
-          />
-        )
+      case 'O00r': {
+        const why = typeof props.revoked === 'object' ? props.revoked : {}
+        const leave = (to: Step, from: Step[] = []) => {
+          setTold(true)
+          props.onRestart?.()
+          setTrail(from)
+          setStepRaw(to)
+        }
+        if (why.reason === 'expired')
+          return <MoveExpired onAgain={() => leave('O03g', ['O03'])} onStart={() => leave('O00')} />
+        if (why.reason === 'refused')
+          return (
+            <MoveRefused
+              onSeen={() => {
+                setMoveNote(MOVE_REFUSED)
+                leave('O03a', ['O03', 'O03g'])
+              }}
+            />
+          )
+        return <ReleasedPhone why={why} onDone={() => leave('O00')} />
+      }
       case 'O00':
       case 'O00e':
         return (
@@ -1107,7 +1124,7 @@ export function Onboarding(props: {
       case 'O03r2g':
         return found && <MoveNotice rec={found} card onKeep={() => loadRecord(found)} onCancel={dropFound} />
       case 'O03a':
-        return <MoveIn onBack={back} noOld={() => go('O03b')} onDone={() => props.onDone()} />
+        return <MoveIn onBack={back} noOld={() => go('O03b')} onDone={() => props.onDone()} note={moveNote} />
       case 'O03b':
         return (
           <Screen

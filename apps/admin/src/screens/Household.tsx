@@ -13,6 +13,22 @@ import { Link } from '../shell/Link'
 import { Reason } from '../shell/Reason'
 import { SortTable, time } from '../shell/SortTable'
 
+/** 약 알림이 울릴 수 있는 폰인가: 알림 주소 · 알림 허락 · 정확한 시각 · 다음 알림 예약(폰이 알려 준 값) */
+function alarmWord(d: DeviceRow): { ok: boolean | null; text: string } {
+  const a = d.alarm
+  if (d.revoked || !a) return { ok: null, text: '—' }
+  if (d.moving_until) return { ok: null, text: `옮기는 중 · 기한 ${mdhm(d.moving_until)}` }
+  if (!a.at) return { ok: null, text: a.push ? '주소 있음 · 나머지 미확인(옛 앱)' : '주소 없음 · 나머지 미확인(옛 앱)' }
+  const off = [
+    a.push ? '' : '주소 없음',
+    a.notify ? '' : '알림 꺼짐',
+    a.exact ? '' : '정확한 시각 꺼짐',
+    a.next === false ? '예약 안 됨' : '',
+  ].filter(Boolean)
+  const text = off.length ? off.join(' · ') : a.next === null ? '정상 · 걸 약 없음' : '정상 · 다음 알림 예약됨'
+  return { ok: off.length === 0, text }
+}
+
 /** 찾기 칸(가구 ID · 기기 ID · 문의번호). 엔터로 찾고, 하나면 바로 그 가구로 간다 */
 function Search({ initial, go }: { initial: string; go: (to: string) => void }) {
   const [q, setQ] = useState(initial)
@@ -226,6 +242,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
             { label: '마지막으로 받아 감', by: (d) => time(d.last_pull_at) },
             { label: '폰 대기열', by: (d) => (d.revoked ? null : d.queue) },
             { label: '최근 푸시', by: (d) => pushWord(d) },
+            { label: '약 알림 상태', by: (d) => alarmWord(d).text },
             { label: '' },
           ]}
           status={(d) => (d.revoked ? '해제됨' : d.lagging ? '받아 가지 않음' : '정상')}
@@ -243,6 +260,7 @@ export function Household({ alias, go }: { alias: string; go: (to: string) => vo
               </td>
               <td className="a-mute-cell">{d.revoked ? '—' : d.queue}</td>
               <td>{pushWord(d)}</td>
+              <td className={alarmWord(d).ok === false ? 'a-res is-fail' : undefined}>{alarmWord(d).text}</td>
               <td>
                 {d.revoked ? (
                   <span className="a-mute-cell">

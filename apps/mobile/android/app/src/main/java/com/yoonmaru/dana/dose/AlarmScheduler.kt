@@ -10,6 +10,7 @@ import android.util.Log
 import com.yoonmaru.dana.Knobs
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.sync.MoveState
 import java.time.LocalDate
 
 /**
@@ -58,6 +59,12 @@ object AlarmScheduler {
         val am = context.getSystemService(AlarmManager::class.java)
         // 이 폰의 사람이 없다(지워졌음): 걸어 둔 알람만 거두고 끝
         val me = repo.me ?: return clearAll(context, d, am)
+        // WDR-2: 옮기는 중인 새 폰. 마칠 때까지 약 알람은 이전 폰에서만 울린다
+        // 새벽 다시 걸기만 남긴다: 앱을 안 열어도 기한이 지났는지 서버에 물어 비우게
+        if (MoveState.quiet(d)) {
+            stopAll(context)
+            return scheduleKeep(context, am, repo.zone(me))
+        }
         // 아래에서 실패해도 내일 새벽에 다시 시도하게 '다시 걸기'부터 건다
         scheduleKeep(context, am, repo.zone(me))
         clearAll(context, d, am)
@@ -303,13 +310,57 @@ object AlarmScheduler {
     }
 
     private fun cancel(context: Context, am: AlarmManager, code: Int) {
-        val pi = PendingIntent.getBroadcast(
-            context,
-            code,
-            Intent(context, AlarmReceiver::class.java),
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-        if (pi != null) am.cancel(pi)
+        val pi = pending(context, code) ?: return
+        am.cancel(pi)
+        // 지워야 isSet이 '걸려 있음'으로 읽지 않는다
+        pi.cancel()
+    }
+
+    private fun pending(context: Context, code: Int): PendingIntent? = PendingIntent.getBroadcast(
+        context,
+        code,
+        Intent(context, AlarmReceiver::class.java),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** 그 알람이 폰에 실제로 걸려 있는가 */
+    fun isSet(context: Context, code: Int): Boolean = pending(context, code) != null
+
+    /** 앞으로 7일 안에 울릴 첫 약의 때(걸기 전에도 안다: O03v의 '다음 약 알림') */
+    fun nextPlanned(context: Context, now: Long): Long? {
+        val d = DanaDb.get(context)
+        val repo = DoseRepo(d)
+        val me = repo.me ?: return null
+        val prefs = repo.alarmPrefs()
+        val preMs = LocalPrefs.preMinutes(context, Knobs.load(d)) * 60_000L
+        val today = LocalDate.now(repo.zone(me))
+        return (0..DAYS).firstNotNullOfOrNull { i ->
+            repo.plan(me, today.plusDays(i)).mapNotNull { o ->
+                val st = repo.state(o.id)
+                AlarmRules.mainAt(st?.second ?: o.plannedAtMillis, st?.second, prefs.onTime, preMs)
+                    .takeIf { it > now && AlarmRules.isOpen(st?.first) }
+            }.minOrNull()
+        }
+    }
+
+    /**
+     * WDR-2 [옮기기 마치기]: 이 폰에 알람을 건다. 이전 폰에서 방금 울린 회차를 늦은 알람으로 또 울리지 않게 울린 것으로 적는다
+     */
+    fun takeOver(context: Context) {
+        val d = DanaDb.get(context)
+        val repo = DoseRepo(d)
+        val me = repo.me ?: return
+        val now = System.currentTimeMillis()
+        val prefs = repo.alarmPrefs()
+        val preMs = LocalPrefs.preMinutes(context, Knobs.load(d)) * 60_000L
+        val today = LocalDate.now(repo.zone(me))
+        for (o in listOf(today.minusDays(1), today).flatMap { repo.plan(me, it) }) {
+            val moved = repo.state(o.id)?.second
+            val at = AlarmRules.mainAt(moved ?: o.plannedAtMillis, moved, prefs.onTime, preMs)
+            if (at <= now) markRang(d, o.id, at)
+        }
+        MoveState.arm(d, true)
+        reschedule(context, lateOk = false)
     }
 
     private const val NIGHT_CODE = 7_002

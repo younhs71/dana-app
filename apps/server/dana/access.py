@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import sqlalchemy as sa
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from . import errors
@@ -137,7 +137,10 @@ def load_actor(db: Session, device: Device) -> Actor:
     return Actor(dev, me, kind, allowed)
 
 
-def current_actor(device: Device = Depends(current_device), db: Session = Depends(get_db)) -> Actor:
+def current_actor(request: Request, device: Device = Depends(current_device), db: Session = Depends(get_db)) -> Actor:
+    # 옮기는 중인 새 폰은 받기만 된다: 마치기 전에는 이전 폰이 이 사람의 폰이다(moves.py). 자기 길(/v1/moves)만 연다
+    if device.moving_until is not None and request.method != "GET" and not request.url.path.startswith("/v1/moves"):
+        raise errors.fail(errors.MOVING)
     return load_actor(db, device)
 
 
