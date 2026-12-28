@@ -43,6 +43,10 @@ export function releasedWhy(): Released {
   }
 }
 
+/** 같은 사람이 새 폰으로 옮긴 폰인가(번호 · QR로 / 계정으로) */
+export const movedAway = (why?: { reason?: unknown } | null): boolean =>
+  why?.reason === 'transfer' || why?.reason === 'account'
+
 let watching = false
 /** X7t를 보고 있는 동안 켠다 */
 export function watchMove(on: boolean): void {

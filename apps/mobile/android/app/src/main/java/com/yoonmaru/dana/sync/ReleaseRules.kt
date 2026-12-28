@@ -12,6 +12,9 @@ object ReleaseRules {
 
     fun moved(reason: String?): Boolean = reason in MOVED
 
+    /** 화면에 남은 옛 버튼을 이제야 눌렀나: 새 폰으로 옮겨 비웠고([gone]) 아직 까닭 화면에서 [확인]을 누르지 않은 폰 */
+    fun tooLate(gone: Boolean, reason: String?): Boolean = gone && moved(reason)
+
     /** 화면에 넘길 까닭. 옛 서버의 답이거나 읽지 못하면 까닭을 모르는 것으로 */
     fun why(body: String): JSONObject {
         val o = runCatching { JSONObject(body) }.getOrDefault(JSONObject())

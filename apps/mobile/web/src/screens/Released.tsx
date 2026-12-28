@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { dayTime } from '../app/time'
-import type { Released } from '../data/revoked'
+import { movedAway, type Released } from '../data/revoked'
 import { BigHead } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
 import { AlbumAsk, AlbumRows, useAlbumLeft } from './ReleasedAlbum'
@@ -22,7 +22,7 @@ const UNKNOWN = ['이 폰은 로그아웃됐어요', OFF]
 /** O00r 풀린 폰: 까닭 · 때 · 새 폰. 다른 폰에서 탈퇴한 것(erase)은 O00e가 맡는다 */
 export function ReleasedPhone(props: { why: Released; onDone: () => void | Promise<unknown> }) {
   const { why } = props
-  const moved = why.reason === 'account' || why.reason === 'transfer'
+  const moved = movedAway(why)
   const watched = moved && why.watching
   const [q, body] = watched ? FINISHED : (WORDS[why.reason ?? ''] ?? UNKNOWN)
   const { left, read } = useAlbumLeft()

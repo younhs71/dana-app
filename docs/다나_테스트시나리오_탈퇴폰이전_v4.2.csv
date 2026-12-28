@@ -43,6 +43,8 @@ UT-WDR-O03b-02,O03b,WDR-1,기능,환자 혼자,,새로 가입하기를 고르고
 UT-WDR-O03b-03,O03b,WDR-1,기능,아이 폰,,아이 폰이에요를 고르고 [다음],O03a로 간다,FR-PLT-010,자동,중,통과,2026-12-27,,apps/mobile/web/src/test/idn3.screen.test.tsx,
 IT-WDR-O00r-01,O00r,WDR-1,통합,환자 혼자,다른 폰이 이어받음,이전 폰에서 앱 열기,까닭 · 때 · 새 폰 이름이 보인다. 화면이 켜지기 전에 비워졌어도 O00이 아니라 O00r이다,FR-PLT-013 · D-1226-58,자동,상,통과,2026-12-27,,apps/mobile/web/src/test/releasedPhone.screen.test.tsx,
 IT-WDR-O00r-02,O00r,WDR-1,통합,환자 혼자 · 보호자,까닭 여섯 가지(이어받음 · 다른 폰에서 탈퇴 · 보호자가 지움 · 오래 안 씀 · 운영팀 · 모름),앱 열기,까닭마다 명세 표의 글이 나오고 비밀번호 줄은 계정으로 이어받았을 때만 나온다,FR-PLT-013,자동,중,통과,2026-12-27,,apps/server/tests/test_handover.py · apps/mobile/web/src/test/onboarding.screen.test.tsx,
+IT-WDR-O00r-03,O00r,WDR-1,통합,환자 혼자,앱을 켜 둔 채 새 폰이 옮기기를 마침,이전 폰의 홈을 보고 있음,옛 홈을 바로 가리고 까닭 화면을 보인다. [확인]은 다 비운 뒤 첫 화면으로 간다,FR-PLT-027,자동,상,통과,2026-12-28,,apps/mobile/web/src/test/oldPhone.screen.test.tsx,
+IT-WDR-O00r-04,O00r,WDR-1,통합,환자 혼자,신호가 없는 옛 앱,이전 폰에서 받기,사람이 없어진 것을 알면 까닭을 적는다. 스스로 초기화한 폰은 건드리지 않는다,FR-PLT-027,자동,상,통과,2026-12-28,,apps/mobile/web/src/test/oldPhone.screen.test.tsx,
 IT-WDR-AOS-01,폰 안쪽,WDR-1,통합,환자 혼자,"이어받아 풀린 폰, 안 보낸 기록 2개",서버에 닿음,2개를 한 번 올린 뒤 비운다. 새 폰에 2개가 보인다,FR-PLT-027,자동,상,통과,2026-12-27,,apps/server/tests/test_handover.py · apps/mobile/android/app/src/test/java/com/yoonmaru/dana/ReleaseRulesTest.kt,
 IT-WDR-AOS-02,폰 안쪽,WDR-1,통합,환자 혼자,새 폰과 이전 폰이 같은 약 · 같은 때를 다르게 적음,이전 폰이 마지막으로 올림,먼저 온 새 폰의 기록이 남고 겹쳐 두 줄이 되지 않는다,FR-PLT-027,자동,상,통과,2026-12-27,,apps/server/tests/test_handover.py,
 IT-WDR-AOS-03,폰 안쪽,WDR-1,통합,환자 혼자,"다른 폰에서 탈퇴해 지워진 폰, 안 보낸 기록 2개",서버에 닿음,올리지 않고 비운다. 서버에 새 줄이 생기지 않는다,FR-PLT-027,자동,상,통과,2026-12-27,,apps/server/tests/test_handover.py · apps/mobile/android/app/src/test/java/com/yoonmaru/dana/ReleaseRulesTest.kt,
