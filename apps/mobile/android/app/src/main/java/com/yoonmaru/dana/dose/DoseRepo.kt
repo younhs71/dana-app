@@ -244,6 +244,15 @@ class DoseRepo(private val d: DanaDb) {
         arrayOf(occurrenceId)
     ).use { if (it.moveToFirst()) it.getString(0) to (if (it.isNull(1)) null else it.getLong(1)) else null }
 
+    /** [from]부터의 회차 상태를 한 번에(회차 id → 상태 · 미룬 시각). 7일치 알람을 걸 때 회차마다 읽지 않게 */
+    fun states(person: String, from: LocalDate): Map<String, Pair<String, Long?>> = d.db.query(
+        "SELECT id, status, moved_at FROM dose_occurrence WHERE person_id = ? AND local_date >= ?",
+        arrayOf(person, from.toString())
+    ).use { c ->
+        generateSequence { if (c.moveToNext()) c else null }
+            .associate { it.getString(0) to (it.getString(1) to (if (it.isNull(2)) null else it.getLong(2))) }
+    }
+
     /** 일정 줄을 만든 때(ms) — I-030: 등록 전 회차는 묻지 않는다(D-634-02) */
     fun madeAt(person: String): Map<String, Long> = d.db.query(
         "SELECT id, created_at FROM dose_schedule WHERE person_id = ? AND deleted_at IS NULL",

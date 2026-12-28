@@ -16,11 +16,11 @@ import kotlin.concurrent.thread
 /** 알람이 울리면: 아직 기록이 없을 때만 알림을 띄운다(대신 적기·다른 폰 기록으로 이미 끝났으면 조용히, R18). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.NIGHT) return night(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.RECHECK) return recheck(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.ELDER) return elderAsk(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.PRE) return pre(context, intent)
-        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.KEEP) return keep(context)
+        if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.KEEP) return keep(context, intent)
         if (intent.getStringExtra(AlarmScheduler.EXTRA_KIND) == AlarmScheduler.CARE) return care(context, intent)
         val occ = intent.getStringExtra(AlarmScheduler.EXTRA_OCCURRENCE) ?: return
         // X5 다시 묻기: 일정의 조용한/소리 설정을 그대로 쓴다
@@ -79,24 +79,33 @@ private fun syncBriefly(context: Context, d: DanaDb) {
 private const val ALARM_SYNC_MS = 3_000L
 
 /**
+ * 오래 걸릴 수 있는 뒤 일. 폰이 정한 시간(앞쪽 신호 10초 · 뒤쪽 신호 60초)을 넘기면 폰이 앱을 강제로 끈다 →
+ * 그 전에 신호만 먼저 끝냈다고 알리고 일은 이어서 한다. 도중에 얼면 깨어날 때 마저 한다
+ */
+private fun BroadcastReceiver.longWork(intent: Intent, name: String, work: () -> Unit) {
+    val done = goAsync()
+    val limit = if (intent.flags and Intent.FLAG_RECEIVER_FOREGROUND != 0) 8_000L else 45_000L
+    val worker = thread(name = name, block = work)
+    thread(name = "$name-wait", isDaemon = true) {
+        worker.join(limit)
+        done.finish()
+    }
+}
+
+/**
  * K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게).
  * 앱을 며칠 안 여는 폰도 아직 이 사람의 폰인지 여기서 서버에 한 번 묻는다(D-1226-58). 사람도 올릴 기록도 없으면 그만 건다
  */
-private fun AlarmReceiver.keep(context: Context) {
-    val done = goAsync()
-    thread(name = "dana-keep") {
-        try {
-            // 폰 DB를 못 여는 등으로 이번이 실패해도 내일 다시 시도하게 다음 것부터 건다
-            runCatching { AlarmScheduler.armKeep(context) }
+private fun AlarmReceiver.keep(context: Context, intent: Intent) {
+    longWork(intent, "dana-keep") {
+        // 폰 DB를 못 여는 등으로 이번이 실패해도 내일 다시 시도하게 다음 것부터 건다
+        runCatching { AlarmScheduler.armKeep(context) }
+        runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
+        val d = DanaDb.get(context)
+        if (runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }.getOrDefault(false)) {
             runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
-            val d = DanaDb.get(context)
-            if (runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }.getOrDefault(false)) {
-                runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
-            }
-            if (DoseRepo(d).me == null && !PhoneWipe.uploading(context)) AlarmScheduler.stopAll(context)
-        } finally {
-            done.finish()
         }
+        if (DoseRepo(d).me == null && !PhoneWipe.uploading(context)) AlarmScheduler.stopAll(context)
     }
 }
 
@@ -166,26 +175,21 @@ private fun AlarmReceiver.elderAsk(context: Context, intent: Intent) {
 }
 
 /** 밤 정리: 오늘 기록 없는 약이 있거나 몸 기록이 없을 때만 알린다(다 적은 날은 울리지 않음). 다음 날 것을 다시 건다 */
-private fun AlarmReceiver.night(context: Context) {
-    val done = goAsync()
-    thread(name = "dana-night") {
-        try {
-            val d = DanaDb.get(context)
-            syncBriefly(context, d)
-            val repo = DoseRepo(d)
-            val me = repo.me ?: return@thread
-            val today = java.time.LocalDate.now(repo.zone(me))
-            val openDoses = repo.plan(me, today).count { o -> repo.state(o.id)?.first !in setOf("taken", "not_taken") }
-            val body = d.db.query(
-                "SELECT (SELECT count(*) FROM symptom_record WHERE person_id = ? AND local_date = ?) + " +
-                    "(SELECT count(*) FROM no_symptom_day WHERE person_id = ? AND local_date = ?)",
-                arrayOf(me, today.toString(), me, today.toString())
-            ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
-            if (openDoses > 0 || body == 0) DoseNotifier.night(context, openDoses)
-            AlarmScheduler.reschedule(context)
-        } finally {
-            done.finish()
-        }
+private fun AlarmReceiver.night(context: Context, intent: Intent) {
+    longWork(intent, "dana-night") {
+        val d = DanaDb.get(context)
+        syncBriefly(context, d)
+        val repo = DoseRepo(d)
+        val me = repo.me ?: return@longWork
+        val today = java.time.LocalDate.now(repo.zone(me))
+        val openDoses = repo.plan(me, today).count { o -> repo.state(o.id)?.first !in setOf("taken", "not_taken") }
+        val body = d.db.query(
+            "SELECT (SELECT count(*) FROM symptom_record WHERE person_id = ? AND local_date = ?) + " +
+                "(SELECT count(*) FROM no_symptom_day WHERE person_id = ? AND local_date = ?)",
+            arrayOf(me, today.toString(), me, today.toString())
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        if (openDoses > 0 || body == 0) DoseNotifier.night(context, openDoses)
+        AlarmScheduler.reschedule(context)
     }
 }
 
@@ -221,16 +225,11 @@ class DoseActionReceiver : BroadcastReceiver() {
 /** 부팅·시각·시간대가 바뀌면 알람을 다시 건다. */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val done = goAsync()
-        thread(name = "dana-reschedule") {
-            try {
-                // 비우다 꺼진 폰이면 다시 걸기 전에 이어서 비운다
-                runCatching { PhoneWipe.run(context) }
-                runCatching { AlarmScheduler.reschedule(context) }
-                if (PhoneWipe.uploading(context)) AlarmScheduler.armKeep(context)
-            } finally {
-                done.finish()
-            }
+        longWork(intent, "dana-reschedule") {
+            // 비우다 꺼진 폰이면 다시 걸기 전에 이어서 비운다
+            runCatching { PhoneWipe.run(context) }
+            runCatching { AlarmScheduler.reschedule(context) }
+            if (PhoneWipe.uploading(context)) AlarmScheduler.armKeep(context)
         }
     }
 }
