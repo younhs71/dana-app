@@ -14,7 +14,7 @@ import { memoryStore, nativeStore, type Store } from './data/store'
 import { withChangeLog } from './data/changeLog'
 import { isReload, startOtaLive } from './app/otaLive'
 import { useLeaveLock } from './app/useLeaveLock'
-import { takeLockAlarm } from './app/phoneOpen'
+import { isPainAlarm, useLockAlarm } from './app/useLockAlarm'
 import { LockWait } from './ui/LockWait'
 import { LifeTimeEdit, MedNew } from './screens/MedNew'
 import { DayRecords, ImportantTimer, NightClose, ongoingTimer, PlaceList, SymptomRecord } from './screens/Body'
@@ -23,7 +23,7 @@ import { FamilyRoom, KidShell } from './screens/Kid'
 import { KidPhoneSettings, PhraseEdit, type PhraseKind } from './screens/KidSettings'
 import { BundleEdit, PrnTake } from './screens/Meds'
 import { AlarmFull } from './screens/AlarmFull'
-import { ElderPainAlarm, isPainAlarm } from './screens/ElderAlarm'
+import { ElderPainAlarm } from './screens/ElderAlarm'
 import { MedHistory, TimeEdit } from './screens/MedEdit'
 import { AlarmSettings, FamilyList, MyInfo, PersonAlarm } from './screens/Settings'
 import { AccountScreen } from './screens/Account'
@@ -306,23 +306,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     return () => document.removeEventListener('visibilitychange', take)
   }, [])
   // B3 N2: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
-  const [lockOcc, setLockOcc] = useState<string | null>(null)
+  const { lockOcc, addLock, closeLock } = useLockAlarm()
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) {
-      // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 폰이 넘길 것을 화면이 대신 받는다
-      if (!/[?&]demo\b/.test(window.location.search)) return
-      const show = (e: Event) => setLockOcc((e as CustomEvent<string>).detail)
-      window.addEventListener('dana:demoLock', show)
-      return () => window.removeEventListener('dana:demoLock', show)
-    }
-    const take = () => {
-      if (document.visibilityState === 'hidden') return
-      void takeLockAlarm().then((id) => id && setLockOcc(id))
-    }
-    take()
-    document.addEventListener('visibilitychange', take)
-    return () => document.removeEventListener('visibilitychange', take)
-  }, [])
+    // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 폰이 넘길 것을 화면이 대신 받는다
+    if (Capacitor.isNativePlatform() || !/[?&]demo\b/.test(window.location.search)) return
+    const show = (e: Event) => addLock((e as CustomEvent<string>).detail)
+    window.addEventListener('dana:demoLock', show)
+    return () => window.removeEventListener('dana:demoLock', show)
+  }, [addLock])
   // 도움·문의: 서버 오류 · 알림 막힘 안내의 '문제 알리기 ›' → X13(분류 미리 고름)
   useEffect(() => {
     const on = (e: Event) => {
@@ -441,10 +432,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           }}
         />
       )}
-      {lockOcc && !isPainAlarm(lockOcc) && <AlarmFull occurrenceId={lockOcc} onClose={() => setLockOcc(null)} />}
-      {lockOcc && isPainAlarm(lockOcc) && !elder && <LockWait onClose={() => setLockOcc(null)} />}
+      {lockOcc && !isPainAlarm(lockOcc) && <AlarmFull occurrenceId={lockOcc} onClose={closeLock} />}
+      {lockOcc && isPainAlarm(lockOcc) && !elder && <LockWait onClose={closeLock} />}
       {lockOcc && isPainAlarm(lockOcc) && elder && (
-        <ElderPainAlarm key={lockOcc} id={lockOcc} onClose={() => setLockOcc(null)} onStill={stillHurts} />
+        <ElderPainAlarm key={lockOcc} id={lockOcc} onClose={closeLock} onStill={stillHurts} />
       )}
     </>
   )
