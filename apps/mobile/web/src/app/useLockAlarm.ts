@@ -28,7 +28,7 @@ export function addAlarm(list: LockAlarm[], id: string, at: number): LockAlarm[]
  * 잠금 화면 위 알람으로 열린 회차(아이 폰 · 보통 화면 · 어르신 화면 함께).
  * D-1226-84: 앞 알람이 화면에 남은 채 다음 알람이 오면 visibilitychange가 없다 →
  * 폰이 새 인텐트 때마다 보내는 'danaLink'에서도 가져온다(옛 APK는 이 신호가 없어 전처럼)
- * 켜져 있고 잠기지 않은 폰은 앱을 다시 띄우지 않고 'danaRing'만 보낸다 →
+ * 폰이 앱을 다시 띄우지 않고 위쪽 알림만 내는 때가 있어, 울릴 때마다 'danaRing'도 보낸다 →
  * 알람 화면이 떠 있을 때만 받는다(앱을 쓰는 중이면 위쪽 알림으로만)
  */
 export function useLockAlarm(first: () => string | null = () => null) {

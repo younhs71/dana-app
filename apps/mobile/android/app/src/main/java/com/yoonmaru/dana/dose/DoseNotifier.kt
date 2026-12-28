@@ -151,8 +151,9 @@ object DoseNotifier {
         // 앞 알림이 남은 채 갱신만 하면 전체 화면 알람이 다시 뜨지 않는다 → 지우고 새로 올린다(D-1226-63)
         if (!quiet) nm.cancel(id)
         nm.notify(id, built)
-        // 켜져 있고 잠기지 않은 폰은 앱을 띄우지 않고 위쪽 알림만 낸다 → 떠 있는 앞 알람 화면에 알려 준다(D-1226-84)
-        if (full && !opens && !quiet) MainActivity.tellRing(occurrenceId)
+        // 폰이 앱을 다시 띄우지 않고 위쪽 알림만 내는 때가 있다(잠기지 않음 · opens로 봤는데도 안 띄움)
+        // → 앞 알람 화면이 떠 있으면 바꾸게 늘 알려 준다. 앱도 띄우면 같은 회차라 한 번만 뜬다(D-1226-84)
+        if (full && !quiet) MainActivity.tellRing(occurrenceId)
         // 조용한 알림은 울리지 않는다. 울리는 알림은 앱이 알람 소리 · 진동을 직접(무음 · 진동 모드에서도)
         if (!quiet) DoseRinger.start(context, id, built, com.yoonmaru.dana.LocalPrefs.ring(context), opens)
     }

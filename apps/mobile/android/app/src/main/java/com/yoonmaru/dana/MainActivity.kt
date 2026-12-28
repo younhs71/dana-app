@@ -211,7 +211,7 @@ class MainActivity : BridgeActivity() {
             shown.get()?.bridge?.triggerWindowJSEvent(event)
         }
 
-        /** 약 알람이 앱을 띄우지 않고 울렸다. 앞 알람 화면이 남아 있으면 화면이 이 회차로 바꾼다(D-1226-84) */
+        /** 약 알람이 울렸다. 앞 알람 화면이 남아 있으면 화면이 이 회차로 바꾼다(D-1226-84) */
         fun tellRing(occurrenceId: String) {
             val data = JSONObject().put("occurrenceId", occurrenceId).toString()
             shown.get()?.bridge?.triggerWindowJSEvent("danaRing", data)
