@@ -638,6 +638,13 @@ describe('E2r · E2rL 다시 여쭤보기', () => {
     expect((await alarm(`recheck:${rid}:2`)).close).toHaveBeenCalled()
   })
 
+  it('D-1226-73: 인터넷 없이 적어 늦게 올라간 기록도 적은 때부터 센다', async () => {
+    const rid = await wrote({ created_at: new Date(2026, 11, 4, 14, 33).toISOString() })
+    await ctx.store.write('symptom_record', { id: rid, recorded_at: new Date(2026, 11, 4, 14, 5).toISOString() })
+    at(14, 35)
+    await elderRoom()
+    expect(id('E2r-better')).toBeTruthy()
+  })
   it('D-1226-74: 떠 있는 옛 물음은 더 최근 기록의 물음이 오면 그 물음으로 바뀐다', async () => {
     const old = await wrote()
     const iso = new Date(2026, 11, 4, 14, 20).toISOString()

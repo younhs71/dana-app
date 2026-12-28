@@ -5,7 +5,7 @@
  */
 import { nowDate } from '../app/clock'
 import type { Row } from '../bridge/core'
-import { isShort, endNow } from './painCheck'
+import { endNow, isShort, madeAt } from './painCheck'
 import { setting } from './settings'
 import { newId, type Store } from './store'
 
@@ -21,8 +21,6 @@ export const STILL = '아직 아파요'
 
 export const isElderCheck = (m: Row) => m.kind === 'recorded_line' && String(m.subject_key ?? '').startsWith(PREFIX)
 const time = (v: unknown) => Date.parse(String(v ?? '')) || 0
-/** 기록을 적은 때(ms) */
-export const madeAt = (r: Row) => time(r.created_at)
 const ofRecord = (msgs: Row[], id: unknown) =>
   msgs.filter((m) => isElderCheck(m) && !m.deleted_at && String(m.subject_key).split(':')[1] === id)
 const turn = (m: Row) => String(m.subject_key).split(':')[2]
@@ -34,8 +32,9 @@ export function followUp(r: Row, records: Row[], msgs: Row[]): { first: Row; k: 
   for (const first of records) {
     if (first.id === r.id || first.place_id !== r.place_id) continue
     const said = ofRecord(msgs, first.id).find((m) => {
-      const after = made - time(m.created_at)
-      return turn(m) !== 'done' && after >= 0 && after <= FOLLOW_MS
+      // 답한 때(created_at)는 서버가 받은 때다. 인터넷 없이 적어 함께 올라간 것은 받은 때끼리 견준다
+      const near = (at: number) => at >= time(m.created_at) && at - time(m.created_at) <= FOLLOW_MS
+      return turn(m) !== 'done' && (near(made) || near(time(r.created_at)))
     })
     if (said) return { first, k: Number(turn(said)) }
   }

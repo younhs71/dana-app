@@ -167,6 +167,16 @@ class AlarmRulesTest {
     }
 
     @Test
+    fun `E2rL 인터넷 없이 적은 기록은 적은 때부터 센다`() {
+        // 0분에 적고 200분에 올라감. 31분에 답하고 32분에 이어 적은 것도 함께 올라감
+        val first = AlarmRules.PainRecord("a", "head", 0, 200 * min)
+        val next = AlarmRules.PainRecord("b", "head", 32 * min, 200 * min + 2)
+        assertEquals(listOf(ask("a", 1, 30), ask("a", 2, 60)), AlarmRules.elderAsks(listOf(first), emptyList(), asks))
+        val said = listOf("recheck:a:1" to 200 * min + 1)
+        assertEquals(listOf(ask("a", 2, 60)), AlarmRules.elderAsks(listOf(next, first), said, asks))
+    }
+
+    @Test
     fun `E2L 알림 단추의 분`() {
         assertEquals("15분 뒤에", AlarmRules.laterText(15))
         assertEquals("1시간 뒤에", AlarmRules.laterText(60))

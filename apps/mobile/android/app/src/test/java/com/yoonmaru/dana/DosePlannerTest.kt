@@ -10,6 +10,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -73,18 +74,18 @@ class DosePlannerTest {
         assertEquals(4, left(DosePlanner.TimePause(null, null, fri, sat)).size)
     }
 
-    /** 폰 DB: 새 표만 더해지면 사본을 비우지 않고, 칸이 바뀌면 예전처럼 비운다 */
+    /** 폰 DB: 새 표만 더해지면 사본을 비우지 않고, 꼭 있어야 하는 칸 · 색인이 바뀌면 예전처럼 비운다 */
     @Test
-    fun schema_onlyAdds() {
+    fun schema_additions() {
         val a = "CREATE TABLE IF NOT EXISTS a (\n  id TEXT PRIMARY KEY\n)"
         val ix = "CREATE INDEX IF NOT EXISTS ix_a ON a (id)"
         val b = "CREATE TABLE IF NOT EXISTS b (id TEXT PRIMARY KEY)"
         val stored = mapOf("a" to a.replace("IF NOT EXISTS ", ""), "ix_a" to ix.replace("IF NOT EXISTS ", ""))
         val copies = setOf("a", "b")
-        assertTrue(Convert.onlyAdds(stored, listOf(a, ix, b), copies))
-        assertFalse(Convert.onlyAdds(stored, listOf(a.replace("KEY", "KEY,\n  x TEXT"), ix, b), copies))
-        assertFalse(Convert.onlyAdds(stored, listOf(a, ix.replace("(id)", "(x)"), b), copies))
-        assertFalse(Convert.onlyAdds(emptyMap(), listOf(a, ix, b), copies)) // 처음 깔았을 때
+        assertEquals(emptyList<String>(), Convert.additions(stored, listOf(a, ix, b), copies))
+        assertNull(Convert.additions(stored, listOf(a.replace("KEY", "KEY,\n  x TEXT NOT NULL"), ix, b), copies))
+        assertNull(Convert.additions(stored, listOf(a, ix.replace("(id)", "(x)"), b), copies))
+        assertNull(Convert.additions(emptyMap(), listOf(a, ix, b), copies)) // 처음 깔았을 때
     }
 
     @Test
