@@ -1623,7 +1623,8 @@ button.cm-search {
   color: var(--text-sub);
   font-size: var(--t-xs);
 }
-.cm-drawer .cm-action {
+/* 낮은 화면에서는 줄이지 않고 서랍을 민다(줄이면 사람들 아래 줄이 잘림) */
+.cm-drawer > * {
   flex: none;
 }
 .cm-link.accent {
@@ -1646,9 +1647,17 @@ button.cm-search {
   font-size: var(--t-xs);
   white-space: nowrap;
 }
+.cm-faces b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .cm-faces small {
   color: var(--text-sub);
   font-size: var(--t-2xs);
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
 }
 .cm-drawer-end {
   margin-top: auto;
