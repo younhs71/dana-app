@@ -207,8 +207,14 @@ export interface DanaCorePlugin {
   accountSignOut(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
-  /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */
-  requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen' }): Promise<void>
+  /**
+   * 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면).
+   * settings: 두 번 거절해 알림 물음이 더는 안 뜨면 폰 설정의 다나 알림 화면을 연다(AT-WDR-O03vx-01, 옛 앱은 무시)
+   */
+  requestAlarmPermission(options: {
+    kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'
+    settings?: boolean
+  }): Promise<void>
 }
 
 export type NextAlarm = { at: string | null; scheduled: boolean }

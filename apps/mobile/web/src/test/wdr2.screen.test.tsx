@@ -239,7 +239,7 @@ describe('O03vx 꺼진 것이 있을 때', () => {
     expect(phone.armed).toEqual([])
     fireEvent.click(screen.getByText('알림 켜기'))
     await waitFor(() => expect(screen.getByTestId('O03v-notify').textContent).toContain('켜져 있어요'))
-    expect(request).toHaveBeenCalledWith('notifications')
+    expect(request).toHaveBeenCalledWith('notifications', { settings: true })
     on = false
     fireEvent.click(screen.getByText('옮기기 마치기'))
     fireEvent.click(await screen.findByText('그래도 마치기'))
