@@ -1,10 +1,9 @@
 import { KidUpdateLine } from '../ui/UpdateLine'
 import { liveItems } from '../data/medDraft'
 import { askedItems } from '../data/medPeriod'
-import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLeaveLock } from '../app/useLeaveLock'
-import { takeLockAlarm } from '../app/phoneOpen'
+import { useLockAlarm } from '../app/useLockAlarm'
 import { LockWait } from '../ui/LockWait'
 import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
@@ -205,20 +204,10 @@ export function KidShell() {
       </button>
     )
   // K2L 잠금 화면 알람: 잠금 화면 위 약 알림으로 열리면 그 회차를 크게(보호자가 F5에서 켬)
-  const [lockOcc, setLockOcc] = useState<string | null>(() =>
+  const { lockOcc, closeLock } = useLockAlarm(() =>
     // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 첫 답 안 한 회차를 띄운다
     /[?&]demo\b/.test(window.location.search) && localStorage.getItem('dana.demoLock') ? 'next' : null,
   )
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
-    const take = () => {
-      if (document.visibilityState === 'hidden') return
-      void takeLockAlarm().then((id) => id && setLockOcc(id))
-    }
-    take()
-    document.addEventListener('visibilitychange', take)
-    return () => document.removeEventListener('visibilitychange', take)
-  }, [])
 
   // K1 처음 열 때 한 번
   const [intro, setIntro] = useState(() => !getFor('dana.kidIntro', me))
@@ -359,13 +348,13 @@ export function KidShell() {
   // 다른 자리에서 이미 답한 회차면 닫는다. 닫히면 앱이 잠금 위에 남지 않게(D-1226-60)
   const lockDone = lockDose?.status === 'taken' || lockDose?.status === 'not_taken'
   useEffect(() => {
-    if (lockDone) setLockOcc(null)
-  }, [lockDone])
+    if (lockDone) closeLock()
+  }, [lockDone, closeLock])
   useLeaveLock(Boolean(lockOcc))
   async function took1(d: NonNullable<typeof due>) {
     await app.store.answer(d.id, 'taken', { personId: me })
     setTook({ slot: slotName(d), at: hhmm(nowDate().toISOString()) })
-    setLockOcc(null)
+    closeLock()
     app.bump()
     setStep('K3')
   }
@@ -374,12 +363,12 @@ export function KidShell() {
       minutes: Number(setting?.recheck_interval_min ?? snoozeDefault()),
       personId: me,
     })
-    setLockOcc(null)
+    closeLock()
     app.bump()
   }
 
   // K2L 잠금 화면 알람(어두운 바탕, 잠금을 풀지 않고 답함)
-  if (lockOcc && !intro && !lockDose) return <LockWait onClose={() => setLockOcc(null)} />
+  if (lockOcc && !intro && !lockDose) return <LockWait onClose={closeLock} />
   if (lockDose && !lockDone)
     return (
       <div className="kid-lock" data-testid="screen-K2L" role="dialog" aria-label="약 시간 알람">

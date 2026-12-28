@@ -91,9 +91,6 @@ export function ElderAlarm(props: { dose: Dose; onClose: () => void }) {
   )
 }
 
-/** 잠금 화면 위로 온 다시 여쭤보기(폰이 넘긴 'recheck:{기록}:{차례}') */
-export const isPainAlarm = (id: string) => id.startsWith('recheck:')
-
 /** E2rL 다시 여쭤보기. 나아졌어요 → 남은 물음 끝, 아직 아파요 → E4(정도 다시 고르기) */
 export function ElderPainAlarm(props: { id: string; onClose: () => void; onStill: (record: Row) => void }) {
   const app = useApp()
