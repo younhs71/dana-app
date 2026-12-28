@@ -268,6 +268,7 @@ def _child_headers(family):
 
 
 @pytest.mark.scenario("IT-WDR-ADM-01")
+@pytest.mark.scenario("IT-WDR-SRV-05")
 def test_transfer_summary_by_method_and_alarm_state(admin, family):
     """ADM-WDR-02 · 03: 방법별 옮김 · 옮기는 중 · 실패와 멈춘 단계, 기기 줄의 약 알림 상태"""
     from tests.test_people_sync import Phone

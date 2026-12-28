@@ -10,10 +10,10 @@ O03b,이전 폰도 계정도 없나요?,APP-O03b,수정,WDR-1,apps/mobile/web/sr
 O00r,다른 폰에서 이어 쓸 때,APP-O00r,수정,WDR-1,apps/mobile/web/src/screens/Released.tsx · ReleasedAlbum.tsx · data/revoked.ts · app/releasedPhone.ts,UT-WDR-O00r-01 · IT-WDR-O00r-01 · IT-WDR-O00r-02 · UT-WDR-O00r-02 · UT-WDR-O00r-03 · UT-WDR-O00r-04,AT-WDR-O00r-01,"개발함(그림 확정 12/27, 실기기 확인 전)"
 O00rs,사진을 아직 안 보냈을 때,APP-O00r,수정,WDR-1,apps/mobile/web/src/screens/Released.tsx · ReleasedAlbum.tsx · data/revoked.ts · app/releasedPhone.ts,UT-WDR-O00rs-01 · IT-WDR-O00rs-01 · UT-WDR-O00rs-02 · UT-WDR-O00rs-03 · UT-WDR-O00rs-04 · UT-WDR-O00rs-05,,"개발함(그림 확정 12/27, 실기기 확인 전)"
 N5i,약 알람이 꺼졌을 때 알림,AOS-WDR-04,신규,WDR-1,apps/mobile/android/app/src/main/java/com/yoonmaru/dana/push/NewsNotifier.kt,UT-WDR-N5i-01,IT-WDR-N5i-01 · IT-WDR-N5i-02 · IT-WDR-N5i-03,"개발함(새 앱, 실기기 확인 전)"
-O03v,약 알림 확인,APP-O03v,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03v-01 · IT-WDR-O03v-01 · IT-WDR-O03v-02 · IT-WDR-O03v-03 · IT-WDR-O03v-04 · UT-WDR-O03v-02 · UT-WDR-O03v-03 · UT-WDR-O03v-04,IT-WDR-O03v-05 · AT-WDR-O03v-01,개발 전
-O03vx,약 알림 확인(꺼진 것이 있을 때),APP-O03v,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03vx-01 · UT-WDR-O03vx-02,AT-WDR-O03vx-01,개발 전
-O00t,옮기기가 끝난 이전 폰,APP-O00t,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx,UT-WDR-O00t-01 · UT-WDR-O00t-02,,개발 전
-X7t,새 폰으로 옮기기,APP-X7t,수정,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(MoveOut) · Settings.tsx,UT-WDR-X7t-01,,개발 전
+O03v,약 알림 확인,APP-O03v,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03v-01 · IT-WDR-O03v-01 · IT-WDR-O03v-02 · IT-WDR-O03v-03 · IT-WDR-O03v-04 · UT-WDR-O03v-02 · UT-WDR-O03v-03 · UT-WDR-O03v-04,IT-WDR-O03v-05 · AT-WDR-O03v-01,개발 끝(실기기 시험 전)
+O03vx,약 알림 확인(꺼진 것이 있을 때),APP-O03v,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03vx-01 · UT-WDR-O03vx-02,AT-WDR-O03vx-01,개발 끝(실기기 시험 전)
+O00t,옮기기가 끝난 이전 폰,APP-O00t,신규,WDR-2,apps/mobile/web/src/screens/Released.tsx,UT-WDR-O00t-01 · UT-WDR-O00t-02,,개발 끝(실기기 시험 전)
+X7t,새 폰으로 옮기기,APP-X7t,수정,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(MoveOut) · Settings.tsx,UT-WDR-X7t-01,,개발 끝(실기기 시험 전)
 X7g,계정(Google),APP-X7g,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountScreen),UT-WDR-X7g-01,,개발 전
 X7gk,계정(카카오),APP-X7g,수정,WDR-3,apps/mobile/web/src/screens/Account.tsx(AccountScreen),UT-WDR-X7gk-01 · UT-WDR-X7gk-02,,개발 전
 X7ga,다른 계정으로 바꾸기,APP-X7ga,신규,WDR-3,apps/mobile/web/src/screens/Account.tsx,UT-WDR-X7ga-01 · IT-WDR-X7ga-01 · IT-WDR-X7ga-02,,개발 전

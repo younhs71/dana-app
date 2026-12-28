@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Entry } from '../App'
 import { AppProvider } from '../app/context'
 import { offlineInvites } from '../data/invites'
 import { askAnswered, isMoving, moveHelp, moveWait, noteAsk, noteMoving, setMoveWait, setMoving } from '../data/moving'
@@ -130,7 +131,7 @@ describe('O03v 약 알림 확인', () => {
     expect(screen.getByTestId('O03v-same').textContent).toBe('서버에 저장된 개수와 같아요.')
   })
 
-  it('보호자: 챙기는 환자의 개수를 세고 약 알림 대신 가족 알림의 허락만 본다', async () => {
+  it('UT-WDR-O03v-03 · 보호자: 챙기는 환자의 개수를 세고 약 알림 대신 가족 알림의 허락만 본다', async () => {
     const { ctx, me, guardian } = await patient(true)
     await ctx.store.write('person', { id: guardian, display_name: '서연', relation: 'self', phone_kind: 'own' })
     ctx.me.id = guardian
@@ -152,7 +153,7 @@ describe('O03v 약 알림 확인', () => {
     expect(screen.queryByTestId('O03v-next-alarm')).toBeNull()
   })
 
-  it('IT-WDR-MOVE-01(앱): 알람을 건 다음 서버에 마치고, 마친 뒤에야 옮기는 중 표시를 지운다', async () => {
+  it('IT-WDR-O03v-02(앱): 알람을 건 다음 서버에 마치고, 마친 뒤에야 옮기는 중 표시를 지운다', async () => {
     const { ctx, me } = await patient()
     setMoving(true)
     const finish = vi.fn(async () => {
@@ -168,7 +169,7 @@ describe('O03v 약 알림 확인', () => {
     expect(phone.armed).toEqual(['arm', 'done'])
   })
 
-  it('IT-WDR-MOVE-02(앱): 답이 끊기면 알람을 건 채로 다시 누르게 하고, 서버가 거절하면 거둔다', async () => {
+  it('IT-WDR-O03v-03(앱): 답이 끊기면 알람을 건 채로 다시 누르게 하고, 서버가 거절하면 거둔다', async () => {
     const { ctx, me } = await patient()
     setMoving(true)
     const finish = vi
@@ -191,7 +192,7 @@ describe('O03v 약 알림 확인', () => {
     expect(isMoving()).toBe(true)
   })
 
-  it('UT-WDR-O03v-02(앱): 개수가 다르면 [다시 가져오기]만 있고, 누르면 처음부터 다시 받는다', async () => {
+  it('IT-WDR-O03v-04(앱): 개수가 다르면 [다시 가져오기]만 있고, 누르면 처음부터 다시 받는다', async () => {
     const { ctx, me } = await patient()
     const sync = vi.fn(async () => true)
     ctx.store.sync = sync
@@ -215,7 +216,7 @@ describe('O03v 약 알림 확인', () => {
 })
 
 describe('O03vx 꺼진 것이 있을 때', () => {
-  it('UT-WDR-O03vx-01: 꺼진 줄에 켜기, 켜지 않고 마치면 묻고, [알림 켜기] · [그래도 마치기]', async () => {
+  it('UT-WDR-O03vx-01 · UT-WDR-O03vx-02: 꺼진 줄에 켜기, 켜지 않고 마치면 묻고, [알림 켜기] · [그래도 마치기]', async () => {
     const { ctx, me } = await patient()
     setMoving(true)
     let on = false
@@ -425,11 +426,23 @@ describe('X3w · X3x 번호를 만든 가족', () => {
   })
 })
 
+describe('앱을 다시 켬', () => {
+  it('UT-WDR-O03v-02 · UT-WDR-O03v-04: 옮기는 중이면 역할과 상관없이 홈이 아니라 O03v가 열린다', async () => {
+    setMoving(true)
+    const { ctx, me } = await patient()
+    draw(<Entry firstTime={false} />, { ctx, me })
+    expect(await screen.findByTestId('screen-O03v')).toBeTruthy()
+    expect(document.querySelector('nav')).toBeNull()
+    act(() => setMoving(false))
+    await waitFor(() => expect(screen.queryByTestId('screen-O03v')).toBeNull())
+  })
+})
+
 describe('이전 폰 X7t · O00t, 마치지 않은 새 폰 O00x', () => {
   const start = (revoked: ReturnType<typeof releasedWhy>, onRestart = vi.fn()) =>
     draw(<Onboarding link={null} revoked={revoked} onRestart={onRestart} onDone={vi.fn()} />, {})
 
-  it('X7t는 이 폰의 개수를 함께 보내고, 끝날 때까지 그대로라고 말한다', async () => {
+  it('UT-WDR-X7t-01 · X7t는 이 폰의 개수를 함께 보내고, 끝날 때까지 그대로라고 말한다', async () => {
     const { ctx, me } = await patient()
     const create = vi.fn(async () => TICKET)
     draw(<MoveOut onBack={vi.fn()} />, { ctx, me, transfers: { create } })
@@ -438,7 +451,7 @@ describe('이전 폰 X7t · O00t, 마치지 않은 새 폰 O00x', () => {
     expect(screen.getByText('옮기기가 끝날 때까지 이 폰은 그대로예요. 끝나면 약 알람은 새 폰에서 울려요.')).toBeTruthy()
   })
 
-  it('UT-WDR-O00t-01: X7t를 켜 둔 채 끝나면 O00t, 아니면 전처럼 O00r', async () => {
+  it('UT-WDR-O00t-01 · UT-WDR-O00t-02: X7t를 켜 둔 채 끝나면 O00t, 아니면 전처럼 O00r', async () => {
     watchMove(true)
     markRevoked({ code: 'DEV0003', reason: 'transfer', revoked_at: new Date().toISOString() })
     watchMove(false)

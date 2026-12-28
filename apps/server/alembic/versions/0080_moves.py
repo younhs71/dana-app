@@ -8,7 +8,7 @@
 내리기(downgrade)는 새 값을 쓴 줄이 없을 때만 한다(값을 바꾸지 않는다).
 
 Revision ID: 0080
-Revises: 0078
+Revises: 0079
 """
 
 import sqlalchemy as sa
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision = "0080"
-down_revision = "0078"
+down_revision = "0079"
 branch_labels = None
 depends_on = None
 

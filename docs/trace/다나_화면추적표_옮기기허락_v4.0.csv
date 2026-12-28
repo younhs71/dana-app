@@ -1,7 +1,7 @@
 ﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
-O03w,이전 폰의 허락을 기다릴 때,APP-O03w,신규,WDR-2,apps/mobile/web/src/screens/MoveCheck.tsx(새),UT-WDR-O03w-01 · IT-WDR-ASK-01,,개발 전
-N5j,새 폰으로 옮길지 묻는 알림,AOS-WDR-13,신규,WDR-2,apps/mobile/android/.../push/NewsNotifier.kt,,UT-WDR-N5j-01 · AT-WDR-ASK-01,개발 전
-O00q,새 폰으로 옮길까요,APP-O00q,신규,WDR-2,apps/mobile/web/src/screens/MoveAsk.tsx(새),UT-WDR-O00q-01 · IT-WDR-ASK-01 · IT-WDR-ASK-02 · IT-WDR-ASK-04 · IT-WDR-ASK-07,AT-WDR-ASK-01,개발 전
-X3w,새 폰 연결해 주기 · 허락 기다림,APP-X3w,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(FamilyMove),UT-WDR-X3w-01 · IT-WDR-ASK-03,,개발 전
-X3x,이전 폰을 쓸 수 없을 때,APP-X3x,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(FamilyMove),UT-WDR-X3x-01 · IT-WDR-ASK-03,,개발 전
-O00x,하루 안에 옮기기를 마치지 않았을 때,APP-O00x,신규,WDR-2,apps/mobile/web/src/screens/Released.tsx,UT-WDR-O00x-01 · IT-WDR-ASK-09,,개발 전
+O03w,이전 폰의 허락을 기다릴 때,APP-O03w,신규,WDR-2,apps/mobile/web/src/screens/MoveAsk.tsx(새),UT-WDR-O03w-01 · IT-WDR-ASK-01,,개발 끝(실기기 시험 전)
+N5j,새 폰으로 옮길지 묻는 알림,AOS-WDR-13,신규,WDR-2,apps/mobile/android/.../push/NewsNotifier.kt,,UT-WDR-N5j-01 · AT-WDR-ASK-01,개발 끝(실기기 시험 전)
+O00q,새 폰으로 옮길까요,APP-O00q,신규,WDR-2,apps/mobile/web/src/screens/MoveAsk.tsx(새),UT-WDR-O00q-01 · IT-WDR-ASK-01 · IT-WDR-ASK-02 · IT-WDR-ASK-04 · IT-WDR-ASK-07,AT-WDR-ASK-01,개발 끝(실기기 시험 전)
+X3w,새 폰 연결해 주기 · 허락 기다림,APP-X3w,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(FamilyMove),UT-WDR-X3w-01 · IT-WDR-ASK-03,,개발 끝(실기기 시험 전)
+X3x,이전 폰을 쓸 수 없을 때,APP-X3x,신규,WDR-2,apps/mobile/web/src/screens/Transfer.tsx(FamilyMove),UT-WDR-X3x-01 · IT-WDR-ASK-03,,개발 끝(실기기 시험 전)
+O00x,하루 안에 옮기기를 마치지 않았을 때,APP-O00x,신규,WDR-2,apps/mobile/web/src/screens/Released.tsx,UT-WDR-O00x-01 · IT-WDR-ASK-09,,개발 끝(실기기 시험 전)

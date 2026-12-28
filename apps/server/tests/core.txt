@@ -24,3 +24,4 @@ tests/test_mvp15.py
 tests/test_mvp1_more.py
 tests/test_audit_columns.py
 tests/test_handover.py
+tests/test_moves.py

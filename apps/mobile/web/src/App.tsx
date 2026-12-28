@@ -836,6 +836,11 @@ function Gate() {
 /** 캡처(?demo) 주소에 붙인 값 */
 const query = (name: string) => new URLSearchParams(window.location.search).get(name)
 
+/** 받았지만 아직 마치지 않은 새 폰은 앱을 다시 켜도 O03v부터 */
+export function Entry(p: Parameters<typeof Shell>[0]) {
+  return useMoving() ? <MoveCheck /> : <Shell {...p} />
+}
+
 /** 앱 안: 폰 DB + 서버. 브라우저(개발): 메모리 저장소 */
 function Root() {
   const native = Capacitor.isNativePlatform()
@@ -928,7 +933,6 @@ function Root() {
   const [synced, setSynced] = useState(0)
   const introDone = useRef(false)
   const [revoked, setRevoked] = useState(isRevoked)
-  const moving = useMoving() // 받았지만 아직 마치지 않은 새 폰 → O03v부터
   const [fresh, setFresh] = useState(resetFresh) // 앱/프로필 초기화를 끝낸 폰 → O00e
   useEffect(() => {
     if (native && !isReload()) DanaCore.webReady().catch(() => undefined)
@@ -989,7 +993,6 @@ function Root() {
   if (!ready) return null
   // 초대를 수락한 새 폰: 확인되는 새 서버가 사람을 이어 줬어도 인트로(기다림 → OGM · OG8)를 마친 뒤에 연다
   const joining = !onboarded && Boolean(waiting()?.intro)
-  const shell = moving ? <MoveCheck /> : <Shell firstTime={onboarded} after={after} link={laterLink} />
   return (
     <AppProvider
       key={ready.me ?? 'new'}
@@ -1003,7 +1006,7 @@ function Root() {
     >
       {native && <AppLock />}
       {(ready.me && !joining) || onboarded ? (
-        shell
+        <Entry firstTime={onboarded} after={after} link={laterLink} />
       ) : (
         <Onboarding
           link={ready.link}

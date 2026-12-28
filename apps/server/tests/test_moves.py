@@ -76,7 +76,7 @@ def _lines(p: Phone) -> list[str]:
 # ── 받기와 마치기 ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.scenario("IT-WDR-MOVE-01")
+@pytest.mark.scenario("IT-WDR-O03v-01", "IT-WDR-O03v-02", "IT-WDR-O03v-03", "IT-WDR-O03v-04", "IT-WDR-ASK-08")
 def test_old_phone_stays_until_the_new_one_finishes(idn, fcm):  # noqa: ANN001, F811
     """환자 혼자, 이전 폰의 번호: 받은 뒤에도 이전 폰은 그대로고 새 폰은 받기만. 마치면 이전 폰만 풀린다"""
     pat, me = _patient(idn)
@@ -113,7 +113,7 @@ def test_old_phone_stays_until_the_new_one_finishes(idn, fcm):  # noqa: ANN001, 
     assert _lines(new) == []  # 이어진 가족이 없으면 한 줄도 없다
 
 
-@pytest.mark.scenario("UT-WDR-O03v-02")
+@pytest.mark.scenario("IT-WDR-O03v-01")
 def test_counts_match_the_old_phone(idn):  # noqa: ANN001, F811
     pat, me = _patient(idn)
     add_med_and_schedule(pat, me)
@@ -125,7 +125,7 @@ def test_counts_match_the_old_phone(idn):  # noqa: ANN001, F811
     assert got["same"] and got["from_old"] and got["counts"] == counts and got["until"]
 
 
-@pytest.mark.scenario("IT-WDR-MOVE-02")
+@pytest.mark.scenario("IT-WDR-O03v-01", "IT-WDR-O03v-02", "UT-WDR-O03v-03", "IT-WDR-ASK-08")
 def test_account_login_in_two_steps(idn, fcm):  # noqa: ANN001, F811
     """보호자가 있는 환자, 계정 로그인: 마칠 때 이전 폰이 풀리고 방에 한 줄. 보호자는 챙기는 환자의 개수를 본다"""
     pat, me, mom, gid = _pair(idn)
@@ -149,7 +149,6 @@ def test_account_login_in_two_steps(idn, fcm):  # noqa: ANN001, F811
     assert _why(mom)["reason"] == "account" and _me(mom2)["person_id"] == gid
 
 
-@pytest.mark.scenario("IT-WDR-MOVE-03")
 def test_same_phone_reinstall_is_one_step(idn):  # noqa: ANN001, F811
     pat, me = _patient(idn)
     link(pat, "sub-haneul")
@@ -160,7 +159,7 @@ def test_same_phone_reinstall_is_one_step(idn):  # noqa: ANN001, F811
     assert _why(pat)["reason"] == "account"
 
 
-@pytest.mark.scenario("IT-WDR-MOVE-04")
+@pytest.mark.scenario("IT-WDR-ASK-09")
 def test_not_finished_in_a_day(idn, fcm):  # noqa: ANN001, F811
     """하루 안에 마치지 않으면 새 폰만 풀린다(까닭 expired, 올리기 없음). 이전 폰은 그대로고 다시 옮길 수 있다"""
     pat, me = _patient(idn)
@@ -225,7 +224,7 @@ def test_alarm_state_is_kept(idn):  # noqa: ANN001, F811
     assert _sql("SELECT fail_step FROM transfer")[0][0] == "alarm"
 
 
-@pytest.mark.scenario("IT-WDR-MOVE-05")
+@pytest.mark.scenario("IT-WDR-SRV-03")
 def test_family_alert_waits_while_moving(idn):  # noqa: ANN001, F811
     """옮기는 동안 '기록이 아직 없어요'를 미룬다. 한 시간이 지나면 그때 알린다"""
     from dana import moves
@@ -299,14 +298,14 @@ def test_the_old_phone_refuses(idn, fcm):  # noqa: ANN001, F811
     assert _me(pat)["person_id"] == me
 
 
-@pytest.mark.scenario("IT-WDR-ASK-03")
+@pytest.mark.scenario("IT-WDR-ASK-05")
 def test_view_only_guardian_cannot_make_a_number(idn):  # noqa: ANN001, F811
     pat, me, mom, gid = _pair(idn)
     _view_only(gid)
     assert _code(mom, "POST", "/v1/transfers/family", {"person_id": me}) == (403, "COM0002")
 
 
-@pytest.mark.scenario("IT-WDR-ASK-04")
+@pytest.mark.scenario("IT-WDR-ASK-03", "IT-WDR-ASK-04")
 def test_without_the_old_phone(idn, fcm):  # noqa: ANN001, F811
     """10분 동안 답이 없으면 보호자가 허락 없이 옮긴다. 방에 한 줄, 이전 폰은 마치기 전까지 멈출 수 있다"""
     pat, me, mom, _ = _pair(idn)
@@ -331,7 +330,6 @@ def test_without_the_old_phone(idn, fcm):  # noqa: ANN001, F811
     assert _code(new, "POST", "/v1/moves/finish")[0] == 401
 
 
-@pytest.mark.scenario("IT-WDR-ASK-05")
 def test_nobody_answers_for_an_hour(idn):  # noqa: ANN001, F811
     pat, me, mom, _ = _pair(idn)
     t = mom.post("/v1/transfers/family", {"person_id": me}, 201)
@@ -377,7 +375,6 @@ def test_patient_helps_the_guardian(idn):  # noqa: ANN001, F811
     assert _lines(pat) == ["엄마가 이전 폰에서 옮기지 않기로 했어요"]
 
 
-@pytest.mark.scenario("IT-WDR-ASK-08")
 def test_new_phone_quits_waiting(idn):  # noqa: ANN001, F811
     pat, me, mom, _ = _pair(idn)
     t = mom.post("/v1/transfers/family", {"person_id": me}, 201)
@@ -387,7 +384,6 @@ def test_new_phone_quits_waiting(idn):  # noqa: ANN001, F811
     assert _get(pat, "/v1/moves/ask") == {"ask": None}
 
 
-@pytest.mark.scenario("IT-WDR-ASK-09")
 def test_others_cannot_answer_or_look(idn):  # noqa: ANN001, F811
     """묻는 옮기기는 이전 폰만 답하고, 새 폰 · 만든 가족만 볼 수 있다. 기다리는 화면이 없는 옛 앱은 업데이트"""
     pat, me, mom, _ = _pair(idn)

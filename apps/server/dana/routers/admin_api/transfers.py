@@ -156,7 +156,11 @@ def summary(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) ->
             for t in [t for t in items if t.status != "used"][:DAYS]
         ]
         db.commit()
-    return {"days": DAYS, "methods": [{"method": m, "method_word": METHOD_WORD[m]} | n for m, n in seen.items()], "stuck": stuck}
+    return {
+        "days": DAYS,
+        "methods": [{"method": m, "method_word": METHOD_WORD[m]} | n for m, n in seen.items()],
+        "stuck": stuck,
+    }
 
 
 def _candidates(db: Session, people: list[str]) -> list[dict]:
