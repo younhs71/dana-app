@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
-import { AppProvider, useApp } from './app/context'
+import { AppProvider, ReadFirst, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
 import { demoInvites, offlineInvites, serverInvites } from './data/invites'
 import { demoAccount, offlineAccount, serverAccount } from './data/account'
@@ -436,10 +436,16 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           }}
         />
       )}
-      {lockOcc && !isPainAlarm(lockOcc) && <AlarmFull occurrenceId={lockOcc} onClose={closeLock} />}
+      {lockOcc && !isPainAlarm(lockOcc) && (
+        <ReadFirst>
+          <AlarmFull occurrenceId={lockOcc} onClose={closeLock} />
+        </ReadFirst>
+      )}
       {lockOcc && isPainAlarm(lockOcc) && !elder && <LockWait onClose={closeLock} />}
       {lockOcc && isPainAlarm(lockOcc) && elder && (
-        <ElderPainAlarm key={lockOcc} id={lockOcc} onClose={closeLock} onStill={stillHurts} />
+        <ReadFirst>
+          <ElderPainAlarm key={lockOcc} id={lockOcc} onClose={closeLock} onStill={stillHurts} />
+        </ReadFirst>
       )}
     </>
   )

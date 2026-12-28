@@ -79,6 +79,9 @@ class DanaCorePlugin : Plugin() {
     /** 폰 DB 읽기 · 쓰기. 서버를 기다리는 일은 여기 넣지 않는다(약 알람 화면이 약을 못 읽고 기다린다) */
     private val io = Executors.newSingleThreadExecutor()
 
+    /** 잠금 화면 위 약 알람이 부른 읽기 · 답(first). 뒤 화면이 앱에 돌아오며 한꺼번에 부른 읽기 뒤에 서지 않게 */
+    private val alarm = Executors.newSingleThreadExecutor()
+
     /** 서버와 주고받기(보내기 · 받기 · 새 판 확인). 하나씩 */
     private val net = Executors.newSingleThreadExecutor()
 
@@ -889,10 +892,12 @@ class DanaCorePlugin : Plugin() {
      * 폰 DB 읽기 · 쓰기. 이 폰의 사람을 아직 모르면(가입 · 옮기기 직후) 걸어 둔 받기가 끝난 뒤에 한다 —
      * 받기 전에는 읽을 것이 없고, 쓰는 줄에 사람 · 폰 번호를 채울 수 없다
      */
-    private fun onPhone(call: PluginCall, work: () -> JSObject) = background(call) {
+    private fun onPhone(call: PluginCall, work: () -> JSObject) = background(call, lane(call)) {
         if (local.metaGet(LocalStore.META_ME) == null) net.submit(Runnable {}).get()
         work()
     }
+
+    private fun lane(call: PluginCall): Executor = if (call.getBoolean("first", false) == true) alarm else io
 
     private fun background(call: PluginCall, on: Executor = io, work: () -> JSObject) {
         on.execute {
