@@ -75,12 +75,51 @@ describe('D-1226-87 약 알람 화면이 바로 열리게', () => {
     const behind = nativeStore.doses('2026-12-06', 'p')
     const from = calls.length
     const mine = nativeStore.first!.doses('2026-12-06', 'p')
-    expect(calls.slice(from)).toEqual([{ name: 'doses', first: true }])
+    // 알람 화면은 하나씩 기다리지 않고 한꺼번에 묻는다
+    expect(calls.slice(from)).toEqual(
+      ['doses', 'dbSelect', 'dbSelect', 'dbSelect'].map((name) => ({ name, first: true })),
+    )
     await Promise.all([behind, mine])
     calls.length = 0
     await nativeStore.first!.doses('2026-12-06', 'p')
     await nativeStore.first!.answer('o1', 'taken', { personId: 'p' })
     expect(calls.length).toBeGreaterThan(2)
     expect(calls.every((c) => c.first)).toBe(true)
+  })
+  it('알람으로 열렸는지 묻는 동안과 알람 화면이 뜰 때까지 뒤 화면의 읽기만 세운다', async () => {
+    const { nativeStore } = await import('./store')
+    const { holdBehind, releaseBehind } = await import('../app/alarmGate')
+    const settle = () => new Promise((r) => setTimeout(r, 0))
+    // 알람: 두 번 물어 한 번만 회차를 받아도(폰은 한 번만 건넨다) 뜰 때까지 세운다
+    calls.length = 0
+    holdBehind(Promise.resolve('o1'))
+    holdBehind(Promise.resolve(null))
+    const behind = nativeStore.doses('2026-12-06', 'p')
+    await nativeStore.first!.doses('2026-12-06', 'p')
+    await settle()
+    expect(calls.every((c) => c.first)).toBe(true)
+    releaseBehind()
+    await behind
+    expect(calls.some((c) => !c.first)).toBe(true)
+    // 알람이 아니면 답을 받자마자 푼다
+    calls.length = 0
+    holdBehind(Promise.resolve(null))
+    await nativeStore.select('person')
+    expect(calls).toHaveLength(1)
+  })
+
+  it('알람 화면이 끝내 안 떠도 5초 뒤에는 푼다', async () => {
+    const { nativeStore } = await import('./store')
+    const { holdBehind } = await import('../app/alarmGate')
+    vi.useFakeTimers()
+    calls.length = 0
+    holdBehind(Promise.resolve('o1'))
+    const read = nativeStore.select('person')
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(calls).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(200)
+    await read
+    expect(calls).toHaveLength(1)
+    vi.useRealTimers()
   })
 })

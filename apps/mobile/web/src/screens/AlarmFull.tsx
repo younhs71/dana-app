@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRows } from '../app/context'
 import { useElder } from '../app/useElder'
+import { releaseBehind } from '../app/alarmGate'
 import { nowDate } from '../app/clock'
 import { hhmm } from '../app/time'
 import type { Dose } from '../bridge/core'
@@ -17,6 +18,11 @@ export function AlarmFull(props: { occurrenceId: string; onClose: () => void }) 
   const doses = useDoses()
   const dose = doses.find((d) => d.id === props.occurrenceId)
   const { elder } = useElder()
+  // 알람 화면이 떴으니 뒤 화면도 다시 읽게
+  const shown = Boolean(dose)
+  useEffect(() => {
+    if (shown) releaseBehind()
+  }, [shown, props.occurrenceId])
   if (!dose) return <LockWait onClose={props.onClose} />
   return <AlarmFor key={dose.id} elder={elder} dose={dose} onClose={props.onClose} />
 }

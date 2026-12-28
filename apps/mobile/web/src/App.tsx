@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
+import { releaseBehind } from './app/alarmGate'
 import { AppProvider, ReadFirst, useApp } from './app/context'
 import { DanaCore } from './bridge/core'
 import { demoInvites, offlineInvites, serverInvites } from './data/invites'
@@ -306,7 +307,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     return () => document.removeEventListener('visibilitychange', take)
   }, [])
   // B3 N2: 잠금 화면 위 약 알림으로 열리면 전체화면 알람(옛 APK는 lockAlarm이 없어 그냥 앱 화면)
-  const { lockOcc, addLock, closeLock } = useLockAlarm()
+  const { lockOcc, addLock, closeLock } = useLockAlarm(undefined, true)
+  // 알람 화면을 닫으면(뜨기 전에 껐어도) 뒤 화면이 다시 읽는다
+  useEffect(() => (lockOcc ? releaseBehind : undefined), [lockOcc])
   useEffect(() => {
     // 캡처(?demo)만: 잠금 화면 모습을 찍으려고 폰이 넘길 것을 화면이 대신 받는다
     if (Capacitor.isNativePlatform() || !/[?&]demo\b/.test(window.location.search)) return
