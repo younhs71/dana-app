@@ -87,6 +87,21 @@ describe('아픈 곳 말', () => {
     })
   })
 
+  it('이음 csv는 무엇이 더해지는지 먼저 보여 주고, 더하기를 눌러야 저장한다', async () => {
+    const calls = server({ ...DATA, result: { rows: 3, added: 2, skipped: 1 } })
+    await open()
+    fireEvent.click(screen.getByText('이음 csv 올리기'))
+    const box = screen.getByLabelText('이음 csv 올리기')
+    expect(off('더하기', box)).toBe(true)
+    const f = new File(['대상,이름'], 'a.csv', { type: 'text/csv' })
+    fireEvent.change(within(box).getByLabelText('이음 csv 파일'), { target: { files: [f] } })
+    await within(box).findByText(/새로 잇기 2개 · 병 목록에 없어 건너뜀 1개/)
+    expect(calls.at(-1)).toMatchObject({ url: '/places/links/import', body: { csv: '대상,이름', dry_run: true } })
+    fireEvent.click(within(box).getByText('더하기'))
+    await screen.findByText('올렸어요.')
+    expect(calls.at(-1)!.body).toEqual({ csv: '대상,이름', dry_run: false })
+  })
+
   it('이 자료를 모르는 서버면 칸이 없다', async () => {
     server({})
     const { container } = render(<PlaceWords />)

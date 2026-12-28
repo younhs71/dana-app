@@ -199,7 +199,7 @@ function PickSheet(props: { person: string; onClose: () => void; onOk: (names: s
           <>
             <p className="pl-lab">더 고를 수 있어요</p>
             <div className="pl-chips">
-              {more.slice(0, 8).map((n) => (
+              {more.slice(0, 6).map((n) => (
                 <button
                   key={n}
                   className={on[n] ? 'pl-chip on' : 'pl-chip'}
