@@ -315,6 +315,8 @@ export const household = {
       last_pull_seq: 1240,
       last_pull_at: '2026-12-07T03:05:00Z',
       queue: '미확인',
+      moving_until: null,
+      alarm: { push: true, notify: true, exact: true, next: null, at: '2026-12-07T03:05:00Z' },
       pushes: [{ at: '2026-12-07T00:00:00Z', ok: true }],
       revoked: false,
       revoked_at: null,
@@ -333,6 +335,8 @@ export const household = {
       last_pull_seq: 1199,
       last_pull_at: '2026-12-06T23:31:00Z',
       queue: '미확인',
+      moving_until: null,
+      alarm: { push: true, notify: false, exact: true, next: false, at: '2026-12-06T23:31:00Z' },
       pushes: [
         { at: '2026-12-07T00:02:00Z', ok: true },
         { at: '2026-12-07T00:22:00Z', ok: true },
@@ -397,6 +401,28 @@ const people = [
   { person_id: 'p-41b', person: 'P-41B', device: 'D-3A', role_word: '보호자 폰', revoked: false },
 ]
 export const transfers = { household: 'H-7Q2', items: [doneRow], people, admins: 1 }
+// WDR-2: 모든 가구의 방법별 결과와 멈춘 옮기기(지어낸 수)
+export const transferSummary = {
+  days: 30,
+  methods: [
+    { method: 'qr', method_word: 'QR', done: 6, moving: 1, failed: 0 },
+    { method: 'code', method_word: '번호', done: 4, moving: 0, failed: 1 },
+    { method: 'family', method_word: '가족 도움', done: 2, moving: 0, failed: 1 },
+    { method: 'account', method_word: '계정 로그인', done: 5, moving: 0, failed: 0 },
+  ],
+  stuck: [
+    {
+      ...doneRow,
+      id: 't-3',
+      at: '2026-12-06T09:10:00Z',
+      method: 'code',
+      method_word: '번호',
+      status: 'failed',
+      result: '받은 뒤 24시간 안에 마치지 않음 · 이전 폰은 그대로',
+      household: 'H-7Q2',
+    },
+  ],
+}
 export const transfersPending = {
   household: 'H-7Q2',
   items: [

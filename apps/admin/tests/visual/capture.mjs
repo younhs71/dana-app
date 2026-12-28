@@ -192,6 +192,11 @@ await shot('N6')
 pendingTransfer = true
 await open(`/family/${fx.HOUSEHOLD}/transfers`, '수동 옮기기 · 2단계 확인')
 await shot('N6b')
+// WDR-2: 모든 가구의 방법별 결과(N6 아래쪽). 앞의 N6 · N6b는 이 칸 없이 찍어 기준 그림을 지킨다
+await context.route('**/admin/api/transfers/summary', (r) => answer(r, fx.transferSummary))
+await open(`/family/${fx.HOUSEHOLD}/transfers`, '방법별')
+await page.getByLabel('끝까지 가지 못한 옮기기').scrollIntoViewIfNeeded()
+await shot('N6c')
 
 // A5: F2-2(맞춰 본 모습 = 와이어프레임) · F2-3 · F2-4
 await open('/drugs', '읽은 글 넣어 보기')
