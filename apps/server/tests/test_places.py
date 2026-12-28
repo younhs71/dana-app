@@ -1,7 +1,9 @@
 """아픈 곳 고르기 서버(명세 v4.110 · FR-SYT-001~008). 약 이름 · 병 이름은 지어낸 것만."""
 
 import gzip
+import importlib.util
 import json
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -69,6 +71,39 @@ def test_first_words_are_sane():
     assert len({w.name for w in ws}) == len({w.code for w in ws}) == len(ws)
     docs = [d.replace(" ", "") for w in ws for d in w.doc]
     assert len(docs) == len(set(docs))
+
+
+def test_said_words_find_what_people_type():
+    """D-1226-83: '저림'만이 아니라 '저려'처럼 말하는 대로 적어도 걸리는 비슷한 말. 관리자 웹의 길이 · 개수 안"""
+    rows = {w.code: places.first_row(w, i)["find_words"] for i, w in enumerate(places.FIRST_WORDS)}
+    assert set(places.SAID) <= set(rows)
+    assert {"저려"} <= set(rows["numb_hand"]) and "어지러워" in rows["dizzy"] and "쑤셔" in rows["muscle"]
+    for words in rows.values():
+        assert len(words) == len(set(words)) <= 30 and max(map(len, words)) <= 20
+
+
+def test_said_migration_only_adds(client):  # noqa: ANN001
+    """있는 서버: 없는 말만 뒤에 붙고 운영자가 고친 말은 남는다. 두 번 돌려도 같다"""
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    from dana.models import PlaceWord
+
+    path = Path(__file__).parents[1] / "alembic/versions/0081_place_said.py"
+    spec = importlib.util.spec_from_file_location("m0081", path)
+    assert spec and spec.loader
+    up = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(up)
+    with _db() as s:
+        s.get_one(PlaceWord, "numb_hand").find_words = ["손끝", "운영자 말", "저려"]
+        s.flush()
+        for _ in range(2):
+            with Operations.context(MigrationContext.configure(s.connection())):
+                up.upgrade()
+        s.expire_all()
+        got = s.get_one(PlaceWord, "numb_hand").find_words
+        assert got[:3] == ["손끝", "운영자 말", "저려"]
+        assert len(got) == len(set(got)) == 2 + len(places.SAID["numb_hand"])
 
 
 USAGE = [

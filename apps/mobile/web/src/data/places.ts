@@ -113,7 +113,7 @@ export class PlaceBook {
       .map((word) => ({ word, from: { kind: 'drug' } }))
   }
 
-  /** S1o 찾기: 이름이 같은 것 → 이름에 든 것 → 비슷한 말에 든 것. like = 걸린 비슷한 말 */
+  /** S1o 찾기: 이름이 같은 것 → 이름에 든 것(적은 글에 이름이 든 것도, '설사해요') → 비슷한 말에 든 것. like = 걸린 비슷한 말 */
   search(q: string, limit = 4): { word: PlaceWord; like: string | null }[] {
     const k = placeKey(q)
     if (!k) return []
@@ -122,7 +122,8 @@ export class PlaceBook {
       .map((word) => {
         const name = placeKey(word.name)
         const like = word.find.find((f) => placeKey(f).includes(k) || (k.length > 1 && k.includes(placeKey(f))))
-        const rank = name === k ? 0 : name.startsWith(k) ? 1 : name.includes(k) ? 2 : like ? 3 : 9
+        const inside = name.includes(k) || (name.length > 1 && k.includes(name))
+        const rank = name === k ? 0 : name.startsWith(k) ? 1 : inside ? 2 : like ? 3 : 9
         return { word, like: like ?? null, rank }
       })
       .filter((x) => x.rank < 9)

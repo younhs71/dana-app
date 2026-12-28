@@ -140,6 +140,7 @@ describe('병 · 약에서 온 말', () => {
     expect(book.search('저려')[0]).toMatchObject({ like: '손발이 저려요', word: { name: '손 저림' } })
     expect(book.search('배')[0].word.name).toBe('배')
     expect(book.search('기분')[0].word.name).toBe('기분이 가라앉음')
+    expect(book.search('설사해요')[0].word.name).toBe('설사')
     expect(book.search(' ')).toEqual([])
   })
 })
