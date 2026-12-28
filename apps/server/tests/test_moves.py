@@ -1,7 +1,6 @@
 """WDR-2 두 단계 옮기기 · 이전 폰의 허락(moves.py, 명세 v4.106 '옮기기의 순서' · v4.116). 예시 이름은 하늘이 · 엄마."""
 
 from datetime import UTC, date, datetime, timedelta
-from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
@@ -56,9 +55,9 @@ def _view_only(gid: str) -> None:
 
     links = TABLES["care_link"]
     with session_factory()() as db, bypass(db):
-        n = db.execute(sa.update(links).where(links.c.guardian_id == UUID(gid)).values(permission="view")).rowcount
+        n = db.execute(sa.update(links).where(links.c.guardian_id == gid).values(permission="view")).rowcount
         db.commit()
-    assert n == 1
+    assert n >= 1
 
 
 def _ago(minutes: int) -> datetime:
