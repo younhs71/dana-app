@@ -132,7 +132,7 @@ ADMIN_CODE_LOCKED = (409, "ADM0085", "앱이 쓰는 값은 숨길 수 없어요(
 ADMIN_SETTING_RANGE = (422, "ADM0086", "설정값이 정해진 범위를 벗어났어요")
 
 # 모임(ADM0091~, COM-1)
-ADMIN_CM_LEGAL = (409, "ADM0091", "모임 스위치는 법률 검토를 마쳤는지 확인해야 켤 수 있어요")
+ADMIN_CM_LEGAL = (409, "ADM0091", "모임 스위치는 법률 검토 확인 칸에 표시해야 켤 수 있어요")
 ADMIN_CM_EXISTS = (409, "ADM0092", "이미 있는 이름이에요")
 ADMIN_CM_BAD = (422, "ADM0093", "모임 목록 값이 맞지 않아요")
 ADMIN_CM_NEED_CONFIRM = (409, "ADM0094", "바뀌는 내용을 확인한 뒤 다시 눌러 주세요")

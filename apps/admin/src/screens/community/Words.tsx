@@ -26,6 +26,9 @@ const BY: Record<string, string> = {
 }
 const show = (k: Knob, v: number) => (k.switch ? (v ? '켬' : '끔') : `${v}${k.unit}`)
 
+/** 법률 검토를 마치기 전에도 켤 수 있는 스위치(서버 gate.BEFORE_LEGAL). 확인 글을 사실대로 적는다 */
+const BEFORE_LEGAL = ['cm_open', 'cm_all_open']
+
 /** 값 하나 고치기: 바뀌는 내용과 까닭을 보고 저장. 스위치를 켤 때는 법률 검토 확인까지 */
 function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; close: () => void }) {
   const [value, setValue] = useState(k.switch ? 1 - k.value : k.value)
@@ -34,7 +37,7 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
   const box = useRef<HTMLElement>(null)
   // 아래 표에서 골라도 고치는 칸이 보이게
   useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), [])
-  // 스위치를 켜거나 단계를 올리는 것은 법률 검토를 마친 뒤에만
+  // 스위치를 켜거나 단계를 올릴 때는 확인 칸에 표시해야 한다
   const turningOn = (k.switch && value === 1) || (k.key === 'cm_stage' && value > k.value)
   const ok = value !== k.value && value >= k.lo && value <= k.hi && reason.trim() !== '' && (!turningOn || legal)
   return (
@@ -63,7 +66,10 @@ function KnobEdit({ k, act, busy, close }: { k: Knob; act: Act; busy: boolean; c
             ? '켜면 실제 사용자에게 바로 보여요. 끈 동안에는 시험 가구만 써요.'
             : '저장하면 안내가 먼저 나가고, 정해 둔 날 뒤에 규칙이 한꺼번에 바뀌어요. 따로 고친 값은 그때 지워져요.'}
           <label className="a-field a-field-row">
-            <input type="checkbox" checked={legal} onChange={(e) => setLegal(e.target.checked)} /> 법률 검토를 마쳤어요
+            <input type="checkbox" checked={legal} onChange={(e) => setLegal(e.target.checked)} />{' '}
+            {BEFORE_LEGAL.includes(k.key)
+              ? '법률 검토를 마치기 전에 여는 것일 수 있음을 알고 있어요'
+              : '법률 검토를 마쳤어요'}
           </label>
         </div>
       )}

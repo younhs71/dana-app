@@ -187,7 +187,9 @@ describe('모임 화면(COM-1)', () => {
     const on = within(edit).getByRole('button', { name: '켜기' }) as HTMLButtonElement
     fireEvent.change(within(edit).getByLabelText('이유 (필수)'), { target: { value: '시범' } })
     expect(on.disabled).toBe(true)
-    fireEvent.click(within(edit).getByRole('checkbox'))
+    // 검토 전에도 여는 스위치라 '마쳤어요'라고 적게 하지 않는다
+    expect(within(edit).queryByText(/법률 검토를 마쳤어요/)).toBeNull()
+    fireEvent.click(within(edit).getByRole('checkbox', { name: /마치기 전에 여는 것일 수 있음/ }))
     fireEvent.click(on)
     await waitFor(() => expect(last(calls).url).toBe('/community/settings/cm_open'))
     expect(last(calls).body).toEqual({ value: 1, reason: '시범', confirm: true, legal: true })
