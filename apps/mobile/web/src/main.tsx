@@ -17,11 +17,13 @@ import './ui/media.css'
 import './ui/elder.css'
 import './ui/community.css'
 import './ui/places.css'
+import { openBridge } from './data/localPrefs'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { installKeyboardFollow } from './ui/keyboard'
 import { applyLook } from './ui/look'
 import { applyTextSize } from './ui/textSize'
 
+openBridge() // 폰에 하는 첫 물음이어야 한다
 applyTextSize()
 applyLook()
 installKeyboardFollow()
