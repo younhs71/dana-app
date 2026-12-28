@@ -17,6 +17,7 @@ import { Everyone } from './Everyone'
 import { GuardianHome } from './GuardianHome'
 import { CheerSheet } from './KidRoom'
 import { josa } from '../app/josa'
+import { MovingLine } from '../ui/MovingLine'
 import { UpdateLine } from '../ui/UpdateLine'
 import { useElder } from '../app/useElder'
 import { ElderHome } from './ElderHome'
@@ -81,6 +82,7 @@ function UsualHome(props: HomeProps) {
       <Screen id="GM1" title={family} tabs>
         <PersonChips all />
         <UpdateLine still />
+        <MovingLine testid="GM1-moving" />
         <Everyone kind="home" />
         <Tabs on="H1" go={props.tab} />
       </Screen>
@@ -91,6 +93,7 @@ function UsualHome(props: HomeProps) {
       <Screen id="GM2" title={family} tabs>
         <PersonChips all />
         <UpdateLine still />
+        <MovingLine testid="GM2-moving" />
         <GuardianHome
           openRoom={props.openRoom}
           records={() => props.go('records')}
@@ -129,6 +132,7 @@ function UsualHome(props: HomeProps) {
               </div>
             </div>
             <DateBar offset={0} go={goDay} />
+            <MovingLine testid="H1-moving" />
             {/* 명세 v4.73 · v4.75(B4 v4.82): 첫 카드 → 두 칸 → 오늘 약 → 중요 증상 → (약 남은 양) → 맨 끝 한 줄 */}
             {props.openTimer && <TimingBand open={props.openTimer} />}
             {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} top={<VisitToday />} />}
@@ -138,7 +142,7 @@ function UsualHome(props: HomeProps) {
             <TodayCard guardian={guardian} openRoom={props.openRoom} />
             <HomeMore go={props.go} />
             {/* 약봉투 안내는 약이 없을 때만. 그 밖의 관리자 배너는 있을 때만 맨 끝 */}
-            {!guardian && !hasMeds && props.openLink && <HomeBanner open={props.openLink} />}
+            {!guardian && hasMeds === false && props.openLink && <HomeBanner open={props.openLink} />}
             {!guardian && <ThanksRow />}
             {!guardian && hasMeds && props.openLink && <HomeBanner open={props.openLink} skip="MN1" />}
             {guardian && <CheerRow onClick={() => setCheerOpen(true)} />}

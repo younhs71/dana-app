@@ -134,6 +134,27 @@ class AlarmRulesTest {
     }
 
     @Test
+    fun `D-1226-67 같은 시각 묶음이 둘이면 앞 알람이 띄운 화면을 사람이 연 것으로 보지 않는다`() {
+        // S22 로그(12/28 01:20): 첫 알람이 화면을 켜고 302ms 뒤 둘째 알람이 울림(화면이 켜져 있어 스스로 띄우지 않음)
+        val first = RingRules.openedOnStart(opens = true, before = null, now = 33_638)
+        val second = RingRules.openedOnStart(opens = false, before = first, now = 33_940)
+        assertTrue(!RingRules.stopOnOpen(second, 35_941))
+        // 둘째가 다 울릴 때까지 이어지고, 그 뒤에 여는 것은 사람이다
+        assertTrue(!RingRules.stopOnOpen(second, 33_940 + RingRules.MAX_MS))
+        assertTrue(RingRules.stopOnOpen(second, 33_941 + RingRules.MAX_MS))
+    }
+
+    @Test
+    fun `D-1226-67 묶음이 하나이거나 사람이 폰을 쓰는 중이면 전과 같다`() {
+        // 화면이 꺼졌거나 잠김: 알람이 띄운 화면
+        assertEquals(5_000L, RingRules.openedOnStart(opens = true, before = null, now = 5_000))
+        // 폰을 쓰는 중이거나 전체화면을 껐음, 앞 알람 화면에서 사람이 나감(비워짐): 여는 것은 사람 → 멈춘다
+        assertEquals(null, RingRules.openedOnStart(opens = false, before = null, now = 5_000))
+        // 한참 전 알람(어제 아침 약 등)은 잇지 않는다
+        assertEquals(null, RingRules.openedOnStart(opens = false, before = 5_000, now = 5_001 + RingRules.MAX_MS))
+    }
+
+    @Test
     fun `D-1226-09 폰 설정에서 고른 소리로 울리고 못 열면 기본, 무음을 고르면 소리 없음`() {
         assertEquals(listOf("고른 소리", "기본"), RingRules.sounds(true, "고른 소리", "기본"))
         assertEquals(listOf("기본"), RingRules.sounds(true, "기본", "기본"))

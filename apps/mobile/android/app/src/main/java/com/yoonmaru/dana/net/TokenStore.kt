@@ -17,8 +17,17 @@ import javax.crypto.spec.GCMParameterSpec
 class TokenStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("dana_device", Context.MODE_PRIVATE)
 
-    fun get(): String? {
-        val enc = prefs.getString(KEY, null) ?: return null
+    fun get(): String? = open(KEY)
+
+    /** 풀리기 전 열쇠(WDR-1): 안 보낸 기록을 마지막으로 올릴 때까지만 둔다. 새 열쇠가 덮어쓰지 않게 자리가 따로다 */
+    fun old(): String? = open(OLD)
+
+    fun keepOld() = prefs.edit().putString(OLD, prefs.getString(KEY, null)).apply()
+
+    fun clearOld() = prefs.edit().remove(OLD).apply()
+
+    private fun open(slot: String): String? {
+        val enc = prefs.getString(slot, null) ?: return null
         return runCatching {
             val raw = Base64.decode(enc, Base64.NO_WRAP)
             val iv = raw.copyOfRange(0, 12)
@@ -52,6 +61,7 @@ class TokenStore(context: Context) {
 
     private companion object {
         const val KEY = "device_token"
+        const val OLD = "device_token_old"
         const val ALIAS = "dana_device_token_key"
         const val TRANSFORM = "AES/GCM/NoPadding"
     }

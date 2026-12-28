@@ -70,6 +70,8 @@
         <!-- 약 알람(S2): 울림 · 알림 버튼 · 부팅/시각 변경 때 다시 걸기 -->
         <receiver android:name=".dose.AlarmReceiver" android:exported="false" />
         <receiver android:name=".dose.DoseActionReceiver" android:exported="false" />
+        <!-- 다나 앨범 공유 창에서 받을 곳을 골랐는지(O00rs) -->
+        <receiver android:name=".media.AlbumSentReceiver" android:exported="false" />
         <receiver android:name=".dose.RescheduleReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

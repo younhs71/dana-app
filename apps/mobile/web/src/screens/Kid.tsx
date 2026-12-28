@@ -31,7 +31,7 @@ import standPic from '../assets/yeonami/stand.webp'
 import thumbsPic from '../assets/yeonami/thumbs.webp'
 import { WORDS } from './Body'
 import { PAIN_FACES, SeverityHelp } from '../ui/SeverityHelp'
-import { slotName, useDoses } from './Dose'
+import { dosesUnknown, slotName, useDoses } from './Dose'
 import {
   freeTextOn,
   GROUP_MAX,
@@ -811,7 +811,13 @@ export function KidShell() {
         <img className="nap" src={napPic} alt="여남이" />
         <div className="what">
           <b>
-            {next ? `${slotName(next)} 때 또 알려 줄게요` : doses.length ? '오늘 약은 다 했어요' : '아직 약이 없어요'}
+            {next
+              ? `${slotName(next)} 때 또 알려 줄게요`
+              : doses.length
+                ? '오늘 약은 다 했어요'
+                : dosesUnknown(doses)
+                  ? ''
+                  : '아직 약이 없어요'}
           </b>
           {next && <small>다음 약 · {hhmm(next.movedAt ?? next.plannedAt)}</small>}
         </div>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
+import { markMovePending } from '../data/transfers'
 import { Home } from '../screens/Home'
 import { makeCtx, renderWith, type Ctx, OFF } from './render'
 
@@ -164,5 +165,59 @@ describe('H1 어제 · 내일', () => {
     })
     await press(/내일/)
     expect(screen.getByTestId('H1-daybar').textContent).toContain('내일 12월 29일')
+  })
+})
+
+describe('이어 쓴 직후 홈: 약이 있는지 아직 모를 때', () => {
+  afterEach(() => markMovePending(false))
+
+  it('UT-WDR-H1-01: 폰이 약을 아직 못 읽었으면 "먹는 약을 적어 주세요" · 0/0을 보이지 않고, 읽으면 채운다', async () => {
+    const { ctx, me } = await setup()
+    const read = ctx.store.doses.bind(ctx.store)
+    let open = () => {}
+    const gate = new Promise<void>((r) => (open = r))
+    ctx.store.doses = async (...a) => {
+      await gate
+      return read(...a)
+    }
+    await home(ctx, me)
+    await settle()
+    expect(text()).not.toContain('먹는 약을 적어 주세요')
+    expect(text()).not.toContain('0/0')
+    expect(text()).not.toContain('오늘 먹을 약이 없어요')
+    open()
+    await settle()
+    expect(screen.getByTestId('H1-today').textContent).toContain('오늘 약 0/1')
+  })
+
+  it('UT-WDR-H1-02: 기록을 받는 중이면 홈 위에 한 줄, 약이 없다고 말하지 않는다', async () => {
+    const ctx = makeCtx()
+    const me = await memoryPeople(ctx.store, ctx.me).createMe({
+      display_name: '하늘이',
+      birth_year: 1980,
+      relation: 'self',
+      phone_kind: 'own',
+    })
+    ctx.me.id = me
+    markMovePending(true)
+    await home(ctx, me)
+    await settle()
+    expect(screen.getByTestId('H1-moving').textContent).toMatch(/기록을 받아 오는 중이에요/)
+    expect(text()).not.toContain('먹는 약을 적어 주세요')
+    expect(text()).not.toContain('0/0')
+  })
+
+  it('UT-WDR-H1-03: 약이 정말 없는 사람에게는 지금처럼 약 추가를 권한다', async () => {
+    const ctx = makeCtx()
+    const me = await memoryPeople(ctx.store, ctx.me).createMe({
+      display_name: '하늘이',
+      birth_year: 1980,
+      relation: 'self',
+      phone_kind: 'own',
+    })
+    ctx.me.id = me
+    await home(ctx, me)
+    await settle()
+    expect(text()).toContain('먹는 약을 적어 주세요')
   })
 })

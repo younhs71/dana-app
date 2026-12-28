@@ -27,8 +27,10 @@ import {
   useDoseMedText,
   useDoses,
   useTwinName,
+  dosesUnknown,
 } from './Dose'
 import type { HomeProps } from './Home'
+import { MovingLine } from '../ui/MovingLine'
 import { LineSvg, useHasMeds, useNextVisit } from './HomeCards'
 import { clearExceptions, PartialNote, useDoseMeds } from './Partial'
 import { useActivePauses } from './Pause'
@@ -83,13 +85,14 @@ export function ElderHome(props: HomeProps) {
         ? `${slotName(d)}, ${clock(d.plannedAt)}. 드셨어요?`
         : `${slotName(d)}, ${doseText(d, takenOf(d), d.id === next?.id)}`,
     ),
-    ...(doses.length ? [] : ['오늘 먹을 약이 없어요']),
+    ...(doses.length || dosesUnknown(doses) ? [] : ['오늘 먹을 약이 없어요']),
   ].join('. ')
   return (
     <Screen id="E1" className="elder" title={title} tabs right={<Listen text={spoken} testid="E1-listen" />}>
+      <MovingLine testid="E1-moving" />
       {props.openTimer && <TimingBand open={props.openTimer} />}
       <ConsentPaused person={me} testid="E1-paused" open={props.consent} />
-      {doses.length === 0 && <NoDoses addMed={props.addMed} />}
+      {doses.length === 0 && !dosesUnknown(doses) && <NoDoses addMed={props.addMed} />}
       {doses.map((d) =>
         asking.includes(d) ? (
           <DueCard key={d.id} dose={d} missed={asking.indexOf(d) < asking.length - 1} />
@@ -213,7 +216,10 @@ function NoDoses(props: { addMed: () => void }) {
   const has = useHasMeds()
   const today = todayIso()
   const bundles = useRows('med_bundle', { person_id: app.me })
-  const pause = useActivePauses(app.me).find((p) => String(p.starts_date) <= today)
+  const pauses = useActivePauses(app.me)
+  // D-1226-70: 약 · 쉬기를 아직 못 읽었으면 '적은 약이 없어요 [약 추가]'라고 하지 않는다
+  if (has === null || !pauses) return null
+  const pause = pauses.find((p) => String(p.starts_date) <= today)
   const [text, label, run] = pause
     ? [
         `${pauseName(pause, bundles)} 알림을 ${monthDay(String(pause.ends_date))}까지 쉬어요`,

@@ -7,6 +7,7 @@ import com.yoonmaru.dana.Knobs
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.net.NativeHttp
+import com.yoonmaru.dana.sync.PhoneWipe
 import com.yoonmaru.dana.sync.SyncEngine
 import kotlin.concurrent.thread
 
@@ -52,7 +53,10 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
-/** K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게) */
+/**
+ * K-01 하루 한 번 7일치 다시 걸기(방금 울린 회차를 늦은 알람으로 또 울리지 않게).
+ * 앱을 며칠 안 여는 폰도 아직 이 사람의 폰인지 여기서 서버에 한 번 묻는다(D-1226-58). 사람도 올릴 기록도 없으면 그만 건다
+ */
 private fun AlarmReceiver.keep(context: Context) {
     val done = goAsync()
     thread(name = "dana-keep") {
@@ -60,6 +64,11 @@ private fun AlarmReceiver.keep(context: Context) {
             // 폰 DB를 못 여는 등으로 이번이 실패해도 내일 다시 시도하게 다음 것부터 건다
             runCatching { AlarmScheduler.armKeep(context) }
             runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
+            val d = DanaDb.get(context)
+            if (runCatching { SyncEngine(d, NativeHttp(context)).runOnce() }.getOrDefault(false)) {
+                runCatching { AlarmScheduler.reschedule(context, lateOk = false) }
+            }
+            if (DoseRepo(d).me == null && !PhoneWipe.uploading(context)) AlarmScheduler.stopAll(context)
         } finally {
             done.finish()
         }
@@ -190,7 +199,10 @@ class RescheduleReceiver : BroadcastReceiver() {
         val done = goAsync()
         thread(name = "dana-reschedule") {
             try {
+                // 비우다 꺼진 폰이면 다시 걸기 전에 이어서 비운다
+                runCatching { PhoneWipe.run(context) }
                 runCatching { AlarmScheduler.reschedule(context) }
+                if (PhoneWipe.uploading(context)) AlarmScheduler.armKeep(context)
             } finally {
                 done.finish()
             }

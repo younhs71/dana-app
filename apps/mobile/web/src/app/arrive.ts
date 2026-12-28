@@ -26,10 +26,16 @@ export async function settle(app: App, me: string, person: string): Promise<void
     app.store
       .sync()
       .catch(() => false)
-      .finally(() => app.bump()),
+      .then(async (ok) => {
+        // 받기가 됐어도 폰 DB 읽기가 뒤에 밀려 있으면 홈이 빈 채로 열린다 → 약을 한 번 읽을 수 있을 때까지 기다린다
+        if (ok) await app.store.doses(undefined, person).catch(() => [])
+        if (ok) markMovePending(false) // 8초를 넘겨 늦게 받았어도 '받아 오는 중' 줄을 거둔다
+        app.bump()
+        return ok
+      }),
     new Promise<false>((r) => setTimeout(() => r(false), SYNC_WAIT_MS)),
   ])
-  markMovePending(!got)
+  if (!got) markMovePending(true)
   app.setMe(me)
   app.setPerson(person)
   app.bump()

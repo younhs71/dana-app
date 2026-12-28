@@ -1,6 +1,6 @@
 import { shortDay, writeLine } from '../data/recordLines'
 import { useEffect, useMemo, useState } from 'react'
-import { useApp, useRows } from '../app/context'
+import { rowsUnread, useApp, useRows } from '../app/context'
 import type { Row } from '../bridge/core'
 import { addDays, localToDate, monthDay } from '../app/time'
 import { now as nowMs } from '../app/clock'
@@ -16,9 +16,10 @@ const LENGTHS: [string, number][] = [['내일 아침까지', 0]]
  * 시간 묶음 쉬기 줄. 화면은 먼저 새로워지고 앱(APK)은 나중일 수 있다 — 이 표를 모르는 옛 앱이면 null
  * (그때 M10은 예전처럼 처방 묶음으로 고른다. 저장해도 옛 앱의 알람은 시간 묶음을 몰라 그대로 울리기 때문)
  */
+const UNREAD_TIMES: Row[] = []
 export function useTimePauses(person: string | null): Row[] | null {
   const { store, tick } = useApp()
-  const [rows, setRows] = useState<Row[] | null>([])
+  const [rows, setRows] = useState<Row[] | null>(UNREAD_TIMES)
   useEffect(() => {
     if (!person) return
     let live = true
@@ -33,23 +34,29 @@ export function useTimePauses(person: string | null): Row[] | null {
   return rows
 }
 
+const UNREAD_PAUSES: Pause[] = []
 /** 쉬기 줄 전부(모든 약 · 처방 묶음 · 시간 묶음) */
 export function usePauses(person: string | null): Pause[] {
   const byBundle = useRows('med_pause', person ? { person_id: person } : null)
   const byTime = useTimePauses(person)
   return useMemo(
-    () => [
-      ...byBundle.map((r) => ({ ...r, table: 'med_pause' as const })),
-      ...(byTime ?? []).map((r) => ({ ...r, table: 'med_pause_time' as const })),
-    ],
+    () =>
+      rowsUnread(byBundle) || byTime === UNREAD_TIMES
+        ? UNREAD_PAUSES
+        : [
+            ...byBundle.map((r) => ({ ...r, table: 'med_pause' as const })),
+            ...(byTime ?? []).map((r) => ({ ...r, table: 'med_pause_time' as const })),
+          ],
     [byBundle, byTime],
   )
 }
 
-/** 지금 쉬는 중이거나 앞으로 쉴 줄(끝난 것 빼고) */
-export function useActivePauses(person: string | null): Pause[] {
+/** 지금 쉬는 중이거나 앞으로 쉴 줄(끝난 것 빼고). null이면 아직 못 읽음 */
+export function useActivePauses(person: string | null): Pause[] | null {
   const today = todayIso()
-  return usePauses(person).filter((r) => !r.deleted_at && String(r.ends_date) >= today)
+  const all = usePauses(person)
+  if (person && all === UNREAD_PAUSES) return null
+  return all.filter((r) => !r.deleted_at && String(r.ends_date) >= today)
 }
 
 /**
@@ -244,7 +251,7 @@ export function PauseSheet(props: { person: string; onClose: () => void }) {
 export function PauseBand(props: { person: string | null }) {
   const app = useApp()
   const bundles = useRows('med_bundle', props.person ? { person_id: props.person } : null)
-  const pauses = useActivePauses(props.person)
+  const pauses = useActivePauses(props.person) ?? []
   const today = todayIso()
   if (pauses.length === 0) return null
   return (

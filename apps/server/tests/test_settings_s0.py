@@ -72,7 +72,7 @@ def test_phone_values_match_registry():
     num = {m[1]: tuple(map(int, m.groups()[1:])) for m in re.finditer(r'Num\("(\w+)", (\d+), (\d+)\.\.(\d+)\)', text)}
     pat = r'Choice\("(\w+)", listOf\(([\d, ]+)\), (\d+)\.\.(\d+), (\d+)\.\.(\d+)\)'
     lists = {m[1]: (tuple(map(int, m[2].split(", "))), *map(int, m.groups()[2:])) for m in re.finditer(pat, text)}
-    assert len(num) == 7 and len(lists) == 3
+    assert len(num) == 8 and len(lists) == 3
     for key, got in num.items():
         k = knobs.KNOBS[key]
         assert got == (k.default, k.lo, k.hi), key

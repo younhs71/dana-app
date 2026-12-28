@@ -760,9 +760,12 @@ def test_admin_switch_needs_legal_check(admin):  # noqa: ANN001, F811
     got = _ok(_adm(c, "PUT", "/settings/cm_open", on | {"legal": True}))
     assert next(x for x in got["settings"] if x["key"] == "cm_open")["value"] == 1
     assert _run(lambda s: s.execute(sa.text("SELECT action, target FROM admin_audit")).all()) == [
-        ("cm_switch", "모임 열기 0→1 · 법률 검토 확인")
+        ("cm_switch", "모임 열기 0→1 · 법률 검토 전일 수 있음 확인")
     ]
     _ok(_adm(c, "PUT", "/settings/cm_open", {"value": 0, "reason": "닫음", "confirm": True}))  # 끌 때는 확인만
+    _ok(_adm(c, "PUT", "/settings/cm_peer", on | {"legal": True}))  # 또래 모임은 검토를 마친 뒤에만
+    said = _run(lambda s: s.scalars(sa.text("SELECT target FROM admin_audit")).all())
+    assert "또래 모임 열기 0→1 · 법률 검토 확인" in said
     r = _adm(c, "PUT", "/settings/cm_show_days", {"value": 14, "reason": "늘림"})
     assert _code(r, 409, "ADM0094")["before"] == 7
     assert _adm(c, "PUT", "/settings/cm_show_days", {"value": 99, "reason": "x", "confirm": True}).status_code == 422

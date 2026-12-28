@@ -334,6 +334,17 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await tap('O03r-cancel')
     expect(at()).toBe('OG1')
   })
+  it('UT-WDR-O03r-05 · D-1226-57: 같은 기종이라 같은 폰으로 보여도 가입하다 찾은 기록은 안내(O03r2)를 거친 뒤에만 붙는다', async () => {
+    const a = fake({ ...REC, same_phone: true })
+    const { onDone } = await start(a)
+    await toOG1Join()
+    await tap('O03r-next')
+    expect(at()).toBe('O03r2')
+    expect(a.restore).not.toHaveBeenCalled()
+    await tap('O03r2-next')
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(a.restore).toHaveBeenCalledTimes(1)
+  })
   it('표가 지났으면(IDN0004) 새로 받아 이어 간다', async () => {
     const a = fake(REC)
     a.restore.mockRejectedValueOnce(new AccountError('IDN0004'))

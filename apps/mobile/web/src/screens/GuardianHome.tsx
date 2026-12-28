@@ -10,7 +10,7 @@ import { josa } from '../app/josa'
 import { hhmm, localToDate } from '../app/time'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
-import { done, slotName, useDoses } from './Dose'
+import { done, dosesUnknown, slotName, useDoses } from './Dose'
 import { ProxySheet, useRisk } from './KidRoom'
 import { ConsentPaused } from '../ui/ConsentPaused'
 
@@ -73,7 +73,7 @@ export function GuardianHome(props: {
         </div>
       )}
       <div className="nc-box">
-        {doses.length === 0 && <p className="nc-row sub">오늘 먹을 약이 없어요</p>}
+        {doses.length === 0 && !dosesUnknown(doses) && <p className="nc-row sub">오늘 먹을 약이 없어요</p>}
         {doses.map((d) => {
           const past = localToDate(d.movedAt ?? d.plannedAt).getTime() <= nowMs()
           return (
