@@ -7,6 +7,7 @@ import {
   draftEnd,
   firstSlotAfter,
   firstStart,
+  retimeStart,
   fromRead,
   linesFor,
   liveItems,
@@ -117,6 +118,30 @@ describe('B3 새 약 등록 계산(medDraft)', () => {
     const d = { ...draft([m]), startDate: '2026-12-18', firstSlot: 'morning' as const }
     expect(draftEnd(d).date).toBe('2026-12-20')
     expect(toRows(d, 'p1').schedules.every((x) => x.starts_date === '2026-12-18')).toBe(true)
+  })
+
+  it('UT-MN31-CR09 아침 = 점심 10:10이면 점심부터 먹는 약은 오늘부터, 이미 지난 아침 약만 내일부터', () => {
+    const life = { morning: '10:10', lunch: '10:10' }
+    const start = (slot: 'morning' | 'lunch' | 'bedtime', l: Record<string, string> = life) => {
+      const d = { ...draft([med('a', 'A약', 3, [slot])]), startDate: '2026-12-28', firstSlot: 'lunch' as const }
+      return toRows(d, 'p1', {}, l).schedules[0].starts_date
+    }
+    expect(start('lunch')).toBe('2026-12-28')
+    expect(start('morning')).toBe('2026-12-29')
+    // 자기 전을 새벽 1시로 둔 사람: 오늘 새벽은 이미 지났다
+    expect(start('bedtime', { ...life, bedtime: '01:00' })).toBe('2026-12-29')
+  })
+
+  it('UT-MN31-CR08 생활 시간을 읽은 뒤 첫 복용 칸을 다시 정하고, 고른 값은 그대로 둠', () => {
+    const now = '2026-12-28T10:05'
+    const life = { morning: '10:10', lunch: '10:20' }
+    const auto = { ...draft([med('a', 'A약', 3, ['morning'])]), ...firstStart(now) }
+    expect(auto.firstSlot).toBe('lunch')
+    const d = retimeStart(auto, now, {}, life)
+    expect(d.firstSlot).toBe('morning')
+    expect(toRows(d, 'p1', {}, life).schedules[0].starts_date).toBe('2026-12-28')
+    expect(retimeStart({ ...auto, firstSlot: 'dinner' }, now, {}, life).firstSlot).toBe('dinner')
+    expect(retimeStart({ ...auto, startDate: '2026-12-26' }, now, {}, life).startDate).toBe('2026-12-26')
   })
 
   it('CR-11 같은 시간 칸은 일정 하나, 약은 item으로 · 같은 입력이면 같은 id', () => {

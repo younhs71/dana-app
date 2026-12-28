@@ -128,6 +128,21 @@ export function firstStart(
   return slot ? { startDate: today, firstSlot: slot } : { startDate: addDays(today, 1), firstSlot: 'morning' }
 }
 
+/**
+ * 생활 시간을 읽었거나 바꾸면 시작일과 첫 복용 칸을 새 시각으로 다시 정한다(CR-08).
+ * 자동으로 정한 값일 때만 — 봉투 날짜나 사용자가 고른 값은 그대로 둔다.
+ */
+export function retimeStart<T extends Pick<Draft, 'startDate' | 'firstSlot'>>(
+  d: T,
+  now: string,
+  before: Partial<Record<Slot, string>>,
+  after: Partial<Record<Slot, string>>,
+): T {
+  const auto = firstStart(now, before)
+  if (d.startDate !== auto.startDate || d.firstSlot !== auto.firstSlot) return d
+  return { ...d, ...firstStart(now, after) }
+}
+
 /** 요약에 보일 첫 복용 칸: 다음 날부터면 그날 실제로 처음 먹는 칸(자기 전 약만 있으면 '자기 전부터') */
 export function shownFirstSlot(d: Pick<Draft, 'startDate' | 'firstSlot' | 'meds'>, today: string): Slot {
   if (d.startDate <= today) return d.firstSlot
@@ -178,7 +193,11 @@ export function lineStart(
   // 첫 복용 칸 바로 앞 칸의 시각까지는 지났다고 본다(CR-08: 첫 칸 = 등록 시각 뒤 가장 가까운 칸)
   const prev = DAY_SLOTS[DAY_SLOTS.indexOf(d.firstSlot) - 1]
   if (!prev) return start
-  return cellTime(l, life) <= cellTime({ slot: prev, time: null }, life) ? addDays(start, 1) : start
+  const at = cellTime(l, life)
+  const passed = cellTime({ slot: prev, time: null }, life)
+  // 앞 칸과 시각이 같아도 첫 복용 칸부터는 아직 안 지난 줄이다(아침 = 점심 10:10)
+  if (at === passed && l.slot && DAY_SLOTS.indexOf(l.slot) >= DAY_SLOTS.indexOf(d.firstSlot)) return start
+  return at <= passed ? addDays(start, 1) : start
 }
 
 /** CR-09 약의 끝나는 날 = 줄마다(첫 복용일 + 그 줄 며칠분 − 1) 중 가장 늦은 날 */
