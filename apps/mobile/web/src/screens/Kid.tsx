@@ -1,6 +1,4 @@
 import { KidUpdateLine } from '../ui/UpdateLine'
-import { liveItems } from '../data/medDraft'
-import { askedItems } from '../data/medPeriod'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLeaveLock } from '../app/useLeaveLock'
 import { useLockAlarm } from '../app/useLockAlarm'
@@ -8,7 +6,7 @@ import { LockWait } from '../ui/LockWait'
 import { getFor, setFor } from '../app/personKeys'
 import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localDay, localToDate } from '../app/time'
-import type { Row } from '../bridge/core'
+import type { Dose, Row } from '../bridge/core'
 import { madeAt } from '../data/painCheck'
 import { ETC, inOrder } from '../data/places'
 import { shown } from '../data/rows'
@@ -31,6 +29,7 @@ import thumbsPic from '../assets/yeonami/thumbs.webp'
 import { WORDS } from './Body'
 import { PAIN_FACES, SeverityHelp } from '../ui/SeverityHelp'
 import { dosesUnknown, slotName, useDoses } from './Dose'
+import { useAskedMeds } from './Partial'
 import {
   freeTextOn,
   GROUP_MAX,
@@ -119,6 +118,17 @@ export function howMuch(place: string, kid = place): string {
   // '속이 울렁거려요' → '얼마나 속이 울렁거려요?'
   if (kid !== place && kid.endsWith('요')) return `얼마나 ${kid}?`
   return `${josa(name, '가')} 얼마나 아파요?`
+}
+
+/** 그 회차의 약: 모양(없으면 이름)과 양 */
+function useKidMeds(dose: Dose | undefined): string {
+  return useAskedMeds(dose)
+    .filter(({ med }) => med)
+    .map(
+      ({ item, med }) =>
+        `${String(med!.shape || med!.name)} ${Number(item.amount ?? med!.amount)}${String(med!.unit ?? '')}`,
+    )
+    .join(' · ')
 }
 
 export function KidShell() {
@@ -311,20 +321,7 @@ export function KidShell() {
   }
 
   // K2 약 정보 줄(B4): 무엇을 얼마나 · 언제, 어제 같은 때 기록
-  const dueItems = useRows('schedule_item', due ? { schedule_id: due.scheduleId } : null)
-  const myMeds = useRows('medication', { person_id: me })
-  const myBundles = useRows('med_bundle', { person_id: me })
-  const myPauses = useRows('med_pause', { person_id: me })
-  const dueDay = due?.plannedAt.slice(0, 10) ?? ''
-  const dueMeds = due
-    ? askedItems(liveItems(dueItems, myMeds, dueDay), myMeds, myBundles, myPauses, dueDay)
-        .map((i) => {
-          const m = myMeds.find((x) => x.id === i.medication_id)
-          return m ? `${String(m.shape || m.name)} ${Number(i.amount ?? m.amount)}${String(m.unit ?? '')}` : ''
-        })
-        .filter(Boolean)
-        .join(' · ')
-    : ''
+  const dueMeds = useKidMeds(due)
   const dueInfo = due ? [dueMeds, hhmm(due.movedAt ?? due.plannedAt)].filter(Boolean).join(' · ') : ''
   const [yesterday, setYesterday] = useState<string>('')
   const dueSlot = due?.slot ?? null
@@ -345,6 +342,8 @@ export function KidShell() {
 
   const lockDose =
     lockOcc && !intro ? (lockOcc === 'next' ? (due ?? next) : doses.find((d) => d.id === lockOcc)) : undefined
+  // K2 카드의 약(가장 앞의 답 없는 회차)이 아니라 지금 울린 회차의 약을 보인다
+  const lockMeds = useKidMeds(lockDose)
   // 다른 자리에서 이미 답한 회차면 닫는다. 닫히면 앱이 잠금 위에 남지 않게(D-1226-60)
   const lockDone = lockDose?.status === 'taken' || lockDose?.status === 'not_taken'
   useEffect(() => {
@@ -378,7 +377,7 @@ export function KidShell() {
           <img src={helloPic} alt="여남이" />
         </div>
         <p className="q">{slotName(lockDose)} 먹었어요?</p>
-        {dueMeds && <p className="what">{dueMeds}</p>}
+        {lockMeds && <p className="what">{lockMeds}</p>}
         <div className="acts">
           <button className="btn l primary" data-testid="K2L-took" onClick={() => took1(lockDose)}>
             먹었어요

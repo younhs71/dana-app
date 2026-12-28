@@ -16,7 +16,7 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
-import { clearExceptions, partialLine, PartialSheet, useDoseMeds } from './Partial'
+import { clearExceptions, partialLine, PartialSheet, useAskedMeds, useDoseMeds } from './Partial'
 
 /** 아직 한 번도 못 읽은 회차 목록. 폰 DB 읽기는 받기(서버)와 한 줄에 서므로 이어 쓴 직후에는 수십 초 걸릴 수 있다 */
 const UNREAD: Dose[] = []
@@ -128,13 +128,11 @@ export function useDoseLine(d: Dose | undefined, amount = true): string {
 
 /** 어르신 화면: 약 이름과 양을 그대로('A약 1정 · B약 1정') */
 export function useDoseMedText(d: Dose): string {
-  const all = useRows('schedule_item', { schedule_id: d.scheduleId })
-  const meds = useRows('medication', { bundle_id: d.bundleId })
-  return liveItems(all, meds, d.plannedAt.slice(0, 10))
-    .map((i) => {
-      const m = meds.find((x) => x.id === i.medication_id)
-      return `${String(m?.name ?? '약')} ${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
-    })
+  return useAskedMeds(d)
+    .map(
+      ({ item, med }) =>
+        `${String(med?.name ?? '약')} ${Number(item.amount ?? med?.amount ?? 1)}${String(med?.unit ?? '정')}`,
+    )
     .join(' · ')
 }
 
