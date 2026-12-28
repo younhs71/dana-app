@@ -760,6 +760,53 @@ await branch('MN31o', async () => {
   await click('뒤로')
   await click('더보기', true)
 })
+// MN1c 앱 안 카메라(R-1228-01): 폰처럼 세로로 긴 영상(9:16)을 넣어도 찍기 버튼 · 다 찍었어요가 화면 안에 있어야 한다
+await branch('MN1c', async () => {
+  await page.evaluate(() => {
+    const cap = window.Capacitor
+    const head = cap.PluginHeaders.find((h) => h.name === 'DanaCore')
+    const old = { methods: head.methods, answer: cap.nativePromise }
+    head.methods = [...old.methods, { name: 'appInfo', rtype: 'promise' }]
+    cap.nativePromise = async (plugin, method, options) =>
+      method === 'appInfo' ? { readImage: true } : old.answer(plugin, method, options)
+    const c = document.createElement('canvas')
+    c.width = 1080
+    c.height = 1920
+    // 그림이 바뀔 때만 영상 한 장이 나오므로 계속 다시 칠한다
+    const paint = setInterval(() => c.getContext('2d').fillRect(0, 0, c.width, c.height), 100)
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => c.captureStream(5) },
+    })
+    window.__cameraBack = () => {
+      clearInterval(paint)
+      head.methods = old.methods
+      cap.nativePromise = old.answer
+      delete navigator.mediaDevices
+    }
+  })
+  try {
+    await click('약', true)
+    await tid('M6-add')
+    await page.waitForTimeout(300)
+    await tid('MN1-camera')
+    await page.waitForFunction(() => document.querySelector('.mn-camera video')?.videoHeight > 0, null, {
+      timeout: 5000,
+    })
+    await shot('MN1c')
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+    if (tall > 0) throw new Error(`카메라 화면이 아래로 ${tall}px 넘침`)
+    for (const id of ['MN1c-shutter', 'MN1c-done']) {
+      const box = await page.getByTestId(id).boundingBox()
+      if (!box || box.y + box.height > VH) throw new Error(`${id}가 화면 밖(${JSON.stringify(box)})`)
+    }
+    await tid('MN1c-back')
+    await click('뒤로')
+  } finally {
+    await page.evaluate(() => window.__cameraBack())
+  }
+  await click('더보기', true)
+})
 await branch('M8·M8c', async () => {
   await click('약', true)
   await page.getByTestId('M6-prn').getByRole('button', { name: '고치기 ›' }).click({ timeout: 3000 })
