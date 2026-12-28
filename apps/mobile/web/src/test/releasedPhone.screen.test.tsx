@@ -16,6 +16,7 @@ import { askReleased, releasedSeen } from '../app/releasedPhone'
 import type { DanaMediaPlugin } from '../bridge/media'
 import { serverAccount } from '../data/account'
 import { resetAppFeatures } from '../data/localPrefs'
+import { resetDone, resetStarted, resetWiped } from '../data/resetMark'
 import { clearRevoked, isRevoked, markRevoked, releasedWhy, sweepReleased } from '../data/revoked'
 import { memoryPhone, setSymptomMedia } from '../data/symptomMedia'
 import { ReleasedPhone } from '../screens/Released'
@@ -70,6 +71,24 @@ describe('폰이 적어 둔 까닭', () => {
     bridge.released.mockResolvedValue({ why: null })
     await askReleased()
     expect(isRevoked()).toBe(false)
+  })
+
+  it('UT-WDR-O00e-02: 스스로 초기화한 폰은 까닭을 적지 않고 폰 표시를 거둔다(다시 켜도 O00e가 또 안 나옴)', async () => {
+    bridge.info = { released: true }
+    bridge.released.mockResolvedValue({ why: { reason: 'erase' } })
+    const seen = async () => {
+      bridge.releasedSeen.mockClear()
+      await askReleased()
+      expect(isRevoked()).toBe(false)
+      expect(bridge.releasedSeen).toHaveBeenCalledOnce()
+    }
+    resetDone()
+    await seen() // 아직 비우는 중
+    resetWiped()
+    await seen() // 다 비움, O00e
+    resetDone()
+    resetStarted()
+    await seen() // 인터넷이 없어 못 비운 채 [시작하기]
   })
 
   it('UT-WDR-O00r-04: 화면 저장소는 까닭만 남기고 비운다', () => {
