@@ -113,7 +113,6 @@
 
   /* ── 틀 ── */
   --a-nav-w: 220px;
-  --a-page-min-h: 900px;
 }
 
 /* ── 바탕 ── */
@@ -194,8 +193,7 @@ body {
 .a-nav {
   width: var(--a-nav-w);
   flex: none;
-  min-height: var(--a-page-min-h);
-  /* 본문이 길어 내려도 메뉴는 그 자리(A4: 문의 상세가 한 화면보다 김) */
+  /* 본문이 길어 내려도 메뉴는 그 자리(A4: 문의 상세가 한 화면보다 김). 창이 낮으면 메뉴 안에서 내린다 */
   position: sticky;
   top: 0;
   height: 100vh;
