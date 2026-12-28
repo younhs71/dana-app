@@ -120,4 +120,21 @@ describe('D-1226-84: 앞 알람이 화면에 남은 채 다음 알람이 온다'
     headsUp('dose-4')
     expect(r.current.lockOcc).toBeNull()
   })
+
+  it('울렸다는 신호와 앱을 띄우는 신호가 함께 와도 한 번만 뜬다', async () => {
+    const r = await open('dose-1')
+    const rang = (occurrenceId: string) =>
+      act(() => void window.dispatchEvent(Object.assign(new Event('danaRing'), { occurrenceId })))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(HOLD_MS)))
+    rang('dose-2')
+    await ring('dose-2')
+    // 1분 안에 겹쳐 뒤에 줄 선 알람도 두 번 서지 않는다
+    rang('dose-3')
+    await ring('dose-3')
+    expect(r.current.lockOcc).toBe('dose-2')
+    act(() => r.current.closeLock())
+    expect(r.current.lockOcc).toBe('dose-3')
+    act(() => r.current.closeLock())
+    expect(r.current.lockOcc).toBeNull()
+  })
 })
