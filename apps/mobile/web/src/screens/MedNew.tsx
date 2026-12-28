@@ -51,6 +51,7 @@ import { stopMed } from '../data/medPeriod'
 import { hasOtherActiveBundle } from '../data/bundleStart'
 import { runScenarios } from '../data/scenarioRun'
 import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from '../data/planner'
+import { lookAt, type Sight } from '../data/shotCheck'
 import { newId, todayIso } from '../data/store'
 import { josa } from '../app/josa'
 import { Check, Choice, Field, ICONS, Next, PEN, Screen, Sheet, TestScope, useGuide } from '../ui/kit'
@@ -1614,6 +1615,14 @@ function Camera(props: {
       .catch(() => setDenied(true))
     return () => stream?.getTracks().forEach((t) => t.stop())
   }, [])
+  // D-1226-93: 카메라가 떴다고 '잘 보여요'라 하지 않고, 보이는 것을 살펴 말한다
+  const [sight, setSight] = useState<Sight>(null)
+  useEffect(() => {
+    if (!ready) return
+    const canvas = document.createElement('canvas')
+    const timer = setInterval(() => video.current && setSight(lookAt(video.current, canvas)), 700)
+    return () => clearInterval(timer)
+  }, [ready])
   function shoot() {
     const v = video.current
     if (!v || !v.videoWidth) return
@@ -1657,7 +1666,8 @@ function Camera(props: {
             />
           </>
         )}
-        {ready && <span className="mn-ok">✓ 글자가 잘 보여요</span>}
+        {sight === 'clear' && <span className="mn-ok">✓ 글자가 잘 보여요</span>}
+        {sight === 'dark' && <span className="mn-ok dark">조금 더 밝게</span>}
       </div>
       <div className="mn-shoot">
         <div className="thumbs">

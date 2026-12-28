@@ -391,6 +391,11 @@ button.mn-grip {
   background: var(--ok);
   font-size: var(--t-cap);
   font-weight: var(--w-bold);
+  white-space: nowrap;
+}
+/* 어두울 때는 완료 색을 쓰지 않는다 */
+.mn-ok.dark {
+  background: var(--dark-bg);
 }
 .mn-shoot {
   display: flex;
