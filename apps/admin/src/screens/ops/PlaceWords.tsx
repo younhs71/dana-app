@@ -158,7 +158,7 @@ export function PlaceWords() {
               이음 csv 올리기
             </button>
           </div>
-          {upload && <Upload act={act} busy={busy} close={() => setUpload(false)} />}
+          {upload && <Upload done={setData} close={() => setUpload(false)} />}
           {link && (
             <LinkEdit
               key={link === 'new' ? 'new' : link.id}
@@ -175,13 +175,19 @@ export function PlaceWords() {
   )
 }
 
-/** 이은 말 csv: 고르면 무엇이 더해지는지 먼저 보이고, 더하기를 눌러야 저장된다 */
-function Upload({ act, busy, close }: { act: Act; busy: boolean; close: () => void }) {
+/**
+ * 이은 말 csv: 고르면 무엇이 더해지는지 먼저 보이고, 더하기를 눌러야 저장된다.
+ * 병 목록에 있는 줄이 하나도 없으면 까닭을 보이고 막는다. 결과는 이 칸 안에 보인다(맨 위 글은 긴 목록에 가려 안 보임)
+ */
+function Upload({ done, close }: { done: (d: PlaceData) => void; close: () => void }) {
   const [csv, setCsv] = useState('')
   const [plan, setPlan] = useState<LinkImport | null>(null)
   const look = useAct<{ result: LinkImport }>((r) => setPlan(r.result))
+  const save = useAct<PlaceData>(done)
+  const none = plan !== null && plan.skipped === plan.rows
   const read = async (f: File | undefined) => {
     setPlan(null)
+    save.clear()
     if (!f) return
     const text = await f.text()
     setCsv(text)
@@ -203,22 +209,24 @@ function Upload({ act, busy, close }: { act: Act; busy: boolean; close: () => vo
       {plan && (
         <p className="a-warnbox">
           {plan.rows}줄을 읽었어요. 새로 잇기 {plan.added}개 · 병 목록에 없어 건너뜀 {plan.skipped}개예요.
+          {none && ' 병 목록에 있는 줄이 없어 더할 수 없어요. 모임 › 병 목록에서 병 목록 csv를 먼저 올려 주세요.'}
         </p>
       )}
-      <Said msg="" error={look.error} />
+      <Said msg={save.msg} error={look.error || save.error} />
       <div className="a-btns">
         <button
           type="button"
           className="a-btn-primary a-btn-pad"
-          disabled={busy || look.busy || !plan}
+          disabled={save.busy || look.busy || !plan || none}
           onClick={async () => {
-            if (await act(() => importLinks(csv, false), '올렸어요.')) close()
+            const said = `올렸어요. 새로 이은 말 ${plan?.added ?? 0}개예요.`
+            if (await save.act(() => importLinks(csv, false), said)) setPlan(null)
           }}
         >
           더하기
         </button>
         <button type="button" className="a-btn-outline a-btn-pad" onClick={close}>
-          그만두기
+          닫기
         </button>
       </div>
     </section>
