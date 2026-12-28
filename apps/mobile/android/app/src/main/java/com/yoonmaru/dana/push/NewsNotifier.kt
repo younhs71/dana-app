@@ -5,11 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
+import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.R
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.DoseRepo
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.sync.LocalStore
+import com.yoonmaru.dana.sync.MoveRules
 import com.yoonmaru.dana.sync.ReleaseRules
 import java.time.LocalTime
 
@@ -139,6 +141,8 @@ object NewsNotifier {
     private const val SUPPORT_ID = 7_011
     private const val NOTICE_ID = 7_012
     private const val RELEASED_ID = 7_013
+    private const val MOVE_ID = 7_014
+    private const val META_MOVE_ASK = "move_ask_told"
 
     /** 중요 공지가 올라왔어요(관리자 웹 ⑬) — 잠금 화면에는 앱 이름만, 공지 글은 알림에 넣지 않는다 */
     fun notice(context: Context) {
@@ -166,6 +170,16 @@ object NewsNotifier {
         val (title, body) = ReleaseRules.notice(reason)
         context.getSystemService(NotificationManager::class.java)
             .notify(RELEASED_ID, build(context, RELEASED_ID, "$title\n$body"))
+    }
+
+    /** N5j 새 폰으로 옮길지 묻는 알림. 약 이름 · 가족 이름은 넣지 않는다. 물음이 끝났으면 거둔다 */
+    fun moveAsk(context: Context, d: DanaDb, ask: String?) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (ask == null) return nm.cancel(MOVE_ID)
+        if (!MoveRules.askNew(ask, d.metaGet(META_MOVE_ASK), MainActivity.front)) return
+        channel(context)
+        nm.notify(MOVE_ID, build(context, MOVE_ID, "새 폰으로 옮길까요?\n눌러서 확인해 주세요.", OpenTarget.MOVE))
+        d.metaPut(META_MOVE_ASK, ask)
     }
 
     fun clearReleased(context: Context) {

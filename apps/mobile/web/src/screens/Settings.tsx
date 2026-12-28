@@ -906,7 +906,10 @@ export function FamilyList(props: {
           id: String(l.guardian_id),
           who: String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id),
         }))
-      : subject && subject.phone_kind !== 'none' && mine.some((l) => l.person_id === app.person && !l.deleted_at)
+      : subject &&
+          subject.phone_kind !== 'none' &&
+          // 환자의 새 폰은 '대신 적기'가 켜진 보호자만 연결해 준다(명세 v4.116)
+          mine.some((l) => l.person_id === app.person && !l.deleted_at && l.permission === 'manage')
         ? [{ id: String(app.person), who: nameOf(app.persons, app.person) }]
         : []
   const [pickMove, setPickMove] = useState(false)

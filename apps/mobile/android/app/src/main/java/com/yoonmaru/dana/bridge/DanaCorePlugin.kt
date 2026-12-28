@@ -40,6 +40,7 @@ import com.yoonmaru.dana.account.GoogleAccount
 import com.yoonmaru.dana.account.KakaoAccount
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
+import com.yoonmaru.dana.dose.AlarmState
 import com.yoonmaru.dana.dose.DoseActions
 import com.yoonmaru.dana.dose.DoseNotifier
 import com.yoonmaru.dana.dose.DoseRepo
@@ -49,6 +50,7 @@ import com.yoonmaru.dana.ocr.NanoReader
 import com.yoonmaru.dana.push.Push
 import com.yoonmaru.dana.sync.Convert
 import com.yoonmaru.dana.sync.LocalStore
+import com.yoonmaru.dana.sync.MoveState
 import com.yoonmaru.dana.sync.PhoneWipe
 import com.yoonmaru.dana.sync.SyncEngine
 import com.yoonmaru.dana.update.UpdateFlag
@@ -127,6 +129,8 @@ class DanaCorePlugin : Plugin() {
                 .put("kakaoReauth", KakaoAccount.ready())
                 .put("released", true)
                 .put("albumShare", true)
+                // WDR-2: 두 단계 옮기기(마칠 때까지 받기만) · 걸린 알람 읽기 nextAlarm · 마칠 때 알람 걸기 moveArm
+                .put("twoStep", true)
                 .put("captureBlockDefault", BuildConfig.CAPTURE_BLOCK_DEFAULT)
                 .put("storeUrl", BuildConfig.STORE_URL)
                 .put("debug", BuildConfig.DEBUG)
@@ -556,12 +560,17 @@ class DanaCorePlugin : Plugin() {
     @PluginMethod
     fun syncNow(call: PluginCall) = background(call) {
         val engine = SyncEngine(local, http)
+        if (call.getBoolean("full", false) == true && MoveState.moving(local)) engine.fromStart()
         val ok = engine.runOnce()
         runCatching { AlarmScheduler.reschedule(context) }
         // D-1226-17: 막 연결 · 가입한 폰은 앱을 다시 열기 전에도 소식 신호를 받게
         if (ok) runCatching { Push.registerIfChanged(context, local.metaGet(LocalStore.META_ME)) }
+        if (ok) runCatching { AlarmState.report(context) }
         // 설계 v4.1 R-08: 동의 없음으로 보관한 줄 수(화면 한 줄 알림). 옛 화면은 이 칸을 읽지 않는다
         JSObject().put("ok", ok).put("held", runCatching { engine.heldCount() }.getOrDefault(0))
+            // WDR-2: 옮기는 중인 새 폰인가(O03v) · 이 이전 폰이 답할 물음(O00q)
+            .put("moving", MoveState.moving(local))
+            .put("moveAsk", MoveState.ask(local) ?: JSONObject.NULL)
             // D-695-02: 이 기기의 사람(서버 /v1/me). 화면이 폰 DB 사람 줄로 '나'를 짐작하지 않게(보호자 줄도 relation self)
             .put("me", local.metaGet(LocalStore.META_ME))
             // IDN-2(C1): 토큰을 잃어 받기를 멈춘 폰이면 잃은 사람 id(화면은 첫 화면 대신 '쓰던 기록 불러오기')
@@ -771,6 +780,34 @@ class DanaCorePlugin : Plugin() {
                 // K-04: 전체 화면 알람 권한(안드로이드 14+). 꺼져 있으면 '알람'을 골라도 보통 알림으로만 뜬다
                 .put("fullScreen", nm.canUseFullScreenIntent())
         )
+    }
+
+    /** O03v '다음 약 알림': 때(at)와 이 폰에 실제로 걸렸는지(scheduled). 울릴 약이 없으면 at = null */
+    @PluginMethod
+    fun nextAlarm(call: PluginCall) = background(call) { nextAlarm() }
+
+    private fun nextAlarm(): JSObject {
+        val next = AlarmState.next(context, local)
+        return JSObject()
+            .put("at", next?.let { Convert.millisToIso(it.at) } ?: JSONObject.NULL)
+            .put("scheduled", next?.scheduled ?: false)
+    }
+
+    /**
+     * [옮기기 마치기]. step: arm = 이 폰에 알람을 걸고 걸렸는지 돌려줌 / off = 서버가 거절해 거둠 /
+     * done = 서버가 마쳤다고 함(뒤따르는 받기가 실패해도 이 폰에서 울리게 바로 적는다)
+     */
+    @PluginMethod
+    fun moveArm(call: PluginCall) = background(call) {
+        when (call.getString("step")) {
+            "arm" -> AlarmScheduler.takeOver(context)
+            "done" -> MoveState.note(local, false)
+            else -> {
+                MoveState.arm(local, false)
+                AlarmScheduler.reschedule(context)
+            }
+        }
+        nextAlarm()
     }
 
     /**

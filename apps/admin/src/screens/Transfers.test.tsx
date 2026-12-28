@@ -31,4 +31,23 @@ describe('수동 옮기기', () => {
     expect(calls.find((c) => c.url.endsWith('/transfers/check'))!.body).toContain('p-self')
     expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('p-self')
   })
+
+  it('방법마다 옮김과 실패를 세고, 끝까지 가지 못한 것은 멈춘 단계와 가구를 보임(IT-WDR-ADM-01)', async () => {
+    const stuck = { id: 't1', at: '2026-12-28T00:00:00Z', method: 'family', method_word: '가족 도움(X7L)' }
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      String(input).endsWith('/transfers/summary')
+        ? ok({
+            days: 30,
+            methods: [{ method: 'qr', method_word: 'QR(O03a) · 1회', done: 3, moving: 1, failed: 2 }],
+            stuck: [{ ...stuck, status: 'failed', result: '실패 · 받기 · 이전 폰에서 멈춤', household: 'H-7Q2' }],
+          })
+        : ok({ items: [], admins: 1, people: [] }),
+    )
+    const go = vi.fn()
+    render(<Transfers alias="h1" go={go} />)
+    expect((await screen.findByLabelText('방법별 옮기기')).textContent).toContain('QR(O03a) · 1회312')
+    expect(screen.getByText('실패 · 받기 · 이전 폰에서 멈춤')).toBeTruthy()
+    fireEvent.click(screen.getByText('H-7Q2'))
+    expect(go).toHaveBeenCalledWith('/family/H-7Q2')
+  })
 })

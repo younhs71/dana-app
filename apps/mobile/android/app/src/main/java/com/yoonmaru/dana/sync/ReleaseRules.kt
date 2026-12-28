@@ -26,6 +26,9 @@ object ReleaseRules {
         return o.optBoolean("upload") && moved(text(o, "reason"))
     }
 
+    /** 옮기기를 마치지 않아 접은 새 폰(기한이 지남 · 이전 폰에서 멈춤). 여기서 울린 적이 없으니 N5i도 띄우지 않는다 */
+    fun neverRang(reason: String?): Boolean = reason == "expired" || reason == "refused"
+
     /** N5i 알림 글(제목 · 본문). 약 이름 · 가족 이름은 넣지 않는다 */
     fun notice(reason: String?): Pair<String, String> = if (moved(reason)) {
         "새 폰으로 옮겼어요" to "이 폰에서는 더 이상 알람이 오지 않아요."

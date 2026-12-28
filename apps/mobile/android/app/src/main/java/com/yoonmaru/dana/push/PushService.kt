@@ -4,6 +4,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
+import com.yoonmaru.dana.dose.AlarmState
 import com.yoonmaru.dana.net.NativeHttp
 import com.yoonmaru.dana.sync.SyncEngine
 
@@ -29,6 +30,7 @@ class PushService : FirebaseMessagingService() {
         val db = DanaDb.get(app)
         runCatching { SyncEngine(db, NativeHttp(app)).runOnce() }
         runCatching { AlarmScheduler.reschedule(app) }
+        runCatching { AlarmState.report(app) }
         runCatching { NewsNotifier.showNew(app, db) }
     }
 }

@@ -1,8 +1,10 @@
 import { noteLost } from './lost'
+import { appFeatures } from './localPrefs'
+import { noteMoving } from './moving'
 import { dayOff } from './holidays'
 import { occurrenceId } from './uuid5'
 import { setting } from './settings'
-import { DanaCore, type Dose, type Row } from '../bridge/core'
+import { DanaCore, type Dose, type NextAlarm, type Row } from '../bridge/core'
 import { ownersOn, plan, type BusyRow, type PauseRow, type ScheduleRow, type Slot, type TimePauseRow } from './planner'
 import { nowDate } from '../app/clock'
 import { addDays, localToDate, todayIso } from '../app/time'
@@ -57,10 +59,13 @@ export interface Store {
   write(table: string, row: Partial<Row>, opts?: { delete?: boolean }): Promise<string>
   doses(date?: string, personId?: string): Promise<Dose[]>
   answer(occurrenceId: string, answer: 'taken' | 'not_taken' | 'later', opts?: AnswerOpts): Promise<void>
-  sync(): Promise<boolean>
+  /** full: 옮기는 중인 새 폰에서 처음부터 다시 받기(O03v [다시 가져오기]) */
+  sync(full?: boolean): Promise<boolean>
   /** battery: 배터리 제한에서 빠졌는지(새 APK만 알려 줌. 없으면 모름) */
   alarmStatus(): Promise<{ notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }>
   requestPermission(kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'): Promise<void>
+  /** 다음 약 알림의 때와 실제로 걸렸는지(O03v). 옛 앱 · 브라우저는 모름(null) */
+  nextAlarm?(): Promise<NextAlarm | null>
 }
 
 /**
@@ -100,9 +105,10 @@ export const nativeStore: Store = {
     const { takenAt, minutes, personId } = opts ?? {}
     await DanaCore.doseAnswer({ occurrenceId, answer, takenAt, minutes, personId })
   },
-  async sync() {
-    const r = await DanaCore.syncNow()
+  async sync(full) {
+    const r = await DanaCore.syncNow(full ? { full } : undefined)
     setHeld(r.held ?? 0)
+    noteMoving(r)
     noteLost(r.lost) // IDN-2: 기기 열쇠를 잃어 받기가 멈춘 폰
     // D-695-02: 이 기기의 사람(서버가 정한 '나')을 기억해 둔다(옛 네이티브는 보내지 않음)
     if (r.me) rememberMe(r.me)
@@ -110,6 +116,7 @@ export const nativeStore: Store = {
   },
   alarmStatus: () => DanaCore.alarmStatus(),
   requestPermission: (kind) => DanaCore.requestAlarmPermission({ kind }),
+  nextAlarm: async () => ((await appFeatures())?.twoStep ? DanaCore.nextAlarm() : null),
 }
 
 /**

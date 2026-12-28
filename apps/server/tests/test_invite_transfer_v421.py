@@ -111,6 +111,13 @@ def test_patient_path_code_joins_virtual_patient(client):  # noqa: ANN001
     assert kid in people and gid in people
 
 
+def _consented(new: Phone, old: Phone, by: dict) -> dict:
+    """어른의 새 폰은 이전 폰이 허락해야 받는다(명세 v4.116)"""
+    tid = new.post("/v1/transfers/claim", by | {"can_wait": True})["ask"]
+    old.post(f"/v1/moves/ask/{tid}", {"allow": True}, 204)
+    return new.post(f"/v1/moves/take/{tid}", {})
+
+
 @pytest.mark.scenario("IT-V4-059N")
 def test_family_helps_patient_move(client):  # noqa: ANN001
     """M2: 엄마 폰 X3 '새 폰 이어 주기' → 환자 새 폰이 O03a에 넣음 → 같은 사람 · 같은 약, 예전 폰 해제, 방에 한 줄"""
@@ -118,7 +125,7 @@ def test_family_helps_patient_move(client):  # noqa: ANN001
     t = mom.post("/v1/transfers/family", {"person_id": me}, 201)
     assert len(t["code"]) == 6 and t["qr"].startswith("dana-transfer:")
     new = Phone(client)
-    out = new.post("/v1/transfers/claim", {"code": t["code"]})
+    out = _consented(new, pat, {"code": t["code"]})
     # 본인 폰(환자 본인 · 보호자)의 기기 역할은 guardian_phone(아이 폰 · 폰 잇기로 붙은 폰만 patient_phone)
     assert out == {"person_id": me, "role": "guardian_phone"}
     got = new.pull_all()
@@ -128,7 +135,7 @@ def test_family_helps_patient_move(client):  # noqa: ANN001
     lines = [
         m["body"] for m in rows_of(mom.pull_all(), "chat_message") if m.get("subject_key", "").startswith("transfer:")
     ]
-    assert lines == ["하늘이 폰이 새 폰으로 바뀌었어요. 예전 폰은 풀렸어요."]
+    assert lines == ["하늘이가 새 폰으로 바꿨어요"]
     # 한 번만
     r = client.post("/v1/transfers/claim", json={"code": t["code"]}, headers=Phone(client).h)
     assert r.status_code == 410 and r.json()["code"] == "DEV0004"
@@ -140,7 +147,7 @@ def test_patient_helps_guardian_move_and_arrives_as_guardian(client):  # noqa: A
     pat, me, mom, gid = _pair(client)
     t = pat.post("/v1/transfers/family", {"person_id": gid}, 201)
     new = Phone(client)
-    assert new.post("/v1/transfers/claim", {"qr": t["qr"]}) == {"person_id": gid, "role": "guardian_phone"}
+    assert _consented(new, mom, {"qr": t["qr"]}) == {"person_id": gid, "role": "guardian_phone"}
     assert client.get("/v1/me", headers=mom.h).status_code == 401
 
 

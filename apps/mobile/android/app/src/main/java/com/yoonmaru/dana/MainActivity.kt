@@ -13,6 +13,7 @@ import com.yoonmaru.dana.bridge.DanaCorePlugin
 import com.yoonmaru.dana.bridge.DanaMediaPlugin
 import com.yoonmaru.dana.db.DanaDb
 import com.yoonmaru.dana.dose.AlarmScheduler
+import com.yoonmaru.dana.dose.AlarmState
 import com.yoonmaru.dana.dose.DoseRinger
 import com.yoonmaru.dana.dose.RingRules
 import com.yoonmaru.dana.net.NativeHttp
@@ -84,6 +85,7 @@ class MainActivity : BridgeActivity() {
             val ok = runCatching { SyncEngine(DanaDb.get(app), NativeHttp(app)).runOnce() }.getOrDefault(false)
             runCatching { AlarmScheduler.reschedule(app) }
             if (ok) runCatching { Push.register(app) }
+            if (ok) runCatching { AlarmState.report(app) }
         }
     }
 

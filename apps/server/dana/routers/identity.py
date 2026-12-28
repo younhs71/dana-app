@@ -32,6 +32,8 @@ class TicketIn(BaseModel):
     ticket: str = Field(min_length=20, max_length=120)
     # 다른 폰의 기록을 이어 쓸 때 카카오 비밀번호를 다시 확인한 토큰(답의 reauth가 참일 때)
     id_token: str | None = Field(default=None, min_length=10, max_length=4096)
+    # WDR-2: 받은 것을 확인하고 [옮기기 마치기]를 누르는 앱
+    two_step: bool = False
 
 
 @router.get("")
@@ -107,7 +109,7 @@ def restore(
     db: Session = Depends(get_db),
 ) -> dict:
     """표 확인 → 이 폰이 그 사람 · 역할로 이어지고 같은 역할의 예전 폰은 풀린다(DEV0003)"""
-    out, phones = identity.restore(db, actor, device, body.ticket, body.id_token)
+    out, phones = identity.restore(db, actor, device, body.ticket, body.id_token, two_step=body.two_step)
     db.commit()
     alerts.signal(db, phones)  # 이전 폰이 바로 알람을 끄고 까닭을 보이게(D-1226-58)
     db.commit()

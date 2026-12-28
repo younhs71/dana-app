@@ -47,6 +47,11 @@ device,code_fail_since,(사전 누락 보충 v4.15 — 실제 DB 대조),timesta
 device,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 device,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 device,handover_done_at,이어받아 풀린 폰이 안 보낸 기록을 마지막으로 다 올린 때(한 번 채워지면 더 받지 않음),timestamptz,N,null,,-,FR-PLT-027 · O00r,"새(v4.41, 0070)",맞음
+device,moving_until,옮기는 중인 새 폰의 기한(move_finish_hours). 비면 평소 폰,timestamptz,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+device,notify_ok,알림 허락이 켜져 있는지(폰이 알려 줌),boolean,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+device,exact_ok,정확한 시각에 울리기가 켜져 있는지,boolean,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+device,alarm_next_ok,다음 약 알람이 폰에 실제로 예약돼 있는지(약 이름 · 시각은 받지 않음),boolean,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+device,alarm_checked_at,위 세 값을 확인한 때,timestamptz,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
 care_link,id,행 UUID(폰에서 생성),uuid,Y,,PK,-,표준 7장,있음,맞음
 care_link,person_id,이 행이 누구 일인가,uuid,Y,,"FK person.id, 인덱스",T,표준 7장(D5),있음,맞음
 care_link,version,"고칠 때마다 +1, 다르면 409",integer,Y,1,,-,아키텍처 6장,있음,맞음
@@ -740,6 +745,13 @@ transfer,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestampt
 transfer,updated_at,고친 시각(UTC) — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 transfer,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
 transfer,updated_by,마지막으로 고친 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+transfer,received_at,새 폰이 기록을 다 받은 때. 마친 때는 used_at,timestamptz,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+transfer,count_json,견준 개수(약 · 복약 · 몸 상태 · 진료 · 보호자). 이름과 내용 없음,jsonb,N,null,,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+transfer,fail_step,멈춘 단계 receive · count · alarm · finish,varchar(10),N,null,CHECK,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+transfer,fail_code,멈춘 까닭 expired · mismatch · network · cancelled,varchar(10),N,null,CHECK,-,WDR-2 · FR-PLT-025,"새(v4.53, 0080)",맞음
+transfer,asked_at,이전 폰에 허락을 물은 때(가족이 만든 번호 · 어른만),timestamptz,N,null,,-,WDR-2 · FR-PLT-033,"새(v4.53, 0080)",맞음
+transfer,allowed_at,허락한 때,timestamptz,N,null,,-,WDR-2 · FR-PLT-033,"새(v4.53, 0080)",맞음
+transfer,allowed_how,허락한 방법 old_phone · family,varchar(10),N,null,CHECK,-,WDR-2 · FR-PLT-033,"새(v4.53, 0080)",맞음
 ocr_fix_set,id,행 UUID,uuid,Y,,PK,-,관리자 F2-3,새(v4.11),맞음
 ocr_fix_set,version,교정표 판 번호,integer,Y,,UNIQUE,-,관리자 F2-3,새(v4.11),맞음
 ocr_fix_set,status,draft · test · live · old,text(10),Y,,CHECK,-,관리자 F2-3 · F2-4,새(v4.11),맞음

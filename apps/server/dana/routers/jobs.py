@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, autofix, cost, crypto, drugs, erase, history, idle, push, support
+from .. import alerts, autofix, cost, crypto, drugs, erase, history, idle, moves, push, support
 from ..access import Actor, bypass, current_actor, require_person
 from ..community import daily, notify, signals
 from ..db import get_db
@@ -27,6 +27,9 @@ def tick(db: Session = Depends(get_db)) -> dict:
             # 오래 안 쓴 기록(FR-PLT-022): 알림 두 번이 닿은 뒤에만 지운다
             idled, phones = idle.tick(db)
             out.update(idled)
+            # 하루 안에 마치지 않은 새 폰은 받은 것을 지우게(WDR-2). 이전 폰은 그대로
+            out["moves_expired"], stopped = moves.tick(db)
+            phones += stopped
             # 같은 병 모임: 오늘의 질문 올리기 · 어제 불빛과 보관 기간이 지난 말 지우기
             out.update(daily.tick(db))
             # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)

@@ -144,6 +144,7 @@ def test_restore_signals_the_old_phone_and_tells_the_family_once(idn, fcm):  # n
     assert [x[0] for x in _sql("SELECT phone_model FROM event_trace WHERE step = 'identity_restore'")] == ["SM-S948N"]
 
 
+@pytest.mark.scenario("IT-WDR-SRV-04")
 def test_transfer_by_code_signals_and_leaves_no_line_when_alone(idn, fcm):  # noqa: ANN001, F811
     pat, _ = _patient(idn)
     assert call(pat, "POST", "/v1/devices/push", {"token": "old-phone-token"}).status_code == 204

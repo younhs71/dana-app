@@ -265,3 +265,29 @@ def test_manual_transfer_rejects_wrong_ticket(admin, family):
 
 def _child_headers(family):
     return family["_child_h"]
+
+
+@pytest.mark.scenario("IT-WDR-ADM-01")
+@pytest.mark.scenario("IT-WDR-SRV-05")
+def test_transfer_summary_by_method_and_alarm_state(admin, family):
+    """ADM-WDR-02 · 03: 방법별 옮김 · 옮기는 중 · 실패와 멈춘 단계, 기기 줄의 약 알림 상태"""
+    from tests.test_people_sync import Phone
+
+    c, _ = admin
+    mom = family["mom"]
+    move = {"two_step": True, "can_wait": True}
+    first, second = Phone(c), Phone(c)
+    for p in (first, second):  # 앞 폰은 두 번째 폰이 받을 때 접힌다
+        p.post("/v1/transfers/claim", {"code": mom.post("/v1/transfers", {}, 201)["code"]} | move)
+    second.post("/v1/devices/alarm", {"notify": True, "exact": False}, 204)
+    out = get(c, "/admin/api/transfers/summary", token()).json()
+    by = {m["method"]: (m["done"], m["moving"], m["failed"]) for m in out["methods"]}
+    assert by["code"] == (0, 1, 1) and by["account"] == (0, 0, 0)
+    assert {t["result"] for t in out["stuck"]} == {"새 폰이 받음 · 마치기 전", "실패 · 받기 · 기한이 지남"}
+    assert all(t["household"] == _hh(c) for t in out["stuck"])
+    devices = get(c, f"/admin/api/households/{_hh(c)}", token()).json()["devices"]
+    row = next(d for d in devices if d["device_id"] == second.device_id)
+    assert row["moving_until"] and row["alarm"]["notify"] is True and row["alarm"]["exact"] is False
+    second.post("/v1/moves/finish", {})
+    out = get(c, "/admin/api/transfers/summary", token()).json()
+    assert next(m for m in out["methods"] if m["method"] == "code")["done"] == 1

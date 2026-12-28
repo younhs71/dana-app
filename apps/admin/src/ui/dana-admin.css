@@ -582,6 +582,7 @@ body {
   color: var(--a-acc);
 }
 .a-btn-plain {
+  white-space: nowrap;
   border-radius: var(--a-r);
   font: inherit;
   font-weight: var(--a-w-bold);

@@ -225,7 +225,7 @@ describe('D-1226-05 불러온 뒤 기록을 못 받은 폰', () => {
     }
     ctx.store.sync = async () => true
     const app = { store: ctx.store, setMe: vi.fn(), setPerson: vi.fn(), bump: vi.fn() } as unknown as App
-    await arrive(app, 'p1')
+    await arrive(app, { person_id: 'p1', role: 'patient_phone' })
     expect(during).toEqual([true, 'p1'])
     expect(movePending()).toBe(false)
   })

@@ -130,6 +130,14 @@ export function dayTime(at: string | null | undefined, now: Date = nowDate()): s
   return `${label} ${hhmm(new Date(at).toISOString())}`
 }
 
+/** '오늘 오후 8:00' — 옮기기 화면(O03v 다음 약 알림 · O00q)처럼 때를 말로 읽는 자리 */
+export function daySpoken(at: string, now: Date = nowDate()): string {
+  const day = localDay(at)
+  const label = day === addDays(todayIso(now), 1) ? '내일' : dayWord(day, now)
+  const h = new Date(at).getHours()
+  return `${label} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${hhmm(new Date(at).toISOString()).split(':')[1]}`
+}
+
 /** 날짜(YYYY-MM-DD) → '오늘' · '어제' · '12월 3일' */
 export function dayWord(day: string, now: Date = nowDate()): string {
   const today = localDay(now.toISOString())

@@ -75,6 +75,8 @@ export interface DanaCorePlugin {
     kakaoReauth?: boolean
     /** 풀린 까닭 released() · releasedSeen()이 있는 APK */
     released?: boolean
+    /** WDR-2: 두 단계 옮기기(마칠 때까지 받기만 하고 알람을 걸지 않음) · nextAlarm · moveArm · syncNow().moving이 있는 APK */
+    twoStep?: boolean
   }>
   /** FR-PLT-004 화면 캡처 막기(appInfo().secure일 때만): 이 폰에 저장하고 바로 적용 */
   setSecure(options: { on: boolean }): Promise<{ on: boolean }>
@@ -130,7 +132,16 @@ export interface DanaCorePlugin {
   /** 보내기·받기 한 바퀴 */
   /** held: 동의 없음으로 보관한 줄 수(설계 v4.1 R-08, 새 APK만) */
   /** lost: 토큰을 잃어 받기를 멈춘 폰이면 잃은 사람 id · kept: 다른 사람이 되기 전 안 보낸 기록 보관 줄 수(IDN-2, 5판 APK만) */
-  syncNow(): Promise<{ ok: boolean; held?: number; me?: string | null; lost?: string | null; kept?: number }>
+  /** moving: 옮기는 중인 새 폰 · moveAsk: 이 이전 폰이 답할 물음(appInfo().twoStep인 APK만). full: 옮기는 중이면 처음부터 다시 받기 */
+  syncNow(options?: { full?: boolean }): Promise<{
+    ok: boolean
+    held?: number
+    me?: string | null
+    lost?: string | null
+    kept?: number
+    moving?: boolean
+    moveAsk?: string | null
+  }>
   /** 그날 회차. date(YYYY-MM-DD) 없으면 오늘, personId 없으면 이 폰의 사람 */
   doses(options?: { date?: string; personId?: string }): Promise<{ doses: Dose[] }>
   /** 복용 결과: 먹었어요 · 안 먹어요 · 조금 있다가(minutes) */
@@ -188,6 +199,10 @@ export interface DanaCorePlugin {
   released(): Promise<{ why: Record<string, unknown> | null }>
   /** 까닭 화면에서 [확인]을 누름 */
   releasedSeen(): Promise<unknown>
+  /** 다음 약 알림의 때(없으면 null)와 이 폰에 실제로 걸렸는지(appInfo().twoStep일 때만) */
+  nextAlarm(): Promise<NextAlarm>
+  /** [옮기기 마치기]: arm 알람 걸기 · off 거두기 · done 서버가 마쳤다고 함(appInfo().twoStep일 때만) */
+  moveArm(options: { step: 'arm' | 'off' | 'done' }): Promise<NextAlarm>
   /** 연결 끊기(X7g) 뒤 폰의 자동 선택 상태 지우기 */
   accountSignOut(): Promise<void>
   /** battery는 새 APK부터(옛 APK면 없음 → 화면은 그 항목을 숨긴다. 그래서 브리지 판은 올리지 않음) */
@@ -195,6 +210,8 @@ export interface DanaCorePlugin {
   /** 권한 요청(알림은 시스템 물음, 정확한 알람·배터리는 설정 화면) */
   requestAlarmPermission(options: { kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen' }): Promise<void>
 }
+
+export type NextAlarm = { at: string | null; scheduled: boolean }
 
 export type AccountReason = 'not_ready' | 'cancel' | 'none' | 'error'
 

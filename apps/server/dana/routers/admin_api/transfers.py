@@ -28,7 +28,22 @@ from .households import _root_of_alias, members
 
 router = APIRouter()
 WAIT = timedelta(minutes=10)
-METHOD_WORD = {"qr": "QR(O03a) · 1회", "code": "번호(O03a) · 1회", "manual": "수동(운영자)"}
+METHOD_WORD = {
+    "qr": "QR(O03a) · 1회",
+    "code": "번호(O03a) · 1회",
+    "manual": "수동(운영자)",
+    "family": "가족 도움(X7L)",
+    "account": "계정 로그인(O03g)",
+}
+# 두 단계 옮기기(WDR-2)에서 멈춘 자리와 까닭
+STEP_WORD = {"receive": "받기", "count": "개수 견주기", "alarm": "약 알림 확인", "finish": "마치기"}
+FAIL_WORD = {
+    "expired": "기한이 지남",
+    "mismatch": "개수가 다름",
+    "network": "인터넷 끊김",
+    "cancelled": "이전 폰에서 멈춤",
+}
+DAYS = 30
 
 
 def _dev_word(db: Session, device_id: str | None) -> str | None:
@@ -42,12 +57,20 @@ def _dev_word(db: Session, device_id: str | None) -> str | None:
 def _result(t: Transfer, now) -> str:  # noqa: ANN001
     if t.status == "pending":
         return "2단계 승인 대기"
+    if t.status == "received":
+        stuck = f" · {STEP_WORD[t.fail_step]}에서 멈춤" if t.fail_step else ""
+        return f"새 폰이 받음 · 마치기 전{stuck}"
+    if t.status == "failed":
+        return f"실패 · {STEP_WORD.get(t.fail_step or '', '받기')} · {FAIL_WORD.get(t.fail_code or '', '까닭 모름')}"
+    if t.status == "open" and t.asked_at is not None and rows._aware(t.expires_at) > now:
+        return "허락 받음 · 새 폰 기다림" if t.allowed_at else "이전 폰에 물어봄"
     if t.status == "open":
         if rows._aware(t.expires_at) <= now:
             return "번호 만료 · 받지 않음"
         return "번호 보냄 · 새 폰 기다림"
     if t.status == "used":
-        return "완료 · 예전 폰 로그아웃 → 앱 O00r"
+        how = " · 이전 폰의 허락 없이" if t.allowed_how == "family" else ""
+        return f"완료 · 예전 폰 로그아웃 → 앱 O00r{how}"
     if t.status == "cancelled":
         return "취소" if t.method == "manual" else "새 번호 받아 취소"
     return "만료"
@@ -108,6 +131,36 @@ def transfer_list(alias: str, _: Admin = Depends(current_admin), db: Session = D
         candidates = _candidates(db, people)
         db.commit()
     return {"household": alias.upper(), "items": items, "people": candidates, "admins": _admins(db)}
+
+
+@router.get("/transfers/summary")
+def summary(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> dict:
+    """모든 가구, 최근 30일: 방법마다 옮김 · 옮기는 중 · 실패와, 끝까지 가지 못한 것이 멈춘 자리(FR-PLT-030)"""
+    now = rows.now()
+    seen = {m: {"done": 0, "moving": 0, "failed": 0} for m in METHOD_WORD}
+    with bypass(db):
+        items = db.scalars(
+            sa.select(Transfer)
+            .where(
+                Transfer.created_at > now - timedelta(days=DAYS),
+                Transfer.status.in_(("used", "received", "failed")),
+                Transfer.method.is_not(None),
+            )
+            .order_by(Transfer.created_at.desc())
+        ).all()
+        for t in items:
+            key = {"used": "done", "received": "moving"}.get(t.status, "failed")
+            seen[t.method or "code"][key] += 1
+        stuck = [
+            row(db, t, now) | {"household": history.household(db, str(t.person_id))}
+            for t in [t for t in items if t.status != "used"][:DAYS]
+        ]
+        db.commit()
+    return {
+        "days": DAYS,
+        "methods": [{"method": m, "method_word": METHOD_WORD[m]} | n for m, n in seen.items()],
+        "stuck": stuck,
+    }
 
 
 def _candidates(db: Session, people: list[str]) -> list[dict]:

@@ -3,10 +3,11 @@
 - 발급(예전 폰): QR 토큰(256비트) + 6자리 번호, transfer_hours(기본 1시간) · 한 번. 새로 받으면 앞 번호는 바로 못 쓴다.
 - 받기(새 폰, 아직 사람 없음): QR 또는 번호. 번호를 5번 틀리면 10분 잠금
   (초대 코드와 같은 셈: 폰마다, 그리고 모든 폰을 합쳐서).
-  받으면 새 폰이 예전 폰의 사람 · 역할 · 폰 설정으로 이어지고, 예전 폰은 풀린다(DEV0003 → O00r).
+  받으면 새 폰이 예전 폰의 사람 · 역할 · 폰 설정으로 이어지고, 새 폰에서 마치면 예전 폰은 풀린다(DEV0003 → O00r).
+  두 단계(받기 · 마치기)와 이전 폰의 허락은 moves.py. two_step을 보내지 않는 옛 앱은 전처럼 한 번에 옮긴다.
 - 예전 폰이 없으면(O03b) 운영자 수동 옮기기(method = manual)는 관리자 웹 P0에서.
 - M2 가족 도움(정의 v4.2 2.1 · 명세 v4.21 X3 '새 폰 이어 주기', method = family): 이어진 가족 폰이 폰을 바꾸는
-  가족의 번호(10분 · 한 번)를 만든다. 새 폰이 O03a에서 넣으면 예전 폰은 풀리고 함께 쓰는 방에 한 줄이 남는다.
+  가족의 번호(10분 · 한 번)를 만든다. 어른의 새 폰이면 이전 폰이 허락해야 받는다. 마치면 함께 쓰는 방에 한 줄이 남는다.
 """
 
 import hashlib
@@ -16,7 +17,7 @@ from datetime import datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import errors, handover, knobs, people, rows
+from . import errors, knobs, moves, people, rows
 from .access import Actor, bypass, set_session
 from .models import Device, Transfer
 from .schema import TABLES
@@ -47,8 +48,9 @@ def free_code(db: Session, now: datetime) -> str:
             return code
 
 
-def create(db: Session, actor: Actor, device: Device) -> dict:
-    """예전 폰(X7t)이 번호 · QR을 받는다. 앞서 받은 열린 번호는 닫는다(새 번호 받기)."""
+def create(db: Session, actor: Actor, device: Device, counts: dict[str, int] | None = None) -> dict:
+    """예전 폰(X7t)이 번호 · QR을 받는다. 앞서 받은 열린 번호는 닫는다(새 번호 받기).
+    counts = 이 폰에 있는 개수(새 폰이 다 받았는지 견줄 때 쓴다)"""
     if not actor.person_id or not device.role:
         raise errors.fail(errors.NO_PERSON)
     now = rows.now()
@@ -66,6 +68,7 @@ def create(db: Session, actor: Actor, device: Device) -> dict:
         code_hash=_h(code),
         status="open",
         expires_at=now + timedelta(hours=hours(db)),
+        count_json=counts,
     )
     db.add(t)
     db.flush()
@@ -77,26 +80,13 @@ def create(db: Session, actor: Actor, device: Device) -> dict:
     }
 
 
-def _linked(db: Session, me: str, other: str) -> bool:
-    """두 사람이 살아 있는 챙김 관계로 이어졌나(어느 쪽이 보호자든)"""
-    cl = TABLES["care_link"]
-    with bypass(db):
-        q = sa.select(cl.c.id).where(
-            cl.c.deleted_at.is_(None),
-            sa.or_(
-                sa.and_(cl.c.guardian_id == me, cl.c.person_id == other),
-                sa.and_(cl.c.guardian_id == other, cl.c.person_id == me),
-            ),
-        )
-        return db.execute(q.limit(1)).first() is not None
-
-
 def create_for_family(db: Session, actor: Actor, device: Device, person_id: str) -> dict:
     """M2 X3 '새 폰 이어 주기': 이어진 가족(환자 · 아이 · 보호자)의 새 폰이 넣을 번호(10분 · 한 번)를 만든다.
-    아이 폰은 만들 수 없다(보호자가 이어 준다). 이어진 폰이 없는 가상 환자는 폰 잇기 초대를 쓴다."""
+    아이 폰은 만들 수 없다(보호자가 이어 준다). 이어진 폰이 없는 가상 환자는 폰 잇기 초대를 쓴다.
+    환자의 새 폰은 '대신 적기'가 켜진 보호자만 만든다(명세 v4.116)."""
     if not actor.person_id or not device.role:
         raise errors.fail(errors.NO_PERSON)
-    if actor.is_child_phone or person_id == actor.person_id or not _linked(db, actor.person_id, person_id):
+    if actor.is_child_phone or person_id == actor.person_id or not moves.may_help(db, actor.person_id, person_id):
         raise errors.fail(errors.FORBIDDEN)
     now = rows.now()
     with bypass(db):
@@ -105,6 +95,7 @@ def create_for_family(db: Session, actor: Actor, device: Device, person_id: str)
             .where(
                 Device.person_id == person_id,
                 Device.revoked_at.is_(None),
+                Device.moving_until.is_(None),
                 Device.role.is_not(None),
                 ~Device.token_hash.startswith("server-"),
             )
@@ -142,9 +133,17 @@ def create_for_family(db: Session, actor: Actor, device: Device, person_id: str)
 
 
 def claim(
-    db: Session, actor: Actor, device: Device, *, qr: str | None, code: str | None
+    db: Session,
+    actor: Actor,
+    device: Device,
+    *,
+    qr: str | None,
+    code: str | None,
+    two_step: bool = False,
+    can_wait: bool = False,
 ) -> tuple[dict, list[tuple[str, str]]]:
-    """새 폰(O03a)이 QR 또는 번호로 받는다. (답, 커밋 뒤 신호 보낼 이전 폰)을 돌려준다"""
+    """새 폰(O03a)이 QR 또는 번호로 받는다. (답, 커밋 뒤 신호 보낼 폰)을 돌려준다.
+    가족이 어른의 새 폰을 연결해 주는 번호면 바로 받지 않고 이전 폰에 묻는다(답 = {"ask": 옮기기 id})"""
     if actor.person_id:
         raise errors.fail(errors.PERSON_ALREADY)
     now = rows.now()
@@ -155,10 +154,33 @@ def claim(
         t = db.scalar(sa.select(Transfer).where(Transfer.token_hash == _h(token)))
     else:
         t = db.scalar(sa.select(Transfer).where(Transfer.code_hash == _h(code or ""), Transfer.status == "open"))
-    if t is None or t.status != "open" or rows._aware(t.expires_at) <= now:
+    taken = t is not None and t.asked_at is not None and str(t.to_device_id) != str(device.id)
+    if t is None or t.status != "open" or taken or rows._aware(t.expires_at) <= now:
         if code is not None:
             people._count_fail(db, device, now)
         raise errors.fail(errors.TRANSFER_NOT_FOUND, db=db)
+    if moves.needs_ask(db, t):
+        if not can_wait:  # 묻고 기다리는 화면이 없는 옛 앱
+            raise errors.fail(errors.UPDATE_REQUIRED)
+        return moves.ask(db, device, t, now)
+    if t.method not in ("manual", "family"):
+        t.method = "qr" if qr is not None else "code"
+    return _take(db, actor, device, t, now, two_step=two_step)
+
+
+def take(
+    db: Session, actor: Actor, device: Device, transfer_id: str, *, two_step: bool
+) -> tuple[dict, list[tuple[str, str]]]:
+    """이전 폰이 허락한 뒤 새 폰이 받는다(O03w → O03v)"""
+    if actor.person_id:
+        raise errors.fail(errors.PERSON_ALREADY)
+    now = rows.now()
+    return _take(db, actor, device, moves.allowed(db, device, transfer_id, now), now, two_step=two_step)
+
+
+def _take(
+    db: Session, actor: Actor, device: Device, t: Transfer, now: datetime, *, two_step: bool
+) -> tuple[dict, list[tuple[str, str]]]:
     old = db.get(Device, t.from_device_id) if t.from_device_id else None
     role = (old.role if old else None) or "guardian_phone"
     pid = str(t.person_id)
@@ -173,38 +195,15 @@ def claim(
     device.code_fail_count = 0
     device.code_fail_since = None
     people.attach_device(db, device, pid, role)
-    phones: list[tuple[str, str]] = []
     if old is not None:
         _copy_setting(db, str(old.id), str(device.id), pid)
-        phones = handover.release(db, [old], "transfer", now)
+    if two_step:
+        return {"person_id": pid, "role": role, "moving": True}, moves.begin(db, device, t, now)
+    phones = moves.fold_others(db, device, pid, now)
     t.status = "used"
     t.used_at = now
     t.to_device_id = str(device.id)
-    if t.method == "manual":
-        _manual_done(db, t)
-    elif t.method == "family":
-        _family_line(db, pid, str(device.id), str(t.id))
-    else:
-        t.method = "qr" if qr is not None else "code"
-        handover.family_line(db, pid, str(device.id), str(t.id))
-    return {"person_id": pid, "role": role}, phones
-
-
-def _family_line(db: Session, pid: str, device_id: str, tid: str) -> None:
-    """M2: 함께 쓰는 방(환자의 방)에 '○○ 폰이 새 폰으로 바뀌었어요' 한 줄(상대 폰은 받기로 본다)"""
-    from . import alerts
-
-    cl = TABLES["care_link"]
-    with bypass(db):
-        # 옮긴 사람이 보호자면 그가 챙기는 환자의 방, 환자 · 아이면 자기 방
-        patient = db.execute(
-            sa.select(cl.c.person_id).where(cl.c.guardian_id == pid, cl.c.person_id != pid, cl.c.deleted_at.is_(None))
-        ).scalar()
-        room_of = str(patient) if patient else pid
-        name = alerts._name(db, pid) or "가족"
-        alerts._post(
-            db, room_of, f"transfer:{tid}", f"{name} 폰이 새 폰으로 바뀌었어요. 예전 폰은 풀렸어요.", device_id
-        )
+    return {"person_id": pid, "role": role}, phones + moves.close(db, device, t, now)
 
 
 def _manual_done(db: Session, t: Transfer) -> None:

@@ -137,6 +137,26 @@ await branch('O00r · O00rs', async () => {
   await shot('O00rs')
   await page.evaluate(() => localStorage.removeItem('dana.revoked'))
 })
+// 새 폰으로 옮기기 두 단계(WDR-2, B4 v4.116): 켜 둔 이전 폰이 끝남 · 마치지 않은 새 폰 · 이전 폰의 허락
+const freed = async (why, q) => {
+  await page.evaluate((v) => localStorage.setItem('dana.revoked', JSON.stringify(v)), why)
+  await fresh(q)
+}
+await branch('O00t', async () => {
+  await freed({ reason: 'transfer', at: '2026-12-01T09:30:00Z', watching: true }, '&album=3')
+  await shot('O00t')
+})
+await branch('O00x', async () => {
+  await freed({ reason: 'expired' })
+  await shot('O00x')
+})
+await page.evaluate(() => localStorage.removeItem('dana.revoked'))
+await branch('O03w', async () => {
+  await page.evaluate(() => localStorage.setItem('dana.moveWait', 'demo'))
+  await fresh('&move=wait')
+  await shot('O03w')
+  await page.evaluate(() => localStorage.removeItem('dana.moveWait'))
+})
 // 명세 v4.81: 앱/프로필 초기화를 끝낸 폰의 첫 화면
 await branch('O00e', async () => {
   await page.evaluate(() => localStorage.setItem('dana.reset', '{"state":"done","at":0,"wiped":true}'))
@@ -175,6 +195,71 @@ await branch('OP5a', async () => {
   await toOP5a()
   await page.getByTestId('OP5a-agree').click()
   await shot('OP5a')
+})
+await branch('O00q', async () => {
+  await toOP5a('&move=ask')
+  await page.getByTestId('OP5a-alone').click()
+  await click('시작하기')
+  await page.waitForTimeout(400)
+  await shot('O00q')
+})
+await branch('X3w·X3x', async () => {
+  // 보호자 폰: 엄마가 하늘이의 새 폰을 연결해 준다
+  await toMine('&move=wait')
+  await page.evaluate(async () => {
+    const { store, app } = window.__danaDemo
+    const person_id = app.me
+    await store.write('person', { ...(await store.select('person', { id: person_id }))[0], phone_kind: 'own' })
+    await store.write('person', { id: 'mom', display_name: '서연', relation: 'self', phone_kind: 'own' })
+    await store.write('care_link', {
+      id: 'mom-link',
+      person_id,
+      guardian_id: 'mom',
+      guardian_name: '엄마',
+      permission: 'manage',
+    })
+    app.setMe('mom')
+    app.bump()
+  })
+  await click('뒤로')
+  await page.getByTestId('X1-family').click()
+  await page.getByTestId('X7L-move-make').click()
+  await page.waitForTimeout(400)
+  await shot('X3w')
+  await page.getByTestId('X3w-lost').click()
+  await shot('X3x')
+})
+await branch('O03v·O03vx', async () => {
+  await toMine()
+  await page.evaluate(async () => {
+    const { store, app, moving } = window.__danaDemo
+    const person_id = app.me
+    const add = (table, n, row) =>
+      Promise.all(
+        Array.from({ length: n }, (_, i) => store.write(table, { id: `mv-${table}-${i}`, person_id, ...row })),
+      )
+    await add('medication', 5, { name: 'A약' })
+    await add('dose_occurrence', 312, { status: 'taken', local_date: '2026-12-01' })
+    await add('symptom_record', 48, { local_date: '2026-12-01' })
+    await add('visit', 2, {})
+    await add('care_link', 1, { guardian_id: 'mom', guardian_name: '엄마', permission: 'manage' })
+    window.__on = true
+    store.nextAlarm = async () => ({ at: '2026-12-07T20:00:00+09:00', scheduled: true })
+    store.alarmStatus = async () => ({ notifications: window.__on, exactAlarm: true })
+    moving(true)
+  })
+  await page.waitForTimeout(400)
+  await shot('O03v')
+  await page.evaluate(() => {
+    window.__on = false
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(200)
+  await shot('O03vx')
+  await page.getByTestId('O03v-next').click()
+  await page.waitForTimeout(200)
+  await shot('O03vx-ask')
+  await page.evaluate(() => window.__danaDemo.moving(false))
 })
 await branch('AC1·AC2', async () => {
   await toMine('&account=taken')

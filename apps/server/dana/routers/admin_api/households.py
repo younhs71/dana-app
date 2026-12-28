@@ -155,6 +155,14 @@ def _devices(db: Session, people: list[str], lag: dict | None) -> list[dict]:
                 "revoke_reason": d.revoke_reason,
                 "revoke_word": words.word("device.revoke_reason", d.revoke_reason) if d.revoke_reason else None,
                 "handover_done_at": history.as_iso(d.handover_done_at),
+                "moving_until": history.as_iso(d.moving_until) if d.revoked_at is None else None,
+                "alarm": {
+                    "push": d.push_token is not None,
+                    "notify": d.notify_ok,
+                    "exact": d.exact_ok,
+                    "next": d.alarm_next_ok,
+                    "at": history.as_iso(d.alarm_checked_at),
+                },
                 "lagging": bool(lag and lag["device_id"] == str(d.id)),
             }
         )

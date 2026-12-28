@@ -41,6 +41,7 @@ def _new_phone(db: Session, device: Device) -> str | None:
             Device.person_id == device.person_id,
             Device.role == device.role,
             Device.revoked_at.is_(None),
+            Device.moving_until.is_(None),
             Device.id != device.id,
             ~Device.token_hash.startswith("server-"),
         )
@@ -51,7 +52,12 @@ def _new_phone(db: Session, device: Device) -> str | None:
 
 
 def _why(db: Session, device: Device) -> str:
-    """앱이 아는 까닭: transfer · account · erase(본인 탈퇴) · guardian(보호자가 지움) · idle(오래 안 씀) · admin"""
+    """앱이 아는 까닭: transfer · account · erase(본인 탈퇴) · guardian(보호자가 지움) · idle(오래 안 씀) · admin
+    · expired(옮기기를 마치지 않은 새 폰) · refused(이전 폰에서 옮기기를 멈춤)"""
+    if device.revoke_reason == "expired":
+        last = sa.select(Transfer.fail_code).where(Transfer.to_device_id == str(device.id), Transfer.status == "failed")
+        code = db.scalar(last.order_by(Transfer.created_at.desc()).limit(1))
+        return "refused" if code == "cancelled" else "expired"
     if device.revoke_reason != "erase":
         return device.revoke_reason or "unknown"
     q = sa.select(PersonErase.method).where(PersonErase.person_id == device.person_id)

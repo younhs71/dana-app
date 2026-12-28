@@ -234,6 +234,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("community", "같은 병 모임"),
             ("sync", "동기화"),
             ("transfers", "새 폰으로 옮기기"),
+            ("moves", "새 폰으로 옮기기 · 허락과 마치기"),
             ("version", "서버 판 확인"),
             ("api", "관리자 웹"),
         ],
@@ -312,6 +313,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("admin", "운영자가 해제"),
             ("erase", "기록 모두 지움"),
             ("account", "새 폰에서 계정으로 로그인"),
+            ("expired", "옮기기를 마치지 않은 새 폰"),
         ],
     ),
     "person_erase.method": (

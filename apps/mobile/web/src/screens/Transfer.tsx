@@ -1,8 +1,20 @@
 import { useEffect, useState } from 'react'
+import { josa } from '../app/josa'
+import { countMoves } from '../data/moveCounts'
+import { moveHelp, moveWait, setMoveHelp, setMoveWait } from '../data/moving'
+import { watchMove } from '../data/revoked'
+import { MoveWait, usePoll } from './MoveAsk'
 import { useApp } from '../app/context'
 import { failMessage } from '../data/people'
 import { arrive } from '../app/arrive'
-import { CAMERA_DENIED, isLocked, TransferError, type TransferTicket } from '../data/transfers'
+import {
+  CAMERA_DENIED,
+  isLocked,
+  MOVE_REFUSED,
+  TRANSFER_ERRORS,
+  TransferError,
+  type TransferTicket,
+} from '../data/transfers'
 import { Ask, CodeInput, QrBox, ScanButton } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
 import { setting, useFill } from '../data/settings'
@@ -15,20 +27,22 @@ const lockMs = () => setting('invite_code_minutes') * 60 * 1000
 /**
  * 새 폰으로 옮기기(B2 · 화면명세 v4.5 O03a · X7t, 아키텍처 v4.1 /v1/transfers).
  * 번호 · QR은 {transfer_hours}시간 · 한 번, 새 번호를 받으면 앞 번호는 못 쓴다. 번호를 {code_tries}번 틀리면 {code_minutes}분 잠금(설정값, 기본 24시간 · 5번 · 10분).
- * 명세 v4.106 O03a: QR이 위, 번호가 아래(같은 크기). 옮기기를 두 단계로 나누는 WDR-2 전에는 누르면 바로 옮겨지고 이전 폰이 풀린다.
- * 옮기면 기록 · 약 · 가족 연결이 새 폰으로 오고, 이전 폰은 로그아웃(DEV0003 → O00r).
+ * 명세 v4.106 O03a: QR이 위, 번호가 아래(같은 크기). 옮기기는 두 단계(WDR-2): 누르면 기록을 받고(O03v), 거기서
+ * [옮기기 마치기]를 눌러야 이전 폰이 풀린다(DEV0003 → O00r · O00t). 두 단계를 모르는 옛 앱은 누르면 바로 옮겨진다.
+ * 명세 v4.116: 어른에게 가족이 만들어 준 번호면 이전 폰의 허락을 기다린다(O03w).
  * 명세 v4.21(정의 v4.2 2장): 번호는 이전 폰 X7t(M1, 기본 1시간) 또는 가족 폰 X3 '새 폰 연결해 주기'(M2, 10분).
  * 옮긴 뒤 폰 허락 3종(알림 → 정확한 시간 → 전체 화면 알람)을 다시 묻고(거절해도 도착), 도착은 역할 화면
  * (환자 · 보호자 = 대화 목록 C7/G5, 아이 폰 = 아이 화면). 알람 7일치는 받기 뒤 폰이 다시 예약한다.
  */
 
 /** O03a 새 폰: 이전 폰의 번호를 넣거나 QR을 찍는다 */
-export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: () => void }) {
+export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: () => void; note?: string }) {
   const fill = useFill()
   const app = useApp()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState(props.note ?? '')
+  const [wait, setWait] = useState(moveWait) // 이전 폰의 허락을 기다리는 옮기기(앱을 다시 켜도 이어서)
   const [short, setShort] = useState(false) // 번호가 모자란 채 [옮겨오기]를 누름
   const [lockedUntil, setLockedUntil] = useState(0)
   const locked = lockedUntil > Date.now()
@@ -47,7 +61,11 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
     setErr('')
     try {
       const out = await app.transfers.claim(input)
-      await arrive(app, out.person_id)
+      if ('ask' in out) {
+        setMoveWait(out.ask)
+        return setWait(out.ask)
+      }
+      await arrive(app, out)
       props.onDone()
     } catch (e) {
       if (isLocked(e)) setLockedUntil(Date.now() + lockMs())
@@ -56,6 +74,17 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
       setBusy(false)
     }
   }
+  if (wait)
+    return (
+      <MoveWait
+        id={wait}
+        onDone={props.onDone}
+        onStop={(why) => {
+          setErr(why)
+          setWait(null)
+        }}
+      />
+    )
   return (
     <Screen
       className="intro"
@@ -94,7 +123,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
       )}
       <p className="notice-box">
         <LineIcon name="phone" />
-        이전 폰은 로그아웃돼요
+        옮기기를 마칠 때까지 이전 폰은 그대로예요
       </p>
       {err && (
         <p className="notice" data-testid="O03a-error">
@@ -105,29 +134,96 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
   )
 }
 
-/** X3 '새 폰 연결해 주기'(정의 v4.2 M2): 폰을 바꾸는 가족의 새 폰이 O03a에 넣을 번호 · QR(10분 · 한 번) */
+/**
+ * X3 '새 폰 연결해 주기'(정의 v4.2 M2): 폰을 바꾸는 가족의 새 폰이 O03a에 넣을 번호 · QR(10분 · 한 번).
+ * 어른이면 새 폰이 번호를 넣은 뒤 이전 폰의 답을 기다린다(X3w). 답이 없으면 이전 폰 없이 옮긴다(X3x).
+ */
 export function FamilyMove(props: { person: string; name: string; onBack: () => void }) {
   const fill = useFill()
   const app = useApp()
   const [t, setT] = useState<TransferTicket | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const { moves } = app.transfers
+  const [id, setId] = useState(() => moveHelp(props.person)) // 전에 만들어 답을 기다리던 번호
+  const [ask, setAsk] = useState<{ can_force: boolean } | null>(null)
+  const [lost, setLost] = useState(false)
+  const follow = (next: string | null) => {
+    setMoveHelp(props.person, next)
+    setId(next)
+  }
   async function make() {
     setBusy(true)
     setErr('')
     try {
-      setT(await app.transfers.forFamily(props.person))
+      const made = await app.transfers.forFamily(props.person)
+      setT(made)
+      follow(made.transfer_id)
     } catch (e) {
       setErr(e instanceof TransferError ? e.message : failMessage(e, '번호를 만들지 못했어요. 다시 눌러 주세요'))
     } finally {
       setBusy(false)
     }
   }
+  usePoll(async () => {
+    if (!id) return
+    const s = await moves.help(id).catch((e) => {
+      if (e instanceof TransferError) return { state: 'expired' as const, can_force: false }
+      throw e
+    })
+    if (s.state === 'waiting' || s.state === 'allowed') return setAsk(s)
+    if (s.state === 'open' && t) return
+    // 끝났거나(받음 · 거절 · 기한) 전에 만든 번호를 아무도 안 넣음
+    const asked = Boolean(ask)
+    follow(null)
+    setAsk(null)
+    setLost(false)
+    if (s.state === 'refused') setErr(MOVE_REFUSED)
+    else if (s.state === 'received' || s.state === 'done') {
+      if (asked) props.onBack()
+    } else if (asked) setErr(TRANSFER_ERRORS.DEV0004)
+    else if (!t) await make()
+  }, Boolean(id))
   useEffect(() => {
-    void make()
+    if (!id) void make()
     // 들어올 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  if (ask && lost)
+    return (
+      <NoOldPhone
+        onBack={() => setLost(false)}
+        onForce={async () => {
+          await moves.force(id!)
+          setAsk({ can_force: false })
+          setLost(false)
+        }}
+      />
+    )
+  if (ask)
+    return (
+      <TestScope id="X3w">
+        <Screen
+          title="새 폰 연결해 주기"
+          onBack={props.onBack}
+          footer={
+            <>
+              <button className="btn l" data-testid="X3w-ok" onClick={props.onBack}>
+                확인
+              </button>
+              {ask.can_force && (
+                <button className="link" data-testid="X3w-lost" onClick={() => setLost(true)}>
+                  이전 폰을 쓸 수 없어요
+                </button>
+              )}
+            </>
+          }
+        >
+          <p className="q">{props.name}의 이전 폰에 물어봤어요</p>
+          <p className="why lead">{josa(props.name, '가')} 이전 폰에서 [옮기기]를 누르면 새 폰이 연결돼요.</p>
+        </Screen>
+      </TestScope>
+    )
   return (
     <TestScope id="X3m">
       <Screen
@@ -161,6 +257,48 @@ export function FamilyMove(props: { person: string; name: string; onBack: () => 
   )
 }
 
+/** X3x 이전 폰을 쓸 수 없을 때(10분 동안 답이 없고, '대신 적기'가 켜진 보호자에게만) */
+function NoOldPhone(props: { onBack: () => void; onForce: () => Promise<void> }) {
+  const [err, setErr] = useState('')
+  return (
+    <TestScope id="X3x">
+      <Screen
+        title="새 폰 연결해 주기"
+        onBack={props.onBack}
+        footer={
+          <>
+            <Next
+              label="허락 없이 옮기기"
+              onClick={async () => {
+                setErr('')
+                await props.onForce().catch((e) => setErr(failMessage(e)))
+              }}
+            />
+            <button className="link" data-testid="X3x-wait" onClick={props.onBack}>
+              조금 더 기다리기
+            </button>
+          </>
+        }
+      >
+        <p className="q">
+          이전 폰을
+          <br />
+          잃어버렸거나 고장 났나요?
+        </p>
+        <p className="why lead">이전 폰의 허락 없이 새 폰으로 옮겨요.</p>
+        <p className="notice-box">
+          연결된 가족 모두에게 알려요. 이전 폰이 켜지면 옮기기를 마치기 전까지 멈출 수 있어요.
+        </p>
+        {err && (
+          <p className="notice" role="alert">
+            {err}
+          </p>
+        )}
+      </Screen>
+    </TestScope>
+  )
+}
+
 /** X7t 이전 폰: 옮기기 QR과 번호를 보여 준다(들어오면 바로 하나 받음) */
 export function MoveOut(props: { onBack: () => void }) {
   const fill = useFill()
@@ -174,7 +312,8 @@ export function MoveOut(props: { onBack: () => void }) {
     setBusy(true)
     setErr('')
     try {
-      setT(await app.transfers.create())
+      const counts = app.person ? await countMoves(app.store, app.person).catch(() => undefined) : undefined
+      setT(await app.transfers.create(counts))
     } catch (e) {
       setErr(failMessage(e, '번호를 받지 못했어요. 다시 눌러 주세요'))
     } finally {
@@ -186,6 +325,12 @@ export function MoveOut(props: { onBack: () => void }) {
     // 들어올 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // 켜 둔 채 새 폰이 마치면 바로 안다(서버가 이 폰을 풀었다고 답함) → O00t
+  useEffect(() => {
+    watchMove(true)
+    return () => watchMove(false)
+  }, [])
+  usePoll(() => app.transfers.moves.ask(), Boolean(t), 10_000)
   return (
     <TestScope id="X7t">
       <Screen
@@ -212,7 +357,7 @@ export function MoveOut(props: { onBack: () => void }) {
             </div>
           </>
         )}
-        <p className="notice-box">옮기면 이 폰은 로그아웃돼요. 약 알람도 새 폰에서 울려요.</p>
+        <p className="notice-box">옮기기가 끝날 때까지 이 폰은 그대로예요. 끝나면 약 알람은 새 폰에서 울려요.</p>
         {(pause.stopped || pause.held > 0) && (
           <p className="notice" role="alert" data-testid="X7t-held">
             {pause.held > 0
