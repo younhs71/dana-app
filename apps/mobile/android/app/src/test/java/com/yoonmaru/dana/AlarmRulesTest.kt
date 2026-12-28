@@ -2,6 +2,7 @@ package com.yoonmaru.dana
 
 import com.yoonmaru.dana.dose.AlarmRules
 import com.yoonmaru.dana.dose.RingRules
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -211,6 +212,16 @@ class AlarmRulesTest {
         val many = (1L..600L).shuffled()
         assertEquals((1L..AlarmRules.MAX_ARMED).toList(), AlarmRules.nearest(many) { it })
         assertEquals(listOf(1L, 2L), AlarmRules.nearest(listOf(2L, 1L)) { it })
+    }
+
+    @Test
+    fun `자정을 넘겨 울릴 어제 약의 알람도 다시 걸 때 남는다`() {
+        val today = LocalDate.of(2026, 12, 29)
+        assertEquals(LocalDate.of(2026, 12, 28), AlarmRules.days(today).first())
+        assertEquals(LocalDate.of(2027, 1, 5), AlarmRules.days(today).last())
+        // 23:50 약의 다시 묻기(15분 뒤 00:05)를 00:01에 다시 건다
+        val planned = 0L
+        assertTrue(AlarmRules.scheduleAgain(true, planned, 15 * 60_000L, 11 * 60_000L))
     }
 
     @Test
