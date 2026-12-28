@@ -941,7 +941,11 @@ function Root() {
       },
       synced: (me) => {
         markSynced() // X7d 마지막 맞춘 시각
-        if (!me) resetWiped()
+        if (!me) {
+          // 스스로 초기화한 폰을 이제야 다 비웠다: 폰이 적은 까닭을 다음에 켤 때 또 보이지 않게
+          if (native && resetHolding()) void releasedSeen()
+          resetWiped()
+        }
         setSynced((n) => n + 1)
         // 다시 깐 폰: 받기로 이 폰의 사람이 생겼고 인트로를 아직 끝내지 않았으면 대화 목록으로
         // 초대를 수락하고 기다리던 폰이면 인트로에 머문다(이름 · 알림을 받아야 함, IDN-4)
