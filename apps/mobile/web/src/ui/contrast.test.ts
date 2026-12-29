@@ -59,4 +59,24 @@ describe('대비 · 버튼 높이', () => {
     expect(decls('.btn.l').height).toBe('var(--h-btn-l)')
     expect(decls(':root[data-large] .btn.primary')['min-height']).toBe('68px')
   })
+  it('R-1228-03: 지난 기록 띠의 없었어요 · 안 적은 날 색은 색 6종 · 야간 모두 눈에 띄게 다름', () => {
+    const fills: Record<string, string> = {}
+    css('records.css').walkRules((r) => {
+      for (const s of r.selectors)
+        r.walkDecls('fill', (d) => {
+          fills[s] = d.value
+        })
+    })
+    const mix = /^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, var\((--[\w-]+)\)\)$/.exec(fills['.hx-band rect.none'])!
+    expect(fills['.hx-band rect.blank']).toBe(`var(${mix[3]})`)
+    for (const t of [...PALETTES.map(palette), { ...base, ...decls(':root[data-night]') }]) {
+      const [a, b] = [value(t, mix[1]), value(t, mix[3])]
+      const p = Number(mix[2]) / 100
+      const none = `#${[1, 3, 5]
+        .map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)))
+        .map((n) => n.toString(16).padStart(2, '0'))
+        .join('')}`
+      expect(ratio(none, b)).toBeGreaterThanOrEqual(1.25)
+    }
+  })
 })
