@@ -611,8 +611,9 @@
 .hx-band i.none,
 .hx-flow .keys i.prev,
 .hx-col .prev rect {
-  fill: var(--paper-3);
-  background: var(--paper-3);
+  /* 색 판마다 '안 적은 날'(가라앉은 면)보다 짙게: 와이어프레임 R2 띠 (R-1228-03) */
+  fill: color-mix(in srgb, var(--text-faint) 23%, var(--bg-sunken));
+  background: color-mix(in srgb, var(--text-faint) 23%, var(--bg-sunken));
 }
 .hx-band rect.blank,
 .hx-band i.blank,
@@ -634,6 +635,10 @@
   height: 10px;
   margin-right: 2px;
   border-radius: var(--r-bar);
+}
+.hx-band .keys i.blank {
+  border: 1px solid var(--line);
+  box-sizing: border-box;
 }
 .hx-band .keys b {
   color: var(--text);
