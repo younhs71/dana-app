@@ -1090,6 +1090,9 @@ export function DayRecords(props: {
     const t = occ.find((x) => x.id === id)?.taken_at
     return t ? String(t) : null
   }
+  // R-1229-01: 먹은 회차는 실제 먹은 시각, 나머지는 약 시각 — 줄도 이 시각 순서로(와이어프레임 R1 '시간순')
+  const lineAt = (d: Dose) => (d.status === 'taken' && takenOf(d.id)) || d.plannedAt
+  const doseLines = [...doses].sort((a, b) => Date.parse(lineAt(a)) - Date.parse(lineAt(b)))
   // I-053: 그날 필요할 때 약(누가 적었는지)
   const prnMeds = useRows('medication', { person_id: who.person }).filter((m) => m.is_prn)
   const prn = useRows('prn_dose', { person_id: who.person }, 'taken_at desc', 200).filter(
@@ -1489,14 +1492,14 @@ export function DayRecords(props: {
               </button>
               {doses.length === 0 && <p className="sub">이날 먹을 약이 없었어요</p>}
               {open &&
-                doses.map((d) => (
+                doseLines.map((d) => (
                   <button
                     key={d.id}
                     className="r1-dose"
                     disabled={denied || notCome(d, nowDate().getTime())}
                     onClick={() => setFixDose(d)}
                   >
-                    <span className="when">{hhmm(d.plannedAt)}</span>
+                    <span className="when">{hhmm(lineAt(d))}</span>
                     <i className={d.status === 'taken' ? 'dot on' : 'dot'} aria-hidden />
                     <span className="grow">
                       {slotName(d)}
@@ -1504,7 +1507,7 @@ export function DayRecords(props: {
                     </span>
                     <span className="how">
                       {d.status === 'taken'
-                        ? howEntered(d.id) || `먹었어요${takenOf(d.id) ? ` · ${hhmm(takenOf(d.id)!)}` : ''}` // I-054
+                        ? howEntered(d.id) || '먹었어요' // 먹은 시각은 줄 앞에(R-1229-01)
                         : d.status === 'not_taken'
                           ? '안 먹어요'
                           : notCome(d, nowDate().getTime())
