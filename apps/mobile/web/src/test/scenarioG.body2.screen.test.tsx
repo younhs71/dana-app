@@ -127,4 +127,44 @@ describe('R1 지난 기록', () => {
     await flush(80)
     expect(document.body.textContent).toMatch(/직접 · 실시간/)
   })
+  it('R-1229-01: 먹은 회차는 약 시각이 아니라 먹은 시각으로, 줄은 그 시각 순서로', async () => {
+    const { ctx, me } = await selfCtx()
+    await withDose(ctx, me, '00:00')
+    await withDose(ctx, me, '00:01')
+    await withDose(ctx, me, '00:02')
+    const [first, second] = await ctx.store.doses(todayIso(), me)
+    const at = (m: number) => {
+      const d = new Date()
+      d.setHours(0, m, 0, 0)
+      return d.toISOString()
+    }
+    // 첫 회차를 둘째보다 늦게 먹음, 셋째는 아직 안 적음
+    await ctx.store.write('dose_occurrence', {
+      id: first.id,
+      person_id: me,
+      local_date: todayIso(),
+      planned_at: first.plannedAt,
+      status: 'taken',
+      taken_at: at(9),
+      entered_by: me,
+      entered_via: 'self',
+    })
+    await ctx.store.write('dose_occurrence', {
+      id: second.id,
+      person_id: me,
+      local_date: todayIso(),
+      planned_at: second.plannedAt,
+      status: 'taken',
+      taken_at: at(5),
+      entered_by: me,
+      entered_via: 'self',
+    })
+    renderWith(<DayRecords onBack={vi.fn()} />, ctx, me, me)
+    await flush(80)
+    const times = () => [...document.querySelectorAll('.r1-dose .when')].map((x) => x.textContent)
+    expect(times()).toEqual(['0:02', '0:05', '0:09'])
+    // 고치기 창 제목은 약 시각 그대로
+    await click(document.querySelectorAll<HTMLElement>('.r1-dose')[2])
+    expect(screen.getByText(/· 0:00$/)).toBeTruthy()
+  })
 })
