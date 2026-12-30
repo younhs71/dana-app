@@ -274,9 +274,15 @@ describe('S9 아픈 곳 목록', () => {
     await ctx.store.write('care_link', { id: 'l', person_id: 'p2', guardian_id: me, permission: 'view' })
     await ctx.store.write('person', { id: 'p2', display_name: '하늘' })
     await ctx.store.write('symptom_place', { id: 'x', person_id: 'p2', name: '배', sort_order: 0, visible: true })
+    await ill('p2', ['B약정5mg'], ['병 이름 1'])
+    await hurt('p2', '배', [3])
     await list('p2')
     expect(screen.getByTestId('S9-readonly').textContent).toBe('보기만이라 바꿀 수 없어요')
     expect(screen.getByTestId('S9-add').matches(OFF)).toBe(true)
+    // 바뀔 곳이 있어 줄은 보여도 누를 수 없다
+    expect(screen.getByTestId('S9-refit').matches(OFF)).toBe(true)
+    await tap('S9-refit')
+    expect(screen.queryByTestId('screen-S9f')).toBeNull()
   })
 })
 

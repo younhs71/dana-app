@@ -420,7 +420,7 @@ export function PlaceLists(props: { onBack: () => void }) {
         )}
       </fieldset>
       {editing && <PlaceEdit place={editing} person={person} onClose={() => setEdit(null)} />}
-      {fit && plan && (
+      {can && fit && plan && (
         <RefitSheet
           plan={plan}
           onClose={() => setFit(false)}
