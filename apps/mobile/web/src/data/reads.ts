@@ -2,6 +2,7 @@ import { isPainCheck } from './painCheck'
 import type { Row } from '../bridge/core'
 import { newId, type Store } from './store'
 import { nowDate } from '../app/clock'
+import { localDay } from '../app/time'
 import { isPlaceAsk } from './places'
 import { lineVisible } from './recordLines'
 
@@ -82,6 +83,19 @@ export function oneAlertEach(msgs: Row[], me: string | null | undefined): Row[] 
   })
 }
 
+/**
+ * R-1230-01: 처방이 달라 같은 시각에 회차가 둘이면 '기록이 아직 없어요'(S7)도 회차마다 하나씩 와 똑같은 말이 겹친다
+ * → 그날 같은 말(때 · 시각까지 같음)은 한 줄만. 화면에 남길 줄을 다 거른 뒤에 쓴다(거를 줄이 대표가 되지 않게)
+ */
+export function oneNoRecordEach(msgs: Row[]): Row[] {
+  const seen = new Set<string>()
+  return msgs.filter((m) => {
+    if (!String(m.subject_key ?? '').startsWith('alert:no_record:') || !m.body) return true
+    const key = `${m.person_id}|${localDay(m.created_at)}|${m.body}`
+    return !seen.has(key) && Boolean(seen.add(key))
+  })
+}
+
 /** 나(보호자)에게 온 가족 알림 줄인가 — 보기만 보호자도 여기에는 '확인했어요'로 답한다(서버 _own_news와 같은 기준) */
 export function isMyAlert(m: Row, me: string | null | undefined): boolean {
   const p = String(m.subject_key ?? '').split(':')
@@ -89,7 +103,9 @@ export function isMyAlert(m: Row, me: string | null | undefined): boolean {
 }
 
 export function countUnread(msgs: Row[], since: number, me: string): number {
-  return oneAlertEach(msgs, me).filter(
-    (m) => m.sender_id !== me && !hiddenIn(m, me) && Date.parse(String(m.created_at)) > since,
+  return oneNoRecordEach(
+    oneAlertEach(msgs, me).filter(
+      (m) => m.sender_id !== me && !hiddenIn(m, me) && Date.parse(String(m.created_at)) > since,
+    ),
   ).length
 }

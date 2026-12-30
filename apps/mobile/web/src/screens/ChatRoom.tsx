@@ -6,7 +6,7 @@ import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, healthNote, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
-import { forFamily, isMyAlert, markRead, oneAlertEach } from '../data/reads'
+import { forFamily, isMyAlert, markRead, oneAlertEach, oneNoRecordEach } from '../data/reads'
 import { supply } from '../data/supply'
 import { sc15Line } from '../data/scenarioLines'
 import { startBundleOn } from '../data/bundleStart'
@@ -25,6 +25,7 @@ import { CheerSheet } from './KidRoom'
 import { SickCard } from './SickCard'
 import {
   afterLines,
+  oneAfterEach,
   answeredAtOf,
   madeAtOf,
   earlierMissed,
@@ -634,23 +635,24 @@ export function ChatRoom(props: {
     return Number.isFinite(recorded) && (Date.parse(String(m.created_at ?? '')) || 0) >= recorded
   }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
-    ...msgs
-      .filter((m) => !(self && alarmOk && m.scenario_code === 'SC12' && m.state === 'open'))
-      .filter(
-        (m) =>
-          !isMediaNote(m) &&
-          !isPainCheck(m) &&
-          !(elder && isElderCheck(m)) &&
-          shown(m) &&
-          !staleNoRecord(m) &&
-          lineVisible(m, app.me, app.person),
-      )
-      .map((m) => ({
-        at: Date.parse(String(m.created_at ?? '')) || 0,
-        day: localDay(m.created_at),
-        key: String(m.id),
-        node: renderMsg(m),
-      })),
+    ...oneNoRecordEach(
+      msgs
+        .filter((m) => !(self && alarmOk && m.scenario_code === 'SC12' && m.state === 'open'))
+        .filter(
+          (m) =>
+            !isMediaNote(m) &&
+            !isPainCheck(m) &&
+            !(elder && isElderCheck(m)) &&
+            shown(m) &&
+            !staleNoRecord(m) &&
+            lineVisible(m, app.me, app.person),
+        ),
+    ).map((m) => ({
+      at: Date.parse(String(m.created_at ?? '')) || 0,
+      day: localDay(m.created_at),
+      key: String(m.id),
+      node: renderMsg(m),
+    })),
     ...doses
       // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 요약에
       // 어르신 방은 시각이 된 물음만(일찍 답하는 단추가 없다)
@@ -739,8 +741,9 @@ export function ChatRoom(props: {
     })
   // D-617-04: 한 번 한 말은 바뀌지 않게 — 답한 회차마다, 그 뒤 약 시각(미룬 시각 아님)으로
   // D-617-10: 답할 때 이미 지난 약 시각이면 '알려 드릴게요'를 붙이지 않는다
+  // R-1230-01: 처방이 달라 같은 시각에 회차가 둘이면 똑같은 한 마디가 겹친다 → 같은 시각 · 같은 말은 한 번만
   if (self)
-    for (const d of afterLines(doses, answeredAtOf(occToday), madeAtOf(schedRows)))
+    for (const d of oneAfterEach(afterLines(doses, answeredAtOf(occToday), madeAtOf(schedRows))))
       items.push({
         at: localToDate(d.done.plannedAt).getTime() + 1,
         day: todayIso(),

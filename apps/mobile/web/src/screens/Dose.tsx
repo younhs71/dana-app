@@ -800,6 +800,15 @@ export function afterLines(
   })
 }
 
+/** 같은 시각 회차들의 같은 말(답 · 뒤 약 시각이 같음)은 처음 하나만(R-1230-01). 답이 다르면(먹음 · 안 먹음) 둘 다 */
+export function oneAfterEach(lines: ReturnType<typeof afterLines>): ReturnType<typeof afterLines> {
+  const seen = new Set<string>()
+  return lines.filter(({ done: d, then }) => {
+    const key = [d.plannedAt, d.status, then?.plannedAt, then && slotName(then)].join('|')
+    return !seen.has(key) && Boolean(seen.add(key))
+  })
+}
+
 /** 일정 줄 → 만든 시각(ms). 회차의 scheduleId로 찾는다(D-617-04) */
 export function madeAtOf(rows: Row[]): Record<string, number> {
   const out: Record<string, number> = {}
