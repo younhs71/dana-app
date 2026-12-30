@@ -10,6 +10,7 @@ BAT-SYT-01,배치,말 사전 처음 넣기,말 사전 넣기 · 병 이음 csv �
 APP-SYT-CMN,앱 공통,맞추기 · 세기 규칙,처음 목록 · 찾기 · 자주 적은 곳 · 새 약 뒤 말 계산,신규,SYT,apps/mobile/web/src/data/places.ts,FR-SYT-005~008,OTA,모두 폰 안에서 계산
 APP-S1,앱 화면,S1 · S1n · S1r,맞춘 처음 목록과 안내 줄 · 적은 곳이 골라진 모습 · 등록 뒤 차례,수정,SYT,apps/mobile/web/src/screens/Body.tsx · Places.tsx,FR-SYT-005 · 006 · 007,OTA,끄면 전과 같음
 APP-S9w,앱 화면,S9w,왜 이 곳인가요?,신규,SYT,apps/mobile/web/src/screens/Places.tsx,FR-SYT-005,OTA,어느 약인지는 안 적음
+APP-S9f,앱 화면,S9f,목록 새로 맞추기,신규,SYT,apps/mobile/web/src/screens/Places.tsx · data/places.ts,FR-SYT-005,OTA,쓰던 목록을 눌러서만 바꿈(희성님 12/30)
 APP-S1o,앱 화면,S1o,그 밖 적기,신규,SYT,apps/mobile/web/src/screens/Places.tsx,FR-SYT-006,OTA,
 APP-S9,앱 화면,S9,아픈 곳 목록 설정(세 묶음),수정,SYT,apps/mobile/web/src/screens/Places.tsx · Body.tsx,FR-SYT-001~004,OTA,끄면 옛 화면
 APP-S9e,앱 화면,S9e,한 곳을 눌렀을 때,신규,SYT,apps/mobile/web/src/screens/Places.tsx,FR-SYT-001 · 003 · 004,OTA,

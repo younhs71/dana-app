@@ -15,8 +15,11 @@ import {
   oftenOf,
   orderPlaces,
   placeKey,
+  refit,
+  refitPlan,
   tipsOf,
   type PlaceBook,
+  type Refit,
   type Tips,
 } from '../data/places'
 import { shown, truthy } from '../data/rows'
@@ -263,6 +266,46 @@ function Toggle(props: { title: string; sub: string; on: boolean; testid: string
   )
 }
 
+/** S9f 목록 새로 맞추기: 바뀔 것을 먼저 보여 주고, 눌러야 바꾼다 */
+function RefitSheet(props: { plan: Refit; onOk: () => Promise<void>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const { stay, fresh, hide } = props.plan
+  const rows: [string[], string][] = [
+    [fresh, '새로 보여요'],
+    [hide, '숨겨 둔 곳으로 가요'],
+    [stay, '그대로 보여요'],
+  ]
+  return (
+    <TestScope id="S9f">
+      <Sheet title="이렇게 바꿀까요?" className="pl-sheet" screenId="S9f" closeX onClose={props.onClose}>
+        {rows
+          .filter(([list]) => list.length)
+          .map(([list, text]) => (
+            <div key={text} className="pl-why">
+              <b>{list.join(' · ')}</b>
+              <p>{text}</p>
+            </div>
+          ))}
+        <p className="pl-note">적은 기록은 그대로 남아요. 숨긴 곳은 언제든 다시 보이게 할 수 있어요.</p>
+        <button
+          className="btn l primary"
+          data-testid="S9f-ok"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            void props.onOk().finally(() => setBusy(false))
+          }}
+        >
+          이대로 바꾸기
+        </button>
+        <button className="btn text" data-testid="S9f-no" onClick={props.onClose}>
+          그대로 둘게요
+        </button>
+      </Sheet>
+    </TestScope>
+  )
+}
+
 /** S9 아픈 곳 목록 설정: 보여요 · 더해 볼 만한 곳 · 숨겨 둔 곳 */
 export function PlaceLists(props: { onBack: () => void }) {
   const app = useApp()
@@ -280,6 +323,18 @@ export function PlaceLists(props: { onBack: () => void }) {
   const hidden = all.filter((r) => !shown(r))
   const more = moreOf(tips, all).slice(0, MORE_MAX)
   const editing = all.find((r) => r.id === edit)
+  const [plan, setPlan] = useState<Refit | null>(null)
+  const [fit, setFit] = useState(false)
+  useEffect(() => {
+    let live = true
+    if (book)
+      refitPlan(app.store, person, book, tips)
+        .then((p) => live && setPlan(p))
+        .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [app.store, app.tick, person, book, tips])
   const add = async (name: string) => {
     await addPlace(app.store, person, name)
     app.bump()
@@ -323,6 +378,14 @@ export function PlaceLists(props: { onBack: () => void }) {
             app.bump()
           }}
         />
+        {plan && (
+          <div className="card pl-hidden">
+            <button className="pl-row" data-testid="S9-refit" onClick={() => setFit(true)}>
+              <b>목록 새로 맞추기</b>
+              <small>병과 약에 맞춰요 ›</small>
+            </button>
+          </div>
+        )}
         {more.length > 0 && (
           <>
             <p className="pl-lab">
@@ -357,6 +420,17 @@ export function PlaceLists(props: { onBack: () => void }) {
         )}
       </fieldset>
       {editing && <PlaceEdit place={editing} person={person} onClose={() => setEdit(null)} />}
+      {fit && plan && (
+        <RefitSheet
+          plan={plan}
+          onClose={() => setFit(false)}
+          onOk={async () => {
+            await refit(app.store, person, plan)
+            setFit(false)
+            app.bump()
+          }}
+        />
+      )}
       {why && <WhySheet names={more} book={book} tips={tips} onClose={() => setWhy(false)} />}
       {find && (
         <PlaceSearch

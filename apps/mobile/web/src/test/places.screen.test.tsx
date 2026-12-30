@@ -235,6 +235,25 @@ describe('S9 아픈 곳 목록', () => {
     expect(screen.getByTestId('S9-hidden').textContent).toContain('머리')
   })
 
+  it('S9f: 기록이 있는 사람도 바뀔 것을 먼저 보고 눌러야 목록이 새로 맞춰진다', async () => {
+    await ill(me, ['B약정5mg'], ['병 이름 1'])
+    await hurt(me, '머리', [3])
+    await list()
+    const old = names()
+    await tap('S9-refit')
+    const sheet = screen.getByTestId('screen-S9f').textContent!
+    expect(sheet).toContain('새로 보여요')
+    expect(sheet).toContain('숨겨 둔 곳으로 가요')
+    await tap('S9f-no')
+    expect(names()).toEqual(old)
+    await tap('S9-refit')
+    await tap('S9f-ok')
+    expect(names()).not.toEqual(old)
+    expect(names()).toContain('변비')
+    expect(screen.queryByTestId('S9-refit')).toBeNull()
+    expect(await ctx.store.select('symptom_record', { person_id: me })).toHaveLength(1)
+  })
+
   it('화살표와 위 · 아래 단추로 차례를 바꾼다. 중요 · 지우기', async () => {
     await list()
     await act(async () => void fireEvent.keyDown(screen.getAllByTestId('S9-grip')[1], { key: 'ArrowUp' }))

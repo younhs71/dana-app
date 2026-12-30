@@ -154,16 +154,21 @@ export function bandOf(person: Row | undefined, now = nowDate()): Band | null {
   return age < 19 ? 'kid' : age >= 65 ? 'elder' : 'adult'
 }
 
-/** 처음 목록: 기본 3 + 병 + 약, 남는 자리는 채우는 말로. 병에서도 약에서도 온 말이 없으면 null(지금 목록 그대로) */
-export function firstNames(book: PlaceBook, conds: Tip[], drugs: Tip[]): string[] | null {
+/**
+ * 처음 목록: 기본 3 + 병 + 약, 남는 자리는 채우는 말로. 병에서도 약에서도 온 말이 없으면 null(지금 목록 그대로)
+ * skip: 넣지 않을 이름 열쇠(다시 맞출 때, 숨기거나 지운 곳)
+ */
+export function firstNames(book: PlaceBook, conds: Tip[], drugs: Tip[], skip = new Set<string>()): string[] | null {
   if (!conds.length && !drugs.length) return null
-  const order = (k: 'base' | 'fill') => book.words.filter((w) => w.on && w[k] !== null).sort((a, b) => a[k]! - b[k]!)
+  const free = (w: PlaceWord) => !skip.has(placeKey(w.name))
+  const order = (k: 'base' | 'fill') =>
+    book.words.filter((w) => w.on && w[k] !== null && free(w)).sort((a, b) => a[k]! - b[k]!)
   const out = order('base')
   const add = (list: Tip[], max: number) => {
     let n = 0
     for (const { word } of list) {
       if (n >= max) return
-      if (out.includes(word)) continue
+      if (out.includes(word) || !free(word)) continue
       out.push(word)
       n++
     }
@@ -290,6 +295,65 @@ export async function fitFirst(store: Store, person: string, load: () => Promise
   for (const w of fitWrites(rows, person, names)) await store.write('symptom_place', w)
   setFor(FIT, person, '1')
   return true
+}
+
+// ── 쓰던 목록 다시 맞추기(S9f) ───────────────────────────────────────
+
+export interface Refit {
+  /** 그대로 보이는 곳(지금 차례) · 새로 보이는 곳 · 숨겨 둔 곳으로 가는 곳 */
+  stay: string[]
+  fresh: string[]
+  hide: string[]
+}
+
+/**
+ * 쓰던 목록을 지금의 병과 약에 다시 맞추면 어떻게 되는지(희성님 12/30). 아무것도 쓰지 않는다. 바뀔 것이 없으면 null.
+ * 남기는 곳: 새 목록에 있는 곳 · 중요 증상 · 아플 때 카드 · 직접 더한 곳 · 자주 아픈 곳 · 최근에 자주 적은 곳.
+ * 이미 숨기거나 지운 곳은 다시 꺼내지 않는다
+ */
+export async function refitPlan(
+  store: Store,
+  person: string,
+  book: PlaceBook,
+  tips: Tips,
+  now = nowDate(),
+): Promise<Refit | null> {
+  const rows = inOrder(await store.select('symptom_place', { person_id: person })).filter((r) => !isEtc(r))
+  const skip = new Set([...rows.filter((r) => !shown(r)).map((r) => placeKey(r.name)), ...goneOf(person)])
+  const seen = rows.filter(shown)
+  for (const r of seen) skip.delete(placeKey(r.name))
+  const names = firstNames(book, tips.conds, tips.drugs, skip)
+  if (!names) return null
+  const recs = await store.select('symptom_record', { person_id: person }, 'local_date desc', 500)
+  const used = countPlaces(recs, askSince(now)).filter((p) => p.n >= setting('place_ask_times_min'))
+  const keep = new Set([
+    ...[...names, ...used.map((p) => p.name)].map(placeKey),
+    ...oftenOf(await store.select('chat_message', { person_id: person }, 'created_at desc', 500)),
+  ])
+  // 처음 여덟 곳도, 병과 약에 맞춰 넣어 준 곳도 아니면 직접 더한 곳
+  const given = (r: Row) => FIRST_LIST.includes(String(r.name)) || r.id === fitId(person, String(r.name))
+  const stays = (r: Row) =>
+    keep.has(placeKey(r.name)) || truthy(r.important) || Boolean(r.sick_card || r.guide) || !given(r)
+  const say = (list: Row[]) => list.map((r) => String(r.name))
+  const have = new Set(seen.map((r) => placeKey(r.name)))
+  const plan = {
+    stay: say(seen.filter(stays)),
+    fresh: names.filter((n) => !have.has(placeKey(n))),
+    hide: say(seen.filter((r) => !stays(r))),
+  }
+  return plan.fresh.length || plan.hide.length ? plan : null
+}
+
+/** 보여 준 대로 바꾼다. 쓰던 곳이 앞, 새 곳이 뒤. 숨긴 곳과 적은 기록은 남는다 */
+export async function refit(store: Store, person: string, plan: Refit): Promise<void> {
+  const rows = (await store.select('symptom_place', { person_id: person })).filter(
+    (r) => !r.deleted_at && (shown(r) || isEtc(r)),
+  )
+  const hide = new Set(plan.hide.map(placeKey))
+  // 보여 준 뒤에 다른 폰이 더한 곳은 숨기지 않는다
+  const later = rows.filter((r) => !isEtc(r) && !hide.has(placeKey(r.name))).map((r) => String(r.name))
+  const names = [...new Set([...plan.stay, ...later, ...plan.fresh])]
+  for (const w of fitWrites(rows, person, names)) await store.write('symptom_place', w)
 }
 
 // ── 더하기 · 차례 · 등록 ─────────────────────────────────────────────
