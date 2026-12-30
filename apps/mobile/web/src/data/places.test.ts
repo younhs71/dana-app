@@ -16,6 +16,9 @@ import {
   oftenOf,
   placeAsks,
   readAsk,
+  refit,
+  refitPlan,
+  noteGone,
   registerPlaces,
   tipsOf,
   untouched,
@@ -246,5 +249,53 @@ describe('대화방에서 권하기(FR-SYT-007 · 008)', () => {
       places: [{ name: '설사', n: null }],
     })
     expect((await ask(s)).length).toBe(1)
+  })
+})
+
+describe('쓰던 목록 다시 맞추기(S9f)', () => {
+  const book = bookOf(dict)!
+  const planOf = async (s: Awaited<ReturnType<typeof seed>>) =>
+    refitPlan(s, P, book, await tipsOf(s, P, dict, book), new Date('2026-12-28T12:00:00'))
+
+  it('새 목록에 없는 옛 기본 곳만 숨기고, 쓰던 곳은 차례 그대로 앞에 둔다. 두 번째는 바꿀 것이 없다', async () => {
+    const s = await seed({ meds: ['A약정10mg', 'B약정5mg'], conds: [{ name: '병 이름 1' }] })
+    await addPlace(s, P, '무릎')
+    await hurt(s, 'h1', '목', '2026-12-27')
+    await hurt(s, 'h2', '목', '2026-12-28')
+    await hurt(s, 'h3', '어지러움', '2026-12-28')
+    const before = (await s.select('symptom_place', {})).length
+    const plan = (await planOf(s))!
+    expect(plan).toEqual({
+      stay: ['머리', '배', '목', '피곤함', '열', '무릎'],
+      fresh: ['변비', '메스꺼움', '설사'],
+      hide: ['어지러움', '팔·다리'],
+    })
+    expect((await s.select('symptom_place', {})).length).toBe(before) // 보여 주기만 할 때는 쓰지 않는다
+    await refit(s, P, plan)
+    expect(names(await list(s))).toEqual([...plan.stay, ...plan.fresh, ETC])
+    expect((await s.select('symptom_record', {})).length).toBe(3)
+    expect(await planOf(s)).toBeNull()
+  })
+  it('중요 · 카드가 있는 곳은 남기고, 숨기거나 지운 곳은 다시 꺼내지 않는다', async () => {
+    const s = await seed({ meds: ['B약정5mg'] })
+    await s.write('symptom_place', { id: 'd2', important: true })
+    await s.write('symptom_place', { id: 'd6', sick_card: '카드' })
+    await s.write('symptom_place', { id: 'd0', visible: false })
+    noteGone(P, '설사')
+    const plan = (await planOf(s))!
+    expect(plan.stay).toEqual(expect.arrayContaining(['어지러움', '팔·다리']))
+    expect(plan.fresh).toEqual(['메스꺼움'])
+    await refit(s, P, plan)
+    expect(names(await list(s))).not.toContain('머리')
+  })
+  it('병도 약도 없으면 권하지 않는다', async () => {
+    expect(await planOf(await seed())).toBeNull()
+  })
+  it('보여 준 뒤에 더한 곳은 숨기지 않는다', async () => {
+    const s = await seed({ meds: ['B약정5mg'], conds: [{ name: '병 이름 1' }] })
+    const plan = (await planOf(s))!
+    await addPlace(s, P, '손목')
+    await refit(s, P, plan)
+    expect(names(await list(s))).toContain('손목')
   })
 })
