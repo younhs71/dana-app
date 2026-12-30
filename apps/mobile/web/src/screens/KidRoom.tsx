@@ -18,7 +18,7 @@ import { sore } from '../app/placeWords'
 import { isPlaceAsk } from '../data/places'
 import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
 import { useFitFirst } from './Places'
-import { markRead, oneAlertEach } from '../data/reads'
+import { markRead, oneAlertEach, oneNoRecordEach } from '../data/reads'
 import { roomName } from '../app/rooms'
 import { addDays, hhmm, localDay, localToDate, minutesUntil, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
@@ -67,9 +67,8 @@ export function KidRoom(props: {
   const title = roomName({ person: kid, me: app.me, persons: app.persons, links, header: true })
   const doses = useDoses()
   const occ = useRows('dose_occurrence', { person_id: kid })
-  const msgs = oneAlertEach(
-    [...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(),
-    app.me,
+  const msgs = oneNoRecordEach(
+    oneAlertEach([...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(), app.me),
   ).filter((m) => !isMediaNote(m) && !isPainCheck(m))
   // D-1225-03: 이 방을 열면 읽음(목록 동그라미 · 폰 알림이 남지 않게) — 소식은 여남이 방에 쌓인다
   const newsRoom = useRows('chat_room', { person_id: kid, kind: 'yeonami' })[0]
