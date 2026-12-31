@@ -452,3 +452,26 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .pain-card span { flex: 1; text-align: left; }
 .pain-card i { font-style: normal; }
 .sheet h2 .sheet-edit { float: right; margin-left: auto; min-height: 44px; margin-top: -10px; margin-bottom: -10px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-cap); font-weight: var(--w-heavy); white-space: nowrap; color: var(--accent); }
+
+/* ── 색 아이콘(B4 v4.122 · 가이드 v2.1 4-13): 그림은 ui/colorIcons.tsx. 자리(글 · 버튼)는 옛 크기 그대로라 커진 만큼 바깥으로 나간다 ── */
+.cic { flex: none; max-width: none; object-fit: contain; }
+.cic-23 { width: 23px; height: 23px; margin: -2.5px; }
+.cic-26 { width: 26px; height: 26px; margin: -3px; }
+.cic-28 { width: 28px; height: 28px; margin: -3px; }
+.cic-30 { width: 30px; height: 30px; }
+.cic-32 { width: 32px; height: 32px; margin: -4px; }
+.cic-34 { width: 34px; height: 34px; }
+.cic-36 { width: 36px; height: 36px; margin: -4px; }
+.cic-40 { width: 40px; height: 40px; margin: -3px; }
+.choice .icon .cic { width: 32px; height: 32px; }
+.choice .icon.color { background: var(--bg); }
+.choice.on .icon.color { background: var(--accent-soft); }
+.family-face.badge.color { background: var(--bg); border-radius: var(--r-sm); }
+.family-face.badge .cic { width: 34px; height: 34px; }
+.family-face.badge.small .cic { width: 32px; height: 32px; }
+.group.x1 .family-face.badge .cic { width: 30px; height: 30px; }
+.field .pen.cic { width: 26px; height: 26px; margin: -3px; }
+.tabs .tab-ic { display: flex; padding: 2px 16px; border-radius: 999px; margin: -4px 0 -1px; }
+.tabs button.on .tab-ic { background: var(--accent-soft); }
+.tabs .tab-ic .cic { width: 29px; height: 29px; }
+:root[data-persona='elder'] .tabs .tab-ic .cic { width: 36px; height: 36px; }
