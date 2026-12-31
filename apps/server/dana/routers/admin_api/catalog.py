@@ -283,6 +283,11 @@ def _setting_value(db: Session, key: str) -> str:
             f"보관 {kv('support_keep_days')}일 · 본문 {kv('support_body_max')}자 · 사진 {kv('support_photo_max')}장"
             f" · {kv('support_photo_mb')}MB"
         ),
+        "support_room": (
+            f"한 번에 {kv('support_file_max')}개 · 문서 {kv('support_doc_mb')}MB · 합계 {kv('support_files_mb')}MB"
+            f" · 이어 적기 {kv('support_join_minutes')}분"
+            f" · 고친 뒤 {kv('support_file_fixed_days')}일, 가장 길게 {kv('support_file_days')}일 보관"
+        ),
         "symptom_media": f"사진 {kv('symptom_photo_max')}장 · 동영상 {kv('symptom_video_seconds')}초",
         "place_first": f"병에서 {kv('place_from_disease_max')}개 · 약에서 {kv('place_from_drug_max')}개까지",
         "place_ask": (
