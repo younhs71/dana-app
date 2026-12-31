@@ -1,3 +1,4 @@
+import { isIosShell } from './ui/ios'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultApi } from './api/client'
@@ -311,7 +312,12 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     }
     take()
     document.addEventListener('visibilitychange', take)
-    return () => document.removeEventListener('visibilitychange', take)
+    // 아이폰은 링크를 화면이 앞에 온 뒤에 넘기기도 한다
+    if (isIosShell()) window.addEventListener('danaLink', take)
+    return () => {
+      document.removeEventListener('visibilitychange', take)
+      window.removeEventListener('danaLink', take)
+    }
   }, [])
   const { lockOcc, addLock, closeLock } = props.lock
   // 알람 화면을 닫으면(뜨기 전에 껐어도) 뒤 화면이 다시 읽는다

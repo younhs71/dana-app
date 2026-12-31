@@ -2,6 +2,7 @@
 
 - `/i/` 주소 자체가 가족초대 구분자(family)다. 일반초대(앱 추천)는 `/download?k=g`(정의 v4.2 1장).
 - 앱이 있으면 안드로이드가 앱으로 바로 연다(앱 링크, assetlinks.json으로 확인).
+- 아이폰은 apple-app-site-association으로 확인하고, 이 쪽의 버튼은 `dana://i/{토큰}`으로 앱을 연다(API-IOS-05).
 - 앱이 없으면 이 쪽이 열린다(G1): 설치 안내 + 6자리 코드(명세 v4.21). 설치를 거치며 링크가 사라지면
   첫 화면(O03)의 '초대를 받았어요'에 넣는다(보호자 · 환자 · 아이 폰 모두, B4 v4.49).
   토큰은 화면에 다시 쓰지 않는다.
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from .. import knobs, people
 from ..config import settings
 from ..db import get_db
-from .download import BASE, in_kakao, kakao_notice
+from .download import BASE, in_kakao, is_iphone, kakao_notice
 
 router = APIRouter(include_in_schema=False)
 
@@ -54,6 +55,15 @@ APP_INTENT = (
     f"#Intent;scheme=https;package={PACKAGE};"
     f"S.browser_fallback_url={urllib.parse.quote(BASE + '/download', safe='')};end"
 )
+# 아이폰: 앱을 콕 집어 여는 주소는 dana://. 스토어에 아직 없어 '앱 받기' 대신 안내 한 줄
+OPEN_IPHONE = """<p>다나 앱이 있으면 바로 눌러 주세요.</p>
+<p style="text-align:center"><a href="/download" id="open-app" style="{main}">다나 앱에서 초대 열기</a></p>
+<script>document.getElementById("open-app").href="dana:/"+location.pathname</script>
+{kakao}<h2 style="font-size:1.1rem;margin-top:2rem">앱이 아직 없어요</h2>
+<p>아이폰 앱은 준비 중이에요. 초대한 가족에게 알려 주세요.</p>
+{code}"""
+KAKAO_IPHONE = """<p><a href="{ext}">사파리로 열기</a> · 카카오톡 안에서 앱이 안 열리면 눌러 주세요.</p>
+"""
 SUB = MAIN.replace("background:#222;color:#fff", "background:#fff;color:#222")
 
 
@@ -86,6 +96,15 @@ def assetlinks() -> JSONResponse:
     )
 
 
+@router.get("/.well-known/apple-app-site-association")
+def apple_links() -> JSONResponse:
+    """API-IOS-05: 초대 링크(/i/)만 아이폰 앱이 연다"""
+    app_id = settings().ios_app_id
+    if not app_id:
+        raise HTTPException(404)
+    return JSONResponse({"applinks": {"details": [{"appIDs": [app_id], "components": [{"/": "/i/*"}]}]}})
+
+
 @router.get("/i/{token}", response_class=HTMLResponse)
 def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     found = people.page_code(db, token) if len(token) <= 120 else None
@@ -94,12 +113,20 @@ def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> 
         body = knobs.fill(db, GONE)
     else:
         code = found[1]
-        in_talk = in_kakao(request.headers.get("user-agent", ""))
-        body = OPEN.format(
+        ua = request.headers.get("user-agent", "")
+        in_talk, iphone = in_kakao(ua), is_iphone(ua)
+        if not in_talk:
+            kakao = ""
+        elif iphone:
+            url = urllib.parse.quote(f"{BASE}/i/{token}", safe="")
+            kakao = KAKAO_IPHONE.format(ext=html.escape(f"kakaotalk://web/openExternal?url={url}"))
+        else:
+            kakao = kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"')
+        body = (OPEN_IPHONE if iphone else OPEN).format(
             app=APP_INTENT,
             main=MAIN,
             sub=SUB,
-            kakao=kakao_notice(f"/i/{token}", "", ' style="margin:1rem 0"') if in_talk else "",
+            kakao=kakao,
             code=knobs.fill(db, CODE).format(where=WHERE, code=html.escape(f"{code[:3]} {code[3:]}")),
         )
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}

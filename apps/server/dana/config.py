@@ -53,6 +53,8 @@ class Settings(BaseSettings):
 
     # 앱 링크 확인용 서명 인증서 SHA-256(쉼표로 여럿). 공개값이지만 배포 설정으로만 넣는다
     android_cert_sha256: str | None = None
+    # 아이폰 앱 링크 확인용 앱 번호 '<애플 팀 번호>.com.yoonmaru.dana'(API-IOS-05). 공개값. 애플 등록 뒤에 넣는다
+    ios_app_id: str | None = None
 
     # 배포한 커밋(CI가 넣는다)
     build: str = "local"

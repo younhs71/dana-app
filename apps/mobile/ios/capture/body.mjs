@@ -1,12 +1,13 @@
-// 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지.
+// 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지. 이어서 가족 연결(family.mjs).
 // 시뮬레이터의 진짜 앱(APP_START가 있으면 driver.mjs) 또는 맥 없이(desk.mjs). 시험 서버에만 쓴다. 사람은 하늘이, 약은 A약.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { family } from './family.mjs'
 
 const phone = !!process.env.APP_START
-const { page, relaunch, close } = await import(phone ? './driver.mjs' : './desk.mjs')
+const { page, relaunch, openLink, close } = await import(phone ? './driver.mjs' : './desk.mjs')
 const OUT = process.env.VISUAL_OUT ?? '/tmp/body'
 mkdirSync(OUT, { recursive: true })
 const wait = (ms) => page.waitForTimeout(ms)
@@ -100,7 +101,11 @@ try {
   // 1시간 안쪽의 약이어야 바로 답할 수 있다: 지금부터 20~25분 뒤, 매일(밤 11시 40분 뒤에는 내일이 되어 이 시험이 안 맞는다)
   const soon = await page.evaluate(() => {
     const t = new Date(Math.ceil((Date.now() + 20 * 60_000) / 300_000) * 300_000)
-    return { half: t.getHours() < 12 ? 'am' : 'pm', h: t.getHours() % 12 || 12, m: t.getMinutes() }
+    return {
+      half: t.getHours() < 12 ? 'am' : 'pm',
+      h: t.getHours() % 12 || 12,
+      m: t.getMinutes(),
+    }
   })
   await tap('MNA1-direct')
   await tap('MN321a-add-time')
@@ -177,7 +182,10 @@ try {
   if (phone) {
     // 맥 없이는 못 보는 다리: 글자 읽기(Vision) · 사진 보관
     const jpeg = await page.evaluate(() => {
-      const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 500 })
+      const c = Object.assign(document.createElement('canvas'), {
+        width: 1200,
+        height: 500,
+      })
       const g = c.getContext('2d')
       g.fillStyle = 'white'
       g.fillRect(0, 0, 1200, 500)
@@ -211,6 +219,19 @@ try {
       n,
     )
   }
+  await family({
+    page,
+    core,
+    rows,
+    check,
+    until,
+    at,
+    words,
+    shot,
+    tap,
+    relaunch,
+    openLink,
+  })
 } catch (e) {
   check('끝까지 감', false, e.message)
   await shot('fail').catch(() => undefined)

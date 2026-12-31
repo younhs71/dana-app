@@ -73,8 +73,14 @@ targets:
         DanaGoogleClientID: $(DANA_GOOGLE_IOS_CLIENT_ID)
         DanaGoogleServerClientID: $(DANA_GOOGLE_SERVER_CLIENT_ID)
         CFBundleURLTypes:
+          - { CFBundleURLName: invite, CFBundleURLSchemes: [dana] }
           - { CFBundleURLSchemes: ['kakao$(DANA_KAKAO_NATIVE_KEY)', $(DANA_GOOGLE_SCHEME)] }
         LSApplicationQueriesSchemes: [kakaokompassauth]
+    # 초대 링크(https://dana.yoonmaru.com/i/…)로 앱 열기(IOS-LNK-01). 서버의 apple-app-site-association과 짝
+    entitlements:
+      path: App/Dana.entitlements
+      properties:
+        com.apple.developer.associated-domains: ['applinks:dana.yoonmaru.com']
 schemes:
   Dana:
     build: { targets: { Dana: all } }

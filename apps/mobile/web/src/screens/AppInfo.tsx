@@ -4,6 +4,7 @@ import { nowDate } from '../app/clock'
 import { DanaCore } from '../bridge/core'
 import { DOC_TITLE, loadDoc, type DocKind, type LegalDoc } from '../data/legal'
 import { appFeatures, freshFeatures } from '../data/localPrefs'
+import { phoneWords } from '../ui/phoneWords'
 import { markUpdateRequired, openDownload, shareLink, versionNeedsUpdate } from '../data/update'
 import { useNewNative, newNative } from '../data/updateNotice'
 import licenses from '../data/licenses.json'
@@ -71,7 +72,7 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
         <div className="row">
           <span className="grow">화면 판</span>
           <strong>
-            {web ? `${web}` : 'APK 안'}
+            {web ? `${web}` : phoneWords().inApp}
             {COMMIT ? ` · ${web ? 'web' : ''} ${COMMIT}`.replace('  ', ' ') : ''}
           </strong>
         </div>
@@ -113,7 +114,7 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
       {state.k === 'native' && (
         <div className="notice-band prep" role="status">
           <strong>새 앱 판이 있어요</strong>
-          <span className="sub">가족 단톡방이나 메일로 받은 새 앱을 설치해 주세요. 기록은 그대로 연결돼요</span>
+          <span className="sub">{phoneWords().newApp}</span>
         </div>
       )}
       {state.k === 'fail' && <p className="notice">인터넷에 연결되면 다시 눌러 주세요</p>}
@@ -237,8 +238,8 @@ export function UpdateRequired(props: { open?: (url: string) => void } = {}) {
       const r = await DanaCore.checkUpdate().catch(() => null)
       if (r && !r.updateNative && r.pending > r.web) return DanaCore.restart()
     }
-    // 화면 묶음으로 안 풀리면 받는 곳(/download)을 폰 브라우저로(화면명세 v4.9 X14a)
-    setNote('다나 받는 곳을 열게요')
+    // 화면 묶음으로 안 풀리면 받는 곳(/download)을 폰 브라우저로(화면명세 v4.9 X14a). 아이폰은 TestFlight 앱
+    setNote(phoneWords().opening)
     openDownload(props.open)
   }
   return (

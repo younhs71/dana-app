@@ -138,7 +138,11 @@ const locator = (c) => ({
   click: (o) => drive('click', c, o?.timeout ?? 5000),
   fill: (v, o) => drive('fill', c, v, o?.timeout ?? 5000),
   setInputFiles: (f) => {
-    const list = [f].flat().map((x) => ({ name: x.name, type: x.mimeType, b64: x.buffer.toString('base64') }))
+    const list = [f].flat().map((x) => ({
+      name: x.name,
+      type: x.mimeType,
+      b64: x.buffer.toString('base64'),
+    }))
     return drive('files', c, list, 5000)
   },
   waitFor: (o) => drive('wait', c, o?.timeout ?? 5000),
@@ -193,14 +197,29 @@ export const page = {
     if (LOG) appendFileSync(LOG, JSON.stringify({ id: basename(path, '.png'), ...size }) + '\n')
   },
 }
-/** 앱을 켠다(켜져 있으면 껐다 켠다). APP_START가 앱을 끄고 다시 켜는 명령일 때 */
-export async function relaunch() {
+const sim = (...a) => execFileSync('xcrun', ['simctl', ...a], { stdio: 'inherit' })
+/** 앱을 켠다(켜져 있으면 껐다 켠다). APP_START가 앱을 끄고 다시 켜는 명령일 때. token: 꺼진 앱을 초대 링크로 켠다 */
+export async function relaunch(token = null) {
   if (!doc) return page.goto('http://localhost/')
   const wait = newDoc(120_000)
-  execFileSync('sh', ['-c', process.env.APP_START], { stdio: 'inherit' })
+  if (token) {
+    sim('terminate', 'booted', APP)
+    await openLink(token)
+  } else execFileSync('sh', ['-c', process.env.APP_START], { stdio: 'inherit' })
   await wait
+}
+const APP = 'com.yoonmaru.dana'
+/** 초대 링크를 누른다. '다나에서 열까요?'는 아이폰이 묻는 창이라 미리 허락해 둔다 */
+export async function openLink(token) {
+  const ask = 'com.apple.launchservices.schemeapproval'
+  const from = 'com.apple.CoreSimulator.CoreSimulatorBridge-->dana'
+  sim('spawn', 'booted', 'defaults', 'write', ask, from, APP)
+  sim('openurl', 'booted', `dana://i/${token}`)
 }
 export const close = async () => undefined
 export const chromium = {
-  launch: async () => ({ newContext: async () => ({ newPage: async () => page }), close: async () => undefined }),
+  launch: async () => ({
+    newContext: async () => ({ newPage: async () => page }),
+    close: async () => undefined,
+  }),
 }

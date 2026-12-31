@@ -20,7 +20,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         // 비우다 꺼진 폰: 인터넷이 없어도 예전 기록을 보이기 전에 마저 비운다
         try? DanaPhone.shared.calls.finishWipe()
-        options.userActivities.forEach(take)
+        options.userActivities.forEach { take($0.webpageURL) }
+        options.urlContexts.forEach { open($0.url) }
         window = UIWindow(windowScene: scene)
         window?.rootViewController = DanaViewController()
         window?.makeKeyAndVisible()
@@ -47,18 +48,23 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, continue activity: NSUserActivity) {
-        take(activity)
-        (window?.rootViewController as? DanaViewController)?.bridge?.triggerWindowJSEvent(eventName: "danaLink")
+        take(activity.webpageURL)
+        DanaPhone.tell("danaLink")
     }
 
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
-        contexts.forEach { Account.take($0.url) }
+        contexts.forEach { open($0.url) }
+        DanaPhone.tell("danaLink")
+    }
+
+    /// 앱을 콕 집어 연 주소: dana://는 초대, 나머지는 카카오톡 · Google에서 돌아온 것
+    private func open(_ url: URL) {
+        if url.scheme == "dana" { take(url) } else { Account.take(url) }
     }
 
     /// 초대 링크로 열렸으면 토큰을 들고 있다가 화면이 가져간다(한 번만)
-    private func take(_ activity: NSUserActivity) {
-        guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL else { return }
-        if let token = DeepLink.token(url) { DanaPhone.shared.link = token }
+    private func take(_ url: URL?) {
+        if let token = url.flatMap(DeepLink.token) { DanaPhone.shared.link = token }
     }
 }
 

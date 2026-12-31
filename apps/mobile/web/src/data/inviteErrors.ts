@@ -15,6 +15,7 @@ export const INVITE_ERRORS: Record<string, string> = {
   FAM0014: '내 Google 주소예요 · 가족의 주소를 적어 주세요',
   FAM0015: 'Google 주소를 다시 확인해 주세요',
   FAM0016: '앱 화면이 옛 판이에요 · 다나를 껐다 켠 뒤 다시 해 주세요',
+  FAM0018: '아이 폰은 안드로이드에서 쓸 수 있어요',
 }
 
 /** 문구의 {code_minutes} 같은 자리표시자는 만들 때 설정값으로 채운다(만든 쪽이 템플릿을 넘겨도 화면엔 숫자가 보임) */
