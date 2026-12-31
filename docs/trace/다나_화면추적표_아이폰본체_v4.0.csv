@@ -1,0 +1,12 @@
+﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
+공통,앱 껍데기,IOS-SHL-01,신규,아이폰본체,apps/mobile/ios/App/App/AppDelegate.swift · DanaPhone.swift · ../project.yml,,US-IOS-01,"개발 끝(12/31, 실제 아이폰 확인 전)"
+공통 · X6,다리(DanaCore)와 Face ID 잠금,IOS-BRG-01,신규,아이폰본체,apps/mobile/ios/App/App/DanaCorePlugin.swift · apps/mobile/ios/DanaKit/Sources/DanaKit/Calls.swift,CallsTests,US-IOS-01 · 04,"개발 끝(12/31, 실제 아이폰 확인 전)"
+공통,폰 저장,IOS-DB-01,신규,아이폰본체,apps/mobile/ios/DanaKit/Sources/DanaKit/Store.swift · Sqlite.swift · Vault.swift,UT-IOS-01,US-IOS-01,"개발 끝(12/31, 실제 아이폰 확인 전)"
+공통,동기화,IOS-SYN-01,신규,아이폰본체,apps/mobile/ios/DanaKit/Sources/DanaKit/SyncEngine.swift · Dana.swift,IT-IOS-01,US-IOS-01,"개발 끝(12/31, 실제 아이폰 확인 전)"
+MN1 · MN2,약봉투 읽기,IOS-OCR-01,신규,아이폰본체,apps/mobile/ios/App/App/EnvelopeReader.swift,,US-IOS-02 · 05,"개발 끝(12/31, 실제 아이폰 확인 전)"
+S1m,사진 · 영상,IOS-MED-01,신규,아이폰본체,apps/mobile/ios/App/App/DanaMediaPlugin.swift · apps/mobile/ios/DanaKit/Sources/DanaKit/MediaBox.swift,UT-IOS-04,US-IOS-05,"개발 끝(12/31, 실제 아이폰 확인 전)"
+OP5a,카카오 · Google 가입,IOS-ACC-01,신규,아이폰본체,apps/mobile/ios/App/App/Account.swift,,US-IOS-03,"개발 끝(12/31, 실제 아이폰 확인 전)"
+공통,화면 갱신,IOS-UPD-01,신규,아이폰본체,apps/mobile/ios/DanaKit/Sources/DanaKit/WebBundle.swift,UT-IOS-03,,"개발 끝(12/31, 실제 아이폰 확인 전)"
+공통,아이폰 앱 주소 허용,API-IOS-01,수정,아이폰본체,apps/server/dana/config.py · main.py,IT-IOS-02,,"개발 끝(12/31, 실제 아이폰 확인 전)"
+공통,앱 판 구분,API-IOS-02,수정,아이폰본체,apps/server/dana/appver.py · releases.py · apps/mobile/web/src/api/client.ts,IT-IOS-02 · client.test.ts,,"개발 끝(12/31, 실제 아이폰 확인 전)"
+device,기기 종류 칸,DB-IOS-01,수정,아이폰본체,apps/server/dana/models.py · alembic 0084,IT-IOS-02,,"개발 끝(12/31, 실제 아이폰 확인 전)"

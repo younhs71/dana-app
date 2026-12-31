@@ -93,7 +93,8 @@ class Words:
     def app_version(self, raw: str | None) -> str | None:
         """'n3.w41.b3' → '앱 3판 · 화면 41판(n3.w41.b3)'"""
         v = appver.parse(raw)
-        return f"앱 {v.native}판 · 화면 {v.web}판({raw})" if v else raw
+        name = "아이폰 앱" if v and v.platform == "ios" else "앱"
+        return f"{name} {v.native}판 · 화면 {v.web}판({raw})" if v else raw
 
     def aliases(self, text: str) -> str:
         """글 속 사건 가명: 'dose:O-5521' → '약 물음(dose) O-5521', 'studio:SC03·H-7Q2' → '시나리오 시험 …'"""

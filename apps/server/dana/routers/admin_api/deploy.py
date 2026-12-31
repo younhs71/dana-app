@@ -56,7 +56,7 @@ def state(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> d
     devs = [d for d in _devices(db) if _active(d, since)]
     vers = [appver.parse(d.app_version) for d in devs]
     by_web = Counter(v.web for v in vers if v)
-    by_native = Counter(v.native for v in vers if v)
+    by_native = Counter(v.native for v in vers if v and v.platform == "android")
     serving = _serving(db)
     bundles = [
         {
@@ -100,12 +100,12 @@ def state(_: Admin = Depends(current_admin), db: Session = Depends(get_db)) -> d
 def preview(
     min_native: int = Query(ge=1, le=999999), _: Admin = Depends(current_admin), db: Session = Depends(get_db)
 ) -> dict:
-    """최소 지원 앱 판을 이 값으로 올리면 업데이트 안내(X14a)를 받을 폰: 판을 아는 폰 중 네이티브 판이 더 낮은 것"""
+    """최소 지원 앱 판을 이 값으로 올리면 업데이트 안내(X14a)를 받을 폰: 판을 아는 안드로이드 폰 중 더 낮은 것"""
     rows = []
     households = set()
     for d in _devices(db):
         v = appver.parse(d.app_version)
-        if v is None or v.native >= min_native:
+        if v is None or v.platform != "android" or v.native >= min_native:
             continue
         hh = history.household(db, d.person_id) if d.person_id else None
         if hh:

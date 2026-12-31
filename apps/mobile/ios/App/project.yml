@@ -1,0 +1,80 @@
+# IOS-SHL-01 다나 아이폰 앱. xcodegen generate로 Xcode 프로젝트를 만든다(커밋하지 않음)
+#   1) apps/mobile/web에서 npm ci && npx vite build   2) node prepare.mjs   3) xcodegen generate
+# 서버 주소 · 공개키 같은 값은 아래 DANA_* 칸이고, 빌드할 때 xcodebuild DANA_...=값으로 바꾼다(비밀값은 넣지 않는다)
+name: Dana
+options:
+  deploymentTarget: { iOS: '26.1' }
+  developmentLanguage: ko
+packages:
+  # 판은 web/package.json의 @capacitor/core와 같아야 한다(prepare.mjs가 견준다)
+  Capacitor: { url: 'https://github.com/ionic-team/capacitor-swift-pm.git', exactVersion: 8.6.2 }
+  CapacitorKeyboard: { path: ../../web/node_modules/@capacitor/keyboard }
+  DanaKit: { path: ../DanaKit }
+  Kakao: { url: 'https://github.com/kakao/kakao-ios-sdk.git', exactVersion: 2.30.0 }
+  GoogleSignIn: { url: 'https://github.com/google/GoogleSignIn-iOS.git', exactVersion: 9.2.0 }
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    PRODUCT_BUNDLE_IDENTIFIER: com.yoonmaru.dana
+    TARGETED_DEVICE_FAMILY: '1'
+    MARKETING_VERSION: '0.1'
+    # 아이폰 앱 판. 안드로이드와 따로 세고, 새로 내보낼 때마다 올린다
+    CURRENT_PROJECT_VERSION: '1'
+    DANA_SERVER_URL: https://dana-api.yoonmaru.com
+    DANA_WEB_PUBLIC_KEY: ''
+    # 비어 있으면 그 로그인 단추를 숨긴다. GOOGLE_SCHEME은 iOS 클라이언트 ID를 거꾸로 쓴 주소(콘솔에 보임)
+    DANA_KAKAO_NATIVE_KEY: ''
+    DANA_GOOGLE_IOS_CLIENT_ID: ''
+    DANA_GOOGLE_SERVER_CLIENT_ID: ''
+    DANA_GOOGLE_SCHEME: com.yoonmaru.dana.google
+targets:
+  Dana:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [public, capacitor.config.json, Info.plist]
+      - { path: App/public, type: folder, buildPhase: resources }
+      - { path: App/capacitor.config.json, buildPhase: resources }
+      # 폰 DB의 표 정의는 안드로이드 앱과 한 원본
+      - { path: ../../android/app/src/main/assets/db/schema.sql, buildPhase: resources }
+      - { path: ../../android/app/src/main/assets/db/columns.json, buildPhase: resources }
+    dependencies:
+      - { package: Capacitor, products: [Capacitor, Cordova] }
+      - { package: CapacitorKeyboard }
+      - { package: DanaKit }
+      - { package: Kakao, products: [KakaoSDKCommon, KakaoSDKAuth, KakaoSDKUser] }
+      - { package: GoogleSignIn }
+    settings:
+      base: { ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: 다나
+        CFBundleDevelopmentRegion: ko
+        CFBundleLocalizations: [ko]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchScreen: { UIColorName: Launch, UIImageName: Splash }
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - { UISceneConfigurationName: Dana, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate }
+        NSFaceIDUsageDescription: 다른 사람이 기록을 보지 못하게 다나를 잠가 둘 때 써요.
+        NSCameraUsageDescription: 약봉투를 읽고, 아픈 곳을 찍고, 가족 초대 QR을 찍을 때 써요.
+        NSMicrophoneUsageDescription: 아픈 곳 동영상을 소리와 함께 찍을 때 써요.
+        DanaServerURL: $(DANA_SERVER_URL)
+        DanaWebPublicKey: $(DANA_WEB_PUBLIC_KEY)
+        DanaKakaoKey: $(DANA_KAKAO_NATIVE_KEY)
+        DanaGoogleClientID: $(DANA_GOOGLE_IOS_CLIENT_ID)
+        DanaGoogleServerClientID: $(DANA_GOOGLE_SERVER_CLIENT_ID)
+        CFBundleURLTypes:
+          - { CFBundleURLSchemes: ['kakao$(DANA_KAKAO_NATIVE_KEY)', $(DANA_GOOGLE_SCHEME)] }
+        LSApplicationQueriesSchemes: [kakaokompassauth]
+schemes:
+  Dana:
+    build: { targets: { Dana: all } }

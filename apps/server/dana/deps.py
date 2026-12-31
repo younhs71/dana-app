@@ -45,8 +45,10 @@ def current_device(
     if last_seen is None or now - last_seen > SEEN_EVERY:
         device.last_seen_at = now
         changed = True
-    if appver.parse(x_dana_app) and x_dana_app != device.app_version:
+    ver = appver.parse(x_dana_app)
+    if ver and x_dana_app != device.app_version:
         device.app_version = x_dana_app
+        device.platform = ver.platform
         changed = True
     model = phone_model.from_ua(user_agent)
     if model and model != device.phone_model:

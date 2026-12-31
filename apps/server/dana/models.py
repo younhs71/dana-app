@@ -84,6 +84,8 @@ class Device(Base):
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # O03r '이전 폰' 이름의 바탕: User-Agent의 기종 코드(0062, 사람이 지은 이름 아님)
     phone_model: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # 0084: android / ios. 판 머리글에서 읽는다. 이미 있던 폰은 모두 안드로이드
+    platform: Mapped[str] = mapped_column(String(10), default="android", server_default="android")
     # 이 폰을 쓰는 사람과 역할. 초대를 받기 전에는 비어 있다(데이터모델 D1: 사람과 폰은 다르다)
     person_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), nullable=True)
     role: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -132,6 +134,8 @@ class AppPolicy(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     min_native: Mapped[int] = mapped_column(Integer, default=1)
+    # 0084: 아이폰 앱의 최소 판(판 번호를 따로 센다)
+    min_native_ios: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     web_mode: Mapped[str] = mapped_column(String(10), default="AUTO")
     # 원격 스위치(JSON 글). 앱이 켜질 때 /v1/app/version으로 받는다. 비어 있으면 기본값(support.DEFAULT_SWITCHES)
     switches: Mapped[str | None] = mapped_column(Text, nullable=True)

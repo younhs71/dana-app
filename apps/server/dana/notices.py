@@ -42,7 +42,7 @@ def old_app_notice(db: Session, pid: str | None, ver: appver.AppVer | None) -> d
         .order_by(WebBundle.version.desc())
         .limit(1)
     )
-    rel = releases.newer_for(db, ver.native)
+    rel = releases.newer_for(db, ver)
     if need is None or need <= ver.bridge or rel is None:
         return None
     at = _iso(rel.published_at or rel.created_at)

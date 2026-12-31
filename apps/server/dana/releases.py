@@ -15,6 +15,7 @@ from typing import BinaryIO, Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from .appver import AppVer
 from .config import settings
 from .models import AppRelease
 
@@ -121,10 +122,11 @@ def store() -> Store:
     return LocalStore(s.apk_dir)
 
 
-def newer_for(db: Session, native: int | None) -> AppRelease | None:
-    """이 폰의 앱 판보다 높은 공개 판(FR-PLT-005 새 앱 안내, 앱을 막지 않음). 없거나 판을 모르면 None"""
-    rel = latest_live(db) if native is not None else None
-    return rel if rel is not None and native is not None and rel.version_code > native else None
+def newer_for(db: Session, ver: AppVer | None) -> AppRelease | None:
+    """이 폰의 앱 판보다 높은 공개 판(FR-PLT-005 새 앱 안내, 앱을 막지 않음). 없거나 판을 모르면 None.
+    APK 안내라 아이폰에는 없다(API-IOS-02)"""
+    rel = latest_live(db) if ver is not None and ver.platform == "android" else None
+    return rel if rel is not None and ver is not None and rel.version_code > ver.native else None
 
 
 def latest_live(db: Session) -> AppRelease | None:
