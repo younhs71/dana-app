@@ -105,8 +105,9 @@ object BootAlarm {
     fun late(context: Context): Long = prefs(context).getLong(LATE, 30 * 60_000L)
 
     /** 잠긴 채 울린 시각들. 풀고 나서 같은 약을 또 울리지 않게 본다 */
-    fun rang(context: Context): Set<Long> =
-        BootRules.decode(prefs(context).getString(RANG, null)).map { it.at }.toSet()
+    fun rang(context: Context): Set<Long> = BootRules.decode(prefs(context).getString(RANG, null))
+        .map { it.at }
+        .toSet()
 
     @Synchronized
     fun forgetRang(context: Context, seen: Set<Long>) {
