@@ -32,6 +32,7 @@ final class AlarmTests: XCTestCase {
         shoot("2_7일치_걸림")
         app.buttons["모두 지우기"].tap()
         expect("걸린 알람 0개")
+        print("지우기:", app.staticTexts["rightAfter"].label)
         // 알람 화면이 어떤 모양인지 그림으로만 남긴다. 안 떠도 실패로 치지 않는다
         app.buttons["1분 뒤 걸기"].tap()
         expect("걸린 알람 1개")

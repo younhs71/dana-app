@@ -31,7 +31,13 @@
   }
   const nameOf = (e) => {
     const by = e.getAttribute('aria-labelledby')
-    if (by) return norm(by.split(/\s+/).map((i) => document.getElementById(i)?.textContent).join(' '))
+    if (by)
+      return norm(
+        by
+          .split(/\s+/)
+          .map((i) => document.getElementById(i)?.textContent)
+          .join(' '),
+      )
     return norm(e.getAttribute('aria-label') || text(e) || e.title)
   }
   const hit = (s, want, exact, re) => {
@@ -40,7 +46,8 @@
   }
   const ROLE = { button: 'button, [role=button], input[type=button], input[type=submit], summary', tab: '[role=tab]' }
   const steps = {
-    css: (all, s) => all.flatMap((r) => [...r.querySelectorAll(s.v)]).filter((e) => !s.has || hit(norm(e.textContent), s.has)),
+    css: (all, s) =>
+      all.flatMap((r) => [...r.querySelectorAll(s.v)]).filter((e) => !s.has || hit(norm(e.textContent), s.has)),
     role: (all, s) =>
       all
         .flatMap((r) => [...r.querySelectorAll(ROLE[s.v] ?? `[role=${s.v}]`)])
@@ -50,7 +57,9 @@
     label: (all, s) =>
       all
         .flatMap((r) => [...r.querySelectorAll('input, textarea, select, button, [aria-label]')])
-        .filter((e) => hit(norm(e.getAttribute('aria-label') ?? [...(e.labels ?? [])].map((l) => l.textContent).join(' ')), s.v)),
+        .filter((e) =>
+          hit(norm(e.getAttribute('aria-label') ?? [...(e.labels ?? [])].map((l) => l.textContent).join(' ')), s.v),
+        ),
     text: (all, s) =>
       all
         .flatMap((r) => [...r.querySelectorAll('*')])
@@ -70,7 +79,16 @@
     }
   }
   const press = (e, x, y) => {
-    const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, pointerId: 1, isPrimary: true }
+    const o = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clientX: x,
+      clientY: y,
+      button: 0,
+      pointerId: 1,
+      isPrimary: true,
+    }
     e.dispatchEvent(new PointerEvent('pointerdown', o))
     e.dispatchEvent(new MouseEvent('mousedown', o))
     e.closest('input:not([type=checkbox], [type=radio]), textarea, select')?.focus({ preventScroll: true })
@@ -80,7 +98,8 @@
   }
   const inView = (e) => {
     const r = e.getBoundingClientRect()
-    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) e.scrollIntoView({ block: 'center', inline: 'center' })
+    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
+      e.scrollIntoView({ block: 'center', inline: 'center' })
   }
   window.__drive = {
     clock: (t) => (fixed = t),
@@ -103,7 +122,9 @@
     at: (x, y) => press(document.elementFromPoint(x, y) ?? document.body, x, y),
     key: (key) => {
       for (const t of ['keydown', 'keyup'])
-        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(t, { key, bubbles: true, cancelable: true }))
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent(t, { key, bubbles: true, cancelable: true }),
+        )
     },
     view: async (c, t) => inView(await one(c, t, seen)),
     box: async (c, t) => {
@@ -124,10 +145,20 @@
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       const d = document.documentElement
       const p = document.createElement('div')
-      p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'
+      p.style.cssText =
+        'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'
       document.body.append(p)
       const s = getComputedStyle(p)
-      const out = { w: innerWidth, h: innerHeight, sw: d.scrollWidth, sh: d.scrollHeight, y: scrollY, top: s.paddingTop, bottom: s.paddingBottom, sch: screen.height }
+      const out = {
+        w: innerWidth,
+        h: innerHeight,
+        sw: d.scrollWidth,
+        sh: d.scrollHeight,
+        y: scrollY,
+        top: s.paddingTop,
+        bottom: s.paddingBottom,
+        sch: screen.height,
+      }
       p.remove()
       return out
     },

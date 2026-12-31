@@ -55,7 +55,7 @@ createServer((req, res) => {
       doc = d
       poll = null
       // 화면이 새로 열리면 앞 화면에 시킨 일은 끝난 것으로 본다
-      if (job) (job.sent ? job.ok() : (job.doc = d))
+      if (job) job.sent ? job.ok() : (job.doc = d)
       docWait?.()
     }
     poll = res
@@ -155,7 +155,8 @@ export const page = {
   goto: async (to) => {
     const { pathname, search } = new URL(to)
     const wait = newDoc(180_000)
-    if (doc) void run(`setTimeout(() => location.replace(${JSON.stringify(pathname + search)}), 0)`).catch(() => undefined)
+    if (doc)
+      void run(`setTimeout(() => location.replace(${JSON.stringify(pathname + search)}), 0)`).catch(() => undefined)
     else if (process.env.APP_START) execFileSync('sh', ['-c', process.env.APP_START], { stdio: 'inherit' })
     await wait
   },

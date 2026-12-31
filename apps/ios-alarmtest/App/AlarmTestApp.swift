@@ -38,11 +38,14 @@ enum Alarms {
 
 struct AlarmTestView: View {
     @State private var line = "아직 걸지 않았어요"
+    /// 지운 바로 뒤에 읽은 개수. 목록이 늦게 바뀔 때가 있어(12/31 두 번째 실행) 따로 남긴다
+    @State private var rightAfter = ""
 
     var body: some View {
         VStack(spacing: 20) {
             Text("다나 알람 시험").font(.title.bold())
             Text(line).accessibilityIdentifier("line")
+            Text(rightAfter).font(.footnote).accessibilityIdentifier("rightAfter")
             Button("허락 받기") {
                 run { "허락 \(try await Alarms.manager.requestAuthorization() == .authorized ? "받음" : "못 받음")" }
             }
@@ -62,6 +65,12 @@ struct AlarmTestView: View {
             Button("모두 지우기") {
                 run {
                     for alarm in try Alarms.manager.alarms { try Alarms.manager.cancel(id: alarm.id) }
+                    let from = Date()
+                    rightAfter = "지운 바로 뒤 목록 \(try Alarms.manager.alarms.count)개"
+                    while try !Alarms.manager.alarms.isEmpty, Date().timeIntervalSince(from) < 20 {
+                        try await Task.sleep(for: .milliseconds(200))
+                    }
+                    rightAfter += String(format: " · %.1f초 뒤 빔", Date().timeIntervalSince(from))
                     return try count()
                 }
             }

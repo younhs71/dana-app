@@ -106,7 +106,12 @@ await touch('tap', { x: 180, y: 130 })
 await wait(300)
 const at = await page.evaluate(() => window.__at ?? null)
 dy = at ? 130 - at[1] : 0
-note('자리', { at, dy, ...(await look()), screen: await page.evaluate(() => [screen.width, screen.height]) })
+note('자리', {
+  at,
+  dy,
+  ...(await look()),
+  screen: await page.evaluate(() => [screen.width, screen.height, navigator.languages.join()]),
+})
 
 await part('이름', async () => {
   await fresh()
@@ -185,7 +190,11 @@ await part('시각휠', async () => {
     page.evaluate(() =>
       [...document.querySelectorAll('.col[role=group]')].map((c) => {
         const h = c.querySelector('.row').getBoundingClientRect().height
-        return { name: c.getAttribute('aria-label'), now: c.querySelector('[aria-current]')?.textContent, off: +((c.scrollTop / h) % 1).toFixed(3) }
+        return {
+          name: c.getAttribute('aria-label'),
+          now: c.querySelector('[aria-current]')?.textContent,
+          off: +((c.scrollTop / h) % 1).toFixed(3),
+        }
       }),
     )
   const a = await state()
@@ -218,22 +227,45 @@ await part('모임', async () => {
   await page.locator('.cm-row').first().click()
   await wait(800)
   await shot('모임-방')
-  await keyboard('모임말쓰기', '.cm-input textarea')
   // 길게 누르기: 글자 고르기가 먼저 뜨나, 다나의 창이 뜨나
   await touch('hold', { ...(await spot('.cm-talk:not(.mine) .bubble')), hold: 1.2 })
   await wait(800)
-  note('모임길게', { dialog: await page.evaluate(() => document.querySelector('.sheet, [role=dialog]')?.innerText?.slice(0, 80) ?? null), ...(await look()) })
+  note('모임길게', {
+    dialog: await page.evaluate(() => document.querySelector('.sheet, [role=dialog]')?.innerText?.slice(0, 80) ?? null),
+    ...(await look()),
+  })
   await shot('모임길게')
+})
+await part('모임말쓰기', async () => {
+  await patient('&cm=joined,patient')
+  await tid('tab-C7')
+  await wait(500)
+  await page.locator('.cm-row').first().click()
+  await wait(800)
+  await keyboard('모임말쓰기', '.cm-input textarea')
+})
+await part('기간밀기', async () => {
+  await patient()
+  await click('더보기', true)
+  await click('지난 기록')
+  await click('일별')
+  await wait(400)
+  const range = () => page.evaluate(() => document.body.innerText.match(/\d+월 \d+일 ?~ ?[\d월일 ]+/)?.[0])
+  const a = await range()
+  await touch('drag', { x: 120, y: 330, toX: 300, toY: 330 })
+  await wait(600)
+  note('기간밀기', { 처음: a, '오른쪽으로 밈': await range() })
+  await shot('기간밀기')
 })
 await part('사진고르기', async () => {
   await patient()
   await click('더보기', true)
-  await tid('X1-profile')
-  await tid('X7p-face')
+  await click('도움·문의')
+  await click('오류 신고')
   await wait(400)
   await shot('사진고르기-0')
   const i = await page.evaluate(() => {
-    const l = [...document.querySelectorAll('.screen button')].find((b) => /사진/.test(b.innerText))
+    const l = [...document.querySelectorAll('label.photo-pick')].find((b) => /사진/.test(b.innerText))
     l?.setAttribute('data-pick', '1')
     return Boolean(l)
   })

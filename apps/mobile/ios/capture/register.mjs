@@ -3,5 +3,7 @@ import { registerHooks } from 'node:module'
 
 registerHooks({
   resolve: (name, ctx, next) =>
-    name === 'playwright' ? { url: new URL('./driver.mjs', import.meta.url).href, shortCircuit: true } : next(name, ctx),
+    name === 'playwright'
+      ? { url: new URL('./driver.mjs', import.meta.url).href, shortCircuit: true }
+      : next(name, ctx),
 })
