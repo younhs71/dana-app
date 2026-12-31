@@ -28,6 +28,21 @@ export function useBack(handler: (() => boolean) | undefined, level = 1) {
   useEffect(() => (on ? addBack(level, () => ref.current?.() ?? false) : undefined), [on, level])
 }
 
+/**
+ * 머리 줄을 따로 그리는 화면(모임)과 방 안에 열린 판의 뒤로(명세 v4.135). 없으면 한 번에 모임 밖까지 나간다.
+ * 안드로이드 뒤로 버튼과 아이폰 왼쪽 끝 밀기가 같이 쓴다
+ */
+export const useGoBack = (go: (() => void) | undefined, level = 1) =>
+  useBack(
+    go
+      ? () => {
+          go()
+          return true
+        }
+      : undefined,
+    level,
+  )
+
 // BACK-08 연속 누름: 짧은 사이에 두 번 오면 두 번째는 '처리함'으로 삼켜 앱이 뒤로 가지 않게
 let last = 0
 const REPEAT_MS = 300

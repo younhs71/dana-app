@@ -7,7 +7,7 @@ UT-IOS-25,N1 · N2,아이폰알람,단위,환자,알람이 걸림,먹었어요 �
 UT-IOS-26,N1,아이폰알람,단위,환자,알람 허락 없음 · 개수 한도,걸기,"보통 알림으로 바뀌고, 넘치면 가까운 것부터",FR-PLT,자동,상,통과,2027-01-01,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/RingTests.swift,
 UT-IOS-27,S8a,아이폰알람,단위,보호자,챙기는 사람 있음 · 보기만 · 끊김,밤 정리 걸기,"챙기는 사람 기록으로 이름을 붙여, 보기만 · 끊긴 폰은 울리지 않음",FR-PLT,자동,상,통과,2027-01-01,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/RingTests.swift,
 UT-IOS-28,S8a,아이폰알람,단위,환자,오늘 약과 몸 기록을 다 적음,밤 정리 걸기,오늘은 빠지고 내일부터 남음,FR-PLT,자동,중,통과,2027-01-01,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/RingTests.swift,
-US-IOS-14,MN8 · H1,아이폰알람,사용성,환자,빈 시뮬레이터,약 등록하고 허락 두 번,"첫 약 알람이 걸리고, 답하면 다음 약으로",FR-PLT,에뮬레이터,상,,,,apps/mobile/ios/capture/body.mjs (GitHub Actions ios · body),
+US-IOS-21,MN8 · H1,아이폰알람,사용성,환자,빈 시뮬레이터,약 등록하고 허락 두 번,"첫 약 알람이 걸리고, 답하면 다음 약으로",FR-PLT,에뮬레이터,상,통과,2027-01-01,,apps/mobile/ios/capture/body.mjs (GitHub Actions ios · body),
 US-IOS-15,N1,아이폰알람,사용성,환자,실제 아이폰 · 무음 · 집중 모드 · 껐다 켠 뒤,약 시각 70번(하루 10번 × 7일),모두 1분 안에 울림. 안 울림이나 5분 넘는 늦음이 있으면 멈춤,FR-PLT,실기기,상,,,,애플 등록 뒤,
 US-IOS-16,N1,아이폰알람,사용성,환자,실제 아이폰 · 울리는 중(잠금 화면 · 폰 쓰는 중),먹었어요 · 끄기,"먹었어요는 적히고 멈춤, 끄기는 소리만 멈추고 15분 뒤 한 번 더",FR-PLT,실기기,상,,,,애플 등록 뒤,
 US-IOS-17,S8a,아이폰알람,사용성,환자 · 보호자,실제 아이폰 두 대,밤 정리 알림 누르기,그 사람의 밤 정리 화면이 열림,FR-PLT,실기기,중,,,,애플 등록 뒤,
