@@ -19,6 +19,7 @@ import {
   type Photo,
 } from '../data/symptomMedia'
 import { Badge, ICONS, Sheet } from '../ui/kit'
+import type { ColorIconName } from '../ui/colorIcons'
 
 /**
  * 아픈 곳 사진 · 동영상(명세 S1 · S1m · S1p · S1v · X7d, FR-SYE-006). 서버에 올리지 않고 찍은 폰에만 있다.
@@ -87,9 +88,9 @@ export function PickSheet(props: { picked: Picked; onChange: (p: Picked) => void
       setBusy(false)
     }
   }
-  const way = (source: CaptureSource, icon: string, title: string, sub: string, off = false) => (
+  const way = (source: CaptureSource, icon: ColorIconName, title: string, sub: string, off = false) => (
     <button className="media-way" data-testid={`S1m-${source}`} disabled={busy || off} onClick={() => take(source)}>
-      <Badge d={icon} small />
+      <Badge color={icon} small />
       <span className="grow">
         <b>{title}</b>
         <small>{sub}</small>
@@ -98,9 +99,9 @@ export function PickSheet(props: { picked: Picked; onChange: (p: Picked) => void
   )
   return (
     <Sheet title="사진 · 동영상 더하기" screenId="S1m" closeX className="media-sheet" onClose={props.onClose}>
-      {way('photo', ICONS.camera, '사진 찍기', `${max}장까지 · 이 폰에만 저장해요`, photos.length >= max)}
-      {way('video', ICONS.video, '동영상 찍기', `${long}까지 · 이 폰에만 저장해요`)}
-      {way('gallery', ICONS.image, '사진첩에서 고르기', `사진이나 동영상 · 긴 동영상은 앞 ${long}만`)}
+      {way('photo', 'camera', '사진 찍기', `${max}장까지 · 이 폰에만 저장해요`, photos.length >= max)}
+      {way('video', 'video', '동영상 찍기', `${long}까지 · 이 폰에만 저장해요`)}
+      {way('gallery', 'image', '사진첩에서 고르기', `사진이나 동영상 · 긴 동영상은 앞 ${long}만`)}
       {busy && (
         <p className="sub" role="status">
           준비하고 있어요 · 동영상은 조금 걸려요

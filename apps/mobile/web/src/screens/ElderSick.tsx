@@ -23,6 +23,7 @@ import { againText } from './ElderRoom'
 import { LineSvg } from './HomeCards'
 import { useFitFirst } from './Places'
 import { SickCard } from './SickCard'
+import { CIcon } from '../ui/colorIcons'
 
 const LEVELS = WORDS.adult5.map((w) => ({ ...w, label: w.label.replace(/^\d\s*/, '') }))
 const TITLE = '몸 상태 기록'
@@ -183,7 +184,7 @@ function HowMuch(props: {
         </p>
       )}
       <p className="eld-note">
-        {alerts && <LineSvg d={ICONS.bell} />}
+        {alerts && <CIcon name="bell" className="cic-36" />}
         {note}
       </p>
     </Screen>
@@ -286,7 +287,7 @@ function Saved(props: {
           data-testid="E5-family"
           role="status"
         >
-          <LineSvg d={state.icon} />
+          {state.icon === ICONS.bell ? <CIcon name="bell" className="cic-36" /> : <LineSvg d={state.icon} />}
           <span className="grow">
             <b>{state.head}</b>
             {state.sub && <small>{state.sub}</small>}

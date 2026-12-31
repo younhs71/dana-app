@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { isPhoto, sizeText, bytesOf } from '../data/attach'
 import type { Photo } from '../data/support'
 import { useBack } from './back'
-import { ICONS } from './kit'
+import { CIcon } from './colorIcons'
 
 export const srcOf = (p: Photo) => `data:${p.mime};base64,${p.data}`
 
@@ -39,7 +39,7 @@ export function PhotoView(props: { src: string; onClose: () => void }) {
 export function DocChip(props: { name: string; size: number }) {
   return (
     <span className="doc-chip">
-      <LineSvg d={ICONS.doc} />
+      <CIcon name="doc" className="cic-28" />
       <span>
         <b>{props.name}</b>
         <small>{sizeText(props.size)}</small>

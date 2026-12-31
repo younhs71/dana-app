@@ -5,9 +5,10 @@ import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
 import { ProfileFace, ProfileMoreButton, useProfileFacts, type ProfileFacts } from './Profile'
+import type { ColorIconName } from '../ui/colorIcons'
 
-function MoreIcon(props: { d: string }) {
-  return <Badge d={props.d} />
+function MoreIcon(props: { d: ColorIconName }) {
+  return <Badge color={props.d} />
 }
 /** X1 더보기(B4 v4.75: 연결 · 기록과 진료 · 알림과 기록 설정 · 앱 설정 · 도움과 정보). '내 정보'는 맨 위 프로필 줄 → X7p */
 export function More(props: {
@@ -70,7 +71,7 @@ export function More(props: {
       <div className="group x1">
         <Line icon={D.bell} title="알림" go={props.alarm} />
         <Line icon={D.clock} title="약 먹는 시간" go={props.lifeTime} />
-        <Line icon={D.person} title="아픈 곳 목록 설정" go={props.places} />
+        <Line icon={D.places} title="아픈 곳 목록 설정" go={props.places} />
       </div>
       <p className="section">앱 설정</p>
       <div className="group x1">
@@ -146,7 +147,7 @@ export function SettingsHub(props: {
       <div className="group x1">
         <Line icon={D.bell} title="알림" testid="X18-alarm" go={other ? props.personAlarm : props.alarm} />
         <Line icon={D.clock} title="약 먹는 시간" testid="X18-life" go={props.lifeTime} />
-        <Line icon={D.person} title="아픈 곳 목록 설정" testid="X18-places" go={props.places} />
+        <Line icon={D.places} title="아픈 곳 목록 설정" testid="X18-places" go={props.places} />
       </div>
       <p className="section">앱 설정</p>
       <div className="group x1">
@@ -176,7 +177,7 @@ function ProfileRow(props: { facts: ProfileFacts; onClick: () => void }) {
 
 /** X1 한 줄: 아이콘 · 이름(안 읽은 알약) · 오른쪽 지금 값 · › */
 function Line(props: {
-  icon: string
+  icon: ColorIconName
   title: string
   value?: string
   tag?: string
@@ -206,7 +207,7 @@ function Line(props: {
   )
 }
 
-type Row3 = { icon: string; title: string; sub: string; go: () => void; testid?: string; tag?: string }
+type Row3 = { icon: ColorIconName; title: string; sub: string; go: () => void; testid?: string; tag?: string }
 
 function Rows(props: { rows: Row3[] }) {
   return (
@@ -230,24 +231,22 @@ function Rows(props: { rows: Row3[] }) {
   )
 }
 
+/** X1 · X18 · GM7 줄 아이콘(B4 v4.122): 색 아이콘 키 */
 const D = {
-  calendar: 'M5 5h14v14H5zM5 9h14M9 3v4M15 3v4',
-  clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2',
-  text: 'M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7M16 16h4',
-  chat: 'M5 5h14v10H9l-4 4z',
-  horn: 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6',
-  ask: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01',
-  share:
-    'M18 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM18 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 11l8-4M8 13l8 4',
-  paper: 'M5 5h14v14H5zM9 9h6M9 13h6M9 17h3',
-  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
-  gear: 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
-  people:
-    'M8 8m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 19c0-3 2.2-5 5-5s5 2 5 5M16.5 9.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4',
-  info: 'M5 4h11l3 3v13H5zM9 11h6M9 15h6',
-  person: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6',
-  pin: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7.5v.5',
-}
+  calendar: 'chart',
+  clock: 'clock',
+  text: 'monitor',
+  chat: 'chat',
+  horn: 'mega',
+  ask: 'help',
+  share: 'share',
+  paper: 'clipboard',
+  bell: 'bell',
+  people: 'family',
+  info: 'person',
+  pin: 'info',
+  places: 'pin',
+} as const satisfies Record<string, ColorIconName>
 
 /**
  * GM7 더보기 · 사람별과 공통(와이어프레임 B4 v4.5, 여러 명을 챙길 때):
@@ -292,7 +291,7 @@ function MoreMulti(
     ...(mine || kindOf !== 'child'
       ? [
           {
-            icon: D.gear,
+            icon: D.text,
             title: '화면',
             sub: mine ? '크게 보기 · 글씨 크기' : `크게 보기 · 글씨 크기(${name} 폰)`,
             go: props.display,
@@ -330,12 +329,12 @@ function MoreMulti(
     },
   ]
   const apps: Row3[] = [
-    { icon: D.person, title: '아픈 곳 목록 설정', sub: '중요 증상 · 보이기', go: props.places },
-    { icon: D.paper, title: '약 먹는 시간', sub: '아침 식전 · 아침 · 점심 · 저녁 · 자기 전', go: props.lifeTime },
+    { icon: D.places, title: '아픈 곳 목록 설정', sub: '중요 증상 · 보이기', go: props.places },
+    { icon: D.clock, title: '약 먹는 시간', sub: '아침 식전 · 아침 · 점심 · 저녁 · 자기 전', go: props.lifeTime },
     ...(props.chat
       ? [
           {
-            icon: 'M5 5h14v10H9l-4 4z',
+            icon: D.chat,
             title: '대화',
             sub: `대화 보관 기간 · ${keepLabel()}`,
             go: props.chat,
@@ -346,7 +345,7 @@ function MoreMulti(
     ...(props.recommend
       ? [
           {
-            icon: D.people,
+            icon: D.share,
             title: '앱 추천하기',
             sub: '다나를 아는 분께 소개 글 보내기',
             go: props.recommend,
@@ -357,7 +356,7 @@ function MoreMulti(
     ...(props.notices
       ? [
           {
-            icon: 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6',
+            icon: D.horn,
             title: '공지',
             sub: '점검 · 새 판 · 약관 바뀜',
             go: props.notices,
@@ -369,7 +368,7 @@ function MoreMulti(
     ...(props.support.on && props.help
       ? [
           {
-            icon: D.pin,
+            icon: D.ask,
             title: '도움·문의',
             sub: '자주 묻는 질문 · 묻고 답하기 · 오류 신고',
             go: props.help,

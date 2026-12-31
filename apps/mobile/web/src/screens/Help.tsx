@@ -26,7 +26,7 @@ import {
   type TicketDetail,
   type TicketKind,
 } from '../data/support'
-import { Badge, ICONS, Next, Screen, useTestId } from '../ui/kit'
+import { Badge, Next, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 import { recentChanges } from '../data/changeLog'
 import { shrink } from '../data/attach'
@@ -388,7 +388,7 @@ function PhotoPick(props: { screen: string; photos: Photo[]; onChange: (p: Photo
       {n === 0 ? (
         // 디자인 대조 G-2: 카메라 아이콘 칸(48) + 옆 설명, 글자는 세로 가운데
         <label className="photo-pick" data-testid={`${props.screen}-photo`}>
-          <Badge d={ICONS.camera} />
+          <Badge color="camera" />
           <span className="grow">
             <strong>사진 붙이기</strong>
             <small>
@@ -401,7 +401,7 @@ function PhotoPick(props: { screen: string; photos: Photo[]; onChange: (p: Photo
         // R-1228-04 · B4 v4.119 X13: 붙인 사진을 보고 하나씩 뺀다
         <div className="photo-pick">
           <label aria-label="사진 더 붙이기" data-testid={`${props.screen}-photo`}>
-            <Badge d={ICONS.camera} />
+            <Badge color="camera" />
             {input}
           </label>
           <Attached screen={props.screen} list={props.photos} onChange={props.onChange} />

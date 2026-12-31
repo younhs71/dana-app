@@ -44,6 +44,7 @@ import {
 } from './KidSettings'
 import { josa, ro } from '../app/josa'
 import { now as nowMs, nowDate } from '../app/clock'
+import { CIcon } from '../ui/colorIcons'
 
 const PICS = { hello: helloPic, stand: standPic, thumbs: thumbsPic }
 type Pic = keyof typeof PICS
@@ -82,12 +83,6 @@ const PersonIcon = () => (
     <circle cx="12" cy="6.5" r="3" />
     <path d="M5 20.5c0-4.4 3.1-7.5 7-7.5s7 3.1 7 7.5" strokeLinecap="round" />
     <circle cx="14.5" cy="16.5" r="1.2" fill="currentColor" stroke="none" />
-  </svg>
-)
-const PillIcon = () => (
-  <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-    <rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)" />
-    <path d="M9.6 8.6l4.8 6.8" />
   </svg>
 )
 const GearIcon = () => (
@@ -215,7 +210,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
   const Sound = (p: { text: string; className?: string }) =>
     voice === 'off' ? null : (
       <button className={p.className ?? 'sound'} aria-label="소리로 듣기" onClick={() => speak(p.text)}>
-        ♪
+        <CIcon name="music" className="cic-30" />
       </button>
     )
   // K2L 잠금 화면 알람: 잠금 화면 위 약 알림으로 열리면 그 회차를 크게(보호자가 F5에서 켬)
@@ -546,7 +541,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
         <div className="kid-info">
           <div>
             <span className="ico">
-              <PillIcon />
+              <CIcon name="pill" className="cic-32" />
             </span>
             <span>
               약 먹을 때가 되면
@@ -556,7 +551,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
           </div>
           <div>
             <span className="ico">
-              <PersonIcon />
+              <CIcon name="sick" className="cic-32" />
             </span>
             <span>
               아프면 <b>아파요</b>를 눌러요
@@ -565,7 +560,9 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
             </span>
           </div>
           <div>
-            <span className="ico">♪</span>
+            <span className="ico">
+              <CIcon name="music" className="cic-30" />
+            </span>
             <span>
               글자가 어려우면 ♪를 눌러요
               <br />

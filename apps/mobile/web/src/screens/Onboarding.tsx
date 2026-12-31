@@ -39,7 +39,7 @@ import { josa, ro } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
 import { useFill, useSetting } from '../data/settings'
-import { LineIcon, PATHS } from '../ui/icons'
+import { LineIcon } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
 import { JoinConsent, OnceNote, SignUpButtons, useKakao } from '../ui/JoinConsent'
 import { join } from '../app/join'
@@ -66,6 +66,8 @@ import { MoveExpired, MoveRefused, ReleasedPhone } from './Released'
 import { moveWait } from '../data/moving'
 import { MOVE_REFUSED } from '../data/transfers'
 import type { Released } from '../data/revoked'
+import { PEN } from '../ui/kit'
+import { CIcon } from '../ui/colorIcons'
 
 /**
  * 첫 실행(인트로) — B5 화면명세 v1.0 인트로 절 · B4 v1.0 3.1 흐름 그대로(12/5 팀장: 축소 철회, 지시문 W0).
@@ -871,10 +873,7 @@ export function Onboarding(props: {
             <p className="q big">다나가 곁에서 이렇게 도와요</p>
             <div className="feature">
               <span className="sym" aria-hidden>
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                  <rect x="5" y="3" width="14" height="18" rx="2" />
-                  <path d="M9 8h6M9 12h6M9 16h3M15.5 15.5l1.5 1.5 3-3" />
-                </svg>
+                <CIcon name="clipboard" className="cic-40" />
               </span>
               <span className="grow">
                 <b>진료 카드를 만들어 줘요</b>
@@ -1011,7 +1010,7 @@ export function Onboarding(props: {
             <Ask kicker="시작하기" q="누구로 시작할까요?" />
             <Choice
               on={role === 'patient'}
-              icon={ICONS.person}
+              color="person"
               title="환자예요"
               testid="patient"
               sub="내 약과 몸 상태를 적어요"
@@ -1019,7 +1018,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={role === 'guardian'}
-              icon={ICONS.family}
+              color="family"
               title="보호자예요"
               testid="guardian"
               sub="가족의 기록을 같이 봐요"
@@ -1027,7 +1026,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={role === 'move'}
-              icon={ICONS.link}
+              color="link"
               title="기존 사용자이신가요?"
               testid="move"
               sub="쓰던 기록을 불러와요"
@@ -1108,7 +1107,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={load === 'move'}
-              icon={PATHS.phone}
+              color="phone"
               title="이전 폰 연결하기"
               testid="move"
               sub="QR로 연결하기"
@@ -1179,7 +1178,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={fresh === 'kid'}
-              icon={PATHS.phone}
+              color="phone"
               title="아이 폰이에요"
               testid="kid"
               sub="보호자 폰에서 연결해 주세요"
@@ -1263,7 +1262,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={inviteWay === 'code'}
-              icon={ICONS.link}
+              color="link"
               title="초대 코드로 연결하기"
               testid="code"
               sub="코드를 넣거나 QR을 찍어요"
@@ -1476,21 +1475,21 @@ export function Onboarding(props: {
             <Ask kicker="보호자 · 환자 등록" q="누구를 챙기나요?" why="고른 분에 맞춰 화면과 말투를 정해 드려요." />
             <Choice
               on={who === 'child'}
-              icon={ICONS.child}
+              color="child"
               title="아이"
               sub="아이 폰은 큰 버튼 하나씩 · 여남이와 함께"
               onClick={() => pick('child')}
             />
             <Choice
               on={who === 'parent'}
-              icon={ICONS.elder}
+              color="elder"
               title="어르신"
               sub="글씨를 크게 · 한 화면에 하나씩"
               onClick={() => pick('parent')}
             />
             <Choice
               on={who === 'other'}
-              icon={ICONS.family}
+              color="family"
               title="다른 가족"
               sub="배우자·형제 등 · 보통 화면"
               onClick={() => pick('other')}
@@ -2085,7 +2084,7 @@ export function Onboarding(props: {
             <Ask q={`${josa(name, '를')} 초대할까요?`} why="초대하면 같이 챙길 수 있어요" />
             <Choice
               on={kidWay === 'link'}
-              icon={ICONS.link}
+              color="link"
               title="카카오톡으로 보내기"
               testid="share"
               sub={`${name} 폰에서 링크를 눌러요`}
@@ -2096,7 +2095,7 @@ export function Onboarding(props: {
             />
             <Choice
               on={kidWay === 'qr'}
-              icon={ICONS.qr}
+              color="qr"
               title="QR 보여 주기"
               testid="qr"
               sub={`${name} 폰으로 찍어요`}
@@ -2419,9 +2418,7 @@ function YearPicker(props: { value: number; steps: number[]; onChange: (y: numbe
         <span className="age" aria-live="polite">
           {props.label}
         </span>
-        <svg className="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-          <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
-        </svg>
+        {PEN}
       </label>
       <div className="year-steps">
         {props.steps.map((d) => (

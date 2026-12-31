@@ -24,10 +24,9 @@ import {
 } from '../data/places'
 import { shown, truthy } from '../data/rows'
 import { Screen, Sheet, TestScope, useGuide } from '../ui/kit'
-import { LineSvg } from './HomeCards'
 import { SickCardEdit } from './SickCard'
+import { CIcon } from '../ui/colorIcons'
 
-const SEARCH = 'M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M20 20l-4.2-4.2'
 /** 처음 맞출 때 사전 열기를 기다리는 가장 긴 시간. 넘으면 지금 목록 그대로 보인다 */
 const WAIT_MS = 1500
 /** S9 '더해 볼 만한 곳' 칩 수: 두 줄 안쪽(희성님 12/28) */
@@ -193,7 +192,7 @@ export function PlaceSearch(props: {
     <TestScope id="S1o">
       <Sheet title="어디가 불편한가요?" className="pl-sheet" screenId="S1o" closeX onClose={props.onClose}>
         <div className="pl-search">
-          <LineSvg d={SEARCH} />
+          <CIcon name="search" className="cic-26" />
           <input
             id="place-q"
             aria-label="불편한 곳"
