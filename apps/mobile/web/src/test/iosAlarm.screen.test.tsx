@@ -8,7 +8,10 @@ import { renderWith } from './render'
 import { selfCtx } from './scenarioKit'
 
 const play = vi.hoisted(() => vi.fn(async () => undefined))
-vi.mock('../bridge/core', async (real) => ({ ...(await real<object>()), DanaCore: { playRing: play } }))
+vi.mock('../bridge/core', async (real) => ({
+  ...(await real<object>()),
+  DanaCore: { playRing: play, appInfo: async () => ({}) },
+}))
 
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const byId = (id: string) => screen.getByTestId(id)

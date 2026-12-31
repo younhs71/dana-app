@@ -192,11 +192,13 @@ public struct Doses {
         let time = set?[1].text.flatMap(LocalTime.init) ?? LocalTime(22, 0)
         let zone = try zone(who.person)
         let day = LocalDate(millis: now, zone: zone)
+        let name = who.guardian ? try rows("SELECT display_name FROM person WHERE id = ?", who.person).first?[0].text : nil
+        let title = NightRules.title(name)
         return try (0..<7).map(day.plus).compactMap { d in
             let at = d.millis(at: time, zone: zone)
             if try at <= now || (d == day && !nightDue(who, d, at)) { return nil }
             return RingRules.note(
-                "night", at, "오늘 정리할 시간이에요", "눌러서 오늘 기록을 확인해요", [who.person], [], sound, open: "night"
+                "night", at, title, "눌러서 오늘 기록을 확인해요", [who.person], [], sound, open: "night"
             )
         }
     }

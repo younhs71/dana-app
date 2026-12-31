@@ -241,6 +241,11 @@ enum NightRules {
         return wasGuardian ? nil : Subject(person: me, guardian: false)
     }
 
+    /// 보호자 폰은 누구 이야기인지 이름을 앞에(약 · 병 이름은 넣지 않는다 R22)
+    static func title(_ name: String?) -> String {
+        "\(name ?? "") 오늘 정리할 시간이에요".trimmingCharacters(in: .whitespaces)
+    }
+
     /// 먹었어요 · 안 먹었어요로 적지 않은 회차
     static func blank(_ status: String?) -> Bool { status != "taken" && status != "not_taken" }
 

@@ -249,7 +249,8 @@ try {
     console.log('참고 · 울린 알람에서 먹었어요 ·', JSON.stringify(await next()))
   } else {
     const { alarms, notes } = (await core('rings')).out
-    check('7일치가 걸리고 한 번 더도 있음', alarms.length >= 12, `알람 ${alarms.length} · 알림 ${notes.length}`)
+    // 3일분에서 오늘은 답했으니 이틀 × (제시간 + 한 번 더)
+    check('남은 날이 모두 걸리고 한 번 더도 있음', alarms.length === 4 && notes.length > 0, `알람 ${alarms.length} · 알림 ${notes.length}`)
     check('글에 약 이름이 없음', !JSON.stringify([alarms, notes]).includes('A약'), alarms[0]?.title)
   }
   if (process.env.SERVER_DB) {

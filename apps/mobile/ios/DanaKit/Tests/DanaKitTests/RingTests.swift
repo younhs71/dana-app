@@ -261,6 +261,8 @@ final class RingTests: XCTestCase {
         XCTAssertTrue(NightRules.missing("no_record", at: 5, beforeMade: true, now: 9))
         XCTAssertFalse(NightRules.missing(nil, at: 10, beforeMade: false, now: 9))
         XCTAssertFalse(NightRules.missing(nil, at: 5, beforeMade: true, now: 9))
+        XCTAssertEqual(NightRules.title("하늘이"), "하늘이 오늘 정리할 시간이에요")
+        XCTAssertEqual(NightRules.title(nil), "오늘 정리할 시간이에요")
 
         let port = MemoryRings()
         let p = try phone(port, slots: [])
