@@ -62,6 +62,13 @@ object AlarmRules {
         return Stale(gone.filter { it.second > now }.map { it.first }, gone.map { it.first })
     }
 
+    /**
+     * 너무 늦게 온 알람인가(D-1226-98). 폰 시각이 앞으로 크게 바뀌면 밀린 알람이 한꺼번에 온다 → 늦은 알람 시간을 넘긴 것은 울리지 않는다.
+     * 정확한 알람을 허락하지 않은 폰([exact]=false)은 원래 1시간까지 늦게 올 수 있어 그만큼 더 기다린다. [at] 0 = 때를 모름(옛 알람)
+     */
+    fun tooLate(at: Long, now: Long, lateMs: Long, exact: Boolean): Boolean =
+        at > 0L && now - at > lateMs + if (exact) 60_000L else 60 * 60_000L
+
     /** 울린 기록 열쇠(미룬 회차는 미룬 시각마다 따로) */
     fun rangKey(occurrenceId: String, at: Long): String = "$occurrenceId@$at"
 

@@ -100,6 +100,9 @@ object AlarmScheduler {
         val againMs = LocalPrefs.againMinutes(context, knobs) * 60_000L
         val made = repo.madeAt(me)
         val rung = rang(d).toSet()
+        // 재부팅 뒤 잠긴 채 울린 시각: 풀고 나서 소리로 또 울리지 않고, 답할 수 있는 알림으로 바꾼다(D-1226-92)
+        val lockedRang = BootAlarm.rang(context)
+        val early = mutableListOf<Triple<String, String?, Long>>()
         val states = repo.states(me, today.minusDays(1))
         val exact = am.canScheduleExactAlarms()
         // 걸 것을 모두 정한 뒤에 손댄다. 정하다가 끊기거나 실패하면 앞서 걸어 둔 알람은 그대로 남는다
@@ -116,7 +119,9 @@ object AlarmScheduler {
                     val at = AlarmRules.mainAt(due, st?.second, prefs.onTime, preMs)
                     // 다시 거는 동안 막 울린 것도 또 울리지 않게, 지난 때는 지금 적힌 것을 한 번 더 본다
                     val mark = AlarmRules.rangKey(o.id, at)
-                    val wasRung = mark in rung || (at <= System.currentTimeMillis() && mark in rang(d))
+                    val rangLocked = at in lockedRang
+                    if (rangLocked && mark !in rung) early += Triple(o.id, o.slot, at)
+                    val wasRung = rangLocked || mark in rung || (at <= System.currentTimeMillis() && mark in rang(d))
                     val ring = AlarmRules.scheduleMain(at, now, lateMs) && (lateOk || at > now)
                     if (ring && AlarmRules.lateRing(at, now, wasRung)) {
                         val code = (o.id.hashCode() and 0x7fffffff)
@@ -152,6 +157,16 @@ object AlarmScheduler {
                 dropStale(context, d, am, now, DOSE_KINDS)
                 near.forEach { it.go() }
             }
+            side("boot") {
+                val child = repo.via(me) == "child_phone"
+                early.forEach { (id, slot, at) ->
+                    markRang(d, id, at)
+                    DoseNotifier.show(context, id, slot, quiet = true, child = child)
+                }
+                BootAlarm.forgetRang(context, lockedRang)
+                BootAlarm.save(context, wanted.mapNotNull { it.boot() }, child, lateMs)
+                BootAlarm.disarm(context)
+            }
         }
         // 곁 알림(밤 정리 · 진료 · 아픈 곳 다시 묻기) 하나가 실패해도 약 알람은 걸리게 따로 감싼다
         side("night") { scheduleNight(context, d, am, repo.zone(me)) }
@@ -165,7 +180,11 @@ object AlarmScheduler {
     }
 
     /** 걸 약 알람 하나: 울릴 때 · 적을 줄 · 거는 일 */
-    private class Arm(val at: Long, val row: ContentValues, val go: () -> Unit)
+    private class Arm(val at: Long, val row: ContentValues, val go: () -> Unit) {
+        /** 재부팅 뒤 풀기 전에도 울릴 것(본 알람 · 다시 묻기). 미리 알림은 뺀다 */
+        fun boot(): BootRules.Ring? =
+            if (row.getAsString("kind") == "pre") null else BootRules.Ring(at, row.getAsInteger("quiet") == 1)
+    }
 
     private val DOSE_KINDS = setOf("dose", "pre", "again")
 
@@ -236,7 +255,8 @@ object AlarmScheduler {
             code,
             Intent(context, AlarmReceiver::class.java)
                 .putExtra(EXTRA_KIND, kind)
-                .putExtra(EXTRA_OCCURRENCE, occurrenceId),
+                .putExtra(EXTRA_OCCURRENCE, occurrenceId)
+                .putExtra(EXTRA_AT, at),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         if (exact) {
@@ -379,6 +399,7 @@ object AlarmScheduler {
         }
         // SQLCipher는 whereArgs가 null이면 실패한다(Attempt to get length of null array) → 빈 배열
         d.db.delete("alarm_slot", "1 = 1", emptyArray())
+        BootAlarm.clear(context)
     }
 
     /** 이전 폰 비우기(WDR-1): 걸어 둔 약 알람 · 곁 알림 · 밤 정리를 모두 거둔다 */
