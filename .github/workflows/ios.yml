@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo systemsetup -settimezone Asia/Seoul >/dev/null 2>&1 || true
           xcodebuild -version
-          xcrun simctl create dana ${{ matrix.id }} > "$RUNNER_TEMP/udid"
+          xcrun simctl create dana com.apple.CoreSimulator.SimDeviceType.${{ matrix.id }} > "$RUNNER_TEMP/udid"
           UDID=$(cat "$RUNNER_TEMP/udid")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleLanguages -array ko-KR
@@ -99,7 +99,7 @@ jobs:
       - run: xcodegen generate
       - name: 빌드하고 알람 걸기 · 지우기
         run: |
-          UDID=$(xcrun simctl create alarm iPhone-17)
+          UDID=$(xcrun simctl create alarm com.apple.CoreSimulator.SimDeviceType.iPhone-17)
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcodebuild test -project DanaAlarmTest.xcodeproj -scheme DanaAlarmTest -destination "id=$UDID" \
             -resultBundlePath "$RUNNER_TEMP/alarm.xcresult" -quiet

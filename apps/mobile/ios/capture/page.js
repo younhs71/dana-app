@@ -15,6 +15,7 @@
   }
   const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim()
   const seen = (e) => {
+    if (getComputedStyle(e).display === 'contents') return [...e.children].some(seen)
     const r = e.getBoundingClientRect()
     return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'
   }
@@ -88,7 +89,7 @@
     click: async (c, t) => {
       const e = await one(c, t, (x) => seen(x) && !x.disabled)
       inView(e)
-      const r = e.getBoundingClientRect()
+      const r = (getComputedStyle(e).display === 'contents' ? [...e.children].find(seen) : e).getBoundingClientRect()
       press(e, r.x + r.width / 2, r.y + r.height / 2)
     },
     fill: async (c, v, t) => {
