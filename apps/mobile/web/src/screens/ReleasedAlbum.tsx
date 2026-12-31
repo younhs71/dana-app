@@ -1,3 +1,4 @@
+import { phoneWords } from '../ui/phoneWords'
 import { useEffect, useState } from 'react'
 import { deleteAlbum, phoneMedia } from '../data/symptomMedia'
 import { Next, Sheet } from '../ui/kit'
@@ -34,7 +35,7 @@ const send = () =>
   phoneMedia()
     ?.albumShare?.()
     .then(() => '')
-    .catch(() => '공유 창을 열지 못했어요. 갤러리의 다나 앨범에서 보내 주세요')
+    .catch(() => phoneWords().albumSendFail)
 
 /** O00r의 두 줄: 새 폰으로 보내기(옮긴 폰만) · 다나 앨범 지우기 */
 export function AlbumRows(props: { count: string; moved: boolean; onDelete: () => void }) {
@@ -50,16 +51,18 @@ export function AlbumRows(props: { count: string; moved: boolean; onDelete: () =
           >
             <span className="title">
               사진 · 동영상 새 폰으로 보내기
-              <small>갤러리의 다나 앨범에 {props.count} 있어요</small>
+              <small>
+                {phoneWords().albumIn}에 {props.count} 있어요
+              </small>
             </span>
             <span className="released-act">보내기</span>
           </button>
         )}
         <button className="list-row" data-testid="O00r-delete" onClick={props.onDelete}>
           <span className="title">
-            다나 앨범 지우기
+            {phoneWords().albumTitle} 지우기
             <small>
-              {props.moved ? '새 폰에 받은 다음 지워 주세요' : `갤러리의 다나 앨범에 ${props.count} 있어요`}
+              {props.moved ? '새 폰에 받은 다음 지워 주세요' : `${phoneWords().albumIn}에 ${props.count} 있어요`}
             </small>
           </span>
           <span className="released-act">지우기</span>
@@ -98,20 +101,18 @@ export function AlbumAsk(props: {
     )
     setBusy(false)
     if (ok) props.onDeleted()
-    else setNote('모두 지우지 못했어요. 갤러리에서 지워 주세요')
+    else setNote(`모두 지우지 못했어요. ${phoneWords().albumFail}`)
   }
   return (
     <Sheet
-      title={ask ? '사진 · 동영상을 아직 안 보냈어요' : '다나 앨범을 지울까요?'}
+      title={ask ? '사진 · 동영상을 아직 안 보냈어요' : `${phoneWords().albumTitle}을 지울까요?`}
       screenId="O00rs"
       closeX
       onClose={props.onClose}
     >
       <p className="why lead">
-        갤러리의 다나 앨범에 {left.count} 있어요.{' '}
-        {why === 'finish'
-          ? '다나 앱을 삭제해도 이 폰에는 남지만, 폰을 초기화하면 사라져요.'
-          : '지우면 되살릴 수 없어요.'}
+        {phoneWords().albumIn}에 {left.count} 있어요.{' '}
+        {why === 'finish' ? phoneWords().albumKeep : '지우면 되살릴 수 없어요.'}
       </p>
       {note && (
         <p className="notice" role="alert">

@@ -279,6 +279,23 @@ describe('E0 화면 크기 고르기', () => {
     none('screen-E0')
   })
 
+  it('아이폰은 어른 화면 하나: 크게를 골라도 보통 홈에 글자만 130% (APP-IOS-09)', async () => {
+    Object.defineProperty(window, 'webkit', { value: { messageHandlers: { bridge: {} } }, configurable: true })
+    try {
+      setLook({ large: true })
+      const { ctx, me } = await selfCtx(1945)
+      await shell(ctx, me)
+      expect(id('screen-E0').textContent).toContain('글자 크기')
+      await tap('E0-start')
+      expect(id('screen-H1')).toBeTruthy()
+      none('screen-E1')
+      expect(getTextSize()).toBe('xlarge')
+      expect(document.documentElement.dataset.elder).toBeUndefined()
+    } finally {
+      Reflect.deleteProperty(window, 'webkit')
+    }
+  })
+
   it('UT-ELD-E0-04: 보통 크기를 고르면 보통 화면, 전체 화면 알람은 그대로', async () => {
     setLook({ large: true })
     const { ctx, me } = await selfCtx(1945)

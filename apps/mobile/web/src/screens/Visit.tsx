@@ -1,3 +1,4 @@
+import { isIosShell } from '../ui/ios'
 import { useEffect, useRef, useState } from 'react'
 import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { josa } from '../app/josa'
@@ -30,7 +31,7 @@ import { ampmLabel } from '../app/timePick'
 import { useLeaveGuard } from '../ui/leave'
 import { now as nowMs, nowDate } from '../app/clock'
 import { shareText } from '../data/shareText'
-import { elementPdf, toBase64 } from '../data/pdf'
+import { elementPdf, sharePdf, toBase64 } from '../data/pdf'
 import { appFeatures } from '../data/localPrefs'
 import { DanaCore } from '../bridge/core'
 import { LineIcon } from '../ui/icons'
@@ -417,6 +418,8 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
   const [making, setMaking] = useState<'save' | 'share' | null>(null)
   const [done, setDone] = useState('')
   const [pdf, setPdf] = useState(false)
+  // 아이폰: 저장과 보내기를 모두 공유 창에서 고른다(APP-IOS-04)
+  const byShareSheet = isIosShell()
   useEffect(() => {
     appFeatures().then((i) => setPdf(!!i?.pdf))
   }, [])
@@ -427,8 +430,9 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
     // 두 번째 그림의 기록 읽기가 끝날 틈을 둔다
     const t = setTimeout(async () => {
       try {
-        const data = toBase64(await elementPdf(stage.current!))
-        await DanaCore.pdfFile({ data, name: fileName.current, action: making })
+        const file = await elementPdf(stage.current!)
+        if (pdf) await DanaCore.pdfFile({ data: toBase64(file), name: fileName.current, action: making })
+        else await sharePdf(file, fileName.current)
         setDone(making === 'save' ? '폰의 ‘다운로드’에 저장했어요' : '')
       } catch {
         setDone('PDF를 만들지 못했어요 · 다시 눌러 주세요')
@@ -436,7 +440,7 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
       setMaking(null)
     }, 600)
     return () => clearTimeout(t)
-  }, [making])
+  }, [making, pdf])
   const [helpful, setHelpful] = useState<boolean | null>(null)
   // D-034: 오늘이 기간 안이면 오늘 회차(아직 기록 줄이 없는 저녁 약 등)도 '오늘 남음'으로
   const todayDoses = useDoses()
@@ -718,7 +722,11 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
   return (
     <Screen id="X9" title={title} right={since} onBack={props.onBack}>
       {body(false)}
-      {pdf ? (
+      {byShareSheet ? (
+        <button className="btn s primary" data-testid="X9-pdf" disabled={!!making} onClick={() => start('share')}>
+          PDF 저장 · 공유
+        </button>
+      ) : pdf ? (
         <div className="btn-row">
           <button className="btn s" disabled={!!making} onClick={() => start('save')}>
             PDF 저장

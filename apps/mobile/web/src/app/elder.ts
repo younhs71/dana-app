@@ -2,6 +2,7 @@ import type { Row } from '../bridge/core'
 import { nowDate } from './clock'
 import { elderUiOn } from './switches'
 import { setting } from '../data/settings'
+import { isIosShell } from '../ui/ios'
 import { setLook } from '../ui/look'
 import { getTextSize, setTextSize, type TextSize } from '../ui/textSize'
 
@@ -75,9 +76,9 @@ export function patientPhone(me: Row | undefined, takesCareOnly: boolean): boole
   return Boolean(me) && me?.phone_kind === 'own' && !takesCareOnly
 }
 
-/** 어르신 화면을 쓸지 한 곳에서 정한다: 스위치 · 크게 보기 · 환자 본인 폰 · 화면 크기 물음, 넷 다 맞을 때만 */
+/** 어르신 화면을 쓸지 한 곳에서 정한다: 스위치 · 크게 보기 · 환자 본인 폰 · 화면 크기 물음, 넷 다 맞을 때만. 아이폰은 나이와 상관없이 어른 화면 하나 — 크게 보기는 글자만 키운다(APP-IOS-09) */
 export function elderScreen(p: { large: boolean; patient: boolean; answer: ElderAnswer | null }): boolean {
-  return elderUiOn() && p.large && p.patient && p.answer === 'large'
+  return !isIosShell() && elderUiOn() && p.large && p.patient && p.answer === 'large'
 }
 
 /** 어르신 화면을 권하는 나이인가(설정 elder_from_age, 기본 75세). 태어난 해를 모르면 아님 */

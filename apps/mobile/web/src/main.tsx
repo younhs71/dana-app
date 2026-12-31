@@ -21,13 +21,15 @@ import './ui/report.css'
 import './ui/ios.css'
 import { openBridge } from './data/localPrefs'
 import { ErrorBoundary } from './ui/ErrorBoundary'
-import { fitIos } from './ui/ios'
+import { installEdgeBack } from './ui/edgeBack'
+import { fitIos, isIosShell } from './ui/ios'
 import { installKeyboardFollow } from './ui/keyboard'
 import { applyLook } from './ui/look'
 import { applyTextSize } from './ui/textSize'
 
 openBridge() // 폰에 하는 첫 물음이어야 한다
 fitIos()
+if (isIosShell()) installEdgeBack()
 applyTextSize()
 applyLook()
 installKeyboardFollow()

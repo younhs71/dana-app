@@ -2,5 +2,7 @@
   "appId": "com.yoonmaru.dana",
   "appName": "다나",
   "webDir": "dist",
-  "android": { "path": "../android" }
+  "android": { "path": "../android", "includePlugins": [] },
+  "ios": { "includePlugins": ["@capacitor/keyboard"] },
+  "plugins": { "Keyboard": { "resize": "native", "autoBackdropColor": "dom" } }
 }
