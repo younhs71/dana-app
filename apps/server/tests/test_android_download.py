@@ -179,7 +179,7 @@ def test_auto_publish_from_ci_leaves_audit(admin):
 
 
 def test_unsupported_phone_and_kakao_notice(admin):
-    """UT-DL-05: Android 14 미만 · 아이폰 → W-DL2(그래도 받기 링크는 안드로이드에만), 카톡 인앱 → 노랑 띠(버튼 그대로)"""
+    """UT-DL-05: Android 14 미만 · 아이폰 → W-DL2(그래도 받기는 안드로이드에만), 카톡 인앱 → 노랑 띠(버튼 그대로)"""
     c, _ = admin
     assert upload(c, 101).status_code == 201
     post(c, "/admin/api/deploy/releases/101/publish", {"reason": "공개"})
