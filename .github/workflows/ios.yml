@@ -97,12 +97,17 @@ jobs:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
       - run: xcodegen generate
-      - name: 빌드하고 알람 걸기 · 지우기
+      - name: 빌드(서명 없음)
+        run: |
+          xcodebuild build-for-testing -project DanaAlarmTest.xcodeproj -scheme DanaAlarmTest \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 -quiet
+      - name: 알람 걸기 · 지우기
+        timeout-minutes: 15
         run: |
           UDID=$(xcrun simctl create alarm com.apple.CoreSimulator.SimDeviceType.iPhone-17)
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-          xcodebuild test -project DanaAlarmTest.xcodeproj -scheme DanaAlarmTest -destination "id=$UDID" \
-            -resultBundlePath "$RUNNER_TEMP/alarm.xcresult" -quiet
+          xcodebuild test-without-building -project DanaAlarmTest.xcodeproj -scheme DanaAlarmTest -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/alarm.xcresult"
       - if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/alarm.xcresult" --output-path "$RUNNER_TEMP/alarm" || true
       - uses: actions/upload-artifact@v4

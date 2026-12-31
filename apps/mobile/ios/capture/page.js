@@ -106,6 +106,10 @@
         (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(t, { key, bubbles: true, cancelable: true }))
     },
     view: async (c, t) => inView(await one(c, t, seen)),
+    box: async (c, t) => {
+      const { x, y, width, height } = (await one(c, t, seen)).getBoundingClientRect()
+      return { x, y, width, height }
+    },
     on: async (c, f, a, t) => f(await one(c, t, () => true), a),
     // 찍기 직전: 움직임을 끝까지 보내고 커서를 숨긴다. 폰 가장자리(상태줄 · 홈 막대)와 겹친 단추도 센다
     still: async () => {

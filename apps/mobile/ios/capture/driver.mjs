@@ -112,6 +112,7 @@ const locator = (c) => ({
   fill: (v, o) => drive('fill', c, v, o?.timeout ?? 5000),
   waitFor: (o) => drive('wait', c, o?.timeout ?? 5000),
   scrollIntoViewIfNeeded: () => drive('view', c, 5000),
+  boundingBox: () => drive('box', c, 5000),
   evaluate: (f, a) => run(`__drive.on(${JSON.stringify(c)}, ${f}, ${JSON.stringify(a)}, 5000)`),
 })
 
