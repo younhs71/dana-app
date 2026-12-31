@@ -36,11 +36,10 @@
   display: inline-flex;
   max-width: 100%;
 }
-.att-photo,
-.report-shot {
+.att-photo {
   flex: none;
   width: 62px;
-  height: 78px;
+  height: 78px; /* design-ok: 폰 화면 사진 비율 */
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -195,8 +194,14 @@
   gap: 6px;
 }
 .report-shot {
+  flex: none;
   width: 80px;
-  height: 100px;
+  height: 100px; /* design-ok: 폰 화면 사진 비율 */
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
 }
 .report-ask {
   display: flex;
@@ -276,11 +281,10 @@
   top: 5px;
   right: 50%;
   width: 100%;
-  height: 2px;
-  background: var(--line);
+  border-top: 2px solid var(--line);
 }
 .rc-steps > span + .on::before {
-  background: var(--text);
+  border-color: var(--text);
 }
 .rc-cats {
   margin: 0 14px 13px;
@@ -338,7 +342,8 @@
 }
 .report-join button {
   width: var(--h-tap);
-  min-height: 36px;
+  height: var(--h-tap);
+  margin: calc(-1 * var(--s-1)) 0;
   padding: 0;
   border: 0;
   background: none;
