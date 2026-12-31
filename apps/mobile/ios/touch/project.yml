@@ -1,0 +1,17 @@
+# 시뮬레이터 속 다나를 진짜 손가락처럼 누르는 시험(capture/touch.mjs가 시킨 대로). xcodegen generate로 만든다(커밋하지 않음)
+name: Touch
+options: { deploymentTarget: { iOS: '26.0' } }
+targets:
+  Touch:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Touch.swift]
+    settings:
+      base:
+        SWIFT_VERSION: '5.0'
+        PRODUCT_BUNDLE_IDENTIFIER: com.yoonmaru.dana.touch
+        GENERATE_INFOPLIST_FILE: 'YES'
+schemes:
+  Touch:
+    build: { targets: { Touch: all } }
+    test: { targets: [Touch] }

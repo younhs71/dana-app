@@ -1,0 +1,29 @@
+# 알람 시험 앱(IOS-ALM-01). 다나 앱과 따로다: 서버도 실제 기록도 쓰지 않는다. xcodegen generate로 Xcode 프로젝트를 만든다(커밋하지 않음)
+name: DanaAlarmTest
+options:
+  bundleIdPrefix: com.yoonmaru.dana.alarmtest
+  deploymentTarget: { iOS: '26.1' }
+settings:
+  base: { SWIFT_VERSION: '5.0', CODE_SIGNING_ALLOWED: 'NO', MARKETING_VERSION: '0.1', CURRENT_PROJECT_VERSION: '1' }
+targets:
+  DanaAlarmTest:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: build/App-Info.plist
+      properties:
+        CFBundleDisplayName: 알람 시험
+        UILaunchScreen: {}
+        NSAlarmKitUsageDescription: 약 시간에 알람을 울리려고 해요.
+  DanaAlarmUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: DanaAlarmTest }]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: 'YES' }
+schemes:
+  DanaAlarmTest:
+    build: { targets: { DanaAlarmTest: all, DanaAlarmUITests: [test] } }
+    test: { targets: [DanaAlarmUITests] }
