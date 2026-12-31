@@ -1,0 +1,6 @@
+﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
+AC1 · O03g · OGWk · X7g · ACK · O00r · X7e,Apple로 가입 · 불러오기 · 끊기,APP-IOS-01,수정,아이폰푸시가입,apps/mobile/web/src/data/account.ts · apps/mobile/web/src/ui/JoinConsent.tsx · apps/mobile/web/src/screens/Account.tsx · Onboarding.tsx · Invited.tsx · Reset.tsx · Released.tsx,UT-IOS-29 · 30 · 31 · 32,US-IOS-22 · 23,"개발 끝(1/1, 애플 등록 전)"
+-,Apple 창과 확인 코드,IOS-ACC-01,수정,아이폰푸시가입,apps/mobile/ios/App/App/Account.swift · DanaCorePlugin.swift,-,US-IOS-22 · 23,"개발 끝(1/1, 애플 등록 전)"
+-,Apple 확인 · 끊기 · 애플 알림 받기(서버),API-IOS-03,신규,아이폰푸시가입,apps/server/dana/apple_id.py · identity.py · routers/identity.py,IT-IOS-08,US-IOS-22 · 23,"개발 끝(1/1, 애플 등록 전)"
+-,아이폰 푸시 보내기(서버),API-IOS-04,신규,아이폰푸시가입,apps/server/dana/push.py · alerts.py,IT-IOS-09,US-IOS-24,"개발 끝(1/1, 애플 등록 전)"
+-,아이폰 푸시 받기,IOS-PSH-01,신규,아이폰푸시가입,apps/mobile/ios/App/App/AppDelegate.swift · apps/mobile/ios/DanaKit/Sources/DanaKit/Dana.swift · Calls.swift,UT-IOS-33,US-IOS-24,"개발 끝(1/1, 애플 등록 전)"

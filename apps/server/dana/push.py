@@ -1,4 +1,5 @@
-"""푸시: FCM 데이터 메시지로 '소식 있음' 신호만 보낸다(아키텍처 나-7). 이름·약·아픈 곳은 넣지 않는다(R22).
+"""푸시: 안드로이드는 FCM 데이터 메시지로, 아이폰은 APNs로 '소식 있음' 신호만 보낸다(아키텍처 나-7).
+이름·약·아픈 곳은 넣지 않는다(R22).
 
 폰은 신호를 받으면 동기화하고, 받아 온 기록으로 알림 문구를 폰에서 만든다.
 설정(DANA_FCM_SERVICE_ACCOUNT: 서비스 계정 JSON, Container Apps 비밀값)이 없으면 아무것도 보내지 않는다.
@@ -16,6 +17,7 @@ from functools import lru_cache
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
+from . import apple_id
 from .config import settings
 
 log = logging.getLogger("dana.push")
@@ -36,7 +38,6 @@ class Fcm:
         self.key = key
         self.uri = account.get("token_uri", "https://oauth2.googleapis.com/token")
         self._token: tuple[float, str] | None = None
-        self.last_reason = ""  # 마지막 send의 이유(push_log에 남김, A1)
 
     def _access_token(self) -> str:
         if self._token and self._token[0] > time.time() + 60:
@@ -54,10 +55,6 @@ class Fcm:
             tok = json.loads(r.read())
         self._token = (time.time() + int(tok["expires_in"]), tok["access_token"])
         return self._token[1]
-
-    def send(self, device_token: str) -> bool:
-        ok, self.last_reason = self.try_send(device_token)
-        return ok
 
     def try_send(self, device_token: str, kind: str = "sync", more: dict[str, str] | None = None) -> tuple[bool, str]:
         """보내고 (성공, 이유). 이유는 FCM 오류 이름(UNREGISTERED·SENDER_ID_MISMATCH 등)만 — 토큰·키는 넣지 않는다"""
@@ -108,12 +105,96 @@ def ttl_min() -> int:
     return _TTL[1]
 
 
-@lru_cache
+IOS = "apns:"  # 아이폰의 푸시 토큰 앞머리(폰이 붙여 보낸다)
+
+# 아이폰은 앱이 꺼져 있으면 신호만으로 깨지 않는다.
+# 볼 것이 있을 때는 정해진 한 줄을 띄운다(이름 · 약 · 아픈 곳 없음, R22)
+WORDS = {
+    "news": "새 소식이 있어요",
+    "club": "모임에 새 소식이 있어요",
+    "support": "문의에 답이 왔어요",
+    "notice": "다나 소식이 있어요",
+    "test": "알림이 잘 와요",
+}
+
+
+class Apns:
+    """아이폰 푸시(API-IOS-04). 애플 키로 서명해 애플에 바로 보낸다"""
+
+    def __init__(self) -> None:
+        import httpx
+
+        self.http = httpx.Client(http2=True, timeout=10)
+        self._token: tuple[float, str] | None = None
+
+    def _bearer(self) -> str:
+        # 애플은 20분보다 자주 새로 만들거나 1시간 넘게 쓰면 거절한다
+        if self._token is None or self._token[0] < time.time() - 2400:
+            self._token = (time.time(), apple_id.signed({}))
+        return self._token[1]
+
+    def try_send(
+        self, token: str, kind: str = "sync", more: dict[str, str] | None = None, *, mute: bool = False
+    ) -> tuple[bool, str]:
+        word = WORDS.get(kind)
+        aps: dict = {"content-available": 1}
+        if word:
+            aps |= {"alert": {"title": "다나", "body": word}} | ({} if mute else {"sound": "default"})
+        try:
+            r = self.http.post(
+                f"https://{settings().apns_host}/3/device/{token}",
+                json={"aps": aps, **(more or {}), "t": kind},
+                headers={
+                    "authorization": f"bearer {self._bearer()}",
+                    "apns-topic": settings().apple_app_id,
+                    "apns-push-type": "alert" if word else "background",
+                    "apns-priority": "10" if word else "5",
+                    "apns-expiration": str(int(time.time()) + ttl_min() * 60),
+                    "apns-collapse-id": kind,
+                },
+            )
+            if r.status_code == 200:
+                return True, "ok"
+            why = f"HTTP {r.status_code} {r.json().get('reason', '')}".strip()
+        except Exception as e:  # noqa: BLE001 — 신호가 실패해도 기록은 다음 동기화 때 간다
+            why = type(e).__name__
+        log.warning("apns send failed %s", why)
+        return False, why
+
+
+class Phones:
+    """토큰을 보고 안드로이드(FCM)와 아이폰(APNs)으로 나눠 보낸다"""
+
+    def __init__(self, fcm: Fcm | None, apns: Apns | None) -> None:
+        self.fcm, self.apns, self.last_reason = fcm, apns, ""
+
+    def send(self, token: str) -> bool:
+        return self._keep(self.try_send(token))
+
+    def news(self, token: str, mute: bool = False) -> bool:
+        """사람이 볼 소식. 안드로이드는 폰이 글을 만들므로 신호 그대로, 아이폰은 한 줄을 띄운다"""
+        if token.startswith(IOS) and self.apns:
+            return self._keep(self.apns.try_send(token.removeprefix(IOS), "news", mute=mute))
+        return self.send(token)
+
+    def try_send(self, token: str, kind: str = "sync", more: dict[str, str] | None = None) -> tuple[bool, str]:
+        if token.startswith(IOS):
+            return self.apns.try_send(token.removeprefix(IOS), kind, more) if self.apns else (False, "no_apns")
+        return self.fcm.try_send(token, kind, more) if self.fcm else (False, "no_fcm")
+
+    def _keep(self, got: tuple[bool, str]) -> bool:
+        self.last_reason = got[1]
+        return got[0]
+
+
 def sender() -> Sender | None:
-    raw = settings().fcm_service_account
-    if not raw:
-        return None
-    return Fcm(json.loads(raw)).send
+    phones = tester()
+    return phones.send if phones else None
+
+
+def news(send: Sender, token: str, mute: bool) -> bool:
+    owner = getattr(send, "__self__", None)
+    return owner.news(token, mute) if isinstance(owner, Phones) else bool(send(token))
 
 
 def reason_of(send: Sender) -> str | None:
@@ -123,6 +204,8 @@ def reason_of(send: Sender) -> str | None:
 
 
 @lru_cache
-def tester() -> Fcm | None:
+def tester() -> Phones | None:
     raw = settings().fcm_service_account
-    return Fcm(json.loads(raw)) if raw else None
+    fcm = Fcm(json.loads(raw)) if raw else None
+    apns = Apns() if apple_id.key_on() else None
+    return Phones(fcm, apns) if fcm or apns else None

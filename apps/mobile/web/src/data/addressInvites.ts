@@ -1,4 +1,5 @@
 import type { ApiRequest, ApiResponse } from '../api/client'
+import type { Provider } from './account'
 import { failOf, NeedNetwork } from './people'
 import { inviteError } from './inviteErrors'
 
@@ -46,7 +47,7 @@ export interface Sent {
   expires_at: string
   accepted_name?: string
   /** 받은 쪽이 가입한 계정(가입 없이 수락했으면 없음) */
-  provider?: 'google' | 'kakao' | null
+  provider?: Provider | null
   /** XMC: 상대가 고른 기록(mine = 내가 초대한 쪽의 기록) */
   choice?: { pick: 'mine' | 'theirs'; mine: RecordSum; theirs: RecordSum; can_change: boolean }
 }

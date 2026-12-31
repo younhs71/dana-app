@@ -156,7 +156,7 @@ TABLES = [
             ("app_version", "X-Dana-App 마지막 값", "text", False, "null", "", "-", "PR #1"),
             ("phone_model", "폰 기종 코드(User-Agent, 예 SM-S901N)", "text", False, "null", "", "-", "O03r, 0062"),
             ("platform", "앱 종류 android/ios(X-Dana-App)", "text", True, "'android'", "CHECK", "-", "DB-IOS-01, 0084"),
-            ("push_token", "FCM 푸시 토큰", "bytea", False, "null", "", "E", "GM8"),
+            ("push_token", "푸시 토큰(FCM, 아이폰은 apns:로 시작)", "bytea", False, "null", "", "E", "GM8"),
             ("last_seen_at", "마지막 접속(10분 단위)", "timestamptz", False, "null", "", "-", "PR #1"),
             ("revoked_at", "토큰 폐기 시각", "timestamptz", False, "null", "", "-", "PR #1"),
             (
@@ -278,7 +278,7 @@ TABLES = [
             # 카카오 가입(0060): 마지막 확인 때 어느 제공자의 회원 줄을 만들지. 비면 google
             (
                 "accepted_provider",
-                "수락한 계정 제공자 google/kakao",
+                "수락한 계정 제공자 google/kakao/apple",
                 "text",
                 False,
                 "null",
@@ -1067,7 +1067,7 @@ ENUMS = {
     ("invite", "kind"): ("family", "general"),
     ("invite", "alert_mode"): ("missed", "every", "off"),
     ("invite", "via"): ("link", "account", "request"),
-    ("invite", "accepted_provider"): ("google", "kakao"),
+    ("invite", "accepted_provider"): ("google", "kakao", "apple"),
     ("consent", "kind"): ("share", "sensitive", "overseas", "legal_rep", "share_guardian", "account"),
     ("life_time", "slot"): ("before_breakfast", "morning", "lunch", "dinner", "bedtime"),
     ("busy_window", "kind"): ("work", "school"),

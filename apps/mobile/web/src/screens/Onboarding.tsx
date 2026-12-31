@@ -7,6 +7,7 @@ import { MoveIn } from './Transfer'
 import wordmarkPic from '../assets/intro/O00_wordmark@2x.png'
 import emblemPic from '../assets/intro/O00_emblem@2x.png'
 import googleG from '../assets/google_g.svg'
+import appleLogo from '../assets/apple_logo.svg'
 import kakaoTalk from '../assets/kakao_talk.svg'
 import doneEmblem from '../assets/intro/O10_emblem@2x.png'
 import symMed from '../assets/intro/O01_sym_med@2x.png'
@@ -43,7 +44,7 @@ import { isIosShell } from '../ui/ios'
 import { phoneWords } from '../ui/phoneWords'
 import { LineIcon } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
-import { JoinConsent, OnceNote, SignUpButtons, useKakao } from '../ui/JoinConsent'
+import { JoinConsent, OnceNote, SignUpButtons, useApple, useKakao } from '../ui/JoinConsent'
 import { join } from '../app/join'
 import { settle } from '../app/arrive'
 import { waitFor, waiting } from '../app/inviteWait'
@@ -56,6 +57,7 @@ import {
   AccountError,
   emailOf,
   isOff,
+  PROVIDER_WORD,
   SIGN_IN_MESSAGE,
   type Found,
   type FoundRecord,
@@ -131,8 +133,6 @@ type Step =
 
 /** 준비 완료(O10)에서 '고치기 ›'로 열 화면 */
 export type AfterIntro = 'info' | 'add' | 'alarm' | 'familyList' | 'invite'
-
-const PROVIDER_WORD: Record<Provider, string> = { kakao: '카카오', google: 'Google' }
 
 /** 전에 허락한 계정의 기록 찾기: 서버에 못 닿으면 다시 묻기까지 기다리는 시간 */
 const LOOK_AGAIN_MS = [0, 3_000, 10_000]
@@ -287,6 +287,7 @@ export function Onboarding(props: {
   const [joinAgree, setJoinAgree] = useState(false)
   const [loadWay, setLoadWay] = useState<Provider | 'move' | null>(null) // O03g(고르기 전: 카카오가 되면 카카오)
   const kakao = useKakao()
+  const apple = useApple()
   const [inviteWay, setInviteWay] = useState<'google' | 'code'>('google') // OGI
   const [invited, setInvited] = useState<'join' | 'new'>('join') // OGS
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
@@ -1043,7 +1044,7 @@ export function Onboarding(props: {
         )
       case 'O03g': {
         // 희성님 12/25 22:10: O03처럼 위에서 고르고 아래 [다음]
-        const load = loadWay ?? (kakao ? 'kakao' : 'google')
+        const load = loadWay ?? (kakao ? 'kakao' : apple ? 'apple' : 'google')
         const other: Provider = missing === 'kakao' ? 'google' : 'kakao'
         return (
           <Screen
@@ -1054,9 +1055,16 @@ export function Onboarding(props: {
               <>
                 {missing && (
                   // O03gn(Google) · O03gk(카카오): 어느 계정으로 가입했는지는 알려 주지 않는다
-                  <p className="notice-box" role="alert" data-testid={missing === 'kakao' ? 'O03gk' : 'O03gn'}>
+                  <p
+                    className="notice-box"
+                    role="alert"
+                    data-testid={{ kakao: 'O03gk', apple: 'O03ga', google: 'O03gn' }[missing]}
+                  >
                     <b>이 {PROVIDER_WORD[missing]} 계정에는 쓰던 기록이 없어요.</b>
-                    {kakao && `${ro(PROVIDER_WORD[other])} 가입하셨다면 ${ro(PROVIDER_WORD[other])} 로그인해 주세요.`}
+                    {apple
+                      ? '다른 계정으로 가입하셨다면 그 계정으로 로그인해 주세요.'
+                      : kakao &&
+                        `${ro(PROVIDER_WORD[other])} 가입하셨다면 ${ro(PROVIDER_WORD[other])} 로그인해 주세요.`}
                   </p>
                 )}
                 <Next
@@ -1070,7 +1078,7 @@ export function Onboarding(props: {
                         if (now.current === 'OGA') return back()
                         setMissing(load)
                         // 다른 쪽 계정을 미리 골라 둔다. 새 기록은 만들지 않는다
-                        if (kakao) setLoadWay(load === 'kakao' ? 'google' : 'kakao')
+                        if (kakao && load !== 'apple') setLoadWay(load === 'kakao' ? 'google' : 'kakao')
                       },
                       undefined,
                       true,
@@ -1097,6 +1105,17 @@ export function Onboarding(props: {
                 testid="kakao"
                 sub="가입한 계정으로 불러와요"
                 onClick={() => setLoadWay('kakao')}
+              />
+            )}
+            {apple && (
+              <Choice
+                on={load === 'apple'}
+                pic={appleLogo}
+                picTone="apple"
+                title="Apple로 로그인"
+                testid="apple"
+                sub="가입한 계정으로 불러와요"
+                onClick={() => setLoadWay('apple')}
               />
             )}
             <Choice
@@ -1210,8 +1229,8 @@ export function Onboarding(props: {
                     }
                     setVia('guardian')
                     if (!accountFirst) return go('OGC')
-                    // 카카오로 가입하면 주소가 없어 환자가 찾아 부를 수 없다 → 카톡 링크를 부탁한다
-                    go(provider === 'kakao' ? 'OGWk' : 'OGW')
+                    // 카카오 · Apple로 가입하면 주소가 없어 환자가 찾아 부를 수 없다 → 카톡 링크를 부탁한다
+                    go(provider === 'google' ? 'OGW' : 'OGWk')
                   })
                 }
               />

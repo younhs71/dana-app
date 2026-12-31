@@ -31,7 +31,7 @@ const until = async (f, ms = 15_000) => {
   }
 }
 /** 다리로 바로 부르기(화면이 쓰는 것과 같은 자리) */
-const core = (name, args = {}, plugin = 'DanaCore') =>
+const ask = (name, args, plugin) =>
   page.evaluate(
     ([p, n, a]) =>
       window.Capacitor.nativePromise(p, n, a).then(
@@ -40,6 +40,10 @@ const core = (name, args = {}, plugin = 'DanaCore') =>
       ),
     [plugin, name, args],
   )
+const core = async (name, args = {}, plugin = 'DanaCore') =>
+  (await ask(name, args, plugin)) ??
+  // 묻는 사이 앱이 화면을 새로 열면(초기화 뒤) 답이 없다. 새 화면이 뜬 뒤 다시 묻는다
+  (await until(() => ask(name, args, plugin)))
 const rows = async (table) => (await core('dbSelect', { table })).out?.rows ?? []
 
 const tap = (id) => page.getByTestId(id).first().click({ timeout: 8000 })

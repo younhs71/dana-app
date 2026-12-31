@@ -92,6 +92,16 @@ class Settings(BaseSettings):
     google_client_ids: str | None = None
     kakao_app_keys: str | None = None
     identity_pepper: str | None = None
+    # Apple 로그인 · 아이폰 푸시(API-IOS-03 · 04). 애플 등록 뒤에 넣는다.
+    # apple_login이 꺼져 있으면 Apple 계정만 '준비 전'.
+    # apple_key: 애플 개발자 키(.p8 내용, 비밀값으로만). 비면 푸시를 보내지 않고, 탈퇴 때 Apple 쪽 연결은 끊지 못한다
+    apple_app_id: str = "com.yoonmaru.dana"
+    apple_login: bool = False
+    apple_team_id: str | None = None
+    apple_key_id: str | None = None
+    apple_key: str | None = None
+    # 개발용으로 서명한 앱은 api.sandbox.push.apple.com. TestFlight와 앱스토어는 아래 주소
+    apns_host: str = "api.push.apple.com"
 
     # 서버 지켜보기 기록(watch.py): 켜짐 · 꺼짐 · 멈춤 · 느린 요청 · DB 끊김을 event_trace에. start.sh가 켠다
     watch: bool = False
@@ -105,7 +115,7 @@ class Settings(BaseSettings):
 
     @property
     def identity_on(self) -> bool:
-        return bool((self.google_client_ids or self.kakao_app_keys) and self.identity_pepper)
+        return bool((self.google_client_ids or self.kakao_app_keys or self.apple_login) and self.identity_pepper)
 
     @property
     def admin_on(self) -> bool:

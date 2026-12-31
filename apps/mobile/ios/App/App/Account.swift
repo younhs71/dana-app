@@ -1,17 +1,20 @@
+import AuthenticationServices
 import GoogleSignIn
 import KakaoSDKAuth
 import KakaoSDKCommon
 import KakaoSDKUser
 import UIKit
 
-/// 카카오 · Google 로그인(IOS-ACC-01). ID 토큰만 화면에 넘기고, 검증은 서버가 한다. 이름 · 사진 · 이메일은 요청하지 않는다.
-/// 키는 빌드할 때 들어온다(공개 값). 비어 있으면 ready가 false이고 화면은 그 버튼을 숨긴다. Apple로 가입은 I0에서 만든다.
+/// 카카오 · Google · Apple 로그인(IOS-ACC-01). ID 토큰만 화면에 넘기고, 검증은 서버가 한다. 이름 · 사진 · 이메일은 요청하지 않는다.
+/// 키는 빌드할 때 들어온다(공개 값). 비어 있으면 ready가 false이고 화면은 그 버튼을 숨긴다.
 @MainActor
 enum Account {
     struct Outcome {
         var idToken: String?
         var reason: String?
-        var json: [String: Any] { ["idToken": idToken ?? NSNull(), "reason": reason ?? NSNull()] }
+        /// Apple만: 연결을 끊을 때 서버가 쓰는 확인 코드(5분, 한 번)
+        var code: String?
+        var json: [String: Any] { ["idToken": idToken ?? NSNull(), "reason": reason ?? NSNull(), "code": code ?? NSNull()] }
 
         static let notReady = Outcome(reason: "not_ready")
         static let cancel = Outcome(reason: "cancel")
@@ -79,6 +82,29 @@ enum Account {
         }
     }
 
+    // MARK: Apple
+
+    /// 애플 등록 뒤 앱에 'Apple로 로그인' 권한을 넣고 켠다
+    static var appleReady: Bool { DanaPhone.info("DanaAppleLogin") == "YES" }
+
+    /// 이름 · 메일은 요청하지 않는다. 늘 Face ID나 암호로 다시 확인하므로 연결을 끊기 전 확인에도 같은 창을 쓴다
+    static func apple(on window: UIWindow, nonce: String?, done: @escaping (Outcome) -> Void) {
+        guard appleReady else { return done(.notReady) }
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.nonce = nonce
+        let desk = AppleDesk(window) {
+            appleDesk = nil
+            done($0)
+        }
+        appleDesk = desk
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = desk
+        controller.presentationContextProvider = desk
+        controller.performRequests()
+    }
+
+    private static var appleDesk: AppleDesk?
+
     // MARK: 카카오
 
     static var kakaoReady: Bool { !DanaPhone.info("DanaKakaoKey").isEmpty }
@@ -119,5 +145,32 @@ enum Account {
             return Outcome(reason: "cancel")
         default: return Outcome(reason: "error")
         }
+    }
+}
+
+/// Apple 창의 답을 받는 자리. 창이 떠 있는 동안만 산다
+@MainActor
+private final class AppleDesk: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private let window: UIWindow
+    private let done: (Account.Outcome) -> Void
+
+    init(_ window: UIWindow, _ done: @escaping (Account.Outcome) -> Void) {
+        self.window = window
+        self.done = done
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { window }
+
+    func authorizationController(
+        controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization
+    ) {
+        let got = authorization.credential as? ASAuthorizationAppleIDCredential
+        func word(_ data: Data?) -> String? { data.map { String(decoding: $0, as: UTF8.self) } }
+        guard let id = word(got?.identityToken) else { return done(.error) }
+        done(.init(idToken: id, code: word(got?.authorizationCode)))
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        done((error as? ASAuthorizationError)?.code == .canceled ? .cancel : .error)
     }
 }

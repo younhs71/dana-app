@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, errors, identity
+from .. import alerts, apple_id, errors, identity
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..deps import current_device
@@ -26,6 +26,14 @@ class PreviewIn(TokenIn):
     switch: bool = False
     # 이 앱이 카카오 비밀번호를 다시 묻는 창을 열 수 있나(appInfo().kakaoReauth). 옛 앱은 보내지 않는다
     can_reauth: bool = False
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=10, max_length=2048)
+
+
+class EventIn(BaseModel):
+    payload: str = Field(min_length=10, max_length=8192)
 
 
 class TicketIn(BaseModel):
@@ -77,8 +85,33 @@ def link_kakao(
     return _link(db, actor, device, body.id_token, identity.KAKAO)
 
 
+@router.post("/apple")
+def link_apple(
+    body: TokenIn,
+    device: Device = Depends(current_device),
+    actor: Actor = Depends(current_actor),
+    db: Session = Depends(get_db),
+) -> dict:
+    """가입(연결): 이 폰의 사람에 Apple 계정을 잇는다(아이폰). 답과 오류는 /google과 같다"""
+    return _link(db, actor, device, body.id_token, identity.APPLE)
+
+
+@router.post("/apple/revoke")
+def revoke_apple(body: CodeIn, _: Actor = Depends(current_actor)) -> dict:
+    """탈퇴 · 연결 끊기 앞에: 폰이 방금 다시 받은 확인 코드로 Apple 쪽 연결을 끊는다. 못 끊어도 오류가 아니다"""
+    return {"ok": apple_id.revoke(body.code) is not None}
+
+
+@router.post("/apple/events", status_code=204)
+def apple_events(body: EventIn, db: Session = Depends(get_db)) -> None:
+    """Apple 서버가 부르는 자리(로그인 없음, Apple 서명으로만 믿는다)"""
+    identity.apple_event(db, body.payload)
+    db.commit()
+
+
 @router.delete("/google")
 @router.delete("/kakao")
+@router.delete("/apple")
 def unlink(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
     """연결 끊기(P-7g). 한 사람은 한 계정만 이으므로 어느 이름으로 와도 그 연결을 끊는다.
     가족과 이어진 동안은 IDN0006. 연결이 없으면 그대로 성공"""

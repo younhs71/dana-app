@@ -1187,7 +1187,7 @@ textarea.field {
   border-radius: 14px;
   padding: 12px 14px;
 }
-.next .btn:not(.primary):not(.icon-only):not(.warn):not(.l):not(.google):not(.kakao):not(.sub) {
+.next .btn:not(.primary):not(.icon-only):not(.warn):not(.l):not(.google):not(.kakao):not(.apple):not(.sub) {
   min-height: 40px;
   border: 0;
   background: transparent;

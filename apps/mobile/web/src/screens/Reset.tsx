@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '../app/context'
 import { finishReset } from '../app/resetPhone'
 import { localDay, monthDay } from '../app/time'
+import { PROVIDER_WORD } from '../data/account'
 import { useLocalPref } from '../data/localPrefs'
 import { failMessage, FamilyError, NeedNetwork, ResetChanged, ServerError, type ResetPreview } from '../data/people'
 import { resetCancel, resetTry } from '../data/resetMark'
@@ -11,8 +12,6 @@ import { phoneMedia } from '../data/symptomMedia'
 import { Next, Screen, Sheet, useTestId } from '../ui/kit'
 import { useAccountStatus } from './Account'
 import { FailNote } from './Help'
-
-const PROVIDER = { google: 'Google', kakao: '카카오' } as const
 
 /** '엄마', '엄마 · 아빠', '엄마 · 아빠 외'(이름 없는 가족은 뺌) */
 const names = (list: string[]) => {
@@ -88,7 +87,7 @@ export function Reset(props: { onBack: () => void }) {
       list.push(`가족 연결(${[names(seen.family), `${seen.family.length}명`].filter(Boolean).join(' ')})`)
     if (seen.community)
       list.push(stays && !dropWords ? '모임 한 줄 소개 · 보여 주던 정보' : '모임에서 쓴 말과 글 · 모임 이름')
-    const by = account.known?.linked ? PROVIDER[account.known.provider ?? 'google'] : null
+    const by = account.known?.linked ? PROVIDER_WORD[account.known.provider ?? 'google'] : null
     list.push(by ? `가입(${by} 계정 연결)과 내 이름` : '내 이름')
     list.push(numbers(phones) ? '이 폰의 알람 · 설정 · 급할 때 걸 번호' : '이 폰의 알람 · 설정')
   }
@@ -102,6 +101,7 @@ export function Reset(props: { onBack: () => void }) {
     resetTry(withAlbum)
     try {
       const together = seen.together.map((p) => p.person_id)
+      await app.account.leave(account.known?.linked ? account.known.provider : null)
       await (dropWords ? people.reset(together, true) : people.reset(together))
       await finishReset(app.store, withAlbum)
     } catch (e) {

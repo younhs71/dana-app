@@ -414,6 +414,20 @@ def risk(db: Session, person_id: str, record: dict, actor_device: str) -> set[st
     return notify
 
 
+def _quiet_now(db: Session, dev: Device) -> bool:
+    """이 폰의 조용한 시간인가(아이폰 푸시만 쓴다. 안드로이드는 폰이 정한다)"""
+    s = TABLES["device_setting"]
+    with bypass(db):
+        row = db.execute(
+            sa.select(s.c.quiet_start, s.c.quiet_end).where(s.c.device_id == str(dev.id), s.c.deleted_at.is_(None))
+        ).first()
+    if row is None:
+        return False
+    now = rows.now().astimezone(_zone(db, str(dev.person_id))).time()
+    start, end = row
+    return start <= now < end if start <= end else now >= start or now < end
+
+
 def ping(db: Session, guardians: set[str]) -> int:
     """받을 보호자 폰들에 '소식 있음' 신호. 설정이 없으면 0"""
     send = push.sender()
@@ -428,7 +442,7 @@ def ping(db: Session, guardians: set[str]) -> int:
             token = crypto.decrypt(keys, "device", "push_token", str(dev.id), bytes(dev.push_token or b""))
         except Exception:  # noqa: BLE001, S112 — 키가 없으면(파기됨) 보내지 않는다
             continue
-        ok = bool(send(token))
+        ok = push.news(send, token, _quiet_now(db, dev))
         sent += 1 if ok else 0
         _logged(db, str(dev.id), str(dev.person_id), ok, push.reason_of(send))
     return sent

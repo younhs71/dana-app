@@ -6,11 +6,12 @@ import { failOf, NeedNetwork } from './people'
 import { twoStep, type Taken } from './transfers'
 
 /**
- * 회원 계정(Google · 카카오, 설계 v4.1 5장 · 9.5절, /v1/identity). 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기.
- * 한 사람은 둘 가운데 하나로 가입한다. 카카오에서 받는 것은 고유 번호뿐이라 주소가 없다.
+ * 회원 계정(Google · 카카오 · 아이폰의 Apple, 설계 v4.1 5장 · 9.5절, /v1/identity). 가입(연결) · 쓰던 기록 불러오기 · 연결 끊기.
+ * 한 사람은 하나로만 가입한다. 카카오와 Apple에서 받는 것은 고유 번호뿐이라 주소가 없다.
  * ID 토큰은 화면 메모리에만 두고 본문으로만 보낸다 — 폰 저장소 · 주소 · 로그에 남기지 않는다.
  */
-export type Provider = 'google' | 'kakao'
+export type Provider = 'google' | 'kakao' | 'apple'
+export const PROVIDER_WORD: Record<Provider, string> = { kakao: '카카오', google: 'Google', apple: 'Apple' }
 
 export interface AccountStatus {
   linked: boolean
@@ -55,6 +56,8 @@ export interface Account {
   available(): Promise<boolean>
   /** 카카오 로그인을 쓸 수 있나(앱 키가 든 APK). 아니면 화면은 카카오를 보이지 않는다 */
   kakao(): Promise<boolean>
+  /** Apple 로그인을 쓸 수 있나(애플 등록 뒤의 아이폰 앱) */
+  apple(): Promise<boolean>
   /** Google 계정 고르는 창 · 카카오톡(없으면 카카오계정 화면) */
   signIn(provider?: Provider): Promise<SignIn>
   /** Google만: 전에 허락한 계정이 있으면 묻지 않고(없으면 null) */
@@ -66,6 +69,8 @@ export interface Account {
   link(token: string): Promise<AccountStatus>
   /** 카카오면 카카오 쪽 연결도 함께 끊는다 */
   unlink(provider?: Provider): Promise<void>
+  /** 초기화 바로 앞: Apple로 가입했으면 Apple 쪽 연결을 끊는다(지운 뒤에는 서버에 부탁할 수 없다). 못 끊어도 그대로 간다 */
+  leave(provider?: Provider | null): Promise<void>
   /** switchTo: 이미 사람이 있는 폰에서 '예전 기록으로 가기'(AC2) */
   preview(token: string, switchTo?: boolean): Promise<Found>
   /** 카카오계정 창에서 비밀번호를 다시 확인한다(reauth일 때만) */
@@ -82,10 +87,10 @@ const KNOWN = 'dana.account'
 export function knownAccount(me: string | null): AccountStatus | null {
   const v = getFor(KNOWN, me)
   if (!v) return null
-  return v === 'kakao' ? { linked: true, provider: 'kakao' } : { linked: v === '1' }
+  return v === 'kakao' || v === 'apple' ? { linked: true, provider: v } : { linked: v === '1' }
 }
 export const noteAccount = (me: string, linked: boolean, provider?: Provider | null) =>
-  setFor(KNOWN, me, !linked ? '0' : provider === 'kakao' ? 'kakao' : '1')
+  setFor(KNOWN, me, !linked ? '0' : provider === 'kakao' || provider === 'apple' ? provider : '1')
 
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
@@ -129,9 +134,9 @@ function claimOf(token: string, key: 'email' | 'iss'): string {
 }
 /** OGW '내 Google 주소' 표시용 */
 export const emailOf = (token: string) => claimOf(token, 'email')
-/** 토큰을 준 쪽: 카카오 발급이면 kakao, 나머지는 google */
-export const providerOf = (token: string): Provider =>
-  claimOf(token, 'iss') === 'https://kauth.kakao.com' ? 'kakao' : 'google'
+const ISSUER: Record<string, Provider> = { 'https://kauth.kakao.com': 'kakao', 'https://appleid.apple.com': 'apple' }
+/** 토큰을 준 쪽: 카카오 · Apple이 아니면 google */
+export const providerOf = (token: string): Provider => ISSUER[claimOf(token, 'iss')] ?? 'google'
 
 /** 계정 창에서 끝내지 않고 돌아옴(닫음 · 실패). 안내 글은 SIGN_IN_MESSAGE와 같다 */
 export class SignInStopped extends Error {
@@ -151,14 +156,27 @@ export function serverAccount(call: Call): Account {
     if (!r || r.status !== 200 || !r.data) throw failOf(r)
     return r.data
   }
+  async function leave(provider?: Provider | null) {
+    if (provider !== 'apple') return
+    // Apple은 방금 다시 확인한 코드가 있어야 끊어 준다
+    const { code } = await DanaCore.appleSignIn().catch(() => ({ code: null }))
+    if (code) await send('POST', '/v1/identity/apple/revoke', { code }).catch(() => undefined)
+  }
   return {
     async available() {
       const f = await appFeatures()
-      return Boolean(f?.account || f?.kakao)
+      return Boolean(f?.account || f?.kakao || f?.apple)
     },
+    apple: async () => Boolean((await appFeatures())?.apple),
+    leave,
     kakao: async () => Boolean((await appFeatures())?.kakao),
     async signIn(provider = 'google') {
-      const open = provider === 'kakao' ? DanaCore.kakaoSignIn() : DanaCore.accountSignIn()
+      const open =
+        provider === 'kakao'
+          ? DanaCore.kakaoSignIn()
+          : provider === 'apple'
+            ? DanaCore.appleSignIn()
+            : DanaCore.accountSignIn()
       const r = await open.catch(() => ({ idToken: null, reason: 'error' as const }))
       return r.idToken ? { token: r.idToken, reason: null } : { token: null, reason: r.reason ?? 'error' }
     },
@@ -167,6 +185,7 @@ export function serverAccount(call: Call): Account {
     status: () => send('GET', '/v1/identity'),
     link: (id_token) => send('POST', `/v1/identity/${providerOf(id_token)}`, { id_token }),
     async unlink(provider = 'google') {
+      await leave(provider)
       await send<AccountStatus>('DELETE', `/v1/identity/${provider}`)
       // 카카오 쪽은 못 끊어도(인터넷 · 지난 로그인) 다나에서는 이미 끊겼다
       if (provider === 'kakao') await DanaCore.kakaoUnlink().catch(() => undefined)
@@ -198,6 +217,8 @@ const noServer = () => Promise.reject(new NeedNetwork('서버 없음'))
 export const offlineAccount: Account = {
   available: async () => false,
   kakao: async () => false,
+  apple: async () => false,
+  leave: async () => undefined,
   signIn: async () => ({ token: null, reason: 'not_ready' }),
   silent: async () => null,
   forget: async () => undefined,
@@ -210,28 +231,31 @@ export const offlineAccount: Account = {
 }
 
 /** 서명이 없는 견본(발급한 곳만 적음) */
+const demoToken = (iss: string) => `demo.${btoa(`{"iss":"${iss}"}`)}.demo`
 const DEMO_TOKEN: Record<Provider, string> = {
   google: 'demo',
-  kakao: `demo.${btoa('{"iss":"https://kauth.kakao.com"}')}.demo`,
+  kakao: demoToken('https://kauth.kakao.com'),
+  apple: demoToken('https://appleid.apple.com'),
 }
 
 /**
  * 화면 캡처 · 시험용(?demo): 서버에 아무것도 만들지 않는 고정 답.
  * ?account=record 쓰던 기록 있음(O03r) · taken 다른 기록에 묶인 계정(AC2) · off 가입 전(X7p 계정 줄 → AC1) ·
- * kakao 카카오로 가입한 사람(X7gk). 뒤에 -google을 붙이면 카카오가 없는 APK(예: off-google)
+ * kakao 카카오로 가입한 사람(X7gk) · apple Apple로 가입한 사람. 뒤에 -apple을 붙이면 Apple 단추도(아이폰), -google을 붙이면 카카오가 없는 APK(예: off-google)
  */
 export function demoAccount(query: string | null): Account {
   const DAY = 24 * 60 * 60 * 1000
   const [kind, only] = (query ?? '').split('-')
   const status: AccountStatus = {
     linked: kind !== 'off' && kind !== 'taken',
-    ...(kind === 'kakao' ? { provider: 'kakao' as const } : { email_hint: 'mi***@gmail.com' }),
+    ...(kind === 'kakao' || kind === 'apple' ? { provider: kind as Provider } : { email_hint: 'mi***@gmail.com' }),
     linked_at: '2026-12-25T03:00:00Z',
   }
   return {
     ...offlineAccount,
     available: async () => true,
     kakao: async () => only !== 'google',
+    apple: async () => only === 'apple',
     signIn: async (provider = 'google') => ({ token: DEMO_TOKEN[provider], reason: null }),
     status: async () => status,
     link: async () => {

@@ -390,8 +390,8 @@ export function Choice(props: {
   color?: ColorIconName
   /** 선 아이콘 대신 넣는 그림(예: Google G 로고 — 색을 바꾸지 않는다) */
   pic?: string
-  /** 그림 칸 바탕(카카오 말풍선만) */
-  picTone?: 'kakao'
+  /** 그림 칸 바탕(카카오 말풍선 · 사과만) */
+  picTone?: 'kakao' | 'apple'
   /** 제목 글 앞 선 아이콘(XM 기록 고르기) */
   line?: LineIconName
   chev?: boolean

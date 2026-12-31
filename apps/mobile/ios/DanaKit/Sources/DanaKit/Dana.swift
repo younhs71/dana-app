@@ -19,6 +19,13 @@ public final class Dana: @unchecked Sendable {
     public let flag = UpdateFlag()
     public let rings: Rings
     public let native: Int
+    private let tokenLock = NSLock()
+    private var token: String?
+    /// 아이폰이 준 푸시 토큰(16진수). 앱을 켤 때마다 새로 받는다
+    var pushToken: String? {
+        get { tokenLock.withLock { token } }
+        set { tokenLock.withLock { token = newValue } }
+    }
     public var doses: Doses { Doses(store: store) }
     public var move: MoveState { MoveState(store: store) }
 
@@ -64,7 +71,19 @@ public final class Dana: @unchecked Sendable {
     @discardableResult
     func exchange(full: Bool = false) -> Bool {
         defer { rings.soon() }
-        return (try? engine.runOnce(full: full)) ?? false
+        let ok = (try? engine.runOnce(full: full)) ?? false
+        if ok { sendPushToken() }
+        return ok
+    }
+
+    /// 아이폰이 준 푸시 토큰을 서버에 알린다(IOS-PSH-01). 사람 · 폰 · 토큰이 바뀌었을 때와 하루에 한 번만
+    private func sendPushToken() {
+        guard let token = pushToken, let me = try? store.me, let device = try? store.meta(Store.Meta.device) else { return }
+        let mark = "\(me)|\(device)|\(token)|\(LocalDate(millis: Clock.now(), zone: Clock.seoul))"
+        if (try? store.meta("push.sent")) == mark { return }
+        guard let r = try? http.authed("POST", "/v1/devices/push", ["token": .string("apns:" + token)]), r.status == 204
+        else { return }
+        try? store.setMeta("push.sent", mark)
     }
 
     /// 화면의 doseAnswer

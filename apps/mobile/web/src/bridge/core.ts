@@ -73,6 +73,8 @@ export interface DanaCorePlugin {
     account?: boolean
     /** 카카오 앱 키가 든 APK라 kakaoSignIn · kakaoUnlink를 쓸 수 있음(shareText의 to도 이 APK부터) */
     kakao?: boolean
+    /** 아이폰: Apple 로그인(appleSignIn)을 쓸 수 있음(애플 등록 뒤) */
+    apple?: boolean
     /** IDN-2(5판): 토큰을 잃어도 사본 · 안 보낸 기록을 지우지 않음(syncNow().lost) */
     lostGuard?: boolean
     /** 카카오계정 창에서 비밀번호를 다시 묻는 kakaoReauth가 있는 APK */
@@ -207,6 +209,12 @@ export interface DanaCorePlugin {
   kakaoUnlink(): Promise<void>
   /** 카카오계정 창에서 비밀번호를 다시 확인(appInfo().kakaoReauth일 때만). 돌려주는 모양은 kakaoSignIn과 같다 */
   kakaoReauth(options?: { nonce?: string }): Promise<{ idToken: string | null; reason: AccountReason | null }>
+  /** Apple 창에서 확인(appInfo().apple일 때만, 아이폰). code: 연결을 끊을 때 서버가 쓰는 확인 코드(5분, 한 번) */
+  appleSignIn(options?: { nonce?: string }): Promise<{
+    idToken: string | null
+    reason: AccountReason | null
+    code: string | null
+  }>
   /** 이 폰이 풀린 까닭 · 때 · 새 폰(appInfo().released일 때만). 화면이 꺼진 사이에 비워진 폰도 안다 */
   released(): Promise<{ why: Record<string, unknown> | null }>
   /** 까닭 화면에서 [확인]을 누름 */

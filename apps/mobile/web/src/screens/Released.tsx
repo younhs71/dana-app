@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { dayTime } from '../app/time'
+import { PROVIDER_WORD, type Provider } from '../data/account'
 import { movedAway, type Released } from '../data/revoked'
 import { BigHead } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
@@ -49,9 +50,7 @@ export function ReleasedPhone(props: { why: Released; onDone: () => void | Promi
       <p className="notice-box">이 폰에서 더 쓰지 않으면 다나 앱을 삭제해 주세요.</p>
       {why.reason === 'account' && (
         <p className="notice-box" data-testid="O00r-password">
-          내가 한 일이 아니면{' '}
-          {why.provider === 'kakao' ? '카카오' : why.provider === 'google' ? 'Google' : '가입한 계정의'} 비밀번호를 바꿔
-          주세요.
+          내가 한 일이 아니면 {PROVIDER_WORD[why.provider as Provider] ?? '가입한 계정의'} 비밀번호를 바꿔 주세요.
         </p>
       )}
       {ask && left && (

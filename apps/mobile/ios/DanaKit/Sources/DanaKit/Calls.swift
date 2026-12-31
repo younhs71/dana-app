@@ -48,6 +48,15 @@ public final class Calls: @unchecked Sendable {
         }
     }
 
+    /// 아이폰이 푸시 토큰을 주었다
+    public func push(token: String) {
+        net.async {
+            guard let dana = try? self.open() else { return }
+            dana.pushToken = token
+            dana.exchange()
+        }
+    }
+
     /// 앱이 뒤로 갔을 때: 걸어 둔 보내기가 끝나면 알려 준다
     public func settle(_ done: @escaping () -> Void) {
         net.async {
