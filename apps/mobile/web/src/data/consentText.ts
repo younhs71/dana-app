@@ -15,6 +15,15 @@
  */
 export type ConsentRow = { k: string; v: string }
 
+/** 아이폰에서만 다른 말(명세 v4.137): Apple로 가입하는 길이 있고, 알림은 Google 대신 애플을 거친다. 나머지 글은 같다 */
+const IPHONE: [string, string][] = [
+  ['회원 번호, Google로', '회원 번호, Apple로 가입하면 Apple이 알려 주는 고유 번호, Google로'],
+  ['카카오·Google 비밀번호', '카카오·Apple·Google 비밀번호'],
+  ['(한국) 또는 Google LLC가', '(한국), Apple Inc.(미국) 또는 Google LLC가'],
+  ['Google LLC(Firebase 클라우드 메시징, 미국 등)', 'Apple Inc.(애플 푸시 알림, 미국 등)'],
+]
+export const onIphone = (v: string) => IPHONE.reduce((s, [from, to]) => s.replace(from, to), v)
+
 /**
  * ⓪ 회원 가입(카카오 · Google 계정) 정보 수집 · 이용 · 국외 보관(동의문구 v4.4 ⓪, 안 — 파일럿 전 법률 검토). OG1 · OGI · AC1의
  * '개인정보 수집 · 서버 보관 동의' 자세히. OP5a에서는 ① · ②와 한 줄로 받는다. 새로 더해진 줄이라 ① · ②의 판은 올리지 않는다.

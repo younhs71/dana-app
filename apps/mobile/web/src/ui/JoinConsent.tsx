@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import appleLogo from '../assets/apple_logo.svg'
 import googleG from '../assets/google_g.svg'
 import kakaoTalk from '../assets/kakao_talk.svg'
 import { useApp } from '../app/context'
@@ -40,33 +41,39 @@ export function JoinConsent(props: { on: boolean; onToggle: () => void; health?:
 /** 동의 줄 아래 안심 글 한 줄(워딩 기준: 이것 하나만) */
 export function OnceNote(props: { text?: string }) {
   const kakao = useKakao()
+  const apple = useApple()
+  const by = kakao && apple ? '카카오나 Apple, ' : apple ? 'Apple이나 ' : '카카오나 '
   return (
     <p className="why once">
       <LineIcon name="lock" />
-      {props.text ?? (kakao ? '카카오나 Google로 한 번만 확인해요' : 'Google 계정으로 한 번만 확인해요')}
+      {props.text ?? (kakao || apple ? `${by}Google로 한 번만 확인해요` : 'Google 계정으로 한 번만 확인해요')}
     </p>
   )
 }
 
 /** 이 폰에서 카카오 로그인을 쓸 수 있는지(앱 키가 든 새 APK). 알기 전에는 거짓 */
-export function useKakao(): boolean {
+export const useKakao = () => useHas('kakao')
+/** Apple 로그인을 쓸 수 있는지(애플 등록 뒤의 아이폰 앱) */
+export const useApple = () => useHas('apple')
+
+function useHas(which: 'kakao' | 'apple'): boolean {
   const { account } = useApp()
   const [on, setOn] = useState(false)
   useEffect(() => {
     let live = true
-    void account
-      .kakao()
+    void account[which]()
       .then((v) => live && setOn(v))
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [account])
+  }, [account, which])
   return on
 }
 
 /**
  * 가입 버튼 묶음(B4 v4.62): [카카오 로그인] 위, [Google로 가입하기] 아래. 카카오가 없는 폰은 전처럼 Google 하나.
+ * 아이폰(애플 등록 뒤)은 그 사이에 검은 [Apple로 가입하기](명세 v4.137, 심사 규칙 4.8).
  * 카카오 버튼의 색 · 말풍선 · 글은 카카오 디자인 가이드대로('노랑 = 확인할 값'의 하나뿐인 예외).
  */
 export function SignUpButtons(props: {
@@ -78,6 +85,7 @@ export function SignUpButtons(props: {
   onPick: (provider: Provider) => Promise<unknown>
 }) {
   const kakao = useKakao()
+  const apple = useApple()
   const why = props.why ?? '동의를 눌러 주세요'
   const guide = useGuide(!props.agreed || Boolean(props.why), why, props.focus ?? 'join-agree')
   return (
@@ -93,11 +101,21 @@ export function SignUpButtons(props: {
           onClick={() => props.onPick('kakao')}
         />
       )}
+      {apple && (
+        <Next
+          testid="apple"
+          className="btn apple"
+          icon={<img src={appleLogo} alt="" aria-hidden />}
+          label="Apple로 가입하기"
+          guide={guide}
+          onClick={() => props.onPick('apple')}
+        />
+      )}
       <Next
         testid={props.testid ?? 'google'}
         className="btn google"
         icon={<img src={googleG} alt="" aria-hidden />}
-        label={kakao ? 'Google로 가입하기' : '동의하고 Google로 가입하기'}
+        label={kakao || apple ? 'Google로 가입하기' : '동의하고 Google로 가입하기'}
         guide={guide}
         onClick={() => props.onPick('google')}
       />

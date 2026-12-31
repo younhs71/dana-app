@@ -12,6 +12,7 @@ import json
 import threading
 import time
 import urllib.request
+from collections.abc import Callable
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -27,8 +28,8 @@ def _int(s: str) -> int:
     return int.from_bytes(base64.urlsafe_b64decode(s + "=" * (-len(s) % 4)), "big")
 
 
-def _fetch_keys() -> dict[str, bytes]:
-    with urllib.request.urlopen(JWKS_URL, timeout=10) as r:  # noqa: S310 — https 고정 주소
+def _fetch_keys(url: str = JWKS_URL) -> dict[str, bytes]:
+    with urllib.request.urlopen(url, timeout=10) as r:  # noqa: S310 — https 고정 주소
         data = json.loads(r.read())
     out: dict[str, bytes] = {}
     for k in data.get("keys", []):
@@ -41,7 +42,8 @@ def _fetch_keys() -> dict[str, bytes]:
 
 
 class KeyCache:
-    def __init__(self) -> None:
+    def __init__(self, fetch: Callable[[], dict[str, bytes]]) -> None:
+        self._fetch = fetch
         self._lock = threading.Lock()
         self._keys: dict[str, bytes] = {}
         self._tried: float | None = None  # 마지막으로 받아 본 때(실패도 센다)
@@ -54,7 +56,7 @@ class KeyCache:
             if want and (self._tried is None or now - self._tried > _REFETCH_GAP):
                 self._tried = now
                 try:
-                    self._keys, self._at = fetch_keys(), now
+                    self._keys, self._at = self._fetch(), now
                 except (OSError, ValueError):
                     # 잠깐 못 받아도 받아 둔 키로 확인한다. 하나도 없으면 다음 요청이 바로 다시 받게 둔다
                     if not self._keys:
@@ -69,7 +71,7 @@ class KeyCache:
 
 # 시험에서 바꿔 끼울 수 있게 모듈 이름으로 부른다
 fetch_keys = _fetch_keys
-keys = KeyCache()
+keys = KeyCache(lambda: fetch_keys())
 
 
 def verify(id_token: str, audiences: list[str]) -> tuple[str, int | None]:

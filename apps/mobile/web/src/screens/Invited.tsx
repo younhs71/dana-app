@@ -3,13 +3,13 @@ import { josa } from '../app/josa'
 import { dayWord } from '../app/time'
 import { useApp, type App } from '../app/context'
 import type { AlertMode, Ended, Inbox, Incoming, Linked, Progress, RecordSum, Sent } from '../data/addressInvites'
-import type { Provider } from '../data/account'
+import { PROVIDER_WORD, type Provider } from '../data/account'
 import { InviteError, type InviteKey } from '../data/invites'
 import { failMessage, NeedNetwork } from '../data/people'
 import { Ask } from '../ui/intro'
 import { LineIcon } from '../ui/icons'
 import { setting } from '../data/settings'
-import { JoinConsent, SignUpButtons, useKakao } from '../ui/JoinConsent'
+import { JoinConsent, SignUpButtons, useApple, useKakao } from '../ui/JoinConsent'
 import { AccountSheet } from './Account'
 import { Choice, Field, Next, Screen, Sheet, TestScope } from '../ui/kit'
 import { agreeToShare, ConsentList, ShareBox, useRevoked } from '../ui/ShareConsent'
@@ -65,6 +65,7 @@ export function Received(props: {
 }) {
   const app = useApp()
   const kakao = useKakao()
+  const apple = useApple()
   const [list, setList] = useState(props.invites)
   const [inv, setInv] = useState<Incoming | null>(list.length === 1 ? list[0] : null)
   const [step, setStep] = useState<Step>({ at: 'card' })
@@ -286,7 +287,7 @@ export function Received(props: {
             )}
             {signUp && setting('family_requires_account') !== 1 && (
               <button className="link" data-testid="OGL-no-account" onClick={() => (why ? setErr(why) : void accept())}>
-                {kakao ? '가입 없이 수락' : 'Google 계정이 없어요 · 가입 없이 수락'}
+                {kakao || apple ? '가입 없이 수락' : 'Google 계정이 없어요 · 가입 없이 수락'}
               </button>
             )}
             <button className="link" data-testid={`${id}-unknown`} onClick={() => void decline()}>
@@ -578,13 +579,13 @@ export function AckSheet(props: {
               <b>{sent.accepted_name}</b>
             </div>
           )}
-          {sent.provider === 'kakao' && (
+          {(sent.provider === 'kakao' || sent.provider === 'apple') && (
             <div className="kv wide">
               <span>가입</span>
-              <b data-testid="ACK-kakao">카카오</b>
+              <b data-testid={`ACK-${sent.provider}`}>{PROVIDER_WORD[sent.provider]}</b>
             </div>
           )}
-          {sent.hint && sent.provider !== 'kakao' && (
+          {sent.hint && sent.provider !== 'kakao' && sent.provider !== 'apple' && (
             <div className="kv wide">
               <span>Google 주소</span>
               <b data-testid="ACK-hint">{sent.hint}</b>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { nowDate } from '../../app/clock'
 import { useApp } from '../../app/context'
+import { isIosShell } from '../../ui/ios'
 import { errorText, monthDay } from '../../data/community/api'
 import { loadEntry, loadProfile, type Entry, type EntryCheck, type MyProfile } from '../../data/community/groups'
 import { CONSENT_LINES, CONSENT_ROWS, PROMISES } from '../../data/community/texts'
@@ -15,10 +16,12 @@ import { Intro } from './Intro'
 type Row = { title: string; sub?: string; action?: string }
 function rowOf(c: EntryCheck): Row {
   switch (c.key) {
-    case 'account':
+    case 'account': {
+      const by = isIosShell() ? 'Apple · Google · 카카오' : 'Google · 카카오'
       return c.ok
-        ? { title: 'Google · 카카오로 가입함' }
-        : { title: 'Google · 카카오로 가입해요', sub: '가입을 마치면 이 화면으로 돌아와요', action: '가입하기' }
+        ? { title: `${by}로 가입함` }
+        : { title: `${by}로 가입해요`, sub: '가입을 마치면 이 화면으로 돌아와요', action: '가입하기' }
+    }
     case 'adult':
       return c.need_birth_year
         ? { title: '태어난 해를 알려 주세요', sub: '어른인지 확인할 때만 써요', action: '적기' }

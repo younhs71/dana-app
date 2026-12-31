@@ -745,6 +745,32 @@
   border-color: var(--line);
   color: var(--text-sub);
 }
+/* Apple로 가입하기(명세 v4.137): 애플 디자인 가이드의 검은 바탕 · 흰 사과 */
+.btn.apple {
+  width: 100%;
+  height: var(--h-btn-l);
+  gap: 10px;
+  border-color: transparent;
+  border-radius: var(--r-btn);
+  background: var(--apple);
+  color: var(--on-primary);
+  font-size: var(--t-head);
+}
+.btn.apple img {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.btn.apple[aria-disabled='true'],
+.btn.apple:disabled {
+  background: var(--disabled-bg);
+  color: var(--text-disabled);
+}
+.btn.apple[aria-disabled='true'] img,
+.btn.apple:disabled img {
+  filter: invert(1);
+  opacity: 0.35;
+}
 /* 카카오 로그인(B4 v4.62): 카카오 디자인 가이드의 바탕 · 검정 말풍선 · 모서리 12 */
 .btn.kakao {
   width: 100%;
@@ -779,6 +805,9 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
+}
+.kakao-mark.apple {
+  background: var(--apple);
 }
 .kakao-mark img {
   width: 18px;
@@ -890,6 +919,11 @@
 .choice .icon.pic.kakao,
 .choice.on .icon.pic.kakao {
   background: var(--kakao);
+  border-color: transparent;
+}
+.choice .icon.pic.apple,
+.choice.on .icon.pic.apple {
+  background: var(--apple);
   border-color: transparent;
 }
 .choice .icon.pic img {
@@ -1038,7 +1072,7 @@
 .account-sheet .btn + :is(.btn, .link) {
   margin-top: calc(-1 * var(--s-1));
 }
-.account-sheet :is(.btn.kakao, .btn.google, .btn.primary) {
+.account-sheet :is(.btn.kakao, .btn.apple, .btn.google, .btn.primary) {
   margin-top: var(--s-1);
 }
 .account-sheet .why.once {

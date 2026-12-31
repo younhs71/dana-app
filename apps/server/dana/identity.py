@@ -11,6 +11,7 @@
   같은 역할의 예전 폰은 풀린다(revoke_reason account). 서버에 올라간 기록까지만 돌아온다(마지막 저장 시각을 보여 줌).
 - 카카오(명세 v4.56, 0060)도 같은 길이다. 어느 쪽 토큰인지는 토큰의 iss로 고르고, 고른 검증기가 서명부터 다시 확인한다.
   한 사람은 둘 중 하나로만 가입한다. 카카오에서는 고유 번호만 받으므로 이메일 · 주소 초대(맞춤 값)가 없다.
+- Apple(명세 v4.137, 0085)도 카카오와 같다. 받는 것은 고유 번호뿐이고, 아이폰에서만 고를 수 있다.
 - 시험은 가짜 검증기(FakeVerifier)를 쓴다. 운영 코드는 IssuerVerifier만 쓴다.
 """
 
@@ -24,14 +25,14 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, handover, history, kakao_oidc, knobs, moves, people, phone_model, rows
+from . import apple_id, crypto, errors, handover, history, kakao_oidc, knobs, moves, people, phone_model, rows
 from . import schema_spec as spec
 from .access import Actor, bypass, set_session
 from .config import settings
 from .models import Account, AccountIdentity, AccountPerson, Device, Transfer
 from .schema import TABLES
 
-GOOGLE, KAKAO = "google", "kakao"
+GOOGLE, KAKAO, APPLE = "google", "kakao", "apple"
 TICKET_MINUTES = 5  # 불러오기 표: 보여 준 사람이 맞는지 확인하는 동안만(설계 5.3 '5분 표', 기술 상수)
 REAUTH_NOTE = "account_reauth"  # transfer.note 머리말: 카카오 비밀번호를 다시 확인해야 쓸 수 있는 표(FR-PLT-020)
 SWITCH_NOTE = "account_switch"  # transfer.note 머리말: 사람 있는 폰이 예전 기록으로 바꾸는 표(AC2)
@@ -56,6 +57,10 @@ class NotReadyError(ValueError):
 
 
 def _audiences(provider: str) -> list[str]:
+    if provider == APPLE:
+        if not settings().apple_login:
+            raise NotReadyError(provider)
+        return [settings().apple_app_id]
     raw = settings().kakao_app_keys if provider == KAKAO else settings().google_client_ids
     out = [x.strip() for x in (raw or "").split(",") if x.strip()]
     if not out:
@@ -79,6 +84,10 @@ def verify_kakao(id_token: str) -> Claims:
     return Claims(sub, None, False, KAKAO, at)
 
 
+def verify_apple(id_token: str) -> Claims:
+    return Claims(apple_id.verify(id_token, _audiences(APPLE)), None, False, APPLE)
+
+
 class IssuerVerifier:
     """토큰의 iss로 검증기만 고른다. iss를 지어내도 그 제공자의 서명 확인에서 떨어진다"""
 
@@ -86,19 +95,24 @@ class IssuerVerifier:
         from google.auth import jwt
 
         info = jwt.decode(id_token, verify=False)
-        return verify_kakao(id_token) if info.get("iss") == kakao_oidc.ISSUER else verify_google(id_token)
+        by = {kakao_oidc.ISSUER: verify_kakao, apple_id.ISSUER: verify_apple}
+        return by.get(str(info.get("iss")), verify_google)(id_token)
 
 
 class FakeVerifier:
-    """시험 전용: 'fake:<sub>:<email>'(Google) · 'fake-kakao:<sub>:<인증한 때(초)>'만 받는다. 운영에서는 쓰지 않는다"""
+    """시험 전용: 'fake:<sub>:<email>'(Google) · 'fake-kakao:<sub>:<인증한 때(초)>' · 'fake-apple:<sub>:'만
+    받는다. 운영에서는 쓰지 않는다"""
 
     def verify(self, id_token: str) -> Claims:
         parts = id_token.split(":", 2)
-        if len(parts) != 3 or parts[0] not in ("fake", "fake-kakao") or not parts[1]:
+        if len(parts) != 3 or parts[0] not in ("fake", "fake-kakao", "fake-apple") or not parts[1]:
             raise ValueError("가짜 토큰 형식")
         if parts[0] == "fake-kakao":
             _audiences(KAKAO)
             return Claims(parts[1], None, False, KAKAO, int(parts[2]) if parts[2] else None)
+        if parts[0] == "fake-apple":
+            _audiences(APPLE)
+            return Claims(parts[1], None, False, APPLE)
         _audiences(GOOGLE)
         return Claims(parts[1], parts[2] or None, True)
 
@@ -339,6 +353,8 @@ def hint_of(db: Session, person_id: str) -> str | None:
     ident = _identity_of_account(db, ap.account_id) if ap else None
     if ident is None:
         return None
+    if ident.provider == APPLE:
+        return "Apple"
     return "카카오" if ident.provider == KAKAO else (_open_hint(db, person_id, ident) or "가입함")
 
 
@@ -431,6 +447,22 @@ def unlink(db: Session, actor: Actor) -> dict:
         raise errors.fail(errors.IDN_FAMILY_LINKED)
     close(db, me, reason="user", device_id=actor.device_id)
     return {"linked": False}
+
+
+def apple_event(db: Session, payload: str) -> None:
+    """Apple 알림: 사람이 Apple 쪽에서 다나를 뺐거나 계정을 지웠다 → 다나 쪽 연결만 닫는다. 폰과 기록은 그대로다"""
+    try:
+        kind, sub = apple_id.event(payload, _audiences(APPLE))
+    except NotReadyError as e:
+        raise errors.fail(errors.IDN_OFF) from e
+    except Exception as e:  # noqa: BLE001 — 서명 · 형식 · 네트워크 모두 같은 답
+        raise errors.fail(errors.IDN_TOKEN_BAD) from e
+    if kind not in apple_id.GONE:
+        return
+    ident = _live_identity(db, subject_hash(Claims(sub, None, False, APPLE)))
+    ap = _live_link_of_account(db, ident.account_id) if ident else None
+    if ap is not None:
+        close(db, str(ap.person_id), reason="user")
 
 
 def people_required(actor: Actor) -> str:

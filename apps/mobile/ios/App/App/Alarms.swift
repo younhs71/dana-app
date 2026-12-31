@@ -187,11 +187,24 @@ final class PhoneRings: NSObject, RingPort, @unchecked Sendable {
         center.removeDeliveredNotifications(withIdentifiers: Array(ids))
     }
 
-    /// 앱을 보고 나갈 때: 본 것으로 치는 알림(밤 정리 · 진료 · 약 끝나기 전)을 거둔다. 답할 약의 알림은 둔다
+    /// 앱을 보고 나갈 때: 본 것으로 치는 알림(밤 정리 · 진료 · 약 끝나기 전 · 서버가 보낸 소식)을 거둔다. 답할 약의 알림은 둔다
     func seen() {
         center.getDeliveredNotifications { [center] all in
-            let ids = all.map(\.request.identifier).filter { $0.hasPrefix("night.") || $0.hasPrefix("care.") }
+            let ids = all.map(\.request).filter {
+                $0.trigger is UNPushNotificationTrigger || $0.identifier.hasPrefix("night.") || $0.identifier.hasPrefix("care.")
+            }.map(\.identifier)
             center.removeDeliveredNotifications(withIdentifiers: ids)
+        }
+    }
+
+    /// 알림을 누르면 갈 곳. 서버가 보낸 것은 t로 가른다(push.py). 새 소식은 앱만 연다
+    private static func target(_ info: [AnyHashable: Any]) -> String? {
+        switch info["t"] as? String {
+        case nil: info["open"] as? String ?? "room:me"
+        case "club": (info["id"] as? String).map { "club:\($0)" }
+        case "notice": "news"
+        case "support": "help"
+        default: nil
         }
     }
 
@@ -262,7 +275,7 @@ extension PhoneRings: UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         switch response.actionIdentifier {
         case "taken", "later": await Self.answer(info["doses"] as? [String] ?? [], response.actionIdentifier)
-        case UNNotificationDefaultActionIdentifier: await DanaPhone.go(info["open"] as? String ?? "room:me")
+        case UNNotificationDefaultActionIdentifier: if let target = Self.target(info) { await DanaPhone.go(target) }
         default: break
         }
     }

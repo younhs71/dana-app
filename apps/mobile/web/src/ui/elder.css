@@ -7,7 +7,7 @@
 :root[data-elder] .choice:not(.on),
 :root[data-elder] .chip:not(.on),
 :root[data-elder]
-  .btn:not(.primary, .accent, .warn, .ghost, .text, .google, .kakao, :disabled, [aria-disabled='true']) {
+  .btn:not(.primary, .accent, .warn, .ghost, .text, .google, .kakao, .apple, :disabled, [aria-disabled='true']) {
   border-color: var(--line-strong);
 }
 :root[data-elder] .tabs button {

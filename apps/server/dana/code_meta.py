@@ -158,7 +158,7 @@ _put(
         ("overseas", "국외 이전"),
         ("legal_rep", "법정대리인", "14세 미만"),
         ("share_guardian", "보호자와 나누기", "초대마다"),
-        ("account", "회원 가입", "Google · 카카오 계정 연결 동의 ⓪(OP5a)"),
+        ("account", "회원 가입", "Google · 카카오 · Apple 계정 연결 동의 ⓪(OP5a)"),
     ],
 )
 _put(
@@ -169,7 +169,14 @@ _put(
         ("request", "초대 부탁", "기록 없는 쪽이 요청"),
     ],
 )
-_put("invite.accepted_provider", [("google", "Google 계정"), ("kakao", "카카오", "받는 것은 회원 번호뿐(주소 없음)")])
+_put(
+    "invite.accepted_provider",
+    [
+        ("google", "Google 계정"),
+        ("kakao", "카카오", "받는 것은 회원 번호뿐(주소 없음)"),
+        ("apple", "Apple 계정", "아이폰만. 받는 것은 고유 번호뿐(주소 없음)"),
+    ],
+)
 _put(
     "invite.alert_mode",
     [

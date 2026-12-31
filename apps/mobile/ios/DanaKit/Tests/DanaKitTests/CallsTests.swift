@@ -76,4 +76,30 @@ final class CallsTests: XCTestCase {
         locked = false
         XCTAssertEqual(try call(c, "doses"), ["doses": []])
     }
+
+    /// IOS-PSH-01: 받기가 끝난 뒤 푸시 토큰을 한 번만 알린다
+    func testPushTokenGoesOnce() throws {
+        let me = "00000000-0000-4000-8000-000000000001"
+        let server = FakeServer()
+        server.answer = { _, path, _, _ in
+            switch path {
+            case "/v1/devices": (201, ["token": "t1"])
+            case "/v1/devices/push": (204, [:])
+            case "/v1/me": (200, ["person_id": .string(me), "device_id": "d1"])
+            default: (200, ["changes": [], "next": 1, "more": false])
+            }
+        }
+        let p = try Phone(server)
+        try p.dana.store.setMeta(Store.Meta.me, me)
+        XCTAssertTrue(p.dana.exchange())
+        let sent = { server.calls.filter { $0.path == "/v1/devices/push" }.map(\.body) }
+        XCTAssertEqual(sent(), [])
+        p.dana.pushToken = "ab12"
+        XCTAssertTrue(p.dana.exchange())
+        XCTAssertTrue(p.dana.exchange())
+        XCTAssertEqual(sent(), [["token": "apns:ab12"]])
+        p.dana.pushToken = "cd34"
+        XCTAssertTrue(p.dana.exchange())
+        XCTAssertEqual(sent().count, 2)
+    }
 }

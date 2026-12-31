@@ -19,7 +19,7 @@ final class DanaCorePlugin: CAPPlugin, CAPBridgedPlugin {
     } + [
         "appInfo", "restart", "webReady", "pendingLink", "shareText", "shareFile", "pdfFile", "speak", "unlock", "scanQr",
         "readImage", "askNano", "dropPhoto", "accountSignIn", "accountSilent", "accountSignOut", "kakaoSignIn", "kakaoReauth",
-        "kakaoUnlink", "requestAlarmPermission", "playRing", "lockAlarm", "leaveLock"
+        "kakaoUnlink", "appleSignIn", "requestAlarmPermission", "playRing", "lockAlarm", "leaveLock"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private let voice = AVSpeechSynthesizer()
@@ -42,7 +42,8 @@ final class DanaCorePlugin: CAPPlugin, CAPBridgedPlugin {
             var info: [String: Any] = [
                 "native": DanaPhone.shared.native, "web": DanaPhone.shared.updater.web, "bridge": Bridge.LEVEL,
                 "captureBlockDefault": false, "scanQr": DataScannerViewController.isSupported,
-                "account": Account.googleReady, "kakao": Account.kakaoReady, "kakaoReauth": Account.kakaoReady
+                "account": Account.googleReady, "kakao": Account.kakaoReady, "kakaoReauth": Account.kakaoReady,
+                "apple": Account.appleReady
             ]
             for has in [
                 "tts", "wipe", "lock", "share", "local", "shareText", "pdf", "update", "updateState", "lostGuard", "released",
@@ -201,6 +202,13 @@ final class DanaCorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func kakaoUnlink(_ call: CAPPluginCall) {
         DispatchQueue.main.async { Account.kakaoUnlink { call.resolve() } }
+    }
+
+    @objc func appleSignIn(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let window = self.bridge?.viewController?.view.window else { return call.resolve(Account.Outcome.error.json) }
+            Account.apple(on: window, nonce: call.getString("nonce")) { call.resolve($0.json) }
+        }
     }
 
     // MARK: 알람

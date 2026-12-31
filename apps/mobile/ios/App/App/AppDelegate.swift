@@ -10,7 +10,23 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Account.start()
         DanaPhone.shared.rings.start()
         Wake.start()
+        // 푸시 토큰은 앱을 켤 때마다 새로 받는다(IOS-PSH-01). 권한이 없는 빌드에서는 실패로 끝난다
+        application.registerForRemoteNotifications()
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        DanaPhone.shared.calls.push(token: token.map { String(format: "%02x", $0) }.joined())
+    }
+
+    /// '소식 있음' 신호: 받아 와서 알람과 알림을 고친다
+    func application(
+        _ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any],
+        fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        DanaPhone.shared.calls.front(first: false) {
+            DanaPhone.shared.calls.rearm { DispatchQueue.main.async { done(.newData) } }
+        }
     }
 
     /// 날이 바뀜 · 시간대 바뀜

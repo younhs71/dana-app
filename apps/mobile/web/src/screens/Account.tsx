@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import googleG from '../assets/google_g.svg'
+import appleLogo from '../assets/apple_logo.svg'
 import kakaoTalk from '../assets/kakao_talk.svg'
 import { arrive } from '../app/arrive'
 import { join } from '../app/join'
@@ -17,6 +18,7 @@ import {
   type AccountStatus,
   type FoundRecord,
   type Provider,
+  PROVIDER_WORD,
 } from '../data/account'
 import { consentPause } from '../data/consentState'
 import { failMessage, NeedNetwork } from '../data/people'
@@ -60,7 +62,7 @@ export async function takeOver(app: App, rec: FoundRecord, again?: () => Promise
  */
 export function KeepHere(props: { rec: FoundRecord; onKeep: () => unknown; onCancel: () => void }) {
   const [err, setErr] = useState('')
-  const by = props.rec.provider === 'kakao' ? '카카오' : 'Google'
+  const by = PROVIDER_WORD[props.rec.provider ?? 'google']
   return (
     <Screen
       className="intro"
@@ -181,10 +183,10 @@ export function AccountSheet(props: {
             data-testid="AC2-other"
             onClick={async () => {
               setTaken(null)
-              // 카카오는 다시 물어도 같은 카카오톡 계정이라, 두 버튼이 있는 앞 화면에서 고르게 한다
-              if (providerOf(taken.token) === 'kakao') return
+              // 카카오 · Apple은 다시 물어도 같은 계정이라, 두 버튼이 있는 앞 화면에서 고르게 한다
+              if (providerOf(taken.token) !== 'google') return
               await app.account.forget()
-              if (!(await app.account.kakao())) await signUp('google')
+              if (!(await app.account.kakao()) && !(await app.account.apple())) await signUp('google')
             }}
           >
             다른 계정 고르기
@@ -261,7 +263,7 @@ export function accountLine(s: AccountStatus | null, failed = false): string {
   if (!s) return failed ? '지금은 확인할 수 없어요' : '확인하는 중…'
   if (!s.linked) return '가입해 두면 폰을 바꿔도 기록이 남아요'
   const last = lastSynced()
-  const on = `${s.provider === 'kakao' ? '카카오' : 'Google'} 연결됨`
+  const on = `${PROVIDER_WORD[s.provider ?? 'google']} 연결됨`
   return last ? `${on} · 마지막 저장 ${dayTime(last)}` : on
 }
 
@@ -276,14 +278,14 @@ export function AccountScreen(props: { onBack: () => void }) {
   )
   const last = lastSynced()
   const off = family || !status?.linked
-  const kakao = status?.provider === 'kakao'
-  const by = kakao ? '카카오' : 'Google'
+  const provider = status?.provider ?? 'google'
+  const by = PROVIDER_WORD[provider]
   return (
     <Screen id="X7g" title="계정" onBack={props.onBack}>
       <div className="card row">
-        {kakao ? (
-          <span className="kakao-mark" aria-hidden>
-            <img src={kakaoTalk} alt="" />
+        {provider !== 'google' ? (
+          <span className={`kakao-mark ${provider}`} aria-hidden>
+            <img src={provider === 'apple' ? appleLogo : kakaoTalk} alt="" />
           </span>
         ) : (
           <img className="google-g" src={googleG} alt="" aria-hidden />
@@ -294,7 +296,10 @@ export function AccountScreen(props: { onBack: () => void }) {
           </div>
           {status?.linked && (
             <div className="meta" data-testid="X7g-who">
-              {[!kakao && status.email_hint, status.linked_at && `${monthDay(localDay(status.linked_at))} 연결`]
+              {[
+                provider === 'google' && status.email_hint,
+                status.linked_at && `${monthDay(localDay(status.linked_at))} 연결`,
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </div>
