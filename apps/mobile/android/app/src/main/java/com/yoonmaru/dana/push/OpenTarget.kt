@@ -9,6 +9,8 @@ import androidx.core.app.NotificationCompat
 import com.yoonmaru.dana.LocalPrefs
 import com.yoonmaru.dana.MainActivity
 import com.yoonmaru.dana.db.DanaDb
+import com.yoonmaru.dana.dose.DoseNotifier
+import com.yoonmaru.dana.dose.NightClose
 import com.yoonmaru.dana.sync.LocalStore
 
 /**
@@ -63,8 +65,16 @@ object OpenTarget {
         for (n in marked) {
             val target = n.notification.extras.getString(EXTRA) ?: continue
             val at = n.notification.extras.getLong(EXTRA_AT)
-            if (isRead(at, seen.getOrPut(target) { seenAt(context, d, target) })) nm.cancel(n.tag, n.id)
+            val read = isRead(at, seen.getOrPut(target) { seenAt(context, d, target) })
+            if (read || (n.id == DoseNotifier.NIGHT_ID && nightDone(d, at))) nm.cancel(n.tag, n.id)
         }
+    }
+
+    /** 밤 정리 알림이 온 날의 기록을 그새 다 적었거나, 이 폰이 더는 정리할 사람이 없으면 거둔다 */
+    private fun nightDone(d: DanaDb, at: Long): Boolean {
+        val night = NightClose(d)
+        val who = night.subject() ?: return true
+        return !night.left(who, at).due
     }
 
     fun seenAt(context: Context, d: DanaDb, target: String): Long? {

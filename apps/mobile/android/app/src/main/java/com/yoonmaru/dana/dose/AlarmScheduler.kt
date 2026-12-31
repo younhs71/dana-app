@@ -346,7 +346,8 @@ object AlarmScheduler {
         val (on, at) = d.db.query("SELECT night_close_on, night_close_time FROM device_setting LIMIT 1").use {
             if (it.moveToFirst()) (it.getLong(0) != 0L) to (it.getString(1) ?: "22:00") else true to "22:00"
         }
-        if (!on) return
+        // 껐거나 이 폰이 울릴 사람이 없으면(아이 폰 · 보기만 하는 보호자) 걸어 둔 것도 거둔다
+        if (!on || NightClose(d).subject() == null) return cancel(context, am, NIGHT_CODE)
         val time = java.time.LocalTime.parse(at)
         var day = LocalDate.now(zone)
         if (!java.time.LocalTime.now(zone).isBefore(time)) day = day.plusDays(1)
