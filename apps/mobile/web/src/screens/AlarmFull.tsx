@@ -39,7 +39,7 @@ function AlarmFor(props: { dose: Dose; elder: boolean; onClose: () => void }) {
       partsOf(dose).map((d) => d.scheduleId),
     ).map((r) => r.meal),
   )
-  // 같은 시각 두 처방의 식전 · 식후가 다르면 한쪽 말만 적지 않는다(R-1230-02)
+  // 같은 시각 두 처방의 식전 · 식후가 다르면 한쪽 말만 적지 않는다(D-1231-03)
   const at = meals.size === 1 ? [...meals][0] : null
   const meal = at === 'after' ? '식후' : at === 'before' ? '식전' : at === 'between' ? '식간' : ''
   // 미룬 약이 다시 울릴 때 상태는 아직 '미룸'이다 → 이 화면에서 새로 미룬 것만 답한 것으로 본다(D-1226-60)

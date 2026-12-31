@@ -103,7 +103,7 @@ const noRecordDose = (m: Row): string | null => {
 }
 
 /**
- * 희성님 12/31(R-1230-02와 함께): 그 약을 적었으면(먹었어요 · 안 먹어요) '기록이 아직 없어요'(S7)는 치운다.
+ * R-1230-02(희성님 12/31): 그 약을 적었으면(먹었어요 · 안 먹어요) '기록이 아직 없어요'(S7)는 치운다.
  * 줄은 지우지 않고 보이지 않게만 한다 — 기록을 되돌리면 다시 보인다
  */
 export function withoutDoneNews(msgs: Row[], occurrences: Row[]): Row[] {

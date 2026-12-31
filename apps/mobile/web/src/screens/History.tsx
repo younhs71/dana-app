@@ -60,7 +60,7 @@ export function useDayDoses(person: string, r: Range): DayDose[] | null {
           o.total++
           if (blank(x)) o.none++
         }
-        // R-1230-02: 묶음별 수는 처방대로, 하루 수는 화면의 회차처럼 같은 시각을 한 번으로
+        // D-1231-03: 묶음별 수는 처방대로, 하루 수는 화면의 회차처럼 같은 시각을 한 번으로
         const once = joinDoses(came)
         days.push({
           bundles,

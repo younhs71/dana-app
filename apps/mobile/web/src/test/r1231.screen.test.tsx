@@ -19,7 +19,7 @@ import { renderWith, type Ctx } from './render'
 import { selfCtx } from './scenarioKit'
 import { room } from './scenarioH.kit'
 
-/** 희성님 12/31 결함: 지난 답 사라짐(D-1231-01) · 고마움 줄(D-1231-02) · 같은 시각 두 처방(R-1230-02) · 적은 뒤 소식. 이름은 지어낸 것 */
+/** 희성님 12/31 결함: 지난 답 사라짐(D-1231-01) · 고마움 줄(D-1231-02) · 같은 시각 두 처방(D-1231-03) · 적은 뒤 소식(R-1230-02). 이름은 지어낸 것 */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const tap = async (el: HTMLElement) => {
   fireEvent.click(el)
@@ -118,7 +118,7 @@ describe('D-1231-01 지난 날의 답이 방에 남는다', () => {
   })
 })
 
-describe('R-1230-02 같은 시각 두 처방은 한 번만 묻는다', () => {
+describe('D-1231-03 같은 시각 두 처방은 한 번만 묻는다', () => {
   async function two() {
     const { ctx, me } = await selfCtx()
     const a = await rx(ctx, me, ['A약', 'B약'])

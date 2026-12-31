@@ -22,7 +22,7 @@ const NONE: Dose[] = []
 /** 약이 있는지 아직 모르는가: 못 읽었거나, 이어 쓴 기록을 받는 중이라 비어 있다. 이때 '약이 없어요' · 0/0으로 말하지 않는다 */
 export const dosesUnknown = (doses: Dose[]) => doses === UNREAD || (doses.length === 0 && movePending())
 
-/** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시. 같은 시각의 회차는 하나로(R-1230-02) */
+/** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시. 같은 시각의 회차는 하나로(D-1231-03) */
 export function useDoses(date?: string): Dose[] {
   const { store, person, tick } = useApp()
   const [doses, setDoses] = useState<Dose[]>(UNREAD)

@@ -142,7 +142,7 @@ describe('R13 회신', () => {
     const row = screen.getByText('오늘도 힘내').closest('.msg-row')
     expect(row?.querySelector('.stamp')?.textContent).toBe('9:05')
   })
-  // R-1230-02(12/31)부터 같은 시각은 한 회차로 묻는다 → 이름은 한쪽만 답해 둘로 보일 때 붙는다
+  // D-1231-03(12/31)부터 같은 시각은 한 회차로 묻는다 → 이름은 한쪽만 답해 둘로 보일 때 붙는다
   it('I-050: 같은 때 묶음 둘 중 하나만 답했으면 제목 뒤에 묶음 이름, 아니면 그대로', async () => {
     const { ctx, me } = await mom()
     await bundleAt(ctx, me, '비타민', 'Vita')

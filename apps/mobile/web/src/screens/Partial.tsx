@@ -14,7 +14,7 @@ import { Check, Sheet } from '../ui/kit'
  * 회차는 '먹었어요'(taken) + 고르지 않은 약마다 예외 줄(dose_exception, not_taken).
  * 모두 끄면 '안 먹어요', 모두 켜면 '먹었어요'와 같다. 아이 폰(K2)은 묶음 통째 그대로.
  */
-/** doseIds: 그 약이 든 회차들(같은 시각 두 처방을 한 회차로 보일 때, R-1230-02) */
+/** doseIds: 그 약이 든 회차들(같은 시각 두 처방을 한 회차로 보일 때, D-1231-03) */
 export type DoseMed = { id: string; name: string; doseIds?: string[] }
 
 /** 그 회차에 든 약 이름들 */
