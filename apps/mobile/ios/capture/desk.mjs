@@ -13,7 +13,12 @@ const { chromium } = createRequire(new URL('../../web/package.json', import.meta
 const { DESK_WEB, DESK_PHONE, DESK_SERVER } = process.env
 if (!DESK_WEB || !DESK_PHONE || !DESK_SERVER) throw new Error('DESK_WEB · DESK_PHONE · DESK_SERVER가 필요해요')
 const at = (path) => fileURLToPath(new URL(path, import.meta.url))
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
+const TYPE = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+}
 createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
   const file = join(DESK_WEB, path === '/' ? 'index.html' : path)
@@ -58,20 +63,34 @@ const context = await browser.newContext({
 export const page = await context.newPage()
 const names = await start()
 await page.exposeFunction('__phone', ask)
+let link = null // 누른 초대 링크. 앱처럼 한 번만 준다
+await page.exposeFunction('__link', () => {
+  const token = link
+  link = null
+  return { token }
+})
 await page.addInitScript((names) => {
   window.webkit = { messageHandlers: { bridge: { postMessage() {} } } }
   const has = 'wipe lock share local shareText pdf update updateState lostGuard released twoStep readImage'.split(' ')
-  const info = { native: 1, web: 0, bridge: 5, ...Object.fromEntries(has.map((k) => [k, true])) }
+  const info = {
+    native: 1,
+    web: 0,
+    bridge: 5,
+    ...Object.fromEntries(has.map((k) => [k, true])),
+  }
   const DanaCore = {
     appInfo: async () => info,
     webReady: async () => undefined,
-    pendingLink: async () => ({ token: null }),
+    pendingLink: () => window.__link(),
     lockAlarm: async () => ({ occurrenceId: null }),
     alarmStatus: async () => ({ notifications: false, exactAlarm: false }),
     requestAlarmPermission: async () => undefined,
   }
   // 아이폰 앱이 화면에 심어 주는 것과 같은 자리(Capacitor JSExport)
-  const methods = [...Object.keys(DanaCore), ...names].map((name) => ({ name, rtype: 'promise' }))
+  const methods = [...Object.keys(DanaCore), ...names].map((name) => ({
+    name,
+    rtype: 'promise',
+  }))
   window.Capacitor = {
     PluginHeaders: [{ name: 'DanaCore', methods }],
     nativePromise: async (_, name, args) => {
@@ -83,13 +102,19 @@ await page.addInitScript((names) => {
   }
 }, names)
 
-/** 앱을 켠다(켜져 있으면 껐다 켠다) */
-export async function relaunch() {
+/** 앱을 켠다(켜져 있으면 껐다 켠다). token: 꺼진 앱을 초대 링크로 켠다 */
+export async function relaunch(token = null) {
+  link = token
   if (page.url() !== 'about:blank') {
     phone.kill()
     await start()
   }
   await page.goto('http://localhost:4199/')
+}
+/** 켜진 앱에서 초대 링크를 누른다 */
+export const openLink = (token) => {
+  link = token
+  return page.evaluate(() => void window.dispatchEvent(new Event('danaLink')))
 }
 export const close = async () => {
   phone.kill()

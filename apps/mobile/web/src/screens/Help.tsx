@@ -2,6 +2,7 @@
  * 도움·문의(FR-COM-004~008, B4 v0.82 X10 · X11 · X11a · X12 · X12a · X12b · X13 · X13a).
  * 아이 폰(K)에는 없다. 문의 · 신고는 운영팀과 1:1(내 것만), 사용자끼리 공개 게시판은 없다(Q-44).
  */
+import { phoneWords } from '../ui/phoneWords'
 import { useSeen } from '../app/openTarget'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useApp, useRows } from '../app/context'
@@ -662,7 +663,7 @@ export function useAppVersion(): { app: string | null; web: string | null } {
       .then((i) =>
         setV({
           app: `앱 ${i.native} · 화면 ${i.web}`,
-          web: COMMIT ? (i.web ? `web ${COMMIT}` : `APK 안 ${COMMIT}`) : null,
+          web: COMMIT ? (i.web ? `web ${COMMIT}` : `${phoneWords().inApp} ${COMMIT}`) : null,
         }),
       )
       .catch(() => undefined)

@@ -293,4 +293,44 @@ final class StoreTests: XCTestCase {
             ["2026-01-01-true", "2026-12-30-true", "2026-12-30-false"]
         )
     }
+
+    // MARK: 새로 챙기게 된 사람 받기
+
+    /// 처음 받기가 끊기면 다음에 이어서 받는다(앱을 껐다 켜도). 다 받은 뒤에는 다시 받지 않는다
+    func testNewcomerPullResumesAfterCut() throws {
+        let p = try joined()
+        var cut = true
+        let more: [String: JSON] = [
+            "version": 1, "seq": 1, "created_at": "2026-12-31T01:00:00Z", "updated_at": "2026-12-31T01:00:00Z",
+            "updated_by": "p2", "updated_device": "d2"
+        ]
+        func made(_ table: String, _ row: [String: JSON]) -> JSON {
+            ["table": .string(table), "row": .object(more.merging(row) { $1 })]
+        }
+        func visit(_ id: String) -> JSON { row(id, "병원", ["person_id": "p2"]) }
+        let link = made("care_link", ["id": "l1", "guardian_id": "p1", "person_id": "p2", "permission": "manage", "sort_order": 0])
+        let kid = made("person", [
+            "id": "p2", "display_name": "하늘이", "relation": "self", "phone_kind": "child", "severity_scale": "face",
+            "large_text": false, "theme": "light", "motion": "on", "time_zone": "Asia/Seoul", "created_by": "p2"
+        ])
+        server.answer = { _, path, _, _ in
+            if path == "/v1/me" { return (200, ["person_id": "p1", "device_id": "d1"]) }
+            if path.contains("person_id=p2") {
+                if path.contains("since=0&") { return (200, ["changes": [visit("v1")], "next": 3, "more": true]) }
+                return cut ? (503, [:]) : (200, ["changes": [visit("v2")], "next": 9, "more": false])
+            }
+            return (200, ["changes": path.contains("since=7&") ? [kid, link] : [], "next": 10, "more": false])
+        }
+        XCTAssertFalse(try p.dana.engine.runOnce())
+        XCTAssertEqual(try p.select("visit").count, 1)
+        cut = false
+        server.calls = []
+        let again = try Phone(server, dir: p.dir, vault: p.vault)
+        XCTAssertTrue(try again.dana.engine.runOnce())
+        XCTAssertEqual(try again.select("visit").count, 2)
+        XCTAssertEqual(server.calls.map(\.path).filter { $0.contains("person_id=p2") }.count, 1) // 받은 데부터
+        server.calls = []
+        XCTAssertTrue(try again.dana.engine.runOnce())
+        XCTAssertFalse(server.calls.contains { $0.path.contains("person_id=p2") })
+    }
 }

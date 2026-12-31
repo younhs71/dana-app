@@ -177,7 +177,8 @@ final class RulesTests: XCTestCase {
     func testDeepLink() {
         let t = "abcdefghijklmnop_-12"
         XCTAssertEqual(DeepLink.token(URL(string: "https://dana.yoonmaru.com/i/\(t)")!), t)
-        for bad in ["http://dana.yoonmaru.com/i/\(t)", "https://evil.example/i/\(t)", "https://dana.yoonmaru.com/i/short"] {
+        XCTAssertEqual(DeepLink.token(URL(string: "dana://i/\(t)")!), t)
+        for bad in ["dana://x/\(t)", "dana://i/short", "dana://i/\(t)/more", "http://dana.yoonmaru.com/i/\(t)", "https://evil.example/i/\(t)", "https://dana.yoonmaru.com/i/short"] {
             XCTAssertNil(DeepLink.token(URL(string: bad)!))
         }
     }

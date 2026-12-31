@@ -16,6 +16,8 @@ import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
 import { AccountSheet } from './Account'
 import { Received, type AccountAsk } from './Invited'
 import { LineIcon } from '../ui/icons'
+import { phoneWords } from '../ui/phoneWords'
+import { KID_ON_IPHONE, KidOnIphone } from './KidOnIphone'
 
 /** F2 관계 칩. '직접 적기'를 고르면 칸이 열린다 */
 const F2_RELS = ['엄마', '아빠', '배우자', '형제', '직접 적기']
@@ -27,13 +29,14 @@ export function KakaoNext(props: {
   focus?: string
   onClick: () => Promise<unknown>
 }) {
+  const invite = phoneWords().invite
   const onlyAgree = props.why === '④에 동의해 주세요'
   return (
     <Next
       testid="kakao"
       className={onlyAgree ? 'btn primary why-in' : undefined}
       icon={<LineIcon name="chat" />}
-      label={onlyAgree ? '카카오톡으로 초대 · ④에 동의하면 켜져요' : '카카오톡으로 초대'}
+      label={onlyAgree ? `${invite} · ④에 동의하면 켜져요` : invite}
       ask={!onlyAgree && !props.why?.includes('동의')}
       disabled={Boolean(props.why)}
       why={onlyAgree ? undefined : props.why}
@@ -402,6 +405,7 @@ export function InviteAccept(props: {
   const [busy, setBusy] = useState(false)
   // OGL: 받아들이기 전에 누가 불렀는지 · 관계 · 할 수 있는 일을 보여 준다(D-758-06)
   const [open, setOpen] = useState<{ key: InviteKey; inv: InvitePreview } | null>(null)
+  const [kid, setKid] = useState(false)
   const { invites } = app
   const waiting = useRef(props.onWaiting)
   waiting.current = props.onWaiting
@@ -416,8 +420,9 @@ export function InviteAccept(props: {
         else setOpen({ key, inv })
         return inv
       } catch (e) {
-        if (live())
-          setError(e instanceof InviteError ? e.message : failMessage(e, '초대를 열지 못했어요. 다시 눌러 주세요'))
+        if (!live()) return null
+        if (e instanceof InviteError && e.code === KID_ON_IPHONE) setKid(true)
+        else setError(e instanceof InviteError ? e.message : failMessage(e, '초대를 열지 못했어요. 다시 눌러 주세요'))
         return null
       }
     },
@@ -465,6 +470,15 @@ export function InviteAccept(props: {
     if (inv?.at_once) await join(key)
   }
 
+  if (kid)
+    return (
+      <KidOnIphone
+        onBack={() => {
+          setKid(false)
+          if (link) props.onBack()
+        }}
+      />
+    )
   if (open && !open.inv.at_once)
     return (
       <Received

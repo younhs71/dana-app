@@ -159,6 +159,7 @@ def claim(
         if code is not None:
             people._count_fail(db, device, now)
         raise errors.fail(errors.TRANSFER_NOT_FOUND, db=db)
+    people.refuse_kid_on_iphone(db, device, str(t.person_id))
     if moves.needs_ask(db, t):
         if not can_wait:  # 묻고 기다리는 화면이 없는 옛 앱
             raise errors.fail(errors.UPDATE_REQUIRED)

@@ -153,8 +153,10 @@ public enum LocalPrefs {
 /// 초대 링크 https://dana.yoonmaru.com/i/{토큰}으로 열렸을 때의 토큰(DeepLink.kt)
 public enum DeepLink {
     public static func token(_ url: URL) -> String? {
-        guard url.scheme == "https", url.host == "dana.yoonmaru.com" else { return nil }
-        let seg = url.path.split(separator: "/").map(String.init)
+        // dana://i/<토큰>: 초대 쪽의 [다나 앱에서 초대 열기](카카오톡 · 사파리 안에서는 https 링크가 앱을 바로 열지 않는다)
+        let ours = url.scheme == "dana"
+        guard ours || (url.scheme == "https" && url.host == "dana.yoonmaru.com") else { return nil }
+        let seg = ((ours ? [url.host ?? ""] : []) + url.path.split(separator: "/").map(String.init))
         guard seg.count == 2, seg[0] == "i",
               seg[1].range(of: "^[A-Za-z0-9_-]{16,128}$", options: .regularExpression) != nil else { return nil }
         return seg[1]

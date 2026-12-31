@@ -15,6 +15,7 @@ import {
   TransferError,
   type TransferTicket,
 } from '../data/transfers'
+import { KID_ON_IPHONE, KidOnIphone } from './KidOnIphone'
 import { Ask, CodeInput, QrBox, ScanButton } from '../ui/intro'
 import { Next, Screen, TestScope } from '../ui/kit'
 import { setting, useFill } from '../data/settings'
@@ -43,6 +44,7 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(props.note ?? '')
   const [wait, setWait] = useState(moveWait) // 이전 폰의 허락을 기다리는 옮기기(앱을 다시 켜도 이어서)
+  const [kid, setKid] = useState(false)
   const [short, setShort] = useState(false) // 번호가 모자란 채 [옮겨오기]를 누름
   const [lockedUntil, setLockedUntil] = useState(0)
   const locked = lockedUntil > Date.now()
@@ -68,12 +70,14 @@ export function MoveIn(props: { onBack: () => void; noOld: () => void; onDone: (
       await arrive(app, out)
       props.onDone()
     } catch (e) {
+      if (e instanceof TransferError && e.code === KID_ON_IPHONE) return setKid(true)
       if (isLocked(e)) setLockedUntil(Date.now() + lockMs())
       setErr(e instanceof TransferError ? e.message : failMessage(e, '옮겨 오지 못했어요. 다시 눌러 주세요'))
     } finally {
       setBusy(false)
     }
   }
+  if (kid) return <KidOnIphone onBack={() => setKid(false)} />
   if (wait)
     return (
       <MoveWait

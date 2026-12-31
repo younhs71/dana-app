@@ -176,7 +176,19 @@ def alert_defaults(db: Session, actor: Actor, person_id: str, guardian_id: str) 
             )
 
 
+def refuse_kid_on_iphone(db: Session, device: Device, person_id: str) -> None:
+    """API-IOS-07: 아이폰에는 아이 화면과 약 알람이 없다. 잇거나 옮기기 '전'에 멈춘다(쓰던 폰은 그대로 울린다)"""
+    if device.platform != "ios":
+        return
+    p = TABLES["person"]
+    with bypass(db):
+        kind = db.execute(sa.select(p.c.phone_kind).where(p.c.id == person_id)).scalar()
+    if kind == "child":
+        raise errors.fail(errors.KID_ON_IPHONE)
+
+
 def attach_device(db: Session, device: Device, person_id: str, role: str) -> None:
+    refuse_kid_on_iphone(db, device, person_id)
     device.person_id = person_id
     device.role = role
     ds = TABLES["device_setting"]

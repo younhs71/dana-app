@@ -231,7 +231,6 @@ public final class SyncEngine: @unchecked Sendable {
 
     private func pull() throws -> Bool {
         var since = try db.query("SELECT last_seq FROM sync_cursor WHERE scope = 'all'").first?[0].int ?? 0
-        var newcomers: Set<String> = []
         var gone: Set<String> = []
         let me = try store.me
         while true {
@@ -242,9 +241,10 @@ public final class SyncEngine: @unchecked Sendable {
                 if !row.missing("deleted_at") {
                     // 가족에서 빠졌거나 그 사람 기록을 지웠다: 사본을 지운다(다시 이어지면 처음부터 받는다)
                     if pid != me { gone.insert(pid) }
+                    try owe(pid, nil)
                 } else {
                     gone.remove(pid)
-                    if !known.contains(pid) { newcomers.insert(pid) }
+                    if !known.contains(pid) { try owe(pid, 0) }
                 }
             }
             since = next
@@ -255,16 +255,29 @@ public final class SyncEngine: @unchecked Sendable {
             if page["more"]?.bool != true { break }
         }
         for p in gone { try store.forget(person: p) }
-        for p in newcomers.subtracting(gone) {
-            var s: Int64 = 0
+        for (p, from) in try owed {
+            guard var s = from.int64 else { continue }
             while true {
                 guard let page = fetch(s, p), let next = page["next"]?.int64 else { return false }
                 try applyPage(page) { _, _ in }
+                let more = page["more"]?.bool == true
+                try owe(p, more ? next : nil)
+                if !more { break }
                 s = next
-                if page["more"]?.bool != true { break }
             }
         }
         return true
+    }
+
+    /// 새로 챙기게 된 사람 가운데 아직 다 못 받은 사람 → 받은 데까지. 폰에 적어 두어, 인터넷이 끊기거나 앱이 꺼져도 이어서 받는다
+    private var owed: [String: JSON] { get throws { JSON.lenient(try store.meta(Self.owedKey) ?? "").object ?? [:] } }
+    private static let owedKey = "pull_owed"
+
+    private func owe(_ person: String, _ seq: Int64?) throws {
+        var all = try owed
+        if all[person] == nil && seq == nil { return }
+        all[person] = seq.map(JSON.int)
+        try store.setMeta(Self.owedKey, all.isEmpty ? nil : JSON.object(all).text)
     }
 
     private func fetch(_ since: Int64, _ person: String?) -> JSON? {
@@ -274,7 +287,7 @@ public final class SyncEngine: @unchecked Sendable {
         return r.status == 200 ? try? JSON.parse(r.body) : nil
     }
 
-    private func applyPage(_ page: JSON, _ seen: (String, JSON) -> Void) throws {
+    private func applyPage(_ page: JSON, _ seen: (String, JSON) throws -> Void) throws {
         guard let changes = page["changes"]?.array else { throw DanaError("받은 것을 읽을 수 없어요") }
         try db.transaction {
             // 쓰기를 막은 뒤에 읽는다: 그 사이 폰에서 적은 줄을 서버의 옛 값으로 덮지 않게
@@ -283,7 +296,7 @@ public final class SyncEngine: @unchecked Sendable {
                 guard let table = change["table"]?.string, let row = change["row"], let id = row["id"]?.string else {
                     throw DanaError("받은 줄을 읽을 수 없어요")
                 }
-                seen(table, row)
+                try seen(table, row)
                 if !waiting.contains(id) { try store.put(table, row) }
             }
         }

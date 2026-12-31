@@ -216,6 +216,8 @@ export function hasPrivateWord(text: string, words: string[]): boolean {
 export function deviceFromUa(ua: string): { model: string | null; os: string | null } {
   const m = /Android ([\d.]+);\s*([^;)]+?)(?: Build|\)|;)/.exec(ua)
   if (m) return { os: `Android ${m[1]}`, model: m[2].trim() }
+  // 아이폰의 판은 화면이 못 본다(웹뷰가 옛 판으로 적는다). 기종과 판은 앱 머리글로 서버가 안다
+  if (/iPhone/.test(ua)) return { os: 'iOS', model: 'iPhone' }
   const a = /Android ([\d.]+)/.exec(ua)
   return { os: a ? `Android ${a[1]}` : null, model: null }
 }

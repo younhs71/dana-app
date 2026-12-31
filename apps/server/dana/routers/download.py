@@ -63,6 +63,10 @@ def in_kakao(ua: str) -> bool:
     return "kakaotalk" in (ua or "").lower()
 
 
+def is_iphone(ua: str) -> bool:
+    return bool(re.search(r"iPhone|iPad|iPod", ua or ""))
+
+
 def kakao_notice(path: str, cls: str = "confirm-box", style: str = "") -> str:
     """카톡 인앱 브라우저 안내. 카톡 ⋮ 메뉴는 오른쪽 아래. 자동으로 외부 브라우저 열기를 한 번 시도하고,
     안 되면 '크롬으로 열기' 버튼(intent)과 바른 위치 안내를 보여 준다"""
@@ -129,12 +133,14 @@ def render(rel: AppRelease | None, ua: str, version_hint: str = "") -> str:
     if rel is None:  # W-DL3
         main = """<section class="notice-box"><b>지금 새 판을 준비하고 있어요</b>잠시 뒤 다시 와 주세요.</section>"""
         return _page("다나 · 준비 중", main + _foot(None))
-    kakao = kakao_notice("/download") if in_kakao(ua) else ""
+    kakao = kakao_notice("/download") if in_kakao(ua) and not is_iphone(ua) else ""
     meta = f"판 {e(rel.version_name)} · 약 {_mb(rel.size)} MB · Android {MIN_ANDROID} 이상"
     if phone_kind(ua, version_hint) == "old":  # W-DL2
+        # 아이폰에는 APK를 깔 수 없어 '그래도 받기'를 두지 않는다(APP-IOS-06)
+        anyway = "" if is_iphone(ua) else '<a class="link small" href="/download/apk">그래도 받기</a>'
         get = f"""<section class="dl-get"><div class="notice-box"><b>이 폰에서는 아직 다나를 쓸 수 없어요</b>
 Android {MIN_ANDROID} 이상에서 쓸 수 있어요. 아이폰은 준비 중이에요.</div>
-<a class="link small" href="/download/apk">그래도 받기</a><p class="dl-meta">{meta}</p></section>"""
+{anyway}<p class="dl-meta">{meta}</p></section>"""
     else:  # W-DL1
         get = f"""<section class="dl-get"><a class="btn l primary" href="/download/apk">다나 앱 받기</a>
 <p class="dl-meta">{meta}</p></section>"""

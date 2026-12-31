@@ -2,3 +2,4 @@
 App/Info.plist
 App/public/
 App/capacitor.config.json
+App/Dana.entitlements

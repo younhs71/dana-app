@@ -219,7 +219,10 @@ def renew_invite_code(
 def _find(db: Session, device: Device, body: KeyIn) -> Any:
     if not body.link_token and not body.code:
         raise errors.fail(errors.INVALID_REQUEST)
-    return people.find_invite(db, device, link_token=body.link_token, code=body.code, expect=body.expect)
+    row = people.find_invite(db, device, link_token=body.link_token, code=body.code, expect=body.expect)
+    if row.role == "patient_phone":
+        people.refuse_kid_on_iphone(db, device, str(row.person_id))
+    return row
 
 
 @router.post("/invites/preview")

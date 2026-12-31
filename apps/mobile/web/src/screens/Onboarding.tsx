@@ -39,6 +39,7 @@ import { josa, ro } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
 import { useFill, useSetting } from '../data/settings'
+import { phoneWords } from '../ui/phoneWords'
 import { LineIcon } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
 import { JoinConsent, OnceNote, SignUpButtons, useKakao } from '../ui/JoinConsent'
@@ -2085,7 +2086,7 @@ export function Onboarding(props: {
             <Choice
               on={kidWay === 'link'}
               color="link"
-              title="카카오톡으로 보내기"
+              title={phoneWords().sendLink}
               testid="share"
               sub={`${name} 폰에서 링크를 눌러요`}
               onClick={async () => {
