@@ -100,6 +100,27 @@ describe('D-1231-01 지난 날의 답이 방에 남는다', () => {
       expect(count(/기록이 아직 없어요/)).toBe(0)
     })
 
+  it('지난 날 아픈 곳을 오늘 적어도 날짜 줄이 섞이지 않는다', async () => {
+    const { ctx, me } = await selfCtx()
+    const pain = (place_name: string, date: string) =>
+      ctx.store.write('symptom_record', {
+        id: newId(),
+        person_id: me,
+        place_name,
+        severity: 2,
+        started_at: new Date(`${date}T08:00:00`).toISOString(),
+        local_date: date,
+        created_at: new Date().toISOString(),
+      })
+    await pain('머리', '2026-12-07')
+    await pain('배', '2026-12-05')
+    await pain('목', '2026-12-06')
+    renderWith(room(), ctx, me, me)
+    await settle()
+    const days = [...document.querySelectorAll('.day-line')].map((e) => e.textContent)
+    expect(days).toEqual(['12월 5일', '12월 6일', '오늘 12월 7일'])
+  })
+
   it('아이 방(보호자 폰)과 아이 폰에도 어제 답이 남는다', async () => {
     const { ctx, me } = await selfCtx(2017)
     await rx(ctx, me, ['A약'])

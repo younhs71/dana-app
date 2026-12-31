@@ -675,9 +675,12 @@ export function ChatRoom(props: {
   for (const r of symptoms) {
     // 사진 · 영상이 이 폰에 없고 다른 사람이 남긴 말이 있으면 '○○ 폰에 있어요'
     const note = allMsgs.find((m) => isMediaNote(m) && mediaNoteRecord(m) === r.id && m.sender_id !== app.me)
+    // 지난 날 것을 나중에 적었으면 그날 아팠던 때 자리에(날짜 줄이 뒤섞이지 않게)
+    const day = symptomDay(r)
+    const late = day < todayIso() && localDay(r.created_at) !== day
     items.push({
-      at: Date.parse(String(r.created_at ?? '')) || 0,
-      day: symptomDay(r),
+      at: Date.parse(String((late ? r.started_at : r.created_at) ?? '')) || 0,
+      day,
       key: `sym-${r.id}`,
       node: (
         <>
