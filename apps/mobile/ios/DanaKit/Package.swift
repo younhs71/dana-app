@@ -9,7 +9,9 @@ let outside: [Package.Dependency] = [
 ]
 let engine: [Target.Dependency] = ["CSQLCipher", "CZlib", .product(name: "Crypto", package: "swift-crypto")]
 let engineTargets: [Target] = [
-    .systemLibrary(name: "CSQLCipher", pkgConfig: "sqlcipher", providers: [.apt(["libsqlcipher-dev"])])
+    .systemLibrary(name: "CSQLCipher", pkgConfig: "sqlcipher", providers: [.apt(["libsqlcipher-dev"])]),
+    // 맥 없이 진짜 화면까지 이어 보는 시험 도구(ios/capture/desk.mjs가 켠다). 앱에는 들어가지 않는다
+    .executableTarget(name: "DanaDesk", dependencies: ["DanaKit"])
 ]
 #else
 let outside: [Package.Dependency] = [

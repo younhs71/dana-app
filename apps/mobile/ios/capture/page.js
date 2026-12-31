@@ -1,7 +1,7 @@
 // 앱 화면(WKWebView) 안에서 도는 쪽. driver.mjs가 맨 앞 <script>로 내려준다(시험용 묶음에만 들어감 — 배포하는 앱에는 없음)
 ;(() => {
-  // 폰 다리(DanaCore)가 아직 아이폰에 없다: 메모리 저장소로 도는 웹 모습으로 연다(Capacitor 공식 자리)
-  window.CapacitorCustomPlatform = { name: 'web', plugins: {} }
+  // 화면만 볼 때: 폰 다리(DanaCore)를 쓰지 않고 메모리 저장소로 도는 웹 모습으로 연다(Capacitor 공식 자리)
+  if (!window.__BODY__) window.CapacitorCustomPlatform = { name: 'web', plugins: {} }
   const RealDate = Date
   let fixed = window.__NOW__
   const now = () => fixed ?? RealDate.now()
