@@ -574,6 +574,8 @@ await click('다음')
 await shot('O10')
 await click('시작하기')
 // 설계 v4.1 R-03 OGM 보호자 이름(빈 칸 = 꺼진 [다음] + 이유 글) → OG8 한 장(OG9 합침)
+// 화면이 열리면 이름 칸에 커서가 간다(화면명세 2.6). 기준 그림(와이어프레임)은 커서 없는 모양이라 빼고 찍는다
+await page.evaluate(() => document.activeElement?.blur())
 await shot('OGM')
 await page.getByTestId('OGM-name').fill('서연')
 await click('다음')

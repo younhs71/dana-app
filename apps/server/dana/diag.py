@@ -31,9 +31,9 @@ _UUID = re.compile(r"\b([0-9a-f]{8})-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-
 COLS: dict[str, str] = {
     "person": "id relation phone_kind time_zone created_at created_by updated_at deleted_at",
     "care_link": "id person_id guardian_id permission created_at updated_at updated_by deleted_at",
-    "device": "id person_id role app_version phone_model last_seen_at last_pull_seq last_pull_at code_fail_count "
-    "created_at revoked_at revoke_reason handover_done_at moving_until notify_ok exact_ok alarm_next_ok "
-    "alarm_checked_at",
+    "device": "id person_id role app_version platform phone_model last_seen_at last_pull_seq last_pull_at "
+    "code_fail_count created_at revoked_at revoke_reason handover_done_at moving_until notify_ok exact_ok "
+    "alarm_next_ok alarm_checked_at",
     "invite": "id person_id kind role permission via status link_expires_at code_expires_at opened_at used_at "
     "used_device accepted_person accepted_provider confirmed_at alert_mode other_person pick_person kept_person "
     "created_by created_at updated_at updated_device deleted_at",
@@ -68,7 +68,7 @@ COLS: dict[str, str] = {
     "job_run": "job source started_at ended_at result error_code rows_done run_by",
     "web_bundle": "version min_bridge size created_at withdrawn_at",
     "app_release": "version_code version_name status created_at published_at withdrawn_at",
-    "app_policy": "min_native web_mode updated_at",
+    "app_policy": "min_native min_native_ios web_mode updated_at",
     "drug_sync": "source run page total rows started_at finished_at last_error_at",
 }
 

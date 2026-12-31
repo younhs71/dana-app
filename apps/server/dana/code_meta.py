@@ -30,6 +30,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "person.motion": ("사람 · 움직임", "인트로 몸 상태"),
     "person.sex": ("사람 · 성별", "인트로 OM"),
     "device.role": ("기기 · 역할", "가입 · 새 폰 옮기기"),
+    "device.platform": ("기기 · 앱 종류", "폰이 안드로이드인지 아이폰인지"),
     "care_link.permission": ("챙김 · 대신 적기", "함께하는 사람 X3 · 보호자 역할"),
     "care_link.face": ("챙김 · 보호자 캐릭터", "X7c 보호자 얼굴"),
     "invite.role": ("초대 · 역할", "가족초대 OP11 · G1"),
@@ -116,6 +117,7 @@ _put(
 _put("person.motion", [("normal", "보통"), ("less", "덜 움직임")])
 _put("person.sex", [("female", "여"), ("male", "남"), ("none", "안 고름")])
 _put("device.role", _PHONE_ROLE)
+_put("device.platform", [("android", "안드로이드"), ("ios", "아이폰")])
 _put("care_link.permission", _PERMISSION)
 _put(
     "care_link.face",

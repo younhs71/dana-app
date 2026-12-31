@@ -91,6 +91,7 @@ function OwnPhone(props: { person: string; who: string; onClose: () => void }) {
       <input
         id="s5e-tel"
         className="field"
+        autoFocus
         inputMode="tel"
         data-testid="S5e-tel"
         value={tel}

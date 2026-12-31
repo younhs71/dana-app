@@ -1,13 +1,20 @@
-# CI-IOS-01 아이폰 화면 보기(희성님 12/31 '무료로 화면부터 보기' — 이 파일 하나 더하기 승인). 기존 ci.yml과 따로 돈다
-# GitHub의 맥에서 서명 없이 시뮬레이터용으로만 빌드한다. 애플 등록 · 서명 열쇠 · 배포 · 실제 서버와 사용자 자료는 쓰지 않는다.
-#   screens: 지금 화면 묶음을 Capacitor 아이폰 껍데기에 싣고, 시뮬레이터 속 앱을 capture.mjs 길대로 넘기며 찍는다(시험 데이터 하늘이 · A~F약)
+# CI-IOS-01 아이폰 앱 확인(희성님 12/31 '무료로 화면부터 보기' · '본체에 맞게 고치기' 승인). 기존 ci.yml과 따로 돈다
+# GitHub의 맥에서 서명 열쇠 없이 시뮬레이터용으로만 빌드한다. 애플 등록 · 배포 · 실제 서버와 사용자 자료는 쓰지 않는다.
+#   kit:     저장 · 서버 연결 규칙(DanaKit)의 자동 시험. 아이폰이 쓰는 SQLCipher로
+#   body:    맥 안에 시험 서버를 켜고 아이폰 앱(apps/mobile/ios/App)으로 가입 → 약 넣기 → 먹었어요 → 껐다 켜기
+#   screens: 같은 앱에 시험 데이터(하늘이 · A~F약)를 싣고 capture.mjs 길대로 넘기며 찍는다
 #   alarm:   알람 시험 앱(apps/ios-alarmtest)이 빌드되고 알람을 걸고 지울 수 있는지까지만. 제시간에 울리는지는 실제 기기에서 본다
-# 껍데기 프로젝트는 실행할 때마다 새로 만들고 커밋하지 않는다(본 프로젝트 IOS-SHL-01은 I1에서)
 # 손으로만 돌린다: Actions → ios → Run workflow
 name: ios
 
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: 무엇을 볼까요
+        type: choice
+        options: [all, body, screens]
+        default: all
 
 permissions:
   contents: read
@@ -17,7 +24,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  kit:
+    if: inputs.what != 'screens'
+    runs-on: macos-26
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mobile/ios/DanaKit
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  body:
+    if: inputs.what != 'screens'
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile/ios
+    env:
+      SERVER: http://localhost:8123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 시험 서버(이 맥 안에서만, 빈 SQLite)
+        working-directory: apps/server
+        run: |
+          python -m venv "$RUNNER_TEMP/venv" && . "$RUNNER_TEMP/venv/bin/activate"
+          pip install -q -r requirements.txt
+          export DANA_DATABASE_URL="sqlite:///$RUNNER_TEMP/dana.db" DANA_BUNDLE_DIR="$RUNNER_TEMP/bundles"
+          export DANA_LOCAL_KEK=$(python -c 'import os,base64;print(base64.b64encode(os.urandom(32)).decode())')
+          alembic upgrade head
+          nohup uvicorn dana.main:app --port 8123 > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl -fs --retry 30 --retry-delay 1 --retry-all-errors "$SERVER/healthz"
+      - name: 시뮬레이터 켜기(한국어 · 서울 시각)
+        run: bash ci/simulator.sh iPhone-17
+      - name: 아이폰 앱 빌드(서명 열쇠 없음)
+        env:
+          VITE_API_BASE: http://localhost:8123
+          DANA_SERVER_URL: http://localhost:8123
+        run: bash ci/build.sh
+      - name: 가입 → 약 넣기 → 먹었어요 → 껐다 켜기
+        timeout-minutes: 12
+        env:
+          BODY: 1
+          APP_START: xcrun simctl launch --terminate-running-process booted com.yoonmaru.dana
+          VISUAL_OUT: ${{ runner.temp }}/shots
+        run: |
+          set -o pipefail
+          node capture/body.mjs 2>&1 | tee "$RUNNER_TEMP/body.txt"
+      - if: always()
+        run: |
+          xcrun simctl io booted screenshot "$RUNNER_TEMP/last.png" || true
+          xcrun simctl spawn booted log show --last 15m --style compact --predicate 'process == "Dana"' | tail -3000 > "$RUNNER_TEMP/app.log" || true
+          cp ~/Library/Logs/DiagnosticReports/Dana* "$RUNNER_TEMP/" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-body
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/body.txt
+            ${{ runner.temp }}/last.png
+            ${{ runner.temp }}/app.log
+            ${{ runner.temp }}/server.log
+            ${{ runner.temp }}/Dana*
+          retention-days: 14
+
   screens:
+    if: inputs.what != 'body'
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -41,35 +123,12 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/web/package-lock.json
       - name: 시뮬레이터 켜기(한국어 · 서울 시각)
-        run: |
-          sudo systemsetup -settimezone Asia/Seoul >/dev/null 2>&1 || true
-          xcodebuild -version
-          xcrun simctl create dana com.apple.CoreSimulator.SimDeviceType.${{ matrix.id }} > "$RUNNER_TEMP/udid"
-          UDID=$(cat "$RUNNER_TEMP/udid")
-          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleLanguages -array ko-KR
-          xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleLocale ko_KR
-          xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleKeyboards -array 'ko_KR@sw=Korean;hw=Automatic' 'emoji@sw=Emoji'
-          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:30 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-          xcrun simctl list devices booted
-      - name: 화면 묶음 만들기(서버 주소는 이 맥 안으로)
-        run: |
-          npm ci
-          npm install --no-save @capacitor/ios@8.6.2
-          VITE_API_BASE=http://localhost:8787/off npx vite build
-          sed -i '' 's#<head>#<head><script src="http://localhost:8787/page.js"></script>#' dist/index.html
-      - name: 아이폰 껍데기 만들고 빌드(서명 없음)
-        run: |
-          npx cap add ios
-          P=ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' \
-            -c 'Set :CFBundleDevelopmentRegion ko' -c 'Add :CFBundleLocalizations array' -c 'Add :CFBundleLocalizations:0 string ko' "$P"
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination "id=$(cat "$RUNNER_TEMP/udid")" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet build
-          xcrun simctl install booted "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+        run: bash ../ios/ci/simulator.sh ${{ matrix.id }}
+      - name: 아이폰 앱 빌드(서명 열쇠 없음, 서버 주소는 이 맥 안의 빈 자리로)
+        env:
+          VITE_API_BASE: http://localhost:8787/off
+          DANA_SERVER_URL: http://localhost:8787/off
+        run: bash ../ios/ci/build.sh
       - name: 손가락으로 누르며 보기
         if: matrix.do == 'touch'
         timeout-minutes: 20
@@ -112,6 +171,7 @@ jobs:
           retention-days: 14
 
   alarm:
+    if: inputs.what == 'all'
     runs-on: macos-26
     timeout-minutes: 30
     defaults:

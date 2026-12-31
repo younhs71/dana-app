@@ -36,4 +36,6 @@ def test_holidays_same_in_server_web_phone():
     web = (ROOT / "mobile/web/src/data/holidays.ts").read_text()
     kt = (ROOT / "mobile/android/app/src/main/java/com/yoonmaru/dana/dose/DosePlanner.kt").read_text()
     assert set(re.findall(r"'(\d{4}-\d\d-\d\d)'", web)) == HOLIDAYS
+    ios = (ROOT / "mobile/ios/DanaKit/Sources/DanaKit/DosePlanner.swift").read_text()
     assert set(re.findall(r'"(\d{4}-\d\d-\d\d)"', kt)) == HOLIDAYS
+    assert set(re.findall(r'"(\d{4}-\d\d-\d\d)"', ios)) == HOLIDAYS

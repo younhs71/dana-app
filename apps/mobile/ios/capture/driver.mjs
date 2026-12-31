@@ -47,7 +47,9 @@ createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   if (url.pathname === '/page.js') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-    return res.end(`window.__NOW__ = ${now};\n${PAGE}\n${inits.map((f) => `;(${f})()`).join('\n')}`)
+    return res.end(
+      `window.__NOW__ = ${now}; window.__BODY__ = ${!!process.env.BODY};\n${PAGE}\n${inits.map((f) => `;(${f})()`).join('\n')}`,
+    )
   }
   if (url.pathname === '/next') {
     const d = url.searchParams.get('doc')
@@ -191,6 +193,14 @@ export const page = {
     if (LOG) appendFileSync(LOG, JSON.stringify({ id: basename(path, '.png'), ...size }) + '\n')
   },
 }
+/** 앱을 켠다(켜져 있으면 껐다 켠다). APP_START가 앱을 끄고 다시 켜는 명령일 때 */
+export async function relaunch() {
+  if (!doc) return page.goto('http://localhost/')
+  const wait = newDoc(120_000)
+  execFileSync('sh', ['-c', process.env.APP_START], { stdio: 'inherit' })
+  await wait
+}
+export const close = async () => undefined
 export const chromium = {
   launch: async () => ({ newContext: async () => ({ newPage: async () => page }), close: async () => undefined }),
 }

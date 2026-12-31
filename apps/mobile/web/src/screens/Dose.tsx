@@ -620,6 +620,8 @@ export function LaterSheet(props: { onPick: (minutes: number) => void; onClose: 
               min={1}
               max={600}
               aria-label="직접(분)"
+              autoFocus
+              onFocus={(e) => e.target.select()}
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
             />

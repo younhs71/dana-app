@@ -245,6 +245,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
               <Field
                 aria-label="관계 직접 적기"
                 data-testid="F2-rel-own"
+                autoFocus={!own}
                 placeholder="예: 이모"
                 maxLength={20}
                 value={own}
@@ -334,6 +335,7 @@ export function OtherInvite(props: {
       >
         <AddressField
           id="F2g-email"
+          autoFocus={!email}
           who={props.who}
           value={email}
           onChange={setEmail}
@@ -526,6 +528,7 @@ export function InviteAccept(props: {
               setError('')
             }}
             label="초대 코드"
+            autoFocus={!code}
           />
           <ScanButton
             onText={(text) => {

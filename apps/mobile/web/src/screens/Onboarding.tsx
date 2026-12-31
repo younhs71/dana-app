@@ -2214,7 +2214,9 @@ export function Onboarding(props: {
               {subject} 님 폰에 '{rel}(이름)'으로 보여요
             </p>
             <Field
+              key="ogm-name"
               id="ogm-name"
+              autoFocus={!ogmName}
               cap="내 이름 · 필수 · 눌러서 쓰기"
               placeholder="예: 서연"
               data-testid="OGM-name"

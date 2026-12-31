@@ -23,7 +23,7 @@ def _device_or_none(db: Session, authorization: str | None) -> Device | None:
 
 
 def load_policy(db: Session) -> AppPolicy:
-    return db.get(AppPolicy, 1) or AppPolicy(id=1, min_native=1, web_mode="AUTO")
+    return db.get(AppPolicy, 1) or AppPolicy(id=1, min_native=1, min_native_ios=1, web_mode="AUTO")
 
 
 @router.get("/v1/app/version")
@@ -54,16 +54,17 @@ def read_app_version(
     device = _device_or_none(db, authorization)
     person = str(device.person_id) if device and device.person_id else None
     switches = support.switches_for(db, person)
-    newer = releases.newer_for(db, ver.native if ver else None)
+    newer = releases.newer_for(db, ver)
+    least = appver.min_native(policy, ver)
     return {
-        "policy": {"min_native": policy.min_native, "web_mode": policy.web_mode},
+        "policy": {"min_native": least, "web_mode": policy.web_mode},
         # 원격 스위치(기능 켜고 끄기). 앱은 받은 값을 저장해 두고 다음 실행까지 쓴다
         "switches": switches,
         # P-6 설정 키(데이터 사전 v4.20): 앱은 받은 값을 저장해 두고 문구 · 선택지에 쓴다
         # (못 받으면 마지막 값 → 코드 기본값).
         # 예약(S4) 키는 빠진다. 옛 앱은 모르는 칸이라 무시
         "settings": knobs.settings(db),
-        "update_native": bool(ver and ver.native < policy.min_native),
+        "update_native": bool(ver and ver.native < least),
         # 막지 않는 '새 앱이 나왔어요' 안내(명세 v4.87): 이 폰보다 높은 공개 APK가 있을 때만. 공개를 멈추면 같이 사라짐
         "new_native": {"version": newer.version_code, "name": newer.version_name} if newer else None,
         "web": web,
@@ -118,6 +119,7 @@ def register_web_bundle(
 
 class PolicyChange(BaseModel):
     min_native: int | None = None
+    min_native_ios: int | None = None
     web_mode: str | None = None
     # 원격 스위치: {"support": false}처럼 바꿀 것만
     switches: dict[str, bool] | None = None
@@ -131,10 +133,17 @@ def change_policy(change: PolicyChange, db: Session = Depends(get_db)) -> dict:
         db.add(policy)
     if change.min_native is not None:
         policy.min_native = max(1, change.min_native)
+    if change.min_native_ios is not None:
+        policy.min_native_ios = max(1, change.min_native_ios)
     if change.web_mode is not None:
         if change.web_mode not in WEB_MODES:
             raise errors.fail(errors.BAD_WEB_MODE)
         policy.web_mode = change.web_mode
     sw = support.set_switches(db, change.switches) if change.switches is not None else support.switches(db)
     db.commit()
-    return {"min_native": policy.min_native, "web_mode": policy.web_mode, "switches": sw}
+    return {
+        "min_native": policy.min_native,
+        "min_native_ios": policy.min_native_ios,
+        "web_mode": policy.web_mode,
+        "switches": sw,
+    }

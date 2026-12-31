@@ -209,6 +209,7 @@ export function EmergencyPhones(props: { onBack: () => void }) {
           <input
             id="x7a-name"
             className="field"
+            autoFocus={edit.i === null}
             data-testid="X7a-name"
             maxLength={12}
             placeholder="예: 엄마"

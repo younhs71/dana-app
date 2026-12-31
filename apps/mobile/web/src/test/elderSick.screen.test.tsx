@@ -489,6 +489,7 @@ describe('S5e 보호자 폰', () => {
     await room(c, g, mom)
     expect(id('S5e-call').getAttribute('href')).toBeNull()
     await tap('S5e-call')
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="S5e-tel"]')) // 화면명세 2.6: 열리면 바로 커서
     await act(async () => void fireEvent.change(id('S5e-tel'), { target: { value: '01012345' } }))
     expect((id('S5e-tel-save') as HTMLButtonElement).disabled).toBe(true)
     await act(async () => void fireEvent.change(id('S5e-tel'), { target: { value: '010-3333-4444' } }))

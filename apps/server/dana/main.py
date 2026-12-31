@@ -101,10 +101,11 @@ async def enforce_min_version(request: Request, call_next):  # noqa: ANN001, ANN
     ver = appver.parse(request.headers.get(appver.HEADER))
     if ver is not None and request.url.path.startswith("/v1/"):
         policy = await run_in_threadpool(_load_policy)  # DB가 늦어도 다른 요청(healthz 포함)이 멈추지 않게
-        if appver.needs_update(request.url.path, ver, policy.min_native):
+        least = appver.min_native(policy, ver)
+        if appver.needs_update(request.url.path, ver, least):
             status, code, message = errors.UPDATE_REQUIRED
             request.state.dana_code = code  # A6 ⑫ 7일 건수
-            return JSONResponse(errors.body(code, message, min_native=policy.min_native), status_code=status)
+            return JSONResponse(errors.body(code, message, min_native=least), status_code=status)
     return await call_next(request)
 
 
@@ -183,7 +184,7 @@ app.add_middleware(WatchMiddleware)
 # 응답에도 CORS 머리글이 붙어야 화면이 상태 코드를 읽고 연결 문제와 서버 오류를 나눠 안내할 수 있다.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings().cors_origins.split(",") if o.strip()],
+    allow_origins=[o.strip() for o in f"{settings().cors_origins},{settings().ios_origin}".split(",") if o.strip()],
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Dana-App"],
     expose_headers=["Server-Timing"],

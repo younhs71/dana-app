@@ -609,6 +609,16 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
 
 export const PEN = <CIcon name="pencil" className="pen" />
 
+/**
+ * 고르는 칸이 먼저인 화면: 다 고르면 적는 칸(id)에 커서를 준다(화면명세 2.6 '화면이 열릴 때').
+ * 고를 것이 없으면 when이 처음부터 참이라 열리자마자 간다
+ */
+export function useFocusWhen(id: string, when: boolean) {
+  useEffect(() => {
+    if (when) document.getElementById(id)?.focus()
+  }, [id, when])
+}
+
 /** 입력 칸 + 연필. cap을 주면 이름표가 칸 안 위쪽에 들어가는 .field.in-label(큰 입력 OP1 · OP1s) */
 export function Field(
   props: InputHTMLAttributes<HTMLInputElement> & {

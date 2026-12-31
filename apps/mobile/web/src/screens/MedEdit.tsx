@@ -623,6 +623,7 @@ export function MedHistory(props: { medId: string; onBack: () => void }) {
           <p className="label">무엇이 바뀌었나요</p>
           <Field
             id="m11-note"
+            autoFocus={!note}
             value={note}
             placeholder="예: 진료 뒤 처방 바뀜"
             onChange={(e) => setNote(e.target.value)}

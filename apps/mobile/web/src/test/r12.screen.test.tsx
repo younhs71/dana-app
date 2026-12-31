@@ -52,6 +52,7 @@ describe('R12 뒤', () => {
     const onPick = vi.fn()
     renderWith(<LaterSheet onPick={onPick} onClose={vi.fn()} />)
     fireEvent.click(byId('C9-direct')!)
+    expect(document.activeElement).toBe(screen.getByLabelText('직접(분)')) // 화면명세 2.6: 열리면 바로 커서
     const field = screen.getByLabelText('직접(분)')
     fireEvent.change(field, { target: { value: '' } })
     expect(byId('C9-custom')!.disabled).toBe(true)

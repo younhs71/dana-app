@@ -155,6 +155,7 @@ TABLES = [
             ("role", "guardian_phone/patient_phone", "text", False, "null", "CHECK", "-", "FR-SHR-008"),
             ("app_version", "X-Dana-App 마지막 값", "text", False, "null", "", "-", "PR #1"),
             ("phone_model", "폰 기종 코드(User-Agent, 예 SM-S901N)", "text", False, "null", "", "-", "O03r, 0062"),
+            ("platform", "앱 종류 android/ios(X-Dana-App)", "text", True, "'android'", "CHECK", "-", "DB-IOS-01, 0084"),
             ("push_token", "FCM 푸시 토큰", "bytea", False, "null", "", "E", "GM8"),
             ("last_seen_at", "마지막 접속(10분 단위)", "timestamptz", False, "null", "", "-", "PR #1"),
             ("revoked_at", "토큰 폐기 시각", "timestamptz", False, "null", "", "-", "PR #1"),
@@ -963,6 +964,7 @@ TABLES = [
         [
             ("id", "1", "smallint", True, "1", "PK CHECK id=1", "-", "PR #1"),
             ("min_native", "최소 네이티브 판", "integer", True, "1", "", "-", ""),
+            ("min_native_ios", "아이폰 앱의 최소 네이티브 판", "integer", True, "1", "", "-", "API-IOS-02, 0084"),
             ("web_mode", "AUTO/OTA/BUILTIN", "text", True, "'AUTO'", "CHECK", "-", ""),
         ],
     ),
@@ -1055,6 +1057,7 @@ ENUMS = {
     ("person", "severity_scale"): ("adult5", "child3", "elder3"),
     ("person", "motion"): ("normal", "less"),
     ("person", "sex"): ("female", "male", "none"),
+    ("device", "platform"): ("android", "ios"),
     ("device", "role"): ("guardian_phone", "patient_phone"),
     ("care_link", "permission"): ("manage", "view"),
     ("care_link", "face"): ("bear", "rabbit", "chick", "frog", "cat", "puppy"),

@@ -23,6 +23,7 @@ describe('가족 전화번호', () => {
     renderWith(<EmergencyPhones onBack={vi.fn()} />, ctx, me)
     await wait()
     fireEvent.click(screen.getByTestId('X7a-add'))
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="X7a-name"]')) // 화면명세 2.6: 열리면 바로 커서
     fireEvent.change(screen.getByTestId('X7a-name'), { target: { value: '엄마' } })
     fireEvent.change(screen.getByTestId('X7a-tel'), { target: { value: '010-0000-0000' } })
     await act(async () => {

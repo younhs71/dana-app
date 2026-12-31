@@ -1,5 +1,25 @@
-import { describe, expect, it } from 'vitest'
-import { ApiError, createApi, isAllowedPath } from './client'
+import { Capacitor } from '@capacitor/core'
+import { describe, expect, it, vi } from 'vitest'
+import { DanaCore } from '../bridge/core'
+import { ApiError, createApi, isAllowedPath, nativeAuth } from './client'
+
+vi.mock('../bridge/core', () => ({ DanaCore: { getToken: vi.fn(), appInfo: vi.fn() } }))
+
+describe('nativeAuth 판 머리글', () => {
+  it('아이폰만 끝에 .ios가 붙는다', async () => {
+    vi.mocked(DanaCore.getToken).mockResolvedValue({ token: 't' })
+    vi.mocked(DanaCore.appInfo).mockResolvedValue({ native: 7, web: 12, bridge: 5 })
+    const os = vi.spyOn(Capacitor, 'getPlatform')
+    for (const [name, header] of [
+      ['android', 'n7.w12.b5'],
+      ['ios', 'n7.w12.b5.ios'],
+    ]) {
+      os.mockReturnValue(name)
+      expect(await nativeAuth()(false)).toEqual({ token: 't', appHeader: header })
+    }
+    os.mockRestore()
+  })
+})
 
 describe('isAllowedPath', () => {
   it('/v1/ 아래 상대 경로만 허용', () => {

@@ -90,6 +90,7 @@ describe('쓰기 (CM12w · CM12)', () => {
     await flush()
     await tap('CM12w-next')
     expect(has('제목을 적어 주세요')).toBe(true)
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="CM12w-title"]')) // 화면명세 2.6: 열리면 바로 커서
     await fill('CM12w', STORY)
     await tap('CM12w-next')
     expect(has('주제를 하나 골라 주세요')).toBe(true)
@@ -304,6 +305,7 @@ describe('운영팀 글 · 운영팀에 묻기 (CME3 · CM8q)', () => {
     expect(has('출처 [기관 이름 1] · 12월 1일 확인')).toBe(true)
     {
       await tap('CME3-next')
+      expect(document.activeElement).toBe(document.querySelector('[data-testid="CMG4q-body"]')) // 화면명세 2.6: 고를 것이 없으면 바로 커서
       await type('CMG4q-body', '저녁에 먹어도 되나요')
       await tap('CMG4q-next')
       await flush()
@@ -327,6 +329,7 @@ describe('운영팀 글 · 운영팀에 묻기 (CME3 · CM8q)', () => {
     expect(id('CM8q-chip-cm_wrong').getAttribute('aria-pressed')).toBe('true')
     await tap('CM8q-next')
     expect(has('물을 말을 적어 주세요')).toBe(true)
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="CM8q-body"]')) // 화면명세 2.6: 열리면 바로 커서
     fireEvent.change(id('CM8q-body'), { target: { value: '날짜가 달라요' } })
     await tap('CM8q-next')
     await flush()
