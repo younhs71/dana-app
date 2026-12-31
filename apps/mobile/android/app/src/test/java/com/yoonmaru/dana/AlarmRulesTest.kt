@@ -1,6 +1,7 @@
 package com.yoonmaru.dana
 
 import com.yoonmaru.dana.dose.AlarmRules
+import com.yoonmaru.dana.dose.BootRules
 import com.yoonmaru.dana.dose.RingRules
 import java.time.LocalDate
 import java.time.ZoneId
@@ -228,5 +229,31 @@ class AlarmRulesTest {
     fun `E2L 알림 단추의 분`() {
         assertEquals("15분 뒤에", AlarmRules.laterText(15))
         assertEquals("1시간 뒤에", AlarmRules.laterText(60))
+    }
+
+    @Test
+    fun `D-1226-98 늦은 알람 시간을 넘겨 온 알람은 울리지 않는다`() {
+        val late = 30 * 60_000L
+        val now = 10 * 60 * 60_000L
+        assertFalse(AlarmRules.tooLate(now - late, now, late, exact = true))
+        assertTrue(AlarmRules.tooLate(now - late - 61_000L, now, late, exact = true))
+        // 정확한 알람을 허락하지 않은 폰은 원래 1시간까지 늦을 수 있다
+        assertFalse(AlarmRules.tooLate(now - 80 * 60_000L, now, late, exact = false))
+        assertTrue(AlarmRules.tooLate(now - 91 * 60_000L, now, late, exact = false))
+        // 때를 모르는 옛 알람은 그대로 울린다
+        assertFalse(AlarmRules.tooLate(0L, now, late, exact = true))
+    }
+
+    @Test
+    fun `D-1226-92 풀기 전 알람은 같은 시각을 하나로, 놓친 지 얼마 안 된 것부터 건다`() {
+        val ring = { at: Long, quiet: Boolean -> BootRules.Ring(at, quiet) }
+        val all = BootRules.merge(listOf(ring(200, true), ring(100, true), ring(200, false)))
+        assertEquals(listOf(ring(100, true), ring(200, false)), all)
+        assertEquals(all, BootRules.decode(BootRules.encode(all)))
+        assertEquals(emptyList<BootRules.Ring>(), BootRules.decode(null))
+        assertEquals(emptyList<BootRules.Ring>(), BootRules.decode(""))
+        assertEquals(listOf(ring(200, false)), BootRules.pick(all, now = 250, lateMs = 100))
+        val many = (1L..500L).map { ring(it, false) }
+        assertEquals((1L..BootRules.MAX).toList(), BootRules.pick(many, now = 0, lateMs = 0).map { it.at })
     }
 }

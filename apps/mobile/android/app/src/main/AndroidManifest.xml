@@ -82,9 +82,23 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- D-1226-92: 재부팅 뒤 잠금을 풀기 전의 약 알람. 이 셋만 풀기 전에 돌고, 폰 DB를 읽지 않는다 -->
+        <receiver
+            android:name=".dose.LockedBootReceiver"
+            android:directBootAware="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".dose.BootAlarmReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
         <!-- R-1220-05: 약 알람 소리 · 진동을 앱이 직접 한 번 울림(무음 · 진동 모드에서도). 최대 30초 -->
         <service
             android:name=".dose.DoseRinger"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="shortService" />
         <service

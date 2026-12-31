@@ -1,5 +1,6 @@
 package com.yoonmaru.dana.dose
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -33,6 +34,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 val d = DanaDb.get(context)
                 // 본 알람이 울렸다는 기록: 앱을 열 때 · 저장할 때 · 아래 받기 뒤 다시 걸어도 같은 회차 · 시각을 또 울리지 않게
                 val due = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L)
+                if (tooLate(context, d, due)) return@thread
+                if (due > 0L) runCatching { BootAlarm.drop(context, due) }
                 if (!again && due > 0L) AlarmScheduler.markRang(d, occ, due)
                 // 울리기 직전에 서버 기록을 한 번 받아 본다(네트워크 없으면 그냥 지나감)
                 val marked = SystemClock.elapsedRealtime()
@@ -62,6 +65,14 @@ class AlarmReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+/** 폰 시각이 크게 바뀌어 밀려 온 알람(D-1226-98). 서버에 묻기 전에 가려야 수십 개가 한꺼번에 와도 앱이 멈추지 않는다 */
+private fun tooLate(context: Context, d: DanaDb, at: Long): Boolean {
+    val exact = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    val late = AlarmRules.tooLate(at, System.currentTimeMillis(), Knobs.load(d).lateWindowMin * 60_000L, exact)
+    if (late) Log.i(DoseRinger.TAG, "너무 늦게 온 알람, 울리지 않음")
+    return late
 }
 
 /**
@@ -122,7 +133,9 @@ private fun AlarmReceiver.pre(context: Context, intent: Intent) {
     val done = goAsync()
     thread(name = "dana-pre") {
         try {
-            val repo = DoseRepo(DanaDb.get(context))
+            val d = DanaDb.get(context)
+            if (tooLate(context, d, intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L))) return@thread
+            val repo = DoseRepo(d)
             val me = repo.me ?: return@thread
             if (repo.state(occ) == null) {
                 val slot = DoseActions.find(repo, me, occ)?.slot
@@ -160,6 +173,7 @@ private fun AlarmReceiver.elderAsk(context: Context, intent: Intent) {
     thread(name = "dana-elder") {
         try {
             val d = DanaDb.get(context)
+            if (tooLate(context, d, intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L))) return@thread
             val key = "${AlarmScheduler.RECHECK}:$record:$k"
             AlarmScheduler.markRang(d, key, intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L))
             syncBriefly(context, d)
@@ -231,5 +245,27 @@ class RescheduleReceiver : BroadcastReceiver() {
             runCatching { AlarmScheduler.reschedule(context) }
             if (PhoneWipe.uploading(context)) AlarmScheduler.armKeep(context)
         }
+    }
+}
+
+/** 폰이 켜졌고 아직 잠금을 안 풀었다: 적어 둔 시각으로 약 알람을 건다(D-1226-92). 풀면 RescheduleReceiver가 이어받는다 */
+class LockedBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED || BootAlarm.unlocked(context)) return
+        BootAlarm.arm(context)
+    }
+}
+
+/** 풀기 전에 건 약 알람. 폰 DB를 못 읽으니 답했는지 모른 채 울린다(이 폰에서는 아직 답할 수 없다) */
+class BootAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // 막 풀었는데 보통 알람을 아직 못 걸었으면 지금 건다(놓친 약은 늦은 알람으로 울린다)
+        if (BootAlarm.unlocked(context)) {
+            return longWork(intent, "dana-boot") { runCatching { AlarmScheduler.reschedule(context) } }
+        }
+        val at = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L)
+        val exact = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        if (AlarmRules.tooLate(at, System.currentTimeMillis(), BootAlarm.late(context), exact)) return
+        BootAlarm.ring(context, at, intent.getBooleanExtra(BootAlarm.EXTRA_QUIET, false))
     }
 }
