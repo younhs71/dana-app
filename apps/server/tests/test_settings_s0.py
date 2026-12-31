@@ -83,10 +83,16 @@ def test_phone_values_match_registry():
     swift = (ROOT / "apps/mobile/ios/DanaKit/Sources/DanaKit/Rules.swift").read_text(encoding="utf-8")
     first = {m[1]: int(m[2]) for m in re.finditer(r"public var (\w+) = (\d+)", swift)}
     ios = re.findall(r'num\("(\w+)", (\d+)\.\.\.(\d+), k\.(\w+)\)', swift)
-    assert len(ios) == len(first) == 3
+    assert len(ios) == len(first) == 6
     for key, lo, hi, name in ios:
         k = knobs.KNOBS[key]
         assert (first[name], int(lo), int(hi)) == (k.default, k.lo, k.hi), key
+    base = {m[1]: tuple(map(int, m[2].split(", "))) for m in re.finditer(r"public var (\w+) = \[([\d, ]+)\]", swift)}
+    picks = re.findall(r'choice\("(\w+)", (\d+)\.\.\.(\d+), (\d+)\.\.\.(\d+), k\.(\w+)\)', swift)
+    assert len(picks) == len(base) == 2
+    for key, *span, name in picks:
+        k = knobs.KNOBS[key]
+        assert (base[name], *map(int, span)) == (k.default, k.lo, k.hi, k.n_lo, k.n_hi), key
 
 
 def test_server_reads_same_value_as_block(client):

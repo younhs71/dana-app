@@ -53,6 +53,11 @@ struct OpenRoomIntent: LiveActivityIntent {
     }
 }
 
+private final class Box<T>: @unchecked Sendable {
+    let lock = NSLock()
+    var got: Result<T, Error>?
+}
+
 final class PhoneRings: NSObject, RingPort, @unchecked Sendable {
     private let center = UNUserNotificationCenter.current()
     private let lock = NSLock()
@@ -61,11 +66,7 @@ final class PhoneRings: NSObject, RingPort, @unchecked Sendable {
 
     /// 다른 줄에서 끝나는 일을 기다린다. 답이 없으면 실패로 보고 다음에 다시 한다
     private func wait<T>(_ work: @escaping () async throws -> T) throws -> T {
-        final class Box: @unchecked Sendable {
-            let lock = NSLock()
-            var got: Result<T, Error>?
-        }
-        let box = Box()
+        let box = Box<T>()
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             let got: Result<T, Error>
