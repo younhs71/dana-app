@@ -38,7 +38,7 @@ enum Alarms {
 
 struct AlarmTestView: View {
     @State private var line = "아직 걸지 않았어요"
-    /// 지운 바로 뒤에 읽은 개수. 목록이 늦게 바뀔 때가 있어(12/31 두 번째 실행) 따로 남긴다
+    /// 지운 바로 뒤에 읽은 개수. 한 번은 지운 뒤에도 28개로 남아(12/31 두 번째 실행) 따로 남긴다
     @State private var rightAfter = ""
 
     var body: some View {
@@ -64,7 +64,7 @@ struct AlarmTestView: View {
             }
             Button("모두 지우기") {
                 run {
-                    // 울리는 중인 알람은 cancel 뒤에도 목록에 남았다(12/31 세 번째 실행) → 멈추기로
+                    // 울리는 중인 알람은 멈추기로. 시뮬레이터에서는 확인하지 못했다(실제 아이폰에서 볼 것)
                     for alarm in try Alarms.manager.alarms {
                         if alarm.state == .alerting { try Alarms.manager.stop(id: alarm.id) } else { try Alarms.manager.cancel(id: alarm.id) }
                     }
