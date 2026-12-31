@@ -1302,6 +1302,15 @@ const pastPains = (hide) =>
     for (const r of await store.select('symptom_record', { person_id: app.me }, undefined, 500))
       if (String(r.local_date) < '2026-12-07')
         await store.write('symptom_record', { id: r.id, deleted_at: hide ? '2026-12-07T00:00:00Z' : null })
+    // 어제 약 물음(명세 v4.136 C1y)도 같다: 오늘 0시에 만든 일정으로 바꿔 두면 묻지 않는다. 끝나면 만든 때를 되돌린다
+    window.__planMade ??= {}
+    for (const r of await store.select('dose_schedule', { person_id: app.me })) {
+      if (hide) window.__planMade[r.id] = r.created_at
+      await store.write('dose_schedule', {
+        id: r.id,
+        created_at: hide ? '2026-12-06T15:00:00Z' : (window.__planMade[r.id] ?? null),
+      })
+    }
     app.bump()
   }, hide)
 await branch('SC15·SC04', async () => {
