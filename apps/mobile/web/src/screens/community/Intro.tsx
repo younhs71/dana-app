@@ -11,6 +11,7 @@ import {
   type Profile,
   type ShownKey,
 } from '../../data/community/groups'
+import { CONSENT_VERSION } from '../../data/community/texts'
 import { useMyConds } from '../../data/community/useGroups'
 import {
   ANIMALS,
@@ -93,7 +94,7 @@ export function Intro(props: {
     setBusy(true)
     try {
       await saveProfile({ ...draft, nickname: name, intro: draft.intro.trim(), avatar })
-      if (entry) await joinGroup(entry.group.id, entry.consent.version)
+      if (entry) await joinGroup(entry.group.id, CONSENT_VERSION)
       props.joined()
     } catch (e) {
       const code = e instanceof CmError ? e.code : ''

@@ -27,7 +27,7 @@ from ..models import (
     CmReport,
     CmVote,
 )
-from . import entry, notify, posts, seats, signals, stage, talk
+from . import entry, keeping, notify, posts, seats, signals, stage, talk
 from .people import Who, today
 
 REASONS = ("sell", "stop_med", "force_cure", "privacy", "money", "abuse", "flood", "etc")
@@ -204,6 +204,8 @@ def vote(db: Session, group_id: str, w: Who, ref: str, reason: str) -> dict:
     s = talk.seat(db, group_id, w)
     talk.require_write(db, s, w)
     about = talk.person_by_ref(db, s, ref).person_id
+    if keeping.left(db, about):
+        raise errors.fail(errors.CM_GONE)
     m = entry.member_of(db, group_id, about)
     if about == w.person_id:
         raise errors.fail(errors.INVALID_REQUEST)

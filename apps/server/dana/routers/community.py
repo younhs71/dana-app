@@ -75,6 +75,7 @@ def join(gid: uuid.UUID, body: JoinIn, actor: Actor = Depends(community_actor), 
 
 class LeaveIn(BaseModel):
     posts: bool = False  # 이 모임에서 쓴 경험글도 지우기
+    words: bool = False  # 최근 cm_leave_days일 동안 이 대화방에 쓴 말도 지우기
 
 
 @router.post("/groups/{gid}/leave", status_code=204)
@@ -86,7 +87,8 @@ def leave(
 ) -> None:
     w = people.who(db, actor)
     with bypass(db):
-        entry.leave(db, str(gid), w.person_id, posts_too=body is not None and body.posts)
+        body = body or LeaveIn()
+        entry.leave(db, str(gid), w.person_id, posts_too=body.posts, words_too=body.words)
         db.flush()
     db.commit()
 

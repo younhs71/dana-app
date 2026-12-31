@@ -131,7 +131,7 @@ def test_closed_group_is_read_only(idn, admin):  # noqa: ANN001, F811
     _code(_say(a, "더"), 404, "CMU0001")
     q, _me = _adult(idn, "b")
     _profile(q, "나래")
-    _code(call(q, "POST", f"{G}/join", {"consent_version": "cm-1.0"}), 404, "CMU0001")
+    _code(call(q, "POST", f"{G}/join", {"consent_version": "cm-1.1"}), 404, "CMU0001")
     assert ALL not in {g["id"] for g in _list(q)["groups"]} and ALL in {g["id"] for g in _list(a)["groups"]}
     _ok(_adm(c, "PUT", f"/groups/{ALL}", {"open": True, "reason": "다시"}))
     assert _say(a, "다시").status_code == 200

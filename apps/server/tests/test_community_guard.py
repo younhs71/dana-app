@@ -13,7 +13,7 @@ from tests.test_admin_a0 import admin  # noqa: F401
 from tests.test_community import CM, _adm, _adult, _code, _enter, _groups, _ok, _profile, _run
 from tests.test_community_entry import ALL, TEEN, _age, _list
 from tests.test_community_posts import _posted
-from tests.test_community_talk import _ago, _in, _room, _said, _say, _texts
+from tests.test_community_talk import _ago, _in, _old_words, _room, _said, _say, _texts
 from tests.test_identity_idn1 import call, idn  # noqa: F401
 from tests.test_settings_s0 import _put
 
@@ -319,6 +319,7 @@ def test_erase_takes_reports_too(idn):  # noqa: ANN001, F811
     call(a, "POST", f"{G}/posts/{pid}/comments", {"id": ca, "text": "하나"})
     call(c, "POST", f"{G}/posts/{pid}/comments", {"id": cb, "text": "둘", "parent": ca})
     _report(b, "message", mid)
+    _old_words(a)
     _run(lambda s: erasing.hide(s, a.me, datetime.now(UTC)))
     assert _texts(_room(b)) == [""]
     _run(lambda s: erasing.purge(s, a.me))

@@ -52,7 +52,7 @@ export type Entry = {
   role: CmRole
   checks: EntryCheck[]
   ready: boolean
-  consent: { version: string; agreed: boolean }
+  consent: { agreed: boolean }
   profile: boolean
   members: number
   now: number
@@ -111,7 +111,8 @@ export const loadEntry = (id: string) => cmGet<Entry>(`/groups/${id}/entry`)
 export const joinGroup = (id: string, version: string) =>
   cmPost<Seat>(`/groups/${id}/join`, { consent_version: version })
 /** posts: 이 모임에 쓴 경험글과 댓글도 지우기 */
-export const leaveGroup = (id: string, posts = false) => cmPost(`/groups/${id}/leave`, { posts })
+/** 나가기. words 최근 며칠의 내 말 · posts 이 모임에 쓴 내 경험글도 지운다 */
+export const leaveGroup = (id: string, too: { words: boolean; posts: boolean }) => cmPost(`/groups/${id}/leave`, too)
 export const loadProfile = () => cmGet<MyProfile>('/profile')
 /** '보여요'로 켠 칸만 보낸다. 빠진 칸은 서버가 값을 지운다 */
 export const saveProfile = (p: Profile) =>

@@ -6,7 +6,7 @@
 from sqlalchemy.orm import Session
 
 from .. import knobs
-from . import check, daily_card, guard, notify, posts, seats, signals, stage, talk
+from . import check, daily_card, guard, keeping, notify, posts, seats, signals, stage, talk
 
 
 def tick(db: Session) -> dict:
@@ -15,6 +15,7 @@ def tick(db: Session) -> dict:
         "cm_lights_purged": daily_card.purge(db),
         "cm_messages_purged": talk.purge(db),
         "cm_posts_purged": posts.purge(db),
+        "cm_left_swept": keeping.sweep(db),
         "cm_seats_freed": seats.free_idle(db),
         "cm_signals_purged": signals.purge(db, knobs.value(db, "cm_keep_days")),
         "cm_stage_changed": stage.tick(db),

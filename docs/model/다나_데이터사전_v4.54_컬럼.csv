@@ -1140,6 +1140,8 @@ cm_profile,shown_age,보여 주기로 한 나이대 (비움 가능),bytea,N,null
 cm_profile,renamed_at,이름 바꾼 때,timestamptz,N,null,,-,명세 v4.102,"새(v4.40, 0069)",맞음
 cm_profile,lived,겪어 본 일 코드 목록. '보여요'일 때만,bytea,Y,,,E,명세 v4.109,"새(v4.48, 0074)",맞음
 cm_profile,lived_ask,부탁을 받을지 처음 값 거짓,boolean,Y,,,-,명세 v4.109,"새(v4.48, 0074)",맞음
+cm_profile,left_at,회원탈퇴한 때(말과 글을 남긴 사람만),timestamptz,N,null,,-,명세 v4.121,"새(v4.54, 0082)",맞음
+cm_profile,cut,계정과 끊고 새 번호로 옮긴 줄,boolean,Y,false,,-,명세 v4.121,"새(v4.54, 0082)",맞음
 cm_profile,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
 cm_profile,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
 cm_profile,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음

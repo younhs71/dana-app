@@ -16,6 +16,8 @@ export type RoomPerson = {
   intro: string
   me: boolean
   hidden?: boolean
+  /** 탈퇴했지만 쓴 말과 글이 남은 사람 */
+  left?: boolean
   shown?: Partial<Record<ShownKey, string>>
 }
 export type RoomMessage = {
@@ -74,6 +76,9 @@ export type RoomView = {
   rule: { id: string; title: string } | null
   /** 이 모임에 쓴 내 경험글 수 */
   my_posts: number
+  /** 나갈 때 지울 수 있는 말: 최근 leave_days일 동안 내가 쓴 수 */
+  my_words: number
+  leave_days: number
 }
 export type SayBody = {
   text?: string
