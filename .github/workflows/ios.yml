@@ -3,13 +3,11 @@
 #   screens: 지금 화면 묶음을 Capacitor 아이폰 껍데기에 싣고, 시뮬레이터 속 앱을 capture.mjs 길대로 넘기며 찍는다(시험 데이터 하늘이 · A~F약)
 #   alarm:   알람 시험 앱(apps/ios-alarmtest)이 빌드되고 알람을 걸고 지울 수 있는지까지만. 제시간에 울리는지는 실제 기기에서 본다
 # 껍데기 프로젝트는 실행할 때마다 새로 만들고 커밋하지 않는다(본 프로젝트 IOS-SHL-01은 I1에서)
+# 손으로만 돌린다: Actions → ios → Run workflow
 name: ios
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-2x6quh]
-    paths: ['.github/workflows/ios.yml', 'apps/mobile/ios/**', 'apps/ios-alarmtest/**']
 
 permissions:
   contents: read
