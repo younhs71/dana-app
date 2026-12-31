@@ -214,12 +214,13 @@ export function PersonRow(props: {
 }
 
 /** 이름을 누르면 보이는 소개(CM3p · CM4c). 그 사람이 보여 주기로 고른 칸만 facts로 받는다 */
-export function ProfileCard(props: { person: CmPerson; intro: string; facts?: [string, string][] }) {
+export function ProfileCard(props: { person: CmPerson; intro: string; facts?: [string, string][]; left?: boolean }) {
   return (
     <div className="cm-profile">
       <Avatar value={props.person.avatar} size={72} />
       <b>{props.person.nickname}</b>
       <small>{personTag(props.person)}</small>
+      {props.left && <p className="left">지금은 모임에 없어요</p>}
       {props.intro && <p>{props.intro}</p>}
       {!!props.facts?.length && (
         <dl>

@@ -44,7 +44,8 @@ import { noteSettings } from './data/settings'
 import { demoPhone, setSymptomMedia } from './data/symptomMedia'
 import { demoUpdateNotice, noteNewNative } from './data/updateNotice'
 import { markUpdateRequired, setVersionCall, useUpdateRequired, versionNeedsUpdate } from './data/update'
-import { communityOn, noteSwitches } from './app/switches'
+import { communityOn, noteSwitches, reportRoomOn } from './app/switches'
+import { ReportRoom } from './screens/ReportRoom'
 import { conditionDemo } from './data/conditionDemo'
 import { setConditionApi } from './data/conditionList'
 import { setCommunityApi } from './data/community/api'
@@ -145,7 +146,7 @@ type Route =
   | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit?: string | null }
-  | { name: 'help' | 'notices' | 'news' | 'reconsent' }
+  | { name: 'help' | 'notices' | 'news' | 'reconsent' | 'report' }
   | { name: 'notice'; id: string }
   | { name: 'faq'; query?: string }
   | { name: 'faqItem'; id: string }
@@ -362,7 +363,21 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     if (!to) return
     // N5j 새 폰으로 옮길까요 → 첫 화면 위에 O00q가 뜬다
     if (to === 'move') return setStack(HOME)
-    if (to === 'news' || to === 'help') return setStack([...CHAT, { name: to }])
+    if (to === 'help') {
+      const help: Route = { name: 'help' }
+      setStack([...CHAT, help])
+      // '문의에 답이 왔어요': 오류 신고의 새 답이면 오류 접수 방(C13)으로. 그새 다른 화면으로 옮겼으면 그대로 둔다
+      if (reportRoomOn() && !elder)
+        void getSupport()
+          .list()
+          .then((l) => {
+            if (l.items.some((t) => t.kind === 'bug' && t.new_answer))
+              setStack((s) => (s[s.length - 1] === help ? [...CHAT, { name: 'report' }] : s))
+          })
+          .catch(() => undefined)
+      return
+    }
+    if (to === 'news') return setStack([...CHAT, { name: 'news' }])
     // D-1226-23: 밤 정리 알림 → 이 폰 사람의 밤 정리(뒤로 → 내 방 → 대화 목록)
     if (to === 'night') {
       if (app.me) app.setPerson(app.me)
@@ -706,6 +721,9 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           return <VisitEdit visitId={route.visit} memo={route.memo} onDone={back} />
         case 'visitSheet':
           return <VisitSheet visitId={route.visit} onBack={back} />
+        // 오류 접수 방(B4 v4.119 C13)
+        case 'report':
+          return <ReportRoom onBack={back} />
         // 도움·문의(v0.82 X10~X13a)
         case 'help':
           return (
@@ -766,7 +784,12 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             <BugDone
               ticket={route.ticket}
               onOk={back}
-              list={() => setStack((s) => [...s.slice(0, -1), { name: 'ask', kind: 'bug' }])}
+              list={() =>
+                setStack((s) => [
+                  ...s.slice(0, -1),
+                  reportRoomOn() && !elder ? { name: 'report' } : { name: 'ask', kind: 'bug' },
+                ])
+              }
             />
           )
       }
@@ -781,6 +804,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             register={register}
             settings={() => open({ name: 'chatKeep' })}
             news={() => open({ name: 'news' })}
+            report={() => open({ name: 'report' })}
             community={communityOn() ? (page) => open({ name: 'cm', page }) : undefined}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
           />
@@ -890,9 +914,14 @@ function Root() {
   // 캡처(?demo)만: 대화방 시나리오 카드 · 소식 줄을 그리려고 캡처 스크립트가 메모리 저장소에 줄을 넣는다(앱 안 · 서버 없음)
   if (demo) {
     const w = window as unknown as {
-      __danaDemo?: { store: Store; update: typeof demoUpdateNotice; moving: typeof setMoving }
+      __danaDemo?: {
+        store: Store
+        update: typeof demoUpdateNotice
+        moving: typeof setMoving
+        support: typeof getSupport
+      }
     }
-    w.__danaDemo = { ...w.__danaDemo, store, update: demoUpdateNotice, moving: setMoving }
+    w.__danaDemo = { ...w.__danaDemo, store, update: demoUpdateNotice, moving: setMoving, support: getSupport }
   }
   // 도움·문의: 앱 안이면 서버(문의 · 신고는 내 것만), 브라우저(개발)면 메모리
   useMemo(() => setSupport(native ? serverSupport(api) : memorySupport()), [native, api])

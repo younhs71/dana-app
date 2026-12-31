@@ -1,4 +1,5 @@
 import { isPainCheck } from '../data/painCheck'
+import { answerAll, partsOf } from '../data/twins'
 import { isMediaNote } from '../data/symptomMedia'
 import { RoleGuide } from './RoleGuide'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -17,9 +18,10 @@ import { josa } from '../app/josa'
 import { sore } from '../app/placeWords'
 import { isPlaceAsk } from '../data/places'
 import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
+import { usePastDoses, useRoomOccurrences } from './PastDose'
 import { useFitFirst } from './Places'
-import { markRead, oneAlertEach, oneNoRecordEach } from '../data/reads'
-import { roomName } from '../app/rooms'
+import { markRead, oneAlertEach, oneNoRecordEach, withoutDoneNews } from '../data/reads'
+import { keepSince, roomName, useChatKeepDays } from '../app/rooms'
 import { addDays, hhmm, localDay, localToDate, minutesUntil, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { telHref } from '../data/tel'
@@ -66,9 +68,12 @@ export function KidRoom(props: {
     String(links.find((l) => l.guardian_id === who && !l.deleted_at)?.guardian_name ?? '') || call
   const title = roomName({ person: kid, me: app.me, persons: app.persons, links, header: true })
   const doses = useDoses()
-  const occ = useRows('dose_occurrence', { person_id: kid })
+  const occ = useRoomOccurrences(kid)
   const msgs = oneNoRecordEach(
-    oneAlertEach([...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(), app.me),
+    withoutDoneNews(
+      oneAlertEach([...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(), app.me),
+      occ,
+    ),
   ).filter((m) => !isMediaNote(m) && !isPainCheck(m))
   // D-1225-03: 이 방을 열면 읽음(목록 동그라미 · 폰 알림이 남지 않게) — 소식은 여남이 방에 쌓인다
   const newsRoom = useRows('chat_room', { person_id: kid, kind: 'yeonami' })[0]
@@ -77,6 +82,13 @@ export function KidRoom(props: {
     markRead(app.store, newsRoom, app.me).catch(() => undefined)
   }, [app.store, app.me, newsRoom, lastMsg])
   const pains = useRows('symptom_record', { person_id: kid, local_date: todayIso() })
+  // D-1231-01: 지난 날의 답 · 아픈 곳도 보관 기간 동안 남는다
+  const since = keepSince(todayIso(), useChatKeepDays())
+  const past = usePastDoses(kid, occ, since)
+  const pastPains = useRows('symptom_record', { person_id: kid }, 'created_at desc', RECENT).filter((r) => {
+    const day = String(r.local_date ?? '')
+    return day >= since && day < todayIso()
+  })
   // 다음 물음: 아직 오지 않은 회차(지난 회차는 대화에 이미 물음이 있음)
   const next = nextDose(doses.filter((d) => localToDate(d.movedAt ?? d.plannedAt).getTime() > nowMs()))
   const [sheet, setSheet] = useState<'F3b' | 'F4' | null>(null)
@@ -99,7 +111,7 @@ export function KidRoom(props: {
     const twin = doses.some(
       (x) =>
         x.id !== d.id &&
-        x.bundleId !== d.bundleId &&
+        (x.bundleId !== d.bundleId || Boolean(x.twins ?? d.twins)) &&
         slotName(x) === slotName(d) &&
         hhmm(x.plannedAt) === hhmm(d.plannedAt),
     )
@@ -107,7 +119,7 @@ export function KidRoom(props: {
     const name = !twin
       ? ''
       : kidMeds
-          .filter((m) => m.bundle_id === d.bundleId && !m.deleted_at)
+          .filter((m) => partsOf(d).some((p) => p.bundleId === m.bundle_id) && !m.deleted_at)
           .map((m) => String(m.name))
           .join(' · ') || String(bundles.find((b) => b.id === d.bundleId)?.name ?? '')
     // '아침 8:00 약' · 같은 때 둘 이상이면 '새벽 0:40 약(A약)'
@@ -115,10 +127,10 @@ export function KidRoom(props: {
   }
   // 대화 줄: 약 물음(지났거나 답한 것) + 말, 시각 순서 · 날짜 구분선
   const items: { at: number; day: string; key: string; node: ReactNode }[] = []
-  for (const d of doses) {
+  for (const d of [...past.map((p) => p.dose), ...doses]) {
     const at = localToDate(d.plannedAt).getTime()
     if (!d.status && at > nowMs()) continue
-    const o = occ.find((x) => x.id === d.id)
+    const o = occ.find((x) => x.id === d.id) ?? past.find((p) => p.dose === d)?.row
     items.push({
       at,
       day: localDay(d.plannedAt),
@@ -162,7 +174,7 @@ export function KidRoom(props: {
     }
   }
   // 아이 폰에서 적은 아픈 곳(S5 · S6): 오른쪽 옅은 말풍선, 아주 많이면 여남이가 '{보호자}에게 알렸어요'
-  for (const r of pains) {
+  for (const r of [...pastPains, ...pains]) {
     if (r.entered_via !== 'child_phone') continue
     const at = Date.parse(String(r.started_at)) || 0
     const word = WORDS.child3.find((w) => w.value === r.severity_word)?.label
@@ -430,7 +442,7 @@ export function ProxySheet(props: {
   const nowHm = `${String(nd.getHours()).padStart(2, '0')}:${String(nd.getMinutes()).padStart(2, '0')}`
   async function act(a: 'taken' | 'not_taken' | 'later', minutes?: number) {
     if (!open) return
-    await app.store.answer(open.id, a, { personId: props.kid, minutes })
+    await answerAll(app.store, open, a, { personId: props.kid, minutes })
     app.bump()
     props.onClose()
   }

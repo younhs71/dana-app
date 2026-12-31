@@ -52,6 +52,37 @@ describe('문의 · FAQ 화면(A4)', () => {
     expect(screen.getByRole('tab', { name: '문의함' }).getAttribute('aria-selected')).toBe('true')
   })
 
+  it('붙인 문서는 이름으로 내려받고, 이어 적은 글에는 보낸 폰, 지운 것은 수만(명세 v4.122)', async () => {
+    const f = { message_id: 'm1', size: 1258291, purged: false, mime: 'application/pdf' }
+    server((c) =>
+      c.url.endsWith('/tickets/t-r1207')
+        ? {
+            ...fx.tickets.items[0],
+            ...fx.detail['t-r1207'],
+            messages: [
+              {
+                id: 'm1',
+                author: 'user',
+                body: '두 번 울려요',
+                created_at: '2026-12-07T01:05:00Z',
+                phone: { app_ver: 'n3', web_ver: 'w41.b3', model: '시험 폰', os: 'Android 16' },
+              },
+            ],
+            files: [
+              { ...f, id: 'f1', name: '알림 기록.pdf' },
+              { ...f, id: 'f2', name: null, purged: true },
+            ],
+          }
+        : undefined,
+    )
+    render(<Shell />)
+    fireEvent.click(await screen.findByText('R-1207-03'))
+    const link = await screen.findByRole('link', { name: '알림 기록.pdf' })
+    expect(link.getAttribute('href')).toBe('/admin/api/support/tickets/t-r1207/photos/f1')
+    expect(screen.getByText(/시험 폰 · Android 16/)).toBeTruthy()
+    expect(screen.getByText('붙인 것 1개는 보관 기간이 지나 지웠어요.')).toBeTruthy()
+  })
+
   it('오류 신고를 열면 단계 7칸 · 사진 · 분류 · 연결된 정보, 단계를 누르면 서버로', async () => {
     const calls = server()
     render(<Shell />)

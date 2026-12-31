@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from .. import errors, history, knobs, ocrfix, push, rows
 from ..models import CmGroup, CmHide, CmLivedAsk, CmMember, CmMessage, CmPush
 from ..schema import TABLES
+from . import keeping
 from .people import SEOUL, TEEN, Who
 
 TALK, REPLY, COMMENT, OPEN, SEAT, HELD, LIVED, PEER = (
@@ -66,7 +67,7 @@ def _after_night(db: Session, at: datetime) -> datetime:
 
 def _put(db: Session, person_id: str, kind: str, group_id: str, ref_id: str | None = None) -> None:
     now = clock()
-    if kind in CHATTER and is_night(db, now):
+    if (kind in CHATTER and is_night(db, now)) or keeping.left(db, person_id):
         return
     db.add(CmPush(person_id=person_id, kind=kind, group_id=group_id, ref_id=ref_id, due_at=_after_night(db, now)))
 

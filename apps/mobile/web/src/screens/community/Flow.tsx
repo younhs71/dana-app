@@ -117,7 +117,7 @@ function Line(
   if (m.kind === 'system') {
     if (!p) return null
     if (m.text === 'rename') return <DayLine>이제 &lsquo;{p.nickname}&rsquo; 이름을 써요</DayLine>
-    return <JoinCard person={personOf(p)} intro={p.intro} />
+    return <JoinCard person={personOf(p)} intro={p.intro} time={hhmm(m.at)} />
   }
   if (m.gone || m.folded) return <DayLine>{m.gone ? '지운 말이에요' : '운영팀이 살펴보고 있는 말이에요'}</DayLine>
   const { reply } = m

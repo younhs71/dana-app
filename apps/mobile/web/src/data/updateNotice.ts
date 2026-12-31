@@ -64,6 +64,8 @@ function subscribe(f: () => void) {
   return () => listeners.delete(f)
 }
 export const useNewNative = () => useSyncExternalStore(subscribe, newNative)
+/** 새 앱 안내를 ×로 닫았어도 오류 접수 방(C13u)에서는 보인다 */
+export const useOldApp = (): UpdateKind => useSyncExternalStore(subscribe, () => (native ? 'app' : web ? 'web' : null))
 export const useUpdateKind = () => useSyncExternalStore(subscribe, kind)
 
 /** 화면 캡처(?demo의 __danaDemo.update): 안내를 켜고 끈다 */

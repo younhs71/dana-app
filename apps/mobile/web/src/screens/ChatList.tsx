@@ -1,4 +1,5 @@
 import { isPainCheck } from '../data/painCheck'
+import { joinDoses } from '../data/twins'
 import { isMediaNote } from '../data/symptomMedia'
 import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
@@ -8,7 +9,9 @@ import { todayIso } from '../data/store'
 import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 import { lastTalk, unreadIn, unreadOf } from '../data/reads'
-import { FAMILY, listedRooms, NEWS, readRoomPrefs, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
+import { statusWord, useReportSummary } from '../data/reportRoom'
+import { ReportFace } from '../ui/ReportFace'
+import { FAMILY, listedRooms, NEWS, readRoomPrefs, REPORT, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
 import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
@@ -34,6 +37,8 @@ export function ChatList(props: {
   settings?: () => void
   /** 맨 아래 '다나 소식' 줄 → C12 */
   news?: () => void
+  /** '오류 접수' 줄 → C13. 스위치가 꺼져 있으면 줄도 없다 */
+  report?: () => void
   /** 같은 병 모임 화면 열기. 모임이 닫혀 있으면 주지 않고, 줄도 없다 */
   community?: (page: CmPage) => void
   /** 동의 안내 줄 → X7s 동의 다시 보기(그 사람) */
@@ -56,10 +61,12 @@ export function ChatList(props: {
     writeRoomPrefs(next)
   }
   const notices = useNotices()
+  const report = useReportSummary(app.tick)
   const ordered = listedRooms(
     app.persons.map((p) => String(p.id)),
     Boolean(props.news),
     rooms,
+    report.on && Boolean(props.report),
   )
   const visible = ordered.filter((id) => edit || !rooms.hidden.includes(id))
   const move = (id: string, by: number) => {
@@ -142,6 +149,23 @@ export function ChatList(props: {
                   </span>
                 )}
               </button>
+            ) : id === REPORT ? (
+              <button className="list-row grow" data-testid="C7-report" disabled={edit} onClick={props.report}>
+                <ReportFace large />
+                <span className="grow">
+                  <strong>오류 접수</strong>
+                  <small>
+                    {report.latest
+                      ? [statusWord(report.latest), report.latest.ref_no].filter(Boolean).join(' · ')
+                      : '이상한 곳을 사진과 함께 알려 주세요'}
+                  </small>
+                </span>
+                {report.unread > 0 && (
+                  <span className="unread" aria-label={`안 읽은 답 ${report.unread}개`}>
+                    {report.unread}
+                  </span>
+                )}
+              </button>
             ) : id === FAMILY ? (
               <button className="list-row grow" onClick={props.family} disabled={edit}>
                 <span className="family-face" aria-hidden>
@@ -218,7 +242,7 @@ function RoomSummary(props: { person: string }) {
   useEffect(() => {
     let live = true
     void (async () => {
-      const doses = await store.doses(todayIso(), props.person)
+      const doses = joinDoses(await store.doses(todayIso(), props.person))
       const msg = await lastTalk(store, props.person, me)
       const taken = (await store.select('dose_occurrence', { person_id: props.person }, 'taken_at desc', 5)).find(
         (o) => o.status === 'taken' && o.taken_at,

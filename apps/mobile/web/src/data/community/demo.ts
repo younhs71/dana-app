@@ -156,7 +156,7 @@ export function communityDemo(how: string | null = null): Demo {
           role,
           checks: list,
           ready: list.every((c) => c.ok),
-          consent: { version: 'cm-1.0', agreed: false },
+          consent: { agreed: false },
           profile: Boolean(self.profile),
           members: g.members,
           now: g.now,

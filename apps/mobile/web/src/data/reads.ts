@@ -27,7 +27,7 @@ export async function unreadIn(store: Store, roomId: unknown, me: string | null)
   if (!roomId || !me) return 0
   const read = (await store.select('room_read', { room_id: roomId, reader_id: me }))[0]
   const since = read ? Date.parse(String(read.read_at)) : 0
-  const msgs = await store.select('chat_message', { room_id: roomId }, 'created_at desc', 50)
+  const msgs = await openNews(store, await store.select('chat_message', { room_id: roomId }, 'created_at desc', 50))
   return countUnread(msgs, since, me)
 }
 
@@ -40,12 +40,13 @@ export async function unreadOf(store: Store, person: string, me: string | null):
   if (!me) return 0
   const reads = await store.select('room_read', { person_id: person, reader_id: me })
   const since = Math.max(0, ...reads.map((r) => Date.parse(String(r.read_at)) || 0))
-  return countUnread(await store.select('chat_message', { person_id: person }, 'created_at desc', 50), since, me)
+  const msgs = await openNews(store, await store.select('chat_message', { person_id: person }, 'created_at desc', 50))
+  return countUnread(msgs, since, me)
 }
 
 /** C7 미리보기에 쓸 그 방의 마지막 말(응원 포함). 기록 줄 · 내 방에 안 보이는 줄은 뺀다 */
 export async function lastTalk(store: Store, person: string, me: string | null): Promise<Row | undefined> {
-  const msgs = await store.select('chat_message', { person_id: person }, 'created_at desc', 50)
+  const msgs = await openNews(store, await store.select('chat_message', { person_id: person }, 'created_at desc', 50))
   return msgs.find((m) => m.kind !== 'recorded_line' && m.body && !hiddenIn(m, me))
 }
 
@@ -94,6 +95,30 @@ export function oneNoRecordEach(msgs: Row[]): Row[] {
     const key = `${m.person_id}|${localDay(m.created_at)}|${m.body}`
     return !seen.has(key) && Boolean(seen.add(key))
   })
+}
+
+const noRecordDose = (m: Row): string | null => {
+  const p = String(m.subject_key ?? '').split(':')
+  return p[0] === 'alert' && p[1] === 'no_record' ? p[2] : null
+}
+
+/**
+ * R-1230-02(희성님 12/31): 그 약을 적었으면(먹었어요 · 안 먹어요) '기록이 아직 없어요'(S7)는 치운다.
+ * 줄은 지우지 않고 보이지 않게만 한다 — 기록을 되돌리면 다시 보인다
+ */
+export function withoutDoneNews(msgs: Row[], occurrences: Row[]): Row[] {
+  const answered = new Set(
+    occurrences.filter((o) => !o.deleted_at && (o.status === 'taken' || o.status === 'not_taken')).map((o) => o.id),
+  )
+  return msgs.filter((m) => !answered.has(noRecordDose(m) ?? ''))
+}
+
+/** 안 읽은 수 · 미리보기도 방에 보이는 것과 같게. 소식이 있을 때만 그 회차를 읽는다 */
+async function openNews(store: Store, msgs: Row[]): Promise<Row[]> {
+  const ids = [...new Set(msgs.map(noRecordDose).filter((id) => id !== null))]
+  if (!ids.length) return msgs
+  const occ = await Promise.all(ids.map((id) => store.select('dose_occurrence', { id })))
+  return withoutDoneNews(msgs, occ.flat())
 }
 
 /** 나(보호자)에게 온 가족 알림 줄인가 — 보기만 보호자도 여기에는 '확인했어요'로 답한다(서버 _own_news와 같은 기준) */

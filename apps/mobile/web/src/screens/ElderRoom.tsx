@@ -12,7 +12,8 @@ import { riskSent, type Family } from '../data/riskNews'
 import { minutesLabel, setting } from '../data/settings'
 import { ICONS } from '../ui/kit'
 import { Say } from '../ui/yeonami'
-import { useDoseAnswer, useDoseMedText } from './Dose'
+import { slotName, useDoseAnswer, useDoseMedText } from './Dose'
+import type { Past } from './PastDose'
 import { clock, useDoseTitle } from './ElderHome'
 import { LineSvg, ThanksSheet, useGuardians } from './HomeCards'
 
@@ -79,6 +80,29 @@ export function ElderDose(props: { dose: Dose; row: Row | undefined }) {
           <Mine at={at ?? dose.plannedAt}>{answered}</Mine>
         ))}
       {dose.status === 'postponed' && dose.movedAt && <Say>{sayClock(dose.movedAt)}에 다시 알려 드릴게요</Say>}
+    </>
+  )
+}
+
+/** 지난 날에 답한 약(D-1231-01): 물음과 답만. 약 이름은 그날 회차마다 읽어야 해 넣지 않는다 */
+export function ElderPast(props: Past) {
+  const { dose, row } = props
+  const relation = useRelationName(String(row.person_id))
+  const by = byOther(row.entered_by, String(row.person_id), relation)
+  const title = slotName(dose)
+  const answered = `${dose.status === 'taken' ? '먹었어요' : '안 먹어요'}${props.partial ? ' · 일부만' : ''}`
+  const at = (dose.status === 'taken' ? row.taken_at : row.updated_at) ?? dose.plannedAt
+  return (
+    <>
+      <Say stamp={<Stamp at={dose.plannedAt} />}>{doseAsk(title)}</Say>
+      {by ? (
+        <p className="pill-note">
+          {title} · {answered}
+          {by}
+        </p>
+      ) : (
+        <Mine at={at}>{answered}</Mine>
+      )}
     </>
   )
 }

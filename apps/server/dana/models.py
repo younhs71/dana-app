@@ -309,6 +309,11 @@ class SupportMessage(Base):
     author: Mapped[str] = mapped_column(String(10))  # user / operator
     body: Mapped[bytes] = mapped_column(LargeBinary)  # 암호화
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 0083 글을 보낸 때의 폰(말풍선에는 안 보임, 관리자 화면 · 자동 처리 메일에만)
+    app_ver: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    web_ver: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    os: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # 0048 행위자(이용자 글 = person.id, 운영자 답 = admin_user.id)
     created_by: Mapped[str | None] = _created_by()
 
@@ -319,9 +324,15 @@ class SupportAttachment(Base):
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
     ticket_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("support_ticket.id"), index=True)
     person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
-    mime: Mapped[str] = mapped_column(String(20))
+    # 0083 어느 글에 붙었나. 비면 0083 전에 받은 사진(전에 알린 대로 문의와 함께 1년)
+    message_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("support_message.id"), nullable=True)
+    name: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # 문서 이름(암호화)
+    mime: Mapped[str] = mapped_column(String(100))
     size: Mapped[int] = mapped_column(Integer)
-    data: Mapped[bytes] = mapped_column(LargeBinary)  # 암호화(사진 바이트의 base64)
+    data: Mapped[bytes] = mapped_column(LargeBinary)  # 암호화(사진 · 문서 바이트의 base64). 지운 뒤에는 빈 값
+    purged_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )  # 보관 기간이 지나 지운 때
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -1254,6 +1265,9 @@ class CmProfile(Base):
     # 0074: 겪어 본 일 코드 목록(E). 켠 사람에게만 '먼저 겪은 분께 묻기' 부탁이 간다
     lived: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     lived_ask: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 0082: 회원탈퇴한 때(말과 글을 남긴 사람만). cut이면 30일이 지나 계정과 끊고 새 번호로 옮긴 줄
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cut: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

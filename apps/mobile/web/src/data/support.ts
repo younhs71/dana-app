@@ -5,9 +5,11 @@ import type { ChangeEntry } from './changeLog'
  * - 문의 · 신고는 서버의 내 것만(가족도 못 봄). 사용자끼리 공개 게시판은 없다(3단계, Q-44).
  * - 자주 묻는 질문은 서버에서 받아 폰에 둔다(연결 없어도 봄).
  * - 연결이 없으면 보낼 문의를 폰(localStorage)에 두었다가 다음에 보낸다. 사진은 미리 작게 줄여 둔다.
+ * - 오류 신고는 대화 탭의 '오류 접수' 방(C13, 명세 v4.122)에서도 보내고 이어 적는다. 어디서 보내도 같은 접수다.
  * - 원격 스위치 support가 꺼져 있으면(파일럿) 진입점을 숨긴다 — 동의 문구(Q-43) 결정 전까지 가족용 켬 · 파일럿 끔.
  */
 import type { ApiRequest, ApiResponse } from '../api/client'
+import { bytesOf } from './attach'
 import { noteSettings } from './settings'
 import { markUpdateRequired } from './update'
 import { noteNewNative } from './updateNotice'
@@ -26,6 +28,8 @@ export interface Ticket {
   created_at: string
   updated_at: string
   new_answer: boolean
+  /** 고친 기록이 있음(옛 서버는 안 줌) */
+  fixed?: boolean
   /** 아직 서버에 못 보냄(연결되면 보낼게요) */
   pending?: boolean
 }
@@ -35,6 +39,22 @@ export interface Message {
   author: 'user' | 'operator'
   body: string
   created_at: string
+  /** 아직 서버에 못 보낸 말 */
+  pending?: boolean
+}
+
+/** 붙인 것 하나(내용은 file()로 따로 받는다) */
+export interface FileInfo {
+  id: string
+  /** 어느 말에 붙였나(옛 사진은 null → 첫 말) */
+  message_id: string | null
+  name: string | null
+  mime: string
+  size: number
+  /** 보관 기간이 지나 지움 */
+  purged: boolean
+  /** 아직 보내지 못해 폰에 있는 내용(base64) */
+  data?: string
 }
 
 export interface DeviceInfo {
@@ -58,6 +78,8 @@ export interface TicketDetail extends Ticket {
   fixes?: TicketFix[]
   messages: Message[]
   photos: number
+  /** 붙인 것 목록(옛 서버는 안 줌) */
+  files?: FileInfo[]
   device_info: DeviceInfo | null
 }
 
@@ -65,6 +87,16 @@ export interface Photo {
   mime: string
   /** base64(머리말 없이) */
   data: string
+  /** 문서 이름(사진은 없음) */
+  name?: string
+}
+
+/** 이어 적는 글 */
+export interface NewMessage {
+  id: string
+  body: string
+  attachments?: Photo[]
+  device_info?: DeviceInfo | null
 }
 
 export interface NewTicket {
@@ -101,6 +133,13 @@ export interface Support {
   /** 보내기. 연결이 없으면 폰에 두고 pending으로 돌려준다 */
   create(t: NewTicket): Promise<Ticket>
   more(id: string, body: string): Promise<TicketDetail | null>
+  /** 오류 접수 방(C13): 내 오류 신고 전부, 오래된 것부터. ok=false면 받지 못해 지난번 받은 것 */
+  room(): Promise<{ items: TicketDetail[]; ok: boolean }>
+  /** 이 접수에 이어 적기(C13r). 연결이 없으면 폰에 둔다 */
+  say(ticket: string, m: NewMessage): Promise<void>
+  category(id: string, category: string): Promise<void>
+  /** 올린 사진 하나. 못 받으면 null */
+  file(ticket: string, id: string): Promise<Photo | null>
   resolve(id: string): Promise<void>
   /** 폰에 둔 문의를 보내 본다(화면을 열 때) */
   flush(): Promise<void>
@@ -186,25 +225,38 @@ export function deviceFromUa(ua: string): { model: string | null; os: string | n
 const QUEUE = 'dana.supportQueue'
 const SWITCH = 'dana.switches'
 
-function readQueue(): NewTicket[] {
+/** 접수 하나에 이어 적은 글(to = 접수 id) */
+type Later = (NewTicket | (NewMessage & { to: string })) & { queued_at?: string }
+
+function readQueue(): Later[] {
   try {
     const raw = localStorage.getItem(QUEUE)
-    return raw ? (JSON.parse(raw) as NewTicket[]) : []
+    return raw ? (JSON.parse(raw) as Later[]) : []
   } catch {
     return []
   }
 }
 
-function writeQueue(q: NewTicket[]): void {
+/** false = 폰에 둘 자리가 없음(붙인 문서가 큼) */
+function writeQueue(q: Later[]): boolean {
   try {
     if (q.length) localStorage.setItem(QUEUE, JSON.stringify(q))
     else localStorage.removeItem(QUEUE)
+    return true
   } catch {
-    /* 자리가 없으면 다음에 다시 적어 주세요 */
+    return false
   }
 }
 
-function pendingOf(t: NewTicket, now: string): Ticket {
+/** 연결이 없어 폰에 둔다. 자리가 없으면 보내지 못한 것으로 알린다(적은 글은 화면에 남음) */
+function keepLater(x: Later): void {
+  const q = [...readQueue().filter((o) => o.id !== x.id), { ...x, queued_at: new Date().toISOString() }]
+  if (!writeQueue(q)) throw new Error('폰에 둘 자리가 없음')
+}
+
+const waitingTickets = () => readQueue().filter((x): x is NewTicket & { queued_at?: string } => !('to' in x))
+
+function pendingOf(t: NewTicket, at: string): Ticket {
   return {
     id: t.id,
     kind: t.kind,
@@ -213,18 +265,77 @@ function pendingOf(t: NewTicket, now: string): Ticket {
     status: 'received',
     target_device: t.target_device ?? null,
     ref_no: null,
-    created_at: now,
-    updated_at: now,
+    created_at: at,
+    updated_at: at,
     new_answer: false,
     pending: true,
   }
 }
 
+const filesOf = (message: string, list: Photo[] = []): FileInfo[] =>
+  list.map((f, i) => ({
+    id: `${message}-${i}`,
+    message_id: message,
+    name: f.name ?? null,
+    mime: f.mime,
+    size: bytesOf(f.data),
+    purged: false,
+    data: f.data,
+  }))
+
+function pendingDetail(t: NewTicket & { queued_at?: string }): TicketDetail {
+  const at = t.queued_at ?? new Date().toISOString()
+  return {
+    ...pendingOf(t, at),
+    messages: [{ id: t.message_id, author: 'user', body: t.body, created_at: at, pending: true }],
+    photos: t.attachments?.length ?? 0,
+    files: filesOf(t.message_id, t.attachments),
+    device_info: t.device_info ?? null,
+  }
+}
+
+/** 받은 접수에 아직 못 보낸 접수와 이어 적은 글을 더한다 */
+function withWaiting(items: TicketDetail[]): TicketDetail[] {
+  const out = [
+    ...items,
+    ...waitingTickets()
+      .filter((t) => t.kind === 'bug' && !items.some((x) => x.id === t.id))
+      .map(pendingDetail),
+  ]
+  for (const m of readQueue()) {
+    if (!('to' in m)) continue
+    const i = out.findIndex((x) => x.id === m.to)
+    if (i < 0 || out[i].messages.some((x) => x.id === m.id)) continue
+    const at = m.queued_at ?? new Date().toISOString()
+    out[i] = {
+      ...out[i],
+      messages: [...out[i].messages, { id: m.id, author: 'user', body: m.body, created_at: at, pending: true }],
+      files: [...(out[i].files ?? []), ...filesOf(m.id, m.attachments)],
+    }
+  }
+  return out
+}
+
+/** 붙인 것이 있으면 올리는 동안 끊지 않게 넉넉히 기다린다 */
+const UPLOAD_MS = 110_000
+const waitFor = (list?: Photo[]) => (list?.length ? { timeoutMs: UPLOAD_MS } : {})
+
 type Call = <T>(req: ApiRequest) => Promise<ApiResponse<T>>
 
 /** 앱 안: 서버 */
 export function serverSupport(call: Call): Support {
-  const send = (t: NewTicket) => call<Ticket>({ method: 'POST', path: '/v1/support/tickets', body: t })
+  const send = (t: NewTicket) =>
+    call<Ticket>({ method: 'POST', path: '/v1/support/tickets', body: t, ...waitFor(t.attachments) })
+  const sendMore = (id: string, m: NewMessage) =>
+    call<TicketDetail>({
+      method: 'POST',
+      path: `/v1/support/tickets/${id}/messages`,
+      body: m,
+      ...waitFor(m.attachments),
+    })
+  /** 지난번 받은 방(연결이 끊긴 동안 보여 줄 것, 메모리에만) */
+  let seen: TicketDetail[] = []
+  let flushing: Promise<void> | null = null
   const self: Support = {
     async enabled() {
       const r = await call<{
@@ -293,60 +404,82 @@ export function serverSupport(call: Call): Support {
       const r = await call<{ items: Ticket[]; new_answers: number }>({ method: 'GET', path: '/v1/support/tickets' })
         .then((x) => x)
         .catch(() => null)
-      const now = new Date().toISOString()
-      const pend = readQueue().map((t) => pendingOf(t, now))
+      const pend = waitingTickets().map((t) => pendingOf(t, t.queued_at ?? new Date().toISOString()))
       if (r?.status === 200 && r.data) return { items: [...pend, ...r.data.items], newAnswers: r.data.new_answers }
       return { items: pend, newAnswers: 0 }
     },
     async get(id) {
       const r = await call<TicketDetail>({ method: 'GET', path: `/v1/support/tickets/${id}` }).catch(() => null)
       if (r?.status === 200 && r.data) return r.data
-      const q = readQueue().find((t) => t.id === id)
-      if (!q) return null
-      const now = new Date().toISOString()
-      return {
-        ...pendingOf(q, now),
-        messages: [{ id: q.message_id, author: 'user', body: q.body, created_at: now }],
-        photos: q.attachments?.length ?? 0,
-        device_info: q.device_info ?? null,
-      }
+      const q = waitingTickets().find((t) => t.id === id)
+      return q ? pendingDetail(q) : null
     },
     async create(t) {
       const r = await send(t).catch(() => null)
       if (r?.status === 201 && r.data) return r.data
       if (r && r.status < 500) throw new Error(`보내지 못함 ${r.status}`)
       // 연결 없음 · 서버 오류: 폰에 두었다가 보냄
-      writeQueue([...readQueue().filter((x) => x.id !== t.id), t])
+      keepLater(t)
       return pendingOf(t, new Date().toISOString())
     },
     async more(id, body) {
-      const r = await call<TicketDetail>({
-        method: 'POST',
-        path: `/v1/support/tickets/${id}/messages`,
-        body: { id: crypto.randomUUID(), body },
-      }).catch(() => null)
+      const r = await sendMore(id, { id: crypto.randomUUID(), body }).catch(() => null)
       return r?.status === 201 && r.data ? r.data : null
+    },
+    async room() {
+      await self.flush()
+      const r = await call<{ items: TicketDetail[] }>({ method: 'GET', path: '/v1/support/room' }).catch(() => null)
+      const ok = r?.status === 200 && r.data !== null
+      if (ok) seen = r.data!.items
+      return { items: withWaiting(seen), ok }
+    },
+    async say(ticket, m) {
+      // 앞에 못 보낸 것이 있으면 차례가 바뀌지 않게 뒤에 세운다
+      const r = readQueue().length ? null : await sendMore(ticket, m).catch(() => null)
+      if (r?.status === 201) return
+      if (r && r.status < 500) throw new Error(`보내지 못함 ${r.status}`)
+      keepLater({ ...m, to: ticket })
+    },
+    async category(id, category) {
+      const r = await call({ method: 'POST', path: `/v1/support/tickets/${id}/category`, body: { category } })
+      if (r.status !== 200) throw new Error(`바꾸지 못함 ${r.status}`)
+    },
+    async file(ticket, id) {
+      const r = await call<Photo>({ method: 'GET', path: `/v1/support/tickets/${ticket}/files/${id}` }).catch(
+        () => null,
+      )
+      return r?.status === 200 ? r.data : null
     },
     async resolve(id) {
       await call({ method: 'POST', path: `/v1/support/tickets/${id}/resolve`, body: {} })
     },
     async flush() {
-      const q = readQueue()
-      if (!q.length) return
-      const left: NewTicket[] = []
-      for (const t of q) {
-        const r = await send(t).catch(() => null)
-        // 4xx(분류 · 사진 문제)는 다시 보내도 안 되므로 버린다
-        if (!r || r.status >= 500) left.push(t)
-      }
-      writeQueue(left)
+      flushing ??= (async () => {
+        for (const x of readQueue()) {
+          let r: ApiResponse<unknown> | null
+          if ('to' in x) {
+            r = await sendMore(x.to, x).catch(() => null)
+          } else {
+            r = await send(x).catch(() => null)
+          }
+          // 적은 차례대로 보내려고, 연결이 없으면 여기서 멈춘다
+          if (!r || r.status >= 500) break
+          // 4xx(분류 · 사진 문제)는 다시 보내도 안 되므로 버린다. 그새 새로 둔 것은 남긴다
+          writeQueue(readQueue().filter((o) => o.id !== x.id))
+        }
+      })().finally(() => (flushing = null))
+      return flushing
     },
   }
   return self
 }
 
 /** 브라우저(개발 · 화면 시험): 메모리. 자주 묻는 질문은 B4 v0.82 예시 몇 개 */
-export function memorySupport(opts: { enabled?: boolean } = {}): Support & { answer(id: string, body: string): void } {
+export function memorySupport(opts: { enabled?: boolean } = {}): Support & {
+  answer(id: string, body: string): void
+  /** 고친 기록을 남기고 닫는다(서버의 배포 뒤 처리) */
+  fix(id: string, summary: string, at?: string): void
+} {
   const tickets: TicketDetail[] = []
   const counts: Record<string, number> = {}
   const faqItems: Faq[] = [
@@ -406,7 +539,15 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
     created_at: t.created_at,
     updated_at: t.updated_at,
     new_answer: t.new_answer,
+    fixed: Boolean(t.fixes?.length),
   })
+  const push = (t: TicketDetail, m: NewMessage) => {
+    const now = new Date().toISOString()
+    t.messages = [...t.messages, { id: m.id, author: 'user', body: m.body, created_at: now }]
+    t.files = [...(t.files ?? []), ...filesOf(m.id, m.attachments)]
+    t.status = 'received'
+    t.updated_at = now
+  }
   return {
     enabled: async () => opts.enabled ?? true,
     faq: async () => faqItems,
@@ -439,6 +580,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
         new_answer: false,
         messages: [{ id: n.message_id, author: 'user', body: n.body, created_at: now }],
         photos: n.attachments?.length ?? 0,
+        files: filesOf(n.message_id, n.attachments),
         device_info: n.kind === 'bug' ? (n.device_info ?? null) : null,
       }
       tickets.push(t)
@@ -447,11 +589,25 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
     more: async (id, body) => {
       const t = tickets.find((x) => x.id === id)
       if (!t) return null
-      const now = new Date().toISOString()
-      t.messages.push({ id: crypto.randomUUID(), author: 'user', body, created_at: now })
-      t.status = 'received'
-      t.updated_at = now
-      return { ...t, messages: [...t.messages] }
+      push(t, { id: crypto.randomUUID(), body })
+      return { ...t }
+    },
+    room: async () => {
+      const items = tickets.filter((t) => t.kind === 'bug').map((t) => ({ ...t }))
+      for (const t of tickets) if (t.kind === 'bug') t.new_answer = false
+      return { items, ok: true }
+    },
+    say: async (id, m) => {
+      const t = tickets.find((x) => x.id === id)
+      if (t) push(t, m)
+    },
+    category: async (id, category) => {
+      const t = tickets.find((x) => x.id === id)
+      if (t) t.category = category
+    },
+    file: async (id, file) => {
+      const f = tickets.find((x) => x.id === id)?.files?.find((x) => x.id === file)
+      return f?.data ? { mime: f.mime, data: f.data } : null
     },
     resolve: async (id) => {
       const t = tickets.find((x) => x.id === id)
@@ -469,6 +625,14 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & { ans
       t.status = 'answered'
       t.new_answer = true
       t.updated_at = now
+    },
+    fix(id, summary, at = new Date().toISOString()) {
+      const t = tickets.find((x) => x.id === id)
+      if (!t) return
+      t.fixes = [...(t.fixes ?? []), { summary, fixed_at: at, deploy_ver: null }]
+      t.status = 'fixed'
+      t.new_answer = true
+      t.updated_at = at
     },
   }
 }

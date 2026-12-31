@@ -175,7 +175,7 @@ class Words:
         out = re.sub(r"\bmin_native\b", "최소 지원 앱 판(min_native)", target)
         out = re.sub(r"\bweb_mode\b", "비상 스위치(web_mode)", out)
         out = re.sub(r"\b(AUTO|OTA|BUILTIN)\b", lambda m: self.web_mode(m.group(1)), out)
-        return re.sub(r"\b(support|bot_time|elder_ui|place_pick)\b", lambda m: self.switch(m.group(1)), out)
+        return re.sub(r"\b(support|bot_time|elder_ui|place_pick|report_room)\b", lambda m: self.switch(m.group(1)), out)
 
     def _fix(self, target: str) -> str:
         out = re.sub(r"\bpass\b", "통과(pass)", re.sub(r"\bfail\b", "실패(fail)", target))

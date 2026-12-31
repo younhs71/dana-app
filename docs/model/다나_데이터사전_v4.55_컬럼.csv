@@ -930,10 +930,13 @@ policy_doc,updated_by,마지막으로 고친 사람(서버가 채움) — 공통
 support_attachment,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_attachment,ticket_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_attachment,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
-support_attachment,mime,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(20),Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,mime,종류(0083에서 100자로 넓힘),varchar(100),Y,,,-,alembic,있음(v4.15 보충),맞음
 support_attachment,size,(사전 누락 보충 v4.15 — 실제 DB 대조),integer,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_attachment,data,(사전 누락 보충 v4.15 — 실제 DB 대조),bytea,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_attachment,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
+support_attachment,message_id,어느 글에 붙었나(비면 v4.55 전 사진),uuid,N,null,FK support_message.id,-,명세 v4.122,"새(v4.55, 0083)",맞음
+support_attachment,name,문서 이름(암호화),bytea,N,null,-,-,명세 v4.122,"새(v4.55, 0083)",맞음
+support_attachment,purged_at,보관 기간이 지나 내용을 지운 때,timestamptz,N,null,-,-,명세 v4.122,"새(v4.55, 0083)",맞음
 support_device_info,ticket_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_device_info,person_id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_device_info,app_ver,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar(40),N,,,-,alembic,있음(v4.15 보충),맞음
@@ -948,6 +951,10 @@ support_message,author,(사전 누락 보충 v4.15 — 실제 DB 대조),varchar
 support_message,body,(사전 누락 보충 v4.15 — 실제 DB 대조),bytea,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_message,created_at,(사전 누락 보충 v4.15 — 실제 DB 대조),timestamptz,Y,,,-,alembic,있음(v4.15 보충),맞음
 support_message,created_by,만든 사람(서버가 채움) — 공통 4열 · 폰 요청 person.id / 관리자 admin_user.id / 서버 작업 비움,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.15, 0048)",맞음
+support_message,app_ver,글을 보낸 때의 앱 판,varchar(40),N,null,-,-,명세 v4.122,"새(v4.55, 0083)",맞음
+support_message,web_ver,글을 보낸 때의 화면 판,varchar(40),N,null,-,-,명세 v4.122,"새(v4.55, 0083)",맞음
+support_message,model,글을 보낸 폰 기종,varchar(60),N,null,-,-,명세 v4.122,"새(v4.55, 0083)",맞음
+support_message,os,글을 보낸 폰의 안드로이드,varchar(40),N,null,-,-,명세 v4.122,"새(v4.55, 0083)",맞음
 sync_counter,id,(사전 누락 보충 v4.15 — 실제 DB 대조),smallint,Y,nextval('sync_counter_id_seq':,,-,alembic,있음(v4.15 보충),맞음
 sync_counter,value,(사전 누락 보충 v4.15 — 실제 DB 대조),bigint,Y,,,-,alembic,있음(v4.15 보충),맞음
 test_household,id,(사전 누락 보충 v4.15 — 실제 DB 대조),uuid,Y,,,-,alembic,있음(v4.15 보충),맞음
@@ -1140,6 +1147,8 @@ cm_profile,shown_age,보여 주기로 한 나이대 (비움 가능),bytea,N,null
 cm_profile,renamed_at,이름 바꾼 때,timestamptz,N,null,,-,명세 v4.102,"새(v4.40, 0069)",맞음
 cm_profile,lived,겪어 본 일 코드 목록. '보여요'일 때만,bytea,Y,,,E,명세 v4.109,"새(v4.48, 0074)",맞음
 cm_profile,lived_ask,부탁을 받을지 처음 값 거짓,boolean,Y,,,-,명세 v4.109,"새(v4.48, 0074)",맞음
+cm_profile,left_at,회원탈퇴한 때(말과 글을 남긴 사람만),timestamptz,N,null,,-,명세 v4.121,"새(v4.54, 0082)",맞음
+cm_profile,cut,계정과 끊고 새 번호로 옮긴 줄,boolean,Y,false,,-,명세 v4.121,"새(v4.54, 0082)",맞음
 cm_profile,created_at,만든 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
 cm_profile,created_by,만든 사람 — 공통 4열,uuid,N,null,,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
 cm_profile,updated_at,고친 때 — 공통 4열,timestamptz,Y,now(),,-,감사열 점검 v4.0,"새(v4.40, 0069)",맞음
