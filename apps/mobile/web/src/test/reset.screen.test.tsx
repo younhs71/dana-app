@@ -140,6 +140,17 @@ describe('X7e 앱/프로필 초기화 · 첫 번째 확인', () => {
     expect(finish).toHaveBeenCalledWith(p.ctx.store, true)
   })
 
+  it('IT-COM-14: 모임에 쓴 말과 글이 남으면 지워지는 목록에서 빼고 한 줄로 알린다', async () => {
+    const p = await patient()
+    const look = await p.people.resetPreview()
+    p.people.resetPreview = async () => ({ ...look, community: true, community_stays: true })
+    draw(<Reset onBack={vi.fn()} />, p)
+    await screen.findByTestId('X7e-list')
+    expect(list()).toContain('모임 한 줄 소개 · 보여 주던 정보')
+    expect(list().join()).not.toContain('쓴 말과 글')
+    expect(screen.getByTestId('X7e-stays').textContent).toBe('모임에 쓴 말과 글은 모임 이름 그대로 남아요')
+  })
+
   it('UT-X7e-R03: 보호자 혼자 챙기는 폰 없는 환자: 같이 지워진다는 줄 · 서버에 그 사람을 알림', async () => {
     const g = await guardian('none')
     const reset = vi.spyOn(g.people, 'reset')

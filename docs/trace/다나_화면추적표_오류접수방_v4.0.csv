@@ -1,0 +1,13 @@
+﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
+C7,대화 목록(오류 접수 줄),APP-C7,수정,오류접수방,apps/mobile/web/src/screens/ChatList.tsx · ChatBadge.tsx,UT-C13-01 · 11,US-COM-RR-01,개발 끝(시험 가구 확인 전)
+C13,오류 접수 방,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새),UT-C13-02 · 06 · 07 · 13 · 14 · IT-COM-RR-01 · 04,IT-COM-RR-06 · 07,개발 끝(시험 가구 확인 전)
+C13p,붙일 것 고르기,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새),UT-C13-05,IT-COM-RR-05,개발 끝(시험 가구 확인 전)
+C13a,붙인 사진과 문서,APP-C13,신규,오류접수방,apps/mobile/web/src/ui/Attached.tsx · data/attach.ts(새),UT-C13-05 · 12 · IT-COM-RR-02,IT-COM-RR-05,개발 끝(시험 가구 확인 전)
+C13b,보낸 바로 뒤,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새),UT-C13-02 · IT-COM-RR-03,US-COM-RR-01,개발 끝(시험 가구 확인 전)
+C13r,이 접수에 이어 적기,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새) · data/reportRoom.ts(새),UT-C13-03 · 10 · AT-AUTO-07,US-COM-RR-01,개발 끝(시험 가구 확인 전)
+C13c,답과 고친 소식,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새),UT-C13-04,US-COM-RR-01,개발 끝(시험 가구 확인 전)
+C13u,최신 앱이 아닐 때,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새),UT-C13-08,US-COM-RR-01,개발 끝(시험 가구 확인 전)
+C13v,시험하지 않은 안드로이드,APP-C13,신규,오류접수방,apps/mobile/web/src/screens/ReportRoom.tsx(새),UT-C13-08 · 09,,개발 끝(시험 가구 확인 전)
+X12a,새로 묻기(사진 하나씩 빼기),APP-X12a,수정,오류접수방,apps/mobile/web/src/screens/Help.tsx,UT-X12-04,,개발 끝(시험 가구 확인 전)
+X13,오류 신고(사진 하나씩 빼기),APP-X13,수정,오류접수방,apps/mobile/web/src/screens/Help.tsx,UT-X13-04,US-COM-RR-01,개발 끝(시험 가구 확인 전)
+X13a,보냄(보낸 신고 보기),APP-X13,수정,오류접수방,apps/mobile/web/src/App.tsx,,,개발 끝(시험 가구 확인 전)

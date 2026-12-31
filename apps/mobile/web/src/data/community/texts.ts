@@ -14,6 +14,9 @@ export const PROMISES = (e: Pick<Entry, 'kick_votes'>) => [
 /** 보호자에게 보이는 또래 모임 약속(CMT3). 모임 밖이라 서버 숫자를 받지 않으므로 숫자가 드는 줄은 뺀다 */
 export const TEEN_PROMISES = PROMISES({ kick_votes: 0 }).filter((p) => !p.includes('추천하면'))
 
+/** 아래 두 문구의 판. 서버의 판(entry.py CONSENT_VERSION)과 다르면 들어가지 못한다 */
+export const CONSENT_VERSION = 'cm-1.1'
+
 export const CONSENT_LINES = (e: Pick<Entry, 'group' | 'keep_days'>) => [
   ...(e.group.band === 'teen'
     ? ['내 소개와 글을 또래 모임 사람들만 봐요', '보호자에게는 들어왔다는 것만 알려요 · 대화는 안 보여요']
@@ -22,9 +25,10 @@ export const CONSENT_LINES = (e: Pick<Entry, 'group' | 'keep_days'>) => [
       : ['내 소개와 말은 이 모임 사람들이, 경험 나눔 글은 모든 모임 사람들이 봐요']),
   '안전을 위해 운영팀과 자동 점검이 대화를 살펴봐요',
   `대화는 ${e.keep_days}일 동안 보관해요`,
+  ...(e.group.band === 'teen' ? [] : ['탈퇴해도 쓴 말과 글은 모임 이름과 함께 남아요']),
 ]
 
-export const CONSENT_ROWS = (e: Pick<Entry, 'keep_days'>): ConsentRow[] => [
+export const CONSENT_ROWS = (e: Pick<Entry, 'group' | 'keep_days'>): ConsentRow[] => [
   {
     k: '저장하는 것',
     v: "모임에서 쓰는 이름 · 캐릭터 · 환자인지 가족인지 · 한 줄 소개, '보여요'로 켠 칸(겪어 본 일 포함), 내가 쓴 말 · 글 · 댓글, 누른 공감과 평가, 신고와 추천, 들어간 모임과 알림 받기를 켠 모임(모임 이름이 병의 큰 묶음이라 어떤 병과 관련 있는지 짐작할 수 있어요), 그날 켠 불빛(밤 12시에 지워요)",
@@ -47,8 +51,8 @@ export const CONSENT_ROWS = (e: Pick<Entry, 'keep_days'>): ConsentRow[] => [
   },
   {
     k: '보관 기간',
-    v: `대화는 ${e.keep_days}일, 경험 나눔 글은 내가 지울 때까지. 회원탈퇴를 하면 바로 안 보이고 30일 뒤 지워요. 판매 · 사기 · 약 거래 · 아이 접근으로 다시 못 들어오게 된 계정은 알아볼 수 없게 바꾼 값만 3년 남겨요`,
+    v: `대화는 ${e.keep_days}일, 경험 나눔 글은 내가 지울 때까지. ${e.group.band === 'teen' ? '회원탈퇴를 하면 바로 안 보이고 30일 뒤 지워요' : '회원탈퇴를 해도 쓴 말 · 글 · 댓글은 모임 이름 · 캐릭터와 함께 남아요(전에 쓴 것도). 한 줄 소개와 켠 칸은 바로 지우고, 30일 뒤에는 글과 내 계정을 잇는 값도 지워요. 남기고 싶지 않은 것은 탈퇴하기 전에 지워 주세요'}. 판매 · 사기 · 약 거래 · 아이 접근으로 다시 못 들어오게 된 계정은 알아볼 수 없게 바꾼 값만 3년 남겨요`,
   },
-  { k: '그만두기', v: '방 서랍 › 모임에서 나가기. 내 경험글도 함께 지울 수 있어요' },
+  { k: '그만두기', v: '방 서랍 › 모임에서 나가기. 최근에 쓴 말과 내 경험글을 함께 지울 수 있어요' },
   { k: '안 해도 돼요', v: '동의하지 않으면 모임에 들어가지 않아요. 다른 기능은 그대로예요' },
 ]

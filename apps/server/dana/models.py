@@ -1265,6 +1265,9 @@ class CmProfile(Base):
     # 0074: 겪어 본 일 코드 목록(E). 켠 사람에게만 '먼저 겪은 분께 묻기' 부탁이 간다
     lived: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     lived_ask: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 0082: 회원탈퇴한 때(말과 글을 남긴 사람만). cut이면 30일이 지나 계정과 끊고 새 번호로 옮긴 줄
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cut: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created_at()
     created_by: Mapped[str | None] = _created_by()
     updated_at: Mapped[datetime] = _updated_at()

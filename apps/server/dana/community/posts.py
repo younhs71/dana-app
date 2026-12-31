@@ -489,13 +489,14 @@ def like(db: Session, group_id: str, w: Who, post_id: str, comment_id: str, on: 
 # ── 지우기 · 정기 작업 ──────────────────────────────────────────
 
 
-def hide_all(db: Session, person_id: str) -> None:
-    """초기화 · 탈퇴한 순간: 글과 댓글을 비운다"""
-    blank(db, list(db.scalars(sa.select(CmPost).where(CmPost.person_id == person_id, CmPost.deleted_at.is_(None)))))
+def hide_all(db: Session, person_id: str, *, but: list[str], but_comments: list[str]) -> None:
+    """초기화 · 탈퇴한 순간: 남기기로 한 것을 뺀 글과 댓글을 비운다"""
+    mine = [CmPost.person_id == person_id, CmPost.deleted_at.is_(None), CmPost.id.not_in(but)]
+    blank(db, list(db.scalars(sa.select(CmPost).where(*mine))))
     now = rows.now()
     db.execute(
         sa.update(CmComment)
-        .where(CmComment.person_id == person_id, CmComment.deleted_at.is_(None))
+        .where(CmComment.person_id == person_id, CmComment.deleted_at.is_(None), CmComment.id.not_in(but_comments))
         .values(deleted_at=now, updated_at=now, body=None)
     )
     db.execute(sa.delete(CmPostMark).where(CmPostMark.person_id == person_id))

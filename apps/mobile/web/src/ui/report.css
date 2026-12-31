@@ -89,6 +89,9 @@
   background: var(--surface);
   color: var(--accent);
 }
+.doc-chip svg {
+  width: 22px;
+}
 .doc-chip > span {
   min-width: 0;
 }
@@ -256,6 +259,7 @@
 }
 .rc-steps i {
   position: relative;
+  z-index: 1; /* 이어지는 줄보다 위 */
   display: block;
   width: 12px;
   height: 12px;
@@ -345,7 +349,7 @@
 .report-tray {
   padding: var(--s-4) 14px 2px;
 }
-.report-tray small {
+.report-tray > small {
   display: block;
   margin-top: 10px;
   color: var(--text-sub);

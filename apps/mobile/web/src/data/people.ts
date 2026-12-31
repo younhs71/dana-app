@@ -67,6 +67,8 @@ export interface ResetPreview {
   erase_after: string
   /** 모임에 들어간 사람인가 */
   community?: boolean
+  /** 모임 이름 그대로 남는 말이나 글이 있나 */
+  community_stays?: boolean
 }
 
 /** 가족 권한·지우기 실패를 화면 문구로(서버 코드 → 말) */

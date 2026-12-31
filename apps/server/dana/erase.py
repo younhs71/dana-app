@@ -19,6 +19,7 @@ from . import crypto, errors, knobs, record_lines, rows, support
 from .access import Actor, bypass, require_person, was_guardian
 from .alerts import _guardian_name, _name, phones_of
 from .community import erasing as cm_erasing
+from .community import keeping
 from .erase_rules import DELETE, RULES
 from .models import AccountIdentity, AccountPerson, CmProfile, Device, PersonErase, PersonIdle, PersonPhoto
 from .schema import TABLES
@@ -307,6 +308,8 @@ def reset_preview(db: Session, actor: Actor) -> dict:
             "other_phones": int(devices or 0),
             "community": db.scalar(sa.select(CmProfile.person_id).where(CmProfile.person_id.in_(gone)).limit(1))
             is not None,
+            # 모임 이름 그대로 남는 말 · 글이 있나(FR-COM-026)
+            "community_stays": any(keeping.will_stay(db, pid) for pid in gone),
             "erase_after": rows.to_json("timestamptz", rows.now() + timedelta(days=_erase_days(db)[0])),
         }
 
@@ -432,6 +435,7 @@ def purge(db: Session, now: datetime | None = None) -> int:
             p.c.deleted_at.is_not(None),
             p.c.deleted_at <= now - timedelta(days=days),
             sa.exists().where(pk.c.person_id == p.c.id),
+            ~sa.exists().where(CmProfile.person_id == p.c.id, CmProfile.cut.is_(True)),  # 이미 끊은 모임 글의 주인
         )
     ):
         wait = max(days, ERASE_DAYS) if changed is not None and rows._aware(deleted_at) < changed else days

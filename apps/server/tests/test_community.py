@@ -72,7 +72,7 @@ def _profile(p: Phone, name: str, **more):  # noqa: ANN003, ANN202
 
 
 def _enter(p: Phone, gid: str):  # noqa: ANN202
-    return call(p, "POST", f"{CM}/groups/{gid}/join", {"consent_version": "cm-1.0"})
+    return call(p, "POST", f"{CM}/groups/{gid}/join", {"consent_version": "cm-1.1"})
 
 
 def _code(r, status: int, code: str) -> dict:  # noqa: ANN001
@@ -94,7 +94,7 @@ def test_closed_refuses_everything_but_condition_list(idn):  # noqa: ANN001, F81
     for method, path, body in (
         ("GET", "/groups", None),
         ("GET", f"/groups/{gid}/entry", None),
-        ("POST", f"/groups/{gid}/join", {"consent_version": "cm-1.0"}),
+        ("POST", f"/groups/{gid}/join", {"consent_version": "cm-1.1"}),
         ("POST", f"/groups/{gid}/leave", None),
         ("GET", "/profile", None),
         ("PUT", "/profile", {"nickname": "하늘이", "avatar": BEAR, "intro": "안녕"}),
@@ -203,7 +203,7 @@ def test_guardian_is_kept_out_of_patient_group(idn):  # noqa: ANN001, F811
     got = call(mom, "GET", f"{CM}/groups").json()
     assert got["role"] == "family" and [g["kind"] for g in got["groups"]] == ["family"]
     for method, path in (("GET", "entry"), ("POST", "join")):
-        r = call(mom, method, f"{CM}/groups/{gid['patient']}/{path}", {"consent_version": "cm-1.0"})
+        r = call(mom, method, f"{CM}/groups/{gid['patient']}/{path}", {"consent_version": "cm-1.1"})
         _code(r, 403, "CMU0005")
     # 보호자로만 가입하면 태어난 해가 없다 → 그 자리에서 적게(CM2b)
     look = call(mom, "GET", f"{CM}/groups/{gid['family']}/entry").json()
@@ -258,12 +258,12 @@ def test_join_consent_twice_and_leave(idn):  # noqa: ANN001, F811
     assert _enter(p, gid).status_code == 422  # 소개를 먼저
     _profile(p, "하늘이")
     old = call(p, "POST", f"{CM}/groups/{gid}/join", {"consent_version": "cm-0.9"})
-    assert _code(old, 422, "CMU0021")["version"] == "cm-1.0"
+    assert _code(old, 422, "CMU0021")["version"] == "cm-1.1"
     first = _enter(p, gid).json()
     assert first["status"] == "active" and first["room_id"] and not first["waiting"]
     assert _enter(p, gid).json() == first
     look = call(p, "GET", f"{CM}/groups/{gid}/entry").json()
-    assert look["consent"] == {"version": "cm-1.0", "agreed": True} and look["status"] == "active"
+    assert look["consent"] == {"version": "cm-1.0", "text": "cm-1.1", "agreed": True} and look["status"] == "active"
     assert call(p, "GET", f"{CM}/groups").json()["groups"][1]["mine"] == {
         "status": "active",
         "seated": True,

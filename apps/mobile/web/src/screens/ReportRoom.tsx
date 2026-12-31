@@ -25,7 +25,7 @@ import {
   type TicketFix,
 } from '../data/support'
 import { openDownload } from '../data/update'
-import { useOldApp } from '../data/updateNotice'
+import { useOldApp, type UpdateKind } from '../data/updateNotice'
 import { Attached, DocChip, LineSvg, PhotoView, srcOf } from '../ui/Attached'
 import { Composer, DayLine } from '../ui/community/talk'
 import { ICONS, Screen, Sheet } from '../ui/kit'
@@ -99,12 +99,12 @@ export function ReportRoom(props: { onBack: () => void }) {
   }, [])
   useEffect(() => void load(), [load, tick])
 
-  // 열 때와 새 말이 생겼을 때 맨 아래로
   const count = (items ?? []).reduce((n, t) => n + 1 + t.messages.length + (t.fixes?.length ?? 0), 0)
-  useLayoutEffect(() => void end.current?.scrollIntoView?.({ block: 'end' }), [count, files.length])
-
   const list = items ?? []
   const target = list.find((t) => t.id === (chosen === undefined ? joinTarget(list, clock) : chosen))
+  const old = useOldApp()
+  // 열 때, 새 말이 생겼을 때, 위아래 줄이 끼어들어 자리가 줄었을 때 맨 아래로
+  useLayoutEffect(() => void end.current?.scrollIntoView?.({ block: 'end' }), [count, files.length, target?.id, old])
 
   const info = (fresh: boolean): DeviceInfo => {
     const trail = fresh ? recentChanges() : []
@@ -243,7 +243,7 @@ export function ReportRoom(props: { onBack: () => void }) {
         </span>
       }
       onBack={props.onBack}
-      head={<OldBar phone={phone} />}
+      head={<OldBar old={old} phone={phone} />}
       bottom={
         <div className="report-foot">
           {note && (
@@ -350,8 +350,8 @@ export function ReportRoom(props: { onBack: () => void }) {
 }
 
 /** C13u 최신 앱이 아님 · C13v 시험하지 않은 안드로이드. 겹치면 옛 앱 안내만, 접수는 막지 않는다 */
-function OldBar(props: { phone: { model: string | null; os: string | null } }) {
-  const old = useOldApp()
+function OldBar(props: { old: UpdateKind; phone: { model: string | null; os: string | null } }) {
+  const { old } = props
   const android = untestedAndroid(props.phone)
   if (old)
     return (

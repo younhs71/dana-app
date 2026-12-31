@@ -141,7 +141,7 @@ export function DayLine(props: { children: ReactNode }) {
 }
 
 /** 새로 들어온 사람 소개 한 번(CM4 · CM3p) */
-export function JoinCard(props: { person: CmPerson; intro: string }) {
+export function JoinCard(props: { person: CmPerson; intro: string; time?: string }) {
   return (
     <div className="cm-join">
       <Avatar value={props.person.avatar} size={36} />
@@ -149,6 +149,7 @@ export function JoinCard(props: { person: CmPerson; intro: string }) {
         <b>{props.person.nickname}</b> · {personTag(props.person)} 님이 들어왔어요
         {props.intro && <small>{props.intro}</small>}
       </span>
+      {props.time && <time className="stamp">{props.time}</time>}
     </div>
   )
 }

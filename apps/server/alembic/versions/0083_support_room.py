@@ -1,4 +1,4 @@
-"""오류 접수 방(명세 v4.122, 데이터 사전 v4.54): 글마다 폰 정보 · 붙인 문서.
+"""오류 접수 방(명세 v4.122, 데이터 사전 v4.55): 글마다 폰 정보 · 붙인 문서.
 
 - support_message: app_ver · web_ver · model · os(글을 보낸 때의 폰. 이미 있는 글은 빈 값).
 - support_attachment: message_id(어느 글에 붙었나) · name(문서 이름, 암호화) · purged_at(보관 기간이 지나 지운 때),
@@ -7,14 +7,14 @@
 폰 DB와 APK는 그대로.
 
 Revision ID: 0083
-Revises: 0081
+Revises: 0082
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0083"
-down_revision = "0081"
+down_revision = "0082"
 branch_labels = None
 depends_on = None
 
