@@ -112,6 +112,22 @@ public struct Doses {
         })]
     }
 
+    /// 앞으로 7일 안에 먹을 첫 약의 때. 이미 답한 것은 뺀다
+    func nextPlanned(now: Int64) throws -> Int64? {
+        guard let me = try store.me else { return nil }
+        let day = try today(me)
+        for d in 0..<7 {
+            let left = try plan(me, day.plus(d)).compactMap { o -> Int64? in
+                let st = try rows("SELECT status, moved_at FROM dose_occurrence WHERE id = ?", o.id).first
+                if let s = st?[0].text, s != "postponed" { return nil }
+                let at = st?[1].int ?? o.plannedAt
+                return at > now ? at : nil
+            }
+            if let first = left.min() { return first }
+        }
+        return nil
+    }
+
     /// 복용 결과: taken(먹은 시각, 없으면 지금) · not_taken · later(분). person이 이 폰의 사람이 아니면 보호자가 대신 적는 것
     public func answer(_ occurrence: String, _ answer: String?, takenAt: String?, minutes: Int?, person: String?) throws {
         let result: [String: JSON]

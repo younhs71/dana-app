@@ -112,7 +112,9 @@ export function nativeAuth(): AuthSource {
         DanaCore.getToken({ refresh, stale: refresh ? (cache?.token ?? null) : null }),
         DanaCore.appInfo(),
       ])
-      cache = { token: t.token, appHeader: `n${info.native}.w${info.web}.b${info.bridge}` }
+      // 아이폰 앱은 판을 따로 세므로 끝에 .ios를 붙인다(네이티브의 머리글과 같게)
+      const os = Capacitor.getPlatform() === 'ios' ? '.ios' : ''
+      cache = { token: t.token, appHeader: `n${info.native}.w${info.web}.b${info.bridge}${os}` }
     }
     return cache
   }

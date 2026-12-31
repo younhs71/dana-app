@@ -102,4 +102,10 @@ public final class Dana: @unchecked Sendable {
         default: try move.arm(false)
         }
     }
+
+    /// 화면의 nextAlarm: 다음 약의 때와 이 폰에 실제로 걸렸는지. 알람은 I0에서 만들므로 지금은 늘 '안 걸림' —
+    /// 그래야 옮기기를 마칠 때 화면이 '울리지 않아요'라고 먼저 묻는다(이전 폰의 알람은 마치면 멈춘다)
+    public func nextAlarm() throws -> JSON {
+        ["at": JSON(try doses.nextPlanned(now: Clock.now()).map(Clock.iso)), "scheduled": false]
+    }
 }

@@ -1,0 +1,77 @@
+import Capacitor
+import DanaKit
+import UIKit
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        Account.start()
+        return true
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    private var opened = false
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        // 비우다 꺼진 폰: 인터넷이 없어도 예전 기록을 보이기 전에 마저 비운다
+        try? DanaPhone.shared.calls.finishWipe()
+        options.userActivities.forEach(take)
+        window = UIWindow(windowScene: scene)
+        window?.rootViewController = DanaViewController()
+        window?.makeKeyAndVisible()
+    }
+
+    /// 열 때마다 보내기 · 받기 한 바퀴(뒤에서). 화면은 폰 DB를 바로 읽으므로 기다리지 않는다
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        DanaPhone.shared.front = true
+        DanaPhone.shared.calls.front(first: !opened) {}
+        opened = true
+    }
+
+    /// 방금 적은 기록을 보내는 중이면 끝날 때까지 잠깐 더 돈다
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        DanaPhone.shared.front = false
+        let app = UIApplication.shared
+        var task = UIBackgroundTaskIdentifier.invalid
+        let end = {
+            app.endBackgroundTask(task)
+            task = .invalid
+        }
+        task = app.beginBackgroundTask(expirationHandler: end)
+        DanaPhone.shared.calls.settle { DispatchQueue.main.async(execute: end) }
+    }
+
+    func scene(_ scene: UIScene, continue activity: NSUserActivity) {
+        take(activity)
+        (window?.rootViewController as? DanaViewController)?.bridge?.triggerWindowJSEvent(eventName: "danaLink")
+    }
+
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        contexts.forEach { Account.take($0.url) }
+    }
+
+    /// 초대 링크로 열렸으면 토큰을 들고 있다가 화면이 가져간다(한 번만)
+    private func take(_ activity: NSUserActivity) {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL else { return }
+        if let token = DeepLink.token(url) { DanaPhone.shared.link = token }
+    }
+}
+
+final class DanaViewController: CAPBridgeViewController {
+    /// Capacitor가 화면 자리를 읽을 때 판을 정리한다: 새 앱이면 앱 안 화면부터, 불량 묶음이면 되돌리기
+    override func instanceDescriptor() -> InstanceDescriptor {
+        let descriptor = super.instanceDescriptor()
+        if let web = DanaPhone.shared.updater.launch(native: DanaPhone.shared.native) { descriptor.appLocation = web }
+        return descriptor
+    }
+
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(DanaCorePlugin())
+        bridge?.registerPluginInstance(DanaMediaPlugin())
+    }
+}
