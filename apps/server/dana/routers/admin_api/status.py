@@ -55,7 +55,6 @@ def newest_seq(db: Session, person_ids: set[str]) -> int:
 def sync_lag(db: Session, at: datetime) -> dict:
     """2시간 넘게 새 줄을 받아 가지 않은 폰. 앱 판이 정책보다 낮아 426을 받는 폰은 '업데이트 대기'로 따로 센다(IX-10)"""
     policy = db.get(AppPolicy, 1)
-    min_native = policy.min_native if policy else 1
     lag, wait = [], 0
     for dev in db.scalars(
         sa.select(Device).where(
@@ -68,7 +67,7 @@ def sync_lag(db: Session, at: datetime) -> dict:
         if newest_seq(db, _guarded(db, str(dev.person_id))) <= int(dev.last_pull_seq or 0):
             continue  # 받아 갈 것이 없었다
         ver = appver.parse(dev.app_version)
-        if ver is not None and ver.native < min_native:
+        if ver is not None and policy is not None and ver.native < appver.min_native(policy, ver):
             wait += 1
             continue
         lag.append(dev)

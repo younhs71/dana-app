@@ -35,6 +35,9 @@ class Settings(BaseSettings):
 
     # 화면이 fetch로 바로 부르므로 허용할 출처(쉼표 구분). 앱 WebView(Capacitor 안드로이드)와 보호자 웹
     cors_origins: str = "https://localhost,https://dana.yoonmaru.com"
+    # 아이폰 앱 WebView의 출처(API-IOS-01). iOS는 https를 앱 안 화면 주소로 쓸 수 없어 Capacitor가 정한 이름이다.
+    # 배포 설정(DANA_CORS_ORIGINS)과 상관없이 늘 허용한다
+    ios_origin: str = "capacitor://localhost"
 
     # 필드 암호화 KEK(보안설계서 5장). 운영: Key Vault 키 id(관리 ID로 감싸기·풀기). 로컬·시험: base64 32바이트
     keyvault_key_id: str | None = None

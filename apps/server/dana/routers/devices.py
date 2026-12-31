@@ -42,9 +42,11 @@ def register_device(
     if newcomers.too_many(db, request.headers.get("x-forwarded-for")):
         raise errors.fail(errors.DEVICE_TOO_MANY)
     token = secrets.token_urlsafe(32)
+    ver = appver.parse(x_dana_app)
     device = Device(
         token_hash=token_hash(token),
-        app_version=x_dana_app if appver.parse(x_dana_app) else None,
+        app_version=x_dana_app if ver else None,
+        platform=ver.platform if ver else "android",
         phone_model=phone_model.from_ua(user_agent),
     )
     db.add(device)

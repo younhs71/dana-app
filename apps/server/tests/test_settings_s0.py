@@ -79,6 +79,14 @@ def test_phone_values_match_registry():
     for key, items in lists.items():
         k = knobs.KNOBS[key]
         assert items == (k.default, k.lo, k.hi, k.n_lo, k.n_hi), key
+    # 아이폰(DanaKit Rules.swift Knobs): 쓰는 것만 있고 값은 같다
+    swift = (ROOT / "apps/mobile/ios/DanaKit/Sources/DanaKit/Rules.swift").read_text(encoding="utf-8")
+    first = {m[1]: int(m[2]) for m in re.finditer(r"public var (\w+) = (\d+)", swift)}
+    ios = re.findall(r'num\("(\w+)", (\d+)\.\.\.(\d+), k\.(\w+)\)', swift)
+    assert len(ios) == len(first) == 3
+    for key, lo, hi, name in ios:
+        k = knobs.KNOBS[key]
+        assert (first[name], int(lo), int(hi)) == (k.default, k.lo, k.hi), key
 
 
 def test_server_reads_same_value_as_block(client):
