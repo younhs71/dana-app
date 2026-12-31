@@ -99,8 +99,8 @@ function Versus(props: { prev?: string | null; cur: string; big?: boolean }) {
   )
 }
 
-/** 날짜 나눔 띠: 아픈 날 · 없었어요 · 안 적은 날 */
-export function DayBand(props: { pain: number; none: number; blank: number }) {
+/** 날짜 나눔 띠: 아픈 날 · 없었어요 · 안 적은 날. note: 두 말의 뜻 한 줄(지난 기록만, X9는 '숫자 읽는 법'에 있음) */
+export function DayBand(props: { pain: number; none: number; blank: number; note?: boolean }) {
   const total = Math.max(1, props.pain + props.none + props.blank)
   return (
     <div className="hx-band" data-testid="HX-band">
@@ -120,6 +120,11 @@ export function DayBand(props: { pain: number; none: number; blank: number }) {
           <i className="blank" /> 안 적은 날 <b>{props.blank}일</b>
         </span>
       </div>
+      {props.note && (
+        <p className="note" data-testid="HX-band-note">
+          <span>없었어요 = 안 아팠다고 적은 날</span> · <span>안 적은 날 = 알 수 없는 날</span>
+        </p>
+      )}
     </div>
   )
 }
@@ -131,6 +136,8 @@ export function GlanceAll(props: {
   prevCount: number | null
   prevName: string
   split: { pain: number; none: number; blank: number }
+  /** 띠 아래에 두 말의 뜻 한 줄 */
+  note?: boolean
   /** X9: 띠 아래 칸(아픈 날 · 세기) */
   children?: ReactNode
 }) {
@@ -149,7 +156,7 @@ export function GlanceAll(props: {
           <Versus big prev={props.prevCount !== null ? `${props.prevCount}회` : null} cur={`${props.count}회`} />
         </div>
       </div>
-      <DayBand {...props.split} />
+      <DayBand {...props.split} note={props.note} />
       {props.children}
     </section>
   )
@@ -517,6 +524,7 @@ export function PeriodView(props: {
       </div>
       {tab === 'all' && (
         <GlanceAll
+          note
           dose={dose}
           count={g.count}
           prevCount={hasPrev ? pg.count : null}
@@ -552,7 +560,7 @@ export function PeriodView(props: {
               )}
             </div>
           </div>
-          {long && <DayBand {...split} />}
+          {long && <DayBand {...split} note={!place} />}
         </section>
       )}
       {tab === 'med' && (
