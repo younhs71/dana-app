@@ -36,6 +36,15 @@ final class AlarmTests: XCTestCase {
         app.buttons["1분 뒤 걸기"].tap()
         expect("걸린 알람 1개")
         let took = home.buttons["먹었어요"].firstMatch
-        if took.waitForExistence(timeout: 120) { shoot("3_알람_화면") } else { shoot("3_알람_안_보임") }
+        if took.waitForExistence(timeout: 120) { shoot("3_알람_폰_쓰는_중") } else { shoot("3_알람_안_보임") }
+        app.activate()
+        app.buttons["모두 지우기"].tap()
+        expect("걸린 알람 0개")
+        app.buttons["1분 뒤 걸기"].tap()
+        expect("걸린 알람 1개")
+        // 화면을 잠근 채. 공개된 방법이 없어 시험에서만 쓰는 이름으로 잠근다
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(75)
+        shoot("4_알람_잠금_화면")
     }
 }

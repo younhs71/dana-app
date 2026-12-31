@@ -73,7 +73,7 @@
     const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, pointerId: 1, isPrimary: true }
     e.dispatchEvent(new PointerEvent('pointerdown', o))
     e.dispatchEvent(new MouseEvent('mousedown', o))
-    e.closest('button, input, textarea, select, a, [tabindex]')?.focus({ preventScroll: true })
+    e.closest('input:not([type=checkbox], [type=radio]), textarea, select')?.focus({ preventScroll: true })
     e.dispatchEvent(new PointerEvent('pointerup', o))
     e.dispatchEvent(new MouseEvent('mouseup', o))
     e.click()

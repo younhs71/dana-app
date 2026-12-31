@@ -25,10 +25,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 가장 많이 쓰는 크기와, iOS 26이 올라가는 아이폰 가운데 가장 작은 화면
+        # look: 가장 많이 쓰는 크기와, iOS 26이 올라가는 아이폰 가운데 가장 작은 화면을 차례로 찍는다
+        # touch: 손가락으로 누르며 자판 · 확대 · 밀기를 본다. 위 카메라 자리가 다른 두 기종
         include:
-          - { id: iPhone-17, name: 보통 }
-          - { id: iPhone-SE-3rd-generation, name: 가장 작음 }
+          - { id: iPhone-17, do: look }
+          - { id: iPhone-SE-3rd-generation, do: look }
+          - { id: iPhone-17, do: touch }
+          - { id: iPhone-16e, do: touch }
     defaults:
       run:
         working-directory: apps/mobile/web
@@ -48,6 +51,9 @@ jobs:
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleLanguages -array ko-KR
           xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleLocale ko_KR
+          xcrun simctl spawn "$UDID" defaults write .GlobalPreferences AppleKeyboards -array 'ko_KR@sw=Korean;hw=Automatic' 'emoji@sw=Emoji'
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:30 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
           xcrun simctl list devices booted
@@ -65,7 +71,23 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
             -destination "id=$(cat "$RUNNER_TEMP/udid")" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet build
           xcrun simctl install booted "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+      - name: 손가락으로 누르며 보기
+        if: matrix.do == 'touch'
+        timeout-minutes: 20
+        env:
+          VISUAL_OUT: ${{ runner.temp }}/shots
+          TOUCH_LOG: ${{ runner.temp }}/shots.jsonl
+        run: |
+          which xcodegen || brew install xcodegen
+          UDID=$(cat "$RUNNER_TEMP/udid")
+          (cd ../ios/touch && xcodegen generate && xcodebuild build-for-testing -project Touch.xcodeproj -scheme Touch \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/touch" -quiet)
+          xcrun simctl launch "$UDID" com.yoonmaru.dana
+          (cd ../ios/touch && xcodebuild test-without-building -project Touch.xcodeproj -scheme Touch \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/touch" > "$RUNNER_TEMP/finger.txt" 2>&1) &
+          node ../ios/capture/touch.mjs 2>&1 | tee "$RUNNER_TEMP/capture.txt"
       - name: 화면 넘기며 찍기
+        if: matrix.do == 'look'
         env:
           APP_START: xcrun simctl launch booted com.yoonmaru.dana
           VISUAL_OUT: ${{ runner.temp }}/shots
@@ -79,11 +101,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-${{ matrix.id }}
+          name: ios-${{ matrix.do }}-${{ matrix.id }}
           path: |
             ${{ runner.temp }}/shots
             ${{ runner.temp }}/shots.jsonl
             ${{ runner.temp }}/capture.txt
+            ${{ runner.temp }}/finger.txt
             ${{ runner.temp }}/last.png
           retention-days: 14
 

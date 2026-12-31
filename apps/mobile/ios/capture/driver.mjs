@@ -20,6 +20,21 @@ let job = null // 보내야 하거나 답을 기다리는 일
 let docWait = null
 let seq = 0
 
+// 진짜 손가락(ios/touch의 XCUITest)에게 시킬 일. 다음 물음이 오면 앞의 일은 끝난 것이다
+let finger = null
+let todo = null
+const offer = () => {
+  if (!finger || !todo || todo.sent) return
+  todo.sent = true
+  finger.end(JSON.stringify(todo.job))
+  finger = null
+}
+export const touch = (op, o = {}) =>
+  new Promise((ok) => {
+    todo = { job: { op, ...o }, ok }
+    offer()
+  })
+
 const give = () => {
   if (!job || job.sent || !poll || job.doc !== doc) return
   job.sent = true
@@ -51,6 +66,16 @@ createServer((req, res) => {
       }
     }, 20_000)
     return give()
+  }
+  if (url.pathname === '/touch') {
+    if (todo?.sent) {
+      const { ok } = todo
+      todo = null
+      ok()
+    }
+    finger = res
+    setTimeout(() => finger === res && ((finger = null), res.end('{}')), 20_000)
+    return offer()
   }
   if (url.pathname === '/done') {
     let body = ''
@@ -116,7 +141,7 @@ const locator = (c) => ({
   evaluate: (f, a) => run(`__drive.on(${JSON.stringify(c)}, ${f}, ${JSON.stringify(a)}, 5000)`),
 })
 
-const page = {
+export const page = {
   ...finders([], locator),
   clock: {
     setFixedTime: async (d) => {
