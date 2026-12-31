@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp, useRows } from '../app/context'
 import { josa } from '../app/josa'
 import { lastedText } from '../data/lasted'
+import { joinDoses } from '../data/twins'
 import { addDays, hhmm, isWord3, monthDay, notYet, sayTime, sev, WORD3 } from '../app/time'
 import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
@@ -59,12 +60,14 @@ export function useDayDoses(person: string, r: Range): DayDose[] | null {
           o.total++
           if (blank(x)) o.none++
         }
+        // D-1231-03: 묶음별 수는 처방대로, 하루 수는 화면의 회차처럼 같은 시각을 한 번으로
+        const once = joinDoses(came)
         days.push({
           bundles,
           date: d,
-          total: came.length,
-          taken: came.filter((x) => x.status === 'taken').length,
-          missing: came
+          total: once.length,
+          taken: once.filter((x) => x.status === 'taken').length,
+          missing: once
             .filter((x) => !x.status || x.status === 'no_record' || x.status === 'postponed')
             .map((x) => ({ id: x.id, name: slotName(x), time: hhmm(x.plannedAt) })),
         })

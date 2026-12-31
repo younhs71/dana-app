@@ -24,7 +24,23 @@ export type TicketRow = {
   created_at: string
   updated_at: string
 }
-export type Message = { id: string; author: 'user' | 'operator'; body: string; created_at: string }
+export type Message = {
+  id: string
+  author: 'user' | 'operator'
+  body: string
+  created_at: string
+  /** 이 글을 보낸 때의 폰(이어 적은 글은 앱 판이 다를 수 있음) */
+  phone?: { app_ver: string | null; web_ver: string | null; model: string | null; os: string | null } | null
+}
+/** 붙인 사진 · 문서. 내용은 photoUrl로 따로 */
+export type TicketFile = {
+  id: string
+  message_id: string | null
+  name: string | null
+  mime: string
+  size: number
+  purged: boolean
+}
 export type DeviceInfo = {
   app_ver: string | null
   web_ver: string | null
@@ -55,6 +71,7 @@ export type Ticket = TicketRow & {
   target_device: string | null
   messages: Message[]
   photos: string[]
+  files?: TicketFile[]
   device_info: DeviceInfo | null
   /** 처리 완료 기록(오류 신고 자동 처리 · 배포 뒤 CI가 남김) */
   fixes?: { summary: string; pr_no: number | null; deploy_ver: string | null; fixed_at: string }[]

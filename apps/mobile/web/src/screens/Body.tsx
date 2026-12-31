@@ -1,4 +1,5 @@
 import { writeLine } from '../data/recordLines'
+import { answerAll } from '../data/twins'
 import { ProxyOff } from '../ui/ProxyOff'
 import { useLook } from '../ui/look'
 import { useEffect, useRef, useState } from 'react'
@@ -952,7 +953,7 @@ function NightForm(props: { onBack: () => void; onDone: () => void }) {
                 <button
                   className="btn"
                   onClick={async () => {
-                    await app.store.answer(d.id, 'not_taken', { personId: who.person, dose: d, me: app.me })
+                    await answerAll(app.store, d, 'not_taken', { personId: who.person, dose: d, me: app.me })
                     app.bump()
                   }}
                 >
@@ -1616,7 +1617,7 @@ export function DoseFix(props: {
       <button
         className="btn"
         onClick={async () => {
-          await app.store.answer(d.id, 'not_taken', { personId: props.person, dose: d, me: props.me })
+          await answerAll(app.store, d, 'not_taken', { personId: props.person, dose: d, me: props.me })
           app.bump()
           props.onSaved?.('안 먹었어요')
           props.onClose()

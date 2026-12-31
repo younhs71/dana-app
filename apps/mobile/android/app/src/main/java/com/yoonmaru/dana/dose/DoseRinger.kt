@@ -54,7 +54,7 @@ class DoseRinger : Service() {
         ringing = id
         stopSound()
         val mode = intent.getStringExtra(EXTRA_MODE) ?: "sv"
-        if (RingRules.sound(mode)) playSound()
+        if (RingRules.sound(mode)) playSound(mode)
         if (RingRules.vibrate(mode)) vibrate()
         handler.removeCallbacks(stopper)
         handler.postDelayed(stopper, RingRules.MAX_MS)
@@ -62,11 +62,11 @@ class DoseRinger : Service() {
     }
 
     /** 폰 설정에서 고른 알람 소리로 울린다(D-1226-09). 그 소리를 못 열면 폰 기본 알람 소리로 */
-    private fun playSound() {
+    private fun playSound(mode: String) {
         val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val channel = getSystemService(NotificationManager::class.java)
-            .getNotificationChannel(DoseNotifier.ringChannel(this))
+            .getNotificationChannel(DoseNotifier.ringChannel(mode))
         RingRules.sounds(channel != null, channel?.sound, fallback).any { play(it) }
     }
 

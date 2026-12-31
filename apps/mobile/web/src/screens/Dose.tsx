@@ -1,14 +1,12 @@
 import { writeLine } from '../data/recordLines'
-import { liveItems } from '../data/medDraft'
-import { askedItems } from '../data/medPeriod'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { nameOf, useApp, useRelationName, useRows, useWriterName, useWriteState } from '../app/context'
 import { addDays, hhmm, localToDate } from '../app/time'
 import { josa } from '../app/josa'
 import type { Dose, Row } from '../bridge/core'
-import { SLOT_LABEL } from '../data/planner'
-import { todayIso, type AnswerOpts } from '../data/store'
+import { answerAll, joinDoses, partsOf, slotName } from '../data/twins'
+import { todayIso, type Store } from '../data/store'
 import { movePending } from '../data/transfers'
 import { earlyMs, minutesLabel, snoozeDefault, useSetting } from '../data/settings'
 import { ICONS, Sheet } from '../ui/kit'
@@ -16,7 +14,7 @@ import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { Say } from '../ui/yeonami'
 import { nowDate } from '../app/clock'
-import { clearExceptions, partialLine, PartialSheet, useAskedMeds, useDoseMeds } from './Partial'
+import { clearExceptions, partialLine, PartialSheet, useAskedMeds, useDoseMeds, useSkipped } from './Partial'
 
 /** 아직 한 번도 못 읽은 회차 목록. 이어 쓴 직후(옛 앱은 받는 동안 늘) 폰 DB 읽기는 받기(서버) 뒤에 서므로 수십 초 걸릴 수 있다 */
 const UNREAD: Dose[] = []
@@ -24,7 +22,7 @@ const NONE: Dose[] = []
 /** 약이 있는지 아직 모르는가: 못 읽었거나, 이어 쓴 기록을 받는 중이라 비어 있다. 이때 '약이 없어요' · 0/0으로 말하지 않는다 */
 export const dosesUnknown = (doses: Dose[]) => doses === UNREAD || (doses.length === 0 && movePending())
 
-/** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시 */
+/** 오늘 회차 읽기(네이티브 계산값 + 기록 상태). 쓰고 나면(bump) 다시. 같은 시각의 회차는 하나로(D-1231-03) */
 export function useDoses(date?: string): Dose[] {
   const { store, person, tick } = useApp()
   const [doses, setDoses] = useState<Dose[]>(UNREAD)
@@ -62,7 +60,7 @@ export function useDoses(date?: string): Dose[] {
         .doses(date ?? day, person)
         .then((d) => {
           if (!live) return
-          setDoses(d)
+          setDoses(joinDoses(d))
           if (d.length === 0 && livePlan && empty < 2)
             timer = setTimeout(() => void load(fail, empty + 1), waits[empty + 1])
         })
@@ -89,14 +87,15 @@ export function useRungDose(id: string | null, today: Dose[]): { dose: Dose | un
   const { store, person } = useApp()
   const [beside, setBeside] = useState<Dose[] | null>(null)
   const [fail, setFail] = useState(0)
-  const here = today.find((d) => d.id === id)
+  const is = (d: Dose) => partsOf(d).some((x) => x.id === id)
+  const here = today.find(is)
   const look = Boolean(id && person && !here && today !== UNREAD)
   useEffect(() => {
     if (!look || !person) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
     Promise.all([-1, 1].map((n) => store.doses(addDays(todayIso(), n), person)))
-      .then((r) => live && setBeside(r.flat()))
+      .then((r) => live && setBeside(r.flatMap(joinDoses)))
       .catch(() => {
         if (live && fail < 5) timer = setTimeout(() => setFail(fail + 1), 2000)
       })
@@ -105,19 +104,11 @@ export function useRungDose(id: string | null, today: Dose[]): { dose: Dose | un
       if (timer) clearTimeout(timer)
     }
   }, [look, store, person, id, today, fail])
-  const dose = here ?? beside?.find((d) => d.id === id)
+  const dose = here ?? beside?.find(is)
   return { dose, gone: look && beside !== null && !dose }
 }
 
-export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>>): string {
-  if (d.slot) return `${SLOT_LABEL[d.slot]} 약`
-  // I-022: 직접 정한 시각의 회차는 그 때(새벽·아침·낮·저녁)로 — '13:30 약' 대신 '낮 약'
-  if (d.plannedAt) {
-    const h = Number(hhmm(d.plannedAt).split(':')[0])
-    return `${h < 5 ? '새벽' : h < 11 ? '아침' : h < 17 ? '낮' : h < 21 ? '저녁' : '밤'} 약`
-  }
-  return '약'
-}
+export { slotName }
 
 /**
  * I-050: 같은 때(같은 이름 · 같은 시각)에 묶음이 둘 이상이면 카드 제목 뒤에 묶음 이름(없으면 약 이름).
@@ -126,32 +117,26 @@ export function slotName(d: Pick<Dose, 'slot'> & Partial<Pick<Dose, 'plannedAt'>
 export function useTwinName(dose: Dose, meds: { name: string }[]): string {
   const doses = useDoses(dose.plannedAt.slice(0, 10))
   const bundle = useRows('med_bundle', { id: dose.bundleId })[0]
+  const mine = partsOf(dose).map((d) => d.id)
   const twin = doses.some(
     (d) =>
-      d.id !== dose.id &&
-      d.bundleId !== dose.bundleId &&
+      !partsOf(d).some((x) => mine.includes(x.id)) &&
+      (d.bundleId !== dose.bundleId || Boolean(d.twins ?? dose.twins)) &&
       slotName(d) === slotName(dose) &&
       hhmm(d.plannedAt) === hhmm(dose.plannedAt),
   )
   if (!twin) return ''
-  return String(bundle?.name || meds.map((m) => m.name).join(' · ') || '')
+  // 여러 처방을 한 회차로 보일 때는 묶음 이름 하나로 가릴 수 없다
+  return String((!dose.twins && bundle?.name) || meds.map((m) => m.name).join(' · ') || '')
 }
 
 /** 그 회차에 든 약 수 · 한 번 양("2가지 · 한 번에 1정씩"). amount=false면 약 수만(홈 '다음 약' 카드, 희성님 12/27) */
 export function useDoseLine(d: Dose | undefined, amount = true): string {
-  const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
-  const meds = useRows('medication', d ? {} : null) // D-1226-53: 묶음이 다른 약도 같은 일정에 있다
-  const bundles = useRows('med_bundle', d ? {} : null)
-  const pauses = useRows('med_pause', d ? {} : null)
-  const day = d?.plannedAt.slice(0, 10) ?? ''
-  const items = d ? askedItems(liveItems(all, meds, day), meds, bundles, pauses, day) : all
-  if (!d || items.length === 0) return ''
-  const amounts = items.map((i) => {
-    const m = meds.find((x) => x.id === i.medication_id)
-    return `${Number(i.amount ?? m?.amount ?? 1)}${String(m?.unit ?? '정')}`
-  })
+  const asked = useAskedMeds(d)
+  if (!asked.length) return ''
+  const amounts = asked.map(({ item, med }) => `${Number(item.amount ?? med?.amount ?? 1)}${String(med?.unit ?? '정')}`)
   const same = amounts.every((a) => a === amounts[0])
-  return `${items.length}가지${amount && same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
+  return `${asked.length}가지${amount && same ? ` · 한 번에 ${amounts[0]}씩` : ''}`
 }
 
 /** 어르신 화면: 약 이름과 양을 그대로('A약 1정 · B약 1정') */
@@ -175,16 +160,18 @@ export async function takenAt(
   store: {
     select: (t: string, w?: Record<string, unknown>) => Promise<Row[]>
     write: (t: string, r: Record<string, unknown>) => Promise<unknown>
-    answer: (id: string, a: 'taken', o: AnswerOpts) => Promise<void>
+    answer: Store['answer']
   },
   dose: Dose,
   iso: string,
   personId?: string,
   me?: string | null,
 ) {
-  if (dose.status !== 'taken') return store.answer(dose.id, 'taken', { takenAt: iso, personId, dose, me })
+  if (dose.status !== 'taken') return answerAll(store, dose, 'taken', { takenAt: iso, personId, dose, me })
   const old = (await store.select('dose_occurrence', { id: dose.id }))[0]
-  await store.write('dose_occurrence', { id: dose.id, taken_at: iso })
+  // 한 처방만 먹었으면 먹은 회차의 시각만
+  for (const d of partsOf(dose))
+    if (d.status === 'taken') await store.write('dose_occurrence', { id: d.id, taken_at: iso })
   // 명세 v4.28 #2: 먹은 시각을 고치면 대화방 기록 줄 '아침 약 8:12 → 8:30 고침'
   const before = old?.taken_at ? hhmm(String(old.taken_at)) : ''
   if (me && before && before !== hhmm(iso))
@@ -245,10 +232,13 @@ export function useDoseAnswer(dose: Dose, now: Date) {
   // D-1226-68: '이번만'으로 앞당긴 회차는 옮긴 시각이 기준(뒤로 미룬 회차는 전처럼 원래 시각)
   const due = Math.min(localToDate(dose.plannedAt).getTime(), dueAt(dose))
   async function answer(a: 'taken' | 'not_taken' | 'later', opts?: { takenAt?: string; minutes?: number }) {
-    await app.store.answer(dose.id, a, { ...opts, personId: app.person ?? undefined, dose, me: app.me })
-    // D-093: 묶음 통째로 다시 답하면 약별 예외(일부만)를 지움
-    if (a !== 'later') await clearExceptions(app.store, dose.id)
-    if (a !== 'later') myAnswer.set(dose.id, a === 'taken' ? 'taken' : 'not_taken')
+    await answerAll(app.store, dose, a, { ...opts, personId: app.person ?? undefined, dose, me: app.me })
+    if (a !== 'later')
+      for (const d of partsOf(dose)) {
+        // D-093: 묶음 통째로 다시 답하면 약별 예외(일부만)를 지움
+        await clearExceptions(app.store, d.id)
+        myAnswer.set(d.id, a)
+      }
     setSheet(null)
     app.bump()
   }
@@ -305,8 +295,8 @@ export function DoseCard(props: { dose: Dose; now?: () => Date; bar?: boolean; o
   const { dose } = props
   const [sheet, setSheet] = useState<'time' | null>(null)
   const [part, setPart] = useState(false)
-  const skipped = useRows('dose_exception', { occurrence_id: dose.id })
   const doseMeds = useDoseMeds(dose)
+  const skipped = useSkipped(dose, doseMeds)
   const partial = partialLine(doseMeds, skipped)
   const occ = useRows('dose_occurrence', { id: dose.id })[0]
   const writerName = useWriterName(app.person)
@@ -570,7 +560,7 @@ function AnswerBarFor(props: { dose: Dose; index: number; count: number; now: Da
 }
 
 /** 약 물음 카드 제목 앞 알약 선 아이콘(18, 강조색 — 와이어프레임 C1) */
-function PillIcon() {
+export function PillIcon() {
   return (
     <svg
       className="dose-ico"
@@ -793,7 +783,8 @@ export function afterLines(
       .slice(i + 1)
       .find(
         (x) =>
-          localToDate(x.plannedAt).getTime() > at && !(when && madeAt[x.scheduleId] && madeAt[x.scheduleId] > when),
+          localToDate(x.plannedAt).getTime() > at &&
+          !partsOf(x).every((p) => when && madeAt[p.scheduleId] && madeAt[p.scheduleId] > when),
       )
     if (!then) return []
     return [{ done: d, then: when && localToDate(then.plannedAt).getTime() <= when ? null : then }]

@@ -53,6 +53,31 @@ def test_auto_mail_waits_when_mail_fails(family, monkeypatch):  # noqa: ANN001
     assert client.post("/internal/jobs/tick", headers=I).json()["auto_mailed"] == 1 and len(sent) == 1
 
 
+def test_auto_mail_again_for_added_message(family, monkeypatch):  # noqa: ANN001
+    """AT-AUTO-07(명세 v4.122): 보낸 뒤 이어 적은 글 · '아직 이상해요'도 다시 한 통, 새로 붙인 것만 첨부"""
+    from tests.test_support import PDF, PHONE, _doc
+
+    mom, client = family["mom"], family["client"]
+    sent = _mails(monkeypatch)
+    b = _bug(mom, category="screen")
+    client.post("/internal/jobs/tick", headers=I)
+    more = {"body": "저녁에도 그래요", "attachments": [_doc("a.pdf", PDF)], "device_info": PHONE}
+    mom.post(f"/v1/support/tickets/{b['id']}/messages", more, 201)
+    assert client.post("/internal/jobs/tick", headers=I).json()["auto_mailed"] == 1
+    subj, body, files = sent[-1]
+    assert b["ref_no"] in subj and "이어 적은 글" in subj
+    assert body.count("새 글") == 1 and "Android 16" in body
+    assert [(m, n.rsplit(".")[-1]) for m, _, n in files] == [("application/pdf", "pdf")]
+    assert client.post("/internal/jobs/tick", headers=I).json()["auto_mailed"] == 0
+    # 고쳤다고 닫힌 뒤 '아직 이상해요'면 다시 접수됨이 되고 메일도 간다
+    fixed = {"refs": [b["ref_no"]], "summary": "고침", "pr_no": 1, "deploy_ver": "1"}
+    client.post("/internal/auto/fixed", json=fixed, headers=I)
+    assert client.post("/internal/jobs/tick", headers=I).json()["auto_mailed"] == 0
+    d = mom.post(f"/v1/support/tickets/{b['id']}/messages", {"body": "아직 이상해요"}, 201)
+    assert d["status"] == "received"
+    assert client.post("/internal/jobs/tick", headers=I).json()["auto_mailed"] == 1
+
+
 def test_fixed_closes_ticket_and_shows_in_admin(family, admin, monkeypatch):  # noqa: ANN001, F811
     """AT-AUTO-03: CI가 배포 뒤 처리 완료 → 단계 종료 · 결함 · 앱 '고침' · 처리 기록 · 감사, 같은 PR은 한 번만"""
     mom = family["mom"]

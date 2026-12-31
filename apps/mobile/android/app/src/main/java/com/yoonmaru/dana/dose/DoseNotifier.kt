@@ -55,7 +55,9 @@ object DoseNotifier {
         ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
     /** 지금 고른 울리는 방식의 채널(조용한 알림은 늘 CH_QUIET) */
-    fun ringChannel(context: Context): String = when (com.yoonmaru.dana.LocalPrefs.ring(context)) {
+    fun ringChannel(context: Context): String = ringChannel(LocalPrefs.ring(context))
+
+    fun ringChannel(mode: String): String = when (mode) {
         "v" -> CH_VIBRATE
         "s" -> CH_SOUND_ONLY
         else -> CH_SOUND
@@ -158,6 +160,36 @@ object DoseNotifier {
         if (quiet || DoseRinger.start(context, id, built, LocalPrefs.ring(context), opens)) return
         // 폰이 울림 서비스를 막았으면 소리 없는 알림만 남는다 → 소리 · 진동이 있는 채널로 바꿔 알림이라도 울리게(D-1226-87)
         nm.notify(id, n.setChannelId(ringChannel(context)).build())
+    }
+
+    /**
+     * 재부팅 뒤 잠금을 풀기 전의 약 알림(N2b). 폰 DB를 읽지 않는다. 어느 약인지 모르므로 답하는 버튼이 없다.
+     * 누르면 폰이 먼저 잠금을 풀게 하고 앱을 연다. 약 이름이 없어 잠금 화면에 글을 그대로 보인다
+     */
+    fun showLocked(context: Context, mode: String, child: Boolean, quiet: Boolean) {
+        channels(context)
+        val n = NotificationCompat.Builder(context, if (quiet) CH_QUIET else CH_RING)
+            .setSmallIcon(R.drawable.ic_stat_dana)
+            .setContentTitle(if (child) "약 먹을 시간이에요" else "약 드실 시간이에요")
+            .setContentText(if (child) "잠금을 풀면 볼 수 있어요" else "잠금을 풀면 약을 볼 수 있어요")
+            .setContentIntent(OpenTarget.open(context, LOCKED_ID, OpenTarget.MY_ROOM))
+            .setAutoCancel(true)
+            .setCategory(if (quiet) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDeleteIntent(stopRing(context, LOCKED_ID))
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val built = n.build()
+        nm.notify(LOCKED_ID, built)
+        if (quiet || DoseRinger.start(context, LOCKED_ID, built, mode, opens = false)) return
+        nm.notify(LOCKED_ID, n.setChannelId(ringChannel(mode)).build())
+    }
+
+    fun cancelLocked(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (nm.activeNotifications.none { it.id == LOCKED_ID }) return
+        // 울리는 중이면 울림에 붙은 알림이라 울림부터 멈춘다
+        DoseRinger.stop(context, "open", LOCKED_ID)
+        nm.cancel(LOCKED_ID)
     }
 
     /** 잠금 화면 위로 앱을 띄우는 인텐트. [what]은 화면이 lockAlarm()으로 받아 가는 것(회차 id · 'recheck:{기록}:{차례}') */
@@ -275,6 +307,7 @@ object DoseNotifier {
     }
 
     private const val NIGHT_ID = 7_003
+    private const val LOCKED_ID = 7_005
     private const val LOCK_BIT = 0x40000000
     private const val STOP_BIT = 0x20000000
 

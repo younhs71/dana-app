@@ -3,6 +3,7 @@ import { nameOf, useApp, useRows, useWriterName } from '../app/context'
 import { josa } from '../app/josa'
 import { addDays, hhmm, monthDay } from '../app/time'
 import { shortDay, writeLine } from '../data/recordLines'
+import { partsOf } from '../data/twins'
 import type { Row } from '../bridge/core'
 import { newId, todayIso } from '../data/store'
 import { remindOf } from '../data/scenarioRun'
@@ -439,7 +440,7 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
   const [helpful, setHelpful] = useState<boolean | null>(null)
   // D-034: 오늘이 기간 안이면 오늘 회차(아직 기록 줄이 없는 저녁 약 등)도 '오늘 남음'으로
   const todayDoses = useDoses()
-  const today = to === todayIso() ? todayDoses.map((d) => ({ ...d, date: to })) : []
+  const today = to === todayIso() ? todayDoses.flatMap(partsOf).map((d) => ({ ...d, date: to })) : []
   const s = summarize({ today, records, noSymptom, occurrences, bundles, person, exceptions, medications }, from, to)
   // 기록 줄이 하나도 없는 묶음(전부 기록 없음)
   const extra = Object.entries(planned).filter(([id, v]) => v.none > 0 && !s.meds.some((m) => m.bundleId === id))

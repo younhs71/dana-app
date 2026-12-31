@@ -1,9 +1,9 @@
 import { writeLine } from '../data/recordLines'
-import { SLOT_LABEL } from '../data/planner'
+import { partsOf, slotName } from '../data/twins'
 import { liveItems } from '../data/medDraft'
 import { askedItems } from '../data/medPeriod'
 import { useState } from 'react'
-import { useApp, useRows } from '../app/context'
+import { useApp, useRows, useRowsOf } from '../app/context'
 import type { Dose, Row } from '../bridge/core'
 import type { Store } from '../data/store'
 import { uuid5, DOSE_NAMESPACE } from '../data/uuid5'
@@ -14,44 +14,61 @@ import { Check, Sheet } from '../ui/kit'
  * 회차는 '먹었어요'(taken) + 고르지 않은 약마다 예외 줄(dose_exception, not_taken).
  * 모두 끄면 '안 먹어요', 모두 켜면 '먹었어요'와 같다. 아이 폰(K2)은 묶음 통째 그대로.
  */
-export type DoseMed = { id: string; name: string }
+/** doseIds: 그 약이 든 회차들(같은 시각 두 처방을 한 회차로 보일 때, D-1231-03) */
+export type DoseMed = { id: string; name: string; doseIds?: string[] }
 
-/** 그 회차(일정)에 든 약 이름들 */
-export function useDoseMeds(
-  d: (Pick<Dose, 'scheduleId' | 'bundleId'> & { plannedAt?: string }) | undefined,
-): DoseMed[] {
-  const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
-  // D-1226-53: 같은 때에 따로 넣은 약은 일정 하나에 모이고 묶음은 다를 수 있다 — 묶음으로 거르지 않는다
-  const meds = useRows('medication', d ? {} : null)
-  // B3: 같은 칸이라도 그날 이미 끝난 약은 빼기(일정은 칸의 가장 늦은 약까지 이어짐)
-  const bundles = useRows('med_bundle', d ? {} : null)
-  const pauses = useRows('med_pause', d ? {} : null)
-  const date = d?.plannedAt?.slice(0, 10)
-  const items = date ? askedItems(liveItems(all, meds, date), meds, bundles, pauses, date) : all
-  return items
-    .filter((i) => !i.deleted_at)
-    .map((i) => ({
-      id: String(i.medication_id),
-      name: String(meds.find((m) => m.id === i.medication_id)?.name ?? '약'),
-    }))
+/** 그 회차에 든 약 이름들 */
+export function useDoseMeds(d: Dose | undefined): DoseMed[] {
+  const out: DoseMed[] = []
+  for (const { item, med, doseId } of useAskedMeds(d)) {
+    const id = String(item.medication_id)
+    const had = out.find((m) => m.id === id)
+    if (had) had.doseIds!.push(doseId)
+    else out.push({ id, name: String(med?.name ?? '약'), doseIds: [doseId] })
+  }
+  return out
 }
 
 /**
  * 그 회차에 묻는 약 줄과 약. 회차가 바뀐 직후에는 앞 회차의 줄이 잠깐 남아 있을 수 있어 일정이 다른 줄은 뺀다
  * (D-1226-84 이어서: 새 약 알람에 앞 약의 이름이 보이면 안 된다)
+ * B3: 같은 칸이라도 그날 이미 끝난 약은 빼기(일정은 칸의 가장 늦은 약까지 이어짐)
  */
-export function useAskedMeds(d: Dose | undefined): { item: Row; med: Row | undefined }[] {
-  const all = useRows('schedule_item', d ? { schedule_id: d.scheduleId } : null)
+export function useAskedMeds(d: Dose | undefined): { item: Row; med: Row | undefined; doseId: string }[] {
+  const parts = d ? partsOf(d) : []
+  const all = useRowsOf(
+    'schedule_item',
+    'schedule_id',
+    parts.map((p) => p.scheduleId),
+  )
   const meds = useRows('medication', d ? {} : null) // D-1226-53: 묶음이 다른 약도 같은 일정에 있다
   const bundles = useRows('med_bundle', d ? {} : null)
   const pauses = useRows('med_pause', d ? {} : null)
-  if (!d) return []
-  const day = d.plannedAt.slice(0, 10)
-  const own = all.filter((i) => i.schedule_id === d.scheduleId)
-  return askedItems(liveItems(own, meds, day), meds, bundles, pauses, day).map((item) => ({
-    item,
-    med: meds.find((m) => m.id === item.medication_id),
-  }))
+  return parts.flatMap((p) => {
+    const day = p.plannedAt.slice(0, 10)
+    const own = all.filter((i) => i.schedule_id === p.scheduleId)
+    return askedItems(liveItems(own, meds, day), meds, bundles, pauses, day).map((item) => ({
+      item,
+      med: meds.find((m) => m.id === item.medication_id),
+      doseId: p.id,
+    }))
+  })
+}
+
+/** 안 먹은 약: 약별 예외 + 한 처방만 먹었으면 안 먹은 처방의 약 */
+export function useSkipped(dose: Dose, meds: DoseMed[]): { medication_id: string }[] {
+  const parts = partsOf(dose)
+  const rows = useRowsOf(
+    'dose_exception',
+    'occurrence_id',
+    parts.map((p) => p.id),
+  )
+  const missed = dose.status === 'taken' ? parts.filter((p) => p.status === 'not_taken').map((p) => p.id) : []
+  const ids = new Set([
+    ...rows.filter((e) => !e.deleted_at).map((e) => String(e.medication_id)),
+    ...meds.filter((m) => m.doseIds?.length && m.doseIds.every((id) => missed.includes(id))).map((m) => m.id),
+  ])
+  return [...ids].map((medication_id) => ({ medication_id }))
 }
 
 const exceptionId = (occurrenceId: string, medId: string) => uuid5(DOSE_NAMESPACE, `exception:${occurrenceId}:${medId}`)
@@ -62,8 +79,26 @@ export async function clearExceptions(store: Store, occurrenceId: string): Promi
     if (!e.deleted_at) await store.write('dose_exception', { id: e.id }, { delete: true })
 }
 
-/** 일부만 적기: taken = 먹은 약 id들 */
+/** 일부만 적기: taken = 먹은 약 id들. 여러 처방을 한 회차로 보일 때는 약마다 자기 회차에 적는다 */
 export async function writePartial(
+  store: Store,
+  dose: Pick<Dose, 'id'> | Dose,
+  meds: DoseMed[],
+  taken: string[],
+  opts: { personId: string; takenAt?: string; me?: string | null },
+): Promise<'taken' | 'not_taken' | 'partial'> {
+  if (!('plannedAt' in dose) || !dose.twins) return writeOne(store, dose, meds, taken, opts)
+  const ate = meds.filter((m) => taken.includes(m.id)).length
+  for (const d of dose.twins) {
+    const own = meds.filter((m) => m.doseIds?.includes(d.id))
+    if (own.length) await writeOne(store, d, own, taken, opts)
+    // 약 줄을 못 읽은 회차도 답 없이 남기지 않는다
+    else await store.answer(d.id, ate ? 'taken' : 'not_taken', { ...opts, dose: d })
+  }
+  return ate === 0 ? 'not_taken' : ate === meds.length ? 'taken' : 'partial'
+}
+
+async function writeOne(
   store: Store,
   dose: Pick<Dose, 'id'> | Dose,
   meds: DoseMed[],
@@ -113,11 +148,11 @@ export function partialLine(meds: DoseMed[], skipped: Record<string, unknown>[])
 export function PartialSheet(props: { dose: Dose; personId: string; onDone: () => void; onClose: () => void }) {
   const app = useApp()
   const meds = useDoseMeds(props.dose)
-  const skipped = useRows('dose_exception', { occurrence_id: props.dose.id })
+  const skipped = useSkipped(props.dose, meds)
   const [off, setOff] = useState<string[] | null>(null)
-  const notTaken = off ?? skipped.filter((e) => !e.deleted_at).map((e) => String(e.medication_id))
+  const notTaken = off ?? skipped.map((e) => e.medication_id)
   const ate = meds.filter((m) => !notTaken.includes(m.id)).map((m) => m.id)
-  const skippedNow = skipped.filter((e) => !e.deleted_at).length
+  const skippedNow = skipped.length
   return (
     <Sheet title="먹은 약만 골라 주세요" onClose={props.onClose}>
       <p className="sub">안 먹은 약은 끄면 그 약만 &lsquo;안 먹음&rsquo;으로 남아요</p>
@@ -149,7 +184,7 @@ export function PartialSheet(props: { dose: Dose; personId: string; onDone: () =
               me: app.me,
               kind: 'dose_fix',
               vals: {
-                what: `${props.dose.slot ? `${SLOT_LABEL[props.dose.slot]} 약` : '약'} 먹은 약`,
+                what: `${props.dose.slot ? slotName(props.dose) : '약'} 먹은 약`,
                 before: `${was}가지`,
                 after: `${ate.length}가지`,
               },
@@ -207,7 +242,7 @@ export function PartialButton(props: {
 /** 약 줄 덧붙임: " · 2가지 중 1가지 먹음 · Mexa 안 먹음"(일부만일 때만) */
 export function PartialNote(props: { dose: Dose }) {
   const meds = useDoseMeds(props.dose)
-  const skipped = useRows('dose_exception', { occurrence_id: props.dose.id })
+  const skipped = useSkipped(props.dose, meds)
   const line = props.dose.status === 'taken' ? partialLine(meds, skipped) : ''
   return line ? (
     <small className="sub" data-testid="R1-partial">
