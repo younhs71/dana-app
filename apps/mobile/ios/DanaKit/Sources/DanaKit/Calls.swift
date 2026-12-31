@@ -31,7 +31,7 @@ public final class Calls: @unchecked Sendable {
                 if entry.lane == .phone, try dana.store.me == nil { self.net.sync {} }
                 return try entry.work(dana, args)
             })
-            if entry.syncs { self.net.async { _ = try? self.open().engine.runOnce() } }
+            if entry.syncs { self.net.async { _ = try? self.open().exchange() } }
             // 화면의 요청에서 풀린 것을 알았으면 다음 받기를 기다리지 않고 바로 비운다
             if name == "getToken" { self.io.async { try? self.finishWipe() } }
         }
@@ -42,14 +42,41 @@ public final class Calls: @unchecked Sendable {
         net.async {
             if let dana = try? self.open() {
                 if first { _ = try? dana.checkUpdate() }
-                _ = try? dana.engine.runOnce()
+                dana.exchange()
             }
             done()
         }
     }
 
     /// 앱이 뒤로 갔을 때: 걸어 둔 보내기가 끝나면 알려 준다
-    public func settle(_ done: @escaping () -> Void) { net.async(execute: done) }
+    public func settle(_ done: @escaping () -> Void) {
+        net.async {
+            try? self.open().rings.now()
+            done()
+        }
+    }
+
+    /// 알람 · 알림의 단추(먹었어요 · 조금 있다가). 적고 알람을 고치면 written, 서버까지 갔거나 못 갔으면 done
+    public func ringAnswer(
+        _ occurrences: [String], _ what: String, written: @escaping (Bool) -> Void, done: @escaping () -> Void
+    ) {
+        alarm.async {
+            let ok = (try? self.open().answerRing(occurrences, what)) != nil
+            written(ok)
+            self.net.async {
+                if ok { _ = try? self.open().exchange() }
+                done()
+            }
+        }
+    }
+
+    /// 허락을 받은 뒤 · 뒤에서 깨어났을 때: 알람을 다시 맞춘다
+    public func rearm(_ done: @escaping () -> Void = {}) {
+        io.async {
+            try? self.open().rings.now()
+            done()
+        }
+    }
 
     /// 비우다 꺼진 폰이면 마저 비운다. 예전 기록을 보이기 전에 부른다
     public func finishWipe() throws {
@@ -114,14 +141,10 @@ public final class Calls: @unchecked Sendable {
             try dana.doses.list(person: args["personId"]?.string, date: args["date"]?.string)
         },
         "doseAnswer": Entry(lane: .phone, syncs: true) { dana, args in
-            try dana.wipe.whileOurs {
-                try dana.doses.answer(
-                    try need(args, "occurrenceId"), args["answer"]?.string, takenAt: args["takenAt"]?.string,
-                    minutes: args["minutes"]?.int, person: args["personId"]?.string
-                )
-            }
+            try dana.answer(args, try need(args, "occurrenceId"))
             return ["ok": true]
         },
+        "alarmStatus": Entry(lane: .auth) { dana, _ in dana.rings.status() },
         "nextAlarm": Entry(lane: .io) { dana, _ in try dana.nextAlarm() },
         "moveArm": Entry(lane: .io) { dana, args in
             try dana.moveArm(args["step"]?.string)

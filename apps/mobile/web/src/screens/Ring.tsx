@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
 import { DanaCore } from '../bridge/core'
-import { againOf, appFeatures, preOf, ringOf, RINGS, useLocalPref, type Ring } from '../data/localPrefs'
+import { againOf, appFeatures, preOf, RING_SOUNDS, ringOf, rings, useLocalPref, type Ring } from '../data/localPrefs'
 import { useSetting } from '../data/settings'
 import { newId } from '../data/store'
+import { isIosShell } from '../ui/ios'
 import { Screen } from '../ui/kit'
 
 /** X5 · X5a에서 함께 쓰는 지금 값(울리는 방식 · 미리 알림 분 · 다시 묻기 분, 이 폰에만) */
@@ -21,10 +22,11 @@ export function useRingPrefs() {
   }
 }
 
-export const ringLabel = (r: Ring) => RINGS.find((x) => x[0] === r)?.[1] ?? '소리 + 진동'
+export const ringLabel = (r: Ring) => rings().find((x) => x[0] === r)?.[1] ?? '소리 + 진동'
 
 /**
  * X5a 울리는 방식 · 간격(FR-NTF-014 · 015). 고르면 바로 저장하고 폰이 앞으로의 알람을 다시 건다.
+ * 아이폰은 알람 · 보통 알림 가운데 고르고, 소리는 다나 안에서 고른다(명세 v4.134).
  * 일하는·학교 시간 조용한 알림 · 중요 증상 규칙은 그대로. 가족 소식 푸시 간격과는 따로.
  */
 export function RingSettings(props: { onBack: () => void }) {
@@ -37,6 +39,8 @@ export function RingSettings(props: { onBack: () => void }) {
   const againMins = useSetting('again_mins_choices')
   const [channel, setChannel] = useState(false)
   const [note, setNote] = useState('')
+  const ios = isIosShell()
+  const [sound, setSound] = useLocalPref('ring_sound')
   useEffect(() => {
     appFeatures().then((i) => setChannel(Boolean(i?.ring)))
   }, [])
@@ -60,7 +64,7 @@ export function RingSettings(props: { onBack: () => void }) {
     <Screen id="X5a" title="알림 · 간격과 방식" onBack={props.onBack}>
       <p className="section">울리는 방식</p>
       <div className="chips" role="radiogroup" aria-label="울리는 방식">
-        {RINGS.map(([v, label]) => (
+        {rings().map(([v, label]) => (
           <button
             key={v}
             role="radio"
@@ -69,6 +73,8 @@ export function RingSettings(props: { onBack: () => void }) {
             data-testid={`X5a-ring-${v}`}
             onClick={async () => {
               await p.setRing(v)
+              // 아이폰: 알람 허락이 없으면 바로 묻는다
+              if (ios && v !== 'n') await app.store.requestPermission('exactAlarm', { settings: true })
               done(label)
             }}
           >
@@ -88,6 +94,34 @@ export function RingSettings(props: { onBack: () => void }) {
             </span>
           </button>
         </div>
+      )}
+
+      {ios && (
+        <>
+          <p className="section">울리는 소리</p>
+          <div className="chips" role="radiogroup" aria-label="울리는 소리">
+            {RING_SOUNDS.map(([v, label]) => {
+              const on = (sound ?? 'basic') === v
+              return (
+                <button
+                  key={v}
+                  role="radio"
+                  aria-checked={on}
+                  className={chip(on)}
+                  data-testid={`X5a-sound-${v}`}
+                  onClick={async () => {
+                    await setSound(v)
+                    // 기본 소리는 아이폰이 들려주지 않는다
+                    await DanaCore.playRing({ sound: v }).catch(() => undefined)
+                    done(label)
+                  }}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        </>
       )}
 
       <p className="section">미리 알림</p>
@@ -127,10 +161,17 @@ export function RingSettings(props: { onBack: () => void }) {
           </button>
         ))}
       </div>
-      <div className="notice-box">
-        <b>조용한 시간(밤 10시~아침 7시)에는 소리 없이 와요</b>
-        중요 증상 알림은 조용한 시간에도 울려요
-      </div>
+      {ios ? (
+        <div className="notice-box">
+          <b>다나 앱을 숨기거나 아이폰 설정에서 Face ID로 잠그면 알람이 울리지 않아요</b>
+          더보기의 &lsquo;Face ID로 잠그기&rsquo;는 써도 괜찮아요. 알람은 끌 때까지 울려요
+        </div>
+      ) : (
+        <div className="notice-box">
+          <b>조용한 시간(밤 10시~아침 7시)에는 소리 없이 와요</b>
+          중요 증상 알림은 조용한 시간에도 울려요
+        </div>
+      )}
       {note && (
         <p className="notice" role="status">
           {note}

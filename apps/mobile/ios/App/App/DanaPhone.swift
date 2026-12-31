@@ -14,6 +14,8 @@ final class DanaPhone: @unchecked Sendable {
     /// 아픈 곳 사진 · 동영상
     let media: MediaBox
     private(set) var calls: Calls!
+    /// 아이폰의 알람 · 알림
+    let rings = PhoneRings()
 
     private let home: Home
     private let lock = NSLock()
@@ -69,7 +71,7 @@ final class DanaPhone: @unchecked Sendable {
                 home: home, vault: KeychainVault(),
                 transport: ServerLink(base: Self.info("DanaServerURL"), agent: Self.agent(native)),
                 assets: .init(schema: Self.asset("schema", "sql"), columns: Self.asset("columns", "json")),
-                updater: updater, native: native, hooks: hooks
+                updater: updater, native: native, hooks: hooks, rings: rings
             )
             made = new
             return new
@@ -86,6 +88,21 @@ final class DanaPhone: @unchecked Sendable {
         DispatchQueue.main.async {
             let window = UIApplication.shared.connectedScenes.compactMap { ($0.delegate as? SceneDelegate)?.window }.first
             (window?.rootViewController as? DanaViewController)?.bridge?.triggerWindowJSEvent(eventName: event)
+        }
+    }
+
+    /// 알림을 눌러 연 자리로 보낸다. 화면이 받을 때까지(막 켠 앱은 몇 초) 다시 건넨다
+    @MainActor
+    static func go(_ target: String) {
+        let word = JSON.string(target).text
+        Task { @MainActor in
+            for _ in 0..<60 {
+                let window = UIApplication.shared.connectedScenes.compactMap { ($0.delegate as? SceneDelegate)?.window }.first
+                let web = (window?.rootViewController as? DanaViewController)?.webView
+                let took = try? await web?.evaluateJavaScript("window.__danaOpen ? window.__danaOpen(\(word)) : false")
+                if took as? Bool == true { return }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
         }
     }
 

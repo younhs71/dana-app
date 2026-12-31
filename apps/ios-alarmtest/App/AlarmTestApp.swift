@@ -2,10 +2,17 @@ import AlarmKit
 import AppIntents
 import SwiftUI
 
-/// 알람 시험 앱(IOS-ALM-01): 걸기 · 세기 · 지우기만 본다. 제시간에 울리는지는 실제 기기에서 따로 시험한다(계획서 9장).
+/// 알람 시험 앱(IOS-ALM-01): 걸기 · 세기 · 지우기와, 실제 아이폰에서 이틀 동안 세 방식을 견주는 비교 시험(Compare.swift, 계획서 9장).
 @main
 struct AlarmTestApp: App {
-    var body: some Scene { WindowGroup { AlarmTestView() } }
+    var body: some Scene {
+        WindowGroup {
+            TabView {
+                AlarmTestView().tabItem { Label("걸기", systemImage: "alarm") }
+                CompareView().tabItem { Label("비교", systemImage: "list.bullet") }
+            }
+        }
+    }
 }
 
 struct DoseMetadata: AlarmMetadata {}

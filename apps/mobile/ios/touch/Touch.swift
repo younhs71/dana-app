@@ -27,6 +27,13 @@ final class Touch: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x ?? 0, dy: y ?? 0))
     }
 
+    /// 아이폰이 띄운 것(허락 창 · 알람 · 알림)의 단추. 30초 안에 안 뜨면 넘어간다
+    private func press(_ names: [String]) {
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let button = home.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
+        if button.waitForExistence(timeout: 30) { button.tap() } else { print("없는 단추:", names, home.debugDescription) }
+    }
+
     func testFollow() {
         continueAfterFailure = true
         let limit = Date().addingTimeInterval(900)
@@ -37,6 +44,7 @@ final class Touch: XCTestCase {
             case "hold": at(job.x, job.y).press(forDuration: job.hold ?? 1)
             case "drag":
                 at(job.x, job.y).press(forDuration: job.hold ?? 0.05, thenDragTo: at(job.toX, job.toY))
+            case "press": press((job.text ?? "").components(separatedBy: "|"))
             case "type": app.typeText(job.text ?? "")
             case "end": return
             default: continue

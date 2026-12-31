@@ -1,5 +1,6 @@
 *.xcodeproj/
 App/Info.plist
 App/public/
+App/Sounds/
 App/capacitor.config.json
 App/Dana.entitlements

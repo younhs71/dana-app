@@ -7,7 +7,7 @@ import VisionKit
 
 /// 폰 기능 플러그인(IOS-BRG-01). 화면 쪽: apps/mobile/web/src/bridge/core.ts, 안드로이드: DanaCorePlugin.kt
 /// 이름과 답의 모양은 안드로이드와 같다. 폰 DB · 서버만 쓰는 말은 DanaKit의 Calls가 맡고, 여기는 아이폰 화면이 필요한 것만.
-/// 알람은 아직 없어(I0) appInfo()에 표시하지 않는다 → 화면이 그 단추를 숨긴다.
+/// 잠금 화면 위 전체 화면 알람은 아이폰이 스스로 띄우므로(AlarmKit) appInfo()에 fullscreen · lockAlarm을 표시하지 않는다.
 @objc(DanaCorePlugin)
 final class DanaCorePlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "DanaCorePlugin"
@@ -19,7 +19,7 @@ final class DanaCorePlugin: CAPPlugin, CAPBridgedPlugin {
     } + [
         "appInfo", "restart", "webReady", "pendingLink", "shareText", "shareFile", "pdfFile", "speak", "unlock", "scanQr",
         "readImage", "askNano", "dropPhoto", "accountSignIn", "accountSilent", "accountSignOut", "kakaoSignIn", "kakaoReauth",
-        "kakaoUnlink", "alarmStatus", "requestAlarmPermission", "lockAlarm", "leaveLock"
+        "kakaoUnlink", "requestAlarmPermission", "playRing", "lockAlarm", "leaveLock"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private let voice = AVSpeechSynthesizer()
@@ -203,12 +203,27 @@ final class DanaCorePlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { Account.kakaoUnlink { call.resolve() } }
     }
 
-    // MARK: 알람 — I0에서 만든다. 그때까지는 '꺼짐'이라고 사실대로 답한다
+    // MARK: 알람
 
-    @objc func alarmStatus(_ call: CAPPluginCall) { call.resolve(["notifications": false, "exactAlarm": false]) }
+    @objc func requestAlarmPermission(_ call: CAPPluginCall) {
+        let kind = call.getString("kind")
+        let settings = call.getBool("settings") ?? false
+        Task { @MainActor in
+            await DanaPhone.shared.rings.ask(kind, settings: settings)
+            call.resolve()
+        }
+    }
 
-    @objc func requestAlarmPermission(_ call: CAPPluginCall) { call.resolve() }
+    /// X5a 소리 들어 보기
+    @objc func playRing(_ call: CAPPluginCall) {
+        let sound = call.getString("sound")
+        Task { @MainActor in
+            RingPreview.play(sound)
+            call.resolve()
+        }
+    }
 
+    /// 안드로이드에만 있는 것
     @objc func lockAlarm(_ call: CAPPluginCall) { call.resolve(["occurrenceId": NSNull()]) }
 
     @objc func leaveLock(_ call: CAPPluginCall) { call.resolve() }

@@ -8,6 +8,7 @@ import secrets
 import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, object_session
@@ -584,7 +585,9 @@ def joins_at_once(db: Session, row: Any) -> bool:
         kid = rows.open_row(db, "person", db.execute(sa.select(p).where(p.c.id == row.person_id)).one())
     if kid["phone_kind"] != "child":
         return False
-    return kid["birth_year"] is None or rows.now().year - kid["birth_year"] < CHILD_AGE
+    # 해가 바뀌는 때는 그 사람 시간으로 본다(서버 시간으로는 1월 1일 아침 9시까지 한 살 어림)
+    this_year = rows.now().astimezone(ZoneInfo(kid["time_zone"] or "Asia/Seoul")).year
+    return kid["birth_year"] is None or this_year - kid["birth_year"] < CHILD_AGE
 
 
 def accept_child_phone(db: Session, actor: Actor, device: Device, row: Any) -> dict:

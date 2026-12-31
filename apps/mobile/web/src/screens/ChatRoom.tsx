@@ -79,6 +79,8 @@ import { ElderRisk, elderRisk } from './ElderRisk'
 import { answerElder, elderAnswers, elderAsk, isElderCheck } from '../data/elderCheck'
 import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, madeAt, painCheckOf } from '../data/painCheck'
 import { CIcon } from '../ui/colorIcons'
+import { isIosShell } from '../ui/ios'
+import { phoneWords } from '../ui/phoneWords'
 
 type Pending = { at: number; dose?: Dose; msg?: Row }
 /** 위험 소식이 가리키는 기록의 아픈 곳 이름(폰 사본에서만 읽음) */
@@ -251,7 +253,11 @@ export function ChatRoom(props: {
     if (b.action === 'proxy_record') return setProxy(true)
     if (b.action === 'change_time' && subject.startsWith('SC03:')) return props.openTime?.([subject.split(':')[1]])
     if (b.action === 'open_phone_settings') {
-      await app.store.requestPermission('exactAlarm').catch(() => undefined)
+      // 아이폰은 알림과 알람을 따로 묻고, 전에 거절했으면 설정을 연다 → 꺼진 것 하나만
+      const ask = isIosShell()
+        ? app.store.requestPermission(alarmOff === 'notifications' ? 'notifications' : 'exactAlarm', { settings: true })
+        : app.store.requestPermission('exactAlarm')
+      await ask.catch(() => undefined)
       return
     }
     // SC14 볼게요 · SC09 한 장 보기 → 다음 진료의 보여 줄 한 장(X9). 진료가 없으면 진료(X2)
@@ -388,9 +394,7 @@ export function ChatRoom(props: {
         ? [
             {
               key: 'exact',
-              short: '정확한 시간',
-              label: '정확한 시간 켜기',
-              hint: '몇 분 늦을 수 있어요',
+              ...phoneWords().ringPrep,
               run: () => props.go('alarm'),
             },
           ]
@@ -809,11 +813,11 @@ export function ChatRoom(props: {
       return (
         <>
           <Say>
-            <strong>알림이 늦게 올 수 있어요</strong>
-            <span className="sub">폰 설정에서 &lsquo;정확한 알람&rsquo;이 꺼져 있으면 약 알림이 몇 분 늦게 와요.</span>
+            <strong>{phoneWords().ringLate}</strong>
+            <span className="sub">{phoneWords().ringLateWhy}</span>
             <div className="btn-row">
               <button className="btn pri" onClick={() => answer(m, { label: '고치기', action: 'open_phone_settings' })}>
-                정확한 알람 켜기
+                {phoneWords().ringOn}
               </button>
               <button className="btn" onClick={() => answer(m, { label: '나중에', action: 'close_no_record' })}>
                 나중에

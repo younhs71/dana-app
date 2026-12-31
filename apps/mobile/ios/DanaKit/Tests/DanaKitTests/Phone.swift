@@ -64,13 +64,17 @@ struct Phone {
     let vault: MemoryVault
     let dana: Dana
 
-    init(_ server: Transport, dir: URL = scratch(), vault: MemoryVault = MemoryVault(), hooks: PhoneHooks = PhoneHooks()) throws {
+    init(
+        _ server: Transport, dir: URL = scratch(), vault: MemoryVault = MemoryVault(), hooks: PhoneHooks = PhoneHooks(),
+        rings: RingPort? = nil
+    ) throws {
         self.dir = dir
         self.vault = vault
         let home = Home(dir)
         dana = try Dana(
             home: home, vault: vault, transport: server, assets: assets,
-            updater: WebUpdater(root: dir.appendingPathComponent("web"), home: home, publicKey: ""), native: 1, hooks: hooks
+            updater: WebUpdater(root: dir.appendingPathComponent("web"), home: home, publicKey: ""), native: 1, hooks: hooks,
+            rings: rings
         )
     }
 

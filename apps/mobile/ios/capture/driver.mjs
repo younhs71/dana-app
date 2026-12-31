@@ -29,6 +29,7 @@ const offer = () => {
   finger.end(JSON.stringify(todo.job))
   finger = null
 }
+/** press: 아이폰이 띄운 창의 단추 누르기(text = 이름, |로 여럿) */
 export const touch = (op, o = {}) =>
   new Promise((ok) => {
     todo = { job: { op, ...o }, ok }

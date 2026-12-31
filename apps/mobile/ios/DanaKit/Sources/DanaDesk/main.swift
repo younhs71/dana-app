@@ -35,18 +35,23 @@ final class Link: Transport {
     }
 }
 
+func granted(_ kind: String) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("ok-\(kind)").path) }
+
 let args = CommandLine.arguments
 let dir = URL(fileURLWithPath: args[1])
 let db = URL(fileURLWithPath: args[3])
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 let home = Home(dir)
+/// 걸린 것을 기억만 한다. 허락은 화면이 물을 때 받은 것으로 친다(껐다 켜도 남게 파일로)
+let rings = MemoryRings(alarm: granted("exactAlarm"), notice: granted("notifications"))
 let dana = try Dana(
     home: home, vault: FileVault(dir), transport: Link(args[2]),
     assets: .init(
         schema: String(contentsOf: db.appendingPathComponent("schema.sql"), encoding: .utf8),
         columns: String(contentsOf: db.appendingPathComponent("columns.json"), encoding: .utf8)
     ),
-    updater: WebUpdater(root: dir.appendingPathComponent("web"), home: home, publicKey: ""), native: 1
+    updater: WebUpdater(root: dir.appendingPathComponent("web"), home: home, publicKey: ""), native: 1,
+    rings: rings
 )
 let calls = Calls { dana }
 let out = NSLock()
@@ -55,10 +60,29 @@ func say(_ line: JSON) {
     out.withLock { FileHandle.standardOutput.write(Data((line.text + "\n").utf8)) }
 }
 
-say(["names": .array(Calls.names.map(JSON.string))])
+say(["names": .array((Calls.names + ["requestAlarmPermission", "rings"]).map(JSON.string))])
 calls.front(first: true) {}
 while let line = readLine() {
     guard let job = try? JSON.parse(line), let id = job["id"], let name = job["name"]?.string else { continue }
+    if name == "requestAlarmPermission", let kind = job["args"]?["kind"]?.string {
+        try? Data().write(to: dir.appendingPathComponent("ok-\(kind)"))
+        rings.can = (granted("exactAlarm"), granted("notifications"))
+        calls.rearm { say(["id": id, "out": [:]]) }
+        continue
+    }
+    // 시험이 들여다보는 것: 걸린 알람 · 알림
+    if name == "rings" {
+        calls.rearm {
+            let alarms = rings.armed.values.sorted { $0.at < $1.at }.map { a -> JSON in
+                ["at": .string(Clock.iso(a.at)), "title": .string(a.title), "doses": .array(a.doses.map(JSON.string))]
+            }
+            let notes = rings.posted.values.sorted { $0.at < $1.at }.map { n -> JSON in
+                ["at": .string(Clock.iso(n.at)), "title": .string(n.title), "sound": JSON(n.sound?.rawValue)]
+            }
+            say(["id": id, "out": ["alarms": .array(alarms), "notes": .array(notes)]])
+        }
+        continue
+    }
     calls.handle(name, job["args"] ?? [:]) { result in
         switch result {
         case .success(let value): say(["id": id, "out": value])

@@ -39,6 +39,7 @@ import { josa, ro } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
 import { useFill, useSetting } from '../data/settings'
+import { isIosShell } from '../ui/ios'
 import { phoneWords } from '../ui/phoneWords'
 import { LineIcon } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
@@ -2250,7 +2251,8 @@ export function Onboarding(props: {
                     // 설계 v4.1 R-04(OG9 합침): 바로 폰 알림 허락 창 → (안드로이드 12+) 정확한 시간 허락 → OG10. 거절해도 OG10
                     askedNotif.current = true
                     await app.store.requestPermission('notifications').catch(() => undefined)
-                    await app.store.requestPermission('exactAlarm').catch(() => undefined)
+                    // 아이폰의 알람은 이 폰의 약 시각에만 쓰므로 보호자에게는 묻지 않는다
+                    if (!isIosShell()) await app.store.requestPermission('exactAlarm').catch(() => undefined)
                     const st = await app.store.alarmStatus().catch(() => null)
                     setGuardNotif(Boolean(st?.notifications))
                     go('OG10')
@@ -2270,11 +2272,7 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask
-              kicker="알림 · 미리보기"
-              q="이런 알림이 와요"
-              why="아래 버튼을 누르면 폰의 알림 허락 창이 바로 떠요. 이어서 '정확한 시간' 허락도 물어요."
-            />
+            <Ask kicker="알림 · 미리보기" q="이런 알림이 와요" why={phoneWords().guardAsk} />
             <div className="lock-mock" aria-label="잠금 화면 알림 모양">
               <div className="note">
                 <span className="meta">

@@ -8,8 +8,13 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         Account.start()
+        DanaPhone.shared.rings.start()
+        Wake.start()
         return true
     }
+
+    /// 날이 바뀜 · 시간대 바뀜
+    func applicationSignificantTimeChange(_ application: UIApplication) { DanaPhone.shared.calls.rearm() }
 }
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -37,6 +42,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// 방금 적은 기록을 보내는 중이면 끝날 때까지 잠깐 더 돈다
     func sceneDidEnterBackground(_ scene: UIScene) {
         DanaPhone.shared.front = false
+        DanaPhone.shared.rings.seen()
+        Wake.plan()
         let app = UIApplication.shared
         var task = UIBackgroundTaskIdentifier.invalid
         let end = {
