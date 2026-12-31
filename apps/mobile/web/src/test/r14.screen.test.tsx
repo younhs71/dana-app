@@ -142,24 +142,27 @@ describe('R13 회신', () => {
     const row = screen.getByText('오늘도 힘내').closest('.msg-row')
     expect(row?.querySelector('.stamp')?.textContent).toBe('9:05')
   })
-  it('I-050: 같은 때 묶음 둘이면 제목 뒤에 묶음 이름, 하나면 그대로', async () => {
+  // R-1230-02(12/31)부터 같은 시각은 한 회차로 묻는다 → 이름은 한쪽만 답해 둘로 보일 때 붙는다
+  it('I-050: 같은 때 묶음 둘 중 하나만 답했으면 제목 뒤에 묶음 이름, 아니면 그대로', async () => {
     const { ctx, me } = await mom()
     await bundleAt(ctx, me, '비타민', 'Vita')
     await bundleAt(ctx, me, '감기약', 'Cold')
     await bundleAt(ctx, me, '저녁 묶음', 'Eve', '19:00')
-    const doses = await ctx.store.doses(todayIso(), me)
     const now = () => new Date(`${todayIso()}T08:05:00`)
-    const titles: string[] = []
-    for (const d of doses) {
-      const r = renderWith(<DoseCard dose={d} now={now} bar />, ctx, me, me)
-      await settle()
-      titles.push(byId('C1-title')?.textContent ?? '')
-      r.unmount()
+    const titles = async () => {
+      const out: string[] = []
+      for (const d of await ctx.store.doses(todayIso(), me)) {
+        const r = renderWith(<DoseCard dose={d} now={now} bar />, ctx, me, me)
+        await settle()
+        out.push(byId('C1-title')?.textContent ?? '')
+        r.unmount()
+      }
+      return out.filter((t) => t.startsWith('아침 약'))
     }
-    expect(titles.filter((t) => t.startsWith('아침 약')).sort()).toEqual([
-      '아침 약 · 8:00 · 감기약',
-      '아침 약 · 8:00 · 비타민',
-    ])
+    expect(await titles()).toEqual(['아침 약 · 8:00', '아침 약 · 8:00'])
+    const [first] = await ctx.store.doses(todayIso(), me)
+    await ctx.store.answer(first.id, 'taken', { personId: me })
+    expect(await titles()).toEqual(['아침 약 · 8:00 · 감기약'])
   })
 })
 

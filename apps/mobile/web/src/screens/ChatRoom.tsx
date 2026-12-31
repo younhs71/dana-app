@@ -6,7 +6,7 @@ import { addDays, hhmm, localDay, localToDate, monthDay } from '../app/time'
 import { BODY_WORDS, healthLine, healthNote, logHealth, type HealthKind } from '../data/health'
 import { runScenarios, scenarioSend, scenarioWhy } from '../data/scenarioRun'
 import { newId, todayIso } from '../data/store'
-import { forFamily, isMyAlert, markRead, oneAlertEach, oneNoRecordEach } from '../data/reads'
+import { forFamily, isMyAlert, markRead, oneAlertEach, oneNoRecordEach, withoutDoneNews } from '../data/reads'
 import { supply } from '../data/supply'
 import { sc15Line } from '../data/scenarioLines'
 import { startBundleOn } from '../data/bundleStart'
@@ -20,6 +20,7 @@ import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { isPlaceAsk } from '../data/places'
 import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
+import { PastDose, usePastDoses, useRoomOccurrences } from './PastDose'
 import { PauseSheet } from './Pause'
 import { CheerSheet } from './KidRoom'
 import { SickCard } from './SickCard'
@@ -64,6 +65,7 @@ import {
   ElderPainAnswer,
   ElderPainAsk,
   ElderPainFoot,
+  ElderPast,
   againText,
   painAskText,
   ElderQuietFoot,
@@ -86,10 +88,12 @@ function RiskWhere(props: { recordId: string }) {
 
 /** H1 '3시간 남음'(지났으면 '지금') */
 
-/** 오늘 적은 아픈 곳 기록 수(방 위 요약 · G4 오늘 상태 한 줄) */
-function useSymptomsToday(person: string | null): Row[] {
-  return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', 50).filter(
-    (r) => (r.local_date ? String(r.local_date) : localDay(r.created_at)) === todayIso() && !r.deleted_at,
+const symptomDay = (r: Row) => (r.local_date ? String(r.local_date) : localDay(r.created_at))
+
+/** 보관 기간 안에 적은 아픈 곳 기록(D-1231-01: 날이 바뀌어도 대화방에 남는다) */
+function useSymptomsSince(person: string | null, since: string): Row[] {
+  return useRows('symptom_record', person ? { person_id: person } : null, 'created_at desc', RECENT).filter(
+    (r) => symptomDay(r) >= since && !r.deleted_at,
   )
 }
 
@@ -158,7 +162,8 @@ export function ChatRoom(props: {
   const where = app.person ? { person_id: app.person } : null
   const meds = useRows('medication', where)
   const rawMsgs = useRows('chat_message', where, 'created_at desc', RECENT)
-  const allMsgs = oneAlertEach([...rawMsgs].reverse(), app.me)
+  const occRows = useRoomOccurrences(app.person)
+  const allMsgs = withoutDoneNews(oneAlertEach([...rawMsgs].reverse(), app.me), occRows)
   const scenarioDefs = useRows('scenario_def', {})
   const links = useRows('care_link', where)
   const keepDays = useChatKeepDays()
@@ -432,9 +437,11 @@ export function ChatRoom(props: {
   const familyPhones = useFamilyPhones(app.person) ?? []
   const [line, setLine] = useState('')
   const room = useRows('chat_room', where ? { ...where, kind: 'yeonami' } : null)[0]
-  const symptomsToday = useSymptomsToday(app.person)
+  const symptoms = useSymptomsSince(app.person, since)
+  const symptomsToday = symptoms.filter((r) => symptomDay(r) === todayIso())
+  const past = usePastDoses(app.person, occRows, since)
   const symptomMedia = useSymptomMedia(
-    symptomsToday.map((r) => r.id),
+    symptoms.map((r) => r.id),
     app.tick,
   )
   // 다시 여쭤보기는 자정을 넘긴 기록에도 이어진다
@@ -444,7 +451,7 @@ export function ChatRoom(props: {
   const myPs = useRows('person_setting', app.person ? { person_id: app.person } : null)[0]
   const myDs = useRows('device_setting', {})[0]
   // D-617-10: 답한 시각(먹은 시각 · 고친 시각) — 그때 이미 지난 약 시각을 '알려 드릴게요'로 말하지 않게
-  const occToday = useRows('dose_occurrence', app.person ? { person_id: app.person, local_date: todayIso() } : null)
+  const occToday = occRows.filter((o) => String(o.local_date).slice(0, 10) === todayIso())
   const schedRows = useRows('dose_schedule', app.person ? { person_id: app.person } : null)
   const roomBundles = useRows('med_bundle', where)
   const visits = useRows('visit', where)
@@ -624,16 +631,6 @@ export function ChatRoom(props: {
     )
 
   // ── 대화 줄: 말 · 약 물음을 시각 순서로, 날짜가 바뀌면 구분선 ─────────────
-  // 12/20 희성님 캡처: 보호자 '기록이 아직 없어요'(S7)가 기록과 거의 같은 때 서버 주기 작업에서 만들어지면
-  // 기록 뒤에 거짓 말풍선이 남는다 → 그 회차가 이미 기록됐고 말풍선이 기록 뒤에 생긴 것이면 보이지 않는다
-  const staleNoRecord = (m: Row) => {
-    const key = String(m.subject_key ?? '')
-    if (!key.startsWith('alert:no_record:')) return false
-    const occ = occToday.find((o) => String(o.id) === key.split(':')[2])
-    if (!occ || (occ.status !== 'taken' && occ.status !== 'not_taken')) return false
-    const recorded = Date.parse(String(occ.updated_at ?? occ.taken_at ?? ''))
-    return Number.isFinite(recorded) && (Date.parse(String(m.created_at ?? '')) || 0) >= recorded
-  }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
     ...oneNoRecordEach(
       msgs
@@ -644,7 +641,6 @@ export function ChatRoom(props: {
             !isPainCheck(m) &&
             !(elder && isElderCheck(m)) &&
             shown(m) &&
-            !staleNoRecord(m) &&
             lineVisible(m, app.me, app.person),
         ),
     ).map((m) => ({
@@ -652,6 +648,12 @@ export function ChatRoom(props: {
       day: localDay(m.created_at),
       key: String(m.id),
       node: renderMsg(m),
+    })),
+    ...past.map((p) => ({
+      at: localToDate(p.dose.plannedAt).getTime(),
+      day: String(p.row.local_date).slice(0, 10),
+      key: `past-${p.row.id}`,
+      node: elder ? <ElderPast {...p} /> : <PastDose {...p} />,
     })),
     ...doses
       // F12 아직 오지 않은 때의 물음은 미리 띄우지 않는다(지났거나 1시간 안, 답한 것만). 다음 약은 위 요약에
@@ -670,12 +672,12 @@ export function ChatRoom(props: {
   ]
   // C2: 답한 약 다음에 여남이 한 줄 — '잘 챙기셨어요. 점심 약은 12:30에 알려 드릴게요'
   // D-617-09 · CT-12-01: 아픈 곳을 적으면 대화에 '머리 · 보통 1:31 기록됨' 한 줄(적은 시각 자리)
-  for (const r of symptomsToday) {
+  for (const r of symptoms) {
     // 사진 · 영상이 이 폰에 없고 다른 사람이 남긴 말이 있으면 '○○ 폰에 있어요'
     const note = allMsgs.find((m) => isMediaNote(m) && mediaNoteRecord(m) === r.id && m.sender_id !== app.me)
     items.push({
       at: Date.parse(String(r.created_at ?? '')) || 0,
-      day: todayIso(),
+      day: symptomDay(r),
       key: `sym-${r.id}`,
       node: (
         <>
@@ -710,15 +712,15 @@ export function ChatRoom(props: {
   // 30분쯤 뒤 '지금은 괜찮아요?'(내 방만). 답 안 한 것은 가장 최근 기록 하나만 물어 쌓이지 않게
   if (self && !elder && bodyAskOf(myPs?.body_ask ?? myDs?.body_ask)) {
     let asked = false
-    const latest = [...symptomsToday].sort((a, b) => madeAt(b) - madeAt(a))
+    const latest = [...symptoms].sort((a, b) => madeAt(b) - madeAt(a))
     for (const r of latest) {
       const answer = painCheckOf(allMsgs, r.id)
-      const open = !answer && !asked && askable(r, now)
+      const open = !answer && !asked && symptomDay(r) === todayIso() && askable(r, now)
       if (!answer && !open) continue
       if (open) asked = true
       items.push({
         at: answer ? Date.parse(String(answer.created_at)) || 0 : madeAt(r) + ASK_AFTER_MS,
-        day: todayIso(),
+        day: answer ? localDay(answer.created_at) : todayIso(),
         key: `pain-${r.id}`,
         node: (
           <PainCheck

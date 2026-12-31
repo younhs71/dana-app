@@ -8,6 +8,7 @@ import { nameOf, RECENT, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, hhmm, localDay, localToDate } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
 import { madeAt } from '../data/painCheck'
+import { answerAll } from '../data/twins'
 import { ETC, inOrder } from '../data/places'
 import { shown } from '../data/rows'
 import { sore } from '../app/placeWords'
@@ -29,6 +30,8 @@ import thumbsPic from '../assets/yeonami/thumbs.webp'
 import { WORDS } from './Body'
 import { PAIN_FACES, SeverityHelp } from '../ui/SeverityHelp'
 import { dosesUnknown, slotName, useDoses, useRungDose } from './Dose'
+import { usePastDoses, useRoomOccurrences } from './PastDose'
+import { keepSince, useChatKeepDays } from '../app/rooms'
 import { useAskedMeds } from './Partial'
 import {
   freeTextOn,
@@ -144,7 +147,9 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
     !pickOn ? String(name) : name === ETC ? '다른 곳' : (book?.word(name)?.kid ?? String(name))
   const family = useRows('chat_room', { person_id: me, kind: 'family' })[0]
   const msgs = [...useRows('chat_message', family ? { room_id: family.id } : null, 'created_at desc', RECENT)].reverse()
-  const occ = useRows('dose_occurrence', { person_id: me })
+  const occ = useRoomOccurrences(me)
+  // D-1231-01: 지난 날의 물음 · 답도 보관 기간 동안 남는다
+  const past = usePastDoses(me, occ, keepSince(todayIso(), useChatKeepDays()))
   const links = useRows('care_link', { person_id: me })
   const lastMsg = msgs.length ? String(msgs[msgs.length - 1].id) : ''
   useEffect(() => {
@@ -357,14 +362,14 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
   }, [lockDone, closeLock])
   useLeaveLock(Boolean(lockOcc))
   async function took1(d: NonNullable<typeof due>) {
-    await app.store.answer(d.id, 'taken', { personId: me })
+    await answerAll(app.store, d, 'taken', { personId: me })
     setTook({ slot: slotName(d), at: hhmm(nowDate().toISOString()) })
     closeLock()
     app.bump()
     setStep('K3')
   }
   async function later(d: NonNullable<typeof due>) {
-    await app.store.answer(d.id, 'later', {
+    await answerAll(app.store, d, 'later', {
       minutes: Number(setting?.recheck_interval_min ?? snoozeDefault()),
       personId: me,
     })
@@ -732,7 +737,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
       ),
     }
   })
-  for (const d of doses) {
+  for (const d of [...past.map((p) => p.dose), ...doses]) {
     const at = localToDate(d.plannedAt).getTime()
     if (!d.status && at > now.getTime()) continue // 아직 오지 않은 약은 물음도 없음
     const day = localDay(d.plannedAt)
@@ -749,7 +754,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
       ),
     })
     if (d.status !== 'taken' && d.status !== 'not_taken') continue
-    const o = occ.find((x) => x.id === d.id)
+    const o = occ.find((x) => x.id === d.id) ?? past.find((p) => p.dose === d)?.row
     const when = String(o?.taken_at ?? o?.updated_at ?? d.plannedAt)
     const answerAt = Math.max(at + 1, Date.parse(when) || 0)
     const byKid = !o?.entered_via || o.entered_via === 'child_phone' || o.entered_via === 'self'
