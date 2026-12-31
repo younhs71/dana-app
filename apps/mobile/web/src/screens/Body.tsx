@@ -1324,6 +1324,10 @@ export function DayRecords(props: {
             }}
             visit={props.visit}
             visitButton={mode === 'visit'}
+            openPain={() => {
+              setPlace(null)
+              setTab('pain')
+            }}
           />
         </div>
       )}

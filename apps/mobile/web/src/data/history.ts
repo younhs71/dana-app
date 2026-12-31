@@ -132,6 +132,16 @@ export function whenOf(recs: Row[]): number[] {
   return out
 }
 
+/** 전체 탭 '주로 언제' 한 줄(명세 v4.131): 많은 때 두 개, 같은 횟수면 하루 차례. 기록이 없으면 null */
+export function topWhen(recs: Row[]): string | null {
+  const top = whenOf(recs)
+    .map((n, i) => ({ n, i }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .slice(0, 2)
+  return top.length ? top.map((x) => `${WHEN[x.i]} ${x.n}회`).join(' · ') : null
+}
+
 export interface PlaceRow {
   name: string
   cur: number
