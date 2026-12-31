@@ -1292,7 +1292,18 @@ await branch('R1·R3·R1w·R1m·R2m·R2h·R4w·R5·X9', async () => {
 })
 
 // ── SC15 약이 끝나 가요(잔여 4건 ①): 내 방에 SC15 카드를 넣어 처방 줄을 찍는다(K 갈래 앞: 내 방은 뒤에서 다시 안 찍음) ──
+// 방에는 지난 날 아픈 곳도 남는다(D-1231-01). 위에 줄이 늘면 맨 아래로 내린 자리가 1픽셀 안쪽에서 달라져
+// 같은 카드가 기준 그림과 어긋난다 → 이 장면은 지난 날 줄 없이 찍고 되돌린다
+const pastPains = (hide) =>
+  page.evaluate(async (hide) => {
+    const { store, app } = window.__danaDemo
+    for (const r of await store.select('symptom_record', { person_id: app.me }, undefined, 500))
+      if (String(r.local_date) < '2026-12-07')
+        await store.write('symptom_record', { id: r.id, deleted_at: hide ? '2026-12-07T00:00:00Z' : null })
+    app.bump()
+  }, hide)
 await branch('SC15·SC04', async () => {
+  await pastPains(true)
   await page.evaluate(async () => {
     const d = window.__danaDemo
     const me = d.app.me
@@ -1363,6 +1374,7 @@ await branch('SC15·SC04', async () => {
   })
   await page.waitForTimeout(400)
   await shot('SC04')
+  await pastPains(false)
   await click('뒤로')
 })
 

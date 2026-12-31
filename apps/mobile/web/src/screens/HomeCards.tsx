@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sunday } from '../data/history'
+import { joinDoses } from '../data/twins'
 import { nameOf, rowsUnread, useApp, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, notYet } from '../app/time'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -66,7 +67,7 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
     // 이번 주(일요일부터 오늘까지) — 지난 기록 '일별'과 같은 수
     const days: string[] = []
     for (let d = sunday(today); d <= today; d = addDays(d, 1)) days.push(d)
-    Promise.all(days.map((d) => app.store.doses(d, app.person!))).then((got) => {
+    Promise.all(days.map((d) => app.store.doses(d, app.person!).then(joinDoses))).then((got) => {
       if (!live) return
       // D-1225-05: 지난 기록 · 약(D-034)과 같은 수 — 아직 시각이 안 된 회차는 세지 않는다
       const at = nowMs()
@@ -148,18 +149,22 @@ export function useGuardians() {
   return links.filter((l) => !l.deleted_at && l.guardian_id && l.guardian_id !== app.me)
 }
 
-/** 환자 홈 맨 끝: '가족에게 고마움 보내기'(가족이 연결됐을 때만). 받은 응원이 있으면 그 말 */
+/**
+ * 환자 홈 맨 끝: '가족에게 고마움 보내기'(가족이 연결됐을 때만). 받은 응원이 있으면 그 말.
+ * D-1231-02: 그 뒤에 내가 답을 보냈으면 받은 말은 내리고 처음 줄로(답했는데도 계속 답하라고 보였다)
+ */
 export function ThanksRow() {
   const app = useApp()
   const guardians = useGuardians()
   const writer = useWriterName(app.person)
   const [open, setOpen] = useState(false)
-  const cheer = useRows(
+  const last = useRows(
     'chat_message',
     app.person ? { person_id: app.person, kind: 'cheer' } : null,
     'created_at desc',
-    20,
-  ).find((m) => m.sender_id !== app.me)
+    1,
+  )[0]
+  const cheer = last && last.sender_id !== app.me ? last : undefined
   if (guardians.length === 0) return null
   return (
     <>

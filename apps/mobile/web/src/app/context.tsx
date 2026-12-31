@@ -260,6 +260,23 @@ export function useRows(table: string, where: Record<string, unknown> | null, or
   return rows
 }
 
+/** useRows와 같되 [field]가 [values] 가운데 하나인 줄(하나면 useRows와 똑같이 한 번 읽는다) */
+export function useRowsOf(table: string, field: string, values: string[]): Row[] {
+  const { store, tick } = useApp()
+  const [rows, setRows] = useState<Row[]>(UNREAD_ROWS)
+  const key = JSON.stringify(values)
+  useEffect(() => {
+    const ids = JSON.parse(key) as string[]
+    if (!ids.length) return
+    let live = true
+    Promise.all(ids.map((v) => store.select(table, { [field]: v }))).then((r) => live && setRows(r.flat()))
+    return () => {
+      live = false
+    }
+  }, [store, table, field, key, tick])
+  return rows
+}
+
 /**
  * 이 폰이 보는 환자 고르기(설계 v4.1 0장). 살아 있는 '남 챙김' 줄(보호자 = 나, 사람 ≠ 나)이 있으면 보호자 폰 —
  * 그 사람들만(MVP는 한 명, R-02). 아니면 환자 폰 — 나 한 명(다른 보호자의 사람 줄은 빼고).

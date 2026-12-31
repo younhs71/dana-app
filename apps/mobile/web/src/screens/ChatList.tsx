@@ -1,4 +1,5 @@
 import { isPainCheck } from '../data/painCheck'
+import { joinDoses } from '../data/twins'
 import { isMediaNote } from '../data/symptomMedia'
 import { useEffect, useState } from 'react'
 import { useApp, useRows } from '../app/context'
@@ -241,7 +242,7 @@ function RoomSummary(props: { person: string }) {
   useEffect(() => {
     let live = true
     void (async () => {
-      const doses = await store.doses(todayIso(), props.person)
+      const doses = joinDoses(await store.doses(todayIso(), props.person))
       const msg = await lastTalk(store, props.person, me)
       const taken = (await store.select('dose_occurrence', { person_id: props.person }, 'taken_at desc', 5)).find(
         (o) => o.status === 'taken' && o.taken_at,

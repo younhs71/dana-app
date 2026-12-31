@@ -53,12 +53,12 @@ describe('R-1230-01 같은 시각 회차 둘', () => {
     cleanup()
     vi.useRealTimers()
   })
-  it('둘 다 먹었으면 잘 챙기셨어요 · 기록 없음이 한 번씩만(환자 방)', async () => {
+  it('둘 다 먹었으면 잘 챙기셨어요는 한 번, 기록 없음은 치운다(환자 방)', async () => {
     const { ctx, me } = await setup(['taken', 'taken'], '09:40')
     renderWith(room(), ctx, me, me)
     await settle()
     expect(screen.getAllByText(/잘 챙기셨어요/)).toHaveLength(1)
-    expect(screen.getAllByText(NO_RECORD)).toHaveLength(1)
+    expect(screen.queryByText(NO_RECORD)).toBeNull()
   })
   it('가족 폰의 그 방에도 기록 없음이 한 번만', async () => {
     const { ctx, me } = await setup([null, null], '09:40')

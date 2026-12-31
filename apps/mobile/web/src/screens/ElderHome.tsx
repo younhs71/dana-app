@@ -6,6 +6,7 @@ import { hhmm, localDay, monthDay } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import type { Dose, Row } from '../bridge/core'
 import { againOf, useLocalPref } from '../data/localPrefs'
+import { answerAll, partsOf } from '../data/twins'
 import { endPause, pauseName } from '../data/pauses'
 import { minutesLabel } from '../data/settings'
 import { todayIso } from '../data/store'
@@ -335,8 +336,8 @@ function FixSheet(props: { dose: Dose; row: Row | undefined; text: string; onClo
           className="btn eld-btn"
           data-testid="E9-not"
           onClick={async () => {
-            await app.store.answer(dose.id, 'not_taken', { personId: app.me ?? undefined, dose, me: app.me })
-            await clearExceptions(app.store, dose.id)
+            await answerAll(app.store, dose, 'not_taken', { personId: app.me ?? undefined, dose, me: app.me })
+            for (const d of partsOf(dose)) await clearExceptions(app.store, d.id)
             app.bump()
             props.onClose()
           }}
