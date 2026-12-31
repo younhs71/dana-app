@@ -20,7 +20,7 @@ import { isPlaceAsk } from '../data/places'
 import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
 import { usePastDoses, useRoomOccurrences } from './PastDose'
 import { useFitFirst } from './Places'
-import { markRead, oneAlertEach, oneNoRecordEach, withoutDoneNews } from '../data/reads'
+import { markRead, oneAlertEach, oneNoRecordEach } from '../data/reads'
 import { keepSince, roomName, useChatKeepDays } from '../app/rooms'
 import { addDays, hhmm, localDay, localToDate, minutesUntil, sev } from '../app/time'
 import type { Dose, Row } from '../bridge/core'
@@ -71,10 +71,7 @@ export function KidRoom(props: {
   const doses = useDoses()
   const occ = useRoomOccurrences(kid)
   const msgs = oneNoRecordEach(
-    withoutDoneNews(
-      oneAlertEach([...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(), app.me),
-      occ,
-    ),
+    oneAlertEach([...useRows('chat_message', { person_id: kid }, 'created_at desc', RECENT)].reverse(), app.me),
   ).filter((m) => !isMediaNote(m) && !isPainCheck(m))
   // D-1225-03: 이 방을 열면 읽음(목록 동그라미 · 폰 알림이 남지 않게) — 소식은 여남이 방에 쌓인다
   const newsRoom = useRows('chat_room', { person_id: kid, kind: 'yeonami' })[0]
