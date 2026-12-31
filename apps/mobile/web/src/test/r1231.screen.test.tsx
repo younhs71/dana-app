@@ -92,12 +92,14 @@ describe('D-1231-01 지난 날의 답이 방에 남는다', () => {
       await rx(ctx, me, ['A약'])
       const [d] = await ctx.store.doses(todayIso(), me)
       if (news) await noRecord(ctx, me, d.id)
+      vi.setSystemTime(new Date(2026, 11, 7, 9, 45))
       await ctx.store.answer(d.id, 'taken', { personId: me })
       vi.setSystemTime(new Date(2026, 11, 8, 8, 0))
       renderWith(room(), ctx, viewer === 'self' ? me : 'mom', me)
       await settle()
       expect(screen.getByTestId('C2-past').textContent).toContain('먹었어요')
-      expect(count(/기록이 아직 없어요/)).toBe(0)
+      // R-1230-02(12/31 18:33): 적기 전에 온 소식은 그대로 남는다
+      expect(count(/기록이 아직 없어요/)).toBe(news ? 1 : 0)
     })
 
   it('지난 날 아픈 곳을 오늘 적어도 날짜 줄이 섞이지 않는다', async () => {
@@ -322,23 +324,21 @@ describe('D-1231-03 같은 시각 두 처방은 한 번만 묻는다', () => {
   })
 })
 
-describe("적으면 '기록이 아직 없어요'를 치운다", () => {
-  it('방 · 안 읽은 수 · 목록 미리보기가 같다, 되돌리면 다시 보인다', async () => {
+describe("적은 뒤에도 먼저 온 '기록이 아직 없어요'는 남는다(R-1230-02, 12/31 18:33)", () => {
+  it('가족 방 · 안 읽은 수 · 목록 미리보기가 같다', async () => {
     const { ctx, me } = await selfCtx()
     await rx(ctx, me, ['A약'])
     const [d] = await ctx.store.doses(todayIso(), me)
     await noRecord(ctx, me, d.id)
     expect(await unreadOf(ctx.store, me, 'mom')).toBe(1)
     expect(String((await lastTalk(ctx.store, me, 'mom'))?.body)).toContain(NEWS)
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 45))
     await ctx.store.answer(d.id, 'not_taken', { personId: me })
-    expect(await unreadOf(ctx.store, me, 'mom')).toBe(0)
-    expect(await lastTalk(ctx.store, me, 'mom')).toBeUndefined()
+    expect(await unreadOf(ctx.store, me, 'mom')).toBe(1)
+    expect(String((await lastTalk(ctx.store, me, 'mom'))?.body)).toContain(NEWS)
     renderWith(room(), ctx, 'mom', me)
     await settle()
-    expect(count(/기록이 아직 없어요/)).toBe(0)
-    cleanup()
-    await ctx.store.answer(d.id, 'later', { minutes: 10, personId: me })
-    expect(String((await lastTalk(ctx.store, me, 'mom'))?.body)).toContain(NEWS)
+    expect(count(/기록이 아직 없어요/)).toBe(1)
   })
 })
 
