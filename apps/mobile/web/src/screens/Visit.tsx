@@ -432,7 +432,10 @@ export function VisitSheet(props: { visitId?: string | null; onBack: () => void 
       try {
         const file = await elementPdf(stage.current!)
         if (pdf) await DanaCore.pdfFile({ data: toBase64(file), name: fileName.current, action: making })
-        else await sharePdf(file, fileName.current)
+        else {
+          setMaking(null) // 공유 창은 닫을 때까지 기다린다 — 그동안 '만드는 중'이 남지 않게
+          await sharePdf(file, fileName.current)
+        }
         setDone(making === 'save' ? '폰의 ‘다운로드’에 저장했어요' : '')
       } catch {
         setDone('PDF를 만들지 못했어요 · 다시 눌러 주세요')
