@@ -1003,6 +1003,14 @@ body {
   font-size: var(--a-t-sm);
   color: var(--a-sub);
 }
+.a-files {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
 .a-photos {
   display: flex;
   gap: 8px;

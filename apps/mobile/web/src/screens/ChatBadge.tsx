@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useAppIfAny, type App } from '../app/context'
 import { useGroupUnread } from '../data/community/unread'
 import { unreadOf } from '../data/reads'
-import { FAMILY, listedRooms, NEWS, readRoomPrefs } from '../data/roomPrefs'
+import { useReportSummary } from '../data/reportRoom'
+import { FAMILY, listedRooms, NEWS, readRoomPrefs, REPORT } from '../data/roomPrefs'
 import { useNotices } from './News'
 
 /** 화면을 옮길 때 배지가 깜빡이지 않게 지난 값에서 시작 */
@@ -21,13 +22,15 @@ function Badge({ app }: { app: App }) {
   const { store, tick, me } = app
   const notices = useNotices()
   const groups = useGroupUnread(tick)
+  const report = useReportSummary(tick)
   const rooms = readRoomPrefs()
   const shown = listedRooms(
     app.persons.map((p) => String(p.id)),
     true,
     rooms,
+    report.on,
   ).filter((id) => !rooms.hidden.includes(id))
-  const people = shown.filter((id) => id !== NEWS && id !== FAMILY)
+  const people = shown.filter((id) => id !== NEWS && id !== FAMILY && id !== REPORT)
   const key = JSON.stringify(people)
   const [talk, setTalk] = useState(last)
   useEffect(() => {
@@ -42,7 +45,7 @@ function Badge({ app }: { app: App }) {
       live = false
     }
   }, [store, tick, me, key])
-  const n = talk + (shown.includes(NEWS) ? notices.unread : 0) + groups
+  const n = talk + (shown.includes(NEWS) ? notices.unread : 0) + (shown.includes(REPORT) ? report.unread : 0) + groups
   if (!n) return null
   return (
     <span className="unread tab-badge" data-testid="tab-unread" aria-label={`대화에 새 말 ${n}개`}>

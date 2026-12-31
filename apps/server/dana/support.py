@@ -2,12 +2,12 @@
 
 - 문의(question) · 오류 신고(bug)는 운영팀과 1:1. 주인(이 폰의 사람)만 본다 — 가족도 못 봄(RLS: person_id = dana.me).
 - 제목 · 내용 · 사진은 주인의 키로 암호화한다(운영자 웹은 서버가 풀어 보여 줌).
+- 오류 접수 방(명세 v4.122, C13): 신고를 대화처럼 한곳에서. 붙인 사진 · 문서는 support_files.
 - 자동 정보는 앱 판 · 화면 판 · 기종 · OS · 보낸 시각만. 건강 기록 · 약 이름 · 병명 칸은 없다.
 - 1년 뒤(purge_at) 첨부까지 지운다(주기 작업). 사람을 지우면(30일 뒤 파기) 그 사람 것도 함께.
 - 원격 스위치 support: 꺼져 있으면 API가 없는 것처럼(SUP0001). 동의 문구(Q-43) 결정 전까지 가족용 켬 · 파일럿 끔.
 """
 
-import base64
 import contextlib
 import json
 import uuid
@@ -33,8 +33,15 @@ from .models import (
 # bot_time: 대화방 여남이 말풍선에도 보낸 시각을 보임(12/20 당분간 켬, 시험하다 끌 수 있음)
 # elder_ui: 어르신 화면(MVP2) 전체. 두 폰 시험이 끝날 때까지 끔. 시험 가구는 꺼져 있어도 켜짐(switches_for)
 # place_pick: 아픈 곳 고르기(명세 v4.110). 희성님이 켤 때까지 끔. 시험 가구는 켜짐
-DEFAULT_SWITCHES: dict[str, bool] = {"support": True, "bot_time": True, "elder_ui": False, "place_pick": False}
-TEST_FIRST = ("elder_ui", "place_pick")
+# report_room: 대화 목록의 '오류 접수' 방(명세 v4.122). 시험 가구에서 확인한 뒤 켬
+DEFAULT_SWITCHES: dict[str, bool] = {
+    "support": True,
+    "bot_time": True,
+    "elder_ui": False,
+    "place_pick": False,
+    "report_room": False,
+}
+TEST_FIRST = ("elder_ui", "place_pick", "report_room")
 SEOUL = ZoneInfo("Asia/Seoul")
 
 
@@ -42,6 +49,8 @@ def _new_id() -> str:
     return str(uuid.uuid4())
 
 
+ROOM_MAX = 30  # 방에 한 번에 보이는 접수 수
+PHONE_COLS = ("app_ver", "web_ver", "model", "os")
 KEEP = timedelta(days=365)  # 기본값(설정 support_keep_days) — 문의를 받을 때 지울 날짜를 줄에 적어 둔다
 MAX_BODY = 1000  # 기본값(설정 support_body_max) — 받는 쪽 검사는 knobs 값
 MAX_TITLE = 60
@@ -113,6 +122,12 @@ def set_switches(db: Session, change: dict[str, bool]) -> dict[str, bool]:
 
 def require_on(db: Session) -> None:
     if not switches(db).get("support"):
+        raise errors.fail(errors.SUPPORT_OFF)
+
+
+def require_room(db: Session, pid: str) -> None:
+    require_on(db)
+    if not switches_for(db, pid)["report_room"]:
         raise errors.fail(errors.SUPPORT_OFF)
 
 
@@ -190,20 +205,9 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
         cats = BUG_CATS if kind == "bug" else QUESTION_CATS
     if cat not in cats:
         raise errors.fail(errors.INVALID_REQUEST)
-    photos = data.get("attachments") or []
-    if len(photos) > knobs.value(db, "support_photo_max"):
-        raise errors.fail(errors.SUPPORT_PHOTO, db=db)
-    decoded: list[tuple[str, bytes]] = []
-    for ph in photos:
-        if ph["mime"] not in PHOTO_MIMES:
-            raise errors.fail(errors.SUPPORT_PHOTO)
-        try:
-            raw = base64.b64decode(ph["data"], validate=True)
-        except ValueError:
-            raise errors.fail(errors.SUPPORT_PHOTO) from None
-        if len(raw) > knobs.value(db, "support_photo_mb") * 1024 * 1024:
-            raise errors.fail(errors.SUPPORT_PHOTO, db=db)
-        decoded.append((ph["mime"], raw))
+    from . import support_files  # 순환 import 피하려 안에서
+
+    files = support_files.check(db, kind, data.get("attachments") or [])
     now = rows.now()
     t = SupportTicket(
         id=tid,
@@ -223,22 +227,11 @@ def create_ticket(db: Session, pid: str, data: dict) -> SupportTicket:
         t.title = _enc(db, pid, "support_ticket", "title", tid, title)
     db.add(t)
     db.flush()
-    add_message(db, pid, t, "user", data["body"], data.get("message_id"), now)
-    for mime, raw in decoded:
-        aid = _new_id()
-        db.add(
-            SupportAttachment(
-                id=aid,
-                ticket_id=tid,
-                person_id=pid,
-                mime=mime,
-                size=len(raw),
-                data=_enc(db, pid, "support_attachment", "data", aid, base64.b64encode(raw).decode()),
-                created_at=now,
-            )
-        )
-    info = data.get("device_info")
-    if kind == "bug" and info:
+    info = data.get("device_info") if kind == "bug" else None
+    m = add_message(db, pid, t, "user", data["body"], data.get("message_id"), now, info)
+    db.flush()
+    support_files.store(db, pid, tid, str(m.id), files, now)
+    if info:
         db.add(
             SupportDeviceInfo(
                 ticket_id=tid,
@@ -262,6 +255,7 @@ def add_message(
     body: str,
     message_id: str | None = None,
     now: datetime | None = None,
+    phone: dict | None = None,
 ) -> SupportMessage:
     now = now or rows.now()
     mid = message_id or _new_id()
@@ -278,6 +272,7 @@ def add_message(
         author=author,
         body=_enc(db, pid, "support_message", "body", mid, body.strip()),
         created_at=now,
+        **{k: (phone or {}).get(k) for k in PHONE_COLS},
     )
     db.add(m)
     t.updated_at = now
@@ -293,6 +288,48 @@ def add_message(
     return m
 
 
+def add_more(db: Session, pid: str, t: SupportTicket, data: dict) -> None:
+    """이어 적기(X12b '더 묻기' · C13). 같은 글이 다시 오면(폰 재시도) 붙인 것도 다시 넣지 않는다"""
+    from . import support_files
+
+    check_body(db, data["body"])
+    mid = data.get("id") or _new_id()
+    if db.get(SupportMessage, mid) is not None:
+        return
+    files = support_files.check(db, t.kind, data.get("attachments") or [])
+    now = rows.now()
+    m = add_message(db, pid, t, "user", data["body"], mid, now, data.get("device_info"))
+    db.flush()
+    support_files.store(db, pid, str(t.id), str(m.id), files, now)
+
+
+def set_category(db: Session, t: SupportTicket, category: str) -> bool:
+    """C13b 칩. 바로 확인할 분류로 새로 바뀌었으면 True"""
+    if t.kind != "bug" or category not in BUG_CATS:
+        raise errors.fail(errors.INVALID_REQUEST)
+    was = urgent(t.kind, t.category)
+    t.category = category
+    t.updated_at = rows.now()
+    return urgent(t.kind, category) and not was
+
+
+def room(db: Session, pid: str) -> list[dict]:
+    """C13: 내 오류 신고(방 · 신고 화면 모두), 오래된 것부터 최근 ROOM_MAX건. 연 것으로 친다(새 답 0)"""
+    q = (
+        sa.select(SupportTicket)
+        .where(SupportTicket.person_id == pid, SupportTicket.kind == "bug")
+        .order_by(SupportTicket.created_at.desc())
+        .limit(ROOM_MAX)
+    )
+    out = []
+    for t in reversed(db.scalars(q).all()):
+        d = detail(db, t)
+        if d["new_answer"]:
+            t.user_read_at = rows.now()
+        out.append(d)
+    return out
+
+
 def get_own(db: Session, pid: str, tid: str) -> SupportTicket:
     t = db.get(SupportTicket, tid)
     if t is None or str(t.person_id) != pid:
@@ -301,9 +338,10 @@ def get_own(db: Session, pid: str, tid: str) -> SupportTicket:
 
 
 def summary(db: Session, t: SupportTicket) -> dict:
-    new_answer = t.answered_at is not None and (
-        t.user_read_at is None or rows._aware(t.user_read_at) < rows._aware(t.answered_at)
-    )
+    # 고친 소식도 새 답이다(C7 '오류 접수' 줄의 안 읽은 수)
+    fixed = db.scalar(sa.select(sa.func.max(SupportFix.fixed_at)).where(SupportFix.ticket_id == t.id))
+    told = [rows._aware(x) for x in (t.answered_at, fixed) if x is not None]
+    new_answer = bool(told) and (t.user_read_at is None or rows._aware(t.user_read_at) < max(told))
     return {
         "id": str(t.id),
         "kind": t.kind,
@@ -311,6 +349,7 @@ def summary(db: Session, t: SupportTicket) -> dict:
         "title": _dec(db, str(t.person_id), "support_ticket", "title", str(t.id), t.title),
         "status": t.status,
         "resolved_by": t.resolved_by,
+        "fixed": fixed is not None,
         "target_device": t.target_device,
         "ref_no": t.ref_no,
         "created_at": rows.to_json("timestamptz", t.created_at),
@@ -324,7 +363,9 @@ def detail(db: Session, t: SupportTicket) -> dict:
     msgs = db.scalars(
         sa.select(SupportMessage).where(SupportMessage.ticket_id == t.id).order_by(SupportMessage.created_at)
     ).all()
-    photos = db.scalar(sa.select(sa.func.count()).where(SupportAttachment.ticket_id == t.id)) or 0
+    from . import support_files
+
+    files = support_files.listing(db, str(t.id))
     info = db.get(SupportDeviceInfo, t.id)
     from . import autofix  # 순환 import 피하려 안에서
 
@@ -343,7 +384,8 @@ def detail(db: Session, t: SupportTicket) -> dict:
             }
             for m in msgs
         ],
-        "photos": int(photos),
+        "photos": sum(1 for f in files if f["mime"] in PHOTO_MIMES),
+        "files": files,
         "device_info": None
         if info is None
         else {
@@ -355,6 +397,16 @@ def detail(db: Session, t: SupportTicket) -> dict:
             "trail": json.loads(info.trail) if info.trail else [],
         },
     }
+
+
+def phones(db: Session, tid: str) -> dict[str, dict]:
+    """글마다 보낸 때의 폰(관리자 화면 · 자동 처리 메일). 0083 전 글은 없음"""
+    cols = [getattr(SupportMessage, c) for c in PHONE_COLS]
+    out = {}
+    for mid, *vals in db.execute(sa.select(SupportMessage.id, *cols).where(SupportMessage.ticket_id == tid)):
+        if any(vals):
+            out[str(mid)] = dict(zip(PHONE_COLS, vals, strict=True))
+    return out
 
 
 def _delete_tickets(db: Session, where: sa.ColumnElement[bool]) -> int:

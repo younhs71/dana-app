@@ -15,6 +15,9 @@ import { alias } from '../data/alias'
 import { CAT_WORD, HIT_WORD, KIND_WORD, STAGE_WORD, STEPS, TRIAGE, statusWord, when } from '../data/support'
 import { verWord, wordOf } from '../data/format'
 
+const phoneWord = (p: NonNullable<Ticket['messages'][number]['phone']>) =>
+  [p.app_ver && verWord(p.app_ver), p.web_ver && verWord(p.web_ver), p.model, p.os].filter(Boolean).join(' · ')
+
 const TARGET = { this: '이 폰', child: '아이 폰' } as Record<string, string>
 
 /**
@@ -96,6 +99,9 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
       apply(row, '답을 보냈어요. 1분 안에 앱 문의 보기(X12b)에 보여요.')
     })
 
+  const docs = (t.files ?? []).filter((f) => !f.purged && !f.mime.startsWith('image/'))
+  const gone = (t.files ?? []).filter((f) => f.purged).length
+
   return (
     <div className="a-detail" aria-label={`${t.ref_no} 상세`}>
       <div className="a-title-row">
@@ -137,18 +143,21 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
           <section className="a-panel" aria-label="대화">
             <div className="a-panel-head">
               <h3 className="a-h2">대화</h3>
-              <span className="a-note">이 문의 안에서만 보여요 · 암호화 · 본문·사진 1년 보관</span>
+              <span className="a-note">
+                이 문의 안에서만 보여요 · 암호화 · 본문 1년 · 붙인 것 고친 뒤 30일(가장 길게 90일) 보관
+              </span>
             </div>
             {t.messages.map((m) => (
               <div key={m.id} className="a-msg" data-author={m.author}>
                 <span className="a-msg-meta">
                   {m.author === 'operator' ? '운영팀' : '사용자'} · {when(m.created_at)}
+                  {m.phone ? ` · ${phoneWord(m.phone)}` : ''}
                 </span>
                 {m.body}
               </div>
             ))}
             {t.photos.length > 0 && (
-              <div className="a-photos" aria-label="사용자가 붙인 사진(X13)">
+              <div className="a-photos" aria-label="사용자가 붙인 사진">
                 {t.photos.map((p, i) => (
                   <a key={p} href={photoUrl(t.id, p)} target="_blank" rel="noreferrer" className="a-photo">
                     <img src={photoUrl(t.id, p)} alt={`사진 ${i + 1}`} className="a-photo-img" />
@@ -156,10 +165,23 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
                 ))}
               </div>
             )}
+            {docs.length > 0 && (
+              <ul className="a-files" aria-label="사용자가 붙인 문서">
+                {docs.map((f) => (
+                  <li key={f.id}>
+                    <a href={photoUrl(t.id, f.id)} download>
+                      {f.name ?? '문서'}
+                    </a>{' '}
+                    <small>{Math.max(1, Math.round(f.size / 1024)).toLocaleString()}KB</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {gone > 0 && <p className="a-note">붙인 것 {gone}개는 보관 기간이 지나 지웠어요.</p>}
             {t.kind === 'bug' && (
               <p className="a-note">
-                폰이 읽은 글 · 사전 맞추기 대조 표는 읽은 값 붙이기(파일럿 전) 때 열려요. 지금은 오류 신고(X13) 사진만
-                있어요.
+                폰이 읽은 글 · 사전 맞추기 대조 표는 읽은 값 붙이기(파일럿 전) 때 열려요. 지금은 오류 접수(X13 · C13)에
+                붙인 사진과 문서만 있어요.
               </p>
             )}
           </section>
@@ -244,7 +266,8 @@ export function TicketDetail({ id, go, onChanged }: { id: string; go: (path: str
               </span>
             ))}
             <span className="a-note">
-              사진은 오류 신고(X13)에서 사용자가 붙인 것(최대 3장)만 서버에 있어요. 열어 본 것도 감사에 남아요.
+              사용자가 직접 붙인 사진과 문서만 서버에 있어요. 열어 본 것도 감사에 남아요. 문서는 내려받아 백신이 켜진
+              컴퓨터에서 여세요.
             </span>
           </section>
           {t.device_info?.trail && t.device_info.trail.length > 0 && (

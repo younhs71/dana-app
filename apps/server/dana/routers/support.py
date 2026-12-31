@@ -1,18 +1,19 @@
 """도움·문의 (도메인: 도움·문의 SUP, FR-COM-004~008). 화면 X10 · X11 · X11a · X12 · X12a · X12b · X13 · X13a."""
 
+import base64
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
-from .. import knobs, support
+from .. import errors, knobs, support, support_files
 from ..access import Actor, current_actor
 from ..db import get_db
 from ..deps import current_device
-from ..models import Device, SupportTicket
+from ..models import Device, SupportAttachment, SupportTicket
 
 router = APIRouter(prefix="/v1", tags=["support"])
 
@@ -24,8 +25,11 @@ TRAIL_TEXT = r"^[A-Za-z0-9_:.\-+ >=·→?]*$"
 
 
 class Photo(BaseModel):
-    mime: str = Field(max_length=20)
-    data: str  # base64(폰에서 줄인 사진)
+    """사진(폰에서 줄인 것) 또는 문서(C13a). 문서의 종류는 서버가 이름과 내용으로 다시 정한다"""
+
+    mime: str = Field(max_length=100)
+    data: str  # base64
+    name: str | None = Field(default=None, max_length=255)
 
 
 class TrailEntry(BaseModel):
@@ -53,22 +57,44 @@ class DeviceInfo(BaseModel):
     trail: list[TrailEntry] | None = Field(default=None, max_length=60)
 
 
+def _need(body: str, attachments: list[Photo]) -> None:
+    """글 없이 붙인 것만도 되지만 둘 다 없으면 안 된다"""
+    if not body.strip() and not attachments:
+        raise ValueError("내용이 비었음")
+
+
 class TicketIn(BaseModel):
     id: str = Field(pattern=UUID)
     message_id: str | None = Field(default=None, pattern=UUID)
     kind: Literal["question", "bug"]
     category: str = Field(max_length=20)
     title: str | None = Field(default=None, max_length=support.MAX_TITLE)
-    body: str = Field(min_length=1, max_length=knobs.KNOBS["support_body_max"].hi)
+    body: str = Field(max_length=knobs.KNOBS["support_body_max"].hi)
     cm_group_id: str | None = Field(default=None, pattern=UUID)  # 모임에서 물을 때(CM8q)
     target_device: Literal["this", "child"] | None = None
     attachments: list[Photo] = Field(default_factory=list)
     device_info: DeviceInfo | None = None
 
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        _need(self.body, self.attachments)
+        return self
+
 
 class MessageIn(BaseModel):
     id: str | None = Field(default=None, pattern=UUID)
-    body: str = Field(min_length=1, max_length=knobs.KNOBS["support_body_max"].hi)
+    body: str = Field(max_length=knobs.KNOBS["support_body_max"].hi)
+    attachments: list[Photo] = Field(default_factory=list)
+    device_info: DeviceInfo | None = None
+
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        _need(self.body, self.attachments)
+        return self
+
+
+class CategoryIn(BaseModel):
+    category: str = Field(max_length=20)
 
 
 class FeedbackIn(BaseModel):
@@ -134,12 +160,11 @@ def read_ticket(tid: str, actor: Actor = Depends(current_actor), db: Session = D
 
 @router.post("/support/tickets/{tid}/messages", status_code=201)
 def more(tid: str, body: MessageIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
-    """더 묻기(X12b)"""
+    """더 묻기(X12b) · 이어 적기(C13r)"""
     support.require_on(db)
     pid = support.require_owner(actor)
     t = support.get_own(db, pid, tid)
-    support.check_body(db, body.body)
-    support.add_message(db, pid, t, "user", body.body, body.id)
+    support.add_more(db, pid, t, body.model_dump(mode="json"))
     db.flush()
     out = support.detail(db, t)
     db.commit()
@@ -160,3 +185,43 @@ def resolve(tid: str, actor: Actor = Depends(current_actor), db: Session = Depen
     out = support.summary(db, t)
     db.commit()
     return out
+
+
+# ── 오류 접수 방(C13, 명세 v4.122)
+
+
+@router.get("/support/room")
+def read_room(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """내 오류 신고를 말 · 붙인 것 목록 · 고친 내용까지 한 번에"""
+    pid = support.require_owner(actor)
+    support.require_room(db, pid)
+    items = support.room(db, pid)
+    db.commit()
+    return {"items": items}
+
+
+@router.post("/support/tickets/{tid}/category")
+def set_category(
+    tid: str, body: CategoryIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)
+) -> dict:
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    t = support.get_own(db, pid, tid)
+    now_urgent = support.set_category(db, t, body.category)
+    out = support.summary(db, t)
+    db.commit()
+    if now_urgent:
+        support.notify_new(out)
+    return out
+
+
+@router.get("/support/tickets/{tid}/files/{aid}")
+def read_file(tid: str, aid: str, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
+    """내가 올린 사진 · 문서 하나"""
+    support.require_on(db)
+    pid = support.require_owner(actor)
+    support.get_own(db, pid, tid)
+    a = db.get(SupportAttachment, aid)
+    if a is None or str(a.ticket_id) != tid:
+        raise errors.fail(errors.SUPPORT_NOT_FOUND)
+    return {"mime": a.mime, "data": base64.b64encode(support_files.read(db, a)).decode()}

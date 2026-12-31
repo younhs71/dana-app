@@ -3,6 +3,8 @@
 시험 ID: AT-ADM-N7-1-01~ · AT-ADM-N7-2-01~ · AT-ADM-F2-1-01~. 옛 /admin(공용 비밀)은 지웠고, 메일 알림은 그대로.
 """
 
+import base64
+
 import sqlalchemy as sa
 
 from tests.conftest import SECRET
@@ -56,6 +58,19 @@ def test_inbox_reply_stage_meta(family, admin):  # noqa: ANN001, F811
     pic = c.get(f"/admin/api/support/tickets/{b['id']}/photos/{d['photos'][0]}", headers=_h())
     assert pic.status_code == 200 and pic.content.startswith(b"\x89PNG")
     assert c.get(f"/admin/api/support/tickets/{q['id']}/photos/{d['photos'][0]}", headers=_h()).status_code == 404
+
+    # 문서(C13a): 화면 안에서 열지 않고 내려받는다. 이어 적은 글에는 그때의 폰이 붙는다
+    doc = {"mime": "text/plain", "name": "알림 기록.txt", "data": base64.b64encode("적은 글".encode()).decode()}
+    info = {"app_ver": "앱 1500 · 화면 1500", "model": "Pixel 8"}
+    more = {"body": "저녁에도요", "attachments": [doc], "device_info": info}
+    mom.post(f"/v1/support/tickets/{b['id']}/messages", more, 201)
+    d = c.get(f"/admin/api/support/tickets/{b['id']}", headers=_h()).json()
+    f = next(x for x in d["files"] if x["name"])
+    assert f["name"] == "알림 기록.txt" and f["id"] not in d["photos"]
+    assert d["messages"][1]["phone"]["model"] == "Pixel 8"
+    got = c.get(f"/admin/api/support/tickets/{b['id']}/photos/{f['id']}", headers=_h())
+    assert got.content.decode() == "적은 글" and got.headers["x-content-type-options"] == "nosniff"
+    assert got.headers["content-disposition"].startswith("attachment;")
 
     # 답 → 앱: 답함 · 새 답 1
     r = c.post(f"/admin/api/support/tickets/{q['id']}/reply", json={"body": "더보기 › 알림에서 바꿔요"}, headers=_h())

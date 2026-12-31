@@ -326,6 +326,8 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
   // 서버가 이 스위치를 알 때만 줄을 보인다
   const pickKnown = d.policy.switches.place_pick !== undefined
   const [pick, setPick] = useState(d.policy.switches.place_pick === true)
+  const roomKnown = d.policy.switches.report_room !== undefined
+  const [room, setRoom] = useState(d.policy.switches.report_room === true)
   const [pv, setPv] = useState<Preview | null>(null)
   const [reason, setReason] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
@@ -337,7 +339,8 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
     support !== (d.policy.switches.support !== false) ||
     botTime !== (d.policy.switches.bot_time !== false) ||
     elder !== (d.policy.switches.elder_ui === true) ||
-    pick !== (d.policy.switches.place_pick === true)
+    pick !== (d.policy.switches.place_pick === true) ||
+    room !== (d.policy.switches.report_room === true)
   useEffect(() => {
     if (!raising) return
     let live = true
@@ -389,6 +392,13 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
             권함
           </label>
         )}
+        {roomKnown && (
+          <label className="a-field a-field-row">
+            <input type="checkbox" checked={room} onChange={(e) => setRoom(e.target.checked)} />
+            오류 접수 방(report_room) 켬 — 앱 대화 목록에 사진 · 문서와 함께 오류를 적는 방(C13)을 보임. 시험 가구는
+            꺼져 있어도 보임
+          </label>
+        )}
       </div>
       {raising && (
         <p className="a-warnbox" role="status">
@@ -416,9 +426,16 @@ function Policy({ d, done }: { d: DeployState; done: () => void }) {
             ...(support !== (d.policy.switches.support !== false) ||
             botTime !== (d.policy.switches.bot_time !== false) ||
             elder !== (d.policy.switches.elder_ui === true) ||
-            pick !== (d.policy.switches.place_pick === true)
+            pick !== (d.policy.switches.place_pick === true) ||
+            room !== (d.policy.switches.report_room === true)
               ? {
-                  switches: { support, bot_time: botTime, elder_ui: elder, ...(pickKnown ? { place_pick: pick } : {}) },
+                  switches: {
+                    support,
+                    bot_time: botTime,
+                    elder_ui: elder,
+                    ...(pickKnown ? { place_pick: pick } : {}),
+                    ...(roomKnown ? { report_room: room } : {}),
+                  },
                 }
               : {}),
             reason,

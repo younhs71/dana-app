@@ -66,6 +66,24 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "server",
         ("support_keep_days", "support_body_max", "support_photo_max", "support_photo_mb"),
     ),
+    "support_room": (
+        "오류 접수 방",
+        "한 번에 붙이는 수와 크기 · 이어 적기 시간 · 붙인 것 보관 · 시험한 안드로이드(밖이면 안내만)",
+        "C13 · C13a · C13v",
+        "no",
+        "normal",
+        "server",
+        (
+            "support_file_max",
+            "support_doc_mb",
+            "support_files_mb",
+            "support_join_minutes",
+            "support_file_fixed_days",
+            "support_file_days",
+            "tested_android_min",
+            "tested_android_max",
+        ),
+    ),
     "symptom_media": (
         "아픈 곳 사진 · 동영상 한도",
         "기록 하나의 사진 장 수와 동영상 길이(둘 다 찍은 폰에만 저장)",
@@ -264,6 +282,11 @@ def _setting_value(db: Session, key: str) -> str:
         "support_limits": (
             f"보관 {kv('support_keep_days')}일 · 본문 {kv('support_body_max')}자 · 사진 {kv('support_photo_max')}장"
             f" · {kv('support_photo_mb')}MB"
+        ),
+        "support_room": (
+            f"한 번에 {kv('support_file_max')}개 · 문서 {kv('support_doc_mb')}MB · 합계 {kv('support_files_mb')}MB"
+            f" · 이어 적기 {kv('support_join_minutes')}분"
+            f" · 고친 뒤 {kv('support_file_fixed_days')}일, 가장 길게 {kv('support_file_days')}일 보관"
         ),
         "symptom_media": f"사진 {kv('symptom_photo_max')}장 · 동영상 {kv('symptom_video_seconds')}초",
         "place_first": f"병에서 {kv('place_from_disease_max')}개 · 약에서 {kv('place_from_drug_max')}개까지",

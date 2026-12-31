@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import alerts, autofix, cost, crypto, drugs, erase, history, idle, moves, push, support
+from .. import alerts, autofix, cost, crypto, drugs, erase, history, idle, moves, push, support, support_files
 from ..access import Actor, bypass, current_actor, require_person
 from ..community import daily, notify, signals
 from ..db import get_db
@@ -34,6 +34,8 @@ def tick(db: Session = Depends(get_db)) -> dict:
             out.update(daily.tick(db))
             # 1년 지난 문의 · 오류 신고와 사진(FR-COM-008)
             out["support_purged"] = support.purge(db)
+            # 고친 뒤 30일 · 최대 90일 지난 붙인 사진 · 문서(명세 v4.122)
+            out["support_files_purged"] = support_files.purge(db)
             # 운영자 묶음 메일(하루 한 번, 9시 뒤)
             out["support_digest"] = support.digest(db)
             # 오류 신고 자동 처리용 메일(설계안 v4.0): 신고마다 한 통

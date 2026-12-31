@@ -29,12 +29,14 @@ import {
 import { Badge, ICONS, Next, Screen, useTestId } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 import { recentChanges } from '../data/changeLog'
+import { shrink } from '../data/attach'
+import { Attached } from '../ui/Attached'
 import { usePause } from '../ui/ConsentPaused'
 import { LineIcon } from '../ui/icons'
 
 const COMMIT = String(import.meta.env.VITE_COMMIT ?? '').slice(0, 7)
 
-function newUuid(): string {
+export function newUuid(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16))
@@ -362,65 +364,51 @@ export function AskList(props: {
 
 // ── 사진 붙이기(3장 · 한 장 2MB 아래로 줄여서)
 
-async function shrink(file: File): Promise<Photo | null> {
-  const asData = () =>
-    new Promise<string>((ok, no) => {
-      const r = new FileReader()
-      r.onload = () => ok(String(r.result))
-      r.onerror = () => no(r.error)
-      r.readAsDataURL(file)
-    })
-  try {
-    const bitmap = typeof createImageBitmap === 'function' ? await createImageBitmap(file) : null
-    if (bitmap) {
-      const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height))
-      const c = document.createElement('canvas')
-      c.width = Math.round(bitmap.width * scale)
-      c.height = Math.round(bitmap.height * scale)
-      c.getContext('2d')?.drawImage(bitmap, 0, 0, c.width, c.height)
-      const url = c.toDataURL('image/jpeg', 0.72)
-      if (url.startsWith('data:image/jpeg')) return { mime: 'image/jpeg', data: url.split(',')[1] }
-    }
-  } catch {
-    /* 줄이지 못하면 그대로(크면 뺌) */
-  }
-  if (file.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return null
-  const url = await asData()
-  return { mime: file.type, data: url.split(',')[1] }
-}
-
 function PhotoPick(props: { screen: string; photos: Photo[]; onChange: (p: Photo[]) => void; label: string }) {
   const [note, setNote] = useState('')
+  const n = props.photos.length
+  const input = (
+    <input
+      type="file"
+      accept="image/*"
+      multiple
+      hidden
+      disabled={n >= MAX_PHOTOS}
+      onChange={async (e) => {
+        const files = [...(e.target.files ?? [])].slice(0, MAX_PHOTOS - n)
+        const got = (await Promise.all(files.map(shrink))).filter((x): x is Photo => x !== null)
+        setNote(got.length < files.length ? '붙이지 못한 사진이 있어요(사진만 · 2MB 아래)' : '')
+        props.onChange([...props.photos, ...got])
+        e.target.value = ''
+      }}
+    />
+  )
   return (
     <div>
-      {/* 디자인 대조 G-2: 카메라 아이콘 칸(48) + 옆 설명, 글자는 세로 가운데 */}
-      <label className="photo-pick" data-testid={`${props.screen}-photo`}>
-        <Badge d={ICONS.camera} />
-        <span className="grow">
-          <strong>사진 붙이기</strong>
-          <small>
-            {props.label} · {props.photos.length}/{MAX_PHOTOS}
+      {n === 0 ? (
+        // 디자인 대조 G-2: 카메라 아이콘 칸(48) + 옆 설명, 글자는 세로 가운데
+        <label className="photo-pick" data-testid={`${props.screen}-photo`}>
+          <Badge d={ICONS.camera} />
+          <span className="grow">
+            <strong>사진 붙이기</strong>
+            <small>
+              {props.label} · {n}/{MAX_PHOTOS}
+            </small>
+          </span>
+          {input}
+        </label>
+      ) : (
+        // R-1228-04 · B4 v4.119 X13: 붙인 사진을 보고 하나씩 뺀다
+        <div className="photo-pick">
+          <label aria-label="사진 더 붙이기" data-testid={`${props.screen}-photo`}>
+            <Badge d={ICONS.camera} />
+            {input}
+          </label>
+          <Attached screen={props.screen} list={props.photos} onChange={props.onChange} />
+          <small className="grow">
+            {n}/{MAX_PHOTOS} · 눌러서 크게 보기
           </small>
-        </span>
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          disabled={props.photos.length >= MAX_PHOTOS}
-          onChange={async (e) => {
-            const files = [...(e.target.files ?? [])].slice(0, MAX_PHOTOS - props.photos.length)
-            const got = (await Promise.all(files.map(shrink))).filter((x): x is Photo => x !== null)
-            setNote(got.length < files.length ? '붙이지 못한 사진이 있어요(사진만 · 2MB 아래)' : '')
-            props.onChange([...props.photos, ...got])
-            e.target.value = ''
-          }}
-        />
-      </label>
-      {props.photos.length > 0 && (
-        <button className="btn text" onClick={() => props.onChange([])}>
-          사진 빼기
-        </button>
+        </div>
       )}
       {note && <p className="sub">{note}</p>}
     </div>
@@ -662,7 +650,8 @@ export function AskView(props: { id: string; onBack: () => void; alarm: () => vo
 
 // ── X13 오류 신고
 
-function useAppVersion(): { app: string | null; web: string | null } {
+/** 이 폰에서 보내는 글마다 붙는 앱 · 화면 판 */
+export function useAppVersion(): { app: string | null; web: string | null } {
   const [v, setV] = useState<{ app: string | null; web: string | null }>({
     app: null,
     web: COMMIT ? `web ${COMMIT}` : null,
