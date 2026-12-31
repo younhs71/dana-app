@@ -7,6 +7,7 @@ import {
   draftEnd,
   firstSlotAfter,
   firstStart,
+  firstText,
   retimeStart,
   fromRead,
   linesFor,
@@ -17,6 +18,7 @@ import {
   shownFirstSlot,
   slotsForTimes,
   timeInName,
+  tonightStart,
   toRows,
   totalCount,
   totalTimes,
@@ -67,6 +69,37 @@ describe('B3 새 약 등록 계산(medDraft)', () => {
     }
     expect(toRows(all, 'p1').schedules.every((x) => x.starts_date === '2026-12-27')).toBe(true)
     expect(shownFirstSlot(all, '2026-12-26')).toBe('morning')
+  })
+
+  it('D-1226-94 자기 전이 지났어도 직접 시각이 오늘 남아 있으면 오늘부터', () => {
+    const now = '2026-12-26T23:00'
+    const line = (time: string) => ({ id: time, slot: null, time, meal: 'any' as const, amount: 1 })
+    const m = { ...med('a', 'A약', 3, ['bedtime']), lines: [...linesFor(['bedtime'], 1), line('08:30'), line('23:30')] }
+    const raw = { ...draft([m]), ...firstStart(now) }
+    const d = tonightStart(raw, now)
+    expect(d).toMatchObject({ startDate: '2026-12-26', passed: '23:00' })
+    expect(firstText(d, '2026-12-26')).toBe('오후 11:30')
+    // 남은 시각만 오늘부터, 지난 줄은 내일부터 — 줄마다 3번씩 모두
+    const by = Object.fromEntries(
+      toRows(d, 'p1').schedules.map((x) => [x.fixed_time ?? x.slot, [x.starts_date, x.ends_date]]),
+    )
+    expect(by).toEqual({
+      bedtime: ['2026-12-27', '2026-12-29'],
+      '08:30': ['2026-12-27', '2026-12-29'],
+      '23:30': ['2026-12-26', '2026-12-28'],
+    })
+    // 그새 시각이 지났거나, 그 약을 뺐거나, 사람이 내일로 골랐으면 내일부터
+    expect(tonightStart(d, '2026-12-26T23:31').startDate).toBe('2026-12-27')
+    expect(tonightStart({ ...d, meds: [med('b', 'B약', 3)] }, now)).toMatchObject({
+      startDate: '2026-12-27',
+      firstSlot: 'morning',
+    })
+    expect(tonightStart({ ...raw, startPicked: true }, now).startDate).toBe('2026-12-27')
+    // 낮에는 바뀌지 않고, 오늘 먹는 날이 아닌 약(12/26은 토요일, 월요일만)은 세지 않는다
+    const noon = { ...draft([m]), ...firstStart('2026-12-26T12:00') }
+    expect(tonightStart(noon, '2026-12-26T12:00')).toBe(noon)
+    const monday = { ...m, repeat: { kind: 'weekdays' as const, weekdays: 1 } }
+    expect(tonightStart({ ...raw, meds: [monday] }, now).startDate).toBe('2026-12-27')
   })
 
   it('CR-03 하루 횟수 → 기본 칸', () => {

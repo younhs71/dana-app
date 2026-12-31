@@ -18,6 +18,7 @@ import {
   endDate,
   firstSlotAfter,
   firstStart,
+  firstText,
   retimeStart,
   fromRead,
   lineId,
@@ -25,7 +26,7 @@ import {
   overlaps,
   oldEnvelope,
   pending,
-  shownFirstSlot,
+  tonightStart,
   perDay,
   repeatText,
   shortName,
@@ -177,7 +178,9 @@ export function MedNew(props: {
     received: null,
     fromPhoto: false,
   })
-  const [draft, setDraft] = useState<Draft>(blank)
+  const [rawDraft, setDraft] = useState<Draft>(blank)
+  // 밤에 넣은 약: 직접 시각이 오늘 남아 있으면 오늘부터(D-1226-94). 약을 고칠 때마다 다시 정한다
+  const draft = tonightStart(rawDraft, nowLocal, lifeAt)
   // 생활 시간은 화면이 열린 뒤에 읽힌다. 기본 시각으로 정한 첫 복용 칸을 그대로 두면 첫날 약이 내일로 밀린다
   const lifeBefore = useRef(lifeAt)
   useEffect(() => {
@@ -385,8 +388,8 @@ export function MedNew(props: {
   }
   const resultStep = step === 'MN31' || step === 'MN32'
   if (step === 'MN1') readBase.current = null
-  else if (resultStep && readBase.current === null) readBase.current = JSON.stringify(draft)
-  const dirty = resultStep && readBase.current !== null && readBase.current !== JSON.stringify(draft)
+  else if (resultStep && readBase.current === null) readBase.current = JSON.stringify(rawDraft)
+  const dirty = resultStep && readBase.current !== null && readBase.current !== JSON.stringify(rawDraft)
   const backGuarded = () => (dirty ? setLeaveAsk(true) : back())
   // D-B3-11: 열린 확인 창에서 폰 뒤로는 그 창만 닫는다(앞 화면이나 MN1로 가지 않음)
   useBack(
@@ -1055,7 +1058,9 @@ export function MedNew(props: {
           onClose={() => setSumEdit(false)}
           onSave={(d) => {
             const answered = sumEdit === 'start' || d.startDate !== draft.startDate
-            setDraft(answered ? { ...d, startSure: true } : d)
+            const picked =
+              d.startDate !== draft.startDate || d.firstSlot !== draft.firstSlot || !d.passed !== !draft.passed
+            setDraft({ ...d, ...(answered && { startSure: true }), ...(picked && { startPicked: true }) })
             setSumEdit(false)
           }}
         />
@@ -1199,7 +1204,7 @@ function Result(props: {
             요약{d.dept ? ` · ${d.dept}` : ''} · 약 {d.meds.length}개
           </span>
           <span className="meta">
-            {monthDay(d.startDate)} {SLOT_NAME[shownFirstSlot(d, todayIso())]}부터
+            {monthDay(d.startDate)} {firstText(d, todayIso())}부터
             {props.end ? ` · ${monthDay(props.end)}까지` : ''}
           </span>
         </span>
@@ -2089,7 +2094,11 @@ function SummarySheet(props: {
           type="date"
           aria-label="언제부터 먹나요"
           value={d.startDate}
-          onChange={(e) => e.target.value && setD({ ...d, startDate: e.target.value })}
+          onChange={(e) => {
+            const startDate = e.target.value
+            // 오늘 밤 직접 시각부터였으면 고른 날은 아침부터
+            if (startDate) setD({ ...d, startDate, ...(d.passed && { passed: undefined, firstSlot: 'morning' }) })
+          }}
           data-testid="MN51-start"
         />
       </label>
@@ -2098,13 +2107,14 @@ function SummarySheet(props: {
         {(['morning', 'lunch', 'dinner', 'bedtime'] as Slot[]).map((s) => (
           <button
             key={s}
-            className={d.firstSlot === s ? 'chip on' : 'chip'}
-            onClick={() => setD({ ...d, firstSlot: s })}
+            className={d.firstSlot === s && !d.passed ? 'chip on' : 'chip'}
+            onClick={() => setD({ ...d, firstSlot: s, passed: undefined })}
           >
             {SLOT_NAME[s]}
           </button>
         ))}
       </div>
+      {d.passed && <p className="why">오늘 {firstText(d, props.now.slice(0, 10))} 약이 남아 오늘부터로 정했어요</p>}
       {d.startDate === props.now.slice(0, 10) && d.firstSlot === firstSlotAfter(props.now, props.life) && (
         <p className="why">
           지금 {ampm(props.now.slice(11, 16)).replace(/:00$/, '시')}라 {SLOT_NAME[d.firstSlot]}부터로 정했어요

@@ -3,7 +3,7 @@ import { addDays } from '../app/time'
 import { ampmLabel } from '../app/timePick'
 import type { Checked, DrugDict } from './drugDict'
 import type { Envelope } from './envelope'
-import { DEFAULT_LIFE_TIME, type RepeatKind, type Slot } from './planner'
+import { DEFAULT_LIFE_TIME, runsOn, type RepeatKind, type Slot } from './planner'
 import { setting } from './settings'
 import { newId } from './store'
 import { itemLiveOn, stoppedMedIds } from './medPeriod'
@@ -99,6 +99,10 @@ export interface Draft {
   startDate: string
   /** 첫 복용 칸(CR-08) */
   firstSlot: Slot
+  /** 시작일 첫날에 이 시각(HH:MM)까지는 지났다: 자기 전이 지난 뒤 직접 시각이 남아 오늘 시작할 때(tonightStart) */
+  passed?: string
+  /** 요약에서 시작일이나 첫 복용 칸을 사람이 골랐다 — 저절로 바꾸지 않는다 */
+  startPicked?: boolean
   dept: string
   hospital: string | null
   received: string | null
@@ -143,6 +147,55 @@ export function retimeStart<T extends Pick<Draft, 'startDate' | 'firstSlot'>>(
   return { ...d, ...firstStart(now, after) }
 }
 
+/** 오늘 먹을, 아직 안 지난 직접 시각 가운데 가장 이른 것 */
+function tonightTime(meds: DraftMed[], now: string): string | null {
+  const today = now.slice(0, 10)
+  const runsToday = (m: DraftMed) =>
+    runsOn(
+      {
+        id: '',
+        bundle_id: '',
+        slot: null,
+        fixed_time: null,
+        alert_mode: 'sound',
+        starts_date: today,
+        ends_date: null,
+        repeat_kind: m.repeat.kind,
+        repeat_n: m.repeat.n,
+        repeat_weekdays: m.repeat.weekdays,
+        repeat_day_from: m.repeat.from,
+        repeat_day_to: m.repeat.to,
+      },
+      today,
+    )
+  const left = meds
+    .filter((m) => !m.prn && !m.unknown && runsToday(m))
+    .flatMap((m) => m.lines)
+    .filter((l) => !l.slot && l.time && l.time > now.slice(11, 16))
+    .map((l) => l.time as string)
+  return left.sort()[0] ?? null
+}
+
+/**
+ * CR-08 보탬(D-1226-94): 자기 전이 지났어도 오늘 먹을 직접 시각이 남아 있으면 내일이 아니라 오늘부터.
+ * 이미 지난 줄은 다음 날부터 먹는다(lineStart). 시작일을 사람이 골랐으면 그대로 둔다
+ */
+export function tonightStart(d: Draft, now: string, life: Partial<Record<Slot, string>> = {}): Draft {
+  const auto = firstStart(now, life)
+  const { passed, ...rest } = d
+  // 앞서 오늘로 바꾼 것이면 자동 값에서 다시 정한다(그새 시각이 지났을 수 있다)
+  const base: Draft = passed ? { ...rest, ...auto } : d
+  if (base.startPicked || base.startDate !== auto.startDate || base.firstSlot !== auto.firstSlot) return base
+  if (auto.startDate === now.slice(0, 10) || !tonightTime(base.meds, now)) return base
+  return { ...base, startDate: now.slice(0, 10), firstSlot: 'bedtime', passed: now.slice(11, 16) }
+}
+
+/** 요약의 '○월 ○일 ○부터'에 들어갈 말: 오늘 밤 직접 시각부터면 그 시각, 아니면 칸 이름 */
+export function firstText(d: Draft, today: string): string {
+  const at = d.passed ? tonightTime(d.meds, `${today}T${d.passed}`) : null
+  return at ? ampmLabel(at) : SLOT_NAME[shownFirstSlot(d, today)]
+}
+
 /** 요약에 보일 첫 복용 칸: 다음 날부터면 그날 실제로 처음 먹는 칸(자기 전 약만 있으면 '자기 전부터') */
 export function shownFirstSlot(d: Pick<Draft, 'startDate' | 'firstSlot' | 'meds'>, today: string): Slot {
   if (d.startDate <= today) return d.firstSlot
@@ -183,13 +236,15 @@ export function endDate(start: string, days: number | null): string | null {
  * 앞 처방에 이어 먹는 약(startOverride)은 그날 모든 칸을 먹으므로 밀지 않는다.
  */
 export function lineStart(
-  d: Pick<Draft, 'startDate' | 'firstSlot'>,
+  d: Pick<Draft, 'startDate' | 'firstSlot' | 'passed'>,
   m: Pick<DraftMed, 'repeat'>,
   l: Pick<DoseLine, 'slot' | 'time'>,
   start: string = d.startDate,
   life: Partial<Record<Slot, string>> = {},
 ): string {
-  if (start !== d.startDate || m.repeat.kind !== 'daily') return start
+  if (start !== d.startDate) return start
+  if (d.passed) return cellTime(l, life) <= d.passed ? addDays(start, 1) : start
+  if (m.repeat.kind !== 'daily') return start
   // 첫 복용 칸 바로 앞 칸의 시각까지는 지났다고 본다(CR-08: 첫 칸 = 등록 시각 뒤 가장 가까운 칸)
   const prev = DAY_SLOTS[DAY_SLOTS.indexOf(d.firstSlot) - 1]
   if (!prev) return start
@@ -202,7 +257,7 @@ export function lineStart(
 
 /** CR-09 약의 끝나는 날 = 줄마다(첫 복용일 + 그 줄 며칠분 − 1) 중 가장 늦은 날 */
 export function medEnd(
-  d: Pick<Draft, 'startDate' | 'firstSlot'>,
+  d: Pick<Draft, 'startDate' | 'firstSlot' | 'passed'>,
   m: DraftMed,
   start: string = d.startDate,
   life: Partial<Record<Slot, string>> = {},
