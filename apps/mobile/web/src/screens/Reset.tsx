@@ -1,3 +1,4 @@
+import { isIosShell } from '../ui/ios'
 import { phoneWords } from '../ui/phoneWords'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '../app/context'
@@ -50,6 +51,7 @@ export function Reset(props: { onBack: () => void }) {
   const [fail, setFail] = useState('')
   const [album, setAlbum] = useState(0)
   const [withAlbum, setWithAlbum] = useState(false)
+  const [withWords, setWithWords] = useState(false)
   const [sheet, setSheet] = useState(false)
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -74,6 +76,8 @@ export function Reset(props: { onBack: () => void }) {
       .catch(() => undefined)
   }, [])
 
+  const stays = Boolean(seen?.community_stays)
+  const dropWords = stays && withWords
   const list: string[] = []
   if (seen) {
     const together = seen.together.map((p) => p.name)
@@ -83,7 +87,7 @@ export function Reset(props: { onBack: () => void }) {
     if (seen.family.length)
       list.push(`가족 연결(${[names(seen.family), `${seen.family.length}명`].filter(Boolean).join(' ')})`)
     if (seen.community)
-      list.push(seen.community_stays ? '모임 한 줄 소개 · 보여 주던 정보' : '모임에서 쓴 말과 글 · 모임 이름')
+      list.push(stays && !dropWords ? '모임 한 줄 소개 · 보여 주던 정보' : '모임에서 쓴 말과 글 · 모임 이름')
     const by = account.known?.linked ? PROVIDER[account.known.provider ?? 'google'] : null
     list.push(by ? `가입(${by} 계정 연결)과 내 이름` : '내 이름')
     list.push(numbers(phones) ? '이 폰의 알람 · 설정 · 급할 때 걸 번호' : '이 폰의 알람 · 설정')
@@ -97,7 +101,8 @@ export function Reset(props: { onBack: () => void }) {
     setFail('')
     resetTry(withAlbum)
     try {
-      await people.reset(seen.together.map((p) => p.person_id))
+      const together = seen.together.map((p) => p.person_id)
+      await (dropWords ? people.reset(together, true) : people.reset(together))
       await finishReset(app.store, withAlbum)
     } catch (e) {
       // 답을 못 받았거나 서버 오류면 이미 지워졌을 수 있다 → 표시를 남겨 두고, 폰이 풀린 것을 알면 이어서 비운다
@@ -143,10 +148,16 @@ export function Reset(props: { onBack: () => void }) {
             </ul>
           </div>
         )}
-        {seen?.community_stays && (
+        {stays && !dropWords && (
           <p className="reset-note" data-testid="X7e-stays">
             모임에 쓴 말과 글은 모임 이름 그대로 남아요
           </p>
+        )}
+        {/* 아이폰만(APP-IOS-08, 명세 v4.132): 애플은 탈퇴할 때 남과 나눈 글도 지울 수 있어야 한다고 한다 */}
+        {stays && isIosShell() && (
+          <Check id="words" on={withWords} toggle={() => setWithWords((v) => !v)}>
+            모임에 쓴 말과 글도 지우기
+          </Check>
         )}
         {seen && album > 0 && (
           <Check id="album" on={withAlbum} toggle={() => setWithAlbum((v) => !v)}>

@@ -1,9 +1,10 @@
-// 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지. 이어서 가족 연결(family.mjs).
+// 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지. 이어서 가족 연결(family.mjs) · 모임(club.mjs).
 // 시뮬레이터의 진짜 앱(APP_START가 있으면 driver.mjs) 또는 맥 없이(desk.mjs). 시험 서버에만 쓴다. 사람은 하늘이, 약은 A약.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { club } from './club.mjs'
 import { family } from './family.mjs'
 
 const phone = !!process.env.APP_START
@@ -219,19 +220,9 @@ try {
       n,
     )
   }
-  await family({
-    page,
-    core,
-    rows,
-    check,
-    until,
-    at,
-    words,
-    shot,
-    tap,
-    relaunch,
-    openLink,
-  })
+  const kit = { page, core, rows, check, until, at, words, shot, tap, relaunch, openLink }
+  await family(kit)
+  await club(kit)
 } catch (e) {
   check('끝까지 감', false, e.message)
   await shot('fail').catch(() => undefined)

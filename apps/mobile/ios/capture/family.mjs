@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto'
 
 const SERVER = process.env.SERVER ?? process.env.DESK_SERVER
 
-/** 화면 없는 상대 폰 */
-async function other() {
+/** 화면 없는 상대 폰. mine: 새 폰 대신 이 폰의 열쇠로(아이폰이 쓰는 서버 답을 볼 때) */
+export async function other(mine) {
   const call = async (method, path, body, token) => {
     const r = await fetch(SERVER + path, {
       method,
@@ -19,10 +19,11 @@ async function other() {
     if (!r.ok) throw new Error(`${path} ${r.status} ${text}`)
     return text ? JSON.parse(text) : {}
   }
-  const { token } = await call('POST', '/v1/devices')
+  const token = mine ? await mine() : (await call('POST', '/v1/devices')).token
   const post = (path, body = {}) => call('POST', path, body, token)
   return {
     post,
+    put: (path, body) => call('PUT', path, body, token),
     get: (path) => call('GET', path, undefined, token),
     push: async (...list) => {
       const changes = list.map(([table, row]) => ({

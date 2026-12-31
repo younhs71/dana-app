@@ -1,0 +1,10 @@
+﻿ID,화면(B4),묶음,유형,쓰는 사람,사전조건,입력·절차,기대 결과,요구사항,수행 방법,우선,결과,수행일,앱 판,증거 위치,결함 번호
+UT-IOS-16,CM4 · CM4s · CM5,아이폰모임,단위,환자,아이폰 · 대화방,찾기에서 뒤로 → ＋ 판 열고 뒤로 → 뒤로,대화방 → 판만 닫힘 → 목록. 모임 밖으로 바로 나가지 않음,FR-COM,자동,중,통과,2026-12-31,,apps/mobile/web/src/test/iosCommunity.screen.test.tsx,
+UT-IOS-17,CM4 · CM4s,아이폰모임,단위,환자,안드로이드 · 대화방,찾기에서 폰 뒤로,전과 같음(바깥 틀이 받음),FR-COM,자동,중,통과,2026-12-31,,apps/mobile/web/src/test/iosCommunity.screen.test.tsx,
+UT-IOS-18,X7e,아이폰모임,단위,환자,아이폰 · 모임에 남을 글이 있음,'모임에 쓴 말과 글도 지우기' 켜고 지우기,처음에는 꺼짐. 켜면 '남아요' 줄이 사라지고 지워지는 목록에 들어가며 서버로 drop_words가 감,FR-COM-026,자동,상,통과,2026-12-31,,apps/mobile/web/src/test/iosCommunity.screen.test.tsx,
+UT-IOS-19,X7e,아이폰모임,단위,환자,아이폰(안 켬) · 안드로이드,그대로 지우기 · 화면 열기,안 켜면 남김. 안드로이드에는 칸이 없음,FR-COM-026,자동,상,통과,2026-12-31,,apps/mobile/web/src/test/iosCommunity.screen.test.tsx,
+IT-IOS-21,X7e · CM4 · CM7,아이폰모임,통합,환자 셋,어른 모임 · 말 · 글 · 댓글,"한 명은 지우기를 고르고, 한 명은 고르지 않고 탈퇴",고른 사람의 말 · 글 · 댓글 · 이름은 바로 안 보이고 30일 뒤 남는 줄 0. 고르지 않은 사람과 남의 것은 그대로,FR-COM-026,자동,상,통과,2026-12-31,,apps/server/tests/test_community_keep.py,
+US-IOS-10,C7 · CMG1 · CM3 · CMG2 · CM12w,아이폰모임,사용성,환자,빈 시뮬레이터 · 안드로이드 환자(시험 서버),모임 들어가기 → 말하기 → 글쓰기,서로의 말과 글이 보임,FR-COM,에뮬레이터,상,통과,2026-12-31,,apps/mobile/ios/capture/club.mjs (GitHub Actions ios · body),
+US-IOS-11,CM9p · CM9,아이폰모임,사용성,환자,위와 같음,신고하기 · 가리기,"운영팀이 본다고 알리고, 가린 사람의 말이 안 보임(심사 규칙 1.2)",FR-COM,에뮬레이터,상,통과,2026-12-31,,apps/mobile/ios/capture/club.mjs (GitHub Actions ios · body),
+US-IOS-12,X7e,아이폰모임,사용성,환자,위와 같음 · 쓴 말과 글이 있음,'모임에 쓴 말과 글도 지우기'를 켜고 탈퇴,처음 화면으로 가고 상대에게서도 말과 글이 사라짐,FR-COM-026,에뮬레이터,상,통과,2026-12-31,,apps/mobile/ios/capture/club.mjs (GitHub Actions ios · body),
+US-IOS-13,CM4 · CM5e,아이폰모임,사용성,환자,실제 아이폰,대화방에서 자판 올리고 내리기 · 왼쪽 끝 밀기,마지막 말이 자판 위에 있고 한 화면씩 돌아감,FR-COM,실기기,중,,,,아이폰 설치 뒤(I4),

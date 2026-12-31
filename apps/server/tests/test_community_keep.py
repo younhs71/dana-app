@@ -151,6 +151,41 @@ def test_reset_screen_tells_what_stays(idn):  # noqa: ANN001, F811
     assert (look["community"], look["community_stays"]) == (True, True)
 
 
+@pytest.mark.scenario("IT-IOS-21")
+def test_leaver_can_choose_to_drop_words_too(idn):  # noqa: ANN001, F811
+    """아이폰 X7e '모임에 쓴 말과 글도 지우기'(API-IOS-06). 고르지 않은 사람의 것과 남의 것은 그대로"""
+    from dana import crypto
+
+    a, b, c = _in(idn, "햇살", "도토리", "봄날")
+    _said(a, "지울 말")
+    _said(b, "남을 말")
+    pid, other = _posted(a, "지울 글"), _posted(b, "남의 글")
+    for p, text in ((a, "지울 댓글"), (b, "남을 댓글")):
+        call(p, "POST", f"{G}/posts/{other}/comments", {"id": str(uuid.uuid4()), "text": text})
+    ref = _ref(c, "햇살")
+    assert call(a, "GET", "/v1/me/reset").json()["community_stays"] is True
+    assert call(a, "POST", "/v1/me/reset", {"confirm": True, "drop_words": True}).status_code == 200
+    assert call(b, "POST", "/v1/me/reset", {"confirm": True}).status_code == 200
+
+    def seen() -> None:
+        d = _room(c)
+        assert _texts(d) == ["", "남을 말"]
+        assert "햇살" not in [x["nickname"] for x in d["people"].values()]
+        assert call(c, "GET", f"{G}/people/{ref}").status_code == 404
+        gone = call(c, "GET", f"{G}/posts/{pid}")
+        assert "지울 글" not in gone.text
+        thread = call(c, "GET", f"{G}/posts/{other}").json()["thread"]
+        assert [x["text"] for x in thread if x["text"]] == ["남을 댓글"]
+
+    seen()
+    _purge(a)
+    crypto.clear_cache()
+    for model in ("CmProfile", "CmMember", "CmConsent", "CmMessage", "CmPost", "CmComment"):
+        assert _count(model, person_id=a.me) == 0, model
+    assert _count("CmProfile", cut=True) == 0  # 이름만 남은 줄도 만들지 않는다
+    assert [t for t in _texts(_room(c)) if t] == ["남을 말"]
+
+
 @pytest.mark.scenario("UT-CM2-07")
 def test_old_screen_cannot_agree_to_new_words(idn):  # noqa: ANN001, F811
     a, _ = _in(idn, "햇살", "도토리")

@@ -153,7 +153,7 @@ def _person(db: Session, person_id: str) -> Any:
     return db.execute(sa.select(p).where(p.c.id == person_id, p.c.deleted_at.is_(None))).first()
 
 
-def _close(db: Session, actor: Actor, person: Any, method: str, now: datetime) -> datetime:
+def _close(db: Session, actor: Actor, person: Any, method: str, now: datetime, *, drop_words: bool = False) -> datetime:
     """한 사람을 지금 바로 가린다(아무도 못 봄): 사람 줄 표시 · 연결 · 알림 · 초대 · 폰 · 가입 · 사진.
     완전히 지울 때를 돌려준다. 지운 사람 목록(person_erase)에 한 줄 남긴다"""
     from . import identity
@@ -200,7 +200,7 @@ def _close(db: Session, actor: Actor, person: Any, method: str, now: datetime) -
         .where(PersonPhoto.person_id == pid)
         .values(image=None, bytes_len=0, removed_at=now, updated_at=now)
     )
-    cm_erasing.hide(db, pid, now)
+    cm_erasing.hide(db, pid, now, drop_words=drop_words)
     after = now + timedelta(days=_erase_days(db)[0])
     db.add(
         PersonErase(
@@ -360,9 +360,12 @@ def _around(db: Session, people: list[str]) -> set[str]:
     return near
 
 
-def reset(db: Session, actor: Actor, seen_together: list[str]) -> tuple[datetime, list[tuple[str, str]]]:
+def reset(
+    db: Session, actor: Actor, seen_together: list[str], *, drop_words: bool = False
+) -> tuple[datetime, list[tuple[str, str]]]:
     """앱/프로필 초기화: 나와, 나 혼자 챙기던 폰 없는 환자 · 아이를 한 번에 지운다(하나라도 실패하면 모두 그대로).
 
+    drop_words: 모임에 쓴 말과 글도 남기지 않고 지운다(아이폰 X7e에서 고른 때만).
     화면에서 본 '같이 지워질 사람'과 지금 계산이 다르면 지우지 않는다(FAM0017) — 확인하지 않은 사람이 지워지지 않게.
     돌려주는 것: (완전히 지울 때, 커밋 뒤 신호 보낼 폰들)."""
     me = require_person(actor)
@@ -377,8 +380,8 @@ def reset(db: Session, actor: Actor, seen_together: list[str]) -> tuple[datetime
         _leave(db, actor, me, plan)
         now = rows.now()
         for pid in plan.together:
-            _close(db, actor, _person(db, pid), "guardian", now)
-        after = _close(db, actor, _person(db, me), "self", now)
+            _close(db, actor, _person(db, pid), "guardian", now, drop_words=drop_words)
+        after = _close(db, actor, _person(db, me), "self", now, drop_words=drop_words)
     return after, phones
 
 

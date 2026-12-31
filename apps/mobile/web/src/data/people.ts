@@ -52,8 +52,11 @@ export interface People {
   erase(personId: string): Promise<string>
   /** X7e 앱/프로필 초기화: 지워질 것의 실제 값(읽기만) */
   resetPreview(): Promise<ResetPreview>
-  /** X7e2 모두 지우고 다시 시작. together: 화면에서 본 '같이 지워지는 사람' — 그새 달라졌으면 ResetChanged */
-  reset(together: string[]): Promise<string>
+  /**
+   * X7e2 모두 지우고 다시 시작. together: 화면에서 본 '같이 지워지는 사람' — 그새 달라졌으면 ResetChanged.
+   * dropWords: 모임에 쓴 말과 글도 지우기(아이폰에서만 고름)
+   */
+  reset(together: string[], dropWords?: boolean): Promise<string>
   /** G5e: 챙기던 가족이 없어진 보호자 폰인가 · 기록을 지운 가족 이름(없으면 null). 서버에 닿지 않으면 null */
   left(): Promise<{ guardian: boolean; name: string | null } | null>
   /** 사람이 앱을 열었다(오래 안 쓴 기록 규칙, FR-PLT-022) */
@@ -160,11 +163,11 @@ export function serverPeople(call: Call, store: Store): People {
       if (r?.status !== 200 || !r.data) throw failOf(r)
       return r.data
     },
-    async reset(together) {
+    async reset(together, dropWords) {
       const r = await call<{ erase_after?: string; code?: string }>({
         method: 'POST',
         path: '/v1/me/reset',
-        body: { confirm: true, together },
+        body: { confirm: true, together, ...(dropWords ? { drop_words: true } : {}) },
       }).catch(() => null)
       if (r?.data?.code === 'FAM0017') throw new ResetChanged(FAMILY_ERRORS.FAM0017)
       if (r?.status !== 200) throw failOf(r)

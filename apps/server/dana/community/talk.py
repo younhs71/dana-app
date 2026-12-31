@@ -28,6 +28,7 @@ from ..models import (
     CmSave,
     CmSticker,
 )
+from ..schema import TABLES
 from . import daily_card, entry, filter, keeping, lived, notices, notify, profile, seats, signals, stage
 from .people import TEEN, Who, today
 
@@ -120,8 +121,12 @@ def people_of(db: Session, ids: Iterable[str], *, teen: bool, me: str, facts: bo
         for pid, role in db.execute(sa.select(CmMember.person_id, CmMember.role).where(CmMember.person_id.in_(wanted)))
     }
     ages = profile.ages(db, wanted) if teen else {}
+    # 말과 글을 남기지 않고 탈퇴한 사람은 30일 뒤 줄이 지워지기 전에도 이름과 소개가 보이지 않는다
+    person = TABLES["person"]
+    erased = sa.select(person.c.id).where(person.c.id.in_(wanted), person.c.deleted_at.is_not(None))
+    shown = sa.or_(CmProfile.left_at.is_not(None), CmProfile.person_id.not_in(erased))
     out = {}
-    for p in db.scalars(sa.select(CmProfile).where(CmProfile.person_id.in_(wanted))):
+    for p in db.scalars(sa.select(CmProfile).where(CmProfile.person_id.in_(wanted), shown)):
         v = profile.view(db, p)
         out[p.person_id] = {
             "id": p.id,
@@ -147,7 +152,9 @@ def person_by_ref(db: Session, s: Seat, ref: str) -> CmProfile:
 
 def person(db: Session, s: Seat, w: Who, ref: str) -> dict:
     p = person_by_ref(db, s, ref)
-    v = people_of(db, [p.person_id], teen=s.group.age_band == TEEN, me=w.person_id, facts=True)[p.person_id]
+    v = people_of(db, [p.person_id], teen=s.group.age_band == TEEN, me=w.person_id, facts=True).get(p.person_id)
+    if v is None:
+        raise errors.fail(errors.CM_GONE)
     return {**v, "hidden": p.person_id in hidden(db, w.person_id)}
 
 

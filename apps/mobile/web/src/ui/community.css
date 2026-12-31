@@ -706,6 +706,7 @@ button.cm-search {
   max-width: 100%;
   align-self: auto;
   user-select: none;
+  -webkit-user-select: none; /* 아이폰 */
   touch-action: pan-y;
 }
 .cm-face {
@@ -1345,6 +1346,7 @@ button.cm-search {
 }
 .cm-bare {
   user-select: none;
+  -webkit-user-select: none; /* 아이폰 */
   touch-action: pan-y;
 }
 .cm-said {
