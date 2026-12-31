@@ -15,7 +15,7 @@ final class AlarmTests: XCTestCase {
     private func expect(_ text: String, _ seconds: TimeInterval = 30) {
         let line = app.staticTexts["line"]
         let ok = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", text), object: line)
-        XCTAssertEqual(XCTWaiter().wait(for: [ok], timeout: seconds), .completed, "지금 글: \(line.label)")
+        XCTAssertEqual(XCTWaiter().wait(for: [ok], timeout: seconds), .completed, "지금 글: \(line.label) / \(app.staticTexts["rightAfter"].label)")
     }
 
     func testScheduleAndCancel() {

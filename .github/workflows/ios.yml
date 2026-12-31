@@ -76,6 +76,7 @@ jobs:
         if: matrix.do == 'touch'
         timeout-minutes: 20
         env:
+          APP_START: xcrun simctl launch booted com.yoonmaru.dana
           VISUAL_OUT: ${{ runner.temp }}/shots
           TOUCH_LOG: ${{ runner.temp }}/shots.jsonl
         run: |
@@ -83,7 +84,8 @@ jobs:
           UDID=$(cat "$RUNNER_TEMP/udid")
           (cd ../ios/touch && xcodegen generate && xcodebuild build-for-testing -project Touch.xcodeproj -scheme Touch \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/touch" -quiet)
-          xcrun simctl launch "$UDID" com.yoonmaru.dana
+          # 앱은 touch.mjs가 받을 준비를 마친 뒤 켠다(먼저 켜면 가끔 서로 못 만난다). 멈추면 실패로 보이게 pipefail
+          set -o pipefail
           (cd ../ios/touch && xcodebuild test-without-building -project Touch.xcodeproj -scheme Touch \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/touch" > "$RUNNER_TEMP/finger.txt" 2>&1) &
           node ../ios/capture/touch.mjs 2>&1 | tee "$RUNNER_TEMP/capture.txt"

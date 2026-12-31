@@ -64,7 +64,10 @@ struct AlarmTestView: View {
             }
             Button("모두 지우기") {
                 run {
-                    for alarm in try Alarms.manager.alarms { try Alarms.manager.cancel(id: alarm.id) }
+                    // 울리는 중인 알람은 cancel 뒤에도 목록에 남았다(12/31 세 번째 실행) → 멈추기로
+                    for alarm in try Alarms.manager.alarms {
+                        if alarm.state == .alerting { try Alarms.manager.stop(id: alarm.id) } else { try Alarms.manager.cancel(id: alarm.id) }
+                    }
                     let from = Date()
                     rightAfter = "지운 바로 뒤 목록 \(try Alarms.manager.alarms.count)개"
                     while try !Alarms.manager.alarms.isEmpty, Date().timeIntervalSince(from) < 20 {
