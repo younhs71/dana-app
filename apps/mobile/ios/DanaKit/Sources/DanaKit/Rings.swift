@@ -105,26 +105,41 @@ public final class Rings: @unchecked Sendable {
         let now = Clock.now()
         var left = wanted.filter { $0.at > now && !had.contains($0.id) }.sorted { $0.at < $1.at }
         // 새것을 먼저 걸고 옛것을 거둔다. 못 건 것은 자리가 난 뒤 한 번 더
-        left = arm(left, port)
+        left = arm(left, port).left
         var ok = true
         for id in had.subtracting(wanted.map(\.id)) {
             do { try port.drop(id) } catch { ok = false }
         }
-        return arm(left, port).isEmpty && ok
+        let (still, full) = arm(left, port)
+        // 폰의 개수 한도: 늦게 적은 가까운 약이 못 울리지 않게, 걸어 둔 것 가운데 가장 먼 것과 자리를 바꾼다
+        let on = (try? port.alarms()) ?? []
+        var far = wanted.filter { on.contains($0.id) }.sorted { $0.at < $1.at }
+        var rest = still
+        while full, let near = rest.first, let last = far.popLast(), last.at > near.at {
+            do {
+                try port.drop(last.id)
+                try port.arm(near)
+                rest.removeFirst()
+            } catch {
+                try? port.arm(last)
+                break
+            }
+        }
+        return rest.isEmpty && ok
     }
 
-    private func arm(_ all: [RingRules.Alarm], _ port: RingPort) -> [RingRules.Alarm] {
+    private func arm(_ all: [RingRules.Alarm], _ port: RingPort) -> (left: [RingRules.Alarm], full: Bool) {
         var failed: [RingRules.Alarm] = []
         for (i, a) in all.enumerated() {
             do {
                 try port.arm(a)
             } catch is RingLimit {
-                return failed + all[i...]
+                return (failed + all[i...], true)
             } catch {
                 failed.append(a)
             }
         }
-        return failed
+        return (failed, false)
     }
 
     private func apply(_ wanted: [RingRules.Note], _ port: RingPort) -> Bool {

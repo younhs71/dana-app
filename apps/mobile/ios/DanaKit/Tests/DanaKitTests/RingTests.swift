@@ -218,6 +218,11 @@ final class RingTests: XCTestCase {
         let plan = try p.dana.doses.rings(try XCTUnwrap(me.string), now: Clock.now(), canAlarm: true)
         let near = plan.alarms.filter { $0.at > Clock.now() }.sorted { $0.at < $1.at }.prefix(3)
         XCTAssertEqual(Set(near.map(\.id)), Set(port.armed.keys), "가까운 것부터")
+        // 먼 것이 자리를 다 차지하고 있어도 가까운 약이 울린다
+        for id in port.armed.keys { try port.drop(id) }
+        for far in plan.alarms.sorted(by: { $0.at < $1.at }).suffix(3) { try port.arm(far) }
+        p.dana.rings.now()
+        XCTAssertEqual(Set(near.map(\.id)), Set(port.armed.keys), "먼 것과 자리를 바꾼다")
         XCTAssertLessThanOrEqual(port.posted.count, 64)
         // 새것을 못 걸어도 걸려 있던 다른 약은 그대로다
         port.limit = .max
