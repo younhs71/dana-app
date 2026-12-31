@@ -19,7 +19,7 @@ import { consentTextVersion, failMessage, FamilyError, phoneTextOk, type PhoneIn
 import { newId, todayIso } from '../data/store'
 import { SEX_OPTIONS } from '../data/conditions'
 import { telOnly } from '../data/tel'
-import { Badge, Chips, Choice, ICONS, Next, Screen, Sheet, useGuide } from '../ui/kit'
+import { Badge, Chips, Choice, ICONS, Next, PEN, Screen, Sheet, useGuide } from '../ui/kit'
 import { TimeSheet, YearSheet } from '../ui/TimeSheet'
 import type { InfoFocus } from './Profile'
 import { ampmLabel } from '../app/timePick'
@@ -130,7 +130,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
         <div className="group">
           <Choice
             chev
-            icon={ICONS.bell}
+            color="bell"
             title="울리는 방식"
             sub={`${ringLabel(rp.ring)} · 미리 알림 ${preOn ? `${rp.pre}분 전` : '끔'} · 다시 묻기 ${rp.again}분 뒤`}
             testid="ring"
@@ -273,7 +273,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
       <div className="group">
         <Choice
           chev
-          icon={ICONS.clock}
+          color="clock"
           title="약 먹는 시간"
           sub="아침·점심·저녁·자기 전 · 일하는/학교 시간엔 조용히"
           onClick={props.lifeTime}
@@ -538,7 +538,7 @@ export function MyInfo(props: {
                   maxLength={20}
                   onChange={(e) => setName(e.target.value)}
                 />
-                <PenIcon />
+                {PEN}
               </span>
             </label>
             {/* 명세 v4.24 X7: 태어난 해 → 연도 고르기 창(공통 시각창 방식) */}
@@ -595,11 +595,11 @@ export function MyInfo(props: {
         <>
           <p className="section">다른 항목</p>
           <div className="group">
-            {hasCond && <Choice chev icon={ICONS.pen} title="병 이름" testid="cond" onClick={() => go('cond')} />}
+            {hasCond && <Choice chev color="pencil" title="병 이름" testid="cond" onClick={() => go('cond')} />}
             {showFace && (
               <Choice
                 chev
-                icon={ICONS.family}
+                color="family"
                 title="내 캐릭터"
                 sub={`가족 대화에서 내 말 옆에 보여요 · ${faceLabel(myFace(allLinks, app.me))}`}
                 testid="face"
@@ -610,19 +610,19 @@ export function MyInfo(props: {
             {props.phones && (
               <Choice
                 chev
-                icon={ICONS.family}
+                color="family"
                 title="급할 때 걸 번호"
                 sub="가족 3명까지 · 병원"
                 testid="phones"
                 onClick={() => tryLeave(props.phones!)}
               />
             )}
-            <Choice chev icon={ICONS.pen} title="동의 다시 보기" testid="consent" onClick={() => go('consent')} />
-            <Choice chev icon={ICONS.pen} title="내 기록 내보내기" testid="export" onClick={() => go('export')} />
+            <Choice chev color="pencil" title="동의 다시 보기" testid="consent" onClick={() => go('consent')} />
+            <Choice chev color="pencil" title="내 기록 내보내기" testid="export" onClick={() => go('export')} />
             {canErase && (
               <Choice
                 chev
-                icon={ICONS.pen}
+                color="pencil"
                 title={self ? '앱/프로필 초기화' : '기록 모두 지우기'}
                 testid="erase"
                 onClick={() => go('erase')}
@@ -1135,7 +1135,7 @@ export function FamilyList(props: {
             <div key={`info-${l.id}`} className="group">
               <Choice
                 chev
-                icon={ICONS.pen}
+                color="pencil"
                 title={p?.phone_kind === 'none' ? `${n} 이름 바꾸기` : `${n} 정보`}
                 sub={
                   p?.phone_kind === 'none'
@@ -1634,27 +1634,9 @@ function TelField(props: {
       <span className="cap">{props.cap}</span>
       <span className="row">
         {input}
-        <PenIcon />
+        {PEN}
       </span>
     </label>
-  )
-}
-
-/** 고칠 수 있는 칸 오른쪽 연필(.field .pen) */
-function PenIcon() {
-  return (
-    <svg
-      className="pen"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M4 20h4L19 9l-4-4L4 16z" />
-    </svg>
   )
 }
 

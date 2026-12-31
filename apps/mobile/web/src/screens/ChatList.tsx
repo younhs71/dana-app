@@ -12,7 +12,7 @@ import { lastTalk, unreadIn, unreadOf } from '../data/reads'
 import { statusWord, useReportSummary } from '../data/reportRoom'
 import { ReportFace } from '../ui/ReportFace'
 import { FAMILY, listedRooms, NEWS, readRoomPrefs, REPORT, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
-import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
 import { countDone } from './Dose'
@@ -22,6 +22,7 @@ import type { CmPage } from './community/pages'
 import { useNotices } from './News'
 import { newsTitle } from '../data/newsLines'
 import { MovingLine } from '../ui/MovingLine'
+import { CIcon } from '../ui/colorIcons'
 
 /**
  * C7 대화 목록(방 구조 · 보호자 역할 설계 v4.0): 환자마다 방 하나 + 다나 소식(계정당 하나).
@@ -97,19 +98,7 @@ export function ChatList(props: {
             </button>
             {props.settings && (
               <button className="icon-btn" aria-label="대화 설정" data-testid="C7-settings" onClick={props.settings}>
-                <svg
-                  aria-hidden
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d={ICONS.gear} />
-                </svg>
+                <CIcon name="gear" className="cic-28" />
               </button>
             )}
           </>
@@ -169,11 +158,7 @@ export function ChatList(props: {
             ) : id === FAMILY ? (
               <button className="list-row grow" onClick={props.family} disabled={edit}>
                 <span className="family-face" aria-hidden>
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                    <circle cx="8" cy="8" r="3" />
-                    <circle cx="16.5" cy="9.5" r="2.5" />
-                    <path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M13 19c.3-2.4 1.8-4 3.5-4s3.2 1.6 3.5 4" />
-                  </svg>
+                  <CIcon name="family" className="cic-34" />
                 </span>
                 <span className="grow">
                   <strong>우리 가족</strong>

@@ -8,7 +8,7 @@ import { moveFromNow } from '../data/moveTime'
 import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { newId, todayIso } from '../data/store'
 import { shortDay, writeLine, type LineKind, type LineVals } from '../data/recordLines'
-import { Badge, Chips, ICONS, Next, PEN, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, Next, PEN, Screen, Sheet } from '../ui/kit'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
 import { now as nowMs, nowDate } from '../app/clock'
@@ -85,7 +85,7 @@ export function PrnTake(props: { onBack: () => void; addPrn: () => void }) {
     return (
       <Screen id="M8" title="필요할 때 약" onBack={props.onBack}>
         <div className="empty">
-          <Badge d={ICONS.drop} />
+          <Badge color="drop" />
           <p className="sub">적어 둔 필요할 때 약이 없어요</p>
           <button className="btn answer" onClick={props.addPrn}>
             필요할 때 약 넣기
@@ -369,7 +369,7 @@ export function BundleEdit(props: { bundleId: string; onBack: () => void }) {
         <div className="group">
           {meds.map((m) => (
             <div key={m.id} className="row place-row">
-              <Badge d={ICONS.pill} small />
+              <Badge color="pill" small />
               <span className="grow">
                 <strong>{String(m.name)}</strong>
                 <small className="sub" style={{ display: 'block' }}>

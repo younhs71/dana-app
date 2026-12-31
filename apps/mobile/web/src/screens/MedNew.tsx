@@ -458,7 +458,7 @@ export function MedNew(props: {
             />
             <Choice
               chev
-              icon={ICONS.image}
+              color="image"
               title="사진첩에서 고르기"
               sub="이미 찍어 둔 사진"
               testid="gallery"
@@ -466,7 +466,7 @@ export function MedNew(props: {
             />
             <Choice
               chev
-              icon={ICONS.pen}
+              color="pencil"
               title="직접 입력"
               sub="사진 없이 약 이름부터"
               testid="manual"
@@ -1561,9 +1561,7 @@ export function LifeTimes(props: {
             {sub[s] && <span className="meta">{sub[s]}</span>}
           </span>
           <span className="mn-clock">{ampm(get(s))}</span>
-          <svg className="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-            <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
-          </svg>
+          {PEN}
         </button>
       ))}
       {props.hasBefore && gap <= 30 && (

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTestId } from '../kit'
 import { Avatar, type AvatarValue } from './Avatar'
 import { CmIcon, type CmIconName } from './icons'
+import { CIcon } from '../colorIcons'
 
 /**
  * 같은 병 모임 화면이 함께 쓰는 부품(APP-CMN-COM-7 · 와이어프레임 B4 v4.103 C7c · CM1~CM12).
@@ -141,7 +142,7 @@ export function GroupRow(props: {
       aria-pressed={props.state === 'wanted' ? true : props.state === 'want' ? false : undefined}
     >
       <span className={props.icon ? 'cm-mark dashed' : 'cm-mark'}>
-        <CmIcon name={props.icon ?? 'people'} size={26} />
+        {props.icon ? <CmIcon name={props.icon} size={26} /> : <CIcon name="family" className="cic-34" />}
       </span>
       <span className="cm-grow">
         <b>{props.name}</b>
@@ -330,7 +331,7 @@ export function SearchBox(props: {
   const clear = useTestId('clear')
   return (
     <label className="cm-search">
-      <CmIcon name="search" />
+      <CIcon name="search" className="cic-26" />
       <input
         id={props.id}
         type="search"

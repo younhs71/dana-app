@@ -5,7 +5,8 @@ import { nameOf, rowsUnread, useApp, useRows, useWriterName } from '../app/conte
 import { addDays, localDay, notYet } from '../app/time'
 import { now as nowMs, nowDate } from '../app/clock'
 import { newId, todayIso } from '../data/store'
-import { ICONS, Sheet } from '../ui/kit'
+import { Sheet } from '../ui/kit'
+import { CIcon, type ColorIconName } from '../ui/colorIcons'
 
 /** H1 두 칸 · 진료 당일 줄 · 맨 끝 한 줄 · 고마움 보내기(명세 v4.69~v4.75, B4 v4.82) */
 
@@ -94,7 +95,7 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
     <div className="home-cards">
       <button className="home-card" data-testid="H1-records" onClick={props.records}>
         <span className="hc-head">
-          <LineSvg d={ICONS.trend} />
+          <CIcon name="chart" className="cic-32" />
           <strong>지난 기록</strong>
           <span className="chev" aria-hidden>
             ›
@@ -108,7 +109,7 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
         onClick={() => props.sheet(visit.next ? String(visit.next.id) : null)}
       >
         <span className="hc-head">
-          <LineSvg d={ICONS.clipboard} />
+          <CIcon name="clipboard" className="cic-32" />
           <strong>진료 카드</strong>
           <span className="chev" aria-hidden>
             ›
@@ -122,7 +123,7 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
 
 /** 홈의 얇은 한 줄(아이콘 · 글 · 오른쪽 ›) */
 export function HomeRow(props: {
-  icon: string
+  icon: ColorIconName
   label: string
   right?: string
   testid: string
@@ -135,7 +136,7 @@ export function HomeRow(props: {
       data-testid={props.testid}
       onClick={props.onClick}
     >
-      <LineSvg d={props.icon} />
+      <CIcon name={props.icon} className="cic-26" />
       <strong>{props.label}</strong>
       <span className="hr-right">{props.right ?? '›'}</span>
     </button>
@@ -169,7 +170,7 @@ export function ThanksRow() {
   return (
     <>
       <HomeRow
-        icon={ICONS.heart}
+        icon="heart"
         label={cheer ? `${writer(String(cheer.sender_id))}: ${String(cheer.body)}` : '가족에게 고마움 보내기'}
         right={cheer ? '고마움 보내기 ›' : undefined}
         testid="H1-thanks"
@@ -252,7 +253,7 @@ export function CheerRow(props: { onClick: () => void }) {
   const app = useApp()
   return (
     <HomeRow
-      icon={ICONS.heart}
+      icon="heart"
       label={`${nameOf(app.persons, app.person)} 님에게 응원 보내기`}
       testid="H1-cheer"
       onClick={props.onClick}

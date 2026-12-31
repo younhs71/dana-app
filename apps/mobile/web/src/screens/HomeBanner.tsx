@@ -4,9 +4,10 @@ import { now as nowMs } from '../app/clock'
 import { useFill } from '../data/settings'
 import { bannerMetric, closeBanner, loadBanners, type BannerItem } from '../data/notices'
 import { earlyMs } from '../data/settings'
-import { ICONS, Sheet } from '../ui/kit'
+import { Sheet } from '../ui/kit'
 import { done, useDoses } from './Dose'
 import { at } from './HomeFirst'
+import { CIcon } from '../ui/colorIcons'
 
 /**
  * H1 배너 칸(B6, 화면명세 v4.8 H1 · AQ-05): 오늘 약 카드 아래 한 칸, 최대 3장, 손으로 넘김(저절로 안 넘어감).
@@ -66,10 +67,8 @@ export function HomeBanner(props: { open: (link: string) => void; skip?: string 
               props.open(b.link)
             }}
           >
-            <span className="family-face badge" aria-hidden>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                <path d={ICONS.camera} />
-              </svg>
+            <span className="family-face badge color" aria-hidden>
+              <CIcon name="camera" />
             </span>
             <span className="grow">
               <strong>{b.title}</strong>

@@ -6,7 +6,7 @@ import { currentSchedules, SLOT_LABEL, type Slot } from '../data/planner'
 import { currentItems, stoppedMedIds } from '../data/medPeriod'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
-import { Badge, ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { Badge, Screen, Tabs, type Tab } from '../ui/kit'
 import type { Row } from '../bridge/core'
 import { PauseBand, PauseSheet } from './Pause'
 import { PersonChips } from './PersonChips'
@@ -180,7 +180,7 @@ function MyMedsOne(props: {
       )}
       {!ended && !unread && timed.length === 0 && prnMeds.length === 0 && (
         <div className="empty">
-          <Badge d={ICONS.pill} />
+          <Badge color="pill" />
           <p className="sub">아직 적은 약이 없어요. 약봉투를 보고 넣어 보세요.</p>
         </div>
       )}
@@ -238,7 +238,7 @@ function MyMedsOne(props: {
       )}
       {ended && endedMeds.length === 0 && (
         <div className="empty">
-          <Badge d={ICONS.pill} />
+          <Badge color="pill" />
           <p className="sub">끝난 약이 없어요</p>
         </div>
       )}

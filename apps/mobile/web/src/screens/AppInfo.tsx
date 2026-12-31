@@ -9,7 +9,7 @@ import { markUpdateRequired, openDownload, shareLink, versionNeedsUpdate } from 
 import { useNewNative, newNative } from '../data/updateNotice'
 import licenses from '../data/licenses.json'
 import { useBack } from '../ui/back'
-import { Choice, ICONS, Next, Screen } from '../ui/kit'
+import { Choice, Next, Screen } from '../ui/kit'
 import { Say } from '../ui/yeonami'
 
 /** I-042 이 화면 묶음을 만든 커밋(7자리). CI가 VITE_COMMIT으로 넣는다 */
@@ -120,15 +120,9 @@ export function AppInfo(props: { onBack: () => void; doc: (kind: DocKind | 'lice
       {state.k === 'fail' && <p className="notice">인터넷에 연결되면 다시 눌러 주세요</p>}
       <p className="section">문서</p>
       <div className="group">
-        <Choice chev icon={ICONS.doc} title="개인정보 처리방침" testid="privacy" onClick={() => props.doc('privacy')} />
-        <Choice chev icon={ICONS.doc} title="이용약관" testid="terms" onClick={() => props.doc('terms')} />
-        <Choice
-          chev
-          icon={ICONS.doc}
-          title="오픈소스 라이선스"
-          testid="licenses"
-          onClick={() => props.doc('licenses')}
-        />
+        <Choice chev color="doc" title="개인정보 처리방침" testid="privacy" onClick={() => props.doc('privacy')} />
+        <Choice chev color="doc" title="이용약관" testid="terms" onClick={() => props.doc('terms')} />
+        <Choice chev color="doc" title="오픈소스 라이선스" testid="licenses" onClick={() => props.doc('licenses')} />
       </div>
     </Screen>
   )

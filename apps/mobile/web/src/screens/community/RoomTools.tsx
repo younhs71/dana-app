@@ -5,9 +5,10 @@ import { CmIcon, type CmIconName } from '../../ui/community/icons'
 import { EmoticonGrid } from '../../ui/community/talk'
 import { Chips, TestScope } from '../../ui/kit'
 import { stickerOf } from './Flow'
+import { CIcon, type ColorIconName } from '../../ui/colorIcons'
 
 export type Panel = 'plus' | 'starters' | 'stickers'
-type Tile = { key: string; icon: CmIconName; label: string; go?: () => void }
+type Tile = { key: string; icon?: CmIconName; color?: ColorIconName; label: string; go?: () => void }
 
 /** 입력창 아래에 열리는 칸(CM5 ＋ · CM5t 시작 문장 · CM5e 이모티콘) */
 export function RoomTools(props: {
@@ -27,23 +28,21 @@ export function RoomTools(props: {
   if (panel === 'plus') {
     const tiles: Tile[] = [
       { key: 'write', icon: 'up', label: '경험글로\n남기기', go: props.write },
-      { key: 'ask', icon: 'chat', label: '글로 남겨\n달라고 하기', go: props.askWrite },
-      { key: 'starters', icon: 'template', label: '시작 문장', go: () => props.open('starters') },
+      { key: 'ask', color: 'chat', label: '글로 남겨\n달라고 하기', go: props.askWrite },
+      { key: 'starters', color: 'note', label: '시작 문장', go: () => props.open('starters') },
       ...(props.stage >= 2
-        ? [{ key: 'lived', icon: 'people', label: '먼저 겪은\n분께 묻기', go: props.lived } as Tile]
+        ? [{ key: 'lived', color: 'help', label: '먼저 겪은\n분께 묻기', go: props.lived } as Tile]
         : []),
-      { key: 'photo', icon: 'photo', label: '사진' },
-      { key: 'file', icon: 'file', label: '파일' },
-      { key: 'vote', icon: 'bars', label: '투표' },
+      { key: 'photo', color: 'image', label: '사진' },
+      { key: 'file', color: 'doc', label: '파일' },
+      { key: 'vote', color: 'chart', label: '투표' },
     ]
     return (
       <TestScope id="CM5">
         <div className="cm-panel cm-tiles">
           {tiles.map((t) => (
             <button key={t.key} data-testid={`CM5-${t.key}`} disabled={!t.go} onClick={t.go}>
-              <i>
-                <CmIcon name={t.icon} size={24} />
-              </i>
+              <i>{t.color ? <CIcon name={t.color} className="cic-34" /> : <CmIcon name={t.icon!} size={24} />}</i>
               {t.label}
               {!t.go && <small>나중에</small>}
             </button>

@@ -4,7 +4,7 @@ import { nameOf, useApp, useRows, useWriteState } from '../app/context'
 import { monthDay } from '../app/time'
 import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
-import { ICONS, Screen, Tabs, type Tab } from '../ui/kit'
+import { Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { GuardianFirstCard, SelfFirstCard, TodayCard } from './HomeFirst'
 import { HomeBanner } from './HomeBanner'
@@ -22,6 +22,7 @@ import { UpdateLine } from '../ui/UpdateLine'
 import { useElder } from '../app/useElder'
 import { ElderHome } from './ElderHome'
 import { ConsentPaused } from '../ui/ConsentPaused'
+import { CIcon } from '../ui/colorIcons'
 
 export interface HomeProps {
   tab: (t: Tab) => void
@@ -112,7 +113,7 @@ function UsualHome(props: HomeProps) {
       right={
         <>
           <button className="icon-btn" aria-label="설정" data-testid="H1-gear" onClick={() => props.go('settings')}>
-            <HeadIcon d={ICONS.gear} />
+            <CIcon name="gear" className="cic-28" />
           </button>
         </>
       }
@@ -192,7 +193,7 @@ function HomeMore(props: { go: (to: ScenarioGo) => void }) {
       {places.map((p) => (
         <HomeRow
           key={p.id}
-          icon={ICONS.person}
+          icon="sick"
           label={`중요 증상 · ${String(p.name)}`}
           right="기록 ›"
           testid="H1-important"
@@ -209,23 +210,5 @@ function HomeMore(props: { go: (to: ScenarioGo) => void }) {
         </div>
       )}
     </>
-  )
-}
-
-function HeadIcon(props: { d: string }) {
-  return (
-    <svg
-      aria-hidden
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={props.d} />
-    </svg>
   )
 }
