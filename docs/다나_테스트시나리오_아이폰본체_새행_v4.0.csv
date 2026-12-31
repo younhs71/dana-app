@@ -1,0 +1,12 @@
+﻿ID,화면(B4),묶음,유형,쓰는 사람,사전조건,입력·절차,기대 결과,요구사항,수행 방법,우선,결과,수행일,앱 판,증거 위치,결함 번호
+UT-IOS-01,공통,아이폰본체,단위,환자,안드로이드와 같은 시험 표,폰 DB 만들기 · 쓰기 · 지우기 · 올리기 줄 세우기,안드로이드와 같은 규칙. 열쇠가 없거나 다르면 열리지 않음,FR-PLT,자동,상,통과,2026-12-31,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/StoreTests.swift · RulesTests.swift,
+UT-IOS-02,공통,아이폰본체,단위,환자,약 일정 있음,오늘 회차 만들기 · 답하기 · 미루기,안드로이드와 같은 회차 번호와 때,FR-PLT,자동,상,통과,2026-12-31,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/DosePlannerTests.swift,
+UT-IOS-03,공통,아이폰본체,단위,환자,서명한 · 고친 화면 묶음,받아서 풀기,"서명이 맞을 때만 갈고, 틀리면 쓰던 화면 그대로",FR-PLT,자동,상,통과,2026-12-31,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/WebBundleTests.swift,
+UT-IOS-04,S1m,아이폰본체,단위,환자,사진 · 영상,보관 · 보기 · 지우기,앱 안에만 남고 기록과 이어짐,FR-PLT,자동,중,통과,2026-12-31,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/MediaBoxTests.swift,
+IT-IOS-01,공통,아이폰본체,통합,환자,시험 서버,가입 → 동의 → 올리기 → 다른 폰에서 받기,"동의 전 기록은 폰에만, 동의하면 올라가고 새 폰에 그대로 옴",FR-PLT,자동,상,통과,2026-12-31,,apps/mobile/ios/DanaKit/Tests/DanaKitTests/LiveServerTests.swift,
+IT-IOS-02,공통,아이폰본체,통합,환자,안드로이드 · 아이폰 판 머리글,앱 판 물음 · 기기 등록,아이폰에 APK 안내가 안 뜨고 기기 줄에 종류가 남음,FR-PLT,자동,상,통과,2026-12-31,,apps/server/tests/test_ios.py,
+US-IOS-01,O00~O10 · H1 · C1 · X7s,아이폰본체,사용성,환자,빈 시뮬레이터 · 맥 안 시험 서버,가입(혼자) → 약 넣기 → 동의 → 먹었어요 → 껐다 켜기,"다시 가입하지 않고 약과 답이 그대로, 서버에도 있음",FR-PLT,에뮬레이터,상,@@,2026-12-31,,apps/mobile/ios/capture/body.mjs (GitHub Actions ios · body),
+US-IOS-02,MN2,아이폰본체,사용성,환자,한글 글자가 있는 그림,글자 읽기 다리 부르기,약봉투 말(식후 · 3일분)이 읽힘,FR-PLT,에뮬레이터,중,@@,2026-12-31,,apps/mobile/ios/capture/body.mjs (GitHub Actions ios · body),
+US-IOS-03,OP5a,아이폰본체,사용성,환자,실제 아이폰 · 카카오와 Google에 아이폰 앱 등록,카카오 · Google로 가입,계정으로 이어지고 쓰던 기록이 옴,FR-PLT,실기기,상,,,,아이폰 설치 뒤(I4),
+US-IOS-04,X6,아이폰본체,사용성,환자,실제 아이폰 · 잠금 켬,앱을 뒤로 보냈다 다시 열기,"Face ID로 열림, 취소하면 잠긴 채",FR-PLT,실기기,상,,,,아이폰 설치 뒤(I4),
+US-IOS-05,S1m · MN1,아이폰본체,사용성,환자,실제 아이폰,"사진 · 1분 영상 찍기, 약봉투 찍기",찍은 것이 앱 안에 남고 글자가 읽힘,FR-PLT,실기기,상,,,,아이폰 설치 뒤(I4),
