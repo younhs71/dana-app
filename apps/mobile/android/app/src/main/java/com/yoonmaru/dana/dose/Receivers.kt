@@ -80,14 +80,17 @@ private fun tooLate(context: Context, d: DanaDb, at: Long): Boolean {
  * 폰은 알람이 온 뒤 10초쯤까지만 뒤에서 울림 서비스를 띄우게 해 주어 소리가 아예 안 난다(D-1226-87)
  * → [ALARM_SYNC_MS]만 기다리고 폰 기록으로 정한다(받기는 뒤에서 마저 한다). 앱이 켜지는 시간까지 10초 안이어야 한다
  */
-private fun syncBriefly(context: Context, d: DanaDb) {
+private fun syncBriefly(context: Context, d: DanaDb, waitMs: Long = ALARM_SYNC_MS) {
     val app = context.applicationContext
     thread(name = "dana-alarm-sync", isDaemon = true) {
         runCatching { SyncEngine(d, NativeHttp(app)).runOnce() }
-    }.join(ALARM_SYNC_MS)
+    }.join(waitMs)
 }
 
 private const val ALARM_SYNC_MS = 3_000L
+
+/** 보호자 폰 밤 정리: 소리 서비스를 띄우지 않으니 잠든 서버가 깨어날 때까지 기다려도 된다 */
+private const val NIGHT_SYNC_MS = 30_000L
 
 /**
  * 오래 걸릴 수 있는 뒤 일. 폰이 정한 시간(앞쪽 신호 10초 · 뒤쪽 신호 60초)을 넘기면 폰이 앱을 강제로 끈다 →
@@ -188,21 +191,24 @@ private fun AlarmReceiver.elderAsk(context: Context, intent: Intent) {
     }
 }
 
-/** 밤 정리: 오늘 기록 없는 약이 있거나 몸 기록이 없을 때만 알린다(다 적은 날은 울리지 않음). 다음 날 것을 다시 건다 */
+/**
+ * 밤 정리: 오늘 기록 없는 약이 있거나 몸 기록이 없을 때만 알린다(다 적은 날은 울리지 않음). 다음 날 것을 다시 건다.
+ * 보호자 폰은 챙기는 사람의 기록을 본다. 그 기록은 다른 폰에서 적혀 오므로 받기를 더 기다린다
+ */
 private fun AlarmReceiver.night(context: Context, intent: Intent) {
     longWork(intent, "dana-night") {
         val d = DanaDb.get(context)
-        syncBriefly(context, d)
-        val repo = DoseRepo(d)
-        val me = repo.me ?: return@longWork
-        val today = java.time.LocalDate.now(repo.zone(me))
-        val openDoses = repo.plan(me, today).count { o -> repo.state(o.id)?.first !in setOf("taken", "not_taken") }
-        val body = d.db.query(
-            "SELECT (SELECT count(*) FROM symptom_record WHERE person_id = ? AND local_date = ?) + " +
-                "(SELECT count(*) FROM no_symptom_day WHERE person_id = ? AND local_date = ?)",
-            arrayOf(me, today.toString(), me, today.toString())
-        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
-        if (openDoses > 0 || body == 0) DoseNotifier.night(context, openDoses)
+        val night = NightClose(d)
+        // 받는 동안 자정을 넘겨도 울린 날의 기록을 보게 먼저 적어 둔다
+        val now = System.currentTimeMillis()
+        val guardian = night.subject()?.guardian == true
+        syncBriefly(context, d, if (guardian) NIGHT_SYNC_MS else ALARM_SYNC_MS)
+        // 받는 사이 연결이나 권한이 바뀌었을 수 있어 다시 고른다
+        val who = night.subject()
+        val left = who?.let { night.left(it, now) }
+        if (who != null && left != null && left.due) {
+            DoseNotifier.night(context, left.openDoses, who.person.takeIf { who.guardian }, night.name(who.person))
+        }
         AlarmScheduler.reschedule(context)
     }
 }

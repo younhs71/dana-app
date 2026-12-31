@@ -274,19 +274,22 @@ object DoseNotifier {
         context.getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
-    /** S8a 밤 정리 알림: '오늘 정리할 시간이에요' · 기록이 없는 약 N개(약 이름 없음). 누르면 밤 정리(D-1226-23), 내 방을 보면 거둔다 */
-    fun night(context: Context, openDoses: Int) {
+    /**
+     * S8a 밤 정리 알림: '오늘 정리할 시간이에요' · 기록이 없는 약 N개(약 이름 없음). 누르면 밤 정리(D-1226-23), 그 방을 보면 거둔다.
+     * 보호자 폰이면 [cared] = 챙기는 사람, 제목 앞에 그 이름
+     */
+    fun night(context: Context, openDoses: Int, cared: String?, name: String?) {
         channels(context)
         val open = OpenTarget.open(context, NIGHT_ID, OpenTarget.NIGHT)
-        val text = if (openDoses > 0) "약 기록이 없는 것 ${openDoses}개" else "오늘 몸 상태 아직 없음"
         val n = NotificationCompat.Builder(context, ringChannel(context))
             .setSmallIcon(R.drawable.ic_stat_dana)
-            .setContentTitle("오늘 정리할 시간이에요")
-            .setContentText(text)
+            .setContentTitle(NightRules.title(name.takeIf { cared != null }))
+            .setContentText(NightRules.text(openDoses))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        OpenTarget.mark(n, OpenTarget.MY_ROOM, System.currentTimeMillis())
+        val room = cared?.let { OpenTarget.room(it) } ?: OpenTarget.MY_ROOM
+        OpenTarget.mark(n, room, System.currentTimeMillis())
         context.getSystemService(NotificationManager::class.java).notify(NIGHT_ID, n.build())
     }
 
@@ -306,7 +309,7 @@ object DoseNotifier {
         context.getSystemService(NotificationManager::class.java).notify(id, n.build())
     }
 
-    private const val NIGHT_ID = 7_003
+    const val NIGHT_ID = 7_003
     private const val LOCKED_ID = 7_005
     private const val LOCK_BIT = 0x40000000
     private const val STOP_BIT = 0x20000000
