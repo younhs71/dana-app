@@ -18,6 +18,8 @@ import {
 import { CmIcon } from '../../ui/community/icons'
 import { ActionRow, CmHead, GroupTabs, Note, NoticeBar, NoticeCard, RoomHead, SafeLine } from '../../ui/community/parts'
 import { Composer, DayLine } from '../../ui/community/talk'
+import { useEdgeBack } from '../../ui/edgeBack'
+import { isIosShell } from '../../ui/ios'
 import { Screen, Sheet, TestScope } from '../../ui/kit'
 import { AskVisit } from './AskVisit'
 import { DailyCard } from './DailyCard'
@@ -84,6 +86,14 @@ export function Room(props: CmNav & { id: string; say?: string }) {
     if (!view && (low.current || pending.length)) end.current?.scrollIntoView?.({ block: 'end' })
   }, [last, view, panel, pending.length])
   const talking = room !== null && view === null
+  useEdgeBack(talking && panel ? () => setPanel(null) : undefined, 2)
+  // 아이폰은 자판이 오르내리면 화면 높이가 바뀐다. 맨 아래를 보고 있었으면 마지막 말이 자판 위에 남게 한다
+  useEffect(() => {
+    if (!talking || !isIosShell()) return
+    const on = () => low.current && end.current?.scrollIntoView?.({ block: 'end' })
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [talking])
   useEffect(() => {
     if (!talking) return
     const body = end.current?.closest('main')

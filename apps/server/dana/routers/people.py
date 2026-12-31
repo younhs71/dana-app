@@ -405,6 +405,8 @@ class ResetIn(BaseModel):
     confirm: Literal[True]
     # X7e에서 본 '같이 지워져요' 사람들. 지금과 다르면 지우지 않고 FAM0017
     together: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    # 아이폰 X7e '모임에 쓴 말과 글도 지우기'를 켰나. 안 보내면(안드로이드 · 옛 화면) 지금처럼 남긴다
+    drop_words: bool = False
 
 
 @router.get("/me/reset")
@@ -416,7 +418,7 @@ def reset_preview(actor: Actor = Depends(current_actor), db: Session = Depends(g
 @router.post("/me/reset")
 def reset_me(body: ResetIn, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)) -> dict:
     """X7e2 [모두 지우고 다시 시작]: 나와, 나 혼자 챙기던 폰 없는 환자 · 아이를 지운다. 되살리는 길은 없다"""
-    after, phones = erase.reset(db, actor, [str(x) for x in body.together])
+    after, phones = erase.reset(db, actor, [str(x) for x in body.together], drop_words=body.drop_words)
     db.commit()
     alerts.signal(db, phones)
     db.commit()  # push_log

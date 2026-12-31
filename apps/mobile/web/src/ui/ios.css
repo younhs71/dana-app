@@ -16,6 +16,10 @@ html.ios .cm-drawer {
 :where(html.ios) :where(.screen) {
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
+/* 모임에서 아래 버튼이나 입력 줄이 없는 화면(사람들 · 저장함 · 글 목록): 끝까지 내리면 마지막 줄이 가로줄 위에 */
+html.ios .screen:has(> .cm-head) > .body:last-child {
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+}
 /* 카메라 맨 아래 글 */
 html.ios .mn-foot {
   padding-bottom: calc(14px + env(safe-area-inset-bottom));

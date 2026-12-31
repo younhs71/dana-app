@@ -30,7 +30,8 @@ from ..models import (
 from . import guard, keeping, notify, posts, seats, talk
 
 
-def hide(db: Session, person_id: str, now: datetime) -> None:
+def hide(db: Session, person_id: str, now: datetime, *, drop_words: bool = False) -> None:
+    """drop_words: 탈퇴하는 사람이 모임에 쓴 말과 글도 지우기로 골랐다(아이폰 X7e, API-IOS-06)"""
     left = list(
         db.scalars(sa.select(CmMember.group_id).where(CmMember.person_id == person_id, CmMember.room_id.is_not(None)))
     )
@@ -48,7 +49,7 @@ def hide(db: Session, person_id: str, now: datetime) -> None:
         .where(CmRequest.person_id == person_id, CmRequest.status == "waiting")
         .values(status="withdrawn", updated_at=now)
     )
-    messages, kept_posts, kept_comments = keeping.leave(db, person_id, now)
+    messages, kept_posts, kept_comments = ([], [], []) if drop_words else keeping.leave(db, person_id, now)
     db.execute(
         sa.update(CmMessage)
         .where(CmMessage.person_id == person_id, CmMessage.deleted_at.is_(None), CmMessage.id.not_in(messages))
