@@ -1,3 +1,5 @@
+import { isIosShell } from '../ui/ios'
+import { phoneWords } from '../ui/phoneWords'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DanaCore } from '../bridge/core'
@@ -141,12 +143,7 @@ function MyDisplay(props: { onBack: () => void }) {
     }
     const r = await DanaCore.unlock().catch(() => ({ ok: false, reason: 'error' }))
     if (r.ok) setLook({ lock: true })
-    else
-      setNote(
-        r.reason === 'none'
-          ? '폰에 화면 잠금(지문·패턴·PIN)을 먼저 설정해 주세요'
-          : '잠금을 풀지 못해 켜지 않았어요. 다시 눌러 주세요',
-      )
+    else setNote(r.reason === 'none' ? phoneWords().lockNone : '잠금을 풀지 못해 켜지 않았어요. 다시 눌러 주세요')
   }
 
   const Switch = (p: { on: boolean; title: string; sub: ReactNode; onClick: () => void }) => (
@@ -282,10 +279,10 @@ function MyDisplay(props: { onBack: () => void }) {
           <div className="group">
             <Switch
               on={look.lock}
-              title="지문으로 잠그기"
+              title={phoneWords().lock}
               sub={
                 <>
-                  앱을 열 때 지문을 확인해요 · <LineIcon name="bell" />약 알림은 잠겨도 와요
+                  {phoneWords().lockHow} · <LineIcon name="bell" />약 알림은 잠겨도 와요
                 </>
               }
               onClick={toggleLock}
@@ -294,24 +291,29 @@ function MyDisplay(props: { onBack: () => void }) {
           {note && <p className="notice">{note}</p>}
         </>
       )}
-      <p className="section">화면 캡처</p>
-      <div className="group">
-        <button
-          className="choice with-icon"
-          role="switch"
-          aria-checked={captureOn}
-          data-testid="X6-capture"
-          onClick={() => void toggleCapture()}
-        >
-          <span className="grow">
-            화면 캡처 막기
-            <small>
-              켜면 캡처 · 화면 녹화 · 최근 앱 미리 보기에 다나 화면이 안 보여요. 잠금 화면 위 약 알람은 늘 막아요
-            </small>
-          </span>
-          <span className={captureOn ? 'switch on' : 'switch'} aria-hidden />
-        </button>
-      </div>
+      {/* 아이폰에는 캡처를 막는 기능이 없어 줄을 두지 않는다(명세 v4.126) */}
+      {!isIosShell() && (
+        <>
+          <p className="section">화면 캡처</p>
+          <div className="group">
+            <button
+              className="choice with-icon"
+              role="switch"
+              aria-checked={captureOn}
+              data-testid="X6-capture"
+              onClick={() => void toggleCapture()}
+            >
+              <span className="grow">
+                화면 캡처 막기
+                <small>
+                  켜면 캡처 · 화면 녹화 · 최근 앱 미리 보기에 다나 화면이 안 보여요. 잠금 화면 위 약 알람은 늘 막아요
+                </small>
+              </span>
+              <span className={captureOn ? 'switch on' : 'switch'} aria-hidden />
+            </button>
+          </div>
+        </>
+      )}
       <p className="sub">이 화면의 설정은 이 폰에만 적용돼요. 가족은 각자 자기 폰에서 골라요</p>
       <button className="btn text" data-testid="X6-reset" onClick={() => setReset(true)}>
         처음 모습으로 되돌리기

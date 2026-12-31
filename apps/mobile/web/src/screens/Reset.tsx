@@ -1,3 +1,4 @@
+import { phoneWords } from '../ui/phoneWords'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '../app/context'
 import { finishReset } from '../app/resetPhone'
@@ -149,7 +150,7 @@ export function Reset(props: { onBack: () => void }) {
         )}
         {seen && album > 0 && (
           <Check id="album" on={withAlbum} toggle={() => setWithAlbum((v) => !v)}>
-            이 폰 갤러리 &lsquo;다나&rsquo; 앨범의 사진 · 영상 {album}개도 지우기
+            {phoneWords().albumReset(album)}
           </Check>
         )}
         <p className="reset-note">지우면 되살릴 수 없어요</p>

@@ -10,6 +10,7 @@ import type { Dose, Row } from '../bridge/core'
 import { todayIso } from '../data/store'
 import { shortDay, writeLine } from '../data/recordLines'
 import { lastedText } from '../data/lasted'
+import { EDGE_EVENT } from '../ui/edgeBack'
 import { DoseFix, RecordEdit, SymptomRecord, wordsOf } from './Body'
 import { slotName, useDoses } from './Dose'
 import { PartialNote, useDoseMeds } from './Partial'
@@ -54,6 +55,13 @@ export function DaySwipe(props: { offset: DayOffset; go: (to: DayOffset) => void
     const to = props.offset + (dx > 0 ? -1 : 1)
     if (to >= -1 && to <= 1) props.go(to as DayOffset)
   }
+  // 아이폰 왼쪽 끝 밀기: 홈에서는 뒤로 갈 곳이 없어 어제로(APP-IOS-05)
+  const { offset, go } = props
+  useEffect(() => {
+    const prev = () => offset > -1 && go((offset - 1) as DayOffset)
+    window.addEventListener(EDGE_EVENT, prev)
+    return () => window.removeEventListener(EDGE_EVENT, prev)
+  }, [offset, go])
   return (
     <div className="day-swipe" data-testid="day-swipe" onTouchStart={start} onTouchEnd={end}>
       {props.children}

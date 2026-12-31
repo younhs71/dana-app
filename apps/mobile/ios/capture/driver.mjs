@@ -161,7 +161,16 @@ export const page = {
     const wait = newDoc(180_000)
     if (doc)
       void run(`setTimeout(() => location.replace(${JSON.stringify(pathname + search)}), 0)`).catch(() => undefined)
-    else if (process.env.APP_START) execFileSync('sh', ['-c', process.env.APP_START], { stdio: 'inherit' })
+    else if (process.env.APP_START) {
+      // 앱이 켜지고도 가끔 도구를 못 만난다(12/31 실행) — 40초마다 다시 켠다
+      const start = () => execFileSync('sh', ['-c', process.env.APP_START], { stdio: 'inherit' })
+      start()
+      const again = setInterval(() => {
+        console.log('앱을 다시 켭니다')
+        start()
+      }, 40_000)
+      await wait.finally(() => clearInterval(again))
+    }
     await wait
   },
   evaluate: (f, a) => run(`(${f})(${JSON.stringify(a)})`),

@@ -233,3 +233,11 @@ export async function elementPdf(el: HTMLElement, scale = 2): Promise<Uint8Array
   })
   return buildPdf(pages)
 }
+
+/** 폰 공유 창으로 PDF 보내기(아이폰: 파일에 저장도 여기서 고른다). 고르지 않고 닫은 것은 실패가 아니다 */
+export async function sharePdf(data: Uint8Array, name: string): Promise<void> {
+  const file = new File([data as BlobPart], name, { type: 'application/pdf' })
+  await navigator.share({ files: [file] }).catch((e: unknown) => {
+    if ((e as Error).name !== 'AbortError') throw e
+  })
+}

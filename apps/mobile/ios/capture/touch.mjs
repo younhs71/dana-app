@@ -152,7 +152,76 @@ await part('홈밀기', async () => {
   const c = await day()
   await touch('drag', { x: 1, y, toX: 260, toY: y })
   await wait(700)
-  note('홈밀기', { 처음: a, '오른쪽으로 밈': b, '왼쪽으로 밈': c, '왼쪽 끝에서 밈': await day() })
+  note('홈밀기', {
+    처음: a,
+    '오른쪽으로 밈': b,
+    '왼쪽으로 밈': c,
+    '왼쪽 끝에서 밈': await day(),
+  })
+})
+await part('끝밀기', async () => {
+  // 왼쪽 끝 밀기: 창 → '‹' → (홈이면) 어제
+  const edge = async () => {
+    await touch('drag', { x: 1, y: 420, toX: 260, toY: 420 })
+    await wait(700)
+    return page.evaluate(() => ({
+      화면: [...document.querySelectorAll('[data-testid^="screen-"]')].map((e) => e.dataset.testid).join(),
+      창: Boolean(document.querySelector('.sheet')),
+    }))
+  }
+  await patient()
+  await click('더보기', true)
+  await click('화면')
+  await wait(400)
+  await shot('화면과잠금')
+  await tid('X6-reset')
+  await wait(400)
+  const sheet = await edge()
+  await shot('끝밀기-창')
+  const back = await edge()
+  await shot('끝밀기-뒤로')
+  note('끝밀기', { '창이 열린 채': sheet, '창이 닫힌 뒤': back })
+})
+await part('한장', async () => {
+  await patient()
+  await click('더보기', true)
+  await click('진료')
+  await click('보여 줄 한 장')
+  await wait(800)
+  await page.getByTestId('X9-pdf').first().scrollIntoViewIfNeeded()
+  await shot('한장-0')
+  await page.evaluate(() => {
+    const open = navigator.share.bind(navigator)
+    navigator.share = (d) => ((window.__shared = d.files[0].size), open(d))
+  })
+  await touch('tap', await spot('[data-testid="X9-pdf"]'))
+  const from = Date.now()
+  while (Date.now() - from < 30_000 && !(await page.evaluate(() => window.__shared))) await wait(300)
+  const took = Date.now() - from
+  await wait(2500)
+  await shot('한장-1')
+  note('한장', {
+    걸린ms: took,
+    크기: await page.evaluate(() => window.__shared ?? 0),
+    말: await page.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e) => e.innerText)),
+  })
+  // 공유 창 닫기
+  await touch('tap', { x: 200, y: 90 })
+  await wait(800)
+})
+await part('어르신', async () => {
+  await page.evaluate(() => localStorage.setItem('dana.switches', '{"elder_ui":true}'))
+  await fresh()
+  for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tid(id)
+  await page.getByTestId('OP2-year').fill('1948')
+  await tid('OP2-chip-female')
+  await tid('OP2-next')
+  await wait(400)
+  await shot('어르신-글자')
+  for (const id of ['E0-start', 'OP7-unknown', 'MN1-later', 'OP5a-alone', 'O10-next']) await tid(id)
+  await wait(600)
+  await shot('어르신-홈')
+  await page.evaluate(() => localStorage.clear())
 })
 await part('목록당기기', async () => {
   await tid('tab-C7')
@@ -166,7 +235,10 @@ await part('목록당기기', async () => {
   const p = await spot('.room-list button')
   await touch('drag', { ...p, toX: p.x, toY: p.y + 260 })
   await wait(1500)
-  note('목록당기기', { 번: await page.evaluate(() => window.__pulls), ...(await look()) })
+  note('목록당기기', {
+    번: await page.evaluate(() => window.__pulls),
+    ...(await look()),
+  })
   await shot('목록당기기')
 })
 await part('날짜칸', async () => {
@@ -228,7 +300,10 @@ await part('모임', async () => {
   await wait(800)
   await shot('모임-방')
   // 길게 누르기: 글자 고르기가 먼저 뜨나, 다나의 창이 뜨나
-  await touch('hold', { ...(await spot('.cm-talk:not(.mine) .bubble')), hold: 1.2 })
+  await touch('hold', {
+    ...(await spot('.cm-talk:not(.mine) .bubble')),
+    hold: 1.2,
+  })
   await wait(800)
   note('모임길게', {
     dialog: await page.evaluate(() => document.querySelector('.sheet, [role=dialog]')?.innerText?.slice(0, 80) ?? null),

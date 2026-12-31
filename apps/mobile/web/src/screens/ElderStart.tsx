@@ -1,3 +1,4 @@
+import { isIosShell } from '../ui/ios'
 import { useLayoutEffect, useState } from 'react'
 import hello from '../assets/yeonami/hello.webp'
 import type { ElderAnswer } from '../app/elder'
@@ -37,7 +38,7 @@ export function ElderStart(props: { onPick: (v: ElderAnswer) => void; onBack?: (
     <Screen
       id="E0"
       className="elder"
-      title="화면 크기"
+      title={isIosShell() ? '글자 크기' : '화면 크기'}
       onBack={props.onBack}
       footer={
         <button className="btn primary" data-testid="E0-start" onClick={() => props.onPick(pick)}>
@@ -62,7 +63,7 @@ export function ElderStart(props: { onPick: (v: ElderAnswer) => void; onBack?: (
           오전 8:41에 드셨어요
         </p>
       </div>
-      <div className="eld-picks" role="radiogroup" aria-label="화면 크기">
+      <div className="eld-picks" role="radiogroup" aria-label={isIosShell() ? '글자 크기' : '화면 크기'}>
         {option('large', '크게 보기')}
         {option('normal', '보통 크기')}
       </div>

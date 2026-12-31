@@ -20,3 +20,7 @@ html.ios .cm-drawer {
 html.ios .mn-foot {
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
+/* 자판이 오르내리는 동안 자판 뒤에 비치는 바탕(Keyboard 설정 autoBackdropColor가 body 색을 읽는다). 없으면 검게 보인다 */
+html.ios body {
+  background: var(--bg);
+}

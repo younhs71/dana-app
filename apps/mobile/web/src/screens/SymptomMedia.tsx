@@ -1,3 +1,4 @@
+import { phoneWords } from '../ui/phoneWords'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AlbumStats, CaptureSource } from '../bridge/media'
 import { useApp } from '../app/context'
@@ -309,11 +310,11 @@ function PhotoSheet(props: { recordId: string; photos: Photo[]; onClose: () => v
           onNo={() => setAsk(null)}
           onYes={() => remove([ask.id], props.photos.length <= 1)}
         >
-          이 폰의 갤러리에서도 지워지고 되살릴 수 없어요. 아픈 곳 기록은 그대로 있어요.
+          {phoneWords().mediaDelete} 아픈 곳 기록은 그대로 있어요.
         </Sure>
       ) : gone ? (
         <>
-          <p className="sub">이 폰에 사진이 없어요. 갤러리에서 지웠을 수 있어요. 아픈 곳 기록은 그대로 있어요.</p>
+          <p className="sub">이 폰에 사진이 없어요.{phoneWords().mediaGone} 아픈 곳 기록은 그대로 있어요.</p>
           <button
             className="btn"
             data-testid="S1p-clear"
@@ -330,7 +331,7 @@ function PhotoSheet(props: { recordId: string; photos: Photo[]; onClose: () => v
         </>
       ) : (
         <>
-          <p className="sub">이 사진은 이 폰에만 있어요(갤러리 '다나' 앨범). 서버와 가족 폰에는 없어요.</p>
+          <p className="sub">이 사진은 {phoneWords().mediaOnly}</p>
           {/* 한 장씩: 옆으로 밀거나 ‹ ›로 넘긴다(희성님 12/26 14:15 '1번으로') */}
           <figure
             className="media-photo"
@@ -432,18 +433,18 @@ function VideoSheet(props: { recordId: string; here: boolean; asking: boolean; o
     >
       {gone ? (
         <>
-          <p className="sub">이 폰에 영상이 없어요. 갤러리에서 지웠을 수 있어요. 아픈 곳 기록은 그대로 있어요.</p>
+          <p className="sub">이 폰에 영상이 없어요.{phoneWords().mediaGone} 아픈 곳 기록은 그대로 있어요.</p>
           <button className="btn" data-testid="S1v-clear" disabled={busy} onClick={remove}>
             기록에서 이 줄 빼기
           </button>
         </>
       ) : asking ? (
         <Sure yes="영상 지우기" busy={busy} onYes={remove} onNo={props.onClose}>
-          이 폰의 갤러리에서도 지워지고 되살릴 수 없어요. 아픈 곳 기록은 그대로 있어요.
+          {phoneWords().mediaDelete} 아픈 곳 기록은 그대로 있어요.
         </Sure>
       ) : (
         <>
-          <p className="sub">이 영상은 이 폰에만 있어요(갤러리 '다나' 앨범). 서버와 가족 폰에는 없어요.</p>
+          <p className="sub">이 영상은 {phoneWords().mediaOnly}</p>
           <button className="btn pri" data-testid="S1v-open" disabled={busy} onClick={() => send('videoOpen')}>
             영상 보기
           </button>
@@ -486,7 +487,7 @@ export function DeviceAlbum() {
           <span className="grow">
             <strong>사진 · 영상 삭제</strong>
             <small>{count ? '다나 앱에서 저장된 사진 · 영상을 모두 삭제합니다' : '아직 없어요'}</small>
-            <small>사진 · 영상 위치 : 갤러리 &gt; 다나</small>
+            <small>사진 · 영상 위치 : {phoneWords().albumAt}</small>
             <small>지우면 못 되살려요. 기록은 남아요</small>
           </span>
           {count && (
@@ -517,10 +518,10 @@ export function DeviceAlbum() {
               await read()
               setBusy(false)
               setAsk(false)
-              setNote(ok ? '모두 지웠어요' : '모두 지우지 못했어요 · 갤러리에서 지워 주세요')
+              setNote(ok ? '모두 지웠어요' : `모두 지우지 못했어요 · ${phoneWords().albumFail}`)
             }}
           >
-            다나가 저장한 {count}가 갤러리의 '다나' 앨범에서도 지워지고 되살릴 수 없어요. 아픈 곳 기록은 그대로 있어요.
+            {phoneWords().albumAll(count)} 아픈 곳 기록은 그대로 있어요.
           </Sure>
         </Sheet>
       )}
