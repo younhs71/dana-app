@@ -196,12 +196,13 @@ await part('한장', async () => {
   })
   await touch('tap', await spot('[data-testid="X9-pdf"]'))
   const from = Date.now()
-  while (Date.now() - from < 30_000 && !(await page.evaluate(() => window.__shared)))
-    await wait(300)
+  while (Date.now() - from < 30_000 && !(await page.evaluate(() => window.__shared))) await wait(300)
   const took = Date.now() - from
   await wait(2500)
   await shot('한장-1')
   note('한장', {
+    걸린ms: took,
+    크기: await page.evaluate(() => window.__shared ?? 0),
     말: await page.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e) => e.innerText)),
   })
   // 공유 창 닫기
