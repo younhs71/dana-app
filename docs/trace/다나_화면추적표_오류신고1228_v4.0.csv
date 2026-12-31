@@ -1,2 +1,3 @@
 ﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
 C2t,응원에 고마움 보내기,APP-C1,수정,오류신고1228,apps/mobile/web/src/screens/ChatRoom.tsx · HomeCards.tsx,UT-C2t-01 · 02,,"희성님 그림 확인(12/31), 실기기 재시험 전"
+"R1w · R1m · R1v · R1q · R2m · R2q",지난 기록 띠의 뜻 한 줄,APP-R2,수정,오류신고1228,apps/mobile/web/src/screens/History.tsx,UT-HX-25,,실기기 재시험 전

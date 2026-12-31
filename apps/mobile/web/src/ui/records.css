@@ -643,6 +643,15 @@
 .hx-band .keys b {
   color: var(--text);
 }
+/* 두 말의 뜻 한 줄(R-1228-03). 좁으면 가운데 점에서 줄이 바뀐다 */
+.hx-band .note {
+  margin: 6px 0 0;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.hx-band .note span {
+  display: inline-block;
+}
 .hx-flow-top {
   display: flex;
   justify-content: space-between;

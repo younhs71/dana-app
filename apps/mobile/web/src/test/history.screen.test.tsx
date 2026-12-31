@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '../app/time'
 import { rangeText, sunday } from '../data/history'
@@ -205,6 +205,23 @@ describe('일별 · 주별(v4.92)', () => {
   })
 })
 
+describe('R-1228-03: 날짜 나눔 띠 아래 두 말의 뜻 한 줄(명세 v4.125)', () => {
+  it('UT-HX-25: 전체 탭과 아픈 곳 탭(30일 이상)에 같은 한 줄이 보임', async () => {
+    const { ctx, me } = await selfCtx()
+    await pain(ctx, me, 1, 3)
+    await open(ctx, me)
+    const line = '없었어요 = 안 아팠다고 적은 날 · 안 적은 날 = 알 수 없는 날'
+    expect(screen.getByTestId('HX-band-note').textContent).toBe(line)
+    // 곳을 하나 고르면 다른 곳을 적은 날도 '안 적은 날'에 들어가 뜻이 달라지므로 숨김
+    await click(screen.getByTestId('HX-place'))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: /^머리/ }))
+    expect(screen.getByTestId('HX-band')).toBeTruthy()
+    expect(screen.queryByTestId('HX-band-note')).toBeNull()
+    await click(screen.getByTestId('HX-tab-all'))
+    expect(screen.getByTestId('HX-band-note').textContent).toBe(line)
+  })
+})
+
 describe('진료 한 장 X9', () => {
   it('UT-X9-HX: 한눈에(약 n/m회 · 아픈 횟수 · 날짜 나눔 띠)와 흐름 그림이 지난 기록과 같은 모양으로 보임', async () => {
     const { ctx, me } = await selfCtx()
@@ -213,6 +230,8 @@ describe('진료 한 장 X9', () => {
     await act(async () => settle(80))
     expect(screen.getByTestId('HX-glance').textContent).toMatch(/약 · 먹었어요\d+\/\d+회아픈 횟수1회/)
     expect(screen.getByTestId('HX-band').textContent).toMatch(/아픈 날\s*1일/)
+    // R-1228-03: 뜻은 '숫자 읽는 법'에 있으니 띠 아래 한 줄은 지난 기록에만
+    expect(screen.queryByTestId('HX-band-note')).toBeNull()
     expect(screen.getByTestId('HX-flow')).toBeTruthy()
     expect(text()).not.toMatch(/좋아졌|나빠졌|늘었|줄었/)
     expect(text()).not.toContain('견줌:')
