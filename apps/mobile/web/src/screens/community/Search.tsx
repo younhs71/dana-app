@@ -13,7 +13,7 @@ import {
 import { CmIcon } from '../../ui/community/icons'
 import { CmHead, Note, NoticeCard, personTag, SearchBox } from '../../ui/community/parts'
 import { DayLine, useHold } from '../../ui/community/talk'
-import { useEdgeBack } from '../../ui/edgeBack'
+import { useGoBack } from '../../ui/back'
 import { Chips, Screen, useTestId } from '../../ui/kit'
 import { dayWords, quoteText } from './Flow'
 
@@ -113,7 +113,7 @@ export function SearchScreen(props: { room: RoomView; onBack: () => void; go: (m
 
 function Back(props: { onBack: () => void }) {
   const id = useTestId('back')
-  useEdgeBack(props.onBack)
+  useGoBack(props.onBack)
   return (
     <button className="cm-tap" aria-label="뒤로" data-testid={id} onClick={props.onBack}>
       ‹

@@ -45,8 +45,11 @@ describe('아이폰 모임 (APP-IOS-08, 명세 v4.132)', () => {
     return onBack
   }
 
-  it('UT-IOS-16 왼쪽 끝 밀기: 찾기 → 대화방, 열린 판 → 닫힘, 그다음 목록으로', async () => {
-    iphone()
+  it.each([
+    ['UT-IOS-16 아이폰 왼쪽 끝 밀기', iphone],
+    ['UT-IOS-17 안드로이드 뒤로 버튼', clear],
+  ])('%s: 찾기 → 대화방, 열린 판 → 닫힘, 그다음 목록으로', async (_, phone) => {
+    phone()
     const onBack = await room()
     fireEvent.click(screen.getByTestId('CM4-room-search'))
     await screen.findByTestId('screen-CM4s')
@@ -60,13 +63,6 @@ describe('아이폰 모임 (APP-IOS-08, 명세 v4.132)', () => {
     back()
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(out).not.toHaveBeenCalled()
-  })
-  it('UT-IOS-17 안드로이드 뒤로 버튼은 전과 같다', async () => {
-    await room()
-    fireEvent.click(screen.getByTestId('CM4-room-search'))
-    await screen.findByTestId('screen-CM4s')
-    back()
-    expect(out).toHaveBeenCalledTimes(1)
   })
 
   async function leave() {
