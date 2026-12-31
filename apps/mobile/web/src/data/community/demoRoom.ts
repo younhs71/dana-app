@@ -280,7 +280,9 @@ export function roomRoutes(room: (id: string) => DemoRoom | null, is: (w: string
     }),
     on('people', 'GET', (r) => ok({ now: people(r).slice(0, 4), others: people(r).slice(4) })),
     on('people\\/([^/]+)', 'GET', (r, [, , id]) =>
-      r.people[id] ? ok({ ...r.people[id], shown: id === 'p1' ? { since: '1년쯤' } : {} }) : no('CMU0018'),
+      r.people[id]
+        ? ok({ ...r.people[id], shown: id === 'p1' && !r.people[id].left ? { since: '1년쯤' } : {} })
+        : no('CMU0018'),
     ),
     on('people\\/([^/]+)\\/hide', 'PUT', (r, [, , id], b) => {
       r.people[id].hidden = Boolean(b.on)
