@@ -384,9 +384,11 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
       return
     }
     if (to === 'news') return setStack([...CHAT, { name: 'news' }])
-    // D-1226-23: 밤 정리 알림 → 이 폰 사람의 밤 정리(뒤로 → 내 방 → 대화 목록)
+    // D-1226-23: 밤 정리 알림 → 환자 폰은 내 밤 정리(S8), 보호자 폰은 챙기는 사람의 밤 정리(S8g). 뒤로 → 그 방 → 대화 목록
     if (to === 'night') {
-      if (app.me) app.setPerson(app.me)
+      const whose = app.guardianPhone ? app.persons[0]?.id : app.me
+      if (!whose) return setStack(CHAT)
+      app.setPerson(String(whose))
       return setStack([...CHAT, { name: 'room' }, { name: 'night' }])
     }
     // 모임 알림: 모임을 쓸 수 있을 때만. 닫혀 있으면 대화 목록
