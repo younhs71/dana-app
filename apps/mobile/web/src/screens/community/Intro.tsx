@@ -190,6 +190,7 @@ export function Intro(props: {
             모임에서 쓸 이름
             <input
               id="cm-name"
+              autoFocus={Boolean(entry) && !draft.nickname}
               data-testid="CM3-name"
               maxLength={NAME_MAX}
               autoComplete="off"

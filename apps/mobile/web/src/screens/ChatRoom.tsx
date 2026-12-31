@@ -1236,6 +1236,7 @@ export function ChatRoom(props: {
           <textarea
             className="field big"
             aria-label="메모"
+            autoFocus={!memo}
             rows={4}
             maxLength={500}
             placeholder="오늘 있었던 일, 진료 때 물어볼 것"

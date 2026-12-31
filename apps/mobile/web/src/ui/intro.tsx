@@ -69,13 +69,21 @@ export function Tick(props: { on: boolean }) {
 }
 
 /** 6자리 넣기 칸(OG2 · O03a): 숫자만, 큰 글씨 · 먹색 2px 테두리 */
-export function CodeInput(props: { value: string; onChange: (v: string) => void; label: string; id?: string }) {
+export function CodeInput(props: {
+  value: string
+  onChange: (v: string) => void
+  label: string
+  id?: string
+  /** 화면이 열리면 바로 커서(빈칸일 때만) */
+  autoFocus?: boolean
+}) {
   const id = useTestId('code')
   return (
     <label className="field code-field">
       <input
         id={props.id ?? 'code-input'}
         className="code-input"
+        autoFocus={props.autoFocus}
         inputMode="numeric"
         autoComplete="one-time-code"
         aria-label={props.label}

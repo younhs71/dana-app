@@ -5,7 +5,7 @@ import { LIVED, type LivedCode } from '../../data/community/groups'
 import { answerAsk, loadAsk, skipAsk, stopAsks, type LivedAsk } from '../../data/community/push'
 import { newId } from '../../data/store'
 import { CmHead, NoticeCard } from '../../ui/community/parts'
-import { Screen } from '../../ui/kit'
+import { Screen, useFocusWhen } from '../../ui/kit'
 import { PickFoot } from './ConditionPick'
 import { dayWords } from './Flow'
 import type { CmNav } from './pages'
@@ -18,6 +18,7 @@ export function LivedScreen(props: { onBack: () => void; send: (code: LivedCode,
   const [text, setText] = useState('')
   const [why, setWhy] = useState('')
   const [busy, setBusy] = useState(false)
+  useFocusWhen('cm-lived-text', code !== null && !text)
   const lack = !code ? '앞둔 일을 하나 골라 주세요' : !text.trim() ? '궁금한 것을 적어 주세요' : ''
   return (
     <Screen
@@ -146,6 +147,7 @@ export function LivedAnswer(props: CmNav & { id: string }) {
           </section>
           <textarea
             id="cm-answer"
+            autoFocus={!text}
             className="cm-text cm-textarea"
             aria-label="내 답"
             data-testid="CMG5a-text"

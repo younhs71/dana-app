@@ -1757,6 +1757,7 @@ function MedSheet(props: {
       <p className="label">약 이름</p>
       <MnField
         id="mn321-name"
+        autoFocus={!m.name}
         value={m.name}
         placeholder="약 이름"
         onChange={(e) => setM({ ...m, name: e.target.value })}
@@ -2237,7 +2238,9 @@ function Manual(props: {
       <p className="label">약 이름</p>
       <MnField
         value={m.name}
+        key={m.id}
         id="mna1-name"
+        autoFocus={!m.name}
         placeholder="약 이름"
         onChange={(e) => setM({ ...m, name: e.target.value })}
         data-testid="MNA1-name"

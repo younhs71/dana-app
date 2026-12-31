@@ -4,7 +4,7 @@ import { useApp } from '../../app/context'
 import { SHEET_QUESTION } from '../../data/sheetItems'
 import { newId } from '../../data/store'
 import { CmHead } from '../../ui/community/parts'
-import { Chips, Screen } from '../../ui/kit'
+import { Chips, Screen, useFocusWhen } from '../../ui/kit'
 import { PickFoot } from './ConditionPick'
 
 const BODY_MAX = 200 // X9q와 같다
@@ -17,6 +17,7 @@ export function AskVisit(props: { seen: string; onBack: () => void; done: () => 
   const app = useApp()
   const [who, setWho] = useState<string | null>(app.persons.length === 1 ? String(app.persons[0].id) : null)
   const [body, setBody] = useState('')
+  useFocusWhen('cm-ask-body', who !== null && !body)
   const lack = !who ? '누구의 진료인지 골라 주세요' : !body.trim() ? '물어볼 것을 적어 주세요' : ''
   return (
     <Screen

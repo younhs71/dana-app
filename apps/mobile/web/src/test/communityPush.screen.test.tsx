@@ -44,6 +44,7 @@ describe('부탁을 받은 사람', () => {
     await tap('CMG5a-next')
     expect(has('겪은 이야기를 적어 주세요')).toBe(true)
     expect(calls(api, 'POST', '/answer')).toEqual([])
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="CMG5a-text"]')) // 화면명세 2.6: 열리면 바로 커서
     await type('CMG5a-text', '슬리퍼와 긴 충전선이요')
     await tap('CMG5a-next')
     await flush()

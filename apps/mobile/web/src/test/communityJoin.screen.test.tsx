@@ -169,6 +169,7 @@ describe('들어가기 전에 · 내 소개', () => {
     await tap('CMG1-next')
     await tap('CM3-next')
     expect(at()).toBe('CM3') // 이름이 비면 그 자리에서 알려 준다
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="CM3-name"]')) // 화면명세 2.6: 열리면 바로 커서
     await type('CM3-name', '봄날')
     await tap('CM3-since-on')
     await type('CM3-since', '2년쯤')

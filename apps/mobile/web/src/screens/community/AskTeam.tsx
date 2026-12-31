@@ -3,7 +3,7 @@ import { newId } from '../../data/store'
 import { CM_CATS, getSupport, MAX_BODY, type Ticket } from '../../data/support'
 import { CmIcon } from '../../ui/community/icons'
 import { CmHead, Note, NoticeCard } from '../../ui/community/parts'
-import { Chips, Screen } from '../../ui/kit'
+import { Chips, Screen, useFocusWhen } from '../../ui/kit'
 import { PickFoot } from './ConditionPick'
 
 export type TeamCat = (typeof CM_CATS)[number]['id']
@@ -19,6 +19,7 @@ export function AskTeam(props: {
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [why, setWhy] = useState('')
+  useFocusWhen('cm-team-body', cat !== null && !body)
   const lack = !cat ? '무엇에 대한 것인지 골라 주세요' : !body.trim() ? '물을 말을 적어 주세요' : ''
   async function send() {
     if (busy) return
