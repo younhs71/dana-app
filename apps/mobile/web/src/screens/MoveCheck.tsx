@@ -9,6 +9,7 @@ import { failMessage, NeedNetwork, ServerError } from '../data/people'
 import { markMovePending, TransferError, type MoveCounts } from '../data/transfers'
 import { Ask } from '../ui/intro'
 import { Next, Screen, Sheet, TestScope } from '../ui/kit'
+import { phoneWords } from '../ui/phoneWords'
 
 /** 서버가 '개수가 다르다'고 마치기를 거절함 */
 const MISMATCH = 'DEV0009'
@@ -144,12 +145,7 @@ export function MoveCheck() {
             <div className="group released-rows" data-testid="O03v-alarm">
               <AlarmRow id="notify" title="알림 허락" on={alarm.notify} onTurn={() => turnOn('notifications')} />
               {!guardian && (
-                <AlarmRow
-                  id="exact"
-                  title="정확한 시각에 울리기"
-                  on={alarm.exact}
-                  onTurn={() => turnOn('exactAlarm')}
-                />
+                <AlarmRow id="exact" title={phoneWords().ringAt} on={alarm.exact} onTurn={() => turnOn('exactAlarm')} />
               )}
               {!guardian && alarm.next?.at && (
                 <AlarmRow

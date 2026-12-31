@@ -91,12 +91,15 @@ export function AppProvider(props: {
       if (document.visibilityState === 'visible') void refresh()
     }
     document.addEventListener('visibilitychange', onShow)
+    // 아이폰: 알람 · 알림의 단추로 답을 적었다(앱을 보고 있어도)
+    window.addEventListener('danaAnswered', bump)
     const t = setInterval(() => document.visibilityState === 'visible' && void refresh(), 60_000)
     return () => {
       document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('danaAnswered', bump)
       clearInterval(t)
     }
-  }, [refresh])
+  }, [refresh, bump])
   useEffect(() => {
     if (props.synced) bump()
   }, [props.synced, bump])

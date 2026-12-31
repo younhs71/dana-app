@@ -31,6 +31,8 @@ export type LocalKey =
   | 'seen_help'
   | 'seen_club'
   | 'elder'
+  /** 아이폰만: 약 알람 소리(basic · bell · soft) */
+  | 'ring_sound'
 
 export interface DanaCorePlugin {
   /** 네이티브 판·화면 판·브리지 판 */
@@ -225,6 +227,8 @@ export interface DanaCorePlugin {
     kind: 'notifications' | 'exactAlarm' | 'battery' | 'fullScreen'
     settings?: boolean
   }): Promise<void>
+  /** 아이폰만: 약 알람 소리 들어 보기(6초) */
+  playRing(options: { sound: string }): Promise<void>
 }
 
 export type NextAlarm = { at: string | null; scheduled: boolean }

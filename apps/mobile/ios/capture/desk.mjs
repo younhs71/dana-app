@@ -83,8 +83,6 @@ await page.addInitScript((names) => {
     webReady: async () => undefined,
     pendingLink: () => window.__link(),
     lockAlarm: async () => ({ occurrenceId: null }),
-    alarmStatus: async () => ({ notifications: false, exactAlarm: false }),
-    requestAlarmPermission: async () => undefined,
   }
   // 아이폰 앱이 화면에 심어 주는 것과 같은 자리(Capacitor JSExport)
   const methods = [...Object.keys(DanaCore), ...names].map((name) => ({

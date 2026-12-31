@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useState } from 'react'
 import { DanaCore, type LocalKey } from '../bridge/core'
+import { isIosShell } from '../ui/ios'
 import { setting } from './settings'
 
 /**
@@ -116,18 +117,31 @@ export function useLocalPref(key: LocalKey): [string | null, (v: string) => Prom
 
 // ── FR-NTF-014 · 015 울리는 방식 · 간격
 
-export type Ring = 'sv' | 'v' | 's'
-export const RINGS: [Ring, string][] = [
+/** n은 아이폰만: 보통 알림으로(무음 · 집중 모드에서는 소리가 안 난다) */
+export type Ring = 'sv' | 'v' | 's' | 'n'
+const RINGS: [Ring, string][] = [
   ['sv', '소리 + 진동'],
   ['v', '진동만'],
   ['s', '소리만'],
+]
+// 아이폰의 알람은 소리와 진동을 따로 고르지 못한다 → 알람으로 울릴지만 고른다(명세 v4.134)
+const IOS_RINGS: [Ring, string][] = [
+  ['sv', '알람으로 울리기'],
+  ['n', '보통 알림으로'],
+]
+export const rings = () => (isIosShell() ? IOS_RINGS : RINGS)
+/** 아이폰 약 알람 소리(DanaKit RingSound와 같은 이름) */
+export const RING_SOUNDS: [string, string][] = [
+  ['basic', '아이폰 기본'],
+  ['bell', '종소리'],
+  ['soft', '부드럽게'],
 ]
 /** 고른 분이 선택지(설정값)에서 빠졌으면 가장 가까운 것(같으면 작은 것) — 폰 Knobs.pick과 같은 규칙 */
 function nearest(v: string | null, choices: readonly number[], dflt: number): number {
   const want = Number(v) > 0 ? Number(v) : dflt
   return [...choices].sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b)[0] ?? dflt
 }
-export const ringOf = (v: string | null): Ring => (v === 'v' || v === 's' ? v : 'sv')
+export const ringOf = (v: string | null): Ring => rings().find(([r]) => r === v)?.[0] ?? 'sv'
 export const preOf = (v: string | null) => nearest(v, setting('pre_mins_choices'), 10)
 // Q-1(희성님 12/19 22:30): 다시 묻기 기본 15분 — 보호자 '약을 안 먹었을 때만'(30분)보다 먼저 환자에게 한 번 더
 export const againOf = (v: string | null) => nearest(v, setting('again_mins_choices'), 15)

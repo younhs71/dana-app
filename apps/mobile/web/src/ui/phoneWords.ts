@@ -2,6 +2,7 @@ import { isIosShell } from './ios'
 
 /**
  * 폰마다 다른 말. 잠금 이름과 아픈 곳 사진 · 영상이 놓이는 곳(APP-IOS-04, 명세 v4.126),
+ * 약 알람(APP-IOS-02 · 03, 명세 v4.134 — 아이폰은 무음에서도 울리는 '알람' 허락을 따로 받는다),
  * 초대 보내기 · 새 앱 안내(APP-IOS-06 · 07, 명세 v4.130 — 아이폰은 카카오톡을 바로 여는 길이 없어 공유 창에서 고른다)
  */
 const ANDROID = {
@@ -24,6 +25,17 @@ const ANDROID = {
   newApp: '가족 단톡방이나 메일로 받은 새 앱을 설치해 주세요. 기록은 그대로 연결돼요',
   opening: '다나 받는 곳을 열게요',
   inApp: 'APK 안',
+  ring: '정확한 시간에 울리기',
+  ringHow: '절전 중에도 제시간에',
+  ringAt: '정확한 시각에 울리기',
+  ringPrep: { short: '정확한 시간', label: '정확한 시간 켜기', hint: '몇 분 늦을 수 있어요' },
+  ringLate: '알림이 늦게 올 수 있어요',
+  ringLateWhy: "폰 설정에서 '정확한 알람'이 꺼져 있으면 약 알림이 몇 분 늦게 와요.",
+  ringOn: '정확한 알람 켜기',
+  ringMed: '제시간에 정확히 울리기',
+  ringMedHow: "폰의 '정확한 시간 알림' 허락을 받아요",
+  guardAsk: "아래 버튼을 누르면 폰의 알림 허락 창이 바로 떠요. 이어서 '정확한 시간' 허락도 물어요.",
+  alarmRow: '소리 · 조용한 시간 · 배터리 제한',
 }
 const IPHONE: typeof ANDROID = {
   lock: 'Face ID로 잠그기',
@@ -45,5 +57,16 @@ const IPHONE: typeof ANDROID = {
   newApp: 'TestFlight에서 다나를 업데이트해 주세요. 기록은 그대로 연결돼요',
   opening: 'TestFlight에서 다나를 업데이트해 주세요',
   inApp: '앱 안',
+  ring: '알람 울리기',
+  ringHow: '무음이나 집중 모드에서도 울려요',
+  ringAt: '알람 울리기',
+  ringPrep: { short: '알람', label: '알람 켜기', hint: '무음이면 소리가 안 나요' },
+  ringLate: '약 시간에 소리가 안 날 수 있어요',
+  ringLateWhy: '알람이나 알림 허락이 꺼져 있으면 무음일 때 약 시간을 놓칠 수 있어요.',
+  ringOn: '알람 켜기',
+  ringMed: '무음이어도 알람으로 울리기',
+  ringMedHow: '아이폰의 알람 허락을 받아요',
+  guardAsk: '아래 버튼을 누르면 폰의 알림 허락 창이 바로 떠요.',
+  alarmRow: '소리 · 미리 알림 · 밤 정리',
 }
 export const phoneWords = () => (isIosShell() ? IPHONE : ANDROID)

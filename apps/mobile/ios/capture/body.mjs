@@ -1,14 +1,15 @@
 // 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지. 이어서 가족 연결(family.mjs) · 모임(club.mjs).
 // 시뮬레이터의 진짜 앱(APP_START가 있으면 driver.mjs) 또는 맥 없이(desk.mjs). 시험 서버에만 쓴다. 사람은 하늘이, 약은 A약.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { club } from './club.mjs'
 import { family } from './family.mjs'
 
 const phone = !!process.env.APP_START
-const { page, relaunch, openLink, close } = await import(phone ? './driver.mjs' : './desk.mjs')
+const { page, relaunch, openLink, close, touch } = await import(phone ? './driver.mjs' : './desk.mjs')
 const OUT = process.env.VISUAL_OUT ?? '/tmp/body'
 mkdirSync(OUT, { recursive: true })
 const wait = (ms) => page.waitForTimeout(ms)
@@ -68,7 +69,17 @@ const MED = {
   MN31: () => tap('MN31-save'),
   MN34: () => tap('MN34-save'),
   MN7: () => tap('MN7-next'),
-  MN8: () => tap('MN8-agree'),
+  // 진짜 아이폰은 여기서 알림 · 알람 허락 창을 차례로 띄운다
+  MN8: async () => {
+    await tap('MN8-agree')
+    if (!phone) return
+    await wait(1500)
+    await shot('ask-notice')
+    await touch('press', { text: '허용|Allow' })
+    await wait(1500)
+    await shot('ask-alarm')
+    await touch('press', { text: '허용|Allow' })
+  },
   OP5a: () => tap('OP5a-alone'),
   MN9: () => tap('MN9-home'),
   O10: () => tap('O10-next'),
@@ -90,6 +101,14 @@ async function walk(table, end) {
     await until(async () => (await at()) !== now, 6000)
   }
   throw new Error('40화면 안에 못 끝냄')
+}
+
+let finger
+if (phone) {
+  // 허락 창과 알람의 단추를 누를 손가락(ios/touch)
+  const run = (what, how) => spawn('bash', [fileURLToPath(new URL('../ci/finger.sh', import.meta.url)), what], how)
+  await new Promise((ok) => run('build', { stdio: 'inherit' }).on('exit', ok))
+  finger = run('run', { stdio: 'ignore' })
 }
 
 try {
@@ -129,6 +148,10 @@ try {
     (await doses()).length === 1 && inMin > 10 && inMin < 30,
     `${Math.round(inMin)}분 뒤`,
   )
+  const allowed = (await core('alarmStatus')).out
+  check('알림과 알람을 허락받음', allowed?.notifications && allowed.exactAlarm, JSON.stringify(allowed))
+  const first = (await core('nextAlarm')).out
+  check('첫 약 알람이 걸림', first?.scheduled && first.at === dose.plannedAt, JSON.stringify(first))
   const sync = async () => (await core('syncNow')).out
   check('동의 전 기록은 폰에만', (await sync())?.held > 0)
 
@@ -155,6 +178,8 @@ try {
   await wait(1000)
   await shot('took')
   check('먹었어요가 적힘', (await doses())[0]?.status === 'taken')
+  const then = (await core('nextAlarm')).out
+  check('답하면 다음 약 알람으로', then?.scheduled && then.at > first.at, JSON.stringify(then))
   await sync()
 
   const before = {
@@ -210,6 +235,23 @@ try {
     )
     await core('photoDelete', { id: PHOTO }, 'DanaMedia')
   }
+  // 내일 약을 1분 뒤로 미뤄 울려 본다. 시뮬레이터의 울림은 진짜 아이폰과 달라 합격 · 실패로 치지 않고 적기만 한다
+  if (phone) {
+    const day = new Date(Date.parse(dose.plannedAt) + 86_400_000).toLocaleDateString('sv', { timeZone: 'Asia/Seoul' })
+    const next = async () => (await core('doses', { date: day })).out.doses[0]
+    const { id } = await next()
+    await core('doseAnswer', { occurrenceId: id, answer: 'later', minutes: 1 })
+    await wait(63_000)
+    await shot('ring')
+    await touch('press', { text: '먹었어요' })
+    await wait(3000)
+    await shot('rang')
+    console.log('참고 · 울린 알람에서 먹었어요 ·', JSON.stringify(await next()))
+  } else {
+    const { alarms, notes } = (await core('rings')).out
+    check('7일치가 걸리고 한 번 더도 있음', alarms.length >= 12, `알람 ${alarms.length} · 알림 ${notes.length}`)
+    check('글에 약 이름이 없음', !JSON.stringify([alarms, notes]).includes('A약'), alarms[0]?.title)
+  }
   if (process.env.SERVER_DB) {
     const q =
       "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);print(*[c.execute('select count(*) from '+t).fetchone()[0] for t in ('medication','dose_schedule','dose_occurrence')])"
@@ -228,5 +270,6 @@ try {
   await shot('fail').catch(() => undefined)
 }
 if (errors.length) console.log('화면 오류:', [...new Set(errors)].join(' / '))
+finger?.kill()
 await close()
 process.exit(failed ? 1 : 0)

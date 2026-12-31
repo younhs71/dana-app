@@ -6,6 +6,7 @@ import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
 import { ProfileFace, ProfileMoreButton, useProfileFacts, type ProfileFacts } from './Profile'
 import type { ColorIconName } from '../ui/colorIcons'
+import { phoneWords } from '../ui/phoneWords'
 
 function MoreIcon(props: { d: ColorIconName }) {
   return <Badge color={props.d} />
@@ -314,7 +315,7 @@ function MoreMulti(
     {
       icon: D.bell,
       title: '내 폰 알림 방식',
-      sub: '소리 · 조용한 시간 · 배터리 제한',
+      sub: phoneWords().alarmRow,
       go: props.alarm,
       testid: 'GM7-phone-alarm',
     },

@@ -251,6 +251,9 @@ public struct MoveState {
         try store.setMeta("moving", moving ? "1" : nil)
     }
 
+    /// 이 폰에서 알람을 걸지 않는 때: 옮기는 중이고 아직 '마치기'를 누르지 않은 새 폰(이전 폰에서 울린다)
+    var quiet: Bool { get throws { try moving && store.meta("moving_armed") == nil } }
+
     func note(ask id: String?) throws { try store.setMeta("move_ask", id) }
 
     func arm(_ on: Bool) throws { try store.setMeta("moving_armed", on ? String(Clock.now()) : nil) }

@@ -63,6 +63,9 @@ import { saveLifeTimes } from '../data/lifeTimes'
 import { Face, MoodPic } from '../ui/yeonami'
 import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
+import { localSet } from '../data/localPrefs'
+import { isIosShell } from '../ui/ios'
+import { phoneWords } from '../ui/phoneWords'
 
 /**
  * 새 약 등록 MN 흐름(B3 · 화면명세 v4.7 MN0~MN9 · 와이어프레임 B4 v4.5 · 약 등록 프로세스 정의서 v0.1).
@@ -903,6 +906,7 @@ export function MedNew(props: {
                 setNotify(true)
                 await app.store.requestPermission('notifications').catch(() => undefined)
                 if (phones?.exact !== false) await app.store.requestPermission('exactAlarm').catch(() => undefined)
+                else if (isIosShell()) await localSet('ring', 'n').catch(() => undefined)
                 void saveAll(true)
               }}
             />
@@ -1466,14 +1470,14 @@ function Alerts(props: {
       </div>
       <div className="card row">
         <span className="grow">
-          <span className="title">제시간에 정확히 울리기</span>
-          <span className="meta">폰의 '정확한 시간 알림' 허락을 받아요</span>
+          <span className="title">{phoneWords().ringMed}</span>
+          <span className="meta">{phoneWords().ringMedHow}</span>
         </span>
         <button
           className={v.exact ? 'switch on' : 'switch'}
           role="switch"
           aria-checked={v.exact}
-          aria-label="제시간에 정확히 울리기"
+          aria-label={phoneWords().ringMed}
           data-testid="MN8-exact"
           onClick={() => props.onChange({ ...v, exact: !v.exact })}
         />

@@ -51,8 +51,8 @@ final class CallsTests: XCTestCase {
         XCTAssertThrowsError(try call(c, "없는말"))
     }
 
-    /// 알람이 없는 동안: 다음 약의 때는 알려 주되 '걸렸다'고는 하지 않는다
-    func testNextAlarmIsNeverScheduled() throws {
+    /// 알람을 걸 수 없는 폰: 다음 약의 때는 알려 주되 '걸렸다'고는 하지 않는다
+    func testNextAlarmWithoutRings() throws {
         let (p, c) = try phone()
         XCTAssertEqual(try call(c, "nextAlarm"), ["at": .null, "scheduled": false])
         let me: JSON = "00000000-0000-4000-8000-000000000001"

@@ -17,18 +17,28 @@ public final class Dana: @unchecked Sendable {
     public let wipe: PhoneWipe
     public let updater: WebUpdater
     public let flag = UpdateFlag()
+    public let rings: Rings
     public let native: Int
     public var doses: Doses { Doses(store: store) }
     public var move: MoveState { MoveState(store: store) }
 
     public init(
         home: Home, vault: Vault, transport: Transport, assets: Assets, updater: WebUpdater, native: Int,
-        hooks: PhoneHooks = PhoneHooks()
+        hooks: PhoneHooks = PhoneHooks(), rings port: RingPort? = nil
     ) throws {
         try home.prepare(vault)
         self.native = native
         self.updater = updater
         store = try Store(home: home, vault: vault, schema: assets.schema, columns: assets.columns)
+        let rings = Rings(store: store, port: port)
+        self.rings = rings
+        // 비운 폰은 울리지 않는다
+        var hooks = hooks
+        let released = hooks.released
+        hooks.released = { why in
+            rings.soon()
+            released(why)
+        }
         wipe = PhoneWipe(home: home, vault: vault, store: store, hooks: hooks)
         http = Gateway(transport: transport, vault: vault, store: store, wipe: wipe) {
             Bridge.header(native: native, web: updater.web)
@@ -45,12 +55,38 @@ public final class Dana: @unchecked Sendable {
             guard let device = try store.meta(Store.Meta.device) else { throw DanaError("device") }
             row["device_id"] = .string(device)
         }
-        return try wipe.whileOurs { try store.write(table, row, delete: delete) }
+        let id = try wipe.whileOurs { try store.write(table, row, delete: delete) }
+        if Rings.tables.contains(table) { rings.soon() }
+        return id
+    }
+
+    /// 보내기 · 받기 한 바퀴. 받은 것에 맞춰 알람도 고친다
+    @discardableResult
+    func exchange(full: Bool = false) -> Bool {
+        defer { rings.soon() }
+        return (try? engine.runOnce(full: full)) ?? false
+    }
+
+    /// 화면의 doseAnswer
+    func answer(_ args: JSON, _ occurrence: String) throws {
+        try wipe.whileOurs {
+            try doses.answer(
+                occurrence, args["answer"]?.string, takenAt: args["takenAt"]?.string, minutes: args["minutes"]?.int,
+                person: args["personId"]?.string
+            )
+        }
+        rings.soon()
+    }
+
+    /// 알람 · 알림의 단추. 앱을 열지 않고 적고, 남은 알람까지 고친 뒤에 돌아온다
+    public func answerRing(_ occurrences: [String], _ what: String) throws {
+        try wipe.whileOurs { try doses.answerOpen(occurrences, what) }
+        rings.now()
     }
 
     /// 화면의 syncNow
     public func sync(full: Bool) -> JSON {
-        let ok = (try? engine.runOnce(full: full)) ?? false
+        let ok = exchange(full: full)
         return [
             "ok": .bool(ok),
             // 동의 없음으로 보관한 줄 수
@@ -72,7 +108,9 @@ public final class Dana: @unchecked Sendable {
         flag.see(r.status, r.text)
         if r.status == 426 { return ["updateRequired": true] }
         guard r.status == 200 else { throw DanaError("연결 안 됨") }
+        let knobs = store.knobs()
         try? store.note(settings: r.text)
+        if store.knobs() != knobs { rings.soon() }
         updater.check(r.text) { try self.http.publicGet($0, limit: $1) }
         let info = JSON.lenient(r.text)
         let min = info["policy"]?["min_native"]?.int ?? 0
@@ -92,9 +130,10 @@ public final class Dana: @unchecked Sendable {
     public func setLocal(_ key: String, _ value: String) throws {
         guard LocalPrefs.keys.contains(key), value.utf16.count <= LocalPrefs.maxLength else { throw DanaError("저장할 수 없어요") }
         try store.setMeta("local.\(key)", value)
+        if Rings.keys.contains(key) { rings.soon() }
     }
 
-    /// 화면의 moveArm. 아이폰은 아직 알람이 없어(I0) 걸 것은 없고, 옮기는 중 표시만 다룬다
+    /// 화면의 moveArm. 마치기 전에 알람부터 걸고(arm), 마치면 옮기는 중 표시를 지운다(done)
     public func moveArm(_ step: String?) throws {
         switch step {
         case "arm": try move.arm(true)
@@ -103,9 +142,12 @@ public final class Dana: @unchecked Sendable {
         }
     }
 
-    /// 화면의 nextAlarm: 다음 약의 때와 이 폰에 실제로 걸렸는지. 알람은 I0에서 만들므로 지금은 늘 '안 걸림' —
-    /// 그래야 옮기기를 마칠 때 화면이 '울리지 않아요'라고 먼저 묻는다(이전 폰의 알람은 마치면 멈춘다)
+    /// 화면의 nextAlarm: 다음 약의 때와 이 폰에 실제로 걸렸는지(먼저 다시 건다)
     public func nextAlarm() throws -> JSON {
-        ["at": JSON(try doses.nextPlanned(now: Clock.now()).map(Clock.iso)), "scheduled": false]
+        guard let next = try doses.nextPlanned(now: Clock.now()) else {
+            rings.now()
+            return ["at": .null, "scheduled": false]
+        }
+        return ["at": .string(Clock.iso(next.at)), "scheduled": .bool(rings.armed(next.id))]
     }
 }

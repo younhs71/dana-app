@@ -118,9 +118,14 @@ public enum Bridge {
     public static func header(native: Int, web: Int) -> String { "n\(native).w\(web).b\(LEVEL).ios" }
 }
 
-/// 운영자가 바꾸는 설정값 가운데 아이폰이 쓰는 것(Knobs.kt와 같은 열쇠 · 기본값 · 범위). 알람 몫은 I0에서 더한다
+/// 운영자가 바꾸는 설정값 가운데 아이폰이 쓰는 것(Knobs.kt와 같은 열쇠 · 기본값 · 범위)
 public struct Knobs: Equatable, Sendable {
     public var laterMinutes = 10
+    public var preMins = [5, 10, 15, 30]
+    public var againMins = [15, 30, 60]
+    public var eveningHour = 20
+    public var careHorizonDays = 8
+    public var medEndDaysBefore = 3
     public var phoneKeepDays = 90
     public var handoverRetryDays = 7
 
@@ -134,18 +139,37 @@ public struct Knobs: Equatable, Sendable {
             guard case .int(let v)? = o[key], range.contains(Int(v)) else { return fallback }
             return Int(v)
         }
+        func choice(_ key: String, _ range: ClosedRange<Int>, _ count: ClosedRange<Int>, _ fallback: [Int]) -> [Int] {
+            guard let raw = o[key]?.array else { return fallback }
+            let got = raw.compactMap { v -> Int? in if case .int(let n) = v { Int(n) } else { nil } }
+            let ok = got.count == raw.count && count.contains(got.count) && got.allSatisfy(range.contains)
+            return ok && Set(got).count == got.count ? got.sorted() : fallback
+        }
         var k = Knobs()
+        k.preMins = choice("pre_mins_choices", 5...60, 2...6, k.preMins)
+        k.againMins = choice("again_mins_choices", 10...120, 2...4, k.againMins)
+        k.eveningHour = num("evening_hour", 18...21, k.eveningHour)
+        k.careHorizonDays = num("care_horizon_days", 8...14, k.careHorizonDays)
+        k.medEndDaysBefore = num("med_end_days_before", 2...7, k.medEndDaysBefore)
         k.laterMinutes = num("later_minutes", 5...30, k.laterMinutes)
         k.phoneKeepDays = num("phone_keep_days", 90...365, k.phoneKeepDays)
         k.handoverRetryDays = num("handover_retry_days", 1...30, k.handoverRetryDays)
         return k
+    }
+
+    /// 고른 분이 선택지에서 빠졌으면 가장 가까운 것(같으면 작은 것). 고른 적이 없으면 기본값에서 가장 가까운 것
+    static func pick(_ saved: Int?, _ choices: [Int], _ fallback: Int) -> Int {
+        let want = saved.flatMap { $0 > 0 ? $0 : nil } ?? fallback
+        return choices.min { (abs($0 - want), $0) < (abs($1 - want), $1) } ?? fallback
     }
 }
 
 /// 이 폰에만 두는 설정(LocalPrefs.kt). 폰 DB local_meta에 'local.' 열쇠로
 public enum LocalPrefs {
     public static let keys: Set<String> = [
-        "capture_block", "ring", "pre_min", "again_min", "family_phones", "seen_news", "seen_help", "seen_club", "elder"
+        "capture_block", "ring", "pre_min", "again_min", "family_phones", "seen_news", "seen_help", "seen_club", "elder",
+        // 아이폰만: ring에 'n'(보통 알림으로), ring_sound에 RingSound 이름
+        "ring_sound"
     ]
     public static let maxLength = 4_000
 }

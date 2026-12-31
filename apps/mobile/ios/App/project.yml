@@ -33,9 +33,11 @@ targets:
     platform: iOS
     sources:
       - path: App
-        excludes: [public, capacitor.config.json, Info.plist]
+        excludes: [public, Sounds, capacitor.config.json, Info.plist]
       - { path: App/public, type: folder, buildPhase: resources }
       - { path: App/capacitor.config.json, buildPhase: resources }
+      # 약 알람 소리(prepare.mjs가 만든다). 아이폰은 앱 묶음 맨 위에서만 찾는다
+      - { path: App/Sounds, buildPhase: resources }
       # 폰 DB의 표 정의는 안드로이드 앱과 한 원본
       - { path: ../../android/app/src/main/assets/db/schema.sql, buildPhase: resources }
       - { path: ../../android/app/src/main/assets/db/columns.json, buildPhase: resources }
@@ -67,6 +69,9 @@ targets:
         NSFaceIDUsageDescription: 다른 사람이 기록을 보지 못하게 다나를 잠가 둘 때 써요.
         NSCameraUsageDescription: 약봉투를 읽고, 아픈 곳을 찍고, 가족 초대 QR을 찍을 때 써요.
         NSMicrophoneUsageDescription: 아픈 곳 동영상을 소리와 함께 찍을 때 써요.
+        NSAlarmKitUsageDescription: 약 시간에 알람을 울려요. 무음이나 집중 모드에서도 울려요.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.yoonmaru.dana.refresh]
         DanaServerURL: $(DANA_SERVER_URL)
         DanaWebPublicKey: $(DANA_WEB_PUBLIC_KEY)
         DanaKakaoKey: $(DANA_KAKAO_NATIVE_KEY)

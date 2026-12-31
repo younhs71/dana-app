@@ -7,7 +7,7 @@ import { AccountSheet, useAccountStatus } from './Account'
 import { writeLine } from '../data/recordLines'
 import { FailNote, ReportLink } from './Help'
 import { Capacitor } from '@capacitor/core'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { guardianLabel, nameOf, useApp, useCanWrite, useWriteState, useRows, useWriterName } from '../app/context'
 import { addDays, localDay, monthDay } from '../app/time'
 import { DanaCore } from '../bridge/core'
@@ -50,6 +50,8 @@ import {
 } from '../app/guardianRoles'
 import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
+import { isIosShell } from '../ui/ios'
+import { phoneWords } from '../ui/phoneWords'
 
 type Status = { notifications: boolean; exactAlarm: boolean; battery?: boolean; fullScreen?: boolean }
 
@@ -87,14 +89,15 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
   const ds = useRows('device_setting', {})[0]
   // D-B6-05: 보호자가 GM8에서 정한 내 사람 설정이 있으면 그 값이 앞선다(비면 이 폰 값)
   const myPs = useRows('person_setting', app.me ? { person_id: app.me } : null)[0]
+  const read = useCallback(() => app.store.alarmStatus().then(setSt), [app.store])
   useEffect(() => {
-    const read = () => app.store.alarmStatus().then(setSt)
     void read()
     const on = () => document.visibilityState === 'visible' && read()
     document.addEventListener('visibilitychange', on)
     return () => document.removeEventListener('visibilitychange', on)
-  }, [app.store])
+  }, [read])
   const fresh = st?.battery !== undefined
+  const ios = isIosShell()
   const [full, setFull] = useState(false)
   useEffect(() => {
     if (Capacitor.isNativePlatform())
@@ -146,14 +149,17 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
               label="알림"
               sub="약 먹을 시간에 알려 드려요"
               on={st.notifications}
-              fix={() => app.store.requestPermission('notifications', { settings: true })}
+              fix={() => app.store.requestPermission('notifications', { settings: true }).then(read)}
             />
-            <StatusRow
-              label="정확한 시간에 울리기"
-              sub="절전 중에도 제시간에"
-              on={st.exactAlarm}
-              fix={() => app.store.requestPermission('exactAlarm')}
-            />
+            {/* 아이폰에서 '보통 알림으로'를 골랐으면 알람 허락은 필요 없다 */}
+            {rp.ring !== 'n' && (
+              <StatusRow
+                label={phoneWords().ring}
+                sub={phoneWords().ringHow}
+                on={st.exactAlarm}
+                fix={() => app.store.requestPermission('exactAlarm', { settings: true }).then(read)}
+              />
+            )}
             {/* K-04: 전체화면 알람을 켰는데 폰 허락이 꺼져 있으면(안드로이드 14+) 허락 줄 */}
             {fullOn && st.fullScreen === false && (
               <StatusRow
@@ -229,7 +235,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
           onClick={() => setBoth('body_ask', !bodyOn)}
         />
       </div>
-      {fresh && (
+      {(fresh || ios) && (
         <>
           <p className="section">밤 정리</p>
           <div className="group">
@@ -268,7 +274,8 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
           </div>
         </>
       )}
-      <PushTestRow />
+      {/* 아이폰은 가족 소식 푸시가 아직 없다(애플 등록 뒤) */}
+      {!ios && <PushTestRow />}
       <p className="section">약 시각</p>
       <div className="group">
         <Choice
@@ -1511,7 +1518,8 @@ function PersonAlerts(props: { person: string }) {
             )}
           </>
         )}
-        {prefs.length > 0 && (
+        {/* 아이폰은 받은 소식을 알람으로 울릴 수 없다(알람은 미리 걸어 둔 약 시각에만) */}
+        {prefs.length > 0 && !isIosShell() && (
           <button className="choice with-icon" data-testid="GM8-style" onClick={() => setStyleOpen(true)}>
             <span className="grow">
               알림 방식
