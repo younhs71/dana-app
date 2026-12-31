@@ -222,6 +222,40 @@ describe('R-1228-03: 날짜 나눔 띠 아래 두 말의 뜻 한 줄(명세 v4.1
   })
 })
 
+describe('주로 언제: 일별에도, 전체 탭은 한 줄(명세 v4.131)', () => {
+  const at = (ctx: Ctx, me: string, time: string) =>
+    ctx.store.write('symptom_record', {
+      id: newId(),
+      person_id: me,
+      place_id: 'place-머리',
+      place_name: '머리',
+      local_date: todayIso(),
+      started_at: `${todayIso()}T${time}:00`,
+      severity: 3,
+      entered_by: me,
+    })
+  it('UT-HX-26: 아픈 곳 탭 일별에 날마다 그림 아래 "주로 언제" 다섯 칸', async () => {
+    const { ctx, me } = await selfCtx()
+    await at(ctx, me, '09:00')
+    await open(ctx, me, 'pain')
+    await click(screen.getByRole('button', { name: '일별' }))
+    const card = screen.getByLabelText('주로 언제')
+    expect(card.textContent).toContain('1아침5~11시')
+    expect(screen.getByTestId('HX-flow').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+  it('UT-HX-27: 전체 탭 한눈에에 많은 때 두 개가 한 줄, 누르면 아픈 곳 탭', async () => {
+    const { ctx, me } = await selfCtx()
+    for (const t of ['09:00', '15:00', '16:00', '23:00']) await at(ctx, me, t)
+    await open(ctx, me, 'day')
+    await click(screen.getByRole('button', { name: '일별' }))
+    const line = screen.getByTestId('HX-whenline')
+    expect(line.textContent).toBe('주로 언제: 오후 2회 · 아침 1회›')
+    await click(line)
+    expect(screen.getByTestId('HX-tab-pain').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByLabelText('주로 언제')).toBeTruthy()
+  })
+})
+
 describe('진료 한 장 X9', () => {
   it('UT-X9-HX: 한눈에(약 n/m회 · 아픈 횟수 · 날짜 나눔 띠)와 흐름 그림이 지난 기록과 같은 모양으로 보임', async () => {
     const { ctx, me } = await selfCtx()

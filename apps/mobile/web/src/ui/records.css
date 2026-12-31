@@ -588,6 +588,22 @@
 .hx-cells > div > b {
   font-size: var(--t-h3);
 }
+.hx-glance .hx-whenline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: var(--w-bold);
+  color: var(--text);
+  text-align: left;
+}
 .hx-band {
   padding-top: var(--s-3);
   border-top: 1px solid var(--line);
@@ -978,6 +994,20 @@
   font-size: var(--t-xs);
   color: var(--text-sub);
   white-space: nowrap;
+}
+/* 아픈 곳 기록 줄: 세기 말은 끊지 않고, 좁으면 오른쪽 시각 · 걸린 시간이 두 줄이 됨(명세 v4.131) */
+.hx-list .grow span,
+.hx-list small span {
+  white-space: nowrap;
+}
+/* 곳 · 세기는 한 줄로 두고(긴 곳 이름만 65%에서 접힘) 남는 폭을 시각 쪽이 씀 */
+.hx-list b.grow {
+  flex: 1 0 auto;
+  max-width: 65%;
+}
+.hx-list b.grow + small {
+  white-space: normal;
+  text-align: right;
 }
 .hx-more {
   flex-direction: row;

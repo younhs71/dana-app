@@ -16,6 +16,7 @@ import {
   glance,
   missCells,
   sunday,
+  topWhen,
   painCells,
   placeTable,
   rangeText,
@@ -399,6 +400,8 @@ export function PeriodView(props: {
   visit?: () => void
   /** 지난 진료 뒤: 아래 '이 기간으로 진료 한 장 보기' */
   visitButton?: boolean
+  /** 전체 탭 '주로 언제' 줄 → 아픈 곳 탭 */
+  openPain: () => void
 }) {
   const { tab, range } = props
   const today = todayIso()
@@ -475,6 +478,7 @@ export function PeriodView(props: {
   const cut = <T,>(xs: T[]) => (long && !open ? xs.slice(0, 3) : xs)
   const places = placeTable(everyRecs, prevRange ? recsIn(allRecs, prevRange) : [])
   const when = whenOf(recs)
+  const topTimes = topWhen(recs)
   const whenMax = Math.max(1, ...when)
   const lv = (n: number) => (n >= 4 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0)
   // 전체 탭 목록: 약이 빠졌거나 아팠던 날(최근부터)
@@ -530,7 +534,14 @@ export function PeriodView(props: {
           prevCount={hasPrev ? pg.count : null}
           prevName={prevHead}
           split={split}
-        />
+        >
+          {topTimes && (
+            <button className="hx-whenline" data-testid="HX-whenline" onClick={props.openPain}>
+              <span>주로 언제: {topTimes}</span>
+              <span aria-hidden>›</span>
+            </button>
+          )}
+        </GlanceAll>
       )}
       {tab === 'pain' && (
         <section className="card hx-glance" data-testid="HX-glance">
@@ -604,7 +615,7 @@ export function PeriodView(props: {
           onPick={pick}
         />
       )}
-      {tab === 'pain' && long && recs.length > 0 && (
+      {tab === 'pain' && recs.length > 0 && (
         <>
           <div className="hx-sec">
             <b>주로 언제</b>
@@ -696,11 +707,16 @@ export function PeriodView(props: {
                 <span className="d">{dayShort(String(r.local_date))}</span>
                 <i className="pain" />
                 <b className="grow">
-                  {String(r.place_name)} · {sev(r)}
+                  {String(r.place_name)} · <span>{sev(r)}</span>
                 </b>
                 <small>
-                  {sayTime(String(r.started_at))}
-                  {r.duration_min ? ` · ${lastedText(r.duration_min)}` : ''}
+                  <span>{sayTime(String(r.started_at))}</span>
+                  {r.duration_min ? (
+                    <>
+                      {' · '}
+                      <span>{lastedText(r.duration_min)}</span>
+                    </>
+                  ) : null}
                 </small>
               </button>
             ))}
