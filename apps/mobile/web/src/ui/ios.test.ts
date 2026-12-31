@@ -5,7 +5,7 @@ import { fitIos } from './ios'
 const meta = () => document.querySelector('meta[name="viewport"]')!.getAttribute('content')
 const bridge = (v: unknown) => Object.defineProperty(window, 'webkit', { value: v, configurable: true })
 
-describe('아이폰 자리 맞춤 (IOS-SHL-02)', () => {
+describe('아이폰 자리 맞춤 (APP-IOS-11 · 12)', () => {
   afterEach(() => {
     bridge(undefined)
     document.documentElement.classList.remove('ios')
