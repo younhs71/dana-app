@@ -9,7 +9,7 @@ import { ProfileFace, ProfileMoreButton, useProfileFacts, type ProfileFacts } fr
 function MoreIcon(props: { d: string }) {
   return <Badge d={props.d} />
 }
-/** X1 더보기(B4 v4.75: 연결 · 기록과 진료 · 생활과 알림 · 앱 설정 · 도움과 정보). '내 정보'는 맨 위 프로필 줄 → X7p */
+/** X1 더보기(B4 v4.75: 연결 · 기록과 진료 · 알림과 기록 설정 · 앱 설정 · 도움과 정보). '내 정보'는 맨 위 프로필 줄 → X7p */
 export function More(props: {
   tab: (t: Tab) => void
   /** X7p 프로필(명세 v4.24) */
@@ -66,10 +66,10 @@ export function More(props: {
         <Line icon={D.calendar} title="지난 기록" value="하루 · 기간별" go={props.records} />
         <Line icon={D.paper} title="진료 관리" value="일정 · 진료 카드" go={props.visit} />
       </div>
-      <p className="section">생활과 알림</p>
+      <p className="section">알림과 기록 설정</p>
       <div className="group x1">
         <Line icon={D.bell} title="알림" go={props.alarm} />
-        <Line icon={D.clock} title="생활 시간" go={props.lifeTime} />
+        <Line icon={D.clock} title="약 먹는 시간" go={props.lifeTime} />
         <Line icon={D.person} title="아픈 곳 목록 설정" go={props.places} />
       </div>
       <p className="section">앱 설정</p>
@@ -142,10 +142,10 @@ export function SettingsHub(props: {
           </div>
         </>
       )}
-      <p className="section">생활과 알림</p>
+      <p className="section">알림과 기록 설정</p>
       <div className="group x1">
         <Line icon={D.bell} title="알림" testid="X18-alarm" go={other ? props.personAlarm : props.alarm} />
-        <Line icon={D.clock} title="생활 시간" testid="X18-life" go={props.lifeTime} />
+        <Line icon={D.clock} title="약 먹는 시간" testid="X18-life" go={props.lifeTime} />
         <Line icon={D.person} title="아픈 곳 목록 설정" testid="X18-places" go={props.places} />
       </div>
       <p className="section">앱 설정</p>
@@ -331,7 +331,7 @@ function MoreMulti(
   ]
   const apps: Row3[] = [
     { icon: D.person, title: '아픈 곳 목록 설정', sub: '중요 증상 · 보이기', go: props.places },
-    { icon: D.paper, title: '생활 시간', sub: '아침 식전 · 아침 · 점심 · 저녁 · 자기 전', go: props.lifeTime },
+    { icon: D.paper, title: '약 먹는 시간', sub: '아침 식전 · 아침 · 점심 · 저녁 · 자기 전', go: props.lifeTime },
     ...(props.chat
       ? [
           {

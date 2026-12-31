@@ -269,12 +269,12 @@ describe('UT-X7PH 폰 바꾸기 · 동기화(X7d)', () => {
 })
 
 describe('UT-X1-V23 더보기 묶음(B4 v4.75)', () => {
-  it("UT-X1-V23: '아픈 곳 목록 설정' 줄은 생활과 알림 묶음, 기록과 진료는 두 줄", async () => {
+  it("UT-X1-V23: '아픈 곳 목록 설정' 줄은 알림과 기록 설정 묶음, 기록과 진료는 두 줄", async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     renderWith(more(), ctx, me, me)
     await settle()
     const group = (title: string) => screen.getByText(title, { selector: 'p.section' }).nextElementSibling!
-    expect(within(group('생활과 알림') as HTMLElement).getByText('아픈 곳 목록 설정')).toBeTruthy()
+    expect(within(group('알림과 기록 설정') as HTMLElement).getByText('아픈 곳 목록 설정')).toBeTruthy()
     expect(group('기록과 진료').querySelectorAll('button')).toHaveLength(2)
   })
 })

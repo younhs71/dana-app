@@ -24,6 +24,7 @@ import { PastDose, usePastDoses, useRoomOccurrences } from './PastDose'
 import { PauseSheet } from './Pause'
 import { CheerSheet } from './KidRoom'
 import { SickCard } from './SickCard'
+import { ThanksSheet, useGuardians } from './HomeCards'
 import {
   afterLines,
   oneAfterEach,
@@ -270,6 +271,12 @@ export function ChatRoom(props: {
   const now = nowMs()
   // D-075: pending 거르기가 self를 쓰므로 먼저(선언 전 사용 → 방이 하얗게 멈춤)
   const self = app.person === app.me
+  const guardians = useGuardians()
+  const [thanks, setThanks] = useState(false)
+  // C2t(명세 v4.123): 마지막 응원이 가족이 보낸 것이면 그 말풍선에 '고마움 보내기'. 내가 답하면 내린다(홈 줄과 같은 규칙)
+  const lastCheer = [...allMsgs].reverse().find((m) => m.kind === 'cheer')
+  const thanksFor =
+    self && !elder && guardians.length > 0 && lastCheer && lastCheer.sender_id !== app.me ? lastCheer.id : null
   // 가족에게 간 '많이 아파요 · 중요 증상' 소식(D-1226-11)은 적은 본인 방에 되풀이하지 않는다(아이 폰 K4와 같게)
   // 어르신 방은 줄 안의 시각도 오전 · 오후로(D-1226-66)
   const at12 = (text: string) => (elder ? ampmIn(text) : text)
@@ -927,6 +934,11 @@ export function ChatRoom(props: {
         <div className={mine ? 'bubble me' : 'bubble'}>
           {who && <span className="sub">{who}</span>}
           {body}
+          {m.id === thanksFor && (
+            <button className="btn small" data-testid="C1-thanks" onClick={() => setThanks(true)}>
+              고마움 보내기
+            </button>
+          )}
         </div>
         {stamp}
       </div>
@@ -1120,6 +1132,12 @@ export function ChatRoom(props: {
               </span>
             )}
           </Say>
+        )}
+        {thanks && (
+          <ThanksSheet
+            name={(guardians.length === 1 && String(guardians[0].guardian_name ?? '')) || '가족'}
+            onClose={() => setThanks(false)}
+          />
         )}
         <div ref={chatEnd} />
       </div>

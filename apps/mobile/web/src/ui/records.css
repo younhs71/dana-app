@@ -788,6 +788,11 @@
   font-size: var(--t-2xs);
   color: var(--text-sub);
 }
+/* small 기본값(더 작게)을 쓰지 않고 가장 작은 글자 토큰 그대로(명세 v4.123) */
+.hx-when small {
+  font-size: inherit;
+  white-space: nowrap;
+}
 .hx-when b {
   width: 100%;
   min-height: 32px;
