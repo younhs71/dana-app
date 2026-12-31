@@ -11,9 +11,9 @@ import { ownPhoneOf, saveOwnPhone, useLocalPref } from '../data/localPrefs'
 import { isMyAlert } from '../data/reads'
 import { isRiskNews } from '../data/riskNews'
 import { telHref, telOnly } from '../data/tel'
-import { ICONS, Sheet } from '../ui/kit'
+import { Sheet } from '../ui/kit'
 import { painWord } from './KidRoom'
-import { LineSvg } from './HomeCards'
+import { CIcon } from '../ui/colorIcons'
 
 const DAY_MS = 86_400_000
 
@@ -46,7 +46,7 @@ export function ElderRisk(props: { news: Row; onCard: () => void; onSeen: () => 
   return (
     <div className="elder-risk" role="alert" data-testid="screen-S5e">
       <span className="er-tag">
-        <LineSvg d={ICONS.bell} />몸 상태 알림
+        <CIcon name="bell" className="cic-36" />몸 상태 알림
       </span>
       <b>
         {saysPain(who, place)}

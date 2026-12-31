@@ -24,7 +24,7 @@ import {
   WHEN,
   whenOf,
 } from '../data/history'
-import { Badge, Chips, ICONS, PEN, Screen, Sheet } from '../ui/kit'
+import { Badge, Chips, PEN, Screen, Sheet } from '../ui/kit'
 import { SheetItemCards, useSheetParts } from './SheetItems'
 import { TimeSheet } from '../ui/TimeSheet'
 import { ampmLabel } from '../app/timePick'
@@ -97,7 +97,7 @@ export function VisitHome(props: {
       ) : (
         <div className="card">
           <div className="row">
-            <Badge d={ICONS.calendar} small />
+            <Badge color="calendar" small />
             <span className="grow">
               <strong>다음 진료가 아직 없어요</strong>
               <small className="sub" style={{ display: 'block' }}>

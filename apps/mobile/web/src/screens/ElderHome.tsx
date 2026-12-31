@@ -36,6 +36,7 @@ import { LineSvg, useHasMeds, useNextVisit } from './HomeCards'
 import { clearExceptions, PartialNote, useDoseMeds } from './Partial'
 import { useActivePauses } from './Pause'
 import { FamilyCallSheet, useFamilyPhones } from './Phones'
+import { CIcon } from '../ui/colorIcons'
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토']
 export const clock = (iso: string) => ampmLabel(hhmm(iso))
@@ -153,7 +154,7 @@ function DoseLine(props: { dose: Dose; text: string; next: boolean; fix: () => v
         </span>
       ) : (
         <span className={props.next ? 'eld-clock soon' : 'eld-clock'}>
-          <LineSvg d={ICONS.clock} />
+          <CIcon name="clock" className="cic-36" />
         </span>
       )}
       <span className="grow">

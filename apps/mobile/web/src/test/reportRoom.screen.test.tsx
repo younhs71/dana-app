@@ -157,7 +157,7 @@ describe('C13 방', () => {
     await click('C13-composer-send')
     expect(byId('C13a-tray')).toBeNull()
     expect((await s.room()).items[0].files!.map((f) => f.name)).toEqual([null, '알림 기록.pdf'])
-    expect(byId('C13-mine')!.querySelectorAll('img')).toHaveLength(1)
+    expect(byId('C13-mine')!.querySelectorAll('img:not(.cic)')).toHaveLength(1)
   })
 
   it('UT-C13-06 보내지 못하면 적은 글과 붙인 것이 남고, 적던 글은 다시 열어도 남음', async () => {

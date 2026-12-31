@@ -48,6 +48,7 @@ import {
   tooLong,
   UNKNOWN,
 } from '../data/lasted'
+import { CIcon } from '../ui/colorIcons'
 
 /** 세기: 저장은 1~5 하나, 고른 말도 남긴다(R11·B5-2) */
 export const WORDS: Record<string, { value: string; label: string; n: number }[]> = {
@@ -1197,20 +1198,7 @@ export function DayRecords(props: {
       onBack={back}
       right={
         <button className="r1-cal" aria-label="달력" data-testid="R1-cal" onClick={() => setView('cal')}>
-          <svg
-            aria-hidden="true"
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="4" y="5" width="16" height="15" rx="2.5" />
-            <path d="M4 10h16M8.5 3v4M15.5 3v4" />
-          </svg>
+          <CIcon name="calendar" className="cic-28" />
         </button>
       }
     >

@@ -32,6 +32,7 @@ import { ICONS, Screen, Sheet } from '../ui/kit'
 import { ReportFace } from '../ui/ReportFace'
 import { Say } from '../ui/yeonami'
 import { newUuid, useAppVersion } from './Help'
+import { CIcon } from '../ui/colorIcons'
 
 const DRAFT = 'dana.reportDraft'
 /** '어디가 이상했나요?'를 물을 접수(방에서 새로 보낸 것) */
@@ -323,8 +324,8 @@ export function ReportRoom(props: { onBack: () => void }) {
         <Sheet title="" label="붙일 것 고르기" screenId="C13p" onClose={() => setPicking(false)}>
           {(
             [
-              ['photo', ICONS.image, '사진', '화면을 찍은 사진', photoInput],
-              ['doc', ICONS.doc, '문서', 'PDF · 한글 · 워드 · 엑셀 · 글 파일', docInput],
+              ['photo', 'image', '사진', '화면을 찍은 사진', photoInput],
+              ['doc', 'doc', '문서', 'PDF · 한글 · 워드 · 엑셀 · 글 파일', docInput],
             ] as const
           ).map(([id, d, name, sub, input]) => (
             <button
@@ -336,7 +337,7 @@ export function ReportRoom(props: { onBack: () => void }) {
                 input.current?.click()
               }}
             >
-              <LineSvg d={d} />
+              <CIcon name={d} className="cic-32" />
               <span>
                 <b>{name}</b>
                 <small>{sub}</small>

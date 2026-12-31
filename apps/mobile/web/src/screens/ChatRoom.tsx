@@ -78,6 +78,7 @@ import {
 import { ElderRisk, elderRisk } from './ElderRisk'
 import { answerElder, elderAnswers, elderAsk, isElderCheck } from '../data/elderCheck'
 import { ASK_AFTER_MS, BETTER, STILL, answerPain, askable, isPainCheck, madeAt, painCheckOf } from '../data/painCheck'
+import { CIcon } from '../ui/colorIcons'
 
 type Pending = { at: number; dose?: Dose; msg?: Row }
 /** 위험 소식이 가리키는 기록의 아픈 곳 이름(폰 사본에서만 읽음) */
@@ -999,7 +1000,7 @@ export function ChatRoom(props: {
             </button>
           )}
           <button className="icon-btn" aria-label="대화 설정" onClick={() => props.go('chatKeep')}>
-            <Icon d={ICONS.gear} />
+            <CIcon name="gear" className="cic-28" />
           </button>
         </>
       }
@@ -1086,7 +1087,7 @@ export function ChatRoom(props: {
             {soonLeft !== null && (
               <button className="now-row" disabled={denied} onClick={props.addMed}>
                 <span className="now-ico">
-                  <Icon d={ICONS.pill} />
+                  <CIcon name="pill" className="cic-26" />
                 </span>
                 <span className="grow">
                   <b>약이 {soonLeft}일치 남았어요</b>
@@ -1101,7 +1102,7 @@ export function ChatRoom(props: {
                 onClick={() => (props.openSheet ? props.openSheet(String(tomorrowVisit.id)) : props.go('visit'))}
               >
                 <span className="now-ico">
-                  <Icon d={ICONS.image} />
+                  <CIcon name="clipboard" className="cic-26" />
                 </span>
                 <span className="grow">
                   <b>내일 {hhmm(String(tomorrowVisit.starts_at))} 진료</b>

@@ -14,6 +14,7 @@ import { CmIcon } from '../../ui/community/icons'
 import { CmHead, Note, RowCard, SectionLabel } from '../../ui/community/parts'
 import { Chips, Screen, useGuide, useTestId } from '../../ui/kit'
 import { ConditionFind, StageAsk } from './ConditionFind'
+import { CIcon } from '../../ui/colorIcons'
 
 /**
  * 병 고르기(APP-OP7s · OP7q · CMD1 · CMD2, 와이어프레임 B4 v4.110). 처음 시작(OP7)과 내 정보(X7h → CMD1)가 함께 쓴다.
@@ -35,7 +36,7 @@ function SearchButton(props: { label: string; onClick: () => void }) {
   const id = useTestId('search')
   return (
     <button className="cm-search" data-testid={id} onClick={props.onClick}>
-      <CmIcon name="search" />
+      <CIcon name="search" className="cic-26" />
       <span>{props.label}</span>
     </button>
   )

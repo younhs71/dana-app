@@ -40,6 +40,7 @@ import { newsTitle } from '../data/newsLines'
 import { healthNote } from '../data/health'
 import { lineBy, lineKindOf, lineVisible } from '../data/recordLines'
 import { earlyMs } from '../data/settings'
+import { CIcon } from '../ui/colorIcons'
 
 /**
  * F3 보호자 · 아이 방(와이어프레임 B4 v4.5): 아이 폰이 있는 아이의 방을 보호자 폰에서 함께 본다.
@@ -357,7 +358,7 @@ export function KidRoom(props: {
           data-testid="F3-settings"
           onClick={props.settings}
         >
-          <GearIcon />
+          <CIcon name="gear" className="cic-28" />
         </button>
       }
       onBack={props.onBack}
@@ -405,13 +406,6 @@ export function KidRoom(props: {
     </Screen>
   )
 }
-
-const GearIcon = () => (
-  <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-    <path d="M18.73 10.49 L20.89 10.57 L20.89 13.43 L18.73 13.51 L17.83 15.70 L19.30 17.27 L17.27 19.30 L15.70 17.83 L13.51 18.73 L13.43 20.89 L10.57 20.89 L10.49 18.73 L8.30 17.83 L6.73 19.30 L4.70 17.27 L6.17 15.70 L5.27 13.51 L3.11 13.43 L3.11 10.57 L5.27 10.49 L6.17 8.30 L4.70 6.73 L6.73 4.70 L8.30 6.17 L10.49 5.27 L10.57 3.11 L13.43 3.11 L13.51 5.27 L15.70 6.17 L17.27 4.70 L19.30 6.73 L17.83 8.30 Z" />
-    <circle cx="12" cy="12" r="2.8" />
-  </svg>
-)
 
 /**
  * F3b 하늘이 상태기록(대신 답하기): 답 안 한 약 물음 하나 → 먹였어요(2/3) · 안 먹어요(1/3, 놓침과 따로) ·

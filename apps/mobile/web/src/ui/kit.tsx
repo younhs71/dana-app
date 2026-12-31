@@ -13,6 +13,7 @@ import { useBack } from './back'
 import { Face } from './yeonami'
 import { enterScreen } from '../data/changeLog'
 import { ChatBadge } from '../screens/ChatBadge'
+import { CIcon, type ColorIconName } from './colorIcons'
 
 /**
  * I-003 자동 시험 이름표: 화면 ID(시나리오와 같은 이름, 예 OP7) 아래에서 공통 부품이
@@ -307,7 +308,13 @@ export function Next(props: {
 }
 
 /** 동그라미 안 선 아이콘(24 격자 path) */
-export function Badge(props: { d: string; small?: boolean }) {
+export function Badge(props: { d?: string; color?: ColorIconName; small?: boolean }) {
+  if (props.color)
+    return (
+      <span className={props.small ? 'family-face badge small color' : 'family-face badge color'} aria-hidden>
+        <CIcon name={props.color} />
+      </span>
+    )
   return (
     <span className={props.small ? 'family-face badge small' : 'family-face badge'} aria-hidden>
       <svg
@@ -379,6 +386,8 @@ export function Choice(props: {
   tag?: string
   sub?: string
   icon?: string
+  /** 색 아이콘(ui/colorIcons). 고른 카드의 칸은 살구색 */
+  color?: ColorIconName
   /** 선 아이콘 대신 넣는 그림(예: Google G 로고 — 색을 바꾸지 않는다) */
   pic?: string
   /** 그림 칸 바탕(카카오 말풍선만) */
@@ -394,7 +403,7 @@ export function Choice(props: {
   // 고르는 칸(chev 없음)은 dana-b4.css v1.3 모양: 흰 바탕 · 고르면 먹색 2px 테두리 + 오른쪽 동그라미 + 먹색 아이콘 칸
   const cls = ['choice', props.on && 'on', props.lead && 'lead', props.chev && 'with-icon'].filter(Boolean).join(' ')
   const dot = <span className="dot" aria-hidden />
-  if (!props.icon && !props.pic && !props.chev)
+  if (!props.icon && !props.color && !props.pic && !props.chev)
     return (
       <button className={cls} data-testid={id} aria-pressed={props.on} onClick={props.onClick}>
         {/* dana-b4.css .choice는 가로 flex — 제목·설명을 한 칸에 묶어 위아래로(B0). 제목은 <b>(20) */}
@@ -415,6 +424,14 @@ export function Choice(props: {
           <img src={props.pic} alt="" />
         </span>
       )}
+      {props.color &&
+        (props.chev ? (
+          <Badge color={props.color} small />
+        ) : (
+          <span className="icon color" aria-hidden>
+            <CIcon name={props.color} />
+          </span>
+        ))}
       {props.icon &&
         (props.chev ? (
           <Badge d={props.icon} small />
@@ -536,24 +553,8 @@ export function Sheet(props: {
 /** 아래 탭 5칸: 대화 · 홈 · ＋기록(가운데, 탭 화면이 아니라 빠른 기록 시트로 가는 버튼) · 약 · 더보기 */
 export type Tab = 'C7' | 'H1' | 'PLUS' | 'M6' | 'X1'
 
-/** B2 아이콘(24 격자, 선 1.75, 단색): 대화·홈·약·더보기 */
-const ICON: Record<Exclude<Tab, 'PLUS'>, ReactNode> = {
-  C7: <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />,
-  H1: <path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z" />,
-  M6: (
-    <>
-      <rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-35 12 12.5)" />
-      <path d="M9.6 9.1l4.8 6.8" />
-    </>
-  ),
-  X1: (
-    <>
-      <circle cx="6" cy="12" r="1.4" />
-      <circle cx="12" cy="12" r="1.4" />
-      <circle cx="18" cy="12" r="1.4" />
-    </>
-  ),
-}
+/** 아래 탭 색 아이콘: 대화·홈·약·더보기. 고른 탭은 아이콘 뒤 살구색 바탕(.tab-ic) */
+const ICON: Record<Exclude<Tab, 'PLUS'>, ColorIconName> = { C7: 'chat', H1: 'home', M6: 'pill', X1: 'more' }
 
 const TABS: [Tab, string][] = [
   ['C7', '대화'],
@@ -594,16 +595,9 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
             data-testid={`tab-${t}`}
             onClick={() => props.go(t)}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              {ICON[t]}
-            </svg>
+            <span className="tab-ic">
+              <CIcon name={ICON[t]} />
+            </span>
             {label}
             {t === 'C7' && <ChatBadge />}
           </button>
@@ -613,21 +607,7 @@ export function Tabs(props: { on: Tab; go: (t: Tab) => void }) {
   )
 }
 
-/** 글 입력 칸(.field): 1.5px 테두리 · 오른쪽 연필(.pen)은 '고칠 수 있는 칸' 표시. className은 바깥 칸(label)에 붙는다 */
-export const PEN = (
-  <svg
-    className="pen"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
-  </svg>
-)
+export const PEN = <CIcon name="pencil" className="pen" />
 
 /** 입력 칸 + 연필. cap을 주면 이름표가 칸 안 위쪽에 들어가는 .field.in-label(큰 입력 OP1 · OP1s) */
 export function Field(
