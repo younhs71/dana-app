@@ -76,7 +76,7 @@ function StatusRow(props: { label: string; sub?: string; on: boolean; fix: () =>
 }
 
 /**
- * X5 알림: 폰 허락(알림·정확한 알람·배터리 제한) · 밤 정리 알람(켜고 끄기·시각) · 생활 시간.
+ * X5 알림: 폰 허락(알림·정확한 알람·배터리 제한) · 밤 정리 알람(켜고 끄기·시각) · 약 먹는 시간.
  * 설정 화면을 다녀오면 상태를 다시 읽는다(화면이 다시 보일 때).
  * 배터리·밤 정리는 새 APK가 알려 줄 때만 보인다(옛 APK면 숨김).
  */
@@ -274,7 +274,7 @@ export function AlarmSettings(props: { onBack: () => void; lifeTime: () => void;
         <Choice
           chev
           icon={ICONS.clock}
-          title="생활 시간"
+          title="약 먹는 시간"
           sub="아침·점심·저녁·자기 전 · 일하는/학교 시간엔 조용히"
           onClick={props.lifeTime}
         />

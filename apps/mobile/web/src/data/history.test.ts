@@ -15,6 +15,7 @@ import {
   sevText,
   sortRecs,
   unitOf,
+  WHEN_HOURS,
   whenOf,
   type DayDose,
 } from './history'
@@ -98,6 +99,13 @@ describe('지난 기록 계산 (UT-HX)', () => {
       { name: '머리', cur: 2, prev: 0, avg: 3 },
       { name: '배', cur: 1, prev: 1, avg: 3 },
     ])
+  })
+  it('UT-HX-20: 주로 언제 칸의 시간 글이 나누는 기준과 같다(R-1228-02)', () => {
+    for (let h = 0; h < 24; h++) {
+      const at = whenOf([rec('2026-12-01', 2, '머리', `${String(h).padStart(2, '0')}:00`)]).indexOf(1)
+      const [from, to] = WHEN_HOURS[at].match(/\d+/g)!.map(Number)
+      expect(from < to ? h >= from && h < to : h >= from || h < to).toBe(true)
+    }
   })
   it('UT-HX-08: 기록 목록 — 센 순(같으면 최근부터) · 일자 순', () => {
     const recs = [rec('2026-12-01', 4), rec('2026-12-05', 2), rec('2026-12-03', 4)]

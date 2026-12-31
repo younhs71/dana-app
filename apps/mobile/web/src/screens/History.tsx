@@ -24,6 +24,7 @@ import {
   sortRecs,
   unitOf,
   WHEN,
+  WHEN_HOURS,
   whenOf,
   type Bucket,
   type DayDose,
@@ -605,6 +606,7 @@ export function PeriodView(props: {
               <div key={l}>
                 <b className={`lv${when[i] ? lv(Math.ceil((when[i] / whenMax) * 4)) : 0}`}>{when[i] || ''}</b>
                 <small>{l}</small>
+                <small>{WHEN_HOURS[i]}</small>
               </div>
             ))}
           </section>
@@ -951,6 +953,7 @@ export function SheetGlance(props: {
               <div key={l}>
                 <b className={`lv${when[i] ? Math.max(1, Math.ceil((when[i] / whenMax) * 4)) : 0}`}>{when[i] || ''}</b>
                 <small>{l}</small>
+                <small>{WHEN_HOURS[i]}</small>
               </div>
             ))}
           </section>

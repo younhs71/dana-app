@@ -120,8 +120,9 @@ export function daySplit(recs: Row[], noSymptom: Row[], r: Range) {
   return { pain: pain.size, none: none.size, blank: Math.max(0, daysIn(r) - pain.size - none.size) }
 }
 
-/** 주로 언제 5칸: 아침 5~11 · 점심 11~14 · 오후 14~18 · 저녁 18~22 · 밤 */
+/** 주로 언제 5칸. 아래 시간 글(명세 v4.123)은 whenOf의 나누는 기준과 같아야 한다 */
 export const WHEN = ['아침', '점심', '오후', '저녁', '밤']
+export const WHEN_HOURS = ['5~11시', '11~14시', '14~18시', '18~22시', '22~5시']
 export function whenOf(recs: Row[]): number[] {
   const out = [0, 0, 0, 0, 0]
   for (const r of recs) {

@@ -62,10 +62,10 @@ describe('MR1 생활 시간', () => {
 })
 
 describe('X5 → 생활 시간', () => {
-  it('UT-X5-11: 생활 시간 줄 → 생활 시간 화면으로', async () => {
+  it('UT-X5-11: 약 먹는 시간 줄 → 약 먹는 시간 화면으로', async () => {
     const lifeTime = vi.fn()
     await open(() => <AlarmSettings onBack={() => undefined} lifeTime={lifeTime} />)
-    await click(screen.getByText('생활 시간').closest('button') as HTMLElement)
+    await click(screen.getByText('약 먹는 시간').closest('button') as HTMLElement)
     expect(lifeTime).toHaveBeenCalledTimes(1)
   })
 })

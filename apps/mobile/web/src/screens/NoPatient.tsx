@@ -39,7 +39,7 @@ const PAGES: Record<string, [string, string]> = {
   ...Object.fromEntries(
     ['room', 'family', 'people', 'kidSettings', 'phrases', 'familyMove'].map((n) => [n, ['C7', '대화']]),
   ),
-  life: ['X1L', '생활 시간'],
+  life: ['X1L', '약 먹는 시간'],
   places: ['S0', '아픈 곳 목록 설정'],
 }
 
