@@ -143,7 +143,7 @@ export function MessageSheet(props: {
               await state.reload()
             })}
           />
-          {who && canWrite && m.kind !== 'sticker' && (
+          {who && !who.left && canWrite && m.kind !== 'sticker' && (
             <ActionRow
               icon="up"
               name="ask"
@@ -168,7 +168,7 @@ export function MessageSheet(props: {
                   await state.reload()
                 })}
               />
-              {canWrite && <ActionRow icon="out" name="vote" title="내보내기 추천" onClick={props.vote} />}
+              {canWrite && !who.left && <ActionRow icon="out" name="vote" title="내보내기 추천" onClick={props.vote} />}
             </>
           )}
         </div>
@@ -260,7 +260,7 @@ export function PersonSheet(props: {
         {note}
         {p && (
           <>
-            <ProfileCard person={personOf(p)} intro={p.intro} facts={factsOf({ shown: p.shown ?? {} })} />
+            <ProfileCard person={personOf(p)} intro={p.intro} facts={factsOf({ shown: p.shown ?? {} })} left={p.left} />
             <div>
               {p.me ? (
                 <ActionRow name="edit" title="내 이름과 소개 고치기" chevron onClick={props.editMine} />
@@ -276,7 +276,7 @@ export function PersonSheet(props: {
                       await props.changed()
                     })}
                   />
-                  {props.vote && (
+                  {props.vote && !p.left && (
                     <ActionRow
                       name="vote"
                       title="내보내기 추천"

@@ -355,6 +355,6 @@ describe('운영팀 글 · 운영팀에 묻기 (CME3 · CM8q)', () => {
     await tap('CM4o-action-posts')
     await tap('CM4o-next')
     await flush()
-    expect(api.calls.find((c) => c.path.endsWith('/leave'))?.body).toEqual({ posts: true })
+    expect(api.calls.find((c) => c.path.endsWith('/leave'))?.body).toEqual({ words: false, posts: true })
   })
 })

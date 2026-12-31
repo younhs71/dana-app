@@ -63,6 +63,13 @@ def _ago(**d: float) -> datetime:
 M = f"{CM}/groups/{ALL}/messages"
 
 
+def _old_words(p) -> None:  # noqa: ANN001
+    """'탈퇴해도 남아요'가 없던 옛 문구에만 동의한 사람으로(탈퇴하면 모두 지워진다)"""
+    from dana.models import CmConsent
+
+    _run(lambda s: s.execute(sa.update(CmConsent).where(CmConsent.person_id == p.me).values(text_version="cm-1.0")))
+
+
 @pytest.mark.scenario("UT-CM4-01", "UT-CM3p-01")
 def test_say_and_receive(idn):  # noqa: ANN001, F811
     a, b = _in(idn, "햇살", "도토리")
@@ -443,6 +450,7 @@ def test_erase_hides_words_and_lights(idn):  # noqa: ANN001, F811
     m = _said(a, "지워질 말")
     call(a, "PUT", f"{M}/{m['id']}/reaction", {"code": "feel"})
     call(a, "PUT", f"{CM}/groups/{ALL}/light", {"on": True})
+    _old_words(a)
     _run(lambda s: erasing.hide(s, a.me, datetime.now(UTC)))
     assert _texts(_room(b)) == [""]
     assert _run(lambda s: s.scalar(sa.select(sa.func.count()).select_from(CmLight))) == 0

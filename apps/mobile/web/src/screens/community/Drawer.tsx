@@ -250,19 +250,30 @@ export function PromiseSheet(props: { room: RoomView; onClose: () => void }) {
 export function LeaveSheet(props: { room: RoomView; onClose: () => void; left: () => void }) {
   const [why, setWhy] = useState('')
   const [busy, setBusy] = useState(false)
+  const [words, setWords] = useState(false)
   const [posts, setPosts] = useState(false)
+  const { room } = props
   return (
     <TestScope id="CM4o">
       <Sheet className="cm-sheet" title="이 모임에서 나갈까요?" onClose={props.onClose}>
         <p className="cm-plain">
           대화방 자리가 비워지고 새 이야기 알림이 오지 않아요
           <br />
-          내가 쓴 말은 {props.room.keep_days}일 뒤에, 경험글은 내가 지울 때까지 남아요
+          고르지 않으면 쓴 말은 {room.keep_days}일, 글은 내가 지울 때까지 남아요
         </p>
+        {room.my_words > 0 && (
+          <ActionRow
+            name="words"
+            title="대화방에 쓴 말 지우기"
+            sub={`최근 ${room.leave_days}일 동안 쓴 말 ${room.my_words}개`}
+            checked={words}
+            onClick={() => setWords(!words)}
+          />
+        )}
         <ActionRow
           name="posts"
-          title="내가 쓴 경험글도 지우기"
-          sub={`켜면 이 모임에 쓴 글 ${props.room.my_posts}개와 댓글을 함께 지워요`}
+          title="경험 나눔에 쓴 글 지우기"
+          sub={`이 모임에 쓴 글 ${room.my_posts}개와 댓글`}
           checked={posts}
           onClick={() => setPosts(!posts)}
         />
@@ -276,7 +287,7 @@ export function LeaveSheet(props: { room: RoomView; onClose: () => void; left: (
             onClick: async () => {
               setBusy(true)
               try {
-                await leaveGroup(props.room.group.id, posts)
+                await leaveGroup(room.group.id, { words, posts })
                 props.left()
               } catch (e) {
                 setWhy(errorText(e))

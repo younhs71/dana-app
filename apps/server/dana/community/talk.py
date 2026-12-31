@@ -28,7 +28,7 @@ from ..models import (
     CmSave,
     CmSticker,
 )
-from . import daily_card, entry, filter, lived, notices, notify, profile, seats, signals, stage
+from . import daily_card, entry, filter, keeping, lived, notices, notify, profile, seats, signals, stage
 from .people import TEEN, Who, today
 
 TEXT_MAX = 500
@@ -131,6 +131,7 @@ def people_of(db: Session, ids: Iterable[str], *, teen: bool, me: str, facts: bo
             "age": ages.get(p.person_id),
             "intro": v["intro"],
             "me": p.person_id == me,
+            "left": p.left_at is not None,  # 탈퇴했지만 쓴 말과 글이 남은 사람
             **({"shown": v["shown"]} if facts else {}),
         }
     return out
@@ -310,6 +311,8 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
         "notice": notices.room(db, g),
         "rule": notices.rule(db, g),
         "my_posts": posts.count_mine(db, g.id, w.person_id),
+        "my_words": count_mine(db, g.id, w.person_id),
+        "leave_days": knobs.value(db, "cm_leave_days"),
         "question": None,
         "light": None,
         "asks": [],
@@ -542,14 +545,40 @@ def remove(db: Session, group_id: str, w: Who, message_id: str) -> dict:
     """지우기: 자리는 '지운 말이에요'로 남고 글은 바로 비운다. 저장함에서도 사라진다"""
     s, room = reader(db, group_id, w)
     m = _own(db, room, w, message_id)
-    m.deleted_at = rows.now()
-    m.body = m.sticker_id = m.notice_code = None
-    _touch(m)
-    for model in (CmReaction, CmSave):
-        db.execute(sa.delete(model).where(model.target_kind == "message", model.target_id == m.id))
-    db.execute(sa.delete(CmAskPost).where(CmAskPost.message_id == m.id))
-    db.flush()
+    _blank(db, [m])
     return _views(db, s, w, [m])
+
+
+def _blank(db: Session, lines: list[CmMessage]) -> None:
+    for m in lines:
+        m.deleted_at = rows.now()
+        m.body = m.sticker_id = m.notice_code = None
+        _touch(m)
+    ids = [m.id for m in lines]
+    for model in (CmReaction, CmSave):
+        db.execute(sa.delete(model).where(model.target_kind == "message", model.target_id.in_(ids)))
+    db.execute(sa.delete(CmAskPost).where(CmAskPost.message_id.in_(ids)))
+    db.flush()
+
+
+def _lately(db: Session, group_id: str, person_id: str) -> list[sa.ColumnElement[bool]]:
+    """나갈 때 지울 수 있는 말(CM4o): 이 모임에서 최근 cm_leave_days일 동안 내가 쓴 것. 방을 옮겼어도 모두"""
+    return [
+        CmMessage.person_id == person_id,
+        CmMessage.room_id.in_(sa.select(CmRoom.id).where(CmRoom.group_id == group_id)),
+        CmMessage.kind != "system",
+        CmMessage.deleted_at.is_(None),
+        CmMessage.sent_at >= rows.now() - timedelta(days=knobs.value(db, "cm_leave_days")),
+    ]
+
+
+def count_mine(db: Session, group_id: str, person_id: str) -> int:
+    q = sa.select(sa.func.count()).select_from(CmMessage).where(*_lately(db, group_id, person_id))
+    return db.scalar(q) or 0
+
+
+def remove_mine(db: Session, group_id: str, person_id: str) -> None:
+    _blank(db, list(db.scalars(sa.select(CmMessage).where(*_lately(db, group_id, person_id)))))
 
 
 def react(db: Session, group_id: str, w: Who, message_id: str, code: str | None) -> dict:
@@ -633,6 +662,8 @@ def ask_post(db: Session, group_id: str, w: Who, message_id: str) -> None:
     m = find(db, room, message_id)
     if m.person_id in (None, w.person_id):
         raise errors.fail(errors.INVALID_REQUEST)
+    if keeping.left(db, m.person_id):
+        raise errors.fail(errors.CM_GONE)
     old = db.scalar(sa.select(CmAskPost.id).where(CmAskPost.message_id == m.id, CmAskPost.asked_by == w.person_id))
     if old is not None:
         raise errors.fail(errors.CM_ALREADY)

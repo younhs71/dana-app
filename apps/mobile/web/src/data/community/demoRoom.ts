@@ -66,7 +66,16 @@ export function demoRoom(g: CmGroup, is: (w: string) => boolean): DemoRoom {
   const people = Object.fromEntries(
     PEOPLE.map(([id, nickname, role, avatar, intro, age]) => [
       id,
-      { id, nickname, role, avatar, intro, age: teen ? age : null, me: id === 'me' } satisfies RoomPerson,
+      {
+        id,
+        nickname,
+        role,
+        avatar,
+        intro: is('left') && id === 'p1' ? '' : intro,
+        age: teen ? age : null,
+        me: id === 'me',
+        left: is('left') && id === 'p1',
+      } satisfies RoomPerson,
     ]),
   )
   const line = (seq: number, who: string | null, text: string, when: string, more: Partial<RoomMessage> = {}) => ({
@@ -126,6 +135,8 @@ export function demoRoom(g: CmGroup, is: (w: string) => boolean): DemoRoom {
     notice: is('notice') ? { id: 'n-room', title: '또래 방 약속을 읽어 주세요' } : null,
     rule: is('rule') ? { id: 'n-rule', title: '모임 약속' } : null,
     my_posts: 2,
+    my_words: 12,
+    leave_days: 7,
     more: false,
   }
   return { view, messages: is('waiting') ? [] : messages, people, seq: messages.length }

@@ -15,8 +15,11 @@ from ..models import CmConsent, CmGroup, CmMember
 from . import notify, profile, seats, stage
 from .people import ADULT, TEEN, Who, require_ready, today
 
-# 모임 동의 문구 판(동의 문구 v4.10 'CM2'). 건강 정보 동의 dana-1.x와 따로 센다
-CONSENT_VERSION = "cm-1.0"
+# 모임 동의 문구 판(동의 문구 v4.13 'CM2'). 건강 정보 동의 dana-1.x와 따로 센다.
+# cm-1.1: '탈퇴해도 쓴 말과 글은 모임 이름과 함께 남아요'(keeping.KEEP_VERSIONS)
+CONSENT_VERSION = "cm-1.1"
+# 옛 화면은 받은 판을 그대로 돌려보낸다. 새 문구를 못 본 채 동의한 것이 되지 않게 옛 판을 준다(join이 거절)
+OLD_VERSION = "cm-1.0"
 MEMBER = ("active", "muted")
 
 
@@ -101,7 +104,7 @@ def look(db: Session, group: CmGroup, w: Who) -> dict:
         "role": w.role,
         "checks": checks,
         "ready": all(c["ok"] for c in checks),
-        "consent": {"version": CONSENT_VERSION, "agreed": agreed(db, group.id, w.person_id)},
+        "consent": {"version": OLD_VERSION, "text": CONSENT_VERSION, "agreed": agreed(db, group.id, w.person_id)},
         "profile": profile.complete(profile.of(db, w.person_id)),
         "status": "banned" if guard.banned(db, w.person_id) else m.status if m is not None else None,
         "return_date": m.return_date.isoformat() if m is not None and m.return_date is not None else None,
@@ -160,7 +163,7 @@ def join(db: Session, group: CmGroup, w: Who, consent_version: str) -> dict:
     return _seat_view(m)
 
 
-def leave(db: Session, group_id: str, person_id: str, *, posts_too: bool = False) -> None:
+def leave(db: Session, group_id: str, person_id: str, *, posts_too: bool = False, words_too: bool = False) -> None:
     """나가기(CM4o): 자리를 비우고 동의를 거둔 줄을 남긴다. 소개는 다른 모임에서도 쓰므로 그대로.
     멈춘 사람이 나가도 검토는 이어진다(join이 다시 멈춘 채로 받는다)"""
     seats.lock(db, group_id)
@@ -172,6 +175,10 @@ def leave(db: Session, group_id: str, person_id: str, *, posts_too: bool = False
         from . import posts
 
         posts.remove_mine(db, group_id, person_id)
+    if words_too:
+        from . import talk
+
+        talk.remove_mine(db, group_id, person_id)
     db.add(
         CmConsent(
             person_id=person_id, group_id=group_id, text_version=CONSENT_VERSION, action="withdraw", at=rows.now()

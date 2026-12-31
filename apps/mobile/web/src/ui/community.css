@@ -315,6 +315,9 @@
 .cm-profile p {
   margin: 0;
 }
+.cm-profile .left {
+  color: var(--text-sub);
+}
 .cm-profile dl {
   align-self: stretch;
   margin: 6px 0 0;
@@ -778,6 +781,10 @@ button.cm-search {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   font-size: var(--t-cap);
+}
+.cm-join > .stamp {
+  flex: none;
+  align-self: flex-end;
 }
 .cm-flow > .cm-note {
   align-self: center;

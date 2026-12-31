@@ -71,7 +71,8 @@ RULES: dict[str, str] = {
     "notice_read": KEEP,
     "push_log": KEEP,
     "event_trace": KEEP,
-    # 같은 병 모임: 초기화한 순간 가리고(erase._close) 30일 뒤 지움(community/erasing.py)
+    # 같은 병 모임: 초기화한 순간 가리고(erase._close) 30일 뒤 지움(community/erasing.py).
+    # 남기기로 한 글은 새 번호로 옮김(keeping.py)
     "cm_profile": DELETE,
     "cm_member": DELETE,
     "cm_request": DELETE,

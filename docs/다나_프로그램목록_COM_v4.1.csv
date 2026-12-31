@@ -32,6 +32,7 @@ SRV-COM-23,서버,모두의 방 · 또래 모임,"모임 종류 '모두', 14~19�
 SRV-COM-24,서버,오늘의 질문 · 불빛,"하루 하나 질문, 불빛 켜고 끄기, 밤 12시 지우기",신규,COM-3,dana/community/daily_card.py · first_questions.py · 0077 · scripts/seed_cm_questions.py,FR-COM-030,서버,답에 사람 수와 '나'만. 5명보다 적으면 수도 안 보냄
 SRV-COM-25,서버,먼저 겪은 분께 묻기,"앞둔 일 넷, 받을 사람 고르기, 7일 간격",신규,COM-3,dana/community/lived.py,FR-COM-032,서버,2단계부터. 알림은 COM-6
 SRV-COM-26,서버,운영 한 장,오늘 볼 것 · 하루 요약(숫자만) · 열 때 된 모임 · 이름 후보 · 지표 셋 · 단계 예약과 취소,신규,COM-5,dana/community/board.py · stage.py,FR-COM-012 · 022 · 028 · 029,서버,말의 내용을 간추리지 않음
+SRV-COM-27,서버,탈퇴한 사람의 글 남기기,"남길 것 고르기, 30일 뒤 새 번호 · 새 열쇠로 옮기기, 남은 글이 없으면 이름 지우기",신규,12/31,dana/community/keeping.py · 0082,FR-COM-026,서버,cm-1.1에 동의한 어른 모임만
 AND-COM-01,안드로이드,모임 알림 받기,"새 종류 받기, 병 이름 없는 글, 내 폰에서 보이는 이름",수정,COM-6,PushService.kt · 알림 채널,FR-COM-023,APK,APK 1회. 약 알람 코드는 안 건드림
 APP-CMN-COM-1,앱 공통,모임 통신,불러오기 · 5초 받기 · 다시 보내기 · 오류 글. 폰에 저장 안 함,신규,COM-2,src/api/community.ts · src/data/community.ts,FR-COM-026,OTA,
 APP-CMN-COM-2,앱 공통,병 목록,서버 목록 받기 · 마지막 목록 · 옛 12개 잇기 · 치료 상황과 큰 묶음(폰에만),신규,COM-2,src/data/conditionList.ts (conditions.ts 대신),FR-COM-011,OTA,새 목록이 비면 지금 12개로 보임
@@ -48,7 +49,7 @@ APP-OP7,화면,OP7 · OP7k,"병 칩 → 찾기와 나이대별 큰 묶음, ‹ �
 APP-OP7s,화면,OP7s · OP7n,병 이름 찾기 · 목록에 없을 때,신규,COM-2,src/screens/community/ConditionFind.tsx,FR-COM-011 · 028,OTA,적은 말은 서버로 안 감. 보내기를 켰을 때만 이름과 묶음
 APP-OP7q,화면,OP7q,지금 어떤 때인가요 · 치료 상황,신규,COM-2,src/screens/community/ConditionFind.tsx,FR-COM-011,OTA,이 폰에만
 APP-X7h,화면,X7h,직접 적는 칸 → 병 고르기,수정,COM-2,src/screens/Settings.tsx,FR-COM-011,OTA,
-APP-X7e,화면,X7e,초기화 안내에 모임 말 · 글 한 줄(모임에 들어간 사람만),수정,COM-5,src/screens/Reset.tsx,FR-COM-026,OTA,"그림은 그대로, 줄 하나"
+APP-X7e,화면,X7e,초기화 안내에 모임 말 · 글 한 줄(모임에 들어간 사람만). 12/31부터 남는다는 줄,수정,COM-5,src/screens/Reset.tsx,FR-COM-026,OTA,"그림은 그대로, 줄 하나"
 APP-CMD1,화면,CMD1,병 고르기 · 큰 묶음,신규,COM-2,src/screens/community/ConditionPick.tsx,FR-COM-011,OTA,
 APP-CMD2,화면,CMD2,병 고르기 · 병 이름,신규,COM-2,src/screens/community/ConditionPick.tsx,FR-COM-011,OTA,
 APP-CM1,화면,CM1 · CM1f,모임 찾기와 꽉 찼을 때,신규,COM-2,src/screens/community/Find.tsx,FR-COM-012 · 016,OTA,

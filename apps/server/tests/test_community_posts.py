@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from tests.test_admin_a0 import HOST, admin, token  # noqa: F401
 from tests.test_community import CM, _adult, _born, _code, _enter, _groups, _profile, _run
 from tests.test_community_entry import ALL, TEEN, _age
-from tests.test_community_talk import _in, _room, _said
+from tests.test_community_talk import _in, _old_words, _room, _said
 from tests.test_identity_idn1 import call, idn, link  # noqa: F401
 from tests.test_pair_rule import _invite
 from tests.test_people_sync import Phone, join
@@ -360,6 +360,7 @@ def test_leave_with_posts_and_erase(idn):  # noqa: ANN001, F811
     assert call(a, "GET", f"{CM}/groups/{gid}/room").json()["my_posts"] == 1
     assert call(a, "POST", f"{CM}/groups/{gid}/leave", {"posts": True}).status_code == 204
     assert _titles(_list(c, topic="visit")) == ["남의 글", "모두의 방 글"]
+    _old_words(a)
     _run(lambda s: erasing.hide(s, a.me, datetime.now(UTC)))
     assert _titles(_list(c, topic="visit")) == ["남의 글"]
     thread = call(c, "GET", f"{CM}/groups/{ALL}/posts/{mine}").json()["thread"]
