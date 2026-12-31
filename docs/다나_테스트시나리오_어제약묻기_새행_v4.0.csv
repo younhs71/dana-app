@@ -1,0 +1,8 @@
+﻿ID,화면(B4),묶음,유형,쓰는 사람,사전조건,입력·절차,기대 결과,요구사항,수행 방법,우선,결과,수행일,앱 판,증거 위치,결함 번호
+UT-C1y-01,C1y,어제 약 묻기,단위,환자,어제 22:00 약 기록 없음,대화방 열기 → 먹었어요 → 그대로 기록,어제 회차에 22:00 먹음으로 저장되고 물음이 사라짐,FR-LOG-001,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/yesterdayAsk.screen.test.tsx,
+UT-C1y-02,C1y,어제 약 묻기,단위,환자,같은 시각 두 처방 + 뒤 시각 약 기록 없음,안 먹었어요를 두 번,같은 시각은 한 번에 저장되고 이른 것부터 하나씩,FR-LOG-001,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/yesterdayAsk.screen.test.tsx,
+UT-C1y-03,C1y,어제 약 묻기,단위,환자,약 시각 뒤에 넣은 일정,다음 날 대화방 열기,묻지 않음,FR-LOG-001,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/yesterdayAsk.screen.test.tsx,
+UT-C1y-04,C1y,어제 약 묻기,단위,환자,어제 약과 오늘 약이 모두 답 없음,대화방 열기,어제 물음이 오늘 물음 위에 있음,FR-LOG-001,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/yesterdayAsk.screen.test.tsx,
+UT-C1y-05,C1y,어제 약 묻기,단위,보호자,환자 폰 없음 · 아이,보호자 방 열기,이름을 붙여 묻고 아이는 먹였어요,FR-LOG-001,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/yesterdayAsk.screen.test.tsx,
+UT-C1y-06,C1y,어제 약 묻기,단위,보호자,폰이 있는 어른 · 보기만 보호자,보호자 방 열기,묻지 않음,FR-LOG-001,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/yesterdayAsk.screen.test.tsx,
+IT-C1y-01,C1y,어제 약 묻기,통합,환자+보호자 · 두 폰,어제 저녁 약 기록 없음,환자 폰 대화방 열기 → 먹었어요 → 기록 → 보호자 폰 방 보기,환자 폰에 물음이 보이고 답하면 두 폰의 어제 자리에 남음,FR-LOG-001,실기기,상,미수행,,,,
