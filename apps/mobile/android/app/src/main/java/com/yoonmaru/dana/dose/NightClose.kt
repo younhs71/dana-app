@@ -87,7 +87,8 @@ class NightClose(private val d: DanaDb) {
             }
         }
         val body = d.db.query(
-            "SELECT (SELECT count(*) FROM symptom_record WHERE person_id = ? AND local_date = ? AND deleted_at IS NULL) + " +
+            "SELECT (SELECT count(*) FROM symptom_record " +
+                "WHERE person_id = ? AND local_date = ? AND deleted_at IS NULL) + " +
                 "(SELECT count(*) FROM no_symptom_day WHERE person_id = ? AND local_date = ? AND deleted_at IS NULL)",
             arrayOf(person, today.toString(), person, today.toString())
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
