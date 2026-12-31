@@ -186,6 +186,7 @@ describe('길게 누르기', () => {
     await tap('CM9-action-visit')
     expect(at()).toBe('CMG4q')
     const before = api.calls.length
+    expect(document.activeElement).not.toBe(document.querySelector('[data-testid="CMG4q-body"]')) // 화면명세 2.6: 누구의 진료인지 고르기가 먼저
     await type('CMG4q-body', '약 먹는 때를 바꿔도 되나요?')
     await tap('CMG4q-next')
     expect(at()).toBe('CMG4q') // 아직 누구인지 안 골랐다
@@ -243,6 +244,7 @@ describe('＋ · 이모티콘 · 오늘의 질문 · 불빛', () => {
     await tap('CMG5-next')
     expect(at()).toBe('CMG5')
     await tap('CMG5-pick-admit')
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="CMG5-text"]')) // 화면명세 2.6: 열리면 바로 커서
     await type('CMG5-text', '무엇을 챙겨 가면 좋을까요?')
     await tap('CMG5-next')
     await flush()

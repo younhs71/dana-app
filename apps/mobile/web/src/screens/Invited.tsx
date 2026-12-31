@@ -333,6 +333,7 @@ export function Received(props: {
             <p className="label">{inv.from} 님에게 보일 내 이름</p>
             <Field
               id="ogl-name"
+              autoFocus={!name}
               data-testid="OGL-name"
               aria-label="내 이름"
               className={name ? 'filled' : undefined}

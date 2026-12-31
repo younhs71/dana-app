@@ -22,6 +22,7 @@ describe('B3 새 약 등록', () => {
     renderWith(<MedNew onBack={vi.fn()} onDone={done} />, ctx, 'p1', 'p1')
     expect(screen.getByTestId('screen-MN1')).toBeTruthy()
     await tap('MN1-manual')
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="MNA1-name"]')) // 화면명세 2.6: 열리면 바로 커서
     fireEvent.change(screen.getByTestId('MNA1-name'), { target: { value: 'A약' } })
     expect(screen.queryByText('약 목록에서 찾은 후보')).toBeNull()
     await tap('MNA1-slot-morning')

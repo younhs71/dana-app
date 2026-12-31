@@ -163,6 +163,7 @@ function QuestionSheet(props: { person: string; row: Row | null; onClose: () => 
       <textarea
         className="field big"
         aria-label="의사에게 물어볼 것"
+        autoFocus={!row}
         rows={3}
         maxLength={200}
         placeholder="약을 늘린 뒤 낮에 졸려요"

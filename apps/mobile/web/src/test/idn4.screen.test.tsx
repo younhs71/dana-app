@@ -177,6 +177,7 @@ describe('F2 가족 초대', () => {
     await tap('F2-agree-share')
     expect(off('F2-kakao')).toBe(false)
     await tap('F2-chip-rel-직접 적기')
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="F2-rel-own"]')) // 화면명세 2.6: 열리면 바로 커서
     await tap('F2-kakao') // 눌러야 이유가 보임(희성님 12/27)
     expect(off('F2-kakao') && has('관계를 골라 주세요')).toBe(true)
     await type('F2-rel-own', '이모')
@@ -340,6 +341,7 @@ describe('인트로: 받은 초대', () => {
     expect(screen.getByTestId('OGM-chip-엄마').getAttribute('aria-pressed')).toBe('true')
     expect(has('바꿀 수 있어요')).toBe(true)
     expect(await consents(ctx)).toEqual(['account'])
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="OGM-name"]')) // 화면명세 2.6: 열리면 바로 커서
     await type('OGM-name', '서연')
     await tap('OGM-next')
     await waitFor(() => expect(at()).toBe('OG8'))

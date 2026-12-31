@@ -110,6 +110,7 @@ export function WritePost(props: { gid: string; writing: Writing; onBack: () => 
         제목
         <input
           id="cm-w-title"
+          autoFocus={!d.title}
           className="cm-text"
           data-testid={`${id}-title`}
           maxLength={TITLE_MAX}

@@ -18,6 +18,7 @@ export function AddressField(props: {
   onChange: (v: string) => void
   hint: string
   id: string
+  autoFocus?: boolean
 }) {
   return (
     <>
@@ -27,6 +28,7 @@ export function AddressField(props: {
         data-testid={props.id}
         aria-label={`${props.who}의 Google 주소`}
         className={props.value ? 'filled' : undefined}
+        autoFocus={props.autoFocus}
         type="email"
         inputMode="email"
         autoComplete="off"

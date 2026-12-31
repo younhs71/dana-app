@@ -5,7 +5,7 @@ import { dropRequest, loadRequests, sendRequest, type GroupRequest } from '../..
 import { useGroups, useMyConds } from '../../data/community/useGroups'
 import { sameCondition } from '../../data/conditionFind'
 import { CmHead, countLine, GroupRow, Note, NoticeCard, RowCard, SectionLabel } from '../../ui/community/parts'
-import { Screen } from '../../ui/kit'
+import { Screen, useFocusWhen } from '../../ui/kit'
 import { pageOf } from './ChatGroups'
 import { PickFoot } from './ConditionPick'
 import type { CmNav } from './pages'
@@ -29,6 +29,8 @@ export function RequestGroup(props: CmNav & { toList: () => void }) {
       .catch((e) => setWhy(errorText(e)))
   }, [])
   const needName = list !== null && !list.profile
+  // 병 이름을 먼저 넣어 둔 때만 첫 빈칸(모임에서 쓸 이름)으로. 적는 중에는 옮기지 않는다
+  useFocusWhen('cm-ask-nick', needName && typed === null && Boolean(name) && !nickname)
   const lack =
     name.length < 2
       ? '병 이름을 적어 주세요'
@@ -124,6 +126,7 @@ export function RequestGroup(props: CmNav & { toList: () => void }) {
         어떤 병 모임인가요
         <input
           id="cm-ask-name"
+          autoFocus={!name}
           data-testid="CM1r-name"
           maxLength={60}
           autoComplete="off"
