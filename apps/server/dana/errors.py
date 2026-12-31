@@ -146,6 +146,8 @@ ADMIN_APK_STATE = (409, "ADM0071", "지금 APK 판 상태에서는 할 수 없�
 SUPPORT_OFF = (404, "SUP0001", "도움·문의가 꺼져 있습니다(원격 스위치)")
 SUPPORT_NOT_FOUND = (404, "SUP0002", "없는 문의입니다")
 SUPPORT_PHOTO = (413, "SUP0003", "사진은 {photo_max}장까지, 한 장 {photo_mb}MB 이하(jpeg · png · webp)")
+SUPPORT_FILE = (413, "SUP0005", "한 번에 {file_max}개까지, 문서 {doc_mb}MB · 합계 {files_mb}MB 이하")
+SUPPORT_FILE_KIND = (422, "SUP0006", "받을 수 없는 파일이에요(pdf · hwp · hwpx · docx · xlsx · txt · csv)")
 SUPPORT_BODY = (422, "SUP0004", "글은 {body_max}자까지 쓸 수 있어요")
 # 같은 병 모임(COM-1, 명세 '오류 글'). 앞머리 COM은 공통이 쓰고 있어 CMU
 CM_CLOSED = (404, "CMU0001", "모임이 닫혀 있음")

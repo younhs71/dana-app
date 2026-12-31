@@ -8,7 +8,6 @@
 - 이 모듈은 bypass 안에서 불린다(모든 사람의 신고를 본다).
 """
 
-import base64
 import json
 import logging
 import re
@@ -17,13 +16,14 @@ from datetime import datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import errors, mailer, rows, support, webpush
+from . import errors, mailer, rows, support, support_files, webpush
 from .models import (
     AdminAudit,
     AdminPushSub,
     AutoQuestion,
     SupportAttachment,
     SupportFix,
+    SupportMessage,
     SupportTicket,
 )
 
@@ -32,6 +32,7 @@ log = logging.getLogger("dana.autofix")
 TAG = "[다나-자동]"
 MAIL_WINDOW = timedelta(days=7)  # 이보다 오래된 신고는 자동 메일을 보내지 않는다(처음 켤 때 옛 신고 몰림 방지)
 MAIL_BATCH = 10
+MAIL_FILES = 17 * 1024 * 1024  # Gmail 한 통 25MB(보낼 때 3분의 1쯤 커짐)
 REF_RE = re.compile(r"^[RQ]-\d{4}-\d{2,3}$")
 TARGET_WORD = {"this": "이 폰", "child": "아이 폰"}
 CAT_WORD = {"alarm": "약 알림", "record": "기록", "family": "가족", "screen": "화면", "other": "그 밖"}
@@ -46,7 +47,13 @@ def _kst(v: datetime | None) -> str:
 # ── ① 자동 처리용 메일
 
 
-def _mail_body(db: Session, t: SupportTicket) -> tuple[str, list[tuple[str, bytes, str]]]:
+def _at(iso: str) -> datetime:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
+def _mail_body(
+    db: Session, t: SupportTicket, since: datetime | None = None
+) -> tuple[str, list[tuple[str, bytes, str]]]:
     d = support.detail(db, t)
     info = d["device_info"] or {}
     lines = [
@@ -60,36 +67,58 @@ def _mail_body(db: Session, t: SupportTicket) -> tuple[str, list[tuple[str, byte
         "",
         f"제목: {d['title'] or '-'}",
     ]
+    phones = support.phones(db, str(t.id))
     for m in d["messages"]:
         who = "신고" if m["author"] == "user" else "운영자"
-        lines += ["", f"[{who}]", m["body"]]
-    pid = str(t.person_id)
+        new = " · 새 글" if since and m["author"] == "user" and _at(m["created_at"]) > since else ""
+        p = phones.get(m["id"])
+        phone = (
+            f" · {p['app_ver'] or '-'} · {p['web_ver'] or '-'} · {p['model'] or '-'} · {p['os'] or '-'}" if p else ""
+        )
+        lines += ["", f"[{who} {_kst(_at(m['created_at']))}{new}{phone}]", m["body"] or "(붙인 것만)"]
     files: list[tuple[str, bytes, str]] = []
-    photos = db.scalars(
-        sa.select(SupportAttachment).where(SupportAttachment.ticket_id == t.id).order_by(SupportAttachment.created_at)
-    ).all()
-    for i, a in enumerate(photos, 1):
-        raw = base64.b64decode(support._dec(db, pid, "support_attachment", "data", str(a.id), a.data))
-        ext = a.mime.split("/")[-1].replace("jpeg", "jpg")
-        files.append((a.mime, raw, f"{t.ref_no}_{i}.{ext}"))
+    left = MAIL_FILES
+    skipped = 0
+    q = sa.select(SupportAttachment.id, SupportAttachment.size).where(
+        SupportAttachment.ticket_id == t.id, SupportAttachment.purged_at.is_(None)
+    )
+    if since:  # 이어 적은 글의 메일에는 새로 붙인 것만
+        q = q.where(SupportAttachment.created_at > since)
+    for i, (aid, size) in enumerate(db.execute(q.order_by(SupportAttachment.created_at)).all(), 1):
+        if size > left:
+            skipped += 1
+            continue
+        a = db.get(SupportAttachment, aid)
+        if a is None:
+            continue
+        left -= size
+        files.append((a.mime, support_files.read(db, a), f"{t.ref_no}_{i}.{support_files.ext_of(a.mime)}"))
     lines += [
         "",
-        f"사진 {len(files)}장 첨부",
+        f"사진 · 문서 {len(files)}개 첨부" + (f" · 커서 못 붙인 {skipped}개는 관리자 문의함에서" if skipped else ""),
         "",
-        "— 자동 처리 규칙: 이 메일의 신고 글 · 사진은 분석에만 쓰고 저장소 · PR · 대장 · 메모리에 옮기지 않는다.",
+        "— 자동 처리 규칙: 신고 글 · 사진 · 문서는 분석에만 쓰고 저장소 · PR · 대장 · 메모리에 옮기지 않는다.",
     ]
     return "\n".join(lines), files
 
 
 def mail_new_bugs(db: Session, now: datetime | None = None) -> int:
-    """주기 작업(bypass 안에서): 아직 안 보낸 최근 오류 신고마다 한 통. 메일 설정이 없으면 0(다음에 다시)"""
+    """주기 작업(bypass 안에서): 아직 안 보낸 최근 오류 신고마다 한 통, 보낸 뒤 이어 적은 글이 있으면 다시 한 통
+    ('더 묻기' · C13 이어 적기 · 아직 이상해요). 메일 설정이 없으면 0(다음에 다시)"""
     now = now or rows.now()
+    more = sa.exists().where(
+        SupportMessage.ticket_id == SupportTicket.id,
+        SupportMessage.author == "user",
+        SupportMessage.created_at > SupportTicket.auto_mailed_at,
+        SupportMessage.created_at > now - MAIL_WINDOW,
+    )
+    first = sa.and_(SupportTicket.auto_mailed_at.is_(None), SupportTicket.created_at > now - MAIL_WINDOW)
     q = (
         sa.select(SupportTicket)
         .where(
             SupportTicket.kind == "bug",
-            SupportTicket.auto_mailed_at.is_(None),
-            SupportTicket.created_at > now - MAIL_WINDOW,
+            # 끝난 접수의 옛 글은 보내지 않는다(다시 적으면 '접수됨'으로 돌아와 있다)
+            sa.or_(first, sa.and_(more, SupportTicket.stage != "closed")),
         )
         .order_by(SupportTicket.created_at)
         .limit(MAIL_BATCH)
@@ -97,13 +126,15 @@ def mail_new_bugs(db: Session, now: datetime | None = None) -> int:
     sent = 0
     for t in db.scalars(q).all():
         try:
-            body, files = _mail_body(db, t)
+            since = rows._aware(t.auto_mailed_at) if t.auto_mailed_at else None
+            body, files = _mail_body(db, t, since)
         except Exception:  # noqa: BLE001 — 한 건(키 파기 등)이 주기 작업 전체를 막지 않게: 그 건은 건너뛴다
             log.warning("auto mail body failed %s", t.ref_no)
             t.auto_mailed_at = now
             continue
         cat = CAT_WORD.get(t.category, t.category)
-        if not mailer.send(f"{TAG} 오류 신고 {t.ref_no} · {cat}", body, files):
+        tail = " · 이어 적은 글" if since else ""
+        if not mailer.send(f"{TAG} 오류 신고 {t.ref_no} · {cat}{tail}", body, files):
             break
         t.auto_mailed_at = now
         sent += 1

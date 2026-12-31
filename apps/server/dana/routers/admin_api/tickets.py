@@ -6,15 +6,13 @@
 - 앱 상태는 내부 단계에서 대응표대로 정해지고, 바뀌면 주인 폰에 알림(F-04, 내용 없는 한 줄).
 """
 
-import base64
-
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ... import autofix, errors, support
+from ... import autofix, errors, support, support_files
 from ...access import bypass
 from ...code_word import Words
 from ...community import profile
@@ -108,19 +106,13 @@ def ticket(tid: str, admin: Admin = Depends(current_admin), db: Session = Depend
     with bypass(db):
         t = _get(db, tid)
         d = support.detail(db, t)
-        photos = [
-            str(x)
-            for x in db.scalars(
-                sa.select(SupportAttachment.id)
-                .where(SupportAttachment.ticket_id == tid)
-                .order_by(SupportAttachment.created_at)
-            )
-        ]
+        phones = support.phones(db, tid)
         out = _row(t, _group(db, t)) | {
             "title": d["title"],
             "target_device": d["target_device"],
-            "messages": d["messages"],
-            "photos": photos,
+            "messages": [{**m, "phone": phones.get(m["id"])} for m in d["messages"]],
+            "photos": [f["id"] for f in d["files"] if f["mime"] in support.PHOTO_MIMES and not f["purged"]],
+            "files": d["files"],
             "device_info": _info(db, d["device_info"]),
             "fixes": autofix.fixes_of(db, str(t.id)),
         }
@@ -135,12 +127,15 @@ def photo(tid: str, aid: str, admin: Admin = Depends(current_admin), db: Session
         a = db.get(SupportAttachment, aid)
         if a is None or str(a.ticket_id) != tid:
             raise errors.fail(errors.SUPPORT_NOT_FOUND)
-        raw = base64.b64decode(support._dec(db, str(a.person_id), "support_attachment", "data", aid, a.data))
+        raw = support_files.read(db, a)
         mime = a.mime
         ref = _get(db, tid).ref_no
-    record(db, admin, action="ticket_photo_view", target=ref, reason=f"사진 보기 {ref}", ok=True)
+    record(db, admin, action="ticket_photo_view", target=ref, reason=f"사진 · 문서 보기 {ref}", ok=True)
     db.commit()
-    return Response(raw, media_type=mime, headers={"Cache-Control": "no-store"})
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    if mime not in support.PHOTO_MIMES:  # 문서는 관리자 화면 안에서 열지 않고 내려받게
+        headers["Content-Disposition"] = f'attachment; filename="{ref}_{aid[:4]}.{support_files.ext_of(mime)}"'
+    return Response(raw, media_type=mime, headers=headers)
 
 
 class ReplyIn(BaseModel):

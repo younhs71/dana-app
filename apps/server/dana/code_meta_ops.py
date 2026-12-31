@@ -334,6 +334,7 @@ OPS: dict[str, tuple[str, str, Rows]] = {
             ("bot_time", "여남이 말풍선 시각"),
             ("elder_ui", "어르신 화면"),
             ("place_pick", "아픈 곳 고르기"),
+            ("report_room", "오류 접수 방"),
         ],
     ),
     "support_ticket.category": (

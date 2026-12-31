@@ -191,6 +191,11 @@ export function Composer(props: {
   plusOpen?: boolean
   onEmoticon?: () => void
   emoticonOpen?: boolean
+  /** ＋의 이름(기본 '더 보내기') */
+  plusLabel?: string
+  /** 글이 없어도 보낼 수 있음(붙인 것이 있을 때) */
+  canSend?: boolean
+  sendIcon?: 'send' | 'up'
 }) {
   const id = useTestId('composer')
   const label = props.placeholder ?? '메시지 적기'
@@ -199,7 +204,7 @@ export function Composer(props: {
       {props.onPlus && (
         <button
           className="cm-plus"
-          aria-label="더 보내기"
+          aria-label={props.plusLabel ?? '더 보내기'}
           aria-expanded={!!props.plusOpen}
           data-testid={`${id}-plus`}
           onClick={props.onPlus}
@@ -235,10 +240,10 @@ export function Composer(props: {
         aria-label="보내기"
         data-testid={`${id}-send`}
         aria-busy={props.busy || undefined}
-        disabled={props.busy || !props.value.trim()}
+        disabled={props.busy || !(props.canSend || props.value.trim())}
         onClick={props.onSend}
       >
-        <CmIcon name="send" />
+        <CmIcon name={props.sendIcon ?? 'send'} />
       </button>
     </div>
   )

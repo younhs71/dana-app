@@ -32,3 +32,6 @@ export const conditionPickOn = (): boolean => read('cond_pick') === true
 
 /** 같은 병 모임이 이 폰에 열렸는지. 끔이면 모임이라는 말이 어디에도 안 보인다 */
 export const communityOn = (): boolean => read('community') === true
+
+/** 대화 목록의 '오류 접수' 방(명세 v4.122)을 쓸지. 시험 가구에서 확인하기 전에는 끔. 도움 · 문의가 꺼지면 같이 닫힌다 */
+export const reportRoomOn = (): boolean => read('report_room') === true && read('support') !== false
