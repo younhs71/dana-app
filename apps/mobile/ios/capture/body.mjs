@@ -1,5 +1,6 @@
 // 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지.
 // 시뮬레이터의 진짜 앱(APP_START가 있으면 driver.mjs) 또는 맥 없이(desk.mjs). 시험 서버에만 쓴다. 사람은 하늘이, 약은 A약.
+import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -37,8 +38,8 @@ const core = (name, args = {}, plugin = 'DanaCore') =>
   )
 const rows = async (table) => (await core('dbSelect', { table })).out?.rows ?? []
 
-const tap = (id) => page.getByTestId(id).first().click()
-const button = (name) => page.getByRole('button', { name }).first().click()
+const tap = (id) => page.getByTestId(id).first().click({ timeout: 8000 })
+const button = (name) => page.getByRole('button', { name }).first().click({ timeout: 8000 })
 const JOIN = {
   O00: () => tap('O00-next'),
   O01: () => tap('O01-next'),
@@ -59,6 +60,16 @@ const JOIN = {
   OP5a: () => tap('OP5a-alone'),
   MN1: () => tap('MN1-manual'),
 }
+const MED = {
+  MNA1: () => wait(500),
+  MN31: () => tap('MN31-save'),
+  MN34: () => tap('MN34-save'),
+  MN7: () => tap('MN7-next'),
+  MN8: () => tap('MN8-agree'),
+  OP5a: () => tap('OP5a-alone'),
+  MN9: () => tap('MN9-home'),
+  O10: () => tap('O10-next'),
+}
 /** 화면마다 할 일을 하며 간다. 모르는 화면이면 멈추고 그 화면을 적는다 */
 async function walk(table, end) {
   for (let i = 0; i < 40; i++) {
@@ -67,7 +78,9 @@ async function walk(table, end) {
     if (!table[now]) {
       if (await until(async () => (await at()) !== now, 3000)) continue
       await shot(`stop-${now}`)
-      const ids = await page.evaluate(() => [...document.querySelectorAll('[data-testid]')].map((e) => e.dataset.testid).join(' '))
+      const ids = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid]')].map((e) => e.dataset.testid).join(' '),
+      )
       throw new Error(`모르는 화면 ${now}: ${ids}\n${(await words()).slice(0, 400)}`)
     }
     await table[now]()
@@ -81,7 +94,121 @@ try {
   const info = (await core('appInfo')).out
   check('다리가 답함', info?.bridge === 5 && info.native >= 1, JSON.stringify(info))
   check('폰 화면으로 앎', (await page.evaluate(() => window.Capacitor.getPlatform())) === 'ios')
-  await walk(JOIN, (s) => s === 'H1')
+  await walk(JOIN, (s) => s === 'MNA1')
+  await page.getByTestId('MNA1-name').first().fill('A약')
+  // 1시간 안쪽의 약이어야 바로 답할 수 있다: 지금부터 20~25분 뒤, 매일(밤 11시 40분 뒤에는 내일이 되어 이 시험이 안 맞는다)
+  const soon = await page.evaluate(() => {
+    const t = new Date(Math.ceil((Date.now() + 20 * 60_000) / 300_000) * 300_000)
+    return { half: t.getHours() < 12 ? 'am' : 'pm', h: t.getHours() % 12 || 12, m: t.getMinutes() }
+  })
+  await tap('MNA1-direct')
+  await tap('MN321a-add-time')
+  for (const id of [`TP1-오전 오후-${soon.half}`, `TP1-시-${soon.h}`, `TP1-분-${soon.m}`]) {
+    await page.evaluate((x) => document.querySelector(`[data-testid="${x}"]`).click(), id)
+    await wait(900) // 돌림판이 멈출 때까지
+  }
+  await shot('time')
+  await tap('TP1-ok')
+  await tap('MNA1-MN321a-ok')
+  await tap('MNA1-done')
+  await walk(MED, (s) => s === 'H1')
+  await until(async () => (await words()).includes('오늘 약 0/1'))
+  await shot('home')
+  const doses = async () => (await core('doses')).out.doses
+  const [dose] = await doses()
+  const inMin = (Date.parse(dose?.plannedAt) - Date.now()) / 60_000
+  check(
+    '가입 뒤 홈에 오늘 약 하나',
+    (await doses()).length === 1 && inMin > 10 && inMin < 30,
+    `${Math.round(inMin)}분 뒤`,
+  )
+  const sync = async () => (await core('syncNow')).out
+  check('동의 전 기록은 폰에만', (await sync())?.held > 0)
+
+  await tap('H1-paused')
+  await tap('X7s-agree')
+  await tap('X7-agree')
+  const sent = await until(async () => {
+    const r = await sync()
+    return r?.ok && !r.held && r
+  })
+  check('동의하면 모두 서버로', !!sent, JSON.stringify(sent))
+
+  for (let i = 0; i < 4 && (await at()) !== 'H1'; i++) {
+    await tap(`${await at()}-back`)
+    await wait(700)
+  }
+  await button('대화로 보기')
+  await wait(1500)
+  await shot('room')
+  await button('먹었어요')
+  await wait(600)
+  if ((await words()).includes('아직 시간 전이에요')) await button('적을게요')
+  await until(async () => (await doses())[0]?.status)
+  await wait(1000)
+  await shot('took')
+  check('먹었어요가 적힘', (await doses())[0]?.status === 'taken')
+  await sync()
+
+  const before = {
+    med: await rows('medication'),
+    taken: (await rows('dose_occurrence')).find((r) => r.status === 'taken')?.taken_at,
+  }
+  await relaunch()
+  check(
+    '다시 열면 가입 없이 바로',
+    (await until(async () => ['H1', 'C7', 'C1'].includes(await at()))) === true,
+    await at(),
+  )
+  await wait(1500)
+  await shot('again')
+  const after = {
+    med: await rows('medication'),
+    taken: (await rows('dose_occurrence')).find((r) => r.status === 'taken')?.taken_at,
+  }
+  check(
+    '약과 답이 그대로',
+    !!after.taken &&
+      JSON.stringify(after.med.map((m) => [m.id, m.name])) === JSON.stringify(before.med.map((m) => [m.id, m.name])) &&
+      after.taken === before.taken,
+    JSON.stringify((await doses())[0]),
+  )
+  if (phone) {
+    // 맥 없이는 못 보는 다리: 글자 읽기(Vision) · 사진 보관
+    const jpeg = await page.evaluate(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 500 })
+      const g = c.getContext('2d')
+      g.fillStyle = 'white'
+      g.fillRect(0, 0, 1200, 500)
+      g.fillStyle = 'black'
+      g.font = '72px sans-serif'
+      g.fillText('아침 저녁 식후 30분', 80, 180)
+      g.fillText('1회 1정 3일분', 80, 340)
+      return c.toDataURL('image/jpeg', 0.9).split(',')[1]
+    })
+    const read = await core('readImage', { jpeg })
+    const text = JSON.stringify(read.out?.lines ?? read)
+    check('약봉투 글자 읽기', /식후/.test(text) && /3일분/.test(text.replace(/\s/g, '')), text.slice(0, 300))
+    const kept = await core('photoKeep', { id: 'p1', recordId: 'r1', jpeg }, 'DanaMedia')
+    const list = await core('photos', {}, 'DanaMedia')
+    const got = await core('photoGet', { id: 'p1' }, 'DanaMedia')
+    check(
+      '사진은 앱 안에 남음',
+      list.out?.items?.length === 1 && got.out?.jpeg?.length > 1000,
+      JSON.stringify([kept, list]),
+    )
+    await core('photoDelete', { id: 'p1' }, 'DanaMedia')
+  }
+  if (process.env.SERVER_DB) {
+    const q =
+      "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);print(*[c.execute('select count(*) from '+t).fetchone()[0] for t in ('medication','dose_schedule','dose_occurrence')])"
+    const n = execFileSync('python3', ['-c', q, process.env.SERVER_DB]).toString().trim()
+    check(
+      '서버에도 약 · 일정 · 답이 있음',
+      n.split(' ').every((x) => +x > 0),
+      n,
+    )
+  }
 } catch (e) {
   check('끝까지 감', false, e.message)
   await shot('fail').catch(() => undefined)

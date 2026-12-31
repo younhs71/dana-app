@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 const { chromium } = createRequire(new URL('../../web/package.json', import.meta.url))('playwright')
 const { DESK_WEB, DESK_PHONE, DESK_SERVER } = process.env
+if (!DESK_WEB || !DESK_PHONE || !DESK_SERVER) throw new Error('DESK_WEB · DESK_PHONE · DESK_SERVER가 필요해요')
 const at = (path) => fileURLToPath(new URL(path, import.meta.url))
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 createServer((req, res) => {
@@ -28,9 +29,13 @@ const waiting = new Map()
 let seq = 0
 const start = () =>
   new Promise((ok) => {
-    phone = spawn(at('../DanaKit/.build/debug/DanaDesk'), [DESK_PHONE, DESK_SERVER, at('../../android/app/src/main/assets/db')], {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    })
+    phone = spawn(
+      at('../DanaKit/.build/debug/DanaDesk'),
+      [DESK_PHONE, DESK_SERVER, at('../../android/app/src/main/assets/db')],
+      {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      },
+    )
     createInterface({ input: phone.stdout }).on('line', (line) => {
       const got = JSON.parse(line)
       if (got.names) return ok(got.names)
@@ -45,7 +50,11 @@ const ask = (name, args) =>
   })
 
 const browser = await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 402, height: 874 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+const context = await browser.newContext({
+  viewport: { width: 402, height: 874 },
+  locale: 'ko-KR',
+  timezoneId: 'Asia/Seoul',
+})
 export const page = await context.newPage()
 const names = await start()
 await page.exposeFunction('__phone', ask)

@@ -47,7 +47,9 @@ createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   if (url.pathname === '/page.js') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-    return res.end(`window.__NOW__ = ${now}; window.__BODY__ = ${!!process.env.BODY};\n${PAGE}\n${inits.map((f) => `;(${f})()`).join('\n')}`)
+    return res.end(
+      `window.__NOW__ = ${now}; window.__BODY__ = ${!!process.env.BODY};\n${PAGE}\n${inits.map((f) => `;(${f})()`).join('\n')}`,
+    )
   }
   if (url.pathname === '/next') {
     const d = url.searchParams.get('doc')
