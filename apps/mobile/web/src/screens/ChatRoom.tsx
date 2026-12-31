@@ -20,6 +20,7 @@ import type { Dose, Row } from '../bridge/core'
 import { Face, MoodPic, Say } from '../ui/yeonami'
 import { isPlaceAsk } from '../data/places'
 import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
+import { useYesterdayAsk, YesterdayAsk } from './YesterdayAsk'
 import { PastDose, usePastDoses, useRoomOccurrences } from './PastDose'
 import { PauseSheet } from './Pause'
 import { CheerSheet } from './KidRoom'
@@ -208,6 +209,11 @@ export function ChatRoom(props: {
   const placeAsk = usePlaceAsks(
     app.person,
     app.person === app.me ? known && !elder : manages && !denied && (subjectKind !== 'own' || elderPhone),
+  )
+  // C1y 어제 안 적은 약: 본인 방, 또는 스스로 답하지 않는 사람을 챙기는 보호자 방(폰을 가진 어른은 본인 폰에서만)
+  const lateAsk = useYesterdayAsk(
+    app.person === app.me ? known && !elder : manages && !denied && (subjectKind !== 'own' || elderPhone),
+    nowMs(),
   )
   const buttonsOf = (m: Row): ScenarioButton[] => {
     const all = scenarioButtons(
@@ -482,7 +488,7 @@ export function ChatRoom(props: {
     // 그림이 늦게 그려져 높이가 바뀌는 때도 한 번 더
     const t = setTimeout(() => chatEnd.current?.scrollIntoView?.({ block: 'end' }), 120)
     return () => clearTimeout(t)
-  }, [lastMsg, doses.length, health])
+  }, [lastMsg, doses.length, health, lateAsk?.id])
   async function saveMemo(text = memo) {
     if (!text?.trim() || !room || !app.person) return
     await app.store.write('chat_message', {
@@ -780,6 +786,17 @@ export function ChatRoom(props: {
           </Say>
         ),
       })
+  if (lateAsk) {
+    // 맨 아래에 두되, 지금 답할 오늘 약 물음이 있으면 그 위에(아래 답 줄이 어제 것을 답하는 것으로 보이지 않게)
+    const open = doses.filter((d) => answerable(d, now)).map((d) => localToDate(d.plannedAt).getTime())
+    const start = localToDate(`${todayIso()}T00:00:00`).getTime()
+    items.push({
+      at: Math.max(start, Math.min(now, ...open.map((t) => t - 2))),
+      day: todayIso(),
+      key: `yesterday-${lateAsk.id}`,
+      node: <YesterdayAsk key={lateAsk.id} dose={lateAsk} />,
+    })
+  }
   items.sort((a, b) => a.at - b.at)
   // 어르신 방 [듣기]: 물음이 없으면 가족 · 여남이가 마지막에 한 말
   const lastSaid = [...msgs].reverse().find((m) => shown(m) && m.sender_id !== app.me && m.kind !== 'recorded_line')

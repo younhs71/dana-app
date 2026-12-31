@@ -660,11 +660,12 @@ export function TakenTimeSheet(props: {
   const cur = props.current ? new Date(String(props.current)) : null
   const start = cur && !Number.isNaN(cur.getTime()) ? cur : now
   const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const [pickKey, setPickKey] = useState<string>(cur ? 'direct' : 'now')
   const [direct, setDirect] = useState(hm(start))
   // '직접 ›' → TP1c 시각 고르기(지난 시각만). 예정일이 오늘이면 지금보다 뒤는 못 고름
   const [sheet, setSheet] = useState(false)
   const sameDay = planned.toDateString() === now.toDateString()
+  // 지난 날 약은 '지금'이 아니라 예정 시각에서 시작(그대로 저장하면 오늘 아침에 먹은 것으로 남는다)
+  const [pickKey, setPickKey] = useState<string>(cur ? 'direct' : sameDay ? 'now' : 'planned')
   const ago = (m: number) => new Date(now.getTime() - m * 60_000)
   const directDate = () => {
     const [h, m] = direct.split(':').map(Number)
