@@ -135,6 +135,10 @@ const locator = (c) => ({
   count: () => drive('count', c),
   click: (o) => drive('click', c, o?.timeout ?? 5000),
   fill: (v, o) => drive('fill', c, v, o?.timeout ?? 5000),
+  setInputFiles: (f) => {
+    const list = [f].flat().map((x) => ({ name: x.name, type: x.mimeType, b64: x.buffer.toString('base64') }))
+    return drive('files', c, list, 5000)
+  },
   waitFor: (o) => drive('wait', c, o?.timeout ?? 5000),
   scrollIntoViewIfNeeded: () => drive('view', c, 5000),
   boundingBox: () => drive('box', c, 5000),

@@ -119,6 +119,15 @@
       e.dispatchEvent(new Event('input', { bubbles: true }))
       e.dispatchEvent(new Event('change', { bubbles: true }))
     },
+    files: async (c, list, t) => {
+      const e = await one(c, t, () => true)
+      const box = new DataTransfer()
+      for (const { name, type, b64 } of list)
+        box.items.add(new File([Uint8Array.from(atob(b64), (x) => x.charCodeAt(0))], name, { type }))
+      e.files = box.files
+      e.dispatchEvent(new Event('input', { bubbles: true }))
+      e.dispatchEvent(new Event('change', { bubbles: true }))
+    },
     at: (x, y) => press(document.elementFromPoint(x, y) ?? document.body, x, y),
     key: (key) => {
       for (const t of ['keydown', 'keyup'])

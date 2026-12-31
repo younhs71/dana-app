@@ -1,0 +1,22 @@
+/* 아이폰 자리 맞춤(IOS-SHL-02, 명세 v4.124 2.1). html.ios는 아이폰 껍데기에서만 붙는다(ui/ios.ts) — 안드로이드에는 닿지 않는다 */
+
+/* 머리 줄: 제 높이는 그대로 두고 시계 · 카메라 자리만큼 위로 늘린다. 바탕색이 화면 맨 위까지 이어진다 */
+html.ios :is(.top, .cm-head, .intro-dots) {
+  box-sizing: content-box;
+  padding-top: env(safe-area-inset-top);
+}
+/* 머리 줄이 없는 화면과 옆 서랍 */
+html.ios :is(.screen:not(:has(.top, .cm-head, .intro-dots)), .lock-screen) {
+  padding-top: env(safe-area-inset-top);
+}
+html.ios .cm-drawer {
+  padding-top: calc(var(--s-4) + env(safe-area-inset-top));
+}
+/* 아래 탭에 가리지 않게 띄우던 자리도 가로줄만큼 더 */
+:where(html.ios) :where(.screen) {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+/* 카메라 맨 아래 글 */
+html.ios .mn-foot {
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
