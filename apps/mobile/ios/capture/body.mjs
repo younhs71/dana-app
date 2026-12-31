@@ -1,6 +1,7 @@
 // 아이폰 본체 시험: 빈 폰에서 가입 → 약 넣기 → 먹었어요 → 껐다 켜도 그대로인지, 서버에도 갔는지.
 // 시뮬레이터의 진짜 앱(APP_START가 있으면 driver.mjs) 또는 맥 없이(desk.mjs). 시험 서버에만 쓴다. 사람은 하늘이, 약은 A약.
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -189,15 +190,16 @@ try {
     const read = await core('readImage', { jpeg })
     const text = JSON.stringify(read.out?.lines ?? read)
     check('약봉투 글자 읽기', /식후/.test(text) && /3일분/.test(text.replace(/\s/g, '')), text.slice(0, 300))
-    const kept = await core('photoKeep', { id: 'p1', recordId: 'r1', jpeg }, 'DanaMedia')
+    const PHOTO = randomUUID()
+    const kept = await core('photoKeep', { id: PHOTO, recordId: randomUUID(), jpeg }, 'DanaMedia')
     const list = await core('photos', {}, 'DanaMedia')
-    const got = await core('photoGet', { id: 'p1' }, 'DanaMedia')
+    const got = await core('photoGet', { id: PHOTO }, 'DanaMedia')
     check(
       '사진은 앱 안에 남음',
       list.out?.items?.length === 1 && got.out?.jpeg?.length > 1000,
       JSON.stringify([kept, list]),
     )
-    await core('photoDelete', { id: 'p1' }, 'DanaMedia')
+    await core('photoDelete', { id: PHOTO }, 'DanaMedia')
   }
   if (process.env.SERVER_DB) {
     const q =
