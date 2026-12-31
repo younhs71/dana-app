@@ -59,8 +59,9 @@ describe('UT-C1-S7-01 기록 뒤 S7 말풍선', () => {
     await setup(at('11:41'))
     expect(screen.queryByText(/기록이 아직 없어요/)).toBeNull()
   })
-  it('기록 전에 온 말풍선은 그대로 남는다', async () => {
+  // R-1230-02(희성님 12/31): 적으면 먼저 온 소식도 치운다(옛 규칙 '기록 전에 온 말풍선은 남는다'를 대신함)
+  it('기록 전에 온 말풍선도 적고 나면 치운다', async () => {
     await setup(at('08:30'))
-    expect(screen.getByText(/기록이 아직 없어요/)).toBeTruthy()
+    expect(screen.queryByText(/기록이 아직 없어요/)).toBeNull()
   })
 })

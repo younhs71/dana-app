@@ -17,6 +17,8 @@ export interface Dose {
   quiet: boolean
   status: 'taken' | 'not_taken' | 'postponed' | 'no_record' | null
   movedAt: string | null
+  /** 화면에서만: 같은 시각이라 한 회차로 보이는 회차들(자기 포함, data/twins.ts) */
+  twins?: Dose[]
 }
 
 export type LocalKey =

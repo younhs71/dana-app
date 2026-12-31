@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../app/context'
 import { hhmm, localToDate } from '../app/time'
 import { todayIso } from '../data/store'
+import { joinDoses } from '../data/twins'
 import { supply } from '../data/supply'
 import type { Dose } from '../bridge/core'
 import { byPlanned, countDone, done, nextDose, slotName } from './Dose'
@@ -24,7 +25,7 @@ export function Everyone(props: { kind: 'home' | 'meds' }) {
       const out = []
       for (const p of app.persons) {
         const id = String(p.id)
-        const doses = await app.store.doses(today, id).catch(() => [] as Dose[])
+        const doses = joinDoses(await app.store.doses(today, id).catch(() => [] as Dose[]))
         const recs = await app.store.select('symptom_record', { person_id: id, local_date: today })
         const hard = recs.filter((r) => Number(r.severity) >= 4)
         const missing = doses.filter(

@@ -3,6 +3,7 @@ import { nameOf, useApp, useRows } from '../app/context'
 import { addDays, hhmm, localToDate, monthDay, sev } from '../app/time'
 import type { Dose } from '../bridge/core'
 import { todayIso } from '../data/store'
+import { answerAll } from '../data/twins'
 import { earlyMs, fillText } from '../data/settings'
 import { now as nowMs } from '../app/clock'
 import { countDone, done, dosesUnknown, slotName, todayState, useDoseLine, useDoses } from './Dose'
@@ -41,7 +42,7 @@ export function SelfFirstCard(props: { addMed: () => void; top?: ReactNode }) {
   }
   async function answer(a: 'taken' | 'not_taken') {
     if (!next) return
-    await app.store.answer(next.id, a, { personId: app.person ?? undefined })
+    await answerAll(app.store, next, a, { personId: app.person ?? undefined })
     app.bump()
   }
   // D-071: 모든 약 알림 쉬는 중이면 약이 없는 사람처럼 보이지 않게
