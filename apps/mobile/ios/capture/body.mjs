@@ -125,7 +125,7 @@ try {
   const sync = async () => (await core('syncNow')).out
   check('동의 전 기록은 폰에만', (await sync())?.held > 0)
 
-  await tap('H1-paused')
+  await button('동의하면 서버에')
   await tap('X7s-agree')
   await tap('X7-agree')
   const sent = await until(async () => {
