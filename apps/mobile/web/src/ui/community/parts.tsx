@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEdgeBack } from '../edgeBack'
+import { useGoBack } from '../back'
 import { useTestId } from '../kit'
 import { Avatar, type AvatarValue } from './Avatar'
 import { CmIcon, type CmIconName } from './icons'
@@ -25,7 +25,7 @@ export const personTag = (p: Pick<CmPerson, 'role' | 'age'>) => (p.age ? `${p.ag
 /** 머리: ‹ · 제목과 작은 줄 · 오른쪽. Screen의 head 자리에 둔다 */
 export function CmHead(props: { title: string; sub?: string; onBack: () => void; right?: ReactNode }) {
   const back = useTestId('back')
-  useEdgeBack(props.onBack)
+  useGoBack(props.onBack)
   return (
     <header className="cm-head">
       <button className="cm-tap" aria-label="뒤로" data-testid={back} onClick={props.onBack}>
