@@ -127,7 +127,7 @@
   flex-direction: column;
   padding: 14px var(--s-4);
   border-radius: var(--r-sheet);
-  background: var(--accent-soft);
+  background: var(--surface);
   color: var(--text);
 }
 .first-card .fc-head {
@@ -441,7 +441,7 @@
 .more-me {
   padding: var(--s-3);
   border-radius: var(--r-sheet);
-  background: var(--accent-soft);
+  background: var(--surface);
 }
 .more-me-top {
   display: flex;
@@ -463,7 +463,7 @@
 }
 .more-me-top .pill {
   flex: none;
-  background: var(--surface);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 .more-me-top small {
@@ -485,7 +485,7 @@
   padding: 0 4px;
   border: 0;
   border-radius: var(--r-md);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   font: inherit;
   font-size: var(--t-sm);

@@ -738,6 +738,8 @@ textarea.field {
   --fox: #b23a2a;
   --fox-fill: #d9a79c;
   --fox-soft: #f4e1dc;
+  --tab-raw: var(--seal);
+  --tab-soft-raw: var(--fox-soft);
   --plus-raw: var(--seal);
   --badge-raw: var(--seal);
   --heat-1: var(--fox-soft);
@@ -759,6 +761,8 @@ textarea.field {
   --fox: #3f8f47;
   --fox-fill: #8cc890;
   --fox-soft: #dcefd9;
+  --tab-raw: var(--seal);
+  --tab-soft-raw: var(--fox-soft);
   --plus-raw: var(--seal);
   --badge-raw: var(--seal);
   --heat-1: var(--fox-soft);
@@ -780,6 +784,8 @@ textarea.field {
   --fox: #2c82c0;
   --fox-fill: #86c0e8;
   --fox-soft: #d6e9f7;
+  --tab-raw: var(--seal);
+  --tab-soft-raw: var(--fox-soft);
   --plus-raw: var(--seal);
   --badge-raw: var(--seal);
   --heat-1: var(--fox-soft);
@@ -801,6 +807,8 @@ textarea.field {
   --fox: #8460c6;
   --fox-fill: #bda4e8;
   --fox-soft: #e7dcf7;
+  --tab-raw: var(--seal);
+  --tab-soft-raw: var(--fox-soft);
   --plus-raw: var(--seal);
   --badge-raw: var(--seal);
   --heat-1: var(--fox-soft);
@@ -822,6 +830,8 @@ textarea.field {
   --fox: #d04a6a;
   --fox-fill: #f3a0b4;
   --fox-soft: #fadde3;
+  --tab-raw: var(--seal);
+  --tab-soft-raw: var(--fox-soft);
   --plus-raw: var(--seal);
   --badge-raw: var(--seal);
   --heat-1: var(--fox-soft);
@@ -851,6 +861,8 @@ textarea.field {
   --danger-soft: #3b221d;
   --on-danger: #1b1612;
   --ok: #8fd1ad;
+  --tab: #f5a46a;
+  --tab-soft: #43301f;
   --plus: #f08a3c;
   --badge: #f5a46a;
   --on-plus: #1b1612;
