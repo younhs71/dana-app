@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto'
 
 const SERVER = process.env.SERVER ?? process.env.DESK_SERVER
+// 부를 때마다 새로 잇는다: 시험 서버는 5초 쉰 연결을 끊어서, 그 연결을 다시 쓰면 가끔 'fetch failed'가 난다
+const CLOSE = { Connection: 'close' }
 
 /** 화면 없는 상대 폰. mine: 새 폰 대신 이 폰의 열쇠로(아이폰이 쓰는 서버 답을 볼 때) */
 export async function other(mine) {
@@ -10,6 +12,7 @@ export async function other(mine) {
     const r = await fetch(SERVER + path, {
       method,
       headers: {
+        ...CLOSE,
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -63,6 +66,7 @@ export async function family({ page, core, rows, check, until, at, words, shot, 
   const reset = await fetch(`${SERVER}/v1/me/reset`, {
     method: 'POST',
     headers: {
+      ...CLOSE,
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
@@ -177,7 +181,7 @@ export async function family({ page, core, rows, check, until, at, words, shot, 
   await core('syncNow')
   const guardian = (await core('getToken')).out.token
   const who = await fetch(`${SERVER}/v1/me`, {
-    headers: { Authorization: `Bearer ${guardian}` },
+    headers: { ...CLOSE, Authorization: `Bearer ${guardian}` },
   }).then((r) => r.json())
   const seen = (await patient.get('/v1/sync/pull?since=0')).changes.filter((c) => c.table === 'dose_occurrence')
   check(
