@@ -216,6 +216,7 @@ def test_faq_read_and_feedback(family):  # noqa: ANN001
 
     now = datetime.now(UTC)
     with _session() as s:
+        s.execute(sa.delete(FaqItem))  # 처음 글(0086)을 비우고 이 시험의 두 줄만 본다
         s.add(
             FaqItem(
                 id="alarm-silent",
@@ -424,3 +425,10 @@ def test_files_purged_after_fixed_or_90_days(family):  # noqa: ANN001
     assert r.status_code == 404
     r = client.post("/internal/jobs/tick", headers={"X-Dana-Internal": SECRET})
     assert r.json()["support_files_purged"] == 0
+
+
+def test_faq_seed_0086(family):  # noqa: ANN001
+    """처음 글 16개가 게시된 채 앱에 간다(id는 시험 서버 씨앗 · 관리자 글과 겹치지 않게 base-)"""
+    items = family["mom"].c.get("/v1/faq", headers=family["mom"].h).json()["items"]
+    assert len(items) == 16 and all(x["id"].startswith("base-") and x["published"] for x in items)
+    assert {x["category"] for x in items} == {"start", "alarm", "record", "family", "child", "privacy"}

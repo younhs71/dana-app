@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from .. import knobs, people
 from ..config import settings
 from ..db import get_db
-from .download import BASE, in_kakao, is_iphone, kakao_notice
+from .download import BASE, UNBLOCK, in_kakao, is_iphone, kakao_notice
 
 router = APIRouter(include_in_schema=False)
 
@@ -43,7 +43,8 @@ OPEN = """<p>다나 앱이 있으면 바로 눌러 주세요.</p>
 {kakao}<h2 style="font-size:1.1rem;margin-top:2rem">앱이 아직 없어요</h2>
 <p>앱을 받아 설치한 뒤, 이 페이지로 돌아와 위의 <b>다나 앱에서 초대 열기</b>를 눌러 주세요.</p>
 <p style="text-align:center"><a href="/download/apk" style="{sub}">다나 앱 받기</a></p>
-{code}"""
+<h3 style="font-size:1rem;margin-top:1.5rem">설치를 눌러도 반응이 없을 때</h3>
+{unblock}{code}"""
 
 MAIN = (
     "display:block;padding:.9rem 1.6rem;border-radius:.7rem;background:#222;color:#fff;"
@@ -127,6 +128,7 @@ def invite_page(token: str, request: Request, db: Session = Depends(get_db)) -> 
             main=MAIN,
             sub=SUB,
             kakao=kakao,
+            unblock=UNBLOCK,
             code=knobs.fill(db, CODE).format(where=WHERE, code=html.escape(f"{code[:3]} {code[3:]}")),
         )
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
