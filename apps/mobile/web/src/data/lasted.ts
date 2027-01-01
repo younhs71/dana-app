@@ -1,29 +1,33 @@
 /**
- * 아픈 곳 기록의 '언제부터' · '얼마나 오래'(화면명세 v4.93 · 와이어프레임 B4 v4.98, D-1225-02).
+ * 아픈 곳 기록의 '언제부터' · '얼마나 오래'(화면명세 v4.149 · 와이어프레임 B4 v4.132, D-1225-02 · R-0101-02).
  * 저장은 duration_min(끝 − 시작, 분) 하나 — DB · 서버 변경 없음.
  */
 import { ampmLabel, fromMin } from '../app/timePick'
+import { todayIso } from '../app/time'
+import { dayOff } from './holidays'
+import { DEFAULT_LIFE_TIME } from './planner'
+import type { Row } from '../bridge/core'
 
 const MIN = 60_000
 /** 칩 '잠깐' = 5분 */
 export const SHORT_MIN = 5
 /** 칩 '직접 ›' */
 export const DIRECT = -2
+/** 칩 '하루 종일': 일어난 시각부터 지금까지. 오늘 기록에서만 고른다 */
+export const DAY = -3
 /** 모름(옛 기록 · 시간을 안 잰 기록): 아무 칩도 안 고른 상태 */
 export const UNKNOWN = -1
 
 /** 언제부터: 몇 분 전 */
 export const STARTED = [
   { value: 0, label: '지금' },
-  { value: 60, label: '1시간 전' },
   { value: 180, label: '3시간 전' },
   { value: 360, label: '6시간 전' },
 ]
 
-/** 얼마나 오래: 분 */
+/** 얼마나 오래: 분. 1시간은 '직접'에서(희성님 1/1 14:18) */
 export const LASTED = [
   { value: SHORT_MIN, label: '잠깐' },
-  { value: 60, label: '1시간' },
   { value: 180, label: '3시간' },
   { value: 360, label: '6시간' },
 ]
@@ -33,10 +37,34 @@ export const tooLong = (start: Date, min: number, now: Date) =>
   min > SHORT_MIN && start.getTime() + min * MIN > now.getTime()
 
 /**
- * 언제부터를 고르면 따라 옮겨지는 얼마나 오래(희성님 12/28): 1시간 전 → 1시간처럼 그때부터 지금까지.
+ * '하루 종일'의 시작: 일어난 시각을 따로 묻지 않으므로 생활 시간의 '아침 식전' 시각(쉬는 날은 주말 시각)으로 본다.
+ * 아직 그 시각 전(새벽)이면 어제의 그 시각
+ */
+export function wokeAt(life: Row[], now: Date): Date {
+  const row = life.find((l) => l.slot === 'before_breakfast' && !l.deleted_at)
+  const on = (back: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)
+    const rest = row?.weekend_time && dayOff(todayIso(d))
+    const at = String((rest ? row.weekend_time : row?.at_time) ?? DEFAULT_LIFE_TIME.before_breakfast)
+    const [h, m] = at.split(':').map(Number)
+    d.setHours(h, m, 0, 0)
+    return d
+  }
+  return on(0) < now ? on(0) : on(1)
+}
+
+/** '하루 종일' 아래 줄: '오전 7:30부터 7시간 57분 동안' */
+export function dayText(start: Date, now: Date): string {
+  const before = start.getDate() === now.getDate() ? '' : '어제 '
+  return `${before}${ampmLabel(clockOf(start))}부터 ${spanText(Math.max(1, minutesBetween(start, now)))} 동안`
+}
+
+/**
+ * 언제부터를 고르면 따라 옮겨지는 얼마나 오래(희성님 12/28): 3시간 전 → 3시간처럼 그때부터 지금까지.
  * 지금이면 '잠깐', 직접 고른 시각이면 지금(5분 칸)까지를 끝난 시각으로
  */
 export function lastedFor(ago: number, start: Date, now: Date): { min: number; end: Date | null } {
+  if (ago === DAY) return { min: DAY, end: null }
   if (ago !== DIRECT) return { min: LASTED.find((x) => x.value === ago)?.value ?? SHORT_MIN, end: null }
   const end = new Date(Math.floor(now.getTime() / (5 * MIN)) * 5 * MIN)
   return minutesBetween(start, end) < 1 ? { min: SHORT_MIN, end: null } : { min: DIRECT, end }
