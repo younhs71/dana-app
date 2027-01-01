@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { nameOf, useApp, useRows } from '../app/context'
-import { hhmm } from '../app/time'
 import { FACES, GuardianFace, myFace, type FaceId } from '../ui/faces'
 import { Screen } from '../ui/kit'
-import { nowDate } from '../app/clock'
-import { callTo, josa } from '../app/josa'
+import { josa } from '../app/josa'
 import { consentPause } from '../data/consentState'
 import { phoneMedia } from '../data/symptomMedia'
 import { PHOTO_MESSAGE, PhotoError, removePhoto, shrinkPhoto, uploadPhoto, usePhoto } from '../data/photos'
@@ -14,6 +12,7 @@ import { PHOTO_MESSAGE, PhotoError, removePhoto, shrinkPhoto, uploadPhoto, usePh
  * X7c 내 사진 · 캐릭터(B4 v4.69, 명세 v4.63 · 희성님 12/26 14:22) — 처음은 X7c 내 캐릭터(C-1 · B4 v4.5).
  * 맨 위 '내 사진' 칸: 사진 찍기 · 사진첩에서 · 빼기. 고른 사진은 256×256 · 30KB 이하로 줄여 [이걸로 할게요] 때 서버에 올린다.
  * 사진이 있으면 캐릭터보다 먼저 보인다. 캐릭터를 골라 저장하면 사진은 빠진다(서버에서도 지움).
+ * 맨 아래 예시 칸(응원 · 잘했어)은 진짜 응원처럼 보여 뺐다(R-0101-03, 희성님 1/1 13:50).
  * 남을 챙기지 않는 사람(환자)은 X7cs: 사진 칸만(캐릭터는 C-1대로 챙길 때만).
  */
 export function MyFace(props: { onBack: () => void }) {
@@ -208,32 +207,6 @@ export function MyFace(props: { onBack: () => void }) {
           </div>
         </>
       )}
-      <div className="card x7c-preview" data-testid={`${sid}-preview`}>
-        {shown ? (
-          <img className="pf-photo md" src={shown} alt="" />
-        ) : caring ? (
-          <GuardianFace face={face} size="md" />
-        ) : (
-          <span className="pf-letter md" aria-hidden>
-            {myName.slice(0, 1) || '나'}
-          </span>
-        )}
-        <div className="grow">
-          {caring ? (
-            <>
-              <b>{call}</b> · {hhmm(nowDate().toISOString())}
-              <br />
-              응원 · 잘했어{kid ? ` ${callTo(kid)}` : ''}!
-            </>
-          ) : (
-            <>
-              <b>{myName}</b>
-              <br />
-              환자
-            </>
-          )}
-        </div>
-      </div>
       <p className="sub">{caring ? '여남이는 앱 친구라 고를 수 없어요' : '캐릭터는 가족을 챙길 때 고를 수 있어요'}</p>
     </Screen>
   )
