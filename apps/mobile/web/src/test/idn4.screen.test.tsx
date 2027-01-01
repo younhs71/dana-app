@@ -433,7 +433,7 @@ describe('인트로: 가족 부르기', () => {
     await toOP5a()
     for (const id of ['OP5a-agree', 'OP5a-next']) await tap(id)
     await waitFor(() => expect(at()).toBe('OP11'))
-    expect(has('가족을 초대해요') && !has('약 알림')).toBe(true)
+    expect(has('가족(보호자)를 초대해요') && !has('약 알림')).toBe(true)
     await tap('OP11-chip-엄마')
     for (const id of ['OP11-agree-share', 'OP11-other']) await tap(id)
     expect(at()).toBe('F2g')

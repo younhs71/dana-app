@@ -1324,7 +1324,7 @@ export function Onboarding(props: {
               on={invited === 'new'}
               testid="new"
               title="제가 먼저 시작할게요"
-              sub="약을 등록한 뒤 가족을 초대해요"
+              sub="약을 등록한 뒤 가족(보호자)를 초대해요"
               onClick={() => setInvited('new')}
             />
           </Screen>
@@ -1355,7 +1355,9 @@ export function Onboarding(props: {
                   className="btn sub"
                   data-testid="OGW-share"
                   onClick={() =>
-                    void shareText(`다나 › 더보기 › 가족 초대에서 이 Google 주소로 저를 초대해 주세요\n${mail}`)
+                    void shareText(
+                      `다나 › 더보기 › 함께하는 가족 › 가족(보호자) 초대하기에서 이 Google 주소로 저를 초대해 주세요\n${mail}`,
+                    )
                   }
                 >
                   <LineIcon name="chat" />
@@ -1376,7 +1378,7 @@ export function Onboarding(props: {
               </div>
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 가족 초대</b>
+                <b>더보기 › 함께하는 가족 › 가족(보호자) 초대하기</b>
               </div>
             </div>
             {note()}
@@ -2018,8 +2020,8 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask q="가족을 초대해요" />
-            <p className="label">초대할 가족은 {isOther ? name : '나'}의 누구예요?</p>
+            <Ask q="가족(보호자)를 초대해요" />
+            <p className="label">초대할 가족(보호자)는 {isOther ? name : '나'}의 누구예요?</p>
             <Chips
               id="op11-rel"
               options={['엄마', '아빠', '배우자', '형제', '자녀', '기타'].map((v) => ({ value: v, label: v }))}

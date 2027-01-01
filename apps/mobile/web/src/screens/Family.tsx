@@ -80,7 +80,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; p
   const mine = app.person === app.me
   const title = family ? '가족(보호자) 초대' : '환자 초대'
   const rel = chip === '직접 적기' ? own.trim() : chip
-  const who = family ? rel || '가족' : name
+  const who = family ? rel || '가족(보호자)' : name
   const childPhone = !family && child
   // 다시 필요한 동의가 있으면 목록의 [모두 동의]가 ④까지 켠다. 목록이 바뀌면 다시 눌러야 한다
   const listed = revoked.join()
@@ -236,7 +236,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; p
         )}
         {family && (
           <>
-            <p className="label">초대할 가족은 {mine ? '나' : name}의 누구예요?</p>
+            <p className="label">초대할 가족(보호자)는 {mine ? '나' : name}의 누구예요?</p>
             <Chips
               id="f2-rel"
               name="rel"
@@ -524,8 +524,8 @@ export function InviteAccept(props: {
     >
       {link ? (
         <Ask
-          kicker="가족 초대"
-          q={open ? `${open.inv.from} 님이 초대했어요` : '가족이 보낸 초대예요'}
+          kicker="가족(보호자) 초대"
+          q={open ? `${open.inv.from} 님이 초대했어요` : '가족(보호자)가 보낸 초대예요'}
           why={
             open && (
               <>
@@ -568,7 +568,7 @@ export function InviteAccept(props: {
       )}
       {busy && (
         <p className="field-hint" data-testid="OGC-busy">
-          가족과 연결하는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
+          가족(보호자)와 연결하는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
         </p>
       )}
       {error && <FailNote text={error} />}

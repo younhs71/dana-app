@@ -136,7 +136,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     ]
     const links = [{ id: 'l', person_id: 'me', guardian_id: 'mom', guardian_name: '엄마', permission: 'manage' }]
     const f = profileFacts({ me: 'me', persons: [everybody[0]], everybody, links, guardianPhone: false })
-    expect(f.summary).toBe('민지 · 환자 · 가족 1명')
+    expect(f.summary).toBe('민지 · 환자 · 가족(보호자) 1명')
     expect(f.role).toBe('환자')
   })
 })
@@ -166,12 +166,12 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
     draw(ctx, me, me)
     await settle()
     expect(screen.getByText('가족(보호자)')).toBeTruthy()
-    expect(screen.getByText('아직 연결된 가족(보호자)이 없어요')).toBeTruthy()
+    expect(screen.getByText('아직 연결된 가족(보호자)가 없어요')).toBeTruthy()
     expect(screen.getByTestId('X7L-invite').textContent).toBe('＋ 가족(보호자) 초대하기')
     // 보기만 하고 나가는 길(희성님 12/26 05:02): 닫기 = 앞 화면
     fireEvent.click(screen.getByTestId('X7L-close'))
     await waitFor(() => expect(document.querySelector('[data-screen-id="X7L"]')).toBeNull())
-    expect(screen.getByRole('heading', { name: '함께하는 가족' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '함께하는 가족(보호자)' })).toBeTruthy()
   })
   it('UT-X7L-02 환자+보호자: 엄마(서연) 줄 · 첫 글자 · 가족 연결 끊기 → 연결이 지워짐', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')

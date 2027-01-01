@@ -18,7 +18,7 @@ export function ShareBox(props: { who: string; whose?: string; on: boolean; onTo
     <AgreeBox
       id="agree-share"
       testid="agree-share"
-      title={`${josa(props.who || '가족', '와')} ${props.whose ?? '내'} 기록을 같이 보는 데 동의해요`}
+      title={`${josa(props.who || '가족(보호자)', '와')} ${props.whose ?? '내'} 기록을 같이 보는 데 동의해요`}
       on={props.on}
       onToggle={props.onToggle}
     >
@@ -68,7 +68,7 @@ export function ConsentList(props: { who: string; kinds: string[]; on: boolean; 
       name: CONSENT_NAME[k],
       text: REVOKE_TEXT[k],
     })),
-    { key: 'guardian', name: `${josa(props.who || '가족', '와')} 기록 나누기`, text: share },
+    { key: 'guardian', name: `${josa(props.who || '가족(보호자)', '와')} 기록 나누기`, text: share },
   ]
   return (
     <>

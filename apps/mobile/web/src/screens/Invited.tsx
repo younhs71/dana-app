@@ -146,7 +146,7 @@ export function Received(props: {
     return (
       <TestScope id="OGA">
         <Screen id="OGA" className="intro" title="" onBack={props.onBack}>
-          <Ask kicker="가족 초대" q={`초대가 ${list.length}개 왔어요`} why="먼저 볼 초대를 골라 주세요" />
+          <Ask kicker="가족(보호자) 초대" q={`초대가 ${list.length}개 왔어요`} why="먼저 볼 초대를 골라 주세요" />
           {list.map((x) => (
             <Choice
               key={x.invite_id}
@@ -188,7 +188,7 @@ export function Received(props: {
             </>
           }
         >
-          <Ask kicker="가족 초대" q={`등록해 둔 ${josa(step.name, '와')} 같은 사람인가요?`} />
+          <Ask kicker="환자 초대" q={`등록해 둔 ${josa(step.name, '와')} 같은 사람인가요?`} />
           <Fail text={err} />
         </Screen>
       </TestScope>
@@ -297,7 +297,7 @@ export function Received(props: {
         }
       >
         <Ask
-          kicker="가족 초대"
+          kicker={patient ? '환자 초대' : '가족(보호자) 초대'}
           q={patient ? `${inv.from}님이 ${inv.person_name}님을 먼저 등록했어요` : `${inv.from} 님이 초대했어요`}
         />
         <div className="group" data-testid={`${id}-table`}>
@@ -316,7 +316,7 @@ export function Received(props: {
             <>
               <div className="kv wide">
                 <span>나를 부른 이름</span>
-                <b>{inv.relation || '가족'}</b>
+                <b>{inv.relation || '가족(보호자)'}</b>
               </div>
               <div className="kv wide">
                 <span>할 수 있는 일</span>
@@ -440,7 +440,7 @@ export function WaitConfirm(props: {
         }
       >
         <Ask
-          kicker="가족 초대"
+          kicker="가족(보호자) 초대"
           q={`${from || '가족'} 님이 확인하면 연결돼요`}
           why="연결되기 전에는 약과 기록이 보이지 않아요."
         />
@@ -571,7 +571,10 @@ export function AckSheet(props: {
   return (
     <TestScope id="ACK">
       <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={close}>
-        <Ask kicker="가족 초대" q={`${who} 님이 초대를 수락했어요. 맞나요?`} />
+        <Ask
+          kicker={sent.role === 'patient_phone' ? '환자 초대' : '가족(보호자) 초대'}
+          q={`${who} 님이 초대를 수락했어요. 맞나요?`}
+        />
         <div className="group">
           {sent.accepted_name && (
             <div className="kv wide">
@@ -594,7 +597,7 @@ export function AckSheet(props: {
           {sent.role === 'guardian_phone' && (
             <div className="kv wide">
               <span>관계</span>
-              <b>{sent.relation || '가족'}</b>
+              <b>{sent.relation || '가족(보호자)'}</b>
             </div>
           )}
         </div>

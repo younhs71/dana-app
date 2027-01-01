@@ -1020,7 +1020,7 @@ export function FamilyList(props: {
   return (
     <Screen
       id="X7L"
-      title="함께하는 가족"
+      title="함께하는 가족(보호자)"
       onBack={props.onBack}
       footer={
         <>
@@ -1098,15 +1098,15 @@ export function FamilyList(props: {
       {soleNames.length > 0 && (
         <p className="sub" id="sole-me">
           {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 연결을 끊을 수
-          없어요. 다른 가족을 초대해 &lsquo;대신 적기&rsquo;를 켜면 끊을 수 있어요. 더 챙기지 않을 거면 그 사람 정보 ›
-          기록 모두 지우기로 정리해요
+          없어요. 다른 가족(보호자)를 초대해 &lsquo;대신 적기&rsquo;를 켜면 끊을 수 있어요. 더 챙기지 않을 거면 그 사람
+          정보 › 기록 모두 지우기로 정리해요
         </p>
       )}
       {(selfView || others.length > 0) && (
         <>
           <p className="section">가족(보호자)</p>
           <div className="group">
-            {others.length === 0 && <p className="sub pad">아직 연결된 가족(보호자)이 없어요</p>}
+            {others.length === 0 && <p className="sub pad">아직 연결된 가족(보호자)가 없어요</p>}
             {others.map((l) => (
               <div key={l.id} className="row place-row" data-testid="X7L-family">
                 {/* B4 v4.69: 그 가족이 올린 사진, 없으면 이름 첫 글자 */}
@@ -1145,8 +1145,8 @@ export function FamilyList(props: {
             {selfView && moveLine}
             {cuttable.length > 0 &&
               line({
-                title: '가족 연결 끊기',
-                sub: '그 가족 폰에서 기록이 안 보여요',
+                title: '가족(보호자) 연결 끊기',
+                sub: '그 가족(보호자) 폰에서 기록이 안 보여요',
                 act: '끊기',
                 testid: 'X7L-cut',
                 onClick: () => startCut('remove'),
@@ -1156,7 +1156,8 @@ export function FamilyList(props: {
       )}
       {canWriteSwitch && managers <= 1 && others.some((l) => l.permission === 'manage') && (
         <p className="sub" id="last-manager">
-          대신 적는 가족이 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족의 대신 적기를 먼저 켜 주세요
+          대신 적는 가족(보호자)가 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족(보호자)의 대신 적기를
+          먼저 켜 주세요
         </p>
       )}
       {sent.length > 0 && (
@@ -1292,10 +1293,12 @@ export function FamilyList(props: {
                 : '켜면 대신 답하고 약 · 아픈 곳 · 일정도 고칠 수 있어요. 카드에 누가 대신 적었는지 남아요.'
               : ask.kind === 'leave'
                 ? '끊으면 이 폰에서 그 사람의 기록이 지워지고 알림도 오지 않아요. 다시 보려면 새 초대를 받아요.'
-                : '끊으면 그 가족 폰에서 이 기록이 지워지고 알림도 가지 않아요. 다시 같이 보려면 새로 초대해요.'}
+                : '끊으면 그 가족(보호자) 폰에서 이 기록이 지워지고 알림도 가지 않아요. 다시 같이 보려면 새로 초대해요.'}
           </p>
           {ask.kind !== 'leave' && toView && managers <= 1 && (
-            <p className="notice">대신 적는 가족이 이 한 명뿐이에요. 다른 가족의 대신 적기를 먼저 켜 주세요</p>
+            <p className="notice">
+              대신 적는 가족(보호자)가 이 한 명뿐이에요. 다른 가족(보호자)의 대신 적기를 먼저 켜 주세요
+            </p>
           )}
           {fail && <FailNote text={fail} />}
           <button className="btn primary" disabled={busy} onClick={run}>

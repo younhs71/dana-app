@@ -8,8 +8,8 @@ import { failMessage } from '../data/people'
 import { Field, Next, Sheet, TestScope } from './kit'
 import { AGREE_FIRST, agreeToShare } from './ShareConsent'
 
-/** 관계 칩에서 고른 말 → 부르는 말('기타'면 '가족') */
-export const callOf = (rel: string | null) => (rel && rel !== '기타' ? rel : '가족')
+/** 관계 칩에서 고른 말 → 부르는 말('기타'면 '가족(보호자)') */
+export const callOf = (rel: string | null) => (rel && rel !== '기타' ? rel : '가족(보호자)')
 
 /** F2 · OP11 · OF1 Google 주소 칸 */
 export function AddressField(props: {
