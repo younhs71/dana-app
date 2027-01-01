@@ -110,6 +110,7 @@ type Route =
         | 'pains'
         | 'calendar'
         | 'invite'
+        | 'invitePhone'
         | 'family'
         | 'prn'
     }
@@ -609,6 +610,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             <FamilyList
               onBack={back}
               invite={() => open({ name: 'invite' })}
+              connect={() => open({ name: 'invitePhone' })}
               join={() => open({ name: 'joinInvite', link: null })}
               move={(person, who) => open({ name: 'familyMove', person, who })}
               info={(who) => open({ name: 'info', who })}
@@ -684,8 +686,11 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
           return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} initial="cal" />
         case 'invite':
+        case 'invitePhone':
           return (
             <FamilyInvite
+              key={route.name}
+              patientPhone={route.name === 'invitePhone'}
               onBack={back}
               // 보낸 초대는 연결 관리(X7L)의 '수락 기다리는 중' 줄에서 본다
               onSent={() =>

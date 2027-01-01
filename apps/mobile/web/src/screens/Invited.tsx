@@ -12,14 +12,14 @@ import { setting } from '../data/settings'
 import { JoinConsent, SignUpButtons, useApple, useKakao } from '../ui/JoinConsent'
 import { AccountSheet } from './Account'
 import { Choice, Field, Next, Screen, Sheet, TestScope } from '../ui/kit'
-import { agreeToShare, ConsentList, ShareBox, useRevoked } from '../ui/ShareConsent'
+import { AGREE_FIRST, agreeToShare, ConsentList, ShareBox, useRevoked } from '../ui/ShareConsent'
 
 /**
  * 초대를 받은 쪽(Google 주소 OGA · 카카오톡 링크 · QR · 코드 OGL · XM · 기다림)과 보낸 쪽의 마지막 확인(ACK · XMC) — B4 v4.60.
  * 받은 쪽이 수락해도 보낸 쪽이 확인하기 전에는 아무 기록도 오지 않는다(서버가 막는다).
  */
 
-const ALERT_WORD: Record<AlertMode, string> = { missed: '약을 안 먹었을 때만', every: '매번', off: '받지 않음' }
+const ALERT_WORD: Record<AlertMode, string> = { missed: '약을 안 먹었을 때만', every: '약 시간마다', off: '받지 않음' }
 
 function inviteMessage(e: unknown): string {
   if (e instanceof InviteError) {
@@ -196,7 +196,7 @@ export function Received(props: {
   if (step.at === 'pick') {
     const mineTitle = patient ? '내 폰의 약 목록' : '내가 적은 약 목록'
     const theirTitle = patient ? `${josa(inv.from, '가')} 적은 약 목록` : `${inv.person_name} 폰의 약 목록`
-    const needShare = patient && pick === 'mine' // 내 기록을 가족과 나누게 되므로 ④를 여기서 받는다
+    const needShare = patient && pick === 'mine' // 내 기록을 가족과 나누게 되므로 동의를 여기서 받는다
     const box = (which: 'mine' | 'theirs', title: string, s: RecordSum) => (
       <Choice
         key={which}
@@ -221,7 +221,7 @@ export function Received(props: {
               <Next
                 label="이 목록으로 연결하기"
                 disabled={needShare && !agreed}
-                why={listed ? '모두 동의하면 켜져요' : '④에 동의해 주세요'}
+                why={listed ? '모두 동의하면 켜져요' : AGREE_FIRST}
                 focus={listed ? 'agree-all' : 'agree-share'}
                 onClick={async () => {
                   setErr('')

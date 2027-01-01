@@ -234,6 +234,16 @@ await branch('X3w·X3x', async () => {
   await shot('X3w')
   await page.getByTestId('X3w-lost').click()
   await shot('X3x')
+  // F2p(B4 v4.134): 환자 폰이 아직 연결되지 않았을 때만 연결 관리에 '하늘이 폰 연결하기'
+  await page.evaluate(() => {
+    window.__danaDemo.app.people.phoneInfo = async () => ({ linked: false, linkedAt: null, lastSeenAt: null })
+  })
+  for (let i = 0; i < 4 && !(await page.getByTestId('X1-family').count()); i++) await click('뒤로')
+  await page.getByTestId('X1-family').click()
+  await page.getByTestId('X7L-connect-go').scrollIntoViewIfNeeded()
+  await shot('X7Lc')
+  await page.getByTestId('X7L-connect-go').click()
+  await shot('F2p')
 })
 await branch('O03v·O03vx', async () => {
   await toMine()
@@ -359,6 +369,7 @@ await branch('F2·F2g·F2c', async () => {
   await click('더보기', true)
   await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
   await page.getByTestId('X7L-invite').click()
+  await page.getByTestId('F2-chip-rel-엄마').click()
   await page.getByTestId('F2-agree-share').click()
   await shot('F2')
   await page.getByTestId('F2-other').click()

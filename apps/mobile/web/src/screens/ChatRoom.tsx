@@ -115,6 +115,7 @@ export type ScenarioGo =
   | 'add'
   | 'prn'
   | 'invite'
+  | 'invitePhone'
   | 'info'
   | 'family'
   | 'kidSettings'
@@ -423,7 +424,7 @@ export function ChatRoom(props: {
             short: '아이 폰',
             label: `${String(subject?.display_name ?? '')} 폰 연결`,
             hint: '아이 폰에서 큰 버튼으로 답해요',
-            run: () => props.go('invite'),
+            run: () => props.go('invitePhone'),
           },
         ]
       : []),

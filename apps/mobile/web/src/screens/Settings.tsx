@@ -832,6 +832,8 @@ export function MyInfo(props: {
 export function FamilyList(props: {
   onBack: () => void
   invite: () => void
+  /** v4.151 아직 연결되지 않은 환자 본인 폰 연결(F2p) */
+  connect?: () => void
   join?: () => void
   /** 명세 v4.21 X3 '새 폰 연결해 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
   move?: (person: string, who: string) => void
@@ -895,7 +897,8 @@ export function FamilyList(props: {
   }, [])
   const [phone, setPhone] = useState<PhoneInfo | null>(null)
   useEffect(() => {
-    if (!app.person || subject?.phone_kind !== 'child') return
+    setPhone(null)
+    if (!app.person || app.person === app.me) return
     let live = true
     app.people
       .phoneInfo(app.person)
@@ -904,9 +907,12 @@ export function FamilyList(props: {
     return () => {
       live = false
     }
-  }, [app.people, app.person, subject?.phone_kind])
+  }, [app.people, app.person, app.me])
   // M2 '새 폰 연결해 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
   // 보호자 폰이면 챙기는 환자(본인 폰 · 아이 폰, 폰 없는 가상 환자는 빼고). 서버도 이어진 쌍만 받는다
+  const writes = mine.some((l) => l.person_id === app.person && !l.deleted_at && l.permission === 'manage')
+  // v4.151: 환자 폰이 아직 연결되지 않았으면 같은 자리에 '○○ 폰 연결하기', 연결되면 '새 폰 연결해 주기'
+  const connect = app.person !== app.me && writes && phone?.linked === false ? props.connect : undefined
   const moveTargets: { id: string; who: string }[] =
     app.person === app.me
       ? others.map((l) => ({
@@ -916,7 +922,7 @@ export function FamilyList(props: {
       : subject &&
           subject.phone_kind !== 'none' &&
           // 환자의 새 폰은 '대신 적기'가 켜진 보호자만 연결해 준다(명세 v4.116)
-          mine.some((l) => l.person_id === app.person && !l.deleted_at && l.permission === 'manage')
+          writes
         ? [{ id: String(app.person), who: nameOf(app.persons, app.person) }]
         : []
   const [pickMove, setPickMove] = useState(false)
@@ -972,7 +978,7 @@ export function FamilyList(props: {
         </>
       }
     >
-      {phone && (
+      {phone && subject?.phone_kind === 'child' && (
         // F8 아이 폰이 이어졌는지
         <div className="card soft" role="status">
           <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
@@ -1167,7 +1173,21 @@ export function FamilyList(props: {
           대신 적는 가족이 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족의 대신 적기를 먼저 켜 주세요
         </p>
       )}
-      {props.move && moveTargets.length > 0 && (
+      {connect && (
+        <div className="card row" data-testid="X7L-connect">
+          <span className="grow">
+            <strong>{nameOf(app.persons, app.person)} 폰 연결하기</strong>
+            <br />
+            <small className="sub">
+              {josa(nameOf(app.persons, app.person), '가')} 자기 폰에서 약 알림을 받고 기록해요
+            </small>
+          </span>
+          <button className="btn text" data-testid="X7L-connect-go" onClick={connect}>
+            연결
+          </button>
+        </div>
+      )}
+      {props.move && !connect && moveTargets.length > 0 && (
         // 명세 v4.21 X3 · B4 v4.17: 이전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
         <div className="card row" data-testid="X7L-move">
           <span className="grow">
@@ -1493,7 +1513,7 @@ function PersonAlerts(props: { person: string }) {
                 알림 받기
                 <small>
                   {level === 'every'
-                    ? '매번 · 약 시간마다 · 먹었을 때도'
+                    ? '약 시간마다 · 먹었을 때도'
                     : level === 'missed'
                       ? fill('약을 안 먹었을 때만 · 약 시각 {late_min}분 뒤')
                       : '안 받음 · 많이 아플 때는 아래에서'}
@@ -1510,7 +1530,7 @@ function PersonAlerts(props: { person: string }) {
                 onClick={() => pickLevel(level === 'every' ? 'missed' : 'every')}
               >
                 <span className="grow">
-                  매번 받기
+                  약 시간마다 받기
                   <small>약 시간마다 · 먹었을 때도</small>
                 </span>
                 <span className={level === 'every' ? 'switch on' : 'switch'} aria-hidden />

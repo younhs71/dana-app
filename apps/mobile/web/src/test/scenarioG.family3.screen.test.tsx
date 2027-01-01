@@ -59,6 +59,38 @@ describe('X3 가족', () => {
     )
     expect(await screen.findByText(/아직 연결되지 않았어요/)).toBeTruthy()
   })
+  it('UT-X7L-C01: 환자 폰이 연결 안 됐을 때만 [○○ 폰 연결하기], 연결되면 그 자리에 새 폰 연결해 주기', async () => {
+    const { ctx, me } = await selfCtx(1985, '엄마')
+    const kid = await kidOf(ctx)
+    const connect = vi.fn()
+    const draw = (linked: boolean | null) =>
+      rtl(
+        <AppProvider
+          store={ctx.store}
+          people={
+            {
+              ...memoryPeople(ctx.store, ctx.me),
+              phoneInfo: async () => (linked === null ? null : { linked, linkedAt: null, lastSeenAt: null }),
+            } as never
+          }
+          invites={ctx.invites}
+          me={me}
+          person={kid}
+        >
+          <FamilyList onBack={vi.fn()} invite={vi.fn()} connect={connect} move={vi.fn()} />
+        </AppProvider>,
+      )
+    for (const linked of [false, true, null]) {
+      const r = draw(linked)
+      await settle()
+      // 서버에 못 물으면(null) 지금처럼 새 폰 연결해 주기
+      expect(screen.queryAllByTestId('X7L-connect').length).toBe(linked === false ? 1 : 0)
+      expect(screen.queryAllByTestId('X7L-move').length).toBe(linked === false ? 0 : 1)
+      if (linked === false) await click(screen.getByTestId('X7L-connect-go'))
+      r.unmount()
+    }
+    expect(connect).toHaveBeenCalledTimes(1)
+  })
   it('UT-X3-03: 같이 보는 가족이 없으면 "아직 같이 보는 가족이 없어요"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     render(ctx, me, me)

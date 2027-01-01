@@ -38,7 +38,7 @@ describe('UT-RMN-01 방 이름 규칙', () => {
 })
 
 describe('UT-GRD-01 알림 받기 3수준 · 대신 적기 바꾸는 사람', () => {
-  it('on_time 켬 = 매번 · no_record만 = 약을 안 먹었을 때만 · 둘 다 끔 = 안 받음', () => {
+  it('on_time 켬 = 약 시간마다 · no_record만 = 약을 안 먹었을 때만 · 둘 다 끔 = 안 받음', () => {
     expect(
       alertLevel([
         { id: 'x', kind: 'on_time', enabled: true },
