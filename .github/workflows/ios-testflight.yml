@@ -1,0 +1,52 @@
+# CI-IOS-02 알람 시험 앱(apps/ios-alarmtest)을 TestFlight에 올린다. 다나 앱 · 서버 · 실제 기록은 건드리지 않는다
+# 손으로만, main에서만 돌린다: Actions → ios-testflight → Run workflow
+# GitHub Secrets: APPLE_TEAM_ID · ASC_KEY_ID · ASC_ISSUER_ID · ASC_KEY_P8(App Store Connect 팀 키, Admin). 배포 인증서는 애플이 보관하는 것을 쓴다
+name: ios-testflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+
+jobs:
+  alarmtest:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ios-alarmtest
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: 실제 기기용 빌드(서명은 올릴 때)
+        run: |
+          xcodebuild archive -project DanaAlarmTest.xcodeproj -scheme DanaAlarmTest -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/alarm.xcarchive" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -quiet
+      - name: 서명해서 TestFlight에 올리기
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          for name in TEAM KEY_ID ISSUER KEY; do [ -n "${!name}" ] || { echo "::error::비밀값이 비어 있어요: $name"; exit 1; }; done
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8")
+          OPTIONS="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$TEAM" "$OPTIONS"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$OPTIONS"
+          plutil -insert testFlightInternalTestingOnly -bool YES "$OPTIONS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/alarm.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$OPTIONS" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
