@@ -54,7 +54,7 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
       </TestScope>,
       { claim },
     )
-    expect(screen.getByText(/아이 폰은 보호자 폰 › 함께하는 가족에서 받아요/)).toBeTruthy()
+    expect(screen.getByText(/아이 폰은 보호자 폰 › 환자 연결에서 받아요/)).toBeTruthy()
     expect(screen.getByText('옮기기를 마칠 때까지 이전 폰은 그대로예요')).toBeTruthy()
     code('508317')
     fireEvent.click(screen.getByTestId('O03a-next'))

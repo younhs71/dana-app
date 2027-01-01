@@ -20,8 +20,10 @@ export function More(props: {
   lifeTime: () => void
   places: () => void
   records: () => void
-  /** 가족 · 연결 관리(X7L) */
+  /** 가족(보호자) 연결(X7L) */
   invite: () => void
+  /** 환자 연결(X7P) — 보호자 폰에만 */
+  patient?: () => void
   /** 급할 때 걸 번호(X7a) */
   phones?: () => void
   /** 가족 초대(바로 초대 화면) */
@@ -44,6 +46,9 @@ export function More(props: {
   const support = useSupportState()
   const news = useNotices()
   const facts = useProfileFacts()
+  const guardians = useRows('care_link', app.person ? { person_id: app.person } : null).filter(
+    (l) => l.guardian_id !== app.person && !l.deleted_at,
+  )
   if (app.persons.length >= 2 && props.people && props.personAlarm)
     return (
       <MoreMulti
@@ -90,7 +95,8 @@ export function More(props: {
     ...(props.recommend ? [{ icon: D.share, title: '앱 추천하기', testid: 'X1-recommend', go: props.recommend }] : []),
     ...(props.appInfo ? [{ icon: D.pin, title: '앱 정보', testid: 'X1-appinfo', go: props.appInfo }] : []),
   ]
-  const family = facts ? (facts.count ? `관리 · ${facts.count}명` : '초대하기') : ''
+  const family = guardians.length ? `관리 · ${guardians.length}명` : '초대하기'
+  const patient = facts?.count ? `관리 · ${facts.count}명` : '아직 없어요'
   return (
     <Screen id="X1" title="더보기" tabs>
       <PersonChips />
@@ -103,7 +109,10 @@ export function More(props: {
         <MoreTile icon="clipboard" title="진료 관리" sub="일정 · 진료 카드" go={props.visit} />
         <MoreTile icon="clock" title="약 먹는 시간" sub="아침 · 점심 · 저녁" go={props.lifeTime} />
         <MoreTile icon="bell" title="알림" sub="소리 · 조용히" go={props.alarm} />
-        <MoreTile icon="family" title="함께하는 가족" sub={family} testid="X1-family" go={props.invite} />
+        <MoreTile icon="family" title="가족 연결" sub={family} testid="X1-family" go={props.invite} />
+        {app.guardianPhone && props.patient && (
+          <MoreTile icon="family" title="환자 연결" sub={patient} testid="X1-patient" go={props.patient} />
+        )}
         <MoreTile icon="pin" title="아픈 곳 목록" sub="설정 · 중요 증상" go={props.places} />
       </div>
       <p className="section">설정과 도움</p>
@@ -349,7 +358,10 @@ function MoreMulti(
       testid: 'GM7-display',
     },
     // 명세 v4.24 GM7: '함께 보는 가족' → '연결 관리'(X7L)
-    { icon: D.people, title: '함께하는 가족(보호자)', sub: familySub, go: props.invite, testid: 'GM7-connections' },
+    ...(props.patient
+      ? [{ icon: D.people, title: '환자 연결', sub: name, go: props.patient, testid: 'GM7-patient' }]
+      : []),
+    { icon: D.people, title: '가족(보호자) 연결', sub: familySub, go: props.invite, testid: 'GM7-connections' },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]
   const common: Row3[] = [

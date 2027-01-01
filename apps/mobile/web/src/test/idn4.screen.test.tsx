@@ -135,7 +135,7 @@ describe('F2 가족 초대', () => {
     const onSent = vi.fn()
     renderWith(<FamilyInvite onBack={() => undefined} onSent={onSent} />, ctx, me, me)
     await waitFor(() => expect(at()).toBe('F2'))
-    if (rel) await tap('F2-chip-rel-엄마') // 미리 골라져 있지 않다(v4.151)
+    if (rel) await tap('F2-chip-rel-엄마') // 미리 골라져 있지 않다(v4.152)
     return { ...f, ctx, me, onSent }
   }
   /** F2 → '다른 방법'(F2g) */

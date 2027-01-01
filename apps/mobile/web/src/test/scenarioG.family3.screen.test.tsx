@@ -41,8 +41,8 @@ const inRow = (name: string, btn: string) => {
   const row = screen.getAllByText(new RegExp(name))[0].closest('.place-row') as HTMLElement
   return within(row).getByRole('button', { name: btn })
 }
-const render = (ctx: Ctx, me: string, person: string) =>
-  renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, person)
+const render = (ctx: Ctx, me: string, person: string, patient = false) =>
+  renderWith(<FamilyList patient={patient} onBack={vi.fn()} invite={vi.fn()} />, ctx, me, person)
 
 describe('X3 가족', () => {
   it('UT-X3-02: 아이 폰이 안 이어졌으면 "· 아직 연결되지 않았어요"', async () => {
@@ -54,7 +54,7 @@ describe('X3 가족', () => {
     }
     rtl(
       <AppProvider store={ctx.store} people={people as never} invites={ctx.invites} me={me} person={kid}>
-        <FamilyList onBack={vi.fn()} invite={vi.fn()} />
+        <FamilyList patient onBack={vi.fn()} invite={vi.fn()} />
       </AppProvider>,
     )
     expect(await screen.findByText(/아직 연결되지 않았어요/)).toBeTruthy()
@@ -77,7 +77,7 @@ describe('X3 가족', () => {
           me={me}
           person={kid}
         >
-          <FamilyList onBack={vi.fn()} invite={vi.fn()} connect={connect} move={vi.fn()} />
+          <FamilyList patient onBack={vi.fn()} invite={vi.fn()} connect={connect} move={vi.fn()} />
         </AppProvider>,
       )
     for (const linked of [false, true, null]) {
@@ -138,7 +138,7 @@ describe('X3 가족', () => {
   it('UT-X3-08: 환자 연결 끊기 → 연결이 지워지고 보던 사람이 나로 바뀜', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     const kid = await kidOf(ctx, [{ name: '아빠', permission: 'manage' }])
-    render(ctx, me, kid)
+    render(ctx, me, kid, true)
     await settle()
     await click(screen.getByTestId('X7L-leave-go'))
     expect(screen.getByText('하늘과 연결을 끊을까요?')).toBeTruthy()
@@ -185,24 +185,34 @@ describe('X3 가족', () => {
         phoneInfo: async () => ({ linked, linkedAt: null, lastSeenAt: null }),
         patientPhone: async () => linked,
       }
-      rtl(
-        <AppProvider
-          store={ctx.store}
-          people={people as never}
-          invites={ctx.invites}
-          me={who === '환자' ? kid : me}
-          person={kid}
-        >
-          <FamilyList onBack={vi.fn()} invite={vi.fn()} connect={vi.fn()} join={vi.fn()} />
-        </AppProvider>,
-      )
+      const draw = (patient: boolean) =>
+        rtl(
+          <AppProvider
+            store={ctx.store}
+            people={people as never}
+            invites={ctx.invites}
+            me={who === '환자' ? kid : me}
+            person={kid}
+          >
+            <FamilyList patient={patient} onBack={vi.fn()} invite={vi.fn()} connect={vi.fn()} join={vi.fn()} />
+          </AppProvider>,
+        )
+      const family = draw(false)
       await settle()
-      expect(screen.queryAllByTestId('X7L-connect').length).toBe(p ? 1 : 0)
+      expect(screen.queryByTestId('X7L-connect')).toBeNull()
+      expect(screen.queryByTestId('X7L-leave')).toBeNull()
       expect(screen.queryAllByTestId('X7L-invite').length).toBe(f ? 1 : 0)
       expect(screen.queryAllByTestId('X7L-patient-invites').length).toBe(f ? 0 : 1)
       if (f) expect(screen.getByTestId('X7L-invite').textContent).toBe('＋ 가족(보호자) 추가로 초대하기')
-      expect(screen.queryAllByTestId('X7L-leave').length).toBe(who === '환자' ? 0 : 1)
       expect(screen.queryByTestId('X7L-join')).toBeNull()
+      family.unmount()
+      if (who === '환자') return // 환자 폰에는 환자 연결 줄이 없다
+      draw(true)
+      await settle()
+      expect(screen.queryAllByTestId('X7L-connect').length).toBe(p ? 1 : 0)
+      expect(screen.queryByTestId('X7L-invite')).toBeNull()
+      expect(screen.queryByTestId('X7L-family')).toBeNull()
+      expect(screen.getByTestId('X7L-leave')).toBeTruthy()
     },
   )
 })

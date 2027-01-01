@@ -489,7 +489,7 @@ def test_admin_household_shows_masked_account_and_invite(idn, admin):  # noqa: A
     assert {p["account"] for p in seen()["people"]} == {"ha***@example.com", "se***@example.com"}
 
 
-# ── 누가 초대하나(명세 v4.151) ────────────────────────────────────────────────
+# ── 누가 초대하나(명세 v4.152) ────────────────────────────────────────────────
 
 
 def _both_ways(p: Phone, pid: str, status: int) -> list[dict]:

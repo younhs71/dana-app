@@ -28,6 +28,7 @@ const more = () => (
     places={noop}
     records={noop}
     invite={noop}
+    patient={noop}
     visit={noop}
     alarm={noop}
     info={noop}
@@ -81,6 +82,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     expect(screen.getByTestId('X7p-head-role').textContent).toBe('환자')
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 방')
     expect(within(screen.getByTestId('X1-family')).getByText('초대하기')).toBeTruthy()
+    expect(screen.queryByTestId('X1-patient')).toBeNull()
     // 캐릭터가 없으면 이름 첫 글자. B4 v4.69: 환자도 '내 사진 · 캐릭터' 줄(사진만 올림, 캐릭터는 C-1대로)
     expect(screen.getByTestId('X7p-head').textContent).toContain('민')
     expect(screen.getByTestId('X7p-face').textContent).toContain('가족 폰에도 보여요 · 아직 없어요')
@@ -101,6 +103,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     await waitFor(() => expect(screen.getByTestId('X7p-head-role').textContent).toBe('보호자'))
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('하늘이 방')
     expect(within(screen.getByTestId('X1-family')).getByText('관리 · 1명')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-patient')).getByText('관리 · 1명')).toBeTruthy()
     expect(screen.queryByTestId('X7p-cond')).toBeNull()
     expect(screen.getByTestId('X7p-face')).toBeTruthy()
   })
@@ -159,8 +162,8 @@ describe('UT-X1 더보기 프로필 카드(희성님 1/1 확정)', () => {
 })
 
 describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
-  const draw = (ctx: Ctx, me: string, person: string, info = vi.fn()) =>
-    renderWith(<FamilyList onBack={noop} invite={noop} info={info} />, ctx, me, person)
+  const draw = (ctx: Ctx, me: string, person: string, info = vi.fn(), patient = false) =>
+    renderWith(<FamilyList patient={patient} onBack={noop} invite={noop} info={info} />, ctx, me, person)
   it('UT-X7L-01 환자 혼자: 가족(보호자) · 아직 없어요 · 아래 + 가족(보호자) 초대하기', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     draw(ctx, me, me)
@@ -171,7 +174,7 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
     // 보기만 하고 나가는 길(희성님 12/26 05:02): 닫기 = 앞 화면
     fireEvent.click(screen.getByTestId('X7L-close'))
     await waitFor(() => expect(document.querySelector('[data-screen-id="X7L"]')).toBeNull())
-    expect(screen.getByRole('heading', { name: '함께하는 가족(보호자)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '가족(보호자) 연결' })).toBeTruthy()
   })
   it('UT-X7L-02 환자+보호자: 엄마(서연) 줄 · 첫 글자 · 가족 연결 끊기 → 연결이 지워짐', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
@@ -192,7 +195,7 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
   it('UT-X7L-03 보호자만: 환자 · 환자 연결 끊기(혼자라 꺼짐) · 하늘이 이름 바꾸기 → X7', async () => {
     const { ctx, me, kid } = await guardianOnly()
     const info = vi.fn()
-    draw(ctx, me, kid, info)
+    draw(ctx, me, kid, info, true)
     await waitFor(() => expect(screen.getByText('환자')).toBeTruthy())
     await waitFor(() => expect((screen.getByTestId('X7L-leave-go') as HTMLButtonElement).disabled).toBe(true))
     await click(within(screen.getByText('하늘이 이름 바꾸기').closest('.row') as HTMLElement).getByRole('button'))
@@ -275,6 +278,6 @@ describe('UT-X1-V23 더보기 묶음', () => {
     renderWith(more(), ctx, me, me)
     await settle()
     const names = [...document.querySelectorAll('.more-grid strong')].map((e) => e.textContent)
-    expect(names).toEqual(['지난 기록', '진료 관리', '약 먹는 시간', '알림', '함께하는 가족', '아픈 곳 목록'])
+    expect(names).toEqual(['지난 기록', '진료 관리', '약 먹는 시간', '알림', '가족 연결', '아픈 곳 목록'])
   })
 })

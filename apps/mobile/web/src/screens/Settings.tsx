@@ -832,8 +832,10 @@ export function MyInfo(props: {
  */
 export function FamilyList(props: {
   onBack: () => void
+  /** 환자 연결(X7P, 보호자 폰). 없으면 가족(보호자) 연결(X7L) — 희성님 1/1 15:37 둘로 나눔 */
+  patient?: boolean
   invite: () => void
-  /** v4.151 아직 연결되지 않은 환자 본인 폰 연결(F2p) */
+  /** v4.152 아직 연결되지 않은 환자 본인 폰 연결(F2p) */
   connect?: () => void
   join?: () => void
   /** 명세 v4.21 X3 '새 폰 연결해 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
@@ -911,7 +913,7 @@ export function FamilyList(props: {
   // M2 '새 폰 연결해 주기': 이 폰과 바로 이어진 가족 중 폰이 있는 사람 — 환자 폰이면 보호자들,
   // 보호자 폰이면 챙기는 환자(본인 폰 · 아이 폰, 폰 없는 가상 환자는 빼고). 서버도 이어진 쌍만 받는다
   const writes = mine.some((l) => l.person_id === app.person && !l.deleted_at && l.permission === 'manage')
-  // v4.151: 환자 폰이 아직 연결되지 않았으면 같은 자리에 '○○ 폰 연결하기', 연결되면 '새 폰 연결해 주기'
+  // v4.152: 환자 폰이 아직 연결되지 않았으면 같은 자리에 '○○ 폰 연결하기', 연결되면 '새 폰 연결해 주기'
   const connect = app.person !== app.me && writes && phone?.linked === false ? props.connect : undefined
   const canInvite = useCanInvite()
   const moveTargets: { id: string; who: string }[] =
@@ -933,7 +935,9 @@ export function FamilyList(props: {
   const selfView = app.person === app.me
   // IDN-4: 내가 보낸 Google 주소 초대(수락 기다리는 중 · 확인할 것) + 초대 앞의 가입(AC1)
   const { box, reload } = useInbox()
-  const sent = box.sent.filter((x) => x.person_id === app.person)
+  const sent = box.sent.filter(
+    (x) => x.person_id === app.person && (x.role === 'patient_phone') === Boolean(props.patient),
+  )
   const [ackOf, setAckOf] = useState<Sent | null>(null)
   const [inviteFail, setInviteFail] = useState('')
   /** 새 링크를 만들어 공유 창으로. 앞에 보낸 링크는 못 쓴다 */
@@ -958,7 +962,7 @@ export function FamilyList(props: {
     subject?.phone_kind !== 'child'
   const label = (l: Row) => (String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id))
   const patient = nameOf(app.persons, app.person)
-  // v4.151(희성님 1/1 14:53): 끊기는 줄마다 두지 않고 메뉴 하나씩 — 가족 연결 끊기 · 환자 연결 끊기
+  // v4.152(희성님 1/1 14:53): 끊기는 줄마다 두지 않고 메뉴 하나씩 — 가족 연결 끊기 · 환자 연결 끊기
   const cuttable = canManage ? others.filter((l) => l.guardian_id !== app.me) : []
   const [pickCut, setPickCut] = useState<'remove' | 'leave' | null>(null)
   const startCut = (kind: 'remove' | 'leave') => {
@@ -1019,17 +1023,17 @@ export function FamilyList(props: {
             : '폰 연결됨'
   return (
     <Screen
-      id="X7L"
-      title="함께하는 가족(보호자)"
+      id={props.patient ? 'X7P' : 'X7L'}
+      title={props.patient ? '환자 연결' : '가족(보호자) 연결'}
       onBack={props.onBack}
       footer={
         <>
-          {connect && (
+          {props.patient && connect && (
             <button className="btn primary" data-testid="X7L-connect" onClick={connect}>
               ＋ 환자 초대하기
             </button>
           )}
-          {canInvite && (
+          {!props.patient && canInvite && (
             <button
               className="btn primary"
               data-testid="X7L-invite"
@@ -1038,7 +1042,7 @@ export function FamilyList(props: {
               ＋ 가족(보호자) {others.length > 0 ? '추가로 ' : ''}초대하기
             </button>
           )}
-          {canInvite === false && (
+          {!props.patient && canInvite === false && (
             <p className="foot-note" data-testid="X7L-patient-invites">
               가족(보호자) 초대는 {patient} 폰에서 해요
             </p>
@@ -1050,7 +1054,8 @@ export function FamilyList(props: {
         </>
       }
     >
-      {cared.length > 0 && (
+      {props.patient && cared.length === 0 && <p className="sub">연결된 환자가 없어요</p>}
+      {props.patient && cared.length > 0 && (
         <>
           <p className="section">환자</p>
           <div className="group">
@@ -1095,14 +1100,14 @@ export function FamilyList(props: {
           </div>
         </>
       )}
-      {soleNames.length > 0 && (
+      {props.patient && soleNames.length > 0 && (
         <p className="sub" id="sole-me">
           {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 연결을 끊을 수
           없어요. 다른 가족(보호자)를 초대해 &lsquo;대신 적기&rsquo;를 켜면 끊을 수 있어요. 더 챙기지 않을 거면 그 사람
           정보 › 기록 모두 지우기로 정리해요
         </p>
       )}
-      {(selfView || others.length > 0) && (
+      {!props.patient && (
         <>
           <p className="section">가족(보호자)</p>
           <div className="group">
@@ -1154,7 +1159,7 @@ export function FamilyList(props: {
           </div>
         </>
       )}
-      {canWriteSwitch && managers <= 1 && others.some((l) => l.permission === 'manage') && (
+      {!props.patient && canWriteSwitch && managers <= 1 && others.some((l) => l.permission === 'manage') && (
         <p className="sub" id="last-manager">
           대신 적는 가족(보호자)가 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족(보호자)의 대신 적기를
           먼저 켜 주세요
@@ -1269,8 +1274,8 @@ export function FamilyList(props: {
           ))}
         </Sheet>
       )}
-      {props.join && others.length === 0 && cared.length === 0 && (
-        // D-100: 가입된 폰도 가족이 보낸 초대(6자리 코드)를 받아 새 사람과 이어진다. 이미 이어진 폰에는 안 보임(v4.151)
+      {props.join && cared.length === 0 && (props.patient || others.length === 0) && (
+        // D-100: 가입된 폰도 가족이 보낸 초대(6자리 코드)를 받아 새 사람과 이어진다. 이미 이어진 폰에는 안 보임(v4.152)
         <button className="btn text" data-testid="X7L-join" onClick={props.join}>
           받은 초대 코드 넣기 ›
         </button>

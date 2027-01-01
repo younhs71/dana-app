@@ -498,7 +498,7 @@ export function memorySupport(opts: { enabled?: boolean } = {}): Support & {
       category: 'child',
       question: '아이 폰은 어떻게 잇나요?',
       answer:
-        "더보기 › 함께하는 가족 › 환자 초대하기에서 6자리 코드를 만들고, 아이 폰에서 '초대를 받았어요'를 골라 그 코드를 넣어요.",
+        "더보기 › 환자 연결 › 환자 초대하기에서 6자리 코드를 만들고, 아이 폰에서 '초대를 받았어요'를 골라 그 코드를 넣어요.",
       order: 1,
     },
     {

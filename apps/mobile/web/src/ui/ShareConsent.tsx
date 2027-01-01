@@ -11,7 +11,7 @@ import { useTestId } from './kit'
 /** 기록 나누기 동의 전에 꺼진 까닭. 초대 버튼은 이 까닭을 버튼 글에 붙인다 */
 export const AGREE_FIRST = '동의해 주세요'
 
-/** 초대하는 자리(F2 · OP11 · XM)의 기록 나누기 동의 한 줄(명세 v4.151: 번호 ④ 없이 무엇에 동의하는지). whose: 누구의 기록(없으면 내 기록) */
+/** 초대하는 자리(F2 · OP11 · XM)의 기록 나누기 동의 한 줄(명세 v4.152: 번호 ④ 없이 무엇에 동의하는지). whose: 누구의 기록(없으면 내 기록) */
 export function ShareBox(props: { who: string; whose?: string; on: boolean; onToggle: () => void }) {
   const text = guardianShare('manage')
   return (

@@ -61,7 +61,7 @@ describe('R15 회신 · D-099', () => {
       relation: 'parent',
       phone_kind: 'none',
     })
-    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
+    renderWith(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
     await settle()
     expect((screen.getByTestId('X7L-leave-go') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText(/할머니를 혼자 챙기고 있어서 연결을 끊을 수 없어요/)).toBeTruthy()
@@ -79,7 +79,7 @@ describe('R15 회신 · D-099', () => {
       phone_kind: 'none',
     })
     await ctx.store.write('care_link', { id: newId(), person_id: gm, guardian_id: newId(), permission: 'manage' })
-    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
+    renderWith(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
     await settle()
     const leave = screen.getByTestId('X7L-leave-go') as HTMLButtonElement
     expect(leave.disabled).toBe(false)
@@ -138,7 +138,7 @@ describe('R15 회신 · D-100', () => {
     const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
     ctx.me.id = me
     const join = vi.fn()
-    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} join={join} />, ctx, me, me)
+    renderWith(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} join={join} />, ctx, me, me)
     await settle()
     fireEvent.click(screen.getByTestId('X7L-join'))
     expect(join).toHaveBeenCalled()

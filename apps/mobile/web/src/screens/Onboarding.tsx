@@ -1356,7 +1356,7 @@ export function Onboarding(props: {
                   data-testid="OGW-share"
                   onClick={() =>
                     void shareText(
-                      `다나 › 더보기 › 함께하는 가족 › 가족(보호자) 초대하기에서 이 Google 주소로 저를 초대해 주세요\n${mail}`,
+                      `다나 › 더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기에서 이 Google 주소로 저를 초대해 주세요\n${mail}`,
                     )
                   }
                 >
@@ -1378,7 +1378,7 @@ export function Onboarding(props: {
               </div>
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 함께하는 가족 › 가족(보호자) 초대하기</b>
+                <b>더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기</b>
               </div>
             </div>
             {note()}
@@ -1398,7 +1398,7 @@ export function Onboarding(props: {
                   icon={<LineIcon name="chat" />}
                   onClick={() =>
                     shareText(
-                      '다나에서 저를 초대해 주세요. 더보기 › 함께하는 가족 › 가족(보호자) 초대하기',
+                      '다나에서 저를 초대해 주세요. 더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기',
                       'kakaotalk',
                     ).then((r) =>
                       setError(
@@ -1425,7 +1425,7 @@ export function Onboarding(props: {
             <div className="group">
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 함께하는 가족 › 가족(보호자) 초대하기</b>
+                <b>더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기</b>
               </div>
             </div>
             {note()}

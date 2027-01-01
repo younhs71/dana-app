@@ -127,6 +127,7 @@ type Route =
         | 'people'
         | 'addPerson'
         | 'familyList'
+        | 'patientLink'
         | 'display'
         | 'settings'
         | 'ring'
@@ -606,8 +607,11 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             />
           )
         case 'familyList':
+        case 'patientLink':
           return (
             <FamilyList
+              key={route.name}
+              patient={route.name === 'patientLink'}
               onBack={back}
               invite={() => open({ name: 'invite' })}
               connect={() => open({ name: 'invitePhone' })}
@@ -692,12 +696,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
               key={route.name}
               patientPhone={route.name === 'invitePhone'}
               onBack={back}
-              // 보낸 초대는 연결 관리(X7L)의 '수락 기다리는 중' 줄에서 본다
+              // 보낸 초대는 가족(보호자) 연결(X7L) · 환자 연결(X7P)의 '보낸 초대'에서 본다
               onSent={() =>
                 setStack((s) => {
                   const below = s.slice(0, -1)
                   const top = below[below.length - 1]
-                  return top && 'name' in top && top.name === 'familyList' ? below : [...below, { name: 'familyList' }]
+                  const list = {
+                    name: route.name === 'invitePhone' ? ('patientLink' as const) : ('familyList' as const),
+                  }
+                  return top && 'name' in top && top.name === list.name ? below : [...below, list]
                 })
               }
             />
@@ -872,6 +879,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             places={() => open({ name: 'places' })}
             records={() => open({ name: 'records' })}
             invite={() => open({ name: 'familyList' })}
+            patient={() => open({ name: 'patientLink' })}
             phones={() => open({ name: 'phones' })}
             addFamily={() => open({ name: 'invite' })}
             profile={() => open({ name: 'profile' })}

@@ -293,7 +293,7 @@ def need_account(db: Session, actor: Actor) -> None:
 
 
 def need_patient_inviter(db: Session, actor: Actor, person_id: str) -> None:
-    """명세 v4.151(희성님 1/1 14:48): 환자 본인 폰이 연결돼 있으면 가족은 환자만 초대한다(동의도 본인이).
+    """명세 v4.152(희성님 1/1 14:48): 환자 본인 폰이 연결돼 있으면 가족은 환자만 초대한다(동의도 본인이).
     아이 폰은 초대 화면이 없고, 본인 폰이 없으면 부를 사람이 없으니 챙기는 가족이 초대한다.
     새 초대를 만들 때만 본다 — 이미 이어진 가족과 보내 둔 초대는 그대로."""
     if person_id == actor.person_id:
