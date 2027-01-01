@@ -655,10 +655,16 @@ export function ChatRoom(props: {
   const staleNoRecord = (m: Row) => {
     const key = String(m.subject_key ?? '')
     if (!key.startsWith('alert:no_record:')) return false
-    const occ = occRows.find((o) => String(o.id) === key.split(':')[2])
-    if (!occ || (occ.status !== 'taken' && occ.status !== 'not_taken')) return false
-    const recorded = Date.parse(String(occ.updated_at ?? occ.taken_at ?? ''))
-    return Number.isFinite(recorded) && (Date.parse(String(m.created_at ?? '')) || 0) >= recorded
+    // D-0101-04: 같은 시각 회차가 둘이면 말풍선 하나에 회차가 둘 다 적힌다 → 둘 다 기록된 뒤에 온 것만 숨긴다
+    return key
+      .split(':')[2]
+      .split(',')
+      .every((id) => {
+        const occ = occRows.find((o) => String(o.id) === id)
+        if (!occ || (occ.status !== 'taken' && occ.status !== 'not_taken')) return false
+        const recorded = Date.parse(String(occ.updated_at ?? occ.taken_at ?? ''))
+        return Number.isFinite(recorded) && (Date.parse(String(m.created_at ?? '')) || 0) >= recorded
+      })
   }
   const items: { at: number; day: string; key: string; node: ReactNode }[] = [
     ...oneNoRecordEach(

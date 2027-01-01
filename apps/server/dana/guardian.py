@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from . import knobs, plan, rows
-from .alerts import FROM, SLOT, _already, _name, _room, hm, receivers
+from .alerts import FROM, SAME_LATER, SLOT, _already, _name, _room, hm, receivers, slot_word
 from .josa import josa
 from .schema import TABLES
 
@@ -95,6 +95,37 @@ def past_day(db: Session, person_id: str, local_date: object, at: object = None)
     return True
 
 
+def _twin_told(db: Session, person_id: str, record: dict, slot: str | None) -> bool:
+    """D-0101-04: 처방이 달라 같은 시각에 회차가 둘이면 한 번 답해도 기록이 둘이다 → '먹었대요'는 한 번만.
+    따로 먹은 것(90초 넘게 차이)은 그대로 알린다"""
+    occ, sched, cm = TABLES["dose_occurrence"], TABLES["dose_schedule"], TABLES["chat_message"]
+    me = db.execute(sa.select(occ.c.planned_at, occ.c.taken_at).where(occ.c.id == record["id"])).first()
+    if me is None or me.planned_at is None or me.taken_at is None:
+        return False
+    tz = _tz(db, person_id)
+    word = slot_word(slot, rows._aware(me.planned_at).astimezone(tz))
+    q = (
+        sa.select(occ.c.id, occ.c.taken_at, sched.c.slot)
+        .join(sched, sched.c.id == occ.c.schedule_id)
+        .where(
+            occ.c.person_id == person_id,
+            occ.c.id != record["id"],
+            occ.c.planned_at == me.planned_at,
+            occ.c.status == "taken",
+            occ.c.deleted_at.is_(None),
+        )
+    )
+    keys = [
+        f"news:taken:{r.id}"
+        for r in db.execute(q)
+        if r.taken_at is not None
+        and abs(rows._aware(r.taken_at) - rows._aware(me.taken_at)) <= SAME_LATER
+        and slot_word(r.slot, rows._aware(me.planned_at).astimezone(tz)) == word
+    ]
+    told = sa.select(cm.c.id).where(cm.c.person_id == person_id, cm.c.subject_key.in_(keys)).limit(1)
+    return bool(keys) and db.execute(told).first() is not None
+
+
 def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[str]:
     """N3: 환자(아이 폰 · 본인 폰)가 먹었어요 → '알림 받기'가 매번(on_time)인 보호자에게 '먹었대요'(약 이름 없이 때만).
 
@@ -113,6 +144,8 @@ def taken_news(db: Session, person_id: str, record: dict, device: str) -> set[st
     where = FROM.get(str(record.get("entered_via")))
     when = hm(record.get("taken_at"), _tz(db, person_id))
     body += f"\n{when} · {where}" if where else f"\n{when}"
+    if _twin_told(db, person_id, record, slot):
+        return set()
     if _card(db, person_id, f"news:taken:{record['id']}", None, body, device, quiet=False, kind="news"):
         return set(recv)
     return set()

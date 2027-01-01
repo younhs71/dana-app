@@ -4,6 +4,7 @@
 받을 보호자 폰에는 '소식 있음' 신호만 푸시한다. 폰이 받아 와서 이름을 앞에 붙인 문구로 알린다.
 - S7 기록이 아직 없어요: 예정(미뤘으면 미룬 시각) + 보호자가 정한 간격(기본 30분)이 지나도 결과가 없을 때.
   그 사이 기록이 생기면 만들지 않는다(= 알림 취소, R19). 같은 회차·같은 보호자에게 한 번만.
+  처방이 달라 같은 시각에 회차가 둘이면 한 번만(D-0101-04, 대화방 D-1231-03과 같은 규칙).
 - S5n 많이 아파요: 아이 척도는 '많이' 이상(세기 3 이상), 어른과 어르신은 설정 키 risk_adult_from 이상(기본 4)이면 바로.
   어르신 화면에서 본인이 적으면 중요 증상으로 정한 곳은 세기와 상관없이 바로(어르신 화면에는 시간 재기 버튼이 없다).
   중요 증상은 시간을 재기 시작하면 척도 · 세기와 관계없이 바로(FR-SYE-007, D-1226-11).
@@ -13,6 +14,7 @@
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -145,14 +147,82 @@ def _before_link(linked: dict[str, datetime], guardian: str, when: datetime) -> 
     return at is not None and when <= at
 
 
-def _before_made(d: "plan.Planned") -> bool:
-    """I-030: 약을 넣기 전 시각의 회차는 폰 화면에도 없다"""
-    return d.made is not None and d.at < rows._aware(d.made)
+DONE = ("taken", "not_taken", "no_record")
+# 한 번에 미뤄도 회차마다 따로 적혀 미룬 시각이 조금 어긋난다(화면 twins.ts SAME_LATER_MS와 같은 값)
+SAME_LATER = timedelta(seconds=90)
+
+
+@dataclass(frozen=True)
+class _Dose:
+    """회차 하나와 지금 상태. due = 예정(미뤘으면 미룬 시각)"""
+
+    id: str
+    slot: str | None
+    at: datetime
+    due: datetime
+    status: str | None
+    made: datetime | None
+
+
+def slot_word(slot: str | None, at: datetime) -> str:
+    """같은 때인지 보는 말(화면 twins.ts slotName과 같은 규칙: 직접 정한 시각은 그 때의 이름으로)"""
+    if slot:
+        return SLOT.get(slot, slot)
+    h = at.hour
+    return "새벽" if h < 5 else "아침" if h < 11 else "낮" if h < 17 else "저녁" if h < 21 else "밤"
+
+
+def _same_time(db: Session, pid: str, day: date, tz: ZoneInfo) -> list[list[_Dose]]:
+    """D-0101-04: 처방이 달라 같은 때 · 같은 시각에 회차가 여럿이면 한 묶음으로. 하나만 미뤘으면 나눈다"""
+    occ = TABLES["dose_occurrence"]
+    groups: list[list[_Dose]] = []
+    for d in plan.plan(db, pid, day, tz):
+        st = db.execute(sa.select(occ.c.status, occ.c.moved_at).where(occ.c.id == d.id)).first()
+        moved = rows._aware(st.moved_at) if st and st.status == "postponed" and st.moved_at else None
+        x = _Dose(d.id, d.slot, d.at, moved or d.at, st.status if st else None, d.made)
+        for g in groups:
+            o = g[0]
+            same = o.at == x.at and slot_word(o.slot, o.at) == slot_word(x.slot, x.at)
+            if same and abs(o.due - x.due) <= SAME_LATER:
+                g.append(x)
+                break
+        else:
+            groups.append([x])
+    return groups
+
+
+def _waiting(group: list[_Dose]) -> list[_Dose]:
+    """아직 결과가 없는 회차. 약을 넣기 전 시각의 회차는 폰 화면에도 없다(I-030)"""
+    return [
+        d
+        for d in group
+        if d.status not in DONE and not (d.status is None and d.made is not None and d.at < rows._aware(d.made))
+    ]
+
+
+def _group_slot(group: list[_Dose]) -> str:
+    return next((SLOT[d.slot] for d in group if d.slot in SLOT), "")
+
+
+def _told(db: Session, person_id: str, kind: str, dose: str, guardian: str) -> bool:
+    """이 보호자에게 이 회차를 이미 알렸나(다른 회차와 함께 알린 것도)"""
+    cm = TABLES["chat_message"]
+    like = cm.c.subject_key.like(f"alert:{kind}:%{dose}%:{guardian}")
+    return db.execute(sa.select(cm.c.id).where(cm.c.person_id == person_id, like).limit(1)).first() is not None
+
+
+def _post_group(
+    db: Session, pid: str, kind: str, group: list[_Dose], guardian: str, body: str, device: str
+) -> list[_Dose]:
+    """묶음에 한 줄만. 열쇠에 회차를 모두 적는다(alert:<종류>:<회차>,<회차>:<보호자>). 새로 알린 회차들을 돌려준다"""
+    fresh = [d for d in _waiting(group) if not _told(db, pid, kind, d.id, guardian)]
+    ids = ",".join(sorted(d.id for d in group))
+    return fresh if fresh and _post(db, pid, f"alert:{kind}:{ids}:{guardian}", body, device) else []
 
 
 def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
     """S7. 알림을 받을 보호자 id들을 돌려준다(푸시용)."""
-    ap, occ = TABLES["alert_pref"], TABLES["dose_occurrence"]
+    ap = TABLES["alert_pref"]
     people = {
         str(r.person_id)
         for r in db.execute(
@@ -175,13 +245,11 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
         recv = receivers(db, pid, "no_record")
         linked = _linked_at(db, pid)
         for day in {local.date(), (local - lookback).date()}:
-            for d in plan.plan(db, pid, day, tz):
-                st = db.execute(sa.select(occ.c.status, occ.c.moved_at).where(occ.c.id == d.id)).first()
-                if st and st.status in ("taken", "not_taken", "no_record"):
+            for group in _same_time(db, pid, day, tz):
+                waiting = _waiting(group)
+                if not waiting:
                     continue
-                if not st and _before_made(d):
-                    continue
-                due = rows._aware(st.moved_at) if st and st.status == "postponed" and st.moved_at else d.at
+                due = min(d.due for d in waiting)
                 if due < now - lookback:
                     continue
                 for guardian, delay in recv:
@@ -190,12 +258,11 @@ def no_record(db: Session, now: datetime, system_device: str) -> set[str]:
                     if _before_link(linked, guardian, due + timedelta(minutes=delay)):
                         continue
                     # S7(B4 v4.5): '하늘이의 아침 약 기록이 아직 없어요' / '8:30 약 · 30분이 지났어요'
-                    slot = SLOT.get(d.slot or "", "")
                     body = (
-                        f"{_name(db, pid)}의 {slot} 약 기록이 아직 없어요".replace("  ", " ")
+                        f"{_name(db, pid)}의 {_group_slot(group)} 약 기록이 아직 없어요".replace("  ", " ")
                         + f"\n{hm(due, tz)} 약 · {_after(delay)}"
                     )
-                    if _post(db, pid, f"alert:no_record:{d.id}:{guardian}", body, system_device):
+                    for d in _post_group(db, pid, "no_record", group, guardian, body, system_device):
                         notify.add(guardian)
                         _alert_traced(db, f"dose:{d.id}", now, due + timedelta(minutes=delay), guardian)
     return notify
@@ -206,7 +273,7 @@ def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
     그 사이 기록이 생겼으면 보내지 않는다. 같은 회차 · 같은 보호자에게 한 번. 문구에 약 이름 없음(R22)."""
     from .sync import consent_ok
 
-    ap, occ = TABLES["alert_pref"], TABLES["dose_occurrence"]
+    ap = TABLES["alert_pref"]
     people = {
         str(r.person_id)
         for r in db.execute(
@@ -223,18 +290,15 @@ def on_time(db: Session, now: datetime, system_device: str) -> set[str]:
         tz = _zone(db, pid)
         recv = [g for g, _ in receivers(db, pid, "on_time")]
         linked = _linked_at(db, pid)
-        for d in plan.plan(db, pid, now.astimezone(tz).date(), tz):
-            if not (d.at <= now < d.at + window):
+        for group in _same_time(db, pid, now.astimezone(tz).date(), tz):
+            at = group[0].at
+            if not (at <= now < at + window) or not _waiting(group):
                 continue
-            st = db.execute(sa.select(occ.c.status).where(occ.c.id == d.id)).scalar()
-            if st in ("taken", "not_taken", "no_record") or (st is None and _before_made(d)):
-                continue
-            slot = SLOT.get(d.slot or "", "")
-            body = f"{_name(db, pid)}의 {slot} 약 시간이에요".replace("  ", " ") + f"\n{hm(d.at, tz)} 약"
+            body = f"{_name(db, pid)}의 {_group_slot(group)} 약 시간이에요".replace("  ", " ") + f"\n{hm(at, tz)} 약"
             for guardian in recv:
-                if _before_link(linked, guardian, d.at):
+                if _before_link(linked, guardian, at):
                     continue
-                if _post(db, pid, f"alert:on_time:{d.id}:{guardian}", body, system_device):
+                if _post_group(db, pid, "on_time", group, guardian, body, system_device):
                     notify.add(guardian)
     return notify
 
