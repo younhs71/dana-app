@@ -6,7 +6,8 @@ import { chatGroups } from '../../data/community/groupPick'
 import { setWant, type CmGroup } from '../../data/community/groups'
 import { roomName } from '../../data/community/local'
 import { useGroups, useMyConds } from '../../data/community/useGroups'
-import { countLine, GroupRow, NoticeCard } from '../../ui/community/parts'
+import { Chevron, countLine, GroupRow, NoticeCard } from '../../ui/community/parts'
+import { IconTile } from '../../ui/colorIcons'
 import { TestScope } from '../../ui/kit'
 import type { CmPage } from './pages'
 
@@ -73,11 +74,6 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
       <div className="cm-list">
         <div className="cm-list-head">
           <h2>{everyone ? (teen ? '또래 방 · 내 병 모임' : '모두의 방 · 내 병 모임') : '내 병 모임'}</h2>
-          {!none && (
-            <button data-testid="C7c-find" onClick={() => props.open({ at: 'find' })}>
-              모임 찾기 ›
-            </button>
-          )}
         </div>
         {everyone && (
           <GroupRow
@@ -137,7 +133,7 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
             <NoticeCard alert>{want.why}</NoticeCard>
           </div>
         )}
-        {none && (
+        {none ? (
           <button className="cm-row" data-testid="C7n-pick" onClick={() => props.open({ at: 'conds' })}>
             <span className="cm-mark dashed">＋</span>
             <span className="cm-grow">
@@ -145,6 +141,15 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
               <small>병을 고르면 내 병 모임이 보여요</small>
             </span>
             <span className="cm-go">병 고르기 ›</span>
+          </button>
+        ) : (
+          <button className="cm-row" data-testid="C7c-find" onClick={() => props.open({ at: 'find' })}>
+            <IconTile name="search" />
+            <span className="cm-grow">
+              <b>다른 모임 찾기</b>
+              <small>다른 묶음의 모임도 볼 수 있어요</small>
+            </span>
+            <Chevron />
           </button>
         )}
       </div>

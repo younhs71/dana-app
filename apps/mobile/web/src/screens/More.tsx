@@ -163,7 +163,11 @@ function BigCards(props: { records: () => void; visit: () => void }) {
       <button data-testid="X1-records" onClick={props.records}>
         <IconTile name="chart" />
         <strong>지난 기록</strong>
-        <small>{now.length ? now.map((t, i) => <span key={i}>{i ? `· ${t}` : t} </span>) : '하루 · 기간별'}</small>
+        <small>
+          {now.length
+            ? now.flatMap((t, i) => (i ? [' ', <span key={i}>· {t}</span>] : [<span key={i}>{t}</span>]))
+            : '하루 · 기간별'}
+        </small>
       </button>
       <button data-testid="X1-visit" onClick={props.visit}>
         <IconTile name="clipboard" />

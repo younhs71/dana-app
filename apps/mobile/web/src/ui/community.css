@@ -974,16 +974,6 @@ button.cm-search {
   font-weight: var(--w-heavy);
   color: var(--text-sub);
 }
-.cm-list-head button {
-  min-height: var(--h-tap);
-  padding: 0 var(--gutter);
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--t-cap);
-  font-weight: var(--w-heavy);
-}
 .cm-list-note {
   display: flex;
   flex-direction: column;

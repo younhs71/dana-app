@@ -1,6 +1,7 @@
 /* =====================================================================
  * dana-b4.css — 다나 디자인 시스템 v1.9 (B4 와이어프레임 v4.14 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
+ * v2.6(1/1): 카드 그림자 --sh-card를 홈 · 더보기에 씀 — 희성님 1/1 16:57
  * v2.4(1/1): 누르는 색을 전 색(주황)으로 되돌리고 고른 아래 탭만 청록(--tab · --tab-soft) — 희성님 1/1 14:32, 가이드 v2.4
  * v2.3(1/1): 살구의 누르는 색 청록 · --plus · --badge · --heat-* · --tile-* · 아래 탭 아이콘 31 — 희성님 1/1, 가이드 v2.3
  * v1.9(1/1): 좁은 화면 규칙(폭 343 이하: 머리 높이 · 아이 머리 말풍선 · 아래 탭) — 희성님 1/1, 가이드 v2.2 11-7
@@ -50,7 +51,7 @@
   --fox-soft: #ffe3cc;       /* 안내 상자 · 내 말풍선 */
   --tab-raw: #0e6f6d;        /* 고른 아래 탭만 청록(희성님 1/1 14:32) */
   --tab-soft-raw: #dcf0ee;
-  --plus-raw: #cf6414;       /* ＋ 기록 버튼만 주황 */
+  --plus-raw: #a8420c;       /* ＋ 기록 버튼: 벽돌색(희성님 1/1 17:03) */
   --badge-raw: #a8420c;      /* 안 읽은 수 */
   --heat-1: #ffe3cc;         /* 아픈 정도 · 아픈 곳 표시: 약함 → 심함. 뜻이 있는 색이라 살구에서는 주황 그대로 */
   --heat-2: #f5a05a;
@@ -189,7 +190,7 @@
   --m-enter: cubic-bezier(0.22, 1, 0.36, 1);          /* 시트 올라옴 280ms */
   --m-exit: cubic-bezier(0.4, 0, 1, 1);               /* 시트 닫힘 180ms */
   --m-calm: cubic-bezier(0.25, 0.8, 0.25, 1);         /* 어르신 240ms, 튀지 않음 */
-  --sh-card: 0 2px 8px rgb(43 36 31 / 5%);            /* (검토 중) 카드 그림자 */
+  --sh-card: 0 1px 2px rgb(43 36 31 / 6%), 0 6px 18px rgb(120 66 20 / 11%);   /* 홈 · 더보기 카드(희성님 1/1 16:57, 가이드 v2.6) */
   --sh-float: 0 10px 28px rgb(43 36 31 / 12%);        /* (검토 중) 시트 · 누르는 카드 */
 }
 :root[data-size='small'] { --fs: 0.9; }
@@ -395,7 +396,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .tabs button { flex: 1; min-height: var(--h-tab); border: 0; background: none; font-size: var(--t-2xs); color: var(--text-sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .tabs button.on { color: var(--tab); font-weight: var(--w-heavy); }
 .screen.sub .tabs { display: none; }   /* 하위 화면(‹ 있는 화면)은 아래 탭 숨김(G-C9) */
-/* 아래 탭 5칸: 대화 · 홈 · ＋기록 · 내 약 · 더보기 — 가운데 주황 원형(--plus)이 탭 바 위로 18px 올라옴(스티치 v2) */
+/* 아래 탭 5칸: 대화 · 홈 · ＋기록 · 내 약 · 더보기 — 가운데 벽돌색 원형(--plus)이 탭 바 위로 18px 올라옴(스티치 v2) */
 .tabs { overflow: visible; }
 .tabs .tab-plus { position: relative; justify-content: flex-end; padding-bottom: 7px; color: var(--text); font-weight: var(--w-heavy); }
 .tabs .tab-plus i { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); width: 54px; height: 54px; border-radius: 50%;
