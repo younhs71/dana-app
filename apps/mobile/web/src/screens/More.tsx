@@ -118,7 +118,7 @@ export function More(props: {
 
 /**
  * X18 설정(B4 v4.103 · 명세 v4.98, 희성님 12/27): 홈 톱니바퀴. 줄마다 더보기의 같은 줄과 똑같이 움직인다.
- * 챙기는 폰(2명 이상)에서 다른 사람 것을 보는 중이면 더보기(GM7)처럼 그 사람 알림, 아이 폰은 화면 줄 없음
+ * 챙기는 폰(2명 이상)에서 다른 사람 것을 보는 중이면 더보기(GM7)처럼 그 사람 알림. 화면과 잠금은 늘 내 폰 설정(명세 v4.140)
  */
 export function SettingsHub(props: {
   onBack: () => void
@@ -133,7 +133,6 @@ export function SettingsHub(props: {
   const app = useApp()
   const facts = useProfileFacts()
   const other = app.persons.length >= 2 && app.person !== app.me
-  const kid = other && app.persons.find((p) => p.id === app.person)?.phone_kind === 'child'
   return (
     <Screen id="X18" title="설정" onBack={props.onBack}>
       {facts && (
@@ -152,7 +151,7 @@ export function SettingsHub(props: {
       </div>
       <p className="section">앱 설정</p>
       <div className="group x1">
-        {!kid && <Line icon={D.text} title="화면과 잠금" testid="X18-display" go={props.display} />}
+        <Line icon={D.text} title="화면과 잠금" testid="X18-display" go={props.display} />
         <Line icon={D.chat} title="대화 보관 기간" value={keepLabel()} testid="X18-chat" go={props.chat} />
       </div>
     </Screen>
@@ -269,7 +268,6 @@ function MoreMulti(
       ? '나'
       : String(app.persons.find((p) => p.id === app.person)?.display_name ?? '')
     : ''
-  const kindOf = app.persons.find((p) => p.id === app.person)?.phone_kind
   // D-670-01: 함께 보는 가족은 견본이 아니라 이 사람에게 이어진 보호자 이름(나는 '나')
   const links = useRows('care_link', {})
   const family = links
@@ -288,18 +286,14 @@ function MoreMulti(
       go: props.personAlarm,
       testid: 'GM7-alarm',
     },
-    // D-B6-05: 다른 사람 탭이면 그 사람 폰의 글자 크기 · 크게 보기(아이 폰은 K 화면이라 없음)
-    ...(mine || kindOf !== 'child'
-      ? [
-          {
-            icon: D.text,
-            title: '화면',
-            sub: mine ? '크게 보기 · 글씨 크기' : `크게 보기 · 글씨 크기(${name} 폰)`,
-            go: props.display,
-            testid: 'GM7-display',
-          },
-        ]
-      : []),
+    // 명세 v4.140: 늘 내 폰 설정으로 간다(그 사람 폰 글자 크기는 그 화면 맨 아래 줄)
+    {
+      icon: D.text,
+      title: '화면과 잠금',
+      sub: '글자 크기 · 색 · 잠금',
+      go: props.display,
+      testid: 'GM7-display',
+    },
     // 명세 v4.24 GM7: '함께 보는 가족' → '연결 관리'(X7L)
     { icon: D.people, title: '연결 관리', sub: familySub, go: props.invite, testid: 'GM7-connections' },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },

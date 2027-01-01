@@ -22,8 +22,13 @@ import { LineIcon } from '../ui/icons'
  */
 export function Display(props: { onBack: () => void }) {
   const app = useApp()
-  if (app.person && app.me && app.person !== app.me) return <PersonDisplay person={app.person} onBack={props.onBack} />
-  return <MyDisplay onBack={props.onBack} />
+  const [theirs, setTheirs] = useState(false)
+  // 보호자 폰: 늘 내 폰 설정을 먼저 연다(명세 v4.140). 챙기는 사람 폰의 글자는 맨 아래 줄로. 아이 폰은 K 화면이라 줄이 없음
+  const cared = app.person !== app.me ? app.persons.find((p) => p.id === app.person) : undefined
+  const other =
+    cared && cared.phone_kind !== 'child' ? { id: String(cared.id), name: nameOf(app.persons, String(cared.id)) } : null
+  if (other && theirs) return <PersonDisplay person={other.id} onBack={() => setTheirs(false)} />
+  return <MyDisplay onBack={props.onBack} other={other && { name: other.name, open: () => setTheirs(true) }} />
 }
 
 /** 어르신 화면 X6f의 단계 */
@@ -90,7 +95,7 @@ function TextSizePick(props: { size: TextSize; onPick: (v: TextSize) => void; on
   )
 }
 
-function MyDisplay(props: { onBack: () => void }) {
+function MyDisplay(props: { onBack: () => void; other: { name: string; open: () => void } | null }) {
   const elderFrom = useSetting('elder_from_age')
   const look = useLook()
   const app = useApp()
@@ -314,7 +319,7 @@ function MyDisplay(props: { onBack: () => void }) {
           </div>
         </>
       )}
-      <p className="sub">이 화면의 설정은 이 폰에만 적용돼요. 가족은 각자 자기 폰에서 골라요</p>
+      <p className="sub">이 화면의 설정은 이 폰에만 적용돼요{props.other ? '' : '. 가족은 각자 자기 폰에서 골라요'}</p>
       <button className="btn text" data-testid="X6-reset" onClick={() => setReset(true)}>
         처음 모습으로 되돌리기
       </button>
@@ -322,6 +327,18 @@ function MyDisplay(props: { onBack: () => void }) {
         <p className="notice" role="status">
           {done}
         </p>
+      )}
+      {props.other && (
+        <div className="group">
+          <button className="choice with-icon" data-testid="X6-person" onClick={props.other.open}>
+            <span className="grow">
+              {props.other.name} 폰 글자 크기<small>글자 크기 · 크게 보기</small>
+            </span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        </div>
       )}
       {reset && (
         <Sheet title="처음 모습으로 되돌릴까요?" onClose={() => setReset(false)}>
