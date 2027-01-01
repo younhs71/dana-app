@@ -1176,13 +1176,3 @@
 .x7c-photo-btns .btn {
   flex: 1;
 }
-.x7c-preview {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  text-align: left;
-  gap: var(--s-3);
-}
-.x7c-preview .grow {
-  font-size: var(--t-sm);
-}
