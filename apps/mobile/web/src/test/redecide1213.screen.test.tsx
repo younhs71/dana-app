@@ -57,7 +57,10 @@ describe('C-1 X7c 내 캐릭터', () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId('X7c-cat'))
     })
-    expect(screen.getByTestId('X7c-preview').querySelector('[data-face="cat"]')).toBeTruthy()
+    expect(screen.getByTestId('X7c-cat').getAttribute('aria-checked')).toBe('true')
+    // 진짜 응원처럼 보이던 예시 칸은 없다(R-0101-03)
+    expect(screen.queryByTestId('X7c-preview')).toBeNull()
+    expect(screen.queryByText(/응원 · 잘했어/)).toBeNull()
     await act(async () => {
       fireEvent.click(screen.getByTestId('X7c-save'))
     })
