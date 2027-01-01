@@ -15,7 +15,7 @@ concurrency:
 jobs:
   alarmtest:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: macos-26-intel # 애플 칩 맥(macos-26)이 모자라 못 받을 때가 많다. 짓고 올리기만 해서 칩은 상관없다
     timeout-minutes: 30
     defaults:
       run:
