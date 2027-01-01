@@ -103,7 +103,6 @@ type Route =
         | 'room'
         | 'add'
         | 'life'
-        | 'places'
         | 'night'
         | 'records'
         | 'week'
@@ -114,6 +113,8 @@ type Route =
         | 'family'
         | 'prn'
     }
+  /** sick: E3에서 열었다(뒤로 가면 E3) */
+  | { name: 'places'; sick?: boolean }
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
   | { name: 'cm'; page: CmPage }
@@ -255,12 +256,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   const open = (r: Route) => setStack((s) => [...s, r])
   // 어르신 화면은 방이 하나라 대화 목록을 거치지 않는다(E1 '대화 → E2' · E2 '‹ → E1'). 새 폰으로 기록을 받는 중이면 받기 줄이 있는 목록
   const skipList = () => elder && !movePending()
-  const back = () =>
+  const back = () => {
+    // E3 [아픈 곳 목록 고치기]로 연 목록은 다시 E3로
+    if ('name' in route && route.name === 'places' && route.sick) setSymptom(true)
     setStack((s) => {
       const below = s.length > 1 ? s.slice(0, -1) : s
       const top = below[below.length - 1]
       return skipList() && below.length > 1 && 'tab' in top && top.tab === 'C7' ? below.slice(0, -1) : below
     })
+  }
   // 여러 사람을 챙기는 보호자는 첫 화면이 '우리 가족'(GM1)
   const pickedAll = useRef(false)
   useEffect(() => {
@@ -428,6 +432,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
       phones={() => {
         sickDone()
         open({ name: 'phones' })
+      }}
+      editList={() => {
+        sickDone()
+        open({ name: 'places', sick: true })
       }}
     />
   )

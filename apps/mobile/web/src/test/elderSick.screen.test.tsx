@@ -16,7 +16,7 @@ import { ChatRoom } from '../screens/ChatRoom'
 import { ElderPainAlarm } from '../screens/ElderAlarm'
 import { DEFAULT_LOOK, setLook } from '../ui/look'
 import { setTextSize } from '../ui/textSize'
-import { makeCtx, renderWith, type Ctx } from './render'
+import { makeCtx, phoneBack, renderWith, type Ctx } from './render'
 import { selfCtx, settle } from './scenarioKit'
 
 /** 어르신 폰 묶음 3(대화방과 아픈 곳 기록): docs/다나_테스트시나리오_어르신폰_v4.1.csv의 E2 ~ E7 · S5e */
@@ -141,7 +141,7 @@ describe('E3 · E4 몸 상태 기록', () => {
     expect(Date.parse(String(r.started_at))).toBe(Date.now())
   })
 
-  it('UT-ELD-E3-03: 가족이 고친 목록 · 순서 그대로, 목록 고치기는 없음', async () => {
+  it('UT-ELD-E3-03: 가족이 고친 목록 · 순서 그대로, 그림 없이 이름만', async () => {
     const list = await ctx.store.select('symptom_place', { person_id: me })
     await ctx.store.write('symptom_place', { id: list.find((p) => p.name === '배')!.id, visible: false })
     await ctx.store.write('symptom_place', { id: newId(), person_id: me, name: '가슴', sort_order: -1, visible: true })
@@ -150,7 +150,24 @@ describe('E3 · E4 몸 상태 기록', () => {
     const names = screen.getAllByTestId('E3-place').map((b) => b.textContent)
     expect(names[0]).toBe('가슴')
     expect(names).not.toContain('배')
-    expect(screen.queryByText(/목록 고치기/)).toBeNull()
+    expect(id('screen-E3').querySelector('.eld-places svg, .eld-places img')).toBeNull()
+  })
+
+  it('UT-ELD-E3-04: [아픈 곳 목록 고치기] → S9, 숨기고 뒤로 오면 바뀐 목록의 E3', async () => {
+    await shell(ctx, me)
+    await tap('E1-sick')
+    await tap('E3-edit')
+    none('screen-E3')
+    const list = await ctx.store.select('symptom_place', { person_id: me })
+    await ctx.store.write('symptom_place', { id: list.find((p) => p.name === '배')!.id, visible: false })
+    await act(async () => void phoneBack())
+    await flush()
+    expect(screen.getAllByTestId('E3-place').map((b) => b.textContent)).not.toContain('배')
+    // 한 번 더 뒤로 가면 홈
+    await act(async () => void phoneBack())
+    await flush()
+    none('screen-E3')
+    expect(id('E1-sick')).toBeTruthy()
   })
 
   it('UT-ELD-E4-03: 빠르게 두 번 눌러도 기록은 하나', async () => {
