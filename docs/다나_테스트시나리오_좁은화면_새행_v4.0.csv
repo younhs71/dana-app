@@ -2,4 +2,4 @@
 UT-NRW-01,모든 화면,좁은 화면,단위,모두,,body 최소 폭 확인,300,,자동,중,통과,2027-01-01,,apps/mobile/web/src/ui/design.test.ts,R-0101-01
 UT-NRW-02,캡처 209장,좁은 화면,통합,모두,폭 300 · 311 · 344,VISUAL_SIZE로 화면 캡처,옆으로 넘치는 화면 0장,,자동,중,통과,2027-01-01,,apps/mobile/web/tests/visual/capture.mjs,R-0101-01
 IT-NRW-03,E1 · E3 · OP1 · R2h · X9,좁은 화면,사용성,모두,폰 화면 크기를 가장 크게,화면마다 오른쪽 끝 보기,잘리거나 옆으로 밀리지 않음,,실기기,중,미수행,,,,R-0101-01
-UT-NRW-04,OP1 · OP1s,이름 칩,단위,환자 · 보호자,,이름 화면 열기,"칩 여섯 개. 첫째가 골라지고 어르신 등록만 할아버지",,자동,하,통과,2027-01-01,,onboarding.screen.test.tsx · scenarioG.onboarding2.screen.test.tsx,R-0101-01
+UT-NRW-04,OP1 · OP1s,이름 칩,단위,환자 · 보호자,,이름 화면 열기,"칩 여섯 개. 빈칸으로 열리고 이름 칸에 커서",,자동,하,통과,2027-01-01,,onboarding.screen.test.tsx · scenarioG.onboarding2.screen.test.tsx,R-0101-01

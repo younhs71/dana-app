@@ -92,7 +92,7 @@ describe('가입 버튼 두 개(OP5a · OG1 · AC1)', () => {
   it('UT-OP5a-K01: 환자가 카카오로 가입 → 가족 초대. 창을 닫으면 아무 일도 없음', async () => {
     const a = fake()
     const { ctx } = await start(a)
-    await intro('O03-patient', 'O03-next', 'OP1s-next')
+    await intro('O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next')
     await type('OP2-year', String(new Date().getFullYear() - 40))
     for (const id of ['OP2-chip-female', 'OP2-next', 'OP7-unknown', 'MN1-later']) await tap(id)
     await waitFor(() => expect(at()).toBe('OP5a'))

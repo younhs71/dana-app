@@ -785,8 +785,6 @@ export function Onboarding(props: {
   /** Google 주소로 부르기: 이 폰이 가입했을 때만. 아니면(Google 없는 폰) 지금 링크 · 코드 길 */
   const byAddress = accountFirst && joined.current
   function startPatient() {
-    // 화면명세 v4.6 OP1s: 처음 열면 첫 칩이 골라진 상태
-    setName((n) => n || NAME_CHIPS[0])
     go('OP1s')
   }
   /** 내 정보 다음: 병 이름(OP7). '새로 가입하기'로 온 환자는 가입(OP5a)부터 하고 이어 적는다 */
@@ -1485,13 +1483,7 @@ export function Onboarding(props: {
             steps={GUARD_STEPS}
             footer={
               <>
-                <Next
-                  onClick={() => {
-                    // 화면명세 v4.146 OP1: 처음 골라진 칩은 첫 칩, 어르신을 등록할 때만 '할아버지'
-                    setName((n) => n || (who === 'parent' ? '할아버지' : NAME_CHIPS[0]))
-                    go('OP1')
-                  }}
-                />
+                <Next onClick={() => go('OP1')} />
                 <p className="foot-note">환자 폰은 마지막에 링크로 불러요 · 폰이 없어도 돼요</p>
               </>
             }
@@ -1537,8 +1529,11 @@ export function Onboarding(props: {
             }
           >
             <Ask q={isOther ? '환자를 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'} why="호칭이나 별명도 좋아요" />
+            {/* 화면명세 v4.147: 비운 채 열고 바로 커서(2.6.1). 적은 이름이 있으면 그대로 */}
             <Field
+              key="op1-name"
               id="op1-name"
+              autoFocus={!name}
               cap="부르는 이름 · 눌러서 쓰기"
               className={name.trim() ? 'filled' : undefined}
               aria-label="부르는 이름"
