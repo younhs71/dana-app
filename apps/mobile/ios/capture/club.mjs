@@ -124,7 +124,7 @@ export async function club({ page, core, check, until, at, words, shot, tap, rel
   await relaunch()
   await until(async () => ['H1', 'C7', 'C1'].includes(await at()))
   await page.getByRole('button', { name: '더보기', exact: true }).first().click({ timeout: 8000 })
-  await page.getByRole('button', { name: '프로필' }).first().click({ timeout: 8000 })
+  await tap('X1-profile') // 맨 위 내 카드(명세 v4.142)
   await page.getByRole('button', { name: '앱/프로필 초기화' }).first().click({ timeout: 8000 })
   await until(async () => (await words()).includes('모임 이름 그대로 남아요'))
   const before = (await words()).includes('모임 이름 그대로 남아요')
