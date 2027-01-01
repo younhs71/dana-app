@@ -116,15 +116,29 @@ def _foot(rel: AppRelease | None) -> str:
 <a href="/download/docs/terms">이용약관</a>{ask}</div>{sha}</footer>"""
 
 
-HOW = """<section class="card"><h2>설치하는 방법</h2><ol>
+# 갤럭시 '보안 위험 자동 차단'이 켜져 있으면 설치를 눌러도 아무 일 없이 끝난다(R-0101-02, 희성님 1/1 13:53).
+# 잠깐 끄는 법은 늘 '다시 켜기'와 함께 적는다. 초대 쪽(links.py)도 같은 글을 쓴다
+UNBLOCK = """<p>갤럭시는 ‘보안 위험 자동 차단’이 켜져 있으면 설치가 안 돼요. 잠깐 끄고 설치한 뒤 꼭 다시 켜 주세요.</p>
+<ol><li>폰의 ‘설정 › 보안 및 개인정보 보호’를 열어요.</li>
+<li>‘보안 위험 자동 차단’을 꺼요.</li>
+<li>받은 파일을 다시 눌러 다나를 설치해요.</li>
+<li>같은 곳에서 ‘보안 위험 자동 차단’을 <b>다시 켜요</b>.</li></ol>
+"""
+
+HOW = (
+    """<section class="card"><h2>설치하는 방법</h2><ol>
 <li>‘다나 앱 받기’를 눌러 받아요.</li>
 <li>알림창이나 ‘내 파일 › 다운로드’에서 받은 파일을 눌러요.</li>
 <li>‘이 출처 허용’을 물으면 이번만 허용해요.</li>
 <li>설치가 끝나면 열어요.</li></ol>
 <p class="dl-meta">설치가 끝나면 허용을 다시 꺼도 돼요.</p></section>
-<section class="card"><h2>막힐 때</h2>
-<p>‘Play 프로텍트’ 경고나 갤럭시 ‘자동 차단’으로 설치가 안 되면,
-설정을 끄지 말고 다나를 알려 준 분께 연락해 주세요.</p></section>"""
+<section class="card"><h2>설치를 눌러도 반응이 없을 때</h2>
+"""
+    + UNBLOCK
+    + """</section>
+<section class="card"><h2>‘Play 프로텍트’ 경고가 나올 때</h2>
+<p>설정을 끄지 말고 다나를 알려 준 분께 연락해 주세요.</p></section>"""
+)
 
 
 def render(rel: AppRelease | None, ua: str, version_hint: str = "") -> str:

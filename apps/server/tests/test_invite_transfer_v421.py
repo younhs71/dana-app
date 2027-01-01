@@ -199,6 +199,10 @@ def test_invite_page_links_latest_apk(client):  # noqa: ANN001
     # 앱을 콕 집어 여는 버튼이 앱 받기 · 코드보다 먼저(희성님 실사용 12/26), 토큰은 폰에서 붙인다
     assert page.index("다나 앱에서 초대 열기") < page.index("다나 앱 받기") < page.index("초대를 받았어요")
     assert "package=com.yoonmaru.dana;S.browser_fallback_url=https%3A%2F%2Fdana.yoonmaru.com%2Fdownload;end" in page
+    # 갤럭시 자동 차단: 잠깐 끄는 법은 '다시 켜기'와 함께(R-0101-02). 아이폰 초대 쪽에는 없음
+    assert page.index("다나 앱 받기") < page.index("보안 위험 자동 차단") < page.index("다시 켜요")
+    ios = {"user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"}
+    assert "자동 차단" not in client.get(f"/i/{inv['link_token']}", headers=ios).text
     ua = {"user-agent": "Mozilla/5.0 (Linux; Android 14) KAKAOTALK 10.0"}
     kk = client.get(f"/i/{inv['link_token']}", headers=ua).text
     assert (
