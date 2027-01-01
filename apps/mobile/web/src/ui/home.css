@@ -127,7 +127,7 @@
   flex-direction: column;
   padding: 14px var(--s-4);
   border-radius: var(--r-sheet);
-  background: var(--surface);
+  background: var(--accent-soft);
   color: var(--text);
 }
 .first-card .fc-head {
@@ -223,12 +223,21 @@
   border-radius: var(--r-bar);
   background: var(--line);
 }
+.first-card .fc-segs i:not(.is-on, .is-next) {
+  background: var(--surface);
+}
 .fc-segs .is-on {
   background: var(--accent);
 }
 .fc-segs .is-next {
   border: 2px solid var(--accent);
   background: var(--surface);
+}
+
+/* 카드가 떠 보이게(희성님 1/1 16:57) */
+.day-swipe :is(.first-card, .home-card, .pain-today, .card),
+:is(.more-me, .more-two button, .more-list) {
+  box-shadow: var(--sh-card);
 }
 
 /* ── 세 칸 ── */
