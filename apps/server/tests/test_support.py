@@ -432,3 +432,7 @@ def test_faq_seed_0086(family):  # noqa: ANN001
     items = family["mom"].c.get("/v1/faq", headers=family["mom"].h).json()["items"]
     assert len(items) == 16 and all(x["id"].startswith("base-") and x["published"] for x in items)
     assert {x["category"] for x in items} == {"start", "alarm", "record", "family", "child", "privacy"}
+    # 0087: 초대 · 아이 폰 답은 새 더보기의 메뉴 이름
+    answers = {x["id"]: x["answer"] for x in items}
+    for fid in ("base-family-invite", "base-child-link"):
+        assert "더보기 › 가족(보호자) 연결 › " in answers[fid]
