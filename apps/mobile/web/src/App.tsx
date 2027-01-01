@@ -868,7 +868,6 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             records={() => open({ name: 'records' })}
             invite={() => open({ name: 'familyList' })}
             phones={() => open({ name: 'phones' })}
-            addFamily={() => open({ name: 'invite' })}
             profile={() => open({ name: 'profile' })}
             visit={() => open({ name: 'visit' })}
             alarm={() => open({ name: 'alarm' })}
