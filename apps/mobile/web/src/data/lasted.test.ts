@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endAt, firstEnd, lastedText, spanText } from './lasted'
+import { dayText, endAt, firstEnd, lastedText, spanText, wokeAt } from './lasted'
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m)
 
@@ -34,5 +34,13 @@ describe('D-1225-02 아픈 곳 길이', () => {
     expect(firstEnd(at(25, 8, 25), at(25, 15, 27))).toBe('08:55')
     expect(firstEnd(at(25, 15, 7), at(25, 15, 27))).toBe('15:25')
     expect(firstEnd(at(25, 15, 26), at(25, 15, 27))).toBeNull()
+  })
+  it('하루 종일: 일어난 시각(쉬는 날은 주말 시각)부터, 새벽이면 어제부터', () => {
+    const life = [{ id: 'l', slot: 'before_breakfast', at_time: '06:40:00', weekend_time: '09:00' }]
+    expect(wokeAt(life, at(21, 15))).toEqual(at(21, 6, 40)) // 월요일
+    expect(wokeAt(life, at(20, 15))).toEqual(at(20, 9)) // 일요일
+    expect(wokeAt(life, at(21, 2))).toEqual(at(20, 9)) // 새벽
+    expect(wokeAt([], at(21, 15))).toEqual(at(21, 7, 30))
+    expect(dayText(at(20, 9), at(21, 2))).toBe('어제 오전 9:00부터 17시간 동안')
   })
 })
