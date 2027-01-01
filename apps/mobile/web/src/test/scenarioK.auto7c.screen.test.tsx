@@ -55,7 +55,7 @@ describe('F6 · X8 · X10 · X1', () => {
       '궁금한 것을 찾아요',
     )
   })
-  it('UT-X1-23: 더보기 묶음 순서 — 자주 쓰는 것 · 설정과 도움', async () => {
+  it('UT-X1-23: 더보기 묶음 순서 — 약과 기록 · 연결 · 앱', async () => {
     setSupport(memorySupport())
     const { ctx, me } = await selfCtx()
     const props = Object.fromEntries(
@@ -66,6 +66,6 @@ describe('F6 · X8 · X10 · X1', () => {
     renderWith(<More {...props} />, ctx, me, me)
     await flush()
     const groups = Array.from(document.querySelectorAll('p.section, h2.section')).map((e) => e.textContent)
-    expect(groups).toEqual(['자주 쓰는 것', '설정과 도움'])
+    expect(groups).toEqual(['약과 기록', '연결', '앱'])
   })
 })
