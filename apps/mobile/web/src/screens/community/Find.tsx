@@ -40,6 +40,7 @@ export function FindGroups(props: { onBack: () => void; open: (page: CmPage) => 
         <GroupRow
           key={g.id}
           name={g.name}
+          group={g}
           sub={
             g.status === 'ready'
               ? waitingLine(g, '아직 안 열렸어요')

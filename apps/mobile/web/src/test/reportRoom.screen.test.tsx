@@ -79,7 +79,7 @@ describe('C7 오류 접수 줄', () => {
       ctx.me.id,
     )
     await settle()
-    expect(byId('C7-report')!.textContent).toMatch(/오류 접수고쳤어요 · R-\d{4}-011$/)
+    expect(byId('C7-report')!.textContent).toMatch(/오류 접수고쳤어요 · R-\d{4}-01\d+:\d\d1$/)
     expect(byId('C7-news')!.compareDocumentPosition(byId('C7-report')!) & 4).toBe(4)
     expect(byId('tab-unread')!.textContent).toBe('1')
   })

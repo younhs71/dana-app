@@ -269,6 +269,7 @@ def test_join_consent_twice_and_leave(idn):  # noqa: ANN001, F811
         "seated": True,
         "return_date": None,
         "unread": 0,
+        "last_at": None,
         "read_only": False,
     }
     assert call(p, "POST", f"{CM}/groups/{gid}/leave").status_code == 204

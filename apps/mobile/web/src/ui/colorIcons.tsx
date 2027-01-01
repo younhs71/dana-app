@@ -24,6 +24,41 @@ export type ColorIconName =
 
 export const colorIconUrl = (name: ColorIconName) => FILES[`../assets/icons/${name}.webp`]
 
+/** 아이콘 칸 바탕(가이드 v2.3 4-13): 아이콘마다 정해진 한 가지 */
+const TILE: Partial<Record<ColorIconName, 'sky' | 'teal' | 'violet' | 'pink' | 'peach'>> = {
+  chart: 'sky',
+  mega: 'sky',
+  chat: 'sky',
+  note: 'sky',
+  monitor: 'sky',
+  clipboard: 'violet',
+  help: 'violet',
+  family: 'teal',
+  pin: 'teal',
+  person: 'teal',
+  heart: 'pink',
+}
+
+/** 둥근 네모 칸에 놓인 색 아이콘(홈 세 칸 · 대화 목록 · 더보기) */
+export function IconTile(props: { name: ColorIconName; size?: 'sm' }) {
+  return (
+    <span className={`ic-tile is-${TILE[props.name] ?? 'peach'}${props.size ? ' sm' : ''}`} aria-hidden>
+      <CIcon name={props.name} />
+    </span>
+  )
+}
+
+/** 모두의 방: 어르신 · 어른 · 아이 셋 */
+export function EveryoneTile() {
+  return (
+    <span className="ic-tile is-sky trio" aria-hidden>
+      <CIcon name="elder" />
+      <CIcon name="child" />
+      <CIcon name="person" />
+    </span>
+  )
+}
+
 /** className: 자리별 크기(cic-28 …) 또는 기존 부품 이름(pen) */
 export function CIcon(props: { name: ColorIconName; className?: string }) {
   return (

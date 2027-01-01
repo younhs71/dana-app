@@ -1,3 +1,4 @@
+import { nowDate } from '../../app/clock'
 import type { ApiRequest, ApiResponse } from '../../api/client'
 import type { Call } from './api'
 import { demoPosts, postRoutes, type DemoPosts } from './demoPosts'
@@ -96,7 +97,13 @@ export function communityDemo(how: string | null = null): Demo {
       : null
   const sit = (g: CmGroup) =>
     (g.mine = { status: 'active', seated: !g.full, return_date: null, unread: 0, read_only: false })
-  if (joined) groups.slice(0, 2).forEach(sit)
+  // talked: 말이 오간 모임 넷(대화 목록에 시각 · 안 읽은 수)
+  if (joined) groups.slice(0, is('talked') ? 4 : 2).forEach(sit)
+  if (is('talked'))
+    groups.slice(0, 4).forEach((g, i) => {
+      const at = new Date(nowDate().getTime() - [20, 95, 240, 1500][i] * 60_000).toISOString()
+      if (g.mine) g.mine = { ...g.mine, last_at: at, unread: i ? 0 : 12 }
+    })
   for (const status of ['muted', 'removed', 'banned'] as const)
     if (is(status) && groups[1].mine)
       groups[1].mine = { ...groups[1].mine, status, return_date: status === 'removed' ? '2027-01-25' : null }

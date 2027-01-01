@@ -184,7 +184,7 @@ describe('X14 앱 정보 · X1', () => {
     }
     renderWith(<More tab={noop} invite={noop} info={noop} {...go} />, ctx, me, me)
     await flush()
-    const rows = Array.from(document.querySelectorAll('.group.x1 button')) as HTMLElement[]
+    const rows = Array.from(document.querySelectorAll('.more-grid button, .more-list button')) as HTMLElement[]
     expect(rows.length).toBeGreaterThan(6)
     for (const r of rows) await click(r)
     for (const [k, f] of Object.entries(go)) expect(f, k).toHaveBeenCalled()

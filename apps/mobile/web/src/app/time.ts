@@ -149,3 +149,12 @@ export function todayIso(now = nowDate()): string {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 }
+
+/** 목록 오른쪽 시각: 오늘 '8:41' · '어제' · 그 전 '12/29' */
+export function shortWhen(at: string | null | undefined, today: string): string {
+  const day = localDay(at)
+  if (!at || !day) return ''
+  if (day === today) return hhmm(new Date(at).toISOString())
+  if (day === addDays(today, -1)) return '어제'
+  return `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`
+}

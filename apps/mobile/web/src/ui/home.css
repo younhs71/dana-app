@@ -1,0 +1,581 @@
+/* =====================================================================
+ * home.css — 홈 첫 카드 · 세 칸 · 오늘 약, 대화 목록 줄, 더보기(희성님 1/1 확정 그림).
+ * 색 · 글자 · 모서리는 dana-b4.css 토큰만 쓴다.
+ * ===================================================================== */
+
+/* ── 아이콘 칸(가이드 v2.3 4-13): 48 둥근 네모 + 정해진 바탕 다섯 가지 ── */
+.ic-tile {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-btn);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ic-tile .cic {
+  width: 36px;
+  height: 36px;
+}
+.ic-tile.sm {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+}
+.ic-tile.is-sky {
+  background: var(--tile-sky);
+}
+.ic-tile.is-teal {
+  background: var(--tile-teal);
+}
+.ic-tile.is-violet {
+  background: var(--tile-violet);
+}
+.ic-tile.is-pink {
+  background: var(--tile-pink);
+}
+.ic-tile.is-peach {
+  background: var(--tile-peach);
+}
+.ic-tile.is-face {
+  background: var(--face-bg);
+}
+.ic-tile.is-face .face {
+  width: 48px;
+  height: 48px;
+  border-radius: 0;
+  object-fit: cover;
+  transform: scale(1.2);
+}
+.ic-tile.trio {
+  position: relative;
+}
+.ic-tile.trio .cic {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  top: 2px;
+  left: 1px;
+}
+.ic-tile.trio .cic:nth-child(2) {
+  left: auto;
+  right: 1px;
+}
+.ic-tile.trio .cic:nth-child(3) {
+  top: auto;
+  left: 11px;
+  bottom: 1px;
+}
+
+/* ── 홈 머리 줄: 여남이 + ○○님 + 인사 ── */
+.hello {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hello .face {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--face-bg);
+}
+.hello-title {
+  font-size: var(--t-lead);
+  line-height: 1.25;
+}
+.hello-title small {
+  display: block;
+  font-size: var(--t-xs);
+  font-weight: var(--w-reg);
+  color: var(--text-sub);
+}
+
+/* ── 날짜 줄: 상자 없이 ── */
+.day-bar {
+  display: flex;
+  align-items: center;
+  margin: -12px -8px -8px;
+}
+.day-bar p {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-sm);
+}
+.day-bar b {
+  margin-right: var(--s-1);
+  font-size: var(--t-lead);
+}
+.day-bar.away b {
+  color: var(--accent);
+}
+.day-bar button {
+  min-width: var(--h-tap);
+  min-height: var(--h-tap);
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font-size: 24px;
+}
+.day-bar button:disabled {
+  color: var(--line);
+}
+
+/* ── 첫 카드: 옅은 강조 면 · 큰 시각 · 큰 약 그림 ── */
+.first-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px var(--s-4);
+  border-radius: var(--r-sheet);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.first-card .fc-head {
+  display: flex;
+  align-items: center;
+}
+.first-card .fc-pill {
+  flex: none;
+  width: 84px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.first-card .fc-top {
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.first-card .fc-big {
+  font-size: var(--t-num);
+  font-weight: var(--w-heavy);
+  line-height: 1.25;
+}
+.first-card .fc-mid {
+  font-size: var(--t-h3);
+  font-weight: var(--w-heavy);
+}
+.first-card .fc-sub {
+  font-size: var(--t-body);
+}
+.first-card .fc-note {
+  margin-top: 6px;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.first-card .fc-visit {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding-bottom: var(--s-2);
+  margin-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+}
+.first-card .fc-btns {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: 10px;
+}
+.first-card .fc-btns button {
+  flex: 1;
+  min-height: var(--h-btn-m);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.first-card .fc-btns .fc-yes {
+  flex: 1.4;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.first-card .fc-link {
+  display: block;
+  width: 100%;
+  min-height: var(--h-tap);
+  margin-bottom: -10px;
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: var(--t-cap);
+}
+.fc-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: var(--t-cap);
+}
+.fc-segs {
+  flex: 1;
+  display: flex;
+  gap: var(--s-1);
+}
+.fc-segs i {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--r-bar);
+  background: var(--line);
+}
+.fc-segs .is-on {
+  background: var(--accent);
+}
+.fc-segs .is-next {
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+
+/* ── 세 칸 ── */
+.home-cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--s-2);
+}
+.home-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px;
+  border: 2px solid var(--surface);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+.home-card.today {
+  border-color: var(--accent);
+}
+.home-card strong {
+  margin-top: 5px;
+  font-size: var(--t-sm);
+  line-height: 1.35;
+}
+.home-card small {
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.home-card.today small {
+  color: var(--accent);
+  font-weight: var(--w-heavy);
+}
+
+/* ── 보호자: 오늘 아픈 곳 한 줄 ── */
+.pain-today {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.pain-today .cic {
+  width: 38px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.pain-today strong {
+  display: block;
+  font-size: var(--t-body);
+}
+.pain-today small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.pain-today .chev {
+  color: var(--text-sub);
+}
+
+/* ── 오늘 약 ── */
+.today-card {
+  padding: 2px 14px 10px;
+  gap: 0;
+  border: 0;
+  border-radius: var(--r-btn);
+  box-shadow: none;
+}
+.today-card .tc-head {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: var(--w-heavy);
+}
+.today-card .tc-link {
+  min-height: var(--h-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
+}
+.today-card .tc-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 34px;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  font-size: var(--t-body);
+}
+.today-card .tc-row.is-next {
+  min-height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-soft) 65%, var(--surface));
+  font-weight: var(--w-heavy);
+}
+.today-card .tc-fold {
+  min-height: var(--h-tap);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-body);
+  text-align: left;
+}
+.today-card .tc-time {
+  flex: none; /* 오른쪽 글이 길어도 시각은 줄지 않고 한 줄(D-1226-78) */
+  width: calc(42px * var(--fs));
+  white-space: nowrap;
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.today-card .is-next .tc-time {
+  color: var(--text);
+}
+/* 검수 t1808 ②: 점은 9×9 고정(다음 점 테두리 2px도 늘지 않게) */
+.today-card .tc-dot {
+  flex: 0 0 9px;
+  box-sizing: border-box;
+  align-self: center;
+}
+.today-card .tc-right {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.today-card .tc-right.is-on {
+  color: var(--ok);
+  font-weight: var(--w-bold);
+}
+.today-card .tc-right.is-next {
+  color: var(--accent);
+}
+
+/* ── 대화 목록: 한 줄 68px, 방 일곱 개가 한 화면에 ── */
+.room-list {
+  margin: 0 calc(var(--gutter) * -1);
+  background: var(--surface);
+}
+.cm-list {
+  margin: 0 calc(var(--gutter) * -1);
+}
+.cm-list .cm-row {
+  border-bottom: 0;
+}
+.rooms > .body {
+  gap: 0;
+  padding-top: 0;
+}
+/* 목록이 아닌 안내 줄 · 카드만 사이를 띄운다 */
+.rooms > .body > :not(.room-list):not(.cm-list):not(.tabs) {
+  margin-block: var(--s-2);
+}
+.room-list .list-row {
+  min-height: 68px;
+  padding: var(--s-2) var(--gutter);
+  gap: var(--s-3);
+}
+.room-list .grow {
+  min-width: 0;
+}
+.room-list strong,
+.room-list small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-list small em {
+  margin-right: var(--s-1);
+  font-style: normal;
+  font-weight: var(--w-heavy);
+  color: var(--accent);
+}
+.room-end {
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-1);
+  padding-top: 5px;
+}
+.room-end time {
+  font-size: var(--t-xs);
+  line-height: 1.35;
+  color: var(--text-sub);
+}
+.room-end .unread {
+  min-width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0 6px;
+  font-size: var(--t-xs);
+}
+
+/* ── 더보기 ── */
+.more-me {
+  padding: var(--s-3);
+  border-radius: var(--r-sheet);
+  background: var(--accent-soft);
+}
+.more-me-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.more-me-top strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-head);
+}
+.more-me-top .pill {
+  flex: none;
+  background: var(--surface);
+  color: var(--accent);
+}
+.more-me-top small {
+  font-size: var(--t-cap);
+  color: var(--text-sub);
+}
+.more-me-acts {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: var(--s-2);
+  margin-top: 10px;
+}
+.more-me-acts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--h-tap);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: var(--w-heavy);
+}
+.more-me-acts .cic {
+  width: 26px;
+  height: 26px;
+}
+.more-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.more-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 60px;
+  padding: var(--s-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.more-tile .grow {
+  min-width: 0;
+}
+.more-tile strong {
+  display: block;
+  font-size: var(--t-body);
+  line-height: 1.35;
+}
+.more-tile small {
+  display: block;
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.more-list {
+  padding: 2px 14px;
+  border-radius: var(--r-btn);
+  background: var(--surface);
+}
+.more-list .list-row {
+  min-height: var(--h-tap);
+  padding: 0;
+  gap: var(--s-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+.more-list .list-row:last-child {
+  border-bottom: 0;
+}
+.more-list .list-row strong {
+  font-size: var(--t-body);
+}
+.more-list .list-row .pill {
+  margin-left: 6px;
+}
+.more-list .cic {
+  width: 30px;
+  height: 30px;
+}
+
+/* ── 인트로 맨 끝 색 고르기(O10 · OG10) ── */
+.pick-color {
+  padding: var(--s-3) var(--s-3) 10px;
+  text-align: center;
+}
+.pick-color h2 {
+  margin: 0 0 10px;
+  font-size: var(--t-body-lg);
+  font-weight: var(--w-heavy);
+}
+.pick-color > small {
+  display: block;
+  margin-top: var(--s-2);
+  font-size: var(--t-xs);
+  color: var(--text-sub);
+}
+.swatches.fit {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+}
+.swatches.fit .swatch-item {
+  min-width: 0;
+  font-size: var(--t-xs);
+}
+.swatches.fit small {
+  white-space: nowrap;
+}

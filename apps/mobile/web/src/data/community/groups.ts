@@ -24,6 +24,8 @@ export type CmGroup = {
     seated: boolean
     return_date: string | null
     unread: number
+    /** 마지막 말의 때(옛 서버는 안 준다) */
+    last_at?: string | null
     /** 스무 살이 되어 더 맞지 않는 또래 모임: 읽기만 */
     read_only: boolean
   }

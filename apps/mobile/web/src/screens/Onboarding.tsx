@@ -34,6 +34,7 @@ import { applyLarge, elderAge, type LargePatch } from '../app/elder'
 import { conditionPickOn, elderUiOn } from '../app/switches'
 import { saveMyLook } from '../data/personLook'
 import { ElderStart } from './ElderStart'
+import { PickColor } from '../ui/PalPicker'
 import { useBack } from '../ui/back'
 import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
 import { josa, ro } from '../app/josa'
@@ -2205,6 +2206,8 @@ export function Onboarding(props: {
                 </div>
               ))}
             </div>
+            {/* 가족을 새로 등록하는 보호자는 뒤에 OG10이 있어 거기서 한 번만 */}
+            {!isOther && <PickColor scope="O10" />}
           </Screen>
         )
       }
@@ -2348,6 +2351,7 @@ export function Onboarding(props: {
                 </span>
               </div>
             </div>
+            <PickColor scope="OG10" />
           </Screen>
         )
     }

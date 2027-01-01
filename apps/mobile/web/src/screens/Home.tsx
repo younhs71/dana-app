@@ -6,9 +6,9 @@ import { todayIso } from '../data/store'
 import { supply } from '../data/supply'
 import { Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
-import { GuardianFirstCard, SelfFirstCard, TodayCard } from './HomeFirst'
+import { GuardianFirstCard, PainToday, SelfFirstCard, TodayCard } from './HomeFirst'
 import { HomeBanner } from './HomeBanner'
-import { CheerRow, HomeCards, HomeRow, ThanksRow, useHasMeds, VisitToday } from './HomeCards'
+import { HomeCards, HomeRow, ThanksRow, useHasMeds, VisitToday } from './HomeCards'
 import { TimingBand } from './Body'
 import { nowDate } from '../app/clock'
 import { PersonChips } from './PersonChips'
@@ -108,7 +108,16 @@ function UsualHome(props: HomeProps) {
   return (
     <Screen
       id="H1"
-      title="홈"
+      title={
+        // 머리 줄 = 여남이 + '○○님' + 인사(희성님 1/1 확정 그림). 화면 이름 '홈'은 아래 탭이 말한다
+        <span className="hello">
+          <Face />
+          <span className="hello-title">
+            {name && <small>{name}님</small>}
+            {hello}
+          </span>
+        </span>
+      }
       tabs
       right={
         <>
@@ -123,30 +132,25 @@ function UsualHome(props: HomeProps) {
         <UpdateLine still />
         {offset === 0 ? (
           <>
-            <div className="row hello-row">
-              <Face />
-              <div className="grow">
-                <strong className="hello-title">
-                  {name ? `${name}님, ` : ''}
-                  {hello}
-                </strong>
-              </div>
-            </div>
             <DateBar offset={0} go={goDay} />
             <MovingLine testid="H1-moving" />
-            {/* 명세 v4.73 · v4.75(B4 v4.82): 첫 카드 → 두 칸 → 오늘 약 → 중요 증상 → (약 남은 양) → 맨 끝 한 줄 */}
+            {/* 명세 v4.73 · v4.75(B4 v4.82): 첫 카드 → 세 칸 → (보호자) 오늘 아픈 곳 → 오늘 약 → 중요 증상 → (약 남은 양) → 받은 응원 */}
             {props.openTimer && <TimingBand open={props.openTimer} />}
             {guardian ? <GuardianFirstCard /> : <SelfFirstCard addMed={props.addMed} top={<VisitToday />} />}
             {/* 동의문구 v4.0 3장(D-1220-OVW): 거둔 동의 안내(환자 · 혼자 폰 = 이 폰에만 / 보호자 폰 = 나눔 멈춤) */}
             <ConsentPaused person={app.person} testid="H1-paused" open={props.consent} />
-            <HomeCards records={() => props.go('week')} sheet={(v) => props.sheet?.(v)} />
+            <HomeCards
+              records={() => props.go('week')}
+              sheet={(v) => props.sheet?.(v)}
+              cheer={guardian ? () => setCheerOpen(true) : undefined}
+            />
+            {guardian && <PainToday open={() => props.go('week')} />}
             <TodayCard guardian={guardian} openRoom={props.openRoom} />
             <HomeMore go={props.go} />
             {/* 약봉투 안내는 약이 없을 때만. 그 밖의 관리자 배너는 있을 때만 맨 끝 */}
             {!guardian && hasMeds === false && props.openLink && <HomeBanner open={props.openLink} />}
             {!guardian && <ThanksRow />}
             {!guardian && hasMeds && props.openLink && <HomeBanner open={props.openLink} skip="MN1" />}
-            {guardian && <CheerRow onClick={() => setCheerOpen(true)} />}
             {cheerOpen && app.person && (
               // D-758-05 · B4 G4 '응원 보내기 → F4': 전체 화면이 아니라 아래 시트
               <CheerSheet

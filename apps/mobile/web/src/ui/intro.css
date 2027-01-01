@@ -286,16 +286,16 @@
   background: var(--bg);
 }
 .scale5 button.l2 {
-  background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface));
+  background: color-mix(in srgb, var(--heat-2) 18%, var(--surface));
 }
 .scale5 button.l3 {
-  background: var(--accent-soft);
+  background: var(--heat-1);
 }
 .scale5 button.l4 {
-  background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface));
+  background: color-mix(in srgb, var(--heat-2) 50%, var(--surface));
 }
 .scale5 button.l5 {
-  background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface));
+  background: color-mix(in srgb, var(--heat-2) 65%, var(--surface));
 }
 .scale5 button.on {
   border: 2.5px solid var(--text);

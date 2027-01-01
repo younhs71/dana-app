@@ -65,6 +65,7 @@ export function RequestGroup(props: CmNav & { toList: () => void }) {
     <RowCard>
       <GroupRow
         name={sent ? near.name : '기다리는 동안'}
+        group={near}
         sub={sent ? countLine(near.members, near.now) : `${near.name}에서 이야기할 수 있어요`}
         state="join"
         onClick={() => props.open(pageOf(near))}

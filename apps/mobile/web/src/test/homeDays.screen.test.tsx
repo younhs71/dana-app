@@ -187,7 +187,7 @@ describe('이어 쓴 직후 홈: 약이 있는지 아직 모를 때', () => {
     expect(text()).not.toContain('오늘 먹을 약이 없어요')
     open()
     await settle()
-    expect(screen.getByTestId('H1-today').textContent).toContain('오늘 약 0/1')
+    expect(screen.getByTestId('H1-first').textContent).toContain('오늘 약 0/1')
   })
 
   it('UT-WDR-H1-02: 기록을 받는 중이면 홈 위에 한 줄, 약이 없다고 말하지 않는다', async () => {
