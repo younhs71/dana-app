@@ -14,7 +14,6 @@ import { shown } from '../data/rows'
 import { setting } from '../data/settings'
 import { newId, todayIso } from '../data/store'
 import { useBack } from '../ui/back'
-import { PlaceIcon } from '../ui/elderIcons'
 import { ICONS, Screen } from '../ui/kit'
 import { Listen } from '../ui/Listen'
 import { WORDS } from './Body'
@@ -35,7 +34,13 @@ const TALK = 'M5 5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4 4v-4H5a2 2 0 0 1-2-2V7
  * still: 다시 여쭤보기에 '아직 아파요'라고 한 처음 기록 — 그 곳의 E4부터 새 기록을 적는다.
  * 시작은 지금으로 적고, 저장 뒤 [고치기]는 같은 기록의 세기를 바꾼다
  */
-export function ElderSick(props: { still?: Row | null; onBack: () => void; onHome: () => void; phones: () => void }) {
+export function ElderSick(props: {
+  still?: Row | null
+  onBack: () => void
+  onHome: () => void
+  phones: () => void
+  editList: () => void
+}) {
   const app = useApp()
   const me = app.me!
   const all = useRows('symptom_place', { person_id: me }, 'sort_order')
@@ -89,7 +94,8 @@ export function ElderSick(props: { still?: Row | null; onBack: () => void; onHom
   }
 
   const call = (primary?: boolean) => <CallFamily person={me} edit={props.phones} testid="E3-call" primary={primary} />
-  if (!place) return <Where places={places} onPick={setPlace} onBack={props.onBack} call={call()} />
+  if (!place)
+    return <Where places={places} onPick={setPlace} onBack={props.onBack} editList={props.editList} call={call()} />
   if (!recordId || fixing)
     return (
       <HowMuch
@@ -112,8 +118,14 @@ function Step(props: { n: string; q: string }) {
   )
 }
 
-/** E3 두 칸 그림. 글자 150%(E3w)에서는 ui/elder.css가 한 줄에 하나로 바꾼다 */
-function Where(props: { places: Row[]; onPick: (p: Row) => void; onBack: () => void; call: ReactNode }) {
+/** E3 어른 S1처럼 글자만 있는 두 칸 목록을 크게(명세 v4.147). 글자 150%(E3w)에서는 ui/elder.css가 한 줄에 하나로 바꾼다 */
+function Where(props: {
+  places: Row[]
+  onPick: (p: Row) => void
+  onBack: () => void
+  editList: () => void
+  call: ReactNode
+}) {
   const q = '어디가 불편하세요?'
   return (
     <Screen
@@ -133,11 +145,14 @@ function Where(props: { places: Row[]; onPick: (p: Row) => void; onBack: () => v
       <div className="eld-places">
         {props.places.map((p) => (
           <button key={p.id} className="eld-card" data-testid="E3-place" onClick={() => props.onPick(p)}>
-            <PlaceIcon name={String(p.name)} />
             <b>{String(p.name)}</b>
           </button>
         ))}
       </div>
+      <button className="btn eld-btn eld-edit" data-testid="E3-edit" onClick={props.editList}>
+        <CIcon name="pencil" className="cic-32" />
+        아픈 곳 목록 고치기
+      </button>
     </Screen>
   )
 }
@@ -272,7 +287,6 @@ function Saved(props: {
         {head}
       </p>
       <div className="eld-card eld-row eld-rec" data-testid="E5-record">
-        <PlaceIcon name={String(rec.place_name)} />
         <span className="grow">
           <b>{what}</b>
           <small>{ampmLabel(hhmm(String(rec.started_at)))}</small>

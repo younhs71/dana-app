@@ -396,30 +396,25 @@
 }
 .eld-places button {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 10px 6px;
+  min-height: 76px;
+  padding: 8px;
   font: inherit;
 }
 .eld-places b {
-  font-size: var(--t-lead);
+  font-size: var(--t-h2);
   font-weight: var(--w-heavy);
+  line-height: var(--lh-tight);
 }
-.place-ico {
-  flex: none;
-  width: 60px;
-  height: 60px;
-}
-.eld-row .place-ico {
-  width: 48px;
-  height: 48px;
+/* [아픈 곳 목록 고치기]: 고르는 칸과 떨어뜨린다 */
+.eld-edit {
+  margin-top: var(--s-2);
 }
 /* '머리 · 매우 심함 4/5'가 한 줄에 */
 .eld-rec {
   gap: var(--s-2);
-  padding: 8px 10px;
+  padding: 8px 10px 8px 16px;
 }
 .eld-rec b {
   font-size: var(--t-body);
@@ -438,7 +433,6 @@
   grid-template-columns: 1fr;
 }
 :root[data-size='xxlarge'] .eld-places button {
-  flex-direction: row;
   justify-content: flex-start;
   gap: 16px;
   padding: 8px 16px;
@@ -573,49 +567,6 @@
   color: var(--accent);
   font-size: var(--t-xs);
   font-weight: var(--w-heavy);
-}
-
-/* 아픈 곳 그림(elderIcons.tsx) */
-.pi-from {
-  stop-color: var(--accent-soft);
-}
-.pi-to {
-  stop-color: var(--accent-fill);
-}
-.pi-shine {
-  stop-color: var(--surface-raw);
-  stop-opacity: 0.7;
-}
-.pi-shine-end {
-  stop-color: var(--surface-raw);
-  stop-opacity: 0;
-}
-.pi-ink {
-  fill: var(--ink);
-}
-.pi-accent {
-  fill: var(--accent);
-}
-.pi-white {
-  fill: var(--surface-raw);
-}
-.pi-edge {
-  stroke: var(--surface-raw);
-  stroke-width: 1.5;
-}
-.pi-outline {
-  stroke: var(--ink);
-  stroke-width: 2.2;
-}
-.pi-line {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.1;
-}
-.pi-line-accent {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.6;
 }
 
 /* S5e 보호자 폰의 몸 상태 알림(보통 크기 화면) */

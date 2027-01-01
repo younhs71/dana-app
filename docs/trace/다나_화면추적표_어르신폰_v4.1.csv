@@ -8,7 +8,7 @@ E9,약 기록 고치기 창,APP-E9,신규,ELD-2,screens/ElderHome.tsx · Body.ts
 X6f,글자 크기 고르기(보통 · 115 · 130 · 150%),APP-X6f,신규,ELD-2,screens/Display.tsx · ui/textSize.ts,UT-ELD-X6f-01 · UT-ELD-X6f-02 · UT-ELD-X6f-03 · UT-ELD-X6f-04,,개발 전
 E2,어르신 대화방 · 약 물음,APP-E2,신규,ELD-3,screens/ElderRoom.tsx(새) · App.tsx,UT-ELD-E2-01 · UT-ELD-E2-02 · UT-ELD-E2-03,,개발 전
 E2b,어르신 대화방 · 평소,APP-E2b,신규,ELD-3,screens/ElderRoom.tsx · HomeCards.tsx(F4t),UT-ELD-E2b-01 · UT-ELD-E2b-02 · UT-ELD-E2b-03,,개발 전
-E3,어디가 불편하세요,APP-E3,신규,ELD-3,screens/ElderSick.tsx(새) · App.tsx(＋기록),UT-ELD-E3-01 · UT-ELD-E3-02 · UT-ELD-E3-03,,개발 전
+E3,어디가 불편하세요,APP-E3,신규,ELD-3,screens/ElderSick.tsx(새) · App.tsx(＋기록),UT-ELD-E3-01 · UT-ELD-E3-02 · UT-ELD-E3-03 · UT-ELD-E3-04,,개발 전
 E3w,어디가 불편하세요 · 글자 150%,APP-E3w,신규,ELD-3,screens/ElderSick.tsx · ui/elder.css,UT-ELD-E3w-01,,개발 전
 E4,얼마나 아프세요 · 5단계,APP-E4,신규,ELD-3,screens/ElderSick.tsx,UT-ELD-E4-01 · UT-ELD-E4-02 · UT-ELD-E4-03,,개발 전
 E5,기록했어요 · 1~3단계,APP-E5,신규,ELD-3,screens/ElderSick.tsx,UT-ELD-E5-01 · UT-ELD-E5-02 · UT-ELD-E5-03 · UT-ELD-E5-04,,개발 전
