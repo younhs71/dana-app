@@ -398,7 +398,7 @@ describe('아이 폰 · 어르신 폰', () => {
 
   it('E3: 처음 열면 맞춘 목록, 그 밖은 바로 E4', async () => {
     await ill(me, ['C약정5mg'])
-    renderWith(<ElderSick onBack={vi.fn()} onHome={vi.fn()} phones={vi.fn()} />, ctx, me, me)
+    renderWith(<ElderSick onBack={vi.fn()} onHome={vi.fn()} editList={vi.fn()} phones={vi.fn()} />, ctx, me, me)
     await flush()
     expect(texts(screen.getAllByTestId('E3-place'))).toEqual([
       '머리',
