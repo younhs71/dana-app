@@ -91,11 +91,11 @@ describe('X3 가족', () => {
     }
     expect(connect).toHaveBeenCalledTimes(1)
   })
-  it('UT-X3-03: 챙기는 가족이 없으면 "아직 챙기는 가족이 없어요"', async () => {
+  it('UT-X3-03: 챙기는 가족이 없으면 "아직 연결된 가족(보호자)이 없어요"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     render(ctx, me, me)
     await settle()
-    expect(screen.getByText('아직 챙기는 가족이 없어요')).toBeTruthy()
+    expect(screen.getByText('아직 연결된 가족(보호자)이 없어요')).toBeTruthy()
   })
   it('UT-X3-04: 대신 적기 2명 → 한 명의 대신 적기를 끄면 안내 후 보기만으로 바뀜', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')

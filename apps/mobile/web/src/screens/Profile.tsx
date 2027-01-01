@@ -65,8 +65,8 @@ export function profileFacts(o: {
       room: first ? roomName({ person: first, me: o.me, persons: o.persons, links: o.links }) : '',
       face: faces,
       count: cared.length,
-      connection: cared.length ? `챙기는 사람 ${cared.length}명 · ${firstName}` : '아직 없어요 · 가족 초대',
-      summary: [name, '보호자', `챙기는 사람 ${cared.length}명`].filter(Boolean).join(' · '),
+      connection: cared.length ? `환자 ${cared.length}명 · ${firstName}` : '아직 없어요 · 가족 초대',
+      summary: [name, '보호자', `환자 ${cared.length}명`].filter(Boolean).join(' · '),
     }
   }
   const w = watchersOf(o.links, who)
@@ -80,8 +80,8 @@ export function profileFacts(o: {
     face: null,
     count: w.length,
     connection: w.length
-      ? `같이 보는 가족 ${w.length}명 · ${guardianLabel(first, o.everybody)}`
-      : '같이 보는 가족 없음 · 가족 초대',
+      ? `가족(보호자) ${w.length}명 · ${guardianLabel(first, o.everybody)}`
+      : '가족(보호자) 없음 · 가족 초대',
     summary: [name, kid ? '아이' : '환자', w.length ? `가족 ${w.length}명` : '가족 없음'].filter(Boolean).join(' · '),
   }
 }

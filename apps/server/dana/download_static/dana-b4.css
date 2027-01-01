@@ -1,6 +1,7 @@
 /* =====================================================================
  * dana-b4.css — 다나 디자인 시스템 v1.9 (B4 와이어프레임 v4.14 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
+ * v2.4(1/1): 누르는 색을 전 색(주황)으로 되돌리고 고른 아래 탭만 청록(--tab · --tab-soft) — 희성님 1/1 14:32, 가이드 v2.4
  * v2.3(1/1): 살구의 누르는 색 청록 · --plus · --badge · --heat-* · --tile-* · 아래 탭 아이콘 31 — 희성님 1/1, 가이드 v2.3
  * v1.9(1/1): 좁은 화면 규칙(폭 343 이하: 머리 높이 · 아이 머리 말풍선 · 아래 탭) — 희성님 1/1, 가이드 v2.2 11-7
  * v1.6(12/19): 시각 휠 가운데 띠를 노랑 대신 먹색 역상(--selected 면 · --on-selected 글자) — 희성님 12/19, 가이드 v1.8 4-10
@@ -42,11 +43,13 @@
   --rule: #ecdccb;           /* 선 · 테두리 */
   --rule-strong: #9c8878;    /* 어르신 화면 카드 · 버튼 테두리만(가이드 v1.9) */
   --rule-soft: #f1e4d6;      /* 목록 사이 얇은 선 */
-  --seal: #0e6f6d;           /* 강조 글자 · 연필 · 진행 막대 · 고른 탭(살구 = 청록, 희성님 1/1) */
-  --seal-2: #0b5f5d;
-  --fox: #2f8f8b;            /* 초점 테두리 */
-  --fox-fill: #7cc4be;
-  --fox-soft: #dcf0ee;       /* 안내 상자 · 내 말풍선 · 고른 탭 바탕 */
+  --seal: #a8420c;           /* 강조 글자 · 연필 · 진행 막대 */
+  --seal-2: #963a0b;
+  --fox: #cf6414;            /* 초점 테두리 */
+  --fox-fill: #f5a05a;
+  --fox-soft: #ffe3cc;       /* 안내 상자 · 내 말풍선 */
+  --tab-raw: #0e6f6d;        /* 고른 아래 탭만 청록(희성님 1/1 14:32) */
+  --tab-soft-raw: #dcf0ee;
   --plus-raw: #cf6414;       /* ＋ 기록 버튼만 주황 */
   --badge-raw: #a8420c;      /* 안 읽은 수 */
   --heat-1: #ffe3cc;         /* 아픈 정도 · 아픈 곳 표시: 약함 → 심함. 뜻이 있는 색이라 살구에서는 주황 그대로 */
@@ -90,6 +93,8 @@
   --accent-line: var(--fox);
   --accent-fill: var(--fox-fill);
   --accent-soft: var(--fox-soft);
+  --tab: var(--tab-raw);
+  --tab-soft: var(--tab-soft-raw);
   --plus: var(--plus-raw);
   --badge: var(--badge-raw);
   --primary: var(--ink);
@@ -388,7 +393,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 /* ---------- 8 · 아래 탭 ---------- */
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 3; }
 .tabs button { flex: 1; min-height: var(--h-tab); border: 0; background: none; font-size: var(--t-2xs); color: var(--text-sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-.tabs button.on { color: var(--accent); font-weight: var(--w-heavy); }
+.tabs button.on { color: var(--tab); font-weight: var(--w-heavy); }
 .screen.sub .tabs { display: none; }   /* 하위 화면(‹ 있는 화면)은 아래 탭 숨김(G-C9) */
 /* 아래 탭 5칸: 대화 · 홈 · ＋기록 · 내 약 · 더보기 — 가운데 주황 원형(--plus)이 탭 바 위로 18px 올라옴(스티치 v2) */
 .tabs { overflow: visible; }
@@ -490,7 +495,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .group.x1 .family-face.badge .cic { width: 30px; height: 30px; }
 .field .pen.cic { width: 26px; height: 26px; margin: -3px; }
 .tabs .tab-ic { display: flex; padding: 1px 15px; border-radius: 999px; margin: -4px 0 -1px; }
-.tabs button.on .tab-ic { background: var(--accent-soft); }
+.tabs button.on .tab-ic { background: var(--tab-soft); }
 .tabs .tab-ic .cic { width: 31px; height: 31px; }
 :root[data-persona='elder'] .tabs .tab-ic .cic { width: 36px; height: 36px; }
 

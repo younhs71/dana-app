@@ -838,7 +838,7 @@ export function FamilyList(props: {
   join?: () => void
   /** 명세 v4.21 X3 '새 폰 연결해 주기'(정의 v4.2 M2): 고른 가족의 새 폰 번호 화면 */
   move?: (person: string, who: string) => void
-  /** 보호자 폰 '내가 챙기는 사람' 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
+  /** 보호자 폰 환자 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
   info?: (who: string) => void
 }) {
   const app = useApp()
@@ -1052,7 +1052,7 @@ export function FamilyList(props: {
     >
       {cared.length > 0 && (
         <>
-          <p className="section">내가 챙기는 사람</p>
+          <p className="section">환자</p>
           <div className="group">
             {cared.map((l) => {
               const p = app.persons.find((x) => x.id === l.person_id)
@@ -1104,9 +1104,9 @@ export function FamilyList(props: {
       )}
       {(selfView || others.length > 0) && (
         <>
-          <p className="section">{selfView ? '나를 챙기는 가족' : '같이 챙기는 가족'}</p>
+          <p className="section">가족(보호자)</p>
           <div className="group">
-            {others.length === 0 && <p className="sub pad">아직 챙기는 가족이 없어요</p>}
+            {others.length === 0 && <p className="sub pad">아직 연결된 가족(보호자)이 없어요</p>}
             {others.map((l) => (
               <div key={l.id} className="row place-row" data-testid="X7L-family">
                 {/* B4 v4.69: 그 가족이 올린 사진, 없으면 이름 첫 글자 */}
@@ -1718,7 +1718,7 @@ function Switch(props: { on: boolean; title: string; sub: string; disabled?: boo
   )
 }
 
-/** X7L '내가 챙기는 사람' 줄 얼굴(B4 v4.69): 그 사람이 올린 사진, 없으면 원래 아이콘 */
+/** X7L 환자 줄 얼굴(B4 v4.69): 그 사람이 올린 사진, 없으면 원래 아이콘 */
 function CaredFace(props: { person: string }) {
   const photo = usePhoto(props.person)
   return photo ? <PersonFace person={props.person} size="row" /> : <Badge d={ICONS.child} small />
