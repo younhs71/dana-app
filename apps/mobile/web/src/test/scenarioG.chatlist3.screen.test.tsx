@@ -14,7 +14,7 @@ const click = async (el: HTMLElement) => {
     fireEvent.click(el)
   })
 }
-const props = () => ({ tab: vi.fn(), open: vi.fn(), family: vi.fn(), news: vi.fn() })
+const props = () => ({ tab: vi.fn(), open: vi.fn(), family: vi.fn() })
 
 async function withMed(ctx: Awaited<ReturnType<typeof selfCtx>>['ctx'], person: string, taken = false) {
   const b = newId()
@@ -120,7 +120,7 @@ describe('C7 대화 목록', () => {
     r.unmount()
     renderWith(<ChatList {...props()} />, ctx, me, me)
     await settle()
-    expect(screen.queryByText('다나 소식')).toBeNull()
+    expect(screen.queryByText('하늘이 방')).toBeNull()
   })
   it('UT-C7-08: 맨 위 방을 "위로" → 순서가 바뀌지 않음(범위 밖)', async () => {
     localStorage.clear()

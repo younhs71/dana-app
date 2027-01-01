@@ -294,10 +294,10 @@ await step('보호자 먼저 인트로 OG1→OGN→OP*→OF1→O10→C7', async 
 })
 // 방 구조(12/19): 보호자만 가입하면 가상 환자 방 + 알림 방뿐이다(내 방 없음).
 // 사람이 2명일 때의 전체 탭(GM1 · GM6)은 화면 시험(b6 · scenario)이 맡는다
-await step('보호자만 가입: 방 목록(하늘이 · 엄마 방 + 다나 소식, 내 방 없음) → 방 열기', async () => {
+await step('보호자만 가입: 방 목록(하늘이 · 엄마 방 하나, 내 방 · 다나 소식 없음) → 방 열기', async () => {
   await page.getByTestId('tab-C7').click() // 앱 첫 화면은 홈(12/27)
   await see('하늘이 · 엄마 방')
-  await see('다나 소식')
+  if (await page.getByText('다나 소식').count()) throw new Error('다나 소식 방은 없어졌음(명세 v4.143)')
   if (await page.getByRole('button', { name: /서연 (방|·)/ }).count()) throw new Error('보호자만인데 내 방이 있음')
   await page
     .getByRole('button', { name: /하늘이 · 엄마 방/ })

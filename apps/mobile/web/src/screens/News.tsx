@@ -18,9 +18,8 @@ import {
 import type { DocKind } from '../data/legal'
 import { LegalView } from './AppInfo'
 import { Check, Screen } from '../ui/kit'
-import { Face, Say } from '../ui/yeonami'
 
-/** 공지 목록 · 안 읽은 수(X1 공지 줄 알약 · C7 소식 줄). 연결이 없으면 마지막 목록 */
+/** 공지 목록 · 안 읽은 수(X1 공지 줄 알약 · C7 · H1 공지 한 줄). 연결이 없으면 마지막 목록 */
 export function useNotices(): { items: NoticeItem[]; unread: number; ready: boolean } {
   const app = useApp()
   const [st, setSt] = useState<{ items: NoticeItem[]; ready: boolean }>({ items: [], ready: false })
@@ -40,21 +39,11 @@ const day = (iso: string) => {
   const d = new Date(iso)
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
-const stampOf = (iso: string) => {
-  const d = new Date(iso)
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`
-}
 /** '2026-12-12' 모양 게시일(X17a) */
 const ymd = (iso: string) => {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-/** 본문 첫 줄(소식 방 말풍선) */
-const firstLine = (n: NoticeItem) => n.body.split('\n').find((l) => l.trim()) ?? ''
-/** 글 안 링크가 앱 화면이면 그 화면으로(MN1 등), 정책 · 공지는 X17a */
-const isApp = (n: NoticeItem) => Boolean(n.link) && n.link !== 'X14c'
 
 // ── X17 공지
 export function NoticeList(props: { onBack: () => void; open: (n: NoticeItem) => void }) {
@@ -90,7 +79,7 @@ export function NoticeList(props: { onBack: () => void; open: (n: NoticeItem) =>
 }
 
 // ── X17a 공지 보기
-export function NoticeView(props: { id: string; onBack: () => void; news: () => void }) {
+export function NoticeView(props: { id: string; onBack: () => void }) {
   const { items, ready } = useNotices()
   useSeen('seen_news')
   const n = items.find((x) => x.id === props.id)
@@ -98,16 +87,7 @@ export function NoticeView(props: { id: string; onBack: () => void; news: () => 
     if (n) void markNoticeRead(n.id)
   }, [n])
   return (
-    <Screen
-      id="X17a"
-      title="공지 보기"
-      onBack={props.onBack}
-      footer={
-        <button className="btn l" data-testid="X17a-news" onClick={props.news}>
-          다나 소식 방 보기
-        </button>
-      }
-    >
+    <Screen id="X17a" title="공지 보기" onBack={props.onBack}>
       {ready && !n && <p className="notice">이 공지는 내려갔어요</p>}
       {n && (
         <article className="notice-view">
@@ -118,63 +98,6 @@ export function NoticeView(props: { id: string; onBack: () => void; news: () => 
           <p className="notice-body">{n.body}</p>
         </article>
       )}
-    </Screen>
-  )
-}
-
-// ── C12 다나 소식 방(운영팀 소식만 · 답장 없음)
-export function NewsRoom(props: {
-  onBack: () => void
-  notice: (n: NoticeItem) => void
-  list: () => void
-  go: (n: NoticeItem) => void
-}) {
-  const { items } = useNotices()
-  useSeen('seen_news')
-  // 오래된 소식이 위, 새 소식이 아래(대화처럼)
-  const flow = [...items].sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))
-  return (
-    <Screen
-      id="C12"
-      topClass="room"
-      className="chat-screen"
-      lead={<Face />}
-      title={
-        <span className="room-title">
-          <b>다나 소식</b>
-          <small className="sub">운영팀 소식 · 답장 없음</small>
-        </span>
-      }
-      onBack={props.onBack}
-      bottom={
-        <div className="room-foot news-foot" data-testid="C12-foot">
-          <span className="grow">소식만 오는 방이에요</span>
-          <button className="btn text" data-testid="C12-list" onClick={props.list}>
-            지난 공지 ›
-          </button>
-        </div>
-      }
-    >
-      <div className="chat-flow">
-        {flow.length === 0 && <p className="sub center">아직 온 소식이 없어요</p>}
-        {flow.map((n) => (
-          <div key={n.id} className="news-item" data-testid={`C12-${n.id}`}>
-            <Say>
-              {n.important && <span className="tag news-tag">중요</span>}
-              <strong className={n.important ? 'sc-q' : 'news-quiet'}>{n.title}</strong>
-              {n.important && firstLine(n) !== n.title && <span className="sub">{firstLine(n)}</span>}
-              <button
-                className="news-link"
-                data-testid={`C12-go-${n.id}`}
-                onClick={() => (isApp(n) ? props.go(n) : props.notice(n))}
-              >
-                {isApp(n) ? '해 볼게요 ›' : '자세히 보기 ›'}
-              </button>
-            </Say>
-            <span className="stamp">{stampOf(n.starts_at)}</span>
-          </div>
-        ))}
-      </div>
     </Screen>
   )
 }

@@ -1490,7 +1490,7 @@
         "group": "chat_room.kind",
         "name": "대화방 · 종류",
         "description": "",
-        "used_in": "대화방 C · 다나 소식 C12",
+        "used_in": "대화방 C",
         "values": [
           {
             "code": "yeonami",
@@ -1512,8 +1512,8 @@
           },
           {
             "code": "news",
-            "name": "다나 소식 방",
-            "description": "C12, 아이 폰 없음",
+            "name": "소식 방",
+            "description": "안 씀 · 공지는 더보기 › 공지 X17",
             "used_in": "",
             "sort_no": 3,
             "state": "system",

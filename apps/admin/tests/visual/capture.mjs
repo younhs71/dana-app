@@ -227,7 +227,7 @@ await page.getByLabel('본문 (글과 링크만)').fill('점검 중에도 약 �
 await page.getByLabel('시작 날').fill('2026-12-12')
 await page.getByLabel('끝 날').fill('2026-12-21')
 await page.getByLabel('상단 고정').check()
-await page.getByLabel('중요(소식 방 한 줄 + 알림)').check()
+await page.getByLabel('중요(한 줄에서 먼저 + 알림)').check()
 await shot('N13')
 await open('/banners', '1 · 고치기')
 await shot('N14')

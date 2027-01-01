@@ -2,10 +2,10 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deferReconsent, setNoticesApi } from '../data/notices'
-import { ConsentAgain, NewsRoom, NoticeList, NoticeView } from '../screens/News'
+import { ConsentAgain, NoticeList, NoticeView } from '../screens/News'
 import { renderWith } from './render'
 
-/** 시나리오 연결 2차(공지 X17 · X17a · 다나 소식 C12 · 다시 동의 X14c의 화면 이동): 예시 글은 견본(?demo) */
+/** 시나리오 연결 2차(공지 X17 · X17a · 다시 동의 X14c의 화면 이동): 예시 글은 견본(?demo) */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const byId = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement | null
 const back = async () => {
@@ -19,7 +19,7 @@ afterEach(() => {
   window.history.pushState({}, '', '/')
 })
 
-describe('공지 · 다나 소식의 화면 이동', () => {
+describe('공지의 화면 이동', () => {
   it('UT-X17-V02: 공지 줄 → X17a 공지 보기(open 호출)', async () => {
     const open = vi.fn()
     renderWith(<NoticeList onBack={vi.fn()} open={open} />)
@@ -36,42 +36,16 @@ describe('공지 · 다나 소식의 화면 이동', () => {
   })
   it('UT-X17a-V02: 공지 보기의 ‹ → 앞 화면(X17)', async () => {
     const onBack = vi.fn()
-    renderWith(<NoticeView id="demo-maint" onBack={onBack} news={vi.fn()} />)
+    renderWith(<NoticeView id="demo-maint" onBack={onBack} />)
     await settle()
     await back()
     expect(onBack).toHaveBeenCalled()
   })
-  it('UT-X17a-V03: 다나 소식 방 보기 → C12', async () => {
-    const news = vi.fn()
-    renderWith(<NoticeView id="demo-maint" onBack={vi.fn()} news={news} />)
+  it('UT-X17a-V03: 공지 보기에는 다나 소식 방으로 가는 버튼이 없음(명세 v4.143)', async () => {
+    renderWith(<NoticeView id="demo-maint" onBack={vi.fn()} />)
     await settle()
-    fireEvent.click(byId('X17a-news')!)
-    expect(news).toHaveBeenCalled()
-  })
-  it('UT-C12-V02: 자세히 보기 → X17a 공지 보기(notice 호출)', async () => {
-    const notice = vi.fn()
-    renderWith(<NewsRoom onBack={vi.fn()} notice={notice} list={vi.fn()} go={vi.fn()} />)
-    await settle()
-    const more = Array.from(document.querySelectorAll('[data-testid^="C12-go-"]')).find((b) =>
-      /자세히 보기/.test(b.textContent ?? ''),
-    )
-    expect(more).toBeTruthy()
-    fireEvent.click(more as HTMLElement)
-    expect(notice).toHaveBeenCalled()
-  })
-  it('UT-C12-V04: 지난 공지 모두 → X17', async () => {
-    const list = vi.fn()
-    renderWith(<NewsRoom onBack={vi.fn()} notice={vi.fn()} list={list} go={vi.fn()} />)
-    await settle()
-    fireEvent.click(byId('C12-list')!)
-    expect(list).toHaveBeenCalled()
-  })
-  it('UT-C12-V05: 다나 소식 방의 ‹ → 대화 목록(C7)', async () => {
-    const onBack = vi.fn()
-    renderWith(<NewsRoom onBack={onBack} notice={vi.fn()} list={vi.fn()} go={vi.fn()} />)
-    await settle()
-    await back()
-    expect(onBack).toHaveBeenCalled()
+    expect(screen.getByText('12월 20일 새벽 점검 안내')).toBeTruthy()
+    expect(screen.queryByText(/다나 소식/)).toBeNull()
   })
 })
 
