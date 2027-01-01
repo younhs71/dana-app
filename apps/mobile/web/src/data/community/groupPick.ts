@@ -1,3 +1,4 @@
+import { sameCondition } from '../conditionFind'
 import { type Band, type ConditionList } from '../conditionList'
 import { noteKey, type Cond, type CondNotes, type Stage } from '../personConditions'
 import type { CmGroup, GroupList } from './groups'
@@ -18,7 +19,9 @@ function link(group: CmGroup, mine: MyConds): Linked | null {
   let best: Linked | null = null
   for (const c of mine.conds) {
     const note = mine.notes[noteKey(c)] ?? {}
-    const id = c.id && (mine.list.merged[c.id] ?? c.id)
+    // 번호 없는 옛 기록은 이름이 목록과 똑같이 맞을 때만 잇는다(IT-COM-24)
+    const known = c.id || sameCondition(mine.list, c.name)?.id
+    const id = known && (mine.list.merged[known] ?? known)
     const inGroup = !id && note.group ? mine.list.groups.find((g) => g.id === note.group) : undefined
     const hit = id ? scope.has(id) : (inGroup?.conditions.some((x) => scope.has(x)) ?? false)
     if (!hit) continue
