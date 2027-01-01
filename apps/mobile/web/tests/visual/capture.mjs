@@ -66,7 +66,7 @@ const talk = async () => {
 const shot = async (id) => {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(150)
-  // 옆으로 넘침(최소 폭 344 규칙, 가이드 v1.5 12장): 화면 폭보다 내용이 넓으면 기록
+  // 옆으로 넘침(최소 폭 300 규칙, 가이드 v2.2 11-7): 화면 폭보다 내용이 넓으면 기록
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   if (over > 0) {
     const who = await page.evaluate(() => {
@@ -177,6 +177,7 @@ const toOP5a = async (q) => {
   await toO03()
   await click('환자예요')
   await click('다음')
+  await page.getByTestId('OP1s-name').fill('하늘이')
   await click('다음')
   await page.getByTestId('OP2-chip-female').click()
   await click('다음')
@@ -1534,7 +1535,9 @@ await branch('E0·E1·E1a·E1b·E9·E1n·X6f', async () => {
     localStorage.setItem('dana.switches', '{"elder_ui":true}')
   })
   await fresh()
-  for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tid(x)
+  for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next']) await tid(x)
+  await page.getByTestId('OP1s-name').fill('하늘이')
+  await tid('OP1s-next')
   await page.getByTestId('OP2-year').fill('1948')
   await tid('OP2-chip-female')
   await tid('OP2-next')

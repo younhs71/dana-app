@@ -818,6 +818,9 @@
   font-size: inherit;
   white-space: nowrap;
 }
+.hx-when small.hours wbr {
+  display: none;
+}
 .hx-when b {
   width: 100%;
   min-height: 32px;
@@ -1205,4 +1208,38 @@
 }
 .x9-how b {
   color: var(--text);
+}
+
+/* 좁은 화면(가이드 v2.2 11-7): '주로 언제' 다섯 칸 · 견주는 숫자 */
+@media (max-width: 343px) {
+  .hx-when {
+    gap: 2px;
+    padding-left: var(--s-2);
+    padding-right: var(--s-2);
+  }
+  .hx-when > div {
+    min-width: 0;
+  }
+  .hx-when small.hours wbr {
+    display: inline;
+  }
+  .hx-when small.hours {
+    width: min-content;
+    white-space: normal;
+    text-align: center;
+  }
+  .hx-tabs button {
+    padding: 0 var(--s-1);
+  }
+  .hx-list b.grow {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .hx-list b.grow + small {
+    flex: 0 0 min-content;
+  }
+  .hx-vs.big {
+    flex-wrap: wrap;
+  }
 }
