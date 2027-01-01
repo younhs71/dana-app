@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Row } from '../bridge/core'
 import { PLACE_DICT } from '../test/placeDict'
 import { DrugDict } from './drugDict'
+import { noteSwitches } from '../app/switches'
 import {
   addPlace,
   askSince,
+  bandOf,
   bookOf,
   countPlaces,
   ETC,
@@ -118,6 +120,35 @@ describe('처음 목록 맞추기(FR-SYT-005)', () => {
     localStorage.clear()
     await fitFirst(b, P, load)
     expect((await list(a)).map((r) => r.id)).toEqual((await list(b)).map((r) => r.id))
+  })
+})
+
+describe('나이대(명세 v4.140): 어르신 말은 어르신 화면을 고른 사람에게', () => {
+  const who = (o: Record<string, unknown>): Row => ({
+    id: P,
+    phone_kind: 'own',
+    birth_year: 1950,
+    large_text: false,
+    ...o,
+  })
+  beforeEach(() => noteSwitches({ elder_ui: true }))
+
+  it('고르지 않았으면 나이가 많아도 어른, 골랐으면 나이가 젊어도 어르신', () => {
+    expect(bandOf(who({}))).toBe('adult')
+    expect(bandOf(who({ large_text: null }))).toBe('adult')
+    expect(bandOf(who({ large_text: true }))).toBe('elder')
+    // 폰 저장소에서는 참이 1로 올 수 있다
+    expect(bandOf(who({ large_text: 1, birth_year: 1985 }))).toBe('elder')
+    expect(bandOf(who({ large_text: true, birth_year: null }))).toBe('elder')
+  })
+
+  it('아이 · 스스로 쓰지 않는 사람 · 어르신 화면이 꺼진 폰은 어르신 말이 아니다', () => {
+    expect(bandOf(who({ large_text: true, phone_kind: 'child' }))).toBe('kid')
+    expect(bandOf(who({ large_text: true, birth_year: 2016 }))).toBe('kid')
+    expect(bandOf(who({ large_text: true, phone_kind: null }))).toBe('adult')
+    expect(bandOf(who({ birth_year: null }))).toBeNull()
+    noteSwitches({ elder_ui: false })
+    expect(bandOf(who({ large_text: true }))).toBe('adult')
   })
 })
 
