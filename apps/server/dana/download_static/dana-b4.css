@@ -1,6 +1,8 @@
 /* =====================================================================
- * dana-b4.css — 다나 디자인 시스템 v1.8 (B4 와이어프레임 v4.14 기준 · 구글 스티치 v2 반영)
+ * dana-b4.css — 다나 디자인 시스템 v1.9 (B4 와이어프레임 v4.14 기준 · 구글 스티치 v2 반영)
  * 만든 곳: 기획·디자인 세션(클로이) · 2026-12-12 · 가이드: 다나_디자인퍼블리싱가이드_v1.4
+ * v2.3(1/1): 살구의 누르는 색 청록 · --plus · --badge · --heat-* · --tile-* · 아래 탭 아이콘 31 — 희성님 1/1, 가이드 v2.3
+ * v1.9(1/1): 좁은 화면 규칙(폭 343 이하: 머리 높이 · 아이 머리 말풍선 · 아래 탭) — 희성님 1/1, 가이드 v2.2 11-7
  * v1.6(12/19): 시각 휠 가운데 띠를 노랑 대신 먹색 역상(--selected 면 · --on-selected 글자) — 희성님 12/19, 가이드 v1.8 4-10
  * v1.8(12/27): 시각 휠 고른 줄 = 주황 테두리 + 연한 바탕(역상 대신) — 희성님 12/27, 가이드 v2.0 4-10
  * v1.7(12/25): 아이 아픈 정도 칸 색 --pain-1~3 · .pain-card · 단계 설명 창 .sev-help(와이어프레임 v4.52)
@@ -40,11 +42,23 @@
   --rule: #ecdccb;           /* 선 · 테두리 */
   --rule-strong: #9c8878;    /* 어르신 화면 카드 · 버튼 테두리만(가이드 v1.9) */
   --rule-soft: #f1e4d6;      /* 목록 사이 얇은 선 */
-  --seal: #a8420c;           /* 강조 글자 · 연필 · 진행 막대 */
-  --seal-2: #963a0b;
-  --fox: #cf6414;            /* 초점 테두리 */
-  --fox-fill: #f5a05a;
-  --fox-soft: #ffe3cc;       /* 주황 안내 상자 · 내 말풍선 · 여남이 얼굴 바탕 */
+  --seal: #0e6f6d;           /* 강조 글자 · 연필 · 진행 막대 · 고른 탭(살구 = 청록, 희성님 1/1) */
+  --seal-2: #0b5f5d;
+  --fox: #2f8f8b;            /* 초점 테두리 */
+  --fox-fill: #7cc4be;
+  --fox-soft: #dcf0ee;       /* 안내 상자 · 내 말풍선 · 고른 탭 바탕 */
+  --plus-raw: #cf6414;       /* ＋ 기록 버튼만 주황 */
+  --badge-raw: #a8420c;      /* 안 읽은 수 */
+  --heat-1: #ffe3cc;         /* 아픈 정도 · 아픈 곳 표시: 약함 → 심함. 뜻이 있는 색이라 살구에서는 주황 그대로 */
+  --heat-2: #f5a05a;
+  --heat-3: #cf6414;
+  --heat-4: #a8420c;
+  --face-bg: #ffe3cc;        /* 여남이 얼굴 바탕 */
+  --tile-peach: #ffe3cc;     /* 아이콘 칸 바탕 다섯 가지(가이드 v2.3 4-13) */
+  --tile-sky: #e4eefc;
+  --tile-teal: #def2ef;
+  --tile-violet: #ece7fa;
+  --tile-pink: #fde4ea;
   --lemon: #fff3b0;          /* 노란 확인 칸 */
   --lemon-line: #e0b400;
   --lemon-ink: #7a5a00;
@@ -76,15 +90,18 @@
   --accent-line: var(--fox);
   --accent-fill: var(--fox-fill);
   --accent-soft: var(--fox-soft);
+  --plus: var(--plus-raw);
+  --badge: var(--badge-raw);
   --primary: var(--ink);
   --on-primary: #ffffff;
+  --on-plus: #ffffff;
   --selected: var(--ink);            /* 고른 상태 = 칩 · 타일 · 스위치는 먹색 면 + 흰 글씨(역상), 고르기 카드(.choice)는 먹색 테두리 + 동그라미 */
   --on-selected: #ffffff;
   --disabled-bg: var(--paper-3);
   --confirm: var(--lemon);           /* 노란 = 확인이 필요한 값(사용자가 보고 눌러야 지워짐) */
   --confirm-line: var(--lemon-line);
   --confirm-ink: var(--lemon-ink);
-  --info: var(--fox-soft);           /* 주황 = 알려 주는 안내(누를 필요 없음) */
+  --info: var(--fox-soft);           /* 누르는 색의 옅은 면 = 알려 주는 안내(누를 필요 없음) */
   --ok: var(--leaf);
   --ok-soft: var(--leaf-soft);
   --danger: var(--brick);
@@ -198,7 +215,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .top .back { width: 26px; min-height: var(--h-tap); border: 0; background: none; font-size: 24px; color: var(--text); padding: 0; }
 .top .sub { font-size: var(--t-2xs); color: var(--text-sub); }
 .top.room { gap: var(--s-2); }                         /* 대화방 머리: ‹ + 얼굴 34 + 두 줄 제목 + 톱니 */
-.top.room .face { width: var(--face-chat); height: var(--face-chat); border-radius: 50%; background: var(--accent-soft); }
+.top.room .face { width: var(--face-chat); height: var(--face-chat); border-radius: 50%; background: var(--face-bg); }
 .top.dark { background: transparent; border: 0; color: #fff; }   /* 카메라 */
 
 /* 인트로 진행 막대(4칸 + 칸 아래 단계 이름 + n/4). 여남이 옆 단계 꼬리표는 쓰지 않음 */
@@ -348,7 +365,7 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .chat { flex: 1; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 9px; justify-content: flex-end; }
 .who { display: flex; gap: var(--s-2); align-items: flex-end; }
 .who.mine { align-self: flex-end; flex-direction: row-reverse; gap: 6px; }
-.who .face { width: var(--face-chat); height: var(--face-chat); border-radius: 50%; background: var(--accent-soft); object-fit: contain; flex: none; }
+.who .face { width: var(--face-chat); height: var(--face-chat); border-radius: 50%; background: var(--face-bg); object-fit: contain; flex: none; }
 .bubble { max-width: 78%; padding: 10px 13px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); font-size: var(--t-body); line-height: var(--lh); overflow-wrap: anywhere; }
 .bubble.yo { border-bottom-left-radius: var(--r-tail); }
 .bubble.me { align-self: flex-end; background: var(--accent-soft); border-color: var(--accent-soft); border-bottom-right-radius: var(--r-tail); }
@@ -373,11 +390,11 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .tabs button { flex: 1; min-height: var(--h-tab); border: 0; background: none; font-size: var(--t-2xs); color: var(--text-sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .tabs button.on { color: var(--accent); font-weight: var(--w-heavy); }
 .screen.sub .tabs { display: none; }   /* 하위 화면(‹ 있는 화면)은 아래 탭 숨김(G-C9) */
-/* 아래 탭 5칸: 대화 · 홈 · ＋기록 · 내 약 · 더보기 — 가운데 주황 원형이 탭 바 위로 18px 올라옴(스티치 v2) */
+/* 아래 탭 5칸: 대화 · 홈 · ＋기록 · 내 약 · 더보기 — 가운데 주황 원형(--plus)이 탭 바 위로 18px 올라옴(스티치 v2) */
 .tabs { overflow: visible; }
-.tabs .tab-plus { position: relative; justify-content: flex-end; padding-bottom: 7px; color: var(--accent); font-weight: var(--w-heavy); }
+.tabs .tab-plus { position: relative; justify-content: flex-end; padding-bottom: 7px; color: var(--text); font-weight: var(--w-heavy); }
 .tabs .tab-plus i { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); width: 54px; height: 54px; border-radius: 50%;
-  background: var(--accent); color: #fff; border: 4px solid var(--surface); box-shadow: 0 6px 16px rgb(168 66 12 / 35%); display: flex; align-items: center; justify-content: center; font-style: normal; }
+  background: var(--plus); color: var(--on-plus); border: 4px solid var(--surface); box-shadow: 0 5px 14px rgb(43 36 31 / 22%); display: flex; align-items: center; justify-content: center; font-style: normal; }
 :root[data-persona='elder'] .tabs button { min-height: 76px; font-size: var(--t-sm); }
 :root[data-persona='elder'] .tabs .tab-plus i { width: 60px; height: 60px; top: -20px; }
 /* 홈 아이콘은 채움 없는 선 아이콘(스티치 v2) */
@@ -421,10 +438,10 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .level5 > button { flex: 1; padding: 8px 0; border-radius: var(--r-sm); border: 1px solid var(--line); font: inherit; font-weight: var(--w-heavy); color: var(--text); background: var(--bg-sunken); }
 .level5 > button small { display: block; font-size: var(--t-2xs); font-weight: var(--w-reg); }
 /* 단계가 올라갈수록 주황을 조금씩 더 섞음(연하게). 고른 칸은 다른 칩처럼 먹색 면 + 흰 글씨 */
-.level5 > .lv2 { background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface)); }
-.level5 > .lv3 { background: color-mix(in srgb, var(--accent-fill) 35%, var(--surface)); }
-.level5 > .lv4 { background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface)); }
-.level5 > .lv5 { background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface)); }
+.level5 > .lv2 { background: color-mix(in srgb, var(--heat-2) 18%, var(--surface)); }
+.level5 > .lv3 { background: color-mix(in srgb, var(--heat-2) 35%, var(--surface)); }
+.level5 > .lv4 { background: color-mix(in srgb, var(--heat-2) 50%, var(--surface)); }
+.level5 > .lv5 { background: color-mix(in srgb, var(--heat-2) 65%, var(--surface)); }
 .level5 > .on { background: var(--selected); border: 2px solid var(--selected); color: var(--on-selected); }
 
 /* ---------- 10 · 접근성 · 움직임 ---------- */
@@ -439,11 +456,11 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .sev-help b { min-width: 6.5em; }
 .sev-help small { font-size: var(--t-cap); color: var(--text-sub); }
 .sev-help img { width: 60px; height: auto; }
-.sev-help .sev-mark { width: 10px; align-self: stretch; border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent-fill) 10%, var(--surface)); }
-.sev-help .b2 { background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface)); }
-.sev-help .b3 { background: color-mix(in srgb, var(--accent-fill) 35%, var(--surface)); }
-.sev-help .b4 { background: color-mix(in srgb, var(--accent-fill) 50%, var(--surface)); }
-.sev-help .b5 { background: color-mix(in srgb, var(--accent-fill) 65%, var(--surface)); }
+.sev-help .sev-mark { width: 10px; align-self: stretch; border-radius: var(--r-sm); background: color-mix(in srgb, var(--heat-2) 10%, var(--surface)); }
+.sev-help .b2 { background: color-mix(in srgb, var(--heat-2) 18%, var(--surface)); }
+.sev-help .b3 { background: color-mix(in srgb, var(--heat-2) 35%, var(--surface)); }
+.sev-help .b4 { background: color-mix(in srgb, var(--heat-2) 50%, var(--surface)); }
+.sev-help .b5 { background: color-mix(in srgb, var(--heat-2) 65%, var(--surface)); }
 .pain-card { flex: none; height: clamp(88px, 13.5vh, 132px); display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); overflow: hidden; border: 1.5px solid var(--line); border-radius: var(--r-lg); font: inherit; font-size: var(--t-h2); font-weight: var(--w-heavy); color: var(--pain-ink); }
 .pain-card.p1 { background: var(--pain-1); }
 .pain-card.p2 { background: var(--pain-2); }
@@ -472,7 +489,17 @@ body { margin: 0; font-size: var(--t-body); line-height: var(--lh); }
 .family-face.badge.small .cic { width: 32px; height: 32px; }
 .group.x1 .family-face.badge .cic { width: 30px; height: 30px; }
 .field .pen.cic { width: 26px; height: 26px; margin: -3px; }
-.tabs .tab-ic { display: flex; padding: 2px 16px; border-radius: 999px; margin: -4px 0 -1px; }
+.tabs .tab-ic { display: flex; padding: 1px 15px; border-radius: 999px; margin: -4px 0 -1px; }
 .tabs button.on .tab-ic { background: var(--accent-soft); }
-.tabs .tab-ic .cic { width: 29px; height: 29px; }
+.tabs .tab-ic .cic { width: 31px; height: 31px; }
 :root[data-persona='elder'] .tabs .tab-ic .cic { width: 36px; height: 36px; }
+
+/* ---------- 좁은 화면(가이드 v2.2 11-7 · 희성님 1/1): 폰 화면 크기를 크게 해 폭이 343 이하일 때만 ---------- */
+@media (max-width: 343px) {
+  .top { height: auto; min-height: var(--h-header); padding-top: var(--s-1); padding-bottom: var(--s-1); }
+  .top h1 { line-height: 1.25; }
+  .kid-head:not(.tall) .say { left: 116px; max-width: calc(100% - 116px - var(--s-2)); }
+  .kid-head.tall .say { max-width: calc(100% - 146px - var(--s-2)); }
+  .tabs button { min-width: 0; padding-left: 0; padding-right: 0; }
+  .tabs .tab-ic { padding-left: 6px; padding-right: 6px; }
+}
