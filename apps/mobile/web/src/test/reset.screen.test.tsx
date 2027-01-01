@@ -311,7 +311,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     return { ...p, ask }
   }
 
-  it('UT-G5e-R01: 대화: 누가 지웠는지 + 카드 + 다나 소식 방 · 홈 · 약 · 기록에도 같은 카드', async () => {
+  it('UT-G5e-R01: 대화: 누가 지웠는지 + 카드 · 홈 · 약 · 기록에도 같은 카드', async () => {
     const a = await alone('민지')
     draw(<Shell firstTime={false} />, a)
     // 첫 화면은 홈 — 누가 지웠는지 안내는 홈과 대화 목록 두 곳
@@ -319,7 +319,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     await click(screen.getByTestId('tab-C7'))
     expect(screen.getByText('민지 님이 기록을 모두 지웠어요')).toBeTruthy()
     expect(screen.getByText('가족을 새로 등록하거나 초대를 기다려 주세요')).toBeTruthy()
-    expect(screen.getByTestId('C7-news')).toBeTruthy()
+    expect(screen.queryByText('다나 소식')).toBeNull()
     expect(screen.queryByTestId('C7-settings')).toBeNull()
     for (const [tab, title] of [
       ['약', '약'],
@@ -353,7 +353,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     await flush(80)
     expect(screen.queryByText('챙기는 가족이 없어요')).toBeNull()
     await click(screen.getByTestId('tab-C7'))
-    expect(document.querySelectorAll('.room-list .list-row')).toHaveLength(2) // 내 방 + 다나 소식
+    expect(document.querySelectorAll('.room-list .list-row')).toHaveLength(1) // 내 방만(다나 소식 방은 v4.143에서 뺌)
   })
 
   it('UT-G5e-R04: 새 가족과 이어지면 저절로 돌아온다', async () => {

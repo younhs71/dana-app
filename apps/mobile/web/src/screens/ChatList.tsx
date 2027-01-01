@@ -7,10 +7,12 @@ import { roomName } from '../app/rooms'
 import { shortWhen } from '../app/time'
 import { todayIso } from '../data/store'
 import { UpdateLine } from '../ui/UpdateLine'
+import { NoticeLine } from '../ui/NoticeLine'
+import type { NoticeItem } from '../data/notices'
 import { ConsentPaused } from '../ui/ConsentPaused'
 import { lastTalk, unreadIn, unreadOf } from '../data/reads'
 import { statusWord, useReportSummary } from '../data/reportRoom'
-import { FAMILY, listedRooms, NEWS, readRoomPrefs, REPORT, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
+import { FAMILY, listedRooms, readRoomPrefs, REPORT, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
 import { Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
 import { useBack } from '../ui/back'
@@ -18,13 +20,12 @@ import { countDone } from './Dose'
 import { NoPatient } from './NoPatient'
 import { ChatGroups } from './community/ChatGroups'
 import type { CmPage } from './community/pages'
-import { useNotices } from './News'
 import { newsTitle } from '../data/newsLines'
 import { MovingLine } from '../ui/MovingLine'
 import { CIcon, IconTile } from '../ui/colorIcons'
 
 /**
- * C7 대화 목록(방 구조 · 보호자 역할 설계 v4.0): 환자마다 방 하나 + 다나 소식(계정당 하나).
+ * C7 대화 목록(방 구조 · 보호자 역할 설계 v4.0): 환자마다 방 하나. 공지는 맨 위 한 줄 → 더보기 › 공지.
  * '우리 가족'(C8) 줄은 MVP 목록에서 숨김(희성님 12/19) — 화면 · 코드는 커뮤니티 때 되살리려고 남긴다
  */
 export function ChatList(props: {
@@ -35,8 +36,8 @@ export function ChatList(props: {
   register?: () => void
   /** 톱니 → X16 대화 설정 */
   settings?: () => void
-  /** 맨 아래 '다나 소식' 줄 → C12 */
-  news?: () => void
+  /** 공지 한 줄 → X17a */
+  notice?: (n: NoticeItem) => void
   /** '오류 접수' 줄 → C13. 스위치가 꺼져 있으면 줄도 없다 */
   report?: () => void
   /** 같은 병 모임 화면 열기. 모임이 닫혀 있으면 주지 않고, 줄도 없다 */
@@ -60,11 +61,9 @@ export function ChatList(props: {
     setRooms(next)
     writeRoomPrefs(next)
   }
-  const notices = useNotices()
   const report = useReportSummary(app.tick)
   const ordered = listedRooms(
     app.persons.map((p) => String(p.id)),
-    Boolean(props.news),
     rooms,
     report.on && Boolean(props.report),
   )
@@ -106,6 +105,7 @@ export function ChatList(props: {
       }
     >
       <UpdateLine />
+      {props.notice && !edit && <NoticeLine open={props.notice} />}
       {app.left && props.register && <NoPatient news register={props.register} />}
       {/* B4 v4.5 C7: 위 '↓' 줄은 지움. 목록을 아래로 당기면 새로 받기(F6), 받는 중에만 한 줄 */}
       {pull.busy && <p className="sub center">새로 받는 중…</p>}
@@ -115,28 +115,8 @@ export function ChatList(props: {
       <div className="room-list" onTouchStart={pull.handlers.onTouchStart} onTouchEnd={pull.handlers.onTouchEnd}>
         {visible.map((id) => {
           const p = app.persons.find((x) => x.id === id)
-          const lastNews = notices.items.find((n) => n.important) ?? notices.items[0]
           const row =
-            id === NEWS ? (
-              <RoomRow
-                tile={<IconTile name="mega" />}
-                name="다나 소식"
-                testid="C7-news"
-                disabled={edit}
-                onClick={props.news}
-                at={lastNews?.starts_at ? String(lastNews.starts_at) : undefined}
-                unread={notices.unread}
-                unreadLabel={`안 읽은 소식 ${notices.unread}개`}
-              >
-                {lastNews ? (
-                  <>
-                    {lastNews.important && <em>중요</em>} {lastNews.title}
-                  </>
-                ) : (
-                  '운영팀 소식이 오는 방이에요'
-                )}
-              </RoomRow>
-            ) : id === REPORT ? (
+            id === REPORT ? (
               <RoomRow
                 tile={<IconTile name="help" />}
                 name="오류 접수"

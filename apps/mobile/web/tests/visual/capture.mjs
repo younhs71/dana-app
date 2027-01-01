@@ -46,6 +46,11 @@ await page.addInitScript(() => {
     nativePromise: async () => ({ cancelled: false, lines }),
   }
 })
+// 공지 한 줄(H1b · C7b)은 그 두 장에서만 켠다: 견본 공지의 줄을 닫아 둔 채 찍는다
+const DEMO_LINES = JSON.stringify(['demo-maint', 'demo-policy'])
+await page.addInitScript((v) => {
+  if (localStorage.getItem('dana.notice.closed') === null) localStorage.setItem('dana.notice.closed', v)
+}, DEMO_LINES)
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 await page.goto(URL)
@@ -726,6 +731,18 @@ await branch('C7u·H1u·H1w', async () => {
   await click('더보기', true)
 })
 // 오류 접수 방(B4 v4.119 C13 묶음): 스위치를 켠 동안만 찍고 끈다. 사진은 고정 그림(회색 화면 모양)
+// 공지 한 줄(명세 v4.143): 홈은 열 때 판단하므로 줄을 되살린 뒤 탭을 다시 연다
+await branch('C7b·H1b', async () => {
+  await page.evaluate(() => localStorage.setItem('dana.notice.closed', '[]'))
+  await click('약', true)
+  await click('홈', true)
+  await shot('H1b')
+  await talk()
+  await shot('C7b')
+  await page.evaluate((v) => localStorage.setItem('dana.notice.closed', v), DEMO_LINES)
+  await click('약', true)
+  await talk()
+})
 await branch('C7r·C13', async () => {
   const say = async (text) => {
     await page.getByTestId('C13-composer-text').fill(text)
@@ -1112,8 +1129,8 @@ await page.evaluate(async () => {
   app.bump()
 })
 await page.waitForTimeout(300)
-// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
-await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
+// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · X14c ──
+await branch('H1s·H5·X17·X17a·X14c', async () => {
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
   await click('홈', true)
   // 엄마(본인)에게 약 하나(점심 12:30)를 적어 둔다: 오늘 약 카드 · 다음 약 · 배너 칸이 와이어프레임과 같은 모양으로 뜨게
@@ -1151,10 +1168,7 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   await tid('X17-demo-maint')
   await page.waitForTimeout(300)
   await shot('X17a')
-  await tid('X17a-news')
-  await page.waitForTimeout(300)
-  await shot('C12')
-  await tid('C12-list')
+  await click('뒤로')
   await tid('X17-demo-policy')
   await page.waitForTimeout(300)
   await shot('X14c')

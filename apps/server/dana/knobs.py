@@ -81,6 +81,7 @@ KNOBS: dict[str, Knob] = {
         _k("support_keep_days", "문의 보관", "일", 365, 90, 1095),
         _k("banner_hide_days", "배너 '안 보기' 기간", "일", 7, 1, 30),
         _k("app_notice_hide_days", "새 앱 안내 × 뒤 숨김", "일", 3, 1, 30),
+        _k("notice_line_days", "공지 한 줄을 띄우는 기간(올린 날부터)", "일", 14, 1, 60),
         _k("consent_defer_days", "다시 동의 미루기", "일", 7, 1, 14),
         _k("drug_dict_refresh_days", "약 사전 받기 주기", "일", 7, 1, 30),
         _k("support_body_max", "문의 본문 글자 수", "자", 1000, 200, 3000),
