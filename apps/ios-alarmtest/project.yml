@@ -9,12 +9,21 @@ targets:
   DanaAlarmTest:
     type: application
     platform: iOS
-    sources: [App]
+    # 아이콘은 다나 앱 것을 같이 쓴다(없으면 TestFlight가 받지 않는다). 폰에서는 이름 '알람 시험'으로 구별한다
+    sources: [App, ../mobile/ios/App/App/Assets.xcassets]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.yoonmaru.dana.alarmtest, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, TARGETED_DEVICE_FAMILY: '1,2' }
     info:
       path: build/App-Info.plist
       properties:
         CFBundleDisplayName: 알람 시험
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
         UILaunchScreen: {}
+        # 아이패드에도 깔리려면 네 방향이 모두 있어야 한다
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
         NSAlarmKitUsageDescription: 약 시간에 알람을 울리려고 해요.
   DanaAlarmUITests:
     type: bundle.ui-testing
