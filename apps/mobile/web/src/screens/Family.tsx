@@ -26,12 +26,10 @@ const F2_RELS = ['엄마', '아빠', '배우자', '형제', '직접 적기']
 export function KakaoNext(props: {
   /** 꺼진 까닭. '동의해 주세요'는 버튼 글에 붙여 보인다 */
   why?: string
-  /** 버튼 글(기본: 카카오톡으로 초대) */
-  label?: string
   focus?: string
   onClick: () => Promise<unknown>
 }) {
-  const invite = props.label ?? phoneWords().invite
+  const invite = phoneWords().invite
   const onlyAgree = props.why === AGREE_FIRST
   return (
     <Next
@@ -58,7 +56,7 @@ export function notReady(rel: string | null | undefined, agree: boolean): string
  * F2 가족 초대(B4 v4.60, 명세 v4.54): 큰 버튼은 카카오톡(링크를 폰 공유 창으로). 작은 글은 다른 방법 —
  * 가족 연결에 가입이 필수면(family_requires_account 1) Google 주소 · QR(F2g), 그 전에는 QR · 코드.
  * 어느 길이든 받은 사람이 수락한 뒤 내가 마지막으로 확인해야(ACK) 연결된다. 아이 폰만 바로 연결.
- * v4.151: 여기서는 챙기는 가족만 부른다. 환자 본인 폰은 patientPhone = F2p '○○ 폰 연결'(X7L에서 아직 연결 안 됐을 때만).
+ * v4.151: 여기서는 챙기는 가족만 부른다. 환자 본인 폰은 patientPhone = F2p '환자 초대'(X7L에서 아직 연결 안 됐을 때만).
  */
 export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; patientPhone?: boolean }) {
   const app = useApp()
@@ -80,7 +78,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; p
   const family = !props.patientPhone
   const role: PhoneRole = family ? 'guardian_phone' : 'patient_phone'
   const mine = app.person === app.me
-  const title = family ? '가족 초대' : `${name} 폰 연결`
+  const title = family ? '가족(보호자) 초대' : '환자 초대'
   const rel = chip === '직접 적기' ? own.trim() : chip
   const who = family ? rel || '가족' : name
   const childPhone = !family && child
@@ -205,12 +203,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; p
         footer={
           <>
             <LinkHow who={who} atOnce={childPhone} />
-            <KakaoNext
-              label={family ? undefined : phoneWords().sendLink}
-              why={why}
-              focus={!rel ? 'f2-rel' : listed ? 'agree-all' : 'agree-share'}
-              onClick={kakao}
-            />
+            <KakaoNext why={why} focus={!rel ? 'f2-rel' : listed ? 'agree-all' : 'agree-share'} onClick={kakao} />
             <button
               className="link small"
               data-testid={family ? 'F2-other' : 'F2p-other'}
@@ -221,14 +214,14 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; p
                 setPage('other')
               }}
             >
-              {otherWay(byAddress, family)}
+              {otherWay(byAddress)}
             </button>
           </>
         }
       >
         {!family && (
           <>
-            <p className="label">{name} 폰으로 링크를 보내요</p>
+            <p className="label">{name} 폰으로 초대를 보내요</p>
             <div className="group">
               <div className="kv wide">
                 <span>보이는 것</span>
@@ -290,8 +283,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; p
 }
 
 /** 작은 글(다른 방법). Google 주소 길이면 주소 · QR, 아니면 QR · 코드 */
-export const otherWay = (byAddress: boolean, family = true) =>
-  byAddress ? 'Google 주소로 초대 · QR' : `옆에 있으면 QR · 코드로 ${family ? '초대' : '연결'}`
+export const otherWay = (byAddress: boolean) => (byAddress ? 'Google 주소로 초대 · QR' : '옆에 있으면 QR · 코드로 초대')
 
 /** 보내기 버튼 위 한 줄: 보낸 뒤에 일어날 일(v4.151). 아이 폰만 확인 없이 바로 연결 */
 export function LinkHow(props: { who: string; atOnce?: boolean }) {

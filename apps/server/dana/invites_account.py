@@ -94,6 +94,7 @@ def create(
         raise errors.fail(errors.INVITE_ADDRESS)
     now = rows.now()
     if role == "guardian_phone":
+        people.need_patient_inviter(db, actor, person_id)
         people.need_account(db, actor)
         people.need_share(db, person_id, now)
     target = identity.email_hash(email)

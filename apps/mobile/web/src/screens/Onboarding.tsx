@@ -2084,7 +2084,7 @@ export function Onboarding(props: {
                         if (await makeInvite('kid')) setWay('code')
                       }}
                     >
-                      {otherWay(byAddress, false)}
+                      {otherWay(byAddress)}
                     </button>
                     <button className="link small" data-testid="OF1a-none" onClick={() => go('O10')}>
                       {josa(name, '는')} 폰이 없어요 · 나중에

@@ -1,3 +1,4 @@
+import { useCanInvite } from '../app/useCanInvite'
 import { settle } from '../app/arrive'
 import type { Sent } from '../data/addressInvites'
 import { InviteError } from '../data/invites'
@@ -840,7 +841,6 @@ export function FamilyList(props: {
   /** 보호자 폰 '내가 챙기는 사람' 줄 → 그 사람 정보(X7, 가상 환자 이름 바꾸기) */
   info?: (who: string) => void
 }) {
-  const fill = useFill()
   const app = useApp()
   const links = useRows('care_link', app.person ? { person_id: app.person } : null)
   const mine = useRows('care_link', app.me ? { guardian_id: app.me } : null)
@@ -913,6 +913,7 @@ export function FamilyList(props: {
   const writes = mine.some((l) => l.person_id === app.person && !l.deleted_at && l.permission === 'manage')
   // v4.151: 환자 폰이 아직 연결되지 않았으면 같은 자리에 '○○ 폰 연결하기', 연결되면 '새 폰 연결해 주기'
   const connect = app.person !== app.me && writes && phone?.linked === false ? props.connect : undefined
+  const canInvite = useCanInvite()
   const moveTargets: { id: string; who: string }[] =
     app.person === app.me
       ? others.map((l) => ({
@@ -929,8 +930,6 @@ export function FamilyList(props: {
   const askLink = ask && links.find((l) => l.guardian_id === ask.guardian)
   const toView = askLink?.permission === 'manage'
   const cared = mine.filter((l) => l.person_id !== app.me && !l.deleted_at)
-  // X3의 줄을 그대로(나도 '(나)'로 보여 대신 적기 · 알림 받기를 본다)
-  const shown = others
   const selfView = app.person === app.me
   // IDN-4: 내가 보낸 Google 주소 초대(수락 기다리는 중 · 확인할 것) + 초대 앞의 가입(AC1)
   const { box, reload } = useInbox()
@@ -957,20 +956,93 @@ export function FamilyList(props: {
     acct.can &&
     acct.status?.linked === false &&
     subject?.phone_kind !== 'child'
+  const label = (l: Row) => (String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id))
+  const patient = nameOf(app.persons, app.person)
+  // v4.151(희성님 1/1 14:53): 끊기는 줄마다 두지 않고 메뉴 하나씩 — 가족 연결 끊기 · 환자 연결 끊기
+  const cuttable = canManage ? others.filter((l) => l.guardian_id !== app.me) : []
+  const [pickCut, setPickCut] = useState<'remove' | 'leave' | null>(null)
+  const startCut = (kind: 'remove' | 'leave') => {
+    const list = kind === 'remove' ? cuttable : cared
+    if (list.length > 1) setPickCut(kind)
+    else open(kind, String(list[0].person_id), String(list[0].guardian_id))
+  }
+  /** 글 + 오른쪽 버튼 한 줄 */
+  const line = (o: {
+    title: string
+    sub: string
+    act: string
+    testid: string
+    onClick: () => void
+    off?: boolean
+    why?: string
+  }) => (
+    <div className="row place-row" data-testid={o.testid}>
+      <span className="grow">
+        <strong>{o.title}</strong>
+        <br />
+        <small className="sub">{o.sub}</small>
+      </span>
+      <button
+        className="btn text"
+        data-testid={`${o.testid}-go`}
+        disabled={o.off}
+        aria-describedby={o.off ? o.why : undefined}
+        onClick={o.onClick}
+      >
+        {o.act}
+      </button>
+    </div>
+  )
+  // 명세 v4.21 X3 · B4 v4.17: 이전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
+  const moveLine =
+    props.move &&
+    !connect &&
+    moveTargets.length > 0 &&
+    line({
+      title: `${selfView ? '가족이' : josa(patient, '가')} 폰을 바꿨나요?`,
+      sub: '새 폰에 넣을 번호를 만들어요',
+      act: '번호 만들기',
+      testid: 'X7L-move',
+      onClick: () =>
+        moveTargets.length === 1 ? props.move!(moveTargets[0].id, moveTargets[0].who) : setPickMove(true),
+    })
+  /** 챙기는 사람 이름 아래 한 줄: 지금 보는 사람은 폰 연결, 다른 사람은 대신 적기 */
+  const caredSub = (l: Row) =>
+    l.person_id !== app.person
+      ? writeLabel(l.permission)
+      : !phone
+        ? ''
+        : !phone.linked
+          ? '폰이 아직 연결되지 않았어요'
+          : phone.lastSeenAt && subject?.phone_kind === 'child'
+            ? `폰 연결됨 · 마지막으로 본 때 ${monthDay(localDay(phone.lastSeenAt))} ${hhmm(phone.lastSeenAt)}`
+            : '폰 연결됨'
   return (
     <Screen
       id="X7L"
-      title="연결 관리"
+      title="함께하는 가족"
       onBack={props.onBack}
       footer={
         <>
-          <button
-            className="btn primary"
-            data-testid="X7L-invite"
-            onClick={needJoin ? () => setJoinFirst(true) : props.invite}
-          >
-            ＋ 가족 초대
-          </button>
+          {connect && (
+            <button className="btn primary" data-testid="X7L-connect" onClick={connect}>
+              ＋ 환자 초대하기
+            </button>
+          )}
+          {canInvite && (
+            <button
+              className="btn primary"
+              data-testid="X7L-invite"
+              onClick={needJoin ? () => setJoinFirst(true) : props.invite}
+            >
+              ＋ 가족(보호자) {others.length > 0 ? '추가로 ' : ''}초대하기
+            </button>
+          )}
+          {canInvite === false && (
+            <p className="foot-note" data-testid="X7L-patient-invites">
+              가족(보호자) 초대는 {patient} 폰에서 해요
+            </p>
+          )}
           {/* 명세 v4.53: 보기만 하고 나가는 길(희성님 12/26 05:02) */}
           <button className="link" data-testid="X7L-close" onClick={props.onBack}>
             닫기
@@ -978,72 +1050,114 @@ export function FamilyList(props: {
         </>
       }
     >
-      {phone && subject?.phone_kind === 'child' && (
-        // F8 아이 폰이 이어졌는지
-        <div className="card soft" role="status">
-          <strong>{nameOf(app.persons, app.person)} 폰</strong>{' '}
-          {phone.linked
-            ? `· 연결됨${phone.linkedAt ? ` (${monthDay(localDay(phone.linkedAt))} ${hhmm(phone.linkedAt)})` : ''}`
-            : '· 아직 연결되지 않았어요'}
-          {phone.lastSeenAt && (
-            <small className="sub">
-              {' '}
-              · 마지막으로 본 때 {monthDay(localDay(phone.lastSeenAt))} {hhmm(phone.lastSeenAt)}
-            </small>
-          )}
-        </div>
+      {cared.length > 0 && (
+        <>
+          <p className="section">내가 챙기는 사람</p>
+          <div className="group">
+            {cared.map((l) => {
+              const p = app.persons.find((x) => x.id === l.person_id)
+              const n = nameOf(app.persons, String(l.person_id))
+              const none = p?.phone_kind === 'none'
+              return (
+                <Fragment key={l.id}>
+                  <div className="row place-row" data-testid="X7L-cared">
+                    <CaredFace person={String(l.person_id)} />
+                    <span className="grow">
+                      <strong>{n}</strong>
+                      <br />
+                      <small className="sub">{caredSub(l)}</small>
+                    </span>
+                  </div>
+                  {props.info &&
+                    // 명세 v4.24 X7L: 보호자 폰은 챙기는 사람 정보 — 가상 환자(폰 없음)는 이름 바꾸기
+                    line({
+                      title: none ? `${n} 이름 바꾸기` : `${n} 정보`,
+                      sub: none
+                        ? '부르는 이름 · 태어난 해 · 병 · 기록 내보내기'
+                        : '병 이름 · 태어난 해 · 기록 내보내기',
+                      act: none ? '바꾸기' : '보기',
+                      testid: `info-${String(l.person_id)}`,
+                      onClick: () => props.info!(String(l.person_id)),
+                    })}
+                </Fragment>
+              )
+            })}
+            {!selfView && moveLine}
+            {line({
+              title: '환자 연결 끊기',
+              sub: '이 폰에서 더 보지 않아요',
+              act: '끊기',
+              testid: 'X7L-leave',
+              onClick: () => startCut('leave'),
+              off: cared.every((l) => soleMe(l.person_id)),
+              why: 'sole-me',
+            })}
+          </div>
+        </>
       )}
-      {(selfView || shown.length > 0 || cared.length === 0) && (
-        <p className="section">{selfView ? '나를 보는 가족' : `${nameOf(app.persons, app.person)} · 같이 보는 가족`}</p>
+      {soleNames.length > 0 && (
+        <p className="sub" id="sole-me">
+          {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 연결을 끊을 수
+          없어요. 다른 가족을 초대해 &lsquo;대신 적기&rsquo;를 켜면 끊을 수 있어요. 더 챙기지 않을 거면 그 사람 정보 ›
+          기록 모두 지우기로 정리해요
+        </p>
       )}
-      {(selfView || shown.length > 0 || cared.length === 0) && (
-        <div className="group">
-          {shown.length === 0 && <p className="sub pad">아직 같이 보는 가족이 없어요</p>}
-          {shown.map((l) => (
-            <div key={l.id} className="row place-row" data-testid="X7L-family">
-              {/* B4 v4.69: 그 가족이 올린 사진, 없으면 이름 첫 글자 */}
-              <PersonFace
-                person={String(l.guardian_id)}
-                name={String(l.guardian_name ?? '') || name(l.guardian_id)}
-                size="row"
-              />
-              <span className="grow">
-                <strong>
-                  {/* 설계 v4.1 R-03: '엄마(서연)' */}
-                  {String(l.guardian_name ?? '') ? guardianLabel(l, app.everybody) : name(l.guardian_id)}
-                  {l.guardian_id === app.me ? ' (나)' : ''}
-                </strong>
-                <small className="sub" style={{ display: 'block' }}>
-                  {writeLabel(l.permission)} · 알림: {levelOf(l.guardian_id)}
-                  {l.guardian_id === app.me ? ` · ${STYLE_LABEL[cachedStyle(String(app.person))]}` : ''}
-                </small>
-              </span>
-              {canWriteSwitch && (
-                // I-008 마지막 대신 적기 가족은 끌 수 없음 — 버튼을 끄고 까닭을 한 줄
-                <button
-                  className="btn text"
-                  disabled={l.permission === 'manage' && managers <= 1}
-                  aria-describedby={l.permission === 'manage' && managers <= 1 ? 'last-manager' : undefined}
-                  onClick={() => open('perm', app.person!, String(l.guardian_id))}
-                >
-                  바꾸기
-                </button>
-              )}
-              {(canManage || l.guardian_id === app.me) && (
-                <button
-                  className="btn text"
-                  disabled={l.guardian_id === app.me && soleMe(app.person)}
-                  aria-describedby={l.guardian_id === app.me && soleMe(app.person) ? 'sole-me' : undefined}
-                  onClick={() =>
-                    open(l.guardian_id === app.me ? 'leave' : 'remove', app.person!, String(l.guardian_id))
-                  }
-                >
-                  {l.guardian_id === app.me ? '그만 보기' : '빼기'}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+      {(selfView || others.length > 0) && (
+        <>
+          <p className="section">{selfView ? '나를 챙기는 가족' : '같이 챙기는 가족'}</p>
+          <div className="group">
+            {others.length === 0 && <p className="sub pad">아직 챙기는 가족이 없어요</p>}
+            {others.map((l) => (
+              <div key={l.id} className="row place-row" data-testid="X7L-family">
+                {/* B4 v4.69: 그 가족이 올린 사진, 없으면 이름 첫 글자 */}
+                <PersonFace
+                  person={String(l.guardian_id)}
+                  name={String(l.guardian_name ?? '') || name(l.guardian_id)}
+                  size="row"
+                />
+                <span className="grow">
+                  <strong>
+                    {/* 설계 v4.1 R-03: '엄마(서연)' */}
+                    {label(l)}
+                    {l.guardian_id === app.me ? ' · 나' : ''}
+                  </strong>
+                  <br />
+                  <small className="sub">
+                    {writeLabel(l.permission)}
+                    <br />
+                    알림: {levelOf(l.guardian_id)}
+                    {l.guardian_id === app.me ? ` · ${STYLE_LABEL[cachedStyle(String(app.person))]}` : ''}
+                  </small>
+                </span>
+                {canWriteSwitch && (
+                  // I-008 마지막 대신 적기 가족은 끌 수 없음 — 버튼을 끄고 까닭을 한 줄
+                  <button
+                    className="btn text"
+                    disabled={l.permission === 'manage' && managers <= 1}
+                    aria-describedby={l.permission === 'manage' && managers <= 1 ? 'last-manager' : undefined}
+                    onClick={() => open('perm', app.person!, String(l.guardian_id))}
+                  >
+                    대신 적기 {l.permission === 'manage' ? '끄기' : '켜기'}
+                  </button>
+                )}
+              </div>
+            ))}
+            {selfView && moveLine}
+            {cuttable.length > 0 &&
+              line({
+                title: '가족 연결 끊기',
+                sub: '그 가족 폰에서 기록이 안 보여요',
+                act: '끊기',
+                testid: 'X7L-cut',
+                onClick: () => startCut('remove'),
+              })}
+          </div>
+        </>
+      )}
+      {canWriteSwitch && managers <= 1 && others.some((l) => l.permission === 'manage') && (
+        <p className="sub" id="last-manager">
+          대신 적는 가족이 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족의 대신 적기를 먼저 켜 주세요
+        </p>
       )}
       {sent.length > 0 && (
         <>
@@ -1115,96 +1229,28 @@ export function FamilyList(props: {
           onSwitched={props.onBack}
         />
       )}
-      {mine.filter((l) => l.person_id !== app.me).length > 0 && (
-        <>
-          <p className="section">내가 챙기는 사람</p>
-          <div className="group">
-            {mine
-              .filter((l) => l.person_id !== app.me)
-              .map((l) => (
-                <div key={l.id} className="row place-row" data-testid="X7L-cared">
-                  <CaredFace person={String(l.person_id)} />
-                  <strong className="grow">{nameOf(app.persons, String(l.person_id))}</strong>
-                  <span className="pill">{writeLabel(l.permission)}</span>
-                  <button
-                    className="btn text"
-                    disabled={soleMe(l.person_id)}
-                    aria-describedby={soleMe(l.person_id) ? 'sole-me' : undefined}
-                    onClick={() => open('leave', String(l.person_id), app.me!)}
-                  >
-                    그만 보기
-                  </button>
-                </div>
-              ))}
-          </div>
-        </>
-      )}
-      {props.info &&
-        cared.map((l) => {
-          const p = app.persons.find((x) => x.id === l.person_id)
-          const n = nameOf(app.persons, String(l.person_id))
-          return (
-            // 명세 v4.24 X7L: 보호자 폰은 챙기는 사람 정보 — 가상 환자(폰 없음)는 이름 바꾸기
-            <div key={`info-${l.id}`} className="group">
-              <Choice
-                chev
-                color="pencil"
-                title={p?.phone_kind === 'none' ? `${n} 이름 바꾸기` : `${n} 정보`}
-                sub={
-                  p?.phone_kind === 'none'
-                    ? '부르는 이름 · 태어난 해 · 병 · 기록 내보내기'
-                    : '병 이름 · 태어난 해 · 기록 내보내기'
-                }
-                testid={`info-${String(l.person_id)}`}
-                onClick={() => props.info!(String(l.person_id))}
-              />
-            </div>
-          )
-        })}
-      {soleNames.length > 0 && (
-        <p className="sub" id="sole-me">
-          {josa(soleNames.map((p) => nameOf(app.persons, p)).join(' · '), '를')} 혼자 챙기고 있어서 그만 볼 수 없어요.
-          다른 가족을 초대해 &lsquo;대신 적기&rsquo;를 켜면 그만 볼 수 있어요. 더 챙기지 않을 거면 그 사람 정보 › 기록
-          모두 지우기로 정리해요
-        </p>
-      )}
-      {canWriteSwitch && managers <= 1 && others.some((l) => l.permission === 'manage') && (
-        <p className="sub" id="last-manager">
-          대신 적는 가족이 한 명이라 &lsquo;대신 적기&rsquo;를 끌 수 없어요. 다른 가족의 대신 적기를 먼저 켜 주세요
-        </p>
-      )}
-      {connect && (
-        <div className="card row" data-testid="X7L-connect">
-          <span className="grow">
-            <strong>{nameOf(app.persons, app.person)} 폰 연결하기</strong>
-            <br />
-            <small className="sub">
-              {josa(nameOf(app.persons, app.person), '가')} 자기 폰에서 약 알림을 받고 기록해요
-            </small>
-          </span>
-          <button className="btn text" data-testid="X7L-connect-go" onClick={connect}>
-            연결
+      {pickCut && (
+        <Sheet
+          title={pickCut === 'remove' ? '누구와 연결을 끊을까요?' : '어느 환자와 연결을 끊을까요?'}
+          onClose={() => setPickCut(null)}
+        >
+          {(pickCut === 'remove' ? cuttable : cared).map((l) => (
+            <button
+              key={l.id}
+              className="btn"
+              disabled={pickCut === 'leave' && soleMe(l.person_id)}
+              onClick={() => {
+                setPickCut(null)
+                open(pickCut, String(l.person_id), String(l.guardian_id))
+              }}
+            >
+              {pickCut === 'remove' ? label(l) : nameOf(app.persons, String(l.person_id))}
+            </button>
+          ))}
+          <button className="btn text" onClick={() => setPickCut(null)}>
+            닫기
           </button>
-        </div>
-      )}
-      {props.move && !connect && moveTargets.length > 0 && (
-        // 명세 v4.21 X3 · B4 v4.17: 이전 폰이 없는 가족의 새 폰이 O03a에서 넣을 번호(10분 · 한 번)
-        <div className="card row" data-testid="X7L-move">
-          <span className="grow">
-            <strong>새 폰 연결해 주기</strong>
-            <br />
-            <small className="sub">{fill('폰을 바꾸는 가족에게 {family_minutes}분짜리 번호를 만들어 줘요')}</small>
-          </span>
-          <button
-            className="btn text"
-            data-testid="X7L-move-make"
-            onClick={() =>
-              moveTargets.length === 1 ? props.move!(moveTargets[0].id, moveTargets[0].who) : setPickMove(true)
-            }
-          >
-            만들기
-          </button>
-        </div>
+        </Sheet>
       )}
       {pickMove && props.move && (
         <Sheet title="누구의 새 폰인가요?" onClose={() => setPickMove(false)}>
@@ -1222,27 +1268,20 @@ export function FamilyList(props: {
           ))}
         </Sheet>
       )}
-      {props.join && (
-        // D-100: 가입된 폰도 가족이 보낸 초대(6자리 코드)를 받아 새 사람과 이어진다
+      {props.join && others.length === 0 && cared.length === 0 && (
+        // D-100: 가입된 폰도 가족이 보낸 초대(6자리 코드)를 받아 새 사람과 이어진다. 이미 이어진 폰에는 안 보임(v4.151)
         <button className="btn text" data-testid="X7L-join" onClick={props.join}>
           받은 초대 코드 넣기 ›
         </button>
       )}
-      <p className="sub">
-        &lsquo;대신 적기&rsquo;를 켜면 대신 답하고 약 · 아픈 곳 · 일정도 고쳐요(카드에 &lsquo;엄마가 대신 적음&rsquo;).
-        {subject?.phone_kind === 'own'
-          ? ` 대신 적기는 ${nameOf(app.persons, app.person)} 본인이 바꾸고,`
-          : ' 대신 적는 가족은 한 명은 남아야 하고,'}{' '}
-        알림 받기는 가족마다 자기 알림에서 바꿔요
-      </p>
       {ask && (
         <Sheet
           title={
             ask.kind === 'perm'
               ? `${name(ask.guardian)} 대신 적기를 ${toView ? '끌' : '켤'}까요?`
               : ask.kind === 'leave'
-                ? `${nameOf(app.persons, ask.person)} 기록을 그만 볼까요?`
-                : `${josa(name(ask.guardian), '를')} 뺄까요?`
+                ? `${josa(nameOf(app.persons, ask.person), '와')} 연결을 끊을까요?`
+                : `${josa(askLink ? label(askLink) : name(ask.guardian), '와')} 연결을 끊을까요?`
           }
           onClose={() => setAsk(null)}
         >
@@ -1252,23 +1291,15 @@ export function FamilyList(props: {
                 ? '끄면 기록을 볼 수는 있지만 대신 적거나 약을 고칠 수 없어요.'
                 : '켜면 대신 답하고 약 · 아픈 곳 · 일정도 고칠 수 있어요. 카드에 누가 대신 적었는지 남아요.'
               : ask.kind === 'leave'
-                ? '그만 보면 이 폰에서 그 사람의 기록이 지워지고 알림도 오지 않아요. 다시 보려면 새 초대를 받아요.'
-                : '빼면 그 가족 폰에서 이 기록이 지워지고 알림도 가지 않아요. 다시 같이 보려면 새로 초대해요.'}
+                ? '끊으면 이 폰에서 그 사람의 기록이 지워지고 알림도 오지 않아요. 다시 보려면 새 초대를 받아요.'
+                : '끊으면 그 가족 폰에서 이 기록이 지워지고 알림도 가지 않아요. 다시 같이 보려면 새로 초대해요.'}
           </p>
           {ask.kind !== 'leave' && toView && managers <= 1 && (
             <p className="notice">대신 적는 가족이 이 한 명뿐이에요. 다른 가족의 대신 적기를 먼저 켜 주세요</p>
           )}
           {fail && <FailNote text={fail} />}
           <button className="btn primary" disabled={busy} onClick={run}>
-            {busy
-              ? '바꾸는 중…'
-              : ask.kind === 'perm'
-                ? toView
-                  ? '대신 적기 끄기'
-                  : '대신 적기 켜기'
-                : ask.kind === 'leave'
-                  ? '그만 보기'
-                  : '빼기'}
+            {busy ? '바꾸는 중…' : ask.kind === 'perm' ? (toView ? '대신 적기 끄기' : '대신 적기 켜기') : '연결 끊기'}
           </button>
           <button className="btn text" onClick={() => setAsk(null)}>
             그대로 둘게요

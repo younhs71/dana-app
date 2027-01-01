@@ -1,3 +1,4 @@
+import { useCanInvite } from '../app/useCanInvite'
 import { useSupportState } from './Help'
 import { nameOf, useApp, useRows } from '../app/context'
 import { Badge, Screen, Tabs, useTestId, type Tab } from '../ui/kit'
@@ -102,7 +103,7 @@ export function More(props: {
         <MoreTile icon="clipboard" title="진료 관리" sub="일정 · 진료 카드" go={props.visit} />
         <MoreTile icon="clock" title="약 먹는 시간" sub="아침 · 점심 · 저녁" go={props.lifeTime} />
         <MoreTile icon="bell" title="알림" sub="소리 · 조용히" go={props.alarm} />
-        <MoreTile icon="family" title="가족 · 연결" sub={family} testid="X1-family" go={props.invite} />
+        <MoreTile icon="family" title="함께하는 가족" sub={family} testid="X1-family" go={props.invite} />
         <MoreTile icon="pin" title="아픈 곳 목록" sub="설정 · 중요 증상" go={props.places} />
       </div>
       <p className="section">설정과 도움</p>
@@ -121,6 +122,7 @@ type RowItem = Omit<Parameters<typeof Line>[0], 'plain'>
 /** 맨 위 프로필 카드: 얼굴 · 이름 · 역할 → X7p, 아래 두 버튼 급할 때 걸 번호(X7a) · 가족 초대 */
 function ProfileCard(props: { facts: ProfileFacts; open: () => void; phones?: () => void; addFamily?: () => void }) {
   const f = props.facts
+  const canInvite = useCanInvite()
   return (
     <section className="more-me" aria-label="나">
       <button className="more-me-top" data-testid="X1-profile" onClick={props.open}>
@@ -142,10 +144,12 @@ function ProfileCard(props: { facts: ProfileFacts; open: () => void; phones?: ()
             <CIcon name="call" />
             급할 때 걸 번호
           </button>
-          <button data-testid="X1-invite" onClick={props.addFamily}>
-            <CIcon name="personAdd" />
-            가족 초대
-          </button>
+          {canInvite && (
+            <button data-testid="X1-invite" onClick={props.addFamily}>
+              <CIcon name="personAdd" />
+              가족 초대
+            </button>
+          )}
         </div>
       )}
     </section>
