@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { nameOf, useApp } from '../app/context'
 import { InviteError, type Invite, type InviteKey, type InvitePreview, type Joined } from '../data/invites'
 import { inviteText, sendInviteLink } from '../data/inviteShare'
-import { Chips, Choice, Field, Next, Question, Screen, TestScope } from '../ui/kit'
+import { Chips, Field, Next, Question, Screen, TestScope } from '../ui/kit'
 import { josa } from '../app/josa'
 import { Ask, CodeInput, ScanButton } from '../ui/intro'
 import { InviteCode } from '../ui/InviteCode'
 import { failMessage } from '../data/people'
-import { agreeToShare, ShareBox, ConsentList, useRevoked } from '../ui/ShareConsent'
+import { agreeToShare, AGREE_FIRST, ShareBox, ConsentList, useRevoked } from '../ui/ShareConsent'
 import { setting, useFill } from '../data/settings'
 import type { AlertMode, Incoming, PhoneRole } from '../data/addressInvites'
 import { AddressField, ConfirmAddress, whyOff } from '../ui/AddressForm'
@@ -24,19 +24,19 @@ const F2_RELS = ['엄마', '아빠', '배우자', '형제', '직접 적기']
 
 /** 카카오톡으로 초대 버튼(F2 · OP11 · OF1a): 누르면 폰 공유 창이 열리고, 카카오톡과 받을 사람은 직접 고른다 */
 export function KakaoNext(props: {
-  /** 꺼진 까닭. '④에 동의해 주세요'는 버튼 글에 붙여 보인다 */
+  /** 꺼진 까닭. '동의해 주세요'는 버튼 글에 붙여 보인다 */
   why?: string
   focus?: string
   onClick: () => Promise<unknown>
 }) {
   const invite = phoneWords().invite
-  const onlyAgree = props.why === '④에 동의해 주세요'
+  const onlyAgree = props.why === AGREE_FIRST
   return (
     <Next
       testid="kakao"
       className={onlyAgree ? 'btn primary why-in' : undefined}
       icon={<LineIcon name="chat" />}
-      label={onlyAgree ? `${invite} · ④에 동의하면 켜져요` : invite}
+      label={onlyAgree ? `${invite} · 동의하면 켜져요` : invite}
       ask={!onlyAgree && !props.why?.includes('동의')}
       disabled={Boolean(props.why)}
       why={onlyAgree ? undefined : props.why}
@@ -46,26 +46,25 @@ export function KakaoNext(props: {
   )
 }
 
-/** 가족을 부르기 전에 고를 것(관계 · ④). 다 됐으면 undefined */
+/** 가족을 부르기 전에 고를 것(관계 · 기록 나누기 동의). 다 됐으면 undefined */
 export function notReady(rel: string | null | undefined, agree: boolean): string | undefined {
   if (!rel?.trim()) return '관계를 골라 주세요'
-  return agree ? undefined : '④에 동의해 주세요'
+  return agree ? undefined : AGREE_FIRST
 }
 
 /**
  * F2 가족 초대(B4 v4.60, 명세 v4.54): 큰 버튼은 카카오톡(링크를 폰 공유 창으로). 작은 글은 다른 방법 —
  * 가족 연결에 가입이 필수면(family_requires_account 1) Google 주소 · QR(F2g), 그 전에는 QR · 코드.
  * 어느 길이든 받은 사람이 수락한 뒤 내가 마지막으로 확인해야(ACK) 연결된다. 아이 폰만 바로 연결.
+ * v4.152: 여기서는 챙기는 가족만 부른다. 환자 본인 폰은 patientPhone = F2p '환자 초대'(X7L에서 아직 연결 안 됐을 때만).
  */
-export function FamilyInvite(props: { onBack: () => void; onSent?: () => void }) {
+export function FamilyInvite(props: { onBack: () => void; onSent?: () => void; patientPhone?: boolean }) {
   const app = useApp()
   const subject = app.persons.find((p) => p.id === app.person)
   const name = nameOf(app.persons, app.person)
-  // 설계 v4.0 1.1 ④: 보호자가 등록한 환자는 본인 폰도 부를 수 있다(같은 사람 · 같은 방)
-  const canPhone = Boolean(subject && subject.id !== app.me)
   const child = subject?.phone_kind === 'child'
-  const [role, setRole] = useState<PhoneRole>('guardian_phone')
-  const [chip, setChip] = useState<string | null>('엄마')
+  // 잘못 보내지 않게 관계를 미리 고르지 않는다(v4.152)
+  const [chip, setChip] = useState<string | null>(null)
   const [own, setOwn] = useState('')
   const [agree, setAgree] = useState(false) // I-024 ④
   const [allFor, setAllFor] = useState('') // D-1220-OVW-G4 [모두 동의]를 누른 때의 목록
@@ -76,9 +75,12 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   const [err, setErr] = useState('')
   // 가입이 먼저라 멈춘 일(가입하면 이어서)
   const [after, setAfter] = useState<(() => void) | null>(null)
-  const family = role === 'guardian_phone'
+  const family = !props.patientPhone
+  const role: PhoneRole = family ? 'guardian_phone' : 'patient_phone'
+  const mine = app.person === app.me
+  const title = family ? '가족(보호자) 초대' : '환자 초대'
   const rel = chip === '직접 적기' ? own.trim() : chip
-  const who = family ? rel || '가족' : name
+  const who = family ? rel || '가족(보호자)' : name
   const childPhone = !family && child
   // 다시 필요한 동의가 있으면 목록의 [모두 동의]가 ④까지 켠다. 목록이 바뀌면 다시 눌러야 한다
   const listed = revoked.join()
@@ -152,7 +154,7 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
 
   if (page === 'code' && inv)
     return (
-      <Screen id="X3i" title="가족 초대" onBack={() => setPage(byAddress ? 'other' : 'form')}>
+      <Screen id="X3i" title={title} onBack={() => setPage(byAddress ? 'other' : 'form')}>
         <Question
           q="이 코드를 받은 폰에 넣어요"
           why={
@@ -195,15 +197,16 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   return (
     <>
       <Screen
-        id="F2"
-        title="가족 초대"
+        id={family ? 'F2' : 'F2p'}
+        title={title}
         onBack={props.onBack}
         footer={
           <>
+            <LinkHow who={who} atOnce={childPhone} />
             <KakaoNext why={why} focus={!rel ? 'f2-rel' : listed ? 'agree-all' : 'agree-share'} onClick={kakao} />
             <button
               className="link small"
-              data-testid="F2-other"
+              data-testid={family ? 'F2-other' : 'F2p-other'}
               onClick={() => {
                 if (!byAddress) return void code()
                 if (why) return setErr(why)
@@ -211,32 +214,29 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
                 setPage('other')
               }}
             >
-              {byAddress ? 'Google 주소로 초대 · QR' : 'QR · 코드로 초대'}
+              {otherWay(byAddress)}
             </button>
           </>
         }
       >
-        {canPhone && (
+        {!family && (
           <>
-            <Choice
-              on={family}
-              testid="family"
-              title="가족 폰"
-              sub="엄마·아빠·형제 등 · 기록을 같이 봐요"
-              onClick={() => change(setRole)('guardian_phone')}
-            />
-            <Choice
-              on={!family}
-              testid="patient"
-              title={`${name} 폰`}
-              sub={child ? '이 기록과 연결돼요 · 큰 버튼으로 답해요' : '이 기록과 연결돼요 · 대화와 기록이 그대로예요'}
-              onClick={() => change(setRole)('patient_phone')}
-            />
+            <p className="label">{name} 폰으로 초대를 보내요</p>
+            <div className="group">
+              <div className="kv wide">
+                <span>보이는 것</span>
+                <b>지금까지의 기록 그대로</b>
+              </div>
+              <div className="kv wide">
+                <span>할 수 있는 일</span>
+                <b>{child ? '약 알림 받기 · 큰 버튼으로 답하기' : '약 알림 받기 · 직접 기록하기'}</b>
+              </div>
+            </div>
           </>
         )}
         {family && (
           <>
-            <p className="label">{canPhone ? `${josa(name, '와')}의 관계` : '나와의 관계'}</p>
+            <p className="label">초대할 가족(보호자)는 {mine ? '나' : name}의 누구예요?</p>
             <Chips
               id="f2-rel"
               name="rel"
@@ -255,27 +255,24 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
                 onChange={(e) => change(setOwn)(e.target.value)}
               />
             )}
-            {listed ? (
-              <ConsentList who={who} kinds={revoked} on={agreed} onToggle={() => setAllFor(agreed ? '' : listed)} />
-            ) : (
-              <ShareBox who={who} on={agree} onToggle={() => setAgree((v) => !v)} />
-            )}
-            <p className="label">약 알림</p>
+            <p className="label">{who} 폰에 약 알림을 언제 보낼까요?</p>
             <Chips
               name="alert"
               className="grid3 even"
               options={[
-                { value: 'off' as AlertMode, label: '받지 않음' },
+                { value: 'off' as AlertMode, label: '안 보내기' },
                 { value: 'missed' as AlertMode, label: '약을 안 먹었을 때만' },
-                { value: 'every' as AlertMode, label: '매번' },
+                { value: 'every' as AlertMode, label: '약 시간마다' },
               ]}
               value={alert}
               onChange={change(setAlert)}
             />
-            <p className="field-hint">
-              <LineIcon name="bell" />
-              많이 아플 때는 늘 알려요
-            </p>
+            <p className="field-hint">많이 아플 때는 무엇을 골라도 알려요</p>
+            {listed ? (
+              <ConsentList who={who} kinds={revoked} on={agreed} onToggle={() => setAllFor(agreed ? '' : listed)} />
+            ) : (
+              <ShareBox who={who} whose={mine ? undefined : name} on={agree} onToggle={() => setAgree((v) => !v)} />
+            )}
           </>
         )}
         {err && <FailNote text={err} />}
@@ -285,7 +282,21 @@ export function FamilyInvite(props: { onBack: () => void; onSent?: () => void })
   )
 }
 
-/** F2g 다른 방법으로 초대: 상대의 Google 주소로, 또는 QR · 코드로. 관계 · ④ · 약 알림은 앞 화면에서 고른 값 */
+/** 작은 글(다른 방법). Google 주소 길이면 주소 · QR, 아니면 QR · 코드 */
+export const otherWay = (byAddress: boolean) => (byAddress ? 'Google 주소로 초대 · QR' : '옆에 있으면 QR · 코드로 초대')
+
+/** 보내기 버튼 위 한 줄: 보낸 뒤에 일어날 일(v4.152). 아이 폰만 확인 없이 바로 연결 */
+export function LinkHow(props: { who: string; atOnce?: boolean }) {
+  return (
+    <p className="foot-note" data-testid="link-how">
+      {props.atOnce
+        ? `${props.who} 폰에서 링크를 누르면 바로 연결돼요`
+        : `${josa(props.who, '가')} 수락하고 내가 확인하면 연결돼요`}
+    </p>
+  )
+}
+
+/** F2g 다른 방법으로 초대: 상대의 Google 주소로, 또는 QR · 코드로. 관계 · 동의 · 약 알림은 앞 화면에서 고른 값 */
 export function OtherInvite(props: {
   who: string
   role: PhoneRole
@@ -513,8 +524,8 @@ export function InviteAccept(props: {
     >
       {link ? (
         <Ask
-          kicker="가족 초대"
-          q={open ? `${open.inv.from} 님이 초대했어요` : '가족이 보낸 초대예요'}
+          kicker="가족(보호자) 초대"
+          q={open ? `${open.inv.from} 님이 초대했어요` : '가족(보호자)가 보낸 초대예요'}
           why={
             open && (
               <>
@@ -557,7 +568,7 @@ export function InviteAccept(props: {
       )}
       {busy && (
         <p className="field-hint" data-testid="OGC-busy">
-          가족과 연결하는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
+          가족(보호자)와 연결하는 중이에요 · 길어지면 잠시 뒤 안내가 나와요
         </p>
       )}
       {error && <FailNote text={error} />}

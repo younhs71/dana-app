@@ -50,7 +50,7 @@ describe('R15 회신', () => {
 })
 
 describe('R15 회신 · D-099', () => {
-  it('혼자 챙기는 사람을 그만 보기: 버튼을 끄고 까닭을 보임', async () => {
+  it('혼자 챙기는 환자 연결 끊기: 버튼을 끄고 까닭을 보임', async () => {
     const ctx = makeCtx()
     const people = memoryPeople(ctx.store, ctx.me)
     const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
@@ -61,15 +61,13 @@ describe('R15 회신 · D-099', () => {
       relation: 'parent',
       phone_kind: 'none',
     })
-    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
+    renderWith(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
     await settle()
-    const leave = screen.getAllByText('그만 보기') as HTMLButtonElement[]
-    expect(leave.length).toBeGreaterThan(0)
-    expect(leave.every((b) => b.disabled)).toBe(true)
-    expect(screen.getByText(/할머니를 혼자 챙기고 있어서 그만 볼 수 없어요/)).toBeTruthy()
+    expect((screen.getByTestId('X7L-leave-go') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/할머니를 혼자 챙기고 있어서 연결을 끊을 수 없어요/)).toBeTruthy()
   })
 
-  it('다른 같이 기록 가족이 있으면 그만 볼 수 있고, 막히면 시트에 까닭', async () => {
+  it('다른 같이 기록 가족이 있으면 끊을 수 있고, 막히면 시트에 까닭', async () => {
     const ctx = makeCtx()
     const people = memoryPeople(ctx.store, ctx.me)
     const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
@@ -81,13 +79,13 @@ describe('R15 회신 · D-099', () => {
       phone_kind: 'none',
     })
     await ctx.store.write('care_link', { id: newId(), person_id: gm, guardian_id: newId(), permission: 'manage' })
-    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
+    renderWith(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} />, ctx, me, gm)
     await settle()
-    const leave = screen.getAllByText('그만 보기')[0] as HTMLButtonElement
+    const leave = screen.getByTestId('X7L-leave-go') as HTMLButtonElement
     expect(leave.disabled).toBe(false)
     fireEvent.click(leave)
     await settle()
-    fireEvent.click(screen.getAllByText('그만 보기').at(-1)!)
+    fireEvent.click(screen.getByRole('button', { name: '연결 끊기' }))
     await settle()
     const mine = (await ctx.store.select('care_link', { person_id: gm, guardian_id: me })).filter((l) => !l.deleted_at)
     expect(mine).toHaveLength(0)
@@ -140,7 +138,7 @@ describe('R15 회신 · D-100', () => {
     const me = await people.createMe({ display_name: '엄마', birth_year: 1980, relation: 'self', phone_kind: 'own' })
     ctx.me.id = me
     const join = vi.fn()
-    renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} join={join} />, ctx, me, me)
+    renderWith(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} join={join} />, ctx, me, me)
     await settle()
     fireEvent.click(screen.getByTestId('X7L-join'))
     expect(join).toHaveBeenCalled()

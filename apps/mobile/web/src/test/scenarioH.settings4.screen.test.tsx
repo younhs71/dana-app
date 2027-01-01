@@ -60,13 +60,13 @@ describe('X3 가족 · 권한 바꾸기 실패·연타', () => {
     renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, kid)
     await flush()
     const row = screen.getAllByText(/아빠/)[0].closest('.place-row') as HTMLElement
-    await click(within(row).getByRole('button', { name: '바꾸기' }))
+    await click(within(row).getByRole('button', { name: '대신 적기 끄기' }))
     return { ctx, kid }
   }
   it('UT-X3-09: 서버가 꺼져 권한을 못 바꾸면 "바꾸지 못했어요. 다시 눌러 주세요"', async () => {
     const { ctx } = await setup()
     vi.spyOn(ctx.store, 'write').mockRejectedValue(new Error('서버 꺼짐'))
-    await click(screen.getByRole('button', { name: '대신 적기 끄기' }))
+    await click(screen.getAllByRole('button', { name: '대신 적기 끄기' }).at(-1)!)
     expect(await screen.findByText('바꾸지 못했어요. 다시 눌러 주세요')).toBeTruthy()
   })
   it('UT-X3-10: 바꾸는 동안 연타해도 한 번만 · 버튼은 "바꾸는 중…"으로 꺼짐', async () => {
@@ -76,7 +76,7 @@ describe('X3 가족 · 권한 바꾸기 실패·연타', () => {
       calls += 1
       return new Promise(() => undefined) // 끝나지 않는 요청
     })
-    await click(screen.getByRole('button', { name: '대신 적기 끄기' }))
+    await click(screen.getAllByRole('button', { name: '대신 적기 끄기' }).at(-1)!)
     const busy = screen.getByRole('button', { name: '바꾸는 중…' }) as HTMLButtonElement
     expect(busy.disabled).toBe(true)
     await click(busy)

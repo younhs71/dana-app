@@ -228,12 +228,21 @@ await branch('X3w·X3x', async () => {
     app.bump()
   })
   await click('뒤로')
-  await page.getByTestId('X1-family').click()
-  await page.getByTestId('X7L-move-make').click()
+  await page.getByTestId('X1-patient').click()
+  await page.getByTestId('X7L-move-go').click()
   await page.waitForTimeout(400)
   await shot('X3w')
   await page.getByTestId('X3w-lost').click()
   await shot('X3x')
+  // F2p(B4 v4.134): 환자 폰이 아직 연결되지 않았을 때만 환자 연결(X7P)에 '환자 초대하기'
+  await page.evaluate(() => {
+    window.__danaDemo.app.people.phoneInfo = async () => ({ linked: false, linkedAt: null, lastSeenAt: null })
+  })
+  for (let i = 0; i < 4 && !(await page.getByTestId('X1-patient').count()); i++) await click('뒤로')
+  await page.getByTestId('X1-patient').click()
+  await shot('X7P')
+  await page.getByTestId('X7L-connect').click()
+  await shot('F2p')
 })
 await branch('O03v·O03vx', async () => {
   await toMine()
@@ -359,6 +368,7 @@ await branch('F2·F2g·F2c', async () => {
   await click('더보기', true)
   await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자) 연결'
   await page.getByTestId('X7L-invite').click()
+  await page.getByTestId('F2-chip-rel-엄마').click()
   await page.getByTestId('F2-agree-share').click()
   await shot('F2')
   await page.getByTestId('F2-other').click()
@@ -1018,8 +1028,8 @@ await branch('X7L·X3m', async () => {
   await tid('X1-family')
   await page.waitForTimeout(300)
   await shot('X7L')
-  if (await page.getByTestId('X7L-move-make').count()) {
-    await tid('X7L-move-make')
+  if (await page.getByTestId('X7L-move-go').count()) {
+    await tid('X7L-move-go')
     await page.waitForTimeout(300)
     await shot('X3m')
     await click('뒤로')

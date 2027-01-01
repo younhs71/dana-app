@@ -318,7 +318,7 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
     expect(await screen.findByText('민지 님이 기록을 모두 지웠어요')).toBeTruthy()
     await click(screen.getByTestId('tab-C7'))
     expect(screen.getByText('민지 님이 기록을 모두 지웠어요')).toBeTruthy()
-    expect(screen.getByText('가족을 새로 등록하거나 초대를 기다려 주세요')).toBeTruthy()
+    expect(screen.getByText('환자를 새로 등록하거나 초대를 기다려 주세요')).toBeTruthy()
     expect(screen.queryByText('다나 소식')).toBeNull()
     expect(screen.queryByTestId('C7-settings')).toBeNull()
     for (const [tab, title] of [
@@ -328,30 +328,30 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
       const bar = screen.queryByRole('navigation') ?? document.body
       await click(within(bar).getAllByText(tab).at(-1)!)
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
-      expect(screen.getByText('챙기는 가족이 없어요')).toBeTruthy()
+      expect(screen.getByText('연결된 환자가 없어요')).toBeTruthy()
       expect(screen.queryByText(/님이 기록을 모두 지웠어요/)).toBeNull()
     }
-    await click(screen.getByRole('button', { name: '가족 등록하기' }))
-    expect(screen.queryByText('챙기는 가족이 없어요')).toBeNull()
+    await click(screen.getByRole('button', { name: '환자 등록하기' }))
+    expect(screen.queryByText('연결된 환자가 없어요')).toBeNull()
     expect(document.querySelector('[data-testid="screen-OGN"]')).toBeTruthy()
   })
 
   it('UT-G5e-R02: 연결만 끊겼으면 카드만 · 인터넷 없이 다시 켜도 그대로', async () => {
     const a = await alone(null)
     draw(<Shell firstTime={false} />, a)
-    expect(await screen.findByText('챙기는 가족이 없어요')).toBeTruthy()
+    expect(await screen.findByText('연결된 환자가 없어요')).toBeTruthy()
     expect(screen.queryByText(/님이 기록을/)).toBeNull()
     cleanup()
     a.ask.mockResolvedValue(null)
     draw(<Shell firstTime={false} />, a)
-    expect(await screen.findByText('챙기는 가족이 없어요')).toBeTruthy()
+    expect(await screen.findByText('연결된 환자가 없어요')).toBeTruthy()
   })
 
   it('UT-G5e-R03: 환자 혼자 쓰는 폰은 그대로(보호자였던 적 없음)', async () => {
     const a = await alone(null, false)
     draw(<Shell firstTime={false} />, a)
     await flush(80)
-    expect(screen.queryByText('챙기는 가족이 없어요')).toBeNull()
+    expect(screen.queryByText('연결된 환자가 없어요')).toBeNull()
     await click(screen.getByTestId('tab-C7'))
     expect(document.querySelectorAll('.room-list .list-row')).toHaveLength(1) // 내 방만(다나 소식 방은 v4.143에서 뺌)
   })
@@ -370,12 +370,12 @@ describe('G5e 챙기는 가족이 없어진 보호자 폰', () => {
       </>,
       a,
     )
-    await screen.findByText('챙기는 가족이 없어요')
+    await screen.findByText('연결된 환자가 없어요')
     a.ctx.me.id = a.me
     await a.people.createOther({ display_name: '별이', birth_year: 2016, relation: 'child', phone_kind: 'none' })
     act(() => bump())
     await flush(60)
-    expect(screen.queryByText('챙기는 가족이 없어요')).toBeNull()
+    expect(screen.queryByText('연결된 환자가 없어요')).toBeNull()
   })
 })
 

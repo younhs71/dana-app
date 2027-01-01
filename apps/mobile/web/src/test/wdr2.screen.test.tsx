@@ -419,7 +419,7 @@ describe('X3w · X3x 번호를 만든 가족', () => {
       await ctx.store.write('care_link', { ...link, permission })
       await ctx.store.write('person', { id: guardian, display_name: '서연', relation: 'self', phone_kind: 'own' })
       ctx.me.id = guardian
-      draw(<FamilyList onBack={vi.fn()} invite={vi.fn()} move={vi.fn()} />, { ctx, me: guardian, person: me })
+      draw(<FamilyList patient onBack={vi.fn()} invite={vi.fn()} move={vi.fn()} />, { ctx, me: guardian, person: me })
       await settle(60)
       expect(screen.queryAllByTestId('X7L-move').length, permission).toBe(permission === 'manage' ? 1 : 0)
     }

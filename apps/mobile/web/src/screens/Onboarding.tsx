@@ -36,7 +36,7 @@ import { saveMyLook } from '../data/personLook'
 import { ElderStart } from './ElderStart'
 import { PickColor } from '../ui/PalPicker'
 import { useBack } from '../ui/back'
-import { InviteAccept, KakaoNext, notReady, OtherInvite } from './Family'
+import { InviteAccept, KakaoNext, LinkHow, notReady, OtherInvite, otherWay } from './Family'
 import { josa, ro } from '../app/josa'
 import { failMessage, ServerError } from '../data/people'
 import { nowDate } from '../app/clock'
@@ -1324,7 +1324,7 @@ export function Onboarding(props: {
               on={invited === 'new'}
               testid="new"
               title="제가 먼저 시작할게요"
-              sub="약을 등록한 뒤 가족을 초대해요"
+              sub="약을 등록한 뒤 가족(보호자)를 초대해요"
               onClick={() => setInvited('new')}
             />
           </Screen>
@@ -1356,7 +1356,7 @@ export function Onboarding(props: {
                   data-testid="OGW-share"
                   onClick={() =>
                     void shareText(
-                      `다나 › 더보기 › 가족(보호자) 연결 › 가족 초대에서 이 Google 주소로 저를 초대해 주세요\n${mail}`,
+                      `다나 › 더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기에서 이 Google 주소로 저를 초대해 주세요\n${mail}`,
                     )
                   }
                 >
@@ -1378,7 +1378,7 @@ export function Onboarding(props: {
               </div>
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 가족(보호자) 연결 › 가족 초대</b>
+                <b>더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기</b>
               </div>
             </div>
             {note()}
@@ -1397,7 +1397,10 @@ export function Onboarding(props: {
                   testid="share"
                   icon={<LineIcon name="chat" />}
                   onClick={() =>
-                    shareText('다나에서 저를 초대해 주세요. 더보기 › 연결 관리 › 가족 초대', 'kakaotalk').then((r) =>
+                    shareText(
+                      '다나에서 저를 초대해 주세요. 더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기',
+                      'kakaotalk',
+                    ).then((r) =>
                       setError(
                         r === 'failed'
                           ? '보내지 못했어요. 다시 눌러 주세요'
@@ -1422,7 +1425,7 @@ export function Onboarding(props: {
             <div className="group">
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 연결 관리 › 가족 초대</b>
+                <b>더보기 › 가족(보호자) 연결 › 가족(보호자) 초대하기</b>
               </div>
             </div>
             {note()}
@@ -1994,6 +1997,7 @@ export function Onboarding(props: {
             steps={isOther ? undefined : SELF_STEPS}
             footer={
               <>
+                <LinkHow who={call} />
                 <KakaoNext
                   why={ready}
                   focus={famRel ? 'agree-share' : 'op11-rel'}
@@ -2008,7 +2012,7 @@ export function Onboarding(props: {
                     if (await makeInvite('family')) setWay('code')
                   }}
                 >
-                  {byAddress ? 'Google 주소로 초대 · QR' : 'QR · 코드로 초대'}
+                  {otherWay(byAddress)}
                 </button>
                 <button data-testid="OP11-later" className="link small" onClick={() => go(nextAfter)}>
                   나중에 할게요
@@ -2016,7 +2020,8 @@ export function Onboarding(props: {
               </>
             }
           >
-            <Ask q="가족을 초대해요" />
+            <Ask q="가족(보호자)를 초대해요" />
+            <p className="label">초대할 가족(보호자)는 {isOther ? name : '나'}의 누구예요?</p>
             <Chips
               id="op11-rel"
               options={['엄마', '아빠', '배우자', '형제', '자녀', '기타'].map((v) => ({ value: v, label: v }))}
@@ -2026,7 +2031,12 @@ export function Onboarding(props: {
                 setFamInv(null) // 관계는 초대에 담기므로 새로 만든다
               }}
             />
-            <ShareBox who={call} on={shareAgree} onToggle={() => setShareAgree((v) => !v)} />
+            <ShareBox
+              who={call}
+              whose={isOther ? name : undefined}
+              on={shareAgree}
+              onToggle={() => setShareAgree((v) => !v)}
+            />
             {note()}
           </Screen>
         )
@@ -2063,6 +2073,7 @@ export function Onboarding(props: {
                 progress={progress(4)}
                 footer={
                   <>
+                    <LinkHow who={name} />
                     <KakaoNext
                       onClick={async () => {
                         if (!(await byKakao('kid'))) return
@@ -2078,7 +2089,7 @@ export function Onboarding(props: {
                         if (await makeInvite('kid')) setWay('code')
                       }}
                     >
-                      {byAddress ? 'Google 주소로 초대 · QR' : 'QR · 코드로 초대'}
+                      {otherWay(byAddress)}
                     </button>
                     <button className="link small" data-testid="OF1a-none" onClick={() => go('O10')}>
                       {josa(name, '는')} 폰이 없어요 · 나중에

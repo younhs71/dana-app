@@ -6,10 +6,10 @@ import { isEmail } from '../data/addressInvites'
 import { InviteError } from '../data/invites'
 import { failMessage } from '../data/people'
 import { Field, Next, Sheet, TestScope } from './kit'
-import { agreeToShare } from './ShareConsent'
+import { AGREE_FIRST, agreeToShare } from './ShareConsent'
 
-/** 관계 칩에서 고른 말 → 부르는 말('기타'면 '가족') */
-export const callOf = (rel: string | null) => (rel && rel !== '기타' ? rel : '가족')
+/** 관계 칩에서 고른 말 → 부르는 말('기타'면 '가족(보호자)') */
+export const callOf = (rel: string | null) => (rel && rel !== '기타' ? rel : '가족(보호자)')
 
 /** F2 · OP11 · OF1 Google 주소 칸 */
 export function AddressField(props: {
@@ -55,13 +55,13 @@ export function whyOff(o: {
   if (o.needRel && !o.rel?.trim()) return '관계를 골라 주세요'
   if (!o.email.trim()) return 'Google 주소를 적어 주세요'
   if (!isEmail(o.email)) return 'Google 주소를 다시 확인해 주세요'
-  if (o.needAgree && !o.agree) return '④에 동의해 주세요'
+  if (o.needAgree && !o.agree) return AGREE_FIRST
   return undefined
 }
 
 /**
  * 보내기 전 확인 창: '(주소)으로 초대할까요?' [초대] [고치기]. 잘못 적은 주소로 가는 것을 여기서 한 번 막는다.
- * [초대]를 누르면 ④ 동의를 먼저 서버에 올리고(보호자를 부를 때) 초대를 만든다.
+ * [초대]를 누르면 기록 나누기 동의를 먼저 서버에 올리고(보호자를 부를 때) 초대를 만든다.
  */
 export function ConfirmAddress(props: {
   id: string

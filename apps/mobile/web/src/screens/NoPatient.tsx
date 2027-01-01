@@ -17,10 +17,10 @@ export function NoPatient(props: { register: () => void; news?: boolean }) {
         </p>
       )}
       <div className="card">
-        <strong>챙기는 가족이 없어요</strong>
-        <p>가족을 새로 등록하거나 초대를 기다려 주세요</p>
+        <strong>연결된 환자가 없어요</strong>
+        <p>환자를 새로 등록하거나 초대를 기다려 주세요</p>
         <button className="btn primary" data-testid={id} onClick={props.register}>
-          가족 등록하기
+          환자 등록하기
         </button>
       </div>
     </div>

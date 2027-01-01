@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useSupportState } from './Help'
 import { nameOf, useApp, useRows } from '../app/context'
 import { Badge, Screen, Tabs, useTestId, type Tab } from '../ui/kit'
@@ -31,7 +32,7 @@ export function More(props: {
   records: () => void
   /** 가족(보호자) 연결(X7L) */
   invite: () => void
-  /** 환자 연결(보호자 폰만). 화면이 따로 생기기 전에는 X7L */
+  /** 환자 연결(X7P) — 보호자 폰에만 */
   patient?: () => void
   /** 급할 때 걸 번호(X7a) */
   phones?: () => void
@@ -107,7 +108,7 @@ export function More(props: {
       <p className="section">약과 기록</p>
       <MedRows lifeTime={props.lifeTime} alarm={props.alarm} places={props.places} />
       <p className="section">연결</p>
-      <LinkRows family={props.invite} patient={props.patient ?? props.invite} phones={props.phones} />
+      <LinkRows family={props.invite} patient={props.patient} phones={props.phones} />
       <p className="section">앱</p>
       <div className="more-list">
         {list.map(({ title, ...row }) => (
@@ -133,7 +134,7 @@ function ProfileCard(props: { facts: ProfileFacts; open: () => void }) {
             {f.name}
             <span className="pill">{f.role}</span>
           </strong>
-          <small>{f.count ? f.connection : '아직 연결된 가족이 없어요'}</small>
+          <small>{f.count ? f.connection : '아직 연결된 가족(보호자)가 없어요'}</small>
         </span>
         <span className="chev" aria-hidden>
           ›
@@ -206,14 +207,34 @@ function MedRows(props: { lifeTime: () => void; alarm: () => void; places: () =>
   )
 }
 
+/** 환자 폰이 연결돼 있나. 아직 모르거나 못 물으면 null */
+function useLinked(person: string | null): boolean | null {
+  const { people } = useApp()
+  const [asked, setAsked] = useState<{ person: string; linked: boolean | null } | null>(null)
+  useEffect(() => {
+    if (!person) return
+    let live = true
+    people
+      .patientPhone(person)
+      .then((linked) => live && setAsked({ person, linked }))
+      .catch(() => live && setAsked({ person, linked: null }))
+    return () => {
+      live = false
+    }
+  }, [people, person])
+  return asked?.person === person ? asked.linked : null
+}
+
 /** 연결: 환자 연결은 보호자 폰에만(환자 폰은 본인이 환자) · 가족(보호자) 연결은 모든 폰 · 급할 때 걸 번호 */
-function LinkRows(props: { family: () => void; patient: () => void; phones?: () => void }) {
+function LinkRows(props: { family: () => void; patient?: () => void; phones?: () => void }) {
   const app = useApp()
   const links = useRows('care_link', {}).filter((l) => !l.deleted_at)
   const family = useFamilyPhones(app.person)
   const person = app.persons.find((p) => p.id === app.person)
   const watchers = links.filter((l) => l.person_id === app.person && l.guardian_id !== app.person)
   const cared = app.guardianPhone && person && person.id !== app.me ? person : null
+  const linked = useLinked(cared ? String(cared.id) : null)
+  const mine = watchers.find((l) => l.guardian_id === app.me)
   const others = watchers.filter((l) => l.guardian_id !== app.me).length
   const tels = (family?.length ?? 0) + (person?.hospital_phone ? 1 : 0)
   const count = app.guardianPhone
@@ -225,13 +246,13 @@ function LinkRows(props: { family: () => void; patient: () => void; phones?: () 
       : undefined
   return (
     <div className="more-list">
-      {app.guardianPhone && (
+      {app.guardianPhone && props.patient && (
         <Line
           plain
           icon={D.info}
           title="환자 연결"
-          value={cared ? nameOf(app.persons, String(cared.id)) : undefined}
-          tag={!cared || cared.phone_kind === 'none' ? '초대하기' : undefined}
+          value={cared ? `${nameOf(app.persons, String(cared.id))}${linked ? ' · 연결됨' : ''}` : undefined}
+          tag={!cared || (linked === false && mine?.permission === 'manage') ? '초대하기' : undefined}
           testid="X1-patient"
           go={props.patient}
         />
@@ -448,7 +469,10 @@ function MoreMulti(
       testid: 'GM7-display',
     },
     // 명세 v4.24 GM7: '함께 보는 가족' → '연결 관리'(X7L)
-    { icon: D.people, title: '연결 관리', sub: familySub, go: props.invite, testid: 'GM7-connections' },
+    ...(props.patient
+      ? [{ icon: D.people, title: '환자 연결', sub: name, go: props.patient, testid: 'GM7-patient' }]
+      : []),
+    { icon: D.people, title: '가족(보호자) 연결', sub: familySub, go: props.invite, testid: 'GM7-connections' },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]
   const common: Row3[] = [

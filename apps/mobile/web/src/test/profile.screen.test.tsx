@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { AppProvider } from '../app/context'
 import { memoryPeople } from '../data/people'
 import { newId } from '../data/store'
 import { More } from '../screens/More'
@@ -28,6 +29,7 @@ const more = () => (
     places={noop}
     records={noop}
     invite={noop}
+    patient={noop}
     visit={noop}
     alarm={noop}
     info={noop}
@@ -74,13 +76,14 @@ async function guardianOnly() {
 }
 
 describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
-  it('UT-X7p-01 환자 혼자: 환자 · 민지 방 · 같이 보는 가족 없음', async () => {
+  it('UT-X7p-01 환자 혼자: 환자 · 민지 방 · 가족(보호자) 없음', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     renderWith(profileAndMore(), ctx, me, me)
     await settle()
     expect(screen.getByTestId('X7p-head-role').textContent).toBe('환자')
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 방')
     expect(within(screen.getByTestId('X1-family')).getByText('초대하기')).toBeTruthy()
+    expect(screen.queryByTestId('X1-patient')).toBeNull()
     // 캐릭터가 없으면 이름 첫 글자. B4 v4.69: 환자도 '내 사진 · 캐릭터' 줄(사진만 올림, 캐릭터는 C-1대로)
     expect(screen.getByTestId('X7p-head').textContent).toContain('민')
     expect(screen.getByTestId('X7p-face').textContent).toContain('가족 폰에도 보여요 · 아직 없어요')
@@ -88,14 +91,14 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     expect(screen.getByTestId('X7p-basic').textContent).toContain('민지 · 1990년대')
     expect(screen.getByTestId('X7p-cond')).toBeTruthy()
   })
-  it('UT-X7p-02 환자+보호자: 민지 · 엄마 방 · 같이 보는 가족 1명 · 엄마(서연)', async () => {
+  it('UT-X7p-02 환자+보호자: 민지 · 엄마 방 · 가족(보호자) 1명 · 엄마(서연)', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     renderWith(profileAndMore(), ctx, me, me)
     await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 · 엄마 방'))
     expect(within(screen.getByTestId('X1-family')).getByText('1명')).toBeTruthy()
   })
-  it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 챙기는 사람 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {
+  it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 환자 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {
     const { ctx, me, kid } = await guardianOnly()
     renderWith(profileAndMore(), ctx, me, kid)
     await waitFor(() => expect(screen.getByTestId('X7p-head-role').textContent).toBe('보호자'))
@@ -104,6 +107,23 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     expect(screen.getByTestId('X1-patient').textContent).toContain('하늘이')
     expect(screen.queryByTestId('X7p-cond')).toBeNull()
     expect(screen.getByTestId('X7p-face')).toBeTruthy()
+  })
+  it.each([
+    [true, '하늘이 · 연결됨', false],
+    [false, '하늘이', true],
+    [null, '하늘이', false],
+  ])('UT-X1-24 더보기 환자 연결 줄: 환자 폰 연결 %s', async (linked, value, invite) => {
+    const { ctx, me, kid } = await guardianOnly()
+    const people = { ...memoryPeople(ctx.store, ctx.me), patientPhone: async () => linked }
+    render(
+      <AppProvider store={ctx.store} people={people} invites={ctx.invites} account={ctx.account} me={me} person={kid}>
+        {more()}
+      </AppProvider>,
+    )
+    await settle()
+    const row = within(screen.getByTestId('X1-patient'))
+    expect(row.getByText(value)).toBeTruthy()
+    expect(row.queryAllByText('초대하기').length).toBe(invite ? 1 : 0)
   })
   it('UT-X7p-04 아이 폰: F5 안에 같은 머리 카드(아이 · 읽기 전용, 누르는 곳 없음)', async () => {
     const { ctx, me } = await selfCtx(1980, '서연')
@@ -137,7 +157,7 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     ]
     const links = [{ id: 'l', person_id: 'me', guardian_id: 'mom', guardian_name: '엄마', permission: 'manage' }]
     const f = profileFacts({ me: 'me', persons: [everybody[0]], everybody, links, guardianPhone: false })
-    expect(f.summary).toBe('민지 · 환자 · 가족 1명')
+    expect(f.summary).toBe('민지 · 환자 · 가족(보호자) 1명')
     expect(f.role).toBe('환자')
   })
 })
@@ -149,7 +169,7 @@ describe('UT-X1 더보기 프로필 카드(희성님 1/1 확정)', () => {
     const [phones, profile, invite] = [vi.fn(), vi.fn(), vi.fn()]
     renderWith(<More {...more().props} profile={profile} phones={phones} invite={invite} />, ctx, me, me)
     await waitFor(() =>
-      expect(screen.getByTestId('X1-profile').textContent).toContain('민지환자같이 보는 가족 1명 · 엄마(서연)'),
+      expect(screen.getByTestId('X1-profile').textContent).toContain('민지환자가족(보호자) 1명 · 엄마(서연)'),
     )
     expect(screen.queryByTestId('X1-patient')).toBeNull()
     fireEvent.click(screen.getByTestId('X1-profile'))
@@ -160,29 +180,29 @@ describe('UT-X1 더보기 프로필 카드(희성님 1/1 확정)', () => {
 })
 
 describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
-  const draw = (ctx: Ctx, me: string, person: string, info = vi.fn()) =>
-    renderWith(<FamilyList onBack={noop} invite={noop} info={info} />, ctx, me, person)
-  it('UT-X7L-01 환자 혼자: 나를 보는 가족 · 아직 없어요 · 아래 + 가족 초대', async () => {
+  const draw = (ctx: Ctx, me: string, person: string, info = vi.fn(), patient = false) =>
+    renderWith(<FamilyList patient={patient} onBack={noop} invite={noop} info={info} />, ctx, me, person)
+  it('UT-X7L-01 환자 혼자: 가족(보호자) · 아직 없어요 · 아래 + 가족(보호자) 초대하기', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     draw(ctx, me, me)
     await settle()
-    expect(screen.getByText('나를 보는 가족')).toBeTruthy()
-    expect(screen.getByText('아직 같이 보는 가족이 없어요')).toBeTruthy()
-    expect(screen.getByTestId('X7L-invite').textContent).toBe('＋ 가족 초대')
+    expect(screen.getByText('가족(보호자)')).toBeTruthy()
+    expect(screen.getByText('아직 연결된 가족(보호자)가 없어요')).toBeTruthy()
+    expect(screen.getByTestId('X7L-invite').textContent).toBe('＋ 가족(보호자) 초대하기')
     // 보기만 하고 나가는 길(희성님 12/26 05:02): 닫기 = 앞 화면
     fireEvent.click(screen.getByTestId('X7L-close'))
     await waitFor(() => expect(document.querySelector('[data-screen-id="X7L"]')).toBeNull())
-    expect(screen.getByRole('heading', { name: '연결 관리' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '가족(보호자) 연결' })).toBeTruthy()
   })
-  it('UT-X7L-02 환자+보호자: 엄마(서연) 줄 · 첫 글자 · 빼기 → 연결이 지워짐', async () => {
+  it('UT-X7L-02 환자+보호자: 엄마(서연) 줄 · 첫 글자 · 가족 연결 끊기 → 연결이 지워짐', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     const mom = await withMom(ctx, me, 'view')
     draw(ctx, me, me)
     const row = (await screen.findByText('엄마(서연)')).closest('.place-row') as HTMLElement
     expect(row.querySelector('.pf-letter')?.textContent).toBe('엄')
-    expect(row.textContent).toContain('대신 적기 끔 · 알림: 안 받음')
-    await click(within(row).getByRole('button', { name: '빼기' }))
-    await click(screen.getAllByRole('button', { name: '빼기' }).at(-1)!)
+    expect(row.textContent).toContain('대신 적기 끔알림: 안 받음')
+    await click(screen.getByTestId('X7L-cut-go'))
+    await click(screen.getByRole('button', { name: '연결 끊기' }))
     await waitFor(async () => {
       const live = (await ctx.store.select('care_link', { person_id: me, guardian_id: mom })).filter(
         (l) => !l.deleted_at,
@@ -190,16 +210,13 @@ describe('UT-X7L 연결 관리(X3 합침) · 페르소나별', () => {
       expect(live).toHaveLength(0)
     })
   })
-  it('UT-X7L-03 보호자만: 내가 챙기는 사람 · 그만 보기(혼자라 꺼짐) · 하늘이 이름 바꾸기 → X7', async () => {
+  it('UT-X7L-03 보호자만: 환자 · 환자 연결 끊기(혼자라 꺼짐) · 하늘이 이름 바꾸기 → X7', async () => {
     const { ctx, me, kid } = await guardianOnly()
     const info = vi.fn()
-    draw(ctx, me, kid, info)
-    await waitFor(() => expect(screen.getByText('내가 챙기는 사람')).toBeTruthy())
-    const cared = screen.getByTestId('X7L-cared')
-    await waitFor(() =>
-      expect((within(cared).getByRole('button', { name: '그만 보기' }) as HTMLButtonElement).disabled).toBe(true),
-    )
-    await click(screen.getByText('하늘이 이름 바꾸기'))
+    draw(ctx, me, kid, info, true)
+    await waitFor(() => expect(screen.getByText('환자')).toBeTruthy())
+    await waitFor(() => expect((screen.getByTestId('X7L-leave-go') as HTMLButtonElement).disabled).toBe(true))
+    await click(within(screen.getByText('하늘이 이름 바꾸기').closest('.row') as HTMLElement).getByRole('button'))
     expect(info).toHaveBeenCalledWith(kid)
   })
   it('UT-X7L-04 보호자만: 가상 환자 이름을 X7에서 바꿈', async () => {
