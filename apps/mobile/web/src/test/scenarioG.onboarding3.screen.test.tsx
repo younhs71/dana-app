@@ -237,7 +237,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await tap('OP11-kakao')
     await waitFor(() => expect(at()).toBe('O10'))
     expect(share.mock.calls.map(([d]) => d.text)).toEqual([
-      '할아버지의 약을 같이 봐요. 아래를 눌러 주세요\nhttps://dana.yoonmaru.com/i/tok',
+      '첫째의 약을 같이 봐요. 아래를 눌러 주세요\nhttps://dana.yoonmaru.com/i/tok',
     ])
     expect(screen.getByText('엄마 초대함')).toBeTruthy()
   })
@@ -288,7 +288,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
   it('UT-O10-02·UT-O10-05: 준비 완료 각 줄 값 → 이름·나이·태어난 해와 앞에서 고른 것이 같음, 안 만들었으면 "나중에 잇기"가 아니라 "나중에 초대"', async () => {
     await toOP11()
     await tap('OP11-later')
-    expect(screen.getByText(`할아버지 · 40세`)).toBeTruthy()
+    expect(screen.getByText(`첫째 · 40세`)).toBeTruthy()
     expect(screen.getByText(`${Y - 40}년생`)).toBeTruthy()
     expect(screen.getByText('약')).toBeTruthy()
     expect(screen.getByText('나중에 등록')).toBeTruthy()

@@ -156,8 +156,8 @@ const OGM_RELS = ['엄마', '아빠', '배우자', '자녀', '형제자매', '�
 const GUARD_NAME_LATER = '보호자'
 /** 환자 본인 길(OP1s …)은 첫 칸 이름이 '나' */
 const SELF_STEPS = ['내정보', '가족 초대', '병과 약', '알림설정']
-/** OP1 · OP1s 이름 추천 칩(화면명세 v4.139, R-0101-01) */
-const NAME_CHIPS = ['할아버지', '할머니', '아빠', '엄마', '첫째', '둘째']
+/** OP1 · OP1s 이름 추천 칩(화면명세 v4.146, R-0101-01) */
+const NAME_CHIPS = ['첫째', '둘째', '아빠', '엄마', '할머니', '할아버지']
 
 function hhmmNow() {
   return hhmm(nowDate().toISOString())
@@ -1487,8 +1487,8 @@ export function Onboarding(props: {
               <>
                 <Next
                   onClick={() => {
-                    // 화면명세 v4.139 OP1: 처음 골라진 칩은 어르신이면 첫 칩, 아이 · 다른 가족이면 '첫째'
-                    setName((n) => n || (who === 'parent' ? NAME_CHIPS[0] : '첫째'))
+                    // 화면명세 v4.146 OP1: 처음 골라진 칩은 첫 칩, 어르신을 등록할 때만 '할아버지'
+                    setName((n) => n || (who === 'parent' ? '할아버지' : NAME_CHIPS[0]))
                     go('OP1')
                   }}
                 />
