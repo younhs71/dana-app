@@ -93,14 +93,15 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     await withMom(ctx, me)
     renderWith(profileAndMore(), ctx, me, me)
     await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 · 엄마 방'))
-    expect(within(screen.getByTestId('X1-family')).getByText('관리 · 1명')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('1명')).toBeTruthy()
   })
   it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 챙기는 사람 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {
     const { ctx, me, kid } = await guardianOnly()
     renderWith(profileAndMore(), ctx, me, kid)
     await waitFor(() => expect(screen.getByTestId('X7p-head-role').textContent).toBe('보호자'))
     expect(screen.getByTestId('X7p-head-room').textContent).toBe('하늘이 방')
-    expect(within(screen.getByTestId('X1-family')).getByText('관리 · 1명')).toBeTruthy()
+    expect(within(screen.getByTestId('X1-family')).getByText('나만')).toBeTruthy()
+    expect(screen.getByTestId('X1-patient').textContent).toContain('하늘이')
     expect(screen.queryByTestId('X7p-cond')).toBeNull()
     expect(screen.getByTestId('X7p-face')).toBeTruthy()
   })
@@ -142,19 +143,19 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
 })
 
 describe('UT-X1 더보기 프로필 카드(희성님 1/1 확정)', () => {
-  it('UT-X1-22: 맨 위 카드에 이름 · 역할 · 가족, 아래 버튼 둘(급할 때 걸 번호 · 가족 초대)', async () => {
+  it('UT-X1-22: 맨 위 카드에 이름 · 역할 · 가족, 환자 폰의 연결 묶음은 가족(보호자) 연결 · 급할 때 걸 번호', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
-    const [phones, addFamily, profile] = [vi.fn(), vi.fn(), vi.fn()]
-    renderWith(<More {...more().props} profile={profile} phones={phones} addFamily={addFamily} />, ctx, me, me)
+    const [phones, profile, invite] = [vi.fn(), vi.fn(), vi.fn()]
+    renderWith(<More {...more().props} profile={profile} phones={phones} invite={invite} />, ctx, me, me)
     await waitFor(() =>
       expect(screen.getByTestId('X1-profile').textContent).toContain('민지환자같이 보는 가족 1명 · 엄마(서연)'),
     )
-    expect(screen.getByTestId('X1-profile').closest('header')).toBeNull()
+    expect(screen.queryByTestId('X1-patient')).toBeNull()
     fireEvent.click(screen.getByTestId('X1-profile'))
     fireEvent.click(screen.getByTestId('X1-phones'))
-    fireEvent.click(screen.getByTestId('X1-invite'))
-    for (const f of [phones, addFamily, profile]) expect(f).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('X1-family'))
+    for (const f of [phones, profile, invite]) expect(f).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -273,11 +274,22 @@ describe('UT-X7PH 폰 바꾸기 · 동기화(X7d)', () => {
 })
 
 describe('UT-X1-V23 더보기 묶음', () => {
-  it('UT-X1-V23: 자주 쓰는 것은 여섯 칸', async () => {
+  it('UT-X1-V23: 큰 카드 둘과 줄에 지금 값', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
-    renderWith(more(), ctx, me, me)
+    const dinner = (await ctx.store.select('life_time', { person_id: me })).find((r) => r.slot === 'dinner')
+    await ctx.store.write('life_time', { id: dinner?.id ?? 'lt', person_id: me, slot: 'dinner', at_time: '18:20' })
+    await ctx.store.write('visit', {
+      id: 'v',
+      person_id: me,
+      starts_at: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+    })
+    renderWith(<More {...more().props} phones={vi.fn()} />, ctx, me, me)
     await settle()
-    const names = [...document.querySelectorAll('.more-grid strong')].map((e) => e.textContent)
-    expect(names).toEqual(['지난 기록', '진료 관리', '약 먹는 시간', '알림', '가족 · 연결', '아픈 곳 목록'])
+    expect(screen.getByTestId('X1-life').textContent).toContain('8:00 · 12:30 · 18:20')
+    expect(screen.getByTestId('X1-alarm').textContent).toContain('소리 + 진동')
+    await waitFor(() => expect(screen.getByTestId('X1-visit').textContent).toMatch(/다음 진료 \d+월 \d+일/))
+    await waitFor(() => expect(screen.getByTestId('X1-phones').textContent).toContain('아직 없어요'))
+    expect(screen.getByTestId('X1-family').textContent).toContain('초대하기')
+    expect(screen.getByText('보통 글자')).toBeTruthy()
   })
 })

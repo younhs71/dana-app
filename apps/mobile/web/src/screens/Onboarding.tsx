@@ -1355,7 +1355,9 @@ export function Onboarding(props: {
                   className="btn sub"
                   data-testid="OGW-share"
                   onClick={() =>
-                    void shareText(`다나 › 더보기 › 가족 초대에서 이 Google 주소로 저를 초대해 주세요\n${mail}`)
+                    void shareText(
+                      `다나 › 더보기 › 가족(보호자) 연결 › 가족 초대에서 이 Google 주소로 저를 초대해 주세요\n${mail}`,
+                    )
                   }
                 >
                   <LineIcon name="chat" />
@@ -1376,7 +1378,7 @@ export function Onboarding(props: {
               </div>
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 가족 초대</b>
+                <b>더보기 › 가족(보호자) 연결 › 가족 초대</b>
               </div>
             </div>
             {note()}
