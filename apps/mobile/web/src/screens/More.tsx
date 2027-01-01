@@ -349,7 +349,7 @@ function MoreMulti(
       testid: 'GM7-display',
     },
     // 명세 v4.24 GM7: '함께 보는 가족' → '연결 관리'(X7L)
-    { icon: D.people, title: '연결 관리', sub: familySub, go: props.invite, testid: 'GM7-connections' },
+    { icon: D.people, title: '함께하는 가족', sub: familySub, go: props.invite, testid: 'GM7-connections' },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]
   const common: Row3[] = [

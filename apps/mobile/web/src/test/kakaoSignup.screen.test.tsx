@@ -130,11 +130,13 @@ describe('보호자 초대 부탁(OGWk)', () => {
     await tap('OG1-kakao')
     expect(at()).toBe('OGWk')
     expect(document.body.textContent).not.toContain('Google 주소')
-    expect(screen.getByText('더보기 › 연결 관리 › 가족 초대')).toBeTruthy()
+    expect(screen.getByText('더보기 › 함께하는 가족 › 가족(보호자) 초대하기')).toBeTruthy()
     const share = vi.fn(async () => undefined)
     Object.assign(navigator, { share })
     await tap('OGWk-share')
-    expect(share).toHaveBeenCalledWith({ text: '다나에서 저를 초대해 주세요. 더보기 › 연결 관리 › 가족 초대' })
+    expect(share).toHaveBeenCalledWith({
+      text: '다나에서 저를 초대해 주세요. 더보기 › 함께하는 가족 › 가족(보호자) 초대하기',
+    })
     Object.assign(navigator, { share: undefined })
     await tap('OGWk-code')
     expect(at()).toBe('OGC')

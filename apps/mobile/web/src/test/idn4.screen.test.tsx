@@ -270,7 +270,7 @@ describe('F2 가족 초대', () => {
     const { me, kid } = await guardianPhone(ctx)
     const onSent = vi.fn()
     const r = renderWith(<FamilyInvite patientPhone onBack={() => undefined} onSent={onSent} />, ctx, me, kid)
-    await soon('하늘이 폰 연결')
+    await soon('하늘이 폰으로 초대를 보내요')
     expect(has('동의') || has('약 알림을 언제')).toBe(false)
     expect(has('하늘이가 수락하고 내가 확인하면 연결돼요')).toBe(true)
     await tap('F2p-other')
@@ -289,7 +289,7 @@ describe('F2 가족 초대', () => {
     renderWith(<FamilyInvite patientPhone onBack={() => undefined} />, c2, g2.me, g2.kid)
     await soon('큰 버튼으로 답하기')
     expect(has('하늘이 폰에서 링크를 누르면 바로 연결돼요')).toBe(true)
-    expect(screen.getByTestId('F2p-other').textContent).toBe('옆에 있으면 QR · 코드로 연결') // 스위치가 켜져도
+    expect(screen.getByTestId('F2p-other').textContent).toBe('옆에 있으면 QR · 코드로 초대') // 스위치가 켜져도
     await tap('F2p-other')
     await soon('QR을 찍어요')
     expect(at()).toBe('X3i')

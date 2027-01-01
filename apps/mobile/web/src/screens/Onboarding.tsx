@@ -1395,7 +1395,10 @@ export function Onboarding(props: {
                   testid="share"
                   icon={<LineIcon name="chat" />}
                   onClick={() =>
-                    shareText('다나에서 저를 초대해 주세요. 더보기 › 연결 관리 › 가족 초대', 'kakaotalk').then((r) =>
+                    shareText(
+                      '다나에서 저를 초대해 주세요. 더보기 › 함께하는 가족 › 가족(보호자) 초대하기',
+                      'kakaotalk',
+                    ).then((r) =>
                       setError(
                         r === 'failed'
                           ? '보내지 못했어요. 다시 눌러 주세요'
@@ -1420,7 +1423,7 @@ export function Onboarding(props: {
             <div className="group">
               <div className="kv wide">
                 <span>환자 폰에서</span>
-                <b>더보기 › 연결 관리 › 가족 초대</b>
+                <b>더보기 › 함께하는 가족 › 가족(보호자) 초대하기</b>
               </div>
             </div>
             {note()}

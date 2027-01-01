@@ -229,20 +229,19 @@ await branch('X3w·X3x', async () => {
   })
   await click('뒤로')
   await page.getByTestId('X1-family').click()
-  await page.getByTestId('X7L-move-make').click()
+  await page.getByTestId('X7L-move-go').click()
   await page.waitForTimeout(400)
   await shot('X3w')
   await page.getByTestId('X3w-lost').click()
   await shot('X3x')
-  // F2p(B4 v4.134): 환자 폰이 아직 연결되지 않았을 때만 연결 관리에 '하늘이 폰 연결하기'
+  // F2p(B4 v4.134): 환자 폰이 아직 연결되지 않았을 때만 함께하는 가족에 '환자 초대하기'
   await page.evaluate(() => {
     window.__danaDemo.app.people.phoneInfo = async () => ({ linked: false, linkedAt: null, lastSeenAt: null })
   })
   for (let i = 0; i < 4 && !(await page.getByTestId('X1-family').count()); i++) await click('뒤로')
   await page.getByTestId('X1-family').click()
-  await page.getByTestId('X7L-connect-go').scrollIntoViewIfNeeded()
   await shot('X7Lc')
-  await page.getByTestId('X7L-connect-go').click()
+  await page.getByTestId('X7L-connect').click()
   await shot('F2p')
 })
 await branch('O03v·O03vx', async () => {
@@ -1029,8 +1028,8 @@ await branch('X7L·X3m', async () => {
   await tid('X1-family')
   await page.waitForTimeout(300)
   await shot('X7L')
-  if (await page.getByTestId('X7L-move-make').count()) {
-    await tid('X7L-move-make')
+  if (await page.getByTestId('X7L-move-go').count()) {
+    await tid('X7L-move-go')
     await page.waitForTimeout(300)
     await shot('X3m')
     await click('뒤로')

@@ -157,9 +157,9 @@ describe('UT-GM8-05 · UT-X3-12 화면 용어', () => {
       permission: 'manage',
     })
     renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, kid)
-    expect(await screen.findAllByText(/대신 적기 켬 · 알림: 약을 안 먹었을 때만/)).toHaveLength(1) // 나(엄마)
-    expect(screen.getAllByText(/대신 적기 켬 · 알림: 안 받음/)).toHaveLength(1) // 아빠(알림 줄 없음)
-    expect(screen.getAllByRole('button', { name: '바꾸기' }).length).toBeGreaterThan(0)
+    expect(await screen.findAllByText(/알림: 약을 안 먹었을 때만/)).toHaveLength(1) // 나(엄마)
+    expect(screen.getAllByText(/알림: 안 받음/)).toHaveLength(1) // 아빠(알림 줄 없음)
+    expect(screen.getAllByRole('button', { name: '대신 적기 끄기' }).length).toBeGreaterThan(0)
     expect(screen.queryByText(/보기와 같이 기록/)).toBeNull()
   })
 })

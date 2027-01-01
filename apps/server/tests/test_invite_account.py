@@ -487,3 +487,48 @@ def test_admin_household_shows_masked_account_and_invite(idn, admin):  # noqa: A
     assert (inv["method"], inv["status_word"]) == ("Google 주소 (7일 · 1회)", "수락함(accepted)")
     _confirm(pat, iid)
     assert {p["account"] for p in seen()["people"]} == {"ha***@example.com", "se***@example.com"}
+
+
+# ── 누가 초대하나(명세 v4.151) ────────────────────────────────────────────────
+
+
+def _both_ways(p: Phone, pid: str, status: int) -> list[dict]:
+    """가족 초대 두 길(카톡 링크 · QR · 코드 / Google 주소)"""
+    share_ok(p, pid)
+    link_way = p.post("/v1/invites", {"person_id": pid, "role": "guardian_phone"}, status)
+    return [link_way, _invite(p, pid, "dad@example.com", status=status, relation="아빠")]
+
+
+def _revoke_patient_phone(pid: str) -> None:
+    import sqlalchemy as sa
+
+    from dana import rows
+    from dana.access import bypass
+    from dana.db import session_factory
+    from dana.models import Device
+
+    mine = (Device.person_id == pid, Device.role == "patient_phone")
+    with session_factory()() as db, bypass(db):
+        db.execute(sa.update(Device).where(*mine).values(revoked_at=rows.now()))
+        db.commit()
+
+
+@pytest.mark.scenario("IT-FAM-019N")
+def test_only_the_patient_invites_while_their_phone_is_connected(idn):  # noqa: ANN001, F811
+    mom, _, kid = _guardian(idn, "mom")
+    _both_ways(mom, kid, 201)  # 보호자만: 환자 폰이 없으면 챙기는 가족이
+    phone = Phone(idn)
+    join(phone, mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201))
+    assert [r["code"] for r in _both_ways(mom, kid, 409)] == ["FAM0019", "FAM0019"]
+    consent_all(phone, kid)
+    link(phone, "haneul")
+    _both_ways(phone, kid, 201)  # 환자 본인은 그대로
+    _revoke_patient_phone(kid)
+    _both_ways(mom, kid, 201)  # 환자 폰이 끊기면 다시 챙기는 가족이
+
+
+@pytest.mark.scenario("IT-FAM-020N")
+def test_child_phone_connected_still_lets_the_guardian_invite(idn):  # noqa: ANN001, F811
+    mom, _, kid = _guardian(idn, "mom", kind="child")
+    join(Phone(idn), mom.post("/v1/invites", {"person_id": kid, "role": "patient_phone"}, 201))
+    _both_ways(mom, kid, 201)
