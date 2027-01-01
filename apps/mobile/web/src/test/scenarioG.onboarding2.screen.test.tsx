@@ -131,16 +131,19 @@ describe('보호자 · 시작(OG1) · 누구를 챙기나요(OGN)', () => {
     expect(at()).toBe('OG1')
     expect(screen.queryByTestId('OG1-back')).toBeNull()
   })
-  it('UT-OGN-02: 아이 → 다음 → OP1 제목 "환자를 뭐라고", 이름 칩 첫째·둘째·막내', async () => {
+  it('UT-OGN-02: 아이 → 다음 → OP1 제목 "환자를 뭐라고", 이름 칩 여섯 호칭, 첫째가 골라짐(R-0101-01)', async () => {
     await toOGN('아이')
     expect(at()).toBe('OP1')
     expect(screen.getByText(/환자를 뭐라고 부를까요/)).toBeTruthy()
-    for (const n of ['첫째', '둘째', '막내']) expect(screen.getByText(n)).toBeTruthy()
+    for (const n of ['할아버지', '할머니', '아빠', '엄마', '첫째', '둘째']) expect(screen.getByText(n)).toBeTruthy()
+    expect(screen.queryByText('막내')).toBeNull()
+    expect((screen.getByTestId('OP1-name') as HTMLInputElement).value).toBe('첫째')
   })
-  it('UT-OGN-03: 어르신 → 다음 → OP1(이름 칩은 챙길 가족 칩)', async () => {
+  it('UT-OGN-03: 어르신 → 다음 → OP1(처음 골라진 칩은 할아버지)', async () => {
     await toOGN('어르신')
     expect(at()).toBe('OP1')
     expect(screen.getByText(/환자를 뭐라고 부를까요/)).toBeTruthy()
+    expect((screen.getByTestId('OP1-name') as HTMLInputElement).value).toBe('할아버지')
   })
   it('UT-OGN-04: 다른 가족 → 다음 → OP1로, 기본 태어난 해 30세', async () => {
     await toOGN('다른 가족')
@@ -153,10 +156,10 @@ describe('보호자 · 시작(OG1) · 누구를 챙기나요(OGN)', () => {
 })
 
 describe('이름(OP1) · 태어난 해(OP2)', () => {
-  it('UT-OP1-06: 칩 "막내" 누름 → 이름 칸이 칩 값으로 채워짐', async () => {
+  it('UT-OP1-06: 칩 "엄마" 누름 → 이름 칸이 칩 값으로 채워짐', async () => {
     await toOGN('아이')
-    fireEvent.click(screen.getByText('막내'))
-    expect((screen.getByTestId('OP1-name') as HTMLInputElement).value).toBe('막내')
+    fireEvent.click(screen.getByText('엄마'))
+    expect((screen.getByTestId('OP1-name') as HTMLInputElement).value).toBe('엄마')
   })
   it('UT-OP1-07: 앞뒤 공백 이름 → 저장 이름은 앞뒤 공백 제거', async () => {
     const ctx = makeCtx()

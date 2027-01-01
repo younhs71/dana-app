@@ -189,6 +189,7 @@
   gap: var(--s-2);
 }
 .kid-replies .btn {
+  padding: 0 var(--s-1);
   height: var(--h-btn-l);
   border-radius: var(--r-btn);
   font-size: var(--t-title);
