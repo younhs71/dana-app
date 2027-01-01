@@ -1,6 +1,7 @@
 import { parseConds } from './personConditions'
 import type { Row } from '../bridge/core'
 import { nowDate } from '../app/clock'
+import { elderUiOn } from '../app/switches'
 import { getFor, setFor } from '../app/personKeys'
 import type { DrugDict, PlaceFile } from './drugDict'
 import { lineKindOf, writeLine } from './recordLines'
@@ -146,12 +147,16 @@ export function bookOf(dict: DrugDict | null): PlaceBook | null {
   return f?.words?.length ? new PlaceBook(f) : null
 }
 
+/**
+ * 병에서 온 말을 고를 나이대(명세 v4.140). 어르신 말은 나이가 아니라 어르신 화면을 고른 사람에게(희성님 1/1):
+ * 서버 alerts.elder_screen과 같은 기준이라 환자 폰과 가족 폰의 결과가 같다. 아이(아이 폰 · 19살 미만)는 전과 같다
+ */
 export function bandOf(person: Row | undefined, now = nowDate()): Band | null {
   if (person?.phone_kind === 'child') return 'kid'
   const born = Number(person?.birth_year ?? 0)
-  if (!born) return null
-  const age = now.getFullYear() - born
-  return age < 19 ? 'kid' : age >= 65 ? 'elder' : 'adult'
+  if (born && now.getFullYear() - born < 19) return 'kid'
+  if (elderUiOn() && person?.phone_kind === 'own' && truthy(person.large_text)) return 'elder'
+  return born ? 'adult' : null
 }
 
 /**
