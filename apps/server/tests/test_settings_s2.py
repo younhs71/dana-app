@@ -88,6 +88,7 @@ def test_admin_rows_open_s2_keys(client):
         "support_photo_mb",
         "banner_hide_days",
         "app_notice_hide_days",
+        "notice_line_days",
         "consent_defer_days",
         "family_phone_max",
         "med_days_check_over",

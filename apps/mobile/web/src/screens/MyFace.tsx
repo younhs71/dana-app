@@ -119,8 +119,8 @@ export function MyFace(props: { onBack: () => void }) {
       </p>
       <p className="sub">
         {caring
-          ? `‘${josa(call, '가')} 대신’ 적은 기록 옆, 연결 관리에 이 얼굴이 보여요.${kid ? ` ${kid} 폰에서도 같아요.` : ''}`
-          : '가족 폰의 프로필 · 연결 관리에 이 얼굴이 보여요.'}
+          ? `‘${josa(call, '가')} 대신’ 적은 기록 옆, 연결 화면에 이 얼굴이 보여요.${kid ? ` ${kid} 폰에서도 같아요.` : ''}`
+          : '가족 폰의 프로필 · 연결 화면에 이 얼굴이 보여요.'}
       </p>
       <div className={photoOn ? 'card x7c-photo on' : 'card x7c-photo'} data-testid={`${sid}-photo`}>
         <div className="x7c-photo-head">

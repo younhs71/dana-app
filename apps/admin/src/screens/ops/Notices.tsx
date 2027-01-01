@@ -27,7 +27,7 @@ const blank = (): NoticeIn => ({
 type Confirm = { audience: number; week_news: number; week_limit: number }
 
 /**
- * ADM-N13 공지사항(P0, AQ-04) — 관리자 와이어프레임 v4.2 ⑬. 앱 더보기 › 공지(X17 · X17a), 중요 공지는 다나 소식 방(C12).
+ * ADM-N13 공지사항(P0, AQ-04) — 관리자 와이어프레임 v4.2 ⑬. 앱 더보기 › 공지(X17 · X17a), 안 읽은 공지는 홈 · 대화 목록 한 줄.
  * 중요 공지를 새로 게시할 때는 한 번 더 확인(가족 폰 알림은 되돌릴 수 없음), 이번 주 소식 상한을 넘으면 경고만(A6 제안 4).
  */
 export function Notices({ go }: { go: (to: string) => void }) {
@@ -112,7 +112,7 @@ export function Notices({ go }: { go: (to: string) => void }) {
       <Head
         back={{ label: '상태판', path: '/' }}
         title="공지사항"
-        note="13번 · P0 · 앱 더보기 › 공지(X17 · X17a) · 중요 공지는 다나 소식 방(C12)"
+        note="13번 · P0 · 앱 더보기 › 공지(X17 · X17a) · 안 읽은 공지는 홈 · 대화 목록 한 줄"
         go={go}
       />
       <section className="a-panel" aria-label="공지 목록">
@@ -222,7 +222,7 @@ export function Notices({ go }: { go: (to: string) => void }) {
                     checked={edit.important}
                     onChange={(e) => set({ important: e.target.checked })}
                   />{' '}
-                  중요(소식 방 한 줄 + 알림)
+                  중요(한 줄에서 먼저 + 알림)
                 </label>
               </span>
             </div>
@@ -295,11 +295,11 @@ export function Notices({ go }: { go: (to: string) => void }) {
         <section className="a-panel a-side" aria-label="규칙">
           <h2 className="a-h2">규칙</h2>
           <p className="a-note a-lines">
-            · 다나 소식 방 글은 공지 포함 주 1회(이번 주 {data?.week_news ?? 0}/{data?.week_limit ?? 1})
+            · 중요 공지는 주 1회(이번 주 {data?.week_news ?? 0}/{data?.week_limit ?? 1})
             <br />· 아이 폰에는 없음 · 성인 · 보호자만
             <br />· 대상 지정(역할 · 앱 판 · 가구 플래그) · 예약 게시는 <span className="s-tier">P1</span>
             <br />· 팝업 공지는 나중(P2)
-            <br />· 알림 한 줄은 다음 앱(APK)부터, 그 전엔 앱을 열면 소식 방에 보여요
+            <br />· 게시하면 안 읽은 사람의 홈 · 대화 목록 맨 위에 한 줄로 보여요. 누르면 더보기 › 공지
           </p>
           {preview && (
             <div className="a-preview" aria-label="앱 X17a 미리 보기">

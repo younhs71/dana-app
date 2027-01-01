@@ -48,6 +48,10 @@ describe('대비 · 버튼 높이', () => {
         for (const bg of ['--bg', '--bg-sunken', '--surface'])
           expect(ratio(value(t, text), value(t, bg)), `${text} / ${bg}`).toBeGreaterThanOrEqual(4.5)
       expect(ratio(value(t, '--on-primary'), value(t, '--primary'))).toBeGreaterThanOrEqual(4.5)
+      // 고른 아래 탭(글은 바 위, 그림은 옅은 바탕)과 카드 위의 누르는 글
+      expect(ratio(value(t, '--tab'), value(t, '--surface')), '--tab').toBeGreaterThanOrEqual(4.5)
+      expect(ratio(value(t, '--accent'), value(t, '--surface')), '--accent').toBeGreaterThanOrEqual(4.5)
+      expect(value(t, '--tab-soft'), '--tab-soft').toMatch(/^#[0-9a-f]{6}$/i)
     }
   })
   it('UT-COM-16: 버튼 높이는 48px 이상, 아래 주 버튼 64px, 크게 보기 주 버튼 68px', () => {

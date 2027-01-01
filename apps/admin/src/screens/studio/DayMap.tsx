@@ -6,7 +6,7 @@ import { G, GRADES, gradeWord, stateWord, StudioHead, StudioTabs, today } from '
 const LANES: { key: DayItem['lane']; name: string; sub: string }[] = [
   { key: 'patient', name: '환자 폰', sub: '본인 · 아이 방' },
   { key: 'guardian', name: '보호자 폰', sub: '같은 방 · 보호자 쪽' },
-  { key: 'news', name: '다나 소식 방', sub: '운영 공지 · 캠페인' },
+  { key: 'news', name: '공지', sub: '홈 · 대화 목록 한 줄' },
 ]
 const HOURS = [6, 8, 10, 12, 14, 16, 18, 20, 22]
 

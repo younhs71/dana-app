@@ -235,7 +235,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     ;(navigator as unknown as { share: unknown }).share = share
     await toOP11()
     await tap('OP11-chip-엄마')
-    expect(screen.getByTestId('OP11-kakao').textContent).toBe('카카오톡으로 초대 · ④에 동의하면 켜져요')
+    expect(screen.getByTestId('OP11-kakao').textContent).toBe('카카오톡으로 초대 · 동의하면 켜져요')
     await tap('OP11-agree-share')
     await tap('OP11-kakao')
     await waitFor(() => expect(at()).toBe('O10'))

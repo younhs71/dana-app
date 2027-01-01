@@ -19,6 +19,8 @@ import { CheerSheet } from './KidRoom'
 import { josa } from '../app/josa'
 import { MovingLine } from '../ui/MovingLine'
 import { UpdateLine } from '../ui/UpdateLine'
+import { NoticeLine } from '../ui/NoticeLine'
+import type { NoticeItem } from '../data/notices'
 import { useElder } from '../app/useElder'
 import { ElderHome } from './ElderHome'
 import { ConsentPaused } from '../ui/ConsentPaused'
@@ -33,6 +35,8 @@ export interface HomeProps {
   openTimer?: (recordId: string) => void
   /** 배너 링크(정해진 앱 화면 ID · notice:<id>) */
   openLink?: (link: string) => void
+  /** 공지 한 줄 → X17a */
+  notice?: (n: NoticeItem) => void
   /** H1y 어제 아픈 곳 더하기 창의 '아픈 곳 목록 고치기' */
   places?: () => void
   /** F4 응원 문구 고치기 › → F6 */
@@ -83,6 +87,7 @@ function UsualHome(props: HomeProps) {
       <Screen id="GM1" title={family} tabs>
         <PersonChips all />
         <UpdateLine still />
+        {props.notice && <NoticeLine still open={props.notice} />}
         <MovingLine testid="GM1-moving" />
         <Everyone kind="home" />
         <Tabs on="H1" go={props.tab} />
@@ -94,6 +99,7 @@ function UsualHome(props: HomeProps) {
       <Screen id="GM2" title={family} tabs>
         <PersonChips all />
         <UpdateLine still />
+        {props.notice && <NoticeLine still open={props.notice} />}
         <MovingLine testid="GM2-moving" />
         <GuardianHome
           openRoom={props.openRoom}
@@ -130,6 +136,7 @@ function UsualHome(props: HomeProps) {
       <DaySwipe offset={offset} go={goDay}>
         <PersonChips all />
         <UpdateLine still />
+        {props.notice && <NoticeLine still open={props.notice} />}
         {offset === 0 ? (
           <>
             <DateBar offset={0} go={goDay} />

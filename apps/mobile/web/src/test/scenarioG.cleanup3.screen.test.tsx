@@ -90,7 +90,7 @@ describe('R2 문구', () => {
 })
 
 describe('X3 빼기 제목', () => {
-  it('UT-X3-11: 이름 받침에 맞춰 "하늘을 뺄까요?"', async () => {
+  it('UT-X3-11: 이름 받침에 맞춰 "하늘과 연결을 끊을까요?"', async () => {
     const { ctx, me } = await selfCtx(1985, '엄마')
     const kid = await memoryPeople(ctx.store, ctx.me).createOther({
       display_name: '하늘',
@@ -109,8 +109,7 @@ describe('X3 빼기 제목', () => {
     await ctx.store.write('care_link', { id: newId(), person_id: kid, guardian_id: g, permission: 'view' })
     renderWith(<FamilyList onBack={vi.fn()} invite={vi.fn()} />, ctx, me, kid)
     await settle()
-    const row = screen.getAllByText(/^하늘$/)[0].closest('.place-row') as HTMLElement
-    await click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === '빼기') as HTMLElement)
-    await waitFor(() => expect(screen.getByText('하늘을 뺄까요?')).toBeTruthy())
+    await click(screen.getByTestId('X7L-cut-go'))
+    await waitFor(() => expect(screen.getByText('하늘과 연결을 끊을까요?')).toBeTruthy())
   })
 })

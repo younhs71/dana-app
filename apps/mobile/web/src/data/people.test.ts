@@ -63,7 +63,7 @@ describe('가족 권한·지우기(1.5)', () => {
     )
     await p.setPermission('kid', 'dad', 'manage')
     expect(await p.erase('kid')).toBe('2027-01-04T00:00:00Z')
-    await expect(p.removeGuardian('kid', 'mom')).rejects.toThrow('같이 기록하는 가족이 한 명은')
+    await expect(p.removeGuardian('kid', 'mom')).rejects.toThrow('대신 적는 가족(보호자)가 한 명은')
     expect(calls).toEqual([
       'PUT /v1/people/kid/guardians/dad {"permission":"manage"}',
       'POST /v1/people/kid/erase {"confirm":true}',

@@ -54,7 +54,7 @@ describe('O03a 새 폰으로 옮겨오기(명세 v4.21)', () => {
       </TestScope>,
       { claim },
     )
-    expect(screen.getByText(/아이 폰은 보호자 폰 › 연결 관리에서 받아요/)).toBeTruthy()
+    expect(screen.getByText(/아이 폰은 보호자 폰 › 환자 연결에서 받아요/)).toBeTruthy()
     expect(screen.getByText('옮기기를 마칠 때까지 이전 폰은 그대로예요')).toBeTruthy()
     code('508317')
     fireEvent.click(screen.getByTestId('O03a-next'))
@@ -158,8 +158,8 @@ describe('X7t · X3 새 폰 연결해 주기', () => {
     const move = vi.fn()
     draw(<FamilyList onBack={vi.fn()} invite={vi.fn()} move={move} />, {}, ctx, me)
     await settle()
-    expect(screen.getByText('폰을 바꾸는 가족에게 10분짜리 번호를 만들어 줘요')).toBeTruthy()
-    fireEvent.click(screen.getByTestId('X7L-move-make'))
+    expect(screen.getByText('가족이 폰을 바꿨나요?')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('X7L-move-go'))
     expect(move).toHaveBeenCalledWith(mom, expect.stringContaining('엄마'))
   })
 

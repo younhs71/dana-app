@@ -37,8 +37,8 @@ import { EmergencyPhones } from './screens/Phones'
 import { MyFace } from './screens/MyFace'
 import { setPhotosApi } from './data/photos'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
-import { ConsentFlow, NewsRoom, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
-import { setNoticesApi, type NoticeItem } from './data/notices'
+import { ConsentFlow, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
+import { markNoticeRead, setNoticesApi, type NoticeItem } from './data/notices'
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { noteSettings } from './data/settings'
@@ -103,7 +103,6 @@ type Route =
         | 'room'
         | 'add'
         | 'life'
-        | 'places'
         | 'night'
         | 'records'
         | 'week'
@@ -111,9 +110,12 @@ type Route =
         | 'pains'
         | 'calendar'
         | 'invite'
+        | 'invitePhone'
         | 'family'
         | 'prn'
     }
+  /** sick: E3에서 열었다(뒤로 가면 E3) */
+  | { name: 'places'; sick?: boolean }
   | { name: 'bundle'; id: string }
   | { name: 'timeEdit'; ids: string[] }
   | { name: 'cm'; page: CmPage }
@@ -125,6 +127,7 @@ type Route =
         | 'people'
         | 'addPerson'
         | 'familyList'
+        | 'patientLink'
         | 'display'
         | 'settings'
         | 'ring'
@@ -147,7 +150,7 @@ type Route =
   | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit?: string | null }
-  | { name: 'help' | 'notices' | 'news' | 'reconsent' | 'report' }
+  | { name: 'help' | 'notices' | 'reconsent' | 'report' }
   | { name: 'notice'; id: string }
   | { name: 'faq'; query?: string }
   | { name: 'faqItem'; id: string }
@@ -255,12 +258,15 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
   const open = (r: Route) => setStack((s) => [...s, r])
   // 어르신 화면은 방이 하나라 대화 목록을 거치지 않는다(E1 '대화 → E2' · E2 '‹ → E1'). 새 폰으로 기록을 받는 중이면 받기 줄이 있는 목록
   const skipList = () => elder && !movePending()
-  const back = () =>
+  const back = () => {
+    // E3 [아픈 곳 목록 고치기]로 연 목록은 다시 E3로
+    if ('name' in route && route.name === 'places' && route.sick) setSymptom(true)
     setStack((s) => {
       const below = s.length > 1 ? s.slice(0, -1) : s
       const top = below[below.length - 1]
       return skipList() && below.length > 1 && 'tab' in top && top.tab === 'C7' ? below.slice(0, -1) : below
     })
+  }
   // 여러 사람을 챙기는 보호자는 첫 화면이 '우리 가족'(GM1)
   const pickedAll = useRef(false)
   useEffect(() => {
@@ -357,7 +363,17 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     else if (link.startsWith('notice:')) open({ name: 'notice', id: link.slice(7) })
     else open({ name: 'notices' })
   }
-  const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
+  const openNotice = (n: NoticeItem) => {
+    if (!n.link) return open({ name: 'notice', id: n.id })
+    // 다른 화면으로 바로 가는 공지는 공지 보기(X17a)를 거치지 않으므로 여기서 읽음으로
+    void markNoticeRead(n.id)
+    openLink(n.link)
+  }
+  // 홈 · 대화 목록의 공지 한 줄: 더보기 › 공지 위에 연다(뒤로 → 공지 목록)
+  const fromLine = (n: NoticeItem) => {
+    open({ name: 'notices' })
+    openNotice(n)
+  }
   // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만, 알림을 눌러 온 대화방에서는 한 번
   useLeaveLock(Boolean(lockOcc) || Boolean(still))
   const [moveAsk, closeMoveAsk] = useMoveAsk()
@@ -383,7 +399,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           .catch(() => undefined)
       return
     }
-    if (to === 'news') return setStack([...CHAT, { name: 'news' }])
+    if (to === 'news') return setStack([{ tab: 'X1' }, { name: 'notices' }])
     // D-1226-23: 밤 정리 알림 → 환자 폰은 내 밤 정리(S8), 보호자 폰은 챙기는 사람의 밤 정리(S8g). 뒤로 → 그 방 → 대화 목록
     if (to === 'night') {
       const whose = app.guardianPhone ? app.persons[0]?.id : app.me
@@ -428,6 +444,10 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
       phones={() => {
         sickDone()
         open({ name: 'phones' })
+      }}
+      editList={() => {
+        sickDone()
+        open({ name: 'places', sick: true })
       }}
     />
   )
@@ -562,9 +582,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
         case 'notices':
           return <NoticeList onBack={back} open={openNotice} />
         case 'notice':
-          return <NoticeView id={route.id} onBack={back} news={() => open({ name: 'news' })} />
-        case 'news':
-          return <NewsRoom onBack={back} notice={openNotice} list={() => open({ name: 'notices' })} go={openNotice} />
+          return <NoticeView id={route.id} onBack={back} />
         case 'reconsent':
           return <ReconsentRoute onBack={back} />
         case 'appInfo':
@@ -589,10 +607,14 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             />
           )
         case 'familyList':
+        case 'patientLink':
           return (
             <FamilyList
+              key={route.name}
+              patient={route.name === 'patientLink'}
               onBack={back}
               invite={() => open({ name: 'invite' })}
+              connect={() => open({ name: 'invitePhone' })}
               join={() => open({ name: 'joinInvite', link: null })}
               move={(person, who) => open({ name: 'familyMove', person, who })}
               info={(who) => open({ name: 'info', who })}
@@ -668,15 +690,21 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           // H1 머리 달력 → H5 (R1 안 '달력' 보기로 바로)
           return <DayRecords onBack={back} visit={() => open({ name: 'visitSheet' })} initial="cal" />
         case 'invite':
+        case 'invitePhone':
           return (
             <FamilyInvite
+              key={route.name}
+              patientPhone={route.name === 'invitePhone'}
               onBack={back}
-              // 보낸 초대는 연결 관리(X7L)의 '수락 기다리는 중' 줄에서 본다
+              // 보낸 초대는 가족(보호자) 연결(X7L) · 환자 연결(X7P)의 '보낸 초대'에서 본다
               onSent={() =>
                 setStack((s) => {
                   const below = s.slice(0, -1)
                   const top = below[below.length - 1]
-                  return top && 'name' in top && top.name === 'familyList' ? below : [...below, { name: 'familyList' }]
+                  const list = {
+                    name: route.name === 'invitePhone' ? ('patientLink' as const) : ('familyList' as const),
+                  }
+                  return top && 'name' in top && top.name === list.name ? below : [...below, list]
                 })
               }
             />
@@ -811,7 +839,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             family={() => open({ name: 'family' })}
             register={register}
             settings={() => open({ name: 'chatKeep' })}
-            news={() => open({ name: 'news' })}
+            notice={fromLine}
             report={() => open({ name: 'report' })}
             community={communityOn() ? (page) => open({ name: 'cm', page }) : undefined}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
@@ -827,6 +855,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             sheet={(visit) => open({ name: 'visitSheet', visit })}
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
+            notice={fromLine}
             places={() => open({ name: 'places' })}
             phrases={() => open({ name: 'phrases', kind: 'cheer' })}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
@@ -850,8 +879,8 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             places={() => open({ name: 'places' })}
             records={() => open({ name: 'records' })}
             invite={() => open({ name: 'familyList' })}
+            patient={() => open({ name: 'patientLink' })}
             phones={() => open({ name: 'phones' })}
-            addFamily={() => open({ name: 'invite' })}
             profile={() => open({ name: 'profile' })}
             visit={() => open({ name: 'visit' })}
             alarm={() => open({ name: 'alarm' })}

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useSupportState } from './Help'
 import { nameOf, useApp, useRows } from '../app/context'
 import { Badge, Screen, Tabs, useTestId, type Tab } from '../ui/kit'
@@ -6,12 +7,22 @@ import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
 import { ProfileFace, ProfileMoreButton, useProfileFacts, type ProfileFacts } from './Profile'
 import { CIcon, IconTile, type ColorIconName } from '../ui/colorIcons'
+import { countDone, dosesUnknown, useDoses } from './Dose'
+import { useNextVisit } from './HomeCards'
+import { useFamilyPhones } from './Phones'
+import { ringLabel, useRingPrefs } from './Ring'
+import { localDay } from '../app/time'
+import { todayIso } from '../data/store'
+import { DEFAULT_LIFE_TIME } from '../data/planner'
+import { isEtc } from '../data/places'
+import { shown } from '../data/rows'
+import { getTextSize, type TextSize } from '../ui/textSize'
 import { phoneWords } from '../ui/phoneWords'
 
 function MoreIcon(props: { d: ColorIconName }) {
   return <Badge color={props.d} />
 }
-/** X1 더보기(희성님 1/1 확정): 프로필 카드 · 자주 쓰는 것 두 칸 여섯 개 · 설정과 도움 줄 목록 */
+/** X1 더보기(희성님 1/1 15:39 확정): 프로필 카드 · 큰 카드 두 개 · 지금 값이 보이는 줄 목록(약과 기록 · 연결 · 앱) */
 export function More(props: {
   tab: (t: Tab) => void
   /** X7p 프로필(명세 v4.24) */
@@ -19,12 +30,12 @@ export function More(props: {
   lifeTime: () => void
   places: () => void
   records: () => void
-  /** 가족 · 연결 관리(X7L) */
+  /** 가족(보호자) 연결(X7L) */
   invite: () => void
+  /** 환자 연결(X7P) — 보호자 폰에만 */
+  patient?: () => void
   /** 급할 때 걸 번호(X7a) */
   phones?: () => void
-  /** 가족 초대(바로 초대 화면) */
-  addFamily?: () => void
   visit: () => void
   alarm: () => void
   info: () => void
@@ -54,7 +65,7 @@ export function More(props: {
       />
     )
   const list: RowItem[] = [
-    { icon: D.text, title: '화면과 잠금', go: props.display },
+    { icon: D.text, title: '화면과 잠금', value: `${SIZE_NAME[getTextSize()]} 글자`, go: props.display },
     // X16 대화 보관 기간(B4)
     ...(props.chat
       ? [{ icon: D.chat, title: '대화 보관 기간', value: keepLabel(), testid: 'X1-chat', go: props.chat }]
@@ -89,23 +100,16 @@ export function More(props: {
     ...(props.recommend ? [{ icon: D.share, title: '앱 추천하기', testid: 'X1-recommend', go: props.recommend }] : []),
     ...(props.appInfo ? [{ icon: D.pin, title: '앱 정보', testid: 'X1-appinfo', go: props.appInfo }] : []),
   ]
-  const family = facts ? (facts.count ? `관리 · ${facts.count}명` : '초대하기') : ''
   return (
     <Screen id="X1" title="더보기" tabs>
       <PersonChips />
-      {props.profile && facts && (
-        <ProfileCard facts={facts} open={props.profile} phones={props.phones} addFamily={props.addFamily} />
-      )}
-      <p className="section">자주 쓰는 것</p>
-      <div className="more-grid">
-        <MoreTile icon="chart" title="지난 기록" sub="하루 · 기간별" go={props.records} />
-        <MoreTile icon="clipboard" title="진료 관리" sub="일정 · 진료 카드" go={props.visit} />
-        <MoreTile icon="clock" title="약 먹는 시간" sub="아침 · 점심 · 저녁" go={props.lifeTime} />
-        <MoreTile icon="bell" title="알림" sub="소리 · 조용히" go={props.alarm} />
-        <MoreTile icon="family" title="가족 · 연결" sub={family} testid="X1-family" go={props.invite} />
-        <MoreTile icon="pin" title="아픈 곳 목록" sub="설정 · 중요 증상" go={props.places} />
-      </div>
-      <p className="section">설정과 도움</p>
+      {props.profile && facts && <ProfileCard facts={facts} open={props.profile} />}
+      <BigCards records={props.records} visit={props.visit} />
+      <p className="section">약과 기록</p>
+      <MedRows lifeTime={props.lifeTime} alarm={props.alarm} places={props.places} />
+      <p className="section">연결</p>
+      <LinkRows family={props.invite} patient={props.patient} phones={props.phones} />
+      <p className="section">앱</p>
       <div className="more-list">
         {list.map(({ title, ...row }) => (
           <Line key={title} title={title} {...row} plain />
@@ -118,8 +122,8 @@ export function More(props: {
 
 type RowItem = Omit<Parameters<typeof Line>[0], 'plain'>
 
-/** 맨 위 프로필 카드: 얼굴 · 이름 · 역할 → X7p, 아래 두 버튼 급할 때 걸 번호(X7a) · 가족 초대 */
-function ProfileCard(props: { facts: ProfileFacts; open: () => void; phones?: () => void; addFamily?: () => void }) {
+/** 맨 위 프로필 카드: 얼굴 · 이름 · 역할 → X7p */
+function ProfileCard(props: { facts: ProfileFacts; open: () => void }) {
   const f = props.facts
   return (
     <section className="more-me" aria-label="나">
@@ -130,38 +134,158 @@ function ProfileCard(props: { facts: ProfileFacts; open: () => void; phones?: ()
             {f.name}
             <span className="pill">{f.role}</span>
           </strong>
-          <small>{f.count ? f.connection : '아직 연결된 가족이 없어요'}</small>
+          <small>{f.count ? f.connection : '아직 연결된 가족(보호자)가 없어요'}</small>
         </span>
         <span className="chev" aria-hidden>
           ›
         </span>
       </button>
-      {props.phones && props.addFamily && (
-        <div className="more-me-acts">
-          <button data-testid="X1-phones" onClick={props.phones}>
-            <CIcon name="call" />
-            급할 때 걸 번호
-          </button>
-          <button data-testid="X1-invite" onClick={props.addFamily}>
-            <CIcon name="personAdd" />
-            가족 초대
-          </button>
-        </div>
-      )}
     </section>
   )
 }
 
-function MoreTile(props: { icon: ColorIconName; title: string; sub: string; testid?: string; go: () => void }) {
+/** 큰 카드 둘: 지난 기록(오늘 약 · 아픈 곳) · 진료 관리(다음 진료 날) */
+function BigCards(props: { records: () => void; visit: () => void }) {
+  const app = useApp()
+  const doses = useDoses()
+  const today = todayIso()
+  const pains = useRows('symptom_record', app.person ? { person_id: app.person } : null, 'started_at desc', 200).filter(
+    (r) => !r.deleted_at && String(r.local_date) === today,
+  ).length
+  const now = [
+    !dosesUnknown(doses) && doses.length > 0 && `오늘 약 ${countDone(doses)}`,
+    pains > 0 && `아픈 곳 ${pains}번`,
+  ].filter(Boolean)
+  const visit = useNextVisit()
+  const day = visit.next && localDay(visit.next.starts_at)
   return (
-    <button className="more-tile" data-testid={props.testid} onClick={props.go}>
-      <IconTile name={props.icon} size="sm" />
-      <span className="grow">
-        <strong>{props.title}</strong>
-        <small>{props.sub}</small>
-      </span>
-    </button>
+    <div className="more-two">
+      <button data-testid="X1-records" onClick={props.records}>
+        <IconTile name="chart" />
+        <strong>지난 기록</strong>
+        <small>{now.length ? now.map((t, i) => <span key={i}>{i ? `· ${t}` : t} </span>) : '하루 · 기간별'}</small>
+      </button>
+      <button data-testid="X1-visit" onClick={props.visit}>
+        <IconTile name="clipboard" />
+        <strong>진료 관리</strong>
+        <small>
+          {visit.today
+            ? '오늘 진료가 있어요'
+            : day
+              ? `다음 진료 ${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`
+              : '일정 · 진료 카드'}
+        </small>
+      </button>
+    </div>
   )
+}
+
+function MedRows(props: { lifeTime: () => void; alarm: () => void; places: () => void }) {
+  const app = useApp()
+  const where = app.person ? { person_id: app.person } : null
+  const life = useRows('life_time', where).filter((r) => !r.deleted_at)
+  const places = useRows('symptom_place', where).filter((r) => shown(r) && !isEtc(r)).length
+  const ring = useRingPrefs().ring
+  const at = (['morning', 'lunch', 'dinner'] as const).map((slot) =>
+    String(life.find((r) => r.slot === slot)?.at_time ?? DEFAULT_LIFE_TIME[slot])
+      .slice(0, 5)
+      .replace(/^0/, ''),
+  )
+  return (
+    <div className="more-list">
+      <Line plain icon={D.clock} title="약 먹는 시간" value={at.join(' · ')} testid="X1-life" go={props.lifeTime} />
+      <Line plain icon={D.bell} title="알림" value={ringLabel(ring)} testid="X1-alarm" go={props.alarm} />
+      <Line
+        plain
+        icon={D.places}
+        title="아픈 곳 목록"
+        value={places ? `${places}곳` : undefined}
+        testid="X1-places"
+        go={props.places}
+      />
+    </div>
+  )
+}
+
+/** 환자 폰이 연결돼 있나. 아직 모르거나 못 물으면 null */
+function useLinked(person: string | null): boolean | null {
+  const { people } = useApp()
+  const [asked, setAsked] = useState<{ person: string; linked: boolean | null } | null>(null)
+  useEffect(() => {
+    if (!person) return
+    let live = true
+    people
+      .patientPhone(person)
+      .then((linked) => live && setAsked({ person, linked }))
+      .catch(() => live && setAsked({ person, linked: null }))
+    return () => {
+      live = false
+    }
+  }, [people, person])
+  return asked?.person === person ? asked.linked : null
+}
+
+/** 연결: 환자 연결은 보호자 폰에만(환자 폰은 본인이 환자) · 가족(보호자) 연결은 모든 폰 · 급할 때 걸 번호 */
+function LinkRows(props: { family: () => void; patient?: () => void; phones?: () => void }) {
+  const app = useApp()
+  const links = useRows('care_link', {}).filter((l) => !l.deleted_at)
+  const family = useFamilyPhones(app.person)
+  const person = app.persons.find((p) => p.id === app.person)
+  const watchers = links.filter((l) => l.person_id === app.person && l.guardian_id !== app.person)
+  const cared = app.guardianPhone && person && person.id !== app.me ? person : null
+  const linked = useLinked(cared ? String(cared.id) : null)
+  const mine = watchers.find((l) => l.guardian_id === app.me)
+  const others = watchers.filter((l) => l.guardian_id !== app.me).length
+  const tels = (family?.length ?? 0) + (person?.hospital_phone ? 1 : 0)
+  const count = app.guardianPhone
+    ? others
+      ? `나 외 ${others}명`
+      : '나만'
+    : watchers.length
+      ? `${watchers.length}명`
+      : undefined
+  return (
+    <div className="more-list">
+      {app.guardianPhone && props.patient && (
+        <Line
+          plain
+          icon={D.info}
+          title="환자 연결"
+          value={cared ? `${nameOf(app.persons, String(cared.id))}${linked ? ' · 연결됨' : ''}` : undefined}
+          tag={!cared || (linked === false && mine?.permission === 'manage') ? '초대하기' : undefined}
+          testid="X1-patient"
+          go={props.patient}
+        />
+      )}
+      <Line
+        plain
+        icon={D.people}
+        title="가족(보호자) 연결"
+        value={count}
+        tag={count ? undefined : '초대하기'}
+        testid="X1-family"
+        go={props.family}
+      />
+      {props.phones && (
+        <Line
+          plain
+          icon="call"
+          title="급할 때 걸 번호"
+          value={family ? (tels ? `${tels}개` : '아직 없어요') : undefined}
+          testid="X1-phones"
+          go={props.phones}
+        />
+      )}
+    </div>
+  )
+}
+
+const SIZE_NAME: Record<TextSize, string> = {
+  small: '작은',
+  normal: '보통',
+  large: '큰',
+  xlarge: '아주 큰',
+  xxlarge: '가장 큰',
 }
 
 /**
@@ -345,7 +469,10 @@ function MoreMulti(
       testid: 'GM7-display',
     },
     // 명세 v4.24 GM7: '함께 보는 가족' → '연결 관리'(X7L)
-    { icon: D.people, title: '연결 관리', sub: familySub, go: props.invite, testid: 'GM7-connections' },
+    ...(props.patient
+      ? [{ icon: D.people, title: '환자 연결', sub: name, go: props.patient, testid: 'GM7-patient' }]
+      : []),
+    { icon: D.people, title: '가족(보호자) 연결', sub: familySub, go: props.invite, testid: 'GM7-connections' },
     { icon: D.info, title: `${name} 정보`, sub: '병 이름 · 태어난 해', go: props.info },
   ]
   const common: Row3[] = [

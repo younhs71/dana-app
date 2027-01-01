@@ -46,7 +46,7 @@ describe('인트로 · 직접 해보기', () => {
   it('UT-O00-04 · UT-OGC-02 · IT-V4-040N: 가족초대 링크로 열면 O00 · O03 · 역할 선택 없이 OGL(받은 링크)부터(명세 v4.21)', () => {
     renderWith(<Onboarding onDone={vi.fn()} link="tok-1" />)
     expect(at()).toBe('OGC')
-    expect(screen.getByText('가족이 보낸 초대예요')).toBeTruthy()
+    expect(screen.getByText('가족(보호자)가 보낸 초대예요')).toBeTruthy()
   })
 
   it('UT-O02-05: 곳·정도를 고르고 저장하면 완료 문구가 뜨고 서버·폰 DB에 증상 기록이 생기지 않는다(연습)', async () => {

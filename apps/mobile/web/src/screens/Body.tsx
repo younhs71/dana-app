@@ -38,6 +38,8 @@ import {
   endAt,
   endChip,
   firstEnd,
+  DAY,
+  dayText,
   LASTED,
   lastedFor,
   lastedText,
@@ -46,6 +48,7 @@ import {
   spanText,
   STARTED,
   tooLong,
+  wokeAt,
   UNKNOWN,
 } from '../data/lasted'
 import { CIcon } from '../ui/colorIcons'
@@ -191,7 +194,9 @@ function SymptomForm(props: SymptomProps) {
   const showSev = !step || stage === 'sev'
   const showWhen = !step || stage === 'when'
 
+  const life = useRows('life_time', { person_id: who.person })
   const startOf = (a: number, t: string | null, now = nowDate()) => {
+    if (!past && a === DAY) return wokeAt(life, now)
     if (!past && (a !== DIRECT || !t)) return new Date(now.getTime() - a * 60_000)
     const d = past ? new Date(`${past}T00:00`) : new Date(now)
     if (!t) return d
@@ -205,7 +210,7 @@ function SymptomForm(props: SymptomProps) {
     setAt(t)
     const next = startOf(a, t)
     const now = nowDate()
-    const bad = (end && minutesBetween(next, end) < 1) || tooLong(next, lasted, now)
+    const bad = (end && minutesBetween(next, end) < 1) || tooLong(next, lasted, now) || lasted === DAY
     if (ownLast && !bad) return
     // 어제 기록은 지금까지 아팠다고 볼 수 없어 '잠깐'
     const to = past ? { min: SHORT_MIN, end: null } : lastedFor(a, next, now)
@@ -224,7 +229,8 @@ function SymptomForm(props: SymptomProps) {
   async function save(important: boolean) {
     const now = nowDate()
     const started = startOf(ago, at, now)
-    const minutes = lasted === DIRECT && end ? Math.max(1, minutesBetween(started, end)) : lasted
+    const until = lasted === DAY ? now : lasted === DIRECT ? end : null
+    const minutes = until ? Math.max(1, minutesBetween(started, until)) : lasted
     // 검수 t1808 ①: 중요 증상은 세기 없이 바로 S3 — 고르지 않았으면 세기 모름(null), S3 끝난 뒤 물음
     const w = words.find((x) => x.value === word)
     const id = newId()
@@ -427,7 +433,11 @@ function SymptomForm(props: SymptomProps) {
             <p className="sym-label">언제부터</p>
             <Chips
               name="from"
-              options={[...STARTED, { value: DIRECT, label: ago === DIRECT && at ? `${ampmLabel(at)} ›` : '직접 ›' }]}
+              options={[
+                ...STARTED,
+                { value: DAY, label: '하루 종일' },
+                { value: DIRECT, label: ago === DIRECT && at ? `${ampmLabel(at)} ›` : '직접 ›' },
+              ]}
               value={ago}
               onChange={(v) => (v === DIRECT ? setPickWhen(true) : changeStart(v))}
             />
@@ -453,6 +463,7 @@ function SymptomForm(props: SymptomProps) {
               name="lasted"
               options={[
                 ...LASTED.map((x) => ({ ...x, off: tooLong(start, x.value, nowDate()) })),
+                ...(past ? [] : [{ value: DAY, label: '하루 종일' }]),
                 {
                   value: DIRECT,
                   label: lasted === DIRECT && end ? endChip(end) : '직접 ›',
@@ -462,11 +473,21 @@ function SymptomForm(props: SymptomProps) {
               value={lasted}
               onChange={(v) => {
                 if (v === DIRECT) return setPickEnd(true)
+                // 하루 종일은 시작도 일어난 시각으로. 시작을 다시 바꾸면 길이도 따라 옮긴다
+                if (v === DAY) {
+                  setAgo(DAY)
+                  setAt(null)
+                }
                 setLasted(v)
                 setEnd(null)
-                setOwnLast(true)
+                setOwnLast(v !== DAY)
               }}
             />
+            {lasted === DAY && (
+              <p className="sym-span" data-testid="S1-day">
+                {dayText(start, nowDate())}
+              </p>
+            )}
             {lasted === DIRECT && end && (
               <p className="sym-span" data-testid="S1-span">
                 {spanText(minutesBetween(start, end))} 동안
@@ -1660,7 +1681,7 @@ export function RecordEdit(props: {
     r.duration_unknown || r.duration_min === null || r.duration_min === undefined ? UNKNOWN : Number(r.duration_min) // D-053: 없으면 30으로 채우지 않음
   const [dur, setDur] = useState<number>(firstDur)
   const [pickEnd, setPickEnd] = useState(false)
-  /** 다섯 칩에 없는 길이 = 끝난 시각을 직접 고른 것 */
+  /** 칩에 없는 길이 = 끝난 시각을 직접 고른 것 */
   const direct = dur > 0 && !LASTED.some((x) => x.value === dur)
   const end = direct ? new Date(at.getTime() + dur * 60000) : null
   const [sure, setSure] = useState(false)
@@ -1762,7 +1783,7 @@ export function RecordEdit(props: {
         />
       )}
       <span className="label">얼마나 오래</span>
-      {/* 명세 v4.45: S1과 같은 다섯 칩. 모름으로 남긴 기록은 아무 칩도 안 고른 채로 열리고, 안 고르면 모름 그대로 */}
+      {/* 명세 v4.149: S1과 같은 칩에서 '하루 종일'만 뺌(지난 기록은 '지금까지'가 없음). 모름으로 남긴 기록은 아무 칩도 안 고른 채로 열리고, 안 고르면 모름 그대로 */}
       <Chips
         className="dur"
         name="lasted"

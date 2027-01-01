@@ -6,55 +6,25 @@ import { FAMILY_SHARE, guardianShare, OVERSEAS, SENSITIVE, type ConsentRow } fro
 import { everAgreed, SHARE_CONSENT_KINDS } from '../data/consentState'
 import { AgreeBox } from './AgreeBox'
 import { ConsentTable } from './ConsentTable'
-import { Check, useTestId } from './kit'
+import { useTestId } from './kit'
 
-/** Google 주소로 초대하는 자리(F2 · OP11 · XM)의 ④ 한 줄(B4 v4.58): 문구는 아래 ShareConsent와 같다 */
-export function ShareBox(props: { who: string; on: boolean; onToggle: () => void }) {
+/** 기록 나누기 동의 전에 꺼진 까닭. 초대 버튼은 이 까닭을 버튼 글에 붙인다 */
+export const AGREE_FIRST = '동의해 주세요'
+
+/** 초대하는 자리(F2 · OP11 · XM)의 기록 나누기 동의 한 줄(명세 v4.152: 번호 ④ 없이 무엇에 동의하는지). whose: 누구의 기록(없으면 내 기록) */
+export function ShareBox(props: { who: string; whose?: string; on: boolean; onToggle: () => void }) {
   const text = guardianShare('manage')
   return (
     <AgreeBox
       id="agree-share"
       testid="agree-share"
-      title={`④ ${josa(props.who || '가족', '와')} 기록 나누기`}
+      title={`${josa(props.who || '가족(보호자)', '와')} ${props.whose ?? '내'} 기록을 같이 보는 데 동의해요`}
       on={props.on}
       onToggle={props.onToggle}
     >
       <p>{text.lead}</p>
       <ConsentTable rows={text.rows} />
     </AgreeBox>
-  )
-}
-
-/** I-024 ④ 가족과 기록 나누기 — 보호자 폰 초대를 만들기 전에 체크(초대마다) */
-export function ShareConsent(props: { who: string; perm: 'manage' | 'view'; on: boolean; onToggle: () => void }) {
-  const [open, setOpen] = useState(false)
-  const id = useTestId('agree-share')
-  const text = guardianShare(props.perm)
-  return (
-    <div className="agree-item">
-      <div className="row">
-        <button className="agree grow" data-testid={id} aria-pressed={props.on} onClick={props.onToggle}>
-          <Check on={props.on} />
-          <span className="grow">④ {josa(props.who || '가족', '와')} 기록 나누기 · 필수</span>
-        </button>
-        <button className="btn text" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? '접기' : '자세히'}
-        </button>
-      </div>
-      {open && (
-        <div className="consent-text">
-          <p>{text.lead}</p>
-          <dl>
-            {text.rows.map((r) => (
-              <div key={r.k}>
-                <dt>{r.k}</dt>
-                <dd>{r.v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -98,7 +68,7 @@ export function ConsentList(props: { who: string; kinds: string[]; on: boolean; 
       name: CONSENT_NAME[k],
       text: REVOKE_TEXT[k],
     })),
-    { key: 'guardian', name: `${josa(props.who || '가족', '와')} 기록 나누기`, text: share },
+    { key: 'guardian', name: `${josa(props.who || '가족(보호자)', '와')} 기록 나누기`, text: share },
   ]
   return (
     <>

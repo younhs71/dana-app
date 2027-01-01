@@ -264,7 +264,7 @@ describe('A6 감사 · 공지 · 설정 · 배너 화면', () => {
     await screen.findByText('12월 20일 새벽 점검 안내')
     fireEvent.change(screen.getByLabelText('제목'), { target: { value: '점검 안내' } })
     fireEvent.change(screen.getByLabelText('본문 (글과 링크만)'), { target: { value: '본문' } })
-    fireEvent.click(screen.getByLabelText('중요(소식 방 한 줄 + 알림)'))
+    fireEvent.click(screen.getByLabelText('중요(한 줄에서 먼저 + 알림)'))
     fireEvent.click(screen.getByRole('button', { name: '게시' }))
     expect(await screen.findByText(/가족 폰 41명/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '알림 보내고 게시' }))

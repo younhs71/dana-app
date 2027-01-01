@@ -128,13 +128,13 @@ describe('C1 남은 준비 띠', () => {
     expect(screen.queryByText('알림 켜기')).toBeNull()
     expect(screen.queryByText('정확한 시간 켜기')).toBeNull()
   })
-  it('UT-C1-15: 가족이 없으면 "같이 볼 가족 부르기"', async () => {
+  it('UT-C1-15: 가족이 없으면 "가족(보호자) 초대하기"', async () => {
     const { ctx, me } = await selfCtx()
     await med(ctx, me, '23:59')
     renderWith(room(), ctx, me, me)
     await settle()
     await click(screen.getByTestId('C1-prep'))
-    expect(screen.getByText('같이 볼 가족 부르기')).toBeTruthy()
+    expect(screen.getByText('가족(보호자) 초대하기')).toBeTruthy()
   })
   it('UT-C1-16: 아이 폰이 안 이어졌으면 "하늘 폰 연결"', async () => {
     const { ctx, me } = await selfCtx()
@@ -190,11 +190,11 @@ describe('C1 남은 준비 띠', () => {
       const band = screen.queryByTestId('C1-prep')
       if (!band) return []
       await click(band)
-      return ['먹는 약 적기', '같이 볼 가족 부르기', '병 이름 적기'].filter((label) => screen.queryByText(label))
+      return ['먹는 약 적기', '가족(보호자) 초대하기', '병 이름 적기'].filter((label) => screen.queryByText(label))
     }
-    expect(await items()).toEqual(['먹는 약 적기', '같이 볼 가족 부르기', '병 이름 적기'])
+    expect(await items()).toEqual(['먹는 약 적기', '가족(보호자) 초대하기', '병 이름 적기'])
     await med(ctx, me, '23:59')
-    expect(await items()).toEqual(['같이 볼 가족 부르기', '병 이름 적기'])
+    expect(await items()).toEqual(['가족(보호자) 초대하기', '병 이름 적기'])
     await withFamily(ctx, me)
     expect(await items()).toEqual(['병 이름 적기'])
     await ctx.store.write('person', { id: me, conditions: '[병 이름 1]' })

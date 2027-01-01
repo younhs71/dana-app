@@ -129,12 +129,13 @@ const consents = async (ctx: Ctx) =>
 beforeEach(() => noteSettings({ family_requires_account: 1 }))
 
 describe('F2 가족 초대', () => {
-  const open = async (f = fakes(), account = google()) => {
+  const open = async (f = fakes(), account = google(), rel = true) => {
     const ctx = makeCtx(f.invites, account)
     const me = await patientPhone(ctx)
     const onSent = vi.fn()
     renderWith(<FamilyInvite onBack={() => undefined} onSent={onSent} />, ctx, me, me)
     await waitFor(() => expect(at()).toBe('F2'))
+    if (rel) await tap('F2-chip-rel-엄마') // 미리 골라져 있지 않다(v4.152)
     return { ...f, ctx, me, onSent }
   }
   /** F2 → '다른 방법'(F2g) */
@@ -148,10 +149,9 @@ describe('F2 가족 초대', () => {
     const f = fakes()
     const ctx = makeCtx(f.invites, google())
     const { kid } = await guardianPhone(ctx, 'child')
-    renderWith(<FamilyInvite onBack={() => undefined} />, ctx, ctx.me.id, kid)
-    await waitFor(() => expect(at()).toBe('F2'))
-    if (screen.queryByTestId('F2-patient')) await tap('F2-patient')
-    await tap('F2-other')
+    renderWith(<FamilyInvite patientPhone onBack={() => undefined} />, ctx, ctx.me.id, kid)
+    await waitFor(() => expect(at()).toBe('F2p'))
+    await tap('F2p-other')
     await soon('482 915')
     expect((f.invites.create as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][1]).toBe('patient_phone')
   })
@@ -169,11 +169,16 @@ describe('F2 가족 초대', () => {
     expect(inviteText('하늘', false)).toBe('하늘의 약을 같이 봐요. 아래를 눌러 주세요')
     expect(inviteText('하늘', true)).toBe('하늘 폰에서 이 링크를 눌러요')
   })
-  it('UT-F2-G01: 관계 · ④가 비면 카톡 버튼 꺼짐. 다른 방법(F2g)에서는 주소가 비거나 틀리면 꺼짐 + 까닭 한 줄', async () => {
-    await open()
+  it('UT-F2-G01: 관계 · 동의가 비면 카톡 버튼 꺼짐. 다른 방법(F2g)에서는 주소가 비거나 틀리면 꺼짐 + 까닭 한 줄', async () => {
+    await open(undefined, undefined, false)
+    expect(document.querySelector('[data-testid^="F2-chip-rel"][aria-pressed="true"]')).toBeNull()
+    await tap('F2-other')
+    expect(at() === 'F2' && has('관계를 골라 주세요')).toBe(true)
+    await tap('F2-chip-rel-엄마')
+    expect(has('엄마 폰에 약 알림을 언제 보낼까요?') && has('엄마가 수락하고 내가 확인하면 연결돼요')).toBe(true)
     expect(off('F2-kakao')).toBe(true)
-    await tap('F2-other') // ④ 전에는 넘어가지 않고 까닭만
-    expect(at() === 'F2' && has('④에 동의해 주세요')).toBe(true)
+    await tap('F2-other') // 동의 전에는 넘어가지 않고 까닭만
+    expect(at() === 'F2' && has('동의해 주세요')).toBe(true)
     await tap('F2-agree-share')
     expect(off('F2-kakao')).toBe(false)
     await tap('F2-chip-rel-직접 적기')
@@ -193,7 +198,7 @@ describe('F2 가족 초대', () => {
     expect(has('이모의 Google 주소') && has('이모가 다나를 열면 초대가 보여요 · 메일은 가지 않아요')).toBe(true)
     expect(isEmail('a@b') || isEmail('a b@c.d') || !isEmail(' a.b+c@d.co.kr ')).toBe(false)
   })
-  it('UT-F2-G02: 확인 창 [고치기]는 적은 것 그대로, [초대]는 ④를 먼저 남기고 보낸다', async () => {
+  it('UT-F2-G02: 확인 창 [고치기]는 적은 것 그대로, [초대]는 동의를 먼저 남기고 보낸다', async () => {
     const { address, ctx, me, onSent } = await open()
     await tap('F2-chip-alert-every')
     await toF2g()
@@ -238,7 +243,7 @@ describe('F2 가족 초대', () => {
   it('스위치가 꺼져 있어도 카톡이 큰 버튼, 작은 글은 QR · 코드로 바로', async () => {
     noteSettings({ family_requires_account: 0 })
     await open()
-    expect(screen.getByTestId('F2-other').textContent).toBe('QR · 코드로 초대')
+    expect(screen.getByTestId('F2-other').textContent).toBe('옆에 있으면 QR · 코드로 초대')
     await tap('F2-agree-share')
     await tap('F2-other')
     await soon('482 915')
@@ -264,11 +269,11 @@ describe('F2 가족 초대', () => {
     const ctx = makeCtx(f.invites, google())
     const { me, kid } = await guardianPhone(ctx)
     const onSent = vi.fn()
-    const r = renderWith(<FamilyInvite onBack={() => undefined} onSent={onSent} />, ctx, me, kid)
-    await soon('하늘이 폰')
-    await tap('F2-patient')
-    expect(has('④')).toBe(false)
-    await tap('F2-other')
+    const r = renderWith(<FamilyInvite patientPhone onBack={() => undefined} onSent={onSent} />, ctx, me, kid)
+    await soon('하늘이 폰으로 초대를 보내요')
+    expect(has('동의') || has('약 알림을 언제')).toBe(false)
+    expect(has('하늘이가 수락하고 내가 확인하면 연결돼요')).toBe(true)
+    await tap('F2p-other')
     await type('F2g-email', 'haneul@example.com')
     await tap('F2g-next')
     await tap('F2gc-send')
@@ -281,11 +286,11 @@ describe('F2 가족 초대', () => {
     r.unmount()
     const c2 = makeCtx(fakes().invites, google())
     const g2 = await guardianPhone(c2, 'child')
-    renderWith(<FamilyInvite onBack={() => undefined} />, c2, g2.me, g2.kid)
-    await soon('큰 버튼으로 답해요')
-    await tap('F2-patient')
-    expect(screen.getByTestId('F2-other').textContent).toBe('QR · 코드로 초대') // 스위치가 켜져도
-    await tap('F2-other')
+    renderWith(<FamilyInvite patientPhone onBack={() => undefined} />, c2, g2.me, g2.kid)
+    await soon('큰 버튼으로 답하기')
+    expect(has('하늘이 폰에서 링크를 누르면 바로 연결돼요')).toBe(true)
+    expect(screen.getByTestId('F2p-other').textContent).toBe('옆에 있으면 QR · 코드로 초대') // 스위치가 켜져도
+    await tap('F2p-other')
     await soon('QR을 찍어요')
     expect(at()).toBe('X3i')
   })
@@ -428,7 +433,7 @@ describe('인트로: 가족 부르기', () => {
     await toOP5a()
     for (const id of ['OP5a-agree', 'OP5a-next']) await tap(id)
     await waitFor(() => expect(at()).toBe('OP11'))
-    expect(has('가족을 초대해요') && !has('약 알림')).toBe(true)
+    expect(has('가족(보호자)를 초대해요') && !has('약 알림')).toBe(true)
     await tap('OP11-chip-엄마')
     for (const id of ['OP11-agree-share', 'OP11-other']) await tap(id)
     expect(at()).toBe('F2g')
@@ -736,7 +741,7 @@ describe('이미 쓰는 폰', () => {
     await tap('AC1-google')
     await waitFor(() => expect(at()).toBe('F2'))
     // 보내면 연결 관리로 돌아온다(UT-F2-G02)
-    for (const id of ['F2-agree-share', 'F2-other']) await tap(id)
+    for (const id of ['F2-chip-rel-엄마', 'F2-agree-share', 'F2-other']) await tap(id)
     await type('F2g-email', 'seoyeon@example.com')
     for (const id of ['F2g-next', 'F2gc-send']) await tap(id)
     await waitFor(() => expect(at()).toBe('X7L'))

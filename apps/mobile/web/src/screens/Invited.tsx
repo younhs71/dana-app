@@ -12,14 +12,14 @@ import { setting } from '../data/settings'
 import { JoinConsent, SignUpButtons, useApple, useKakao } from '../ui/JoinConsent'
 import { AccountSheet } from './Account'
 import { Choice, Field, Next, Screen, Sheet, TestScope } from '../ui/kit'
-import { agreeToShare, ConsentList, ShareBox, useRevoked } from '../ui/ShareConsent'
+import { AGREE_FIRST, agreeToShare, ConsentList, ShareBox, useRevoked } from '../ui/ShareConsent'
 
 /**
  * 초대를 받은 쪽(Google 주소 OGA · 카카오톡 링크 · QR · 코드 OGL · XM · 기다림)과 보낸 쪽의 마지막 확인(ACK · XMC) — B4 v4.60.
  * 받은 쪽이 수락해도 보낸 쪽이 확인하기 전에는 아무 기록도 오지 않는다(서버가 막는다).
  */
 
-const ALERT_WORD: Record<AlertMode, string> = { missed: '약을 안 먹었을 때만', every: '매번', off: '받지 않음' }
+const ALERT_WORD: Record<AlertMode, string> = { missed: '약을 안 먹었을 때만', every: '약 시간마다', off: '받지 않음' }
 
 function inviteMessage(e: unknown): string {
   if (e instanceof InviteError) {
@@ -146,7 +146,7 @@ export function Received(props: {
     return (
       <TestScope id="OGA">
         <Screen id="OGA" className="intro" title="" onBack={props.onBack}>
-          <Ask kicker="가족 초대" q={`초대가 ${list.length}개 왔어요`} why="먼저 볼 초대를 골라 주세요" />
+          <Ask kicker="가족(보호자) 초대" q={`초대가 ${list.length}개 왔어요`} why="먼저 볼 초대를 골라 주세요" />
           {list.map((x) => (
             <Choice
               key={x.invite_id}
@@ -188,7 +188,7 @@ export function Received(props: {
             </>
           }
         >
-          <Ask kicker="가족 초대" q={`등록해 둔 ${josa(step.name, '와')} 같은 사람인가요?`} />
+          <Ask kicker="환자 초대" q={`등록해 둔 ${josa(step.name, '와')} 같은 사람인가요?`} />
           <Fail text={err} />
         </Screen>
       </TestScope>
@@ -196,7 +196,7 @@ export function Received(props: {
   if (step.at === 'pick') {
     const mineTitle = patient ? '내 폰의 약 목록' : '내가 적은 약 목록'
     const theirTitle = patient ? `${josa(inv.from, '가')} 적은 약 목록` : `${inv.person_name} 폰의 약 목록`
-    const needShare = patient && pick === 'mine' // 내 기록을 가족과 나누게 되므로 ④를 여기서 받는다
+    const needShare = patient && pick === 'mine' // 내 기록을 가족과 나누게 되므로 동의를 여기서 받는다
     const box = (which: 'mine' | 'theirs', title: string, s: RecordSum) => (
       <Choice
         key={which}
@@ -221,7 +221,7 @@ export function Received(props: {
               <Next
                 label="이 목록으로 연결하기"
                 disabled={needShare && !agreed}
-                why={listed ? '모두 동의하면 켜져요' : '④에 동의해 주세요'}
+                why={listed ? '모두 동의하면 켜져요' : AGREE_FIRST}
                 focus={listed ? 'agree-all' : 'agree-share'}
                 onClick={async () => {
                   setErr('')
@@ -297,7 +297,7 @@ export function Received(props: {
         }
       >
         <Ask
-          kicker="가족 초대"
+          kicker={patient ? '환자 초대' : '가족(보호자) 초대'}
           q={patient ? `${inv.from}님이 ${inv.person_name}님을 먼저 등록했어요` : `${inv.from} 님이 초대했어요`}
         />
         <div className="group" data-testid={`${id}-table`}>
@@ -316,7 +316,7 @@ export function Received(props: {
             <>
               <div className="kv wide">
                 <span>나를 부른 이름</span>
-                <b>{inv.relation || '가족'}</b>
+                <b>{inv.relation || '가족(보호자)'}</b>
               </div>
               <div className="kv wide">
                 <span>할 수 있는 일</span>
@@ -440,7 +440,7 @@ export function WaitConfirm(props: {
         }
       >
         <Ask
-          kicker="가족 초대"
+          kicker="가족(보호자) 초대"
           q={`${from || '가족'} 님이 확인하면 연결돼요`}
           why="연결되기 전에는 약과 기록이 보이지 않아요."
         />
@@ -571,7 +571,10 @@ export function AckSheet(props: {
   return (
     <TestScope id="ACK">
       <Sheet title="" label="마지막 확인" className="account-sheet" screenId="ACK" onClose={close}>
-        <Ask kicker="가족 초대" q={`${who} 님이 초대를 수락했어요. 맞나요?`} />
+        <Ask
+          kicker={sent.role === 'patient_phone' ? '환자 초대' : '가족(보호자) 초대'}
+          q={`${who} 님이 초대를 수락했어요. 맞나요?`}
+        />
         <div className="group">
           {sent.accepted_name && (
             <div className="kv wide">
@@ -594,7 +597,7 @@ export function AckSheet(props: {
           {sent.role === 'guardian_phone' && (
             <div className="kv wide">
               <span>관계</span>
-              <b>{sent.relation || '가족'}</b>
+              <b>{sent.relation || '가족(보호자)'}</b>
             </div>
           )}
         </div>

@@ -292,6 +292,29 @@ def need_account(db: Session, actor: Actor) -> None:
         raise errors.fail(errors.NEED_ACCOUNT)
 
 
+def need_patient_inviter(db: Session, actor: Actor, person_id: str) -> None:
+    """명세 v4.152(희성님 1/1 14:48): 환자 본인 폰이 연결돼 있으면 가족은 환자만 초대한다(동의도 본인이).
+    아이 폰은 초대 화면이 없고, 본인 폰이 없으면 부를 사람이 없으니 챙기는 가족이 초대한다.
+    새 초대를 만들 때만 본다 — 이미 이어진 가족과 보내 둔 초대는 그대로."""
+    if person_id == actor.person_id:
+        return
+    p, d = TABLES["person"], Device
+    with bypass(db):
+        kind = db.execute(sa.select(p.c.phone_kind).where(p.c.id == person_id)).scalar()
+        linked = db.execute(
+            sa.select(d.id)
+            .where(
+                d.person_id == person_id,
+                d.role == "patient_phone",
+                d.revoked_at.is_(None),
+                d.moving_until.is_(None),
+            )
+            .limit(1)
+        ).first()
+    if kind != "child" and linked is not None:
+        raise errors.fail(errors.PATIENT_INVITES)
+
+
 def need_share(db: Session, person_id: str, now: datetime) -> None:
     """보호자 폰 초대 앞의 동의: ④(초대마다, 30분 안) + 가족과 나누기 동의(share · sensitive …, 설계 v4.1 R-08).
     (인트로 '혼자만 볼게요'인 채 초대하면 연결은 되고 기록은 못 올라가던 결함, 12/19 원인 분석)"""
@@ -312,6 +335,7 @@ def create_invite(
         raise errors.fail(errors.FORBIDDEN)
     now = rows.now()
     if role == "guardian_phone":
+        need_patient_inviter(db, actor, person_id)
         need_account(db, actor)
         need_share(db, person_id, now)
     link = secrets.token_urlsafe(32)

@@ -1,5 +1,5 @@
 /**
- * 공지 · 홈 배너(B6: X17 · X17a · C12 · H1 배너 칸, FR-COM-010).
+ * 공지 · 홈 배너(B6: X17 · X17a · H1b · C7b · H1 배너 칸, FR-COM-010).
  *
  * - 공지는 서버(GET /v1/notices)에서 받아 폰에 두고, 연결이 없으면 마지막 목록을 보인다. 열면 읽음(POST …/read).
  * - 홈 배너는 연결이 없거나 못 받으면 칸째 숨긴다(오래된 배너를 보이지 않는다). 최대 3장.
@@ -143,8 +143,42 @@ export async function markNoticeRead(id: string): Promise<void> {
   if (call) await call({ method: 'POST', path: `/v1/notices/${id}/read` }).catch(() => null)
 }
 
-/** 안 읽은 수(공지 줄 알약 · 소식 방 숫자) */
+/** 안 읽은 수(더보기 공지 줄 알약) */
 export const unreadOf = (items: NoticeItem[]) => items.filter((n) => !n.read).length
+
+/** 지금 폰에 있는 목록(기다리지 않고). 안내 줄이 화면을 연 뒤 늦게 끼어들지 않게 */
+export const peekNotices = (): NoticeItem[] =>
+  call ? orderNotices(cachedNotices() ?? []) : demo() ? readLocal(DEMO_NOTICES) : []
+
+// ── 공지 한 줄(H1b · C7b): 안 읽었고, 닫지 않았고, 올린 지 notice_line_days일이 안 지난 공지 하나. 중요한 것 먼저, 그다음 새것
+const LINE_KEY = 'dana.notice.closed'
+function closedLines(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(LINE_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? v.map(String) : []
+  } catch {
+    return []
+  }
+}
+export function noticeForLine(items: NoticeItem[], nowMs: number): NoticeItem | null {
+  const off = closedLines()
+  const from = nowMs - setting('notice_line_days') * 24 * 3600 * 1000
+  return (
+    items
+      .filter((n) => !n.read && !off.includes(n.id) && new Date(n.starts_at).getTime() >= from)
+      .sort(
+        (a, b) => Number(b.important) - Number(a.important) || String(b.starts_at).localeCompare(String(a.starts_at)),
+      )[0] ?? null
+  )
+}
+/** × — 이 공지의 줄만 이 폰에서 닫는다. 읽음은 아니라 더보기 › 공지에는 '안 읽음'으로 남는다 */
+export function closeNoticeLine(id: string) {
+  try {
+    localStorage.setItem(LINE_KEY, JSON.stringify([...closedLines().filter((x) => x !== id), id].slice(-50)))
+  } catch {
+    // 저장이 안 되면 이번 화면에서만
+  }
+}
 
 // ── 홈 배너(H1)
 

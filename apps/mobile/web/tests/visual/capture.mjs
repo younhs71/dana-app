@@ -46,6 +46,11 @@ await page.addInitScript(() => {
     nativePromise: async () => ({ cancelled: false, lines }),
   }
 })
+// 공지 한 줄(H1b · C7b)은 그 두 장에서만 켠다: 견본 공지의 줄을 닫아 둔 채 찍는다
+const DEMO_LINES = JSON.stringify(['demo-maint', 'demo-policy'])
+await page.addInitScript((v) => {
+  if (localStorage.getItem('dana.notice.closed') === null) localStorage.setItem('dana.notice.closed', v)
+}, DEMO_LINES)
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 await page.goto(URL)
@@ -225,12 +230,21 @@ await branch('X3w·X3x', async () => {
     app.bump()
   })
   await click('뒤로')
-  await page.getByTestId('X1-family').click()
-  await page.getByTestId('X7L-move-make').click()
+  await page.getByTestId('X1-patient').click()
+  await page.getByTestId('X7L-move-go').click()
   await page.waitForTimeout(400)
   await shot('X3w')
   await page.getByTestId('X3w-lost').click()
   await shot('X3x')
+  // F2p(B4 v4.134): 환자 폰이 아직 연결되지 않았을 때만 환자 연결(X7P)에 '환자 초대하기'
+  await page.evaluate(() => {
+    window.__danaDemo.app.people.phoneInfo = async () => ({ linked: false, linkedAt: null, lastSeenAt: null })
+  })
+  for (let i = 0; i < 4 && !(await page.getByTestId('X1-patient').count()); i++) await click('뒤로')
+  await page.getByTestId('X1-patient').click()
+  await shot('X7P')
+  await page.getByTestId('X7L-connect').click()
+  await shot('F2p')
 })
 await branch('O03v·O03vx', async () => {
   await toMine()
@@ -354,8 +368,9 @@ await branch('OP11g', async () => {
 await branch('F2·F2g·F2c', async () => {
   await toList()
   await click('더보기', true)
-  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자) 연결'
   await page.getByTestId('X7L-invite').click()
+  await page.getByTestId('F2-chip-rel-엄마').click()
   await page.getByTestId('F2-agree-share').click()
   await shot('F2')
   await page.getByTestId('F2-other').click()
@@ -384,14 +399,14 @@ await branch('OF1a', async () => {
 await branch('X7Lw', async () => {
   await toList('&invite=wait')
   await click('더보기', true)
-  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자) 연결'
   await page.getByTestId('X7L-cancel').waitFor()
   await shot('X7Lw')
 })
 await branch('AC1f', async () => {
   await toList('&account=off')
   await click('더보기', true)
-  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자) 연결'
   await page.waitForTimeout(200)
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('AC1-agree').click()
@@ -729,6 +744,18 @@ await branch('C7u·H1u·H1w', async () => {
   await click('더보기', true)
 })
 // 오류 접수 방(B4 v4.119 C13 묶음): 스위치를 켠 동안만 찍고 끈다. 사진은 고정 그림(회색 화면 모양)
+// 공지 한 줄(명세 v4.143): 홈은 열 때 판단하므로 줄을 되살린 뒤 탭을 다시 연다
+await branch('C7b·H1b', async () => {
+  await page.evaluate(() => localStorage.setItem('dana.notice.closed', '[]'))
+  await click('약', true)
+  await click('홈', true)
+  await shot('H1b')
+  await talk()
+  await shot('C7b')
+  await page.evaluate((v) => localStorage.setItem('dana.notice.closed', v), DEMO_LINES)
+  await click('약', true)
+  await talk()
+})
 await branch('C7r·C13', async () => {
   const say = async (text) => {
     await page.getByTestId('C13-composer-text').fill(text)
@@ -1000,12 +1027,12 @@ await branch('X15', async () => {
 })
 await branch('X7L·X3m', async () => {
   // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 연결해 주기'(M2) — 가족 폰이 만드는 10분 번호
-  // B4 v4.72: 연결 관리는 더보기 '가족 · 연결 관리'에서 연다
+  // B4 v4.72: 연결 관리는 더보기 '가족(보호자) 연결'에서 연다
   await tid('X1-family')
   await page.waitForTimeout(300)
   await shot('X7L')
-  if (await page.getByTestId('X7L-move-make').count()) {
-    await tid('X7L-move-make')
+  if (await page.getByTestId('X7L-move-go').count()) {
+    await tid('X7L-move-go')
     await page.waitForTimeout(300)
     await shot('X3m')
     await click('뒤로')
@@ -1115,8 +1142,8 @@ await page.evaluate(async () => {
   app.bump()
 })
 await page.waitForTimeout(300)
-// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
-await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
+// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · X14c ──
+await branch('H1s·H5·X17·X17a·X14c', async () => {
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
   await click('홈', true)
   // 엄마(본인)에게 약 하나(점심 12:30)를 적어 둔다: 오늘 약 카드 · 다음 약 · 배너 칸이 와이어프레임과 같은 모양으로 뜨게
@@ -1154,10 +1181,7 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   await tid('X17-demo-maint')
   await page.waitForTimeout(300)
   await shot('X17a')
-  await tid('X17a-news')
-  await page.waitForTimeout(300)
-  await shot('C12')
-  await tid('C12-list')
+  await click('뒤로')
   await tid('X17-demo-policy')
   await page.waitForTimeout(300)
   await shot('X14c')
