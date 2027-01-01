@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen } from '@testing-library/react'
+import { act, screen, fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
@@ -107,6 +107,18 @@ describe('H1 인사 · 다음 약 카드', () => {
     await settle()
     const rows = Array.from(document.querySelectorAll('.tc-right')).map((e) => e.textContent)
     expect(rows).toEqual(['먹었어요', '안 먹어요', '다음', '남음'])
+  })
+  it('UT-H1-12: 앞에서 잇달아 먹은 회차는 한 줄로 접고, 누르면 펼친다', async () => {
+    const { ctx, me } = await solo()
+    for (const h of [7, 8, 12]) await med(ctx, me, hhmm(h, 0))
+    for (const d of (await ctx.store.doses(todayIso(), me)).slice(0, 2))
+      await ctx.store.answer(d.id, 'taken', { personId: me })
+    renderWith(home(), ctx, me, me)
+    await settle()
+    const rows = () => Array.from(document.querySelectorAll('.tc-right')).map((e) => e.textContent)
+    expect(rows()).toEqual(['2번 먹음', '다음'])
+    fireEvent.click(screen.getByTestId('H1-eaten'))
+    expect(rows()).toEqual(['먹었어요', '먹었어요', '다음'])
   })
   it('UT-H1-11: 대화로 보기 › → 그 사람 방으로(openRoom 호출)', async () => {
     const { ctx, me } = await solo()

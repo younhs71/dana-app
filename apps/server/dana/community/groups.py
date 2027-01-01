@@ -53,6 +53,7 @@ def listing(db: Session, w: Who) -> dict:
         scope.setdefault(b.board_id, []).append({"condition_id": b.condition_id, "care": b.care})
     sizes = seats.sizes(db)
     unread = talk.unread(db, w)
+    last = talk.last_at(db, w)
     wants = _wants(db)
     my_wants = {r.group_id for r in _my_wants(db, w.person_id)}
     shut = guard.banned(db, w.person_id)  # 다시 못 들어오게 된 계정은 새로 가입해도
@@ -80,6 +81,7 @@ def listing(db: Session, w: Who) -> dict:
                     "status": m.status,
                     "seated": m.room_id is not None,
                     "unread": unread.get(g.id, 0),
+                    "last_at": rows.to_json("timestamptz", last.get(g.id)),
                     "read_only": talk.read_only(g, w),
                     "return_date": m.return_date.isoformat() if m.return_date is not None else None,
                 },

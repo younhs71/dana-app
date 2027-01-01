@@ -124,15 +124,3 @@
   min-width: var(--h-tap);
   min-height: var(--h-tap);
 }
-
-/* H1 첫 카드 '일부만 먹었어요' 글 링크(약이 둘 이상일 때만) */
-.first-card .fc-link {
-  display: block;
-  width: 100%;
-  background: none;
-  border: 0;
-  color: var(--on-primary);
-  text-decoration: underline;
-  font-size: var(--t-sm);
-  min-height: var(--h-tap);
-}

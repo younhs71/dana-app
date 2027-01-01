@@ -11,7 +11,7 @@ import { DEFAULT_LOOK, setLook } from '../ui/look'
 import { Home } from '../screens/Home'
 import { KidRoom } from '../screens/KidRoom'
 import { KidShell } from '../screens/Kid'
-import { SelfFirstCard, TodayCard } from '../screens/HomeFirst'
+import { SelfFirstCard } from '../screens/HomeFirst'
 import { ThanksRow } from '../screens/HomeCards'
 import { AlarmFull } from '../screens/AlarmFull'
 import { DoseCard } from '../screens/Dose'
@@ -228,9 +228,9 @@ describe('D-1231-03 같은 시각 두 처방은 한 번만 묻는다', () => {
     await tap(screen.getByTestId('H1-took'))
     expect(await statuses(ctx, me)).toEqual(['taken', 'taken'])
     cleanup()
-    renderWith(<TodayCard guardian={false} openRoom={vi.fn()} />, ctx, me, me)
+    renderWith(<SelfFirstCard addMed={vi.fn()} />, ctx, me, me)
     await settle()
-    expect(screen.getByTestId('H1-today').textContent).toContain('오늘 약 1/2')
+    expect(screen.getByTestId('H1-first').textContent).toContain('오늘 약 1/2')
   })
 
   it('알람 화면: 두 번째 처방이 울려도 같은 회차로 답한다', async () => {
@@ -343,7 +343,7 @@ describe("적은 뒤에도 먼저 온 '기록이 아직 없어요'는 남는다(
 })
 
 describe('D-1231-02 고마움 줄', () => {
-  it('내가 답한 뒤에는 기본 줄, 새 응원이 오면 다시 그 말', async () => {
+  it('내가 답한 뒤에는 줄이 내려가고, 새 응원이 오면 다시 그 말', async () => {
     const { ctx, me } = await selfCtx()
     await ctx.store.write('care_link', { id: newId(), person_id: me, guardian_id: 'mom', guardian_name: '엄마' })
     const cheer = (sender: string, body: string, min: number) =>
@@ -359,15 +359,14 @@ describe('D-1231-02 고마움 줄', () => {
     const text = async () => {
       renderWith(<ThanksRow />, ctx, me, me)
       await settle()
-      const out = screen.getByTestId('H1-thanks').textContent
+      const out = screen.queryByTestId('H1-got-cheer')?.textContent ?? ''
       cleanup()
       return out
     }
     await cheer('mom', '잘했어!', 0)
     expect(await text()).toContain('잘했어!')
     await cheer(me, '고마워요', 5)
-    expect(await text()).toContain('가족에게 고마움 보내기')
-    expect(await text()).not.toContain('잘했어!')
+    expect(await text()).toBe('')
     await cheer('mom', '오늘도 힘내', 10)
     expect(await text()).toContain('오늘도 힘내')
   })

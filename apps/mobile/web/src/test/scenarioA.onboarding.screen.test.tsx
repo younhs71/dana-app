@@ -166,6 +166,18 @@ describe('동의(OP5a, 명세 v4.21: OP5를 합쳐 늘 나옴)', () => {
     await tap('OP5a-alone')
     await waitFor(() => expect(at()).toBe('O10'))
   })
+  it('UT-O10-08: 준비 완료에서 화면 색을 고름 → 바로 바뀌고 단계는 그대로(명세 v4.142)', async () => {
+    await toOP5a()
+    await tap('OP5a-alone')
+    await waitFor(() => expect(at()).toBe('O10'))
+    const on = (v: string) => screen.getByTestId(`O10-pal-${v}`).getAttribute('aria-checked')
+    expect(on('apricot')).toBe('true')
+    await tap('O10-pal-ocean')
+    expect(on('ocean')).toBe('true')
+    expect(document.documentElement.dataset.pal).toBe('ocean')
+    expect(at()).toBe('O10')
+    await tap('O10-pal-apricot')
+  })
   it('UT-OP5a-02: 아무것도 체크 안 함 → 동의 버튼 비활성', async () => {
     await toOP5a()
     expect(off('OP5a-next')).toBe(true)

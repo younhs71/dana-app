@@ -3,7 +3,8 @@ import { useGoBack } from '../back'
 import { useTestId } from '../kit'
 import { Avatar, type AvatarValue } from './Avatar'
 import { CmIcon, type CmIconName } from './icons'
-import { CIcon } from '../colorIcons'
+import type { GroupKind } from '../../data/community/groups'
+import { CIcon, EveryoneTile, IconTile } from '../colorIcons'
 
 /**
  * 같은 병 모임 화면이 함께 쓰는 부품(APP-CMN-COM-7 · 와이어프레임 B4 v4.103 C7c · CM1~CM12).
@@ -132,6 +133,10 @@ export function GroupRow(props: {
   why?: string
   state: 'join' | 'joined' | 'full' | 'open' | 'want' | 'wanted'
   icon?: CmIconName
+  /** 모임 종류 → 아이콘 칸. 환우 모임은 차례(order)에 따라 하트 · 편지 */
+  group?: { kind: GroupKind; order: number }
+  /** 오른쪽 위 마지막 말의 때 */
+  at?: string
   unread?: number
   onClick: () => void
 }) {
@@ -143,17 +148,30 @@ export function GroupRow(props: {
       onClick={props.onClick}
       aria-pressed={props.state === 'wanted' ? true : props.state === 'want' ? false : undefined}
     >
-      <span className={props.icon ? 'cm-mark dashed' : 'cm-mark'}>
-        {props.icon ? <CmIcon name={props.icon} size={26} /> : <CIcon name="family" className="cic-34" />}
-      </span>
+      {props.icon ? (
+        <span className="cm-mark dashed">
+          <CmIcon name={props.icon} size={26} />
+        </span>
+      ) : props.group?.kind === 'all' ? (
+        <EveryoneTile />
+      ) : (
+        <IconTile
+          name={!props.group || props.group.kind === 'family' ? 'family' : props.group.order % 2 ? 'heart' : 'note'}
+        />
+      )}
       <span className="cm-grow">
         <b>{props.name}</b>
         <small>{props.sub}</small>
         {props.why && <small className="cm-why">{props.why}</small>}
       </span>
-      {props.unread ? (
-        <span className="cm-count" aria-label={`안 읽은 이야기 ${props.unread}개`}>
-          {props.unread > 99 ? '99+' : props.unread}
+      {props.unread || props.at ? (
+        <span className="room-end">
+          {props.at && <time>{props.at}</time>}
+          {props.unread ? (
+            <span className="unread" aria-label={`안 읽은 이야기 ${props.unread}개`}>
+              {props.unread > 99 ? '99+' : props.unread}
+            </span>
+          ) : null}
         </span>
       ) : props.state === 'join' ? (
         <span className="cm-go">들어가기 ›</span>

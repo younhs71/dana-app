@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { shortWhen } from '../../app/time'
+import { todayIso } from '../../data/store'
 import { errorText } from '../../data/community/api'
 import { chatGroups } from '../../data/community/groupPick'
 import { setWant, type CmGroup } from '../../data/community/groups'
@@ -49,12 +51,16 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
   if (failed)
     return (
       <TestScope id="C7c">
-        <h2 className="cm-list-head">내 병 모임</h2>
-        <div className="cm-list-note">
-          <NoticeCard>{errorText(failed)}</NoticeCard>
-          <button className="btn" data-testid="C7c-retry" onClick={() => void reload()}>
-            다시 해 보기
-          </button>
+        <div className="cm-list">
+          <div className="cm-list-head">
+            <h2>내 병 모임</h2>
+          </div>
+          <div className="cm-list-note">
+            <NoticeCard>{errorText(failed)}</NoticeCard>
+            <button className="btn" data-testid="C7c-retry" onClick={() => void reload()}>
+              다시 해 보기
+            </button>
+          </div>
         </div>
       </TestScope>
     )
@@ -64,79 +70,84 @@ export function ChatGroups(props: { open: (page: CmPage) => void }) {
   const none = mine.conds.length === 0
   return (
     <TestScope id={teen ? 'C7ct' : none ? 'C7n' : 'C7c'}>
-      <h2 className="cm-list-head">
-        {everyone ? (teen ? '또래 방 · 내 병 모임' : '모두의 방 · 내 병 모임') : '내 병 모임'}
-      </h2>
-      {everyone && (
-        <GroupRow
-          name={roomName(everyone)}
-          unread={everyone.mine?.unread}
-          sub={stateLine(everyone) ?? `${teen ? '14~19살 · ' : ''}${countLine(everyone.members, everyone.now)}`}
-          why={
-            everyone.mine
-              ? undefined
-              : teen
-                ? '또래끼리만 이야기해요 · 어른은 없어요'
-                : '누구나 이야기해요 · 병을 안 골라도 돼요'
-          }
-          state={everyone.mine ? 'open' : 'join'}
-          onClick={() => props.open(pageOf(everyone))}
-        />
-      )}
-      {joined.map((g) => (
-        <GroupRow
-          key={g.id}
-          name={roomName(g)}
-          unread={g.mine?.unread}
-          sub={stateLine(g) ?? countLine(g.members, g.now)}
-          state="open"
-          onClick={() => props.open(pageOf(g))}
-        />
-      ))}
-      {picks.map(({ group: g, why }) =>
-        g.status === 'ready' ? (
+      <div className="cm-list">
+        <div className="cm-list-head">
+          <h2>{everyone ? (teen ? '또래 방 · 내 병 모임' : '모두의 방 · 내 병 모임') : '내 병 모임'}</h2>
+          {!none && (
+            <button data-testid="C7c-find" onClick={() => props.open({ at: 'find' })}>
+              모임 찾기 ›
+            </button>
+          )}
+        </div>
+        {everyone && (
           <GroupRow
-            key={g.id}
-            name={g.name}
-            sub={waitingLine(g, '아직 열리지 않았어요')}
-            why={why}
-            state={g.want.mine ? 'wanted' : 'want'}
-            onClick={() => void want.toggle(g)}
+            name={roomName(everyone)}
+            group={everyone}
+            at={shortWhen(everyone.mine?.last_at, todayIso())}
+            unread={everyone.mine?.unread}
+            sub={stateLine(everyone) ?? `${teen ? '14~19살 · ' : ''}${countLine(everyone.members, everyone.now)}`}
+            why={
+              everyone.mine
+                ? undefined
+                : teen
+                  ? '또래끼리만 이야기해요 · 어른은 없어요'
+                  : '누구나 이야기해요 · 병을 안 골라도 돼요'
+            }
+            state={everyone.mine ? 'open' : 'join'}
+            onClick={() => props.open(pageOf(everyone))}
           />
-        ) : (
+        )}
+        {joined.map((g) => (
           <GroupRow
             key={g.id}
-            name={g.name}
-            sub={countLine(g.members, g.now)}
-            why={why}
-            state="join"
+            name={roomName(g)}
+            group={g}
+            at={shortWhen(g.mine?.last_at, todayIso())}
+            unread={g.mine?.unread}
+            sub={stateLine(g) ?? countLine(g.members, g.now)}
+            state="open"
             onClick={() => props.open(pageOf(g))}
           />
-        ),
-      )}
-      {want.why && (
-        <div className="cm-list-note">
-          <NoticeCard alert>{want.why}</NoticeCard>
-        </div>
-      )}
-      {none ? (
-        <button className="cm-row" data-testid="C7n-pick" onClick={() => props.open({ at: 'conds' })}>
-          <span className="cm-mark dashed">＋</span>
-          <span className="cm-grow">
-            <b>같은 병 사람들과 이야기해요</b>
-            <small>병을 고르면 내 병 모임이 보여요</small>
-          </span>
-          <span className="cm-go">병 고르기 ›</span>
-        </button>
-      ) : (
-        <GroupRow
-          name="다른 모임 찾기"
-          sub="다른 묶음의 모임도 볼 수 있어요"
-          icon="search"
-          state="open"
-          onClick={() => props.open({ at: 'find' })}
-        />
-      )}
+        ))}
+        {picks.map(({ group: g, why }) =>
+          g.status === 'ready' ? (
+            <GroupRow
+              key={g.id}
+              name={g.name}
+              group={g}
+              sub={waitingLine(g, '아직 열리지 않았어요')}
+              why={why}
+              state={g.want.mine ? 'wanted' : 'want'}
+              onClick={() => void want.toggle(g)}
+            />
+          ) : (
+            <GroupRow
+              key={g.id}
+              name={g.name}
+              group={g}
+              sub={countLine(g.members, g.now)}
+              why={why}
+              state="join"
+              onClick={() => props.open(pageOf(g))}
+            />
+          ),
+        )}
+        {want.why && (
+          <div className="cm-list-note">
+            <NoticeCard alert>{want.why}</NoticeCard>
+          </div>
+        )}
+        {none && (
+          <button className="cm-row" data-testid="C7n-pick" onClick={() => props.open({ at: 'conds' })}>
+            <span className="cm-mark dashed">＋</span>
+            <span className="cm-grow">
+              <b>같은 병 사람들과 이야기해요</b>
+              <small>병을 고르면 내 병 모임이 보여요</small>
+            </span>
+            <span className="cm-go">병 고르기 ›</span>
+          </button>
+        )}
+      </div>
     </TestScope>
   )
 }

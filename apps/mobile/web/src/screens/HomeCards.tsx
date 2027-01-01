@@ -6,9 +6,9 @@ import { addDays, localDay, notYet } from '../app/time'
 import { now as nowMs, nowDate } from '../app/clock'
 import { newId, todayIso } from '../data/store'
 import { Sheet } from '../ui/kit'
-import { CIcon, type ColorIconName } from '../ui/colorIcons'
+import { CIcon, IconTile, type ColorIconName } from '../ui/colorIcons'
 
-/** H1 두 칸 · 진료 당일 줄 · 맨 끝 한 줄 · 고마움 보내기(명세 v4.69~v4.75, B4 v4.82) */
+/** H1 세 칸 · 진료 당일 줄 · 받은 응원 줄 · 고마움 보내기 */
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -55,8 +55,13 @@ export function VisitToday() {
   )
 }
 
-/** [지난 기록 | 진료 카드] */
-export function HomeCards(props: { records: () => void; sheet: (visitId: string | null) => void }) {
+/** [지난 기록 | 진료 카드 | 응원 · 고마움]. 본인 폰에서 챙기는 가족이 없으면 두 칸 */
+export function HomeCards(props: {
+  records: () => void
+  sheet: (visitId: string | null) => void
+  /** 보호자 홈: 응원 보내기(F4). 없으면 내 홈 = 고마움 보내기(F4t) */
+  cheer?: () => void
+}) {
   const app = useApp()
   const where = app.person ? { person_id: app.person } : null
   const today = todayIso()
@@ -80,9 +85,9 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
     }
   }, [app.store, app.person, app.tick, today])
   const pains = recs.filter((r) => String(r.local_date) >= sunday(today) && String(r.local_date) <= today).length
-  const sub = [week.total > 0 ? `이번 주 약 ${week.taken}/${week.total}` : '', pains > 0 ? `아픈 곳 ${pains}번` : '']
-    .filter(Boolean)
-    .join(' · ')
+  // 칸이 좁아 한 가지만: 약이 있으면 이번 주 약, 없으면 아픈 곳
+  const sub = week.total > 0 ? `약 ${week.taken}/${week.total}` : pains > 0 ? `아픈 곳 ${pains}번` : ''
+  const thanks = useThanks()
   const visit = useNextVisit()
   let visitSub = '보여 줄 한 장'
   if (visit.next) {
@@ -94,13 +99,8 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
   return (
     <div className="home-cards">
       <button className="home-card" data-testid="H1-records" onClick={props.records}>
-        <span className="hc-head">
-          <CIcon name="chart" className="cic-32" />
-          <strong>지난 기록</strong>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </span>
+        <IconTile name="chart" />
+        <strong>지난 기록</strong>
         <small>{sub || '아직 기록 없음'}</small>
       </button>
       <button
@@ -108,15 +108,36 @@ export function HomeCards(props: { records: () => void; sheet: (visitId: string 
         data-testid="H1-visit-card"
         onClick={() => props.sheet(visit.next ? String(visit.next.id) : null)}
       >
-        <span className="hc-head">
-          <CIcon name="clipboard" className="cic-32" />
-          <strong>진료 카드</strong>
-          <span className="chev" aria-hidden>
-            ›
-          </span>
-        </span>
+        <IconTile name="clipboard" />
+        <strong>진료 카드</strong>
         <small>{visitSub}</small>
       </button>
+      {props.cheer ? (
+        <button
+          className="home-card"
+          data-testid="H1-cheer"
+          aria-label={`${nameOf(app.persons, app.person)} 님에게 응원 보내기`}
+          onClick={props.cheer}
+        >
+          <IconTile name="heart" />
+          <strong>응원</strong>
+          <small>보내기</small>
+        </button>
+      ) : (
+        thanks.on && (
+          <button
+            className="home-card"
+            data-testid="H1-thanks"
+            aria-label="가족에게 고마움 보내기"
+            onClick={thanks.open}
+          >
+            <IconTile name="heart" />
+            <strong>고마움</strong>
+            <small>보내기</small>
+          </button>
+        )
+      )}
+      {thanks.sheet}
     </div>
   )
 }
@@ -150,38 +171,47 @@ export function useGuardians() {
   return links.filter((l) => !l.deleted_at && l.guardian_id && l.guardian_id !== app.me)
 }
 
+/** 고마움 보내기 시트(F4t): 챙기는 가족이 연결됐을 때만 */
+function useThanks() {
+  const guardians = useGuardians()
+  const [open, setOpen] = useState(false)
+  return {
+    on: guardians.length > 0,
+    open: () => setOpen(true),
+    sheet: open && (
+      <ThanksSheet
+        name={(guardians.length === 1 && String(guardians[0].guardian_name ?? '')) || '가족'}
+        onClose={() => setOpen(false)}
+      />
+    ),
+  }
+}
+
 /**
- * 환자 홈 맨 끝: '가족에게 고마움 보내기'(가족이 연결됐을 때만). 받은 응원이 있으면 그 말.
- * D-1231-02: 그 뒤에 내가 답을 보냈으면 받은 말은 내리고 처음 줄로(답했는데도 계속 답하라고 보였다)
+ * 환자 홈: 가족이 보낸 응원 한 줄 '이름: 말 · 고마움 보내기 ›'.
+ * D-1231-02: 그 뒤에 내가 답을 보냈으면 내린다(답했는데도 계속 답하라고 보였다)
  */
 export function ThanksRow() {
   const app = useApp()
-  const guardians = useGuardians()
+  const thanks = useThanks()
   const writer = useWriterName(app.person)
-  const [open, setOpen] = useState(false)
   const last = useRows(
     'chat_message',
     app.person ? { person_id: app.person, kind: 'cheer' } : null,
     'created_at desc',
     1,
   )[0]
-  const cheer = last && last.sender_id !== app.me ? last : undefined
-  if (guardians.length === 0) return null
+  if (!thanks.on || !last || last.sender_id === app.me) return null
   return (
     <>
       <HomeRow
         icon="heart"
-        label={cheer ? `${writer(String(cheer.sender_id))}: ${String(cheer.body)}` : '가족에게 고마움 보내기'}
-        right={cheer ? '고마움 보내기 ›' : undefined}
-        testid="H1-thanks"
-        onClick={() => setOpen(true)}
+        label={`${writer(String(last.sender_id))}: ${String(last.body)}`}
+        right="고마움 보내기 ›"
+        testid="H1-got-cheer"
+        onClick={thanks.open}
       />
-      {open && (
-        <ThanksSheet
-          name={(guardians.length === 1 && String(guardians[0].guardian_name ?? '')) || '가족'}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      {thanks.sheet}
     </>
   )
 }
@@ -245,19 +275,6 @@ export function ThanksSheet(props: { name: string; onClose: () => void }) {
       </div>
       <p className="field-hint">{props.name} 폰에 말풍선으로 가요</p>
     </Sheet>
-  )
-}
-
-/** 보호자 홈 맨 끝: '○○ 님에게 응원 보내기' → F4 */
-export function CheerRow(props: { onClick: () => void }) {
-  const app = useApp()
-  return (
-    <HomeRow
-      icon="heart"
-      label={`${nameOf(app.persons, app.person)} 님에게 응원 보내기`}
-      testid="H1-cheer"
-      onClick={props.onClick}
-    />
   )
 }
 

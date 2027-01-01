@@ -718,7 +718,7 @@ textarea.field {
   background: var(--text);
 }
 .dot.pain {
-  background: var(--accent-line);
+  background: var(--heat-3);
 }
 .text-size .chips {
   margin-top: 8px;
@@ -738,6 +738,12 @@ textarea.field {
   --fox: #b23a2a;
   --fox-fill: #d9a79c;
   --fox-soft: #f4e1dc;
+  --plus-raw: var(--seal);
+  --badge-raw: var(--seal);
+  --heat-1: var(--fox-soft);
+  --heat-2: var(--fox-fill);
+  --heat-3: var(--fox);
+  --heat-4: var(--seal);
 }
 :root[data-pal='forest'] {
   --paper: #f2f6ef;
@@ -753,6 +759,12 @@ textarea.field {
   --fox: #3f8f47;
   --fox-fill: #8cc890;
   --fox-soft: #dcefd9;
+  --plus-raw: var(--seal);
+  --badge-raw: var(--seal);
+  --heat-1: var(--fox-soft);
+  --heat-2: var(--fox-fill);
+  --heat-3: var(--fox);
+  --heat-4: var(--seal);
 }
 :root[data-pal='ocean'] {
   --paper: #eef4f8;
@@ -768,6 +780,12 @@ textarea.field {
   --fox: #2c82c0;
   --fox-fill: #86c0e8;
   --fox-soft: #d6e9f7;
+  --plus-raw: var(--seal);
+  --badge-raw: var(--seal);
+  --heat-1: var(--fox-soft);
+  --heat-2: var(--fox-fill);
+  --heat-3: var(--fox);
+  --heat-4: var(--seal);
 }
 :root[data-pal='lavender'] {
   --paper: #f6f2fa;
@@ -783,6 +801,12 @@ textarea.field {
   --fox: #8460c6;
   --fox-fill: #bda4e8;
   --fox-soft: #e7dcf7;
+  --plus-raw: var(--seal);
+  --badge-raw: var(--seal);
+  --heat-1: var(--fox-soft);
+  --heat-2: var(--fox-fill);
+  --heat-3: var(--fox);
+  --heat-4: var(--seal);
 }
 :root[data-pal='rose'] {
   --paper: #fcf2f3;
@@ -798,6 +822,12 @@ textarea.field {
   --fox: #d04a6a;
   --fox-fill: #f3a0b4;
   --fox-soft: #fadde3;
+  --plus-raw: var(--seal);
+  --badge-raw: var(--seal);
+  --heat-1: var(--fox-soft);
+  --heat-2: var(--fox-fill);
+  --heat-3: var(--fox);
+  --heat-4: var(--seal);
 }
 /* 야간: 팔레트와 상관없이 하나(B2 2.1 가안 '짙은 밤'). 의미 토큰을 바로 바꾼다 */
 :root[data-night] {
@@ -821,6 +851,19 @@ textarea.field {
   --danger-soft: #3b221d;
   --on-danger: #1b1612;
   --ok: #8fd1ad;
+  --plus: #f08a3c;
+  --badge: #f5a46a;
+  --on-plus: #1b1612;
+  --heat-1: #43301f;
+  --heat-2: #a85a1e;
+  --heat-3: #f08a3c;
+  --heat-4: #f5a46a;
+  --face-bg: #fff7ee;
+  --tile-peach: #4a3526;
+  --tile-sky: #26324a;
+  --tile-teal: #1f3b39;
+  --tile-violet: #332c4a;
+  --tile-pink: #472a33;
   color-scheme: dark;
 }
 /* 야간에서 여남이 그림은 크림 원 위에 그대로(그림을 고치지 않는다) */
@@ -962,7 +1005,7 @@ textarea.field {
   height: 24px;
   padding: 0 7px;
   border-radius: 12px;
-  background: var(--accent);
+  background: var(--badge);
   color: var(--on-danger);
   font-size: 14px;
   font-weight: 700;
@@ -1298,108 +1341,6 @@ textarea.field {
   min-width: 0;
 }
 
-/* ── 2차 G6 홈(B4 v0.81 H1 · G4): 진한 첫 카드 · 빠른 칸 한 줄 4칸 · 오늘 카드 ── */
-.hello-row .face {
-  height: 44px;
-  width: 44px;
-}
-.hello-title {
-  font-size: calc(17px * var(--fs));
-  font-weight: 800;
-}
-.hello-sub {
-  font-size: calc(12px * var(--fs));
-  color: var(--text-sub);
-}
-.first-card {
-  background: var(--ink);
-  color: #fff;
-  border-radius: 18px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.first-card .fc-top {
-  font-size: calc(12px * var(--fs));
-  opacity: 0.8;
-}
-.first-card .fc-big {
-  font-size: calc(32px * var(--fs));
-  font-weight: 800;
-  line-height: 1.15;
-}
-.first-card .fc-mid {
-  font-size: calc(20px * var(--fs));
-  font-weight: 800;
-}
-.first-card .fc-sub {
-  font-size: calc(14px * var(--fs));
-  opacity: 0.9;
-}
-.first-card .fc-note {
-  font-size: calc(12px * var(--fs));
-  opacity: 0.8;
-  margin-top: 8px;
-}
-.first-card .fc-btns {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.first-card .fc-btns button {
-  flex: 1;
-  height: 46px;
-  border-radius: 14px;
-  font: inherit;
-  font-weight: 800;
-}
-.first-card .fc-yes {
-  background: #fff;
-  color: var(--ink);
-  border: 0;
-}
-.first-card .fc-no {
-  background: transparent;
-  color: #fff;
-  border: 1px solid rgb(255 255 255 / 45%);
-}
-.today-card {
-  padding: 12px 14px;
-  gap: 0;
-  box-shadow: none;
-}
-.today-card .tc-head {
-  font-size: calc(13px * var(--fs));
-  font-weight: 700;
-  color: var(--text-sub);
-}
-.today-card .tc-link {
-  background: none;
-  border: 0;
-  color: var(--accent);
-  font-size: calc(13px * var(--fs));
-  font-weight: 700;
-  padding: 4px 0;
-}
-.today-card .tc-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  font-size: calc(14px * var(--fs));
-}
-.today-card .tc-time {
-  flex: none; /* 오른쪽 글이 길어도 시각은 줄지 않고 한 줄(D-1226-78) */
-  width: calc(42px * var(--fs));
-  white-space: nowrap;
-  font-size: calc(12px * var(--fs));
-  color: var(--text-sub);
-}
-.today-card .tc-right {
-  font-size: calc(12px * var(--fs));
-  color: var(--text-sub);
-}
 .tc-dot {
   width: 9px;
   height: 9px;
@@ -1409,79 +1350,15 @@ textarea.field {
   box-sizing: border-box;
 }
 .tc-dot.is-on {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--text);
+  border-color: var(--text);
 }
 .tc-dot.is-next {
   border: 2px solid var(--accent);
 }
 .tc-dot.is-pain {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-}
-/* B4 v4.82 H1: 진료 당일 줄 · 시각 옆 작은 글 · 두 칸 · 얇은 한 줄 */
-.first-card .fc-visit {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-2);
-  font-size: var(--t-sm);
-  font-weight: var(--w-heavy);
-  padding-bottom: var(--s-2);
-  margin-bottom: var(--s-2);
-  border-bottom: 1px solid color-mix(in srgb, var(--on-primary) 20%, transparent);
-}
-.first-card .fc-time {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-3);
-}
-.first-card .fc-time .fc-sub {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--t-sm);
-}
-.home-cards {
-  display: flex;
-  gap: var(--s-2);
-}
-.home-card {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  padding: var(--s-3);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-}
-.home-card.today {
-  background: var(--accent-soft);
-  border: 2px solid var(--accent);
-}
-.home-card .hc-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-.home-card .hc-head strong {
-  flex: 1;
-  font-size: var(--t-body);
-  white-space: nowrap;
-}
-.home-card .chev {
-  color: var(--text-sub);
-}
-.home-card small {
-  font-size: var(--t-xs);
-  color: var(--text-sub);
-}
-.home-card.today small {
-  color: var(--accent);
-  font-weight: var(--w-heavy);
+  background: var(--heat-1);
+  border-color: var(--heat-3);
 }
 .home-ico {
   flex: none;
@@ -1771,16 +1648,6 @@ fieldset.plain {
   display: contents;
 }
 
-/* 검수 t1808 ②: 오늘 카드 점은 9×9 고정(다음 점 테두리 2px도 늘지 않게) */
-.today-card .tc-dot {
-  flex: 0 0 9px;
-  width: 9px;
-  height: 9px;
-  min-width: 9px;
-  min-height: 9px;
-  box-sizing: border-box;
-  align-self: center;
-}
 /* 도움·문의 X13a 상태 3단계(받음 → 확인 중 → 고침 또는 답함) */
 ol.steps {
   list-style: none;
@@ -1898,18 +1765,6 @@ ol.steps li.upcoming::before {
   padding-left: 20px;
 }
 
-/* B1 · C7 대화 목록: 와이어프레임대로 방마다 흰 줄(좌우 끝까지, 아래 구분선) */
-.room-list {
-  margin: 0 calc(var(--gutter) * -1);
-  background: var(--surface);
-}
-.room-list .list-row {
-  border-bottom: 1px solid var(--line-soft);
-  padding: 14px var(--gutter);
-  gap: 12px;
-  min-height: 0;
-}
-
 /* 화면 글 앞 선 아이콘(ui/icons.tsx, 워딩 기준 12장) */
 .line-ic {
   width: 1.05em;
@@ -1938,35 +1793,6 @@ ol.steps li.upcoming::before {
 /* 홈 어제 · 내일(명세 v4.91 H1y · H1t) */
 .day-swipe {
   display: contents;
-}
-.day-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.day-bar p {
-  flex: 1;
-  margin: 0;
-  text-align: center;
-  font-weight: 700;
-}
-.day-bar b {
-  font-size: 22px;
-}
-.day-bar.away b {
-  color: var(--accent);
-}
-.day-bar button {
-  min-width: 48px;
-  min-height: 48px;
-  border: 1.5px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 24px;
-}
-.day-bar button:disabled {
-  color: var(--line);
 }
 .day-head {
   margin: 0 0 4px;
