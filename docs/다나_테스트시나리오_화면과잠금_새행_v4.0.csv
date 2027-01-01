@@ -1,0 +1,8 @@
+﻿ID,화면(B4),묶음,유형,쓰는 사람,사전조건,입력·절차,기대 결과,요구사항,수행 방법,우선,결과,수행일,앱 판,증거 위치,결함 번호
+UT-X6-30,X6,화면과 잠금,단위,환자 혼자,환자 혼자 쓰는 폰,더보기 → 화면과 잠금,내 설정만 · 다른 폰 줄 없음,FR-PLT-007,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/displayMine.screen.test.tsx,
+UT-X6-31,X6,화면과 잠금,단위,환자+보호자의 환자 폰,보호자가 이어진 환자 폰,더보기 → 화면과 잠금,내 설정만 · 다른 폰 줄 없음,FR-PLT-007,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/displayMine.screen.test.tsx,
+UT-X6-32,X6,화면과 잠금,단위,한 명을 챙기는 보호자,하늘이를 챙기는 보호자 폰,더보기 → 화면과 잠금,내 설정이 열리고 맨 아래 줄로 하늘이 화면에 갔다가 돌아옴,FR-PLT-007,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/displayMine.screen.test.tsx,
+UT-X6-33,X6,화면과 잠금,단위,여러 명을 챙기는 보호자,두 사람을 챙기는 폰,더보기 → 화면과 잠금,지금 고른 사람의 줄,FR-PLT-007,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/displayMine.screen.test.tsx,
+UT-X6-34,X6,화면과 잠금,단위,아이 폰을 챙길 때,아이 폰을 챙기는 보호자 폰,더보기 → 화면과 잠금,내 설정만 · 아이 폰 줄 없음,FR-PLT-007,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/displayMine.screen.test.tsx,
+UT-X6-35,X6,화면과 잠금,단위,보기만 하는 보호자,보기만 권한 보호자 폰,더보기 → 화면과 잠금,내 설정은 바꾸고 하늘이 것은 못 바꿈,FR-PLT-007,자동,상,통과,2027-01-01,,apps/mobile/web/src/test/displayMine.screen.test.tsx,
+IT-X6-30,X6,화면과 잠금,통합,한 명을 챙기는 보호자,실기기 보호자 폰,더보기 → 화면과 잠금 → 색 · 앱 잠금 확인 → 맨 아래 폰 글자 크기,내 폰의 색 · 야간 · 앱 잠금이 바뀌고 글자 크기 줄은 그 사람 폰에 적용,FR-PLT-007,실기기,상,,,,,
