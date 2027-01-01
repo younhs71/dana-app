@@ -113,6 +113,9 @@ def test_faq_draft_publish_version(family, admin):  # noqa: ANN001, F811
     """AT-ADM-N7-2-01~05: 초안은 앱에 안 감 · 게시하면 판 +1 · 고치는 동안 앞 판 그대로 · 내리기 · 도움 비율 · 백업"""
     mom = family["mom"]
     c, _ = admin
+    with _session() as db:
+        db.execute(sa.text("DELETE FROM faq_item"))  # 처음 글(0086)을 비우고 이 시험의 글만 본다
+        db.commit()
     new = {"id": "alarm-silent", "category": "alarm", "order": 1, "question": "약 알림이 안 울려요", "answer": "배터리"}
     r = c.post("/admin/api/faq", json=new, headers=_h())
     assert r.status_code == 200, r.text
@@ -222,6 +225,6 @@ def test_migration_0034_keeps_old_rows(family):  # noqa: ANN001
     command.upgrade(cfg, "head")
     with _session() as s, bypass(s):
         got = dict(s.execute(sa.text("SELECT ref_no, stage FROM support_ticket")).all())
-        faq = dict(s.execute(sa.text("SELECT id, version FROM faq_item")).all())
+        faq = dict(s.execute(sa.text("SELECT id, version FROM faq_item WHERE id LIKE 'old-%'")).all())
     assert got == {q["ref_no"]: "received", b["ref_no"]: "closed"}
     assert faq == {"old-1": 1, "old-2": 0}
