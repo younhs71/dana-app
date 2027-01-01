@@ -101,7 +101,12 @@ async function walk(table, end) {
       )
       throw new Error(`모르는 화면 ${now}: ${ids}\n${(await words()).slice(0, 400)}`)
     }
-    await table[now]()
+    try {
+      await table[now]()
+    } catch (e) {
+      // 앞에서 누른 것이 늦게 먹혀 그사이 다음 화면으로 갔으면 이어 간다. 그대로 머물러 있으면 실패
+      if (!(await until(async () => ![now, ''].includes(await at()), 3000))) throw e
+    }
     await until(async () => (await at()) !== now, 6000)
   }
   throw new Error('40화면 안에 못 끝냄')
