@@ -13,7 +13,7 @@ const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const at = (hm: string) => new Date(`${todayIso()}T${hm}:00`).toISOString()
 const NO_RECORD = '하늘이의 아침 약 기록이 아직 없어요'
 
-async function setup(status: (string | null)[], noRecordAt: string) {
+async function setup(status: (string | null)[], noRecordAt: string, joined = false) {
   const { ctx, me } = await selfCtx()
   await med(ctx, me, '09:00')
   await med(ctx, me, '09:00')
@@ -31,12 +31,13 @@ async function setup(status: (string | null)[], noRecordAt: string) {
         taken_at: at('09:42'),
         updated_at: at('09:42'),
       })
+    if (joined && i) continue
     await ctx.store.write('chat_message', {
       id: newId(),
       person_id: me,
       sender_kind: 'system',
       kind: 'news',
-      subject_key: `alert:no_record:${d.id}:mom`,
+      subject_key: `alert:no_record:${joined ? twins.map((x) => x.id).join(',') : d.id}:mom`,
       body: `${NO_RECORD}\n9:00 약 · 30분이 지났어요`,
       created_at: at(noRecordAt),
     })
@@ -71,6 +72,22 @@ describe('R-1230-01 같은 시각 회차 둘', () => {
     renderWith(room(), ctx, me, me)
     await settle()
     expect(screen.getAllByText(NO_RECORD)).toHaveLength(1)
+  })
+  it('D-0101-04 말풍선 하나에 회차 둘: 하나만 기록했으면 남고, 둘 다 기록한 뒤에 온 것만 숨긴다', async () => {
+    const one = await setup(['taken', null], '09:45', true)
+    renderWith(room(), one.ctx, one.me, one.me)
+    await settle()
+    expect(screen.getAllByText(NO_RECORD)).toHaveLength(1)
+    cleanup()
+    const late = await setup(['taken', 'taken'], '09:45', true)
+    renderWith(room(), late.ctx, late.me, late.me)
+    await settle()
+    expect(screen.queryAllByText(NO_RECORD)).toHaveLength(0)
+    cleanup()
+    const before = await setup(['taken', 'taken'], '09:40', true)
+    renderWith(room(), before.ctx, before.me, before.me)
+    await settle()
+    expect(screen.getAllByText(NO_RECORD)).toHaveLength(1) // 적기 전에 온 말은 남긴다(R-1230-02)
   })
   it('답이 다르면(먹음 · 안 먹음) 두 말 모두 남는다', () => {
     const d = (id: string, hm: string, status: Dose['status']): Dose => ({
