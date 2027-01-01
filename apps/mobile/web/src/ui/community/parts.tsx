@@ -190,7 +190,7 @@ export function GroupRow(props: {
   )
 }
 
-const Chevron = () => (
+export const Chevron = () => (
   <span className="cm-chevron" aria-hidden>
     ›
   </span>

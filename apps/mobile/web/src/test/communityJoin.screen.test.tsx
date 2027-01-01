@@ -22,8 +22,9 @@ describe('대화 목록 · 내 병 모임', () => {
   it('UT-C7c-01: 모두의 방이 맨 위, 내 묶음의 환우 모임과 환우 가족 모임', async () => {
     await start({ how: 'patient', conds: COND })
     expect(names('C7c')).toEqual(['다나 모두의 방', '암 · 혈액 환우 모임', '암 · 혈액 환우 가족 모임'])
-    // 희성님 1/1: '다른 모임 찾기' 줄은 묶음 이름 오른쪽 글 단추로
-    expect(id('C7c-find').textContent).toBe('모임 찾기 ›')
+    // 희성님 1/1 17:12: '다른 모임 찾기'는 모임 줄들 맨 아래
+    expect(id('C7c-find').textContent).toContain('다른 모임 찾기')
+    expect(id('C7c-find').nextElementSibling).toBeNull()
     expect(row('C7c-group', '환우 모임').textContent).toContain('[병 이름 11]')
   })
   it('UT-C7c-02: 보호자 폰에는 환우 가족 모임만', async () => {
