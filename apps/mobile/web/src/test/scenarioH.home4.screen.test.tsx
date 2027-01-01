@@ -104,12 +104,12 @@ describe('H2 홈 아래', () => {
     expect(go).not.toHaveBeenCalled()
     expect(await screen.findByTestId('screen-F4')).toBeTruthy()
   })
-  it('UT-H2-03: [지난 기록] 칸 작은 글 "이번 주 약 n/m"', async () => {
+  it('UT-H2-03: [지난 기록] 칸 작은 글 "약 n/m"(이번 주)', async () => {
     const { ctx, mom } = await people(false)
     await kidMorningDose(ctx, mom)
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-records').textContent).toContain('이번 주 약 0/1')
+    expect(screen.getByTestId('H1-records').textContent).toBe('지난 기록약 0/1')
   })
   it('D-1225-05 · R-1225-02: "이번 주 약"은 아직 시각이 안 된 회차를 세지 않음(지난 기록과 같은 수)', async () => {
     const { ctx, mom } = await people(false)
@@ -118,7 +118,7 @@ describe('H2 홈 아래', () => {
     await ctx.store.write('dose_schedule', { ...s, id: newId(), slot: 'dinner', fixed_time: '20:00' })
     renderWith(home(), ctx, mom, mom)
     await settle()
-    expect(screen.getByTestId('H1-records').textContent).toContain('이번 주 약 0/1')
+    expect(screen.getByTestId('H1-records').textContent).toBe('지난 기록약 0/1')
   })
   it('UT-H1-CARDS: [지난 기록] → 전체 · 일별, [진료 카드] → X9 보여 줄 한 장(일정이 없어도 보임)', async () => {
     const { ctx, mom } = await people(false)
@@ -132,7 +132,7 @@ describe('H2 홈 아래', () => {
     fireEvent.click(screen.getByTestId('H1-visit-card'))
     expect(sheet).toHaveBeenLastCalledWith(null)
   })
-  it('UT-H2-08 · UT-H1-THANKS: 가족이 응원을 보내면 맨 끝 줄에 "이름: 말", 누르면 F4t에서 고마움을 가족 방에 보냄', async () => {
+  it('UT-H2-08 · UT-H1-THANKS: 가족이 응원을 보내면 "이름: 말" 한 줄이 뜨고, 누르면 F4t에서 고마움을 가족 방에 보냄', async () => {
     const { ctx, mom, kid } = await people()
     const room = (await ctx.store.select('chat_room', { person_id: kid!, kind: 'family' }))[0]
     await ctx.store.write('chat_message', {
@@ -148,9 +148,10 @@ describe('H2 홈 아래', () => {
     })
     renderWith(home(), ctx, kid!, kid)
     await settle()
-    expect(screen.getByTestId('H1-thanks').textContent).toContain('잘했어요!')
-    expect(screen.getByTestId('H1-thanks').textContent).toContain('고마움 보내기')
-    fireEvent.click(screen.getByTestId('H1-thanks'))
+    expect(screen.getByTestId('H1-thanks').textContent).toBe('고마움보내기')
+    expect(screen.getByTestId('H1-got-cheer').textContent).toContain('잘했어요!')
+    expect(screen.getByTestId('H1-got-cheer').textContent).toContain('고마움 보내기')
+    fireEvent.click(screen.getByTestId('H1-got-cheer'))
     expect(await screen.findByTestId('screen-F4t')).toBeTruthy()
     fireEvent.click(screen.getByTestId('F4t-thanks-0'))
     fireEvent.click(screen.getByTestId('F4t-send'))

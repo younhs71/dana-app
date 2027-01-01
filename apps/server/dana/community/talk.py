@@ -343,30 +343,44 @@ def room_view(db: Session, group_id: str, w: Who, since: datetime | None) -> dic
     return out
 
 
+def _heard(db: Session, w: Who) -> tuple:
+    """대화 목록에서 세는 말: 내가 들어간 모임의 보이는 말. 가린 사람 말 · 지운 말 · 알림 줄은 뺀다"""
+    hidden = sa.select(CmHide.hidden_id).where(CmHide.person_id == w.person_id)
+    return (
+        CmMember.person_id == w.person_id,
+        CmMember.status.in_(entry.MEMBER),
+        CmMessage.sent_at >= _shown_since(db),
+        CmMessage.kind != "system",
+        CmMessage.deleted_at.is_(None),
+        CmMessage.folded_at.is_(None),
+        sa.or_(CmMessage.person_id.is_(None), CmMessage.person_id.not_in(hidden)),
+    )
+
+
 def unread(db: Session, w: Who) -> dict[str, int]:
     """{모임: 안 읽은 말 수}. 내 말 · 가린 사람 말 · 지운 말은 안 센다"""
     q = (
         sa.select(CmMember.group_id, sa.func.count(CmMessage.id))
         .join(CmMessage, CmMessage.room_id == CmMember.room_id)
         .where(
-            CmMember.person_id == w.person_id,
-            CmMember.status.in_(entry.MEMBER),
+            *_heard(db, w),
             CmMessage.sent_at > sa.func.coalesce(CmMember.last_read_at, CmMember.joined_at),
-            CmMessage.sent_at >= _shown_since(db),
-            CmMessage.kind != "system",
-            CmMessage.deleted_at.is_(None),
-            CmMessage.folded_at.is_(None),
-            sa.or_(
-                CmMessage.person_id.is_(None),
-                sa.and_(
-                    CmMessage.person_id != w.person_id,
-                    CmMessage.person_id.not_in(sa.select(CmHide.hidden_id).where(CmHide.person_id == w.person_id)),
-                ),
-            ),
+            sa.or_(CmMessage.person_id.is_(None), CmMessage.person_id != w.person_id),
         )
         .group_by(CmMember.group_id)
     )
     return {gid: n for gid, n in db.execute(q)}
+
+
+def last_at(db: Session, w: Who) -> dict[str, datetime]:
+    """{모임: 마지막 말의 때}. 대화 목록 오른쪽 시각. 내 말도 센다"""
+    q = (
+        sa.select(CmMember.group_id, sa.func.max(CmMessage.sent_at))
+        .join(CmMessage, CmMessage.room_id == CmMember.room_id)
+        .where(*_heard(db, w))
+        .group_by(CmMember.group_id)
+    )
+    return {gid: at for gid, at in db.execute(q)}
 
 
 # ── 쓰기 ────────────────────────────────────────────────────────

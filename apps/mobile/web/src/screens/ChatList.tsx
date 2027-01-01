@@ -1,16 +1,15 @@
 import { isPainCheck } from '../data/painCheck'
 import { joinDoses } from '../data/twins'
 import { isMediaNote } from '../data/symptomMedia'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useApp, useRows } from '../app/context'
 import { roomName } from '../app/rooms'
-import { hhmm } from '../app/time'
+import { shortWhen } from '../app/time'
 import { todayIso } from '../data/store'
 import { UpdateLine } from '../ui/UpdateLine'
 import { ConsentPaused } from '../ui/ConsentPaused'
 import { lastTalk, unreadIn, unreadOf } from '../data/reads'
 import { statusWord, useReportSummary } from '../data/reportRoom'
-import { ReportFace } from '../ui/ReportFace'
 import { FAMILY, listedRooms, NEWS, readRoomPrefs, REPORT, writeRoomPrefs, type RoomPrefs } from '../data/roomPrefs'
 import { Screen, Tabs, type Tab } from '../ui/kit'
 import { Face } from '../ui/yeonami'
@@ -22,7 +21,7 @@ import type { CmPage } from './community/pages'
 import { useNotices } from './News'
 import { newsTitle } from '../data/newsLines'
 import { MovingLine } from '../ui/MovingLine'
-import { CIcon } from '../ui/colorIcons'
+import { CIcon, IconTile } from '../ui/colorIcons'
 
 /**
  * C7 대화 목록(방 구조 · 보호자 역할 설계 v4.0): 환자마다 방 하나 + 다나 소식(계정당 하나).
@@ -89,6 +88,7 @@ export function ChatList(props: {
     <Screen
       id="C7"
       title="대화"
+      className="rooms"
       tabs
       right={
         app.left ? undefined : (
@@ -118,78 +118,51 @@ export function ChatList(props: {
           const lastNews = notices.items.find((n) => n.important) ?? notices.items[0]
           const row =
             id === NEWS ? (
-              <button className="list-row grow" data-testid="C7-news" disabled={edit} onClick={props.news}>
-                <Face large />
-                <span className="grow">
-                  <strong>다나 소식</strong>
-                  <small>
-                    {lastNews ? (
-                      <>
-                        {lastNews.important && <span className="tag">중요</span>} {lastNews.title}
-                      </>
-                    ) : (
-                      '운영팀 소식이 오는 방이에요'
-                    )}
-                  </small>
-                </span>
-                {notices.unread > 0 && (
-                  <span className="unread" aria-label={`안 읽은 소식 ${notices.unread}개`}>
-                    {notices.unread}
-                  </span>
+              <RoomRow
+                tile={<IconTile name="mega" />}
+                name="다나 소식"
+                testid="C7-news"
+                disabled={edit}
+                onClick={props.news}
+                at={lastNews?.starts_at ? String(lastNews.starts_at) : undefined}
+                unread={notices.unread}
+                unreadLabel={`안 읽은 소식 ${notices.unread}개`}
+              >
+                {lastNews ? (
+                  <>
+                    {lastNews.important && <em>중요</em>} {lastNews.title}
+                  </>
+                ) : (
+                  '운영팀 소식이 오는 방이에요'
                 )}
-              </button>
+              </RoomRow>
             ) : id === REPORT ? (
-              <button className="list-row grow" data-testid="C7-report" disabled={edit} onClick={props.report}>
-                <ReportFace large />
-                <span className="grow">
-                  <strong>오류 접수</strong>
-                  <small>
-                    {report.latest
-                      ? [statusWord(report.latest), report.latest.ref_no].filter(Boolean).join(' · ')
-                      : '이상한 곳을 사진과 함께 알려 주세요'}
-                  </small>
-                </span>
-                {report.unread > 0 && (
-                  <span className="unread" aria-label={`안 읽은 답 ${report.unread}개`}>
-                    {report.unread}
-                  </span>
-                )}
-              </button>
+              <RoomRow
+                tile={<IconTile name="help" />}
+                name="오류 접수"
+                testid="C7-report"
+                disabled={edit}
+                onClick={props.report}
+                at={report.latest?.updated_at}
+                unread={report.unread}
+                unreadLabel={`안 읽은 답 ${report.unread}개`}
+              >
+                {report.latest
+                  ? [statusWord(report.latest), report.latest.ref_no].filter(Boolean).join(' · ')
+                  : '이상한 곳을 사진과 함께 알려 주세요'}
+              </RoomRow>
             ) : id === FAMILY ? (
-              <button className="list-row grow" onClick={props.family} disabled={edit}>
-                <span className="family-face" aria-hidden>
-                  <CIcon name="family" className="cic-34" />
-                </span>
-                <span className="grow">
-                  <strong>우리 가족</strong>
-                  <small>
-                    <LastLine
-                      rooms={app.persons.map((x) => String(x.id))}
-                      kind="family"
-                      fallback="가족 소식과 응원이 이 방에 모여요"
-                    />
-                  </small>
-                </span>
-                <Unread rooms={app.persons.map((x) => ({ person: String(x.id), kind: 'family' }))} />
-              </button>
+              <FamilyRow disabled={edit} onClick={props.family} />
             ) : p ? (
-              <button
-                className="list-row grow"
+              <PersonRow
+                person={String(p.id)}
+                name={roomName({ person: String(p.id), me: app.me, persons: app.persons, links })}
                 disabled={edit}
                 onClick={() => {
                   app.setPerson(String(p.id))
                   props.open(String(p.id))
                 }}
-              >
-                <Face large />
-                <span className="grow">
-                  <strong>{roomName({ person: String(p.id), me: app.me, persons: app.persons, links })}</strong>
-                  <small>
-                    <RoomSummary person={String(p.id)} />
-                  </small>
-                </span>
-                <Unread rooms={[{ person: String(p.id) }]} />
-              </button>
+              />
             ) : null
           if (!row) return null
           if (!edit) return <div key={id}>{row}</div>
@@ -217,65 +190,143 @@ export function ChatList(props: {
   )
 }
 
+/** C7 한 줄(68px): 칸 48 · 이름과 마지막 일 · 오른쪽 위 때, 아래 안 읽은 수 */
+function RoomRow(props: {
+  tile: ReactNode
+  name: string
+  children: ReactNode
+  at?: string
+  unread: number
+  unreadLabel: string
+  testid?: string
+  disabled?: boolean
+  onClick?: () => void
+}) {
+  const when = shortWhen(props.at, todayIso())
+  return (
+    <button className="list-row grow" data-testid={props.testid} disabled={props.disabled} onClick={props.onClick}>
+      {props.tile}
+      <span className="grow">
+        <strong>{props.name}</strong>
+        <small>{props.children}</small>
+      </span>
+      <span className="room-end">
+        {when && <time>{when}</time>}
+        {props.unread > 0 && (
+          <span className="unread" aria-label={props.unreadLabel}>
+            {props.unread > 99 ? '99+' : props.unread}
+          </span>
+        )}
+      </span>
+    </button>
+  )
+}
+
+type Last = { text: string; at?: string }
+
+/** 환자마다 방 한 줄 */
+function PersonRow(props: { person: string; name: string; disabled: boolean; onClick: () => void }) {
+  const last = useRoomLast(props.person)
+  const unread = useUnread([{ person: props.person }])
+  return (
+    <RoomRow
+      tile={
+        <span className="ic-tile is-face">
+          <Face large />
+        </span>
+      }
+      name={props.name}
+      at={last?.at}
+      unread={unread}
+      unreadLabel={`안 읽은 말 ${unread}개`}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {last?.text ?? '대화방 열기'}
+    </RoomRow>
+  )
+}
+
+/** '우리 가족'(C8, MVP 목록에서는 숨김) */
+function FamilyRow(props: { disabled: boolean; onClick: () => void }) {
+  const { persons } = useApp()
+  const last = useLastLine(
+    persons.map((x) => String(x.id)),
+    'family',
+  )
+  const unread = useUnread(persons.map((x) => ({ person: String(x.id), kind: 'family' })))
+  return (
+    <RoomRow
+      tile={<IconTile name="family" />}
+      name="우리 가족"
+      at={last?.at}
+      unread={unread}
+      unreadLabel={`안 읽은 말 ${unread}개`}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {last?.text ?? '가족 소식과 응원이 이 방에 모여요'}
+    </RoomRow>
+  )
+}
+
 /**
- * C7 방 한 줄 요약(B4 v4.5): 그 방의 마지막 일 — 마지막 말('먹었어요 · 8:41'처럼 약 답도 포함).
+ * C7 방 한 줄 요약(B4 v4.5): 그 방의 마지막 일 — 마지막 말(약 답도 포함)과 그때.
  * 오늘 아무 일이 없으면 오늘 약 수(W6), 약이 없으면 '오늘 먹을 약 없음'
  */
-function RoomSummary(props: { person: string }) {
+function useRoomLast(person: string): Last | null {
   const { store, tick, me } = useApp()
-  const [line, setLine] = useState<string | null>(null)
+  const [line, setLine] = useState<Last | null>(null)
   useEffect(() => {
     let live = true
     void (async () => {
-      const doses = joinDoses(await store.doses(todayIso(), props.person))
-      const msg = await lastTalk(store, props.person, me)
-      const taken = (await store.select('dose_occurrence', { person_id: props.person }, 'taken_at desc', 5)).find(
+      const doses = joinDoses(await store.doses(todayIso(), person))
+      const msg = await lastTalk(store, person, me)
+      const taken = (await store.select('dose_occurrence', { person_id: person }, 'taken_at desc', 5)).find(
         (o) => o.status === 'taken' && o.taken_at,
       )
       const msgAt = msg ? String(msg.created_at ?? '') : ''
-      const out =
+      const out: Last =
         taken && (!msgAt || String(taken.taken_at) >= msgAt)
-          ? `먹었어요 · ${hhmm(String(taken.taken_at))}`
+          ? { text: '먹었어요', at: String(taken.taken_at) }
           : msg
-            ? newsTitle(msg.body)
-            : doses.length
-              ? `오늘 약 ${countDone(doses)}`
-              : '오늘 먹을 약 없음'
+            ? { text: newsTitle(msg.body), at: msgAt }
+            : { text: doses.length ? `오늘 약 ${countDone(doses)}` : '오늘 먹을 약 없음' }
       if (live) setLine(out)
     })().catch(() => undefined)
     return () => {
       live = false
     }
-  }, [store, props.person, me, tick])
-  return <>{line ?? '대화방 열기'}</>
+  }, [store, person, me, tick])
+  return line
 }
 
-/** 우리 가족 방 마지막 말(없으면 안내 글) */
-function LastLine(props: { rooms: string[]; kind: string; fallback: string }) {
+/** 여러 방에서 가장 늦은 말 */
+function useLastLine(rooms: string[], kind: string): Last | null {
   const { store, tick } = useApp()
-  const [line, setLine] = useState('')
-  const key = props.rooms.join(',')
+  const [line, setLine] = useState<Last | null>(null)
+  const key = rooms.join(',')
   useEffect(() => {
     let live = true
     void (async () => {
-      let best: { at: string; body: string } | null = null
-      for (const person of props.rooms) {
-        const room = (await store.select('chat_room', { person_id: person, kind: props.kind }))[0]
+      let best: { at: string; text: string } | null = null
+      for (const person of rooms) {
+        const room = (await store.select('chat_room', { person_id: person, kind }))[0]
         if (!room) continue
         const m = (await store.select('chat_message', { room_id: room.id }, 'created_at desc', 5)).find(
           (x) => !isMediaNote(x) && !isPainCheck(x),
         )
         if (m?.body && (!best || String(m.created_at) > best.at))
-          best = { at: String(m.created_at), body: newsTitle(m.body) }
+          best = { at: String(m.created_at), text: newsTitle(m.body) }
       }
-      if (live) setLine(best?.body ?? '')
+      if (live) setLine(best)
     })().catch(() => undefined)
     return () => {
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, tick, key, props.kind])
-  return <>{line || props.fallback}</>
+  }, [store, tick, key, kind])
+  return line
 }
 
 /** C7 당겨서 새로 받기(F6): 목록 맨 위에서 아래로 80px 넘게 끌면 */
@@ -301,14 +352,14 @@ function usePull(refresh: () => Promise<boolean>) {
 }
 
 /** C7 안 읽은 수 동그라미(12/5 결정). 0이면 안 보임. kind가 없으면 그 사람 대화방 전체(응원 포함) */
-function Unread(props: { rooms: { person: string; kind?: string }[] }) {
+function useUnread(rooms: { person: string; kind?: string }[]): number {
   const { store, tick, me } = useApp()
   const [n, setN] = useState(0)
-  const key = JSON.stringify(props.rooms)
+  const key = JSON.stringify(rooms)
   useEffect(() => {
     let live = true
     Promise.all(
-      props.rooms.map(async (r) => {
+      rooms.map(async (r) => {
         if (!r.kind) return unreadOf(store, r.person, me)
         const room = (await store.select('chat_room', { person_id: r.person, kind: r.kind }))[0]
         return unreadIn(store, room?.id, me)
@@ -321,10 +372,5 @@ function Unread(props: { rooms: { person: string; kind?: string }[] }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, tick, me, key])
-  if (!n) return null
-  return (
-    <span className="unread" aria-label={`안 읽은 말 ${n}개`}>
-      {n > 99 ? '99+' : n}
-    </span>
-  )
+  return n
 }

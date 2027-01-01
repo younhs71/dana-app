@@ -382,16 +382,16 @@
   background: var(--bg-sunken);
 }
 .lv1 {
-  background: var(--accent-soft);
+  background: var(--heat-1);
 }
 .lv2 {
-  background: var(--accent-fill);
+  background: var(--heat-2);
 }
 .lv3 {
-  background: var(--accent-line);
+  background: var(--heat-3);
 }
 .lv4 {
-  background: var(--accent);
+  background: var(--heat-4);
 }
 .r2-when .lv3 small,
 .r2-when .lv4 small {

@@ -333,6 +333,15 @@ def test_unread_counts(idn):  # noqa: ANN001, F811
     _room(a)
     assert unread(a) == 0
 
+    def last(p) -> str | None:  # noqa: ANN001
+        return call(p, "GET", f"{CM}/groups").json()["groups"][0]["mine"]["last_at"]
+
+    # 대화 목록 오른쪽 시각: 내 말이든 남의 말이든 마지막 말의 때
+    at = last(a)
+    assert at and at == last(b)
+    _said(a, "셋")
+    assert last(b) > at
+
 
 @pytest.mark.scenario("UT-CMG2-01")
 def test_everyone_room_is_never_split(idn):  # noqa: ANN001, F811

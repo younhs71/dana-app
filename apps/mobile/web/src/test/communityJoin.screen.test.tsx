@@ -21,24 +21,21 @@ afterEach(() => {
 describe('대화 목록 · 내 병 모임', () => {
   it('UT-C7c-01: 모두의 방이 맨 위, 내 묶음의 환우 모임과 환우 가족 모임', async () => {
     await start({ how: 'patient', conds: COND })
-    expect(names('C7c')).toEqual([
-      '다나 모두의 방',
-      '암 · 혈액 환우 모임',
-      '암 · 혈액 환우 가족 모임',
-      '다른 모임 찾기',
-    ])
+    expect(names('C7c')).toEqual(['다나 모두의 방', '암 · 혈액 환우 모임', '암 · 혈액 환우 가족 모임'])
+    // 희성님 1/1: '다른 모임 찾기' 줄은 묶음 이름 오른쪽 글 단추로
+    expect(id('C7c-find').textContent).toBe('모임 찾기 ›')
     expect(row('C7c-group', '환우 모임').textContent).toContain('[병 이름 11]')
   })
   it('UT-C7c-02: 보호자 폰에는 환우 가족 모임만', async () => {
     await start({ conds: COND, kids: 1 })
-    expect(names('C7c')).toEqual(['다나 모두의 방', '암 · 혈액 환우 가족 모임', '다른 모임 찾기'])
+    expect(names('C7c')).toEqual(['다나 모두의 방', '암 · 혈액 환우 가족 모임'])
   })
   it('UT-C7c-03: 추천은 세 개까지, 같은 묶음은 한 번만', async () => {
     await start({
       how: 'patient',
       conds: [...COND, ['demo-12', '[병 이름 12]'], ['demo-23', '[병 이름 23]'], ['demo-43', '[병 이름 43]']],
     })
-    const seen = names('C7c').slice(1, -1)
+    const seen = names('C7c').slice(1)
     expect(seen).toHaveLength(3)
     expect(new Set(seen).size).toBe(3)
   })
@@ -70,7 +67,7 @@ describe('대화 목록 · 내 병 모임', () => {
   })
   it('UT-C7ct-01: 14~19살에게는 또래 모임만', async () => {
     await start({ how: 'teen', conds: [['demo-60', '[병 이름 60]']], born: new Date().getFullYear() - 15 })
-    expect(names('C7ct')).toEqual(['다나 또래 방', '소아암 · 혈액 또래 모임', '다른 모임 찾기'])
+    expect(names('C7ct')).toEqual(['다나 또래 방', '소아암 · 혈액 또래 모임'])
     expect(has(/환우/)).toBe(false)
   })
   it('안 읽은 수는 줄과 아래 탭 숫자에 더한다. 연결이 없으면 다시 해 보기', async () => {

@@ -191,7 +191,8 @@
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: 14px var(--gutter);
+  min-height: 68px;
+  padding: var(--s-2) var(--gutter);
   border: 0;
   border-bottom: 1px solid var(--line-soft);
   background: var(--surface);
@@ -235,15 +236,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.cm-count {
-  flex: none;
-  padding: 2px var(--s-2);
-  border-radius: var(--r-xs);
-  background: var(--line-soft);
-  color: var(--text-sub);
-  font-size: var(--t-xs);
-  font-weight: var(--w-heavy);
 }
 .cm-go {
   flex: none;
@@ -970,11 +962,27 @@ button.cm-search {
 
 /* ---------- 대화 목록의 모임 묶음(C7c) · 모임 찾기 ---------- */
 .cm-list-head {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-tap);
+  padding-left: var(--gutter);
+}
+.cm-list-head h2 {
+  flex: 1;
   margin: 0;
-  padding: var(--s-3) var(--gutter) 6px;
   font-size: var(--t-cap);
   font-weight: var(--w-heavy);
   color: var(--text-sub);
+}
+.cm-list-head button {
+  min-height: var(--h-tap);
+  padding: 0 var(--gutter);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-cap);
+  font-weight: var(--w-heavy);
 }
 .cm-list-note {
   display: flex;

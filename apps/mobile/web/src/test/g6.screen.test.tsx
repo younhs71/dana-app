@@ -54,13 +54,15 @@ describe('G6 홈', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
-  it('보호자 홈: 진한 첫 카드 하나 · 오늘 카드(빠른 칸 없음), 약 물음 카드는 홈에 없음', async () => {
+  it('보호자 홈: 첫 카드 하나(다음 약) · 오늘 아픈 곳 · 오늘 약(빠른 칸 없음), 약 물음 카드는 홈에 없음', async () => {
     const { ctx, me, kid } = await family()
     await med(ctx, kid, '23:59')
     renderWith(home(), ctx, me, kid)
     await settle()
     expect(screen.getAllByTestId('H1-first')).toHaveLength(1)
-    expect(screen.getByTestId('H1-first').textContent).toMatch(/약 0\/1 · 아픈 곳 0번/)
+    expect(screen.getByTestId('H1-first').textContent).toMatch(/^하늘 · 다음 약 · .*23:59.*오늘 약 0\/1$/)
+    expect(screen.queryByTestId('H1-took')).toBeNull() // 답은 본인 폰 · 대화방에서
+    expect(screen.getByTestId('H1-pain').textContent).toContain('오늘 아픈 곳 0번')
     expect(document.querySelectorAll('.quick4 .q4')).toHaveLength(0) // B6: 빠른 버튼 4개 삭제
     expect(screen.queryByTestId('H1-q-phone')).toBeNull()
     expect(screen.getByTestId('H1-today').textContent).toContain('하늘 방 ›')
