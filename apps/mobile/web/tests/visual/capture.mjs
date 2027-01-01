@@ -357,7 +357,7 @@ await branch('OP11g', async () => {
 await branch('F2·F2g·F2c', async () => {
   await toList()
   await click('더보기', true)
-  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자)'
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('F2-agree-share').click()
   await shot('F2')
@@ -387,14 +387,14 @@ await branch('OF1a', async () => {
 await branch('X7Lw', async () => {
   await toList('&invite=wait')
   await click('더보기', true)
-  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자)'
   await page.getByTestId('X7L-cancel').waitFor()
   await shot('X7Lw')
 })
 await branch('AC1f', async () => {
   await toList('&account=off')
   await click('더보기', true)
-  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족 · 연결 관리'
+  await page.getByTestId('X1-family').click() // B4 v4.72 더보기 '가족(보호자)'
   await page.waitForTimeout(200)
   await page.getByTestId('X7L-invite').click()
   await page.getByTestId('AC1-agree').click()
@@ -1014,7 +1014,7 @@ await branch('X15', async () => {
 })
 await branch('X7L·X3m', async () => {
   // 명세 v4.24 X7L 연결 관리(X3 합침) · v4.21 '새 폰 연결해 주기'(M2) — 가족 폰이 만드는 10분 번호
-  // B4 v4.72: 연결 관리는 더보기 '가족 · 연결 관리'에서 연다
+  // B4 v4.72: 연결 관리는 더보기 '가족(보호자)'에서 연다
   await tid('X1-family')
   await page.waitForTimeout(300)
   await shot('X7L')

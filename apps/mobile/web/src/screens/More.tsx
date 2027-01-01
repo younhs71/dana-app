@@ -5,13 +5,13 @@ import { PersonChips } from './PersonChips'
 import { keepLabel } from './ChatKeep'
 import { useNotices } from './News'
 import { ProfileFace, ProfileMoreButton, useProfileFacts, type ProfileFacts } from './Profile'
-import { CIcon, IconTile, type ColorIconName } from '../ui/colorIcons'
+import { CIcon, type ColorIconName } from '../ui/colorIcons'
 import { phoneWords } from '../ui/phoneWords'
 
 function MoreIcon(props: { d: ColorIconName }) {
   return <Badge color={props.d} />
 }
-/** X1 더보기(희성님 1/1 확정): 프로필 카드 · 자주 쓰는 것 두 칸 여섯 개 · 설정과 도움 줄 목록 */
+/** X1 더보기(희성님 1/1 15:31 확정): 프로필 카드 · 묶음 네 개(기록과 진료 · 약과 알림 · 가족 · 앱)의 한 줄 목록 */
 export function More(props: {
   tab: (t: Tab) => void
   /** X7p 프로필(명세 v4.24) */
@@ -23,8 +23,6 @@ export function More(props: {
   invite: () => void
   /** 급할 때 걸 번호(X7a) */
   phones?: () => void
-  /** 가족 초대(바로 초대 화면) */
-  addFamily?: () => void
   visit: () => void
   alarm: () => void
   info: () => void
@@ -53,7 +51,33 @@ export function More(props: {
         unread={news.unread}
       />
     )
-  const list: RowItem[] = [
+  const records: RowItem[] = [
+    { icon: 'chart', title: '지난 기록', go: props.records },
+    { icon: 'clipboard', title: '진료 관리', go: props.visit },
+    { icon: 'pin', title: '아픈 곳 목록', go: props.places },
+  ]
+  const meds: RowItem[] = [
+    { icon: D.clock, title: '약 먹는 시간', go: props.lifeTime },
+    { icon: D.bell, title: '알림', go: props.alarm },
+  ]
+  const family: RowItem[] = [
+    {
+      icon: D.people,
+      title: '가족(보호자)',
+      // 보호자 폰의 수는 챙기는 환자 수
+      value: facts
+        ? facts.count
+          ? `${facts.role === '보호자' ? '환자 ' : ''}${facts.count}명`
+          : '초대하기'
+        : undefined,
+      testid: 'X1-family',
+      go: props.invite,
+    },
+    ...(props.phones
+      ? [{ icon: 'call' as const, title: '급할 때 걸 번호', testid: 'X1-phones', go: props.phones }]
+      : []),
+  ]
+  const apps: RowItem[] = [
     { icon: D.text, title: '화면과 잠금', go: props.display },
     // X16 대화 보관 기간(B4)
     ...(props.chat
@@ -89,28 +113,14 @@ export function More(props: {
     ...(props.recommend ? [{ icon: D.share, title: '앱 추천하기', testid: 'X1-recommend', go: props.recommend }] : []),
     ...(props.appInfo ? [{ icon: D.pin, title: '앱 정보', testid: 'X1-appinfo', go: props.appInfo }] : []),
   ]
-  const family = facts ? (facts.count ? `관리 · ${facts.count}명` : '초대하기') : ''
   return (
     <Screen id="X1" title="더보기" tabs>
       <PersonChips />
-      {props.profile && facts && (
-        <ProfileCard facts={facts} open={props.profile} phones={props.phones} addFamily={props.addFamily} />
-      )}
-      <p className="section">자주 쓰는 것</p>
-      <div className="more-grid">
-        <MoreTile icon="chart" title="지난 기록" sub="하루 · 기간별" go={props.records} />
-        <MoreTile icon="clipboard" title="진료 관리" sub="일정 · 진료 카드" go={props.visit} />
-        <MoreTile icon="clock" title="약 먹는 시간" sub="아침 · 점심 · 저녁" go={props.lifeTime} />
-        <MoreTile icon="bell" title="알림" sub="소리 · 조용히" go={props.alarm} />
-        <MoreTile icon="family" title="가족 · 연결" sub={family} testid="X1-family" go={props.invite} />
-        <MoreTile icon="pin" title="아픈 곳 목록" sub="설정 · 중요 증상" go={props.places} />
-      </div>
-      <p className="section">설정과 도움</p>
-      <div className="more-list">
-        {list.map(({ title, ...row }) => (
-          <Line key={title} title={title} {...row} plain />
-        ))}
-      </div>
+      {props.profile && facts && <ProfileCard facts={facts} open={props.profile} />}
+      <MoreGroup title="기록과 진료" rows={records} />
+      <MoreGroup title="약과 알림" rows={meds} />
+      <MoreGroup title="가족" rows={family} />
+      <MoreGroup title="앱" rows={apps} />
       <Tabs on="X1" go={props.tab} />
     </Screen>
   )
@@ -118,8 +128,21 @@ export function More(props: {
 
 type RowItem = Omit<Parameters<typeof Line>[0], 'plain'>
 
-/** 맨 위 프로필 카드: 얼굴 · 이름 · 역할 → X7p, 아래 두 버튼 급할 때 걸 번호(X7a) · 가족 초대 */
-function ProfileCard(props: { facts: ProfileFacts; open: () => void; phones?: () => void; addFamily?: () => void }) {
+function MoreGroup(props: { title: string; rows: RowItem[] }) {
+  return (
+    <>
+      <p className="section">{props.title}</p>
+      <div className="more-list">
+        {props.rows.map(({ title, ...row }) => (
+          <Line key={title} title={title} {...row} plain />
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** 맨 위 프로필 카드: 얼굴 · 이름 · 역할 → X7p */
+function ProfileCard(props: { facts: ProfileFacts; open: () => void }) {
   const f = props.facts
   return (
     <section className="more-me" aria-label="나">
@@ -136,31 +159,7 @@ function ProfileCard(props: { facts: ProfileFacts; open: () => void; phones?: ()
           ›
         </span>
       </button>
-      {props.phones && props.addFamily && (
-        <div className="more-me-acts">
-          <button data-testid="X1-phones" onClick={props.phones}>
-            <CIcon name="call" />
-            급할 때 걸 번호
-          </button>
-          <button data-testid="X1-invite" onClick={props.addFamily}>
-            <CIcon name="personAdd" />
-            가족 초대
-          </button>
-        </div>
-      )}
     </section>
-  )
-}
-
-function MoreTile(props: { icon: ColorIconName; title: string; sub: string; testid?: string; go: () => void }) {
-  return (
-    <button className="more-tile" data-testid={props.testid} onClick={props.go}>
-      <IconTile name={props.icon} size="sm" />
-      <span className="grow">
-        <strong>{props.title}</strong>
-        <small>{props.sub}</small>
-      </span>
-    </button>
   )
 }
 
