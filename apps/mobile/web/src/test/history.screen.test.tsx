@@ -256,6 +256,60 @@ describe('주로 언제: 일별에도, 전체 탭은 한 줄(명세 v4.131)', ()
   })
 })
 
+describe('약이 빠졌거나 아팠던 날: 시간 역순', () => {
+  it('UT-HX-29: 아픈 기록(UTC)과 기록 없는 약(폰 시각)이 섞여도 늦은 시각부터', async () => {
+    const zone = process.env.TZ
+    process.env.TZ = 'Asia/Seoul'
+    try {
+      const { ctx, me } = await selfCtx()
+      const day = addDays(todayIso(), -1)
+      const b = newId()
+      await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '약', status: 'active' })
+      const med = newId()
+      await ctx.store.write('medication', { id: med, person_id: me, bundle_id: b, name: 'A약', amount: 1, unit: '정' })
+      for (const time of ['09:00', '22:00']) {
+        const sch = newId()
+        await ctx.store.write('dose_schedule', {
+          id: sch,
+          person_id: me,
+          bundle_id: b,
+          fixed_time: time,
+          starts_date: day,
+          ends_date: day,
+        })
+        await ctx.store.write('schedule_item', {
+          id: newId(),
+          person_id: me,
+          schedule_id: sch,
+          medication_id: med,
+          amount: 1,
+        })
+      }
+      for (const time of ['12:00', '23:30'])
+        await ctx.store.write('symptom_record', {
+          id: newId(),
+          person_id: me,
+          place_id: 'place-머리',
+          place_name: '머리',
+          local_date: day,
+          started_at: new Date(`${day}T${time}:00`).toISOString(),
+          severity: 3,
+          entered_by: me,
+        })
+      await open(ctx, me)
+      await click(screen.getByTestId('HX-tab-all'))
+      const more = screen.queryByText(/더 보기/)
+      if (more) await click(more)
+      const rights = [...document.querySelectorAll('.hx-list button')].map(
+        (e) => `${e.querySelector('.grow')!.textContent!.split(' · ')[0]} ${e.querySelector('small')!.textContent}`,
+      )
+      expect(rights).toEqual(['머리 밤 11:30', '밤 약 기록 없음', '머리 낮 12:00', '아침 약 기록 없음'])
+    } finally {
+      process.env.TZ = zone
+    }
+  })
+})
+
 describe('진료 한 장 X9', () => {
   it('UT-X9-HX: 한눈에(약 n/m회 · 아픈 횟수 · 날짜 나눔 띠)와 흐름 그림이 지난 기록과 같은 모양으로 보임', async () => {
     const { ctx, me } = await selfCtx()
