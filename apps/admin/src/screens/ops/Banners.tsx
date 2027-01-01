@@ -260,7 +260,7 @@ export function Banners({ go }: { go: (to: string) => void }) {
             · 다음 약이 1시간 안이거나 답할 물음이 열려 있으면 칸을 접음
             <br />· 저절로 넘기지 않음 · 손으로 넘김 · 닫기와 '7일 동안 보지 않기'
             <br />· 아이 · 어르신 화면에는 없음 · 못 받으면 칸째 숨김
-            <br />· 소식 방 주 1회에 세지 않음(알림 없음)
+            <br />· 공지 주 1회에 세지 않음(알림 없음)
             <br />· 대상 지정 · 예약 · 두 사람 승인 <span className="s-tier">P1</span> · 광고 배너{' '}
             <span className="s-tier">P2</span>
           </p>

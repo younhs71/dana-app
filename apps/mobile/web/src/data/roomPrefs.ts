@@ -2,7 +2,6 @@
 export const FAMILY = 'family'
 /** C8 우리 가족 방: MVP 목록에서 숨김(희성님 12/19 결정, 설계 v4.0 1.2) */
 export const SHOW_FAMILY = false
-export const NEWS = 'news'
 /** C13 오류 접수(스위치 report_room이 켜진 사람만) */
 export const REPORT = 'report'
 const ROOM_KEY = 'dana.rooms'
@@ -27,8 +26,8 @@ export function writeRoomPrefs(v: RoomPrefs) {
 }
 
 /** 목록에 있는 줄(숨긴 것 포함), 정한 순서대로 */
-export function listedRooms(persons: string[], news: boolean, prefs: RoomPrefs, report = false): string[] {
-  const ids = [...persons, ...(SHOW_FAMILY ? [FAMILY] : []), ...(news ? [NEWS] : []), ...(report ? [REPORT] : [])]
+export function listedRooms(persons: string[], prefs: RoomPrefs, report = false): string[] {
+  const ids = [...persons, ...(SHOW_FAMILY ? [FAMILY] : []), ...(report ? [REPORT] : [])]
   const rank = (id: string) => {
     const i = prefs.order.indexOf(id)
     return i >= 0 ? i : prefs.order.length + ids.indexOf(id)

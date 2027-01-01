@@ -60,7 +60,7 @@ GROUP_META: dict[str, tuple[str, str]] = {
     "no_symptom_day.entered_via": ("괜찮은 날 · 누가 적음", "대화방 '오늘 괜찮아요'"),
     "health_log.kind": ("건강 기록 · 종류", "몸 · 물 · 잠 기록"),
     "health_log.entered_via": ("건강 기록 · 누가 적음", "몸 · 물 · 잠 기록"),
-    "chat_room.kind": ("대화방 · 종류", "대화방 C · 다나 소식 C12"),
+    "chat_room.kind": ("대화방 · 종류", "대화방 C"),
     "chat_message.sender_kind": ("대화 · 보낸 쪽", "대화방 C"),
     "chat_message.kind": ("대화 · 말 종류", "대화방 C"),
     "chat_message.state": ("대화 · 물음 상태", "대화방 약 물음"),
@@ -241,7 +241,7 @@ _put("health_log.kind", [("body", "몸"), ("water", "물"), ("sleep", "잠")])
 _put("health_log.entered_via", _ENTERED[:3])
 _put(
     "chat_room.kind",
-    [("yeonami", "여남이 방"), ("family", "환자 · 보호자 방"), ("news", "다나 소식 방", "C12, 아이 폰 없음")],
+    [("yeonami", "여남이 방"), ("family", "환자 · 보호자 방"), ("news", "소식 방", "안 씀 · 공지는 더보기 › 공지 X17")],
 )
 _put(
     "chat_message.sender_kind",

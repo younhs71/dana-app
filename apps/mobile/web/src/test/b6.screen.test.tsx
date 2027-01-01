@@ -17,10 +17,10 @@ import { memoryPeople } from '../data/people'
 import { newId, todayIso } from '../data/store'
 import { Home } from '../screens/Home'
 import { More } from '../screens/More'
-import { ConsentFlow, NewsRoom, NoticeList, NoticeView } from '../screens/News'
+import { ConsentFlow, NoticeList, NoticeView } from '../screens/News'
 import { makeCtx, renderWith } from './render'
 
-/** B6 공지 · 다나 소식 방 · 홈 배너 · 다시 동의(화면명세 v4.8 X17 · X17a · C12 · H1 배너 · X14c). 예시 글은 지어낸 것 */
+/** B6 공지 · 홈 배너 · 다시 동의(화면명세 v4.8 X17 · X17a · H1 배너 · X14c). 예시 글은 지어낸 것 */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)))
 const byId = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement | null
 
@@ -121,24 +121,11 @@ describe('공지 화면', () => {
     fireEvent.click(byId('X17-demo-maint')!)
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'demo-maint' }))
   })
-  it('IT-V4-004N: X17a: 열면 읽음 · 다나 소식 방 보기', async () => {
-    const news = vi.fn()
-    renderWith(<NoticeView id="demo-maint" onBack={vi.fn()} news={news} />)
+  it('IT-V4-004N: X17a: 열면 읽음', async () => {
+    renderWith(<NoticeView id="demo-maint" onBack={vi.fn()} />)
     await settle()
     expect(screen.getByText('12월 20일 새벽 점검 안내')).toBeTruthy()
     expect((await loadNotices()).items.find((n) => n.id === 'demo-maint')?.read).toBe(true)
-    fireEvent.click(byId('X17a-news')!)
-    expect(news).toHaveBeenCalled()
-  })
-  it('IT-V4-004N: C12: 오래된 소식이 위 · 답장 칸 없음 · 지난 공지 · 앱 화면 링크는 해 볼게요', async () => {
-    const go = vi.fn()
-    const list = vi.fn()
-    renderWith(<NewsRoom onBack={vi.fn()} notice={vi.fn()} list={list} go={go} />)
-    await settle()
-    expect(screen.getByText('운영팀 소식 · 답장 없음')).toBeTruthy()
-    expect(document.querySelector('textarea, input')).toBeNull()
-    fireEvent.click(byId('C12-list')!)
-    expect(list).toHaveBeenCalled()
   })
   it('X1: 공지 줄에 새 글 수 알약', async () => {
     const { ctx, me } = await mom()

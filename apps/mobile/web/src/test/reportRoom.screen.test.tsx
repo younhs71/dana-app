@@ -55,8 +55,8 @@ afterEach(() => {
 })
 
 describe('C7 오류 접수 줄', () => {
-  const list = <ChatList tab={noop} open={noop} family={noop} news={noop} report={noop} />
-  it('UT-C13-01 스위치가 켜진 사람만 다나 소식 아래에, 최근 상태 · 번호와 안 읽은 수(탭 배지에도 더함)', async () => {
+  const list = <ChatList tab={noop} open={noop} family={noop} report={noop} />
+  it('UT-C13-01 스위치가 켜진 사람만 가족 방 아래에, 최근 상태 · 번호와 안 읽은 수(탭 배지에도 더함)', async () => {
     const s = memorySupport()
     setSupport(s)
     await s.create(bug('t1', '두 번 울려요'))
@@ -80,7 +80,6 @@ describe('C7 오류 접수 줄', () => {
     )
     await settle()
     expect(byId('C7-report')!.textContent).toMatch(/오류 접수고쳤어요 · R-\d{4}-01\d+:\d\d1$/)
-    expect(byId('C7-news')!.compareDocumentPosition(byId('C7-report')!) & 4).toBe(4)
     expect(byId('tab-unread')!.textContent).toBe('1')
   })
 })
