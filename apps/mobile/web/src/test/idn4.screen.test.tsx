@@ -417,7 +417,7 @@ describe('인트로: 받은 초대', () => {
 
 describe('인트로: 가족 부르기', () => {
   const toOP5a = async () => {
-    await intro('O03-patient', 'O03-next', 'OP1s-next')
+    await intro('O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next')
     await type('OP2-year', String(new Date().getFullYear() - 40))
     for (const id of ['OP2-chip-female', 'OP2-next', 'OP7-unknown', 'MN1-later']) await tap(id)
     await waitFor(() => expect(at()).toBe('OP5a'))
@@ -501,6 +501,7 @@ describe('인트로: 가족 부르기', () => {
       fireEvent.click(screen.getByText({ other: '다른 가족', child: '아이' }[who], { selector: 'b' })),
     )
     await tap('OGN-next')
+    await tap('OP1-chip-첫째')
     await tap('OP1-next')
     await type('OP2-year', String(new Date().getFullYear() - age))
     await tap('OP2-chip-female')

@@ -70,7 +70,7 @@ const intro = async (...ids: string[]) => {
 const kinds = async (ctx: Ctx, granted = true) =>
   (await ctx.store.select('consent', {})).filter((c) => c.granted === granted).map((c) => c.kind)
 async function toOP5a() {
-  await intro('O03-patient', 'O03-next', 'OP1s-next')
+  await intro('O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next')
   await type('OP2-year', String(new Date().getFullYear() - 40))
   for (const id of ['OP2-chip-female', 'OP2-next', 'OP7-unknown', 'MN1-later']) await tap(id)
   await waitFor(() => expect(at()).toBe('OP5a'))
@@ -400,7 +400,16 @@ describe('쓰던 기록 불러오기(O03g · O03r · O03b)', () => {
     await toO03g()
     for (const id of ['O03g-move', 'O03g-next', 'O03a-no-old', 'O03b-kid', 'O03b-next']) await tap(id)
     expect(at()).toBe('O03a')
-    for (const id of ['O03a-no-old', 'O03b-join', 'O03b-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    for (const id of [
+      'O03a-no-old',
+      'O03b-join',
+      'O03b-next',
+      'O03-patient',
+      'O03-next',
+      'OP1s-chip-첫째',
+      'OP1s-next',
+    ])
+      await tap(id)
     await type('OP2-year', String(new Date().getFullYear() - 40))
     await tap('OP2-chip-female')
     await tap('OP2-next')
