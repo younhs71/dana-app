@@ -96,9 +96,10 @@ describe('OP1 · OP2 나에 대해', () => {
     await tap('O03-next')
   }
 
-  it('UT-OP1-00: 처음 열면 첫 칩(하늘이)이 골라져 있다(화면명세 v4.6)', async () => {
+  it('UT-OP1-00: 처음 열면 첫 칩(할아버지)이 골라져 있고 칩은 여섯 호칭(화면명세 v4.139)', async () => {
     await toOP1()
-    expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('하늘이')
+    expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('할아버지')
+    for (const n of ['할아버지', '할머니', '아빠', '엄마', '첫째', '둘째']) expect(screen.getByText(n)).toBeTruthy()
     expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(false)
   })
 

@@ -387,3 +387,10 @@
   color: var(--text-sub);
   font-size: var(--t-xs);
 }
+
+/* 좁은 화면(가이드 v2.2 11-7): × 누르는 자리가 화면 밖으로 나가지 않게 */
+@media (max-width: 343px) {
+  .att-x::after {
+    inset: -10px -8px;
+  }
+}

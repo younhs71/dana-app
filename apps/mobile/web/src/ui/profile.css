@@ -147,6 +147,7 @@
   font-size: var(--t-sm);
   font-weight: var(--w-reg);
   line-height: 1.5;
+  white-space: normal; /* 좁은 화면에서 상자 밖으로 나가지 않게 */
 }
 /* 더보기 머리 줄 오른쪽 끝 '내 정보' 알약(B4 v4.26 X1-B) */
 .pf-pill {

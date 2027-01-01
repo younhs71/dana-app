@@ -130,6 +130,18 @@ export function DayBand(props: { pain: number; none: number; blank: number; note
   )
 }
 
+/** '11~14시'. 좁은 화면에서는 ~ 뒤에서 두 줄(가이드 v2.2 11-7) */
+const HourRange = ({ v }: { v: string }) => {
+  const at = v.indexOf('~') + 1
+  return (
+    <small className="hours">
+      {v.slice(0, at)}
+      <wbr />
+      {v.slice(at)}
+    </small>
+  )
+}
+
 /** 한눈에(전체 탭 · X9): 약 큰 숫자 + 아픈 횟수 비교 큰 숫자 + 날짜 나눔 띠 */
 export function GlanceAll(props: {
   dose: { taken: number; total: number; missing: number } | null
@@ -625,7 +637,7 @@ export function PeriodView(props: {
               <div key={l}>
                 <b className={`lv${when[i] ? lv(Math.ceil((when[i] / whenMax) * 4)) : 0}`}>{when[i] || ''}</b>
                 <small>{l}</small>
-                <small>{WHEN_HOURS[i]}</small>
+                <HourRange v={WHEN_HOURS[i]} />
               </div>
             ))}
           </section>
@@ -977,7 +989,7 @@ export function SheetGlance(props: {
               <div key={l}>
                 <b className={`lv${when[i] ? Math.max(1, Math.ceil((when[i] / whenMax) * 4)) : 0}`}>{when[i] || ''}</b>
                 <small>{l}</small>
-                <small>{WHEN_HOURS[i]}</small>
+                <HourRange v={WHEN_HOURS[i]} />
               </div>
             ))}
           </section>
