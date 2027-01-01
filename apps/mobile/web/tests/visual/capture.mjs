@@ -1112,8 +1112,8 @@ await page.evaluate(async () => {
   app.bump()
 })
 await page.waitForTimeout(300)
-// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · C12 · X14c ──
-await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
+// ── 본인 홈 · 공지(B6) — 나 탭: H1 배너 · H5 달력, 더보기 › 공지 X17 · X17a · X14c ──
+await branch('H1s·H5·X17·X17a·X14c', async () => {
   const chip = (name) => page.getByRole('tab', { name, exact: true }).click({ timeout: 5000 })
   await click('홈', true)
   // 엄마(본인)에게 약 하나(점심 12:30)를 적어 둔다: 오늘 약 카드 · 다음 약 · 배너 칸이 와이어프레임과 같은 모양으로 뜨게
@@ -1151,10 +1151,7 @@ await branch('H1s·H5·X17·X17a·C12·X14c', async () => {
   await tid('X17-demo-maint')
   await page.waitForTimeout(300)
   await shot('X17a')
-  await tid('X17a-news')
-  await page.waitForTimeout(300)
-  await shot('C12')
-  await tid('C12-list')
+  await click('뒤로')
   await tid('X17-demo-policy')
   await page.waitForTimeout(300)
   await shot('X14c')

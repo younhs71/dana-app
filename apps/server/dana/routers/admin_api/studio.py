@@ -8,7 +8,7 @@ P0는 조회와 시험 가구에서 실제로 돌려 보기까지다(편집 · �
 - POST /studio/scenarios/{code}/test-run  시험 가구에 실제로 한 번 보냄(사건 studio:… 으로 따라감)
 - POST /studio/retest/sc10          ①-4: 오늘 남은 약 회차에 열린 물음을 열어
                                     '보호자 대신 적기 → SC10'을 양쪽 폰에서 시험
-- GET  /studio/campaigns            S4: 다나 소식 방으로 가는 공지(조회 · 읽음 수 · 규칙 점검)
+- GET  /studio/campaigns            S4: 공지(조회 · 읽음 수 · 규칙 점검)
 기록 내용(말풍선 본문 · 이름 · 약 · 아픈 곳)은 내보내지 않는다. 시나리오 제목은 정의 문구의 짧은 이름이다.
 """
 
@@ -257,7 +257,7 @@ POLICY = [
     "약 알림 빼고 먼저 거는 말 하루 3개",
     "조용한 시간 22~07시는 쌓기만(중요 증상만 예외)",
     "같은 일은 한 번만 · 답하면 닫힘",
-    "다나 소식 방 글은 공지 포함 주 1회",
+    "공지는 주 1회",
 ]
 QUIET = (22, 7)
 TEST_VARS = {
@@ -471,7 +471,7 @@ def _item(m, lane: str, tz: ZoneInfo, titles: dict[str, str]) -> dict | None:
     elif key.startswith("dose:"):
         grade, title = "B", "약 물음(열린 물음)"
     elif m.kind == "news":
-        grade, title = "F", "다나 소식"
+        grade, title = "F", "소식"
     else:
         grade, title = "C", "여남이 말"
     if key.startswith("studio:"):

@@ -221,18 +221,16 @@ await click('뒤로')
 await click('앱 추천하기')
 await scan('X15')
 await click('뒤로')
-// B6 공지 · 다나 소식 방 · 바뀐 약관 다시 동의
+// B6 공지 · 바뀐 약관 다시 동의
 await tid('X1-notices')
 await scan('X17')
 await tid('X17-demo-maint')
 await scan('X17a')
-await tid('X17a-news')
-await scan('C12')
-await tid('C12-list')
+await click('뒤로')
 await tid('X17-demo-policy')
 await scan('X14c')
 await click('나중에 할게요')
-for (let i = 0; i < 4; i++) await click('뒤로') // 공지 목록 → 소식 방 → 공지 보기 → 공지 목록 → 더보기
+await click('뒤로') // 공지 목록 → 더보기
 await click('진료')
 await scan('X2')
 await click('+ 진료 일정 더하기')

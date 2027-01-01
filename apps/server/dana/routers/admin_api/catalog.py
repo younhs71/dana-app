@@ -228,7 +228,14 @@ SETTING_ROWS: dict[str, tuple[str, str, str, str, str, str, tuple[str, ...]]] = 
         "no",
         "normal",
         "server",
-        ("banner_hide_days", "app_notice_hide_days", "consent_defer_days", "family_phone_max", "med_days_check_over"),
+        (
+            "banner_hide_days",
+            "app_notice_hide_days",
+            "notice_line_days",
+            "consent_defer_days",
+            "family_phone_max",
+            "med_days_check_over",
+        ),
     ),
     "account": (
         "계정 연결(Google · 카카오)",
@@ -298,6 +305,7 @@ def _setting_value(db: Session, key: str) -> str:
         ),
         "app_limits": (
             f"배너 {kv('banner_hide_days')}일 · 새 앱 안내 {kv('app_notice_hide_days')}일"
+            f" · 공지 한 줄 {kv('notice_line_days')}일"
             f" · 미루기 {kv('consent_defer_days')}일"
             f" · 가족 폰 {kv('family_phone_max')}개"
             f" · 투약일수 {kv('med_days_check_over')}일 초과 확인"

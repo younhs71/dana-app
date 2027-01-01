@@ -37,8 +37,8 @@ import { EmergencyPhones } from './screens/Phones'
 import { MyFace } from './screens/MyFace'
 import { setPhotosApi } from './data/photos'
 import { AppInfo, LegalView, Recommend, UpdateRequired } from './screens/AppInfo'
-import { ConsentFlow, NewsRoom, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
-import { setNoticesApi, type NoticeItem } from './data/notices'
+import { ConsentFlow, NoticeList, NoticeView, ReconsentRoute, usePendingDoc } from './screens/News'
+import { markNoticeRead, setNoticesApi, type NoticeItem } from './data/notices'
 import { setDocsApi, type DocKind } from './data/legal'
 import { withWriteFaults } from './data/testFaults'
 import { noteSettings } from './data/settings'
@@ -147,7 +147,7 @@ type Route =
   | { name: 'phrases'; kind: PhraseKind }
   | { name: 'visitEdit'; visit: string | null; memo?: boolean }
   | { name: 'visitSheet'; visit?: string | null }
-  | { name: 'help' | 'notices' | 'news' | 'reconsent' | 'report' }
+  | { name: 'help' | 'notices' | 'reconsent' | 'report' }
   | { name: 'notice'; id: string }
   | { name: 'faq'; query?: string }
   | { name: 'faqItem'; id: string }
@@ -357,7 +357,17 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
     else if (link.startsWith('notice:')) open({ name: 'notice', id: link.slice(7) })
     else open({ name: 'notices' })
   }
-  const openNotice = (n: NoticeItem) => (n.link ? openLink(n.link) : open({ name: 'notice', id: n.id }))
+  const openNotice = (n: NoticeItem) => {
+    if (!n.link) return open({ name: 'notice', id: n.id })
+    // 다른 화면으로 바로 가는 공지는 공지 보기(X17a)를 거치지 않으므로 여기서 읽음으로
+    void markNoticeRead(n.id)
+    openLink(n.link)
+  }
+  // 홈 · 대화 목록의 공지 한 줄: 더보기 › 공지 위에 연다(뒤로 → 공지 목록)
+  const fromLine = (n: NoticeItem) => {
+    open({ name: 'notices' })
+    openNotice(n)
+  }
   // IDN-4: 받은 초대(OGA) · 보낸 초대의 마지막 확인(ACK). 적던 것을 덮지 않게 탭 화면에서만, 알림을 눌러 온 대화방에서는 한 번
   useLeaveLock(Boolean(lockOcc) || Boolean(still))
   const [moveAsk, closeMoveAsk] = useMoveAsk()
@@ -383,7 +393,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
           .catch(() => undefined)
       return
     }
-    if (to === 'news') return setStack([...CHAT, { name: 'news' }])
+    if (to === 'news') return setStack([{ tab: 'X1' }, { name: 'notices' }])
     // D-1226-23: 밤 정리 알림 → 환자 폰은 내 밤 정리(S8), 보호자 폰은 챙기는 사람의 밤 정리(S8g). 뒤로 → 그 방 → 대화 목록
     if (to === 'night') {
       const whose = app.guardianPhone ? app.persons[0]?.id : app.me
@@ -562,9 +572,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
         case 'notices':
           return <NoticeList onBack={back} open={openNotice} />
         case 'notice':
-          return <NoticeView id={route.id} onBack={back} news={() => open({ name: 'news' })} />
-        case 'news':
-          return <NewsRoom onBack={back} notice={openNotice} list={() => open({ name: 'notices' })} go={openNotice} />
+          return <NoticeView id={route.id} onBack={back} />
         case 'reconsent':
           return <ReconsentRoute onBack={back} />
         case 'appInfo':
@@ -811,7 +819,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             family={() => open({ name: 'family' })}
             register={register}
             settings={() => open({ name: 'chatKeep' })}
-            news={() => open({ name: 'news' })}
+            notice={fromLine}
             report={() => open({ name: 'report' })}
             community={communityOn() ? (page) => open({ name: 'cm', page }) : undefined}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
@@ -827,6 +835,7 @@ function AdultShell(props: { firstTime: boolean; after?: AfterIntro; link?: stri
             sheet={(visit) => open({ name: 'visitSheet', visit })}
             openTimer={(record) => open({ name: 'timer', record })}
             openLink={openLink}
+            notice={fromLine}
             places={() => open({ name: 'places' })}
             phrases={() => open({ name: 'phrases', kind: 'cheer' })}
             consent={(who) => open({ name: 'info', who, focus: 'consent' })}
