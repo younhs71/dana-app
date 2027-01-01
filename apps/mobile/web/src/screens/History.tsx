@@ -3,7 +3,7 @@ import { useApp, useRows } from '../app/context'
 import { josa } from '../app/josa'
 import { lastedText } from '../data/lasted'
 import { joinDoses } from '../data/twins'
-import { addDays, hhmm, isWord3, monthDay, notYet, sayTime, sev, WORD3 } from '../app/time'
+import { addDays, hhmm, isWord3, localToDate, monthDay, notYet, sayTime, sev, WORD3 } from '../app/time'
 import { now as nowMs } from '../app/clock'
 import type { Row } from '../bridge/core'
 import { todayIso } from '../data/store'
@@ -498,7 +498,8 @@ export function PeriodView(props: {
     ...recs.map((r) => ({
       key: `p${String(r.id)}`,
       date: String(r.local_date),
-      at: String(r.started_at ?? ''),
+      // 아픈 기록의 started_at은 UTC(Z), 약 시각은 폰 시각이라 글자가 아니라 때(ms)로 견준다
+      at: Date.parse(String(r.started_at ?? '')) || 0,
       pain: true,
       label: `${String(r.place_name)} · ${sev(r)}`,
       right: sayTime(String(r.started_at)),
@@ -507,13 +508,13 @@ export function PeriodView(props: {
       d.missing.map((x) => ({
         key: `m${x.id}`,
         date: d.date,
-        at: `${d.date}T${x.time}`,
+        at: localToDate(`${d.date}T${x.time.padStart(5, '0')}`).getTime(),
         pain: false,
         label: x.name,
         right: '기록 없음',
       })),
     ),
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at))
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at)
   const mixedDays = new Set(mixed.map((x) => x.date)).size
   const missing = (doses ?? []).flatMap((d) => d.missing.map((x) => ({ ...x, date: d.date }))).reverse()
   const sorted = sortRecs(recs, long ? sort : 'date')
