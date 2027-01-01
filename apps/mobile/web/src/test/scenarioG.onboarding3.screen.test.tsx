@@ -36,7 +36,8 @@ const withInv = (over: Partial<Invites>): Invites => ({ ...offlineInvites, ...ov
 /** 환자 본인 길로 OP5a(동의)까지 */
 async function toOP5a(ctx = makeCtx(), opts: { cond?: boolean; meds?: boolean } = {}) {
   renderWith(<Onboarding onDone={vi.fn()} />, ctx)
-  for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+  for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+    await tap(id)
   await type('OP2-year', String(Y - 40))
   await tap('OP2-chip-female')
   await tap('OP2-next')
@@ -61,6 +62,7 @@ async function toGuardOP5a(ctx = makeCtx()) {
   await tap('OG1-next')
   fireEvent.click(screen.getByText('아이'))
   await tap('OGN-next')
+  await tap('OP1-chip-첫째')
   await tap('OP1-next')
   await type('OP2-year', String(Y - 10))
   await tap('OP2-chip-female')
@@ -184,7 +186,8 @@ describe('OP5a 동의 문구 · 단계 표시(7차)', () => {
     ctx.store.write = ((t: string, v: never) =>
       t === 'medication' ? Promise.reject(new Error('x')) : w(t, v)) as typeof w
     renderWith(<Onboarding onDone={vi.fn()} />, ctx)
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+      await tap(id)
     await type('OP2-year', String(Y - 40))
     await tap('OP2-chip-female')
     await tap('OP2-next')
@@ -237,7 +240,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
     await tap('OP11-kakao')
     await waitFor(() => expect(at()).toBe('O10'))
     expect(share.mock.calls.map(([d]) => d.text)).toEqual([
-      '할아버지의 약을 같이 봐요. 아래를 눌러 주세요\nhttps://dana.yoonmaru.com/i/tok',
+      '첫째의 약을 같이 봐요. 아래를 눌러 주세요\nhttps://dana.yoonmaru.com/i/tok',
     ])
     expect(screen.getByText('엄마 초대함')).toBeTruthy()
   })
@@ -288,7 +291,7 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
   it('UT-O10-02·UT-O10-05: 준비 완료 각 줄 값 → 이름·나이·태어난 해와 앞에서 고른 것이 같음, 안 만들었으면 "나중에 잇기"가 아니라 "나중에 초대"', async () => {
     await toOP11()
     await tap('OP11-later')
-    expect(screen.getByText(`할아버지 · 40세`)).toBeTruthy()
+    expect(screen.getByText(`첫째 · 40세`)).toBeTruthy()
     expect(screen.getByText(`${Y - 40}년생`)).toBeTruthy()
     expect(screen.getByText('약')).toBeTruthy()
     expect(screen.getByText('나중에 등록')).toBeTruthy()
@@ -296,7 +299,8 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
   it('UT-O10-07: 시작하기 → 인트로를 끝내고 대화 목록(C7)으로(onDone 호출)', async () => {
     const onDone = vi.fn()
     renderWith(<Onboarding onDone={onDone} />, makeCtx())
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+      await tap(id)
     await type('OP2-year', String(Y - 40))
     await tap('OP2-chip-female')
     await tap('OP2-next')
@@ -312,7 +316,8 @@ describe('가족 초대(OP11) · 아이 초대(OF1) · 준비 완료(O10)', () =
   it('UT-O10-06: 약 줄 고치기 › → 가입을 마치고 약 추가 화면으로(onDone("add"))', async () => {
     const onDone = vi.fn()
     renderWith(<Onboarding onDone={onDone} />, makeCtx())
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+      await tap(id)
     await type('OP2-year', String(Y - 40))
     await tap('OP2-chip-female')
     await tap('OP2-next')
@@ -337,6 +342,7 @@ describe('아이 폰 초대(OF1) · 보호자 알림(OG8·OG10)', () => {
     await tap('OG1-next')
     fireEvent.click(screen.getByText('아이'))
     await tap('OGN-next')
+    await tap('OP1-chip-첫째')
     await tap('OP1-next')
     await type('OP2-year', String(Y - 10))
     await tap('OP2-chip-female')

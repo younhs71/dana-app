@@ -38,7 +38,8 @@ afterEach(() => setConditionApi(null))
 
 async function toOP7(born = YEAR - 40) {
   const r = renderWith(<Onboarding onDone={vi.fn()} />, makeCtx())
-  for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(x)
+  for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+    await tap(x)
   await type('OP2-year', String(born))
   await tap('OP2-chip-female')
   await tap('OP2-next')

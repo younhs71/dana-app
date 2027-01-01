@@ -345,7 +345,8 @@ describe('E0 화면 크기 고르기', () => {
       await tap('OP2-chip-female')
       await tap('OP2-next')
     }
-    for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(x)
+    for (const x of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+      await tap(x)
     await born(1952) // 74세
     none('screen-E0')
     await tap('OP7-back')

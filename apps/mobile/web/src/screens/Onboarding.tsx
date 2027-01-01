@@ -156,8 +156,8 @@ const OGM_RELS = ['엄마', '아빠', '배우자', '자녀', '형제자매', '�
 const GUARD_NAME_LATER = '보호자'
 /** 환자 본인 길(OP1s …)은 첫 칸 이름이 '나' */
 const SELF_STEPS = ['내정보', '가족 초대', '병과 약', '알림설정']
-/** OP1 · OP1s 이름 추천 칩(화면명세 v4.139, R-0101-01) */
-const NAME_CHIPS = ['할아버지', '할머니', '아빠', '엄마', '첫째', '둘째']
+/** OP1 · OP1s 이름 추천 칩(화면명세 v4.146, R-0101-01) */
+const NAME_CHIPS = ['첫째', '둘째', '아빠', '엄마', '할머니', '할아버지']
 
 function hhmmNow() {
   return hhmm(nowDate().toISOString())
@@ -785,8 +785,6 @@ export function Onboarding(props: {
   /** Google 주소로 부르기: 이 폰이 가입했을 때만. 아니면(Google 없는 폰) 지금 링크 · 코드 길 */
   const byAddress = accountFirst && joined.current
   function startPatient() {
-    // 화면명세 v4.6 OP1s: 처음 열면 첫 칩이 골라진 상태
-    setName((n) => n || NAME_CHIPS[0])
     go('OP1s')
   }
   /** 내 정보 다음: 병 이름(OP7). '새로 가입하기'로 온 환자는 가입(OP5a)부터 하고 이어 적는다 */
@@ -1490,13 +1488,7 @@ export function Onboarding(props: {
             steps={GUARD_STEPS}
             footer={
               <>
-                <Next
-                  onClick={() => {
-                    // 화면명세 v4.139 OP1: 처음 골라진 칩은 어르신이면 첫 칩, 아이 · 다른 가족이면 '첫째'
-                    setName((n) => n || (who === 'parent' ? NAME_CHIPS[0] : '첫째'))
-                    go('OP1')
-                  }}
-                />
+                <Next onClick={() => go('OP1')} />
                 <p className="foot-note">환자 폰은 마지막에 링크로 불러요 · 폰이 없어도 돼요</p>
               </>
             }
@@ -1542,8 +1534,11 @@ export function Onboarding(props: {
             }
           >
             <Ask q={isOther ? '환자를 뭐라고 부를까요?' : '뭐라고 불러 드릴까요?'} why="호칭이나 별명도 좋아요" />
+            {/* 화면명세 v4.147: 비운 채 열고 바로 커서(2.6.1). 적은 이름이 있으면 그대로 */}
             <Field
+              key="op1-name"
               id="op1-name"
+              autoFocus={!name}
               cap="부르는 이름 · 눌러서 쓰기"
               className={name.trim() ? 'filled' : undefined}
               aria-label="부르는 이름"

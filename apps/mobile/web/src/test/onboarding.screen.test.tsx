@@ -96,11 +96,20 @@ describe('OP1 · OP2 나에 대해', () => {
     await tap('O03-next')
   }
 
-  it('UT-OP1-00: 처음 열면 첫 칩(할아버지)이 골라져 있고 칩은 여섯 호칭(화면명세 v4.139)', async () => {
+  it('UT-OP1-00: 처음 열면 빈칸에 커서가 있고 칩은 정한 순서(화면명세 v4.146 · v4.147)', async () => {
     await toOP1()
-    expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('할아버지')
-    for (const n of ['할아버지', '할머니', '아빠', '엄마', '첫째', '둘째']) expect(screen.getByText(n)).toBeTruthy()
-    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('')
+    expect(document.activeElement?.id).toBe('op1-name')
+    const order = ['첫째', '둘째', '아빠', '엄마', '할머니', '할아버지']
+    const shown = [...document.querySelectorAll('button')]
+      .map((b) => b.textContent ?? '')
+      .filter((t) => order.includes(t))
+    expect(shown).toEqual(order)
+    for (const n of order) expect(screen.getByTestId(`OP1s-chip-${n}`).getAttribute('aria-pressed')).toBe('false')
+    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).matches(OFF)).toBe(true)
+    await tap('OP1s-chip-첫째')
+    expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('첫째')
+    expect((screen.getByTestId('OP1s-next') as HTMLButtonElement).matches(OFF)).toBe(false)
   })
 
   it('UT-OP1-03: 이름을 지우면 다음을 못 누른다', async () => {
@@ -142,6 +151,7 @@ describe('OP1 · OP2 나에 대해', () => {
     })
     expect(at()).toBe('OP1s')
     expect((screen.getByTestId('OP1s-name') as HTMLInputElement).value).toBe('하늘')
+    expect(document.activeElement?.id).not.toBe('op1-name')
   })
 
   it('OP2: 성별은 하나만 눌린다', async () => {

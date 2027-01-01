@@ -38,7 +38,8 @@ describe('IT-J 첫날 흐름', () => {
     let fail: Error | null = new NeedNetwork('x')
     ctx.store.write = ((t: string, v: never) => (t === 'person' && fail ? Promise.reject(fail) : w(t, v))) as typeof w
     renderWith(<Onboarding onDone={vi.fn()} />, ctx)
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+      await tap(id)
     await type('OP2-year', String(Y - 40))
     await tap('OP2-chip-female')
     await tap('OP2-next')

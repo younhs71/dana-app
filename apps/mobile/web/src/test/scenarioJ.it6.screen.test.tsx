@@ -159,6 +159,7 @@ describe('IT-R 진료 · 인트로', () => {
     expect(at()).toBe('O03')
     await tap('O03-patient')
     await tap('O03-next')
+    await tap('OP1s-chip-첫째')
     await tap('OP1s-next')
     expect(at()).toBe('OP2')
     await type('OP2-year', String(Y - 40))

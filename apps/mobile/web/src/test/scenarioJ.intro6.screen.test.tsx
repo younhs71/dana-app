@@ -143,7 +143,8 @@ describe('보호자 길: 조사 · 부르는 말', () => {
 describe('인트로 뒤로', () => {
   it('UT-OALL-01: 약 읽은 결과(MN31)에서 폰 뒤로 3번 → 한 칸씩 앞으로, 적은 값은 그대로', async () => {
     renderWith(<Onboarding onDone={vi.fn()} />, makeCtx())
-    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-next']) await tap(id)
+    for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next', 'OP1s-chip-첫째', 'OP1s-next'])
+      await tap(id)
     await type('OP2-year', String(Y - 40))
     await tap('OP2-chip-female')
     await tap('OP2-next')

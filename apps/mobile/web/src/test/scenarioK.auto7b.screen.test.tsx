@@ -100,6 +100,7 @@ describe('IT-R 동의 · 최소 수집', () => {
     for (const id of ['O00-next', 'O01-next', 'O02-next', 'O03-patient', 'O03-next']) await tap(id)
     expect(screen.getByLabelText('부르는 이름')).toBeTruthy()
     expect(text()).toContain('호칭이나 별명도 좋아요')
+    await tap('OP1s-chip-첫째')
     await tap('OP1s-next')
     expect(screen.getByTestId('OP2-year')).toBeTruthy()
     expect(document.querySelector('input[type="date"], input[type="month"]')).toBeNull()
