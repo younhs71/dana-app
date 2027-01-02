@@ -89,6 +89,8 @@ export interface Candidate {
   monthDays?: { from: number; to: number }
   /** 처방전에서 읽은 총량('103 TAB' · '206정'). 며칠분 × 하루 횟수 × 1회 양과 맞으면 90일 넘어도 노랑 확인 안 함(희성님 12/20) */
   total?: number
+  /** 1회 양을 못 읽었거나(표의 숫자가 빠짐) 어느 칸 숫자인지 모름: amount는 어림값이고 화면은 노란 '추정'(ER-07, D-0102-03) */
+  amountUnsure?: boolean
   /** 영수증 표 이름 칸에서 끝이 잘린 이름(제형 없음)이고 사진의 다른 곳에서 같은 약을 못 찾음(D-1221-03, 이름 확인) */
   cut?: boolean
 }
@@ -722,6 +724,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
   // 칸 자리가 없으면 남은 숫자 순서대로(양·횟수·일수)
   const bare = (inl.rest.match(/(?:^|\s)(½|1\/2|1\/4|\d+(?:\.\d+)?)(?=\s|$)/g) ?? []).map((x) => num(x.trim()))
   const noCols = !header || header.cols.length < 2 || !placed
+  let amountGuess = false
   if (noCols && bare.length) {
     // 1회 양을 이미 알면(물약 'N mL', '1회 N') 남은 숫자는 횟수·일수부터
     // 글자 인식이 붙여 읽은 '1 3' → '13'(숫자 둘뿐이고 첫째가 양 1~2·횟수 1~6로 나뉠 때만)
@@ -732,7 +735,12 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     // 1회 양을 이미 알거나, 숫자 둘 중 둘째가 횟수일 수 없는 수(>6)면 '횟수·일수'(양 칸을 못 읽은 표)
     const shift = bare.length <= 2 && (amount !== null || (bare.length === 2 && bare[1] > 6 && okTimes(bare[0])))
     const [a, t, d] = shift ? [undefined, ...bare] : bare
-    if (amount === null && a !== undefined && okAmount(a)) amount = a
+    if (amount === null && a !== undefined && okAmount(a)) {
+      amount = a
+      // 숫자가 셋보다 적으면 어느 칸이 빠졌는지 모른다: '1 3 3'에서 1을 놓친 '3 3'이 3캡슐로 들어갔다(D-0102-03, 아이폰)
+      // (½ · 0.5처럼 한 알이 안 되는 수는 1회 양뿐이라 믿는다)
+      amountGuess = bare.length < 3 && Number.isInteger(a)
+    }
     if (times === null && t !== undefined && okTimes(t)) times = t
     if (days === null && d !== undefined && okDays(d)) days = d
   }
@@ -752,6 +760,9 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     const d = total / (amount * times)
     if (Number.isInteger(d) && okDays(d) && (days === null || days === total)) days = d
   }
+  // 표의 숫자 일부만 읽었거나 아무 값도 못 읽은 줄의 1회 양. '1일 3회 5일분'처럼 양이 원래 안 적힌 줄은 예전 그대로 둔다
+  const amountUnsure =
+    sum === null && (amountGuess || (amount === null && (bare.length > 0 || (times ?? days) === null)))
   const code = row.text.match(CODE_BEFORE_NAME)?.[1]
   const when = readUsage(others, times)
   // 물약(시럽 · 현탁액 · 액)은 'N mL'로 적힌 양만 믿는다(희성님 12/20, D-1220-OCR3): 영수증 표 투약량 '1'은
@@ -765,6 +776,7 @@ function readMed(row: Row, header: Header | null): Candidate | null {
     times,
     days,
     ...(sum !== null ? { total: sum } : {}),
+    ...(amountUnsure ? { amountUnsure } : {}),
     ...(code ? { code } : {}),
     ...(when ? { when } : {}),
   }
@@ -931,11 +943,20 @@ function sameDrug(a: string, b: string, fuzzy = true): boolean {
   return diff + Math.abs(x.length - y.length) <= 1
 }
 
+/** 같은 약을 두 곳에서 읽었을 때: 이쪽 1회 양을 못 읽었고 저쪽은 읽었으면 저쪽 값으로 */
+export function takeAmount(to: Candidate, from: Candidate): void {
+  if (!to.amountUnsure || from.amountUnsure || !(from.amount > 0)) return
+  to.amount = from.amount
+  to.unit = from.unit
+  delete to.amountUnsure
+}
+
 /** 같은 약의 두 줄을 하나로 볼까: 한쪽에 횟수·일수가 아예 없거나(안내 칸), 양·횟수·일수가 모두 같을 때 */
 function compatible(a: Candidate, b: Candidate): boolean {
   const bare = (m: Candidate) => m.times === null && m.days === null
   if (bare(a) || bare(b)) return true
-  return a.amount === b.amount && a.times === b.times && a.days === b.days
+  const amount = a.amount === b.amount || Boolean(a.amountUnsure || b.amountUnsure)
+  return amount && a.times === b.times && a.days === b.days
 }
 
 function isoDate(y: string, m: string, d: string): string | null {
@@ -1024,6 +1045,12 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
   // 다시 나오면 표의 값이 남고(먼저 넣은 값이 이김), 안내 칸에서는 빈 값만 채운다
   const order = table ? [...table.rows, ...[...rows.keys()].filter((i) => !table.rows.includes(i))] : [...rows.keys()]
   const footer = footerRow(rows)
+  // 머리말을 못 읽었어도 숫자 셋이 다 있는 약 줄이 둘 이상이면 그 줄들에서 칸 자리를 배워, 숫자가 빠진 줄에 쓴다
+  // (D-0102-03: '0.5'를 못 읽은 '3 3'이 3정 3회가 되지 않고 횟수 · 일수 칸으로 간다)
+  const spots = learnColumns(
+    rows,
+    [...rows.keys()].filter((i) => i < footer && readMed(rows[i], null) !== null),
+  )
   for (const rowNo of order) {
     const r = rows[rowNo]
     const t = r.text
@@ -1051,14 +1078,18 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
         ? table!.learned
         : inTable
           ? table!.header
-          : header
+          : spots && !header?.cols.length && numberXs(r).length < 3
+            ? spots
+            : header
     const med = belowTable ? null : readMed(r, hdr)
     // 영수증 표 이름 칸이 좁아 제형 끝말이 잘린 줄('…메부틴: 1 3 3', D-1220-OCR2): 이름 조각 + 숫자만이면
     // 따로 모았다가, 사진의 다른 곳(복약안내 칸)에서 그 이름으로 시작하는 약을 하나만 찾으면 그 약 값으로 쓴다
     // D-1221-03: 이름 가운데가 띄어 읽힌 것('…아자 하하: 1 3 3')도 같은 줄로 본다
     const cut = med
       ? null
-      : t.match(/^([가-힣](?:[가-힣]| (?=[가-힣])){4,})\s*[:;.·…]?\s+((?:(?:½|\d+(?:\.\d+)?)\s*){2,3})$/)
+      : (t.match(/^([가-힣](?:[가-힣]| (?=[가-힣])){4,})\s*[:;.·…]?\s+((?:(?:½|\d+(?:\.\d+)?)\s*){2,3})$/) ??
+        // 같은 높이의 옆 안내 글이 뒤에 붙은 줄은 쌍점과 숫자 셋이 다 있을 때만
+        t.match(/^([가-힣](?:[가-힣]| (?=[가-힣])){4,})\s*[:;]\s*((?:½|\d+(?:\.\d+)?)(?: \d{1,3}){2})(?= [가-힣(-])/))
     if (cut) {
       const stub = cut[1].replace(/ /g, '')
       // 숫자 두 칸이 붙어 읽힌 것('1 33' = 1 · 3 · 3): 칸이 둘뿐이고 끝 칸이 같은 숫자 두 자면 나눈다(33일로 읽지 않게)
@@ -1085,6 +1116,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
           last.days = d.days
           last.borrowed = true
           if (d.amount !== null && last.amount === 1) last.amount = d.amount
+          delete last.amountUnsure
         }
       }
       // 약 줄이 아니면 사진 전체 값으로('1일 3회 5일분' 같은 손글씨·안내 줄)
@@ -1109,6 +1141,7 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
       tableSame ?? meds.find((m) => sameDrug(m.name, med.name, m !== meds[meds.length - 1]) && compatible(m, med))
     if (same) {
       if (core(same.name) === core(med.name)) same.readTwice = true
+      takeAmount(same, med)
       same.times = same.times ?? med.times
       same.days = same.days ?? med.days
       if (!same.code && med.code) same.code = med.code
@@ -1137,7 +1170,11 @@ export function parseEnvelope(lines: OcrLine[], today: string): Envelope {
     if (m.times !== null || m.days !== null) continue
     m.times = dose.times
     m.days = dose.days
-    if (m.amount === 1) m.amount = dose.amount
+    if (m.amount === 1 || m.amountUnsure) {
+      m.amount = dose.amount
+      if (dose.amountUnsure) m.amountUnsure = true
+      else delete m.amountUnsure
+    }
     m.readTwice = true
   }
   // 사진 전체 값이 없으면 약마다 값 중 가장 많은 것

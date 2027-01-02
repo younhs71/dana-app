@@ -1,7 +1,7 @@
 import XCTest
 @testable import DanaKit
 
-/// 표의 숫자 채우기(IOS-OCR-01, D-0102-02). 글과 숫자는 지어낸 것
+/// 표의 숫자 채우기(IOS-OCR-01, D-0102-03). 글과 숫자는 지어낸 것
 final class EnvelopeNumbersTests: XCTestCase {
     private func row(_ y: Double, _ words: String...) -> [ReadLine] {
         zip(words, [540.0, 585, 616]).map { ReadLine($0, x: $1, y: y, w: 10, h: 16) }
