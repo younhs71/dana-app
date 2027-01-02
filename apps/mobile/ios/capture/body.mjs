@@ -195,6 +195,14 @@ try {
     med: await rows('medication'),
     taken: (await rows('dose_occurrence')).find((r) => r.status === 'taken')?.taken_at,
   }
+  // 진짜 앱처럼 켠 뒤 새 화면 묶음을 받아 두었다가(ci/bundle.py) 다음에 그 화면으로 켜진다
+  if (phone) {
+    const got = await until(async () => {
+      const r = (await core('checkUpdate')).out
+      return r?.pending === 7 && r
+    })
+    check('새 화면을 받아 둠', !!got, JSON.stringify(got))
+  }
   await relaunch()
   check(
     '다시 열면 가입 없이 바로',
@@ -203,6 +211,7 @@ try {
   )
   await wait(1500)
   await shot('again')
+  if (phone) check('받은 새 화면으로 켜짐', (await until(async () => (await core('appInfo')).out?.web === 7)) === true)
   const after = {
     med: await rows('medication'),
     taken: (await rows('dose_occurrence')).find((r) => r.status === 'taken')?.taken_at,
