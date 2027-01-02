@@ -14,7 +14,7 @@
  * 교정표(관리자 웹 A5, 사전 파일의 fix 칸 · 희성님 12/13 23:29): 맞추기 전에 '오인식 교정'(읽은 글 → 품목)이면 이름은
  * 그대로 두고 확인 필요 + '혹시 ○○?', 맞춘 품목이 '늘 확인'이면 이름은 바꾸되 확인 필요. 교정표가 없으면 예전과 같다.
  */
-import type { Candidate, Envelope } from './envelope'
+import { takeAmount, type Candidate, type Envelope } from './envelope'
 
 export type DictRow = [itemSeq: string, nameKey: string, itemName: string, edi: string | null, canceled: 0 | 1]
 
@@ -437,6 +437,7 @@ export function mergeEchoes(meds: Checked[]): Checked[] {
     const keepI = bare(out[j]) === bare(out[i]) ? i < j : bare(out[j])
     const [k, d] = keepI ? [i, j] : [j, i]
     const [keep, drop] = [out[k], out[d]]
+    takeAmount(keep, drop)
     keep.times = keep.times ?? drop.times
     keep.days = keep.days ?? drop.days
     if (!drop.borrowed) delete keep.borrowed

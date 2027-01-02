@@ -103,7 +103,7 @@ describe('UT-COM-11 약봉투 읽기', () => {
       TODAY,
     )
     expect(e.meds).toEqual([
-      { name: '약A정', amount: 1, unit: '정', times: 3, days: null },
+      { name: '약A정', amount: 1, unit: '정', times: 3, days: null, amountUnsure: true },
       { name: '약B정', amount: 0.5, unit: '정', times: null, days: null },
     ])
   })

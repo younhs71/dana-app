@@ -538,11 +538,11 @@ export function fromRead(
         : c.needsCheck
           ? [c.suggest, ...(dict?.prefix(c.name).map((m) => m.name) ?? [])].filter((x): x is string => Boolean(x))
           : []
-    const guess = !(c.amount > 0)
+    const guess = !(c.amount > 0) || Boolean(c.amountUnsure)
     const days = c.days ?? env.days
     const lines = prn
-      ? linesFor(['morning'], guess ? 1 : c.amount, guess)
-      : linesFor(slots, guess ? 1 : c.amount, guess).map((l) =>
+      ? linesFor(['morning'], c.amount > 0 ? c.amount : 1, guess)
+      : linesFor(slots, c.amount > 0 ? c.amount : 1, guess).map((l) =>
           (allBefore || c.when?.before.includes(l.slot!)) && (l.slot === 'lunch' || l.slot === 'dinner')
             ? { ...l, askTime: true }
             : l,
