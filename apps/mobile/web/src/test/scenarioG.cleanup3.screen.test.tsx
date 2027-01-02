@@ -38,7 +38,7 @@ describe('C1 대화방 제목', () => {
     })
     renderWith(room(), ctx, me, kid)
     await settle()
-    expect(screen.getByText('하늘 · 나 방')).toBeTruthy()
+    expect(screen.getByText('하늘 방')).toBeTruthy()
     expect(screen.getByTestId('C1-record').textContent).toBe('대신 적기')
     expect(screen.getByTestId('C1-cheer').textContent).toBe('응원 보내기')
   })

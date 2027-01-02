@@ -62,7 +62,7 @@ export function profileFacts(o: {
       id: who,
       name,
       role: '보호자',
-      room: first ? roomName({ person: first, me: o.me, persons: o.persons, links: o.links }) : '',
+      room: first ? roomName({ person: first, me: o.me, persons: o.persons }) : '',
       face: faces,
       count: cared.length,
       connection: cared.length ? `환자 ${cared.length}명 · ${firstName}` : '환자 없음',
@@ -76,7 +76,7 @@ export function profileFacts(o: {
     id: who,
     name,
     role: kid ? '아이' : '환자',
-    room: roomName({ person: who, me: kid ? o.me : who, persons: kid ? o.persons : o.everybody, links: o.links }),
+    room: roomName({ person: who, me: kid ? o.me : who, persons: kid ? o.persons : o.everybody }),
     face: null,
     count: w.length,
     connection: w.length

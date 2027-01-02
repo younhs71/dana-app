@@ -618,7 +618,7 @@ await branch('G5u·G4u', async () => {
 // 방 구조 · 보호자 역할 설계 v4.0: C8 우리 가족 줄은 MVP 목록에서 숨김 → 아이 방(F3) 위 톱니로 F5
 await branch('F5·F6·F6b·S8g', async () => {
   await page
-    .getByRole('button', { name: /하늘이 · 엄마 방/ })
+    .getByRole('button', { name: /하늘이 방/ })
     .first()
     .click({ timeout: 5000 })
   await page.waitForTimeout(300)

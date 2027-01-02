@@ -120,7 +120,7 @@ await page.getByTestId('tab-C7').click() // 앱 첫 화면은 홈(12/27)
 await scan('C7')
 // C8 우리 가족 줄은 MVP 목록에서 숨김(설계 v4.0) → 아이 방(F3) 위 톱니로 F5
 await page
-  .getByRole('button', { name: /하늘이 · 엄마 방/ })
+  .getByRole('button', { name: /하늘이 방/ })
   .first()
   .click()
 await page.waitForTimeout(300)
