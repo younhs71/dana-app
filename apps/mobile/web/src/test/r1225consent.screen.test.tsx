@@ -71,4 +71,28 @@ describe('R-1220-13 · 14', () => {
     await settle()
     expect(screen.queryByTestId('X7-agree')).toBeNull()
   })
+  it('UT-X7s-G1: 보호자 본인에게는 건강 정보 동의를 묻지 않고, 한 가입 동의에 내 이름이 보인다(D-0102-06)', async () => {
+    const { ctx, id } = await setup()
+    const kid = await memoryPeople(ctx.store, ctx.me).createOther({
+      display_name: '단풍',
+      birth_year: 1995,
+      relation: 'other',
+      phone_kind: 'own',
+      guardian_name: '엄마',
+    })
+    await ctx.store.write('consent', {
+      id: newId(),
+      person_id: id,
+      given_by: id,
+      kind: 'account',
+      granted: true,
+      at: '2026-12-28T03:00:00Z',
+    })
+    renderWith(<MyInfo focus="consent" who={id} onBack={vi.fn()} />, ctx, id, kid)
+    await settle()
+    expect(screen.queryByTestId('X7-agree')).toBeNull()
+    expect(screen.getByText('건강 정보 동의는 환자가 해요. 보호자는 하지 않아도 돼요')).toBeTruthy()
+    expect(screen.getByText(/동의함 · 12월 28일 · 하늘이/)).toBeTruthy()
+    expect(screen.queryByText(/서버로 가지 않아요/)).toBeNull()
+  })
 })

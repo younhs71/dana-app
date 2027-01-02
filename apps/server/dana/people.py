@@ -292,25 +292,27 @@ def need_account(db: Session, actor: Actor) -> None:
         raise errors.fail(errors.NEED_ACCOUNT)
 
 
+def own_phone(db: Session, person_id: str) -> Device | None:
+    """그 사람이 쓰고 있는 본인 폰(가장 최근 것). device.role로 가리지 않는다 — 혼자 시작한 환자의 폰은
+    초대로 들어온 적이 없어 role이 guardian_phone이다(D-0102-05)."""
+    return (
+        db.query(Device)
+        .filter(Device.person_id == person_id, Device.revoked_at.is_(None), Device.moving_until.is_(None))
+        .order_by(Device.created_at.desc())
+        .first()
+    )
+
+
 def need_patient_inviter(db: Session, actor: Actor, person_id: str) -> None:
     """명세 v4.152(희성님 1/1 14:48): 환자 본인 폰이 연결돼 있으면 가족은 환자만 초대한다(동의도 본인이).
     아이 폰은 초대 화면이 없고, 본인 폰이 없으면 부를 사람이 없으니 챙기는 가족이 초대한다.
     새 초대를 만들 때만 본다 — 이미 이어진 가족과 보내 둔 초대는 그대로."""
     if person_id == actor.person_id:
         return
-    p, d = TABLES["person"], Device
+    p = TABLES["person"]
     with bypass(db):
         kind = db.execute(sa.select(p.c.phone_kind).where(p.c.id == person_id)).scalar()
-        linked = db.execute(
-            sa.select(d.id)
-            .where(
-                d.person_id == person_id,
-                d.role == "patient_phone",
-                d.revoked_at.is_(None),
-                d.moving_until.is_(None),
-            )
-            .limit(1)
-        ).first()
+        linked = own_phone(db, person_id)
     if kind != "child" and linked is not None:
         raise errors.fail(errors.PATIENT_INVITES)
 
