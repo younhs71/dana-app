@@ -286,10 +286,17 @@ export function FlowChart(props: {
 }
 
 /** 달력(한 번에 한 달): 전체 = 아픈 날 점 + 약 빠진 날 주황 테두리 · 아픈 곳 = 짙을수록 센 날 · 약 = 빠진 날 주황 테두리(먹은 수/먹을 수) */
-function MonthCal(props: { mode: Tab; range: Range; recs: Row[]; doses: DayDose[]; pickDay: (d: string) => void }) {
+function MonthCal(props: {
+  mode: Tab
+  range: Range
+  recs: Row[]
+  doses: DayDose[]
+  month: string
+  setMonth: (m: string) => void
+  pickDay: (d: string) => void
+}) {
   const today = todayIso()
-  const [month, setMonth] = useState(props.range.to.slice(0, 7))
-  useEffect(() => setMonth(props.range.to.slice(0, 7)), [props.range.to])
+  const { month, setMonth } = props
   const first = `${month}-01`
   const next = addDays(first, 32).slice(0, 7)
   const prev = addDays(first, -1).slice(0, 7)
@@ -515,9 +522,19 @@ export function PeriodView(props: {
       })),
     ),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at)
-  const mixedDays = new Set(mixed.map((x) => x.date)).size
-  const missing = (doses ?? []).flatMap((d) => d.missing.map((x) => ({ ...x, date: d.date }))).reverse()
-  const sorted = sortRecs(recs, long ? sort : 'date')
+  // 달력에서 ‹ › 로 달을 고르면 아래 목록도 그 달만. 고르기 전에는 기간 전체
+  const [month, setMonth] = useState<string | null>(null)
+  useEffect(() => setMonth(null), [range.from, range.to])
+  const inMonth = (d: string) => !month || d.startsWith(month)
+  const monthName = month ? `${Number(month.slice(5))}월` : null
+  const mixedShown = mixed.filter((x) => inMonth(x.date))
+  const mixedDays = new Set(mixedShown.map((x) => x.date)).size
+  const missing = (doses ?? [])
+    .flatMap((d) => d.missing.map((x) => ({ ...x, date: d.date })))
+    .filter((x) => inMonth(x.date))
+    .reverse()
+  const prnShown = prn.filter((x) => inMonth(todayIso(new Date(String(x.taken_at)))))
+  const sorted = sortRecs(recs, long ? sort : 'date').filter((r) => inMonth(String(r.local_date)))
 
   return (
     <>
@@ -672,19 +689,30 @@ export function PeriodView(props: {
           <div className="hx-sec">
             <b>날짜로 · 누르면 그날</b>
           </div>
-          <MonthCal mode={tab} range={range} recs={recs} doses={doses} pickDay={props.pickDay} />
+          <MonthCal
+            mode={tab}
+            range={range}
+            recs={recs}
+            doses={doses}
+            month={month ?? range.to.slice(0, 7)}
+            setMonth={setMonth}
+            pickDay={props.pickDay}
+          />
         </>
       )}
       {tab === 'all' && (
         <>
           <div className="hx-sec">
-            <b>약이 빠졌거나 아팠던 날{long ? ` · ${mixedDays}일` : ''}</b>
+            <b>
+              약이 빠졌거나 아팠던 날{monthName ? ` · ${monthName}` : ''}
+              {long ? ` · ${mixedDays}일` : ''}
+            </b>
           </div>
-          {mixed.length === 0 ? (
-            <p className="sub">이 기간에 빠진 약도 아픈 곳 기록도 없어요</p>
+          {mixedShown.length === 0 ? (
+            <p className="sub">{monthName ? `${monthName}에는` : '이 기간에'} 빠진 약도 아픈 곳 기록도 없어요</p>
           ) : (
             <section className="card hx-list">
-              {cut(mixed).map((x) => (
+              {cut(mixedShown).map((x) => (
                 <button key={x.key} onClick={() => props.pickDay(x.date)}>
                   <span className="d">{dayShort(x.date)}</span>
                   <i className={x.pain ? 'pain' : 'none'} />
@@ -694,14 +722,15 @@ export function PeriodView(props: {
               ))}
             </section>
           )}
-          <More n={long && !open ? mixed.length - 3 : 0} unit="건" onOpen={() => setOpen(true)} />
+          <More n={long && !open ? mixedShown.length - 3 : 0} unit="건" onOpen={() => setOpen(true)} />
         </>
       )}
       {tab === 'pain' && recs.length > 0 && (
         <>
           <div className="hx-sec">
             <b>
-              {place ? `${place} 기록` : '기록'} · {recs.length}건
+              {place ? `${place} 기록` : '기록'}
+              {monthName ? ` · ${monthName}` : ''} · {sorted.length}건
             </b>
             {long && (
               <span className="hx-toggle" role="group" aria-label="기록 순서">
@@ -740,7 +769,9 @@ export function PeriodView(props: {
       {tab === 'med' && (
         <>
           <div className="hx-sec">
-            <b>기록 없는 회차 · {missing.length}회</b>
+            <b>
+              기록 없는 회차{monthName ? ` · ${monthName}` : ''} · {missing.length}회
+            </b>
             {missing.length > 0 && <span className="hint">누르면 채우기</span>}
           </div>
           {missing.length === 0 ? (
@@ -760,13 +791,13 @@ export function PeriodView(props: {
             </section>
           )}
           <More n={long && !open ? missing.length - 3 : 0} unit="회" onOpen={() => setOpen(true)} />
-          {prn.length > 0 && (
+          {prnShown.length > 0 && (
             <>
               <div className="hx-sec">
                 <b>필요할 때 약</b>
               </div>
               <section className="card hx-list">
-                {cut(prn).map((x) => (
+                {cut(prnShown).map((x) => (
                   <button key={String(x.id)} onClick={() => props.pickDay(todayIso(new Date(String(x.taken_at))))}>
                     <span className="d">{dayShort(todayIso(new Date(String(x.taken_at))))}</span>
                     <i className="memo" />
