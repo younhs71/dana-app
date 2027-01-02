@@ -91,11 +91,11 @@ describe('UT-X7p 프로필 머리 카드 · 페르소나 4종', () => {
     expect(screen.getByTestId('X7p-basic').textContent).toContain('민지 · 1990년대')
     expect(screen.getByTestId('X7p-cond')).toBeTruthy()
   })
-  it('UT-X7p-02 환자+보호자: 민지 · 엄마 방 · 가족(보호자) 1명 · 엄마(서연)', async () => {
+  it('UT-X7p-02 환자+보호자: 민지 방 · 가족(보호자) 1명 · 엄마(서연)', async () => {
     const { ctx, me } = await selfCtx(1990, '민지')
     await withMom(ctx, me)
     renderWith(profileAndMore(), ctx, me, me)
-    await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 · 엄마 방'))
+    await waitFor(() => expect(screen.getByTestId('X7p-head-room').textContent).toBe('민지 방'))
     expect(within(screen.getByTestId('X1-family')).getByText('1명')).toBeTruthy()
   })
   it('UT-X7p-03 보호자만: 보호자 · 하늘이 방 · 환자 1명, 병 줄 없음 · 내 캐릭터 있음', async () => {

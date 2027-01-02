@@ -67,7 +67,7 @@ export function KidRoom(props: {
   // 대신 적은 보호자의 부르는 말(다른 보호자가 적었으면 그 사람 말 · 없으면 나)
   const byName = (who: unknown) =>
     String(links.find((l) => l.guardian_id === who && !l.deleted_at)?.guardian_name ?? '') || call
-  const title = roomName({ person: kid, me: app.me, persons: app.persons, links, header: true })
+  const title = roomName({ person: kid, me: app.me, persons: app.persons })
   const doses = useDoses()
   const occ = useRoomOccurrences(kid)
   const msgs = oneNoRecordEach(

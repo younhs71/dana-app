@@ -2,7 +2,7 @@ import { isPainCheck } from '../data/painCheck'
 import { joinDoses } from '../data/twins'
 import { isMediaNote } from '../data/symptomMedia'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useApp, useRows } from '../app/context'
+import { useApp } from '../app/context'
 import { roomName } from '../app/rooms'
 import { shortWhen } from '../app/time'
 import { todayIso } from '../data/store'
@@ -82,7 +82,6 @@ export function ChatList(props: {
       hidden: rooms.hidden.includes(id) ? rooms.hidden.filter((x) => x !== id) : [...rooms.hidden, id],
     })
   const pull = usePull(app.refresh)
-  const links = useRows('care_link', {})
   return (
     <Screen
       id="C7"
@@ -136,7 +135,7 @@ export function ChatList(props: {
             ) : p ? (
               <PersonRow
                 person={String(p.id)}
-                name={roomName({ person: String(p.id), me: app.me, persons: app.persons, links })}
+                name={roomName({ person: String(p.id), me: app.me, persons: app.persons })}
                 disabled={edit}
                 onClick={() => {
                   app.setPerson(String(p.id))
