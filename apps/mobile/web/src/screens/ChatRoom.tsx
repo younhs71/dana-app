@@ -23,6 +23,17 @@ import { PlaceAsk, PlaceSet, usePlaceAsks } from './PlaceAsk'
 import { useYesterdayAsk, YesterdayAsk } from './YesterdayAsk'
 import { PastDose, usePastDoses, useRoomOccurrences } from './PastDose'
 import { PauseSheet } from './Pause'
+import {
+  HeldSheet,
+  MemoFoot,
+  memoItems,
+  MemoList,
+  MemoPages,
+  MemoSafe,
+  MemoTabs,
+  SaidBubble,
+  useFamilyMemo,
+} from './FamilyMemo'
 import { CheerSheet } from './KidRoom'
 import { SickCard } from './SickCard'
 import { ThanksSheet, useGuardians } from './HomeCards'
@@ -305,6 +316,9 @@ export function ChatRoom(props: {
       .map((m) => ({ at: Date.parse(String(m.created_at ?? '')) || 0, msg: m })),
   ].sort((a, b) => b.at - a.at)
   const family = links.filter((l) => l.guardian_id !== app.person && !l.deleted_at)
+  // 가족 메모 탭: 보호자는 늘, 환자 본인은 가족이 연결된 뒤(또는 남은 메모가 있을 때). 어르신 화면에는 없다
+  const memos = useFamilyMemo({ person: app.person, on: known && !elder, always: !self || family.length > 0 })
+  const onMemos = memos.tab === 'memo'
   const [plus, setPlus] = useState(false)
   // D-617-10: 답 칸이 받을 회차(대화의 약 카드를 눌러 고름)
   const [pick, setPick] = useState<string | null>(null)
@@ -493,7 +507,7 @@ export function ChatRoom(props: {
     // 그림이 늦게 그려져 높이가 바뀌는 때도 한 번 더
     const t = setTimeout(() => chatEnd.current?.scrollIntoView?.({ block: 'end' }), 120)
     return () => clearTimeout(t)
-  }, [lastMsg, doses.length, health, lateAsk?.id])
+  }, [lastMsg, doses.length, health, lateAsk?.id, onMemos, memos.pages.length])
   async function saveMemo(text = memo) {
     if (!text?.trim() || !room || !app.person) return
     await app.store.write('chat_message', {
@@ -808,6 +822,7 @@ export function ChatRoom(props: {
       node: <YesterdayAsk key={lateAsk.id} dose={lateAsk} />,
     })
   }
+  items.push(...memoItems(memos, since, app.me, writerName))
   items.sort((a, b) => a.at - b.at)
   // 어르신 방 [듣기]: 물음이 없으면 가족 · 여남이가 마지막에 한 말
   const lastSaid = [...msgs].reverse().find((m) => shown(m) && m.sender_id !== app.me && m.kind !== 'recorded_line')
@@ -832,6 +847,15 @@ export function ChatRoom(props: {
       </div>,
     )
 
+  /** 길게 누른 말(FM1h)에 보일 것 */
+  function saidOf(m: Row) {
+    return {
+      id: String(m.id),
+      who: writerName(String(m.sender_id || app.me)),
+      at: m.created_at,
+      text: String(m.body ?? ''),
+    }
+  }
   function renderMsg(m: Row): ReactNode {
     if (m.scenario_code === 'SC12' && m.state === 'open')
       return (
@@ -869,11 +893,11 @@ export function ChatRoom(props: {
       return (
         // B4 v4.14: 보낸 시각은 말풍선 옆 아래(내 말은 왼쪽, 가족 말은 오른쪽)
         <div className={mine ? 'msg-row me' : 'msg-row'}>
-          <div className={mine ? 'bubble me' : 'bubble'}>
-            {who && <span className="sub">{who} · 메모</span>}
+          <SaidBubble className={mine ? 'bubble me' : 'bubble'} said={saidOf(m)} hold={memos.hold}>
+            {who && <span className="sub">{who}</span>}
             <div>{String(m.body)}</div>
-          </div>
-          <span className="stamp">메모 · {hhmm(String(m.created_at ?? ''))}</span>
+          </SaidBubble>
+          <span className="stamp">{hhmm(String(m.created_at ?? ''))}</span>
         </div>
       )
     // 명세 v4.28 2절 · B4 v4.24 C2: 사용자 입력 기록 줄은 가운데 알약 줄(다른 사람이 적었으면 '엄마가 대신 적음')
@@ -972,7 +996,7 @@ export function ChatRoom(props: {
     ) : (
       // D-695-04 · B4 C1: 사람이 쓴 말(가족 응원 포함)도 말풍선 옆 아래에 보낸 시각(메모 줄과 같은 모양)
       <div className={mine ? 'msg-row me' : 'msg-row'}>
-        <div className={mine ? 'bubble me' : 'bubble'}>
+        <SaidBubble className={mine ? 'bubble me' : 'bubble'} said={saidOf(m)} hold={memos.hold}>
           {who && <span className="sub">{who}</span>}
           {body}
           {m.id === thanksFor && (
@@ -980,7 +1004,7 @@ export function ChatRoom(props: {
               고마움 보내기
             </button>
           )}
-        </div>
+        </SaidBubble>
         {stamp}
       </div>
     )
@@ -1015,10 +1039,11 @@ export function ChatRoom(props: {
         </div>
       </Screen>
     )
+  if (memos.pages.length) return <MemoPages memo={memos} canAsk={!denied} />
   const sumNext = next ? `${slotName(next)} ${hhmm(next.movedAt ?? next.plannedAt)}` : ''
   return (
     <Screen
-      id="C1"
+      id={onMemos ? 'FM1' : 'C1'}
       topClass="room"
       className="chat-screen"
       lead={<Face />}
@@ -1033,7 +1058,7 @@ export function ChatRoom(props: {
       }
       right={
         <>
-          {self && (asks || catchItem) && (
+          {self && !onMemos && (asks || catchItem) && (
             <button className="room-pill" data-testid="C1-symptom" onClick={() => props.go('symptom')}>
               <Icon d={PLUS} small />
               아픈 곳
@@ -1046,142 +1071,154 @@ export function ChatRoom(props: {
       }
       onBack={props.onBack}
       head={
-        <div className="room-head">
-          {/* 2차 G8(B4 v4.5 C1): 머리 줄 아래 흰 카드 한 줄 — 다음 · 답 안 한 물음 · 오늘 ▾ */}
-          <div className="room-sum" role="status" data-testid="C1-sum">
-            <span className="grow">
-              {next ? (
-                <>
-                  다음 · <strong>{sumNext}</strong>
-                </>
-              ) : (
-                '오늘 약 끝'
-              )}
-            </span>
-            {pending.length > 0 && !catchUp && !denied && (
-              <button className="rs-pill" onClick={() => setCatchUp(true)}>
-                답 안 한 물음 {pending.length}
-              </button>
-            )}
-            <button
-              className="rs-today"
-              aria-expanded={todayOpen}
-              aria-label={`오늘 약 ${countDone(doses)} · 아픈 곳 ${painToday}`}
-              onClick={() => setTodayOpen((v) => !v)}
-            >
-              오늘 {!dosesUnknown(doses) && `${countDone(doses)} `}▾
-            </button>
-          </div>
-          {todayOpen && (
-            <div className="room-today" data-testid="C1-today">
-              {doses.length === 0 && !dosesUnknown(doses) && <span className="sub">오늘 먹을 약이 없어요</span>}
-              {byPlanned(doses).map((d) => (
-                <span key={d.id} className="row">
-                  <span className="grow">
-                    {slotName(d)} · {hhmm(d.plannedAt)}
-                  </span>
-                  <span className="sub">{todayState(d)}</span>
+        <>
+          <MemoTabs memo={memos} />
+          {onMemos ? (
+            <MemoSafe memo={memos} />
+          ) : (
+            <div className="room-head">
+              {/* 2차 G8(B4 v4.5 C1): 머리 줄 아래 흰 카드 한 줄 — 다음 · 답 안 한 물음 · 오늘 ▾ */}
+              <div className="room-sum" role="status" data-testid="C1-sum">
+                <span className="grow">
+                  {next ? (
+                    <>
+                      다음 · <strong>{sumNext}</strong>
+                    </>
+                  ) : (
+                    '오늘 약 끝'
+                  )}
                 </span>
-              ))}
-            </div>
-          )}
-          {prep.length > 0 &&
-            (prepOpen ? (
-              // C11 펼친 띠: 할 일 N · 접기 ▴ + 흰 줄(이름 · 설명 · ›)
-              <div className="todo-band open" role="note" aria-label="남은 준비" data-testid="C1-prep">
-                <div className="row">
-                  <b data-testid="C1-prep-title">할 일 {prep.length}</b>
-                  <span className="grow sub">해 두면 알림과 기록이 제대로 연결돼요</span>
-                  <button className="todo-toggle" onClick={() => setPrepOpen(false)}>
-                    접기 ▴
+                {pending.length > 0 && !catchUp && !denied && (
+                  <button className="rs-pill" onClick={() => setCatchUp(true)}>
+                    답 안 한 물음 {pending.length}
                   </button>
+                )}
+                <button
+                  className="rs-today"
+                  aria-expanded={todayOpen}
+                  aria-label={`오늘 약 ${countDone(doses)} · 아픈 곳 ${painToday}`}
+                  onClick={() => setTodayOpen((v) => !v)}
+                >
+                  오늘 {!dosesUnknown(doses) && `${countDone(doses)} `}▾
+                </button>
+              </div>
+              {todayOpen && (
+                <div className="room-today" data-testid="C1-today">
+                  {doses.length === 0 && !dosesUnknown(doses) && <span className="sub">오늘 먹을 약이 없어요</span>}
+                  {byPlanned(doses).map((d) => (
+                    <span key={d.id} className="row">
+                      <span className="grow">
+                        {slotName(d)} · {hhmm(d.plannedAt)}
+                      </span>
+                      <span className="sub">{todayState(d)}</span>
+                    </span>
+                  ))}
                 </div>
-                {prep.map((p) => (
-                  <button key={p.key} className="todo-row" onClick={p.run}>
-                    <b className="grow">{p.label}</b>
-                    <span className="sub">{p.hint}</span>
-                    <span className="chev">›</span>
+              )}
+              {prep.length > 0 &&
+                (prepOpen ? (
+                  // C11 펼친 띠: 할 일 N · 접기 ▴ + 흰 줄(이름 · 설명 · ›)
+                  <div className="todo-band open" role="note" aria-label="남은 준비" data-testid="C1-prep">
+                    <div className="row">
+                      <b data-testid="C1-prep-title">할 일 {prep.length}</b>
+                      <span className="grow sub">해 두면 알림과 기록이 제대로 연결돼요</span>
+                      <button className="todo-toggle" onClick={() => setPrepOpen(false)}>
+                        접기 ▴
+                      </button>
+                    </div>
+                    {prep.map((p) => (
+                      <button key={p.key} className="todo-row" onClick={p.run}>
+                        <b className="grow">{p.label}</b>
+                        <span className="sub">{p.hint}</span>
+                        <span className="chev">›</span>
+                      </button>
+                    ))}
+                    <span className="sub">더보기에서도 할 수 있어요</span>
+                  </div>
+                ) : (
+                  // C1 접힌 띠: 할 일 N · 짧은 이름들 · 펼치기 ›
+                  <button className="todo-band" data-testid="C1-prep" onClick={() => setPrepOpen(true)}>
+                    <b data-testid="C1-prep-title">할 일 {prep.length}</b>
+                    <span className="grow sub">{prep.map((p) => p.short).join(' · ')}</span>
+                    <span className="todo-toggle">펼치기 ›</span>
                   </button>
                 ))}
-                <span className="sub">더보기에서도 할 수 있어요</span>
-              </div>
-            ) : (
-              // C1 접힌 띠: 할 일 N · 짧은 이름들 · 펼치기 ›
-              <button className="todo-band" data-testid="C1-prep" onClick={() => setPrepOpen(true)}>
-                <b data-testid="C1-prep-title">할 일 {prep.length}</b>
-                <span className="grow sub">{prep.map((p) => p.short).join(' · ')}</span>
-                <span className="todo-toggle">펼치기 ›</span>
-              </button>
-            ))}
-        </div>
+            </div>
+          )}
+        </>
       }
-      bottom={foot}
+      bottom={onMemos ? <MemoFoot memo={memos} /> : foot}
     >
-      <div className="chat-flow" data-testid="C1-chat">
-        {chat}
-        {/* SC17 · SC18 알림 받기 안내(설계 v4.0 3장): 한 번씩, 이 폰 화면에만 */}
-        <RoleGuide msgs={allMsgs} changeAlerts={() => props.go('personAlarm')} seePeople={() => props.go('people')} />
-        {(soonLeft !== null || tomorrowVisit) && (
-          <Say>
-            <b>지금 챙길 것</b>
-            {soonLeft !== null && (
-              <button className="now-row" disabled={denied} onClick={props.addMed}>
-                <span className="now-ico">
-                  <CIcon name="pill" className="cic-26" />
+      {onMemos ? (
+        <MemoList memo={memos} />
+      ) : (
+        <div className="chat-flow" data-testid="C1-chat">
+          {chat}
+          {/* SC17 · SC18 알림 받기 안내(설계 v4.0 3장): 한 번씩, 이 폰 화면에만 */}
+          <RoleGuide msgs={allMsgs} changeAlerts={() => props.go('personAlarm')} seePeople={() => props.go('people')} />
+          {(soonLeft !== null || tomorrowVisit) && (
+            <Say>
+              <b>지금 챙길 것</b>
+              {soonLeft !== null && (
+                <button className="now-row" disabled={denied} onClick={props.addMed}>
+                  <span className="now-ico">
+                    <CIcon name="pill" className="cic-26" />
+                  </span>
+                  <span className="grow">
+                    <b>약이 {soonLeft}일치 남았어요</b>
+                    {!denied && <span className="sub">새로 받은 약을 넣어요</span>}
+                  </span>
+                  {!denied && <span className="chev">›</span>}
+                </button>
+              )}
+              {tomorrowVisit && (
+                <button
+                  className="now-row"
+                  onClick={() => (props.openSheet ? props.openSheet(String(tomorrowVisit.id)) : props.go('visit'))}
+                >
+                  <span className="now-ico">
+                    <CIcon name="clipboard" className="cic-26" />
+                  </span>
+                  <span className="grow">
+                    <b>내일 {hhmm(String(tomorrowVisit.starts_at))} 진료</b>
+                    <span className="sub">보여 줄 한 장을 만들어 둘까요?</span>
+                  </span>
+                  <span className="chev">›</span>
+                </button>
+              )}
+            </Say>
+          )}
+          {allDone && (
+            <Say>
+              <MoodPic mood="cheer" />
+              <span>오늘 약을 다 챙겼어요</span>
+            </Say>
+          )}
+          {healthDone && (
+            <p className="notice" role="status" data-testid="C5-done">
+              {healthDone}
+            </p>
+          )}
+          {health === 'body' && (
+            <Say>
+              오늘 몸은 어땠어요?
+              {bodyNow && (
+                <span className="sub" data-testid="S4-today">
+                  오늘은 &lsquo;{BODY_WORDS[bodyNow] ?? bodyNow}&rsquo;로 적었어요. 다시 고르면 고쳐요
                 </span>
-                <span className="grow">
-                  <b>약이 {soonLeft}일치 남았어요</b>
-                  {!denied && <span className="sub">새로 받은 약을 넣어요</span>}
-                </span>
-                {!denied && <span className="chev">›</span>}
-              </button>
-            )}
-            {tomorrowVisit && (
-              <button
-                className="now-row"
-                onClick={() => (props.openSheet ? props.openSheet(String(tomorrowVisit.id)) : props.go('visit'))}
-              >
-                <span className="now-ico">
-                  <CIcon name="clipboard" className="cic-26" />
-                </span>
-                <span className="grow">
-                  <b>내일 {hhmm(String(tomorrowVisit.starts_at))} 진료</b>
-                  <span className="sub">보여 줄 한 장을 만들어 둘까요?</span>
-                </span>
-                <span className="chev">›</span>
-              </button>
-            )}
-          </Say>
-        )}
-        {allDone && (
-          <Say>
-            <MoodPic mood="cheer" />
-            <span>오늘 약을 다 챙겼어요</span>
-          </Say>
-        )}
-        {healthDone && (
-          <p className="notice" role="status" data-testid="C5-done">
-            {healthDone}
-          </p>
-        )}
-        {health === 'body' && (
-          <Say>
-            오늘 몸은 어땠어요?
-            {bodyNow && (
-              <span className="sub" data-testid="S4-today">
-                오늘은 &lsquo;{BODY_WORDS[bodyNow] ?? bodyNow}&rsquo;로 적었어요. 다시 고르면 고쳐요
-              </span>
-            )}
-          </Say>
-        )}
-        {thanks && (
-          <ThanksSheet
-            name={(guardians.length === 1 && String(guardians[0].guardian_name ?? '')) || '가족'}
-            onClose={() => setThanks(false)}
-          />
-        )}
-        <div ref={chatEnd} />
-      </div>
+              )}
+            </Say>
+          )}
+          {thanks && (
+            <ThanksSheet
+              name={(guardians.length === 1 && String(guardians[0].guardian_name ?? '')) || '가족'}
+              onClose={() => setThanks(false)}
+            />
+          )}
+          <div ref={chatEnd} />
+        </div>
+      )}
+      <HeldSheet memo={memos} />
       {plus && (
         // C5 ＋ 기능 판(B4 v4.5): × · 2열 큰 타일 8칸 + [가족 부르기](본인이고 가족이 있을 때)
         <Sheet title="더 하기" onClose={() => setPlus(false)} screenId="C5" className="plus-sheet">
@@ -1191,7 +1228,7 @@ export function ChatRoom(props: {
           <div className="tiles plus-tiles">
             {(
               [
-                ['메모 쓰기', ICONS.pen, () => setMemo('')],
+                ['메시지 적기', ICONS.pen, () => setMemo('')],
                 ['아픈 곳', BODY, () => props.go('symptom')],
                 ['약 추가 · 약봉투 찍기', ICONS.camera, () => props.addMed()],
                 ['몸 상태', ICONS.child, () => setHealth('body')],
@@ -1260,11 +1297,11 @@ export function ChatRoom(props: {
         <HealthSheet kind={health} person={app.person} onKind={setHealth} onDone={healthSaved} />
       )}
       {memo !== null && (
-        // C6 메모 쓰기: 아래 시트 + 큰 글 상자(4줄, 500자) · 남기기 검정(비면 꺼짐)
-        <Sheet title="메모 쓰기" onClose={() => setMemo(null)} screenId="C6">
+        // C6 메시지 적기: 아래 시트 + 큰 글 상자(4줄, 500자) · 남기기 검정(비면 꺼짐)
+        <Sheet title="메시지 적기" onClose={() => setMemo(null)} screenId="C6">
           <textarea
             className="field big"
-            aria-label="메모"
+            aria-label="메시지"
             autoFocus={!memo}
             rows={4}
             maxLength={500}

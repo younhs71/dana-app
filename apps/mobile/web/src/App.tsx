@@ -51,6 +51,8 @@ import { conditionDemo } from './data/conditionDemo'
 import { setConditionApi } from './data/conditionList'
 import { setCommunityApi } from './data/community/api'
 import { communityDemo } from './data/community/demo'
+import { setFamilyMemoApi } from './data/familyMemo'
+import { familyMemoDemo, type MemoDemo } from './data/familyMemoDemo'
 import { CommunityPage } from './screens/community/CommunityPage'
 import type { CmPage } from './screens/community/pages'
 import { noteDictVersion } from './data/drugDictStore'
@@ -974,6 +976,14 @@ function Root() {
   useMemo(() => setConditionApi(native ? api : null, demo ? conditionDemo() : undefined), [native, api, demo])
   // 같은 병 모임: 앱 안이면 서버, 캡처(?demo)는 메모리 서버
   useMemo(() => setCommunityApi(native ? api : demo ? communityDemo(query('cm')) : null), [native, api, demo])
+  // 환자 방 가족 메모: 앱 안이면 서버, 캡처(?demo)는 메모리 서버(빈 채로 시작, 글은 캡처 스크립트가 seed로 넣는다)
+  useMemo(() => {
+    if (!demo) return setFamilyMemoApi(native ? api : null)
+    const w = window as unknown as { __danaDemo?: { app?: { me: string | null }; memos?: MemoDemo } }
+    const memos = familyMemoDemo(() => String(w.__danaDemo?.app?.me))
+    w.__danaDemo = { ...w.__danaDemo, memos }
+    setFamilyMemoApi(memos)
+  }, [native, api, demo])
   // 프로필 사진(B4 v4.69): 앱 안이면 서버(본인 올리기 · 가족 사진 받기), 브라우저(개발)면 이 폰에만
   useMemo(() => setPhotosApi(native ? api : null), [native, api])
   // D-107: 화면 쪽 판 확인(426이면 api가 X14a 표시)

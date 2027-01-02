@@ -32,6 +32,7 @@ from .routers import (
     diag,
     download,
     drugs,
+    family_memo,
     health,
     identity,
     jobs,
@@ -114,6 +115,7 @@ app.include_router(devices.router)
 app.include_router(app_version.router)
 app.include_router(people.router)
 app.include_router(photos.router)
+app.include_router(family_memo.router)
 app.include_router(transfers.router)
 app.include_router(identity.router)
 app.include_router(sync.router)

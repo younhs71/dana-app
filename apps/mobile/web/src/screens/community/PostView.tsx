@@ -30,11 +30,11 @@ import { ReportSheet } from './Guard'
 
 const HOUR = 3_600_000
 const OLD_DAYS = 183
-/** '방금' · '2시간 전' · '12월 20일' · 해가 바뀌면 '2026년 6월 3일' */
-function ago(at: string): string {
+/** '방금' · '2시간 전' · '12월 20일' · 해가 바뀌면 '2026년 6월 3일'. date면 하루 안이어도 날짜로 */
+export function ago(at: string, date = false): string {
   const gap = now() - new Date(at).getTime()
-  if (gap < HOUR) return gap < 60_000 ? '방금' : `${Math.floor(gap / 60_000)}분 전`
-  if (gap < 24 * HOUR) return `${Math.floor(gap / HOUR)}시간 전`
+  if (!date && gap < HOUR) return gap < 60_000 ? '방금' : `${Math.floor(gap / 60_000)}분 전`
+  if (!date && gap < 24 * HOUR) return `${Math.floor(gap / HOUR)}시간 전`
   const day = localDay(at)
   return day.slice(0, 4) === localDay(new Date(now())).slice(0, 4)
     ? dayWords(day)
@@ -360,7 +360,7 @@ export function PostView(props: {
 }
 
 /** 댓글 바로 아래에 그 답글. 부모가 사라진 답글은 제자리에 둔다 */
-function ordered(thread: Comment[]): Comment[] {
+export function ordered<T extends { id: string; parent: string | null }>(thread: T[]): T[] {
   const ids = new Set(thread.map((c) => c.id))
   return thread
     .filter((c) => !c.parent || !ids.has(c.parent))

@@ -978,6 +978,78 @@ class PersonPhoto(Base):
     updated_by: Mapped[str | None] = _updated_by()
 
 
+# ── 환자 방 가족 메모(0088, FR-SHR-025) ──
+# 서버 전용 표(폰 DB 사본 없음). person_id = 방 주인인 환자. 글은 환자 열쇠로 암호화(E)한다
+
+
+class FamilyMemo(Base):
+    """가족만 보는 메모 하나. 지우면 글 칸을 비운다"""
+
+    __tablename__ = "family_memo"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    writer_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    # visit 병원 / food 먹는 것 / side 부작용 / life 생활 / etc 그 밖
+    topic: Mapped[str] = mapped_column(String(10))
+    title: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    body: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class FamilyMemoComment(Base):
+    """가족 메모의 댓글과 한 단계 답글"""
+
+    __tablename__ = "family_memo_comment"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    memo_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("family_memo.id"))
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    writer_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    parent_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("family_memo_comment.id"), nullable=True
+    )
+    body: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class FamilyMemoLike(Base):
+    """댓글 공감. 사람마다 하나"""
+
+    __tablename__ = "family_memo_like"
+
+    comment_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("family_memo_comment.id"), primary_key=True)
+    reader_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), primary_key=True)
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"))
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
+class FamilyMemoRead(Base):
+    """가족 메모 탭을 마지막으로 연 때(새 메모 수)"""
+
+    __tablename__ = "family_memo_read"
+
+    person_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), primary_key=True)
+    reader_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("person.id"), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    created_by: Mapped[str | None] = _created_by()
+    updated_at: Mapped[datetime] = _updated_at()
+    updated_by: Mapped[str | None] = _updated_by()
+
+
 class PersonErase(Base):
     """지운 사람 목록(0063, FR-PLT-023): 언제 · 어느 폰 · 방법 · 완전히 지울 때. 이름과 기록 내용은 두지 않는다.
     운영 화면은 이 줄만 보여 준다. 사람 줄처럼 남는다"""

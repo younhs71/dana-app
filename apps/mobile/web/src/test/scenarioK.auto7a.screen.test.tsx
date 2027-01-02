@@ -61,13 +61,13 @@ async function symptom(ctx: Ctx, person: string, extra: Record<string, unknown> 
 }
 
 describe('대화방 시트', () => {
-  it('UT-C5-01: ＋ → 더 하기에 메모 쓰기 · 약 추가 · 몸 상태 · 물 · 잠 · 진료 한 장 · 달력 6줄', async () => {
+  it('UT-C5-01: ＋ → 더 하기에 메시지 적기 · 약 추가 · 몸 상태 · 물 · 잠 · 진료 한 장 · 달력 6줄', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await flush()
     await click(await screen.findByTestId('C1-plus'))
     const sheet = await screen.findByRole('dialog')
-    for (const label of ['메모 쓰기', '약 추가', '몸 상태', '물 · 잠', '진료 한 장', '달력'])
+    for (const label of ['메시지 적기', '약 추가', '몸 상태', '물 · 잠', '진료 한 장', '달력'])
       expect(sheet.textContent).toContain(label)
   })
   it('UT-C9-01: 조금 있다가 → 10분 · 20분 · 30분 · 1시간 · 식사 뒤 · 직접(분) 시트', async () => {

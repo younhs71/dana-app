@@ -34,6 +34,17 @@ import { Face, Say } from '../ui/yeonami'
 import facePic from '../assets/yeonami/face.webp'
 import { WORDS } from './Body'
 import { countDone, nextDose, slotName, useDoses } from './Dose'
+import {
+  HeldSheet,
+  MemoFoot,
+  memoItems,
+  MemoList,
+  MemoPages,
+  MemoSafe,
+  MemoTabs,
+  SaidBubble,
+  useFamilyMemo,
+} from './FamilyMemo'
 import { usePhrases } from './KidSettings'
 import { SickCardScreen } from './SickCard'
 import { newsTitle } from '../data/newsLines'
@@ -100,6 +111,9 @@ export function KidRoom(props: {
   const night = nowDate().getHours() >= 21 || nowDate().getHours() < 6
 
   const { risk, riskPlace, riskWord, before } = useRisk(msgs, pains)
+  // 가족 메모 탭. 아주 아픔 카드가 떠 있으면 감추고 대화를 보인다
+  const memos = useFamilyMemo({ person: kid, on: true, always: true })
+  const onMemos = !risk && memos.tab === 'memo'
   const kidPhone = useRows('person', { id: kid })[0]?.phone as string | undefined
 
   // D-617-07 · G-12: 같은 방이라 환자 방(C1) 약 카드처럼 시각을 붙이고, 같은 때 묶음이 둘 이상이면 약 이름으로 가른다
@@ -224,6 +238,12 @@ export function KidRoom(props: {
     const mine = m.sender_id === app.me
     const at = Date.parse(String(m.created_at)) || 0
     const cheer = m.kind === 'cheer'
+    const said = {
+      id: String(m.id),
+      who: writerName(String(m.sender_id || kid)),
+      at: m.created_at,
+      text: String(m.body ?? ''),
+    }
     const who = m.sender_kind === 'system' || m.sender_kind === 'yeonami' ? '' : writerName(String(m.sender_id))
     items.push({
       at,
@@ -239,10 +259,10 @@ export function KidRoom(props: {
           </p>
         ) : mine || m.sender_kind === 'guardian' ? (
           <div className="kid-answer mine">
-            <div className={cheer ? 'bubble cheer' : 'bubble me'}>
+            <SaidBubble className={cheer ? 'bubble cheer' : 'bubble me'} said={said} hold={memos.hold}>
               {cheer ? '응원 · ' : ''}
               {String(m.body)}
-            </div>
+            </SaidBubble>
             <span className="stamp">
               {who} · {hhmm(String(m.created_at))}
             </span>
@@ -251,7 +271,13 @@ export function KidRoom(props: {
           <div className="kid-answer">
             <div className="who">
               <span className="face name">{kidName.slice(0, 2)}</span>
-              <div className="bubble yo">{String(m.body)}</div>
+              {m.sender_kind === 'yeonami' ? (
+                <div className="bubble yo">{String(m.body)}</div>
+              ) : (
+                <SaidBubble className="bubble yo" said={said} hold={memos.hold}>
+                  {String(m.body)}
+                </SaidBubble>
+              )}
             </div>
             <span className="stamp left">
               {kidName} · {hhmm(String(m.created_at))} · 아이 폰
@@ -260,6 +286,7 @@ export function KidRoom(props: {
         ),
     })
   }
+  items.push(...memoItems(memos, since, app.me, writerName))
   items.sort((a, b) => a.at - b.at)
   const chat: ReactNode[] = []
   let lastDay = ''
@@ -335,10 +362,11 @@ export function KidRoom(props: {
     </div>
   )
 
+  if (memos.pages.length) return <MemoPages memo={memos} canAsk={can} />
   if (sick && riskPlace) return <SickCardScreen place={riskPlace} person={kid} onBack={() => setSick(false)} />
   return (
     <Screen
-      id={risk ? (night ? 'S6' : 'S5') : 'F3'}
+      id={risk ? (night ? 'S6' : 'S5') : onMemos ? 'FM1' : 'F3'}
       topClass="room"
       className={night && risk ? 'chat-screen kid-room dark' : 'chat-screen kid-room'}
       lead={<Face />}
@@ -361,31 +389,43 @@ export function KidRoom(props: {
       onBack={props.onBack}
       head={
         !risk && (
-          <div className="band" data-testid="F3-band">
-            <span>오늘</span>
-            <span>약 {countDone(doses)}</span>
-            <span>아픈 곳 {pains.length}</span>
-            {next && (
-              <span className="strong">
-                다음 {slotName(next).replace(' 약', '')} {hhmm(next.movedAt ?? next.plannedAt)}
-              </span>
+          <>
+            <MemoTabs memo={memos} />
+            {onMemos ? (
+              <MemoSafe memo={memos} />
+            ) : (
+              <div className="band" data-testid="F3-band">
+                <span>오늘</span>
+                <span>약 {countDone(doses)}</span>
+                <span>아픈 곳 {pains.length}</span>
+                {next && (
+                  <span className="strong">
+                    다음 {slotName(next).replace(' 약', '')} {hhmm(next.movedAt ?? next.plannedAt)}
+                  </span>
+                )}
+              </div>
             )}
-          </div>
+          </>
         )
       }
-      bottom={foot}
+      bottom={onMemos ? <MemoFoot memo={memos} /> : foot}
     >
       {riskCard}
-      <div className="chat-flow" data-testid="F3-chat">
-        {chat}
-        {/* SC17 알림 받기 안내(설계 v4.0 3장): 보호자 폰에서 한 번씩 */}
-        <RoleGuide msgs={msgs} changeAlerts={() => props.alerts?.()} seePeople={() => props.alerts?.()} />
-        {next && !risk && (
-          <p className="pill-note">
-            ⏱ {slotName(next)}은 {hhmm(next.movedAt ?? next.plannedAt)}에 {kidName}에게 물어볼게요
-          </p>
-        )}
-      </div>
+      {onMemos ? (
+        <MemoList memo={memos} />
+      ) : (
+        <div className="chat-flow" data-testid="F3-chat">
+          {chat}
+          {/* SC17 알림 받기 안내(설계 v4.0 3장): 보호자 폰에서 한 번씩 */}
+          <RoleGuide msgs={msgs} changeAlerts={() => props.alerts?.()} seePeople={() => props.alerts?.()} />
+          {next && !risk && (
+            <p className="pill-note">
+              ⏱ {slotName(next)}은 {hhmm(next.movedAt ?? next.plannedAt)}에 {kidName}에게 물어볼게요
+            </p>
+          )}
+        </div>
+      )}
+      <HeldSheet memo={memos} />
       {sheet === 'F3b' && (
         <ProxySheet kid={kid} kidName={kidName} call={call} doses={doses} onClose={() => setSheet(null)} />
       )}
