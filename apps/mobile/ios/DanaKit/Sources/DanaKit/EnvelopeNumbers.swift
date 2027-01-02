@@ -79,15 +79,16 @@ public enum EnvelopeNumbers {
             }
             if over.contains(where: { hangul(lines[$0].text) >= 2 && lines[$0].h < high * 2.2 }) { continue }
             var cells = row
-            for i in over where hangul(lines[i].text) < 2 {
-                let l = lines[i]
+            for i in over {
+                let l = lines[i], tall = l.h > high * 1.9
+                // 위아래 줄을 세로로 한 조각으로 읽은 것('1그그')은 견줄 수 없으니 버리기만 한다
+                if hangul(l.text) >= 2, !(tall && l.text.count <= 4) { continue }
                 drop.insert(i)
-                // 위아래 줄을 세로로 한 조각으로 읽은 것은 견줄 수 없다
-                if l.h > high * 1.9 { continue }
+                if tall { continue }
                 let under = cells.indices.filter { cells[$0].x < l.x + l.w && l.x < cells[$0].x + cells[$0].w }
                 let mine = l.text.filter(\.isNumber), theirs = under.map { cells[$0].text.filter(\.isNumber) }.joined()
                 if mine.isEmpty || under.isEmpty { continue }
-                if l.text.contains("."), let n = number(l.text), under.count == 1, n.filter(\.isNumber) == theirs {
+                if l.text.contains("."), let n = number(l.text), under.count == 1, Int(mine) == Int(theirs) {
                     cells[under[0]].text = n // 점은 정확한 읽기가 본 쪽을 믿는다('05' · '5' → '0.5')
                 } else if !theirs.contains(mine), !mine.contains(theirs) {
                     for k in under.reversed() { cells.remove(at: k) }

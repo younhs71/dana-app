@@ -21,8 +21,9 @@ public enum EnvelopeReader {
         guard let rows = try? numbers(image, quarter: quarter), !rows.isEmpty else { return first }
         let (w, h) = (Double(image.width), Double(image.height))
         // 바로 세운 자리에서 합치고 원래 자리로 되돌린다. 첫 읽기의 각도는 그대로 둔다
+        let (upW, upH) = quarter % 2 == 0 ? (w, h) : (h, w)
         let upright = first.map { l in
-            var u = EnvelopeNumbers.back(l, quarter: (4 - quarter) % 4, width: w, height: h)
+            var u = EnvelopeNumbers.back(l, quarter: (4 - quarter) % 4, width: upW, height: upH)
             u.a = l.a
             return u
         }
