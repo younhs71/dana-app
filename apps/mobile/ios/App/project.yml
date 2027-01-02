@@ -60,6 +60,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
+        # 폰 안 기록 잠금은 애플의 암호(CommonCrypto)만 쓴다. 적어 두지 않으면 빌드마다 '규정 준수'를 묻고 답할 때까지 시험자에게 안 간다
+        ITSAppUsesNonExemptEncryption: false
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UILaunchScreen: { UIColorName: Launch, UIImageName: Splash }
