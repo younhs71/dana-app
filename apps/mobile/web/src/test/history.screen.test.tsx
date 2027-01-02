@@ -310,6 +310,46 @@ describe('약이 빠졌거나 아팠던 날: 시간 역순', () => {
   })
 })
 
+describe('달력에서 고른 달', () => {
+  it('UT-HX-30: 달력에서 이전 달을 누르면 아래 기록 없는 회차도 그 달만', async () => {
+    const { ctx, me } = await selfCtx()
+    const b = newId()
+    await ctx.store.write('med_bundle', { id: b, person_id: me, kind: 'bundle', name: '약', status: 'active' })
+    const med = newId()
+    await ctx.store.write('medication', { id: med, person_id: me, bundle_id: b, name: 'A약', amount: 1, unit: '정' })
+    const sch = newId()
+    await ctx.store.write('dose_schedule', {
+      id: sch,
+      person_id: me,
+      bundle_id: b,
+      fixed_time: '00:00',
+      starts_date: addDays(todayIso(), -80),
+      ends_date: null,
+    })
+    await ctx.store.write('schedule_item', {
+      id: newId(),
+      person_id: me,
+      schedule_id: sch,
+      medication_id: med,
+      amount: 1,
+    })
+    await open(ctx, me)
+    await click(screen.getByTestId('HX-tab-med'))
+    // 주별 4주가 두 달에 걸칠 때까지 앞 기간으로(어느 날 돌려도 되게)
+    const prevMonth = () => screen.getByLabelText('이전 달') as HTMLButtonElement
+    for (let i = 0; i < 2 && prevMonth().disabled; i++) await click(screen.getByTestId('HX-prev'))
+    const title = () => Number(/(\d+)월/.exec(document.querySelector('.hx-cal-top b')!.textContent!)![1])
+    const newer = title()
+    await click(prevMonth())
+    const older = title()
+    expect(older).not.toBe(newer)
+    expect(document.body.textContent).toContain(`기록 없는 회차 · ${older}월`)
+    const dates = [...document.querySelectorAll('[data-testid="HX-missing"] .d')].map((e) => e.textContent ?? '')
+    expect(dates.length).toBeGreaterThan(0)
+    expect(dates.every((d) => d.startsWith(`${older}/`))).toBe(true)
+  })
+})
+
 describe('진료 한 장 X9', () => {
   it('UT-X9-HX: 한눈에(약 n/m회 · 아픈 횟수 · 날짜 나눔 띠)와 흐름 그림이 지난 기록과 같은 모양으로 보임', async () => {
     const { ctx, me } = await selfCtx()
