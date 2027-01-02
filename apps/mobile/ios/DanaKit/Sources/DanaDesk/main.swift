@@ -50,7 +50,10 @@ let dana = try Dana(
         schema: String(contentsOf: db.appendingPathComponent("schema.sql"), encoding: .utf8),
         columns: String(contentsOf: db.appendingPathComponent("columns.json"), encoding: .utf8)
     ),
-    updater: WebUpdater(root: dir.appendingPathComponent("web"), home: home, publicKey: ""), native: 1,
+    updater: WebUpdater(
+        root: dir.appendingPathComponent("web"), home: home,
+        publicKey: ProcessInfo.processInfo.environment["DANA_WEB_PUBLIC_KEY"] ?? "" // 넣으면 새 화면 묶음도 받는다
+    ), native: 1,
     rings: rings
 )
 let calls = Calls { dana }
