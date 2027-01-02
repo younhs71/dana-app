@@ -18,6 +18,7 @@ import { newId, todayIso } from '../data/store'
 import { markRead } from '../data/reads'
 import { earlyMs, snoozeDefault } from '../data/settings'
 import { useBack } from '../ui/back'
+import { useDragClose } from '../ui/dragClose'
 import { Screen } from '../ui/kit'
 import { MoodPic } from '../ui/yeonami'
 import { faceOf, PersonFace } from '../ui/faces'
@@ -161,6 +162,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
     return () => void delete root.dataset.persona
   }, [])
   const [step, setStep] = useState<'K4' | 'K3' | 'K5' | 'K6' | 'K7' | 'K4p' | 'K10' | 'F6'>('K4')
+  const kidDrag = useDragClose(() => setStep('K4'))
   // 폰 뒤로 버튼: 세기 고르기 → 아픈 곳, 그 밖 → 첫 화면, 첫 화면이면 앱을 뒤로
   useBack(() => {
     if (step === 'K4') return false
@@ -898,7 +900,7 @@ export function KidShell({ lock = NO_LOCK }: { lock?: LockView }) {
       </div>
       {step === 'K4p' && (
         <div className="sheet-bg" onClick={(e) => e.target === e.currentTarget && setStep('K4')}>
-          <div className="sheet kid-sheet" role="dialog" aria-label={`${guardian}에게 보낼 말`}>
+          <div ref={kidDrag} className="sheet kid-sheet" role="dialog" aria-label={`${guardian}에게 보낼 말`}>
             <h2>
               {guardian}에게 보낼 말
               <button className="close" onClick={() => setStep('K4')}>

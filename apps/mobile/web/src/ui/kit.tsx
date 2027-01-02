@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { LineIcon, type LineIconName } from './icons'
 import { useBack } from './back'
+import { useDragClose } from './dragClose'
 import { Face } from './yeonami'
 import { enterScreen } from '../data/changeLog'
 import { ChatBadge } from '../screens/ChatBadge'
@@ -524,9 +525,11 @@ export function Sheet(props: {
   }, 2)
   const sheet = useTestId('sheet')
   useEffect(() => enterScreen(props.screenId), [props.screenId])
+  const drag = useDragClose(props.onClose)
   return (
     <div className="sheet-bg" onClick={props.onClose}>
       <div
+        ref={drag}
         className={props.className ? `sheet ${props.className}` : 'sheet'}
         role="dialog"
         aria-label={props.label ?? props.title}

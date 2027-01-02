@@ -211,7 +211,8 @@ function SymptomForm(props: SymptomProps) {
     const next = startOf(a, t)
     const now = nowDate()
     const bad = (end && minutesBetween(next, end) < 1) || tooLong(next, lasted, now) || lasted === DAY
-    if (ownLast && !bad) return
+    // '하루 종일'은 직접 고른 길이가 있어도 짝으로 바꾼다(명세 v4.157)
+    if (a !== DAY && ownLast && !bad) return
     // 어제 기록은 지금까지 아팠다고 볼 수 없어 '잠깐'
     const to = past ? { min: SHORT_MIN, end: null } : lastedFor(a, next, now)
     setEnd(to.end)
@@ -462,12 +463,14 @@ function SymptomForm(props: SymptomProps) {
             <Chips
               name="lasted"
               options={[
-                ...LASTED.map((x) => ({ ...x, off: tooLong(start, x.value, nowDate()) })),
+                // 시작이 '하루 종일'이면 길이도 거기에 고정, 시작을 바꿔야 풀린다
+                ...LASTED.map((x) => ({ ...x, off: ago === DAY || tooLong(start, x.value, nowDate()) })),
                 ...(past ? [] : [{ value: DAY, label: '하루 종일' }]),
                 {
                   value: DIRECT,
                   label: lasted === DIRECT && end ? endChip(end) : '직접 ›',
-                  off: !firstEnd(start, nowDate()) || Boolean(past && !at), // 방금 시작이면 끝을 고를 구간이 없음
+                  // 방금 시작이면 끝을 고를 구간이 없음
+                  off: ago === DAY || !firstEnd(start, nowDate()) || Boolean(past && !at),
                 },
               ]}
               value={lasted}

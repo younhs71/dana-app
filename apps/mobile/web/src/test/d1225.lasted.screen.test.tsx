@@ -225,6 +225,21 @@ describe('D-1225-02 S1 · R3 끝난 시각', () => {
     expect(screen.queryByTestId('S1-day')).toBeNull()
   })
 
+  it("S1: 시작이 '하루 종일'이면 얼마나 오래는 고정, 시작을 바꾸면 풀림(명세 v4.157)", async () => {
+    const { ctx, me } = await openS1()
+    await press(chip('6시간 전'))
+    await press(chip('3시간'))
+    await press(screen.getByTestId('S1-chip-from--3'))
+    expect(screen.getByTestId('S1-chip-lasted--3').getAttribute('aria-pressed')).toBe('true')
+    expect(['잠깐', '3시간', '6시간', '직접 ›'].map(off)).toEqual([true, true, true, true])
+    await press(chip('6시간 전'))
+    expect(['잠깐', '3시간', '6시간', '직접 ›'].map(off)).toEqual([false, false, false, false])
+    expect(on('6시간')).toBe(true)
+    await press(screen.getByTestId('S1-chip-from--3'))
+    await press(chip('기록하기'))
+    expect((await ctx.store.select('symptom_record', { person_id: me }))[0].duration_min).toBe(477)
+  })
+
   it("R3: '하루 종일' 칩은 없음", async () => {
     await openR3({ duration_min: 60, duration_unknown: false })
     expect(screen.queryByRole('button', { name: '하루 종일' })).toBeNull()
