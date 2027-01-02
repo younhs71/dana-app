@@ -7,25 +7,16 @@ final class EnvelopeNumbersTests: XCTestCase {
         zip(words, [540.0, 585, 616]).map { ReadLine($0, x: $1, y: y, w: 10, h: 16) }
     }
 
-    func test_자리는_누운_만큼_돌렸다가_그대로_돌아온다() {
-        let l = ReadLine("가나다정", x: 300, y: 1020, w: 140, h: 22)
-        for q in 0 ... 3 {
-            let (w, h) = (1800.0, 2400.0)
-            let side = q % 2 == 1
-            let photo = EnvelopeNumbers.back(l, quarter: q, width: side ? h : w, height: side ? w : h)
-            var again = EnvelopeNumbers.back(photo, quarter: (4 - q) % 4, width: w, height: h)
-            again.a = 0
-            XCTAssertEqual(again, l, "\(q)")
+    func test_누운_방향과_조금_기운_각도를_같이_잰다() {
+        func lean(_ long: Double..., short: Double = 0) -> Double {
+            EnvelopeNumbers.lean((long + [short]).enumerated().map { i, a in
+                ReadLine(i < long.count ? "긴 글줄 여덟 자" : "짧은", x: 0, y: 0, w: 1, h: 1, a: a)
+            })
         }
-        // 안드로이드가 옆으로 찍은 봉투에서 준 자리와 같은 모양(글이 위에서 아래로)
-        let side = EnvelopeNumbers.back(l, quarter: 1, width: 1800, height: 2400)
-        XCTAssertEqual([side.x, side.y, side.w, side.h, side.a], [758, 300, 22, 140, 90])
-    }
-
-    func test_각도로_누운_방향을_안다() {
-        func q(_ a: Double) -> Int { EnvelopeNumbers.quarter([ReadLine("글자들", x: 0, y: 0, w: 1, h: 1, a: a)]) }
-        XCTAssertEqual([q(3), q(88), q(-91), q(179), q(-179)], [0, 1, 3, 2, 2])
-        XCTAssertEqual(EnvelopeNumbers.quarter([]), 0)
+        XCTAssertEqual(lean(2.5, 2.4, 2.8, 0), 2.5)
+        XCTAssertEqual(lean(88, 89, 91), 89)
+        XCTAssertEqual(lean(-92, -90, -91), -91)
+        XCTAssertEqual(EnvelopeNumbers.lean([]), 0)
     }
 
     func test_나란한_숫자_둘_이상만_칸으로_본다() {

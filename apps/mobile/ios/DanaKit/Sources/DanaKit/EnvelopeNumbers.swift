@@ -22,23 +22,13 @@ public struct ReadLine: Equatable {
 /// ('1' · '3')를 거의 빠뜨린다. 빠른 읽기는 한글을 못 읽는 대신 '1 3 3'을 잘 읽는다 → 글은 정확한 읽기, 숫자 칸은
 /// 빠른 읽기에서 가져온다. 둘이 다르게 읽은 숫자는 어느 쪽도 쓰지 않는다(화면이 노란 '추정'으로 묻는다).
 public enum EnvelopeNumbers {
-    /// 사진이 시계 방향으로 90도씩 몇 번 누웠나(0~3)
-    public static func quarter(_ lines: [ReadLine]) -> Int {
-        let long = lines.filter { $0.text.count >= 3 }.map(\.a).sorted()
+    /// 사진이 시계 방향으로 몇 도 기울었나(-180~180). 짧은 글은 각도가 들쭉날쭉해 긴 글줄로 잰다
+    public static func lean(_ lines: [ReadLine]) -> Double {
+        let long = lines.filter { $0.text.count >= 3 }
         guard !long.isEmpty else { return 0 }
-        return ((Int((long[long.count / 2] / 90).rounded()) % 4) + 4) % 4
-    }
-
-    /// 바로 세운 그림의 자리 → 원래 사진의 자리. width · height는 원래 사진 크기
-    public static func back(_ l: ReadLine, quarter: Int, width: Double, height: Double) -> ReadLine {
-        var o = l
-        switch quarter {
-        case 1: (o.x, o.y, o.w, o.h, o.a) = (width - l.y - l.h, l.x, l.h, l.w, 90)
-        case 2: (o.x, o.y, o.a) = (width - l.x - l.w, height - l.y - l.h, 180)
-        case 3: (o.x, o.y, o.w, o.h, o.a) = (l.y, height - l.x - l.w, l.h, l.w, -90)
-        default: break
-        }
-        return o
+        let quarter = (median(long.map(\.a)) / 90).rounded() * 90
+        let rest = long.filter { $0.text.count >= 8 && abs($0.a - quarter) < 30 }.map { $0.a - quarter }
+        return quarter + (rest.count >= 3 ? median(rest) : 0)
     }
 
     /// 빠른 읽기의 낱말 하나 → 표 칸의 숫자. 숫자가 아니면 nil. 1을 l · I로, 0을 O로 읽는 것만 고친다
@@ -65,7 +55,7 @@ public enum EnvelopeNumbers {
         return a.map { row in row.filter { c in other.contains { $0.text == c.text && near($0, c) } } }.filter { !$0.isEmpty }
     }
 
-    /// 정확한 읽기의 줄에 숫자 칸을 채운다. 둘 다 바로 세운 자리여야 한다
+    /// 정확한 읽기의 줄에 숫자 칸을 채운다. 둘 다 같은 그림에서 읽은 자리여야 한다
     public static func fill(_ lines: [ReadLine], rows: [[ReadLine]]) -> [ReadLine] {
         var drop = Set<Int>()
         var add: [ReadLine] = []
@@ -98,6 +88,8 @@ public enum EnvelopeNumbers {
         }
         return lines.indices.filter { !drop.contains($0) }.map { lines[$0] } + add
     }
+
+    private static func median(_ xs: [Double]) -> Double { xs.sorted()[xs.count / 2] }
 
     private static func hangul(_ s: String) -> Int { s.unicodeScalars.filter { (0xAC00 ... 0xD7A3).contains($0.value) }.count }
 

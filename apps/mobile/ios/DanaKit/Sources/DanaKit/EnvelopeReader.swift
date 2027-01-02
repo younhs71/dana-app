@@ -14,30 +14,25 @@ public enum EnvelopeReader {
         return try lines(image).map(\.json)
     }
 
+    /// 사진이 누웠거나 기울었으면 바로 세워 다시 읽는다. 자리는 바로 세운 그림의 것이다(화면은 줄끼리의 자리만 쓴다)
     static func lines(_ image: CGImage) throws -> [ReadLine] {
-        let first = try look(image, .accurate).map(\.line)
-        let quarter = EnvelopeNumbers.quarter(first)
-        // 숫자 채우기는 덤: 실패해도 첫 읽기는 그대로 돌려준다
-        guard let rows = try? numbers(image, quarter: quarter), !rows.isEmpty else { return first }
-        let (w, h) = (Double(image.width), Double(image.height))
-        // 바로 세운 자리에서 합치고 원래 자리로 되돌린다. 첫 읽기의 각도는 그대로 둔다
-        let (upW, upH) = quarter % 2 == 0 ? (w, h) : (h, w)
-        let upright = first.map { l in
-            var u = EnvelopeNumbers.back(l, quarter: (4 - quarter) % 4, width: upW, height: upH)
-            u.a = l.a
-            return u
+        var upright = image
+        var lines = try look(image, .accurate).map(\.line)
+        let lean = EnvelopeNumbers.lean(lines)
+        if abs(lean) > 0.7, let straight = stand(image, lean: lean, scale: 1) {
+            let again = try look(straight, .accurate).map(\.line)
+            // 각도를 잘못 재서 글이 사라졌으면 처음 읽은 것을 쓴다
+            if again.count * 2 >= lines.count { (upright, lines) = (straight, again) }
         }
-        return EnvelopeNumbers.fill(upright, rows: rows).map { l in
-            var o = EnvelopeNumbers.back(l, quarter: quarter, width: w, height: h)
-            if upright.contains(l) { o.a = l.a }
-            return o
-        }
+        // 숫자 채우기는 덤: 실패해도 읽은 글은 그대로 돌려준다
+        return EnvelopeNumbers.fill(lines, rows: (try? numbers(upright)) ?? [])
     }
 
-    /// 바로 세운 그림을 빠른 읽기로 두 번(원래 크기 · 1.5배) 보고 같게 읽은 숫자 칸만
-    static func numbers(_ image: CGImage, quarter: Int) throws -> [[ReadLine]] {
-        let seen = try [1.0, 1.5].map { scale in
-            try look(stand(image, quarter: quarter, scale: scale), .fast).map { found in
+    /// 빠른 읽기로 두 번(원래 크기 · 1.5배) 보고 같게 읽은 숫자 칸만
+    static func numbers(_ image: CGImage) throws -> [[ReadLine]] {
+        let seen = try [1.0, 1.5].map { scale -> [[ReadLine]] in
+            guard let big = scale == 1 ? image : stand(image, lean: 0, scale: scale) else { return [] }
+            return try look(big, .fast).map { found in
                 EnvelopeNumbers.cells(found.words).map { c in
                     ReadLine(c.text, x: c.x / scale, y: c.y / scale, w: c.w / scale, h: c.h / scale, c: c.c)
                 }
@@ -71,20 +66,18 @@ public enum EnvelopeReader {
         }
     }
 
-    /// 누운 사진을 바로 세우고 키운 그림
-    private static func stand(_ image: CGImage, quarter: Int, scale: Double) throws -> CGImage {
-        if quarter == 0, scale == 1 { return image }
-        let (w, h) = (Double(image.width) * scale, Double(image.height) * scale)
-        let (outW, outH) = quarter % 2 == 0 ? (w, h) : (h, w)
-        guard let c = CGContext(data: nil, width: Int(outW), height: Int(outH), bitsPerComponent: 8, bytesPerRow: 0,
+    /// 시계 방향으로 lean도 기운 사진을 바로 세우고 키운 그림
+    private static func stand(_ image: CGImage, lean: Double, scale: Double) -> CGImage? {
+        let (w, h, r) = (Double(image.width) * scale, Double(image.height) * scale, lean * .pi / 180)
+        let (outW, outH) = (abs(w * cos(r)) + abs(h * sin(r)), abs(w * sin(r)) + abs(h * cos(r)))
+        guard let c = CGContext(data: nil, width: Int(outW.rounded()), height: Int(outH.rounded()), bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { throw CocoaError(.featureUnsupported) }
+        else { return nil }
         c.interpolationQuality = .high
         c.translateBy(x: outW / 2, y: outH / 2)
-        c.rotate(by: Double(quarter) * .pi / 2)
+        c.rotate(by: r)
         c.draw(image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-        guard let out = c.makeImage() else { throw CocoaError(.featureUnsupported) }
-        return out
+        return c.makeImage()
     }
 }
 #endif
