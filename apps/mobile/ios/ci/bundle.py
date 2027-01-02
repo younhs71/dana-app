@@ -22,7 +22,7 @@ if not os.environ["DANA_DATABASE_URL"].startswith("sqlite:"):
     sys.exit("시험 서버(SQLite)에만 쓴다")
 
 from dana import bundles  # noqa: E402
-from dana.db import SessionLocal  # noqa: E402
+from dana.db import session_factory  # noqa: E402
 from dana.models import WebBundle  # noqa: E402
 from web_bundle import build_zip  # noqa: E402
 
@@ -31,7 +31,7 @@ data = build_zip(Path(sys.argv[1]))
 sha = hashlib.sha256(data).hexdigest()
 sig = base64.b64encode(key.sign(f"dana-web:{VERSION}:{sha}:1".encode())).decode()
 bundles.store().put(VERSION, data)
-with SessionLocal() as db:
+with session_factory()() as db:
     db.merge(WebBundle(version=VERSION, sha256=sha, min_bridge=1, signature=sig, size=len(data)))
     db.commit()
 print(base64.b64encode(key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)).decode())
