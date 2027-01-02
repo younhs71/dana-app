@@ -42,6 +42,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/mobile/web/package-lock.json
+      - name: 애플 앱 ID에 초대 링크 권한 켜기(켜져 있으면 그대로)
+        if: inputs.what == 'dana' && github.ref == 'refs/heads/main'
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: node apps/mobile/ios/ci/capability.mjs
       - name: 다나 앱 화면 빌드
         if: inputs.what == 'dana'
         working-directory: apps/mobile/web
