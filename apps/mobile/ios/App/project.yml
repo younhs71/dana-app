@@ -16,7 +16,6 @@ settings:
   base:
     SWIFT_VERSION: '5.0'
     PRODUCT_BUNDLE_IDENTIFIER: com.yoonmaru.dana
-    TARGETED_DEVICE_FAMILY: '1'
     MARKETING_VERSION: '0.1'
     # 아이폰 앱 판. 안드로이드와 따로 세고, 새로 내보낼 때마다 올린다
     CURRENT_PROJECT_VERSION: '1'
@@ -50,7 +49,8 @@ targets:
       - { package: Kakao, products: [KakaoSDKCommon, KakaoSDKAuth, KakaoSDKUser] }
       - { package: GoogleSignIn }
     settings:
-      base: { ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+      # 아이폰만. xcodegen이 타깃에 '아이패드도'를 기본으로 넣어, 위 settings가 아니라 여기 적어야 먹는다
+      base: { ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, TARGETED_DEVICE_FAMILY: '1' }
     info:
       path: App/Info.plist
       properties:
