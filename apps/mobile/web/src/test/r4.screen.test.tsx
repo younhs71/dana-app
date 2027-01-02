@@ -167,10 +167,10 @@ describe('R5(시험 지시문 v0.8)', () => {
     expect(supply(meds, [], today).left).toBe(7)
     expect(supply(meds, [], today, undefined, [{ id: 'b', status: 'ended' }]).left).toBeNull()
   })
-  it('I-036: 색 6종 이름이 보임', async () => {
+  it('I-036: 색 7종 이름이 보임', async () => {
     const { Display } = await import('../screens/Display')
     renderWith(<Display onBack={vi.fn()} />)
-    for (const v of ['apricot', 'record', 'forest', 'ocean', 'lavender', 'rose'])
+    for (const v of ['apricot', 'record', 'forest', 'ocean', 'lavender', 'rose', 'milk'])
       expect(await screen.findByTestId(`X6-pal-${v}`)).toBeTruthy()
   })
 })

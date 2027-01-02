@@ -723,7 +723,7 @@ textarea.field {
 .text-size .chips {
   margin-top: 8px;
 }
-/* ===== X6 화면 꾸미기(B2 v1.0): 색 6종 · 야간 '짙은 밤' · 움직임 세 단계 · 크게 보기 ===== */
+/* ===== X6 화면 꾸미기(B2 v1.0): 색 7종 · 야간 '짙은 밤' · 움직임 세 단계 · 크게 보기 ===== */
 :root[data-pal='record'] {
   --paper: #f0efea;
   --paper-2: #e7e5dd;
@@ -839,6 +839,31 @@ textarea.field {
   --heat-3: var(--fox);
   --heat-4: var(--seal);
 }
+/* 우유: 흰 바탕에 주황 강조(희성님 1/2, 명세 v4.155) */
+:root[data-pal='milk'] {
+  --paper: #fafaf9;
+  --paper-2: #f0efed;
+  --paper-3: #e6e5e2;
+  --surface-raw: #ffffff;
+  --ink: #22201e;
+  --ink-2: #4a4744;
+  --ink-3: #65625e;
+  --rule: #e4e2df;
+  --rule-soft: #eeedeb;
+  --seal: #a8420c;
+  --seal-2: #963a0b;
+  --fox: #cf6414;
+  --fox-fill: #f5a05a;
+  --fox-soft: #ffe9d8;
+  --tab-raw: var(--seal);
+  --tab-soft-raw: var(--fox-soft);
+  --plus-raw: var(--seal);
+  --badge-raw: var(--seal);
+  --heat-1: var(--fox-soft);
+  --heat-2: var(--fox-fill);
+  --heat-3: var(--fox);
+  --heat-4: var(--seal);
+}
 /* 야간: 팔레트와 상관없이 하나(B2 2.1 가안 '짙은 밤'). 의미 토큰을 바로 바꾼다 */
 :root[data-night] {
   --bg: #1b1612;
@@ -905,10 +930,11 @@ textarea.field {
 :root[data-large] .btn.primary {
   min-height: 68px;
 }
+/* 색 일곱 가지: 네 칸씩 두 줄(좁은 폰에서도 누르는 칸 48px) */
 .swatches {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
 }
 .swatch {
   width: 44px;
@@ -933,6 +959,10 @@ textarea.field {
 }
 .swatch-item .swatch {
   display: block;
+}
+/* 우유 동그라미는 흰 반쪽이 바탕에 묻히지 않게 얇은 선 */
+[data-testid$='-pal-milk'] .swatch:not(.on) {
+  border: 1px solid var(--line-strong);
 }
 .mascot {
   color: var(--text);

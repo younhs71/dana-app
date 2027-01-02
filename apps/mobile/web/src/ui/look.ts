@@ -1,11 +1,11 @@
 /**
- * X6 화면 꾸미기(B2 v1.0, 이 폰에만): 색 6종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 앱 잠금.
+ * X6 화면 꾸미기(B2 v1.0, 이 폰에만): 색 7종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 앱 잠금.
  * 값은 폰 저장소에 두고 앱을 열 때 <html data-*>로 바로 입힌다(가족은 각자 자기 폰에서 고른다).
  * 앱 잠금은 처음에 꺼져 있고, 설정에서 켠다(12/5 팀장).
  */
 import { useSyncExternalStore } from 'react'
 
-export type Pal = 'apricot' | 'record' | 'forest' | 'ocean' | 'lavender' | 'rose'
+export type Pal = 'apricot' | 'record' | 'forest' | 'ocean' | 'lavender' | 'rose' | 'milk'
 export type Char = 'yeonam' | 'ieum' | 'mongsil' | 'none'
 export type Night = 'off' | 'on' | 'system'
 export type Motion = 'calm' | 'normal' | 'lively'
@@ -29,6 +29,7 @@ export const PALS: [Pal, string, string][] = [
   ['ocean', '바다', '#2c82c0'],
   ['lavender', '라벤더', '#8460c6'],
   ['rose', '장미', '#d04a6a'],
+  ['milk', '우유', 'linear-gradient(135deg, #ffffff 50%, #cf6414 50%)'],
 ]
 export const CHARS: [Char, string][] = [
   ['yeonam', '여남이'],

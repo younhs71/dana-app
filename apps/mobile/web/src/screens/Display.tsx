@@ -18,7 +18,7 @@ import { useSetting } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 
 /**
- * X6 화면(이 폰에만): 색 6종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 글자 크기 · 하단 탭 5칸 · 앱 잠금.
+ * X6 화면(이 폰에만): 색 7종 · 캐릭터 4종 · 야간 · 움직임 · 크게 보기 · 글자 크기 · 하단 탭 5칸 · 앱 잠금.
  * 앱 잠금은 처음에 꺼져 있다. 켤 때 한 번 풀어 봐야 켜진다(폰에 화면 잠금이 없으면 켤 수 없음).
  */
 export function Display(props: { onBack: () => void }) {
