@@ -68,7 +68,7 @@ describe('C5 가족 부르기(전화 걸기, A-19)', () => {
     renderWith(room(), ctx, me, me)
     await settle()
     await plusSheet()
-    await screen.findByText('메모 쓰기')
+    await screen.findByText('메시지 적기')
     expect(screen.queryByTestId('C5-call')).toBeNull()
   })
   it('UT-C5-09: 가족은 있고 번호가 없으면 가족 부르기 → "누구에게 걸까요?" 시트에 "아직 적은 번호가 없어요"', async () => {

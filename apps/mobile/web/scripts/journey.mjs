@@ -117,10 +117,10 @@ await step('C5 물 기록(같은 날 더하기)', async () => {
   await click('1잔')
   await see('물 3잔')
 })
-await step('C6 메모', async () => {
+await step('C6 메시지', async () => {
   await click('더 하기')
-  await click('메모 쓰기')
-  await page.getByLabel('메모', { exact: true }).fill('점심 늦게 먹음')
+  await click('메시지 적기')
+  await page.getByLabel('메시지', { exact: true }).fill('점심 늦게 먹음')
   await click('남기기')
   await see('점심 늦게 먹음')
 })

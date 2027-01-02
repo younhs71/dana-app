@@ -15,7 +15,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from . import crypto, errors, knobs, record_lines, rows, support
+from . import crypto, errors, family_memo, knobs, record_lines, rows, support
 from .access import Actor, bypass, require_person, was_guardian
 from .alerts import _guardian_name, _name, phones_of
 from .community import erasing as cm_erasing
@@ -448,6 +448,7 @@ def purge(db: Session, now: datetime | None = None) -> int:
     for pid in due:
         support.purge_person(db, pid)
         db.execute(sa.delete(PersonPhoto).where(PersonPhoto.person_id == pid))
+        family_memo.purge(db, pid)
         cm_erasing.purge(db, pid)
         for t in _person_tables():
             db.execute(t.delete().where(t.c.person_id == pid))

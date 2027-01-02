@@ -690,7 +690,7 @@ await branch('C1·C5·C6·S4·S1', async () => {
   await page.waitForTimeout(300)
   await tid('C1-plus')
   await shot('C5')
-  await click('메모 쓰기')
+  await click('메시지 적기')
   await shot('C6')
   await closeSheet()
   await tid('C1-plus')
@@ -1048,6 +1048,76 @@ await branch('X2·X8', async () => {
 
 // ── 보호자 · 아이 방(B5) — F3 · F3b · F4, 아주 많이 아픔 S5(낮) · S6(밤) ──
 await asGuardian()
+// 가족 메모(B4 v4.139 FM1~FM3): 빈 목록 → 와이어프레임 글을 넣고 → 목록 · 보기 · 쓰기 · 길게 누른 말. 끝나면 넣은 것을 지운다
+await branch('FM1e·FM1·FM3·FM3m·FM3x·FM2·FM1h', async () => {
+  for (let i = 0; i < 4 && !(await page.getByTestId('tab-C7').count()); i++) await click('뒤로')
+  const room = async () => {
+    await talk()
+    await page.locator('.room-list button', { hasText: '하늘이' }).first().click({ timeout: 3000 })
+    await page.waitForTimeout(400)
+  }
+  await room()
+  await tid('FM1-tab-memo')
+  await shot('FM1e')
+  await click('뒤로')
+  const said = await page.evaluate(async () => {
+    const d = window.__danaDemo
+    const kid = d.app.everybody.find((p) => p.display_name === '하늘이')
+    const dad = 'demo-dad'
+    await d.store.write('care_link', {
+      id: 'demo-dad-link',
+      person_id: kid.id,
+      guardian_id: dad,
+      guardian_name: '아빠',
+      permission: 'manage',
+    })
+    d.memos.seed(kid.id, d.app.me, dad)
+    const talk = (await d.store.select('chat_room', { person_id: kid.id }))[0]
+    const id = crypto.randomUUID()
+    await d.store.write('chat_message', {
+      id,
+      person_id: kid.id,
+      room_id: talk.id,
+      sender_kind: 'guardian',
+      sender_id: dad,
+      kind: 'memo',
+      body: '선생님이 검사 전날 저녁 8시부터 아무것도 먹지 말래',
+      quiet: true,
+      created_at: new Date().toISOString(),
+    })
+    d.app.bump()
+    return id
+  })
+  await room()
+  await page.locator('.fm-said', { hasText: '선생님이' }).click({ button: 'right' })
+  await shot('FM1h')
+  await tid('FM1h-action-memo')
+  await tid('FM2-chip-topic-visit')
+  await page.getByTestId('FM2-title').fill('다음 검사 전에 지킬 것')
+  await shot('FM2')
+  await click('뒤로')
+  await tid('FM1-tab-memo')
+  await page.waitForTimeout(200)
+  await shot('FM1')
+  await page.getByTestId('FM1-post').first().click()
+  await page.waitForTimeout(200)
+  await shot('FM3')
+  await tid('FM3-menu')
+  await shot('FM3m')
+  await tid('FM3m-action-remove')
+  await shot('FM3x')
+  await tid('FM3x-side')
+  await click('뒤로')
+  await click('뒤로')
+  await page.evaluate(async (id) => {
+    const d = window.__danaDemo
+    d.memos.memos = []
+    localStorage.removeItem('dana.fmDraft')
+    await d.store.write('chat_message', { id }, { delete: true })
+    await d.store.write('care_link', { id: 'demo-dad-link' }, { delete: true })
+    d.app.bump()
+  }, said)
+})
 await branch('F3·F3b·F4·S5·S10g', async () => {
   // 앞 갈래(진료 X8)에서 아래 탭이 보일 때까지 뒤로
   for (let i = 0; i < 4 && !(await page.getByTestId('tab-C7').count()); i++) await click('뒤로')

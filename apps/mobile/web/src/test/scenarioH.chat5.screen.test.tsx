@@ -18,7 +18,7 @@ const openPlus = async (item?: string) => {
   if (item) await click(await screen.findByText(item))
 }
 
-describe('C6 메모 쓰기', () => {
+describe('C6 메시지 적기', () => {
   it('UT-C6-01: 적기 칸이 비면 보내기 버튼이 없고(눌러도 보낼 수 없음) 메모가 안 쌓임', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
@@ -29,14 +29,15 @@ describe('C6 메모 쓰기', () => {
     expect(screen.queryByRole('button', { name: '보내기' })).toBeNull()
     expect(await memos(ctx, me)).toHaveLength(0)
   })
-  it('UT-C6-02: "오늘 졸려" 보내기 → 메모 줄(메모 · 시각), 여남이 답 없음', async () => {
+  it('UT-C6-02: "오늘 졸려" 보내기 → 내 말 줄(시각), 여남이 답 없음', async () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await settle()
     await type(await screen.findByLabelText('메시지 적기'), '오늘 졸려')
     await click(await screen.findByRole('button', { name: '보내기' }))
     expect(await screen.findByText('오늘 졸려')).toBeTruthy()
-    expect(document.body.textContent).toMatch(/메모 · \d{1,2}:\d{2}/)
+    expect(document.querySelector('.msg-row.me')!.textContent).toMatch(/^오늘 졸려.*\d{1,2}:\d{2}$/)
+    expect(document.body.textContent).not.toContain('메모 ·')
     const rows = await memos(ctx, me)
     expect(rows).toHaveLength(1)
     expect(rows[0].body).toBe('오늘 졸려')
@@ -50,12 +51,12 @@ describe('C6 메모 쓰기', () => {
     const { ctx, me } = await selfCtx()
     renderWith(room(), ctx, me, me)
     await settle()
-    await openPlus('메모 쓰기')
+    await openPlus('메시지 적기')
     const sheet = await screen.findByRole('dialog')
     expect(within(sheet).getByText('지난 기록에서 다시 볼 수 있어요')).toBeTruthy()
     const save = within(sheet).getByRole('button', { name: '남기기' }) as HTMLButtonElement
     expect(save.disabled).toBe(true)
-    await type(within(sheet).getByLabelText('메모'), '진료 때 물어볼 것')
+    await type(within(sheet).getByLabelText('메시지'), '진료 때 물어볼 것')
     expect((within(sheet).getByRole('button', { name: '남기기' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

@@ -11,11 +11,21 @@ const BODY_MAX = 200 // X9q와 같다
 
 /**
  * 진료 때 물어보기(APP-CMG4q). 본 말(seen)은 참고로만 보이고, 내가 고쳐 쓴 물음만 '의사에게 물어볼 것'에 담긴다.
- * 모임 서버에는 아무것도 보내지 않는다.
+ * 모임 서버에는 아무것도 보내지 않는다. 가족 메모(FM3)에서도 연다.
  */
-export function AskVisit(props: { seen: string; onBack: () => void; done: () => void }) {
+export function AskVisit(props: {
+  seen: string
+  /** 본 말 위에 적는 곳 이름. 없으면 모임 */
+  from?: string
+  /** 정해진 환자(가족 메모). 없으면 고른다 */
+  person?: string
+  onBack: () => void
+  done: () => void
+}) {
   const app = useApp()
-  const [who, setWho] = useState<string | null>(app.persons.length === 1 ? String(app.persons[0].id) : null)
+  const [who, setWho] = useState<string | null>(
+    props.person ?? (app.persons.length === 1 ? String(app.persons[0].id) : null),
+  )
   const [body, setBody] = useState('')
   useFocusWhen('cm-ask-body', who !== null && !body)
   const lack = !who ? '누구의 진료인지 골라 주세요' : !body.trim() ? '물어볼 것을 적어 주세요' : ''
@@ -43,10 +53,10 @@ export function AskVisit(props: { seen: string; onBack: () => void; done: () => 
       }
     >
       <div className="cm-seen">
-        <small>모임에서 본 말</small>
+        <small>{props.from ?? '모임에서 본 말'}</small>
         {props.seen}
       </div>
-      {app.persons.length > 1 && (
+      {!props.person && app.persons.length > 1 && (
         <>
           <h2 className="cm-sub-head">누구의 진료인가요?</h2>
           <Chips

@@ -1,0 +1,82 @@
+/* 환자 방 가족 메모(와이어프레임 B4 v4.139 FM1~FM3). 카드 · 머리 · 댓글은 모임 부품(community.css) 그대로 */
+.fm-n {
+  margin: 0 0 0 var(--s-1);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: var(--t-xs);
+}
+.fm-line {
+  max-width: 100%;
+  font: inherit;
+  font-size: var(--t-xs);
+  text-align: center;
+}
+.chat-flow .fm-line {
+  position: relative;
+  margin-inline: auto;
+}
+.fm-line::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+.fm-line span {
+  overflow-wrap: anywhere;
+}
+.fm-said {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none; /* 아이폰 */
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+.fm-quote {
+  padding: 10px var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font-size: var(--t-sm);
+}
+.fm-quote small {
+  color: var(--text-sub);
+  font-size: var(--t-xs);
+}
+.fm-quote p {
+  margin: 0;
+  max-height: 7.5em;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fm-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fm-list .cm-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.fm-none {
+  margin: auto 0;
+  text-align: center;
+}
+.fm-none p {
+  margin: var(--s-2) 0 0;
+  color: var(--text-sub);
+  font-size: var(--t-cap);
+  word-break: keep-all;
+}
+.fm-body {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-cell .fm-write {
+  min-height: 160px;
+}

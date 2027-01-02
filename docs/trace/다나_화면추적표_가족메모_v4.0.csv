@@ -1,0 +1,12 @@
+﻿화면ID(B4),화면명,프로그램ID,구분,묶음,구현 파일,시험 ID(자동),시험 ID(에뮬·실기기),상태
+C1 · C2,대화방 탭 · 가운데 줄,APP-FM,수정,가족 메모,src/screens/ChatRoom.tsx · src/screens/FamilyMemo.tsx,UT-FM-01~07,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+C5 · C6,메시지 적기(이름 바꿈),APP-FM,수정,가족 메모,src/screens/ChatRoom.tsx,UT-C6-01~04 · UT-C5-01,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+F3,아이 방 탭 · 가운데 줄,APP-FM,수정,가족 메모,src/screens/KidRoom.tsx · src/screens/FamilyMemo.tsx,UT-FM-05 · 06,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM1,가족 메모 목록,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-10~13,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM1e,빈 목록,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-11,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM1h,말을 길게 눌렀을 때,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-21 · 22,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM2,쓰기 · 고치기,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-20 · 23,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM3,보기 · 댓글,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-30 · 33 · 34,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM3m,내 메모에 할 수 있는 것,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-31,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+FM3x,지우기 전 확인,APP-FM,신규,가족 메모,src/screens/FamilyMemo.tsx,UT-FM-31,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
+CMG4q,진료 때 물어보기(가족 메모에서),APP-FM,수정,가족 메모,src/screens/community/AskVisit.tsx,UT-FM-32,IT-FM-20 · IT-FM-21,개발 끝 · 실기기 확인 대기
