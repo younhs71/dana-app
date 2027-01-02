@@ -135,6 +135,8 @@ public final class WebUpdater: @unchecked Sendable {
     private let key: Curve25519.Signing.PublicKey?
     private let lock = NSLock()
     private var state: State
+    /// 지금 내려받는 중(겹쳐 받지 않게)
+    private var loading = false
 
     /// [root] = 풀어 두는 폴더(Capacitor가 그 아래 이름만 읽는다), [publicKey]가 비면 갱신하지 않는다
     public init(root: URL, home: Home, publicKey: String) {
@@ -197,34 +199,46 @@ public final class WebUpdater: @unchecked Sendable {
         }
     }
 
-    /// 판 확인 응답을 보고 새 묶음을 받아 둔다. 실패는 조용히, 다음에 다시
+    /// 판 확인 응답을 보고 새 묶음을 받아 둔다. 실패는 조용히, 다음에 다시.
+    /// 내려받는 동안은 잠그지 않는다: 서버에 보내는 머리글(Gateway)과 화면의 appInfo가 web을 읽으므로, 쥔 채로 받으면 앱이 영영 멈춘다
     public func check(_ body: String, download: (_ path: String, _ limit: Int) throws -> Reply) {
-        lock.withLock {
-            let info = JSON.lenient(body)
-            if info["policy"]?["web_mode"]?.string == "BUILTIN" {
+        let info = JSON.lenient(body)
+        if info["policy"]?["web_mode"]?.string == "BUILTIN" {
+            return lock.withLock {
                 guard state.web != 0 || state.pending > 0 else { return }
                 state.web = 0
                 state.pending = 0
                 state.tries = 0
-                save()
-                return // 보고 있는 화면의 파일은 다음에 켤 때 지운다(launch · ready)
+                save() // 보고 있는 화면의 파일은 다음에 켤 때 지운다(launch · ready)
             }
-            guard let key, let w = info["web"], let v = w["version"]?.int, let sha = w["sha256"]?.string,
-                  let minBridge = w["min_bridge"]?.int, let sig = w["signature"]?.string,
-                  v > state.web, v > state.pending, !state.bad.contains(v), minBridge <= Bridge.LEVEL,
-                  let got = try? download("/v1/app/web-bundles/\(v)", WebBundle.maxBytes), got.status == 200,
-                  got.body.count <= WebBundle.maxBytes,
-                  WebBundle.verify(got.body, version: v, sha256: sha, minBridge: minBridge, signature: sig, key: key)
-            else { return }
-            do {
-                try WebBundle.unzip(got.body, to: dir(v))
-            } catch {
-                try? FileManager.default.removeItem(at: dir(v))
-                return
-            }
+        }
+        guard let key, let w = info["web"], let v = w["version"]?.int, let sha = w["sha256"]?.string,
+              let minBridge = w["min_bridge"]?.int, let sig = w["signature"]?.string, minBridge <= Bridge.LEVEL,
+              lock.withLock({
+                  guard !loading, wanted(v) else { return false }
+                  loading = true
+                  return true
+              })
+        else { return }
+        defer { lock.withLock { loading = false } }
+        guard let got = try? download("/v1/app/web-bundles/\(v)", WebBundle.maxBytes), got.status == 200,
+              got.body.count <= WebBundle.maxBytes,
+              WebBundle.verify(got.body, version: v, sha256: sha, minBridge: minBridge, signature: sig, key: key)
+        else { return }
+        do {
+            try WebBundle.unzip(got.body, to: dir(v))
+        } catch {
+            try? FileManager.default.removeItem(at: dir(v))
+            return
+        }
+        lock.withLock {
+            guard wanted(v), exists(v) else { return }
             state.pending = v
             state.tries = 0
             save()
         }
     }
+
+    /// 지금 것보다 새롭고, 불량으로 적지 않은 판인가(잠근 채로 부른다)
+    private func wanted(_ v: Int) -> Bool { v > state.web && v > state.pending && !state.bad.contains(v) }
 }

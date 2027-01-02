@@ -114,4 +114,28 @@ final class WebBundleTests: XCTestCase {
         u.check(forged, download: give)
         XCTAssertEqual(u.pending, 0)
     }
+
+    /// 내려받는 중에도 판을 읽을 수 있다: 서버에 보내는 머리글이 web을 읽어, 잠근 채로 받으면 앱이 흰 화면에서 영영 멈췄다(실제 아이폰 1/2)
+    func testReadsWhileDownloading() throws {
+        let home = Home(scratch())
+        try home.prepare(MemoryVault())
+        let u = WebUpdater(root: home.dir.appendingPathComponent("snap"), home: home, publicKey: spki)
+        XCTAssertNil(u.launch(native: 1))
+        let body = try info(7)
+        let zip = good
+        let done = expectation(description: "받기가 끝남")
+        DispatchQueue.global().async {
+            u.check(body) { _, _ in
+                _ = Bridge.header(native: 1, web: u.web)
+                u.check(body) { _, _ in
+                    XCTFail("겹쳐 받음")
+                    return Reply(status: 500, body: Data())
+                }
+                return Reply(status: 200, body: zip)
+            }
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual([u.web, u.pending], [0, 7])
+    }
 }
