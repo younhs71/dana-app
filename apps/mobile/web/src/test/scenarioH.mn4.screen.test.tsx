@@ -12,7 +12,7 @@ const tap = async (id: string) => {
   })
 }
 function intro() {
-  const p = { name: '하늘이', onBack: vi.fn(), later: vi.fn(), done: vi.fn() }
+  const p = { name: '하늘이', self: true, onBack: vi.fn(), later: vi.fn(), done: vi.fn() }
   renderWith(<MedNew onBack={vi.fn()} onDone={vi.fn()} intro={p} />, makeCtx(), 'p1', 'p1')
   return p
 }

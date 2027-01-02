@@ -49,6 +49,21 @@ describe('아이폰에서 Apple로 가입 (APP-IOS-01, 명세 v4.137)', () => {
     expect(screen.getByTestId('AC1-kakao')).toBeTruthy()
   })
 
+  it('D-0102-04 AC1: Google을 못 쓰는 아이폰 앱이면 카카오만 보인다. 대신할 것이 없으면 그대로 둔다', async () => {
+    const { ctx, me } = await selfCtx()
+    const sheet = () => <AccountSheet why="keep" onJoined={vi.fn()} onSwitched={vi.fn()} onClose={vi.fn()} />
+    ctx.account = { ...demoAccount('off'), google: async () => false }
+    const first = renderWith(sheet(), ctx, me, me)
+    await settle()
+    expect(screen.getByTestId('AC1-kakao')).toBeTruthy()
+    expect(screen.queryByTestId('AC1-google')).toBeNull()
+    first.unmount()
+    ctx.account = { ...demoAccount('off-google'), google: async () => false }
+    renderWith(sheet(), ctx, me, me)
+    await settle()
+    expect(screen.getByTestId('AC1-google')).toBeTruthy()
+  })
+
   it('UT-IOS-31 X7g: Apple로 가입한 사람', async () => {
     const { ctx, me } = await selfCtx()
     ctx.account = demoAccount('apple')

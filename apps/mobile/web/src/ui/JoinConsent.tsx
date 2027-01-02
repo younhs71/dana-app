@@ -42,11 +42,18 @@ export function JoinConsent(props: { on: boolean; onToggle: () => void; health?:
 export function OnceNote(props: { text?: string }) {
   const kakao = useKakao()
   const apple = useApple()
-  const by = kakao && apple ? '카카오나 Apple, ' : apple ? 'Apple이나 ' : '카카오나 '
+  const google = useGoogle()
+  const by = google
+    ? `${kakao && apple ? '카카오나 Apple, ' : apple ? 'Apple이나 ' : '카카오나 '}Google로`
+    : kakao && apple
+      ? '카카오나 Apple로'
+      : apple
+        ? 'Apple로'
+        : '카카오로'
   return (
     <p className="why once">
       <LineIcon name="lock" />
-      {props.text ?? (kakao || apple ? `${by}Google로 한 번만 확인해요` : 'Google 계정으로 한 번만 확인해요')}
+      {props.text ?? (kakao || apple ? `${by} 한 번만 확인해요` : 'Google 계정으로 한 번만 확인해요')}
     </p>
   )
 }
@@ -55,10 +62,16 @@ export function OnceNote(props: { text?: string }) {
 export const useKakao = () => useHas('kakao')
 /** Apple 로그인을 쓸 수 있는지(애플 등록 뒤의 아이폰 앱) */
 export const useApple = () => useHas('apple')
+/** Google 버튼을 보일지. 앱이 못 쓴다고 하고 대신할 카카오 · Apple이 있을 때만 숨긴다(D-0102-04) */
+export function useGoogle(): boolean {
+  const google = useHas('google', true)
+  const other = [useKakao(), useApple()].includes(true)
+  return google || !other
+}
 
-function useHas(which: 'kakao' | 'apple'): boolean {
+function useHas(which: 'kakao' | 'apple' | 'google', first = false): boolean {
   const { account } = useApp()
-  const [on, setOn] = useState(false)
+  const [on, setOn] = useState(first)
   useEffect(() => {
     let live = true
     void account[which]()
@@ -86,6 +99,7 @@ export function SignUpButtons(props: {
 }) {
   const kakao = useKakao()
   const apple = useApple()
+  const google = useGoogle()
   const why = props.why ?? '동의를 눌러 주세요'
   const guide = useGuide(!props.agreed || Boolean(props.why), why, props.focus ?? 'join-agree')
   return (
@@ -111,14 +125,16 @@ export function SignUpButtons(props: {
           onClick={() => props.onPick('apple')}
         />
       )}
-      <Next
-        testid={props.testid ?? 'google'}
-        className="btn google"
-        icon={<img src={googleG} alt="" aria-hidden />}
-        label={kakao || apple ? 'Google로 가입하기' : '동의하고 Google로 가입하기'}
-        guide={guide}
-        onClick={() => props.onPick('google')}
-      />
+      {google && (
+        <Next
+          testid={props.testid ?? 'google'}
+          className="btn google"
+          icon={<img src={googleG} alt="" aria-hidden />}
+          label={kakao || apple ? 'Google로 가입하기' : '동의하고 Google로 가입하기'}
+          guide={guide}
+          onClick={() => props.onPick('google')}
+        />
+      )}
     </>
   )
 }

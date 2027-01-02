@@ -58,6 +58,8 @@ export interface Account {
   kakao(): Promise<boolean>
   /** Apple 로그인을 쓸 수 있나(애플 등록 뒤의 아이폰 앱) */
   apple(): Promise<boolean>
+  /** Google 로그인을 못 쓴다고 앱이 알려 줄 때만 거짓(클라이언트 ID가 없는 아이폰 앱, D-0102-04) */
+  google(): Promise<boolean>
   /** Google 계정 고르는 창 · 카카오톡(없으면 카카오계정 화면) */
   signIn(provider?: Provider): Promise<SignIn>
   /** Google만: 전에 허락한 계정이 있으면 묻지 않고(없으면 null) */
@@ -168,6 +170,7 @@ export function serverAccount(call: Call): Account {
       return Boolean(f?.account || f?.kakao || f?.apple)
     },
     apple: async () => Boolean((await appFeatures())?.apple),
+    google: async () => (await appFeatures())?.account !== false,
     leave,
     kakao: async () => Boolean((await appFeatures())?.kakao),
     async signIn(provider = 'google') {
@@ -218,6 +221,7 @@ export const offlineAccount: Account = {
   available: async () => false,
   kakao: async () => false,
   apple: async () => false,
+  google: async () => true,
   leave: async () => undefined,
   signIn: async () => ({ token: null, reason: 'not_ready' }),
   silent: async () => null,
