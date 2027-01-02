@@ -476,7 +476,9 @@ export function MyInfo(props: {
     setAgree(false)
   }
   // 나누기 동의를 한 번도 한 적 없는 사람: 가입 화면(OP5a · AC1)과 같은 동의 한 줄 + 버튼 하나(희성님 12/26 12:50)
-  const firstTime = canAgreeFirst && !SHARE_KINDS.some((k) => agreedOnce(k))
+  // D-0102-06: 보호자 본인은 자기 건강 기록이 없어 나누기 동의를 받지 않는다(여기서 동의하면 서버가 환자로 본다)
+  const noShare = self && app.guardianPhone && !agreedOnce('share')
+  const firstTime = canAgreeFirst && !noShare && !SHARE_KINDS.some((k) => agreedOnce(k))
   // 일부만 동의한 사람은 줄이 없는 동의도 '동의 안 함'으로 보여 준다(어느 것이 빠졌는지 알고 여기서 동의하게)
   const some = SHARE_KINDS.some((k) => agreedOnce(k))
   const listed = KIND_ORDER.flatMap((kind): Row[] => {
@@ -484,7 +486,7 @@ export function MyInfo(props: {
     if (firstTime && share) return []
     const row = latest.get(kind)
     if (row) return [row]
-    return share && some && canManage ? [{ id: kind, kind, granted: false }] : []
+    return share && some && canManage && !noShare ? [{ id: kind, kind, granted: false }] : []
   })
   // 서버가 새 기록을 받지 않는 까닭(sync.consent_ok와 같게): 거둔 줄이 있거나 가족 · 건강 정보 동의가 없음. 국외 이전 줄이 아예 없는 옛 가입자는 막지 않는다
   const held = listed.filter((c) => !c.granted && (c.at || c.kind !== 'overseas'))
@@ -642,6 +644,7 @@ export function MyInfo(props: {
       {props.focus === 'cond' && <Conditions person={me} canEdit={canManage} />}
       {props.focus === 'consent' && (
         <>
+          {noShare && <p className="sub pad">건강 정보 동의는 환자가 해요. 보호자는 하지 않아도 돼요</p>}
           {firstTime && (
             <div className="account-sheet first-agree">
               <AgreeBox
@@ -671,7 +674,7 @@ export function MyInfo(props: {
               />
             </div>
           )}
-          <div className="group" hidden={firstTime && !listed.length}>
+          <div className="group" hidden={(firstTime || noShare) && !listed.length}>
             {latest.size === 0 && !firstTime && <p className="sub pad">받은 동의가 없어요(이 폰에서만 쓰는 중)</p>}
             {listed.map((c) => (
               <Fragment key={c.id}>
@@ -688,7 +691,14 @@ export function MyInfo(props: {
                   <small className="sub">
                     {c.granted ? '동의함' : agreedOnce(c.kind) ? '동의 취소함' : '동의 안 함'}
                     {agreedOnce(c.kind) &&
-                      ` · ${monthDay(localDay(c.at))} · ${nameOf(app.persons, String(c.given_by))}`}
+                      [
+                        '',
+                        monthDay(localDay(c.at)),
+                        // 보호자 폰의 persons에는 나(보호자)가 없다
+                        nameOf(app.persons, String(c.given_by)) || nameOf(app.everybody, String(c.given_by)),
+                      ]
+                        .filter((t, i) => !i || t)
+                        .join(' · ')}
                     {!!c.granted && String(c.text_version) !== consentTextVersion() ? ' · 예전 문구' : ''}
                   </small>
                   <div className="consent-btns">

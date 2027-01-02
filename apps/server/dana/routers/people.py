@@ -443,17 +443,7 @@ def person_phones(person_id: uuid.UUID, actor: Actor = Depends(current_actor), d
     """C11 '아이 폰 잇기': 그 사람의 폰(환자 폰)이 이어져 있는지만. 기기 정보는 주지 않는다."""
     if not actor.can_read(str(person_id)):
         raise errors.fail(errors.FORBIDDEN)
-    dev = (
-        db.query(Device)
-        .filter(
-            Device.person_id == str(person_id),
-            Device.role == "patient_phone",
-            Device.revoked_at.is_(None),
-            Device.moving_until.is_(None),
-        )
-        .order_by(Device.created_at.desc())
-        .first()
-    )
+    dev = people.own_phone(db, str(person_id))
     # F8 가족 화면 '하늘이 폰 · 이어짐(언제)': 이은 때·마지막으로 본 때만(기기 정보 없음)
     # I-010: 이은 때 = 그 폰이 초대를 받은 시각(코드·링크). 기기 등록 시각(앱 처음 켠 때)이 아니다
     linked = dev.created_at if dev else None

@@ -527,6 +527,22 @@ def test_only_the_patient_invites_while_their_phone_is_connected(idn):  # noqa: 
     _both_ways(mom, kid, 201)  # 환자 폰이 끊기면 다시 챙기는 가족이
 
 
+@pytest.mark.scenario("IT-FAM-022N")
+def test_patient_who_started_alone_counts_as_connected(idn):  # noqa: ANN001, F811
+    """D-0102-05: 혼자 시작한 환자가 가족을 부른 경우. 환자 폰의 device.role은 guardian_phone이다"""
+    phone, mom = Phone(idn), Phone(idn)
+    kid = phone.post("/v1/me/person", {"display_name": "하늘이"}, 201)["person_id"]
+    consent_all(phone, kid)
+    share_ok(phone, kid)
+    sent = phone.post("/v1/invites", {"person_id": kid, "role": "guardian_phone", "permission": "manage"}, 201)
+    mom.post("/v1/me/person", {"display_name": "서연"}, 201)
+    join(mom, sent)
+    link(mom, "mom")
+    got = mom.c.get(f"/v1/people/{kid}/phones", headers=mom.h).json()
+    assert got["patient_phone"] is True and got["linked_at"]
+    assert [r["code"] for r in _both_ways(mom, kid, 409)] == ["FAM0019", "FAM0019"]
+
+
 @pytest.mark.scenario("IT-FAM-020N")
 def test_child_phone_connected_still_lets_the_guardian_invite(idn):  # noqa: ANN001, F811
     mom, _, kid = _guardian(idn, "mom", kind="child")
