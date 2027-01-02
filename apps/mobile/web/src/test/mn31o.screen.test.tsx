@@ -236,7 +236,7 @@ describe('MN8 알림 받을 폰(ER-13)', () => {
     await tap('MN7-next')
     await tap('MN34-save')
     expect(screen.getByTestId('MN8-miss').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByText('15분 지나도 기록이 없으면 한 번 더')).toBeTruthy()
+    expect(screen.getByText('15분 지나도 기록이 없으면')).toBeTruthy()
     await tap('MN8-miss')
     await tap('MN8-agree')
     await waitFor(async () => expect((await store.select('device_setting', {}))[0]?.ask_again).toBe(false))

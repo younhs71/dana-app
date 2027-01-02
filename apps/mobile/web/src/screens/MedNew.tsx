@@ -1442,8 +1442,8 @@ function Alerts(props: {
   const missText = !props.self
     ? '{late_min}분 지나도 기록이 없으면'
     : props.receivers.length > 1
-      ? `내 폰은 ${mins}분 · 가족은 {late_min}분 지나도 기록이 없으면`
-      : `${mins}분 지나도 기록이 없으면 한 번 더`
+      ? `내 폰 ${mins}분 · 가족 {late_min}분 뒤`
+      : `${mins}분 지나도 기록이 없으면`
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
   return (
     <>
