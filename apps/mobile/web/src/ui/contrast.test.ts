@@ -20,7 +20,7 @@ function decls(selector: string): Record<string, string> {
   return out
 }
 const base = decls(':root')
-const PALETTES = ['', 'record', 'forest', 'ocean', 'lavender', 'rose']
+const PALETTES = ['', 'record', 'forest', 'ocean', 'lavender', 'rose', 'milk']
 const palette = (p: string) => ({ ...base, ...(p ? decls(`:root[data-pal='${p}']`) : {}) })
 const value = (t: Record<string, string>, name: string): string => {
   const v = t[name]
@@ -41,7 +41,7 @@ const ratio = (a: string, b: string) => {
 }
 
 describe('대비 · 버튼 높이', () => {
-  it('UT-COM-16: 본문 · 보조 글과 주 버튼 글은 색 6종 · 야간 모두 4.5:1 이상', () => {
+  it('UT-COM-16: 본문 · 보조 글과 주 버튼 글은 색 7종 · 야간 모두 4.5:1 이상', () => {
     const themes = [...PALETTES.map(palette), { ...base, ...decls(':root[data-night]') }]
     for (const t of themes) {
       for (const text of ['--text', '--text-sub', '--text-faint'])
@@ -63,7 +63,7 @@ describe('대비 · 버튼 높이', () => {
     expect(decls('.btn.l').height).toBe('var(--h-btn-l)')
     expect(decls(':root[data-large] .btn.primary')['min-height']).toBe('68px')
   })
-  it('R-1228-03: 지난 기록 띠의 없었어요 · 안 적은 날 색은 색 6종 · 야간 모두 눈에 띄게 다름', () => {
+  it('R-1228-03: 지난 기록 띠의 없었어요 · 안 적은 날 색은 색 7종 · 야간 모두 눈에 띄게 다름', () => {
     const fills: Record<string, string> = {}
     css('records.css').walkRules((r) => {
       for (const s of r.selectors)

@@ -564,9 +564,8 @@
   color: var(--text-sub);
 }
 .swatches.fit {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0;
+  row-gap: var(--s-2);
+  column-gap: 0;
 }
 .swatches.fit .swatch-item {
   min-width: 0;
