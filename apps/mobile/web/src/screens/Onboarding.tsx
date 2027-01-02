@@ -27,6 +27,7 @@ import { inviteText, sendInviteLink } from '../data/inviteShare'
 import { NeedNetwork, StepError, why, type PersonInput } from '../data/people'
 import { toRows } from '../data/medDraft'
 import { MedNew, type IntroMeds } from './MedNew'
+import { setAskAgain } from '../data/askAgain'
 import { Chips, Choice, Field, ICONS, Next, Screen, TestScope, useTestId } from '../ui/kit'
 import { useToTop } from '../ui/scroll'
 import { setLook } from '../ui/look'
@@ -45,7 +46,7 @@ import { isIosShell } from '../ui/ios'
 import { phoneWords } from '../ui/phoneWords'
 import { LineIcon } from '../ui/icons'
 import { ConsentTable } from '../ui/ConsentTable'
-import { JoinConsent, OnceNote, SignUpButtons, useApple, useKakao } from '../ui/JoinConsent'
+import { JoinConsent, OnceNote, SignUpButtons, useApple, useGoogle, useKakao } from '../ui/JoinConsent'
 import { join } from '../app/join'
 import { settle } from '../app/arrive'
 import { waitFor, waiting } from '../app/inviteWait'
@@ -291,6 +292,7 @@ export function Onboarding(props: {
   const [loadWay, setLoadWay] = useState<Provider | 'move' | null>(null) // O03g(고르기 전: 카카오가 되면 카카오)
   const kakao = useKakao()
   const apple = useApple()
+  const google = useGoogle()
   const [inviteWay, setInviteWay] = useState<'google' | 'code'>('google') // OGI
   const [invited, setInvited] = useState<'join' | 'new'>('join') // OGS
   const [who, setWho] = useState<'child' | 'parent' | 'other'>('child')
@@ -709,6 +711,7 @@ export function Onboarding(props: {
     const r = toRows(meds.draft, person, {}, life)
     await app.store.write('med_bundle', r.bundle)
     for (const m of r.meds) await app.store.write('medication', m)
+    if (meds.again !== undefined) await setAskAgain(app.store, meds.again)
     for (const x of r.schedules) await app.store.write('dose_schedule', x)
     for (const x of r.items) await app.store.write('schedule_item', x)
     for (const x of r.prn) await app.store.write('prn_rule', x)
@@ -1003,7 +1006,7 @@ export function Onboarding(props: {
                   onClick={() => {
                     setVia('any')
                     // 초대에 가입이 필수가 되기 전에는 지금처럼 바로 코드 · QR(IT-AC-014E)
-                    go(accountFirst ? 'OGI' : 'OGC')
+                    go(accountFirst && google ? 'OGI' : 'OGC')
                   }}
                 >
                   초대를 받았어요
@@ -1065,6 +1068,7 @@ export function Onboarding(props: {
                     {apple
                       ? '다른 계정으로 가입하셨다면 그 계정으로 로그인해 주세요.'
                       : kakao &&
+                        google &&
                         `${ro(PROVIDER_WORD[other])} 가입하셨다면 ${ro(PROVIDER_WORD[other])} 로그인해 주세요.`}
                   </p>
                 )}
@@ -1079,7 +1083,7 @@ export function Onboarding(props: {
                         if (now.current === 'OGA') return back()
                         setMissing(load)
                         // 다른 쪽 계정을 미리 골라 둔다. 새 기록은 만들지 않는다
-                        if (kakao && load !== 'apple') setLoadWay(load === 'kakao' ? 'google' : 'kakao')
+                        if (kakao && google && load !== 'apple') setLoadWay(load === 'kakao' ? 'google' : 'kakao')
                       },
                       undefined,
                       true,
@@ -1119,14 +1123,16 @@ export function Onboarding(props: {
                 onClick={() => setLoadWay('apple')}
               />
             )}
-            <Choice
-              on={load === 'google'}
-              pic={googleG}
-              title="Google로 로그인"
-              testid="google"
-              sub="가입한 계정으로 불러와요"
-              onClick={() => setLoadWay('google')}
-            />
+            {google && (
+              <Choice
+                on={load === 'google'}
+                pic={googleG}
+                title="Google로 로그인"
+                testid="google"
+                sub="가입한 계정으로 불러와요"
+                onClick={() => setLoadWay('google')}
+              />
+            )}
             <Choice
               on={load === 'move'}
               color="phone"
@@ -1811,6 +1817,7 @@ export function Onboarding(props: {
           <MedNew
             intro={{
               name,
+              self: !isOther,
               onBack: back,
               later: () => {
                 setNotif(false)

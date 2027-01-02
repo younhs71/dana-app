@@ -64,6 +64,8 @@ import { Face, MoodPic } from '../ui/yeonami'
 import { setting, useFill } from '../data/settings'
 import { LineIcon } from '../ui/icons'
 import { localSet } from '../data/localPrefs'
+import { askAgainOn, setAskAgain } from '../data/askAgain'
+import { useRingPrefs } from './Ring'
 import { isIosShell } from '../ui/ios'
 import { phoneWords } from '../ui/phoneWords'
 
@@ -80,6 +82,8 @@ export interface IntroMeds {
   draft: Draft
   life: Record<string, { at: string; weekend: string | null }>
   notify: boolean
+  /** 놓쳤을 때 내 폰(MN8): '먹었는지 한 번 더 묻기'. 내 약일 때만 */
+  again?: boolean
 }
 
 const STEP_NO: Record<Step, [number, number]> = {
@@ -116,7 +120,7 @@ const KINDS: { value: RepeatKind | 'prn'; label: string }[] = [
 
 export function MedNew(props: {
   /** 인트로(OP8 다음): 사람이 아직 없으니 저장하지 않고 넘긴다. '나중에 할게요'가 보인다 */
-  intro?: { name: string; onBack: () => void; later: () => void; done: (r: IntroMeds) => void }
+  intro?: { name: string; self: boolean; onBack: () => void; later: () => void; done: (r: IntroMeds) => void }
   onBack?: () => void
   /** MN9 내 약 보기 */
   onDone?: () => void
@@ -303,7 +307,8 @@ export function MedNew(props: {
 
   /** D-B4-04: 알림 선택을 막 바꾼 버튼은 값을 직접 넘김(setNotify 직후엔 state가 아직 옛 값) */
   async function saveAll(notifyNow: boolean = notify) {
-    if (props.intro) return props.intro.done({ draft, life, notify: notifyNow })
+    const again = selfPhone && phones ? phones.miss.includes(selfPhone) : undefined
+    if (props.intro) return props.intro.done({ draft, life, notify: notifyNow, again })
     if (!person) return
     setSaving(true)
     setError('')
@@ -356,6 +361,8 @@ export function MedNew(props: {
       if (who.id !== p) await put('no_record', who.id, phones.miss.includes(who.id))
       await put('end_soon', who.id, phones.endSoon)
     }
+    // 내 폰의 '놓쳤을 때'는 X5 '먹었는지 한 번 더 묻기'와 같은 스위치(희성님 1/2 14:09)
+    if (selfPhone) await setAskAgain(app.store, phones.miss.includes(selfPhone))
   }
   /** 연결된 폰만(혼자 쓰면 '내 폰'만, ER-13) */
   const receivers = useMemo(() => {
@@ -370,6 +377,9 @@ export function MedNew(props: {
     if (out.length === 1 && person === app.me) return [{ ...out[0], label: '내 폰' }]
     return out.length ? out : [{ id: 'me', label: '내 폰' }]
   }, [person, links, persons, name, app.me])
+  /** 내 약을 이 폰에서 넣는 중이면 receivers 속 이 폰의 id */
+  const selfPhone = (props.intro ? props.intro.self : person === app.me) ? receivers[0].id : null
+  const deviceSetting = useRows('device_setting', {})[0]
 
   // MN33 고른 것(약마다)
   const [decided, setDecided] = useState<Record<string, 'replace' | 'after' | 'both'>>({})
@@ -896,7 +906,13 @@ export function MedNew(props: {
         return scr(
           'MN8',
           '알림 받기',
-          <Alerts receivers={receivers} value={phones} onChange={setPhones} />,
+          <Alerts
+            receivers={receivers}
+            self={selfPhone}
+            again={askAgainOn(deviceSetting)}
+            value={phones}
+            onChange={setPhones}
+          />,
           <>
             <Next
               label={saving ? '저장하는 중…' : '동의하고 시작'}
@@ -1406,19 +1422,28 @@ function Preview(props: { draft: Draft; cells: Cell[]; lifeAt: Partial<Record<Sl
 /** MN8 알림 받기 */
 function Alerts(props: {
   receivers: { id: string; label: string }[]
+  /** 내 약이면 이 폰의 id. 놓쳤을 때 이 폰은 '한 번 더 묻기'(기본 켜짐)로 울린다 */
+  self: string | null
+  again: boolean
   value: { on: string[]; miss: string[]; endSoon: boolean; exact: boolean } | null
   onChange: (v: { on: string[]; miss: string[]; endSoon: boolean; exact: boolean }) => void
 }) {
   const fill = useFill()
   const v = props.value ?? {
     on: [props.receivers[0].id],
-    miss: props.receivers.slice(1).map((r) => r.id),
+    miss: props.receivers.filter((r, i) => (r.id === props.self ? props.again : i > 0)).map((r) => r.id),
     endSoon: true,
     exact: true,
   }
   useEffect(() => {
     if (!props.value) props.onChange(v)
   })
+  const mins = useRingPrefs().again
+  const missText = !props.self
+    ? '{late_min}분 지나도 기록이 없으면'
+    : props.receivers.length > 1
+      ? `내 폰 ${mins}분 · 가족 {late_min}분 뒤`
+      : `${mins}분 지나도 기록이 없으면`
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
   return (
     <>
@@ -1438,7 +1463,7 @@ function Alerts(props: {
         ))}
       </div>
       <p className="label">
-        놓쳤을 때 알림 받을 폰 <small>{fill('{late_min}분 지나도 기록이 없으면')}</small>
+        놓쳤을 때 알림 받을 폰 <small>{fill(missText)}</small>
       </p>
       <div className="chips">
         {props.receivers.map((r) => (
