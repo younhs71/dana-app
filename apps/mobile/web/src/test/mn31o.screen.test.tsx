@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, monthDay } from '../app/time'
 import type { Checked } from '../data/drugDict'
@@ -205,7 +205,9 @@ describe('MN31o 오래된 봉투', () => {
 
   it('인트로(환자 혼자 · 보호자가 환자 만들기)에서도 물음과 고른 시작일이 넘어감', async () => {
     const done = vi.fn<(r: IntroMeds) => void>()
-    await open(env(ago(20)), [med('A약', 7)], { intro: { name: '하늘이', onBack: vi.fn(), later: vi.fn(), done } })
+    await open(env(ago(20)), [med('A약', 7)], {
+      intro: { self: true, name: '하늘이', onBack: vi.fn(), later: vi.fn(), done },
+    })
     expect(ask()).not.toBeNull()
     await tap('MN31o-pick')
     await pickDate(addDays(today(), 1))
@@ -215,6 +217,7 @@ describe('MN31o 오래된 봉투', () => {
     await tap('MN34-save')
     await tap('MN8-skip')
     expect(done.mock.calls[0][0].draft.startDate).toBe(addDays(today(), 1))
+    expect(done.mock.calls[0][0].again).toBe(true)
   })
 })
 
@@ -226,5 +229,16 @@ describe('MN8 알림 받을 폰(ER-13)', () => {
     await tap('MN34-save')
     expect(screen.getAllByTestId('MN8-on').map((b) => b.textContent)).toEqual(['내 폰'])
     expect(screen.getAllByTestId('MN8-miss').map((b) => b.textContent)).toEqual(['내 폰'])
+  })
+  it("놓쳤을 때 내 폰은 켜진 채로 시작하고, 끄면 '한 번 더 묻기'가 꺼진다", async () => {
+    const { store } = await open(env(today()), [med('A약', 7)], { first: true } as never)
+    await tap('MN31-save')
+    await tap('MN7-next')
+    await tap('MN34-save')
+    expect(screen.getByTestId('MN8-miss').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('15분 지나도 기록이 없으면 한 번 더')).toBeTruthy()
+    await tap('MN8-miss')
+    await tap('MN8-agree')
+    await waitFor(async () => expect((await store.select('device_setting', {}))[0]?.ask_again).toBe(false))
   })
 })
