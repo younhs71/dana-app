@@ -17,11 +17,21 @@ struct AlarmTestApp: App {
 
 struct DoseMetadata: AlarmMetadata {}
 
-/// 알람 화면의 '먹었어요'
+/// 알람 화면의 '먹었어요'. 보조 단추는 저절로 멈추지 않아 여기서 멈춘다(다나 앱의 TookIntent와 같게)
 struct TookIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "먹었어요"
-    static let openAppWhenRun = true
-    func perform() async throws -> some IntentResult { .result() }
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "알람") var alarm: String
+
+    init() {}
+    init(alarm: String) { self.alarm = alarm }
+
+    func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: alarm) { try AlarmManager.shared.stop(id: id) }
+        return .result()
+    }
 }
 
 enum Alarms {
@@ -36,9 +46,12 @@ enum Alarms {
         let attributes = AlarmAttributes<DoseMetadata>(
             presentation: AlarmPresentation(alert: alert), metadata: DoseMetadata(), tintColor: .orange
         )
+        let id = UUID()
         _ = try await manager.schedule(
-            id: UUID(),
-            configuration: .alarm(schedule: .fixed(date), attributes: attributes, secondaryIntent: TookIntent())
+            id: id,
+            configuration: .alarm(
+                schedule: .fixed(date), attributes: attributes, secondaryIntent: TookIntent(alarm: id.uuidString)
+            )
         )
     }
 }
